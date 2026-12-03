@@ -7,6 +7,8 @@ package org.chromium.chrome.browser.customtabs.content;
 import static android.content.Intent.FLAG_ACTIVITY_MULTIPLE_TASK;
 import static android.content.Intent.FLAG_ACTIVITY_NEW_TASK;
 
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -1355,6 +1357,24 @@ public class WebAppLaunchHandlerTest {
         Assert.assertNotNull(canWrite);
         Assert.assertEquals(1, canWrite.length);
         Assert.assertTrue(canWrite[0]);
+    }
+
+    @Test
+    public void testIsValidLaunchUri() {
+        String packageName = ContextUtils.getApplicationContext().getPackageName();
+        assertFalse(WebAppLaunchHandler.isValidLaunchUri(null));
+        assertFalse(
+                WebAppLaunchHandler.isValidLaunchUri(Uri.parse("CONTENT://com.example/valid.jpg")));
+        assertFalse(WebAppLaunchHandler.isValidLaunchUri(Uri.parse("content:///valid.jpg")));
+        assertFalse(WebAppLaunchHandler.isValidLaunchUri(Uri.parse("content://10@/valid.jpg")));
+        assertFalse(
+                WebAppLaunchHandler.isValidLaunchUri(
+                        Uri.parse("content://com.example\\private/restricted.pdf")));
+        assertFalse(
+                WebAppLaunchHandler.isValidLaunchUri(
+                        Uri.parse("content://" + packageName + ".FileProvider/downloads/a.pdf")));
+        assertTrue(
+                WebAppLaunchHandler.isValidLaunchUri(Uri.parse("content://com.example/valid.jpg")));
     }
 
     private static WebApkExtras createWebApkExtras(String packageName) {

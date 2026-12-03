@@ -10,6 +10,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.when;
 
+import android.content.ContentProvider;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
@@ -21,6 +22,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Parcel;
 import android.os.Process;
+import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 
 import org.junit.After;
@@ -32,10 +34,12 @@ import org.mockito.MockitoAnnotations;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.build.annotations.Nullable;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileWriter;
+import java.util.Arrays;
 
 /** Tests for {@link ContentUriUtils}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -212,27 +216,9 @@ public class ContentUriUtilsUnitTest {
      * Android Q accepts this parcel from another app; Android R+ throws when reading it.
      */
     private static Uri createSplitAuthorityUri(String encodedAuthority, String decodedAuthority) {
-        final int hierarchicalUriTypeId = 3;
-        final int representationBoth = 0;
-        final int representationEncoded = 1;
-        Parcel parcel = Parcel.obtain();
-        try {
-            parcel.writeInt(hierarchicalUriTypeId);
-            parcel.writeString("content");
-            parcel.writeInt(representationBoth);
-            parcel.writeString(encodedAuthority);
-            parcel.writeString(decodedAuthority);
-            parcel.writeInt(representationEncoded);
-            parcel.writeString("/path");
-            parcel.writeInt(representationEncoded);
-            parcel.writeString("");
-            parcel.writeInt(representationEncoded);
-            parcel.writeString("");
-            parcel.setDataPosition(0);
-            return Uri.CREATOR.createFromParcel(parcel);
-        } finally {
-            parcel.recycle();
-        }
+        return new ParcelHierarchicalUriOnQBuilder()
+                .authority(encodedAuthority, decodedAuthority)
+                .build();
     }
 
     @Test
@@ -302,6 +288,240 @@ public class ContentUriUtilsUnitTest {
         assertEquals(
                 ContentUriOwner.UNRESOLVED,
                 ContentUriUtils.resolveContentUriOwner(Uri.parse("content://unresolved/path")));
+    }
+
+    private static void writeParcelString(Parcel parcel, @Nullable String value) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            parcel.writeString8(value);
+        } else {
+            parcel.writeString(value);
+        }
+    }
+
+    /** Builder for {@link Uri} parcels with {@code Representation.BOTH} on Android Q. */
+    private static class ParcelHierarchicalUriOnQBuilder {
+        private String mScheme = "content";
+        private String mEncodedAuthority = "other.provider";
+        private String mDecodedAuthority = "other.provider";
+        private String mEncodedPath = "/path";
+        private String mDecodedPath = "/path";
+        private String mEncodedQuery = "";
+        private String mDecodedQuery = "";
+        private String mEncodedFragment = "";
+        private String mDecodedFragment = "";
+
+        ParcelHierarchicalUriOnQBuilder scheme(String scheme) {
+            mScheme = scheme;
+            return this;
+        }
+
+        ParcelHierarchicalUriOnQBuilder authority(String authority) {
+            return authority(authority, authority);
+        }
+
+        ParcelHierarchicalUriOnQBuilder authority(String encoded, String decoded) {
+            mEncodedAuthority = encoded;
+            mDecodedAuthority = decoded;
+            return this;
+        }
+
+        ParcelHierarchicalUriOnQBuilder path(String path) {
+            return path(path, path);
+        }
+
+        ParcelHierarchicalUriOnQBuilder path(String encoded, String decoded) {
+            mEncodedPath = encoded;
+            mDecodedPath = decoded;
+            return this;
+        }
+
+        ParcelHierarchicalUriOnQBuilder query(String encoded, String decoded) {
+            mEncodedQuery = encoded;
+            mDecodedQuery = decoded;
+            return this;
+        }
+
+        ParcelHierarchicalUriOnQBuilder fragment(String encoded, String decoded) {
+            mEncodedFragment = encoded;
+            mDecodedFragment = decoded;
+            return this;
+        }
+
+        Uri build() {
+            final int hierarchicalUriTypeId = 3;
+            Parcel parcel = Parcel.obtain();
+            try {
+                parcel.writeInt(hierarchicalUriTypeId);
+                parcel.writeString(mScheme);
+                writeBothPart(parcel, mEncodedAuthority, mDecodedAuthority);
+                writeBothPart(parcel, mEncodedPath, mDecodedPath);
+                writeBothPart(parcel, mEncodedQuery, mDecodedQuery);
+                writeBothPart(parcel, mEncodedFragment, mDecodedFragment);
+                parcel.setDataPosition(0);
+                return Uri.CREATOR.createFromParcel(parcel);
+            } finally {
+                parcel.recycle();
+            }
+        }
+
+        private static void writeBothPart(Parcel parcel, String encoded, String decoded) {
+            final int representationBoth = 0;
+            parcel.writeInt(representationBoth);
+            parcel.writeString(encoded);
+            parcel.writeString(decoded);
+        }
+    }
+
+    private static Uri createEncodedHierarchicalUri(
+            String authority,
+            String encodedPath,
+            @Nullable String encodedQuery,
+            @Nullable String encodedFragment) {
+        final int hierarchicalUriTypeId = 3;
+        final int representationEncoded = 1;
+        Parcel parcel = Parcel.obtain();
+        try {
+            parcel.writeInt(hierarchicalUriTypeId);
+            writeParcelString(parcel, "content");
+            parcel.writeInt(representationEncoded);
+            writeParcelString(parcel, authority);
+            parcel.writeInt(representationEncoded);
+            writeParcelString(parcel, encodedPath);
+            parcel.writeInt(representationEncoded);
+            writeParcelString(parcel, encodedQuery);
+            parcel.writeInt(representationEncoded);
+            writeParcelString(parcel, encodedFragment);
+            parcel.setDataPosition(0);
+            return Uri.CREATOR.createFromParcel(parcel);
+        } finally {
+            parcel.recycle();
+        }
+    }
+
+    // Android Q is the last release whose Uri parcel reader accepts Representation.BOTH
+    // (separate encoded and decoded strings); Android R+ rejects it with
+    // IllegalArgumentException.
+    @Test
+    @Config(sdk = Build.VERSION_CODES.Q)
+    public void testResolveContentUriOwner_InconsistentComponentsOnQ() {
+        mockProvider("other.provider", "org.chromium.other_package", Process.myUid() + 1);
+
+        // Decoded authority matches reparsed authority, while encodedAuthority injects a different
+        // path before '?'.
+        Uri authorityPathMismatch =
+                new ParcelHierarchicalUriOnQBuilder()
+                        .authority("other.provider/restricted.pdf?", "other.provider")
+                        .path("/allowed.pdf")
+                        .build();
+        assertEquals("other.provider", authorityPathMismatch.getAuthority());
+        assertEquals("other.provider", Uri.parse(authorityPathMismatch.toString()).getAuthority());
+        assertEquals(
+                "content://other.provider/allowed.pdf",
+                ContentProvider.getUriWithoutUserId(authorityPathMismatch).toString());
+
+        // Relative path (no leading '/') with authority concatenates into an alternate authority
+        // in toString().
+        Uri relativePath =
+                new ParcelHierarchicalUriOnQBuilder()
+                        .scheme("CONTENT")
+                        .authority("org.chromium.test")
+                        .path(".FileProvider/item")
+                        .build();
+        assertEquals("CONTENT://org.chromium.test.FileProvider/item", relativePath.toString());
+
+        for (Uri uri :
+                Arrays.asList(
+                        authorityPathMismatch,
+                        new ParcelHierarchicalUriOnQBuilder()
+                                .path("/restricted.pdf", "/allowed.pdf")
+                                .build(),
+                        new ParcelHierarchicalUriOnQBuilder().query("id=2", "id=1").build(),
+                        new ParcelHierarchicalUriOnQBuilder().fragment("part2", "part1").build(),
+                        relativePath)) {
+            assertEquals(
+                    uri.toString(),
+                    ContentUriOwner.NON_EXPORTED_FROM_CURRENT_APP,
+                    ContentUriUtils.resolveContentUriOwner(uri));
+        }
+    }
+
+    // Android T is the last release that unparcels HierarchicalUri component-by-component;
+    // Android U+ delegates HierarchicalUri parcel reading to Uri.parse() on the full URI string.
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void testResolveContentUriOwner_EncodedDelimiterInPathOrQueryOnTiramisu() {
+        mockProvider("other.provider", "org.chromium.other_package", Process.myUid() + 1);
+
+        for (Uri uri :
+                Arrays.asList(
+                        createEncodedHierarchicalUri(
+                                "other.provider",
+                                "/allowed_prefix/item?extra=value",
+                                /* encodedQuery= */ null,
+                                /* encodedFragment= */ null),
+                        createEncodedHierarchicalUri(
+                                "other.provider",
+                                "/allowed_prefix/item#section",
+                                /* encodedQuery= */ null,
+                                /* encodedFragment= */ null),
+                        createEncodedHierarchicalUri(
+                                "other.provider",
+                                "/allowed_prefix/item",
+                                "key=value#section",
+                                /* encodedFragment= */ null))) {
+            assertEquals(
+                    uri.toString(),
+                    ContentUriOwner.NON_EXPORTED_FROM_CURRENT_APP,
+                    ContentUriUtils.resolveContentUriOwner(uri));
+        }
+    }
+
+    @Test
+    public void testResolveContentUriOwner_BackslashAndMalformedAuthoritiesAndValidBuilderUris() {
+        mockProvider("other.provider", "org.chromium.other_package", Process.myUid() + 1);
+        mockProvider(
+                "com.android.externalstorage.documents",
+                "com.android.externalstorage",
+                Process.myUid() + 2);
+
+        for (Uri uri :
+                Arrays.asList(
+                        (Uri) null,
+                        Uri.parse("content://10@/missing_auth"),
+                        Uri.parse("content://@/missing_auth"),
+                        Uri.parse("relative/path"))) {
+            assertEquals(
+                    String.valueOf(uri),
+                    ContentUriOwner.UNRESOLVED,
+                    ContentUriUtils.resolveContentUriOwner(uri));
+        }
+
+        assertEquals(
+                ContentUriOwner.NON_EXPORTED_FROM_CURRENT_APP,
+                ContentUriUtils.resolveContentUriOwner(
+                        Uri.parse("content://other.provider\\restricted/item.pdf")));
+
+        for (Uri uri :
+                Arrays.asList(
+                        DocumentsContract.buildDocumentUriUsingTree(
+                                Uri.parse(
+                                        "content://com.android.externalstorage.documents/tree/"
+                                                + "primary%3ADownload"),
+                                "primary:Download/my report+final.pdf"),
+                        new Uri.Builder().scheme("content").authority("other.provider").build(),
+                        new Uri.Builder()
+                                .scheme("content")
+                                .authority("other.provider")
+                                .path("/item")
+                                .encodedQuery("")
+                                .build(),
+                        ContentProvider.maybeAddUserId(
+                                Uri.parse("content://other.provider/item"), /* userId= */ 10))) {
+            assertEquals(
+                    uri.toString(),
+                    ContentUriOwner.OTHER_APP,
+                    ContentUriUtils.resolveContentUriOwner(uri));
+        }
     }
 
     @Test

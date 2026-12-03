@@ -37,7 +37,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Function;
 
 /** This class provides methods to access content URI schemes. */
 @JNINamespace("base")
@@ -50,6 +53,16 @@ public abstract class ContentUriUtils {
     private static final String PATH_CREATE_CHILD_DOCUMENT = "create-child-document";
     private static final String PATH_MIME_TYPE = "mime-type";
     private static final String PATH_DISPLAY_NAME = "display-name";
+    private static final List<Function<Uri, @Nullable String>> URI_COMPONENT_GETTERS =
+            Arrays.asList(
+                    Uri::getAuthority,
+                    Uri::getEncodedAuthority,
+                    Uri::getPath,
+                    Uri::getEncodedPath,
+                    Uri::getQuery,
+                    Uri::getEncodedQuery,
+                    Uri::getFragment,
+                    Uri::getEncodedFragment);
 
     static class OpenResult {
         public final @FileError int status;
@@ -789,31 +802,53 @@ public abstract class ContentUriUtils {
         }
     }
 
+    private static boolean hasConsistentComponents(Uri uri) {
+        Uri reparsedUri = Uri.parse(uri.toString());
+        String reparsedEncodedPath = reparsedUri.getEncodedPath();
+        if (uri.isOpaque() != reparsedUri.isOpaque()
+                || !Objects.equals(uri.getScheme(), reparsedUri.getScheme())
+                || (reparsedUri.getAuthority() != null
+                        && !TextUtils.isEmpty(reparsedEncodedPath)
+                        && !reparsedEncodedPath.startsWith("/"))) {
+            return false;
+        }
+        for (Function<Uri, @Nullable String> getter : URI_COMPONENT_GETTERS) {
+            if (!Objects.toString(getter.apply(uri), "")
+                    .equals(Objects.toString(getter.apply(reparsedUri), ""))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * Resolves the owner of the ContentProvider that serves the content URI.
      *
      * @param uri The content URI to resolve.
-     * @return The {@link ContentUriOwner} of the URI's provider.
+     * @return The {@link ContentUriOwner} of the URI's provider, or {@link
+     *     ContentUriOwner#NON_EXPORTED_FROM_CURRENT_APP} if the URI object's components do not
+     *     match its parsed string representation.
      */
-    public static @ContentUriOwner int resolveContentUriOwner(Uri uri) {
+    public static @ContentUriOwner int resolveContentUriOwner(@Nullable Uri uri) {
+        if (uri == null) return ContentUriOwner.UNRESOLVED;
         try {
-            String authority = uri.getAuthority();
-            String reparsedAuthority = Uri.parse(uri.toString()).getAuthority();
-            if (TextUtils.isEmpty(authority) && TextUtils.isEmpty(reparsedAuthority)) {
-                return ContentUriOwner.UNRESOLVED;
-            }
-            // Callers may check the Uri object but then use only its string form. On Android Q, a
-            // Uri unparcelled from another app can have independent encoded and decoded
-            // authorities, and an OpaqueUri reports a null authority even when its string form
-            // includes one. Treat any mismatch as an attack and return the most restrictive owner.
-            if (TextUtils.isEmpty(authority) || !authority.equals(reparsedAuthority)) {
+            // Callers may check the Uri object (or pass it to checkUriPermission) and then use
+            // only its string form. On Android Q-T, a Uri unparcelled from another app can have
+            // inconsistent object and string components, and a backslash authority delimiter or
+            // OpaqueUri can also cause the object view and string form to diverge. Treat any
+            // component mismatch as an attack and return the most restrictive owner.
+            if (!hasConsistentComponents(uri)) {
                 return ContentUriOwner.NON_EXPORTED_FROM_CURRENT_APP;
             }
+
+            String authority = uri.getAuthority();
+            if (authority == null) return ContentUriOwner.UNRESOLVED;
 
             // Preserve existing behavior for user-qualified authorities: discard the user prefix
             // and resolve the bare authority for the context's user. This does not identify the
             // provider in the user named by the URI.
             authority = authority.substring(authority.lastIndexOf('@') + 1);
+            if (authority.isEmpty()) return ContentUriOwner.UNRESOLVED;
 
             PackageManager pm = ContextUtils.getApplicationContext().getPackageManager();
             ProviderInfo info = pm.resolveContentProvider(authority, 0);

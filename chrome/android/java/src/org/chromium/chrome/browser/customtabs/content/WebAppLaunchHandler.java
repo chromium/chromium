@@ -147,16 +147,20 @@ public class WebAppLaunchHandler {
         return true;
     }
 
-    public static boolean isValidLaunchUri(Uri uri) {
+    public static boolean isValidLaunchUri(@Nullable Uri uri) {
         if (uri == null) return false;
 
-        // Only content URIs are allowed. Legitimate file launching on Android should
-        // use Content URIs.
-        if (!ContentResolver.SCHEME_CONTENT.equalsIgnoreCase(uri.getScheme())) {
+        // Only canonical lowercase content:// URIs with a non-empty provider authority are allowed.
+        if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) {
+            return false;
+        }
+        String authority = uri.getAuthority();
+        if (authority == null || authority.substring(authority.lastIndexOf('@') + 1).isEmpty()) {
             return false;
         }
 
-        // Block Chrome's own Content URIs.
+        // Block Chrome's own Content URIs and any Uri whose object components disagree with its
+        // serialized string representation.
         @ContentUriOwner int owner = ContentUriUtils.resolveContentUriOwner(uri);
         if (owner == ContentUriOwner.EXPORTED_FROM_CURRENT_APP
                 || owner == ContentUriOwner.NON_EXPORTED_FROM_CURRENT_APP) {
