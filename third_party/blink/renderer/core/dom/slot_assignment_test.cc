@@ -366,4 +366,85 @@ TEST_F(SlotAssignmentTest, RemoveManualSlotWithAssignedNodes) {
   EXPECT_EQ(nullptr, c1->GetLayoutObject());
 }
 
+TEST_F(SlotAssignmentTest, AssignedSlotForBindingDoesNotRecalc) {
+  SetBody(R"HTML(
+    <div id="host_named">
+      <template shadowrootmode="open">
+        <slot id="s1"></slot>
+      </template>
+      <div id="c1"></div>
+    </div>
+    <div id="host_closed">
+      <template shadowrootmode="closed">
+        <slot></slot>
+      </template>
+      <div id="c2"></div>
+    </div>
+    <div id="host_manual">
+      <div id="c3"></div>
+    </div>
+  )HTML");
+
+  Element* host_named =
+      GetDocument().getElementById(AtomicString("host_named"));
+  Element* c1 = GetDocument().getElementById(AtomicString("c1"));
+  ShadowRoot* named_root = host_named->GetShadowRoot();
+  auto* s1 =
+      To<HTMLSlotElement>(named_root->getElementById(AtomicString("s1")));
+
+  Element* host_closed =
+      GetDocument().getElementById(AtomicString("host_closed"));
+  Element* c2 = GetDocument().getElementById(AtomicString("c2"));
+  ShadowRoot* closed_root = host_closed->GetShadowRoot();
+
+  Element* host_manual =
+      GetDocument().getElementById(AtomicString("host_manual"));
+  Element* c3 = GetDocument().getElementById(AtomicString("c3"));
+  ShadowRoot& manual_root = host_manual->AttachShadowRootInternal(
+      ShadowRootMode::kOpen, FocusDelegation::kNone,
+      SlotAssignmentMode::kManual, CustomElementRegistryAssignment::Inherit(),
+      /*serializable=*/false, /*clonable=*/false,
+      /*reference_target=*/g_null_atom);
+  manual_root.SetInnerHTMLWithoutTrustedTypes("<slot id='s3'></slot>");
+  auto* s3 =
+      To<HTMLSlotElement>(manual_root.getElementById(AtomicString("s3")));
+  s3->Assign(c3);
+
+  // All three shadow roots start dirty.
+  EXPECT_TRUE(named_root->NeedsSlotAssignmentRecalc());
+  EXPECT_TRUE(closed_root->NeedsSlotAssignmentRecalc());
+  EXPECT_TRUE(manual_root.NeedsSlotAssignmentRecalc());
+
+  // Named slotting: returns the matching slot without triggering recalc.
+  EXPECT_EQ(s1, c1->assignedSlotForBinding());
+  EXPECT_TRUE(named_root->NeedsSlotAssignmentRecalc());
+  EXPECT_TRUE(closed_root->NeedsSlotAssignmentRecalc());
+  EXPECT_TRUE(manual_root.NeedsSlotAssignmentRecalc());
+
+  c1->setAttribute(html_names::kSlotAttr, AtomicString("other"));
+  EXPECT_EQ(nullptr, c1->assignedSlotForBinding());
+  EXPECT_TRUE(named_root->NeedsSlotAssignmentRecalc());
+
+  s1->setAttribute(html_names::kNameAttr, AtomicString("other"));
+  EXPECT_EQ(s1, c1->assignedSlotForBinding());
+  EXPECT_TRUE(named_root->NeedsSlotAssignmentRecalc());
+
+  // Closed shadow root: returns nullptr without triggering recalc.
+  EXPECT_EQ(nullptr, c2->assignedSlotForBinding());
+  EXPECT_TRUE(closed_root->NeedsSlotAssignmentRecalc());
+
+  // Author manual slotting: reflects assignments and slot removal/re-insertion
+  // without triggering recalc.
+  EXPECT_EQ(s3, c3->assignedSlotForBinding());
+  EXPECT_TRUE(manual_root.NeedsSlotAssignmentRecalc());
+
+  s3->remove();
+  EXPECT_EQ(nullptr, c3->assignedSlotForBinding());
+  EXPECT_TRUE(manual_root.NeedsSlotAssignmentRecalc());
+
+  manual_root.AppendChild(s3);
+  EXPECT_EQ(s3, c3->assignedSlotForBinding());
+  EXPECT_TRUE(manual_root.NeedsSlotAssignmentRecalc());
+}
+
 }  // namespace blink

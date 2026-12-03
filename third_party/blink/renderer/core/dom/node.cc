@@ -3882,10 +3882,10 @@ HTMLSlotElement* Node::AssignedSlotWithoutRecalc() const {
 }
 
 HTMLSlotElement* Node::assignedSlotForBinding() {
-  // assignedSlot doesn't need to recalc slot assignment
+  // assignedSlot doesn't need to recalc slot assignment.
   if (ShadowRoot* root = ShadowRootOfParent()) {
     if (root->GetMode() == ShadowRootMode::kOpen) {
-      return AssignedSlot();
+      return root->AssignedSlotFor(*this);
     }
   }
   return nullptr;
