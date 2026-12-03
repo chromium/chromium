@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.init;
 import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.content.Intent;
+import android.icu.text.PluralRules;
 import android.os.Build;
 import android.os.Process;
 import android.text.format.DateUtils;
@@ -280,6 +281,14 @@ public class ProcessInitializationHandler {
         // Uses USER_VISIBLE_MAY_BLOCK so the task is not startup-fenced if migrated to the native
         // ThreadPool before running.
         PostTask.postTask(TaskTraits.USER_VISIBLE_MAY_BLOCK, PathUtils::getDownloadsDirectory);
+        if (ChromeFeatureList.sAndroidPrewarmPluralRules.isEnabled()) {
+            // Pre-warm ICU plural rules off the UI thread so startup getQuantityString() calls hit
+            // ICU's cache. Call PluralRules directly because getQuantityString() holds the static
+            // ResourcesImpl lock.
+            PostTask.postTask(
+                    TaskTraits.USER_VISIBLE_MAY_BLOCK,
+                    () -> PluralRules.forLocale(Locale.getDefault()));
+        }
         ContentFiltersObserverBridge.warmUp();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 && ChromeFeatureList.sClankStartupTabOptimizations.isEnabled()) {
