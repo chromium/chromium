@@ -2051,6 +2051,29 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram
+    name="OptimizationGuide.OnDeviceModel.ModelBrokerConsumerWaitLatency"
+    units="ms" expires_after="2027-04-14">
+  <owner>holte@chromium.org</owner>
+  <owner>wittman@chromium.org</owner>
+  <summary>
+    Records the duration that the first consumer request waited for initial
+    `BrokerInit` completion across `ManifestBrokerState` and
+    `ModelBrokerAndroid` (or 0 ms if `BrokerInit` was already complete when the
+    first consumer request arrived). Triggered by consumer requests that queue
+    via `BrokerInit::QueueConsumerTask()` (such as `mojom::ModelBroker` calls
+    and `ManifestBrokerState::GetOnDeviceModelEligibilityAsync()`). Recorded at
+    most once per broker lifetime, excluding administrative
+    `OnDeviceModelControl` calls and legacy synchronous `OnDeviceCapability`
+    methods (`GetOnDeviceModelEligibility()`,
+    `AddOnDeviceModelAvailabilityChangeObserver()`, and `StartSession()`). Not
+    recorded if no qualifying consumer request occurs or if the browser shuts
+    down before initial `BrokerInit` completes (on desktop, compare against
+    `OptimizationGuide.OnDeviceModel.ManifestBrokerInstantiated` for total
+    broker instantiations).
+  </summary>
+</histogram>
+
 <histogram name="OptimizationGuide.OnDeviceModel.NewModelInstalled"
     enum="InstalledModel" expires_after="2027-04-18">
   <owner>zekunjiang@google.com</owner>
