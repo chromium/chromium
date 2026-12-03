@@ -331,6 +331,13 @@ NSString* const kAlertAccessibilityIdentifier = @"AlertAccessibilityIdentifier";
 
 #pragma mark - Private
 
+// Returns YES if `webState` is alive, not being destroyed, still the active
+// WebState for this provider, and the provider has not been stopped.
+- (BOOL)isValidWebState:(web::WebState*)webState {
+  return _browser && webState && !webState->IsBeingDestroyed() &&
+         webState == self.webState;
+}
+
 // Returns a preview for the images in contextual menu for a given image web
 // state.
 - (UIContextMenuContentPreviewProvider)
@@ -507,6 +514,7 @@ NSString* const kAlertAccessibilityIdentifier = @"AlertAccessibilityIdentifier";
       base::UserMetricsAction("MobileWebContextMenuImageImpression"));
 
   __weak __typeof(self) weakSelf = self;
+  base::WeakPtr<web::WebState> weakWebState = webState->GetWeakPtr();
 
   // Image saving.
   NSArray<UIMenuElement*>* imageSavingElements =
@@ -522,7 +530,8 @@ NSString* const kAlertAccessibilityIdentifier = @"AlertAccessibilityIdentifier";
     [weakSelf copyImageAtURL:imageURL
                     referrer:referrer
                      frameID:params.frame_id
-                 frameOrigin:params.frame_security_origin];
+                 frameOrigin:params.frame_security_origin
+                    webState:weakWebState.get()];
   }];
   [imageMenuElements addObject:copyImage];
 
@@ -541,6 +550,7 @@ NSString* const kAlertAccessibilityIdentifier = @"AlertAccessibilityIdentifier";
       [self imageSearchingElementsWithURL:imageURL
                                  scenario:scenario
                                  referrer:referrer
+                                 webState:webState
                                    params:params];
 
   // Launch the Gemini experience with an image attached.
@@ -565,7 +575,8 @@ NSString* const kAlertAccessibilityIdentifier = @"AlertAccessibilityIdentifier";
     ProceduralBlock geminiElementCallback = ^{
       [weakSelf openGeminiWithImageURL:imageURL
                               referrer:referrer
-                                params:params];
+                                params:params
+                              webState:weakWebState.get()];
     };
     UIAction* geminiAction = [actionFactory
         actionToOpenImageInGeminiWithBlock:geminiElementCallback];
@@ -604,25 +615,39 @@ NSString* const kAlertAccessibilityIdentifier = @"AlertAccessibilityIdentifier";
 - (void)searchImageWithURL:(GURL)imageURL
                  usingLens:(BOOL)usingLens
                   referrer:(web::Referrer)referrer
-                    params:(web::ContextMenuParams)params {
+                    params:(web::ContextMenuParams)params
+                  webState:(web::WebState*)webState {
+  if (![self isValidWebState:webState]) {
+    return;
+  }
   ImageFetchTabHelper* imageFetcher =
-      ImageFetchTabHelper::FromWebState(self.webState);
+      ImageFetchTabHelper::FromWebState(webState);
   DCHECK(imageFetcher);
 
   __weak __typeof(self) weakSelf = self;
-  imageFetcher->GetImageData(imageURL, referrer, params.frame_id,
-                             params.frame_security_origin, ^(NSData* rawData) {
-                               [weakSelf didFetchImageDataForSearch:rawData
-                                                           imageURL:imageURL
-                                                          usingLens:usingLens];
-                             });
+  base::WeakPtr<web::WebState> weakWebState = webState->GetWeakPtr();
+  imageFetcher->GetImageData(
+      imageURL, referrer, params.frame_id, params.frame_security_origin,
+      ^(NSData* rawData) {
+        [weakSelf didFetchImageDataForSearch:rawData
+                                    imageURL:imageURL
+                                   usingLens:usingLens
+                                    webState:weakWebState.get()];
+      });
 }
 
-// Sanitizes fetched `rawData` for reverse image or Lens search.
+// Sanitizes fetched `rawData` for reverse image or Lens search if `webState`
+// is still valid.
 - (void)didFetchImageDataForSearch:(NSData*)rawData
                           imageURL:(GURL)imageURL
-                         usingLens:(BOOL)usingLens {
+                         usingLens:(BOOL)usingLens
+                          webState:(web::WebState*)webState {
+  if (![self isValidWebState:webState]) {
+    return;
+  }
+
   __weak __typeof(self) weakSelf = self;
+  base::WeakPtr<web::WebState> weakWebState = webState->GetWeakPtr();
   // Arbitrary web image data requires sanitization before use.
   // TODO(b/541315801): C2PA: Web images could have C2PA metadata;
   // candidate to pass raw bytes.
@@ -631,14 +656,20 @@ NSString* const kAlertAccessibilityIdentifier = @"AlertAccessibilityIdentifier";
                completion:^(NSData* transcodedData) {
                  [weakSelf didSanitizeImageDataForSearch:transcodedData
                                                 imageURL:imageURL
-                                               usingLens:usingLens];
+                                               usingLens:usingLens
+                                                webState:weakWebState.get()];
                }];
 }
 
-// Performs a Lens or reverse image search with `transcodedData`.
+// Performs a Lens or reverse image search with `transcodedData` if `webState`
+// is still valid.
 - (void)didSanitizeImageDataForSearch:(NSData*)transcodedData
                              imageURL:(GURL)imageURL
-                            usingLens:(BOOL)usingLens {
+                            usingLens:(BOOL)usingLens
+                             webState:(web::WebState*)webState {
+  if (![self isValidWebState:webState]) {
+    return;
+  }
   if (usingLens) {
     [self searchImageUsingLensWithData:transcodedData];
   } else {
@@ -894,6 +925,7 @@ NSString* const kAlertAccessibilityIdentifier = @"AlertAccessibilityIdentifier";
     imageSearchingElementsWithURL:(GURL)imageURL
                          scenario:(MenuScenarioHistogram)scenario
                          referrer:(web::Referrer)referrer
+                         webState:(web::WebState*)webState
                            params:(web::ContextMenuParams)params {
   if (_isLensOverlay) {
     return @[];
@@ -902,6 +934,7 @@ NSString* const kAlertAccessibilityIdentifier = @"AlertAccessibilityIdentifier";
       [[BrowserActionFactory alloc] initWithBrowser:_browser scenario:scenario];
 
   __weak __typeof(self) weakSelf = self;
+  base::WeakPtr<web::WebState> weakWebState = webState->GetWeakPtr();
 
   // Search the image using Lens if Lens is enabled and available. Otherwise
   // fall back to a standard search by image experience.
@@ -921,7 +954,8 @@ NSString* const kAlertAccessibilityIdentifier = @"AlertAccessibilityIdentifier";
           [weakSelf searchImageWithURL:imageURL
                              usingLens:YES
                               referrer:referrer
-                                params:params];
+                                params:params
+                              webState:weakWebState.get()];
         }];
     [imageSearchingMenuElements addObject:searchImageWithLensAction];
   }
@@ -936,7 +970,8 @@ NSString* const kAlertAccessibilityIdentifier = @"AlertAccessibilityIdentifier";
                                [weakSelf searchImageWithURL:imageURL
                                                   usingLens:NO
                                                    referrer:referrer
-                                                     params:params];
+                                                     params:params
+                                                   webState:weakWebState.get()];
                              }];
     [imageSearchingMenuElements addObject:searchByImage];
   }
@@ -1068,56 +1103,66 @@ NSString* const kAlertAccessibilityIdentifier = @"AlertAccessibilityIdentifier";
   }
 }
 
+// Checks enterprise policy and copies the image at `imageURL` to the
+// pasteboard if `webState` is still valid.
 - (void)copyImageAtURL:(GURL)imageURL
               referrer:(web::Referrer)referrer
                frameID:(const std::string&)frameID
-           frameOrigin:(const url::Origin&)frameOrigin {
-  if (!self.webState) {
+           frameOrigin:(const url::Origin&)frameOrigin
+              webState:(web::WebState*)webState {
+  if (![self isValidWebState:webState]) {
     return;
   }
 
   RecordClipboardSourceMetrics(ClipboardAction::kCopy,
                                ClipboardSource::kCustomAction);
 
-  web::WebStateDelegate* webStateDelegate = self.webState->GetDelegate();
+  web::WebStateDelegate* webStateDelegate = webState->GetDelegate();
   if (!webStateDelegate) {
     RecordClipboardOutcomeMetrics(ClipboardAction::kCopy, true);
     [self finishCopyImageAtURL:imageURL
                       referrer:referrer
                        frameID:frameID
-                   frameOrigin:frameOrigin];
+                   frameOrigin:frameOrigin
+                      webState:webState];
     return;
   }
 
   __weak __typeof(self) weakSelf = self;
+  base::WeakPtr<web::WebState> weakWebState = webState->GetWeakPtr();
   // Copy reference parameters so the block captures values, not references.
   const std::string frameIDCopy = frameID;
   const url::Origin frameOriginCopy = frameOrigin;
-  // Check if copying content from the current web page is allowed by
+  // Check if copying content from the originating web page is allowed by
   // policies.
   webStateDelegate->ShouldAllowCopy(
-      self.webState, base::BindOnce(^(bool allowed) {
+      webState, base::BindOnce(^(bool allowed) {
         RecordClipboardOutcomeMetrics(ClipboardAction::kCopy, allowed);
         if (allowed) {
           [weakSelf finishCopyImageAtURL:imageURL
                                 referrer:referrer
                                  frameID:frameIDCopy
-                             frameOrigin:frameOriginCopy];
+                             frameOrigin:frameOriginCopy
+                                webState:weakWebState.get()];
         }
       }));
 }
 
-// Copies the image at `imageURL` from the current `webState`.
+// Copies the image at `imageURL` from `webState`, the tab the menu was opened
+// on. Unlike search and Gemini, this intentionally does not require `webState`
+// to still be active: the user already approved copying from that tab, and the
+// policy check may have completed after a tab switch.
 - (void)finishCopyImageAtURL:(const GURL&)imageURL
                     referrer:(const web::Referrer&)referrer
                      frameID:(const std::string&)frameID
-                 frameOrigin:(const url::Origin&)frameOrigin {
-  if (!self.baseViewController) {
+                 frameOrigin:(const url::Origin&)frameOrigin
+                    webState:(web::WebState*)webState {
+  if (!self.baseViewController || !webState || webState->IsBeingDestroyed()) {
     return;
   }
   [self.imageCopier copyImageAtURL:imageURL
                           referrer:referrer
-                          webState:self.webState
+                          webState:webState
                            frameID:frameID
                        frameOrigin:frameOrigin
                 baseViewController:self.baseViewController];
@@ -1167,32 +1212,49 @@ NSString* const kAlertAccessibilityIdentifier = @"AlertAccessibilityIdentifier";
 // `imageURL` using `referrer`, and then sanitizes/transcodes the image.
 - (void)openGeminiWithImageURL:(GURL)imageURL
                       referrer:(web::Referrer)referrer
-                        params:(web::ContextMenuParams)params {
+                        params:(web::ContextMenuParams)params
+                      webState:(web::WebState*)webState {
+  if (![self isValidWebState:webState]) {
+    return;
+  }
   ImageFetchTabHelper* imageFetcher =
-      ImageFetchTabHelper::FromWebState(self.webState);
+      ImageFetchTabHelper::FromWebState(webState);
   CHECK(imageFetcher);
 
   __weak __typeof(self) weakSelf = self;
-  imageFetcher->GetImageData(imageURL, referrer, params.frame_id,
-                             params.frame_security_origin,
-                             ^(NSData* imageData) {
-                               [weakSelf didFetchImageDataForGemini:imageData];
-                             });
+  base::WeakPtr<web::WebState> weakWebState = webState->GetWeakPtr();
+  imageFetcher->GetImageData(
+      imageURL, referrer, params.frame_id, params.frame_security_origin,
+      ^(NSData* imageData) {
+        [weakSelf didFetchImageDataForGemini:imageData
+                                    webState:weakWebState.get()];
+      });
 }
 
-// Sanitizes fetched `imageData` for Gemini.
-- (void)didFetchImageDataForGemini:(NSData*)imageData {
+// Sanitizes fetched `imageData` for Gemini if `webState` is still valid.
+- (void)didFetchImageDataForGemini:(NSData*)imageData
+                          webState:(web::WebState*)webState {
+  if (![self isValidWebState:webState]) {
+    return;
+  }
+
   __weak __typeof(self) weakSelf = self;
+  base::WeakPtr<web::WebState> weakWebState = webState->GetWeakPtr();
   // Safely transcode image data.
   [self sanitizeImageData:imageData
                  mimeType:kPortableNetworkGraphicMimeType
                completion:^(NSData* transcodedData) {
-                 [weakSelf didSanitizeImageDataForGemini:transcodedData];
+                 [weakSelf didSanitizeImageDataForGemini:transcodedData
+                                                webState:weakWebState.get()];
                }];
 }
 
-// Opens Gemini with `transcodedData`.
-- (void)didSanitizeImageDataForGemini:(NSData*)transcodedData {
+// Opens Gemini with `transcodedData` if `webState` is still valid.
+- (void)didSanitizeImageDataForGemini:(NSData*)transcodedData
+                             webState:(web::WebState*)webState {
+  if (![self isValidWebState:webState]) {
+    return;
+  }
   UIImage* imageFromData =
       transcodedData ? [UIImage imageWithData:transcodedData] : nil;
   [self openGeminiWithImage:imageFromData];
