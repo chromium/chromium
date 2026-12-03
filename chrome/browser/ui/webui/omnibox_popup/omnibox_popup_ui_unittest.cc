@@ -17,9 +17,11 @@
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
+#include "chrome/browser/ui/webui/cr_components/composebox/composebox_handler.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.h"
 #include "chrome/browser/ui/webui/omnibox_popup/full_webui_omnibox_layout_helper.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
+#include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_window_context.h"
 #include "chrome/browser/ui/webui/theme_colors_source_manager.h"
 #include "chrome/browser/ui/webui/theme_colors_source_manager_factory.h"
 #include "chrome/browser/ui/webui/webui_toolbar/webui_toolbar_layout_css_helper.h"
@@ -35,14 +37,31 @@
 #include "content/public/common/content_features.h"
 #include "content/public/test/test_web_ui.h"
 #include "content/public/test/test_web_ui_data_source.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/loader/local_resource_loader_config.mojom.h"
 #include "ui/base/pointer/touch_ui_controller.h"
 #include "ui/color/color_provider.h"
 #include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/views/test/test_layout_provider.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+
+namespace {
+
+class MockSearchboxHandlerDelegate : public SearchboxHandler::Delegate {
+ public:
+  MOCK_METHOD(void,
+              OnEmbeddedPermissionDialogChanged,
+              (bool is_showing, const gfx::Size& prompt_size),
+              (override));
+  MOCK_METHOD(OmniboxController*, GetOmniboxController, (), (override));
+};
+
+}  // namespace
 
 class OmniboxPopupUITest : public ChromeRenderViewHostTestHarness {
  public:
@@ -132,6 +151,41 @@ TEST_F(OmniboxPopupUITest, SafeWithNullContextualSearchService) {
 
   OmniboxPopupWebContentsHelper::FromWebContents(web_contents())
       ->set_omnibox_controller(nullptr);
+}
+
+// The page creates the composebox handler after the popup was attached to a
+// window, so the handler reads that window's delegate when it is created.
+TEST_F(OmniboxPopupUITest, ComposeboxHandlerUsesWindowSearchboxDelegate) {
+  auto omnibox_controller = std::make_unique<OmniboxController>(
+      std::make_unique<TestOmniboxClient>());
+  testing::StrictMock<MockSearchboxHandlerDelegate> delegate;
+  OmniboxPopupUI::AttachToWindow(
+      web_contents(), {.omnibox_controller = omnibox_controller.get(),
+                       .searchbox_delegate = &delegate});
+  auto* helper = OmniboxPopupWebContentsHelper::FromWebContents(web_contents());
+  ASSERT_TRUE(helper);
+  EXPECT_EQ(helper->get_omnibox_controller(), omnibox_controller.get());
+
+  content::TestWebUI web_ui;
+  web_ui.set_web_contents(web_contents());
+  auto omnibox_popup_ui = std::make_unique<OmniboxPopupUI>(&web_ui);
+  mojo::PendingRemote<composebox::mojom::PageHandler> composebox_handler;
+  mojo::PendingReceiver<searchbox::mojom::Page> searchbox_page;
+  mojo::PendingRemote<searchbox::mojom::PageHandler> searchbox_handler;
+  omnibox_popup_ui->CreatePageHandler(
+      composebox_handler.InitWithNewPipeAndPassReceiver(),
+      searchbox_page.InitWithNewPipeAndPassRemote(),
+      searchbox_handler.InitWithNewPipeAndPassReceiver());
+  ASSERT_TRUE(omnibox_popup_ui->composebox_handler());
+
+  EXPECT_CALL(delegate, OnEmbeddedPermissionDialogChanged(true, gfx::Size()));
+  omnibox_popup_ui->composebox_handler()->OnPermissionPromptChanged(
+      true, gfx::Size());
+
+  omnibox_popup_ui.reset();
+  OmniboxPopupUI::DetachFromWindow(web_contents());
+  EXPECT_FALSE(helper->get_omnibox_controller());
+  EXPECT_FALSE(helper->searchbox_delegate());
 }
 
 // The in-process theme colors depend on kWebUIInProcessResourceLoadingV2,

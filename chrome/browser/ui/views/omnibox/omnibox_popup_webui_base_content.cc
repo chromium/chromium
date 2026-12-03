@@ -37,7 +37,7 @@
 #include "chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
-#include "chrome/browser/ui/webui/webui_embedding_context.h"
+#include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_window_context.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/omnibox/common/omnibox_features.h"
@@ -182,12 +182,9 @@ OmniboxPopupWebUIBaseContent::ReleaseContentsWrapper() {
   TRACE_EVENT1("omnibox",
                "OmniboxPopupWebUIBaseContent::ReleaseContentsWrapper", "prefix",
                GetMetricPrefix());
-  if (auto* webui_controller = contents_wrapper_->GetWebUIController()) {
-    // Runs while this window still embeds the popup, so that the handlers can
-    // clean up state they added to this window.
-    webui_controller->DetachFromWindow();
-    webui_controller->SetSearchboxHandlerDelegate(nullptr);
-  }
+  // Runs while this window still embeds the popup, so that the handlers can
+  // clean up state they added to this window.
+  OmniboxPopupUI::DetachFromWindow(contents_wrapper_->web_contents());
   contents_wrapper_->SetHost(nullptr);
   SetWebContents(nullptr);
   tab_selection_listener_.reset();
@@ -578,10 +575,6 @@ void OmniboxPopupWebUIBaseContent::AdoptContents() {
           presenter_delegate_->GetLocationBarWidget()) {
     GetWebContents()->SetColorProviderSource(location_bar_widget);
   }
-  if (auto* webui_controller = contents_wrapper_->GetWebUIController()) {
-    webui_controller->SetSearchboxHandlerDelegate(content_delegate_);
-    webui_controller->AttachToWindow(controller_);
-  }
 }
 
 void OmniboxPopupWebUIBaseContent::BindContentsToWindow() {
@@ -596,23 +589,22 @@ void OmniboxPopupWebUIBaseContent::BindContentsToWindow() {
   // LocationBarView can be instantiated in windows that do not have a
   // Browser object (i.e Captive Portal). In that case, features depending on
   // the browser are not supported and should be skipped.
-  if (BrowserWindowInterface* browser = location_bar_->GetBrowser()) {
-    webui::SetBrowserWindowInterface(contents_wrapper_->web_contents(),
-                                     browser);
+  BrowserWindowInterface* browser = location_bar_->GetBrowser();
+  if (browser) {
     tab_selection_listener_ =
         std::make_unique<OmniboxPopupTabSelectionListener>(
             weak_factory_.GetWeakPtr(), browser->GetTabStripModel());
   }
-  // Make the OmniboxController and AdvanceFocus available to the
-  // OmniboxPopupUI.
-  OmniboxPopupWebContentsHelper::CreateForWebContents(GetWebContents());
-  if (auto* helper =
-          OmniboxPopupWebContentsHelper::FromWebContents(GetWebContents())) {
-    helper->set_omnibox_controller(controller_);
-    helper->set_advance_focus_callback(
-        base::BindRepeating(&OmniboxPopupWebUIBaseContent::AdvanceFocus,
-                            weak_factory_.GetWeakPtr()));
-  }
+  // The one attach path for a new page and for an adopted one, whose handlers
+  // it rebinds to this window.
+  OmniboxPopupUI::AttachToWindow(GetWebContents(),
+                                 {.omnibox_controller = controller_,
+                                  .browser_window = browser,
+                                  .searchbox_delegate = content_delegate_});
+  OmniboxPopupWebContentsHelper::FromWebContents(GetWebContents())
+      ->set_advance_focus_callback(
+          base::BindRepeating(&OmniboxPopupWebUIBaseContent::AdvanceFocus,
+                              weak_factory_.GetWeakPtr()));
 
   // Set ViewType::kComponent so `ChromeSpeechRecognitionManagerDelegate`
   // allows speech recognition in `CheckRenderFrameType()`.

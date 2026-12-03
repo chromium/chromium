@@ -44,10 +44,6 @@ namespace base {
 struct Feature;
 }  // namespace base
 
-namespace content {
-class WebContents;
-}  // namespace content
-
 namespace gfx {
 struct PresentationFeedback;
 }  // namespace gfx
@@ -213,8 +209,7 @@ class OmniboxPopupPresenterBase
   OmniboxPopupPresenterDelegate& delegate() const {
     return *presenter_delegate_;
   }
-  // content::WebContentsObserver
-  void PrimaryPageChanged(content::Page& page) override;
+  // content::WebContentsObserver:
   void DidStopLoading() override;
 
   // OmniboxPopupContentDelegate (SearchboxHandler::Delegate):
