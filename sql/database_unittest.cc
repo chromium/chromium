@@ -226,8 +226,13 @@ TEST_P(SQLDatabaseTest, ReleaseCacheMemoryIfNeeded) {
     Database db(options, test::kTestTag);
     EXPECT_TRUE(db.Open(db_path_));
     EXPECT_TRUE(db.Execute("CREATE TABLE data(contents TEXT)"));
-    for (int i = 0; i < 1000; ++i) {
-      EXPECT_TRUE(db.Execute("INSERT INTO data VALUES('Hello world')"));
+    {
+      Transaction transaction(&db);
+      EXPECT_TRUE(transaction.Begin());
+      for (int i = 0; i < 1000; ++i) {
+        EXPECT_TRUE(db.Execute("INSERT INTO data VALUES('Hello world')"));
+      }
+      EXPECT_TRUE(transaction.Commit());
     }
     int current_memory_usage = 0;
     int highwater = 0;
@@ -1607,9 +1612,14 @@ TEST_P(SQLDatabaseTest, RazeTruncate) {
   static constexpr char kCreateSql[] =
       "CREATE TABLE foo (id INTEGER PRIMARY KEY, value)";
   ASSERT_TRUE(db_->Execute(kCreateSql));
-  for (size_t i = 0; i < 24; ++i) {
-    ASSERT_TRUE(
-        db_->Execute("INSERT INTO foo (value) VALUES (randomblob(1024))"));
+  {
+    Transaction transaction(db_.get());
+    ASSERT_TRUE(transaction.Begin());
+    for (size_t i = 0; i < 24; ++i) {
+      ASSERT_TRUE(
+          db_->Execute("INSERT INTO foo (value) VALUES (randomblob(1024))"));
+    }
+    ASSERT_TRUE(transaction.Commit());
   }
 
   // In WAL mode, writes don't reach the database file until a checkpoint
@@ -1637,9 +1647,14 @@ TEST_P(SQLDatabaseTest, Vacuum) {
   ASSERT_TRUE(db_->Vacuum());
 
   ASSERT_TRUE(db_->Execute("CREATE TABLE foo (data)"));
-  for (int i = 0; i < 50; ++i) {
-    ASSERT_TRUE(
-        db_->Execute("INSERT INTO foo (data) VALUES (randomblob(1024))"));
+  {
+    Transaction transaction(db_.get());
+    ASSERT_TRUE(transaction.Begin());
+    for (int i = 0; i < 50; ++i) {
+      ASSERT_TRUE(
+          db_->Execute("INSERT INTO foo (data) VALUES (randomblob(1024))"));
+    }
+    ASSERT_TRUE(transaction.Commit());
   }
 
   // Deleted rows aren't freed, they are moved to the freelist.
