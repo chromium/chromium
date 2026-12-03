@@ -236,23 +236,27 @@ void OmniboxEverywhereHandler::OnDriveUploadClicked(
 void OmniboxEverywhereHandler::StartScreenshare(
     bool prefer_entire_screen,
     StartScreenshareCallback callback) {
-  if (!service_ ||
-      !omnibox_everywhere::prefs::IsScreenshotDisclosureAccepted(profile_)) {
-    std::move(callback).Run(std::nullopt);
-    return;
+  if (auto* omnibox_everywhere_ui =
+          OmniboxContextMenuController::GetOmniboxEverywhereUI(web_contents_)) {
+    omnibox_everywhere_ui->ExecuteScreenshotOption(
+        prefer_entire_screen ? OmniboxEverywhereUI::kScreenshotEntireScreen
+                             : OmniboxEverywhereUI::kScreenshotWindow,
+        screenshare_controller_ ? screenshare_controller_->GetWeakPtr()
+                                : nullptr);
   }
-  ContextualSearchboxHandler::StartScreenshare(prefer_entire_screen,
-                                               std::move(callback));
+  std::move(callback).Run(std::nullopt);
 }
 
 void OmniboxEverywhereHandler::CaptureRegionScreenshot(
     CaptureRegionScreenshotCallback callback) {
-  if (!service_ ||
-      !omnibox_everywhere::prefs::IsScreenshotDisclosureAccepted(profile_)) {
-    std::move(callback).Run(std::nullopt);
-    return;
+  if (auto* omnibox_everywhere_ui =
+          OmniboxContextMenuController::GetOmniboxEverywhereUI(web_contents_)) {
+    omnibox_everywhere_ui->ExecuteScreenshotOption(
+        OmniboxEverywhereUI::kScreenshotRegion,
+        screenshare_controller_ ? screenshare_controller_->GetWeakPtr()
+                                : nullptr);
   }
-  ContextualSearchboxHandler::CaptureRegionScreenshot(std::move(callback));
+  std::move(callback).Run(std::nullopt);
 }
 
 void OmniboxEverywhereHandler::CleanupDrivePicker() {

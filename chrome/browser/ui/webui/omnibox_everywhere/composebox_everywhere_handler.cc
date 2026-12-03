@@ -12,10 +12,11 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
-#include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
+#include "chrome/browser/ui/omnibox/omnibox_context_menu_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service_factory.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
+#include "chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_ui.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
 #include "content/public/browser/web_contents.h"
@@ -97,23 +98,27 @@ void ComposeboxEverywhereHandler::OnDriveUploadClicked(
 void ComposeboxEverywhereHandler::StartScreenshare(
     bool prefer_entire_screen,
     StartScreenshareCallback callback) {
-  if (!service_ ||
-      !omnibox_everywhere::prefs::IsScreenshotDisclosureAccepted(profile_)) {
-    std::move(callback).Run(std::nullopt);
-    return;
+  if (auto* omnibox_everywhere_ui =
+          OmniboxContextMenuController::GetOmniboxEverywhereUI(web_contents_)) {
+    omnibox_everywhere_ui->ExecuteScreenshotOption(
+        prefer_entire_screen ? OmniboxEverywhereUI::kScreenshotEntireScreen
+                             : OmniboxEverywhereUI::kScreenshotWindow,
+        screenshare_controller_ ? screenshare_controller_->GetWeakPtr()
+                                : nullptr);
   }
-  ComposeboxHandler::StartScreenshare(prefer_entire_screen,
-                                      std::move(callback));
+  std::move(callback).Run(std::nullopt);
 }
 
 void ComposeboxEverywhereHandler::CaptureRegionScreenshot(
     CaptureRegionScreenshotCallback callback) {
-  if (!service_ ||
-      !omnibox_everywhere::prefs::IsScreenshotDisclosureAccepted(profile_)) {
-    std::move(callback).Run(std::nullopt);
-    return;
+  if (auto* omnibox_everywhere_ui =
+          OmniboxContextMenuController::GetOmniboxEverywhereUI(web_contents_)) {
+    omnibox_everywhere_ui->ExecuteScreenshotOption(
+        OmniboxEverywhereUI::kScreenshotRegion,
+        screenshare_controller_ ? screenshare_controller_->GetWeakPtr()
+                                : nullptr);
   }
-  ComposeboxHandler::CaptureRegionScreenshot(std::move(callback));
+  std::move(callback).Run(std::nullopt);
 }
 
 void ComposeboxEverywhereHandler::CleanupDrivePicker() {

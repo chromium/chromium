@@ -603,13 +603,16 @@ cr-searchbox-input::part(icon),
 }
 
 /* Pill-only; a focused button stays so ArrowDown on it doesn't drop focus. */
-:host(:is([dropdown-is-visible], [has-user-input], [is-context-menu-open]))
+:host(:is(
+    [dropdown-is-visible],
+    [has-user-input],
+    [is-context-menu-open]))
     .searchbox-icon-button-container.overflow:not(:focus-within) {
   display: none;
 }
 
 :host(:not([dropdown-is-visible]):not([has-user-input]):not(
-    [is-context-menu-open])) #bottomControls {
+    [is-context-menu-open]):not([is-screenshot-menu-open])) #bottomControls {
   inset-inline-end: 48px;
   padding: 0;
   position: absolute;
@@ -618,13 +621,13 @@ cr-searchbox-input::part(icon),
 }
 
 :host(:not([dropdown-is-visible]):not([has-user-input]):not(
-    [is-context-menu-open]))
+    [is-context-menu-open]):not([is-screenshot-menu-open]))
     #inputWrapper:has(#profileIcon[is-enterprise-profile]) #bottomControls {
   inset-inline-end: calc(48px + var(--enterprise-profile-clearance));
 }
 
 :host(:not([dropdown-is-visible]):not([has-user-input]):not(
-    [is-context-menu-open]))
+    [is-context-menu-open]):not([is-screenshot-menu-open]))
     #bottomControls .searchbox-icon-button-container {
   height: 28px;
   width: 28px;
@@ -648,7 +651,7 @@ cr-searchbox-input::part(icon),
 @media (prefers-reduced-motion: reduce) {
   :host,
   :host(:not([dropdown-is-visible]):not([has-user-input]):not(
-      [is-context-menu-open])) #inputWrapper {
+      [is-context-menu-open]):not([is-screenshot-menu-open])) #inputWrapper {
     --loomnibox-animation-duration: 0ms;
   }
 }
