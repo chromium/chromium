@@ -6,17 +6,14 @@
 
 #include <memory>
 
+#include "base/check.h"
 #include "components/constrained_window/constrained_window_views.h"
 #include "components/web_modal/web_contents_modal_dialog_host.h"
-#include "components/web_modal/web_contents_modal_dialog_manager.h"
-#include "ui/gfx/geometry/point.h"
-#include "ui/gfx/geometry/size.h"
-#include "ui/views/border.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
-#include "ui/views/window/dialog_delegate.h"
 
 #if defined(USE_AURA)
+#include "content/public/browser/web_contents.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/window.h"
 #include "ui/wm/core/visibility_controller.h"
@@ -24,10 +21,8 @@
 #include "ui/wm/core/window_modality_controller.h"
 #endif
 
-using web_modal::SingleWebContentsDialogManager;
 using web_modal::SingleWebContentsDialogManagerDelegate;
 using web_modal::WebContentsModalDialogHost;
-using web_modal::ModalDialogHostObserver;
 
 namespace constrained_window {
 
@@ -36,25 +31,9 @@ NativeWebContentsModalDialogManagerViews::
         gfx::NativeWindow dialog,
         SingleWebContentsDialogManagerDelegate* native_delegate)
     : native_delegate_(native_delegate), dialog_(dialog) {
-  ManageDialog();
-}
-
-NativeWebContentsModalDialogManagerViews::
-    ~NativeWebContentsModalDialogManagerViews() {
-  if (host_)
-    host_->RemoveObserver(this);
-
-  for (views::Widget* widget : observed_widgets_) {
-    widget->RemoveObserver(this);
-  }
-  CHECK(!WidgetObserver::IsInObserverList());
-  CHECK(!ModalDialogHostObserver::IsInObserverList());
-}
-
-void NativeWebContentsModalDialogManagerViews::ManageDialog() {
-  views::Widget* widget = GetWidget(dialog());
-  widget->AddObserver(this);
-  observed_widgets_.insert(widget);
+  views::Widget* widget = views::Widget::GetWidgetForNativeWindow(dialog_);
+  CHECK(widget);
+  widget_observation_.Observe(widget);
   widget->set_movement_disabled(true);
 
 #if defined(USE_AURA)
@@ -78,40 +57,61 @@ void NativeWebContentsModalDialogManagerViews::ManageDialog() {
 #endif
 }
 
+NativeWebContentsModalDialogManagerViews::
+    ~NativeWebContentsModalDialogManagerViews() = default;
+
 // SingleWebContentsDialogManager:
 
 bool NativeWebContentsModalDialogManagerViews::IsActive() const {
-  return GetWidget(dialog_)->IsActive();
+  return widget_observation_.GetSource()->IsActive();
 }
 
 void NativeWebContentsModalDialogManagerViews::Show() {
   // The host destroying means the dialogs will be destroyed in short order.
   // Avoid showing dialogs at this point as the necessary native window
   // services may not be present.
-  if (host_destroying_)
+  if (host_destroying_) {
     return;
-
-  views::Widget* widget = GetWidget(dialog());
-#if defined(USE_AURA)
-  std::unique_ptr<wm::SuspendChildWindowVisibilityAnimations> suspend;
-  if (shown_widgets_.find(widget) != shown_widgets_.end()) {
-    suspend = std::make_unique<wm::SuspendChildWindowVisibilityAnimations>(
-        widget->GetNativeWindow()->parent());
   }
-#endif
-  CHECK(host_);
 
-  constrained_window::UpdateWebContentsModalDialogPosition(widget, host_);
-  if (host_->ShouldActivateDialog()) {
-    widget->Show();
+  WebContentsModalDialogHost* host = host_observation_.GetSource();
+  CHECK(host);
+
+  views::Widget* widget = widget_observation_.GetSource();
+  base::WeakPtr<NativeWebContentsModalDialogManagerViews> weak_this =
+      weak_factory_.GetWeakPtr();
+  constrained_window::UpdateWebContentsModalDialogPosition(widget, host);
+  if (!weak_this || !host_observation_.IsObserving()) {
+    return;
+  }
+
+  const bool should_activate =
+      host_observation_.GetSource()->ShouldActivateDialog();
+  {
+#if defined(USE_AURA)
+    std::unique_ptr<wm::SuspendChildWindowVisibilityAnimations> suspend;
+    if (widget_shown_) {
+      suspend = std::make_unique<wm::SuspendChildWindowVisibilityAnimations>(
+          widget->GetNativeWindow()->parent());
+    }
+    widget_shown_ = true;
+#endif
+    if (should_activate) {
+      widget->Show();
+    } else {
+      widget->ShowInactive();
+    }
+  }
+  if (!weak_this) {
+    return;
+  }
+
+  if (should_activate) {
     Focus();
-  } else {
-    widget->ShowInactive();
+    if (!weak_this) {
+      return;
+    }
   }
-
-#if defined(USE_AURA)
-  shown_widgets_.insert(widget);
-#endif
 
 #if !defined(USE_AURA)
   // Don't re-animate when switching tabs. Note this is done on Mac only after
@@ -122,7 +122,7 @@ void NativeWebContentsModalDialogManagerViews::Show() {
 }
 
 void NativeWebContentsModalDialogManagerViews::Hide() {
-  views::Widget* widget = GetWidget(dialog());
+  views::Widget* widget = widget_observation_.GetSource();
 #if defined(USE_AURA)
   auto suspend = std::make_unique<wm::SuspendChildWindowVisibilityAnimations>(
       widget->GetNativeWindow()->parent());
@@ -131,18 +131,25 @@ void NativeWebContentsModalDialogManagerViews::Hide() {
 }
 
 void NativeWebContentsModalDialogManagerViews::Close() {
-  GetWidget(dialog())->Close();
+  widget_observation_.GetSource()->Close();
 }
 
 void NativeWebContentsModalDialogManagerViews::Focus() {
-  views::Widget* widget = GetWidget(dialog());
+  views::Widget* widget = widget_observation_.GetSource();
   if (widget->widget_delegate() &&
-      widget->widget_delegate()->GetInitiallyFocusedView())
+      widget->widget_delegate()->GetInitiallyFocusedView()) {
+    base::WeakPtr<NativeWebContentsModalDialogManagerViews> weak_this =
+        weak_factory_.GetWeakPtr();
     widget->widget_delegate()->GetInitiallyFocusedView()->RequestFocus();
+    if (!weak_this) {
+      return;
+    }
+  }
 #if defined(USE_AURA)
   // We don't necessarily have a RootWindow yet.
-  if (widget->GetNativeView()->GetRootWindow())
+  if (widget->GetNativeView()->GetRootWindow()) {
     widget->GetNativeView()->Focus();
+  }
 #endif
 }
 
@@ -151,16 +158,14 @@ void NativeWebContentsModalDialogManagerViews::Pulse() {}
 // web_modal::ModalDialogHostObserver:
 
 void NativeWebContentsModalDialogManagerViews::OnPositionRequiresUpdate() {
-  DCHECK(host_);
-
-  for (views::Widget* widget : observed_widgets_) {
-    constrained_window::UpdateWebContentsModalDialogPosition(widget, host_);
-  }
+  WebContentsModalDialogHost* host = host_observation_.GetSource();
+  CHECK(host);
+  constrained_window::UpdateWebContentsModalDialogPosition(
+      widget_observation_.GetSource(), host);
 }
 
 void NativeWebContentsModalDialogManagerViews::OnHostDestroying() {
-  host_->RemoveObserver(this);
-  host_ = nullptr;
+  host_observation_.Reset();
   host_destroying_ = true;
 }
 
@@ -178,33 +183,28 @@ void NativeWebContentsModalDialogManagerViews::OnWidgetDestroying(
 
 void NativeWebContentsModalDialogManagerViews::HostChanged(
     WebContentsModalDialogHost* new_host) {
-  if (host_)
-    host_->RemoveObserver(this);
-
-  host_ = new_host;
-
-  // |host_| may be null during WebContents destruction.
-  if (host_) {
-    host_->AddObserver(this);
-
-    for (views::Widget* widget : observed_widgets_) {
-      views::Widget::ReparentNativeView(widget->GetNativeView(),
-                                        host_->GetHostView());
-    }
-
-    OnPositionRequiresUpdate();
+  host_observation_.Reset();
+  if (!new_host) {
+    return;
   }
+
+  host_destroying_ = false;
+  host_observation_.Observe(new_host);
+
+  base::WeakPtr<NativeWebContentsModalDialogManagerViews> weak_this =
+      weak_factory_.GetWeakPtr();
+  views::Widget::ReparentNativeView(
+      widget_observation_.GetSource()->GetNativeView(),
+      new_host->GetHostView());
+  if (!weak_this || !host_observation_.IsObserving()) {
+    return;
+  }
+
+  OnPositionRequiresUpdate();
 }
 
 gfx::NativeWindow NativeWebContentsModalDialogManagerViews::dialog() {
   return dialog_;
-}
-
-views::Widget* NativeWebContentsModalDialogManagerViews::GetWidget(
-    gfx::NativeWindow dialog) {
-  views::Widget* widget = views::Widget::GetWidgetForNativeWindow(dialog);
-  DCHECK(widget);
-  return widget;
 }
 
 void NativeWebContentsModalDialogManagerViews::WidgetClosing(
@@ -212,15 +212,11 @@ void NativeWebContentsModalDialogManagerViews::WidgetClosing(
 #if defined(USE_AURA)
   gfx::NativeView view = widget->GetNativeView()->parent();
   // Allow the parent to animate again.
-  if (view && view->parent())
+  if (view && view->parent()) {
     view->parent()->ClearProperty(aura::client::kAnimationsDisabledKey);
+  }
 #endif
-  widget->RemoveObserver(this);
-  observed_widgets_.erase(widget);
-
-#if defined(USE_AURA)
-  shown_widgets_.erase(widget);
-#endif
+  widget_observation_.Reset();
 
   // Will cause this object to be deleted.
   native_delegate_->WillClose(widget->GetNativeWindow());

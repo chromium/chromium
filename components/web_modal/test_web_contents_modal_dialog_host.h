@@ -5,7 +5,7 @@
 #ifndef COMPONENTS_WEB_MODAL_TEST_WEB_CONTENTS_MODAL_DIALOG_HOST_H_
 #define COMPONENTS_WEB_MODAL_TEST_WEB_CONTENTS_MODAL_DIALOG_HOST_H_
 
-#include "base/compiler_specific.h"
+#include "base/observer_list.h"
 #include "components/web_modal/web_contents_modal_dialog_host.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/native_ui_types.h"
@@ -29,6 +29,7 @@ class TestWebContentsModalDialogHost : public WebContentsModalDialogHost {
   gfx::Point GetDialogPosition(const gfx::Size& size) override;
   void AddObserver(ModalDialogHostObserver* observer) override;
   void RemoveObserver(ModalDialogHostObserver* observer) override;
+  void NotifyPositionRequiresUpdate() override;
 
   void set_max_dialog_size(const gfx::Size& max_dialog_size) {
     max_dialog_size_ = max_dialog_size;
@@ -37,6 +38,7 @@ class TestWebContentsModalDialogHost : public WebContentsModalDialogHost {
  private:
   gfx::NativeView host_view_;
   gfx::Size max_dialog_size_;
+  base::ObserverList<ModalDialogHostObserver> observer_list_;
 };
 
 }  // namespace web_modal

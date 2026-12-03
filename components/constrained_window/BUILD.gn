@@ -47,11 +47,23 @@ static_library("constrained_window") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "constrained_window_views_unittest.cc" ]
+  sources = [
+    "constrained_window_views_unittest.cc",
+    "native_web_contents_modal_dialog_manager_views_unittest.cc",
+  ]
 
   deps = [
     ":constrained_window",
+    "//base",
+    "//components/web_modal",
     "//components/web_modal:test_support",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//testing/gtest",
+    "//ui/base",
+    "//ui/base/mojom",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
     "//ui/views",
     "//ui/views:test_support",
   ]
