@@ -149,6 +149,12 @@ namespace actor::ui {
 class ActorUiTabControllerInterface;
 }  // namespace actor::ui
 
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+namespace agents {
+class AgentTabController;
+}  // namespace agents
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
 namespace chrome_browser_net {
 class NetErrorTabHelper;
 }  // namespace chrome_browser_net
@@ -817,6 +823,7 @@ class TabFeatures {
 #endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  std::unique_ptr<agents::AgentTabController> agent_tab_controller_;
   std::unique_ptr<extensions::NavigationExtensionEnabler>
       navigation_extension_enabler_;
 #endif

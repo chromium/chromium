@@ -356,6 +356,8 @@
 #endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/agents/agent_tab_controller.h"
 #include "chrome/browser/extensions/api/web_navigation/web_navigation_tab_observer.h"
 #include "chrome/browser/extensions/navigation_extension_enabler.h"
 #include "chrome/browser/extensions/tab_helper.h"
@@ -760,6 +762,13 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
           GetUserDataFactory().CreateInstance<actor::ui::ActorUiTabController>(
               tab, tab, actor::ActorKeyedService::Get(profile));
     }
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+    if (agents::AgentServiceFactory::GetForProfile(profile)) {
+      agent_tab_controller_ =
+          GetUserDataFactory().CreateInstance<agents::AgentTabController>(tab,
+                                                                          tab);
+    }
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
     if (glic::GetGlicProviderSpec(profile).SupportsFeature(
             glic::GlicFeature::kSkills)) {
       skills_ui_tab_controller_ =

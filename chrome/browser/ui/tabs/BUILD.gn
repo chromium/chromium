@@ -850,6 +850,8 @@ if (!is_android) {
 
     if (enable_extensions_core) {
       deps += [
+        "//chrome/browser/agents",
+        "//chrome/browser/agents:tab_controller",
         "//chrome/browser/extensions",
         "//chrome/browser/extensions/api/web_navigation",
         "//extensions/browser",
