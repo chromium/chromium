@@ -1143,15 +1143,19 @@ void LocalFrameView::RunPostLifecycleSteps() {
   {
     InvalidationDisallowedScope invalidation_disallowed(*this);
     AllowThrottlingScope allow_throttling(*this);
-    RunAccessibilitySteps();
-    RunIntersectionObserverSteps();
-    if (mobile_friendliness_checker_) {
-      mobile_friendliness_checker_->MaybeRecompute();
-    }
+    {
+      SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(
+          *frame_->GetDocument());
+      RunAccessibilitySteps();
+      RunIntersectionObserverSteps();
+      if (mobile_friendliness_checker_) {
+        mobile_friendliness_checker_->MaybeRecompute();
+      }
 
-    ForAllRemoteFrameViews([](RemoteFrameView& frame_view) {
-      frame_view.UpdateCompositingScaleFactor();
-    });
+      ForAllRemoteFrameViews([](RemoteFrameView& frame_view) {
+        frame_view.UpdateCompositingScaleFactor();
+      });
+    }
 
     NotifyPostLifecycleObservers();
   }
