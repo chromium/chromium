@@ -65,6 +65,7 @@
 #import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h"
 #import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_recorder.h"
 #import "ios/chrome/browser/composebox/coordinator/composebox_constants.h"
+#import "ios/chrome/browser/composebox/coordinator/composebox_drag_and_drop_helper.h"
 #import "ios/chrome/browser/composebox/coordinator/composebox_input_plate_mediator+testing.h"
 #import "ios/chrome/browser/composebox/coordinator/composebox_query_contextualizer_delegate_bridge.h"
 #import "ios/chrome/browser/composebox/coordinator/composebox_url_loader.h"
@@ -2525,37 +2526,41 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
     return;
   }
 
-  // Start the file upload immediately.
+  UTType* contentType = nil;
+  BOOL isPDF =
+      item.type == ComposeboxInputItemType::kComposeboxInputItemTypePDF;
+  if (!isPDF && item.fileURL) {
+    [item.fileURL getResourceValue:&contentType
+                            forKey:NSURLContentTypeKey
+                             error:nil];
+  }
+  [self startFileUploadForItem:item
+                      withData:data
+                      mimeType:ComposeboxMimeTypeForContentType(contentType,
+                                                                isPDF)];
+}
+
+// Transitions `item` to `kUploading` and starts the contextual file upload.
+- (void)startFileUploadForItem:(ComposeboxInputItem*)item
+                      withData:(NSData*)data
+                      mimeType:(std::string)mimeType {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(_sequenceChecker);
   [self setState:ComposeboxInputItemState::kUploading onItem:item];
   [self.consumer updateState:item.state forItemWithIdentifier:item.identifier];
 
-  if (_contextualSearchSession) {
-    mojo_base::BigBuffer buffer(base::apple::NSDataToSpan(data));
-    auto serverToken = _contextualSearchSession->CreateContextToken();
-    // Register the file context with the UI as soon as the token is created so
-    // that it can listen to all file upload events.
-    [self onFileContextAdded:serverToken forIdentifier:identifier];
-    std::string fileName = base::SysNSStringToUTF8(item.title);
-    std::string mimeType;
-    if (item.type == ComposeboxInputItemType::kComposeboxInputItemTypeRawFile) {
-      mimeType = "application/octet-stream";
-      if (item.fileURL) {
-        UTType* contentType = nil;
-        [item.fileURL getResourceValue:&contentType
-                                forKey:NSURLContentTypeKey
-                                 error:nil];
-        if (contentType.preferredMIMEType) {
-          mimeType = base::SysNSStringToUTF8(contentType.preferredMIMEType);
-        }
-      }
-    } else {
-      mimeType = kAdobePortableDocumentFormatMimeType;
-    }
-    _contextualSearchSession->StartFileContextUploadFlow(
-        serverToken, fileName, mimeType, std::move(buffer),
-        GetDefaultImageEncodingOptions());
-    [self notifyContextChanged];
+  if (!_contextualSearchSession) {
+    return;
   }
+  mojo_base::BigBuffer buffer(base::apple::NSDataToSpan(data));
+  base::UnguessableToken serverToken =
+      _contextualSearchSession->CreateContextToken();
+  // Register the file context with the UI as soon as the token is created so
+  // that it can listen to all file upload events.
+  [self onFileContextAdded:serverToken forIdentifier:item.identifier];
+  _contextualSearchSession->StartFileContextUploadFlow(
+      serverToken, base::SysNSStringToUTF8(item.title), std::move(mimeType),
+      std::move(buffer), GetDefaultImageEncodingOptions());
+  [self notifyContextChanged];
 }
 
 - (void)processDriveFileWithIdentifier:(NSString*)identifier
