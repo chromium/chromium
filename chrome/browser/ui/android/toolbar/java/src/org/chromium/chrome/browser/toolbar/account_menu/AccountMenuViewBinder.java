@@ -5,19 +5,16 @@
 package org.chromium.chrome.browser.toolbar.account_menu;
 
 import android.content.Context;
-import android.content.res.Resources;
 import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
-import android.util.Pair;
 import android.view.View;
-import android.view.ViewGroup.MarginLayoutParams;
 import android.widget.ImageView;
 import android.widget.TextView;
 
-import androidx.annotation.Px;
 import androidx.appcompat.content.res.AppCompatResources;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.chrome.browser.sync.ui.IdentityErrorCardViewBinder;
 import org.chromium.chrome.browser.toolbar.R;
@@ -25,7 +22,6 @@ import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.Er
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.IdentityCardProperties;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.MenuItemProperties;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.PromoCardProperties;
-import org.chromium.chrome.browser.ui.signin.AiTierPillUtils;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 import org.chromium.components.browser_ui.widget.containment.ContainerStyle;
 import org.chromium.components.browser_ui.widget.containment.ContainmentItemController;
@@ -117,30 +113,25 @@ public class AccountMenuViewBinder {
             ImageView avatarView = view.findViewById(R.id.account_menu_identity_avatar);
             avatarView.setImageDrawable(profileData.getImage());
 
-            Pair<String, String> primaryAndSecondaryText =
-                    getPrimaryAndSecondaryText(view.getContext(), profileData);
             TextView nameView = view.findViewById(R.id.account_menu_identity_name);
-            nameView.setText(primaryAndSecondaryText.first);
             TextView emailView = view.findViewById(R.id.account_menu_identity_email);
-            if (!primaryAndSecondaryText.second.isEmpty()) {
-                emailView.setText(primaryAndSecondaryText.second);
-                emailView.setVisibility(View.VISIBLE);
+
+            @Nullable String fullName = profileData.getFullName();
+            if (!TextUtils.isEmpty(fullName)) {
+                nameView.setText(fullName);
+                if (profileData.hasDisplayableEmailAddress()) {
+                    emailView.setText(profileData.getAccountEmail());
+                    emailView.setVisibility(View.VISIBLE);
+                } else {
+                    emailView.setVisibility(View.GONE);
+                }
+            } else if (profileData.hasDisplayableEmailAddress()) {
+                nameView.setText(profileData.getAccountEmail());
+                emailView.setVisibility(View.GONE);
             } else {
+                nameView.setText(profileData.getFullNameOrFallbackName(view.getContext()));
                 emailView.setVisibility(View.GONE);
             }
-            // Without the AI tier ring, e.g. with the flags disabled, there is no pill nor
-            // membership.
-            String pillName = profileData.getAiTierPillName();
-            AiTierPillUtils.setTierName(
-                    view.findViewById(R.id.account_menu_identity_ai_tier_pill), pillName);
-            bindMembershipDescription(
-                    nameView,
-                    profileData,
-                    primaryAndSecondaryText.first,
-                    pillName.isEmpty() ? "" : profileData.getAiTierFullName());
-        } else if (propertyKey == IdentityCardProperties.AI_TIER_RING_PADDING) {
-            @Px int ringPadding = model.get(IdentityCardProperties.AI_TIER_RING_PADDING);
-            if (ringPadding > 0) makeRoomForAiTierRing(view, ringPadding);
         } else if (propertyKey == IdentityCardProperties.SHOULD_DISPLAY_MANAGED_HEADER) {
             boolean shouldDisplayManagedHeader =
                     model.get(IdentityCardProperties.SHOULD_DISPLAY_MANAGED_HEADER);
@@ -165,94 +156,6 @@ public class AccountMenuViewBinder {
         } else {
             assert false : "Unhandled property key: " + propertyKey;
         }
-    }
-
-    /**
-     * Makes room for the AI tier ring around the avatar, keeping the avatar and the texts where
-     * they are without the ring.
-     *
-     * <p>TODO(crbug.com/576944682): Move to the layouts after flag cleanup.
-     */
-    private static void makeRoomForAiTierRing(View view, @Px int ringPadding) {
-        Resources resources = view.getResources();
-        ImageView avatarView = view.findViewById(R.id.account_menu_identity_avatar);
-        MarginLayoutParams avatarParams = (MarginLayoutParams) avatarView.getLayoutParams();
-        avatarParams.width =
-                resources.getDimensionPixelSize(R.dimen.account_menu_avatar_size) + 2 * ringPadding;
-        avatarParams.height = avatarParams.width;
-        avatarParams.bottomMargin = -ringPadding;
-        avatarView.setLayoutParams(avatarParams);
-        View content = view.findViewById(R.id.account_menu_identity_content);
-        content.setPaddingRelative(
-                content.getPaddingStart(),
-                resources.getDimensionPixelSize(R.dimen.account_menu_card_padding) - ringPadding,
-                content.getPaddingEnd(),
-                content.getPaddingBottom());
-
-        // The pill is below the ring rather than below the avatar's space.
-        View pill = view.findViewById(R.id.account_menu_identity_ai_tier_pill);
-        MarginLayoutParams pillParams = (MarginLayoutParams) pill.getLayoutParams();
-        pillParams.topMargin =
-                resources.getDimensionPixelSize(R.dimen.account_menu_ai_tier_pill_margin_top)
-                        + ringPadding;
-        pill.setLayoutParams(pillParams);
-    }
-
-    /**
-     * Makes the name a heading and, while the account has the AI tier ring, appends the membership
-     * to it for screen readers, following the profile menu's accessibility spec (greenlines).
-     *
-     * @param tierFullName The tier's full name, or empty if it isn't known, in which case the
-     *     description only says "membership".
-     */
-    private static void bindMembershipDescription(
-            TextView nameView,
-            DisplayableProfileData profileData,
-            String primaryText,
-            String tierFullName) {
-        // TODO(crbug.com/576944682): Make the name a heading in the layouts after flag cleanup.
-        if (SigninFeatureMap.getInstance().isAiTierRingFollowupEnabled()) {
-            nameView.setAccessibilityHeading(true);
-        }
-        // Without the ring, the name reads its text.
-        nameView.setContentDescription(
-                profileData.hasAiTierRing()
-                        ? getDescriptionWithMembership(
-                                nameView.getContext(), primaryText, tierFullName)
-                        : null);
-    }
-
-    /**
-     * Returns the texts shown on the identity card: the name and the email, or only the email or a
-     * fallback name if the name or the email can't be shown. The second text is empty if there is
-     * none.
-     */
-    private static Pair<String, String> getPrimaryAndSecondaryText(
-            Context context, DisplayableProfileData profileData) {
-        String fullName = profileData.getFullName();
-        if (!TextUtils.isEmpty(fullName)) {
-            return new Pair<>(
-                    fullName,
-                    profileData.hasDisplayableEmailAddress() ? profileData.getAccountEmail() : "");
-        } else if (profileData.hasDisplayableEmailAddress()) {
-            return new Pair<>(profileData.getAccountEmail(), "");
-        }
-        return new Pair<>(profileData.getFullNameOrFallbackName(context), "");
-    }
-
-    /**
-     * Returns the name's description with the membership, see {@link #bindMembershipDescription}.
-     */
-    private static String getDescriptionWithMembership(
-            Context context, String primaryText, String tierFullName) {
-        return tierFullName.isEmpty()
-                ? context.getString(
-                        R.string.account_settings_card_description_single_line_with_membership,
-                        primaryText)
-                : context.getString(
-                        R.string.account_settings_card_description_single_line_with_tier,
-                        primaryText,
-                        tierFullName);
     }
 
     public static void bindErrorCard(PropertyModel model, View view, PropertyKey propertyKey) {

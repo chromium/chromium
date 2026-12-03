@@ -432,7 +432,7 @@ public class MainSettings extends ChromeBaseSettingsFragment
                 IdentityServicesProvider.get().getIdentityManager(profile);
         assert identityManager != null;
         ProfileDataCache profileDataCache;
-        if (SigninFeatureMap.getInstance().isAiTierRingFollowupEnabled()) {
+        if (SigninFeatureMap.getInstance().isAiTierRingInSettingsEnabled()) {
             Resources resources = getResources();
             profileDataCache =
                     ProfileDataCache.createWithAiTierRing(

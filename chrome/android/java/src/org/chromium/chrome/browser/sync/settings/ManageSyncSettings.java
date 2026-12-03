@@ -395,7 +395,7 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
                 findPreference(PREF_CENTRAL_ACCOUNT_CARD_PREFERENCE);
         IdentityManager identityManager = getIdentityManager(profile);
         ProfileDataCache profileDataCache;
-        if (SigninFeatureMap.getInstance().isAiTierRingFollowupEnabled()) {
+        if (SigninFeatureMap.getInstance().isAiTierRingInSettingsEnabled()) {
             int imageSize =
                     getResources()
                             .getDimensionPixelSize(
