@@ -566,7 +566,7 @@ void LocalFrameView::Dispose() {
     DCHECK(frame_->IsMainFrame());
     DCHECK(frame_->GetPage());
 
-    viewport_scrollable_area_->ClearScrollableArea();
+    viewport_scrollable_area_->ResetAnimators();
     viewport_scrollable_area_.Clear();
     frame_->GetPage()->GlobalRootScrollerController().Reset();
   }

@@ -2280,7 +2280,7 @@ void WebViewImpl::DidAttachRemoteMainFrame(
 
   auto& viewport = GetPage()->GetVisualViewport();
   DCHECK(!viewport.IsActiveViewport());
-  viewport.Reset();
+  viewport.ResetScrollAndScale();
 }
 
 void WebViewImpl::DidDetachLocalMainFrame() {
@@ -3530,7 +3530,7 @@ void WebViewImpl::ResetScrollAndScaleState() {
     last_page_lifecycle_state_update_restored_from_bfcache_ = false;
     return;
   }
-  GetPage()->GetVisualViewport().Reset();
+  GetPage()->GetVisualViewport().ResetScrollAndScale();
 
   auto* main_local_frame = DynamicTo<LocalFrame>(GetPage()->MainFrame());
   if (!main_local_frame) {

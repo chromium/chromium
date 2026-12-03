@@ -243,7 +243,9 @@ void PaintLayerScrollableArea::DisposeImpl() {
   if (resizer_)
     resizer_->Destroy();
 
-  ClearScrollableArea();
+  // ResetAnimators so we detach animations and scroll callbacks are run for
+  // any in-progress scroll animations.
+  ResetAnimators();
 
   layer_ = nullptr;
 }

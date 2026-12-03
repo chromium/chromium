@@ -137,7 +137,7 @@ void ScrollableArea::Dispose() {
   has_been_disposed_ = true;
 }
 
-void ScrollableArea::ClearScrollableArea() {
+void ScrollableArea::ResetAnimators() {
   if (mac_scrollbar_animator_)
     mac_scrollbar_animator_->Dispose();
   if (scroll_animator_) {

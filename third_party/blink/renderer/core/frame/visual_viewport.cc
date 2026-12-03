@@ -233,7 +233,7 @@ VisualViewport::VisualViewport(Page& owner)
       unique_id, CompositorElementIdNamespace::kPrimary);
   scroll_element_id_ = CompositorElementIdFromUniqueObjectId(
       unique_id, CompositorElementIdNamespace::kScroll);
-  Reset();
+  ResetScrollAndScale();
 }
 
 const TransformPaintPropertyNode*
@@ -550,7 +550,7 @@ void VisualViewport::SetSize(const gfx::Size& size,
   }
 }
 
-void VisualViewport::Reset() {
+void VisualViewport::ResetScrollAndScale() {
   SetScaleAndLocation(1, is_pinch_gesture_active_, gfx::PointF());
 }
 

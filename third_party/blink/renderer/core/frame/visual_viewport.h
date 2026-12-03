@@ -135,8 +135,8 @@ class CORE_EXPORT VisualViewport : public GarbageCollected<VisualViewport>,
   // +/- zooming).
   gfx::RectF VisibleRect(IncludeScrollbarsInRect = kExcludeScrollbars) const;
 
-  // Resets the viewport to initial state.
-  void Reset();
+  // Resets the viewport's scroll offset and scale to initial state.
+  void ResetScrollAndScale();
 
   // Let the viewport know that the main frame changed size (either through
   // screen rotation on Android or window resize elsewhere).
