@@ -18,6 +18,7 @@
 #include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/prefs/pref_service.h"
+#include "components/sync/protocol/app_list_specifics.pb.h"
 #include "services/preferences/public/cpp/dictionary_value_update.h"
 #include "services/preferences/public/cpp/scoped_pref_update.h"
 #include "third_party/skia/include/core/SkBitmap.h"

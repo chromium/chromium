@@ -16,6 +16,7 @@ static_library("app_icon_color_cache") {
     "//base",
     "//chrome/browser/profiles:profile",
     "//components/prefs",
+    "//components/sync/protocol",
     "//services/preferences/public/cpp",
     "//ui/gfx",
   ]
@@ -32,6 +33,7 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//chrome/test:test_support",
+    "//components/sync/protocol",
     "//content/test:test_support",
     "//ui/gfx",
   ]

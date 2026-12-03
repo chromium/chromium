@@ -5,6 +5,8 @@
 #ifndef ASH_PUBLIC_CPP_APP_LIST_APP_LIST_TYPES_H_
 #define ASH_PUBLIC_CPP_APP_LIST_APP_LIST_TYPES_H_
 
+#include <stdint.h>
+
 #include <optional>
 #include <ostream>
 #include <string>
@@ -15,13 +17,15 @@
 #include "ash/public/cpp/shelf_types.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
-#include "base/functional/callback_forward.h"
-#include "base/task/thread_pool.h"
+#include "base/functional/callback.h"
 #include "components/sync/model/string_ordinal.h"
-#include "components/sync/protocol/app_list_specifics.pb.h"
 #include "ui/base/models/image_model.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/range/range.h"
+
+namespace sync_pb {
+enum AppListSpecifics_ColorGroup : int;
+}  // namespace sync_pb
 
 namespace ash {
 
@@ -80,7 +84,7 @@ class ASH_PUBLIC_EXPORT IconColor {
   static constexpr int kHueInvalid = kHueMin - 1;
 
   IconColor();
-  IconColor(sync_pb::AppListSpecifics::ColorGroup background_color, int hue);
+  IconColor(sync_pb::AppListSpecifics_ColorGroup background_color, int hue);
   IconColor(const IconColor&);
   IconColor& operator=(const IconColor&);
   ~IconColor();
@@ -98,15 +102,14 @@ class ASH_PUBLIC_EXPORT IconColor {
   // non-empty and `hue_` is in the valid range.
   bool IsValid() const;
 
-  sync_pb::AppListSpecifics::ColorGroup background_color() const {
+  sync_pb::AppListSpecifics_ColorGroup background_color() const {
     return background_color_;
   }
   int hue() const { return hue_; }
 
  private:
   // Indicates an icon's background color.
-  sync_pb::AppListSpecifics::ColorGroup background_color_ =
-      sync_pb::AppListSpecifics::COLOR_EMPTY;
+  sync_pb::AppListSpecifics_ColorGroup background_color_;
 
   // Indicates an icon's hue. NOTE: `hue_` falls in the range of [-1,360] that
   // is different from the normal range which is [0, 360). See the comments for

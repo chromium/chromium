@@ -11,7 +11,9 @@
 #include "base/check.h"
 #include "base/files/file.h"
 #include "base/functional/callback.h"
+#include "base/task/thread_pool.h"
 #include "build/branding_buildflags.h"
+#include "components/sync/protocol/app_list_specifics.pb.h"
 
 namespace ash {
 
@@ -136,7 +138,8 @@ constexpr int IconColor::kHueInvalid;
 constexpr int IconColor::kHueMin;
 constexpr int IconColor::kHueMax;
 
-IconColor::IconColor() = default;
+IconColor::IconColor()
+    : background_color_(sync_pb::AppListSpecifics::COLOR_EMPTY) {}
 
 IconColor::IconColor(sync_pb::AppListSpecifics::ColorGroup background_color,
                      int hue)

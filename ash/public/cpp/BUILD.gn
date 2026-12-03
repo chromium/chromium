@@ -414,6 +414,7 @@ component("cpp") {
     "//components/prefs",
     "//components/search_engines",
     "//components/sync/model",
+    "//components/sync/protocol",
     "//components/sync_device_info",
     "//components/tab_groups",
     "//components/user_manager",
