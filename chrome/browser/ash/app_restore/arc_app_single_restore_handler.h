@@ -10,7 +10,7 @@
 
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
-#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ash/app_restore/app_restore_arc_task_handler.h"
@@ -19,6 +19,8 @@
 #include "components/services/app_service/public/cpp/app_launch_util.h"
 #include "components/services/app_service/public/cpp/intent.h"
 
+class Profile;
+
 namespace ash::app_restore {
 
 // ArcAppSingleRestoreHandler class restore single ARC app with ghost window
@@ -26,7 +28,12 @@ namespace ash::app_restore {
 class ArcAppSingleRestoreHandler
     : public full_restore::ArcGhostWindowHandler::Observer {
  public:
-  ArcAppSingleRestoreHandler();
+  // `profile` is the Profile whose ARC app is restored by `this`.
+  // `ghost_window_handler` is used to show the ghost window.
+  // Both must not be null and must outlive `this`.
+  ArcAppSingleRestoreHandler(
+      Profile* profile,
+      full_restore::ArcGhostWindowHandler* ghost_window_handler);
   ~ArcAppSingleRestoreHandler() override;
 
   ArcAppSingleRestoreHandler(const ArcAppSingleRestoreHandler&) = delete;
@@ -35,8 +42,7 @@ class ArcAppSingleRestoreHandler
 
   // Launch the ARC app and corresponding ghost window by the given launch
   // parameters. It's expected only called once.
-  void LaunchGhostWindowWithApp(Profile* profile,
-                                const std::string& app_id,
+  void LaunchGhostWindowWithApp(const std::string& app_id,
                                 apps::IntentPtr intent,
                                 int event_flags,
                                 arc::GhostWindowType window_type,
@@ -64,10 +70,9 @@ class ArcAppSingleRestoreHandler
   // Called when ARC app has ready. It's expected only called once.
   void SendAppLaunchRequestToARC();
 
-  // For test usage.
-  raw_ptr<full_restore::ArcGhostWindowHandler> ghost_window_handler_ = nullptr;
+  const raw_ref<Profile> profile_;
+  const raw_ref<full_restore::ArcGhostWindowHandler> ghost_window_handler_;
 
-  raw_ptr<Profile> profile_;
   std::optional<std::string> app_id_;
   bool is_cancelled_ = false;
 

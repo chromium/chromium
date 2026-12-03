@@ -127,9 +127,9 @@ bool WindowPredictor::LaunchArcAppWithGhostWindow(
   CHECK(predict_window_info, base::NotFatalUntil::M160);
 
   arc_task_handler->GetWindowPredictorArcAppRestoreHandler(launch_counter)
-      ->LaunchGhostWindowWithApp(
-          profile, arc_app_id, intent ? intent->Clone() : nullptr, event_flags,
-          window_type, std::move(predict_window_info));
+      ->LaunchGhostWindowWithApp(arc_app_id, intent ? intent->Clone() : nullptr,
+                                 event_flags, window_type,
+                                 std::move(predict_window_info));
 
   base::UmaHistogramEnumeration(kWindowPredictorLaunchHistogram,
                                 WindowPredictorLaunchType::kSuccess);

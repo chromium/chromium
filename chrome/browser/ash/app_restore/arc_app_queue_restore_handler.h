@@ -28,6 +28,7 @@
 #include "ui/wm/public/activation_change_observer.h"
 
 class PrefService;
+class Profile;
 
 namespace apps {
 class AppUpdate;
@@ -85,9 +86,12 @@ class ArcAppQueueRestoreHandler
   // `ChromeShelfController`.
   // `scheduler_configuration_manager` should be non-null and must outlive
   // `this`. In tests, it may be null.
+  // `profile` is the Profile whose ARC apps are restored by `this`. It must not
+  // be null and must outlive `this`.
   ArcAppQueueRestoreHandler(
       PrefService* local_state,
-      SchedulerConfigurationManagerBase* scheduler_configuration_manager);
+      SchedulerConfigurationManagerBase* scheduler_configuration_manager,
+      Profile* profile);
   ArcAppQueueRestoreHandler(const ArcAppQueueRestoreHandler&) = delete;
   ArcAppQueueRestoreHandler& operator=(const ArcAppQueueRestoreHandler&) =
       delete;
@@ -96,6 +100,7 @@ class ArcAppQueueRestoreHandler
   // Invoked when the restoration process can start. Reads the restore data, and
   // add the ARC apps windows to `windows_` and `no_stack_windows_`. For each
   // AppLaunchHandler, it is only expected be called once.
+  // `app_launch_handler` must be for the same Profile as `this`.
   void RestoreArcApps(AppLaunchHandler* app_launch_handler);
 
   void OnAppConnectionReady();
@@ -202,6 +207,7 @@ class ArcAppQueueRestoreHandler
   void RecordRestoreResult();
 
   const raw_ref<PrefService> local_state_;
+  const raw_ref<Profile> profile_;
 
   raw_ptr<AppLaunchHandler, DanglingUntriaged> handler_ = nullptr;
 

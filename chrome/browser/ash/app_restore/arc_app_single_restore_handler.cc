@@ -4,10 +4,10 @@
 
 #include "chrome/browser/ash/app_restore/arc_app_single_restore_handler.h"
 
+#include "base/check_deref.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
-#include "chrome/browser/ash/app_restore/app_restore_arc_task_handler_factory.h"
 #include "chrome/browser/ash/app_restore/arc_ghost_window_handler.h"
 #include "chrome/browser/ash/arc/session/arc_session_manager.h"
 #include "chrome/browser/profiles/profile.h"
@@ -45,14 +45,17 @@ float GetDisplayScaleFactor(int64_t display_id) {
 
 }  // namespace
 
-ArcAppSingleRestoreHandler::ArcAppSingleRestoreHandler() {
-  observation_.Observe(full_restore::ArcGhostWindowHandler::Get());
+ArcAppSingleRestoreHandler::ArcAppSingleRestoreHandler(
+    Profile* profile,
+    full_restore::ArcGhostWindowHandler* ghost_window_handler)
+    : profile_(CHECK_DEREF(profile)),
+      ghost_window_handler_(CHECK_DEREF(ghost_window_handler)) {
+  observation_.Observe(&ghost_window_handler_.get());
 }
 
 ArcAppSingleRestoreHandler::~ArcAppSingleRestoreHandler() = default;
 
 void ArcAppSingleRestoreHandler::LaunchGhostWindowWithApp(
-    Profile* profile,
     const std::string& app_id,
     apps::IntentPtr intent,
     int event_flags,
@@ -70,27 +73,16 @@ void ArcAppSingleRestoreHandler::LaunchGhostWindowWithApp(
   if (!is_shelf_ready_) {
     not_ready_callback_ = base::BindOnce(
         &ArcAppSingleRestoreHandler::LaunchGhostWindowWithApp,
-        weak_ptr_factory_.GetWeakPtr(), profile, app_id, std::move(intent),
-        event_flags, window_type, std::move(window_info));
+        weak_ptr_factory_.GetWeakPtr(), app_id, std::move(intent), event_flags,
+        window_type, std::move(window_info));
     return;
   }
-
-  CHECK(profile, base::NotFatalUntil::M160);
-  profile_ = profile;
 
   // For each single restore handler, the LaunchApp should be only called once.
   CHECK(!app_id_.has_value(), base::NotFatalUntil::M160);
   app_id_ = app_id;
   intent_ = std::move(intent);
   event_flags_ = event_flags;
-
-  // Unit test use injected window handler.
-  if (!ghost_window_handler_) {
-    ghost_window_handler_ =
-        AppRestoreArcTaskHandlerFactory::GetForProfile(profile)
-            ->window_handler();
-  }
-  CHECK(ghost_window_handler_, base::NotFatalUntil::M160);
 
   // Fill restore data by launch parameter to reuse full restore related
   // functions.
@@ -144,7 +136,7 @@ void ArcAppSingleRestoreHandler::LaunchGhostWindowWithApp(
 
   // TODO: Add initial launch type on `LaunchArcGhostWindow`, rather update ARC
   // app states manually here.
-  ArcAppListPrefs* prefs = ArcAppListPrefs::Get(profile_);
+  ArcAppListPrefs* prefs = ArcAppListPrefs::Get(&profile_.get());
   if (prefs) {
     auto app_info = prefs->GetApp(app_id);
     if (app_info) {
@@ -153,7 +145,7 @@ void ArcAppSingleRestoreHandler::LaunchGhostWindowWithApp(
     }
   }
 
-  if (IsAppReadyForLaunch(profile_, app_id)) {
+  if (IsAppReadyForLaunch(&profile_.get(), app_id)) {
     // SendAppLaunchRequestToARC will reset `app_id_` after request sent.
     SendAppLaunchRequestToARC();
   }
@@ -197,8 +189,7 @@ void ArcAppSingleRestoreHandler::SendAppLaunchRequestToARC() {
   if (!app_id_.has_value())
     return;
 
-  CHECK(profile_, base::NotFatalUntil::M160);
-  auto* proxy = apps::AppServiceProxyFactory::GetForProfile(profile_);
+  auto* proxy = apps::AppServiceProxyFactory::GetForProfile(&profile_.get());
   CHECK(proxy, base::NotFatalUntil::M160);
 
   // TODO(sstan): Add new launch source.

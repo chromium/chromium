@@ -56,6 +56,7 @@ class AppRestoreArcTaskHandler : public KeyedService,
   // `ChromeShelfController`.
   // `scheduler_configuration_manager` should be non-null and must outlive
   // `this`. In tests, it may be null.
+  // `profile` must not be null and must outlive `this`.
   AppRestoreArcTaskHandler(
       PrefService* local_state,
       SchedulerConfigurationManagerBase* scheduler_configuration_manager,
@@ -127,6 +128,7 @@ class AppRestoreArcTaskHandler : public KeyedService,
   const raw_ref<PrefService> local_state_;
   const raw_ptr<SchedulerConfigurationManagerBase>
       scheduler_configuration_manager_;
+  const raw_ref<Profile> profile_;
 
   base::ScopedObservation<ArcAppListPrefs, ArcAppListPrefs::Observer>
       arc_prefs_observer_{this};

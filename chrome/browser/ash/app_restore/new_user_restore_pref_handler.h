@@ -57,7 +57,7 @@ class NewUserRestorePrefHandler
   // Callback method for preference changes.
   void OnPreferenceChanged(const std::string& pref_name);
 
-  raw_ptr<Profile> profile_ = nullptr;
+  const raw_ptr<Profile> profile_;
 
   bool is_restore_pref_changed_ = false;
   bool is_restore_pref_synced_ = false;

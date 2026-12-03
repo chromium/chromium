@@ -158,7 +158,7 @@ class FullRestoreService : public KeyedService,
                           ash::SessionTerminationManager::Observer>
       session_termination_observation_{this};
 
-  raw_ptr<Profile> profile_ = nullptr;
+  const raw_ptr<Profile> profile_;
   PrefChangeRegistrar pref_change_registrar_;
 
   // If the user of `profile_` is not the primary user, and hasn't been the

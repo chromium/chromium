@@ -35,12 +35,13 @@ AppRestoreArcTaskHandler::AppRestoreArcTaskHandler(
     SchedulerConfigurationManagerBase* scheduler_configuration_manager,
     Profile* profile)
     : local_state_(CHECK_DEREF(local_state)),
-      scheduler_configuration_manager_(scheduler_configuration_manager) {
+      scheduler_configuration_manager_(scheduler_configuration_manager),
+      profile_(CHECK_DEREF(profile)) {
   if (!scheduler_configuration_manager_) {
     CHECK_IS_TEST();
   }
 
-  ArcAppListPrefs* prefs = ArcAppListPrefs::Get(profile);
+  ArcAppListPrefs* prefs = ArcAppListPrefs::Get(&profile_.get());
   if (!prefs)
     return;
 
@@ -181,6 +182,9 @@ void AppRestoreArcTaskHandler::OnShelfReady() {
 
 void AppRestoreArcTaskHandler::Shutdown() {
   arc_app_queue_restore_handlers_.clear();
+  // ArcAppSingleRestoreHandlers refer to `window_handler_`, so they need to
+  // be destroyed before it.
+  arc_app_single_restore_handlers_.clear();
   window_handler_.reset();
 }
 
@@ -190,7 +194,8 @@ AppRestoreArcTaskHandler::CreateOrGetArcAppQueueRestoreHandler(
     bool call_init_callback) {
   if (!arc_app_queue_restore_handlers_.count(launcher_tag)) {
     auto handler = std::make_unique<ArcAppQueueRestoreHandler>(
-        &local_state_.get(), scheduler_configuration_manager_.get());
+        &local_state_.get(), scheduler_configuration_manager_.get(),
+        &profile_.get());
     if (call_init_callback) {
       handler->OnArcPlayStoreEnabledChanged(arc_play_store_enabled_);
       if (app_connection_ready_)
@@ -209,7 +214,8 @@ ArcAppSingleRestoreHandler*
 AppRestoreArcTaskHandler::CreateOrGetArcAppSingleRestoreHandler(
     LauncherTag launcher_tag) {
   if (!arc_app_single_restore_handlers_.count(launcher_tag)) {
-    auto handler = std::make_unique<ArcAppSingleRestoreHandler>();
+    auto handler = std::make_unique<ArcAppSingleRestoreHandler>(
+        &profile_.get(), window_handler_.get());
     if (shelf_ready_)
       handler->OnShelfReady();
     return arc_app_single_restore_handlers_

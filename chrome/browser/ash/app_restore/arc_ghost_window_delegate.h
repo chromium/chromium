@@ -68,7 +68,7 @@ class ArcGhostWindowDelegate
   int64_t display_id_;
   double scale_factor_;
   chromeos::WindowStateType window_state_;
-  raw_ptr<exo::ClientControlledShellSurface> shell_surface_;
+  const raw_ptr<exo::ClientControlledShellSurface> shell_surface_;
 
   base::ScopedObservation<ArcGhostWindowHandler,
                           ArcGhostWindowHandler::Observer>
