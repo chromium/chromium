@@ -257,6 +257,24 @@ public class TabStateAttributesTest {
     }
 
     @Test
+    public void testDestroyCancelsLowPrioritySave() {
+        TabStateAttributesRegistry.createAttributesForTab(
+                mTab, TabStateAttributes.StoreKey.class, TabCreationState.FROZEN_ON_RESTORE);
+        TabStateAttributes attributes = getAttributes();
+        attributes.addObserver(mAttributesObserver);
+        attributes.setStateForTesting(DirtinessState.UNTIDY);
+        for (TabObserver observer : TabTestUtils.getTabObservers(mTab)) {
+            observer.onLoadStopped(mTab, /* toDifferentDocument= */ false);
+        }
+
+        TabStateAttributesRegistry.clearForTesting(mTab);
+        ShadowLooper.idleMainLooper(
+                TabStateAttributes.DEFAULT_LOW_PRIORITY_SAVE_DELAY_MS, TimeUnit.MILLISECONDS);
+        assertEquals(DirtinessState.UNTIDY, attributes.getDirtinessState());
+        verifyNoMoreInteractions(mAttributesObserver);
+    }
+
+    @Test
     public void testLoadStopped_NTPInTabGroup() {
         TabStateAttributesRegistry.createAttributesForTab(
                 mTab, TabStateAttributes.StoreKey.class, TabCreationState.FROZEN_ON_RESTORE);

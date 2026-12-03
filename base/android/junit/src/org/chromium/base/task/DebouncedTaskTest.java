@@ -5,15 +5,18 @@
 package org.chromium.base.task;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.shadows.ShadowLooper;
 
+import org.chromium.base.GarbageCollectionTestUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 
+import java.lang.ref.WeakReference;
 import java.util.concurrent.TimeUnit;
 
 /** Unit tests for {@link DebouncedTask}. */
@@ -108,6 +111,41 @@ public class DebouncedTaskTest {
         mTask.trigger();
         advanceTime(DELAY_MS / 2);
         assertEquals(2, mRunCount);
+    }
+
+    @Test
+    public void testCancel() {
+        mTask.trigger();
+        mTask.triggerWithImmediateDispatch();
+        mTask.cancel();
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        assertEquals(0, mRunCount);
+
+        mTask.trigger();
+        mTask.triggerWithImmediateDispatch();
+        advanceTime(DELAY_MS / 2);
+        assertEquals(1, mRunCount);
+
+        mTask.trigger();
+        mTask.cancel();
+        // A new request starts a new timer rather than joining the cancelled one.
+        mTask.trigger();
+        advanceTime(DELAY_MS / 2);
+        assertEquals(1, mRunCount);
+        advanceTime(DELAY_MS / 2);
+        assertEquals(2, mRunCount);
+    }
+
+    @Test
+    public void testCancelReleasesTask() {
+        DebouncedTask task = new DebouncedTask(TaskTraits.USER_VISIBLE, DELAY_MS, () -> {});
+        task.trigger();
+        task.triggerWithImmediateDispatch();
+        task.cancel();
+        WeakReference<DebouncedTask> taskRef = new WeakReference<>(task);
+        task = null;
+        // Both runs are still queued.
+        assertTrue(GarbageCollectionTestUtils.canBeGarbageCollected(taskRef));
     }
 
     @Test
