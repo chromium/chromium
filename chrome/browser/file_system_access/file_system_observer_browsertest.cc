@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -29,7 +30,6 @@
 #include "content/public/test/file_system_chooser_test_helpers.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "ui/shell_dialogs/select_file_dialog.h"
 #include "url/gurl.h"
 
 namespace {
@@ -102,7 +102,6 @@ class FileSystemObserverTest : public InProcessBrowserTest {
 
   void TearDown() override {
     ASSERT_TRUE(temp_dir_.Delete());
-    ui::SelectFileDialog::SetFactory(nullptr);
     InProcessBrowserTest::TearDown();
   }
 
@@ -119,9 +118,7 @@ class FileSystemObserverTest : public InProcessBrowserTest {
       EXPECT_TRUE(base::WriteFile(file_path, "observe me"));
     }
 
-    ui::SelectFileDialog::SetFactory(
-        std::make_unique<content::FakeSelectFileDialogFactory>(
-            std::vector<base::FilePath>{file_path}));
+    dialog_factory_.emplace(std::vector<base::FilePath>{file_path});
     EXPECT_TRUE(NavigateToURL(GetWebContents(), test_url_));
     return file_path;
   }
@@ -134,9 +131,7 @@ class FileSystemObserverTest : public InProcessBrowserTest {
           temp_dir_.GetPath(), FILE_PATH_LITERAL("test"), &dir_path));
     }
 
-    ui::SelectFileDialog::SetFactory(
-        std::make_unique<content::FakeSelectFileDialogFactory>(
-            std::vector<base::FilePath>{dir_path}));
+    dialog_factory_.emplace(std::vector<base::FilePath>{dir_path});
     EXPECT_TRUE(NavigateToURL(GetWebContents(), test_url_));
     return dir_path;
   }
@@ -280,9 +275,8 @@ class FileSystemObserverTest : public InProcessBrowserTest {
 
     FileSystemAccessPermissionRequestManager::FromWebContents(GetWebContents())
         ->set_auto_response_for_test(permissions::PermissionAction::GRANTED);
-    ui::SelectFileDialog::SetFactory(
-        std::make_unique<content::FakeSelectFileDialogFactory>(
-            std::vector<base::FilePath>{sentinel_dir}));
+    content::ScopedSelectFileDialogFactory dialog_factory(
+        std::vector<base::FilePath>{sentinel_dir});
 
     std::string sentinel_script = content::JsReplace(
         R"""((async () => {
@@ -347,6 +341,7 @@ class FileSystemObserverTest : public InProcessBrowserTest {
 
  protected:
   base::ScopedTempDir temp_dir_;
+  std::optional<content::ScopedSelectFileDialogFactory> dialog_factory_;
   GURL test_url_;
 };
 

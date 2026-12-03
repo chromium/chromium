@@ -39,9 +39,6 @@
 #include "net/dns/mock_host_resolver.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features_generated.h"
-#include "ui/shell_dialogs/select_file_dialog.h"
-#include "ui/shell_dialogs/select_file_dialog_factory.h"
-#include "ui/shell_dialogs/select_file_policy.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -199,7 +196,6 @@ class ChromeFileSystemAccessPermissionContextBrowserTestBase
   }
 
   void TearDownOnMainThread() override {
-    ui::SelectFileDialog::SetFactory(nullptr);
     content::SetFileSystemAccessPermissionContext(
         browser()->GetProfile(),
         /*permission_context=*/nullptr);
@@ -277,9 +273,8 @@ class ChromeFileSystemAccessPermissionContextBrowserTestBase
       const std::string& handle_name,
       const base::FilePath& path_to_verify,
       bool expect_extended_grants = false) {
-    ui::SelectFileDialog::SetFactory(
-        std::make_unique<content::FakeSelectFileDialogFactory>(
-            std::vector<base::FilePath>{path_to_verify}));
+    content::ScopedSelectFileDialogFactory dialog_factory(
+        std::vector<base::FilePath>{path_to_verify});
 
     // Auto-grant permissions.
     FileSystemAccessPermissionRequestManager::FromWebContents(GetWebContents())
@@ -364,9 +359,8 @@ class ChromeFileSystemAccessPermissionContextBrowserTest
   // Picks `dir` with the fake file picker and exposes it to the page as
   // `self.dirHandle` with readwrite permission.
   void PickDirectoryAsDirHandle(const base::FilePath& dir) {
-    ui::SelectFileDialog::SetFactory(
-        std::make_unique<content::FakeSelectFileDialogFactory>(
-            std::vector<base::FilePath>{dir}));
+    content::ScopedSelectFileDialogFactory dialog_factory(
+        std::vector<base::FilePath>{dir});
     FileSystemAccessPermissionRequestManager::FromWebContents(GetWebContents())
         ->set_auto_response_for_test(permissions::PermissionAction::GRANTED);
     ASSERT_TRUE(content::ExecJs(GetWebContents(), R"((async () => {
@@ -400,9 +394,8 @@ IN_PROC_BROWSER_TEST_F(ChromeFileSystemAccessPermissionContextBrowserTest,
 
   // Move the new file to the removed file path which is under the target
   // directory `dir_path`.
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{dir_path}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{dir_path});
   ASSERT_TRUE(content::ExecJs(GetWebContents(), R"((async () => {
         self.dirHandle = await self.showDirectoryPicker({mode: 'readwrite'});
       })())"));
@@ -412,8 +405,6 @@ IN_PROC_BROWSER_TEST_F(ChromeFileSystemAccessPermissionContextBrowserTest,
       })())"));
 
   // Not verifying any permissions, but the test should end without crashing.
-
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 // Verifies that if a `FileSystemFileHandle`'s underlying file is removed and
@@ -430,8 +421,6 @@ IN_PROC_BROWSER_TEST_F(ChromeFileSystemAccessPermissionContextBrowserTest,
   const GURL url = embedded_test_server()->GetURL("/empty.html");
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
 
-  base::ScopedClosureRunner reset_dialog_factory(
-      base::BindOnce([]() { ui::SelectFileDialog::SetFactory(nullptr); }));
   ASSERT_NO_FATAL_FAILURE(PickDirectoryAsDirHandle(test_dir));
 
   EXPECT_EQ(content::EvalJs(GetWebContents(), R"((async () => {
@@ -496,8 +485,6 @@ IN_PROC_BROWSER_TEST_F(ChromeFileSystemAccessPermissionContextBrowserTest,
   const GURL url = embedded_test_server()->GetURL("/empty.html");
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
 
-  base::ScopedClosureRunner reset_dialog_factory(
-      base::BindOnce([]() { ui::SelectFileDialog::SetFactory(nullptr); }));
   ASSERT_NO_FATAL_FAILURE(PickDirectoryAsDirHandle(test_dir));
 
   for (const char* git_dir : {".git", ".Git"}) {
@@ -656,8 +643,6 @@ IN_PROC_BROWSER_TEST_F(ChromeFileSystemAccessPermissionContextBrowserTest,
   const GURL url = embedded_test_server()->GetURL("/empty.html");
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
 
-  base::ScopedClosureRunner reset_dialog_factory(
-      base::BindOnce([]() { ui::SelectFileDialog::SetFactory(nullptr); }));
   ASSERT_NO_FATAL_FAILURE(PickDirectoryAsDirHandle(test_dir));
 
   for (const auto& [repo, git_dir] : kRepos) {
@@ -795,8 +780,6 @@ IN_PROC_BROWSER_TEST_F(ChromeFileSystemAccessPermissionContextBrowserTest,
         content::SetFileSystemAccessPermissionContext(profile, context);
       },
       profile, this->permission_context()));
-  base::ScopedClosureRunner reset_dialog_factory(
-      base::BindOnce([]() { ui::SelectFileDialog::SetFactory(nullptr); }));
 
   ASSERT_NO_FATAL_FAILURE(PickDirectoryAsDirHandle(test_dir));
 
@@ -864,8 +847,6 @@ IN_PROC_BROWSER_TEST_F(ChromeFileSystemAccessPermissionContextBrowserTest,
   const GURL url = embedded_test_server()->GetURL("/empty.html");
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
 
-  base::ScopedClosureRunner reset_dialog_factory(
-      base::BindOnce([]() { ui::SelectFileDialog::SetFactory(nullptr); }));
   ASSERT_NO_FATAL_FAILURE(PickDirectoryAsDirHandle(test_dir));
 
   auto move_into_refs = [&](std::string_view dir_name) {
@@ -936,8 +917,6 @@ IN_PROC_BROWSER_TEST_F(ChromeFileSystemAccessPermissionContextBrowserTest,
   const GURL url = embedded_test_server()->GetURL("/empty.html");
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
 
-  base::ScopedClosureRunner reset_dialog_factory(
-      base::BindOnce([]() { ui::SelectFileDialog::SetFactory(nullptr); }));
   ASSERT_NO_FATAL_FAILURE(PickDirectoryAsDirHandle(test_dir));
 
   auto run_script = [&](std::string_view body) {
@@ -1024,8 +1003,6 @@ IN_PROC_BROWSER_TEST_F(ChromeFileSystemAccessPermissionContextBrowserTest,
                          test_file_path.BaseName().AsUTF8Unsafe())));
 
   // Not verifying any permissions, but the test should end without crashing.
-
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 class ChromeFileSystemAccessPermissionContextRevokeAndRestoreBrowserTest
@@ -1092,9 +1069,8 @@ IN_PROC_BROWSER_TEST_F(
     ChromeFileSystemAccessPermissionContextRevokeAndRestoreBrowserTest,
     RemoveFile_RevokesReadInFileHandlePermissionOnly) {
   const base::FilePath test_file = CreateTestFile("test file contents");
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{test_file}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_file});
 
   // Auto-grant permissions.
   FileSystemAccessPermissionRequestManager::FromWebContents(GetWebContents())
@@ -1153,8 +1129,6 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ("denied", content::EvalJs(GetWebContents(), R"((async () => {
              return await self.handle.queryPermission({mode: 'read'});
             })())"));
-
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 // Tests that recreation of a removed file and calling createWritable with
@@ -1163,9 +1137,8 @@ IN_PROC_BROWSER_TEST_F(
     ChromeFileSystemAccessPermissionContextRevokeAndRestoreBrowserTest,
     BypassRevocationViaCreateWritableWithKeepExistingData) {
   const base::FilePath test_file = CreateTestFile("test file contents");
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{test_file}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_file});
 
   // Auto-grant permissions.
   FileSystemAccessPermissionRequestManager::FromWebContents(GetWebContents())
@@ -1234,8 +1207,6 @@ IN_PROC_BROWSER_TEST_F(
                     /*expected_extended_write=*/true);
   EXPECT_TRUE(permission_context()->IsPathInDowngradedReadPathsForTesting(
       origin, test_file));
-
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 // Tests that after fileHandle.remove() is called, both the initial file handle
@@ -1245,9 +1216,8 @@ IN_PROC_BROWSER_TEST_F(
     ChromeFileSystemAccessPermissionContextRevokeAndRestoreBrowserTest,
     RemoveFile_RevokesReadPermissionForIndexedDBCopy) {
   const base::FilePath test_file = CreateTestFile("test file contents");
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{test_file}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_file});
 
   // Auto-grant permissions.
   FileSystemAccessPermissionRequestManager::FromWebContents(GetWebContents())
@@ -1326,8 +1296,6 @@ IN_PROC_BROWSER_TEST_F(
   const url::Origin origin = GetOrigin();
   EXPECT_TRUE(permission_context()->IsPathInDowngradedReadPathsForTesting(
       origin, test_file));
-
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 // Tests that fileHandle.remove() on a file from a directory with readwrite
@@ -1339,9 +1307,8 @@ IN_PROC_BROWSER_TEST_F(
   const base::FilePath test_file = CreateTestFile("test file contents");
   const base::FilePath test_dir = temp_dir().GetPath();
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{test_dir}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_dir});
 
   // Auto-grant permissions.
   // NOTE: This only works for operations not requiring UserActivation.
@@ -1457,8 +1424,6 @@ IN_PROC_BROWSER_TEST_F(
             })())"));
   // NOTE: As the file is removed, we can't check the path permission via a new
   // file handle.
-
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 // Tests that dirHandle.removeEntry() on a file from a directory with readwrite
@@ -1470,9 +1435,8 @@ IN_PROC_BROWSER_TEST_F(
   const base::FilePath test_file = CreateTestFile("test file contents");
   const base::FilePath test_dir = temp_dir().GetPath();
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{test_dir}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_dir});
 
   // Auto-grant permissions.
   FileSystemAccessPermissionRequestManager::FromWebContents(GetWebContents())
@@ -1565,8 +1529,6 @@ IN_PROC_BROWSER_TEST_F(
             })())"));
   // NOTE: As the file is removed, we can't check the path permission via a new
   // file handle.
-
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 // Tests that after a file is written to the removed file path via
@@ -1597,8 +1559,6 @@ IN_PROC_BROWSER_TEST_F(
 
   // After writing, read permission should be restored.
   VerifyPermissionsRestored(origin, test_file_path);
-
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 // Tests that after a file is moved to the removed file path, the read
@@ -1645,9 +1605,8 @@ IN_PROC_BROWSER_TEST_F(
 
   // Move the new file to the removed file path which is under the target
   // directory `dir_path`.
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{dir_path}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{dir_path});
   ASSERT_TRUE(content::ExecJs(GetWebContents(), R"((async () => {
         self.dirHandle = await self.showDirectoryPicker({mode: 'readwrite'});
       })())"));
@@ -1659,8 +1618,6 @@ IN_PROC_BROWSER_TEST_F(
   // file path.
   VerifyPermissionsRestored(origin, test_file_path,
                             /*expect_extended_grants=*/true);
-
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 // Verifies that once remove() revokes a file handle's read grant, moving the
@@ -1704,9 +1661,8 @@ IN_PROC_BROWSER_TEST_F(
     ASSERT_TRUE(base::CreateTemporaryDirInDir(
         temp_dir().GetPath(), FILE_PATH_LITERAL("dest"), &dest_dir_path));
   }
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{dest_dir_path}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{dest_dir_path});
   ASSERT_TRUE(content::ExecJs(GetWebContents(), R"((async () => {
         self.dirHandle = await self.showDirectoryPicker({mode: 'readwrite'});
       })())"));
@@ -1738,8 +1694,6 @@ IN_PROC_BROWSER_TEST_F(
                     content::PermissionStatus::GRANTED,
                     /*expected_extended_read=*/false,
                     /*expected_extended_write=*/true);
-
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 // Verifies that after remove() revokes a directory handle's read grant, an
@@ -1768,9 +1722,8 @@ IN_PROC_BROWSER_TEST_F(
     ASSERT_TRUE(base::CreateTemporaryDirInDir(
         temp_dir().GetPath(), FILE_PATH_LITERAL("target"), &test_dir_path));
   }
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{test_dir_path}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_dir_path});
   FileSystemAccessPermissionRequestManager::FromWebContents(GetWebContents())
       ->set_auto_response_for_test(permissions::PermissionAction::GRANTED);
   ASSERT_TRUE(content::ExecJs(GetWebContents(), R"((async () => {
@@ -1831,8 +1784,6 @@ IN_PROC_BROWSER_TEST_F(
           return e.name;
         }
       })())"));
-
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -1855,9 +1806,8 @@ IN_PROC_BROWSER_TEST_F(
   SetUpAndGetHandleWithInitialPermissions("fileHandle", removed_file,
                                           /*expect_extended_grants=*/true);
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{directory}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{directory});
   ASSERT_TRUE(content::ExecJs(GetWebContents(), R"((async () => {
         self.dirHandle = await self.showDirectoryPicker({mode: 'readwrite'});
       })())"));
@@ -1913,8 +1863,6 @@ IN_PROC_BROWSER_TEST_F(
           return e.name;
         }
       })())"));
-
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -1930,9 +1878,8 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
   const url::Origin origin = GetOrigin();
   permission_context()->SetOriginHasExtendedPermissionForTesting(origin);
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{directory}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{directory});
   FileSystemAccessPermissionRequestManager::FromWebContents(GetWebContents())
       ->set_auto_response_for_test(permissions::PermissionAction::GRANTED);
   ASSERT_TRUE(content::ExecJs(GetWebContents(), R"((async () => {
@@ -1971,8 +1918,6 @@ IN_PROC_BROWSER_TEST_F(
       ChromeFileSystemAccessPermissionContext::HandleType::kDirectory,
       content::PermissionStatus::DENIED, content::PermissionStatus::GRANTED,
       /*expected_extended_read=*/false, /*expected_extended_write=*/true);
-
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 // Tests that after a file is renamed to the removed file path, the read
@@ -2028,8 +1973,6 @@ IN_PROC_BROWSER_TEST_F(
   // removed file path.
   VerifyPermissionsRestored(origin, test_file_path,
                             /*expect_extended_grants=*/true);
-
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
@@ -2059,9 +2002,8 @@ IN_PROC_BROWSER_TEST_F(
     ASSERT_TRUE(base::WriteFile(source, "replacement secret"));
   }
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{lower}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{lower});
   ASSERT_TRUE(content::ExecJs(GetWebContents(), R"(
     (async () => {
       [self.alias] = await self.showOpenFilePicker();
@@ -2166,9 +2108,8 @@ IN_PROC_BROWSER_TEST_F(
     NotifyFileCreatedFromShowSaveFilePicker) {
   // Install fake file picker factory.
   const base::FilePath expected_file_path = CreateTestFile("");
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{expected_file_path}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{expected_file_path});
 
   // Initialize permission context.
   Profile* const profile = browser()->GetProfile();
@@ -2201,9 +2142,6 @@ IN_PROC_BROWSER_TEST_F(
       file_created_from_show_save_file_picker_future.Take();
   EXPECT_EQ(file_picker_binding_context, expected_url);
   EXPECT_EQ(url.path(), expected_file_path);
-
-  // Uninstall fake file picker factory.
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 // Tests that PerformAfterWriteChecks() that is called by
@@ -2213,9 +2151,8 @@ IN_PROC_BROWSER_TEST_F(
     ChromeFileSystemAccessPermissionContextPrerenderingBrowserTest,
     PerformAfterWriteChecks) {
   const base::FilePath test_file = CreateTestFile("");
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{test_file}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_file});
 
   TestFileSystemAccessPermissionContext permission_context(
       browser()->GetProfile());
@@ -2278,8 +2215,6 @@ IN_PROC_BROWSER_TEST_F(
 
   // PerformAfterWriteChecks() should be called in the activated page.
   EXPECT_TRUE(permission_context.performed_after_write_checks());
-
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 // Tests that ConfirmSensitiveEntryAccess() is called by
@@ -2288,9 +2223,8 @@ IN_PROC_BROWSER_TEST_F(
     ChromeFileSystemAccessPermissionContextPrerenderingBrowserTest,
     MoveFileAndConfirmSensitiveEntryAccess) {
   const base::FilePath test_file = CreateTestFile("test.txt");
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<content::FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{test_file}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_file});
 
   TestFileSystemAccessPermissionContext permission_context(
       browser()->GetProfile());
@@ -2352,9 +2286,6 @@ IN_PROC_BROWSER_TEST_F(
   // Checks that ConfirmSensitiveEntryAccess() is called again to verify the
   // move target file name.
   EXPECT_TRUE(permission_context.confirm_sensitive_entry_access());
-
-  // Uninstall fake file picker factory.
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 class FileSystemChromeAppTest : public extensions::PlatformAppBrowserTest {

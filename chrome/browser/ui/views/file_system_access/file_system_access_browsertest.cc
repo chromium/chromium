@@ -35,7 +35,6 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/file_system_access/file_system_access_page_action_controller.h"
-#include "chrome/browser/ui/views/file_system_access/file_system_access_test_utils.h"
 #include "chrome/browser/ui/views/file_system_access/file_system_access_usage_bubble_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
@@ -75,6 +74,7 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/point_f.h"
+#include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/webui/webui_allowlist.h"
 
 using safe_browsing::ClientDownloadRequest;
@@ -111,7 +111,6 @@ class FileSystemAccessBrowserTest : public InProcessBrowserTest {
   void TearDown() override {
     InProcessBrowserTest::TearDown();
     ASSERT_TRUE(temp_dir_.Delete());
-    ui::SelectFileDialog::SetFactory(nullptr);
   }
 
   bool IsFullscreen() {
@@ -142,9 +141,8 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessBrowserTest, SaveFile) {
   const base::FilePath test_file = CreateTestFile("");
   const std::string file_contents = "file contents to write";
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<SelectPredeterminedFileDialogFactory>(
-          std::vector<base::FilePath>{test_file}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_file});
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_test_server()->GetURL("/title1.html")));
   content::WebContents* web_contents =
@@ -186,9 +184,8 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessBrowserTest, OpenFile) {
   const base::FilePath test_file = CreateTestFile("");
   const std::string file_contents = "file contents to write";
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<SelectPredeterminedFileDialogFactory>(
-          std::vector<base::FilePath>{test_file}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_file});
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_test_server()->GetURL("/title1.html")));
   content::WebContents* web_contents =
@@ -236,9 +233,8 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessBrowserTest, FullscreenOpenFile) {
   const base::FilePath test_file = CreateTestFile("");
   GURL frame_url = embedded_test_server()->GetURL("/title1.html");
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<SelectPredeterminedFileDialogFactory>(
-          std::vector<base::FilePath>{test_file}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_file});
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_test_server()->GetURL("/title1.html")));
   content::WebContents* web_contents =
@@ -313,9 +309,8 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessBrowserSlowLoadTest,
   const base::FilePath test_file = CreateTestFile("");
   const std::string file_contents = "file contents to write";
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<SelectPredeterminedFileDialogFactory>(
-          std::vector<base::FilePath>{test_file}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_file});
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_test_server()->GetURL("/title1.html")));
 
@@ -426,9 +421,8 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessBrowserTest,
       "file-system-access-write";
   GURL frame_url = embedded_test_server()->GetURL("/title1.html");
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<SelectPredeterminedFileDialogFactory>(
-          std::vector<base::FilePath>{test_file}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_file});
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), frame_url));
   content::WebContents* web_contents =
       browser()->GetTabStripModel()->GetActiveWebContents();
@@ -484,9 +478,8 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessBrowserTest,
   const base::FilePath test_file = CreateTestFile("");
   const std::string file_contents = "file contents to write";
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<SelectPredeterminedFileDialogFactory>(
-          std::vector<base::FilePath>{test_file}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_file});
 
   auto url = embedded_test_server()->GetURL("/title1.html");
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
@@ -566,9 +559,8 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessBrowserTest,
   const base::FilePath test_file = CreateTestFile("");
   const std::string file_contents = "file contents to write";
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<SelectPredeterminedFileDialogFactory>(
-          std::vector<base::FilePath>{test_file}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_file});
 
   auto url = embedded_test_server()->GetURL("/title1.html");
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
@@ -634,9 +626,8 @@ class PersistedPermissionsFileSystemAccessBrowserTest
   void SetUpSharedWorkerTest(net::EmbeddedTestServer& https_server,
                              base::FilePath& test_file) {
     test_file = CreateTestFile("initial data");
-    ui::SelectFileDialog::SetFactory(
-        std::make_unique<SelectPredeterminedFileDialogFactory>(
-            std::vector<base::FilePath>{test_file}));
+    content::ScopedSelectFileDialogFactory dialog_factory(
+        std::vector<base::FilePath>{test_file});
 
     StartSharedWorkerHttpsServer(https_server);
 
@@ -860,9 +851,8 @@ class PersistedPermissionsFileSystemAccessBrowserTest
 IN_PROC_BROWSER_TEST_F(PersistedPermissionsFileSystemAccessBrowserTest,
                        RevokePermissionAfterNavigation) {
   const base::FilePath test_file = CreateTestFile("");
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<SelectPredeterminedFileDialogFactory>(
-          std::vector<base::FilePath>{test_file}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_file});
 
   net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
   https_server.SetCertHostnames({"a.com", "b.com", "c.com"});
@@ -1048,9 +1038,8 @@ IN_PROC_BROWSER_TEST_F(PersistedPermissionsFileSystemAccessBrowserTest,
 IN_PROC_BROWSER_TEST_F(PersistedPermissionsFileSystemAccessBrowserTest,
                        ThirdPartyIframeTransferredHandleUseBlocked) {
   const base::FilePath test_file = CreateTestFile("initial data");
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<SelectPredeterminedFileDialogFactory>(
-          std::vector<base::FilePath>{test_file}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_file});
 
   net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
   https_server.SetCertHostnames({"a.com", "b.com"});
@@ -1272,9 +1261,8 @@ IN_PROC_BROWSER_TEST_F(
 IN_PROC_BROWSER_TEST_F(PersistedPermissionsFileSystemAccessBrowserTest,
                        RevokePermissionAfterClosingTab) {
   const base::FilePath test_file = CreateTestFile("");
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<SelectPredeterminedFileDialogFactory>(
-          std::vector<base::FilePath>{test_file}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_file});
 
   net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
   https_server.SetCertHostnames({"a.com", "b.com"});
@@ -1439,9 +1427,8 @@ IN_PROC_BROWSER_TEST_F(PersistedPermissionsFileSystemAccessBrowserTest,
       std::make_unique<ChromeFileSystemAccessPermissionContext>(
           browser()->GetProfile());
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<SelectPredeterminedFileDialogFactory>(
-          std::vector<base::FilePath>{test_file}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_file});
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), test_url));
 
   // The usage indicator is not initially visible.
@@ -1509,9 +1496,8 @@ IN_PROC_BROWSER_TEST_F(PersistedPermissionsFileSystemAccessBrowserTest,
 IN_PROC_BROWSER_TEST_F(PersistedPermissionsFileSystemAccessBrowserTest,
                        UsageIndicatorHiddenAfterNavigationWithBackgroundTab) {
   const base::FilePath test_file = CreateTestFile("");
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<SelectPredeterminedFileDialogFactory>(
-          std::vector<base::FilePath>{test_file}));
+  content::ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{test_file});
 
   const GURL test_url = embedded_test_server()->GetURL("/title1.html");
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), test_url));
@@ -1837,7 +1823,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessBrowserTest, ShowOpenFileThenHide) {
 
   // Open the dialog and wait until it's created.
   content::SelectFileDialogRecorder recorder;
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<content::ObservableSelectFileDialogFactory>(
           recorder.GetWeakPtr()));
   ASSERT_EQ(42,
@@ -1872,7 +1858,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessBrowserTest,
 
   // Open the dialog and wait until it's created.
   content::SelectFileDialogRecorder recorder;
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<content::ObservableSelectFileDialogFactory>(
           recorder.GetWeakPtr()));
   ASSERT_EQ(42,
@@ -1916,7 +1902,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessBrowserTest,
 
   // Open the dialog and wait until it's created.
   content::SelectFileDialogRecorder recorder;
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<content::ObservableSelectFileDialogFactory>(
           recorder.GetWeakPtr()));
   EXPECT_EQ(42,
@@ -1994,9 +1980,8 @@ class FileSystemAccessBrowserTestForWebUI : public InProcessBrowserTest {
         ->set_auto_response_for_test(permissions::PermissionAction::DENIED);
 
     // Open the dialog and choose the file.
-    ui::SelectFileDialog::SetFactory(
-        std::make_unique<SelectPredeterminedFileDialogFactory>(
-            std::vector<base::FilePath>{test_file_path}));
+    content::ScopedSelectFileDialogFactory dialog_factory(
+        std::vector<base::FilePath>{test_file_path});
     EXPECT_TRUE(
         content::ExecJs(web_contents,
                         "window.showOpenFilePicker().then("
@@ -2024,9 +2009,8 @@ class FileSystemAccessBrowserTestForWebUI : public InProcessBrowserTest {
         ->set_auto_response_for_test(permissions::PermissionAction::DENIED);
 
     // Open the dialog and choose the directory.
-    ui::SelectFileDialog::SetFactory(
-        std::make_unique<SelectPredeterminedFileDialogFactory>(
-            std::vector<base::FilePath>{dir_path}));
+    content::ScopedSelectFileDialogFactory dialog_factory(
+        std::vector<base::FilePath>{dir_path});
 
     EXPECT_TRUE(
         content::ExecJs(web_contents,

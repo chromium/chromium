@@ -134,7 +134,6 @@ if (!is_android) {
       "//extensions:test_support",
       "//net:test_support",
       "//testing/gtest",
-      "//ui/shell_dialogs",
       "//url",
     ]
 

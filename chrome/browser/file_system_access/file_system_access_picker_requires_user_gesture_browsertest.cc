@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
 #include <string>
 
 #include "base/files/file_path.h"
@@ -27,7 +28,6 @@
 #include "content/public/test/file_system_chooser_test_helpers.h"
 #include "net/dns/mock_host_resolver.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "ui/shell_dialogs/select_file_dialog.h"
 
 namespace {
 enum class MethodName : int {
@@ -86,7 +86,6 @@ class FileSystemAccessPickerRequiresUserGestureTest
 
   void TearDown() override {
     InProcessBrowserTest::TearDown();
-    ui::SelectFileDialog::SetFactory(nullptr);
     ASSERT_TRUE(temp_dir_.Delete());
   }
 
@@ -116,9 +115,7 @@ class FileSystemAccessPickerRequiresUserGestureTest
                      : CreateTestFile();
 
     // File/Directory will automatically be selected by picker.
-    ui::SelectFileDialog::SetFactory(
-        std::make_unique<content::FakeSelectFileDialogFactory>(
-            std::vector<base::FilePath>{file_path_}));
+    dialog_factory_.emplace(std::vector<base::FilePath>{file_path_});
   }
 
   base::FilePath CreateTestFile() {
@@ -175,6 +172,7 @@ class FileSystemAccessPickerRequiresUserGestureTest
  protected:
   const MethodName api_method_name_;
   base::ScopedTempDir temp_dir_;
+  std::optional<content::ScopedSelectFileDialogFactory> dialog_factory_;
   base::FilePath file_path_;
   testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
   content::FakeFileSystemAccessPermissionContext permission_context_;
