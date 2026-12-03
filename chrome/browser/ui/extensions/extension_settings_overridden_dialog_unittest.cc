@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/extensions/extension_settings_overridden_dialog.h"
 
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
@@ -17,9 +18,12 @@
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/uninstall_reason.h"
+#include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
 #include "extensions/common/extension_features.h"
+#include "extensions/common/extension_id.h"
 #include "extensions/common/manifest.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 namespace {
 
@@ -439,4 +443,48 @@ TEST_F(ExtensionSettingsOverriddenDialogUnitTest,
                   .GetTotalCountsForPrefix("Extensions.SettingsOverridden."
                                            "SearchOverriddenDialogResult.")
                   .empty());
+}
+
+TEST_F(ExtensionSettingsOverriddenDialogUnitTest,
+       ExplicitChoiceDialogLimitsToOneActiveDialogAtATime) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      extensions_features::kSearchEngineExplicitChoiceDialog);
+
+  const extensions::Extension* extension_one = AddExtension("one");
+  const extensions::Extension* extension_two = AddExtension("two");
+
+  auto create_explicit_choice_params = [](const extensions::ExtensionId& id) {
+    ExtensionSettingsOverriddenDialog::Params params =
+        CreateTestDialogParams(id);
+    params.content.previous_setting.emplace();
+    params.content.new_setting.emplace();
+    return params;
+  };
+
+  ExtensionSettingsOverriddenDialog first_dialog(
+      create_explicit_choice_params(extension_one->id()), *profile());
+  EXPECT_TRUE(first_dialog.ShouldShow());
+  first_dialog.OnDialogWillBeShown();
+
+  // While an explicit-choice dialog is open, a second one is blocked, while
+  // non-explicit-choice dialogs remain unaffected.
+  ExtensionSettingsOverriddenDialog second_dialog(
+      create_explicit_choice_params(extension_two->id()), *profile());
+  EXPECT_FALSE(second_dialog.ShouldShow());
+  ExtensionSettingsOverriddenDialog other_dialog(
+      CreateTestDialogParams(extension_two->id()), *profile());
+  EXPECT_TRUE(other_dialog.ShouldShow());
+
+  // Closing the first dialog releases the lock before running the result
+  // callback so a follow-up dialog can show immediately.
+  bool callback_ran = false;
+  first_dialog.SetDialogResultCallback(
+      base::BindLambdaForTesting([&](DialogResult) {
+        callback_ran = true;
+        EXPECT_TRUE(second_dialog.ShouldShow());
+      }));
+  first_dialog.HandleDialogResult(DialogResult::kDialogDismissed);
+  EXPECT_TRUE(callback_ran);
+  EXPECT_TRUE(second_dialog.ShouldShow());
 }

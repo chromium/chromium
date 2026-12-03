@@ -568,9 +568,10 @@ IN_PROC_BROWSER_TEST_F(SettingsOverriddenExplicitChoiceDialogInteractiveUiTest,
 
 IN_PROC_BROWSER_TEST_F(SettingsOverriddenExplicitChoiceDialogInteractiveUiTest,
                        OnlyOneDialogShownAtATimeAcrossWindows) {
-  // Create a second browser window.
+  // Use an incognito second window so the two windows have separate per-profile
+  // state, ensuring the process-wide active-dialog limit is exercised.
   BrowserWindowInterface* second_browser =
-      CreateBrowser(browser()->GetProfile());
+      CreateIncognitoBrowser(browser()->GetProfile());
   ASSERT_TRUE(second_browser);
 
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSecondWebContentsId);

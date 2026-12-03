@@ -7,6 +7,7 @@
 #include <set>
 #include <utility>
 
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
@@ -46,6 +47,14 @@ namespace {
 using extensions::ExtensionId;
 
 constexpr char kShownExtensionDataKey[] = "shown_for_extensions";
+
+// Ensures at most one explicit-choice dialog is open at a time across all
+// browser windows (including across regular and off-the-record windows).
+// If a user has a confirmation dialog open, this ensures they can
+// search in all other windows without encountering a second instance of the
+// same dialog.  Users should be able to search for information about the dialog
+// itself, for examplle.
+bool g_explicit_choice_dialog_showing = false;
 
 // A series of helpers to record which profiles the dialog has already shown
 // for (in this session only).
@@ -165,6 +174,10 @@ bool ExtensionSettingsOverriddenDialog::ShouldShow() {
     return false;
   }
 
+  if (UsesExplicitChoiceUi() && g_explicit_choice_dialog_showing) {
+    return false;
+  }
+
   if (HasShownFor(*profile_, params_.controlling_extension_id)) {
     return false;
   }
@@ -227,6 +240,11 @@ void ExtensionSettingsOverriddenDialog::OnDialogWillBeShown() {
   CHECK(ShouldShow(), base::NotFatalUntil::M162);
   show_time_ = base::TimeTicks::Now();
 
+  if (UsesExplicitChoiceUi()) {
+    CHECK(!g_explicit_choice_dialog_showing);
+    active_dialog_reset_.emplace(&g_explicit_choice_dialog_showing, true);
+  }
+
   MarkShownFor(*profile_, params_.controlling_extension_id);
   // Extension state lives on the original profile; so does the dedupe.
   if (params_.search_override_stack) {
@@ -241,6 +259,11 @@ void ExtensionSettingsOverriddenDialog::HandleDialogResult(
   CHECK(!params_.controlling_extension_id.empty(), base::NotFatalUntil::M162);
   CHECK(HasShownFor(*profile_, params_.controlling_extension_id),
         base::NotFatalUntil::M162);
+
+  // Release the active-dialog lock before any early return or result callback
+  // so rejecting one extension can immediately prompt for another overriding
+  // extension.
+  active_dialog_reset_.reset();
 
   // It's possible the extension was removed or disabled while the dialog was
   // being displayed. If this is the case, bail early.
@@ -336,6 +359,12 @@ void ExtensionSettingsOverriddenDialog::SetDialogResultCallback(
   CHECK(base::FeatureList::IsEnabled(
       extensions_features::kSearchEngineExplicitChoiceDialog));
   dialog_result_callback_ = std::move(callback);
+}
+
+bool ExtensionSettingsOverriddenDialog::UsesExplicitChoiceUi() const {
+  return base::FeatureList::IsEnabled(
+             extensions_features::kSearchEngineExplicitChoiceDialog) &&
+         params_.content.new_setting && params_.content.previous_setting;
 }
 
 void ExtensionSettingsOverriddenDialog::DisableControllingExtension() {
