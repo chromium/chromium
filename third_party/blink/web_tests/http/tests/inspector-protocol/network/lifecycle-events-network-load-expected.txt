@@ -1,0 +1,54 @@
+Tests the connection and security fields of the responses of a network load: each response of an HTTPS redirect chain, an HTTPS script, and a memory cache hit of that script.
+HTTPS redirect chain:
+requestWillBeSent count: 4
+ redirectResponse of redirect2.pl:
+  307 redirect1.pl
+    securityState: secure
+    securityDetails: subjectName=, has TLS protocol=true
+    remoteIPAddress: 127.0.0.1
+    remotePort: 8443
+    protocol: http/1.1
+    has connectionId: true
+ redirectResponse of redirect3.pl:
+  302 redirect2.pl
+    securityState: unknown
+    securityDetails: subjectName=undefined, has TLS protocol=false
+    remoteIPAddress: 127.0.0.1
+    remotePort: 8443
+    protocol: http/1.1
+    has connectionId: true
+ redirectResponse of final.js:
+  301 redirect3.pl
+    securityState: unknown
+    securityDetails: subjectName=undefined, has TLS protocol=false
+    remoteIPAddress: 127.0.0.1
+    remotePort: 8443
+    protocol: http/1.1
+    has connectionId: true
+ final response:
+  200 final.js
+    securityState: unknown
+    securityDetails: subjectName=undefined, has TLS protocol=false
+    remoteIPAddress: 127.0.0.1
+    remotePort: 8443
+    protocol: http/1.1
+    has connectionId: true
+HTTPS script, then the same script from the memory cache:
+ network:
+  200 one-script.php
+    securityState: secure
+    securityDetails: subjectName=, has TLS protocol=true
+    remoteIPAddress: 127.0.0.1
+    remotePort: 8443
+    protocol: http/1.1
+ memory cache:
+  200 one-script.php
+    securityState: secure
+    securityDetails: subjectName=, has TLS protocol=true
+    remoteIPAddress: 127.0.0.1
+    remotePort: 8443
+    protocol: http/1.1
+requestServedFromCache has the id of the cached request: true
+the two requests have different ids: true
+the memory cache response has the fields of the network response: true
+
