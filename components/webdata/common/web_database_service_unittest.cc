@@ -5,12 +5,21 @@
 #include "components/webdata/common/web_database_service.h"
 
 #include <array>
+#include <memory>
+#include <utility>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/task/task_traits.h"
+#include "base/task/thread_pool.h"
+#include "base/test/bind.h"
 #include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/test/test_waitable_event.h"
 #include "components/os_crypt/async/browser/test_utils.h"
 #include "components/webdata/common/web_database.h"
 #include "components/webdata/common/web_database_service.h"
@@ -65,15 +74,21 @@ class WebDatabaseServiceTest : public testing::Test {
   WebDatabaseServiceTest() = default;
   ~WebDatabaseServiceTest() override = default;
 
-  void SetUp() override {
+  void InitOnSequences(
+      scoped_refptr<base::SequencedTaskRunner> ui_task_runner,
+      scoped_refptr<base::SequencedTaskRunner> db_task_runner) {
     wdbs_ = base::MakeRefCounted<WebDatabaseService>(
-        base::FilePath(WebDatabase::kInMemoryPath),
-        base::SequencedTaskRunner::GetCurrentDefault(),
-        base::SequencedTaskRunner::GetCurrentDefault());
+        base::FilePath(WebDatabase::kInMemoryPath), std::move(ui_task_runner),
+        std::move(db_task_runner));
 
     wdbs_->AddTable(std::make_unique<TestTable>());
     wdbs_->LoadDatabase(os_crypt_.get());
     WaitForEmptyDBSequence();
+  }
+
+  void SetUp() override {
+    InitOnSequences(base::SequencedTaskRunner::GetCurrentDefault(),
+                    base::SequencedTaskRunner::GetCurrentDefault());
   }
 
   void TearDown() override {
@@ -142,6 +157,50 @@ TEST_F(WebDatabaseServiceTest, ScheduleDBTaskWithResult_Cancelable) {
   EXPECT_THAT(results[0].Get<1>(), ValueOfWDResult<int64_t>(0));
   // requests[1] got cancelled.
   EXPECT_THAT(results[2].Get<1>(), ValueOfWDResult<int64_t>(2));
+}
+
+class WebDatabaseServiceCrossSequenceTest : public WebDatabaseServiceTest {
+ public:
+  void SetUp() override {
+    InitOnSequences(
+        base::SequencedTaskRunner::GetCurrentDefault(),
+        base::ThreadPool::CreateSequencedTaskRunner({base::MayBlock()}));
+  }
+};
+
+// Tests that cancelling a pending cross-sequence read request before it runs
+// destroys its consumer callback on the originating sequence rather than on the
+// DB sequence.
+TEST_F(WebDatabaseServiceCrossSequenceTest,
+       CancelRequest_DestroysConsumerOnOriginSequence) {
+  // Block the DB sequence to ensure `handle`'s task is cancelled before it
+  // starts executing.
+  base::TestWaitableEvent unblock_db;
+  wdbs().GetDbSequence()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&] { unblock_db.Wait(); }));
+
+  // Expect that the request is cancelled and thus never run. Any payloads
+  // bound to the consumer callback (like `destruction_observer`) are expected
+  // to be destroyed on the current sequence.
+  RequestMockCallback request;
+  EXPECT_CALL(request, Run).Times(0);
+  bool destroyed_on_origin_sequence = false;
+  base::ScopedClosureRunner destruction_observer(base::BindLambdaForTesting(
+      [&, origin_runner = base::SequencedTaskRunner::GetCurrentDefault()] {
+        destroyed_on_origin_sequence =
+            origin_runner->RunsTasksInCurrentSequence();
+      }));
+  WebDataServiceBase::Handle handle = wdbs().ScheduleDBTaskWithResult(
+      FROM_HERE, request.Get(),
+      base::BindOnce([](base::ScopedClosureRunner, WebDataServiceBase::Handle,
+                        std::unique_ptr<WDTypedResult>) { ADD_FAILURE(); },
+                     std::move(destruction_observer)));
+
+  wdbs().CancelRequest(handle);
+  unblock_db.Signal();
+  WaitForEmptyDBSequence();
+
+  EXPECT_TRUE(destroyed_on_origin_sequence);
 }
 
 }  // namespace

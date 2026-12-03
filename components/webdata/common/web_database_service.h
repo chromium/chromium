@@ -108,7 +108,8 @@ class WEBDATA_EXPORT WebDatabaseService
       ReadTask task,
       WebDataServiceConsumer* consumer);
 
-  // Schedule a read task on the DB sequence.
+  // Schedule a read task on the DB sequence. `consumer` is invoked and
+  // destroyed on the calling sequence.
   WebDataServiceBase::Handle ScheduleDBTaskWithResult(
       const base::Location& from_here,
       ReadTask task,
