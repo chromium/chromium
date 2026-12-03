@@ -24,12 +24,11 @@ export function getHtml(this: ComposeboxMatchElement) {
   <div id="textContainer" part="match-text-container">
     <span id="primaryText" part="match-primary-text"
         .innerHTML="${this.primaryTextHtml_}">
+    </span><span id="separator" class="suggest-hint-text"
+        .textContent="${this.separatorText_}">
+    </span><span id="secondaryText" class="suggest-hint-text"
+        part="match-secondary-text" .innerHTML="${this.secondaryTextHtml_}">
     </span>
-    ${this.secondaryTextPlacement === 'below-primary-text' ? html`
-      <span id="secondaryText" part="match-secondary-text"
-          .innerHTML="${this.secondaryTextHtml_}">
-      </span>
-    ` : ''}
   </div>
   <cr-icon-button id="remove" class="action-icon icon-clear"
       part="match-remove-button"

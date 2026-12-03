@@ -59,3 +59,17 @@ export function createSuggestTemplateInfo(
 
   return Object.assign(base, overrides);
 }
+
+// Returns the secondary-text-placement attribute value for `match`. The
+// top-chrome searchbox (i.e. the omnibox) always uses one line.
+// TODO(crbug.com/568747976): Decide this in C++ along with the rest of the
+// placement (see suggest_template_info_mojo_utils.cc), which requires the
+// handler to know whether it backs the top-chrome searchbox.
+export function computeSecondaryTextPlacement(
+    match: AutocompleteMatch, isTopChromeSearchbox: boolean): string {
+  return !isTopChromeSearchbox &&
+          match.suggestTemplate.secondaryTextPlacement ===
+              SecondaryTextPlacement.kBelowPrimaryText ?
+      'below-primary-text' :
+      'in-front-of-primary-text';
+}

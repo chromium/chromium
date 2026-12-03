@@ -6,7 +6,7 @@ import './searchbox_icon.js';
 import './searchbox_action.js';
 import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 
-import {createAutocompleteMatch} from '//resources/cr_components/search/autocomplete_match_utils.js';
+import {computeSecondaryTextPlacement, createAutocompleteMatch} from '//resources/cr_components/search/autocomplete_match_utils.js';
 import {formattedStringToHtml} from '//resources/cr_components/search/formatted_string.js';
 import {assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
@@ -15,7 +15,7 @@ import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {NavigationPredictor} from '//resources/mojo/components/omnibox/browser/omnibox.mojom-webui.js';
 import type {AutocompleteMatch, OmniboxPopupSelection, PageHandlerInterface} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {KeywordActivationMethod, KeywordType, SelectionLineState, SideType} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
-import {ActionIconType, SecondaryTextPlacement} from '//resources/mojo/components/omnibox/browser/suggest_template_info.mojom-webui.js';
+import {ActionIconType} from '//resources/mojo/components/omnibox/browser/suggest_template_info.mojom-webui.js';
 
 import {SearchboxBrowserProxy} from './searchbox_browser_proxy.js';
 import type {SearchboxIconElement} from './searchbox_icon.js';
@@ -240,7 +240,8 @@ export class SearchboxMatchElement extends CrLitElement {
       this.showSecondaryTextOnlyOnSelection =
           this.match.showSecondaryTextOnlyOnSelection;
       this.isEntitySuggestion = this.computeIsEntitySuggestion_();
-      this.secondaryTextPlacement = this.computeSecondaryTextPlacement_();
+      this.secondaryTextPlacement =
+          computeSecondaryTextPlacement(this.match, this.isTopChromeSearchbox_);
       this.secondaryTextIsUrl_ = this.match.secondaryTextIsUrl;
       this.removeButtonAriaLabel_ = this.computeRemoveButtonAriaLabel_();
       this.separatorText_ = this.computeSeparatorText_();
@@ -416,20 +417,6 @@ export class SearchboxMatchElement extends CrLitElement {
 
   private computeIsEntitySuggestion_(): boolean {
     return this.match && this.match.type === ENTITY_MATCH_TYPE;
-  }
-
-  private computeSecondaryTextPlacement_(): string {
-    // When the searchbox is embedded in the top-chrome (i.e. Omnibox), all
-    // suggestions should be rendered using a one-line layout.
-    // TODO(crbug.com/568747976): Decide this in C++ along with the rest of the
-    // placement (see suggest_template_info_mojo_utils.cc), which requires the
-    // handler to know whether it backs the top-chrome searchbox.
-    if (!this.isTopChromeSearchbox_ && this.match &&
-        this.match.suggestTemplate.secondaryTextPlacement ===
-            SecondaryTextPlacement.kBelowPrimaryText) {
-      return 'below-primary-text';
-    }
-    return 'in-front-of-primary-text';
   }
 
   private computeRemoveButtonAriaLabel_(): string {

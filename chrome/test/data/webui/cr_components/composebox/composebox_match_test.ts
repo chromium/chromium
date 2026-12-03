@@ -10,9 +10,10 @@ import {BaseLayout} from 'chrome://resources/cr_components/composebox/composebox
 import type {ComposeboxMatchElement} from 'chrome://resources/cr_components/composebox/composebox_match.js';
 import {ComposeboxProxyImpl} from 'chrome://resources/cr_components/composebox/composebox_proxy.js';
 import {createAutocompleteMatch, createFormattedString} from 'chrome://resources/cr_components/search/autocomplete_match_utils.js';
+import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PageCallbackRouter as SearchboxPageCallbackRouter, PageHandlerRemote as SearchboxPageHandlerRemote} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {ActionIconType, BadgeType, ColorType, SecondaryTextPlacement, SuggestStyle} from 'chrome://resources/mojo/components/omnibox/browser/suggest_template_info.mojom-webui.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {createFormattedStringFragment, createSuggestTemplateInfo} from 'chrome://webui-test/cr_components/searchbox/searchbox_test_utils.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -24,6 +25,24 @@ function getTextContent(
   const child = element.shadowRoot.querySelector(selector);
   assertTrue(!!child);
   return child.textContent.trim();
+}
+
+function assertInlineSecondaryText(
+    element: ComposeboxMatchElement, primary: string, secondary: string) {
+  assertEquals(
+      'in-front-of-primary-text',
+      element.getAttribute('secondary-text-placement'));
+  const separator = loadTimeData.getString('searchboxSeparator');
+  assertNotEquals('', separator);
+  const separatorEl = element.shadowRoot.querySelector('#separator');
+  assertTrue(!!separatorEl);
+  assertEquals(separator, separatorEl.textContent);
+  assertEquals(
+      primary + separator + secondary,
+      element.$.textContainer.textContent.trim());
+  const container = element.shadowRoot.querySelector<HTMLElement>('.container');
+  assertTrue(!!container);
+  assertEquals(44, container.offsetHeight);
 }
 
 suite('ComposeboxMatch', () => {
@@ -101,17 +120,87 @@ suite('ComposeboxMatch', () => {
   });
 
   test('renders no secondary text when the match has none', async () => {
-    matchElement.match = createAutocompleteMatch({
-      suggestTemplate: createSuggestTemplateInfo({
-        primaryText: 'test contents',
-        secondaryText: null,
-        secondaryTextPlacement: SecondaryTextPlacement.kBelowPrimaryText,
-      }),
-    });
-    await microtasksFinished();
+    for (const secondaryTextPlacement
+             of [SecondaryTextPlacement.kBelowPrimaryText,
+                 SecondaryTextPlacement.kInFrontOfPrimaryText,
+    ]) {
+      matchElement.match = createAutocompleteMatch({
+        suggestTemplate: createSuggestTemplateInfo({
+          primaryText: 'test contents',
+          secondaryText: null,
+          secondaryTextPlacement,
+        }),
+      });
+      await microtasksFinished();
 
-    assertEquals('test contents', getTextContent(matchElement, '#primaryText'));
-    assertEquals('', getTextContent(matchElement, '#secondaryText'));
+      assertEquals(
+          'test contents', matchElement.$.textContainer.textContent.trim());
+      const separator = matchElement.shadowRoot.querySelector('#separator');
+      assertTrue(!!separator);
+      assertEquals('', separator.textContent);
+      const secondaryText =
+          matchElement.shadowRoot.querySelector('#secondaryText');
+      assertTrue(!!secondaryText);
+      assertEquals('', secondaryText.textContent);
+      // The empty spans don't add a line.
+      const container =
+          matchElement.shadowRoot.querySelector<HTMLElement>('.container');
+      assertTrue(!!container);
+      assertEquals(44, container.offsetHeight);
+    }
+  });
+
+  test(
+      'renders inline secondary text for in-front-of-primary-text placement',
+      async () => {
+        matchElement.style.setProperty(
+            '--color-searchbox-results-foreground-dimmed', 'rgb(0, 128, 0)');
+        matchElement.style.setProperty(
+            '--color-searchbox-results-dim-selected', 'rgb(0, 64, 0)');
+        matchElement.match = createAutocompleteMatch({
+          suggestTemplate: createSuggestTemplateInfo({
+            primaryText: 'test contents',
+            secondaryText: 'test description',
+            secondaryTextPlacement:
+                SecondaryTextPlacement.kInFrontOfPrimaryText,
+          }),
+        });
+        await microtasksFinished();
+
+        assertInlineSecondaryText(
+            matchElement, 'test contents', 'test description');
+
+        const secondaryText =
+            matchElement.shadowRoot.querySelector('#secondaryText');
+        assertTrue(!!secondaryText);
+        assertStyle(secondaryText, 'color', 'rgb(0, 128, 0)');
+        matchElement.toggleAttribute('selected', true);
+        await microtasksFinished();
+        assertStyle(secondaryText, 'color', 'rgb(0, 64, 0)');
+      });
+
+  test('forces single-line inline secondary text in top chrome', async () => {
+    loadTimeData.overrideValues({isTopChromeSearchbox: true});
+    const topChromeMatch = document.createElement('cr-composebox-match');
+    document.body.appendChild(topChromeMatch);
+    try {
+      // The server sends below-primary-text placement to the omnibox too, and
+      // the top-chrome omnibox popup renders it inline on one line.
+      topChromeMatch.match = createAutocompleteMatch({
+        suggestTemplate: createSuggestTemplateInfo({
+          primaryText: 'test contents',
+          secondaryText: 'test description',
+          secondaryTextPlacement: SecondaryTextPlacement.kBelowPrimaryText,
+        }),
+      });
+      await microtasksFinished();
+
+      assertInlineSecondaryText(
+          topChromeMatch, 'test contents', 'test description');
+    } finally {
+      topChromeMatch.remove();
+      loadTimeData.overrideValues({isTopChromeSearchbox: false});
+    }
   });
 
   test('styles the match text from its fragments', async () => {

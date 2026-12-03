@@ -4,7 +4,7 @@
 
 import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 
-import {createAutocompleteMatch} from '//resources/cr_components/search/autocomplete_match_utils.js';
+import {computeSecondaryTextPlacement, createAutocompleteMatch} from '//resources/cr_components/search/autocomplete_match_utils.js';
 import {formattedStringToHtml} from '//resources/cr_components/search/formatted_string.js';
 import {assertNotReachedCase} from '//resources/js/assert.js';
 import {getUrlForCss, resolveSchemeRelativeUrl} from '//resources/js/icon.js';
@@ -81,6 +81,9 @@ export class ComposeboxMatchElement extends CrLitElement {
       /** Rendered secondary text based on autocomplete provided styling. */
       secondaryTextHtml_: {type: String},
 
+      /** Separator between primary and inline secondary text. */
+      separatorText_: {type: String},
+
       richImageSuggestionsEnabled: {type: Boolean},
       suggestStyle: {
         type: String,
@@ -115,14 +118,17 @@ export class ComposeboxMatchElement extends CrLitElement {
   accessor richImageSuggestionsEnabled: boolean = false;
   accessor suggestStyle: string = 'default';
   accessor baseLayout: BaseLayout = BaseLayout.TEXT;
-  accessor secondaryTextPlacement: string = 'in-front-of-primary-text';
+  accessor secondaryTextPlacement: string = '';
   private searchboxHandler_: SearchboxPageHandlerRemote;
+  private readonly isTopChromeSearchbox_: boolean =
+      loadTimeData.getBoolean('isTopChromeSearchbox');
   protected accessor removeButtonTitle_: string =
       loadTimeData.getString('removeSuggestion');
   protected accessor primaryTextHtml_: TrustedHTML =
       window.trustedTypes!.emptyHTML;
   protected accessor secondaryTextHtml_: TrustedHTML =
       window.trustedTypes!.emptyHTML;
+  protected accessor separatorText_: string = '';
 
   get isRichImage(): boolean {
     return this.suggestStyle === 'rich-image';
@@ -183,29 +189,33 @@ export class ComposeboxMatchElement extends CrLitElement {
     }
   }
 
-  private computeSecondaryTextPlacement_(): string {
-    if (this.match.suggestTemplate.secondaryTextPlacement ===
-        SecondaryTextPlacement.kBelowPrimaryText) {
-      return 'below-primary-text';
-    }
-    return 'in-front-of-primary-text';
-  }
-
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
     if (changedProperties.has('match') ||
         changedProperties.has('richImageSuggestionsEnabled')) {
       this.suggestStyle = this.computeSuggestStyle_();
       this.baseLayout = this.computeBaseLayout_();
-      this.secondaryTextPlacement = this.computeSecondaryTextPlacement_();
     }
     if (changedProperties.has('match')) {
       this.primaryTextHtml_ =
           formattedStringToHtml(this.match.suggestTemplate.primaryText);
-      const secondaryText = this.match.suggestTemplate.secondaryText;
+      // Secondary text without a placement (e.g. "Google Search") stays hidden.
+      this.secondaryTextPlacement =
+          this.match.suggestTemplate.secondaryTextPlacement ===
+              SecondaryTextPlacement.kUnspecified ?
+          '' :
+          computeSecondaryTextPlacement(this.match, this.isTopChromeSearchbox_);
+      const secondaryText = this.secondaryTextPlacement &&
+              this.match.suggestTemplate.secondaryText?.text ?
+          this.match.suggestTemplate.secondaryText :
+          null;
       this.secondaryTextHtml_ = secondaryText ?
           formattedStringToHtml(secondaryText) :
           window.trustedTypes!.emptyHTML;
+      this.separatorText_ = secondaryText &&
+              this.secondaryTextPlacement === 'in-front-of-primary-text' ?
+          loadTimeData.getString('searchboxSeparator') :
+          '';
     }
   }
 
