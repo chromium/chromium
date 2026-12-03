@@ -79,6 +79,9 @@
     </if>
 
     <!-- Accessibility Page -->
+    <message name="IDS_SETTINGS_ACCESSIBILITY_PAGE_CONTENT_TITLE" desc="Heading for the Page content section on the Accessibility settings page.">
+      Page content
+    </message>
     <message name="IDS_SETTINGS_MORE_FEATURES_LINK" desc="Link which opens page where users can install extensions which provide additional accessibility features.">
       Add accessibility features
     </message>

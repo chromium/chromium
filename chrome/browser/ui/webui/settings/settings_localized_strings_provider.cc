@@ -253,6 +253,7 @@ void AddCommonStrings(content::WebUIDataSource* html_source, Profile* profile) {
 
 void AddA11yStrings(content::WebUIDataSource* html_source) {
   static constexpr webui::LocalizedString kLocalizedStrings[] = {
+      {"a11yPageContentTitle", IDS_SETTINGS_ACCESSIBILITY_PAGE_CONTENT_TITLE},
       {"moreFeaturesLink", IDS_SETTINGS_MORE_FEATURES_LINK},
       {"a11yPageTitle", IDS_SETTINGS_ACCESSIBILITY},
       {"a11yWebStore", IDS_SETTINGS_ACCESSIBILITY_WEB_STORE},
