@@ -76,14 +76,13 @@ export function getHtml(this: SettingsOnDeviceAiPageElement) {
       $i18n{onDeviceAiModelsDescription}
     </div>
     ${this.matchingCapabilities_.length > 0 ? html`
-      <settings-focus-list-container id="modelsList" role="list"
-          aria-labelledby="modelsHeader">
+      <div id="modelsList" role="list" aria-labelledby="modelsHeader">
         ${repeat(this.matchingCapabilities_, item => item.id, item => html`
           <settings-on-device-ai-page-entry role="listitem"
               .capability="${item}" @delete-click="${this.onEntryDeleteClick_}">
           </settings-on-device-ai-page-entry>
         `)}
-      </settings-focus-list-container>
+      </div>
     ` : html`
       ${this.capabilities_.length > 0 ? html`
         <div id="noSearchResults" class="secondary">

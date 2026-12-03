@@ -65,14 +65,14 @@ suite('OnDeviceAiPageEntry', function() {
         capability.categoryTitle, entry.$.modelTitle.textContent.trim());
     assertEquals(
         capability.description, entry.$.modelDescription.textContent.trim());
-    assertEquals(
-        loadTimeData.getString(expectedMetadataStringId),
-        entry.$.modelMetadata.textContent.trim());
+    const expectedMetadata = loadTimeData.getString(expectedMetadataStringId);
+    assertEquals(expectedMetadata, entry.$.modelMetadata.textContent.trim());
     assertNull(getDeleteButton());
     const statusIcon = getStatusIcon();
     assertTrue(!!statusIcon);
     assertTrue(isVisible(statusIcon));
     assertEquals(expectedIcon, statusIcon.icon);
+    assertEquals(expectedMetadata, statusIcon.ariaLabel);
   }
 
   test('renders and updates capability details', async function() {
