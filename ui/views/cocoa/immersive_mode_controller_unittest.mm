@@ -17,6 +17,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #import "ui/base/cocoa/window_size_constants.h"
 #import "ui/base/test/cocoa_helper.h"
+#include "ui/gfx/geometry/rect.h"
 
 @interface NSTitlebarAccessoryViewController (Chrome)
 - (void)setRevealAmount:(double)input;
@@ -466,6 +467,196 @@ TEST_F(CocoaImmersiveModeControllerTest, IgnoreRevealLocks) {
   // Upon disabling ignore reveal locks, RevealUnlocked() should fire.
   EXPECT_CALL(immersive_mode_controller, RevealUnlocked()).Times(1);
   immersive_mode_controller.SetIgnoreRevealLocks(false);
+}
+
+// Regression test for https://crbug.com/482839673. Entering and exiting content
+// fullscreen while reveal locks are held must hide top chrome during content
+// fullscreen and restore autohide behavior once all reveal locks are released.
+TEST_F(CocoaImmersiveModeControllerTest, ContentFullscreenAndRevealLocks) {
+  // SetUp() attaches `tab_overlay()` as a child of `overlay()` for tabbed
+  // controller tests. Detach it here so non-tabbed
+  // `ImmersiveModeControllerCocoa` does not treat it as a popup child window
+  // holding a reveal lock.
+  [overlay() removeChildWindow:tab_overlay()];
+
+  auto controller =
+      std::make_unique<ImmersiveModeControllerCocoa>(browser(), overlay());
+  controller->Init();
+  controller->FullscreenTransitionCompleted();
+  EXPECT_EQ(controller->reveal_lock_count(), 0);
+  controller->OnTopViewBoundsChanged(
+      gfx::Rect(kOverlayViewWidth, kOverlayViewHeight));
+
+  ImmersiveModeTitlebarViewController* titlebar =
+      controller->immersive_mode_titlebar_view_controller_for_testing();
+  // Non-tabbed windows do not attach an NSToolbar.
+  EXPECT_EQ(browser().toolbar, nil);
+
+  // Browser fullscreen with an autohiding toolbar.
+  controller->UpdateToolbarVisibility(mojom::ToolbarVisibilityStyle::kAutohide);
+  EXPECT_FALSE(controller->IsContentFullscreen());
+  EXPECT_FALSE(titlebar.hidden);
+  EXPECT_EQ(titlebar.fullScreenMinHeight, 0);
+
+  // A prompt opens and holds top chrome on screen.
+  controller->RevealLock();
+  EXPECT_FALSE(controller->IsContentFullscreen());
+  EXPECT_FALSE(titlebar.hidden);
+  EXPECT_EQ(titlebar.fullScreenMinHeight, kOverlayViewHeight);
+  EXPECT_TRUE(controller->IsToolbarRevealed());
+
+  // Entering content fullscreen hides top chrome despite the active lock.
+  controller->UpdateToolbarVisibility(mojom::ToolbarVisibilityStyle::kNone);
+  EXPECT_TRUE(controller->IsContentFullscreen());
+  EXPECT_TRUE(titlebar.hidden);
+  EXPECT_EQ(titlebar.fullScreenMinHeight, 0);
+  EXPECT_FALSE(controller->IsToolbarRevealed());
+
+  // Releasing that lock while in content fullscreen keeps top chrome hidden.
+  controller->RevealUnlock();
+  EXPECT_EQ(controller->reveal_lock_count(), 0);
+  EXPECT_TRUE(controller->IsContentFullscreen());
+  EXPECT_TRUE(titlebar.hidden);
+  EXPECT_EQ(titlebar.fullScreenMinHeight, 0);
+  EXPECT_FALSE(controller->IsToolbarRevealed());
+
+  // Acquiring a new lock while in content fullscreen also keeps top chrome
+  // hidden: content fullscreen ignores reveal locks.
+  controller->RevealLock();
+  EXPECT_EQ(controller->reveal_lock_count(), 1);
+  EXPECT_TRUE(controller->IsContentFullscreen());
+  EXPECT_TRUE(titlebar.hidden);
+  EXPECT_EQ(titlebar.fullScreenMinHeight, 0);
+  EXPECT_FALSE(controller->IsToolbarRevealed());
+
+  // Exit content fullscreen back to browser fullscreen while the prompt is
+  // still open. Reveal locks apply again, so top chrome comes back.
+  controller->UpdateToolbarVisibility(mojom::ToolbarVisibilityStyle::kAutohide);
+  EXPECT_FALSE(controller->IsContentFullscreen());
+  EXPECT_FALSE(titlebar.hidden);
+  EXPECT_EQ(titlebar.fullScreenMinHeight, kOverlayViewHeight);
+  EXPECT_TRUE(controller->IsToolbarRevealed());
+
+  // Close the prompt, releasing the last reveal lock. Top chrome must settle
+  // back into autohide rather than staying hidden.
+  controller->RevealUnlock();
+  EXPECT_EQ(controller->reveal_lock_count(), 0);
+  EXPECT_FALSE(controller->IsContentFullscreen());
+  EXPECT_FALSE(titlebar.hidden);
+  EXPECT_EQ(titlebar.fullScreenMinHeight, 0);
+
+  // Top chrome remains reachable: a new reveal lock brings it back, and
+  // releasing it returns to autohide.
+  controller->RevealLock();
+  EXPECT_FALSE(controller->IsContentFullscreen());
+  EXPECT_FALSE(titlebar.hidden);
+  EXPECT_EQ(titlebar.fullScreenMinHeight, kOverlayViewHeight);
+  EXPECT_TRUE(controller->IsToolbarRevealed());
+  controller->RevealUnlock();
+  EXPECT_FALSE(controller->IsContentFullscreen());
+  EXPECT_FALSE(titlebar.hidden);
+  EXPECT_EQ(titlebar.fullScreenMinHeight, 0);
+}
+
+// Same as above for the tabbed controller, which detaches the tab strip's
+// titlebar accessory view controller in content fullscreen and must reattach it
+// when returning to browser fullscreen even while a reveal lock is held.
+TEST_F(CocoaImmersiveModeControllerTest,
+       TabbedContentFullscreenAndRevealLocks) {
+  auto controller = std::make_unique<ImmersiveModeTabbedControllerCocoa>(
+      browser(), overlay(), tab_overlay());
+  controller->Init();
+  controller->FullscreenTransitionCompleted();
+  controller->OnTopViewBoundsChanged(
+      gfx::Rect(kOverlayViewWidth, kOverlayViewHeight));
+
+  ImmersiveModeTitlebarViewController* titlebar =
+      controller->immersive_mode_titlebar_view_controller_for_testing();
+
+  // Browser fullscreen with an autohiding toolbar. The tab strip accessory
+  // controller is attached (thin + regular + tab = 3); NSToolbar is hidden.
+  controller->UpdateToolbarVisibility(mojom::ToolbarVisibilityStyle::kAutohide);
+  EXPECT_FALSE(controller->IsContentFullscreen());
+  EXPECT_EQ(controllers().count, 3u);
+  EXPECT_FALSE(browser().toolbar.visible);
+  EXPECT_FALSE(titlebar.hidden);
+  EXPECT_EQ(titlebar.fullScreenMinHeight, 0);
+
+  // A prompt opens and holds top chrome and the tab strip on screen.
+  controller->RevealLock();
+  EXPECT_FALSE(controller->IsContentFullscreen());
+  EXPECT_EQ(controllers().count, 3u);
+  EXPECT_TRUE(browser().toolbar.visible);
+  EXPECT_FALSE(titlebar.hidden);
+  EXPECT_EQ(titlebar.fullScreenMinHeight, kOverlayViewHeight);
+  EXPECT_TRUE(controller->IsToolbarRevealed());
+
+  // Entering content fullscreen detaches the tab strip controller and hides
+  // top chrome despite the active lock.
+  controller->UpdateToolbarVisibility(mojom::ToolbarVisibilityStyle::kNone);
+  EXPECT_TRUE(controller->IsContentFullscreen());
+  EXPECT_EQ(controllers().count, 2u);
+  EXPECT_FALSE(browser().toolbar.visible);
+  EXPECT_TRUE(titlebar.hidden);
+  EXPECT_EQ(titlebar.fullScreenMinHeight, 0);
+  EXPECT_FALSE(controller->IsToolbarRevealed());
+
+  // Releasing that lock while in content fullscreen keeps the tab strip
+  // detached and top chrome hidden.
+  controller->RevealUnlock();
+  EXPECT_EQ(controller->reveal_lock_count(), 0);
+  EXPECT_TRUE(controller->IsContentFullscreen());
+  EXPECT_EQ(controllers().count, 2u);
+  EXPECT_FALSE(browser().toolbar.visible);
+  EXPECT_TRUE(titlebar.hidden);
+  EXPECT_EQ(titlebar.fullScreenMinHeight, 0);
+  EXPECT_FALSE(controller->IsToolbarRevealed());
+
+  // Acquiring a new lock while in content fullscreen also keeps the tab strip
+  // detached and top chrome hidden.
+  controller->RevealLock();
+  EXPECT_EQ(controller->reveal_lock_count(), 1);
+  EXPECT_TRUE(controller->IsContentFullscreen());
+  EXPECT_EQ(controllers().count, 2u);
+  EXPECT_FALSE(browser().toolbar.visible);
+  EXPECT_TRUE(titlebar.hidden);
+  EXPECT_EQ(titlebar.fullScreenMinHeight, 0);
+  EXPECT_FALSE(controller->IsToolbarRevealed());
+
+  // Exit content fullscreen while the prompt is still open. The tab strip
+  // controller must be reattached and top chrome revealed.
+  controller->UpdateToolbarVisibility(mojom::ToolbarVisibilityStyle::kAutohide);
+  EXPECT_FALSE(controller->IsContentFullscreen());
+  EXPECT_EQ(controllers().count, 3u);
+  EXPECT_TRUE(browser().toolbar.visible);
+  EXPECT_FALSE(titlebar.hidden);
+  EXPECT_EQ(titlebar.fullScreenMinHeight, kOverlayViewHeight);
+  EXPECT_TRUE(controller->IsToolbarRevealed());
+
+  // Close the prompt. Top chrome settles back into autohide while keeping the
+  // tab strip controller attached and titlebar unhidden.
+  controller->RevealUnlock();
+  EXPECT_EQ(controller->reveal_lock_count(), 0);
+  EXPECT_FALSE(controller->IsContentFullscreen());
+  EXPECT_EQ(controllers().count, 3u);
+  EXPECT_FALSE(browser().toolbar.visible);
+  EXPECT_FALSE(titlebar.hidden);
+  EXPECT_EQ(titlebar.fullScreenMinHeight, 0);
+
+  // The tab strip and toolbar can be revealed and autohidden again.
+  controller->RevealLock();
+  EXPECT_FALSE(controller->IsContentFullscreen());
+  EXPECT_EQ(controllers().count, 3u);
+  EXPECT_TRUE(browser().toolbar.visible);
+  EXPECT_FALSE(titlebar.hidden);
+  EXPECT_EQ(titlebar.fullScreenMinHeight, kOverlayViewHeight);
+  EXPECT_TRUE(controller->IsToolbarRevealed());
+  controller->RevealUnlock();
+  EXPECT_FALSE(controller->IsContentFullscreen());
+  EXPECT_EQ(controllers().count, 3u);
+  EXPECT_FALSE(browser().toolbar.visible);
+  EXPECT_FALSE(titlebar.hidden);
+  EXPECT_EQ(titlebar.fullScreenMinHeight, 0);
 }
 
 }  // namespace remote_cocoa

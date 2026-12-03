@@ -621,6 +621,63 @@ IN_PROC_BROWSER_TEST_F(ImmersiveModeControllerMacInteractiveTest,
   chrome::CloseFind(browser());
 }
 
+// Regression test for https://crbug.com/482839673.
+//
+// A dialog or permission prompt holds a reveal lock to keep top chrome on
+// screen. If content fullscreen is exited while that lock is still held, top
+// chrome used to stay wedged offscreen for the rest of the fullscreen session,
+// even after the lock was released.
+IN_PROC_BROWSER_TEST_F(
+    ImmersiveModeControllerMacInteractiveTest,
+    RestoreToolbarVisibilityAfterRevealLockReleasedPostContentFullscreen) {
+  ScopedAlwaysShowToolbar scoped_always_show(browser(), false);
+  ui_test_utils::ToggleFullscreenModeAndWait(browser());
+
+  ImmersiveModeControllerMac* controller =
+      static_cast<ImmersiveModeControllerMac*>(
+          ImmersiveModeController::From(browser()));
+  ASSERT_TRUE(controller->IsEnabled());
+
+  auto wait_for_revealed = [this, controller](bool revealed) {
+    views::test::PropertyWaiter waiter(
+        base::BindRepeating(&ImmersiveModeController::IsRevealed,
+                            base::Unretained(controller)),
+        revealed);
+    bool waited = waiter.Wait();
+    EXPECT_EQ(static_cast<bool>(browser_window().toolbar.visible), revealed);
+    return waited;
+  };
+
+  // Something pins top chrome open, as a prompt or dialog would.
+  std::unique_ptr<ImmersiveRevealedLock> lock =
+      controller->GetRevealedLock(ImmersiveModeController::ANIMATE_REVEAL_NO);
+  EXPECT_TRUE(wait_for_revealed(true));
+
+  // Enter content fullscreen while the lock is held. Content fullscreen
+  // deliberately ignores reveal locks, so top chrome must hide.
+  content::WebContents* tab =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  tab->GetDelegate()->EnterFullscreenModeForTab(tab->GetPrimaryMainFrame(), {});
+  EXPECT_TRUE(wait_for_revealed(false));
+
+  // Exit content fullscreen back to browser fullscreen while the lock is still
+  // held. Reveal locks apply again, so top chrome must come back.
+  tab->GetDelegate()->ExitFullscreenModeForTab(tab);
+  EXPECT_TRUE(wait_for_revealed(true));
+
+  // Release the lock, as closing the prompt would. Top chrome autohides.
+  lock.reset();
+  EXPECT_TRUE(wait_for_revealed(false));
+
+  // Top chrome must still be reachable. Before the fix it was wedged hidden and
+  // no subsequent reveal lock could bring the location bar back on screen.
+  std::unique_ptr<ImmersiveRevealedLock> second_lock =
+      controller->GetRevealedLock(ImmersiveModeController::ANIMATE_REVEAL_NO);
+  EXPECT_TRUE(wait_for_revealed(true));
+  second_lock.reset();
+  EXPECT_TRUE(wait_for_revealed(false));
+}
+
 // Regression test for crbug.com/431671448. Asserts that the Browser is able to
 // tollerate the system destroying the overlay widget before the Browser widget.
 IN_PROC_BROWSER_TEST_F(ImmersiveModeControllerMacInteractiveTest,

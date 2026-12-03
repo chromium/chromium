@@ -94,8 +94,10 @@ void CloseNSPopovers(NSWindow* parent_window) {
 
 - (void)setRevealAmount:(double)revealAmount {
   [super setRevealAmount:revealAmount];
-  _immersive_mode_controller->OnMenuBarRevealChanged();
-  _immersive_mode_controller->OnToolbarRevealMaybeChanged();
+  if (_immersive_mode_controller) {
+    _immersive_mode_controller->OnMenuBarRevealChanged();
+    _immersive_mode_controller->OnToolbarRevealMaybeChanged();
+  }
 }
 
 - (void)setVisibility:(remote_cocoa::mojom::ToolbarVisibilityStyle)style {
@@ -110,6 +112,7 @@ void CloseNSPopovers(NSWindow* parent_window) {
       break;
     case remote_cocoa::mojom::ToolbarVisibilityStyle::kNone:
       self.hidden = YES;
+      self.fullScreenMinHeight = 0;
       break;
   }
   _immersive_mode_controller->OnToolbarRevealMaybeChanged();
@@ -385,17 +388,15 @@ void ImmersiveModeControllerCocoa::UpdateToolbarVisibility(
     return;
   }
 
-  // Only make changes if there are no outstanding reveal locks.
-  if (reveal_lock_count_ > 0) {
+  // Content fullscreen keeps top chrome hidden by ignoring reveal locks.
+  SetIgnoreRevealLocks(style.value() == mojom::ToolbarVisibilityStyle::kNone);
+  if (!ignore_reveal_locks_ && reveal_lock_count_ > 0) {
     return;
   }
+  [immersive_mode_titlebar_view_controller_ setVisibility:style.value()];
 
   switch (style.value()) {
     case mojom::ToolbarVisibilityStyle::kAlways:
-      SetIgnoreRevealLocks(false);
-      [immersive_mode_titlebar_view_controller_
-          setVisibility:mojom::ToolbarVisibilityStyle::kAlways];
-
       // Top chrome is removed from the content view when the browser window
       // starts the fullscreen transition, however the request is asynchronous
       // and sometimes top chrome is still present in the content view when the
@@ -419,16 +420,9 @@ void ImmersiveModeControllerCocoa::UpdateToolbarVisibility(
       }
       break;
     case mojom::ToolbarVisibilityStyle::kAutohide:
-      SetIgnoreRevealLocks(false);
-      [immersive_mode_titlebar_view_controller_
-          setVisibility:mojom::ToolbarVisibilityStyle::kAutohide];
       browser_window_.styleMask |= NSWindowStyleMaskFullSizeContentView;
       break;
     case mojom::ToolbarVisibilityStyle::kNone:
-      SetIgnoreRevealLocks(true);
-      [immersive_mode_titlebar_view_controller_
-          setVisibility:mojom::ToolbarVisibilityStyle::kNone];
-      UpdateThinControllerVisibility();
       break;
   }
 }
@@ -602,6 +596,9 @@ void ImmersiveModeControllerCocoa::RevealUnlocked() {
 }
 
 bool ImmersiveModeControllerCocoa::IsToolbarRevealed() {
+  if (immersive_mode_titlebar_view_controller_.hidden) {
+    return false;
+  }
   // If `fullScreenMinHeight` is greater than 0, "Always Show Toolbar in Full
   // Screen" is enabled or there is an active reveal lock. If `revealAmount` >
   // 0, the toolbar is revealed because of mouse hovering. In each case, the

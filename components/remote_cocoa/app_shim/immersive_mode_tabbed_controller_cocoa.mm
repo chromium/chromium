@@ -160,14 +160,6 @@ void ImmersiveModeTabbedControllerCocoa::UpdateToolbarVisibility(
     return;
   }
 
-  // Don't make changes when a reveal lock is active. Do update the
-  // `last_used_style` so the style will be updated once all outstanding reveal
-  // locks are released.
-  if (reveal_lock_count() > 0) {
-    set_last_used_style(style);
-    return;
-  }
-
   // TODO(crbug.com/40261565): A NSTitlebarAccessoryViewController hosted
   // in the titlebar, as opposed to above or below it, does not hide/show when
   // using the `hidden` property. Instead we must entirely remove the view
@@ -180,7 +172,13 @@ void ImmersiveModeTabbedControllerCocoa::UpdateToolbarVisibility(
       break;
     case mojom::ToolbarVisibilityStyle::kAutohide:
       AddController();
-      TitlebarHide();
+      // An outstanding reveal lock keeps top chrome on screen. The titlebar is
+      // hidden later, once the last lock is released and RevealUnlocked() runs.
+      if (reveal_lock_count() > 0) {
+        TitlebarReveal();
+      } else {
+        TitlebarHide();
+      }
       break;
     case mojom::ToolbarVisibilityStyle::kNone:
       RemoveController();

@@ -142,12 +142,6 @@ class REMOTE_COCOA_APP_SHIM_EXPORT ImmersiveModeControllerCocoa
   }
 
  protected:
-  // Used by derived classes to manually set last_used_style_. Typically this is
-  // used while a RevealLock is active, allowing for a style change after the
-  // last RevealLock has been released.
-  void set_last_used_style(std::optional<mojom::ToolbarVisibilityStyle> style) {
-    last_used_style_ = style;
-  }
   std::optional<mojom::ToolbarVisibilityStyle> last_used_style() {
     return last_used_style_;
   }
