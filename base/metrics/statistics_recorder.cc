@@ -83,11 +83,10 @@ StatisticsRecorder::ScopedHistogramSampleObserver::
 }
 
 void StatisticsRecorder::ScopedHistogramSampleObserver::RunCallback(
-    std::string_view histogram_name,
     uint64_t name_hash,
     HistogramBase::Sample32 sample,
     std::optional<uint64_t> event_id) {
-  callback_.Run(event_id, histogram_name, name_hash, sample);
+  callback_.Run(event_id, histogram_name_, name_hash, sample);
 }
 
 StatisticsRecorder::HistogramWaiter::HistogramWaiter(std::string_view metric_name) {
@@ -453,7 +452,7 @@ void StatisticsRecorder::FindAndRunHistogramCallbacks(
   }
 
   it->second->Notify(FROM_HERE, &ScopedHistogramSampleObserver::RunCallback,
-                     histogram_name, name_hash, sample, event_id);
+                     name_hash, sample, event_id);
 }
 
 // static

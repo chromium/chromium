@@ -106,8 +106,7 @@ class BASE_EXPORT StatisticsRecorder {
     friend class StatisticsRecorder;
 
     // Runs the callback.
-    void RunCallback(std::string_view histogram_name,
-                     uint64_t name_hash,
+    void RunCallback(uint64_t name_hash,
                      HistogramBase::Sample32 sample,
                      std::optional<uint64_t> event_id);
 
