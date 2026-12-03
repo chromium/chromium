@@ -372,7 +372,7 @@ chromium-metrics-reviews@google.com.
     qualified by the contextual search source. Emitted when the upload is
     initiated on the client side, before the upload has reached the server.
     Duplicate tab uploads will emit duplicate samples. Both cached and
-    non-chached tabs will emit a sample. An emission will still occur if the
+    non-cached tabs will emit a sample. An emission will still occur if the
     attachment is removed from the attachment list before the server upload is
     complete.
   </summary>
@@ -388,7 +388,7 @@ chromium-metrics-reviews@google.com.
     The size of the viewport screenshot for a tab attachment upload, qualified
     by the contextual search source. Emitted when the upload is initiated on the
     client side, before the upload has reached the server. Duplicate tab uploads
-    will emit duplicate samples. Both cached and non-chached tabs will emit a
+    will emit duplicate samples. Both cached and non-cached tabs will emit a
     sample. An emission will still occur if the attachment is removed from the
     attachment list before the server upload is complete.
   </summary>
