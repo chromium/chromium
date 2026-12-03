@@ -53,6 +53,7 @@
 :host([page-content-hidden_]) ntp-modules,
 :host([page-content-hidden_]) #backgroundImageAttribution,
 :host([page-content-hidden_]) ntp-customize-buttons,
+:host([page-content-hidden_]) ntp-preset-chip,
 :host([page-content-hidden_]) setup-list-module-wrapper {
   display: none;
 }
@@ -126,6 +127,17 @@ cr-most-visited {
 
 /* When scrim is applied, OGB must be behind it. */
 :host([show-scrim_]) #oneGoogleBarStackingContext {
+  z-index: 0;
+}
+
+#presetChip {
+  inset-inline-start: 20px;
+  position: absolute;
+  top: 24px;
+  z-index: 1001;
+}
+
+:host([show-scrim_]) #presetChip {
   z-index: 0;
 }
 

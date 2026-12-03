@@ -252,6 +252,8 @@ base::DictValue BuildLoadTimeData(Profile* profile,
           ntp_features::kNtpMostRelevantTabResumptionModuleFallbackToHost));
   dict.Set("footerEnabled",
            base::FeatureList::IsEnabled(ntp_features::kNtpFooter));
+  dict.Set("widgetPlatformEnabled",
+           base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform));
   dict.Set(
       "showCustomizeButton",
       base::FeatureList::IsEnabled(ntp_features::kNtpCustomizeWebUiAndroid) ||

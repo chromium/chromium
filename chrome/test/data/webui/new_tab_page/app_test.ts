@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import {VoiceSearchAction} from 'chrome://new-tab-page/lazy_load.js';
-import type {ActionChipClickDetail, ComposeboxFuseboxActionRequest, ComposeboxVoiceSearchElement, CustomizeButtonsElement, Module} from 'chrome://new-tab-page/lazy_load.js';
+import type {ActionChipClickDetail, ComposeboxFuseboxActionRequest, ComposeboxVoiceSearchElement, CustomizeButtonsElement, Module, PresetChipElement} from 'chrome://new-tab-page/lazy_load.js';
 import {ActionChipsRetrievalState, ComposeboxProxyImpl, ModuleRegistry, NtpComposeboxElement} from 'chrome://new-tab-page/lazy_load.js';
 import {ActionChipsHandlerRemote, actionChipsProxyFactory, IconType, InputSource, QueryActionOverride, SearchboxOverride} from 'chrome://new-tab-page/new_tab_page.js';
 import type {ActionChipsPageRemote, CustomizeButtonsDocumentRemote, FuseboxAction, TabInfo} from 'chrome://new-tab-page/new_tab_page.js';
@@ -6649,6 +6649,93 @@ suite('NewTabPageAppTest', () => {
               await recreateApp();
               assertEquals(variant, app.getAttribute('energy-effect-variant_'));
             }));
+  });
+
+  suite('WidgetPlatform', () => {
+    teardown(() => {
+      loadTimeData.overrideValues({
+        widgetPlatformEnabled: false,
+      });
+    });
+
+    test(
+        'preset chip is not rendered when widgetPlatformEnabled is false',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: false,
+          });
+          await recreateApp();
+
+          assertFalse(!!app.shadowRoot.querySelector('ntp-preset-chip'));
+        });
+
+    test(
+        'preset chip is rendered when widgetPlatformEnabled is true',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+          });
+          await recreateApp();
+
+          const presetChip = app.shadowRoot.querySelector('ntp-preset-chip');
+          assertTrue(!!presetChip);
+          assertFalse(presetChip.hasAttribute('show-background-image'));
+          assertFalse(!!presetChip.shadowRoot.querySelector('#presetButton'));
+        });
+
+    test(
+        'preset chip receives show-background-image when theme has ' +
+            'background image',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+          });
+          await recreateApp();
+
+          const theme = createTheme({isDark: true});
+          theme.backgroundImage = createBackgroundImage('https://foo.com');
+          callbackRouterRemote.setTheme(theme);
+          await callbackRouterRemote.$.flushForTesting();
+          await microtasksFinished();
+
+          const presetChip = app.shadowRoot.querySelector('ntp-preset-chip');
+          assertTrue(!!presetChip);
+          assertTrue(presetChip.hasAttribute('show-background-image'));
+        });
+
+    test('preset chip updates activePresetId on preset-selected', async () => {
+      loadTimeData.overrideValues({
+        widgetPlatformEnabled: true,
+      });
+      await recreateApp();
+
+      const presetChip =
+          app.shadowRoot.querySelector<PresetChipElement>('ntp-preset-chip');
+      assertTrue(!!presetChip);
+      assertEquals('', presetChip.activePresetId);
+
+      presetChip.presets = [
+        {id: 'classic', label: 'Classic'},
+        {id: 'zen', label: 'Zen'},
+      ];
+      await microtasksFinished();
+
+      presetChip.shadowRoot.querySelector<HTMLButtonElement>(
+                               '#presetButton')!.click();
+      await microtasksFinished();
+
+      const rows = presetChip.shadowRoot.querySelectorAll<HTMLButtonElement>(
+          '.preset-row');
+      assertEquals(2, rows.length);
+      rows[1]!.click();
+      await microtasksFinished();
+
+      assertEquals('zen', presetChip.activePresetId);
+      assertEquals(
+          'Zen',
+          presetChip.shadowRoot.querySelector(
+                                   '.preset-label')!.textContent.trim());
+    });
   });
 });
 

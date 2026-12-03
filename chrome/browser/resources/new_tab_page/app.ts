@@ -320,6 +320,7 @@ export class AppElement extends AppElementBase {
       },
 
       rhsWidth_: {type: Number},
+      activePresetId_: {type: String},
 
       // =======================================================================
       // Private properties
@@ -432,6 +433,8 @@ export class AppElement extends AppElementBase {
       loadTimeData.getBoolean('searchboxCyclingPlaceholders');
   protected readonly ntpNextFeaturesEnabled_: boolean =
       loadTimeData.getBoolean('ntpNextFeaturesEnabled');
+  protected readonly widgetPlatformEnabled_: boolean =
+      loadTimeData.getBoolean('widgetPlatformEnabled');
   protected accessor maxTilesInCollapsedState_: number =
       loadTimeData.getInteger('maxTilesInCollapsedState');
   protected accessor maxShortcutsInExpandedState_: number =
@@ -465,6 +468,7 @@ export class AppElement extends AppElementBase {
       loadTimeData.getBoolean('contextMenuAnimationLimitingEnabled');
   protected accessor searchboxCallbackRouter_: SearchboxPageCallbackRouter;
   protected accessor rhsWidth_: number|null = null;
+  protected accessor activePresetId_: string = '';
 
   private voiceSearchActivatedByKeyboard_: boolean = false;
   private accessor selectedCustomizeDialogPage_: string|null = null;
@@ -1967,6 +1971,10 @@ export class AppElement extends AppElementBase {
         element.removeAttribute('inert');
       }
     });
+  }
+
+  protected onPresetSelected_(e: CustomEvent<{presetId: string}>) {
+    this.activePresetId_ = e.detail.presetId;
   }
 
   private hasRealboxOverride(action?: FuseboxAction): boolean {

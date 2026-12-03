@@ -33,6 +33,13 @@ import {SubmitButtonIconType} from 'chrome://resources/cr_components/composebox/
           </ntp-iframe>
         `}
       ` : ''}
+      ${this.lazyRender_ && this.widgetPlatformEnabled_ ? html`
+        <ntp-preset-chip id="presetChip"
+            .activePresetId="${this.activePresetId_}"
+            ?show-background-image="${this.showBackgroundImage_}"
+            @preset-selected="${this.onPresetSelected_}">
+        </ntp-preset-chip>
+      ` : ''}
       <!-- TODO(crbug.com/40743294): Instead of ?hidden="\${!this.logoEnabled_}" it would
           be nicer to use Lit's conditional rendering. However, that breaks
           StartupBrowserCreatorPickerNoParamsTest.ShowPickerWhenAlreadyLaunched on

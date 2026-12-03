@@ -512,6 +512,11 @@ IN_PROC_BROWSER_TEST_F(NewTabPageAppTest, MAYBE_LeftHandSide) {
           "runMochaSuite('NewTabPageAppTest LeftHandSide')");
 }
 
+IN_PROC_BROWSER_TEST_F(NewTabPageAppTest, WidgetPlatform) {
+  RunTest("new_tab_page/app_test.js",
+          "runMochaSuite('NewTabPageAppTest WidgetPlatform')");
+}
+
 class NewTabPageModulesMostRelevantTabResumptionModuleTest
     : public NewTabPageBrowserTest {
  protected:
