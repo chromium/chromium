@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdint>
 #include <memory>
 #include <numbers>
 #include <utility>
@@ -129,6 +130,18 @@ class TestScreenCapturer : public webrtc::DesktopCapturer {
 
   bool SelectSource(SourceId id) override { return true; }
 
+  void SetMaxFrameRate(uint32_t max_frame_rate) override {
+    uint32_t prev_max = max_seen_frame_rate_.load();
+    while (
+        max_frame_rate > prev_max &&
+        !max_seen_frame_rate_.compare_exchange_weak(prev_max, max_frame_rate)) {
+    }
+    last_max_frame_rate_.store(max_frame_rate);
+  }
+
+  uint32_t last_max_frame_rate() const { return last_max_frame_rate_.load(); }
+  uint32_t max_seen_frame_rate() const { return max_seen_frame_rate_.load(); }
+
   void FailNthFrame(int n) { capture_request_index_to_fail_ = n; }
 
  private:
@@ -136,6 +149,8 @@ class TestScreenCapturer : public webrtc::DesktopCapturer {
   int frame_index_ = 0;
 
   int capture_request_index_to_fail_ = -1;
+  std::atomic<uint32_t> last_max_frame_rate_{0};
+  std::atomic<uint32_t> max_seen_frame_rate_{0};
 };
 
 static const int kAudioSampleRate = AudioPacket::SAMPLING_RATE_48000;
@@ -815,6 +830,36 @@ TEST_F(ConnectionTest, WebrtcAudioFifoPlayoutBinding) {
 
   // Verify that the track is safely unregistered.
   ASSERT_TRUE(source->sinks().empty());
+}
+
+TEST_F(ConnectionTest, TargetFramerate) {
+  Connect();
+
+  auto test_capturer = std::make_unique<TestScreenCapturer>();
+  TestScreenCapturer* capturer_ptr = test_capturer.get();
+  std::unique_ptr<VideoStream> video_stream =
+      host_connection_->StartVideoStream(
+          webrtc::kFullDesktopScreenId,
+          WrapTestCapturer(std::move(test_capturer)));
+
+  WaitNextVideoFrame();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return capturer_ptr->last_max_frame_rate() ==
+           static_cast<uint32_t>(kTargetFrameRate);
+  }));
+  // Initial unconfigured sink wants (INT_MAX) should be clamped to
+  // kTargetFrameRate.
+  EXPECT_EQ(capturer_ptr->max_seen_frame_rate(),
+            static_cast<uint32_t>(kTargetFrameRate));
+
+  video_stream->SetTargetFramerate(60);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return capturer_ptr->last_max_frame_rate() == 60u; }));
+  EXPECT_EQ(capturer_ptr->max_seen_frame_rate(), 60u);
+
+  video_stream->SetTargetFramerate(15);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return capturer_ptr->last_max_frame_rate() == 15u; }));
 }
 
 }  // namespace remoting::protocol

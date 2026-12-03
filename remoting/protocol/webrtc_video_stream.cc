@@ -450,8 +450,14 @@ void WebrtcVideoStream::OnSinkAddedOrUpdated(
     const webrtc::VideoSinkWants& wants) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 
-  auto framerate = wants.max_framerate_fps;
-  VLOG(0) << "WebRTC requested max framerate: " << framerate << " FPS";
+  // Clamp to `target_framerate_` so an unconfigured initial sink
+  // (`wants.max_framerate_fps == INT_MAX`) does not push a bogus frame rate to
+  // the capturer before `SetTargetFramerate()` applies, while still honoring
+  // lower rates requested by WebRTC network adaptation.
+  int framerate =
+      std::max(0, std::min(wants.max_framerate_fps, target_framerate_));
+  VLOG(0) << "WebRTC requested max framerate: " << wants.max_framerate_fps
+          << " FPS (effective: " << framerate << " FPS)";
 
   // OnSinkAddedOrUpdated() is called when:
   //   - A new stream is added
