@@ -60,6 +60,13 @@ void SidePanelUIBase::Show(SidePanelEntry::Key entry_key,
   Show(unique_key.value(), open_trigger, suppress_animations);
 }
 
+void SidePanelUIBase::ResetLoadingEntry(const SidePanelEntry::Key& key) {
+  SidePanelEntry* const loading_entry = waiter()->loading_entry();
+  if (loading_entry && loading_entry->key() == key) {
+    waiter()->ResetLoadingEntryIfNecessary();
+  }
+}
+
 std::optional<SidePanelEntry::Id> SidePanelUIBase::GetCurrentEntryId() const {
   if (!IsSidePanelShowing()) {
     return std::nullopt;

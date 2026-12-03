@@ -2710,6 +2710,42 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
+                       ResetLoadingEntryCancelsPendingShow) {
+  Init();
+  coordinator()->Show(loading_content_entry1_->key().id());
+  ASSERT_EQ(coordinator()->GetLoadingEntryForTesting(),
+            loading_content_entry1_);
+
+  coordinator()->ResetLoadingEntry(loading_content_entry1_->key());
+  EXPECT_EQ(coordinator()->GetLoadingEntryForTesting(), nullptr);
+
+  // The panel doesn't open once the content becomes available.
+  SidePanelUtil::GetSidePanelContentProxy(
+      loading_content_entry1_->CachedView().get())
+      ->SetAvailable(true);
+  EXPECT_FALSE(GetSidePanel()->GetVisible());
+  EXPECT_FALSE(coordinator()->IsSidePanelShowing());
+}
+
+IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
+                       ResetLoadingEntryIgnoresOtherKeys) {
+  Init();
+  coordinator()->Show(loading_content_entry1_->key().id());
+  ASSERT_EQ(coordinator()->GetLoadingEntryForTesting(),
+            loading_content_entry1_);
+
+  coordinator()->ResetLoadingEntry(loading_content_entry2_->key());
+  EXPECT_EQ(coordinator()->GetLoadingEntryForTesting(),
+            loading_content_entry1_);
+
+  SidePanelUtil::GetSidePanelContentProxy(
+      loading_content_entry1_->CachedView().get())
+      ->SetAvailable(true);
+  EXPECT_TRUE(
+      coordinator()->IsSidePanelEntryShowing(loading_content_entry1_->key()));
+}
+
+IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
                        OverrideAndResetContentsWidthDuringContentLoad) {
   Init();
   BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());

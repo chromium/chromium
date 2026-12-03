@@ -67,6 +67,12 @@ class SidePanelUI {
                      bool suppress_animations) = 0;
   void Close() { Close(SidePanelEntryHideReason::kSidePanelClosed, false); }
 
+  // Cancels a pending Show() of the entry with `key` (tab- or window-scoped) if
+  // it is still loading. The entry keeps its cached view, so a later Show() may
+  // complete immediately. Does nothing if that entry is not loading, and never
+  // affects the entry currently showing.
+  virtual void ResetLoadingEntry(const SidePanelEntryKey& key) = 0;
+
   // Open the side panel for a key. If side panel for the key is already opened
   // then close the side panel.
   virtual void Toggle(SidePanelEntryKey key,

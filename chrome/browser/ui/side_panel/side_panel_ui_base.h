@@ -65,6 +65,7 @@ class SidePanelUIBase : public SidePanelUI {
   void Show(SidePanelEntry::Key entry_key,
             std::optional<SidePanelOpenTrigger> open_trigger,
             bool suppress_animations) override;
+  void ResetLoadingEntry(const SidePanelEntry::Key& key) override;
   std::optional<SidePanelEntry::Id> GetCurrentEntryId() const override;
   int GetCurrentEntryDefaultContentWidth() const override;
   bool CanShow() const override;
