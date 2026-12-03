@@ -346,6 +346,7 @@ chromium-metrics-reviews@google.com.
   <int value="9" label="Context Menu Search"/>
   <int value="10" label="Context Menu Open Link"/>
   <int value="11" label="Form Submission"/>
+  <int value="200" label="New Tab Page Realbox"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/page_load_metrics/browser/navigation_initiator.h:PageLoadMetricsNavigationInitiator|//chrome/browser/page_load_metrics/chrome_navigation_initiator.h:ChromeNavigationInitiator) -->
