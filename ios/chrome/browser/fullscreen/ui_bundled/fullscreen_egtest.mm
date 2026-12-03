@@ -1647,11 +1647,6 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   EARL_GREY_TEST_SKIPPED(@"Skipped for FullscreenRefactoringTestCase.");
 }
 
-// TODO(crbug.com/500414020): Implement force fullscreen in refactored code.
-- (void)testTapOnCollapsedToolbarExitsForceFullscreenMode {
-  EARL_GREY_TEST_SKIPPED(@"Skipped for FullscreenRefactoringTestCase.");
-}
-
 // Viewport-fit=cover is not supported for FullscreenRefactoring.
 - (void)testViewportFitCover {
   EARL_GREY_TEST_SKIPPED(@"Skipped for FullscreenRefactoringTestCase.");
