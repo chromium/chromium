@@ -136,6 +136,8 @@ template("split_manifest_template") {
 #   apk_name: For APK target types, the final APK name without a suffix.
 #   shared_libraries: List of native shared libraries targets to include in
 #     the final target (e.g. [ ":libchrome" ]).
+#   include_translate_kit: Optional boolean (defaults to true) controlling
+#     whether branded builds package libtranslatekit.so into the target.
 #   Plus all other variables accepted by android_apk() or
 #   android_app_bundle_module(), depending on the target type.
 #
@@ -562,7 +564,9 @@ template("chrome_common_apk_or_module_tmpl") {
       }
     }
 
-    if (enable_bundled_translate_kit &&
+    _include_translate_kit =
+        !defined(invoker.include_translate_kit) || invoker.include_translate_kit
+    if (_include_translate_kit && enable_bundled_translate_kit &&
         !translate_kit_android_use_mock_library) {
       if (android_64bit_target_cpu && !_is_64_bit_browser) {
         # Secondary ABI on x64 is x86, which has no TranslateKit library.
@@ -620,6 +624,7 @@ template("chrome_common_apk_or_module_tmpl") {
                                  "asset_deps",
                                  "data_deps",
                                  "deps",
+                                 "include_translate_kit",
                                  "loadable_modules",
                                  "manifest_package",
                                  "proguard_configs",
