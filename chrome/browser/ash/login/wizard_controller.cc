@@ -10,7 +10,9 @@
 #include <sys/types.h>
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -3591,14 +3593,13 @@ void WizardController::UpdateOobeConfiguration() {
   wizard_context_->configuration = configuration::FilterConfiguration(
       OobeConfiguration::Get()->configuration(),
       configuration::ConfigurationHandlerSide::HANDLER_CPP);
-  auto* requisition_value = wizard_context_->configuration.FindString(
-      configuration::kDeviceRequisition);
-
-  if (requisition_value) {
+  if (std::optional<std::string_view> requisition_value =
+          wizard_context_->configuration.FindStr(
+              configuration::kDeviceRequisition)) {
     VLOG(1) << "Using Device Requisition from configuration"
             << *requisition_value;
     policy::EnrollmentRequisitionManager::SetDeviceRequisition(
-        local_state_.get(), *requisition_value);
+        local_state_.get(), std::string(*requisition_value));
   } else if (policy::EnrollmentRequisitionManager::IsCuttlefishDevice()) {
     VLOG(1) << "Using default Device Requisition value for Cuttlefish build "
                "configuration"
@@ -3623,15 +3624,15 @@ void WizardController::UpdateOobeConfiguration() {
         policy::EnrollmentRequisitionManager::kRemoraRequisition);
   }
 
-  auto* network_config =
-      wizard_context_->configuration.FindString(configuration::kNetworkConfig);
-  if (network_config) {
+  if (std::optional<std::string_view> network_config =
+          wizard_context_->configuration.FindStr(
+              configuration::kNetworkConfig)) {
     auto rollback_network_config = std::make_unique<
         mojo::Remote<rollback_network_config::mojom::RollbackNetworkConfig>>();
     rollback_network_config::BindToInProcessInstance(
         rollback_network_config->BindNewPipeAndPassReceiver());
-    rollback_network_config->get()->RollbackConfigImport(*network_config,
-                                                         base::DoNothing());
+    rollback_network_config->get()->RollbackConfigImport(
+        std::string(*network_config), base::DoNothing());
   }
 }
 

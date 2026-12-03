@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ash/system_web_apps/apps/camera_app/chrome_camera_save_delegate.h"
 
+#include <optional>
+#include <string>
+
 #include "ash/constants/ash_pref_names.h"
 #include "base/files/file_path.h"
 #include "chrome/browser/ash/file_manager/path_util.h"
@@ -19,11 +22,11 @@
 
 namespace {
 
-const std::string& GetPathFromPref(content::BrowserContext* context) {
+std::string GetPathFromPref(content::BrowserContext* context) {
   auto* prefs = Profile::FromBrowserContext(context)->GetPrefs();
   CHECK(prefs);
   const auto* pref = prefs->FindPreference(ash::prefs::kCameraSaveLocation);
-  return pref->GetValue()->GetString();
+  return std::string(pref->GetValue()->GetStr());
 }
 
 }  // namespace

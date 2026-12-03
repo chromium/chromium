@@ -5,7 +5,9 @@
 #include "chrome/browser/ash/app_mode/kiosk_external_updater.h"
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -70,7 +72,7 @@ ParseExternalUpdateManifest(const base::FilePath& external_update_dir) {
 // Returns true if `version_1` < `version_2`, and
 // if `update_for_same_version` is true and `version_1` = `version_2`.
 bool ShouldUpdateForHigherVersion(const std::string& version_1,
-                                  const std::string& version_2,
+                                  std::string_view version_2,
                                   bool update_for_same_version) {
   const base::Version v1(version_1);
   const base::Version v2(version_2);
@@ -263,15 +265,15 @@ void KioskExternalUpdater::ProcessParsedManifest(
     }
     const base::DictValue& extension = manifest.second.GetDict();
 
-    const std::string* external_crx_str = extension.FindString(kExternalCrx);
+    std::optional<std::string_view> external_crx_str =
+        extension.FindStr(kExternalCrx);
     if (!external_crx_str) {
       LOG(ERROR) << "Can't find external crx in manifest " << app_id;
       continue;
     }
 
-    const std::string* external_version_str =
-        extension.FindString(kExternalVersion);
-    if (external_version_str) {
+    if (std::optional<std::string_view> external_version_str =
+            extension.FindStr(kExternalVersion)) {
       if (!ShouldUpdateForHigherVersion(cached_crx_version,
                                         *external_version_str, false)) {
         LOG(WARNING) << "External app " << app_id

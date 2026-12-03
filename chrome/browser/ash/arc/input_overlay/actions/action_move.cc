@@ -11,9 +11,12 @@
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
+#include "base/logging.h"
 #include "base/notimplemented.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/types/expected_macros.h"
 #include "chrome/browser/ash/arc/input_overlay/actions/action.h"
+#include "chrome/browser/ash/arc/input_overlay/constants.h"
 #include "chrome/browser/ash/arc/input_overlay/touch_id_manager.h"
 #include "chrome/browser/ash/arc/input_overlay/touch_injector.h"
 #include "chrome/browser/ash/arc/input_overlay/ui/action_label.h"
@@ -227,7 +230,7 @@ bool ActionMove::ParseJsonFromKeyboard(const base::DictValue& value) {
   std::vector<ui::DomCode> keycodes;
   for (const base::Value& val : *list) {
     CHECK(val.is_string(), base::NotFatalUntil::M160);
-    auto key = ui::KeycodeConverter::CodeStringToDomCode(val.GetString());
+    auto key = ui::KeycodeConverter::CodeStringToDomCode(val.GetStr());
     if (key == ui::DomCode::NONE) {
       LOG(ERROR) << "Key code is invalid for move key action: " << name_
                  << ". It should be similar to {KeyA}, but got {" << val
@@ -248,19 +251,20 @@ bool ActionMove::ParseJsonFromKeyboard(const base::DictValue& value) {
 }
 
 bool ActionMove::ParseJsonFromMouse(const base::DictValue& value) {
-  const auto* mouse_action = value.FindString(kMouseAction);
-  if (!mouse_action) {
-    LOG(ERROR) << "Must include mouse action for mouse-bound move action.";
-    return false;
-  }
-  if (*mouse_action != kHoverMove && *mouse_action != kPrimaryDragMove &&
-      *mouse_action != kSecondaryDragMove) {
+  ASSIGN_OR_RETURN(std::string_view mouse_action, value.FindStr(kMouseAction),
+                   [] {
+                     LOG(ERROR) << "Must include mouse action for mouse-bound "
+                                   "move action.";
+                     return false;
+                   });
+  if (mouse_action != kHoverMove && mouse_action != kPrimaryDragMove &&
+      mouse_action != kSecondaryDragMove) {
     LOG(ERROR) << "Not supported mouse action {" << mouse_action << "}.";
     return false;
   }
   require_mouse_locked_ = true;
-  original_input_ = InputElement::CreateActionMoveMouseElement(*mouse_action);
-  current_input_ = InputElement::CreateActionMoveMouseElement(*mouse_action);
+  original_input_ = InputElement::CreateActionMoveMouseElement(mouse_action);
+  current_input_ = InputElement::CreateActionMoveMouseElement(mouse_action);
 
   const auto* target_area = value.FindDict(kTargetArea);
   if (target_area) {

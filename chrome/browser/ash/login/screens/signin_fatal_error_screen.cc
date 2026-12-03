@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/signin_fatal_error_screen.h"
 
+#include <string_view>
+
 #include "base/values.h"
 #include "chrome/browser/ui/ash/login/login_display_host.h"
 #include "chrome/browser/ui/webui/ash/login/signin_fatal_error_screen_handler.h"
@@ -64,7 +66,7 @@ void SignInFatalErrorScreen::ShowImpl() {
 void SignInFatalErrorScreen::HideImpl() {}
 
 void SignInFatalErrorScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionScreenDismissed) {
     exit_callback_.Run();
   } else if (action_id == kUserActionRestartAndPowerwash) {

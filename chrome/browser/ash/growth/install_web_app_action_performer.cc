@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ash/growth/install_web_app_action_performer.h"
 
+#include <optional>
+#include <string_view>
+
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
@@ -35,9 +38,9 @@ std::unique_ptr<web_app::WebAppInstallInfo> GetAppInstallInfo(
     const base::DictValue& entry) {
   std::optional<bool> launch_in_standalone_window =
       entry.FindBool(kLaunchInStandaloneWindow);
-  auto* app_title = entry.FindString(kAppTitle);
-  auto* url = entry.FindString(kUrl);
-  auto* icon_url = entry.FindString(kIconUrl);
+  std::optional<std::string_view> app_title = entry.FindStr(kAppTitle);
+  std::optional<std::string_view> url = entry.FindStr(kUrl);
+  std::optional<std::string_view> icon_url = entry.FindStr(kIconUrl);
 
   // Ensure that the required fields are present.
   if (!launch_in_standalone_window.has_value() || !app_title || !url) {

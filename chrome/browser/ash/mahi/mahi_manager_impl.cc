@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -1018,7 +1019,7 @@ void MahiManagerImpl::OnMahiProviderSummaryResponse(
     return;
   }
 
-  if (auto* text = dict.FindString("outputData")) {
+  if (std::optional<std::string_view> text = dict.FindStr("outputData")) {
     latest_response_status_ = MahiResponseStatus::kSuccess;
     latest_summary_ = base::UTF8ToUTF16(*text);
 
@@ -1056,7 +1057,7 @@ void MahiManagerImpl::OnMahiProviderElucidationResponse(
     return;
   }
 
-  if (auto* text = dict.FindString("outputData")) {
+  if (std::optional<std::string_view> text = dict.FindStr("outputData")) {
     latest_response_status_ = MahiResponseStatus::kSuccess;
     latest_elucidation_ = base::UTF8ToUTF16(*text);
     std::move(elucidation_callback)
@@ -1085,7 +1086,7 @@ void MahiManagerImpl::OnMahiProviderQAResponse(
     return;
   }
 
-  if (auto* text = dict.FindString("outputData")) {
+  if (std::optional<std::string_view> text = dict.FindStr("outputData")) {
     latest_response_status_ = MahiResponseStatus::kSuccess;
     current_panel_qa_.emplace_back(base::UTF16ToUTF8(question), *text);
     std::move(callback).Run(base::UTF8ToUTF16(*text), latest_response_status_);

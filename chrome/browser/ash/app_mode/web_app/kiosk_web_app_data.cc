@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
@@ -17,6 +18,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "chrome/browser/ash/app_mode/kiosk_app_data_base.h"
 #include "chrome/browser/ash/app_mode/kiosk_app_data_delegate.h"
@@ -320,27 +322,23 @@ void KioskWebAppData::SetStatus(Status status, bool notify) {
 bool KioskWebAppData::LoadLaunchUrlFromDictionary(const base::DictValue& dict) {
   // All the previous keys should be present since this function is executed
   // after LoadFromDictionary().
-  const std::string* launch_url_string =
-      dict.FindDict(KioskAppDataBase::kKeyApps)
-          ->FindDict(app_id())
-          ->FindString(kKeyLaunchUrl);
+  ASSIGN_OR_RETURN(std::string_view launch_url_string,
+                   dict.FindDict(KioskAppDataBase::kKeyApps)
+                       ->FindDict(app_id())
+                       ->FindStr(kKeyLaunchUrl),
+                   false);
 
-  if (!launch_url_string) {
-    return false;
-  }
-
-  launch_url_ = GURL(*launch_url_string);
+  launch_url_ = GURL(launch_url_string);
   return true;
 }
 
 GURL KioskWebAppData::GetLastIconUrl(const base::DictValue& dict) const {
   // All the previous keys should be present since this function is executed
   // after LoadFromDictionary().
-  const std::string* icon_url_string = dict.FindDict(KioskAppDataBase::kKeyApps)
-                                           ->FindDict(app_id())
-                                           ->FindString(kKeyLastIconUrl);
-
-  return icon_url_string ? GURL(*icon_url_string) : GURL();
+  return GURL(dict.FindDict(KioskAppDataBase::kKeyApps)
+                  ->FindDict(app_id())
+                  ->FindStr(kKeyLastIconUrl)
+                  .value_or(""));
 }
 
 void KioskWebAppData::OnDidDownloadIcon(SkBitmap icon) {

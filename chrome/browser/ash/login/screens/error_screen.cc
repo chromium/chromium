@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/login/screens/error_screen.h"
 
 #include <memory>
+#include <string_view>
 
 #include "ash/constants/chrome_webui_url_constants.h"
 #include "ash/login/resources/grit/ash_login_strings.h"
@@ -315,7 +316,7 @@ void ErrorScreen::HideImpl() {
 }
 
 void ErrorScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionShowCaptivePortalClicked) {
     ShowCaptivePortal();
   } else if (action_id == kUserActionOpenInternetDialog) {

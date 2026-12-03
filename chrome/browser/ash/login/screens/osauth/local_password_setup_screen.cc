@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/login/screens/osauth/local_password_setup_screen.h"
 
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_features.h"
@@ -100,10 +101,10 @@ void LocalPasswordSetupScreen::DoShow() {
 }
 
 void LocalPasswordSetupScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionInputPassword) {
     CHECK_EQ(args.size(), 2u);
-    const std::string& password = args[1].GetString();
+    std::string_view password = args[1].GetStr();
     auth::mojom::PasswordFactorEditor& password_factor_editor =
         auth::GetPasswordFactorEditor(
             quick_unlock::QuickUnlockFactory::GetDelegate(),
@@ -111,13 +112,13 @@ void LocalPasswordSetupScreen::OnUserAction(const base::ListValue& args) {
     switch (context()->knowledge_factor_setup.auth_setup_flow) {
       case WizardContext::AuthChangeFlow::kInitialSetup:
         password_factor_editor.SetLocalPassword(
-            GetToken(), password,
+            GetToken(), std::string(password),
             base::BindOnce(&LocalPasswordSetupScreen::OnSetLocalPassword,
                            weak_factory_.GetWeakPtr()));
         break;
       case WizardContext::AuthChangeFlow::kRecovery:
         password_factor_editor.UpdateOrSetLocalPassword(
-            GetToken(), password,
+            GetToken(), std::string(password),
             base::BindOnce(&LocalPasswordSetupScreen::OnUpdateLocalPassword,
                            weak_factory_.GetWeakPtr()));
         break;

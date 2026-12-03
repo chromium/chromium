@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/enable_adb_sideloading_screen.h"
 
+#include <string_view>
+
 #include "base/check_deref.h"
 #include "base/logging.h"
 #include "base/memory/weak_ptr.h"
@@ -63,7 +65,7 @@ void EnableAdbSideloadingScreen::RegisterPrefs(PrefRegistrySimple* registry) {
 }
 
 void EnableAdbSideloadingScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionCancelPressed) {
     OnCancel();
   } else if (action_id == kUserActionEnablePressed) {

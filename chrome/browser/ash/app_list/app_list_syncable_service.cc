@@ -5,7 +5,10 @@
 #include "chrome/browser/ash/app_list/app_list_syncable_service.h"
 
 #include <algorithm>
+#include <optional>
 #include <set>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -500,39 +503,40 @@ void AppListSyncableService::InitFromLocalStorage() {
         item_id, static_cast<sync_pb::AppListSpecifics::AppListItemType>(*type),
         /*is_new=*/false);
 
-    const std::string* maybe_item_name = item_dict->FindString(kNameKey);
-    if (maybe_item_name)
+    if (std::optional<std::string_view> maybe_item_name =
+            item_dict->FindStr(kNameKey)) {
       sync_item->item_name = *maybe_item_name;
-    const std::string* maybe_parent_id = item_dict->FindString(kParentIdKey);
-
-    const std::string* maybe_promise_package_id =
-        item_dict->FindString(kPromisePackageIdKey);
+    }
+    std::optional<std::string_view> maybe_promise_package_id =
+        item_dict->FindStr(kPromisePackageIdKey);
     if (maybe_promise_package_id && !maybe_promise_package_id->empty()) {
       sync_item->promise_package_id = *maybe_promise_package_id;
     }
 
-    if (maybe_parent_id)
+    if (std::optional<std::string_view> maybe_parent_id =
+            item_dict->FindStr(kParentIdKey)) {
       sync_item->parent_id = *maybe_parent_id;
+    }
 
-    const std::string* position = item_dict->FindString(kPositionKey);
-    const std::string* pin_position = item_dict->FindString(kPinPositionKey);
+    std::optional<std::string_view> position = item_dict->FindStr(kPositionKey);
+    std::optional<std::string_view> pin_position =
+        item_dict->FindStr(kPinPositionKey);
     if (position && !position->empty())
-      sync_item->item_ordinal = syncer::StringOrdinal(*position);
+      sync_item->item_ordinal = syncer::StringOrdinal(std::string(*position));
     if (pin_position && !pin_position->empty())
-      sync_item->item_pin_ordinal = syncer::StringOrdinal(*pin_position);
+      sync_item->item_pin_ordinal =
+          syncer::StringOrdinal(std::string(*pin_position));
 
     sync_item->empty_item_ordinal_fixable =
         item_dict->FindBool(kEmptyItemOrdinalFixable).value_or(true);
 
     // Fetch icon colors from `dict_item` if any.
-    if (auto* background_color_internal_string =
-            item_dict->FindString(kBackgroundColorKey)) {
+    if (std::optional<std::string_view> background_color_internal_string =
+            item_dict->FindStr(kBackgroundColorKey)) {
       // Retrieve the background color.
       sync_pb::AppListSpecifics::ColorGroup background_color;
       sync_pb::AppListSpecifics::ColorGroup_Parse(
-          background_color_internal_string ? *background_color_internal_string
-                                           : std::string(),
-          &background_color);
+          *background_color_internal_string, &background_color);
 
       // Retrieve the hue.
       CHECK(item_dict->Find(kHueKey), base::NotFatalUntil::M160);

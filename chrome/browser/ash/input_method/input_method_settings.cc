@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/input_method/input_method_settings.h"
 
+#include <cstdint>
+#include <optional>
 #include <string_view>
 
 #include "ash/constants/ash_features.h"
@@ -29,10 +31,6 @@ namespace mojom = ::ash::ime::mojom;
 
 constexpr std::string_view kJapaneseEngineId = "nacl_mozc_jp";
 constexpr std::string_view kJapaneseUsEngineId = "nacl_mozc_us";
-
-std::string ValueOrEmpty(const std::string* str) {
-  return str ? *str : "";
-}
 
 bool IsUsEnglishEngine(const std::string& engine_id) {
   return engine_id == "xkb:us::eng";
@@ -156,7 +154,7 @@ mojom::LatinSettingsPtr CreateLatinSettings(
   return settings;
 }
 
-mojom::KoreanLayout KoreanLayoutToMojom(const std::string& layout) {
+mojom::KoreanLayout KoreanLayoutToMojom(std::string_view layout) {
   if (layout == kKoreanPrefsLayoutDubeolsik) {
     return mojom::KoreanLayout::kDubeolsik;
   }
@@ -184,10 +182,8 @@ mojom::KoreanSettingsPtr CreateKoreanSettings(
   settings->input_multiple_syllables =
       !input_method_specific_pref.FindBool(kKrPrefEnableSyllableInput)
            .value_or(true);
-  const std::string* prefs_layout =
-      input_method_specific_pref.FindString(kKrPrefKeyboardLayout);
-  settings->layout = prefs_layout ? KoreanLayoutToMojom(*prefs_layout)
-                                  : mojom::KoreanLayout::kDubeolsik;
+  settings->layout = KoreanLayoutToMojom(
+      input_method_specific_pref.FindStr(kKrPrefKeyboardLayout).value_or(""));
   return settings;
 }
 
@@ -209,7 +205,7 @@ mojom::FuzzyPinyinSettingsPtr CreateFuzzyPinyinSettings(
   return settings;
 }
 
-mojom::PinyinLayout PinyinLayoutToMojom(const std::string& layout) {
+mojom::PinyinLayout PinyinLayoutToMojom(std::string_view layout) {
   if (layout == kPinyinPrefsLayoutUsQwerty) {
     return mojom::PinyinLayout::kUsQwerty;
   }
@@ -227,10 +223,8 @@ mojom::PinyinSettingsPtr CreatePinyinSettings(
   auto settings = mojom::PinyinSettings::New();
   settings->fuzzy_pinyin =
       CreateFuzzyPinyinSettings(input_method_specific_pref);
-  const std::string* prefs_layout =
-      input_method_specific_pref.FindString(kPinyinPrefXkbLayout);
-  settings->layout = prefs_layout ? PinyinLayoutToMojom(*prefs_layout)
-                                  : mojom::PinyinLayout::kUsQwerty;
+  settings->layout = PinyinLayoutToMojom(
+      input_method_specific_pref.FindStr(kPinyinPrefXkbLayout).value_or(""));
   settings->use_hyphen_and_equals_to_page_candidates =
       input_method_specific_pref.FindBool(kPinyinPrefEnableUpperPaging)
           .value_or(true);
@@ -249,7 +243,7 @@ mojom::PinyinSettingsPtr CreatePinyinSettings(
   return settings;
 }
 
-mojom::ZhuyinLayout ZhuyinLayoutToMojom(const std::string& layout) {
+mojom::ZhuyinLayout ZhuyinLayoutToMojom(std::string_view layout) {
   if (layout == kZhuyinPrefsLayoutStandard) {
     return mojom::ZhuyinLayout::kStandard;
   }
@@ -263,7 +257,7 @@ mojom::ZhuyinLayout ZhuyinLayoutToMojom(const std::string& layout) {
 }
 
 mojom::ZhuyinSelectionKeys ZhuyinSelectionKeysToMojom(
-    const std::string& selection_keys) {
+    std::string_view selection_keys) {
   if (selection_keys == kZhuyinPrefsSelectionKeys1234567890) {
     return mojom::ZhuyinSelectionKeys::k1234567890;
   }
@@ -282,7 +276,7 @@ mojom::ZhuyinSelectionKeys ZhuyinSelectionKeysToMojom(
   return mojom::ZhuyinSelectionKeys::k1234567890;
 }
 
-uint32_t ZhuyinPageSizeToInt(const std::string& page_size) {
+uint32_t ZhuyinPageSizeToInt(std::string_view page_size) {
   if (page_size == kZhuyinPrefsPageSize10) {
     return 10;
   }
@@ -298,12 +292,13 @@ uint32_t ZhuyinPageSizeToInt(const std::string& page_size) {
 mojom::ZhuyinSettingsPtr CreateZhuyinSettings(
     const base::DictValue& input_method_specific_pref) {
   auto settings = mojom::ZhuyinSettings::New();
-  settings->layout = ZhuyinLayoutToMojom(ValueOrEmpty(
-      input_method_specific_pref.FindString(kZhuyinPrefKeyboardLayout)));
-  settings->selection_keys = ZhuyinSelectionKeysToMojom(ValueOrEmpty(
-      input_method_specific_pref.FindString(kZhuyinPrefSelectKeys)));
+  settings->layout = ZhuyinLayoutToMojom(
+      input_method_specific_pref.FindStr(kZhuyinPrefKeyboardLayout)
+          .value_or(""));
+  settings->selection_keys = ZhuyinSelectionKeysToMojom(
+      input_method_specific_pref.FindStr(kZhuyinPrefSelectKeys).value_or(""));
   settings->page_size = ZhuyinPageSizeToInt(
-      ValueOrEmpty(input_method_specific_pref.FindString(kZhuyinPrefPageSize)));
+      input_method_specific_pref.FindStr(kZhuyinPrefPageSize).value_or(""));
   return settings;
 }
 }  // namespace

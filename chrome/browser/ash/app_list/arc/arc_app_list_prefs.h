@@ -12,6 +12,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/files/file_path.h"
@@ -320,8 +321,8 @@ class ArcAppListPrefs : public KeyedService,
 
   // Constructs unique id based on package name and activity information. This
   // id is safe to use at file paths and as preference keys.
-  static std::string GetAppId(const std::string& package_name,
-                              const std::string& activity);
+  static std::string GetAppId(std::string_view package_name,
+                              std::string_view activity);
 
   // Constructs a unique id based on package name and activity name. Activity
   // name is found by iterating through the |prefs_| arc app dictionary to find

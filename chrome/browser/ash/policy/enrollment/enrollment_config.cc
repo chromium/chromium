@@ -32,8 +32,7 @@ namespace policy {
 namespace {
 
 std::string GetString(const base::DictValue& dict, std::string_view key) {
-  const std::string* value = dict.FindString(key);
-  return value ? *value : std::string();
+  return std::string(dict.FindStr(key).value_or(""));
 }
 
 bool IsEnrollingAfterRollback() {
@@ -129,7 +128,7 @@ std::optional<EnrollmentConfig> GetPrescribedRecoveryConfig(
 }
 
 OOBEConfigSource ConvertToOOBEConfigSource(
-    const std::string* oobe_config_source) {
+    std::optional<std::string_view> oobe_config_source) {
   if (!oobe_config_source || oobe_config_source->empty()) {
     return OOBEConfigSource::kNone;
   }
@@ -234,8 +233,8 @@ EnrollmentConfig::PrescribedConfig::GetPrescribedConfig(
     // TODO(b/329271128): CHECK to ensure enrollment_token always has value
     // after this bug is fixed.
     if (enrollment_token.has_value()) {
-      OOBEConfigSource oobe_config_source = ConvertToOOBEConfigSource(
-          oobe_configuration->configuration().FindString(
+      OOBEConfigSource oobe_config_source =
+          ConvertToOOBEConfigSource(oobe_configuration->configuration().FindStr(
               ash::configuration::kSource));
       EnrollmentConfig::Mode mode;
       switch (oobe_config_source) {

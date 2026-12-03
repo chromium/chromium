@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ash/child_accounts/time_limits/app_time_policy_helpers.h"
 
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/logging.h"
@@ -12,6 +15,7 @@
 #include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/ash/child_accounts/time_limits/app_types.h"
+#include "components/services/app_service/public/cpp/app_types.h"
 
 namespace ash::app_time {
 namespace policy {
@@ -30,7 +34,7 @@ const char kHourInt[] = "hour";
 const char kMinInt[] = "minute";
 const char kActivityReportingEnabled[] = "activity_reporting_enabled";
 
-apps::AppType PolicyStringToAppType(const std::string& app_type) {
+apps::AppType PolicyStringToAppType(std::string_view app_type) {
   if (app_type == "ARC") {
     return apps::AppType::kArc;
   }
@@ -106,7 +110,7 @@ std::string AppTypeToPolicyString(apps::AppType app_type) {
   NOTREACHED();
 }
 
-AppRestriction PolicyStringToAppRestriction(const std::string& restriction) {
+AppRestriction PolicyStringToAppRestriction(std::string_view restriction) {
   if (restriction == "BLOCK") {
     return AppRestriction::kBlocked;
   }
@@ -133,19 +137,19 @@ std::optional<AppId> AppIdFromDict(const base::DictValue* dict) {
     return std::nullopt;
   }
 
-  const std::string* id = dict->FindString(kAppId);
+  std::optional<std::string_view> id = dict->FindStr(kAppId);
   if (!id || id->empty()) {
     DLOG(ERROR) << "Invalid id.";
     return std::nullopt;
   }
 
-  const std::string* type_string = dict->FindString(kAppType);
+  std::optional<std::string_view> type_string = dict->FindStr(kAppType);
   if (!type_string || type_string->empty()) {
     DLOG(ERROR) << "Invalid type.";
     return std::nullopt;
   }
 
-  return AppId(PolicyStringToAppType(*type_string), *id);
+  return AppId(PolicyStringToAppType(*type_string), std::string(*id));
 }
 
 base::DictValue AppIdToDict(const AppId& app_id) {
@@ -170,7 +174,8 @@ std::optional<AppId> AppIdFromAppInfoDict(const base::DictValue* dict) {
 }
 
 std::optional<AppLimit> AppLimitFromDict(const base::DictValue& dict) {
-  const std::string* restriction_string = dict.FindString(kRestrictionEnum);
+  std::optional<std::string_view> restriction_string =
+      dict.FindStr(kRestrictionEnum);
   if (!restriction_string || restriction_string->empty()) {
     DLOG(ERROR) << "Invalid restriction.";
     return std::nullopt;
@@ -195,7 +200,8 @@ std::optional<AppLimit> AppLimitFromDict(const base::DictValue& dict) {
     }
   }
 
-  const std::string* last_updated_string = dict.FindString(kLastUpdatedString);
+  std::optional<std::string_view> last_updated_string =
+      dict.FindStr(kLastUpdatedString);
   int64_t last_updated_millis;
   if (!last_updated_string || last_updated_string->empty() ||
       !base::StringToInt64(*last_updated_string, &last_updated_millis)) {

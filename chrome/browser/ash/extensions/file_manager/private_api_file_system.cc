@@ -556,11 +556,10 @@ ExtensionFunction::ResponseAction FileWatchFunctionBase::Run() {
   }
 
   // First param is url of a file to watch.
-  if (args().empty() || !args()[0].is_string() ||
-      args()[0].GetString().empty()) {
+  if (args().empty() || !args()[0].is_string() || args()[0].GetStr().empty()) {
     return RespondNow(Error("Empty watch URL"));
   }
-  const std::string& url = args()[0].GetString();
+  std::string_view url = args()[0].GetStr();
 
   Profile* const profile = Profile::FromBrowserContext(browser_context());
   scoped_refptr<storage::FileSystemContext> file_system_context =

@@ -4,7 +4,9 @@
 
 #include "chrome/browser/ash/login/screens/terms_of_service_screen.h"
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_login_pref_names.h"
@@ -162,7 +164,7 @@ void TermsOfServiceScreen::ShowImpl() {
 void TermsOfServiceScreen::HideImpl() {}
 
 void TermsOfServiceScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kBack)
     OnDecline();
   else if (action_id == kAccept)

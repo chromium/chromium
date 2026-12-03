@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ash/login/screens/demo_preferences_screen.h"
 
+#include <string>
+#include <string_view>
+
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
 #include "base/check_deref.h"
@@ -58,7 +61,7 @@ void DemoPreferencesScreen::ShowImpl() {
 void DemoPreferencesScreen::HideImpl() {}
 
 void DemoPreferencesScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionContinue) {
     CHECK_EQ(args.size(), 3u);
     std::string country(local_state_->GetString(prefs::kDemoModeCountry));
@@ -68,19 +71,18 @@ void DemoPreferencesScreen::OnUserAction(const base::ListValue& args) {
 
     // Pass retailer_name and store_input to DemoSetupController to set as prefs
     // once user has proceeded through setup
-    const std::string& retailer_name_input = args[1].GetString();
-    const std::string& store_number_input = args[2].GetString();
     DemoSetupController* demo_setup_controller =
         WizardController::default_controller()->demo_setup_controller();
-    demo_setup_controller->SetAndCanonicalizeRetailerName(retailer_name_input);
-    demo_setup_controller->set_store_number(store_number_input);
+    demo_setup_controller->SetAndCanonicalizeRetailerName(
+        std::string(args[1].GetStr()));
+    demo_setup_controller->set_store_number(args[2].GetStr());
 
     exit_callback_.Run(Result::COMPLETED);
   } else if (action_id == kUserActionClose) {
     exit_callback_.Run(Result::CANCELED);
   } else if (action_id == kUserActionSetDemoModeCountry) {
     CHECK_EQ(args.size(), 2u);
-    local_state_->SetString(prefs::kDemoModeCountry, args[1].GetString());
+    local_state_->SetString(prefs::kDemoModeCountry, args[1].GetStr());
   } else {
     BaseScreen::OnUserAction(args);
   }

@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 
@@ -208,8 +209,6 @@ void DeviceCommandRunRoutineJob::RunImpl(CallbackWithResult result_callback) {
       constexpr char kExpectedPowerTypeFieldName[] = "expectedPowerType";
       std::optional<int> expected_status =
           params_dict_.FindInt(kExpectedStatusFieldName);
-      std::string* expected_power_type =
-          params_dict_.FindString(kExpectedPowerTypeFieldName);
       ash::cros_healthd::mojom::AcPowerStatusEnum expected_status_enum;
       // The AC power routine expects a valid ACPowerStatusEnum, and optionally
       // a string.
@@ -225,8 +224,8 @@ void DeviceCommandRunRoutineJob::RunImpl(CallbackWithResult result_callback) {
       }
       diagnostics_service->RunAcPowerRoutine(
           expected_status_enum,
-          expected_power_type ? std::optional<std::string>(*expected_power_type)
-                              : std::nullopt,
+          std::optional<std::string>(
+              params_dict_.FindStr(kExpectedPowerTypeFieldName)),
           base::BindOnce(
               &DeviceCommandRunRoutineJob::OnCrosHealthdResponseReceived,
               weak_ptr_factory_.GetWeakPtr(), std::move(result_callback)));
@@ -520,12 +519,9 @@ void DeviceCommandRunRoutineJob::RunImpl(CallbackWithResult result_callback) {
       break;
     }
     case ash::cros_healthd::mojom::DiagnosticRoutineEnum::kVideoConferencing: {
-      std::string* stun_server_hostname =
-          params_dict_.FindString(kStunServerHostnameFieldName);
       diagnostics_service->RunVideoConferencingRoutine(
-          stun_server_hostname
-              ? std::make_optional<std::string>(*stun_server_hostname)
-              : std::nullopt,
+          std::optional<std::string>(
+              params_dict_.FindStr(kStunServerHostnameFieldName)),
           base::BindOnce(
               &DeviceCommandRunRoutineJob::OnCrosHealthdResponseReceived,
               weak_ptr_factory_.GetWeakPtr(), std::move(result_callback)));

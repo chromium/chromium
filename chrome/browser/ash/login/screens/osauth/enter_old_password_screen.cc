@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_login_pref_names.h"
@@ -80,15 +81,14 @@ void EnterOldPasswordScreen::ShowImpl() {
 }
 
 void EnterOldPasswordScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionForgotOldPassword) {
     exit_callback_.Run(Result::kForgotOldPassword);
     return;
   }
 
   if (action_id == kUserActionSubmitOldPassword) {
-    const std::string& old_password = args[1].GetString();
-    AttemptAuthentication(old_password);
+    AttemptAuthentication(std::string(args[1].GetStr()));
     return;
   }
 

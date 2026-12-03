@@ -5,7 +5,9 @@
 #include "chrome/browser/ash/policy/handlers/minimum_version_policy_handler.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_features.h"
@@ -19,7 +21,9 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/time/default_clock.h"
 #include "base/time/time.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
+#include "base/version.h"
 #include "chrome/browser/ash/app_mode/app_launch_utils.h"
 #include "chrome/browser/ash/notifications/update_required_notification.h"
 #include "chrome/browser/ash/policy/core/browser_policy_connector_ash.h"
@@ -105,10 +109,9 @@ MinimumVersionRequirement::MinimumVersionRequirement(
 
 std::unique_ptr<MinimumVersionRequirement>
 MinimumVersionRequirement::CreateInstanceIfValid(const base::DictValue& dict) {
-  const std::string* version = dict.FindString(kChromeOsVersion);
-  if (!version)
-    return nullptr;
-  base::Version minimum_version(*version);
+  ASSIGN_OR_RETURN(std::string_view version, dict.FindStr(kChromeOsVersion),
+                   nullptr);
+  base::Version minimum_version(version);
   if (!minimum_version.IsValid())
     return nullptr;
   auto warning = dict.FindInt(kWarningPeriod);

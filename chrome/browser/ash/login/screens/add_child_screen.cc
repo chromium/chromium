@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/login/screens/add_child_screen.h"
 
 #include <string>
+#include <string_view>
 
 #include "ash/public/cpp/login_screen.h"
 #include "chrome/browser/ash/login/error_screens_histogram_helper.h"
@@ -96,7 +97,7 @@ void AddChildScreen::HideImpl() {
 }
 
 void AddChildScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionChildSignIn) {
     context()->sign_in_as_child = true;
     context()->is_child_gaia_account_new = false;

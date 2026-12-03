@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/online_authentication_screen.h"
 
+#include <string_view>
+
 #include "base/memory/weak_ptr.h"
 #include "base/values.h"
 #include "chrome/browser/ui/webui/ash/login/online_authentication_screen_handler.h"
@@ -48,7 +50,7 @@ void OnlineAuthenticationScreen::HideImpl() {
 }
 
 void OnlineAuthenticationScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionBack) {
     exit_callback_.Run(Result::BACK);
   } else {

@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/theme_selection_screen.h"
 
+#include <string_view>
+
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
 #include "ash/public/cpp/schedule_enums.h"
@@ -166,7 +168,7 @@ void ThemeSelectionScreen::OnUserAction(const base::ListValue& args) {
   // The screen is up whenever a user action arrives, so the context is set.
   PrefService& pref_service = CHECK_DEREF(
       CHECK_DEREF(context()->onboarding_user.get()).GetProfilePrefs());
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
 
   if (action_id == kUserActionSelect) {
     const SelectedTheme selected_theme =

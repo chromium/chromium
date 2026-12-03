@@ -238,7 +238,7 @@ void DeriveCommandLine(const GURL& start_url,
 
   for (auto new_switch : new_switches) {
     command_line->AppendSwitchASCII(new_switch.first,
-                                    new_switch.second.GetString());
+                                    new_switch.second.GetStr());
   }
 }
 

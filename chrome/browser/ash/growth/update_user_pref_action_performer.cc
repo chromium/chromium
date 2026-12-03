@@ -6,10 +6,13 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
+#include <string_view>
 
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/logging.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "chromeos/ash/components/growth/campaigns_logger.h"
 #include "chromeos/ash/components/growth/growth_metrics.h"
@@ -36,7 +39,7 @@ enum class UpdateType {
 // Returns false if the pref is invalid or the pref type is invalid.
 // Use type NONE as target type to skip type checking.
 bool CheckUserPrefType(const PrefService& pref_service,
-                       const std::string& pref_name,
+                       std::string_view pref_name,
                        const base::Value::Type& target_type) {
   const PrefService::Preference* pref = pref_service.FindPreference(pref_name);
   if (!pref) {
@@ -59,7 +62,7 @@ bool CheckUserPrefType(const PrefService& pref_service,
 }
 
 bool SetUserPrefValue(PrefService& pref_service,
-                      const std::string& pref_name,
+                      std::string_view pref_name,
                       const base::Value* value) {
   if (!CheckUserPrefType(pref_service, pref_name, value->type())) {
     return false;
@@ -69,8 +72,7 @@ bool SetUserPrefValue(PrefService& pref_service,
   return true;
 }
 
-bool ClearUserPrefValue(PrefService& pref_service,
-                        const std::string& pref_name) {
+bool ClearUserPrefValue(PrefService& pref_service, std::string_view pref_name) {
   if (!CheckUserPrefType(pref_service, pref_name, base::Value::Type::NONE)) {
     return false;
   }
@@ -79,7 +81,7 @@ bool ClearUserPrefValue(PrefService& pref_service,
 }
 
 bool AppendValueToUserPref(PrefService& pref_service,
-                           const std::string& pref_name,
+                           std::string_view pref_name,
                            const base::Value* value) {
   if (!CheckUserPrefType(pref_service, pref_name, base::Value::Type::LIST)) {
     return false;
@@ -98,7 +100,7 @@ bool AppendValueToUserPref(PrefService& pref_service,
 }
 
 bool RemoveValueFromUserPref(PrefService& pref_service,
-                             const std::string& pref_name,
+                             std::string_view pref_name,
                              const base::Value* value) {
   if (!CheckUserPrefType(pref_service, pref_name, base::Value::Type::LIST)) {
     return false;
@@ -118,7 +120,7 @@ bool RemoveValueFromUserPref(PrefService& pref_service,
 }
 
 bool UpdateUserPrefValue(PrefService& pref_service,
-                         const std::string& pref_name,
+                         std::string_view pref_name,
                          UpdateType type,
                          const base::Value* value) {
   switch (type) {
@@ -150,13 +152,11 @@ void UpdateUserPrefActionPerformer::Run(
     return;
   }
 
-  auto* pref_name = params->FindString(kName);
-  if (!pref_name) {
+  ASSIGN_OR_RETURN(std::string_view pref_name, params->FindStr(kName), [&] {
     std::move(callback).Run(growth::ActionResult::kFailure,
                             growth::ActionResultReason::kParsingActionFailed);
     CAMPAIGNS_LOG(ERROR) << kName << " parameter not found.";
-    return;
-  }
+  });
 
   auto type = params->FindInt(kType);
   if (!type) {
@@ -203,7 +203,7 @@ void UpdateUserPrefActionPerformer::Run(
     return;
   }
 
-  if (!UpdateUserPrefValue(*pref_service, *pref_name, update_type, value)) {
+  if (!UpdateUserPrefValue(*pref_service, pref_name, update_type, value)) {
     std::move(callback).Run(growth::ActionResult::kFailure,
                             growth::ActionResultReason::kUpdateUserPrefFailed);
     return;

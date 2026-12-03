@@ -248,13 +248,11 @@ bool DeviceCommandFetchSupportPacketJob::ParseCommandPayloadImpl(
     return false;
   }
 
-  const std::string* case_id = details_dict->FindString(kIssueCaseIdKey);
-  support_packet_details_.issue_case_id = case_id ? *case_id : std::string();
+  support_packet_details_.issue_case_id =
+      details_dict->FindStr(kIssueCaseIdKey).value_or("");
 
-  const std::string* description =
-      details_dict->FindString(kIssueDescriptionKey);
   support_packet_details_.issue_description =
-      description ? *description : std::string();
+      details_dict->FindStr(kIssueDescriptionKey).value_or("");
 
   const base::ListValue* requested_data_collectors =
       details_dict->FindList(kRequestedDataCollectorsKey);

@@ -5,7 +5,9 @@
 #include "chrome/browser/ash/growth/show_notification_action_performer.h"
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "ash/constants/notifier_catalogs.h"
@@ -65,10 +67,9 @@ ParseShowNotificationActionPerformerParams(const base::DictValue* params) {
 
   auto show_notification_params = std::make_unique<ShowNotificationParams>();
 
-  const auto* title = params->FindString(kTitlePath);
-  const auto* message = params->FindString(kMessagePath);
-  show_notification_params->title = title ? *title : std::string();
-  show_notification_params->message = message ? *message : std::string();
+  show_notification_params->title = params->FindStr(kTitlePath).value_or("");
+  show_notification_params->message =
+      params->FindStr(kMessagePath).value_or("");
 
   show_notification_params->should_mark_dismissed_on_close =
       params->FindBool(kMarkDismissedOnClosePath).value_or(false);
@@ -112,7 +113,8 @@ ParseShowNotificationActionPerformerParams(const base::DictValue* params) {
         continue;
       }
 
-      auto* const label = button_it->GetDict().FindString(kLabelPath);
+      std::optional<std::string_view> label =
+          button_it->GetDict().FindStr(kLabelPath);
       if (!label) {
         growth::RecordCampaignsManagerError(
             growth::CampaignsManagerError::

@@ -361,7 +361,7 @@ void SecurityTokenSessionController::MaybeDisplayLoginScreenNotification(
   }
   // Sanitize `scheduled_notification_domain`, as values coming from local state
   // are not trusted.
-  std::string domain = scheduled_notification_domain->GetValue()->GetString();
+  std::string domain(scheduled_notification_domain->GetValue()->GetStr());
   local_state.ClearPref(
       ash::prefs::kSecurityTokenSessionNotificationScheduledDomain);
   std::string sanitized_domain;

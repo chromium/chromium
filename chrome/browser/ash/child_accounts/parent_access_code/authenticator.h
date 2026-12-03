@@ -9,6 +9,7 @@
 #include <optional>
 #include <ostream>
 #include <string>
+#include <string_view>
 
 #include "base/time/time.h"
 #include "base/values.h"
@@ -31,7 +32,7 @@ class AccessCodeConfig {
   // * |clock_drift_tolerance| needs to be between 0 and 1800s
   // The above restrictions are applied to AccessCodeConfig policy that is the
   // main source of this configuration.
-  AccessCodeConfig(const std::string& shared_secret,
+  AccessCodeConfig(std::string_view shared_secret,
                    base::TimeDelta code_validity,
                    base::TimeDelta clock_drift_tolerance);
   AccessCodeConfig(AccessCodeConfig&&);

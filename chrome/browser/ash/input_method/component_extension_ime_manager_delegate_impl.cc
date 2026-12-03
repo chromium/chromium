@@ -23,6 +23,7 @@
 #include "base/system/sys_info.h"
 #include "base/task/thread_pool.h"
 #include "base/trace_event/trace_event.h"
+#include "base/types/expected_macros.h"
 #include "build/branding_buildflags.h"
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/grit/browser_resources.h"
@@ -244,34 +245,26 @@ bool ComponentExtensionIMEManagerDelegateImpl::ReadEngineComponent(
     const base::DictValue& dict,
     ComponentExtensionEngine* out) {
   CHECK(out, base::NotFatalUntil::M160);
-  const std::string* engine_id =
-      dict.FindString(extensions::manifest_keys::kId);
-  if (!engine_id) {
-    return false;
-  }
-  out->engine_id = *engine_id;
+  ASSIGN_OR_RETURN(std::string_view engine_id,
+                   dict.FindStr(extensions::manifest_keys::kId), false);
+  out->engine_id = engine_id;
 
-  const std::string* display_name =
-      dict.FindString(extensions::manifest_keys::kName);
-  if (!display_name) {
-    return false;
-  }
-  out->display_name = *display_name;
+  ASSIGN_OR_RETURN(out->display_name,
+                   dict.FindStr(extensions::manifest_keys::kName), false);
 
-  const std::string* indicator =
-      dict.FindString(extensions::manifest_keys::kIndicator);
-  out->indicator = indicator ? *indicator : "";
+  out->indicator =
+      dict.FindStr(extensions::manifest_keys::kIndicator).value_or("");
 
   std::set<std::string> languages;
   const base::Value* language_value =
       dict.Find(extensions::manifest_keys::kLanguage);
   if (language_value) {
     if (language_value->is_string()) {
-      languages.insert(language_value->GetString());
+      languages.emplace(language_value->GetStr());
     } else if (language_value->is_list()) {
       for (const base::Value& elem : language_value->GetList()) {
         if (elem.is_string()) {
-          languages.insert(elem.GetString());
+          languages.emplace(elem.GetStr());
         }
       }
     }
@@ -291,21 +284,21 @@ bool ComponentExtensionIMEManagerDelegateImpl::ReadEngineComponent(
   }
 
   if (!layouts->empty() && layouts->front().is_string()) {
-    out->layout = layouts->front().GetString();
+    out->layout = layouts->front().GetStr();
   } else {
     out->layout = "us";
   }
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
   // TODO(b/587215253): Serialise these overrides back to in-memory parsed JSON,
   // so they're also included in the result of chrome.runtime.getManifest() API.
-  if (*engine_id == "vkd_th_tis" &&
+  if (engine_id == "vkd_th_tis" &&
       base::FeatureList::IsEnabled(
           features::kUseDirectXkbLayoutForThaiTisInputMethod)) {
     // TODO(b/590780820): Configure this directly in CrOS 1P manifest
     // (chrome/browser/resources/chromeos/input_method/google_xkb_manifest.json)
     // once the feature flag has been enabled-by-default then dismantled.
     out->layout = "th";
-  } else if (*engine_id == "vkd_th" &&
+  } else if (engine_id == "vkd_th" &&
              base::FeatureList::IsEnabled(
                  features::kUseDirectXkbLayoutForThaiKedmaneeInputMethod)) {
     // TODO(b/590778639): Configure this directly in CrOS 1P manifest
@@ -315,7 +308,6 @@ bool ComponentExtensionIMEManagerDelegateImpl::ReadEngineComponent(
   }
 #endif
 
-  std::string url_string;
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
   GURL url = extensions::Extension::GetResourceURL(
       extensions::Extension::GetBaseURLFromExtensionId(component_extension.id),
@@ -330,14 +322,12 @@ bool ComponentExtensionIMEManagerDelegateImpl::ReadEngineComponent(
   }
   out->input_view_url = url;
 #else
-  const std::string* input_view =
-      dict.FindString(extensions::manifest_keys::kInputView);
-  if (input_view) {
-    url_string = *input_view;
+  if (std::optional<std::string_view> input_view =
+          dict.FindStr(extensions::manifest_keys::kInputView)) {
     GURL url = extensions::Extension::GetResourceURL(
         extensions::Extension::GetBaseURLFromExtensionId(
             component_extension.id),
-        url_string);
+        *input_view);
     if (!url.is_valid()) {
       return false;
     }
@@ -345,15 +335,12 @@ bool ComponentExtensionIMEManagerDelegateImpl::ReadEngineComponent(
   }
 #endif
 
-  const std::string* option_page =
-      dict.FindString(extensions::manifest_keys::kOptionsPage);
-
-  if (option_page) {
-    url_string = *option_page;
+  if (std::optional<std::string_view> option_page =
+          dict.FindStr(extensions::manifest_keys::kOptionsPage)) {
     GURL options_page_url = extensions::Extension::GetResourceURL(
         extensions::Extension::GetBaseURLFromExtensionId(
             component_extension.id),
-        url_string);
+        *option_page);
     if (!options_page_url.is_valid()) {
       return false;
     }
@@ -363,14 +350,8 @@ bool ComponentExtensionIMEManagerDelegateImpl::ReadEngineComponent(
     out->options_page_url = component_extension.options_page_url;
   }
 
-  const std::string* handwriting_language =
-      dict.FindString(extensions::manifest_keys::kHandwritingLanguage);
-
-  if (handwriting_language != nullptr) {
-    out->handwriting_language = *handwriting_language;
-  } else {
-    out->handwriting_language = std::nullopt;
-  }
+  out->handwriting_language =
+      dict.FindStr(extensions::manifest_keys::kHandwritingLanguage);
 
   return true;
 }
@@ -380,20 +361,16 @@ bool ComponentExtensionIMEManagerDelegateImpl::ReadExtensionInfo(
     const base::DictValue& manifest,
     const std::string& extension_id,
     ComponentExtensionIME* out) {
-  const std::string* description =
-      manifest.FindString(extensions::manifest_keys::kDescription);
-  if (!description) {
-    return false;
-  }
-  out->description = *description;
+  ASSIGN_OR_RETURN(out->description,
+                   manifest.FindStr(extensions::manifest_keys::kDescription),
+                   false);
 
-  const std::string* path = manifest.FindString(kImePathKeyName);
-  if (path) {
+  if (std::optional<std::string_view> path =
+          manifest.FindStr(kImePathKeyName)) {
     out->path = base::FilePath(*path);
   }
-  const std::string* url_string =
-      manifest.FindString(extensions::manifest_keys::kOptionsPage);
-  if (url_string) {
+  if (std::optional<std::string_view> url_string =
+          manifest.FindStr(extensions::manifest_keys::kOptionsPage)) {
     GURL url = extensions::Extension::GetResourceURL(
         extensions::Extension::GetBaseURLFromExtensionId(extension_id),
         *url_string);

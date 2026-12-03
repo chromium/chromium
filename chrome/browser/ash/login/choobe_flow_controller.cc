@@ -4,10 +4,12 @@
 
 #include "chrome/browser/ash/login/choobe_flow_controller.h"
 
+#include <string>
 #include <vector>
 
 #include "ash/constants/ash_login_pref_names.h"
 #include "base/containers/flat_set.h"
+#include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
@@ -90,11 +92,11 @@ void ChoobeFlowController::ResumeChoobe(const PrefService& prefs) {
   const auto& selected_screens_ids =
       prefs.GetList(prefs::kChoobeSelectedScreens);
   for (const auto& screen_id : selected_screens_ids) {
-    const auto id = OobeScreenId(screen_id.GetString());
+    const auto id = OobeScreenId(std::string(screen_id.GetStr()));
     if (eligible_screens_ids_.find(id) != eligible_screens_ids_.end()) {
       selected_screens_ids_.insert(id);
     } else {
-      LOG(WARNING) << "The selected screen " << screen_id.GetString()
+      LOG(WARNING) << "The selected screen " << screen_id.GetStr()
                    << "is not eligible during the resuming of CHOOBE.";
     }
   }
@@ -107,11 +109,11 @@ void ChoobeFlowController::ResumeChoobe(const PrefService& prefs) {
   const auto& completed_screens_ids =
       prefs.GetList(prefs::kChoobeCompletedScreens);
   for (const auto& screen_id : completed_screens_ids) {
-    const auto id = OobeScreenId(screen_id.GetString());
+    const auto id = OobeScreenId(std::string(screen_id.GetStr()));
     if (eligible_screens_ids_.find(id) != eligible_screens_ids_.end()) {
       completed_screens_ids_.insert(id);
     } else {
-      LOG(WARNING) << "The completed screen " << screen_id.GetString()
+      LOG(WARNING) << "The completed screen " << screen_id.GetStr()
                    << "is not eligible during the resuming of CHOOBE.";
     }
   }
@@ -158,7 +160,7 @@ void ChoobeFlowController::OnScreensSelected(PrefService& prefs,
 
   selected_screens_ids_.clear();
   for (const auto& screen_id : screens_ids) {
-    const auto id = OobeScreenId(screen_id.GetString());
+    const auto id = OobeScreenId(std::string(screen_id.GetStr()));
     CHECK(IsOptionalScreen(id), base::NotFatalUntil::M160);
     selected_screens_ids_.insert(id);
   }

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -1348,7 +1349,7 @@ void ExistingUserController::LoginAsPublicSessionWhenPolicyAvailable(
       const base::ListValue& list =
           entry->value(base::Value::Type::LIST)->GetList();
       if (!list.empty() && list[0].is_string()) {
-        locale = list[0].GetString();
+        locale = list[0].GetStr();
         new_user_context.SetPublicSessionLocale(locale);
       }
     }
@@ -1579,9 +1580,9 @@ void ExistingUserController::SetPublicSessionKeyboardLayoutAndLogin(
   for (auto& entry : keyboard_layouts) {
     base::DictValue& entry_dict = entry.GetDict();
     if (entry_dict.FindBool("selected").value_or(false)) {
-      const std::string* keyboard_layout_ptr = entry_dict.FindString("value");
-      if (keyboard_layout_ptr) {
-        keyboard_layout = *keyboard_layout_ptr;
+      if (std::optional<std::string_view> maybe_keyboard_layout =
+              entry_dict.FindStr("value")) {
+        keyboard_layout = *maybe_keyboard_layout;
       }
       break;
     }

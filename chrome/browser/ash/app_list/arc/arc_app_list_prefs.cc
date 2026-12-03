@@ -6,7 +6,9 @@
 
 #include <stddef.h>
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_features.h"
@@ -28,6 +30,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_list_prefs_factory.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_metrics_util.h"
@@ -272,16 +275,15 @@ bool GetInt64FromPref(const base::DictValue* dict,
                       const std::string& key,
                       int64_t* value) {
   CHECK(dict, base::NotFatalUntil::M160);
-  const std::string* value_str = dict->FindString(key);
-  if (!value_str) {
+  ASSIGN_OR_RETURN(std::string_view value_str, dict->FindStr(key), [&] {
     VLOG(2) << "Can't find key in local pref dictionary. Invalid key: " << key
             << ".";
     return false;
-  }
+  });
 
-  if (!base::StringToInt64(*value_str, value)) {
+  if (!base::StringToInt64(value_str, value)) {
     VLOG(2) << "Can't change string to int64_t. Invalid string value: "
-            << *value_str << ".";
+            << value_str << ".";
     return false;
   }
 
@@ -437,8 +439,8 @@ bool IsSelectedLocaleResyncRequired(
     return false;
   }
   // selected_locale always exists if locale_info is present.
-  const std::string* saved_selected_locale =
-      locale_info_dict->FindString(kSelectedLocale);
+  std::optional<std::string_view> saved_selected_locale =
+      locale_info_dict->FindStr(kSelectedLocale);
   CHECK(saved_selected_locale)
       << "selected_locale always exists if locale_info is present.";
   // Validates if there's a mismatch between ChromeOS' saved `selected_locale`
@@ -538,15 +540,14 @@ ArcAppListPrefs* ArcAppListPrefs::Get(content::BrowserContext* context) {
 }
 
 // static
-std::string ArcAppListPrefs::GetAppId(const std::string& package_name,
-                                      const std::string& activity) {
+std::string ArcAppListPrefs::GetAppId(std::string_view package_name,
+                                      std::string_view activity) {
   if (package_name == arc::kPlayStorePackage &&
       activity == arc::kPlayStoreActivity) {
     return arc::kPlayStoreAppId;
   }
-  const std::string input = package_name + "#" + activity;
-  const std::string app_id = crx_file::id_util::GenerateId(input);
-  return app_id;
+  return crx_file::id_util::GenerateId(
+      base::StrCat({package_name, "#", activity}));
 }
 
 // static
@@ -560,14 +561,16 @@ std::string ArcAppListPrefs::GetAppIdByPackageName(
 
   for (const auto it : apps) {
     const base::Value& value = it.second;
-    const std::string* installed_package_name =
-        value.GetDict().FindString(kPackageName);
-    if (!installed_package_name || *installed_package_name != package_name)
+    if (value.GetDict().FindStr(kPackageName) != package_name) {
       continue;
+    }
 
-    const std::string* activity_name = value.GetDict().FindString(kActivity);
-    return activity_name ? GetAppId(package_name, *activity_name)
-                         : std::string();
+    return value.GetDict()
+        .FindStr(kActivity)
+        .transform([&](std::string_view activity_name) {
+          return GetAppId(package_name, activity_name);
+        })
+        .value_or("");
   }
   return std::string();
 }
@@ -928,13 +931,8 @@ std::unique_ptr<ArcAppListPrefs::PackageInfo> ArcAppListPrefs::GetPackage(
                            .value_or(false);
         bool managed = permission_state_dict->FindBool(kPermissionStateManaged)
                            .value_or(false);
-        const std::string* details =
-            permission_state_dict->FindString(kPermissionStateDetails);
-
-        std::optional<std::string> details_opt;
-        if (details != nullptr) {
-          details_opt = *details;
-        }
+        std::optional<std::string> details_opt(
+            permission_state_dict->FindStr(kPermissionStateDetails));
 
         bool one_time = permission_state_dict->FindBool(kPermissionStateOneTime)
                             .value_or(false);
@@ -954,17 +952,15 @@ std::unique_ptr<ArcAppListPrefs::PackageInfo> ArcAppListPrefs::GetPackage(
   if (const base::Value* web_app_info_value = package->Find(kWebAppInfo)) {
     const base::DictValue& web_app_info_dict = web_app_info_value->GetDict();
     web_app_info = arc::mojom::WebAppInfo::New();
-    web_app_info->title = *web_app_info_dict.FindString(kTitle);
-    web_app_info->start_url = *web_app_info_dict.FindString(kStartUrl);
-    web_app_info->scope_url = *web_app_info_dict.FindString(kScopeUrl);
+    web_app_info->title = *web_app_info_dict.FindStr(kTitle);
+    web_app_info->start_url = *web_app_info_dict.FindStr(kStartUrl);
+    web_app_info->scope_url = *web_app_info_dict.FindStr(kScopeUrl);
     bool must_convert_to_int = base::StringToInt64(
-        *web_app_info_dict.FindString(kThemeColor), &web_app_info->theme_color);
+        *web_app_info_dict.FindStr(kThemeColor), &web_app_info->theme_color);
     CHECK(must_convert_to_int, base::NotFatalUntil::M160);
     web_app_info->is_web_only_twa = *web_app_info_dict.FindBool(kIsWebOnlyTwa);
-    if (const std::string* fingerprint =
-            web_app_info_dict.FindString(kCertificateSha256Fingerprint)) {
-      web_app_info->certificate_sha256_fingerprint = *fingerprint;
-    }
+    web_app_info->certificate_sha256_fingerprint =
+        web_app_info_dict.FindStr(kCertificateSha256Fingerprint);
   }
   arc::mojom::PackageLocaleInfoPtr locale_info;
   if (const base::Value* locale_info_value = package->Find(kLocaleInfo)) {
@@ -975,11 +971,10 @@ std::unique_ptr<ArcAppListPrefs::PackageInfo> ArcAppListPrefs::GetPackage(
 
       locale_info->supported_locales.reserve(supported_locales->size());
       for (const base::Value& locale : *supported_locales) {
-        locale_info->supported_locales.emplace_back(locale.GetString());
+        locale_info->supported_locales.emplace_back(locale.GetStr());
       }
 
-      locale_info->selected_locale =
-          *locale_info_dict.FindString(kSelectedLocale);
+      locale_info->selected_locale = *locale_info_dict.FindStr(kSelectedLocale);
     }
   }
 
@@ -1062,21 +1057,14 @@ std::unique_ptr<ArcAppListPrefs::AppInfo> ArcAppListPrefs::GetAppFromPrefs(
   const bool launchable = app_dict->FindBool(kLaunchable).value_or(true);
   const bool need_fixup = app_dict->FindBool(kNeedFixup).value_or(false);
 
-  const std::string* maybe_name = app_dict->FindString(kName);
-  const std::string* maybe_package_name = app_dict->FindString(kPackageName);
-  const std::string* maybe_activity = app_dict->FindString(kActivity);
-  const std::string* maybe_intent_uri = app_dict->FindString(kIntentUri);
-  const std::string* maybe_icon_resource_id =
-      app_dict->FindString(kIconResourceId);
-  const std::string* maybe_version_name = app_dict->FindString(kVersionName);
+  std::optional<std::string_view> maybe_version_name =
+      app_dict->FindStr(kVersionName);
 
-  std::string name = maybe_name ? *maybe_name : std::string();
-  std::string package_name =
-      maybe_package_name ? *maybe_package_name : std::string();
-  std::string activity = maybe_activity ? *maybe_activity : std::string();
-  std::string intent_uri = maybe_intent_uri ? *maybe_intent_uri : std::string();
-  std::string icon_resource_id =
-      maybe_icon_resource_id ? *maybe_icon_resource_id : std::string();
+  std::string name(app_dict->FindStr(kName).value_or(""));
+  std::string package_name(app_dict->FindStr(kPackageName).value_or(""));
+  std::string activity(app_dict->FindStr(kActivity).value_or(""));
+  std::string intent_uri(app_dict->FindStr(kIntentUri).value_or(""));
+  std::string icon_resource_id(app_dict->FindStr(kIconResourceId).value_or(""));
 
   std::optional<std::string> version_name;
   if (maybe_version_name && *maybe_version_name != std::string())
@@ -1097,15 +1085,17 @@ std::unique_ptr<ArcAppListPrefs::AppInfo> ArcAppListPrefs::GetAppFromPrefs(
   std::optional<uint64_t> app_size_in_bytes;
   std::optional<uint64_t> data_size_in_bytes;
 
-  auto* app_size_entry = app_dict->FindString(kAppSizeBytesString);
-  if (app_size_entry != nullptr && !app_size_entry->empty()) {
+  std::optional<std::string_view> app_size_entry =
+      app_dict->FindStr(kAppSizeBytesString);
+  if (app_size_entry && !app_size_entry->empty()) {
     uint64_t app_size = 0;
     if (base::StringToUint64(*app_size_entry, &app_size))
       app_size_in_bytes = app_size;
   }
 
-  auto* data_size_entry = app_dict->FindString(kDataSizeBytesString);
-  if (data_size_entry != nullptr && !data_size_entry->empty()) {
+  std::optional<std::string_view> data_size_entry =
+      app_dict->FindStr(kDataSizeBytesString);
+  if (data_size_entry && !data_size_entry->empty()) {
     uint64_t data_size = 0;
     if (base::StringToUint64(*data_size_entry, &data_size))
       data_size_in_bytes = data_size;
@@ -2024,8 +2014,8 @@ void ArcAppListPrefs::AddOrUpdatePackagePrefs(
       // ensure eventual correctness.
       const base::DictValue* locale_info_dict =
           package_dict.EnsureDict(kLocaleInfo);
-      const std::string* saved_selected_locale =
-          locale_info_dict->FindString(kSelectedLocale);
+      std::optional<std::string_view> saved_selected_locale =
+          locale_info_dict->FindStr(kSelectedLocale);
       arc::mojom::AppInstance* app_instance =
           (arc::ArcServiceManager::Get()
                ? ARC_GET_INSTANCE_FOR_METHOD(
@@ -2033,7 +2023,8 @@ void ArcAppListPrefs::AddOrUpdatePackagePrefs(
                      SetAppLocale)
                : nullptr);
       if (app_instance) {
-        app_instance->SetAppLocale(package_name, *saved_selected_locale);
+        app_instance->SetAppLocale(package_name,
+                                   std::string(*saved_selected_locale));
       }
     } else {
       // Accepts ARC prefs and save to dict.
@@ -2298,10 +2289,10 @@ void ArcAppListPrefs::OnUninstallShortcut(const std::string& package_name,
       continue;
     }
 
-    const std::string* installed_package_name =
-        app.second.GetDict().FindString(kPackageName);
-    const std::string* installed_intent_uri =
-        app.second.GetDict().FindString(kIntentUri);
+    std::optional<std::string_view> installed_package_name =
+        app.second.GetDict().FindStr(kPackageName);
+    std::optional<std::string_view> installed_intent_uri =
+        app.second.GetDict().FindStr(kIntentUri);
     if (!installed_package_name || !installed_intent_uri) {
       VLOG(2) << "Failed to extract information for " << app.first << ".";
       continue;
@@ -2341,8 +2332,8 @@ absl::flat_hash_set<std::string> ArcAppListPrefs::GetAppsAndShortcutsForPackage(
       NOTREACHED();
     }
 
-    const std::string* app_package =
-        app.second.GetDict().FindString(kPackageName);
+    std::optional<std::string_view> app_package =
+        app.second.GetDict().FindStr(kPackageName);
     if (!app_package) {
       LOG(ERROR) << "App is malformed: " << app.first;
       continue;
@@ -2467,8 +2458,8 @@ void ArcAppListPrefs::OnNotificationsEnabledChanged(
     if (!app.second.is_dict()) {
       NOTREACHED();
     }
-    const std::string* app_package_name =
-        app.second.GetDict().FindString(kPackageName);
+    std::optional<std::string_view> app_package_name =
+        app.second.GetDict().FindStr(kPackageName);
     if (!app_package_name) {
       LOG(ERROR) << "App is malformed: " << app.first;
       continue;
@@ -2588,13 +2579,13 @@ base::Time ArcAppListPrefs::GetInstallTime(const std::string& app_id) const {
   if (!app)
     return base::Time();
 
-  const std::string* install_time_str = app->FindString(kInstallTime);
-  if (!install_time_str)
-    return base::Time();
+  ASSIGN_OR_RETURN(std::string_view install_time_str,
+                   app->FindStr(kInstallTime), base::Time());
 
   int64_t install_time_i64;
-  if (!base::StringToInt64(*install_time_str, &install_time_i64))
+  if (!base::StringToInt64(install_time_str, &install_time_i64)) {
     return base::Time();
+  }
   return base::Time::FromInternalValue(install_time_i64);
 }
 

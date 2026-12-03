@@ -195,7 +195,7 @@ void UserSessionInitializer::InitRlz(Profile* profile) {
   // an empty brand code would be persisted if the first login after OOBE was
   // a guest session.
   if (!local_state_->HasPrefPath(ash::prefs::kRLZBrand) ||
-      local_state_->GetValue(ash::prefs::kRLZBrand).GetString().empty()) {
+      local_state_->GetValue(ash::prefs::kRLZBrand).GetStr().empty()) {
     // Read brand code asynchronously from an OEM data and repost ourselves.
     google_brand::chromeos::InitBrand(base::BindOnce(
         &UserSessionInitializer::InitRlz, weak_factory_.GetWeakPtr(), profile));

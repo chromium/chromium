@@ -5,6 +5,9 @@
 #include "chrome/browser/ash/extensions/default_app_order.h"
 
 #include <array>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_extension_constants.h"
@@ -82,19 +85,16 @@ std::string GetLocaleSpecificStringImpl(const base::DictValue& root,
 
   const base::DictValue* locale_dict = dict_content->FindDict(locale);
   if (locale_dict) {
-    const std::string* result = locale_dict->FindString(entry_name);
-    if (result)
-      return *result;
+    if (std::optional<std::string_view> result =
+            locale_dict->FindStr(entry_name)) {
+      return std::string(*result);
+    }
   }
 
   const base::DictValue* default_dict = dict_content->FindDict(kDefaultAttr);
-  if (default_dict) {
-    const std::string* result = default_dict->FindString(entry_name);
-    if (result)
-      return *result;
-  }
-
-  return std::string();
+  return default_dict
+             ? std::string(default_dict->FindStr(entry_name).value_or(""))
+             : std::string();
 }
 
 // Gets built-in default app order.
@@ -243,7 +243,7 @@ ExternalLoader::ParsedAppOrder ExternalLoader::ReadAndParseAppOrder(
   std::string oem_apps_folder_name;
   for (const base::Value& entry : *ordinals_value) {
     if (entry.is_string()) {
-      app_ids.push_back(entry.GetString());
+      app_ids.emplace_back(entry.GetStr());
       continue;
     }
     if (entry.is_dict()) {

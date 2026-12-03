@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/login/oobe_quick_start/connectivity/session_context.h"
 
 #include <optional>
+#include <string_view>
 
 #include "base/base64.h"
 #include "base/check_deref.h"
@@ -31,8 +32,8 @@ constexpr char kPrepareForUpdateDidTransferWifiKey[] = "did_transfer_wifi";
 bool ShouldResumeAfterUpdate(const PrefService& local_state) {
   const base::DictValue& maybe_info =
       local_state.GetDict(prefs::kResumeQuickStartAfterRebootInfo);
-  return maybe_info.FindString(kPrepareForUpdateSessionIdKey) &&
-         maybe_info.FindString(kPrepareForUpdateAdvertisingIdKey);
+  return maybe_info.FindStr(kPrepareForUpdateSessionIdKey) &&
+         maybe_info.FindStr(kPrepareForUpdateAdvertisingIdKey);
 }
 
 }  // namespace
@@ -115,14 +116,14 @@ void SessionContext::FetchPersistedSessionContext() {
   const base::DictValue& session_info =
       local_state_->GetDict(prefs::kResumeQuickStartAfterRebootInfo);
 
-  const std::string* session_id_str =
-      session_info.FindString(kPrepareForUpdateSessionIdKey);
+  std::optional<std::string_view> session_id_str =
+      session_info.FindStr(kPrepareForUpdateSessionIdKey);
   CHECK(session_id_str)
       << "kPrepareForUpdateSessionIdKey missing in session info.";
   base::StringToUint64(*session_id_str, &session_id_);
 
-  const std::string* advertising_id_str =
-      session_info.FindString(kPrepareForUpdateAdvertisingIdKey);
+  std::optional<std::string_view> advertising_id_str =
+      session_info.FindStr(kPrepareForUpdateAdvertisingIdKey);
   CHECK(advertising_id_str)
       << "kPrepareForUpdateAdvertisingIdKey missing in session info.";
   std::optional<AdvertisingId> maybe_advertising_id =
@@ -135,8 +136,8 @@ void SessionContext::FetchPersistedSessionContext() {
   }
   advertising_id_ = maybe_advertising_id.value();
 
-  const std::string* secondary_shared_secret_str =
-      session_info.FindString(kPrepareForUpdateSecondarySharedSecretKey);
+  std::optional<std::string_view> secondary_shared_secret_str =
+      session_info.FindStr(kPrepareForUpdateSecondarySharedSecretKey);
   CHECK(secondary_shared_secret_str)
       << "kPrepareForUpdateSecondarySharedSecretKey missing in session info.";
   DecodeSharedSecret(*secondary_shared_secret_str);
@@ -149,7 +150,7 @@ void SessionContext::FetchPersistedSessionContext() {
 }
 
 void SessionContext::DecodeSharedSecret(
-    const std::string& encoded_shared_secret) {
+    std::string_view encoded_shared_secret) {
   std::string decoded_output;
 
   if (!base::Base64Decode(encoded_shared_secret, &decoded_output)) {

@@ -225,7 +225,7 @@ std::string DeviceLocalAccountPolicyBroker::GetDisplayName() const {
   const base::Value* display_name_value = store_->policy_map().GetValue(
       key::kUserDisplayName, base::Value::Type::STRING);
   if (display_name_value) {
-    return display_name_value->GetString();
+    return std::string(display_name_value->GetStr());
   }
   return std::string();
 }

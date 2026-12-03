@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/login/screens/update_screen.h"
 
 #include <algorithm>
+#include <optional>
 #include <string_view>
 
 #include "ash/constants/ash_login_pref_names.h"
@@ -229,7 +230,7 @@ void UpdateScreen::HideImpl() {
 }
 
 void UpdateScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   bool is_chrome_branded_build = false;
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
   is_chrome_branded_build = true;

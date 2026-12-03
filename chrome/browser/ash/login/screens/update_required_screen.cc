@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/login/screens/update_required_screen.h"
 
 #include <algorithm>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_switches.h"
@@ -143,7 +144,7 @@ void UpdateRequiredScreen::HideImpl() {
 }
 
 void UpdateRequiredScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionSelectNetworkButtonClicked) {
     OnSelectNetworkButtonClicked();
   } else if (action_id == kUserActionUpdateButtonClicked) {

@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "ash/constants/ash_login_pref_names.h"
 #include "base/check_deref.h"
@@ -93,8 +95,7 @@ class GetLocaleOAuth2PeopleAPICall : public OAuth2ApiCallFlow {
       }
       const base::DictValue* metadata = ld->FindDict("metadata");
       if (metadata->FindBool("primary")) {
-        const std::string* locale = ld->FindString("value");
-        std::move(success_callback_).Run(*locale);
+        std::move(success_callback_).Run(std::string(*ld->FindStr("value")));
         return;
       }
     }

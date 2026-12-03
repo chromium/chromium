@@ -6,6 +6,9 @@
 
 #include <string.h>
 
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -15,6 +18,7 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/json/json_file_value_serializer.h"
+#include "base/memory/ptr_util.h"
 #include "base/path_service.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
@@ -78,10 +82,11 @@ std::unique_ptr<ArcDefaultAppList::AppInfoMap> ReadAppsFromFileThread(
     }
     base::DictValue app_info = std::move(app_info_ptr->GetDict());
 
-    auto* name = app_info.FindString(kName);
-    auto* package_name = app_info.FindString(kPackageName);
-    auto* activity = app_info.FindString(kActivity);
-    auto* app_path = app_info.FindString(kAppPath);
+    std::optional<std::string_view> name = app_info.FindStr(kName);
+    std::optional<std::string_view> package_name =
+        app_info.FindStr(kPackageName);
+    std::optional<std::string_view> activity = app_info.FindStr(kActivity);
+    std::optional<std::string_view> app_path = app_info.FindStr(kAppPath);
     bool oem = app_info.FindBool(kOem).value_or(false);
 
     if (!name || !package_name || !activity || !app_path || name->empty() ||
@@ -93,9 +98,12 @@ std::unique_ptr<ArcDefaultAppList::AppInfoMap> ReadAppsFromFileThread(
 
     const std::string app_id =
         ArcAppListPrefs::GetAppId(*package_name, *activity);
-    std::unique_ptr<ArcDefaultAppList::AppInfo> app =
-        std::make_unique<ArcDefaultAppList::AppInfo>(
-            *name, *package_name, *activity, oem, root_dir.Append(*app_path));
+    auto app = base::WrapUnique(new ArcDefaultAppList::AppInfo{
+        .name = std::string(*name),
+        .package_name = std::string(*package_name),
+        .activity = std::string(*activity),
+        .oem = oem,
+        .app_path = root_dir.Append(*app_path)});
     apps.get()->insert(
         std::pair<std::string, std::unique_ptr<ArcDefaultAppList::AppInfo>>(
             app_id, std::move(app)));
@@ -251,12 +259,10 @@ void ArcDefaultAppList::OnAppsReady() {
   const extensions::Extension* arc_host =
       registry->GetInstalledExtension(arc::kPlayStoreAppId);
   if (arc_host && arc::IsPlayStoreAvailable()) {
-    std::unique_ptr<ArcDefaultAppList::AppInfo> play_store_app =
-        std::make_unique<ArcDefaultAppList::AppInfo>(arc_host->name(),
-                                       arc::kPlayStorePackage,
-                                       arc::kPlayStoreActivity,
-                                       false /* oem */,
-                                       base::FilePath() /* app_path */);
+    auto play_store_app =
+        base::WrapUnique(new AppInfo{.name = arc_host->name(),
+                                     .package_name = arc::kPlayStorePackage,
+                                     .activity = arc::kPlayStoreActivity});
     AppInfoMap& app_map =
         IsAppHidden(prefs, arc::kPlayStoreAppId) ? hidden_apps_ : visible_apps_;
     app_map.insert(
@@ -332,16 +338,3 @@ std::unordered_set<std::string> ArcDefaultAppList::GetActivePackages() const {
     result.insert(it.second->package_name);
   return result;
 }
-
-ArcDefaultAppList::AppInfo::AppInfo(const std::string& name,
-                                    const std::string& package_name,
-                                    const std::string& activity,
-                                    bool oem,
-                                    const base::FilePath app_path)
-    : name(name),
-      package_name(package_name),
-      activity(activity),
-      oem(oem),
-      app_path(app_path) {}
-
-ArcDefaultAppList::AppInfo::~AppInfo() = default;

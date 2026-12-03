@@ -6,7 +6,9 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -512,8 +514,7 @@ std::vector<std::string> GetSelectedPackagesFromPrefs(
   const base::ListValue& selected_package_prefs =
       prefs->GetList(arc::prefs::kArcFastAppReinstallPackages);
   for (const base::Value& item : selected_package_prefs) {
-    std::string item_str = item.is_string() ? item.GetString() : std::string();
-    packages.push_back(std::move(item_str));
+    packages.emplace_back(item.GetIfStr().value_or(""));
   }
 
   return packages;
@@ -614,11 +615,10 @@ void GetLocaleAndPreferredLanguages(
       profile->GetPrefs()->FindPreference(
           ::language::prefs::kApplicationLocale);
   CHECK(locale_pref, base::NotFatalUntil::M160);
-  const std::string& locale = locale_pref->GetValue()->GetString();
-  *out_locale =
-      locale.empty()
-          ? std::string(application_locale_storage.GetTag().tag_string())
-          : locale;
+  std::string_view locale = locale_pref->GetValue()->GetStr();
+  *out_locale = locale.empty()
+                    ? application_locale_storage.GetTag().tag_string()
+                    : locale;
 
   // |preferredLanguages| consists of comma separated locale strings. It may be
   // empty or contain empty items, but those are ignored on ARC.  If an item

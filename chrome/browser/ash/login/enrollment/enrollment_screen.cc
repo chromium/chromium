@@ -5,6 +5,8 @@
 #include "chrome/browser/ash/login/enrollment/enrollment_screen.h"
 
 #include <memory>
+#include <optional>
+#include <string_view>
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_switches.h"
@@ -777,17 +779,17 @@ void EnrollmentScreen::ShowAttributePromptScreen() {
   std::string location;
 
   if (!context()->configuration.empty()) {
-    auto* asset_id_value =
-        context()->configuration.FindString(configuration::kEnrollmentAssetId);
-    if (asset_id_value) {
+    if (std::optional<std::string_view> asset_id_value =
+            context()->configuration.FindStr(
+                configuration::kEnrollmentAssetId)) {
       // TODO(crbug.com/40805389): Logging as "WARNING" to make sure it's
       // preserved in the logs.
       LOG(WARNING) << "Using Asset ID from configuration " << *asset_id_value;
       asset_id = *asset_id_value;
     }
-    auto* location_value =
-        context()->configuration.FindString(configuration::kEnrollmentLocation);
-    if (location_value) {
+    if (std::optional<std::string_view> location_value =
+            context()->configuration.FindStr(
+                configuration::kEnrollmentLocation)) {
       LOG(WARNING) << "Using Location from configuration " << *location_value;
       location = *location_value;
     }
@@ -864,7 +866,7 @@ void EnrollmentScreen::OnBrowserRestart() {
 }
 
 void EnrollmentScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionCancelTPMCheck) {
     OnCancel();
     return;

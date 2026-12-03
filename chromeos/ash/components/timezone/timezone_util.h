@@ -35,7 +35,7 @@ bool SetSystemTimezone(const PrefService& local_state,
 // This is called when there is no user session (i.e. OOBE and signin screen),
 // or when device policies are updated.
 void SetSystemAndSigninScreenTimezone(PrefService& local_state,
-                                      const std::string& timezone);
+                                      std::string timezone);
 
 // Returns true if given timezone preference is enterprise-managed.
 // Works for:

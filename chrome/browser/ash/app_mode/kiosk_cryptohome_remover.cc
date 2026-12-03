@@ -6,7 +6,7 @@
 
 #include <algorithm>
 #include <optional>
-#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/barrier_closure.h"
@@ -97,11 +97,8 @@ void KioskCryptohomeRemover::PerformDelayedCryptohomeRemovals(
   const base::DictValue& dict =
       local_state_->GetDict(prefs::kAllKioskUsersToRemove);
   for (const auto it : dict) {
-    std::string app_id;
-    if (it.second.is_string()) {
-      app_id = it.second.GetString();
-    }
-    VLOG(1) << "Removing obsolete cryptohome for " << app_id;
+    VLOG(1) << "Removing obsolete cryptohome for "
+            << it.second.GetIfStr().value_or("");
 
     const cryptohome::Identification cryptohome_id(
         cryptohome::Identification::FromString(it.first));

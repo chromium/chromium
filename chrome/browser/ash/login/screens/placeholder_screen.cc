@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/placeholder_screen.h"
 
+#include <string_view>
+
 #include "base/memory/weak_ptr.h"
 #include "base/values.h"
 #include "chrome/browser/ash/login/oobe_screen.h"
@@ -56,7 +58,7 @@ void PlaceholderScreen::ShowImpl() {
 void PlaceholderScreen::HideImpl() {}
 
 void PlaceholderScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionNextButtonClicked) {
     exit_callback_.Run(Result::kNext);
   } else if (action_id == kUserActionBackButtonClicked) {

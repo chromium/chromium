@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -48,7 +49,7 @@ std::vector<std::string> ConvertToVector(const base::ListValue& list) {
   std::vector<std::string> string_list;
   for (const base::Value& value : list) {
     if (value.is_string()) {
-      string_list.push_back(value.GetString());
+      string_list.emplace_back(value.GetStr());
     }
   }
   return string_list;

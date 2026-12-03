@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/install_attributes_error_screen.h"
 
+#include <string_view>
+
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ash/login/oobe_screen.h"
@@ -40,7 +42,7 @@ void InstallAttributesErrorScreen::ShowImpl() {
 void InstallAttributesErrorScreen::HideImpl() {}
 
 void InstallAttributesErrorScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionResetPowerwashPressed) {
     SessionManagerClient::Get()->StartDeviceWipe(base::DoNothing());
   } else if (action_id == kUserActionReboot) {

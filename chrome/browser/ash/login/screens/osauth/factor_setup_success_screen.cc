@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check_op.h"
@@ -147,7 +148,7 @@ void FactorSetupSuccessScreen::DoShow() {
 
 void FactorSetupSuccessScreen::OnUserAction(const base::ListValue& args) {
   CHECK_GE(args.size(), 1u);
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionProceed) {
     exit_callback_.Run(Result::kProceed);
     return;

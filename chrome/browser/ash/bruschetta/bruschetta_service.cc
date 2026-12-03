@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/bruschetta/bruschetta_service.h"
 
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -100,7 +101,7 @@ void BruschettaService::OnPolicyChanged() {
     const base::Value* pref_value = GetContainerPrefValue(
         profile_, guest_id, guest_os::prefs::kBruschettaConfigId);
     if (pref_value) {
-      config_id = pref_value->GetString();
+      config_id = pref_value->GetStr();
     } else {
       LOG(WARNING) << "Missing container prefs for VM " << guest_id.vm_name;
       BlockLaunch(std::move(guest_id));

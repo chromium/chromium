@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "chrome/browser/ash/arc/input_overlay/constants.h"
@@ -31,13 +32,13 @@ class InputElement {
       ui::DomCode key);
   // Create mouse binding for tap action.
   static std::unique_ptr<InputElement> CreateActionTapMouseElement(
-      const std::string& mouse_action);
+      std::string_view mouse_action);
   // Create key binding for move action.
   static std::unique_ptr<InputElement> CreateActionMoveKeyElement(
       const std::vector<ui::DomCode>& keys);
   // Create mouse binding for move action.
   static std::unique_ptr<InputElement> CreateActionMoveMouseElement(
-      const std::string& mouse_action);
+      std::string_view mouse_action);
   // Create input binding from Proto object.
   static std::unique_ptr<InputElement> ConvertFromProto(
       const InputElementProto& proto);

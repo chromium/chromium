@@ -76,7 +76,7 @@ void ContextualGoogleIntegrationsPoliciesHandler::ApplyPolicySettings(
     base::ListValue enabled_integrations;
     for (const auto& integration_value : value->GetList()) {
       if (integration_value.is_string() &&
-          kKnownGoogleIntegrations.contains(integration_value.GetString())) {
+          kKnownGoogleIntegrations.contains(integration_value.GetStr())) {
         enabled_integrations.Append(integration_value.Clone());
       }
     }

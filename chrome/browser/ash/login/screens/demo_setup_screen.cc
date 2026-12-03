@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/demo_setup_screen.h"
 
+#include <string_view>
+
 #include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ash/login/wizard_controller.h"
@@ -48,7 +50,7 @@ void DemoSetupScreen::ShowImpl() {
 void DemoSetupScreen::HideImpl() {}
 
 void DemoSetupScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionStartSetup) {
     StartEnrollment();
   } else if (action_id == kUserActionClose) {

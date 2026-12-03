@@ -54,7 +54,7 @@ std::set<std::string> ParseFlagsFromCommandLine(
       LOG(WARNING) << "Invalid entry in encoded feature flags";
       continue;
     }
-    flags.insert(flag.GetString());
+    flags.emplace(flag.GetStr());
   }
   return flags;
 }
@@ -80,7 +80,7 @@ std::map<std::string, std::string> ParseOriginListFlagsFromCommmandLine(
       LOG(WARNING) << "Invalid entry in encoded origin list flags";
       continue;
     }
-    origin_list_flags[entry.first] = entry.second.GetString();
+    origin_list_flags[entry.first] = entry.second.GetStr();
   }
   return origin_list_flags;
 }

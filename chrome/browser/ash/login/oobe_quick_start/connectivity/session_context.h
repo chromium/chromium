@@ -7,6 +7,7 @@
 
 #include <array>
 #include <string>
+#include <string_view>
 
 #include "base/memory/raw_ref.h"
 #include "base/values.h"
@@ -78,7 +79,7 @@ class SessionContext {
   // this method retrieves the previously-persisted |advertising_id| and
   // |shared_secret|.
   void FetchPersistedSessionContext();
-  void DecodeSharedSecret(const std::string& encoded_shared_secret);
+  void DecodeSharedSecret(std::string_view encoded_shared_secret);
 
   const raw_ref<PrefService> local_state_;
 

@@ -4,7 +4,9 @@
 
 #include "chrome/browser/ash/arc/arc_support_host.h"
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -704,7 +706,7 @@ void ArcSupportHost::SetWindowBound(const display::Display& display) {
 }
 
 void ArcSupportHost::OnMessage(const base::DictValue& message) {
-  const std::string* event = message.FindString(kEvent);
+  std::optional<std::string_view> event = message.FindStr(kEvent);
   if (!event) {
     NOTREACHED();
   }
@@ -733,7 +735,7 @@ void ArcSupportHost::OnMessage(const base::DictValue& message) {
     std::optional<bool> is_location_service_managed =
         message.FindBool(kIsLocationServiceManaged);
 
-    const std::string* tos_content = message.FindString(kTosContent);
+    std::optional<std::string_view> tos_content = message.FindStr(kTosContent);
     if (!tos_content || !tos_shown.has_value() ||
         !is_metrics_enabled.has_value() ||
         !is_backup_restore_enabled.has_value() ||

@@ -8,6 +8,7 @@
 
 #include <optional>
 #include <set>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -328,7 +329,7 @@ FileManagerPrivateGetPreferencesFunction::Run() {
   std::vector<std::string> folder_shortcuts;
   const auto& value_list = prefs->GetList(ash::prefs::kFilesAppFolderShortcuts);
   for (const base::Value& value : value_list) {
-    folder_shortcuts.push_back(value.is_string() ? value.GetString() : "");
+    folder_shortcuts.emplace_back(value.GetIfStr().value_or(""));
   }
   result.folder_shortcuts = folder_shortcuts;
   result.office_file_moved_one_drive =

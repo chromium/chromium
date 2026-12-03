@@ -5,12 +5,16 @@
 #include "chrome/browser/ash/arc/policy/arc_policy_util.h"
 
 #include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
 
 #include "ash/constants/ash_switches.h"
 #include "base/command_line.h"
 #include "base/json/json_reader.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/values.h"
 #include "chrome/browser/ash/policy/handlers/configuration_policy_handler_ash.h"
 #include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/profiles/profile.h"
@@ -44,7 +48,7 @@ bool IsArcDisabledForEnterprise() {
 }
 
 std::set<std::string> GetRequestedPackagesFromArcPolicy(
-    const std::string& arc_policy) {
+    std::string_view arc_policy) {
   std::optional<base::Value> dict = ParsePolicyJson(arc_policy);
   if (!dict.has_value() || !dict.value().is_dict()) {
     return {};
@@ -65,7 +69,7 @@ std::set<std::string> GetRequestedPackagesFromArcPolicy(
   return requested_packages;
 }
 
-void RecordPolicyMetrics(const std::string& arc_policy) {
+void RecordPolicyMetrics(std::string_view arc_policy) {
   std::optional<base::Value> dict = ParsePolicyJson(arc_policy);
   if (!dict.has_value() || !dict.value().is_dict()) {
     return;
@@ -88,7 +92,7 @@ void RecordPolicyMetrics(const std::string& arc_policy) {
   }
 }
 
-std::optional<base::Value> ParsePolicyJson(const std::string& arc_policy) {
+std::optional<base::Value> ParsePolicyJson(std::string_view arc_policy) {
   return base::JSONReader::Read(
       arc_policy, base::JSONParserOptions::JSON_ALLOW_TRAILING_COMMAS);
 }
@@ -106,17 +110,17 @@ std::map<std::string, std::set<std::string>> CreateInstallTypeMap(
     if (!package_dict) {
       continue;
     }
-    const std::string* const install_type =
-        package_dict->FindString(kInstallTypeKey);
+    std::optional<std::string_view> install_type =
+        package_dict->FindStr(kInstallTypeKey);
     if (!install_type)
       continue;
 
-    const std::string* const package_name =
-        package_dict->FindString(kPackageNameKey);
+    std::optional<std::string_view> package_name =
+        package_dict->FindStr(kPackageNameKey);
     if (!package_name || package_name->empty()) {
       continue;
     }
-    install_type_map[*install_type].insert(*package_name);
+    install_type_map[std::string(*install_type)].emplace(*package_name);
   }
   return install_type_map;
 }

@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_ASH_LOGIN_DEMO_MODE_DEMO_SETUP_CONTROLLER_H_
 
 #include <string>
+#include <string_view>
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ref.h"
@@ -262,7 +263,7 @@ class DemoSetupController
 
   std::string get_retailer_name_for_testing() { return retailer_name_; }
 
-  void set_store_number(const std::string& store_number) {
+  void set_store_number(std::string_view store_number) {
     store_number_ = store_number;
   }
 

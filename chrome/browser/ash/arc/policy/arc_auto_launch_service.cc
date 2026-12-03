@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ash/arc/policy/arc_auto_launch_service.h"
 
+#include <string>
 #include <string_view>
 
 #include "base/check_deref.h"
@@ -54,7 +55,8 @@ class ArcAutoLaunchServiceFactory
 std::string GetConfiguredPackage(const PrefService& pref_service) {
   const base::ListValue& packages =
       pref_service.GetList(prefs::kArcAutoLaunchApps);
-  return packages.empty() ? std::string() : packages.front().GetString();
+  return packages.empty() ? std::string()
+                          : std::string(packages.front().GetStr());
 }
 
 // Returns the ID of the app to launch for `package_name`, or an empty string if

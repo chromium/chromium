@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "ash/public/cpp/app_list/app_list_config.h"
 #include "base/check.h"
@@ -158,11 +159,12 @@ void KioskArcvmAppService::OnComplianceReportReceived(
     if (reason != kNonComplianceReasonAppNotInstalled) {
       continue;
     }
-    const std::string* const app_name = detail_dict.FindString("packageName");
+    std::optional<std::string_view> app_name =
+        detail_dict.FindStr("packageName");
     if (!app_name || app_name->empty()) {
       continue;
     }
-    pending_policy_app_installs_.insert(*app_name);
+    pending_policy_app_installs_.emplace(*app_name);
   }
   PreconditionsChanged();
 }

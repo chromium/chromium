@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -137,7 +138,7 @@ const WelcomeScreenA11yUserAction actions[] = {
      WelcomeScreen::A11yUserAction::kDisableVirtualKeyboard},
 };
 
-bool IsA11yUserAction(const std::string& action_id) {
+bool IsA11yUserAction(std::string_view action_id) {
   for (const auto& el : actions) {
     if (action_id == el.name_) {
       return true;
@@ -146,7 +147,7 @@ bool IsA11yUserAction(const std::string& action_id) {
   return false;
 }
 
-void RecordA11yUserAction(const std::string& action_id) {
+void RecordA11yUserAction(std::string_view action_id) {
   for (const auto& el : actions) {
     if (action_id == el.name_) {
       base::UmaHistogramEnumeration("OOBE.WelcomeScreen.A11yUserActions",
@@ -258,7 +259,7 @@ std::string WelcomeScreen::GetInputMethod() const {
   return input_method_;
 }
 
-void WelcomeScreen::SetApplicationLocale(const std::string& locale,
+void WelcomeScreen::SetApplicationLocale(std::string_view locale,
                                          const bool is_from_ui) {
   std::string_view app_locale =
       application_locale_storage_->GetTag().tag_string();
@@ -288,7 +289,7 @@ void WelcomeScreen::SetApplicationLocale(const std::string& locale,
   }
 }
 
-void WelcomeScreen::SetInputMethod(const std::string& input_method) {
+void WelcomeScreen::SetInputMethod(std::string_view input_method) {
   const std::vector<std::string>& input_methods =
       input_method::InputMethodManager::Get()
           ->GetActiveIMEState()
@@ -308,19 +309,19 @@ void WelcomeScreen::SetInputMethod(const std::string& input_method) {
       ->ChangeInputMethod(input_method_, false /* show_message */);
 }
 
-void WelcomeScreen::SetTimezone(const std::string& timezone_id) {
+void WelcomeScreen::SetTimezone(std::string_view timezone_id) {
   if (timezone_id.empty())
     return;
 
   timezone_ = timezone_id;
-  system::SetSystemAndSigninScreenTimezone(local_state_.get(), timezone_id);
+  system::SetSystemAndSigninScreenTimezone(local_state_.get(), timezone_);
 }
 
 std::string WelcomeScreen::GetTimezone() const {
   return timezone_;
 }
 
-void WelcomeScreen::SetDeviceRequisition(const std::string& requisition) {
+void WelcomeScreen::SetDeviceRequisition(std::string_view requisition) {
   if (requisition == kRemoraRequisitionIdentifier) {
     if (!IsMeetDeviceConfigurable(local_state_.get())) {
       return;
@@ -333,8 +334,8 @@ void WelcomeScreen::SetDeviceRequisition(const std::string& requisition) {
   std::string initial_requisition =
       policy::EnrollmentRequisitionManager::GetDeviceRequisition(
           local_state_.get());
-  policy::EnrollmentRequisitionManager::SetDeviceRequisition(local_state_.get(),
-                                                             requisition);
+  policy::EnrollmentRequisitionManager::SetDeviceRequisition(
+      local_state_.get(), std::string(requisition));
 
   if (policy::EnrollmentRequisitionManager::IsMeetDevice(local_state_.get())) {
     // CfM devices default to static timezone.
@@ -383,10 +384,9 @@ void WelcomeScreen::ShowImpl() {
           startup_manifest->initial_locale_default();
       // TODO(crbug.com/542711615): Make SetApplicationLocale() take a
       // base::i18n::LanguageTag.
-      SetApplicationLocale(initial_locale
-                               ? std::string(initial_locale->tag_string())
-                               : std::string(),
-                           /*is_from_ui=*/false);
+      SetApplicationLocale(
+          initial_locale ? initial_locale->tag_string() : std::string_view(),
+          /*is_from_ui=*/false);
     }
   }
 
@@ -418,7 +418,7 @@ void WelcomeScreen::HideImpl() {
 }
 
 void WelcomeScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionQuickStartClicked) {
     OnQuickStartClicked();
     return;
@@ -465,25 +465,25 @@ void WelcomeScreen::OnUserAction(const base::ListValue& args) {
 
   if (action_id == kSetLocaleId) {
     CHECK_EQ(args.size(), 2u);
-    SetApplicationLocale(args[1].GetString(), /*is_from_ui=*/true);
+    SetApplicationLocale(args[1].GetStr(), /*is_from_ui=*/true);
     return;
   }
 
   if (action_id == kSetInputMethodId) {
     CHECK_EQ(args.size(), 2u);
-    SetInputMethod(args[1].GetString());
+    SetInputMethod(args[1].GetStr());
     return;
   }
 
   if (action_id == kSetTimezoneId) {
     CHECK_EQ(args.size(), 2u);
-    SetTimezone(args[1].GetString());
+    SetTimezone(args[1].GetStr());
     return;
   }
 
   if (action_id == kSetDeviceRequisition) {
     CHECK_EQ(args.size(), 2u);
-    SetDeviceRequisition(args[1].GetString());
+    SetDeviceRequisition(args[1].GetStr());
     return;
   }
 

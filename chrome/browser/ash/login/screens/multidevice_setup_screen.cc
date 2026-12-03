@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/multidevice_setup_screen.h"
 
+#include <string_view>
+
 #include "ash/constants/ash_switches.h"
 #include "base/feature_list.h"
 #include "base/logging.h"
@@ -149,7 +151,7 @@ void MultiDeviceSetupScreen::ShowImpl() {
 void MultiDeviceSetupScreen::HideImpl() {}
 
 void MultiDeviceSetupScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
 
   if (action_id == kAcceptedSetupUserAction) {
     RecordMultiDeviceSetupOOBEUserChoiceHistogram(

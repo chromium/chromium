@@ -4,7 +4,9 @@
 
 #include "chrome/browser/ash/smb_client/smb_service.h"
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_features.h"
@@ -680,22 +682,23 @@ std::vector<SmbUrl> SmbService::GetPreconfiguredSharePaths(
   for (const base::Value& info_val : preconfigured_shares) {
     // |info| is a dictionary with entries for `share_url` and `mode`.
     const base::DictValue& info = info_val.GetDict();
-    const std::string* share_url_ptr = info.FindString(kShareUrlKey);
-    const std::string* mode_ptr = info.FindString(kModeKey);
+    std::optional<std::string_view> maybe_share_url =
+        info.FindStr(kShareUrlKey);
+    std::optional<std::string_view> maybe_mode = info.FindStr(kModeKey);
 
-    const std::string& mode = CHECK_DEREF(mode_ptr);
-    const std::string& share_url = CHECK_DEREF(share_url_ptr);
+    std::string_view mode = CHECK_DEREF(maybe_mode);
+    std::string_view share_url = CHECK_DEREF(maybe_share_url);
     if (policy_mode == kModeUnknownValue) {
       // kModeUnknownValue is used to filter for any shares that do not match
       // a presently known mode for preconfiguration. As new preconfigure
       // modes are added, this should be kept in sync.
       if (mode != kModeDropDownValue && mode != kModePreMountValue) {
-        preconfigured_urls.emplace_back(share_url);
+        preconfigured_urls.emplace_back(std::string(share_url));
       }
     } else {
       // Filter normally.
       if (mode == policy_mode) {
-        preconfigured_urls.emplace_back(share_url);
+        preconfigured_urls.emplace_back(std::string(share_url));
       }
     }
   }

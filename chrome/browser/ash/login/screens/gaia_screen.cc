@@ -5,6 +5,9 @@
 #include "chrome/browser/ash/login/screens/gaia_screen.h"
 
 #include <algorithm>
+#include <optional>
+#include <string>
+#include <string_view>
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_switches.h"
@@ -268,7 +271,7 @@ void GaiaScreen::HideImpl() {
 }
 
 void GaiaScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionBack) {
     WizardContext::GaiaPath gaiaPath = context()->gaia_config.gaia_path;
     if (gaiaPath == WizardContext::GaiaPath::kChildSignup ||
@@ -288,8 +291,7 @@ void GaiaScreen::OnUserAction(const base::ListValue& args) {
     LoadOnlineGaiaForAccount(EmptyAccountId(), force_default_gaia_page);
   } else if (action_id == kUserActionEnterIdentifier) {
     CHECK_EQ(2u, args.size());
-    const std::string& email = args[1].GetString();
-    HandleIdentifierEntered(email);
+    HandleIdentifierEntered(std::string(args[1].GetStr()));
   } else if (action_id == kUserActionQuickStartButtonClicked) {
     OnQuickStartButtonClicked();
   } else {

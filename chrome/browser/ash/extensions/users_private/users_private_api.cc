@@ -7,6 +7,8 @@
 #include <stddef.h>
 
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -116,7 +118,7 @@ base::ListValue GetUsersList(content::BrowserContext* browser_context) {
   // present on the device will be added back. Thus not present SU are
   // removed. No need to remove usual users as they can simply login back.
   email_list.EraseIf([user_manager](const base::Value& email_value) {
-    const std::string* email = email_value.GetIfString();
+    std::optional<std::string_view> email = email_value.GetIfStr();
     return email && user_manager->IsDeprecatedSupervisedAccountId(
                         AccountId::FromUserEmail(*email));
   });
@@ -131,8 +133,7 @@ base::ListValue GetUsersList(content::BrowserContext* browser_context) {
 
   // Now populate the list of User objects for returning to the JS.
   for (const base::Value& email_value : email_list) {
-    const std::string* maybe_email = email_value.GetIfString();
-    std::string email = maybe_email ? *maybe_email : std::string();
+    std::string email(email_value.GetIfStr().value_or(""));
     AccountId account_id = AccountId::FromUserEmail(email);
     const user_manager::User* user = user_manager->FindUser(account_id);
     user_list.Append(

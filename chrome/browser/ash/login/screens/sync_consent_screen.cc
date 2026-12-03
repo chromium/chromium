@@ -4,7 +4,9 @@
 
 #include "chrome/browser/ash/login/screens/sync_consent_screen.h"
 
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_login_pref_names.h"
@@ -525,15 +527,15 @@ void SyncConsentScreen::RecordAllConsents(
 }
 
 void SyncConsentScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionContinue) {
     CHECK_EQ(args.size(), 5u);
     const bool opted_in = args[1].GetBool();
     const bool review_sync = args[2].GetBool();
     const base::ListValue& consent_description_list = args[3].GetList();
-    const std::string& consent_confirmation = args[4].GetString();
+    std::string_view consent_confirmation = args[4].GetStr();
     OnAshContinue(opted_in, review_sync, consent_description_list,
-                  consent_confirmation);
+                  std::string(consent_confirmation));
     return;
   }
   BaseScreen::OnUserAction(args);

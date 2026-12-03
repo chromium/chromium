@@ -7,7 +7,9 @@
 #include <inttypes.h>
 
 #include <algorithm>
+#include <optional>
 #include <set>
+#include <string_view>
 #include <utility>
 
 #include "base/base64.h"
@@ -355,7 +357,7 @@ bool LoadEvents(const base::ListValue* value,
       if (!entry[2].is_string()) {
         return false;
       }
-      out_events->emplace_back(type, timestamp, entry[2].GetString());
+      out_events->emplace_back(type, timestamp, entry[2].GetStr());
     } else {
       out_events->emplace_back(type, timestamp);
     }
@@ -417,7 +419,7 @@ ArcTracingGraphicsModel::BufferEvent::BufferEvent(EventType type,
 
 ArcTracingGraphicsModel::BufferEvent::BufferEvent(EventType type,
                                                   int64_t timestamp,
-                                                  const std::string& content)
+                                                  std::string_view content)
     : type(type), timestamp(timestamp), content(content) {}
 
 bool ArcTracingGraphicsModel::BufferEvent::operator==(
@@ -426,8 +428,7 @@ bool ArcTracingGraphicsModel::BufferEvent::operator==(
          content == other.content;
 }
 
-ArcTracingGraphicsModel::ViewId::ViewId(int task_id,
-                                        const std::string& activity)
+ArcTracingGraphicsModel::ViewId::ViewId(int task_id, std::string_view activity)
     : task_id(task_id), activity(activity) {}
 
 bool ArcTracingGraphicsModel::ViewId::operator<(const ViewId& other) const {
@@ -640,7 +641,8 @@ bool ArcTracingGraphicsModel::LoadFromValue(const base::DictValue& root) {
       if (!view_entry) {
         return false;
       }
-      const std::string* activity = view_entry->FindString(kKeyActivity);
+      std::optional<std::string_view> activity =
+          view_entry->FindStr(kKeyActivity);
       std::optional<int> task_id = view_entry->FindInt(kKeyTaskId);
       if (!activity || !task_id) {
         return false;
@@ -679,16 +681,16 @@ bool ArcTracingGraphicsModel::LoadFromValue(const base::DictValue& root) {
       app_fps_ = *perceived_fps_value;
     }
 
-    const std::string* platform_value = informaton->FindString(kKeyPlatform);
-    if (platform_value) {
+    if (std::optional<std::string_view> platform_value =
+            informaton->FindStr(kKeyPlatform)) {
       platform_ = *platform_value;
     }
-    const std::string* title_value = informaton->FindString(kKeyTitle);
-    if (title_value) {
+    if (std::optional<std::string_view> title_value =
+            informaton->FindStr(kKeyTitle)) {
       app_title_ = *title_value;
     }
-    const std::string* icon_value = informaton->FindString(kKeyIcon);
-    if (icon_value) {
+    if (std::optional<std::string_view> icon_value =
+            informaton->FindStr(kKeyIcon)) {
       std::string icon_content;
       if (!base::Base64Decode(*icon_value, &icon_content)) {
         return false;

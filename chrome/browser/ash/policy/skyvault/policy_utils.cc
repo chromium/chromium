@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/policy/skyvault/policy_utils.h"
 
 #include <optional>
+#include <string_view>
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
@@ -27,14 +28,14 @@ FileSaveDestination GetDestinationForPref(
   if (!pref || !pref->GetValue() || !pref->IsManaged()) {
     return FileSaveDestination::kNotSpecified;
   }
-  const auto value_str = pref->GetValue()->GetString();
+  const std::string_view value_str = pref->GetValue()->GetStr();
   if (!IsValidLocationString(value_str)) {
     return FileSaveDestination::kNotSpecified;
   }
-  if (value_str.find(kGoogleDrivePolicyVariableName) != std::string::npos) {
+  if (value_str.contains(kGoogleDrivePolicyVariableName)) {
     return FileSaveDestination::kGoogleDrive;
   }
-  if (value_str.find(kOneDrivePolicyVariableName) != std::string::npos) {
+  if (value_str.contains(kOneDrivePolicyVariableName)) {
     return FileSaveDestination::kOneDrive;
   }
 

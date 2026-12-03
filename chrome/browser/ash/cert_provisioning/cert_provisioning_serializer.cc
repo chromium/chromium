@@ -6,11 +6,13 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/base64.h"
 #include "base/logging.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/time/time.h"
+#include "base/types/expected_macros.h"
 #include "chrome/browser/ash/cert_provisioning/cert_provisioning_common.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
@@ -63,11 +65,7 @@ bool DeserializeEnumValue(const base::DictValue& parent_dict,
 bool DeserializeStringValue(const base::DictValue& parent_dict,
                             const char* value_name,
                             std::string* dst) {
-  const std::string* serialized_string = parent_dict.FindString(value_name);
-  if (!serialized_string) {
-    return false;
-  }
-  *dst = *serialized_string;
+  ASSIGN_OR_RETURN(*dst, parent_dict.FindStr(value_name), false);
   return true;
 }
 
@@ -178,14 +176,11 @@ std::string SerializeBase64Encoded(const std::vector<uint8_t>& public_key) {
 bool DeserializeBase64Encoded(const base::DictValue& parent_dict,
                               const char* value_name,
                               std::vector<uint8_t>* dst) {
-  const std::string* serialized_public_key = parent_dict.FindString(value_name);
-
-  if (!serialized_public_key) {
-    return false;
-  }
+  ASSIGN_OR_RETURN(std::string_view serialized_public_key,
+                   parent_dict.FindStr(value_name), false);
 
   std::optional<std::vector<uint8_t>> public_key =
-      base::Base64Decode(*serialized_public_key);
+      base::Base64Decode(serialized_public_key);
   if (!public_key) {
     return false;
   }

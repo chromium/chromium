@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/login/screens/parental_handoff_screen.h"
 
 #include <string>
+#include <string_view>
 
 #include "base/check_deref.h"
 #include "chrome/browser/ash/login/oobe_screen.h"
@@ -67,7 +68,7 @@ void ParentalHandoffScreen::ShowImpl() {
 void ParentalHandoffScreen::HideImpl() {}
 
 void ParentalHandoffScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionNext) {
     exit_callback_.Run(Result::kDone);
   } else {

@@ -4,9 +4,13 @@
 
 #include "chrome/browser/ash/extensions/external_cache.h"
 
+#include <optional>
+#include <string_view>
+
 #include "base/values.h"
 #include "chrome/browser/extensions/external_provider_impl.h"
 #include "extensions/common/extension_urls.h"
+#include "url/gurl.h"
 
 namespace chromeos {
 
@@ -22,7 +26,7 @@ GURL ExternalCache::GetExtensionUpdateUrl(
   if (keep_if_present_opt.value_or(false))
     return GURL();
 
-  const std::string* external_update_url = extension_value.FindString(
+  std::optional<std::string_view> external_update_url = extension_value.FindStr(
       extensions::ExternalProviderImpl::kExternalUpdateUrl);
 
   if (external_update_url && !external_update_url->empty()) {
@@ -42,11 +46,12 @@ base::DictValue ExternalCache::GetExtensionValueToCache(
     const std::string& version) {
   base::DictValue result = extension.Clone();
 
-  const std::string* external_update_url_value = extension.FindString(
-      extensions::ExternalProviderImpl::kExternalUpdateUrl);
-  if (external_update_url_value &&
-      extension_urls::IsWebstoreUpdateUrl(GURL(*external_update_url_value))) {
-    result.Set(extensions::ExternalProviderImpl::kIsFromWebstore, true);
+  if (std::optional<std::string_view> external_update_url_value =
+          extension.FindStr(
+              extensions::ExternalProviderImpl::kExternalUpdateUrl)) {
+    if (extension_urls::IsWebstoreUpdateUrl(GURL(*external_update_url_value))) {
+      result.Set(extensions::ExternalProviderImpl::kIsFromWebstore, true);
+    }
   }
   result.Remove(extensions::ExternalProviderImpl::kExternalUpdateUrl);
 

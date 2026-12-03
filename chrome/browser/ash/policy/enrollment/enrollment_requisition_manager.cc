@@ -4,7 +4,10 @@
 
 #include "chrome/browser/ash/policy/enrollment/enrollment_requisition_manager.h"
 
+#include <optional>
+#include <string>
 #include <string_view>
+#include <utility>
 
 #include "ash/constants/ash_pref_names.h"
 #include "base/logging.h"
@@ -76,7 +79,7 @@ std::string EnrollmentRequisitionManager::GetDeviceRequisition(
       local_state.FindPreference(ash::prefs::kDeviceEnrollmentRequisition);
   std::string requisition;
   if (!pref->IsDefaultValue() && pref->GetValue()->is_string())
-    requisition = pref->GetValue()->GetString();
+    requisition = pref->GetValue()->GetStr();
 
   if (requisition == kNoRequisition)
     requisition.clear();
@@ -87,7 +90,7 @@ std::string EnrollmentRequisitionManager::GetDeviceRequisition(
 // static
 void EnrollmentRequisitionManager::SetDeviceRequisition(
     PrefService& local_state,
-    const std::string& requisition) {
+    std::string requisition) {
   // TODO(crbug.com/40805389): Logging as "WARNING" to make sure it's preserved
   // in the logs.
   LOG(WARNING) << "SetDeviceRequisition " << requisition;
@@ -97,9 +100,10 @@ void EnrollmentRequisitionManager::SetDeviceRequisition(
     local_state.ClearPref(ash::prefs::kDeviceEnrollmentAutoStart);
     local_state.ClearPref(ash::prefs::kDeviceEnrollmentCanExit);
   } else {
+    const bool no_requisition = requisition == kNoRequisition;
     local_state.SetString(ash::prefs::kDeviceEnrollmentRequisition,
-                          requisition);
-    if (requisition == kNoRequisition) {
+                          std::move(requisition));
+    if (no_requisition) {
       local_state.ClearPref(ash::prefs::kDeviceEnrollmentAutoStart);
       local_state.ClearPref(ash::prefs::kDeviceEnrollmentCanExit);
     } else {
@@ -151,7 +155,7 @@ std::string EnrollmentRequisitionManager::GetSubOrganization(
   const PrefService::Preference* pref =
       local_state.FindPreference(ash::prefs::kDeviceEnrollmentSubOrganization);
   if (!pref->IsDefaultValue() && pref->GetValue()->is_string())
-    return pref->GetValue()->GetString();
+    return std::string(pref->GetValue()->GetStr());
   return std::string();
 }
 

@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/guest_tos_screen.h"
 
+#include <string_view>
+
 #include "ash/constants/ash_login_pref_names.h"
 #include "ash/constants/ash_switches.h"
 #include "ash/constants/url_constants.h"
@@ -87,7 +89,7 @@ void GuestTosScreen::ShowImpl() {
 void GuestTosScreen::HideImpl() {}
 
 void GuestTosScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionBackClicked) {
     exit_callback_.Run(Result::BACK);
   } else if (action_id == kUserActionCancelClicked) {

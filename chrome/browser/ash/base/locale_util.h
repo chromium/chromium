@@ -23,7 +23,7 @@ namespace ash {
 namespace locale_util {
 
 struct LanguageSwitchResult {
-  LanguageSwitchResult(const std::string& requested_locale,
+  LanguageSwitchResult(std::string_view requested_locale,
                        std::optional<base::i18n::LanguageTag> loaded_locale,
                        bool success);
   LanguageSwitchResult(const LanguageSwitchResult&);
@@ -57,7 +57,7 @@ using SwitchLanguageCallback =
 // SequencedTaskRunner::GetCurrentDefault() as it's bound to a task which will
 // be posted to the task runner.
 void SwitchLanguage(ApplicationLocaleStorage* application_locale_storage,
-                    const std::string& locale,
+                    std::string_view locale,
                     const bool enable_locale_keyboard_layouts,
                     const bool login_layouts_only,
                     SwitchLanguageCallback callback,

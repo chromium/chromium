@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -33,6 +34,7 @@
 #include "base/threading/scoped_blocking_call.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
+#include "base/types/expected_macros.h"
 #include "chrome/browser/ash/app_list/app_list_syncable_service.h"
 #include "chrome/browser/ash/app_list/app_list_syncable_service_factory.h"
 #include "chrome/browser/ash/customization/customization_wallpaper_downloader.h"
@@ -144,21 +146,17 @@ std::string GetLocaleSpecificStringImpl(const base::DictValue& root,
   const base::DictValue* locale_dictionary =
       dictionary_content->FindDict(locale.tag_string());
   if (locale_dictionary) {
-    const std::string* result = locale_dictionary->FindString(entry_name);
-    if (result) {
-      return *result;
+    if (std::optional<std::string_view> result =
+            locale_dictionary->FindStr(entry_name)) {
+      return std::string(*result);
     }
   }
 
   const base::DictValue* default_dictionary =
       dictionary_content->FindDict(kDefaultAttr);
-  if (default_dictionary) {
-    const std::string* result = default_dictionary->FindString(entry_name);
-    if (result)
-      return *result;
-  }
-
-  return std::string();
+  return default_dictionary
+             ? std::string(default_dictionary->FindStr(entry_name).value_or(""))
+             : std::string();
 }
 
 void CheckWallpaperCacheExists(const base::FilePath& path, bool* exists) {
@@ -279,8 +277,7 @@ bool CustomizationDocument::LoadManifestFromString(
 
   root_ = std::make_unique<base::DictValue>(std::move(*parsed_json).TakeDict());
 
-  const std::string* result = root_->FindString(kVersionAttr);
-  if (!result || *result != accepted_version_) {
+  if (root_->FindStr(kVersionAttr) != accepted_version_) {
     LOG(ERROR) << "Wrong customization manifest version";
     root_.reset();
     return false;
@@ -332,20 +329,20 @@ StartupCustomizationDocument* StartupCustomizationDocument::GetInstance() {
 void StartupCustomizationDocument::Init(
     system::StatisticsProvider* statistics_provider) {
   if (IsReady()) {
-    const std::string* initial_locale_ptr =
-        root_->FindString(kInitialLocaleAttr);
-    if (initial_locale_ptr)
-      initial_locale_ = *initial_locale_ptr;
+    if (std::optional<std::string_view> initial_locale =
+            root_->FindStr(kInitialLocaleAttr)) {
+      initial_locale_ = *initial_locale;
+    }
 
-    const std::string* initial_timezone_ptr =
-        root_->FindString(kInitialTimezoneAttr);
-    if (initial_timezone_ptr)
-      initial_timezone_ = *initial_timezone_ptr;
+    if (std::optional<std::string_view> initial_timezone =
+            root_->FindStr(kInitialTimezoneAttr)) {
+      initial_timezone_ = *initial_timezone;
+    }
 
-    const std::string* keyboard_layout_ptr =
-        root_->FindString(kKeyboardLayoutAttr);
-    if (keyboard_layout_ptr)
-      keyboard_layout_ = *keyboard_layout_ptr;
+    if (std::optional<std::string_view> keyboard_layout =
+            root_->FindStr(kKeyboardLayoutAttr)) {
+      keyboard_layout_ = *keyboard_layout;
+    }
 
     if (const std::optional<std::string_view> hwid =
             statistics_provider->GetMachineStatistic(
@@ -357,27 +354,26 @@ void StartupCustomizationDocument::Init(
           if (hwid_value.is_dict())
             hwid_dictionary = &hwid_value.GetDict();
 
-          const std::string* hwid_mask =
-              hwid_dictionary ? hwid_dictionary->FindString(kHwidMaskAttr)
-                              : nullptr;
-          if (hwid_mask) {
+          if (std::optional<std::string_view> hwid_mask =
+                  hwid_dictionary ? hwid_dictionary->FindStr(kHwidMaskAttr)
+                                  : std::nullopt) {
             if (base::MatchPattern(hwid.value(), *hwid_mask)) {
               // If HWID for this machine matches some mask, use HWID specific
               // settings.
-              const std::string* initial_locale =
-                  hwid_dictionary->FindString(kInitialLocaleAttr);
-              if (initial_locale)
+              if (std::optional<std::string_view> initial_locale =
+                      hwid_dictionary->FindStr(kInitialLocaleAttr)) {
                 initial_locale_ = *initial_locale;
+              }
 
-              const std::string* initial_timezone =
-                  hwid_dictionary->FindString(kInitialTimezoneAttr);
-              if (initial_timezone)
+              if (std::optional<std::string_view> initial_timezone =
+                      hwid_dictionary->FindStr(kInitialTimezoneAttr)) {
                 initial_timezone_ = *initial_timezone;
+              }
 
-              const std::string* keyboard_layout =
-                  hwid_dictionary->FindString(kKeyboardLayoutAttr);
-              if (keyboard_layout)
+              if (std::optional<std::string_view> keyboard_layout =
+                      hwid_dictionary->FindStr(kKeyboardLayoutAttr)) {
                 keyboard_layout_ = *keyboard_layout;
+              }
             }
             // Don't break here to allow other entires to be applied if match.
           } else {
@@ -697,11 +693,10 @@ bool ServicesCustomizationDocument::GetDefaultWallpaperUrl(
   if (!IsReady())
     return false;
 
-  const std::string* url = root_->FindString(kDefaultWallpaperAttr);
-  if (!url)
-    return false;
+  ASSIGN_OR_RETURN(std::string_view url, root_->FindStr(kDefaultWallpaperAttr),
+                   false);
 
-  *out_url = GURL(*url);
+  *out_url = GURL(url);
   return true;
 }
 
@@ -731,16 +726,17 @@ base::DictValue ServicesCustomizationDocument::GetDefaultAppsInProviderFormat(
       std::string app_id;
       base::DictValue entry;
       if (app_entry_value.is_string()) {
-        app_id = app_entry_value.GetString();
+        app_id = app_entry_value.GetStr();
       } else if (app_entry_value.is_dict()) {
         const base::DictValue& app_entry = app_entry_value.GetDict();
-        const std::string* app_id_ptr = app_entry.FindString(kIdAttr);
-        if (!app_id_ptr) {
+        std::optional<std::string_view> maybe_app_id =
+            app_entry.FindStr(kIdAttr);
+        if (!maybe_app_id) {
           LOG(ERROR) << "Wrong format of default application list";
           prefs.clear();
           break;
         }
-        app_id = *app_id_ptr;
+        app_id = *maybe_app_id;
         entry = app_entry.Clone();
         entry.Remove(kIdAttr);
       } else {
@@ -754,7 +750,7 @@ base::DictValue ServicesCustomizationDocument::GetDefaultAppsInProviderFormat(
       // Providing a non-webstore update URL is a fatal error.
       if (update_url_value) {
         CHECK(update_url_value->is_string());
-        GURL update_url(update_url_value->GetString());
+        GURL update_url(update_url_value->GetStr());
         CHECK(update_url.is_valid());
         if (!extension_urls::IsWebstoreUpdateUrl(update_url)) {
           // Use log because official builds strip the stream passed to CHECK.
@@ -790,7 +786,7 @@ extensions::ExternalLoader* ServicesCustomizationDocument::CreateExternalLoader(
   } else {
     const base::DictValue& root =
         profile->GetPrefs()->GetDict(kServicesCustomizationKey);
-    if (root.FindString(kVersionAttr)) {
+    if (root.FindStr(kVersionAttr)) {
       // If version exists, profile has cached version of customization.
       loader->SetCurrentApps(GetDefaultAppsInProviderFormat(root));
       SetOemFolderName(profile, root);

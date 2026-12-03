@@ -4,7 +4,11 @@
 
 #include "chrome/browser/ash/policy/reporting/install_event_log_util.h"
 
+#include <functional>
+#include <optional>
 #include <set>
+#include <string>
+#include <string_view>
 
 #include "base/i18n/time_formatting.h"
 #include "base/json/json_writer.h"
@@ -15,6 +19,7 @@
 #include "base/values.h"
 #include "chromeos/ash/components/system/statistics_provider.h"
 #include "crypto/obsolete/md5.h"
+#include "extensions/common/extension_id.h"
 
 namespace em = enterprise_management;
 
@@ -96,7 +101,7 @@ base::ListValue ConvertExtensionProtoToValue(
   CHECK(extension_install_report_request, base::NotFatalUntil::M160);
 
   base::ListValue event_list;
-  std::set<extensions::ExtensionId> seen_ids;
+  std::set<extensions::ExtensionId, std::less<>> seen_ids;
 
   for (const em::ExtensionInstallReport& extension_install_report :
        extension_install_report_request->extension_install_reports()) {
@@ -108,14 +113,13 @@ base::ListValue ConvertExtensionProtoToValue(
               ? extension_install_report.extension_id()
               : "",
           extension_install_report_log_event, context);
-      auto* id = wrapper.FindString(kEventId);
-      if (id) {
+      if (std::optional<std::string_view> id = wrapper.FindStr(kEventId)) {
         if (seen_ids.find(*id) != seen_ids.end()) {
           LOG(WARNING) << "Skipping duplicate event (" << *id
                        << "): " << wrapper;
           continue;
         }
-        seen_ids.insert(*id);
+        seen_ids.emplace(*id);
       }
       event_list.Append(std::move(wrapper));
     }
@@ -253,7 +257,7 @@ base::ListValue ConvertArcAppProtoToValue(
   CHECK(app_install_report_request, base::NotFatalUntil::M160);
 
   base::ListValue event_list;
-  std::set<std::string> seen_ids;
+  std::set<std::string, std::less<>> seen_ids;
 
   for (const em::AppInstallReport& app_install_report :
        app_install_report_request->app_install_reports()) {
@@ -262,14 +266,13 @@ base::ListValue ConvertArcAppProtoToValue(
       base::DictValue wrapper = ConvertArcAppEventToValue(
           app_install_report.has_package() ? app_install_report.package() : "",
           app_install_report_log_event, context);
-      auto* id = wrapper.FindString(kEventId);
-      if (id) {
+      if (std::optional<std::string_view> id = wrapper.FindStr(kEventId)) {
         if (seen_ids.find(*id) != seen_ids.end()) {
           LOG(WARNING) << "Skipping duplicate event (" << *id
                        << "): " << wrapper;
           continue;
         }
-        seen_ids.insert(*id);
+        seen_ids.emplace(*id);
       }
       event_list.Append(std::move(wrapper));
     }

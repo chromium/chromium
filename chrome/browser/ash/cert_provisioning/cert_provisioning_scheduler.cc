@@ -8,6 +8,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <unordered_set>
 
 #include "base/check.h"
@@ -639,8 +640,7 @@ std::optional<CertProfile> CertProvisioningSchedulerImpl::GetOneCertProfile(
 
   for (const base::Value& cur_profile : profile_list.GetList()) {
     const base::DictValue& cur_profile_dict = cur_profile.GetDict();
-    const CertProfileId* id = cur_profile_dict.FindString(kCertProfileIdKey);
-    if (!id || (*id != cert_profile_id)) {
+    if (cur_profile_dict.FindStr(kCertProfileIdKey) != cert_profile_id) {
       continue;
     }
 

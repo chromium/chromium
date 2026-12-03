@@ -5,6 +5,8 @@
 #include "chrome/browser/ash/login/lock_screen_utils.h"
 
 #include <algorithm>
+#include <optional>
+#include <string_view>
 
 #include "ash/constants/ash_constants.h"
 #include "ash/constants/ash_login_pref_names.h"
@@ -118,7 +120,7 @@ void EnforceDevicePolicyInputMethods(std::string user_input_method_id) {
 
   for (const auto& input_method_entry : *login_screen_input_methods) {
     if (input_method_entry.is_string())
-      allowed_input_method_ids.push_back(input_method_entry.GetString());
+      allowed_input_method_ids.emplace_back(input_method_entry.GetStr());
   }
   auto imm_state = input_method::InputMethodManager::Get()->GetActiveIMEState();
   bool managed_by_policy =
@@ -185,14 +187,10 @@ std::vector<LocaleItem> FromListValueToLocaleItem(base::ListValue locales) {
       continue;
     const auto& dictionary = locale.GetDict();
     LocaleItem locale_item;
-    if (const std::string* language_code = dictionary.FindString("value")) {
-      locale_item.language_code = *language_code;
-    }
-    if (const std::string* title = dictionary.FindString("title")) {
-      locale_item.title = *title;
-    }
-    if (const std::string* group_name =
-            dictionary.FindString("optionGroupName")) {
+    locale_item.language_code = dictionary.FindStr("value").value_or("");
+    locale_item.title = dictionary.FindStr("title").value_or("");
+    if (std::optional<std::string_view> group_name =
+            dictionary.FindStr("optionGroupName")) {
       if (!group_name->empty())
         locale_item.group_name = *group_name;
     }

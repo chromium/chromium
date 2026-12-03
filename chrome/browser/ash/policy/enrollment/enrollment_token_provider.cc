@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ash/policy/enrollment/enrollment_token_provider.h"
 
+#include <optional>
+#include <string_view>
+
 #include "ash/constants/ash_switches.h"
 #include "base/logging.h"
 #include "build/branding_buildflags.h"
@@ -24,11 +27,11 @@ std::optional<std::string> GetEnrollmentToken(
     return std::nullopt;
   }
 
-  const std::string* enrollment_token =
-      oobe_config->configuration().FindString(
+  std::optional<std::string_view> enrollment_token =
+      oobe_config->configuration().FindStr(
           ash::configuration::kEnrollmentToken);
   if (enrollment_token && !enrollment_token->empty()) {
-    return *enrollment_token;
+    return std::string(*enrollment_token);
   }
 #endif
   return std::nullopt;

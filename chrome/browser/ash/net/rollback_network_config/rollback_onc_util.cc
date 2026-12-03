@@ -4,10 +4,13 @@
 
 #include "chrome/browser/ash/net/rollback_network_config/rollback_onc_util.h"
 
+#include <optional>
+#include <string>
+#include <string_view>
+
 #include "base/check.h"
 #include "base/notreached.h"
 #include "base/values.h"
-
 #include "components/onc/onc_constants.h"
 
 namespace ash::rollback_network_config {
@@ -75,9 +78,9 @@ base::DictValue ManagedOncCreatePasswordDict(const base::DictValue& network,
 
 std::string GetStringValue(const base::DictValue& network,
                            const std::string& key) {
-  const std::string* value = network.FindString(key);
+  std::optional<std::string_view> value = network.FindStr(key);
   CHECK(value, base::NotFatalUntil::M160);
-  return *value;
+  return std::string(*value);
 }
 
 bool GetBoolValue(const base::DictValue& network, const std::string& key) {
@@ -273,16 +276,18 @@ void OncSetEapPassword(base::DictValue* network, const std::string& password) {
 
 std::string OncWiFiGetSecurity(const base::DictValue& network) {
   const base::DictValue* wifi = OncGetWiFi(network);
-  const std::string* security_type = wifi->FindString(onc::wifi::kSecurity);
+  std::optional<std::string_view> security_type =
+      wifi->FindStr(onc::wifi::kSecurity);
   CHECK(security_type, base::NotFatalUntil::M160);
-  return *security_type;
+  return std::string(*security_type);
 }
 
 std::string OncWiFiGetPassword(const base::DictValue& network) {
   const base::DictValue* wifi = OncGetWiFi(network);
-  const std::string* password = wifi->FindString(onc::wifi::kPassphrase);
+  std::optional<std::string_view> password =
+      wifi->FindStr(onc::wifi::kPassphrase);
   CHECK(password, base::NotFatalUntil::M160);
-  return *password;
+  return std::string(*password);
 }
 
 bool OncWiFiIsPsk(const base::DictValue& network) {
@@ -299,10 +304,11 @@ void OncWiFiSetPskPassword(base::DictValue* network,
 }
 
 std::string OncEthernetGetAuthentication(const base::DictValue& network) {
-  const std::string* type = network.FindDict(onc::network_config::kEthernet)
-                                ->FindString(onc::ethernet::kAuthentication);
+  std::optional<std::string_view> type =
+      network.FindDict(onc::network_config::kEthernet)
+          ->FindStr(onc::ethernet::kAuthentication);
   CHECK(type, base::NotFatalUntil::M160);
-  return *type;
+  return std::string(*type);
 }
 
 }  // namespace ash::rollback_network_config

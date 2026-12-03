@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ash/guest_os/guest_os_registry_service.h"
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -134,8 +135,8 @@ std::set<std::string> ListToStringSet(const base::ListValue* list,
     return result;
   }
   for (const base::Value& value : *list) {
-    result.insert(to_lower_ascii ? base::ToLowerASCII(value.GetString())
-                                 : value.GetString());
+    result.insert(to_lower_ascii ? base::ToLowerASCII(value.GetStr())
+                                 : std::string(value.GetStr()));
   }
   return result;
 }
@@ -330,11 +331,7 @@ std::string GetStringKey(const base::Value& dict, std::string_view key) {
   if (!dict.is_dict()) {
     return std::string();
   }
-  const std::string* value = dict.GetDict().FindString(key);
-  if (!value) {
-    return std::string();
-  }
-  return *value;
+  return std::string(dict.GetDict().FindStr(key).value_or(""));
 }
 
 }  // namespace
@@ -387,14 +384,21 @@ std::set<std::string> GuestOsRegistryService::Registration::Extensions() const {
       /*to_lower_ascii=*/true);
 }
 
-std::set<std::string> GuestOsRegistryService::Registration::MimeTypes() const {
+base::flat_set<std::string> GuestOsRegistryService::Registration::MimeTypes()
+    const {
   if (!pref_.is_dict()) {
     return {};
   }
+  const base::ListValue* mime_types =
+      pref_.GetDict().FindList(guest_os::prefs::kAppMimeTypesKey);
+  if (!mime_types) {
+    return {};
+  }
   // Convert to lowercase ASCII to allow case-insensitive match.
-  return ListToStringSet(
-      pref_.GetDict().FindList(guest_os::prefs::kAppMimeTypesKey),
-      /*to_lower_ascii=*/true);
+  return base::MakeFlatSet<std::string>(
+      *mime_types, {}, [](const base::Value& mime_type) {
+        return base::ToLowerASCII(mime_type.GetStr());
+      });
 }
 
 std::set<std::string> GuestOsRegistryService::Registration::Keywords() const {
@@ -455,7 +459,7 @@ base::Time GuestOsRegistryService::Registration::GetTime(
   if (!pref_.is_dict()) {
     return base::Time();
   }
-  const std::string* value = pref_.GetDict().FindString(key);
+  std::optional<std::string_view> value = pref_.GetDict().FindStr(key);
   int64_t time;
   if (!value || !base::StringToInt64(*value, &time)) {
     return base::Time();
@@ -477,16 +481,13 @@ std::string GuestOsRegistryService::Registration::GetLocalizedString(
   }
 
   for (const LanguageTag& locale : GetFallbackLocales(app_locale_)) {
-    if (const std::string* value =
-            dict->FindString(locale.ToLegacyICUFormat())) {
-      return *value;
+    if (std::optional<std::string_view> value =
+            dict->FindStr(locale.ToLegacyICUFormat())) {
+      return std::string(*value);
     }
   }
   // We use an empty locale as fallback.
-  if (const std::string* value = dict->FindString("")) {
-    return *value;
-  }
-  return std::string();
+  return std::string(dict->FindStr("").value_or(""));
 }
 
 std::set<std::string> GuestOsRegistryService::Registration::GetLocalizedList(

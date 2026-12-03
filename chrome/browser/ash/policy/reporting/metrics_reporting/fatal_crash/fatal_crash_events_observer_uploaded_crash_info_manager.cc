@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -25,6 +26,7 @@
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
+#include "base/types/expected_macros.h"
 #include "chrome/browser/ash/policy/reporting/metrics_reporting/fatal_crash/fatal_crash_events_observer.h"
 #include "chromeos/ash/services/cros_healthd/public/mojom/cros_healthd_events.mojom.h"
 #include "components/reporting/util/status.h"
@@ -132,40 +134,40 @@ void FatalCrashEventsObserver::UploadedCrashInfoManager::ResumeLoadingSaveFile(
     return;
   }
 
-  const auto* const creation_timestamp_ms_string =
-      dict_result->FindString(kCreationTimestampMsJsonKey);
-  if (creation_timestamp_ms_string == nullptr) {
-    LOG(ERROR) << "Creation timestamp key " << kCreationTimestampMsJsonKey
-               << " not found in JSON: "
-               << TruncateString(content.value(), /*size=*/200u);
-    return;
-  }
+  ASSIGN_OR_RETURN(std::string_view creation_timestamp_ms_string,
+                   dict_result->FindStr(kCreationTimestampMsJsonKey), [&] {
+                     LOG(ERROR)
+                         << "Creation timestamp key "
+                         << kCreationTimestampMsJsonKey
+                         << " not found in JSON: "
+                         << TruncateString(content.value(), /*size=*/200u);
+                   });
 
   ParseResult result;
 
-  if (!base::StringToInt64(*creation_timestamp_ms_string,
+  if (!base::StringToInt64(creation_timestamp_ms_string,
                            &result.uploads_log_creation_timestamp_ms)) {
-    LOG(ERROR) << "Failed to convert timestamp "
-               << *creation_timestamp_ms_string << " to int64.";
+    LOG(ERROR) << "Failed to convert timestamp " << creation_timestamp_ms_string
+               << " to int64.";
     return;
   }
 
   if (result.uploads_log_creation_timestamp_ms < 0) {
-    LOG(ERROR) << "Timestamp " << *creation_timestamp_ms_string
+    LOG(ERROR) << "Timestamp " << creation_timestamp_ms_string
                << " is negative.";
     return;
   }
 
-  const auto* const offset_string = dict_result->FindString(kOffsetJsonKey);
-  if (offset_string == nullptr) {
-    LOG(ERROR) << "Offset key " << kOffsetJsonKey << " not found in JSON: "
-               << TruncateString(content.value(), /*size=*/200u);
-    return;
-  }
+  ASSIGN_OR_RETURN(std::string_view offset_string,
+                   dict_result->FindStr(kOffsetJsonKey), [&] {
+                     LOG(ERROR)
+                         << "Offset key " << kOffsetJsonKey
+                         << " not found in JSON: "
+                         << TruncateString(content.value(), /*size=*/200u);
+                   });
 
-  if (!base::StringToUint64(*offset_string, &result.uploads_log_offset)) {
-    LOG(ERROR) << "Failed to convert offset " << *offset_string
-               << " to uint64.";
+  if (!base::StringToUint64(offset_string, &result.uploads_log_offset)) {
+    LOG(ERROR) << "Failed to convert offset " << offset_string << " to uint64.";
     return;
   }
 

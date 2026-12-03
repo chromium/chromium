@@ -8,7 +8,9 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -48,16 +50,15 @@ bool ConvertRequestValueToFileInfo(const RequestValue& value,
         std::make_unique<int64_t>(static_cast<int64_t>(*params->metadata.size));
 
   if (fields & ProvidedFileSystemInterface::METADATA_FIELD_MODIFICATION_TIME) {
-    const std::string* input_modification_time =
-        params->metadata.modification_time->additional_properties.FindString(
-            "value");
-
-    if (input_modification_time) {
+    if (std::optional<std::string_view> input_modification_time =
+            params->metadata.modification_time->additional_properties.FindStr(
+                "value")) {
       // Allow to pass invalid modification time, since there is no way to
       // verify it easily on any earlier stage.
       base::Time output_modification_time;
-      std::ignore = base::Time::FromString(input_modification_time->c_str(),
-                                           &output_modification_time);
+      std::ignore =
+          base::Time::FromString(std::string(*input_modification_time).c_str(),
+                                 &output_modification_time);
       output->modification_time =
           std::make_unique<base::Time>(output_modification_time);
     }
@@ -113,11 +114,8 @@ bool ValidateIDLEntryMetadata(
   }
 
   if (fields & ProvidedFileSystemInterface::METADATA_FIELD_MODIFICATION_TIME) {
-    if (!metadata.modification_time)
-      return false;
-    const std::string* input_modification_time =
-        metadata.modification_time->additional_properties.FindString("value");
-    if (!input_modification_time) {
+    if (!metadata.modification_time ||
+        !metadata.modification_time->additional_properties.FindStr("value")) {
       return false;
     }
   }

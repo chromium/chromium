@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "ash/wallpaper/wallpaper_utils/wallpaper_language.h"
@@ -15,9 +16,11 @@
 #include "base/i18n/time_formatting.h"
 #include "base/json/json_reader.h"
 #include "base/memory/weak_ptr.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "chrome/browser/ash/wallpaper_handlers/wallpaper_prefs.h"
 #include "chrome/browser/profiles/profile.h"
@@ -183,22 +186,26 @@ void AddGooglePhotosPhotoIfValid(
     return;
   }
 
-  const auto* id = photo->FindStringByDottedPath("itemId.mediaKey");
-  const auto* dedup_key = photo->FindString("dedupKey");
-  const auto* filename = photo->FindString("filename");
-  const auto* timestamp_string = photo->FindString("creationTimestamp");
-  const auto* url = photo->FindStringByDottedPath("photo.servingUrl");
+  std::optional<std::string_view> id =
+      photo->FindStrByDottedPath("itemId.mediaKey");
+  std::optional<std::string_view> dedup_key = photo->FindStr("dedupKey");
+  std::optional<std::string_view> filename = photo->FindStr("filename");
+  std::optional<std::string_view> timestamp_string =
+      photo->FindStr("creationTimestamp");
+  std::optional<std::string_view> url =
+      photo->FindStrByDottedPath("photo.servingUrl");
   const auto* location_list =
       photo->FindListByDottedPath("locationFeature.name");
   const auto* location_wrapper = location_list && !location_list->empty()
                                      ? location_list->front().GetIfDict()
                                      : nullptr;
-  const auto* location =
-      location_wrapper ? location_wrapper->FindString("text") : nullptr;
+  std::optional<std::string_view> location =
+      location_wrapper ? location_wrapper->FindStr("text") : std::nullopt;
 
   base::Time timestamp;
   if (!id || !filename || !timestamp_string ||
-      !base::Time::FromUTCString(timestamp_string->c_str(), &timestamp) ||
+      !base::Time::FromUTCString(std::string(*timestamp_string).c_str(),
+                                 &timestamp) ||
       !url) {
     LOG(ERROR) << "Failed to parse item in Google Photos photos response.";
     return;
@@ -210,9 +217,8 @@ void AddGooglePhotosPhotoIfValid(
   // A photo from Google Photos may or may not have a location set.
   parsed_response->photos->push_back(
       ash::personalization_app::mojom::GooglePhotosPhoto::New(
-          *id, dedup_key ? std::make_optional(*dedup_key) : std::nullopt, name,
-          date, GURL(*url),
-          location ? std::make_optional(*location) : std::nullopt));
+          std::string(*id), std::optional<std::string>(dedup_key), name, date,
+          GURL(*url), std::optional<std::string>(location)));
 }
 }  // namespace
 
@@ -397,8 +403,9 @@ GooglePhotosAlbumsCbkArgs GooglePhotosAlbumsFetcher::ParseResponse(
     return parsed_response;
   }
 
-  const auto* resume_token = response->FindString("resumeToken");
-  if (resume_token && !resume_token->empty()) {
+  if (std::optional<std::string_view> resume_token =
+          response->FindStr("resumeToken");
+      resume_token && !resume_token->empty()) {
     parsed_response->resume_token = *resume_token;
   }
 
@@ -412,29 +419,32 @@ GooglePhotosAlbumsCbkArgs GooglePhotosAlbumsFetcher::ParseResponse(
   for (const auto& untyped_response_album : *response_albums) {
     CHECK(untyped_response_album.is_dict(), base::NotFatalUntil::M160);
     const auto& response_album = untyped_response_album.GetDict();
-    const auto* album_id =
-        response_album.FindStringByDottedPath("collectionId.mediaKey");
-    const auto* title = response_album.FindString("name");
-    const auto* num_photos_string = response_album.FindString("numPhotos");
-    const auto* cover_photo_url =
-        response_album.FindString("coverItemServingUrl");
-    const auto* timestamp_string =
-        response_album.FindString("latestModificationTimestamp");
+    std::optional<std::string_view> album_id =
+        response_album.FindStrByDottedPath("collectionId.mediaKey");
+    std::optional<std::string_view> title = response_album.FindStr("name");
+    std::optional<std::string_view> num_photos_string =
+        response_album.FindStr("numPhotos");
+    std::optional<std::string_view> cover_photo_url =
+        response_album.FindStr("coverItemServingUrl");
+    std::optional<std::string_view> timestamp_string =
+        response_album.FindStr("latestModificationTimestamp");
 
     int64_t num_photos;
     base::Time timestamp;
     if (!album_id || !title || !num_photos_string ||
         !base::StringToInt64(*num_photos_string, &num_photos) ||
         num_photos < 1 || !cover_photo_url || !timestamp_string ||
-        !base::Time::FromUTCString(timestamp_string->c_str(), &timestamp)) {
+        !base::Time::FromUTCString(std::string(*timestamp_string).c_str(),
+                                   &timestamp)) {
       LOG(ERROR) << "Failed to parse item in Google Photos albums response.";
       continue;
     }
 
     parsed_response->albums->push_back(
         ash::personalization_app::mojom::GooglePhotosAlbum::New(
-            *album_id, *title, base::saturated_cast<int>(num_photos),
-            GURL(*cover_photo_url), timestamp, /*is_shared=*/false));
+            std::string(*album_id), std::string(*title),
+            base::saturated_cast<int>(num_photos), GURL(*cover_photo_url),
+            timestamp, /*is_shared=*/false));
   }
   return parsed_response;
 }
@@ -479,8 +489,9 @@ GooglePhotosAlbumsCbkArgs GooglePhotosSharedAlbumsFetcher::ParseResponse(
     return parsed_response;
   }
 
-  const auto* resume_token = response->FindString("resumeToken");
-  if (resume_token && !resume_token->empty()) {
+  if (std::optional<std::string_view> resume_token =
+          response->FindStr("resumeToken");
+      resume_token && !resume_token->empty()) {
     parsed_response->resume_token = *resume_token;
   }
 
@@ -494,17 +505,18 @@ GooglePhotosAlbumsCbkArgs GooglePhotosSharedAlbumsFetcher::ParseResponse(
   for (const auto& untyped_response_album : *response_albums) {
     CHECK(untyped_response_album.is_dict(), base::NotFatalUntil::M160);
     const auto& response_album = untyped_response_album.GetDict();
-    const auto* album_id =
-        response_album.FindStringByDottedPath("collectionId.mediaKey");
-    const auto* title = response_album.FindString("name");
-    const auto* cover_photo_url =
-        response_album.FindString("coverItemServingUrl");
-    const auto* timestamp_string =
-        response_album.FindString("latestModificationTimestamp");
+    std::optional<std::string_view> album_id =
+        response_album.FindStrByDottedPath("collectionId.mediaKey");
+    std::optional<std::string_view> title = response_album.FindStr("name");
+    std::optional<std::string_view> cover_photo_url =
+        response_album.FindStr("coverItemServingUrl");
+    std::optional<std::string_view> timestamp_string =
+        response_album.FindStr("latestModificationTimestamp");
 
     base::Time timestamp;
     if (!album_id || !title || !cover_photo_url || !timestamp_string ||
-        !base::Time::FromUTCString(timestamp_string->c_str(), &timestamp)) {
+        !base::Time::FromUTCString(std::string(*timestamp_string).c_str(),
+                                   &timestamp)) {
       LOG(ERROR) << "Failed to parse item in Google Photos albums response.";
       continue;
     }
@@ -512,8 +524,8 @@ GooglePhotosAlbumsCbkArgs GooglePhotosSharedAlbumsFetcher::ParseResponse(
     // `num_image` is always 0 for shared albums.
     parsed_response->albums->push_back(
         ash::personalization_app::mojom::GooglePhotosAlbum::New(
-            *album_id, *title, /*num_image=*/0, GURL(*cover_photo_url),
-            timestamp, /*is_shared=*/true));
+            std::string(*album_id), std::string(*title), /*num_image=*/0,
+            GURL(*cover_photo_url), timestamp, /*is_shared=*/true));
   }
   return parsed_response;
 }
@@ -549,15 +561,15 @@ GooglePhotosEnablementState GooglePhotosEnabledFetcher::ParseResponse(
     return GooglePhotosEnablementState::kError;
   }
 
-  const auto* state = response->FindStringByDottedPath("status.userState");
+  ASSIGN_OR_RETURN(std::string_view state,
+                   response->FindStrByDottedPath("status.userState"), [] {
+                     LOG(ERROR)
+                         << "Failed to parse Google Photos enabled response.";
+                     return GooglePhotosEnablementState::kError;
+                   });
 
-  if (!state) {
-    LOG(ERROR) << "Failed to parse Google Photos enabled response.";
-    return GooglePhotosEnablementState::kError;
-  }
-
-  return *state == "USER_PERMITTED" ? GooglePhotosEnablementState::kEnabled
-         : *state == "USER_DASHER_DISABLED"
+  return state == "USER_PERMITTED" ? GooglePhotosEnablementState::kEnabled
+         : state == "USER_DASHER_DISABLED"
              ? GooglePhotosEnablementState::kDisabled
              : GooglePhotosEnablementState::kError;
 }
@@ -637,8 +649,9 @@ GooglePhotosPhotosCbkArgs GooglePhotosPhotosFetcher::ParseResponse(
     return parsed_response;
   }
 
-  const auto* resume_token = response->FindString("resumeToken");
-  if (resume_token && !resume_token->empty()) {
+  if (std::optional<std::string_view> resume_token =
+          response->FindStr("resumeToken");
+      resume_token && !resume_token->empty()) {
     parsed_response->resume_token = *resume_token;
   }
 

@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ash/login/screens/perks_discovery_screen.h"
 
+#include <optional>
+#include <string_view>
+
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_login_pref_names.h"
 #include "base/check_deref.h"
@@ -68,7 +71,7 @@ void RecordPerksUmaHistograms(
   for (const auto& perk : perks) {
     auto it = std::find_if(selected_perks.cbegin(), selected_perks.cend(),
                            [&](const base::Value& selected_perk) {
-                             return selected_perk.GetString() == perk.id;
+                             return selected_perk.GetStr() == perk.id;
                            });
     RecordUmaSelectedPerk(perk.id, it != selected_perks.cend());
   }
@@ -86,15 +89,13 @@ bool CheckPayloadFormat(const growth::Payload* payload) {
     return false;
   }
   for (const auto& perk : *perks) {
-    if (!perk.GetDict().FindString("id") ||
-        !perk.GetDict().FindString("title") ||
-        !perk.GetDict().FindString("text") ||
-        !perk.GetDict().FindString("icon") ||
-        !perk.GetDict().FindStringByDottedPath("content.illustration.url") ||
-        !perk.GetDict().FindStringByDottedPath("content.illustration.height") ||
-        !perk.GetDict().FindStringByDottedPath("content.illustration.width") ||
-        !perk.GetDict().FindStringByDottedPath("primaryButton.label") ||
-        !perk.GetDict().FindStringByDottedPath("secondaryButton.label") ||
+    if (!perk.GetDict().FindStr("id") || !perk.GetDict().FindStr("title") ||
+        !perk.GetDict().FindStr("text") || !perk.GetDict().FindStr("icon") ||
+        !perk.GetDict().FindStrByDottedPath("content.illustration.url") ||
+        !perk.GetDict().FindStrByDottedPath("content.illustration.height") ||
+        !perk.GetDict().FindStrByDottedPath("content.illustration.width") ||
+        !perk.GetDict().FindStrByDottedPath("primaryButton.label") ||
+        !perk.GetDict().FindStrByDottedPath("secondaryButton.label") ||
         !perk.GetDict().FindDictByDottedPath("primaryButton.action")) {
       return false;
     }
@@ -127,25 +128,23 @@ std::vector<SinglePerkDiscoveryPayload> ParsePayload(
 
 SinglePerkDiscoveryPayload::SinglePerkDiscoveryPayload(
     const base::DictValue& perk_data)
-    : id(*perk_data.FindString("id")),
-      title(*perk_data.FindString("title")),
-      subtitle(*perk_data.FindString("text")),
-      icon_url(*perk_data.FindString("icon")),
+    : id(*perk_data.FindStr("id")),
+      title(*perk_data.FindStr("title")),
+      subtitle(*perk_data.FindStr("text")),
+      additional_text(perk_data.FindStr("additionalText")),
+      icon_url(*perk_data.FindStr("icon")),
       primary_button(perk_data.FindDict("primaryButton")->Clone()),
       secondary_button(perk_data.FindDict("secondaryButton")->Clone()) {
   auto* oobe_content = perk_data.FindDict("content");
   if (oobe_content->FindDict("illustration")) {
     Illustration perk_illustration;
     perk_illustration.url =
-        *oobe_content->FindStringByDottedPath("illustration.url");
+        *oobe_content->FindStrByDottedPath("illustration.url");
     perk_illustration.width =
-        *oobe_content->FindStringByDottedPath("illustration.width");
+        *oobe_content->FindStrByDottedPath("illustration.width");
     perk_illustration.height =
-        *oobe_content->FindStringByDottedPath("illustration.height");
+        *oobe_content->FindStrByDottedPath("illustration.height");
     content.illustration = perk_illustration;
-  }
-  if (perk_data.FindString("additionalText")) {
-    additional_text = *perk_data.FindString("additionalText");
   }
 }
 
@@ -329,7 +328,7 @@ void PerksDiscoveryScreen::ShowOverviewStep() {
 }
 
 void PerksDiscoveryScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
 
   if (action_id == kUserActionLoaded) {
     if (!timeout_overview_timer_.IsRunning()) {
@@ -359,11 +358,11 @@ void PerksDiscoveryScreen::OnPerksSelectionFinished(
   for (const auto& perk_selected : selected_perks) {
     auto perk = std::find_if(perks_data_.cbegin(), perks_data_.cend(),
                              [&](const SinglePerkDiscoveryPayload& perk_data) {
-                               return perk_data.id == perk_selected.GetString();
+                               return perk_data.id == perk_selected.GetStr();
                              });
 
     CHECK(perk != perks_data_.end())
-        << "Failed to find perk " << perk_selected.GetString();
+        << "Failed to find perk " << perk_selected.GetStr();
     PerformButtonAction(perk->primary_button);
   }
 

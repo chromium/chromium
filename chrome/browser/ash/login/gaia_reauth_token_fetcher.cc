@@ -6,6 +6,8 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "ash/constants/ash_switches.h"
 #include "base/check.h"
@@ -119,13 +121,12 @@ void GaiaReauthTokenFetcher::OnSimpleLoaderComplete(
     auto message_value = base::JSONReader::Read(
         *response_body, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
     if (message_value && message_value->is_dict()) {
-      const std::string* token =
-          message_value->GetDict().FindString("encodedReauthRequestToken");
-      if (token != nullptr) {
+      if (std::optional<std::string_view> token =
+              message_value->GetDict().FindStr("encodedReauthRequestToken")) {
         VLOG(1) << "Successfully fetched reauth request token.";
         base::UmaHistogramTimes("Login.ReauthToken.FetchDuration.Success",
                                 fetch_timer_->Elapsed());
-        std::move(callback_).Run(*token);
+        std::move(callback_).Run(std::string(*token));
         return;
       } else {
         LOG(WARNING)

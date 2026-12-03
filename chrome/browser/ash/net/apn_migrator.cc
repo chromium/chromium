@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ash/net/apn_migrator.h"
 
+#include <optional>
+#include <string_view>
+
 #include "ash/constants/ash_features.h"
 #include "ash/public/cpp/network_config_service.h"
 #include "base/values.h"
@@ -42,8 +45,8 @@ std::optional<ApnPropertiesPtr> GetPreRevampApnFromDict(
   // indicate shill tried to send a NULL APN to modemmanager. If shill
   // uses a custom APN or modem DB APN, the kAccessPointName will be
   // non-empty.
-  const std::string* access_point_name =
-      apn_dict->FindString(::onc::cellular_apn::kAccessPointName);
+  std::optional<std::string_view> access_point_name =
+      apn_dict->FindStr(::onc::cellular_apn::kAccessPointName);
   if (!access_point_name || access_point_name->empty()) {
     return std::nullopt;
   }

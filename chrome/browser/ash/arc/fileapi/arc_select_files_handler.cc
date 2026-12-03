@@ -50,7 +50,7 @@ void ConvertToElementVector(
 
   for (const base::Value& value : list_value->GetList()) {
     mojom::FileSelectorElementPtr element = mojom::FileSelectorElement::New();
-    element->name = value.GetString();
+    element->name = value.GetStr();
     elements->push_back(std::move(element));
   }
 }

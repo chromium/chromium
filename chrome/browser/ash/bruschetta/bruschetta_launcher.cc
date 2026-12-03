@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -149,10 +150,10 @@ void BruschettaLauncher::StartVm() {
     return;
   }
 
-  const std::string config_id =
+  const std::string config_id(
       GetContainerPrefValue(profile_, MakeBruschettaId(vm_name_),
                             guest_os::prefs::kBruschettaConfigId)
-          ->GetString();
+          ->GetStr());
   RunningVmPolicy launch_policy;
   auto opt = GetLaunchPolicyForConfig(profile_, config_id);
   if (!opt.has_value()) {

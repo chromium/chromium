@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/quick_start_screen.h"
 
+#include <string_view>
+
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ash/login/oobe_quick_start/connectivity/fido_assertion_info.h"
 #include "chrome/browser/ash/login/oobe_quick_start/connectivity/qr_code.h"
@@ -94,7 +96,7 @@ void QuickStartScreen::HideImpl() {
 }
 
 void QuickStartScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionCancelClicked) {
     controller_->DetachFrontend(this);
     controller_->AbortFlow(quick_start::QuickStartController::AbortFlowReason::

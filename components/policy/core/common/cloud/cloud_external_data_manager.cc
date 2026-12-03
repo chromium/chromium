@@ -4,6 +4,9 @@
 
 #include "components/policy/core/common/cloud/cloud_external_data_manager.h"
 
+#include <string>
+#include <string_view>
+
 #include "base/strings/strcat.h"
 #include "base/strings/string_view_util.h"
 #include "components/policy/core/common/cloud/cloud_policy_store.h"
@@ -14,20 +17,17 @@ namespace policy {
 CloudExternalDataManager::MetadataEntry::MetadataEntry() {
 }
 
-CloudExternalDataManager::MetadataEntry::MetadataEntry(const std::string& url,
+CloudExternalDataManager::MetadataEntry::MetadataEntry(std::string_view url,
                                                        const std::string& hash)
-    : url(url),
-      hash(hash) {
-}
+    : url(url), hash(hash) {}
 
 CloudExternalDataManager::MetadataKey::MetadataKey() = default;
 
 CloudExternalDataManager::MetadataKey::MetadataKey(const std::string& policy)
     : policy(policy) {}
 
-CloudExternalDataManager::MetadataKey::MetadataKey(
-    const std::string& policy,
-    const std::string& field_name)
+CloudExternalDataManager::MetadataKey::MetadataKey(const std::string& policy,
+                                                   std::string_view field_name)
     : policy(policy), field_name(field_name) {}
 
 bool CloudExternalDataManager::MetadataKey::operator<(

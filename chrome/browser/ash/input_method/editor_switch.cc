@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ash/input_method/editor_switch.h"
 
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_extension_constants.h"
@@ -127,7 +128,7 @@ std::vector<std::string> GetAllowedInputMethodEngines() {
       parsed.has_value() && parsed->is_list()) {
     for (const auto& item : parsed->GetList()) {
       if (item.is_string()) {
-        allowed_imes.push_back(item.GetString());
+        allowed_imes.emplace_back(item.GetStr());
       }
     }
   }

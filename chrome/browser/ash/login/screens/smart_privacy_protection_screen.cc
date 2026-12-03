@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/smart_privacy_protection_screen.h"
 
+#include <string_view>
+
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
 #include "base/check_deref.h"
@@ -67,7 +69,7 @@ void SmartPrivacyProtectionScreen::ShowImpl() {
 void SmartPrivacyProtectionScreen::HideImpl() {}
 
 void SmartPrivacyProtectionScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionFeatureTurnOn) {
     user_manager::User& user = CHECK_DEREF(context()->onboarding_user.get());
     CHECK_DEREF(user.GetProfilePrefs())

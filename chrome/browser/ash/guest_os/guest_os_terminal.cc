@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/guest_os/guest_os_terminal.h"
 
+#include <optional>
+#include <string>
 #include <string_view>
 
 #include "ash/constants/webui_url_constants.h"
@@ -18,6 +20,7 @@
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
+#include "base/types/expected_macros.h"
 #include "chrome/browser/apps/app_service/menu_item_constants.h"
 #include "chrome/browser/apps/app_service/menu_util.h"
 #include "chrome/browser/ash/bruschetta/bruschetta_util.h"
@@ -86,7 +89,7 @@ constexpr char kSettingPassCtrlW[] = "/hterm/profiles/default/pass-ctrl-w";
 constexpr bool kDefaultPassCtrlW = false;
 
 std::string GetSettingsKey(const std::string& prefix,
-                           const std::string& profile,
+                           std::string_view profile,
                            const std::string& key) {
   return base::StrCat({"/", prefix, "/profiles/", profile, "/", key});
 }
@@ -443,9 +446,9 @@ std::string GetTerminalSettingBackgroundColor(
   std::string settings_profile;
   if (net::GetValueForKeyInQuery(url, kSettingsProfileUrlParam,
                                  &settings_profile)) {
-    const std::string* result = settings.FindString(key(settings_profile));
-    if (result) {
-      return *result;
+    if (std::optional<std::string_view> result =
+            settings.FindStr(key(settings_profile))) {
+      return std::string(*result);
     }
   }
 
@@ -455,8 +458,8 @@ std::string GetTerminalSettingBackgroundColor(
   }
 
   // 3. Use 'default' profile color, or default color.
-  const std::string* result = settings.FindString(key(kSettingsProfileDefault));
-  return result ? *result : kDefaultBackgroundColor;
+  return std::string(settings.FindStr(key(kSettingsProfileDefault))
+                         .value_or(kDefaultBackgroundColor));
 }
 
 bool GetTerminalSettingPassCtrlW(Profile* profile) {
@@ -486,12 +489,14 @@ std::string ShortcutIdFromContainerId(Profile* profile,
       if (!vsh_id.is_string()) {
         continue;
       }
-      const std::string* vm_name = settings.FindString(
-          GetSettingsKey(kSettingsPrefixVsh, vsh_id.GetString(), "vm-name"));
-      const std::string* container_name = settings.FindString(GetSettingsKey(
-          kSettingsPrefixVsh, vsh_id.GetString(), "container-name"));
-      const std::string* settings_profile = settings.FindString(GetSettingsKey(
-          kSettingsPrefixVsh, vsh_id.GetString(), "terminal-profile"));
+      std::optional<std::string_view> vm_name = settings.FindStr(
+          GetSettingsKey(kSettingsPrefixVsh, vsh_id.GetStr(), "vm-name"));
+      std::optional<std::string_view> container_name =
+          settings.FindStr(GetSettingsKey(kSettingsPrefixVsh, vsh_id.GetStr(),
+                                          "container-name"));
+      std::optional<std::string_view> settings_profile =
+          settings.FindStr(GetSettingsKey(kSettingsPrefixVsh, vsh_id.GetStr(),
+                                          "terminal-profile"));
       if (vm_name && *vm_name == id.vm_name && container_name &&
           *container_name == id.container_name && settings_profile) {
         dict.Set(kSettingsProfileUrlParam, *settings_profile);
@@ -507,7 +512,7 @@ base::flat_map<std::string, std::string> ExtrasFromShortcutId(
   std::vector<std::pair<std::string, std::string>> extras;
   for (const auto it : shortcut) {
     if (it.second.is_string()) {
-      extras.emplace_back(it.first, it.second.GetString());
+      extras.emplace_back(it.first, it.second.GetStr());
     }
   }
   return extras;
@@ -526,10 +531,9 @@ std::vector<std::pair<std::string, std::string>> GetSSHConnections(
     if (!id.is_string()) {
       continue;
     }
-    const std::string* description = settings.FindString(
-        GetSettingsKey(kSettingsPrefixNassh, id.GetString(), "description"));
-    if (description) {
-      result.emplace_back(id.GetString(), *description);
+    if (std::optional<std::string_view> description = settings.FindStr(
+            GetSettingsKey(kSettingsPrefixNassh, id.GetStr(), "description"))) {
+      result.emplace_back(id.GetStr(), *description);
     }
   }
   return result;
@@ -598,17 +602,17 @@ bool ExecuteTerminalMenuShortcutCommand(Profile* profile,
   if (!shortcut) {
     return false;
   }
-  const std::string* shortcut_value = shortcut->FindString(kShortcutKey);
+  std::optional<std::string_view> shortcut_value =
+      shortcut->FindStr(kShortcutKey);
   if (shortcut_value && *shortcut_value == kShortcutValueSSH) {
-    const std::string* profileId = shortcut->FindString(kProfileIdKey);
-    if (!profileId) {
-      return false;
-    }
+    ASSIGN_OR_RETURN(std::string_view profileId,
+                     shortcut->FindStr(kProfileIdKey), false);
     const base::DictValue& settings =
         profile->GetPrefs()->GetDict(guest_os::prefs::kGuestOsTerminalSettings);
-    const std::string* settings_profile = settings.FindString(GetSettingsKey(
-        kSettingsPrefixNassh, *profileId, kSettingsKeyTerminalProfile));
-    auto escape = [](const std::string& v) {
+    std::optional<std::string_view> settings_profile =
+        settings.FindStr(GetSettingsKey(kSettingsPrefixNassh, profileId,
+                                        kSettingsKeyTerminalProfile));
+    auto escape = [](std::string_view v) {
       return base::EscapeQueryParamValue(v, /*use_plus=*/true);
     };
     std::string settings_profile_param;
@@ -621,7 +625,7 @@ bool ExecuteTerminalMenuShortcutCommand(Profile* profile,
         profile, display_id, /*restore_id=*/0,
         GURL(base::StrCat({ash::kChromeUIUntrustedTerminalURL,
                            "html/terminal_ssh.html", settings_profile_param,
-                           "#profile-id:", escape(*profileId)})));
+                           "#profile-id:", escape(profileId)})));
     return true;
   }
 

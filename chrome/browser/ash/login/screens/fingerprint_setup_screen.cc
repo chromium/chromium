@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/fingerprint_setup_screen.h"
 
+#include <string_view>
+
 #include "ash/constants/ash_pref_names.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "base/check_deref.h"
@@ -52,7 +54,7 @@ void RecordFingerprintSetupUserAction(
                                 value);
 }
 
-bool IsFingerprintUserAction(const std::string& action_id) {
+bool IsFingerprintUserAction(std::string_view action_id) {
   for (const auto& el : actions) {
     if (action_id == el.name_)
       return true;
@@ -60,7 +62,7 @@ bool IsFingerprintUserAction(const std::string& action_id) {
   return false;
 }
 
-void RecordUserAction(const std::string& action_id) {
+void RecordUserAction(std::string_view action_id) {
   for (const auto& el : actions) {
     if (action_id == el.name_) {
       RecordFingerprintSetupUserAction(el.uma_name_);
@@ -166,7 +168,7 @@ void FingerprintSetupScreen::HideImpl() {
 }
 
 void FingerprintSetupScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (!IsFingerprintUserAction(action_id)) {
     BaseScreen::OnUserAction(args);
     return;

@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/child_accounts/time_limit_override.h"
 
+#include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/logging.h"
@@ -53,14 +55,15 @@ std::optional<TimeLimitOverride> TimeLimitOverride::FromDictionary(
     return std::nullopt;
   }
 
-  const std::string* action_string = dict->FindString(kOverrideAction);
+  std::optional<std::string_view> action_string =
+      dict->FindStr(kOverrideAction);
   if (!action_string || action_string->empty()) {
     DLOG(ERROR) << "Invalid override action.";
     return std::nullopt;
   }
 
-  const std::string* creation_time_string =
-      dict->FindString(kOverrideActionCreatedAt);
+  std::optional<std::string_view> creation_time_string =
+      dict->FindStr(kOverrideActionCreatedAt);
   int64_t creation_time_millis;
   if (!creation_time_string || creation_time_string->empty() ||
       !base::StringToInt64(*creation_time_string, &creation_time_millis)) {

@@ -6,10 +6,13 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "ash/constants/ash_pref_names.h"
+#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/memory/raw_ptr.h"
+#include "base/not_fatal_until.h"
 #include "base/values.h"
 #include "chrome/browser/ash/printing/oauth2/status_code.h"
 #include "components/prefs/pref_registry_simple.h"
@@ -32,13 +35,13 @@ class ClientIdsDatabaseImpl : public ClientIdsDatabase {
   ~ClientIdsDatabaseImpl() override = default;
 
   void FetchId(const GURL& url, StatusCallback callback) override {
-    const std::string* value = data_.FindString(url.spec());
-    std::move(callback).Run(StatusCode::kOK, (value ? *value : ""));
+    std::move(callback).Run(
+        StatusCode::kOK, std::string(data_.FindStr(url.spec()).value_or("")));
   }
 
   void StoreId(const GURL& url, const std::string& client_id) override {
     const std::string key = url.spec();
-    CHECK(!data_.FindString(key), base::NotFatalUntil::M160);
+    CHECK(!data_.FindStr(key), base::NotFatalUntil::M160);
     CHECK(!client_id.empty(), base::NotFatalUntil::M160);
     data_.Set(key, client_id);
     local_state_->SetDict(ash::prefs::kPrintingOAuth2AuthorizationServers,

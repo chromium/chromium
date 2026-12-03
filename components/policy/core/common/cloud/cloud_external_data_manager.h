@@ -7,6 +7,7 @@
 
 #include <map>
 #include <string>
+#include <string_view>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -29,7 +30,7 @@ class POLICY_EXPORT CloudExternalDataManager : public ExternalDataManager {
  public:
   struct POLICY_EXPORT MetadataEntry {
     MetadataEntry();
-    MetadataEntry(const std::string& url, const std::string& hash);
+    MetadataEntry(std::string_view url, const std::string& hash);
 
     friend bool operator==(const MetadataEntry&,
                            const MetadataEntry&) = default;
@@ -41,7 +42,7 @@ class POLICY_EXPORT CloudExternalDataManager : public ExternalDataManager {
   struct POLICY_EXPORT MetadataKey {
     MetadataKey();
     explicit MetadataKey(const std::string& policy);
-    MetadataKey(const std::string& policy, const std::string& field_name);
+    MetadataKey(const std::string& policy, std::string_view field_name);
 
     bool operator<(const MetadataKey& other) const;
 

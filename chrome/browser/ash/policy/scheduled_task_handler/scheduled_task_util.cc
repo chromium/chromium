@@ -5,7 +5,9 @@
 #include "chrome/browser/ash/policy/scheduled_task_handler/scheduled_task_util.h"
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "ash/constants/ash_switches.h"
 #include "base/check.h"
@@ -14,7 +16,9 @@
 #include "base/memory/ptr_util.h"
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
+#include "chrome/browser/ash/policy/scheduled_task_handler/scheduled_task_executor.h"
 #include "third_party/icu/source/i18n/unicode/gregocal.h"
 
 namespace policy {
@@ -22,7 +26,7 @@ namespace {
 
 constexpr base::TimeDelta kDefaultGracePeriod = base::Hours(1);
 
-ScheduledTaskExecutor::Frequency GetFrequency(const std::string& frequency) {
+ScheduledTaskExecutor::Frequency GetFrequency(std::string_view frequency) {
   if (frequency == "DAILY")
     return ScheduledTaskExecutor::Frequency::kDaily;
 
@@ -35,7 +39,7 @@ ScheduledTaskExecutor::Frequency GetFrequency(const std::string& frequency) {
 
 // Convert the string day of week to UCalendarDaysOfWeek.
 UCalendarDaysOfWeek StringDayOfWeekToIcuDayOfWeek(
-    const std::string& day_of_week) {
+    std::string_view day_of_week) {
   if (day_of_week == "SUNDAY")
     return UCAL_SUNDAY;
   if (day_of_week == "MONDAY")
@@ -160,7 +164,7 @@ std::optional<ScheduledTaskExecutor::ScheduledTaskData> ParseScheduledTask(
   result.minute = *minute_opt;
 
   // Validated by schema validation at higher layers.
-  const std::string* frequency = dict.FindString({"frequency"});
+  std::optional<std::string_view> frequency = dict.FindStr({"frequency"});
   CHECK(frequency, base::NotFatalUntil::M160);
   result.frequency = GetFrequency(*frequency);
 
@@ -170,14 +174,14 @@ std::optional<ScheduledTaskExecutor::ScheduledTaskData> ParseScheduledTask(
       break;
 
     case ScheduledTaskExecutor::Frequency::kWeekly: {
-      const std::string* day_of_week = dict.FindString({"day_of_week"});
-      if (!day_of_week) {
-        LOG(ERROR) << "Day of week missing";
-        return std::nullopt;
-      }
+      ASSIGN_OR_RETURN(std::string_view day_of_week,
+                       dict.FindStr({"day_of_week"}), [] {
+                         LOG(ERROR) << "Day of week missing";
+                         return std::nullopt;
+                       });
 
       // Validated by schema validation at higher layers.
-      result.day_of_week = StringDayOfWeekToIcuDayOfWeek(*day_of_week);
+      result.day_of_week = StringDayOfWeekToIcuDayOfWeek(day_of_week);
       break;
     }
 

@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/growth/show_nudge_action_performer.h"
 
 #include <optional>
+#include <string_view>
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/notifier_catalogs.h"
@@ -19,6 +20,7 @@
 #include "base/logging.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/types/expected_macros.h"
 #include "chrome/browser/ash/growth/campaigns_manager_session.h"
 #include "chrome/browser/ash/growth/metrics.h"
 #include "chromeos/ash/components/growth/campaigns_constants.h"
@@ -129,16 +131,6 @@ views::BubbleBorder::Arrow ConvertArrow(Arrow arrow) {
     case Arrow::kFloat:
       return views::BubbleBorder::Arrow::FLOAT;
   }
-}
-
-const std::string* GetNudgeTitle(const NudgePayload* nudge_payload) {
-  CHECK(nudge_payload);
-  return nudge_payload->FindString(kNudgeTitlePath);
-}
-
-const std::string* GetNudgeBody(const NudgePayload* nudge_payload) {
-  CHECK(nudge_payload);
-  return nudge_payload->FindString(kNudgeBodyPath);
 }
 
 void MaybeSetImageData(const base::DictValue* image_value,
@@ -311,14 +303,14 @@ bool ShowNudgeActionPerformer::ShowNudge(int campaign_id,
     return false;
   }
 
-  auto* body_text = GetNudgeBody(nudge_payload);
-  if (!body_text) {
-    growth::RecordCampaignsManagerError(
-        growth::CampaignsManagerError::kNudgePayloadMissingBody);
-    return false;
-  }
+  ASSIGN_OR_RETURN(
+      std::string_view body_text, nudge_payload->FindStr(kNudgeBodyPath), [] {
+        growth::RecordCampaignsManagerError(
+            growth::CampaignsManagerError::kNudgePayloadMissingBody);
+        return false;
+      });
 
-  std::u16string nudge_body = base::UTF8ToUTF16(*body_text);
+  std::u16string nudge_body = base::UTF8ToUTF16(body_text);
 
   auto nudge_data = ash::AnchoredNudgeData(
       kGrowthNudgeId, ash::NudgeCatalogName::kGrowthCampaignNudge, nudge_body,
@@ -337,7 +329,8 @@ bool ShowNudgeActionPerformer::ShowNudge(int campaign_id,
     return false;
   }
 
-  auto* title = GetNudgeTitle(nudge_payload);
+  std::optional<std::string_view> title =
+      nudge_payload->FindStr(kNudgeTitlePath);
   if (title && !title->empty()) {
     nudge_data.title_text = base::UTF8ToUTF16(*title);
   }
@@ -394,7 +387,7 @@ bool ShowNudgeActionPerformer::ShowNudge(int campaign_id,
 
     for (const auto& clear_event : *clear_events) {
       if (clear_event.is_string()) {
-        campaigns_manager->ClearEvent(clear_event.GetString());
+        campaigns_manager->ClearEvent(clear_event.GetStr());
       }
     }
   }
@@ -469,7 +462,8 @@ void ShowNudgeActionPerformer::MaybeSetButtonData(
     return;
   }
 
-  const auto* button_text_value = button_dict->FindString(kLabelPath);
+  std::optional<std::string_view> button_text_value =
+      button_dict->FindStr(kLabelPath);
   const auto* action = button_dict->FindDict(kActionPath);
   if (!button_text_value || button_text_value->empty() || !action) {
     return;

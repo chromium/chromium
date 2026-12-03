@@ -4,7 +4,9 @@
 
 #include "chrome/browser/ash/policy/handlers/system_proxy_handler.h"
 
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/functional/bind.h"
 #include "base/values.h"
@@ -51,10 +53,10 @@ void SystemProxyHandler::OnSystemProxySettingsPolicyChanged() {
   bool system_proxy_enabled =
       proxy_settings_dict.FindBool(ash::kSystemProxySettingsKeyEnabled)
           .value_or(false);
-  const std::string* username = proxy_settings_dict.FindString(
+  std::optional<std::string_view> username = proxy_settings_dict.FindStr(
       ash::kSystemProxySettingsKeySystemServicesUsername);
 
-  const std::string* password = proxy_settings_dict.FindString(
+  std::optional<std::string_view> password = proxy_settings_dict.FindStr(
       ash::kSystemProxySettingsKeySystemServicesPassword);
 
   const base::ListValue* auth_schemes =
@@ -63,7 +65,7 @@ void SystemProxyHandler::OnSystemProxySettingsPolicyChanged() {
   std::vector<std::string> system_services_auth_schemes;
   if (auth_schemes) {
     for (const auto& auth_scheme : *auth_schemes) {
-      system_services_auth_schemes.push_back(auth_scheme.GetString());
+      system_services_auth_schemes.emplace_back(auth_scheme.GetStr());
     }
   }
 

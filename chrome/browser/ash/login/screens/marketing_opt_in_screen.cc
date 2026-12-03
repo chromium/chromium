@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <unordered_set>
 
 #include "ash/constants/ash_features.h"
@@ -160,7 +161,7 @@ void MarketingOptInScreen::HideImpl() {
 }
 
 void MarketingOptInScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
 
   if (action_id == kUserActionGetStarted) {
     CHECK_EQ(args.size(), 2u);

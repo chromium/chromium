@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -4106,27 +4107,27 @@ bool CrostiniManager::FetchCreateOptions(const guest_os::GuestId& container_id,
   const base::DictValue& create_options = create_options_val->GetDict();
   for (const auto& path :
        *create_options.FindList(prefs::kCrostiniCreateOptionsSharePathsKey)) {
-    options->share_paths.emplace_back(path.GetString());
+    options->share_paths.emplace_back(path.GetStr());
   }
 
-  if (create_options.Find(prefs::kCrostiniCreateOptionsContainerUsernameKey)) {
-    options->container_username = *create_options.FindString(
-        prefs::kCrostiniCreateOptionsContainerUsernameKey);
+  if (std::optional<std::string_view> container_username =
+          create_options.FindStr(
+              prefs::kCrostiniCreateOptionsContainerUsernameKey)) {
+    options->container_username = *container_username;
   }
-  if (create_options.Find(prefs::kCrostiniCreateOptionsDiskSizeBytesKey)) {
+  if (std::optional<std::string_view> disk_size_bytes = create_options.FindStr(
+          prefs::kCrostiniCreateOptionsDiskSizeBytesKey)) {
     int64_t size;
-    base::StringToInt64(*create_options.FindString(
-                            prefs::kCrostiniCreateOptionsDiskSizeBytesKey),
-                        &size);
+    base::StringToInt64(*disk_size_bytes, &size);
     options->disk_size_bytes = size;
   }
-  if (create_options.Find(prefs::kCrostiniCreateOptionsImageServerUrlKey)) {
-    options->image_server_url = *create_options.FindString(
-        prefs::kCrostiniCreateOptionsImageServerUrlKey);
+  if (std::optional<std::string_view> image_server_url = create_options.FindStr(
+          prefs::kCrostiniCreateOptionsImageServerUrlKey)) {
+    options->image_server_url = *image_server_url;
   }
-  if (create_options.Find(prefs::kCrostiniCreateOptionsImageAliasKey)) {
-    options->image_alias =
-        *create_options.FindString(prefs::kCrostiniCreateOptionsImageAliasKey);
+  if (std::optional<std::string_view> image_alias =
+          create_options.FindStr(prefs::kCrostiniCreateOptionsImageAliasKey)) {
+    options->image_alias = *image_alias;
   }
 
   return *create_options.FindBool(prefs::kCrostiniCreateOptionsUsedKey);

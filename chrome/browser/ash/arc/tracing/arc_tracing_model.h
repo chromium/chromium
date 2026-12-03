@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/values.h"
@@ -73,7 +74,7 @@ class ArcTracingModel {
 
   // Converts sys traces events to the |base::Dictionary| based format used in
   // Chrome.
-  bool ConvertSysTraces(const std::string& sys_traces);
+  bool ConvertSysTraces(std::string_view sys_traces);
 
   // Adds tracing event to the thread model hierarchy.
   bool AddToThread(std::unique_ptr<ArcTracingEvent> event);

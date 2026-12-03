@@ -6,9 +6,11 @@
 
 #include <optional>
 #include <set>
+#include <string_view>
 
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
+#include "base/types/expected_macros.h"
 
 namespace arc {
 
@@ -36,16 +38,14 @@ bool LoadThreads(const base::Value* value,
       return false;
     }
 
-    const std::string* name = it.second.GetDict().FindString(kKeyName);
-    if (!name) {
-      return false;
-    }
+    ASSIGN_OR_RETURN(std::string_view name,
+                     it.second.GetDict().FindStr(kKeyName), false);
     const std::optional<int> pid = it.second.GetDict().FindInt(kKeyPid);
     if (!pid) {
       return false;
     }
 
-    (*out_threads)[tid] = ArcSystemModel::ThreadInfo(pid.value(), *name);
+    (*out_threads)[tid] = ArcSystemModel::ThreadInfo(pid.value(), name);
   }
 
   return true;
@@ -73,7 +73,7 @@ bool CompareByTimestampPred(const T& a, const T& b) {
 
 ArcSystemModel::ThreadInfo::ThreadInfo() = default;
 
-ArcSystemModel::ThreadInfo::ThreadInfo(int pid, const std::string& name)
+ArcSystemModel::ThreadInfo::ThreadInfo(int pid, std::string_view name)
     : pid(pid), name(name) {}
 
 bool ArcSystemModel::ThreadInfo::operator==(const ThreadInfo& other) const {

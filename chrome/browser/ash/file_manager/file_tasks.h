@@ -96,6 +96,7 @@
 #define CHROME_BROWSER_ASH_FILE_MANAGER_FILE_TASKS_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -278,7 +279,7 @@ std::string TaskDescriptorToId(const TaskDescriptor& task_descriptor);
 //
 // See also the comment at the beginning of the file for details for how
 // "task_id" looks like.
-std::optional<TaskDescriptor> ParseTaskID(const std::string& task_id);
+std::optional<TaskDescriptor> ParseTaskID(std::string_view task_id);
 
 // The callback is used for ExecuteFileTask().
 typedef base::OnceCallback<void(

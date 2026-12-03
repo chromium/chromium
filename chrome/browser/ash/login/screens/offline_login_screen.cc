@@ -4,6 +4,10 @@
 
 #include "chrome/browser/ash/login/screens/offline_login_screen.h"
 
+#include <optional>
+#include <string>
+#include <string_view>
+
 #include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/functional/bind.h"
@@ -120,15 +124,15 @@ void OfflineLoginScreen::HideImpl() {
 }
 
 void OfflineLoginScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionCancel) {
     exit_callback_.Run(Result::BACK);
   } else if (action_id == kUserActionEmailSubmitted) {
     CHECK_EQ(args.size(), 2u);
-    HandleEmailSubmitted(args[1].GetString());
+    HandleEmailSubmitted(args[1].GetStr());
   } else if (action_id == kUserActionCompleteAuthentication) {
     CHECK_EQ(args.size(), 3u);
-    HandleCompleteAuth(args[1].GetString(), args[2].GetString());
+    HandleCompleteAuth(args[1].GetStr(), std::string(args[2].GetStr()));
   } else {
     BaseScreen::OnUserAction(args);
   }
@@ -138,7 +142,7 @@ void OfflineLoginScreen::HandleTryLoadOnlineLogin() {
   exit_callback_.Run(Result::RELOAD_ONLINE_LOGIN);
 }
 
-void OfflineLoginScreen::HandleCompleteAuth(const std::string& email,
+void OfflineLoginScreen::HandleCompleteAuth(std::string_view email,
                                             const std::string& password) {
   const std::string sanitized_email = gaia::SanitizeEmail(email);
   user_manager::KnownUser known_user(&local_state_.get());
@@ -177,7 +181,7 @@ void OfflineLoginScreen::HandleCompleteAuth(const std::string& email,
   }
 }
 
-void OfflineLoginScreen::HandleEmailSubmitted(const std::string& email) {
+void OfflineLoginScreen::HandleEmailSubmitted(std::string_view email) {
   if (!view_) {
     return;
   }

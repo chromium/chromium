@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/i18n/language_tag.h"
@@ -109,7 +110,7 @@ class GuestOsRegistryService : public KeyedService {
     std::string Exec() const;
     std::string ExecutableFileName() const;
     std::set<std::string> Extensions() const;
-    std::set<std::string> MimeTypes() const;
+    base::flat_set<std::string> MimeTypes() const;
     // Returns the localized keywords based on the process-wide locale at the
     // time of construction.
     std::set<std::string> Keywords() const;

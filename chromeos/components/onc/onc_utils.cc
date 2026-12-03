@@ -5,6 +5,7 @@
 #include "chromeos/components/onc/onc_utils.h"
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/base64.h"
@@ -945,7 +946,7 @@ std::string DecodePEM(const std::string& pem_encoded) {
   return decoded;
 }
 
-bool ParseAndValidateOncForImport(const std::string& onc_blob,
+bool ParseAndValidateOncForImport(std::string_view onc_blob,
                                   ::onc::ONCSource onc_source,
                                   base::ListValue* network_configs,
                                   base::DictValue* global_network_config,

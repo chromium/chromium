@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -300,7 +301,7 @@ void ExtensionKeyPermissionsService::KeyEntriesFromState(
   for (const auto& entry : state) {
     std::string spki_b64;
     if (entry.is_string()) {
-      spki_b64 = entry.GetString();
+      spki_b64 = entry.GetStr();
       // This handles the case that the store contained a plain list of base64
       // and DER-encoded SPKIs from an older version of ChromeOS.
       KeyEntry new_entry(spki_b64);
@@ -308,10 +309,7 @@ void ExtensionKeyPermissionsService::KeyEntriesFromState(
       state_store_entries_.push_back(new_entry);
     } else if (entry.is_dict()) {
       const base::DictValue& dict_entry = entry.GetDict();
-      const std::string* spki_b64_str = dict_entry.FindString(kStateStoreSPKI);
-      if (spki_b64_str) {
-        spki_b64 = *spki_b64_str;
-      }
+      spki_b64 = dict_entry.FindStr(kStateStoreSPKI).value_or("");
       KeyEntry new_entry(spki_b64);
       new_entry.sign_once = dict_entry.FindBool(kStateStoreSignOnce)
                                 .value_or(new_entry.sign_once);

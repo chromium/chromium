@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <string_view>
 
 #include "base/notimplemented.h"
 #include "chrome/browser/ash/arc/input_overlay/util.h"
@@ -37,7 +38,7 @@ std::unique_ptr<InputElement> InputElement::CreateActionTapKeyElement(
 
 // static
 std::unique_ptr<InputElement> InputElement::CreateActionTapMouseElement(
-    const std::string& mouse_action) {
+    std::string_view mouse_action) {
   auto element = std::make_unique<InputElement>();
   element->input_sources_ = InputSource::IS_MOUSE;
   element->mouse_lock_required_ = true;
@@ -68,7 +69,7 @@ std::unique_ptr<InputElement> InputElement::CreateActionMoveKeyElement(
 
 // static
 std::unique_ptr<InputElement> InputElement::CreateActionMoveMouseElement(
-    const std::string& mouse_action) {
+    std::string_view mouse_action) {
   auto element = std::make_unique<InputElement>();
   element->input_sources_ = InputSource::IS_MOUSE;
   element->mouse_lock_required_ = true;

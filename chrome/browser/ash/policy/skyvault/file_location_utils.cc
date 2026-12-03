@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/policy/skyvault/file_location_utils.h"
 
+#include <string_view>
+
 #include "chrome/browser/ash/drive/drive_integration_service.h"
 #include "chrome/browser/ash/drive/drive_integration_service_factory.h"
 #include "chrome/browser/ash/file_manager/path_util.h"
@@ -40,7 +42,7 @@ base::FilePath GetODFSVirtualPath() {
 
 // The location string may have Google Drive or Microsoft Drive placeholders,
 // but only in the beginning, so checking that if found - at start.
-bool IsValidLocationString(const std::string& str) {
+bool IsValidLocationString(std::string_view str) {
   const size_t google_drive_position = str.find(kGoogleDrivePolicyVariableName);
   if (google_drive_position != std::string::npos &&
       google_drive_position != 0) {

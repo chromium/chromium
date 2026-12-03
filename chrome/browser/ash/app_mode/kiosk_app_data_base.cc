@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -20,6 +21,7 @@
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/threading/scoped_blocking_call.h"
+#include "base/types/expected_macros.h"
 #include "chrome/browser/ash/app_mode/kiosk_app_icon_loader.h"
 #include "components/account_id/account_id.h"
 #include "components/prefs/pref_service.h"
@@ -113,18 +115,15 @@ bool KioskAppDataBase::LoadFromDictionary(const base::DictValue& dict) {
   const std::string icon_path_key = app_key + '.' + kKeyIcon;
 
   // If there is no title stored, do not stop, sometimes only icon is cached.
-  const std::string* maybe_name = dict.FindStringByDottedPath(name_key);
-  if (maybe_name) {
+  if (std::optional<std::string_view> maybe_name =
+          dict.FindStrByDottedPath(name_key)) {
     name_ = *maybe_name;
   }
 
-  const std::string* icon_path_string =
-      dict.FindStringByDottedPath(icon_path_key);
-  if (!icon_path_string) {
-    return false;
-  }
+  ASSIGN_OR_RETURN(std::string_view icon_path_string,
+                   dict.FindStrByDottedPath(icon_path_key), false);
 
-  icon_path_ = base::FilePath(*icon_path_string);
+  icon_path_ = base::FilePath(icon_path_string);
 
   return true;
 }

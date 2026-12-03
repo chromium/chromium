@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/net/system_proxy_manager.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 
 #include "ash/constants/ash_pref_names.h"
@@ -384,7 +385,7 @@ void SystemProxyManager::SendKerberosAuthenticationDetails() {
         primary_profile_->GetPrefs()
             ->GetValue(ash::prefs::kKerberosActivePrincipalName)
             // TODO (https://crbug.com/40231941) Maybe call GetString directly.
-            .GetString());
+            .GetStr());
   }
   SystemProxyClient::Get()->SetAuthenticationDetails(
       request, base::BindOnce(&SystemProxyManager::OnSetAuthenticationDetails,

@@ -6,6 +6,8 @@
 
 #include <stddef.h>
 
+#include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/files/file_util.h"
@@ -19,6 +21,7 @@
 #include "base/scoped_multi_source_observation.h"
 #include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "base/version.h"
 #include "chrome/browser/ash/extensions/external_cache_delegate.h"
@@ -245,9 +248,8 @@ void ExternalCacheImpl::OnDamagedFileDetected(const base::FilePath& path) {
                    << value.type();
     }
 
-    const std::string* external_crx = value.GetDict().FindString(
-        extensions::ExternalProviderImpl::kExternalCrx);
-    if (external_crx && *external_crx == path.value()) {
+    if (value.GetDict().FindStr(
+            extensions::ExternalProviderImpl::kExternalCrx) == path.value()) {
       extensions::ExtensionId id = key;
       LOG(ERROR) << "ExternalCacheImpl extension at " << path.value()
                  << " failed to install, deleting it.";
@@ -371,11 +373,10 @@ bool ExternalCacheImpl::GetExtensionExistingVersion(
   if (!extension_dictionary) {
     return false;
   }
-  const std::string* val = extension_dictionary->FindString(
-      extensions::ExternalProviderImpl::kExternalVersion);
-  if (!val)
-    return false;
-  *version = *val;
+  ASSIGN_OR_RETURN(*version,
+                   extension_dictionary->FindStr(
+                       extensions::ExternalProviderImpl::kExternalVersion),
+                   false);
   return true;
 }
 

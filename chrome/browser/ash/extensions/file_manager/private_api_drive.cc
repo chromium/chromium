@@ -809,8 +809,7 @@ void FileManagerPrivateSearchDriveMetadataFunction::OnSearchDriveFs(
 
     base::DictValue dict;
     std::string highlight;
-    std::string* value = entry.FindString("fileFullPath");
-    if (value) {
+    if (std::optional<std::string_view> value = entry.FindStr("fileFullPath")) {
       highlight = *value;
       base::FilePath path(highlight);
       if (!drive::internal::FindAndHighlight(path.BaseName().value(), queries,

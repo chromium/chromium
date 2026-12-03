@@ -4,7 +4,12 @@
 
 #include "chrome/browser/ash/printing/enterprise/print_servers_provider.h"
 
+#include <functional>
 #include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "ash/constants/ash_pref_names.h"
@@ -14,6 +19,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
+#include "base/strings/strcat.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/threading/scoped_blocking_call.h"
@@ -65,7 +71,7 @@ TaskResults ParseData(int task_id, std::unique_ptr<std::string> data) {
     return task_data;
   }
 
-  std::set<std::string> print_server_ids;
+  std::set<std::string, std::less<>> print_server_ids;
   std::set<GURL> print_server_urls;
   task_data.servers.reserve(json_blob.GetList().size());
   for (const base::Value& val : json_blob.GetList()) {
@@ -75,9 +81,9 @@ TaskResults ParseData(int task_id, std::unique_ptr<std::string> data) {
                    << "Not a dictionary.";
       continue;
     }
-    const std::string* id = val_dict->FindString("id");
-    const std::string* url = val_dict->FindString("url");
-    const std::string* name = val_dict->FindString("display_name");
+    std::optional<std::string_view> id = val_dict->FindStr("id");
+    std::optional<std::string_view> url = val_dict->FindStr("url");
+    std::optional<std::string_view> name = val_dict->FindStr("display_name");
     if (!id || !url || !name) {
       LOG(WARNING) << "Entry in print servers policy skipped. The following "
                    << "fields are required: id, url, display_name.";
@@ -103,10 +109,11 @@ TaskResults ParseData(int task_id, std::unique_ptr<std::string> data) {
     // address" below).
     bool replaced_ipp_schema = false;
     if (gurl.SchemeIs("ipp")) {
-      gurl = GURL("http" + url->substr(url->find_first_of(':')));
+      gurl = GURL(base::StrCat({"http", url->substr(url->find_first_of(':'))}));
       replaced_ipp_schema = true;
     } else if (gurl.SchemeIs("ipps")) {
-      gurl = GURL("https" + url->substr(url->find_first_of(':')));
+      gurl =
+          GURL(base::StrCat({"https", url->substr(url->find_first_of(':'))}));
     }
     // Validation of the URL address.
     if (!gurl.is_valid()) {
@@ -132,9 +139,9 @@ TaskResults ParseData(int task_id, std::unique_ptr<std::string> data) {
       continue;
     }
     // Update the set of IDs and the set of URLs and add a new print server.
-    print_server_ids.insert(*id);
+    print_server_ids.emplace(*id);
     print_server_urls.insert(gurl);
-    task_data.servers.emplace_back(*id, gurl, *name);
+    task_data.servers.emplace_back(std::string(*id), gurl, std::string(*name));
   }
 
   return task_data;
@@ -253,7 +260,7 @@ class PrintServersProviderImpl : public PrintServersProvider {
       allowlist_ = std::set<std::string>();
       for (const base::Value& value : pref->GetValue()->GetList()) {
         if (value.is_string()) {
-          allowlist_.value().insert(value.GetString());
+          allowlist_.value().emplace(value.GetStr());
         }
       }
     }

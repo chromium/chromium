@@ -8,7 +8,9 @@
 #include <stddef.h>
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_paths.h"
@@ -493,8 +495,8 @@ void UserImageManagerImpl::Job::SaveImageAndUpdateLocalState(
   // Because the user ID (i.e. email address) contains '.', the code here
   // cannot use the dots notation (path expantion) hence is verbose.
   if (const base::DictValue* image_properties = parent_->GetImageProperties()) {
-    const std::string* value = image_properties->FindString(kImagePathNodeName);
-    if (value) {
+    if (std::optional<std::string_view> value =
+            image_properties->FindStr(kImagePathNodeName)) {
       old_image_path = base::FilePath::FromUTF8Unsafe(*value);
     }
   }
@@ -587,11 +589,9 @@ void UserImageManagerImpl::LoadUserImage() {
     NOTREACHED();
   }
 
-  const std::string* image_url_string =
-      image_properties->FindString(kImageURLNodeName);
-  GURL image_url(image_url_string ? *image_url_string : std::string());
-  const std::string* image_path =
-      image_properties->FindString(kImagePathNodeName);
+  GURL image_url(image_properties->FindStr(kImageURLNodeName).value_or(""));
+  std::optional<std::string_view> image_path =
+      image_properties->FindStr(kImagePathNodeName);
 
   user_manager::User* user = GetUserAndModify();
   user->SetImageURL(image_url);
@@ -976,8 +976,8 @@ void UserImageManagerImpl::DeleteUserImageAndLocalStateEntry(
     return;
   }
 
-  const std::string* image_path =
-      image_properties->FindString(kImagePathNodeName);
+  std::optional<std::string_view> image_path =
+      image_properties->FindStr(kImagePathNodeName);
   if (image_path && !image_path->empty()) {
     background_task_runner_->PostTask(
         FROM_HERE, base::GetDeleteFileCallback(base::FilePath(*image_path)));

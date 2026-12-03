@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/guest_os/guest_os_shelf_utils.h"
 
 #include <optional>
+#include <string>
 #include <string_view>
 
 #include "base/containers/fixed_flat_map.h"
@@ -59,11 +60,11 @@ std::optional<std::string_view> GetAppNameForWMClass(std::string_view wmclass) {
   return it->second;
 }
 
-bool MatchingString(const std::string& search_string,
-                    const std::string& value_string,
+bool MatchingString(std::string_view search_string,
+                    std::string_view value_string,
                     bool ignore_space) {
-  std::string search = search_string;
-  std::string value = value_string;
+  std::string search(search_string);
+  std::string value(value_string);
   if (ignore_space) {
     base::RemoveChars(search, " ", &search);
     base::RemoveChars(value, " ", &value);
@@ -108,15 +109,14 @@ FindAppIdResult FindAppId(const base::DictValue& prefs,
     if (!value)
       continue;
     if (value->is_string()) {
-      if (!MatchingString(std::string(search_value), value->GetString(),
-                          ignore_space)) {
+      if (!MatchingString(search_value, value->GetStr(), ignore_space)) {
         continue;
       }
     } else if (value->is_dict()) {
       // Look at the unlocalized name to see if that matches.
-      const std::string* str_value = value->GetDict().FindString("");
-      if (!str_value || !MatchingString(std::string(search_value), *str_value,
-                                        ignore_space)) {
+      std::optional<std::string_view> str_value = value->GetDict().FindStr("");
+      if (!str_value ||
+          !MatchingString(search_value, *str_value, ignore_space)) {
         continue;
       }
     } else {

@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/login/screens/hardware_data_collection_screen.h"
 
 #include <string>
+#include <string_view>
 
 #include "ash/constants/ash_switches.h"
 #include "base/check.h"
@@ -109,7 +110,7 @@ void HWDataCollectionScreen::HideImpl() {
 }
 
 void HWDataCollectionScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionAcceptButtonClicked) {
     CHECK(context()->onboarding_user);
     Profile* profile = Profile::FromBrowserContext(

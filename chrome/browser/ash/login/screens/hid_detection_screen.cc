@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/hid_detection_screen.h"
 
+#include <string_view>
+
 #include "ash/constants/ash_switches.h"
 #include "base/check_deref.h"
 #include "base/command_line.h"
@@ -191,7 +193,7 @@ void HIDDetectionScreen::ShowImpl() {
 void HIDDetectionScreen::HideImpl() {}
 
 void HIDDetectionScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionContinue) {
     OnContinueButtonClicked();
     return;

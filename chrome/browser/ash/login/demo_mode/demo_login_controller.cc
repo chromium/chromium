@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_features.h"
@@ -195,7 +196,7 @@ std::string GenerateFakePassword() {
   return base::Uuid::GenerateRandomV4().AsLowercaseString();
 }
 
-void LoginDemoAccount(const std::string& email,
+void LoginDemoAccount(std::string_view email,
                       const GaiaId& gaia_id,
                       const std::string& auth_code,
                       const std::string& sign_in_scoped_device_id) {
@@ -268,12 +269,11 @@ void LogServerResponseError(const std::string& error_response, bool is_setup) {
                                      response_name);
     return;
   }
-  const std::optional<int> code = error->FindIntByDottedPath(kErrorCodePath);
-  const auto* msg = error->FindStringByDottedPath(kErrorMessagePath);
-  const auto* status = error->FindStringByDottedPath(kErrorStatusPath);
   LOG(ERROR) << base::StringPrintf(
       "%s error code: %d; message: %s; status: %s.", response_name,
-      code ? *code : -1, msg ? *msg : "", status ? *status : "");
+      error->FindIntByDottedPath(kErrorCodePath).value_or(-1),
+      error->FindStrByDottedPath(kErrorMessagePath).value_or(""),
+      error->FindStrByDottedPath(kErrorStatusPath).value_or(""));
 }
 
 DemoLoginController::ResultCode GetDemoAccountRequestResult(
@@ -453,12 +453,12 @@ void DemoLoginController::SendSetupDemoAccountRequest() {
     return;
   }
   // DM Token is empty.
-  if (device_identifier->FindString(kDMToken)->empty()) {
+  if (device_identifier->FindStr(kDMToken)->empty()) {
     OnSetupDemoAccountError(ResultCode::kEmptyDMToken);
     return;
   }
   // Client ID is empty.
-  if (device_identifier->FindString(kClientID)->empty()) {
+  if (device_identifier->FindStr(kClientID)->empty()) {
     OnSetupDemoAccountError(ResultCode::kEmptyClientID);
     return;
   }
@@ -525,9 +525,12 @@ void DemoLoginController::HandleSetupDemoAcountResponse(
     return;
   }
 
-  const auto* email = response_json->FindString(kDemoAccountEmail);
-  const auto* gaia_id = response_json->FindString(kDemoAccountGaiaId);
-  const auto* auth_code = response_json->FindString(kDemoAccountAuthCode);
+  std::optional<std::string_view> email =
+      response_json->FindStr(kDemoAccountEmail);
+  std::optional<std::string_view> gaia_id =
+      response_json->FindStr(kDemoAccountGaiaId);
+  std::optional<std::string_view> auth_code =
+      response_json->FindStr(kDemoAccountAuthCode);
   if (!email || !gaia_id || !auth_code) {
     OnSetupDemoAccountError(ResultCode::kInvalidCreds);
     return;
@@ -557,8 +560,8 @@ void DemoLoginController::HandleSetupDemoAcountResponse(
                           sign_in_scoped_device_id);
   // TODO(crbug.com/383198613): Wait device local account policy loaded since we
   // applied that policy to demo account.
-  LoginDemoAccount(*email, GaiaId(*gaia_id), *auth_code,
-                   sign_in_scoped_device_id);
+  LoginDemoAccount(*email, GaiaId(std::string(*gaia_id)),
+                   std::string(*auth_code), sign_in_scoped_device_id);
 }
 
 void DemoLoginController::OnSetupDemoAccountError(
@@ -636,14 +639,14 @@ void DemoLoginController::MaybeCleanupPreviousDemoAccount() {
     return;
   }
   // DM Token is empty.
-  if (device_identifier->FindString(kDMToken)->empty()) {
+  if (device_identifier->FindStr(kDMToken)->empty()) {
     OnCleanUpDemoAccountError(ResultCode::kEmptyDMToken);
     // Try requesting for a new demo account regardless of the cleanup result.
     SendSetupDemoAccountRequest();
     return;
   }
   // Client ID is empty.
-  if (device_identifier->FindString(kClientID)->empty()) {
+  if (device_identifier->FindStr(kClientID)->empty()) {
     OnCleanUpDemoAccountError(ResultCode::kEmptyClientID);
     // Try requesting for a new demo account regardless of the cleanup result.
     SendSetupDemoAccountRequest();

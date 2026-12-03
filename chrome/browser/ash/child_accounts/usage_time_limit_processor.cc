@@ -8,6 +8,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check_deref.h"
@@ -16,6 +17,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/ash/child_accounts/time_limit_override.h"
@@ -1076,16 +1078,16 @@ base::TimeDelta DictToTimeDelta(const base::DictValue& policy_time) {
 }
 
 // Transforms weekday strings into the Weekday enum.
-Weekday GetWeekday(std::string weekday) {
-  std::ranges::transform(weekday, weekday.begin(), ::tolower);
-  for (int i = 0; i < static_cast<int>(Weekday::kCount); i++) {
-    if (weekday == kTimeLimitWeekdays[i]) {
-      return static_cast<Weekday>(i);
-    }
+Weekday GetWeekday(std::string_view weekday) {
+  const auto it =
+      std::ranges::find_if(kTimeLimitWeekdays, [&](std::string_view name) {
+        return base::EqualsCaseInsensitiveASCII(weekday, name);
+      });
+  if (it == kTimeLimitWeekdays.end()) {
+    LOG(ERROR) << "Unexpected weekday " << weekday;
+    return Weekday::kSunday;
   }
-
-  LOG(ERROR) << "Unexpected weekday " << weekday;
-  return Weekday::kSunday;
+  return static_cast<Weekday>(it - kTimeLimitWeekdays.begin());
 }
 
 }  // namespace
@@ -1113,14 +1115,14 @@ TimeWindowLimit::TimeWindowLimit(const base::Value& window_limit_val) {
   for (const base::Value& entry_val :
        CHECK_DEREF(window_limit_dict.FindList(kWindowLimitEntries))) {
     const base::DictValue& entry_dict = entry_val.GetDict();
-    const std::string* effective_day =
-        entry_dict.FindString(kWindowLimitEntryEffectiveDay);
+    std::optional<std::string_view> effective_day =
+        entry_dict.FindStr(kWindowLimitEntryEffectiveDay);
     const base::DictValue* starts_at =
         entry_dict.FindDict(kWindowLimitEntryStartsAt);
     const base::DictValue* ends_at =
         entry_dict.FindDict(kWindowLimitEntryEndsAt);
-    const std::string* last_updated_value =
-        entry_dict.FindString(kTimeLimitLastUpdatedAt);
+    std::optional<std::string_view> last_updated_value =
+        entry_dict.FindStr(kTimeLimitLastUpdatedAt);
 
     if (!effective_day || !starts_at || !ends_at || !last_updated_value) {
       // Missing information, so this entry will be ignored.
@@ -1174,8 +1176,8 @@ TimeUsageLimit::TimeUsageLimit(const base::DictValue& usage_limit_dict)
 
     const std::optional<int> usage_quota =
         entry_dict->FindInt(kUsageLimitUsageQuota);
-    const std::string* last_updated_value =
-        entry_dict->FindString(kTimeLimitLastUpdatedAt);
+    std::optional<std::string_view> last_updated_value =
+        entry_dict->FindStr(kTimeLimitLastUpdatedAt);
 
     int64_t last_updated;
     if (!base::StringToInt64(CHECK_DEREF(last_updated_value), &last_updated)) {

@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ash/input_method/japanese_settings.h"
 
+#include <optional>
+#include <string_view>
+
 #include "base/containers/fixed_flat_map.h"
 #include "base/metrics/histogram_functions.h"
 #include "chrome/browser/ash/input_method/input_method_settings_consts.h"
@@ -199,40 +202,38 @@ JapaneseSettingsPtr MakeDefaultJapaneseSettings() {
 
 JapaneseSettingsPtr ToMojomInputMethodSettings(const base::DictValue& prefs) {
   JapaneseSettingsPtr response = MakeDefaultJapaneseSettings();
-  if (const std::string* val = prefs.FindString(kJpPrefInputMode);
-      val != nullptr) {
+  if (std::optional<std::string_view> val = prefs.FindStr(kJpPrefInputMode)) {
     if (auto it = kInputModes.find(*val); it != kInputModes.end()) {
       response->input_mode = it->second;
     } else {
       LOG(ERROR) << "Value not found for " << *val;
     }
   }
-  if (const std::string* val = prefs.FindString(kJpPrefPunctuationStyle);
-      val != nullptr) {
+  if (std::optional<std::string_view> val =
+          prefs.FindStr(kJpPrefPunctuationStyle)) {
     if (auto it = kPunctuations.find(*val); it != kPunctuations.end()) {
       response->punctuation_style = it->second;
     } else {
       LOG(ERROR) << "Value not found for " << *val;
     }
   }
-  if (const std::string* val = prefs.FindString(kJpPrefSymbolStyle);
-      val != nullptr) {
+  if (std::optional<std::string_view> val = prefs.FindStr(kJpPrefSymbolStyle)) {
     if (auto it = kSymbols.find(*val); it != kSymbols.end()) {
       response->symbol_style = it->second;
     } else {
       LOG(ERROR) << "Value not found for " << *val;
     }
   }
-  if (const std::string* val = prefs.FindString(kJpPrefSpaceInputStyle);
-      val != nullptr) {
+  if (std::optional<std::string_view> val =
+          prefs.FindStr(kJpPrefSpaceInputStyle)) {
     if (auto it = kSpaceInputStyles.find(*val); it != kSpaceInputStyles.end()) {
       response->space_input_style = it->second;
     } else {
       LOG(ERROR) << "Value not found for " << *val;
     }
   }
-  if (const std::string* val = prefs.FindString(kJpPrefSelectionShortcut);
-      val != nullptr) {
+  if (std::optional<std::string_view> val =
+          prefs.FindStr(kJpPrefSelectionShortcut)) {
     if (auto it = kSelectionShortcuts.find(*val);
         it != kSelectionShortcuts.end()) {
       response->selection_shortcut = it->second;
@@ -240,16 +241,15 @@ JapaneseSettingsPtr ToMojomInputMethodSettings(const base::DictValue& prefs) {
       LOG(ERROR) << "Value not found for " << *val;
     }
   }
-  if (const std::string* val = prefs.FindString(kJpPrefKeymapStyle);
-      val != nullptr) {
+  if (std::optional<std::string_view> val = prefs.FindStr(kJpPrefKeymapStyle)) {
     if (auto it = kKeymapStyles.find(*val); it != kKeymapStyles.end()) {
       response->keymap_style = it->second;
     } else {
       LOG(ERROR) << "Value not found for " << *val;
     }
   }
-  if (const std::string* val = prefs.FindString(kJpPrefShiftKeyModeStyle);
-      val != nullptr) {
+  if (std::optional<std::string_view> val =
+          prefs.FindStr(kJpPrefShiftKeyModeStyle)) {
     if (auto it = kShiftKeyModeStyle.find(*val);
         it != kShiftKeyModeStyle.end()) {
       response->shift_key_mode_style = it->second;

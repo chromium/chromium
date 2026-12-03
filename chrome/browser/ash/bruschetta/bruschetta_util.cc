@@ -4,6 +4,10 @@
 
 #include "chrome/browser/ash/bruschetta/bruschetta_util.h"
 
+#include <optional>
+#include <string>
+#include <string_view>
+
 #include "ash/strings/grit/ash_strings.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/ash/bruschetta/bruschetta_pref_names.h"
@@ -21,7 +25,7 @@ namespace bruschetta {
 namespace {
 std::optional<const base::DictValue*> GetConfigWithEnabledLevel(
     const Profile* profile,
-    const std::string& config_id,
+    std::string_view config_id,
     prefs::PolicyEnabledState enabled_level) {
   // If virtual machines are disabled, we should treat every policy as
   // BLOCKED. If the caller is looking for an enabled level of RUN_ALLOWED
@@ -169,9 +173,8 @@ std::optional<const base::DictValue*> GetConfigForGuest(
     return std::nullopt;
   }
 
-  const auto& config_id = config_id_val->GetString();
-
-  return GetConfigWithEnabledLevel(profile, config_id, enabled_level);
+  return GetConfigWithEnabledLevel(profile, config_id_val->GetStr(),
+                                   enabled_level);
 }
 
 std::u16string GetOverallVmName(Profile* profile) {
@@ -185,9 +188,8 @@ std::u16string GetOverallVmName(Profile* profile) {
   // First see if the name is explicitly set in policy.
   const auto& installer_config =
       profile->GetPrefs()->GetDict(prefs::kBruschettaInstallerConfiguration);
-  const auto* display_name =
-      installer_config.FindString(prefs::kPolicyDisplayNameKey);
-  if (display_name) {
+  if (std::optional<std::string_view> display_name =
+          installer_config.FindStr(prefs::kPolicyDisplayNameKey)) {
     return base::UTF8ToUTF16(*display_name);
   }
 
@@ -197,8 +199,8 @@ std::u16string GetOverallVmName(Profile* profile) {
   if (!configs.empty()) {
     SortInstallableConfigs(&configs);
     const base::DictValue& first_vm = configs[0].second;
-    const auto* name = first_vm.FindString(prefs::kPolicyNameKey);
-    if (name) {
+    if (std::optional<std::string_view> name =
+            first_vm.FindStr(prefs::kPolicyNameKey)) {
       return base::UTF8ToUTF16(*name);
     }
     // Config exists but no name, use the key as its name.
@@ -211,22 +213,19 @@ GURL GetLearnMoreUrl(Profile* profile) {
   // First see if the name is explicitly set in policy.
   const auto& installer_config =
       profile->GetPrefs()->GetDict(prefs::kBruschettaInstallerConfiguration);
-  const auto* url = installer_config.FindString(prefs::kPolicyLearnMoreUrlKey);
-  if (url) {
-    return GURL(*url);
-  }
-  return GURL();
+  return GURL(
+      installer_config.FindStr(prefs::kPolicyLearnMoreUrlKey).value_or(""));
 }
 
 std::string GetDisplayName(Profile* profile, guest_os::GuestId guest) {
   auto config =
       GetConfigForGuest(profile, guest, prefs::PolicyEnabledState::BLOCKED);
-  const std::string* name = nullptr;
+  std::optional<std::string_view> name;
   if (config.has_value()) {
-    name = config.value()->FindString(prefs::kPolicyNameKey);
+    name = config.value()->FindStr(prefs::kPolicyNameKey);
   }
   if (name) {
-    return *name;
+    return std::string(*name);
   }
   // If the config doesn't exist, the terminal will default to
   // <vm_name>:<container_name>, but container_name isn't meaningful for us

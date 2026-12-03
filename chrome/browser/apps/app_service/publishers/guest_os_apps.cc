@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/check_is_test.h"
+#include "base/containers/flat_set.h"
 #include "base/strings/string_util.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_base.h"
@@ -211,7 +212,7 @@ AppPtr GuestOSApps::CreateApp(
 apps::IntentFilters CreateIntentFilterForAppService(
     const guest_os::GuestOsMimeTypesService* mime_types_service,
     const guest_os::GuestOsRegistryService::Registration& registration) {
-  const std::set<std::string> mime_types_set = registration.MimeTypes();
+  const base::flat_set<std::string> mime_types_set = registration.MimeTypes();
   if (mime_types_set.empty()) {
     return {};
   }

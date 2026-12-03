@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
@@ -76,7 +77,7 @@ void CryptohomeRecoverySetupScreen::ShowImpl() {
 void CryptohomeRecoverySetupScreen::HideImpl() {}
 
 void CryptohomeRecoverySetupScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionSkip) {
     exit_callback_.Run(Result::SKIPPED);
     return;

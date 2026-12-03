@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/os_trial_screen.h"
 
+#include <string_view>
+
 #include "chrome/browser/ui/webui/ash/login/os_trial_screen_handler.h"
 
 namespace ash {
@@ -44,7 +46,7 @@ void OsTrialScreen::ShowImpl() {
 void OsTrialScreen::HideImpl() {}
 
 void OsTrialScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionTryNextClicked) {
     exit_callback_.Run(Result::kNextTry);
   } else if (action_id == kUserActionInstallNextClicked) {

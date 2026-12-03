@@ -36,7 +36,7 @@ class EnrollmentRequisitionManager {
   // Gets/Sets the device requisition.
   static std::string GetDeviceRequisition(const PrefService& local_state);
   static void SetDeviceRequisition(PrefService& local_state,
-                                   const std::string& requisition);
+                                   std::string requisition);
   static bool IsRemoraRequisition(const PrefService& local_state);
   static bool IsSharkRequisition(const PrefService& local_State);
 

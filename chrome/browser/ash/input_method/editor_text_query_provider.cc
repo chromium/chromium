@@ -5,6 +5,8 @@
 #include "chrome/browser/ash/input_method/editor_text_query_provider.h"
 
 #include <optional>
+#include <string>
+#include <string_view>
 
 #include "base/metrics/field_trial_params.h"
 #include "base/notreached.h"
@@ -93,10 +95,11 @@ std::vector<orca::mojom::TextQueryResultPtr> ParseSuccessResponse(
   if (auto* output_data_list = response.FindList("outputData")) {
     int result_id = 0;
     for (const auto& data : *output_data_list) {
-      if (const auto* text = data.GetDict().FindString("text")) {
+      if (std::optional<std::string_view> text =
+              data.GetDict().FindStr("text")) {
         results.push_back(orca::mojom::TextQueryResult::New(
             base::StrCat({request_id, ":", base::NumberToString(result_id)}),
-            *text));
+            std::string(*text)));
         ++result_id;
       }
     }

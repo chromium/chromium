@@ -4,7 +4,9 @@
 
 #include "chrome/browser/ash/login/screens/osauth/password_selection_screen.h"
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_features.h"
@@ -123,7 +125,7 @@ void PasswordSelectionScreen::HideImpl() {
 }
 
 void PasswordSelectionScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionBack) {
     exit_callback_.Run(Result::BACK);
     return;

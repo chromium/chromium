@@ -10,7 +10,9 @@
 #include <algorithm>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/callback_list.h"
@@ -423,10 +425,10 @@ void CloudExternalDataManagerBase::SetPolicyStore(
 // Extract a url and hash from |value_dict|, and put them into |metadata|.
 void AddMetadataFromValue(CloudExternalDataManagerBase::Metadata* metadata,
                           const std::string& policy_name,
-                          const std::string& field_name,
+                          std::string_view field_name,
                           const base::DictValue& value_dict) {
-  const std::string* url = value_dict.FindString(kUrlKey);
-  const std::string* hex_hash = value_dict.FindString(kHashKey);
+  std::optional<std::string_view> url = value_dict.FindStr(kUrlKey);
+  std::optional<std::string_view> hex_hash = value_dict.FindStr(kHashKey);
   std::string hash;
   if (url && hex_hash && !url->empty() && !hex_hash->empty() &&
       base::HexStringToString(*hex_hash, &hash)) {
@@ -463,7 +465,7 @@ void CloudExternalDataManagerBase::OnPolicyStoreLoaded() {
         if (app.is_dict()) {
           const base::DictValue& dict = app.GetDict();
           const base::DictValue* const icon = dict.FindDict(kCustomIconKey);
-          const std::string* const url = dict.FindString(kUrlKey);
+          std::optional<std::string_view> url = dict.FindStr(kUrlKey);
           if (icon && url) {
             AddMetadataFromValue(metadata.get(), it.first, *url, *icon);
           }

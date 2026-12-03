@@ -29,17 +29,10 @@ class PrefRegistrySyncable;
 class ArcDefaultAppList : public arc::ArcSessionManagerObserver {
  public:
   struct AppInfo {
-    AppInfo(const std::string& name,
-                   const std::string& package_name,
-                   const std::string& activity,
-                   bool oem,
-                   const base::FilePath app_path);
-    ~AppInfo();
-
     std::string name;
     std::string package_name;
     std::string activity;
-    bool oem;
+    bool oem = false;
     base::FilePath app_path;  // App folder that contains pre-installed icons.
   };
 

@@ -5,6 +5,8 @@
 #include "chrome/browser/ash/login/oobe_quick_start/connectivity/advertising_id.h"
 
 #include <algorithm>
+#include <optional>
+#include <string_view>
 
 #include "base/base64url.h"
 #include "base/containers/span.h"
@@ -16,7 +18,7 @@ namespace ash::quick_start {
 
 // static
 std::optional<AdvertisingId> AdvertisingId::ParseFromBase64(
-    const std::string& encoded_advertising_id) {
+    std::string_view encoded_advertising_id) {
   std::string decoded_output;
 
   if (!base::Base64UrlDecode(encoded_advertising_id,

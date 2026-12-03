@@ -73,8 +73,7 @@ void OnTaskExtensionsManagerImpl::ReEnableExtensions() {
   const base::ListValue& disabled_extension_ids =
       profile_->GetPrefs()->GetList(kDisabledOnTaskExtensions);
   for (const auto& disabled_extension_id : disabled_extension_ids) {
-    const ExtensionId& extension_id =
-        static_cast<ExtensionId>(disabled_extension_id.GetString());
+    const ExtensionId extension_id(disabled_extension_id.GetStr());
     const Extension* const extension =
         extension_registry->disabled_extensions().GetByID(extension_id);
     if (extension && CanEnableExtension(extension)) {

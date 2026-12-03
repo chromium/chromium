@@ -121,7 +121,7 @@ std::string GetSwitchString(const std::string& flag_name) {
   return cmd_line.argv()[1];
 }
 
-bool IsWebstoreUpdateUrl(const std::string* url) {
+bool IsWebstoreUpdateUrl(std::optional<std::string_view> url) {
   return url && extension_urls::IsWebstoreUpdateUrl(GURL(*url));
 }
 
@@ -375,20 +375,21 @@ KioskAppInstallParams KioskChromeAppManager::CreatePrimaryAppInstallData(
 
   const std::optional<bool> is_store_app_maybe =
       extension->FindBool(extensions::ExternalProviderImpl::kIsFromWebstore);
-  const std::string* external_update_url_value = extension->FindString(
-      extensions::ExternalProviderImpl::kExternalUpdateUrl);
+  std::optional<std::string_view> external_update_url_value =
+      extension->FindStr(extensions::ExternalProviderImpl::kExternalUpdateUrl);
   bool is_store_app_bool = is_store_app_maybe.value_or(false) ||
                            IsWebstoreUpdateUrl(external_update_url_value);
 
-  const std::string* crx_file_location =
-      extension->FindString(extensions::ExternalProviderImpl::kExternalCrx);
+  std::optional<std::string_view> crx_file_location =
+      extension->FindStr(extensions::ExternalProviderImpl::kExternalCrx);
   CHECK(crx_file_location, base::NotFatalUntil::M160);
 
-  const std::string* external_version =
-      extension->FindString(extensions::ExternalProviderImpl::kExternalVersion);
+  std::optional<std::string_view> external_version =
+      extension->FindStr(extensions::ExternalProviderImpl::kExternalVersion);
   CHECK(external_version, base::NotFatalUntil::M160);
 
-  return KioskAppInstallParams(id, *crx_file_location, *external_version,
+  return KioskAppInstallParams(id, std::string(*crx_file_location),
+                               std::string(*external_version),
                                is_store_app_bool);
 }
 

@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
@@ -22,6 +23,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "chrome/browser/ash/app_mode/kiosk_app_data_delegate.h"
 #include "chrome/browser/ash/app_mode/kiosk_chrome_app_manager.h"
@@ -322,13 +324,9 @@ bool KioskAppData::LoadFromCache() {
   const std::string required_platform_version_key =
       app_key + '.' + kKeyRequiredPlatformVersion;
 
-  const std::string* maybe_required_platform_version =
-      dict.FindStringByDottedPath(required_platform_version_key);
-  if (!maybe_required_platform_version) {
-    return false;
-  }
-
-  required_platform_version_ = *maybe_required_platform_version;
+  ASSIGN_OR_RETURN(required_platform_version_,
+                   dict.FindStrByDottedPath(required_platform_version_key),
+                   false);
   return true;
 }
 
@@ -401,9 +399,9 @@ void KioskAppData::OnWebstoreParseFinished(
   std::string required_platform_version;
   if (const base::Value* temp = manifest.FindPath(
           extensions::manifest_keys::kKioskRequiredPlatformVersion)) {
-    const std::string* version_str = temp->GetIfString();
-    if (!version_str ||
-        !extensions::KioskModeInfo::IsValidPlatformVersion(*version_str)) {
+    std::optional<std::string_view> version_str = temp->GetIfStr();
+    if (!version_str || !extensions::KioskModeInfo::IsValidPlatformVersion(
+                            std::string(*version_str))) {
       LOG(WARNING) << "Webstore request parse failure for app_id=" << app_id();
       SetStatus(Status::kError);
       return;
@@ -475,14 +473,12 @@ bool KioskAppData::CheckResponseKeyValue(const std::string& extension_id,
                                          const base::DictValue& response,
                                          const char* key,
                                          std::string* value) {
-  const std::string* value_ptr = response.FindString(key);
-  if (!value_ptr) {
+  ASSIGN_OR_RETURN(*value, response.FindStr(key), [&] {
     LOG(ERROR) << "Webstore response error (" << key
                << "): " << ValueToString(response);
     OnWebstoreResponseParseFailure(extension_id, kInvalidWebstoreResponseError);
     return false;
-  }
-  *value = *value_ptr;
+  });
   return true;
 }
 

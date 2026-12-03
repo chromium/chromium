@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
 #include "base/test/run_until.h"
 #include "chrome/browser/ash/crostini/crostini_test_helper.h"
@@ -72,7 +73,7 @@ class GuestOsMimeTypesServiceTest : public testing::Test {
   }
 
   std::vector<std::string> GetExtensionTypesFromMimeTypes(
-      std::set<std::string> supported_mime_types) {
+      const base::flat_set<std::string>& supported_mime_types) {
     return service_->GetExtensionTypesFromMimeTypes(
         supported_mime_types, kTestVmName, kTestContainerName);
   }

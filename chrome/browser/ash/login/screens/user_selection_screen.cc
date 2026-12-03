@@ -902,7 +902,7 @@ void UserSelectionScreen::CheckForPublicSessionLocalePolicyChange(
         NOTREACHED();
       }
       std::optional<base::i18n::LanguageTag> locale =
-          base::i18n::GetLanguageTagFromString(locale_entry.GetString());
+          base::i18n::GetLanguageTagFromString(locale_entry.GetStr());
       if (locale) {
         new_recommended_locales.push_back(*std::move(locale));
       }

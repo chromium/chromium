@@ -4,6 +4,10 @@
 
 #include "chrome/browser/ash/child_accounts/edu_coexistence_tos_store_utils.h"
 
+#include <optional>
+#include <string>
+#include <string_view>
+
 #include "ash/constants/ash_pref_names.h"
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
@@ -19,7 +23,7 @@ namespace edu_coexistence {
 const char kMinTOSVersionNumber[] = "337351677";
 
 UserConsentInfo::UserConsentInfo(const GaiaId& gaia_id,
-                                 const std::string& version)
+                                 std::string_view version)
     : edu_account_gaia_id(gaia_id), edu_coexistence_tos_version(version) {}
 
 bool IsConsentVersionLessThan(const std::string& lhs_version,
@@ -70,8 +74,7 @@ std::vector<UserConsentInfo> GetUserConsentInfoList(const PrefService& prefs) {
 
   for (const auto entry : user_consent_info_dict) {
     const GaiaId gaia_id(entry.first);
-    const std::string& accepted_tos_version = entry.second.GetString();
-    info_list.push_back(UserConsentInfo(gaia_id, accepted_tos_version));
+    info_list.emplace_back(gaia_id, entry.second.GetStr());
   }
 
   return info_list;
@@ -81,9 +84,8 @@ std::string GetAcceptedToSVersion(const PrefService& prefs,
                                   const GaiaId& secondary_edu_gaia_id) {
   const base::DictValue& accepted_dict =
       prefs.GetDict(prefs::kEduCoexistenceToSAcceptedVersion);
-  const std::string* entry =
-      accepted_dict.FindString(secondary_edu_gaia_id.ToString());
-  return entry ? *entry : std::string();
+  return std::string(
+      accepted_dict.FindStr(secondary_edu_gaia_id.ToString()).value_or(""));
 }
 
 }  // namespace edu_coexistence

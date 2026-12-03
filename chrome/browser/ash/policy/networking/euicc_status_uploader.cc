@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ash/policy/networking/euicc_status_uploader.h"
 
+#include <optional>
+#include <string_view>
+
 #include "ash/constants/ash_features.h"
 #include "base/json/json_string_value_serializer.h"
 #include "base/metrics/histogram_functions.h"
@@ -137,19 +140,21 @@ EuiccStatusUploader::ConstructRequestFromStatus(const base::DictValue& status,
        *status.FindListByDottedPath(kLastUploadedEuiccStatusESimProfilesKey)) {
     const base::DictValue& esim_profile_dict = esim_profile.GetDict();
     enterprise_management::ESimProfileInfo esim_profile_info;
-    esim_profile_info.set_iccid(*esim_profile_dict.FindString(
+    esim_profile_info.set_iccid(*esim_profile_dict.FindStr(
         kLastUploadedEuiccStatusESimProfilesIccidKey));
 
-    const std::string* network_name = esim_profile_dict.FindString(
+    std::optional<std::string_view> network_name = esim_profile_dict.FindStr(
         kLastUploadedEuiccStatusESimProfilesNetworkNameKey);
     if (network_name && !network_name->empty()) {
       esim_profile_info.set_name(*network_name);
     }
 
-    const std::string* smdp_activation_code = esim_profile_dict.FindString(
-        kLastUploadedEuiccStatusESimProfilesSmdpActivationCodeKey);
-    const std::string* smds_activation_code = esim_profile_dict.FindString(
-        kLastUploadedEuiccStatusESimProfilesSmdsActivationCodeKey);
+    std::optional<std::string_view> smdp_activation_code =
+        esim_profile_dict.FindStr(
+            kLastUploadedEuiccStatusESimProfilesSmdpActivationCodeKey);
+    std::optional<std::string_view> smds_activation_code =
+        esim_profile_dict.FindStr(
+            kLastUploadedEuiccStatusESimProfilesSmdsActivationCodeKey);
 
     if (smdp_activation_code && !smdp_activation_code->empty()) {
       esim_profile_info.set_smdp_address(*smdp_activation_code);
@@ -238,10 +243,10 @@ base::DictValue EuiccStatusUploader::GetCurrentEuiccStatus() const {
     esim_profile_to_add.Set(kLastUploadedEuiccStatusESimProfilesIccidKey,
                             esim_profile.iccid());
 
-    const std::string* const smdp_activation_code =
-        esim_metadata->FindString(::onc::cellular::kSMDPAddress);
-    const std::string* const smds_activation_code =
-        esim_metadata->FindString(::onc::cellular::kSMDSAddress);
+    std::optional<std::string_view> smdp_activation_code =
+        esim_metadata->FindStr(::onc::cellular::kSMDPAddress);
+    std::optional<std::string_view> smds_activation_code =
+        esim_metadata->FindStr(::onc::cellular::kSMDSAddress);
 
     if (smdp_activation_code && !smdp_activation_code->empty()) {
       esim_profile_to_add.Set(
@@ -258,8 +263,8 @@ base::DictValue EuiccStatusUploader::GetCurrentEuiccStatus() const {
       continue;
     }
 
-    const std::string* network_name =
-        esim_metadata->FindString(::onc::network_config::kName);
+    std::optional<std::string_view> network_name =
+        esim_metadata->FindStr(::onc::network_config::kName);
     if (network_name && !network_name->empty()) {
       esim_profile_to_add.Set(
           kLastUploadedEuiccStatusESimProfilesNetworkNameKey, *network_name);

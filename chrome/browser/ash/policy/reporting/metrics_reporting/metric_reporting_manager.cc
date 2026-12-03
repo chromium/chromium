@@ -993,7 +993,7 @@ MetricReportingManager::GetTelemetryCollectorsFromSetting(
       break;
     }
 
-    const std::string* telemetry_name = telemetry.GetIfString();
+    std::optional<std::string_view> telemetry_name = telemetry.GetIfStr();
     if (telemetry_name && telemetry_collectors_.contains(*telemetry_name) &&
         !std::ranges::contains(
             samplers, telemetry_collectors_.at(*telemetry_name).get())) {

@@ -4,8 +4,12 @@
 
 #include "chrome/browser/ash/arc/input_overlay/actions/action_tap.h"
 
+#include <optional>
+#include <string_view>
+
 #include "base/check.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/types/expected_macros.h"
 #include "chrome/browser/ash/arc/input_overlay/actions/input_element.h"
 #include "chrome/browser/ash/arc/input_overlay/constants.h"
 #include "chrome/browser/ash/arc/input_overlay/touch_id_manager.h"
@@ -211,18 +215,18 @@ bool ActionTap::ParseJsonFromKeyboard(const base::DictValue& value) {
 }
 
 bool ActionTap::ParseJsonFromMouse(const base::DictValue& value) {
-  const std::string* mouse_action = value.FindString(kMouseAction);
-  if (!mouse_action) {
-    LOG(ERROR) << "Must include mouse action for mouse move action.";
-    return false;
-  }
-  if (*mouse_action != kPrimaryClick && *mouse_action != kSecondaryClick) {
+  ASSIGN_OR_RETURN(
+      std::string_view mouse_action, value.FindStr(kMouseAction), [] {
+        LOG(ERROR) << "Must include mouse action for mouse move action.";
+        return false;
+      });
+  if (mouse_action != kPrimaryClick && mouse_action != kSecondaryClick) {
     LOG(ERROR) << "Not supported mouse action in mouse tap action: "
-               << *mouse_action;
+               << mouse_action;
     return false;
   }
-  original_input_ = InputElement::CreateActionTapMouseElement(*mouse_action);
-  current_input_ = InputElement::CreateActionTapMouseElement(*mouse_action);
+  original_input_ = InputElement::CreateActionTapMouseElement(mouse_action);
+  current_input_ = InputElement::CreateActionTapMouseElement(mouse_action);
   return true;
 }
 

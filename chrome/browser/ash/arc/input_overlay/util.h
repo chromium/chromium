@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "ash/game_dashboard/game_dashboard_utils.h"
 #include "ash/public/cpp/arc_game_controls_flag.h"
@@ -40,7 +41,7 @@ class InputElement;
 int ModifierDomCodeToEventFlag(ui::DomCode code);
 bool IsSameDomCode(ui::DomCode a, ui::DomCode b);
 // Convert mouse action strings to enum values.
-MouseAction ConvertToMouseActionEnum(const std::string& mouse_action);
+MouseAction ConvertToMouseActionEnum(std::string_view mouse_action);
 
 // Return the input binding filtered by `binding_option` in `action`.
 InputElement* GetInputBindingByBindingOption(Action* action,

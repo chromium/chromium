@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/logging.h"
@@ -53,8 +54,8 @@ bool ParseMetaInfoFromJsonObject(const base::Value& root,
   CHECK(root.is_dict(), base::NotFatalUntil::M160);
 
   const base::DictValue& root_dict = root.GetDict();
-  const std::string* metrics_model_name_value =
-      root_dict.FindString("metrics_model_name");
+  std::optional<std::string_view> metrics_model_name_value =
+      root_dict.FindStr("metrics_model_name");
   const std::optional<double> dim_threshold_value =
       root_dict.FindDouble("threshold");
   const std::optional<int> expected_feature_size_value =

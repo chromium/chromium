@@ -73,7 +73,7 @@ bool SetSystemTimezone(const PrefService& local_state,
 }
 
 void SetSystemAndSigninScreenTimezone(PrefService& local_state,
-                                      const std::string& timezone) {
+                                      std::string timezone) {
   if (timezone.empty()) {
     return;
   }

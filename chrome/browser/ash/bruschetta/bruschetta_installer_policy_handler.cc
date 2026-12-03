@@ -4,6 +4,10 @@
 
 #include "chrome/browser/ash/bruschetta/bruschetta_installer_policy_handler.h"
 
+#include <optional>
+#include <string_view>
+
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "chrome/browser/ash/bruschetta/bruschetta_pref_names.h"
 #include "components/policy/core/browser/policy_error_map.h"
@@ -43,12 +47,11 @@ bool BruschettaInstallerPolicyHandler::CheckPolicySettings(
     return true;
   }
 
-  const auto* url = value->GetDict().FindString(prefs::kPolicyLearnMoreUrlKey);
-  if (!url) {
-    return true;
-  }
+  ASSIGN_OR_RETURN(std::string_view url,
+                   value->GetDict().FindStr(prefs::kPolicyLearnMoreUrlKey),
+                   true);
 
-  GURL g{*url};
+  GURL g{url};
   if (!g.is_valid()) {
     errors->AddError(policy_name(), IDS_POLICY_INVALID_URL_ERROR,
                      policy::PolicyErrorPath{prefs::kPolicyLearnMoreUrlKey},
@@ -75,12 +78,12 @@ void BruschettaInstallerPolicyHandler::ApplyPolicySettings(
 
   base::DictValue pref;
   auto& dict = value->GetDict();
-  const auto* display_name = dict.FindString(prefs::kPolicyDisplayNameKey);
-  if (display_name) {
+  if (std::optional<std::string_view> display_name =
+          dict.FindStr(prefs::kPolicyDisplayNameKey)) {
     pref.Set(prefs::kPolicyDisplayNameKey, *display_name);
   }
-  const auto* learn_more_url = dict.FindString(prefs::kPolicyLearnMoreUrlKey);
-  if (learn_more_url) {
+  if (std::optional<std::string_view> learn_more_url =
+          dict.FindStr(prefs::kPolicyLearnMoreUrlKey)) {
     pref.Set(prefs::kPolicyLearnMoreUrlKey, *learn_more_url);
   }
   prefs->SetValue(prefs::kBruschettaInstallerConfiguration,

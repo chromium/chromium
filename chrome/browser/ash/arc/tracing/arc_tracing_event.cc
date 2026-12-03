@@ -6,8 +6,12 @@
 
 #include <inttypes.h>
 
+#include <optional>
 #include <ostream>
+#include <string>
+#include <string_view>
 
+#include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/trace_event/common/trace_event_common.h"
 
@@ -59,8 +63,7 @@ std::string GetStringFromDictionary(const base::DictValue* dictionary,
   if (!dictionary) {
     return default_value;
   }
-  const std::string* value = dictionary->FindString(name);
-  return value ? *value : default_value;
+  return std::string(dictionary->FindStr(name).value_or(default_value));
 }
 
 }  // namespace
@@ -94,9 +97,8 @@ void ArcTracingEvent::SetTid(int tid) {
 
 std::string ArcTracingEvent::GetId() const {
   const base::DictValue* dictionary = GetDictionary();
-  const std::string* id_value = dictionary->FindString(kKeyId);
-  if (id_value) {
-    return *id_value;
+  if (std::optional<std::string_view> id_value = dictionary->FindStr(kKeyId)) {
+    return std::string(*id_value);
   }
 
   const base::DictValue* id2_value = dictionary->FindDict(kKeyId2);
@@ -268,8 +270,7 @@ std::string ArcTracingEvent::ToString() const {
         result += ",";
       }
       if (arg.second.is_string()) {
-        result += base::StringPrintf("%s=%s", arg.first.c_str(),
-                                     arg.second.GetString().c_str());
+        base::StrAppend(&result, {arg.first, "=", arg.second.GetStr()});
       } else if (arg.second.is_int()) {
         result +=
             base::StringPrintf("%s=%i", arg.first.c_str(), arg.second.GetInt());

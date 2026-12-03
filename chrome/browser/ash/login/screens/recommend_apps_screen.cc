@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/recommend_apps_screen.h"
 
+#include <string_view>
+
 #include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/metrics/histogram_functions.h"
@@ -212,7 +214,7 @@ void RecommendAppsScreen::OnParseResponseError() {
 }
 
 void RecommendAppsScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionSkip) {
     OnSkip();
   } else if (action_id == kUserActionInstall) {

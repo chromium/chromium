@@ -4,6 +4,10 @@
 
 #include "chrome/browser/ash/system_logs/shill_log_source.h"
 
+#include <optional>
+#include <string>
+#include <string_view>
+
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
 #include "base/logging.h"
@@ -17,6 +21,7 @@
 #include "chromeos/components/onc/onc_utils.h"
 #include "dbus/object_path.h"
 #include "third_party/cros_system_api/dbus/service_constants.h"
+#include "third_party/cros_system_api/dbus/shill/dbus-constants.h"
 
 namespace {
 
@@ -32,7 +37,7 @@ std::string GetString(const base::Value* value) {
     LOG(ERROR) << "Bad string value: " << *value;
     return std::string();
   }
-  return value->GetString();
+  return std::string(value->GetStr());
 }
 
 constexpr char kMaskedString[] = "*** MASKED ***";
@@ -47,7 +52,7 @@ void ScrubDictionary(base::DictValue& dict) {
     } else if (system_logs::kShillPIIMaskedMap.contains(entry.first) &&
                system_logs::kShillPIIMaskedMap.at(entry.first) !=
                    redaction::PIIType::kNone &&
-               (!value.is_string() || !value.GetString().empty())) {
+               (!value.is_string() || !value.GetStr().empty())) {
       entry.second = base::Value(kMaskedString);
     }
   }
@@ -193,8 +198,8 @@ base::DictValue ShillLogSource::ScrubAndExpandProperties(
   base::DictValue dict = properties.Clone();
 
   // Convert UIData from a string to a dictionary.
-  std::string* ui_data = dict.FindString(shill::kUIDataProperty);
-  if (ui_data) {
+  if (std::optional<std::string_view> ui_data =
+          dict.FindStr(shill::kUIDataProperty)) {
     std::optional<base::DictValue> ui_data_dict =
         chromeos::onc::ReadDictionaryFromJson(*ui_data);
     if (ui_data_dict.has_value()) {

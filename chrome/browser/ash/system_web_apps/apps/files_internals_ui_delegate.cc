@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ash/system_web_apps/apps/files_internals_ui_delegate.h"
 
+#include <optional>
 #include <string_view>
 
 #include "ash/constants/ash_pref_names.h"
@@ -267,7 +268,8 @@ std::string ChromeFilesInternalsUIDelegate::GetOfficeFileHandlers() const {
 
   for (std::string_view extension :
        file_manager::file_tasks::OfficeGroupExtensions()) {
-    if (const std::string* task = extension_task_prefs.FindString(extension)) {
+    if (std::optional<std::string_view> task =
+            extension_task_prefs.FindStr(extension)) {
       filtered_prefs.Set(extension, *task);
     }
   }

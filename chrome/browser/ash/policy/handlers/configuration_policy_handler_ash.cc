@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -77,12 +78,12 @@ std::optional<std::string> GetSubkeyString(const base::DictValue& dict,
                      PolicyErrorPath{subkey});
     return std::nullopt;
   }
-  if (policy_value->GetString().empty()) {
+  if (policy_value->GetStr().empty()) {
     errors->AddError(policy, IDS_POLICY_NOT_SPECIFIED_ERROR,
                      PolicyErrorPath{subkey});
     return std::nullopt;
   }
-  return policy_value->GetString();
+  return std::string(policy_value->GetStr());
 }
 
 constexpr char kScreenDimDelayAC[] = "AC.Delays.ScreenDim";
@@ -115,16 +116,16 @@ base::Value ConvertToActionEnumValue(const base::Value* value) {
   if (!value || !value->is_string()) {
     return base::Value();
   }
-  if (value->GetString() == kActionSuspend) {
+  if (value->GetStr() == kActionSuspend) {
     return base::Value(chromeos::PowerPolicyController::ACTION_SUSPEND);
   }
-  if (value->GetString() == kActionLogout) {
+  if (value->GetStr() == kActionLogout) {
     return base::Value(chromeos::PowerPolicyController::ACTION_STOP_SESSION);
   }
-  if (value->GetString() == kActionShutdown) {
+  if (value->GetStr() == kActionShutdown) {
     return base::Value(chromeos::PowerPolicyController::ACTION_SHUT_DOWN);
   }
-  if (value->GetString() == kActionDoNothing) {
+  if (value->GetStr() == kActionDoNothing) {
     return base::Value(chromeos::PowerPolicyController::ACTION_DO_NOTHING);
   }
   return base::Value();
@@ -252,7 +253,7 @@ bool NetworkConfigurationPolicyHandler::CheckPolicySettings(
   }
 
   std::optional<base::DictValue> root_dict =
-      chromeos::onc::ReadDictionaryFromJson(value->GetString());
+      chromeos::onc::ReadDictionaryFromJson(value->GetStr());
   if (!root_dict.has_value()) {
     errors->AddError(policy_name(), IDS_POLICY_NETWORK_CONFIG_PARSE_FAILED);
     return false;
@@ -304,13 +305,11 @@ void NetworkConfigurationPolicyHandler::ApplyPolicySettings(
     return;
   }
 
-  const std::string& onc_blob = value->GetString();
-
   base::ListValue network_configs;
   base::ListValue certificates;
   base::DictValue global_network_config;
   chromeos::onc::ParseAndValidateOncForImport(
-      onc_blob, onc_source_, &network_configs, &global_network_config,
+      value->GetStr(), onc_source_, &network_configs, &global_network_config,
       &certificates);
 
   // Currently, only the per-network configuration is stored in a pref. Ignore
@@ -352,7 +351,7 @@ NetworkConfigurationPolicyHandler::SanitizeNetworkConfig(
   }
 
   std::optional<base::DictValue> config_dict =
-      chromeos::onc::ReadDictionaryFromJson(config->GetString());
+      chromeos::onc::ReadDictionaryFromJson(config->GetStr());
   if (!config_dict.has_value()) {
     return std::nullopt;
   }
@@ -376,8 +375,7 @@ PinnedLauncherAppsPolicyHandler::PinnedLauncherAppsPolicyHandler()
 PinnedLauncherAppsPolicyHandler::~PinnedLauncherAppsPolicyHandler() = default;
 
 bool PinnedLauncherAppsPolicyHandler::CheckListEntry(const base::Value& value) {
-  const std::string& policy_id = value.GetString();
-  return IsSupportedAppTypePolicyId(policy_id);
+  return IsSupportedAppTypePolicyId(value.GetStr());
 }
 
 void PinnedLauncherAppsPolicyHandler::ApplyList(base::ListValue filtered_list,
@@ -401,7 +399,7 @@ AutoLaunchAndroidAppsPolicyHandler::~AutoLaunchAndroidAppsPolicyHandler() =
 
 bool AutoLaunchAndroidAppsPolicyHandler::CheckListEntry(
     const base::Value& value) {
-  return web_app::IsArcAppPolicyId(value.GetString());
+  return web_app::IsArcAppPolicyId(value.GetStr());
 }
 
 void AutoLaunchAndroidAppsPolicyHandler::ApplyList(
@@ -435,8 +433,8 @@ bool DefaultHandlersForFileExtensionsPolicyHandler::CheckPolicySettings(
   for (uint32_t index = 0; index < list.size(); index++) {
     const auto& policy_entry_dict = list[index].GetDict();
 
-    const std::string* policy_id =
-        policy_entry_dict.FindString(kPolicyEntryPolicyIdKey);
+    std::optional<std::string_view> policy_id =
+        policy_entry_dict.FindStr(kPolicyEntryPolicyIdKey);
     CHECK(policy_id, base::NotFatalUntil::M160);
 
     if (!IsValidPolicyId(*policy_id)) {
@@ -450,13 +448,13 @@ bool DefaultHandlersForFileExtensionsPolicyHandler::CheckPolicySettings(
     CHECK(file_extensions, base::NotFatalUntil::M160);
 
     for (const auto& file_extension_entry : *file_extensions) {
-      const std::string& file_extension = file_extension_entry.GetString();
+      std::string_view file_extension = file_extension_entry.GetStr();
 
       if (auto it = file_extension_to_policy_id.find(file_extension);
           it != file_extension_to_policy_id.end()) {
         errors->AddError(
             policy_name(), IDS_POLICY_DUPLICATE_FILE_EXTENSION_ERROR,
-            /*replacement_a=*/file_extension,
+            /*replacement_a=*/std::string(file_extension),
             /*replacement_b=*/base::JoinString({*policy_id, it->second}, ", "),
             /*error_path=*/{},
             /*error_level=*/PolicyMap::MessageType::kWarning);
@@ -482,8 +480,8 @@ void DefaultHandlersForFileExtensionsPolicyHandler::ApplyPolicySettings(
   for (const auto& policy_entry : policy_value->GetList()) {
     const auto& policy_entry_dict = policy_entry.GetDict();
 
-    const std::string* policy_id =
-        policy_entry_dict.FindString(kPolicyEntryPolicyIdKey);
+    std::optional<std::string_view> policy_id =
+        policy_entry_dict.FindStr(kPolicyEntryPolicyIdKey);
     if (!IsValidPolicyId(*policy_id)) {
       continue;
     }
@@ -492,7 +490,7 @@ void DefaultHandlersForFileExtensionsPolicyHandler::ApplyPolicySettings(
         policy_entry_dict.FindList(kPolicyEntryFileExtensionsKey);
 
     for (const auto& file_extension_entry : *file_extensions) {
-      pref_mapping.Set(base::StrCat({".", file_extension_entry.GetString()}),
+      pref_mapping.Set(base::StrCat({".", file_extension_entry.GetStr()}),
                        *policy_id);
     }
   }

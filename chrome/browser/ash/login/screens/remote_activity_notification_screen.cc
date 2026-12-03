@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/remote_activity_notification_screen.h"
 
+#include <string_view>
+
 #include "chrome/browser/ui/webui/ash/login/remote_activity_notification_screen_handler.h"
 
 namespace ash {
@@ -43,7 +45,7 @@ void RemoteActivityNotificationScreen::HideImpl() {}
 
 void RemoteActivityNotificationScreen::OnUserAction(
     const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionContinueButtonClicked) {
     exit_callback_.Run();
     return;

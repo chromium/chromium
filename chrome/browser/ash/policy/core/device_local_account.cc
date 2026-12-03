@@ -8,11 +8,13 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "chrome/browser/ash/ownership/owner_settings_service_ash.h"
 #include "chromeos/ash/components/settings/cros_settings.h"
@@ -29,11 +31,7 @@ namespace {
 bool GetString(const base::DictValue& dict,
                const char* key,
                std::string* result) {
-  const std::string* value = dict.FindString(key);
-  if (!value) {
-    return false;
-  }
-  *result = *value;
+  ASSIGN_OR_RETURN(*result, dict.FindStr(key), false);
   return true;
 }
 

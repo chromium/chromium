@@ -41,7 +41,7 @@ namespace ash {
 namespace {
 
 struct SwitchLanguageData {
-  SwitchLanguageData(const std::string& locale,
+  SwitchLanguageData(std::string_view locale,
                      const bool enable_locale_keyboard_layouts,
                      const bool login_layouts_only,
                      locale_util::SwitchLanguageCallback callback,
@@ -148,7 +148,7 @@ namespace locale_util {
 constexpr const char* kAllowedUILanguageFallback = "en-US";
 
 LanguageSwitchResult::LanguageSwitchResult(
-    const std::string& requested_locale,
+    std::string_view requested_locale,
     std::optional<base::i18n::LanguageTag> loaded_locale,
     bool success)
     : requested_locale(requested_locale),
@@ -164,7 +164,7 @@ LanguageSwitchResult& LanguageSwitchResult::operator=(
 LanguageSwitchResult::~LanguageSwitchResult() = default;
 
 void SwitchLanguage(ApplicationLocaleStorage* application_locale_storage,
-                    const std::string& locale,
+                    std::string_view locale,
                     const bool enable_locale_keyboard_layouts,
                     const bool login_layouts_only,
                     SwitchLanguageCallback callback,
@@ -273,9 +273,9 @@ std::string GetAllowedFallbackUILanguage(const PrefService* prefs) {
   const base::ListValue& allowed_languages =
       prefs->GetList(ash::prefs::kAllowedLanguages);
   for (const base::Value& value : allowed_languages) {
-    const std::string& locale = value.GetString();
+    std::string_view locale = value.GetStr();
     if (IsAllowedUILanguage(locale, prefs))
-      return locale;
+      return std::string(locale);
   }
 
   // default fallback

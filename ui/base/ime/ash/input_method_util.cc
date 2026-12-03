@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <optional>  // For SetHardwareKeyboardLayoutForTesting.
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -760,8 +761,8 @@ std::string InputMethodUtil::GetLanguageDefaultInputMethodId(
 }
 
 std::string InputMethodUtil::GetMigratedInputMethod(
-    const std::string& input_method_id) {
-  std::string engine_id = input_method_id;
+    std::string_view input_method_id) {
+  std::string engine_id(input_method_id);
   // Migrates some Engine IDs from VPD.
   for (const auto& entry : kEngineIdMigrationMap) {
     size_t pos = engine_id.find(entry[0]);

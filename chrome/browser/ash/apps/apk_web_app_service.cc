@@ -6,11 +6,15 @@
 
 #include <map>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
+#include "base/check.h"
 #include "base/containers/flat_map.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/not_fatal_until.h"
 #include "base/strings/string_util.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
@@ -202,8 +206,9 @@ std::optional<std::string> ApkWebAppService::GetPackageNameForWebApp(
     const webapps::AppId& app_id,
     bool include_installing_apks) {
   if (const base::DictValue* app_dict = WebAppToApks().FindDict(app_id)) {
-    if (const std::string* value = app_dict->FindString(kPackageNameKey)) {
-      return *value;
+    if (std::optional<std::string_view> value =
+            app_dict->FindStr(kPackageNameKey)) {
+      return std::string(*value);
     }
   }
   // If requested, check whether there is a package name for the web app among
@@ -235,9 +240,7 @@ std::optional<std::string> ApkWebAppService::GetPackageNameForWebApp(
 std::optional<std::string> ApkWebAppService::GetWebAppIdForPackageName(
     const std::string& package_name) {
   for (auto [web_app_id, web_app_info_value] : WebAppToApks()) {
-    const std::string* web_app_package_name =
-        web_app_info_value.GetDict().FindString(kPackageNameKey);
-    if (web_app_package_name && *web_app_package_name == package_name) {
+    if (web_app_info_value.GetDict().FindStr(kPackageNameKey) == package_name) {
       return web_app_id;
     }
   }
@@ -339,7 +342,7 @@ void ApkWebAppService::UpdateShelfPin(
 
   std::string last_app_id;
   if (last_app_id_value && last_app_id_value->is_string()) {
-    last_app_id = last_app_id_value->GetString();
+    last_app_id = last_app_id_value->GetStr();
   }
 
   if (new_app_id != last_app_id && !new_app_id.empty()) {
@@ -544,8 +547,8 @@ void ApkWebAppService::SyncArcAndWebApps() {
   std::vector<std::string> remove_from_prefs;
   for (const auto [web_app_id, web_app_info_value] : WebAppToApks()) {
     auto& web_app_info_dict = web_app_info_value.GetDict();
-    const std::string* package_name =
-        web_app_info_dict.FindString(kPackageNameKey);
+    std::optional<std::string_view> package_name =
+        web_app_info_dict.FindStr(kPackageNameKey);
     CHECK(package_name, base::NotFatalUntil::M160);
     if (!package_name ||
         base::StartsWith(*package_name, kGeneratedWebApkPackagePrefix)) {
@@ -655,13 +658,15 @@ void ApkWebAppService::SyncArcAndWebApps() {
   std::vector<std::string> web_apps_to_uninstall;
   for (const auto [web_app_id, web_app_info_value] : WebAppToApks()) {
     auto& web_app_info_dict = web_app_info_value.GetDict();
-    const std::string* package_name =
-        web_app_info_dict.FindString(kPackageNameKey);
-    CHECK(package_name, base::NotFatalUntil::M160);
-    if (!package_name) {
+    std::optional<std::string_view> package_name_view =
+        web_app_info_dict.FindStr(kPackageNameKey);
+    CHECK(package_name_view, base::NotFatalUntil::M160);
+    if (!package_name_view) {
       // This shouldn't happen, but ignore bad data anyway.
       continue;
     }
+    // Copy before `RemoveObsoletePrefValues()` mutates the dictionary.
+    std::string package_name(*package_name_view);
 
     // If we see any app which has obsolete pref values, remove them
     // automatically.
@@ -670,10 +675,10 @@ void ApkWebAppService::SyncArcAndWebApps() {
       RemoveObsoletePrefValues(web_app_id);
     }
 
-    if (arc_packages.contains(*package_name)) {
+    if (arc_packages.contains(package_name)) {
       if (web_app_info_dict.FindBool(kShouldRemoveKey).value_or(false)) {
         // ARC app should be uninstalled.
-        arc_apps_to_uninstall.push_back(*package_name);
+        arc_apps_to_uninstall.push_back(std::move(package_name));
       }
     } else {
       // Web app should be uninstalled.

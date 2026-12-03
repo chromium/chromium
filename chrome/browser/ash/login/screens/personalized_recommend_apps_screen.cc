@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -271,7 +273,7 @@ void PersonalizedRecommendAppsScreen::OnResponseReceived(
     auto it = std::find_if(
         use_cases.cbegin(), use_cases.cend(),
         [&selected_use_case_id](const OOBEDeviceUseCase& use_case) {
-          return use_case.GetID() == selected_use_case_id.GetString();
+          return use_case.GetID() == selected_use_case_id.GetStr();
         });
     if (it != use_cases.end()) {
       selected_use_cases.push_back(*it);
@@ -422,14 +424,14 @@ void PersonalizedRecommendAppsScreen::OnInstall(
   // TODO(b/341309803): Unify installation logic by using AppInstallService for
   // all cases when available.
   for (const auto& selected_app_package_id : selected_apps_package_ids) {
-    auto it =
-        app_package_id_to_order_.find(selected_app_package_id.GetString());
+    auto it = app_package_id_to_order_.find(
+        std::string(selected_app_package_id.GetStr()));
     if (it != app_package_id_to_order_.end()) {
       RecordUmaAppID(it->second);
     }
 
     std::optional<apps::PackageId> package_id =
-        apps::PackageId::FromString(selected_app_package_id.GetString());
+        apps::PackageId::FromString(selected_app_package_id.GetStr());
     if (!package_id.has_value()) {
       LOG(ERROR) << "Can't create PackageId from " << selected_app_package_id;
       continue;
@@ -514,7 +516,7 @@ void PersonalizedRecommendAppsScreen::OnUserAction(
   if (is_hidden()) {
     return;
   }
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
 
   if (action_id == kUserActionLoaded) {
     timeout_overview_timer_.reset();

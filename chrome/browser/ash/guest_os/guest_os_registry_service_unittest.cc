@@ -112,7 +112,7 @@ TEST_F(GuestOsRegistryServiceTest, SetAndGetRegistration) {
   std::map<std::string, std::string> comment = {{"", "Edit text files"}};
   std::map<std::string, std::set<std::string>> keywords = {
       {"", {"very", "awesome"}}};
-  std::set<std::string> mime_types = {"text/plain", "text/x-python"};
+  base::flat_set<std::string> mime_types = {"text/plain", "text/x-python"};
   bool no_display = true;
   std::string exec = "execName --extra-arg=true";
   std::string executable_file_name = "execName";

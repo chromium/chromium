@@ -4,12 +4,16 @@
 
 #include "chrome/browser/ash/smb_client/smb_persisted_share_registry.h"
 
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_pref_names.h"
 #include "base/base64.h"
 #include "base/check.h"
 #include "base/logging.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
@@ -46,21 +50,15 @@ base::Value ShareToDict(const SmbShareInfo& share) {
 
 std::string GetStringValue(const base::DictValue& dict,
                            const std::string& key) {
-  const std::string* value = dict.FindString(key);
-  if (!value) {
-    return {};
-  }
-  return *value;
+  return std::string(dict.FindStr(key).value_or(""));
 }
 
 std::vector<uint8_t> GetEncodedBinaryValue(const base::DictValue& dict,
                                            const std::string& key) {
-  const std::string* encoded_value = dict.FindString(key);
-  if (!encoded_value) {
-    return {};
-  }
+  ASSIGN_OR_RETURN(std::string_view encoded_value, dict.FindStr(key),
+                   std::vector<uint8_t>());
   std::string decoded_value;
-  if (!base::Base64Decode(*encoded_value, &decoded_value)) {
+  if (!base::Base64Decode(encoded_value, &decoded_value)) {
     LOG(ERROR) << "Unable to decode base64-encoded binary pref from key: "
                << key;
     return {};

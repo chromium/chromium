@@ -7,6 +7,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -686,15 +687,16 @@ void CrosUsbDetector::OnDeviceChecked(
   CHECK(profile);
 
   // If device exists in persistent passthrough dict, skip notifications and
-  // connect it to the appropriate guest.
-  const std::string* device =
+  // connect it to the appropriate guest. This copies the string because the
+  // observers notified below could modify the pref.
+  std::optional<std::string> device(
       profile->GetPrefs()
           ->GetDict(guest_os::prefs::kGuestOsUSBPersistentPassthroughDevices)
-          .FindString(UsbDeviceIdentifier(device_info));
+          .FindStr(UsbDeviceIdentifier(device_info)));
 
   LOG(WARNING) << "Checking for persistence of USB device ["
                << UsbDeviceIdentifier(device_info) << "], "
-               << (device == nullptr ? "not persisted" : "persisted");
+               << (!device ? "not persisted" : "persisted");
 
   new_device.info = std::move(device_info);
   auto result = usb_devices_.emplace(guid, std::move(new_device));
@@ -707,9 +709,7 @@ void CrosUsbDetector::OnDeviceChecked(
   SignalUsbDeviceObservers();
 
   if (device) {
-    const std::string& device_ref = CHECK_DEREF(device);
-    std::optional<guest_os::GuestId> guest_id =
-        guest_os::Deserialize(device_ref);
+    std::optional<guest_os::GuestId> guest_id = guest_os::Deserialize(*device);
     if (guest_id.has_value()) {
       LOG(WARNING) << "Persisted USB device has valid guestId: "
                    << guest_id->Serialize() << ", will attach";

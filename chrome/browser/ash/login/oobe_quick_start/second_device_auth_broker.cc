@@ -20,6 +20,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "chrome/browser/ash/login/oobe_quick_start/connectivity/fido_assertion_info.h"
 #include "chromeos/ash/components/attestation/attestation_features.h"
@@ -205,16 +206,14 @@ Base64UrlString GetChallengeBytesFromParsedResponse(
     return Base64UrlString();
   }
 
-  std::string* challenge_base64 = challenge_dict->FindString(kChallengeKey);
-  if (!challenge_base64) {
-    return Base64UrlString();
-  }
+  ASSIGN_OR_RETURN(std::string_view challenge_base64,
+                   challenge_dict->FindStr(kChallengeKey), Base64UrlString());
 
   // We need to convert the Base64 encoded challenge bytes from Gaia to
   // Base64Url encoded challenge bytes to send to Android. Android doesn't
   // handle the standard Base64 encoding.
   std::optional<Base64UrlString> challenge =
-      Base64UrlTranscode(Base64String(*challenge_base64));
+      Base64UrlTranscode(Base64String(std::string(challenge_base64)));
 
   return challenge ? *challenge : Base64UrlString();
 }
@@ -355,24 +354,21 @@ void RunAuthCodeCallbackWithRejectionResponse(
     const base::DictValue& response) {
   SecondDeviceAuthBroker::AuthCodeRejectionResponse rejection_response;
 
-  const std::string* email_ptr = response.FindString(kEmailKey);
   // Note that email may be empty.
-  rejection_response.email = email_ptr ? *email_ptr : std::string();
+  rejection_response.email = response.FindStr(kEmailKey).value_or("");
   rejection_response.reason =
       SecondDeviceAuthBroker::AuthCodeRejectionResponse::Reason::kUnknownReason;
-  const std::string* rejection_reason =
-      response.FindString(kRejectionReasonKey);
-  if (!rejection_reason) {
-    QS_LOG(ERROR)
-        << "Could not fetch OAuth authorization code. Request rejected "
-           "without providing a reason";
-    HandleGaiaAuthenticationRejectionError(
-        metrics, std::move(auth_code_callback), rejection_response);
-    return;
-  }
+  ASSIGN_OR_RETURN(
+      std::string_view rejection_reason, response.FindStr(kRejectionReasonKey),
+      [&] {
+        QS_LOG(ERROR)
+            << "Could not fetch OAuth authorization code. Request rejected "
+               "without providing a reason";
+        HandleGaiaAuthenticationRejectionError(
+            metrics, std::move(auth_code_callback), rejection_response);
+      });
 
-  std::string rejection_reason_lowercase =
-      base::ToLowerASCII(*rejection_reason);
+  std::string rejection_reason_lowercase = base::ToLowerASCII(rejection_reason);
   if (!kRejectionReasonErrorMap.contains(rejection_reason_lowercase)) {
     QS_LOG(ERROR)
         << "Could not fetch OAuth authorization code. Request rejected "
@@ -396,19 +392,17 @@ void RunAuthCodeCallbackWithAdditionalChallengesOnTargetResponse(
       additional_challenges_response;
 
   // Note that email may be empty.
-  additional_challenges_response.email = *response.FindString(kEmailKey);
-  const std::string* target_fallback_url =
-      response.FindString(kTargetFallbackUrlKey);
-  if (!target_fallback_url) {
-    QS_LOG(ERROR)
-        << "Could not fetch OAuth authorization code. Request required "
-           "additional target challenges on unknown URL";
-    HandleGaiaAuthenticationParsingError(
-        metrics, std::move(auth_code_callback),
-        SecondDeviceAuthBroker::AuthCodeParsingErrorResponse());
-    return;
-  }
-  additional_challenges_response.fallback_url = *target_fallback_url;
+  additional_challenges_response.email = *response.FindStr(kEmailKey);
+  ASSIGN_OR_RETURN(
+      additional_challenges_response.fallback_url,
+      response.FindStr(kTargetFallbackUrlKey), [&] {
+        QS_LOG(ERROR)
+            << "Could not fetch OAuth authorization code. Request required "
+               "additional target challenges on unknown URL";
+        HandleGaiaAuthenticationParsingError(
+            metrics, std::move(auth_code_callback),
+            SecondDeviceAuthBroker::AuthCodeParsingErrorResponse());
+      });
 
   metrics.RecordGaiaAuthenticationRequestEnded(
       QuickStartMetrics::GaiaAuthenticationResult::
@@ -424,22 +418,20 @@ void RunAuthCodeCallbackWithAdditionalChallengesOnSourceResponse(
       additional_challenges_response;
 
   // Note that email may be empty.
-  additional_challenges_response.email = *response.FindString(kEmailKey);
+  additional_challenges_response.email = *response.FindStr(kEmailKey);
   // May be empty.
   additional_challenges_response.target_session_identifier =
-      *response.FindString(kTargetSessionIdentifierKey);
-  const std::string* source_device_fallback_url =
-      response.FindString(kSourceDeviceFallbackUrlKey);
-  if (!source_device_fallback_url) {
-    QS_LOG(ERROR)
-        << "Could not fetch OAuth authorization code. Request required "
-           "additional source challenges on unknown URL";
-    HandleGaiaAuthenticationParsingError(
-        metrics, std::move(auth_code_callback),
-        SecondDeviceAuthBroker::AuthCodeParsingErrorResponse());
-    return;
-  }
-  additional_challenges_response.fallback_url = *source_device_fallback_url;
+      *response.FindStr(kTargetSessionIdentifierKey);
+  ASSIGN_OR_RETURN(
+      additional_challenges_response.fallback_url,
+      response.FindStr(kSourceDeviceFallbackUrlKey), [&] {
+        QS_LOG(ERROR)
+            << "Could not fetch OAuth authorization code. Request required "
+               "additional source challenges on unknown URL";
+        HandleGaiaAuthenticationParsingError(
+            metrics, std::move(auth_code_callback),
+            SecondDeviceAuthBroker::AuthCodeParsingErrorResponse());
+      });
 
   metrics.RecordGaiaAuthenticationRequestEnded(
       QuickStartMetrics::GaiaAuthenticationResult::
@@ -451,8 +443,8 @@ void RunAuthCodeCallbackWithAdditionalChallengesOnSourceResponse(
 void RunAuthCodeCallback(
     QuickStartMetrics& metrics,
     SecondDeviceAuthBroker::AuthCodeCallback auth_code_callback,
-    const std::string& email,
-    const std::string& auth_code,
+    std::string_view email,
+    std::string_view auth_code,
     const GaiaId& gaia_id) {
   metrics.RecordGaiaAuthenticationRequestEnded(
       QuickStartMetrics::GaiaAuthenticationResult::kSuccess);
@@ -478,22 +470,22 @@ void ParseAuthCodeAndRunCallback(
     return;
   }
 
-  const std::string* auth_code = credential_data->FindString(kOauthTokenKey);
-  if (!auth_code) {
-    QS_LOG(ERROR)
-        << "Could not fetch OAuth auth code. Could not find oauth_token";
-    HandleGaiaAuthenticationParsingError(
-        metrics, std::move(auth_code_callback),
-        SecondDeviceAuthBroker::AuthCodeParsingErrorResponse());
-    return;
-  }
+  ASSIGN_OR_RETURN(
+      std::string_view auth_code, credential_data->FindStr(kOauthTokenKey),
+      [&] {
+        QS_LOG(ERROR)
+            << "Could not fetch OAuth auth code. Could not find oauth_token";
+        HandleGaiaAuthenticationParsingError(
+            metrics, std::move(auth_code_callback),
+            SecondDeviceAuthBroker::AuthCodeParsingErrorResponse());
+      });
 
-  const std::string* gaia_id_ptr = response.FindString(kObfuscatedGaiaIdKey);
   // Gaia id may be empty. We need to handle this gracefully.
-  GaiaId gaia_id = gaia_id_ptr ? GaiaId(*gaia_id_ptr) : GaiaId();
+  GaiaId gaia_id(
+      std::string(response.FindStr(kObfuscatedGaiaIdKey).value_or("")));
 
   RunAuthCodeCallback(metrics, std::move(auth_code_callback),
-                      /*email=*/*response.FindString(kEmailKey), *auth_code,
+                      /*email=*/*response.FindStr(kEmailKey), auth_code,
                       gaia_id);
 }
 
@@ -739,30 +731,30 @@ void SecondDeviceAuthBroker::RunAuthCodeCallbackFromParsedResponse(
     return;
   }
 
-  std::string* session_status = response->FindString(kSessionStatusKey);
-  if (!session_status) {
-    QS_LOG(ERROR) << "Could not fetch OAuth authorization code. Error parsing "
-                     "session status";
-    HandleGaiaAuthenticationParsingError(
-        metrics_, std::move(auth_code_callback),
-        SecondDeviceAuthBroker::AuthCodeParsingErrorResponse());
-    return;
-  }
+  ASSIGN_OR_RETURN(
+      std::string_view session_status, response->FindStr(kSessionStatusKey),
+      [&] {
+        QS_LOG(ERROR) << "Could not fetch OAuth authorization code. Error "
+                         "parsing session status";
+        HandleGaiaAuthenticationParsingError(
+            metrics_, std::move(auth_code_callback),
+            SecondDeviceAuthBroker::AuthCodeParsingErrorResponse());
+      });
 
-  if (base::EqualsCaseInsensitiveASCII(*session_status, "rejected")) {
+  if (base::EqualsCaseInsensitiveASCII(session_status, "rejected")) {
     RunAuthCodeCallbackWithRejectionResponse(
         metrics_, std::move(auth_code_callback), *response);
     return;
-  } else if (base::EqualsCaseInsensitiveASCII(*session_status,
+  } else if (base::EqualsCaseInsensitiveASCII(session_status,
                                               "continue_on_target")) {
     RunAuthCodeCallbackWithAdditionalChallengesOnTargetResponse(
         metrics_, std::move(auth_code_callback), *response);
     return;
-  } else if (base::EqualsCaseInsensitiveASCII(*session_status, "pending")) {
+  } else if (base::EqualsCaseInsensitiveASCII(session_status, "pending")) {
     RunAuthCodeCallbackWithAdditionalChallengesOnSourceResponse(
         metrics_, std::move(auth_code_callback), *response);
     return;
-  } else if (base::EqualsCaseInsensitiveASCII(*session_status,
+  } else if (base::EqualsCaseInsensitiveASCII(session_status,
                                               "authenticated")) {
     ParseAuthCodeAndRunCallback(metrics_, std::move(auth_code_callback),
                                 *response);

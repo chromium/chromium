@@ -5,7 +5,9 @@
 #include "chrome/browser/ash/login/screens/osauth/remove_local_auth_factors_screen.h"
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/check.h"
 #include "base/check_deref.h"
@@ -194,7 +196,7 @@ void RemoveLocalAuthFactorsScreen::ShowRemoveLocalAuthFactorsSucess() {
 }
 
 void RemoveLocalAuthFactorsScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionDoneButtonClicked) {
     exit_callback_.Run(Result::kSuccess);
   } else {

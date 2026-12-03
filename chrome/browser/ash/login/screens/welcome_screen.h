@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "ash/system/tray/system_tray_observer.h"
 #include "base/callback_list.h"
@@ -106,12 +107,12 @@ class WelcomeScreen : public BaseScreen,
                                           const std::string& input_method);
   std::string GetInputMethod() const;
 
-  void SetApplicationLocale(const std::string& locale, const bool is_from_ui);
-  void SetInputMethod(const std::string& input_method);
-  void SetTimezone(const std::string& timezone_id);
+  void SetApplicationLocale(std::string_view locale, const bool is_from_ui);
+  void SetInputMethod(std::string_view input_method);
+  void SetTimezone(std::string_view timezone_id);
   std::string GetTimezone() const;
 
-  void SetDeviceRequisition(const std::string& requisition);
+  void SetDeviceRequisition(std::string_view requisition);
 
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);

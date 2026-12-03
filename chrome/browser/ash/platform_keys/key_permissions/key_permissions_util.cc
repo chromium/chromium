@@ -57,16 +57,11 @@ bool IsUserKeyMarkedCorporateInPref(
     PrefService* profile_prefs) {
   const base::Value* prefs_entry =
       GetPrefsEntry(base::Base64Encode(public_key_spki_der), profile_prefs);
-  if (prefs_entry) {
-    const std::string* key_usage =
-        prefs_entry->GetDict().FindString(kPrefKeyUsage);
-    if (!key_usage) {
-      return false;
-    }
-
-    return *key_usage == kPrefKeyUsageCorporate;
+  if (!prefs_entry) {
+    return false;
   }
-  return false;
+  return prefs_entry->GetDict().FindStr(kPrefKeyUsage) ==
+         kPrefKeyUsageCorporate;
 }
 
 void MarkUserKeyCorporateInPref(const std::vector<uint8_t>& public_key_spki_der,

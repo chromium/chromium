@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/reset_screen.h"
 
+#include <optional>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_pref_names.h"
@@ -247,7 +249,7 @@ void ResetScreen::HideImpl() {
 }
 
 void ResetScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionCancelReset) {
     OnCancel();
     return;

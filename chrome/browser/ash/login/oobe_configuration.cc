@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ash/login/oobe_configuration.h"
 
+#include <optional>
+#include <string_view>
+
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/json/json_reader.h"
@@ -121,8 +124,8 @@ void OobeConfiguration::OnConfigurationCheck(bool has_configuration,
 }
 
 void OobeConfiguration::UpdateConfigurationValues() {
-  auto* ime_value = configuration_.FindString(configuration::kInputMethod);
-  if (ime_value) {
+  if (std::optional<std::string_view> ime_value =
+          configuration_.FindStr(configuration::kInputMethod)) {
     auto* imm = input_method::InputMethodManager::Get();
     configuration_.Set(
         configuration::kInputMethod,

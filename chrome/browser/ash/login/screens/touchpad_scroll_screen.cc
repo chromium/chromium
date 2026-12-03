@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/touchpad_scroll_screen.h"
 
+#include <string_view>
+
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
 #include "ash/public/cpp/input_device_settings_controller.h"
@@ -170,7 +172,7 @@ void TouchpadScrollScreen::ShowImpl() {
 void TouchpadScrollScreen::HideImpl() {}
 
 void TouchpadScrollScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
 
   // The screen is up whenever a user action arrives, so the context is set.
   PrefService& pref_service = CHECK_DEREF(

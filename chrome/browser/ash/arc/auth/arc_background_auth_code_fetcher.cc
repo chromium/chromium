@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check_deref.h"
@@ -15,6 +16,7 @@
 #include "base/json/json_writer.h"
 #include "base/logging.h"
 #include "base/values.h"
+#include "chrome/browser/ash/arc/arc_optin_uma.h"
 #include "chromeos/ash/experiences/arc/arc_features.h"
 #include "components/account_id/account_id.h"
 #include "components/signin/public/identity_manager/access_token_fetcher.h"
@@ -226,16 +228,16 @@ void ArcBackgroundAuthCodeFetcher::OnSimpleLoaderComplete(
       deserializer.Deserialize(nullptr, &error_msg);
 
   if (!response_body || (response_code != net::HTTP_OK)) {
-    const std::string* error =
+    std::optional<std::string_view> error =
         json_value && json_value->is_dict()
-            ? json_value->GetDict().FindString(kErrorDescription)
-            : nullptr;
+            ? json_value->GetDict().FindStr(kErrorDescription)
+            : std::nullopt;
 
     LOG(WARNING) << "Server request failed."
                  << " Net error: " << net_error << ": "
                  << net::ErrorToString(net_error)
                  << ", response code: " << response_code << ": "
-                 << (error ? *error : "Unknown") << ".";
+                 << error.value_or("Unknown") << ".";
 
     OptInSilentAuthCode uma_status;
     if (response_code >= 400 && response_code < 500) {
@@ -268,14 +270,15 @@ void ArcBackgroundAuthCodeFetcher::OnSimpleLoaderComplete(
     return;
   }
 
-  const std::string* auth_code = json_value->GetDict().FindString(kToken);
+  std::optional<std::string_view> auth_code =
+      json_value->GetDict().FindStr(kToken);
   if (!auth_code || auth_code->empty()) {
     LOG(WARNING) << "Response does not contain auth code.";
     ReportResult(std::string(), OptInSilentAuthCode::NO_AUTH_CODE_IN_RESPONSE);
     return;
   }
 
-  ReportResult(*auth_code, OptInSilentAuthCode::SUCCESS);
+  ReportResult(std::string(*auth_code), OptInSilentAuthCode::SUCCESS);
 }
 
 void ArcBackgroundAuthCodeFetcher::ReportResult(

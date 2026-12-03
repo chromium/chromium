@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ash/bruschetta/bruschetta_policy_handler.h"
 
+#include <optional>
+#include <string_view>
+
 #include "base/strings/string_number_conversions.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -35,7 +38,7 @@ constexpr policy::PolicyMap::MessageType kUninstallableErrorLevel =
     policy::PolicyMap::MessageType::kInfo;
 #endif
 
-prefs::PolicyEnabledState EnabledStrToEnum(const std::string& str) {
+prefs::PolicyEnabledState EnabledStrToEnum(std::string_view str) {
   if (str == "RUN_ALLOWED") {
     return prefs::PolicyEnabledState::RUN_ALLOWED;
   }
@@ -46,7 +49,7 @@ prefs::PolicyEnabledState EnabledStrToEnum(const std::string& str) {
   return prefs::PolicyEnabledState::BLOCKED;
 }
 
-prefs::PolicyUpdateAction UpdateActionStrToEnum(const std::string& str) {
+prefs::PolicyUpdateAction UpdateActionStrToEnum(std::string_view str) {
   if (str == "NONE") {
     return prefs::PolicyUpdateAction::NONE;
   }
@@ -77,16 +80,15 @@ bool BruschettaPolicyHandler::CheckDownloadableObject(
     const base::DictValue& dict) {
   bool retval = true;
 
-  const auto* url_str = dict.FindString(prefs::kPolicyURLKey);
-  if (!GURL(*url_str).is_valid()) {
+  if (!GURL(*dict.FindStr(prefs::kPolicyURLKey)).is_valid()) {
     errors->AddError(policy_name(), IDS_POLICY_INVALID_URL_ERROR,
                      policy::PolicyErrorPath{id, key, prefs::kPolicyURLKey});
     retval = false;
   }
 
   std::vector<uint8_t> hash_bytes;
-  const auto* hash_str = dict.FindString(prefs::kPolicyHashKey);
-  if (!base::HexStringToBytes(*hash_str, &hash_bytes) ||
+  if (!base::HexStringToBytes(*dict.FindStr(prefs::kPolicyHashKey),
+                              &hash_bytes) ||
       hash_bytes.size() != crypto::kSHA256Length) {
     errors->AddError(policy_name(), IDS_POLICY_INVALID_HASH_ERROR,
                      policy::PolicyErrorPath{id, key, prefs::kPolicyHashKey});
@@ -139,7 +141,7 @@ bool BruschettaPolicyHandler::CheckPolicySettings(
       }
     }
 
-    if (EnabledStrToEnum(*config.FindString(prefs::kPolicyEnabledKey)) ==
+    if (EnabledStrToEnum(*config.FindStr(prefs::kPolicyEnabledKey)) ==
         prefs::PolicyEnabledState::INSTALL_ALLOWED) {
       if (!installer_image) {
         // This is an error on x86_64, since that's currently our *only*
@@ -182,12 +184,12 @@ void BruschettaPolicyHandler::ApplyPolicySettings(
 
     {
       pref_config.Set(prefs::kPolicyNameKey,
-                      *config.FindString(prefs::kPolicyNameKey));
+                      *config.FindStr(prefs::kPolicyNameKey));
     }
 
     {
       auto policy_enabled =
-          EnabledStrToEnum(*config.FindString(prefs::kPolicyEnabledKey));
+          EnabledStrToEnum(*config.FindStr(prefs::kPolicyEnabledKey));
       if (downgraded_by_error_.contains(id)) {
         policy_enabled =
             std::min(policy_enabled, prefs::PolicyEnabledState::RUN_ALLOWED);
@@ -221,9 +223,8 @@ void BruschettaPolicyHandler::ApplyPolicySettings(
       if (vtpm) {
         vtpm_enabled = *vtpm->FindBool(prefs::kPolicyVTPMEnabledKey);
 
-        const auto* vtpm_update_action_str =
-            vtpm->FindString(prefs::kPolicyVTPMUpdateActionKey);
-        if (vtpm_update_action_str) {
+        if (std::optional<std::string_view> vtpm_update_action_str =
+                vtpm->FindStr(prefs::kPolicyVTPMUpdateActionKey)) {
           vtpm_update_action = UpdateActionStrToEnum(*vtpm_update_action_str);
         }
       }
@@ -242,7 +243,7 @@ void BruschettaPolicyHandler::ApplyPolicySettings(
       const auto* oem_strings = config.FindList(prefs::kPolicyOEMStringsKey);
       if (oem_strings) {
         for (const auto& oem_string : *oem_strings) {
-          pref_oem_strings.Append(oem_string.GetString());
+          pref_oem_strings.Append(oem_string.GetStr());
         }
       }
 

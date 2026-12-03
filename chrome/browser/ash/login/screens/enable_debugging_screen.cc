@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ash/login/screens/enable_debugging_screen.h"
 
+#include <string>
+#include <string_view>
+
 #include "ash/constants/ash_login_pref_names.h"
 #include "ash/login/resources/grit/ash_login_strings.h"
 #include "base/check.h"
@@ -59,7 +62,7 @@ void EnableDebuggingScreen::ShowImpl() {
 void EnableDebuggingScreen::HideImpl() {}
 
 void EnableDebuggingScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionCancel || action_id == kUserActionDone) {
     exit_callback_.Run();
     return;
@@ -74,8 +77,7 @@ void EnableDebuggingScreen::OnUserAction(const base::ListValue& args) {
   }
   if (action_id == kUserActionSetup) {
     CHECK_EQ(args.size(), 2u);
-    const std::string& password = args[1].GetString();
-    HandleSetup(password);
+    HandleSetup(std::string(args[1].GetStr()));
     return;
   }
   BaseScreen::OnUserAction(args);

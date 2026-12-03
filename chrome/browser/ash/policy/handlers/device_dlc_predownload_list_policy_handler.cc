@@ -99,7 +99,7 @@ void DeviceDlcPredownloadListPolicyHandler::TriggerPredownloadDlcs() {
 
   for (const base::Value& dlc_id : *dlcs_to_predownload) {
     dlcservice::InstallRequest install_request;
-    install_request.set_id(dlc_id.GetString());
+    install_request.set_id(dlc_id.GetStr());
     ash::DlcserviceClient::Get()->Install(
         install_request, base::BindOnce(OnInstallDlcComplete, dlc_id.Clone()),
         /*progress_callback=*/base::DoNothing());

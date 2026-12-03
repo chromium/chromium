@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
@@ -287,11 +288,11 @@ void PasswordSyncTokenFetcher::OnSimpleLoaderComplete(
     const auto* error_json = json_value && json_value->is_dict()
                                  ? json_value->GetDict().FindDict(kErrorKey)
                                  : nullptr;
-    const std::string* error =
-        error_json ? error_json->FindString(kErrorDescription) : nullptr;
+    std::optional<std::string_view> error =
+        error_json ? error_json->FindStr(kErrorDescription) : std::nullopt;
 
     LOG(WARNING) << "Server returned wrong response code: " << response_code
-                 << ": " << (error ? *error : "Unknown") << ".";
+                 << ": " << error.value_or("Unknown") << ".";
     RecordEvent(InSessionPasswordSyncEvent::kErrorWrongResponseCode);
     consumer_->OnApiCallFailed(ErrorType::kServerError);
     return;
@@ -318,14 +319,15 @@ void PasswordSyncTokenFetcher::ProcessValidTokenResponse(
     base::DictValue json_response) {
   switch (request_type_) {
     case RequestType::kCreateToken: {
-      const std::string* sync_token = json_response.FindString(kToken);
+      std::optional<std::string_view> sync_token =
+          json_response.FindStr(kToken);
       if (!sync_token || sync_token->empty()) {
         LOG(WARNING) << "Response does not contain sync token.";
         RecordEvent(InSessionPasswordSyncEvent::kErrorNoTokenInCreateResponse);
         consumer_->OnApiCallFailed(ErrorType::kCreateNoToken);
         return;
       }
-      consumer_->OnTokenCreated(*sync_token);
+      consumer_->OnTokenCreated(std::string(*sync_token));
       break;
     }
     case RequestType::kGetToken: {
@@ -339,8 +341,8 @@ void PasswordSyncTokenFetcher::ProcessValidTokenResponse(
       }
       const base::ListValue& list_of_tokens = *token_list_entry;
       if (list_of_tokens.size() > 0) {
-        const std::string* sync_token_string =
-            list_of_tokens[0].GetDict().FindString(kToken);
+        std::optional<std::string_view> sync_token_string =
+            list_of_tokens[0].GetDict().FindStr(kToken);
         if (!sync_token_string || sync_token_string->empty()) {
           LOG(WARNING) << "Response does not contain sync token.";
           RecordEvent(InSessionPasswordSyncEvent::kErrorNoTokenInGetResponse);
@@ -355,12 +357,8 @@ void PasswordSyncTokenFetcher::ProcessValidTokenResponse(
       break;
     }
     case RequestType::kVerifyToken: {
-      const std::string* sync_token_status =
-          json_response.FindString(kTokenStatusKey);
-      bool is_valid = false;
-      if (sync_token_status && *sync_token_status == kTokenStatusValid) {
-        is_valid = true;
-      }
+      bool is_valid =
+          json_response.FindStr(kTokenStatusKey) == kTokenStatusValid;
       RecordEvent(is_valid
                       ? InSessionPasswordSyncEvent::kTokenValidationSuccess
                       : InSessionPasswordSyncEvent::kTokenValidationFailure);

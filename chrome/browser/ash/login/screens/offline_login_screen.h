@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_ASH_LOGIN_SCREENS_OFFLINE_LOGIN_SCREEN_H_
 
 #include <string>
+#include <string_view>
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
@@ -66,9 +67,9 @@ class OfflineLoginScreen
   void OnIdle();
 
   void HandleTryLoadOnlineLogin();
-  void HandleCompleteAuth(const std::string& username,
+  void HandleCompleteAuth(std::string_view username,
                           const std::string& password);
-  void HandleEmailSubmitted(const std::string& username);
+  void HandleEmailSubmitted(std::string_view username);
 
   void OnGetAuthFactorsConfiguration(std::unique_ptr<UserContext> user_context,
                                      std::optional<AuthenticationError> error);

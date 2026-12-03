@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -125,7 +126,7 @@ const DevicePolicyToUserPolicyMapEntry kRecommendedDevicePoliciesMap[] = {
      key::kVirtualKeyboardEnabled},
 };
 
-std::optional<base::Value> GetAction(const std::string& action) {
+std::optional<base::Value> GetAction(std::string_view action) {
   if (action == kActionSuspend) {
     return base::Value(chromeos::PowerPolicyController::ACTION_SUSPEND);
   }
@@ -271,10 +272,8 @@ void LoginProfilePolicyProvider::UpdateFromDevicePolicy() {
       key::kDeviceLoginScreenPowerManagement, base::Value::Type::DICT);
   if (value) {
     base::DictValue policy_dict = value->GetDict().Clone();
-    const std::string* lid_close_action =
-        policy_dict.FindString(kLidCloseAction);
-
-    if (lid_close_action) {
+    if (std::optional<std::string_view> lid_close_action =
+            policy_dict.FindStr(kLidCloseAction)) {
       std::optional<base::Value> action = GetAction(*lid_close_action);
       if (action) {
         ApplyValueAsMandatoryPolicy(*action, key::kLidCloseAction,

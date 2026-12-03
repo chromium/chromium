@@ -5,6 +5,8 @@
 #include "chrome/browser/ash/login/screens/categories_selection_screen.h"
 
 #include <memory>
+#include <string>
+#include <string_view>
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_login_pref_names.h"
@@ -38,7 +40,7 @@ bool HasBeenSelected(std::string category_id) {
   const base::ListValue& selected_categories =
       prefs->GetList(prefs::kOobeCategoriesSelected);
   for (const auto& category : selected_categories) {
-    if (category.GetString() == category_id) {
+    if (category.GetStr() == category_id) {
       return true;
     }
   }
@@ -223,7 +225,8 @@ void CategoriesSelectionScreen::OnSelect(
           : 0);
 
   for (const auto& selected_use_case_id : selected_use_cases_ids) {
-    auto it = use_case_id_to_order_.find(selected_use_case_id.GetString());
+    auto it =
+        use_case_id_to_order_.find(std::string(selected_use_case_id.GetStr()));
     if (it != use_case_id_to_order_.end()) {
       RecordUmaUseCaseID(it->second);
     }
@@ -245,7 +248,7 @@ void CategoriesSelectionScreen::OnUserAction(const base::ListValue& args) {
   if (is_hidden()) {
     return;
   }
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
 
   if (action_id == kUserActionLoaded) {
     timeout_overview_timer_.reset();

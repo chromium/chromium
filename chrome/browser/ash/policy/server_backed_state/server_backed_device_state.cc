@@ -4,7 +4,8 @@
 
 #include "chrome/browser/ash/policy/server_backed_state/server_backed_device_state.h"
 
-#include <string>
+#include <optional>
+#include <string_view>
 
 #include "ash/constants/ash_policy_pref_names.h"
 #include "base/notreached.h"
@@ -47,9 +48,9 @@ const char kDeviceStateAssignedUpgradeTypeChromeEnterprise[] =
 const char kDeviceStateAssignedUpgradeTypeKiosk[] = "kiosk";
 
 DeviceStateMode GetDeviceStateMode(const PrefService& local_state) {
-  const std::string* device_state_mode =
+  std::optional<std::string_view> device_state_mode =
       local_state.GetDict(ash::prefs::kServerBackedDeviceState)
-          .FindString(kDeviceStateMode);
+          .FindStr(kDeviceStateMode);
   if (!device_state_mode || device_state_mode->empty())
     return RESTORE_MODE_NONE;
   if (*device_state_mode == kDeviceStateRestoreModeReEnrollmentRequested)

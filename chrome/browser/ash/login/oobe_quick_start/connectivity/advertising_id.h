@@ -8,6 +8,7 @@
 #include <array>
 #include <optional>
 #include <ostream>
+#include <string_view>
 
 #include "base/containers/span.h"
 
@@ -24,7 +25,7 @@ class AdvertisingId {
   // Attempts to decode bytes from a Base64-encoded string. If the decoding is
   // successful, it returns a new AdvertisingId containing those bytes.
   static std::optional<AdvertisingId> ParseFromBase64(
-      const std::string& encoded_advertising_id);
+      std::string_view encoded_advertising_id);
 
   AdvertisingId();
   explicit AdvertisingId(base::span<const uint8_t, kLength> bytes);

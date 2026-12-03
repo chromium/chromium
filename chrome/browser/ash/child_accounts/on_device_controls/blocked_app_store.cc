@@ -4,6 +4,10 @@
 
 #include "chrome/browser/ash/child_accounts/on_device_controls/blocked_app_store.h"
 
+#include <optional>
+#include <string>
+#include <string_view>
+
 #include "ash/constants/ash_pref_names.h"
 #include "base/json/values_util.h"
 #include "base/logging.h"
@@ -49,7 +53,7 @@ BlockedAppMap BlockedAppStore::GetFromPref() const {
       continue;
     }
 
-    const std::string* app_id = dict->FindString(kAppIdKey);
+    std::optional<std::string_view> app_id = dict->FindStr(kAppIdKey);
     if (!app_id) {
       LOG(WARNING) << "app-controls: invalid app id string";
       continue;
@@ -65,7 +69,7 @@ BlockedAppMap BlockedAppStore::GetFromPref() const {
     std::optional<base::Time> uninstall_timestamp =
         base::ValueToTime(dict->Find(kUninstallTimestampKey));
 
-    apps_from_pref[*app_id] =
+    apps_from_pref[std::string(*app_id)] =
         uninstall_timestamp
             ? BlockedAppDetails(*block_timestamp, *uninstall_timestamp)
             : BlockedAppDetails(*block_timestamp);

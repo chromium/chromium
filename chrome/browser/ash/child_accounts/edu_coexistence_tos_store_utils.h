@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_ASH_CHILD_ACCOUNTS_EDU_COEXISTENCE_TOS_STORE_UTILS_H_
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "google_apis/gaia/gaia_id.h"
@@ -24,7 +25,7 @@ extern const char kMinTOSVersionNumber[];
 // service version number. The user is the child account but the parent is the
 // one who accepts the terms of service.
 struct UserConsentInfo {
-  UserConsentInfo(const GaiaId& gaia_id, const std::string& version);
+  UserConsentInfo(const GaiaId& gaia_id, std::string_view version);
   GaiaId edu_account_gaia_id;
   std::string edu_coexistence_tos_version;
 };

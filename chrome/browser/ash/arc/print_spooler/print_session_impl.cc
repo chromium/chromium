@@ -7,6 +7,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/containers/span.h"
@@ -87,8 +88,8 @@ mojom::PrintAttributesPtr GetPrintAttributes(
   if (!media_size_value)
     return nullptr;
   // Vendor ID will be empty when Destination is Save as PDF.
-  const std::string* vendor_id =
-      media_size_value->FindString(printing::kSettingMediaSizeVendorId);
+  std::optional<std::string_view> vendor_id =
+      media_size_value->FindStr(printing::kSettingMediaSizeVendorId);
   std::string id = "PDF";
   if (vendor_id && !vendor_id->empty()) {
     id = *vendor_id;

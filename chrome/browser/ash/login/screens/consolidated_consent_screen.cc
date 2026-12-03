@@ -290,7 +290,7 @@ void ConsolidatedConsentScreen::HideImpl() {
 }
 
 void ConsolidatedConsentScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kBackDemoButtonClicked) {
     exit_callback_.Run(Result::BACK_DEMO);
   } else if (action_id == kAcceptButtonClicked) {
@@ -298,7 +298,7 @@ void ConsolidatedConsentScreen::OnUserAction(const base::ListValue& args) {
     const bool enable_usage = args[1].GetBool();
     const bool enable_backup = args[2].GetBool();
     const bool enable_location = args[3].GetBool();
-    const std::string& tos_content = args[4].GetString();
+    std::string_view tos_content = args[4].GetStr();
     const bool enable_recovery = args[5].GetBool();
     OnAccept(enable_usage, enable_backup, enable_location, tos_content,
              enable_recovery);
@@ -522,7 +522,7 @@ void ConsolidatedConsentScreen::NotifyConsolidatedConsentAcceptForTesting() {
 void ConsolidatedConsentScreen::OnAccept(bool enable_stats_usage,
                                          bool enable_backup_restore,
                                          bool enable_location_services,
-                                         const std::string& tos_content,
+                                         std::string_view tos_content,
                                          bool enable_recovery) {
   ReportUsageOptIn(enable_stats_usage);
 

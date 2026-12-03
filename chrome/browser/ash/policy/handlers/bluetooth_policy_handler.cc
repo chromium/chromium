@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/policy/handlers/bluetooth_policy_handler.h"
 
+#include <string_view>
+
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ref_counted.h"
@@ -161,7 +163,7 @@ void BluetoothPolicyHandler::SetBluetoothPolicy() {
         continue;
       }
 
-      const std::string& uuid_str = list_value.GetString();
+      std::string_view uuid_str = list_value.GetStr();
       device::BluetoothUUID uuid(uuid_str);
       if (!uuid.IsValid()) {
         SYSLOG(WARNING) << "Failed to parse '" << uuid_str

@@ -4,7 +4,9 @@
 
 #include "chrome/browser/ash/locale/startup_settings_cache.h"
 
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "ash/constants/ash_paths.h"
 #include "base/files/file_path.h"
@@ -52,11 +54,9 @@ std::string ReadAppLocale() {
     return std::string();
   }
 
-  const std::string* app_locale_setting =
-      settings->GetDict().FindString(kAppLocaleKey);
   // The locale is already an "actual locale", so this does not need to call
   // language::ConvertToActualUILocale().
-  return app_locale_setting ? *app_locale_setting : std::string();
+  return std::string(settings->GetDict().FindStr(kAppLocaleKey).value_or(""));
 }
 
 void WriteAppLocale(const std::string& app_locale) {

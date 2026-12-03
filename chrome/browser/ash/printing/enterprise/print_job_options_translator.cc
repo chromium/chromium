@@ -272,8 +272,7 @@ PrintJobOptions ManagedPrintOptionsProtoFromDict(
   if (media_type) {
     *result.mutable_media_type() = OptionFromDict<StringOption>(
         *media_type, base::BindRepeating([](const base::Value& data) {
-          return data.is_string() ? std::optional<std::string>(data.GetString())
-                                  : std::nullopt;
+          return std::optional<std::string>(data.GetIfStr());
         }));
   }
   if (duplex) {

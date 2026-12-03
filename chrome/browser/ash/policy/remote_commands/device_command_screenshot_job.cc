@@ -6,6 +6,7 @@
 
 #include <fstream>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "ash/shell.h"
@@ -17,6 +18,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/syslog_logging.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "components/policy/proto/device_management_backend.pb.h"
 #include "net/http/http_request_headers.h"
@@ -112,11 +114,9 @@ bool DeviceCommandScreenshotJob::ParseCommandPayload(
   if (!root) {
     return false;
   }
-  const std::string* upload_url = root->FindString(kUploadUrlFieldName);
-  if (!upload_url) {
-    return false;
-  }
-  upload_url_ = GURL(*upload_url);
+  ASSIGN_OR_RETURN(std::string_view upload_url,
+                   root->FindStr(kUploadUrlFieldName), false);
+  upload_url_ = GURL(upload_url);
   return true;
 }
 

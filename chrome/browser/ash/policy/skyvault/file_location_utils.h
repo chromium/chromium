@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_ASH_POLICY_SKYVAULT_FILE_LOCATION_UTILS_H_
 
 #include <string>
+#include <string_view>
 
 #include "base/files/file_path.h"
 
@@ -20,7 +21,7 @@ namespace policy::local_user_files {
 base::FilePath GetODFSVirtualPath();
 
 // Returns true if `str` is a valid location string with optional placeholders.
-bool IsValidLocationString(const std::string& str);
+bool IsValidLocationString(std::string_view str);
 
 // Returns the root of Google Drive or empty path if the drive isn't mounted.
 base::FilePath GetGoogleDriveRoot();

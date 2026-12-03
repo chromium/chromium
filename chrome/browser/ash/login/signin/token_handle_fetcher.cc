@@ -5,10 +5,14 @@
 #include "chrome/browser/ash/login/signin/token_handle_fetcher.h"
 
 #include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
 
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "components/account_id/account_id.h"
 #include "google_apis/gaia/gaia_constants.h"
@@ -58,13 +62,13 @@ void TokenHandleFetcher::OnGetTokenInfoResponse(
     return;
   }
 
-  const std::string* handle = token_info.FindString("token_handle");
-  if (!handle) {
-    SendCallbackResponse(/*success=*/false, /*token=*/std::string());
-    return;
-  }
+  ASSIGN_OR_RETURN(std::string_view handle, token_info.FindStr("token_handle"),
+                   [this] {
+                     SendCallbackResponse(/*success=*/false,
+                                          /*token=*/std::string());
+                   });
 
-  SendCallbackResponse(/*success=*/true, /*token=*/*handle);
+  SendCallbackResponse(/*success=*/true, /*token=*/std::string(handle));
 }
 
 void TokenHandleFetcher::SendCallbackResponse(bool success,

@@ -2256,7 +2256,7 @@ void DeviceStatusCollector::ReportingUsersChanged() {
   std::vector<std::string> reporting_users;
   for (auto& value : local_state_->GetList(ash::prefs::kReportingUsers)) {
     if (value.is_string()) {
-      reporting_users.push_back(value.GetString());
+      reporting_users.emplace_back(value.GetStr());
     }
   }
 

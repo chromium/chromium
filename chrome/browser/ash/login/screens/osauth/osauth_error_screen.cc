@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
@@ -95,7 +96,7 @@ void OSAuthErrorScreen::ShowImpl() {
 
 void OSAuthErrorScreen::OnUserAction(const base::ListValue& args) {
   CHECK_GE(args.size(), 1u);
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionCanel) {
     if (context()->user_context) {
       context()->user_context.reset();

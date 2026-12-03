@@ -9,6 +9,8 @@
 #include <unistd.h>
 
 #include <array>
+#include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/compiler_specific.h"
@@ -543,7 +545,8 @@ bool ArcSystemStatCollector::LoadFromValue(const base::Value& root) {
   const base::DictValue& root_dict = root.GetDict();
 
   int64_t max_interval_mcs;
-  const std::string* max_interval = root_dict.FindString(kKeyMaxInterval);
+  std::optional<std::string_view> max_interval =
+      root_dict.FindStr(kKeyMaxInterval);
   if (!max_interval || !base::StringToInt64(*max_interval, &max_interval_mcs)) {
     return false;
   }
@@ -563,7 +566,8 @@ bool ArcSystemStatCollector::LoadFromValue(const base::Value& root) {
 
     Sample sample;
     int64_t timestamp_mcs;
-    const std::string* timestamp = sample_entry_dict->FindString(kKeyTimestamp);
+    std::optional<std::string_view> timestamp =
+        sample_entry_dict->FindStr(kKeyTimestamp);
     if (!timestamp || !base::StringToInt64(*timestamp, &timestamp_mcs)) {
       return false;
     }

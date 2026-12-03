@@ -4,7 +4,9 @@
 
 #include "chrome/browser/ash/login/screens/network_screen.h"
 
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_switches.h"
@@ -170,7 +172,7 @@ void NetworkScreen::HideImpl() {
 }
 
 void NetworkScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionQuickStartButtonClicked) {
     OnQuickStartButtonClicked();
   } else if (action_id == kUserActionContinueButtonClicked) {

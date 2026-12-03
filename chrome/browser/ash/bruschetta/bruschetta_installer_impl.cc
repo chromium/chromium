@@ -5,6 +5,8 @@
 #include "chrome/browser/ash/bruschetta/bruschetta_installer_impl.h"
 
 #include <memory>
+#include <optional>
+#include <string_view>
 
 #include "ash/constants/ash_features.h"
 #include "base/byte_size.h"
@@ -14,6 +16,7 @@
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/string_util.h"
 #include "base/system/sys_info.h"
@@ -265,8 +268,8 @@ void BruschettaInstallerImpl::DownloadBootDisk() {
   VLOG(2) << "Downloading boot disk";
   NotifyObserver(State::kBootDiskDownload);
 
-  const std::string* url = config_.FindDict(prefs::kPolicyImageKey)
-                               ->FindString(prefs::kPolicyURLKey);
+  std::optional<std::string_view> url =
+      config_.FindDict(prefs::kPolicyImageKey)->FindStr(prefs::kPolicyURLKey);
   boot_disk_download_ = download_factory_.Run();
   boot_disk_download_->StartDownload(
       profile_, GURL(*url),
@@ -284,15 +287,15 @@ void BruschettaInstallerImpl::OnBootDiskDownloaded(base::FilePath path,
     Error(BruschettaInstallResult::kDownloadError);
     return;
   }
-  const std::string expected = *(config_.FindDict(prefs::kPolicyImageKey)
-                                     ->FindString(prefs::kPolicyHashKey));
+  std::string_view expected = *(
+      config_.FindDict(prefs::kPolicyImageKey)->FindStr(prefs::kPolicyHashKey));
 
   if (!base::EqualsCaseInsensitiveASCII(hash, expected)) {
-    install_running_ = false;
-    Error(BruschettaInstallResult::kInvalidBootDisk);
     LOG(ERROR) << "Downloaded boot disk has incorrect hash";
     LOG(ERROR) << "Actual   " << hash;
     LOG(ERROR) << "Expected " << expected;
+    install_running_ = false;
+    Error(BruschettaInstallResult::kInvalidBootDisk);
     return;
   }
 
@@ -312,7 +315,7 @@ void BruschettaInstallerImpl::DownloadPflash() {
     return;
   }
 
-  const std::string* url = pflash->FindString(prefs::kPolicyURLKey);
+  std::optional<std::string_view> url = pflash->FindStr(prefs::kPolicyURLKey);
   pflash_download_ = download_factory_.Run();
   pflash_download_->StartDownload(
       profile_, GURL(*url),
@@ -330,15 +333,15 @@ void BruschettaInstallerImpl::OnPflashDownloaded(base::FilePath path,
     Error(BruschettaInstallResult::kDownloadError);
     return;
   }
-  const std::string* expected = config_.FindDict(prefs::kPolicyPflashKey)
-                                    ->FindString(prefs::kPolicyHashKey);
+  std::optional<std::string_view> expected =
+      config_.FindDict(prefs::kPolicyPflashKey)->FindStr(prefs::kPolicyHashKey);
 
   if (!base::EqualsCaseInsensitiveASCII(hash, *expected)) {
-    install_running_ = false;
-    Error(BruschettaInstallResult::kInvalidPflash);
     LOG(ERROR) << "Downloaded pflash has incorrect hash";
     LOG(ERROR) << "Actual   " << hash;
-    LOG(ERROR) << "Expected " << expected;
+    LOG(ERROR) << "Expected " << *expected;
+    install_running_ = false;
+    Error(BruschettaInstallResult::kInvalidPflash);
     return;
   }
 
@@ -597,7 +600,7 @@ void BruschettaInstallerImpl::StartVm() {
 
   for (const auto& oem_string :
        *full_policy->FindList(prefs::kPolicyOEMStringsKey)) {
-    request.add_oem_strings(oem_string.GetString());
+    request.add_oem_strings(oem_string.GetStr());
   }
 
   request.set_timeout(240);

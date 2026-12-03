@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/local_state_error_screen.h"
 
+#include <string_view>
+
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/webui/ash/login/local_state_error_screen_handler.h"
@@ -34,7 +36,7 @@ void LocalStateErrorScreen::ShowImpl() {
 void LocalStateErrorScreen::HideImpl() {}
 
 void LocalStateErrorScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionRestartAndPowerwash) {
     SessionManagerClient::Get()->StartDeviceWipe(base::DoNothing());
     return;

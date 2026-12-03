@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_features.h"
@@ -39,6 +40,7 @@
 #include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/components/install_attributes/install_attributes.h"
 #include "chromeos/ash/components/settings/cros_settings.h"
+#include "chromeos/ash/components/settings/cros_settings_names.h"
 #include "chromeos/ash/components/tpm/tpm_token_loader.h"
 #include "components/ownership/owner_key_util.h"
 #include "components/prefs/pref_service.h"
@@ -78,7 +80,7 @@ bool IsOwnerInTests(const std::string& user_id) {
   const base::Value* value = CrosSettings::Get()->GetPref(kDeviceOwner);
   if (!value || !value->is_string())
     return false;
-  return value->GetString() == user_id;
+  return value->GetStr() == user_id;
 }
 
 bool DoesPrivateKeyExistAsyncHelper(
@@ -484,10 +486,10 @@ void OwnerSettingsServiceAsh::UpdateDeviceSettings(
           const base::DictValue& entry_dict = entry.GetDict();
           em::DeviceLocalAccountInfoProto* account =
               device_local_accounts->add_account();
-          const std::string* account_id =
-              entry_dict.FindString(kAccountsPrefDeviceLocalAccountsKeyId);
-          if (account_id)
+          if (std::optional<std::string_view> account_id =
+                  entry_dict.FindStr(kAccountsPrefDeviceLocalAccountsKeyId)) {
             account->set_account_id(*account_id);
+          }
 
           std::optional<int> type =
               entry_dict.FindInt(kAccountsPrefDeviceLocalAccountsKeyType);
@@ -496,15 +498,16 @@ void OwnerSettingsServiceAsh::UpdateDeviceSettings(
                 static_cast<em::DeviceLocalAccountInfoProto::AccountType>(
                     type.value()));
           }
-          const std::string* kiosk_app_id = entry_dict.FindString(
-              kAccountsPrefDeviceLocalAccountsKeyKioskAppId);
-          if (kiosk_app_id)
+          if (std::optional<std::string_view> kiosk_app_id = entry_dict.FindStr(
+                  kAccountsPrefDeviceLocalAccountsKeyKioskAppId)) {
             account->mutable_kiosk_app()->set_app_id(*kiosk_app_id);
+          }
 
-          const std::string* kiosk_app_update_url = entry_dict.FindString(
-              kAccountsPrefDeviceLocalAccountsKeyKioskAppUpdateURL);
-          if (kiosk_app_update_url)
+          if (std::optional<std::string_view> kiosk_app_update_url =
+                  entry_dict.FindStr(
+                      kAccountsPrefDeviceLocalAccountsKeyKioskAppUpdateURL)) {
             account->mutable_kiosk_app()->set_update_url(*kiosk_app_update_url);
+          }
         } else {
           NOTREACHED();
         }
@@ -516,7 +519,7 @@ void OwnerSettingsServiceAsh::UpdateDeviceSettings(
     em::DeviceLocalAccountsProto* device_local_accounts =
         settings.mutable_device_local_accounts();
     if (value.is_string()) {
-      device_local_accounts->set_auto_login_id(value.GetString());
+      device_local_accounts->set_auto_login_id(value.GetStr());
     } else {
       NOTREACHED();
     }
@@ -558,7 +561,7 @@ void OwnerSettingsServiceAsh::UpdateDeviceSettings(
         settings.mutable_release_channel();
     std::string channel_value;
     if (value.is_string()) {
-      release_channel->set_release_channel(value.GetString());
+      release_channel->set_release_channel(value.GetStr());
     } else {
       NOTREACHED();
     }
@@ -583,7 +586,7 @@ void OwnerSettingsServiceAsh::UpdateDeviceSettings(
     list->Clear();
     for (const auto& user : value.GetList()) {
       if (user.is_string()) {
-        list->Add(std::string(user.GetString()));
+        list->Add(std::string(user.GetStr()));
       }
     }
   } else if (path == kAllowRedeemChromeOsRegistrationOffers) {
@@ -600,7 +603,7 @@ void OwnerSettingsServiceAsh::UpdateDeviceSettings(
     if (value.is_list()) {
       for (const auto& flag : value.GetList()) {
         if (flag.is_string())
-          feature_flags->add_feature_flags(flag.GetString());
+          feature_flags->add_feature_flags(flag.GetStr());
       }
     }
   } else if (path == kSystemUse24HourClock) {

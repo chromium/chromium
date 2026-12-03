@@ -4,8 +4,12 @@
 
 #include "chrome/browser/ash/child_accounts/time_limits/persisted_app_info.h"
 
+#include <optional>
+#include <string_view>
+
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/types/expected_macros.h"
 #include "chrome/browser/ash/child_accounts/time_limits/app_time_policy_helpers.h"
 
 namespace ash::app_time {
@@ -23,22 +27,21 @@ constexpr char kActiveToKey[] = "active_to";
 
 std::optional<AppActivity::ActiveTime> AppActivityFromDict(
     const base::DictValue& dict) {
-  const std::string* active_from = dict.FindString(kActiveFromKey);
-  if (!active_from) {
-    VLOG(1) << "Invalid |active_from| entry in dictionary";
-    return std::nullopt;
-  }
+  ASSIGN_OR_RETURN(std::string_view active_from, dict.FindStr(kActiveFromKey),
+                   [] {
+                     VLOG(1) << "Invalid |active_from| entry in dictionary";
+                     return std::nullopt;
+                   });
 
-  const std::string* active_to = dict.FindString(kActiveToKey);
-  if (!active_to) {
+  ASSIGN_OR_RETURN(std::string_view active_to, dict.FindStr(kActiveToKey), [] {
     VLOG(1) << "Invalid |active_to| entry in dictionary.";
     return std::nullopt;
-  }
+  });
 
   int64_t active_from_microseconds;
   int64_t active_to_microseconds;
-  if (!base::StringToInt64(*active_from, &active_from_microseconds) ||
-      !base::StringToInt64(*active_to, &active_to_microseconds)) {
+  if (!base::StringToInt64(active_from, &active_from_microseconds) ||
+      !base::StringToInt64(active_to, &active_to_microseconds)) {
     return std::nullopt;
   }
 
@@ -115,15 +118,14 @@ std::optional<PersistedAppInfo> PersistedAppInfo::PersistedAppInfoFromDict(
     return std::nullopt;
   }
 
-  const std::string* running_active_time =
-      dict->FindString(kRunningActiveTimeKey);
-  if (!running_active_time) {
-    VLOG(1) << "Invalid running active time.";
-    return std::nullopt;
-  }
+  ASSIGN_OR_RETURN(std::string_view running_active_time,
+                   dict->FindStr(kRunningActiveTimeKey), [] {
+                     VLOG(1) << "Invalid running active time.";
+                     return std::nullopt;
+                   });
 
   int64_t running_active_time_int;
-  if (!base::StringToInt64(*running_active_time, &running_active_time_int)) {
+  if (!base::StringToInt64(running_active_time, &running_active_time_int)) {
     VLOG(1) << "Invalid running active time.";
     return std::nullopt;
   }

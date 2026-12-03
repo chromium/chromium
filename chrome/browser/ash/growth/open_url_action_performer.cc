@@ -5,11 +5,14 @@
 #include "chrome/browser/ash/growth/open_url_action_performer.h"
 
 #include <memory>
+#include <optional>
+#include <string_view>
 
 #include "ash/public/cpp/new_window_delegate.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "chromeos/ash/components/growth/campaigns_logger.h"
 #include "chromeos/ash/components/growth/growth_metrics.h"
@@ -55,16 +58,15 @@ std::unique_ptr<OpenUrlParam> ParseOpenUrlActionPerformerParams(
     return nullptr;
   }
 
-  auto* url = params->FindString(kUrl);
-  if (!url) {
+  ASSIGN_OR_RETURN(std::string_view url, params->FindStr(kUrl), [] {
     CAMPAIGNS_LOG(ERROR) << kUrl << " parameter not found.";
     return nullptr;
-  }
+  });
 
   auto disposition = params->FindInt(kDisposition);
 
   auto open_url_param = std::make_unique<OpenUrlParam>();
-  open_url_param->url = GURL(*url);
+  open_url_param->url = GURL(url);
   open_url_param->disposition =
       ConvertDisposition(static_cast<Disposition>(disposition.value_or(0)));
 

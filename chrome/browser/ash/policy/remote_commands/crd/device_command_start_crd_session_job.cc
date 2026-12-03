@@ -7,6 +7,7 @@
 #include <iomanip>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -104,14 +105,6 @@ const bool kAllowRemoteInput = true;
 // Ensure the admin is able to use clipboard with the host during the CRD
 // session.
 const bool kAllowClipboardSync = true;
-
-std::optional<std::string> FindString(const base::DictValue& dict,
-                                      std::string_view key) {
-  if (!dict.contains(key)) {
-    return std::nullopt;
-  }
-  return *dict.FindString(key);
-}
 
 void SendResultCodeToUma(CrdSessionType crd_session_type,
                          UserSessionType user_session_type,
@@ -245,7 +238,7 @@ bool DeviceCommandStartCrdSessionJob::ParseCommandPayload(
       ToCrdSessionTypeOrDefault(root->FindInt(kCrdSessionTypeFieldName),
                                 CrdSessionType::REMOTE_SUPPORT_SESSION);
 
-  admin_email_ = FindString(*root, kAdminEmailFieldName);
+  admin_email_ = root->FindStr(kAdminEmailFieldName);
 
   show_confirmation_dialog_ = root->FindBool(kShowConfirmationDialogFieldName);
 

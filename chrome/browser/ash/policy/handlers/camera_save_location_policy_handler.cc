@@ -36,7 +36,7 @@ bool CameraSaveLocationPolicyHandler::CheckPolicySettings(
   }
 
   if (value &&
-      !policy::local_user_files::IsValidLocationString(value->GetString())) {
+      !policy::local_user_files::IsValidLocationString(value->GetStr())) {
     errors->AddError(policy_name(), IDS_POLICY_VALUE_FORMAT_ERROR);
     return false;
   }
@@ -53,13 +53,12 @@ void CameraSaveLocationPolicyHandler::ApplyPolicySettings(
   }
 
   if (!value || !value->is_string() ||
-      !policy::local_user_files::IsValidLocationString(value->GetString())) {
+      !policy::local_user_files::IsValidLocationString(value->GetStr())) {
     return;
   }
 
   if (base::FeatureList::IsEnabled(ash::features::kCameraCloudStorage)) {
-    const std::string str = value->GetString();
-    prefs->SetString(ash::prefs::kCameraSaveLocation, str);
+    prefs->SetString(ash::prefs::kCameraSaveLocation, value->GetStr());
   } else {
     VLOG(1) << "CameraCloudStorage feature disabled, ignoring "
                "CameraSaveLocation policy";

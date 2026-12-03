@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/management_transition_screen.h"
 
+#include <string_view>
+
 #include "ash/public/cpp/login_screen.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
@@ -92,7 +94,7 @@ void ManagementTransitionScreen::OnManagementTransitionFailed() {
 }
 
 void ManagementTransitionScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
 
   if (action_id == kUserActionfinishManagementTransition) {
     OnManagementTransitionFinished();

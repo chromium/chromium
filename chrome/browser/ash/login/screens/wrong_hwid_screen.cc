@@ -3,6 +3,9 @@
 // found in the LICENSE file.
 
 #include "chrome/browser/ash/login/screens/wrong_hwid_screen.h"
+
+#include <string_view>
+
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ash/login/wizard_controller.h"
 #include "chrome/browser/ui/webui/ash/login/wrong_hwid_screen_handler.h"
@@ -39,7 +42,7 @@ void WrongHWIDScreen::ShowImpl() {
 void WrongHWIDScreen::HideImpl() {}
 
 void WrongHWIDScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
 
   if (action_id == kUserActionSkip) {
     OnExit();

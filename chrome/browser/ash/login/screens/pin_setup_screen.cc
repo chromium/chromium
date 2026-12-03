@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_switches.h"
@@ -65,7 +66,7 @@ void RecordPinSetupScreenAction(PinSetupScreen::UserAction value) {
   base::UmaHistogramEnumeration("OOBE.PinSetupScreen.UserActions", value);
 }
 
-void RecordUserAction(const std::string& action_id) {
+void RecordUserAction(std::string_view action_id) {
   for (const auto& el : actions) {
     if (action_id == el.name_) {
       RecordPinSetupScreenAction(el.uma_name_);
@@ -321,7 +322,7 @@ void PinSetupScreen::HideImpl() {
 }
 
 void PinSetupScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionDoneButtonClicked) {
     RecordUserAction(action_id);
     token_lifetime_timeout_.Stop();

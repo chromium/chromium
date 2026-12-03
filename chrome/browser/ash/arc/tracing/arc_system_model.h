@@ -7,6 +7,7 @@
 
 #include <map>
 #include <string>
+#include <string_view>
 
 #include "base/values.h"
 #include "chrome/browser/ash/arc/tracing/arc_cpu_event.h"
@@ -22,7 +23,7 @@ class ArcSystemModel {
 
   struct ThreadInfo {
     ThreadInfo();
-    ThreadInfo(int pid, const std::string& name);
+    ThreadInfo(int pid, std::string_view name);
 
     bool operator==(const ThreadInfo& other) const;
 

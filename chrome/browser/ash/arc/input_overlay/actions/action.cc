@@ -5,10 +5,14 @@
 #include "chrome/browser/ash/arc/input_overlay/actions/action.h"
 
 #include <memory>
+#include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/check_op.h"
+#include "base/logging.h"
 #include "base/strings/string_util.h"
+#include "base/types/expected_macros.h"
 #include "chrome/browser/ash/arc/input_overlay/actions/position.h"
 #include "chrome/browser/ash/arc/input_overlay/display_overlay_controller.h"
 #include "chrome/browser/ash/arc/input_overlay/touch_id_manager.h"
@@ -73,25 +77,24 @@ void InitPositions(std::vector<Position>& positions,
 }  // namespace
 
 std::unique_ptr<Position> ParsePosition(const base::DictValue& dict) {
-  const auto* type = dict.FindString(kType);
-  if (!type) {
+  ASSIGN_OR_RETURN(std::string_view type, dict.FindStr(kType), [] {
     LOG(ERROR) << "There must be type for each position.";
     return nullptr;
-  }
+  });
 
   std::unique_ptr<Position> pos;
-  if (*type == kPosition) {
+  if (type == kPosition) {
     pos = std::make_unique<Position>(PositionType::kDefault);
-  } else if (*type == kDependentPosition) {
+  } else if (type == kDependentPosition) {
     pos = std::make_unique<Position>(PositionType::kDependent);
   } else {
-    LOG(ERROR) << "There is position with unknown type: " << *type;
+    LOG(ERROR) << "There is position with unknown type: " << type;
     return nullptr;
   }
 
   bool succeed = pos->ParseFromJson(dict);
   if (!succeed) {
-    LOG(ERROR) << "Position is parsed incorrectly on type: " << *type;
+    LOG(ERROR) << "Position is parsed incorrectly on type: " << type;
     return nullptr;
   }
   return pos;
@@ -128,16 +131,15 @@ void LogTouchEvents(const std::list<ui::TouchEvent>& events) {
 std::optional<std::pair<ui::DomCode, int>> ParseKeyboardKey(
     const base::DictValue& value,
     std::string_view key_name) {
-  const std::string* key = value.FindString(kKey);
-  if (!key) {
+  ASSIGN_OR_RETURN(std::string_view key, value.FindStr(kKey), [&] {
     LOG(ERROR) << "No key-value for {" << key_name << "}.";
     return std::nullopt;
-  }
-  const auto code = ui::KeycodeConverter::CodeStringToDomCode(*key);
+  });
+  const auto code = ui::KeycodeConverter::CodeStringToDomCode(key);
   if (code == ui::DomCode::NONE) {
     LOG(ERROR)
         << "Invalid key code string. It should be similar to {KeyA}, but got {"
-        << *key << "}.";
+        << key << "}.";
     return std::nullopt;
   }
   // "modifiers" is optional.
@@ -145,14 +147,14 @@ std::optional<std::pair<ui::DomCode, int>> ParseKeyboardKey(
   int modifiers = 0;
   if (modifier_list) {
     for (const base::Value& val : *modifier_list) {
-      if (base::EqualsCaseInsensitiveASCII(val.GetString(), kCtrl)) {
+      if (base::EqualsCaseInsensitiveASCII(val.GetStr(), kCtrl)) {
         modifiers |= ui::EF_CONTROL_DOWN;
-      } else if (base::EqualsCaseInsensitiveASCII(val.GetString(), kShift)) {
+      } else if (base::EqualsCaseInsensitiveASCII(val.GetStr(), kShift)) {
         modifiers |= ui::EF_SHIFT_DOWN;
-      } else if (base::EqualsCaseInsensitiveASCII(val.GetString(), kAlt)) {
+      } else if (base::EqualsCaseInsensitiveASCII(val.GetStr(), kAlt)) {
         modifiers |= ui::EF_ALT_DOWN;
       } else {
-        LOG(WARNING) << "Modifier {" << val.GetString() << "} not considered.";
+        LOG(WARNING) << "Modifier {" << val.GetStr() << "} not considered.";
       }
     }
   }
@@ -166,8 +168,7 @@ Action::~Action() = default;
 
 bool Action::ParseFromJson(const base::DictValue& value) {
   // Name can be empty.
-  auto* name = value.FindString(kName);
-  if (name) {
+  if (std::optional<std::string_view> name = value.FindStr(kName)) {
     name_ = *name;
   }
 
@@ -191,12 +192,12 @@ bool Action::ParseFromJson(const base::DictValue& value) {
       return false;
     }
 
-    if (source.GetString() == kMouse) {
+    if (source.GetStr() == kMouse) {
       parsed_input_sources_ |= InputSource::IS_MOUSE;
-    } else if (source.GetString() == kKeyboard) {
+    } else if (source.GetStr() == kKeyboard) {
       parsed_input_sources_ |= InputSource::IS_KEYBOARD;
     } else {
-      LOG(ERROR) << "Input source {" << source.GetString()
+      LOG(ERROR) << "Input source {" << source.GetStr()
                  << "} is not supported.";
       return false;
     }

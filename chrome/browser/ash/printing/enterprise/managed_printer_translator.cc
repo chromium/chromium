@@ -8,6 +8,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/logging.h"
 #include "base/strings/stringprintf.h"
@@ -42,13 +43,14 @@ const char kUsbProtocol[] = "usb_protocol";
 std::optional<ManagedPrinterConfiguration::PpdResource> PpdResourceFromDict(
     const base::DictValue& ppd_resource) {
   std::optional<bool> autoconf = ppd_resource.FindBool(kAutoconf);
-  const std::string* effective_model = ppd_resource.FindString(kEffectiveModel);
-  const std::string* user_supplied_ppd_uri =
-      ppd_resource.FindString(kUserSuppliedPpdUri);
+  std::optional<std::string_view> effective_model =
+      ppd_resource.FindStr(kEffectiveModel);
+  std::optional<std::string_view> user_supplied_ppd_uri =
+      ppd_resource.FindStr(kUserSuppliedPpdUri);
 
   bool has_autoconf = autoconf.has_value();
-  bool has_effective_model = (effective_model != nullptr);
-  bool has_user_supplied_ppd_uri = (user_supplied_ppd_uri != nullptr);
+  bool has_effective_model = static_cast<bool>(effective_model);
+  bool has_user_supplied_ppd_uri = static_cast<bool>(user_supplied_ppd_uri);
 
   bool has_one_ppd_resource =
       (has_autoconf + has_effective_model + has_user_supplied_ppd_uri) == 1;
@@ -177,22 +179,19 @@ UsbDeviceIdProtoFromDict(const base::DictValue& dict) {
 
 std::optional<ManagedPrinterConfiguration> ManagedPrinterConfigFromDict(
     const base::DictValue& config) {
-  const std::string* guid = config.FindString(kGuid);
-  const std::string* display_name = config.FindString(kDisplayName);
-  const std::string* description = config.FindString(kDescription);
-  const std::string* uri = config.FindString(kUri);
   const base::DictValue* usb_device_id_dict = config.FindDict(kUsbDeviceId);
   const base::DictValue* ppd_resource = config.FindDict(kPpdResource);
   const base::DictValue* print_job_options = config.FindDict(kPrintJobOptions);
 
   ManagedPrinterConfiguration result;
-  if (guid) {
+  if (std::optional<std::string_view> guid = config.FindStr(kGuid)) {
     result.set_guid(*guid);
   }
-  if (display_name) {
+  if (std::optional<std::string_view> display_name =
+          config.FindStr(kDisplayName)) {
     result.set_display_name(*display_name);
   }
-  if (uri) {
+  if (std::optional<std::string_view> uri = config.FindStr(kUri)) {
     if (usb_device_id_dict) {
       LOG(WARNING) << base::StringPrintf(
           "Could not convert a dictionary to ManagedPrinterConfiguration: "
@@ -213,7 +212,8 @@ std::optional<ManagedPrinterConfiguration> ManagedPrinterConfigFromDict(
     }
     *result.mutable_usb_device_id() = usb_device_id.value();
   }
-  if (description) {
+  if (std::optional<std::string_view> description =
+          config.FindStr(kDescription)) {
     result.set_description(*description);
   }
   if (ppd_resource) {

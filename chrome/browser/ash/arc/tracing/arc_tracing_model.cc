@@ -6,6 +6,10 @@
 
 #include <inttypes.h>
 
+#include <optional>
+#include <string>
+#include <string_view>
+
 #include "base/compiler_specific.h"
 #include "base/containers/to_vector.h"
 #include "base/json/json_reader.h"
@@ -375,8 +379,8 @@ bool ArcTracingModel::Build(const std::string& data) {
     return false;
   }
 
-  const std::string* sys_traces = dictionary->FindString("systemTraceEvents");
-  if (sys_traces) {
+  if (std::optional<std::string_view> sys_traces =
+          dictionary->FindStr("systemTraceEvents")) {
     if (!ConvertSysTraces(*sys_traces)) {
       LOG(ERROR) << "Failed to convert systrace data";
       return false;
@@ -533,7 +537,7 @@ bool ArcTracingModel::ProcessEvent(base::ListValue* events) {
   return true;
 }
 
-bool ArcTracingModel::ConvertSysTraces(const std::string& sys_traces) {
+bool ArcTracingModel::ConvertSysTraces(std::string_view sys_traces) {
   size_t new_line_pos = 0;
 
   GraphicsEventsContext graphics_events_context;
@@ -576,8 +580,8 @@ bool ArcTracingModel::ConvertSysTraces(const std::string& sys_traces) {
       break;
     }
 
-    const std::string line =
-        sys_traces.substr(new_line_pos, end_line_pos - new_line_pos);
+    const std::string line(
+        sys_traces.substr(new_line_pos, end_line_pos - new_line_pos));
     new_line_pos = end_line_pos + 1;
 
     // Skip comments and empty lines.

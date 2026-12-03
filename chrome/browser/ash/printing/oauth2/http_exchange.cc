@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ash/printing/oauth2/http_exchange.h"
 
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -101,7 +102,7 @@ void HttpExchange::Exchange(
           data += base::NumberToString(kv.second.GetInt());
           break;
         case base::Value::Type::STRING:
-          data += base::EscapeUrlEncodedData(kv.second.GetString(), true);
+          data += base::EscapeUrlEncodedData(kv.second.GetStr(), true);
           break;
         default:
           error_msg_ = "Cannot save a vector value as x-www-form-urlencoded.";
@@ -272,7 +273,7 @@ bool HttpExchange::ParamArrayStringContains(const std::string& name,
   }
   const auto& node_as_list = node->GetList();
   for (auto& element : node_as_list) {
-    if (element.is_string() && element.GetString() == value) {
+    if (element.is_string() && element.GetStr() == value) {
       // Success!
       return true;
     }
@@ -300,7 +301,7 @@ bool HttpExchange::ParamArrayStringEquals(
     bool are_equal = true;
     for (size_t i = 0; i < value.size() && are_equal; ++i) {
       const auto& element = node_as_list[i];
-      if (!element.is_string() || element.GetString() != value[i]) {
+      if (!element.is_string() || element.GetStr() != value[i]) {
         are_equal = false;
       }
     }
@@ -333,12 +334,12 @@ bool HttpExchange::ParamStringGet(const std::string& name,
     error_msg_ = base::StrCat({"Field ", name, " must be a string"});
     return false;
   }
-  if (required && node->GetString().empty()) {
+  if (required && node->GetStr().empty()) {
     error_msg_ = base::StrCat({"Field ", name, " cannot be empty"});
     return false;
   }
   if (value) {
-    *value = node->GetString();
+    *value = node->GetStr();
   }
   return true;
 }
@@ -354,7 +355,7 @@ bool HttpExchange::ParamStringEquals(const std::string& name,
     error_msg_ = base::StrCat({"Field ", name, " must be a string"});
     return false;
   }
-  if (value != node->GetString()) {
+  if (value != node->GetStr()) {
     error_msg_ = base::StrCat({"Field ", name, " must be equal '", value, "'"});
     return false;
   }
@@ -372,7 +373,7 @@ bool HttpExchange::ParamURLGet(const std::string& name,
     error_msg_ = base::StrCat({"Field ", name, " must be an URL"});
     return false;
   }
-  GURL gurl(node->GetString());
+  GURL gurl(node->GetStr());
   if (gurl.is_valid() && gurl.IsStandard() && gurl.scheme() == "https") {
     // Success!
     if (value) {
@@ -396,7 +397,7 @@ bool HttpExchange::ParamURLEquals(const std::string& name,
     error_msg_ = base::StrCat({"Field ", name, " must be an URL"});
     return false;
   }
-  if (value != GURL(node->GetString())) {
+  if (value != GURL(node->GetStr())) {
     error_msg_ =
         base::StrCat({"Field ", name, " must be equal '", value.spec(), "'"});
     return false;

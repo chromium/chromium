@@ -5,6 +5,8 @@
 #include "chrome/browser/ash/guest_os/guest_os_session_tracker.h"
 
 #include <memory>
+#include <optional>
+#include <string_view>
 
 #include "base/callback_list.h"
 #include "base/containers/flat_tree.h"
@@ -142,7 +144,7 @@ std::optional<GuestInfo> GuestOsSessionTracker::GetInfo(const GuestId& id) {
 }
 
 std::optional<vm_tools::concierge::VmInfo> GuestOsSessionTracker::GetVmInfo(
-    const std::string& vm_name) {
+    std::string_view vm_name) {
   auto iter = vms_.find(vm_name);
   if (iter == vms_.end()) {
     return std::nullopt;

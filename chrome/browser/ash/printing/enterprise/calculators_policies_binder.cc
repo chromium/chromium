@@ -40,7 +40,7 @@ std::vector<std::string> ConvertToVector(const base::ListValue& list) {
 
   for (const base::Value& value : list) {
     if (value.is_string()) {
-      string_list.push_back(value.GetString());
+      string_list.emplace_back(value.GetStr());
     }
   }
   return string_list;

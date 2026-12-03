@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_ASH_GUEST_OS_GUEST_OS_SESSION_TRACKER_H_
 #define CHROME_BROWSER_ASH_GUEST_OS_GUEST_OS_SESSION_TRACKER_H_
 
+#include <string_view>
+
 #include "base/callback_list.h"
 #include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
@@ -72,7 +74,7 @@ class GuestOsSessionTracker : protected ash::ConciergeClient::VmObserver,
   // Returns information about a running VM. Returns nullopt if the VM
   // isn't recognised e.g. it's not running.
   std::optional<vm_tools::concierge::VmInfo> GetVmInfo(
-      const std::string& vm_name);
+      std::string_view vm_name);
 
   // Given a container_token for a running guest, returns its GuestId. Returns
   // nullopt if the token isn't recognised.

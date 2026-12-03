@@ -27,7 +27,7 @@ namespace {
 
 // Return the first unknown variable in |input|, or |nullopt| if no unknown
 // variables exist.
-std::optional<std::string_view> FindUnknownVariable(const std::string& input) {
+std::optional<std::string_view> FindUnknownVariable(std::string_view input) {
   const std::string variable_matcher = base::StringPrintf(
       "%s|%s|%s|%s|%s|%s|%s", kUserEmail, kUserEmailName, kUserEmailDomain,
       kDeviceDirectoryId, kDeviceSerialNumber, kDeviceAssetId,
@@ -52,7 +52,7 @@ std::optional<std::string_view> FindUnknownVariable(const std::string& input) {
 // Add warning messages in |arc_policy| for invalid variables in
 // |managed_configutation|.
 void WarnInvalidVariablesInManagedConfiguration(
-    const std::string& application_package_name,
+    std::string_view application_package_name,
     const base::DictValue& managed_configuration,
     policy::PolicyMap::Entry* arc_policy) {
   CHECK(arc_policy, base::NotFatalUntil::M160);
@@ -70,7 +70,7 @@ void WarnInvalidVariablesInManagedConfiguration(
       continue;
 
     std::optional<std::string_view> unknown_variable =
-        FindUnknownVariable(value.GetString());
+        FindUnknownVariable(value.GetStr());
     if (!unknown_variable.has_value())
       continue;
 
@@ -97,7 +97,7 @@ void ArcPolicyHandler::PrepareForDisplaying(policy::PolicyMap* policies) const {
     return;
 
   std::optional<base::Value> json = base::JSONReader::Read(
-      value->GetString(), base::JSONParserOptions::JSON_ALLOW_TRAILING_COMMAS);
+      value->GetStr(), base::JSONParserOptions::JSON_ALLOW_TRAILING_COMMAS);
   if (!json.has_value())
     return;
   const base::DictValue& arc_policy = json->GetDict();
@@ -117,11 +117,9 @@ void ArcPolicyHandler::PrepareForDisplaying(policy::PolicyMap* policies) const {
     if (!managed_configuration)
       continue;
 
-    const std::string* package_name =
-        application.FindString(ArcPolicyBridge::kPackageName);
     WarnInvalidVariablesInManagedConfiguration(
-        package_name ? *package_name : "", *managed_configuration,
-        policies->GetMutable(policy_name()));
+        application.FindStr(ArcPolicyBridge::kPackageName).value_or(""),
+        *managed_configuration, policies->GetMutable(policy_name()));
   }
 }
 

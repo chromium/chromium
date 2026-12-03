@@ -21,6 +21,7 @@
 #include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/types/expected_macros.h"
 #include "base/uuid.h"
 #include "base/values.h"
 #include "chrome/browser/ash/arc/enterprise/cert_store/cert_store_service.h"
@@ -170,7 +171,7 @@ void AddOncCaCertsToPolicies(const policy::PolicyMap& policy_map,
     return;
   }
 
-  const std::string& onc_blob = onc_policy_value->GetString();
+  std::string_view onc_blob = onc_policy_value->GetStr();
   base::ListValue certificates;
   {
     base::ListValue unused_network_configs;
@@ -192,9 +193,8 @@ void AddOncCaCertsToPolicies(const policy::PolicyMap& policy_map,
     }
 
     const base::DictValue& cert_dict = certificate.GetDict();
-    const std::string* const cert_type =
-        cert_dict.FindString(::onc::certificate::kType);
-    if (!cert_type || *cert_type != ::onc::certificate::kAuthority) {
+    if (cert_dict.FindStr(::onc::certificate::kType) !=
+        ::onc::certificate::kAuthority) {
       continue;
     }
 
@@ -210,7 +210,7 @@ void AddOncCaCertsToPolicies(const policy::PolicyMap& policy_map,
         NOTREACHED();
       }
 
-      if (list_val.GetString() == ::onc::certificate::kWeb) {
+      if (list_val.GetStr() == ::onc::certificate::kWeb) {
         // "Web" implies that the certificate is to be trusted for SSL
         // identification.
         web_trust_flag = true;
@@ -221,8 +221,8 @@ void AddOncCaCertsToPolicies(const policy::PolicyMap& policy_map,
       continue;
     }
 
-    const std::string* const x509_data =
-        cert_dict.FindString(::onc::certificate::kX509);
+    std::optional<std::string_view> x509_data =
+        cert_dict.FindStr(::onc::certificate::kX509);
     if (!x509_data) {
       continue;
     }
@@ -318,11 +318,8 @@ void FilterAppsOnReven(base::DictValue* arc_policy) {
 
   applications->EraseIf([](const base::Value& val) {
     const base::DictValue& application = val.GetDict();
-    const std::string* package_name =
-        application.FindString(ArcPolicyBridge::kPackageName);
-    if (!package_name) {
-      return true;
-    }
+    ASSIGN_OR_RETURN(std::string_view package_name,
+                     application.FindStr(ArcPolicyBridge::kPackageName), true);
 
     // Define a set of certified package names for Android VPN apps on Reven.
     static constexpr auto kAllowedPackages =
@@ -339,8 +336,8 @@ void FilterAppsOnReven(base::DictValue* arc_policy) {
             "com.cloudflare.cloudflareoneagent",
         });
 
-    bool is_allowed = kAllowedPackages.contains(*package_name);
-    bool is_zscaler = package_name->starts_with("zscaler.com.");
+    bool is_allowed = kAllowedPackages.contains(package_name);
+    bool is_zscaler = package_name.starts_with("zscaler.com.");
     return !is_allowed && !is_zscaler;
   });
 }
@@ -366,7 +363,7 @@ base::DictValue ParseArcPoliciesToDict(const policy::PolicyMap& policy_map) {
     std::optional<base::Value> app_policy_dict;
     if (app_policy_value->is_string()) {
       app_policy_dict = base::JSONReader::Read(
-          app_policy_value->GetString(),
+          app_policy_value->GetStr(),
           base::JSONParserOptions::JSON_ALLOW_TRAILING_COMMAS);
     }
     if (app_policy_dict.has_value() && app_policy_dict.value().is_dict()) {
@@ -375,10 +372,8 @@ base::DictValue ParseArcPoliciesToDict(const policy::PolicyMap& policy_map) {
       // JSONStringValues which are based on std::string_view instead of string.
       filtered_policies.Merge(std::move(app_policy_dict.value().GetDict()));
     } else {
-      std::string app_policy_string =
-          app_policy_value->is_string() ? app_policy_value->GetString() : "";
       LOG(ERROR) << "Value of ArcPolicy has invalid format: "
-                 << app_policy_string;
+                 << app_policy_value->GetIfStr().value_or("");
     }
   }
   return filtered_policies;
@@ -525,7 +520,7 @@ void RecordPolicyMetrics(const policy::PolicyMap& policy) {
   const base::Value* const arc_policy =
       policy.GetValue(policy::key::kArcPolicy, base::Value::Type::STRING);
   if (arc_policy) {
-    policy_util::RecordPolicyMetrics(arc_policy->GetString());
+    policy_util::RecordPolicyMetrics(arc_policy->GetStr());
   }
 }
 
@@ -824,10 +819,8 @@ void ArcPolicyBridge::ActivateArcIfRequiredByPolicy(
   }
   bool hasForceInstallApps =
       std::any_of(apps->cbegin(), apps->cend(), [](const auto& app) {
-        const std::string* install_type =
-            app.GetDict().FindString(kPolicyAppInstallType);
-        return install_type != nullptr &&
-               *install_type == kPolicyAppInstallTypeForceInstalled;
+        return app.GetDict().FindStr(kPolicyAppInstallType) ==
+               kPolicyAppInstallTypeForceInstalled;
       });
   if (hasForceInstallApps) {
     VLOG(1) << "Force install apps found, allowing ARC activation.";

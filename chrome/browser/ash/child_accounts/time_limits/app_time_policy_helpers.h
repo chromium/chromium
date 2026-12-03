@@ -8,6 +8,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/values.h"
 #include "components/services/app_service/public/cpp/app_types.h"
@@ -40,11 +41,11 @@ extern const char kMinInt[];
 extern const char kActivityReportingEnabled[];
 
 // Converts between apps::AppType and string used by app time limits policies.
-apps::AppType PolicyStringToAppType(const std::string& app_type);
+apps::AppType PolicyStringToAppType(std::string_view app_type);
 std::string AppTypeToPolicyString(apps::AppType app_type);
 
 // Converts between AppRestriction and string used by app time limits policies.
-AppRestriction PolicyStringToAppRestriction(const std::string& restriction);
+AppRestriction PolicyStringToAppRestriction(std::string_view restriction);
 std::string AppRestrictionToPolicyString(const AppRestriction& restriction);
 
 // Deserializes AppId from |dict|.

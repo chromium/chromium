@@ -23,7 +23,7 @@ MultiScreenCapturePolicyHandler::MultiScreenCapturePolicyHandler()
 MultiScreenCapturePolicyHandler::~MultiScreenCapturePolicyHandler() = default;
 
 bool MultiScreenCapturePolicyHandler::CheckListEntry(const base::Value& value) {
-  return web_app::IsolatedWebAppUrlInfo::Create(GURL(value.GetString()))
+  return web_app::IsolatedWebAppUrlInfo::Create(GURL(value.GetStr()))
       .has_value();
 }
 

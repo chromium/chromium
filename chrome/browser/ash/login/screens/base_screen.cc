@@ -48,7 +48,7 @@ void BaseScreen::HandleUserAction(const base::ListValue& args) {
   CHECK(!args.empty());
   if (is_hidden_) {
     LOG(WARNING) << "User action came when screen is hidden: action_id="
-                 << args[0].GetString();
+                 << args[0].GetStr();
     const bool debugger_enabled =
         base::CommandLine::ForCurrentProcess()->HasSwitch(
             switches::kShowOobeDevOverlay);

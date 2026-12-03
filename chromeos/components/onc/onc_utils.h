@@ -8,6 +8,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/component_export.h"
 #include "base/values.h"
@@ -112,7 +113,7 @@ base::DictValue MaskCredentialsInOncObject(const OncValueSignature& signature,
 // caller). Even if false is returned, some configuration might be added to the
 // output arguments and should be further processed by the caller.
 COMPONENT_EXPORT(CHROMEOS_ONC)
-bool ParseAndValidateOncForImport(const std::string& onc_blob,
+bool ParseAndValidateOncForImport(std::string_view onc_blob,
                                   ::onc::ONCSource onc_source,
                                   base::ListValue* network_configs,
                                   base::DictValue* global_network_config,

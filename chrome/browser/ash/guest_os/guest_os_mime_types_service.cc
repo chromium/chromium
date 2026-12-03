@@ -5,7 +5,9 @@
 #include "chrome/browser/ash/guest_os/guest_os_mime_types_service.h"
 
 #include <map>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/logging.h"
@@ -56,23 +58,23 @@ std::string GuestOsMimeTypesService::GetMimeType(
       std::string extension = file_path.Extension();
       // Remove leading dot.
       extension.erase(0, 1);
-      const std::string* result = container->FindString(extension);
+      std::optional<std::string_view> result = container->FindStr(extension);
       if (!result) {
         // Try lowercase.
-        result = container->FindString(base::ToLowerASCII(extension));
+        result = container->FindStr(base::ToLowerASCII(extension));
       }
       // If this was a double extension, then try FinalExtension().
       if (!result && extension.find('.') != std::string::npos) {
         extension = file_path.FinalExtension();
         extension.erase(0, 1);
-        result = container->FindString(extension);
+        result = container->FindStr(extension);
         if (!result) {
           // Try lowercase.
-          result = container->FindString(base::ToLowerASCII(extension));
+          result = container->FindStr(base::ToLowerASCII(extension));
         }
       }
       if (result) {
-        return *result;
+        return std::string(*result);
       }
     }
   }
@@ -81,7 +83,7 @@ std::string GuestOsMimeTypesService::GetMimeType(
 
 std::vector<std::string>
 GuestOsMimeTypesService::GetExtensionTypesFromMimeTypes(
-    const std::set<std::string>& supported_mime_types,
+    const base::flat_set<std::string>& supported_mime_types,
     const std::string& vm_name,
     const std::string& container_name) const {
   const base::DictValue* vm =
@@ -100,7 +102,7 @@ GuestOsMimeTypesService::GetExtensionTypesFromMimeTypes(
 
   std::vector<std::string> extension_types;
   for (auto entry : *extension_to_mime) {
-    if (supported_mime_types.contains(entry.second.GetString())) {
+    if (supported_mime_types.contains(entry.second.GetStr())) {
       extension_types.push_back(entry.first);
     }
   }

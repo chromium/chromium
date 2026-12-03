@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <memory>
+#include <string>
+#include <string_view>
 
 #include "ash/constants/ash_features.h"
 #include "base/check.h"
@@ -235,10 +237,10 @@ void SamlConfirmPasswordScreen::HideImpl() {
 }
 
 void SamlConfirmPasswordScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == "inputPassword") {
     CHECK_EQ(args.size(), 2u);
-    TryPassword(args[1].GetString());
+    TryPassword(std::string(args[1].GetStr()));
     return;
   }
 

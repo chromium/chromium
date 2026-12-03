@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/child_accounts/parent_access_code/authenticator.h"
 
+#include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -35,7 +37,7 @@ constexpr char kClockDriftDictKey[] = "clock_drift_tolerance";
 // static
 std::optional<AccessCodeConfig> AccessCodeConfig::FromDictionary(
     const base::DictValue& dict) {
-  const std::string* secret = dict.FindString(kSharedSecretDictKey);
+  std::optional<std::string_view> secret = dict.FindStr(kSharedSecretDictKey);
   if (!secret || secret->empty())
     return std::nullopt;
 
@@ -56,7 +58,7 @@ std::optional<AccessCodeConfig> AccessCodeConfig::FromDictionary(
                           base::Seconds(*clock_drift));
 }
 
-AccessCodeConfig::AccessCodeConfig(const std::string& shared_secret,
+AccessCodeConfig::AccessCodeConfig(std::string_view shared_secret,
                                    base::TimeDelta code_validity,
                                    base::TimeDelta clock_drift_tolerance)
     : shared_secret_(shared_secret),

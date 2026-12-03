@@ -6,10 +6,12 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/json/json_reader.h"
 #include "base/json/json_string_value_serializer.h"
 #include "base/json/json_writer.h"
+#include "base/types/expected_macros.h"
 #include "components/version_info/version_info.h"
 #include "google_apis/credentials_mode.h"
 #include "google_apis/google_api_keys.h"
@@ -149,14 +151,12 @@ void SocsCookieFetcher::OnSimpleLoaderComplete(
 
 void SocsCookieFetcher::ProcessValidTokenResponse(
     base::DictValue json_response) {
-  const std::string* cookie_header =
-      json_response.FindString(kCookieHeaderEntry);
-  if (!cookie_header) {
-    LOG(WARNING) << "Response does not contain cookie header.";
-    consumer_->OnApiCallFailed(Status::kFetchNoCookie);
-    return;
-  }
-  consumer_->OnCookieFetched(*cookie_header);
+  ASSIGN_OR_RETURN(std::string_view cookie_header,
+                   json_response.FindStr(kCookieHeaderEntry), [this] {
+                     LOG(WARNING) << "Response does not contain cookie header.";
+                     consumer_->OnApiCallFailed(Status::kFetchNoCookie);
+                   });
+  consumer_->OnCookieFetched(std::string(cookie_header));
 }
 
 }  // namespace app_list

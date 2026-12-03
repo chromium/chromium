@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -52,14 +53,14 @@ GuestId::GuestId(std::string vm_name, std::string container_name) noexcept
 GuestId::GuestId(const base::Value& value) noexcept {
   const base::DictValue* dict = value.GetIfDict();
   vm_type = VmTypeFromPref(value);
-  const std::string* vm = nullptr;
-  const std::string* container = nullptr;
+  std::optional<std::string_view> vm;
+  std::optional<std::string_view> container;
   if (dict != nullptr) {
-    vm = dict->FindString(prefs::kVmNameKey);
-    container = dict->FindString(prefs::kContainerNameKey);
+    vm = dict->FindStr(prefs::kVmNameKey);
+    container = dict->FindStr(prefs::kContainerNameKey);
   }
-  vm_name = vm ? *vm : "";
-  container_name = container ? *container : "";
+  vm_name = vm.value_or("");
+  container_name = container.value_or("");
 }
 
 base::flat_map<std::string, std::string> GuestId::ToMap() const {
@@ -124,11 +125,9 @@ std::optional<GuestId> Deserialize(std::string_view guest_id_string) {
 }
 
 bool MatchContainerDict(const base::Value& dict, const GuestId& container_id) {
-  const std::string* vm_name = dict.GetDict().FindString(prefs::kVmNameKey);
-  const std::string* container_name =
-      dict.GetDict().FindString(prefs::kContainerNameKey);
-  return (vm_name && *vm_name == container_id.vm_name) &&
-         (container_name && *container_name == container_id.container_name);
+  return dict.GetDict().FindStr(prefs::kVmNameKey) == container_id.vm_name &&
+         dict.GetDict().FindStr(prefs::kContainerNameKey) ==
+             container_id.container_name;
 }
 
 std::vector<GuestId> GetContainers(Profile* profile, VmType vm_type) {
@@ -220,9 +219,7 @@ std::optional<int> GetContainerVmType(Profile* profile,
   const base::ListValue& containers =
       profile->GetPrefs()->GetList(prefs::kGuestOsContainers);
   for (const auto& dict : containers) {
-    const std::string* curr_vm_name =
-        dict.GetDict().FindString(prefs::kVmNameKey);
-    if (curr_vm_name && *curr_vm_name == vm_name) {
+    if (dict.GetDict().FindStr(prefs::kVmNameKey) == vm_name) {
       return dict.GetDict().FindInt(guest_os::prefs::kVmTypeKey);
     }
   }
@@ -236,9 +233,8 @@ bool UpdateContainerVmType(Profile* profile,
                                guest_os::prefs::kGuestOsContainers);
 
   auto it = std::ranges::find_if(*updater, [&](const auto& dict) {
-    const std::string* vm_name =
-        dict.GetDict().FindString(guest_os::prefs::kVmNameKey);
-    return vm_name && *vm_name == container_vm_name;
+    return dict.GetDict().FindStr(guest_os::prefs::kVmNameKey) ==
+           container_vm_name;
   });
   if (it != updater->end()) {
     std::optional<int> existing_vm_type =

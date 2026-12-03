@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_pref_names.h"
@@ -127,10 +128,10 @@ std::unique_ptr<Registry::RestoredFileSystems> Registry::RestoreFileSystems(
 
     const base::DictValue& file_system = file_system_it.second.GetDict();
 
-    const std::string* file_system_id =
-        file_system.FindString(kPrefKeyFileSystemId);
-    const std::string* display_name =
-        file_system.FindString(kPrefKeyDisplayName);
+    std::optional<std::string_view> file_system_id =
+        file_system.FindStr(kPrefKeyFileSystemId);
+    std::optional<std::string_view> display_name =
+        file_system.FindStr(kPrefKeyDisplayName);
     std::optional<bool> writable = file_system.FindBool(kPrefKeyWritable);
     std::optional<bool> supports_notify_tag =
         file_system.FindBool(kPrefKeySupportsNotifyTag);
@@ -171,12 +172,12 @@ std::unique_ptr<Registry::RestoredFileSystems> Registry::RestoreFileSystems(
 
         const base::DictValue& watcher = watcher_it.second.GetDict();
 
-        const std::string* entry_path =
-            watcher.FindString(kPrefKeyWatcherEntryPath);
+        std::optional<std::string_view> entry_path =
+            watcher.FindStr(kPrefKeyWatcherEntryPath);
         std::optional<bool> recursive =
             watcher.FindBool(kPrefKeyWatcherRecursive);
-        const std::string* last_tag =
-            watcher.FindString(kPrefKeyWatcherLastTag);
+        std::optional<std::string_view> last_tag =
+            watcher.FindStr(kPrefKeyWatcherLastTag);
         const base::ListValue* persistent_origins =
             watcher.FindList(kPrefKeyWatcherPersistentOrigins);
 
@@ -198,7 +199,7 @@ std::unique_ptr<Registry::RestoredFileSystems> Registry::RestoreFileSystems(
             LOG(ERROR) << "Malformed subscriber information in preferences.";
             continue;
           }
-          const GURL origin_as_gurl(persistent_origin.GetString());
+          const GURL origin_as_gurl(persistent_origin.GetStr());
           restored_watcher.subscribers[origin_as_gurl].origin = origin_as_gurl;
           restored_watcher.subscribers[origin_as_gurl].persistent = true;
         }

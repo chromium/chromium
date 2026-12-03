@@ -5,12 +5,14 @@
 #include "chrome/browser/ash/arc/input_overlay/util.h"
 
 #include <algorithm>
+#include <string_view>
 
 #include "ash/constants/ash_features.h"
 #include "ash/public/cpp/window_properties.h"
 #include "base/notreached.h"
 #include "chrome/browser/ash/arc/input_overlay/actions/action.h"
 #include "chrome/browser/ash/arc/input_overlay/actions/input_element.h"
+#include "chrome/browser/ash/arc/input_overlay/db/proto/app_data.pb.h"
 #include "chromeos/ash/experiences/arc/arc_util.h"
 #include "ui/aura/window.h"
 #include "ui/events/event.h"
@@ -47,7 +49,7 @@ bool IsSameDomCode(ui::DomCode a, ui::DomCode b) {
           ModifierDomCodeToEventFlag(a) == ModifierDomCodeToEventFlag(b));
 }
 
-MouseAction ConvertToMouseActionEnum(const std::string& mouse_action) {
+MouseAction ConvertToMouseActionEnum(std::string_view mouse_action) {
   if (mouse_action == kPrimaryClick) {
     return MouseAction::PRIMARY_CLICK;
   } else if (mouse_action == kSecondaryClick) {

@@ -8,8 +8,10 @@
 #include <stdint.h>
 
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 
 #include "base/values.h"
 
@@ -136,10 +138,10 @@ bool IsArcDisabledForEnterprise();
 // has JSON blob format, see
 // https://chromeenterprise.google/policies/?policy=ArcPolicy
 std::set<std::string> GetRequestedPackagesFromArcPolicy(
-    const std::string& arc_policy);
+    std::string_view arc_policy);
 
 // Records metrics about the policy e.g. keys, install types, etc.
-void RecordPolicyMetrics(const std::string& arc_policy);
+void RecordPolicyMetrics(std::string_view arc_policy);
 
 // Maps an app install type to all packages within the policy that have this
 // install type.
@@ -154,7 +156,7 @@ std::optional<ArcPolicyKey> GetPolicyKeyFromString(
     const std::string& policy_key);
 
 // Parses policy JSON string to a dictionary.
-std::optional<base::Value> ParsePolicyJson(const std::string& arc_policy);
+std::optional<base::Value> ParsePolicyJson(std::string_view arc_policy);
 
 }  // namespace policy_util
 }  // namespace arc

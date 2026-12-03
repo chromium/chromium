@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <iterator>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/check_deref.h"
@@ -94,7 +95,7 @@ std::set<std::string> GetRequestedPackagesFromPolicy(const PolicyMap& policy) {
     return {};
 
   return arc::policy_util::GetRequestedPackagesFromArcPolicy(
-      arc_policy->GetString());
+      arc_policy->GetStr());
 }
 
 // Returns `stateful_path_for_testing` if set, and the stateful partition path
@@ -220,11 +221,12 @@ void ArcAppInstallEventLogger::OnComplianceReportReceived(
     if (!reason || *reason != kNonComplianceReasonAppNotInstalled) {
       continue;
     }
-    const std::string* const app_name = details_dict.FindString("packageName");
+    std::optional<std::string_view> app_name =
+        details_dict.FindStr("packageName");
     if (!app_name || app_name->empty()) {
       continue;
     }
-    noncompliant_apps_in_report.insert(*app_name);
+    noncompliant_apps_in_report.emplace(*app_name);
   }
   const std::set<std::string> all_installed_apps = GetDifference(
       all_force_install_apps_in_policy, noncompliant_apps_in_report);
@@ -258,7 +260,7 @@ std::set<std::string> ArcAppInstallEventLogger::GetPackagesFromPref(
     if (!package.is_string()) {
       continue;
     }
-    packages.insert(package.GetString());
+    packages.emplace(package.GetStr());
   }
   return packages;
 }

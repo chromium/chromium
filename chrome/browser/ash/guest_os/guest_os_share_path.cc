@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <string_view>
 #include <variant>
 
 #include "base/barrier_callback.h"
@@ -113,7 +114,7 @@ void OnGotSharePathResponses(guest_os::SuccessCallback callback,
 }
 
 void RemovePersistedPathFromPrefs(base::DictValue& shared_paths,
-                                  const std::string& vm_name,
+                                  std::string_view vm_name,
                                   const base::FilePath& path) {
   // |shared_paths| format is {'path': ['vm1', vm2']}.
   // If |path| exists, remove |vm_name| from list of VMs.
@@ -149,9 +150,9 @@ bool AppendRelativePath(const base::FilePath& parent,
 namespace guest_os {
 
 SharedPathInfo::SharedPathInfo(std::unique_ptr<base::FilePathWatcher> watcher,
-                               const std::string& vm_name)
+                               std::string_view vm_name)
     : watcher(std::move(watcher)) {
-  vm_names.insert(vm_name);
+  vm_names.emplace(vm_name);
 }
 SharedPathInfo::SharedPathInfo(SharedPathInfo&&) = default;
 SharedPathInfo::~SharedPathInfo() = default;
@@ -206,7 +207,7 @@ void GuestOsSharePath::RemoveObserver(Observer* obs) {
   observers_.RemoveObserver(obs);
 }
 
-void GuestOsSharePath::CallSeneschalSharePath(const std::string& vm_name,
+void GuestOsSharePath::CallSeneschalSharePath(std::string_view vm_name,
                                               uint32_t seneschal_server_handle,
                                               const base::FilePath& path,
                                               SharePathCallback callback) {
@@ -492,9 +493,9 @@ std::vector<base::FilePath> GuestOsSharePath::GetPersistedSharedPaths(
     for (const auto& vm : it.second.GetList()) {
       // Register all shared paths for all VMs since we want FilePathWatchers
       // to start immediately.
-      RegisterSharedPath(vm.GetString(), path);
+      RegisterSharedPath(vm.GetStr(), path);
       // Only add to result if path is shared with specified |vm_name|.
-      if (vm.GetString() == vm_name) {
+      if (vm.GetStr() == vm_name) {
         result.emplace_back(path);
       }
     }
@@ -612,13 +613,13 @@ void GuestOsSharePath::OnVolumeMounted(ash::MountError error_code,
     }
     const auto& vms = it.second.GetList();
     for (const auto& vm : vms) {
-      RegisterSharedPath(vm.GetString(), path);
+      RegisterSharedPath(vm.GetStr(), path);
       auto vm_info =
           GuestOsSessionTrackerFactory::GetForProfile(profile_)->GetVmInfo(
-              vm.GetString());
+              vm.GetStr());
       if (vm_info) {
         CallSeneschalSharePath(
-            vm.GetString(), vm_info->seneschal_server_handle(), path,
+            vm.GetStr(), vm_info->seneschal_server_handle(), path,
             base::BindOnce(seneschal_callback_, "share-on-mount", path));
       }
     }
@@ -651,14 +652,14 @@ void GuestOsSharePath::OnVolumeUnmounted(ash::MountError error_code,
   }
 }
 
-void GuestOsSharePath::RegisterSharedPath(const std::string& vm_name,
+void GuestOsSharePath::RegisterSharedPath(std::string_view vm_name,
                                           const base::FilePath& path) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
   // Paths may be called to be shared multiple times for the same or different
   // vm.  If path is already registered, add vm_name to list of VMs shared with
   // and return.
   if (auto* info = FindSharedPathInfo(path)) {
-    info->vm_names.insert(vm_name);
+    info->vm_names.emplace(vm_name);
     return;
   }
 

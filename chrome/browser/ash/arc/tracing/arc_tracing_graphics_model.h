@@ -5,8 +5,10 @@
 #ifndef CHROME_BROWSER_ASH_ARC_TRACING_ARC_TRACING_GRAPHICS_MODEL_H_
 #define CHROME_BROWSER_ASH_ARC_TRACING_ARC_TRACING_GRAPHICS_MODEL_H_
 
+#include <cstdint>
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/time/time.h"
@@ -114,7 +116,7 @@ class ArcTracingGraphicsModel {
 
   struct BufferEvent {
     BufferEvent(EventType type, int64_t timestamp);
-    BufferEvent(EventType type, int64_t timestamp, const std::string& content);
+    BufferEvent(EventType type, int64_t timestamp, std::string_view content);
 
     bool operator==(const BufferEvent& other) const;
 
@@ -124,7 +126,7 @@ class ArcTracingGraphicsModel {
   };
 
   struct ViewId {
-    ViewId(int task_id, const std::string& activity);
+    ViewId(int task_id, std::string_view activity);
 
     bool operator<(const ViewId& other) const;
     bool operator==(const ViewId& other) const;

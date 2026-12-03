@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -373,9 +374,9 @@ bool ChooseAndSetDefaultTaskFromPolicyPrefs(
   // entries.
   base::flat_set<std::string> default_handlers_for_entries;
   for (const auto& entry : entries) {
-    if (auto* policy_default_handler =
-            policy_default_handlers.FindString(entry.path.Extension())) {
-      default_handlers_for_entries.insert(*policy_default_handler);
+    if (std::optional<std::string_view> policy_default_handler =
+            policy_default_handlers.FindStr(entry.path.Extension())) {
+      default_handlers_for_entries.emplace(*policy_default_handler);
     }
   }
 

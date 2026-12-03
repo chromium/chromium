@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/signin/token_handle_store.h"
 
+#include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -12,6 +14,7 @@
 #include "base/json/values_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/types/expected_macros.h"
 #include "components/account_id/account_id.h"
 #include "components/account_manager_core/chromeos/account_manager.h"
 #include "components/prefs/pref_registry_simple.h"
@@ -237,13 +240,12 @@ void TokenHandleStore::OnGetTokenHash(
     PrefService* token_handle_mapping_store,
     const std::string& token,
     const std::string& account_manager_stored_hash) const {
-  const std::string* prefs_stored_hash =
-      token_handle_mapping_store->GetDict(kTokenHandleMap).FindString(token);
-  if (!prefs_stored_hash) {
-    return;
-  }
+  ASSIGN_OR_RETURN(
+      std::string_view prefs_stored_hash,
+      token_handle_mapping_store->GetDict(kTokenHandleMap).FindStr(token),
+      [] {});
 
-  const bool hashes_match = (*prefs_stored_hash == account_manager_stored_hash);
+  const bool hashes_match = (prefs_stored_hash == account_manager_stored_hash);
   if (!hashes_match) {
     LOG(ERROR) << "Token handle check was performed against an older token";
   }

@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -35,7 +36,7 @@ using SuccessCallback =
 
 struct SharedPathInfo {
   explicit SharedPathInfo(std::unique_ptr<base::FilePathWatcher> watcher,
-                          const std::string& vm_name);
+                          std::string_view vm_name);
   SharedPathInfo(SharedPathInfo&&);
   ~SharedPathInfo();
 
@@ -165,8 +166,7 @@ class GuestOsSharePath : public KeyedService,
   // detect when the path has been deleted.  If the path is deleted, we unshare
   // the path, and remove it from prefs if it was persisted.
   // Visible for testing.
-  void RegisterSharedPath(const std::string& vm_name,
-                          const base::FilePath& path);
+  void RegisterSharedPath(std::string_view vm_name, const base::FilePath& path);
 
   // Runs on UI Thread to handle when a path is deleted.
   // Visible for testing.
@@ -190,7 +190,7 @@ class GuestOsSharePath : public KeyedService,
   }
 
  private:
-  void CallSeneschalSharePath(const std::string& vm_name,
+  void CallSeneschalSharePath(std::string_view vm_name,
                               uint32_t seneschal_server_handle,
                               const base::FilePath& path,
                               SharePathCallback callback);

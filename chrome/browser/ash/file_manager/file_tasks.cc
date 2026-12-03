@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -693,8 +694,7 @@ void RemoveDefaultTask(Profile* profile,
   ScopedDictPrefUpdate mime_type_pref(pref_service,
                                       ash::prefs::kDefaultTasksByMimeType);
   for (std::string_view mime_type : mime_types) {
-    std::string* pref_value = mime_type_pref->FindString(mime_type);
-    if (pref_value && *pref_value == task_id) {
+    if (mime_type_pref->FindStr(mime_type) == task_id) {
       mime_type_pref->Remove(mime_type);
     }
   }
@@ -704,8 +704,7 @@ void RemoveDefaultTask(Profile* profile,
   // Suffixes are case insensitive.
   for (std::string_view suffix : suffixes) {
     std::string lower_suffix = base::ToLowerASCII(suffix);
-    std::string* pref_value = suffix_pref->FindString(lower_suffix);
-    if (pref_value && *pref_value == task_id) {
+    if (suffix_pref->FindStr(lower_suffix) == task_id) {
       suffix_pref->Remove(lower_suffix);
     }
   }
@@ -720,8 +719,8 @@ std::optional<TaskDescriptor> GetDefaultTaskFromPrefs(
   if (!mime_type.empty()) {
     const base::DictValue& mime_task_prefs =
         pref_service.GetDict(ash::prefs::kDefaultTasksByMimeType);
-    const std::string* task_id = mime_task_prefs.FindString(mime_type);
-    if (task_id) {
+    if (std::optional<std::string_view> task_id =
+            mime_task_prefs.FindStr(mime_type)) {
       VLOG(1) << "Found MIME default handler: " << *task_id;
       return ParseTaskID(*task_id);
     }
@@ -731,7 +730,8 @@ std::optional<TaskDescriptor> GetDefaultTaskFromPrefs(
       pref_service.GetDict(ash::prefs::kDefaultTasksBySuffix);
   std::string lower_suffix = base::ToLowerASCII(suffix);
 
-  const std::string* task_id = suffix_task_prefs.FindString(lower_suffix);
+  std::optional<std::string_view> task_id =
+      suffix_task_prefs.FindStr(lower_suffix);
 
   if (!task_id || task_id->empty()) {
     return std::nullopt;
@@ -754,7 +754,7 @@ std::string TaskDescriptorToId(const TaskDescriptor& task_descriptor) {
                     task_descriptor.action_id);
 }
 
-std::optional<TaskDescriptor> ParseTaskID(const std::string& task_id) {
+std::optional<TaskDescriptor> ParseTaskID(std::string_view task_id) {
   std::vector<std::string> result = base::SplitString(
       task_id, "|", base::KEEP_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
 

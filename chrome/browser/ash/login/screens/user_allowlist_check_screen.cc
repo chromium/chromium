@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/login/screens/user_allowlist_check_screen.h"
 
+#include <string_view>
+
 #include "base/memory/weak_ptr.h"
 #include "base/values.h"
 #include "chrome/browser/ui/webui/ash/login/user_allowlist_check_screen_handler.h"
@@ -57,7 +59,7 @@ void UserAllowlistCheckScreen::HideImpl() {
 }
 
 void UserAllowlistCheckScreen::OnUserAction(const base::ListValue& args) {
-  const std::string& action_id = args[0].GetString();
+  std::string_view action_id = args[0].GetStr();
   if (action_id == kUserActionRetry) {
     exit_callback_.Run(Result::RETRY);
   } else {

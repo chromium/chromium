@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/bruschetta/bruschetta_mount_provider.h"
 
+#include <string>
+
 #include "base/logging.h"
 #include "base/notreached.h"
 #include "chrome/browser/ash/bruschetta/bruschetta_launcher.h"
@@ -38,7 +40,7 @@ std::string BruschettaMountProvider::DisplayName() {
     NOTREACHED();
   }
 
-  return *config.value()->FindString(prefs::kPolicyNameKey);
+  return std::string(*config.value()->FindStr(prefs::kPolicyNameKey));
 }
 
 guest_os::GuestId BruschettaMountProvider::GuestId() {

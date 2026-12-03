@@ -5,9 +5,9 @@
 #ifndef CHROME_BROWSER_ASH_GUEST_OS_GUEST_OS_MIME_TYPES_SERVICE_H_
 #define CHROME_BROWSER_ASH_GUEST_OS_GUEST_OS_MIME_TYPES_SERVICE_H_
 
-#include <set>
 #include <string>
 
+#include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -46,7 +46,7 @@ class GuestOsMimeTypesService : public KeyedService {
   // given |mime_types| for the specified |vm_name| and |container_name|.
   // Returns an empty vector if there is no mapping.
   std::vector<std::string> GetExtensionTypesFromMimeTypes(
-      const std::set<std::string>& mime_types,
+      const base::flat_set<std::string>& mime_types,
       const std::string& vm_name,
       const std::string& container_name) const;
 
