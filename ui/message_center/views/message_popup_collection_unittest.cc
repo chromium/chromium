@@ -10,6 +10,7 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/scoped_observation.h"
@@ -173,6 +174,9 @@ class MockMessagePopupView : public MessagePopupView {
   void UpdateContentsForChildNotification(
       const std::string& notification_id,
       const Notification& notification) override {
+    if (on_child_update_callback_) {
+      std::move(on_child_update_callback_).Run();
+    }
     child_updated_ = true;
     child_updated_notification_id_ = notification_id;
     child_updated_title_ = base::UTF16ToUTF8(notification.title());
@@ -225,6 +229,10 @@ class MockMessagePopupView : public MessagePopupView {
     height_after_update_ = height_after_update;
   }
 
+  void set_on_child_update_callback(base::OnceClosure callback) {
+    on_child_update_callback_ = std::move(callback);
+  }
+
  private:
   const raw_ptr<MockMessagePopupCollection> popup_collection_;
 
@@ -234,6 +242,7 @@ class MockMessagePopupView : public MessagePopupView {
   bool child_updated_ = false;
   std::string child_updated_notification_id_;
   std::string child_updated_title_;
+  base::OnceClosure on_child_update_callback_;
 
   bool expandable_ = false;
   std::string title_;
@@ -1221,6 +1230,111 @@ TEST_F(MessagePopupCollectionTest, AccessibileAttributes) {
   EXPECT_EQ(data.role, ax::mojom::Role::kAlertDialog);
 }
 
+TEST_F(MessagePopupCollectionTest,
+       OnChildNotificationViewUpdatedReentrantlyRemovesNotification) {
+  std::string parent_id = AddNotification();
+  std::string child_id = AddNotification();
+  AnimateUntilIdle();
+
+  const std::string updated_title(64, 'c');
+  MessageCenter::Get()->UpdateNotification(
+      child_id, CreateNotification(child_id, updated_title));
+
+  // Pass references aliasing the MessageCenter-owned Notification IDs and
+  // remove both notifications re-entrantly before
+  // UpdateContentsForChildNotification reads the notification reference and id
+  // parameter.
+  Notification* parent_notification =
+      MessageCenter::Get()->FindNotificationById(parent_id);
+  Notification* child_notification =
+      MessageCenter::Get()->FindNotificationById(child_id);
+  ASSERT_TRUE(parent_notification);
+  ASSERT_TRUE(child_notification);
+
+  MockMessagePopupView* parent_popup = GetPopup(parent_id);
+  ASSERT_TRUE(parent_popup);
+  parent_popup->set_on_child_update_callback(base::BindOnce(
+      [](std::string parent_to_remove, std::string child_to_remove) {
+        MessageCenter::Get()->RemoveNotification(child_to_remove,
+                                                 /*by_user=*/true);
+        MessageCenter::Get()->RemoveNotification(parent_to_remove,
+                                                 /*by_user=*/true);
+      },
+      parent_id, child_id));
+
+  popup_collection()->OnChildNotificationViewUpdated(parent_notification->id(),
+                                                     child_notification->id());
+
+  EXPECT_TRUE(parent_popup->child_updated());
+  EXPECT_EQ(child_id, parent_popup->child_updated_notification_id());
+  EXPECT_EQ(updated_title, parent_popup->child_updated_title());
+  EXPECT_FALSE(MessageCenter::Get()->FindNotificationById(child_id));
+  EXPECT_FALSE(MessageCenter::Get()->FindNotificationById(parent_id));
+
+  AnimateUntilIdle();
+  EXPECT_EQ(0u, GetPopupCounts());
+}
+
+TEST_F(MessagePopupCollectionTest,
+       OnChildNotificationViewUpdatedAppliesUpdateWhileUpdating) {
+  std::string parent1_id = AddNotification();
+  std::string parent2_id = AddNotification();
+  std::string child_id = AddNotification();
+  AnimateUntilIdle();
+
+  const std::string updated_title("nested_child_title");
+  MessageCenter::Get()->UpdateNotification(
+      child_id, CreateNotification(child_id, updated_title));
+
+  MockMessagePopupView* parent1_popup = GetPopup(parent1_id);
+  MockMessagePopupView* parent2_popup = GetPopup(parent2_id);
+  ASSERT_TRUE(parent1_popup);
+  ASSERT_TRUE(parent2_popup);
+
+  // Trigger a nested child update while `is_updating_` is already true.
+  parent1_popup->set_on_child_update_callback(base::BindOnce(
+      [](MessagePopupCollection* collection, const std::string& parent2_id,
+         const std::string& child_id) {
+        collection->OnChildNotificationViewUpdated(parent2_id, child_id);
+      },
+      popup_collection(), parent2_id, child_id));
+
+  popup_collection()->OnChildNotificationViewUpdated(parent1_id, child_id);
+
+  EXPECT_TRUE(parent1_popup->child_updated());
+  EXPECT_EQ(child_id, parent1_popup->child_updated_notification_id());
+  EXPECT_EQ(updated_title, parent1_popup->child_updated_title());
+  EXPECT_TRUE(parent2_popup->child_updated());
+  EXPECT_EQ(child_id, parent2_popup->child_updated_notification_id());
+  EXPECT_EQ(updated_title, parent2_popup->child_updated_title());
+}
+
+TEST_F(MessagePopupCollectionTest,
+       OnChildNotificationViewUpdatedRunsTrailingUpdateWhenMissing) {
+  std::string id0 = AddNotification();
+  AnimateUntilIdle();
+  ASSERT_EQ(1u, GetPopupCounts());
+  ASSERT_FALSE(IsAnimating());
+
+  // Notify closure so the closed `PopupItem` (`popup == nullptr`) stays in
+  // `popup_items_` until `RemoveClosedPopupItems()` runs, while `id0` remains
+  // in `MessageCenter`.
+  popup_collection()->NotifyPopupClosed(GetPopup(id0));
+  EXPECT_FALSE(GetPopup(id0));
+  EXPECT_EQ(1u, popup_collection()->GetPopupItemsCount());
+  EXPECT_FALSE(IsAnimating());
+
+  // Even when parent and child IDs are missing,
+  // `OnChildNotificationViewUpdated` must clean up closed items and run the
+  // trailing `Update()`, which re-adds the still-present notification popup and
+  // starts its fade-in animation.
+  popup_collection()->OnChildNotificationViewUpdated("missing_parent",
+                                                     "missing_child");
+  EXPECT_TRUE(GetPopup(id0));
+  EXPECT_EQ(1u, popup_collection()->GetPopupItemsCount());
+  EXPECT_TRUE(IsAnimating());
+}
+
 namespace {
 
 gfx::Image CreateSolidTestImage(int width, int height, SkColor color) {
@@ -1389,6 +1503,135 @@ TEST_F(RealMessagePopupCollectionTest, CloseDuringAlertOnNotificationUpdated) {
 
   real_popup_collection()->AnimateUntilIdle();
   EXPECT_EQ(0u, real_popup_collection()->GetPopupItemsCount());
+}
+
+TEST_F(RealMessagePopupCollectionTest,
+       CloseDuringTextChangedOnNotificationUpdated) {
+  const std::string id(32, 't');
+  MessageCenter::Get()->AddNotification(
+      CreateRichNotification(id, u"Initial title", u"Initial body",
+                             /*spoken_feedback_for_updates=*/false));
+  real_popup_collection()->AnimateUntilIdle();
+  ASSERT_EQ(1u, real_popup_collection()->GetPopupItemsCount());
+
+  MessagePopupView* popup =
+      real_popup_collection()->GetPopupViewForNotificationID(id);
+  ASSERT_TRUE(popup);
+
+  {
+    // Intercept the synchronous kTextChanged raised by MessageView::SetName
+    // before `should_make_spoken_feedback_for_popup_updates` is checked.
+    AXEventActionObserver observer(
+        popup->message_view(), ax::mojom::Event::kTextChanged,
+        base::BindOnce(&MessageView::OnCloseButtonPressed,
+                       base::Unretained(popup->message_view())));
+
+    MessageCenter::Get()->UpdateNotification(
+        id, CreateRichNotification(id, std::u16string(64, u'U'),
+                                   std::u16string(128, u'B'),
+                                   /*spoken_feedback_for_updates=*/false));
+
+    EXPECT_TRUE(observer.triggered());
+    EXPECT_EQ(0, observer.alert_count());
+  }
+  EXPECT_FALSE(MessageCenter::Get()->FindNotificationById(id));
+
+  real_popup_collection()->AnimateUntilIdle();
+  EXPECT_EQ(0u, real_popup_collection()->GetPopupItemsCount());
+}
+
+TEST_F(RealMessagePopupCollectionTest, CloseDuringShowAlertOnAddPopup) {
+  // Keep another notification visible so `DisplayedNotification()` iterates a
+  // non-empty `visible_notifications_` set and dereferences the passed `id`.
+  const std::string other_id(32, 'k');
+  MessageCenter::Get()->AddNotification(
+      CreateRichNotification(other_id, u"Keep alive", u"Keep alive body"));
+  real_popup_collection()->AnimateUntilIdle();
+  ASSERT_EQ(1u, real_popup_collection()->GetPopupItemsCount());
+
+  const std::string id(32, 'a');
+  {
+    AXEventActionObserver observer(
+        /*target_view=*/nullptr, ax::mojom::Event::kAlert,
+        base::BindOnce(
+            [](std::string notification_id) {
+              MessageCenter::Get()->RemoveNotification(notification_id,
+                                                       /*by_user=*/true);
+            },
+            id));
+
+    MessageCenter::Get()->AddNotification(
+        CreateRichNotification(id, u"Show alert title", u"Show alert body"));
+    real_popup_collection()->AnimateUntilIdle();
+
+    EXPECT_TRUE(observer.triggered());
+  }
+  EXPECT_FALSE(MessageCenter::Get()->FindNotificationById(id));
+  EXPECT_EQ(1u, real_popup_collection()->GetPopupItemsCount());
+  EXPECT_TRUE(real_popup_collection()->GetPopupViewForNotificationID(other_id));
+}
+
+TEST_F(RealMessagePopupCollectionTest,
+       OnNotificationAddedWithAliasedIdAfterCloseDuringAlert) {
+  // Keep another notification present so `FindNotificationById()` compares
+  // against live entries after `stored` is freed inside `OnNotificationAdded`.
+  const std::string other_id(32, 'o');
+  MessageCenter::Get()->AddNotification(
+      CreateRichNotification(other_id, u"Other title", u"Other body"));
+  real_popup_collection()->AnimateUntilIdle();
+
+  const std::string id(32, 'u');
+  MessageCenter::Get()->AddNotification(
+      CreateRichNotification(id, u"Initial title", u"Initial body"));
+  real_popup_collection()->AnimateUntilIdle();
+  ASSERT_EQ(2u, real_popup_collection()->GetPopupItemsCount());
+
+  Notification* stored = MessageCenter::Get()->FindNotificationById(id);
+  ASSERT_TRUE(stored);
+  stored->set_title(std::u16string(64, u'Z'));
+
+  MessagePopupView* popup =
+      real_popup_collection()->GetPopupViewForNotificationID(id);
+  ASSERT_TRUE(popup);
+
+  {
+    AXEventActionObserver observer(
+        popup, ax::mojom::Event::kAlert,
+        base::BindOnce(&MessageView::OnCloseButtonPressed,
+                       base::Unretained(popup->message_view())));
+
+    // Pass `stored->id()` by reference so freeing `stored` during `kAlert`
+    // would also invalidate the caller's `notification_id` reference.
+    real_popup_collection()->OnNotificationAdded(stored->id());
+    EXPECT_TRUE(observer.triggered());
+  }
+  EXPECT_FALSE(MessageCenter::Get()->FindNotificationById(id));
+
+  real_popup_collection()->AnimateUntilIdle();
+  EXPECT_EQ(1u, real_popup_collection()->GetPopupItemsCount());
+  EXPECT_TRUE(real_popup_collection()->GetPopupViewForNotificationID(other_id));
+}
+
+TEST_F(RealMessagePopupCollectionTest, NormalUpdateEmitsAlertAndUpdatesName) {
+  const std::string id = "normal_update_id";
+  MessageCenter::Get()->AddNotification(
+      CreateRichNotification(id, u"First title", u"First body"));
+  real_popup_collection()->AnimateUntilIdle();
+
+  MessagePopupView* popup =
+      real_popup_collection()->GetPopupViewForNotificationID(id);
+  ASSERT_TRUE(popup);
+
+  AXEventActionObserver observer(popup, ax::mojom::Event::kAlert,
+                                 base::DoNothing());
+
+  MessageCenter::Get()->UpdateNotification(
+      id, CreateRichNotification(id, u"Second title", u"Second body"));
+
+  EXPECT_EQ(1, observer.alert_count());
+  EXPECT_EQ(u"Second title\nSecond body",
+            popup->GetViewAccessibility().GetCachedName());
+  EXPECT_EQ(1u, real_popup_collection()->GetPopupItemsCount());
 }
 
 }  // namespace message_center

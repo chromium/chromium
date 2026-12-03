@@ -19,6 +19,7 @@
 #include "ui/message_center/views/desktop_message_popup_collection.h"
 #include "ui/message_center/views/message_popup_collection.h"
 #include "ui/message_center/views/message_view.h"
+#include "ui/message_center/views/notification_view.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/test/views_test_base.h"
 
@@ -195,6 +196,27 @@ TEST_F(MessagePopupViewTest, AccessibleAttributes) {
   popup->Close();
 }
 
+TEST_F(MessagePopupViewTest, UpdateContentsWhenPopupDestroyedDuringUpdate) {
+  Notification notification(
+      NOTIFICATION_TYPE_SIMPLE, "id", u"title", u"message", ui::ImageModel(),
+      /*display_source=*/std::u16string(), GURL(), NotifierId(),
+      RichNotificationData(), /*delegate=*/nullptr);
+
+  MockMessagePopupCollection popup_collection(GetContext());
+  auto* message_view = new TestMessageView(notification);
+  auto* popup = new MessagePopupView(message_view, &popup_collection, false);
+  std::unique_ptr<views::Widget> widget = popup->Show();
+
+  message_view->set_on_update_callback(base::BindOnce(
+      [](std::unique_ptr<views::Widget>* owning_widget) {
+        owning_widget->reset();
+      },
+      &widget));
+
+  popup->UpdateContents(notification);
+  EXPECT_EQ(nullptr, widget.get());
+}
+
 TEST_F(MessagePopupViewTest,
        UpdateContentsForChildNotificationWhenPopupDestroyedDuringUpdate) {
   Notification parent_notification(
@@ -221,6 +243,34 @@ TEST_F(MessagePopupViewTest,
       &widget));
 
   popup->UpdateContentsForChildNotification("child", child_notification);
+  EXPECT_EQ(nullptr, widget.get());
+}
+
+TEST_F(MessagePopupViewTest,
+       UpdateContentsWhenUpdatedNameCallbackDestroysPopup) {
+  RichNotificationData rich_data;
+  rich_data.should_make_spoken_feedback_for_popup_updates = true;
+  Notification notification(
+      NOTIFICATION_TYPE_SIMPLE, "id", u"title", u"message", ui::ImageModel(),
+      /*display_source=*/std::u16string(), GURL(), NotifierId(), rich_data,
+      /*delegate=*/nullptr);
+
+  MockMessagePopupCollection popup_collection(GetContext());
+  auto* notification_view = new NotificationView(notification);
+  auto* popup = new MessagePopupView(notification_view, &popup_collection,
+                                     /*a11y_feedback_on_init=*/false);
+  std::unique_ptr<views::Widget> widget = popup->Show();
+
+  notification_view->SetUpdatedNameCallback(
+      base::BindRepeating([](std::unique_ptr<views::Widget>* owning_widget,
+                             bool) { owning_widget->reset(); },
+                          &widget));
+
+  Notification updated_notification(
+      NOTIFICATION_TYPE_SIMPLE, "id", u"updated title", u"updated message",
+      ui::ImageModel(), /*display_source=*/std::u16string(), GURL(),
+      NotifierId(), rich_data, /*delegate=*/nullptr);
+  popup->UpdateContents(updated_notification);
   EXPECT_EQ(nullptr, widget.get());
 }
 

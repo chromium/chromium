@@ -5,6 +5,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -13,6 +14,7 @@
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/events/test/event_generator.h"
+#include "ui/events/test/test_event.h"
 #include "ui/message_center/message_center.h"
 #include "ui/message_center/public/cpp/notification.h"
 #include "ui/strings/grit/ui_strings.h"
@@ -79,6 +81,11 @@ class MessageViewTest : public views::ViewsTestBase {
     widget_.reset();
     MessageCenter::Shutdown();
     views::ViewsTestBase::TearDown();
+  }
+
+  void DestroyWidget() {
+    message_view_ = nullptr;
+    widget_.reset();
   }
 
  protected:
@@ -153,6 +160,45 @@ class OnTextChangedObserver : public views::AXUpdateObserver {
       observation_{this};
 };
 
+class DestroyOnButtonPressObserver : public MessageView::Observer {
+ public:
+  explicit DestroyOnButtonPressObserver(base::OnceClosure destroy_callback)
+      : destroy_callback_(std::move(destroy_callback)) {}
+  ~DestroyOnButtonPressObserver() override = default;
+
+  void OnPreSlideOut(const std::string& notification_id) override {
+    observed_id_ = notification_id;
+    std::move(destroy_callback_).Run();
+  }
+
+  void OnSlideOut(const std::string& notification_id) override {
+    slide_out_called_ = true;
+  }
+
+  void OnCloseButtonPressed(const std::string& notification_id) override {
+    observed_id_ = notification_id;
+    std::move(destroy_callback_).Run();
+  }
+
+  void OnSettingsButtonPressed(const std::string& notification_id) override {
+    observed_id_ = notification_id;
+    std::move(destroy_callback_).Run();
+  }
+
+  void OnSnoozeButtonPressed(const std::string& notification_id) override {
+    observed_id_ = notification_id;
+    std::move(destroy_callback_).Run();
+  }
+
+  const std::string& observed_id() const { return observed_id_; }
+  bool slide_out_called() const { return slide_out_called_; }
+
+ private:
+  base::OnceClosure destroy_callback_;
+  std::string observed_id_;
+  bool slide_out_called_ = false;
+};
+
 }  // namespace
 
 TEST_F(MessageViewTest,
@@ -185,6 +231,87 @@ TEST_F(MessageViewTest,
   EXPECT_EQ(nullptr, notification.get());
   ASSERT_TRUE(observed_spoken_feedback.has_value());
   EXPECT_FALSE(*observed_spoken_feedback);
+}
+
+TEST_F(MessageViewTest, OnCloseButtonPressedWhenObserverDestroysView) {
+  const std::string id(32, 'x');
+  MessageCenter::Get()->AddNotification(std::make_unique<Notification>(
+      NOTIFICATION_TYPE_SIMPLE, id, u"title", u"message", ui::ImageModel(),
+      /*display_source=*/std::u16string(), GURL(), NotifierId(),
+      RichNotificationData(), /*delegate=*/nullptr));
+  message_view()->set_notification_id(id);
+
+  DestroyOnButtonPressObserver observer(
+      base::BindOnce(&MessageViewTest::DestroyWidget, base::Unretained(this)));
+  message_view()->AddObserver(&observer);
+
+  message_view()->OnCloseButtonPressed();
+
+  EXPECT_EQ(id, observer.observed_id());
+  EXPECT_FALSE(MessageCenter::Get()->FindNotificationById(id));
+}
+
+TEST_F(MessageViewTest, OnSettingsButtonPressedWhenObserverDestroysView) {
+  const std::string id(32, 's');
+  message_view()->set_notification_id(id);
+  message_view()->set_inline_settings_enabled(true);
+
+  DestroyOnButtonPressObserver observer(
+      base::BindOnce(&MessageViewTest::DestroyWidget, base::Unretained(this)));
+  message_view()->AddObserver(&observer);
+
+  message_view()->OnSettingsButtonPressed(ui::test::TestEvent());
+
+  EXPECT_EQ(id, observer.observed_id());
+}
+
+TEST_F(MessageViewTest, OnSnoozeButtonPressedWhenObserverDestroysView) {
+  const std::string id(32, 'z');
+  message_view()->set_notification_id(id);
+  message_view()->set_snooze_settings_enabled(true);
+
+  DestroyOnButtonPressObserver observer(
+      base::BindOnce(&MessageViewTest::DestroyWidget, base::Unretained(this)));
+  message_view()->AddObserver(&observer);
+
+  message_view()->OnSnoozeButtonPressed(ui::test::TestEvent());
+
+  EXPECT_EQ(id, observer.observed_id());
+}
+
+TEST_F(MessageViewTest, OnSlideOutWhenPreSlideOutObserverDestroysView) {
+  const std::string id(32, 'p');
+  MessageCenter::Get()->AddNotification(std::make_unique<Notification>(
+      NOTIFICATION_TYPE_SIMPLE, id, u"title", u"message", ui::ImageModel(),
+      /*display_source=*/std::u16string(), GURL(), NotifierId(),
+      RichNotificationData(), /*delegate=*/nullptr));
+  message_view()->set_notification_id(id);
+
+  DestroyOnButtonPressObserver observer(
+      base::BindOnce(&MessageViewTest::DestroyWidget, base::Unretained(this)));
+  message_view()->AddObserver(&observer);
+
+  message_view()->OnSlideOut();
+
+  EXPECT_EQ(nullptr, message_view());
+  EXPECT_EQ(id, observer.observed_id());
+  EXPECT_FALSE(observer.slide_out_called());
+  EXPECT_FALSE(MessageCenter::Get()->FindPopupNotificationById(id));
+}
+
+TEST_F(MessageViewTest,
+       UpdateWithNotificationWhenUpdatedNameCallbackDestroysView) {
+  message_view()->SetUpdatedNameCallback(base::BindRepeating(
+      [](MessageViewTest* test, bool) { test->DestroyWidget(); },
+      base::Unretained(this)));
+
+  Notification updated_notification(
+      NOTIFICATION_TYPE_SIMPLE, "id", u"updated title", u"updated message",
+      ui::ImageModel(), /*display_source=*/std::u16string(), GURL(),
+      NotifierId(), RichNotificationData(), /*delegate=*/nullptr);
+  message_view()->UpdateWithNotification(updated_notification);
+
+  EXPECT_EQ(nullptr, message_view());
 }
 
 }  // namespace message_center
