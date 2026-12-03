@@ -8,6 +8,7 @@
 #include <stddef.h>
 
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <utility>
@@ -157,6 +158,14 @@ class DownloadRequestLimiter
     TabDownloadState();
 
    private:
+    friend class DownloadRequestLimiter;
+
+    // Returns a weak pointer tracking the lifetime of this TabDownloadState
+    // (distinct from prompt-tracking weak pointers in `factory_`).
+    base::WeakPtr<TabDownloadState> GetWeakPtr() {
+      return weak_ptr_factory_.GetWeakPtr();
+    }
+
     // Are we showing a prompt to the user?  Determined by whether
     // we have an outstanding weak pointer--weak pointers are only
     // given to the info bar delegate or permission bubble request.
@@ -175,6 +184,11 @@ class DownloadRequestLimiter
     // |request_origin|.
     void SetContentSetting(ContentSetting setting,
                            const url::Origin& request_origin);
+
+    // Completes a prompt decision (`allow` or block) for `request_origin`,
+    // keeping callback, content setting, and status notification ordering
+    // safe across synchronous re-entrancy.
+    void CompletePromptDecision(const url::Origin& request_origin, bool allow);
 
     // Notifies the callbacks as to whether the download is allowed or not.
     // Only callbacks queued for `request_origin` are eligible to be allowed;
@@ -231,6 +245,13 @@ class DownloadRequestLimiter
     // becomes moot.
     base::WeakPtrFactory<DownloadRequestLimiter::TabDownloadState> factory_{
         this};
+
+    // Weak pointer factory for tracking the lifetime of this TabDownloadState
+    // across synchronous re-entrant calls. Kept separate from `factory_`
+    // because `is_showing_prompt()` relies on `factory_.HasWeakPtrs()`.
+    // Must remain the last member so weak pointers are invalidated first on
+    // destruction.
+    base::WeakPtrFactory<TabDownloadState> weak_ptr_factory_{this};
   };
 
   DownloadRequestLimiter();
@@ -341,15 +362,23 @@ class DownloadRequestLimiter
   void SetOnCanDownloadDecidedCallbackForTesting(
       CanDownloadDecidedCallback callback);
 
+  // Sets a callback invoked when the location bar UI is notified for a tab.
+  void SetOnLocationBarUiUpdateCallbackForTesting(
+      base::RepeatingClosure callback) {
+    on_location_bar_ui_update_callback_for_testing_ = std::move(callback);
+  }
+
   // TODO(bauerb): Change this to use WebContentsUserData.
   // Maps from tab to download state. The download state for a tab only exists
   // if the state is other than ALLOW_ONE_DOWNLOAD. Similarly once the state
   // transitions from anything but ALLOW_ONE_DOWNLOAD back to ALLOW_ONE_DOWNLOAD
   // the TabDownloadState is removed and deleted (by way of Remove).
-  typedef std::map<content::WebContents*, raw_ptr<TabDownloadState>> StateMap;
+  using StateMap =
+      std::map<content::WebContents*, std::unique_ptr<TabDownloadState>>;
   StateMap state_map_;
 
   CanDownloadDecidedCallback on_can_download_decided_callback_;
+  base::RepeatingClosure on_location_bar_ui_update_callback_for_testing_;
 
   // Weak ptr factory used when |CanDownload| asks the delegate asynchronously
   // about the download.

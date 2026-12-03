@@ -516,6 +516,7 @@ source_set("unit_tests") {
     "//components/sync_preferences",
     "//content/public/browser",
     "//content/test:test_support",
+    "//net",
     "//testing/gmock",
     "//testing/gtest",
     "//ui/shell_dialogs",

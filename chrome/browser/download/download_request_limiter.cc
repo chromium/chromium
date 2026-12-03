@@ -8,8 +8,10 @@
 #include <memory>
 #include <utility>
 
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/memory/scoped_refptr.h"
 #include "build/build_config.h"
 #include "chrome/browser/content_settings/chrome_content_settings_utils.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
@@ -265,27 +267,44 @@ void DownloadRequestLimiter::TabDownloadState::SetContentSetting(
       setting, constraints);
 }
 
+void DownloadRequestLimiter::TabDownloadState::CompletePromptDecision(
+    const url::Origin& request_origin,
+    bool allow) {
+  // Copy `request_origin` before `SetContentSetting()` because synchronous
+  // observer notifications may destroy the caller (e.g.
+  // `DownloadPermissionRequest`) while `this` survives.
+  const url::Origin origin = request_origin;
+  base::WeakPtr<TabDownloadState> weak_this = GetWeakPtr();
+  bool throttled = NotifyCallbacks(origin, allow);
+  SetContentSetting(allow ? CONTENT_SETTING_ALLOW : CONTENT_SETTING_BLOCK,
+                    origin);
+  // Updating content settings synchronously notifies observers, which may
+  // remove and destroy `this`.
+  if (!weak_this) {
+    return;
+  }
+  const DownloadStatus unthrottled_status =
+      allow ? ALLOW_ALL_DOWNLOADS : DOWNLOADS_NOT_ALLOWED;
+  SetDownloadStatusAndNotify(
+      origin, throttled ? PROMPT_BEFORE_DOWNLOAD : unthrottled_status);
+}
+
 void DownloadRequestLimiter::TabDownloadState::Cancel(
     const url::Origin& request_origin) {
-  SetContentSetting(CONTENT_SETTING_BLOCK, request_origin);
-  bool throttled = NotifyCallbacks(request_origin, false);
-  SetDownloadStatusAndNotify(request_origin, throttled ? PROMPT_BEFORE_DOWNLOAD
-                                                       : DOWNLOADS_NOT_ALLOWED);
+  CompletePromptDecision(request_origin, /*allow=*/false);
 }
 
 void DownloadRequestLimiter::TabDownloadState::CancelOnce(
     const url::Origin& request_origin) {
-  bool throttled = NotifyCallbacks(request_origin, false);
-  SetDownloadStatusAndNotify(request_origin, throttled ? PROMPT_BEFORE_DOWNLOAD
-                                                       : DOWNLOADS_NOT_ALLOWED);
+  const url::Origin origin = request_origin;
+  bool throttled = NotifyCallbacks(origin, false);
+  SetDownloadStatusAndNotify(
+      origin, throttled ? PROMPT_BEFORE_DOWNLOAD : DOWNLOADS_NOT_ALLOWED);
 }
 
 void DownloadRequestLimiter::TabDownloadState::Accept(
     const url::Origin& request_origin) {
-  SetContentSetting(CONTENT_SETTING_ALLOW, request_origin);
-  bool throttled = NotifyCallbacks(request_origin, true);
-  SetDownloadStatusAndNotify(
-      request_origin, throttled ? PROMPT_BEFORE_DOWNLOAD : ALLOW_ALL_DOWNLOADS);
+  CompletePromptDecision(request_origin, /*allow=*/true);
 }
 
 DownloadRequestLimiter::DownloadStatus
@@ -338,6 +357,7 @@ void DownloadRequestLimiter::TabDownloadState::OnUserInteraction() {
   download_count_ = 0;
 
   if (download_status_map_.empty()) {
+    NotifyCallbacks(origin_, false);
     host_->Remove(this, web_contents());
     // WARNING: We've been deleted.
   }
@@ -471,6 +491,13 @@ void DownloadRequestLimiter::TabDownloadState::SetDownloadStatusAndNotifyImpl(
     return;
   }
 
+  if (host_ && host_->on_location_bar_ui_update_callback_for_testing_) {
+    base::RepeatingClosure callback =
+        host_->on_location_bar_ui_update_callback_for_testing_;
+    callback.Run();
+    return;
+  }
+
   content_settings::UpdateLocationBarUiForWebContents(web_contents());
 }
 
@@ -529,7 +556,7 @@ DownloadRequestLimiter::GetDownloadState(
   if (i == state_map_.end()) {
     return nullptr;
   }
-  return i->second;
+  return i->second.get();
 }
 
 DownloadRequestLimiter::TabDownloadState*
@@ -540,8 +567,9 @@ DownloadRequestLimiter::GetOrCreateDownloadState(
     return state;
   }
 
-  state = new TabDownloadState(this, web_contents);
-  state_map_[web_contents] = state;
+  auto owned_state = std::make_unique<TabDownloadState>(this, web_contents);
+  state = owned_state.get();
+  state_map_.emplace(web_contents, std::move(owned_state));
   return state;
 }
 
@@ -626,6 +654,10 @@ void DownloadRequestLimiter::CanDownloadImpl(
     Callback callback) {
   CHECK(originating_contents, base::NotFatalUntil::M161);
 
+  // Keep `this` alive across synchronous callbacks and UI notifications below
+  // so `on_can_download_decided_callback_` remains valid.
+  scoped_refptr<DownloadRequestLimiter> self(this);
+
   // Always allow download resulted from a cross-origin redirect from a previous
   // download attempt, and there's no need to update any state.
   if (from_download_cross_origin_redirect) {
@@ -635,7 +667,8 @@ void DownloadRequestLimiter::CanDownloadImpl(
     return;
   }
 
-  TabDownloadState* state = GetOrCreateDownloadState(originating_contents);
+  base::WeakPtr<TabDownloadState> state =
+      GetOrCreateDownloadState(originating_contents)->GetWeakPtr();
   state->set_download_seen();
   bool ret = true;
 
@@ -673,21 +706,24 @@ void DownloadRequestLimiter::CanDownloadImpl(
   // to hide the indicator until a download is triggered, even if we know
   // downloads are blocked. This mirrors the behaviour of other omnibox
   // decorations like geolocation.
+  // Note: Update `state` before calling SetDownloadStatusAndNotify(),
+  // PromptUserForDownload(), or `callback`, as those may synchronously trigger
+  // observers or navigations that remove and destroy `state`.
   switch (status) {
-    case ALLOW_ALL_DOWNLOADS:
-      if (state->download_count() &&
-          !(state->download_count() %
-            DownloadRequestLimiter::kMaxDownloadsAtOnce)) {
-        state->SetDownloadStatusAndNotify(origin, PROMPT_BEFORE_DOWNLOAD);
-      } else {
-        state->SetDownloadStatusAndNotify(origin, ALLOW_ALL_DOWNLOADS);
-      }
-      std::move(callback).Run(true);
+    case ALLOW_ALL_DOWNLOADS: {
+      const DownloadStatus next_status =
+          (state->download_count() &&
+           !(state->download_count() %
+             DownloadRequestLimiter::kMaxDownloadsAtOnce))
+              ? PROMPT_BEFORE_DOWNLOAD
+              : ALLOW_ALL_DOWNLOADS;
       state->increment_download_count();
+      state->SetDownloadStatusAndNotify(origin, next_status);
+      std::move(callback).Run(true);
       break;
+    }
 
     case ALLOW_ONE_DOWNLOAD:
-      state->SetDownloadStatusAndNotify(origin, PROMPT_BEFORE_DOWNLOAD);
       // If one download is seen for this WebContent, ALLOW_ONE_DOWNLOAD is the
       // same as PROMPT_BEFORE_DOWNLOAD unless all downloads are allowed for the
       // origin. This is to avoid a page using different origins to initiate
@@ -699,12 +735,20 @@ void DownloadRequestLimiter::CanDownloadImpl(
           state->SetDownloadStatusAndNotify(origin, DOWNLOADS_NOT_ALLOWED);
           std::move(callback).Run(false);
         } else {
-          state->PromptUserForDownload(std::move(callback), origin);
           state->increment_download_count();
+          state->SetDownloadStatusAndNotify(origin, PROMPT_BEFORE_DOWNLOAD);
+          // Re-entrant UI updates during SetDownloadStatusAndNotify() may
+          // remove and destroy `state`.
+          if (state) {
+            state->PromptUserForDownload(std::move(callback), origin);
+          } else {
+            std::move(callback).Run(false);
+          }
         }
       } else {
-        std::move(callback).Run(true);
         state->increment_download_count();
+        state->SetDownloadStatusAndNotify(origin, PROMPT_BEFORE_DOWNLOAD);
+        std::move(callback).Run(true);
       }
       break;
 
@@ -717,9 +761,9 @@ void DownloadRequestLimiter::CanDownloadImpl(
     case PROMPT_BEFORE_DOWNLOAD: {
       switch (setting) {
         case CONTENT_SETTING_ALLOW: {
+          state->increment_download_count();
           state->SetDownloadStatusAndNotify(origin, ALLOW_ALL_DOWNLOADS);
           std::move(callback).Run(true);
-          state->increment_download_count();
           break;
         }
         case CONTENT_SETTING_BLOCK: {
@@ -730,8 +774,8 @@ void DownloadRequestLimiter::CanDownloadImpl(
         }
         case CONTENT_SETTING_DEFAULT:
         case CONTENT_SETTING_ASK:
-          state->PromptUserForDownload(std::move(callback), origin);
           state->increment_download_count();
+          state->PromptUserForDownload(std::move(callback), origin);
           ret = false;
           break;
         case CONTENT_SETTING_SESSION_ONLY:
@@ -752,9 +796,17 @@ void DownloadRequestLimiter::CanDownloadImpl(
 
 void DownloadRequestLimiter::Remove(TabDownloadState* state,
                                     content::WebContents* contents) {
-  CHECK(state_map_.contains(contents), base::NotFatalUntil::M161);
-  state_map_.erase(contents);
-  delete state;
+  auto it = state_map_.find(contents);
+  CHECK(it != state_map_.end(), base::NotFatalUntil::M161);
+  if (it == state_map_.end()) {
+    return;
+  }
+  CHECK_EQ(it->second.get(), state, base::NotFatalUntil::M161);
+  // Transfer ownership out of `state_map_` and erase the entry before
+  // destroying `state` so re-entrant lookups during destruction cannot observe
+  // an entry being removed.
+  std::unique_ptr<TabDownloadState> owned_state = std::move(it->second);
+  state_map_.erase(it);
 }
 
 void DownloadRequestLimiter::SetOnCanDownloadDecidedCallbackForTesting(
