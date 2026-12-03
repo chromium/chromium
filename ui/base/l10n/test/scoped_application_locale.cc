@@ -11,6 +11,7 @@
 #include "base/i18n/number_formatting.h"
 #include "base/scoped_environment_variable_override.h"
 #include "build/build_config.h"
+#include "ui/base/l10n/app_locale.h"
 
 #if defined(USE_GLIB) && !BUILDFLAG(IS_CHROMEOS)
 #include <string>
@@ -35,6 +36,19 @@ std::optional<base::ScopedEnvironmentVariableOverride> MaybeOverrideLanguageEnv(
 
 }  // namespace
 
+ScopedApplicationLocale::AppLocaleRestorer::AppLocaleRestorer()
+    : previous_app_locale_(ui_l10n::GetApplicationLocale()) {}
+
+ScopedApplicationLocale::AppLocaleRestorer::~AppLocaleRestorer() {
+  ScopedApplicationLocale::SetAppLocale(previous_app_locale_);
+}
+
+// static
+void ScopedApplicationLocale::SetAppLocale(
+    const base::i18n::LanguageTag& locale) {
+  ui_l10n::SetApplicationLocale(ui_l10n::AppLocaleSetterKey(), locale);
+}
+
 ScopedApplicationLocale::ScopedApplicationLocale(
     const base::i18n::LanguageTag& locale)
     : language_override_(MaybeOverrideLanguageEnv(locale)),
@@ -42,6 +56,7 @@ ScopedApplicationLocale::ScopedApplicationLocale(
       icu_locale_(locale) {
   CHECK_IS_TEST();
   base::ResetFormattersForTesting();
+  SetAppLocale(locale);
 }
 
 ScopedApplicationLocale::~ScopedApplicationLocale() {

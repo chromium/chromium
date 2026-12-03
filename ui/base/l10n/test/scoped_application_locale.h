@@ -17,7 +17,8 @@ namespace ui::test {
 // Test helper that changes the application locale during its lifetime, i.e.
 // the ICU default locale (see `base::i18n::ScopedDefaultIcuLocale`), the
 // `ui::ResourceBundle` localized resources (see
-// `ScopedResourceBundleLocale`), and, on Linux with GLib, the `LANGUAGE`
+// `ScopedResourceBundleLocale`), the locale returned by
+// `ui_l10n::GetApplicationLocale()`, and, on Linux with GLib, the `LANGUAGE`
 // environment variable read by `l10n_util::GetApplicationLocale()`, and
 // restores them upon destruction. It also resets the cached `base` number
 // formatters so that they use the current ICU default locale.
@@ -30,6 +31,24 @@ class ScopedApplicationLocale {
   ScopedApplicationLocale& operator=(const ScopedApplicationLocale&) = delete;
 
  private:
+  // Restores the previous `ui_l10n::GetApplicationLocale()` on destruction.
+  class AppLocaleRestorer {
+   public:
+    AppLocaleRestorer();
+    ~AppLocaleRestorer();
+
+    AppLocaleRestorer(const AppLocaleRestorer&) = delete;
+    AppLocaleRestorer& operator=(const AppLocaleRestorer&) = delete;
+
+   private:
+    const base::i18n::LanguageTag previous_app_locale_;
+  };
+
+  static void SetAppLocale(const base::i18n::LanguageTag& locale);
+
+  // Declared first so that the application locale is restored last, matching
+  // the order used on construction.
+  AppLocaleRestorer app_locale_restorer_;
   // Populated on Linux with GLib to override `LANGUAGE`. Declared before
   // `resource_bundle_locale_` so `LANGUAGE` is set before reloading resources,
   // and reset in `~ScopedApplicationLocale()` before `resource_bundle_locale_`
