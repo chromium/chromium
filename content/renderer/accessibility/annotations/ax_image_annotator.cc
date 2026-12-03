@@ -287,6 +287,7 @@ void AXImageAnnotator::BindAnnotatorForTesting(
 }
 
 void AXImageAnnotator::CancelAnnotations() {
+  weak_factory_.InvalidateWeakPtrs();
   has_injected_stylesheet_ = false;
   // Remove the image annotator if the page is loading and it was added for
   // the one-shot image annotation (i.e. AXMode for image annotation is not
@@ -499,7 +500,7 @@ void AXImageAnnotator::AddImageAnnotationsForNode(WebAXObject& src,
       image_id, render_accessibility_->GetLanguage(),
       it->second.GetImageProcessor(),
       base::BindOnce(&AXImageAnnotator::OnImageAnnotated,
-                     weak_factory_.GetWeakPtr(), src));
+                     weak_factory_.GetWeakPtr(), src.AxID()));
 }
 
 void AXImageAnnotator::AddDebuggingAttributes(
@@ -667,6 +668,12 @@ void AXImageAnnotator::MarkDirty(const blink::WebAXObject& image) const {
     return;
   }
   render_accessibility_->MarkWebAXObjectDirty(image);
+  if (features::IsAccessibilityAsyncActionsEnabled()) {
+    if (blink::WebAXContext* ax_context =
+            render_accessibility_->GetAXContext()) {
+      ax_context->ScheduleImmediateSerialization();
+    }
+  }
 
   // Check two unignored parents. If either of them is a link or root web area,
   // mark it dirty too, because we want a link or document containing exactly
@@ -737,8 +744,23 @@ SkBitmap AXImageAnnotator::GetImageData(const blink::WebAXObject& image) {
 }
 
 void AXImageAnnotator::OnImageAnnotated(
-    const blink::WebAXObject& image,
+    int image_id,
     image_annotation::mojom::AnnotateImageResultPtr result) {
+  if (features::IsAccessibilityAsyncActionsEnabled()) {
+    if (!render_accessibility_->HasActiveDocument()) {
+      return;
+    }
+    // Defer re-lookup and IsDetached() until layout and AX are clean so
+    // transient LayoutObject destruction/recreation during dirty layout does
+    // not prematurely mark the node kIneligibleForAnnotation.
+    blink::WebAXObject::RunAfterLayoutClean(
+        render_accessibility_->GetMainDocument(),
+        base::BindOnce(&AXImageAnnotator::OnImageAnnotatedAfterLayout,
+                       weak_factory_.GetWeakPtr(), image_id, std::move(result)),
+        /*allow_unthrottle=*/false);
+    return;
+  }
+
   blink::WebAXContext* ax_context = render_accessibility_->GetAXContext();
   CHECK(ax_context);
   // Bail out if the document is already shutting down or stopped.
@@ -760,11 +782,21 @@ void AXImageAnnotator::OnImageAnnotated(
     return;
   }
 
-  const auto it = image_annotations_.find(image.AxID());
+  OnImageAnnotatedAfterLayout(image_id, std::move(result));
+}
+
+void AXImageAnnotator::OnImageAnnotatedAfterLayout(
+    int image_id,
+    image_annotation::mojom::AnnotateImageResultPtr result) {
+  CHECK(render_accessibility_->HasActiveDocument());
+  const auto it = image_annotations_.find(image_id);
   if (it == image_annotations_.end()) {
     return;
   }
   ImageInfo& image_info = it->second;
+
+  blink::WebAXObject image = blink::WebAXObject::FromWebDocumentByID(
+      render_accessibility_->GetMainDocument(), image_id);
 
   if (image.IsDetached()) {
     image_info.set_status(

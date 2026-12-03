@@ -370,11 +370,6 @@ class MODULES_EXPORT AXNodeObject : public AXObject {
   // a role from the layout object.
   ax::mojom::blink::Role RoleFromLayoutObjectOrNode() const;
 
-  // Called when autofill/autocomplete suggestion availability changes on a form
-  // control.
-  void HandleAutofillSuggestionAvailabilityChanged(
-      WebAXAutofillSuggestionAvailability suggestion_availability) override;
-
   // Word boundaries are only exposed for inline text boxes and list markers.
   // This override implements word boundaries for list markers.
   void GetWordBoundaries(Vector<int>& word_starts,

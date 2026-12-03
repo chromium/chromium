@@ -4,6 +4,7 @@
 
 #include "components/autofill/content/renderer/a11y_util.h"
 
+#include "base/check.h"
 #include "third_party/blink/public/web/web_ax_object.h"
 #include "third_party/blink/public/web/web_form_control_element.h"
 
@@ -25,8 +26,8 @@ void SetAutofillSuggestionAvailability(
     }
     NOTREACHED();
   };
-  blink::WebAXObject::FromWebNode(element)
-      .HandleAutofillSuggestionAvailabilityChanged(
-          to_blink_enum(suggestion_availability));
+  CHECK(!element.IsNull());
+  blink::WebAXObject::SetAutofillSuggestionAvailability(
+      element, to_blink_enum(suggestion_availability));
 }
 }  // namespace autofill

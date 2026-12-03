@@ -579,7 +579,7 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   WebAXAutofillSuggestionAvailability GetAutofillSuggestionAvailability(
       AXID id) const;
   void SetAutofillSuggestionAvailability(
-      AXID id,
+      const Node& node,
       WebAXAutofillSuggestionAvailability suggestion_availability);
 
   // Plugin support. These could in (along with the tree source/serializer
@@ -1394,8 +1394,8 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // still loading.
   bool serialize_immediately_for_action_ = false;
 
-  // Maps ids to their object's autofill suggestion availability.
-  HashMap<AXID, WebAXAutofillSuggestionAvailability>
+  // Maps nodes to their autofill suggestion availability.
+  HeapHashMap<WeakMember<const Node>, WebAXAutofillSuggestionAvailability>
       autofill_suggestion_availability_map_;
 
   struct RadioButtonGroup : public GarbageCollected<RadioButtonGroup> {
@@ -1653,15 +1653,26 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // serialization update.
   uint64_t generational_cache_id_ = 0;
 
+  std::optional<std::pair<PhysicalRect, AXID>> ResolveCanvasElementBounds(
+      const Element& element);
+  void HandleCanvasObjectBoundsChangedWithCleanLayout(Node* node);
+
   // All the callbacks passed to `ScheduleAXUpdate` that `CompleteAXUpdate` has
   // to call once it's done.
   Vector<base::OnceClosure> ready_callbacks_;
 
   Member<AXPostLayoutCallbackQueue> post_layout_callbacks_;
 
-  // Holds the bounds as well as the canvas owner id of objects which had values
-  // explicitly set.
-  HashMap<AXID, std::pair<PhysicalRect, AXID>> ax_id_to_explicit_bounds_;
+  // Holds the unadjusted canvas fallback bounds, owning canvas DOMNodeId, and
+  // last-applied resolved bounds for elements updated via
+  // CanvasRenderingContext2D::drawFocusIfNeeded().
+  struct CanvasObjectBoundsEntry {
+    PhysicalRect rect;
+    DOMNodeId canvas_dom_node_id = kInvalidDOMNodeId;
+    std::optional<std::pair<PhysicalRect, AXID>> last_applied;
+  };
+  HeapHashMap<WeakMember<const Element>, CanvasObjectBoundsEntry>
+      canvas_object_bounds_map_;
 
   // Map that holds per AXID the ID of another tree that should be attached to
   // the object as a child tree. This should not be used for iframes since the

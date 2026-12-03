@@ -982,16 +982,6 @@ bool WebAXObject::ScrollToMakeVisibleWithSubFocus(
   return private_->PerformAction(action_data);
 }
 
-void WebAXObject::HandleAutofillSuggestionAvailabilityChanged(
-    blink::WebAXAutofillSuggestionAvailability suggestion_availability) const {
-  if (IsDetached() || !private_->GetLayoutObject()) {
-    return;
-  }
-
-  private_->HandleAutofillSuggestionAvailabilityChanged(
-      suggestion_availability);
-}
-
 int WebAXObject::GenerateAXID() {
   DCHECK(private_->GetDocument() && private_->GetDocument()->IsActive());
   return private_->AXObjectCache().GenerateAXID();
@@ -1154,6 +1144,18 @@ void WebAXObject::RunAfterLayoutClean(const WebDocument& web_document,
   const Document* document = web_document.ConstUnwrap<Document>();
   if (auto* cache = To<AXObjectCacheImpl>(document->ExistingAXObjectCache())) {
     cache->RunAfterLayoutClean(std::move(callback), allow_unthrottle);
+  }
+}
+
+// static
+void WebAXObject::SetAutofillSuggestionAvailability(
+    const WebNode& web_node,
+    WebAXAutofillSuggestionAvailability availability) {
+  CHECK(!web_node.IsNull());
+  const Node* node = web_node.ConstUnwrap<Node>();
+  if (auto* cache =
+          To<AXObjectCacheImpl>(node->GetDocument().ExistingAXObjectCache())) {
+    cache->SetAutofillSuggestionAvailability(*node, availability);
   }
 }
 

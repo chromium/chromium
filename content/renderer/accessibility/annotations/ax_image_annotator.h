@@ -124,8 +124,11 @@ class CONTENT_EXPORT AXImageAnnotator : public AXAnnotator,
   void MarkDirty(const blink::WebAXObject& image) const;
 
   // Gets called when an image gets annotated by the image annotation service.
-  void OnImageAnnotated(const blink::WebAXObject& image,
+  void OnImageAnnotated(int image_id,
                         image_annotation::mojom::AnnotateImageResultPtr result);
+  void OnImageAnnotatedAfterLayout(
+      int image_id,
+      image_annotation::mojom::AnnotateImageResultPtr result);
 
   // Only for local logging when running with --v=1.
   std::string GetDocumentUrl() const;

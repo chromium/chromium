@@ -111,6 +111,9 @@ class BLINK_EXPORT WebAXObject {
   static void RunAfterLayoutClean(const WebDocument& document,
                                   base::OnceClosure callback,
                                   bool allow_unthrottle);
+  static void SetAutofillSuggestionAvailability(
+      const WebNode&,
+      WebAXAutofillSuggestionAvailability);
 
   void Reset();
   void Assign(const WebAXObject&);
@@ -322,9 +325,6 @@ class BLINK_EXPORT WebAXObject {
   // Returns a brief description of the object, suitable for debugging. E.g. its
   // role and name.
   WebString ToString(bool verbose = true) const;
-
-  void HandleAutofillSuggestionAvailabilityChanged(
-      WebAXAutofillSuggestionAvailability suggestion_availability) const;
 
   // Methods for plugins to stitch a tree into this node.
 

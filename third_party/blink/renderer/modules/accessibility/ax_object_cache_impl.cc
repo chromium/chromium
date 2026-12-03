@@ -94,6 +94,7 @@
 #include "third_party/blink/renderer/core/layout/hit_test_result.h"
 #include "third_party/blink/renderer/core/layout/inline/inline_cursor.h"
 #include "third_party/blink/renderer/core/layout/layout_block_flow.h"
+#include "third_party/blink/renderer/core/layout/layout_box_model_object.h"
 #include "third_party/blink/renderer/core/layout/layout_image.h"
 #include "third_party/blink/renderer/core/layout/layout_inline.h"
 #include "third_party/blink/renderer/core/layout/layout_text.h"
@@ -790,6 +791,8 @@ static std::string TreeUpdateReasonAsDebugString(
     DEBUG_STRING_CASE(kAriaExpandedChanged);
     DEBUG_STRING_CASE(kAriaPressedChanged);
     DEBUG_STRING_CASE(kAriaSelectedChanged);
+    DEBUG_STRING_CASE(kAutofillSuggestionAvailabilityChanged);
+    DEBUG_STRING_CASE(kCanvasObjectBoundsChanged);
     DEBUG_STRING_CASE(kChildInserted);
     DEBUG_STRING_CASE(kCSSAnchorChanged);
     DEBUG_STRING_CASE(kDelayEventFromPostNotification);
@@ -901,6 +904,8 @@ void AXObjectCacheImpl::Dispose() {
   if (post_layout_callbacks_) {
     post_layout_callbacks_->Dispose();
   }
+  canvas_object_bounds_map_.clear();
+  autofill_suggestion_availability_map_.clear();
   SetPluginTreeSource(ui::AXNodeData::kInvalidAXID, nullptr);
 
   aria_radiogroups_with_changed_membership_.clear();
@@ -1967,6 +1972,15 @@ void AXObjectCacheImpl::Remove(Node* node) {
 
 void AXObjectCacheImpl::Remove(Node* node, bool notify_parent) {
   DCHECK(node);
+  if (!node->isConnected()) {
+    if (!autofill_suggestion_availability_map_.empty()) {
+      autofill_suggestion_availability_map_.erase(node);
+    }
+    if (const auto* element = DynamicTo<Element>(node);
+        element && !canvas_object_bounds_map_.empty()) {
+      canvas_object_bounds_map_.erase(element);
+    }
+  }
   RemoveNodeWithAXID(node, DOMNodeIds::ExistingIdForNode(node), notify_parent);
 }
 
@@ -2339,9 +2353,6 @@ void AXObjectCacheImpl::RemoveReferencesToAXID(AXID obj_id) {
 
   if (!cached_bounding_boxes_.empty()) {
     cached_bounding_boxes_.erase(obj_id);
-  }
-  if (!ax_id_to_explicit_bounds_.empty()) {
-    ax_id_to_explicit_bounds_.erase(obj_id);
   }
   if (plugin_owner_axid_ == obj_id) {
     ResetPluginTreeSerializer();
@@ -4538,7 +4549,27 @@ void AXObjectCacheImpl::FireTreeUpdatedEventForNode(
   Node* node = tree_update->node;
   CHECK(node);
   if (!node->isConnected()) {
+    if (tree_update->update_reason ==
+        TreeUpdateReason::kCanvasObjectBoundsChanged) {
+      if (const auto* element = DynamicTo<Element>(node)) {
+        canvas_object_bounds_map_.erase(element);
+      }
+    } else if (tree_update->update_reason ==
+               TreeUpdateReason::kAutofillSuggestionAvailabilityChanged) {
+      autofill_suggestion_availability_map_.erase(node);
+    }
     return;
+  }
+
+  // Drop stale autofill state if the node has no LayoutObject (e.g.
+  // display:none) before the `!ax_object` early return below, while still
+  // falling through when an AXObject exists so its cached attribute values get
+  // refreshed (and preserving entries for newly inserted nodes that have a
+  // LayoutObject but no AXObject yet).
+  if (tree_update->update_reason ==
+          TreeUpdateReason::kAutofillSuggestionAvailabilityChanged &&
+      !node->GetLayoutObject()) {
+    autofill_suggestion_availability_map_.erase(node);
   }
 
   // kRestoreParentOrPrune does not require an up-to-date AXObject.
@@ -4550,7 +4581,9 @@ void AXObjectCacheImpl::FireTreeUpdatedEventForNode(
   AXObject* ax_object = Get(node);
   if (!ax_object &&
       tree_update->update_reason != TreeUpdateReason::kIdChanged &&
-      tree_update->update_reason != TreeUpdateReason::kReferenceTargetChanged) {
+      tree_update->update_reason != TreeUpdateReason::kReferenceTargetChanged &&
+      tree_update->update_reason !=
+          TreeUpdateReason::kCanvasObjectBoundsChanged) {
     return;
   }
 
@@ -4589,6 +4622,16 @@ void AXObjectCacheImpl::FireTreeUpdatedEventForNode(
       break;
     case TreeUpdateReason::kAriaSelectedChanged:
       HandleAriaSelectedChangedWithCleanLayout(node);
+      break;
+    case TreeUpdateReason::kAutofillSuggestionAvailabilityChanged:
+      if (ax_object->GetLayoutObject()) {
+        MarkAXObjectDirtyWithCleanLayout(ax_object);
+      } else {
+        autofill_suggestion_availability_map_.erase(node);
+      }
+      break;
+    case TreeUpdateReason::kCanvasObjectBoundsChanged:
+      HandleCanvasObjectBoundsChangedWithCleanLayout(node);
       break;
     case TreeUpdateReason::kCSSAnchorChanged:
       CSSAnchorChangedWithCleanLayout(node);
@@ -5752,6 +5795,8 @@ bool AXObjectCacheImpl::IsImmediateProcessingRequired(
     case TreeUpdateReason::kValidationMessageVisibilityChanged:
       return true;
 
+    case TreeUpdateReason::kAutofillSuggestionAvailabilityChanged:
+    case TreeUpdateReason::kCanvasObjectBoundsChanged:
     case TreeUpdateReason::kChildInserted:
     case TreeUpdateReason::kCSSAnchorChanged:
     case TreeUpdateReason::kDelayEventFromPostNotification:
@@ -7180,31 +7225,108 @@ void AXObjectCacheImpl::OnTouchAccessibilityHover(const gfx::Point& location) {
   }
 }
 
+std::optional<std::pair<PhysicalRect, AXID>>
+AXObjectCacheImpl::ResolveCanvasElementBounds(const Element& element) {
+  if (!element.isConnected()) {
+    canvas_object_bounds_map_.erase(&element);
+    return std::nullopt;
+  }
+  auto it = canvas_object_bounds_map_.find(&element);
+  if (it == canvas_object_bounds_map_.end()) {
+    return std::nullopt;
+  }
+  const auto* canvas =
+      DynamicTo<Element>(DOMNodeIds::NodeForId(it->value.canvas_dom_node_id));
+  if (!canvas || !canvas->isConnected() || !element.IsDescendantOf(canvas)) {
+    canvas_object_bounds_map_.erase(it);
+    return std::nullopt;
+  }
+  LayoutBoxModelObject* lbmo = canvas->GetLayoutBoxModelObject();
+  AXObject* ax_canvas = Get(canvas);
+  if (!lbmo || !ax_canvas || ax_canvas->IsDetached()) {
+    return std::nullopt;
+  }
+  PhysicalRect bounds = it->value.rect;
+  bounds.Move((lbmo->BorderOutsets() + lbmo->PaddingOutsets()).Offset());
+  return std::make_pair(bounds, ax_canvas->AXObjectID());
+}
+
+void AXObjectCacheImpl::HandleCanvasObjectBoundsChangedWithCleanLayout(
+    Node* node) {
+  const auto* element = DynamicTo<Element>(node);
+  auto resolved = element ? ResolveCanvasElementBounds(*element) : std::nullopt;
+  if (!resolved) {
+    if (element) {
+      if (auto it = canvas_object_bounds_map_.find(element);
+          it != canvas_object_bounds_map_.end()) {
+        it->value.last_applied.reset();
+      }
+    }
+    return;
+  }
+  auto it = canvas_object_bounds_map_.find(element);
+  if (it != canvas_object_bounds_map_.end()) {
+    if (it->value.last_applied == resolved) {
+      return;
+    }
+    it->value.last_applied = resolved;
+  }
+  const Node* canvas = ObjectFromAXID(resolved->second)->GetNode();
+  for (const Node* curr_node = element; curr_node;
+       curr_node = curr_node->ParentOrShadowHostNode()) {
+    if (AXObject* curr = Get(curr_node); curr && !curr->IsDetached()) {
+      MarkAXObjectDirtyWithCleanLayout(curr);
+    }
+    if (curr_node == canvas) {
+      break;
+    }
+  }
+}
+
 void AXObjectCacheImpl::SetCanvasObjectBounds(HTMLCanvasElement* canvas,
                                               Element* element,
                                               const PhysicalRect& rect) {
-  SCOPED_DISALLOW_LIFECYCLE_TRANSITION();
-
-  AXObject* obj = Get(element);
-  if (!obj)
+  CHECK(canvas && element);
+  auto can_set = [&](bool require_layout) {
+    return CanProcessPostLayoutCallbacks() && canvas->isConnected() &&
+           element->isConnected() && canvas->GetDocument() == GetDocument() &&
+           element->GetDocument() == GetDocument() &&
+           element->IsDescendantOf(canvas) &&
+           (!require_layout || canvas->GetLayoutBoxModelObject());
+  };
+  const bool sync = !::features::IsAccessibilityAsyncActionsEnabled();
+  if (!can_set(sync)) {
     return;
-
-  AXObject* ax_canvas = Get(canvas);
-  if (!ax_canvas)
+  }
+  if (sync) {
+    UpdateAXForAllDocuments();
+    if (!can_set(/*require_layout=*/true)) {
+      return;
+    }
+    AXObject* ax_element = Get(element);
+    AXObject* ax_canvas = Get(canvas);
+    if (!ax_element || ax_element->IsDetached() || !ax_canvas ||
+        ax_canvas->IsDetached()) {
+      return;
+    }
+    canvas_object_bounds_map_.Set(
+        element, CanvasObjectBoundsEntry{rect, canvas->GetDomNodeId()});
     return;
-
-  ax_id_to_explicit_bounds_.Set(obj->AXObjectID(),
-                                std::make_pair(rect, ax_canvas->AXObjectID()));
+  }
+  auto result = canvas_object_bounds_map_.insert(
+      element, CanvasObjectBoundsEntry{rect, canvas->GetDomNodeId()});
+  if (!result.is_new_entry) {
+    result.stored_value->value.rect = rect;
+    result.stored_value->value.canvas_dom_node_id = canvas->GetDomNodeId();
+  }
+  DeferTreeUpdate(TreeUpdateReason::kCanvasObjectBoundsChanged, element);
 }
 
 std::optional<std::pair<PhysicalRect, AXID>>
 AXObjectCacheImpl::GetCanvasElementBounds(AXID ax_id) {
-  auto it = ax_id_to_explicit_bounds_.find(ax_id);
-  if (it == ax_id_to_explicit_bounds_.end()) {
-    return std::nullopt;
-  }
-
-  return it->value;
+  const AXObject* obj = ObjectFromAXID(ax_id);
+  const Element* element = obj ? obj->GetElement() : nullptr;
+  return element ? ResolveCanvasElementBounds(*element) : std::nullopt;
 }
 
 std::optional<ui::AXTreeID> AXObjectCacheImpl::GetAXObjectChildAXTreeID(
@@ -7241,6 +7363,8 @@ void AXObjectCacheImpl::Trace(Visitor* visitor) const {
   visitor->Trace(weak_factory_for_serialization_pipeline_);
   visitor->Trace(weak_factory_for_loc_updates_pipeline_);
   visitor->Trace(post_layout_callbacks_);
+  visitor->Trace(autofill_suggestion_availability_map_);
+  visitor->Trace(canvas_object_bounds_map_);
   visitor->Trace(radio_group_name_to_node_ids_);
 
   AXObjectCache::Trace(visitor);
@@ -7261,21 +7385,64 @@ ax::mojom::blink::EventFrom AXObjectCacheImpl::ComputeEventFrom() {
 
 WebAXAutofillSuggestionAvailability
 AXObjectCacheImpl::GetAutofillSuggestionAvailability(AXID id) const {
-  auto iter = autofill_suggestion_availability_map_.find(id);
-  if (iter == autofill_suggestion_availability_map_.end()) {
+  if (autofill_suggestion_availability_map_.empty()) {
     return WebAXAutofillSuggestionAvailability::kNoSuggestions;
   }
-  return iter->value;
+  const AXObject* obj = ObjectFromAXID(id);
+  const Node* node = obj ? obj->GetNode() : nullptr;
+  if (!node || !node->isConnected() || !obj->GetLayoutObject()) {
+    return WebAXAutofillSuggestionAvailability::kNoSuggestions;
+  }
+  auto iter = autofill_suggestion_availability_map_.find(node);
+  return iter != autofill_suggestion_availability_map_.end()
+             ? iter->value
+             : WebAXAutofillSuggestionAvailability::kNoSuggestions;
 }
 
 void AXObjectCacheImpl::SetAutofillSuggestionAvailability(
-    AXID id,
-    WebAXAutofillSuggestionAvailability suggestion_availability) {
-  WebAXAutofillSuggestionAvailability previous_suggestion_availability =
-      GetAutofillSuggestionAvailability(id);
-  if (suggestion_availability != previous_suggestion_availability) {
-    autofill_suggestion_availability_map_.Set(id, suggestion_availability);
-    MarkAXObjectDirty(ObjectFromAXID(id));
+    const Node& node,
+    WebAXAutofillSuggestionAvailability availability) {
+  if (!node.isConnected()) {
+    autofill_suggestion_availability_map_.erase(&node);
+    return;
+  }
+  if (!CanProcessPostLayoutCallbacks()) {
+    return;
+  }
+  AXObject* sync_obj = nullptr;
+  if (!::features::IsAccessibilityAsyncActionsEnabled()) {
+    UpdateAXForAllDocuments();
+    if (!node.isConnected()) {
+      autofill_suggestion_availability_map_.erase(&node);
+      return;
+    }
+    if (!CanProcessPostLayoutCallbacks()) {
+      return;
+    }
+    sync_obj = Get(&node);
+    if (!sync_obj || sync_obj->IsDetached() || !sync_obj->GetLayoutObject()) {
+      autofill_suggestion_availability_map_.erase(&node);
+      return;
+    }
+  }
+  auto iter = autofill_suggestion_availability_map_.find(&node);
+  const WebAXAutofillSuggestionAvailability previous =
+      iter != autofill_suggestion_availability_map_.end()
+          ? iter->value
+          : WebAXAutofillSuggestionAvailability::kNoSuggestions;
+  if (availability == previous) {
+    return;
+  }
+  if (availability == WebAXAutofillSuggestionAvailability::kNoSuggestions) {
+    autofill_suggestion_availability_map_.erase(&node);
+  } else {
+    autofill_suggestion_availability_map_.Set(&node, availability);
+  }
+  if (sync_obj) {
+    MarkAXObjectDirty(sync_obj);
+  } else {
+    DeferTreeUpdate(TreeUpdateReason::kAutofillSuggestionAvailabilityChanged,
+                    const_cast<Node*>(&node));
   }
 }
 

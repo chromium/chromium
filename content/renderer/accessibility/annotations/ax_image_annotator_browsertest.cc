@@ -16,6 +16,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_discardable_memory_allocator.h"
 #include "content/common/frame.mojom.h"
 #include "content/public/renderer/render_frame.h"
@@ -37,7 +38,9 @@
 #include "third_party/blink/public/web/web_ax_context.h"
 #include "third_party/blink/public/web/web_element.h"
 #include "third_party/blink/public/web/web_local_frame.h"
+#include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_mode.h"
+#include "ui/accessibility/ax_tree_update.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace content {
@@ -195,6 +198,29 @@ class TestMojoUkmRecorder : public ukm::MojoUkmRecorder {
  private:
   std::vector<ukm::mojom::UkmEntryPtr> entries_;
 };
+
+image_annotation::mojom::AnnotateImageResultPtr MakeLabelResult(
+    const std::string& label) {
+  std::vector<image_annotation::mojom::AnnotationPtr> annotations;
+  annotations.push_back(image_annotation::mojom::Annotation::New(
+      image_annotation::mojom::AnnotationType::kLabel, /*score=*/1.0, label));
+  return image_annotation::mojom::AnnotateImageResult::NewAnnotations(
+      std::move(annotations));
+}
+
+bool HasSucceededAnnotation(const std::vector<ui::AXTreeUpdate>& updates,
+                            ui::AXNodeID node_id) {
+  for (const ui::AXTreeUpdate& update : updates) {
+    for (const ui::AXNodeData& node : update.nodes) {
+      if (node.id == node_id &&
+          node.GetImageAnnotationStatus() ==
+              ax::mojom::ImageAnnotationStatus::kAnnotationSucceeded) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 }  // namespace
 
@@ -361,10 +387,22 @@ TEST_F(AXImageAnnotatorTest, OnImageUpdated) {
   EXPECT_EQ(3u, mock_annotator_service().callbacks_.size());
 }
 
-// Verifies that OnImageAnnotated returns safely without accessing freed member
-// state if UpdateAXForAllDocuments() synchronously destroys the annotator
-// (tested with both error and annotation-result replies).
-TEST_F(AXImageAnnotatorTest, OnImageAnnotatedAnnotatorDestroyedDuringUpdate) {
+class AXImageAnnotatorAsyncActionsTest : public AXImageAnnotatorTest {
+ public:
+  AXImageAnnotatorAsyncActionsTest() {
+    feature_list_.InitAndEnableFeature(features::kAccessibilityAsyncActions);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Verifies that OnImageAnnotated defers work until layout cleans and safely
+// drops the queued callback if the annotator is destroyed when layout updates
+// during SendPendingAccessibilityEvents() (tested with both error and
+// annotation-result replies).
+TEST_F(AXImageAnnotatorAsyncActionsTest,
+       OnImageAnnotatedAnnotatorDestroyedDuringUpdate) {
   Resize(gfx::Size(800, 600), /*is_fullscreen=*/false);
   LoadHTMLAndRefreshAccessibilityTree(base::StringPrintf(R"HTML(
       <body>
@@ -379,9 +417,11 @@ TEST_F(AXImageAnnotatorTest, OnImageAnnotatedAnnotatorDestroyedDuringUpdate) {
   ASSERT_EQ(1u, mock_annotator_service().callbacks_.size());
 
   // Case 1: Annotator destroyed during an error-code reply.
-  // Scroll onto #anchor, then grow #above without flushing layout so that
-  // scroll anchoring inside OnImageAnnotated's UpdateAXForAllDocuments() fires
-  // DidChangeScrollOffset and synchronously clears the annotators.
+  // Scroll onto #anchor, then grow #above without flushing layout. With
+  // kAccessibilityAsyncActions enabled, OnImageAnnotated() defers until
+  // SendPendingAccessibilityEvents() flushes layout, triggering scroll
+  // anchoring's DidChangeScrollOffset and destroying the annotators before the
+  // queued callback drains.
   ExecuteJavaScriptForTests("window.scrollTo(0, 300);");
   SendPendingAccessibilityEvents();
 
@@ -399,6 +439,10 @@ TEST_F(AXImageAnnotatorTest, OnImageAnnotatedAnnotatorDestroyedDuringUpdate) {
     std::move(mock_annotator_service().callbacks_[0])
         .Run(image_annotation::mojom::AnnotateImageResult::NewErrorCode(
             image_annotation::mojom::AnnotateImageError::kFailure));
+    mock_annotator_service().FlushForTesting();
+    // Verify OnImageAnnotated does not force synchronous layout/re-entrancy.
+    EXPECT_FALSE(destroyed_on_error);
+    SendPendingAccessibilityEvents();
     observer.Wait();
     EXPECT_TRUE(destroyed_on_error);
   }
@@ -430,17 +474,20 @@ TEST_F(AXImageAnnotatorTest, OnImageAnnotatedAnnotatorDestroyedDuringUpdate) {
     std::move(second_service.callbacks_[0])
         .Run(image_annotation::mojom::AnnotateImageResult::NewAnnotations(
             std::move(annotations)));
+    second_service.FlushForTesting();
+    EXPECT_FALSE(destroyed_on_success);
+    SendPendingAccessibilityEvents();
     observer.Wait();
     EXPECT_TRUE(destroyed_on_success);
   }
 }
 
 // Regression test for crbug.com/580869107: OnImageAnnotated in a child <iframe>
-// promotes a lifecycle update to the parent LocalFrameRoot(), where synchronous
-// re-entrancy detaches the child frame (destroying its RenderAccessibilityImpl,
-// AXAnnotatorsManager, and AXImageAnnotator while OnImageAnnotated is on the
-// stack).
-TEST_F(AXImageAnnotatorTest, OnImageAnnotatedChildFrameDetachedDuringUpdate) {
+// defers instead of promoting a synchronous lifecycle update to the parent
+// LocalFrameRoot(); when SendPendingAccessibilityEvents() later updates layout
+// and detaches the child frame, the queued callback is safely dropped.
+TEST_F(AXImageAnnotatorAsyncActionsTest,
+       OnImageAnnotatedChildFrameDetachedDuringUpdate) {
   Resize(gfx::Size(800, 600), /*is_fullscreen=*/false);
   LoadHTMLAndRefreshAccessibilityTree(base::StringPrintf(R"HTML(
       <body>
@@ -488,9 +535,8 @@ TEST_F(AXImageAnnotatorTest, OnImageAnnotatedChildFrameDetachedDuringUpdate) {
 
   // Scroll the parent frame onto #anchor, then grow #above without flushing
   // layout so that scroll anchoring on the parent LocalFrameRoot() fires
-  // DidChangeScrollOffset after layout completes inside child_ra's
-  // UpdateAXForAllDocuments() call and detaches the child frame via
-  // FrameDetached.
+  // DidChangeScrollOffset during SendPendingAccessibilityEvents() and detaches
+  // the child frame via FrameDetached before the deferred callback drains.
   ExecuteJavaScriptForTests("window.scrollTo(0, 300);");
   SendPendingAccessibilityEvents();
 
@@ -514,6 +560,9 @@ TEST_F(AXImageAnnotatorTest, OnImageAnnotatedChildFrameDetachedDuringUpdate) {
   std::move(child_service.callbacks_[0])
       .Run(image_annotation::mojom::AnnotateImageResult::NewErrorCode(
           image_annotation::mojom::AnnotateImageError::kFailure));
+  child_service.FlushForTesting();
+  EXPECT_FALSE(child_detached);
+  SendPendingAccessibilityEvents();
   parent_observer.Wait();
   EXPECT_TRUE(child_detached);
 
@@ -571,6 +620,7 @@ TEST_F(AXImageAnnotatorTest, OnImageAnnotatedErrorAndEmptyResultHistograms) {
       .Run(image_annotation::mojom::AnnotateImageResult::NewErrorCode(
           image_annotation::mojom::AnnotateImageError::kFailure));
   mock_annotator_service().FlushForTesting();
+  SendPendingAccessibilityEvents();
   histogram_tester.ExpectTotalCount(
       "Accessibility.ImageLabels.ErrorByMaxDimension", 1);
   histogram_tester.ExpectTotalCount(
@@ -588,6 +638,7 @@ TEST_F(AXImageAnnotatorTest, OnImageAnnotatedErrorAndEmptyResultHistograms) {
       .Run(image_annotation::mojom::AnnotateImageResult::NewAnnotations(
           std::move(empty_annotations)));
   mock_annotator_service().FlushForTesting();
+  SendPendingAccessibilityEvents();
 
   histogram_tester.ExpectTotalCount(
       "Accessibility.ImageLabels.EmptyByMaxDimension", 1);
@@ -632,6 +683,7 @@ TEST_F(AXImageAnnotatorTest, OnImageAnnotatedBlankOcrDoesNotSetUkmOcrFlag) {
       .Run(image_annotation::mojom::AnnotateImageResult::NewAnnotations(
           std::move(caption_annotations)));
   mock_annotator_service().FlushForTesting();
+  SendPendingAccessibilityEvents();
 
   histogram_tester.ExpectTotalCount(
       "Accessibility.ImageLabels.SuccessByMaxDimension", 1);
@@ -653,6 +705,7 @@ TEST_F(AXImageAnnotatorTest, OnImageAnnotatedBlankOcrDoesNotSetUkmOcrFlag) {
       .Run(image_annotation::mojom::AnnotateImageResult::NewAnnotations(
           std::move(icon_annotations)));
   mock_annotator_service().FlushForTesting();
+  SendPendingAccessibilityEvents();
 
   histogram_tester.ExpectTotalCount(
       "Accessibility.ImageLabels.SuccessByMaxDimension", 2);
@@ -689,6 +742,7 @@ TEST_F(AXImageAnnotatorTest, OnImageAnnotatedNonEmptyOcrSetsUkmOcrFlag) {
       .Run(image_annotation::mojom::AnnotateImageResult::NewAnnotations(
           std::move(ocr_annotations)));
   mock_annotator_service().FlushForTesting();
+  SendPendingAccessibilityEvents();
 
   histogram_tester.ExpectTotalCount(
       "Accessibility.ImageLabels.SuccessByMaxDimension", 1);
@@ -699,6 +753,136 @@ TEST_F(AXImageAnnotatorTest, OnImageAnnotatedNonEmptyOcrSetsUkmOcrFlag) {
                    UkmBuilder::kDescriptionNameHash));
   EXPECT_EQ(0, ukm_recorder->entries()[0]->metrics.at(
                    UkmBuilder::kImageAlreadyHasLabelNameHash));
+}
+
+// Regression test for crbug.com/580869107: in the same dirty-layout batch,
+// removing image A completes without crashing while image B (which transiently
+// lost its LayoutObject) reattaches and receives its annotation.
+TEST_F(AXImageAnnotatorAsyncActionsTest,
+       OnImageAnnotatedRemovedAndTransientlyDetachedInSameDirtyBatch) {
+  LoadHTMLAndRefreshAccessibilityTree(base::StringPrintf(R"HTML(
+      <body>
+        <img id="A" src="%s" style="width: 200px; height: 150px;">
+        <img id="B" src="%s" style="width: 200px; height: 150px;">
+      </body>
+      )HTML",
+                                                         kImage1, kImage2)
+                                          .c_str());
+  mock_annotator_service().WaitForCalls(2u);
+  ASSERT_EQ(2u, mock_annotator_service().callbacks_.size());
+
+  WebDocument document = GetMainFrame()->GetDocument();
+  WebAXObject b_obj = WebAXObject::FromWebNode(document.GetElementById("B"),
+                                               /*update_layout=*/false);
+  ASSERT_FALSE(b_obj.IsDetached());
+  const ui::AXNodeID b_ax_id = b_obj.AxID();
+
+  // Tear down B's LayoutImage (removing b_ax_id from AXObjectCacheImpl), then
+  // restore display:block without flushing layout or AX yet.
+  ExecuteJavaScriptForTests(
+      "const b = document.getElementById('B');"
+      "b.style.display = 'none';"
+      "b.offsetTop;"
+      "b.style.display = 'block';");
+  ASSERT_TRUE(WebAXObject::FromWebDocumentByID(document, b_ax_id).IsDetached());
+
+  ClearHandledUpdates();
+  std::move(mock_annotator_service().callbacks_[0])
+      .Run(MakeLabelResult("Removed image"));
+  std::move(mock_annotator_service().callbacks_[1])
+      .Run(MakeLabelResult("Reattached label"));
+
+  // Remove A before layout cleans, then pump accessibility updates: pass 1
+  // rebuilds layout/AX and drains callbacks; pass 2 serializes B's annotation.
+  ExecuteJavaScriptForTests("document.getElementById('A').remove();");
+  SendPendingAccessibilityEvents();
+  SendPendingAccessibilityEvents();
+
+  EXPECT_TRUE(HasSucceededAnnotation(GetHandledAccUpdates(), b_ax_id));
+}
+
+class AXImageAnnotatorAsyncActionsDisabledTest : public AXImageAnnotatorTest {
+ public:
+  AXImageAnnotatorAsyncActionsDisabledTest() {
+    feature_list_.InitAndDisableFeature(features::kAccessibilityAsyncActions);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+TEST_F(AXImageAnnotatorAsyncActionsDisabledTest,
+       OnImageAnnotatedKillSwitchFallsBackSynchronously) {
+  Resize(gfx::Size(800, 600), /*is_fullscreen=*/false);
+  LoadHTMLAndRefreshAccessibilityTree(base::StringPrintf(R"HTML(
+      <body>
+        <div id="spacer" style="height: 5000px;"></div>
+        <img id="A" src="%s" style="width: 200px; height: 150px;">
+      </body>
+      )HTML",
+                                                         kImage1)
+                                          .c_str());
+  mock_annotator_service().WaitForCalls(1u);
+  ASSERT_EQ(1u, mock_annotator_service().callbacks_.size());
+  ExecuteJavaScriptForTests("window.scrollTo(0, 3000);");
+  SendPendingAccessibilityEvents();
+  ASSERT_EQ(3000, GetMainFrame()->GetScrollOffset().y());
+
+  WebDocument document = GetMainFrame()->GetDocument();
+  WebAXObject image_obj = WebAXObject::FromWebNode(document.GetElementById("A"),
+                                                   /*update_layout=*/false);
+  ASSERT_FALSE(image_obj.IsDetached());
+  const ui::AXNodeID img_ax_id = image_obj.AxID();
+
+  ExecuteJavaScriptForTests(
+      "document.getElementById('spacer').style.height = '10px';");
+  ClearHandledUpdates();
+  std::move(mock_annotator_service().callbacks_[0])
+      .Run(MakeLabelResult("Sync label"));
+  mock_annotator_service().FlushForTesting();
+  // Synchronous fallback immediately flushes layout (clamping scroll offset).
+  EXPECT_EQ(0, GetMainFrame()->GetScrollOffset().y());
+  EXPECT_FALSE(WebAXObject::IsDirty(document));
+
+  SendPendingAccessibilityEvents();
+  EXPECT_TRUE(HasSucceededAnnotation(GetHandledAccUpdates(), img_ax_id));
+}
+
+// Verifies the synchronous kill-switch OFF path still guards against UAF when
+// UpdateAXForAllDocuments() inside OnImageAnnotated() destroys the annotator.
+TEST_F(AXImageAnnotatorAsyncActionsDisabledTest,
+       OnImageAnnotatedAnnotatorDestroyedDuringSyncUpdate) {
+  Resize(gfx::Size(800, 600), /*is_fullscreen=*/false);
+  LoadHTMLAndRefreshAccessibilityTree(base::StringPrintf(R"HTML(
+      <body>
+        <div id="above" style="height: 200px;"></div>
+        <div id="anchor" style="height: 2000px;">Test document</div>
+        <img id="A" src="%s" style="width: 200px; height: 150px;">
+      </body>
+      )HTML",
+                                                         kImage1)
+                                          .c_str());
+  mock_annotator_service().WaitForCalls(1u);
+  ASSERT_EQ(1u, mock_annotator_service().callbacks_.size());
+
+  ExecuteJavaScriptForTests("window.scrollTo(0, 300);");
+  SendPendingAccessibilityEvents();
+
+  bool destroyed = false;
+  ScrollOffsetObserver observer(frame(), base::BindLambdaForTesting([&]() {
+                                  destroyed = true;
+                                  GetRenderAccessibilityImpl()
+                                      ->ax_annotators_manager_for_testing()
+                                      ->ClearAnnotatorsForTesting();
+                                }));
+  ExecuteJavaScriptForTests(
+      "document.getElementById('above').style.height = '500px';");
+  EXPECT_FALSE(destroyed);
+  std::move(mock_annotator_service().callbacks_[0])
+      .Run(image_annotation::mojom::AnnotateImageResult::NewErrorCode(
+          image_annotation::mojom::AnnotateImageError::kFailure));
+  observer.Wait();
+  EXPECT_TRUE(destroyed);
 }
 
 }  // namespace content

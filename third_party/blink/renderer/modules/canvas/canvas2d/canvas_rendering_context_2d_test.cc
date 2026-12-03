@@ -101,6 +101,7 @@
 #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer_view.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_typed_array.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object.h"
+#include "third_party/blink/renderer/modules/accessibility/ax_object_cache_impl.h"
 #include "third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.h"
 #include "third_party/blink/renderer/modules/canvas/canvas2d/canvas_gradient.h"
 #include "third_party/blink/renderer/modules/canvas/canvas2d/canvas_pattern.h"
@@ -4736,6 +4737,218 @@ TEST_P(CanvasRenderingContext2DVideoTaintTest,
   Context2D()->drawImage(video, 0, 0, 10, 10, 0, 0, 10, 10,
                          ASSERT_NO_EXCEPTION);
   EXPECT_TRUE(CanvasElement().OriginClean());
+}
+
+namespace {
+
+gfx::RectF SerializeCanvasAXBounds(AXObjectCacheImpl& cache, Element* element) {
+  AXObject* ax_obj = cache.Get(element);
+  CHECK(ax_obj);
+  ui::AXNodeData data;
+  ScopedFreezeAXCache freeze(cache);
+  ax_obj->Serialize(&data, ui::kAXModeComplete);
+  return data.relative_bounds.bounds;
+}
+
+void DrawFocusRect(CanvasRenderingContext2D* ctx,
+                   Element* el,
+                   double x,
+                   double y,
+                   double w,
+                   double h) {
+  ctx->beginPath();
+  ctx->rect(x, y, w, h);
+  ctx->drawFocusIfNeeded(el);
+}
+
+}  // namespace
+
+template <bool Enabled>
+struct WithCanvasAsyncActionsFeature {
+  WithCanvasAsyncActionsFeature() {
+    if constexpr (Enabled) {
+      feature_list.InitAndEnableFeature(::features::kAccessibilityAsyncActions);
+    } else {
+      feature_list.InitAndDisableFeature(
+          ::features::kAccessibilityAsyncActions);
+    }
+  }
+  base::test::ScopedFeatureList feature_list;
+};
+
+class CanvasRenderingContext2DAsyncActionsTest
+    : private WithCanvasAsyncActionsFeature<true>,
+      public CanvasRenderingContext2DTest {};
+
+INSTANTIATE_PAINT_TEST_SUITE_P(CanvasRenderingContext2DAsyncActionsTest);
+
+class CanvasRenderingContext2DAsyncActionsDisabledTest
+    : private WithCanvasAsyncActionsFeature<false>,
+      public CanvasRenderingContext2DTest {};
+
+INSTANTIATE_PAINT_TEST_SUITE_P(
+    CanvasRenderingContext2DAsyncActionsDisabledTest);
+
+TEST_P(CanvasRenderingContext2DAsyncActionsTest,
+       DrawFocusIfNeededDefersAccessibilityBoundsUntilLayoutClean) {
+  CreateContext();
+  auto* button = GetDocument().CreateRawElement(html_names::kButtonTag);
+  CanvasElement().appendChild(button);
+  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
+  auto* cache = To<AXObjectCacheImpl>(GetDocument().ExistingAXObjectCache());
+  ASSERT_TRUE(cache);
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* dynamic_button = nullptr;
+  RunInTask(base::BindLambdaForTesting([&] {
+    GetDocument().body()->SetInlineStyleProperty(CSSPropertyID::kMarginTop,
+                                                 "12px");
+    CanvasElement().SetInlineStyleProperty(CSSPropertyID::kBorderLeftWidth,
+                                           "4px");
+    CanvasElement().SetInlineStyleProperty(CSSPropertyID::kBorderLeftStyle,
+                                           "solid");
+    CanvasElement().SetInlineStyleProperty(CSSPropertyID::kPaddingTop, "6px");
+    ASSERT_TRUE(GetDocument().NeedsLayoutTreeUpdate());
+    DrawFocusRect(Context2D(), button, 1, 2, 3, 4);
+    DrawFocusRect(Context2D(), button, 15, 25, 40, 20);
+    dynamic_button = GetDocument().CreateRawElement(html_names::kButtonTag);
+    CanvasElement().appendChild(dynamic_button);
+    DrawFocusRect(Context2D(), dynamic_button, 30, 40, 25, 15);
+    EXPECT_TRUE(GetDocument().NeedsLayoutTreeUpdate());
+  }));
+
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(GetDocument().NeedsLayoutTreeUpdate());
+  EXPECT_FALSE(cache->IsDirty());
+  EXPECT_EQ(gfx::RectF(15 + 4, 25 + 6, 40, 20),
+            SerializeCanvasAXBounds(*cache, button));
+  EXPECT_EQ(gfx::RectF(30 + 4, 40 + 6, 25, 15),
+            SerializeCanvasAXBounds(*cache, dynamic_button));
+}
+
+TEST_P(CanvasRenderingContext2DAsyncActionsTest,
+       DrawFocusIfNeededClearsBoundsOnRemoveOrMoveOutOfCanvas) {
+  CreateContext();
+  auto* button = GetDocument().CreateRawElement(html_names::kButtonTag);
+  CanvasElement().appendChild(button);
+  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
+  auto* cache = To<AXObjectCacheImpl>(GetDocument().ExistingAXObjectCache());
+  ASSERT_TRUE(cache);
+  UpdateAllLifecyclePhasesForTest();
+
+  // Case 1: Removing the fallback element while an update is queued (or after
+  // it applied) and re-inserting it into the same <canvas> must not restore
+  // stale canvas bounds.
+  RunInTask(base::BindLambdaForTesting([&] {
+    GetDocument().body()->SetInlineStyleProperty(CSSPropertyID::kMarginTop,
+                                                 "8px");
+    DrawFocusRect(Context2D(), button, 5, 5, 20, 10);
+  }));
+  button->remove();
+  UpdateAllLifecyclePhasesForTest();
+  CanvasElement().appendChild(button);
+  UpdateAllLifecyclePhasesForTest();
+  AXObject* ax_button = cache->Get(button);
+  ASSERT_TRUE(ax_button);
+  EXPECT_EQ(std::nullopt,
+            cache->GetCanvasElementBounds(ax_button->AXObjectID()));
+
+  // Case 2: Moving the fallback element out of <canvas> and placing <canvas>
+  // inside it must clear the stored bounds so no offset-container cycle forms.
+  RunInTask(base::BindLambdaForTesting(
+      [&] { DrawFocusRect(Context2D(), button, 10, 15, 30, 20); }));
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(
+      cache->GetCanvasElementBounds(ax_button->AXObjectID()).has_value());
+
+  GetDocument().body()->appendChild(button);
+  button->SetInlineStyleProperty(CSSPropertyID::kPosition, "relative");
+  button->appendChild(&CanvasElement());
+  UpdateAllLifecyclePhasesForTest();
+  ax_button = cache->Get(button);
+  ASSERT_TRUE(ax_button);
+  EXPECT_EQ(std::nullopt,
+            cache->GetCanvasElementBounds(ax_button->AXObjectID()));
+}
+
+TEST_P(CanvasRenderingContext2DAsyncActionsTest,
+       DrawFocusIfNeededSkipsDirtyingWhenBoundsUnchanged) {
+  CreateContext();
+  auto* button = GetDocument().CreateRawElement(html_names::kButtonTag);
+  CanvasElement().appendChild(button);
+  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
+  auto* cache = To<AXObjectCacheImpl>(GetDocument().ExistingAXObjectCache());
+  ASSERT_TRUE(cache);
+  UpdateAllLifecyclePhasesForTest();
+
+  RunInTask(base::BindLambdaForTesting(
+      [&] { DrawFocusRect(Context2D(), button, 10, 20, 30, 40); }));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(gfx::RectF(10, 20, 30, 40),
+            SerializeCanvasAXBounds(*cache, button));
+
+  // Clear pending serialization objects, then call drawFocusIfNeeded with the
+  // exact same bounds: HandleCanvasObjectBoundsChangedWithCleanLayout() should
+  // not mark the fallback element or <canvas> dirty again.
+  cache->ResetSerializer();
+  ASSERT_FALSE(cache->HasObjectsPendingSerialization());
+
+  RunInTask(base::BindLambdaForTesting(
+      [&] { DrawFocusRect(Context2D(), button, 10, 20, 30, 40); }));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(cache->HasObjectsPendingSerialization());
+
+  // Changing the bounds must still mark the fallback element dirty.
+  RunInTask(base::BindLambdaForTesting(
+      [&] { DrawFocusRect(Context2D(), button, 20, 30, 40, 50); }));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(cache->HasObjectsPendingSerialization());
+  EXPECT_EQ(gfx::RectF(20, 30, 40, 50),
+            SerializeCanvasAXBounds(*cache, button));
+
+  // If the canvas becomes display:none while a new rect B is drawn,
+  // last_applied must reset so redrawing the earlier rect A after the canvas
+  // returns still marks the fallback element dirty.
+  CanvasElement().SetInlineStyleProperty(CSSPropertyID::kDisplay, "none");
+  RunInTask(base::BindLambdaForTesting(
+      [&] { DrawFocusRect(Context2D(), button, 5, 6, 7, 8); }));
+  UpdateAllLifecyclePhasesForTest();
+
+  CanvasElement().RemoveInlineStyleProperty(CSSPropertyID::kDisplay);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(gfx::RectF(5, 6, 7, 8), SerializeCanvasAXBounds(*cache, button));
+
+  cache->ResetSerializer();
+  ASSERT_FALSE(cache->HasObjectsPendingSerialization());
+  RunInTask(base::BindLambdaForTesting(
+      [&] { DrawFocusRect(Context2D(), button, 20, 30, 40, 50); }));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(cache->HasObjectsPendingSerialization());
+  EXPECT_EQ(gfx::RectF(20, 30, 40, 50),
+            SerializeCanvasAXBounds(*cache, button));
+}
+
+TEST_P(CanvasRenderingContext2DAsyncActionsDisabledTest,
+       DrawFocusIfNeededKillSwitchFallsBackSynchronously) {
+  CreateContext();
+  auto* button = GetDocument().CreateRawElement(html_names::kButtonTag);
+  CanvasElement().appendChild(button);
+  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
+  auto* cache = To<AXObjectCacheImpl>(GetDocument().ExistingAXObjectCache());
+  ASSERT_TRUE(cache);
+  UpdateAllLifecyclePhasesForTest();
+
+  RunInTask(base::BindLambdaForTesting([&] {
+    GetDocument().body()->SetInlineStyleProperty(CSSPropertyID::kMarginTop,
+                                                 "8px");
+    ASSERT_TRUE(GetDocument().NeedsLayoutTreeUpdate());
+    DrawFocusRect(Context2D(), button, 12, 18, 36, 22);
+    EXPECT_FALSE(GetDocument().NeedsLayoutTreeUpdate());
+    EXPECT_FALSE(cache->IsDirty());
+  }));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(gfx::RectF(12, 18, 36, 22),
+            SerializeCanvasAXBounds(*cache, button));
 }
 
 }  // namespace blink

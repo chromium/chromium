@@ -9089,15 +9089,6 @@ AXObject* AXNodeObject::PreviousOnLine() const {
   return SetPreviousOnLine(nullptr);
 }
 
-void AXNodeObject::HandleAutofillSuggestionAvailabilityChanged(
-    WebAXAutofillSuggestionAvailability suggestion_availability) {
-  if (GetLayoutObject()) {
-    // Autofill suggestion availability is stored in AXObjectCache.
-    AXObjectCache().SetAutofillSuggestionAvailability(AXObjectID(),
-                                                      suggestion_availability);
-  }
-}
-
 void AXNodeObject::GetWordBoundaries(Vector<int>& word_starts,
                                      Vector<int>& word_ends) const {
   if (!GetLayoutObject() || !GetLayoutObject()->IsListMarker()) {

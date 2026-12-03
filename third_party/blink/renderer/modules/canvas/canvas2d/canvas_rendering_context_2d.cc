@@ -882,30 +882,21 @@ void CanvasRenderingContext2D::DrawFocusRing(const Path& path,
 void CanvasRenderingContext2D::UpdateElementAccessibility(const Path& path,
                                                           Element* element) {
   HTMLCanvasElement* const canvas_element = canvas();
-  LayoutBoxModelObject* lbmo = canvas_element->GetLayoutBoxModelObject();
-  LayoutObject* renderer = canvas_element->GetLayoutObject();
-  if (!lbmo || !renderer) {
-    return;
-  }
-
   AXObjectCache* ax_object_cache =
       element->GetDocument().ExistingAXObjectCache();
   if (!ax_object_cache) {
     return;
   }
-  ax_object_cache->UpdateAXForAllDocuments();
 
-  // Get the transformed path.
+  // Get the transformed path. Border/padding offsets, post-layout deferral,
+  // and AX serialization dirtying are handled inside SetCanvasObjectBounds().
   const AffineTransform& transform = GetState().GetTransform();
   const Path transformed_path =
       transform.IsIdentity()
           ? path
           : PathBuilder(path).Transform(transform).Finalize();
-
-  // Add border and padding to the bounding rect.
   PhysicalRect element_rect =
       PhysicalRect::EnclosingRect(transformed_path.BoundingRect());
-  element_rect.Move((lbmo->BorderOutsets() + lbmo->PaddingOutsets()).Offset());
 
   // Update the accessible object.
   ax_object_cache->SetCanvasObjectBounds(canvas_element, element, element_rect);
