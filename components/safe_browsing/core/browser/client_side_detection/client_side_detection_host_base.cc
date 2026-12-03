@@ -1335,7 +1335,9 @@ ClipboardExtractedData ClientSideDetectionHostBase::ExtractClipboardData(
         lower_token.find("%localappdata%") != std::string::npos ||
         lower_token.find("%userprofile%") != std::string::npos) {
       has_endpoint = true;
-      clipboard_data.add_urls(normalized_token);
+      // Use `lower_token` instead of `normalized_token` so URLs and paths
+      // retain their full host/path rather than being stripped by BaseName().
+      clipboard_data.add_urls(lower_token);
     }
   }
 
