@@ -119,11 +119,11 @@
 #include "base/android/android_info.h"
 #include "base/android/device_info.h"
 #else
+#include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/actor_task_metadata.h"
 #include "chrome/browser/actor/tab_observation_strategy.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
 #include "chrome/browser/actor/ui/actor_ui_tab_controller_interface.h"
-#include "components/actor/core/actor_surface_handle.h"
 // TODO(crbug.com/588553212): Depend on the glic targets and remove nogncheck.
 #include "chrome/browser/glic/public/glic_keyed_service.h"  // nogncheck
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"  // nogncheck

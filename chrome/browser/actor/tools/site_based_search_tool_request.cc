@@ -25,7 +25,6 @@
 #include "chrome/browser/actor/tools/tool_request_visitor_functor.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/common/actor/action_result.h"
-#include "components/actor/core/actor_surface.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"

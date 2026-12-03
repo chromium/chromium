@@ -13,7 +13,7 @@
 #include "base/observer_list_types.h"
 #include "base/time/time.h"
 #include "base/types/id_type.h"
-#include "components/actor/core/actor_surface_handle.h"
+#include "chrome/browser/actor/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 
 namespace actor {

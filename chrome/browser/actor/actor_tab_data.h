@@ -9,7 +9,7 @@
 #include <optional>
 #include <string>
 
-#include "components/actor/core/actor_surface_handle.h"
+#include "chrome/browser/actor/actor_surface_handle.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
 #include "third_party/blink/public/common/tokens/tokens.h"

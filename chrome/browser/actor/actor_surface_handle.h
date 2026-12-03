@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef COMPONENTS_ACTOR_CORE_ACTOR_SURFACE_HANDLE_H_
-#define COMPONENTS_ACTOR_CORE_ACTOR_SURFACE_HANDLE_H_
+#ifndef CHROME_BROWSER_ACTOR_ACTOR_SURFACE_HANDLE_H_
+#define CHROME_BROWSER_ACTOR_ACTOR_SURFACE_HANDLE_H_
 
 #include <cstdint>
 #include <ostream>
@@ -113,8 +113,6 @@ class ActorSurfaceHandle {
  private:
   // Only the surface code mints handles, so no other raw value (in particular
   // a tabs::TabHandle's) can be turned into a handle.
-  // TODO(b/591997219): Stop naming chrome/ classes here; gate minting and
-  // registration another way (e.g. base::PassKey).
   friend class ActorSurfaceImpl;
   friend class ActorSurfaceRegistry;
 
@@ -138,4 +136,4 @@ std::ostream& operator<<(std::ostream& os,
 
 }  // namespace actor
 
-#endif  // COMPONENTS_ACTOR_CORE_ACTOR_SURFACE_HANDLE_H_
+#endif  // CHROME_BROWSER_ACTOR_ACTOR_SURFACE_HANDLE_H_

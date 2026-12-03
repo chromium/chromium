@@ -2,29 +2,9 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//build/config/features.gni")
-
 source_set("task_id") {
   sources = [ "task_id.h" ]
   deps = [ "//base" ]
-}
-
-# TODO(b/591997219): Once //components/tabs:public builds on iOS, remove the
-# use_blink condition and make :journal and the iOS actor code depend on this
-# target.
-if (use_blink) {
-  source_set("actor_surface") {
-    sources = [
-      "actor_surface.h",
-      "actor_surface_handle.cc",
-      "actor_surface_handle.h",
-    ]
-    public_deps = [ "//components/tabs:public" ]
-    deps = [
-      ":features",
-      "//base",
-    ]
-  }
 }
 
 source_set("logging") {

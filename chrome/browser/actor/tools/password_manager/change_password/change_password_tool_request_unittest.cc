@@ -8,6 +8,7 @@
 #include <optional>
 #include <variant>
 
+#include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/actor_surface_impl.h"
 #include "chrome/browser/actor/tool_request_variant.h"
 #include "chrome/browser/actor/tools/password_manager/change_password/change_password_tool.h"
@@ -15,7 +16,6 @@
 #include "chrome/browser/password_manager/password_change_service_factory.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/test/base/testing_profile.h"
-#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/shared_types.h"
 #include "components/actor/core/task_id.h"
 #include "components/keyed_service/content/browser_context_keyed_service_factory.h"

@@ -12,10 +12,10 @@
 
 #include "base/types/expected.h"
 #include "base/types/pass_key.h"
+#include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/tools/observation_delay_controller.h"
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/common/actor.mojom.h"
-#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 #include "ui/gfx/geometry/point.h"
 #include "url/gurl.h"

@@ -7,10 +7,10 @@
 #include <memory>
 
 #include "chrome/browser/actor/actor_metrics.h"
+#include "chrome/browser/actor/actor_surface.h"
 #include "chrome/browser/actor/actor_tab_data.h"
 #include "chrome/browser/password_manager/chrome_password_manager_client.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
-#include "components/actor/core/actor_surface.h"
 #include "components/autofill/content/browser/content_autofill_client.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/password_manager/content/browser/content_password_manager_driver_factory.h"

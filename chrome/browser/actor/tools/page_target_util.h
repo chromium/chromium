@@ -9,7 +9,7 @@
 #include <string_view>
 
 #include "base/types/optional_ref.h"
-#include "components/actor/core/actor_surface_handle.h"
+#include "chrome/browser/actor/actor_surface_handle.h"
 #include "components/actor/core/shared_types.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "components/optimization_guide/content/browser/page_content_proto_util.h"

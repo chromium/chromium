@@ -7,8 +7,8 @@
 #include <variant>
 
 #include "base/feature_list.h"
+#include "chrome/browser/actor/actor_surface.h"
 #include "components/actor/core/actor_features.h"
-#include "components/actor/core/actor_surface.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/optimization_guide/content/browser/page_content_proto_util.h"
 #include "content/public/browser/render_frame_host.h"

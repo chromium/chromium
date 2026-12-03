@@ -7,13 +7,13 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/tools/fake_tool.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tool_request_visitor_functor.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/wait_tool_request.h"
 #include "chrome/common/actor/action_result.h"
-#include "components/actor/core/actor_surface_handle.h"
 
 namespace actor {
 

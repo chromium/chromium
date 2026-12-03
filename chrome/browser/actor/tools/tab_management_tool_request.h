@@ -10,9 +10,9 @@
 #include <string>
 #include <string_view>
 
+#include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/tool_result_data.h"
 #include "chrome/browser/actor/tools/tool_request.h"
-#include "components/actor/core/actor_surface_handle.h"
 #include "components/tabs/public/tab_interface.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 

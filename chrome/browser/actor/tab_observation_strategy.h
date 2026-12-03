@@ -6,7 +6,7 @@
 #define CHROME_BROWSER_ACTOR_TAB_OBSERVATION_STRATEGY_H_
 
 #include "base/containers/flat_map.h"
-#include "components/actor/core/actor_surface_handle.h"
+#include "chrome/browser/actor/actor_surface_handle.h"
 
 namespace actor {
 

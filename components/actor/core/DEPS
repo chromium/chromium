@@ -9,11 +9,3 @@ include_rules = [
   "+ui/base",
   "+ui/gfx/geometry/point.h",
 ]
-
-specific_include_rules = {
-  # Only the ActorSurface files may use components/tabs: other targets here
-  # (e.g. :core, :features) are also used by renderer code.
-  "actor_surface(_handle)?\\.(h|cc)": [
-    "+components/tabs/public",
-  ],
-}

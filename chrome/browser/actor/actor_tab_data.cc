@@ -11,9 +11,9 @@
 #include "base/feature_list.h"
 #include "base/rand_util.h"
 #include "chrome/browser/actor/actor_metrics.h"
+#include "chrome/browser/actor/actor_surface.h"
 #include "chrome/browser/actor/ui/dom_node_geometry.h"
 #include "chrome/common/chrome_features.h"
-#include "components/actor/core/actor_surface.h"
 #include "components/optimization_guide/proto/features/common_quality_data.equal.h"
 
 namespace actor {

@@ -7,6 +7,7 @@
 #include <optional>
 #include <utility>
 
+#include "chrome/browser/actor/actor_surface.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/tool_result_data.h"
 #include "chrome/browser/actor/tools/observation_delay_controller.h"
@@ -14,7 +15,6 @@
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/translate/chrome_translate_client.h"
 #include "chrome/common/actor/action_result.h"
-#include "components/actor/core/actor_surface.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/translate/core/browser/translate_download_manager.h"
 #include "components/translate/core/browser/translate_manager.h"
