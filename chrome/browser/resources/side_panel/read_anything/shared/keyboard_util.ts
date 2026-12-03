@@ -4,11 +4,9 @@
 
 import {isRTL} from '//resources/js/util.js';
 
-const FORWARD_ARROWS = ['ArrowRight', 'ArrowDown'];
-const BACKWARD_ARROWS = ['ArrowLeft', 'ArrowUp'];
-const ALL_ARROWS = BACKWARD_ARROWS.concat(FORWARD_ARROWS);
 const HORIZONTAL_ARROWS = ['ArrowRight', 'ArrowLeft'];
 const VERTICAL_ARROWS = ['ArrowUp', 'ArrowDown'];
+const ALL_ARROWS = HORIZONTAL_ARROWS.concat(VERTICAL_ARROWS);
 const ACTIVATION_KEYS = ['Enter', ' '];
 
 // Returns the next item to focus in the list of focusableElements, depending
@@ -37,11 +35,11 @@ export function isArrow(key: string): boolean {
 }
 
 export function isForwardArrow(key: string): boolean {
-  return (isRTL() ? BACKWARD_ARROWS : FORWARD_ARROWS).includes(key);
+  return key === 'ArrowDown' || key === (isRTL() ? 'ArrowLeft' : 'ArrowRight');
 }
 
 export function isBackwardArrow(key: string): boolean {
-  return (isRTL() ? FORWARD_ARROWS : BACKWARD_ARROWS).includes(key);
+  return key === 'ArrowUp' || key === (isRTL() ? 'ArrowRight' : 'ArrowLeft');
 }
 
 export function isHorizontalArrow(key: string): boolean {
@@ -52,7 +50,7 @@ export function isVerticalArrow(key: string): boolean {
   return VERTICAL_ARROWS.includes(key);
 }
 
-function hasNoModifiers(e: KeyboardEvent): boolean {
+export function hasNoModifiers(e: KeyboardEvent): boolean {
   return !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey;
 }
 

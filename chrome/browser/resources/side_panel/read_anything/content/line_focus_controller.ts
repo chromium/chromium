@@ -6,7 +6,7 @@ import {VisualBrowserProxyImpl} from '../app/visual_browser_proxy.js';
 import type {Segment} from '../read_aloud/read_aloud_types.js';
 import {SpeechController} from '../read_aloud/speech_controller.js';
 import {LineFocus} from '../read_anything_webui_enums.mojom-webui.js';
-import {isForwardArrow, isLineFocusShortcut, isVerticalArrow} from '../shared/keyboard_util.js';
+import {hasNoModifiers, isForwardArrow, isLineFocusShortcut, isVerticalArrow} from '../shared/keyboard_util.js';
 import {ReadAnythingLogger} from '../shared/read_anything_logger.js';
 
 import {LineFocusModel} from './line_focus_model.js';
@@ -80,7 +80,8 @@ export class LineFocusController implements MoveModeDelegate {
       return true;
     }
 
-    if (isVerticalArrow(e.key) && !this.speechController_.isSpeechActive()) {
+    if (isVerticalArrow(e.key) && hasNoModifiers(e) &&
+        !this.speechController_.isSpeechActive()) {
       return this.model_.getCurrentMoveMode().snapToNextLine(
           isForwardArrow(e.key));
     }

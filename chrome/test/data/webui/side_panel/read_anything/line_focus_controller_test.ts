@@ -443,8 +443,10 @@ suite('LineFocusController', () => {
     speechController.onPlayPauseToggle(container);
     lineFocusContentPositionChanged = false;
 
-    lineFocusController.onKeyDown(downKey(), container, defaultHeight);
-    lineFocusController.onKeyDown(upKey(), container, defaultHeight);
+    assertFalse(
+        lineFocusController.onKeyDown(downKey(), container, defaultHeight));
+    assertFalse(
+        lineFocusController.onKeyDown(upKey(), container, defaultHeight));
 
     assertFalse(lineFocusContentPositionChanged);
   });
@@ -482,6 +484,61 @@ suite('LineFocusController', () => {
 
         assertFalse(lineFocusContentPositionChanged);
       });
+
+  function enableCursorLineFocus(): HTMLElement {
+    const container = createLongContainer();
+    lineFocusController.onStyleChange(
+        LineFocusStyle.UNDERLINE, container, defaultHeight);
+    lineFocusController.onMovementChange(
+        LineFocusMovement.CURSOR, container, defaultHeight);
+    lineFocusController.toggle(true, container, defaultHeight);
+    assertEquals(0, model.getCurrentLineIndex());
+    lineFocusContentPositionChanged = false;
+    return container;
+  }
+
+  test(
+      'onKeyDown arrows moves down on ArrowDown and up on ArrowUp in rtl',
+      () => {
+        const container = enableCursorLineFocus();
+        const startingTop = model.getTop();
+
+        document.documentElement.dir = 'rtl';
+        try {
+          assertTrue(lineFocusController.onKeyDown(
+              downKey(), container, defaultHeight));
+          assertEquals(1, model.getCurrentLineIndex());
+          assertLT(startingTop, model.getTop());
+
+          assertTrue(
+              lineFocusController.onKeyDown(upKey(), container, defaultHeight));
+          assertEquals(0, model.getCurrentLineIndex());
+          assertEquals(startingTop, model.getTop());
+        } finally {
+          document.documentElement.dir = '';
+        }
+      });
+
+  test('onKeyDown arrows ignores events with modifiers', () => {
+    const container = enableCursorLineFocus();
+
+    const modifiers = [
+      {shiftKey: true},
+      {ctrlKey: true},
+      {altKey: true},
+      {metaKey: true},
+    ];
+    for (const modifier of modifiers) {
+      assertFalse(lineFocusController.onKeyDown(
+          new KeyboardEvent('keydown', {key: 'ArrowDown', ...modifier}),
+          container, defaultHeight));
+      assertFalse(lineFocusController.onKeyDown(
+          new KeyboardEvent('keydown', {key: 'ArrowUp', ...modifier}),
+          container, defaultHeight));
+    }
+    assertFalse(lineFocusContentPositionChanged);
+    assertEquals(0, model.getCurrentLineIndex());
+  });
 
   suite('toggle', () => {
     test('first (true) enables line focus', () => {

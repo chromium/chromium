@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
-import {getNewIndex, isActivationKey, isArrow, isBackwardArrow, isForwardArrow, isHorizontalArrow, isLineFocusShortcut, isPlayPauseShortcut, isVerticalArrow} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {getNewIndex, hasNoModifiers, isActivationKey, isArrow, isBackwardArrow, isForwardArrow, isHorizontalArrow, isLineFocusShortcut, isPlayPauseShortcut, isVerticalArrow} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 
 suite('Keyboard utils', () => {
@@ -37,8 +37,8 @@ suite('Keyboard utils', () => {
     document.documentElement.dir = 'rtl';
 
     assertFalse(isForwardArrow('ArrowRight'));
-    assertFalse(isForwardArrow('ArrowDown'));
-    assertTrue(isForwardArrow('ArrowUp'));
+    assertTrue(isForwardArrow('ArrowDown'));
+    assertFalse(isForwardArrow('ArrowUp'));
     assertTrue(isForwardArrow('ArrowLeft'));
     assertFalse(isForwardArrow('not a key'));
     assertFalse(isForwardArrow('w'));
@@ -52,22 +52,22 @@ suite('Keyboard utils', () => {
     assertFalse(isBackwardArrow('ArrowRight'));
     assertFalse(isBackwardArrow('ArrowDown'));
     assertFalse(isBackwardArrow('Space'));
-    assertFalse(isForwardArrow('not a key'));
-    assertFalse(isForwardArrow('w'));
-    assertFalse(isForwardArrow('Tab'));
+    assertFalse(isBackwardArrow('not a key'));
+    assertFalse(isBackwardArrow('w'));
+    assertFalse(isBackwardArrow('Tab'));
   });
 
   test('isBackwardArrow rtl', () => {
     document.documentElement.dir = 'rtl';
 
     assertTrue(isBackwardArrow('ArrowRight'));
-    assertTrue(isBackwardArrow('ArrowDown'));
+    assertFalse(isBackwardArrow('ArrowDown'));
     assertFalse(isBackwardArrow('ArrowLeft'));
-    assertFalse(isBackwardArrow('ArrowUp'));
+    assertTrue(isBackwardArrow('ArrowUp'));
     assertFalse(isBackwardArrow('Space'));
-    assertFalse(isForwardArrow('not a key'));
-    assertFalse(isForwardArrow('w'));
-    assertFalse(isForwardArrow('Tab'));
+    assertFalse(isBackwardArrow('not a key'));
+    assertFalse(isBackwardArrow('w'));
+    assertFalse(isBackwardArrow('Tab'));
   });
 
   test('isHorizontalArrow', () => {
@@ -101,6 +101,24 @@ suite('Keyboard utils', () => {
     assertFalse(isActivationKey('w'));
     assertTrue(isActivationKey('Enter'));
     assertTrue(isActivationKey(' '));
+  });
+
+  test('hasNoModifiers', () => {
+    assertTrue(
+        hasNoModifiers(new KeyboardEvent('keydown', {key: 'ArrowDown'})));
+    assertTrue(hasNoModifiers(
+        new KeyboardEvent('keydown', {key: 'ArrowDown', repeat: true})));
+
+    assertFalse(hasNoModifiers(
+        new KeyboardEvent('keydown', {key: 'ArrowDown', ctrlKey: true})));
+    assertFalse(hasNoModifiers(
+        new KeyboardEvent('keydown', {key: 'ArrowDown', altKey: true})));
+    assertFalse(hasNoModifiers(
+        new KeyboardEvent('keydown', {key: 'ArrowDown', metaKey: true})));
+    assertFalse(hasNoModifiers(
+        new KeyboardEvent('keydown', {key: 'ArrowDown', shiftKey: true})));
+    assertFalse(hasNoModifiers(new KeyboardEvent(
+        'keydown', {key: 'ArrowDown', shiftKey: true, repeat: true})));
   });
 
   test('isLineFocusShortcut', () => {
@@ -253,11 +271,11 @@ suite('Keyboard utils', () => {
       assertEquals(
           index - 1, getNewIndex('ArrowRight', target, focusableElements));
       assertEquals(
-          index - 1, getNewIndex('ArrowDown', target, focusableElements));
+          index + 1, getNewIndex('ArrowDown', target, focusableElements));
       assertEquals(
           index + 1, getNewIndex('ArrowLeft', target, focusableElements));
       assertEquals(
-          index + 1, getNewIndex('ArrowUp', target, focusableElements));
+          index - 1, getNewIndex('ArrowUp', target, focusableElements));
     });
 
     test('with rtl wraps around', () => {
@@ -271,13 +289,13 @@ suite('Keyboard utils', () => {
           getNewIndex('ArrowRight', target, focusableElements));
       assertEquals(
           focusableElements.length - 1,
-          getNewIndex('ArrowDown', target, focusableElements));
+          getNewIndex('ArrowUp', target, focusableElements));
 
       index = focusableElements.length - 1;
       target = focusableElements[index];
       assertTrue(!!target);
       assertEquals(0, getNewIndex('ArrowLeft', target, focusableElements));
-      assertEquals(0, getNewIndex('ArrowUp', target, focusableElements));
+      assertEquals(0, getNewIndex('ArrowDown', target, focusableElements));
     });
 
     test('with rtl and element is not in the list', () => {
@@ -288,11 +306,11 @@ suite('Keyboard utils', () => {
       assertEquals(
           focusableElements.length - 1,
           getNewIndex('ArrowRight', target, focusableElements));
+      assertEquals(0, getNewIndex('ArrowDown', target, focusableElements));
+      assertEquals(0, getNewIndex('ArrowLeft', target, focusableElements));
       assertEquals(
           focusableElements.length - 1,
-          getNewIndex('ArrowDown', target, focusableElements));
-      assertEquals(0, getNewIndex('ArrowLeft', target, focusableElements));
-      assertEquals(0, getNewIndex('ArrowUp', target, focusableElements));
+          getNewIndex('ArrowUp', target, focusableElements));
     });
   });
 });
