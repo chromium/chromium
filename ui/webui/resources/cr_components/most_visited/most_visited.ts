@@ -436,6 +436,12 @@ export class MostVisitedElement extends MostVisitedElementBase {
         this.onTilesRendered_();
       }
     }
+
+    if (changedPrivateProperties.has('columnCount_') ||
+        changedPrivateProperties.has('rowCount_') ||
+        changedProperties.has('containerWidth')) {
+      this.updateReorderTooltipPosition_();
+    }
   }
 
   protected getBackgroundColorStyle_(): string {
@@ -1459,6 +1465,13 @@ export class MostVisitedElement extends MostVisitedElementBase {
     if (targetTile && tooltip) {
       tooltip.target = targetTile;
       tooltip.show();
+    }
+  }
+
+  private updateReorderTooltipPosition_() {
+    if (this.inReorderMode_ && this.reorderTooltip_ &&
+        !this.reorderTooltip_.$.tooltip.hidden) {
+      this.reorderTooltip_.updatePosition();
     }
   }
 

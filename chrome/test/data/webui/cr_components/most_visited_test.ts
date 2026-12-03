@@ -2455,6 +2455,19 @@ suite('ShortcutsReorder', () => {
         tooltip.$.tooltip.classList.contains('fade-out-animation'));
   }
 
+  function assertTooltipAnchoredToTile(
+      tooltip: CrTooltipElement, tile: HTMLElement) {
+    assertEquals(tile, tooltip.target);
+    const tooltipRect = tooltip.$.tooltip.getBoundingClientRect();
+    const tileRect = tile.getBoundingClientRect();
+    // Allow 1px tolerance for subpixel/DPI layout rounding across platforms.
+    assertTrue(
+        Math.abs(
+            (tileRect.left + tileRect.width / 2) -
+            (tooltipRect.left + tooltipRect.width / 2)) <= 1);
+    assertTrue(Math.abs(tileRect.top - tooltipRect.bottom) <= 1);
+  }
+
   [false, true].forEach(shortcutsReorderEnabled => {
     test(
         `reorder menu option rendered when shortcutsReorderEnabled=${
@@ -2872,6 +2885,29 @@ suite('ShortcutsReorder', () => {
         assertTooltipHidden(tooltip);
         assertEquals('application', container.getAttribute('role'));
       });
+
+  test('repositions reorder tooltip on layout changes', async () => {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    await setUpTest({shortcutsReorderEnabled: true});
+    await addTiles(8);
+    await wide();
+    const tile = queryTiles()[4]!;
+    const tooltip = $$<CrTooltipElement>(mostVisited, '#reorderTooltip');
+
+    // Enter reorder mode.
+    tile.querySelector<HTMLElement>('#actionMenuButton')!.click();
+    await microtasksFinished();
+    $$<HTMLElement>(mostVisited, '#actionMenuReorder').click();
+    await new Promise(requestAnimationFrame);
+    await microtasksFinished();
+    assertTooltipShown(tooltip);
+    assertTooltipAnchoredToTile(tooltip, tile);
+
+    // Switching to narrow layout moves the tile to a new position.
+    await narrow();
+    await microtasksFinished();
+    assertTooltipAnchoredToTile(tooltip, tile);
+  });
 });
 
 suite('ShortcutsAutoRemovalToast', () => {
