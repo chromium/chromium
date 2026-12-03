@@ -180,6 +180,8 @@ chromium-metrics-reviews@google.com.
   <int value="6" label="The installed component is obsolete"/>
   <int value="7" label="Evicted due to no recent usage"/>
   <int value="8" label="User requested uninstall"/>
+  <int value="9" label="Interrupted uninstall or unusable directory cleanup"/>
+  <int value="10" label="Superseded by a newer target version"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/optimization_guide/core/model_execution/manifest_broker/manifest.h:UninstallReason) -->

@@ -59,6 +59,9 @@ class AssetLedger {
 
     // Whether there is data on disk to uninstall.
     bool NeedsCleanup() const;
+    // Whether `requested_version_` holds a real version string rather than
+    // being empty or holding the "uninstalling" cleanup sentinel.
+    bool HasValidRequestedVersion() const;
     // Returns an AssetState for whether we have the target_version.
     ManifestSolutionFactory::AssetState AsAssetState(
         const std::string& target_version) const;

@@ -1526,7 +1526,7 @@ TEST_F(ManifestAssetManagerTest,
   EXPECT_TRUE(component_state_.IsUninstalled(orphan_v1.public_key));
   histogram_tester.ExpectUniqueSample(
       "OptimizationGuide.ModelExecution.OnDeviceModelUninstallReason.Unknown",
-      Manifest::UninstallReason::kObsolete, 1);
+      Manifest::UninstallReason::kTargetVersionChanged, 1);
 }
 
 TEST_F(ManifestAssetManagerTest,
@@ -1558,7 +1558,7 @@ TEST_F(ManifestAssetManagerTest,
   EXPECT_TRUE(component_state_.IsUninstalled(target.public_key));
   histogram_tester.ExpectUniqueSample(
       "OptimizationGuide.ModelExecution.OnDeviceModelUninstallReason.Unknown",
-      Manifest::UninstallReason::kObsolete, 1);
+      Manifest::UninstallReason::kInterruptedUninstallOrInvalidDir, 1);
 }
 
 TEST_F(ManifestAssetManagerTest, OrphanedAssetScanDisabledByFeature) {

@@ -652,11 +652,17 @@ Manifest::UninstallReason ManifestAssetManager::RecordUninstallReason(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   Manifest::UninstallReason log_reason =
       factory_->manifest().uninstall_reason();
-  if (component && context.requested_version() == component->target_version()) {
-    log_reason = !asset_priorities_.IsAtLeast(AssetPriority::kEvictable,
-                                              context.asset_id())
-                     ? Manifest::UninstallReason::kUserRequested
-                     : Manifest::UninstallReason::kEvicted;
+  if (component) {
+    if (!context.HasValidRequestedVersion()) {
+      log_reason = Manifest::UninstallReason::kInterruptedUninstallOrInvalidDir;
+    } else if (!asset_priorities_.IsAtLeast(AssetPriority::kEvictable,
+                                            context.asset_id())) {
+      log_reason = Manifest::UninstallReason::kUserRequested;
+    } else if (!ShouldRetain(context)) {
+      log_reason = Manifest::UninstallReason::kEvicted;
+    } else {
+      log_reason = Manifest::UninstallReason::kTargetVersionChanged;
+    }
   }
   base::UmaHistogramEnumeration(
       "OptimizationGuide.ModelExecution.OnDeviceModelUninstallReason." +

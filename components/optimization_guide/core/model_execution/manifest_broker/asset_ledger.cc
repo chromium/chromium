@@ -49,6 +49,11 @@ bool AssetLedger::ComponentContext::NeedsCleanup() const {
   return !requested_version_.empty();
 }
 
+bool AssetLedger::ComponentContext::HasValidRequestedVersion() const {
+  return !requested_version_.empty() &&
+         requested_version_ != kUninstallingVersion;
+}
+
 ManifestSolutionFactory::AssetState AssetLedger::ComponentContext::AsAssetState(
     const std::string& version) const {
   if (state_ == ComponentState::kReady && install_dir_.has_value() &&
@@ -111,9 +116,11 @@ bool AssetLedger::ComponentContext::SetUninstallComplete() {
       std::exchange(uninstall_reason_, Manifest::UninstallReason::kUnknown);
   // Keep `kNeverInstalled` when cleaning up incomplete registrations.
   if (install_state_ == ModelInstallState::kInstalled) {
-    install_state_ = reason == Manifest::UninstallReason::kObsolete
-                         ? ModelInstallState::kUninstalledObsolete
-                         : ModelInstallState::kUninstalled;
+    install_state_ =
+        (reason == Manifest::UninstallReason::kObsolete ||
+         reason == Manifest::UninstallReason::kTargetVersionChanged)
+            ? ModelInstallState::kUninstalledObsolete
+            : ModelInstallState::kUninstalled;
     return true;
   }
   return false;
@@ -198,8 +205,7 @@ AssetLedger::ComponentContext AssetLedger::ComponentContext::FromValue(
     return context;
   }
   // Populate missing `install_state` as `kInstalled` for active entries.
-  if (!context.requested_version_.empty() &&
-      context.requested_version_ != kUninstallingVersion) {
+  if (context.HasValidRequestedVersion()) {
     context.install_state_ = ModelInstallState::kInstalled;
   }
   return context;
