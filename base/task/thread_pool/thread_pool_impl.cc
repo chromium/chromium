@@ -647,9 +647,15 @@ bool ThreadPoolImpl::EnqueueJobTaskSource(
 
 void ThreadPoolImpl::RemoveJobTaskSource(
     scoped_refptr<JobTaskSource> task_source) {
-  auto transaction = task_source->BeginTransaction();
-  GetThreadGroup(transaction.thread_type(), task_source->thread_policy())
-      ->RemoveTaskSource(*task_source);
+  // Destroy `removed_task_source` after releasing `transaction` so that no
+  // CheckedLock is held when UnregisterTaskSource() invokes flush callbacks.
+  RegisteredTaskSource removed_task_source;
+  {
+    auto transaction = task_source->BeginTransaction();
+    removed_task_source =
+        GetThreadGroup(transaction.thread_type(), task_source->thread_policy())
+            ->RemoveTaskSource(*task_source);
+  }
 }
 
 void ThreadPoolImpl::UpdatePriority(scoped_refptr<TaskSource> task_source,

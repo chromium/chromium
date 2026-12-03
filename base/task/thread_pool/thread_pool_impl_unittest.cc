@@ -23,6 +23,7 @@
 #include "base/metrics/field_trial.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/system/sys_info.h"
+#include "base/task/common/checked_lock.h"
 #include "base/task/task_features.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool/environment_config.h"
@@ -1428,6 +1429,31 @@ TEST_P(ThreadPoolImplTest, ThreadGroupChangeShouldYield) {
   // Flush the task tracker to be sure that no local variables are accessed by
   // tasks after the end of the scope.
   thread_pool_->FlushForTesting();
+}
+
+// Verify that RemoveJobTaskSource() releases the TaskSource lock before
+// unregistering the RegisteredTaskSource and invoking flush callbacks.
+TEST_P(ThreadPoolImplTest, RemoveJobTaskSourceReleasesLockBeforeFlushCallback) {
+  StartThreadPool();
+  thread_pool_->BeginFence();
+
+  auto job_task = base::MakeRefCounted<test::MockJobTask>(
+      BindRepeating([](JobDelegate*) {}), /*num_tasks_to_run=*/1);
+  scoped_refptr<JobTaskSource> task_source =
+      job_task->GetJobTaskSource(FROM_HERE, {}, thread_pool_.get());
+  ASSERT_TRUE(thread_pool_->EnqueueJobTaskSource(task_source));
+
+  bool flushed = false;
+  thread_pool_->FlushAsyncForTesting(BindLambdaForTesting([&]() {
+    CheckedLock::AssertNoLockHeldOnCurrentThread();
+    flushed = true;
+  }));
+  EXPECT_FALSE(flushed);
+
+  thread_pool_->RemoveJobTaskSource(task_source);
+  EXPECT_TRUE(flushed);
+
+  thread_pool_->EndFence();
 }
 
 namespace {
