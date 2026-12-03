@@ -681,6 +681,7 @@ source_set("extensions") {
     "//storage/browser",
     "//third_party/zlib/google:zip",
     "//ui/base/accelerators/global_accelerator_listener",
+    "//ui/base/idle",
     "//ui/base/unowned_user_data",
     "//ui/menus",
     "//ui/native_window_tracker",
@@ -1133,7 +1134,6 @@ source_set("extensions") {
       "//ui/base:ozone_buildflags",
       "//ui/base/clipboard",
       "//ui/base/dragdrop/mojom:mojom_shared",
-      "//ui/base/idle",
       "//ui/base/ime",
       "//ui/gfx",
       "//ui/gfx/geometry",
@@ -2777,6 +2777,7 @@ source_set("browser_tests") {
       "//chrome/test:test_support_jni_headers",
       "//components/feed:feature_list",
       "//components/messages/android:test_support",
+      "//ui/base/accelerators/global_accelerator_listener",
     ]
 
     if (enable_desktop_android_extensions) {
@@ -3435,6 +3436,9 @@ source_set("interactive_ui_tests") {
       "//net:test_support",
       "//ui/base:ozone_buildflags",
       "//ui/base:test_support",
+      "//ui/base/accelerators/global_accelerator_listener",
+      "//ui/base/idle",
+      "//ui/base/idle:test_support",
       "//ui/views:test_support",
     ]
 

@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "base/memory/raw_ptr.h"
+#include "build/build_config.h"
 #include "chrome/browser/extensions/extension_keybinding_registry.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
@@ -73,6 +74,9 @@ class ExtensionKeybindingRegistryViews
                            const std::string& command_name) override;
   void UnregisterAccelerator(const ui::Accelerator& accelerator) override;
   void OnShortcutHandlingSuspended(bool suspended) override;
+#if BUILDFLAG(IS_LINUX)
+  bool CanHandleSystemMediaKeys() const override;
+#endif
 
   // Weak pointer to the our profile. Not owned by us.
   raw_ptr<Profile> profile_;

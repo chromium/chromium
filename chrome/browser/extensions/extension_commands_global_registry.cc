@@ -24,6 +24,10 @@
 #include "ui/base/accelerators/command.h"
 #include "ui/base/accelerators/global_accelerator_listener/global_accelerator_listener.h"
 
+#if BUILDFLAG(IS_LINUX)
+#include "content/public/browser/media_keys_listener_manager.h"
+#endif
+
 #if defined(USE_AURA) && !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -288,11 +292,29 @@ bool ExtensionCommandsGlobalRegistry::RegisterAccelerator(
   if (!instance) {
     return false;
   }
-  return instance->RegisterAccelerator(accelerator, this);
+  if (instance->RegisterAccelerator(accelerator, this)) {
+    return true;
+  }
+#if BUILDFLAG(IS_LINUX)
+  // The desktop environment usually grabs media keys, and the shortcuts portal
+  // never registers through this path. Fall back to receiving them from the
+  // system media controls (MPRIS); see AddEventTarget().
+  if (accelerator.IsMediaKey() &&
+      content::MediaKeysListenerManager::IsMediaKeysListenerManagerEnabled()) {
+    system_media_key_accelerators_.insert(accelerator);
+    return true;
+  }
+#endif
+  return false;
 }
 
 void ExtensionCommandsGlobalRegistry::UnregisterAccelerator(
     const ui::Accelerator& accelerator) {
+#if BUILDFLAG(IS_LINUX)
+  if (system_media_key_accelerators_.erase(accelerator)) {
+    return;
+  }
+#endif
   auto* instance = GetGlobalAcceleratorListener();
   if (!instance) {
     return;

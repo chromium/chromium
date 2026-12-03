@@ -2690,6 +2690,13 @@ bool IsDragCanceledForTesting(WebContents* web_contents);
 void CleanupDragStateForTesting(WebContents* web_contents);
 #endif  // BUILDFLAG(IS_MAC)
 
+#if BUILDFLAG(IS_LINUX)
+// Simulates the system media controls (MPRIS) asking the browser to perform
+// the action of the media key `key_code`, as desktop environments do when a
+// hardware media key is pressed.
+void SimulateSystemMediaControlsKeyPress(ui::KeyboardCode key_code);
+#endif  // BUILDFLAG(IS_LINUX)
+
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 // Set the length of the window of opportunity for conditional focus.
 void SetConditionalFocusWindowForTesting(base::TimeDelta window);
