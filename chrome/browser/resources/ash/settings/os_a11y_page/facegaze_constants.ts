@@ -306,15 +306,7 @@ export class FaceGazeUtils {
    *     macro if available, or null otherwise.
    */
   static getMacroDisplaySubLabelName(macro: MacroName): string|null {
-    switch (macro) {
-      case MacroName.TOGGLE_SCROLL_MODE:
-        return 'faceGazeMacroSubLabelToggleScrollMode';
-      case MacroName.MOUSE_LONG_CLICK_LEFT:
-        return 'faceGazeMacroSubLabelLongClickLeft';
-      default:
-        // Other macros do not have a sub-label, return null to indicate this.
-        return null;
-    }
+    return ComplexActions[macro] ?? null;
   }
 
   /**

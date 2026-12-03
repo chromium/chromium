@@ -17,11 +17,10 @@ import '../settings_shared.css.js';
 
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {SmbBrowserProxyImpl} from 'chrome://resources/ash/common/smb_shares/smb_browser_proxy.js';
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
-import {assertExhaustive} from '../assert_extras.js';
 import {DeepLinkingMixin} from '../common/deep_linking_mixin.js';
 import {RouteOriginMixin} from '../common/route_origin_mixin.js';
 import type {BrowserProxy as OneDriveBrowserProxy} from '../mojom-webui/one_drive_handler.mojom-webui.js';
@@ -204,7 +203,7 @@ export class FilesSettingsCardElement extends FilesSettingsCardElementBase {
       case OneDriveConnectionState.LOADING:
         return this.i18n('oneDriveLoading');
       default:
-        assertExhaustive(this.oneDriveConnectionState_);
+        assertNotReachedCase(this.oneDriveConnectionState_);
     }
   }
 

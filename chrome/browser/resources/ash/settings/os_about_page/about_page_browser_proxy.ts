@@ -7,7 +7,7 @@
  * the browser.
  */
 
-import {assertNotReached} from 'chrome://resources/js/assert.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {sendWithPromise} from 'chrome://resources/js/cr.js';
 
 export interface RegulatoryInfo {
@@ -112,7 +112,7 @@ export function browserChannelToI18nId(
     case BrowserChannel.LTS:
       return 'aboutChannelLongTermSupport';
     default:
-      assertNotReached();
+      assertNotReachedCase(channel);
   }
 }
 

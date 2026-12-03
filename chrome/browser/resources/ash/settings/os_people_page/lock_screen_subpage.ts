@@ -29,7 +29,7 @@ import './password_settings.js';
 import './pin_settings.js';
 
 import {fireAuthTokenInvalidEvent} from 'chrome://resources/ash/common/quick_unlock/utils.js';
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {focusWithoutInk} from 'chrome://resources/js/focus_without_ink.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PluralStringProxyImpl} from 'chrome://resources/js/plural_string_proxy.js';
@@ -339,8 +339,10 @@ export class SettingsLockScreenElement extends SettingsLockScreenElementBase {
       case AuthFactor.kCryptohomePinV2:
         this.updateCurrentUnlockMethodLabel_(this.authToken);
         break;
-      default:
+      case AuthFactor.kPrefBasedPin:
         break;
+      default:
+        assertNotReachedCase(factor);
     }
   }
 
@@ -522,7 +524,7 @@ export class SettingsLockScreenElement extends SettingsLockScreenElementBase {
           console.error('Error configuring recovery');
           return;
         default:
-          break;
+          assertNotReachedCase(result);
       }
     } finally {
       this.recoveryChangeInProcess_ = false;

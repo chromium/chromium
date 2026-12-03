@@ -9,7 +9,7 @@
  * pages.
  */
 
-import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import type {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import {beforeNextRender, dedupingMixin} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
@@ -270,8 +270,13 @@ export const MainPageMixin = dedupingMixin(
 
               // Nothing to do here for the DIALOG case.
               case RouteState.DIALOG:
-              default:
                 return;
+
+              case RouteState.INITIAL:
+                assertNotReached();
+
+              default:
+                assertNotReachedCase(newState);
             }
           }
 
@@ -294,8 +299,13 @@ export const MainPageMixin = dedupingMixin(
 
               // Nothing to do here for the DIALOG case.
               case RouteState.DIALOG:
-              default:
                 return;
+
+              case RouteState.INITIAL:
+                assertNotReached();
+
+              default:
+                assertNotReachedCase(newState);
             }
           }
 
@@ -316,8 +326,13 @@ export const MainPageMixin = dedupingMixin(
 
               // Nothing to do here for the case of DIALOG.
               case RouteState.DIALOG:
-              default:
                 return;
+
+              case RouteState.INITIAL:
+                assertNotReached();
+
+              default:
+                assertNotReachedCase(newState);
             }
           }
 
@@ -366,8 +381,11 @@ export const MainPageMixin = dedupingMixin(
                 this.enterMainPage();
                 return;
 
+              case RouteState.INITIAL:
+                assertNotReached();
+
               default:
-                return;
+                assertNotReachedCase(newState);
             }
           }
 
@@ -383,8 +401,13 @@ export const MainPageMixin = dedupingMixin(
               case RouteState.ROOT:
               case RouteState.SECTION:
               case RouteState.DIALOG:
-              default:
                 return;
+
+              case RouteState.INITIAL:
+                assertNotReached();
+
+              default:
+                assertNotReachedCase(newState);
             }
           }
         }

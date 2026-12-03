@@ -9,7 +9,7 @@ import type {App} from 'chrome://resources/cr_components/app_management/app_mana
 import {AppType} from 'chrome://resources/cr_components/app_management/app_management.mojom-webui.js';
 import {AppManagementEntryPoint, AppManagementEntryPointsHistogramName} from 'chrome://resources/cr_components/app_management/constants.js';
 import {getAppIcon} from 'chrome://resources/cr_components/app_management/util.js';
-import {assertNotReached} from 'chrome://resources/js/assert.js';
+import {assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {AppManagementStoreMixin} from '../../common/app_management/store_mixin.js';
@@ -68,8 +68,16 @@ export class AppManagementAppItemElement extends
         return AppManagementEntryPoint.MAIN_VIEW_WEB_APP;
       case AppType.kBorealis:
         return AppManagementEntryPoint.MAIN_VIEW_BOREALIS;
-      default:
+      case AppType.kUnknown:
+      case AppType.kCrostini:
+      case AppType.kPluginVm:
+      case AppType.kRemote:
+      case AppType.kSystemWeb:
+      case AppType.kExtension:
+      case AppType.kBruschetta:
         assertNotReached();
+      default:
+        assertNotReachedCase(appType);
     }
   }
 }

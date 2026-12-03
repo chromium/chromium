@@ -22,7 +22,7 @@ import {getBatteryPercentage, getDeviceNameUnsafe, hasAnyDetailedBatteryInfo, ha
 import {getBluetoothConfig} from 'chrome://resources/ash/common/bluetooth/cros_bluetooth_config.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_ui_listener_mixin.js';
-import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import type {BluetoothSystemProperties, PairedBluetoothDeviceProperties} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
 import {AudioOutputCapability, DeviceConnectionState, DeviceType} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
@@ -245,7 +245,7 @@ export class SettingsBluetoothDeviceDetailSubpageElement extends
         this.pageState_ = PageState.CONNECTING;
         break;
       default:
-        assertNotReached();
+        assertNotReachedCase(this.device_.deviceProperties.connectionState);
     }
   }
 
@@ -367,7 +367,7 @@ export class SettingsBluetoothDeviceDetailSubpageElement extends
             'bluetoothDeviceDetailDisconnectedA11yLabel',
             getDeviceNameUnsafe(this.device_));
       default:
-        assertNotReached();
+        assertNotReachedCase(this.pageState_);
     }
   }
 

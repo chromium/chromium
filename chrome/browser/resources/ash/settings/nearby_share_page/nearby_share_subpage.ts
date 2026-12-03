@@ -22,7 +22,7 @@ import {getContactManager} from '/shared/nearby_contact_manager.js';
 import type {ReceiveObserverReceiver, ShareTarget, TransferMetadata} from '/shared/nearby_share.mojom-webui.js';
 import type {NearbySettings} from '/shared/nearby_share_settings_mixin.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
-import {assertNotReached} from 'chrome://resources/js/assert.js';
+import {assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {DataUsage, FastInitiationNotificationState, Visibility} from 'chrome://resources/mojo/chromeos/ash/services/nearby/public/mojom/nearby_share_settings.mojom-webui.js';
 import {flush, PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
@@ -303,8 +303,10 @@ export class SettingsNearbyShareSubpageElement extends
         return this.i18n('nearbyShareContactVisibilityUnknown');
       case Visibility.kYourDevices:
         return this.i18n('nearbyShareContactVisibilityYourDevices');
-      default:
+      case Visibility.kSelectedContacts:
         assertNotReached();
+      default:
+        assertNotReachedCase(visibility);
     }
   }
 
@@ -321,8 +323,10 @@ export class SettingsNearbyShareSubpageElement extends
         return this.i18n('nearbyShareContactVisibilityUnknownDescription');
       case Visibility.kYourDevices:
         return this.i18n('nearbyShareContactVisibilityYourDevicesDescription');
-      default:
+      case Visibility.kSelectedContacts:
         assertNotReached();
+      default:
+        assertNotReachedCase(visibility);
     }
   }
 

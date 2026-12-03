@@ -49,6 +49,7 @@ import {MojoInterfaceProviderImpl} from 'chrome://resources/ash/common/network/m
 import type {NetworkListenerBehaviorInterface} from 'chrome://resources/ash/common/network/network_listener_behavior.js';
 import {NetworkListenerBehavior} from 'chrome://resources/ash/common/network/network_listener_behavior.js';
 import {OncMojo} from 'chrome://resources/ash/common/network/onc_mojo.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import type {ApnProperties, ConfigProperties, GlobalPolicy, IPConfigProperties, ManagedProperties, NetworkStateProperties, ProxySettings} from 'chrome://resources/mojo/chromeos/services/network_config/public/mojom/cros_network_config.mojom-webui.js';
 import {ActivationStateType, HiddenSsidMode, MatchType, SecurityType, VpnType} from 'chrome://resources/mojo/chromeos/services/network_config/public/mojom/cros_network_config.mojom-webui.js';
@@ -768,8 +769,12 @@ export class SettingsInternetDetailPageElement extends
       case PolicySource.kDevicePolicyRecommended:
         return chrome.settingsPrivate.Enforcement.RECOMMENDED;
 
-      default:
+      case PolicySource.kNone:
+      case PolicySource.kActiveExtension:
         return undefined;
+
+      default:
+        assertNotReachedCase(policySource);
     }
   }
 
@@ -784,8 +789,12 @@ export class SettingsInternetDetailPageElement extends
       case PolicySource.kUserPolicyRecommended:
         return chrome.settingsPrivate.ControlledBy.USER_POLICY;
 
-      default:
+      case PolicySource.kNone:
+      case PolicySource.kActiveExtension:
         return undefined;
+
+      default:
+        assertNotReachedCase(policySource);
     }
   }
 
@@ -2009,14 +2018,21 @@ export class SettingsInternetDetailPageElement extends
           case VpnType.kL2TPIPsec:
             fields.push('vpn.type', 'vpn.host', 'vpn.l2tp.username');
             break;
-          default:
+          case VpnType.kIKEv2:
+          case VpnType.kWireGuard:
             break;
+          default:
+            assertNotReachedCase(vpnType);
         }
         break;
       case NetworkType.kWiFi:
+      case NetworkType.kEthernet:
+      case NetworkType.kAll:
+      case NetworkType.kMobile:
+      case NetworkType.kWireless:
         break;
       default:
-        break;
+        assertNotReachedCase(this.managedProperties_.type);
     }
     if (OncMojo.isRestrictedConnectivity(this.managedProperties_.portalState)) {
       fields.push('portalState');
@@ -2071,22 +2087,23 @@ export class SettingsInternetDetailPageElement extends
             'wifi.frequency');
         break;
       case NetworkType.kVPN:
-        const vpnType = this.managedProperties_.typeProperties.vpn!.type;
-        switch (vpnType) {
-          case VpnType.kOpenVPN:
-            if (this.isManagedByPolicy_()) {
-              fields.push(
-                  'vpn.openVpn.auth', 'vpn.openVpn.cipher',
-                  'vpn.openVpn.compressionAlgorithm',
-                  'vpn.openVpn.tlsAuthContents', 'vpn.openVpn.keyDirection');
-            }
-            break;
-          default:
-            break;
+        if (this.managedProperties_.typeProperties.vpn!.type ===
+                VpnType.kOpenVPN &&
+            this.isManagedByPolicy_()) {
+          fields.push(
+              'vpn.openVpn.auth', 'vpn.openVpn.cipher',
+              'vpn.openVpn.compressionAlgorithm', 'vpn.openVpn.tlsAuthContents',
+              'vpn.openVpn.keyDirection');
         }
         break;
-      default:
+      case NetworkType.kEthernet:
+      case NetworkType.kTether:
+      case NetworkType.kAll:
+      case NetworkType.kMobile:
+      case NetworkType.kWireless:
         break;
+      default:
+        assertNotReachedCase(type);
     }
     return fields;
   }

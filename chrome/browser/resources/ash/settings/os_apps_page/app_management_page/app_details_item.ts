@@ -21,6 +21,7 @@ import type {App} from 'chrome://resources/cr_components/app_management/app_mana
 import {AppType, browserProxyFactory, InstallReason, InstallSource} from 'chrome://resources/cr_components/app_management/app_management.mojom-webui.js';
 import {AppManagementUserAction} from 'chrome://resources/cr_components/app_management/constants.js';
 import {recordAppManagementUserAction} from 'chrome://resources/cr_components/app_management/util.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {focusWithoutInk} from 'chrome://resources/js/focus_without_ink.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
@@ -320,9 +321,17 @@ export class AppManagementAppDetailsItem extends
       case AppType.kWeb:
       case AppType.kExtension:
         return this.i18n('appManagementAppDetailsTypeWeb' + suffix);
-      default:
+      case AppType.kUnknown:
+      case AppType.kCrostini:
+      case AppType.kPluginVm:
+      case AppType.kRemote:
+      case AppType.kBorealis:
+      case AppType.kSystemWeb:
+      case AppType.kBruschetta:
         console.error('App type not handled by app management.');
         return '';
+      default:
+        assertNotReachedCase(app.type);
     }
   }
 
@@ -332,9 +341,14 @@ export class AppManagementAppDetailsItem extends
         return this.i18n('appManagementAppDetailsInstallSourceWebStore');
       case InstallSource.kPlayStore:
         return this.i18n('appManagementAppDetailsInstallSourcePlayStore');
-      default:
+      case InstallSource.kUnknown:
+      case InstallSource.kSystem:
+      case InstallSource.kSync:
+      case InstallSource.kBrowser:
         console.error('Install source not recognised.');
         return '';
+      default:
+        assertNotReachedCase(app.installSource);
     }
   }
 
@@ -395,13 +409,11 @@ export class AppManagementAppDetailsItem extends
         app.publisherId?.startsWith('isolated-app://')) {
       return app.title || '';
     }
-    switch (app.installSource) {
-      case InstallSource.kBrowser:
-      case InstallSource.kSync:
-        return app.publisherId.replace(/\?.*$/g, '');
-      default:
-        return '';
+    if (app.installSource === InstallSource.kBrowser ||
+        app.installSource === InstallSource.kSync) {
+      return app.publisherId.replace(/\?.*$/g, '');
     }
+    return '';
   }
 
   private getTooltipA11yText_(app: App): string {

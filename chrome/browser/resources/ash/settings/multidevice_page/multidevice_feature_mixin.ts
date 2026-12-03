@@ -9,6 +9,7 @@
  */
 import type {I18nMixinInterface} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import type {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import {dedupingMixin} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
@@ -21,7 +22,8 @@ export interface MultiDeviceFeatureMixinInterface extends I18nMixinInterface {
   pageContentData: MultiDevicePageContentData;
   MultiDeviceFeature: MultiDeviceFeature;
   getFeatureName(feature: MultiDeviceFeature): string;
-  getFeatureState(feature: MultiDeviceFeature): MultiDeviceFeatureState|null;
+  getFeatureState(feature: MultiDeviceFeature|undefined):
+      MultiDeviceFeatureState|null;
   getFeatureSummaryHtml(feature: MultiDeviceFeature): TrustedHTML|string;
   getIconName(feature: MultiDeviceFeature): string;
   isFeatureAllowedByPolicy(feature: MultiDeviceFeature): boolean;
@@ -231,7 +233,7 @@ export const MultiDeviceFeatureMixin = dedupingMixin(
             case MultiDeviceFeature.ECHE:
               return this.i18n('multidevicePhoneHubAppsItemTitle');
             default:
-              return '';
+              assertNotReachedCase(feature);
           }
         }
 
@@ -255,8 +257,10 @@ export const MultiDeviceFeatureMixin = dedupingMixin(
               return deviceIcon;
             case MultiDeviceFeature.WIFI_SYNC:
               return 'os-settings:multidevice-wifi-sync';
-            default:
+            case MultiDeviceFeature.INSTANT_TETHERING:
               return '';
+            default:
+              assertNotReachedCase(feature);
           }
         }
 
@@ -286,19 +290,21 @@ export const MultiDeviceFeatureMixin = dedupingMixin(
               return this.i18nAdvanced('multideviceWifiSyncItemSummary');
             case MultiDeviceFeature.ECHE:
               return this.i18nAdvanced('multidevicePhoneHubAppsItemSummary');
-            default:
+            case MultiDeviceFeature.BETTER_TOGETHER_SUITE:
               return '';
+            default:
+              assertNotReachedCase(feature);
           }
         }
 
         /**
          * Extracts the MultiDeviceFeatureState enum value describing the given
-         * feature from this.pageContentData. Returns null if the feature is not
-         * an accepted value (e.g. testing fake).
+         * feature from this.pageContentData. Returns null if pageContentData is
+         * not set or feature is undefined.
          */
-        getFeatureState(feature: MultiDeviceFeature): MultiDeviceFeatureState
-            |null {
-          if (!this.pageContentData) {
+        getFeatureState(feature: MultiDeviceFeature|undefined):
+            MultiDeviceFeatureState|null {
+          if (!this.pageContentData || feature === undefined) {
             return null;
           }
 
@@ -322,7 +328,7 @@ export const MultiDeviceFeatureMixin = dedupingMixin(
             case MultiDeviceFeature.ECHE:
               return this.pageContentData.phoneHubAppsState;
             default:
-              return null;
+              assertNotReachedCase(feature);
           }
         }
 

@@ -6,7 +6,7 @@
  * @fileoverview Utility functions for settings metrics
  */
 
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 
 import {Setting} from './mojom-webui/setting.mojom-webui.js';
 import type {SettingChangeValue} from './mojom-webui/user_action_recorder.mojom-webui.js';
@@ -289,7 +289,13 @@ export function convertPrefToSettingMetric(
       return {setting, value: {intValue: prefValue}};
 
     // pref to setting metric not implemented.
-    default:
+    case PrefType.STRING:
+    case PrefType.URL:
+    case PrefType.LIST:
+    case PrefType.DICTIONARY:
       return null;
+
+    default:
+      assertNotReachedCase(type);
   }
 }

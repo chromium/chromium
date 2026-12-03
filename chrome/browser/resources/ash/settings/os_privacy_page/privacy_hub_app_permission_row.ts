@@ -14,6 +14,7 @@ import type {Permission} from 'chrome://resources/cr_components/app_management/a
 import {AppType, PermissionType, TriState} from 'chrome://resources/cr_components/app_management/app_management.mojom-webui.js';
 import type {PermissionTypeIndex} from 'chrome://resources/cr_components/app_management/permission_constants.js';
 import {createBoolPermissionValue, createTriStatePermissionValue, isBoolValue, isPermissionEnabled, isTriStateValue} from 'chrome://resources/cr_components/app_management/permission_util.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
@@ -160,7 +161,7 @@ export class SettingsPrivacyHubAppPermissionRow extends
         this.permissionText_ = this.i18n('privacyHubPermissionAskText');
         break;
       default:
-        break;
+        assertNotReachedCase(value);
     }
   }
 

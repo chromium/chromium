@@ -18,6 +18,7 @@ import type {CrDialogElement} from 'chrome://resources/ash/common/cr_elements/cr
 import type {CrRadioGroupElement} from 'chrome://resources/ash/common/cr_elements/cr_radio_group/cr_radio_group.js';
 import type {SliderTick} from 'chrome://resources/ash/common/cr_elements/cr_slider/cr_slider.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {castExists} from '../assert_extras.js';
@@ -307,8 +308,15 @@ export class SettingsSwitchAccessSetupGuideDialogElement extends
       case SetupPageId.ASSIGN_PREVIOUS:
         action = SwitchAccessCommand.PREVIOUS;
         break;
-      default:
+      case SetupPageId.INTRO:
+      case SetupPageId.AUTO_SCAN_ENABLED:
+      case SetupPageId.CHOOSE_SWITCH_COUNT:
+      case SetupPageId.AUTO_SCAN_SPEED:
+      case SetupPageId.TIC_TAC_TOE:
+      case SetupPageId.CLOSING:
         break;
+      default:
+        assertNotReachedCase(id);
     }
 
     if (action) {
@@ -530,8 +538,10 @@ export class SettingsSwitchAccessSetupGuideDialogElement extends
         return 'os-settings-illo:switch-access-setup-guide-assign-next';
       case SwitchAccessCommand.PREVIOUS:
         return 'os-settings-illo:switch-access-setup-guide-assign-previous';
-      default:
+      case null:
         return '';
+      default:
+        assertNotReachedCase(this.switchToAssign_);
     }
   }
 

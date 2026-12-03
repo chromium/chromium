@@ -13,7 +13,7 @@ import type {CrDialogElement} from 'chrome://resources/ash/common/cr_elements/cr
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_ui_listener_mixin.js';
 import type {FingerprintProgressElement} from 'chrome://resources/ash/common/quick_unlock/fingerprint_progress.js';
-import {assertNotReached} from 'chrome://resources/js/assert.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {recordSettingChange} from '../metrics_recorder.js';
@@ -213,7 +213,7 @@ export class SettingsSetupFingerprintDialogElement extends
       case FingerprintSetupStep.READY:
         break;
       default:
-        assertNotReached();
+        assertNotReachedCase(this.step_);
     }
   }
 
@@ -246,7 +246,7 @@ export class SettingsSetupFingerprintDialogElement extends
       case FingerprintSetupStep.READY:
         return this.i18n('configureFingerprintInstructionReadyStep');
       default:
-        assertNotReached();
+        assertNotReachedCase(step);
     }
   }
 
@@ -274,7 +274,7 @@ export class SettingsSetupFingerprintDialogElement extends
         this.problemMessage_ = this.i18n('configureFingerprintImmobile');
         break;
       default:
-        assertNotReached();
+        assertNotReachedCase(scanResult);
     }
   }
 

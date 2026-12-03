@@ -20,6 +20,7 @@ import '../settings_shared.css.js';
 import type {CrDialogElement} from 'chrome://resources/ash/common/cr_elements/cr_dialog/cr_dialog.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_ui_listener_mixin.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import type {MultiDeviceBrowserProxy} from './multidevice_browser_proxy.js';
@@ -241,7 +242,7 @@ export class SettingsMultideviceNotificationAccessSetupDialogElement extends
         return this.i18n(
             'multideviceNotificationAccessSetupAccessProhibitedTitle');
       default:
-        return '';
+        assertNotReachedCase(this.setupState_);
     }
   }
 
@@ -273,8 +274,9 @@ export class SettingsMultideviceNotificationAccessSetupDialogElement extends
       // Only setup instructions will be shown.
       case Status.CONNECTION_REQUESTED:
       case Status.CONNECTING:
-      default:
         return '';
+      default:
+        assertNotReachedCase(this.setupState_);
     }
   }
 

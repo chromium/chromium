@@ -24,14 +24,14 @@ import './multidevice_forget_device_dialog.js';
 
 import {NearbyShareSettingsMixin} from '/shared/nearby_share_settings_mixin.js';
 import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_ui_listener_mixin.js';
-import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {Visibility} from 'chrome://resources/mojo/chromeos/ash/services/nearby/public/mojom/nearby_share_settings.mojom-webui.js';
 import type {InSessionAuthInterface, RequestTokenReply} from 'chrome://resources/mojo/chromeos/components/in_session_auth/mojom/in_session_auth.mojom-webui.js';
 import {InSessionAuth, Reason} from 'chrome://resources/mojo/chromeos/components/in_session_auth/mojom/in_session_auth.mojom-webui.js';
 import {beforeNextRender, PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
-import {assertExhaustive, assertExists} from '../assert_extras.js';
+import {assertExists} from '../assert_extras.js';
 import {DeepLinkingMixin} from '../common/deep_linking_mixin.js';
 import {RouteOriginMixin} from '../common/route_origin_mixin.js';
 import {recordSettingChange} from '../metrics_recorder.js';
@@ -72,7 +72,7 @@ function getSettingForMultiDeviceFeature(feature: MultiDeviceFeature): Setting|
     case MultiDeviceFeature.INSTANT_TETHERING:
       return Setting.kInstantTetheringOnOff;
     default:
-      assertExhaustive(feature);
+      assertNotReachedCase(feature);
   }
 }
 
@@ -333,7 +333,7 @@ export class SettingsMultidevicePageElement extends
         assertExists(this.pageContentData.hostDeviceName);
         return this.pageContentData.hostDeviceName;
       default:
-        assertNotReached();
+        assertNotReachedCase(this.pageContentData.mode);
     }
   }
 
@@ -345,8 +345,11 @@ export class SettingsMultidevicePageElement extends
       // Intentional fall-through.
       case MultiDeviceSettingsMode.HOST_SET_WAITING_FOR_VERIFICATION:
         return this.i18n('multideviceVerifyButton');
-      default:
+      case MultiDeviceSettingsMode.NO_ELIGIBLE_HOSTS:
+      case MultiDeviceSettingsMode.HOST_SET_VERIFIED:
         return '';
+      default:
+        assertNotReachedCase(this.pageContentData.mode);
     }
   }
 
@@ -358,8 +361,11 @@ export class SettingsMultidevicePageElement extends
       // Intentional fall-through.
       case MultiDeviceSettingsMode.HOST_SET_WAITING_FOR_VERIFICATION:
         return this.i18n('multideviceVerifyButtonA11yLabel');
-      default:
+      case MultiDeviceSettingsMode.NO_ELIGIBLE_HOSTS:
+      case MultiDeviceSettingsMode.HOST_SET_VERIFIED:
         return '';
+      default:
+        assertNotReachedCase(this.pageContentData.mode);
     }
   }
 
@@ -426,8 +432,11 @@ export class SettingsMultidevicePageElement extends
         // device, clicking the button should trigger this action.
         this.browserProxy_.retryPendingHostSetup();
         return;
-      default:
+      case MultiDeviceSettingsMode.NO_ELIGIBLE_HOSTS:
+      case MultiDeviceSettingsMode.HOST_SET_VERIFIED:
         break;
+      default:
+        assertNotReachedCase(this.pageContentData.mode);
     }
   }
 
@@ -526,9 +535,11 @@ export class SettingsMultidevicePageElement extends
         case PhoneHubFeatureAccessStatus.AVAILABLE_BUT_NOT_GRANTED:
           this.showPhonePermissionSetupDialog_ = true;
           return;
-        default:
+        case PhoneHubFeatureAccessStatus.ACCESS_GRANTED:
           // Fall through and attempt to toggle feature.
           break;
+        default:
+          assertNotReachedCase(this.pageContentData.notificationAccessStatus);
       }
     }
 
@@ -655,8 +666,10 @@ export class SettingsMultidevicePageElement extends
       case Visibility.kNoOne:
       case Visibility.kUnknown:
         return this.i18n('nearbyShareDescriptionHidden');
-      default:
+      case Visibility.kSelectedContacts:
         assertNotReached();
+      default:
+        assertNotReachedCase(visibility);
     }
   }
 

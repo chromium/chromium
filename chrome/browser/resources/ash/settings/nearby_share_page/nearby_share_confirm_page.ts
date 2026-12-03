@@ -18,6 +18,7 @@ import '/shared/nearby_progress.js';
 import type {ShareTarget} from '/shared/nearby_share.mojom-webui.js';
 import {TransferStatus} from '/shared/nearby_share.mojom-webui.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {getTemplate} from './nearby_share_confirm_page.html.js';
@@ -124,9 +125,19 @@ export class NearbyShareConfirmPageElement extends
         this.errorTitle_ = this.i18n('nearbyShareErrorCantReceive');
         this.errorDescription_ = this.i18n('nearbyShareErrorSomethingWrong');
         break;
-      default:
+      case TransferStatus.kUnknown:
+      case TransferStatus.kConnecting:
+      case TransferStatus.kAwaitingLocalConfirmation:
+      case TransferStatus.kAwaitingRemoteAcceptance:
+      case TransferStatus.kInProgress:
+      case TransferStatus.kComplete:
+      case TransferStatus.kRejected:
+      case null:
         this.errorTitle_ = null;
         this.errorDescription_ = null;
+        break;
+      default:
+        assertNotReachedCase(newStatus);
     }
   }
 

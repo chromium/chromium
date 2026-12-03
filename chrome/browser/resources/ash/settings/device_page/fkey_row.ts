@@ -13,7 +13,7 @@ import '../settings_shared.css.js';
 import 'chrome://resources/ash/common/cr_elements/cr_shared_vars.css.js';
 
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
-import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import type {PolymerElementProperties} from 'chrome://resources/polymer/v3_0/polymer/interfaces.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
@@ -76,8 +76,11 @@ function getTopRowActionKeyString(topRowActionKey: TopRowActionKey): string {
     case TopRowActionKey.kNone:
     case TopRowActionKey.kUnknown:
       return '';
-    default:
+    case TopRowActionKey.kAccessibility:
+    case TopRowActionKey.kDoNotDisturb:
       assertNotReached();
+    default:
+      assertNotReachedCase(topRowActionKey);
   }
 }
 

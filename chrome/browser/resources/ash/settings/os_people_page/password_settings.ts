@@ -5,7 +5,7 @@
 import {CrActionMenuElement} from 'chrome://resources/ash/common/cr_elements/cr_action_menu/cr_action_menu.js';
 import {CrIconButtonElement} from 'chrome://resources/ash/common/cr_elements/cr_icon_button/cr_icon_button.js';
 import {fireAuthTokenInvalidEvent} from 'chrome://resources/ash/common/quick_unlock/utils.js';
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {AuthFactor, AuthFactorConfig, ConfigureResult, FactorObserverReceiver, PasswordFactorEditor} from 'chrome://resources/mojo/chromeos/ash/services/auth_factor_config/public/mojom/auth_factor_config.mojom-webui.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
@@ -70,8 +70,12 @@ export class SettingsPasswordSettingsElement extends PolymerElement {
       case AuthFactor.kCryptohomePinV2:
         this.updatePasswordState_();
         break;
-      default:
+      case AuthFactor.kRecovery:
+      case AuthFactor.kPrefBasedPin:
+      case AuthFactor.kCryptohomePin:
         return;
+      default:
+        assertNotReachedCase(factor);
     }
   }
 
@@ -161,7 +165,7 @@ export class SettingsPasswordSettingsElement extends PolymerElement {
           console.error('Error removing Password');
           break;
         default:
-          break;
+          assertNotReachedCase(result);
       }
     }
 

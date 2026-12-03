@@ -120,16 +120,12 @@ export class SettingsMultideviceSubpageElement extends
       return '';
     }
 
-    switch (this.pageContentData.notificationAccessProhibitedReason) {
-      case PhoneHubFeatureAccessProhibitedReason.UNKNOWN:
-        return this.i18n('multideviceNotificationAccessProhibitedTooltip');
-      case PhoneHubFeatureAccessProhibitedReason.WORK_PROFILE:
-        return this.i18n('multideviceNotificationAccessProhibitedTooltip');
-      case PhoneHubFeatureAccessProhibitedReason.DISABLED_BY_PHONE_POLICY:
-        return this.i18n('multideviceItemDisabledByPhoneAdminTooltip');
-      default:
-        return this.i18n('multideviceNotificationAccessProhibitedTooltip');
+    if (this.pageContentData.notificationAccessProhibitedReason ===
+        PhoneHubFeatureAccessProhibitedReason.DISABLED_BY_PHONE_POLICY) {
+      return this.i18n('multideviceItemDisabledByPhoneAdminTooltip');
     }
+
+    return this.i18n('multideviceNotificationAccessProhibitedTooltip');
   }
 
   private getPhoneHubAppsTooltip_(): string {

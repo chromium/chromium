@@ -13,7 +13,7 @@ import type {App} from 'chrome://resources/cr_components/app_management/app_mana
 import {AppType} from 'chrome://resources/cr_components/app_management/app_management.mojom-webui.js';
 import {AppManagementUserAction} from 'chrome://resources/cr_components/app_management/constants.js';
 import {getSelectedApp, recordAppManagementUserAction} from 'chrome://resources/cr_components/app_management/util.js';
-import {assertNotReached} from 'chrome://resources/js/assert.js';
+import {assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {microTask, PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {castExists} from '../../assert_extras.js';
@@ -121,8 +121,16 @@ export class AppManagementAppDetailViewElement extends
         return 'arc-detail-view';
       case (AppType.kBorealis):
         return 'borealis-detail-view';
-      default:
+      case AppType.kUnknown:
+      case AppType.kCrostini:
+      case AppType.kPluginVm:
+      case AppType.kRemote:
+      case AppType.kSystemWeb:
+      case AppType.kExtension:
+      case AppType.kBruschetta:
         assertNotReached();
+      default:
+        assertNotReachedCase(selectedAppType);
     }
   }
 

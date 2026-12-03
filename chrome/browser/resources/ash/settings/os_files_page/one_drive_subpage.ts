@@ -5,10 +5,9 @@
 import 'chrome://resources/ash/common/cr_elements/cr_link_row/cr_link_row.js';
 
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
-import {assertExhaustive} from '../assert_extras.js';
 import {browserProxyFactory as oneDriveProxyFactory} from '../mojom-webui/one_drive_handler.mojom-webui.js';
 
 import {getTemplate} from './one_drive_subpage.html.js';
@@ -106,7 +105,7 @@ export class SettingsOneDriveSubpageElement extends
       case OneDriveConnectionState.LOADING:
         return this.i18nAdvanced('oneDriveLoading');
       default:
-        assertExhaustive(this.connectionState_);
+        assertNotReachedCase(this.connectionState_);
     }
   }
 
@@ -139,7 +138,7 @@ export class SettingsOneDriveSubpageElement extends
         console.warn('Connect button clicked when connection state is loading');
         break;
       default:
-        assertExhaustive(this.connectionState_);
+        assertNotReachedCase(this.connectionState_);
     }
     // The UI is updated by listening to `onODFSMountOrUnmount`.
   }

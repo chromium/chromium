@@ -15,8 +15,7 @@ import '../settings_shared.css.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {LWIN_KEY, META_KEY, ShortcutInputKeyElement} from 'chrome://resources/ash/common/shortcut_input_ui/shortcut_input_key.js';
 import {KeyToIconNameMap} from 'chrome://resources/ash/common/shortcut_input_ui/shortcut_utils.js';
-
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import type {PolymerElementProperties} from 'chrome://resources/polymer/v3_0/polymer/interfaces.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
@@ -470,8 +469,12 @@ export class CustomizeButtonSelectElement extends
           return 'shortcut-input-keys:search';
         case MetaKey.kLauncherRefresh:
           return 'shortcut-input-keys:launcher-refresh';
-        default:
+        case MetaKey.kLauncher:
+        case MetaKey.kExternalMeta:
+        case MetaKey.kCommand:
           return 'shortcut-input-keys:launcher';
+        default:
+          assertNotReachedCase(this.metaKey);
       }
     }
 

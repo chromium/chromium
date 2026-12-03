@@ -29,7 +29,7 @@ import type {CrButtonElement} from 'chrome://resources/ash/common/cr_elements/cr
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {CrPolicyIndicatorType} from 'chrome://resources/ash/common/cr_elements/policy/cr_policy_indicator_mixin.js';
 import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_ui_listener_mixin.js';
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {sanitizeInnerHtml} from 'chrome://resources/js/parse_html_subset.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
@@ -587,7 +587,8 @@ export class OsAboutPageElement extends OsAboutPageBase {
         return this.i18nAdvanced('aboutUpdateToRollbackVersionDisallowed');
       case UpdateStatus.DEFERRED:
         return this.i18nAdvanced('aboutUpgradeNotUpToDate');
-      default:
+      case UpdateStatus.FAILED:
+      case UpdateStatus.DISABLED:
         let result = '';
         const message = this.currentUpdateStatusEvent_.message;
         if (message) {
@@ -598,6 +599,8 @@ export class OsAboutPageElement extends OsAboutPageBase {
           result += `<div>${connectMessage}</div>`;
         }
         return sanitizeInnerHtml(result, {tags: ['br', 'pre']});
+      default:
+        assertNotReachedCase(this.currentUpdateStatusEvent_.status);
     }
   }
 
@@ -626,8 +629,13 @@ export class OsAboutPageElement extends OsAboutPageBase {
       case UpdateStatus.DEFERRED:
       case UpdateStatus.UPDATE_TO_ROLLBACK_VERSION_DISALLOWED:
         return 'os-settings:about-update-warning';
-      default:
+      case UpdateStatus.CHECKING:
+      case UpdateStatus.UPDATING:
+      case UpdateStatus.DISABLED:
+      case UpdateStatus.NEED_PERMISSION_TO_UPDATE:
         return null;
+      default:
+        assertNotReachedCase(this.currentUpdateStatusEvent_.status);
     }
   }
 
@@ -648,15 +656,13 @@ export class OsAboutPageElement extends OsAboutPageBase {
       return null;
     }
 
-    switch (this.currentUpdateStatusEvent_.status) {
-      case UpdateStatus.CHECKING:
-      case UpdateStatus.UPDATING:
-        return this.isDarkModeActive_ ?
-            'chrome://resources/images/throbber_small_dark.svg' :
-            'chrome://resources/images/throbber_small.svg';
-      default:
-        return null;
+    if (this.currentUpdateStatusEvent_.status === UpdateStatus.CHECKING ||
+        this.currentUpdateStatusEvent_.status === UpdateStatus.UPDATING) {
+      return this.isDarkModeActive_ ?
+          'chrome://resources/images/throbber_small_dark.svg' :
+          'chrome://resources/images/throbber_small.svg';
     }
+    return null;
   }
 
   private checkStatus_(status: UpdateStatus): boolean {

@@ -16,7 +16,7 @@ import '../os_settings_icons.html.js';
 
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_ui_listener_mixin.js';
-import {assertNotReached} from 'chrome://resources/js/assert.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {getTemplate} from './switch_access_action_assignment_pane.html.js';
@@ -239,7 +239,7 @@ export class SettingsSwitchAccessActionAssignmentPaneElement extends
         this.fireExitPane_();
         break;
       default:
-        break;
+        assertNotReachedCase(this.assignmentState_);
     }
   }
 
@@ -363,7 +363,7 @@ export class SettingsSwitchAccessActionAssignmentPaneElement extends
       case SwitchAccessCommand.PREVIOUS:
         return this.i18n('assignPreviousSwitchLabel');
       default:
-        assertNotReached();
+        assertNotReachedCase(action);
     }
   }
 
@@ -379,7 +379,7 @@ export class SettingsSwitchAccessActionAssignmentPaneElement extends
       case SwitchAccessDeviceType.UNKNOWN:
         return this.i18nAdvanced('switchAccessUnknownDeviceTypeLabel', {});
       default:
-        assertNotReached('Invalid device type.');
+        assertNotReachedCase(deviceType, 'Invalid device type.');
     }
   }
 
@@ -419,7 +419,8 @@ export class SettingsSwitchAccessActionAssignmentPaneElement extends
       case AssignmentState.WARN_NOT_CONFIRMED_REMOVAL:
         return AssignmentIcon.REMOVE_ASSIGNMENT;
       default:
-        assertNotReached('Invalid assignment state.');
+        assertNotReachedCase(
+            this.assignmentState_, 'Invalid assignment state.');
     }
   }
 
@@ -437,7 +438,7 @@ export class SettingsSwitchAccessActionAssignmentPaneElement extends
         return this.i18n(
             'switchAccessActionAssignmentRemoveAssignmentIconLabel');
       default:
-        assertNotReached('Invalid assignment icon.');
+        assertNotReachedCase(icon, 'Invalid assignment icon.');
     }
   }
 
@@ -478,7 +479,7 @@ export class SettingsSwitchAccessActionAssignmentPaneElement extends
             'switchAccessActionAssignmentWaitForConfirmationRemovalPrompt',
             this.currentKey_, this.i18n(response));
       default:
-        assertNotReached('Invalid assignment state.');
+        assertNotReachedCase(assignmentState, 'Invalid assignment state.');
     }
   }
 
@@ -514,7 +515,7 @@ export class SettingsSwitchAccessActionAssignmentPaneElement extends
       case AssignmentState.WAIT_FOR_CONFIRMATION_REMOVAL:
         return '';
       default:
-        assertNotReached('Invalid assignment state.');
+        assertNotReachedCase(assignmentState, 'Invalid assignment state.');
     }
   }
 }

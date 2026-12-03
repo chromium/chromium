@@ -19,11 +19,12 @@ import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js
 import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_ui_listener_mixin.js';
 import {PermissionType} from 'chrome://resources/cr_components/app_management/app_management.mojom-webui.js';
 import {isPermissionEnabled} from 'chrome://resources/cr_components/app_management/permission_util.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
-import {assertExhaustive, castExists} from '../assert_extras.js';
+import {castExists} from '../assert_extras.js';
 import {DeepLinkingMixin} from '../common/deep_linking_mixin.js';
 import {isSecondaryUser} from '../common/load_time_booleans.js';
 import {RouteObserverMixin} from '../common/route_observer_mixin.js';
@@ -345,7 +346,7 @@ export class SettingsPrivacyHubGeolocationSubpage extends
       case GeolocationAccessLevel.ONLY_ALLOWED_FOR_SYSTEM:
         return false;
       default:
-        assertExhaustive(accessLevel);
+        assertNotReachedCase(accessLevel);
     }
   }
 
@@ -408,7 +409,7 @@ export class SettingsPrivacyHubGeolocationSubpage extends
       case GeolocationAccessLevel.DISALLOWED:
         return this.i18nAdvanced('geolocationAccessLevelDisallowed');
       default:
-        assertExhaustive(accessLevel);
+        assertNotReachedCase(accessLevel);
     }
   }
 
@@ -424,7 +425,7 @@ export class SettingsPrivacyHubGeolocationSubpage extends
       case GeolocationAccessLevel.DISALLOWED:
         return this.i18nAdvanced('geolocationBlockedModeDescription');
       default:
-        assertExhaustive(accessLevel);
+        assertNotReachedCase(accessLevel);
     }
   }
 

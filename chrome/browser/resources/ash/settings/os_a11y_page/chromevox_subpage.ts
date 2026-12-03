@@ -18,10 +18,10 @@ import {JP_BRAILLE_TENJI_TABLE} from 'chrome://resources/ash/common/accessibilit
 import type {CrInputElement} from 'chrome://resources/ash/common/cr_elements/cr_input/cr_input.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_ui_listener_mixin.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
-import {assertExhaustive} from '../assert_extras.js';
 import {DeepLinkingMixin} from '../common/deep_linking_mixin.js';
 import {RouteOriginMixin} from '../common/route_origin_mixin.js';
 import type {DropdownMenuOptionList, SettingsDropdownMenuElement} from '../controls/settings_dropdown_menu.js';
@@ -692,7 +692,7 @@ export class SettingsChromeVoxSubpageElement extends
         brailleTable = this.getPref(BRAILLE_TABLE_8_PREF_KEY).value;
         break;
       default:
-        assertExhaustive(brailleTableType);
+        assertNotReachedCase(brailleTableType);
     }
     this.setPrefValue(BRAILLE_TABLE_PREF_KEY, brailleTable);
   }
@@ -712,7 +712,7 @@ export class SettingsChromeVoxSubpageElement extends
         this.setPrefValue(BRAILLE_TABLE_8_PREF_KEY, brailleTable);
         break;
       default:
-        assertExhaustive(brailleTableType);
+        assertNotReachedCase(brailleTableType);
     }
   }
 }

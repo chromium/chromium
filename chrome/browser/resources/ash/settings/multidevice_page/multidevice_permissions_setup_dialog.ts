@@ -368,8 +368,14 @@ export class SettingsMultidevicePermissionsSetupDialogElement extends
           .SENT_MESSAGE_TO_PHONE_AND_WAITING_FOR_RESPONSE:
         this.setupState_ = notificationSetupState;
         return;
-      default:
+      case PermissionsSetupStatus.COMPLETED_SUCCESSFULLY:
+      case PermissionsSetupStatus.COMPLETED_USER_REJECTED:
+      case PermissionsSetupStatus.CAMERA_ROLL_GRANTED_NOTIFICATION_REJECTED:
+      case PermissionsSetupStatus.CAMERA_ROLL_REJECTED_NOTIFICATION_GRANTED:
+      case PermissionsSetupStatus.CONNECTION_ESTABLISHED:
         break;
+      default:
+        assertNotReachedCase(notificationSetupState);
     }
 
     // Note: we can only update this.setupState_ after assigning
@@ -546,8 +552,18 @@ export class SettingsMultidevicePermissionsSetupDialogElement extends
         }
         this.startSetupProcess_();
         return;
-      default:
+      case PermissionsSetupStatus.CONNECTION_REQUESTED:
+      case PermissionsSetupStatus.CONNECTING:
+      case PermissionsSetupStatus
+          .SENT_MESSAGE_TO_PHONE_AND_WAITING_FOR_RESPONSE:
+      case PermissionsSetupStatus.NOTIFICATION_ACCESS_PROHIBITED:
+      case PermissionsSetupStatus.COMPLETED_USER_REJECTED:
+      case PermissionsSetupStatus.FAILED_OR_CANCELLED:
+      case PermissionsSetupStatus.CAMERA_ROLL_GRANTED_NOTIFICATION_REJECTED:
+      case PermissionsSetupStatus.CAMERA_ROLL_REJECTED_NOTIFICATION_GRANTED:
         return;
+      default:
+        assertNotReachedCase(connectionResult);
     }
   }
 
@@ -672,8 +688,12 @@ export class SettingsMultidevicePermissionsSetupDialogElement extends
         this.propagatePinNumberSelected_(false);
         this.isPasswordDialogShowing = false;
         break;
-      default:
+      case SetupFlowStatus.WAIT_FOR_PHONE_NOTIFICATION:
+      case SetupFlowStatus.WAIT_FOR_PHONE_APPS:
+      case SetupFlowStatus.WAIT_FOR_PHONE_COMBINED:
         break;
+      default:
+        assertNotReachedCase(this.flowState_);
     }
 
     this.startSetupProcess_();
@@ -776,8 +796,12 @@ export class SettingsMultidevicePermissionsSetupDialogElement extends
         return PhoneHubPermissionsSetupFlowScreens.CONNECTION_TIME_OUT;
       case Status.CONNECTION_DISCONNECTED:
         return PhoneHubPermissionsSetupFlowScreens.CONNECTION_ERROR;
-      default:
+      case Status.NOTIFICATION_ACCESS_PROHIBITED:
+      case Status.CONNECTION_ESTABLISHED:
+      case null:
         return PhoneHubPermissionsSetupFlowScreens.NOT_APPLICABLE;
+      default:
+        assertNotReachedCase(this.setupState_);
     }
   }
 
@@ -810,8 +834,11 @@ export class SettingsMultidevicePermissionsSetupDialogElement extends
       case Status.NOTIFICATION_ACCESS_PROHIBITED:
         return this.i18n(
             'multidevicePermissionsSetupNotificationAccessProhibitedTitle');
-      default:
+      case Status.CONNECTION_ESTABLISHED:
+      case null:
         return '';
+      default:
+        assertNotReachedCase(this.setupState_);
     }
   }
 
@@ -854,8 +881,11 @@ export class SettingsMultidevicePermissionsSetupDialogElement extends
       case Status.CONNECTION_REQUESTED:
       case Status.CONNECTING:
         return this.i18n('multidevicePermissionsSetupInstructions');
-      default:
+      case Status.CONNECTION_ESTABLISHED:
+      case null:
         return '';
+      default:
+        assertNotReachedCase(this.setupState_);
     }
   }
 

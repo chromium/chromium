@@ -13,6 +13,7 @@ import './storage_external.js';
 import type {CrLinkRowElement} from 'chrome://resources/ash/common/cr_elements/cr_link_row/cr_link_row.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_ui_listener_mixin.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
@@ -430,8 +431,10 @@ export class SettingsStorageElement extends SettingsStorageElementBase {
         return 'space-low';
       case StorageSpaceState.CRITICALLY_LOW:
         return 'space-critically-low';
-      default:
+      case StorageSpaceState.NORMAL:
         return '';
+      default:
+        assertNotReachedCase(spaceState);
     }
   }
 

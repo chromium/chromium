@@ -8,6 +8,7 @@ import 'chrome://os-settings/lazy_load.js';
 import type {SettingsGoogleDriveSubpageElement} from 'chrome://os-settings/lazy_load.js';
 import type {CrButtonElement} from 'chrome://os-settings/os_settings.js';
 import {SettingsToggleButtonElement} from 'chrome://os-settings/os_settings.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertTrue} from 'chrome://webui-test/chai_assert.js';
 
@@ -292,7 +293,7 @@ export class LockScreenSettings implements LockScreenSettingsInterface {
         await assertAsync(() => !toggle.checked);
         break;
       default:
-        assertTrue(false);
+        assertNotReachedCase(dialogAction);
     }
     await assertAsync(() => this.recoveryDisableDialog() === null);
   }

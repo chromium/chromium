@@ -13,7 +13,7 @@ import './google_drive_confirmation_dialog.js';
 import 'chrome://resources/polymer/v3_0/paper-tooltip/paper-tooltip.js';
 
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
-import {assertNotReached} from 'chrome://resources/js/assert.js';
+import {assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
@@ -492,10 +492,16 @@ export class SettingsGoogleDriveSubpageElement extends
         await this.proxy_.handler.clearPinnedFiles();
         this.updateContentCacheSize_();
         break;
-      default:
+      case ConfirmationDialogType.BULK_PINNING_LISTING_FILES:
+      case ConfirmationDialogType.BULK_PINNING_NOT_ENOUGH_SPACE:
+      case ConfirmationDialogType.BULK_PINNING_UNEXPECTED_ERROR:
+      case ConfirmationDialogType.BULK_PINNING_OFFLINE:
+      case ConfirmationDialogType.NONE:
         // All other dialogs currently do not require any action (only a
         // cancellation) and so should not be reached.
         assertNotReached('Unknown acceptance criteria from dialog');
+      default:
+        assertNotReachedCase(closedDialogType);
     }
   }
 

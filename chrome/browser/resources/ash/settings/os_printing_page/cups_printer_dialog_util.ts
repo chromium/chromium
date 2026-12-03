@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {assertNotReached} from 'chrome://resources/js/assert.js';
+import {assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 
 import type {PrinterListEntry} from './cups_printer_types.js';
@@ -165,10 +165,26 @@ export function getErrorText(result: PrinterSetupResult): string {
       return loadTimeData.getString('printerAddedPpdNotFoundMessage');
     case PrinterSetupResult.PPD_UNRETRIEVABLE:
       return loadTimeData.getString('printerAddedPpdUnretrievableMessage');
-    default:
+    case PrinterSetupResult.SUCCESS:
+    case PrinterSetupResult.COMPONENT_UNAVAILAVLE:
+    case PrinterSetupResult.EDIT_SUCCESS:
+    case PrinterSetupResult.PRINTER_SENT_UNEXPECTED_RESPONSE:
+    case PrinterSetupResult.PRINTER_REQUIRES_PPD:
+    case PrinterSetupResult.IO_ERROR:
+    case PrinterSetupResult.MEMORY_ALLOCATION_ERROR:
+    case PrinterSetupResult.BAD_URI:
+    case PrinterSetupResult.MANUAL_SETUP_REQUIRED:
+    case PrinterSetupResult.DBUS_NO_REPLY:
+    case PrinterSetupResult.DBUS_TIMEOUT:
+    case PrinterSetupResult.PRINTER_REMOVED:
+    case PrinterSetupResult.PRINTSCANMGR_DBUS_NO_REPLY:
+    case PrinterSetupResult.DEBUGD_DBUS_NO_REPLY:
+    case PrinterSetupResult.COUNT:
       // TODO(b/277073603): As part of the OS Printer settings revamp, add
       // strings for the missing `PrinterSetupResult` values.
       return loadTimeData.getString('printerAddedFailedMessage');
+    default:
+      assertNotReachedCase(result);
   }
 }
 
@@ -183,8 +199,11 @@ export function getPrintServerErrorText(result: PrintServerResult): string {
     case PrintServerResult.CANNOT_PARSE_IPP_RESPONSE:
     case PrintServerResult.HTTP_ERROR:
       return loadTimeData.getString('printServerConfigurationErrorMessage');
-    default:
+    case PrintServerResult.NO_ERRORS:
+    case PrintServerResult.INCORRECT_URL:
       assertNotReached();
+    default:
+      assertNotReachedCase(result);
   }
 }
 

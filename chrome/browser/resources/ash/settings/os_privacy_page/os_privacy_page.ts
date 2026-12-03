@@ -308,43 +308,39 @@ export class OsSettingsPrivacyPageElement extends
   }
 
   override beforeDeepLinkAttempt(settingId: Setting): boolean {
-    switch (settingId) {
+    if (settingId === Setting.kNonSplitSyncEncryptionOptions) {
       // Handle the settings within the sync setup subpage since its a shared
       // component.
-      case Setting.kNonSplitSyncEncryptionOptions:
-        this.afterRenderShowDeepLink_(settingId, () => {
-          const syncPage =
-              this.shadowRoot!.querySelector('os-settings-sync-subpage');
-          // Expand the encryption collapse.
-          syncPage!.forceEncryptionExpanded = true;
-          flush();
-          return syncPage && syncPage.getEncryptionOptions() &&
-              syncPage.getEncryptionOptions()!.getEncryptionsRadioButtons();
-        });
-        return false;
-
-      case Setting.kImproveSearchSuggestions:
-        this.afterRenderShowDeepLink_(settingId, () => {
-          const syncPage =
-              this.shadowRoot!.querySelector('os-settings-sync-subpage');
-          return syncPage && syncPage.getPersonalizationOptions() &&
-              syncPage.getPersonalizationOptions()!.getSearchSuggestToggle();
-        });
-        return false;
-
-      case Setting.kMakeSearchesAndBrowsingBetter:
-        this.afterRenderShowDeepLink_(settingId, () => {
-          const syncPage =
-              this.shadowRoot!.querySelector('os-settings-sync-subpage');
-          return syncPage && syncPage.getPersonalizationOptions() &&
-              syncPage.getPersonalizationOptions()!.getUrlCollectionToggle();
-        });
-        return false;
-
-      default:
-        // Continue with deep linking attempt.
-        return true;
+      this.afterRenderShowDeepLink_(settingId, () => {
+        const syncPage =
+            this.shadowRoot!.querySelector('os-settings-sync-subpage');
+        // Expand the encryption collapse.
+        syncPage!.forceEncryptionExpanded = true;
+        flush();
+        return syncPage && syncPage.getEncryptionOptions() &&
+            syncPage.getEncryptionOptions()!.getEncryptionsRadioButtons();
+      });
+      return false;
+    } else if (settingId === Setting.kImproveSearchSuggestions) {
+      this.afterRenderShowDeepLink_(settingId, () => {
+        const syncPage =
+            this.shadowRoot!.querySelector('os-settings-sync-subpage');
+        return syncPage && syncPage.getPersonalizationOptions() &&
+            syncPage.getPersonalizationOptions()!.getSearchSuggestToggle();
+      });
+      return false;
+    } else if (settingId === Setting.kMakeSearchesAndBrowsingBetter) {
+      this.afterRenderShowDeepLink_(settingId, () => {
+        const syncPage =
+            this.shadowRoot!.querySelector('os-settings-sync-subpage');
+        return syncPage && syncPage.getPersonalizationOptions() &&
+            syncPage.getPersonalizationOptions()!.getUrlCollectionToggle();
+      });
+      return false;
     }
+
+    // Continue with deep linking attempt.
+    return true;
   }
 
   override currentRouteChanged(newRoute: Route, oldRoute?: Route): void {

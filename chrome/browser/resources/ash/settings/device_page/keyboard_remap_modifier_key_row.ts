@@ -15,7 +15,7 @@ import '../os_settings_icons.html.js';
 import 'chrome://resources/ash/common/shortcut_input_ui/icons.html.js';
 
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
-import {assertNotReached} from 'chrome://resources/js/assert.js';
+import {assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import type {PolymerElementProperties} from 'chrome://resources/polymer/v3_0/polymer/interfaces.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
@@ -151,7 +151,7 @@ export class KeyboardRemapModifierKeyRowElement extends
       case MetaKey.kLauncherRefresh:
         return this.i18n('perDeviceKeyboardKeySearch');
       default:
-        assertNotReached();
+        assertNotReachedCase(this.metaKey);
     }
   }
 
@@ -187,8 +187,11 @@ export class KeyboardRemapModifierKeyRowElement extends
       case ModifierKey.kFunction: {
         return this.i18n('perDeviceKeyboardKeyFunction');
       }
-      default:
+      case ModifierKey.kVoid:
+      case ModifierKey.kIsoLevel5ShiftMod3:
         assertNotReached('Invalid modifier key: ' + this.key);
+      default:
+        assertNotReachedCase(this.key);
     }
   }
 

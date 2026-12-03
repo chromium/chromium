@@ -20,7 +20,7 @@ import {CrToggleElement} from 'chrome://resources/ash/common/cr_elements/cr_togg
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_ui_listener_mixin.js';
 import {strictQuery} from 'chrome://resources/ash/common/typescript_utils/strict_query.js';
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
@@ -403,8 +403,16 @@ export class SettingsAudioElement extends SettingsAudioElementBase {
         return this.i18n('audioDeviceFrontMicLabel');
       case AudioDeviceType.kRearMic:
         return this.i18n('audioDeviceRearMicLabel');
-      default:
+      case AudioDeviceType.kKeyboardMic:
+      case AudioDeviceType.kHotword:
+      case AudioDeviceType.kPostDspLoopback:
+      case AudioDeviceType.kPostMixLoopback:
+      case AudioDeviceType.kLineout:
+      case AudioDeviceType.kAlsaLoopback:
+      case AudioDeviceType.kOther:
         return audioDevice.displayName;
+      default:
+        assertNotReachedCase(audioDevice.deviceType);
     }
   }
 
@@ -423,7 +431,7 @@ export class SettingsAudioElement extends SettingsAudioElementBase {
       case MuteState.kMutedExternally:
         return this.i18n('audioMutedExternallyTooltip');
       default:
-        return '';
+        assertNotReachedCase(muteState);
     }
   }
 
@@ -460,8 +468,11 @@ export class SettingsAudioElement extends SettingsAudioElementBase {
         return this.i18n('audioInputStyleTransferTitle');
       case AudioEffectType.kBeamforming:
         return this.i18n('audioInputBeamformingTitle');
-      default:
+      case AudioEffectType.kNone:
+      case AudioEffectType.kHfpMicSr:
         return '';
+      default:
+        assertNotReachedCase(voiceIsolationUIAppearance.toggleType);
     }
   }
 
@@ -476,8 +487,12 @@ export class SettingsAudioElement extends SettingsAudioElementBase {
         return this.i18n('audioInputStyleTransferDescription');
       case AudioEffectType.kBeamforming:
         return this.i18n('audioInputBeamformingDescription');
-      default:
+      case AudioEffectType.kNone:
+      case AudioEffectType.kNoiseCancellation:
+      case AudioEffectType.kHfpMicSr:
         return '';
+      default:
+        assertNotReachedCase(voiceIsolationUIAppearance.toggleType);
     }
   }
 

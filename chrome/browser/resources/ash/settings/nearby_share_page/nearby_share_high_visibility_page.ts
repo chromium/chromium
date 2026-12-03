@@ -17,6 +17,7 @@ import '/shared/nearby_shared_icons.html.js';
 
 import {RegisterReceiveSurfaceResult} from '/shared/nearby_share.mojom-webui.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {getTemplate} from './nearby_share_high_visibility_page.html.js';
@@ -171,8 +172,10 @@ export class NearbyShareHighVisibilityPageElement extends
         return this.i18n('nearbyShareErrorTransferInProgressTitle');
       case NearbyVisibilityErrorState.SOMETHING_WRONG:
         return this.i18n('nearbyShareErrorCantReceive');
-      default:
+      case null:
         return '';
+      default:
+        assertNotReachedCase(this.errorState_);
     }
   }
 
@@ -186,8 +189,10 @@ export class NearbyShareHighVisibilityPageElement extends
         return this.i18n('nearbyShareErrorTransferInProgressDescription');
       case NearbyVisibilityErrorState.SOMETHING_WRONG:
         return this.i18n('nearbyShareErrorSomethingWrong');
-      default:
+      case null:
         return '';
+      default:
+        assertNotReachedCase(this.errorState_);
     }
   }
 

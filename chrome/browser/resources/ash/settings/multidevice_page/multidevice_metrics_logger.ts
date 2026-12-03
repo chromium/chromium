@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {assertNotReached} from 'chrome://resources/js/assert.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 
 /**
  * Location where Smart Lock was toggled on/off.
@@ -58,6 +58,6 @@ export function getSmartLockToggleValue(
       return enabled ? SmartLockToggle.ENABLED_ON_LOCK_SCREEN_SETTINGS :
                        SmartLockToggle.DISABLED_ON_LOCK_SCREEN_SETTINGS;
     default:
-      assertNotReached('Invalid smartLockToggleLocation');
+      assertNotReachedCase(smartLockToggleLocation);
   }
 }

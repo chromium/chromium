@@ -20,7 +20,7 @@ import type {CrLinkRowElement} from 'chrome://resources/ash/common/cr_elements/c
 import type {SliderTick} from 'chrome://resources/ash/common/cr_elements/cr_slider/cr_slider.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_ui_listener_mixin.js';
-import {assertNotReached} from 'chrome://resources/js/assert.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
@@ -309,7 +309,7 @@ export class SettingsSwitchAccessSubpageElement extends
       case SwitchAccessDeviceType.UNKNOWN:
         return this.i18nAdvanced('switchAccessUnknownDeviceTypeLabel', {});
       default:
-        assertNotReached('Invalid device type.');
+        assertNotReachedCase(deviceType, 'Invalid device type.');
     }
   }
 

@@ -26,7 +26,7 @@ import type {ResolverOption, SecureDnsSetting, SecurityPageBrowserProxy} from '/
 import {SecureDnsMode, SecureDnsUiManagementMode, SecurityPageBrowserProxyImpl} from '/shared/settings/security_page/security_page_browser_proxy.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_ui_listener_mixin.js';
-import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
@@ -206,7 +206,8 @@ export class SettingsSecureDnsElement extends SettingsSecureDnsElementBase {
         this.hideDropdownDescriptions_();
         break;
       default:
-        assertNotReached('Received unknown secure DNS mode');
+        assertNotReachedCase(
+            setting.osMode, 'Received unknown secure DNS mode');
     }
 
     this.updateManagementView_(setting);
@@ -285,7 +286,7 @@ export class SettingsSecureDnsElement extends SettingsSecureDnsElementBase {
         this.setPrefValue('dns_over_https.templates', '');
         break;
       default:
-        assertNotReached('Received unknown secure DNS mode');
+        assertNotReachedCase(mode, 'Received unknown secure DNS mode');
     }
   }
 
@@ -376,9 +377,10 @@ export class SettingsSecureDnsElement extends SettingsSecureDnsElementBase {
               loadTimeData.getString('secureDnsDisabledForParentalControl');
           break;
         default:
-          assertNotReached(
+          assertNotReachedCase(
+              setting.managementMode,
               'Received unknown secure DNS management mode ' +
-              setting.managementMode);
+                  setting.managementMode);
       }
     }
     this.secureDnsToggle_ = pref;
@@ -420,8 +422,10 @@ export class SettingsSecureDnsElement extends SettingsSecureDnsElementBase {
           selectValue = index.toString();
         }
         break;
-      default:
+      case SecureDnsMode.OFF:
         assertNotReached(`Unexpected DNS mode ${mode}`);
+      default:
+        assertNotReachedCase(mode, `Unexpected DNS mode ${mode}`);
     }
 
     this.$.resolverSelect.value = selectValue;

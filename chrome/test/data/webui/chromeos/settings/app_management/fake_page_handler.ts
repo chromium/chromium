@@ -63,14 +63,13 @@ export class FakePageHandler extends TestBrowserProxy implements
   }
 
   static createPermissions(appType: AppType): PermissionMap {
-    switch (appType) {
-      case (AppType.kWeb):
-        return FakePageHandler.createWebPermissions();
-      case (AppType.kArc):
-        return FakePageHandler.createArcPermissions();
-      default:
-        return {};
+    if (appType === AppType.kWeb) {
+      return FakePageHandler.createWebPermissions();
     }
+    if (appType === AppType.kArc) {
+      return FakePageHandler.createArcPermissions();
+    }
+    return {};
   }
 
   static createApp(id: string, optConfig?: AppConfig): App {
