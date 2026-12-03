@@ -440,10 +440,6 @@ const base::FeatureParam<bool> kNtpNextShowDismissalUIParam(
     &ntp_features::kNtpNextFeatures,
     "NtpNextShowDismissalUIParam",
     false);
-const base::FeatureParam<bool> kNtpNextDisablementContextMenuParam(
-    &ntp_features::kNtpNextFeatures,
-    "NtpNextDisablementContextMenuParam",
-    false);
 const base::FeatureParam<bool> kAddTabUploadDelayOnActionChipClick(
     &ntp_features::kNtpNextFeatures,
     "AddTabUploadDelayOnActionChipClick",

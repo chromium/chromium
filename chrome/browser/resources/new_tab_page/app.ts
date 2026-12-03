@@ -292,7 +292,6 @@ export class AppElement extends AppElementBase {
       wallpaperSearchButtonAnimationEnabled_: {type: Boolean},
       wallpaperSearchButtonEnabled_: {type: Boolean},
       showWallpaperSearchButton_: {type: Boolean},
-      isActionChipsVisible_: {type: Boolean},
       isFooterVisible_: {type: Boolean},
 
       ntpRealboxNextEnabled_: {
@@ -436,7 +435,7 @@ export class AppElement extends AppElementBase {
   private accessor wallpaperSearchButtonEnabled_: boolean =
       loadTimeData.getBoolean('wallpaperSearchButtonEnabled');
   protected accessor showWallpaperSearchButton_: boolean = false;
-  protected accessor isActionChipsVisible_: boolean =
+  protected readonly isActionChipsVisible_: boolean =
       loadTimeData.getBoolean('actionChipsEnabled');
   protected accessor isFooterVisible_: boolean = false;
   protected accessor ntpRealboxNextEnabled_: boolean =
@@ -503,7 +502,6 @@ export class AppElement extends AppElementBase {
   private setThemeListenerId_: number|null = null;
   private setCustomizeChromeSidePanelVisibilityListener_: number|null = null;
   private setWallpaperSearchButtonVisibilityListener_: number|null = null;
-  private setActionChipsVisibilityListenerId_: number|null = null;
   private footerVisibilityUpdatedListener_: number|null = null;
   private eventTracker_: EventTracker = new EventTracker();
   private shouldPrintPerformance_: boolean = false;
@@ -628,10 +626,6 @@ export class AppElement extends AppElementBase {
               }
             });
 
-    this.setActionChipsVisibilityListenerId_ =
-        this.callbackRouter_.setActionChipsVisibility.addListener(
-            isVisible => this.isActionChipsVisible_ = isVisible);
-
     this.footerVisibilityUpdatedListener_ =
         this.callbackRouter_.footerVisibilityUpdated.addListener(visible => {
           this.isFooterVisible_ = visible;
@@ -723,8 +717,6 @@ export class AppElement extends AppElementBase {
         this.setWallpaperSearchButtonVisibilityListener_!);
     this.customizeButtonsCallbackRouter_.removeListener(
         this.setCustomizeChromeSidePanelVisibilityListener_!);
-    this.callbackRouter_.removeListener(
-        this.setActionChipsVisibilityListenerId_!);
     this.callbackRouter_.removeListener(this.footerVisibilityUpdatedListener_!);
     if (this.setWidgetPlatformStateListenerId_) {
       assert(this.widgetPlatformCallbackRouter_);
@@ -1952,11 +1944,6 @@ export class AppElement extends AppElementBase {
   }
 
   protected onModulesAutoRemoved_(
-      undoToastContext: CustomEvent<{message: string, undo: () => void}>) {
-    this.showUndoToast_(undoToastContext);
-  }
-
-  protected onActionChipsDisabled_(
       undoToastContext: CustomEvent<{message: string, undo: () => void}>) {
     this.showUndoToast_(undoToastContext);
   }

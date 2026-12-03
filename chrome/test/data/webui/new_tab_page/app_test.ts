@@ -3914,23 +3914,6 @@ suite('NewTabPageAppTest', () => {
                   });
                 })));
 
-    // Testing Action Chips visibility on changing visibility prefs.
-    [true, false].forEach(
-        (isActionChipsVisible) => test(
-            'Action chips are rendered/hidden on changing visibility to ' +
-                isActionChipsVisible,
-            async () => {
-              // Act.
-              callbackRouterRemote.setActionChipsVisibility(
-                  isActionChipsVisible);
-              await callbackRouterRemote.$.flushForTesting();
-              await microtasksFinished();
-
-              // Assert.
-              const chips = $$(app, 'ntp-action-chips');
-              assertEquals(!!chips, isActionChipsVisible);
-            }));
-
     test(
         'action chip click opens composebox and passes fuseboxAction',
         async () => {

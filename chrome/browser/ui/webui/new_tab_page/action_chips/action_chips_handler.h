@@ -18,7 +18,6 @@
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/tab_id_generator.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
-#include "components/prefs/pref_change_registrar.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -63,7 +62,6 @@ class ActionChipsHandler : public action_chips::mojom::ActionChipsHandler
   // action_chips::mojom::ActionChipsHandler:
   void StartActionChipsRetrieval() override;
   void ActivateMetricsFunnel(const std::string& funnel_name) override;
-  void SetActionChipsVisibility(bool is_visible) override;
   void NavigateToAim(const std::string& query_text,
                      uint8_t mouse_button,
                      searchbox::mojom::ActionModifiersPtr modifiers) override;
@@ -86,8 +84,6 @@ class ActionChipsHandler : public action_chips::mojom::ActionChipsHandler
       base::TimeTicks start_time,
       std::vector<action_chips::mojom::ActionChipPtr> chips);
 
-  void OnVisibilityChanged();
-
 #if !BUILDFLAG(IS_ANDROID)
   bool UpdateTabStripModelObservation();
   void OnBrowserWindowInterfaceChanged();
@@ -99,7 +95,6 @@ class ActionChipsHandler : public action_chips::mojom::ActionChipsHandler
   raw_ptr<content::WebContents> web_contents_;
   std::unique_ptr<ActionChipsGenerator> action_chips_generator_;
   GetSessionHandleCallback get_session_handle_callback_;
-  PrefChangeRegistrar pref_change_registrar_;
 
 #if !BUILDFLAG(IS_ANDROID)
   base::CallbackListSubscription browser_window_interface_subscription_;

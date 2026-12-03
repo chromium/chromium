@@ -21,7 +21,6 @@
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips_generator.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips_metrics.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/tab_id_generator.h"
-#include "chrome/common/pref_names.h"
 #include "components/contextual_search/contextual_search_metrics_recorder.h"
 #include "components/contextual_search/contextual_search_service.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
@@ -146,11 +145,6 @@ ActionChipsHandler::ActionChipsHandler(
               weak_factory_.GetWeakPtr()));
   UpdateTabStripModelObservation();
 #endif  // !BUILDFLAG(IS_ANDROID)
-  pref_change_registrar_.Init(profile_->GetPrefs());
-  pref_change_registrar_.Add(
-      prefs::kNtpToolChipsVisible,
-      base::BindRepeating(&ActionChipsHandler::OnVisibilityChanged,
-                          weak_factory_.GetWeakPtr()));
 }
 
 ActionChipsHandler::~ActionChipsHandler() = default;
@@ -200,11 +194,6 @@ void ActionChipsHandler::ActivateMetricsFunnel(const std::string& funnel_name) {
     metrics_recorder->ActivateMetricsFunnel(funnel_name);
   }
 }
-
-void ActionChipsHandler::SetActionChipsVisibility(bool is_visible) {
-  profile_->GetPrefs()->SetBoolean(prefs::kNtpToolChipsVisible, is_visible);
-}
-
 
 void ActionChipsHandler::SendActionChipsToUi(base::TimeTicks start_time,
                                              std::vector<ActionChipPtr> chips) {
@@ -259,13 +248,6 @@ void ActionChipsHandler::OnBrowserWindowInterfaceChanged() {
   RetrieveActionChips(/*should_throttle=*/false);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
-
-void ActionChipsHandler::OnVisibilityChanged() {
-  if (profile_->GetPrefs()->GetBoolean(prefs::kNtpToolChipsVisible)) {
-    last_processed_url_.reset();
-    StartActionChipsRetrieval();
-  }
-}
 
 void ActionChipsHandler::NavigateToAim(
     const std::string& query_text,

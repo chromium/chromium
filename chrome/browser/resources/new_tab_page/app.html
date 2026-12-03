@@ -117,8 +117,7 @@ import {SubmitButtonIconType} from 'chrome://resources/cr_components/composebox/
         <ntp-action-chips
             ?show-background="${this.showActionChipsBackground_()}"
             @action-chip-click="${this.onActionChipClick_}"
-            @action-chips-retrieval-state-changed="${this.onActionChipsRetrievalStateChanged_}"
-            @action-chips-disabled="${this.onActionChipsDisabled_}">
+            @action-chips-retrieval-state-changed="${this.onActionChipsRetrievalStateChanged_}">
         </ntp-action-chips>
       ` : ''}
       ${this.lazyRender_ ? html`

@@ -204,8 +204,6 @@ interface PageHandler {
   SetModulesDisabled(array<string> module_ids,
                      bool disabled,
                      bool is_user_action);
-  // Updates the visibility of the action chips in the NTP on any pref changes.
-  UpdateActionChipsVisibility();
   // Triggers a call to |FooterVisibilityUpdated|.
   UpdateFooterVisibility();
   // Increments count of times the compose button was shown.
@@ -258,8 +256,6 @@ interface Page {
   // Allows modules to load on NTP when the UI has postponed module loading for
   // some reason.
   SetModulesLoadable();
-  // Sets the action chips visibility.
-  SetActionChipsVisibility(bool visible);
   // Shows a toast with information about Chrome Webstore themes.
   ShowWebstoreToast();
   // Sets wallpaper search button's visibility to |visible|.

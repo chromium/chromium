@@ -34,7 +34,6 @@
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips_mojo_test_utils.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/fake_tab_id_generator.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/tab_id_generator.h"
-#include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/contextual_search/pref_names.h"
 #include "components/omnibox/browser/fusebox_action.mojom.h"
@@ -316,8 +315,6 @@ class ActionChipsHandlerTest : public testing::Test {
     mock_aim_service_ =
         static_cast<testing::NiceMock<MockAimEligibilityService>*>(
             AimEligibilityServiceFactory::GetForProfile(profile_.get()));
-
-    profile_->GetPrefs()->SetBoolean(prefs::kNtpToolChipsVisible, true);
 
     tab_strip_model_fixture_ =
         std::make_unique<TabStripModelFixture>(profile_.get());
@@ -761,20 +758,6 @@ TEST_F(ActionChipsHandlerTest, ContextSharingDisabled) {
   EXPECT_THAT(actual_chips, ElementsAreArray(matchers));
 }
 
-TEST_F(ActionChipsHandlerTest, ActionChipVisbilityChanged) {
-  // Set visibility to false, and this causes no call to OnActionChipsChanged.
-  EXPECT_CALL(page_, OnActionChipsChanged(_)).Times(0);
-  profile_->GetPrefs()->SetBoolean(prefs::kNtpToolChipsVisible, false);
-  page_.FlushForTesting();
-  testing::Mock::VerifyAndClearExpectations(&page_);
-
-  // Ensure `OnActionChipsChanged` is called when visibility changes to true.
-  EXPECT_CALL(page_, OnActionChipsChanged(_)).Times(1);
-  profile_->GetPrefs()->SetBoolean(prefs::kNtpToolChipsVisible, true);
-  page_.FlushForTesting();
-  testing::Mock::VerifyAndClearExpectations(&page_);
-}
-
 TEST_F(ActionChipsHandlerTest, DoesNotRetrieveOrRecordMetricsWhenIneligible) {
   base::OnceCallback<void(std::vector<ActionChipPtr>)> in_flight_callback;
   EXPECT_CALL(*mock_action_chips_generator_, GenerateActionChips(_, _))
@@ -838,14 +821,6 @@ TEST_F(ActionChipsHandlerTest,
   handler().StartActionChipsRetrieval();
   page_.FlushForTesting();
   testing::Mock::VerifyAndClearExpectations(&page_);
-}
-
-TEST_F(ActionChipsHandlerTest, SetActionChipsVisibility) {
-  EXPECT_TRUE(profile_->GetPrefs()->GetBoolean(prefs::kNtpToolChipsVisible));
-  handler().SetActionChipsVisibility(false);
-  EXPECT_FALSE(profile_->GetPrefs()->GetBoolean(prefs::kNtpToolChipsVisible));
-  handler().SetActionChipsVisibility(true);
-  EXPECT_TRUE(profile_->GetPrefs()->GetBoolean(prefs::kNtpToolChipsVisible));
 }
 
 TEST_F(ActionChipsHandlerTest, NullBrowserWindowInterface) {
