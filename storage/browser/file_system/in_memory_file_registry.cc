@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory_coordinator/memory_limit.h"
@@ -17,6 +18,7 @@
 #include "base/no_destructor.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_util.h"
+#include "storage/browser/file_system/file_system_features.h"
 #include "storage/common/file_system/file_system_types.h"
 
 namespace storage {
@@ -234,6 +236,10 @@ scoped_refptr<InMemoryFileRegistry::File> InMemoryFileRegistry::Find(
 }
 
 void InMemoryFileRegistry::OnUpdateMemoryLimit() {
+  if (base::FeatureList::IsEnabled(
+          features::kInMemoryFileRegistryIgnoreMemoryCoordinator)) {
+    return;
+  }
   // Only new files are held to the updated limit here. Files already held
   // beyond it are evicted by OnReleaseMemory().
   base::AutoLock locker(lock_);
@@ -241,6 +247,10 @@ void InMemoryFileRegistry::OnUpdateMemoryLimit() {
 }
 
 void InMemoryFileRegistry::OnReleaseMemory() {
+  if (base::FeatureList::IsEnabled(
+          features::kInMemoryFileRegistryIgnoreMemoryCoordinator)) {
+    return;
+  }
   base::AutoLock locker(lock_);
   if (total_bytes_ <= max_total_bytes_) {
     return;

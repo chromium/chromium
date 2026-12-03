@@ -18,8 +18,10 @@
 #include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "storage/browser/file_system/file_system_features.h"
 #include "storage/browser/file_system/isolated_context.h"
 #include "storage/common/file_system/file_system_mount_option.h"
 #include "storage/common/file_system/file_system_types.h"
@@ -347,6 +349,10 @@ TEST_F(InMemoryFileRegistryTest, UnregisteringFreesMemory) {
 }
 
 TEST_F(InMemoryFileRegistryTest, LowerMemoryLimitRejectsNewFiles) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kInMemoryFileRegistryIgnoreMemoryCoordinator);
+
   InMemoryFileRegistry::ScopedFile file = registry()->Register(
       "1", std::string(kMaxTotalBytes / 2, 'a'), TestTime());
   ASSERT_TRUE(file.is_valid());
@@ -363,6 +369,10 @@ TEST_F(InMemoryFileRegistryTest, LowerMemoryLimitRejectsNewFiles) {
 }
 
 TEST_F(InMemoryFileRegistryTest, ReleaseMemoryEvictsOldestFiles) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kInMemoryFileRegistryIgnoreMemoryCoordinator);
+
   constexpr size_t kSize = kMaxTotalBytes * 3 / 10;
   InMemoryFileRegistry::ScopedFile oldest =
       registry()->Register("oldest", std::string(kSize, 'a'), TestTime());
@@ -416,6 +426,10 @@ TEST_F(InMemoryFileRegistryTest, ReleaseMemoryKeepsFilesWithinLimit) {
 }
 
 TEST_F(InMemoryFileRegistryTest, DestroyingEvictedScopedFileUnregisters) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kInMemoryFileRegistryIgnoreMemoryCoordinator);
+
   std::string filesystem_id;
   {
     InMemoryFileRegistry::ScopedFile file =
@@ -432,6 +446,21 @@ TEST_F(InMemoryFileRegistryTest, DestroyingEvictedScopedFileUnregisters) {
   histogram_tester.ExpectUniqueSample(kFindResultHistogram,
                                       FindResult::kNotFound, 1);
   EXPECT_FALSE(IsRegisteredWithIsolatedContext(filesystem_id));
+}
+
+TEST_F(InMemoryFileRegistryTest,
+       IgnoreMemoryCoordinatorNoOpsOnMemoryLimitAndRelease) {
+  InMemoryFileRegistry::ScopedFile file = registry()->Register(
+      "1", std::string(kMaxTotalBytes / 2, 'a'), TestTime());
+  ASSERT_TRUE(file.is_valid());
+
+  SetMemoryLimit(base::MemoryLimit::CriticalPressureThreshold());
+  ReleaseMemory();
+
+  // Existing files are not evicted and new files within the default limit are
+  // still accepted.
+  EXPECT_TRUE(registry()->Find(file.filesystem_id()));
+  EXPECT_TRUE(registry()->Register("2", "b", TestTime()).is_valid());
 }
 
 using InMemoryFileRegistryDeathTest = InMemoryFileRegistryTest;
