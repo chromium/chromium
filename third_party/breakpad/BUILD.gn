@@ -166,14 +166,6 @@ config("client_config") {
   }
 }
 
-config("handler_config") {
-  include_dirs = [ "breakpad/src" ]
-}
-
-config("sender_config") {
-  include_dirs = [ "breakpad/src" ]
-}
-
 config("breakpad_unittest_config") {
   # One of the breakpad unit tests test that we can detect the proper build-id.
   # We must override the build-id for this one target.
@@ -1300,57 +1292,5 @@ if (is_ios) {
       # See https://crbug.com/google-breakpad/675.
       cflags = [ "-Wno-deprecated-declarations" ]
     }
-  }
-}
-
-if (is_win) {
-  group("client") {
-    public_configs = [ ":client_config" ]
-  }
-
-  config("breakpad_handler_warnings") {
-    if (is_clang) {
-      # See https://crbug.com/google-breakpad/658.
-      cflags = [ "-Wno-reorder" ]
-    }
-  }
-
-  static_library("breakpad_handler") {
-    configs += [ ":handler_config" ]
-    if (is_win) {
-      public_configs = [ ":handler_config" ]
-    }
-
-    defines = [ "BREAKPAD_NO_TERMINATE_THREAD" ]
-
-    sources = [
-      "breakpad/src/client/windows/crash_generation/client_info.cc",
-      "breakpad/src/client/windows/crash_generation/client_info.h",
-      "breakpad/src/client/windows/crash_generation/crash_generation_client.cc",
-      "breakpad/src/client/windows/crash_generation/crash_generation_client.h",
-      "breakpad/src/client/windows/crash_generation/crash_generation_server.cc",
-      "breakpad/src/client/windows/crash_generation/crash_generation_server.h",
-      "breakpad/src/client/windows/crash_generation/minidump_generator.cc",
-      "breakpad/src/client/windows/crash_generation/minidump_generator.h",
-      "breakpad/src/client/windows/handler/exception_handler.cc",
-      "breakpad/src/client/windows/handler/exception_handler.h",
-      "breakpad/src/common/windows/guid_string.cc",
-      "breakpad/src/common/windows/guid_string.h",
-      "breakpad/src/common/windows/string_utils-inl.h",
-      "breakpad/src/google_breakpad/common/minidump_format.h",
-    ]
-    configs += [ ":breakpad_handler_warnings" ]
-  }
-
-  source_set("breakpad_sender") {
-    sources = [
-      "breakpad/src/client/windows/sender/crash_report_sender.cc",
-      "breakpad/src/client/windows/sender/crash_report_sender.h",
-      "breakpad/src/common/windows/http_upload.cc",
-      "breakpad/src/common/windows/http_upload.h",
-      "breakpad/src/common/windows/string_utils-inl.h",
-    ]
-    configs += [ ":sender_config" ]
-    public_configs = [ ":sender_config" ]
   }
 }

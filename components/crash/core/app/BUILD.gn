@@ -391,7 +391,6 @@ source_set("unit_tests") {
     deps += [
       ":run_as_crashpad_handler",
       "//components/crash/win:unit_tests",
-      "//third_party/breakpad:client",
       "//third_party/crashpad/crashpad/client",
       "//third_party/crashpad/crashpad/snapshot",
       "//third_party/crashpad/crashpad/util",
