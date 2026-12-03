@@ -11,7 +11,7 @@
 import("//buildtools/deps_revisions.gni")
 
 assert(
-    libcxx_revision == "be22c1a02b6dc6c2e5a3f1dcd0fa9518e756441d",
+    libcxx_revision == "6d56522d4a1e3291f881ded4f5c521dc3c57a3b1",
     "libcxx_headers.gni and third_party/libc++ are out of sync.$0x0A$0x0AIf you were messing around with the libc++ repository, run:$0x0A`buildtools/third_party/libc++/generate_libcxx_headers.py`$0x0A$0x0AIf the script doesn't resolve the error, file a bug to msta@ with reproduction details.$0x0A")
 
 libcxx_headers = [
@@ -673,11 +673,13 @@ libcxx_headers = [
   "//third_party/libc++/src/include/__mutex/tag_types.h",
   "//third_party/libc++/src/include/__mutex/unique_lock.h",
   "//third_party/libc++/src/include/__new/align_val_t.h",
+  "//third_party/libc++/src/include/__new/allocation_result.h",
   "//third_party/libc++/src/include/__new/destroying_delete_t.h",
   "//third_party/libc++/src/include/__new/exceptions.h",
   "//third_party/libc++/src/include/__new/global_new_delete.h",
   "//third_party/libc++/src/include/__new/interference_size.h",
   "//third_party/libc++/src/include/__new/launder.h",
+  "//third_party/libc++/src/include/__new/new_at_least.h",
   "//third_party/libc++/src/include/__new/new_handler.h",
   "//third_party/libc++/src/include/__new/nothrow_t.h",
   "//third_party/libc++/src/include/__new/placement_new_delete.h",
