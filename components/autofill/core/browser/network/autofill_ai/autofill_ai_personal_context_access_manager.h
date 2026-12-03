@@ -88,9 +88,6 @@ class AutofillAiPersonalContextAccessManager : public KeyedService {
   // Returns true if all entities of the given `type_name` have been prefetched
   // and the validity of the result has not expired.
   virtual bool IsTypePrefetched(EntityType type) const = 0;
-
-  // Returns true if a presence signal for `type` is currently available.
-  virtual bool ServerHasSpiiPresenceSignal(EntityType type) const = 0;
 };
 
 }  // namespace autofill

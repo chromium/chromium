@@ -35,10 +35,6 @@ class MockAutofillAiPersonalContextAccessManager
               GetPrefetchStatusByEntityType,
               (EntityType type),
               (const, override));
-  MOCK_METHOD(bool,
-              ServerHasSpiiPresenceSignal,
-              (EntityType type),
-              (const, override));
 };
 
 }  // namespace autofill

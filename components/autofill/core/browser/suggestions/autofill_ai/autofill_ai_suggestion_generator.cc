@@ -55,7 +55,6 @@
 #include "components/autofill/core/browser/form_processing/autofill_ai/determine_attribute_types.h"
 #include "components/autofill/core/browser/form_structure.h"
 #include "components/autofill/core/browser/integrators/autofill_ai/autofill_ai_labels.h"
-#include "components/autofill/core/browser/network/autofill_ai/autofill_ai_personal_context_access_manager.h"
 #include "components/autofill/core/browser/permissions/autofill_ai/autofill_ai_permission_util.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
@@ -143,11 +142,6 @@ class AttributeTypeAssignment {
       return *fields;
     }
     return {};
-  }
-
-  const base::flat_map<EntityType, std::vector<AutofillFieldWithAttributeType>>&
-  map() const LIFETIME_BOUND {
-    return map_;
   }
 
  private:
@@ -954,13 +948,6 @@ std::vector<const EntityInstance*> GetEntitiesForSuggestion(
       client.GetAppLocale());
 }
 
-std::vector<Suggestion> CreateFetchingAmbientSuggestions() {
-  Suggestion suggestion(
-      l10n_util::GetStringUTF16(IDS_AUTOFILL_AI_FETCHING_AMBIENT_DATA),
-      SuggestionType::kFetchingAmbientData);
-  return PrepareLoadingStateSuggestions({suggestion}, suggestion);
-}
-
 // The Personal Context Notice suggestion is only supported on Desktop.
 constexpr bool IsPersonalContextNoticeSuggestionSupported() {
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
@@ -1311,11 +1298,6 @@ std::vector<Suggestion> CreateAutofillAiFillingSuggestions(
     base::span<const EntityInstance> all_entities,
     const AttributeTypeAssignment& assignment,
     AutofillClient& client) {
-  const DenseSet<EntityType> entity_types_being_fetched =
-      GetEntityTypesBeingFetched(assignment.map(), trigger_field, client);
-  const bool should_show_fetching_suggestions =
-      !entity_types_being_fetched.empty();
-
   const bool should_show_private_inference_notice =
       ShouldShowPrivateInferenceNotice(trigger_field, assignment,
                                        client.GetPrefs());
@@ -1337,8 +1319,7 @@ std::vector<Suggestion> CreateAutofillAiFillingSuggestions(
                                   entities_to_suggest, all_entities, assignment,
                                   client, ui_sections);
 
-  if (suggestions.empty() && !should_show_fetching_suggestions &&
-      !should_show_private_inference_notice) {
+  if (suggestions.empty() && !should_show_private_inference_notice) {
     return {};
   }
 
@@ -1349,13 +1330,6 @@ std::vector<Suggestion> CreateAutofillAiFillingSuggestions(
         client.GetPersonalContextFirstRunService();
     should_show_personal_context_notice =
         service && service->ShouldShowPersonalContextAmbientAutofillNotice();
-  }
-
-  if (should_show_fetching_suggestions) {
-    base::Extend(suggestions, CreateFetchingAmbientSuggestions());
-    for (EntityType entity_type : entity_types_being_fetched) {
-      ui_sections.insert(GetAutofillAiUiSection(entity_type));
-    }
   }
 
   if (should_show_private_inference_notice &&

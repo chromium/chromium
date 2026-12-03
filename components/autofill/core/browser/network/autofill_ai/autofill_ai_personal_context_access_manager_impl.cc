@@ -624,12 +624,6 @@ AutofillAiPersonalContextAccessManagerImpl::GetPrefetchStatusByEntityType(
   return RequestStatus::kNotStarted;
 }
 
-bool AutofillAiPersonalContextAccessManagerImpl::ServerHasSpiiPresenceSignal(
-    EntityType type) const {
-  // TODO(crbug.com/548257908): Remove.
-  return false;
-}
-
 void AutofillAiPersonalContextAccessManagerImpl::ResetStateForType(
     EntityType type) {
   // Clear existing proto entities of this type.

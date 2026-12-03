@@ -195,35 +195,6 @@ std::optional<SelectOption> GetOptionForSelect(
 
 }  // namespace
 
-DenseSet<EntityType> GetEntityTypesBeingFetched(
-    const base::flat_map<EntityType,
-                         std::vector<AutofillFieldWithAttributeType>>&
-        entity_to_fields_and_types,
-    const AutofillField& field,
-    const AutofillClient& client) {
-  const AutofillAiPersonalContextAccessManager* access_manager =
-      client.GetAutofillAiPersonalContextAccessManager();
-  if (!access_manager || field.Type().GetAutofillAiTypes().empty()) {
-    return {};
-  }
-  DenseSet<EntityType> types;
-  using RequestStatus = AutofillAiPersonalContextAccessManager::RequestStatus;
-
-  for (const auto& [entity_type, fields_and_types] :
-       entity_to_fields_and_types) {
-    if (access_manager->ServerHasSpiiPresenceSignal(entity_type) &&
-        access_manager->GetPrefetchStatusByEntityType(entity_type) ==
-            RequestStatus::kPending &&
-        std::ranges::contains(fields_and_types, field.global_id(),
-                              [](const AutofillFieldWithAttributeType& f) {
-                                return f.field->global_id();
-                              })) {
-      types.insert(entity_type);
-    }
-  }
-  return types;
-}
-
 std::vector<const EntityInstance*> GetFillableEntityInstances(
     const AutofillClient& client) {
   const EntityDataManager* const edm = client.GetEntityDataManager();
@@ -272,12 +243,6 @@ base::flat_set<FieldGlobalId> GetFieldsFillableByAutofillAi(
             section_to_entity_and_field_and_types, field.section());
     if (!entity_to_fields_and_types) {
       return false;
-    }
-    // Return true if the `field` is of an entity type that is currently being
-    // prefetched.
-    if (!GetEntityTypesBeingFetched(*entity_to_fields_and_types, field, client)
-             .empty()) {
-      return true;
     }
 
     return std::ranges::any_of(entities, [&](const EntityInstance* entity) {

@@ -48,21 +48,17 @@ PersonalContextCacheReadinessOnFirstInteraction GetCacheReadinessState(
       // Prefetch failed.
       return PersonalContextCacheReadinessOnFirstInteraction::kFailed;
     case RequestStatus::kSuccess: {
-      // Prefetch succeeded. We check if the cache contains either sensitive
-      // (SPII) or non-sensitive entity data.
-      const bool has_spii_signal =
-          access_manager.ServerHasSpiiPresenceSignal(entity_type);
+      // Prefetch succeeded. Check if the cache contains entity data.
       const bool has_entity_data =
           entity_data_manager &&
           std::ranges::any_of(entity_data_manager->GetEntityInstances(),
                               [&](const EntityInstance& entity) {
                                 return entity.type() == entity_type;
                               });
-      return (has_spii_signal || has_entity_data)
-                 ? PersonalContextCacheReadinessOnFirstInteraction::
-                       kResolvedWithData
-                 : PersonalContextCacheReadinessOnFirstInteraction::
-                       kResolvedEmpty;
+      return has_entity_data ? PersonalContextCacheReadinessOnFirstInteraction::
+                                   kResolvedWithData
+                             : PersonalContextCacheReadinessOnFirstInteraction::
+                                   kResolvedEmpty;
     }
   }
 

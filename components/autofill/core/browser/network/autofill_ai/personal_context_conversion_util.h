@@ -22,11 +22,6 @@ GURL GetGmailSourceUrl(const personal_context::proto::GmailReference& gmail);
 personal_context::proto::EntityType
 AutofillEntityTypeToPersonalContextEntityType(EntityType type);
 
-// Converts a Personal Context proto SensitivePiiPresence::Type to an Autofill
-// AI EntityType.
-std::optional<EntityType> ToEntityType(
-    personal_context::proto::SensitivePiiPresence::Type presence_type);
-
 // Masks the sensitive SPII fields content in `entity`, keeping only a partial
 // suffix of length min(4, ceil(string.length() / 4)).
 void MaskSpiiEntityFields(personal_context::proto::Entity& entity);

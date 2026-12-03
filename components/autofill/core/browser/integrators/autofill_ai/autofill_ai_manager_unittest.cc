@@ -3338,14 +3338,13 @@ TEST_F(AutofillAiManagerTest,
   FormStructure form_structure = FormStructure(form);
   AddPredictionsToFormStructure(form_structure, {{PASSPORT_NUMBER}});
 
+  AddOrUpdateEntityInstance(GetPassportEntityInstance());
+
   base::HistogramTester histogram_tester;
   EXPECT_CALL(pcontext_manager(), GetPrefetchStatusByEntityType(
                                       EntityType(EntityTypeName::kPassport)))
       .WillRepeatedly(Return(
           AutofillAiPersonalContextAccessManager::RequestStatus::kSuccess));
-  EXPECT_CALL(pcontext_manager(), ServerHasSpiiPresenceSignal(
-                                      EntityType(EntityTypeName::kPassport)))
-      .WillRepeatedly(Return(true));
 
   ukm::SourceId ukm_source_id =
       ukm::ConvertToSourceId(1, ukm::SourceIdType::NAVIGATION_ID);
@@ -3488,7 +3487,6 @@ TEST_F(AutofillAiManagerTest,
 
 struct PersonalContextCacheReadinessTestCase {
   AutofillAiPersonalContextAccessManager::RequestStatus prefetch_status;
-  bool server_has_spii_data;
   bool has_entity_data;
   PersonalContextCacheReadinessOnFirstInteraction expected_readiness;
 };
@@ -3520,9 +3518,6 @@ TEST_P(AutofillAiManagerCacheReadinessTest,
   EXPECT_CALL(pcontext_manager(), GetPrefetchStatusByEntityType(
                                       EntityType(EntityTypeName::kPassport)))
       .WillRepeatedly(Return(test_case.prefetch_status));
-  EXPECT_CALL(pcontext_manager(), ServerHasSpiiPresenceSignal(
-                                      EntityType(EntityTypeName::kPassport)))
-      .WillRepeatedly(Return(test_case.server_has_spii_data));
 
   if (test_case.has_entity_data) {
     AddOrUpdateEntityInstance(GetPassportEntityInstance());
@@ -3558,27 +3553,22 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Values(
         PersonalContextCacheReadinessTestCase{
             AutofillAiPersonalContextAccessManager::RequestStatus::kNotStarted,
-            false, false,
+            false,
             PersonalContextCacheReadinessOnFirstInteraction::kNotStarted},
         PersonalContextCacheReadinessTestCase{
             AutofillAiPersonalContextAccessManager::RequestStatus::kPending,
-            false, false,
+            false,
             PersonalContextCacheReadinessOnFirstInteraction::kPendingInFlight},
         PersonalContextCacheReadinessTestCase{
             AutofillAiPersonalContextAccessManager::RequestStatus::kFailure,
-            false, false,
-            PersonalContextCacheReadinessOnFirstInteraction::kFailed},
+            false, PersonalContextCacheReadinessOnFirstInteraction::kFailed},
         PersonalContextCacheReadinessTestCase{
             AutofillAiPersonalContextAccessManager::RequestStatus::kSuccess,
-            false, false,
+            false,
             PersonalContextCacheReadinessOnFirstInteraction::kResolvedEmpty},
         PersonalContextCacheReadinessTestCase{
             AutofillAiPersonalContextAccessManager::RequestStatus::kSuccess,
-            true, false,
-            PersonalContextCacheReadinessOnFirstInteraction::kResolvedWithData},
-        PersonalContextCacheReadinessTestCase{
-            AutofillAiPersonalContextAccessManager::RequestStatus::kSuccess,
-            false, true,
+            true,
             PersonalContextCacheReadinessOnFirstInteraction::
                 kResolvedWithData}));
 
