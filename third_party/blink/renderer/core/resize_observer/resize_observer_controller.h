@@ -54,6 +54,8 @@ class CORE_EXPORT ResizeObserverController final
     loop_limit_error_dispatched = is_dispatched;
   }
 
+  bool IsGatheringObservations() const { return gathering_observations_; }
+
   void Trace(Visitor*) const override;
 
   // For testing only.
@@ -69,6 +71,8 @@ class CORE_EXPORT ResizeObserverController final
   // Used to prevent loop limit errors from being dispatched twice for the
   // same lifecycle update
   bool loop_limit_error_dispatched = false;
+  // True while we are gathering active observations; used to detect reentry.
+  bool gathering_observations_ = false;
 };
 
 }  // namespace blink
