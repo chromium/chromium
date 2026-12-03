@@ -5,10 +5,12 @@
 #import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_recorder.h"
 
 #import "base/test/metrics/histogram_tester.h"
+#import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
 #import "base/time/time.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
 #import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 
@@ -37,11 +39,19 @@ TEST_F(AssistantAIMMetricsRecorderTest, ImmediateUnengagedDismissal) {
 
   task_environment_.FastForwardBy(base::Seconds(1));
   [recorder_ recordClosedSnackbarResolvedWithUndo:NO];
-  [recorder_ recordSessionEnded];
+  [recorder_
+      recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                kCloseButton
+                                     detent:AssistantContainerDetent::kMedium];
 
   histogram_tester_.ExpectUniqueSample(
       kAssistantAimStateTransitionHistogram,
       AssistantAimStateTransition::kDismissedCloseButton, 1);
+  histogram_tester_.ExpectUniqueSample(
+      kAssistantAimDismissalReasonHistogram,
+      AssistantAimDismissalReason::kCloseButton, 1);
+  histogram_tester_.ExpectUniqueSample(kAssistantAimDetentAtDismissalHistogram,
+                                       AssistantAimDetent::kMedium, 1);
   histogram_tester_.ExpectUniqueSample(
       kAssistantAimSessionHadEngagementHistogram, false, 1);
   histogram_tester_.ExpectUniqueSample(kAssistantAimImmediateDismissalHistogram,
@@ -66,7 +76,10 @@ TEST_F(AssistantAIMMetricsRecorderTest, VisibilityPausesActiveTimeSpent) {
   [recorder_ recordVisibilityChanged:YES];
   task_environment_.FastForwardBy(base::Seconds(3));
 
-  [recorder_ recordSessionEnded];
+  [recorder_
+      recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                kUnknown
+                                     detent:AssistantContainerDetent::kMedium];
 
   histogram_tester_.ExpectUniqueTimeSample(kAssistantAimTimeSpentHistogram,
                                            base::Seconds(5), 1);
@@ -83,7 +96,10 @@ TEST_F(AssistantAIMMetricsRecorderTest,
 
   [recorder_ recordDetentChanged:AssistantContainerDetent::kLarge];
   task_environment_.FastForwardBy(base::Seconds(4));
-  [recorder_ recordSessionEnded];
+  [recorder_
+      recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                kUnknown
+                                     detent:AssistantContainerDetent::kLarge];
 
   histogram_tester_.ExpectBucketCount(kAssistantAimStateTransitionHistogram,
                                       AssistantAimStateTransition::kLargeSheet,
@@ -91,6 +107,8 @@ TEST_F(AssistantAIMMetricsRecorderTest,
   histogram_tester_.ExpectBucketCount(
       kAssistantAimStateTransitionHistogram,
       AssistantAimStateTransition::kDismissedOther, 1);
+  histogram_tester_.ExpectUniqueSample(kAssistantAimDetentAtDismissalHistogram,
+                                       AssistantAimDetent::kLarge, 1);
   histogram_tester_.ExpectUniqueSample(
       kAssistantAimSessionHadEngagementHistogram, true, 1);
   histogram_tester_.ExpectUniqueTimeSample(
@@ -123,7 +141,10 @@ TEST_F(AssistantAIMMetricsRecorderTest,
                                                     kAskAboutCurrentPage];
 
   [recorder_ recordHeaderAction:AssistantAimHeaderAction::kCloseButtonTapped];
-  [recorder_ recordSessionEnded];
+  [recorder_
+      recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                kUnknown
+                                     detent:AssistantContainerDetent::kMedium];
 
   histogram_tester_.ExpectUniqueSample(
       kAssistantAimHeaderActionHistogram,
@@ -138,7 +159,10 @@ TEST_F(AssistantAIMMetricsRecorderTest,
   [recorder_ recordHeaderAction:AssistantAimHeaderAction::kMyActivityTapped];
   [recorder_ recordHeaderAction:AssistantAimHeaderAction::kHelpTapped];
   [recorder_ recordHeaderAction:AssistantAimHeaderAction::kNewThreadTapped];
-  [recorder_ recordSessionEnded];
+  [recorder_
+      recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                kUnknown
+                                     detent:AssistantContainerDetent::kMedium];
 
   histogram_tester_.ExpectBucketCount(
       kAssistantAimHeaderActionHistogram,
@@ -166,7 +190,10 @@ TEST_F(AssistantAIMMetricsRecorderTest, LinkClickedAndReturnFromMinimized) {
   [recorder_ recordDetentChanged:AssistantContainerDetent::kMinimized];
   [recorder_ recordDetentChanged:AssistantContainerDetent::kMedium];
   [recorder_ recordLinkClicked];
-  [recorder_ recordSessionEnded];
+  [recorder_
+      recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                kUnknown
+                                     detent:AssistantContainerDetent::kMedium];
 
   histogram_tester_.ExpectUniqueSample(kAssistantAimLinkClickedHistogram, true,
                                        2);
@@ -186,7 +213,10 @@ TEST_F(AssistantAIMMetricsRecorderTest, LinkClickedAndReturnFromMinimized) {
   [recorder_ recordSessionStartedWithEntrypoint:AssistantAimEntrypoint::
                                                     kAskAboutCurrentPage];
   [recorder_ recordDetentChanged:AssistantContainerDetent::kLarge];
-  [recorder_ recordSessionEnded];
+  [recorder_
+      recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                kUnknown
+                                     detent:AssistantContainerDetent::kLarge];
 
   histogram_tester_.ExpectBucketCount(
       kAssistantAimLinksClickedPerSessionHistogram, 0, 1);
@@ -204,10 +234,45 @@ TEST_F(AssistantAIMMetricsRecorderTest, LinkClickedWithoutReturn) {
 
   [recorder_ recordLinkClicked];
   [recorder_ recordDetentChanged:AssistantContainerDetent::kMinimized];
-  [recorder_ recordSessionEnded];
+  [recorder_ recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                       kUnknown
+                                            detent:AssistantContainerDetent::
+                                                       kMinimized];
 
   histogram_tester_.ExpectUniqueSample(
       kAssistantAimReturnedAfterLinkClickHistogram, false, 1);
+  histogram_tester_.ExpectUniqueSample(
+      kAssistantAimLinksClickedPerSessionHistogram, 1, 1);
+  histogram_tester_.ExpectUniqueSample(
+      kAssistantAimSessionHadLinkClickHistogram, true, 1);
+  histogram_tester_.ExpectUniqueSample(kAssistantAimDetentAtDismissalHistogram,
+                                       AssistantAimDetent::kMinimized, 1);
+}
+
+// Tests that ending the session due to `kSheetLinkClick` (ephemeral mode)
+// records `DismissalReason::kSheetLinkClick` and does not log
+// `ReturnedAfterLinkClick`.
+TEST_F(AssistantAIMMetricsRecorderTest,
+       LinkClickedEphemeralDismissalSkipsReturnedAfterLinkClick) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {kAimCobrowse, kAssistantContainer, kEphemeralBottomSheet}, {});
+  [recorder_ recordSessionStartedWithEntrypoint:AssistantAimEntrypoint::
+                                                    kAskAboutCurrentPage];
+
+  [recorder_ recordLinkClicked];
+  [recorder_
+      recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                kSheetLinkClick
+                                     detent:AssistantContainerDetent::kMedium];
+
+  histogram_tester_.ExpectUniqueSample(
+      kAssistantAimDismissalReasonHistogram,
+      AssistantAimDismissalReason::kSheetLinkClick, 1);
+  histogram_tester_.ExpectUniqueSample(kAssistantAimDetentAtDismissalHistogram,
+                                       AssistantAimDetent::kMedium, 1);
+  histogram_tester_.ExpectTotalCount(
+      kAssistantAimReturnedAfterLinkClickHistogram, 0);
   histogram_tester_.ExpectUniqueSample(
       kAssistantAimLinksClickedPerSessionHistogram, 1, 1);
   histogram_tester_.ExpectUniqueSample(
@@ -224,7 +289,10 @@ TEST_F(AssistantAIMMetricsRecorderTest, FollowupSubmissionsPerSession) {
   [recorder_ recordFollowupSubmittedWithAttachmentCount:2];
   [recorder_ recordFollowupSubmittedWithAttachmentCount:0];
   [recorder_ recordFollowupSubmittedWithAttachmentCount:1];
-  [recorder_ recordSessionEnded];
+  [recorder_
+      recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                kUnknown
+                                     detent:AssistantContainerDetent::kMedium];
 
   histogram_tester_.ExpectBucketCount(
       kAssistantAimFollowupHadAttachmentHistogram, true, 2);
@@ -244,7 +312,10 @@ TEST_F(AssistantAIMMetricsRecorderTest, FollowupSubmissionsPerSession) {
   [recorder_ recordSessionStartedWithEntrypoint:AssistantAimEntrypoint::
                                                     kAskAboutCurrentPage];
   [recorder_ recordFollowupSubmittedWithAttachmentCount:1];
-  [recorder_ recordSessionEnded];
+  [recorder_
+      recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                kUnknown
+                                     detent:AssistantContainerDetent::kMedium];
 
   histogram_tester_.ExpectBucketCount(kAssistantAimFollowupsPerSessionHistogram,
                                       1, 1);
@@ -263,7 +334,10 @@ TEST_F(AssistantAIMMetricsRecorderTest, AutoAddedTabRemoved) {
                                                     kAskAboutCurrentPage];
 
   [recorder_ recordAutoAddedTabRemoved];
-  [recorder_ recordSessionEnded];
+  [recorder_
+      recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                kUnknown
+                                     detent:AssistantContainerDetent::kMedium];
 
   histogram_tester_.ExpectUniqueSample(
       kAssistantAimAutoAddedTabRemovedHistogram, true, 1);
@@ -272,7 +346,10 @@ TEST_F(AssistantAIMMetricsRecorderTest, AutoAddedTabRemoved) {
   // no auto-added tab is removed during the session.
   [recorder_ recordSessionStartedWithEntrypoint:AssistantAimEntrypoint::
                                                     kAskAboutCurrentPage];
-  [recorder_ recordSessionEnded];
+  [recorder_
+      recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                kUnknown
+                                     detent:AssistantContainerDetent::kMedium];
 
   histogram_tester_.ExpectBucketCount(kAssistantAimAutoAddedTabRemovedHistogram,
                                       true, 1);
@@ -293,7 +370,10 @@ TEST_F(AssistantAIMMetricsRecorderTest, FRENoticeActions) {
       recordFRENoticeAction:AssistantAimFRENoticeAction::kLearnMoreTapped];
   [recorder_ recordFRENoticeAction:AssistantAimFRENoticeAction::kShown];
   [recorder_ recordFRENoticeAction:AssistantAimFRENoticeAction::kAccepted];
-  [recorder_ recordSessionEnded];
+  [recorder_
+      recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                kUnknown
+                                     detent:AssistantContainerDetent::kMedium];
 
   histogram_tester_.ExpectBucketCount(kAssistantAimFRENoticeActionHistogram,
                                       AssistantAimFRENoticeAction::kShown, 2);

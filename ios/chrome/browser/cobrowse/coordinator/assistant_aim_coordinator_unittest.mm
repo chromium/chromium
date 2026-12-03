@@ -229,9 +229,33 @@ TEST_F(AssistantAIMCoordinatorTest, MetricsReporting_VisibilityAndDetent) {
   [coordinator_ setVisible:NO];
   [mock_recorder verify];
 
-  OCMExpect([mock_recorder recordSessionEnded]);
+  OCMExpect([mock_recorder
+      recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                kUnknown
+                                     detent:AssistantContainerDetent::kLarge]);
   [coordinator_ stop];
   [mock_recorder verify];
+}
+
+// Tests that `stop` forwards a non-large (`kMedium`) detent to
+// `AssistantAIMMetricsRecorder`.
+TEST_F(AssistantAIMCoordinatorTest, MetricsReporting_StopForwardsMediumDetent) {
+  id mock_recorder = OCMClassMock([AssistantAIMMetricsRecorder class]);
+  [coordinator_ setValue:mock_recorder forKey:@"metricsRecorder"];
+
+  OCMExpect(
+      [mock_recorder recordDetentChanged:AssistantContainerDetent::kMedium]);
+  [static_cast<id<AssistantContainerDelegate>>(coordinator_)
+      assistantContainer:nil
+         didChangeDetent:AssistantContainerDetent::kMedium];
+
+  OCMExpect([mock_recorder
+      recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                kUnknown
+                                     detent:AssistantContainerDetent::kMedium]);
+  [coordinator_ stop];
+  [mock_recorder verify];
+  [mock_recorder stopMocking];
 }
 
 TEST_F(AssistantAIMCoordinatorTest,
@@ -241,6 +265,14 @@ TEST_F(AssistantAIMCoordinatorTest,
   [coordinator_ setValue:mock_view_controller forKey:@"viewController"];
   id mock_recorder = OCMClassMock([AssistantAIMMetricsRecorder class]);
   [coordinator_ setValue:mock_recorder forKey:@"metricsRecorder"];
+
+  // Set a non-default detent so the close dismissal verifies `_currentDetent`
+  // forwarding.
+  OCMExpect(
+      [mock_recorder recordDetentChanged:AssistantContainerDetent::kLarge]);
+  [static_cast<id<AssistantContainerDelegate>>(coordinator_)
+      assistantContainer:nil
+         didChangeDetent:AssistantContainerDetent::kLarge];
 
   // Expect the container dismissal to be triggered.
   // We want to capture the completion block passed to it.
@@ -277,7 +309,10 @@ TEST_F(AssistantAIMCoordinatorTest,
   ASSERT_NE(nil, captured_message.completionHandler);
 
   OCMExpect([mock_recorder recordClosedSnackbarResolvedWithUndo:NO]);
-  OCMExpect([mock_recorder recordSessionEnded]);
+  OCMExpect([mock_recorder
+      recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                kCloseButton
+                                     detent:AssistantContainerDetent::kLarge]);
   captured_message.completionHandler(YES);
   [mock_recorder verify];
 }

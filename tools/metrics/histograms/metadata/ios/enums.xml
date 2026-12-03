@@ -2176,6 +2176,40 @@ chromium-metrics-reviews@google.com.
   <int value="9" label="Incognito text search item"/>
 </enum>
 
+<!-- LINT.IfChange(IOSSicBottomSheetDetent) -->
+
+<enum name="IOSSicBottomSheetDetent">
+  <int value="0" label="Minimized"/>
+  <int value="1" label="Medium"/>
+  <int value="2" label="Large"/>
+</enum>
+
+<!-- LINT.ThenChange(/ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h:AssistantAimDetent) -->
+
+<!-- LINT.IfChange(IOSSicBottomSheetDismissalReason) -->
+
+<enum name="IOSSicBottomSheetDismissalReason">
+  <int value="0" label="Unknown"/>
+  <int value="1" label="Close button"/>
+  <int value="2" label="Webpage navigation"/>
+  <int value="3" label="Webpage reload"/>
+  <int value="4" label="Sheet link click"/>
+  <int value="5" label="Sheet menu link click"/>
+  <int value="6" label="Tab switch"/>
+  <int value="7" label="New tab"/>
+  <int value="8" label="Tab closed"/>
+  <int value="9" label="Tab Grid"/>
+  <int value="10" label="Start Surface timeout"/>
+  <int value="11" label="Eligibility revoked"/>
+  <int value="12" label="New session started"/>
+  <int value="13" label="Container dismissal request"/>
+  <int value="14" label="Gemini session started"/>
+  <int value="15" label="Modal or presented views dismissed"/>
+  <int value="16" label="Scene teardown"/>
+</enum>
+
+<!-- LINT.ThenChange(/ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h:AssistantAimDismissalReason) -->
+
 <!-- LINT.IfChange(IOSSicBottomSheetEntrypoint) -->
 
 <enum name="IOSSicBottomSheetEntrypoint">
@@ -2188,6 +2222,16 @@ chromium-metrics-reviews@google.com.
 </enum>
 
 <!-- LINT.ThenChange(/ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h:AssistantAimEntrypoint) -->
+
+<!-- LINT.IfChange(IOSSicBottomSheetEphemeralPreservedEvent) -->
+
+<enum name="IOSSicBottomSheetEphemeralPreservedEvent">
+  <int value="0" label="Same-document navigation"/>
+  <int value="1" label="Redirect"/>
+  <int value="2" label="App backgrounded"/>
+</enum>
+
+<!-- LINT.ThenChange(/ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h:AssistantAimEphemeralPreservedEvent) -->
 
 <!-- LINT.IfChange(IOSSicBottomSheetFRENoticeAction) -->
 

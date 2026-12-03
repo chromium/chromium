@@ -15,6 +15,7 @@ source_set("metrics") {
     ":metrics_constants",
     "//base",
     "//ios/chrome/browser/assistant/ui:detent",
+    "//ios/chrome/browser/shared/public/features",
   ]
 }
 
@@ -27,6 +28,7 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//ios/chrome/browser/assistant/ui:detent",
+    "//ios/chrome/browser/shared/public/features",
     "//testing/gtest",
   ]
 }

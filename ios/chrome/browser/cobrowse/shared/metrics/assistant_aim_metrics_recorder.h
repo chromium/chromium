@@ -7,6 +7,7 @@
 
 #import <Foundation/Foundation.h>
 
+enum class AssistantAimDismissalReason;
 enum class AssistantAimEntrypoint;
 enum class AssistantAimFRENoticeAction;
 enum class AssistantAimHeaderAction;
@@ -33,8 +34,11 @@ enum class AssistantContainerDetent : NSInteger;
 // Records a header button or overflow menu `action`.
 - (void)recordHeaderAction:(AssistantAimHeaderAction)action;
 
-// Finalizes and flushes all session-level metrics when the session ends.
-- (void)recordSessionEnded;
+// Finalizes and flushes all session-level metrics when the session ends due to
+// `reason` while the sheet is at `detent`.
+- (void)recordSessionEndedWithDismissalReason:
+            (AssistantAimDismissalReason)reason
+                                       detent:(AssistantContainerDetent)detent;
 
 // Records an outbound link click from the Assistant AIM.
 - (void)recordLinkClicked;

@@ -259,7 +259,11 @@ class AssistantAIMUIStateProvider
     return;
   }
   _isStopping = YES;
-  [_metricsRecorder recordSessionEnded];
+  // TODO(crbug.com/578950210): Consume the dismissal reason from
+  // `CobrowseBrowserAgent`.
+  [_metricsRecorder recordSessionEndedWithDismissalReason:
+                        AssistantAimDismissalReason::kUnknown
+                                                   detent:_currentDetent];
   _metricsRecorder = nil;
 
   [self stopTabSharingConsentAlert];
@@ -653,7 +657,9 @@ class AssistantAIMUIStateProvider
 // Handles the close snackbar dismissing without an Undo action.
 - (void)didConfirmCloseAssistant {
   [_metricsRecorder recordClosedSnackbarResolvedWithUndo:NO];
-  [_metricsRecorder recordSessionEnded];
+  [_metricsRecorder recordSessionEndedWithDismissalReason:
+                        AssistantAimDismissalReason::kCloseButton
+                                                   detent:_currentDetent];
   [self closeAssistant];
 }
 

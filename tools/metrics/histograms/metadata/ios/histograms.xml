@@ -8591,6 +8591,40 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="IOS.SicBottomSheet.DetentAtDismissal"
+    enum="IOSSicBottomSheetDetent" expires_after="2027-05-25">
+  <owner>alionadangla@google.com</owner>
+  <owner>lpromero@google.com</owner>
+  <owner>bling-search@google.com</owner>
+  <summary>
+    Records the sheet detent (minimized, medium, or large) at the moment an
+    Assistant AIM bottom sheet session ends. Logged once when the session ends.
+    For Close button dismissals, the recorded detent is the sheet's detent at
+    the time the close button was tapped (before hiding for the undo snackbar).
+  </summary>
+</histogram>
+
+<histogram name="IOS.SicBottomSheet.DismissalReason"
+    enum="IOSSicBottomSheetDismissalReason" expires_after="2027-05-25">
+  <owner>alionadangla@google.com</owner>
+  <owner>lpromero@google.com</owner>
+  <owner>bling-search@google.com</owner>
+  <summary>
+    Records the reason an Assistant AIM bottom sheet session ended. Logged once
+    when the session ends. Buckets 2 through 9 (webpage navigation/reload, sheet
+    and menu link clicks, tab switch/new/closed, and Tab Grid) only occur when
+    the ephemeral bottom sheet (`kEphemeralBottomSheet`) is enabled. Sheet menu
+    link click also covers tapping &quot;Learn more&quot; on the tab-sharing
+    first-run notice. Webpage navigation includes active WebState replacement
+    (e.g., prerender activation), and Tab switch includes non-closing active tab
+    detaches. For Close button, the sample is logged when the undo snackbar
+    expires without Undo. Unknown is a fallback if the coordinator stops without
+    a recorded reason. The two dismissal buckets of
+    IOS.SicBottomSheet.StateTransition provide a coarse version of this
+    histogram.
+  </summary>
+</histogram>
+
 <histogram name="IOS.SicBottomSheet.Entrypoint"
     enum="IOSSicBottomSheetEntrypoint" expires_after="2027-04-04">
   <owner>ameurhosni@google.com</owner>
@@ -8598,6 +8632,22 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records the entrypoint that initiated an Assistant AIM bottom sheet session.
     Logged once when the session starts.
+  </summary>
+</histogram>
+
+<histogram name="IOS.SicBottomSheet.EphemeralPreservedEvent"
+    enum="IOSSicBottomSheetEphemeralPreservedEvent" expires_after="2027-05-25">
+  <owner>alionadangla@google.com</owner>
+  <owner>lpromero@google.com</owner>
+  <owner>bling-search@google.com</owner>
+  <summary>
+    Records events during an active ephemeral Assistant AIM bottom sheet session
+    that intentionally preserve the sheet instead of automatically closing it
+    (same-document navigations, client/server redirect transitions where
+    `ui::PageTransitionIsRedirect` is true, and app backgrounding). Logged at
+    most once per event type per session so the denominator is comparable to
+    IOS.SicBottomSheet.DismissalReason and unaffected by pages issuing repeated
+    `pushState`/`replaceState` calls.
   </summary>
 </histogram>
 
@@ -8685,7 +8735,9 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records whether the user expanded the Assistant AIM bottom sheet back from
     the minimized state after clicking an outbound link that minimized the
-    sheet, or ended the session without returning.
+    sheet, or ended the session without returning. Not recorded when the
+    ephemeral bottom sheet (`kEphemeralBottomSheet`) is enabled, because
+    clicking a link immediately closes the sheet instead of minimizing it.
   </summary>
 </histogram>
 
@@ -8752,6 +8804,38 @@ chromium-metrics-reviews@google.com.
     engagement action. Logged once when an engaged session ends.
   </summary>
 </histogram>
+
+<!-- LINT.IfChange(IOSSicBottomSheetTimeToReopenAfterAutoDismissal) -->
+
+<histogram name="IOS.SicBottomSheet.TimeToReopenAfterAutoDismissal{Trigger}"
+    units="ms" expires_after="2027-05-25">
+  <owner>alionadangla@google.com</owner>
+  <owner>lpromero@google.com</owner>
+  <owner>bling-search@google.com</owner>
+  <summary>
+    Records the elapsed time between an automatic ephemeral dismissal of the
+    Assistant AIM bottom sheet ({Trigger}) and the user reopening a new session,
+    when reopened within 3 minutes. Logged when the new session becomes active.
+    Qualifying automatic dismissals are: Webpage navigation, Webpage reload,
+    Sheet link click, Sheet menu link click, Tab switch, New tab, Tab closed,
+    and Tab Grid (excluding Close button, Start Surface timeout, Eligibility
+    revoked, New session started, Container dismissal request, Gemini session
+    started, Modal or presented views dismissed, Scene teardown, and Unknown).
+  </summary>
+  <token key="Trigger">
+    <variant name="" summary="aggregated across all automatic dismissals"/>
+    <variant name=".Navigation"
+        summary="after a Webpage navigation or Webpage reload dismissal"/>
+    <variant name=".SheetLinkClick"
+        summary="after a Sheet link click or Sheet menu link click dismissal;
+                 ephemeral counterpart to ReturnedAfterLinkClick"/>
+    <variant name=".TabChange"
+        summary="after a Tab switch, New tab, Tab closed, or Tab Grid
+                 dismissal"/>
+  </token>
+</histogram>
+
+<!-- LINT.ThenChange(/ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h:AssistantAimReopenTrigger) -->
 
 <histogram name="IOS.SignInpromo.Fullscreen.PromoEvents"
     enum="IOSSigninFullscreenPromoEvents" expires_after="2027-04-11">

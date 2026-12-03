@@ -11,6 +11,7 @@
 #import "base/timer/elapsed_timer.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
 #import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 
 namespace {
 
@@ -31,6 +32,19 @@ AssistantAimStateTransition AssistantAimStateTransitionFromDetent(
   }
 }
 
+// Maps `AssistantContainerDetent` to `AssistantAimDetent`.
+AssistantAimDetent AssistantAimDetentFromContainerDetent(
+    AssistantContainerDetent detent) {
+  switch (detent) {
+    case AssistantContainerDetent::kMinimized:
+      return AssistantAimDetent::kMinimized;
+    case AssistantContainerDetent::kMedium:
+      return AssistantAimDetent::kMedium;
+    case AssistantContainerDetent::kLarge:
+      return AssistantAimDetent::kLarge;
+  }
+}
+
 }  // namespace
 
 @implementation AssistantAIMMetricsRecorder {
@@ -46,8 +60,6 @@ AssistantAimStateTransition AssistantAimStateTransitionFromDetent(
   std::optional<AssistantContainerDetent> _currentDetent;
   // Whether the user performed at least one qualifying positive engagement.
   BOOL _hasPositiveEngagement;
-  // Whether the session was explicitly closed via the close button.
-  BOOL _closedByButton;
   // Number of outbound links clicked during the active session.
   int _linksClickedCount;
   // Whether the sheet was minimized due to a link click and is awaiting return.
@@ -107,7 +119,6 @@ AssistantAimStateTransition AssistantAimStateTransitionFromDetent(
 
 - (void)recordClosedSnackbarResolvedWithUndo:(BOOL)didUndo {
   base::UmaHistogramBoolean(kAssistantAimCloseUndoTappedHistogram, didUndo);
-  _closedByButton = !didUndo;
   if (didUndo && _sessionActive) {
     base::UmaHistogramEnumeration(
         kAssistantAimStateTransitionHistogram,
@@ -131,8 +142,14 @@ AssistantAimStateTransition AssistantAimStateTransitionFromDetent(
   }
   _linksClickedCount++;
   _hasPositiveEngagement = YES;
-  _awaitingReturnFromLinkClick = YES;
   base::UmaHistogramBoolean(kAssistantAimLinkClickedHistogram, true);
+  // When `kEphemeralBottomSheet` is enabled, clicking a link immediately closes
+  // the sheet instead of minimizing it, so the user cannot return from a
+  // minimized sheet.
+  if (IsEphemeralBottomSheetEnabled()) {
+    return;
+  }
+  _awaitingReturnFromLinkClick = YES;
 }
 
 - (void)recordFollowupSubmittedWithAttachmentCount:(NSUInteger)attachmentCount {
@@ -160,17 +177,26 @@ AssistantAimStateTransition AssistantAimStateTransitionFromDetent(
   base::UmaHistogramEnumeration(kAssistantAimFRENoticeActionHistogram, action);
 }
 
-- (void)recordSessionEnded {
+- (void)recordSessionEndedWithDismissalReason:
+            (AssistantAimDismissalReason)reason
+                                       detent:(AssistantContainerDetent)detent {
   if (!_sessionActive) {
     return;
   }
   [self recordVisibilityChanged:NO];
 
   AssistantAimStateTransition dismissalState =
-      _closedByButton ? AssistantAimStateTransition::kDismissedCloseButton
-                      : AssistantAimStateTransition::kDismissedOther;
+      (reason == AssistantAimDismissalReason::kCloseButton)
+          ? AssistantAimStateTransition::kDismissedCloseButton
+          : AssistantAimStateTransition::kDismissedOther;
   base::UmaHistogramEnumeration(kAssistantAimStateTransitionHistogram,
                                 dismissalState);
+  base::UmaHistogramEnumeration(kAssistantAimDismissalReasonHistogram, reason);
+  // TODO(crbug.com/578950210): Revisit `DetentAtDismissal` when the iPad side
+  // panel (`kAssistantSidePanel`) ships, as side panel presentations do not
+  // have user-visible sheet detents.
+  base::UmaHistogramEnumeration(kAssistantAimDetentAtDismissalHistogram,
+                                AssistantAimDetentFromContainerDetent(detent));
   if (_awaitingReturnFromLinkClick) {
     base::UmaHistogramBoolean(kAssistantAimReturnedAfterLinkClickHistogram,
                               false);
@@ -201,7 +227,6 @@ AssistantAimStateTransition AssistantAimStateTransitionFromDetent(
   _accumulatedVisibleDuration = base::TimeDelta();
   _currentDetent = std::nullopt;
   _hasPositiveEngagement = NO;
-  _closedByButton = NO;
   _linksClickedCount = 0;
   _awaitingReturnFromLinkClick = NO;
   _followupsSubmittedCount = 0;
