@@ -17,7 +17,7 @@ class ScopedIPCSupportWrapper {
  public:
   ScopedIPCSupportWrapper();
   ScopedIPCSupportWrapper(const ScopedIPCSupportWrapper&) = delete;
-  ScopedIPCSupportWrapper& operator=(const ScopedIPCSupportWrapper) = delete;
+  ScopedIPCSupportWrapper& operator=(const ScopedIPCSupportWrapper&) = delete;
   ~ScopedIPCSupportWrapper();
 
  private:
