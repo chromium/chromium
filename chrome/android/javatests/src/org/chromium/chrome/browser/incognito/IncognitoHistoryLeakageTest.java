@@ -36,8 +36,6 @@ import org.chromium.chrome.browser.history.HistoryItem;
 import org.chromium.chrome.browser.history.TestBrowsingHistoryObserver;
 import org.chromium.chrome.browser.incognito.IncognitoDataTestUtils.ActivityType;
 import org.chromium.chrome.browser.incognito.IncognitoDataTestUtils.TestParams;
-import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -90,20 +88,17 @@ public class IncognitoHistoryLeakageTest {
     }
 
     /**
-     * Returns browsing history for the regular (original) profile associated with {@code tab} (or
-     * the last used regular profile if {@code tab} is null), used to verify Incognito visits do not
-     * leak into regular history.
+     * Returns browsing history for the regular (original) profile associated with {@code tab}, used
+     * to verify Incognito visits do not leak into regular history.
      */
     private static List<HistoryItem> getBrowsingHistory(Tab tab) throws TimeoutException {
         final TestBrowsingHistoryObserver historyObserver = new TestBrowsingHistoryObserver();
         BrowsingHistoryBridge historyService =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
-                            Profile profile =
-                                    (tab == null)
-                                            ? ProfileManager.getLastUsedRegularProfile()
-                                            : tab.getProfile().getOriginalProfile();
-                            BrowsingHistoryBridge service = new BrowsingHistoryBridge(profile);
+                            BrowsingHistoryBridge service =
+                                    new BrowsingHistoryBridge(
+                                            tab.getProfile().getOriginalProfile());
                             service.setObserver(historyObserver);
                             String historyQueryFilter = "";
                             service.queryHistory(historyQueryFilter);

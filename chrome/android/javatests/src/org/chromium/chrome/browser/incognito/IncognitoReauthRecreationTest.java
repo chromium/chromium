@@ -27,7 +27,7 @@ import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthControllerImp
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthManager;
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthSettingUtils;
 import org.chromium.chrome.browser.preferences.Pref;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.TabStateExtractor;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -49,6 +49,8 @@ public class IncognitoReauthRecreationTest {
     public final FreshCtaTransitTestRule mCtaTestRule =
             ChromeTransitTestRules.freshChromeTabbedActivityRule();
 
+    private Profile mProfile;
+
     @Before
     public void setUp() {
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(true);
@@ -57,7 +59,9 @@ public class IncognitoReauthRecreationTest {
 
     @After
     public void tearDown() {
-        setIncognitoLockEnabled(false);
+        if (mProfile != null) {
+            setIncognitoLockEnabled(false);
+        }
         IncognitoReauthSettingUtils.setIsDeviceScreenLockEnabledForTesting(false);
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(false);
     }
@@ -123,6 +127,7 @@ public class IncognitoReauthRecreationTest {
     private ChromeTabbedActivity openIncognitoPage() {
         WebPageStation incognitoPage =
                 mCtaTestRule.startOnBlankPage().openNewIncognitoTabOrWindowFast().loadAboutBlank();
+        mProfile = mCtaTestRule.getProfile(false);
         ChromeTabbedActivity activity = incognitoPage.getActivity();
         CriteriaHelper.pollUiThread(
                 () -> TabStateExtractor.from(activity.getActivityTab()).contentsState != null,
@@ -130,10 +135,10 @@ public class IncognitoReauthRecreationTest {
         return activity;
     }
 
-    private static void setIncognitoLockEnabled(boolean enabled) {
+    private void setIncognitoLockEnabled(boolean enabled) {
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
-                        UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                        UserPrefs.get(mProfile)
                                 .setBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID, enabled));
     }
 
