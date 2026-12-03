@@ -51,6 +51,8 @@ import org.robolectric.annotation.Config;
 
 import org.chromium.base.Callback;
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.JavaExceptionReporter;
+import org.chromium.base.JavaExceptionReporterJni;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.UnownedUserDataHost;
 import org.chromium.base.UserDataHost;
@@ -91,6 +93,7 @@ import org.chromium.chrome.browser.download.items.OfflineContentAggregatorFactor
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinator;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.findinpage.FindToolbarManager;
+import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.glic.GlicEnabling;
@@ -109,6 +112,7 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.media.PictureInPictureWindowManagerBridge;
 import org.chromium.chrome.browser.media.PictureInPictureWindowManagerBridgeJni;
 import org.chromium.chrome.browser.merchant_viewer.MerchantTrustSignalsCoordinator;
+import org.chromium.chrome.browser.metrics.UmaActivityObserver;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.multiwindow.MultiWindowModeStateDispatcher;
@@ -329,9 +333,11 @@ public class ToolbarManagerUnitTest {
     @Mock private TabCreator mTabCreator;
     @Mock private TabBrowserControlsConstraintsHelper mConstraintsHelper;
     @Mock private WebContents mWebContents;
+    @Mock private JavaExceptionReporter.Natives mJavaExceptionReporterJni;
 
     @Captor private ArgumentCaptor<ButtonDataObserver> mAdaptiveButtonObserverCaptor;
     @Captor private ArgumentCaptor<BackPressHandler> mBackPressHandlerCaptor;
+    @Captor private ArgumentCaptor<Throwable> mThrowableCaptor;
 
     private List<ButtonDataProvider> mButtonDataProviders;
     private ActivityController<TestActivity> mActivityController;
@@ -471,6 +477,14 @@ public class ToolbarManagerUnitTest {
 
     private ToolbarManager createToolbarManager(
             LazyOneshotSupplier<FindToolbarManager> findToolbarManagerSupplier) {
+        ToolbarManager toolbarManager =
+                createToolbarManagerWithoutNative(findToolbarManagerSupplier);
+        initializeToolbarManagerWithNative(toolbarManager);
+        return toolbarManager;
+    }
+
+    private ToolbarManager createToolbarManagerWithoutNative(
+            LazyOneshotSupplier<FindToolbarManager> findToolbarManagerSupplier) {
         if (mActivityController != null) {
             mActivityController.close();
         }
@@ -596,6 +610,10 @@ public class ToolbarManagerUnitTest {
                         /* suppressTabStripAtStart= */ false,
                         mHubManagerSupplier);
 
+        return toolbarManager;
+    }
+
+    private void initializeToolbarManagerWithNative(ToolbarManager toolbarManager) {
         NonNullObservableSupplier<TabModelDotInfo> dotSupplier =
                 ObservableSuppliers.createNonNull(mTabModelDotInfo);
         toolbarManager.initializeWithNative(
@@ -609,8 +627,6 @@ public class ToolbarManagerUnitTest {
                 /* undoBarThrottle= */ null,
                 /* contextMenuPopulatorFactory= */ null,
                 /* selectionDropdownMenuDelegate= */ null);
-
-        return toolbarManager;
     }
 
     private Tab mockTab(boolean isNtp) {
@@ -1888,5 +1904,36 @@ public class ToolbarManagerUnitTest {
 
         verify(mConstraintsHelper).update(BrowserControlsState.SHOWN, /* animate= */ true);
         verify(mTab).goBack();
+    }
+
+    @Test
+    public void testOnUrlFocusChange_cctActivityType_gatedOnNativeInit() {
+        mToolbarManager.destroy();
+
+        JavaExceptionReporterJni.setInstanceForTesting(mJavaExceptionReporterJni);
+        UmaActivityObserver.setCurrentActivityTypeForTesting(ActivityType.CUSTOM_TAB);
+
+        mToolbarManager =
+                createToolbarManagerWithoutNative(
+                        LazyOneshotSupplier.fromValue(mFindToolbarManager));
+
+        // Before `initializeWithNative()`, focus churn must not report a stale CUSTOM_TAB
+        // ActivityType.
+        mToolbarManager.onUrlFocusChange(false);
+        mToolbarManager.onUrlFocusChange(true);
+        verify(mJavaExceptionReporterJni, never()).reportJavaException(anyBoolean(), any());
+
+        // Once initialized with native, a lingering CUSTOM_TAB ActivityType is reported.
+        initializeToolbarManagerWithNative(mToolbarManager);
+        RobolectricUtil.runAllBackgroundAndUi();
+        // Clear any first-draw UrlBar focus report triggered when draining UI tasks above.
+        clearInvocations(mJavaExceptionReporterJni);
+        mToolbarManager.onUrlFocusChange(false);
+
+        verify(mJavaExceptionReporterJni)
+                .reportJavaException(eq(false), mThrowableCaptor.capture());
+        assertEquals(
+                "NOT A CRASH: Unexpected ActivityType reported by UmaActivityObserver",
+                mThrowableCaptor.getValue().getMessage());
     }
 }

@@ -3385,7 +3385,12 @@ public class ToolbarManager
     public void onUrlFocusChange(boolean hasFocus) {
         // Detect and report Omnibox sessions originating from CCT.
         // This is important to reduce CCT ActivityType bleeding into Chrome Browser.
-        if (UmaActivityObserver.getCurrentActivityType() == ActivityType.CUSTOM_TAB) {
+        // Gate on mInitializedWithNative because ChromeTabbedActivity#startUmaSession() runs in
+        // startNativeInitialization() before initializeToolbarManager(), so focus churn before
+        // initializeWithNative() (e.g., during initializeState()) occurs before the CTA UMA session
+        // has started.
+        if (mInitializedWithNative
+                && UmaActivityObserver.getCurrentActivityType() == ActivityType.CUSTOM_TAB) {
             // TODO(b/339910285): Remove this once bleeding is negligile or eliminated completely.
             JavaExceptionReporter.reportException(
                     new Exception(

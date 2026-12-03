@@ -11,6 +11,7 @@ import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ApplicationStatus.ActivityStateListener;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -29,6 +30,11 @@ import java.util.Set;
 @NullMarked
 public class UmaActivityObserver implements DestroyObserver {
     private static @Nullable UmaActivityObserver sActiveObserver;
+
+    // Test-only override for getCurrentActivityType() used by unit tests (e.g.,
+    // ToolbarManagerUnitTest) that verify ActivityType checks without initializing a full
+    // UmaSessionStats / native session.
+    private static @Nullable @ActivityType Integer sCurrentActivityTypeForTesting;
     private static final Set<UmaActivityObserver> sVisibleObservers = new HashSet<>();
 
     private final UmaSessionStats mUmaSessionStats;
@@ -181,8 +187,20 @@ public class UmaActivityObserver implements DestroyObserver {
 
     /** Returns the current activity type being used for UMA logging. */
     public static @ActivityType int getCurrentActivityType() {
+        if (sCurrentActivityTypeForTesting != null) return sCurrentActivityTypeForTesting;
         if (sActiveObserver == null) return ActivityType.PRE_FIRST_TAB;
         return sActiveObserver.mActivityType;
+    }
+
+    /**
+     * Overrides the {@link ActivityType} returned by {@link #getCurrentActivityType()} for unit
+     * tests (such as {@code ToolbarManagerUnitTest}) that exercise {@link ActivityType}-dependent
+     * logic without spinning up a full UMA session and its native dependencies.
+     */
+    public static void setCurrentActivityTypeForTesting(@ActivityType int activityType) {
+        @ActivityType Integer previous = sCurrentActivityTypeForTesting;
+        sCurrentActivityTypeForTesting = activityType;
+        ResettersForTesting.register(() -> sCurrentActivityTypeForTesting = previous);
     }
 
     @Override

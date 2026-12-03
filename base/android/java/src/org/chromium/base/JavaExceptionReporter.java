@@ -7,6 +7,7 @@ package org.chromium.base;
 import android.os.DeadSystemException;
 
 import androidx.annotation.UiThread;
+import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
@@ -104,8 +105,9 @@ public class JavaExceptionReporter implements Thread.UncaughtExceptionHandler {
                         Thread.getDefaultUncaughtExceptionHandler(), crashAfterReport));
     }
 
+    @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     @NativeMethods
-    interface Natives {
+    public interface Natives {
         void reportJavaException(boolean crashAfterReport, @Nullable Throwable e);
 
         void reportJavaStackTrace(@JniType("std::string") String stackTrace);
