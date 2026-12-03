@@ -108,6 +108,7 @@ class FakeContentSettingImageModel : public ContentSettingSimpleImageModel {
   using ContentSettingImageModel::set_accessibility_string_id;
   using ContentSettingImageModel::set_explanatory_string_id;
   using ContentSettingImageModel::set_should_auto_open_bubble;
+  using ContentSettingImageModel::set_should_keep_label_expanded;
   using ContentSettingImageModel::set_tooltip;
 
  private:
@@ -260,11 +261,67 @@ TEST_F(WebUIContentSettingImageControlTest,
             cookie_state->explanatory_string);
   EXPECT_EQ(l10n_util::GetStringUTF16(IDS_BLOCKED_POPUPS_TOOLTIP),
             cookie_state->accessibility_string);
+  EXPECT_FALSE(cookie_state->should_keep_label_expanded);
 
   // Turn off via delegate.
   delegate_->set_should_hide(true);
   state = control_->ProcessContentSettingState(web_contents());
   ASSERT_EQ(0u, state.size());
+}
+
+TEST_F(WebUIContentSettingImageControlTest,
+       ProcessContentSettingState_KeepLabelExpanded) {
+  std::vector<std::unique_ptr<ContentSettingImageModel>> models;
+  auto notifications_model_ptr = std::make_unique<FakeContentSettingImageModel>(
+      ImageType::kNotifications, ContentSettingsType::NOTIFICATIONS);
+  auto* notifications_model = notifications_model_ptr.get();
+  models.push_back(std::move(notifications_model_ptr));
+  control_->InitForTesting(std::move(models));
+
+  notifications_model->set_visible(true);
+  notifications_model->set_explanatory_string_id(
+      IDS_BLOCKED_DISPLAYING_INSECURE_CONTENT);
+  notifications_model->set_should_keep_label_expanded(true);
+
+  // First update animates and keeps the label expanded for `web_contents()`.
+  auto state = control_->ProcessContentSettingState(web_contents());
+  ASSERT_EQ(1u, state.size());
+  EXPECT_TRUE(state[0]->should_run_animation);
+  EXPECT_TRUE(state[0]->should_keep_label_expanded);
+
+  // Subsequent updates on the same tab keep `should_keep_label_expanded` true.
+  state = control_->ProcessContentSettingState(web_contents());
+  ASSERT_EQ(1u, state.size());
+  EXPECT_FALSE(state[0]->should_run_animation);
+  EXPECT_TRUE(state[0]->should_keep_label_expanded);
+
+  // Switching to another tab where the animation already ran collapses the
+  // kept-expanded label rather than carrying it over from the previous tab.
+  std::unique_ptr<content::WebContents> other_web_contents =
+      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+  notifications_model->SetAnimationHasRun(other_web_contents.get());
+  state = control_->ProcessContentSettingState(other_web_contents.get());
+  ASSERT_EQ(1u, state.size());
+  EXPECT_FALSE(state[0]->should_run_animation);
+  EXPECT_FALSE(state[0]->should_keep_label_expanded);
+
+  // Returning to the original tab does not re-expand it.
+  state = control_->ProcessContentSettingState(web_contents());
+  ASSERT_EQ(1u, state.size());
+  EXPECT_FALSE(state[0]->should_run_animation);
+  EXPECT_FALSE(state[0]->should_keep_label_expanded);
+
+  // Stopping keep-expanded on the same tab clears `should_keep_label_expanded`.
+  std::unique_ptr<content::WebContents> third_web_contents =
+      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+  state = control_->ProcessContentSettingState(third_web_contents.get());
+  ASSERT_EQ(1u, state.size());
+  EXPECT_TRUE(state[0]->should_keep_label_expanded);
+
+  notifications_model->set_should_keep_label_expanded(false);
+  state = control_->ProcessContentSettingState(third_web_contents.get());
+  ASSERT_EQ(1u, state.size());
+  EXPECT_FALSE(state[0]->should_keep_label_expanded);
 }
 
 TEST_F(WebUIContentSettingImageControlTest,

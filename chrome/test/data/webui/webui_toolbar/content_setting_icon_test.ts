@@ -54,6 +54,7 @@ suite('ContentSettingIcon', function() {
       tooltip: 'Tooltip',
       accessibilityString: 'Accessible Name',
       shouldRunAnimation: false,
+      shouldKeepLabelExpanded: false,
       explanatoryString: '',
       identifier: {
         nativeIdentifier: '',
@@ -232,6 +233,100 @@ suite('ContentSettingIcon', function() {
       assertTrue(icon.hasAttribute('should-show-label'));
 
       mockTimer.tick(1);
+      await icon.updateComplete;
+      assertFalse(icon.hasAttribute('should-show-label'));
+    } finally {
+      mockTimer.uninstall();
+    }
+  });
+
+  test('KeepLabelExpandedUntilBubbleClosed', async () => {
+    const mockTimer = new MockTimer();
+    mockTimer.install();
+    try {
+      assertFalse(icon.hasAttribute('should-show-label'));
+      icon.state = {
+        ...icon.state,
+        shouldRunAnimation: true,
+        shouldKeepLabelExpanded: true,
+        explanatoryString: 'Blocked',
+      };
+      await icon.updateComplete;
+      mockTimer.tick(0);
+      await icon.updateComplete;
+      assertTrue(icon.hasAttribute('should-show-label'));
+
+      // The label should not automatically collapse.
+      mockTimer.tick(REDUCED_MOTION_AUTO_COLLAPSE_DELAY_MS + 1000);
+      await icon.updateComplete;
+      assertTrue(icon.hasAttribute('should-show-label'));
+
+      // Spurious updates from C++ should not collapse the label either.
+      icon.state = {
+        ...icon.state,
+        shouldRunAnimation: false,
+      };
+      await icon.updateComplete;
+      assertTrue(icon.hasAttribute('should-show-label'));
+
+      // Opening the bubble keeps the label expanded.
+      icon.trackedHighlighted = true;
+      await icon.updateComplete;
+      mockTimer.tick(REDUCED_MOTION_AUTO_COLLAPSE_DELAY_MS + 1000);
+      await icon.updateComplete;
+      assertTrue(icon.hasAttribute('should-show-label'));
+
+      // Closing the bubble collapses the label right away.
+      icon.trackedHighlighted = false;
+      await icon.updateComplete;
+      assertFalse(icon.hasAttribute('should-show-label'));
+    } finally {
+      mockTimer.uninstall();
+    }
+  });
+
+  test('KeepLabelExpandedCollapsesWhenNoLongerRequested', async () => {
+    const mockTimer = new MockTimer();
+    mockTimer.install();
+    try {
+      icon.state = {
+        ...icon.state,
+        shouldRunAnimation: true,
+        shouldKeepLabelExpanded: true,
+        explanatoryString: 'Blocked',
+      };
+      await icon.updateComplete;
+      mockTimer.tick(0);
+      await icon.updateComplete;
+      assertTrue(icon.hasAttribute('should-show-label'));
+
+      // C++ no longer requests the label to be kept expanded (e.g. because the
+      // permission was granted), so collapse it immediately.
+      icon.state = {
+        ...icon.state,
+        shouldRunAnimation: false,
+        shouldKeepLabelExpanded: false,
+      };
+      await icon.updateComplete;
+      assertFalse(icon.hasAttribute('should-show-label'));
+      assertEquals(0, icon.$.label.getAnimations().length);
+
+      // If `shouldKeepLabelExpanded` becomes false before the async expand
+      // timer fires, the pending expand timer is cancelled.
+      icon.state = {
+        ...icon.state,
+        shouldRunAnimation: true,
+        shouldKeepLabelExpanded: true,
+        explanatoryString: 'Blocked',
+      };
+      await icon.updateComplete;
+      icon.state = {
+        ...icon.state,
+        shouldRunAnimation: false,
+        shouldKeepLabelExpanded: false,
+      };
+      await icon.updateComplete;
+      mockTimer.tick(0);
       await icon.updateComplete;
       assertFalse(icon.hasAttribute('should-show-label'));
     } finally {
@@ -442,6 +537,7 @@ suite('ContentSettingIcon', function() {
       tooltip: 'Cookies',
       accessibilityString: 'Cookies',
       shouldRunAnimation: false,
+      shouldKeepLabelExpanded: false,
       explanatoryString: '',
       identifier: {
         nativeIdentifier: '',
@@ -454,6 +550,7 @@ suite('ContentSettingIcon', function() {
       tooltip: 'Popups',
       accessibilityString: 'Popups',
       shouldRunAnimation: true,
+      shouldKeepLabelExpanded: false,
       explanatoryString: 'Popups blocked',
       identifier: {
         nativeIdentifier: '',

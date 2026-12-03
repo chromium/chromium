@@ -1395,6 +1395,7 @@ suite('ToolbarAppTest', () => {
       tooltip: '',
       accessibilityString: '',
       shouldRunAnimation: false,
+      shouldKeepLabelExpanded: false,
       explanatoryString: 'Pop-up blocked',
       identifier: {nativeIdentifier: '', secondaryIdentifier: ''},
     }];

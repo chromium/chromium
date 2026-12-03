@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/callback_list.h"
+#include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/views/bubble/webui_bubble_reopen_suppressor.h"
@@ -133,6 +134,21 @@ class WebUIContentSettingImageControl {
   WebUIBubbleReopenSuppressor bubble_reopen_suppressor_;
 
   std::optional<DeferredBubbleRequest> pending_bubble_;
+
+  // The `WebContents` associated with `label_expanded_types_`. Switching tabs
+  // clears `label_expanded_types_` so labels collapse even if the new tab shows
+  // the same icon type (matching `ContentSettingImageView`).
+  base::WeakPtr<content::WebContents> label_expanded_web_contents_;
+
+  // Content setting image types currently keeping their explanatory label
+  // expanded on `label_expanded_web_contents_`. Persists expanded state across
+  // subsequent updates on the same tab after the initial animation has run.
+  //
+  // NOTE: This is different from `should_keep_label_expanded()` in the model;
+  // labels collapse on tab switch, but that state is tracked here and not in
+  // the model.
+  base::flat_set<toolbar_ui_api::mojom::ContentSettingImageType>
+      label_expanded_types_;
 
   base::WeakPtrFactory<WebUIContentSettingImageControl> weak_factory_{this};
 };

@@ -57,6 +57,7 @@ const initialState: ContentSettingImageState = {
   tooltip: '',
   accessibilityString: '',
   shouldRunAnimation: false,
+  shouldKeepLabelExpanded: false,
   explanatoryString: '',
   identifier: {
     nativeIdentifier: '',
@@ -105,10 +106,16 @@ export class ContentSettingIconElement extends ContentSettingIconElementBase {
 
   private browserProxy_: BrowserProxy = BrowserProxyImpl.getInstance();
   private collapseTimerId_: number|null = null;
+  private expandTimerId_: number|null = null;
+  // Whether the label is currently being kept expanded until the user has
+  // opened and closed the bubble (see `shouldKeepLabelExpanded`).
+  private keepLabelExpanded_: boolean = false;
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.clearExpandTimer_();
     this.clearCollapseTimer_();
+    this.keepLabelExpanded_ = false;
     this.shouldShowLabel_ = false;
     this.suppressTransitions_ = false;
   }
@@ -135,20 +142,34 @@ export class ContentSettingIconElement extends ContentSettingIconElementBase {
    * animation should be triggered.
    */
   private handleAnimationTrigger_(oldState?: ContentSettingImageState) {
+    const isNewAnimationRequest = this.state.shouldRunAnimation &&
+        this.state.explanatoryString &&
+        (!oldState || !oldState.shouldRunAnimation);
+
+    // Collapse a label that was kept expanded (without animating) if it is
+    // about to be re-animated, or if it should no longer be kept expanded.
+    if (this.keepLabelExpanded_ &&
+        (isNewAnimationRequest || !this.state.shouldKeepLabelExpanded)) {
+      this.clearExpandTimer_();
+      this.keepLabelExpanded_ = false;
+      this.suppressTransitions_ = true;
+      this.shouldShowLabel_ = false;
+    }
+
     // Start the animation when C++ tells us to (and there is an explanatory
     // label string to show, matching Native Views `if (string_id)`), but only
     // if it's a new request (to ignore spurious identical backend state
     // updates).
-    if (this.state.shouldRunAnimation && this.state.explanatoryString &&
-        (!oldState || !oldState.shouldRunAnimation)) {
-      // Enable CSS transitions so the expansion physically animates.
-      this.suppressTransitions_ = false;
+    if (isNewAnimationRequest) {
+      this.keepLabelExpanded_ = this.state.shouldKeepLabelExpanded;
       this.clearCollapseTimer_();
+      this.clearExpandTimer_();
 
       // Defer setting `shouldShowLabel_` until after the element has initially
       // rendered without it. This ensures the browser has a layout to
       // transition FROM, allowing CSS keyframes/transitions to fire.
-      setTimeout(() => {
+      this.expandTimerId_ = setTimeout(() => {
+        this.expandTimerId_ = null;
         if (!this.isConnected) {
           // Bail out if the element was detached from the DOM during the
           // async tick (e.g. tab closed or navigated away). It won't be
@@ -160,8 +181,13 @@ export class ContentSettingIconElement extends ContentSettingIconElementBase {
         // `shouldShowLabel_ = true` updates it (`setTimeout(0)` can fire before
         // the next animation frame's style pass).
         this.$.label.getBoundingClientRect();
+        // Enable CSS transitions so the expansion physically animates (unless
+        // the bubble is currently open, in which case snap fully open).
+        this.suppressTransitions_ = this.trackedHighlighted;
         this.shouldShowLabel_ = true;
-        this.startCollapseTimer_();
+        if (!this.keepLabelExpanded_ && !this.trackedHighlighted) {
+          this.startCollapseTimer_();
+        }
       }, 0);
     }
   }
@@ -182,7 +208,12 @@ export class ContentSettingIconElement extends ContentSettingIconElementBase {
       }
     } else if (oldTrackedHighlighted) {
       this.suppressTransitions_ = false;
-      if (this.shouldShowLabel_) {
+      if (this.keepLabelExpanded_) {
+        // Now that the bubble is closed, collapse the label again.
+        this.clearExpandTimer_();
+        this.keepLabelExpanded_ = false;
+        this.shouldShowLabel_ = false;
+      } else if (this.shouldShowLabel_) {
         this.startCollapseTimer_(COLLAPSE_HOLD_DURATION_MS);
       }
     }
@@ -285,6 +316,13 @@ export class ContentSettingIconElement extends ContentSettingIconElementBase {
         this.state.type, isPointerInteraction);
   }
 
+  private clearExpandTimer_() {
+    if (this.expandTimerId_ !== null) {
+      clearTimeout(this.expandTimerId_);
+      this.expandTimerId_ = null;
+    }
+  }
+
   private clearCollapseTimer_() {
     if (this.collapseTimerId_ !== null) {
       clearTimeout(this.collapseTimerId_);
@@ -349,7 +387,8 @@ export class ContentSettingIconElement extends ContentSettingIconElementBase {
   }
 
   protected onPointerup_(e: PointerEvent) {
-    if (!this.trackedHighlighted && this.shouldShowLabel_) {
+    if (!this.trackedHighlighted && !this.keepLabelExpanded_ &&
+        this.shouldShowLabel_) {
       this.startCollapseTimer_(COLLAPSE_HOLD_DURATION_MS);
     }
 
@@ -369,7 +408,8 @@ export class ContentSettingIconElement extends ContentSettingIconElementBase {
   }
 
   protected onPointercancel_() {
-    if (!this.trackedHighlighted && this.shouldShowLabel_) {
+    if (!this.trackedHighlighted && !this.keepLabelExpanded_ &&
+        this.shouldShowLabel_) {
       this.startCollapseTimer_(COLLAPSE_HOLD_DURATION_MS);
     }
     this.fire('chip-pointercancel');

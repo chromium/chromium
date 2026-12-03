@@ -506,6 +506,11 @@ struct ContentSettingImageState {
   // animation.
   bool should_run_animation;
 
+  // If true, when `explanatory_string` animates in, it should stay expanded
+  // (instead of automatically collapsing again) until the user has opened and
+  // closed the bubble, or this becomes false.
+  bool should_keep_label_expanded;
+
   // The TrackedElement id to use for the content setting icon button. Used for
   // element tracking.
   tracked_element.mojom.TrackedElementIdentifier identifier;

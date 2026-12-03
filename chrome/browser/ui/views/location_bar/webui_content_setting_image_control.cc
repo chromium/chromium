@@ -145,6 +145,11 @@ WebUIContentSettingImageControl::ProcessContentSettingState(
   }
 
   std::vector<toolbar_ui_api::mojom::ContentSettingImageStatePtr> state;
+  if (!web_contents || label_expanded_web_contents_.get() != web_contents) {
+    label_expanded_types_.clear();
+    label_expanded_web_contents_ =
+        web_contents ? web_contents->GetWeakPtr() : nullptr;
+  }
   if (!web_contents) {
     return state;
   }
@@ -166,6 +171,24 @@ WebUIContentSettingImageControl::ProcessContentSettingState(
     auto image_state = GetImageStateForModel(
         model.get(), setting_view_delegate_.get(), web_contents);
     if (image_state) {
+      const bool model_wants_keep_expanded =
+          model->explanatory_string_id() != 0 &&
+          model->should_keep_label_expanded();
+      const bool should_run_animation = image_state->should_run_animation;
+      // Keep the label expanded across subsequent updates on the same tab until
+      // it should no longer stay expanded, is hidden, or the tab changes
+      // (matching `ContentSettingImageView::Update()`).
+      if (should_run_animation && model_wants_keep_expanded) {
+        label_expanded_types_.insert(model->image_type());
+        image_state->should_keep_label_expanded = true;
+      } else if (!model_wants_keep_expanded) {
+        label_expanded_types_.erase(model->image_type());
+        image_state->should_keep_label_expanded = false;
+      } else {
+        image_state->should_keep_label_expanded =
+            label_expanded_types_.contains(model->image_type());
+      }
+
       // After gathering the state, we need to notify the model that it's been
       // shown / notified so it doesn't repeat itself in the next update.
       if (model->ShouldNotifyAccessibility(web_contents)) {
@@ -214,6 +237,7 @@ WebUIContentSettingImageControl::ProcessContentSettingState(
 
       state.push_back(std::move(image_state));
     } else {
+      label_expanded_types_.erase(model->image_type());
       if (last_tracked_bubble_type_ == model->image_type()) {
         bubble_reopen_suppressor_.Close();
       }

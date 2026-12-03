@@ -135,6 +135,7 @@ suite('LocationBar', function() {
         tooltip: 'Cookies blocked',
         accessibilityString: '',
         shouldRunAnimation: false,
+        shouldKeepLabelExpanded: false,
         explanatoryString: '',
         identifier: {
           nativeIdentifier: '',
