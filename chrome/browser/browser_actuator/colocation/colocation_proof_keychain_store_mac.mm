@@ -13,7 +13,6 @@
 #include "base/strings/sys_string_conversions.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_names.h"
-#include "chrome/common/chrome_version.h"
 #include "crypto/apple/keychain_v2.h"
 
 using base::apple::CFToNSPtrCast;
@@ -22,7 +21,7 @@ using base::apple::NSToCFPtrCast;
 namespace browser_actuator {
 
 const char kColocationProofKeychainService[] =
-    MAC_BUNDLE_IDENTIFIER_STRING ".local-actuation.colocation-proof";
+    "com.google.common.gemini-chrome-local-actuation.colocation-proof";
 
 namespace {
 

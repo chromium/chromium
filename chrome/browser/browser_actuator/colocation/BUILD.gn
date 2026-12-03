@@ -15,7 +15,6 @@ source_set("colocation") {
   deps = [
     "//base",
     "//chrome/browser/browser_actuator/local_actuation:names",
-    "//chrome/common:version_header",
     "//crypto",
   ]
 
