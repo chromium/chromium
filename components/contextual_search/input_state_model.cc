@@ -388,7 +388,6 @@ void InputStateModel::SetIdentityState(
       browser_identity_matches_aim_identity;
 
   UpdateHintText();
-  RebuildAllowedInputTypes();
   UpdateDisabledState();
   NotifySubscribers();
 }
@@ -413,9 +412,7 @@ bool InputStateModel::UpdateConfig(const SearchboxConfig& config) {
   }
 
   UpdateDisabledState();
-  RebuildAllowedInputTypes();
-
-  subscribers_.Notify(state_);
+  NotifySubscribers();
   return true;
 }
 
