@@ -146,6 +146,17 @@ WritableStream* HTMLStream::Create(ScriptState* script_state,
     return nullptr;
   }
 
+  // Script must never have access to a PseudoElement. Most DOM mutation methods
+  // only reach the tree through ContainerNode::EnsurePreInsertionValidity() and
+  // related checks, which CHECK against PseudoElements. The streaming parser
+  // instead inserts nodes into `target` directly, bypassing those checks, so
+  // CHECK here that neither the target nor the reference node is a
+  // PseudoElement. Node's stream{Before,After,ReplaceWith}HTML() methods also
+  // CHECK the node they're called on, since they pass its parent and sibling
+  // here instead of the node itself.
+  CHECK(!target->IsPseudoElement());
+  CHECK(!ref_node || !ref_node->IsPseudoElement());
+
   const bool is_template_content =
       target->IsDocumentFragment() &&
       To<DocumentFragment>(target)->IsTemplateContent();

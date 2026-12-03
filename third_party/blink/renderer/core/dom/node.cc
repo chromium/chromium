@@ -1109,6 +1109,7 @@ ContainerNode* ParentForHTMLInsertion(Node* self,
                                     "Invalid parent for HTML insertion");
   return nullptr;
 }
+
 }  // namespace
 
 void Node::replaceWithHTML(const String& html,
@@ -1229,6 +1230,18 @@ WritableStream* Node::streamBeforeHTMLUnsafe(
   if (!resolved_options) {
     return nullptr;
   }
+  // Script must never have access to a PseudoElement. Most DOM mutation
+  // methods only reach the tree through
+  // ContainerNode::EnsurePreInsertionValidity() and related checks, which
+  // CHECK against PseudoElements, so they don't need CHECKs of their own. HTML
+  // streaming bypasses those checks, because the streaming parser inserts
+  // nodes directly. HTMLStream::Create() CHECKs its target and reference node,
+  // but the stream{Before,After,ReplaceWith}HTML() methods pass it parentNode()
+  // and, for After and ReplaceWith, nextSibling() rather than `this`, so it
+  // can't always see a PseudoElement here. A PseudoElement's parentNode() is
+  // its originating element, but it isn't in that element's child list, so
+  // streaming relative to one would corrupt the tree.
+  CHECK(!IsPseudoElement());
   ContainerNode* parent = parentNode();
   if (parent && !parent->CheckValidParentForPartialInsertion(exception_state)) {
     return nullptr;
@@ -1241,6 +1254,8 @@ WritableStream* Node::streamBeforeHTMLUnsafe(
 WritableStream* Node::streamBeforeHTML(ScriptState* script_state,
                                        SetHTMLOptions* options,
                                        ExceptionState& exception_state) {
+  // See the comment in streamBeforeHTMLUnsafe().
+  CHECK(!IsPseudoElement());
   ContainerNode* parent = parentNode();
   if (parent && !parent->CheckValidParentForPartialInsertion(exception_state)) {
     return nullptr;
@@ -1261,6 +1276,8 @@ WritableStream* Node::streamAfterHTMLUnsafe(
   if (!resolved_options) {
     return nullptr;
   }
+  // See the comment in streamBeforeHTMLUnsafe().
+  CHECK(!IsPseudoElement());
   ContainerNode* parent = parentNode();
   if (parent && !parent->CheckValidParentForPartialInsertion(exception_state)) {
     return nullptr;
@@ -1273,6 +1290,8 @@ WritableStream* Node::streamAfterHTMLUnsafe(
 WritableStream* Node::streamAfterHTML(ScriptState* script_state,
                                       SetHTMLOptions* options,
                                       ExceptionState& exception_state) {
+  // See the comment in streamBeforeHTMLUnsafe().
+  CHECK(!IsPseudoElement());
   ContainerNode* parent = parentNode();
   if (parent && !parent->CheckValidParentForPartialInsertion(exception_state)) {
     return nullptr;
@@ -1294,6 +1313,8 @@ WritableStream* Node::streamReplaceWithHTMLUnsafe(
   if (!resolved_options) {
     return nullptr;
   }
+  // See the comment in streamBeforeHTMLUnsafe().
+  CHECK(!IsPseudoElement());
   ContainerNode* parent = parentNode();
   if (parent && !parent->CheckValidParentForPartialInsertion(exception_state)) {
     return nullptr;
@@ -1307,6 +1328,8 @@ WritableStream* Node::streamReplaceWithHTMLUnsafe(
 WritableStream* Node::streamReplaceWithHTML(ScriptState* script_state,
                                             SetHTMLOptions* options,
                                             ExceptionState& exception_state) {
+  // See the comment in streamBeforeHTMLUnsafe().
+  CHECK(!IsPseudoElement());
   ContainerNode* parent = parentNode();
   if (parent && !parent->CheckValidParentForPartialInsertion(exception_state)) {
     return nullptr;

@@ -4,8 +4,12 @@
 
 #include "third_party/blink/renderer/core/dom/node.h"
 
+#include "base/test/gtest_util.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_set_html_options.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_set_html_unsafe_options.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_shadow_root_init.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_union_sethtmlunsafeoptions_trustedhtmlparseroptions.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/dom/comment.h"
@@ -18,10 +22,14 @@
 #include "third_party/blink/renderer/core/dom/slot_assignment_engine.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/editing/testing/editing_test_base.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/html/html_div_element.h"
 #include "third_party/blink/renderer/core/html/html_slot_element.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 
 namespace blink {
 
@@ -1216,6 +1224,69 @@ TEST_F(NodeTest, moveBefore_SlotAssignedNodesDetachAndPreserve) {
 
   UpdateAllLifecyclePhasesForTest();
   EXPECT_TRUE(nested_assigned->GetLayoutObject());
+}
+
+// Script must never have access to a PseudoElement. The HTML streaming methods
+// insert nodes without going through
+// ContainerNode::EnsurePreInsertionValidity(), so they CHECK separately that
+// they never stream into, before, after, or in place of a pseudo-element.
+using NodeDeathTest = EditingTestBase;
+
+TEST_F(NodeDeathTest, HTMLStreamingIntoOrAroundPseudoElement) {
+  ScopedNewHTMLSettingMethodsForTest new_html_setting_methods(true);
+  SetBodyContent(R"HTML(
+    <style>#target::before { content: "x"; }</style>
+    <div id="target"></div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  PseudoElement* pseudo =
+      GetElementById("target")->GetPseudoElement(kPseudoIdBefore);
+  ASSERT_TRUE(pseudo);
+
+  ScriptState* script_state = ToScriptStateForMainWorld(&GetFrame());
+  ScriptState::Scope script_scope(script_state);
+  auto safe = [] { return SetHTMLOptions::Create(); };
+  auto unsafe = [] {
+    return MakeGarbageCollected<
+        V8UnionSetHTMLUnsafeOptionsOrTrustedHTMLParserOptions>(
+        SetHTMLUnsafeOptions::Create());
+  };
+  DummyExceptionStateForTesting es;
+
+  // Streaming into the pseudo-element.
+  EXPECT_CHECK_DEATH_WITH(pseudo->streamHTML(script_state, safe(), es),
+                          "IsPseudoElement");
+  EXPECT_CHECK_DEATH_WITH(pseudo->streamHTMLUnsafe(script_state, unsafe(), es),
+                          "IsPseudoElement");
+  EXPECT_CHECK_DEATH_WITH(pseudo->streamAppendHTML(script_state, safe(), es),
+                          "IsPseudoElement");
+  EXPECT_CHECK_DEATH_WITH(
+      pseudo->streamAppendHTMLUnsafe(script_state, unsafe(), es),
+      "IsPseudoElement");
+  EXPECT_CHECK_DEATH_WITH(pseudo->streamPrependHTML(script_state, safe(), es),
+                          "IsPseudoElement");
+  EXPECT_CHECK_DEATH_WITH(
+      pseudo->streamPrependHTMLUnsafe(script_state, unsafe(), es),
+      "IsPseudoElement");
+
+  // Streaming before, after, or in place of the pseudo-element.
+  EXPECT_CHECK_DEATH_WITH(pseudo->streamBeforeHTML(script_state, safe(), es),
+                          "IsPseudoElement");
+  EXPECT_CHECK_DEATH_WITH(
+      pseudo->streamBeforeHTMLUnsafe(script_state, unsafe(), es),
+      "IsPseudoElement");
+  EXPECT_CHECK_DEATH_WITH(pseudo->streamAfterHTML(script_state, safe(), es),
+                          "IsPseudoElement");
+  EXPECT_CHECK_DEATH_WITH(
+      pseudo->streamAfterHTMLUnsafe(script_state, unsafe(), es),
+      "IsPseudoElement");
+  EXPECT_CHECK_DEATH_WITH(
+      pseudo->streamReplaceWithHTML(script_state, safe(), es),
+      "IsPseudoElement");
+  EXPECT_CHECK_DEATH_WITH(
+      pseudo->streamReplaceWithHTMLUnsafe(script_state, unsafe(), es),
+      "IsPseudoElement");
 }
 
 }  // namespace blink
