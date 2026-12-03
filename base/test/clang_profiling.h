@@ -20,7 +20,16 @@ namespace base {
 // (or triggering a debug crash), where the automatic at-exit writer will not
 // be invoked.
 // This call is thread-safe, and will write profiling data at-most-once.
+// No-op if DisableClangProfilingProfileWrite() was called.
 BASE_EXPORT void WriteClangProfilingProfile();
+
+// Suppress writing out the accumulated profiling profile on exit (and in
+// subsequent WriteClangProfilingProfile() calls) for the current binary,
+// without modifying LLVM_PROFILE_FILE (which child processes may inherit).
+// Note that without %m in LLVM_PROFILE_FILE, LLVM's static initializer may
+// still create an empty file before main().
+// This call is thread-safe.
+BASE_EXPORT void DisableClangProfilingProfileWrite();
 
 }  // namespace base
 

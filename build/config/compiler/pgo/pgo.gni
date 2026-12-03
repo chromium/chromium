@@ -62,3 +62,6 @@ declare_args() {
 # longer crashes with PGO enabled for a debug build.
 assert(!is_debug || chrome_pgo_phase == 0,
        "Cannot have a debug build optimized with PGO")
+assert(chrome_pgo_phase != 1 || !is_component_build,
+       "__llvm_profile_* functions would only affect a single component in " +
+           "component builds, so chrome_pgo_phase=1 is unsupported")

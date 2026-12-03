@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "base/at_exit.h"
+#include "base/clang_profiling_buildflags.h"
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/files/file_path.h"
@@ -47,6 +48,10 @@
 #include "net/base/ip_endpoint.h"
 #include "net/base/net_errors.h"
 #include "net/log/net_log_source.h"
+
+#if BUILDFLAG(CLANG_PROFILING)
+#include "base/test/clang_profiling.h"
+#endif
 
 namespace {
 
@@ -282,6 +287,14 @@ void RunServer(uint16_t port,
 }  // namespace
 
 int main(int argc, char *argv[]) {
+#if BUILDFLAG(CLANG_PROFILING)
+  // Suppress ChromeDriver's own PGO profile dump without modifying
+  // LLVM_PROFILE_FILE (which child Chrome processes inherit). ChromeDriver is a
+  // test harness binary whose profile would otherwise pollute Chrome's PGO data
+  // and risk truncation when Selenium sends SIGTERM after /shutdown.
+  base::DisableClangProfilingProfileWrite();
+#endif
+
   base::CommandLine::Init(argc, argv);
 
   base::AtExitManager at_exit;

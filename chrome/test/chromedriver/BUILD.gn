@@ -431,6 +431,7 @@ if (is_linux) {
     deps = [
       ":automation_client_lib",
       ":lib",
+      "//base",
       "//mojo/core/embedder",
       "//net",
       "//net/traffic_annotation:test_support",
@@ -455,6 +456,7 @@ if (is_linux) {
     deps = [
       ":automation_client_lib",
       ":lib",
+      "//base",
       "//build/win:default_exe_manifest",
       "//mojo/core/embedder",
       "//net",
