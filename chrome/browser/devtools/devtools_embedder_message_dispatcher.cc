@@ -5,10 +5,13 @@
 #include "chrome/browser/devtools/devtools_embedder_message_dispatcher.h"
 
 #include <memory>
+#include <optional>
+#include <string_view>
 
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/raw_ref.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/types/optional_util.h"
 #include "base/values.h"
 #include "chrome/browser/devtools/devtools_dispatch_http_request_params.h"
@@ -85,6 +88,28 @@ bool GetValue(const base::Value& value, RegisterOptions& options) {
   return true;
 }
 
+// Reads a visual element ID, which the frontend sends as a JS number. Returns
+// std::nullopt if the value is missing or does not fit in int64_t: converting
+// an out-of-range double to int64_t is undefined behavior.
+std::optional<int64_t> GetVeId(const base::DictValue& dict,
+                               std::string_view key) {
+  std::optional<double> value = dict.FindDouble(key);
+  if (!value || !base::IsValueInRangeForNumericType<int64_t>(*value)) {
+    return std::nullopt;
+  }
+  return static_cast<int64_t>(*value);
+}
+
+// Like GetVeId(), but returns -1 when the key is absent (or not a number)
+// instead of std::nullopt.
+std::optional<int64_t> GetOptionalVeId(const base::DictValue& dict,
+                                       std::string_view key) {
+  if (!dict.FindDouble(key)) {
+    return -1;
+  }
+  return GetVeId(dict, key);
+}
+
 bool GetValue(const base::Value& value, ImpressionEvent& event) {
   const base::DictValue* dict = value.GetIfDict();
   if (!dict) {
@@ -100,16 +125,19 @@ bool GetValue(const base::Value& value, ImpressionEvent& event) {
     if (!impression_dict) {
       return false;
     }
-    std::optional<double> id = impression_dict->FindDouble("id");
+    std::optional<int64_t> id = GetVeId(*impression_dict, "id");
     std::optional<int> type = impression_dict->FindInt("type");
     if (!id || !type) {
       return false;
     }
 
-    auto& back = event.impressions.emplace_back(
-        VisualElementImpression{static_cast<int64_t>(*id), *type});
+    auto& back =
+        event.impressions.emplace_back(VisualElementImpression{*id, *type});
 
-    base::OptionalUnwrapTo(impression_dict->FindDouble("parent"), back.parent);
+    if (!base::OptionalUnwrapTo(GetOptionalVeId(*impression_dict, "parent"),
+                                back.parent)) {
+      return false;
+    }
     base::OptionalUnwrapTo(impression_dict->FindInt("context"), back.context);
     base::OptionalUnwrapTo(impression_dict->FindInt("width"), back.width);
     base::OptionalUnwrapTo(impression_dict->FindInt("height"), back.height);
@@ -123,7 +151,7 @@ bool GetValue(const base::Value& value, ResizeEvent& event) {
     return false;
   }
 
-  if (!base::OptionalUnwrapTo(dict->FindDouble("veid"), event.veid)) {
+  if (!base::OptionalUnwrapTo(GetVeId(*dict, "veid"), event.veid)) {
     return false;
   }
 
@@ -138,7 +166,7 @@ bool GetValue(const base::Value& value, ClickEvent& event) {
     return false;
   }
 
-  if (!base::OptionalUnwrapTo(dict->FindDouble("veid"), event.veid)) {
+  if (!base::OptionalUnwrapTo(GetVeId(*dict, "veid"), event.veid)) {
     return false;
   }
 
@@ -154,7 +182,7 @@ bool GetValue(const base::Value& value, HoverEvent& event) {
     return false;
   }
 
-  if (!base::OptionalUnwrapTo(dict->FindDouble("veid"), event.veid)) {
+  if (!base::OptionalUnwrapTo(GetVeId(*dict, "veid"), event.veid)) {
     return false;
   }
 
@@ -169,7 +197,7 @@ bool GetValue(const base::Value& value, DragEvent& event) {
     return false;
   }
 
-  if (!base::OptionalUnwrapTo(dict->FindDouble("veid"), event.veid)) {
+  if (!base::OptionalUnwrapTo(GetVeId(*dict, "veid"), event.veid)) {
     return false;
   }
 
@@ -184,7 +212,7 @@ bool GetValue(const base::Value& value, ChangeEvent& event) {
     return false;
   }
 
-  if (!base::OptionalUnwrapTo(dict->FindDouble("veid"), event.veid)) {
+  if (!base::OptionalUnwrapTo(GetVeId(*dict, "veid"), event.veid)) {
     return false;
   }
 
@@ -198,7 +226,9 @@ bool GetValue(const base::Value& value, KeyDownEvent& event) {
     return false;
   }
 
-  base::OptionalUnwrapTo(dict->FindDouble("veid"), event.veid);
+  if (!base::OptionalUnwrapTo(GetOptionalVeId(*dict, "veid"), event.veid)) {
+    return false;
+  }
   base::OptionalUnwrapTo(dict->FindInt("context"), event.context);
   return true;
 }

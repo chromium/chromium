@@ -22,6 +22,7 @@ namespace {
 
 using ::testing::_;
 using ::testing::Eq;
+using ::testing::Field;
 using ::testing::Optional;
 using ::testing::StrictMock;
 
@@ -337,6 +338,70 @@ TEST_F(DevToolsEmbedderMessageDispatcherTest, HandlerWithCallback) {
   EXPECT_FALSE(Dispatch("setIsDocked", base::ListValue().Append("true")));
   EXPECT_FALSE(
       Dispatch("setIsDocked", base::ListValue().Append(true).Append(false)));
+}
+
+TEST_F(DevToolsEmbedderMessageDispatcherTest, VeIdOutOfRangeIsRejected) {
+  EXPECT_CALL(delegate_, RecordClick).Times(0);
+  EXPECT_FALSE(
+      Dispatch("recordClick",
+               base::ListValue().Append(base::DictValue().Set("veid", 1e300))));
+  // static_cast<double>(INT64_MAX) rounds up to 2^63, which is out of range.
+  EXPECT_FALSE(
+      Dispatch("recordClick", base::ListValue().Append(base::DictValue().Set(
+                                  "veid", 9223372036854775808.0))));
+  EXPECT_FALSE(
+      Dispatch("recordClick",
+               base::ListValue().Append(base::DictValue().Set("veid", -1e19))));
+}
+
+TEST_F(DevToolsEmbedderMessageDispatcherTest, VeIdSafeIntegersAreAccepted) {
+  EXPECT_CALL(delegate_,
+              RecordClick(Field(&ClickEvent::veid, int64_t{9007199254740991})));
+  EXPECT_TRUE(
+      Dispatch("recordClick", base::ListValue().Append(base::DictValue().Set(
+                                  "veid", 9007199254740991.0))));
+
+  EXPECT_CALL(delegate_, RecordClick(Field(&ClickEvent::veid,
+                                           int64_t{-9007199254740991})));
+  EXPECT_TRUE(
+      Dispatch("recordClick", base::ListValue().Append(base::DictValue().Set(
+                                  "veid", -9007199254740991.0))));
+}
+
+TEST_F(DevToolsEmbedderMessageDispatcherTest,
+       ImpressionIdOutOfRangeIsRejected) {
+  EXPECT_CALL(delegate_, RecordImpression).Times(0);
+  EXPECT_FALSE(
+      Dispatch("recordImpression",
+               base::ListValue().Append(base::DictValue().Set(
+                   "impressions",
+                   base::ListValue().Append(
+                       base::DictValue().Set("id", 1e300).Set("type", 2))))));
+}
+
+TEST_F(DevToolsEmbedderMessageDispatcherTest,
+       ImpressionParentOutOfRangeIsRejected) {
+  EXPECT_CALL(delegate_, RecordImpression).Times(0);
+  EXPECT_FALSE(Dispatch(
+      "recordImpression",
+      base::ListValue().Append(base::DictValue().Set(
+          "impressions", base::ListValue().Append(
+                             base::DictValue().Set("id", 1).Set("type", 2).Set(
+                                 "parent", -1e19))))));
+}
+
+TEST_F(DevToolsEmbedderMessageDispatcherTest,
+       KeyDownWithoutVeIdIsStillAccepted) {
+  EXPECT_CALL(delegate_, RecordKeyDown(Field(&KeyDownEvent::veid, -1)));
+  EXPECT_TRUE(
+      Dispatch("recordKeyDown", base::ListValue().Append(base::DictValue())));
+}
+
+TEST_F(DevToolsEmbedderMessageDispatcherTest, KeyDownOutOfRangeVeIdIsRejected) {
+  EXPECT_CALL(delegate_, RecordKeyDown).Times(0);
+  EXPECT_FALSE(
+      Dispatch("recordKeyDown",
+               base::ListValue().Append(base::DictValue().Set("veid", 1e300))));
 }
 
 }  // namespace
