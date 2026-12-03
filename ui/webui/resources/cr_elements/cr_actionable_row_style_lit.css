@@ -21,16 +21,16 @@
  * to toggle the attribute based on state, such as whether or not the
  * internal control element is disabled, without affecting any public
  * attributes or properties. */
-:host(:not([effectively-disabled_])) {
+:host(:not([disabled], [effectively-disabled_])) {
   cursor: pointer;
 }
 
-:host(:not([no-hover], [effectively-disabled_]):hover) {
+:host(:not([no-hover], [disabled], [effectively-disabled_]):hover) {
   background-color: var(--cr-actionable-row-hover-background-color,
       var(--cr-hover-background-color));
 }
 
-:host(:not([no-hover], [effectively-disabled_]):active) {
+:host(:not([no-hover], [disabled], [effectively-disabled_]):active) {
   background-color: var(--cr-actionable-row-active-background-color,
       var(--cr-active-background-color));
 }
@@ -38,7 +38,19 @@
 /* Do not show hover or active states for cr-icon-buttons that are
  * embedded within the row to avoid showing multiple layers of
  * backgrounds. */
-:host(:not([no-hover], [effectively-disabled_])) cr-icon-button {
+:host(:not([no-hover], [disabled], [effectively-disabled_])) cr-icon-button {
   --cr-icon-button-hover-background-color: transparent;
   --cr-icon-button-active-background-color: transparent;
+}
+
+@media (forced-colors: active) {
+  :host(:not([no-hover], [disabled], [effectively-disabled_]):is(
+      :hover, :active)) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  cr-icon-button:not([disabled]) {
+    --cr-icon-button-fill-color: currentColor;
+  }
 }

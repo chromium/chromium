@@ -42,6 +42,12 @@
   }
 }
 
+@media (forced-colors: active) {
+  #startIcon {
+    --iron-icon-fill-color: currentColor;
+  }
+}
+
 #labelWrapper {
   flex: 1;
   flex-basis: 0.000000001px;

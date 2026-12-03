@@ -61,6 +61,10 @@ cr-link-row:only-of-type {
   margin-bottom: 0;
 }
 
+cr-link-row.hide-icon {
+  cursor: default;
+}
+
 cr-link-row.hide-icon::part(icon) {
   display: none;
 }
