@@ -141,6 +141,12 @@
   z-index: 3;
 }
 
+#postSelectionRenderer[hide-handles] {
+  --active-region-box-shadow: 0 0 16px 6px
+      color-mix(in srgb, var(--cr-fallback-color-primary) 26%, transparent);
+  --active-region-cutout-corner-radius: 6px;
+}
+
 #regionSelectionLayer[is-selecting] {
   z-index: 2;
 }

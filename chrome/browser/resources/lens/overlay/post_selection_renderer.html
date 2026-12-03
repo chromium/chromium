@@ -32,7 +32,10 @@
     clip-path: rect(
       var(--selection-top) calc(var(--selection-left) + var(--selection-width))
         calc(var(--selection-top) + var(--selection-height)) var(--selection-left) round
-        var(--post-selection-cutout-corner-radius)
+        var(
+          --active-region-cutout-corner-radius,
+          var(--post-selection-cutout-corner-radius)
+        )
     );
     height: 100%;
     inset: 0;
@@ -55,7 +58,10 @@
     /* Scrim is rendered here too, so that the rendered screenshot is dark
      * as if it were under the scrim as well. */
     background-color: var(--color-scrim);
-    border-radius: var(--post-selection-cutout-corner-radius);
+    border-radius: var(
+      --active-region-cutout-corner-radius,
+      var(--post-selection-cutout-corner-radius)
+    );
     height: var(--selection-height);
     left: var(--selection-left);
     margin: auto;
@@ -278,8 +284,14 @@
 
   :host([multi-region-selection-enabled]) #activeRegionShadow {
     display: block;
-    border-radius: var(--post-selection-cutout-corner-radius);
-    box-shadow: 0 0 var(--region-selected-glow-blur-radius, 20px) 2px #9DD2FF;
+    border-radius: var(
+      --active-region-cutout-corner-radius,
+      var(--post-selection-cutout-corner-radius)
+    );
+    box-shadow: var(
+      --active-region-box-shadow,
+      0 0 var(--region-selected-glow-blur-radius, 20px) 2px #9DD2FF
+    );
     height: var(--selection-height);
     left: var(--selection-left);
     pointer-events: none;

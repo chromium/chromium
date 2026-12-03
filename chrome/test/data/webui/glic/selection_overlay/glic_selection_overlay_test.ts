@@ -2881,5 +2881,49 @@ suite('GlicSelectionOverlayLayout', () => {
       assertEquals(4, boxes.length);
       assertTrue(boxes.every(box => getComputedStyle(box).display === 'none'));
     });
+
+    test('HideHandlesUsesSixPxCutoutRadiusAndPrimaryGlow', async () => {
+      await showOverlay({});
+      await select(regionFromPx(200, 100, 80, 28));
+
+      const shadow = overlay.$.postSelectionRenderer.shadowRoot!
+                         .querySelector<HTMLElement>('#activeRegionShadow');
+      const postSelection = overlay.$.postSelectionRenderer.$.postSelection;
+      const canvas = overlay.$.postSelectionRenderer.$.backgroundImageCanvas;
+      assertTrue(!!shadow);
+
+      // With handles shown, a 1-line-height region (<= 36px) uses Lens's 0px
+      // cutout radius and default glow.
+      const defaultShadow = getComputedStyle(shadow).boxShadow;
+      const defaultClipPath = getComputedStyle(canvas).clipPath;
+      assertEquals('0px', getComputedStyle(shadow).borderRadius);
+      assertEquals('0px', getComputedStyle(postSelection).borderRadius);
+      assertFalse(defaultClipPath.includes('round 6px'));
+
+      page.setInteractionOptions({
+        hideHandles: true,
+        skipIntroAnimation: true,
+      });
+      await page.$.flushForTesting();
+      await overlay.updateComplete;
+
+      assertEquals('6px', getComputedStyle(shadow).borderRadius);
+      assertEquals('6px', getComputedStyle(postSelection).borderRadius);
+      assertTrue(getComputedStyle(canvas).clipPath.includes('round 6px'));
+      assertNotEquals('none', getComputedStyle(shadow).boxShadow);
+      assertNotEquals(defaultShadow, getComputedStyle(shadow).boxShadow);
+
+      page.setInteractionOptions({
+        hideHandles: false,
+        skipIntroAnimation: true,
+      });
+      await page.$.flushForTesting();
+      await overlay.updateComplete;
+
+      assertEquals('0px', getComputedStyle(shadow).borderRadius);
+      assertEquals('0px', getComputedStyle(postSelection).borderRadius);
+      assertEquals(defaultClipPath, getComputedStyle(canvas).clipPath);
+      assertEquals(defaultShadow, getComputedStyle(shadow).boxShadow);
+    });
   });
 });
