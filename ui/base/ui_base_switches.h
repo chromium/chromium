@@ -104,6 +104,11 @@ inline constexpr char kUIDisablePartialSwap[] = "ui-disable-partial-swap";
 inline constexpr char kUseSystemClipboard[] = "use-system-clipboard";
 
 // Test related.
+// Disable backgrounding renders for occluded windows. Done for tests to avoid
+// nondeterministic behavior.
+inline constexpr char kDisableBackgroundingOccludedWindowsForTesting[] =
+    "disable-backgrounding-occluded-windows";
+
 // Disable re-use of non-exact resources to fulfill ResourcePool requests.
 // Intended only for use in layout or pixel tests to reduce noise.
 inline constexpr char kDisallowNonExactResourceReuse[] =

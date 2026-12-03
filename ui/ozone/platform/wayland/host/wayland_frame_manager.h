@@ -166,15 +166,17 @@ class WaylandFrameManager {
   // Checks if ACKs for swaps should be sent immediately instead of sending
   // frames to wayland.
   // This is done when window is SUSPENDED or hidden (unmapped) during video
-  // capture to ensure video capture still works when compositors throttle
-  // occluded windows or the surface has no shell role.
+  // capture, or when a visible window is SUSPENDED with
+  // --disable-backgrounding-occluded-windows, to ensure rendering continues
+  // when compositors throttle occluded windows or the surface has no shell
+  // role.
   void EvaluateShouldAckSwapWithoutCommit();
 
   // Checks if frames should be sent without setting frame callbacks. This is
-  // done when window is not focused during video capture as a fallback to
-  // ensure video capture works in case the compositor stops sending frame
-  // callbacks and doesn't support SUSPENDED state yet or SUSPENDED state is
-  // sent after a delay [1].
+  // done when frame callbacks freeze during video capture or with
+  // --disable-backgrounding-occluded-windows as a fallback in case the
+  // compositor stops sending frame callbacks and doesn't support SUSPENDED
+  // state yet or SUSPENDED state is sent after a delay [1].
   // [1] https://gitlab.gnome.org/GNOME/mutter/-/issues/3663
   void EvaluateShouldSkipFrameCallbacks();
 

@@ -63,6 +63,7 @@
 #include "services/network/public/mojom/network_service_test.mojom.h"
 #include "services/tracing/public/cpp/startup_tracing_controller.h"
 #include "storage/browser/quota/quota_settings.h"
+#include "ui/base/ui_base_switches.h"
 #include "ui/display/display_switches.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"

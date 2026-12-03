@@ -30,9 +30,9 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
-#include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "ui/base/ui_base_switches.h"
 #include "ui/views/test/views_test_utils.h"
 
 #if BUILDFLAG(IS_CHROMEOS)

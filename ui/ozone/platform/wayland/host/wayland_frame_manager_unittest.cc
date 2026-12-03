@@ -13,12 +13,14 @@
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_command_line.h"
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
 #include "mojo/public/cpp/system/platform_handle.h"
 #include "skia/ext/skcolorspace_primaries.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/ui_base_switches.h"
 #include "ui/gfx/color_space.h"
 #include "ui/gfx/gpu_fence_handle.h"
 #include "ui/gfx/hdr_metadata.h"
@@ -498,6 +500,44 @@ TEST_F(WaylandFrameManagerTest, UnblockFrames_OnTransitionToSwapWithoutCommit) {
 
   // 2 submitted frames should be cleared and one pending frame should be
   // submitted.
+  EXPECT_EQ(1u, NumSubmittedFrames());
+  EXPECT_FALSE(HasPendingFrameCallback());
+  EXPECT_FALSE(LastSubmittedFrameHasSubmittedBuffers());
+  EXPECT_TRUE(LastSubmittedFrameAcked());
+}
+
+// Tests that --disable-backgrounding-occluded-windows skips frame callbacks
+// after a frame callback freeze and ACKs swaps without commit when suspended,
+// even without active video capture.
+TEST_F(WaylandFrameManagerTest,
+       DisableBackgroundingOccludedWindows_BypassThrottling) {
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+      switches::kDisableBackgroundingOccludedWindowsForTesting);
+
+  InitBufferManager();
+  RecordFrame();
+  EXPECT_EQ(1u, NumSubmittedFrames());
+  EXPECT_TRUE(HasPendingFrameCallback());
+  EXPECT_EQ(0u, NumPendingFrames());
+
+  // A second frame waits for the pending frame callback until it times out.
+  RecordFrame();
+  EXPECT_EQ(1u, NumSubmittedFrames());
+  EXPECT_EQ(1u, NumPendingFrames());
+
+  frame_manager_->FrameCallbackTimeout();
+  EXPECT_EQ(0u, NumPendingFrames());
+  EXPECT_EQ(2u, NumSubmittedFrames());
+
+  // Entering suspended state ACKs swaps without committing to the compositor.
+  WaylandWindow::WindowStates window_states;
+  window_states.is_suspended = true;
+  window_->HandleToplevelConfigure(kWidth, kHeight, window_states);
+  frame_manager_->OnWindowSuspensionChanged();
+
+  RecordFrame();
+  EXPECT_EQ(0u, NumPendingFrames());
   EXPECT_EQ(1u, NumSubmittedFrames());
   EXPECT_FALSE(HasPendingFrameCallback());
   EXPECT_FALSE(LastSubmittedFrameHasSubmittedBuffers());

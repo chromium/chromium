@@ -9,9 +9,11 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/test/scoped_command_line.h"
 #include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/base/ui_base_switches.h"
 #include "ui/gfx/presentation_feedback.h"
 #include "ui/ozone/platform/wayland/host/wayland_frame_manager.h"
 #include "ui/ozone/platform/wayland/test/wayland_test.h"
@@ -333,6 +335,27 @@ TEST_F(BeginFrameSourceWaylandTest, VideoCaptureKeepsSuspendedWindowProducing) {
   ASSERT_EQ(2, delegate_.begin_frame_count);
 
   frame_manager_->ReleaseVideoCapture();
+  delegate_.Ack(/*has_damage=*/false);
+  task_environment_.FastForwardBy(kDefaultInterval);
+  EXPECT_EQ(2, delegate_.begin_frame_count);
+}
+
+// A suspended window keeps producing begin frames when
+// --disable-backgrounding-occluded-windows is set.
+TEST_F(BeginFrameSourceWaylandTest,
+       DisableBackgroundingOccludedWindowsKeepsSuspendedWindowProducing) {
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+      switches::kDisableBackgroundingOccludedWindowsForTesting);
+
+  WaylandWindow::WindowStates window_states;
+  window_states.is_suspended = true;
+  window_->HandleToplevelConfigure(0, 0, window_states);
+  frame_manager_->OnWindowSuspensionChanged();
+
+  source_->SetNeedsBeginFrame(true);
+  task_environment_.FastForwardBy(kDefaultInterval);
+  ASSERT_EQ(1, delegate_.begin_frame_count);
   delegate_.Ack(/*has_damage=*/false);
   task_environment_.FastForwardBy(kDefaultInterval);
   EXPECT_EQ(2, delegate_.begin_frame_count);

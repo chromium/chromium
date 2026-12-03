@@ -87,11 +87,6 @@ const char kDisableAcceleratedVideoEncode[] =
 // users with many windows/tabs and lots of memory.
 const char kDisableBackingStoreLimit[]      = "disable-backing-store-limit";
 
-// Disable backgrounding renders for occluded windows. Done for tests to avoid
-// nondeterministic behavior.
-const char kDisableBackgroundingOccludedWindowsForTesting[] =
-    "disable-backgrounding-occluded-windows";
-
 // Disable task throttling of timer tasks from background pages.
 const char kDisableBackgroundTimerThrottling[] =
     "disable-background-timer-throttling";
