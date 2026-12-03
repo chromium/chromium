@@ -1,6 +1,6 @@
 {
-  "version": "98.14",
-  "log_list_timestamp": "2026-12-01T13:42:17Z",
+  "version": "99.0",
+  "log_list_timestamp": "2026-12-03T13:46:37Z",
   "operators": [
     {
       "name": "Google",
@@ -1444,8 +1444,8 @@
           "monitoring_url": "https://eszigno2026h2.mon.ct.e-szigno.hu/",
           "mmd": 60,
           "state": {
-            "qualified": {
-              "timestamp": "2026-09-22T13:45:00Z"
+            "usable": {
+              "timestamp": "2026-12-03T13:50:00Z"
             }
           },
           "temporal_interval": {
@@ -1462,8 +1462,8 @@
           "monitoring_url": "https://eszigno2027h1.mon.ct.e-szigno.hu/",
           "mmd": 60,
           "state": {
-            "qualified": {
-              "timestamp": "2026-09-22T13:45:00Z"
+            "usable": {
+              "timestamp": "2026-12-03T13:50:00Z"
             }
           },
           "temporal_interval": {
@@ -1480,8 +1480,8 @@
           "monitoring_url": "https://eszigno2027h2.mon.ct.e-szigno.hu/",
           "mmd": 60,
           "state": {
-            "qualified": {
-              "timestamp": "2026-09-22T13:45:00Z"
+            "usable": {
+              "timestamp": "2026-12-03T13:50:00Z"
             }
           },
           "temporal_interval": {
@@ -1498,8 +1498,8 @@
           "monitoring_url": "https://eszigno2028h1.mon.ct.e-szigno.hu/",
           "mmd": 60,
           "state": {
-            "qualified": {
-              "timestamp": "2026-09-22T13:45:00Z"
+            "usable": {
+              "timestamp": "2026-12-03T13:50:00Z"
             }
           },
           "temporal_interval": {
@@ -1516,8 +1516,8 @@
           "monitoring_url": "https://eszigno2028h2.mon.ct.e-szigno.hu/",
           "mmd": 60,
           "state": {
-            "qualified": {
-              "timestamp": "2026-09-22T13:45:00Z"
+            "usable": {
+              "timestamp": "2026-12-03T13:50:00Z"
             }
           },
           "temporal_interval": {
