@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -200,6 +201,10 @@ class ContextualTasksWebView
   void UpdateToolbarStateFromWebContents(content::WebContents* wc,
                                          bool use_last_committed_url = false);
 
+  // Updates the toolbar thread title when Search Web reports a title update or
+  // page change on the active `WebContents`.
+  void OnThreadTitleChanged();
+
   // Synchronizes `scrim_view_` mode and visibility with
   // `is_ghost_loader_visible_` and `is_error_page_visible_`.
   void UpdateScrimVisibility();
@@ -265,6 +270,9 @@ class ContextualTasksWebView
   // Timestamp of the last browser-verified user interaction consumed by
   // `ConsumeUserActivation()` to prevent replay.
   base::TimeTicks last_consumed_interaction_time_;
+
+  // Subscription for synced thread title updates on the active `WebContents`.
+  base::CallbackListSubscription thread_title_changed_subscription_;
 
   base::WeakPtrFactory<ContextualTasksWebView> weak_ptr_factory_{this};
 };
