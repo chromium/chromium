@@ -119,11 +119,13 @@ JavaScriptDialogPresenter* WebStateDelegateBridge::GetJavaScriptDialogPresenter(
 void WebStateDelegateBridge::HandlePermissionsDecisionRequest(
     WebState* source,
     NSArray<NSNumber*>* permissions,
+    const url::Origin& origin,
     WebStatePermissionDecisionHandler handler) {
-  if ([delegate_ respondsToSelector:@selector(webState:
-                                        handlePermissions:decisionHandler:)]) {
+  if ([delegate_ respondsToSelector:@selector(webState:handlePermissions:
+                                              forOrigin:decisionHandler:)]) {
     [delegate_ webState:source
         handlePermissions:permissions
+                forOrigin:origin
           decisionHandler:handler];
   } else {
     handler(PermissionDecisionShowDefaultPrompt);

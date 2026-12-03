@@ -13,6 +13,8 @@
   // Backs up the property with the same name.
   BOOL _javaScriptDialogPresenterRequested;
   // Backs up the property with the same name.
+  url::Origin _lastRequestedPermissionsOrigin;
+  // Backs up the property with the same name.
   GURL _lastRequestedGeolocationOrigin;
 }
 
@@ -26,6 +28,7 @@
 @synthesize didFinishClipboardReadRequested = _didFinishClipboardReadRequested;
 @synthesize permissionsRequestHandled = _permissionsRequestHandled;
 @synthesize geolocationRequestHandled = _geolocationRequestHandled;
+@synthesize lastRequestedPermissionsOrigin = _lastRequestedPermissionsOrigin;
 @synthesize lastRequestedGeolocationOrigin = _lastRequestedGeolocationOrigin;
 @synthesize httpAuthenticationRequested = _httpAuthenticationRequested;
 @synthesize clientCertAuthenticationRequested =
@@ -96,9 +99,11 @@
 
 - (void)webState:(web::WebState*)webState
     handlePermissions:(NSArray<NSNumber*>*)permissions
+            forOrigin:(const url::Origin&)origin
       decisionHandler:(web::WebStatePermissionDecisionHandler)decisionHandler {
   _webState = webState;
   _permissionsRequestHandled = YES;
+  _lastRequestedPermissionsOrigin = origin;
   decisionHandler(web::PermissionDecisionGrant);
 }
 

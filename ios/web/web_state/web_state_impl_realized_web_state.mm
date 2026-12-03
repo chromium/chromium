@@ -49,6 +49,7 @@
 #import "ios/web/web_state/ui/crw_web_view_navigation_proxy.h"
 #import "ios/web/webui/web_ui_ios_controller_factory_registry.h"
 #import "ios/web/webui/web_ui_ios_impl.h"
+#import "net/base/url_util.h"
 #import "net/http/http_util.h"
 #import "url/gurl.h"
 #import "url/url_constants.h"
@@ -1011,16 +1012,17 @@ void WebStateImpl::RealizedWebState::OnStateChangedForPermission(
 
 void WebStateImpl::RealizedWebState::RequestPermissionsWithDecisionHandler(
     NSArray<NSNumber*>* permissions,
-    const GURL& origin,
+    const url::Origin& origin,
     PermissionDecisionHandler web_view_decision_handler) {
-  if (!security_state::IsSchemeCryptographic(origin) &&
-      !security_state::IsOriginLocalhostOrFile(origin)) {
+  if (!GURL::SchemeIsCryptographic(origin.scheme()) &&
+      origin.scheme() != url::kFileScheme &&
+      !net::IsLocalhost(origin.GetURL())) {
     web_view_decision_handler(WKPermissionDecisionDeny);
     return;
   }
   if (delegate_) {
     delegate_->HandlePermissionsDecisionRequest(
-        owner_, permissions, ^(PermissionDecision decision) {
+        owner_, permissions, origin, ^(PermissionDecision decision) {
           web_view_decision_handler(ConvertToWKPermissionDecision(decision));
         });
   } else {

@@ -77,6 +77,7 @@
 #import "ui/base/l10n/l10n_util.h"
 #import "ui/base/models/image_model.h"
 #import "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#import "url/origin.h"
 
 const char kURL1[] = "https://www.some.url.com";
 const char kURL2[] = "https://www.some.url2.com";
@@ -589,6 +590,7 @@ TEST_F(WebStateDelegateBrowserAgentTest,
   base::test::TestFuture<web::PermissionDecision> decision_future;
   delegate()->HandlePermissionsDecisionRequest(
       web_state, @[ @(web::PermissionCamera) ],
+      url::Origin::Create(web_state->GetLastCommittedURL()),
       base::CallbackToBlock(decision_future.GetCallback()));
   EXPECT_EQ(web::PermissionDecisionGrant, decision_future.Get());
   histogram_tester.ExpectUniqueSample(
@@ -616,6 +618,7 @@ TEST_F(WebStateDelegateBrowserAgentTest,
   base::test::TestFuture<web::PermissionDecision> decision_future;
   delegate()->HandlePermissionsDecisionRequest(
       web_state, @[ @(web::PermissionMicrophone) ],
+      url::Origin::Create(web_state->GetLastCommittedURL()),
       base::CallbackToBlock(decision_future.GetCallback()));
   EXPECT_EQ(web::PermissionDecisionDeny, decision_future.Get());
   histogram_tester.ExpectUniqueSample(
@@ -646,6 +649,7 @@ TEST_F(WebStateDelegateBrowserAgentTest,
   base::test::TestFuture<web::PermissionDecision> decision_future;
   delegate()->HandlePermissionsDecisionRequest(
       web_state, @[ @(web::PermissionCamera), @(web::PermissionMicrophone) ],
+      url::Origin::Create(web_state->GetLastCommittedURL()),
       base::CallbackToBlock(decision_future.GetCallback()));
   EXPECT_EQ(web::PermissionDecisionDeny, decision_future.Get());
   histogram_tester.ExpectUniqueSample(
@@ -673,8 +677,11 @@ TEST_F(WebStateDelegateBrowserAgentTest,
       GURL(kURL1), GURL(kURL1), ContentSettingsType::MEDIASTREAM_CAMERA,
       CONTENT_SETTING_ALLOW);
 
+  const url::Origin origin =
+      url::Origin::Create(web_state->GetLastCommittedURL());
   delegate()->HandlePermissionsDecisionRequest(
       web_state, @[ @(web::PermissionCamera), @(web::PermissionMicrophone) ],
+      origin,
       ^(web::PermissionDecision decision){
       });
 
@@ -702,8 +709,10 @@ TEST_F(WebStateDelegateBrowserAgentTest,
       GURL(kURL1), GURL(kURL1), ContentSettingsType::MEDIASTREAM_CAMERA,
       CONTENT_SETTING_ALLOW);
 
+  const url::Origin origin =
+      url::Origin::Create(web_state->GetLastCommittedURL());
   delegate()->HandlePermissionsDecisionRequest(
-      web_state, @[ @(web::PermissionCamera) ],
+      web_state, @[ @(web::PermissionCamera) ], origin,
       ^(web::PermissionDecision decision){
       });
 
@@ -736,6 +745,7 @@ TEST_F(WebStateDelegateBrowserAgentTest,
   base::test::TestFuture<web::PermissionDecision> decision_future;
   delegate()->HandlePermissionsDecisionRequest(
       web_state, @[ @(web::PermissionCamera) ],
+      url::Origin::Create(web_state->GetLastCommittedURL()),
       base::CallbackToBlock(decision_future.GetCallback()));
   EXPECT_EQ(web::PermissionDecisionDeny, decision_future.Get());
   histogram_tester.ExpectUniqueSample(
@@ -762,6 +772,7 @@ TEST_F(WebStateDelegateBrowserAgentTest,
   base::test::TestFuture<web::PermissionDecision> decision_future;
   delegate()->HandlePermissionsDecisionRequest(
       web_state, @[ @(web::PermissionCamera), @(web::PermissionMicrophone) ],
+      url::Origin::Create(web_state->GetLastCommittedURL()),
       base::CallbackToBlock(decision_future.GetCallback()));
   EXPECT_EQ(web::PermissionDecisionDeny, decision_future.Get());
   histogram_tester.ExpectUniqueSample(
@@ -982,6 +993,7 @@ TEST_F(WebStateDelegateBrowserAgentTest,
   base::test::TestFuture<web::PermissionDecision> decision_future;
   delegate()->HandlePermissionsDecisionRequest(
       web_state, @[ @(web::PermissionCamera) ],
+      url::Origin::Create(web_state->GetLastCommittedURL()),
       base::CallbackToBlock(decision_future.GetCallback()));
   EXPECT_EQ(web::PermissionDecisionDeny, decision_future.Get());
   EXPECT_EQ(0, overlay_request_count);
@@ -1004,6 +1016,7 @@ TEST_F(WebStateDelegateBrowserAgentTest,
   base::test::TestFuture<web::PermissionDecision> decision_future;
   delegate()->HandlePermissionsDecisionRequest(
       web_state, @[ @(web::PermissionMicrophone) ],
+      url::Origin::Create(web_state->GetLastCommittedURL()),
       base::CallbackToBlock(decision_future.GetCallback()));
   EXPECT_EQ(web::PermissionDecisionDeny, decision_future.Get());
   histogram_tester.ExpectUniqueSample(
@@ -1025,6 +1038,7 @@ TEST_F(WebStateDelegateBrowserAgentTest,
   base::test::TestFuture<web::PermissionDecision> decision_future;
   delegate()->HandlePermissionsDecisionRequest(
       web_state, @[ @(web::PermissionCamera), @(web::PermissionMicrophone) ],
+      url::Origin::Create(web_state->GetLastCommittedURL()),
       base::CallbackToBlock(decision_future.GetCallback()));
   EXPECT_EQ(web::PermissionDecisionDeny, decision_future.Get());
   histogram_tester.ExpectUniqueSample(
@@ -1048,8 +1062,10 @@ TEST_F(WebStateDelegateBrowserAgentTest,
       InstallCountingOverlayRequestInstaller(
           web_state, OverlayModality::kWebContentArea, &overlay_request_count);
 
+  const url::Origin origin =
+      url::Origin::Create(web_state->GetLastCommittedURL());
   delegate()->HandlePermissionsDecisionRequest(
-      web_state, @[ @(web::PermissionCamera) ],
+      web_state, @[ @(web::PermissionCamera) ], origin,
       ^(web::PermissionDecision decision){
       });
   EXPECT_EQ(1, overlay_request_count);
@@ -1075,8 +1091,10 @@ TEST_F(WebStateDelegateBrowserAgentTest,
       InstallCountingOverlayRequestInstaller(
           web_state, OverlayModality::kWebContentArea, &overlay_request_count);
 
+  const url::Origin origin =
+      url::Origin::Create(web_state->GetLastCommittedURL());
   delegate()->HandlePermissionsDecisionRequest(
-      web_state, @[ @(web::PermissionCamera) ],
+      web_state, @[ @(web::PermissionCamera) ], origin,
       ^(web::PermissionDecision decision){
       });
   EXPECT_EQ(1, overlay_request_count);
@@ -1104,8 +1122,10 @@ TEST_F(WebStateDelegateBrowserAgentTest,
       InstallCountingOverlayRequestInstaller(
           web_state, OverlayModality::kWebContentArea, &overlay_request_count);
 
+  const url::Origin origin =
+      url::Origin::Create(web_state->GetLastCommittedURL());
   delegate()->HandlePermissionsDecisionRequest(
-      web_state, @[ @(web::PermissionCamera) ],
+      web_state, @[ @(web::PermissionCamera) ], origin,
       ^(web::PermissionDecision decision){
       });
   EXPECT_EQ(1, overlay_request_count);

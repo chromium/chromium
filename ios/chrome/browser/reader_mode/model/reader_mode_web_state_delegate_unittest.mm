@@ -13,6 +13,7 @@
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
+#import "url/origin.h"
 
 namespace {
 
@@ -53,6 +54,7 @@ class MockWebStateDelegate : public web::WebStateDelegate {
               HandlePermissionsDecisionRequest,
               (web::WebState*,
                NSArray<NSNumber*>*,
+               const url::Origin&,
                web::WebStatePermissionDecisionHandler),
               (override));
   MOCK_METHOD(void,
@@ -172,8 +174,9 @@ TEST_F(ReaderModeWebStateDelegateTest, OnClientCertAuthRequiredNotForwarded) {
 // Tests that HandlePermissionsDecisionRequest is not forwarded.
 TEST_F(ReaderModeWebStateDelegateTest,
        HandlePermissionsDecisionRequestNotForwarded) {
-  EXPECT_CALL(mock_web_state_delegate_, HandlePermissionsDecisionRequest(
-                                            testing::_, testing::_, testing::_))
+  EXPECT_CALL(mock_web_state_delegate_,
+              HandlePermissionsDecisionRequest(testing::_, testing::_,
+                                               testing::_, testing::_))
       .Times(0);
   __block bool callback_called = false;
   web::WebStatePermissionDecisionHandler handler =
@@ -181,7 +184,8 @@ TEST_F(ReaderModeWebStateDelegateTest,
         callback_called = true;
       };
   reader_mode_web_state_delegate_.HandlePermissionsDecisionRequest(
-      nullptr, @[], std::move(handler));
+      nullptr, @[], url::Origin::Create(GURL("https://example.com")),
+      std::move(handler));
   EXPECT_TRUE(callback_called);
 }
 

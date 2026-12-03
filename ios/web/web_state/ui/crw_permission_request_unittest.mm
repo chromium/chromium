@@ -16,6 +16,7 @@
 #import "ios/web/public/test/web_test_with_web_state.h"
 #import "ios/web/web_state/web_state_impl.h"
 #import "url/gurl.h"
+#import "url/origin.h"
 
 @interface FakeCRWPermissionPresenter : NSObject <CRWPermissionPresenter>
 @property(nonatomic, assign) web::WebStateImpl* presentingWebState;
@@ -46,6 +47,11 @@
 namespace {
 
 const char kTestOrigin[] = "https://example.com";
+
+// Returns `kTestOrigin` as a `url::Origin`.
+url::Origin TestOrigin() {
+  return url::Origin::Create(GURL(kTestOrigin));
+}
 
 // A test double SequencedTaskRunner that rejects all posted tasks.
 class RejectingSequencedTaskRunner final : public base::SequencedTaskRunner {
@@ -126,7 +132,7 @@ TEST_F(CRWPermissionRequestTest, MediaCaptureDenyWhenWebStateMissing) {
 
   presenter().presentingWebState = nullptr;
   [request displayPromptForMediaCaptureType:WKMediaCaptureTypeCamera
-                                     origin:GURL(kTestOrigin)];
+                                     origin:TestOrigin()];
 
   ASSERT_TRUE(future.Wait());
   EXPECT_EQ(future.Take(), WKPermissionDecisionDeny);
@@ -144,7 +150,7 @@ TEST_F(CRWPermissionRequestTest, MediaCaptureDenyWhenPresenterDeallocated) {
   EXPECT_FALSE(future.IsReady());
 
   [request displayPromptForMediaCaptureType:WKMediaCaptureTypeCamera
-                                     origin:GURL(kTestOrigin)];
+                                     origin:TestOrigin()];
 
   ASSERT_TRUE(future.Wait());
   EXPECT_EQ(future.Take(), WKPermissionDecisionDeny);
@@ -163,7 +169,7 @@ TEST_F(CRWPermissionRequestTest, MediaCaptureDenyWhenTaskRunnerFails) {
   EXPECT_FALSE(future.IsReady());
 
   [request displayPromptForMediaCaptureType:WKMediaCaptureTypeCamera
-                                     origin:GURL(kTestOrigin)];
+                                     origin:TestOrigin()];
 
   ASSERT_TRUE(future.Wait());
   EXPECT_EQ(future.Take(), WKPermissionDecisionDeny);
@@ -182,10 +188,10 @@ TEST_F(CRWPermissionRequestTest, MediaCaptureSingleDecisionInvoked) {
   EXPECT_FALSE(future.IsReady());
 
   [request displayPromptForMediaCaptureType:WKMediaCaptureTypeCamera
-                                     origin:GURL(kTestOrigin)];
+                                     origin:TestOrigin()];
 
   [request displayPromptForMediaCaptureType:WKMediaCaptureTypeCamera
-                                     origin:GURL(kTestOrigin)];
+                                     origin:TestOrigin()];
 
   ASSERT_TRUE(future.Wait());
   EXPECT_EQ(future.Take(), WKPermissionDecisionGrant);
@@ -215,7 +221,7 @@ TEST_F(CRWPermissionRequestTest,
   EXPECT_FALSE(future.IsReady());
 
   [request displayPromptForMediaCaptureType:WKMediaCaptureTypeCamera
-                                     origin:GURL(kTestOrigin)];
+                                     origin:TestOrigin()];
 
   ASSERT_TRUE(future.Wait());
   EXPECT_EQ(future.Take(), WKPermissionDecisionGrant);

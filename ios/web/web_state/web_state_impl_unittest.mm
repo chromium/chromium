@@ -1318,4 +1318,52 @@ TEST_F(WebStateImplTest,
   EXPECT_EQ(result_decision, WKPermissionDecisionPrompt);
 }
 
+// Tests that RequestPermissionsWithDecisionHandler forwards the requesting
+// origin to the delegate, even when it differs from the last committed URL.
+TEST_F(WebStateImplTest, RequestPermissionsForwardsOriginToDelegate) {
+  std::unique_ptr<WebStateImpl> web_state =
+      CreateWebStateImpl(WebState::CreateParams(GetBrowserState()));
+  FakeWebStateDelegate delegate;
+  delegate.SetPermissionDecision(PermissionDecisionGrant);
+  web_state->SetDelegate(&delegate);
+  ASSERT_TRUE(web_state->GetLastCommittedURL().is_empty());
+
+  __block bool called = false;
+  __block WKPermissionDecision result_decision = WKPermissionDecisionPrompt;
+  const url::Origin secure_origin =
+      url::Origin::Create(GURL("https://secure.example.com"));
+
+  web_state->RequestPermissionsWithDecisionHandler(
+      @[ @(PermissionMicrophone) ], secure_origin,
+      ^(WKPermissionDecision decision) {
+        called = true;
+        result_decision = decision;
+      });
+
+  EXPECT_TRUE(called);
+  EXPECT_EQ(result_decision, WKPermissionDecisionGrant);
+  EXPECT_EQ(delegate.last_requested_permissions_origin(), secure_origin);
+}
+
+// Tests that RequestPermissionsWithDecisionHandler denies non-secure origins
+// without consulting the delegate.
+TEST_F(WebStateImplTest, RequestPermissionsInsecureOrigin) {
+  std::unique_ptr<WebStateImpl> web_state =
+      CreateWebStateImpl(WebState::CreateParams(GetBrowserState()));
+  FakeWebStateDelegate delegate;
+  delegate.SetPermissionDecision(PermissionDecisionGrant);
+  web_state->SetDelegate(&delegate);
+
+  __block WKPermissionDecision result_decision = WKPermissionDecisionPrompt;
+  web_state->RequestPermissionsWithDecisionHandler(
+      @[ @(PermissionCamera) ],
+      url::Origin::Create(GURL("http://insecure.example.com")),
+      ^(WKPermissionDecision decision) {
+        result_decision = decision;
+      });
+
+  EXPECT_EQ(result_decision, WKPermissionDecisionDeny);
+  EXPECT_FALSE(delegate.last_requested_permissions());
+}
+
 }  // namespace web

@@ -60,6 +60,7 @@ data/http_server_files/passport_form.html
 data/http_server_files/pastebin_page.html
 data/http_server_files/permissions/camera_and_microphone.html
 data/http_server_files/permissions/camera_only.html
+data/http_server_files/permissions/cross_origin_iframe.html
 data/http_server_files/permissions/microphone_only.html
 data/http_server_files/permissions/microphone_recursion.html
 data/http_server_files/pony.html

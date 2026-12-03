@@ -228,7 +228,7 @@ class WebStateImpl::RealizedWebState final : public NavigationManagerDelegate {
   void OnStateChangedForPermission(Permission permission);
   void RequestPermissionsWithDecisionHandler(
       NSArray<NSNumber*>* permissions,
-      const GURL& origin,
+      const url::Origin& origin,
       PermissionDecisionHandler web_view_decision_handler);
   // Requests the user's permission to access geolocation on `origin`.
   void RequestGeolocationPermissionWithDecisionHandler(

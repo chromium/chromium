@@ -20,6 +20,7 @@
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #import "ui/base/page_transition_types.h"
+#import "url/origin.h"
 
 // Class which conforms to CRWWebStateDelegate protocol, but does not implement
 // any optional methods.
@@ -158,27 +159,30 @@ TEST_F(WebStateDelegateBridgeTest, HandlePermissionsDecisionRequest) {
   __block bool callback_called = false;
   EXPECT_FALSE([delegate_ permissionsRequestHandled]);
   EXPECT_FALSE([delegate_ webState]);
+  const url::Origin origin = url::Origin::Create(GURL("https://example.com"));
   bridge_->HandlePermissionsDecisionRequest(
-      &fake_web_state_, @[], ^(PermissionDecision decision) {
+      &fake_web_state_, @[], origin, ^(PermissionDecision decision) {
         EXPECT_EQ(decision, PermissionDecisionGrant);
         callback_called = true;
       });
   EXPECT_TRUE([delegate_ permissionsRequestHandled]);
   EXPECT_EQ(&fake_web_state_, [delegate_ webState]);
+  EXPECT_EQ(origin, [delegate_ lastRequestedPermissionsOrigin]);
   EXPECT_TRUE(callback_called);
 }
 
 // Tests `HandlePermissionsDecisionRequest` forwarding to delegate which does
-// not implement `webState:handlePermissions:decisionHandler:` method.
+// not implement `webState:handlePermissions:forOrigin:decisionHandler:` method.
 TEST_F(WebStateDelegateBridgeTest,
        HandlePermissionsDecisionRequestWithNoDelegateMethod) {
   __block bool callback_called = false;
   empty_delegate_bridge_->HandlePermissionsDecisionRequest(
-      nullptr, @[], ^(PermissionDecision decision) {
+      nullptr, @[], url::Origin::Create(GURL("https://example.com")),
+      ^(PermissionDecision decision) {
         // Default decision `PermissionDecisionShowDefaultPrompt` will be used
         // when delegate doesn't implement
-        // `webState:handlePermissions:decisionHandler:` method to handle the
-        // permissions.
+        // `webState:handlePermissions:forOrigin:decisionHandler:` method to
+        // handle the permissions.
         EXPECT_EQ(decision, PermissionDecisionShowDefaultPrompt);
         callback_called = true;
       });

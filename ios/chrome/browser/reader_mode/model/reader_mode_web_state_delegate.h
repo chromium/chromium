@@ -40,6 +40,7 @@ class ReaderModeWebStateDelegate : public web::WebStateDelegate {
   void HandlePermissionsDecisionRequest(
       web::WebState* source,
       NSArray<NSNumber*>* permissions,
+      const url::Origin& origin,
       web::WebStatePermissionDecisionHandler handler) override;
   void ContextMenuConfiguration(
       web::WebState* source,

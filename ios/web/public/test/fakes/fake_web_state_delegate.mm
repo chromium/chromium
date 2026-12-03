@@ -149,8 +149,10 @@ void FakeWebStateDelegate::OnProxyAuthChallenge(
 void FakeWebStateDelegate::HandlePermissionsDecisionRequest(
     WebState* source,
     NSArray<NSNumber*>* permissions,
+    const url::Origin& origin,
     WebStatePermissionDecisionHandler handler) {
   last_requested_permissions_ = permissions;
+  last_requested_permissions_origin_ = origin;
   if (should_handle_permission_decision_) {
     handler(permission_decision_);
   }

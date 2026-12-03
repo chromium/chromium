@@ -144,7 +144,7 @@ void RecordHistogramForPermissionRequestForWKMediaCaptureType(
       [[CRWPermissionRequest alloc] initWithPresenter:self
                                       decisionHandler:decisionHandler
                                          onTaskRunner:self.mainTaskRunner];
-  GURL securityOrigin = web::GURLOriginWithWKSecurityOrigin(origin);
+  url::Origin securityOrigin = web::OriginWithWKSecurityOrigin(origin);
   if (web::GetWebClient()->EnableFullscreenAPI()) {
     if (@available(iOS 16, *)) {
       if (webView.fullscreenState == WKFullscreenStateInFullscreen ||

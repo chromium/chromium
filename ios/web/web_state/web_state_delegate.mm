@@ -67,6 +67,7 @@ JavaScriptDialogPresenter* WebStateDelegate::GetJavaScriptDialogPresenter(
 void WebStateDelegate::HandlePermissionsDecisionRequest(
     WebState* source,
     NSArray<NSNumber*>* permissions,
+    const url::Origin& origin,
     WebStatePermissionDecisionHandler handler) {
   handler(PermissionDecisionShowDefaultPrompt);
 }

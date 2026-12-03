@@ -308,7 +308,7 @@ class WebStateImpl final : public WebState {
   // top-level `origin`.
   typedef void (^PermissionDecisionHandler)(WKPermissionDecision decision);
   void RequestPermissionsWithDecisionHandler(NSArray<NSNumber*>* permissions,
-                                             const GURL& origin,
+                                             const url::Origin& origin,
                                              PermissionDecisionHandler handler);
 
   // Requests the user's permission to access geolocation on `origin`.

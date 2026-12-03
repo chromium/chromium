@@ -67,11 +67,13 @@
 - (web::JavaScriptDialogPresenter*)javaScriptDialogPresenterForWebState:
     (web::WebState*)webState;
 
-// Called when the media permission is requested and to acquire the decision
-// handler needed to process the user's decision to grant, deny media
-// permissions or show the default prompt that asks for permissions.
+// Called when the media permission is requested, with the top-level `origin`
+// that WebKit attributes the request to, and to acquire the decision handler
+// needed to process the user's decision to grant, deny media permissions or
+// show the default prompt that asks for permissions.
 - (void)webState:(web::WebState*)webState
     handlePermissions:(NSArray<NSNumber*>*)permissions
+            forOrigin:(const url::Origin&)origin
       decisionHandler:(web::WebStatePermissionDecisionHandler)decisionHandler;
 
 // Called when geolocation permission is requested and to acquire the decision
@@ -190,6 +192,7 @@ class WebStateDelegateBridge : public web::WebStateDelegate {
   void HandlePermissionsDecisionRequest(
       WebState* source,
       NSArray<NSNumber*>* permissions,
+      const url::Origin& origin,
       WebStatePermissionDecisionHandler handler) override;
   void RequestGeolocationPermission(
       WebState* source,

@@ -6,6 +6,7 @@
 #define IOS_WEB_PUBLIC_TEST_CRW_FAKE_WEB_STATE_DELEGATE_H_
 
 #import "ios/web/public/web_state_delegate_bridge.h"
+#import "url/origin.h"
 
 // Stub implementation for CRWWebStateDelegate protocol.
 @interface CRWFakeWebStateDelegate : NSObject <CRWWebStateDelegate>
@@ -35,8 +36,13 @@
 @property(nonatomic, readonly) BOOL didFinishClipboardReadRequested;
 // Whether `javaScriptDialogPresenterForWebState:` has been called or not.
 @property(nonatomic, readonly) BOOL javaScriptDialogPresenterRequested;
-// Whether `webState:handlePermissions:decisionHandler` has been called or not.
+// Whether `webState:handlePermissions:forOrigin:decisionHandler:` has been
+// called or not.
 @property(nonatomic, readonly) BOOL permissionsRequestHandled;
+// Last origin requested via
+// `webState:handlePermissions:forOrigin:decisionHandler:`.
+@property(nonatomic, readonly)
+    const url::Origin& lastRequestedPermissionsOrigin;
 // Whether `webState:requestGeolocation:decisionHandler:` has been called or
 // not.
 @property(nonatomic, readonly) BOOL geolocationRequestHandled;

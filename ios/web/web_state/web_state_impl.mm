@@ -458,7 +458,7 @@ void WebStateImpl::RemoveAllWebFrames() {
 
 void WebStateImpl::RequestPermissionsWithDecisionHandler(
     NSArray<NSNumber*>* permissions,
-    const GURL& origin,
+    const url::Origin& origin,
     PermissionDecisionHandler handler) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   RealizedState()->RequestPermissionsWithDecisionHandler(permissions, origin,

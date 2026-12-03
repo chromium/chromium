@@ -21,6 +21,10 @@ class TabInsertionBrowserAgent;
 @protocol WebStateContainerViewProvider;
 class GURL;
 
+namespace url {
+class Origin;
+}  // namespace url
+
 // A browser agent that acts as the delegate for all webstates in its browser.
 // This object handles assigning itself as the delegate to webstates as they are
 // added to the browser's WebStateList (and unassigning them when they leave).
@@ -78,6 +82,7 @@ class WebStateDelegateBrowserAgent
   void HandlePermissionsDecisionRequest(
       web::WebState* source,
       NSArray<NSNumber*>* permissions,
+      const url::Origin& origin,
       web::WebStatePermissionDecisionHandler handler) override;
   void RequestGeolocationPermission(
       web::WebState* source,

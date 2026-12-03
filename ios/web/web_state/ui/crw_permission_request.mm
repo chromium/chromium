@@ -56,7 +56,7 @@ WKPermissionDecision GetFinalDecision(id<CRWPermissionPresenter> presenter,
 void DisplayPromptForMediaCapture(
     id<CRWPermissionPresenter> presenter,
     WKMediaCaptureType media_capture_type,
-    const GURL& origin,
+    const url::Origin& origin,
     base::OnceCallback<void(WKPermissionDecision)> callback) {
   if (web::WebStateImpl* web_state_impl = GetPresentingWebState(presenter)) {
     web::GetWebClient()->WillDisplayMediaCapturePermissionPrompt(
@@ -142,7 +142,7 @@ void DisplayPromptForGeolocation(
 }
 
 - (void)displayPromptForMediaCaptureType:(WKMediaCaptureType)mediaCaptureType
-                                  origin:(const GURL&)origin {
+                                  origin:(const url::Origin&)origin {
   if (!_decisionCallback) {
     return;
   }

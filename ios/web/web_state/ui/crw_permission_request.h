@@ -9,6 +9,7 @@
 
 #import "base/memory/scoped_refptr.h"
 #import "url/gurl.h"
+#import "url/origin.h"
 
 namespace base {
 class SequencedTaskRunner;
@@ -43,7 +44,7 @@ class WebStateImpl;
 // Displays a prompt to users and asks capture permission for `mediaCaptureType`
 // coming from a page with the given `origin`.
 - (void)displayPromptForMediaCaptureType:(WKMediaCaptureType)mediaCaptureType
-                                  origin:(const GURL&)origin;
+                                  origin:(const url::Origin&)origin;
 
 // Displays a prompt to users and asks geolocation permission coming from a
 // page with the given `origin`.

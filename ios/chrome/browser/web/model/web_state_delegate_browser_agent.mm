@@ -455,6 +455,7 @@ WebStateDelegateBrowserAgent::GetJavaScriptDialogPresenter(
 void WebStateDelegateBrowserAgent::HandlePermissionsDecisionRequest(
     web::WebState* source,
     NSArray<NSNumber*>* permissions,
+    const url::Origin& origin,
     web::WebStatePermissionDecisionHandler handler) {
   ProfileIOS* profile = ProfileIOS::FromBrowserState(source->GetBrowserState());
   // For supervised users, sites can be denied permission to access camera or

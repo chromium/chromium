@@ -24,6 +24,7 @@
 #import "testing/gtest_mac.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "url/origin.h"
 
 using base::test::ios::kWaitForPageLoadTimeout;
 using base::test::ios::kWaitForUIElementTimeout;
@@ -508,8 +509,9 @@ TEST_F(PermissionsInttest, TestsThatClosingTabBeforeDecisionDeniesPermission) {
             decision = static_cast<NSInteger>(wk_permission_decision);
           }
              onTaskRunner:base::SequencedTaskRunner::GetCurrentDefault()];
-    [request displayPromptForMediaCaptureType:WKMediaCaptureTypeCamera
-                                       origin:GURL(kSecureUrl)];
+    [request
+        displayPromptForMediaCaptureType:WKMediaCaptureTypeCamera
+                                  origin:url::Origin::Create(GURL(kSecureUrl))];
   }
 
   EXPECT_TRUE(WaitUntilConditionOrTimeout(kWaitForPageLoadTimeout, true, ^bool {
@@ -610,12 +612,28 @@ TEST_F(PermissionsInttest, TestPermissionDeniedForNonSecureOrigin) {
           decision = static_cast<NSInteger>(wk_permission_decision);
         }
            onTaskRunner:base::SequencedTaskRunner::GetCurrentDefault()];
-  [request displayPromptForMediaCaptureType:WKMediaCaptureTypeCamera
-                                     origin:GURL(kInsecureUrl)];
+  [request
+      displayPromptForMediaCaptureType:WKMediaCaptureTypeCamera
+                                origin:url::Origin::Create(GURL(kInsecureUrl))];
 
   EXPECT_TRUE(WaitUntilConditionOrTimeout(kWaitForPageLoadTimeout, true, ^bool {
     return decision == static_cast<NSInteger>(WKPermissionDecisionDeny);
   }));
+}
+
+// Tests that a request from a cross-origin iframe is attributed to the
+// top-level document's origin.
+TEST_F(PermissionsInttest, TestsThatIframeRequestUsesTopLevelOrigin) {
+  delegate_.SetPermissionDecision(PermissionDecisionGrant);
+  const GURL top_url =
+      test_server_->GetURL("localhost", "/cross_origin_iframe.html");
+  test::LoadUrl(web_state(), top_url);
+  EXPECT_TRUE(WaitUntilConditionOrTimeout(kWaitForPageLoadTimeout, true, ^bool {
+    return LastRequestedPermissionsMatchesPermissions(
+        @[ @(PermissionMicrophone) ]);
+  }));
+  EXPECT_EQ(url::Origin::Create(top_url),
+            delegate_.last_requested_permissions_origin());
 }
 
 #endif  // TARGET_OS_SIMULATOR

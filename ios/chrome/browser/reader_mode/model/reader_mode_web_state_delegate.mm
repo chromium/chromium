@@ -79,6 +79,7 @@ void ReaderModeWebStateDelegate::OnAuthRequired(
 void ReaderModeWebStateDelegate::HandlePermissionsDecisionRequest(
     web::WebState* source,
     NSArray<NSNumber*>* permissions,
+    const url::Origin& origin,
     web::WebStatePermissionDecisionHandler handler) {
   handler(web::PermissionDecisionDeny);
 }

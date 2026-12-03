@@ -20,6 +20,10 @@
 @protocol CRWResponderInputView;
 @class UIViewController;
 
+namespace url {
+class Origin;
+}  // namespace url
+
 namespace web {
 
 struct ContextMenuParams;
@@ -86,7 +90,11 @@ class WebStateDelegate {
       WebState* source);
 
   // Called when web resource requests the user's permission to access
-  // `web::Permission`.
+  // `web::Permission`. `origin` is the top-level document origin that WebKit
+  // attributes the request to, including for requests from iframes (see
+  // `UIDelegate::UIClient::decidePolicyForUserMediaPermissionRequest` in
+  // WebKit). It may differ from the origin of the last committed URL of
+  // `source` (e.g. while a popup's initial navigation is still pending).
   //
   // The delegate should use the `handler` function to answer to the request to
   // grant, deny media permissions or show the default prompt that asks for
@@ -94,6 +102,7 @@ class WebStateDelegate {
   virtual void HandlePermissionsDecisionRequest(
       WebState* source,
       NSArray<NSNumber*>* permissions,
+      const url::Origin& origin,
       WebStatePermissionDecisionHandler handler);
 
   // Called when a web resource from `origin` requests the user's permission to

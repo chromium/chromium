@@ -13,6 +13,7 @@
 #import "base/memory/raw_ptr.h"
 #import "ios/web/public/test/fakes/fake_java_script_dialog_presenter.h"
 #import "ios/web/public/web_state_delegate.h"
+#import "url/origin.h"
 
 namespace web {
 
@@ -114,6 +115,7 @@ class FakeWebStateDelegate : public WebStateDelegate {
   void HandlePermissionsDecisionRequest(
       WebState* source,
       NSArray<NSNumber*>* permissions,
+      const url::Origin& origin,
       WebStatePermissionDecisionHandler handler) override;
   void RequestGeolocationPermission(
       WebState* source,
@@ -188,9 +190,18 @@ class FakeWebStateDelegate : public WebStateDelegate {
     return last_requested_permissions_;
   }
 
-  // Clears the last requested permissions passed to
+  // Clears the last requested permissions and origin passed to
   // `HandlePermissionsDecisionRequest`.
-  void ClearLastRequestedPermissions() { last_requested_permissions_ = nil; }
+  void ClearLastRequestedPermissions() {
+    last_requested_permissions_ = nil;
+    last_requested_permissions_origin_ = url::Origin();
+  }
+
+  // Returns the last requested permissions origin passed to
+  // `HandlePermissionsDecisionRequest`.
+  const url::Origin& last_requested_permissions_origin() const {
+    return last_requested_permissions_origin_;
+  }
 
   // Returns the last requested geolocation origin passed to
   // `RequestGeolocationPermission`.
@@ -233,6 +244,7 @@ class FakeWebStateDelegate : public WebStateDelegate {
   std::unique_ptr<FakeProxyAuthenticationRequest>
       last_proxy_authentication_request_;
   NSArray<NSNumber*>* last_requested_permissions_;
+  url::Origin last_requested_permissions_origin_;
   GURL last_requested_geolocation_origin_;
   bool should_allow_app_launching_ = false;
   PermissionDecision permission_decision_ = PermissionDecisionDeny;
