@@ -39,10 +39,17 @@ bool BlockAllocatorPool::Add(BufferId buffer_id,
     return false;
   }
 
+  // Keep the list circular so that Allocate() can wrap around to older
+  // entries, whose blocks may have been freed since they last filled up. This
+  // must be set before `new_entry` is published below.
+  new_entry->next.store(&entries_.front(), std::memory_order_relaxed);
   if (previous_tail) {
-    previous_tail->next = new_entry;
+    // Publishes `new_entry`. Balanced by the load-acquire of `next` in
+    // Allocate().
+    previous_tail->next.store(new_entry, std::memory_order_release);
   } else {
-    // Balanced by a load-acquire in Allocate().
+    // Publishes `new_entry`. Balanced by the load-acquire of `active_entry_` in
+    // Allocate().
     active_entry_.store(new_entry, std::memory_order_release);
   }
 
@@ -89,9 +96,10 @@ Fragment BlockAllocatorPool::Allocate() {
       return Fragment::FromDescriptorUnsafe(descriptor, block);
     }
 
-    // Allocation from the active allocator failed. Try another if available.
-    absl::MutexLock lock(&mutex_);
-    entry = entry->next;
+    // Try the next entry. No lock is needed: every entry reachable via `next`
+    // was published by a store-release in Add() before it could be reached, and
+    // linked entries are never removed.
+    entry = entry->next.load(std::memory_order_acquire);
   } while (entry && entry != starting_entry);
 
   return {};

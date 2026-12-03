@@ -65,8 +65,11 @@ class BlockAllocatorPool {
     const absl::Span<uint8_t> buffer_memory;
     const BlockAllocator allocator;
 
-    // Cached pointer to the next entry.
-    Entry* next = nullptr;
+    // The next entry in the pool. Entries form a circular list, with the most
+    // recently added entry linking back to the first. Written only by Add()
+    // under `mutex_`, and read lock-free by Allocate() using load-acquire.
+    // Linked entries are never removed, so loaded pointers stay valid.
+    std::atomic<Entry*> next{nullptr};
   };
 
   absl::Mutex mutex_;

@@ -451,6 +451,51 @@ TEST_F(NodeLinkMemoryTest, LimitedCapacityExpansion) {
   }
 }
 
+// Once 64-byte allocation has moved on from PrimaryBuffer to a newer buffer,
+// blocks freed in PrimaryBuffer must be reused rather than adding yet another
+// buffer when the newer one is full.
+TEST_F(NodeLinkMemoryTest, RouterLinkStateReusesFreedBlocksInOlderBuffers) {
+  auto [link_a, link_c] =
+      ConnectNodeWithMemoryFlags(IPCZ_MEMORY_FIXED_PARCEL_CAPACITY);
+  NodeLinkMemory& memory = link_c->memory();
+
+  // Exhaust PrimaryBuffer's 64-byte blocks. With the synchronous driver, the
+  // failed allocation adds one new buffer before it returns.
+  std::vector<FragmentRef<RouterLinkState>> primary_states;
+  for (;;) {
+    FragmentRef<RouterLinkState> state = memory.TryAllocateRouterLinkState();
+    if (state.is_null()) {
+      break;
+    }
+    ASSERT_EQ(NodeLinkMemory::kPrimaryBufferId, state.fragment().buffer_id());
+    primary_states.push_back(std::move(state));
+  }
+  ASSERT_FALSE(primary_states.empty());
+
+  // Fill the new buffer exactly, without another failed allocation.
+  std::vector<FragmentRef<RouterLinkState>> new_buffer_states;
+  const size_t new_buffer_blocks =
+      NodeLinkMemory::NewBufferBlockCountForTesting(64);
+  for (size_t i = 0; i < new_buffer_blocks; ++i) {
+    FragmentRef<RouterLinkState> state = memory.TryAllocateRouterLinkState();
+    ASSERT_FALSE(state.is_null());
+    ASSERT_NE(NodeLinkMemory::kPrimaryBufferId, state.fragment().buffer_id());
+    new_buffer_states.push_back(std::move(state));
+  }
+  const size_t total_blocks = memory.TotalBlockCountForTesting(64);
+
+  // Free one PrimaryBuffer block by dropping its only ref.
+  const Fragment freed = primary_states.back().fragment();
+  primary_states.pop_back();
+
+  // The next allocation must reuse that block, not fail and add a buffer.
+  FragmentRef<RouterLinkState> state = memory.TryAllocateRouterLinkState();
+  ASSERT_FALSE(state.is_null());
+  EXPECT_EQ(NodeLinkMemory::kPrimaryBufferId, state.fragment().buffer_id());
+  EXPECT_EQ(freed.offset(), state.fragment().offset());
+  EXPECT_EQ(total_blocks, memory.TotalBlockCountForTesting(64));
+}
+
 TEST_F(NodeLinkMemoryTest, OversizedAllocation) {
   // Allocations which are too large for block-based allocation will fail for
   // now. This may change as new allocation schemes are supported.

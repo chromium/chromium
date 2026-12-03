@@ -4,6 +4,7 @@
 
 #include "ipcz/buffer_pool.h"
 
+#include <utility>
 #include <vector>
 
 #include "base/rand_util.h"
@@ -213,6 +214,71 @@ TEST_F(BufferPoolTest, BasicBlockAllocation) {
 
   EXPECT_EQ(allocator0.capacity() + allocator1.capacity(), fragments.size());
   for (const Fragment& fragment : fragments) {
+    EXPECT_TRUE(pool.FreeBlock(fragment));
+  }
+}
+
+TEST_F(BufferPoolTest, CyclesBackToEarlierBuffersAfterExpansion) {
+  constexpr size_t kBufferSize = 4096;
+  constexpr size_t kBlockSize = 64;
+
+  auto mapping0 = AllocateDriverMemory(kBufferSize);
+  auto mapping1 = AllocateDriverMemory(kBufferSize);
+
+  BlockAllocator allocator0(mapping0.bytes(), kBlockSize);
+  allocator0.InitializeRegion();
+
+  BlockAllocator allocator1(mapping1.bytes(), kBlockSize);
+  allocator1.InitializeRegion();
+
+  BufferPool pool;
+  constexpr BufferId id0(0);
+  constexpr BufferId id1(1);
+  EXPECT_TRUE(pool.AddBlockBuffer(id0, std::move(mapping0), {&allocator0, 1}));
+  EXPECT_TRUE(pool.AddBlockBuffer(id1, std::move(mapping1), {&allocator1, 1}));
+
+  // Drain all blocks from both buffers so the pool's active entry advances to
+  // `id1`.
+  std::vector<Fragment> buffer0_fragments;
+  std::vector<Fragment> buffer1_fragments;
+  for (;;) {
+    Fragment fragment = pool.AllocateBlock(kBlockSize);
+    if (fragment.is_null()) {
+      break;
+    }
+    if (fragment.buffer_id() == id0) {
+      buffer0_fragments.push_back(fragment);
+    } else {
+      EXPECT_EQ(id1, fragment.buffer_id());
+      buffer1_fragments.push_back(fragment);
+    }
+  }
+  EXPECT_EQ(allocator0.capacity(), buffer0_fragments.size());
+  EXPECT_EQ(allocator1.capacity(), buffer1_fragments.size());
+  EXPECT_TRUE(pool.AllocateBlock(kBlockSize).is_null());
+
+  // Free all blocks in `id0` while keeping `id1` completely full.
+  for (const Fragment& fragment : buffer0_fragments) {
+    EXPECT_TRUE(pool.FreeBlock(fragment));
+  }
+  buffer0_fragments.clear();
+
+  // Subsequent allocations must cycle back to `id0` and recover all freed
+  // capacity.
+  for (size_t i = 0; i < allocator0.capacity(); ++i) {
+    Fragment fragment = pool.AllocateBlock(kBlockSize);
+    ASSERT_FALSE(fragment.is_null());
+    EXPECT_EQ(id0, fragment.buffer_id());
+    buffer0_fragments.push_back(fragment);
+  }
+
+  // Once `id0` is full again, allocation must fail cleanly without looping.
+  EXPECT_TRUE(pool.AllocateBlock(kBlockSize).is_null());
+
+  for (const Fragment& fragment : buffer0_fragments) {
+    EXPECT_TRUE(pool.FreeBlock(fragment));
+  }
+  for (const Fragment& fragment : buffer1_fragments) {
     EXPECT_TRUE(pool.FreeBlock(fragment));
   }
 }
