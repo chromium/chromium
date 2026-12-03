@@ -18,6 +18,7 @@
 #include "chrome/browser/enterprise/connectors/device_trust/test/test_constants.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/mixin_based_in_process_browser_test.h"
 #include "components/device_signals/test/signals_contract.h"
@@ -229,7 +230,7 @@ IN_PROC_BROWSER_TEST_F(DeviceTrustBrowserTest,
   // Add incognito browser for the mock navigation handle.
   auto* incognito_browser = CreateIncognitoBrowser(browser()->GetProfile());
   content::MockNavigationHandle mock_nav_handle(
-      web_contents(incognito_browser));
+      incognito_browser->GetTabStripModel()->GetActiveWebContents());
   content::MockNavigationThrottleRegistry registry(
       &mock_nav_handle,
       content::MockNavigationThrottleRegistry::RegistrationMode::kHold);

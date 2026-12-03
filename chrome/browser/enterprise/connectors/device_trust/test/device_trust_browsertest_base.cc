@@ -6,17 +6,24 @@
 
 #include <utility>
 
-#include "base/strings/stringprintf.h"
-#include "chrome/browser/enterprise/connectors/device_trust/key_management/installer/metrics_util.h"
+#include "build/build_config.h"
 #include "chrome/browser/enterprise/connectors/device_trust/test/test_constants.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/test/base/chrome_test_utils.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test_utils.h"
 #include "net/dns/mock_host_resolver.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/page_transition_types.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/enterprise/connectors/device_trust/device_trust_features.h"  // nogncheck
+#endif  // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_WIN)
+#include "base/strings/stringprintf.h"
+#include "chrome/browser/enterprise/connectors/device_trust/key_management/installer/metrics_util.h"
+#endif  // BUILDFLAG(IS_WIN)
 
 namespace enterprise_connectors::test {
 
@@ -45,10 +52,12 @@ constexpr char kLatencyFailureHistogramName[] =
 constexpr char kAttestationPolicyLevelHistogramName[] =
     "Enterprise.DeviceTrust.Attestation.PolicyLevel";
 
+#if BUILDFLAG(IS_WIN)
 constexpr char kKeyRotationStatusHistogramFormat[] =
     "Enterprise.DeviceTrust.RotateSigningKey.%s.Status";
 constexpr char kWithNonceVariant[] = "WithNonce";
 constexpr char kNoNonceVariant[] = "NoNonce";
+#endif  // BUILDFLAG(IS_WIN)
 
 constexpr char kChallenge[] =
     "{"
@@ -69,6 +78,13 @@ constexpr char kChallenge[] =
 DeviceTrustBrowserTestBase::DeviceTrustBrowserTestBase(
     std::optional<DeviceTrustConnectorState> connector_state)
     : challenge_value_(kChallenge) {
+#if BUILDFLAG(IS_ANDROID)
+  android_feature_list_.InitWithFeatures(
+      /*enabled_features=*/{kDeviceTrustConnectorAndroid,
+                            kDeviceTrustConnectorDesktopFormFactors},
+      /*disabled_features=*/{});
+#endif  // BUILDFLAG(IS_ANDROID)
+
   ResetState();
 
   // Enabled at both levels.
@@ -91,7 +107,7 @@ DeviceTrustBrowserTestBase::DeviceTrustBrowserTestBase(
 DeviceTrustBrowserTestBase::~DeviceTrustBrowserTestBase() = default;
 
 void DeviceTrustBrowserTestBase::SetUpInProcessBrowserTestFixture() {
-  MixinBasedInProcessBrowserTest::SetUpInProcessBrowserTestFixture();
+  MixinBasedPlatformBrowserTest::SetUpInProcessBrowserTestFixture();
 
   embedded_test_server()->RegisterRequestHandler(base::BindRepeating(
       &DeviceTrustBrowserTestBase::HandleRequest, base::Unretained(this)));
@@ -102,7 +118,7 @@ void DeviceTrustBrowserTestBase::SetUpInProcessBrowserTestFixture() {
 
 void DeviceTrustBrowserTestBase::TearDownOnMainThread() {
   ASSERT_TRUE(embedded_test_server()->ShutdownAndWaitUntilComplete());
-  MixinBasedInProcessBrowserTest::TearDownOnMainThread();
+  MixinBasedPlatformBrowserTest::TearDownOnMainThread();
 }
 
 void DeviceTrustBrowserTestBase::SetChallengeValue(
@@ -212,19 +228,17 @@ void DeviceTrustBrowserTestBase::VerifyNoInlineFlowOccurred() {
   histogram_tester_->ExpectTotalCount(kLatencyFailureHistogramName, 0);
 }
 
+#if BUILDFLAG(IS_WIN)
 void DeviceTrustBrowserTestBase::VerifyKeyRotationSuccess(bool with_nonce) {
   const char* nonce_string = with_nonce ? kWithNonceVariant : kNoNonceVariant;
   histogram_tester_->ExpectUniqueSample(
       base::StringPrintf(kKeyRotationStatusHistogramFormat, nonce_string),
       enterprise_connectors::RotationStatus::SUCCESS, 1);
 }
+#endif  // BUILDFLAG(IS_WIN)
 
-content::WebContents* DeviceTrustBrowserTestBase::web_contents(
-    BrowserWindowInterface* active_browser) {
-  if (!active_browser) {
-    active_browser = browser();
-  }
-  return active_browser->GetTabStripModel()->GetActiveWebContents();
+content::WebContents* DeviceTrustBrowserTestBase::web_contents() {
+  return chrome_test_utils::GetActiveWebContents(this);
 }
 
 std::unique_ptr<net::test_server::HttpResponse>

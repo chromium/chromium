@@ -11,10 +11,21 @@
 #include "build/build_config.h"
 #include "chrome/browser/enterprise/connectors/device_trust/test/test_constants.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "components/device_signals/core/browser/pref_names.h"
+#include "chrome/test/base/chrome_test_utils.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/functional/bind.h"
+#include "chrome/browser/enterprise/test/test_constants.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"  // nogncheck
+#include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_prefs.h"
+#include "components/signin/public/identity_manager/identity_test_environment.h"  // nogncheck
+#else
+#include "components/device_signals/core/browser/pref_names.h"
+#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/login/test/scoped_policy_update.h"
@@ -61,7 +72,7 @@ ManagementContext ToManagementContext(
 
 DeviceTrustManagementMixin::DeviceTrustManagementMixin(
     InProcessBrowserTestMixinHost* host,
-    InProcessBrowserTest* test_base,
+    PlatformBrowserTest* test_base,
     DeviceTrustConnectorState device_trust_state)
     : InProcessBrowserTestMixin(host),
       test_base_(test_base),
@@ -110,19 +121,49 @@ void DeviceTrustManagementMixin::DisableAllInlinePolicies() {
 
 void DeviceTrustManagementMixin::SetConsentGiven(bool consent_given) {
   device_trust_state_.consent_given = consent_given;
-  test_base_->browser()->GetProfile()->GetPrefs()->SetBoolean(
-      device_signals::prefs::kDeviceSignalsConsentReceived, consent_given);
+  UpdateConsentPrefs();
 }
 
 void DeviceTrustManagementMixin::SetPermanentConsentGiven(
     bool permanent_consent_given) {
   device_trust_state_.permanent_consent_given = permanent_consent_given;
-  test_base_->browser()->GetProfile()->GetPrefs()->SetBoolean(
-      device_signals::prefs::kDeviceSignalsPermanentConsentReceived,
-      permanent_consent_given);
+  UpdateConsentPrefs();
 }
 
+#if BUILDFLAG(IS_ANDROID)
+void DeviceTrustManagementMixin::SetUpInProcessBrowserTestFixture() {
+  // Replace the `IdentityManager` with a test one before the profile is
+  // created, so that `SignInPrimaryAccount()` can sign in without real
+  // accounts.
+  create_services_subscription_ =
+      BrowserContextDependencyManager::GetInstance()
+          ->RegisterCreateServicesCallbackForTesting(base::BindRepeating(
+              &DeviceTrustManagementMixin::OnWillCreateBrowserContextServices,
+              base::Unretained(this)));
+}
+
+void DeviceTrustManagementMixin::OnWillCreateBrowserContextServices(
+    content::BrowserContext* context) {
+  IdentityTestEnvironmentProfileAdaptor::
+      SetIdentityTestEnvironmentFactoriesOnBrowserContext(context);
+}
+
+void DeviceTrustManagementMixin::SignInPrimaryAccount() {
+  IdentityTestEnvironmentProfileAdaptor adaptor(
+      chrome_test_utils::GetProfile(test_base_));
+  primary_account_gaia_id_ =
+      adaptor.identity_test_env()
+          ->MakePrimaryAccountAvailable(enterprise::test::kTestUserEmail,
+                                        signin::ConsentLevel::kSignin)
+          .GetGaiaId();
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 void DeviceTrustManagementMixin::SetUpOnMainThread() {
+#if BUILDFLAG(IS_ANDROID)
+  SignInPrimaryAccount();
+#endif  // BUILDFLAG(IS_ANDROID)
+
   if (device_trust_state_.cloud_machine_management_level
           .is_inline_policy_enabled) {
     EnableMachineInlinePolicy();
@@ -133,8 +174,23 @@ void DeviceTrustManagementMixin::SetUpOnMainThread() {
     EnableUserInlinePolicy();
   }
 
-  SetConsentGiven(device_trust_state_.consent_given);
-  SetPermanentConsentGiven(device_trust_state_.permanent_consent_given);
+  UpdateConsentPrefs();
+}
+
+void DeviceTrustManagementMixin::UpdateConsentPrefs() {
+  PrefService* prefs = chrome_test_utils::GetProfile(test_base_)->GetPrefs();
+#if BUILDFLAG(IS_ANDROID)
+  SigninPrefs(*prefs).SetDeviceSignalsPermanentConsentReceived(
+      primary_account_gaia_id_,
+      device_trust_state_.consent_given ||
+          device_trust_state_.permanent_consent_given);
+#else
+  prefs->SetBoolean(device_signals::prefs::kDeviceSignalsConsentReceived,
+                    device_trust_state_.consent_given);
+  prefs->SetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived,
+      device_trust_state_.permanent_consent_given);
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 void DeviceTrustManagementMixin::SetMachineInlinePolicy(

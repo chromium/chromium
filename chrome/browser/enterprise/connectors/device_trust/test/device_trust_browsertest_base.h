@@ -11,24 +11,23 @@
 
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "chrome/browser/enterprise/connectors/device_trust/test/device_trust_management_mixin.h"
 #include "chrome/test/base/mixin_based_in_process_browser_test.h"
 #include "components/enterprise/device_trust/core/metrics_utils.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 
-class BrowserWindowInterface;
-
 namespace enterprise_connectors::test {
 
-class DeviceTrustBrowserTestBase : public MixinBasedInProcessBrowserTest {
+class DeviceTrustBrowserTestBase : public MixinBasedPlatformBrowserTest {
  protected:
   explicit DeviceTrustBrowserTestBase(
       std::optional<DeviceTrustConnectorState> connector_state = std::nullopt);
 
   ~DeviceTrustBrowserTestBase() override;
 
-  // MixinBasedInProcessBrowserTest:
+  // MixinBasedPlatformBrowserTest:
   void SetUpInProcessBrowserTestFixture() override;
   void TearDownOnMainThread() override;
 
@@ -69,18 +68,24 @@ class DeviceTrustBrowserTestBase : public MixinBasedInProcessBrowserTest {
   // Verifies that no attestation flow has occurred.
   void VerifyNoInlineFlowOccurred();
 
+#if BUILDFLAG(IS_WIN)
   // Verifies that key rotation flow has succeeded. If `with_nonce` is false,
   // the function verifies if a key creation was successful through logs,
   // otherwise it checks for a successful key rotation instead.
   void VerifyKeyRotationSuccess(bool with_nonce);
+#endif  // BUILDFLAG(IS_WIN)
 
   // Can be used to reset the general state (e.g. capured requests, logged
   // histograms).
   void ResetState();
 
-  content::WebContents* web_contents(
-      BrowserWindowInterface* active_browser = nullptr);
+  content::WebContents* web_contents();
 
+#if BUILDFLAG(IS_ANDROID)
+  // Initialized in the constructor, before subclasses initialize
+  // `scoped_feature_list_`, so it must be declared first to be destroyed last.
+  base::test::ScopedFeatureList android_feature_list_;
+#endif  // BUILDFLAG(IS_ANDROID)
   base::test::ScopedFeatureList scoped_feature_list_;
   std::unique_ptr<DeviceTrustManagementMixin> device_trust_mixin_;
 

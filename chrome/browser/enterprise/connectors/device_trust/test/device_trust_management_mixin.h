@@ -6,10 +6,20 @@
 #define CHROME_BROWSER_ENTERPRISE_CONNECTORS_DEVICE_TRUST_TEST_DEVICE_TRUST_MANAGEMENT_MIXIN_H_
 
 #include "base/memory/raw_ptr.h"
+#include "build/build_config.h"
 #include "chrome/browser/enterprise/connectors/device_trust/test/test_constants.h"
 #include "chrome/browser/enterprise/test/management_context_mixin.h"
-#include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/mixin_based_in_process_browser_test.h"
+#include "chrome/test/base/platform_browser_test.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/callback_list.h"
+#include "google_apis/gaia/gaia_id.h"
+
+namespace content {
+class BrowserContext;
+}  // namespace content
+#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace enterprise_connectors::test {
 
@@ -33,7 +43,7 @@ struct DeviceTrustConnectorState {
 class DeviceTrustManagementMixin : public InProcessBrowserTestMixin {
  public:
   DeviceTrustManagementMixin(InProcessBrowserTestMixinHost* host,
-                             InProcessBrowserTest* test_base,
+                             PlatformBrowserTest* test_base,
                              DeviceTrustConnectorState device_trust_state);
 
   DeviceTrustManagementMixin(const DeviceTrustManagementMixin&) = delete;
@@ -66,22 +76,43 @@ class DeviceTrustManagementMixin : public InProcessBrowserTestMixin {
   // Will disable all inline flow policies, effectively turning the feature off.
   void DisableAllInlinePolicies();
 
-  // Update the user consent based on `consent_given`.
+  // Updates the user consent prefs with `consent_given` or
+  // `permanent_consent_given`. Android stores a single consent value per
+  // account, which is set for the primary account if either value is true.
   void SetConsentGiven(bool consent_given);
   void SetPermanentConsentGiven(bool permanent_consent_given);
 
  protected:
   // InProcessBrowserTestMixin:
+#if BUILDFLAG(IS_ANDROID)
+  void SetUpInProcessBrowserTestFixture() override;
+#endif  // BUILDFLAG(IS_ANDROID)
   void SetUpOnMainThread() override;
 
   void SetMachineInlinePolicy(base::Value policy_value);
   void SetUserInlinePolicy(base::Value policy_value);
 
  private:
-  const raw_ptr<InProcessBrowserTest> test_base_;
+  // Writes the consent values from `device_trust_state_` to prefs.
+  void UpdateConsentPrefs();
+
+#if BUILDFLAG(IS_ANDROID)
+  void OnWillCreateBrowserContextServices(content::BrowserContext* context);
+
+  // Signs in a primary account. Managed Android profiles always have one, and
+  // Android stores signals consent per account.
+  void SignInPrimaryAccount();
+#endif  // BUILDFLAG(IS_ANDROID)
+
+  const raw_ptr<PlatformBrowserTest> test_base_;
   DeviceTrustConnectorState device_trust_state_;
   std::unique_ptr<enterprise::test::ManagementContextMixin>
       management_context_mixin_;
+
+#if BUILDFLAG(IS_ANDROID)
+  base::CallbackListSubscription create_services_subscription_;
+  GaiaId primary_account_gaia_id_;
+#endif  // BUILDFLAG(IS_ANDROID)
 };
 
 }  // namespace enterprise_connectors::test

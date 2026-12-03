@@ -6,34 +6,41 @@ source_set("test_support") {
   testonly = true
   configs += [ "//components/enterprise:extra_warnings" ]
 
-  public = [ "test_constants.h" ]
+  public = [
+    "device_trust_browsertest_base.h",
+    "device_trust_management_mixin.h",
+    "test_constants.h",
+  ]
 
-  sources = [ "test_constants.cc" ]
+  sources = [
+    "device_trust_browsertest_base.cc",
+    "device_trust_management_mixin.cc",
+    "test_constants.cc",
+  ]
 
-  public_deps = [ "//components/enterprise/device_trust/core:metrics" ]
+  public_deps = [
+    "//chrome/browser/enterprise/test:test_support",
+    "//components/enterprise/device_trust/core:metrics",
+  ]
 
-  deps = [ "//chrome/browser/enterprise/connectors/device_trust:features" ]
+  deps = [
+    "//chrome/browser/profiles:profile",
+    "//chrome/test/base:chrome_test_utils",
+    "//components/policy:policy_code_generate",
+    "//components/prefs",
+  ]
 
-  if (!is_android) {
-    public += [
-      "device_trust_browsertest_base.h",
-      "device_trust_management_mixin.h",
-    ]
-
-    sources += [
-      "device_trust_browsertest_base.cc",
-      "device_trust_management_mixin.cc",
-    ]
-
-    public_deps += [ "//chrome/browser/enterprise/test:test_support" ]
-
+  if (is_android) {
+    public_deps += [ "//google_apis" ]
     deps += [
-      "//chrome/browser/profiles:profile",
-      "//chrome/browser/ui/browser_window",
-      "//components/device_signals/core/browser",
-      "//components/policy:policy_code_generate",
-      "//components/prefs",
+      "//chrome/browser/enterprise/connectors/device_trust:features",
+      "//chrome/browser/signin:identity_test_support",
+      "//components/keyed_service/content",
+      "//components/signin/public/base",
+      "//components/signin/public/identity_manager:test_support",
     ]
+  } else {
+    deps += [ "//components/device_signals/core/browser" ]
   }
 
   if (is_chromeos) {
