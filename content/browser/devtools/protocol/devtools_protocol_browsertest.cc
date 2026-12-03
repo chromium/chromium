@@ -1074,13 +1074,13 @@ class CaptureScreenshotTest : public DevToolsProtocolTest {
         }
         const std::string* name = dict->FindString("name");
         const std::string* cat = dict->FindString("cat");
-        if (!name || *name != "Screenshot" || !cat) {
+        if (!name || !cat) {
           continue;
         }
-        if (video_events &&
+        if (video_events && *name == "VideoScreenshot" &&
             *cat == "disabled-by-default-devtools.video_screenshot") {
           video_events->push_back(dict->Clone());
-        } else if (bitmap_events &&
+        } else if (bitmap_events && *name == "Screenshot" &&
                    *cat == "disabled-by-default-devtools.screenshot") {
           bitmap_events->push_back(dict->Clone());
         }

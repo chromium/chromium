@@ -1438,7 +1438,7 @@ void TracingHandler::OnEncodedVideoFrame(const std::vector<uint8_t>& data,
   }
 
   TRACE_EVENT_INSTANT(
-      TRACE_DISABLED_BY_DEFAULT("devtools.video_screenshot"), "Screenshot",
+      TRACE_DISABLED_BY_DEFAULT("devtools.video_screenshot"), "VideoScreenshot",
       meta.capture_time, "expected_display_time", meta.expected_display_time,
       "frame_sequence", meta.frame_sequence, "source_id", meta.source_id,
       "key_frame", key_frame, "av1_chunk", base::Base64Encode(data));
