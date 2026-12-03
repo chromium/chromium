@@ -973,6 +973,8 @@ class CrossbenchTest(object):
     'speedometer_2.1': 'third_party/speedometer/v2.1',
     'speedometer_2.0': 'third_party/speedometer/v2.0',
     'speedometer_2': 'third_party/speedometer/v2.1',
+    'jetstream_3.0': 'third_party/jetstream/v3.0',
+    'jetstream_3': 'third_party/jetstream/v3.0',
     'jetstream_2.2': 'third_party/jetstream/v2.2',
     'jetstream_2': 'third_party/jetstream/v2.2',
     'jetstream_main': 'third_party/jetstream/main',

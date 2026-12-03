@@ -401,6 +401,26 @@ class TelemetryCommandGeneratorTest(unittest.TestCase):
     network_dict = json.loads(crosebench_test.network[0].split('=', 1)[1])
     self.assertDictEqual(network_dict, expected_dict)
 
+  @mock.patch.object(run_performance_tests.browser_finder, 'FindBrowser')
+  def testCrossbenchJetStream3UsesLocalFileServer(self, _):
+    src_dir = run_performance_tests.CHROMIUM_SRC_DIR
+    expected_dict = {
+      'type': 'local',
+      'path': str(src_dir / 'third_party/jetstream/v3.0'),
+      'url': 'http://localhost:0',
+    }
+    for benchmark in ('jetstream_3', 'jetstream_3.0'):
+      with self.subTest(benchmark=benchmark):
+        fake_args = _create_crossbench_args(
+          'android-chrome-bundle', benchmarks=benchmark
+        )
+        options = run_performance_tests.parse_arguments(fake_args)
+
+        crossbench_test = run_performance_tests.CrossbenchTest(options, 'dir')
+
+        network_dict = json.loads(crossbench_test.network[0].split('=', 1)[1])
+        self.assertDictEqual(network_dict, expected_dict)
+
   def testCrossbenchGetImplicitFileServerOnDarwin(self):
     fake_args = _create_crossbench_args()
     options = run_performance_tests.parse_arguments(fake_args)
