@@ -310,7 +310,10 @@ FragmentItemsBuilder::AddPreviousItems(const PhysicalBoxFragment& container,
         To<InlineBreakToken>(line_fragment->GetBreakToken());
     DCHECK(break_token);
     const InlineItemsData* current_items_data;
-    if (break_token->UseFirstLineStyle()) [[unlikely]] {
+    if (break_token->UseFirstLineStyle() &&
+        (!break_token->IsPastFirstFormattedLine() ||
+         !RuntimeEnabledFeatures::FirstLineBreakTokenOffsetMappingEnabled()))
+        [[unlikely]] {
       current_items_data = &node_.ItemsData(true);
     } else if (items_data) {
       current_items_data = items_data;

@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/layout/inline/line_breaker.h"
 
 #include <algorithm>
+#include <optional>
 #include <ranges>
 
 #include "third_party/blink/renderer/core/frame/web_feature.h"
@@ -42,6 +43,42 @@
 namespace blink {
 
 namespace {
+
+// Maps an `InlineItemTextIndex` from `first_line_items` (with a
+// length-changing `::first-line` `text-transform`) back into `base_items`.
+// Both item lists have a 1-to-1 item correspondence, so mapping relative to
+// the current item never skips subsequent items (e.g., inline-blocks, floats,
+// out-of-flow boxes, or open/close tags). Returns `std::nullopt` when the line
+// consumed through the end of the last item.
+std::optional<InlineItemTextIndex> MapFirstLineIndexToBase(
+    const InlineItemTextIndex& index,
+    const InlineItems& first_line_items,
+    const InlineItems& base_items,
+    const TextOffsetMap& offset_map) {
+  CHECK_EQ(first_line_items.size(), base_items.size());
+  if (index.item_index >= base_items.size()) {
+    return std::nullopt;
+  }
+  const InlineItem& first_line_item = *first_line_items[index.item_index];
+  const InlineItem& base_item = *base_items[index.item_index];
+  if (index.text_offset <= first_line_item.StartOffset()) {
+    return InlineItemTextIndex{index.item_index, base_item.StartOffset()};
+  }
+  if (index.text_offset < first_line_item.EndOffset()) {
+    const wtf_size_t mapped_offset =
+        offset_map.InverseMapOffset(index.text_offset);
+    if (mapped_offset < base_item.EndOffset()) {
+      return InlineItemTextIndex{
+          index.item_index, std::max(mapped_offset, base_item.StartOffset())};
+    }
+  }
+  const wtf_size_t next_item_index = index.item_index + 1;
+  if (next_item_index >= base_items.size()) {
+    return std::nullopt;
+  }
+  return InlineItemTextIndex{next_item_index,
+                             base_items[next_item_index]->StartOffset()};
+}
 
 inline bool ShouldApplyTextIndent(const ComputedStyle& style,
                                   bool is_first_formatted_line,
@@ -4897,22 +4934,41 @@ const InlineBreakToken* LineBreaker::CreateBreakToken(
     if (const auto& offset_map = node_.FirstLineOffsetMap()) [[unlikely]] {
       // The `::first-line` style has changed the text length.
       // Adjust `next_start` to the offset for the text without `::first-line`.
-      next_start.text_offset =
-          offset_map->InverseMapOffset(next_start.text_offset);
-      const auto& base_items = node_.ItemsData(false).items;
-      while (next_start.item_index < base_items.size()) {
-        const auto& item = base_items[next_start.item_index];
-        if (item->Length() > 0 && next_start.text_offset >= item->EndOffset()) {
-          ++next_start.item_index;
-        } else if (item->Length() == 0 &&
-                   next_start.text_offset > item->EndOffset()) {
-          ++next_start.item_index;
-        } else {
-          break;
+      if (RuntimeEnabledFeatures::FirstLineBreakTokenOffsetMappingEnabled()) {
+        if (is_past_first_formatted_line && !parent_breaker_ &&
+            !IsSubLineBreaker()) {
+          const InlineItemsData& first_line_items_data = node_.ItemsData(true);
+          const InlineItemsData& base_items_data = node_.ItemsData(false);
+          const std::optional<InlineItemTextIndex> mapped_start =
+              MapFirstLineIndexToBase(next_start, first_line_items_data.items,
+                                      base_items_data.items, *offset_map);
+          if (!mapped_start) {
+            DCHECK(!sub_break_token);
+            DCHECK(!ruby_break_token_);
+            return nullptr;
+          }
+          next_start = *mapped_start;
+          DCHECK(base_items_data.IsValidOffset(next_start));
         }
-      }
-      if (next_start.item_index >= base_items.size()) {
-        return nullptr;
+      } else {
+        next_start.text_offset =
+            offset_map->InverseMapOffset(next_start.text_offset);
+        const auto& base_items = node_.ItemsData(false).items;
+        while (next_start.item_index < base_items.size()) {
+          const auto& item = base_items[next_start.item_index];
+          if (item->Length() > 0 &&
+              next_start.text_offset >= item->EndOffset()) {
+            ++next_start.item_index;
+          } else if (item->Length() == 0 &&
+                     next_start.text_offset > item->EndOffset()) {
+            ++next_start.item_index;
+          } else {
+            break;
+          }
+        }
+        if (next_start.item_index >= base_items.size()) {
+          return nullptr;
+        }
       }
     }
   }

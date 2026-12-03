@@ -1641,5 +1641,212 @@ TEST_F(LineBreakerTest, RubyKinsoku) {
   }
 }
 
+TEST_F(LineBreakerTest, FirstLineTextTransformExpansionDoesNotSkipItems) {
+  LoadAhem();
+  const struct TestCase {
+    const char* html;
+    LayoutUnit width;
+    InlineItem::InlineItemType expected_second_line_item_type;
+  } kCases[] = {
+      {"&#xfb03;<div style='display:inline-block;width:20px'></div>",
+       LayoutUnit(50), InlineItem::kAtomicInline},
+      {"&#xfb03;<div style='display:inline-block;width:20px'></div>xy",
+       LayoutUnit(50), InlineItem::kAtomicInline},
+      {"&#xfb03;<div style='position:absolute'></div>xy", LayoutUnit(50),
+       InlineItem::kOutOfFlowPositioned},
+      {"&#xfb03;<div style='float:left;width:20px'></div>xy", LayoutUnit(50),
+       InlineItem::kFloating},
+      {"&#xdf;&#xfb04;<div style='display:inline-block;width:20px'></div>",
+       LayoutUnit(90), InlineItem::kAtomicInline},
+      {"<span>&#xfb03;</span>"
+       "<div style='display:inline-block;width:20px'></div>",
+       LayoutUnit(50), InlineItem::kCloseTag},
+      // Control cases: break after "F" (30px), after "FFI" (70px), and
+      // same-length ASCII "ffi" (50px).
+      {"&#xfb03;<div style='display:inline-block;width:20px'></div>",
+       LayoutUnit(30), InlineItem::kAtomicInline},
+      {"&#xfb03;<div style='display:inline-block;width:20px'></div>",
+       LayoutUnit(70), InlineItem::kAtomicInline},
+      {"ffi<div style='display:inline-block;width:20px'></div>", LayoutUnit(50),
+       InlineItem::kAtomicInline},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.html);
+    InlineNode node = CreateInlineNode(StrCat({R"HTML(
+      <style>
+        #container {
+          font: 20px/1 Ahem;
+          word-break: break-all;
+        }
+        #container::first-line {
+          text-transform: uppercase;
+        }
+      </style>
+      <div id="container">)HTML",
+                                               test_case.html, "</div>"}));
+    std::array<LineInfo, 4> line_infos;
+    const wtf_size_t num_lines = BreakLines(node, test_case.width, line_infos);
+    ASSERT_GE(num_lines, 2u);
+    const InlineBreakToken* first_break = line_infos[0].GetBreakToken();
+    ASSERT_NE(first_break, nullptr);
+    EXPECT_TRUE(node.ItemsData(false).IsValidOffset(first_break->Start()));
+
+    bool found_expected_item = false;
+    for (wtf_size_t line_idx = 1; line_idx < num_lines; ++line_idx) {
+      for (const InlineItemResult& result : line_infos[line_idx].Results()) {
+        if (result.item->Type() == test_case.expected_second_line_item_type) {
+          found_expected_item = true;
+          break;
+        }
+      }
+    }
+    EXPECT_TRUE(found_expected_item);
+  }
+
+  // Intra-item trailing text after an expanded character must resume at 'x'.
+  {
+    InlineNode node = CreateInlineNode(R"HTML(
+      <style>
+        #container { font: 20px/1 Ahem; word-break: break-all; }
+        #container::first-line { text-transform: uppercase; }
+      </style>
+      <div id="container">&#xfb03;xy</div>
+    )HTML");
+    std::array<LineInfo, 4> line_infos;
+    const wtf_size_t num_lines = BreakLines(node, LayoutUnit(50), line_infos);
+    ASSERT_EQ(num_lines, 2u);
+    const InlineBreakToken* first_break = line_infos[0].GetBreakToken();
+    ASSERT_NE(first_break, nullptr);
+    EXPECT_EQ(first_break->Start(), InlineItemTextIndex({0, 1}));
+    EXPECT_EQ(ToString(line_infos[1].Results(), node), "xy");
+  }
+
+  // Terminal expanded item with no following items must return no break token.
+  {
+    InlineNode node = CreateInlineNode(R"HTML(
+      <style>
+        #container { font: 20px/1 Ahem; word-break: break-all; }
+        #container::first-line { text-transform: uppercase; }
+      </style>
+      <div id="container">&#xfb03;</div>
+    )HTML");
+    std::array<LineInfo, 4> line_infos;
+    const wtf_size_t num_lines = BreakLines(node, LayoutUnit(50), line_infos);
+    EXPECT_EQ(num_lines, 1u);
+    EXPECT_EQ(line_infos[0].GetBreakToken(), nullptr);
+  }
+}
+
+TEST_F(LineBreakerTest, FirstLineTextTransformContractionDoesNotSkipOpaque) {
+  LoadAhem();
+  // In Lithuanian, "i\u0307" uppercases to "I" (2 -> 1 contraction). When a
+  // zero-length item sits between "i" and "\u0307", breaking after "I" must not
+  // skip that item on line 2.
+  const struct TestCase {
+    const char* html;
+    LayoutUnit width;
+    InlineItem::InlineItemType expected_start_type;
+    InlineItem::InlineItemType expected_second_line_type;
+  } kCases[] = {
+      {"i<div style='position:absolute'></div>&#x0307;", LayoutUnit(10),
+       InlineItem::kOutOfFlowPositioned, InlineItem::kOutOfFlowPositioned},
+      {"i<div style='position:absolute'></div>&#x0307;x", LayoutUnit(10),
+       InlineItem::kOutOfFlowPositioned, InlineItem::kOutOfFlowPositioned},
+      {"i<span style='padding-left:5px'>&#x0307;abc</span>", LayoutUnit(20),
+       InlineItem::kOpenTag, InlineItem::kOpenTag},
+      {"i<span style='padding-left:5px'>"
+       "<div style='float:left;width:20px'></div>&#x0307;abc</span>",
+       LayoutUnit(20), InlineItem::kOpenTag, InlineItem::kFloating},
+  };
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.html);
+    InlineNode node = CreateInlineNode(StrCat({R"HTML(
+      <style>
+        #container { font: 20px/1 Ahem; word-break: break-all; }
+        #container::first-line { text-transform: uppercase; }
+      </style>
+      <div id="container" lang="lt">)HTML",
+                                               test_case.html, "</div>"}));
+    std::array<LineInfo, 6> line_infos;
+    const wtf_size_t num_lines = BreakLines(node, test_case.width, line_infos);
+    ASSERT_GE(num_lines, 2u);
+    const InlineBreakToken* first_break = line_infos[0].GetBreakToken();
+    ASSERT_NE(first_break, nullptr);
+    EXPECT_EQ(first_break->Start(), InlineItemTextIndex({1, 1}));
+    EXPECT_TRUE(node.ItemsData(false).IsValidOffset(first_break->Start()));
+    EXPECT_EQ(
+        node.ItemsData(false).items[first_break->StartItemIndex()]->Type(),
+        test_case.expected_start_type);
+
+    bool found_expected = false;
+    for (wtf_size_t line_idx = 1; line_idx < num_lines; ++line_idx) {
+      for (const InlineItemResult& result : line_infos[line_idx].Results()) {
+        if (result.item->Type() == test_case.expected_second_line_type) {
+          found_expected = true;
+          break;
+        }
+      }
+    }
+    EXPECT_TRUE(found_expected);
+  }
+}
+
+TEST_F(LineBreakerTest, FirstLineTextTransformEmptyFirstLine) {
+  LoadAhem();
+  InlineNode node = CreateInlineNode(R"HTML(
+    <style>
+      #container {
+        font: 20px/1 Ahem;
+        word-break: break-all;
+      }
+      #container::first-line {
+        text-transform: uppercase;
+      }
+    </style>
+    <div id="container"><span><div></div></span>&#xfb03;xy</div>
+  )HTML");
+  std::array<LineInfo, 6> line_infos;
+  const wtf_size_t num_lines = BreakLines(node, LayoutUnit(50), line_infos);
+  ASSERT_EQ(num_lines, 4u);
+  for (wtf_size_t i = 0; i < 2; ++i) {
+    ASSERT_TRUE(line_infos[i].IsEmptyLine());
+    const InlineBreakToken* token = line_infos[i].GetBreakToken();
+    ASSERT_NE(token, nullptr);
+    EXPECT_FALSE(token->IsPastFirstFormattedLine());
+    EXPECT_TRUE(node.ItemsData(true).IsValidOffset(token->Start()));
+  }
+  EXPECT_TRUE(line_infos[2].UseFirstLineStyle());
+  ASSERT_NE(line_infos[2].GetBreakToken(), nullptr);
+  EXPECT_TRUE(line_infos[2].GetBreakToken()->IsPastFirstFormattedLine());
+  EXPECT_TRUE(node.ItemsData(false).IsValidOffset(
+      line_infos[2].GetBreakToken()->Start()));
+  EXPECT_FALSE(line_infos[3].UseFirstLineStyle());
+  EXPECT_EQ(ToString(line_infos[3].Results(), node), "xy");
+}
+
+TEST_F(LineBreakerTest, FirstLineTextTransformKillSwitchDisabled) {
+  ScopedFirstLineBreakTokenOffsetMappingForTest disabled(false);
+  LoadAhem();
+  // Verify the disabled kill switch genuinely executes the legacy fallback
+  // branch: under a Lithuanian contraction spanning an opaque OOF item, the
+  // legacy loop skips item 1 to {2, 2} ("x"), whereas the enabled path stops
+  // at {1, 1} (the OOF item).
+  InlineNode node = CreateInlineNode(R"HTML(
+    <style>
+      #container { font: 20px/1 Ahem; word-break: break-all; }
+      #container::first-line { text-transform: uppercase; }
+    </style>
+    <div id="container" lang="lt">i<div style="position:absolute"></div>&#x0307;x</div>
+  )HTML");
+  std::array<LineInfo, 4> line_infos;
+  const wtf_size_t num_lines = BreakLines(node, LayoutUnit(10), line_infos);
+  ASSERT_EQ(num_lines, 2u);
+  const InlineBreakToken* first_break = line_infos[0].GetBreakToken();
+  ASSERT_NE(first_break, nullptr);
+  EXPECT_EQ(first_break->Start(), InlineItemTextIndex({2, 2}));
+  EXPECT_TRUE(node.ItemsData(false).IsValidOffset(first_break->Start()));
+}
+
 }  // namespace
 }  // namespace blink
