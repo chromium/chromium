@@ -4,7 +4,11 @@
 
 #include "chrome/browser/media/media_engagement_preloaded_list.h"
 
+#include <cstdint>
+#include <memory>
+#include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/files/file_path.h"
 #include "base/path_service.h"
@@ -146,4 +150,41 @@ TEST_F(MediaEngagementPreloadedListTest, CheckOriginIsPresent_UnsecureSchemes) {
   // An origin that has only HTTPS should only allow HTTPS.
   EXPECT_TRUE(CheckOriginIsPresent(GURL("https://example.com")));
   EXPECT_FALSE(CheckOriginIsPresent(GURL("http://example.com")));
+}
+
+TEST_F(MediaEngagementPreloadedListTest, ParseFromFileAndLoadFromData) {
+  EXPECT_FALSE(MediaEngagementPreloadedList::ParseFromFile(
+                   GetAbsolutePathToGeneratedTestFile(kMissingFilePath))
+                   .has_value());
+  EXPECT_FALSE(MediaEngagementPreloadedList::ParseFromFile(
+                   GetAbsolutePathToGeneratedTestFile(kBadFormatFilePath))
+                   .has_value());
+  EXPECT_FALSE(MediaEngagementPreloadedList::ParseFromFile(kFileReadFailedPath)
+                   .has_value());
+
+  std::optional<std::vector<uint8_t>> empty_dafsa =
+      MediaEngagementPreloadedList::ParseFromFile(
+          GetAbsolutePathToGeneratedTestFile(kEmptyFilePath));
+  ASSERT_TRUE(empty_dafsa.has_value());
+  EXPECT_TRUE(empty_dafsa->empty());
+
+  std::optional<std::vector<uint8_t>> sample_dafsa =
+      MediaEngagementPreloadedList::ParseFromFile(
+          GetAbsolutePathToGeneratedTestFile(kSampleDataPath));
+  ASSERT_TRUE(sample_dafsa.has_value());
+  EXPECT_FALSE(sample_dafsa->empty());
+
+  preloaded_list_->LoadFromData(std::move(*sample_dafsa));
+  EXPECT_TRUE(IsLoaded());
+  EXPECT_FALSE(IsEmpty());
+  EXPECT_TRUE(CheckOriginIsPresent(GURL("https://example.com")));
+  EXPECT_FALSE(CheckOriginIsPresent(GURL("https://example.org")));
+
+  // Replacing with empty data clears prior matches while keeping the list
+  // marked as loaded.
+  preloaded_list_->LoadFromData(std::move(*empty_dafsa));
+  EXPECT_TRUE(IsLoaded());
+  EXPECT_TRUE(IsEmpty());
+  EXPECT_FALSE(CheckOriginIsPresent(GURL("https://example.com")));
+  EXPECT_FALSE(CheckStringIsPresent("example.com"));
 }
