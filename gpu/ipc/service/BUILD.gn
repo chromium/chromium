@@ -45,6 +45,8 @@ component("service") {
     "raster_command_buffer_stub.h",
     "shared_image_stub.cc",
     "shared_image_stub.h",
+    "shared_image_stub_validation.cc",
+    "shared_image_stub_validation.h",
   ]
   defines = [ "GPU_IPC_SERVICE_IMPLEMENTATION" ]
   if (subpixel_font_rendering_disabled) {

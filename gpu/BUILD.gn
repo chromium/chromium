@@ -529,6 +529,7 @@ test("gpu_unittests") {
     "ipc/host/gpu_disk_cache_unittest.cc",
     "ipc/host/shader_cache_metrics_unittest.cc",
     "ipc/service/gpu_watchdog_thread_unittest.cc",
+    "ipc/service/shared_image_stub_validation_unittest.cc",
   ]
 
   if (enable_validating_command_decoder) {
