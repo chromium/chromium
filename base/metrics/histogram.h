@@ -176,7 +176,7 @@ class BASE_EXPORT Histogram : public HistogramBase {
 
   // Create a histogram using data in persistent storage.
   static std::unique_ptr<HistogramBase> PersistentCreate(
-      DurableStringView durable_name,
+      HistogramBase::NameStorage name,
       uint64_t name_hash,
       const BucketRanges* ranges,
       const DelayedPersistentAllocation& counts,
@@ -272,7 +272,7 @@ class BASE_EXPORT Histogram : public HistogramBase {
   // the life of this memory is managed externally and exceeds the lifetime
   // of this object. Practically, this memory is never released until the
   // process exits and the OS cleans it up.
-  Histogram(DurableStringView durable_name,
+  Histogram(HistogramBase::NameStorage name,
             uint64_t name_hash,
             const BucketRanges* ranges,
             const DelayedPersistentAllocation& counts,
@@ -395,7 +395,7 @@ class BASE_EXPORT LinearHistogram : public Histogram {
 
   // Create a histogram using data in persistent storage.
   static std::unique_ptr<HistogramBase> PersistentCreate(
-      DurableStringView durable_name,
+      HistogramBase::NameStorage name,
       uint64_t name_hash,
       const BucketRanges* ranges,
       const DelayedPersistentAllocation& counts,
@@ -422,7 +422,7 @@ class BASE_EXPORT LinearHistogram : public Histogram {
                   uint64_t name_hash,
                   const BucketRanges* ranges);
 
-  LinearHistogram(DurableStringView durable_name,
+  LinearHistogram(HistogramBase::NameStorage name,
                   uint64_t name_hash,
                   const BucketRanges* ranges,
                   const DelayedPersistentAllocation& counts,
@@ -535,7 +535,7 @@ class BASE_EXPORT BooleanHistogram : public LinearHistogram {
 
   // Create a histogram using data in persistent storage.
   static std::unique_ptr<HistogramBase> PersistentCreate(
-      DurableStringView durable_name,
+      HistogramBase::NameStorage name,
       uint64_t name_hash,
       const BucketRanges* ranges,
       const DelayedPersistentAllocation& counts,
@@ -555,7 +555,7 @@ class BASE_EXPORT BooleanHistogram : public LinearHistogram {
   BooleanHistogram(DurableStringView durable_name,
                    uint64_t name_hash,
                    const BucketRanges* ranges);
-  BooleanHistogram(DurableStringView durable_name,
+  BooleanHistogram(HistogramBase::NameStorage name,
                    uint64_t name_hash,
                    const BucketRanges* ranges,
                    const DelayedPersistentAllocation& counts,
@@ -598,7 +598,7 @@ class BASE_EXPORT CustomHistogram : public Histogram {
 
   // Create a histogram using data in persistent storage.
   static std::unique_ptr<HistogramBase> PersistentCreate(
-      DurableStringView durable_name,
+      HistogramBase::NameStorage name,
       uint64_t name_hash,
       const BucketRanges* ranges,
       const DelayedPersistentAllocation& counts,
@@ -624,7 +624,7 @@ class BASE_EXPORT CustomHistogram : public Histogram {
                   uint64_t name_hash,
                   const BucketRanges* ranges);
 
-  CustomHistogram(DurableStringView durable_name,
+  CustomHistogram(HistogramBase::NameStorage name,
                   uint64_t name_hash,
                   const BucketRanges* ranges,
                   const DelayedPersistentAllocation& counts,

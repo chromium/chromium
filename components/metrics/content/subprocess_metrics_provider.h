@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "base/compiler_specific.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
@@ -153,7 +154,7 @@ class SubprocessMetricsProvider
   // `histogram.histogram_name()`.
   static std::string_view GetHistogramNameForMerging(
       bool is_webium_renderer,
-      const base::HistogramBase& histogram);
+      const base::HistogramBase& histogram LIFETIME_BOUND);
 
   // Merges all histograms of the |allocators| to the global StatisticsRecorder.
   // Does not have any form of ownership on the allocators. May be called on a

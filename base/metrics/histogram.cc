@@ -379,14 +379,14 @@ HistogramBase* Histogram::FactoryMicrosecondsTimeGet(const char* name,
 }
 
 std::unique_ptr<HistogramBase> Histogram::PersistentCreate(
-    DurableStringView durable_name,
+    HistogramBase::NameStorage name,
     uint64_t name_hash,
     const BucketRanges* ranges,
     const DelayedPersistentAllocation& counts,
     const DelayedPersistentAllocation& logged_counts,
     HistogramSamples::Metadata* meta,
     HistogramSamples::Metadata* logged_meta) {
-  return WrapUnique(new Histogram(durable_name, name_hash, ranges, counts,
+  return WrapUnique(new Histogram(std::move(name), name_hash, ranges, counts,
                                   logged_counts, meta, logged_meta));
 }
 
@@ -692,7 +692,7 @@ void Histogram::SerializeInfoImpl(Pickle* pickle) const {
 Histogram::Histogram(DurableStringView durable_name,
                      uint64_t name_hash,
                      const BucketRanges* ranges)
-    : HistogramBase(durable_name) {
+    : HistogramBase(NameStorage(durable_name)) {
   DCHECK(ranges) << histogram_name();
   DCHECK_EQ(name_hash, HashMetricName(histogram_name()));
   unlogged_samples_ = std::make_unique<SampleVector>(name_hash, ranges);
@@ -700,21 +700,21 @@ Histogram::Histogram(DurableStringView durable_name,
       std::make_unique<SampleVector>(unlogged_samples_->id(), ranges);
 }
 
-Histogram::Histogram(DurableStringView durable_name,
+Histogram::Histogram(HistogramBase::NameStorage name,
                      uint64_t name_hash,
                      const BucketRanges* ranges,
                      const DelayedPersistentAllocation& counts,
                      const DelayedPersistentAllocation& logged_counts,
                      HistogramSamples::Metadata* meta,
                      HistogramSamples::Metadata* logged_meta)
-    : HistogramBase(durable_name) {
-  const auto name = histogram_name();
-  DCHECK(ranges) << name;
-  DCHECK_EQ(name_hash, HashMetricName(name));
+    : HistogramBase(std::move(name)) {
+  const std::string_view name_view = histogram_name();
+  DCHECK(ranges) << name_view;
+  DCHECK_EQ(name_hash, HashMetricName(name_view));
   unlogged_samples_ = std::make_unique<PersistentSampleVector>(
-      name, name_hash, ranges, meta, counts);
+      name_view, name_hash, ranges, meta, counts);
   logged_samples_ = std::make_unique<PersistentSampleVector>(
-      name, name_hash, ranges, logged_meta, logged_counts);
+      name_view, name_hash, ranges, logged_meta, logged_counts);
 }
 
 Histogram::~Histogram() = default;
@@ -921,15 +921,16 @@ HistogramBase* LinearHistogram::FactoryTimeGet(const char* name,
 }
 
 std::unique_ptr<HistogramBase> LinearHistogram::PersistentCreate(
-    DurableStringView durable_name,
+    HistogramBase::NameStorage name,
     uint64_t name_hash,
     const BucketRanges* ranges,
     const DelayedPersistentAllocation& counts,
     const DelayedPersistentAllocation& logged_counts,
     HistogramSamples::Metadata* meta,
     HistogramSamples::Metadata* logged_meta) {
-  return WrapUnique(new LinearHistogram(durable_name, name_hash, ranges, counts,
-                                        logged_counts, meta, logged_meta));
+  return WrapUnique(new LinearHistogram(std::move(name), name_hash, ranges,
+                                        counts, logged_counts, meta,
+                                        logged_meta));
 }
 
 HistogramType LinearHistogram::GetHistogramType() const {
@@ -942,14 +943,14 @@ LinearHistogram::LinearHistogram(DurableStringView durable_name,
     : Histogram(durable_name, name_hash, ranges) {}
 
 LinearHistogram::LinearHistogram(
-    DurableStringView durable_name,
+    HistogramBase::NameStorage name,
     uint64_t name_hash,
     const BucketRanges* ranges,
     const DelayedPersistentAllocation& counts,
     const DelayedPersistentAllocation& logged_counts,
     HistogramSamples::Metadata* meta,
     HistogramSamples::Metadata* logged_meta)
-    : Histogram(durable_name,
+    : Histogram(std::move(name),
                 name_hash,
                 ranges,
                 counts,
@@ -1208,14 +1209,14 @@ HistogramBase* BooleanHistogram::FactoryGet(const char* name, int32_t flags) {
 }
 
 std::unique_ptr<HistogramBase> BooleanHistogram::PersistentCreate(
-    DurableStringView durable_name,
+    HistogramBase::NameStorage name,
     uint64_t name_hash,
     const BucketRanges* ranges,
     const DelayedPersistentAllocation& counts,
     const DelayedPersistentAllocation& logged_counts,
     HistogramSamples::Metadata* meta,
     HistogramSamples::Metadata* logged_meta) {
-  return WrapUnique(new BooleanHistogram(durable_name, name_hash, ranges,
+  return WrapUnique(new BooleanHistogram(std::move(name), name_hash, ranges,
                                          counts, logged_counts, meta,
                                          logged_meta));
 }
@@ -1236,14 +1237,14 @@ BooleanHistogram::BooleanHistogram(DurableStringView durable_name,
     : LinearHistogram(durable_name, name_hash, ranges) {}
 
 BooleanHistogram::BooleanHistogram(
-    DurableStringView durable_name,
+    HistogramBase::NameStorage name,
     uint64_t name_hash,
     const BucketRanges* ranges,
     const DelayedPersistentAllocation& counts,
     const DelayedPersistentAllocation& logged_counts,
     HistogramSamples::Metadata* meta,
     HistogramSamples::Metadata* logged_meta)
-    : LinearHistogram(durable_name,
+    : LinearHistogram(std::move(name),
                       name_hash,
                       ranges,
                       counts,
@@ -1351,15 +1352,16 @@ HistogramBase* CustomHistogram::FactoryGet(
 }
 
 std::unique_ptr<HistogramBase> CustomHistogram::PersistentCreate(
-    DurableStringView durable_name,
+    HistogramBase::NameStorage name,
     uint64_t name_hash,
     const BucketRanges* ranges,
     const DelayedPersistentAllocation& counts,
     const DelayedPersistentAllocation& logged_counts,
     HistogramSamples::Metadata* meta,
     HistogramSamples::Metadata* logged_meta) {
-  return WrapUnique(new CustomHistogram(durable_name, name_hash, ranges, counts,
-                                        logged_counts, meta, logged_meta));
+  return WrapUnique(new CustomHistogram(std::move(name), name_hash, ranges,
+                                        counts, logged_counts, meta,
+                                        logged_meta));
 }
 
 HistogramType CustomHistogram::GetHistogramType() const {
@@ -1387,14 +1389,14 @@ CustomHistogram::CustomHistogram(DurableStringView durable_name,
     : Histogram(durable_name, name_hash, ranges) {}
 
 CustomHistogram::CustomHistogram(
-    DurableStringView durable_name,
+    HistogramBase::NameStorage name,
     uint64_t name_hash,
     const BucketRanges* ranges,
     const DelayedPersistentAllocation& counts,
     const DelayedPersistentAllocation& logged_counts,
     HistogramSamples::Metadata* meta,
     HistogramSamples::Metadata* logged_meta)
-    : Histogram(durable_name,
+    : Histogram(std::move(name),
                 name_hash,
                 ranges,
                 counts,

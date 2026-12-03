@@ -4,9 +4,15 @@
 
 #include "base/metrics/persistent_histogram_allocator.h"
 
+#include <stddef.h>
+#include <stdint.h>
+
+#include <algorithm>
 #include <atomic>
 #include <limits>
 #include <memory>
+#include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -32,12 +38,16 @@
 #include "base/notreached.h"
 #include "base/pickle.h"
 #include "base/process/process_handle.h"
+#include "base/strings/durable_string_view.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
+#include "base/strings/string_util.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/synchronization/lock.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "third_party/abseil-cpp/absl/container/inlined_vector.h"
 
 namespace base {
 
@@ -60,6 +70,48 @@ enum : uint32_t {
 // anything essential at exit anyway due to the fact that they depend on data
 // managed elsewhere and which could be destructed first.
 std::atomic<GlobalHistogramAllocator*> g_histogram_allocator;
+
+// Copies and validates a metric name from shared memory in a single bounded
+// pass using relaxed atomic byte loads to prevent C++ data-race UB and TOCTOU
+// against a compromised child process.
+std::optional<HistogramBase::NameStorage> ReadAndValidateMetricName(
+    base::span<char> raw_name,
+    uint64_t expected_hash) {
+  static_assert(std::atomic_ref<char>::is_always_lock_free);
+  const size_t max_scan =
+      std::min(raw_name.size(), HistogramBase::kMaxNameLength + 1);
+  // Uses 256 bytes of inline stack storage and spills to the heap for longer
+  // names (bounded to `HistogramBase::kMaxNameLength` by `max_scan` above).
+  absl::InlinedVector<char, 256> buf;
+  for (size_t i = 0; i < max_scan; ++i) {
+    const char ch =
+        std::atomic_ref<char>(raw_name[i]).load(std::memory_order_relaxed);
+    if (ch == '\0') {
+      if (buf.empty()) {
+        return std::nullopt;
+      }
+      const std::string_view name = base::as_string_view(buf);
+      // Validate UTF-8 explicitly: the hash check below does not protect
+      // against invalid UTF-8 because an untrusted child controls both
+      // `raw_name` and `expected_hash` in shared memory, and invalid UTF-8 in
+      // `StatisticsRecorder` triggers `base::Value` DCHECKs (e.g. via
+      // `chrome://histograms` or `WriteJSON()`).
+      if (!IsStringUTF8(name)) {
+        return std::nullopt;
+      }
+      // Most non-matching hashes happen due to truncated names. Ideally, we
+      // could just verify the name length based on the overall alloc length,
+      // but that doesn't work because the allocated block may have been aligned
+      // to the next boundary value.
+      if (HashMetricName(name) != expected_hash) {
+        return std::nullopt;
+      }
+      return HistogramBase::NameStorage::CopyFrom(name);
+    }
+    buf.push_back(ch);
+  }
+  return std::nullopt;
+}
 
 // Calculate the number of bytes required to store all of a histogram's
 // "counts". This will return zero (0) if `bucket_count` is not valid.
@@ -277,33 +329,33 @@ std::unique_ptr<HistogramBase> PersistentHistogramAllocator::GetHistogram(
   size_t alloc_size = 0;
   PersistentHistogramData* data =
       memory_allocator_->GetAsObject<PersistentHistogramData>(ref, &alloc_size);
-
-  // Get a bounded view of the metric name. Note that this is a durable but
-  // volatile view. I.e., the data lives in the persistent shared memory region
-  // and will not be freed, but the contents of the view may change at any time.
-  // Checks data for nullptr; `metric_name` not empty means data is not nullptr.
-  DurableStringView durable_metric_name(PersistentMemoryAllocator::StringViewAt(
-      data, offsetof(PersistentHistogramData, name), alloc_size));
-
-  // Check that metadata is reasonable: metric_name is non-empty,
-  // ID fields have been loaded with a hash of the name (0 is considered
-  // unset/invalid).
-  uint64_t name_hash = HashMetricName(*durable_metric_name);
-  if (durable_metric_name->empty() ||
-      UNSAFE_TODO(reinterpret_cast<const char*>(data)[alloc_size - 1]) !=
-          '\0' ||
-      data->samples_metadata.id == 0 || data->logged_metadata.id == 0 ||
-      data->logged_metadata.id != (data->histogram_type == SPARSE_HISTOGRAM
-                                       ? data->samples_metadata.id + 1
-                                       : data->samples_metadata.id) ||
-      // Most non-matching values happen due to truncated names. Ideally, we
-      // could just verify the name length based on the overall alloc length,
-      // but that doesn't work because the allocated block may have been
-      // aligned to the next boundary value.
-      name_hash != data->samples_metadata.id) {
+  if (!data) {
     return nullptr;
   }
-  return CreateHistogram(data, durable_metric_name, name_hash);
+
+  // Check that metadata is reasonable: ID fields have been loaded with a hash
+  // of the name (0 is considered unset/invalid).
+  if (data->samples_metadata.id == 0 || data->logged_metadata.id == 0 ||
+      data->logged_metadata.id != (data->histogram_type == SPARSE_HISTOGRAM
+                                       ? data->samples_metadata.id + 1
+                                       : data->samples_metadata.id)) {
+    return nullptr;
+  }
+
+  // SAFETY: `GetAsObject()` guarantees `data` points to an allocation of at
+  // least `alloc_size` valid bytes.
+  base::span<char> raw_name =
+      UNSAFE_BUFFERS(base::span(reinterpret_cast<char*>(data), alloc_size))
+          .subspan<offsetof(PersistentHistogramData, name)>();
+
+  const uint64_t expected_hash = data->samples_metadata.id;
+  std::optional<HistogramBase::NameStorage> name =
+      ReadAndValidateMetricName(raw_name, expected_hash);
+  if (!name) {
+    return nullptr;
+  }
+
+  return CreateHistogram(data, std::move(*name), expected_hash);
 }
 
 std::unique_ptr<HistogramBase> PersistentHistogramAllocator::AllocateHistogram(
@@ -419,10 +471,11 @@ std::unique_ptr<HistogramBase> PersistentHistogramAllocator::AllocateHistogram(
     // using what is already known above but avoids duplicating the switch
     // statement here and serves as a double-check that everything is
     // correct before committing the new histogram to persistent space.
-    DurableStringView durable_name(
-        std::string_view(histogram_data->name, name.size()));
-    std::unique_ptr<HistogramBase> histogram =
-        CreateHistogram(histogram_data, durable_name, name_hash);
+    std::unique_ptr<HistogramBase> histogram = CreateHistogram(
+        histogram_data,
+        HistogramBase::NameStorage(DurableStringView(
+            std::string_view(histogram_data->name, name.size()))),
+        name_hash);
     DCHECK(histogram);
     DCHECK_NE(0U, histogram_data->samples_metadata.id);
     DCHECK_NE(0U, histogram_data->logged_metadata.id);
@@ -539,20 +592,16 @@ void PersistentHistogramAllocator::ClearLastCreatedReferenceForTesting() {
 
 std::unique_ptr<HistogramBase> PersistentHistogramAllocator::CreateHistogram(
     PersistentHistogramData* histogram_data_ptr,
-    DurableStringView durable_name,
+    HistogramBase::NameStorage name,
     uint64_t name_hash) {
   if (!histogram_data_ptr) {
     return nullptr;
   }
 
-  // The durable name is expected to be hanging off the end of the histogram
-  // data (which we expect was allocated by the persistent memory allocator).
-  DCHECK_EQ(durable_name->data(), histogram_data_ptr->name);
-
   // Sparse histograms are quite different so handle them as a special case.
   if (histogram_data_ptr->histogram_type == SPARSE_HISTOGRAM) {
     std::unique_ptr<HistogramBase> histogram =
-        SparseHistogram::PersistentCreate(this, durable_name, name_hash,
+        SparseHistogram::PersistentCreate(this, std::move(name), name_hash,
                                           &histogram_data_ptr->samples_metadata,
                                           &histogram_data_ptr->logged_metadata);
     DCHECK(histogram);
@@ -648,28 +697,28 @@ std::unique_ptr<HistogramBase> PersistentHistogramAllocator::CreateHistogram(
   switch (histogram_type) {
     case HISTOGRAM:
       histogram = Histogram::PersistentCreate(
-          durable_name, name_hash, ranges, counts_data, logged_data,
+          std::move(name), name_hash, ranges, counts_data, logged_data,
           &histogram_data_ptr->samples_metadata,
           &histogram_data_ptr->logged_metadata);
       DCHECK(histogram);
       break;
     case LINEAR_HISTOGRAM:
       histogram = LinearHistogram::PersistentCreate(
-          durable_name, name_hash, ranges, counts_data, logged_data,
+          std::move(name), name_hash, ranges, counts_data, logged_data,
           &histogram_data_ptr->samples_metadata,
           &histogram_data_ptr->logged_metadata);
       DCHECK(histogram);
       break;
     case BOOLEAN_HISTOGRAM:
       histogram = BooleanHistogram::PersistentCreate(
-          durable_name, name_hash, ranges, counts_data, logged_data,
+          std::move(name), name_hash, ranges, counts_data, logged_data,
           &histogram_data_ptr->samples_metadata,
           &histogram_data_ptr->logged_metadata);
       DCHECK(histogram);
       break;
     case CUSTOM_HISTOGRAM:
       histogram = CustomHistogram::PersistentCreate(
-          durable_name, name_hash, ranges, counts_data, logged_data,
+          std::move(name), name_hash, ranges, counts_data, logged_data,
           &histogram_data_ptr->samples_metadata,
           &histogram_data_ptr->logged_metadata);
       DCHECK(histogram);

@@ -37,7 +37,7 @@ class BASE_EXPORT SparseHistogram : public HistogramBase {
   // live longer than the created sparse histogram.
   static std::unique_ptr<HistogramBase> PersistentCreate(
       PersistentHistogramAllocator* allocator,
-      DurableStringView name,
+      HistogramBase::NameStorage name,
       uint64_t name_hash,
       HistogramSamples::Metadata* meta,
       HistogramSamples::Metadata* logged_meta);
@@ -75,7 +75,7 @@ class BASE_EXPORT SparseHistogram : public HistogramBase {
   SparseHistogram(DurableStringView name, uint64_t name_hash);
 
   SparseHistogram(PersistentHistogramAllocator* allocator,
-                  DurableStringView name,
+                  HistogramBase::NameStorage name,
                   uint64_t name_hash,
                   HistogramSamples::Metadata* meta,
                   HistogramSamples::Metadata* logged_meta);

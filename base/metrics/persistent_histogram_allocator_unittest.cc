@@ -4,11 +4,16 @@
 
 #include "base/metrics/persistent_histogram_allocator.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
+#include <algorithm>
+#include <atomic>
 #include <limits>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "base/compiler_specific.h"
 #include "base/containers/heap_array.h"
@@ -18,6 +23,7 @@
 #include "base/files/file_util.h"
 #include "base/files/memory_mapped_file.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/function_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/bucket_ranges.h"
 #include "base/metrics/histogram.h"
@@ -27,6 +33,11 @@
 #include "base/metrics/sample_vector.h"
 #include "base/metrics/sparse_histogram.h"
 #include "base/metrics/statistics_recorder.h"
+#include "base/strings/string_util.h"
+#include "base/strings/string_view_util.h"
+#include "base/synchronization/waitable_event.h"
+#include "base/threading/platform_thread.h"
+#include "base/threading/simple_thread.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -72,6 +83,28 @@ class PersistentHistogramAllocatorTest : public testing::Test {
   void DestroyPersistentHistogramAllocator() {
     allocator_ = nullptr;
     GlobalHistogramAllocator::ReleaseForTesting();
+  }
+
+  std::unique_ptr<PersistentHistogramAllocator> CreateChildRecoveryAllocator(
+      FunctionRef<void()> populate_child) {
+    std::unique_ptr<StatisticsRecorder> local_sr =
+        StatisticsRecorder::CreateTemporaryForTesting();
+    GlobalHistogramAllocator* old_allocator =
+        GlobalHistogramAllocator::ReleaseForTesting();
+    GlobalHistogramAllocator::CreateWithLocalMemory(kAllocatorMemorySize, 0,
+                                                    "");
+    EXPECT_TRUE(GlobalHistogramAllocator::Get());
+    populate_child();
+    GlobalHistogramAllocator* child_allocator =
+        GlobalHistogramAllocator::ReleaseForTesting();
+    local_sr.reset();
+    GlobalHistogramAllocator::Set(old_allocator);
+    const PersistentMemoryAllocator* source =
+        child_allocator->memory_allocator();
+    return std::make_unique<PersistentHistogramAllocator>(
+        std::make_unique<PersistentMemoryAllocator>(
+            const_cast<void*>(source->data()), source->size(), 0, 0, "",
+            PersistentMemoryAllocator::kReadWrite));
   }
 
   std::unique_ptr<StatisticsRecorder> statistics_recorder_;
@@ -1035,6 +1068,355 @@ TEST_F(PersistentHistogramAllocatorTest, MergeExemptHistogramWithNameOverride) {
     EXPECT_EQ(1, merged->SnapshotSamples()->TotalCount());
     EXPECT_FALSE(merged->HasFlags(HistogramBase::kExemptFromNameMappingFlag));
   }
+}
+
+namespace {
+
+base::span<char> GetMutableNameArea(
+    PersistentHistogramAllocator::PersistentHistogramData* data,
+    size_t alloc_size) {
+  // SAFETY: `data` points to an allocation of `alloc_size` valid bytes from the
+  // persistent memory allocator.
+  return UNSAFE_BUFFERS(base::span(reinterpret_cast<char*>(data), alloc_size))
+      .subspan<offsetof(PersistentHistogramAllocator::PersistentHistogramData,
+                        name)>();
+}
+
+PersistentHistogramAllocator::PersistentHistogramData*
+AllocateRawSparseHistogram(PersistentHistogramAllocator& allocator,
+                           size_t requested_name_bytes,
+                           PersistentMemoryAllocator::Reference* out_ref,
+                           size_t* out_alloc_size) {
+  using PersistentHistogramData =
+      PersistentHistogramAllocator::PersistentHistogramData;
+  constexpr size_t kNameOffset = offsetof(PersistentHistogramData, name);
+  const size_t alloc_bytes = std::max(sizeof(PersistentHistogramData),
+                                      kNameOffset + requested_name_bytes);
+  PersistentMemoryAllocator::Reference ref =
+      allocator.memory_allocator()->Allocate(
+          alloc_bytes, PersistentHistogramData::kPersistentTypeId);
+  if (!ref) {
+    return nullptr;
+  }
+  *out_ref = ref;
+  return allocator.memory_allocator()->GetAsObject<PersistentHistogramData>(
+      ref, out_alloc_size);
+}
+
+PersistentHistogramAllocator::PersistentHistogramData* InitRawSparseHistogram(
+    PersistentHistogramAllocator& allocator,
+    std::string_view name,
+    PersistentMemoryAllocator::Reference* out_ref,
+    size_t* out_alloc_size) {
+  PersistentHistogramAllocator::PersistentHistogramData* data =
+      AllocateRawSparseHistogram(allocator, name.size() + 1, out_ref,
+                                 out_alloc_size);
+  if (!data) {
+    return nullptr;
+  }
+  data->histogram_type = SPARSE_HISTOGRAM;
+  data->flags = HistogramBase::kIsPersistent;
+  const uint64_t hash = HashMetricName(name);
+  data->samples_metadata.id = hash;
+  data->logged_metadata.id = hash + 1;
+  base::span<char> name_area = GetMutableNameArea(data, *out_alloc_size);
+  name_area.copy_prefix_from(name);
+  name_area[name.size()] = '\0';
+  return data;
+}
+
+template <typename Fn>
+class LambdaDelegate : public DelegateSimpleThread::Delegate {
+ public:
+  explicit LambdaDelegate(Fn fn) : fn_(std::move(fn)) {}
+  void Run() override { fn_(); }
+
+ private:
+  Fn fn_;
+};
+
+}  // namespace
+
+TEST_F(PersistentHistogramAllocatorTest,
+       GetHistogramCopiesNameFromSharedMemory) {
+  using PersistentHistogramData =
+      PersistentHistogramAllocator::PersistentHistogramData;
+
+  constexpr std::string_view kOriginalHist = "OriginalHistName";
+  constexpr std::string_view kMutatedHist = "MutatedHistName!";
+  constexpr std::string_view kOriginalSparse = "OriginalSprsName";
+  constexpr std::string_view kMutatedSparse = "MutatedSprsName!";
+  static_assert(kOriginalHist.size() == kMutatedHist.size());
+  static_assert(kOriginalSparse.size() == kMutatedSparse.size());
+
+  std::unique_ptr<PersistentHistogramAllocator> recovery =
+      CreateChildRecoveryAllocator([&] {
+        Histogram::FactoryGet(kOriginalHist, 1, 100, 10,
+                              HistogramBase::kUmaTargetedHistogramFlag)
+            ->Add(42);
+        SparseHistogram::FactoryGet(kOriginalSparse,
+                                    HistogramBase::kUmaTargetedHistogramFlag)
+            ->Add(7);
+      });
+
+  const uintptr_t seg_start = reinterpret_cast<uintptr_t>(recovery->data());
+  const uintptr_t seg_end = seg_start + recovery->size();
+
+  PersistentMemoryAllocator::Iterator mem_iter(recovery->memory_allocator());
+  size_t recovered_count = 0;
+  while (PersistentMemoryAllocator::Reference ref =
+             mem_iter.GetNextOfType<PersistentHistogramData>()) {
+    std::unique_ptr<HistogramBase> recovered = recovery->GetHistogram(ref);
+    ASSERT_TRUE(recovered);
+    ++recovered_count;
+
+    const std::string original_name(recovered->histogram_name());
+    const uintptr_t name_addr =
+        reinterpret_cast<uintptr_t>(recovered->histogram_name().data());
+    EXPECT_TRUE(name_addr < seg_start || name_addr >= seg_end);
+
+    size_t alloc_size = 0;
+    PersistentHistogramData* data =
+        recovery->memory_allocator()->GetAsObject<PersistentHistogramData>(
+            ref, &alloc_size);
+    ASSERT_TRUE(data);
+    base::span<char> name_area = GetMutableNameArea(data, alloc_size);
+
+    const std::string_view mutated =
+        (original_name == kOriginalHist) ? kMutatedHist : kMutatedSparse;
+    ASSERT_GT(name_area.size(), mutated.size());
+    name_area.copy_prefix_from(mutated);
+    name_area[mutated.size()] = '\0';
+
+    EXPECT_EQ(original_name, recovered->histogram_name());
+    EXPECT_EQ(PersistentHistogramAllocator::MergeResult::kSuccess,
+              recovery->MergeHistogramDeltaToStatisticsRecorder(
+                  recovered.get(), /*name_override=*/""));
+  }
+  EXPECT_EQ(2u, recovered_count);
+
+  HistogramBase* merged_hist = StatisticsRecorder::FindHistogram(kOriginalHist);
+  ASSERT_TRUE(merged_hist);
+  EXPECT_EQ(1, merged_hist->SnapshotSamples()->GetCount(42));
+
+  HistogramBase* merged_sparse =
+      StatisticsRecorder::FindHistogram(kOriginalSparse);
+  ASSERT_TRUE(merged_sparse);
+  EXPECT_EQ(1, merged_sparse->SnapshotSamples()->GetCount(7));
+
+  EXPECT_EQ(nullptr, StatisticsRecorder::FindHistogram(kMutatedHist));
+  EXPECT_EQ(nullptr, StatisticsRecorder::FindHistogram(kMutatedSparse));
+}
+
+TEST_F(PersistentHistogramAllocatorTest, GetHistogramNameLengthValidation) {
+  using PersistentHistogramData =
+      PersistentHistogramAllocator::PersistentHistogramData;
+  constexpr size_t kNameOffset = offsetof(PersistentHistogramData, name);
+  constexpr size_t kLocalMemorySize = 256 << 10;  // 256 KiB
+
+  PersistentHistogramAllocator local_allocator(
+      std::make_unique<LocalPersistentMemoryAllocator>(kLocalMemorySize, 0,
+                                                       "NameLengthTest"));
+
+  // Empty name ("\0") and names exceeding `HistogramBase::kMaxNameLength`
+  // (`kMaxNameLength + 1`, `kMaxNameLength + 2`) must be rejected.
+  for (const std::string& bad_name :
+       {std::string(), std::string(HistogramBase::kMaxNameLength + 1, 'a'),
+        std::string(HistogramBase::kMaxNameLength + 2, 'd')}) {
+    PersistentMemoryAllocator::Reference ref = 0;
+    size_t alloc_size = 0;
+    ASSERT_TRUE(
+        InitRawSparseHistogram(local_allocator, bad_name, &ref, &alloc_size));
+    EXPECT_EQ(nullptr, local_allocator.GetHistogram(ref)) << bad_name.size();
+  }
+
+  // Unterminated name (no NUL anywhere in the allocated block) must be
+  // rejected.
+  {
+    PersistentMemoryAllocator::Reference ref = 0;
+    size_t alloc_size = 0;
+    PersistentHistogramData* data =
+        AllocateRawSparseHistogram(local_allocator, 32, &ref, &alloc_size);
+    ASSERT_TRUE(data);
+    base::span<char> name_area = GetMutableNameArea(data, alloc_size);
+    std::ranges::fill(name_area, 'b');
+    const uint64_t hash = HashMetricName(base::as_string_view(name_area));
+    data->histogram_type = SPARSE_HISTOGRAM;
+    data->flags = HistogramBase::kIsPersistent;
+    data->samples_metadata.id = hash;
+    data->logged_metadata.id = hash + 1;
+
+    EXPECT_EQ(nullptr, local_allocator.GetHistogram(ref));
+  }
+
+  // NUL located at the final byte of the allocation (7-byte name in an 8-byte
+  // name_area) must be accepted.
+  {
+    constexpr std::string_view kExactFitName = "1234567";
+    PersistentMemoryAllocator::Reference ref = 0;
+    size_t alloc_size = 0;
+    ASSERT_TRUE(InitRawSparseHistogram(local_allocator, kExactFitName, &ref,
+                                       &alloc_size));
+    ASSERT_EQ(sizeof(PersistentHistogramData), alloc_size);
+    ASSERT_EQ(kExactFitName.size() + 1, alloc_size - kNameOffset);
+    std::unique_ptr<HistogramBase> histogram =
+        local_allocator.GetHistogram(ref);
+    ASSERT_TRUE(histogram);
+    EXPECT_EQ(kExactFitName, histogram->histogram_name());
+  }
+
+  // Minimum valid length (1), max inline buffer length (256), first
+  // heap-spill length (257), and maximum valid length
+  // (`HistogramBase::kMaxNameLength`) must all be accepted.
+  for (const std::string& valid_name :
+       {std::string("z"), std::string(256, 'm'), std::string(257, 'm'),
+        std::string(HistogramBase::kMaxNameLength, 'c')}) {
+    PersistentMemoryAllocator::Reference ref = 0;
+    size_t alloc_size = 0;
+    ASSERT_TRUE(
+        InitRawSparseHistogram(local_allocator, valid_name, &ref, &alloc_size));
+    std::unique_ptr<HistogramBase> histogram =
+        local_allocator.GetHistogram(ref);
+    ASSERT_TRUE(histogram) << valid_name.size();
+    EXPECT_EQ(valid_name.size(), histogram->histogram_name().size());
+    EXPECT_EQ(valid_name, histogram->histogram_name());
+  }
+}
+
+TEST_F(PersistentHistogramAllocatorTest, GetHistogramUtf8NameValidation) {
+  PersistentHistogramAllocator local_allocator(
+      std::make_unique<LocalPersistentMemoryAllocator>(kAllocatorMemorySize, 0,
+                                                       "Utf8ValidationTest"));
+
+  // Invalid UTF-8 bytes must be rejected.
+  {
+    constexpr std::string_view kInvalidUtf8 = "\xFF\xFE\x80";
+    ASSERT_FALSE(IsStringUTF8(kInvalidUtf8));
+
+    PersistentMemoryAllocator::Reference ref = 0;
+    size_t alloc_size = 0;
+    ASSERT_TRUE(InitRawSparseHistogram(local_allocator, kInvalidUtf8, &ref,
+                                       &alloc_size));
+    EXPECT_EQ(nullptr, local_allocator.GetHistogram(ref));
+  }
+
+  // Valid non-ASCII UTF-8 bytes must be accepted.
+  {
+    constexpr std::string_view kValidUtf8 = "Metric_\xC3\xA9";
+    ASSERT_TRUE(IsStringUTF8(kValidUtf8));
+
+    PersistentMemoryAllocator::Reference ref = 0;
+    size_t alloc_size = 0;
+    ASSERT_TRUE(
+        InitRawSparseHistogram(local_allocator, kValidUtf8, &ref, &alloc_size));
+    std::unique_ptr<HistogramBase> histogram =
+        local_allocator.GetHistogram(ref);
+    ASSERT_TRUE(histogram);
+    EXPECT_EQ(kValidUtf8, histogram->histogram_name());
+  }
+}
+
+TEST_F(PersistentHistogramAllocatorTest, GetHistogramRejectsEmbeddedNul) {
+  PersistentHistogramAllocator local_allocator(
+      std::make_unique<LocalPersistentMemoryAllocator>(kAllocatorMemorySize, 0,
+                                                       "NulCheckTest"));
+
+  // Embedded NUL: "Foo\0Bar" with samples_metadata.id matching the full 7-byte
+  // string must be rejected because scanning stops at the first NUL ("Foo").
+  constexpr std::string_view kEmbeddedNul =
+      base::MakeStringViewWithNulChars("Foo\0Bar");
+  PersistentMemoryAllocator::Reference ref = 0;
+  size_t alloc_size = 0;
+  ASSERT_TRUE(
+      InitRawSparseHistogram(local_allocator, kEmbeddedNul, &ref, &alloc_size));
+  EXPECT_EQ(nullptr, local_allocator.GetHistogram(ref));
+}
+
+TEST_F(PersistentHistogramAllocatorTest, GetHistogramConcurrentNameMutation) {
+  using PersistentHistogramData =
+      PersistentHistogramAllocator::PersistentHistogramData;
+
+  constexpr std::string_view kNameA = "ConcurrentMetricA";
+  constexpr std::string_view kNameB = "Different_MetricB";
+  static_assert(kNameA.size() == kNameB.size());
+
+  std::unique_ptr<PersistentHistogramAllocator> recovery =
+      CreateChildRecoveryAllocator([&] {
+        Histogram::FactoryGet(kNameA, 1, 100, 10,
+                              HistogramBase::kUmaTargetedHistogramFlag);
+      });
+
+  PersistentMemoryAllocator::Iterator mem_iter(recovery->memory_allocator());
+  PersistentMemoryAllocator::Reference ref =
+      mem_iter.GetNextOfType<PersistentHistogramData>();
+  ASSERT_NE(0u, ref);
+
+  size_t alloc_size = 0;
+  PersistentHistogramData* data =
+      recovery->memory_allocator()->GetAsObject<PersistentHistogramData>(
+          ref, &alloc_size);
+  ASSERT_TRUE(data);
+  base::span<char> name_area = GetMutableNameArea(data, alloc_size);
+  ASSERT_GT(name_area.size(), kNameA.size());
+
+  auto write_name_relaxed = [&](std::string_view name) {
+    for (size_t i = 0; i < name.size(); ++i) {
+      std::atomic_ref<char>(name_area[i])
+          .store(name[i], std::memory_order_relaxed);
+    }
+  };
+
+  WaitableEvent started;
+  std::atomic<bool> stop{false};
+  LambdaDelegate delegate([&] {
+    size_t iteration = 0;
+    do {
+      const bool use_b = (iteration & 1u) != 0;
+      write_name_relaxed(use_b ? kNameB : kNameA);
+      if (++iteration == 1) {
+        started.Signal();
+      } else if ((iteration & 15u) == 0) {
+        PlatformThread::YieldCurrentThread();
+      }
+    } while (!stop.load(std::memory_order_relaxed));
+    // Leave shared memory with `kNameA` so the deterministic post-join check
+    // always observes a valid name matching the fixed metadata ID.
+    write_name_relaxed(kNameA);
+  });
+  DelegateSimpleThread mutator(&delegate, "ShmNameMutator");
+  mutator.Start();
+  started.Wait();
+
+  auto verify_recovered = [&](const HistogramBase& h) {
+    const std::string first_read(h.histogram_name());
+    const std::string second_read(h.histogram_name());
+    EXPECT_EQ(first_read, second_read);
+    EXPECT_EQ(kNameA, first_read);
+    EXPECT_EQ(HashMetricName(first_read), h.name_hash());
+    EXPECT_EQ(HISTOGRAM, h.GetHistogramType());
+  };
+
+  size_t success_count = 0;
+  for (int i = 0; i < 500 || (success_count == 0 && i < 2000); ++i) {
+    std::unique_ptr<HistogramBase> h = recovery->GetHistogram(ref);
+    if (!h) {
+      if (i >= 500) {
+        PlatformThread::YieldCurrentThread();
+      }
+      continue;
+    }
+    ++success_count;
+    verify_recovered(*h);
+  }
+
+  stop.store(true, std::memory_order_relaxed);
+  mutator.Join();
+
+  // Verify recovery succeeds deterministically after the mutator restores
+  // `kNameA` and exits.
+  std::unique_ptr<HistogramBase> final_h = recovery->GetHistogram(ref);
+  ASSERT_TRUE(final_h);
+  verify_recovered(*final_h);
 }
 
 }  // namespace base
