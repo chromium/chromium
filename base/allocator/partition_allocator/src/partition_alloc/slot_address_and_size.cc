@@ -38,8 +38,8 @@ FromDirectMap(const tagging::UntaggedAddr address,
       metadata_offset);
   auto* page_metadata = PA_UNSAFE_TODO(
       first_page_metadata + first_page_metadata->slot_span_metadata_offset);
-  PA_DCHECK(page_metadata->is_valid);
-  PA_DCHECK(!page_metadata->slot_span_metadata_offset);
+  PA_CHECK(page_metadata->is_valid &&
+           !page_metadata->slot_span_metadata_offset);
   auto* slot_span = &page_metadata->slot_span_metadata;
   internal::SlotSpanStart slot_span_start =
       internal::SlotSpanMetadata::ToSlotSpanStart(slot_span, metadata_offset);
@@ -65,9 +65,11 @@ SlotAddressAndSize SlotAddressAndSize::From(
     internal::pool_handle pool,
     internal::ReservationOffsetTableAddressInfo reservation_info,
     std::ptrdiff_t metadata_offset) {
-  if (reservation_info.GetType() ==
-      internal::ReservationOffsetTableAddressInfo::Type::kDirectMap)
+  if (reservation_info.GetType() !=
+      internal::ReservationOffsetTableAddressInfo::Type::kNormalBuckets)
       [[unlikely]] {
+    PA_CHECK(reservation_info.GetType() ==
+             internal::ReservationOffsetTableAddressInfo::Type::kDirectMap);
     auto directmap_slot_info = FromDirectMap(
         address, pool, reservation_info.GetDirectMapReservationStart(),
         metadata_offset);
@@ -75,8 +77,17 @@ SlotAddressAndSize SlotAddressAndSize::From(
     return directmap_slot_info;
   }
 
-  auto* slot_span =
-      internal::SlotSpanMetadata::FromAddr(address, metadata_offset);
+  PA_CHECK(internal::IsWithinSuperPagePayload(address.value()));
+  auto* page_metadata =
+      internal::PartitionPageMetadata::FromAddr(address, metadata_offset);
+  if (!page_metadata->is_valid || page_metadata->slot_span_metadata_offset)
+      [[unlikely]] {
+    PA_CHECK(page_metadata->is_valid);
+    PA_UNSAFE_TODO(page_metadata -= page_metadata->slot_span_metadata_offset);
+    PA_CHECK(page_metadata->is_valid &&
+             !page_metadata->slot_span_metadata_offset);
+  }
+  auto* slot_span = &page_metadata->slot_span_metadata;
 
   // Get the offset from the beginning of the slot span.
   internal::SlotSpanStart slot_span_start =
@@ -86,9 +97,6 @@ SlotAddressAndSize SlotAddressAndSize::From(
   auto* bucket = slot_span->bucket;
 
   // This branch handles a mystery whose root cause is still unknown.
-  // If we end up staring at crashes from here, it may be worth
-  // upgrading some of the DCHECK()s in `SlotSpanMetadata::FromAddr()`.
-  //
   // See also: https://crrev.com/c/7953898
   if (!bucket) [[unlikely]] {
     uintptr_t raw_address = address.value();

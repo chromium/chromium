@@ -6280,6 +6280,68 @@ TEST_P(PartitionAllocDeathTest, AcquireRefCountOverflow) {
   SetRefCountForTesting(in_slot_metadata, 0);
   allocator.root()->Free(ptr);
 }
+
+// `FreeAfterBRPQuarantine()` must not reclaim a slot that is still allocated.
+TEST_P(PartitionAllocDeathTest, FreeAfterBRPQuarantineOnAllocatedSlot) {
+  if (!UseBRPPool()) {
+    return;
+  }
+
+  void* ptr =
+      allocator.root()->Alloc(64 - ExtraAllocSize(allocator), type_name);
+  ASSERT_TRUE(ptr);
+  auto slot_info = SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
+
+  EXPECT_DEATH(PartitionRoot::FreeAfterBRPQuarantine(slot_info), "");
+
+  allocator.root()->Free(ptr);
+}
+
+// `FreeAfterBRPQuarantine()` must not reclaim a freed slot that a `raw_ptr`
+// still references.
+TEST_P(PartitionAllocDeathTest, FreeAfterBRPQuarantineOnReferencedSlot) {
+  if (!UseBRPPool()) {
+    return;
+  }
+
+  void* ptr =
+      allocator.root()->Alloc(64 - ExtraAllocSize(allocator), type_name);
+  ASSERT_TRUE(ptr);
+  auto* in_slot_metadata =
+      allocator.root()->InSlotMetadataPointerFromObjectForTesting(ptr);
+  auto slot_info = SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
+
+  // The reference keeps the freed slot in BRP quarantine.
+  in_slot_metadata->AcquireFromUnprotectedPtr();
+  allocator.root()->Free(ptr);
+  EXPECT_FALSE(in_slot_metadata->IsAlive());
+
+  EXPECT_DEATH(PartitionRoot::FreeAfterBRPQuarantine(slot_info), "");
+
+  EXPECT_TRUE(in_slot_metadata->ReleaseFromUnprotectedPtr());
+  PartitionRoot::FreeAfterBRPQuarantine(slot_info);
+}
+
+// `SlotAddressAndSize::FromBRPPool()` must reject an address in the first
+// partition page of a super page, which holds metadata and guard pages.
+TEST_P(PartitionAllocDeathTest, SlotAddressAndSizeFromMetadataPage) {
+  if (!UseBRPPool()) {
+    return;
+  }
+
+  void* ptr =
+      allocator.root()->Alloc(64 - ExtraAllocSize(allocator), type_name);
+  ASSERT_TRUE(ptr);
+  const uintptr_t super_page =
+      tagging::StripTag(ptr).value() & kSuperPageBaseMask;
+
+  EXPECT_DEATH(
+      SlotAddressAndSize::FromBRPPool(tagging::UntaggedAddr::FromUntaggedValue(
+          super_page + SystemPageSize())),
+      "");
+
+  allocator.root()->Free(ptr);
+}
 #endif  // PA_USE_DEATH_TESTS()
 
 TEST_P(PartitionAllocTest, RefCountMaxBoundary) {

@@ -791,8 +791,11 @@ PA_ALWAYS_INLINE void PartitionRoot::FreeAfterBRPQuarantine(
       internal::SlotSpanMetadata::FromSlotStart(slot_and_size.slot_start);
   auto* root = PartitionRoot::FromSlotSpanMetadata(slot_span);
   // Currently, InSlotMetadata is allocated when BRP is used.
-  PA_DCHECK(root->brp_enabled());
-  PA_DCHECK(!internal::InSlotMetadata::From(slot_and_size)->IsAlive());
+  PA_CHECK(root->brp_enabled());
+  PA_CHECK(slot_and_size.size == slot_span->bucket->slot_size);
+  internal::InSlotMetadata* metadata =
+      internal::InSlotMetadata::From(slot_and_size);
+  PA_CHECK(!metadata->IsAlive() && !metadata->HasNonZeroRefs());
 
   // Iterating over the entire slot can be really expensive.
 #if PA_BUILDFLAG(EXPENSIVE_DCHECKS_ARE_ON)
@@ -814,12 +817,9 @@ PA_ALWAYS_INLINE void PartitionRoot::FreeAfterBRPQuarantine(
   root->total_count_of_brp_quarantined_slots_.fetch_sub(
       1, std::memory_order_relaxed);
 
-  internal::InSlotMetadata* metadata =
-      internal::InSlotMetadata::From(slot_and_size);
   auto size_details = internal::BucketSizeDetails(
       SizeToBucketIndex(slot_and_size.size, root->GetBucketDistribution()),
       slot_and_size.size);
-  PA_DCHECK(slot_and_size.size == slot_span->bucket->slot_size);
 
   // `FreeFlags::kSchedulerLoopQuarantine` was used for the original `Free()`
   // call. Send the allocation to yet another quarantine.
