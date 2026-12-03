@@ -7,14 +7,19 @@ package org.chromium.chrome.browser.media.ui;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import android.app.KeyguardManager;
 import android.app.Notification;
 import android.content.Context;
 import android.content.Intent;
-import android.os.Looper;
 
 import org.junit.After;
 import org.junit.Before;
@@ -134,8 +139,48 @@ public class MediaNotificationTitleUpdatedTest extends MediaNotificationTestBase
         mTabHolder.simulateMediaSessionStateChanged(
                 /* isControllable= */ false, /* isSuspended= */ false);
 
-        // Should be hidden immediately
+        // Keep the notification alive through the hide grace period even when locked.
+        assertNotNull(getController().mMediaNotificationInfo);
+        advanceTimeByMillis(HIDE_NOTIFICATION_DELAY_MILLIS - 1);
+        assertNotNull(getController().mMediaNotificationInfo);
+
+        advanceTimeByMillis(1);
         assertNull(getController());
+    }
+
+    @Test
+    public void testSessionStateUncontrollableAndLocked_RecoversBeforeDelay() {
+        mTabHolder.simulateVisibilityChange(Visibility.VISIBLE);
+        mTabHolder.simulateMediaSessionStateChanged(
+                /* isControllable= */ true, /* isSuspended= */ false);
+        assertEquals("title1", getDisplayedTitle());
+
+        MediaNotificationController initialController = getController();
+        mMockContext.startService(initialController.mDelegate.createServiceIntent());
+        assertNotNull(initialController.mService);
+        assertTrue(initialController.isForeground());
+        clearInvocations(mMockForegroundServiceUtils);
+
+        mTabHolder.simulateVisibilityChange(Visibility.HIDDEN);
+        simulateScreenLock();
+        mTabHolder.simulateMediaSessionStateChanged(
+                /* isControllable= */ false, /* isSuspended= */ false);
+
+        advanceTimeByMillis(HIDE_NOTIFICATION_DELAY_MILLIS - 1);
+        assertSame(initialController, getController());
+        assertNotNull(getController().mMediaNotificationInfo);
+
+        // Next track becomes controllable before the grace period expires.
+        mTabHolder.simulateMediaSessionStateChanged(
+                /* isControllable= */ true, /* isSuspended= */ false);
+        advanceTimeByMillis(HIDE_NOTIFICATION_DELAY_MILLIS);
+
+        assertSame(initialController, getController());
+        assertSame(mService, getController().mService);
+        assertTrue(getController().isForeground());
+        assertNotNull(getController().mMediaNotificationInfo);
+        verify(mMockForegroundServiceUtils, never()).stopForeground(any(), anyInt());
+        verify(mMockForegroundServiceUtils, never()).startForegroundService(any());
     }
 
     @Test
@@ -145,17 +190,30 @@ public class MediaNotificationTitleUpdatedTest extends MediaNotificationTestBase
                 /* isControllable= */ true, /* isSuspended= */ false);
         assertEquals("title1", getDisplayedTitle());
 
+        MediaNotificationController initialController = getController();
+        mMockContext.startService(initialController.mDelegate.createServiceIntent());
+        assertNotNull(initialController.mService);
+        assertTrue(initialController.isForeground());
+        clearInvocations(mMockForegroundServiceUtils);
+
         mTabHolder.simulateVisibilityChange(Visibility.HIDDEN);
         mTabHolder.simulateMediaSessionStateChanged(
                 /* isControllable= */ false, /* isSuspended= */ false);
 
-        // Should NOT be hidden immediately (delayed)
+        // Should NOT be hidden immediately (delayed).
         assertNotNull(getController().mMediaNotificationInfo);
 
-        // Lock the screen
+        // Locking the screen while the delayed hide is pending must keep the grace period intact.
         simulateScreenLock();
+        assertSame(initialController, getController());
+        assertNotNull(getController().mMediaNotificationInfo);
 
-        // Should be hidden immediately
+        advanceTimeByMillis(HIDE_NOTIFICATION_DELAY_MILLIS - 1);
+        assertSame(initialController, getController());
+        assertTrue(getController().isForeground());
+        verify(mMockForegroundServiceUtils, never()).stopForeground(any(), anyInt());
+
+        advanceTimeByMillis(1);
         assertNull(getController());
     }
 
@@ -175,10 +233,9 @@ public class MediaNotificationTitleUpdatedTest extends MediaNotificationTestBase
     }
 
     private void simulateScreenLock() {
-        // Simulate the system state for screen off/locked
+        // Simulate the system state for screen off/locked without advancing delayed tasks.
         mShadowKeyguardManager.setKeyguardLocked(true);
         ContextUtils.getApplicationContext().sendBroadcast(new Intent(Intent.ACTION_SCREEN_OFF));
-        Shadows.shadowOf(Looper.getMainLooper()).runToEndOfTasks();
         RobolectricUtil.runAllBackgroundAndUi();
     }
 

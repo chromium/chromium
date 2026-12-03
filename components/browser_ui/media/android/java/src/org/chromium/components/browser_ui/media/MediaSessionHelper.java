@@ -7,7 +7,6 @@ package org.chromium.components.browser_ui.media;
 import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.app.Activity;
-import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -19,7 +18,6 @@ import android.text.TextUtils;
 
 import androidx.annotation.VisibleForTesting;
 
-import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ScreenStateReceiver;
@@ -116,20 +114,11 @@ public class MediaSessionHelper implements MediaImageCallback {
     private boolean mIsPaused;
     private long mTimeOfLastUnplugPauseMs;
 
-    // Handles actions when the screen turns off/on, such as hiding the notification or pausing
-    // media.
+    // Tracks deep sleep across screen off/on to pause media on desktop after system suspension.
     private final ScreenStateReceiver.ScreenStateObserver mScreenStateObserver =
             new ScreenStateReceiver.ScreenStateObserver() {
                 @Override
                 public void onScreenOff(Context context, Intent intent) {
-                    // Hide the notification immediately if we are currently waiting to hide it
-                    // (e.g. because the media became uncontrollable). This is safe because
-                    // `mHideNotificationDelayedTask` is cleared when media becomes controllable
-                    // again.
-                    if (mHideNotificationDelayedTask != null) {
-                        hideNotificationImmediately();
-                    }
-
                     // Record deep sleep baseline to detect suspension when the screen turns back
                     // on.
                     mDeepSleepTimeAtScreenOffMs =
@@ -318,11 +307,9 @@ public class MediaSessionHelper implements MediaImageCallback {
                 }
                 if (!isControllable) {
                     mTimeOfLastUnplugPauseMs = 0;
-                    if (isDeviceLocked()) {
-                        hideNotificationImmediately();
-                    } else {
-                        hideNotificationDelayed();
-                    }
+                    // Keep the hide delay even when locked so brief uncontrollable gaps (such as
+                    // track transitions) do not stop the foreground service from the background.
+                    hideNotificationDelayed();
                     return;
                 }
                 assumeNonNull(mWebContents);
@@ -627,13 +614,6 @@ public class MediaSessionHelper implements MediaImageCallback {
         if (windowAndroid == null) return null;
 
         return windowAndroid.getActivity().get();
-    }
-
-    private boolean isDeviceLocked() {
-        Context context = ContextUtils.getApplicationContext();
-        KeyguardManager keyguardManager =
-                (KeyguardManager) context.getSystemService(Context.KEYGUARD_SERVICE);
-        return keyguardManager != null && keyguardManager.isKeyguardLocked();
     }
 
     /** Returns true if a large favicon might be found. */
