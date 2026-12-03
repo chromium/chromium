@@ -55,9 +55,7 @@ public final class UndoClosureRestorer {
         }
 
         if (anyRestored) {
-            if (snapshot.closingSource == TabClosingSource.TABLET_TAB_STRIP) {
-                RecordUserAction.record("TabletTabStrip.UndoCloseTab");
-            }
+            recordUndoCloseMetrics(snapshot);
             if (snapshot.undoRunnable != null) {
                 snapshot.undoRunnable.run();
             }
@@ -73,5 +71,46 @@ public final class UndoClosureRestorer {
                             Snackbar.UMA_TAB_CLOSE_UNDO));
         }
         return false;
+    }
+
+    private static void recordUndoCloseMetrics(UndoClosureSnapshot snapshot) {
+        switch (snapshot.closingSource) {
+            case TabClosingSource.TABLET_TAB_STRIP:
+                RecordUserAction.record("TabletTabStrip.UndoCloseTab");
+                return;
+            case TabClosingSource.BOTTOM_TAB_GROUP_STRIP:
+                if (!snapshot.isAllTabs && snapshot.tabs.size() == 1) {
+                    RecordUserAction.record("TabStrip.UndoCloseTab");
+                }
+                return;
+            case TabClosingSource.GRID_TAB_SWITCHER:
+                if (snapshot.isAllTabs) return;
+                if (isSingleWholeTabGroup(snapshot)) {
+                    RecordUserAction.record("GridTabSwitcher.UndoCloseTabGroup");
+                } else if (snapshot.tabs.size() == 1) {
+                    RecordUserAction.record("GridTabSwitch.UndoCloseTab");
+                }
+                return;
+            case TabClosingSource.VERTICAL_TAB_STRIP:
+                if (snapshot.isAllTabs) return;
+                if (isSingleWholeTabGroup(snapshot)) {
+                    RecordUserAction.record("Android.VerticalTabs.UndoCloseTabGroup");
+                } else if (snapshot.tabs.size() == 1) {
+                    RecordUserAction.record("Android.VerticalTabs.UndoCloseTab");
+                }
+                return;
+            default:
+                return;
+        }
+    }
+
+    private static boolean isSingleWholeTabGroup(UndoClosureSnapshot snapshot) {
+        if (snapshot.tabs.isEmpty() || snapshot.groups.size() != 1) return false;
+        UndoClosureSnapshot.GroupData groupData = snapshot.groups.values().iterator().next();
+        if (groupData.survivesInModel) return false;
+        for (UndoClosureSnapshot.ClosedTab tab : snapshot.tabs) {
+            if (tab.groupId == null) return false;
+        }
+        return true;
     }
 }

@@ -31,6 +31,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.annotation.Config;
 
+import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.build.annotations.Nullable;
@@ -43,18 +44,32 @@ import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.ClosedTab;
+import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.GroupData;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /** Unit tests for {@link UndoClosureRestorer}. */
 @RunWith(BaseRobolectricTestRunner.class)
 @Config(manifest = Config.NONE)
 public class UndoClosureRestorerUnitTest {
     private static final String TABLET_UNDO_USER_ACTION = "TabletTabStrip.UndoCloseTab";
+    private static final String TAB_STRIP_UNDO_USER_ACTION = "TabStrip.UndoCloseTab";
+    private static final String GRID_TAB_SWITCHER_UNDO_TAB_USER_ACTION =
+            "GridTabSwitch.UndoCloseTab";
+    private static final String GRID_TAB_SWITCHER_UNDO_GROUP_USER_ACTION =
+            "GridTabSwitcher.UndoCloseTabGroup";
+    private static final String VERTICAL_TABS_UNDO_TAB_USER_ACTION =
+            "Android.VerticalTabs.UndoCloseTab";
+    private static final String VERTICAL_TABS_UNDO_GROUP_USER_ACTION =
+            "Android.VerticalTabs.UndoCloseTabGroup";
+
+    private static final Token GROUP_ID_1 = new Token(1L, 1L);
+    private static final Token GROUP_ID_2 = new Token(2L, 2L);
 
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -187,26 +202,275 @@ public class UndoClosureRestorerUnitTest {
                         /* tabGroupUiActionHandler= */ null));
     }
 
+    @Test
+    public void testRestoreSuccess_SingleUngroupedTab_RecordsSourceUserAction() {
+        List<ClosedTab> singleTab = List.of(createClosedTab(10, "Tab 1"));
+        assertUndoAction(
+                createSnapshot(
+                        singleTab,
+                        TabClosingSource.BOTTOM_TAB_GROUP_STRIP,
+                        /* undoRunnable= */ null),
+                TAB_STRIP_UNDO_USER_ACTION);
+        assertUndoAction(
+                createSnapshot(
+                        singleTab, TabClosingSource.GRID_TAB_SWITCHER, /* undoRunnable= */ null),
+                GRID_TAB_SWITCHER_UNDO_TAB_USER_ACTION);
+        assertUndoAction(
+                createSnapshot(
+                        singleTab, TabClosingSource.VERTICAL_TAB_STRIP, /* undoRunnable= */ null),
+                VERTICAL_TABS_UNDO_TAB_USER_ACTION);
+        assertUndoAction(
+                createSnapshot(singleTab, TabClosingSource.UNKNOWN, /* undoRunnable= */ null),
+                /* expectedAction= */ null);
+    }
+
+    @Test
+    public void testRestoreSuccess_SingleTabFromSurvivingGroup_RecordsSingleTabUserAction() {
+        List<ClosedTab> singleGroupedTab = List.of(createClosedTab(10, "Tab 1", GROUP_ID_1));
+        Map<Token, GroupData> survivingGroup =
+                Map.of(GROUP_ID_1, createGroupData(/* survivesInModel= */ true));
+        assertUndoAction(
+                createSnapshot(
+                        singleGroupedTab,
+                        survivingGroup,
+                        /* isAllTabs= */ false,
+                        TabClosingSource.BOTTOM_TAB_GROUP_STRIP,
+                        /* undoRunnable= */ null),
+                TAB_STRIP_UNDO_USER_ACTION);
+        assertUndoAction(
+                createSnapshot(
+                        singleGroupedTab,
+                        survivingGroup,
+                        /* isAllTabs= */ false,
+                        TabClosingSource.GRID_TAB_SWITCHER,
+                        /* undoRunnable= */ null),
+                GRID_TAB_SWITCHER_UNDO_TAB_USER_ACTION);
+        assertUndoAction(
+                createSnapshot(
+                        singleGroupedTab,
+                        survivingGroup,
+                        /* isAllTabs= */ false,
+                        TabClosingSource.VERTICAL_TAB_STRIP,
+                        /* undoRunnable= */ null),
+                VERTICAL_TABS_UNDO_TAB_USER_ACTION);
+    }
+
+    @Test
+    public void testRestoreSuccess_SingleWholeGroup_GridAndVerticalRecordGroupAction() {
+        List<ClosedTab> singleTabGroup = List.of(createClosedTab(10, "Tab 1", GROUP_ID_1));
+        List<ClosedTab> multiTabGroup =
+                List.of(
+                        createClosedTab(10, "Tab 1", GROUP_ID_1),
+                        createClosedTab(20, "Tab 2", GROUP_ID_1));
+        Map<Token, GroupData> wholeGroup =
+                Map.of(GROUP_ID_1, createGroupData(/* survivesInModel= */ false));
+
+        for (List<ClosedTab> tabs : List.of(singleTabGroup, multiTabGroup)) {
+            assertUndoAction(
+                    createSnapshot(
+                            tabs,
+                            wholeGroup,
+                            /* isAllTabs= */ false,
+                            TabClosingSource.GRID_TAB_SWITCHER,
+                            /* undoRunnable= */ null),
+                    GRID_TAB_SWITCHER_UNDO_GROUP_USER_ACTION);
+            assertUndoAction(
+                    createSnapshot(
+                            tabs,
+                            wholeGroup,
+                            /* isAllTabs= */ false,
+                            TabClosingSource.VERTICAL_TAB_STRIP,
+                            /* undoRunnable= */ null),
+                    VERTICAL_TABS_UNDO_GROUP_USER_ACTION);
+        }
+        assertUndoAction(
+                createSnapshot(
+                        multiTabGroup,
+                        wholeGroup,
+                        /* isAllTabs= */ false,
+                        TabClosingSource.UNKNOWN,
+                        /* undoRunnable= */ null),
+                /* expectedAction= */ null);
+    }
+
+    @Test
+    public void testRestoreSuccess_SingleWholeGroup_BottomTabGroupStripRecordsOnlySingleTab() {
+        Map<Token, GroupData> wholeGroup =
+                Map.of(GROUP_ID_1, createGroupData(/* survivesInModel= */ false));
+        assertUndoAction(
+                createSnapshot(
+                        List.of(createClosedTab(10, "Tab 1", GROUP_ID_1)),
+                        wholeGroup,
+                        /* isAllTabs= */ false,
+                        TabClosingSource.BOTTOM_TAB_GROUP_STRIP,
+                        /* undoRunnable= */ null),
+                TAB_STRIP_UNDO_USER_ACTION);
+        assertUndoAction(
+                createSnapshot(
+                        List.of(
+                                createClosedTab(10, "Tab 1", GROUP_ID_1),
+                                createClosedTab(20, "Tab 2", GROUP_ID_1)),
+                        wholeGroup,
+                        /* isAllTabs= */ false,
+                        TabClosingSource.BOTTOM_TAB_GROUP_STRIP,
+                        /* undoRunnable= */ null),
+                /* expectedAction= */ null);
+    }
+
+    @Test
+    public void testRestoreSuccess_IsAllTabs_DoesNotRecordNonTabletUserActions() {
+        List<ClosedTab> singleTab = List.of(createClosedTab(10, "Tab 1"));
+        List<ClosedTab> singleTabGroup = List.of(createClosedTab(10, "Tab 1", GROUP_ID_1));
+        Map<Token, GroupData> wholeGroup =
+                Map.of(GROUP_ID_1, createGroupData(/* survivesInModel= */ false));
+
+        @TabClosingSource
+        int[] sources = {
+            TabClosingSource.BOTTOM_TAB_GROUP_STRIP,
+            TabClosingSource.GRID_TAB_SWITCHER,
+            TabClosingSource.VERTICAL_TAB_STRIP,
+        };
+        for (@TabClosingSource int source : sources) {
+            assertUndoAction(
+                    createSnapshot(
+                            singleTab,
+                            Collections.emptyMap(),
+                            /* isAllTabs= */ true,
+                            source,
+                            /* undoRunnable= */ null),
+                    /* expectedAction= */ null);
+            assertUndoAction(
+                    createSnapshot(
+                            singleTabGroup,
+                            wholeGroup,
+                            /* isAllTabs= */ true,
+                            source,
+                            /* undoRunnable= */ null),
+                    /* expectedAction= */ null);
+        }
+    }
+
+    @Test
+    public void testRestoreSuccess_MixedClosureOrMultipleGroups_DoesNotRecordUserAction() {
+        List<ClosedTab> mixedTabs =
+                List.of(createClosedTab(10, "Tab 1", GROUP_ID_1), createClosedTab(20, "Tab 2"));
+        Map<Token, GroupData> singleWholeGroup =
+                Map.of(GROUP_ID_1, createGroupData(/* survivesInModel= */ false));
+
+        List<ClosedTab> multiGroupTabs =
+                List.of(
+                        createClosedTab(10, "Tab 1", GROUP_ID_1),
+                        createClosedTab(20, "Tab 2", GROUP_ID_2));
+        Map<Token, GroupData> twoWholeGroups =
+                Map.of(
+                        GROUP_ID_1,
+                        createGroupData(/* survivesInModel= */ false),
+                        GROUP_ID_2,
+                        createGroupData(/* survivesInModel= */ false));
+
+        List<ClosedTab> multiUngroupedTabs =
+                List.of(createClosedTab(10, "Tab 1"), createClosedTab(20, "Tab 2"));
+
+        @TabClosingSource
+        int[] sources = {
+            TabClosingSource.BOTTOM_TAB_GROUP_STRIP,
+            TabClosingSource.GRID_TAB_SWITCHER,
+            TabClosingSource.VERTICAL_TAB_STRIP,
+        };
+        for (@TabClosingSource int source : sources) {
+            assertUndoAction(
+                    createSnapshot(
+                            mixedTabs,
+                            singleWholeGroup,
+                            /* isAllTabs= */ false,
+                            source,
+                            /* undoRunnable= */ null),
+                    /* expectedAction= */ null);
+            assertUndoAction(
+                    createSnapshot(
+                            multiGroupTabs,
+                            twoWholeGroups,
+                            /* isAllTabs= */ false,
+                            source,
+                            /* undoRunnable= */ null),
+                    /* expectedAction= */ null);
+            assertUndoAction(
+                    createSnapshot(
+                            multiUngroupedTabs,
+                            Collections.emptyMap(),
+                            /* isAllTabs= */ false,
+                            source,
+                            /* undoRunnable= */ null),
+                    /* expectedAction= */ null);
+        }
+    }
+
+    private void assertUndoAction(UndoClosureSnapshot snapshot, @Nullable String expectedAction) {
+        when(mTabModel.restoreClosedTabsForUndo(
+                        snapshot, /* reselect= */ false, /* tabGroupUiActionHandler= */ null))
+                .thenReturn(new int[] {101});
+        int startIndex = mUserActionTester.getActions().size();
+
+        assertTrue(
+                UndoClosureRestorer.restoreClosure(
+                        mTabModel,
+                        snapshot,
+                        /* reselect= */ false,
+                        mContext,
+                        mSnackbarManager,
+                        /* tabGroupUiActionHandler= */ null));
+
+        List<String> actions = mUserActionTester.getActions();
+        List<String> recorded = actions.subList(startIndex, actions.size());
+        assertEquals(
+                expectedAction == null ? Collections.emptyList() : List.of(expectedAction),
+                recorded);
+    }
+
     private static ClosedTab createClosedTab(@TabId int id, String title) {
+        return createClosedTab(id, title, /* groupId= */ null);
+    }
+
+    private static ClosedTab createClosedTab(@TabId int id, String title, @Nullable Token groupId) {
         return new ClosedTab(
                 id,
                 title,
-                /* groupId= */ null,
+                groupId,
                 /* indexInGroup= */ TabList.INVALID_TAB_INDEX,
                 /* modelIndex= */ TabList.INVALID_TAB_INDEX,
                 /* pinned= */ false,
                 /* wasSelected= */ false);
     }
 
+    private static GroupData createGroupData(boolean survivesInModel) {
+        return new GroupData(
+                /* title= */ "Group",
+                /* color= */ 0,
+                /* collapsed= */ false,
+                /* isHiding= */ false,
+                survivesInModel,
+                /* savedTabGroupSyncId= */ null);
+    }
+
     private static UndoClosureSnapshot createSnapshot(
             List<ClosedTab> tabs,
             @TabClosingSource int closingSource,
             @Nullable Runnable undoRunnable) {
+        return createSnapshot(
+                tabs, Collections.emptyMap(), /* isAllTabs= */ false, closingSource, undoRunnable);
+    }
+
+    private static UndoClosureSnapshot createSnapshot(
+            List<ClosedTab> tabs,
+            Map<Token, GroupData> groups,
+            boolean isAllTabs,
+            @TabClosingSource int closingSource,
+            @Nullable Runnable undoRunnable) {
         return forTabModel(
                 tabs,
-                /* groups= */ Collections.emptyMap(),
+                groups,
                 /* isTabGroupSyncEnabled= */ false,
-                /* isAllTabs= */ false,
+                isAllTabs,
                 /* entryId= */ TabRestoreEntryId.INVALID_TAB_RESTORE_ENTRY_ID,
                 closingSource,
                 undoRunnable);
