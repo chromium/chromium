@@ -38,21 +38,28 @@ class COMPONENT_EXPORT(LANGUAGE_TAG) ThreadSafeLocaleHolder final {
 
   // Registers `callback` to be run with the new locale whenever SetLocale() is
   // called. Safe to call concurrently from any thread. `callback` runs
-  // synchronously on the thread calling SetLocale() while the internal lock is
-  // held, so it must be cheap and must not call back into this holder.
+  // synchronously on the thread calling SetLocale() while an internal lock is
+  // held, so it must be cheap. It may call GetLocale(), but must not call
+  // SetLocale() or RegisterOnLocaleChangedCallback().
   // Destroying the returned subscription is not synchronized with SetLocale(),
   // so it must outlive any concurrent SetLocale() call.
   base::CallbackListSubscription RegisterOnLocaleChangedCallback(
       OnLocaleChangedCallbackList::CallbackType callback);
 
  private:
-  // Mutex protecting access to `locale_` and `on_locale_changed_callbacks_`.
+  // Mutex protecting access to `locale_`.
   mutable base::Lock lock_;
 
   // The active locale value.
   LanguageTag locale_ GUARDED_BY(lock_);
 
-  OnLocaleChangedCallbackList on_locale_changed_callbacks_ GUARDED_BY(lock_);
+  // Mutex protecting access to `on_locale_changed_callbacks_`. Separate from
+  // `lock_` so that callbacks can call GetLocale(). Acquired before `lock_`
+  // when both are held.
+  base::Lock callbacks_lock_;
+
+  OnLocaleChangedCallbackList on_locale_changed_callbacks_
+      GUARDED_BY(callbacks_lock_);
 };
 
 // SequenceCheckedLocaleHolder is a locale container that restricts write

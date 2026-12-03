@@ -56,6 +56,21 @@ TEST(ThreadSafeLocaleHolderTest, OnLocaleChangedCallback) {
   EXPECT_EQ(notifications.size(), 2u);
 }
 
+TEST(ThreadSafeLocaleHolderTest, CallbackCanReadLocale) {
+  ThreadSafeLocaleHolder holder(GetKnownLanguageTag("en-US"));
+  std::vector<LanguageTag> locales_read;
+
+  CallbackListSubscription subscription =
+      holder.RegisterOnLocaleChangedCallback(
+          base::BindLambdaForTesting([&](const LanguageTag&) {
+            locales_read.push_back(holder.GetLocale());
+          }));
+
+  holder.SetLocale(GetKnownLanguageTag("fr-FR"));
+  ASSERT_EQ(locales_read.size(), 1u);
+  EXPECT_EQ(locales_read[0], GetKnownLanguageTag("fr-FR"));
+}
+
 TEST(ThreadSafeLocaleHolderTest, NoOpSet) {
   LanguageTag locale = GetKnownLanguageTag("en-US");
   ThreadSafeLocaleHolder holder(locale);

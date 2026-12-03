@@ -23,15 +23,21 @@ LanguageTag ThreadSafeLocaleHolder::GetLocale() const {
 }
 
 void ThreadSafeLocaleHolder::SetLocale(const LanguageTag& locale) {
-  base::AutoLock lock(lock_);
-  locale_ = locale;
-  on_locale_changed_callbacks_.Notify(locale_);
+  {
+    base::AutoLock lock(lock_);
+    locale_ = locale;
+  }
+  // Callbacks run outside `lock_`, so that they can call GetLocale(). Passing
+  // GetLocale() instead of `locale` ensures that the last notification always
+  // carries the latest locale, even with concurrent SetLocale() calls.
+  base::AutoLock callbacks_lock(callbacks_lock_);
+  on_locale_changed_callbacks_.Notify(GetLocale());
 }
 
 base::CallbackListSubscription
 ThreadSafeLocaleHolder::RegisterOnLocaleChangedCallback(
     OnLocaleChangedCallbackList::CallbackType callback) {
-  base::AutoLock lock(lock_);
+  base::AutoLock callbacks_lock(callbacks_lock_);
   return on_locale_changed_callbacks_.Add(std::move(callback));
 }
 
