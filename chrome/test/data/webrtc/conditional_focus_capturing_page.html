@@ -8,43 +8,44 @@
       let mediaStreamKeepAlive;  // Keeps the capture alive.
 
       // Calls getDisplayMedia().
-      // Calling with |busyWaitMs| set to a positive value leads to hogging
-      // the CPU for that long *before* calling setFocusBehavior().
-      // Then:
       // * If (focusCallValue == ''), don't call setFocusBehavior().
       // * If (focusCallValue != ''), call setFocusBehavior(focusCallValue).
       // * If |onCorrectMicrotask|, setFocusBehavior() is called on the
       //   microtask on which getDisplayMedia's Promise was resolved.
       //   Otherwise, it is scheduled to be called in a later task.
-      async function captureOtherTab(busyWaitMs, focusCallValue, onCorrectMicrotask) {
+      async function captureOtherTab(focusCallValue, onCorrectMicrotask) {
         try {
           const controller = new CaptureController();
           const mediaStream = await navigator.mediaDevices.getDisplayMedia({ controller });
           if (onCorrectMicrotask) {
-            return handleCaptureSuccess(mediaStream, busyWaitMs, focusCallValue, controller);
+            return handleCaptureSuccess(mediaStream, focusCallValue, controller);
           } else {
             return new Promise(resolve => {
               setTimeout(resolve, 0);
-            }).then(() => handleCaptureSuccess(mediaStream, busyWaitMs, focusCallValue, controller));
+            }).then(() => handleCaptureSuccess(mediaStream, focusCallValue, controller));
           }
         } catch (error) {
           return "capture-failure";
         }
       }
 
-      function busyWait(durationMs) {
-        const targetTime = new Date().getTime() + durationMs;
-        while (new Date().getTime() < targetTime) {
-          // Busy-wait.
-        }
-      }
-
-      function handleCaptureSuccess(mediaStream, busyWaitMs, focusCallValue, controller) {
+      async function captureOtherTabBlocking(blockUrl, focusCallValue) {
+        const controller = new CaptureController();
+        const mediaStream = await navigator.mediaDevices.getDisplayMedia({ controller });
         mediaStreamKeepAlive = mediaStream;
 
-        if (busyWaitMs > 0) {
-          busyWait(busyWaitMs);
+        const xhr = new XMLHttpRequest();
+        xhr.open("GET", blockUrl, false);
+        xhr.send();
+
+        if (focusCallValue) {
+          controller.setFocusBehavior(focusCallValue);
         }
+        return "capture-success";
+      }
+
+      function handleCaptureSuccess(mediaStream, focusCallValue, controller) {
+        mediaStreamKeepAlive = mediaStream;
 
         if (focusCallValue) {
           try {

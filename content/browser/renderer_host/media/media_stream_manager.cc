@@ -29,6 +29,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/threading/thread.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "base/uuid.h"
 #include "build/build_config.h"
 #include "content/browser/gpu/gpu_process_host.h"
@@ -925,6 +926,13 @@ class MediaStreamManager::DeviceRequest {
   PermissionController::SubscriptionId video_subscription_id;
 
   bool is_allowed_while_screen_locked = false;
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+  // Fires the window-of-opportunity focus change after
+  // `conditional_focus_window_` unless a renderer decision arrives first.
+  // Tests can fire this early via FireConditionalFocusTimersForTesting().
+  base::OneShotTimer conditional_focus_timer;
+#endif
 
   virtual base::WeakPtr<DeviceRequest> GetWeakPtr() = 0;
 
@@ -3145,21 +3153,21 @@ void MediaStreamManager::PanTiltZoomPermissionChecked(
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   // 1. Only the first call to SetCapturedDisplaySurfaceFocus() has an
   //    effect, so a direct call to SetCapturedDisplaySurfaceFocus()
-  //    before the scheduled task is executed would render the scheduled
-  //    task ineffectual (by design).
+  //    before this timer fires would render the timer callback
+  //    ineffectual (by design).
   //    If conditional-focus is enabled in Blink, the application might
   //    suppress this focus-change by calling focus(false). Otherwise,
-  //    either this following task changes focus in 1s, or the microtask
-  //    that Blink schedules does so even sooner.
-  // 2. Using base::Unretained is safe since MediaStreamManager is deleted on
-  //    the UI thread, after the IO thread has been stopped.
-  GetIOThreadTaskRunner({})->PostDelayedTask(
-      FROM_HERE,
+  //    either this timer changes focus after `conditional_focus_window_`,
+  //    or the microtask that Blink schedules does so even sooner.
+  // 2. Using base::Unretained is safe since the timer is cancelled when
+  //    the DeviceRequest is destroyed, which always happens before
+  //    MediaStreamManager is destroyed.
+  request->conditional_focus_timer.Start(
+      FROM_HERE, conditional_focus_window_,
       base::BindOnce(&MediaStreamManager::SetCapturedDisplaySurfaceFocus,
                      base::Unretained(this), label, /*focus=*/true,
                      /*is_from_microtask=*/false,
-                     /*is_from_timer=*/true),
-      conditional_focus_window_);
+                     /*is_from_timer=*/true));
 #endif
 
   // We only start tracking once stream generation is truly complete.
@@ -4124,6 +4132,25 @@ void MediaStreamManager::SetConditionalFocusWindowForTesting(
   conditional_focus_window_ = window;
 }
 
+void MediaStreamManager::SetRendererFocusDecisionCallbackForTesting(
+    base::OnceClosure callback) {
+  CHECK_CURRENTLY_ON(BrowserThread::IO);
+  CHECK(callback.is_null() || !renderer_focus_decision_callback_for_testing_);
+  renderer_focus_decision_callback_for_testing_ = std::move(callback);
+}
+
+void MediaStreamManager::FireConditionalFocusTimersForTesting() {
+  CHECK_CURRENTLY_ON(BrowserThread::IO);
+  bool fired = false;
+  for (const auto& [label, request] : requests_) {
+    if (request->conditional_focus_timer.IsRunning()) {
+      request->conditional_focus_timer.FireNow();
+      fired = true;
+    }
+  }
+  CHECK(fired);
+}
+
 void MediaStreamManager::SetCapturedSurfaceControllerFactoryForTesting(
     CapturedSurfaceControllerFactoryCallback factory) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M158);
@@ -4377,6 +4404,11 @@ void MediaStreamManager::SetCapturedDisplaySurfaceFocus(
 
   request->ui_proxy->SetFocus(media_id, focus, is_from_microtask,
                               is_from_timer);
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+  if (!is_from_timer && renderer_focus_decision_callback_for_testing_) {
+    std::move(renderer_focus_decision_callback_for_testing_).Run();
+  }
+#endif
 }
 #endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 

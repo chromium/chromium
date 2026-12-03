@@ -396,6 +396,16 @@ class CONTENT_EXPORT MediaStreamManager
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   void SetConditionalFocusWindowForTesting(base::TimeDelta window);
 
+  // Registers `callback` to be invoked on the IO thread the next time a
+  // renderer-originated focus decision (explicit or microtask) is forwarded to
+  // the UI thread, or clears the callback if `callback` is null. CHECKs that
+  // no callback is already registered when setting a non-null callback.
+  void SetRendererFocusDecisionCallbackForTesting(base::OnceClosure callback);
+
+  // Immediately fires all running conditional-focus timers on the IO thread.
+  // CHECKs that at least one timer was running.
+  void FireConditionalFocusTimersForTesting();
+
   void SetCapturedSurfaceControllerFactoryForTesting(
       CapturedSurfaceControllerFactoryCallback factory);
 #endif
@@ -851,6 +861,10 @@ class CONTENT_EXPORT MediaStreamManager
   // from Web-applications, thereby preventing applications from changing
   // focus at an arbitrary time.
   base::TimeDelta conditional_focus_window_ = base::Seconds(1);
+
+  // Invoked on the IO thread when a renderer-originated conditional-focus
+  // decision is forwarded to the UI thread.
+  base::OnceClosure renderer_focus_decision_callback_for_testing_;
 
   CapturedSurfaceControllerFactoryCallback captured_surface_controller_factory_;
 #endif

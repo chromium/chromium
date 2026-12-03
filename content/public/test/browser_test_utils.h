@@ -2694,6 +2694,29 @@ void CleanupDragStateForTesting(WebContents* web_contents);
 // Set the length of the window of opportunity for conditional focus.
 void SetConditionalFocusWindowForTesting(base::TimeDelta window);
 
+// Pre-armed waiter that blocks in `Wait()` until a renderer-originated
+// conditional-focus decision (explicit or microtask) has been received by
+// MediaStreamManager and processed on the UI thread. Must be constructed on
+// the UI thread before the action that triggers the focus decision.
+class MediaConditionalFocusDecisionWaiter {
+ public:
+  MediaConditionalFocusDecisionWaiter();
+  MediaConditionalFocusDecisionWaiter(
+      const MediaConditionalFocusDecisionWaiter&) = delete;
+  MediaConditionalFocusDecisionWaiter& operator=(
+      const MediaConditionalFocusDecisionWaiter&) = delete;
+  ~MediaConditionalFocusDecisionWaiter();
+
+  void Wait();
+
+ private:
+  base::RunLoop run_loop_;
+};
+
+// Immediately fires any running conditional-focus timers in MediaStreamManager
+// and waits for the resulting UI-thread focus tasks to run.
+void FireConditionalFocusTimersForTesting();
+
 // Set the global factory for CapturedSurfaceController objects.
 void SetCapturedSurfaceControllerFactoryForTesting(
     base::RepeatingCallback<std::unique_ptr<MockCapturedSurfaceController>(
