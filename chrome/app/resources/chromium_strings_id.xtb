@@ -420,6 +420,7 @@ Jika halaman ini tidak berfungsi sebagaimana mestinya, coba izinkan pengoptimala
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{Bagikan Tab ke Penelusuran}other{Bagikan # Tab ke Penelusuran}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{Administrator mengharuskan Anda meluncurkan kembali Chromium untuk menerapkan update. Jendela Terisolasi Anda tidak akan dibuka lagi.}other{Administrator mengharuskan Anda meluncurkan kembali Chromium untuk menerapkan update. # jendela Terisolasi Anda tidak akan dibuka lagi.}}</translation>
 <translation id="5596627076506792578">Opsi lainnya</translation>
+<translation id="5602727230429365683">Anda melewatkan fitur baru dan perbaikan keamanan. Untuk mengupdate Chromium, gunakan pengelola paket Anda.</translation>
 <translation id="5608863008645990586">Beralih ke Gemini Enterprise yang dikelola oleh <ph name="DOMAIN" /></translation>
 <translation id="5614149501995591823"><ph name="IMPORTANT_UPDATE" /> sudah siap. Anda dapat meluncurkan kembali sekarang, atau menyetel Chromium agar diupdate saat layar Anda tetap aktif dan tidak digunakan selama <ph name="IDLE_DURATION" />.</translation>
 <translation id="5623402015214259806">{0,plural, =0{Update Chromium tersedia}=1{Update Chromium tersedia}other{Update Chromium telah tersedia selama # hari}}</translation>

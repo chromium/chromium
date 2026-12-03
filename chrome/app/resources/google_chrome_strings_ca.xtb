@@ -632,6 +632,7 @@ Si aquesta pàgina no funciona de la manera prevista, prova de permetre l'optimi
 <translation id="7140653346177713799">{COUNT,plural, =0{Hi ha una actualització nova de Chrome disponible i s'aplicarà tan aviat com el reiniciïs.}=1{Hi ha una actualització nova de Chrome disponible i s'aplicarà tan aviat com el reiniciïs. La finestra d'incògnit no es tornarà a obrir.}other{Hi ha una actualització nova de Chrome disponible i s'aplicarà tan aviat com el reiniciïs. Les # finestres d'incògnit no es tornaran a obrir.}}</translation>
 <translation id="7161904924553537242">Us donem la benvinguda a Google Chrome.</translation>
 <translation id="7193885263065350793">La teva organització tanca Chrome quan no s'utilitza durant <ph name="TIMEOUT_DURATION" />.</translation>
+<translation id="7194833607346290233">Accedeix a més informació que tens desada a Chrome</translation>
 <translation id="7274402351400635015">Pots utilitzar Chrome cada vegada que facis clic en enllaços de missatges, documents i altres aplicacions. També es fixarà a la barra de tasques.</translation>
 <translation id="7285616922384953075"><ph name="MANAGER" /> gestiona Chrome</translation>
 <translation id="7285990705317078173">Baixa Chrome al telèfon per fer un seguiment dels preus i rebre alertes quan un preu baixi en qualsevol lloc web</translation>
@@ -782,6 +783,7 @@ No es poden desar adreces d'interès noves al teu compte fins que no en suprimei
 <translation id="8533056045953418157">Defineix Google Chrome com el visor de PDF predeterminat</translation>
 <translation id="854593887324189900">Cerca en aquesta imatge amb Google Lens</translation>
 <translation id="8555465886620020932">Error de servei: <ph name="SERVICE_ERROR" />.</translation>
+<translation id="8563392812123748563">Si utilitzes el mateix compte a Chrome en tots els teus dispositius, podràs accedir a més dades teves i reprendre el que estaves fent des d'on ho vas deixar.</translation>
 <translation id="8564408666201523086">Fet! Ara pots fer preguntes fàcilment mentre navegues amb la Cerca de Google al tauler lateral</translation>
 <translation id="856656450041460113">Cerca a la llista d'idiomes</translation>
 <translation id="8568499811906962479">Pots fixar el tauler de la Cerca de Google per fer preguntes mentre navegues</translation>
@@ -851,6 +853,7 @@ No es poden desar adreces d'interès noves al teu compte fins que no en suprimei
 <translation id="911206726377975832">També voleu suprimir les dades de navegació?</translation>
 <translation id="9138603949443464873">Torna a iniciar Chrome perquè s'apliquin els canvis</translation>
 <translation id="9148058034647219655">Surt</translation>
+<translation id="9199638038421375114">Pots gestionar el teu compte a Chrome en qualsevol moment des d'aquest menú.</translation>
 <translation id="9210313013767007472"><ph name="USER_NAME_OR_EMAIL" />. Subscripció a Google.</translation>
 <translation id="922152298093051471">Personalitza Chrome</translation>
 <translation id="93760716455950538">Reinicia ChromeOS Flex</translation>

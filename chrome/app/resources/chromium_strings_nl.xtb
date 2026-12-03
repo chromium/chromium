@@ -421,6 +421,7 @@ Als deze pagina niet werkt zoals verwacht, kun je optimalisatie toestaan.</trans
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{Tabblad delen met Zoeken}other{# tabbladen delen met Zoeken}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{Je beheerder vereist dat je Chromium opnieuw start om een update uit te voeren. Je geïsoleerde venster wordt niet opnieuw geopend.}other{Je beheerder vereist dat je Chromium opnieuw start om een update uit te voeren. Je # geïsoleerde vensters worden niet opnieuw geopend.}}</translation>
 <translation id="5596627076506792578">Meer opties</translation>
+<translation id="5602727230429365683">Je loopt nieuwe functies en beveiligingsoplossingen mis. Gebruik de functie voor pakketbeheer om Chromium te updaten.</translation>
 <translation id="5608863008645990586">Overschakelen naar Gemini Enterprise, beheerd door <ph name="DOMAIN" /></translation>
 <translation id="5614149501995591823">Er staat een <ph name="IMPORTANT_UPDATE" /> klaar. Je kunt nu opnieuw opstarten of instellen dat de update voor Chromium wordt doorgevoerd als je scherm <ph name="IDLE_DURATION" /> aanstaat en niet wordt gebruikt.</translation>
 <translation id="5623402015214259806">{0,plural, =0{Er is een Chromium-update beschikbaar}=1{Er is een Chromium-update beschikbaar}other{Er is al # dagen een Chromium-update beschikbaar}}</translation>

@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Google 계정에서 언제든지 비밀번호를 사용할 수 있도록 본인 인증을 완료하세요</translation>
 <translation id="1187810343066461819">이 차량의 북마크 및 방문 기록 삭제</translation>
 <translation id="1191987227666124897">거부 요청</translation>
+<translation id="119220636935771414">비활성 탭, 다른 기기의 그룹</translation>
 <translation id="1193729455103054076">안전한 비밀번호를 사용하시겠습니까?</translation>
 <translation id="11947597112837849">이메일 주소</translation>
 <translation id="1197267115302279827">북마크 이동</translation>
@@ -115,6 +116,7 @@
 Chrome 환경을 개선하는 데 데이터를 사용하는 설정을 더 보려면 <ph name="BEGIN_LINK2" />Google 서비스<ph name="END_LINK2" />로 이동하세요.</translation>
 <translation id="1407069428457324124">어두운 테마</translation>
 <translation id="1407135791313364759">모두 열기</translation>
+<translation id="1408135466133328510">기본 확대/축소, 자막</translation>
 <translation id="1409879593029778104">파일이 이미 존재하여 <ph name="FILE_NAME" /> 다운로드가 중지되었습니다.</translation>
 <translation id="1413446866325418126">Google 계정에 데이터 저장</translation>
 <translation id="1414919006379339073">현재 창을 닫습니다.</translation>
@@ -177,6 +179,7 @@ Chrome 환경을 개선하는 데 데이터를 사용하는 설정을 더 보려
 <translation id="1672586136351118594">다시 표시하지 않음</translation>
 <translation id="1683774088349393383">\u0020<ph name="MONTHS_ARCHIVED" />개월 후에 닫힙니다</translation>
 <translation id="1689333818294560261">닉네임</translation>
+<translation id="1692712537475336402">인터넷 사용 기록, 안전 확인</translation>
 <translation id="1696555181932908973"><ph name="SITE_ETLD_PLUS_ONE" />에서 계속하려면 다른 방법을 시도해 보세요.</translation>
 <translation id="1702543251015153180">어두운 테마 설정을 변경하시겠습니까?</translation>
 <translation id="1702907158640575240">관리 브라우저</translation>
@@ -2085,6 +2088,7 @@ Chrome 환경을 개선하는 데 데이터를 사용하는 설정을 더 보려
 <translation id="8863714995118816041"><ph name="SITE_NAME" />에 대한 권한이 다시 허용됨</translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" /> 탭을 <ph name="APP_NAME" /> 앱과 공유하는 중</translation>
 <translation id="8865415417596392024">계정의 Chrome 데이터</translation>
+<translation id="8866771569205959287">기본 언어, 번역</translation>
 <translation id="886968456388055613">탐색한 사용자별 필터링</translation>
 <translation id="8872506776304248286">앱에서 열기</translation>
 <translation id="8876112961028111440">로그인하여 모든 기기에서 내 북마크, 비밀번호, 자동 완성 정보 등을 사용하세요</translation>
@@ -2159,6 +2163,7 @@ Chrome 환경을 개선하는 데 데이터를 사용하는 설정을 더 보려
 <translation id="9106148373857059373">북마크 저장 흐름 닫힘</translation>
 <translation id="9108808586816295166">보안 DNS가 항상 제공되지는 않을 수도 있습니다.</translation>
 <translation id="9112483451228487295">인터넷 사용 기록을 빠르게 삭제</translation>
+<translation id="9114157328827328761">테마, 홈페이지, 툴바 바로가기</translation>
 <translation id="9124978074365039456">카메라와 사진 갤러리를 사용하여 지금 보고 있는 항목을 쇼핑하고, 번역하고, 무엇인지 알아보세요</translation>
 <translation id="9130135798965366513">계속하면 <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />에서 내 <ph name="FIELDS_STRING" /> 정보를 이 사이트와 공유합니다. 이 사이트의 <ph name="BEGIN_LINK1" />개인정보처리방침<ph name="END_LINK1" />과 <ph name="BEGIN_LINK2" />서비스 약관<ph name="END_LINK2" />을 확인하세요.</translation>
 <translation id="9133397713400217035">오프라인 탐색</translation>

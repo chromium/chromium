@@ -793,6 +793,7 @@
 <translation id="1851551847729706116">या टॅबवर <ph name="TAB_NAME" /> शेअर करत आहे</translation>
 <translation id="1854180393107901205">कास्ट करणे थांबवा</translation>
 <translation id="1857044401921988155">तुम्ही सेव्ह करा वर क्लिक करता, तेव्हा हा टॅब गट बुकमार्क फोल्डर बनेल आणि सर्व डिव्हाइसवरील तुमच्या गटांमधून काढून टाकला जाईल</translation>
+<translation id="1858652634014471688">सध्या, तुम्ही या एक्स्टेंशनच्या आयकनवर क्लिक करता, तेव्हाच ते या साइटवरील तुमचा डेटा अ‍ॅक्सेस करू शकते</translation>
 <translation id="1859294693760125695">आता स्वारस्य नाही</translation>
 <translation id="1859339856433307593">या खात्याचा पासवर्ड आधीपासून तुमच्या <ph name="BRAND" /> वर सेव्ह केला आहे (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">हे फोल्डर रिक्त आहे</translation>
@@ -1017,6 +1018,7 @@
 <translation id="2114326799768592691">रीलोड आणि फ्रेम करा</translation>
 <translation id="2115808389282428160">साइटना या डिव्हाइसवरील इतर ॲप्स आणि सेवा ॲक्सेस करण्याची अनुमती देऊ नका</translation>
 <translation id="2116619964159595185">कमी ऊर्जेचे बीकन, आरोग्य किंवा फिटनेस ट्रॅकर अथवा स्मार्ट लाइट बल्ब सेट करणे किंवा सिंक करणे यांसारख्या वैशिष्ट्यांसाठी साइट सामान्यपणे ब्लूटूथ डिव्‍हाइसशी कनेक्ट करतात</translation>
+<translation id="2117418736479959999">तुमची एक्स्टेंशन व्यवस्थापित करण्यासाठी एक्स्टेंशन आयकनवर क्लिक करा</translation>
 <translation id="2118594521750010466">आता निराकरण करा</translation>
 <translation id="2119602978828978573">सपोर्ट असलेल्या लाइव्ह कॅप्शन च्या भाषा</translation>
 <translation id="2120639962942052471">ब्लॉक केलेली <ph name="PERMISSION" /></translation>
@@ -3643,6 +3645,7 @@
 <translation id="490375751687810070">उभा</translation>
 <translation id="4906679076183257864">डीफॉल्टवर रीसेट करा</translation>
 <translation id="4907129260985716018">हे एक्स्टेंशन तुमचा साइट डेटा केव्हा वाचू आणि बदलू शकेल ते निवडा</translation>
+<translation id="4908893273698037926">सर्व परवानगी पर्याय पाहण्यासाठी, “फक्त तुम्ही एक्स्टेंशनवर क्लिक करता, तेव्हा” वर क्लिक करा</translation>
 <translation id="4912643508233590958">निष्क्रियता समाप्त करणे</translation>
 <translation id="4913209098186576320">ही फाइल धोकादायक असू शकते<ph name="LINE_BREAK" />या तपासणीसाठी नेहमीपेक्षा जास्त वेळ लागत आहे...</translation>
 <translation id="4915961947098019832">इमेज दाखवण्याची अनुमती आहे</translation>
@@ -4256,6 +4259,7 @@
 <translation id="5616571005307953937">सर्वात जुने</translation>
 <translation id="561698261642843490">Firefox बंद करा</translation>
 <translation id="5616991717083739666">बुकमार्क बारवर गट पिन करा</translation>
+<translation id="5617102698820048861">काही एक्स्टेंशनना अपेक्षेप्रमाणे काम करण्यासाठी कायमस्वरूपी अ‍ॅक्सेसची आवश्यकता असू शकते. तुम्ही हे कधीही बदलू शकता.</translation>
 <translation id="561748693926762192">तुमचे टॅब गट सिंक करा</translation>
 <translation id="5620163320393916465">सेव्ह केलेले पासवर्ड नाहीत</translation>
 <translation id="5620540760831960151">या सूचीवर <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4914,6 +4918,7 @@ I feel - विटांची इमारत</translation>
 <translation id="6379228010899751161">तुम्ही तुमच्या <ph name="ACCOUNT_EMAIL" /> खात्यामध्ये, पासवर्ड कधीही वापरू शकता याची खात्री करण्यासाठी, हे तुम्हीच असल्याची पडताळणी करा</translation>
 <translation id="6379827283296619736">नाही, या प्रोफाइलमध्ये काम करणे सुरू ठेवा</translation>
 <translation id="6380618366311601172">ज्या टास्कसाठी <ph name="DOMAIN" /> वर साइन इन करणे आवश्यक आहे, अशा टास्क Gemini पूर्ण करू शकणार नाही.</translation>
+<translation id="6382325494528333354">या एक्स्टेंशनसाठी डेटा अ‍ॅक्सेस व्यवस्थापित करणे</translation>
 <translation id="6383382161803538830">या पेजवर वाचन मोड उपलब्ध नाही</translation>
 <translation id="638418309848716977">सपोर्ट असलेल्या लिंक</translation>
 <translation id="6384275966486438344">आपल्या शोध सेटिंग्ज यावर बदला: <ph name="SEARCH_HOST" /></translation>
@@ -6407,6 +6412,8 @@ I feel - विटांची इमारत</translation>
 <translation id="8000020256436988724">टूलबार</translation>
 <translation id="800117767980299235">व्हॉइस हायलाइट</translation>
 <translation id="8001561107130904792">पेज आशय शेअरिंग</translation>
+<translation id="8001891211663742263">एक्स्टेंशन मेनू उघडणे</translation>
+<translation id="8001985815636144092">ते तुमचा डेटा कसा अ‍ॅक्सेस करते हे निवडणे</translation>
 <translation id="8002597610026749658">इथे दाखवलेल्या भाषांसाठी Chrome ला कॅप्शन तयार करता येतील</translation>
 <translation id="8004092996156083991">तुमचे पासवर्ड धोक्यात आले असल्यास, आम्ही तुम्हाला कळवू.</translation>
 <translation id="8004582292198964060">ब्राउझर</translation>
@@ -7199,6 +7206,7 @@ I feel - विटांची इमारत</translation>
 <translation id="8845001906332463065">मदत मिळवा</translation>
 <translation id="8846132060409673887">या कॉंप्युटरची उत्पादक आणि मॉडेल माहिती वाचा</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838"><ph name="EXTENSION_NAME" /> तुमचा डेटा कधी अ‍ॅक्सेस करू शकते हे नियंत्रित करणे</translation>
 <translation id="8849262417389398097"><ph name="CHECKING" /> पैकी <ph name="CHECKED" /></translation>
 <translation id="885246833287407341">API फंक्शन arguments</translation>
 <translation id="8853586775156634952">हे कार्ड फक्त या डिव्हाइसवर सेव्ह केले जाईल</translation>

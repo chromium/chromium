@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">‏یہ یقینی بنانے کیلئے کہ آپ ہمیشہ اپنے Google اکاؤنٹ میں پاس ورڈز استعمال کر سکتے ہیں، تصدیق کریں کہ یہ آپ ہی ہیں</translation>
 <translation id="1187810343066461819">اس کار سے بُک مارکس اور سرگزشت وغیرہ کو حذف کريں</translation>
 <translation id="1191987227666124897">آپٹ آؤٹ کی درخواست</translation>
+<translation id="119220636935771414">غیر فعال ٹیبز، دیگر آلات سے گروپس</translation>
 <translation id="1193729455103054076">مضبوط پاس ورڈ استعمال کریں؟</translation>
 <translation id="11947597112837849">ای میل پتہ</translation>
 <translation id="1197267115302279827">بُک مارکس منتقل کریں</translation>
@@ -115,6 +116,7 @@
 آپ کے Chrome کے تجربے کو بہتر بنانے کے لیے ڈیٹا کا استعمال کرنے والی مزید ترتیبات کے لیے <ph name="BEGIN_LINK2" />Google سروسز<ph name="END_LINK2" /> پر جائیں۔</translation>
 <translation id="1407069428457324124">گہری تھیم</translation>
 <translation id="1407135791313364759">سبھی کو کھولیں</translation>
+<translation id="1408135466133328510">ڈیفالٹ زوم، کیپشنز</translation>
 <translation id="1409879593029778104">فائل پہلے سے موجود ہونے کی وجہ سے <ph name="FILE_NAME" /> کو ڈاؤن لوڈ ہونے سے روک دیا گیا۔</translation>
 <translation id="1413446866325418126">‏اپنے Google اکاؤنٹ میں ڈیٹا محفوظ کریں</translation>
 <translation id="1414919006379339073">حالیہ ونڈو کو بند کریں</translation>
@@ -177,6 +179,7 @@
 <translation id="1672586136351118594">دوبارہ نہ دکھائیں</translation>
 <translation id="1683774088349393383">‏‫‎\u0020اور <ph name="MONTHS_ARCHIVED" /> ماہ کے بعد بند ہو گیا</translation>
 <translation id="1689333818294560261">عرفی نام</translation>
+<translation id="1692712537475336402">براؤزنگ ڈیٹا، سیفٹی چیک</translation>
 <translation id="1696555181932908973">آپ <ph name="SITE_ETLD_PLUS_ONE" /> پر جاری رکھنے کے لیے دوسرے طریقے آزما سکتے ہیں۔</translation>
 <translation id="1702543251015153180">اپنی گہری تھیم کی ترتیبات کو تبدیل کریں؟</translation>
 <translation id="1702907158640575240">نظم کردہ براؤزر</translation>
@@ -2085,6 +2088,7 @@
 <translation id="8863714995118816041"><ph name="SITE_NAME" /> کے لیے اجازتوں کو دوبارہ اجازت مل گئی</translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" /> کا اشتراک <ph name="APP_NAME" /> کے ساتھ کیا جا رہا ہے</translation>
 <translation id="8865415417596392024">‏آپ کے اکاؤنٹ میں Chrome کا ڈیٹا</translation>
+<translation id="8866771569205959287">ترجیحی زبانیں، تراجم</translation>
 <translation id="886968456388055613">براؤز کرنے والے کے لحاظ سے فلٹر کریں</translation>
 <translation id="8872506776304248286">ایپ میں کھولیں</translation>
 <translation id="8876112961028111440">اپنے تمام آلات پر اپنے بُک مارکس، پاس ورڈز، آٹو فل کی معلومات اور مزید حاصل کرنے کے لیے سائن ان کریں۔</translation>
@@ -2159,6 +2163,7 @@
 <translation id="9106148373857059373">بُک مارک محفوظ کرنے کا فلو بند ہے</translation>
 <translation id="9108808586816295166">‏ممکن ہے کہ محفوظ DNS ہر وقت دستیاب نہ ہو</translation>
 <translation id="9112483451228487295">براؤزنگ ڈیٹا کو تیزی سے حذف کریں</translation>
+<translation id="9114157328827328761">تھیم، ہوم پیج، ٹول بار شارٹ کٹ</translation>
 <translation id="9124978074365039456">اپنے کیمرے اور تصویری گیلری کا استعمال کرتے ہوئے جو آپ کو دکھائی دیتا ہے اسے خریدیں، ترجمہ کریں اور شناخت کریں</translation>
 <translation id="9130135798965366513">جاری رکھنے کے لیے، <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> اس سائٹ کے ساتھ آپ کے <ph name="FIELDS_STRING" /> کا اشتراک کرے گا۔ اس سائٹ کی <ph name="BEGIN_LINK1" />رازداری کی پالیسی<ph name="END_LINK1" /> اور <ph name="BEGIN_LINK2" />سروس کی شرائط<ph name="END_LINK2" /> دیکھیں۔</translation>
 <translation id="9133397713400217035">آف لائن دریافت کریں</translation>

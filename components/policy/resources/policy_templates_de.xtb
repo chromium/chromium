@@ -497,6 +497,15 @@ Wenn „PromptInTab“ festgelegt ist und die Authentifizierung des Nutzers abl�
 <translation id="1386369130542976774">Legt wöchentliche Intervalle fest, in denen ChromeOS‑Geräte nicht verwendet werden können</translation>
 <translation id="138847842893090358">Update-Status des Betriebssystems melden</translation>
 <translation id="1389138080311956934">Maximale Arbeitsspeichereinsparungen.</translation>
+<translation id="1389862042962362405">Verhindert das manuelle Löschen von <ph name="YOUTUBE_PRODUCT_NAME" />-Cookies.
+
+Diese Richtlinie soll verhindern, dass Nutzer nach dem manuellen Löschen ihrer <ph name="YOUTUBE_PRODUCT_NAME" />-Cookies über die Seite mit den Websiteeinstellungen ohne Autorisierung auf <ph name="YOUTUBE_PRODUCT_NAME" /> zugreifen.
+
+Wenn die Richtlinie aktiviert ist, können <ph name="YOUTUBE_PRODUCT_NAME" />-Cookies nicht manuell gelöscht werden.
+
+Wenn die Richtlinie deaktiviert oder nicht konfiguriert ist, können <ph name="YOUTUBE_PRODUCT_NAME" />-Cookies normal gelöscht werden.
+
+Hinweis: Diese Richtlinie verhindert nur das manuelle Löschen über die Benutzeroberfläche der Websiteeinstellungen. Sie verhindert nicht das automatische Löschen durch die Richtlinien „<ph name="CLEAR_BROWSING_DATA_ON_EXIT_LIST_POLICY_NAME" />“ oder „<ph name="BROWSING_DATA_LIFETIME_POLICY_NAME" />“. Nutzer können unabhängig von dieser Richtlinie weiterhin alle ihre Cookies über das Dialogfeld „Browserdaten löschen“ löschen.</translation>
 <translation id="1390529781843037070">Wenn die Richtlinie aktiviert oder nicht konfiguriert ist, können Nutzer im <ph name="PRODUCT_NAME" />-Druckdialogfeld über <ph name="CLOUD_PRINT_NAME" /> drucken. <ph name="PRODUCT_NAME" /> kann Dokumente zum Drucken an <ph name="CLOUD_PRINT_NAME" /> senden. Dies verhindert nicht, dass Nutzer Druckaufträge an Websites senden können.
 
       Ist die Richtlinie deaktiviert, können Nutzer im <ph name="PRODUCT_NAME" />-Druckdialogfeld nicht über <ph name="CLOUD_PRINT_NAME" /> drucken.
@@ -3702,6 +3711,13 @@ Für <ph name="GOOGLE_UPDATE_NAME" /> gilt eine separate Richtlinie mit demselbe
 
       Konfigurierte Websites werden automatisch in einem anderen Browser als <ph name="PRODUCT_NAME" /> geöffnet.</translation>
 <translation id="3252724033247471310">Same-Origin-Tabaufnahme für diese Ursprünge zulassen</translation>
+<translation id="3253165262360868986">Mit dieser Richtlinie kannst du eine Liste mit URL-Mustern festlegen, die angeben, auf welchen Websites Gemini-App-Integrationen keine direkten Aktionen auf Webseiten ausführen dürfen.
+
+URLs, die weder mit der Zulassungs- noch mit der Sperrliste übereinstimmen, verwenden „<ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />“.
+
+Wenn eine URL sowohl mit der Zulassungs- als auch mit der Sperrliste übereinstimmt, wird mit dem spezifischsten Filter festgelegt, ob sie zulässig ist oder blockiert wird. Wenn gleich spezifische Filter aus beiden Listen übereinstimmen, hat die Zulassungsliste Vorrang.
+
+Weitere Informationen zu gültigen URL-Mustern findest du unter https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
 <translation id="325374928725737694">Wenn diese Richtlinie deaktiviert ist, wird die Kiosk-Web-App nicht gestartet, wenn das Gerät offline ist. Stattdessen wird beim Start einer Kiosksitzung eine Netzwerkaufforderung angezeigt. So wird sichergestellt, dass das Gerät online ist, bevor die App gestartet wird.
 
 Diese Netzwerkaufforderung wird möglicherweise nicht angezeigt, wenn die App automatisch gestartet wird und die Richtlinie <ph name="PROMPT_POLICY_NAME" /> (<ph name="PROMPT_POLICY_URL" />) deaktiviert ist.
@@ -4575,6 +4591,8 @@ Unter <ph name="MS_WIN_NAME" /> steht diese Richtlinie nur bei Instanzen zur Ver
 
 Unter <ph name="MAC_OS_NAME" /> steht diese Richtlinie nur bei Instanzen zur Verfügung, die über die Mobilgeräteverwaltung verwaltet werden, die über MCX Teil einer Domain sind oder die in <ph name="CHROME_ENTERPRISE_CORE_NAME" /> angemeldet sind.</translation>
 <translation id="3845318141474759319">Hintergrund basierend auf generativer KI ohne Verbesserung von KI‑Modellen zulassen</translation>
+<translation id="3847544623017056918">Netzwerkaktionen in allen Netzwerken außer Mobilfunknetzen vorhersagen.
+          (In Version 50 eingestellt, in Version 52 auf anderen Plattformen als <ph name="IOS_NAME" /> entfernt. Unter <ph name="IOS_NAME" /> wird durch den Wert „1“ das Vorabladen von Webseiten auf WLAN-Verbindungen beschränkt. Auf anderen Plattformen wird er nach Version 52 wie „0“ behandelt – Netzwerkaktionen werden bei jeder Netzwerkverbindung vorhergesagt.)</translation>
 <translation id="3848302969721895938">„ServiceWorkerAutoPreload“ deaktivieren</translation>
 <translation id="3849923496599301707">„Chrome-Apps im Kioskmodus zulassen“ erzwingen</translation>
 <translation id="3851443303439635700">Steuert den Verschachtelungsgrenzwert, bevor die JavaScript-Funktion „setTimeout()“ verzögert wird</translation>
@@ -8069,6 +8087,11 @@ Diese Richtlinie wird ab M124 eingestellt.</translation>
 <translation id="602318745029752898">Stimmen für Text-zu-Sprache bei Enhanced Network in der Funktion „Vorlesen“ zulassen</translation>
 <translation id="6026722971789064331">Verwendung der File System API zum Schreiben steuern</translation>
 <translation id="602728333950205286">Google Instant-URL der Standardsuchmaschine</translation>
+<translation id="6029494776986262071">Mit dieser Richtlinie wird die Netzwerkvorhersage bei <ph name="PRODUCT_NAME" /> gesteuert. Mit ihr werden der DNS-Vorabruf, die TCP- und SSL-Vorverbindung sowie das Pre-Rendering von Webseiten gesteuert.
+
+      Wenn die Richtlinie konfiguriert ist, kann sie von Nutzern nicht geändert werden. Wenn sie nicht konfiguriert ist, wird die Netzwerkvorhersage aktiviert, aber sie kann von Nutzern nicht geändert werden.
+
+      Unter <ph name="IOS_NAME" /> steuert diese Richtlinie das Vorabladen von Webseiten in <ph name="PRODUCT_NAME" />. Wenn sie auf „1“ gesetzt ist, wird das Vorabladen von Webseiten auf WLAN-Verbindungen beschränkt. Wenn sie nicht konfiguriert ist, werden Webseiten standardmäßig nur über WLAN vorab geladen. Der Nutzer kann dies ändern.</translation>
 <translation id="603410445099326293">Parameter für URL der Vorschlagsuche, die POST verwendet</translation>
 <translation id="6034341625190551415">Legt die Typen für öffentliche Sitzungen und Kiosk-Konten fest.</translation>
 <translation id="6035597431797865964">Zulassen, dass bei verwalteten Gastsitzungen Anzeigeeigenschaften dauerhaft festgelegt werden</translation>
@@ -11831,6 +11854,13 @@ Wenn diese Richtlinie nicht konfiguriert ist, wird für alle Websites der global
 
       Wenn die Richtlinie nicht konfiguriert ist, beträgt die Häufigkeit standardmäßig 15 Minuten.</translation>
 <translation id="8420426128163801949">Nutzern erlauben, Bluetooth zu aktivieren oder zu deaktivieren</translation>
+<translation id="8420679458381299852">Mit dieser Richtlinie kannst du eine Liste mit URL-Mustern festlegen, die angeben, auf welchen Websites Gemini-App-Integrationen direkte Aktionen auf Webseiten ausführen dürfen.
+
+URLs, die weder mit der Zulassungs- noch mit der Sperrliste übereinstimmen, verwenden „<ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />“.
+
+Wenn eine URL sowohl mit der Zulassungs- als auch mit der Sperrliste übereinstimmt, wird mit dem spezifischsten Filter festgelegt, ob sie zulässig ist oder blockiert wird. Wenn gleich spezifische Filter aus beiden Listen übereinstimmen, hat die Zulassungsliste Vorrang.
+
+Weitere Informationen zu gültigen URL-Mustern findest du unter https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
 <translation id="8421202694245456861"><ph name="CLASS_TOOLS_NAME" />-Funktion zur Untertitelung konfigurieren</translation>
 <translation id="8422658829373743789">Neues Verhalten für die Ereignisweiterleitung bei deaktivierten Formularsteuerelementen festlegen</translation>
 <translation id="8423237137411858515">Lokale Dateien im Lesemodus lassen</translation>
