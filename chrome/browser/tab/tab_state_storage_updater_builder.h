@@ -16,6 +16,7 @@
 #include "chrome/browser/tab/storage_id.h"
 #include "chrome/browser/tab/storage_id_mapping.h"
 #include "chrome/browser/tab/storage_pending_updates.h"
+#include "chrome/browser/tab/storage_update_unit.h"
 #include "chrome/browser/tab/tab_state_storage_updater.h"
 #include "chrome/browser/tab/tab_storage_packager.h"
 #include "chrome/browser/tab/tab_storage_type.h"
@@ -24,7 +25,9 @@
 
 namespace tabs {
 
-// Builder for TabStateStorageUpdater.
+// Builder for TabStateStorageUpdater. Coalesces per-node updates between
+// window-level clear barriers for the corresponding table so clears execute in
+// exact call order relative to surrounding updates within the same transaction.
 class TabStateStorageUpdaterBuilder {
  public:
   TabStateStorageUpdaterBuilder(StorageIdMapping& mapping,
@@ -49,24 +52,40 @@ class TabStateStorageUpdaterBuilder {
   void SaveChildren(StorageId id, const TabCollection* collection);
   void SaveDivergentChildren(StorageId id, const TabCollection* collection);
   void RemoveNode(StorageId id);
+  // Window-level clear operations act as ordering barriers for their target
+  // table: buffered updates for that table (`divergent_nodes` for
+  // ClearDivergentNodesForWindow, `nodes` for ClearNodesForWindowExcept) are
+  // flushed first, then the clear runs, and subsequent updates for that table
+  // run after the clear within the same transaction.
+  void ClearDivergentNodesForWindow(std::string window_tag,
+                                    bool is_off_the_record);
+  void ClearNodesForWindowExcept(std::string window_tag,
+                                 bool is_off_the_record,
+                                 std::vector<StorageId> ids);
   void AddCallback(base::OnceClosure callback);
 
   std::unique_ptr<TabStateStorageUpdater> Build();
 
  private:
+  using PendingUpdateMap =
+      absl::flat_hash_map<StorageId, std::unique_ptr<StoragePendingUpdate>>;
+
   // Returns true if an update for `id` exists and its type is one of `types`.
   bool ContainsUpdateWithAnyType(StorageId id,
                                  std::initializer_list<UnitType> types);
   // Helper to squash save payload and save children updates into a single save
   // node update.
   void SquashIntoSaveNode(StorageId id, const TabCollection* collection);
+  // Materializes buffered updates in `pending_updates` into
+  // `committed_updates_` and clears `pending_updates` to preserve barrier
+  // ordering.
+  void FlushPendingUpdates(PendingUpdateMap& pending_updates);
 
   raw_ref<StorageIdMapping> mapping_;
   raw_ptr<TabStoragePackager> packager_;
-  absl::flat_hash_map<StorageId, std::unique_ptr<StoragePendingUpdate>>
-      update_for_id_;
-  absl::flat_hash_map<StorageId, std::unique_ptr<StoragePendingUpdate>>
-      divergence_update_for_id_;
+  PendingUpdateMap update_for_id_;
+  PendingUpdateMap divergence_update_for_id_;
+  std::vector<std::unique_ptr<StorageUpdateUnit>> committed_updates_;
   std::vector<base::OnceClosure> callbacks_;
 };
 

@@ -139,23 +139,43 @@ void TabStateStorageUpdaterBuilder::RemoveNode(StorageId id) {
   update_for_id_[id] = std::make_unique<RemoveNodePendingUpdate>(id);
 }
 
+void TabStateStorageUpdaterBuilder::FlushPendingUpdates(
+    PendingUpdateMap& pending_updates) {
+  committed_updates_.reserve(committed_updates_.size() +
+                             pending_updates.size());
+  for (auto& [id, update] : pending_updates) {
+    committed_updates_.push_back(update->CreateUnit());
+  }
+  pending_updates.clear();
+}
+
+void TabStateStorageUpdaterBuilder::ClearDivergentNodesForWindow(
+    std::string window_tag,
+    bool is_off_the_record) {
+  FlushPendingUpdates(divergence_update_for_id_);
+  committed_updates_.push_back(CreateClearDivergentNodesForWindowUnit(
+      std::move(window_tag), is_off_the_record));
+}
+
+void TabStateStorageUpdaterBuilder::ClearNodesForWindowExcept(
+    std::string window_tag,
+    bool is_off_the_record,
+    std::vector<StorageId> ids) {
+  FlushPendingUpdates(update_for_id_);
+  committed_updates_.push_back(CreateClearNodesForWindowExceptUnit(
+      std::move(window_tag), is_off_the_record, std::move(ids)));
+}
+
 void TabStateStorageUpdaterBuilder::AddCallback(base::OnceClosure callback) {
   callbacks_.push_back(std::move(callback));
 }
 
 std::unique_ptr<TabStateStorageUpdater> TabStateStorageUpdaterBuilder::Build() {
-  std::vector<std::unique_ptr<StorageUpdateUnit>> updates;
-  updates.reserve(update_for_id_.size() + divergence_update_for_id_.size());
-
-  for (auto& [id, update] : update_for_id_) {
-    updates.push_back(update->CreateUnit());
-  }
-  for (auto& [id, update] : divergence_update_for_id_) {
-    updates.push_back(update->CreateUnit());
-  }
-
-  update_for_id_.clear();
-  divergence_update_for_id_.clear();
+  FlushPendingUpdates(update_for_id_);
+  FlushPendingUpdates(divergence_update_for_id_);
+  std::vector<std::unique_ptr<StorageUpdateUnit>> updates =
+      std::move(committed_updates_);
+  committed_updates_.clear();
   return std::make_unique<TabStateStorageUpdater>(std::move(updates),
                                                   std::move(callbacks_));
 }

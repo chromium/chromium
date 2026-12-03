@@ -175,6 +175,57 @@ class RemoveNodeUpdateUnit : public StorageUpdateUnit {
   StorageId id_;
 };
 
+// StorageUpdateUnit to clear divergent nodes for a window.
+class ClearDivergentNodesForWindowUpdateUnit : public StorageUpdateUnit {
+ public:
+  ClearDivergentNodesForWindowUpdateUnit(std::string window_tag,
+                                         bool is_off_the_record)
+      : window_tag_(std::move(window_tag)),
+        is_off_the_record_(is_off_the_record) {}
+  ~ClearDivergentNodesForWindowUpdateUnit() override = default;
+
+  bool Execute(TabStateStorageDatabase* db,
+               OpenTransaction* transaction) override {
+    bool success = db->ClearDivergentNodesForWindow(transaction, window_tag_,
+                                                    is_off_the_record_);
+    if (!success) {
+      DLOG(ERROR) << "Could not clear divergent nodes for window.";
+    }
+    return success;
+  }
+
+ private:
+  std::string window_tag_;
+  const bool is_off_the_record_;
+};
+
+// StorageUpdateUnit to clear unused nodes for a window.
+class ClearNodesForWindowExceptUpdateUnit : public StorageUpdateUnit {
+ public:
+  ClearNodesForWindowExceptUpdateUnit(std::string window_tag,
+                                      bool is_off_the_record,
+                                      std::vector<StorageId> ids)
+      : window_tag_(std::move(window_tag)),
+        is_off_the_record_(is_off_the_record),
+        ids_(std::move(ids)) {}
+  ~ClearNodesForWindowExceptUpdateUnit() override = default;
+
+  bool Execute(TabStateStorageDatabase* db,
+               OpenTransaction* transaction) override {
+    bool success = db->ClearNodesForWindowExcept(transaction, window_tag_,
+                                                 is_off_the_record_, ids_);
+    if (!success) {
+      DLOG(ERROR) << "Could not clear nodes for window.";
+    }
+    return success;
+  }
+
+ private:
+  std::string window_tag_;
+  const bool is_off_the_record_;
+  std::vector<StorageId> ids_;
+};
+
 }  // namespace
 
 StoragePendingUpdate::StoragePendingUpdate(StorageId id) : id_(id) {}
@@ -313,6 +364,21 @@ UnitType RemoveNodePendingUpdate::type() const {
 
 std::unique_ptr<StorageUpdateUnit> RemoveNodePendingUpdate::CreateUnit() {
   return std::make_unique<RemoveNodeUpdateUnit>(id_);
+}
+
+std::unique_ptr<StorageUpdateUnit> CreateClearDivergentNodesForWindowUnit(
+    std::string window_tag,
+    bool is_off_the_record) {
+  return std::make_unique<ClearDivergentNodesForWindowUpdateUnit>(
+      std::move(window_tag), is_off_the_record);
+}
+
+std::unique_ptr<StorageUpdateUnit> CreateClearNodesForWindowExceptUnit(
+    std::string window_tag,
+    bool is_off_the_record,
+    std::vector<StorageId> ids) {
+  return std::make_unique<ClearNodesForWindowExceptUpdateUnit>(
+      std::move(window_tag), is_off_the_record, std::move(ids));
 }
 
 }  // namespace tabs

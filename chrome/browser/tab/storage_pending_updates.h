@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
@@ -140,6 +141,15 @@ class RemoveNodePendingUpdate : public StoragePendingUpdate {
   std::unique_ptr<StorageUpdateUnit> CreateUnit() override;
   UnitType type() const override;
 };
+
+std::unique_ptr<StorageUpdateUnit> CreateClearDivergentNodesForWindowUnit(
+    std::string window_tag,
+    bool is_off_the_record);
+
+std::unique_ptr<StorageUpdateUnit> CreateClearNodesForWindowExceptUnit(
+    std::string window_tag,
+    bool is_off_the_record,
+    std::vector<StorageId> ids);
 
 }  // namespace tabs
 
