@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "base/check.h"
 #include "base/logging.h"
 #include "base/numerics/safe_conversions.h"
 #include "chrome/browser/ui/layout_constants.h"
@@ -65,6 +66,47 @@ views::ProposedLayout TabStripViewLayout::CalculateProposedLayout(
     return CalculateHorizontalLayout(tab_strip_view, size_bounds);
   }
   return CalculateVerticalLayout(tab_strip_view, size_bounds);
+}
+
+void TabStripViewLayout::BeforeApplyLayout(
+    const views::ProposedLayout& layout) {
+  if (orientation_ != TabStripOrientation::kHorizontal) {
+    return;
+  }
+  TabStripView* tab_strip_view = views::AsViewClass<TabStripView>(host_view());
+  CHECK(tab_strip_view);
+  if (tab_strip_view->width() <= 0) {
+    return;
+  }
+
+  views::ScrollView* unpinned_tabs_scroll_view =
+      tab_strip_view->unpinned_tabs_scroll_view();
+  CHECK(unpinned_tabs_scroll_view);
+  const views::ChildLayout* unpinned_layout =
+      layout.GetLayoutFor(unpinned_tabs_scroll_view);
+  CHECK(unpinned_layout);
+  const auto* unpinned_container = tab_strip_view->GetUnpinnedTabsContainer();
+  const int unpinned_preferred_width =
+      unpinned_tabs_scroll_view->GetPreferredSize({}).width();
+  const int min_unpinned_width =
+      unpinned_container
+          ? std::min(unpinned_container->GetMinimumSize().width(),
+                     unpinned_preferred_width)
+          : 0;
+  unpinned_tabs_scroll_view->SetDrawOverflowIndicator(
+      unpinned_container &&
+      unpinned_layout->bounds.width() < min_unpinned_width);
+
+  views::ScrollView* pinned_tabs_scroll_view =
+      tab_strip_view->pinned_tabs_scroll_view();
+  CHECK(pinned_tabs_scroll_view);
+  const views::ChildLayout* pinned_layout =
+      layout.GetLayoutFor(pinned_tabs_scroll_view);
+  CHECK(pinned_layout);
+  const int pinned_preferred_width =
+      pinned_tabs_scroll_view->GetPreferredSize({}).width();
+  pinned_tabs_scroll_view->SetDrawOverflowIndicator(
+      pinned_layout->bounds.width() < pinned_preferred_width);
 }
 
 views::ProposedLayout TabStripViewLayout::CalculateHorizontalLayout(
@@ -190,17 +232,6 @@ views::ProposedLayout TabStripViewLayout::CalculateHorizontalLayout(
           std::max(available_unpinned_width - overflow_padding, 0);
     }
 
-    // Do not update overflow indicators during zero-size measurement queries.
-    if (available_width.value() > 0) {
-      if (unpinned_tabs_scroll_view) {
-        unpinned_tabs_scroll_view->SetDrawOverflowIndicator(
-            will_overflow_without_scroll_buttons);
-      }
-      if (pinned_tabs_scroll_view) {
-        pinned_tabs_scroll_view->SetDrawOverflowIndicator(
-            is_pinned_overflowing);
-      }
-    }
     unpinned_available_size =
         views::SizeBounds(available_unpinned_width, container_height);
     unpinned_width = std::min(unpinned_width, available_unpinned_width);

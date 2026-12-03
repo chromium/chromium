@@ -46,6 +46,7 @@
 #include "ui/gfx/geometry/transform.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/scroll_view.h"
+#include "ui/views/layout/layout_types.h"
 #include "ui/views/paint_info.h"
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
@@ -898,4 +899,55 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabStripViewLayoutBrowserTest,
   ASSERT_NE(scroll_buttons, nullptr);
   EXPECT_TRUE(scroll_buttons->IsDrawn());
   EXPECT_TRUE(scroll_buttons->GetVisible());
+}
+
+IN_PROC_BROWSER_TEST_F(HorizontalTabStripViewLayoutBrowserTest,
+                       SpeculativeSizeQueriesDoNotMutateOverflowIndicators) {
+  AppendPinnedTab();
+  SetWindowWidth(800);
+
+  auto* tab_strip_view = GetTabStripView();
+  ASSERT_NE(tab_strip_view, nullptr);
+  auto* pinned_scroll = tab_strip_view->pinned_tabs_scroll_view();
+  auto* unpinned_scroll = tab_strip_view->unpinned_tabs_scroll_view();
+  ASSERT_NE(pinned_scroll, nullptr);
+  ASSERT_NE(unpinned_scroll, nullptr);
+
+  // Neither container is overflowing at 800px. Speculative size queries at
+  // narrower or zero widths must not enable overflow indicators.
+  ASSERT_FALSE(pinned_scroll->GetDrawOverflowIndicator());
+  ASSERT_FALSE(unpinned_scroll->GetDrawOverflowIndicator());
+
+  tab_strip_view->GetPreferredSize(views::SizeBounds(100, {}));
+  tab_strip_view->GetPreferredSize(views::SizeBounds(0, {}));
+  tab_strip_view->GetMinimumSize();
+  EXPECT_FALSE(pinned_scroll->GetDrawOverflowIndicator());
+  EXPECT_FALSE(unpinned_scroll->GetDrawOverflowIndicator());
+
+  // Make both containers overflow at 500px.
+  SetWindowWidth(500);
+  AddPinnedTabsUntilScrollable();
+  AddTabsUntilScrollable();
+  ASSERT_TRUE(pinned_scroll->GetDrawOverflowIndicator());
+  ASSERT_TRUE(unpinned_scroll->GetDrawOverflowIndicator());
+
+  // Speculative size queries at wider or zero widths must not disable overflow
+  // indicators.
+  tab_strip_view->GetPreferredSize(views::SizeBounds(5000, {}));
+  tab_strip_view->GetPreferredSize(views::SizeBounds(0, {}));
+  tab_strip_view->GetMinimumSize();
+  EXPECT_TRUE(pinned_scroll->GetDrawOverflowIndicator());
+  EXPECT_TRUE(unpinned_scroll->GetDrawOverflowIndicator());
+
+  // Even when a speculative query runs between caching a layout and applying
+  // it, BeforeApplyLayout() must still apply the overflow state for the actual
+  // laid-out bounds.
+  pinned_scroll->SetDrawOverflowIndicator(false);
+  unpinned_scroll->SetDrawOverflowIndicator(false);
+  tab_strip_view->InvalidateLayout();
+  tab_strip_view->GetPreferredSize(views::SizeBounds(tab_strip_view->size()));
+  tab_strip_view->GetPreferredSize(views::SizeBounds(5000, {}));
+  tab_strip_view->GetWidget()->LayoutRootViewIfNecessary();
+  EXPECT_TRUE(pinned_scroll->GetDrawOverflowIndicator());
+  EXPECT_TRUE(unpinned_scroll->GetDrawOverflowIndicator());
 }

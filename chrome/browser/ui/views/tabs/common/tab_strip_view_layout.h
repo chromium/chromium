@@ -30,6 +30,10 @@ class TabStripViewLayout : public views::LayoutManagerBase {
   views::ProposedLayout CalculateProposedLayout(
       const views::SizeBounds& size_bounds) const override;
 
+ protected:
+  // views::LayoutManagerBase:
+  void BeforeApplyLayout(const views::ProposedLayout& layout) override;
+
  private:
   views::ProposedLayout CalculateHorizontalLayout(
       const TabStripView* tab_strip_view,
