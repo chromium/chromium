@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.omnibox.suggestions.base;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
@@ -21,6 +22,8 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewGroup.MarginLayoutParams;
@@ -42,6 +45,7 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.omnibox.R;
+import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.FuseboxLayoutMode;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxDrawableState;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.omnibox.suggestions.SuggestionCommonProperties;
@@ -426,6 +430,47 @@ public class BaseSuggestionViewBinderUnitTest {
         var color = ((ColorDrawable) mView.getBackground()).getColor();
 
         assertEquals(Color.MAGENTA, color);
+    }
+
+    @Test
+    public void applySelectableBackground_toolbarLayout_idleStateUsesSuggestionColor() {
+        BaseSuggestionViewBinder.sFocusableDrawableState = null;
+        mModel.set(SuggestionCommonProperties.FUSEBOX_LAYOUT_MODE, FuseboxLayoutMode.TOOLBAR);
+        BaseSuggestionViewBinder.applySelectableBackground(mModel, mView, mResourceProvider);
+
+        assertEquals(
+                mResourceProvider.getSuggestionBackgroundColor(
+                        FuseboxLayoutMode.TOOLBAR, /* isDropdownContainer= */ false),
+                getIdleBackgroundColor(mView));
+    }
+
+    @Test
+    public void applySelectableBackground_popoverLayout_idleStateIsTransparent() {
+        // In popover mode the suggestion color matches the popover background beneath it, so
+        // the idle state is left transparent to avoid overdraw. Hover/selected states still paint.
+        BaseSuggestionViewBinder.sFocusableDrawableState = null;
+        mModel.set(
+                SuggestionCommonProperties.FUSEBOX_LAYOUT_MODE,
+                FuseboxLayoutMode.SUGGESTIONS_POPOVER);
+        BaseSuggestionViewBinder.applySelectableBackground(mModel, mView, mResourceProvider);
+
+        assertEquals(Color.TRANSPARENT, getIdleBackgroundColor(mView));
+
+        var stateful = getStatefulBackground(mView);
+        stateful.setState(new int[] {android.R.attr.state_hovered});
+        assertNotEquals(Color.TRANSPARENT, ((ColorDrawable) stateful.getCurrent()).getColor());
+    }
+
+    /** Returns the StateListDrawable layer of the suggestion's LayerDrawable background. */
+    private static StateListDrawable getStatefulBackground(View view) {
+        return (StateListDrawable) ((LayerDrawable) view.getBackground()).getDrawable(0);
+    }
+
+    /** Returns the color painted by the suggestion background when no state bits are set. */
+    private static int getIdleBackgroundColor(View view) {
+        var stateful = getStatefulBackground(view);
+        stateful.setState(new int[] {});
+        return ((ColorDrawable) stateful.getCurrent()).getColor();
     }
 
     @Test

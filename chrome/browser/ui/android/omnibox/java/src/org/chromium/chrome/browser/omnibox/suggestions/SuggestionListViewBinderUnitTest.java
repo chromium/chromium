@@ -13,6 +13,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -158,6 +159,10 @@ public class SuggestionListViewBinderUnitTest {
         mListModel.set(SuggestionListProperties.COLOR_SCHEME, BrandedColorScheme.APP_DEFAULT);
         mListModel.set(SuggestionListProperties.CONTAINER_ALWAYS_VISIBLE, false);
         assertEquals(0, ((ColorDrawable) mContainer.getBackground()).getAlpha());
+        // On large screens the dropdown owns the opaque background instead.
+        assertEquals(
+                ContextCompat.getColor(mActivity, R.color.omnibox_suggestion_dropdown_bg),
+                ((ColorDrawable) mDropdown.getBackground()).getColor());
     }
 
     @Test
@@ -170,6 +175,7 @@ public class SuggestionListViewBinderUnitTest {
         ColorDrawable background = (ColorDrawable) mContainer.getBackground();
         assertEquals(
                 mActivity.getColor(R.color.omnibox_dropdown_bg_incognito), background.getColor());
+        assertEquals(Color.TRANSPARENT, ((ColorDrawable) mDropdown.getBackground()).getColor());
     }
 
     @Test
@@ -183,6 +189,9 @@ public class SuggestionListViewBinderUnitTest {
         assertEquals(
                 ContextCompat.getColor(mActivity, R.color.omnibox_suggestion_dropdown_bg),
                 background.getColor());
+        // The container is sized to the viewport on phones, so the dropdown stays transparent to
+        // avoid painting the same color twice.
+        assertEquals(Color.TRANSPARENT, ((ColorDrawable) mDropdown.getBackground()).getColor());
     }
 
     @Test
@@ -200,6 +209,25 @@ public class SuggestionListViewBinderUnitTest {
                 mResourceProvider.getSuggestionBackgroundColor(
                         FuseboxLayoutMode.SUGGESTIONS_POPOVER, /* isDropdownContainer= */ true),
                 background.getColor());
+        assertEquals(Color.TRANSPARENT, ((ColorDrawable) mDropdown.getBackground()).getColor());
+    }
+
+    @Test
+    public void suggestionsContainerVisible_popoverLayoutMode_largeScreen() {
+        // Popover mode wins over the large-screen rule: the container (hosting the reparented
+        // LocationBar) owns the background and the dropdown stays transparent.
+        mListModel.set(SuggestionListProperties.IS_LARGE_SCREEN, true);
+        mListModel.set(
+                SuggestionListProperties.FUSEBOX_LAYOUT_MODE,
+                FuseboxLayoutMode.SUGGESTIONS_POPOVER);
+        mListModel.set(SuggestionListProperties.COLOR_SCHEME, BrandedColorScheme.APP_DEFAULT);
+        mListModel.set(SuggestionListProperties.CONTAINER_ALWAYS_VISIBLE, true);
+
+        assertEquals(
+                mResourceProvider.getSuggestionBackgroundColor(
+                        FuseboxLayoutMode.SUGGESTIONS_POPOVER, /* isDropdownContainer= */ true),
+                ((ColorDrawable) mContainer.getBackground()).getColor());
+        assertEquals(Color.TRANSPARENT, ((ColorDrawable) mDropdown.getBackground()).getColor());
     }
 
     @Test

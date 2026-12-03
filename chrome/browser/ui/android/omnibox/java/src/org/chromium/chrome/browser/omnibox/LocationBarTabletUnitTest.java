@@ -512,20 +512,9 @@ public class LocationBarTabletUnitTest {
         mLocationBarTablet.onFuseboxStateChanged(FuseboxState.EXPANDED);
         mLocationBarTablet.setFuseboxLayoutMode(FuseboxLayoutMode.SUGGESTIONS_POPOVER);
         mLocationBarTablet.setReparentedToPopover(true);
-        GradientDrawable outerRect =
-                (GradientDrawable)
-                        ((LayerDrawable) mLocationBarTablet.getBackground())
-                                .findDrawableByLayerId(R.id.focused_popup_bg);
-        GradientDrawable innerRect =
-                (GradientDrawable)
-                        ((LayerDrawable) mLocationBarTablet.getBackground())
-                                .findDrawableByLayerId(R.id.focused_popup_inner_bg);
-        @ColorInt
-        int expectedOuterRectColor =
-                mResourceProvider.getSuggestionBackgroundColor(
-                        FuseboxLayoutMode.SUGGESTIONS_POPOVER, /* isDropdownContainer= */ true);
-        assertEquals(expectedOuterRectColor, outerRect.getColor().getDefaultColor());
-        assertEquals(expectedOuterRectColor, innerRect.getColor().getDefaultColor());
+        // OmniboxSuggestionsContainer owns the popover background and outline/elevation, so the
+        // reparented LocationBar stays unpainted to avoid overdraw (crbug.com/524149984).
+        assertNull(mLocationBarTablet.getBackground());
         assertNull(mLocationBarTablet.getForeground());
 
         doReturn(true).when(mUrlBarCoordinator).hasFocus();
@@ -571,6 +560,9 @@ public class LocationBarTabletUnitTest {
         mLocationBarTablet.onSpecializedFuseboxModeActivated(/* isSpecializedRequestType= */ false);
         assertNull(((FrameLayout) mLocationBarTablet.getParent()).getForeground());
         assertFalse(glifStrokeDrawable.isRunning());
+
+        mLocationBarTablet.setReparentedToPopover(false);
+        assertTrue(mLocationBarTablet.getBackground() instanceof LocationBarBackgroundDrawable);
     }
 
     @Test

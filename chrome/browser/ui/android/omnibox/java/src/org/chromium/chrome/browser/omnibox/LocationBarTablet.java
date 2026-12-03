@@ -600,12 +600,6 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
         // SUGGESTIONS_POPOVER (it depends only on flags set at build time and startup) and thus
         // don't handle that case.
         if (layoutMode == FuseboxLayoutMode.SUGGESTIONS_POPOVER) {
-            @ColorInt
-            int popoverColor =
-                    mResourceProvider.getSuggestionBackgroundColor(
-                            layoutMode, /* isDropdownContainer= */ false);
-            mOuterRect.setColor(popoverColor);
-            mInnerRect.setColor(popoverColor);
             mGlifBorderDrawable.setCornerRadius(mOmniboxSuggestionDropdownRoundCornerRadius);
             updateLayoutAndBackground();
         }
@@ -751,7 +745,10 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
             super.setOutlineProvider(null);
             ViewUtils.setAncestorsShouldClipToPadding(this, false, View.NO_ID);
             ViewUtils.setAncestorsShouldClipChildren(this, false, View.NO_ID);
-            setBackground(mFocusedPopupDrawable);
+            // When reparented into the popover, OmniboxSuggestionsContainer already paints the
+            // popover background and owns the outline/elevation, so leave LocationBar unpainted to
+            // avoid overdraw (crbug.com/524149984).
+            setBackground(mIsReparentedToPopover ? null : mFocusedPopupDrawable);
         } else {
             parentParams.leftMargin = 0;
             parentParams.rightMargin = 0;

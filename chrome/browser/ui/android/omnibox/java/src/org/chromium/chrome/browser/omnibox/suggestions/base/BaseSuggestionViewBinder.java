@@ -8,6 +8,7 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.annotation.SuppressLint;
 import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Drawable.ConstantState;
 import android.text.TextUtils;
@@ -26,6 +27,7 @@ import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.omnibox.R;
+import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.FuseboxLayoutMode;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxDrawableState;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.omnibox.suggestions.SuggestionCommonProperties;
@@ -373,11 +375,17 @@ public abstract class BaseSuggestionViewBinder<T extends View>
         Drawable background;
 
         if (sFocusableDrawableState == null) {
+            @FuseboxLayoutMode
+            int layoutMode = model.get(SuggestionCommonProperties.FUSEBOX_LAYOUT_MODE);
+            // In popover mode the idle suggestion color is identical to the popover background
+            // directly beneath it, so skip painting it to reduce overdraw (crbug.com/524149984).
+            // Hover/selected states and the ripple are unaffected.
             @ColorInt
             int suggestionBgColor =
-                    resourceProvider.getSuggestionBackgroundColor(
-                            model.get(SuggestionCommonProperties.FUSEBOX_LAYOUT_MODE),
-                            /* isDropdownContainer= */ false);
+                    layoutMode == FuseboxLayoutMode.SUGGESTIONS_POPOVER
+                            ? Color.TRANSPARENT
+                            : resourceProvider.getSuggestionBackgroundColor(
+                                    layoutMode, /* isDropdownContainer= */ false);
             background = resourceProvider.getStatefulSuggestionBackground(suggestionBgColor);
             sFocusableDrawableState = background.getConstantState();
         } else {

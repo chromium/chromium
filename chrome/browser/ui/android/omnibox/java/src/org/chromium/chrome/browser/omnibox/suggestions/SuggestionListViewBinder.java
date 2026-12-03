@@ -164,14 +164,18 @@ class SuggestionListViewBinder
                 getResourceProvider(model)
                         .getSuggestionBackgroundColor(layoutMode, /* isDropdownContainer= */ true);
 
-        holder.dropdown.setBackgroundColor(backgroundColor);
-
-        if (model.get(SuggestionListProperties.IS_LARGE_SCREEN)
-                && layoutMode != FuseboxLayoutMode.SUGGESTIONS_POPOVER) {
-            holder.container.setBackgroundColor(Color.TRANSPARENT);
-        } else {
-            holder.container.setBackgroundColor(backgroundColor);
-        }
+        // Paint the list background on exactly one view to avoid overdraw (crbug.com/524149984).
+        // The large-screen toolbar layout keeps the container transparent and paints the dropdown;
+        // everywhere else (full-viewport phone layout, or the popover container hosting the
+        // unpainted reparented LocationBar and dropdown) the container owns the color and the
+        // dropdown stays transparent.
+        boolean dropdownOwnsBackground =
+                model.get(SuggestionListProperties.IS_LARGE_SCREEN)
+                        && layoutMode != FuseboxLayoutMode.SUGGESTIONS_POPOVER;
+        holder.dropdown.setBackgroundColor(
+                dropdownOwnsBackground ? backgroundColor : Color.TRANSPARENT);
+        holder.container.setBackgroundColor(
+                dropdownOwnsBackground ? Color.TRANSPARENT : backgroundColor);
     }
 
     private static void updateVerticalPadding(PropertyModel model, SuggestionListViewHolder holder) {
