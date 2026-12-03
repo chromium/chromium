@@ -107,8 +107,6 @@ class VideoAcceleratorUtil {
         public boolean supportsVbr;
         public @Nullable String name;
         public boolean isSoftwareCodec;
-        public boolean supportsLowLatency;
-        public boolean requiresLowLatency;
         public boolean supportsSecurePlayback;
         public boolean requiresSecurePlayback;
         public int maxNumberOfTemporalLayers;
@@ -174,16 +172,6 @@ class VideoAcceleratorUtil {
         }
 
         @CalledByNative
-        public boolean supportsLowLatency() {
-            return this.supportsLowLatency;
-        }
-
-        @CalledByNative
-        public boolean requiresLowLatency() {
-            return this.requiresLowLatency;
-        }
-
-        @CalledByNative
         public boolean supportsSecurePlayback() {
             return this.supportsSecurePlayback;
         }
@@ -219,6 +207,13 @@ class VideoAcceleratorUtil {
     // choose not to report it as supported.
     private static boolean requiresHardwareEncoder(String type) {
         return !type.equalsIgnoreCase(MediaCodecUtil.MimeTypes.VIDEO_H264);
+    }
+
+    // Return true if and only if this is a low latency decoder.
+    private static boolean isLowLatency(String name) {
+        var lowerName = name.toLowerCase(Locale.ROOT);
+        // This is usually a hw decoder provided by the OEM vendors.
+        return lowerName.endsWith(".low_latency");
     }
 
     private static int getNumberOfTemporalLayers(String name) {
@@ -396,8 +391,6 @@ class VideoAcceleratorUtil {
                         profile.supportsVbr = supportsVbr;
                         profile.name = name;
                         profile.isSoftwareCodec = isSoftwareCodec;
-                        profile.supportsLowLatency = false;
-                        profile.requiresLowLatency = false;
                         profile.maxNumberOfTemporalLayers = maxNumberOfTemporalLayers;
                         profiles.add(profile);
 
@@ -416,8 +409,6 @@ class VideoAcceleratorUtil {
                             profile.supportsVbr = supportsVbr;
                             profile.name = name;
                             profile.isSoftwareCodec = isSoftwareCodec;
-                            profile.supportsLowLatency = false;
-                            profile.requiresLowLatency = false;
                             profile.maxNumberOfTemporalLayers = maxNumberOfTemporalLayers;
                             profiles.add(profile);
                         }
@@ -459,6 +450,8 @@ class VideoAcceleratorUtil {
                 // Skip duplicates. Harmless, but pollutes chrome://gpu
                 if (isAtLeastQ && info.isAlias()) continue;
                 if (info.isEncoder()) continue;
+                // Skip low latency codec in case duplication.
+                if (isLowLatency(info.getName())) continue;
 
                 MediaCodecInfo.CodecCapabilities capabilities = null;
                 try {
@@ -471,6 +464,12 @@ class VideoAcceleratorUtil {
                 // Skip tunnel decoders because it's not supported by the media pipeline.
                 if (capabilities.isFeatureRequired(
                         MediaCodecInfo.CodecCapabilities.FEATURE_TunneledPlayback)) {
+                    continue;
+                }
+
+                // Skip low-latency-only decoders because low-latency mode is not supported.
+                if (capabilities.isFeatureRequired(
+                        MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency)) {
                     continue;
                 }
 
@@ -593,12 +592,6 @@ class VideoAcceleratorUtil {
                 }
 
                 boolean isSoftwareCodec = MediaCodecUtil.isSoftwareCodec(info);
-                boolean supportsLowLatency =
-                        capabilities.isFeatureSupported(
-                                MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency);
-                boolean requiresLowLatency =
-                        capabilities.isFeatureRequired(
-                                MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency);
                 boolean supportsSecurePlayback =
                         capabilities.isFeatureSupported(
                                 MediaCodecInfo.CodecCapabilities.FEATURE_SecurePlayback);
@@ -615,8 +608,6 @@ class VideoAcceleratorUtil {
                     profile.maxHeight = supportedHeights.getUpper();
                     profile.name = info.getName();
                     profile.isSoftwareCodec = isSoftwareCodec;
-                    profile.supportsLowLatency = supportsLowLatency;
-                    profile.requiresLowLatency = requiresLowLatency;
                     profile.supportsSecurePlayback = supportsSecurePlayback;
                     profile.requiresSecurePlayback = requiresSecurePlayback;
                     profiles.add(profile);
@@ -624,8 +615,7 @@ class VideoAcceleratorUtil {
                     Log.d(
                             TAG,
                             "Support: name=%s, profile=%d, level=%d, min=%dx%d, max=%dx%d,"
-                                + " is_sw=%b, supports_low_latency=%b, requires_low_latency=%b,"
-                                + " supports_secure=%b, requires_secure=%b",
+                                    + " is_sw=%b, supports_secure=%b, requires_secure=%b",
                             info.getName(),
                             profile.profile,
                             profile.level,
@@ -634,8 +624,6 @@ class VideoAcceleratorUtil {
                             profile.maxWidth,
                             profile.maxHeight,
                             profile.isSoftwareCodec,
-                            profile.supportsLowLatency,
-                            profile.requiresLowLatency,
                             profile.supportsSecurePlayback,
                             profile.requiresSecurePlayback);
 
@@ -651,8 +639,6 @@ class VideoAcceleratorUtil {
                         profile.maxHeight = supportedWidths.getUpper();
                         profile.name = info.getName();
                         profile.isSoftwareCodec = isSoftwareCodec;
-                        profile.supportsLowLatency = supportsLowLatency;
-                        profile.requiresLowLatency = requiresLowLatency;
                         profile.supportsSecurePlayback = supportsSecurePlayback;
                         profile.requiresSecurePlayback = requiresSecurePlayback;
                         profiles.add(profile);

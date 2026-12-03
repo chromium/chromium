@@ -6932,11 +6932,6 @@
     "expiry_milestone": 175
   },
   {
-    "name": "media-codec-low-delay-mode",
-    "owners": [ "dalecurtis@chromium.org", "media-dev@chromium.org" ],
-    "expiry_milestone": 161
-  },
-  {
     "name": "media-router-cast-allow-all-ips",
     "owners": [ "mfoltz@chromium.org" ],
     // This flag is used by users with unusual network configurations to allow

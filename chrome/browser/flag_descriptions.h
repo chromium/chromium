@@ -6303,12 +6303,6 @@ inline constexpr char kMediaCodecBlockModelOutputName[] =
 inline constexpr char kMediaCodecBlockModelOutputDescription[] =
     "Enables Block Model Output (OutputFrame) for MediaCodec on Android.";
 
-inline constexpr char kMediaCodecLowDelayModeName[] =
-    "MediaCodec low delay mode";
-inline constexpr char kMediaCodecLowDelayModeDescription[] =
-    "Allows selection of low latency MediaCodec instances for video "
-    "decoding when low delay is requested by the underlying stream.";
-
 inline constexpr char kMigrateAccountManagerDelegateName[] =
     "Migrate Account Manager Delegate";
 inline constexpr char kMigrateAccountManagerDelegateDescription[] =

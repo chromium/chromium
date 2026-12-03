@@ -485,8 +485,7 @@ std::unique_ptr<MediaCodecBridge> MediaCodecBridgeImpl::CreateVideoDecoder(
           config.container_color_space.range, j_hdr_metadata,
           /*allowAdaptivePlayback=*/true,
           /*useAsyncApi=*/!config.on_buffers_available_cb.is_null(),
-          /*useBlockModel=*/config.use_block_model,
-          /*useLowLatencyMode=*/config.use_low_latency_mode, j_decoder_name,
+          /*useBlockModel=*/config.use_block_model, j_decoder_name,
           config.profile));
   if (j_bridge.is_null()) {
     return nullptr;

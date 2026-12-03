@@ -145,7 +145,6 @@ public class MediaCodecBridgeBuilderTest {
                 false,
                 useAsyncApi,
                 false,
-                false,
                 "",
                 VideoCodecProfile.H264PROFILE_BASELINE);
     }

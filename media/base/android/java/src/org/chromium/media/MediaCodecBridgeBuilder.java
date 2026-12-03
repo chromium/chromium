@@ -39,7 +39,6 @@ class MediaCodecBridgeBuilder {
             boolean allowAdaptivePlayback,
             boolean useAsyncApi,
             boolean useBlockModel,
-            boolean useLowLatencyMode,
             String decoderName,
             int profile) {
         CodecCreationInfo info = new CodecCreationInfo();
@@ -74,13 +73,6 @@ class MediaCodecBridgeBuilder {
                             info.supportsAdaptivePlayback && allowAdaptivePlayback,
                             profile);
             assert format != null;
-            if (useLowLatencyMode) {
-                // Note: We only set this key when `useLowLatencyMode` is true
-                // since setting it even to disabled (the default) breaks on
-                // some devices (e.g., Android X86 emulator).
-                format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1);
-                format.setInteger("vdec-lowlatency", 1);
-            }
 
             if (codecType == CodecType.SECURE) {
                 // Explicitly configure the format to require secure playback.
