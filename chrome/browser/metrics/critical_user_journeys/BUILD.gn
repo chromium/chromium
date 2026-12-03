@@ -105,6 +105,7 @@ source_set("interactive_ui_tests") {
     "//chrome/browser/ui/views/qrcode_generator",
     "//chrome/browser/ui/views/send_tab_to_self",
     "//chrome/browser/ui/views/test:test_support",
+    "//chrome/common:chrome_features",
     "//chrome/test:test_support",
     "//components/keyed_service/content",
     "//components/prefs",

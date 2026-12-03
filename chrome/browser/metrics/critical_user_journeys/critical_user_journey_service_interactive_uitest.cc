@@ -55,6 +55,7 @@
 #include "chrome/browser/ui/views/test/vertical_tabs_interactive_test_mixin.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/webui/test_support/webui_interactive_test_mixin.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
@@ -798,7 +799,24 @@ IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
       result, CriticalUserJourneySession::JourneyResult::kCompleted, 2);
 }
 
-IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
+// TODO(crbug.com/592592997): Support WebUILocationBar in omnibox copy CUJ tests
+// and merge back into `RealCriticalUserJourneyServiceInteractiveTest`. The test
+// dereferences `GetLocationBarView()->omnibox_view()`, and `WebUILocationBar`
+// does not emit `kOmniboxUrlCopiedEventId` yet (`kWebUIToolbar` also enables
+// `IsWebUILocationBarEnabled()`).
+class ShareUrlOmniboxCopyInteractiveTest
+    : public RealCriticalUserJourneyServiceInteractiveTest {
+ public:
+  ShareUrlOmniboxCopyInteractiveTest() {
+    disabled_features_.InitWithFeatures(
+        {}, {features::kWebUILocationBar, features::kWebUIToolbar});
+  }
+
+ private:
+  base::test::ScopedFeatureList disabled_features_;
+};
+
+IN_PROC_BROWSER_TEST_F(ShareUrlOmniboxCopyInteractiveTest,
                        ShareUrlViaOmniboxCopyExcludesSearchQueries) {
   const GURL url = embedded_test_server()->GetURL("/title1.html");
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
