@@ -44,10 +44,10 @@ class ClipboardRecentContentIOS : public ClipboardRecentContent {
   ~ClipboardRecentContentIOS() override;
 
   // ClipboardRecentContent implementation.
-  std::optional<std::set<ClipboardContentType>> GetCachedClipboardContentTypes()
+  std::optional<ClipboardContentTypeSet> GetCachedClipboardContentTypes()
       override;
   void GetRecentImageFromClipboard(GetRecentImageCallback callback) override;
-  void HasRecentContentFromClipboard(std::set<ClipboardContentType> types,
+  void HasRecentContentFromClipboard(ClipboardContentTypeSet types,
                                      HasDataCallback callback) override;
   void GetRecentURLFromClipboard(GetRecentURLCallback callback) override;
   void GetRecentTextFromClipboard(GetRecentTextCallback callback) override;

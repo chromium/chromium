@@ -426,19 +426,15 @@ web::WebFrame* GetMainWebFrame(web::WebState* web_state) {
     return;
   }
 
-  std::set<ClipboardContentType> desired_types = {ClipboardContentType::URL,
-                                                  ClipboardContentType::Text,
-                                                  ClipboardContentType::Image};
+  ClipboardContentTypeSet desired_types = ClipboardContentTypeSet::All();
   __weak __typeof(self) weakSelf = self;
   clipboardRecentContent->HasRecentContentFromClipboard(
-      desired_types,
-      base::BindOnce(^(std::set<ClipboardContentType> matched_types) {
+      desired_types, base::BindOnce(^(ClipboardContentTypeSet matched_types) {
         [weakSelf onClipboardMatchedTypesReceived:matched_types];
       }));
 }
 
-- (void)onClipboardMatchedTypesReceived:
-    (std::set<ClipboardContentType>)matchedTypes {
+- (void)onClipboardMatchedTypesReceived:(ClipboardContentTypeSet)matchedTypes {
   BOOL hasClipboardContent = !matchedTypes.empty();
   [_viewController setExpectsClipboardSuggestion:hasClipboardContent];
 }

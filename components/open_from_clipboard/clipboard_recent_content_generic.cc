@@ -174,7 +174,7 @@ void ClipboardRecentContentGeneric::HasRecentImageFromClipboard(
 }
 
 void ClipboardRecentContentGeneric::HasRecentContentFromClipboard(
-    std::set<ClipboardContentType> types,
+    ClipboardContentTypeSet types,
     HasDataCallback callback) {
   if (GetClipboardContentAge() > MaximumAgeOfClipboard()) {
     std::move(callback).Run({});
@@ -194,20 +194,20 @@ void ClipboardRecentContentGeneric::HasRecentContentFromClipboard(
   ui::Clipboard::GetForCurrentThread()->GetAvailableFormats(
       ui::ClipboardBuffer::kCopyPaste, std::move(requested_formats), data_dst,
       base::BindOnce(
-          [](std::set<ClipboardContentType> types, HasDataCallback callback,
+          [](ClipboardContentTypeSet types, HasDataCallback callback,
              base::flat_set<ui::ClipboardFormatType> formats) {
-            std::set<ClipboardContentType> matching_types;
+            ClipboardContentTypeSet matching_types;
             for (ClipboardContentType type : types) {
               for (const auto& format : RecentContentTypeToFormats(type)) {
                 if (formats.contains(format)) {
-                  matching_types.insert(type);
+                  matching_types.Put(type);
                   break;
                 }
               }
             }
             std::move(callback).Run(matching_types);
           },
-          std::move(types), std::move(callback)));
+          types, std::move(callback)));
 }
 
 base::TimeDelta ClipboardRecentContentGeneric::GetClipboardContentAge() const {

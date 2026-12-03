@@ -31,10 +31,10 @@ class FakeClipboardRecentContent : public ClipboardRecentContent {
   void GetRecentImageFromClipboard(GetRecentImageCallback callback) override;
   void HasRecentImageFromClipboard(base::OnceCallback<void(bool)> callback);
 #if BUILDFLAG(IS_IOS)
-  std::optional<std::set<ClipboardContentType>> GetCachedClipboardContentTypes()
+  std::optional<ClipboardContentTypeSet> GetCachedClipboardContentTypes()
       override;
 #endif
-  void HasRecentContentFromClipboard(std::set<ClipboardContentType> types,
+  void HasRecentContentFromClipboard(ClipboardContentTypeSet types,
                                      HasDataCallback callback) override;
   void GetRecentURLFromClipboard(GetRecentURLCallback callback) override;
   void GetRecentTextFromClipboard(GetRecentTextCallback callback) override;

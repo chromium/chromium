@@ -251,14 +251,14 @@
 // Returns the UIMenuElement for the content of the pasteboard. Can return
 // `nil`.
 - (UIMenuElement*)createMenuElementForPasteboard {
-  std::optional<std::set<ClipboardContentType>> clipboardContentType =
+  std::optional<ClipboardContentTypeSet> clipboardContentType =
       ClipboardRecentContent::GetInstance()->GetCachedClipboardContentTypes();
 
   if (clipboardContentType.has_value()) {
-    std::set<ClipboardContentType> clipboardContentTypeValues =
+    ClipboardContentTypeSet clipboardContentTypeValues =
         clipboardContentType.value();
 
-    if (clipboardContentTypeValues.contains(ClipboardContentType::Image)) {
+    if (clipboardContentTypeValues.Has(ClipboardContentType::Image)) {
       if (base::FeatureList::IsEnabled(kEnableLensInOmniboxCopiedImage)) {
         if (search_engines::SupportsSearchImageWithLens(_templateURLService) &&
             ios::provider::IsLensSupported()) {
@@ -269,10 +269,9 @@
           return [_actionFactory actionToSearchCopiedImage];
         }
       }
-    } else if (clipboardContentTypeValues.contains(ClipboardContentType::URL)) {
+    } else if (clipboardContentTypeValues.Has(ClipboardContentType::URL)) {
       return [_actionFactory actionToSearchCopiedURL];
-    } else if (clipboardContentTypeValues.contains(
-                   ClipboardContentType::Text)) {
+    } else if (clipboardContentTypeValues.Has(ClipboardContentType::Text)) {
       return [_actionFactory actionToSearchCopiedText];
     }
   }

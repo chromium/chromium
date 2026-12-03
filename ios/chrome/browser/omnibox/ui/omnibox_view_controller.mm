@@ -538,15 +538,14 @@ using base::UserMetricsAction;
          self.lensImageEnabled;
 }
 
-- (void)onClipboardContentTypesReceived:
-    (const std::set<ClipboardContentType>&)types {
+- (void)onClipboardContentTypesReceived:(ClipboardContentTypeSet)types {
   self.hasCopiedContent = !types.empty();
   if ((self.searchByImageEnabled || self.shouldUseLensInMenu) &&
-      types.contains(ClipboardContentType::Image)) {
+      types.Has(ClipboardContentType::Image)) {
     self.copiedContentType = ClipboardContentType::Image;
-  } else if (types.contains(ClipboardContentType::URL)) {
+  } else if (types.Has(ClipboardContentType::URL)) {
     self.copiedContentType = ClipboardContentType::URL;
-  } else if (types.contains(ClipboardContentType::Text)) {
+  } else if (types.Has(ClipboardContentType::Text)) {
     self.copiedContentType = ClipboardContentType::Text;
   }
   self.isUpdatingCachedClipboardState = NO;
@@ -582,14 +581,10 @@ using base::UserMetricsAction;
   self.hasCopiedContent = NO;
   ClipboardRecentContent* clipboardRecentContent =
       ClipboardRecentContent::GetInstance();
-  std::set<ClipboardContentType> desired_types;
-  desired_types.insert(ClipboardContentType::URL);
-  desired_types.insert(ClipboardContentType::Text);
-  desired_types.insert(ClipboardContentType::Image);
+  ClipboardContentTypeSet desired_types = ClipboardContentTypeSet::All();
   __weak __typeof(self) weakSelf = self;
   clipboardRecentContent->HasRecentContentFromClipboard(
-      desired_types,
-      base::BindOnce(^(std::set<ClipboardContentType> matched_types) {
+      desired_types, base::BindOnce(^(ClipboardContentTypeSet matched_types) {
         [weakSelf onClipboardContentTypesReceived:matched_types];
       }));
 }

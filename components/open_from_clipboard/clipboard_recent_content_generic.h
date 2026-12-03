@@ -34,7 +34,7 @@ class ClipboardRecentContentGeneric : public ClipboardRecentContent {
 
   // ClipboardRecentContent implementation.
   void GetRecentImageFromClipboard(GetRecentImageCallback callback) override;
-  void HasRecentContentFromClipboard(std::set<ClipboardContentType> types,
+  void HasRecentContentFromClipboard(ClipboardContentTypeSet types,
                                      HasDataCallback callback) override;
   void GetRecentURLFromClipboard(GetRecentURLCallback callback) override;
   void GetRecentTextFromClipboard(GetRecentTextCallback callback) override;

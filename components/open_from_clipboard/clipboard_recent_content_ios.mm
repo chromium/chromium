@@ -95,7 +95,7 @@ ClipboardRecentContentIOS::ClipboardRecentContentIOS(
 }
 
 void ClipboardRecentContentIOS::HasRecentContentFromClipboard(
-    std::set<ClipboardContentType> types,
+    ClipboardContentTypeSet types,
     HasDataCallback callback) {
   __block HasDataCallback callback_for_block = std::move(callback);
   NSMutableSet<ContentType>* ios_types = [NSMutableSet set];
@@ -111,10 +111,9 @@ void ClipboardRecentContentIOS::HasRecentContentFromClipboard(
   [implementation_
       hasContentMatchingTypes:ios_types
             completionHandler:^(NSSet<ContentType>* results) {
-              std::set<ClipboardContentType> matching_types;
+              ClipboardContentTypeSet matching_types;
               for (ContentType type in results) {
-                matching_types.insert(
-                    ClipboardContentTypeFromContentType(type));
+                matching_types.Put(ClipboardContentTypeFromContentType(type));
               }
               task_runner->PostTask(
                   FROM_HERE, base::BindOnce(^{
@@ -128,17 +127,17 @@ void ClipboardRecentContentIOS::HasRecentContentFromClipboard(
 // pasteboardDidChange notification. It may also be nullopt if the app decides
 // it should not return the value of the clipboard, for example if the current
 // clipboard contents are too old.
-std::optional<std::set<ClipboardContentType>>
+std::optional<ClipboardContentTypeSet>
 ClipboardRecentContentIOS::GetCachedClipboardContentTypes() {
   NSSet<ContentType>* current_content_types =
       [implementation_ cachedClipboardContentTypes];
   if (!current_content_types) {
     return std::nullopt;
   }
-  std::set<ClipboardContentType> current_content_types_ios;
+  ClipboardContentTypeSet current_content_types_ios;
 
   for (ContentType type in current_content_types) {
-    current_content_types_ios.insert(ClipboardContentTypeFromContentType(type));
+    current_content_types_ios.Put(ClipboardContentTypeFromContentType(type));
   }
 
   return current_content_types_ios;

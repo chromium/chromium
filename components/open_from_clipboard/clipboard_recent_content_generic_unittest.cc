@@ -34,9 +34,7 @@ class HasDataCallbackWaiter {
  public:
   explicit HasDataCallbackWaiter(ClipboardRecentContentGeneric* recent_content)
       : received_(false) {
-    std::set<ClipboardContentType> desired_types = {
-        ClipboardContentType::URL, ClipboardContentType::Text,
-        ClipboardContentType::Image};
+    ClipboardContentTypeSet desired_types = ClipboardContentTypeSet::All();
 
     recent_content->HasRecentContentFromClipboard(
         desired_types, base::BindOnce(&HasDataCallbackWaiter::OnComplete,
@@ -52,11 +50,11 @@ class HasDataCallbackWaiter {
     run_loop.Run();
   }
 
-  std::set<ClipboardContentType> GetContentType() { return result; }
+  ClipboardContentTypeSet GetContentType() { return result; }
 
  private:
-  void OnComplete(std::set<ClipboardContentType> matched_types) {
-    result = std::move(matched_types);
+  void OnComplete(ClipboardContentTypeSet matched_types) {
+    result = matched_types;
     received_ = true;
     if (quit_closure_)
       std::move(quit_closure_).Run();
@@ -64,7 +62,7 @@ class HasDataCallbackWaiter {
 
   base::OnceClosure quit_closure_;
   bool received_;
-  std::set<ClipboardContentType> result;
+  ClipboardContentTypeSet result;
 
   base::WeakPtrFactory<HasDataCallbackWaiter> weak_ptr_factory_{this};
 };
@@ -361,9 +359,9 @@ TEST_F(ClipboardRecentContentGenericTest, HasRecentContentFromClipboard_URL) {
 
   HasDataCallbackWaiter waiter(&recent_content);
   waiter.WaitForCallbackDone();
-  std::set<ClipboardContentType> types = waiter.GetContentType();
+  ClipboardContentTypeSet types = waiter.GetContentType();
 
-  EXPECT_TRUE(types.find(ClipboardContentType::URL) != types.end());
+  EXPECT_TRUE(types.Has(ClipboardContentType::URL));
 }
 
 TEST_F(ClipboardRecentContentGenericTest, HasRecentContentFromClipboard_Text) {
@@ -375,9 +373,9 @@ TEST_F(ClipboardRecentContentGenericTest, HasRecentContentFromClipboard_Text) {
 
   HasDataCallbackWaiter waiter(&recent_content);
   waiter.WaitForCallbackDone();
-  std::set<ClipboardContentType> types = waiter.GetContentType();
+  ClipboardContentTypeSet types = waiter.GetContentType();
 
-  EXPECT_TRUE(types.find(ClipboardContentType::Text) != types.end());
+  EXPECT_TRUE(types.Has(ClipboardContentType::Text));
 }
 
 TEST_F(ClipboardRecentContentGenericTest, HasRecentContentFromClipboard_Image) {
@@ -389,7 +387,7 @@ TEST_F(ClipboardRecentContentGenericTest, HasRecentContentFromClipboard_Image) {
 
   HasDataCallbackWaiter waiter(&recent_content);
   waiter.WaitForCallbackDone();
-  std::set<ClipboardContentType> types = waiter.GetContentType();
+  ClipboardContentTypeSet types = waiter.GetContentType();
 
-  EXPECT_TRUE(types.find(ClipboardContentType::Image) != types.end());
+  EXPECT_TRUE(types.Has(ClipboardContentType::Image));
 }

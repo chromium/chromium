@@ -173,11 +173,11 @@ class ClipboardRecentContentIOSTest : public ::testing::Test {
   void VerifyClipboardTypeExists(ClipboardContentType type, bool exists) {
     base::RunLoop run_loop;
     __block BOOL type_exists = NO;
-    std::set<ClipboardContentType> types;
-    types.insert(type);
+    ClipboardContentTypeSet types;
+    types.Put(type);
     clipboard_content_->HasRecentContentFromClipboard(
-        types, base::BindOnce(^(std::set<ClipboardContentType> found_types) {
-                 type_exists = found_types.find(type) != found_types.end();
+        types, base::BindOnce(^(ClipboardContentTypeSet found_types) {
+                 type_exists = found_types.Has(type);
                }).Then(run_loop.QuitClosure()));
 
     run_loop.Run();
@@ -200,11 +200,10 @@ class ClipboardRecentContentIOSTest : public ::testing::Test {
   }
 
   bool VerifyCacheClipboardContentTypeExists(ClipboardContentType type) {
-    std::optional<std::set<ClipboardContentType>> cached_content_types =
+    std::optional<ClipboardContentTypeSet> cached_content_types =
         clipboard_content_->GetCachedClipboardContentTypes();
     if (cached_content_types.has_value()) {
-      return cached_content_types.value().find(type) !=
-             cached_content_types.value().end();
+      return cached_content_types.value().Has(type);
     } else {
       return false;
     }

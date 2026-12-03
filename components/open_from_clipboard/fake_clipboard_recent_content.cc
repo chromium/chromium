@@ -48,24 +48,24 @@ void FakeClipboardRecentContent::HasRecentImageFromClipboard(
 }
 
 void FakeClipboardRecentContent::HasRecentContentFromClipboard(
-    std::set<ClipboardContentType> types,
+    ClipboardContentTypeSet types,
     HasDataCallback callback) {
-  std::set<ClipboardContentType> matching_types;
+  ClipboardContentTypeSet matching_types;
   for (ClipboardContentType type : types) {
     switch (type) {
       case ClipboardContentType::URL:
         if (GetRecentURLFromClipboard()) {
-          matching_types.insert(ClipboardContentType::URL);
+          matching_types.Put(ClipboardContentType::URL);
         }
         break;
       case ClipboardContentType::Text:
         if (GetRecentTextFromClipboard()) {
-          matching_types.insert(ClipboardContentType::Text);
+          matching_types.Put(ClipboardContentType::Text);
         }
         break;
       case ClipboardContentType::Image:
         if (HasRecentImageFromClipboard()) {
-          matching_types.insert(ClipboardContentType::Image);
+          matching_types.Put(ClipboardContentType::Image);
         }
         break;
     }
@@ -74,18 +74,18 @@ void FakeClipboardRecentContent::HasRecentContentFromClipboard(
 }
 
 #if BUILDFLAG(IS_IOS)
-std::optional<std::set<ClipboardContentType>>
+std::optional<ClipboardContentTypeSet>
 FakeClipboardRecentContent::GetCachedClipboardContentTypes() {
-  std::set<ClipboardContentType> clipboard_content_types;
+  ClipboardContentTypeSet clipboard_content_types;
 
   if (clipboard_image_content_)
-    clipboard_content_types.insert(ClipboardContentType::Image);
+    clipboard_content_types.Put(ClipboardContentType::Image);
 
   if (clipboard_text_content_)
-    clipboard_content_types.insert(ClipboardContentType::Text);
+    clipboard_content_types.Put(ClipboardContentType::Text);
 
   if (clipboard_url_content_)
-    clipboard_content_types.insert(ClipboardContentType::URL);
+    clipboard_content_types.Put(ClipboardContentType::URL);
 
   return clipboard_content_types;
 }

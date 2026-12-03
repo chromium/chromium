@@ -9,12 +9,11 @@
 #include "base/memory/raw_ptr.h"
 #include "components/omnibox/browser/autocomplete_enums.h"
 #include "components/omnibox/browser/autocomplete_provider.h"
+#include "components/open_from_clipboard/clipboard_recent_content.h"
 #include "ui/gfx/image/image.h"
 
 class AutocompleteProviderClient;
 class AutocompleteProviderListener;
-class ClipboardRecentContent;
-enum class ClipboardContentType;
 
 // Autocomplete provider offering content based on the clipboard's content.
 class ClipboardProvider : public AutocompleteProvider {
@@ -79,7 +78,7 @@ class ClipboardProvider : public AutocompleteProvider {
   // Called when the clipboard data is returned from the asynchronous call.
   void OnReceiveClipboardContent(const AutocompleteInput& input,
                                  base::TimeDelta clipboard_contents_age,
-                                 std::set<ClipboardContentType> matched_types);
+                                 ClipboardContentTypeSet matched_types);
 
   // Checks whether the current template url supports text searches.
   bool TemplateURLSupportsTextSearch();

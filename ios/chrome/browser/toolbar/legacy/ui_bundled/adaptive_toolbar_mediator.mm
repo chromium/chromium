@@ -586,14 +586,14 @@ std::optional<tab_groups::LocalTabGroupID> LocalTabGroupID(
 
 /// Returns the UIMenuElement for the content of the pasteboard. Can return nil.
 - (UIMenuElement*)menuElementForPasteboard {
-  std::optional<std::set<ClipboardContentType>> clipboardContentType =
+  std::optional<ClipboardContentTypeSet> clipboardContentType =
       ClipboardRecentContent::GetInstance()->GetCachedClipboardContentTypes();
 
   if (clipboardContentType.has_value()) {
-    std::set<ClipboardContentType> clipboardContentTypeValues =
+    ClipboardContentTypeSet clipboardContentTypeValues =
         clipboardContentType.value();
 
-    if (clipboardContentTypeValues.contains(ClipboardContentType::Image)) {
+    if (clipboardContentTypeValues.Has(ClipboardContentType::Image)) {
       if (base::FeatureList::IsEnabled(kEnableLensInOmniboxCopiedImage)) {
         if (search_engines::SupportsSearchImageWithLens(
                 self.templateURLService) &&
@@ -605,10 +605,9 @@ std::optional<tab_groups::LocalTabGroupID> LocalTabGroupID(
           return [self.actionFactory actionToSearchCopiedImage];
         }
       }
-    } else if (clipboardContentTypeValues.contains(ClipboardContentType::URL)) {
+    } else if (clipboardContentTypeValues.Has(ClipboardContentType::URL)) {
       return [self.actionFactory actionToSearchCopiedURL];
-    } else if (clipboardContentTypeValues.contains(
-                   ClipboardContentType::Text)) {
+    } else if (clipboardContentTypeValues.Has(ClipboardContentType::Text)) {
       return [self.actionFactory actionToSearchCopiedText];
     }
   }
