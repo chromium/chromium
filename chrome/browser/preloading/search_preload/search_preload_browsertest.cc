@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <limits>
+#include <optional>
 #include <string>
 
 #include "base/functional/bind.h"
@@ -10,9 +11,11 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
 #include "chrome/browser/battery/battery_saver.h"
+#include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
 #include "chrome/browser/preloading/chrome_preloading.h"
 #include "chrome/browser/preloading/prefetch/search_prefetch/field_trial_settings.h"
 #include "chrome/browser/preloading/prefetch/search_prefetch/search_preload_test_response_utils.h"
@@ -34,9 +37,11 @@
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/autocomplete_result.h"
 #include "components/omnibox/browser/omnibox.mojom.h"
+#include "components/page_load_metrics/browser/navigation_initiator.h"
 #include "components/page_load_metrics/browser/page_load_metrics_test_waiter.h"
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/preload_pipeline_info.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_client.h"
@@ -1562,6 +1567,60 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadBrowserTest,
   // Prefetch is not available.
   EXPECT_EQ(1, request_collector().CountByPath(urls.prefetch_on_suggest));
   EXPECT_EQ(1, request_collector().CountByPath(urls.navigation));
+}
+
+// Verifies that `SearchPreloadPipeline::StartPrerender()` attaches
+// `chrome_navigation_initiator::kOmniboxDefaultSearchEngine` to the prerender
+// initial navigation.
+//
+// Scenario:
+//
+// - Observe committed prerender main-frame navigations on `GetWebContents()`.
+// - Trigger prefetch + prerender for "cat" and wait for prerender completion.
+// - Verify `page_load_metrics::GetNavigationInitiator()` returns
+//   `chrome_navigation_initiator::kOmniboxDefaultSearchEngine`.
+IN_PROC_BROWSER_TEST_F(
+    SearchPreloadBrowserTest,
+    PrerenderNavigationAttachesOmniboxDefaultSearchEngineInitiator) {
+  SetUpTemplateURLService();
+  SetUpSearchPreloadService({
+      .no_vary_search_data_cache = R"(key-order, params, except=("q"))",
+  });
+
+  ASSERT_TRUE(content::NavigateToURL(
+      &GetWebContents(), embedded_test_server()->GetURL("/empty.html")));
+
+  std::optional<page_load_metrics::NavigationInitiator> initiator;
+  content::DidFinishNavigationObserver initiator_observer(
+      &GetWebContents(),
+      base::BindLambdaForTesting(
+          [&](content::NavigationHandle* navigation_handle) {
+            if (navigation_handle->IsInPrerenderedMainFrame() &&
+                navigation_handle->HasCommitted()) {
+              initiator =
+                  page_load_metrics::GetNavigationInitiator(*navigation_handle);
+            }
+          }));
+  SearchUrls cat_urls = GetSearchUrls("cat");
+
+  {
+    content::test::TestPrefetchWatcher watcher;
+    content::test::PrerenderHostRegistryObserver registry_observer(
+        GetWebContents());
+
+    ChangeAutocompleteResult("ca", "cat", PrefetchHint::kEnabled,
+                             PrerenderHint::kEnabled);
+
+    watcher.WaitUntilPrefetchResponseCompleted(std::nullopt,
+                                               cat_urls.prefetch_on_suggest);
+    registry_observer.WaitForTrigger(cat_urls.prerender);
+    prerender_helper().WaitForPrerenderLoadCompletion(GetWebContents(),
+                                                      cat_urls.prerender);
+  }
+
+  ASSERT_TRUE(initiator.has_value());
+  EXPECT_EQ(*initiator,
+            chrome_navigation_initiator::kOmniboxDefaultSearchEngine);
 }
 
 class SearchPreloadBrowserTest_ErrorBackoffDuration

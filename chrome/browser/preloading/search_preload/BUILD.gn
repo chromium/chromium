@@ -24,6 +24,7 @@ source_set("search_preload") {
 
   deps = [
     "//base",
+    "//chrome/browser/page_load_metrics",
     "//chrome/browser/preloading",
     "//chrome/browser/preloading/prefetch/search_prefetch",
     "//chrome/browser/preloading/prerender",
@@ -32,6 +33,7 @@ source_set("search_preload") {
     "//chrome/browser/search_engines",
     "//components/omnibox/browser",
     "//components/omnibox/browser:mojo_bindings",
+    "//components/page_load_metrics/browser",
     "//components/pref_registry",
     "//components/search_engines",
   ]
@@ -63,6 +65,7 @@ source_set("browser_tests") {
     "//base/test:test_support",
     "//chrome/browser/autocomplete",
     "//chrome/browser/battery",
+    "//chrome/browser/page_load_metrics",
     "//chrome/browser/preloading",
     "//chrome/browser/preloading:test_support",
     "//chrome/browser/preloading/prefetch:test_support",
@@ -74,7 +77,9 @@ source_set("browser_tests") {
     "//chrome/test/base:browser_test_waiters",
     "//chrome/test/base:chrome_test_utils",
     "//chrome/test/base:testing_profile",
+    "//components/page_load_metrics/browser",
     "//components/page_load_metrics/browser:test_support",
+    "//content/public/browser",
   ]
 
   data = [ "//chrome/test/data/empty.html" ]

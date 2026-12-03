@@ -4,11 +4,13 @@
 
 #include "chrome/browser/preloading/search_preload/search_preload_pipeline.h"
 
+#include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
 #include "chrome/browser/preloading/chrome_preloading.h"
 #include "chrome/browser/preloading/prefetch/search_prefetch/search_prefetch_service.h"
 #include "chrome/browser/preloading/prerender/prerender_utils.h"
 #include "chrome/browser/preloading/search_preload/search_preload_features.h"
 #include "chrome/browser/preloading/search_preload/search_preload_service.h"
+#include "components/page_load_metrics/browser/navigation_initiator.h"
 #include "content/public/browser/prefetch_priority.h"
 #include "content/public/browser/preloading_data.h"
 #include "content/public/browser/preloading_trigger_type.h"
@@ -185,7 +187,9 @@ SearchPreloadSignalResult SearchPreloadPipeline::StartPrerender(
       /*should_prepare_paint_tree=*/true,
       content::PreloadingHoldbackStatus::kUnspecified, pipeline_info_, attempt,
       std::move(url_match_predicate),
-      /*prerender_navigation_handle_callback=*/{},
+      /*prerender_navigation_handle_callback=*/
+      page_load_metrics::NavigationInitiatorHolder::AttacherCallback(
+          chrome_navigation_initiator::kOmniboxDefaultSearchEngine),
       /*allow_reuse=*/false,
       /*navigation_ui_data=*/nullptr);
   return SearchPreloadSignalResult::kPrerenderTriggered;
