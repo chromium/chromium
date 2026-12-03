@@ -1019,6 +1019,39 @@ IN_PROC_BROWSER_TEST_F(
 
 IN_PROC_BROWSER_TEST_F(
     ReadAnythingEntryPointControllerTabCloseBrowserTest,
+    CheckIfShouldSuggestReadingMode_OptimizationGuideUnknownIsNotCandidate) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  GURL url = embedded_test_server()->GetURL("/long_text_page.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  EXPECT_CALL(
+      mock_optimization_guide_keyed_service(),
+      CanApplyOptimization(
+          url, optimization_guide::proto::READER_MODE_ELIGIBLE,
+          testing::An<optimization_guide::OptimizationGuideDecisionCallback>()))
+      .WillOnce(
+          [](const GURL&, optimization_guide::proto::OptimizationType,
+             optimization_guide::OptimizationGuideDecisionCallback callback) {
+            std::move(callback).Run(
+                optimization_guide::OptimizationGuideDecision::kUnknown,
+                optimization_guide::OptimizationMetadata());
+          });
+
+  base::test::TestFuture<bool> future;
+  base::HistogramTester histogram_tester;
+  ReadAnythingEntryPointController::CheckIfShouldSuggestReadingMode(
+      browser(), future.GetCallback());
+
+  EXPECT_TRUE(future.Wait());
+  EXPECT_FALSE(future.Get());
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.ReadAnything.OmniboxChipDecision",
+      ReadAnythingOmniboxChipDecision::kHideOptimizationGuideUnknown, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingEntryPointControllerTabCloseBrowserTest,
     CheckIfShouldSuggestReadingMode_LocalFileHtmlIsNotCandidate) {
   GURL url = chrome_test_utils::GetTestUrl(
       base::FilePath(),

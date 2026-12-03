@@ -329,15 +329,19 @@ void OnOptimizationGuideDecision(
 
   switch (decision) {
     case optimization_guide::OptimizationGuideDecision::kFalse:
-      // Optimization guide decided no, so immediately callback with a negative
-      // result, bypassing the Readability check.
       std::move(result_callback).Run(false);
       LogDecision(ReadAnythingOmniboxChipDecision::kHideOptimizationGuide);
       break;
-    case optimization_guide::OptimizationGuideDecision::kTrue:
     case optimization_guide::OptimizationGuideDecision::kUnknown:
-      // If the optimization guide decided yes, or if it doesn't have enough
-      // info yet, defer the decision to Readability.
+      // Hide without running Readability unless Optimization Guide explicitly
+      // says the page is eligible. `kUnknown` mostly happens when a host hint
+      // is on disk rather than in memory, which never allows
+      // `READER_MODE_ELIGIBLE`.
+      std::move(result_callback).Run(false);
+      LogDecision(
+          ReadAnythingOmniboxChipDecision::kHideOptimizationGuideUnknown);
+      break;
+    case optimization_guide::OptimizationGuideDecision::kTrue:
       RunReadabilityHeuristic(contents, std::move(result_callback));
       break;
   }

@@ -2393,6 +2393,7 @@ Unknown properties are collapsed to zero. -->
   <int value="7" label="Not shown on a short PDF"/>
   <int value="8"
       label="Not shown on a PDF with too many non-alphabetic characters"/>
+  <int value="9" label="Not shown because optimization guide was unknown"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/ui/read_anything/read_anything_enums.h:ReadAnythingOmniboxChipDecision) -->

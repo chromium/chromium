@@ -38,9 +38,10 @@ enum class ReadAnythingOmniboxChipDecision {
   kHideReadability = 6,
   kHideShortPdf = 7,
   kHideLowAlphabeticPdf = 8,
-  kMaxValue = kHideLowAlphabeticPdf,
+  kHideOptimizationGuideUnknown = 9,
+  kMaxValue = kHideOptimizationGuideUnknown,
 };
-// LINT.ThenChange(//tools/metrics/histograms/enums.xml:ReadAnythingOmniboxChipDecision)
+// LINT.ThenChange(//tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingOmniboxChipDecision)
 
 namespace read_anything {
 
