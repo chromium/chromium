@@ -15,7 +15,8 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/threading/thread_checker.h"
+#include "base/sequence_checker.h"
+#include "base/thread_annotations.h"
 #include "base/time/time.h"
 #include "remoting/protocol/desktop_capturer.h"
 #include "remoting/protocol/frame_stats.h"
@@ -65,10 +66,16 @@ class CaptureMetricsState
   // across windows, callers must ensure the capture sequence is idle (no
   // in-flight `RecordCapturedFrame()` calls) before calling `BeginRecording()`.
   void BeginRecording();
+  // Stops recording new frames. Callers should stop or flush the capture
+  // sequence before reading final counters via the getters below to avoid
+  // racing with an in-flight `RecordCapturedFrame()` or observing a torn
+  // snapshot across counters.
   void StopRecording();
   bool IsRecording() const;
   void RecordCapturedFrame(const webrtc::DesktopFrame& frame);
 
+  // Relaxed counter getters; call after stopping/flushing the capture sequence
+  // to obtain a consistent final snapshot.
   size_t captured_count() const {
     return captured_count_.load(std::memory_order_relaxed);
   }
@@ -91,6 +98,8 @@ class CaptureMetricsState
 
 // Wraps any `DesktopCapturer` to count captured frames and updated-region area
 // during the active recording window without altering production scheduling.
+// May be constructed on any sequence; all subsequent method calls, `inner_`
+// callbacks, and destruction must run on a single capture sequence.
 class MetricsRecordingDesktopCapturer
     : public DesktopCapturer,
       public webrtc::DesktopCapturer::Callback {
@@ -121,11 +130,11 @@ class MetricsRecordingDesktopCapturer
                        std::unique_ptr<webrtc::DesktopFrame> frame) override;
 
   scoped_refptr<CaptureMetricsState> metrics_;
-  raw_ptr<Callback> callback_ = nullptr;
-  THREAD_CHECKER(thread_checker_);
-  // Declared last so `inner_` is destroyed before `metrics_` and `callback_`,
-  // which its callbacks dereference.
-  std::unique_ptr<DesktopCapturer> inner_;
+  SEQUENCE_CHECKER(sequence_checker_);
+  raw_ptr<Callback> callback_ GUARDED_BY_CONTEXT(sequence_checker_) = nullptr;
+  // Declared last so `inner_` is destroyed before the other members while it
+  // still holds `this` as its `Callback*`.
+  std::unique_ptr<DesktopCapturer> inner_ GUARDED_BY_CONTEXT(sequence_checker_);
 };
 
 }  // namespace remoting::test

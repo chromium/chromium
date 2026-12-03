@@ -20,6 +20,7 @@
 #include "third_party/webrtc/modules/desktop_capture/desktop_capturer.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_frame.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_geometry.h"
+#include "third_party/webrtc/modules/desktop_capture/desktop_region.h"
 #include "third_party/webrtc/modules/desktop_capture/shared_memory.h"
 
 namespace remoting::test {
@@ -37,7 +38,10 @@ class DummySharedMemoryFactory : public webrtc::SharedMemoryFactory {
 class StubDesktopCapturer : public DesktopCapturer {
  public:
   StubDesktopCapturer(webrtc::DesktopSize size, webrtc::DesktopRect dirty_rect)
-      : size_(size), dirty_rect_(dirty_rect) {}
+      : size_(size), dirty_region_(dirty_rect) {}
+  StubDesktopCapturer(webrtc::DesktopSize size,
+                      const webrtc::DesktopRegion& dirty_region)
+      : size_(size), dirty_region_(dirty_region) {}
   ~StubDesktopCapturer() override = default;
 
   void Start(Callback* callback) override { callback_ = callback; }
@@ -55,7 +59,7 @@ class StubDesktopCapturer : public DesktopCapturer {
     if (!next_frame_null_) {
       frame = std::make_unique<webrtc::BasicDesktopFrame>(size_,
                                                           webrtc::FOURCC_ARGB);
-      frame->mutable_updated_region()->SetRect(dirty_rect_);
+      *frame->mutable_updated_region() = dirty_region_;
     }
     callback_->OnCaptureResult(next_result_, std::move(frame));
   }
@@ -90,7 +94,7 @@ class StubDesktopCapturer : public DesktopCapturer {
 
  private:
   webrtc::DesktopSize size_;
-  webrtc::DesktopRect dirty_rect_;
+  webrtc::DesktopRegion dirty_region_;
   raw_ptr<Callback> callback_ = nullptr;
   webrtc::DesktopCapturer::Result next_result_ =
       webrtc::DesktopCapturer::Result::SUCCESS;
@@ -245,12 +249,11 @@ TEST(VideoPipelineFrameSampleTest, HandlesUnknownNegativeAndOutOfOrderValues) {
 
 TEST(MetricsRecordingDesktopCapturerTest, RecordsOnlyWhileActiveAndResets) {
   auto metrics = base::MakeRefCounted<CaptureMetricsState>();
+  CountingCapturerCallback callback;
   auto inner = std::make_unique<StubDesktopCapturer>(
       webrtc::DesktopSize(100, 80),
       webrtc::DesktopRect::MakeXYWH(10, 10, 40, 30));
   MetricsRecordingDesktopCapturer capturer(std::move(inner), metrics);
-
-  CountingCapturerCallback callback;
   capturer.Start(&callback);
 
   // Warm-up frame before `BeginRecording()` is forwarded to `callback` without
@@ -283,12 +286,11 @@ TEST(MetricsRecordingDesktopCapturerTest, RecordsOnlyWhileActiveAndResets) {
 TEST(MetricsRecordingDesktopCapturerTest,
      ForwardsWithoutCountingOnErrorOrNullFrame) {
   auto metrics = base::MakeRefCounted<CaptureMetricsState>();
+  CountingCapturerCallback callback;
   auto inner = std::make_unique<StubDesktopCapturer>(
       webrtc::DesktopSize(64, 64), webrtc::DesktopRect::MakeXYWH(0, 0, 16, 16));
   StubDesktopCapturer* raw_inner = inner.get();
   MetricsRecordingDesktopCapturer capturer(std::move(inner), metrics);
-
-  CountingCapturerCallback callback;
   capturer.Start(&callback);
   metrics->BeginRecording();
 
@@ -318,12 +320,11 @@ TEST(MetricsRecordingDesktopCapturerTest,
 
 TEST(MetricsRecordingDesktopCapturerTest, ForwardsControlCallsAndCaptureStart) {
   auto metrics = base::MakeRefCounted<CaptureMetricsState>();
+  CountingCapturerCallback callback;
   auto inner = std::make_unique<StubDesktopCapturer>(
       webrtc::DesktopSize(32, 32), webrtc::DesktopRect::MakeXYWH(0, 0, 8, 8));
   StubDesktopCapturer* raw_inner = inner.get();
   MetricsRecordingDesktopCapturer capturer(std::move(inner), metrics);
-
-  CountingCapturerCallback callback;
   capturer.Start(&callback);
 
   auto factory = std::make_unique<DummySharedMemoryFactory>();
@@ -348,6 +349,24 @@ TEST(MetricsRecordingDesktopCapturerTest, ForwardsControlCallsAndCaptureStart) {
 
   capturer.CaptureFrame();
   EXPECT_EQ(callback.capture_start_count(), 1);
+}
+
+TEST(MetricsRecordingDesktopCapturerTest, AccumulatesMultiRectUpdatedRegion) {
+  auto metrics = base::MakeRefCounted<CaptureMetricsState>();
+  CountingCapturerCallback callback;
+  webrtc::DesktopRegion region;
+  region.AddRect(webrtc::DesktopRect::MakeXYWH(0, 0, 20, 10));
+  region.AddRect(webrtc::DesktopRect::MakeXYWH(50, 40, 30, 20));
+  auto inner = std::make_unique<StubDesktopCapturer>(
+      webrtc::DesktopSize(100, 80), region);
+  MetricsRecordingDesktopCapturer capturer(std::move(inner), metrics);
+  capturer.Start(&callback);
+
+  metrics->BeginRecording();
+  capturer.CaptureFrame();
+  EXPECT_EQ(metrics->captured_count(), 1u);
+  EXPECT_EQ(metrics->total_pixels(), 8000);
+  EXPECT_EQ(metrics->updated_pixels(), 800);
 }
 
 }  // namespace remoting::test

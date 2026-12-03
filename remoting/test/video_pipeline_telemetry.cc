@@ -27,7 +27,7 @@ double ComputePercentileFromSorted(base::span<const double> sorted_values,
   size_t lower = static_cast<size_t>(std::floor(index));
   size_t upper = static_cast<size_t>(std::ceil(index));
   double weight = index - lower;
-  return sorted_values[lower] * (1.0 - weight) + sorted_values[upper] * weight;
+  return std::lerp(sorted_values[lower], sorted_values[upper], weight);
 }
 
 int64_t ComputeUpdatedRegionPixels(const webrtc::DesktopRegion& region) {
@@ -107,7 +107,7 @@ void CaptureMetricsState::BeginRecording() {
 }
 
 void CaptureMetricsState::StopRecording() {
-  recording_active_.store(false, std::memory_order_release);
+  recording_active_.store(false, std::memory_order_relaxed);
 }
 
 bool CaptureMetricsState::IsRecording() const {
@@ -127,15 +127,17 @@ MetricsRecordingDesktopCapturer::MetricsRecordingDesktopCapturer(
     std::unique_ptr<DesktopCapturer> inner,
     scoped_refptr<CaptureMetricsState> metrics)
     : metrics_(std::move(metrics)), inner_(std::move(inner)) {
-  DETACH_FROM_THREAD(thread_checker_);
+  CHECK(metrics_);
+  CHECK(inner_);
+  DETACH_FROM_SEQUENCE(sequence_checker_);
 }
 
 MetricsRecordingDesktopCapturer::~MetricsRecordingDesktopCapturer() {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 }
 
 void MetricsRecordingDesktopCapturer::Start(Callback* callback) {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(callback);
   callback_ = callback;
   inner_->Start(this);
@@ -143,46 +145,46 @@ void MetricsRecordingDesktopCapturer::Start(Callback* callback) {
 
 void MetricsRecordingDesktopCapturer::SetSharedMemoryFactory(
     std::unique_ptr<webrtc::SharedMemoryFactory> factory) {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   inner_->SetSharedMemoryFactory(std::move(factory));
 }
 
 void MetricsRecordingDesktopCapturer::SelectSource(SourceId id) {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   inner_->SelectSource(id);
 }
 
 void MetricsRecordingDesktopCapturer::CaptureFrame() {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   inner_->CaptureFrame();
 }
 
 void MetricsRecordingDesktopCapturer::SetMaxFrameRate(uint32_t max_frame_rate) {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   inner_->SetMaxFrameRate(max_frame_rate);
 }
 
 void MetricsRecordingDesktopCapturer::Pause(bool pause) {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   inner_->Pause(pause);
 }
 
 void MetricsRecordingDesktopCapturer::BoostCaptureRate(
     base::TimeDelta capture_interval,
     base::TimeDelta duration) {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   inner_->BoostCaptureRate(capture_interval, duration);
 }
 
 void MetricsRecordingDesktopCapturer::OnFrameCaptureStart() {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   callback_->OnFrameCaptureStart();
 }
 
 void MetricsRecordingDesktopCapturer::OnCaptureResult(
     webrtc::DesktopCapturer::Result result,
     std::unique_ptr<webrtc::DesktopFrame> frame) {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (result == webrtc::DesktopCapturer::Result::SUCCESS && frame &&
       metrics_->IsRecording()) {
     metrics_->RecordCapturedFrame(*frame);
