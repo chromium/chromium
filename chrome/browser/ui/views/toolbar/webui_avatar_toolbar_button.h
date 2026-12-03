@@ -66,6 +66,7 @@ class WebUIAvatarToolbarButton : public AvatarToolbarButtonInterface {
           explicit_action,
       bool should_announce) override;
   bool HasExplicitButtonState() const override;
+  bool HasActivePromo() const override;
   bool IsReadyForIPH() const override;
 
   void ClearActiveStateForTesting() override;

@@ -24,6 +24,7 @@
 namespace {
 
 constexpr base::TimeDelta kForcedSigninToastDelay = base::Seconds(5);
+std::optional<base::TimeDelta> g_toast_trigger_delay_for_testing;
 
 constexpr char kForceMigratedHistogram[] = "Signin.DiceMigration.ForceMigrated";
 constexpr char kForcedMigrationAccountManagedHistogram[] =
@@ -93,8 +94,26 @@ void DiceMigrationService::RegisterProfilePrefs(
   registry->RegisterBooleanPref(kDiceMigrationMigrated, false);
 }
 
+void DiceMigrationService::Shutdown() {
+  toast_trigger_timer_.Stop();
+  waiting_for_browser_to_show_toast_ = false;
+  weak_ptr_factory_.InvalidateWeakPtrs();
+}
+
+bool DiceMigrationService::IsToastPending() const {
+  return toast_trigger_timer_.IsRunning() || waiting_for_browser_to_show_toast_;
+}
+
 base::OneShotTimer& DiceMigrationService::GetToastTriggerTimerForTesting() {
   return toast_trigger_timer_;
+}
+
+// static
+base::AutoReset<std::optional<base::TimeDelta>>
+DiceMigrationService::SetToastTriggerDelayForTesting(base::TimeDelta delay) {
+  CHECK_IS_TEST();
+  return base::AutoReset<std::optional<base::TimeDelta>>(
+      &g_toast_trigger_delay_for_testing, delay);
 }
 
 bool DiceMigrationService::ForceMigrateUserIfEligible() {
@@ -124,26 +143,36 @@ bool DiceMigrationService::ForceMigrateUserIfEligible() {
   CHECK(MaybeMigrateUser(profile_));
 
   // Trigger the timer to show the toast.
-  auto show_toast = [](Profile* profile) {
-    BrowserWindowInterface* browser =
-        ProfileBrowserCollection::GetForProfile(profile)
-            ->GetLastActiveBrowser();
-    base::UmaHistogramBoolean(
-        kForcedSigninBrowserInstanceAvailableAfterTimerHistogram, browser);
-    if (browser) {
-      CHECK(MaybeShowToast(browser));
-    } else {
-      // The profile is under creation and hence no browser instance is tied to
-      // it yet. Wait for the browser to be created before trying to show the
-      // toast.
-      // This object deletes itself when done.
-      new profiles::BrowserAddedForProfileObserver(
-          profile,
-          base::BindOnce([](BrowserWindowInterface* b) { MaybeShowToast(b); }));
-    }
-  };
   CHECK(!toast_trigger_timer_.IsRunning());
-  toast_trigger_timer_.Start(FROM_HERE, kForcedSigninToastDelay,
-                             base::BindOnce(std::move(show_toast), profile_));
+  toast_trigger_timer_.Start(
+      FROM_HERE,
+      g_toast_trigger_delay_for_testing.value_or(kForcedSigninToastDelay),
+      base::BindOnce(&DiceMigrationService::OnToastTriggerTimerFired,
+                     base::Unretained(this)));
   return true;
+}
+
+void DiceMigrationService::OnToastTriggerTimerFired() {
+  BrowserWindowInterface* browser =
+      ProfileBrowserCollection::GetForProfile(profile_)->GetLastActiveBrowser();
+  base::UmaHistogramBoolean(
+      kForcedSigninBrowserInstanceAvailableAfterTimerHistogram, browser);
+  if (browser) {
+    CHECK(MaybeShowToast(browser));
+  } else {
+    // The profile is under creation and hence no browser instance is tied to
+    // it yet. Wait for the browser to be created before trying to show the
+    // toast.
+    // This object deletes itself when done.
+    waiting_for_browser_to_show_toast_ = true;
+    new profiles::BrowserAddedForProfileObserver(
+        profile_, base::BindOnce(&DiceMigrationService::OnBrowserAddedForToast,
+                                 weak_ptr_factory_.GetWeakPtr()));
+  }
+}
+
+void DiceMigrationService::OnBrowserAddedForToast(
+    BrowserWindowInterface* browser) {
+  waiting_for_browser_to_show_toast_ = false;
+  MaybeShowToast(browser);
 }

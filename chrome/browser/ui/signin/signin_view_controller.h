@@ -257,7 +257,16 @@ class SigninViewController {
 #endif
 
   // Returns true if the modal dialog is shown.
-  bool ShowsModalDialog();
+  bool ShowsModalDialog() const;
+
+  // Returns true if a bubble-based signin flow (e.g., interception bubble,
+  // Chrome Signin bubble, cross-device QR bubble, or Smart Account Switching
+  // bubble) is currently shown or pending display.
+  bool ShowsOrHasPendingBubble() const;
+
+  // Returns true if any signin modal dialog or bubble is currently shown or
+  // pending display.
+  bool HasActiveOrPendingSigninUi() const;
 
   // Closes the tab-modal signin flow previously shown using this
   // SigninViewController, if one exists. Does nothing otherwise.

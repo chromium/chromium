@@ -110,6 +110,14 @@ void EnableHistorySyncFromMultiAccountPromo(
 content::WebContents* GetSignInTabWithAccessPoint(
     BrowserWindowInterface* browser_window_interface,
     signin_metrics::AccessPoint access_point);
+
+// Returns true if `browser_window` or any other open browser window of its
+// profile is showing (or has pending) signin or avatar-button UI, including
+// signin bubbles or modal dialogs, cross-device promo bubbles, pending or
+// active Dice migration toasts, explicit or promo avatar button states,
+// anchored dialogs, profile menu, toasts, and active feature promos.
+// `browser_window` may be null, in which case this returns false.
+bool IsShowingSigninAvatarUi(BrowserWindowInterface* browser_window);
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 // Returns the short user identity to display for |profile|. It is based on the

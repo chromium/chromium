@@ -60,6 +60,7 @@ class AvatarToolbarButton : public ToolbarButton,
           explicit_action,
       bool should_announce) override;
   bool HasExplicitButtonState() const override;
+  bool HasActivePromo() const override;
   bool IsReadyForIPH() const override;
   void AddObserver(Observer* observer) override;
   void RemoveObserver(Observer* observer) override;

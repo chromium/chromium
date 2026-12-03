@@ -274,6 +274,9 @@ class AvatarToolbarButtonStateManager
   // Returns whether the explicit state is set.
   bool HasExplicitButtonState() const;
 
+  // Returns whether a promo state (`ButtonState::kPromo`) is currently active.
+  bool HasActivePromo() const;
+
   // Returns the layout insets for the button based on the active state.
   gfx::Insets GetLayoutInsets(int total_size,
                               int avatar_size,

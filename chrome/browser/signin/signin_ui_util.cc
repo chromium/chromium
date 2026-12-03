@@ -73,8 +73,18 @@
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "chrome/browser/signin/cross_device_signin_promo_manager.h"
 #include "chrome/browser/signin/dice_tab_helper.h"
 #include "chrome/browser/signin/signin_ui_delegate_impl_dice.h"
+#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
+#include "chrome/browser/ui/signin/dice_migration_service.h"
+#include "chrome/browser/ui/signin/dice_migration_service_factory.h"
+#include "chrome/browser/ui/signin/signin_view_controller.h"
+#include "chrome/browser/ui/toasts/toast_controller.h"
+#include "chrome/browser/ui/user_education/browser_user_education_interface.h"
+#include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
+#include "chrome/browser/ui/views/profiles/profile_menu_coordinator.h"
+#include "chrome/browser/ui/views/toolbar/avatar_toolbar_button_interface.h"
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 namespace signin_ui_util {
@@ -577,5 +587,101 @@ void SignInAndEnableHistorySync(BrowserWindowInterface* browser,
   NOTREACHED();
 #endif
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+namespace {
+
+bool IsShowingSigninAvatarUiInBrowser(BrowserWindowInterface* browser) {
+  if (!browser || browser->IsDeleteScheduled()) {
+    return false;
+  }
+
+  if (SigninViewController* signin_view_controller =
+          SigninViewController::From(browser);
+      signin_view_controller &&
+      signin_view_controller->HasActiveOrPendingSigninUi()) {
+    return true;
+  }
+
+  if (ToastController* toast_controller = ToastController::From(browser);
+      toast_controller && toast_controller->IsShowingToast()) {
+    return true;
+  }
+
+  if (BrowserUserEducationInterface* user_education =
+          BrowserUserEducationInterface::From(browser);
+      user_education && user_education->IsAnyFeaturePromoActive()) {
+    return true;
+  }
+
+  if (ProfileMenuCoordinator* profile_menu_coordinator =
+          ProfileMenuCoordinator::From(browser);
+      profile_menu_coordinator && profile_menu_coordinator->IsShowing()) {
+    return true;
+  }
+
+  if (ToolbarButtonProvider* toolbar_button_provider =
+          ToolbarButtonProvider::From(browser)) {
+    if (AvatarToolbarButtonInterface* avatar_button =
+            toolbar_button_provider->GetAvatarToolbarButtonInterface()) {
+      if (avatar_button->HasExplicitButtonState() ||
+          avatar_button->HasActivePromo() ||
+          avatar_button->GetDialogDelegate() != nullptr) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+}  // namespace
+
+bool IsShowingSigninAvatarUi(BrowserWindowInterface* browser_window) {
+  if (!browser_window) {
+    return false;
+  }
+
+  if (IsShowingSigninAvatarUiInBrowser(browser_window)) {
+    return true;
+  }
+
+  Profile* profile = browser_window->GetProfile();
+  if (!profile) {
+    return false;
+  }
+
+  if (DiceMigrationService* dice_migration_service =
+          DiceMigrationServiceFactory::GetForProfileIfExists(profile);
+      dice_migration_service && dice_migration_service->IsToastPending()) {
+    return true;
+  }
+
+  if (IsCrossDeviceSigninPromoBubbleOpen(profile)) {
+    return true;
+  }
+
+  if (ProfileBrowserCollection* browser_collection =
+          ProfileBrowserCollection::GetForProfile(profile)) {
+    bool is_showing_ui = false;
+    browser_collection->ForEach(
+        [browser_window, &is_showing_ui](BrowserWindowInterface* browser) {
+          if (browser == browser_window) {
+            return true;
+          }
+          if (IsShowingSigninAvatarUiInBrowser(browser)) {
+            is_showing_ui = true;
+            return false;
+          }
+          return true;
+        });
+    if (is_showing_ui) {
+      return true;
+    }
+  }
+
+  return false;
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 }  // namespace signin_ui_util

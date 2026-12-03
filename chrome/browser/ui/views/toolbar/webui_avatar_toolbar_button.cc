@@ -238,6 +238,10 @@ bool WebUIAvatarToolbarButton::HasExplicitButtonState() const {
   return state_manager_ && state_manager_->HasExplicitButtonState();
 }
 
+bool WebUIAvatarToolbarButton::HasActivePromo() const {
+  return state_manager_ && state_manager_->HasActivePromo();
+}
+
 bool WebUIAvatarToolbarButton::IsReadyForIPH() const {
   return state_manager_ && delegate_->GetView()->GetWidget();
 }

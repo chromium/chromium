@@ -1124,8 +1124,35 @@ void SigninViewController::ShowModalSigninErrorDialog(
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
-bool SigninViewController::ShowsModalDialog() {
+bool SigninViewController::ShowsModalDialog() const {
   return dialog_ != nullptr;
+}
+
+bool SigninViewController::ShowsOrHasPendingBubble() const {
+  if (bubble_widget_) {
+    return true;
+  }
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  if (pending_qr_bubble_anchor_ || is_showing_qr_bubble_ ||
+      !pending_qr_bubble_closing_callback_.is_null() ||
+      !pending_account_switching_bubble_callback_.is_null() ||
+      pending_intercept_bubble_ || intercept_bubble_) {
+    return true;
+  }
+#endif
+  return false;
+}
+
+bool SigninViewController::HasActiveOrPendingSigninUi() const {
+  if (ShowsModalDialog() || ShowsOrHasPendingBubble()) {
+    return true;
+  }
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  if (new_tab_web_contents_observer_) {
+    return true;
+  }
+#endif
+  return false;
 }
 
 void SigninViewController::CloseModalSignin() {

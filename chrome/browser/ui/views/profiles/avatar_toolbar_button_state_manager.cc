@@ -2266,6 +2266,15 @@ bool AvatarToolbarButtonStateManager::HasExplicitButtonState() const {
   return current_active_state_pair_->first == ButtonState::kExplicitTextShowing;
 }
 
+bool AvatarToolbarButtonStateManager::HasActivePromo() const {
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  auto it = states_.find(ButtonState::kPromo);
+  return it != states_.end() && it->second->IsActive();
+#else
+  return false;
+#endif
+}
+
 gfx::Insets AvatarToolbarButtonStateManager::GetLayoutInsets(
     int total_size,
     int avatar_size,

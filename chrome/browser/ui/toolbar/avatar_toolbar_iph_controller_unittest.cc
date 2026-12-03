@@ -97,6 +97,7 @@ class MockAvatarToolbarButton : public AvatarToolbarButtonInterface {
                bool),
               (override));
   MOCK_METHOD(bool, HasExplicitButtonState, (), (const, override));
+  MOCK_METHOD(bool, HasActivePromo, (), (const, override));
   MOCK_METHOD(bool, IsReadyForIPH, (), (const, override));
   MOCK_METHOD(void, AddObserver, (Observer*), (override));
   MOCK_METHOD(void, RemoveObserver, (Observer*), (override));

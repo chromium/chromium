@@ -413,6 +413,10 @@ bool AvatarToolbarButton::HasExplicitButtonState() const {
   return state_manager_.HasExplicitButtonState();
 }
 
+bool AvatarToolbarButton::HasActivePromo() const {
+  return state_manager_.HasActivePromo();
+}
+
 bool AvatarToolbarButton::IsReadyForIPH() const {
   return true;
 }

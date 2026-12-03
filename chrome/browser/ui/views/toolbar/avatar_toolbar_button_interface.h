@@ -87,6 +87,10 @@ class AvatarToolbarButtonInterface {
   // Returns whether the button currently has an explicit state set.
   virtual bool HasExplicitButtonState() const = 0;
 
+  // Returns whether the button currently has an active promo state (e.g.,
+  // History Sync or Signin pill expansion promo).
+  virtual bool HasActivePromo() const = 0;
+
   // Returns whether the control is ready for an avatar IPH request. WebUI
   // controls must be attached to a widget before accepting these requests.
   virtual bool IsReadyForIPH() const = 0;

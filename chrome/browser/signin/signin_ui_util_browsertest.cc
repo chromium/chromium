@@ -4,23 +4,32 @@
 
 #include "chrome/browser/signin/signin_ui_util.h"
 
+#include <optional>
+
+#include "base/auto_reset.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/enterprise/util/managed_browser_utils.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_init_params.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/signin/account_switching_manager.h"
+#include "chrome/browser/signin/cross_device_signin_promo_manager.h"
 #include "chrome/browser/signin/dice_tab_helper.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
@@ -32,21 +41,33 @@
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
+#include "chrome/browser/ui/signin/dice_migration_service.h"
+#include "chrome/browser/ui/signin/dice_migration_service_factory.h"
 #include "chrome/browser/ui/signin/promos/signin_promo_tab_helper.h"
+#include "chrome/browser/ui/signin/signin_view_controller.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/toasts/api/toast_id.h"
+#include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
+#include "chrome/browser/ui/views/profiles/profile_menu_coordinator.h"
+#include "chrome/browser/ui/views/toolbar/avatar_toolbar_button_interface.h"
+#include "chrome/browser/ui/webui/signin/signin_url_utils.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/account_id/account_id.h"
 #include "components/google/core/common/google_util.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_metrics.h"
+#include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_info.h"
+#include "components/signin/public/identity_manager/account_managed_status_finder.h"
 #include "components/signin/public/identity_manager/accounts_mutator.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
@@ -56,6 +77,7 @@
 #include "components/sync/test/test_sync_service.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_base.h"
+#include "content/public/test/browser_test_utils.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/gaia_urls.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -904,5 +926,257 @@ IN_PROC_BROWSER_TEST_F(
             1);
 }
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
+namespace {
+
+class SigninUiUtilSigninAvatarUiBrowserTest : public InProcessBrowserTest {
+ public:
+  SigninUiUtilSigninAvatarUiBrowserTest() {
+    feature_list_.InitWithFeatures(
+        {switches::kCrossDeviceSigninFromDesktop,
+         switches::kEnableAccountPreviewData,
+         switches::kEnableAccountPreviewSwitchingAccount,
+         switches::kSigninWindows10DepreciationStateBypassForTesting},
+        {});
+  }
+  ~SigninUiUtilSigninAvatarUiBrowserTest() override = default;
+
+  void SetUpBrowserContextKeyedServices(
+      content::BrowserContext* context) override {
+    InProcessBrowserTest::SetUpBrowserContextKeyedServices(context);
+    SyncServiceFactory::GetInstance()->SetTestingFactory(
+        context,
+        base::BindRepeating(
+            [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+              return std::make_unique<syncer::TestSyncService>();
+            }));
+  }
+
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    disclaimer_service_resetter_ =
+        enterprise_util::DisableAutomaticManagementDisclaimerUntilReset(
+            browser()->GetProfile());
+    signin::WaitForRefreshTokensLoaded(GetIdentityManager());
+  }
+
+  signin::IdentityManager* GetIdentityManager() {
+    return IdentityManagerFactory::GetForProfile(browser()->GetProfile());
+  }
+
+  AvatarToolbarButtonInterface* GetAvatarButton(
+      BrowserWindowInterface* browser_window) {
+    ToolbarButtonProvider* provider =
+        ToolbarButtonProvider::From(browser_window);
+    return provider ? provider->GetAvatarToolbarButtonInterface() : nullptr;
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+  base::AutoReset<std::optional<base::TimeDelta>> toast_delay_override_{
+      DiceMigrationService::SetToastTriggerDelayForTesting(base::Days(1))};
+  base::ScopedClosureRunner disclaimer_service_resetter_;
+};
+
+IN_PROC_BROWSER_TEST_F(SigninUiUtilSigninAvatarUiBrowserTest,
+                       CleanBrowserHasNoSigninAvatarUi) {
+  EXPECT_FALSE(IsShowingSigninAvatarUi(nullptr));
+  EXPECT_FALSE(IsShowingSigninAvatarUi(browser()));
+}
+
+IN_PROC_BROWSER_TEST_F(SigninUiUtilSigninAvatarUiBrowserTest,
+                       ModalSigninDialogCountsAsSigninAvatarUi) {
+  ASSERT_FALSE(IsShowingSigninAvatarUi(browser()));
+
+  SigninViewController* controller = SigninViewController::From(browser());
+  ASSERT_NE(controller, nullptr);
+  controller->ShowModalProfileCustomizationDialog(
+      ProfileCustomizationStyle::kEditProfile);
+
+  EXPECT_TRUE(controller->ShowsModalDialog());
+  EXPECT_TRUE(controller->HasActiveOrPendingSigninUi());
+  EXPECT_TRUE(IsShowingSigninAvatarUi(browser()));
+
+  controller->CloseModalSignin();
+  EXPECT_FALSE(controller->ShowsModalDialog());
+  EXPECT_FALSE(controller->HasActiveOrPendingSigninUi());
+  EXPECT_FALSE(IsShowingSigninAvatarUi(browser()));
+}
+
+IN_PROC_BROWSER_TEST_F(SigninUiUtilSigninAvatarUiBrowserTest,
+                       AccountSwitchingBubbleCountsAsSigninAvatarUi) {
+  AccountInfo primary_account = signin::MakePrimaryAccountAvailable(
+      GetIdentityManager(), "primary@gmail.com", signin::ConsentLevel::kSignin);
+  AccountInfo target_account =
+      signin::MakeAccountAvailable(GetIdentityManager(), "target@gmail.com");
+  ASSERT_FALSE(IsShowingSigninAvatarUi(browser()));
+
+  base::ScopedClosureRunner close_handle =
+      SigninViewController::From(browser())->ShowAccountSwitchingBubble(
+          primary_account, target_account, base::DoNothing());
+  EXPECT_TRUE(SigninViewController::From(browser())->ShowsOrHasPendingBubble());
+  EXPECT_TRUE(IsShowingSigninAvatarUi(browser()));
+
+  AvatarToolbarButtonInterface* avatar_button = GetAvatarButton(browser());
+  ASSERT_NE(avatar_button, nullptr);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return avatar_button->HasExplicitButtonState(); }));
+  EXPECT_TRUE(IsShowingSigninAvatarUi(browser()));
+
+  close_handle.RunAndReset();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !IsShowingSigninAvatarUi(browser()); }));
+}
+
+IN_PROC_BROWSER_TEST_F(SigninUiUtilSigninAvatarUiBrowserTest,
+                       CrossDeviceSigninQrBubbleCountsAsSigninAvatarUi) {
+  signin::MakePrimaryAccountAvailable(GetIdentityManager(), "user@gmail.com",
+                                      signin::ConsentLevel::kSignin);
+  ASSERT_FALSE(IsShowingSigninAvatarUi(browser()));
+
+  OpenSigninToPhoneQrCodeBubble(browser(),
+                                CrossDeviceSigninPromoEntryPoint::kProfileMenu,
+                                base::DoNothing());
+
+  EXPECT_TRUE(IsCrossDeviceSigninPromoBubbleOpen(browser()->GetProfile()));
+  EXPECT_TRUE(SigninViewController::From(browser())->ShowsOrHasPendingBubble());
+  EXPECT_TRUE(IsShowingSigninAvatarUi(browser()));
+
+  SigninViewController::From(browser())->CloseBubbleSignin();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !IsCrossDeviceSigninPromoBubbleOpen(browser()->GetProfile());
+  }));
+  EXPECT_FALSE(
+      SigninViewController::From(browser())->ShowsOrHasPendingBubble());
+  EXPECT_FALSE(IsShowingSigninAvatarUi(browser()));
+}
+
+IN_PROC_BROWSER_TEST_F(SigninUiUtilSigninAvatarUiBrowserTest,
+                       ActiveToastCountsAsSigninAvatarUi) {
+  ASSERT_FALSE(IsShowingSigninAvatarUi(browser()));
+
+  ToastController* toast_controller = ToastController::From(browser());
+  ASSERT_NE(toast_controller, nullptr);
+  ASSERT_TRUE(toast_controller->MaybeShowToast(
+      ToastParams(ToastId::kDiceUserMigrated)));
+
+  EXPECT_TRUE(toast_controller->IsShowingToast());
+  EXPECT_TRUE(IsShowingSigninAvatarUi(browser()));
+}
+
+IN_PROC_BROWSER_TEST_F(SigninUiUtilSigninAvatarUiBrowserTest,
+                       AvatarExplicitStateCountsAsSigninAvatarUi) {
+  ASSERT_FALSE(IsShowingSigninAvatarUi(browser()));
+
+  AvatarToolbarButtonInterface* avatar_button = GetAvatarButton(browser());
+  ASSERT_NE(avatar_button, nullptr);
+
+  base::ScopedClosureRunner clear_state = avatar_button->SetExplicitButtonState(
+      u"Test explicit state", /*accessibility_label=*/std::nullopt,
+      /*explicit_action=*/std::nullopt);
+
+  EXPECT_TRUE(avatar_button->HasExplicitButtonState());
+  EXPECT_TRUE(IsShowingSigninAvatarUi(browser()));
+
+  clear_state.RunAndReset();
+  EXPECT_FALSE(avatar_button->HasExplicitButtonState());
+  EXPECT_FALSE(IsShowingSigninAvatarUi(browser()));
+}
+
+IN_PROC_BROWSER_TEST_F(SigninUiUtilSigninAvatarUiBrowserTest,
+                       AvatarActivePromoCountsAsSigninAvatarUi) {
+  signin::MakePrimaryAccountAvailable(GetIdentityManager(), "user@gmail.com",
+                                      signin::ConsentLevel::kSignin);
+  auto* test_sync_service = static_cast<syncer::TestSyncService*>(
+      SyncServiceFactory::GetForProfile(browser()->GetProfile()));
+  ASSERT_NE(test_sync_service, nullptr);
+  test_sync_service->GetUserSettings()->SetSelectedType(
+      syncer::UserSelectableType::kHistory, false);
+  test_sync_service->GetUserSettings()->SetSelectedType(
+      syncer::UserSelectableType::kTabs, false);
+
+  AvatarToolbarButtonInterface* avatar_button = GetAvatarButton(browser());
+  ASSERT_NE(avatar_button, nullptr);
+  avatar_button->ClearActiveStateForTesting();
+  ASSERT_FALSE(avatar_button->HasActivePromo());
+  ASSERT_FALSE(IsShowingSigninAvatarUi(browser()));
+
+  avatar_button->ForceShowingPromoForTesting();
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return avatar_button->HasActivePromo(); }));
+  EXPECT_TRUE(IsShowingSigninAvatarUi(browser()));
+
+  avatar_button->ClearActiveStateForTesting();
+  EXPECT_FALSE(avatar_button->HasActivePromo());
+  EXPECT_FALSE(IsShowingSigninAvatarUi(browser()));
+}
+
+IN_PROC_BROWSER_TEST_F(SigninUiUtilSigninAvatarUiBrowserTest,
+                       ProfileMenuCountsAsSigninAvatarUi) {
+  ASSERT_FALSE(IsShowingSigninAvatarUi(browser()));
+
+  ProfileMenuCoordinator* coordinator = ProfileMenuCoordinator::From(browser());
+  ASSERT_NE(coordinator, nullptr);
+  coordinator->Show(/*is_source_accelerator=*/false);
+  ASSERT_TRUE(base::test::RunUntil([&]() { return coordinator->IsShowing(); }));
+
+  EXPECT_TRUE(IsShowingSigninAvatarUi(browser()));
+}
+
+IN_PROC_BROWSER_TEST_F(SigninUiUtilSigninAvatarUiBrowserTest,
+                       SigninAvatarUiInAnotherWindowOfSameProfileCounts) {
+  BrowserWindowInterface* second_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_FALSE(IsShowingSigninAvatarUi(browser()));
+
+  SigninViewController* second_controller =
+      SigninViewController::From(second_browser);
+  ASSERT_NE(second_controller, nullptr);
+  second_controller->ShowModalProfileCustomizationDialog(
+      ProfileCustomizationStyle::kEditProfile);
+
+  EXPECT_TRUE(IsShowingSigninAvatarUi(browser()));
+
+  second_controller->CloseModalSignin();
+  EXPECT_FALSE(IsShowingSigninAvatarUi(browser()));
+}
+
+IN_PROC_BROWSER_TEST_F(SigninUiUtilSigninAvatarUiBrowserTest,
+                       PRE_PendingDiceMigrationToastCountsAsSigninAvatarUi) {
+  ASSERT_TRUE(content::SetCookie(
+      browser()->GetProfile(), GaiaUrls::GetInstance()->secure_google_url(),
+      "SAPISID=fake; Secure; Domain=.google.com; Max-Age=86400"));
+  signin::MakeAccountAvailable(
+      GetIdentityManager(),
+      signin::AccountAvailabilityOptionsBuilder()
+          .AsPrimary(signin::ConsentLevel::kSignin)
+          .WithAccessPoint(signin_metrics::AccessPoint::kWebSignin)
+          .Build("managed@google.com"));
+  ASSERT_FALSE(browser()->GetProfile()->GetPrefs()->GetBoolean(
+      prefs::kExplicitBrowserSignin));
+
+  signin::AccountManagedStatusFinder account_managed_status_finder(
+      GetIdentityManager(),
+      GetIdentityManager()->GetPrimaryAccountInfo(
+          signin::ConsentLevel::kSignin),
+      base::DoNothing());
+  ASSERT_EQ(
+      account_managed_status_finder.GetOutcome(),
+      signin::AccountManagedStatusFinder::Outcome::kEnterpriseGoogleDotCom);
+  enterprise_util::SetUserAcceptedAccountManagement(browser()->GetProfile(),
+                                                    true);
+}
+
+IN_PROC_BROWSER_TEST_F(SigninUiUtilSigninAvatarUiBrowserTest,
+                       PendingDiceMigrationToastCountsAsSigninAvatarUi) {
+  DiceMigrationService* migration_service =
+      DiceMigrationServiceFactory::GetForProfileIfExists(
+          browser()->GetProfile());
+  ASSERT_NE(migration_service, nullptr);
+  EXPECT_TRUE(migration_service->IsToastPending());
+  EXPECT_TRUE(IsShowingSigninAvatarUi(browser()));
+}
+
+}  // namespace
 
 }  // namespace signin_ui_util
