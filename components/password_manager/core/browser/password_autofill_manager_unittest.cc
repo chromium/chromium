@@ -419,6 +419,9 @@ class PasswordAutofillManagerTest : public testing::Test {
 
     ON_CALL(*client->mock_driver(), CanShowAutofillUi)
         .WillByDefault(Return(true));
+    ON_CALL(*client->mock_driver(), HasValidURL).WillByDefault(Return(true));
+    ON_CALL(*client->mock_driver(), IsRenderFrameHostSupported)
+        .WillByDefault(Return(true));
 #if !BUILDFLAG(IS_ANDROID)
     ON_CALL(*client, IsActorTaskActive).WillByDefault(Return(false));
 #endif  //! BUILDFLAG(IS_ANDROID)
@@ -2340,16 +2343,10 @@ TEST_F(PasswordAutofillManagerTest, NoPreviewSuggestionWithAuthBeforeFilling) {
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 TEST_F(PasswordAutofillManagerTest, ManualFallback_InvokesFlow) {
-  base::test::ScopedFeatureList security_checks_feature_list{
-      features::kPasswordManualFallbackSecurityChecks};
   TestPasswordManagerClient client;
   InitializePasswordAutofillManager(&client,
                                     /*autofill_client=*/nullptr);
 
-  ON_CALL(*client.mock_driver(), HasValidURL(/*may_kill_renderer=*/true))
-      .WillByDefault(Return(true));
-  ON_CALL(*client.mock_driver(), IsRenderFrameHostSupported())
-      .WillByDefault(Return(true));
   autofill::TriggeringField field = kTriggeringField;
   field.trigger_source =
       autofill::AutofillSuggestionTriggerSource::kManualFallbackPasswords;
@@ -2363,16 +2360,12 @@ TEST_F(PasswordAutofillManagerTest, ManualFallback_InvokesFlow) {
 
 TEST_F(PasswordAutofillManagerTest,
        ManualFallback_UrlInsecure_NoManualFallback) {
-  base::test::ScopedFeatureList security_checks_feature_list{
-      features::kPasswordManualFallbackSecurityChecks};
   TestPasswordManagerClient client;
   InitializePasswordAutofillManager(&client,
                                     /*autofill_client=*/nullptr);
 
   ON_CALL(*client.mock_driver(), HasValidURL(/*may_kill_renderer=*/true))
       .WillByDefault(Return(false));
-  ON_CALL(*client.mock_driver(), IsRenderFrameHostSupported())
-      .WillByDefault(Return(true));
   EXPECT_CALL(manual_fallback_flow(), RunFlow).Times(0);
   autofill::TriggeringField field = kTriggeringField;
   field.trigger_source =
@@ -2384,14 +2377,10 @@ TEST_F(PasswordAutofillManagerTest,
 
 TEST_F(PasswordAutofillManagerTest,
        ManualFallback_FrameHostNotSupported_NoManualFallback) {
-  base::test::ScopedFeatureList security_checks_feature_list{
-      features::kPasswordManualFallbackSecurityChecks};
   TestPasswordManagerClient client;
   InitializePasswordAutofillManager(&client,
                                     /*autofill_client=*/nullptr);
 
-  ON_CALL(*client.mock_driver(), HasValidURL(/*may_kill_renderer=*/true))
-      .WillByDefault(Return(true));
   ON_CALL(*client.mock_driver(), IsRenderFrameHostSupported())
       .WillByDefault(Return(false));
   EXPECT_CALL(manual_fallback_flow(), RunFlow).Times(0);
@@ -2424,16 +2413,10 @@ TEST_F(PasswordAutofillManagerTest,
 }
 
 TEST_F(PasswordAutofillManagerTest, ManualFallback_FlowResetOnNavigation) {
-  base::test::ScopedFeatureList security_checks_feature_list{
-      features::kPasswordManualFallbackSecurityChecks};
   TestPasswordManagerClient client;
   InitializePasswordAutofillManager(&client,
                                     /*autofill_client=*/nullptr);
 
-  ON_CALL(*client.mock_driver(), HasValidURL(/*may_kill_renderer=*/true))
-      .WillByDefault(Return(true));
-  ON_CALL(*client.mock_driver(), IsRenderFrameHostSupported())
-      .WillByDefault(Return(true));
   autofill::TriggeringField field = kTriggeringField;
   field.trigger_source =
       autofill::AutofillSuggestionTriggerSource::kManualFallbackPasswords;

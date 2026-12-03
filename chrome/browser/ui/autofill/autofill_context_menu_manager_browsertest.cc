@@ -18,7 +18,6 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
-#include "base/test/scoped_feature_list.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/password_manager/chrome_password_manager_client.h"
 #include "chrome/browser/password_manager/chrome_webauthn_credentials_delegate_factory.h"
@@ -48,7 +47,6 @@
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/password_manager/content/browser/content_password_manager_driver.h"
-#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/manage_passwords_referrer.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_manager_test_utils.h"
@@ -645,10 +643,6 @@ class PasswordsFallbackWithUIInteractionsTest
         .test_address_data_manager()
         .SetAutofillProfileEnabled(false);
   }
-
- private:
-  base::test::ScopedFeatureList feature_list_{
-      password_manager::features::kPasswordManualFallbackSecurityChecks};
 };
 
 // Navigates to the `/password/password_form_in_credentialless_iframe.html`

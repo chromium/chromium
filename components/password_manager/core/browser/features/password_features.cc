@@ -174,7 +174,7 @@ BASE_FEATURE(kPasswordManagerOnDeviceEncryptionTimeToUnlockMetrics,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kPasswordManualFallbackSecurityChecks,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kPasswordManualFallbackSkipOpaqueOrigins,
              base::FEATURE_ENABLED_BY_DEFAULT);
