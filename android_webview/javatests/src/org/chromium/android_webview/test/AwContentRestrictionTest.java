@@ -44,6 +44,7 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.base.test.util.RequiresRestart;
 import org.chromium.net.test.util.TestWebServer;
 
 import java.io.BufferedReader;
@@ -404,6 +405,10 @@ public class AwContentRestrictionTest extends AwParameterizedTest {
     @MediumTest
     @Feature({"AndroidWebView"})
     @EnableFeatures({AwFeatures.WEBVIEW_CONTENT_RESTRICTION_SUPPORT})
+    @RequiresRestart(
+            "SyncContentRestrictionEnabledState runs once on AwBrowserContext creation, "
+                    + "so subsequent parameterized runs in the same batched process never "
+                    + "trigger the startup check on the fresh TestAconfigDelegate.")
     public void testContentRestrictionEnabledCached() throws Throwable {
         // Ensure the initial asynchronous check on startup has completed.
         CriteriaHelper.pollInstrumentationThread(
