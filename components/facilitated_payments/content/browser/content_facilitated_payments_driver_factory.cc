@@ -34,11 +34,13 @@ namespace {
 
 // Returns whether `signals` meets the rule to start extracting images.
 bool ShouldExtractImagesForQrCode(const mojom::HeuristicSignals& signals) {
+#if BUILDFLAG(IS_ANDROID)
   // Pages with a facilitated payment link are handled by the payment link
   // flow, so offering a QR code payment as well would duplicate the prompt.
   if (signals.has_facilitated_payment_link) {
     return false;
   }
+#endif  // BUILDFLAG(IS_ANDROID)
   if (!signals.has_square_candidate) {
     return false;
   }
