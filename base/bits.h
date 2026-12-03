@@ -29,17 +29,6 @@ concept UnsignedInteger =
     !std::same_as<T, char16_t> && !std::same_as<T, char32_t> &&
     !std::same_as<T, wchar_t>;
 
-// We want to migrate all users of these functions to use the unsigned type
-// versions of the functions, but until they are all moved over, create a
-// concept that captures all the types that must be supported for compatibility
-// but that we want to remove.
-//
-// TODO(crbug.com/40256225): Switch uses to supported functions and
-// remove.
-template <typename T>
-concept SignedIntegerDeprecatedDoNotUse =
-    std::integral<T> && !UnsignedInteger<T>;
-
 // Round down |size| to a multiple of alignment, which must be a power of two.
 template <typename T>
   requires UnsignedInteger<T>
@@ -84,19 +73,6 @@ template <typename T>
       [](typename T::type a) { return std::has_single_bit(a); }));
   return (size + (alignment - typename T::type{1})) &
          ~(alignment - typename T::type{1});
-}
-
-// Round up |size| to a multiple of alignment, which must be a power of two.
-// DEPRECATED; use the UnsignedInteger version.
-//
-// TODO(crbug.com/40256225): Switch uses and remove.
-template <typename T>
-  requires SignedIntegerDeprecatedDoNotUse<T>
-[[nodiscard]] inline constexpr T AlignUpDeprecatedDoNotUse(T size,
-                                                           T alignment) {
-  using U = std::make_unsigned_t<T>;
-  DCHECK(std::has_single_bit(static_cast<U>(alignment)));
-  return static_cast<U>(size + alignment - 1) & ~static_cast<U>(alignment - 1);
 }
 
 // Advance |ptr| to the next multiple of alignment, which must be a power of
