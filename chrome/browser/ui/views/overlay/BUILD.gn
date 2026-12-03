@@ -44,6 +44,11 @@ source_set("overlay") {
   if (is_mac) {
     public += [ "video_overlay_window_native_widget_mac.h" ]
   }
+
+  if (is_chromeos) {
+    # video_overlay_window_views.h embeds a HighlightBorderOverlay member.
+    public_deps += [ "//chromeos/ui/frame" ]
+  }
 }
 
 source_set("impl") {
@@ -78,17 +83,6 @@ source_set("impl") {
     "//chrome/browser/ui/views/picture_in_picture",
     "//components/live_caption:constants",
   ]
-
-  if (use_aura) {
-    deps += [ "//ui/aura" ]
-  }
-
-  if (is_chromeos) {
-    deps += [
-      "//chromeos/ui/base",
-      "//ui/wm",
-    ]
-  }
 
   if (is_mac) {
     sources += [ "video_overlay_window_native_widget_mac.mm" ]

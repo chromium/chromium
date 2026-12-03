@@ -15,6 +15,7 @@
 #include "chrome/browser/ui/views/frame/browser_frame_header_chromeos.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view.h"
 #include "chrome/browser/ui/views/tab_icon_view_model.h"
+#include "chromeos/ui/frame/highlight_border_overlay.h"
 #include "components/services/app_service/public/cpp/app_registry_cache.h"
 #include "components/services/app_service/public/cpp/app_update.h"
 #include "ui/aura/window.h"
@@ -29,6 +30,7 @@ class TabIconView;
 
 namespace chromeos {
 class FrameCaptionButtonContainerView;
+class HighlightBorderOverlay;
 }  // namespace chromeos
 
 // Provides the BrowserFrameView for Chrome OS.
@@ -132,6 +134,7 @@ class BrowserFrameViewChromeOS
  protected:
   // BrowserFrameView:
   void PaintAsActiveChanged() override;
+  void AddedToWidget() override;
   BoundsAndMargins GetCaptionButtonBounds() const override;
 
  private:
@@ -219,6 +222,9 @@ class BrowserFrameViewChromeOS
   // Returns the top level aura::Window for this browser window.
   const aura::Window* GetFrameWindow() const;
   aura::Window* GetFrameWindow();
+
+  // Generates a nine patch layer painted with a highlight border.
+  std::unique_ptr<HighlightBorderOverlay> highlight_border_overlay_;
 
   // View which contains the window controls.
   raw_ptr<chromeos::FrameCaptionButtonContainerView> caption_button_container_ =

@@ -21,6 +21,7 @@
 #include "chromeos/ui/base/window_properties.h"
 #include "chromeos/ui/frame/caption_buttons/frame_caption_button_container_view.h"
 #include "chromeos/ui/frame/default_frame_header.h"
+#include "chromeos/ui/frame/default_highlight_border_overlay_delegate.h"
 #include "chromeos/ui/frame/frame_header.h"
 #include "chromeos/ui/frame/frame_utils.h"
 #include "chromeos/ui/frame/header_view.h"
@@ -560,6 +561,18 @@ void FrameViewAsh::OnDidSchedulePaint(const gfx::Rect& r) {
     views::View::ConvertRectToTarget(this, GetHeaderView(), &to_paint);
     header_view_->SchedulePaintInRect(gfx::ToEnclosingRect(to_paint));
   }
+}
+
+void FrameViewAsh::AddedToWidget() {
+  if (highlight_border_overlay_ ||
+      !GetWidget()->GetNativeWindow()->GetProperty(
+          chromeos::kShouldHaveHighlightBorderOverlay)) {
+    return;
+  }
+
+  highlight_border_overlay_ = std::make_unique<HighlightBorderOverlay>(
+      GetWidget(),
+      std::make_unique<chromeos::DefaultHighlightBorderOverlayDelegate>());
 }
 
 bool FrameViewAsh::DoesIntersectRect(const views::View* target,

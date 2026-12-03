@@ -57,9 +57,9 @@
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include "ash/frame/frame_view_ash.h"
+#include "chromeos/ui/base/window_properties.h"
 #include "chromeos/ui/wm/window_util.h"
-#include "ui/decoration/highlight_border.h"  // nogncheck
-#include "ui/wm/core/shadow_types.h"
 #endif
 
 namespace glic {
@@ -439,11 +439,8 @@ std::unique_ptr<GlicWidget> GlicWidget::Create(views::WidgetDelegate* delegate,
 #endif  // BUILDFLAG(IS_LINUX)
 #if BUILDFLAG(IS_CHROMEOS)
   params.shadow_type = views::Widget::InitParams::ShadowType::kDrop;
-  params.init_properties_container.SetProperty(wm::kWindowHasHighlightBorderKey,
-                                               true);
   params.init_properties_container.SetProperty(
-      wm::kWindowHighlightBorderInsetsKey,
-      ui::decoration::HighlightBorder::InsetsType::kHalfInsets);
+      chromeos::kShouldHaveHighlightBorderOverlay, true);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
   if (user_resizable) {
