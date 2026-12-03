@@ -240,6 +240,11 @@ BASE_DECLARE_FEATURE(kSkipChromeReauthForCredMan);
 BASE_DECLARE_FEATURE(kSkipUndecryptablePasswords);
 
 #if BUILDFLAG(IS_ANDROID)
+// When enabled, the Touch To Fill sheet ignores taps that arrive too soon after
+// it is shown.
+// Kill switch. TODO(crbug.com/589713569): Remove in M163.
+BASE_DECLARE_FEATURE(kTouchToFillPasswordInputProtection);
+
 // When enabled, the Touch To Fill sheet names the site by the frame's origin
 // instead of its URL.
 // Kill switch. TODO(crbug.com/585368181): Remove in M163.

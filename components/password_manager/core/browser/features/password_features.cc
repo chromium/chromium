@@ -237,6 +237,9 @@ BASE_FEATURE(kSkipUndecryptablePasswords,
 );
 
 #if BUILDFLAG(IS_ANDROID)
+BASE_FEATURE(kTouchToFillPasswordInputProtection,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 BASE_FEATURE(kTouchToFillSheetShowsFrameOrigin,
              base::FEATURE_ENABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_ANDROID)

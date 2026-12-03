@@ -929,6 +929,8 @@ public abstract class ChromeFeatureList {
     public static final String TOOLBAR_SNAPSHOT_REFACTOR = "ToolbarSnapshotRefactor";
     public static final String TOP_TOOLBAR_SCENE_LAYER_SKIP_UPDATE_ON_PROGRESS =
             "TopToolbarSceneLayerSkipUpdateOnProgress";
+    public static final String TOUCH_TO_FILL_PASSWORD_INPUT_PROTECTION =
+            "TouchToFillPasswordInputProtection";
     public static final String TOUCH_TO_SEARCH_CALLOUT = "TouchToSearchCallout";
     public static final String TRIM_MEMORY_BACKGROUND_IS_SEVERE = "TrimMemoryBackgroundIsSevere";
     public static final String TRUSTED_VAULT_REFRESH_STALE_PRE_ENROLLMENT_KEY =

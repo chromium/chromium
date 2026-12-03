@@ -40,12 +40,14 @@ import androidx.appcompat.content.res.AppCompatResources;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.TimeUtils;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.MonotonicNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.password_manager.PasswordManagerResourceProviderFactory;
 import org.chromium.chrome.browser.touch_to_fill.TouchToFillPasswordManagerProperties.CredentialProperties;
 import org.chromium.chrome.browser.touch_to_fill.TouchToFillPasswordManagerProperties.FaviconOrFallback;
@@ -129,6 +131,8 @@ class TouchToFillPasswordManagerMediator {
             "PasswordManager.TouchToFill.DismissalReason";
     static final String UMA_TOUCH_TO_FILL_CREDENTIAL_INDEX =
             "PasswordManager.TouchToFill.CredentialIndex";
+    // Taps that arrive sooner than this after the sheet is shown are potentially unintended.
+    static final long POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS = 500;
 
     private @MonotonicNonNull Context mContext;
     private @MonotonicNonNull TouchToFillComponent.Delegate mDelegate;
@@ -138,6 +142,7 @@ class TouchToFillPasswordManagerMediator {
     private @MonotonicNonNull List<CredentialBase> mCredentials;
     private @MonotonicNonNull BottomSheetFocusHelper mBottomSheetFocusHelper;
     private @MonotonicNonNull ImageFetcher mImageFetcher;
+    private long mShowTimeMs;
 
     void initialize(
             Context context,
@@ -289,6 +294,7 @@ class TouchToFillPasswordManagerMediator {
                                 .build()));
 
         mBottomSheetFocusHelper.registerForOneTimeUse();
+        mShowTimeMs = TimeUtils.elapsedRealtimeMillis();
         mModel.set(VISIBLE, true);
     }
 
@@ -465,6 +471,7 @@ class TouchToFillPasswordManagerMediator {
     }
 
     private void onSelectedCredential(Credential credential) {
+        if (!shouldInputBeProcessed()) return;
         assert mModel != null;
         assert mCredentials != null;
         assert mDelegate != null;
@@ -474,6 +481,7 @@ class TouchToFillPasswordManagerMediator {
     }
 
     private void onSelectedWebAuthnCredential(WebauthnCredential credential) {
+        if (!shouldInputBeProcessed()) return;
         assert mModel != null;
         assert mCredentials != null;
         assert mDelegate != null;
@@ -483,6 +491,7 @@ class TouchToFillPasswordManagerMediator {
     }
 
     private void onSelectedMorePasskeys() {
+        if (!shouldInputBeProcessed()) return;
         assert mModel != null;
         assert mDelegate != null;
         mModel.set(VISIBLE, false);
@@ -503,6 +512,7 @@ class TouchToFillPasswordManagerMediator {
     }
 
     private void onManagePasswordSelected() {
+        if (!shouldInputBeProcessed()) return;
         assert mModel != null;
         assert mCredentials != null;
         assert mDelegate != null;
@@ -512,6 +522,7 @@ class TouchToFillPasswordManagerMediator {
     }
 
     private void onHybridSignInSelected() {
+        if (!shouldInputBeProcessed()) return;
         assert mModel != null;
         assert mDelegate != null;
         mModel.set(VISIBLE, false);
@@ -568,6 +579,15 @@ class TouchToFillPasswordManagerMediator {
             }
         }
         return sharedCredentials;
+    }
+
+    private boolean shouldInputBeProcessed() {
+        if (!ChromeFeatureList.isEnabled(
+                ChromeFeatureList.TOUCH_TO_FILL_PASSWORD_INPUT_PROTECTION)) {
+            return true;
+        }
+        return TimeUtils.elapsedRealtimeMillis() - mShowTimeMs
+                >= POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS;
     }
 
     class GenerateAvatarTask {

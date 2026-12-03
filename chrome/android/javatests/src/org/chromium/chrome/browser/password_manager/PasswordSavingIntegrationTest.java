@@ -19,6 +19,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import org.chromium.base.FakeTimeTestRule;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
@@ -62,6 +63,12 @@ public class PasswordSavingIntegrationTest {
     @Rule(order = 1)
     public AutoResetCtaTransitTestRule mActivityTestRule =
             ChromeTransitTestRules.fastAutoResetCtaActivityRule();
+
+    @Rule public FakeTimeTestRule mFakeTimeTestRule = new FakeTimeTestRule();
+
+    // Mirrors TouchToFillPasswordManagerMediator.POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS, which
+    // is not visible from this package.
+    private static final long TOUCH_TO_FILL_INPUT_PROTECTION_MS = 500;
 
     private static final String SIGNIN_FORM_URL = "/chrome/test/data/password/simple_password.html";
     private static final String CHANGE_PASSWORD_FORM_URL =
@@ -182,6 +189,9 @@ public class PasswordSavingIntegrationTest {
 
         // Wait for TTF to show up.
         BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+
+        // The sheet ignores taps that arrive too soon after it is shown.
+        mFakeTimeTestRule.advanceMillis(TOUCH_TO_FILL_INPUT_PROTECTION_MS);
 
         // Click the TTF button that inserts the credential in the form.
         ButtonCompat continueButton = (ButtonCompat) getCredentials().getChildAt(2);

@@ -17,9 +17,12 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
+import static org.chromium.chrome.browser.touch_to_fill.TouchToFillPasswordManagerMediator.POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS;
 import static org.chromium.chrome.browser.touch_to_fill.TouchToFillPasswordManagerProperties.CredentialProperties.CREDENTIAL;
 import static org.chromium.chrome.browser.touch_to_fill.TouchToFillPasswordManagerProperties.CredentialProperties.FAVICON_OR_FALLBACK;
 import static org.chromium.chrome.browser.touch_to_fill.TouchToFillPasswordManagerProperties.CredentialProperties.ON_CLICK_LISTENER;
@@ -60,15 +63,20 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
+import org.chromium.base.FakeTimeTestRule;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.password_manager.GetLoginMatchType;
 import org.chromium.chrome.browser.touch_to_fill.TouchToFillPasswordManagerProperties.FaviconOrFallback;
 import org.chromium.chrome.browser.touch_to_fill.TouchToFillPasswordManagerProperties.ItemType;
 import org.chromium.chrome.browser.touch_to_fill.TouchToFillPasswordManagerProperties.MorePasskeysProperties;
 import org.chromium.chrome.browser.touch_to_fill.common.BottomSheetFocusHelper;
 import org.chromium.chrome.browser.touch_to_fill.data.Credential;
+import org.chromium.chrome.browser.touch_to_fill.data.CredentialBase;
 import org.chromium.chrome.browser.touch_to_fill.data.WebauthnCredential;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.util.AvatarGenerator;
@@ -94,6 +102,7 @@ import java.util.stream.StreamSupport;
  * properly.
  */
 @RunWith(BaseRobolectricTestRunner.class)
+@EnableFeatures(ChromeFeatureList.TOUCH_TO_FILL_PASSWORD_INPUT_PROTECTION)
 public class TouchToFillControllerTest {
     private static final GURL TEST_URL = JUnitTestGURLs.EXAMPLE_URL;
     private static final String TEST_DISPLAY_ORIGIN = "login.example.org";
@@ -146,6 +155,7 @@ public class TouchToFillControllerTest {
             Bitmap.createBitmap(/* width= */ 1, /* height= */ 1, Bitmap.Config.ARGB_8888);
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public FakeTimeTestRule mFakeTimeTestRule = new FakeTimeTestRule();
     @Mock private TouchToFillComponent.Delegate mMockDelegate;
     @Mock private LargeIconBridge mMockIconBridge;
     @Mock private BottomSheetFocusHelper mMockFocusHelper;
@@ -633,6 +643,7 @@ public class TouchToFillControllerTest {
         assertThat(mModel.get(VISIBLE), is(true));
         assertNotNull(mModel.get(SHEET_ITEMS).get(1).model.get(ON_CLICK_LISTENER));
 
+        mFakeTimeTestRule.advanceMillis(POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS);
         mModel.get(SHEET_ITEMS).get(1).model.get(ON_CLICK_LISTENER).onResult(ANA);
         verify(mMockDelegate).onCredentialSelected(ANA);
         assertThat(mModel.get(VISIBLE), is(false));
@@ -655,6 +666,7 @@ public class TouchToFillControllerTest {
         assertThat(mModel.get(VISIBLE), is(true));
         assertNotNull(mModel.get(SHEET_ITEMS).get(1).model.get(ON_CLICK_LISTENER));
 
+        mFakeTimeTestRule.advanceMillis(POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS);
         mModel.get(SHEET_ITEMS).get(1).model.get(ON_CLICK_LISTENER).onResult(CARL);
         verify(mMockDelegate).onCredentialSelected(CARL);
         assertThat(mModel.get(VISIBLE), is(false));
@@ -662,6 +674,94 @@ public class TouchToFillControllerTest {
                 RecordHistogram.getHistogramValueCountForTesting(
                         TouchToFillPasswordManagerMediator.UMA_TOUCH_TO_FILL_CREDENTIAL_INDEX, 1),
                 is(1));
+    }
+
+    @Test
+    public void testIgnoresCredentialSelectionUntilInputThresholdPasses() {
+        showSheetWithCredentials(
+                /* showMorePasskeys= */ false, /* showHybridPasskeyOption= */ false, ANA);
+        Callback<Credential> onClick = mModel.get(SHEET_ITEMS).get(1).model.get(ON_CLICK_LISTENER);
+        assertThat(mModel.get(VISIBLE), is(true));
+
+        onClick.onResult(ANA);
+        mFakeTimeTestRule.advanceMillis(POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS - 1);
+        onClick.onResult(ANA);
+        verify(mMockDelegate, never()).onCredentialSelected(any());
+        // An accepted tap would have hidden the sheet.
+        assertThat(mModel.get(VISIBLE), is(true));
+
+        // The threshold is now reached exactly, so taps are processed.
+        mFakeTimeTestRule.advanceMillis(1);
+        onClick.onResult(ANA);
+        verify(mMockDelegate).onCredentialSelected(ANA);
+        assertThat(mModel.get(VISIBLE), is(false));
+    }
+
+    @Test
+    public void testIgnoresWebAuthnCredentialSelectionUntilInputThresholdPasses() {
+        showSheetWithCredentials(
+                /* showMorePasskeys= */ false, /* showHybridPasskeyOption= */ false, DINO);
+        Callback<WebauthnCredential> onClick =
+                mModel.get(SHEET_ITEMS).get(1).model.get(ON_WEBAUTHN_CLICK_LISTENER);
+        assertThat(mModel.get(VISIBLE), is(true));
+
+        onClick.onResult(DINO);
+        mFakeTimeTestRule.advanceMillis(POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS - 1);
+        onClick.onResult(DINO);
+        verify(mMockDelegate, never()).onWebAuthnCredentialSelected(any());
+        // An accepted tap would have hidden the sheet.
+        assertThat(mModel.get(VISIBLE), is(true));
+
+        // The threshold is now reached exactly, so taps are processed.
+        mFakeTimeTestRule.advanceMillis(1);
+        onClick.onResult(DINO);
+        verify(mMockDelegate).onWebAuthnCredentialSelected(DINO);
+        assertThat(mModel.get(VISIBLE), is(false));
+    }
+
+    @Test
+    public void testIgnoresFooterAndMorePasskeysUntilInputThresholdPasses() {
+        showSheetWithCredentials(
+                /* showMorePasskeys= */ true, /* showHybridPasskeyOption= */ true, ANA);
+        ListModel<MVCListAdapter.ListItem> itemList = mModel.get(SHEET_ITEMS);
+        PropertyModel footer = itemList.get(itemList.size() - 1).model;
+        assertThat(mModel.get(VISIBLE), is(true));
+
+        itemList.get(2).model.get(MorePasskeysProperties.ON_CLICK).run();
+        footer.get(ON_CLICK_MANAGE).run();
+        footer.get(ON_CLICK_HYBRID).run();
+        verifyNoInteractions(mMockDelegate);
+        // An accepted tap would have hidden the sheet.
+        assertThat(mModel.get(VISIBLE), is(true));
+
+        mFakeTimeTestRule.advanceMillis(POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS);
+        footer.get(ON_CLICK_MANAGE).run();
+        verify(mMockDelegate).onManagePasswordsSelected(/* passkeysShown= */ false);
+        assertThat(mModel.get(VISIBLE), is(false));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.TOUCH_TO_FILL_PASSWORD_INPUT_PROTECTION)
+    public void testProcessesImmediateSelectionWhenInputProtectionDisabled() {
+        showSheetWithCredentials(
+                /* showMorePasskeys= */ false, /* showHybridPasskeyOption= */ false, ANA);
+
+        mModel.get(SHEET_ITEMS).get(1).model.get(ON_CLICK_LISTENER).onResult(ANA);
+        verify(mMockDelegate).onCredentialSelected(ANA);
+        assertThat(mModel.get(VISIBLE), is(false));
+    }
+
+    @Test
+    public void testShowingAgainRestartsInputProtection() {
+        showSheetWithCredentials(
+                /* showMorePasskeys= */ false, /* showHybridPasskeyOption= */ false, ANA);
+        mFakeTimeTestRule.advanceMillis(POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS);
+        showSheetWithCredentials(
+                /* showMorePasskeys= */ false, /* showHybridPasskeyOption= */ false, ANA);
+
+        mModel.get(SHEET_ITEMS).get(1).model.get(ON_CLICK_LISTENER).onResult(ANA);
+        verify(mMockDelegate, never()).onCredentialSelected(any());
+        assertThat(mModel.get(VISIBLE), is(true));
     }
 
     @Test
@@ -697,6 +797,7 @@ public class TouchToFillControllerTest {
         ListModel<MVCListAdapter.ListItem> itemList = mModel.get(SHEET_ITEMS);
         assertThat(
                 itemList.get(itemList.size() - 1).model.get(ON_CLICK_MANAGE), is(notNullValue()));
+        mFakeTimeTestRule.advanceMillis(POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS);
         itemList.get(itemList.size() - 1).model.get(ON_CLICK_MANAGE).run();
         verify(mMockDelegate).onManagePasswordsSelected(/* passkeysShown= */ false);
         assertThat(mModel.get(VISIBLE), is(false));
@@ -715,6 +816,7 @@ public class TouchToFillControllerTest {
         ListModel<MVCListAdapter.ListItem> itemList = mModel.get(SHEET_ITEMS);
         assertThat(
                 itemList.get(itemList.size() - 1).model.get(ON_CLICK_MANAGE), is(notNullValue()));
+        mFakeTimeTestRule.advanceMillis(POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS);
         itemList.get(itemList.size() - 1).model.get(ON_CLICK_MANAGE).run();
         verify(mMockDelegate).onManagePasswordsSelected(/* passkeysShown= */ true);
     }
@@ -760,6 +862,7 @@ public class TouchToFillControllerTest {
         ListModel<MVCListAdapter.ListItem> itemList = mModel.get(SHEET_ITEMS);
         assertThat(
                 itemList.get(itemList.size() - 1).model.get(ON_CLICK_HYBRID), is(notNullValue()));
+        mFakeTimeTestRule.advanceMillis(POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS);
         itemList.get(itemList.size() - 1).model.get(ON_CLICK_HYBRID).run();
         verify(mMockDelegate).onHybridSignInSelected();
         assertThat(mModel.get(VISIBLE), is(false));
@@ -784,6 +887,7 @@ public class TouchToFillControllerTest {
         Runnable onMorePasskeysItemRunnable = model.get(MorePasskeysProperties.ON_CLICK);
         assertThat(onMorePasskeysItemRunnable, is(notNullValue()));
 
+        mFakeTimeTestRule.advanceMillis(POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS);
         onMorePasskeysItemRunnable.run();
         verify(mMockDelegate).onShowMorePasskeysSelected();
         assertThat(mModel.get(VISIBLE), is(false));
@@ -809,6 +913,7 @@ public class TouchToFillControllerTest {
         Runnable onMorePasskeysItemRunnable = model.get(MorePasskeysProperties.ON_CLICK);
         assertThat(onMorePasskeysItemRunnable, is(notNullValue()));
 
+        mFakeTimeTestRule.advanceMillis(POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS);
         onMorePasskeysItemRunnable.run();
         verify(mMockDelegate).onShowMorePasskeysSelected();
         assertThat(mModel.get(VISIBLE), is(false));
@@ -830,6 +935,20 @@ public class TouchToFillControllerTest {
                         .map((item) -> item.type)
                         .collect(Collectors.toList()),
                 not(hasItem(ItemType.FILL_BUTTON)));
+    }
+
+    private void showSheetWithCredentials(
+            boolean showMorePasskeys,
+            boolean showHybridPasskeyOption,
+            CredentialBase... credentials) {
+        mMediator.showCredentials(
+                TEST_URL,
+                TEST_DISPLAY_ORIGIN,
+                true,
+                Arrays.asList(credentials),
+                showMorePasskeys,
+                /* triggerSubmission= */ false,
+                showHybridPasskeyOption);
     }
 
     class TestImageFetcher extends ImageFetcher.ImageFetcherForTesting {
