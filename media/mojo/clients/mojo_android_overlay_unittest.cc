@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "media/mojo/clients/mojo_android_overlay.h"
+
 #include <memory>
 
 #include "base/android/jni_android.h"
@@ -9,9 +11,9 @@
 #include "base/memory/ptr_util.h"
 #include "base/run_loop.h"
 #include "base/test/task_environment.h"
+#include "gpu/command_buffer/service/image_reader_gl_owner.h"
 #include "gpu/ipc/common/gpu_surface_tracker.h"
 #include "media/base/mock_filters.h"
-#include "media/mojo/clients/mojo_android_overlay.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -19,7 +21,6 @@
 #include "services/service_manager/public/mojom/interface_provider.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gl/android/scoped_java_surface.h"
-#include "ui/gl/android/surface_texture.h"
 
 using ::testing::StrictMock;
 using ::testing::_;
@@ -95,7 +96,7 @@ class MojoAndroidOverlayTest : public ::testing::Test {
     overlay_client_.reset();
 
     // If we registered a surface, then unregister it.
-    if (surface_texture_) {
+    if (!surface_.IsEmpty()) {
       gpu::GpuSurfaceTracker::Get()->RemoveSurface(surface_key_);
       // Drop the surface before the surface texture.
       surface_ = gl::ScopedJavaSurface();
@@ -134,8 +135,7 @@ class MojoAndroidOverlayTest : public ::testing::Test {
 
     // We have to actually add a valid surface, else the client will get mad
     // when it tries to retrieve it.
-    surface_texture_ = gl::SurfaceTexture::Create(0);
-    surface_ = gl::ScopedJavaSurface(surface_texture_.get());
+    surface_ = gpu::ImageReaderGLOwner::CreateJaveSurfaceForTesting();
     surface_key_ = gpu::GpuSurfaceTracker::Get()->AddSurfaceForNativeWidget(
         gpu::SurfaceRecord(surface_.CopyRetainOwnership(),
                            false /* can_be_used_with_surface_control */));
@@ -172,11 +172,10 @@ class MojoAndroidOverlayTest : public ::testing::Test {
   // The client under test.
   std::unique_ptr<AndroidOverlay> overlay_client_;
 
-  // If we create a surface, then these are the SurfaceTexture that owns it,
-  // the surface itself, and the key that we registered with GpuSurfaceLookup,
-  // respectively.  We could probably mock out GpuSurfaceLookup, but we'd still
-  // have to provide a (mock) ScopedJavaSurface, which isn't easy.
-  scoped_refptr<gl::SurfaceTexture> surface_texture_;
+  // If we create a surface, then these the surface itself, and the key that we
+  // registered with GpuSurfaceLookup, respectively.  We could probably mock out
+  // GpuSurfaceLookup, but we'd still have to provide a (mock)
+  // ScopedJavaSurface, which isn't easy.
   gl::ScopedJavaSurface surface_;
   int surface_key_ = 0;
 

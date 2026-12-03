@@ -255,6 +255,28 @@ gl::ScopedJavaSurface ImageReaderGLOwner::CreateJavaSurface() const {
   return gl::ScopedJavaSurface(j_surface, /*auto_release=*/true);
 }
 
+gl::ScopedJavaSurface ImageReaderGLOwner::CreateJaveSurfaceForTesting() {
+  AImageReader* reader = nullptr;
+  AImageReader_newWithUsage(1280, 720, AIMAGE_FORMAT_PRIVATE,
+                            AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE, 1,
+                            &reader);
+  CHECK(reader);
+
+  ANativeWindow* window = nullptr;
+  AImageReader_getWindow(reader, &window);
+  CHECK(window);
+
+  JNIEnv* env = base::android::AttachCurrentThread();
+  auto j_surface =
+      jni_zero::AdoptRef(env, ANativeWindow_toSurface(env, window));
+  CHECK(j_surface);
+
+  auto result = gl::ScopedJavaSurface(j_surface, /*auto_release=*/true);
+  AImageReader_delete(reader);
+
+  return result;
+}
+
 bool ImageReaderGLOwner::UpdateTexImage(bool discard) {
   base::AutoLock auto_lock(lock_);
 

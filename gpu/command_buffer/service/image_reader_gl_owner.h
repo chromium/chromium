@@ -70,6 +70,8 @@ class GPU_GLES2_EXPORT ImageReaderGLOwner : public TextureOwner,
   bool OnMemoryDump(const base::trace_event::MemoryDumpArgs& args,
                     base::trace_event::ProcessMemoryDump* pmd) override;
 
+  static gl::ScopedJavaSurface CreateJaveSurfaceForTesting();
+
  protected:
   void ReleaseResources() override;
 

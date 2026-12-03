@@ -12,6 +12,7 @@
 
 #include "base/android/android_info.h"
 #include "base/android/jni_android.h"
+#include "base/android/jni_string.h"
 #include "base/android/scoped_hardware_buffer_handle.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -27,6 +28,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/types/expected.h"
+#include "gpu/command_buffer/service/image_reader_gl_owner.h"
 #include "gpu/command_buffer/service/mock_texture_owner.h"
 #include "gpu/command_buffer/service/ref_counted_lock_for_test.h"
 #include "gpu/config/gpu_finch_features.h"
@@ -294,8 +296,9 @@ class MediaCodecVideoDecoderTest : public testing::TestWithParam<VideoCodec> {
     // We need to send an object as the media crypto, but MCVD shouldn't
     // use it for anything.  Just send in some random java object, so that
     // it's not null.
+    JNIEnv* env = base::android::AttachCurrentThread();
     media_crypto_ = base::android::ScopedJavaGlobalRef<jobject>(
-        gl::SurfaceTexture::Create(0)->j_surface_texture());
+        base::android::ConvertUTF8ToJavaString(env, "crypto"));
   }
 
   // Just call Initialize(). MCVD will be waiting for a call to Decode() before
@@ -339,12 +342,11 @@ class MediaCodecVideoDecoderTest : public testing::TestWithParam<VideoCodec> {
     auto overlay_ptr = std::make_unique<MockAndroidOverlay>();
     auto* overlay = overlay_ptr.get();
 
-    if (!java_surface_) {
-      java_surface_ = base::android::ScopedJavaGlobalRef<jobject>(
-          gl::SurfaceTexture::Create(0)->j_surface_texture());
+    if (java_surface_.IsEmpty()) {
+      java_surface_ = gpu::ImageReaderGLOwner::CreateJaveSurfaceForTesting();
     }
     EXPECT_CALL(*overlay, GetJavaSurface())
-        .WillRepeatedly(ReturnRef(java_surface_));
+        .WillRepeatedly(ReturnRef(java_surface_.j_surface()));
 
     surface_chooser_->ProvideOverlay(std::move(overlay_ptr));
     return overlay;
@@ -459,7 +461,7 @@ class MediaCodecVideoDecoderTest : public testing::TestWithParam<VideoCodec> {
   base::test::ScopedFeatureList block_model_feature_list_;
   const VideoCodec codec_;
   base::test::SingleThreadTaskEnvironment task_environment_;
-  base::android::ScopedJavaGlobalRef<jobject> java_surface_;
+  gl::ScopedJavaSurface java_surface_;
   scoped_refptr<DecoderBuffer> fake_decoder_buffer_;
   std::unique_ptr<MockDeviceInfo> device_info_;
   std::unique_ptr<FakeCodecAllocator> codec_allocator_;
@@ -664,7 +666,7 @@ TEST_P(MediaCodecVideoDecoderTest, CodecIsCreatedWithChosenOverlay) {
   ASSERT_TRUE(
       InitializeWithOverlay_OneDecodePending(TestVideoConfig::Large(codec_)));
   EXPECT_TRUE(base::android::AttachCurrentThread()->IsSameObject(
-      java_surface_.obj(),
+      java_surface_.j_surface().obj(),
       codec_allocator_->most_recent_config->surface.obj()));
 }
 

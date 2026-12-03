@@ -26,7 +26,7 @@ class MockAndroidOverlay : public testing::NiceMock<AndroidOverlay>,
   ~MockAndroidOverlay() override;
 
   MOCK_METHOD1(ScheduleLayout, void(const gfx::Rect&));
-  MOCK_CONST_METHOD0(GetJavaSurface, base::android::JavaRef<jobject>&());
+  MOCK_CONST_METHOD0(GetJavaSurface, const base::android::JavaRef<jobject>&());
 
   // Set |config_|.  Sometimes, it's convenient to do this after construction,
   // especially if one must create the overlay before the factory provides it
