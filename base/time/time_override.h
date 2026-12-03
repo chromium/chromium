@@ -12,6 +12,12 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 
+#if BUILDFLAG(IS_WIN) && !defined(ARCH_CPU_ARM64)
+#include <stdint.h>
+
+#include "base/memory/stack_allocated.h"
+#endif
+
 namespace base {
 
 using TimeNowFunction = decltype(&Time::Now);
@@ -100,6 +106,41 @@ extern std::atomic<ThreadTicksNowFunction> g_thread_ticks_now_function;
 extern std::atomic<RealTicksNowFunction> g_real_ticks_now_function;
 
 }  // namespace internal
+
+#if BUILDFLAG(IS_WIN) && !defined(ARCH_CPU_ARM64)
+namespace time_internal {
+
+// Interface for injecting deterministic TSC and QPC primitives when testing
+// TSCTicksPerSecond().
+class BASE_EXPORT TSCCalibrationClock {
+ public:
+  virtual ~TSCCalibrationClock() = default;
+
+  virtual uint64_t ReadTSC() = 0;
+  virtual int64_t ReadQPC() = 0;
+  virtual int64_t ReadQPF() = 0;
+};
+
+// Installs a `TSCCalibrationClock` for the duration of its lifetime, saving and
+// restoring calibration state across its scope.
+class BASE_EXPORT ScopedTSCCalibrationClockForTesting {
+  STACK_ALLOCATED();
+
+ public:
+  explicit ScopedTSCCalibrationClockForTesting(TSCCalibrationClock& clock);
+  ScopedTSCCalibrationClockForTesting(
+      const ScopedTSCCalibrationClockForTesting&) = delete;
+  ScopedTSCCalibrationClockForTesting& operator=(
+      const ScopedTSCCalibrationClockForTesting&) = delete;
+  ~ScopedTSCCalibrationClockForTesting();
+
+ private:
+  double previous_rate_ = 0.0;
+  int64_t previous_qpf_ = 0;
+};
+
+}  // namespace time_internal
+#endif  // BUILDFLAG(IS_WIN) && !defined(ARCH_CPU_ARM64)
 
 }  // namespace base
 

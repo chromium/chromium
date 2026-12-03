@@ -23,6 +23,10 @@
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
+#if !defined(ARCH_CPU_ARM64)
+#include "base/time/time_override.h"
+#endif
+
 namespace base {
 namespace {
 
@@ -281,6 +285,59 @@ TEST(TimeTicks, TSCTicksPerSecond) {
     EXPECT_NEAR(tsc_mhz_measured, processor_mhz_from_registry,
                 0.005 * processor_mhz_from_registry);
   }
+}
+
+// Deterministic fake clock for testing `time_internal::TSCTicksPerSecond()`.
+class FakeTSCCalibrationClock : public time_internal::TSCCalibrationClock {
+ public:
+  static constexpr int64_t kQpf = 10'000'000;            // 10 MHz
+  static constexpr double kTrueTscHz = 3'000'000'000.0;  // 3.0 GHz
+
+  // time_internal::TSCCalibrationClock:
+  uint64_t ReadTSC() override { return base_tsc_; }
+
+  int64_t ReadQPC() override { return qpc_; }
+
+  int64_t ReadQPF() override { return kQpf; }
+
+  void AdvanceTime(double seconds) {
+    qpc_ += static_cast<int64_t>(seconds * kQpf);
+    base_tsc_ += static_cast<uint64_t>(seconds * kTrueTscHz);
+  }
+
+  void set_qpc(int64_t qpc) { qpc_ = qpc; }
+
+ private:
+  int64_t qpc_ = 100'000'000;
+  uint64_t base_tsc_ = 100'000'000'000ULL;
+};
+
+class TSCTicksPerSecondCalibrationTest : public ::testing::Test {
+ protected:
+  static void SetUpTestSuite() {
+    if (!time_internal::HasConstantRateTSC()) {
+      GTEST_SKIP() << "CPU does not report constant-rate TSC.";
+    }
+  }
+};
+
+TEST_F(TSCTicksPerSecondCalibrationTest, SameCoreCalibration) {
+  FakeTSCCalibrationClock clock;
+  time_internal::ScopedTSCCalibrationClockForTesting override(clock);
+
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  clock.AdvanceTime(0.049);
+  EXPECT_EQ(time_internal::TSCTicksPerSecond(), 0.0);
+
+  clock.AdvanceTime(0.002);  // Total 51 ms.
+  EXPECT_DOUBLE_EQ(time_internal::TSCTicksPerSecond(),
+                   FakeTSCCalibrationClock::kTrueTscHz);
+
+  // Subsequent calls return the cached value without re-reading clocks.
+  clock.set_qpc(-1);
+  EXPECT_DOUBLE_EQ(time_internal::TSCTicksPerSecond(),
+                   FakeTSCCalibrationClock::kTrueTscHz);
 }
 #endif
 
