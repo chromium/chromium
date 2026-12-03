@@ -12,6 +12,9 @@
 #import "components/enterprise/browser/reporting/common_pref_names.h"
 #import "components/policy/core/browser/cloud/user_policy_signin_service_util.h"
 #import "components/policy/core/common/cloud/cloud_policy_client_registration_helper.h"
+#import "components/policy/core/common/cloud/cloud_policy_core.h"
+#import "components/policy/core/common/cloud/cloud_policy_manager.h"
+#import "components/policy/core/common/cloud/cloud_policy_store.h"
 #import "components/policy/core/common/policy_logger.h"
 #import "components/policy/core/common/policy_pref_names.h"
 #import "components/prefs/pref_service.h"
@@ -136,6 +139,12 @@ std::string UserPolicySigninService::GetProfileId() {
 }
 
 base::TimeDelta UserPolicySigninService::GetTryRegistrationDelay() {
+  // The registration is restored from the policy cache, so register right away
+  // if the cache couldn't be loaded instead of waiting for the next check.
+  if (policy_manager()->core()->store()->status() !=
+      CloudPolicyStore::STATUS_OK) {
+    return base::TimeDelta();
+  }
   return GetTryRegistrationDelayFromPrefs(pref_service_);
 }
 

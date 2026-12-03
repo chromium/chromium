@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/policy/model/cloud/user_policy_signin_service.h"
 
+#import <cstdint>
 #import <memory>
 #import <utility>
 
@@ -21,6 +22,7 @@
 #import "components/policy/core/browser/cloud/user_policy_signin_service_util.h"
 #import "components/policy/core/common/cloud/cloud_external_data_manager.h"
 #import "components/policy/core/common/cloud/cloud_policy_constants.h"
+#import "components/policy/core/common/cloud/cloud_policy_store.h"
 #import "components/policy/core/common/cloud/mock_device_management_service.h"
 #import "components/policy/core/common/cloud/mock_user_cloud_policy_store.h"
 #import "components/policy/core/common/cloud/user_cloud_policy_manager.h"
@@ -241,6 +243,16 @@ class UserPolicySigninServiceTest : public PlatformTest {
         identity_test_env_.identity_manager(),
         enterprise_groups_profile_handler_.get(),
         profile_->GetSharedURLLoaderFactory());
+  }
+
+  // Sets `policy_prefs::kLastPolicyCheckTime` on `prefs` to one hour ago and
+  // returns the serialized timestamp value.
+  int64_t SetRecentLastPolicyCheckTime(PrefService* prefs) {
+    const int64_t check_time = (base::Time::Now() - base::Hours(1))
+                                   .ToDeltaSinceWindowsEpoch()
+                                   .InMicroseconds();
+    prefs->SetInt64(policy_prefs::kLastPolicyCheckTime, check_time);
+    return check_time;
   }
 
   // Does and complete the registration job that was queued and that is
@@ -563,6 +575,60 @@ TEST_F(UserPolicySigninServiceTest, IgnorePendingRegistrationAfterShutdown) {
 
   // Verify that no registration takes place because the task was cancelled.
   EXPECT_FALSE(IsRequestActive());
+}
+
+// Tests that registration starts right away when the policy cache fails to
+// load, even if the last registration attempt was recent.
+TEST_F(UserPolicySigninServiceTest, RegisterImmediately_WhenCacheLoadFails) {
+  identity_test_env()->MakePrimaryAccountAvailable(
+      kManagedTestUser, signin::ConsentLevel::kSignin);
+  const int64_t last_check_time =
+      SetRecentLastPolicyCheckTime(profile_->GetPrefs());
+  ASSERT_GE(GetTryRegistrationDelayFromPrefs(profile_->GetPrefs()),
+            base::Hours(23));
+
+  // Initialize the service while the policy cache is still loading.
+  InitUserPolicySigninService();
+  ASSERT_TRUE(manager_->core()->service());
+  EXPECT_FALSE(IsRequestActive());
+
+  // Registration starts as soon as the cache fails to load, without advancing
+  // the clock.
+  mock_store_->status_ = CloudPolicyStore::STATUS_LOAD_ERROR;
+  mock_store_->NotifyStoreError();
+  EXPECT_TRUE(IsRequestActive());
+  EXPECT_GT(profile_->GetPrefs()->GetInt64(policy_prefs::kLastPolicyCheckTime),
+            last_check_time);
+
+  DoPendingRegistration(/*with_dm_token=*/true,
+                        /*with_oauth_token_success=*/true);
+  EXPECT_TRUE(manager_->core()->client()->is_registered());
+}
+
+// Tests that the registration delay still applies when the policy cache loads
+// successfully, even if it holds no policy.
+TEST_F(UserPolicySigninServiceTest, DelayRegistration_WhenCacheLoadSucceeds) {
+  identity_test_env()->MakePrimaryAccountAvailable(
+      kManagedTestUser, signin::ConsentLevel::kSignin);
+  SetRecentLastPolicyCheckTime(profile_->GetPrefs());
+  const base::TimeDelta delay =
+      GetTryRegistrationDelayFromPrefs(profile_->GetPrefs());
+  ASSERT_GE(delay, base::Hours(23));
+
+  mock_store_->NotifyStoreLoaded();
+  InitUserPolicySigninService();
+  EXPECT_FALSE(IsRequestActive());
+
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_FALSE(IsRequestActive());
+
+  // Registration starts once the delay has elapsed.
+  task_environment_.FastForwardBy(delay - base::Hours(1));
+  EXPECT_TRUE(IsRequestActive());
+
+  DoPendingRegistration(/*with_dm_token=*/true,
+                        /*with_oauth_token_success=*/true);
+  EXPECT_TRUE(manager_->core()->client()->is_registered());
 }
 
 }  // namespace policy
