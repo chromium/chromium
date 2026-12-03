@@ -964,6 +964,10 @@ void SessionServiceImpl::DeferRequestForRefresh(
       "Net.DeviceBoundSessions.ProactiveRefreshAlreadyInProgressOnDeferAttempt",
       proactive_refresh_in_progress);
   if (proactive_refresh_in_progress) {
+    // Lets `UnblockWaitingRequests()` record how long requests wait on a
+    // refresh that started in the background.
+    proactive_it->second.joined_by_deferred_request = true;
+
     // This request joins the in-flight proactive refresh instead of starting a
     // new one, so that refresh now blocks a user request and needs
     // user-blocking priority and the interactive timeout:
@@ -1061,6 +1065,11 @@ void SessionServiceImpl::UnblockWaitingRequests(
   auto deferred_node = deferred_requests_.extract(session_key);
   const bool has_proactive_request = !proactive_node.empty();
   const bool has_deferred_request = !deferred_node.empty();
+  // Whether the deferred requests waited on a proactive or prewarm refresh
+  // instead of one they triggered.
+  const bool joined_proactive_refresh =
+      has_proactive_request &&
+      proactive_node.mapped().joined_by_deferred_request;
 
   if (has_proactive_request) {
     base::UmaHistogramTimes("Net.DeviceBoundSessions.ProactiveRefreshDuration",
@@ -1149,6 +1158,14 @@ void SessionServiceImpl::UnblockWaitingRequests(
   for (auto& request : requests) {
     base::UmaHistogramTimes("Net.DeviceBoundSessions.RequestDeferredDuration",
                             request.timer.Elapsed());
+    if (joined_proactive_refresh) {
+      // Medium times, so that waits ending at the 20s or 30s fetch timeout
+      // land in their own buckets instead of the overflow bucket.
+      base::UmaHistogramMediumTimes(
+          "Net.DeviceBoundSessions.RequestDeferredDuration."
+          "JoinedProactiveRefresh",
+          request.timer.Elapsed());
+    }
     base::UmaHistogramEnumeration("Net.DeviceBoundSessions.DeferralResult",
                                   result);
     if (request.timer.Elapsed() <= base::Milliseconds(1)) {

@@ -5681,6 +5681,8 @@ TEST_F(SessionServiceImplTest, DeferringRefreshBlocksDeferring) {
 }
 
 TEST_F(SessionServiceImplTest, DeferredWaitersCanTriggerAnotherRefresh) {
+  base::HistogramTester histograms;
+
   // Register a session with kSessionId.
   AddSessionsForTesting({{kSessionId, kRefreshUrlString, kOrigin}});
 
@@ -5733,6 +5735,10 @@ TEST_F(SessionServiceImplTest, DeferredWaitersCanTriggerAnotherRefresh) {
 
   RefreshResult result2 = future2.Take();
   EXPECT_EQ(result2, RefreshResult::kRefreshedAsWaiter);
+  // Neither request waited on a proactive refresh.
+  histograms.ExpectTotalCount(
+      "Net.DeviceBoundSessions.RequestDeferredDuration.JoinedProactiveRefresh",
+      0);
 
   // Simulate what `URLRequestHttpJob` does when it receives the callback.
   SessionKey session_key{site, Session::Id(kSessionId)};
@@ -5808,6 +5814,15 @@ TEST_F(SessionServiceImplTest, ProactiveRefreshBlocksDeferring) {
   service().DeferRequestForRefresh(*dbsc_request, deferral,
                                    future.GetCallback());
 
+  // Defer a second request onto the same proactive refresh.
+  std::unique_ptr<URLRequest> request2 =
+      context()->CreateRequest(kTestUrl, IDLE, &delegate, kDummyAnnotation,
+                               net::handles::kInvalidNetworkHandle);
+  DbscRequest dbsc_request2(request2.get());
+  base::test::TestFuture<RefreshResult> future2;
+  service().DeferRequestForRefresh(dbsc_request2, deferral,
+                                   future2.GetCallback());
+
   // We still only do the proactive refresh
   EXPECT_EQ(tracker.num_pending_refreshes(), 1);
 
@@ -5815,10 +5830,15 @@ TEST_F(SessionServiceImplTest, ProactiveRefreshBlocksDeferring) {
       RegistrationResult(RegistrationResult::NoSessionConfigChange(),
                          /*maybe_stored_cookies=*/{}));
   EXPECT_EQ(future.Take(), RefreshResult::kRefreshedAsWaiter);
+  EXPECT_EQ(future2.Take(), RefreshResult::kRefreshedAsWaiter);
 
   histograms.ExpectUniqueSample(
       "Net.DeviceBoundSessions.ProactiveRefreshAttempt",
       SessionServiceImpl::ProactiveRefreshAttempt::kAttempted, 1);
+  // One sample per request that waited on the proactive refresh.
+  histograms.ExpectTotalCount(
+      "Net.DeviceBoundSessions.RequestDeferredDuration.JoinedProactiveRefresh",
+      2);
 }
 
 TEST_F(SessionServiceImplTest, UpgradesJoinedProactiveRefreshWhenEnabled) {
@@ -6566,6 +6586,8 @@ TEST_F(SessionServiceImplTest,
 
 TEST_F(SessionServiceImplTest,
        PrewarmSessionsForUrl_SigningQuotaExceededJoinsDeferredRefresh) {
+  base::HistogramTester histograms;
+
   AddSessionsForTesting({{kSessionId, kRefreshUrlString, kOrigin}});
 
   RefreshTracker tracker;
@@ -6608,6 +6630,11 @@ TEST_F(SessionServiceImplTest,
   ASSERT_TRUE(future.Wait());
   EXPECT_THAT(future.Get().results,
               testing::ElementsAre(RefreshResult::kRefreshed));
+  // The prewarm joined the deferred request's refresh, so the deferred request
+  // didn't wait on a proactive refresh.
+  histograms.ExpectTotalCount(
+      "Net.DeviceBoundSessions.RequestDeferredDuration.JoinedProactiveRefresh",
+      0);
 }
 
 TEST_F(SessionServiceImplTest,

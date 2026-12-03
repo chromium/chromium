@@ -2436,6 +2436,23 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram
+    name="Net.DeviceBoundSessions.RequestDeferredDuration.JoinedProactiveRefresh"
+    units="ms" expires_after="2027-05-02">
+  <owner>ahijazi@chromium.org</owner>
+  <owner>chrome-counter-abuse-alerts@google.com</owner>
+  <summary>
+    Like Net.DeviceBoundSessions.RequestDeferredDuration, but only logged for
+    requests that waited on a refresh that started in the background (a
+    proactive or prewarm refresh) instead of one started for a deferred request.
+    Includes every request that waited on that refresh, not only the first one
+    to join it. Logged once per deferral when the waiting requests are
+    unblocked, usually when the refresh completes. Unlike
+    Net.DeviceBoundSessions.RequestDeferredDuration, this goes up to 3 minutes,
+    so waits that end at the 20s or 30s refresh fetch timeout are visible.
+  </summary>
+</histogram>
+
 <histogram name="Net.DeviceBoundSessions.RequestsDeferredForInitialization"
     units="requests" expires_after="2027-05-02">
   <owner>drubery@chromium.org</owner>

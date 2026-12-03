@@ -203,6 +203,9 @@ class NET_EXPORT SessionServiceImpl : public SessionService {
     // fetch is in flight. Null until the fetcher is created (which may wait for
     // the session key to be restored) and after it is destroyed.
     base::WeakPtr<RegistrationFetcher> fetcher;
+    // Whether a deferred request joined this refresh instead of starting its
+    // own. Requests deferred later for the same session wait on it too.
+    bool joined_by_deferred_request = false;
   };
 
   // Parameters required to initiate a session refresh. Encapsulates trigger
