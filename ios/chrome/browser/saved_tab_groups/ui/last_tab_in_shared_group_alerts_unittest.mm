@@ -38,7 +38,11 @@ TEST_F(LastTabInSharedGroupAlertsTest, OffersDeleteKeepAndCancelToOwner) {
       });
 
   EXPECT_EQ(UIAlertControllerStyleActionSheet, alert.preferredStyle);
-  EXPECT_EQ(source_view, alert.popoverPresentationController.sourceView);
+  // Before iOS 26, action sheets are not presented as popovers on iPhone, so
+  // there is no popover presentation controller to anchor.
+  if (@available(iOS 26, *)) {
+    EXPECT_EQ(source_view, alert.popoverPresentationController.sourceView);
+  }
   EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_TAB_GROUP_CONFIRMATION_KEEP_TITLE),
               alert.title);
   NSString* expected_message = [NSString
