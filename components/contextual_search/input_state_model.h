@@ -186,7 +186,7 @@ class InputStateModel {
   const std::optional<LensCrop>& lens_crop() const { return lens_crop_; }
   uint64_t lens_crop_sequence() const { return lens_crop_sequence_; }
 
-  // Gets the `PrefService`.
+  // Sets the `PrefService`.
   void SetPrefService(PrefService* pref_service);
 
   // Returns the effective input types. This includes explicitly uploaded
