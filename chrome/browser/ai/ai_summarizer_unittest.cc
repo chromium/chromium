@@ -219,8 +219,7 @@ class AISummarizerTest : public AITestUtils::AITestBase {
     AITestUtils::TestStreamingResponder responder;
     summarizer.Summarize(input, context, responder.BindRemote());
     EXPECT_TRUE(responder.WaitForCompletion());
-    // Return Summarizer's response without the final empty string chunk.
-    return responder.responses_without_last();
+    return responder.responses();
   }
 
   void EnsureModelIsReady() {

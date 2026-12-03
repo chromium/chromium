@@ -293,7 +293,7 @@ void AISummarizer::ModelExecutionCallback(
 
   auto response = optimization_guide::ParsedAnyMetadata<
       optimization_guide::proto::StringValue>(result.response->response);
-  if (response->has_value()) {
+  if (response && !response->value().empty()) {
     responder->OnStreaming(response->value());
   }
   if (result.response->is_complete) {

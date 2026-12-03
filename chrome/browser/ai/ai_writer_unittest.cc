@@ -207,8 +207,7 @@ class AIWriterTest : public AITestUtils::AITestBase {
     AITestUtils::TestStreamingResponder responder;
     writer.Write(input, context, responder.BindRemote());
     EXPECT_TRUE(responder.WaitForCompletion());
-    // Return Writer's response without the final empty string chunk.
-    return responder.responses_without_last();
+    return responder.responses();
   }
 
   void EnsureModelIsReady() {

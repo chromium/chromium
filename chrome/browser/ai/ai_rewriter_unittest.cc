@@ -207,8 +207,7 @@ class AIRewriterTest : public AITestUtils::AITestBase {
     AITestUtils::TestStreamingResponder responder;
     rewriter.Rewrite(kInputString, kContextString, responder.BindRemote());
     EXPECT_TRUE(responder.WaitForCompletion());
-    // Return Rewrite's response without the final empty string chunk.
-    return responder.responses_without_last();
+    return responder.responses();
   }
 
   void EnsureModelIsReady() {

@@ -227,7 +227,7 @@ void AIWriter::ModelExecutionCallback(
   auto response = optimization_guide::ParsedAnyMetadata<
       optimization_guide::proto::WritingAssistanceApiResponse>(
       result.response->response);
-  if (response) {
+  if (response && !response->output().empty()) {
     responder->OnStreaming(response->output());
   }
   if (result.response->is_complete) {

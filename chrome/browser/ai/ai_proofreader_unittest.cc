@@ -171,8 +171,7 @@ class AIProofreaderTest : public AITestUtils::AITestBase {
     AITestUtils::TestStreamingResponder responder;
     proofreader.Proofread(kInputString, responder.BindRemote());
     EXPECT_TRUE(responder.WaitForCompletion());
-    // Return Proofreader's response without the final empty string chunk.
-    return responder.responses_without_last();
+    return responder.responses();
   }
 
   void EnsureModelIsReady() {
@@ -412,8 +411,7 @@ TEST_F(AIProofreaderTest, GetCorretionTypeDefault) {
   AITestUtils::TestStreamingResponder responder;
   proofreader_remote->GetCorrectionsTypes(kCorrections, responder.BindRemote());
   EXPECT_TRUE(responder.WaitForCompletion());
-  EXPECT_THAT(responder.responses_without_last(),
-              ElementsAreArray({"Correction type"}));
+  EXPECT_THAT(responder.responses(), ElementsAreArray({"Correction type"}));
 }
 
 TEST_F(AIProofreaderTest, Priority) {
@@ -474,7 +472,7 @@ TEST_F(AIProofreaderTest, DynamicConstraints) {
   AITestUtils::TestStreamingResponder responder;
   proofreader_remote->GetCorrectionsTypes(kCorrections, responder.BindRemote());
   EXPECT_TRUE(responder.WaitForCompletion());
-  EXPECT_THAT(responder.responses_without_last(),
+  EXPECT_THAT(responder.responses(),
               ElementsAreArray({"Hint: constrained_decoding ",
                                 "Constraint: regex ^Correction type.*",
                                 "Correction type: Spelling"}));
@@ -502,7 +500,7 @@ TEST_F(AIProofreaderTest, NoConstraints) {
   AITestUtils::TestStreamingResponder responder;
   proofreader_remote->GetCorrectionsTypes(kCorrections, responder.BindRemote());
   EXPECT_TRUE(responder.WaitForCompletion());
-  EXPECT_THAT(responder.responses_without_last(),
+  EXPECT_THAT(responder.responses(),
               ElementsAreArray({"Correction type: Spelling"}));
 }
 
@@ -523,7 +521,7 @@ TEST_F(AIProofreaderTest, NoMetadata) {
   AITestUtils::TestStreamingResponder responder;
   proofreader_remote->GetCorrectionsTypes(kCorrections, responder.BindRemote());
   EXPECT_TRUE(responder.WaitForCompletion());
-  EXPECT_THAT(responder.responses_without_last(),
+  EXPECT_THAT(responder.responses(),
               ElementsAreArray({"Correction type: Spelling"}));
 }
 

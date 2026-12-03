@@ -64,11 +64,6 @@ class AITestUtils {
 
     const std::vector<std::string> responses() const { return responses_; }
     const std::vector<std::string>& thoughts() const { return thoughts_; }
-    const std::vector<std::string> responses_without_last() const {
-      EXPECT_TRUE(responses_.size() > 1);
-      EXPECT_EQ(responses_.back(), "");
-      return std::vector<std::string>(responses_.begin(), responses_.end() - 1);
-    }
 
     uint64_t current_tokens() const { return current_tokens_; }
 
