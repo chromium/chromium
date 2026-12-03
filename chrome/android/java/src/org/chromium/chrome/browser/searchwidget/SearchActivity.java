@@ -323,7 +323,12 @@ public class SearchActivity extends AsyncInitializationActivity
         setContentView(contentView);
         mStartupMetricsTracker.registerSearchActivityViewObserver(contentView);
         mSnackbarManager =
-                new SnackbarManager(this, contentView, null, null, getModalDialogManager());
+                new SnackbarManager(
+                        this,
+                        assertNonNull(contentView.findViewById(R.id.bottom_container)),
+                        null,
+                        null,
+                        getModalDialogManager());
 
         // Creates {@link LocationBarCoordinator}, {@link SearchBoxDataProvider}, and {@link
         // LocationBarEmbedderUiOverrides} in addition to handling other UI specific logic.
