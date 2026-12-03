@@ -13,6 +13,9 @@
       "path": "agents/skills/android-unit-test"
     },
     {
+      "path": "agents/skills/gold-triage"
+    },
+    {
       "path": "agents/skills/java-memory-leaks"
     },
     {

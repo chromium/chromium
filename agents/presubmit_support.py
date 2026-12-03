@@ -26,6 +26,7 @@ def get_agents_python_path_entries() -> list[pathlib.Path]:
             / 'analyzing-sql-traces'
             / 'scripts'
         ),
+        (CHROMIUM_SRC_DIR / 'agents' / 'skills' / 'gold-triage' / 'scripts'),
         (
             CHROMIUM_SRC_DIR
             / 'agents'
