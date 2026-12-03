@@ -1336,7 +1336,7 @@ void ProcessVideoNode(const HTMLVideoElement& video_element,
   }
 
   auto video_data = mojom::blink::AIPageContentVideoData::New();
-  KURL video_url = video_element.SourceURL();
+  const KURL& video_url = video_element.currentSrc();
   // TODO(b/382558422): Consider filtering out data URLs.
   video_data->url = video_url;
   video_data->source_origin = GetOriginForUrl(video_url, &video_element);
