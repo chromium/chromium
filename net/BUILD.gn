@@ -2960,10 +2960,8 @@ if (is_ios) {
 
   bundle_data("registry_controlled_domains_bundle_data") {
     testonly = true
-    sources = [
-      "//net/base/registry_controlled_domains/effective_tld_names.dat",
-      "//net/base/registry_controlled_domains/effective_tld_names.gperf",
-    ]
+    sources =
+        [ "//net/base/registry_controlled_domains/effective_tld_names.dat" ]
     outputs = [ "{{bundle_resources_dir}}/" +
                 "{{source_root_relative_dir}}/{{source_file_part}}" ]
   }

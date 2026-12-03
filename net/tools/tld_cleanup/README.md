@@ -17,13 +17,11 @@ When updating `src/net/base/registry_controlled_domains/effective_tld_names.dat`
    ```
 1. Diff the changes and restore any changes annotated with a `// CHROMIUM`
    comment.
-1. Build the `tld_cleanup` target.
-1. Run `tld_cleanup` (no arguments needed), typically from `src/out/Default`.
-   It will re-generate
-   `src/net/base/registry_controlled_domains/effective_tld_names.gperf`.
-1. Check in the updated `effective_tld_names.dat`, `effective_tld_names.gperf`.
+1. Check in the updated `effective_tld_names.dat`.
 
-Note that gperf is no longer used for effective_tld_names, but when building
-Chromium, the file `effective_tld_names.gperf` will be parsed by `make_dafsa.py`
-to generate the file `effective_tld_names-inc.cc`, which is included in
+When building Chromium, `tld_cleanup` compiles and runs automatically to
+generate `effective_tld_names.gperf` from `effective_tld_names.dat`. Note that
+`gperf` itself is no longer used for `effective_tld_names`; instead, the
+generated `effective_tld_names.gperf` is parsed by `make_dafsa.py` to generate
+`effective_tld_names-reversed-inc.cc`, which is included in
 `registry_controlled_domain.cc`.

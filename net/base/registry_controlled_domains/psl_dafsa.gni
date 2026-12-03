@@ -18,12 +18,13 @@ import("//net/tools/dafsa/make_dafsa.gni")
 #   namespace (required):
 #       C++ namespace in which to place the generated `kDafsa` array.
 #
-#   testonly, visibility (optional):
+#   deps, testonly, visibility (optional):
 #       Standard GN meanings.
 template("psl_dafsa") {
   make_dafsa(target_name) {
     forward_variables_from(invoker,
                            [
+                             "deps",
                              "namespace",
                              "source",
                              "testonly",

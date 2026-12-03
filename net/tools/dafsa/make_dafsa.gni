@@ -17,7 +17,7 @@
 #       `$target_gen_dir/<source_name>-reversed-inc.cc`; otherwise names it
 #       `$target_gen_dir/<source_name>-inc.cc`.
 #
-#   testonly, visibility (optional):
+#   deps, testonly, visibility (optional):
 #       Standard GN meanings.
 template("make_dafsa") {
   assert(defined(invoker.source), "source must be defined for $target_name")
@@ -35,6 +35,7 @@ template("make_dafsa") {
   action(target_name) {
     forward_variables_from(invoker,
                            [
+                             "deps",
                              "testonly",
                              "visibility",
                            ])

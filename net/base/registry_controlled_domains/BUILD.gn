@@ -47,7 +47,8 @@ compiled_action("generate_effective_tld_names_gperf") {
 
 _gperf_files = [
   {
-    source = "effective_tld_names.gperf"
+    source = "$target_gen_dir/effective_tld_names.gperf"
+    deps = [ ":generate_effective_tld_names_gperf" ]
     namespace = "net::registry_controlled_domains"
     testonly = false
   },
@@ -94,6 +95,9 @@ foreach(_item, _gperf_files) {
   psl_dafsa(_reversed_target_name) {
     source = _item.source
     namespace = _item.namespace
+    if (defined(_item.deps)) {
+      deps = _item.deps
+    }
     testonly = _item.testonly
   }
   if (_item.testonly) {
@@ -107,6 +111,9 @@ foreach(_item, _gperf_files) {
   make_dafsa(_string_test_set_target_name) {
     source = _item.source
     namespace = _item.namespace
+    if (defined(_item.deps)) {
+      deps = _item.deps
+    }
     testonly = true
   }
   _generated_lookup_string_test_set_targets +=

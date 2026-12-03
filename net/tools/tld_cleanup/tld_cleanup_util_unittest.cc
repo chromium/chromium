@@ -207,7 +207,7 @@ TEST(TldCleanupUtilTest, RuleSerialize) {
             get_bitmask({kException, kPrivate}));
 }
 
-TEST(TldCleanupUtilTest, GperfIsUpToDate) {
+TEST(TldCleanupUtilTest, EffectiveTldNamesDatIsValid) {
   base::ScopedTempDir temp_dir;
   ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
 
@@ -231,10 +231,7 @@ TEST(TldCleanupUtilTest, GperfIsUpToDate) {
 #endif
   );
 
-  if (result == NormalizeResult::kSuccess) {
-    EXPECT_TRUE(base::ContentsEqual(
-        source_dir.AppendASCII("effective_tld_names.gperf"), temp_file));
-  }
+  EXPECT_THAT(base::GetFileSize(temp_file), testing::Optional(testing::Gt(0)));
 }
 
 }  // namespace net::tld_cleanup
