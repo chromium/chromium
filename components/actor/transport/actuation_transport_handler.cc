@@ -90,8 +90,8 @@ void ActuationTransportHandler::OnMessage(
                        message.resume_task());
       break;
     case proto::ServerToBrowserPayload::kResolveYield:
-      // TODO(crbug.com/557277384): Route ResolveYieldRequest through
-      // ActuationDelegate.
+      HandleResolveYield(message.request_id(), message.task_id(),
+                         message.resolve_yield());
       break;
     case proto::ServerToBrowserPayload::PAYLOAD_NOT_SET:
       break;
@@ -316,16 +316,58 @@ void ActuationTransportHandler::OnActComplete(
     const std::string& request_id,
     const std::string& task_id_str,
     proto::PerformActionsResponse response) {
-  if (response.status() != proto::PerformActionsResponse::STATUS_OK &&
-      IsTaskStoppedResultCode(response.action_status_code())) {
-    active_tasks_.erase(task_id_str);
-  }
+  MaybeEraseStoppedTask(task_id_str, response);
   proto::BrowserToServerPayload upstream;
   upstream.set_task_id(task_id_str);
   upstream.set_request_id(request_id);
   *upstream.mutable_perform_actions() = std::move(response);
   std::ignore =
       SendUpstreamMessage(stream_transport::PayloadType::kActuation, upstream);
+}
+
+void ActuationTransportHandler::HandleResolveYield(
+    const std::string& request_id,
+    const std::string& task_id_str,
+    const proto::ResolveYieldRequest& request) {
+  auto it = active_tasks_.find(task_id_str);
+  if (it == active_tasks_.end()) {
+    proto::ResolveYieldResponse response;
+    response.set_status(
+        proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
+    OnResolveYieldComplete(request_id, task_id_str, std::move(response));
+    return;
+  }
+  delegate_->ResolveYield(
+      it->second, request,
+      base::BindOnce(&ActuationTransportHandler::OnResolveYieldComplete,
+                     weak_ptr_factory_.GetWeakPtr(), request_id, task_id_str));
+}
+
+void ActuationTransportHandler::OnResolveYieldComplete(
+    const std::string& request_id,
+    const std::string& task_id_str,
+    proto::ResolveYieldResponse response) {
+  if (response.status() == proto::ResolveYieldResponse::STATUS_OK &&
+      response.has_perform_actions()) {
+    MaybeEraseStoppedTask(task_id_str, response.perform_actions());
+  }
+  proto::BrowserToServerPayload upstream;
+  upstream.set_task_id(task_id_str);
+  upstream.set_request_id(request_id);
+  *upstream.mutable_resolve_yield() = std::move(response);
+  std::ignore =
+      SendUpstreamMessage(stream_transport::PayloadType::kActuation, upstream);
+}
+
+void ActuationTransportHandler::MaybeEraseStoppedTask(
+    const std::string& task_id_str,
+    const proto::PerformActionsResponse& response) {
+  if (response.status() != proto::PerformActionsResponse::STATUS_OK &&
+      response.status() !=
+          proto::PerformActionsResponse::STATUS_YIELDED_TO_USER &&
+      IsTaskStoppedResultCode(response.action_status_code())) {
+    active_tasks_.erase(task_id_str);
+  }
 }
 
 }  // namespace actor

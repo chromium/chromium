@@ -59,6 +59,9 @@ class ActorKeyedServiceAdapter : public ActuationDelegate,
   void Act(TaskId task_id,
            const proto::PerformActionsRequest& request,
            ActCallback callback) override;
+  void ResolveYield(TaskId task_id,
+                    const proto::ResolveYieldRequest& request,
+                    ResolveYieldCallback callback) override;
 
   // ActorTaskDelegate:
   void OnTabAddedToTask(TaskId task_id,

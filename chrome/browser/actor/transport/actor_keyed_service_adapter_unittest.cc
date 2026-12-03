@@ -1194,5 +1194,24 @@ TEST_F(ActorKeyedServiceAdapterTest,
   ExpectTaskStoppedWithChromeFailure();
 }
 
+TEST_F(ActorKeyedServiceAdapterTest,
+       ResolveYieldReturnsNotFoundWithoutActiveYield) {
+  TaskId task_id = StartTransportTaskAndRecordStateChanges();
+
+  proto::ResolveYieldRequest request;
+  request.set_yield_id("yield-uuid-1");
+  request.mutable_credential_selection()->set_denied(true);
+
+  base::test::TestFuture<proto::ResolveYieldResponse> future;
+  adapter_.ResolveYield(task_id, request, future.GetCallback());
+
+  ASSERT_TRUE(future.IsReady());
+  const proto::ResolveYieldResponse& response = future.Get();
+  EXPECT_EQ(response.status(),
+            proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
+  EXPECT_FALSE(response.has_perform_actions());
+  EXPECT_TRUE(actor_service_->GetTask(task_id));
+}
+
 }  // namespace
 }  // namespace actor

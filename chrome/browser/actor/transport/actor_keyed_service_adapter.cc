@@ -446,6 +446,18 @@ void ActorKeyedServiceAdapter::Act(TaskId task_id,
           std::move(observation_config), std::move(callback)));
 }
 
+void ActorKeyedServiceAdapter::ResolveYield(
+    TaskId task_id,
+    const proto::ResolveYieldRequest& request,
+    ResolveYieldCallback callback) {
+  // TODO(crbug.com/584863288): Match `request.yield_id()` against a pending
+  // yield for `task_id` and resume the paused action.
+  proto::ResolveYieldResponse response;
+  response.set_status(
+      proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
+  std::move(callback).Run(std::move(response));
+}
+
 // static
 optimization_guide::proto::Actions ActorKeyedServiceAdapter::BuildActionsProto(
     TaskId task_id,

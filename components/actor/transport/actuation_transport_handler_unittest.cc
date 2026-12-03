@@ -108,6 +108,14 @@ class FakeActuationDelegate : public ActuationDelegate {
     pending_act_callback_ = std::move(callback);
   }
 
+  void ResolveYield(TaskId task_id,
+                    const proto::ResolveYieldRequest& request,
+                    ResolveYieldCallback callback) override {
+    last_resolve_yield_task_id_ = task_id;
+    last_resolve_yield_request_ = request;
+    pending_resolve_yield_callback_ = std::move(callback);
+  }
+
   int start_task_call_count() const { return start_task_call_count_; }
   const std::optional<proto::StartTaskRequest>& last_start_request() const {
     return last_start_request_;
@@ -155,6 +163,17 @@ class FakeActuationDelegate : public ActuationDelegate {
   }
   ActCallback TakeActCallback() { return std::move(pending_act_callback_); }
 
+  const std::optional<TaskId>& last_resolve_yield_task_id() const {
+    return last_resolve_yield_task_id_;
+  }
+  const std::optional<proto::ResolveYieldRequest>& last_resolve_yield_request()
+      const {
+    return last_resolve_yield_request_;
+  }
+  ResolveYieldCallback TakeResolveYieldCallback() {
+    return std::move(pending_resolve_yield_callback_);
+  }
+
  private:
   int start_task_call_count_ = 0;
   std::optional<proto::StartTaskRequest> last_start_request_;
@@ -175,6 +194,10 @@ class FakeActuationDelegate : public ActuationDelegate {
   std::optional<TaskId> last_act_task_id_;
   std::optional<proto::PerformActionsRequest> last_perform_actions_request_;
   ActCallback pending_act_callback_;
+
+  std::optional<TaskId> last_resolve_yield_task_id_;
+  std::optional<proto::ResolveYieldRequest> last_resolve_yield_request_;
+  ResolveYieldCallback pending_resolve_yield_callback_;
 };
 
 class ActuationTransportHandlerTest : public testing::Test {
@@ -1025,6 +1048,295 @@ TEST_F(ActuationTransportHandlerTest,
 }
 
 TEST_F(ActuationTransportHandlerTest,
+       ResolveYieldForwardsOwnedTaskAndSendsResponse) {
+  StartSessionTask(7, "server-task-7");
+
+  proto::ServerToBrowserPayload downstream;
+  downstream.set_task_id("server-task-7");
+  downstream.set_request_id("req_resolve_1");
+  proto::ResolveYieldRequest* resolve_request =
+      downstream.mutable_resolve_yield();
+  resolve_request->set_yield_id("yield-uuid-1");
+  resolve_request->mutable_observation_config()->set_level(
+      proto::ObservationConfig::OBSERVATION_LEVEL_FULL);
+  resolve_request->mutable_credential_selection()->set_opaque_choice_id(
+      "choice-uuid-1");
+
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      downstream.SerializeAsString());
+
+  ASSERT_TRUE(delegate_->last_resolve_yield_task_id().has_value());
+  EXPECT_EQ(*delegate_->last_resolve_yield_task_id(), TaskId(7));
+  ASSERT_TRUE(delegate_->last_resolve_yield_request().has_value());
+  EXPECT_EQ(delegate_->last_resolve_yield_request()->yield_id(),
+            "yield-uuid-1");
+  EXPECT_EQ(
+      delegate_->last_resolve_yield_request()->observation_config().level(),
+      proto::ObservationConfig::OBSERVATION_LEVEL_FULL);
+  ASSERT_TRUE(
+      delegate_->last_resolve_yield_request()->has_credential_selection());
+  EXPECT_EQ(delegate_->last_resolve_yield_request()
+                ->credential_selection()
+                .opaque_choice_id(),
+            "choice-uuid-1");
+
+  proto::ResolveYieldResponse resolve_response;
+  resolve_response.set_status(proto::ResolveYieldResponse::STATUS_OK);
+  proto::PerformActionsResponse* perform_actions =
+      resolve_response.mutable_perform_actions();
+  perform_actions->set_status(proto::PerformActionsResponse::STATUS_OK);
+  perform_actions->set_action_status_code(0);
+  perform_actions->add_extra_information("extra-info");
+  perform_actions->add_observations()->set_tab_id(42);
+  delegate_->TakeResolveYieldCallback().Run(std::move(resolve_response));
+
+  ASSERT_EQ(session_.sent_messages().size(), 2u);
+  EXPECT_EQ(session_.sent_payload_types()[1],
+            stream_transport::PayloadType::kActuation);
+  const auto& upstream = session_.sent_messages()[1];
+  EXPECT_EQ(upstream.task_id(), "server-task-7");
+  EXPECT_EQ(upstream.request_id(), "req_resolve_1");
+  ASSERT_TRUE(upstream.has_resolve_yield());
+  EXPECT_EQ(upstream.resolve_yield().status(),
+            proto::ResolveYieldResponse::STATUS_OK);
+  ASSERT_TRUE(upstream.resolve_yield().has_perform_actions());
+  EXPECT_EQ(upstream.resolve_yield().perform_actions().status(),
+            proto::PerformActionsResponse::STATUS_OK);
+  ASSERT_EQ(upstream.resolve_yield().perform_actions().extra_information_size(),
+            1);
+  EXPECT_EQ(upstream.resolve_yield().perform_actions().extra_information(0),
+            "extra-info");
+  ASSERT_EQ(upstream.resolve_yield().perform_actions().observations_size(), 1);
+  EXPECT_EQ(upstream.resolve_yield().perform_actions().observations(0).tab_id(),
+            42);
+}
+
+TEST_F(ActuationTransportHandlerTest,
+       ResolveYieldRejectsUnownedOrPendingStartTask) {
+  proto::ServerToBrowserPayload unowned;
+  unowned.set_task_id("server-task-unowned");
+  unowned.set_request_id("req_resolve_unowned");
+  unowned.mutable_resolve_yield()->set_yield_id("yield-unowned");
+
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      unowned.SerializeAsString());
+
+  EXPECT_FALSE(delegate_->last_resolve_yield_task_id().has_value());
+  ASSERT_EQ(session_.sent_messages().size(), 1u);
+  EXPECT_EQ(session_.sent_messages()[0].task_id(), "server-task-unowned");
+  EXPECT_EQ(session_.sent_messages()[0].request_id(), "req_resolve_unowned");
+  ASSERT_TRUE(session_.sent_messages()[0].has_resolve_yield());
+  EXPECT_EQ(session_.sent_messages()[0].resolve_yield().status(),
+            proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
+  EXPECT_FALSE(
+      session_.sent_messages()[0].resolve_yield().has_perform_actions());
+
+  proto::ServerToBrowserPayload start_msg;
+  start_msg.set_task_id("server-task-pending");
+  start_msg.set_request_id("req_start_1");
+  start_msg.mutable_start_task();
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      start_msg.SerializeAsString());
+
+  proto::ServerToBrowserPayload pending_resolve;
+  pending_resolve.set_task_id("server-task-pending");
+  pending_resolve.set_request_id("req_resolve_pending");
+  pending_resolve.mutable_resolve_yield()->set_yield_id("yield-pending");
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      pending_resolve.SerializeAsString());
+
+  EXPECT_FALSE(delegate_->last_resolve_yield_task_id().has_value());
+  ASSERT_EQ(session_.sent_messages().size(), 2u);
+  EXPECT_EQ(session_.sent_messages()[1].task_id(), "server-task-pending");
+  EXPECT_EQ(session_.sent_messages()[1].request_id(), "req_resolve_pending");
+  ASSERT_TRUE(session_.sent_messages()[1].has_resolve_yield());
+  EXPECT_EQ(session_.sent_messages()[1].resolve_yield().status(),
+            proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
+  EXPECT_FALSE(
+      session_.sent_messages()[1].resolve_yield().has_perform_actions());
+
+  // Once `StartTask` completes, `ResolveYield` reaches `delegate_`.
+  proto::StartTaskResponse start_response;
+  start_response.set_status(proto::StartTaskResponse::STATUS_OK);
+  delegate_->TakeStartCallback().Run(TaskId(9), std::move(start_response));
+
+  pending_resolve.set_request_id("req_resolve_after_start");
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      pending_resolve.SerializeAsString());
+  ASSERT_TRUE(delegate_->last_resolve_yield_task_id().has_value());
+  EXPECT_EQ(*delegate_->last_resolve_yield_task_id(), TaskId(9));
+}
+
+TEST_F(ActuationTransportHandlerTest,
+       ResolveYieldErasesActiveTaskWhenTaskStoppedDuringResume) {
+  StartSessionTask(7, "7");
+  StartSessionTask(8, "8");
+
+  proto::ServerToBrowserPayload downstream;
+  downstream.set_task_id("7");
+  downstream.set_request_id("req_resolve_task_went_away");
+  downstream.mutable_resolve_yield()->set_yield_id("yield-7");
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      downstream.SerializeAsString());
+
+  proto::ResolveYieldResponse task_went_away_response;
+  task_went_away_response.set_status(proto::ResolveYieldResponse::STATUS_OK);
+  task_went_away_response.mutable_perform_actions()->set_status(
+      proto::PerformActionsResponse::STATUS_TAB_DISCONNECTED);
+  task_went_away_response.mutable_perform_actions()->set_action_status_code(
+      static_cast<int32_t>(mojom::ActionResultCode::kTaskWentAway));
+  delegate_->TakeResolveYieldCallback().Run(std::move(task_went_away_response));
+
+  // Subsequent `StopTask` for task 7 sees it already removed from
+  // `active_tasks_` and does not invoke `delegate_->StopTask(TaskId(7))`.
+  proto::ServerToBrowserPayload stop_msg;
+  stop_msg.set_task_id("7");
+  stop_msg.set_request_id("req_stop_after_task_went_away");
+  stop_msg.mutable_stop_task();
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      stop_msg.SerializeAsString());
+  EXPECT_TRUE(delegate_->stopped_task_ids().empty());
+
+  downstream.set_task_id("8");
+  downstream.set_request_id("req_resolve_user_navigated_away");
+  downstream.mutable_resolve_yield()->set_yield_id("yield-8");
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      downstream.SerializeAsString());
+
+  proto::ResolveYieldResponse user_navigated_away_response;
+  user_navigated_away_response.set_status(
+      proto::ResolveYieldResponse::STATUS_OK);
+  user_navigated_away_response.mutable_perform_actions()->set_status(
+      proto::PerformActionsResponse::STATUS_ACTION_FAILED);
+  user_navigated_away_response.mutable_perform_actions()
+      ->set_action_status_code(
+          static_cast<int32_t>(mojom::ActionResultCode::kUserNavigatedAway));
+  delegate_->TakeResolveYieldCallback().Run(
+      std::move(user_navigated_away_response));
+
+  stop_msg.set_task_id("8");
+  stop_msg.set_request_id("req_stop_after_user_navigated_away");
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      stop_msg.SerializeAsString());
+  EXPECT_TRUE(delegate_->stopped_task_ids().empty());
+}
+
+TEST_F(ActuationTransportHandlerTest,
+       ResolveYieldNotFoundAndNonTerminalFailureRetainActiveTask) {
+  StartSessionTask(7, "7");
+
+  proto::ServerToBrowserPayload downstream;
+  downstream.set_task_id("7");
+  downstream.set_request_id("req_resolve_not_found");
+  downstream.mutable_resolve_yield()->set_yield_id("stale-yield");
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      downstream.SerializeAsString());
+
+  proto::ResolveYieldResponse not_found_response;
+  not_found_response.set_status(
+      proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
+  delegate_->TakeResolveYieldCallback().Run(std::move(not_found_response));
+
+  // A stale yield leaves task 7 active for subsequent `ResolveYield` calls.
+  downstream.set_request_id("req_resolve_recoverable_fail");
+  downstream.mutable_resolve_yield()->set_yield_id("active-yield");
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      downstream.SerializeAsString());
+  ASSERT_TRUE(delegate_->last_resolve_yield_task_id().has_value());
+  EXPECT_EQ(*delegate_->last_resolve_yield_task_id(), TaskId(7));
+
+  proto::ResolveYieldResponse recoverable_fail_response;
+  recoverable_fail_response.set_status(proto::ResolveYieldResponse::STATUS_OK);
+  recoverable_fail_response.mutable_perform_actions()->set_status(
+      proto::PerformActionsResponse::STATUS_ACTION_FAILED);
+  recoverable_fail_response.mutable_perform_actions()->set_action_status_code(
+      static_cast<int32_t>(mojom::ActionResultCode::kElementDisabled));
+  delegate_->TakeResolveYieldCallback().Run(
+      std::move(recoverable_fail_response));
+
+  proto::ServerToBrowserPayload stop_msg;
+  stop_msg.set_task_id("7");
+  stop_msg.set_request_id("req_stop_after_recoverable_resolve");
+  stop_msg.mutable_stop_task();
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      stop_msg.SerializeAsString());
+  EXPECT_EQ(delegate_->stopped_task_ids(), std::vector<TaskId>{TaskId(7)});
+}
+
+TEST_F(ActuationTransportHandlerTest,
+       ActAndResolveYieldRetainActiveTaskOnYieldedToUser) {
+  StartSessionTask(7, "server-task-7");
+
+  // First `PerformActions` yields to the user.
+  proto::ServerToBrowserPayload act_msg;
+  act_msg.set_task_id("server-task-7");
+  act_msg.set_request_id("req_act_1");
+  act_msg.mutable_perform_actions()->add_actions()->mutable_wait();
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      act_msg.SerializeAsString());
+
+  proto::PerformActionsResponse yielded_response;
+  yielded_response.set_status(
+      proto::PerformActionsResponse::STATUS_YIELDED_TO_USER);
+  yielded_response.mutable_user_yield()->set_yield_id("yield-1");
+  yielded_response.mutable_user_yield()->set_expiration_timestamp_sec(12345);
+  delegate_->TakeActCallback().Run(std::move(yielded_response));
+
+  ASSERT_EQ(session_.sent_messages().size(), 2u);
+  EXPECT_EQ(session_.sent_messages()[1].perform_actions().status(),
+            proto::PerformActionsResponse::STATUS_YIELDED_TO_USER);
+  EXPECT_EQ(
+      session_.sent_messages()[1].perform_actions().user_yield().yield_id(),
+      "yield-1");
+
+  // Task remains active so `ResolveYield` reaches `delegate_`, and a nested
+  // `STATUS_YIELDED_TO_USER` inside `ResolveYieldResponse` also keeps it
+  // active.
+  proto::ServerToBrowserPayload resolve_msg;
+  resolve_msg.set_task_id("server-task-7");
+  resolve_msg.set_request_id("req_resolve_1");
+  resolve_msg.mutable_resolve_yield()->set_yield_id("yield-1");
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      resolve_msg.SerializeAsString());
+  ASSERT_TRUE(delegate_->last_resolve_yield_task_id().has_value());
+  EXPECT_EQ(*delegate_->last_resolve_yield_task_id(), TaskId(7));
+
+  proto::ResolveYieldResponse second_yield_response;
+  second_yield_response.set_status(proto::ResolveYieldResponse::STATUS_OK);
+  second_yield_response.mutable_perform_actions()->set_status(
+      proto::PerformActionsResponse::STATUS_YIELDED_TO_USER);
+  // Even if a terminal action_status_code were set alongside
+  // STATUS_YIELDED_TO_USER, the task must stay active.
+  second_yield_response.mutable_perform_actions()->set_action_status_code(
+      static_cast<int32_t>(mojom::ActionResultCode::kTaskWentAway));
+  second_yield_response.mutable_perform_actions()
+      ->mutable_user_yield()
+      ->set_yield_id("yield-2");
+  delegate_->TakeResolveYieldCallback().Run(std::move(second_yield_response));
+
+  ASSERT_EQ(session_.sent_messages().size(), 3u);
+  EXPECT_EQ(session_.sent_messages()[2].resolve_yield().status(),
+            proto::ResolveYieldResponse::STATUS_OK);
+  EXPECT_EQ(
+      session_.sent_messages()[2].resolve_yield().perform_actions().status(),
+      proto::PerformActionsResponse::STATUS_YIELDED_TO_USER);
+  EXPECT_EQ(session_.sent_messages()[2]
+                .resolve_yield()
+                .perform_actions()
+                .user_yield()
+                .yield_id(),
+            "yield-2");
+
+  proto::ServerToBrowserPayload stop_msg;
+  stop_msg.set_task_id("server-task-7");
+  stop_msg.set_request_id("req_stop_after_yields");
+  stop_msg.mutable_stop_task();
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      stop_msg.SerializeAsString());
+  EXPECT_EQ(delegate_->stopped_task_ids(), std::vector<TaskId>{TaskId(7)});
+}
+
+TEST_F(ActuationTransportHandlerTest,
        IgnoresInvalidPayloadOrNonActuationPayloadType) {
   handler_->OnMessage(stream_transport::PayloadType::kControl, "invalid_bytes");
   handler_->OnMessage(stream_transport::PayloadType::kActuation,
@@ -1038,6 +1350,7 @@ TEST_F(ActuationTransportHandlerTest,
   EXPECT_FALSE(delegate_->last_start_request().has_value());
   EXPECT_FALSE(delegate_->last_stop_task_id().has_value());
   EXPECT_FALSE(delegate_->last_act_task_id().has_value());
+  EXPECT_FALSE(delegate_->last_resolve_yield_task_id().has_value());
   EXPECT_TRUE(session_.sent_messages().empty());
 }
 
