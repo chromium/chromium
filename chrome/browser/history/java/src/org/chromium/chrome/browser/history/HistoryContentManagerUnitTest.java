@@ -13,12 +13,16 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
 import android.os.Build.VERSION_CODES;
 import android.view.View;
+
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -34,6 +38,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner.Parameters;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 
+import org.chromium.base.FakeTimeTestRule;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.supplier.SupplierUtils;
 import org.chromium.base.test.BaseRobolectricTestRule;
@@ -68,9 +73,12 @@ import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.url.GURL;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -93,6 +101,7 @@ public class HistoryContentManagerUnitTest {
     }
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public FakeTimeTestRule mFakeTimeTestRule = new FakeTimeTestRule();
 
     private Activity mActivity;
     private final IdentityManager mIdentityManager = new FakeIdentityManager();
@@ -465,5 +474,97 @@ public class HistoryContentManagerUnitTest {
         verify(mSigninManager).removeSignInStateObserver(mHistoryContentManager);
         verify(mPrefChangeRegistrarJni).destroy(FAKE_PREF_CHANGE_REGISTRAR_NATIVE_PTR);
         verify(mSyncService).removeSyncStateChangedListener(mSyncListenerCaptor.getValue());
+    }
+
+    private static HistoryItem createHistoryItem(int index) {
+        GURL url = new GURL("https://example.com/" + index);
+        long timestamp = 1_000_000L - index * 1_000L;
+        return new HistoryItem(
+                url,
+                "example.com",
+                "Title " + index,
+                /* appId= */ null,
+                timestamp,
+                Map.of(url, new long[] {timestamp}),
+                /* blockedVisit= */ false,
+                /* isActorVisit= */ false);
+    }
+
+    @Test
+    public void testScrollNearBottomWhileLoadingRetriesPendingWebHistory() {
+        HistoryContentManager.setScrollToLoadDisabledForTesting(false);
+        HistoryAdapter adapter = mHistoryContentManager.getAdapter();
+        RecyclerView recyclerView = mHistoryContentManager.getRecyclerView();
+
+        int[] lastVisiblePosition = {0};
+        recyclerView.setLayoutManager(
+                new LinearLayoutManager(mActivity) {
+                    @Override
+                    public int findLastVisibleItemPosition() {
+                        return lastVisiblePosition[0];
+                    }
+                });
+
+        // Populate enough items that position 0 is not within the 25-item bottom threshold.
+        List<HistoryItem> items = new ArrayList<>();
+        for (int i = 0; i < 30; i++) {
+            items.add(createHistoryItem(i));
+        }
+
+        mHistoryContentManager.startLoadingItems();
+        adapter.onQueryHistoryComplete(items, /* hasMorePotentialMatches= */ true);
+        adapter.loadMoreItems();
+        verify(mHistoryProvider).queryHistoryContinuation();
+
+        // Downward scroll far from the bottom does not retry.
+        lastVisiblePosition[0] = 0;
+        mHistoryContentManager.onRecyclerViewScrolled(/* dy= */ 10);
+        verify(mHistoryProvider, never()).retryPendingWebHistoryNow();
+
+        // Layout-driven onScrolled(0, 0) near the bottom does not retry.
+        lastVisiblePosition[0] = adapter.getItemCount() - 1;
+        mHistoryContentManager.onRecyclerViewScrolled(/* dy= */ 0);
+        verify(mHistoryProvider, never()).retryPendingWebHistoryNow();
+
+        // Upward scroll near the bottom does not retry.
+        mHistoryContentManager.onRecyclerViewScrolled(/* dy= */ -10);
+        verify(mHistoryProvider, never()).retryPendingWebHistoryNow();
+
+        // Downward scroll near the bottom while loading retries immediately.
+        mHistoryContentManager.onRecyclerViewScrolled(/* dy= */ 10);
+        verify(mHistoryProvider).retryPendingWebHistoryNow();
+
+        // Additional scroll frames within the cooldown do not trigger another retry.
+        mHistoryContentManager.onRecyclerViewScrolled(/* dy= */ 10);
+        verify(mHistoryProvider, times(1)).retryPendingWebHistoryNow();
+
+        // After the cooldown elapses, a subsequent downward scroll can retry again.
+        mFakeTimeTestRule.advanceMillis(
+                HistoryContentManager.RETRY_PENDING_WEB_HISTORY_COOLDOWN_MS);
+        mHistoryContentManager.onRecyclerViewScrolled(/* dy= */ 10);
+        verify(mHistoryProvider, times(2)).retryPendingWebHistoryNow();
+    }
+
+    @Test
+    public void testScrollWhileLoadingDoesNotRetryWhenScrollToLoadDisabled() {
+        HistoryContentManager.setScrollToLoadDisabledForTesting(true);
+        HistoryAdapter adapter = mHistoryContentManager.getAdapter();
+        RecyclerView recyclerView = mHistoryContentManager.getRecyclerView();
+
+        recyclerView.setLayoutManager(
+                new LinearLayoutManager(mActivity) {
+                    @Override
+                    public int findLastVisibleItemPosition() {
+                        return adapter.getItemCount() - 1;
+                    }
+                });
+
+        mHistoryContentManager.startLoadingItems();
+        adapter.onQueryHistoryComplete(
+                List.of(createHistoryItem(0)), /* hasMorePotentialMatches= */ true);
+        adapter.loadMoreItems();
+
+        mHistoryContentManager.onRecyclerViewScrolled(/* dy= */ 10);
+        verify(mHistoryProvider, never()).retryPendingWebHistoryNow();
     }
 }

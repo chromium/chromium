@@ -19,6 +19,7 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.StringDef;
+import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -27,6 +28,7 @@ import androidx.recyclerview.widget.RecyclerView.ViewHolder;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ResettersForTesting;
+import org.chromium.base.TimeUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -121,6 +123,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
 
     private static final int FAVICON_MAX_CACHE_SIZE_BYTES =
             10 * ConversionUtils.BYTES_PER_MEGABYTE; // 10MB
+    @VisibleForTesting static final long RETRY_PENDING_WEB_HISTORY_COOLDOWN_MS = 500L;
     // PageTransition value to use for all URL requests triggered by the history page.
     public static final int PAGE_TRANSITION_TYPE = PageTransition.AUTO_BOOKMARK;
 
@@ -182,6 +185,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
     private final @Nullable String mAppId;
 
     private long mAppQueryStartMs;
+    private long mLastWebHistoryRetryMs = -RETRY_PENDING_WEB_HISTORY_COOLDOWN_MS;
     private final AsyncTabLauncher mRegularAsyncTabLauncher;
     private final AsyncTabLauncher mIncognitoAsyncTabLauncher;
     private final @Nullable HistoryUrlOpener mUrlOpener;
@@ -552,22 +556,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
                 new OnScrollListener() {
                     @Override
                     public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
-                        LinearLayoutManager layoutManager =
-                                (LinearLayoutManager) recyclerView.getLayoutManager();
-
-                        if (!mHistoryAdapter.canLoadMoreItems() || isScrollToLoadDisabled()) {
-                            return;
-                        }
-
-                        // Load more items if the scroll position is close to the bottom of the
-                        // list.
-                        boolean loadedMore = false;
-                        if (assumeNonNull(layoutManager).findLastVisibleItemPosition()
-                                > (mHistoryAdapter.getItemCount() - 25)) {
-                            mHistoryAdapter.loadMoreItems();
-                            loadedMore = true;
-                        }
-                        mObserver.onScrolledCallback(loadedMore);
+                        onRecyclerViewScrolled(dy);
                     }
                 });
 
@@ -1221,5 +1210,40 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
 
     View getResetFiltersButtonForTesting() {
         return assumeNonNull(mResetFiltersButton);
+    }
+
+    @VisibleForTesting
+    void onRecyclerViewScrolled(int dy) {
+        if (isScrollToLoadDisabled()) {
+            return;
+        }
+
+        LinearLayoutManager layoutManager = (LinearLayoutManager) mRecyclerView.getLayoutManager();
+        // Load more items if the scroll position is close to the bottom of the list.
+        boolean nearBottom =
+                assumeNonNull(layoutManager).findLastVisibleItemPosition()
+                        > (mHistoryAdapter.getItemCount() - 25);
+
+        if (!mHistoryAdapter.canLoadMoreItems()) {
+            // A continuation may be pending. Only a real downward user scroll (dy > 0, not the
+            // onScrolled(0, 0) sent after layout) may skip the backoff delay, throttled so one
+            // fling cannot fire multiple retries on fast failures.
+            if (nearBottom && dy > 0) {
+                long nowMs = TimeUtils.elapsedRealtimeMillis();
+                if (nowMs - mLastWebHistoryRetryMs >= RETRY_PENDING_WEB_HISTORY_COOLDOWN_MS) {
+                    if (mHistoryAdapter.onUserScrolledWhileLoading()) {
+                        mLastWebHistoryRetryMs = nowMs;
+                    }
+                }
+            }
+            return;
+        }
+
+        boolean loadedMore = false;
+        if (nearBottom) {
+            mHistoryAdapter.loadMoreItems();
+            loadedMore = true;
+        }
+        mObserver.onScrolledCallback(loadedMore);
     }
 }

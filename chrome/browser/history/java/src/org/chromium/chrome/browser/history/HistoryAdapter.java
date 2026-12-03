@@ -251,6 +251,23 @@ public class HistoryAdapter extends DateDividedAdapter implements BrowsingHistor
     }
 
     /**
+     * Called when the user scrolls near the end of the list while a continuation is pending. Asks
+     * the service to retry a failed Web History request right away.
+     *
+     * @return Whether a retry request was forwarded to the provider.
+     */
+    public boolean onUserScrolledWhileLoading() {
+        if (!mIsDestroyed
+                && mIsLoadingItems
+                && !mClearOnNextQueryComplete
+                && mHasMorePotentialItems) {
+            mHistoryProvider.retryPendingWebHistoryNow();
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * Called to perform a search.
      *
      * @param query The text to search for.

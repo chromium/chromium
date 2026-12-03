@@ -52,6 +52,8 @@ class BrowsingHistoryBridge : public ProfileBasedBrowsingHistoryDriver {
   void QueryHistoryContinuation(JNIEnv* env,
                                 const JavaRef<jobject>& j_result_obj);
 
+  void RetryPendingWebHistoryNow();
+
   void GetAllAppIds();
 
   std::vector<history::BrowsingHistoryService::ClientGroup> GetAllClients();

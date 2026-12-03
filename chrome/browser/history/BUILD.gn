@@ -323,6 +323,7 @@ if (is_android) {
       ":test_support_java",
       "//base:base_java",
       "//base:base_java_test_support",
+      "//base:base_java_test_support_uncommon",
       "//base:base_junit_test_support",
       "//chrome/browser/feature_engagement:java",
       "//chrome/browser/flags:java",

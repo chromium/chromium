@@ -1141,4 +1141,53 @@ public class HistoryAdapterTest {
             browsingHistoryBridge.destroy();
         }
     }
+
+    @Test
+    public void testOnUserScrolledWhileLoading_OnlyRetriesWhileLoadingMore() {
+        HistoryProvider mockProvider = Mockito.mock(HistoryProvider.class);
+        mAdapter =
+                new HistoryAdapter(
+                        mContentManager,
+                        mockProvider,
+                        mHistorySyncPromoCoordinator,
+                        /* shouldClusterByDomain= */ false);
+        mAdapter.generateHeaderItemsForTest();
+        mAdapter.generateFooterItemsForTest(mButton);
+
+        // Initial load is a first page, not a continuation.
+        mAdapter.startLoadingItems();
+        mAdapter.onUserScrolledWhileLoading();
+        verify(mockProvider, Mockito.never()).retryPendingWebHistoryNow();
+
+        // Not loading after the first page returns.
+        Date today = new Date();
+        List<HistoryItem> items =
+                List.of(StubbedHistoryProvider.createHistoryItem(0, today.getTime()));
+        mAdapter.onQueryHistoryComplete(items, /* hasMorePotentialMatches= */ true);
+        mAdapter.onUserScrolledWhileLoading();
+        verify(mockProvider, Mockito.never()).retryPendingWebHistoryNow();
+
+        // A new search is also a first page, even though mHasMorePotentialItems is still true.
+        mAdapter.search("query");
+        mAdapter.onUserScrolledWhileLoading();
+        verify(mockProvider, Mockito.never()).retryPendingWebHistoryNow();
+        mAdapter.onQueryHistoryComplete(items, /* hasMorePotentialMatches= */ true);
+
+        // Loading a continuation: user scroll asks the provider to retry immediately.
+        mAdapter.loadMoreItems();
+        mAdapter.onUserScrolledWhileLoading();
+        verify(mockProvider).retryPendingWebHistoryNow();
+
+        // After the continuation completes with no more items, scrolling does nothing.
+        Mockito.clearInvocations(mockProvider);
+        mAdapter.onQueryHistoryComplete(
+                Collections.emptyList(), /* hasMorePotentialMatches= */ false);
+        mAdapter.onUserScrolledWhileLoading();
+        verify(mockProvider, Mockito.never()).retryPendingWebHistoryNow();
+
+        // After destroy, scrolling does nothing.
+        mAdapter.onDestroyed();
+        mAdapter.onUserScrolledWhileLoading();
+        verify(mockProvider, Mockito.never()).retryPendingWebHistoryNow();
+    }
 }

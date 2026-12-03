@@ -192,6 +192,10 @@ void BrowsingHistoryBridge::QueryHistoryContinuation(
   std::move(query_history_continuation_).Run();
 }
 
+void BrowsingHistoryBridge::RetryPendingWebHistoryNow() {
+  browsing_history_service_->RetryPendingWebHistoryNow();
+}
+
 void BrowsingHistoryBridge::GetAllAppIds() {
   browsing_history_service_->GetAllAppIds();
 }

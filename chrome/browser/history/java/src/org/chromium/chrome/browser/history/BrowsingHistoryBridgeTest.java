@@ -507,4 +507,17 @@ public class BrowsingHistoryBridgeTest {
         assertThrows(AssertionError.class, () -> new BrowsingHistoryBridge(mOtrProfile));
         verify(mNativeMocks, never()).init(any(), any());
     }
+
+    @Test
+    public void testRetryPendingWebHistoryNow() {
+        mBrowsingHistoryBridge.retryPendingWebHistoryNow();
+        verify(mNativeMocks).retryPendingWebHistoryNow(mNativePtr);
+    }
+
+    @Test
+    public void testRetryPendingWebHistoryNow_afterDestroy_doesNothing() {
+        mBrowsingHistoryBridge.destroy();
+        mBrowsingHistoryBridge.retryPendingWebHistoryNow();
+        verify(mNativeMocks, never()).retryPendingWebHistoryNow(any());
+    }
 }

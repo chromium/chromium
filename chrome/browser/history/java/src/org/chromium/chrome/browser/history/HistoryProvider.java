@@ -164,6 +164,12 @@ public interface HistoryProvider {
      */
     void queryHistoryContinuation();
 
+    /**
+     * Called when the user scrolls while a query is pending. If the service is waiting to retry a
+     * failed Web History request, retries it right away. Otherwise does nothing.
+     */
+    default void retryPendingWebHistoryNow() {}
+
     /** Fetches all the app IDs used in the database. */
     void queryApps();
 

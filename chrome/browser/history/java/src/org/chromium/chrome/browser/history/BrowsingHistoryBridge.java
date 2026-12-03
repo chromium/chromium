@@ -88,6 +88,12 @@ public class BrowsingHistoryBridge implements HistoryProvider {
     }
 
     @Override
+    public void retryPendingWebHistoryNow() {
+        if (mNativeHistoryBridge == null) return;
+        BrowsingHistoryBridgeJni.get().retryPendingWebHistoryNow(mNativeHistoryBridge);
+    }
+
+    @Override
     public void queryApps() {
         BrowsingHistoryBridgeJni.get().getAllAppIds(assumeNonNull(mNativeHistoryBridge));
         // Native will call onQueryAppsComplete asynchronously.
@@ -303,6 +309,8 @@ public class BrowsingHistoryBridge implements HistoryProvider {
 
         void queryHistoryContinuation(
                 JniPtr<NativeBrowsingHistoryBridge> self, List<HistoryItem> historyItems);
+
+        void retryPendingWebHistoryNow(JniPtr<NativeBrowsingHistoryBridge> self);
 
         void getLastVisitToHostBeforeRecentNavigations(
                 JniPtr<NativeBrowsingHistoryBridge> self,
