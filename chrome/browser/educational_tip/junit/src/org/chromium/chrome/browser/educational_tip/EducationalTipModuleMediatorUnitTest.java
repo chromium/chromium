@@ -115,6 +115,7 @@ public class EducationalTipModuleMediatorUnitTest {
         mProfileSupplier.set(mProfile);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mActionDelegate.getProfileSupplier()).thenReturn(mProfileSupplier);
+        when(mModuleDelegate.getProfile()).thenReturn(mProfile);
         IdentityServicesProvider.setInstanceForTests(mIdentityServicesProvider);
         when(mIdentityServicesProvider.getIdentityManager(mProfile)).thenReturn(mIdentityManager);
         SyncServiceFactory.setInstanceForTesting(mSyncService);
@@ -122,11 +123,7 @@ public class EducationalTipModuleMediatorUnitTest {
         mModel = new PropertyModel.Builder(EducationalTipModuleProperties.ALL_KEYS).build();
         mEducationalTipModuleMediator =
                 new EducationalTipModuleMediator(
-                        mDefaultModuleTypeForTesting,
-                        mModel,
-                        mModuleDelegate,
-                        mActionDelegate,
-                        mProfile);
+                        mDefaultModuleTypeForTesting, mModel, mModuleDelegate, mActionDelegate);
     }
 
     @Test
@@ -300,7 +297,6 @@ public class EducationalTipModuleMediatorUnitTest {
         when(mSetupListManager.isModuleAwaitingCompletionAnimation(
                         ModuleType.ENHANCED_SAFE_BROWSING_PROMO))
                 .thenReturn(true);
-        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
 
         mEducationalTipModuleMediator.showModule();
         mEducationalTipModuleMediator.updateModule();
@@ -603,14 +599,18 @@ public class EducationalTipModuleMediatorUnitTest {
         mEducationalTipModuleMediator.setModuleTypeForTesting(
                 ModuleType.ENHANCED_SAFE_BROWSING_PROMO);
         verify(mBottomSheetController).addObserver(mBottomSheetObserverCaptor.capture());
+        // updateModule() uses the magic stack's profile, not the profile of the action delegate.
+        when(mActionDelegate.getProfileSupplier())
+                .thenReturn(ObservableSuppliers.createMonotonic());
 
         // Simulate sheet dismissal.
         mBottomSheetObserverCaptor
                 .getValue()
                 .onSheetStateChanged(BottomSheetController.SheetState.HIDDEN, 0);
 
-        // verify it triggers a profile check as part of updateModule().
-        verify(mActionDelegate).getProfileSupplier();
+        // Verify it primes the completion status of the magic stack's profile as part of
+        // updateModule().
+        verify(mSetupListManager).maybePrimeCompletionStatus(mProfile);
     }
 
     private void testShowModuleImpl(

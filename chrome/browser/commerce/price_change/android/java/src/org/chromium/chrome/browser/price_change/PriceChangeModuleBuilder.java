@@ -42,10 +42,7 @@ public class PriceChangeModuleBuilder implements ModuleProviderBuilder {
     @Override
     public boolean build(
             ModuleDelegate moduleDelegate, Callback<ModuleProvider> onModuleBuiltCallback) {
-        var profileProvider = mProfileProviderSupplier.get();
-        if (profileProvider == null) return false;
-
-        Profile profile = getRegularProfile();
+        Profile profile = moduleDelegate.getProfile();
         if (!PriceTrackingUtilities.isTrackPricesOnTabsEnabled(profile)) {
             return false;
         }
@@ -77,13 +74,7 @@ public class PriceChangeModuleBuilder implements ModuleProviderBuilder {
         var profileProvider = mProfileProviderSupplier.get();
         if (profileProvider == null) return false;
 
-        return PriceTrackingUtilities.isTrackPricesOnTabsEnabled(getRegularProfile());
-    }
-
-    /** Gets the regular profile if exists. */
-    private Profile getRegularProfile() {
-        assert mProfileProviderSupplier.get() != null;
-
-        return mProfileProviderSupplier.get().getOriginalProfile();
+        return PriceTrackingUtilities.isTrackPricesOnTabsEnabled(
+                profileProvider.getOriginalProfile());
     }
 }

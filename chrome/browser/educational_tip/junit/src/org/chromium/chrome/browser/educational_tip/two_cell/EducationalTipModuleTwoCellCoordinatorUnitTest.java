@@ -28,8 +28,6 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.FakeTimeTestRule;
-import org.chromium.base.supplier.NonNullObservableSupplier;
-import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.educational_tip.EducationTipModuleActionDelegate;
 import org.chromium.chrome.browser.educational_tip.R;
@@ -65,16 +63,13 @@ public class EducationalTipModuleTwoCellCoordinatorUnitTest {
     @Captor private ArgumentCaptor<PropertyModel> mPropertyModelCaptor;
 
     private Context mContext;
-    private NonNullObservableSupplier<Profile> mProfileSupplier;
     private EducationalTipModuleTwoCellCoordinator mCoordinator;
 
     @Before
     public void setUp() {
         mContext = ApplicationProvider.getApplicationContext();
         when(mActionDelegate.getContext()).thenReturn(mContext);
-        mProfileSupplier = ObservableSuppliers.createNonNull(mProfile);
-        when(mActionDelegate.getProfileSupplier()).thenReturn(mProfileSupplier);
-        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mModuleDelegate.getProfile()).thenReturn(mProfile);
         when(mActionDelegate.getBottomSheetController()).thenReturn(mBottomSheetController);
         SetupListManager.setInstanceForTesting(mSetupListManager);
         when(mSetupListManager.shouldShowTwoCellLayout()).thenReturn(true);
@@ -223,6 +218,7 @@ public class EducationalTipModuleTwoCellCoordinatorUnitTest {
         PropertyModel model = mPropertyModelCaptor.getValue();
 
         mCoordinator.updateModule();
+        verify(mSetupListManager).maybePrimeCompletionStatus(mProfile);
 
         // Completion icon should be set immediately.
         assertEquals(

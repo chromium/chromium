@@ -42,6 +42,7 @@ import java.util.Set;
 public class HomeModulesCoordinator implements ModuleDelegate, OnViewCreatedCallback {
     public static int MAXIMUM_MODULE_SIZE = 5;
     private final ModuleDelegateHost mModuleDelegateHost;
+    private final Profile mProfile;
     private HomeModulesMediator mMediator;
     private final HomeModulesRecyclerView mRecyclerView;
     private final ModuleRegistry mModuleRegistry;
@@ -97,6 +98,9 @@ public class HomeModulesCoordinator implements ModuleDelegate, OnViewCreatedCall
                     }
                 };
         mHomeModulesConfigManager.addListener(mHomeModulesStateListener);
+        // The magic stack is only shown on the NTP of a regular profile.
+        assert !profile.isOffTheRecord();
+        mProfile = profile;
         mModuleRegistry = moduleRegistry;
 
         assert mModuleRegistry != null;
@@ -373,6 +377,11 @@ public class HomeModulesCoordinator implements ModuleDelegate, OnViewCreatedCall
     @Override
     public @Nullable Tab getTrackingTab() {
         return mModuleDelegateHost.getTrackingTab();
+    }
+
+    @Override
+    public Profile getProfile() {
+        return mProfile;
     }
 
     @Override

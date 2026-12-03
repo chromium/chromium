@@ -65,6 +65,7 @@ public class PriceChangeModuleBuilderUnitTest {
         FaviconHelperJni.setInstanceForTesting(mFaviconHelperJniMock);
         when(mProfile.isOffTheRecord()).thenReturn(false);
         when(mProfileProvider.getOriginalProfile()).thenReturn(mProfile);
+        when(mModuleDelegate.getProfile()).thenReturn(mProfile);
         CommerceFeatureUtilsJni.setInstanceForTesting(mCommerceFeatureUtilsJniMock);
         doReturn(true).when(mCommerceFeatureUtilsJniMock).isPriceAnnotationsEnabled(anyLong());
 
@@ -105,6 +106,23 @@ public class PriceChangeModuleBuilderUnitTest {
 
     @Test
     public void testBuildModule_Eligible() {
+        testBuildModuleEligibleImpl(/* hasProfileProvider= */ true);
+    }
+
+    @Test
+    public void testBuildModule_UsesModuleDelegateProfile() {
+        // build() gets the profile from the ModuleDelegate, so it doesn't need the ProfileProvider.
+        testBuildModuleEligibleImpl(/* hasProfileProvider= */ false);
+    }
+
+    private void testBuildModuleEligibleImpl(boolean hasProfileProvider) {
+        if (!hasProfileProvider) {
+            mModuleBuilder =
+                    new PriceChangeModuleBuilder(
+                            RuntimeEnvironment.getApplication(),
+                            new OneshotSupplierImpl<ProfileProvider>(),
+                            mTabModelSelector);
+        }
         PriceTrackingFeatures.setIsSignedInAndSyncEnabledForTesting(true);
         PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(true);
         assertTrue(PriceTrackingUtilities.isTrackPricesOnTabsEnabled(mProfile));

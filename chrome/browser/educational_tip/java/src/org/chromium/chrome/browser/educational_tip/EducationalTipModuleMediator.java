@@ -15,7 +15,6 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
-import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.setup_list.SetupListCompletable;
 import org.chromium.chrome.browser.setup_list.SetupListManager;
 import org.chromium.chrome.browser.setup_list.SetupListModuleUtils;
@@ -54,13 +53,12 @@ public class EducationalTipModuleMediator {
             @ModuleType int moduleType,
             PropertyModel model,
             ModuleDelegate moduleDelegate,
-            EducationTipModuleActionDelegate actionDelegate,
-            Profile profile) {
+            EducationTipModuleActionDelegate actionDelegate) {
         mModuleType = moduleType;
         mModel = model;
         mModuleDelegate = moduleDelegate;
         mActionDelegate = actionDelegate;
-        mTracker = TrackerFactory.getTrackerForProfile(profile);
+        mTracker = TrackerFactory.getTrackerForProfile(mModuleDelegate.getProfile());
         mDefaultBrowserPromoTriggerStateListener = this::removeModule;
 
         mBottomSheetObserver =
@@ -203,10 +201,7 @@ public class EducationalTipModuleMediator {
      * completion animation.
      */
     void updateModule() {
-        Profile profile = mActionDelegate.getProfileSupplier().get();
-        if (profile == null) return;
-
-        SetupListManager.getInstance().maybePrimeCompletionStatus(profile.getOriginalProfile());
+        SetupListManager.getInstance().maybePrimeCompletionStatus(mModuleDelegate.getProfile());
 
         if (!SetupListModuleUtils.isModuleAwaitingCompletionAnimation(mModuleType)) return;
 

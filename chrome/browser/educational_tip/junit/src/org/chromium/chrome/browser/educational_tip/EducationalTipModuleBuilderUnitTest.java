@@ -84,6 +84,7 @@ public class EducationalTipModuleBuilderUnitTest {
         when(mActionDelegate.getProfileSupplier())
                 .thenReturn(ObservableSuppliers.createNonNull(mProfile));
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mModuleDelegate.getProfile()).thenReturn(mProfile);
         DefaultBrowserPromoUtils.setInstanceForTesting(mMockDefaultBrowserPromoUtils);
         TrackerFactory.setTrackerForTests(mTracker);
         when(mTracker.wouldTriggerHelpUi(FeatureConstants.DEFAULT_BROWSER_PROMO_MAGIC_STACK))
@@ -212,15 +213,18 @@ public class EducationalTipModuleBuilderUnitTest {
     @Test
     @DisableFeatures({ChromeFeatureList.SEGMENTATION_PLATFORM_EPHEMERAL_CARD_RANKER})
     public void testBuild_SetupList_BypassesGlobalKillSwitch() {
-        int setupListModule = ModuleType.ENHANCED_SAFE_BROWSING_PROMO;
-        when(mSetupListManager.isSetupListActive()).thenReturn(true);
-        when(mSetupListManager.isSetupListModule(setupListModule)).thenReturn(true);
-        EducationalTipModuleBuilder builder =
-                new EducationalTipModuleBuilder(setupListModule, mActionDelegate);
-
         // Even though the global feature is disabled, it should build because SUL is active.
-        assertTrue(builder.build(mModuleDelegate, mBuildCallback));
-        verify(mBuildCallback).onResult(any(ModuleProvider.class));
+        testBuildSetupListModuleImpl();
+    }
+
+    @Test
+    public void testBuild_UsesModuleDelegateProfile() {
+        // build() gets the profile from the ModuleDelegate, so it doesn't need the profile of the
+        // action delegate.
+        when(mActionDelegate.getProfileSupplier())
+                .thenReturn(ObservableSuppliers.createMonotonic());
+        testBuildSetupListModuleImpl();
+        verify(mModuleDelegate).getProfile();
     }
 
     @Test
@@ -260,5 +264,16 @@ public class EducationalTipModuleBuilderUnitTest {
                 new EducationalTipModuleBuilder(
                         ModuleType.ENHANCED_SAFE_BROWSING_PROMO, mActionDelegate);
         assertNull(builder.getManualRank());
+    }
+
+    private void testBuildSetupListModuleImpl() {
+        int setupListModule = ModuleType.ENHANCED_SAFE_BROWSING_PROMO;
+        when(mSetupListManager.isSetupListActive()).thenReturn(true);
+        when(mSetupListManager.isSetupListModule(setupListModule)).thenReturn(true);
+        EducationalTipModuleBuilder builder =
+                new EducationalTipModuleBuilder(setupListModule, mActionDelegate);
+
+        assertTrue(builder.build(mModuleDelegate, mBuildCallback));
+        verify(mBuildCallback).onResult(any(ModuleProvider.class));
     }
 }

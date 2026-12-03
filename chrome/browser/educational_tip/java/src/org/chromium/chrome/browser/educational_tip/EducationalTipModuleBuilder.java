@@ -4,11 +4,12 @@
 
 package org.chromium.chrome.browser.educational_tip;
 
+import static org.chromium.build.NullUtil.assumeNonNull;
+
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
 import org.chromium.base.Callback;
-import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
@@ -27,7 +28,6 @@ import org.chromium.ui.modelutil.PropertyModel;
 public class EducationalTipModuleBuilder implements ModuleProviderBuilder {
     private final EducationTipModuleActionDelegate mActionDelegate;
     private final @ModuleType int mModuleType;
-    private @Nullable Profile mProfile;
 
     /** Pass in the dependencies needed to build {@link EducationalTipModuleCoordinator}. */
     public EducationalTipModuleBuilder(
@@ -47,11 +47,7 @@ public class EducationalTipModuleBuilder implements ModuleProviderBuilder {
         }
 
         EducationalTipModuleCoordinator coordinator =
-                new EducationalTipModuleCoordinator(
-                        mModuleType,
-                        moduleDelegate,
-                        mActionDelegate,
-                        getRegularProfile(mActionDelegate.getProfileSupplier()));
+                new EducationalTipModuleCoordinator(mModuleType, moduleDelegate, mActionDelegate);
         onModuleBuiltCallback.onResult(coordinator);
         return true;
     }
@@ -105,21 +101,10 @@ public class EducationalTipModuleBuilder implements ModuleProviderBuilder {
 
     @Override
     public InputContext createInputContext() {
-        Profile profile = getRegularProfile(mActionDelegate.getProfileSupplier());
+        Profile profile =
+                assumeNonNull(mActionDelegate.getProfileSupplier().get()).getOriginalProfile();
         Tracker tracker = TrackerFactory.getTrackerForProfile(profile);
         return EducationalTipCardProviderSignalHandler.createInputContext(
                 mModuleType, mActionDelegate, profile, tracker);
-    }
-
-    /** Gets the regular profile if exists. */
-    private Profile getRegularProfile(MonotonicObservableSupplier<Profile> profileSupplier) {
-        if (mProfile != null) {
-            return mProfile;
-        }
-
-        Profile profile = profileSupplier.get();
-        assert profile != null;
-        mProfile = profile.getOriginalProfile();
-        return mProfile;
     }
 }

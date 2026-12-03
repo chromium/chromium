@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.safety_hub;
 
-import static org.chromium.build.NullUtil.assumeNonNull;
-
 import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
@@ -67,7 +65,7 @@ public class SafetyHubMagicStackBuilder implements ModuleProviderBuilder {
     @Override
     public boolean build(
             ModuleDelegate moduleDelegate, Callback<ModuleProvider> onModuleBuiltCallback) {
-        Profile profile = assumeNonNull(mProfileProviderSupplier.get()).getOriginalProfile();
+        Profile profile = moduleDelegate.getProfile();
         SafetyHubMagicStackCoordinator coordinator =
                 new SafetyHubMagicStackCoordinator(
                         mContext,

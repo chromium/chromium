@@ -8,6 +8,7 @@ import androidx.annotation.IntDef;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.url.GURL;
@@ -125,6 +126,9 @@ public interface ModuleDelegate {
 
     /** Gets the local Tab that is showing on the magic stack. */
     @Nullable Tab getTrackingTab();
+
+    /** Returns the profile of the magic stack, which is a regular (non-off-the-record) profile. */
+    Profile getProfile();
 
     /** Re-evaluates eligibility and re-renders the magic stack. */
     void refreshModules();

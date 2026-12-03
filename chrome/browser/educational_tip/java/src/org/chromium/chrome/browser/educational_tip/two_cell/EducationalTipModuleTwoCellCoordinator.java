@@ -35,7 +35,6 @@ import org.chromium.chrome.browser.educational_tip.two_cell.see_more_bottomsheet
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.magic_stack.ModuleProvider;
-import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.setup_list.SetupListCompletable;
 import org.chromium.chrome.browser.setup_list.SetupListManager;
 import org.chromium.chrome.browser.setup_list.SetupListModuleUtils;
@@ -249,10 +248,7 @@ public class EducationalTipModuleTwoCellCoordinator implements ModuleProvider {
 
     @Override
     public void updateModule() {
-        Profile profile = mActionDelegate.getProfileSupplier().get();
-        if (profile != null) {
-            SetupListManager.getInstance().maybePrimeCompletionStatus(profile.getOriginalProfile());
-        }
+        SetupListManager.getInstance().maybePrimeCompletionStatus(mModuleDelegate.getProfile());
 
         Set<Integer> modulesAwaitingCompletionAnimation =
                 SetupListManager.getInstance().getModulesAwaitingCompletionAnimation();
