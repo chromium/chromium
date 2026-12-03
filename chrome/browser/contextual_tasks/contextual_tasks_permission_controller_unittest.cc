@@ -25,6 +25,7 @@
 #include "chrome/browser/ui/views/permissions/chip/permission_dashboard_controller.h"
 #include "chrome/browser/ui/views/permissions/chip/webui_permission_chip.h"
 #include "chrome/browser/ui/views/permissions/chip/webui_permission_dashboard.h"
+#include "chrome/browser/ui/views/permissions/permission_prompt_style.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/content_settings/browser/page_specific_content_settings.h"
@@ -536,9 +537,10 @@ TEST_F(ContextualTasksPermissionControllerTest,
   WebUIPermissionChip* indicator_chip = dashboard->indicator_chip();
   dashboard->SetVisible(true);
 
-  // Showing a request chip and setting its theme in the same synchronous turn
-  // coalesces into a single impression when `PushStateToWebUINow()` runs.
+  // Showing a request chip and setting its prompt style in the same synchronous
+  // turn coalesces into a single impression when `PushStateToWebUINow()` runs.
   request_chip->SetVisible(true);
+  request_chip->SetPermissionPromptStyle(PermissionPromptStyle::kQuietChip);
   request_chip->SetTheme(PermissionChipTheme::kLowVisibility);
   task_environment()->RunUntilIdle();
   histogram_tester.ExpectBucketCount(
@@ -559,6 +561,7 @@ TEST_F(ContextualTasksPermissionControllerTest,
   request_chip->SetVisible(false);
   task_environment()->RunUntilIdle();
   request_chip->SetVisible(true);
+  request_chip->SetPermissionPromptStyle(PermissionPromptStyle::kChip);
   request_chip->SetTheme(PermissionChipTheme::kNormalVisibility);
   task_environment()->RunUntilIdle();
   histogram_tester.ExpectBucketCount(
@@ -1129,6 +1132,134 @@ TEST_F(ContextualTasksPermissionControllerTest,
 
   EXPECT_EQ(captured_announcement, expected_announcement);
   EXPECT_EQ(captured_announcement.find(address_bar_hint), std::u16string::npos);
+}
+
+TEST_F(ContextualTasksPermissionControllerTest,
+       RequestChipMetricsUsePromptStyleAndExcludeConfirmations) {
+  base::HistogramTester histogram_tester;
+  WebUIPermissionDashboard* dashboard =
+      controller()->GetLocationBarForTesting()->permission_dashboard();
+  WebUIPermissionChip* request_chip = dashboard->request_chip();
+  dashboard->SetVisible(true);
+
+  int click_callback_count = 0;
+  request_chip->SetPressedCallback(base::BindLambdaForTesting(
+      [&click_callback_count](bool) { ++click_callback_count; }));
+
+  // 1. Loud request prompt (`kChip`, `kNormalVisibility`) records one loud
+  // request impression.
+  request_chip->SetPermissionPromptStyle(PermissionPromptStyle::kChip);
+  request_chip->SetTheme(PermissionChipTheme::kNormalVisibility);
+  request_chip->SetUserDecision(std::nullopt);
+  request_chip->SetVisible(true);
+  task_environment()->RunUntilIdle();
+  histogram_tester.ExpectBucketCount(
+      "ContextualTasks.PermissionChip.Impression",
+      ContextualTasksPermissionChipType::kPermissionRequest, 1);
+  histogram_tester.ExpectTotalCount("ContextualTasks.PermissionChip.Impression",
+                                    1);
+
+  // 2. Auto-collapsing the loud prompt flips `theme` to `kLowVisibility` while
+  // keeping `prompt_style == kChip`. It must not emit a quiet-chip impression,
+  // and clicking the collapsed chip must record `kPermissionRequest`.
+  request_chip->SetTheme(PermissionChipTheme::kLowVisibility);
+  task_environment()->RunUntilIdle();
+  histogram_tester.ExpectTotalCount("ContextualTasks.PermissionChip.Impression",
+                                    1);
+
+  controller()->OnChipClicked(
+      toolbar_ui_api::mojom::LhsChipIdentifier::kPermissionRequest,
+      /*is_mouse_interaction=*/true, request_chip->state_token());
+  EXPECT_EQ(click_callback_count, 1);
+  histogram_tester.ExpectBucketCount(
+      "ContextualTasks.PermissionChip.Click",
+      ContextualTasksPermissionChipType::kPermissionRequest, 1);
+  histogram_tester.ExpectBucketCount(
+      "ContextualTasks.PermissionChip.Click",
+      ContextualTasksPermissionChipType::kQuietPermissionRequest, 0);
+
+  // 3. Denying the request transitions the chip to a confirmation chip
+  // (`user_decision == DENIED`, `theme == kLowVisibility`). Neither the
+  // confirmation state push nor clicking the confirmation chip may record
+  // request impressions or clicks, while the Page Info callback still runs.
+  request_chip->SetUserDecision(permissions::PermissionAction::DENIED);
+  task_environment()->RunUntilIdle();
+  histogram_tester.ExpectTotalCount("ContextualTasks.PermissionChip.Impression",
+                                    1);
+
+  controller()->OnChipClicked(
+      toolbar_ui_api::mojom::LhsChipIdentifier::kPermissionRequest,
+      /*is_mouse_interaction=*/true, request_chip->state_token());
+  EXPECT_EQ(click_callback_count, 2);
+  histogram_tester.ExpectTotalCount("ContextualTasks.PermissionChip.Click", 1);
+
+  // 4. Starting a new quiet request immediately after confirmation (even
+  // without hiding first) records a quiet request impression, and granting it
+  // (`theme == kNormalVisibility`) does not emit a loud request impression.
+  request_chip->SetUserDecision(std::nullopt);
+  request_chip->SetPermissionPromptStyle(PermissionPromptStyle::kQuietChip);
+  request_chip->SetTheme(PermissionChipTheme::kLowVisibility);
+  task_environment()->RunUntilIdle();
+  histogram_tester.ExpectBucketCount(
+      "ContextualTasks.PermissionChip.Impression",
+      ContextualTasksPermissionChipType::kQuietPermissionRequest, 1);
+  histogram_tester.ExpectTotalCount("ContextualTasks.PermissionChip.Impression",
+                                    2);
+
+  request_chip->SetUserDecision(permissions::PermissionAction::GRANTED);
+  request_chip->SetTheme(PermissionChipTheme::kNormalVisibility);
+  task_environment()->RunUntilIdle();
+  histogram_tester.ExpectTotalCount("ContextualTasks.PermissionChip.Impression",
+                                    2);
+}
+
+TEST_F(ContextualTasksPermissionControllerTest,
+       OnChipClickedWithoutPressedCallbackDoesNotRecordClickHistogram) {
+  base::HistogramTester histogram_tester;
+  WebUIPermissionDashboard* dashboard =
+      controller()->GetLocationBarForTesting()->permission_dashboard();
+  WebUIPermissionChip* request_chip = dashboard->request_chip();
+  WebUIPermissionChip* indicator_chip = dashboard->indicator_chip();
+
+  request_chip->SetVisible(true);
+  request_chip->SetPermissionPromptStyle(PermissionPromptStyle::kChip);
+  request_chip->SetPressedCallback(base::NullCallback());
+  EXPECT_FALSE(request_chip->has_pressed_callback());
+
+  // `OnClickedIfCurrent()` preserves its token-match return value contract even
+  // when no callback is registered, while `OnChipClicked()` skips recording a
+  // click metric for no-op clicks.
+  EXPECT_FALSE(request_chip->OnClickedIfCurrent(
+      /*is_pointer_interaction=*/true, request_chip->state_token() - 1));
+  EXPECT_TRUE(request_chip->OnClickedIfCurrent(
+      /*is_pointer_interaction=*/true, request_chip->state_token()));
+
+  controller()->OnChipClicked(
+      toolbar_ui_api::mojom::LhsChipIdentifier::kPermissionRequest,
+      /*is_mouse_interaction=*/true, request_chip->state_token());
+  histogram_tester.ExpectTotalCount("ContextualTasks.PermissionChip.Click", 0);
+
+  // If a callback clears itself when invoked, the click that invoked it still
+  // records once, and a subsequent click without a callback does not record.
+  indicator_chip->SetVisible(true);
+  indicator_chip->SetTheme(PermissionChipTheme::kInUseActivityIndicator);
+  indicator_chip->SetPressedCallback(base::BindLambdaForTesting(
+      [indicator_chip](bool) { indicator_chip->SetPressedCallback({}); }));
+  EXPECT_TRUE(indicator_chip->has_pressed_callback());
+
+  controller()->OnChipClicked(
+      toolbar_ui_api::mojom::LhsChipIdentifier::kPermissionIndicator,
+      /*is_mouse_interaction=*/true, indicator_chip->state_token());
+  histogram_tester.ExpectBucketCount(
+      "ContextualTasks.PermissionChip.Click",
+      ContextualTasksPermissionChipType::kInUseActivityIndicator, 1);
+  histogram_tester.ExpectTotalCount("ContextualTasks.PermissionChip.Click", 1);
+
+  EXPECT_FALSE(indicator_chip->has_pressed_callback());
+  controller()->OnChipClicked(
+      toolbar_ui_api::mojom::LhsChipIdentifier::kPermissionIndicator,
+      /*is_mouse_interaction=*/true, indicator_chip->state_token());
+  histogram_tester.ExpectTotalCount("ContextualTasks.PermissionChip.Click", 1);
 }
 
 }  // namespace contextual_tasks

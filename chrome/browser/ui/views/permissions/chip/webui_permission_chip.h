@@ -92,6 +92,7 @@ class WebUIPermissionChip : public PermissionChipInterface {
   toolbar_ui_api::mojom::PermissionChipStatePtr GetState() const;
 
   uint32_t state_token() const { return state_token_; }
+  bool has_pressed_callback() const { return !pressed_callback_.is_null(); }
 
  private:
   friend class WebUIPermissionChipTest;
