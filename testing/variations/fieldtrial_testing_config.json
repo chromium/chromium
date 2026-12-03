@@ -12568,6 +12568,28 @@
             ]
         }
     ],
+    "InAppUpdateFlow": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Message_Stale_14d_Cool_14d",
+                    "params": {
+                        "discovery_mode": "message",
+                        "prompt_backoff_hours": "336",
+                        "prompt_min_staleness_days": "14",
+                        "restart_mode": "background"
+                    },
+                    "enable_features": [
+                        "InAppUpdateFlow"
+                    ]
+                }
+            ]
+        }
+    ],
     "IncognitoScreenshot": [
         {
             "platforms": [
