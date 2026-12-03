@@ -581,7 +581,9 @@ public class FlatLayoutDelegateUnitTest {
     @Test
     public void testOnTabGroupMoved_NoOp() {
         mDelegate.onTabGroupMoved(
-                TAB_GROUP_ID, /* tabModelOldIndex= */ 0, /* tabModelNewIndex= */ 1);
+                TabGroupId.fromRawToken(TAB_GROUP_ID),
+                /* tabModelOldIndex= */ 0,
+                /* tabModelNewIndex= */ 1);
 
         // Flat layout does not display tab group headers, so no updates should occur.
         verifyNoInteractions(mMediator);

@@ -253,7 +253,7 @@ public class StripLayoutHelper
 
                 @Override
                 public void onTabGroupMoved(
-                        Token tabGroupId, int tabModelOldIndex, int tabModelNewIndex) {
+                        TabGroupId tabGroupId, int tabModelOldIndex, int tabModelNewIndex) {
                     mMovingGroup = false;
 
                     // Additionally rebuild the StripLayoutTabs here as well. This was previously

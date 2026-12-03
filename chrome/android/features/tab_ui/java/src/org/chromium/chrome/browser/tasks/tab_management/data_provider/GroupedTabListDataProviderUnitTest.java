@@ -1199,7 +1199,9 @@ public class GroupedTabListDataProviderUnitTest extends TabListDataProviderTestB
         setUpProviderWithTabs(/* supportsGroupExpansion= */ false, mTab1, mTab2, mTab3);
 
         mTabGroupObserver.onTabGroupMoved(
-                TAB_GROUP_ID, /* tabModelOldIndex= */ 0, /* tabModelNewIndex= */ 0);
+                TabGroupId.fromRawToken(TAB_GROUP_ID),
+                /* tabModelOldIndex= */ 0,
+                /* tabModelNewIndex= */ 0);
 
         verify(mObserver, never()).onItemsMoved(any(), any());
         assertItems(

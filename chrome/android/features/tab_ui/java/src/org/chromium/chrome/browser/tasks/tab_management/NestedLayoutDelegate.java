@@ -236,15 +236,15 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
     }
 
     @Override
-    public void onTabGroupMoved(Token tabGroupId, int tabModelOldIndex, int tabModelNewIndex) {
+    public void onTabGroupMoved(TabGroupId tabGroupId, int tabModelOldIndex, int tabModelNewIndex) {
         if (tabModelOldIndex == tabModelNewIndex) return;
 
         // Move the group header along with all the child tabs.
-        int sourceUiIndex = mModelList.indexFromTabGroupId(tabGroupId);
+        int sourceUiIndex = mModelList.indexFromTabGroupId(tabGroupId.getToken());
         if (sourceUiIndex == TabModel.INVALID_TAB_INDEX) return;
 
         TabModel tabModel = mMediator.getCurrentTabModelChecked();
-        int tabCount = tabModel.getTabCountForGroup(TabGroupId.fromRawToken(tabGroupId));
+        int tabCount = tabModel.getTabCountForGroup(tabGroupId);
         if (tabCount == 0) return;
 
         int itemsToMove = 1;

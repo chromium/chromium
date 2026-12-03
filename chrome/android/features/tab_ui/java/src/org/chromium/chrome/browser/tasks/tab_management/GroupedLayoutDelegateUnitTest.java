@@ -1255,7 +1255,9 @@ public class GroupedLayoutDelegateUnitTest {
         setupRepresentativeTab(mTab2, mTab2, 1);
 
         mDelegate.onTabGroupMoved(
-                TAB_GROUP_ID, /* tabModelOldIndex= */ 1, /* tabModelNewIndex= */ 0);
+                TabGroupId.fromRawToken(TAB_GROUP_ID),
+                /* tabModelOldIndex= */ 1,
+                /* tabModelNewIndex= */ 0);
 
         assertEquals(TAB1_ID, mModelList.get(0).model.get(TabProperties.TAB_ID));
         assertEquals(TAB2_ID, mModelList.get(1).model.get(TabProperties.TAB_ID));
@@ -1286,7 +1288,10 @@ public class GroupedLayoutDelegateUnitTest {
         when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(groupId1))).thenReturn(2);
         when(mTabModel.getTabAt(2)).thenReturn(mTab3);
 
-        mDelegate.onTabGroupMoved(groupId1, /* tabModelOldIndex= */ 1, /* tabModelNewIndex= */ 0);
+        mDelegate.onTabGroupMoved(
+                TabGroupId.fromRawToken(groupId1),
+                /* tabModelOldIndex= */ 1,
+                /* tabModelNewIndex= */ 0);
 
         assertEquals(groupCard1, mModelList.get(0).model);
         assertEquals(groupCard2, mModelList.get(1).model);
@@ -1309,7 +1314,10 @@ public class GroupedLayoutDelegateUnitTest {
         when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(groupId1))).thenReturn(2);
         when(mTabModel.getTabAt(0)).thenReturn(mTab3);
 
-        mDelegate.onTabGroupMoved(groupId1, /* tabModelOldIndex= */ 0, /* tabModelNewIndex= */ 1);
+        mDelegate.onTabGroupMoved(
+                TabGroupId.fromRawToken(groupId1),
+                /* tabModelOldIndex= */ 0,
+                /* tabModelNewIndex= */ 1);
 
         assertEquals(TAB3_ID, mModelList.get(0).model.get(TabProperties.TAB_ID));
         assertEquals(groupCard1, mModelList.get(1).model);
@@ -1322,7 +1330,9 @@ public class GroupedLayoutDelegateUnitTest {
 
         // mModelList is empty at this point, so the group card is non-existent.
         mDelegate.onTabGroupMoved(
-                TAB_GROUP_ID, /* tabModelOldIndex= */ 2, /* tabModelNewIndex= */ 1);
+                TabGroupId.fromRawToken(TAB_GROUP_ID),
+                /* tabModelOldIndex= */ 2,
+                /* tabModelNewIndex= */ 1);
 
         // Verify it doesn't crash and we don't try to update a card.
         verify(mMediator, never()).updateTab(anyInt(), any(), anyBoolean(), anyBoolean());

@@ -9574,7 +9574,9 @@ public class TabListMediatorUnitTest {
         tabs.clear();
         tabs.addAll(List.of(tab3, mTab1, mTab2));
         groupObserver.onTabGroupMoved(
-                TAB_GROUP_ID, /* tabModelOldIndex= */ 0, /* tabModelNewIndex= */ 1);
+                TabGroupId.fromRawToken(TAB_GROUP_ID),
+                /* tabModelOldIndex= */ 0,
+                /* tabModelNewIndex= */ 1);
         assertEquals(4, mModelList.size());
         assertEquals(TAB3_ID, mModelList.get(0).model.get(TabProperties.TAB_ID));
         assertTrue(TabProperties.isTabGroupHeader(mModelList.get(1).model));

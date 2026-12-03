@@ -482,21 +482,19 @@ class GroupedLayoutDelegate extends TabListLayoutDelegate {
     }
 
     @Override
-    public void onTabGroupMoved(Token tabGroupId, int tabModelOldIndex, int tabModelNewIndex) {
+    public void onTabGroupMoved(TabGroupId tabGroupId, int tabModelOldIndex, int tabModelNewIndex) {
         if (tabModelOldIndex == tabModelNewIndex) return;
 
         TabModel tabModel = mMediator.getCurrentTabModelChecked();
-        int tabCount = tabModel.getTabCountForGroup(TabGroupId.fromRawToken(tabGroupId));
+        int tabCount = tabModel.getTabCountForGroup(tabGroupId);
         if (tabCount == 0) return;
 
         int curPosition;
         if (mUseTabGroupCardType) {
-            curPosition = mModelList.indexFromTabGroupId(tabGroupId);
+            curPosition = mModelList.indexFromTabGroupId(tabGroupId.getToken());
         } else {
             Tab currentGroupSelectedTab =
-                    tabModel.getTabById(
-                            tabModel.getGroupLastShownTabId(
-                                    TabGroupId.fromOptionalToken(tabGroupId)));
+                    tabModel.getTabById(tabModel.getGroupLastShownTabId(tabGroupId));
             if (currentGroupSelectedTab == null) return;
             curPosition = getIndexFromTabId(currentGroupSelectedTab.getId());
             if (curPosition == TabModel.INVALID_TAB_INDEX) {

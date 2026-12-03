@@ -14,6 +14,7 @@
 #include "base/observer_list.h"
 #include "chrome/browser/tab_list/tab_list_interface_observer.h"
 #include "chrome/browser/ui/android/tab_model/tab_model_observer.h"
+#include "components/tab_groups/tab_group_id.h"
 
 class TabAndroid;
 class TabModel;
@@ -90,7 +91,7 @@ class TabModelObserverJniBridge {
 
   void OnTabGroupRemoving(base::Token group_id);
 
-  void OnTabGroupMoved(base::Token group_id);
+  void OnTabGroupMoved(tab_groups::TabGroupId group_id);
 
   void OnTabGroupVisualsChanged(base::Token group_id);
 

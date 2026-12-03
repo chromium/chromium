@@ -245,7 +245,7 @@ abstract class TabListDataProviderTestBase {
         int oldIndex = mModelTabs.indexOf(groupTabs.get(0));
         mModelTabs.removeAll(groupTabs);
         mModelTabs.addAll(newIndex, groupTabs);
-        mTabGroupObserver.onTabGroupMoved(tabGroupId, oldIndex, newIndex);
+        mTabGroupObserver.onTabGroupMoved(TabGroupId.fromRawToken(tabGroupId), oldIndex, newIndex);
     }
 
     void mergeTabToGroup(Tab tab, Token groupId, int newIndex, boolean isDestinationTab) {

@@ -22,6 +22,7 @@ import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.split_tabs.SplitTabVisualData;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.Arrays;
 import java.util.List;
@@ -252,7 +253,7 @@ class TabModelObserverJniBridge implements TabModelObserver, TabGroupObserver {
 
     @Override
     public final void onTabGroupMoved(
-            Token tabGroupId, int tabModelOldIndex, int tabModelNewIndex) {
+            TabGroupId tabGroupId, int tabModelOldIndex, int tabModelNewIndex) {
         assert mNativeTabModelObserverJniBridge != null;
         TabModelObserverJniBridgeJni.get()
                 .onTabGroupMoved(mNativeTabModelObserverJniBridge, tabGroupId);
@@ -379,7 +380,7 @@ class TabModelObserverJniBridge implements TabModelObserver, TabGroupObserver {
 
         void onTabGroupMoved(
                 JniPtr<NativeTabModelObserverJniBridge> self,
-                @JniType("base::Token") Token groupId);
+                @JniType("tab_groups::TabGroupId") TabGroupId groupId);
 
         void onTabGroupVisualsChanged(
                 JniPtr<NativeTabModelObserverJniBridge> self,

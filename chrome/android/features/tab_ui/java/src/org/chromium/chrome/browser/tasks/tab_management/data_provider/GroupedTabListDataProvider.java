@@ -135,7 +135,7 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
 
                     @Override
                     public void onTabGroupMoved(
-                            Token tabGroupId, int tabModelOldIndex, int tabModelNewIndex) {
+                            TabGroupId tabGroupId, int tabModelOldIndex, int tabModelNewIndex) {
                         if (tabModelNewIndex == tabModelOldIndex) return;
                         moveGroupItem(tabGroupId);
                     }
@@ -312,17 +312,16 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
      *
      * @param tabGroupId The ID of the tab group to move.
      */
-    private void moveGroupItem(Token tabGroupId) {
-        int index = indexOfTabGroupId(tabGroupId);
+    private void moveGroupItem(TabGroupId tabGroupId) {
+        Token token = tabGroupId.getToken();
+        int index = indexOfTabGroupId(token);
         if (index == TabList.INVALID_TAB_INDEX) return;
 
-        TabModel model = getTabModelIfGroupExists(tabGroupId);
+        TabModel model = getTabModelIfGroupExists(token);
         if (model == null) return;
 
         int count =
-                isGroupCollapsed(model, tabGroupId)
-                        ? 1
-                        : 1 + model.getTabCountForGroup(TabGroupId.fromRawToken(tabGroupId));
+                isGroupCollapsed(model, tabGroupId) ? 1 : 1 + model.getTabCountForGroup(tabGroupId);
         moveItemsAt(model, index, count);
     }
 

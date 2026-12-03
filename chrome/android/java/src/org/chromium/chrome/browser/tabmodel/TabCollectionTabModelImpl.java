@@ -1463,7 +1463,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
 
             groupObservers.rewind();
             while (groupObservers.hasNext()) {
-                groupObservers.next().onTabGroupMoved(tabGroupId.getToken(), oldIndex, finalIndex);
+                groupObservers.next().onTabGroupMoved(tabGroupId, oldIndex, finalIndex);
             }
         }
     }

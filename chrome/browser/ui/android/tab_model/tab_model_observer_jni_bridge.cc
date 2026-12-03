@@ -18,6 +18,7 @@
 #include "components/split_tabs/android/split_tab_visual_data_jni_conversion.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/split_tabs/split_tab_visual_data.h"
+#include "components/tab_groups/android/tab_group_id_jni_conversion.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -224,11 +225,11 @@ void TabModelObserverJniBridge::OnTabGroupRemoving(base::Token group_id) {
   }
 }
 
-void TabModelObserverJniBridge::OnTabGroupMoved(base::Token group_id) {
-  auto tab_group_id = tab_groups::TabGroupId::FromRawToken(group_id);
-  CHECK(!tab_group_id.is_empty());
+void TabModelObserverJniBridge::OnTabGroupMoved(
+    tab_groups::TabGroupId group_id) {
+  CHECK(!group_id.is_empty());
   for (auto& observer : model_observers_) {
-    observer.OnTabGroupMoved(tab_group_id);
+    observer.OnTabGroupMoved(group_id);
   }
 }
 

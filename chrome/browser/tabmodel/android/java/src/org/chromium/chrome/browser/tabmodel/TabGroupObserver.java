@@ -74,7 +74,8 @@ public interface TabGroupObserver {
      * @param tabModelOldIndex The old index of the first tab in the group in the {@link TabModel}.
      * @param tabModelNewIndex The new index of the first tab in the group in the {@link TabModel}.
      */
-    default void onTabGroupMoved(Token tabGroupId, int tabModelOldIndex, int tabModelNewIndex) {}
+    default void onTabGroupMoved(
+            TabGroupId tabGroupId, int tabModelOldIndex, int tabModelNewIndex) {}
 
     /**
      * This method is called after a tab within a group is moved.

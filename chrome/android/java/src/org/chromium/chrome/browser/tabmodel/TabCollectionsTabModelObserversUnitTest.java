@@ -1006,12 +1006,12 @@ public class TabCollectionsTabModelObserversUnitTest {
         mTabModel.addTab(
                 tab3, 2, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_FOREGROUND);
 
-        Token groupId = new Token(1L, 2L);
-        tab1.setTabGroupId(TabGroupId.fromOptionalToken(groupId));
-        tab2.setTabGroupId(TabGroupId.fromOptionalToken(groupId));
+        TabGroupId groupId = TabGroupId.generateNew();
+        tab1.setTabGroupId(groupId);
+        tab2.setTabGroupId(groupId);
 
         reset(mTabGroupObserver);
-        mTabModel.moveGroupToIndex(TabGroupId.fromRawToken(groupId), 1);
+        mTabModel.moveGroupToIndex(groupId, 1);
         verify(mTabGroupObserver)
                 .onTabGroupMoved(
                         eq(groupId), /* tabModelOldIndex= */ eq(0), /* tabModelNewIndex= */ eq(1));

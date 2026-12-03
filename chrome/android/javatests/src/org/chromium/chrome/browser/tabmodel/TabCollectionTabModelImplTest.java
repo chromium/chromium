@@ -1104,8 +1104,8 @@ public class TabCollectionTabModelImplTest {
 
                     @Override
                     public void onTabGroupMoved(
-                            Token tabGroupId, int tabModelOldIndex, int tabModelNewIndex) {
-                        assertEquals(groupId.getToken(), tabGroupId);
+                            TabGroupId tabGroupId, int tabModelOldIndex, int tabModelNewIndex) {
+                        assertEquals(groupId, tabGroupId);
                         assertEquals(1, tabModelOldIndex);
                         assertEquals(2, tabModelNewIndex);
                         onTabGroupMovedHelper.notifyCalled();
