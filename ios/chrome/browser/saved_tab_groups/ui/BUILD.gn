@@ -25,6 +25,20 @@ source_set("ui") {
   ]
 }
 
+source_set("last_tab_in_shared_group_alerts") {
+  sources = [
+    "last_tab_in_shared_group_alerts.h",
+    "last_tab_in_shared_group_alerts.mm",
+  ]
+  public_deps = [ "//base" ]
+  deps = [
+    "//components/strings",
+    "//ios/chrome/app/strings",
+    "//ui/base",
+    "//ui/strings",
+  ]
+}
+
 source_set("utils") {
   sources = [
     "tab_group_utils.h",
@@ -34,6 +48,19 @@ source_set("utils") {
     "//base",
     "//components/tab_groups",
     "//ios/chrome/common/ui/colors",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "last_tab_in_shared_group_alerts_unittest.mm" ]
+  deps = [
+    ":last_tab_in_shared_group_alerts",
+    "//components/strings",
+    "//ios/chrome/app/strings",
+    "//testing/gtest",
+    "//ui/base",
+    "//ui/strings",
   ]
 }
 

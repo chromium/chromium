@@ -415,10 +415,6 @@ using LeaveOrDeleteCompletion =
                                                    Outcome::kSuccess];
       }
       break;
-    case TabGroupActionType::kLeaveOrKeepSharedTabGroup:
-    case TabGroupActionType::kDeleteOrKeepSharedTabGroup:
-    case TabGroupActionType::kCloseLastTabUnknownRole:
-      NOTREACHED();
   }
   [self stopTabGroupConfirmationCoordinator];
 }

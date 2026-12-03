@@ -503,10 +503,6 @@ using collaboration::CollaborationControllerDelegate;
     case TabGroupActionType::kDeleteSharedTabGroup:
       [self runLeaveOrDeleteCompletion];
       break;
-    case TabGroupActionType::kLeaveOrKeepSharedTabGroup:
-    case TabGroupActionType::kDeleteOrKeepSharedTabGroup:
-    case TabGroupActionType::kCloseLastTabUnknownRole:
-      NOTREACHED();
   }
 
   if (_tabGroupCoordinator) {

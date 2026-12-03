@@ -531,10 +531,6 @@ constexpr CGFloat kFacePileAvatarSize = 16;
     case TabGroupActionType::kDeleteSharedTabGroup:
       [self runLeaveOrDeleteCompletion];
       break;
-    case TabGroupActionType::kDeleteOrKeepSharedTabGroup:
-    case TabGroupActionType::kLeaveOrKeepSharedTabGroup:
-    case TabGroupActionType::kCloseLastTabUnknownRole:
-      NOTREACHED();
   }
 
   [_tabGroupConfirmationCoordinator stop];

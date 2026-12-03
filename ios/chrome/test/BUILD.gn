@@ -602,6 +602,7 @@ test("ios_chrome_unittests") {
     "//ios/chrome/browser/save_to_photos/ui_bundled:unit_tests",
     "//ios/chrome/browser/saved_tab_groups/coordinator:unit_tests",
     "//ios/chrome/browser/saved_tab_groups/model:unit_tests",
+    "//ios/chrome/browser/saved_tab_groups/ui:unit_tests",
     "//ios/chrome/browser/scene/coordinator:unit_tests",
     "//ios/chrome/browser/scene/ui:unit_tests",
     "//ios/chrome/browser/screen/ui_bundled:unit_tests",

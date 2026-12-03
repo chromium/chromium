@@ -10,11 +10,18 @@
 
 class Browser;
 class TabGroup;
-enum class TabGroupActionType;
 
 namespace web {
 class WebStateID;
 }
+
+// Role of the user in a shared group whose last tab is leaving the group.
+enum class SharedTabGroupLastTabUserRole {
+  // The role is not known yet (e.g. sync is not complete).
+  kUnknown,
+  kOwner,
+  kMember,
+};
 
 // Payload object for the command to trigger the last tab in a shared group
 // alert.
@@ -38,15 +45,13 @@ class WebStateID;
 @property(nonatomic, readonly, copy) NSString* groupTitle;
 // Last tab ID.
 @property(nonatomic, readonly) web::WebStateID tabID;
-// Type of the action.
-@property(nonatomic, readonly, assign) TabGroupActionType actionType;
+// Role of the user in the group.
+@property(nonatomic, readonly, assign) SharedTabGroupLastTabUserRole userRole;
 // Base view controller where the alert will be displayed.
 @property(nonatomic, readonly, strong) UIViewController* baseViewController;
-// Source view where the UI is attached.
+// Source view where the UI is attached. If set, the UI is displayed as an
+// action sheet instead.
 @property(nonatomic, readonly, strong) UIView* sourceView;
-// YES if it should be display as an alert instead of being anchored to the
-// source view.
-@property(nonatomic, readonly, assign) BOOL displayAsAlert;
 // YES if the alert should offer the possibility to cancel the action.
 @property(nonatomic, readonly, assign) BOOL canCancel;
 // YES if the alert is coming from a closing action, NO if it is a move action.

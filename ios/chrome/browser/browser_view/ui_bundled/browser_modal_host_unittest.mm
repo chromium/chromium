@@ -7,6 +7,7 @@
 #import <PassKit/PassKit.h>
 #import <UIKit/UIKit.h>
 
+#import "base/apple/foundation_util.h"
 #import "base/functional/bind.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
@@ -96,17 +97,18 @@
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/tab_picker/coordinator/tab_picker_coordinator.h"
 #import "ios/chrome/browser/tab_picker/public/tab_picker_snackbar_presenter.h"
-#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_action_type.h"
-#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_confirmation_coordinator.h"
+#import "ios/chrome/grit/ios_strings.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "ios/web/public/thread/web_task_traits.h"
 #import "ios/web/public/thread/web_thread.h"
 #import "testing/gmock/include/gmock/gmock.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "ui/base/l10n/l10n_util.h"
 #import "url/gurl.h"
 #import "url/origin.h"
 
@@ -1691,8 +1693,9 @@ TestProfileIOS::Builder ProfileBuilderWithTabGroupService() {
 }
 
 // Returns a profile builder with a `TabGroupService` for which every group is
-// shared, and owned by the user.
-TestProfileIOS::Builder ProfileBuilderWithOwnedSharedGroups() {
+// shared, the user having `role` in it.
+TestProfileIOS::Builder ProfileBuilderWithSharedGroups(
+    data_sharing::MemberRole role) {
   TestProfileIOS::Builder builder = ProfileBuilderWithTabGroupService();
   builder.AddTestingFactory(
       tab_groups::TabGroupSyncServiceFactory::GetInstance(),
@@ -1714,13 +1717,16 @@ TestProfileIOS::Builder ProfileBuilderWithOwnedSharedGroups() {
       }));
   builder.AddTestingFactory(
       collaboration::CollaborationServiceFactory::GetInstance(),
-      base::BindOnce([]() -> std::unique_ptr<KeyedService> {
-        auto service = std::make_unique<
-            testing::NiceMock<collaboration::MockCollaborationService>>();
-        ON_CALL(*service, GetCurrentUserRoleForGroup(testing::_))
-            .WillByDefault(testing::Return(data_sharing::MemberRole::kOwner));
-        return service;
-      }));
+      base::BindOnce(
+          [](data_sharing::MemberRole member_role)
+              -> std::unique_ptr<KeyedService> {
+            auto service = std::make_unique<
+                testing::NiceMock<collaboration::MockCollaborationService>>();
+            ON_CALL(*service, GetCurrentUserRoleForGroup(testing::_))
+                .WillByDefault(testing::Return(member_role));
+            return service;
+          },
+          role));
   return builder;
 }
 
@@ -1740,10 +1746,8 @@ class BrowserModalHostLastTabAlertTest : public BrowserModalHostTest {
       : BrowserModalHostTest(std::move(profile_builder)) {}
 
   ~BrowserModalHostLastTabAlertTest() override {
-    // Stops any presented alert while `coordinator_class_mock_` can still be
-    // used.
     [modal_host_ clearPresentedState];
-    [coordinator_class_mock_ stopMocking];
+    [base_view_controller_mock_ stopMocking];
   }
 
   // Inserts a `FakeWebState` in `browser` and returns a new group containing
@@ -1761,28 +1765,25 @@ class BrowserModalHostLastTabAlertTest : public BrowserModalHostTest {
   }
 
   // Sends `-showLastTabInSharedGroupAlert:` for the last tab `tab_id` of
-  // `group`, checks that the alert is for `expected_action_type`, and returns
-  // the primary action of the presented confirmation. The confirmation
-  // coordinator is mocked so that no UI is presented.
-  TabGroupActionBlock ShowLastTabInSharedGroupAlert(
+  // `group`, checks that the command is for `expected_role`, and returns the
+  // alert presented on `base_view_controller_`. The presentation is stubbed so
+  // that no UI is displayed.
+  UIAlertController* ShowLastTabInSharedGroupAlert(
       const TabGroup* group,
       web::WebStateID tab_id,
-      TabGroupActionType expected_action_type =
-          TabGroupActionType::kCloseLastTabUnknownRole) {
-    coordinator_class_mock_ =
-        OCMClassMock([TabGroupConfirmationCoordinator class]);
-    OCMStub([coordinator_class_mock_ alloc]).andReturn(coordinator_class_mock_);
-    // `browser` and `actionType` are placeholders, ignored as non-object args.
-    OCMStub([[coordinator_class_mock_ ignoringNonObjectArgs]
-                initWithBaseViewController:[OCMArg any]
-                                   browser:nullptr
-                                actionType:TabGroupActionType::kUngroupTabGroup
-                                sourceView:[OCMArg any]])
-        .andReturn(coordinator_class_mock_);
-    TabGroupConfirmationCoordinator* coordinator_mock = coordinator_class_mock_;
-    __block TabGroupActionBlock primary_action = nil;
-    OCMStub([coordinator_mock
-        setPrimaryAction:CopyValueToVariable(primary_action)]);
+      SharedTabGroupLastTabUserRole expected_role =
+          SharedTabGroupLastTabUserRole::kUnknown,
+      BOOL closing = YES) {
+    base_view_controller_mock_ = OCMPartialMock(base_view_controller_);
+    __block UIViewController* presented_view_controller = nil;
+    OCMStub([base_view_controller_mock_
+        presentViewController:[OCMArg checkWithBlock:^BOOL(
+                                          UIViewController* view_controller) {
+          presented_view_controller = view_controller;
+          return YES;
+        }]
+                     animated:YES
+                   completion:[OCMArg any]]);
 
     SharedTabGroupLastTabAlertCommand* command =
         [[SharedTabGroupLastTabAlertCommand alloc]
@@ -1791,17 +1792,26 @@ class BrowserModalHostLastTabAlertTest : public BrowserModalHostTest {
                          group:group
             baseViewController:base_view_controller_
                     sourceView:nil
-                       closing:YES];
-    EXPECT_EQ(expected_action_type, command.actionType);
+                       closing:closing];
+    EXPECT_EQ(expected_role, command.userRole);
 
     id<SharedTabGroupLastTabAlertCommands> handler = HandlerForProtocol(
         browser_->GetCommandDispatcher(), SharedTabGroupLastTabAlertCommands);
     [handler showLastTabInSharedGroupAlert:command];
-    return primary_action;
+    return base::apple::ObjCCast<UIAlertController>(presented_view_controller);
   }
 
-  // Class mock of `TabGroupConfirmationCoordinator`, if any.
-  id coordinator_class_mock_;
+  // Runs the handler of the action of `alert` at `index`, as if it was tapped.
+  void TapAction(UIAlertController* alert, NSUInteger index) {
+    ASSERT_GT(alert.actions.count, index);
+    UIAlertAction* action = alert.actions[index];
+    void (^handler)(UIAlertAction*) = [action valueForKey:@"handler"];
+    ASSERT_TRUE(handler);
+    handler(action);
+  }
+
+  // Partial mock of `base_view_controller_`, if any.
+  id base_view_controller_mock_;
 };
 
 // Tests that keeping the group from the "last tab in shared group" alert
@@ -1812,10 +1822,9 @@ TEST_F(BrowserModalHostLastTabAlertTest, KeepsGroup) {
   const web::WebStateID last_tab_id =
       web_state_list->GetWebStateAt(0)->GetUniqueIdentifier();
 
-  TabGroupActionBlock primary_action =
-      ShowLastTabInSharedGroupAlert(group, last_tab_id);
-  ASSERT_TRUE(primary_action);
-  primary_action();
+  UIAlertController* alert = ShowLastTabInSharedGroupAlert(group, last_tab_id);
+  ASSERT_TRUE(alert);
+  TapAction(alert, 0);
 
   ASSERT_EQ(1, web_state_list->count());
   EXPECT_NE(last_tab_id,
@@ -1832,16 +1841,15 @@ TEST_F(BrowserModalHostLastTabAlertTest, IgnoresDeletedGroup) {
   const web::WebStateID last_tab_id =
       web_state_list->GetWebStateAt(0)->GetUniqueIdentifier();
 
-  TabGroupActionBlock primary_action =
-      ShowLastTabInSharedGroupAlert(group, last_tab_id);
-  ASSERT_TRUE(primary_action);
+  UIAlertController* alert = ShowLastTabInSharedGroupAlert(group, last_tab_id);
+  ASSERT_TRUE(alert);
 
   // Closing the only tab of the group deletes the group, as would happen if it
   // was deleted via Sync or from another window.
   web_state_list->CloseWebStateAt(0, WebStateList::ClosingReason::kUserAction);
   ASSERT_TRUE(web_state_list->empty());
 
-  primary_action();
+  TapAction(alert, 0);
   EXPECT_TRUE(web_state_list->empty());
 }
 
@@ -1854,10 +1862,9 @@ TEST_F(BrowserModalHostLastTabAlertTest, IgnoresGroupFromOtherBrowser) {
   const web::WebStateID last_tab_id =
       other_web_state_list->GetWebStateAt(0)->GetUniqueIdentifier();
 
-  TabGroupActionBlock primary_action =
-      ShowLastTabInSharedGroupAlert(group, last_tab_id);
-  ASSERT_TRUE(primary_action);
-  primary_action();
+  UIAlertController* alert = ShowLastTabInSharedGroupAlert(group, last_tab_id);
+  ASSERT_TRUE(alert);
+  TapAction(alert, 0);
 
   EXPECT_TRUE(browser_->GetWebStateList()->empty());
   ASSERT_EQ(1, other_web_state_list->count());
@@ -1873,7 +1880,7 @@ class BrowserModalHostOwnedSharedGroupLastTabAlertTest
  protected:
   BrowserModalHostOwnedSharedGroupLastTabAlertTest()
       : BrowserModalHostLastTabAlertTest(
-            ProfileBuilderWithOwnedSharedGroups()) {}
+            ProfileBuilderWithSharedGroups(data_sharing::MemberRole::kOwner)) {}
 
   // Returns the mock `CollaborationService` of the profile.
   collaboration::MockCollaborationService& collaboration_service() {
@@ -1892,13 +1899,106 @@ TEST_F(BrowserModalHostOwnedSharedGroupLastTabAlertTest,
   const web::WebStateID last_tab_id =
       web_state_list->GetWebStateAt(0)->GetUniqueIdentifier();
 
-  TabGroupActionBlock primary_action = ShowLastTabInSharedGroupAlert(
-      group, last_tab_id, TabGroupActionType::kDeleteOrKeepSharedTabGroup);
-  ASSERT_TRUE(primary_action);
+  UIAlertController* alert = ShowLastTabInSharedGroupAlert(
+      group, last_tab_id, SharedTabGroupLastTabUserRole::kOwner);
+  ASSERT_TRUE(alert);
 
   web_state_list->CloseWebStateAt(0, WebStateList::ClosingReason::kUserAction);
   ASSERT_TRUE(web_state_list->empty());
 
   EXPECT_CALL(collaboration_service(), StartLeaveOrDeleteFlow).Times(0);
-  primary_action();
+  TapAction(alert, 0);
+}
+
+// Tests that keeping the group from the "last tab in shared group" alert shown
+// to the owner replaces the last tab with a new tab in the same group.
+TEST_F(BrowserModalHostOwnedSharedGroupLastTabAlertTest, KeepsGroup) {
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  const TabGroup* group = InsertWebStateInNewGroup(browser_.get());
+  const web::WebStateID last_tab_id =
+      web_state_list->GetWebStateAt(0)->GetUniqueIdentifier();
+
+  UIAlertController* alert = ShowLastTabInSharedGroupAlert(
+      group, last_tab_id, SharedTabGroupLastTabUserRole::kOwner);
+  ASSERT_TRUE(alert);
+  // Delete, Keep and Cancel.
+  ASSERT_EQ(3u, alert.actions.count);
+  TapAction(alert, 1);
+
+  ASSERT_EQ(1, web_state_list->count());
+  EXPECT_NE(last_tab_id,
+            web_state_list->GetWebStateAt(0)->GetUniqueIdentifier());
+  EXPECT_EQ(group, web_state_list->GetGroupOfWebStateAt(0));
+}
+
+// Tests that cancelling the "last tab in shared group" alert leaves the group
+// and tab untouched and does not start a leave/delete flow.
+TEST_F(BrowserModalHostOwnedSharedGroupLastTabAlertTest, CancelDoesNothing) {
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  const TabGroup* group = InsertWebStateInNewGroup(browser_.get());
+  const web::WebStateID last_tab_id =
+      web_state_list->GetWebStateAt(0)->GetUniqueIdentifier();
+
+  UIAlertController* alert = ShowLastTabInSharedGroupAlert(
+      group, last_tab_id, SharedTabGroupLastTabUserRole::kOwner);
+  ASSERT_TRUE(alert);
+  // Delete, Keep and Cancel.
+  ASSERT_EQ(3u, alert.actions.count);
+  EXPECT_CALL(collaboration_service(), StartLeaveOrDeleteFlow).Times(0);
+  TapAction(alert, 2);
+
+  ASSERT_EQ(1, web_state_list->count());
+  EXPECT_EQ(last_tab_id,
+            web_state_list->GetWebStateAt(0)->GetUniqueIdentifier());
+  EXPECT_EQ(group, web_state_list->GetGroupOfWebStateAt(0));
+}
+
+// Tests that keeping the group from the "last tab in shared group" alert shown
+// when the last tab is moved, not closed, doesn't replace the tab (moving the
+// last tab out of a shared group already inserts a replacement NTP via
+// `TabGroupService::WebStateToAddToEmptyGroup()`).
+TEST_F(BrowserModalHostOwnedSharedGroupLastTabAlertTest,
+       KeepDoesNotReplaceMovedTab) {
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  const TabGroup* group = InsertWebStateInNewGroup(browser_.get());
+  const web::WebStateID last_tab_id =
+      web_state_list->GetWebStateAt(0)->GetUniqueIdentifier();
+
+  UIAlertController* alert = ShowLastTabInSharedGroupAlert(
+      group, last_tab_id, SharedTabGroupLastTabUserRole::kOwner,
+      /*closing=*/NO);
+  ASSERT_TRUE(alert);
+  // Delete and Keep, as the move can't be cancelled.
+  ASSERT_EQ(2u, alert.actions.count);
+  TapAction(alert, 1);
+
+  ASSERT_EQ(1, web_state_list->count());
+  EXPECT_EQ(last_tab_id,
+            web_state_list->GetWebStateAt(0)->GetUniqueIdentifier());
+}
+
+// Test fixture for the `SharedTabGroupLastTabAlertCommands` handled by
+// `BrowserModalHost`, for groups shared with the user as a member.
+class BrowserModalHostMemberSharedGroupLastTabAlertTest
+    : public BrowserModalHostLastTabAlertTest {
+ protected:
+  BrowserModalHostMemberSharedGroupLastTabAlertTest()
+      : BrowserModalHostLastTabAlertTest(
+            ProfileBuilderWithSharedGroups(data_sharing::MemberRole::kMember)) {
+  }
+};
+
+// Tests that a member of the group is offered to leave the group.
+TEST_F(BrowserModalHostMemberSharedGroupLastTabAlertTest, OffersToLeaveGroup) {
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  const TabGroup* group = InsertWebStateInNewGroup(browser_.get());
+  const web::WebStateID last_tab_id =
+      web_state_list->GetWebStateAt(0)->GetUniqueIdentifier();
+
+  UIAlertController* alert = ShowLastTabInSharedGroupAlert(
+      group, last_tab_id, SharedTabGroupLastTabUserRole::kMember);
+  ASSERT_TRUE(alert);
+  ASSERT_GT(alert.actions.count, 0u);
+  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_CONTENT_CONTEXT_LEAVESHAREDGROUP),
+              alert.actions[0].title);
 }

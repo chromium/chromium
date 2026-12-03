@@ -172,7 +172,6 @@ source_set("shared_group_last_tab_commands") {
     "//ios/chrome/browser/shared/model/browser",
     "//ios/chrome/browser/shared/model/web_state_list",
     "//ios/chrome/browser/shared/model/web_state_list:utils",
-    "//ios/chrome/browser/tab_switcher/ui_bundled:tab_group_confirmation",
     "//ios/web/public",
   ]
 }

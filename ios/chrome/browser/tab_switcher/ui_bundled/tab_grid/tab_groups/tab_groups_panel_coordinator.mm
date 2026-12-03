@@ -243,11 +243,8 @@ constexpr CGFloat kFacePileAvatarSize = 24;
                                                             sourceView:
                                                                 sourceView];
             break;
-          case TabGroupActionType::kDeleteOrKeepSharedTabGroup:
-          case TabGroupActionType::kLeaveOrKeepSharedTabGroup:
           case TabGroupActionType::kUngroupTabGroup:
           case TabGroupActionType::kDeleteTabGroup:
-          case TabGroupActionType::kCloseLastTabUnknownRole:
             NOTREACHED();
         }
       });

@@ -16,7 +16,6 @@
 #import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_group_utils.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_utils.h"
-#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_action_type.h"
 #import "ios/web/public/web_state_id.h"
 #import "ui/base/device_form_factor.h"
 
@@ -50,24 +49,19 @@
         group, tabGroupSyncService, collaborationService);
 
     switch (userRole) {
-      case data_sharing::MemberRole::kOwner: {
-        _actionType = TabGroupActionType::kDeleteOrKeepSharedTabGroup;
+      case data_sharing::MemberRole::kOwner:
+        _userRole = SharedTabGroupLastTabUserRole::kOwner;
         break;
-      }
-      case data_sharing::MemberRole::kMember: {
-        _actionType = TabGroupActionType::kLeaveOrKeepSharedTabGroup;
+      case data_sharing::MemberRole::kMember:
+        _userRole = SharedTabGroupLastTabUserRole::kMember;
         break;
-      }
-      case data_sharing::MemberRole::kUnknown: {
-        _actionType = TabGroupActionType::kCloseLastTabUnknownRole;
+      case data_sharing::MemberRole::kUnknown:
+        _userRole = SharedTabGroupLastTabUserRole::kUnknown;
         break;
-      }
       case data_sharing::MemberRole::kInvitee:
       case data_sharing::MemberRole::kFormerMember:
         NOTREACHED();
     }
-
-    _displayAsAlert = !_sourceView;
   }
   return self;
 }
