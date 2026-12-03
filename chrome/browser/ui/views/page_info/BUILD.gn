@@ -249,4 +249,8 @@ source_set("interactive_ui_tests") {
   if (enable_smart_card) {
     deps += [ "//chrome/browser/smart_card" ]
   }
+
+  if (is_mac) {
+    deps += [ "//chrome/browser/apps/app_shim" ]
+  }
 }

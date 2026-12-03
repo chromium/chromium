@@ -51,11 +51,15 @@
 #endif
 
 #if BUILDFLAG(IS_MAC)
+#include "base/functional/bind.h"
 #include "base/mac/mac_util.h"
+#include "base/metrics/histogram_functions.h"
+#include "chrome/browser/apps/app_shim/app_shim_manager_mac.h"
 #include "chrome/browser/media/webrtc/system_media_capture_permissions_mac.h"
 #include "chrome/browser/web_applications/os_integration/mac/app_shim_registry.h"
 #include "chrome/browser/web_applications/os_integration/mac/web_app_shortcut_mac.h"
 #include "chrome/browser/web_applications/web_app_tab_helper.h"
+#include "chrome/services/mac_notifications/public/mojom/mac_notifications.mojom.h"
 #include "components/page_info/page_info_ui.h"
 #endif
 
@@ -327,9 +331,52 @@ bool ChromePageInfoUiDelegate::ShouldShowSettingsLinkForPermission(
   }
 }
 
-void ChromePageInfoUiDelegate::SettingsLinkClicked(ContentSettingsType type) {
+void ChromePageInfoUiDelegate::SettingsLinkClicked(
+    ContentSettingsType type,
+    base::OnceClosure on_system_permission_updated) {
+#if BUILDFLAG(IS_MAC)
+  if (type == ContentSettingsType::NOTIFICATIONS &&
+      MaybeShowSystemPermissionDialogForNotifications(
+          std::move(on_system_permission_updated))) {
+    return;
+  }
+#endif
   system_permission_settings::OpenSystemSettings(web_contents_, type);
 }
+
+#if BUILDFLAG(IS_MAC)
+bool ChromePageInfoUiDelegate::MaybeShowSystemPermissionDialogForNotifications(
+    base::OnceClosure on_complete) {
+  std::optional<webapps::AppId> app_id =
+      web_app::WebAppTabHelper::GetAppIdForNotificationAttribution(
+          web_contents_);
+  if (!app_id.has_value()) {
+    return false;
+  }
+  if (AppShimRegistry::Get()->GetNotificationPermissionStatusForApp(*app_id) !=
+      AppShimRegistry::NotificationPermissionStatus::kNotDetermined) {
+    return false;
+  }
+  if (apps::AppShimManager* app_shim_manager = apps::AppShimManager::Get()) {
+    app_shim_manager->ShowNotificationPermissionRequest(
+        *app_id,
+        base::BindOnce(
+            [](base::OnceClosure on_complete,
+               mac_notifications::mojom::RequestPermissionResult result) {
+              base::UmaHistogramEnumeration(
+                  "Notifications.Permissions.AppShim.OSPermissionRequestResult."
+                  "FromPageInfo",
+                  result);
+              if (on_complete) {
+                std::move(on_complete).Run();
+              }
+            },
+            std::move(on_complete)));
+    return true;
+  }
+  return false;
+}
+#endif
 
 bool ChromePageInfoUiDelegate::IsBlockAutoPlayEnabled() {
   return GetProfile()->GetPrefs()->GetBoolean(prefs::kBlockAutoplayEnabled);

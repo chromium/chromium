@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "chrome/browser/ui/views/controls/rich_controls_container_view.h"
 #include "chrome/browser/ui/views/page_info/permission_toggle_row_view_observer.h"
@@ -96,6 +97,8 @@ class PermissionToggleRowView : public views::View {
 
   base::ObserverList<PermissionToggleRowViewObserver, false>::Unchecked
       observer_list_;
+
+  base::WeakPtrFactory<PermissionToggleRowView> weak_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_PAGE_INFO_PERMISSION_TOGGLE_ROW_VIEW_H_

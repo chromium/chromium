@@ -1061,6 +1061,9 @@ chromium-metrics-reviews@google.com.
     <variant name=".FromNotificationsBubble"
         summary="after the user clicks Allow in the notifications content
                  setting bubble"/>
+    <variant name=".FromPageInfo"
+        summary="after the user enables notifications or clicks Open System
+                 Settings in Page Info"/>
   </token>
 </histogram>
 

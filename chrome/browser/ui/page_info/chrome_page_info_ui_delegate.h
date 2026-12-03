@@ -13,6 +13,8 @@
 #include "url/gurl.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "components/page_info/core/proto/about_this_site_metadata.pb.h"
 #include "components/page_info/page_info.h"
 #endif
@@ -76,8 +78,21 @@ class ChromePageInfoUiDelegate : public PageInfoUiDelegate {
       const PageInfo::PermissionInfo& permission);
 
   // Called when the link specified by GetSettingsLinkForPermission() is
-  // clicked.
-  void SettingsLinkClicked(ContentSettingsType type);
+  // clicked. `on_system_permission_updated` is invoked if clicking the link
+  // triggers an in-place system permission request that completes.
+  void SettingsLinkClicked(
+      ContentSettingsType type,
+      base::OnceClosure on_system_permission_updated = base::NullCallback());
+
+#if BUILDFLAG(IS_MAC)
+  // If `web_contents_` is for an installed web app whose macOS notification
+  // permission status is `kNotDetermined`, requests OS-level notification
+  // permission for the app via `AppShimManager`, invokes `on_complete` once the
+  // request finishes (after `AppShimRegistry` has been updated), and returns
+  // true.
+  bool MaybeShowSystemPermissionDialogForNotifications(
+      base::OnceClosure on_complete = base::NullCallback());
+#endif
 
   // Opens Privacy Sandbox settings page.
   void ShowPrivacySandboxSettings();

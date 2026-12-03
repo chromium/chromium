@@ -9,7 +9,9 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/functional/bind.h"
 #include "base/observer_list.h"
+#include "build/build_config.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/file_system_access/file_system_access_features.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
@@ -117,7 +119,10 @@ PermissionToggleRowView::PermissionToggleRowView(
             settings_text_id, settings_text_for_link, &offset));
     base::RepeatingClosure clicked = base::BindRepeating(
         [](PermissionToggleRowView* row, ContentSettingsType type) {
-          row->delegate_->SettingsLinkClicked(type);
+          row->delegate_->SettingsLinkClicked(
+              type, base::BindOnce(
+                        &PermissionToggleRowView::UpdateUiOnPermissionChanged,
+                        row->weak_factory_.GetWeakPtr()));
         },
         base::Unretained(this), permission.type);
     blocked_on_system_level_label_->AddStyleRange(
@@ -194,7 +199,20 @@ void PermissionToggleRowView::UpdatePermission(
 
 void PermissionToggleRowView::OnToggleButtonPressed() {
   PageInfoUI::ToggleBetweenAllowAndBlock(permission_);
+#if BUILDFLAG(IS_MAC)
+  base::WeakPtr<PermissionToggleRowView> weak_this = weak_factory_.GetWeakPtr();
+#endif
   PermissionChanged();
+#if BUILDFLAG(IS_MAC)
+  if (!weak_this) {
+    return;
+  }
+  if (permission_.type == ContentSettingsType::NOTIFICATIONS &&
+      PageInfoUI::IsToggleOn(permission_)) {
+    delegate_->MaybeShowSystemPermissionDialogForNotifications(base::BindOnce(
+        &PermissionToggleRowView::UpdateUiOnPermissionChanged, weak_this));
+  }
+#endif
 }
 
 void PermissionToggleRowView::AddToggleButton(
