@@ -14,6 +14,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/task/sequenced_task_runner.h"
@@ -204,6 +205,7 @@ base::OnceClosure NetworkFetcherImpl::DownloadToFile(
   // after a cancellation, since a destroyed loader never runs it.
   CHECK(!simple_url_loader_);
   CHECK(!download_to_file_complete_callback_);
+  last_download_progress_bytes_ = 0;
   download_to_file_complete_callback_ =
       std::move(download_to_file_complete_callback);
   simple_url_loader_ = network::SimpleURLLoader::Create(
@@ -213,24 +215,31 @@ base::OnceClosure NetworkFetcherImpl::DownloadToFile(
       network::SimpleURLLoader::RetryMode::RETRY_ON_NETWORK_CHANGE);
   simple_url_loader_->SetAllowPartialResults(true);
   simple_url_loader_->SetOnResponseStartedCallback(base::BindOnce(
-      &NetworkFetcherImpl::OnResponseStartedCallback,
+      &NetworkFetcherImpl::OnDownloadResponseStartedCallback,
       weak_ptr_factory_.GetWeakPtr(), std::move(response_started_callback)));
   simple_url_loader_->SetOnDownloadProgressCallback(base::BindRepeating(
-      &NetworkFetcherImpl::OnProgressCallback, weak_ptr_factory_.GetWeakPtr(),
-      std::move(progress_callback)));
+      &NetworkFetcherImpl::OnDownloadProgressCallback,
+      weak_ptr_factory_.GetWeakPtr(), std::move(progress_callback)));
   simple_url_loader_->DownloadToFile(
       shared_url_network_factory_.get(),
       base::BindOnce(&NetworkFetcherImpl::OnDownloadToFileComplete,
                      weak_ptr_factory_.GetWeakPtr()),
       file_path);
+  // Safe because `download_no_progress_timer_` is owned by `this`.
+  download_no_progress_timer_.Start(
+      FROM_HERE, kDownloadNoProgressTimeout,
+      base::BindOnce(&NetworkFetcherImpl::OnDownloadNoProgressTimeout,
+                     base::Unretained(this)));
   return base::BindOnce(&NetworkFetcherImpl::CancelDownloadToFile,
                         weak_ptr_factory_.GetWeakPtr());
 }
 
 void NetworkFetcherImpl::OnDownloadToFileComplete(base::FilePath file_path) {
-  // The loader runs this callback itself, and cancelling destroys the loader
-  // before it can, so the loader is always set here.
+  // The loader runs this callback itself, and cancelling or timing out destroys
+  // the loader before it can, so the loader is always set here.
   CHECK(simple_url_loader_);
+  download_no_progress_timer_.Stop();
+  last_download_progress_bytes_ = 0;
   // Take the loader so it is destroyed after this method returns, once its
   // result has been read.
   std::unique_ptr<network::SimpleURLLoader> simple_url_loader =
@@ -241,15 +250,28 @@ void NetworkFetcherImpl::OnDownloadToFileComplete(base::FilePath file_path) {
 
 void NetworkFetcherImpl::CancelDownloadToFile() {
   if (!simple_url_loader_) {
-    // The download has already completed, or was already cancelled.
+    // The download has already completed, timed out, or was already cancelled.
     return;
   }
+  download_no_progress_timer_.Stop();
+  last_download_progress_bytes_ = 0;
   // Destroying the loader stops the download. The loader then never runs the
   // completion callback, so it is run here, once, like any other completion.
   simple_url_loader_.reset();
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(std::move(download_to_file_complete_callback_),
                                 net::ERR_ABORTED, /*content_size=*/0));
+}
+
+void NetworkFetcherImpl::OnDownloadNoProgressTimeout() {
+  if (!simple_url_loader_) {
+    return;
+  }
+  last_download_progress_bytes_ = 0;
+  simple_url_loader_.reset();
+  DownloadToFileCompleteCallback callback =
+      std::move(download_to_file_complete_callback_);
+  std::move(callback).Run(net::ERR_TIMED_OUT, /*content_size=*/0);
 }
 
 void NetworkFetcherImpl::OnResponseStartedCallback(
@@ -264,6 +286,33 @@ void NetworkFetcherImpl::OnResponseStartedCallback(
 void NetworkFetcherImpl::OnProgressCallback(ProgressCallback progress_callback,
                                             uint64_t current) {
   progress_callback.Run(base::saturated_cast<int64_t>(current));
+}
+
+void NetworkFetcherImpl::OnDownloadResponseStartedCallback(
+    ResponseStartedCallback response_started_callback,
+    const GURL& final_url,
+    const network::mojom::URLResponseHead& response_head) {
+  if (download_no_progress_timer_.IsRunning()) {
+    download_no_progress_timer_.Reset();
+  }
+  OnResponseStartedCallback(std::move(response_started_callback), final_url,
+                            response_head);
+}
+
+void NetworkFetcherImpl::OnDownloadProgressCallback(
+    ProgressCallback progress_callback,
+    uint64_t current) {
+  // `SimpleURLLoader` may restart progress from 0 on `RETRY_ON_NETWORK_CHANGE`
+  // without re-invoking `OnResponseStartedCallback`. Reset the timer whenever
+  // byte progress changes to a non-zero count so retries continue making
+  // progress while repeated 0 or stagnant counts still time out.
+  if (current > 0 && current != last_download_progress_bytes_) {
+    last_download_progress_bytes_ = current;
+    if (download_no_progress_timer_.IsRunning()) {
+      download_no_progress_timer_.Reset();
+    }
+  }
+  OnProgressCallback(std::move(progress_callback), current);
 }
 
 NetworkFetcherChromiumFactory::NetworkFetcherChromiumFactory(

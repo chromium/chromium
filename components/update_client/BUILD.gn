@@ -334,6 +334,7 @@ source_set("unit_tests") {
   if (!disable_file_support) {
     sources += [
       "crx_downloader_unittest.cc",
+      "net/network_impl_unittest.cc",
       "url_fetcher_downloader_unittest.cc",
     ]
 
@@ -368,6 +369,7 @@ source_set("unit_tests") {
     "//components/services/unzip:in_process",
     "//components/version_info",
     "//crypto",
+    "//mojo/public/cpp/system",
     "//net:test_support",
     "//services/network:test_support",
     "//services/network/public/cpp",
