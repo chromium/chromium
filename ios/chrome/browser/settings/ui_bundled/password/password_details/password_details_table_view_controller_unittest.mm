@@ -34,6 +34,7 @@
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_multi_line_text_edit_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_text_edit_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/legacy_chrome_table_view_controller_test.h"
+#import "ios/chrome/common/ui/elements/popover_label_view_controller.h"
 #import "ios/chrome/common/ui/table_view/table_view_cells_constants.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -43,6 +44,7 @@
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util_mac.h"
+#import "url/gurl.h"
 
 namespace {
 
@@ -906,4 +908,28 @@ TEST_F(PasswordDetailsTableViewControllerTest, SortsCredentialsByHiddenState) {
   CheckEditCellText(@"username1", 1, 2);
   CheckEditCellText(l10n_util::GetNSString(IDS_IOS_PASSKEY_DOES_NOT_WORK), 1,
                     3);
+}
+
+// Tests that tapping the link in the hidden passkey info popover opens the
+// passkeys help center article.
+TEST_F(PasswordDetailsTableViewControllerTest,
+       TappingHiddenPasskeyInfoLinkOpensHelpCenter) {
+  OCMockObject<SceneCommands>* scene_handler_mock =
+      OCMProtocolMock(@protocol(SceneCommands));
+  passwords_controller().sceneHandler = scene_handler_mock;
+
+  OCMExpect([scene_handler_mock
+      closePresentedViewsAndOpenURL:[OCMArg checkWithBlock:^BOOL(
+                                                OpenNewTabCommand* command) {
+        return command.URL == GURL(kAboutPasskeysURL);
+      }]]);
+
+  ASSERT_TRUE([passwords_controller()
+      conformsToProtocol:@protocol(PopoverLabelViewControllerDelegate)]);
+  id<PopoverLabelViewControllerDelegate> popover_delegate =
+      static_cast<id<PopoverLabelViewControllerDelegate>>(
+          passwords_controller());
+  [popover_delegate didTapLinkURL:nil];
+
+  EXPECT_OCMOCK_VERIFY(scene_handler_mock);
 }
