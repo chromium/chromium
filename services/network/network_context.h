@@ -1086,6 +1086,22 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
       device_bound_session_service_delegate_;
 #endif
 
+  // Used by `http_auth_merged_preferences_`'s scheme filter, via
+  // IsAllowedToUseAllHttpAuthSchemes(), so these must outlive the
+  // URLRequestContext, and be declared before it.
+  std::unique_ptr<url_matcher::URLMatcher> url_matcher_;
+  std::unique_ptr<url_matcher::URLMatcher> proxy_url_matcher_;
+
+  // Each network context holds its own HttpAuthPreferences.
+  // The dynamic preferences of `NetworkService` and the static
+  // preferences from `NetworkContext` are merged into
+  // `http_auth_merged_preferences_` which is then used to create
+  // HttpAuthHandlers via `NetworkContext::CreateHttpAuthHandlerFactory`.
+  //
+  // The URLRequestContext's HttpAuthHandlerFactory holds a raw pointer to this,
+  // so it must outlive the URLRequestContext, and be declared before it.
+  NetworkContextHttpAuthPreferences http_auth_merged_preferences_;
+
   // Holds owning pointer to |url_request_context_|. Will contain a nullptr for
   // |url_request_context| when the NetworkContextImpl doesn't own its own
   // URLRequestContext.
@@ -1247,13 +1263,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
   std::unique_ptr<NetworkQualitiesPrefDelegate>
       network_qualities_pref_delegate_;
 
-  // Each network context holds its own HttpAuthPreferences.
-  // The dynamic preferences of |NetworkService| and the static
-  // preferences from |NetworkContext| would be merged to
-  // `http_auth_merged_preferences_` which would then be used to create
-  // HttpAuthHandle via |NetworkContext::CreateHttpAuthHandlerFactory|.
-  NetworkContextHttpAuthPreferences http_auth_merged_preferences_;
-
   // Each network context holds its own WebBundleManager, which
   // manages the lifetiem of a WebBundleURLLoaderFactory object.
   WebBundleManager web_bundle_manager_;
@@ -1299,9 +1308,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
   std::set<std::unique_ptr<net::ConnectionChangeNotifier::Observer>,
            base::UniquePtrComparator>
       connection_change_observers_;
-
-  std::unique_ptr<url_matcher::URLMatcher> url_matcher_;
-  std::unique_ptr<url_matcher::URLMatcher> proxy_url_matcher_;
 
   scoped_refptr<MojoBackendFileOperationsFactory>
       http_cache_file_operations_factory_;
