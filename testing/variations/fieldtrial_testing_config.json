@@ -22704,24 +22704,6 @@
             ]
         }
     ],
-    "WebViewEnableDnsPlatform": [
-        {
-            "platforms": [
-                "android_webview"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "params": {
-                        "no_system": "true"
-                    },
-                    "enable_features": [
-                        "WebViewEnableDnsPlatform"
-                    ]
-                }
-            ]
-        }
-    ],
     "WebViewFasterGetDefaultUserAgent": [
         {
             "platforms": [

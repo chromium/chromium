@@ -157,9 +157,9 @@ BASE_FEATURE(kWebViewEnableApiCallUserActions,
 BASE_FEATURE(kWebViewEnableCrash, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Enables the resolution of hostnames via platform DNS APIs in WebView.
-BASE_FEATURE(kWebViewEnableDnsPlatform, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kWebViewEnableDnsPlatform, base::FEATURE_ENABLED_BY_DEFAULT);
 const base::FeatureParam<bool> kWebViewEnableDnsPlatformNoSystem{
-    &kWebViewEnableDnsPlatform, "no_system", false};
+    &kWebViewEnableDnsPlatform, "no_system", true};
 
 // When enabled, the default user agent string is fetched more quickly without
 // waiting for chromium startup to complete.
