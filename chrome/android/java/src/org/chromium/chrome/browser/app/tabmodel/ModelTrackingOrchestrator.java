@@ -584,10 +584,15 @@ public class ModelTrackingOrchestrator {
         }
 
         initializeTrackingSuite(incognito);
-        saveStructureSnapshot(
-                incognito,
-                /* clearUnusedNodes= */ true,
-                () -> PostTask.postTask(TaskTraits.UI_DEFAULT, () -> markModelCaughtUp(incognito)));
+        try (ScopedStorageBatch ignored = mTabStateStorageService.createBatch()) {
+            saveStructureSnapshot(
+                    incognito,
+                    /* clearUnusedNodes= */ true,
+                    () ->
+                            PostTask.postTask(
+                                    TaskTraits.UI_DEFAULT, () -> markModelCaughtUp(incognito)));
+            flushPendingStructureSnapshot(incognito);
+        }
         return true;
     }
 

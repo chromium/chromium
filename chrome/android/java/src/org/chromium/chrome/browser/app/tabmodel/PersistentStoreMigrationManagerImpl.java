@@ -90,22 +90,25 @@ public class PersistentStoreMigrationManagerImpl implements PersistentStoreMigra
     @Override
     public void onShadowStoreCaughtUp() {
         assert mShadowStoreType != StoreType.INVALID;
-        @StoreType int shadowWrittenStore = getShadowWrittenStore();
         @StoreType int currentAuthoritativeStoreType = getAuthoritativeStoreType();
-        if (shadowWrittenStore == StoreType.INVALID || shadowWrittenStore == StoreType.UNKNOWN) {
-            shadowWrittenStore = mShadowStoreType;
-            if (!maybePerformMigrationSwap(currentAuthoritativeStoreType, shadowWrittenStore)) {
-                if (shadowWrittenStore == StoreType.TAB_STATE_STORE) {
-                    RecordHistogram.recordBooleanHistogram(
-                            "Tabs.TabStateStore.ShadowStoreCaughtUp", true);
-                }
-                // This handles the case where we do not want to perform a migration swap and only
-                // want to catch up.
-                setShadowWrittenStore(shadowWrittenStore);
-                return;
-            }
+        if (mShadowStoreType == currentAuthoritativeStoreType) return;
+
+        if (maybePerformMigrationSwap(currentAuthoritativeStoreType, mShadowStoreType)) return;
+        if (getShadowWrittenStore() == mShadowStoreType) return;
+
+        if (mShadowStoreType == StoreType.TAB_STATE_STORE) {
+            RecordHistogram.recordBooleanHistogram("Tabs.TabStateStore.ShadowStoreCaughtUp", true);
         }
-        maybePerformMigrationSwap(currentAuthoritativeStoreType, shadowWrittenStore);
+        // Sync mCurrentAuthoritativeStoreKey if it still holds a pre-rollback StoreType
+        // matching the new shadow store so subsequent launches stay on LEGACY once
+        // mShadowWrittenStoreKey leaves LEGACY.
+        if (getPrefs().readInt(mCurrentAuthoritativeStoreKey, StoreType.INVALID)
+                == mShadowStoreType) {
+            setCurrentAuthoritativeStore(currentAuthoritativeStoreType);
+        }
+        // This handles the case where we do not want to perform a migration swap and only
+        // want to catch up.
+        setShadowWrittenStore(mShadowStoreType);
     }
 
     @Override

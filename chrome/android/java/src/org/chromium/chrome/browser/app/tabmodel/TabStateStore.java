@@ -564,15 +564,15 @@ public class TabStateStore implements TabPersistentStore {
     public void clearCurrentWindow() {
         assert mTabStateStorageService != null;
 
-        mTabStateStorageService.clearWindow(mWindowTag);
-        mTabCountTracker.clearCurrentWindow();
-        mActiveTabCache.clearCurrentWindow();
-
         if (mIsAuthoritative) {
             mMigrationManager.onWindowCleared();
         } else {
             mMigrationManager.onShadowStoreRazed();
         }
+
+        mTabStateStorageService.clearWindow(mWindowTag);
+        mTabCountTracker.clearCurrentWindow();
+        mActiveTabCache.clearCurrentWindow();
     }
 
     /** Returns whether any {@link StorageLoadWarning}s occurred during data loading. */
@@ -688,8 +688,8 @@ public class TabStateStore implements TabPersistentStore {
             mHasLoadWarnings = true;
         }
         if (!mIsAuthoritative && warnings.length > 0) {
-            mTabStateStorageService.clearUnusedNodesForWindow(
-                    mWindowTag, incognito, /* tabStripCollection= */ null);
+            // Defer clearing the DB until next startup's onNativeLibraryReady() so a kill
+            // before SharedPreferences.apply() flushes does not leave a warning-free empty DB.
             mTabCountTracker.clearTabCount(incognito);
             mActiveTabCache.clearActiveTab(incognito);
 
@@ -778,29 +778,34 @@ public class TabStateStore implements TabPersistentStore {
                 || !mIsAuthoritativeStateLoaded) {
             return;
         }
+        assertInitialized();
         mShadowPostRestoreInitialized = true;
 
-        deleteDbIfNonAuthoritative();
-
+        // Replace the previous shadow snapshot atomically via SaveStructureSnapshot(true)
+        // instead of razing the DB up front while SharedPreferences.apply() may still be pending.
         assert mTabRegistrationObserver == null;
         mTabRegistrationObserver = new TabModelSelectorTabRegistrationObserver(mTabModelSelector);
         mTabRegistrationObserver.addObserverAndNotifyExistingTabRegistration(
                 new InnerRegistrationObserver());
 
-        assumeNonNull(mModelTrackingManager).onRestoreFinished();
-        updateTabCountForModel(/* incognito= */ false);
-        updateTabCountForModel(/* incognito= */ true);
+        try (ScopedStorageBatch ignored = mTabStateStorageService.createBatch()) {
+            mModelTrackingManager.onRestoreFinished();
+            reconcileShadowModelMetadata(/* incognito= */ false);
+            reconcileShadowModelMetadata(/* incognito= */ true);
+        }
     }
 
-    private void deleteDbIfNonAuthoritative() {
+    private void reconcileShadowModelMetadata(boolean incognito) {
         assertInitialized();
-
-        if (!mIsAuthoritative) {
-            // When we aren't the authoritative source we don't trust ourselves to be correct.
-            // Raze the db and rebuild from the loaded tab state to ensure we are in a known good
-            // state. This is a no-op if we are the authoritative source as there shouldn't be a
-            // delta and if there is we need a less blunt mechanism to reconcile the difference.
-            clearCurrentWindow();
+        if (!mModelTrackingManager.isSynchronizerPresent(incognito)) {
+            clearStateForWindow(incognito);
+            return;
+        }
+        updateTabCountForModel(incognito);
+        @Nullable Tab activeTab =
+                mTabModelSelector.getModel(incognito).getCurrentTabSupplier().get();
+        if (activeTab == null) {
+            mActiveTabCache.clearActiveTab(incognito);
         }
     }
 

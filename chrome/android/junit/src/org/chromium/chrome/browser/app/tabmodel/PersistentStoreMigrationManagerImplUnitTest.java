@@ -24,6 +24,7 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.tab.TabStateStorageFlagHelper;
@@ -692,5 +693,95 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         assertTrue(
                 ChromeSharedPreferences.getInstance().contains(CURRENT_AUTHORITATIVE_STORE_KEY_1));
         assertTrue(ChromeSharedPreferences.getInstance().contains(SHADOW_WRITTEN_STORE_KEY_1));
+    }
+
+    @Test
+    public void testMigration_RollbackFromAuthoritativeAndReenable() {
+        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+                TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
+        ChromeSharedPreferences.getInstance()
+                .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
+        ChromeSharedPreferences.getInstance()
+                .writeIntSync(SHADOW_WRITTEN_STORE_KEY_1, StoreType.LEGACY);
+
+        // Rollback to PHASE_ONLY_SHADOW. Legacy becomes authoritative and TAB_STATE_STORE catches
+        // up as the shadow store without resetting SHADOW_WRITTEN_STORE_KEY_1 to UNKNOWN.
+        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+                TabStateStorageFlagHelper.PHASE_ONLY_SHADOW);
+        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
+        assertEquals(StoreType.TAB_STATE_STORE, mManager.getShadowStoreType());
+
+        try (HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Tabs.TabStateStore.ShadowStoreCaughtUp", true)) {
+            mManager.onShadowStoreCreated(StoreType.TAB_STATE_STORE);
+            mManager.onShadowStoreCaughtUp();
+        }
+
+        assertEquals(
+                StoreType.LEGACY,
+                ChromeSharedPreferences.getInstance()
+                        .readInt(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.INVALID));
+        assertEquals(
+                StoreType.TAB_STATE_STORE,
+                ChromeSharedPreferences.getInstance()
+                        .readInt(SHADOW_WRITTEN_STORE_KEY_1, StoreType.INVALID));
+
+        // Subsequent launch in PHASE_ONLY_SHADOW stays on LEGACY authoritative.
+        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
+        assertEquals(StoreType.TAB_STATE_STORE, mManager.getShadowStoreType());
+
+        // Re-enable PHASE_AUTHORITATIVE_READ_SOURCE; catching up swaps TAB_STATE_STORE back in.
+        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+                TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
+        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
+        assertEquals(StoreType.TAB_STATE_STORE, mManager.getShadowStoreType());
+
+        mManager.onShadowStoreCreated(StoreType.TAB_STATE_STORE);
+        mManager.onShadowStoreCaughtUp();
+
+        assertEquals(
+                StoreType.TAB_STATE_STORE,
+                ChromeSharedPreferences.getInstance()
+                        .readInt(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.INVALID));
+        assertEquals(
+                StoreType.LEGACY,
+                ChromeSharedPreferences.getInstance()
+                        .readInt(SHADOW_WRITTEN_STORE_KEY_1, StoreType.INVALID));
+
+        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        assertEquals(StoreType.TAB_STATE_STORE, mManager.getAuthoritativeStoreType());
+        assertEquals(StoreType.LEGACY, mManager.getShadowStoreType());
+    }
+
+    @Test
+    public void testOnShadowStoreCaughtUp_EarlyReturnWhenShadowMatchesAuthoritative() {
+        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+                TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
+        ChromeSharedPreferences.getInstance()
+                .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
+        ChromeSharedPreferences.getInstance()
+                .writeIntSync(SHADOW_WRITTEN_STORE_KEY_1, StoreType.LEGACY);
+        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+
+        try (HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Tabs.TabStateStore.ShadowStoreCaughtUp")
+                        .build()) {
+            mManager.onShadowStoreCreated(StoreType.TAB_STATE_STORE);
+            mManager.onShadowStoreCaughtUp();
+        }
+
+        assertEquals(
+                StoreType.TAB_STATE_STORE,
+                ChromeSharedPreferences.getInstance()
+                        .readInt(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.INVALID));
+        assertEquals(
+                StoreType.LEGACY,
+                ChromeSharedPreferences.getInstance()
+                        .readInt(SHADOW_WRITTEN_STORE_KEY_1, StoreType.INVALID));
     }
 }
