@@ -2,6 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import "base/functional/bind.h"
+#import "base/location.h"
+#import "base/task/sequenced_task_runner.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
 
 namespace ios::provider {
@@ -17,6 +20,17 @@ id<BWGGatewayProtocol> CreateGeminiGateway() {
 
 void CheckGeminiEligibility(AuthenticationService* auth_service,
                             GeminiEligibilityCallback completion) {}
+
+void ConfirmNavigationToOrigin(
+    AuthenticationService* auth_service,
+    NSString* conversation_id,
+    const url::Origin& destination_origin,
+    GeminiNavigationConfirmationCallback completion) {
+  if (completion) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(completion, NO));
+  }
+}
 
 void ResetGemini() {}
 
