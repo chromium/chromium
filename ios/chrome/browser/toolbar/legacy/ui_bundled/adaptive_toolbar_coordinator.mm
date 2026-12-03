@@ -182,8 +182,6 @@ using tab_groups::VersioningMessageController;
         self.browser->GetCommandDispatcher(), FullscreenCommands);
     [fullscreenHandler
         exitForceFullscreenWithTrigger:fullscreenTransitionTrigger];
-    [fullscreenHandler exitFullscreenWithTrigger:fullscreenTransitionTrigger
-                                        animated:YES];
   } else {
     FullscreenController* fullscreenController =
         FullscreenController::FromBrowser(self.browser);

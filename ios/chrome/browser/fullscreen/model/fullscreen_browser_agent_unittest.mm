@@ -880,8 +880,11 @@ TEST_F(FullscreenBrowserAgentTest, ForceFullscreenMultipleFeatures) {
   EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
 }
 
-// Test exiting forced fullscreen mode for all features.
+// Tests exiting forced fullscreen mode for all features as well as exiting
+// non-forced fullscreen, verifying that the passed transition trigger is
+// recorded.
 TEST_F(FullscreenBrowserAgentTest, ExitForceFullscreen) {
+  base::HistogramTester histogram_tester;
   FullscreenBrowserAgent::CreateForBrowser(browser_.get());
   FullscreenBrowserAgent* agent =
       FullscreenBrowserAgent::FromBrowser(browser_.get());
@@ -891,11 +894,33 @@ TEST_F(FullscreenBrowserAgentTest, ExitForceFullscreen) {
   agent->ForceFullscreen(PassKey(), /*enable=*/true,
                          ForceFullscreenFeature::kFindInPage);
   EXPECT_TRUE(agent->IsForceFullscreen());
+  histogram_tester.ExpectUniqueSample(
+      kEnterFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kForcedByUser, 1);
 
   agent->ExitForceFullscreen(PassKey(),
                              FullscreenModeTransitionTrigger::kForcedByUser);
   EXPECT_FALSE(agent->IsForceFullscreen());
   EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
+  histogram_tester.ExpectUniqueSample(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kForcedByUser, 1);
+
+  // Calling `ExitForceFullscreen()` when fullscreen was not forced still exits
+  // regular fullscreen and records the passed trigger.
+  agent->EnterFullscreen(PassKey(),
+                         FullscreenModeTransitionTrigger::kUserControlled,
+                         /*animated=*/false);
+  EXPECT_FALSE(agent->IsForceFullscreen());
+  EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
+
+  agent->ExitForceFullscreen(PassKey(),
+                             FullscreenModeTransitionTrigger::kForcedByUser);
+  EXPECT_FALSE(agent->IsForceFullscreen());
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
+  histogram_tester.ExpectUniqueSample(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kForcedByUser, 2);
 }
 
 // Test interaction between disabled counter and forced fullscreen mode.

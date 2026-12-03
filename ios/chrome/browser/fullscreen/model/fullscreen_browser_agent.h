@@ -141,7 +141,8 @@ class FullscreenBrowserAgent : public BrowserUserData<FullscreenBrowserAgent> {
   // Enables or disables forced fullscreen mode for `feature`.
   void ForceFullscreen(PassKey, bool enable, ForceFullscreenFeature feature);
 
-  // Exits forced fullscreen mode for all features immediately with `trigger`.
+  // Clears all forced fullscreen features and exits fullscreen mode immediately
+  // with `trigger`.
   void ExitForceFullscreen(PassKey, FullscreenModeTransitionTrigger trigger);
 
   // Clears forced fullscreen for `feature` without triggering an exit

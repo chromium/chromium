@@ -43,7 +43,8 @@ enum class ForceFullscreenFeature {
 // `feature` from the set of features forcing fullscreen when `enable` is NO.
 - (void)forceFullscreen:(BOOL)enable feature:(ForceFullscreenFeature)feature;
 
-// Exits forced fullscreen mode for all features immediately with `trigger`.
+// Clears all forced fullscreen features and exits fullscreen mode immediately
+// with `trigger`.
 - (void)exitForceFullscreenWithTrigger:(FullscreenModeTransitionTrigger)trigger;
 
 @end
