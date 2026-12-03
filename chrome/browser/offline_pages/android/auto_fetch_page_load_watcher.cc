@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
@@ -17,6 +18,7 @@
 #include "base/scoped_multi_source_observation.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/android/tab_android.h"
+#include "chrome/browser/flags/android/chrome_feature_list.h"
 #include "chrome/browser/offline_pages/android/offline_page_auto_fetcher.h"
 #include "chrome/browser/offline_pages/android/offline_page_auto_fetcher_service.h"
 #include "chrome/browser/offline_pages/android/offline_page_auto_fetcher_service_factory.h"
@@ -373,6 +375,14 @@ class AutoFetchPageLoadWatcher::TabWatcher : public TabModelListObserver,
   // TabModelObserver.
   void OnTabClosePending(const std::vector<TabAndroid*>& tabs) override {
     for (TabAndroid* tab : tabs) {
+      impl_->TabClosed(tab->GetAndroidId());
+    }
+  }
+
+  void OnFinishingTabClosure(TabAndroid* tab,
+                             TabModel::TabClosingSource source) override {
+    if (base::FeatureList::IsEnabled(
+            chrome::android::kUndoableTabClosureRework)) {
       impl_->TabClosed(tab->GetAndroidId());
     }
   }

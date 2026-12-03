@@ -126,6 +126,7 @@ source_set("impl") {
       "//chrome/browser/android:tabs_public",
       "//chrome/browser/android/locale",
       "//chrome/browser/download",
+      "//chrome/browser/flags:flags_android",
       "//chrome/browser/image_fetcher",
       "//chrome/browser/offline_items_collection",
       "//chrome/browser/profiles",
@@ -195,7 +196,9 @@ source_set("unit_tests") {
     ]
 
     deps += [
+      "//chrome/browser/android:tabs_public",
       "//chrome/browser/download:test_support",
+      "//chrome/browser/flags:flags_android",
       "//chrome/browser/ui/android/tab_model",
       "//chrome/browser/ui/android/tab_model:test_support",
     ]

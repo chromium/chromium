@@ -13,15 +13,22 @@
 #include "base/memory/raw_ptr.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
+#include "chrome/browser/android/tab_android.h"
+#include "chrome/browser/flags/android/chrome_feature_list.h"
 #include "chrome/browser/offline_pages/android/offline_page_auto_fetcher_service.h"
 #include "chrome/browser/offline_pages/android/offline_page_auto_fetcher_service_factory.h"
+#include "chrome/browser/ui/android/tab_model/tab_model.h"
 #include "chrome/browser/ui/android/tab_model/tab_model_list.h"
+#include "chrome/browser/ui/android/tab_model/tab_model_observer.h"
 #include "chrome/browser/ui/android/tab_model/tab_model_test_helper.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/offline_pages/core/auto_fetch.h"
 #include "components/offline_pages/core/background/request_coordinator_stub_taco.h"
 #include "components/offline_pages/core/client_namespace_constants.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/render_frame_host_test_support.h"
@@ -292,10 +299,43 @@ TEST_F(AutoFetchInternalImplTest, OtherTabClosedDoesNotNotify) {
   EXPECT_EQ(std::vector<int64_t>(), delegate_.set_notification_state_requests);
 }
 
-// Tests which tab models |AutoFetchPageLoadWatcher| observes, with real
-// TabModelList registration.
+class TestTabModelWithTabs : public TestTabModel {
+ public:
+  using TestTabModel::TestTabModel;
+  ~TestTabModelWithTabs() override = default;
+
+  TabAndroid* AddTab(int tab_id, const GURL& url) {
+    std::unique_ptr<content::WebContents> web_contents =
+        content::WebContentsTester::CreateTestWebContents(GetProfile(),
+                                                          /*instance=*/nullptr);
+    content::WebContentsTester::For(web_contents.get())->NavigateAndCommit(url);
+    tabs_.push_back(TabAndroid::CreateForTesting(GetProfile(), tab_id,
+                                                 std::move(web_contents)));
+    return tabs_.back().get();
+  }
+
+  int GetTabCount() const override {
+    return tabs_.empty() ? TestTabModel::GetTabCount()
+                         : static_cast<int>(tabs_.size());
+  }
+
+  TabAndroid* GetTabAt(int index) const override {
+    if (index >= 0 && index < static_cast<int>(tabs_.size())) {
+      return tabs_[index].get();
+    }
+    return nullptr;
+  }
+
+ private:
+  std::vector<std::unique_ptr<TabAndroid>> tabs_;
+};
+
+// Tests |AutoFetchPageLoadWatcher|'s tab model observation and tab-closure
+// notification behavior, with real TabModelList registration.
 class AutoFetchPageLoadWatcherTabModelTest : public testing::Test {
  public:
+  AutoFetchPageLoadWatcherTabModelTest() = default;
+
   void SetUp() override {
     request_coordinator_taco_.CreateRequestCoordinator();
   }
@@ -305,12 +345,15 @@ class AutoFetchPageLoadWatcherTabModelTest : public testing::Test {
     for (TabModel* model : registered_models_) {
       TabModelList::RemoveTabModel(model);
     }
+    registered_models_.clear();
+    models_.clear();
+    task_environment_.RunUntilIdle();
   }
 
-  TestTabModel* AddTabModel(
+  TestTabModelWithTabs* AddTabModel(
       Profile* profile,
       TabModel::TabModelType type = TabModel::TabModelType::kStandard) {
-    models_.push_back(std::make_unique<TestTabModel>(
+    models_.push_back(std::make_unique<TestTabModelWithTabs>(
         profile, chrome::android::ActivityType::kTabbed, type));
     TabModelList::AddTabModel(models_.back().get());
     registered_models_.push_back(models_.back().get());
@@ -327,13 +370,32 @@ class AutoFetchPageLoadWatcherTabModelTest : public testing::Test {
         &profile_, &notifier_, request_coordinator_taco_.request_coordinator());
   }
 
+  AddRequestResult ScheduleAutoFetchRequest(int tab_id, const GURL& url) {
+    RequestCoordinator::SavePageLaterParams params;
+    params.url = url;
+    params.client_id =
+        auto_fetch::MakeClientId(auto_fetch::ClientIdMetadata(tab_id));
+    params.user_requested = false;
+    base::test::TestFuture<AddRequestResult> add_result;
+    request_coordinator_taco_.request_coordinator()->SavePageLater(
+        params, add_result.GetCallback());
+    return add_result.Get();
+  }
+
  protected:
+  explicit AutoFetchPageLoadWatcherTabModelTest(
+      const std::vector<base::test::FeatureRef>& enabled_features,
+      const std::vector<base::test::FeatureRef>& disabled_features = {})
+      : feature_list_(enabled_features, disabled_features) {}
+
+  base::test::ScopedFeatureList feature_list_;
   content::BrowserTaskEnvironment task_environment_;
   TestingProfile profile_;
   TestingProfile other_profile_;
+  content::RenderViewHostTestEnabler rvh_test_enabler_;
   RequestCoordinatorStubTaco request_coordinator_taco_;
   MockAutoFetchNotifier notifier_;
-  std::vector<std::unique_ptr<TestTabModel>> models_;
+  std::vector<std::unique_ptr<TestTabModelWithTabs>> models_;
   std::vector<raw_ptr<TabModel>> registered_models_;
   std::unique_ptr<AutoFetchPageLoadWatcher> watcher_;
 };
@@ -377,6 +439,53 @@ TEST_F(AutoFetchPageLoadWatcherTabModelTest,
   EXPECT_EQ(nullptr, first_window_model->GetObserver());
   EXPECT_EQ(nullptr, third_window_model->GetObserver());
 }
+
+class AutoFetchPageLoadWatcherTabClosureTest
+    : public AutoFetchPageLoadWatcherTabModelTest,
+      public testing::WithParamInterface<bool> {
+ protected:
+  AutoFetchPageLoadWatcherTabClosureTest()
+      : AutoFetchPageLoadWatcherTabModelTest(
+            GetParam()
+                ? std::vector<
+                      base::test::FeatureRef>{chrome::android::
+                                                  kUndoableTabClosureRework}
+                : std::vector<base::test::FeatureRef>{},
+            GetParam() ? std::vector<base::test::FeatureRef>{}
+                       : std::vector<base::test::FeatureRef>{
+                             chrome::android::kUndoableTabClosureRework}) {}
+};
+
+TEST_P(AutoFetchPageLoadWatcherTabClosureTest, OnFinishingTabClosure) {
+  TestTabModelWithTabs* model = AddTabModel(&profile_);
+  TabAndroid* tab = model->AddTab(kDefaultTabId, TestURL());
+  ASSERT_EQ(AddRequestResult::SUCCESS,
+            ScheduleAutoFetchRequest(kDefaultTabId, TestURL()));
+
+  EXPECT_CALL(notifier_, NotifyInProgress(_)).Times(0);
+  CreateWatcher();
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return model->GetObserver() != nullptr; }));
+  task_environment_.RunUntilIdle();
+  testing::Mock::VerifyAndClearExpectations(&notifier_);
+
+  if (GetParam()) {
+    EXPECT_CALL(notifier_, NotifyInProgress(1)).Times(1);
+  } else {
+    EXPECT_CALL(notifier_, NotifyInProgress(_)).Times(0);
+  }
+  model->GetObserver()->OnFinishingTabClosure(
+      tab, TabModel::TabClosingSource::UNKNOWN);
+  task_environment_.RunUntilIdle();
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         AutoFetchPageLoadWatcherTabClosureTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "ReworkEnabled"
+                                             : "ReworkDisabled";
+                         });
 
 }  // namespace
 }  // namespace offline_pages
