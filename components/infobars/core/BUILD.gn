@@ -44,6 +44,7 @@ source_set("unit_tests") {
   sources = [
     "infobar_container_unittest.cc",
     "infobar_container_with_priority_unittest.cc",
+    "infobar_delegate_unittest.cc",
     "infobar_manager_unittest.cc",
   ]
 
@@ -54,6 +55,7 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//ui/base/mojom",
+    "//ui/gfx/animation",
     "//url",
   ]
 }

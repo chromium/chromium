@@ -84,7 +84,12 @@ bool InfoBarDelegate::ShouldExpire(const NavigationDetails& details) const {
 
 bool InfoBarDelegate::LinkClicked(
     ui::mojom::WindowOpenDisposition disposition) {
-  infobar()->owner()->OpenURL(GetLinkURL(), disposition);
+  // The infobar may be unattached or animating closed after its owner
+  // detached.
+  if (infobar() && infobar()->owner()) {
+    infobar()->owner()->OpenURL(GetLinkURL(), disposition);
+  }
+
   return false;
 }
 
