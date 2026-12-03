@@ -125,6 +125,27 @@ class InstallBuildDepsTest(unittest.TestCase):
                 ['sudo', 'locale-gen'],
             )
 
+    @mock.patch('subprocess.check_output')
+    def test_is_64bit_elf(self, mock_check_output):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cases = {
+                'elf64': (b'\x7fELF\x02\x01\x01', True),
+                'elf32': (b'\x7fELF\x01\x01\x01', False),
+                'script': (b'#!/bin/sh\n', False),
+            }
+            for name, (contents, expected) in cases.items():
+                path = os.path.join(tmpdir, name)
+                with open(path, 'wb') as f:
+                    f.write(contents)
+                self.assertEqual(
+                    install_build_deps.is_64bit_elf(path), expected, name
+                )
+            self.assertFalse(
+                install_build_deps.is_64bit_elf(os.path.join(tmpdir, 'none'))
+            )
+        # Must not depend on external tools such as `file`.
+        mock_check_output.assert_not_called()
+
     @mock.patch('subprocess.check_call')
     @mock.patch('os.getuid', return_value=0)
     def test_install_chromeos_fonts(self, mock_getuid, mock_check_call):

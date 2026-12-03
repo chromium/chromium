@@ -262,6 +262,17 @@ def check_architecture():
         sys.exit(1)
 
 
+def is_64bit_elf(path="/sbin/init"):
+    # Read the ELF header directly instead of running `file`, which is not
+    # installed on minimal images.
+    try:
+        with open(path, "rb") as f:
+            ident = f.read(5)
+    except OSError:
+        return False
+    return ident == b"\x7fELF\x02"
+
+
 def check_root():
     if os.geteuid() != 0:
         logger.info("Running as non-root user.")
@@ -402,10 +413,7 @@ def dev_list():
     # 64-bit systems need a minimum set of 32-bit compat packages for the
     # pre-built NaCl binaries or Android SDK
     # See https://developer.android.com/sdk/installing/index.html?pkg=tools
-    if (
-        "ELF 64-bit"
-        in subprocess.check_output(["file", "-L", "/sbin/init"]).decode()
-    ):
+    if is_64bit_elf():
         # ARM64 may not support these.
         if package_exists("libc6-i386"):
             packages.append("libc6-i386")
@@ -580,10 +588,7 @@ def lib32_list(options):
     # When cross building for arm/Android on 64-bit systems the host binaries
     # that are part of v8 need to be compiled with -m32 which means
     # that basic multilib support is needed.
-    if (
-        "ELF 64-bit"
-        in subprocess.check_output(["file", "-L", "/sbin/init"]).decode()
-    ):
+    if is_64bit_elf():
         # gcc-multilib conflicts with the arm cross compiler but
         # g++-X.Y-multilib gives us the 32-bit support that we need. Find out the
         # appropriate value of X and Y by seeing what version the current
