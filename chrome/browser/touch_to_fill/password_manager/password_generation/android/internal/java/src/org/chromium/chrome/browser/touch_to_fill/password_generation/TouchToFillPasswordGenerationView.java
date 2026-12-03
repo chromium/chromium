@@ -39,15 +39,17 @@ class TouchToFillPasswordGenerationView implements BottomSheetContent {
     private final View mContent;
     private final Context mContext;
     private final TextView mPasswordView;
+    private final Runnable mOnDestroyCallback;
 
     // Minimum password length that allows to label the password as strong in
     // the UI. Must stay in sync with kLengthSufficientForStrongLabel in
     // components/autofill/core/common/password_generation_util.h.
     private static final int LENGTH_SUFFICIENT_FOR_STRONG_LABEL = 12;
 
-    TouchToFillPasswordGenerationView(Context context, View content) {
+    TouchToFillPasswordGenerationView(Context context, View content, Runnable onDestroyCallback) {
         mContext = context;
         mContent = content;
+        mOnDestroyCallback = onDestroyCallback;
 
         mContent.setOnGenericMotionListener((v, e) -> true); // Filter background interaction.
 
@@ -128,7 +130,9 @@ class TouchToFillPasswordGenerationView implements BottomSheetContent {
     }
 
     @Override
-    public void destroy() {}
+    public void destroy() {
+        mOnDestroyCallback.run();
+    }
 
     @Override
     public BottomSheetType getSheetType() {

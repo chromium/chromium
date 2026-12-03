@@ -299,6 +299,9 @@ bool PasswordGenerationControllerImpl::TryToShowGenerationTouchToFill(
 
 bool PasswordGenerationControllerImpl::ShowBottomSheet(
     PasswordGenerationType type) {
+  if (touch_to_fill_generation_state_ == TouchToFillState::kIsShowing) {
+    touch_to_fill_generation_state_ = TouchToFillState::kWasShown;
+  }
   touch_to_fill_generation_controller_ =
       create_touch_to_fill_generation_controller_.Run();
   if (!touch_to_fill_generation_controller_) {
@@ -311,6 +314,7 @@ bool PasswordGenerationControllerImpl::ShowBottomSheet(
                                 IdentityManagerFactory::GetForProfile(profile));
   if (!touch_to_fill_generation_controller_->ShowTouchToFill(
           std::move(account), type, client_->GetPrefs())) {
+    touch_to_fill_generation_controller_.reset();
     return false;
   }
 

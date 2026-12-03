@@ -480,6 +480,7 @@ TEST_F(PasswordGenerationControllerTest,
   controller()->OnAutomaticGenerationAvailable(
       active_driver(), GetTestGenerationUIData1(),
       /*has_saved_credentials=*/false, gfx::RectF(100, 20));
+  EXPECT_FALSE(controller()->GetTouchToFillGenerationControllerForTesting());
   histogram_tester.ExpectUniqueSample(kTouchToFillTriggerOutcomeHistogramName,
                                       TouchToFillOutcome::kFailedToDisplay, 1);
 }
@@ -623,4 +624,35 @@ TEST_F(PasswordGenerationControllerTest,
   // which would be caused by the generation controller returning null.
   EXPECT_CALL(create_ttf_generation_controller_, Run);
   controller()->OnGenerationRequested(PasswordGenerationType::kAutomatic);
+}
+
+TEST_F(PasswordGenerationControllerTest,
+       ResetsControllerAndUpdatesStateWhenReshowFailsWhileShowing) {
+  base::HistogramTester histogram_tester;
+
+  controller()->OnAutomaticGenerationAvailable(
+      active_driver(), GetTestGenerationUIData1(),
+      /*has_saved_credentials=*/false, gfx::RectF(100, 20));
+  ASSERT_TRUE(controller()->GetTouchToFillGenerationControllerForTesting());
+
+  auto failing_bridge =
+      std::make_unique<MockTouchToFillPasswordGenerationBridge>();
+  EXPECT_CALL(*failing_bridge, Show).WillOnce(Return(false));
+  EXPECT_CALL(create_ttf_generation_controller_, Run)
+      .WillOnce([this, &failing_bridge]() {
+        return controller()->CreateTouchToFillGenerationControllerForTesting(
+            std::move(failing_bridge));
+      });
+  controller()->OnGenerationRequested(PasswordGenerationType::kAutomatic);
+  EXPECT_FALSE(controller()->GetTouchToFillGenerationControllerForTesting());
+
+  EXPECT_CALL(mock_manual_filling_controller_,
+              OnAccessoryActionAvailabilityChanged(
+                  ShouldShowAction(true),
+                  autofill::AccessoryAction::GENERATE_PASSWORD_AUTOMATIC));
+  controller()->OnAutomaticGenerationAvailable(
+      active_driver(), GetTestGenerationUIData1(),
+      /*has_saved_credentials=*/false, gfx::RectF(100, 20));
+  histogram_tester.ExpectBucketCount(kTouchToFillTriggerOutcomeHistogramName,
+                                     TouchToFillOutcome::kShownBefore, 1);
 }

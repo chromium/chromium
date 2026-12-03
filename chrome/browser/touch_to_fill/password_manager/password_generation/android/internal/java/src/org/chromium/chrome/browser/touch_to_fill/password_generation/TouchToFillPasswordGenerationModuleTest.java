@@ -4,12 +4,14 @@
 
 package org.chromium.chrome.browser.touch_to_fill.password_generation;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyBoolean;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -46,6 +48,7 @@ import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
@@ -128,8 +131,11 @@ public class TouchToFillPasswordGenerationModuleTest {
     @Test
     public void showsAndHidesBottomSheet() {
         show();
-        verify(mBottomSheetController).requestShowContent(any(), anyBoolean());
+        ArgumentCaptor<BottomSheetContent> contentCaptor =
+                ArgumentCaptor.forClass(BottomSheetContent.class);
+        verify(mBottomSheetController).requestShowContent(contentCaptor.capture(), anyBoolean());
         verify(mBottomSheetController).addObserver(any());
+        when(mBottomSheetController.getCurrentSheetContent()).thenReturn(contentCaptor.getValue());
 
         mBottomSheetObserverCaptor.getValue().onSheetClosed(StateChangeReason.SWIPE);
         verify(mBottomSheetController).hideContent(any(), anyBoolean());
@@ -148,7 +154,7 @@ public class TouchToFillPasswordGenerationModuleTest {
         verify(mBottomSheetController).requestShowContent(any(), anyBoolean());
 
         mCoordinator.hideFromNative();
-        verify(mBottomSheetController).hideContent(any(), anyBoolean());
+        verify(mBottomSheetController).hideContent(any(), eq(false));
         verify(mDelegate, times(0)).onDismissed(/* passwordAccepted= */ anyBoolean());
     }
 
@@ -284,11 +290,60 @@ public class TouchToFillPasswordGenerationModuleTest {
                         INTERACTION_RESULT_HISTOGRAM, DISMISSED_SHEET);
         show();
 
+        ArgumentCaptor<BottomSheetContent> contentCaptor =
+                ArgumentCaptor.forClass(BottomSheetContent.class);
+        verify(mBottomSheetController).requestShowContent(contentCaptor.capture(), anyBoolean());
+        when(mBottomSheetController.getCurrentSheetContent()).thenReturn(contentCaptor.getValue());
         ArgumentCaptor<BottomSheetObserver> observer =
                 ArgumentCaptor.forClass(BottomSheetObserver.class);
         verify(mBottomSheetController).addObserver(observer.capture());
 
         observer.getValue().onSheetClosed(StateChangeReason.TAP_SCRIM);
         histogramExpectation.assertExpected();
+    }
+
+    @Test
+    public void hidesContentAndRemovesObserverWhenRequestShowContentFails() {
+        when(mBottomSheetController.requestShowContent(any(), anyBoolean())).thenReturn(false);
+        HistogramWatcher histogramExpectation =
+                HistogramWatcher.newBuilder().expectNoRecords(INTERACTION_RESULT_HISTOGRAM).build();
+
+        assertFalse(mCoordinator.show(sGeneratedPassword, sTestEmailAddress, mActivity));
+
+        ArgumentCaptor<BottomSheetContent> contentCaptor =
+                ArgumentCaptor.forClass(BottomSheetContent.class);
+        verify(mBottomSheetController).requestShowContent(contentCaptor.capture(), eq(true));
+        verify(mBottomSheetController).removeObserver(mBottomSheetObserverCaptor.getValue());
+        verify(mBottomSheetController).hideContent(contentCaptor.getValue(), false);
+        verify(mDelegate, never()).onDismissed(anyBoolean());
+        histogramExpectation.assertExpected();
+    }
+
+    @Test
+    public void ignoresOnSheetClosedWhenDifferentSheetIsCurrent() {
+        show();
+        when(mBottomSheetController.getCurrentSheetContent())
+                .thenReturn(mock(BottomSheetContent.class));
+
+        mBottomSheetObserverCaptor.getValue().onSheetClosed(StateChangeReason.SWIPE);
+
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+        verify(mBottomSheetController, never()).removeObserver(any());
+        verify(mDelegate, never()).onDismissed(anyBoolean());
+    }
+
+    @Test
+    public void cleansUpWhenViewDestroyedWithoutOnSheetClosed() {
+        show();
+        ArgumentCaptor<BottomSheetContent> contentCaptor =
+                ArgumentCaptor.forClass(BottomSheetContent.class);
+        verify(mBottomSheetController).requestShowContent(contentCaptor.capture(), eq(true));
+
+        contentCaptor.getValue().destroy();
+        contentCaptor.getValue().destroy();
+
+        verify(mBottomSheetController, times(1))
+                .removeObserver(mBottomSheetObserverCaptor.getValue());
+        verify(mDelegate, times(1)).onDismissed(/* passwordAccepted= */ false);
     }
 }

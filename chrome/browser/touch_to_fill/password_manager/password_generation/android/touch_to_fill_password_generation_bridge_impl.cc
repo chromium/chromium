@@ -44,8 +44,13 @@ bool TouchToFillPasswordGenerationBridgeImpl::Show(
       env, web_contents->GetNativeView()->GetWindowAndroid(), web_contents,
       pref_service, jni_zero::MakeRaw(this)));
 
-  return Java_TouchToFillPasswordGenerationBridge_show(env, java_object_,
-                                                       password, account);
+  if (!Java_TouchToFillPasswordGenerationBridge_show(env, java_object_,
+                                                     password, account)) {
+    java_object_.Reset();
+    delegate_ = nullptr;
+    return false;
+  }
+  return true;
 }
 
 void TouchToFillPasswordGenerationBridgeImpl::Hide() {

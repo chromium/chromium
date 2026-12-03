@@ -75,18 +75,17 @@ class TouchToFillPasswordGenerationBridge
             @JniType("std::u16string") String generatedPassword,
             @JniType("std::string") String account) {
         Context context = mWindowAndroid.getContext().get();
-        if (context == null) return false;
-
-        return mCoordinator.show(generatedPassword, account, context);
+        if (context != null && mCoordinator.show(generatedPassword, account, context)) {
+            return true;
+        }
+        releaseNativeBridge();
+        return false;
     }
 
     @CalledByNative
     public void hideFromNative() {
         mCoordinator.hideFromNative();
-        if (mNativeTouchToFillPasswordGenerationBridge != null) {
-            mNativeTouchToFillPasswordGenerationBridge.release();
-            mNativeTouchToFillPasswordGenerationBridge = null;
-        }
+        releaseNativeBridge();
     }
 
     @Override
@@ -95,8 +94,14 @@ class TouchToFillPasswordGenerationBridge
 
         TouchToFillPasswordGenerationBridgeJni.get()
                 .onDismissed(mNativeTouchToFillPasswordGenerationBridge, passwordAccepted);
-        mNativeTouchToFillPasswordGenerationBridge.release();
-        mNativeTouchToFillPasswordGenerationBridge = null;
+        releaseNativeBridge();
+    }
+
+    private void releaseNativeBridge() {
+        if (mNativeTouchToFillPasswordGenerationBridge != null) {
+            mNativeTouchToFillPasswordGenerationBridge.release();
+            mNativeTouchToFillPasswordGenerationBridge = null;
+        }
     }
 
     @Override
