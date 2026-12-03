@@ -7,6 +7,7 @@
 #import <UIKit/UIKit.h>
 
 #import "base/functional/bind.h"
+#import "base/memory/raw_ptr.h"
 #import "base/strings/stringprintf.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
@@ -19,15 +20,19 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/web/model/font_size/font_size_java_script_feature.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
+#import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
+#import "ios/web/public/test/js_test_util.h"
 #import "ios/web/public/test/scoped_testing_web_client.h"
 #import "ios/web/public/test/web_state_test_util.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "ios/web/public/ui/crw_web_view_proxy.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "url/origin.h"
 
 using sync_preferences::PrefServiceMockFactory;
 using sync_preferences::PrefServiceSyncable;
@@ -37,10 +42,17 @@ using user_prefs::PrefRegistrySyncable;
 class FontSizeTabHelperFakeWebStateTest : public PlatformTest {
  public:
   FontSizeTabHelperFakeWebStateTest() {
+    profile_ = TestProfileIOS::Builder().Build();
+    web::test::OverrideJavaScriptFeatures(
+        profile_.get(), {FontSizeJavaScriptFeature::GetInstance()});
+    web_state_.SetBrowserState(profile_.get());
+
     // FontSizeTabHelper requires a web frames manager.
+    auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
+    frames_manager_ = frames_manager.get();
     web_state_.SetWebFramesManager(
         FontSizeJavaScriptFeature::GetInstance()->GetSupportedContentWorld(),
-        std::make_unique<web::FakeWebFramesManager>());
+        std::move(frames_manager));
     FontSizeTabHelper::CreateForWebState(&web_state_);
   }
 
@@ -51,9 +63,23 @@ class FontSizeTabHelperFakeWebStateTest : public PlatformTest {
 
   ~FontSizeTabHelperFakeWebStateTest() override {}
 
+  void StoreZoomMultiplier(const GURL& url, double multiplier) {
+    ScopedDictPrefUpdate update(profile_->GetPrefs(),
+                                prefs::kIosUserZoomMultipliers);
+    update->SetByDottedPath(
+        base::StringPrintf(
+            "%s.%s",
+            base::SysNSStringToUTF8(UIContentSizeCategoryLarge).c_str(),
+            url.GetHost().c_str()),
+        multiplier);
+  }
+
  protected:
+  web::WebTaskEnvironment task_environment_;
+  std::unique_ptr<TestProfileIOS> profile_;
   base::test::ScopedFeatureList scoped_feature_list_;
   web::FakeWebState web_state_;
+  raw_ptr<web::FakeWebFramesManager> frames_manager_ = nullptr;
 };
 
 // Tests that zoom is only enabled if the page content is html.
@@ -66,6 +92,90 @@ TEST_F(FontSizeTabHelperFakeWebStateTest, CanZoomContent) {
 
   web_state_.SetContentIsHTML(true);
   EXPECT_TRUE(font_size_tab_helper->CurrentPageSupportsTextZoom());
+}
+
+// Tests that newly available frames skip JavaScript font size adjustment when
+// native web view zoom succeeds, and reset native zoom on a subsequent unzoomed
+// host even before `PageLoaded`.
+TEST_F(FontSizeTabHelperFakeWebStateTest,
+       WebFrameBecameAvailableSkipsJavaScriptWhenNativeZoomSucceeds) {
+  id mock_web_view_proxy = OCMStrictProtocolMock(@protocol(CRWWebViewProxy));
+  web_state_.SetWebViewProxy(mock_web_view_proxy);
+
+  // Default zoom before any zooming has occurred should not call `setZoomSize:`
+  // or inject JavaScript.
+  const GURL default_url("https://default.url/");
+  web_state_.SetCurrentURL(default_url);
+  auto initial_frame =
+      web::FakeWebFrame::CreateMainWebFrame(url::Origin::Create(default_url));
+  initial_frame->set_browser_state(profile_.get());
+  web::FakeWebFrame* initial_frame_ptr = initial_frame.get();
+  frames_manager_->AddWebFrame(std::move(initial_frame));
+  EXPECT_OCMOCK_VERIFY(mock_web_view_proxy);
+  EXPECT_TRUE(initial_frame_ptr->GetJavaScriptCallHistory().empty());
+  frames_manager_->RemoveWebFrame(web::kMainFakeFrameId);
+
+  const GURL zoomed_url("https://zoomed.url/");
+  StoreZoomMultiplier(zoomed_url, 1.1);
+  web_state_.SetCurrentURL(zoomed_url);
+
+  // Main frame uses native zoom and does not call JavaScript.
+  OCMExpect([mock_web_view_proxy setZoomSize:110]).andReturn(YES);
+  auto main_frame =
+      web::FakeWebFrame::CreateMainWebFrame(url::Origin::Create(zoomed_url));
+  main_frame->set_browser_state(profile_.get());
+  web::FakeWebFrame* main_frame_ptr = main_frame.get();
+  frames_manager_->AddWebFrame(std::move(main_frame));
+  EXPECT_OCMOCK_VERIFY(mock_web_view_proxy);
+  EXPECT_TRUE(main_frame_ptr->GetJavaScriptCallHistory().empty());
+
+  // Subframes on the zoomed page also skip JavaScript zoom.
+  OCMExpect([mock_web_view_proxy setZoomSize:110]).andReturn(YES);
+  auto child_frame =
+      web::FakeWebFrame::CreateChildWebFrame(url::Origin::Create(zoomed_url));
+  child_frame->set_browser_state(profile_.get());
+  web::FakeWebFrame* child_frame_ptr = child_frame.get();
+  frames_manager_->AddWebFrame(std::move(child_frame));
+  EXPECT_OCMOCK_VERIFY(mock_web_view_proxy);
+  EXPECT_TRUE(child_frame_ptr->GetJavaScriptCallHistory().empty());
+
+  // Navigating back to an unzoomed host before `PageLoaded` resets native zoom
+  // without injecting JavaScript.
+  frames_manager_->RemoveWebFrame(web::kChildFakeFrameId);
+  frames_manager_->RemoveWebFrame(web::kMainFakeFrameId);
+  web_state_.SetCurrentURL(default_url);
+  OCMExpect([mock_web_view_proxy setZoomSize:100]).andReturn(YES);
+  auto next_frame =
+      web::FakeWebFrame::CreateMainWebFrame(url::Origin::Create(default_url));
+  next_frame->set_browser_state(profile_.get());
+  web::FakeWebFrame* next_frame_ptr = next_frame.get();
+  frames_manager_->AddWebFrame(std::move(next_frame));
+  EXPECT_OCMOCK_VERIFY(mock_web_view_proxy);
+  EXPECT_TRUE(next_frame_ptr->GetJavaScriptCallHistory().empty());
+}
+
+// Tests that newly available frames fall back to JavaScript font size
+// adjustment when native web view zoom is not supported.
+TEST_F(FontSizeTabHelperFakeWebStateTest,
+       WebFrameBecameAvailableFallsBackToJavaScriptWhenNativeZoomFails) {
+  const GURL zoomed_url("https://zoomed.url/");
+  StoreZoomMultiplier(zoomed_url, 1.1);
+  web_state_.SetCurrentURL(zoomed_url);
+
+  id mock_web_view_proxy = OCMStrictProtocolMock(@protocol(CRWWebViewProxy));
+  web_state_.SetWebViewProxy(mock_web_view_proxy);
+  OCMExpect([mock_web_view_proxy setZoomSize:110]).andReturn(NO);
+
+  auto frame =
+      web::FakeWebFrame::CreateMainWebFrame(url::Origin::Create(zoomed_url));
+  frame->set_browser_state(profile_.get());
+  web::FakeWebFrame* frame_ptr = frame.get();
+  frames_manager_->AddWebFrame(std::move(frame));
+
+  EXPECT_OCMOCK_VERIFY(mock_web_view_proxy);
+  EXPECT_EQ(1u, frame_ptr->GetJavaScriptCallHistory().size());
+  EXPECT_NE(std::u16string::npos,
+            frame_ptr->GetLastJavaScriptCall().find(u"adjustFontSize"));
 }
 
 // Test fixture for FontSizeTabHelper class with a real WebState.
