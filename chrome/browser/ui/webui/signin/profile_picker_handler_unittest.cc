@@ -19,6 +19,7 @@
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
@@ -32,6 +33,7 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
+#include "components/supervised_user/core/browser/supervised_user_test_environment.h"
 #include "components/supervised_user/core/common/pref_names.h"
 #include "components/sync_preferences/pref_service_syncable.h"
 #include "content/public/test/browser_task_environment.h"
@@ -146,7 +148,8 @@ class ProfilePickerHandlerTest : public testing::Test {
     auto* profile = profile_manager()->CreateTestingProfile(
         profile_name, std::unique_ptr<sync_preferences::PrefServiceSyncable>(),
         base::UTF8ToUTF16(profile_name), /*avatar_id=*/0,
-        /*testing_factories=*/{},
+        IdentityTestEnvironmentProfileAdaptor::
+            GetIdentityTestEnvironmentFactories(),
         /*is_supervised_profile=*/is_supervised);
     ProfileAttributesEntry* entry =
         profile_manager()
@@ -411,7 +414,8 @@ TEST_F(SupervisedProfilePickerHandlerTest,
   web_ui()->ClearTrackedCalls();
 
   // Make Profile B supervised.
-  profile_b_ptr->AsTestingProfile()->SetIsSupervisedProfile();
+  supervised_user::SupervisedUserTestEnvironment::EnableSupervisedAccount(
+      IdentityManagerFactory::GetForProfile(profile_b_ptr));
   profile_b->SetSupervisedUserId(
       profile_b_ptr->GetPrefs()->GetString(prefs::kSupervisedUserId));
 
@@ -423,18 +427,27 @@ TEST_F(SupervisedProfilePickerHandlerTest,
 // Regression test for crbug.com/378067760.
 TEST_F(SupervisedProfilePickerHandlerTest,
        RemovingSupervisionFromProfileTriggersProfileUpdate) {
-  ProfileAttributesEntry* profile =
-      CreateTestingProfile("A", /*is_supervised=*/true);
+  ProfileAttributesEntry* profile = CreateTestingProfile("A");
   Profile* profile_ptr = profile_manager()->profile_manager()->GetProfileByPath(
       profile->GetPath());
   CHECK(profile_ptr);
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile_ptr);
+
+  // Make the profile supervised.
+  supervised_user::SupervisedUserTestEnvironment::EnableSupervisedAccount(
+      identity_manager);
+  profile->SetSupervisedUserId(
+      profile_ptr->GetPrefs()->GetString(prefs::kSupervisedUserId));
 
   InitializeMainViewAndVerifyProfileList({profile});
   web_ui()->ClearTrackedCalls();
 
   // Remove supervision from the profile.
-  profile_ptr->AsTestingProfile()->SetIsSupervisedProfile(false);
-  profile->SetSupervisedUserId("");
+  supervised_user::SupervisedUserTestEnvironment::EnableRegularAccount(
+      identity_manager);
+  profile->SetSupervisedUserId(
+      profile_ptr->GetPrefs()->GetString(prefs::kSupervisedUserId));
 
   // An update of of the profile was triggered.
   // The method contains checks for the avatar badge.

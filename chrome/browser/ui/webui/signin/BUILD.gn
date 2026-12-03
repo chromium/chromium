@@ -510,9 +510,11 @@ source_set("unit_tests") {
     deps += [
       ":signin_ui_error",
       "//chrome/browser/search_engines",
+      "//chrome/browser/signin:identity_test_support",
       "//chrome/browser/sync",
       "//chrome/browser/ui/profiles",
       "//chrome/browser/ui/webui/signin:profile",
+      "//components/supervised_user/core/browser:test_support",
       "//components/user_manager",
     ]
   }
