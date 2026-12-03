@@ -13,15 +13,18 @@
 @protocol ActorTaskInterventionDelegate;
 @class GeminiActuationRequest;
 @class GeminiActuationResponse;
+@class GeminiCreateTaskRequest;
+@class GeminiCreateTaskResponse;
 
 // Callback invoked with the origin critic decision (`allowed` = YES if the
 // navigation is permitted).
 typedef void (^GeminiNavigationConfirmationDecisionBlock)(BOOL allowed);
 
 // Block invoked to confirm whether an uncached cross-origin navigation to
-// `navigationOrigin` is aligned with the task and invoke `completion` with the
-// decision.
+// `navigationOrigin` is aligned with the task of `conversationID` and invoke
+// `completion` with the decision.
 typedef void (^GeminiNavigationConfirmationBlock)(
+    NSString* conversationID,
     NSString* navigationOrigin,
     GeminiNavigationConfirmationDecisionBlock completion);
 
@@ -33,10 +36,22 @@ typedef void (^GeminiNavigationConfirmationBlock)(
 // TODO(crbug.com/501043031): Remove @optional when API stabilizes.
 @optional
 
+// Creates a new task for `request.conversationID` and invokes
+// `completionBlock`, if non-nil, with whether it succeeded. Fails if
+// `request.conversationID` is nil. A prior task for the same conversation is
+// stopped first, and the new task is created once it is torn down.
+// `completionBlock` may run synchronously.
+// TODO(crbug.com/593071081): Always invoke `completionBlock` asynchronously.
+- (void)dispatchCreateTaskRequest:(GeminiCreateTaskRequest*)request
+                  completionBlock:(void (^)(GeminiCreateTaskResponse* response))
+                                      completionBlock;
+
+// Deprecated: Use `-dispatchCreateTaskRequest:completionBlock:` instead.
+// TODO(crbug.com/567036810): Remove.
 // Creates a new task with the given title.
 - (actor::ActorTaskId)createTaskWithTitle:(NSString*)title;
 
-// Dispatches an actuation request for `taskID`.
+// Dispatches an actuation request, routing by `request.conversationID`.
 //
 // High-Level Flow:
 // - Downstream callers dispatch a `GeminiActuationRequest` (such as executing
@@ -47,6 +62,13 @@ typedef void (^GeminiNavigationConfirmationBlock)(
 //   the model.
 // - Responds with a `GeminiActuationResponse` containing execution results,
 //   user feedback, or appropriate error status codes.
+- (void)dispatchActuationRequest:(GeminiActuationRequest*)request
+                 completionBlock:(void (^)(GeminiActuationResponse* response))
+                                     completionBlock;
+
+// Deprecated: Use `-dispatchActuationRequest:completionBlock:` instead.
+// TODO(crbug.com/567036810): Remove.
+// Dispatches an actuation request for `taskID`.
 - (void)dispatchActuationRequest:(GeminiActuationRequest*)request
                        forTaskID:(actor::ActorTaskId)taskID
                  completionBlock:(void (^)(GeminiActuationResponse* response))
@@ -60,11 +82,11 @@ typedef void (^GeminiNavigationConfirmationBlock)(
 - (void)setTaskInterventionDelegate:(id<ActorTaskInterventionDelegate>)delegate
                           forTaskID:(actor::ActorTaskId)taskID;
 
-// Registers `handler` as the navigation confirmation callback for `taskID`
-// (1-to-1). Passing nil clears any registered handler.
+// Registers `handler` to confirm the uncached cross-origin navigations of every
+// task created for a conversation, including tasks created later. Passing nil
+// clears it. Such navigations are blocked while no handler is registered.
 - (void)setNavigationConfirmationHandler:
-            (GeminiNavigationConfirmationBlock)handler
-                               forTaskID:(actor::ActorTaskId)taskID;
+    (GeminiNavigationConfirmationBlock)handler;
 
 @end
 

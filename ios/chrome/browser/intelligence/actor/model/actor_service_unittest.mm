@@ -13,6 +13,7 @@
 #import "base/functional/bind.h"
 #import "base/strings/stringprintf.h"
 #import "base/strings/to_string.h"
+#import "base/test/bind.h"
 #import "base/test/gtest_util.h"
 #import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
@@ -1494,7 +1495,8 @@ TEST_F(ActorServiceTest, ShutdownDropsQueuedCommands) {
   EXPECT_FALSE(future.IsReady());
 }
 
-// Tests that a stop still queued when the service shuts down never runs.
+// Tests that a stop still queued when the service shuts down never runs, nor
+// its callback.
 TEST_F(ActorServiceTest, ShutdownDropsQueuedStop) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
@@ -1509,12 +1511,15 @@ TEST_F(ActorServiceTest, ShutdownDropsQueuedStop) {
                BrowserListFactory::GetForProfile(profile_.get()),
                MakeOnStoppedCallback(service, task_id), &stop_called));
 
-  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
+  base::test::TestFuture<void> stop_future;
+  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser,
+                    stop_future.GetCallback());
   service->Shutdown();
   // Drain the sequence: dropped work has no observable effect to wait on.
   FlushCurrentSequence();
 
   EXPECT_FALSE(stop_called);
+  EXPECT_FALSE(stop_future.IsReady());
 }
 
 // Tests that an interrupt still queued when the service shuts down never asks
@@ -2633,6 +2638,49 @@ TEST_F(ActorServiceTest, PerformActions_GrantsWritableMainframeOrigins) {
   web_state_ptr->ShouldAllowResponse(blocked_response, response_info,
                                      blocked_future.GetCallback());
   EXPECT_TRUE(blocked_future.Get().ShouldCancelNavigation());
+}
+
+// Tests that `StopTask()` invokes its completion callback after stopping and
+// destroying an active task, including when a prior stop is already queued,
+// and also invokes it when the task is already gone.
+TEST_F(ActorServiceTest, StopTask_InvokesCallbackAfterStopping) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  ActorTaskId task_id = CreateTask(service);
+  ASSERT_NE(nullptr, GetTask(service, task_id));
+
+  base::test::TestFuture<void> stop_future;
+  bool task_destroyed_before_callback = false;
+  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser,
+                    base::BindLambdaForTesting([&]() {
+                      task_destroyed_before_callback =
+                          !HasTask(service, task_id);
+                      stop_future.SetValue();
+                    }));
+  ASSERT_TRUE(stop_future.Wait());
+  EXPECT_TRUE(task_destroyed_before_callback);
+
+  // A callback passed while a prior stop is queued runs once the task is
+  // destroyed.
+  ActorTaskId queued_task_id = CreateTask(service);
+  service->StopTask(queued_task_id, ActorTaskStoppedReason::kStoppedByUser);
+  base::test::TestFuture<void> queued_future;
+  bool queued_task_destroyed_before_callback = false;
+  service->StopTask(queued_task_id, ActorTaskStoppedReason::kStoppedByUser,
+                    base::BindLambdaForTesting([&]() {
+                      queued_task_destroyed_before_callback =
+                          !HasTask(service, queued_task_id);
+                      queued_future.SetValue();
+                    }));
+  ASSERT_TRUE(queued_future.Wait());
+  EXPECT_TRUE(queued_task_destroyed_before_callback);
+
+  // Stopping a task that is already gone still runs the callback.
+  base::test::TestFuture<void> already_gone_future;
+  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser,
+                    already_gone_future.GetCallback());
+  EXPECT_TRUE(already_gone_future.Wait());
 }
 
 }  // namespace actor

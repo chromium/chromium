@@ -56,6 +56,39 @@ enum class GeminiYieldReason {
 
 @end
 
+// Represents a request to create a browser actuation task in Chrome.
+@interface GeminiCreateTaskRequest : NSObject
+
+// Title of the task to create.
+@property(nonatomic, readonly, copy) NSString* title;
+
+// Conversation ID associated with the task. Empty strings normalize to nil.
+@property(nonatomic, readonly, copy) NSString* conversationID;
+
+// Initializes a task creation request with `title` and `conversationID`,
+// which `GeminiActuationHandler` requires to create a task.
+- (instancetype)initWithTitle:(NSString*)title
+               conversationID:(NSString*)conversationID
+    NS_DESIGNATED_INITIALIZER;
+
+- (instancetype)init NS_UNAVAILABLE;
+
+@end
+
+// Encapsulates the response to a `GeminiCreateTaskRequest`. Fields added after
+// the initial set must be `readwrite` properties with a nil/NO default.
+@interface GeminiCreateTaskResponse : NSObject
+
+// Whether task creation succeeded.
+@property(nonatomic, readonly, assign) BOOL success;
+
+// Initializes a task creation response with `success`.
+- (instancetype)initWithSuccess:(BOOL)success NS_DESIGNATED_INITIALIZER;
+
+- (instancetype)init NS_UNAVAILABLE;
+
+@end
+
 // Represents an incoming actuation request dispatched from Gemini, containing
 // either actions to execute or a yield instruction.
 @interface GeminiActuationRequest : NSObject
@@ -75,15 +108,26 @@ enum class GeminiYieldReason {
 // none.
 @property(nonatomic, copy) NSArray<NSString*>* addedWritableMainframeOrigins;
 
-// Initializes an actuation request with action protos, task update, and yield
-// action.
+// Conversation ID associated with the request. Empty strings normalize to nil.
+@property(nonatomic, readonly, copy) NSString* conversationID;
+
+// Initializes an actuation request with action protos, task update, yield
+// action, and `conversationID`, which `GeminiActuationHandler` requires to
+// route the request.
 // `actionProtos` and `yieldAction` are mutually exclusive; this is
-// enforced in `GeminiActuationHandler
-// dispatchActuationRequest:forTaskID:completionBlock:`.
+// enforced in `GeminiActuationHandler`.
 - (instancetype)initWithActionProtos:(NSArray<NSData*>*)actionProtos
                           taskUpdate:(NSString*)taskUpdate
                          yieldAction:(GeminiYieldAction*)yieldAction
+                      conversationID:(NSString*)conversationID
     NS_DESIGNATED_INITIALIZER;
+
+// Deprecated: Use
+// `-initWithActionProtos:taskUpdate:yieldAction:conversationID:` instead.
+// TODO(crbug.com/567036810): Remove.
+- (instancetype)initWithActionProtos:(NSArray<NSData*>*)actionProtos
+                          taskUpdate:(NSString*)taskUpdate
+                         yieldAction:(GeminiYieldAction*)yieldAction;
 
 - (instancetype)init NS_UNAVAILABLE;
 

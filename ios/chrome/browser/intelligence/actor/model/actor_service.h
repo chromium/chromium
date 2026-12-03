@@ -12,7 +12,7 @@
 #import <vector>
 
 #import "base/callback_list.h"
-#import "base/functional/callback_forward.h"
+#import "base/functional/callback.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
 #import "base/sequence_checker.h"
@@ -152,9 +152,16 @@ class ActorService : public KeyedService {
                      InterventionResultCallback<InterruptTaskResult> callback);
 
   // Enqueues a stop of a task. The task remains active, e.g. for getters,
-  // until the command runs. A stop still queued at `Shutdown()` never runs: the
-  // task is then destroyed without `ActorTask::Stop()` nor a stop notification.
-  void StopTask(ActorTaskId task_id, ActorTaskStoppedReason reason);
+  // until the command runs. `callback` runs after the task has stopped and
+  // been destroyed (or after any queued stops finish if the task is already
+  // gone). A stop still queued at `Shutdown()` never runs: the task is then
+  // destroyed without `ActorTask::Stop()` nor a stop notification. `callback`
+  // is destroyed without running if the service shuts down first.
+  // TODO(crbug.com/593071081): Remove `callback` once `CreateTask()` waits for
+  // stopped tasks to be torn down.
+  void StopTask(ActorTaskId task_id,
+                ActorTaskStoppedReason reason,
+                base::OnceClosure callback = {});
 
   // Returns the aggregated journal for this service.
   AggregatedJournal* GetJournal() {
@@ -270,7 +277,9 @@ class ActorService : public KeyedService {
       InterventionResultCallback<InterruptTaskResult> callback);
   void DoPauseTask(ActorTaskId task_id);
   void DoResumeTask(ActorTaskId task_id);
-  void DoStopTask(ActorTaskId task_id, ActorTaskStoppedReason reason);
+  void DoStopTask(ActorTaskId task_id,
+                  ActorTaskStoppedReason reason,
+                  base::OnceClosure callback);
 
   // Starts a PageContext extraction of `web_state` for the task `task_id`.
   // `callback` may run synchronously, and is destroyed without running if the

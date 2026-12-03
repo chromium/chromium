@@ -266,9 +266,11 @@ void ActorService::InterruptTask(
 }
 
 void ActorService::StopTask(ActorTaskId task_id,
-                            ActorTaskStoppedReason reason) {
+                            ActorTaskStoppedReason reason,
+                            base::OnceClosure callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  EnqueueCommand(&ActorService::DoStopTask, task_id, reason);
+  EnqueueCommand(&ActorService::DoStopTask, task_id, reason,
+                 std::move(callback));
 }
 
 bool ActorService::AddTaskUpdatesObserver(
@@ -545,10 +547,14 @@ void ActorService::DoResumeTask(ActorTaskId task_id) {
 }
 
 void ActorService::DoStopTask(ActorTaskId task_id,
-                              ActorTaskStoppedReason reason) {
+                              ActorTaskStoppedReason reason,
+                              base::OnceClosure callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (ActorTask* task = FindActiveTask(task_id)) {
     task->Stop(reason);
+  }
+  if (callback) {
+    PostReply(std::move(callback));
   }
 }
 

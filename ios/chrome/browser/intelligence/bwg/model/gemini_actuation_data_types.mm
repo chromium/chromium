@@ -18,18 +18,56 @@
 
 @end
 
+@implementation GeminiCreateTaskRequest
+
+- (instancetype)initWithTitle:(NSString*)title
+               conversationID:(NSString*)conversationID {
+  self = [super init];
+  if (self) {
+    _title = [title copy];
+    _conversationID = conversationID.length > 0 ? [conversationID copy] : nil;
+  }
+  return self;
+}
+
+@end
+
+@implementation GeminiCreateTaskResponse
+
+- (instancetype)initWithSuccess:(BOOL)success {
+  self = [super init];
+  if (self) {
+    _success = success;
+  }
+  return self;
+}
+
+@end
+
 @implementation GeminiActuationRequest
 
 - (instancetype)initWithActionProtos:(NSArray<NSData*>*)actionProtos
                           taskUpdate:(NSString*)taskUpdate
-                         yieldAction:(GeminiYieldAction*)yieldAction {
+                         yieldAction:(GeminiYieldAction*)yieldAction
+                      conversationID:(NSString*)conversationID {
   self = [super init];
   if (self) {
     _actionProtos = [actionProtos copy];
     _taskUpdate = [taskUpdate copy];
     _yieldAction = yieldAction;
+    _conversationID = conversationID.length > 0 ? [conversationID copy] : nil;
   }
   return self;
+}
+
+// TODO(crbug.com/567036810): Remove.
+- (instancetype)initWithActionProtos:(NSArray<NSData*>*)actionProtos
+                          taskUpdate:(NSString*)taskUpdate
+                         yieldAction:(GeminiYieldAction*)yieldAction {
+  return [self initWithActionProtos:actionProtos
+                         taskUpdate:taskUpdate
+                        yieldAction:yieldAction
+                     conversationID:nil];
 }
 
 @end
