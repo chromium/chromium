@@ -5,7 +5,8 @@ Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
 
-<HorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<org.chromium.chrome.browser.suggestions.tile.MvtHorizontalScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/home_surface_ui_background"
@@ -18,4 +19,4 @@ found in the LICENSE file.
       android:layout_width="wrap_content"
       android:layout_height="match_parent"
       android:orientation="horizontal" />
-</HorizontalScrollView>
+</org.chromium.chrome.browser.suggestions.tile.MvtHorizontalScrollView>
