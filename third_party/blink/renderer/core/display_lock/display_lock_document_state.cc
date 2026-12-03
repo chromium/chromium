@@ -12,7 +12,7 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
-#include "third_party/blink/renderer/core/dom/slot_assignment_engine.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_recalc_in_progress_scope.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/intersection_observer/intersection_observer.h"
@@ -201,10 +201,14 @@ bool DisplayLockDocumentState::ActivatableDisplayLocksForced(
                  : non_auto_display_locks_forced_ > 0;
 }
 
+bool DisplayLockDocumentState::ShouldDeferTopLayerCheck() const {
+  return SlotAssignmentRecalcInProgressScope::IsActive() ||
+         (document_->IsSlotAssignmentRecalcForbidden() &&
+          document_->IsSlotAssignmentDirty());
+}
+
 void DisplayLockDocumentState::ElementAddedToTopLayer(Element* element) {
-  // If slot assignment is dirty, then we need to schedule an event to do this
-  // work later.
-  if (document_->GetSlotAssignmentEngine().HasPendingSlotAssignmentRecalc()) {
+  if (ShouldDeferTopLayerCheck()) {
     for (auto context : display_lock_contexts_) {
       // If making every DisplayLockContext check whether its in the top layer
       // is too slow, then we could actually repeat
@@ -223,16 +227,29 @@ void DisplayLockDocumentState::ElementAddedToTopLayer(Element* element) {
   }
 
   if (MarkAncestorContextsHaveTopLayerElement(element)) {
+    auto detaching_scope = ScopedDetachingTopLayerElements();
     StyleEngine& style_engine = document_->GetStyleEngine();
-    StyleEngine::DetachLayoutTreeScope detach_scope(style_engine);
+    std::optional<StyleEngine::DetachLayoutTreeScope> detach_scope;
+    if (!document_->InStyleRecalc() && !style_engine.InDetachLayoutTree()) {
+      detach_scope.emplace(style_engine);
+    }
     element->DetachLayoutTree();
+    style_engine.UpdateStyleRecalcRootAfterDetach();
   }
 }
 
 void DisplayLockDocumentState::ElementRemovedFromTopLayer(Element*) {
-  // If slot assignment is dirty, then we need to schedule an event to do this
-  // work later.
-  if (document_->GetSlotAssignmentEngine().HasPendingSlotAssignmentRecalc()) {
+  if (detaching_top_layer_elements_) {
+    return;
+  }
+  UpdateTopLayerElementAncestorLocks();
+}
+
+void DisplayLockDocumentState::UpdateTopLayerElementAncestorLocks() {
+  if (display_lock_contexts_.empty()) {
+    return;
+  }
+  if (ShouldDeferTopLayerCheck()) {
     for (auto context : display_lock_contexts_) {
       // If making every DisplayLockContext check whether its in the top layer
       // is too slow, then we could actually repeat
@@ -242,25 +259,71 @@ void DisplayLockDocumentState::ElementRemovedFromTopLayer(Element*) {
     return;
   }
 
-  for (auto context : display_lock_contexts_)
-    context->ClearHasTopLayerElement();
-  // We don't use the given element here, but rather all elements that are still
-  // in the top layer.
-  for (auto element : document_->TopLayerElements())
-    MarkAncestorContextsHaveTopLayerElement(element.Get());
+  HeapHashSet<Member<DisplayLockContext>> contexts_with_top_layer;
+  HeapVector<Member<Element>> elements_to_detach;
+  // Make a copy since FlatTreeTraversal in
+  // MarkAncestorContextsHaveTopLayerElement() can trigger a pending slot
+  // assignment recalc that mutates Document::TopLayerElements().
+  HeapVector<Member<Element>> top_layer_elements =
+      document_->TopLayerElements();
+  for (auto& element : top_layer_elements) {
+    if (!element->IsInTopLayer()) {
+      continue;
+    }
+    if (auto* context = element->GetDisplayLockContext()) {
+      contexts_with_top_layer.insert(context);
+      context->NotifyHasTopLayerElement();
+    }
+    if (MarkAncestorContextsHaveTopLayerElement(element.Get(),
+                                                &contexts_with_top_layer) &&
+        (element->GetLayoutObject() || element->GetComputedStyle())) {
+      elements_to_detach.push_back(element.Get());
+    }
+  }
+
+  for (auto context : display_lock_contexts_) {
+    if (!contexts_with_top_layer.Contains(context)) {
+      context->ClearHasTopLayerElement();
+    }
+  }
+
+  if (!elements_to_detach.empty()) {
+    auto detaching_scope = ScopedDetachingTopLayerElements();
+    StyleEngine& style_engine = document_->GetStyleEngine();
+    std::optional<StyleEngine::DetachLayoutTreeScope> detach_scope;
+    if (!document_->InStyleRecalc() && !style_engine.InDetachLayoutTree()) {
+      detach_scope.emplace(style_engine);
+    }
+    for (auto& element : elements_to_detach) {
+      if (element->IsInTopLayer() &&
+          (element->GetLayoutObject() || element->GetComputedStyle())) {
+        element->DetachLayoutTree();
+        style_engine.UpdateStyleRecalcRootAfterDetach();
+      }
+    }
+  }
 }
 
 bool DisplayLockDocumentState::MarkAncestorContextsHaveTopLayerElement(
-    Element* element) {
-  if (display_lock_contexts_.empty())
+    Element* element,
+    HeapHashSet<Member<DisplayLockContext>>* contexts_with_top_layer) {
+  if (display_lock_contexts_.empty()) {
     return false;
+  }
 
   bool had_locked_ancestor = false;
   auto* ancestor = element;
   while ((ancestor = FlatTreeTraversal::ParentElement(*ancestor))) {
     if (auto* context = ancestor->GetDisplayLockContext()) {
+      if (contexts_with_top_layer) {
+        contexts_with_top_layer->insert(context);
+      }
       context->NotifyHasTopLayerElement();
-      had_locked_ancestor |= context->IsLocked();
+      // Keep rendering the ::backdrop for a content-visibility:hidden element.
+      if (!element->IsBackdropPseudoElement() ||
+          element->parentElement() != ancestor) {
+        had_locked_ancestor |= context->IsLocked();
+      }
     }
   }
   return had_locked_ancestor;

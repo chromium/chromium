@@ -18,7 +18,6 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/dom/element.h"
-#include "third_party/blink/renderer/core/dom/slot_assignment_recalc_in_progress_scope.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/editing/selection_template.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
@@ -942,6 +941,15 @@ void DisplayLockContext::WillStartLifecycleUpdate(const LocalFrameView& view) {
   if (has_pending_subtree_checks_ || has_pending_top_layer_check_) {
     has_pending_top_layer_check_ = false;
     DetermineIfSubtreeHasTopLayerElement();
+    // If a top-layer check or detachment was deferred while a
+    // content-visibility: hidden lock was locked, detach any descendant
+    // top-layer layout objects now. Note that DetachLayoutTree() only detaches
+    // layout objects without removing popovers/dialogs from the top layer, so
+    // SubtreeHasTopLayerElement() intentionally stays true so Unlock() will
+    // reattach them later.
+    if (IsLocked() && !has_pending_clear_has_top_layer_) {
+      DetachDescendantTopLayerElements();
+    }
     update_registration = true;
   }
 
@@ -1170,12 +1178,10 @@ void DisplayLockContext::DetermineIfSubtreeHasTopLayerElement() {
   if (!ConnectedToView())
     return;
 
-  if (SlotAssignmentRecalcInProgressScope::IsActive()) {
+  if (document_->GetDisplayLockDocumentState().ShouldDeferTopLayerCheck()) {
     ScheduleTopLayerCheck();
     return;
   }
-
-  ClearHasTopLayerElement();
 
   // Iterate up the ancestor chain from each top layer element. Make a copy of
   // TopLayerElements() since FlatTreeTraversal::ParentElement() can trigger a
@@ -1202,6 +1208,10 @@ void DisplayLockContext::DetermineIfSubtreeHasTopLayerElement() {
       }
     } while ((ancestor = FlatTreeTraversal::ParentElement(*ancestor)));
   }
+
+  // If we didn't return above, then we didn't find a top layer element in our
+  // subtree, so clear the flag.
+  ClearHasTopLayerElement();
 }
 
 void DisplayLockContext::DetermineIfDescendantIsViewTransitionElement() {
@@ -1223,6 +1233,9 @@ void DisplayLockContext::SetDescendantIsViewTransitionElement() {
 }
 
 void DisplayLockContext::ClearHasTopLayerElement() {
+  if (!SubtreeHasTopLayerElement() || has_pending_clear_has_top_layer_) {
+    return;
+  }
   // Note that this is asynchronous because it can happen during a layout detach
   // which is a bad time to relock a content-visibility auto element (since it
   // causes us to potentially access layout objects which are in a state of
@@ -1249,9 +1262,17 @@ void DisplayLockContext::DetachDescendantTopLayerElements() {
     return;
   }
 
+  if (document_->GetDisplayLockDocumentState().ShouldDeferTopLayerCheck()) {
+    ScheduleTopLayerCheck();
+    return;
+  }
+
+  auto detaching_scope = document_->GetDisplayLockDocumentState()
+                             .ScopedDetachingTopLayerElements();
+  StyleEngine& style_engine = document_->GetStyleEngine();
   std::optional<StyleEngine::DetachLayoutTreeScope> detach_scope;
-  if (!document_->InStyleRecalc()) {
-    detach_scope.emplace(document_->GetStyleEngine());
+  if (!document_->InStyleRecalc() && !style_engine.InDetachLayoutTree()) {
+    detach_scope.emplace(style_engine);
   }
 
   // Detach all top layer elements contained by the element inducing this
@@ -1279,6 +1300,7 @@ void DisplayLockContext::DetachDescendantTopLayerElements() {
     while ((ancestor = FlatTreeTraversal::ParentElement(*ancestor))) {
       if (ancestor == element_) {
         top_layer_element->DetachLayoutTree();
+        style_engine.UpdateStyleRecalcRootAfterDetach();
         break;
       }
     }

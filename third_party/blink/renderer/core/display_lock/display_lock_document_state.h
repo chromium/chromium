@@ -7,6 +7,7 @@
 
 #include <utility>
 
+#include "base/auto_reset.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
@@ -64,9 +65,23 @@ class CORE_EXPORT DisplayLockDocumentState final
   // (if not `is_auto`), are forced.
   bool ActivatableDisplayLocksForced(bool is_auto) const;
 
-  // Notifications for elements entering/exiting top layer.
+  // Notifications for elements entering/exiting top layer, or updating
+  // top-layer ancestor locks after flat-tree moves.
   void ElementAddedToTopLayer(Element*);
   void ElementRemovedFromTopLayer(Element*);
+  void UpdateTopLayerElementAncestorLocks();
+
+  // Returns true if flat-tree traversal for top-layer display-lock updates
+  // must be deferred because slot assignment recalc is already in progress or
+  // forbidden while dirty.
+  bool ShouldDeferTopLayerCheck() const;
+
+  // Suppresses re-entrant ElementRemovedFromTopLayer() handling while
+  // detaching top-layer layout trees (which clears ::backdrop pseudos before
+  // clearing computed style on the originating element).
+  base::AutoReset<bool> ScopedDetachingTopLayerElements() {
+    return base::AutoReset<bool>(&detaching_top_layer_elements_, true);
+  }
 
   class CORE_EXPORT ScopedForceActivatableDisplayLocks {
     STACK_ALLOCATED();
@@ -222,10 +237,15 @@ class CORE_EXPORT DisplayLockDocumentState final
 
   void ScheduleAnimation();
 
-  // Mark element's ancestor contexts as having a top layer element. If at least
-  // one of the contexts skips its descendants, this return true. Otherwise, it
-  // returns false.
-  bool MarkAncestorContextsHaveTopLayerElement(Element*);
+  // Mark element's ancestor contexts as having a top layer element. If
+  // `contexts_with_top_layer` is non-null, inserts each marked ancestor
+  // context into it. If at least one of the contexts skips its descendants
+  // (excluding a locked element's own ::backdrop), this returns true.
+  // Otherwise, it returns false.
+  bool MarkAncestorContextsHaveTopLayerElement(
+      Element*,
+      HeapHashSet<Member<DisplayLockContext>>* contexts_with_top_layer =
+          nullptr);
 
   Member<Document> document_;
 
@@ -247,6 +267,7 @@ class CORE_EXPORT DisplayLockDocumentState final
   int auto_display_locks_forced_ = 0;
 
   bool printing_ = false;
+  bool detaching_top_layer_elements_ = false;
 
   base::TimeTicks last_lock_update_timestamp_ = base::TimeTicks();
 

@@ -5047,14 +5047,43 @@ void StyleEngine::Trace(Visitor* visitor) const {
   FontSelectorClient::Trace(visitor);
 }
 
+void StyleEngine::UpdateStyleRecalcRootAfterDetach() {
+  if (GetDocument().InStyleRecalc()) {
+    return;
+  }
+  if (Node* root_node = style_recalc_root_.GetRootNode();
+      root_node && !root_node->IsDocumentNode() &&
+      !root_node->IsDirtyForStyleRecalc() &&
+      !root_node->ChildNeedsStyleRecalc()) {
+    style_recalc_root_.Clear();
+    if (Element* document_element = GetDocument().documentElement();
+        document_element && (document_element->IsDirtyForStyleRecalc() ||
+                             document_element->ChildNeedsStyleRecalc())) {
+      style_recalc_root_.Update(nullptr, &GetDocument());
+    }
+  }
+}
+
 void StyleEngine::DetachDisplayLockedFlatTreeMovedNodesIfNeeded() {
   if (flat_tree_moved_nodes_.empty()) {
     return;
   }
   HeapHashSet<WeakMember<Node>> moved_nodes;
   moved_nodes.swap(flat_tree_moved_nodes_);
-  if (GetDocument().GetDisplayLockDocumentState().LockedDisplayLockCount() ==
-      0) {
+  DisplayLockDocumentState& display_lock_state =
+      GetDocument().GetDisplayLockDocumentState();
+  if (!GetDocument().TopLayerElements().empty()) {
+    // Flat-tree moves via moveBefore() or slot reassignment keep open
+    // popovers/dialogs in the top layer without calling
+    // ElementAddedToTopLayer() or ElementRemovedFromTopLayer(). Recompute which
+    // display locks have top-layer descendants now that slot assignments are
+    // clean. This must happen even if no locks are currently locked (so
+    // unlocked locks update SubtreeHasTopLayerElement()) and before checking
+    // LockedAncestorPreventingStyle() below (as a moved top-layer descendant
+    // unlocks an off-screen content-visibility:auto ancestor).
+    display_lock_state.UpdateTopLayerElementAncestorLocks();
+  }
+  if (display_lock_state.LockedDisplayLockCount() == 0) {
     return;
   }
   for (Node* node : moved_nodes) {
@@ -5071,17 +5100,7 @@ void StyleEngine::DetachDisplayLockedFlatTreeMovedNodesIfNeeded() {
       {
         DetachLayoutTreeScope detach_scope(*this);
         node->DetachLayoutTree();
-        if (Node* root_node = style_recalc_root_.GetRootNode();
-            root_node && !root_node->IsDocumentNode() &&
-            !root_node->IsDirtyForStyleRecalc() &&
-            !root_node->ChildNeedsStyleRecalc()) {
-          style_recalc_root_.Clear();
-          if (Element* document_element = GetDocument().documentElement();
-              document_element && (document_element->IsDirtyForStyleRecalc() ||
-                                   document_element->ChildNeedsStyleRecalc())) {
-            style_recalc_root_.Update(nullptr, &GetDocument());
-          }
-        }
+        UpdateStyleRecalcRootAfterDetach();
       }
       node->SetStyleChangeOnInsertion();
       node->SetForceReattachLayoutTree();
