@@ -2015,13 +2015,9 @@ def _resolve_dependencies(
             # If this doesn't work for other target, hardcoding for specific target
             # might be better.
             if module.is_genrule() and dep_module.is_genrule():
-                if module_target.gn_type != "proto_library":
-                    # proto_library are treated differently because each proto action
-                    # is split into two different targets, a cpp target and a header target.
-                    # the cpp target is used as the entry point to the proto action, hence
-                    # it should not be propagated as a genrule header because it generates
-                    # cpp files only.
-                    module_target.genrule_headers.add(dep_module.name)
+                # Only propagate header-generating dep genrules; data-producing
+                # genrules (e.g. generate_effective_tld_names_gperf outputting a
+                # .gperf file) must not be added to generated_headers.
                 module_target.genrule_headers.update(dep_module.genrule_headers)
 
             # For filegroups, and genrule, recurse but don't apply the

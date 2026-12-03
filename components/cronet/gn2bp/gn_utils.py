@@ -429,6 +429,10 @@ class GnParser:
             # the original source files are.
             self.rust_source_dir = None
             self.rust_package_version = None
+            # For `copy` targets, maps build-dir-relative output paths (e.g.
+            # `clang_x64/icudtl.dat`) to repo-relative source paths (e.g.
+            # `third_party/icu/common/icudtl.dat`).
+            self.copy_outputs = {}
 
         def host_supported(self):
             return 'host' in self.arch
@@ -960,12 +964,21 @@ class GnParser:
         elif target.type == 'copy':
             # Copy targets, except for a few exception (see handling of action
             # targets above), are bubbled upward without creating an equivalent
-            # GN target. Record their source files so Copybara imports them.
+            # GN target. Record their source files so Copybara imports them,
+            # and map build-dir-relative outputs back to their repo sources so
+            # compiled_action sanitizers can reference copied host data files.
+            raw_sources = desc.get('sources', [])
+            raw_outputs = desc.get('outputs', [])
             target.arch[arch].sources.update(
                 source
-                for source in desc.get('sources', [])
+                for source in raw_sources
                 if not source.startswith("//out")
             )
+            if len(raw_sources) == len(raw_outputs):
+                for src, out in zip(raw_sources, raw_outputs):
+                    if not src.startswith("//out") and out.startswith("//out/"):
+                        rel_out = re.sub(r'^//out/[^/]+/', '', out)
+                        target.copy_outputs[rel_out] = label_to_path(src)
         elif target.type == 'crubit_cpp_from_rust':
             crate_header_rel_path = metadata["crate_header"][0]
             target.source_subdir = (

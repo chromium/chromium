@@ -3,42 +3,46 @@
 # found in the LICENSE file.
 
 import("//build/compiled_action.gni")
-import("//build/config/cronet/config.gni")
 import("//build/config/host_byteorder.gni")
 import("//net/base/registry_controlled_domains/psl_dafsa.gni")
 import("//net/tools/dafsa/make_dafsa.gni")
 import("//third_party/icu/config.gni")
 
-if (!is_cronet_for_aosp_build) {
-  compiled_action("generate_effective_tld_names_gperf") {
-    # compiled_action resolves tool in $host_toolchain, where !is_ios &&
-    # !is_android holds even for Android/iOS target builds.
-    tool = "//net/tools/tld_cleanup"
+compiled_action("generate_effective_tld_names_gperf") {
+  # compiled_action resolves tool in $host_toolchain, where !is_ios &&
+  # !is_android holds even for Android/iOS target builds.
+  tool = "//net/tools/tld_cleanup"
 
-    _input_file = "effective_tld_names.dat"
-    _output_file = "$target_gen_dir/effective_tld_names.gperf"
+  _input_file = "effective_tld_names.dat"
+  _output_file = "$target_gen_dir/effective_tld_names.gperf"
 
-    inputs = [ _input_file ]
-    if (icu_use_data_file && icu_copy_icudata_to_root_build_dir) {
-      # Stage the host toolchain's ICU data file as an explicit input for
-      # remote execution (e.g. Siso). tld_cleanup($host_toolchain) exposes
-      # //third_party/icu:copy_icudata via public_deps, so no direct dep on
-      # //third_party/icu is needed here.
-      if (host_byteorder == "big") {
-        _icudata_file = "icudtb.dat"
-      } else {
-        _icudata_file = "icudtl.dat"
-      }
-      inputs += [ get_label_info("//net/tools/tld_cleanup($host_toolchain)",
-                                 "root_out_dir") + "/$_icudata_file" ]
+  inputs = [ _input_file ]
+  outputs = [ _output_file ]
+  args = []
+  if (icu_use_data_file) {
+    if (host_byteorder == "big") {
+      _icudata_file = "icudtb.dat"
+    } else {
+      _icudata_file = "icudtl.dat"
     }
-
-    outputs = [ _output_file ]
-    args = [
-      rebase_path(_input_file, root_build_dir),
-      rebase_path(_output_file, root_build_dir),
-    ]
+    if (icu_copy_icudata_to_root_build_dir) {
+      # Stage the host toolchain's ICU data file as an explicit input for
+      # remote execution (e.g. Siso) and pass it via --icu-data-file so
+      # tld_cleanup works in hermetic sandboxes (e.g. Soong genrules).
+      # tld_cleanup($host_toolchain) exposes //third_party/icu:copy_icudata via
+      # public_deps, so no direct dep on //third_party/icu is needed here.
+      _icudata_path = get_label_info("//net/tools/tld_cleanup($host_toolchain)",
+                                     "root_out_dir") + "/$_icudata_file"
+    } else {
+      _icudata_path = "//third_party/icu/common/$_icudata_file"
+    }
+    inputs += [ _icudata_path ]
+    args += [ "--icu-data-file=" + rebase_path(_icudata_path, root_build_dir) ]
   }
+  args += [
+    rebase_path(_input_file, root_build_dir),
+    rebase_path(_output_file, root_build_dir),
+  ]
 }
 
 _gperf_files = [

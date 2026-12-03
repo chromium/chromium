@@ -1189,6 +1189,214 @@ class TestRunGN2BPUnitTest(unittest.TestCase):
             ["-O2", "-fno-exceptions", "-Wno-unsequenced-volatile"],
         )
 
+    def test_gn_run_binary_sanitizer_resolves_tool_and_copy_inputs(self):
+        android_tc = "//build/toolchain/android:android_clang_arm64"
+        host_tc = "//build/toolchain/linux:clang_x64"
+        tld_label = f"//net/tools/tld_cleanup:tld_cleanup({host_tc})"
+        copy_icudata_label = f"//third_party/icu:copy_icudata({host_tc})"
+        gn_desc = {
+            "//net/base/registry_controlled_domains:generate_effective_tld_names_gperf": {
+                "type": "action",
+                "script": "//build/gn_run_binary.py",
+                "toolchain": android_tc,
+                "inputs": [
+                    "//net/base/registry_controlled_domains/effective_tld_names.dat",
+                    "//out/Release/clang_x64/icudtl.dat",
+                    "//out/Release/clang_x64/tld_cleanup",
+                ],
+                "outputs": [
+                    "//out/Release/gen/net/base/registry_controlled_domains/effective_tld_names.gperf",
+                ],
+                "args": [
+                    "clang_x64/tld_cleanup",
+                    "--icu-data-file=clang_x64/icudtl.dat",
+                    "../../net/base/registry_controlled_domains/effective_tld_names.dat",
+                    "gen/net/base/registry_controlled_domains/effective_tld_names.gperf",
+                ],
+                "deps": [tld_label],
+            },
+            tld_label: {
+                "type": "executable",
+                "toolchain": host_tc,
+                "sources": ["//net/tools/tld_cleanup/tld_cleanup.cc"],
+                "deps": [copy_icudata_label],
+            },
+            copy_icudata_label: {
+                "type": "copy",
+                "toolchain": host_tc,
+                "sources": ["//third_party/icu/common/icudtl.dat"],
+                "outputs": ["//out/Release/clang_x64/icudtl.dat"],
+                "deps": [],
+            },
+        }
+        gn = gn_utils.GnParser({}, {})
+        target_label = "//net/base/registry_controlled_domains:generate_effective_tld_names_gperf"
+        gn.parse_gn_desc(gn_desc, target_label, is_test_target=False)
+        gn.parse_gn_desc(gn_desc, target_label, is_test_target=True)
+        gn.propagate_properties()
+
+        ctx = gen_android_bp.translation_context.TranslationContext("tot")
+        bp = gen_android_bp.soong_ast.Blueprint()
+
+        for is_test, suffix in ((False, ""), (True, "__testing")):
+            (mod,) = gen_android_bp.translators.create_modules_from_target(
+                bp,
+                gn,
+                target_label + suffix,
+                parent_gn_type=None,
+                is_test_target=is_test,
+                context=ctx,
+            )
+            expected_tool = (
+                "tot_cronet_net_tools_tld_cleanup_tld_cleanup"
+                f"__toolchain_clang{suffix}"
+            )
+            self.assertEqual(mod.tools, {expected_tool})
+            self.assertEqual(
+                mod.tool_files,
+                {
+                    "build/gn_run_binary.py",
+                    "net/base/registry_controlled_domains/effective_tld_names.dat",
+                    "third_party/icu/common/icudtl.dat",
+                },
+            )
+            self.assertEqual(mod.genrule_headers, set())
+            self.assertEqual(
+                mod.cmd,
+                [
+                    "mkdir -p $(genDir)/net/base/registry_controlled_domains && ",
+                    f"'$(location {expected_tool})'",
+                    "'--icu-data-file=$(location third_party/icu/common/icudtl.dat)'",
+                    "'$(location net/base/registry_controlled_domains/effective_tld_names.dat)'",
+                    "'$(location net/base/registry_controlled_domains/effective_tld_names.gperf)'",
+                ],
+            )
+
+    def test_make_dafsa_sanitizer_consumes_generated_gperf_dep(self):
+        android_tc = "//build/toolchain/android:android_clang_arm64"
+        host_tc = "//build/toolchain/linux:clang_x64"
+        tld_label = f"//net/tools/tld_cleanup:tld_cleanup({host_tc})"
+        gperf_label = "//net/base/registry_controlled_domains:generate_effective_tld_names_gperf"
+        dafsa_gen_label = "//net/base/registry_controlled_domains:generate_effective_tld_names_reversed_dafsa"
+        dafsa_src_label = "//net/base/registry_controlled_domains:generate_effective_tld_names_unittest1_reversed_dafsa"
+        gn_desc = {
+            "//net:net": {
+                "type": "static_library",
+                "toolchain": android_tc,
+                "sources": [
+                    "//net/base/registry_controlled_domains/registry_controlled_domain.cc"
+                ],
+                "deps": [dafsa_gen_label, dafsa_src_label],
+            },
+            dafsa_gen_label: {
+                "type": "action",
+                "script": "//net/tools/dafsa/make_dafsa.py",
+                "toolchain": android_tc,
+                "sources": [
+                    "//out/Release/gen/net/base/registry_controlled_domains/effective_tld_names.gperf",
+                ],
+                "outputs": [
+                    "//out/Release/gen/net/base/registry_controlled_domains/effective_tld_names-reversed-inc.cc",
+                ],
+                "args": [
+                    "--reverse",
+                    "--namespace=net::registry_controlled_domains",
+                    "gen/net/base/registry_controlled_domains/effective_tld_names.gperf",
+                    "gen/net/base/registry_controlled_domains/effective_tld_names-reversed-inc.cc",
+                ],
+                "deps": [gperf_label],
+            },
+            dafsa_src_label: {
+                "type": "action",
+                "script": "//net/tools/dafsa/make_dafsa.py",
+                "toolchain": android_tc,
+                "sources": [
+                    "//net/base/registry_controlled_domains/effective_tld_names_unittest1.gperf",
+                ],
+                "outputs": [
+                    "//out/Release/gen/net/base/registry_controlled_domains/effective_tld_names_unittest1-reversed-inc.cc",
+                ],
+                "args": [
+                    "--reverse",
+                    "--namespace=net::test1",
+                    "../../net/base/registry_controlled_domains/effective_tld_names_unittest1.gperf",
+                    "gen/net/base/registry_controlled_domains/effective_tld_names_unittest1-reversed-inc.cc",
+                ],
+                "deps": [],
+            },
+            gperf_label: {
+                "type": "action",
+                "script": "//build/gn_run_binary.py",
+                "toolchain": android_tc,
+                "inputs": [
+                    "//net/base/registry_controlled_domains/effective_tld_names.dat",
+                    "//out/Release/clang_x64/tld_cleanup",
+                ],
+                "outputs": [
+                    "//out/Release/gen/net/base/registry_controlled_domains/effective_tld_names.gperf",
+                ],
+                "args": [
+                    "clang_x64/tld_cleanup",
+                    "../../net/base/registry_controlled_domains/effective_tld_names.dat",
+                    "gen/net/base/registry_controlled_domains/effective_tld_names.gperf",
+                ],
+                "deps": [tld_label],
+            },
+            tld_label: {
+                "type": "executable",
+                "toolchain": host_tc,
+                "sources": ["//net/tools/tld_cleanup/tld_cleanup.cc"],
+                "deps": [],
+            },
+        }
+        gn = gn_utils.GnParser({}, {})
+        gn.parse_gn_desc(gn_desc, "//net:net")
+        gn.propagate_properties()
+
+        ctx = gen_android_bp.translation_context.TranslationContext("tot")
+        bp = gen_android_bp.soong_ast.Blueprint()
+        (net_mod,) = gen_android_bp.translators.create_modules_from_target(
+            bp,
+            gn,
+            "//net:net",
+            parent_gn_type=None,
+            is_test_target=False,
+            context=ctx,
+        )
+
+        gperf_mod_name = "tot_cronet_net_base_registry_controlled_domains_generate_effective_tld_names_gperf"
+        dafsa_gen_mod_name = "tot_cronet_net_base_registry_controlled_domains_generate_effective_tld_names_reversed_dafsa"
+        dafsa_src_mod_name = "tot_cronet_net_base_registry_controlled_domains_generate_effective_tld_names_unittest1_reversed_dafsa"
+
+        dafsa_gen_mod = bp.modules[dafsa_gen_mod_name]
+        self.assertEqual(dafsa_gen_mod.srcs, {f":{gperf_mod_name}"})
+        self.assertEqual(
+            dafsa_gen_mod.tool_files, {"net/tools/dafsa/make_dafsa.py"}
+        )
+        self.assertIn(f"'$(location :{gperf_mod_name})'", dafsa_gen_mod.cmd)
+        self.assertIn(
+            "'$(genDir)/net/base/registry_controlled_domains/effective_tld_names-reversed-inc.cc'",
+            dafsa_gen_mod.cmd,
+        )
+        self.assertEqual(dafsa_gen_mod.genrule_headers, {dafsa_gen_mod_name})
+        self.assertEqual(
+            net_mod.generated_headers, {dafsa_gen_mod_name, dafsa_src_mod_name}
+        )
+
+        dafsa_src_mod = bp.modules[dafsa_src_mod_name]
+        self.assertEqual(dafsa_src_mod.srcs, set())
+        self.assertEqual(
+            dafsa_src_mod.tool_files,
+            {
+                "net/base/registry_controlled_domains/effective_tld_names_unittest1.gperf",
+                "net/tools/dafsa/make_dafsa.py",
+            },
+        )
+        self.assertIn(
+            "'$(location net/base/registry_controlled_domains/effective_tld_names_unittest1.gperf)'",
+            dafsa_src_mod.cmd,
+        )
+
 
 if __name__ == '__main__':
     # This allows you to run the file directly
