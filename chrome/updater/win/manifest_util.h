@@ -8,15 +8,40 @@
 #include <string>
 #include <string_view>
 
+#include "base/files/file_path.h"
 #include "chrome/updater/win/protocol_parser_xml.h"
-
-namespace base {
-class FilePath;
-}
 
 namespace updater {
 
-// Parses the offline manifest file and extracts the app install command line.
+// The values that `ReadInstallCommandFromManifest()` reads from an offline
+// manifest to install an app. Every field is empty if the offline directory is
+// invalid, or if the function can't find or parse the manifest. Otherwise, a
+// field is empty if the manifest doesn't provide it, except as noted on
+// `installer_path`.
+struct OfflineInstallInfo {
+  // The manifest's system requirements, which apply to all of its apps.
+  OfflineManifestSystemRequirements requirements;
+
+  // The version of the app installer.
+  std::string installer_version;
+
+  // The app installer: the path in the app's offline directory that the
+  // manifest's `run` attribute names, if it exists, else the first file in
+  // that directory. If the app has no install action, this is the app's
+  // offline directory itself. Empty if `run` is an absolute path or contains
+  // a `..` component, or if neither exists.
+  base::FilePath installer_path;
+
+  // The command line arguments for the app installer.
+  std::string install_args;
+
+  // The text of the manifest's `<data>` element whose `index` attribute is the
+  // requested install data index.
+  std::string install_data;
+};
+
+// Parses the offline manifest file and returns the values that it provides to
+// install `app_id`.
 //
 // The function looks for the manifest file "OfflineManifest.gup" inside the
 // offline directory, and falls back to "<app_id>.gup" in the same directory if
@@ -29,33 +54,18 @@ namespace updater {
 // * The offline manifest is at
 //   `{CURRENT_PROCESS_DIR}\Offline\{GUID}\OfflineManifest.gup`.
 // * The installer is in `{CURRENT_PROCESS_DIR}\Offline\{GUID}\{app_id}`.
-//   `installer_path` is the file in that directory that the manifest's `run`
-//   attribute names, else the first file in the directory. It is empty if
-//   `run` is an absolute path or contains a `..` component.
+//
+// `install_data_index`: the `index` attribute of the manifest's `<data>`
+// element whose text the function returns in `install_data`. If it is empty,
+// `install_data` is empty.
 //
 // The manifest file contains the update check response in XML format.
 // See https://github.com/google/omaha/blob/master/doc/ServerProtocol.md for
 // protocol details.
-//
-// The function extracts the values from the manifest using a best-effort
-// approach. If matching values are found, then:
-//   `requirements`: contains the system requirements for the app.
-//   `installer_version`: contains the version of the app installer.
-//   `installer_path`: contains the full path to the app installer.
-//   `install_args`: the command line arguments for the app installer.
-//   `install_data`: the text value for the key `install_data_index` if such
-//                   key/value pair exists in <data> element. During
-//                   installation, the text will be serialized to a file and
-//                   passed to the app installer.
-void ReadInstallCommandFromManifest(
+OfflineInstallInfo ReadInstallCommandFromManifest(
     const std::wstring& offline_dir_guid,
     std::string_view app_id,
-    std::string_view install_data_index,
-    OfflineManifestSystemRequirements& requirements,
-    std::string& installer_version,
-    base::FilePath& installer_path,
-    std::string& install_args,
-    std::string& install_data);
+    std::string_view install_data_index);
 
 // Returns `true` if:
 // * `arch` is empty, or

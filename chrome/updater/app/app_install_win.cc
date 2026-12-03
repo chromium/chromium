@@ -689,22 +689,18 @@ void AppInstallControllerImpl::InstallAppOffline(
           [](const std::string& app_id) {
             // Parse the offline manifest to get the install
             // command and install data.
-            OfflineManifestSystemRequirements requirements;
-            std::string installer_version;
-            base::FilePath installer_path;
-            std::string install_args;
-            std::string install_data;
-            ReadInstallCommandFromManifest(
-                base::CommandLine::ForCurrentProcess()->GetSwitchValueNative(
-                    kOfflineDirSwitch),
-                app_id, GetInstallDataIndexFromAppArgs(app_id), requirements,
-                installer_version, installer_path, install_args, install_data);
+            const OfflineInstallInfo install_info =
+                ReadInstallCommandFromManifest(
+                    base::CommandLine::ForCurrentProcess()
+                        ->GetSwitchValueNative(kOfflineDirSwitch),
+                    app_id, GetInstallDataIndexFromAppArgs(app_id));
 
             const std::string client_install_data =
                 GetDecodedInstallDataFromAppArgs(app_id);
             return std::make_tuple(
-                requirements, installer_version, installer_path, install_args,
-                client_install_data.empty() ? install_data
+                install_info.requirements, install_info.installer_version,
+                install_info.installer_path, install_info.install_args,
+                client_install_data.empty() ? install_info.install_data
                                             : client_install_data);
           },
           app_id_),

@@ -97,24 +97,19 @@ std::optional<ProtocolParserXML::Results> ParseOfflineManifest(
 
 }  // namespace
 
-void ReadInstallCommandFromManifest(
+OfflineInstallInfo ReadInstallCommandFromManifest(
     const std::wstring& offline_dir_guid,
     std::string_view app_id,
-    std::string_view install_data_index,
-    OfflineManifestSystemRequirements& requirements,
-    std::string& installer_version,
-    base::FilePath& installer_path,
-    std::string& install_args,
-    std::string& install_data) {
+    std::string_view install_data_index) {
   if (offline_dir_guid.empty()) {
     VLOG(1) << "Unexpected: offline install without an offline directory.";
-    return;
+    return {};
   }
 
   if (!IsGuid(offline_dir_guid)) {
     VLOG(1) << "Unexpected: offline directory needs to be a GUID: "
             << offline_dir_guid;
-    return;
+    return {};
   }
 
   const base::FilePath offline_dir = [&offline_dir_guid] {
@@ -125,16 +120,17 @@ void ReadInstallCommandFromManifest(
   }();
   if (offline_dir.empty()) {
     VLOG(1) << "Unexpected: offline directory empty.";
-    return;
+    return {};
   }
 
   const std::optional<ProtocolParserXML::Results> manifest_parsed =
       ParseOfflineManifest(offline_dir, app_id);
   if (!manifest_parsed) {
-    return;
+    return {};
   }
 
-  requirements = manifest_parsed->system_requirements;
+  OfflineInstallInfo install_info;
+  install_info.requirements = manifest_parsed->system_requirements;
   const std::vector<ProtocolParserXML::App>& app_list = manifest_parsed->apps;
   auto it = std::ranges::find_if(
       app_list, [&app_id](const ProtocolParserXML::App& result) {
@@ -142,11 +138,11 @@ void ReadInstallCommandFromManifest(
       });
   if (it == std::end(app_list)) {
     VLOG(2) << "No manifest data for app: " << app_id;
-    return;
+    return install_info;
   }
 
-  installer_version = it->manifest.version;
-  installer_path = [&offline_dir, &app_id, &it] {
+  install_info.installer_version = it->manifest.version;
+  install_info.installer_path = [&offline_dir, &app_id, &it] {
     const base::FilePath app_dir(offline_dir.AppendUTF8(app_id));
     const base::FilePath run_path(
         base::FilePath::FromUTF8Unsafe(it->manifest.run));
@@ -164,7 +160,7 @@ void ReadInstallCommandFromManifest(
                      base::FileEnumerator::ErrorPolicy::IGNORE_ERRORS)
                      .Next();
   }();
-  install_args = it->manifest.arguments;
+  install_info.install_args = it->manifest.arguments;
 
   if (!install_data_index.empty()) {
     auto data_iter =
@@ -172,10 +168,11 @@ void ReadInstallCommandFromManifest(
                           &ProtocolParserXML::Data::install_data_index);
     if (data_iter == std::end(it->data)) {
       VLOG(2) << "Install data index not found: " << install_data_index;
-      return;
+      return install_info;
     }
-    install_data = data_iter->text;
+    install_info.install_data = data_iter->text;
   }
+  return install_info;
 }
 
 bool IsArchitectureSupported(std::string_view arch,
