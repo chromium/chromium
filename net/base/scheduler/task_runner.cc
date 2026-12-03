@@ -4,6 +4,7 @@
 
 #include "net/base/scheduler/task_runner.h"
 
+#include "base/check.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/rand_util.h"
@@ -11,7 +12,15 @@
 
 namespace net {
 
-namespace {}  // namespace
+namespace {
+
+constinit thread_local bool g_is_net_task_scheduler_thread = false;
+
+}  // namespace
+
+bool IsOnNetTaskSchedulerThread() {
+  return g_is_net_task_scheduler_thread;
+}
 
 const scoped_refptr<base::SingleThreadTaskRunner>& GetTaskRunner(
     RequestPriority priority) {
@@ -21,6 +30,7 @@ const scoped_refptr<base::SingleThreadTaskRunner>& GetTaskRunner(
   }
 
   if (internal::GetTaskRunnerGlobals().task_runners[priority]) {
+    CHECK(g_is_net_task_scheduler_thread);
     return internal::GetTaskRunnerGlobals().task_runners[priority];
   }
   // Fall back to the default task runner if the embedder does not inject one,
@@ -36,6 +46,10 @@ TaskRunnerGlobals::~TaskRunnerGlobals() = default;
 TaskRunnerGlobals& GetTaskRunnerGlobals() {
   static base::NoDestructor<TaskRunnerGlobals> globals;
   return *globals;
+}
+
+void SetIsNetTaskSchedulerThread(bool is_scheduler_thread) {
+  g_is_net_task_scheduler_thread = is_scheduler_thread;
 }
 
 }  // namespace internal

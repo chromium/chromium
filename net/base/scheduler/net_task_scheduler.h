@@ -104,12 +104,22 @@ class NET_EXPORT NetTaskScheduler {
 
   NetTaskQueues task_queues_;
 
-  // Stores the original global task runners when
-  // `SetUpNetTaskRunnersForTesting()` is called, so it can be restored on
+  struct OriginalStateForTesting {
+    OriginalStateForTesting(
+        std::array<scoped_refptr<base::SingleThreadTaskRunner>, NUM_PRIORITIES>
+            task_runners,
+        bool is_scheduler_thread);
+    ~OriginalStateForTesting();
+
+    std::array<scoped_refptr<base::SingleThreadTaskRunner>, NUM_PRIORITIES>
+        task_runners;
+    bool is_scheduler_thread;
+  };
+
+  // Stores the original global task runners and scheduler-thread state when
+  // `SetUpNetTaskRunnersForTesting()` is called, so they can be restored on
   // destruction.
-  std::optional<
-      std::array<scoped_refptr<base::SingleThreadTaskRunner>, NUM_PRIORITIES>>
-      original_task_runners_for_testing_;
+  std::optional<OriginalStateForTesting> original_state_for_testing_;
 };
 
 }  // namespace net

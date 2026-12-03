@@ -34,6 +34,8 @@ The primary API offered for task posting is:
 ```cpp
 namespace net {
 
+bool IsOnNetTaskSchedulerThread();
+
 const scoped_refptr<base::SingleThreadTaskRunner>& GetTaskRunner(
     RequestPriority priority);
 
@@ -47,10 +49,16 @@ routed to high-priority queues when the task scheduler is active.
 
 If `RequestPriority` is unavailable or you are unsure which `priority` should be
 used, continue to use `base::SingleThreadTaskRunner::GetCurrentDefault()` as
-usual. When the scheduler is disabled or not active in the current process,
-`net::GetTaskRunner()` falls back to `base::SingleThreadTaskRunner::GetCurrentDefault()`.
-Note that `net::GetTaskRunner()` reads process-global state and must only be
-called on the network thread when the scheduler is active.
+usual.
+
+When the scheduler is active in the current process, `net::GetTaskRunner()` must
+only be called on the network thread (enforced via `CHECK`). When the scheduler
+is disabled or not active in the current process, `net::GetTaskRunner()` falls
+back to `base::SingleThreadTaskRunner::GetCurrentDefault()` and may be called
+from any thread with a default `base::SingleThreadTaskRunner`. Code that may
+also run outside the network thread (for example, on browser threads or
+ThreadPool `SequencedTaskRunner`s) should guard calls to `net::GetTaskRunner()`
+with `net::IsOnNetTaskSchedulerThread()`.
 
 Task execution order is not guaranteed if you post tasks to different queues. If
 you need posted tasks to be executed in order, use the same task runner.

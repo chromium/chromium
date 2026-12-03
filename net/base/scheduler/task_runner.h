@@ -17,15 +17,22 @@ class SingleThreadTaskRunner;
 
 namespace net {
 
-// Retrieves a task runner suitable for the given `priority`.
+// Returns true if the current thread has a NetTaskScheduler active.
+// Callers that may run outside the network thread (e.g., on browser threads or
+// ThreadPool SequencedTaskRunners) should check this before calling
+// `net::GetTaskRunner()`.
+NET_EXPORT bool IsOnNetTaskSchedulerThread();
+
+// Retrieves a SingleThreadTaskRunner suitable for the given `priority`.
 //
 // This function allows different parts of the //net stack to obtain task
 // runners that are integrated with the network service's scheduling mechanism
 // (or other embedder's scheduling). For `RequestPriority::HIGHEST`, this may
 // return a special high-priority task runner if one has been configured (e.g.,
-// by the NetworkServiceTaskScheduler). For other priorities, or if no special
-// runner is configured, it typically returns the current thread's default task
-// runner.
+// by the NetworkServiceTaskScheduler). When the scheduler is active, this must
+// only be called on the NetTaskScheduler thread (enforced via CHECK). If no
+// special runner is configured, it falls back to
+// `base::SingleThreadTaskRunner::GetCurrentDefault()`.
 NET_EXPORT const scoped_refptr<base::SingleThreadTaskRunner>& GetTaskRunner(
     RequestPriority priority);
 
@@ -45,6 +52,8 @@ struct NET_EXPORT TaskRunnerGlobals {
 };
 
 NET_EXPORT TaskRunnerGlobals& GetTaskRunnerGlobals();
+
+NET_EXPORT void SetIsNetTaskSchedulerThread(bool is_scheduler_thread);
 
 }  // namespace internal
 

@@ -4,14 +4,21 @@
 
 #include "net/base/scheduler/net_task_scheduler.h"
 
+#include <tuple>
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
 #include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/task/thread_pool.h"
+#include "base/test/gtest_util.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
+#include "base/threading/thread.h"
 #include "net/base/features.h"
 #include "net/base/request_priority.h"
 #include "net/base/scheduler/net_task_priority.h"
@@ -202,6 +209,63 @@ TEST_P(NetTaskSchedulerTest,
   // Also, verify that the default task runner is set up correctly.
   EXPECT_EQ(scheduler()->GetDefaultTaskRunner().get(),
             base::SingleThreadTaskRunner::GetCurrentDefault().get());
+}
+
+TEST_P(NetTaskSchedulerTest, IsOnNetTaskSchedulerThread) {
+  EXPECT_FALSE(IsOnNetTaskSchedulerThread());
+
+  scheduler()->SetUpNetTaskRunnersForTesting();
+  EXPECT_TRUE(IsOnNetTaskSchedulerThread());
+
+  // Returns false on a different thread.
+  base::Thread other_thread("NetTaskSchedulerOtherThread");
+  ASSERT_TRUE(other_thread.Start());
+  {
+    base::test::TestFuture<bool> future;
+    other_thread.task_runner()->PostTaskAndReplyWithResult(
+        FROM_HERE, base::BindOnce(&IsOnNetTaskSchedulerThread),
+        future.GetCallback());
+    EXPECT_FALSE(future.Get());
+  }
+
+  // Returns false on a ThreadPool SequencedTaskRunner.
+  {
+    scoped_refptr<base::SequencedTaskRunner> sequenced_runner =
+        base::ThreadPool::CreateSequencedTaskRunner({});
+    base::test::TestFuture<bool> future;
+    sequenced_runner->PostTaskAndReplyWithResult(
+        FROM_HERE, base::BindOnce(&IsOnNetTaskSchedulerThread),
+        future.GetCallback());
+    EXPECT_FALSE(future.Get());
+  }
+}
+
+TEST(NetTaskSchedulerDeathTest, GetTaskRunnerOffThreadCheckDeath) {
+  EXPECT_CHECK_DEATH({
+    TestNetTaskEnvironment task_environment;
+    task_environment.scheduler()->SetUpNetTaskRunnersForTesting();
+
+    base::Thread other_thread("NetTaskSchedulerDeathOtherThread");
+    CHECK(other_thread.Start());
+    base::RunLoop run_loop;
+    other_thread.task_runner()->PostTask(
+        FROM_HERE, base::BindOnce([]() {
+          std::ignore = net::GetTaskRunner(RequestPriority::DEFAULT_PRIORITY);
+        }));
+    run_loop.Run();
+  });
+}
+
+TEST(NetTaskSchedulerStandaloneTest,
+     DestructorRestoresIsOnNetTaskSchedulerThread) {
+  EXPECT_FALSE(IsOnNetTaskSchedulerThread());
+  {
+    TestNetTaskEnvironment task_environment;
+    EXPECT_FALSE(IsOnNetTaskSchedulerThread());
+    task_environment.scheduler()->SetUpNetTaskRunnersForTesting();
+    EXPECT_TRUE(IsOnNetTaskSchedulerThread());
+  }
+  EXPECT_FALSE(IsOnNetTaskSchedulerThread());
 }
 
 INSTANTIATE_TEST_SUITE_P(All, NetTaskSchedulerTest, testing::Bool());

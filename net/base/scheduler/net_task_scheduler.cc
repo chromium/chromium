@@ -4,6 +4,8 @@
 
 #include "net/base/scheduler/net_task_scheduler.h"
 
+#include <utility>
+
 #include "base/feature_list.h"
 #include "base/memory/ptr_util.h"
 #include "base/task/current_thread.h"
@@ -74,10 +76,21 @@ std::unique_ptr<NetTaskScheduler> NetTaskScheduler::CreateForNetTaskEnvironment(
 //
 // For testing scenarios created via `CreateForTesting()`, the original task
 // runners for the thread are restored upon destruction.
+NetTaskScheduler::OriginalStateForTesting::OriginalStateForTesting(
+    std::array<scoped_refptr<base::SingleThreadTaskRunner>, NUM_PRIORITIES>
+        task_runners,
+    bool is_scheduler_thread)
+    : task_runners(std::move(task_runners)),
+      is_scheduler_thread(is_scheduler_thread) {}
+
+NetTaskScheduler::OriginalStateForTesting::~OriginalStateForTesting() = default;
+
 NetTaskScheduler::~NetTaskScheduler() {
-  if (original_task_runners_for_testing_.has_value()) {
+  if (original_state_for_testing_.has_value()) {
     net::internal::GetTaskRunnerGlobals().task_runners =
-        *original_task_runners_for_testing_;
+        original_state_for_testing_->task_runners;
+    net::internal::SetIsNetTaskSchedulerThread(
+        original_state_for_testing_->is_scheduler_thread);
   }
 }
 
@@ -110,6 +123,7 @@ void NetTaskScheduler::OnTaskCompleted(
 }
 
 void NetTaskScheduler::SetUpNetTaskRunners() {
+  net::internal::SetIsNetTaskSchedulerThread(true);
   net::internal::TaskRunnerGlobals& globals =
       net::internal::GetTaskRunnerGlobals();
   if (base::FeatureList::IsEnabled(
@@ -131,9 +145,10 @@ void NetTaskScheduler::SetUpNetTaskRunners() {
 }
 
 void NetTaskScheduler::SetUpNetTaskRunnersForTesting() {
-  CHECK(!original_task_runners_for_testing_.has_value());
-  original_task_runners_for_testing_ =
-      net::internal::GetTaskRunnerGlobals().task_runners;
+  CHECK(!original_state_for_testing_.has_value());
+  original_state_for_testing_.emplace(
+      net::internal::GetTaskRunnerGlobals().task_runners,
+      IsOnNetTaskSchedulerThread());
   SetUpNetTaskRunners();
 }
 

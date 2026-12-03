@@ -114,26 +114,12 @@ void InvokeEntryResultCallbackIfBackendIsAlive(
 }
 
 // Returns the task runner to post entry completion callbacks to.
-// SimpleCache is also used outside the main network thread (for example, in
-// the browser process or on ThreadPool SequencedTaskRunners). We only use
-// net::GetTaskRunner() when:
-// 1. A SingleThreadTaskRunner is bound to the current thread (otherwise
-//    net::GetTaskRunner()'s fallback to
-//    SingleThreadTaskRunner::GetCurrentDefault() would CHECK-fail on a
-//    ThreadPool SequencedTaskRunner when no scheduler task runner is
-//    installed), and
-// 2. The returned task runner actually runs on the current sequence (so
-//    clients on non-network threads never post callbacks onto the network
-//    thread).
 scoped_refptr<base::SequencedTaskRunner> GetTaskRunnerForEntry(
     net::RequestPriority priority) {
   if (base::FeatureList::IsEnabled(
           net::features::kNetTaskSchedulerSimpleDiskCache) &&
-      base::SingleThreadTaskRunner::HasCurrentDefault()) {
-    auto task_runner = net::GetTaskRunner(priority);
-    if (task_runner->RunsTasksInCurrentSequence()) {
-      return task_runner;
-    }
+      net::IsOnNetTaskSchedulerThread()) {
+    return net::GetTaskRunner(priority);
   }
   return base::SequencedTaskRunner::GetCurrentDefault();
 }
