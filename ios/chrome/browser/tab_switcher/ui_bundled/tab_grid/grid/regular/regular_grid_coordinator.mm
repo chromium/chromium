@@ -180,9 +180,6 @@ constexpr CGFloat kFacePileAvatarSize = 16;
         kTabGridRegularTabsEmptyStateIdentifier;
     gridViewController.theme = GridTheme::kDynamic;
     gridViewController.suggestedActionsDelegate = _mediator;
-
-    self.gridContainerViewController.containedViewController =
-        gridViewController;
   }
 
   if (IsPinnedTabsEnabled()) {

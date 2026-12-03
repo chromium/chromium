@@ -12,6 +12,9 @@
 }
 
 - (void)setContainedViewController:(UIViewController*)viewController {
+  if (_containedViewController == viewController) {
+    return;
+  }
   if (_containedViewController) {
     if (_containedViewControllerConstraints) {
       [self deactivateConstraints];
