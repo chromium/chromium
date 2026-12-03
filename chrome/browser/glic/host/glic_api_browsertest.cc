@@ -237,12 +237,6 @@ class TestExperimentalTriggeringUpdatesHandler
 };
 
 namespace {
-using ::base::Bucket;
-using ::base::BucketsAre;
-using ::testing::IsEmpty;
-using ::testing::Pair;
-using ::testing::UnorderedElementsAre;
-
 std::string GlicTabId(tabs::TabHandle tab_handle) {
   return base::NumberToString(tab_handle.raw_value());
 }
@@ -3121,7 +3115,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testLoadWhileWindowClosed) {
 
   ExecuteJsTest();
 
-  ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kReady));
+  ASSERT_OK(WaitForGlicClient());
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testInitializeFailsWindowClosed) {
@@ -3132,26 +3126,6 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testInitializeFailsWindowClosed) {
   ASSERT_OK(WaitForGlicClose());
 
   ExecuteJsTest();
-}
-
-// TODO(https://crbug.com/503936424): Flaky.
-IN_PROC_BROWSER_TEST_P(GlicApiTest, DISABLED_testInitializeFailsWindowOpen) {
-  ToggleGlicForActiveTab();
-  ASSERT_OK(WaitForGlicOpen());
-
-  ExecuteJsTest(
-      {.params = base::Value(base::DictValue().Set("failWith", "error"))});
-  ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kError));
-
-  GetOnlyGlicInstance()->CloseAllEmbedders({});
-  ASSERT_OK(WaitForGlicClose());
-
-  ToggleGlicForActiveTab();
-  ASSERT_OK(WaitForGlicOpen());
-
-  ExecuteJsTest(
-      {.params = base::Value(base::DictValue().Set("failWith", "none"))});
-  ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kReady));
 }
 
 // TODO(crbug.com/409042450): This is a flaky on MSAN.
@@ -3290,76 +3264,6 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testNoClientCreated) {
 IN_PROC_BROWSER_TEST_P(GlicApiTestWithFastTimeout, MAYBE_testNoBootstrap) {
   ASSERT_OK(OpenGlicForActiveTab());
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError));
-}
-
-IN_PROC_BROWSER_TEST_P(GlicApiTestWithFastTimeout,
-                       DISABLED_testInitializeTimesOut) {
-#if defined(SLOW_BINARY) || !BUILDFLAG(IS_LINUX)
-  GTEST_SKIP() << "skip timeout test is flaky on most bots";
-#else
-  glic::GlicHistogramTester histogram_tester;
-  ASSERT_OK(OpenGlicForActiveTab());
-  ExecuteJsTest({
-      .params = base::Value(base::DictValue().Set("failWith", "timeout")),
-  });
-  ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kError));
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return histogram_tester.GetBucketCount(
-               "Glic.Host.WebClientLifecycleEvent",
-               GlicWebClientLifecycleEvent::kDisconnectedBeforeInitialization) >
-           0;
-  }));
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return histogram_tester.GetBucketCount("Glic.PanelWebUiState.Error",
-                                           5 /*TIMEOUT_WARMED*/) > 0;
-  }));
-  histogram_tester.ExpectTotalCount("Glic.PanelWebUiState.Error", 1);
-#endif
-}
-
-// TODO(crbug.com/410881522): Re-enable this test
-IN_PROC_BROWSER_TEST_P(GlicApiTestWithFastTimeout,
-                       DISABLED_testNavigateToBadPage) {
-#if defined(SLOW_BINARY)
-  GTEST_SKIP() << "skip timeout test for slow binary";
-#else
-  // Client loads, and navigates to a new URL. We try to load the client again,
-  // but it fails.
-  ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
-  PreventDeletionOnClose(instance);
-  WebUIStateListener listener(&instance->host());
-  listener.WaitForWebUiState(mojom::WebUiState::kReady);
-
-  ExecuteJsTest({.params = base::Value(
-                     base::DictValue().Set("step", "trigger_navigation"))});
-  listener.WaitForWebUiState(mojom::WebUiState::kBeginLoad);
-  listener.WaitForWebUiState(mojom::WebUiState::kError);
-
-  // Close Glic.
-  ASSERT_OK(CloseGlicForTabAndWait(GetTabListInterface()->GetActiveTab()));
-
-  // Open Glic again. This time the client should load, falling back to the
-  // original URL.
-  ASSERT_OK_AND_ASSIGN(auto* reopened_instance, OpenGlicForActiveTab());
-  ASSERT_EQ(reopened_instance, instance);
-  listener.WaitForWebUiState(mojom::WebUiState::kReady);
-  ExecuteJsTest({.params = base::Value(
-                     base::DictValue().Set("step", "verify_fallback"))});
-#endif
-}
-
-// TODO(crbug.com/508719420): Flaky time out.
-IN_PROC_BROWSER_TEST_P(GlicApiTestWithFastTimeout,
-                       DISABLED_testNavigateToAboutBlank) {
-#if defined(SLOW_BINARY)
-  GTEST_SKIP() << "skip timeout test for slow binary";
-#else
-  ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
-  WebUIStateListener listener(&instance->host());
-  listener.WaitForWebUiState(mojom::WebUiState::kReady);
-  ExecuteJsTest();
-  listener.WaitForWebUiState(mojom::WebUiState::kError);
-#endif
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testPanelWillOpenBeforeClientReady) {
@@ -3663,14 +3567,11 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestUserStatusCheckTest,
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testInitializeFails) {
-  service()->enabling().SetCompletedFre(prefs::FreStatus::kNotStarted);
   ASSERT_OK(OpenGlicForActiveTab());
   ExecuteJsTest({
       .params = base::Value(base::DictValue().Set("failWith", "error")),
   });
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError));
-  CloseAllEmbeddersAndPreventDeletion();
-  ASSERT_OK(WaitForGlicClose());
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testCloseAndOpenWhileOpening) {
@@ -4646,11 +4547,11 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWithWebContentsWarming,
         .GetWebContentsWarmingPoolForTesting()
         .GetWarmedContainerForTesting();
   }));
-  // Opening the glic window will trigger the bootstrap, which should transition
-  // the WebUI state to kReady.
+  // Opening the glic window will trigger the bootstrap, allowing the web client
+  // to connect.
   ASSERT_OK(OpenGlicForActiveTab());
   ExecuteJsTest();
-  ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kReady));
+  ASSERT_OK(WaitForGlicClient());
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testGetPageMetadata) {

@@ -290,34 +290,6 @@ class ApiTests extends ApiTestFixtureBase {
     assertEquals(url.searchParams.get('foobar'), '1');
   }
 
-  async testNavigateToBadPage() {
-    const params = this.testParams as {step: string};
-    const url = new URL(window.location.href);
-
-    if (params.step === 'trigger_navigation') {
-      // A regular web page with no client.
-      url.pathname = '/test_data/page.html';
-      (async () => {
-        await sleep(100);
-        location.href = url.toString();
-      })();
-      return;
-    }
-
-    if (params.step === 'verify_fallback') {
-      assertEquals(url.pathname, '/glic/browser_tests/test.html');
-    }
-  }
-
-  async testNavigateToAboutBlank() {
-    // Navigation to about:blank will destroy this test client, so the code
-    // below will first allow this test function to return, and then navigate.
-    (async () => {
-      await sleep(100);
-      location.href = 'about:blank';
-    })();
-  }
-
   async testPanelWillOpenBeforeClientReady() {
     const openData = await observeSequence(this.client.panelOpenData).next();
     assertEquals('test_conversation_id', openData.conversationId);
@@ -3826,10 +3798,6 @@ class ApiTestFailsToInitialize extends ApiTestFixtureBase {
     this.deferredSetUpClient();
   }
 
-  async testInitializeFailsWindowOpen() {
-    this.deferredSetUpClient();
-  }
-
   async testReload() {
     // First run.
     if (this.getTestParams().failWith === 'reloadAfterInitialize') {
@@ -3870,10 +3838,6 @@ class ApiTestFailsToInitialize extends ApiTestFixtureBase {
   // Skips the bootstrap as well. The test name "testNoBootstrap" is handled
   // specially.
   async testNoBootstrap() {}
-
-  async testInitializeTimesOut() {
-    await super.setUpClient();
-  }
 
   async testInitializeFails() {
     await super.setUpClient();
