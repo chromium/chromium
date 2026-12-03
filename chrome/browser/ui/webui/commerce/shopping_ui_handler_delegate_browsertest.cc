@@ -55,8 +55,6 @@ class ShoppingUiHandlerDelegateBrowserTest : public InProcessBrowserTest {
     ui_test_utils::NavigateToURLWithDisposition(
         browser(), url, ui::mojom::WindowOpenDisposition::kCurrentTab,
         ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
-    base::PlatformThread::Sleep(base::Seconds(2));
-    base::RunLoop().RunUntilIdle();
   }
 
   void OpenURLInNewTab(const GURL& url) {
@@ -64,8 +62,6 @@ class ShoppingUiHandlerDelegateBrowserTest : public InProcessBrowserTest {
         browser(), url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
         ui_test_utils::BROWSER_TEST_WAIT_FOR_TAB |
             ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
-    base::PlatformThread::Sleep(base::Seconds(2));
-    base::RunLoop().RunUntilIdle();
   }
 
   raw_ptr<Profile, DanglingUntriaged> profile_;

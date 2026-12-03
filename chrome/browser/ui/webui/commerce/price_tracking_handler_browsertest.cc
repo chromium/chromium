@@ -96,7 +96,10 @@ class PriceTrackingHandlerBrowserTest : public InProcessBrowserTest {
         web_ui_.get(), shopping_service_.get(), &tracker_,
         bookmark_model_.get());
 
-    NavigateToURL(GURL(kTestUrl));
+    ui_test_utils::NavigateToURLWithDisposition(
+        browser(), GURL(kTestUrl),
+        ui::mojom::WindowOpenDisposition::kCurrentTab,
+        ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
   }
 
   void TearDownOnMainThread() override {
@@ -107,14 +110,6 @@ class PriceTrackingHandlerBrowserTest : public InProcessBrowserTest {
  protected:
   content::WebContents* web_contents() {
     return chrome_test_utils::GetActiveWebContents(this);
-  }
-
-  void NavigateToURL(const GURL& url) {
-    ui_test_utils::NavigateToURLWithDisposition(
-        browser(), url, ui::mojom::WindowOpenDisposition::kCurrentTab,
-        ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
-    base::PlatformThread::Sleep(base::Seconds(2));
-    base::RunLoop().RunUntilIdle();
   }
 
   std::unique_ptr<bookmarks::BookmarkModel> bookmark_model_;
@@ -185,8 +180,6 @@ IN_PROC_BROWSER_TEST_F(PriceTrackingHandlerBrowserTest,
 IN_PROC_BROWSER_TEST_F(
     PriceTrackingHandlerBrowserTest,
     TestGetParentBookmarkFolderNameForCurrentUrl_NoBookmark) {
-  NavigateToURL(GURL(kTestUrl));
-
   base::RunLoop run_loop;
   handler_->GetParentBookmarkFolderNameForCurrentUrl(
       base::BindOnce([](const std::u16string& name) {
@@ -198,8 +191,6 @@ IN_PROC_BROWSER_TEST_F(
 
 IN_PROC_BROWSER_TEST_F(PriceTrackingHandlerBrowserTest,
                        TestShowBookmarkEditorForCurrentUrl_WithBookmark) {
-  NavigateToURL(GURL(kTestUrl));
-
   const bookmarks::BookmarkNode* other_node = bookmark_model_->other_node();
   bookmark_model_->AddNewURL(other_node, other_node->children().size(), u"test",
                              GURL(kTestUrl));
@@ -214,8 +205,6 @@ IN_PROC_BROWSER_TEST_F(PriceTrackingHandlerBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(PriceTrackingHandlerBrowserTest,
                        TestShowBookmarkEditorForCurrentUrl_WithoutBookmark) {
-  NavigateToURL(GURL(kTestUrl));
-
   views::AnyWidgetObserver observer(views::test::AnyWidgetTestPasskey{});
   observer.set_shown_callback(
       base::BindLambdaForTesting([&](views::Widget* widget) {
