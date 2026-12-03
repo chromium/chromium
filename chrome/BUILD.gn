@@ -391,7 +391,13 @@ if (!is_android && !is_mac) {
     # Note: Do not add ":packed_resources" to deps/public_deps here, as that
     # forces all C++ compilations in chrome_initial to wait for resources.pak.
     # Instead, group("chrome") exposes it via public_deps for installers.
-    data_deps += [ ":packed_resources" ]
+    # Keep //tools/v8_context_snapshot here rather than on //chrome/renderer or
+    # //chrome/child so linking chrome_dll (Windows) and chrome_framework (Mac)
+    # can run in parallel with v8_context_snapshot_generator.
+    data_deps += [
+      ":packed_resources",
+      "//tools/v8_context_snapshot",
+    ]
 
     # ChromeOS by design is safe to have rpath=$ORIGIN. This simplifies shared
     # library usage.

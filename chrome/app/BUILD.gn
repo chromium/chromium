@@ -215,6 +215,8 @@ static_library("test_support") {
   ]
   public_deps = [ "//ui/lottie" ]
 
+  data_deps = [ "//tools/v8_context_snapshot" ]
+
   if (is_mac || is_win || is_linux || is_chromeos) {
     deps += [ "//components/webapps/isolated_web_apps:scheme" ]
   }
@@ -247,7 +249,7 @@ static_library("test_support") {
       "//components/version_info",
     ]
 
-    data_deps = [ "//chrome:chrome_framework" ]
+    data_deps += [ "//chrome:chrome_framework" ]
   }
 
   if (is_win) {

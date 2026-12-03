@@ -247,8 +247,6 @@ static_library("renderer") {
     deps += [ "//components/webapps/isolated_web_apps:scheme" ]
   }
 
-  data_deps = [ "//tools/v8_context_snapshot" ]
-
   if (enable_bound_session_credentials) {
     sources += [
       "bound_session_credentials/bound_session_request_throttled_handler_renderer_impl.cc",

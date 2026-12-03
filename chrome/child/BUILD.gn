@@ -8,7 +8,6 @@ static_library("child") {
   sources = []
 
   deps = []
-  data_deps = []
 
   if (is_win) {
     sources += [
@@ -20,7 +19,6 @@ static_library("child") {
       "//gin",
       "//v8",
     ]
-    data_deps += [ "//tools/v8_context_snapshot" ]
   }
 
   if (enable_pdf) {
