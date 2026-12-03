@@ -15,6 +15,7 @@
 #import "ios/chrome/browser/assistant/coordinator/assistant_container_commands.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
+#import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator.h"
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_block_data_types.h"
@@ -95,6 +96,7 @@ class GeminiContainerCoordinatorTest : public PlatformTest {
     BrowserList* browser_list =
         BrowserListFactory::GetForProfile(personal_profile_);
     browser_list->AddBrowser(browser_.get());
+    FullscreenBrowserAgent::CreateForBrowser(browser_.get());
     GeminiBrowserAgent::CreateForBrowser(
         browser_.get(),
         IdentityManagerFactory::GetForProfile(personal_profile_.get()),

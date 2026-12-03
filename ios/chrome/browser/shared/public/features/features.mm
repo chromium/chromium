@@ -787,7 +787,7 @@ bool IsComposeboxPlusButtonLargeCarousel() {
   return base::FeatureList::IsEnabled(kComposeboxPlusButtonLargeCarousel);
 }
 
-BASE_FEATURE(kChromeNextIa, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kChromeNextIa, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsChromeNextIaEnabled() {
   return base::FeatureList::IsEnabled(kChromeNextIa);
@@ -831,7 +831,7 @@ void ResetEnableNewStartupFlowEnabledForTesting() {
   startup_flow_status = NewStartupFlowStatus::kUnspecified;
 }
 
-BASE_FEATURE(kUseSceneViewController, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kUseSceneViewController, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsUseSceneViewControllerEnabled() {
   if (IsChromeNextIaEnabled() || IsAssistantSidePanelEnabled()) {
@@ -909,7 +909,7 @@ bool IsIncludeSystemLogInFeedbackEnabled() {
   return base::FeatureList::IsEnabled(kIncludeSystemLogInFeedback);
 }
 
-BASE_FEATURE(kFullscreenRefactoring, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kFullscreenRefactoring, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsFullscreenRefactoringEnabled() {
   return IsChromeNextIaEnabled() ||
@@ -1092,7 +1092,7 @@ bool IsGlassToolbarEnabled() {
   return false;
 }
 
-BASE_FEATURE(kNextOldDesign, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kNextOldDesign, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsNextOldDesignEnabled() {
   if (!IsChromeNextIaEnabled()) {
@@ -1130,7 +1130,7 @@ bool IsAimCobrowseWebSelectionSearchEnabled() {
          base::FeatureList::IsEnabled(kAimCobrowseWebSelectionSearch);
 }
 
-BASE_FEATURE(kAppBarAssistantCustomization, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kAppBarAssistantCustomization, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsAppBarAssistantCustomizationEnabled() {
   return base::FeatureList::IsEnabled(kAppBarAssistantCustomization);
@@ -1142,7 +1142,7 @@ bool IsGreyImageCIFilterEnabled() {
   return base::FeatureList::IsEnabled(kGreyImageCIFilter);
 }
 
-BASE_FEATURE(kLightAppBar, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kLightAppBar, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsLightAppBarEnabled() {
   return base::FeatureList::IsEnabled(kLightAppBar);
@@ -1160,7 +1160,7 @@ bool IsVoiceSearchEvolutionPhase1Enabled() {
   return base::FeatureList::IsEnabled(kVoiceSearchEvolutionPhase1);
 }
 
-BASE_FEATURE(kFiveButtonAppBarLayout, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kFiveButtonAppBarLayout, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsFiveButtonAppBarLayoutEnabled() {
   if (!IsNextOldDesignEnabled()) {

@@ -28,6 +28,7 @@
 #import "ios/chrome/browser/contextual_panel/sample/model/sample_panel_item_configuration.h"
 #import "ios/chrome/browser/contextual_panel/utils/contextual_panel_metrics.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
+#import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/test/test_fullscreen_controller.h"
 #import "ios/chrome/browser/infobars/model/infobar_badge_tab_helper.h"
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
@@ -197,8 +198,9 @@ class LocationBarBadgeMediatorTest : public PlatformTest {
         std::move(web_state),
         WebStateList::InsertionParams::Automatic().Activate());
 
-    // Seed a fake FullscreenController to satisfy the GeminiBrowserAgent's
-    // dependency without crashing.
+    // Seed fullscreen agents to satisfy the GeminiBrowserAgent's dependency
+    // without crashing.
+    FullscreenBrowserAgent::CreateForBrowser(browser_.get());
     TestFullscreenController::CreateForBrowser(browser_.get());
     GeminiBrowserAgent::CreateForBrowser(
         browser_.get(), IdentityManagerFactory::GetForProfile(profile_.get()),
@@ -213,6 +215,7 @@ class LocationBarBadgeMediatorTest : public PlatformTest {
                  prefService:profile_->GetPrefs()
                geminiService:GeminiServiceFactory::GetForProfile(profile_)
           geminiBrowserAgent:GeminiBrowserAgent::FromBrowser(browser_.get())];
+    mediator_.active = YES;
     SignInAndSetCapability(true);
 
     mock_consumer_ = OCMProtocolMock(@protocol(LocationBarBadgeConsumer));

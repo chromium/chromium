@@ -13,6 +13,7 @@
 #import "components/bookmarks/common/bookmark_pref_names.h"
 #import "components/commerce/core/proto/price_tracking.pb.h"
 #import "components/unified_consent/pref_names.h"
+#import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
 #import "ios/chrome/browser/authentication/test/signin_earl_grey.h"
 #import "ios/chrome/browser/authentication/test/signin_earl_grey_ui_test_util.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_constants.h"
@@ -108,6 +109,15 @@ NSString* const kEscapeKey = @"escape";
 // Identifier for cell at given `index` in the tab grid.
 NSString* IdentifierForCellAtIndex(unsigned int index) {
   return [NSString stringWithFormat:@"%@%u", kGridCellIdentifierPrefix, index];
+}
+
+// Taps the back button in the window with `window_number`. The back button is
+// in the toolbar in Regular x Regular windows and in the App Bar otherwise
+// (e.g. in a split-screen window), so tap whichever one exists.
+bool TapBackButtonInWindow(int window_number) {
+  const CGVector center = CGVectorMake(0.5, 0.5);
+  return TapAtOffsetOf(kToolbarBackButtonIdentifier, window_number, center) ||
+         TapAtOffsetOf(kAppBarBackButtonIdentifier, window_number, center);
 }
 
 id<GREYMatcher> DeselectAllButton() {
@@ -1007,9 +1017,8 @@ TAG_SMOKE_TEST(TabGridTestCase, testCloseAll);
   // `grey_tap()` is not used because EarlGrey orders windows of different
   // scenes arbitrarily when checking visibility, so the first window, which
   // overlaps the new one, can randomly be considered as obscuring it.
-  GREYAssertTrue(
-      TapAtOffsetOf(kToolbarBackButtonIdentifier, 1, CGVectorMake(0.5, 0.5)),
-      @"Failed to tap the back button in window 1.");
+  GREYAssertTrue(TapBackButtonInWindow(1),
+                 @"Failed to tap the back button in window 1.");
   [ChromeEarlGrey waitForWebStateContainingText:kResponse1
                              inWindowWithNumber:1];
 
@@ -1061,9 +1070,8 @@ TAG_SMOKE_TEST(TabGridTestCase, testCloseAll);
   // `grey_tap()` is not used because EarlGrey orders windows of different
   // scenes arbitrarily when checking visibility, so the first window, which
   // overlaps the new one, can randomly be considered as obscuring it.
-  GREYAssertTrue(
-      TapAtOffsetOf(kToolbarBackButtonIdentifier, 1, CGVectorMake(0.5, 0.5)),
-      @"Failed to tap the back button in window 1.");
+  GREYAssertTrue(TapBackButtonInWindow(1),
+                 @"Failed to tap the back button in window 1.");
   [ChromeEarlGrey waitForWebStateContainingText:kResponse1
                              inWindowWithNumber:1];
 

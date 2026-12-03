@@ -106,8 +106,12 @@ TEST_F(SceneMediatorTest, TestTriggerNewIAPromo) {
   feature_engagement::test::ScopedIphFeatureList feature_list;
   feature_list.InitAndEnableFeatures(
       {feature_engagement::kIPHiOSNewIAPromoFeature});
+  // Enable `kChromeNextIa` and disable `kFiveButtonAppBarLayout` because
+  // `SceneMediator` suppresses the new IA promo when the 5-button layout is
+  // enabled.
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kChromeNextIa}, {});
+  scoped_feature_list.InitWithFeatures({kChromeNextIa},
+                                       {kFiveButtonAppBarLayout});
 
   mediator_.appBarPositionAtLaunch = AppBarPosition::kBottom;
 
@@ -147,8 +151,12 @@ TEST_F(SceneMediatorTest, TestTriggerNewIAPromo_PositionNone) {
   feature_engagement::test::ScopedIphFeatureList feature_list;
   feature_list.InitAndEnableFeatures(
       {feature_engagement::kIPHiOSNewIAPromoFeature});
+  // Enable `kChromeNextIa` and disable `kFiveButtonAppBarLayout` because
+  // `SceneMediator` suppresses the new IA promo when the 5-button layout is
+  // enabled.
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kChromeNextIa}, {});
+  scoped_feature_list.InitWithFeatures({kChromeNextIa},
+                                       {kFiveButtonAppBarLayout});
 
   // Create a mock tracker.
   auto mock_tracker = std::make_unique<feature_engagement::test::MockTracker>();

@@ -1077,6 +1077,9 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration);
 // Returns whether Next Old Design is enabled.
 - (BOOL)isNextOldDesignEnabled;
 
+// Returns whether the 5-button App Bar layout is enabled.
+- (BOOL)isFiveButtonAppBarLayoutEnabled;
+
 // Returns whether overflow menu refactoring on the NTP is enabled.
 - (BOOL)isOverflowMenuNTPRefactorEnabled;
 

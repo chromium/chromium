@@ -740,10 +740,28 @@ TEST_F(BrowserViewControllerTest, ActivityReporting) {
   [mockInstance stopMocking];
 }
 
+// Sets `kChromeNextIa` and `kUseSceneViewController` disabled before
+// `BrowserViewControllerTest::SetUp()` initializes the toolbar and BVC.
+class DisabledSceneViewControllerFeatureState {
+ protected:
+  DisabledSceneViewControllerFeatureState() {
+    feature_list_.InitWithFeatures({},
+                                   {kChromeNextIa, kUseSceneViewController});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+class BrowserViewControllerWithoutSceneViewControllerTest
+    : private DisabledSceneViewControllerFeatureState,
+      public BrowserViewControllerTest {};
+
 // Tests that `BrowserViewController` updates the NTP's additional top safe area
 // inset for corner adaptation (e.g. iPad window controls) when the window is in
 // windowed mode, even when `SceneLayoutState.windowedMode` is false.
-TEST_F(BrowserViewControllerTest, UpdateNTPSafeAreaInsetsInWindowedMode) {
+TEST_F(BrowserViewControllerWithoutSceneViewControllerTest,
+       UpdateNTPSafeAreaInsetsInWindowedMode) {
   if (!@available(iOS 26, *)) {
     GTEST_SKIP() << "Requires iOS 26.";
   }

@@ -451,6 +451,7 @@ TEST_F(MainToolbarCoordinatorTest, TestLayoutStateToolbarPositionObservation) {
   if (!IsBottomOmniboxAvailable()) {
     return;
   }
+  feature_list_.InitAndDisableFeature(kChromeNextIa);
   VerifyOmniboxPositionObservation();
 }
 
@@ -473,6 +474,7 @@ TEST_F(MainToolbarCoordinatorTest,
   if (!IsBottomOmniboxAvailable()) {
     return;
   }
+  feature_list_.InitAndDisableFeature(kChromeNextIa);
   Browser* targetBrowser = browser();
   coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:targetBrowser];
   [coordinator_ start];

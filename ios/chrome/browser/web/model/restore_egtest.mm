@@ -27,8 +27,6 @@
 using chrome_test_util::BackButton;
 using chrome_test_util::ForwardButton;
 using chrome_test_util::NTPCollectionView;
-using chrome_test_util::ShowTabsButton;
-using chrome_test_util::ToolsMenuButton;
 
 namespace {
 
@@ -121,6 +119,12 @@ std::unique_ptr<net::test_server::HttpResponse> CountResponse(
 // reloaded and back-forward history is preserved.  If `checkServerData` is YES,
 // also check that the proper content is restored.
 - (void)verifyRestoredTestPages:(BOOL)checkServerData;
+
+// Dismisses the back/forward navigation history menu and waits for it to
+// disappear. The menu is dismissed programmatically because, with the 5-button
+// App Bar, it can cover the toolbar and App Bar buttons that would otherwise be
+// tapped to dismiss it.
+- (void)dismissNavigationHistoryMenu;
 
 @end
 
@@ -255,6 +259,14 @@ TAG_SMOKE_TEST(RestoreWithCacheTestCase, testRestoreOneWebstateOnlyAfterCrash);
   [ChromeEarlGrey waitForWebStateContainingText:kPageTwoContent];
 }
 
+- (void)dismissNavigationHistoryMenu {
+  id<GREYMatcher> contextMenu =
+      grey_kindOfClassName(@"_UIContextMenuContainerView");
+  GREYAssertTrue([ChromeEarlGreyUI dismissContextMenuIfPresent],
+                 @"Failed to dismiss the navigation history menu.");
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:contextMenu];
+}
+
 - (void)verifyRestoredTestPages:(BOOL)checkServerData {
   const GURL pageOne = self.testServer->GetURL(kPageOnePath);
   const GURL pageTwo = self.secondTestServer->GetURL(kPageTwoPath);
@@ -275,8 +287,7 @@ TAG_SMOKE_TEST(RestoreWithCacheTestCase, testRestoreOneWebstateOnlyAfterCrash);
                                           grey_sufficientlyVisible(), nil)]
       assertWithMatcher:grey_notNil()];
 
-  [[EarlGrey selectElementWithMatcher:ShowTabsButton()]
-      performAction:grey_tap()];
+  [self dismissNavigationHistoryMenu];
 
   // Go back to error page.
   [[EarlGrey selectElementWithMatcher:BackButton()] performAction:grey_tap()];
@@ -309,8 +320,7 @@ TAG_SMOKE_TEST(RestoreWithCacheTestCase, testRestoreOneWebstateOnlyAfterCrash);
                                             grey_sufficientlyVisible(), nil)]
         assertWithMatcher:grey_notNil()];
 
-    [[EarlGrey selectElementWithMatcher:ToolsMenuButton()]
-        performAction:grey_tap()];
+    [self dismissNavigationHistoryMenu];
   }
   [self triggerRestore];
   [ChromeEarlGrey waitForWebStateVisibleURL:pageOne];
@@ -324,8 +334,7 @@ TAG_SMOKE_TEST(RestoreWithCacheTestCase, testRestoreOneWebstateOnlyAfterCrash);
                                             grey_sufficientlyVisible(), nil)]
         assertWithMatcher:grey_notNil()];
 
-    [[EarlGrey selectElementWithMatcher:ToolsMenuButton()]
-        performAction:grey_tap()];
+    [self dismissNavigationHistoryMenu];
   }
   // TODO(crbug.com/530841942): On iOS 27 beta 2 and 3 frequently failed without
   // loadURL waits.  Beta 4 seems to fixed most, but introduced this one.  This
