@@ -10,6 +10,10 @@ namespace web {
 class BrowserState;
 }
 
+// Appends `inm=vs` to `url` if it is a Google Search URL, replacing any
+// existing `inm` query parameter. Returns non-Google URLs unchanged.
+GURL AppendVoiceSearchQueryParam(const GURL& url);
+
 // Adds the voice search flags to `url` if it's a Google search URL.  This
 // function is a web::BrowserURLRewriter::URLRewriter, and is intended to be
 // used as a transient URLRewriter when performing a Google Search using Voice

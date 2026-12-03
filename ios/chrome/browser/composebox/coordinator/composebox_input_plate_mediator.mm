@@ -113,6 +113,7 @@
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_util.h"
 #import "ios/chrome/browser/voice/model/voice_search_navigations_tab_helper.h"
+#import "ios/chrome/browser/voice/model/voice_search_url_rewriter.h"
 #import "ios/chrome/common/NSString+Chromium.h"
 #import "ios/chrome/common/ui/favicon/favicon_attributes.h"
 #import "ios/chrome/common/ui/util/image_util.h"
@@ -2222,6 +2223,9 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
 - (void)didCreateSearchURL:(GURL)URL fromVoiceSearch:(BOOL)fromVoiceSearch {
   DCHECK_CALLED_ON_VALID_SEQUENCE(_sequenceChecker);
   [self recordNavigationInitiated];
+  if (fromVoiceSearch) {
+    URL = AppendVoiceSearchQueryParam(URL);
+  }
 
   // If the active tab is attached to the composebox, an AIM query should
   // invoke the Assistant directly using the query URL instead of routing

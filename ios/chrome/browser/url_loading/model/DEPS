@@ -10,6 +10,7 @@ include_rules = [
   "+ios/chrome/browser/sessions/model",
   "+ios/chrome/browser/snapshots/model",
   "+ios/chrome/browser/tab_insertion/model",
+  "+ios/chrome/browser/voice/model",
   "+ios/chrome/browser/web/model",
   # keep-sorted end
 ]

@@ -64,8 +64,9 @@ class UrlLoadingBrowserAgent : public BrowserUserData<UrlLoadingBrowserAgent> {
   // Applies load strategy then calls `Dispatch`.
   void Load(const UrlLoadParams& params);
 
-  // Loads URL representing the `query`.
-  void LoadURLForQuery(NSString* query);
+  // Loads URL representing the `query`. When `is_voice_search` is true, tags
+  // Google Search default search engine URLs with `inm=vs`.
+  void LoadURLForQuery(NSString* query, bool is_voice_search = false);
 
   // Loads a url based on `params` in `target_web_state`.
   //

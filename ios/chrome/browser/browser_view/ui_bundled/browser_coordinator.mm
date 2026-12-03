@@ -2938,7 +2938,7 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
     VoiceSearchNavigationTabHelper::FromWebState(activeWebState)
         ->WillLoadVoiceSearchResult();
   }
-  _urlLoadingBrowserAgent->LoadURLForQuery(query);
+  _urlLoadingBrowserAgent->LoadURLForQuery(query, /*is_voice_search=*/true);
 }
 
 - (void)voiceSearchCoordinator:(ChromeCoordinator*)coordinator

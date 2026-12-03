@@ -12,8 +12,13 @@
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/gtest_util.h"
+#import "components/search_engines/template_url.h"
+#import "components/search_engines/template_url_data.h"
+#import "components/search_engines/template_url_service.h"
+#import "components/search_engines/template_url_service_test_util.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper_delegate.h"
+#import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
@@ -36,6 +41,7 @@
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "net/base/url_util.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "third_party/ocmock/gtest_support.h"
@@ -72,7 +78,11 @@ class TestInterceptor : public URLInterceptor {
 class URLLoadingBrowserAgentTest : public BlockCleanupTest {
  public:
   URLLoadingBrowserAgentTest() {
-    profile_ = TestProfileIOS::Builder().Build();
+    TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(
+        ios::TemplateURLServiceFactory::GetInstance(),
+        ios::TemplateURLServiceFactory::GetDefaultFactory());
+    profile_ = std::move(builder).Build();
     browser_ = std::make_unique<TestBrowser>(profile_.get());
     otr_profile_ = profile_->GetOffTheRecordProfile();
     url_loading_delegate_ = [[FakeURLLoadingDelegate alloc] init];
@@ -769,6 +779,62 @@ TEST_F(URLLoadingBrowserAgentTest, TestLoadJavaScriptURLBlocksOnMismatch) {
 TEST_F(URLLoadingBrowserAgentTest, TestLoadJavaScriptURLWithNoActiveWebState) {
   JavaScriptURLTarget target = loader_->CaptureJavaScriptURLTarget();
   loader_->LoadJavaScriptURL(GURL("javascript:void(0)"), target);
+}
+
+// Tests that `LoadURLForQuery()` with `is_voice_search=true` appends `inm=vs`
+// (and not `vse=1`) for Google DSE queries, preserves URL-like transcript
+// navigation, and leaves default `LoadURLForQuery()` calls untouched.
+TEST_F(URLLoadingBrowserAgentTest, TestLoadURLForVoiceSearchQuery) {
+  std::unique_ptr<web::FakeWebState> web_state = CreateFakeWebState();
+  web::FakeNavigationManager* navigation_manager =
+      static_cast<web::FakeNavigationManager*>(
+          web_state->GetNavigationManager());
+  browser_->GetWebStateList()->InsertWebState(
+      std::move(web_state),
+      WebStateList::InsertionParams::AtIndex(0).Activate());
+
+  TemplateURLService* template_url_service =
+      ios::TemplateURLServiceFactory::GetForProfile(profile_.get());
+  template_url_service->Load();
+  TemplateURLServiceLoadWaiter waiter;
+  waiter.WaitForLoadComplete(*template_url_service);
+
+  TemplateURLData google_data;
+  google_data.SetURL("https://www.google.com/search?q={searchTerms}");
+  google_data.safe_for_autoreplace = true;
+  google_data.prepopulate_id = 1;
+  TemplateURL* google_url =
+      template_url_service->Add(std::make_unique<TemplateURL>(google_data));
+  template_url_service->SetUserSelectedDefaultSearchProvider(google_url);
+
+  // 1. Voice Search query on Google DSE has `inm=vs` and no `vse=1`.
+  loader_->LoadURLForQuery(@"weather today", /*is_voice_search=*/true);
+  ASSERT_TRUE(navigation_manager->GetLastLoadURLWithParams().has_value());
+  GURL loaded_google_voice_url =
+      navigation_manager->GetLastLoadURLWithParams()->url;
+  std::string inm_value;
+  EXPECT_TRUE(
+      net::GetValueForKeyInQuery(loaded_google_voice_url, "inm", &inm_value));
+  EXPECT_EQ("vs", inm_value);
+  EXPECT_FALSE(
+      net::GetValueForKeyInQuery(loaded_google_voice_url, "vse", &inm_value));
+
+  // 2. Regular `LoadURLForQuery()` does not add `inm=vs`.
+  loader_->LoadURLForQuery(@"weather today");
+  ASSERT_TRUE(navigation_manager->GetLastLoadURLWithParams().has_value());
+  GURL loaded_google_regular_url =
+      navigation_manager->GetLastLoadURLWithParams()->url;
+  EXPECT_FALSE(
+      net::GetValueForKeyInQuery(loaded_google_regular_url, "inm", &inm_value));
+
+  // 3. URL-like transcript still navigates directly (without `inm=vs`).
+  loader_->LoadURLForQuery(@"https://example.com/page",
+                           /*is_voice_search=*/true);
+  ASSERT_TRUE(navigation_manager->GetLastLoadURLWithParams().has_value());
+  GURL loaded_direct_url = navigation_manager->GetLastLoadURLWithParams()->url;
+  EXPECT_EQ(GURL("https://example.com/page"), loaded_direct_url);
+  EXPECT_FALSE(
+      net::GetValueForKeyInQuery(loaded_direct_url, "inm", &inm_value));
 }
 
 }  // namespace

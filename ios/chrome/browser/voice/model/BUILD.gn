@@ -46,12 +46,8 @@ source_set("prefs") {
   ]
 }
 
-source_set("tts") {
+source_set("url_rewriter") {
   sources = [
-    "text_to_speech_listener.h",
-    "text_to_speech_listener.mm",
-    "text_to_speech_parser.h",
-    "text_to_speech_parser.mm",
     "voice_search_url_rewriter.h",
     "voice_search_url_rewriter.mm",
   ]
@@ -63,9 +59,24 @@ source_set("tts") {
     "//components/google/core/common",
     "//components/prefs",
     "//ios/chrome/browser/shared/model/profile",
+    "//net",
+    "//url",
+  ]
+}
+
+source_set("tts") {
+  sources = [
+    "text_to_speech_listener.h",
+    "text_to_speech_listener.mm",
+    "text_to_speech_parser.h",
+    "text_to_speech_parser.mm",
+  ]
+
+  deps = [
+    ":url_rewriter",
+    "//base",
     "//ios/web/public",
     "//ios/web/public/js_messaging",
-    "//net",
     "//url",
   ]
 }
@@ -78,11 +89,13 @@ source_set("unit_tests") {
     "text_to_speech_listener_unittest.mm",
     "text_to_speech_parser_unittest.mm",
     "voice_search_navigations_tab_helper_unittest.mm",
+    "voice_search_url_rewriter_unittest.mm",
   ]
 
   deps = [
     ":model",
     ":tts",
+    ":url_rewriter",
     "//base",
     "//base/test:test_support",
     "//ios/chrome/browser/shared/model/profile/test",
@@ -91,5 +104,6 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/ocmock",
+    "//url",
   ]
 }

@@ -97,6 +97,7 @@
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "net/base/apple/url_conversions.h"
+#import "net/base/url_util.h"
 #import "services/network/public/cpp/shared_url_loader_factory.h"
 #import "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #import "services/network/test/test_url_loader_factory.h"
@@ -2014,6 +2015,161 @@ TEST_F(ComposeboxInputPlateMediatorTest,
   EXPECT_TRUE(fake_loader.loadedURL.is_valid());
   EXPECT_TRUE(VoiceSearchNavigationTabHelper::FromWebState(web_state)
                   ->IsExpectingVoiceSearch());
+}
+
+// Tests that `sendVoiceSearchQuery:` appends `inm=vs` (and not `vse=1`) for
+// Google DSE regular search, leaves non-voice `sendText:` untagged, and omits
+// `inm` for non-Google DSEs.
+TEST_F(ComposeboxInputPlateMediatorTest,
+       SendVoiceSearchQueryTagsGoogleSearchWithInmVsOnly) {
+  VoiceSearchNavigationTabHelper::CreateForWebState(
+      web_state_list_->GetActiveWebState());
+  FakeComposeboxURLLoader* fake_loader = [[FakeComposeboxURLLoader alloc] init];
+  mediator_.URLLoader = fake_loader;
+
+  SetDSEGoogle(true);
+  [mediator_ sendVoiceSearchQuery:@"weather today"];
+
+  ASSERT_TRUE(fake_loader.loadedURL.is_valid());
+  std::string inm_value;
+  EXPECT_TRUE(
+      net::GetValueForKeyInQuery(fake_loader.loadedURL, "inm", &inm_value));
+  EXPECT_EQ("vs", inm_value);
+  EXPECT_FALSE(
+      net::GetValueForKeyInQuery(fake_loader.loadedURL, "vse", &inm_value));
+
+  [mediator_ sendText:@"weather today"];
+  ASSERT_TRUE(fake_loader.loadedURL.is_valid());
+  EXPECT_FALSE(
+      net::GetValueForKeyInQuery(fake_loader.loadedURL, "inm", &inm_value));
+
+  SetDSEGoogle(false);
+  [mediator_ sendVoiceSearchQuery:@"weather today"];
+
+  ASSERT_TRUE(fake_loader.loadedURL.is_valid());
+  EXPECT_EQ("search.yahoo.com", fake_loader.loadedURL.host());
+  EXPECT_FALSE(
+      net::GetValueForKeyInQuery(fake_loader.loadedURL, "inm", &inm_value));
+}
+
+// Tests that `sendVoiceSearchQuery:` in AIM mode appends `inm=vs` to the
+// generated Google Search URL.
+TEST_F(ComposeboxInputPlateMediatorTest,
+       SendVoiceSearchQueryInAimAppendsInmVs) {
+  VoiceSearchNavigationTabHelper::CreateForWebState(
+      web_state_list_->GetActiveWebState());
+  auto config_params = std::make_unique<
+      contextual_search::ContextualSearchContextController::ConfigParams>();
+  std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
+      real_session = service_->CreateSession(
+          std::move(config_params),
+          contextual_search::ContextualSearchSource::kUnknown, std::nullopt);
+  contextual_search::ContextualSearchContextController* real_controller =
+      real_session->GetController();
+
+  auto mock_session = std::make_unique<testing::NiceMock<
+      contextual_search::MockContextualSearchSessionHandle>>();
+  contextual_search::MockContextualSearchSessionHandle* raw_mock =
+      mock_session.get();
+  ON_CALL(*raw_mock, GetController())
+      .WillByDefault(testing::Return(real_controller));
+
+  SetAIMEligible(true);
+  SetDSEGoogle(true);
+  ComposeboxInputPlateMediator* test_mediator =
+      CreateMediator(std::move(mock_session), ComposeboxEntrypoint::kOther,
+                     ComposeboxMode::kAIM);
+  FakeComposeboxURLLoader* fake_loader = [[FakeComposeboxURLLoader alloc] init];
+  test_mediator.URLLoader = fake_loader;
+  base::ScopedClosureRunner disconnect_runner(base::BindOnce(^{
+    [test_mediator disconnect];
+  }));
+
+  EXPECT_CALL(*raw_mock, CreateSearchUrl(testing::_, testing::_))
+      .WillOnce([](std::unique_ptr<
+                       contextual_search::ContextualSearchContextController::
+                           CreateSearchUrlRequestInfo> info,
+                   base::OnceCallback<void(GURL)> callback) {
+        std::move(callback).Run(
+            GURL("https://www.google.com/search?q=voice+aim&udm=50"));
+      });
+
+  [test_mediator sendVoiceSearchQuery:@"voice aim"];
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return fake_loader.loadURLCallCount == 1u; }));
+
+  std::string inm_value;
+  EXPECT_TRUE(
+      net::GetValueForKeyInQuery(fake_loader.loadedURL, "inm", &inm_value));
+  EXPECT_EQ("vs", inm_value);
+  EXPECT_FALSE(
+      net::GetValueForKeyInQuery(fake_loader.loadedURL, "vse", &inm_value));
+}
+
+// Tests that `didCreateSearchURL:fromVoiceSearch:YES` in Cobrowse AIM mode
+// sets `inm=vs` on the `CobrowseContext` URL before handing off to Assistant.
+TEST_F(ComposeboxInputPlateMediatorTest,
+       DidCreateSearchURLFromVoiceSearchInCobrowseAppendsInmVs) {
+  base::test::ScopedFeatureList cobrowse_features;
+  cobrowse_features.InitWithFeatures(
+      {contextual_tasks::kContextualTasks, kAimCobrowse}, {});
+
+  SetAIMEligible(true);
+  EXPECT_CALL(*aim_eligibility_service_, IsCobrowseEligible())
+      .WillRepeatedly(testing::Return(true));
+  SetDSEGoogle(true);
+
+  web::FakeWebState* active_web_state =
+      static_cast<web::FakeWebState*>(web_state_list_->GetActiveWebState());
+  ASSERT_TRUE(active_web_state);
+  PrepareForAutoAttachment(active_web_state);
+
+  TestBrowser browser(profile_.get());
+  CobrowseBrowserAgent::CreateForBrowser(&browser);
+  CobrowseBrowserAgent* cobrowse_agent =
+      CobrowseBrowserAgent::FromBrowser(&browser);
+
+  id mock_browser_coordinator_handler =
+      OCMProtocolMock(@protocol(BrowserCoordinatorCommands));
+  id mock_scene_handler = OCMProtocolMock(@protocol(SceneCommands));
+
+  auto mock_session =
+      std::make_unique<testing::NiceMock<TestContextualSearchSessionHandle>>();
+  TestContextualSearchSessionHandle* raw_mock_session = mock_session.get();
+  testing::NiceMock<contextual_search::MockContextualSearchContextController>
+      mock_controller;
+  ON_CALL(*raw_mock_session, GetController())
+      .WillByDefault(testing::Return(&mock_controller));
+
+  ComposeboxInputPlateMediator* mediator =
+      CreateMediator(std::move(mock_session), ComposeboxEntrypoint::kOther,
+                     ComposeboxMode::kAIM, cobrowse_agent,
+                     mock_browser_coordinator_handler, mock_scene_handler);
+  TestComposeboxInputPlateConsumer* consumer =
+      [[TestComposeboxInputPlateConsumer alloc] init];
+  mediator.consumer = consumer;
+  base::ScopedClosureRunner disconnect_runner(base::BindOnce(^{
+    [mediator disconnect];
+  }));
+
+  base::UnguessableToken identifier = [mediator
+      createInputItemForWebState:active_web_state
+                          source:ComposeboxInputItemSource::kCurrentTab];
+  ComposeboxInputItem* tab_item = consumer.items.firstObject;
+  ASSERT_TRUE(tab_item);
+  EXPECT_EQ(tab_item.identifier, identifier);
+  tab_item.serverToken = base::UnguessableToken::Create();
+  [mediator setState:ComposeboxInputItemState::kLoaded onItem:tab_item];
+
+  GURL search_url("https://www.google.com/search?q=voice+cobrowse&udm=50");
+  [mediator didCreateSearchURL:search_url fromVoiceSearch:YES];
+
+  CobrowseContext* context = cobrowse_agent->GetCobrowseContext();
+  ASSERT_TRUE(context);
+  std::string inm_value;
+  EXPECT_TRUE(net::GetValueForKeyInQuery(context.url, "inm", &inm_value));
+  EXPECT_EQ("vs", inm_value);
+  EXPECT_FALSE(net::GetValueForKeyInQuery(context.url, "vse", &inm_value));
 }
 
 // Tests that sending text in regular search mode with no attachments bypasses

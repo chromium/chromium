@@ -15,6 +15,13 @@
 #import "net/base/url_util.h"
 #import "url/gurl.h"
 
+GURL AppendVoiceSearchQueryParam(const GURL& url) {
+  if (!google_util::IsGoogleSearchUrl(url)) {
+    return url;
+  }
+  return net::AppendOrReplaceQueryParameter(url, "inm", "vs");
+}
+
 bool VoiceSearchURLRewriter(GURL* url, web::BrowserState* browser_state) {
   if (!google_util::IsGoogleSearchUrl(*url)) {
     return false;
