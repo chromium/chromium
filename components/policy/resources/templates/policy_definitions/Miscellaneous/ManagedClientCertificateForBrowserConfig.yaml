@@ -10,13 +10,13 @@ desc: |-
 
   - If unset or set to <ph name="DEVICE_ID_VALUE">device_id</ph>, the certificate's Subject Common Name is set to the managed browser's virtual device ID.
 
-  - If set to <ph name="COMPUTER_NAME_VALUE">computer_name</ph>, the certificate's Subject Common Name is set to the machine's hostname.
+  - If set to <ph name="COMPUTER_NAME_VALUE">computer_name</ph>, the certificate's Subject Common Name is set to the machine's hostname. On <ph name="ANDROID_NAME">Android</ph>, <ph name="COMPUTER_NAME_VALUE">computer_name</ph> uses the device name (falling back to the hardware model when unset, or to <ph name="DEVICE_ID_VALUE">device_id</ph> if unavailable). On <ph name="IOS_NAME">iOS</ph>, <ph name="COMPUTER_NAME_VALUE">computer_name</ph> uses the MDM Managed App Configuration <ph name="DEVICE_NAME_KEY">DeviceName</ph> key (falling back to <ph name="DEVICE_ID_VALUE">device_id</ph> when unset or empty).
 
   This policy has no effect if <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME">ProvisionManagedClientCertificateForBrowser</ph> is disabled or unset.
-future_on:
-- chrome.*
-- android
-- ios
+supported_on:
+- chrome.*:161-
+- android:161-
+- ios:161-
 features:
   cloud_only: true
   dynamic_refresh: true
