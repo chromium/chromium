@@ -56,9 +56,9 @@
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/tabs/model/tab_title_util.h"
+#import "ios/chrome/browser/url_loading/model/java_script_url_target.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
-#import "ios/chrome/browser/url_loading/model/url_loading_util.h"
 #import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/navigation/referrer.h"
 #import "ios/web/public/web_state.h"
@@ -133,10 +133,11 @@ enum class PresentedState {
   // bookmark.
   ReminderNotificationsCoordinator* _reminderNotificationsCoordinator;
 
-  // The last committed URL of the active `WebState` when the bookmarks UI
-  // was presented. Used to prevent Universal Cross-Site Scripting (UXSS)
-  // if the underlying tab navigates while bookmarks UI is open.
-  GURL _lastCommittedURLBeforePresentation;
+  // The target page when the bookmarks UI was presented. `javascript:` URLs
+  // only run if the active tab is still on this page, so that a navigation
+  // behind the bookmarks UI or during its dismissal can't make them run on
+  // another page.
+  JavaScriptURLTarget _javaScriptURLTarget;
 
   // Whether this coordinator has been stopped.
   BOOL _stopped;
@@ -201,7 +202,7 @@ enum class PresentedState {
   _currentProfile = nullptr;
   _bookmarkModel = nullptr;
   _mediator = nil;
-  _lastCommittedURLBeforePresentation = GURL();
+  _javaScriptURLTarget = JavaScriptURLTarget();
   CHECK_EQ(PresentedState::NONE, self.currentPresentedState,
            base::NotFatalUntil::M152);
   CHECK(!self.bookmarkEditorCoordinator, base::NotFatalUntil::M152)
@@ -348,21 +349,20 @@ enum class PresentedState {
             _currentProfile.get()));
   }
 
-  GURL urlBeforePresentation = _lastCommittedURLBeforePresentation;
-
   // First the bookmark view should be dismissed to have the animation, and
   // the URLs should be opened.
   // Otherwise, opening directly the URLs would automatically dismiss the
   // bookmark view without animation.
   ProceduralBlock dismissCompletion = base::CallbackToBlock(base::BindOnce(
       [](__weak __typeof(self) weakSelf, std::vector<GURL> urls_to_open,
-         BOOL in_incognito, BOOL new_tab, GURL url_before_presentation) {
+         BOOL in_incognito, BOOL new_tab,
+         JavaScriptURLTarget java_script_url_target) {
         [weakSelf openUrls:urls_to_open
-                      inIncognito:in_incognito
-                           newTab:new_tab
-            urlBeforePresentation:url_before_presentation];
+                    inIncognito:in_incognito
+                         newTab:new_tab
+            javaScriptURLTarget:java_script_url_target];
       },
-      self, urlsToOpen, inIncognito, newTab, urlBeforePresentation));
+      self, urlsToOpen, inIncognito, newTab, _javaScriptURLTarget));
 
   if (self.baseViewController.presentedViewController) {
     [self.baseViewController dismissViewControllerAnimated:animated
@@ -402,7 +402,7 @@ enum class PresentedState {
   self.bookmarkNavigationController.presentationController.delegate = nil;
   self.bookmarkNavigationController.delegate = nil;
   self.bookmarkNavigationController = nil;
-  _lastCommittedURLBeforePresentation = GURL();
+  _javaScriptURLTarget = JavaScriptURLTarget();
   self.currentPresentedState = PresentedState::NONE;
 }
 
@@ -510,12 +510,12 @@ enum class PresentedState {
 //   foreground, others are opened in background tabs.
 // `inIncognito`: Whether the URLs should be opened in an incognito tab.
 // `newTab`: Whether the URLs should be forced to open in a new tab.
-// `urlBeforePresentation`: The GURL of the active `WebState` when the bookmarks
-//   UI was presented. Used to prevent Universal Cross-Site Scripting (UXSS).
+// `javaScriptURLTarget`: The target page captured when the bookmarks UI was
+//   presented.
 - (void)openUrls:(const std::vector<GURL>&)urls
-              inIncognito:(BOOL)inIncognito
-                   newTab:(BOOL)newTab
-    urlBeforePresentation:(const GURL&)urlBeforePresentation {
+            inIncognito:(BOOL)inIncognito
+                 newTab:(BOOL)newTab
+    javaScriptURLTarget:(const JavaScriptURLTarget&)javaScriptURLTarget {
   if (!_currentProfile || !self.browser) {
     return;
   }
@@ -550,8 +550,7 @@ enum class PresentedState {
         [self openURLInNewTab:url inIncognito:inIncognito inBackground:NO];
       } else {
         // Open in current tab otherwise.
-        [self openURLInCurrentTab:url
-            urlBeforePresentation:urlBeforePresentation];
+        [self openURLInCurrentTab:url javaScriptURLTarget:javaScriptURLTarget];
       }
     } else {
       // Open other URLs (if any) in background tabs.
@@ -722,21 +721,11 @@ enum class PresentedState {
 }
 
 - (void)openURLInCurrentTab:(const GURL&)url
-      urlBeforePresentation:(const GURL&)urlBeforePresentation {
+        javaScriptURLTarget:(const JavaScriptURLTarget&)javaScriptURLTarget {
   Browser* browser = self.browser;
-  WebStateList* webStateList = browser->GetWebStateList();
-  if (url.SchemeIs(url::kJavaScriptScheme) && webStateList) {  // bookmarklet
-    web::WebState* activeWebState = webStateList->GetActiveWebState();
-    // Both the last committed URL and visible URL of the active `WebState` must
-    // be equal to the URL when the Bookmarks UI was presented in order to
-    // avoid UXSS (Universal Cross-Site Scripting) caused by background/pending
-    // navigations while the Bookmarks UI was open or during its dismissal
-    // animation.
-    if (activeWebState &&
-        activeWebState->GetLastCommittedURL() == urlBeforePresentation &&
-        activeWebState->GetVisibleURL() == urlBeforePresentation) {
-      LoadJavaScriptURL(url, browser, activeWebState);
-    }
+  if (url.SchemeIs(url::kJavaScriptScheme)) {  // bookmarklet
+    UrlLoadingBrowserAgent::FromBrowser(browser)->LoadJavaScriptURL(
+        url, javaScriptURLTarget);
     return;
   }
   UrlLoadParams params = UrlLoadParams::InCurrentTab(url);
@@ -775,15 +764,8 @@ enum class PresentedState {
   DUMP_WILL_BE_CHECK_EQ(PresentedState::NONE, self.currentPresentedState);
   DUMP_WILL_BE_CHECK(!self.bookmarkNavigationController) << [self description];
 
-  _lastCommittedURLBeforePresentation = GURL();
-  if (self.browser && self.browser->GetWebStateList()) {
-    web::WebState* activeWebState =
-        self.browser->GetWebStateList()->GetActiveWebState();
-    if (activeWebState) {
-      _lastCommittedURLBeforePresentation =
-          activeWebState->GetLastCommittedURL();
-    }
-  }
+  _javaScriptURLTarget = UrlLoadingBrowserAgent::FromBrowser(self.browser)
+                             ->CaptureJavaScriptURLTarget();
 
   self.bookmarkBrowser =
       [[BookmarksHomeViewController alloc] initWithBrowser:self.browser];

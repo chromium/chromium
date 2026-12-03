@@ -5,6 +5,8 @@
 #import <UIKit/UIKit.h>
 #import <XCTest/XCTest.h>
 
+#import "base/strings/sys_string_conversions.h"
+#import "base/values.h"
 #import "ios/chrome/browser/bookmarks/model/bookmark_storage_type.h"
 #import "ios/chrome/browser/bookmarks/public/bookmarks_ui_constants.h"
 #import "ios/chrome/browser/bookmarks/test/bookmark_earl_grey.h"
@@ -16,8 +18,24 @@
 #import "ios/chrome/test/earl_grey/chrome_test_case.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
 #import "net/test/embedded_test_server/embedded_test_server.h"
+#import "url/gurl.h"
+#import "url/url_constants.h"
 
 using chrome_test_util::TappableBookmarkNodeWithLabel;
+
+namespace {
+
+// Navigates the current tab to about:blank from a script of the current page.
+// The about:blank page is an empty document that still has a body, which a
+// `javascript:` URL can write to.
+void NavigateToAboutBlankFromPage() {
+  [ChromeEarlGrey
+      evaluateJavaScriptForSideEffect:@"window.location.href = 'about:blank';"];
+  [ChromeEarlGrey waitForWebStateVisibleURL:GURL(url::kAboutBlankURL)];
+  [ChromeEarlGrey waitForPageToFinishLoading];
+}
+
+}  // namespace
 
 @interface BookmarksSecurityTestCase : ChromeTestCase
 @end
@@ -209,6 +227,112 @@ using chrome_test_util::TappableBookmarkNodeWithLabel;
 
   // Verify that a tab was opened with the bookmark's URL.
   [ChromeEarlGrey waitForMainTabCount:1];
+}
+
+// Tests that a `javascript:` bookmark runs on an about:blank page that didn't
+// change while the Bookmarks UI was open.
+- (void)testBookmarkletRunsOnUnchangedAboutBlankPage {
+  [BookmarkEarlGrey
+      addBookmarkWithTitle:@"TOCTOU_Bookmarklet"
+                       URL:@"javascript:document.body.innerText='EXECUTED';"
+                 inStorage:BookmarkStorageType::kLocalOrSyncable];
+
+  GREYAssertTrue(self.testServer->Start(), @"Test server failed to start.");
+  [ChromeEarlGrey loadURL:self.testServer->GetURL("/toctou_attacker.html")];
+  NavigateToAboutBlankFromPage();
+
+  [BookmarkEarlGreyUI openBookmarks];
+  [BookmarkEarlGreyUI openMobileBookmarks];
+
+  [[EarlGrey selectElementWithMatcher:TappableBookmarkNodeWithLabel(
+                                          @"TOCTOU_Bookmarklet")]
+      performAction:grey_tap()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:
+                      grey_accessibilityID(kBookmarksHomeTableViewIdentifier)];
+
+  [ChromeEarlGrey waitForWebStateContainingText:"EXECUTED"];
+}
+
+// Tests that a `javascript:` bookmark doesn't run on another about:blank page
+// than the one the tab was on when the Bookmarks UI was opened.
+- (void)testBookmarkletBlockedOnReplacedAboutBlankPage {
+  [BookmarkEarlGrey
+      addBookmarkWithTitle:@"TOCTOU_Bookmarklet"
+                       URL:@"javascript:document.body.innerText='EXECUTED';"
+                 inStorage:BookmarkStorageType::kLocalOrSyncable];
+
+  GREYAssertTrue(self.testServer->Start(), @"Test server failed to start.");
+  [ChromeEarlGrey loadURL:self.testServer->GetURL("/toctou_attacker.html")];
+  NavigateToAboutBlankFromPage();
+  [ChromeEarlGrey
+      evaluateJavaScriptForSideEffect:@"window.isInitialPage = true;"];
+
+  [BookmarkEarlGreyUI openBookmarks];
+  [BookmarkEarlGreyUI openMobileBookmarks];
+
+  // Replace the about:blank page while the Bookmarks UI covers it, by going to
+  // another page, which then goes to about:blank.
+  const GURL sensitiveURL = self.testServer->GetURL("/toctou_sensitive.html");
+  [ChromeEarlGrey
+      evaluateJavaScriptForSideEffect:
+          [NSString
+              stringWithFormat:@"window.location.href = '%@';",
+                               base::SysUTF8ToNSString(sensitiveURL.spec())]];
+  [ChromeEarlGrey waitForWebStateContainingText:"Not executed"];
+  NavigateToAboutBlankFromPage();
+  base::Value isInitialPage =
+      [ChromeEarlGrey evaluateJavaScript:@"window.isInitialPage === true"];
+  GREYAssertTrue(isInitialPage.is_bool() && !isInitialPage.GetBool(),
+                 @"The about:blank page wasn't replaced.");
+
+  [[EarlGrey selectElementWithMatcher:TappableBookmarkNodeWithLabel(
+                                          @"TOCTOU_Bookmarklet")]
+      performAction:grey_tap()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:
+                      grey_accessibilityID(kBookmarksHomeTableViewIdentifier)];
+
+  base::Value result =
+      [ChromeEarlGrey evaluateJavaScript:@"document.body.innerText"];
+  GREYAssertTrue(result.is_string(), @"Unexpected result type.");
+  GREYAssertEqualObjects(@"", base::SysUTF8ToNSString(result.GetString()),
+                         @"The `javascript:` URL ran on the new page.");
+}
+
+// Tests that a `javascript:` bookmark doesn't run if the active tab switched to
+// another tab with the same URL while the Bookmarks UI was open.
+- (void)testBookmarkletBlockedAfterTabSwitchToSameURL {
+  [BookmarkEarlGrey
+      addBookmarkWithTitle:@"TOCTOU_Bookmarklet"
+                       URL:@"javascript:document.getElementById('result')."
+                           @"innerText='EXECUTED';"
+                 inStorage:BookmarkStorageType::kLocalOrSyncable];
+
+  GREYAssertTrue(self.testServer->Start(), @"Test server failed to start.");
+  const GURL sensitiveURL = self.testServer->GetURL("/toctou_sensitive.html");
+  [ChromeEarlGrey loadURL:sensitiveURL];
+  [ChromeEarlGrey waitForWebStateContainingText:"Not executed"];
+
+  [ChromeEarlGrey openNewTab];
+  [ChromeEarlGrey loadURL:sensitiveURL];
+  [ChromeEarlGrey waitForWebStateContainingText:"Not executed"];
+
+  [BookmarkEarlGreyUI openBookmarks];
+  [BookmarkEarlGreyUI openMobileBookmarks];
+
+  [ChromeEarlGrey selectTabAtIndex:0];
+
+  [[EarlGrey selectElementWithMatcher:TappableBookmarkNodeWithLabel(
+                                          @"TOCTOU_Bookmarklet")]
+      performAction:grey_tap()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:
+                      grey_accessibilityID(kBookmarksHomeTableViewIdentifier)];
+
+  base::Value result = [ChromeEarlGrey
+      evaluateJavaScript:@"document.getElementById('result').innerText"];
+  GREYAssertTrue(result.is_string(), @"Unexpected result type.");
+  GREYAssertEqualObjects(@"Not executed",
+                         base::SysUTF8ToNSString(result.GetString()),
+                         @"The `javascript:` URL ran on the other tab.");
 }
 
 @end

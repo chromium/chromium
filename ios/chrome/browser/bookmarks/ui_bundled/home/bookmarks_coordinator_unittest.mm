@@ -6,7 +6,12 @@
 
 #import <UIKit/UIKit.h>
 
+#import <memory>
+#import <optional>
+
 #import "base/memory/raw_ptr.h"
+#import "base/test/ios/wait_util.h"
+#import "base/test/metrics/user_action_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/bookmarks/browser/bookmark_model.h"
 #import "components/bookmarks/browser/bookmark_node.h"
@@ -15,14 +20,45 @@
 #import "ios/chrome/browser/bookmarks/ui_bundled/home/bookmarks_home_view_controller.h"
 #import "ios/chrome/browser/reminder_notifications/coordinator/reminder_notifications_coordinator.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
+#import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
+#import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
+#import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/test/scoped_key_window.h"
+#import "ios/web/public/js_messaging/content_world.h"
+#import "ios/web/public/navigation/navigation_item.h"
+#import "ios/web/public/test/fakes/fake_navigation_manager.h"
+#import "ios/web/public/test/fakes/fake_web_frame.h"
+#import "ios/web/public/test/fakes/fake_web_frames_manager.h"
+#import "ios/web/public/test/fakes/fake_web_state.h"
 #import "testing/gtest/include/gtest/gtest.h"
+#import "testing/gtest_mac.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "url/gurl.h"
+#import "url/origin.h"
+#import "url/url_constants.h"
+
+namespace {
+
+// FakeWebState subclass that records user JavaScript execution.
+class RecordingFakeWebState : public web::FakeWebState {
+ public:
+  void ExecuteUserJavaScript(NSString* javaScript) override {
+    executed_javascript_ = [javaScript copy];
+  }
+
+  NSString* executed_javascript() const { return executed_javascript_; }
+
+ private:
+  NSString* executed_javascript_ = nil;
+};
+
+}  // namespace
 
 // Test fixture for BookmarksCoordinator.
 class BookmarksCoordinatorTest : public BookmarkIOSUnitTestSupport {
@@ -34,6 +70,9 @@ class BookmarksCoordinatorTest : public BookmarkIOSUnitTestSupport {
 
   void SetUp() override {
     BookmarkIOSUnitTestSupport::SetUp();
+
+    UrlLoadingNotifierBrowserAgent::CreateForBrowser(browser_.get());
+    UrlLoadingBrowserAgent::CreateForBrowser(browser_.get());
 
     bookmark_ = AddBookmark(bookmark_model_->mobile_node(), u"foo");
 
@@ -98,6 +137,63 @@ class BookmarksCoordinatorTest : public BookmarkIOSUnitTestSupport {
     EXPECT_OCMOCK_VERIFY(mock_reminder_coordinator_class_);
   }
 
+  // Inserts a RecordingFakeWebState with `url` and a main frame with `origin`
+  // (if set), optionally activating it. Returns the inserted WebState.
+  RecordingFakeWebState* AddWebState(const GURL& url,
+                                     std::optional<url::Origin> origin,
+                                     bool activate = true) {
+    auto web_state = std::make_unique<RecordingFakeWebState>();
+    web_state->SetBrowserState(profile_);
+    web_state->SetCurrentURL(url);
+    web_state->SetNavigationManager(
+        std::make_unique<web::FakeNavigationManager>());
+    auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
+    if (origin) {
+      frames_manager->AddWebFrame(
+          web::FakeWebFrame::CreateMainWebFrame(*origin));
+    }
+    web_state->SetWebFramesManager(web::ContentWorld::kPageContentWorld,
+                                   std::move(frames_manager));
+    RecordingFakeWebState* raw_web_state = web_state.get();
+    WebStateList::InsertionParams params =
+        WebStateList::InsertionParams::AtIndex(
+            browser_->GetWebStateList()->count());
+    if (activate) {
+      params = params.Activate();
+    }
+    browser_->GetWebStateList()->InsertWebState(std::move(web_state), params);
+    return raw_web_state;
+  }
+
+  // Presents the bookmark browser and waits for the presentation transition to
+  // finish.
+  void PresentBookmarksAndWait() {
+    [coordinator_ presentBookmarks];
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForUIElementTimeout, ^{
+          return base_view_controller_.presentedViewController != nil &&
+                 !base_view_controller_.presentedViewController
+                      .isBeingPresented;
+        }));
+  }
+
+  // Dismisses the bookmark browser with `url` and waits until the bookmark
+  // open action runs in the dismissal completion block.
+  void DismissWithURLAndWait(const GURL& url) {
+    base::UserActionTester user_action_tester;
+    base::UserActionTester* tester_ptr = &user_action_tester;
+    [static_cast<id<BookmarksHomeViewControllerDelegate>>(coordinator_)
+        bookmarkHomeViewControllerWantsDismissal:nil
+                                navigationToUrls:{url}
+                                     inIncognito:NO
+                                          newTab:NO];
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForUIElementTimeout, ^{
+          return tester_ptr->GetActionCount(
+                     "MobileBookmarkManagerEntryOpened") == 1;
+        }));
+  }
+
   base::test::ScopedFeatureList feature_list_;
   ScopedKeyWindow scoped_key_window_;
   UIViewController* base_view_controller_;
@@ -147,4 +243,98 @@ TEST_F(BookmarksCoordinatorTest, StopsPreviousReminderUIWhenShownAgain) {
   OCMExpect([mock_reminder_coordinator_ start]);
   ShowSetTabReminderUI(bookmark_);
   EXPECT_OCMOCK_VERIFY(mock_reminder_coordinator_class_);
+}
+
+// Tests that a `javascript:` bookmark runs when the active tab is still on the
+// initial page.
+TEST_F(BookmarksCoordinatorTest, RunsBookmarkletOnUnchangedPage) {
+  const GURL url("https://example.com/page");
+  RecordingFakeWebState* web_state = AddWebState(url, url::Origin::Create(url));
+
+  PresentBookmarksAndWait();
+  DismissWithURLAndWait(GURL("javascript:void(0)"));
+
+  EXPECT_NSEQ(@"void(0)", web_state->executed_javascript());
+}
+
+// Tests that a `javascript:` bookmark runs on an unchanged page with an opaque
+// origin.
+TEST_F(BookmarksCoordinatorTest, RunsBookmarkletOnUnchangedOpaqueOriginPage) {
+  const GURL url(url::kAboutBlankURL);
+  RecordingFakeWebState* web_state = AddWebState(url, url::Origin());
+
+  PresentBookmarksAndWait();
+  DismissWithURLAndWait(GURL("javascript:void(0)"));
+
+  EXPECT_NSEQ(@"void(0)", web_state->executed_javascript());
+}
+
+// Tests that a `javascript:` bookmark doesn't run if the active tab switched
+// to another tab with the same URL and origin while bookmarks were open.
+TEST_F(BookmarksCoordinatorTest, BlocksBookmarkletWhenActiveTabSwitches) {
+  const GURL url("https://example.com/page");
+  const url::Origin origin = url::Origin::Create(url);
+  RecordingFakeWebState* first_tab =
+      AddWebState(url, origin, /*activate=*/true);
+  RecordingFakeWebState* second_tab =
+      AddWebState(url, origin, /*activate=*/false);
+
+  PresentBookmarksAndWait();
+  browser_->GetWebStateList()->ActivateWebStateAt(1);
+  DismissWithURLAndWait(GURL("javascript:void(0)"));
+
+  EXPECT_NSEQ(nil, first_tab->executed_javascript());
+  EXPECT_NSEQ(nil, second_tab->executed_javascript());
+}
+
+// Tests that a `javascript:` bookmark doesn't run if a navigation is pending
+// even when the visible URL is still the initial URL.
+TEST_F(BookmarksCoordinatorTest, BlocksBookmarkletWhenNavigationPending) {
+  const GURL url("https://example.com/page");
+  RecordingFakeWebState* web_state = AddWebState(url, url::Origin::Create(url));
+
+  PresentBookmarksAndWait();
+  std::unique_ptr<web::NavigationItem> pending_item =
+      web::NavigationItem::Create();
+  pending_item->SetURL(GURL("https://other.example/"));
+  static_cast<web::FakeNavigationManager*>(web_state->GetNavigationManager())
+      ->SetPendingItem(pending_item.get());
+  DismissWithURLAndWait(GURL("javascript:void(0)"));
+
+  EXPECT_NSEQ(nil, web_state->executed_javascript());
+}
+
+// Tests that a `javascript:` bookmark doesn't run if the main frame origin
+// changed while the URL stayed the same.
+TEST_F(BookmarksCoordinatorTest, BlocksBookmarkletWhenOriginChanges) {
+  const GURL url(url::kAboutBlankURL);
+  RecordingFakeWebState* web_state = AddWebState(url, url::Origin());
+
+  PresentBookmarksAndWait();
+  auto* frames_manager = static_cast<web::FakeWebFramesManager*>(
+      web_state->GetPageWorldWebFramesManager());
+  frames_manager->RemoveWebFrame(web::kMainFakeFrameId);
+  frames_manager->AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(url::Origin()));
+  DismissWithURLAndWait(GURL("javascript:void(0)"));
+
+  EXPECT_NSEQ(nil, web_state->executed_javascript());
+}
+
+// Tests that a `javascript:` bookmark doesn't run if the active tab had no
+// main frame when bookmarks were presented, even if one registers later. This
+// is an accepted limitation of `JavaScriptURLTarget` (failing closed rather
+// than observing frame registration), not a desired specification.
+TEST_F(BookmarksCoordinatorTest, BlocksBookmarkletWhenNoMainFrameOnPresent) {
+  const GURL url("https://example.com/page");
+  RecordingFakeWebState* web_state = AddWebState(url, std::nullopt);
+
+  PresentBookmarksAndWait();
+  auto* frames_manager = static_cast<web::FakeWebFramesManager*>(
+      web_state->GetPageWorldWebFramesManager());
+  frames_manager->AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(url::Origin::Create(url)));
+  DismissWithURLAndWait(GURL("javascript:void(0)"));
+
+  EXPECT_NSEQ(nil, web_state->executed_javascript());
 }

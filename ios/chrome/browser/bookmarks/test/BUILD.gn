@@ -16,6 +16,7 @@ source_set("eg2_tests") {
   ]
   deps = [
     ":eg_test_support+eg2",
+    "//base",
     "//base/test:test_support",
     "//components/policy:generated",
     "//components/signin/public/base",
@@ -40,6 +41,7 @@ source_set("eg2_tests") {
     "//net",
     "//net:test_support",
     "//ui/base",
+    "//url",
   ]
   frameworks = [ "UIKit.framework" ]
 }
