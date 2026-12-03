@@ -1834,8 +1834,10 @@ external/wpt/speculation-rules/prefetch/cross-origin-cookies-anonymous-client-ip
 [ Linux ] external/wpt/screen-capture/getdisplaymedia-restrictOwnAudio.https.html [ Skip ]
 [ Win10.20h2 ] external/wpt/screen-capture/getdisplaymedia-restrictOwnAudio.https.html [ Skip ]
 [ Mac13 ] external/wpt/screen-capture/getdisplaymedia-restrictOwnAudio.https.html [ Skip ]
+[ Mac13-arm64 ] external/wpt/screen-capture/getdisplaymedia-restrictOwnAudio.https.html [ Skip ]
 [ Android ] external/wpt/screen-capture/getdisplaymedia-restrictOwnAudio.https.html [ Skip ]
 [ Fuchsia ] external/wpt/screen-capture/getdisplaymedia-restrictOwnAudio.https.html [ Skip ]
+[ iOS26-simulator ] external/wpt/screen-capture/getdisplaymedia-restrictOwnAudio.https.html [ Skip ]
 
 # EchoCancellation mode "all" is not supported on Linux
 [ Linux ] external/wpt/mediacapture-streams/GUM-echoCancellation-all.https.html [ Skip ]
