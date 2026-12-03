@@ -33,6 +33,7 @@
 #include "content/public/browser/permission_result.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
@@ -218,6 +219,8 @@ void PermissionManager::Shutdown() {
     }
   }
   subscription_type_counts_.clear();
+  weak_factory_.InvalidateWeakPtrs();
+  pending_requests_.Clear();
   permission_contexts_.clear();
 
   auto* autoblocker =
@@ -265,6 +268,10 @@ void PermissionManager::RequestPermissionsInternal(
     const content::PermissionRequestDescription& request_description,
     base::OnceCallback<void(const std::vector<content::PermissionResult>&)>
         permission_status_callback) {
+  if (is_shutting_down_) {
+    return;
+  }
+
   std::vector<blink::mojom::PermissionDescriptorPtr> permissions;
   permissions.reserve(request_description.permissions.size());
   for (const auto& permission : request_description.permissions) {
@@ -288,7 +295,30 @@ void PermissionManager::RequestPermissionsInternal(
       render_frame_host->GetLastCommittedOrigin().GetURL();
   const GURL embedding_origin =
       GetEmbeddingOrigin(render_frame_host, requesting_origin);
+  const content::WeakDocumentPtr weak_document =
+      render_frame_host->GetWeakDocumentPtr();
+  const base::WeakPtr<PermissionManager> weak_this = weak_factory_.GetWeakPtr();
   for (size_t i = 0; i < request_description.permissions.size(); ++i) {
+    // Prior iterations can trigger synchronous UI, observer, or re-entrant side
+    // effects that destroy, navigate, or deactivate the requesting frame. Check
+    // `weak_this` defensively in case they also shut down or destroy `this`
+    // (Shutdown() invalidates `weak_factory_` and clears `pending_requests_`),
+    // and re-validate the requesting document before using it.
+    if (!weak_this) {
+      return;
+    }
+
+    content::RenderFrameHost* validated_rfh =
+        weak_document.AsRenderFrameHostIfValid();
+    if (!validated_rfh || !validated_rfh->IsActive()) {
+      OnPermissionsRequestResponse(
+          request_local_id, i,
+          content::PermissionResult(
+              PermissionStatus::ASK,
+              content::PermissionStatusSource::UNSPECIFIED));
+      continue;
+    }
+
     const ContentSettingsType permission =
         PermissionUtil::PermissionTypeToContentSettingsType(
             blink::PermissionDescriptorToPermissionType(
@@ -297,10 +327,10 @@ void PermissionManager::RequestPermissionsInternal(
         permission, requesting_origin, embedding_origin);
 
     auto response_callback = std::make_unique<PermissionResponseCallback>(
-        weak_factory_.GetWeakPtr(), request_local_id, i);
+        weak_this, request_local_id, i);
 
     if (auto override_result = GetPermissionResultOverride(
-            render_frame_host, requesting_origin, permission)) {
+            validated_rfh, requesting_origin, permission)) {
       if (override_result->status != blink::mojom::PermissionStatus::GRANTED) {
         response_callback->OnPermissionsRequestResponse(*override_result);
         continue;
@@ -323,7 +353,7 @@ void PermissionManager::RequestPermissionsInternal(
     PermissionContextBase* context = GetPermissionContext(permission);
     if (!context ||
         PermissionUtil::IsPermissionBlockedInPartition(
-            permission, requesting_origin, render_frame_host->GetProcess())) {
+            permission, requesting_origin, validated_rfh->GetProcess())) {
       response_callback->OnPermissionsRequestResponse(content::PermissionResult(
           PermissionStatus::DENIED,
           content::PermissionStatusSource::FEATURE_POLICY));
@@ -662,8 +692,14 @@ void PermissionManager::OnPermissionsRequestResponse(
     return;
   }
 
-  pending_request->TakeCallback().Run(pending_request->results());
+  // Remove the pending request before invoking the callback because the
+  // callback can synchronously destroy `this`, which would fail the
+  // `pending_requests_.IsEmpty()` DCHECK in ~PermissionManager() and access
+  // freed memory if Remove() ran afterward.
+  auto callback = pending_request->TakeCallback();
+  std::vector<content::PermissionResult> results = pending_request->results();
   pending_requests_.Remove(request_local_id);
+  std::move(callback).Run(results);
 }
 
 void PermissionManager::OnPermissionChanged(

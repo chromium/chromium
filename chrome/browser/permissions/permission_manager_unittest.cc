@@ -4,6 +4,8 @@
 
 #include "components/permissions/permission_manager.h"
 
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/test/test_future.h"
 #include "base/test/with_feature_override.h"
 #include "chrome/browser/permissions/permission_manager_factory.h"
@@ -20,6 +22,7 @@
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/content_settings/core/common/content_settings_utils.h"
 #include "components/content_settings/core/common/features.h"
+#include "components/permissions/content_setting_permission_context_base.h"
 #include "components/permissions/features.h"
 #include "components/permissions/permission_util.h"
 #include "components/permissions/permissions_client.h"
@@ -292,12 +295,63 @@ class PermissionManagerPwcTest : public ChromeRenderViewHostTestHarness {
     return GetBrowserContext()->GetPermissionController();
   }
 
+  permissions::PermissionManager* GetPermissionManager() {
+    return static_cast<permissions::PermissionManager*>(
+        profile()->GetPermissionControllerDelegate());
+  }
+
+  void ResetPwc() { pwc_.reset(); }
+
   const GURL& test_url() const { return test_url_; }
 
  private:
   GURL test_url_;
   std::unique_ptr<pwc::PrivilegedWebContents> pwc_;
 };
+
+namespace {
+
+class PwcTestPermissionContext
+    : public permissions::ContentSettingPermissionContextBase {
+ public:
+  PwcTestPermissionContext(content::BrowserContext* browser_context,
+                           ContentSettingsType content_settings_type,
+                           base::RepeatingClosure on_override_request = {})
+      : permissions::ContentSettingPermissionContextBase(
+            browser_context,
+            content_settings_type,
+            network::mojom::PermissionsPolicyFeature::kNotFound),
+        on_override_request_(std::move(on_override_request)) {}
+
+  bool AlwaysIncludeDeviceStatus() const override {
+    return !on_override_request_.is_null();
+  }
+
+  void RequestPermission(
+      std::unique_ptr<permissions::PermissionRequestData> request_data,
+      permissions::BrowserPermissionCallback callback) override {
+    request_called_ = true;
+    std::move(callback).Run(content::PermissionResult(
+        blink::mojom::PermissionStatus::DENIED,
+        content::PermissionStatusSource::UNSPECIFIED));
+  }
+
+  void RequestPermissionWithResultOverride(
+      std::unique_ptr<permissions::PermissionRequestData> request_data,
+      content::PermissionResult override_result,
+      permissions::BrowserPermissionCallback callback) override {
+    std::move(callback).Run(override_result);
+    on_override_request_.Run();
+  }
+
+  bool request_called() const { return request_called_; }
+
+ private:
+  base::RepeatingClosure on_override_request_;
+  bool request_called_ = false;
+};
+
+}  // namespace
 
 TEST_F(PermissionManagerPwcTest, GetPermissionStatus_HonorsPwcDelegate) {
   auto mic_descriptor = content::PermissionDescriptorUtil::
@@ -369,6 +423,40 @@ TEST_F(PermissionManagerPwcTest,
   const std::vector<content::PermissionResult>& results = future.Get();
   ASSERT_EQ(1u, results.size());
   EXPECT_EQ(PermissionStatus::GRANTED, results[0].status);
+}
+
+TEST_F(PermissionManagerPwcTest, RequestPermissions_PwcDestroyedMidLoop) {
+  delegate()->set_result(
+      content::PermissionResult(blink::mojom::PermissionStatus::GRANTED,
+                                content::PermissionStatusSource::UNSPECIFIED));
+
+  auto& contexts = GetPermissionManager()->PermissionContextsForTesting();
+  contexts[ContentSettingsType::MEDIASTREAM_CAMERA] =
+      std::make_unique<PwcTestPermissionContext>(
+          profile(), ContentSettingsType::MEDIASTREAM_CAMERA,
+          base::BindRepeating(&PermissionManagerPwcTest::ResetPwc,
+                              base::Unretained(this)));
+  auto mic_context_owner = std::make_unique<PwcTestPermissionContext>(
+      profile(), ContentSettingsType::MEDIASTREAM_MIC);
+  PwcTestPermissionContext* mic_context = mic_context_owner.get();
+  contexts[ContentSettingsType::MEDIASTREAM_MIC] = std::move(mic_context_owner);
+
+  base::test::TestFuture<const std::vector<content::PermissionResult>&> future;
+  content::PermissionRequestDescription description(
+      content::PermissionDescriptorUtil::
+          CreatePermissionDescriptorForPermissionTypes(
+              {blink::PermissionType::VIDEO_CAPTURE,
+               blink::PermissionType::AUDIO_CAPTURE}),
+      /*user_gesture=*/true);
+
+  permission_controller()->RequestPermissionsFromCurrentDocument(
+      pwc_main_rfh(), description, future.GetCallback());
+
+  const std::vector<content::PermissionResult>& results = future.Get();
+  ASSERT_EQ(2u, results.size());
+  EXPECT_EQ(PermissionStatus::GRANTED, results[0].status);
+  EXPECT_EQ(PermissionStatus::ASK, results[1].status);
+  EXPECT_FALSE(mic_context->request_called());
 }
 
 class PermissionManagerPwcGeolocationTest
