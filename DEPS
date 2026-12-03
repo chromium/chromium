@@ -490,7 +490,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling Speedometer main
   # and whatever else without interference from each other.
-  'speedometer_main_revision': 'f866d2b077038bc85bea5edb7bff8e05cadef0b2',
+  'speedometer_main_revision': '693a8c6a91731e5d7fddc80c95b565365672cf7d',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling Speedometer v3.1
   # and whatever else without interference from each other.

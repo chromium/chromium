@@ -2,7 +2,7 @@ Name: Speedometer
 Short Name: speedometer
 URL: https://github.com/WebKit/Speedometer
 Version: N/A
-Revision: DEPS
+Revision: 693a8c6a91731e5d7fddc80c95b565365672cf7d
 Update Mechanism: Autoroll
 License: BSD-2-Clause
 License File: LICENSE
