@@ -181,15 +181,19 @@ bool CopyPixelsToTexture(
   }
 
   if (!begin_semaphores.empty()) {
-    bool result = dest_scoped_access->surface()->wait(
-        begin_semaphores.size(), begin_semaphores.data(),
-        /*deleteSemaphoresAfterWait=*/false);
-    DCHECK(result);
+    // Wait will only fail if the context is abandoned, in which case it
+    // doesn't matter that it failed.
+    dest_scoped_access->surface()->wait(begin_semaphores.size(),
+                                        begin_semaphores.data(),
+                                        /*deleteSemaphoresAfterWait=*/false);
   }
 
-  dest_scoped_access->surface()->writePixels(subset, xoffset, yoffset);
+  bool success = dest_scoped_access->surface()->getCanvas()->writePixels(
+      subset.info(), subset.addr(), subset.rowBytes(), xoffset, yoffset);
 
-  bool success = shared_context_state->FlushWriteAccess(dest_scoped_access);
+  // Always flush and submit, even on write failure, to avoid leaving open work
+  // on the SkSurface.
+  success &= shared_context_state->FlushWriteAccess(dest_scoped_access);
   shared_context_state->SubmitIfNecessary(
       std::move(end_semaphores),
       dest_scoped_access->NeedGraphiteContextSubmit());
