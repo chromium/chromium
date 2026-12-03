@@ -9,18 +9,31 @@
 #include <optional>
 #include <string>
 
-#include "base/compiler_specific.h"
 #include "base/component_export.h"
-#include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "chromeos/ash/components/dbus/device_management/install_attributes_client.h"
-#include "chromeos/dbus/tpm_manager/tpm_manager.pb.h"
+#include "chromeos/dbus/common/dbus_callback.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 
+namespace base {
+class FilePath;
+}  // namespace base
+
+namespace device_management {
+class InstallAttributesGetStatusReply;
+class SetFirmwareManagementParametersReply;
+}  // namespace device_management
+
+namespace tpm_manager {
+class ClearStoredOwnerPasswordReply;
+class GetTpmNonsensitiveStatusReply;
+}  // namespace tpm_manager
+
 namespace ash {
+
+class InstallAttributesClient;
 
 // Brokers access to the installation-time attributes on Chrome OS.  When
 // initialized with kInstallAttributesFileName, the attributes are fully trusted

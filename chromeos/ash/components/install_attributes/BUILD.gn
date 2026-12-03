@@ -9,15 +9,15 @@ component("install_attributes") {
   public_deps = [
     "//base",
     "//chromeos/ash/components/dbus/device_management",
-    "//chromeos/dbus/tpm_manager:tpm_manager_proto",
+    "//chromeos/dbus/common",
     "//components/policy/core/common:common_constants",
-    "//third_party/abseil-cpp:absl",
   ]
   deps = [
     "//chromeos/ash/components/dbus/cryptohome:cryptohome_proto",
     "//chromeos/ash/components/dbus/device_management:device_management_proto",
     "//chromeos/dbus/constants",
     "//chromeos/dbus/tpm_manager",
+    "//chromeos/dbus/tpm_manager:tpm_manager_proto",
     "//components/policy/proto",
     "//google_apis",
   ]
