@@ -9,6 +9,7 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/notreached.h"
 #include "base/strings/stringprintf.h"
 #include "net/base/completion_once_callback.h"
 #include "net/base/net_errors.h"
@@ -136,6 +137,10 @@ void Http1Connection::SendContents(std::string_view contents,
 
 void Http1Connection::FinishResponse() {
   server_delegate_->RemoveConnection(this, connection_listener_);
+}
+
+void Http1Connection::SendTrailersAndFinish(const base::StringPairs& trailers) {
+  NOTREACHED() << "HTTP/1 handlers send trailers in their chunked body";
 }
 
 void Http1Connection::SendContentsAndFinish(std::string_view contents) {

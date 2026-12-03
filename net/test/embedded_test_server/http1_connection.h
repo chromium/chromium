@@ -64,6 +64,7 @@ class Http1Connection : public HttpConnection, public HttpResponseDelegate {
   void SendContents(std::string_view contents,
                     base::OnceClosure callback) override;
   void FinishResponse() override;
+  void SendTrailersAndFinish(const base::StringPairs& trailers) override;
   void SendContentsAndFinish(std::string_view contents) override;
   void SendHeadersContentAndFinish(HttpStatusCode status,
                                    std::string_view status_reason,

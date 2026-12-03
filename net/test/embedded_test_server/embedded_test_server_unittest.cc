@@ -16,9 +16,11 @@
 #include "base/message_loop/message_pump_type.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
+#include "base/strings/string_split.h"
 #include "base/strings/stringprintf.h"
 #include "base/synchronization/atomic_flag.h"
 #include "base/synchronization/lock.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_executor.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
@@ -29,12 +31,17 @@
 #include "build/build_config.h"
 #include "net/base/elements_upload_data_stream.h"
 #include "net/base/host_port_pair.h"
+#include "net/base/io_buffer.h"
 #include "net/base/proxy_chain.h"
 #include "net/base/proxy_server.h"
 #include "net/base/test_completion_callback.h"
 #include "net/base/upload_bytes_element_reader.h"
+#include "net/http/bidirectional_stream.h"
+#include "net/http/bidirectional_stream_request_info.h"
+#include "net/http/http_network_session.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_status_code.h"
+#include "net/http/http_transaction_factory.h"
 #include "net/log/net_log_source.h"
 #include "net/proxy_resolution/configured_proxy_resolution_service.h"
 #include "net/proxy_resolution/proxy_config.h"
@@ -48,6 +55,7 @@
 #include "net/test/embedded_test_server/request_handler_util.h"
 #include "net/test/gtest_util.h"
 #include "net/test/test_with_task_environment.h"
+#include "net/third_party/quiche/src/quiche/common/http/http_header_block.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "net/url_request/url_request.h"
 #include "net/url_request/url_request_context.h"
@@ -965,6 +973,113 @@ TEST_P(EmbeddedTestServerTest, AcceptCHFrameDifferentOrigins) {
     EXPECT_EQ(1u, delegate.transports().size());
     EXPECT_EQ("c", delegate.transports().back().accept_ch_frame);
   }
+}
+
+namespace {
+
+// Sends a body, then trailers.
+class TrailersHttpResponse : public HttpResponse {
+ public:
+  void SendResponse(base::WeakPtr<HttpResponseDelegate> delegate) override {
+    delegate->SendResponseHeaders(HTTP_OK, "OK", base::StringPairs());
+    // Posted, so that the stream has no pending DATA when the trailers come,
+    // as when a handler produces them later.
+    delegate->SendContents(
+        "body", base::BindPostTaskToCurrentDefault(base::BindOnce(
+                    &HttpResponseDelegate::SendTrailersAndFinish, delegate,
+                    base::StringPairs{{"trailer-name", "trailer-value"}})));
+  }
+};
+
+std::unique_ptr<HttpResponse> HandleTrailersRequest(
+    const HttpRequest& request) {
+  return std::make_unique<TrailersHttpResponse>();
+}
+
+// Reads the response to a BidirectionalStream until its body ends or it fails.
+// URLRequest doesn't expose trailers.
+class TrailersStreamDelegate : public BidirectionalStream::Delegate {
+ public:
+  void Start(std::unique_ptr<BidirectionalStreamRequestInfo> request_info,
+             HttpNetworkSession* session) {
+    stream_ = std::make_unique<BidirectionalStream>(
+        std::move(request_info), session,
+        /*send_request_headers_automatically=*/true, this);
+    run_loop_.Run();
+  }
+
+  const std::string& data_received() const { return data_received_; }
+  const base::StringPairs& trailers() const { return trailers_; }
+  int error() const { return error_; }
+
+  // BidirectionalStream::Delegate:
+  void OnStreamReady(bool request_headers_sent) override {}
+  void OnHeadersReceived(const quiche::HttpHeaderBlock& response_headers,
+                         const ProxyInfo& used_proxy_info) override {
+    ReadData();
+  }
+  void OnDataRead(int bytes_read) override {
+    data_received_.append(read_buf_->data(), bytes_read);
+    ReadData();
+  }
+  void OnDataSent() override {}
+  void OnTrailersReceived(const quiche::HttpHeaderBlock& trailers) override {
+    for (const auto& [name, value] : trailers) {
+      trailers_.emplace_back(name, value);
+    }
+  }
+  void OnFailed(int error) override {
+    error_ = error;
+    run_loop_.Quit();
+  }
+
+ private:
+  void ReadData() {
+    int rv = stream_->ReadData(read_buf_.get(), read_buf_->size());
+    while (rv > 0) {
+      data_received_.append(read_buf_->data(), rv);
+      rv = stream_->ReadData(read_buf_.get(), read_buf_->size());
+    }
+    if (rv == 0) {
+      run_loop_.Quit();
+    }
+  }
+
+  const scoped_refptr<IOBufferWithSize> read_buf_ =
+      base::MakeRefCounted<IOBufferWithSize>(4096);
+  std::string data_received_;
+  base::StringPairs trailers_;
+  int error_ = OK;
+  base::RunLoop run_loop_;
+  // Declared last so that `stream_` is destroyed first, since
+  // `BidirectionalStream` keeps a raw pointer to this delegate.
+  std::unique_ptr<BidirectionalStream> stream_;
+};
+
+}  // namespace
+
+TEST_P(EmbeddedTestServerTest, Http2Trailers) {
+  if (GetParam().protocol != HttpConnection::Protocol::kHttp2) {
+    GTEST_SKIP() << "Only HTTP/2 connections implement SendTrailersAndFinish()";
+  }
+
+  server_->RegisterRequestHandler(
+      base::BindRepeating(&HandlePrefixedRequest, "/trailers",
+                          base::BindRepeating(&HandleTrailersRequest)));
+  ASSERT_TRUE(StartServerAndSetUpContext());
+
+  auto request_info = std::make_unique<BidirectionalStreamRequestInfo>();
+  request_info->method = "GET";
+  request_info->url = server_->GetURL("/trailers");
+  request_info->end_stream_on_headers = true;
+  TrailersStreamDelegate delegate;
+  delegate.Start(std::move(request_info),
+                 context_->http_transaction_factory()->GetSession());
+
+  EXPECT_THAT(delegate.error(), IsOk());
+  EXPECT_EQ(delegate.data_received(), "body");
+  EXPECT_THAT(delegate.trailers(), testing::ElementsAre(testing::Pair(
+                                       "trailer-name", "trailer-value")));
 }
 
 TEST_P(EmbeddedTestServerTest, LargePost) {

@@ -53,6 +53,12 @@ class HttpResponseDelegate {
   // will hang until this is called.
   virtual void FinishResponse() = 0;
 
+  // Finishes the response with a trailer block. Call it instead of
+  // FinishResponse(), after the body is sent with SendContents(). Only HTTP/2
+  // connections support it: an HTTP/1 handler writes its own chunked body,
+  // trailers included, with SendContents().
+  virtual void SendTrailersAndFinish(const base::StringPairs& trailers) = 0;
+
   // The following functions are essentially shorthand for common combinations
   // of function calls that may have a more efficient layout than just calling
   // one after the other.

@@ -28,22 +28,28 @@ namespace {
 
 using http2::adapter::Http2VisitorInterface;
 
-std::vector<http2::adapter::Header> GenerateHeaders(HttpStatusCode status,
-                                                    base::StringPairs headers) {
-  std::vector<http2::adapter::Header> response_vector;
-  response_vector.emplace_back(
-      http2::adapter::HeaderRep(std::string(":status")),
-      http2::adapter::HeaderRep(base::NumberToString(status)));
+std::vector<http2::adapter::Header> ToHeaderBlock(
+    const base::StringPairs& headers) {
+  std::vector<http2::adapter::Header> header_block;
   for (const auto& header : headers) {
     // Connection (and related) headers are considered malformed and will
     // result in a client error
     if (base::EqualsCaseInsensitiveASCII(header.first, "connection"))
       continue;
-    response_vector.emplace_back(
+    header_block.emplace_back(
         http2::adapter::HeaderRep(base::ToLowerASCII(header.first)),
         http2::adapter::HeaderRep(header.second));
   }
+  return header_block;
+}
 
+std::vector<http2::adapter::Header> GenerateHeaders(HttpStatusCode status,
+                                                    base::StringPairs headers) {
+  std::vector<http2::adapter::Header> response_vector = ToHeaderBlock(headers);
+  response_vector.emplace(
+      response_vector.begin(),
+      http2::adapter::HeaderRep(std::string(":status")),
+      http2::adapter::HeaderRep(base::NumberToString(status)));
   return response_vector;
 }
 
@@ -101,6 +107,12 @@ class Http2Connection::ResponseDelegate : public HttpResponseDelegate {
   void FinishResponse() override {
     last_frame_ = true;
     connection_->adapter()->ResumeStream(stream_id_);
+    connection_->SendIfNotProcessing();
+  }
+
+  void SendTrailersAndFinish(const base::StringPairs& trailers) override {
+    // The adapter sends the trailers, with END_STREAM, once `chunks_` is sent.
+    connection_->adapter()->SubmitTrailer(stream_id_, ToHeaderBlock(trailers));
     connection_->SendIfNotProcessing();
   }
 

@@ -12,6 +12,7 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
+#include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "components/trusted_vault/test/fake_security_domains_server.h"
 #include "net/http/http_request_headers.h"
@@ -76,6 +77,10 @@ class ResponseExtractor : public net::test_server::HttpResponseDelegate {
   }
 
   void FinishResponse() override {}
+
+  void SendTrailersAndFinish(const base::StringPairs& trailers) override {
+    NOTREACHED();
+  }
 
   void SendContentsAndFinish(std::string_view contents) override {
     content_.append(contents);
