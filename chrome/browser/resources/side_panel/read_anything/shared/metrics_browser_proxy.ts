@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {HighlightGranularity} from '../read_anything_webui_enums.mojom-webui.js';
+
 export enum UmaName {
   HEADING_TO_PARAGRAPH_RATIO =
       'Accessibility.ReadAnything.DistilledPageStructure.HeadingToParagraphRatio',
@@ -135,23 +137,6 @@ export enum ReadAnythingSettingsAction {
   COUNT = 2,
 }
 // LINT.ThenChange(/tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingSettingsAction)
-
-// Enum for logging the reading highlight granularity.
-// These values are persisted to logs. Entries should not be renumbered and
-// numeric values should never be reused.
-//
-// LINT.IfChange(ReadAloudHighlightGranularity)
-export enum ReadAloudHighlightGranularity {
-  HIGHLIGHT_AUTO = 0,
-  HIGHLIGHT_OFF = 1,
-  HIGHLIGHT_WORD = 2,
-  HIGHLIGHT_PHRASE = 3,
-  HIGHLIGHT_SENTENCE = 4,
-
-  // Must be last.
-  COUNT = 5,
-}
-// LINT.ThenChange(/tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingHighlightGranularity)
 
 // Enum for logging when a read aloud speech setting is changed.
 // These values are persisted to logs. Entries should not be renumbered and
@@ -291,10 +276,10 @@ export class MetricsBrowserProxyImpl implements MetricsBrowserProxy {
         ReadAnythingNewPage.COUNT);
   }
 
-  recordHighlightGranularity(highlight: ReadAloudHighlightGranularity): void {
+  recordHighlightGranularity(highlight: HighlightGranularity): void {
     chrome.metricsPrivate.recordEnumerationValue(
         UmaName.HIGHLIGHT_GRANULARITY, highlight,
-        ReadAloudHighlightGranularity.COUNT);
+        HighlightGranularity.MAX_VALUE + 1);
   }
 
   recordVoiceType(voiceType: ReadAnythingVoiceType) {

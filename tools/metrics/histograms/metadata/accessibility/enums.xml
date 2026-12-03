@@ -2316,7 +2316,7 @@ Unknown properties are collapsed to zero. -->
   <int value="4" label="Hihglight sentence"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/browser/resources/side_panel/read_anything/shared/metrics_browser_proxy.ts:ReadAloudHighlightGranularity) -->
+<!-- LINT.ThenChange(//chrome/common/read_anything/read_anything_webui_enums.mojom:HighlightGranularity) -->
 
 <!-- LINT.IfChange(ReadAnythingLetterSpacing) -->
 

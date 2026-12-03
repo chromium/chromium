@@ -48,7 +48,10 @@ enum LineSpacing {
 // LINT.ThenChange(/tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingLineSpacing)
 
 [Extensible, Stable, Uuid="b8c27619-fe28-44a6-bb89-f4eda846b0f8"]
+// LINT.IfChange(HighlightGranularity)
 // Granularity used for highlighting text as it's spoken.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
 enum HighlightGranularity {
   // Automatically selects highlighting granularity based on voice speed.
   [Default]kOn = 0,
@@ -62,6 +65,7 @@ enum HighlightGranularity {
   [MinVersion=1] kPhrase = 3,
   [MinVersion=1] kSentence = 4,
 };
+// LINT.ThenChange(/tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingHighlightGranularity)
 
 [Extensible]
 // LINT.IfChange(LineFocus)
