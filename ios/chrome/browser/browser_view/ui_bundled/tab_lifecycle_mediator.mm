@@ -121,10 +121,7 @@
   }
 
   if (passwordTabHelper) {
-    DCHECK(_passwordControllerDelegate);
     DCHECK(_commandDispatcher);
-    passwordTabHelper->SetPasswordControllerDelegate(
-        _passwordControllerDelegate);
     passwordTabHelper->SetDispatcher(_commandDispatcher);
   }
 
@@ -326,7 +323,6 @@
   PasswordTabHelper* passwordTabHelper =
       PasswordTabHelper::FromWebState(webState);
   if (passwordTabHelper) {
-    passwordTabHelper->SetPasswordControllerDelegate(nil);
     passwordTabHelper->SetDispatcher(nil);
   }
 

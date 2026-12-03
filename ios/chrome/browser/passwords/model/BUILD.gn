@@ -49,8 +49,6 @@ source_set("model") {
     "ios_password_field_classification_model_handler_factory.mm",
     "ios_password_requirements_service_factory.cc",
     "ios_password_requirements_service_factory.h",
-    "notify_auto_signin_view_controller.h",
-    "notify_auto_signin_view_controller.mm",
     "password_check_observer_bridge.h",
     "password_check_observer_bridge.mm",
     "password_controller.h",
@@ -132,8 +130,6 @@ source_set("model") {
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/shared/public/features:system_flags",
     "//ios/chrome/browser/shared/ui/elements",
-    "//ios/chrome/browser/shared/ui/symbols",
-    "//ios/chrome/browser/shared/ui/util",
     "//ios/chrome/browser/signin/model",
     "//ios/chrome/browser/ssl/model",
     "//ios/chrome/browser/sync/model",
@@ -142,7 +138,6 @@ source_set("model") {
     "//ios/chrome/browser/web/model",
     "//ios/chrome/browser/webauthn/model",
     "//ios/chrome/browser/webdata_services/model",
-    "//ios/chrome/common/ui/util",
     "//ios/web/common",
     "//ios/web/public/js_messaging",
     "//net",
@@ -153,7 +148,6 @@ source_set("model") {
   ]
   public_deps = [
     ":password_check_manager",
-    ":password_controller_delegate",
     ":store_factory",
   ]
 }
@@ -182,10 +176,6 @@ source_set("native_keystroke_autologin") {
     "//ios/web/public/js_messaging",
   ]
   frameworks = [ "UIKit.framework" ]
-}
-
-source_set("password_controller_delegate") {
-  sources = [ "password_controller_delegate.h" ]
 }
 
 source_set("store_factory") {

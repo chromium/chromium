@@ -62,10 +62,6 @@ class PasskeyTabHelper;
 
 @property(readonly, nonatomic) ProfileIOS* profile;
 
-// Shows UI to notify the user about auto sign in.
-- (void)showAutosigninNotification:
-    (std::unique_ptr<password_manager::PasswordForm>)formSignedIn;
-
 @end
 
 // Histogram names for Touch to Fill submission metrics.

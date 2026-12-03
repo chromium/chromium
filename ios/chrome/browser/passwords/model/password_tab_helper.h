@@ -13,7 +13,6 @@
 @class CommandDispatcher;
 @protocol FormSuggestionProvider;
 @class PasswordController;
-@protocol PasswordControllerDelegate;
 @protocol PasswordGenerationProvider;
 @protocol PasswordsUiDelegate;
 @class SharedPasswordController;
@@ -33,9 +32,6 @@ class PasswordTabHelper : public web::WebStateObserver,
   PasswordTabHelper& operator=(const PasswordTabHelper&) = delete;
 
   ~PasswordTabHelper() override;
-
-  // Sets the PasswordController delegate.
-  void SetPasswordControllerDelegate(id<PasswordControllerDelegate> delegate);
 
   // Sets the CommandDispatcher.
   void SetDispatcher(CommandDispatcher* dispatcher);

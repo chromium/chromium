@@ -10,7 +10,6 @@
 @protocol AppLauncherTabHelperBrowserPresentationProvider;
 @class CommandDispatcher;
 @protocol DownloadManagerTabHelperDelegate;
-@protocol PasswordControllerDelegate;
 @class PrintCoordinator;
 @protocol RepostFormTabHelperDelegate;
 @class SadTabCoordinator;
@@ -41,8 +40,6 @@ class Browser;
 @property(nonatomic, assign) TabInsertionBrowserAgent* tabInsertionBrowserAgent;
 @property(nonatomic, weak) id<OverscrollActionsControllerDelegate>
     overscrollActionsDelegate;
-@property(nonatomic, weak) id<PasswordControllerDelegate>
-    passwordControllerDelegate;
 @property(nonatomic, weak) id<SnapshotGeneratorDelegate>
     snapshotGeneratorDelegate;
 @property(nonatomic, weak) id<AppLauncherTabHelperBrowserPresentationProvider>

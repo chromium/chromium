@@ -130,7 +130,6 @@
 #import "ios/chrome/browser/overlays/model/public/overlay_presenter.h"
 #import "ios/chrome/browser/overscroll_actions/model/overscroll_actions_tab_helper.h"
 #import "ios/chrome/browser/overscroll_actions/ui_bundled/overscroll_actions_controller.h"
-#import "ios/chrome/browser/passwords/model/password_controller_delegate.h"
 #import "ios/chrome/browser/popup_menu/coordinator/popup_menu_coordinator.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/public/features.h"
 #import "ios/chrome/browser/prerender/model/prerender_browser_agent.h"
@@ -271,7 +270,6 @@
 #import "ios/public/provider/chrome/browser/voice_search/voice_search_controller.h"
 #import "ios/public/provider/chrome/browser/voice_search/voice_search_coordinator_delegate.h"
 #import "ios/web/public/web_state.h"
-#import "ios/web/public/web_state_id.h"
 #import "ui/base/l10n/l10n_util.h"
 
 #if BUILDFLAG(ENABLE_SWIFT_CXX_INTEROP)
@@ -298,7 +296,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
     NetExportTabHelperDelegate,
     NewTabPageCommands,
     OverscrollActionsControllerDelegate,
-    PasswordControllerDelegate,
     PrerenderBrowserAgentDelegate,
     PrimaryAccountReauthCommands,
     ReSigninPresenter,
@@ -875,7 +872,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
           ->GetNotificationCallback();
 
   self.tabLifecycleMediator.baseViewController = self.viewController;
-  self.tabLifecycleMediator.passwordControllerDelegate = self;
 
   _webNavigationBrowserAgent->SetDelegate(self);
 
@@ -2958,21 +2954,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 - (id<FullscreenCommands>)fullscreenHandlerForOverscrollActionsController:
     (OverscrollActionsController*)controller {
   return HandlerForProtocol(self.dispatcher, FullscreenCommands);
-}
-
-#pragma mark - PasswordControllerDelegate methods
-
-- (BOOL)displaySignInNotification:(UIViewController*)viewController
-                        fromTabId:(web::WebStateID)tabId {
-  // Ignore unless the call comes from currently visible tab.
-  web::WebStateID visibleTabId = self.activeWebState->GetUniqueIdentifier();
-  if (tabId != visibleTabId) {
-    return NO;
-  }
-  [self.viewController addChildViewController:viewController];
-  [self.viewController.view addSubview:viewController.view];
-  [viewController didMoveToParentViewController:self.viewController];
-  return YES;
 }
 
 #pragma mark - RepostFormCoordinatorDelegate

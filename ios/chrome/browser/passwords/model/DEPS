@@ -22,10 +22,3 @@ include_rules = [
   "+ios/chrome/browser/webdata_services/model",
   # keep-sorted end
 ]
-
-specific_include_rules = {
-  "^notify_auto_signin_view_controller.mm": [
-    "+ios/chrome/browser/shared/ui/util/rtl_geometry.h",
-    "+ios/chrome/browser/shared/ui/util/uikit_ui_util.h",
-  ],
-}

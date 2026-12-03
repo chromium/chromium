@@ -277,9 +277,7 @@ IOSChromePasswordManagerClient::GetPasswordChangeService() const {
 void IOSChromePasswordManagerClient::NotifyUserAutoSignin(
     std::vector<std::unique_ptr<password_manager::PasswordForm>> local_forms,
     const url::Origin& origin) {
-  DCHECK(!local_forms.empty());
-  helper_.NotifyUserAutoSignin();
-  [bridge_ showAutosigninNotification:std::move(local_forms[0])];
+  NOTIMPLEMENTED();
 }
 
 void IOSChromePasswordManagerClient::NotifyUserCouldBeAutoSignedIn(

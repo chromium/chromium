@@ -17,11 +17,6 @@
 
 PasswordTabHelper::~PasswordTabHelper() = default;
 
-void PasswordTabHelper::SetPasswordControllerDelegate(
-    id<PasswordControllerDelegate> delegate) {
-  controller_.delegate = delegate;
-}
-
 void PasswordTabHelper::SetDispatcher(CommandDispatcher* dispatcher) {
   controller_.dispatcher = dispatcher;
 }

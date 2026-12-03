@@ -15,13 +15,10 @@
 #import <vector>
 
 #import "base/apple/foundation_util.h"
-#import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
-#import "base/time/time.h"
-#import "base/timer/timer.h"
 #import "base/values.h"
 #import "components/autofill/core/browser/suggestions/suggestion_type.h"
 #import "components/autofill/core/common/autofill_features.h"
@@ -36,7 +33,6 @@
 #import "components/infobars/core/infobar_manager.h"
 #import "components/keyed_service/core/service_access_type.h"
 #import "components/password_manager/core/browser/password_bubble_experiment.h"
-#import "components/password_manager/core/browser/password_form.h"
 #import "components/password_manager/core/browser/password_form_manager_for_ui.h"
 #import "components/password_manager/core/browser/password_generation_frame_helper.h"
 #import "components/password_manager/core/browser/password_manager.h"
@@ -67,8 +63,6 @@
 #import "ios/chrome/browser/passwords/model/ios_chrome_account_password_store_factory.h"
 #import "ios/chrome/browser/passwords/model/ios_chrome_profile_password_store_factory.h"
 #import "ios/chrome/browser/passwords/model/ios_chrome_shared_password_controller.h"
-#import "ios/chrome/browser/passwords/model/notify_auto_signin_view_controller.h"
-#import "ios/chrome/browser/passwords/model/password_controller_delegate.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
@@ -87,7 +81,6 @@
 #import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/web_state.h"
-#import "ios/web/public/web_state_id.h"
 #import "ui/base/device_form_factor.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 #import "url/gurl.h"
@@ -98,13 +91,11 @@ using autofill::FormData;
 using autofill::FormRendererId;
 using autofill::PasswordFormGenerationData;
 using base::SysNSStringToUTF16;
-using base::SysUTF16ToNSString;
 using base::SysUTF8ToNSString;
 using l10n_util::GetNSString;
 using l10n_util::GetNSStringF;
 using password_manager::AccountSelectFillData;
 using password_manager::FillData;
-using password_manager::PasswordForm;
 using password_manager::PasswordFormManagerForUI;
 using password_manager::PasswordGenerationFrameHelper;
 using password_manager::PasswordManager;
@@ -116,17 +107,9 @@ using web::WebState;
 namespace {
 // Types of password infobars to display.
 enum class PasswordInfoBarType { SAVE, UPDATE };
-
-// Duration for notify user auto-sign in dialog being displayed.
-constexpr int kNotifyAutoSigninDuration = 3;  // seconds
 }  // namespace
 
 @interface PasswordController () <SharedPasswordControllerDelegate>
-
-// View controller for auto sign-in notification, owned by this
-// PasswordController.
-@property(nonatomic, strong)
-    NotifyUserAutoSigninViewController* notifyAutoSigninViewController;
 
 // Displays infobar for `form` with `type`. If `type` is UPDATE, the user
 // is prompted to update the password. If `type` is SAVE, the user is prompted
@@ -138,10 +121,6 @@ constexpr int kNotifyAutoSigninDuration = 3;  // seconds
 // Removes infobar for given `type` if it exists. If it is not found the
 // request is silently ignored (because that use case is expected).
 - (void)removeInfoBarOfType:(PasswordInfoBarType)type manual:(BOOL)manual;
-
-// Hides auto sign-in notification. Removes the view from superview and destroys
-// the controller.
-- (void)hideAutosigninNotification;
 
 @end
 
@@ -159,13 +138,6 @@ constexpr int kNotifyAutoSigninDuration = 3;  // seconds
 
   // Bridge to observe WebState from Objective-C.
   std::unique_ptr<web::WebStateObserverBridge> _webStateObserverBridge;
-
-  // Timer for hiding "Signing in as ..." notification.
-  base::OneShotTimer _notifyAutoSigninTimer;
-
-  // User credential waiting to be displayed in autosign-in snackbar, once tab
-  // becomes active.
-  std::unique_ptr<PasswordForm> _pendingAutoSigninPasswordForm;
 }
 
 - (instancetype)initWithWebState:(WebState*)webState {
@@ -243,22 +215,6 @@ constexpr int kNotifyAutoSigninDuration = 3;  // seconds
 }
 
 #pragma mark - CRWWebStateObserver
-
-// If Tab was shown, and there is a pending PasswordForm, display autosign-in
-// notification.
-- (void)webStateWasShown:(WebState*)webState {
-  DCHECK_EQ(_webState, webState);
-  if (_pendingAutoSigninPasswordForm) {
-    [self showAutosigninNotification:std::move(_pendingAutoSigninPasswordForm)];
-    _pendingAutoSigninPasswordForm.reset();
-  }
-}
-
-// If Tab was hidden, hide auto sign-in notification.
-- (void)webStateWasHidden:(WebState*)webState {
-  DCHECK_EQ(_webState, webState);
-  [self hideAutosigninNotification];
-}
 
 - (void)webStateDestroyed:(WebState*)webState {
   DCHECK_EQ(_webState, webState);
@@ -350,41 +306,6 @@ constexpr int kNotifyAutoSigninDuration = 3;  // seconds
   auto infobar = std::make_unique<InfoBarIOS>(InfobarType::kInfobarTypeConfirm,
                                               std::move(delegate));
   InfoBarManagerImpl::FromWebState(_webState)->AddInfoBar(std::move(infobar));
-}
-
-// Shows auto sign-in notification and schedules hiding it after 3 seconds.
-- (void)showAutosigninNotification:(std::unique_ptr<PasswordForm>)formSignedIn {
-  if (!_webState) {
-    return;
-  }
-
-  // If a notification is already being displayed, hides the old one, then shows
-  // the new one.
-  if (self.notifyAutoSigninViewController) {
-    _notifyAutoSigninTimer.Stop();
-    [self hideAutosigninNotification];
-  }
-
-  // Creates view controller then shows the subview.
-  self.notifyAutoSigninViewController =
-      [[NotifyUserAutoSigninViewController alloc]
-          initWithUsername:SysUTF16ToNSString(formSignedIn->username_value)];
-  if (![_delegate displaySignInNotification:self.notifyAutoSigninViewController
-                                  fromTabId:_webState->GetUniqueIdentifier()]) {
-    // The notification was not shown. Store the password form in
-    // `_pendingAutoSigninPasswordForm` to show the notification later.
-    _pendingAutoSigninPasswordForm = std::move(formSignedIn);
-    self.notifyAutoSigninViewController = nil;
-    return;
-  }
-
-  // Hides notification after 3 seconds.
-  __weak PasswordController* weakSelf = self;
-  _notifyAutoSigninTimer.Start(FROM_HERE,
-                               base::Seconds(kNotifyAutoSigninDuration),
-                               base::BindRepeating(^{
-                                 [weakSelf hideAutosigninNotification];
-                               }));
 }
 
 - (void)showPasswordBreachForLeakType:(CredentialLeakType)leakType
@@ -535,13 +456,6 @@ constexpr int kNotifyAutoSigninDuration = 3;  // seconds
       break;
     }
   }
-}
-
-- (void)hideAutosigninNotification {
-  [self.notifyAutoSigninViewController willMoveToParentViewController:nil];
-  [self.notifyAutoSigninViewController.view removeFromSuperview];
-  [self.notifyAutoSigninViewController removeFromParentViewController];
-  self.notifyAutoSigninViewController = nil;
 }
 
 #pragma mark - SharedPasswordControllerDelegate

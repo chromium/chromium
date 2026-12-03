@@ -20,7 +20,6 @@
 
 @class CommandDispatcher;
 @class SharedPasswordController;
-@protocol PasswordControllerDelegate;
 
 namespace password_manager {
 class PasswordManagerClient;
@@ -53,9 +52,6 @@ class PasswordReuseDetectionManagerClient;
 @property(nonatomic, readonly)
     safe_browsing::PasswordReuseDetectionManagerClient*
         passwordReuseDetectionManagerClient;
-
-// Delegate used by this PasswordController to show UI on BVC.
-@property(weak, nonatomic) id<PasswordControllerDelegate> delegate;
 
 // CommandDispatcher for dispatching commands.
 @property(nonatomic) CommandDispatcher* dispatcher;
