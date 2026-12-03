@@ -148,6 +148,7 @@ source_set("browser_tests") {
     "//chrome/test:test_support_ui",
     "//components/embedder_support",
     "//components/infobars/content",
+    "//components/javascript_dialogs",
     "//components/page_load_metrics/browser:test_support",
     "//components/password_manager/content/common",
     "//testing/gmock",
