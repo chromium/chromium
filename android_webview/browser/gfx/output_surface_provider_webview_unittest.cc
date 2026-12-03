@@ -46,8 +46,10 @@ class OutputSurfaceProviderWebViewTest : public testing::Test {
   FakeHWUIGLContext gl_context_;
 };
 
+// TODO(crbug.com/593026793): 100% flaky in-batch on Android CI due to
+// SyncPointOrderData DCHECK failure.
 TEST_F(OutputSurfaceProviderWebViewTest,
-       SkipsLostCachedContextAndReturnsNullOutputSurface) {
+       DISABLED_SkipsLostCachedContextAndReturnsNullOutputSurface) {
   ScopedAppGLStateRestore state_restore(ScopedAppGLStateRestore::MODE_DRAW);
 
   auto provider1 = std::make_unique<OutputSurfaceProviderWebView>(
