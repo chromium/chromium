@@ -10152,9 +10152,10 @@
             ],
             "experiments": [
                 {
-                    "name": "Enabled_Warming300s_20261021",
+                    "name": "Enabled_Warming300s_20261203",
                     "params": {
-                        "glic-warming-delay-ms": "300000"
+                        "glic-warming-delay-ms": "300000",
+                        "glic-warming-min-required-ram-mb": "7168"
                     },
                     "enable_features": [
                         "GlicContentsInitiallyHidden",
