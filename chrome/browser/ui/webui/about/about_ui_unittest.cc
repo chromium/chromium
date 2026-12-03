@@ -4,12 +4,17 @@
 
 #include "chrome/browser/ui/webui/about/about_ui.h"
 
+#include <stdint.h>
+
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "ash/constants/webui_url_constants.h"
 #include "base/base64.h"
+#include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -24,6 +29,7 @@
 #include "chrome/browser/ui/webui/ash/login/demo_preferences_screen_handler.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/common/webui_url_constants.h"
+#include "chrome/grit/browser_resources.h"
 #include "chrome/test/base/scoped_browser_locale.h"
 #include "chromeos/ash/components/dbus/dbus_thread_manager.h"
 #include "chromeos/ash/components/system/fake_statistics_provider.h"
@@ -32,14 +38,18 @@
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/brotli/src/c/include/brotli/encode.h"
 #include "third_party/zlib/google/compression_utils.h"
+#include "ui/base/resource/resource_bundle.h"
 
 namespace {
 
 constexpr char kChromeOSCreditsPath[] =
     "/opt/google/chrome/resources/about_os_credits.html";
-constexpr char kChromeOSCreditsCompressedPath[] =
+constexpr char kChromeOSCreditsGzipPath[] =
     "/opt/google/chrome/resources/about_os_credits.html.gz";
+constexpr char kChromeOSCreditsBrotliPath[] =
+    "/opt/google/chrome/resources/about_os_credits.html.br";
 
 class TestDataReceiver {
  public:
@@ -187,21 +197,64 @@ class ChromeOSCreditsTest : public testing::Test {
     tested_html_source_->SetOSCreditsPrefixForTesting(resources_dir_.GetPath());
   }
 
-  bool CreateHtmlCredits() {
+  bool CreateHtmlCredits(std::string_view contents = kTestHtml) {
     return base::WriteFile(resources_dir_.GetPath().Append(
                                base::FilePath(kChromeOSCreditsPath).BaseName()),
-                           kTestHtml);
+                           contents);
   }
 
-  bool CreateCompressedHtmlCredits() {
+  bool CreateCompressedHtmlCredits(std::string_view contents = kTestHtml) {
     std::string compressed;
-    if (!compression::GzipCompress(std::string(kTestHtml), &compressed)) {
+    if (!compression::GzipCompress(std::string(contents), &compressed)) {
       return false;
     }
     return base::WriteFile(
         resources_dir_.GetPath().Append(
-            base::FilePath(kChromeOSCreditsCompressedPath).BaseName()),
+            base::FilePath(kChromeOSCreditsGzipPath).BaseName()),
         compressed);
+  }
+
+  std::optional<std::vector<uint8_t>> BrotliCompress(
+      std::string_view contents,
+      int window_bits = BROTLI_DEFAULT_WINDOW) {
+    std::vector<uint8_t> compressed(
+        BrotliEncoderMaxCompressedSize(contents.size()));
+    size_t compressed_size = compressed.size();
+    if (!BrotliEncoderCompress(BROTLI_DEFAULT_QUALITY, window_bits,
+                               BROTLI_MODE_TEXT, contents.size(),
+                               base::as_byte_span(contents).data(),
+                               &compressed_size, compressed.data())) {
+      return std::nullopt;
+    }
+    compressed.resize(compressed_size);
+    return compressed;
+  }
+
+  bool WriteRawBrotliCredits(base::span<const uint8_t> data) {
+    return base::WriteFile(
+        resources_dir_.GetPath().Append(
+            base::FilePath(kChromeOSCreditsBrotliPath).BaseName()),
+        data);
+  }
+
+  bool CreateBrotliCompressedHtmlCredits(
+      std::string_view contents = kTestHtml,
+      int window_bits = BROTLI_DEFAULT_WINDOW) {
+    std::optional<std::vector<uint8_t>> compressed =
+        BrotliCompress(contents, window_bits);
+    if (!compressed) {
+      return false;
+    }
+    return WriteRawBrotliCredits(*compressed);
+  }
+
+  void ExpectBundledCredits(const TestDataReceiver& data_receiver) const {
+    const std::string bundled =
+        ui::ResourceBundle::GetSharedInstance().LoadDataResourceString(
+            IDR_OS_CREDITS_HTML);
+    ASSERT_FALSE(bundled.empty());
+    EXPECT_TRUE(data_receiver.data_received());
+    EXPECT_EQ(data_receiver.data(), bundled);
   }
 
   // Starts data request with the |request_url|.
@@ -246,6 +299,67 @@ TEST_F(ChromeOSCreditsTest, Compressed) {
 
   EXPECT_TRUE(data_receiver.data_received());
   EXPECT_EQ(data_receiver.data(), kTestHtml);
+}
+
+// Verify that it reads brotli compressed html file
+TEST_F(ChromeOSCreditsTest, BrotliCompressed) {
+  ASSERT_TRUE(CreateBrotliCompressedHtmlCredits());
+  TestDataReceiver data_receiver;
+  StartRequest(&data_receiver);
+
+  EXPECT_TRUE(data_receiver.data_received());
+  EXPECT_EQ(data_receiver.data(), kTestHtml);
+}
+
+// Verify that streaming brotli decompression handles payloads larger than the
+// internal output chunk buffer.
+TEST_F(ChromeOSCreditsTest, BrotliCompressedLarge) {
+  std::string large_html;
+  large_html.reserve(150 * 1024);
+  for (int i = 0; i < 5000; ++i) {
+    large_html += kTestHtml;
+  }
+  ASSERT_TRUE(CreateBrotliCompressedHtmlCredits(large_html));
+  TestDataReceiver data_receiver;
+  StartRequest(&data_receiver);
+
+  EXPECT_TRUE(data_receiver.data_received());
+  EXPECT_EQ(data_receiver.data(), large_html);
+}
+
+// Verify that brotli decompression supports large-window streams.
+TEST_F(ChromeOSCreditsTest, BrotliCompressedLargeWindow) {
+  ASSERT_TRUE(CreateBrotliCompressedHtmlCredits(kTestHtml,
+                                                BROTLI_LARGE_MAX_WINDOW_BITS));
+  TestDataReceiver data_receiver;
+  StartRequest(&data_receiver);
+
+  EXPECT_TRUE(data_receiver.data_received());
+  EXPECT_EQ(data_receiver.data(), kTestHtml);
+}
+
+// Verify that gzip is preferred over brotli when both exist.
+TEST_F(ChromeOSCreditsTest, GzipPreferredOverBrotli) {
+  constexpr char kGzipHtml[] = "<html><body>gzip</body></html>";
+  constexpr char kBrotliHtml[] = "<html><body>brotli</body></html>";
+  ASSERT_TRUE(CreateCompressedHtmlCredits(kGzipHtml));
+  ASSERT_TRUE(CreateBrotliCompressedHtmlCredits(kBrotliHtml));
+  TestDataReceiver data_receiver;
+  StartRequest(&data_receiver);
+
+  EXPECT_TRUE(data_receiver.data_received());
+  EXPECT_EQ(data_receiver.data(), kGzipHtml);
+}
+
+// Verify that a corrupted brotli file falls back to the bundled resource.
+TEST_F(ChromeOSCreditsTest, BrotliCorrupted) {
+  // 0x91 triggers BROTLI_DECODER_ERROR_FORMAT_WINDOW_BITS in the header.
+  constexpr uint8_t kCorruptedBrotli[] = {0x91, 0xff, 0xff, 0xff};
+  ASSERT_TRUE(WriteRawBrotliCredits(kCorruptedBrotli));
+  TestDataReceiver data_receiver;
+  StartRequest(&data_receiver);
+
+  ExpectBundledCredits(data_receiver);
 }
 
 // Verify that it falls back to a default

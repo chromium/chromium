@@ -65,12 +65,15 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include <map>
+#include <optional>
 
 #include "ash/constants/webui_url_constants.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "base/base64.h"
+#include "base/containers/span.h"
 #include "base/i18n/language_tag.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_view_util.h"
 #include "chrome/browser/ash/crostini/crostini_features.h"
 #include "chrome/browser/ash/crostini/crostini_manager.h"
 #include "chrome/browser/ash/customization/customization_document.h"
@@ -83,6 +86,7 @@
 #include "components/application_locale_storage/application_locale_storage.h"
 #include "components/component_updater/ash/component_manager_ash.h"
 #include "components/language/core/common/locale_util.h"
+#include "third_party/brotli/src/c/include/brotli/decode.h"  // nogncheck
 #include "third_party/cros_system_api/dbus/service_constants.h"
 #include "third_party/zlib/google/compression_utils.h"
 #endif
@@ -100,12 +104,64 @@ constexpr char kStringsJsPath[] = "strings.js";
 
 constexpr char kTerminaCreditsPath[] = "about_os_credits.html";
 
-// Source for chrome://os-credits. On some devices, this will be compressed.
-// Check both.
+// Source for chrome://os-credits. On some devices, this will be compressed
+// with gzip or brotli. Check all.
 constexpr char kChromeOSCreditsPath[] =
     "/opt/google/chrome/resources/about_os_credits.html";
-constexpr char kChromeOSCreditsCompressedPath[] =
+constexpr char kChromeOSCreditsGzipPath[] =
     "/opt/google/chrome/resources/about_os_credits.html.gz";
+constexpr char kChromeOSCreditsBrotliPath[] =
+    "/opt/google/chrome/resources/about_os_credits.html.br";
+
+struct BrotliDecoderStateDeleter {
+  void operator()(BrotliDecoderState* state) const {
+    BrotliDecoderDestroyInstance(state);
+  }
+};
+
+std::optional<std::string> BrotliUncompress(std::string_view input) {
+  if (input.empty()) {
+    return std::nullopt;
+  }
+
+  std::unique_ptr<BrotliDecoderState, BrotliDecoderStateDeleter> state(
+      BrotliDecoderCreateInstance(/*alloc_func=*/nullptr,
+                                  /*free_func=*/nullptr, /*opaque=*/nullptr));
+  if (!state) {
+    return std::nullopt;
+  }
+
+  // Allow decoding large-window streams produced by `brotli --large_window`.
+  BrotliDecoderSetParameter(state.get(), BROTLI_DECODER_PARAM_LARGE_WINDOW, 1u);
+
+  std::string uncompressed;
+  base::span<const uint8_t> remaining_in = base::as_byte_span(input);
+  std::vector<uint8_t> buffer(64 * 1024);
+
+  while (true) {
+    size_t available_in = remaining_in.size();
+    const uint8_t* next_in = remaining_in.data();
+    size_t available_out = buffer.size();
+    uint8_t* next_out = buffer.data();
+
+    const BrotliDecoderResult result = BrotliDecoderDecompressStream(
+        state.get(), &available_in, &next_in, &available_out, &next_out,
+        /*total_out=*/nullptr);
+    remaining_in = remaining_in.last(available_in);
+    uncompressed.append(base::as_string_view(
+        base::span(buffer).first(buffer.size() - available_out)));
+
+    if (result == BROTLI_DECODER_RESULT_SUCCESS) {
+      if (!remaining_in.empty()) {
+        return std::nullopt;
+      }
+      return uncompressed;
+    }
+    if (result != BROTLI_DECODER_RESULT_NEEDS_MORE_OUTPUT) {
+      return std::nullopt;
+    }
+  }
+}
 
 // Loads bundled terms of service contents (Eula, OEM Eula, Play Store Terms).
 // The online version of terms is fetched in OOBE screen javascript. This is
@@ -234,11 +290,11 @@ class ChromeOSCreditsHandler
         base::BindOnce(&ChromeOSCreditsHandler::ResponseOnUIThread, this));
   }
 
-  // LoadCreditsFileAsync first attempts to load the uncompressed credits file.
-  // Then, if that's not present, it attempts to load and decompress the
-  // compressed credits file.
-  // If both fails, fall back to default contents as handled in
-  // ResponseOnUIThread.
+  // `LoadCreditsFileAsync()` first attempts to load the uncompressed credits
+  // file. Then, if that's not present, it attempts to load and decompress the
+  // gzip compressed credits file, followed by the brotli compressed credits
+  // file. If all fail, fall back to default contents as handled in
+  // `ResponseOnUIThread()`.
   void LoadCreditsFileAsync() {
     if (prefix_.empty()) {
       prefix_ = base::FilePath(kChromeOSCreditsPath).DirName();
@@ -250,23 +306,35 @@ class ChromeOSCreditsHandler
       return;
     }
 
-    // Decompressed not present; load compressed.
-    base::FilePath compressed_credits = prefix_.Append(
-        base::FilePath(kChromeOSCreditsCompressedPath).BaseName());
+    // Decompressed not present; try gzip compressed.
+    base::FilePath gzip_credits =
+        prefix_.Append(base::FilePath(kChromeOSCreditsGzipPath).BaseName());
     std::string compressed;
-    if (!base::ReadFileToString(compressed_credits, &compressed)) {
-      // File with credits not found, ResponseOnUIThread will load credits
-      // from resources if contents_ is empty.
-      contents_.clear();
+    if (base::ReadFileToString(gzip_credits, &compressed)) {
+      if (!compression::GzipUncompress(compressed, &contents_)) {
+        LOG(ERROR) << "Decompressing gzip OS credits failed";
+        contents_.clear();
+      }
       return;
     }
 
-    // Decompress.
-    if (!compression::GzipUncompress(compressed, &contents_)) {
-      LOG(DFATAL) << "Decompressing os credits failed";
-      contents_.clear();
+    // Gzip not present; try brotli compressed.
+    base::FilePath brotli_credits =
+        prefix_.Append(base::FilePath(kChromeOSCreditsBrotliPath).BaseName());
+    if (base::ReadFileToString(brotli_credits, &compressed)) {
+      if (std::optional<std::string> uncompressed =
+              BrotliUncompress(compressed)) {
+        contents_ = std::move(*uncompressed);
+      } else {
+        LOG(ERROR) << "Decompressing brotli OS credits failed";
+        contents_.clear();
+      }
       return;
     }
+
+    // File with credits not found, `ResponseOnUIThread()` will load credits
+    // from resources if `contents_` is empty.
+    contents_.clear();
   }
 
   void ResponseOnUIThread() {

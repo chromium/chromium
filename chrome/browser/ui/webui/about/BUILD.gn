@@ -50,6 +50,7 @@ source_set("impl") {
       "//chrome/browser/ash/login/demo_mode",
       "//chromeos/ash/components/system",
       "//components/component_updater/ash",
+      "//third_party/brotli:dec",
     ]
   }
 }
@@ -62,6 +63,7 @@ if (is_chromeos) {
     deps = [
       ":about",
       "//base",
+      "//chrome/browser:resources",
       "//chrome/browser/ash/login",
       "//chrome/browser/ash/login/demo_mode",
       "//chrome/browser/ui/ash/login:test_support",
@@ -75,7 +77,9 @@ if (is_chromeos) {
       "//content/test:test_support",
       "//testing/gmock",
       "//testing/gtest",
+      "//third_party/brotli:enc",
       "//third_party/zlib/google:compression_utils",
+      "//ui/base",
     ]
   }
 }

@@ -1,5 +1,9 @@
 specific_include_rules = {
   "about_ui\\.cc": [
     "+ash/strings",
+    "+third_party/brotli/src/c/include/brotli/decode.h",
+  ],
+  "about_ui_unittest\\.cc": [
+    "+third_party/brotli/src/c/include/brotli/encode.h",
   ],
 }
