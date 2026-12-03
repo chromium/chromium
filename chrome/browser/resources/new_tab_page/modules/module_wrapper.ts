@@ -4,8 +4,8 @@
 
 import {assert} from 'chrome://resources/js/assert.js';
 import {EventTracker} from 'chrome://resources/js/event_tracker.js';
-import {CrLitElement, render} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import {CrLitElement, render} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {recordDuration, recordOccurrence, recordPerdecage, recordSparseValueWithPersistentHash} from '../metrics_utils.js';
 import {browserProxyFactory} from '../new_tab_page.mojom-webui.js';
@@ -14,6 +14,8 @@ import {WindowProxy} from '../window_proxy.js';
 import type {ModuleDescriptor} from './module_descriptor.js';
 import {getCss} from './module_wrapper.css.js';
 import {getHtml} from './module_wrapper.html.js';
+import type {WidgetSpan} from './widget_resize_controller.js';
+import {clampWidgetColSpan, clampWidgetRowSpan, WidgetResizeController} from './widget_resize_controller.js';
 
 /** @fileoverview Element that implements the common module UI. */
 
@@ -22,6 +24,8 @@ export interface ModuleInstance {
   descriptor: ModuleDescriptor;
   initialized: boolean;
   impressed: boolean;
+  colSpan?: number;
+  rowSpan?: number;
 }
 
 export interface ModuleWrapperElement {
@@ -54,15 +58,120 @@ export class ModuleWrapperElement extends CrLitElement {
       module: {
         type: Object,
       },
+      widgetPlatformEnabled: {
+        type: Boolean,
+        reflect: true,
+        attribute: 'widget-platform-enabled',
+      },
+      colSpan: {type: Number},
+      rowSpan: {type: Number},
+      maxColSpan: {type: Number},
+      resizing_: {
+        type: Boolean,
+        reflect: true,
+        attribute: 'resizing',
+      },
     };
   }
 
   accessor module: ModuleInstance|null = null;
+  accessor widgetPlatformEnabled: boolean = false;
+  accessor colSpan: number = 1;
+  accessor rowSpan: number = 1;
+  accessor maxColSpan: number = 5;
+  protected accessor resizing_: boolean = false;
   private eventTracker_: EventTracker = new EventTracker();
+  private resizeController_: WidgetResizeController =
+      new WidgetResizeController({
+        element: this,
+        getColSpan: () => this.getEffectiveColSpan_(),
+        getRowSpan: () => this.getEffectiveRowSpan_(),
+        getMaxColSpan: () => this.maxColSpan,
+        onResizingChanged:
+            (resizing: boolean) => {
+              this.resizing_ = resizing;
+            },
+        onSpanChanged: (span: WidgetSpan) => this.applySpan_(span),
+      });
+
+  protected getEffectiveColSpan_(): number {
+    return clampWidgetColSpan(this.colSpan, this.maxColSpan);
+  }
+
+  protected getEffectiveRowSpan_(): number {
+    return clampWidgetRowSpan(this.rowSpan);
+  }
+
+  // TODO(b/584875883): Localize resize handle title before launch.
+  protected getResizeTitle_(): string {
+    return `Drag corner to resize (${this.getEffectiveColSpan_()} × ${
+        this.getEffectiveRowSpan_()})`;
+  }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.resizeController_.destroy();
     this.eventTracker_.removeAll();
+  }
+
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+    if (changedProperties.has('widgetPlatformEnabled') ||
+        changedProperties.has('colSpan') || changedProperties.has('rowSpan') ||
+        changedProperties.has('maxColSpan') ||
+        changedProperties.has('module')) {
+      this.updateGridSpanStyles_();
+    }
+  }
+
+  protected onResizeHandlePointerdown_(e: PointerEvent) {
+    if (!this.widgetPlatformEnabled) {
+      return;
+    }
+    this.resizeController_.onPointerDown(e);
+  }
+
+  protected onResizeHandlePointermove_(e: PointerEvent) {
+    this.resizeController_.onPointerMove(e);
+  }
+
+  protected onResizeHandlePointerup_(e: PointerEvent) {
+    this.resizeController_.onPointerEnd(e);
+  }
+
+  protected onResizeHandlePointercancel_(e: PointerEvent) {
+    this.resizeController_.onPointerEnd(e);
+  }
+
+  protected onResizeHandleLostpointercapture_(e: PointerEvent) {
+    this.resizeController_.onPointerEnd(e);
+  }
+
+  private applySpan_(span: WidgetSpan) {
+    this.colSpan = span.colSpan;
+    this.rowSpan = span.rowSpan;
+    if (this.module) {
+      this.module.colSpan = span.colSpan;
+      this.module.rowSpan = span.rowSpan;
+    }
+  }
+
+  private updateGridSpanStyles_() {
+    if (!this.widgetPlatformEnabled) {
+      this.style.removeProperty('--widget-col-span');
+      this.style.removeProperty('--widget-row-span');
+      return;
+    }
+
+    const effectiveColSpan = this.getEffectiveColSpan_();
+    const effectiveRowSpan = this.getEffectiveRowSpan_();
+    this.style.setProperty('--widget-col-span', `${effectiveColSpan}`);
+    this.style.setProperty('--widget-row-span', `${effectiveRowSpan}`);
+
+    if (this.module) {
+      this.module.element.setAttribute(
+          'format', effectiveColSpan > 1 ? 'wide' : 'narrow');
+    }
   }
 
   override firstUpdated(changedProperties: PropertyValues<this>) {

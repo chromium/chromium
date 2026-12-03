@@ -17,11 +17,119 @@
   position: relative;
 }
 
+:host([widget-platform-enabled]) {
+  --resize-active-cursor: nwse-resize;
+  grid-column: span var(--widget-col-span, 1);
+  grid-row: span var(--widget-row-span, 1);
+  height: 100%;
+  width: 100%;
+}
+
+:host-context([dir='rtl']):host([widget-platform-enabled]) {
+  --resize-active-cursor: nesw-resize;
+}
+
+:host([widget-platform-enabled][resizing]) {
+  user-select: none;
+  z-index: 2;
+}
+
+:host([widget-platform-enabled][resizing]),
+:host([widget-platform-enabled][resizing]) #resizeHandle,
+#resizeHandle:active {
+  cursor: var(--resize-active-cursor, nwse-resize);
+}
+
+:host([widget-platform-enabled][resizing])::after {
+  background-color: color-mix(
+      in srgb, var(--color-sys-primary) 10%, transparent);
+  border: 2px dashed var(--color-sys-primary);
+  border-radius: inherit;
+  box-sizing: border-box;
+  content: '';
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 1;
+}
+
 #impressionProbe {
   height: 27px;
   pointer-events: none;
   position: absolute;
   width: 100%;
+}
+
+#resizeBadge {
+  background-color: var(--color-sys-surface, #fff);
+  border: 1.5px solid var(--color-sys-primary);
+  border-radius: 999px;
+  bottom: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  color: var(--color-sys-primary);
+  font-size: 12px;
+  font-weight: 600;
+  inset-inline-end: 26px;
+  line-height: 1;
+  padding: 5px 10px;
+  pointer-events: none;
+  position: absolute;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+#resizeHandle {
+  border-end-end-radius: var(--ntp-module-border-radius);
+  border-start-start-radius: 6px;
+  bottom: 0;
+  cursor: pointer;
+  height: 22px;
+  inset-inline-end: 0;
+  opacity: 0;
+  position: absolute;
+  touch-action: none;
+  transition: background-color 150ms ease, opacity 150ms ease;
+  width: 22px;
+  z-index: 2;
+}
+
+#resizeHandle:hover {
+  background-color: color-mix(
+      in srgb, var(--color-sys-primary) 12%, transparent);
+}
+
+#resizeHandle::before,
+#resizeHandle::after {
+  background-color: var(--color-new-tab-page-secondary-foreground);
+  border-radius: 2px;
+  content: '';
+  height: 1.5px;
+  position: absolute;
+  transform: rotate(-45deg);
+}
+
+#resizeHandle::before {
+  bottom: 8px;
+  inset-inline-end: 3px;
+  width: 11px;
+}
+
+#resizeHandle::after {
+  bottom: 5px;
+  inset-inline-end: 3px;
+  width: 6px;
+}
+
+:host([widget-platform-enabled]:hover) #resizeHandle,
+:host([widget-platform-enabled][resizing]) #resizeHandle {
+  opacity: 1;
+}
+
+:host([widget-platform-enabled][resizing]) #resizeHandle::before,
+:host([widget-platform-enabled][resizing]) #resizeHandle::after,
+#resizeHandle:hover::before,
+#resizeHandle:hover::after {
+  background-color: var(--color-sys-primary);
 }
 
 #moduleElement {
@@ -31,4 +139,20 @@
   display: flex;
   height: 100%;
   justify-content: center;
+}
+
+:host([widget-platform-enabled]) #moduleElement {
+  align-items: stretch;
+  justify-content: stretch;
+  overflow: hidden;
+}
+
+:host([widget-platform-enabled][resizing]) #moduleElement {
+  opacity: 0.45;
+}
+
+:host([widget-platform-enabled]) ::slotted(*) {
+  box-sizing: border-box;
+  height: 100%;
+  width: 100%;
 }

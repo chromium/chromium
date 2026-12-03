@@ -94,6 +94,7 @@ export {COLOR_NEW_TAB_PAGE_MODULE_TAB_GROUPS_DOT_PREFIX, COLOR_NEW_TAB_PAGE_MODU
 export {TabGroupsProxyImpl} from './modules/tab_groups/tab_groups_proxy.js';
 export type {OnboardingPreset, OnboardingPresetClickDetail} from './modules/widget_platform/onboarding_banner.js';
 export {OnboardingBannerElement} from './modules/widget_platform/onboarding_banner.js';
+export {calculateSnappedSpan} from './modules/widget_resize_controller.js';
 export {NtpComposeboxElement} from './ntp_composebox.js';
 export {IndividualPromosElement} from './ntp_promo/individual_promos.js';
 export type {PresetItem} from './preset_chip/preset_chip.js';
