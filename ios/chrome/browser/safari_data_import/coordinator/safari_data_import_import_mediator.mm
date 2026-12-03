@@ -56,6 +56,11 @@
   BOOL _disconnected;
   /// The URL of the file being imported, which requires security-scoped access.
   NSURL* _currentSecurityScopedURL;
+  /// The file pickers whose outcome was already handled. A picker runs out of
+  /// process and may report more than one outcome for a single presentation
+  /// (e.g. a selection followed by a cancellation); only the first one counts.
+  /// They are held weakly so that a dismissed picker is not kept alive.
+  NSHashTable<UIDocumentPickerViewController*>* _handledFilePickers;
   // Local State prefs.
   raw_ptr<PrefService> _localState;
 }
@@ -94,6 +99,7 @@
         syncService, prefService, std::move(bookmarkParser),
         GetApplicationContext()->GetApplicationLocaleStorage()->GetTag());
     _faviconLoader = faviconLoader;
+    _handledFilePickers = [NSHashTable weakObjectsHashTable];
   }
   return self;
 }
@@ -199,6 +205,9 @@
 
 - (void)documentPicker:(UIDocumentPickerViewController*)controller
     didPickDocumentsAtURLs:(NSArray<NSURL*>*)urls {
+  if (![self acceptOutcomeOfFilePicker:controller]) {
+    return;
+  }
   /// Early exit. Workaround for file picker latencies.
   if (_currentSecurityScopedURL) {
     return;
@@ -216,13 +225,29 @@
 }
 
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController*)controller {
+  if (![self acceptOutcomeOfFilePicker:controller]) {
+    return;
+  }
   [self.importStageTransitionHandler
       resetToInitialImportStage:DataImportResetReason::kUserInitiated];
 }
 
 #pragma mark - Private
 
-/// Registers protcols and callbacks to the import client. Only after this
+/// Accepts the outcome reported by `filePicker` if it is the first one for
+/// that picker and the mediator is still connected. Returns whether the
+/// outcome was accepted and should be handled. A later outcome would otherwise
+/// reset the import stage while the selected file is being imported, or start
+/// an import that the UI no longer expects.
+- (BOOL)acceptOutcomeOfFilePicker:(UIDocumentPickerViewController*)filePicker {
+  if (_disconnected || [_handledFilePickers containsObject:filePicker]) {
+    return NO;
+  }
+  [_handledFilePickers addObject:filePicker];
+  return YES;
+}
+
+/// Registers protocols and callbacks to the import client. Only after this
 /// method has been called will the import client work as expected.
 - (void)setUpImportClient {
   if (_importClientReady) {
@@ -230,13 +255,18 @@
   }
   _importClient->SetImportDataItemConsumer(self.itemConsumer);
   __weak SafariDataImportImportMediator* weakSelf = self;
-  _importClient->RegisterCallbackOnImportFailure(base::BindOnce(^{
-    __strong SafariDataImportImportMediator* strongSelf = weakSelf;
-    [strongSelf reset];
-    [strongSelf.importStageTransitionHandler
-        resetToInitialImportStage:DataImportResetReason::kNoImportableData];
+  _importClient->RegisterCallbackOnImportFailure(base::BindRepeating(^{
+    [weakSelf handleImportFailure];
   }));
   _importClientReady = YES;
+}
+
+/// Resets the mediator and the import stage after the selected file turned out
+/// to contain no importable data.
+- (void)handleImportFailure {
+  [self reset];
+  [self.importStageTransitionHandler
+      resetToInitialImportStage:DataImportResetReason::kNoImportableData];
 }
 
 /// Attach favicon loader to each element in `passwords`.

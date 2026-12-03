@@ -22,8 +22,10 @@ class IOSSafariDataImportClient
     : public user_data_importer::SafariDataImportClient {
  public:
   // Container for the callbacks registered with
-  // `RegisterCallbackOnImportFailure`.
-  using ImportFailureCallbackList = base::OnceCallbackList<void()>;
+  // `RegisterCallbackOnImportFailure`. Callbacks stay registered after being
+  // invoked, as the same client reports the outcome of every file the user
+  // selects and each failed attempt needs to be surfaced.
+  using ImportFailureCallbackList = base::RepeatingCallbackList<void()>;
   using ImportFailureCallback = ImportFailureCallbackList::CallbackType;
 
   IOSSafariDataImportClient();
@@ -34,8 +36,8 @@ class IOSSafariDataImportClient
   // Safari data.
   void SetImportDataItemConsumer(id<ImportDataItemConsumer> consumer);
 
-  // Register callback function invoked when no Safari data item could be
-  // loaded.
+  // Registers `callback`, invoked every time no Safari data item could be
+  // loaded from the selected file.
   void RegisterCallbackOnImportFailure(ImportFailureCallback callback);
 
   // List of password conflicts with the information retrieved from the source

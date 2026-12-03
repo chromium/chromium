@@ -250,7 +250,11 @@ constexpr NSInteger kExpectedItemsCount = 4;
 }
 
 - (void)resetToInitialImportStage:(DataImportResetReason)reason {
-  if (self.importStage == SafariDataImportStage::kNotStarted) {
+  /// A reset is only meaningful while a file is loading. This method is
+  /// reached from file picker callbacks that are outside of Chromium's
+  /// control, so it can be invoked at any other stage; the view controller
+  /// cannot return to `kNotStarted` once the import table is displayed.
+  if (self.importStage != SafariDataImportStage::kFileLoading) {
     return;
   }
   UIAlertController* alert = nil;
