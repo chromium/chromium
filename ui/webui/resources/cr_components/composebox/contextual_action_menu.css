@@ -67,6 +67,7 @@
   background: transparent;
   border: none;
   box-shadow: none;
+  cursor: default;
   overflow: visible;
   z-index: 1001;
 }

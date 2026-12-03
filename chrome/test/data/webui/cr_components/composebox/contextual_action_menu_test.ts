@@ -4549,6 +4549,9 @@ suite('ContextualActionMenu', () => {
             actionMenu.showAt(actionMenu);
             await microtasksFinished();
             assertTrue(actionMenu.$.menu.open);
+            assertEquals(
+                'default',
+                getComputedStyle(actionMenu.$.menu.getDialog()).cursor);
             assertTrue(!!actionMenu.$.menu.style.getPropertyValue(
                 '--contextual-menu-max-height'));
           } finally {
