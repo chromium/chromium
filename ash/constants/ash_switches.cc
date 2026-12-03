@@ -11,7 +11,6 @@
 #include "ash/constants/ash_features.h"
 #include "base/auto_reset.h"
 #include "base/command_line.h"
-#include "base/hash/sha1.h"
 #include "base/metrics/field_trial.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/time/time.h"

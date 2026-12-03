@@ -10,7 +10,6 @@
 #include "base/base64.h"
 #include "base/feature_list.h"
 #include "base/hash/hash.h"
-#include "base/hash/sha1.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/not_fatal_until.h"
 #include "base/rand_util.h"
