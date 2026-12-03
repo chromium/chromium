@@ -1,0 +1,10 @@
+Tests the URL and the connection and security fields of a response whose request URL a Fetch client changed with Fetch.continueRequest.
+url: https://127.0.0.1:8443/inspector-protocol/network/resources/hello-world.html?override-original
+status: 200
+securityState: unknown
+has securityDetails: false
+remoteIPAddress: 127.0.0.1
+remotePort: 8000
+protocol: http/1.1
+body of the page fetch: post data: 
+
