@@ -6,6 +6,5 @@ include_rules = [
   "+components/crash/core/app/crashpad.h",
   "+components/crash/core/common/crash_keys.h",
   "+sandbox",
-  "+third_party/breakpad/breakpad/src/client",
   "+third_party/crashpad/crashpad/client/crashpad_client.h",
 ]
