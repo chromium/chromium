@@ -253,10 +253,6 @@ void ClipboardItem::ReadRepresentationFromClipboardReader(
   }
   ClipboardReader* clipboard_reader = ClipboardReader::Create(
       system_clipboard, format, this, sanitize_html_for_lazy_read_);
-  if (!clipboard_reader) {
-    OnRead(nullptr, format);
-    return;
-  }
   clipboard_reader->Read();
 }
 
