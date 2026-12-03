@@ -13,6 +13,7 @@ import("//chrome/android/modules/chrome_feature_modules.gni")
 import("//chrome/common/features.gni")
 import("//chrome/version.gni")
 import("//components/crash/android/silent_java_assert_reporting.gni")
+import("//components/on_device_translation/buildflags/features.gni")
 import("//components/optimization_guide/features.gni")
 import("//content/public/common/features.gni")
 import("//device/vr/buildflags/buildflags.gni")
@@ -558,6 +559,18 @@ template("chrome_common_apk_or_module_tmpl") {
         asset_deps += [ "//components/optimization_guide/internal:optimization_guide_internal" ]
         loadable_modules +=
             [ "$root_out_dir/liboptimization_guide_internal.so" ]
+      }
+    }
+
+    if (!_is_test && enable_bundled_translate_kit &&
+        !translate_kit_android_use_mock_library) {
+      if (android_64bit_target_cpu && !_is_64_bit_browser) {
+        # Secondary ABI on x64 is x86, which has no TranslateKit library.
+        if (target_cpu != "x64") {
+          secondary_abi_loadable_modules += [ "$translate_kit_android_library_dir/$android_app_secondary_abi/libtranslatekit.so" ]
+        }
+      } else {
+        loadable_modules += [ "$translate_kit_android_library_dir/$android_app_abi/libtranslatekit.so" ]
       }
     }
 

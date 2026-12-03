@@ -151,6 +151,7 @@ source_set("global_features") {
     "//build:branding_buildflags",
     "//chrome/common:buildflags",
     "//chrome/common/request_header_integrity:buildflags",
+    "//components/on_device_translation/buildflags",
     "//net:buildflags",
     "//ui/base/unowned_user_data",
   ]

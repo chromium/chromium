@@ -18,7 +18,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
-#include "chrome/browser/on_device_translation/component_updater_library_source.h"
 #include "chrome/browser/on_device_translation/installer_impl.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "components/on_device_translation/features.h"
@@ -33,6 +32,8 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
+#else
+#include "chrome/browser/on_device_translation/component_updater_library_source.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace on_device_translation {
@@ -114,6 +115,9 @@ class TranslateKitLibrarySourceTest : public ::testing::Test {
   }
 
   content::BrowserTaskEnvironment task_environment_;
+  // Don't depend on the physical memory of the device running the test.
+  base::test::ScopedAmountOfPhysicalMemoryOverride memory_override_{
+      base::MiB(4096)};
   std::unique_ptr<OnDeviceTranslationInstallerImpl> installer_;
   raw_ptr<FakeLibrarySource> library_source_ = nullptr;
 };
@@ -238,7 +242,6 @@ TEST_F(TranslateKitLibrarySourceTest, SupportedWhenMinPhysicalMemoryDisabled) {
 
 #if BUILDFLAG(IS_ANDROID)
 TEST_F(TranslateKitLibrarySourceTest, UnsupportedOnAutomotive) {
-  base::test::ScopedAmountOfPhysicalMemoryOverride memory(base::MiB(4096));
   CreateInstaller();
   EXPECT_TRUE(installer_->IsSupported());
 
@@ -262,7 +265,6 @@ TEST_F(TranslateKitLibrarySourceTest, FixedPathSourceWithoutPathIsUnsupported) {
 
 TEST_F(TranslateKitLibrarySourceTest,
        BundledLibrarySourceResolvesLazilyOffThread) {
-  base::test::ScopedAmountOfPhysicalMemoryOverride memory(base::MiB(4096));
   int resolve_calls = 0;
   installer_ = std::make_unique<OnDeviceTranslationInstallerImpl>(
       std::make_unique<BundledLibrarySource>(base::BindOnce(
@@ -305,7 +307,6 @@ TEST_F(TranslateKitLibrarySourceTest,
 
 TEST_F(TranslateKitLibrarySourceTest,
        BundledLibrarySourceInitCoalescesAndResolvesValidPath) {
-  base::test::ScopedAmountOfPhysicalMemoryOverride memory(base::MiB(4096));
   int resolve_calls = 0;
   installer_ = std::make_unique<OnDeviceTranslationInstallerImpl>(
       std::make_unique<BundledLibrarySource>(base::BindOnce(
@@ -328,7 +329,6 @@ TEST_F(TranslateKitLibrarySourceTest,
 
 TEST_F(TranslateKitLibrarySourceTest,
        BundledLibrarySourceEmptyPathFailsInitAndReportsUnsupported) {
-  base::test::ScopedAmountOfPhysicalMemoryOverride memory(base::MiB(4096));
   int resolve_calls = 0;
   installer_ = std::make_unique<OnDeviceTranslationInstallerImpl>(
       std::make_unique<BundledLibrarySource>(base::BindOnce(
@@ -355,6 +355,7 @@ TEST_F(TranslateKitLibrarySourceTest,
   installer_->RemoveObserver(&observer);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 TEST_F(TranslateKitLibrarySourceTest, ComponentUpdaterSourceReadsPref) {
   PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
   installer_ = std::make_unique<OnDeviceTranslationInstallerImpl>(
@@ -395,6 +396,7 @@ TEST_F(TranslateKitLibrarySourceTest,
   local_state.reset();
   EXPECT_TRUE(source.GetLibraryPath().empty());
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 }  // namespace on_device_translation

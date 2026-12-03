@@ -8,14 +8,10 @@ assert(enable_on_device_translation)
 
 source_set("on_device_translation") {
   sources = [
-    "../component_updater/translate_kit_component_installer.cc",
-    "../component_updater/translate_kit_component_installer.h",
     "../component_updater/translate_kit_language_pack_component_installer.cc",
     "../component_updater/translate_kit_language_pack_component_installer.h",
     "component_update_util.cc",
     "component_update_util.h",
-    "component_updater_library_source.cc",
-    "component_updater_library_source.h",
     "installer_impl.cc",
     "installer_impl.h",
     "library_source.cc",
@@ -41,6 +37,7 @@ source_set("on_device_translation") {
     "//components/keyed_service/content",
     "//components/on_device_translation",
     "//components/on_device_translation:metrics",
+    "//components/on_device_translation/buildflags",
     "//components/on_device_translation/public/mojom",
     "//components/on_device_translation/service:on_device_translation_service",
     "//components/permissions",
@@ -50,6 +47,15 @@ source_set("on_device_translation") {
     "//net",
     "//services/network/public/cpp",
   ]
+  if (!is_android) {
+    # Android bundles the library in Chrome's base APK instead of a component.
+    sources += [
+      "../component_updater/translate_kit_component_installer.cc",
+      "../component_updater/translate_kit_component_installer.h",
+      "component_updater_library_source.cc",
+      "component_updater_library_source.h",
+    ]
+  }
   if (is_chromeos) {
     deps += [ "//chromeos/ash/components/dbus/image_loader" ]
   }
@@ -58,12 +64,19 @@ source_set("on_device_translation") {
 source_set("unit_tests") {
   testonly = true
   sources = [
-    "../component_updater/translate_kit_component_installer_unittest.cc",
     "../component_updater/translate_kit_language_pack_component_installer_unittest.cc",
-    "installer_impl_unittest.cc",
     "library_source_unittest.cc",
     "translation_manager_impl_unittest.cc",
   ]
+  if (!is_android) {
+    # TODO(crbug.com/364795294): Split desktop TranslateKit component installer
+    # coverage out of installer_impl_unittest.cc so language pack tests also run
+    # on Android.
+    sources += [
+      "../component_updater/translate_kit_component_installer_unittest.cc",
+      "installer_impl_unittest.cc",
+    ]
+  }
   deps = [
     ":on_device_translation",
     "//base",
@@ -98,42 +111,44 @@ source_set("unit_tests") {
   }
 }
 
-source_set("browser_tests") {
-  testonly = true
-  sources = [ "on_device_translation_browsertest.cc" ]
-  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-  deps = [
-    ":on_device_translation",
-    ":test_support",
-    "//base",
-    "//base/test:test_support",
-    "//chrome/browser",
-    "//chrome/browser:browser_process",
-    "//chrome/test:test_support",
-    "//components/on_device_translation",
-    "//components/on_device_translation:test_support",
-    "//components/on_device_translation/service:test_support",
-    "//components/optimization_guide/core:ondevice_test_support",
-    "//content/test:test_support",
-    "//testing/gmock",
-  ]
-}
+if (!is_android) {
+  source_set("browser_tests") {
+    testonly = true
+    sources = [ "on_device_translation_browsertest.cc" ]
+    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+    deps = [
+      ":on_device_translation",
+      ":test_support",
+      "//base",
+      "//base/test:test_support",
+      "//chrome/browser",
+      "//chrome/browser:browser_process",
+      "//chrome/test:test_support",
+      "//components/on_device_translation",
+      "//components/on_device_translation:test_support",
+      "//components/on_device_translation/service:test_support",
+      "//components/optimization_guide/core:ondevice_test_support",
+      "//content/test:test_support",
+      "//testing/gmock",
+    ]
+  }
 
-source_set("test_support") {
-  testonly = true
-  sources = [
-    "test/test_util.cc",
-    "test/test_util.h",
-  ]
-  public_deps = [ "//components/on_device_translation:public" ]
-  deps = [
-    ":on_device_translation",
-    "//base",
-    "//base/test:test_support",
-    "//chrome/browser",
-    "//chrome/browser:browser_process",
-    "//components/on_device_translation",
-    "//components/on_device_translation/service:test_support",
-    "//content/test:test_support",
-  ]
+  source_set("test_support") {
+    testonly = true
+    sources = [
+      "test/test_util.cc",
+      "test/test_util.h",
+    ]
+    public_deps = [ "//components/on_device_translation:public" ]
+    deps = [
+      ":on_device_translation",
+      "//base",
+      "//base/test:test_support",
+      "//chrome/browser",
+      "//chrome/browser:browser_process",
+      "//components/on_device_translation",
+      "//components/on_device_translation/service:test_support",
+      "//content/test:test_support",
+    ]
+  }
 }

@@ -5,6 +5,8 @@
 #include "chrome/browser/on_device_translation/component_update_util.h"
 
 #include "base/feature_list.h"
+#include "build/build_config.h"
+#include "chrome/browser/on_device_translation/translation_manager_impl.h"
 #include "components/component_updater/component_updater_service.h"
 #include "components/on_device_translation/features.h"
 #include "components/update_client/crx_update_item.h"
@@ -70,6 +72,14 @@ std::optional<InstallError> GetOnDemandUpdateError(
     default:
       return std::nullopt;
   }
+}
+
+bool ShouldRegisterLanguagePackUpdates() {
+  // TODO(crbug.com/364795294): Remove this check in the same CL that enables
+  // `TranslationAPI` by default on Android in
+  // `runtime_enabled_features.json5`.
+  return TranslationManagerImpl::IsBindingAllowed(
+      /*requires_explicit_enable=*/BUILDFLAG(IS_ANDROID));
 }
 
 }  // namespace on_device_translation
