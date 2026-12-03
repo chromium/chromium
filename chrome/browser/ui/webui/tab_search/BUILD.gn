@@ -54,6 +54,7 @@ source_set("tab_search") {
     "//chrome/browser/ui:browser_window_header",
     "//chrome/browser/ui:tab_ui_helper",
     "//chrome/browser/ui:ui_features",
+    "//chrome/browser/ui/fullscreen",
     "//chrome/browser/ui/navigator",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/tabs/alert:tab_alert",
@@ -114,6 +115,7 @@ source_set("browser_tests") {
     "//chrome/browser/ui:recently_audible_helper",
     "//chrome/browser/ui:tab_ui_helper",
     "//chrome/browser/ui/browser_ui_controller",
+    "//chrome/browser/ui/fullscreen",
     "//chrome/browser/ui/tabs/organizer",
     "//chrome/browser/ui/tabs/saved_tab_groups:test_support",
     "//chrome/browser/ui/webui:webui_util",
@@ -131,4 +133,11 @@ source_set("browser_tests") {
     "//testing/gtest",
     "//ui/webui:buildflags",
   ]
+  if (is_chromeos) {
+    deps += [
+      "//chrome/browser/ui/chromeos/locked_state",
+      "//chrome/common:chrome_features",
+      "//chromeos/ash/components/browser_delegate",
+    ]
+  }
 }

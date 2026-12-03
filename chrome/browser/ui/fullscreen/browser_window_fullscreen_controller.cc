@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 
 #include "base/types/to_address.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
@@ -14,6 +15,12 @@
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/platform_util.h"
+#include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
+#include "chrome/common/chrome_features.h"
+#endif
 
 DEFINE_USER_DATA(BrowserWindowFullscreenController);
 
@@ -100,4 +107,27 @@ bool BrowserWindowFullscreenController::IsForceFullscreen() const {
 void BrowserWindowFullscreenController::SetForceFullscreen(
     bool force_fullscreen) {
   force_fullscreen_ = force_fullscreen;
+}
+
+// static
+bool BrowserWindowFullscreenController::IsLockedFullscreen(
+    const BrowserWindowInterface* browser) {
+  const auto* controller = From(browser);
+  if (!controller) {
+    return false;
+  }
+#if BUILDFLAG(IS_CHROMEOS)
+  BrowserWindowInterface* browser_window =
+      base::to_address(controller->browser_);
+  if (features::IsUseUnifiedLockedStateControllerEnabled()) {
+    // Can be null during BrowserWindowFeatures::Init(), which constructs
+    // earlier features before LockedStateController, as well as in unit tests.
+    auto* locked_state_controller =
+        chromeos::LockedStateController::From(browser_window);
+    return locked_state_controller && locked_state_controller->IsLocked();
+  }
+  return platform_util::IsBrowserLockedFullscreen(browser_window);
+#else
+  return false;
+#endif
 }

@@ -887,6 +887,20 @@ IN_PROC_BROWSER_TEST_P(BrowserCommandControllerBrowserTestLockedFullscreen,
   EXPECT_TRUE(command_controller->IsCommandEnabled(IDC_EXIT));
 }
 
+IN_PROC_BROWSER_TEST_P(BrowserCommandControllerBrowserTestLockedFullscreen,
+                       FullscreenControllerIsLockedFullscreen) {
+  SetLockedForOnTask(false);
+  EXPECT_FALSE(
+      BrowserWindowFullscreenController::IsLockedFullscreen(browser()));
+
+  EnterLockedFullscreen();
+  EXPECT_TRUE(BrowserWindowFullscreenController::IsLockedFullscreen(browser()));
+
+  ExitLockedFullscreen();
+  EXPECT_FALSE(
+      BrowserWindowFullscreenController::IsLockedFullscreen(browser()));
+}
+
 // Internal helper methods that update command state must not re-enable
 // restricted commands while in locked fullscreen mode.
 IN_PROC_BROWSER_TEST_P(BrowserCommandControllerBrowserTestLockedFullscreen,

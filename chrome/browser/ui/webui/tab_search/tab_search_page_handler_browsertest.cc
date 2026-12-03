@@ -86,10 +86,40 @@
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/widget/widget.h"
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
+#include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
+#include "chrome/common/chrome_features.h"
+#include "chromeos/ash/components/browser_delegate/browser_controller.h"
+#include "chromeos/ash/components/browser_delegate/browser_delegate.h"
+#endif
+
 using testing::_;
 using testing::Truly;
 
 namespace {
+
+#if BUILDFLAG(IS_CHROMEOS)
+void SetLockedFullscreen(BrowserWindowInterface* browser, bool locked) {
+  if (features::IsUseUnifiedLockedStateControllerEnabled()) {
+    auto* controller = chromeos::LockedStateController::From(browser);
+    ASSERT_TRUE(controller);
+    if (locked) {
+      ASSERT_TRUE(controller->Lock(chromeos::LockedState::kExtensionLocked));
+    } else {
+      ASSERT_TRUE(controller->Unlock(chromeos::LockedState::kExtensionLocked));
+    }
+    return;
+  }
+  auto* delegate = ash::BrowserController::GetInstance()->GetDelegate(browser);
+  ASSERT_TRUE(delegate);
+  if (locked) {
+    delegate->EnterLockedFullscreen();
+  } else {
+    delegate->LeaveLockedFullscreen();
+  }
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 constexpr char kTabName1[] = "Tab 1";
 constexpr char kTabName2[] = "Tab 2";
@@ -2191,5 +2221,79 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
   handler()->OnTabEvents(events);
   page_.receiver_.FlushForTesting();
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
+                       ReplaceActiveSplitTabBlockedInLockedFullscreen) {
+  AddTabWithTitle(browser1(), tab_url1_, kTabName1);
+  AddTabWithTitle(browser1(), tab_url2_, kTabName2);
+  AddTabWithTitle(browser1(), tab_url3_, kTabName3);
+
+  TabStripModel* const tab_strip_model = browser1()->tab_strip_model();
+  const int initial_tab_count = tab_strip_model->count();
+  ASSERT_EQ(4, initial_tab_count);
+  const split_tabs::SplitTabId split_id = tab_strip_model->AddToNewSplit(
+      {1}, split_tabs::SplitTabVisualData(),
+      split_tabs::SplitTabCreatedSource::kToolbarButton);
+  const int32_t unsplit_tab_id =
+      tab_strip_model->GetTabAtIndex(2)->GetHandle().raw_value();
+  const GURL initial_tab_url =
+      tab_strip_model->GetActiveWebContents()->GetURL();
+
+  ASSERT_NO_FATAL_FAILURE(SetLockedFullscreen(browser1(), true));
+  ASSERT_TRUE(
+      BrowserWindowFullscreenController::IsLockedFullscreen(browser1()));
+
+  handler()->ReplaceActiveSplitTab(unsplit_tab_id);
+  EXPECT_EQ(initial_tab_count, tab_strip_model->count());
+  EXPECT_EQ(initial_tab_url, tab_strip_model->GetActiveWebContents()->GetURL());
+
+  ASSERT_NO_FATAL_FAILURE(SetLockedFullscreen(browser1(), false));
+  ASSERT_FALSE(
+      BrowserWindowFullscreenController::IsLockedFullscreen(browser1()));
+  ClearSetupExpectations();
+  EXPECT_CALL(page_, TabUpdated(_)).Times(testing::AnyNumber());
+  EXPECT_CALL(page_, TabsRemoved(_)).Times(testing::AnyNumber());
+  handler()->ReplaceActiveSplitTab(unsplit_tab_id);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    const auto* split_data = tab_strip_model->GetSplitData(split_id);
+    return split_data && split_data->ListTabs().size() == 2u &&
+           tab_strip_model->GetActiveWebContents()->GetURL() != initial_tab_url;
+  }));
+  EXPECT_EQ(initial_tab_count - 1, tab_strip_model->count());
+}
+
+IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerSplitTest,
+                       SplitNewTabPageLockedFullscreenBehavior) {
+  const split_tabs::SplitTabId split_id =
+      CreateSplitTabWithHandler(GURL(chrome::kChromeUISplitViewNewTabPageURL));
+  ASSERT_TRUE(handler()->IsWebContentsVisible());
+
+  TabStripModel* const tab_strip_model = browser1()->tab_strip_model();
+  const int initial_tab_count = tab_strip_model->count();
+  ASSERT_EQ(3, initial_tab_count);
+  const int32_t unsplit_tab_id =
+      tab_strip_model->GetTabAtIndex(0)->GetHandle().raw_value();
+
+  ASSERT_NO_FATAL_FAILURE(SetLockedFullscreen(browser1(), true));
+  ASSERT_TRUE(
+      BrowserWindowFullscreenController::IsLockedFullscreen(browser1()));
+
+  base::test::TestFuture<bool> locked_split_future;
+  handler()->GetIsSplit(locked_split_future.GetCallback());
+  EXPECT_TRUE(locked_split_future.Get());
+
+  // Both closing and replacing the Split NTP tab must be blocked while locked.
+  handler()->CloseWebUiTab();
+  handler()->ReplaceActiveSplitTab(unsplit_tab_id);
+  EXPECT_EQ(initial_tab_count, tab_strip_model->count());
+  const auto* locked_split_data = tab_strip_model->GetSplitData(split_id);
+  ASSERT_TRUE(locked_split_data);
+  EXPECT_EQ(GURL(chrome::kChromeUISplitViewNewTabPageURL),
+            tab_strip_model->GetActiveWebContents()->GetURL());
+
+  ASSERT_NO_FATAL_FAILURE(SetLockedFullscreen(browser1(), false));
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace

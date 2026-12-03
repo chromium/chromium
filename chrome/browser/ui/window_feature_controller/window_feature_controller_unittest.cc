@@ -234,3 +234,12 @@ TEST_F(WindowFeatureControllerTest, AppPopupBrowserFeatures_NullController) {
   EXPECT_TRUE(
       controller->CanSupportWindowFeature(WindowFeature::kFeatureTitleBar));
 }
+
+TEST_F(WindowFeatureControllerTest, LockedFullscreen) {
+  BrowserWindowFullscreenController fullscreen_controller(
+      mock_browser_window_interface_);
+
+  EXPECT_FALSE(BrowserWindowFullscreenController::IsLockedFullscreen(
+      &mock_browser_window_interface_));
+  EXPECT_FALSE(BrowserWindowFullscreenController::IsLockedFullscreen(nullptr));
+}

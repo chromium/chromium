@@ -38,6 +38,12 @@ class BrowserWindowFullscreenController {
 
   void SetForceFullscreen(bool force_fullscreen);
 
+  // Returns true if `browser` is non-null, has a controller, and its browser
+  // window is currently in locked fullscreen mode (on ChromeOS, any
+  // trusted-pinned state including extension locked fullscreen and OnTask
+  // locked/paused; returns false on other platforms).
+  static bool IsLockedFullscreen(const BrowserWindowInterface* browser);
+
   void set_should_hide_ui_for_fullscreen_for_testing(bool should_hide_ui) {
     should_hide_ui_for_fullscreen_for_testing_ = should_hide_ui;
   }

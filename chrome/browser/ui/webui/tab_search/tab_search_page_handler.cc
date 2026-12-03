@@ -34,6 +34,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
@@ -312,6 +313,10 @@ void TabSearchPageHandler::CloseTabs(const std::vector<int32_t>& tab_ids) {
 }
 
 void TabSearchPageHandler::CloseWebUiTab() {
+  if (BrowserWindowFullscreenController::IsLockedFullscreen(
+          webui::GetBrowserWindowInterface(web_ui_->GetWebContents()))) {
+    return;
+  }
   tabs::TabInterface* const tab =
       webui::GetTabInterface(web_ui_->GetWebContents());
   if (tab) {
@@ -461,7 +466,8 @@ void TabSearchPageHandler::OpenRecentlyClosedEntry(
 void TabSearchPageHandler::ReplaceActiveSplitTab(int32_t replacement_tab_id) {
   BrowserWindowInterface* const browser =
       webui::GetBrowserWindowInterface(web_ui_->GetWebContents());
-  if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {
+  if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
+      BrowserWindowFullscreenController::IsLockedFullscreen(browser)) {
     return;
   }
   tabs::TabInterface* const active_tab = browser->GetActiveTabInterface();
