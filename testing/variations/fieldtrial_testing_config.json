@@ -20820,30 +20820,6 @@
             ]
         }
     ],
-    "UnthrottleAsyncTouchMovesV2": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop",
-                "android_webview",
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled_UnthrottledAlways",
-                    "params": {
-                        "policy": "unthrottled_always"
-                    },
-                    "enable_features": [
-                        "UnthrottleAsyncTouchMoves"
-                    ]
-                }
-            ]
-        }
-    ],
     "UseAccountInfoFetcherIos": [
         {
             "platforms": [
