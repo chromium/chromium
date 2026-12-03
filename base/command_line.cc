@@ -68,6 +68,11 @@ constexpr auto kSwitchPrefixes = std::to_array<CommandLine::StringViewType>({
 size_t switch_prefix_count = std::size(kSwitchPrefixes);
 
 bool IsSwitchNameValid(std::string_view switch_name) {
+#if BUILDFLAG(IS_WIN)
+  if (!IsStringUTF8AllowingNoncharacters(switch_name)) {
+    return false;
+  }
+#endif
   return std::ranges::none_of(switch_name, &IsAsciiUpper<char>);
 }
 
@@ -444,6 +449,7 @@ void CommandLine::AppendSwitchNative(std::string_view switch_string,
 #endif
 #if BUILDFLAG(IS_WIN)
   const std::string switch_key = ToLowerASCII(switch_string);
+  CHECK(IsSwitchNameValid(switch_key));
   StringType combined_switch_string(UTF8ToWide(switch_key));
 #elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
   std::string_view switch_key = switch_string;

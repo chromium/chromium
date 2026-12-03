@@ -51,6 +51,11 @@ bool IsForbiddenSwitchCharacter(char c) {
 bool IsValidSwitchName(const std::string& text) {
   // This duplicates the logic in command_line.cc, but it's not exposed in form
   // of public interface.
+#if BUILDFLAG(IS_WIN)
+  if (!IsStringUTF8AllowingNoncharacters(text)) {
+    return false;
+  }
+#endif
   return !text.empty() &&
          !std::ranges::any_of(text, IsForbiddenSwitchCharacter) &&
          !StartsWith(text, "-") && !StartsWith(text, "/");

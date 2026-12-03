@@ -368,10 +368,7 @@ TEST(CommandLineTest, UTF8Valid) {
 }
 
 class CommandLineUTF8InvalidTest
-    : public ::testing::TestWithParam<std::string> {
- protected:
-  std::string switch_value() const { return GetParam(); }
-};
+    : public ::testing::TestWithParam<std::string> {};
 
 INSTANTIATE_TEST_SUITE_P(
     CommandLineUTF8InvalidTestCases,
@@ -426,10 +423,17 @@ INSTANTIATE_TEST_SUITE_P(
         // U+03B3 U+03B5 U+03B9 U+03AC in ISO-8859-7
         "\xE3\xE5\xE9\xDC"));
 
-TEST_P(CommandLineUTF8InvalidTest, Test) {
+TEST_P(CommandLineUTF8InvalidTest, SwitchValue) {
   CommandLine cl(FilePath(FILE_PATH_LITERAL("Program")));
-  EXPECT_DCHECK_DEATH({ cl.AppendSwitchUTF8("invalid", switch_value()); });
+  EXPECT_DCHECK_DEATH({ cl.AppendSwitchUTF8("invalid", GetParam()); });
 }
+
+#if BUILDFLAG(IS_WIN)
+TEST_P(CommandLineUTF8InvalidTest, SwitchName) {
+  CommandLine cl(FilePath(FILE_PATH_LITERAL("Program")));
+  EXPECT_CHECK_DEATH({ cl.AppendSwitch(GetParam()); });
+}
+#endif  // BUILDFLAG(IS_WIN)
 
 TEST(CommandLineTest, AppendSwitchesDashDash) {
   const CommandLine::CharType* const raw_argv[] = {FILE_PATH_LITERAL("prog"),
