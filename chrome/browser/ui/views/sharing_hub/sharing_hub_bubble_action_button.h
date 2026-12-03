@@ -37,7 +37,6 @@ class SharingHubBubbleActionButton : public views::Button {
   // views::Button:
   // Listeners for various events, which this class uses to keep its visuals
   // consistent.
-  void OnThemeChanged() override;
   void StateChanged(views::Button::ButtonState old_state) override;
   void OnFocus() override;
   void OnBlur() override;

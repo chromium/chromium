@@ -11,8 +11,8 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
 #include "ui/color/color_id.h"
-#include "ui/color/color_provider.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/background.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/layout/flex_layout.h"
@@ -65,7 +65,6 @@ SharingHubBubbleActionButton::SharingHubBubbleActionButton(
   SetFocusBehavior(FocusBehavior::ALWAYS);
 
   SetEnabled(true);
-  SetBackground(views::CreateSolidBackground(ui::kColorMenuBackground));
   SetCallback(base::BindRepeating(&SharingHubBubbleViewImpl::OnActionSelected,
                                   base::Unretained(bubble),
                                   base::Unretained(this)));
@@ -81,14 +80,11 @@ SharingHubBubbleActionButton::SharingHubBubbleActionButton(
 
   GetViewAccessibility().SetName(std::u16string(title_->GetText()),
                                  ax::mojom::NameFrom::kAttribute);
+
+  UpdateColors();
 }
 
 SharingHubBubbleActionButton::~SharingHubBubbleActionButton() = default;
-
-void SharingHubBubbleActionButton::OnThemeChanged() {
-  views::Button::OnThemeChanged();
-  UpdateColors();
-}
 
 void SharingHubBubbleActionButton::OnFocus() {
   views::Button::OnFocus();
@@ -107,17 +103,15 @@ void SharingHubBubbleActionButton::StateChanged(
 }
 
 void SharingHubBubbleActionButton::UpdateColors() {
-  bool draw_focus = GetState() == STATE_HOVERED || HasFocus();
-  // Pretend to be a menu item:
-  SkColor bg_color = GetColorProvider()->GetColor(
-      // Note: selected vs highlighted seems strange here; highlighted is more
-      // in line with what's happening. The two colors are almost the same but
-      // selected gives better behavior in high contrast.
-      draw_focus ? ui::kColorMenuItemBackgroundSelected
-                 : ui::kColorMenuBackground);
+  const bool draw_focus = GetState() == STATE_HOVERED || HasFocus();
+  // Pretend to be a menu item. Selected gives better behavior in high contrast
+  // than highlighted.
+  const ui::ColorId bg_color_id = draw_focus
+                                      ? ui::kColorMenuItemBackgroundSelected
+                                      : ui::kColorMenuBackground;
 
-  SetBackground(views::CreateSolidBackground(bg_color));
-  title_->SetBackgroundColor(bg_color);
+  SetBackground(views::CreateSolidBackground(bg_color_id));
+  title_->SetBackgroundColor(bg_color_id);
   title_->SetTextStyle(draw_focus ? views::style::STYLE_SELECTED
                                   : views::style::STYLE_PRIMARY);
 }
