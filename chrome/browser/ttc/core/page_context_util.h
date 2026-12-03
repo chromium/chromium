@@ -9,6 +9,7 @@
 
 #include "base/functional/callback_forward.h"
 #include "components/ttc/app/public/page_context_types.h"
+#include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom-forward.h"
 
 class GURL;
 
@@ -38,6 +39,12 @@ void GetPageRestrictionForUrl(
     const GURL& url,
     const actor::EnterprisePolicyChecker* enterprise_policy_checker,
     base::OnceCallback<void(std::optional<PageRestrictionReason>)> callback);
+
+// Builds TTC's canonical actionable `AIPageContentOptions` with
+// `on_critical_path = true` (all TTC APC fetches are user-triggered), applying
+// the `ShouldAnnotatedPageContentExcludeAdRelated()` policy consistently across
+// page-context refreshes and tool-time clicks.
+blink::mojom::AIPageContentOptionsPtr CreateActionablePageContentOptions();
 
 }  // namespace ttc
 

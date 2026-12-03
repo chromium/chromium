@@ -137,6 +137,8 @@ source_set("impl") {
   sources = [
     "actor_task_holder.cc",
     "actor_task_holder.h",
+    "click_link_policy.cc",
+    "click_link_policy.h",
     "eval_audio_controller.cc",
     "eval_audio_controller.h",
     "get_pointer_tool.cc",
@@ -362,6 +364,7 @@ source_set("test_support") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "click_link_policy_unittest.cc",
     "hotl/hotl_transcript_matcher_unittest.cc",
     "hotl/hotl_validator_unittest.cc",
     "open_url_policy_unittest.cc",

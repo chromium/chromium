@@ -12,7 +12,10 @@
 #include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/search/search.h"
 #include "components/actor/core/safety_list_manager.h"
+#include "components/optimization_guide/content/browser/page_content_proto_provider.h"
+#include "components/page_content_annotations/core/page_content_annotations_features.h"
 #include "components/ttc/app/public/page_context_types.h"
+#include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
 #include "url/gurl.h"
 
 namespace ttc {
@@ -81,6 +84,18 @@ void GetPageRestrictionForUrl(
         }
         return std::nullopt;
       }).Then(std::move(callback)));
+}
+
+blink::mojom::AIPageContentOptionsPtr CreateActionablePageContentOptions() {
+  auto options = optimization_guide::ActionableAIPageContentOptions(
+      /*on_critical_path=*/true);
+  if (page_content_annotations::features::
+          ShouldAnnotatedPageContentExcludeAdRelated()) {
+    options->non_salient_content_config =
+        blink::mojom::NonSalientContentConfig::New();
+    options->non_salient_content_config->exclude_ad_related = true;
+  }
+  return options;
 }
 
 }  // namespace ttc
