@@ -447,6 +447,7 @@ if (!is_android) {
       "//chrome/common:constants",
       "//components/subresource_filter/core/browser",
       "//ui/base",
+      "//url",
     ]
   }
 

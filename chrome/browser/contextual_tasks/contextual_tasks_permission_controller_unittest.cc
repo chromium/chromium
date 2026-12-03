@@ -1069,11 +1069,25 @@ TEST_F(ContextualTasksPermissionControllerTest,
       location_bar->GetContentSettingBubbleModelDelegate();
   ASSERT_NE(delegate, nullptr);
 
-  EXPECT_CALL(
-      mock_panel_controller(),
-      OpenUrlInNewTab(GURL("https://support.google.com/chrome/answer/3220216")))
+  EXPECT_TRUE(BrowserContentSettingBubbleModelDelegate::GetLearnMoreUrl(
+                  ContentSettingsType::MEDIASTREAM_MIC)
+                  .is_empty());
+  EXPECT_FALSE(BrowserContentSettingBubbleModelDelegate::GetLearnMoreUrl(
+                   ContentSettingsType::ADS)
+                   .is_empty());
+  EXPECT_FALSE(BrowserContentSettingBubbleModelDelegate::GetLearnMoreUrl(
+                   ContentSettingsType::MIXEDSCRIPT)
+                   .is_empty());
+
+  const GURL notifications_help_url =
+      BrowserContentSettingBubbleModelDelegate::GetLearnMoreUrl(
+          ContentSettingsType::NOTIFICATIONS);
+  EXPECT_EQ(notifications_help_url,
+            GURL("https://support.google.com/chrome/answer/3220216"));
+  EXPECT_CALL(mock_panel_controller(), OpenUrlInNewTab(notifications_help_url))
       .Times(1);
   delegate->ShowLearnMorePage(ContentSettingsType::NOTIFICATIONS);
+  delegate->ShowLearnMorePage(ContentSettingsType::MEDIASTREAM_MIC);
 }
 
 TEST_F(ContextualTasksPermissionControllerTest,

@@ -13,6 +13,7 @@
 #include "chrome/common/webui_url_constants.h"
 #include "components/subresource_filter/core/browser/subresource_filter_constants.h"
 #include "ui/base/page_transition_types.h"
+#include "url/gurl.h"
 
 namespace {
 // The URL for when the user clicks "Learn more" on the mixed scripting page
@@ -67,21 +68,26 @@ void BrowserContentSettingBubbleModelDelegate::ShowContentSettingsPage(
   }
 }
 
-void BrowserContentSettingBubbleModelDelegate::ShowLearnMorePage(
+// static
+GURL BrowserContentSettingBubbleModelDelegate::GetLearnMoreUrl(
     ContentSettingsType type) {
-  GURL learn_more_url;
   switch (type) {
     case ContentSettingsType::ADS:
-      learn_more_url = GURL(subresource_filter::kLearnMoreLink);
-      break;
+      return GURL(subresource_filter::kLearnMoreLink);
     case ContentSettingsType::MIXEDSCRIPT:
-      learn_more_url = GURL(kInsecureScriptHelpUrl);
-      break;
+      return GURL(kInsecureScriptHelpUrl);
     case ContentSettingsType::NOTIFICATIONS:
-      learn_more_url = GURL(kNotificationsHelpUrl);
-      break;
+      return GURL(kNotificationsHelpUrl);
     default:
-      return;
+      return GURL();
+  }
+}
+
+void BrowserContentSettingBubbleModelDelegate::ShowLearnMorePage(
+    ContentSettingsType type) {
+  const GURL learn_more_url = GetLearnMoreUrl(type);
+  if (learn_more_url.is_empty()) {
+    return;
   }
   chrome::AddSelectedTabWithURL(&*browser_, learn_more_url,
                                 ui::PAGE_TRANSITION_LINK);
