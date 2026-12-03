@@ -128,8 +128,10 @@
 - (void)cancelContextualPanelEntrypointLoudMoment {
   [self resetTimersAndUIStateAnimated:YES];
   ContextualPanelTabHelper* contextualPanelTabHelper =
-      ContextualPanelTabHelper::FromWebState(
-          _webStateList->GetActiveWebState());
+      [self activeContextualPanelTabHelper];
+  if (!contextualPanelTabHelper) {
+    return;
+  }
   contextualPanelTabHelper->SetLoudMomentEntrypointCanceled(true);
 }
 
@@ -160,8 +162,10 @@
   [self resetTimersAndUIStateAnimated:YES];
 
   ContextualPanelTabHelper* contextualPanelTabHelper =
-      ContextualPanelTabHelper::FromWebState(
-          _webStateList->GetActiveWebState());
+      [self activeContextualPanelTabHelper];
+  if (!contextualPanelTabHelper) {
+    return;
+  }
   ContextualPanelItemConfiguration* config =
       contextualPanelTabHelper->GetFirstCachedConfig().get();
 
@@ -202,13 +206,12 @@
 }
 
 - (void)didCompleteTransitionToSmallEntrypoint {
-  web::WebState* activeWebState = _webStateList->GetActiveWebState();
-  if (!activeWebState || activeWebState->IsBeingDestroyed()) {
+  ContextualPanelTabHelper* contextualPanelTabHelper =
+      [self activeContextualPanelTabHelper];
+  if (!contextualPanelTabHelper) {
     return;
   }
   // Notify the configuration item that it transitioned to a small entrypoint.
-  ContextualPanelTabHelper* contextualPanelTabHelper =
-      ContextualPanelTabHelper::FromWebState(activeWebState);
   ContextualPanelItemConfiguration* config =
       contextualPanelTabHelper->GetFirstCachedConfig().get();
   if (config) {
@@ -251,24 +254,14 @@
     return;
   }
 
-  if (status.old_active_web_state) {
-    // Update old active web state's visible time.
-    ContextualPanelTabHelper* contextualPanelTabHelper =
-        ContextualPanelTabHelper::FromWebState(status.old_active_web_state);
-    std::optional<ContextualPanelTabHelper::EntrypointMetricsData>&
-        metricsData = contextualPanelTabHelper->GetMetricsData();
-    if (metricsData && metricsData->appearance_time) {
-      metricsData->time_visible +=
-          base::Time::Now() - metricsData->appearance_time.value();
-      metricsData->appearance_time = std::nullopt;
-    }
-  }
+  [self recordVisibleTimeForInactiveWebState:status.old_active_web_state];
   [self observeActiveInfobarBadgeTabHelper];
 
   [self resetTimersAndUIStateAnimated:NO];
 
   // Return early if no new webstates are active.
   if (!status.new_active_web_state) {
+    [self.consumer hideEntrypoint];
     return;
   }
 
@@ -279,6 +272,7 @@
   // observed, even though this mediator is only created for non-OTR browsers.
   // Just in case, make sure there actually is a ContextualPanelTabHelper.
   if (!contextualPanelTabHelper) {
+    [self.consumer hideEntrypoint];
     return;
   }
   [self activeTabHasNewData:contextualPanelTabHelper->GetFirstCachedConfig()
@@ -347,6 +341,13 @@
     return;
   }
 
+  ContextualPanelTabHelper* contextualPanelTabHelper =
+      ContextualPanelTabHelper::FromWebState(activeWebState);
+  if (!contextualPanelTabHelper) {
+    [self.consumer hideEntrypoint];
+    return;
+  }
+
   // Prevents entrypoint from showing while the Gemini promo is showing.
   if (IsPageActionMenuEnabled()) {
     GeminiTabHelper* geminiTabHelper =
@@ -358,9 +359,6 @@
       }
     }
   }
-
-  ContextualPanelTabHelper* contextualPanelTabHelper =
-      ContextualPanelTabHelper::FromWebState(activeWebState);
 
   std::optional<ContextualPanelTabHelper::EntrypointMetricsData>& metricsData =
       contextualPanelTabHelper->GetMetricsData();
@@ -404,8 +402,11 @@
 // transition back to the small variation.
 - (void)setupAndTransitionToLargeEntrypoint {
   ContextualPanelTabHelper* contextualPanelTabHelper =
-      ContextualPanelTabHelper::FromWebState(
-          _webStateList->GetActiveWebState());
+      [self activeContextualPanelTabHelper];
+  if (!contextualPanelTabHelper) {
+    [self.delegate enableFullscreen];
+    return;
+  }
   ContextualPanelItemConfiguration* config =
       contextualPanelTabHelper->GetFirstCachedConfig().get();
 
@@ -461,8 +462,10 @@
 
 - (void)setupAndShowEntrypointIPH {
   ContextualPanelTabHelper* contextualPanelTabHelper =
-      ContextualPanelTabHelper::FromWebState(
-          _webStateList->GetActiveWebState());
+      [self activeContextualPanelTabHelper];
+  if (!contextualPanelTabHelper) {
+    return;
+  }
   ContextualPanelItemConfiguration* config =
       contextualPanelTabHelper->GetFirstCachedConfig().get();
 
@@ -559,8 +562,10 @@
 
 - (BOOL)canShowLoudEntrypointMoment {
   ContextualPanelTabHelper* contextualPanelTabHelper =
-      ContextualPanelTabHelper::FromWebState(
-          _webStateList->GetActiveWebState());
+      [self activeContextualPanelTabHelper];
+  if (!contextualPanelTabHelper) {
+    return NO;
+  }
 
   return !_infobarBadgesCurrentlyShown &&
          !contextualPanelTabHelper->IsContextualPanelCurrentlyOpened() &&
@@ -585,6 +590,26 @@
   }
 }
 
+// Updates visible duration metrics on `webState` before it becomes inactive.
+- (void)recordVisibleTimeForInactiveWebState:(web::WebState*)webState {
+  if (!webState) {
+    return;
+  }
+  ContextualPanelTabHelper* contextualPanelTabHelper =
+      ContextualPanelTabHelper::FromWebState(webState);
+  // OTR `WebState`s in tests may lack a `ContextualPanelTabHelper`.
+  if (!contextualPanelTabHelper) {
+    return;
+  }
+  std::optional<ContextualPanelTabHelper::EntrypointMetricsData>& metricsData =
+      contextualPanelTabHelper->GetMetricsData();
+  if (metricsData && metricsData->appearance_time) {
+    metricsData->time_visible +=
+        base::Time::Now() - metricsData->appearance_time.value();
+    metricsData->appearance_time = std::nullopt;
+  }
+}
+
 // Returns the active `WebState`, or `nullptr` when disconnected, empty, or
 // being destroyed.
 - (web::WebState*)activeWebState {
@@ -594,6 +619,16 @@
     return nullptr;
   }
   return activeWebState;
+}
+
+// Returns the `ContextualPanelTabHelper` for the active `WebState`, or
+// `nullptr` when disconnected, empty, destroying, or unattached.
+- (ContextualPanelTabHelper*)activeContextualPanelTabHelper {
+  web::WebState* activeWebState = [self activeWebState];
+  if (!activeWebState) {
+    return nullptr;
+  }
+  return ContextualPanelTabHelper::FromWebState(activeWebState);
 }
 
 #pragma mark - Metrics helpers
