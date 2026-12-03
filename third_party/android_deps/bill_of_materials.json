@@ -227,7 +227,7 @@
     {
         "name": "runtime-annotation-android",
         "group": "androidx.compose.runtime",
-        "version": "1.14.0-alpha01"
+        "version": "1.14.0-alpha02"
     },
     {
         "name": "runtime-retain",
@@ -692,7 +692,7 @@
     {
         "name": "lifecycle-common-jvm",
         "group": "androidx.lifecycle",
-        "version": "2.12.0-alpha06"
+        "version": "2.12.0-alpha07"
     },
     {
         "name": "lifecycle-livedata",
@@ -727,7 +727,7 @@
     {
         "name": "lifecycle-runtime-android",
         "group": "androidx.lifecycle",
-        "version": "2.12.0-alpha06"
+        "version": "2.12.0-alpha07"
     },
     {
         "name": "lifecycle-runtime-compose",
@@ -747,7 +747,7 @@
     {
         "name": "lifecycle-runtime-ktx-android",
         "group": "androidx.lifecycle",
-        "version": "2.12.0-alpha06"
+        "version": "2.12.0-alpha07"
     },
     {
         "name": "lifecycle-service",
@@ -762,7 +762,7 @@
     {
         "name": "lifecycle-viewmodel-android",
         "group": "androidx.lifecycle",
-        "version": "2.12.0-alpha06"
+        "version": "2.12.0-alpha07"
     },
     {
         "name": "lifecycle-viewmodel-compose",
@@ -787,7 +787,7 @@
     {
         "name": "lifecycle-viewmodel-savedstate-android",
         "group": "androidx.lifecycle",
-        "version": "2.12.0-alpha06"
+        "version": "2.12.0-alpha07"
     },
     {
         "name": "loader",
@@ -1987,12 +1987,12 @@
     {
         "name": "kotlin-parcelize-runtime",
         "group": "org.jetbrains.kotlin",
-        "version": "2.5.0-RC2"
+        "version": "2.5.0"
     },
     {
         "name": "kotlin-stdlib",
         "group": "org.jetbrains.kotlin",
-        "version": "2.5.0-RC2"
+        "version": "2.5.0"
     },
     {
         "name": "kotlin-stdlib-jdk7",
