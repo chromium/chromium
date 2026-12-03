@@ -146,6 +146,11 @@ void AITestUtils::TestStreamingResponder::OnContextOverflow() {
   context_overflow_run_loop_.Quit();
 }
 
+void AITestUtils::TestStreamingResponder::OnExecutionDuration(
+    base::TimeDelta execution_duration) {
+  execution_duration_ += execution_duration;
+}
+
 AITestUtils::AITestBase::AITestBase()
     : ChromeRenderViewHostTestHarness(
           base::test::TaskEnvironment::TimeSource::MOCK_TIME),

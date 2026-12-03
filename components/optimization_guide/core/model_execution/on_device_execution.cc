@@ -24,6 +24,7 @@
 #include "components/optimization_guide/core/optimization_guide_common.mojom.h"
 #include "components/optimization_guide/core/optimization_guide_logger.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom.h"
+#include "mojo/public/cpp/bindings/message.h"
 #include "services/on_device_model/public/mojom/on_device_model.mojom.h"
 
 namespace optimization_guide {
@@ -207,6 +208,10 @@ void OnDeviceExecution::OnResponse(
         telemetry_logger_->GetTimeToFirstResponse().InMilliseconds());
   }
 
+  if (!AddExecutionDuration(chunk->execution_duration)) {
+    return;
+  }
+
   NewlineBuffer::Chunk trimmed_chunk = newline_buffer_.Append(chunk->text);
   if (trimmed_chunk.text.empty()) {
     return;
@@ -240,6 +245,9 @@ void OnDeviceExecution::OnComplete(
     on_device_model::mojom::ResponseSummaryPtr summary) {
   TRACE_EVENT("optimization_guide", "OnDeviceExecution::OnComplete", "feature",
               base::ToString(feature_));
+  if (!AddExecutionDuration(summary->execution_duration)) {
+    return;
+  }
   receiver_.reset();  // Suppress expected disconnect
 
   bool has_repeats = MutableLoggedResponse()->has_repeats();
@@ -266,10 +274,15 @@ void OnDeviceExecution::OnToolCalls(
                         OnDeviceError::kGenericFailure);
 }
 
-void OnDeviceExecution::OnComplete(uint32_t tokens_processed) {
+void OnDeviceExecution::OnComplete(
+    uint32_t tokens_processed,
+    std::optional<base::TimeDelta> execution_duration) {
   TRACE_EVENT("optimization_guide",
               "OnDeviceExecution::[ContextClient]::OnComplete", "feature",
               base::ToString(feature_));
+  if (!AddExecutionDuration(execution_duration)) {
+    return;
+  }
   execute_input_token_count_ = tokens_processed;
   MutableLoggedRequest()->set_execution_num_tokens_processed(tokens_processed);
 }
@@ -347,7 +360,8 @@ void OnDeviceExecution::CancelPendingResponse(Result result,
   auto self = weak_ptr_factory_.GetWeakPtr();
   std::move(callback_).Run(OptimizationGuideModelStreamingExecutionResult(
       base::unexpected(error), /*provided_by_on_device=*/true,
-      std::make_unique<proto::ModelExecutionInfo>(std::move(exec_log_))));
+      std::make_unique<proto::ModelExecutionInfo>(std::move(exec_log_)),
+      std::exchange(unreported_execution_duration_, base::TimeDelta())));
   if (self) {
     self->Cleanup();
   }
@@ -361,7 +375,8 @@ void OnDeviceExecution::SendPartialResponseCallback(
   callback_.Run(OptimizationGuideModelStreamingExecutionResult(
       base::ok(StreamingResponse{.response = success_response_metadata,
                                  .is_complete = false}),
-      /*provided_by_on_device=*/true));
+      /*provided_by_on_device=*/true, /*execution_info=*/nullptr,
+      std::exchange(unreported_execution_duration_, base::TimeDelta())));
 }
 
 void OnDeviceExecution::SendSuccessCompletionCallback(
@@ -380,7 +395,8 @@ void OnDeviceExecution::SendSuccessCompletionCallback(
                             .input_token_count = execute_input_token_count_,
                             .output_token_count = output_token_count_}),
       /*provided_by_on_device=*/true,
-      std::make_unique<proto::ModelExecutionInfo>(std::move(exec_log_))));
+      std::make_unique<proto::ModelExecutionInfo>(std::move(exec_log_)),
+      std::exchange(unreported_execution_duration_, base::TimeDelta())));
   if (self) {
     self->Cleanup();
   }
@@ -396,6 +412,23 @@ void OnDeviceExecution::Cleanup() {
   current_response_.clear();
   telemetry_logger_.reset();
   std::move(cleanup_callback_).Run();
+}
+
+bool OnDeviceExecution::AddExecutionDuration(
+    std::optional<base::TimeDelta> duration) {
+  if (!duration) {
+    return true;
+  }
+  if (duration->is_negative() || duration->is_inf()) {
+    mojo::ReportBadMessage("Invalid execution duration.");
+    CancelPendingResponse(Result::kDisconnectAndCancel,
+                          OnDeviceError::kGenericFailure);
+    return false;
+  }
+  if (duration->is_positive()) {
+    unreported_execution_duration_ += *duration;
+  }
+  return true;
 }
 
 }  // namespace optimization_guide

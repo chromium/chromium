@@ -309,12 +309,14 @@ class AppendClient : public GarbageCollected<AppendClient>,
       AbortSignal* signal,
       base::OnceCallback<void(mojom::blink::ModelExecutionContextInfoPtr)>
           complete_callback,
-      base::RepeatingClosure overflow_callback)
+      base::RepeatingClosure overflow_callback,
+      bool is_ad_script_in_stack)
       : AIContextObserver(script_state, language_model, resolver, signal),
         language_model_(language_model),
         complete_callback_(std::move(complete_callback)),
         overflow_callback_(overflow_callback),
-        receiver_(this, language_model->GetExecutionContext()) {
+        receiver_(this, language_model->GetExecutionContext()),
+        is_ad_script_in_stack_(is_ad_script_in_stack) {
     mojo::PendingRemote<mojom::blink::ModelStreamingResponder> client_remote;
     receiver_.Bind(client_remote.InitWithNewPipeAndPassReceiver(),
                    language_model->GetTaskRunner());
@@ -337,12 +339,13 @@ class AppendClient : public GarbageCollected<AppendClient>,
       base::OnceCallback<void(mojom::blink::ModelExecutionContextInfoPtr)>
           complete_callback,
       base::RepeatingClosure overflow_callback,
+      bool is_ad_script_in_stack,
       Vector<mojom::blink::AILanguageModelPromptPtr> input) {
     LogPromptMessageMetrics(ExecutionContext::From(script_state), input);
     MakeGarbageCollected<AppendClient>(
         std::move(script_state), std::move(language_model), std::move(resolver),
         std::move(input), std::move(signal), std::move(complete_callback),
-        std::move(overflow_callback));
+        std::move(overflow_callback), is_ad_script_in_stack);
   }
 
   void Trace(Visitor* visitor) const override {
@@ -398,6 +401,11 @@ class AppendClient : public GarbageCollected<AppendClient>,
     }
   }
 
+  void OnExecutionDuration(base::TimeDelta execution_duration) override {
+    ReportAiCpuTiming(language_model_->GetExecutionContext(),
+                      is_ad_script_in_stack_, execution_duration);
+  }
+
   void ResetReceiver() override { receiver_.reset(); }
 
  private:
@@ -407,6 +415,7 @@ class AppendClient : public GarbageCollected<AppendClient>,
   base::RepeatingClosure overflow_callback_;
   HeapMojoReceiver<mojom::blink::ModelStreamingResponder, AppendClient>
       receiver_;
+  const bool is_ad_script_in_stack_;
 };
 
 // Parses `constraint` from `options` if available. On success or if no
@@ -827,7 +836,8 @@ ScriptPromise<V8LanguageModelPromptResult> LanguageModel::prompt(
       BindOnce(&RejectPromiseOnAbort<V8LanguageModelPromptResult>,
                WrapPersistent(resolver),
                WrapPersistent(options->getSignalOr(nullptr)),
-               WrapPersistent(script_state)));
+               WrapPersistent(script_state)),
+      IsAdScriptInStack(GetExecutionContext()));
 
   String json_schema = GetSchemaForInput(*processed_constraint, options);
   ConvertPromptInputsToMojo(
@@ -863,7 +873,8 @@ ReadableStream* LanguageModel::promptStreaming(
       script_state, options->getSignalOr(nullptr), task_runner_,
       AIMetrics::AISessionType::kLanguageModel,
       BindOnce(&LanguageModel::OnResponseComplete, WrapPersistent(this)),
-      BindRepeating(&LanguageModel::OnContextOverflow, WrapPersistent(this)));
+      BindRepeating(&LanguageModel::OnContextOverflow, WrapPersistent(this)),
+      IsAdScriptInStack(GetExecutionContext()));
 
   String json_schema = GetSchemaForInput(*processed_constraint, options);
   ConvertPromptInputsToMojo(
@@ -1033,6 +1044,7 @@ ScriptPromise<IDLUndefined> LanguageModel::append(
       MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(script_state);
   auto promise = resolver->Promise();
 
+  const bool is_ad_script_in_stack = IsAdScriptInStack(GetExecutionContext());
   ConvertPromptInputsToMojo(
       script_state, signal, input, info_, /*json_schema=*/"",
       blink::BindOnce(&AppendClient::Create, WrapPersistent(script_state),
@@ -1041,7 +1053,8 @@ ScriptPromise<IDLUndefined> LanguageModel::append(
                       BindOnce(&LanguageModel::OnResponseComplete,
                                WrapWeakPersistent(this)),
                       BindRepeating(&LanguageModel::OnContextOverflow,
-                                    WrapWeakPersistent(this))),
+                                    WrapWeakPersistent(this)),
+                      is_ad_script_in_stack),
       BindOnce(&RejectResolver, WrapPersistent(resolver)));
   return promise;
 }

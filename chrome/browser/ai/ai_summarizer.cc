@@ -282,6 +282,9 @@ void AISummarizer::ModelExecutionCallback(
     return;
   }
 
+  if (result.execution_duration.is_positive()) {
+    responder->OnExecutionDuration(result.execution_duration);
+  }
   if (!result.response.has_value()) {
     on_device_ai::SendStreamingStatus(
         responder, on_device_ai::ConvertOnDeviceError(result.response.error()));

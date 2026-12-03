@@ -17,6 +17,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "components/on_device_translation/input_budget.h"
 #include "components/on_device_translation/public/mojom/translator.mojom.h"
 #include "components/on_device_translation/test/fake_translator.h"
@@ -67,6 +68,7 @@ class TestResponder : public blink::mojom::ModelStreamingResponder {
   void OnToolCalls(std::vector<blink::mojom::ToolCallPtr> tool_calls) override {
   }
   void OnContextOverflow() override {}
+  void OnExecutionDuration(base::TimeDelta execution_duration) override {}
 
  private:
   mojo::Receiver<blink::mojom::ModelStreamingResponder> receiver_{this};

@@ -317,6 +317,7 @@ class Responder final {
       if (thought) {
         chunk->thought = *thought;
       }
+      chunk->execution_duration = TakeElapsedSinceLastReport();
       responder_->OnResponse(std::move(chunk));
     } else if (session_) {
       if (first_token_time_ == base::TimeTicks()) {
@@ -359,6 +360,7 @@ class Responder final {
                 base::TimeTicks::Now() - first_token_time_));
       }
 
+      summary->execution_duration = TakeElapsedSinceLastReport();
       responder_->OnComplete(std::move(summary));
       if (!on_complete_.is_null()) {
         std::move(on_complete_).Run();
@@ -378,8 +380,16 @@ class Responder final {
     }
   }
 
+  base::TimeDelta TakeElapsedSinceLastReport() {
+    base::TimeDelta elapsed = timer_.Elapsed();
+    base::TimeDelta delta = elapsed - last_reported_elapsed_;
+    last_reported_elapsed_ = elapsed;
+    return delta;
+  }
+
   perfetto::Track perfetto_id_{reinterpret_cast<uintptr_t>(this)};
   base::ElapsedTimer timer_;
+  base::TimeDelta last_reported_elapsed_;
   base::TimeTicks first_token_time_;
   int num_output_tokens_ = 0;
   std::string output_so_far_;
@@ -520,7 +530,7 @@ class ContextHolder final {
           CalculateTokensPerSecond(tokens_processed, timer_.Elapsed()));
     }
     if (client_) {
-      client_->OnComplete(tokens_processed);
+      client_->OnComplete(tokens_processed, timer_.Elapsed());
     }
     if (!on_complete_.is_null()) {
       std::move(on_complete_).Run();

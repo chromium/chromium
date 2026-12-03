@@ -200,7 +200,8 @@ class AILanguageModelDecisionModel::DecideRequest
   }
 
   // on_device_model::mojom::ContextClient:
-  void OnComplete(uint32_t tokens_processed) override {
+  void OnComplete(uint32_t tokens_processed,
+                  std::optional<base::TimeDelta> execution_duration) override {
     context_receiver_.reset();
     if (!input_appended_) {
       input_appended_ = true;

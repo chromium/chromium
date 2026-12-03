@@ -88,7 +88,8 @@ struct OptimizationGuideModelStreamingExecutionResult {
   explicit OptimizationGuideModelStreamingExecutionResult(
       base::expected<const StreamingResponse, OnDeviceError> response,
       bool provided_by_on_device,
-      std::unique_ptr<proto::ModelExecutionInfo> execution_info = nullptr);
+      std::unique_ptr<proto::ModelExecutionInfo> execution_info = nullptr,
+      base::TimeDelta execution_duration = base::TimeDelta());
 
   ~OptimizationGuideModelStreamingExecutionResult();
   OptimizationGuideModelStreamingExecutionResult(
@@ -101,6 +102,10 @@ struct OptimizationGuideModelStreamingExecutionResult {
   // The execution info will be null until `StreamingResponse.is_complete` is
   // true.
   std::unique_ptr<proto::ModelExecutionInfo> execution_info;
+
+  // Wall-clock duration spent executing the model in `on_device_model` for
+  // this request (excluding cross-session queue wait).
+  base::TimeDelta execution_duration;
 };
 
 // A callback for receiving a score from the model, or nullopt if the model

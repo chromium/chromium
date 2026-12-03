@@ -99,6 +99,7 @@ class Proofreader final : public ScriptWrappable,
       ScriptState* script_state,
       AbortSignal* signal,
       const String& input,
+      bool is_ad_script_in_stack,
       const String& corrected_input,
       mojom::blink::ModelExecutionContextInfoPtr context_info);
 
@@ -115,7 +116,8 @@ class Proofreader final : public ScriptWrappable,
                            AbortSignal* signal,
                            ProofreadResult* proofread_result,
                            Vector<Correction> corrections,
-                           const String& input);
+                           const String& input,
+                           bool is_ad_script_in_stack);
 
   void OnLabelsComplete(
       ScriptPromiseResolver<ProofreadResult>* resolver,

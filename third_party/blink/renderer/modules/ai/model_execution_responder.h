@@ -45,7 +45,8 @@ CreateModelExecutionStreamingResponder(
     AIMetrics::AISessionType session_type,
     base::OnceCallback<void(mojom::blink::ModelExecutionContextInfoPtr)>
         complete_callback,
-    base::RepeatingClosure overflow_callback);
+    base::RepeatingClosure overflow_callback,
+    bool is_ad_script_in_stack);
 
 // Creates a ModelStreamingResponder that handles the streaming output of the
 // model execution.
@@ -63,7 +64,8 @@ CreateModelExecutionResponder(
         tool_call_callback,
     base::RepeatingClosure overflow_callback,
     base::OnceCallback<void(DOMException*)> error_callback,
-    base::OnceCallback<void()> abort_callback);
+    base::OnceCallback<void()> abort_callback,
+    bool is_ad_script_in_stack);
 
 // Creates a closed ReadableStream without any chunk.
 MODULES_EXPORT

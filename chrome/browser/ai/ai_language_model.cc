@@ -535,7 +535,20 @@ class AILanguageModel::PromptState
   Mode mode() const { return mode_; }
 
  private:
-  bool completed_ = false;
+  bool ReportExecutionDuration(std::optional<base::TimeDelta> duration) {
+    if (!duration) {
+      return true;
+    }
+    if (duration->is_negative() || duration->is_inf()) {
+      mojo::ReportBadMessage("Invalid execution duration.");
+      OnError(blink::mojom::ModelStreamingResponseStatus::kErrorUnknown);
+      return false;
+    }
+    if (duration->is_positive()) {
+      responder_->OnExecutionDuration(*duration);
+    }
+    return true;
+  }
 
   void OnDisconnect(uint32_t custom_reason, const std::string& description) {
     VLOG(1) << "LanguageModel ModelStreamingResponder disconnect; reason: "
@@ -557,7 +570,11 @@ class AILanguageModel::PromptState
   }
 
   // on_device_model::mojom::ContextClient:
-  void OnComplete(uint32_t tokens_processed) override {
+  void OnComplete(uint32_t tokens_processed,
+                  std::optional<base::TimeDelta> execution_duration) override {
+    if (!ReportExecutionDuration(execution_duration)) {
+      return;
+    }
     CHECK(telemetry_logger_);
     telemetry_logger_->RecordContextTime();
     base::UmaHistogramMediumTimes(
@@ -582,6 +599,9 @@ class AILanguageModel::PromptState
 
   // on_device_model::mojom::StreamingResponder:
   void OnResponse(on_device_model::mojom::ResponseChunkPtr chunk) override {
+    if (!ReportExecutionDuration(chunk->execution_duration)) {
+      return;
+    }
     if (chunk->thought.has_value()) {
       thought_chunks_++;
       // Thoughts are dropped here unless the session expects them.
@@ -606,6 +626,9 @@ class AILanguageModel::PromptState
   }
 
   void OnComplete(on_device_model::mojom::ResponseSummaryPtr summary) override {
+    if (!ReportExecutionDuration(summary->execution_duration)) {
+      return;
+    }
     completed_ = true;
     response_token_count_ = summary->output_token_count;
     token_count_ += summary->output_token_count;
@@ -730,6 +753,7 @@ class AILanguageModel::PromptState
 
   std::unique_ptr<optimization_guide::OnDeviceRequestTelemetryLogger>
       telemetry_logger_;
+  bool completed_ = false;
 
   base::WeakPtrFactory<PromptState> weak_factory_{this};
 };
@@ -1164,7 +1188,9 @@ void AILanguageModel::InitializeGetInputSizeComplete(
                      weak_ptr_factory_.GetWeakPtr()));
 }
 
-void AILanguageModel::OnComplete(uint32_t tokens_processed) {
+void AILanguageModel::OnComplete(
+    uint32_t tokens_processed,
+    std::optional<base::TimeDelta> execution_duration) {
   initial_session_->Clone(current_session_.BindNewPipeAndPassReceiver());
   if (create_client_) {
     create_client_->OnResult(BindRemote(), GetLanguageModelInstanceInfo());

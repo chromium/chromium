@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/modules/ai/model_execution_responder.h"
 
 #include <optional>
+#include <utility>
 
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
@@ -85,7 +86,8 @@ class Responder final : public GarbageCollected<Responder>,
                 tool_call_callback,
             base::RepeatingClosure overflow_callback,
             base::OnceCallback<void(DOMException* exception)> error_callback,
-            base::OnceCallback<void()> abort_callback)
+            base::OnceCallback<void()> abort_callback,
+            bool is_ad_script_in_stack)
       : script_state_(script_state),
         receiver_(this, ExecutionContext::From(script_state)),
         abort_signal_(signal),
@@ -95,7 +97,8 @@ class Responder final : public GarbageCollected<Responder>,
         overflow_callback_(overflow_callback),
         error_callback_(std::move(error_callback)),
         abort_callback_(std::move(abort_callback)),
-        start_time_(base::TimeTicks::Now()) {
+        start_time_(base::TimeTicks::Now()),
+        is_ad_script_in_stack_(is_ad_script_in_stack) {
     SetContextLifecycleNotifier(ExecutionContext::From(script_state));
     if (abort_signal_) {
       CHECK(!abort_signal_->aborted());
@@ -192,6 +195,11 @@ class Responder final : public GarbageCollected<Responder>,
   // ContextLifecycleObserver implementation.
   void ContextDestroyed() override { Cleanup(); }
 
+  void OnExecutionDuration(base::TimeDelta execution_duration) override {
+    ReportAiCpuTiming(ExecutionContext::From(script_state_),
+                      is_ad_script_in_stack_, execution_duration);
+  }
+
  private:
   void OnAborted() {
     std::move(abort_callback_).Run();
@@ -252,6 +260,7 @@ class Responder final : public GarbageCollected<Responder>,
   // Callback invoked on AbortSignal abort.
   base::OnceCallback<void()> abort_callback_;
   base::TimeTicks start_time_;
+  const bool is_ad_script_in_stack_;
 };
 
 // Implementation of blink::mojom::blink::ModelStreamingResponder that
@@ -267,7 +276,8 @@ class StreamingResponder final
       AIMetrics::AISessionType session_type,
       base::OnceCallback<void(mojom::blink::ModelExecutionContextInfoPtr)>
           complete_callback,
-      base::RepeatingClosure overflow_callback)
+      base::RepeatingClosure overflow_callback,
+      bool is_ad_script_in_stack)
       : UnderlyingSourceBase(script_state),
         script_state_(script_state),
         receiver_(this, ExecutionContext::From(script_state)),
@@ -275,7 +285,8 @@ class StreamingResponder final
         session_type_(session_type),
         complete_callback_(std::move(complete_callback)),
         overflow_callback_(overflow_callback),
-        start_time_(base::TimeTicks::Now()) {
+        start_time_(base::TimeTicks::Now()),
+        is_ad_script_in_stack_(is_ad_script_in_stack) {
     if (abort_signal_) {
       CHECK(!abort_signal_->aborted());
       abort_handle_ = abort_signal_->AddAlgorithm(
@@ -408,6 +419,11 @@ class StreamingResponder final
     }
   }
 
+  void OnExecutionDuration(base::TimeDelta execution_duration) override {
+    ReportAiCpuTiming(ExecutionContext::From(script_state_),
+                      is_ad_script_in_stack_, execution_duration);
+  }
+
  private:
   void OnAborted() {
     auto reason = abort_signal_->reason(script_state_);
@@ -467,6 +483,7 @@ class StreamingResponder final
       complete_callback_;
   base::RepeatingClosure overflow_callback_;
   base::TimeTicks start_time_;
+  const bool is_ad_script_in_stack_;
 };
 
 mojo::PendingRemote<blink::mojom::blink::ModelStreamingResponder>
@@ -482,11 +499,13 @@ CreateModelExecutionResponder(
         tool_call_callback,
     base::RepeatingClosure overflow_callback,
     base::OnceCallback<void(DOMException*)> error_callback,
-    base::OnceCallback<void()> abort_callback) {
+    base::OnceCallback<void()> abort_callback,
+    bool is_ad_script_in_stack) {
   Responder* responder = MakeGarbageCollected<Responder>(
       script_state, signal, session_type, std::move(complete_callback),
       std::move(tool_call_callback), overflow_callback,
-      std::move(error_callback), std::move(abort_callback));
+      std::move(error_callback), std::move(abort_callback),
+      is_ad_script_in_stack);
   return responder->BindNewPipeAndPassRemote(task_runner);
 }
 
@@ -499,11 +518,12 @@ CreateModelExecutionStreamingResponder(
     AIMetrics::AISessionType session_type,
     base::OnceCallback<void(mojom::blink::ModelExecutionContextInfoPtr)>
         complete_callback,
-    base::RepeatingClosure overflow_callback) {
+    base::RepeatingClosure overflow_callback,
+    bool is_ad_script_in_stack) {
   StreamingResponder* streaming_responder =
       MakeGarbageCollected<StreamingResponder>(
           script_state, signal, session_type, std::move(complete_callback),
-          overflow_callback);
+          overflow_callback, is_ad_script_in_stack);
   return std::make_tuple(
       streaming_responder->CreateReadableStream(),
       streaming_responder->BindNewPipeAndPassRemote(task_runner));
@@ -516,7 +536,8 @@ ReadableStream* CreateEmptyReadableStream(
       MakeGarbageCollected<StreamingResponder>(
           script_state, /*AbortSignal=*/nullptr, session_type,
           /*complete_callback=*/base::DoNothing(),
-          /*overflow_callback=*/base::DoNothing());
+          /*overflow_callback=*/base::DoNothing(),
+          /*is_ad_script_in_stack=*/false);
   ReadableStream* readable_stream = streaming_responder->CreateReadableStream();
   streaming_responder->OnCompletion(/*context_info=*/nullptr);
   return readable_stream;
@@ -531,7 +552,8 @@ ReadableStream* CreateErrorReadableStream(
       MakeGarbageCollected<StreamingResponder>(
           script_state, /*signal=*/nullptr, session_type,
           /*complete_callback=*/base::DoNothing(),
-          /*overflow_callback=*/base::DoNothing());
+          /*overflow_callback=*/base::DoNothing(),
+          /*is_ad_script_in_stack=*/false);
   ReadableStream* readable_stream = streaming_responder->CreateReadableStream();
   streaming_responder->OnError(status, std::move(quota_error_info));
   return readable_stream;

@@ -245,7 +245,9 @@ void OnDeviceContext::OnDisconnect() {
   }
 }
 
-void OnDeviceContext::OnComplete(uint32_t tokens_processed) {
+void OnDeviceContext::OnComplete(
+    uint32_t tokens_processed,
+    std::optional<base::TimeDelta> execution_duration) {
   tokens_processed_ += tokens_processed;
   clients_.Remove(clients_.current_receiver());
   base::UmaHistogramCounts10000(

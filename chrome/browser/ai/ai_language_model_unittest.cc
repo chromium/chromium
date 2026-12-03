@@ -1628,17 +1628,21 @@ TEST_F(AILanguageModelTest, ConcurrentInterleavedPromptsAcrossSessions) {
 
   EXPECT_TRUE(responder1a.WaitForCompletion());
   EXPECT_THAT(responder1a.responses(), ElementsAreArray({"Ss1E", "UoneEM"}));
+  EXPECT_EQ(responder1a.execution_duration(), base::Seconds(5));
 
   EXPECT_TRUE(responder1b.WaitForCompletion());
   EXPECT_THAT(responder1b.responses(),
               ElementsAreArray({"Ss1E", "UoneEM", "UtwoEM"}));
+  EXPECT_EQ(responder1b.execution_duration(), base::Seconds(5));
 
   EXPECT_TRUE(responder2a.WaitForCompletion());
   EXPECT_THAT(responder2a.responses(), ElementsAreArray({"Ss2E", "UalphaEM"}));
+  EXPECT_EQ(responder2a.execution_duration(), base::Seconds(5));
 
   EXPECT_TRUE(responder2b.WaitForCompletion());
   EXPECT_THAT(responder2b.responses(),
               ElementsAreArray({"Ss2E", "UalphaEM", "UbetaEM"}));
+  EXPECT_EQ(responder2b.execution_duration(), base::Seconds(5));
 }
 
 TEST_F(AILanguageModelTest, Constraint) {

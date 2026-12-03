@@ -4,6 +4,7 @@
 
 module blink.mojom;
 
+import "mojo/public/mojom/base/time.mojom";
 import "mojo/public/mojom/base/values.mojom";
 import "third_party/blink/public/mojom/ai/ai_common.mojom";
 
@@ -124,4 +125,9 @@ interface ModelStreamingResponder {
   // added items. It does not indicate a failure or guarantee the success.
   // Used by Prompt API only.
   OnContextOverflow();
+
+  // Reports incremental wall-clock duration of on-device execution for this
+  // call. May be called as chunks are produced and/or before `OnCompletion()`
+  // or `OnError()`.
+  OnExecutionDuration(mojo_base.mojom.TimeDelta execution_duration);
 };

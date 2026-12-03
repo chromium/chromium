@@ -144,10 +144,12 @@ OptimizationGuideModelStreamingExecutionResult::
     OptimizationGuideModelStreamingExecutionResult(
         base::expected<const StreamingResponse, OnDeviceError> response,
         bool provided_by_on_device,
-        std::unique_ptr<proto::ModelExecutionInfo> execution_info)
+        std::unique_ptr<proto::ModelExecutionInfo> execution_info,
+        base::TimeDelta execution_duration)
     : response(response),
       provided_by_on_device(provided_by_on_device),
-      execution_info(std::move(execution_info)) {}
+      execution_info(std::move(execution_info)),
+      execution_duration(execution_duration) {}
 
 OptimizationGuideModelStreamingExecutionResult::
     ~OptimizationGuideModelStreamingExecutionResult() = default;

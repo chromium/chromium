@@ -184,7 +184,8 @@ class AILanguageModel : public AIContextBoundObject,
   void SetPriority(on_device_model::mojom::Priority priority) override;
 
   // on_device_model::mojom::ContextClient:
-  void OnComplete(uint32_t tokens_processed) override;
+  void OnComplete(uint32_t tokens_processed,
+                  std::optional<base::TimeDelta> execution_duration) override;
 
   blink::mojom::AILanguageModelInstanceInfoPtr GetLanguageModelInstanceInfo();
 

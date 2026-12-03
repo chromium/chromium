@@ -5,10 +5,12 @@
 #ifndef SERVICES_ON_DEVICE_MODEL_PUBLIC_CPP_TEST_SUPPORT_TEST_RESPONSE_HOLDER_H_
 #define SERVICES_ON_DEVICE_MODEL_PUBLIC_CPP_TEST_SUPPORT_TEST_RESPONSE_HOLDER_H_
 
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "base/run_loop.h"
+#include "base/time/time.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "services/on_device_model/public/mojom/on_device_model.mojom.h"
@@ -142,7 +144,8 @@ class TestContextClient : public mojom::ContextClient {
   int WaitForCompletion();
 
   // mojom::ContextClient:
-  void OnComplete(uint32_t tokens_processed) override;
+  void OnComplete(uint32_t tokens_processed,
+                  std::optional<base::TimeDelta> execution_duration) override;
 
  private:
   base::RunLoop run_loop_;

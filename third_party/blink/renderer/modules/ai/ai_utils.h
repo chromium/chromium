@@ -5,7 +5,10 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_AI_AI_UTILS_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_AI_AI_UTILS_H_
 
+#include <optional>
+
 #include "base/check_op.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/values.h"
 #include "third_party/blink/public/mojom/ai/ai_common.mojom-blink.h"
@@ -170,6 +173,15 @@ bool RequiresUserActivation(Availability availability);
 
 // Validates that user activation requirements are met for creating a session.
 MODULES_EXPORT bool MeetsUserActivationRequirements(LocalDOMWindow* window);
+
+// Returns true if an ad script is currently on the V8 stack.
+MODULES_EXPORT bool IsAdScriptInStack(ExecutionContext* execution_context);
+
+// Reports out-of-process AI execution duration to the frame's page load
+// metrics if positive.
+MODULES_EXPORT void ReportAiCpuTiming(ExecutionContext* execution_context,
+                                      bool is_ad_script_in_stack,
+                                      base::TimeDelta execution_duration);
 
 // Runs `callback` on destruction unless `Reset` is called.
 class RunOnDestruction {

@@ -259,7 +259,10 @@ ScriptPromise<IDLString> Translator::translate(
       /*overflow_callback=*/base::DoNothingWithBoundArgs(WrapPersistent(this)),
       BindOnce(&RejectPromiseOnError<IDLString>, WrapPersistent(resolver)),
       BindOnce(&RejectPromiseOnAbort<IDLString>, WrapPersistent(resolver),
-               WrapPersistent(signal), WrapPersistent(script_state)));
+               WrapPersistent(signal), WrapPersistent(script_state)),
+      // TODO(crbug.com/402442890): Attribute Translator CPU time once
+      // OnExecutionDuration() is plumbed for translation.
+      /*is_ad_script_in_stack=*/false);
 
   // TODO(crbug.com/335374928): implement the error handling for the translation
   // service crash.
@@ -312,7 +315,10 @@ ReadableStream* Translator::translateStreaming(
           /*complete_callback=*/
           base::DoNothingWithBoundArgs(WrapPersistent(this)),
           /*overflow_callback=*/
-          base::DoNothingWithBoundArgs(WrapPersistent(this)));
+          base::DoNothingWithBoundArgs(WrapPersistent(this)),
+          // TODO(crbug.com/402442890): Attribute Translator CPU time once
+          // OnExecutionDuration() is plumbed for translation.
+          /*is_ad_script_in_stack=*/false);
 
   // TODO(crbug.com/335374928): Implement the error handling for the translation
   // service crash.

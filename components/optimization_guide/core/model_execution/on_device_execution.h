@@ -65,7 +65,8 @@ class OnDeviceExecution final
       std::vector<on_device_model::mojom::ToolCallPtr> tool_calls) override;
 
   // on_device_model::mojom::ContextClient:
-  void OnComplete(uint32_t tokens_processed) override;
+  void OnComplete(uint32_t tokens_processed,
+                  std::optional<base::TimeDelta> execution_duration) override;
 
   // Called on StreamingResponder mojo pipe disconnect.
   void OnResponderDisconnect(uint32_t custom_reason,
@@ -95,6 +96,10 @@ class OnDeviceExecution final
   // that this object is safe to destroy.
   void Cleanup();
 
+  // Validates and accumulates `duration`. Returns false and reports a bad Mojo
+  // message if `duration` is negative or infinite.
+  bool AddExecutionDuration(std::optional<base::TimeDelta> duration);
+
   const mojom::OnDeviceFeature feature_;
   const OnDeviceOptions opts_;
 
@@ -123,6 +128,9 @@ class OnDeviceExecution final
   size_t output_token_count_ = 0;
   // The number of tokens in execute portion of the input.
   size_t execute_input_token_count_ = 0;
+  // Incremental wall-clock duration reported by `on_device_model` (Append +
+  // Generate chunks/summary) not yet forwarded to `callback_`.
+  base::TimeDelta unreported_execution_duration_;
 
   // A buffer to hold trailing newlines.
   NewlineBuffer newline_buffer_;

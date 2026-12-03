@@ -5,7 +5,9 @@
 #ifndef CHROME_BROWSER_AI_AI_ON_DEVICE_SESSION_H_
 #define CHROME_BROWSER_AI_AI_ON_DEVICE_SESSION_H_
 
+#include "base/auto_reset.h"
 #include "base/containers/queue.h"
+#include "base/time/time.h"
 #include "components/optimization_guide/core/model_execution/multimodal_message.h"
 #include "components/optimization_guide/core/model_execution/on_device_capability.h"
 #include "components/optimization_guide/proto/on_device_model_execution_config.pb.h"
@@ -37,6 +39,9 @@ class AIOnDeviceSession {
       on_device_model::mojom::ResponseConstraintPtr constraint = nullptr);
 
   optimization_guide::OnDeviceSession* session() { return session_.get(); }
+
+  static base::AutoReset<base::TimeDelta> SetMinExecutionTimeForTesting(
+      base::TimeDelta duration);
 
   // Gets the total number of input tokens that executing `request` uses: the
   // input context prefilled via SetInput() (rendered from

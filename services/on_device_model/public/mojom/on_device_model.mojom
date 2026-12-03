@@ -61,6 +61,11 @@ struct ResponseChunk {
   // Optional thought/reasoning text for this chunk of the response.
   [MinVersion=9]
   string? thought;
+
+  // Incremental wall-clock duration spent executing the model since the
+  // previous chunk (or start of Generate()).
+  [MinVersion=12]
+  mojo_base.mojom.TimeDelta? execution_duration;
 };
 
 // Information pertaining to a complete response that was streamed by a
@@ -72,6 +77,11 @@ struct ResponseSummary {
 
   // The total number of output tokens for this response.
   uint32 output_token_count;
+
+  // Remaining wall-clock duration spent executing the model since the last
+  // ResponseChunk (or the full Generate() duration if no chunks were emitted).
+  [MinVersion=12]
+  mojo_base.mojom.TimeDelta? execution_duration;
 };
 
 // Errors yielded by `Generate()`, a `Session` may provide these values as a
@@ -114,8 +124,10 @@ interface StreamingResponder {
 [Stable]
 interface ContextClient {
   // Called when the context has finished processing with the number of tokens
-  // processed.
-  OnComplete@0(uint32 tokens_processed);
+  // processed and optional execution duration.
+  OnComplete@0(
+      uint32 tokens_processed,
+      [MinVersion=12] mojo_base.mojom.TimeDelta? execution_duration);
 };
 
 // Params to describe the adaptation to load.

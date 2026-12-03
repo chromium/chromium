@@ -63,7 +63,8 @@ class TestContextClient : public mojom::ContextClient {
     return receiver_.BindNewPipeAndPassRemote();
   }
 
-  void OnComplete(uint32_t tokens_processed) override {
+  void OnComplete(uint32_t tokens_processed,
+                  std::optional<base::TimeDelta> execution_duration) override {
     tokens_processed_ = tokens_processed;
   }
 

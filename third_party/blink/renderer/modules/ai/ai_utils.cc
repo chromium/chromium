@@ -21,6 +21,8 @@
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/deprecation/deprecation.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/local_frame_client.h"
 #include "third_party/blink/renderer/modules/ai/ai_features.h"
 #include "third_party/blink/renderer/modules/ai/language_model_tool_call.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
@@ -539,6 +541,31 @@ HeapVector<Member<LanguageModelMessageContent>> ConvertMojoToolCallsToMessages(
   }
 
   return messages;
+}
+
+bool IsAdScriptInStack(ExecutionContext* execution_context) {
+  auto* window = DynamicTo<LocalDOMWindow>(execution_context);
+  if (!window || !window->GetFrame()) {
+    return false;
+  }
+  return window->GetFrame()->IsAdScriptInStack();
+}
+
+void ReportAiCpuTiming(ExecutionContext* execution_context,
+                       bool is_ad_script_in_stack,
+                       base::TimeDelta execution_duration) {
+  if (execution_duration <= base::TimeDelta()) {
+    return;
+  }
+  auto* window = DynamicTo<LocalDOMWindow>(execution_context);
+  if (!window || !window->GetFrame()) {
+    return;
+  }
+  LocalFrame* frame = window->GetFrame();
+  frame->Client()->DidChangeCpuTiming(
+      execution_duration, (frame->IsAdFrame() || is_ad_script_in_stack)
+                              ? execution_duration
+                              : base::TimeDelta());
 }
 
 }  // namespace blink

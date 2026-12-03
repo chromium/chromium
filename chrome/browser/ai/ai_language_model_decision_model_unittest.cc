@@ -111,7 +111,7 @@ class FakeSession : public on_device_model::mojom::Session {
     }
     mojo::Remote<on_device_model::mojom::ContextClient> remote(
         std::move(client));
-    remote->OnComplete(0);
+    remote->OnComplete(0, std::nullopt);
   }
   void Generate(on_device_model::mojom::GenerateOptionsPtr options,
                 mojo::PendingRemote<on_device_model::mojom::StreamingResponder>

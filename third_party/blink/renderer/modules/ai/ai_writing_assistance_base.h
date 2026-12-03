@@ -265,7 +265,8 @@ class AIWritingAssistanceBase : public ExecutionContextClient {
         base::DoNothingWithBoundArgs(WrapPersistent(this)),
         BindOnce(&RejectPromiseOnError<IDLString>, WrapPersistent(resolver)),
         BindOnce(&RejectPromiseOnAbort<IDLString>, WrapPersistent(resolver),
-                 WrapPersistent(signal), WrapPersistent(script_state)));
+                 WrapPersistent(signal), WrapPersistent(script_state)),
+        IsAdScriptInStack(GetExecutionContext()));
     remoteExecute(trimmed_input, trimmed_context, std::move(pending_remote));
     return promise;
   }
@@ -309,7 +310,8 @@ class AIWritingAssistanceBase : public ExecutionContextClient {
         CreateModelExecutionStreamingResponder(
             script_state, signal, task_runner_, metric_session_type_,
             base::DoNothingWithBoundArgs(WrapPersistent(this)),
-            base::DoNothingWithBoundArgs(WrapPersistent(this)));
+            base::DoNothingWithBoundArgs(WrapPersistent(this)),
+            IsAdScriptInStack(GetExecutionContext()));
     remoteExecute(trimmed_input, trimmed_context, std::move(pending_remote));
     return readable_stream;
   }

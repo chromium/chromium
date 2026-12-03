@@ -76,6 +76,8 @@ class AITestUtils {
       return tool_calls_;
     }
 
+    base::TimeDelta execution_duration() const { return execution_duration_; }
+
    private:
     // blink::mojom::ModelStreamingResponder:
     void OnError(blink::mojom::ModelStreamingResponseStatus status,
@@ -87,6 +89,7 @@ class AITestUtils {
     void OnToolCalls(
         std::vector<blink::mojom::ToolCallPtr> tool_calls) override;
     void OnContextOverflow() override;
+    void OnExecutionDuration(base::TimeDelta execution_duration) override;
 
     std::optional<blink::mojom::ModelStreamingResponseStatus> error_status_;
     blink::mojom::QuotaErrorInfoPtr quota_error_info_;
@@ -94,6 +97,7 @@ class AITestUtils {
     std::vector<std::string> thoughts_;
     std::vector<blink::mojom::ToolCallPtr> tool_calls_;
     uint64_t current_tokens_ = 0;
+    base::TimeDelta execution_duration_;
     base::RunLoop run_loop_;
     base::RunLoop tool_calls_run_loop_;
     base::RunLoop context_overflow_run_loop_;

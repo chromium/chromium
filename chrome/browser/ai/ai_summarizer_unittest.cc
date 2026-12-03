@@ -570,6 +570,21 @@ TEST_F(AISummarizerTest, MultipleSummarize) {
               ElementsAreArray(result2));
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(AISummarizerTest, SummarizeReportsExecutionDuration) {
+  auto summarizer_remote = GetAISummarizerRemote();
+  fake_broker_->settings().set_append_delay(base::Milliseconds(45));
+  fake_broker_->settings().set_execute_delay(base::Milliseconds(123));
+
+  AITestUtils::TestStreamingResponder responder;
+  summarizer_remote->Summarize(kInputString, kContextString,
+                               responder.BindRemote());
+  task_environment()->FastForwardBy(base::Milliseconds(168));
+  EXPECT_TRUE(responder.WaitForCompletion());
+  EXPECT_EQ(responder.execution_duration(), base::Milliseconds(168));
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 TEST_F(AISummarizerTest, MeasureUsage) {
 #if BUILDFLAG(IS_ANDROID)
   // Use the simple test template so the token count covers just the supplied

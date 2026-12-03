@@ -4,7 +4,21 @@
 
 #include "chrome/browser/ai/ai_on_device_session.h"
 
+#include <algorithm>
+#include <utility>
+
 #include "base/functional/bind.h"
+
+namespace {
+base::TimeDelta g_min_execution_time_for_testing;
+}  // namespace
+
+// static
+base::AutoReset<base::TimeDelta>
+AIOnDeviceSession::SetMinExecutionTimeForTesting(base::TimeDelta duration) {
+  return base::AutoReset<base::TimeDelta>(&g_min_execution_time_for_testing,
+                                          duration);
+}
 
 AIOnDeviceSession::AIOnDeviceSession(
     std::unique_ptr<optimization_guide::OnDeviceSession> session)
@@ -63,8 +77,19 @@ void AIOnDeviceSession::ModelExecutionCallback(
   // (the error case), or streaming response is marked completed.
   is_execution_in_progress_ =
       result.response.has_value() && !result.response->is_complete;
+  if (!is_execution_in_progress_ &&
+      !g_min_execution_time_for_testing.is_zero() &&
+      (result.response.has_value() ||
+       result.execution_duration.is_positive())) {
+    result.execution_duration =
+        std::max(result.execution_duration, g_min_execution_time_for_testing);
+  }
 
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
   std::move(final_callback).Run(std::move(result));
+  if (!weak_this) {
+    return;
+  }
 
   MaybeRunNextExecutionRequest();
 }

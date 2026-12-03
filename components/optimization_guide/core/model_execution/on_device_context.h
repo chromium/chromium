@@ -96,7 +96,8 @@ class OnDeviceContext : public on_device_model::mojom::ContextClient {
   void OnDisconnect();
 
   // on_device_model::mojom::ContextClient:
-  void OnComplete(uint32_t tokens_processed) override;
+  void OnComplete(uint32_t tokens_processed,
+                  std::optional<base::TimeDelta> execution_duration) override;
 
   OnDeviceOptions opts_;
   mojom::OnDeviceFeature feature_;

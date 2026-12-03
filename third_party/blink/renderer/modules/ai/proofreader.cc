@@ -444,19 +444,21 @@ ScriptPromise<ProofreadResult> Proofreader::proofread(
 
   // Step 1: Prompt the model to proofread and return fully corrected text.
   // Pass persistent refs to keep this instance alive during the response.
+  const bool is_ad_script_in_stack = IsAdScriptInStack(GetExecutionContext());
   auto pending_remote = CreateModelExecutionResponder(
       script_state, signal, task_runner_,
       AIMetrics::AISessionType::kProofreader,
       BindOnce(&Proofreader::OnProofreadComplete, WrapPersistent(this),
                WrapPersistent(resolver), WrapPersistent(script_state),
-               WrapPersistent(signal), input),
+               WrapPersistent(signal), input, is_ad_script_in_stack),
       /*tool_call_callback=*/base::NullCallback(),
       /*overflow_callback=*/base::DoNothingWithBoundArgs(WrapPersistent(this)),
       BindOnce(&Proofreader::OnProofreadError, WrapPersistent(this),
                WrapPersistent(resolver)),
       BindOnce(&Proofreader::OnProofreadAbort, WrapPersistent(this),
                WrapPersistent(resolver), WrapPersistent(signal),
-               WrapPersistent(script_state)));
+               WrapPersistent(script_state)),
+      is_ad_script_in_stack);
   remote_->Proofread(input, std::move(pending_remote));
 
   return promise;
@@ -498,6 +500,7 @@ void Proofreader::OnProofreadComplete(
     ScriptState* script_state,
     AbortSignal* signal,
     const String& input,
+    bool is_ad_script_in_stack,
     const String& corrected_input,
     mojom::blink::ModelExecutionContextInfoPtr context_info) {
   DCHECK(resolver);
@@ -524,7 +527,7 @@ void Proofreader::OnProofreadComplete(
   // GetCorrectionsTypes will be responsible for resolving the promise for
   // proofread() with the `proofread_result`.
   GetCorrectionsTypes(resolver, script_state, signal, proofread_result,
-                      raw_corrections, input);
+                      raw_corrections, input, is_ad_script_in_stack);
 }
 
 void Proofreader::OnProofreadError(
@@ -546,7 +549,8 @@ void Proofreader::GetCorrectionsTypes(
     AbortSignal* signal,
     ProofreadResult* result,
     Vector<Correction> corrections,
-    const String& input) {
+    const String& input,
+    bool is_ad_script_in_stack) {
   auto pending_remote = CreateModelExecutionResponder(
       script_state, signal, task_runner_,
       AIMetrics::AISessionType::kProofreader,
@@ -567,7 +571,8 @@ void Proofreader::GetCorrectionsTypes(
             resolver->Reject(signal->reason(script_state));
           },
           WrapPersistent(resolver), WrapPersistent(signal),
-          WrapPersistent(script_state)));
+          WrapPersistent(script_state)),
+      is_ad_script_in_stack);
 
   auto corrections_json_array = std::make_unique<JSONArray>();
   for (const Correction& correction : corrections) {

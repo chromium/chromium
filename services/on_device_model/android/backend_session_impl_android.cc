@@ -119,7 +119,8 @@ void BackendSessionImplAndroid::Append(
     // stateful context window for prompt API in the future.
     mojo::Remote<on_device_model::mojom::ContextClient> context_client(
         std::move(client));
-    context_client->OnComplete(/*tokens_processed=*/0);
+    context_client->OnComplete(/*tokens_processed=*/0,
+                               /*execution_duration=*/std::nullopt);
   }
   std::move(on_complete).Run();
 }
@@ -253,6 +254,8 @@ void BackendSessionImplAndroid::OnCompleteOnSequence(
                     optimization_guide::GetStringNameForModelExecutionFeature(
                         feature_)}),
       generate_result);
+  // TODO(crbug.com/477033510): Populate `ResponseSummary::execution_duration`
+  // once AiCore exposes inference timing on Android.
   responder_->OnComplete(on_device_model::mojom::ResponseSummary::New());
   responder_.reset();
 }
