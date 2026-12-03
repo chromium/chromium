@@ -21,6 +21,9 @@
     <message name="IDS_SETTINGS_COLUMN_HEADING_WHEN_USED" desc="The header used above a bulleted section on a Settings page that describes the behavior of a particular feature.">
       When used
     </message>
+    <message name="IDS_SETTINGS_RELATED_SETTINGS_TITLE" desc="Header for the Related settings cross-link section at the bottom of a Settings page.">
+      Related settings
+    </message>
 
     <if expr="not is_chromeos">
       <message name="IDS_RELAUNCH_CONFIRMATION_DIALOG_BODY" desc="The body of the modal dialog that we show when users click on relaunch and they have open Incognito windows. The dialog serves to warn the users about losing their Incognito windows if they proceed with the relaunch.">

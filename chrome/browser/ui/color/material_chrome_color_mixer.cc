@@ -157,6 +157,14 @@ void ApplyAlwaysAppliedMaterialChromeColors(ui::ColorMixer& mixer) {
   mixer[kColorToolbarSearchFieldTextColor] = {ui::kColorSysOnSurfaceSubtle};
   mixer[kColorSettingsColumnedSectionBackground] = {ui::kColorSysBaseContainer};
 
+  // Related Settings button colors.
+  mixer[kColorSettingsRelatedButtonBackground] = {ui::kColorSysTonalContainer};
+  mixer[kColorSettingsRelatedButtonBackgroundHovered] = {
+      ui::GetResultingPaintColor(ui::kColorSysStateHoverOnSubtle,
+                                 kColorSettingsRelatedButtonBackground)};
+  mixer[kColorSettingsRelatedButtonForeground] = {
+      ui::kColorSysOnTonalContainer};
+
   // Lens overlay colors.
   mixer[kColorLensOverlayToastBackground] = {ui::kColorSysInverseSurface};
   mixer[kColorLensOverlayToastButtonBorder] = {ui::kColorSysInverseOnSurface};

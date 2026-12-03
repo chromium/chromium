@@ -167,6 +167,8 @@ export type {SearchManager} from './search_settings.js';
 export {SettingId} from './setting_id.mojom-webui.js';
 export {SettingsMainElement} from './settings_main/settings_main.js';
 export {SettingsMenuElement} from './settings_menu/settings_menu.js';
+export {RelatedSettingsButtonElement} from './settings_page/related_settings_button.js';
+export {RelatedSettingsSectionElement} from './settings_page/related_settings_section.js';
 export {SearchableViewContainerMixin} from './settings_page/searchable_view_container_mixin.js';
 export {SearchableViewContainerMixinLit} from './settings_page/searchable_view_container_mixin_lit.js';
 export {SettingsSectionElement} from './settings_page/settings_section.js';

@@ -1,0 +1,63 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #import=chrome://resources/cr_elements/cr_shared_vars.css.js
+ * #css_wrapper_metadata_end */
+
+:host {
+  display: flex;
+}
+
+button {
+  --iron-icon-fill-color: currentcolor;
+  background-color: var(--color-settings-related-button-background);
+  border: none;
+  border-radius: 12px;
+  color: var(--color-settings-related-button-foreground);
+  cursor: pointer;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  gap: 24px;
+  line-height: 20px;
+  overflow: hidden;
+  padding: 16px;
+  position: relative;  /* Needed for cr-ripple. */
+  text-align: start;
+}
+
+#label {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  position: relative;  /* Paint above cr-ripple. */
+}
+
+button:hover {
+  background-color: var(--color-settings-related-button-background-hovered);
+  box-shadow: var(--cr-elevation-3);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--cr-focus-outline-color);
+  outline-offset: -2px;
+}
+
+cr-ripple {
+  --paper-ripple-opacity: 1;
+  color: var(--cr-active-on-primary-background-color);
+}
+
+@media (forced-colors: active) {
+  button {
+    border: 1px solid ButtonBorder;
+  }
+}

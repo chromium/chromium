@@ -52,6 +52,7 @@ const IGNORED_ELEMENTS: Set<string> = new Set([
   'IRON-LIST',
   'PAPER-RIPPLE',
   'PAPER-SPINNER-LITE',
+  'RELATED-SETTINGS-SECTION',
   'SLOT',
   'STYLE',
   'TEMPLATE',

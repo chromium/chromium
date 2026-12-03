@@ -100,8 +100,7 @@ suite('SearchSettingsTest', function() {
 
   test('ignored elements are ignored', async function() {
     const text = 'hello';
-    document.body.innerHTML =
-        getTrustedHtml(`<settings-section>
+    document.body.innerHTML = getTrustedHtml(`<settings-section>
            <cr-action-menu>${text}</cr-action-menu>
            <cr-dialog>${text}</cr-dialog>
            <cr-icon>${text}</cr-icon>
@@ -113,6 +112,7 @@ suite('SearchSettingsTest', function() {
            <paper-ripple>${text}</paper-ripple>
            <cr-ripple>${text}</cr-ripple>
            <paper-spinner-lite>${text}</paper-spinner-lite>
+           <related-settings-section>${text}</related-settings-section>
            <slot>${text}</slot>
            <content>${text}</content>
            <style>${text}</style>

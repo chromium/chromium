@@ -905,6 +905,10 @@
   E_CPONLY(kColorSettingsSectionBackground) \
   E_CPONLY(kColorSettingsRowBackgroundHovered) \
   E_CPONLY(kColorSettingsRowBackgroundActive) \
+  /* Related Settings button colors. */ \
+  E_CPONLY(kColorSettingsRelatedButtonBackground) \
+  E_CPONLY(kColorSettingsRelatedButtonBackgroundHovered) \
+  E_CPONLY(kColorSettingsRelatedButtonForeground) \
   /* Share-this-tab dialog colors. */ \
   E_CPONLY(kColorShareThisTabAudioToggleBackground) \
   E_CPONLY(kColorShareThisTabSourceViewBorder) \

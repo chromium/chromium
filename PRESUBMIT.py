@@ -6766,6 +6766,12 @@ def CheckNoDeprecatedCss(input_api, output_api):
             r'ui/webui/resources/cr_components/composebox/composebox_match.css$',
             r'ui/webui/resources/cr_components/searchbox/searchbox_match.css$',
             r'^chrome/browser/resources/new_tab_page/action_chips/action_chips\.css$',
+            # Related Settings buttons clamp labels to 3 lines with an
+            # ellipsis per UX spec, which requires -webkit-box.
+            (
+                r'^chrome/browser/resources/settings/settings_page/'
+                r'related_settings_button\.css$'
+            ),
         )
     )
     file_filter = lambda f: input_api.FilterSourceFile(  # noqa: E731
