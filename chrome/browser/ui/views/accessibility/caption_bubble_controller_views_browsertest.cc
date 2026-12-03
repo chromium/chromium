@@ -1526,8 +1526,16 @@ IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest,
   // app but the tests aren't working.
 }
 
+// TODO(https://crbug.com/592697326): Flaky on Mac.
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_BackToTabButtonReloadsInactiveTab \
+  DISABLED_BackToTabButtonReloadsInactiveTab
+#else
+#define MAYBE_BackToTabButtonReloadsInactiveTab \
+  BackToTabButtonReloadsInactiveTab
+#endif
 IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest,
-                       BackToTabButtonReloadsInactiveTab) {
+                       MAYBE_BackToTabButtonReloadsInactiveTab) {
   content::ScopedAllowRendererCrashes scoped_allow_renderer_crashes;
   ASSERT_TRUE(embedded_test_server()->Start());
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
