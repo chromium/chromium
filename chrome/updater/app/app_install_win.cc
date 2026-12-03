@@ -18,7 +18,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -70,7 +69,6 @@
 #include "chrome/updater/win/installer/exit_code.h"
 #include "chrome/updater/win/installer_api.h"
 #include "chrome/updater/win/manifest_util.h"
-#include "chrome/updater/win/protocol_parser_xml.h"
 #include "chrome/updater/win/ui/l10n_util.h"
 #include "chrome/updater/win/ui/message_loop.h"
 #include "chrome/updater/win/ui/progress_wnd.h"
@@ -476,12 +474,13 @@ class AppInstallControllerImpl : public AppInstallController,
   // Called after the native UI has replaced the WebView2 UI, with the handle
   // of the native progress window.
   void OnFallbackUIShown(HWND progress_hwnd);
-  void DoInstallAppOffline(
-      const OfflineManifestSystemRequirements& requirements,
-      const std::string& installer_version,
-      const base::FilePath& installer_path,
-      const std::string& install_args,
-      const std::string& install_data);
+
+  // Registers the app and installs it with the offline installer that
+  // `install_info` describes. If the OS doesn't meet
+  // `install_info.requirements`, fails the install with an "OS not supported"
+  // message instead. `install_info.install_data` is the install data from the
+  // app args, if any, else the manifest's.
+  void DoInstallAppOffline(OfflineInstallInfo install_info);
   void HandleOsNotSupported();
   void InstallComplete(UpdateService::Result result);
 
@@ -687,21 +686,18 @@ void AppInstallControllerImpl::InstallAppOffline(
       FROM_HERE, {base::MayBlock()},
       base::BindOnce(
           [](const std::string& app_id) {
-            // Parse the offline manifest to get the install
-            // command and install data.
-            const OfflineInstallInfo install_info =
-                ReadInstallCommandFromManifest(
-                    base::CommandLine::ForCurrentProcess()
-                        ->GetSwitchValueNative(kOfflineDirSwitch),
-                    app_id, GetInstallDataIndexFromAppArgs(app_id));
+            OfflineInstallInfo install_info = ReadInstallCommandFromManifest(
+                base::CommandLine::ForCurrentProcess()->GetSwitchValueNative(
+                    kOfflineDirSwitch),
+                app_id, GetInstallDataIndexFromAppArgs(app_id));
 
-            const std::string client_install_data =
+            // Install data in the app args overrides the manifest's.
+            std::string client_install_data =
                 GetDecodedInstallDataFromAppArgs(app_id);
-            return std::make_tuple(
-                install_info.requirements, install_info.installer_version,
-                install_info.installer_path, install_info.install_args,
-                client_install_data.empty() ? install_info.install_data
-                                            : client_install_data);
+            if (!client_install_data.empty()) {
+              install_info.install_data = std::move(client_install_data);
+            }
+            return install_info;
           },
           app_id_),
       base::BindOnce(&AppInstallControllerImpl::DoInstallAppOffline,
@@ -709,20 +705,16 @@ void AppInstallControllerImpl::InstallAppOffline(
 }
 
 void AppInstallControllerImpl::DoInstallAppOffline(
-    const OfflineManifestSystemRequirements& requirements,
-    const std::string& installer_version,
-    const base::FilePath& installer_path,
-    const std::string& install_args,
-    const std::string& install_data) {
+    OfflineInstallInfo install_info) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  if (!IsOsSupported(requirements)) {
+  if (!IsOsSupported(install_info.requirements)) {
     HandleOsNotSupported();
     return;
   }
 
   base::DictValue install_settings_dict;
-  install_settings_dict.Set(kInstallerVersion, installer_version);
+  install_settings_dict.Set(kInstallerVersion, install_info.installer_version);
 
   const base::CommandLine cmd_line(*base::CommandLine::ForCurrentProcess());
   install_settings_dict.Set(kEnterpriseSwitch,
@@ -764,8 +756,8 @@ void AppInstallControllerImpl::DoInstallAppOffline(
     }
   }
 
-  VLOG(1) << __func__ << ": " << installer_path << ": " << install_args << ": "
-          << install_data;
+  VLOG(1) << __func__ << ": " << install_info.installer_path << ": "
+          << install_info.install_args << ": " << install_info.install_data;
 
   base::ThreadPool::PostTaskAndReply(
       FROM_HERE,
@@ -793,8 +785,11 @@ void AppInstallControllerImpl::DoInstallAppOffline(
                     base::BindOnce(&AppInstallControllerImpl::InstallComplete,
                                    self));
               },
-              base::WrapRefCounted(this), installer_path, install_args,
-              install_data, install_settings, GetTagLanguage())));
+              base::WrapRefCounted(this),
+              std::move(install_info.installer_path),
+              std::move(install_info.install_args),
+              std::move(install_info.install_data), std::move(install_settings),
+              GetTagLanguage())));
 }
 
 void AppInstallControllerImpl::HandleOsNotSupported() {
