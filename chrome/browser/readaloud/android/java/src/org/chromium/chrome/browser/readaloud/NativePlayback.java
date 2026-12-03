@@ -398,17 +398,29 @@ class NativePlayback implements Playback {
             NegativeFeedbackReason negativeFeedbackReason,
             @Nullable SendFeedbackCallback callback) {
         ThreadUtils.assertOnUiThread();
-        // TODO(b/522834235): Pass negativeFeedbackReason to native service and invoke callback via
-        // JNI once the native feedback operation completes.
-        if (mNativeBridge.isInitialized()) {
-            mNativeBridge.sendFeedback(feedbackType.getValue());
+        if (!mNativeBridge.isInitialized()) {
             if (callback != null) {
-                // NOTE: Currently invoked synchronously as a placeholder. UI must NOT rely on
-                // immediate execution, as this flow will become asynchronous when fully wired.
-                callback.onSuccess();
+                callback.onFailure(new Exception("Native bridge is not initialized"));
             }
-        } else if (callback != null) {
-            callback.onFailure(new Exception("Native bridge is not initialized"));
+            return;
+        }
+        // Reasons only apply to negative feedback; callers pass a placeholder for positive.
+        int[] reasons =
+                feedbackType == FeedbackType.NEGATIVE
+                        ? new int[] {negativeFeedbackReason.getValue()}
+                        : new int[0];
+        // Native accepts or drops synchronously (the upload itself is queued asynchronously by
+        // FeedbackUploader), so the callback reflects whether the report was queued.
+        boolean accepted =
+                mNativeBridge.sendAiPlaybackFeedback(
+                        mWebContents, feedbackType.getValue(), reasons);
+        if (callback == null) {
+            return;
+        }
+        if (accepted) {
+            callback.onSuccess();
+        } else {
+            callback.onFailure(new Exception("AI playback feedback was not accepted"));
         }
     }
 }

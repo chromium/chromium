@@ -219,12 +219,15 @@ class ReadAloudNativeBridge {
         }
     }
 
-    /** Submits user feedback (e.g., thumbs up/down) for logging. */
-    public void sendFeedback(int feedbackType) {
+    /** Submits AI playback feedback; returns whether native accepted and queued the report. */
+    public boolean sendAiPlaybackFeedback(
+            @Nullable WebContents webContents, int feedbackType, int[] reasons) {
         ThreadUtils.assertOnUiThread();
-        if (mNativeReadAloudBridge != null) {
-            ReadAloudNativeBridgeJni.get().sendFeedback(mNativeReadAloudBridge, feedbackType);
+        if (mNativeReadAloudBridge == null || webContents == null || webContents.isDestroyed()) {
+            return false;
         }
+        return ReadAloudNativeBridgeJni.get()
+                .sendAiPlaybackFeedback(mNativeReadAloudBridge, webContents, feedbackType, reasons);
     }
 
     /** Initiates an asynchronous check to determine if the URL is readable. */
@@ -436,8 +439,13 @@ class ReadAloudNativeBridge {
         // Toggles synchronized word highlighting in the UI.
         void setHighlightingEnabled(JniPtr<NativeReadAloudBridge> self, boolean enabled);
 
-        // Submits user feedback (e.g., thumbs up/down) for logging.
-        void sendFeedback(JniPtr<NativeReadAloudBridge> self, int feedbackType);
+        // Submits AI playback feedback for the playback in `webContents`. Returns whether the
+        // report was accepted.
+        boolean sendAiPlaybackFeedback(
+                JniPtr<NativeReadAloudBridge> self,
+                @JniType("content::WebContents*") WebContents webContents,
+                int feedbackType,
+                @JniType("std::vector<int32_t>") int[] reasons);
 
         // Initiates an asynchronous check to determine if the URL is readable.
         void checkReadability(JniPtr<NativeReadAloudBridge> self, @JniType("GURL") GURL url);

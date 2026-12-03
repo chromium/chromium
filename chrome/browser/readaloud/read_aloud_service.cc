@@ -359,8 +359,6 @@ void ReadAloudService::SetPlaybackMode(PlaybackMode mode) {
 }
 void ReadAloudService::SetHighlightingEnabled(bool enabled) {}
 
-void ReadAloudService::SendFeedback(FeedbackType feedback_type) {}
-
 bool ReadAloudService::SendAiPlaybackFeedback(
     content::WebContents* web_contents,
     AiPlaybackFeedbackSurface surface,
