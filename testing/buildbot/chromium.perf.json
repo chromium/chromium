@@ -979,7 +979,8 @@
           "--xcode-build-version=27a266a",
           "--out-dir=${ISOLATED_OUTDIR}",
           "--xcodebuild-device-runner",
-          "--xctest"
+          "--xctest",
+          "--reboot-device-before-test"
         ],
         "merge": {
           "args": [

@@ -946,6 +946,9 @@ BUILDERS = {
           '--out-dir=${ISOLATED_OUTDIR}',
           '--xcodebuild-device-runner',
           '--xctest',
+          # Back-to-back runs on one pinned device drift slower over time,
+          # so start every run from a freshly booted device.
+          '--reboot-device-before-test',
         ],
       }
     ],
