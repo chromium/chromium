@@ -5,6 +5,7 @@
       "linux",
       "mac",
       "chromeos",
+      "android",
       "fuchsia"
     ],
     "simple_policy_pref_mapping_test": {
@@ -14,6 +15,19 @@
         2,
         3
       ]
-    }
+    },
+    "policy_pref_mapping_tests": [
+      {
+        "note": "Invalid value 1 (CONTENT_SETTING_ALLOW) is rejected by strict schema validation.",
+        "policies": {
+          "DefaultFileSystemReadGuardSetting": 1
+        },
+        "prefs": {
+          "profile.managed_default_content_settings.file_system_read_guard": {
+            "default_value": 0
+          }
+        }
+      }
+    ]
   }
 ]
