@@ -50,8 +50,6 @@ DEFINE_UI_CLASS_PROPERTY_KEY(bool, kIsGameKey, false)
 
 DEFINE_UI_CLASS_PROPERTY_KEY(bool, kIsShowingInOverviewKey, false)
 
-DEFINE_UI_CLASS_PROPERTY_KEY(bool, kShouldHaveHighlightBorderOverlay, false)
-
 DEFINE_UI_CLASS_PROPERTY_KEY(bool, kSupportsFloatedStateKey, true)
 
 // TODO(crbug.com/429215055): Rename to a more appropriate name.

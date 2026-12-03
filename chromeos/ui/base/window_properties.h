@@ -123,10 +123,6 @@ extern const ui::ClassProperty<bool>* const kIsGameKey;
 COMPONENT_EXPORT(CHROMEOS_UI_BASE)
 extern const ui::ClassProperty<bool>* const kIsShowingInOverviewKey;
 
-// A property to indicate if a window should have a highlight border overlay.
-COMPONENT_EXPORT(CHROMEOS_UI_BASE)
-extern const ui::ClassProperty<bool>* const kShouldHaveHighlightBorderOverlay;
-
 // A property key to indicate if the window supports
 // `WindowStateType::kFloated`. Even if true, it doesn't always mean we _can_
 // float the window. See `chromeos::wm::CanFloatWindow` for details. True by
