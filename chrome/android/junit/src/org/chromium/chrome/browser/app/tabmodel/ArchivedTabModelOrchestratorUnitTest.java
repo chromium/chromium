@@ -22,6 +22,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.util.SparseIntArray;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -66,6 +68,7 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelectorBase;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorObserver;
 import org.chromium.chrome.browser.tabmodel.TabPersistencePolicy;
 import org.chromium.chrome.browser.tabmodel.TabPersistentStore;
+import org.chromium.chrome.browser.tabmodel.undo.UndoClosureCallback;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModel;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
@@ -901,7 +904,7 @@ public class ArchivedTabModelOrchestratorUnitTest {
     }
 
     @Test
-    public void testUnarchiveTabsAndGetUndoRunnable_PreconditionGuards() {
+    public void testUnarchiveTabsAndGetUndoCallback_PreconditionGuards() {
         TabModelSelector selector = mock(TabModelSelector.class);
 
         TabModel nullProfileTabModel = mock(TabModel.class);
@@ -942,11 +945,11 @@ public class ArchivedTabModelOrchestratorUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
-    public void testUnarchiveTabsAndGetUndoRunnable_UnarchivesAndUndoesArchivedTabs() {
+    public void testUnarchiveTabsAndGetUndoCallback_UnarchivesAndUndoesArchivedTabs() {
         UnarchiveUndoTestFixture fixture = setUpUnarchiveUndoTestFixture();
 
-        Runnable undoRunnable = unarchiveThroughDelegate(fixture.selector);
-        assertNotNull(undoRunnable);
+        UndoClosureCallback undoCallback = unarchiveThroughDelegate(fixture.selector);
+        assertNotNull(undoCallback);
         verify(fixture.mockArchiver)
                 .unarchiveAndRestoreTabs(
                         eq(fixture.regularCreator),
@@ -957,8 +960,9 @@ public class ArchivedTabModelOrchestratorUnitTest {
         assertEquals(2, fixture.regularTabModel.getCount());
         assertTrue(fixture.selectorObservers.isEmpty());
 
-        undoRunnable.run();
-        undoRunnable.run();
+        SparseIntArray oldToNewTabIds = identityTabIdMap(fixture.archivedTab.getId());
+        undoCallback.onUndo(oldToNewTabIds);
+        undoCallback.onUndo(oldToNewTabIds);
         verify(fixture.mockArchiver, times(1))
                 .archiveAndRemoveTabs(fixture.regularTabModel, List.of(fixture.archivedTab));
         assertEquals(0, fixture.orchestrator.getLeaseCountForTesting());
@@ -967,14 +971,14 @@ public class ArchivedTabModelOrchestratorUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
-    public void testUnarchiveTabsAndGetUndoRunnable_UndoGuards() {
+    public void testUnarchiveTabsAndGetUndoCallback_UndoGuards() {
         // Guard 1: Orchestrator torn down before undo runs.
         UnarchiveUndoTestFixture teardownFixture = setUpUnarchiveUndoTestFixture();
-        Runnable teardownUndo = unarchiveThroughDelegate(teardownFixture.selector);
+        UndoClosureCallback teardownUndo = unarchiveThroughDelegate(teardownFixture.selector);
         assertNotNull(teardownUndo);
         assertTrue(teardownFixture.selectorObservers.isEmpty());
         teardownFixture.orchestrator.performTeardownForTesting();
-        teardownUndo.run();
+        teardownUndo.onUndo(identityTabIdMap(teardownFixture.archivedTab.getId()));
         verify(teardownFixture.mockArchiver, never()).archiveAndRemoveTabs(any(), any());
         assertFalse(ArchivedTabModelOrchestrator.isInstantiatedForProfile(mMockProfile));
         assertTrue(teardownFixture.selectorObservers.isEmpty());
@@ -982,12 +986,12 @@ public class ArchivedTabModelOrchestratorUnitTest {
         // Guard 2: Selector cleared its models before undo runs.
         ArchivedTabModelOrchestrator.destroyProfileKeyedMap();
         UnarchiveUndoTestFixture destroyedFixture = setUpUnarchiveUndoTestFixture();
-        Runnable destroyedUndo = unarchiveThroughDelegate(destroyedFixture.selector);
+        UndoClosureCallback destroyedUndo = unarchiveThroughDelegate(destroyedFixture.selector);
         assertNotNull(destroyedUndo);
         assertTrue(destroyedFixture.selectorObservers.isEmpty());
         when(destroyedFixture.selector.getModel(/* incognito= */ false))
                 .thenReturn(EmptyTabModel.getInstance(/* isIncognito= */ false));
-        destroyedUndo.run();
+        destroyedUndo.onUndo(identityTabIdMap(destroyedFixture.archivedTab.getId()));
         verify(destroyedFixture.mockArchiver, never()).archiveAndRemoveTabs(any(), any());
         assertTrue(destroyedFixture.selectorObservers.isEmpty());
         assertNull(destroyedFixture.orchestrator.getGracePeriodTeardownRunnableForTesting());
@@ -995,7 +999,7 @@ public class ArchivedTabModelOrchestratorUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
-    public void testUnarchiveTabsAndGetUndoRunnable_AsyncInitAborted() {
+    public void testUnarchiveTabsAndGetUndoCallback_AsyncInitAborted() {
         // Case 1: Selector destroyed during async init wait.
         UnarchiveUndoTestFixture selectorFixture = setUpUnarchiveUndoTestFixture();
         TabArchiver selectorNextArchiver = mock(TabArchiver.class);
@@ -1040,7 +1044,7 @@ public class ArchivedTabModelOrchestratorUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
-    public void testUnarchiveTabsAndGetUndoRunnable_TeardownAndAsyncInitCompletesUndo() {
+    public void testUnarchiveTabsAndGetUndoCallback_TeardownAndAsyncInitCompletesUndo() {
         UnarchiveUndoTestFixture fixture = setUpUnarchiveUndoTestFixture();
         TabArchiver nextArchiver = mock(TabArchiver.class);
         ArchivedTabModelOrchestrator nextOrchestrator =
@@ -1056,17 +1060,17 @@ public class ArchivedTabModelOrchestratorUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
-    public void testUnarchiveTabsAndGetUndoRunnable_FiltersClosingAndDestroyedTabsOnUndo() {
+    public void testUnarchiveTabsAndGetUndoCallback_FiltersClosingAndDestroyedTabsOnUndo() {
         UnarchiveUndoTestFixture fixture = setUpUnarchiveUndoTestFixture();
         MockTab closingTab = fixture.archivedTabModel.addTab(21);
         MockTab destroyedTab = fixture.archivedTabModel.addTab(22);
 
-        Runnable undoRunnable = unarchiveThroughDelegate(fixture.selector);
-        assertNotNull(undoRunnable);
+        UndoClosureCallback undoCallback = unarchiveThroughDelegate(fixture.selector);
+        assertNotNull(undoCallback);
 
         closingTab.setClosing(true);
         destroyedTab.destroy();
-        undoRunnable.run();
+        undoCallback.onUndo(identityTabIdMap(20, 21, 22));
 
         verify(fixture.mockArchiver)
                 .archiveAndRemoveTabs(fixture.regularTabModel, List.of(fixture.archivedTab));
@@ -1086,7 +1090,7 @@ public class ArchivedTabModelOrchestratorUnitTest {
                 ArchivedTabModelOrchestrator.createCloseAllTabsDelegate(selector);
         assertNull(delegate.prepareForCloseAll(mock(Runnable.class)));
         assertFalse(ArchivedTabModelOrchestrator.isInstantiatedForProfile(mMockProfile));
-        assertNull(delegate.unarchiveAndGetUndoRunnable());
+        assertNull(delegate.unarchiveAndGetUndoCallback());
     }
 
     @Test
@@ -1104,8 +1108,8 @@ public class ArchivedTabModelOrchestratorUnitTest {
         assertNotNull(fixture.orchestrator.getGracePeriodTeardownRunnableForTesting());
         verify(onReadyToClose, never()).run();
 
-        Runnable undoRunnable = delegate.unarchiveAndGetUndoRunnable();
-        assertNotNull(undoRunnable);
+        UndoClosureCallback undoCallback = delegate.unarchiveAndGetUndoCallback();
+        assertNotNull(undoCallback);
         verify(fixture.mockArchiver)
                 .unarchiveAndRestoreTabs(
                         eq(fixture.regularCreator),
@@ -1138,7 +1142,7 @@ public class ArchivedTabModelOrchestratorUnitTest {
         verify(onReadyToClose).run();
         assertEquals(1, fixture.orchestrator.getLeaseCountForTesting());
 
-        Runnable undoRunnable = delegate.unarchiveAndGetUndoRunnable();
+        UndoClosureCallback undoCallback = delegate.unarchiveAndGetUndoCallback();
         assertEquals(0, fixture.orchestrator.getLeaseCountForTesting());
         verify(fixture.mockArchiver)
                 .unarchiveAndRestoreTabs(
@@ -1146,7 +1150,7 @@ public class ArchivedTabModelOrchestratorUnitTest {
                         eq(List.of(fixture.archivedTab)),
                         eq(true),
                         eq(false));
-        assertNotNull(undoRunnable);
+        assertNotNull(undoCallback);
 
         // Canceling a second pending wait releases lease and unregisters observers without invoking
         // callback even if tab state finishes initializing afterward.
@@ -1168,7 +1172,7 @@ public class ArchivedTabModelOrchestratorUnitTest {
         assertEquals(1, fixture.orchestrator.getLeaseCountForTesting());
         fixture.orchestrator.destroy();
         verify(destroyReady).run();
-        assertNull(delegate.unarchiveAndGetUndoRunnable());
+        assertNull(delegate.unarchiveAndGetUndoCallback());
         assertEquals(0, fixture.orchestrator.getLeaseCountForTesting());
     }
 
@@ -1321,9 +1325,9 @@ public class ArchivedTabModelOrchestratorUnitTest {
         public TabCreator regularCreator;
     }
 
-    private @Nullable Runnable unarchiveThroughDelegate(TabModelSelector selector) {
+    private @Nullable UndoClosureCallback unarchiveThroughDelegate(TabModelSelector selector) {
         return ArchivedTabModelOrchestrator.createCloseAllTabsDelegate(selector)
-                .unarchiveAndGetUndoRunnable();
+                .unarchiveAndGetUndoCallback();
     }
 
     private TabbedModeTabModelOrchestrator createMockActivityOrchestrator(
@@ -1419,17 +1423,26 @@ public class ArchivedTabModelOrchestratorUnitTest {
 
     private ArchivedTabModelOrchestrator startAsyncUndoAfterTeardown(
             UnarchiveUndoTestFixture fixture, TabArchiver nextArchiver) {
-        Runnable undoRunnable = unarchiveThroughDelegate(fixture.selector);
-        assertNotNull(undoRunnable);
+        UndoClosureCallback undoCallback = unarchiveThroughDelegate(fixture.selector);
+        assertNotNull(undoCallback);
         assertTrue(fixture.selectorObservers.isEmpty());
         fixture.orchestrator.performTeardownForTesting();
 
         ArchivedTabModelOrchestrator nextOrchestrator =
                 createProfileOrchestrator(/* tabStateInitialized= */ false, nextArchiver);
-        undoRunnable.run();
-        undoRunnable.run();
+        SparseIntArray oldToNewTabIds = identityTabIdMap(fixture.archivedTab.getId());
+        undoCallback.onUndo(oldToNewTabIds);
+        undoCallback.onUndo(oldToNewTabIds);
         assertEquals(1, nextOrchestrator.getLeaseCountForTesting());
         assertEquals(1, fixture.selectorObservers.size());
         return nextOrchestrator;
+    }
+
+    private static SparseIntArray identityTabIdMap(int... tabIds) {
+        SparseIntArray map = new SparseIntArray(tabIds.length);
+        for (int id : tabIds) {
+            map.put(id, id);
+        }
+        return map;
     }
 }

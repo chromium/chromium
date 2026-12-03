@@ -10,7 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
-import androidx.annotation.NonNull;
+import android.util.SparseIntArray;
 
 import org.junit.After;
 import org.junit.Assert;
@@ -18,15 +18,18 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tabmodel.undo.UndoClosureCallback;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -115,7 +118,10 @@ public class PendingTabClosureManagerTest {
         public void notifyOnFinishingMultipleTabClosure(List<Tab> tabs) {}
 
         @Override
-        public void notifyOnCancelingTabClosure(@NonNull Runnable undoRunnable) {}
+        public void notifyOnCancelingTabClosure(
+                @Nullable UndoClosureCallback undoCallback, SparseIntArray oldToNewTabIds) {
+            if (undoCallback != null) undoCallback.onUndo(oldToNewTabIds);
+        }
 
         @Override
         public List<Tab> getAllTabs() {
@@ -173,7 +179,7 @@ public class PendingTabClosureManagerTest {
 
         mPendingTabClosureManager.addTabClosureEvent(
                 Arrays.asList(tabList),
-                /* undoRunnable= */ null,
+                /* undoCallback= */ null,
                 TabClosingSource.GRID_TAB_SWITCHER);
         checkRewoundState(mPendingTabClosureManager, tabList, false);
 
@@ -197,7 +203,7 @@ public class PendingTabClosureManagerTest {
 
         mPendingTabClosureManager.addTabClosureEvent(
                 Arrays.asList(tabList),
-                /* undoRunnable= */ null,
+                /* undoCallback= */ null,
                 TabClosingSource.GRID_TAB_SWITCHER);
         checkRewoundState(mPendingTabClosureManager, tabList, false);
 
@@ -209,22 +215,29 @@ public class PendingTabClosureManagerTest {
     }
 
     @Test
-    public void testCancelSingleTabEvent_WithUndoRunnable() {
+    public void testCancelSingleTabEvent_WithUndoCallback() {
         InOrder delegateInOrder = inOrder(mDelegate);
         Tab tab0 = new MockTab(0, mProfile);
         Tab[] tabList = new Tab[] {tab0};
         setupRewoundState(mPendingTabClosureManager, tabList);
 
-        Runnable undoRunnable = () -> {};
+        UndoClosureCallback undoCallback = oldToNewTabIds -> {};
         mPendingTabClosureManager.addTabClosureEvent(
-                Arrays.asList(tabList), undoRunnable, TabClosingSource.GRID_TAB_SWITCHER);
+                Arrays.asList(tabList), undoCallback, TabClosingSource.GRID_TAB_SWITCHER);
         checkRewoundState(mPendingTabClosureManager, tabList, false);
 
         mPendingTabClosureManager.cancelTabClosure(tab0.getId());
         delegateInOrder.verify(mDelegate).insertUndoneTabClosureAt(eq(tab0), eq(0));
         // Still in rewound state as the tab continues to exist.
         checkRewoundState(mPendingTabClosureManager, tabList, true);
-        delegateInOrder.verify(mDelegate).notifyOnCancelingTabClosure(undoRunnable);
+        ArgumentCaptor<SparseIntArray> oldToNewTabIdsCaptor =
+                ArgumentCaptor.forClass(SparseIntArray.class);
+        delegateInOrder
+                .verify(mDelegate)
+                .notifyOnCancelingTabClosure(eq(undoCallback), oldToNewTabIdsCaptor.capture());
+        SparseIntArray oldToNewTabIds = oldToNewTabIdsCaptor.getValue();
+        Assert.assertEquals(1, oldToNewTabIds.size());
+        Assert.assertEquals(tab0.getId(), oldToNewTabIds.get(tab0.getId(), Tab.INVALID_TAB_ID));
     }
 
     /**
@@ -241,7 +254,7 @@ public class PendingTabClosureManagerTest {
 
         mPendingTabClosureManager.addTabClosureEvent(
                 Arrays.asList(tabList),
-                /* undoRunnable= */ null,
+                /* undoCallback= */ null,
                 TabClosingSource.GRID_TAB_SWITCHER);
         checkRewoundState(mPendingTabClosureManager, tabList, false);
 
@@ -272,7 +285,7 @@ public class PendingTabClosureManagerTest {
 
         mPendingTabClosureManager.addTabClosureEvent(
                 Arrays.asList(tabList),
-                /* undoRunnable= */ null,
+                /* undoCallback= */ null,
                 TabClosingSource.GRID_TAB_SWITCHER);
         checkRewoundState(mPendingTabClosureManager, tabList, false);
 
@@ -295,7 +308,7 @@ public class PendingTabClosureManagerTest {
 
         mPendingTabClosureManager.addTabClosureEvent(
                 Arrays.asList(tabList),
-                /* undoRunnable= */ null,
+                /* undoCallback= */ null,
                 TabClosingSource.GRID_TAB_SWITCHER);
         checkRewoundState(mPendingTabClosureManager, tabList, false);
 
@@ -322,7 +335,7 @@ public class PendingTabClosureManagerTest {
 
         mPendingTabClosureManager.addTabClosureEvent(
                 Arrays.asList(tabList),
-                /* undoRunnable= */ null,
+                /* undoCallback= */ null,
                 TabClosingSource.GRID_TAB_SWITCHER);
         checkRewoundState(mPendingTabClosureManager, tabList, false);
 
@@ -354,15 +367,15 @@ public class PendingTabClosureManagerTest {
 
         mPendingTabClosureManager.addTabClosureEvent(
                 Collections.singletonList(tab0),
-                /* undoRunnable= */ null,
+                /* undoCallback= */ null,
                 TabClosingSource.GRID_TAB_SWITCHER);
         mPendingTabClosureManager.addTabClosureEvent(
                 Arrays.asList(new Tab[] {tab2, tab4}),
-                /* undoRunnable= */ null,
+                /* undoCallback= */ null,
                 TabClosingSource.GRID_TAB_SWITCHER);
         mPendingTabClosureManager.addTabClosureEvent(
                 Arrays.asList(new Tab[] {tab1, tab3}),
-                /* undoRunnable= */ null,
+                /* undoCallback= */ null,
                 TabClosingSource.GRID_TAB_SWITCHER);
         checkRewoundState(mPendingTabClosureManager, tabList, false);
 
@@ -419,19 +432,19 @@ public class PendingTabClosureManagerTest {
 
         mPendingTabClosureManager.addTabClosureEvent(
                 Collections.singletonList(tab0),
-                /* undoRunnable= */ null,
+                /* undoCallback= */ null,
                 TabClosingSource.GRID_TAB_SWITCHER);
         mPendingTabClosureManager.addTabClosureEvent(
                 Arrays.asList(new Tab[] {tab1, tab4}),
-                /* undoRunnable= */ null,
+                /* undoCallback= */ null,
                 TabClosingSource.GRID_TAB_SWITCHER);
         mPendingTabClosureManager.addTabClosureEvent(
                 Collections.singletonList(tab2),
-                /* undoRunnable= */ null,
+                /* undoCallback= */ null,
                 TabClosingSource.GRID_TAB_SWITCHER);
         mPendingTabClosureManager.addTabClosureEvent(
                 Arrays.asList(new Tab[] {tab3, tab5}),
-                /* undoRunnable= */ null,
+                /* undoCallback= */ null,
                 TabClosingSource.GRID_TAB_SWITCHER);
         checkRewoundState(mPendingTabClosureManager, tabList, false);
 
@@ -496,11 +509,11 @@ public class PendingTabClosureManagerTest {
 
         mPendingTabClosureManager.addTabClosureEvent(
                 Collections.singletonList(tab0),
-                /* undoRunnable= */ null,
+                /* undoCallback= */ null,
                 TabClosingSource.GRID_TAB_SWITCHER);
         mPendingTabClosureManager.addTabClosureEvent(
                 Arrays.asList(new Tab[] {tab1, tab2, tab3}),
-                /* undoRunnable= */ null,
+                /* undoCallback= */ null,
                 TabClosingSource.GRID_TAB_SWITCHER);
         checkRewoundState(mPendingTabClosureManager, tabList, false);
 
@@ -532,11 +545,11 @@ public class PendingTabClosureManagerTest {
 
         mPendingTabClosureManager.addTabClosureEvent(
                 Collections.singletonList(tab0),
-                /* undoRunnable= */ null,
+                /* undoCallback= */ null,
                 TabClosingSource.GRID_TAB_SWITCHER);
         mPendingTabClosureManager.addTabClosureEvent(
                 Arrays.asList(new Tab[] {tab1, tab2, tab3}),
-                /* undoRunnable= */ null,
+                /* undoCallback= */ null,
                 TabClosingSource.GRID_TAB_SWITCHER);
         checkRewoundState(mPendingTabClosureManager, tabList, false);
 

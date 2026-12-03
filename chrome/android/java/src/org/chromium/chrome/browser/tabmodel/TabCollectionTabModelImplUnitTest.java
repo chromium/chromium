@@ -73,6 +73,7 @@ import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.NextTabPolicy.NextTabPolicySupplier;
 import org.chromium.chrome.browser.tabmodel.undo.UndoBarCallbackHost;
+import org.chromium.chrome.browser.tabmodel.undo.UndoClosureCallback;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.ClosedTab;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.GroupData;
@@ -2184,7 +2185,7 @@ public class TabCollectionTabModelImplUnitTest {
                             List<Tab> tabs,
                             boolean canRestore,
                             @TabClosingSource int closingSource,
-                            @Nullable Runnable undoRunnable,
+                            @Nullable UndoClosureCallback undoCallback,
                             boolean isAllTabs,
                             boolean isUndoable) {
                         events.add("onFinishingMultipleTabClosure");
@@ -2326,7 +2327,7 @@ public class TabCollectionTabModelImplUnitTest {
                 /* isAllTabs= */ false,
                 entryId,
                 TabClosingSource.UNKNOWN,
-                /* undoRunnable= */ null);
+                /* undoCallback= */ null);
     }
 
     private static ClosedTab createClosedTab(
@@ -2569,7 +2570,7 @@ public class TabCollectionTabModelImplUnitTest {
                 /* isAllTabs= */ false,
                 entryId,
                 TabClosingSource.UNKNOWN,
-                /* undoRunnable= */ null);
+                /* undoCallback= */ null);
     }
 
     private static ClosedTab createClosedTab(@TabId int id, boolean wasSelected) {

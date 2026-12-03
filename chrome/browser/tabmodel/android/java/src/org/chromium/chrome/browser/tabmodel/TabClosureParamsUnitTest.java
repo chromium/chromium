@@ -22,6 +22,7 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tabmodel.undo.UndoClosureCallback;
 import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.List;
@@ -36,7 +37,7 @@ public class TabClosureParamsUnitTest {
     @Mock private TabModel mTabModel;
     @Mock private Tab mTab1;
     @Mock private Tab mTab2;
-    @Mock private Runnable mUndoRunnable;
+    @Mock private UndoClosureCallback mUndoCallback;
 
     @Test
     public void testCloseTabParams_Defaults() {
@@ -50,7 +51,7 @@ public class TabClosureParamsUnitTest {
         assertFalse("Should not hide tab groups", params.hideTabGroups);
         assertTrue("Should save to tab restore service", params.saveToTabRestoreService);
         assertEquals("Should be TabCloseType.SINGLE", TabCloseType.SINGLE, params.tabCloseType);
-        assertNull("Undo runnable should be null", params.undoRunnable);
+        assertNull("Undo callback should be null", params.undoCallback);
         assertFalse("Should not be a tab group", params.isTabGroup);
     }
 
@@ -61,7 +62,7 @@ public class TabClosureParamsUnitTest {
                         .recommendedNextTab(mTab2)
                         .uponExit(true)
                         .allowUndo(false)
-                        .withUndoRunnable(mUndoRunnable)
+                        .withUndoCallback(mUndoCallback)
                         .build();
 
         assertEquals("Tabs should be mTab1", List.of(mTab1), params.tabs);
@@ -72,7 +73,7 @@ public class TabClosureParamsUnitTest {
         assertFalse("Should not hide tab groups", params.hideTabGroups);
         assertTrue("Should save to tab restore service", params.saveToTabRestoreService);
         assertEquals("Should be TabCloseType.SINGLE", TabCloseType.SINGLE, params.tabCloseType);
-        assertEquals("Undo runnable should be set", mUndoRunnable, params.undoRunnable);
+        assertEquals("Undo callback should be set", mUndoCallback, params.undoCallback);
         assertFalse("Should not be a tab group", params.isTabGroup);
     }
 
@@ -111,7 +112,7 @@ public class TabClosureParamsUnitTest {
         assertFalse("Should not hide tab groups", params.hideTabGroups);
         assertTrue("Should save to tab restore service", params.saveToTabRestoreService);
         assertEquals("Should be TabCloseType.MULTIPLE", TabCloseType.MULTIPLE, params.tabCloseType);
-        assertNull("Undo runnable should be null", params.undoRunnable);
+        assertNull("Undo callback should be null", params.undoCallback);
         assertFalse("Should not be a tab group", params.isTabGroup);
         assertTrue("Should allow unload handlers", params.allowUnloadHandlers);
     }
@@ -124,7 +125,7 @@ public class TabClosureParamsUnitTest {
                         .allowUndo(false)
                         .hideTabGroups(true)
                         .saveToTabRestoreService(false)
-                        .withUndoRunnable(mUndoRunnable)
+                        .withUndoCallback(mUndoCallback)
                         .allowUnloadHandlers(false)
                         .build();
 
@@ -136,7 +137,7 @@ public class TabClosureParamsUnitTest {
         assertTrue("Should hide tab groups", params.hideTabGroups);
         assertFalse("Should not save to tab restore service", params.saveToTabRestoreService);
         assertEquals("Should be TabCloseType.MULTIPLE", TabCloseType.MULTIPLE, params.tabCloseType);
-        assertEquals("Undo runnable should be set", mUndoRunnable, params.undoRunnable);
+        assertEquals("Undo callback should be set", mUndoCallback, params.undoCallback);
         assertFalse("Should not be a tab group", params.isTabGroup);
         assertFalse("Should not allow unload handlers", params.allowUnloadHandlers);
     }
@@ -177,7 +178,7 @@ public class TabClosureParamsUnitTest {
         assertFalse("Should not hide tab groups", params.hideTabGroups);
         assertTrue("Should save to tab restore service", params.saveToTabRestoreService);
         assertEquals("Should be TabCloseType.MULTIPLE", TabCloseType.MULTIPLE, params.tabCloseType);
-        assertNull("Undo runnable should be null", params.undoRunnable);
+        assertNull("Undo callback should be null", params.undoCallback);
         assertTrue("Should be a tab group", params.isTabGroup);
         assertTrue("Should allow unload handlers", params.allowUnloadHandlers);
     }
@@ -194,7 +195,7 @@ public class TabClosureParamsUnitTest {
         assertFalse("Should not hide tab groups", params.hideTabGroups);
         assertTrue("Should save to tab restore service", params.saveToTabRestoreService);
         assertEquals("Should be TabCloseType.ALL", TabCloseType.ALL, params.tabCloseType);
-        assertNull("Undo runnable should be null", params.undoRunnable);
+        assertNull("Undo callback should be null", params.undoCallback);
         assertFalse("Should not be a tab group", params.isTabGroup);
         assertTrue("Should allow unload handlers", params.allowUnloadHandlers);
     }
@@ -205,7 +206,7 @@ public class TabClosureParamsUnitTest {
                 TabClosureParams.closeAllTabs()
                         .uponExit(true)
                         .hideTabGroups(true)
-                        .withUndoRunnable(mUndoRunnable)
+                        .withUndoCallback(mUndoCallback)
                         .allowUnloadHandlers(false)
                         .build();
 
@@ -217,7 +218,7 @@ public class TabClosureParamsUnitTest {
         assertTrue("Should hide tab groups", params.hideTabGroups);
         assertTrue("Should save to tab restore service", params.saveToTabRestoreService);
         assertEquals("Should be TabCloseType.ALL", TabCloseType.ALL, params.tabCloseType);
-        assertEquals("Undo runnable should be set", mUndoRunnable, params.undoRunnable);
+        assertEquals("Undo callback should be set", mUndoCallback, params.undoCallback);
         assertFalse("Should not be a tab group", params.isTabGroup);
         assertFalse("Should not allow unload handlers", params.allowUnloadHandlers);
     }
@@ -237,7 +238,7 @@ public class TabClosureParamsUnitTest {
                         .uponExit(true)
                         .allowUndo(false)
                         .tabClosingSource(TabClosingSource.GRID_TAB_SWITCHER)
-                        .withUndoRunnable(mUndoRunnable)
+                        .withUndoCallback(mUndoCallback)
                         .allowUnloadHandlers(false)
                         .build();
 
@@ -252,7 +253,7 @@ public class TabClosureParamsUnitTest {
                         .hideTabGroups(true)
                         .saveToTabRestoreService(false)
                         .tabClosingSource(TabClosingSource.GRID_TAB_SWITCHER)
-                        .withUndoRunnable(mUndoRunnable)
+                        .withUndoCallback(mUndoCallback)
                         .allowUnloadHandlers(false)
                         .build();
 
@@ -268,7 +269,7 @@ public class TabClosureParamsUnitTest {
                         .hideTabGroups(true)
                         .saveToTabRestoreService(false)
                         .tabClosingSource(TabClosingSource.GRID_TAB_SWITCHER)
-                        .withUndoRunnable(mUndoRunnable)
+                        .withUndoCallback(mUndoCallback)
                         .allowUnloadHandlers(false)
                         .build();
 
@@ -324,7 +325,7 @@ public class TabClosureParamsUnitTest {
                         .hideTabGroups(true)
                         .saveToTabRestoreService(false)
                         .tabClosingSource(TabClosingSource.GRID_TAB_SWITCHER)
-                        .withUndoRunnable(mUndoRunnable)
+                        .withUndoCallback(mUndoCallback)
                         .allowUnloadHandlers(false)
                         .build();
 
@@ -344,7 +345,7 @@ public class TabClosureParamsUnitTest {
                 "Tab closing source should carry over",
                 TabClosingSource.GRID_TAB_SWITCHER,
                 partialParams.tabClosingSource);
-        assertEquals("Undo runnable should carry over", mUndoRunnable, partialParams.undoRunnable);
+        assertEquals("Undo callback should carry over", mUndoCallback, partialParams.undoCallback);
         assertFalse("Should not allow unload handlers", partialParams.allowUnloadHandlers);
         assertFalse(
                 "uponExit is unsupported by a multi-tab closure and must be dropped",

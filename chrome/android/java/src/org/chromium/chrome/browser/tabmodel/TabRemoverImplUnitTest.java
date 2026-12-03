@@ -21,6 +21,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import android.util.SparseIntArray;
+
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -50,6 +52,7 @@ import org.chromium.chrome.browser.tab_ui.ActionConfirmationManager;
 import org.chromium.chrome.browser.tab_ui.ActionConfirmationManager.MaybeBlockingResult;
 import org.chromium.chrome.browser.tabmodel.TabModelActionListener.DialogType;
 import org.chromium.chrome.browser.tabmodel.TabModelRemover.TabModelRemoverFlowHandler;
+import org.chromium.chrome.browser.tabmodel.undo.UndoClosureCallback;
 import org.chromium.chrome.browser.ui.native_page.BeforeUnloadCallback;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModel;
 import org.chromium.components.browser_ui.widget.ActionConfirmationResult;
@@ -79,7 +82,7 @@ public class TabRemoverImplUnitTest {
     @Mock private Profile mProfile;
     @Mock private ActionConfirmationManager mActionConfirmationManager;
     @Mock private TabModelRemover mTabModelRemover;
-    @Mock private Runnable mUndoRunnable;
+    @Mock private UndoClosureCallback mUndoCallback;
     @Mock private TabRemover mMockTabRemover;
     @Mock private TabModelActionListener mListener;
     @Mock private Callback<@ActionConfirmationResult Integer> mOnResult;
@@ -624,7 +627,7 @@ public class TabRemoverImplUnitTest {
         TabClosureParams params =
                 TabClosureParams.closeTab(tab0)
                         .allowUndo(true)
-                        .withUndoRunnable(mUndoRunnable)
+                        .withUndoCallback(mUndoCallback)
                         .build();
         TabClosureParams newParams =
                 TabRemoverImpl.fixupTabClosureParams(
@@ -638,7 +641,7 @@ public class TabRemoverImplUnitTest {
         TabClosureParams params =
                 TabClosureParams.closeTab(tab0)
                         .allowUndo(true)
-                        .withUndoRunnable(mUndoRunnable)
+                        .withUndoCallback(mUndoCallback)
                         .build();
         TabClosureParams newParams =
                 TabRemoverImpl.fixupTabClosureParams(
@@ -654,7 +657,7 @@ public class TabRemoverImplUnitTest {
         TabClosureParams params =
                 TabClosureParams.closeTab(tab0)
                         .allowUndo(true)
-                        .withUndoRunnable(mUndoRunnable)
+                        .withUndoCallback(mUndoCallback)
                         .build();
         List<Tab> placeholderTabs = List.of(tab1);
         TabClosureParams newParams =
@@ -663,10 +666,11 @@ public class TabRemoverImplUnitTest {
         assertNotEquals(params, newParams);
         assertEquals(params.tabCloseType, newParams.tabCloseType);
         assertEquals(params.tabs, newParams.tabs);
-        assertNotEquals(params.undoRunnable, newParams.undoRunnable);
+        assertNotEquals(params.undoCallback, newParams.undoCallback);
 
-        newParams.undoRunnable.run();
-        verify(mUndoRunnable).run();
+        SparseIntArray oldToNewTabIds = new SparseIntArray();
+        newParams.undoCallback.onUndo(oldToNewTabIds);
+        verify(mUndoCallback).onUndo(oldToNewTabIds);
         verify(mMockTabRemover)
                 .forceCloseTabs(
                         argThat(
@@ -676,7 +680,7 @@ public class TabRemoverImplUnitTest {
     }
 
     @Test
-    public void testUpdateTabClosureParams_Placeholder_CloseTab_NullUndoRunnable() {
+    public void testUpdateTabClosureParams_Placeholder_CloseTab_NullUndoCallback() {
         Tab tab0 = mTabModel.addTab(/* id= */ 0);
         Tab tab1 = mTabModel.addTab(/* id= */ 1);
         TabClosureParams params = TabClosureParams.closeTab(tab0).allowUndo(true).build();
@@ -687,10 +691,10 @@ public class TabRemoverImplUnitTest {
         assertNotEquals(params, newParams);
         assertEquals(params.tabCloseType, newParams.tabCloseType);
         assertEquals(params.tabs, newParams.tabs);
-        assertNotNull(newParams.undoRunnable);
+        assertNotNull(newParams.undoCallback);
 
-        newParams.undoRunnable.run();
-        verify(mUndoRunnable, never()).run();
+        newParams.undoCallback.onUndo(new SparseIntArray());
+        verify(mUndoCallback, never()).onUndo(any());
         verify(mMockTabRemover)
                 .forceCloseTabs(
                         argThat(
@@ -710,7 +714,7 @@ public class TabRemoverImplUnitTest {
                 TabRemoverImpl.fixupTabClosureParams(
                         mTabModel, params, placeholderTabs, /* preventUndo= */ false);
 
-        newParams.undoRunnable.run();
+        newParams.undoCallback.onUndo(new SparseIntArray());
         verify(mMockTabRemover)
                 .forceCloseTabs(
                         argThat(
@@ -732,7 +736,7 @@ public class TabRemoverImplUnitTest {
                 TabRemoverImpl.fixupTabClosureParams(
                         mTabModel, params, placeholderTabs, /* preventUndo= */ false);
 
-        newParams.undoRunnable.run();
+        newParams.undoCallback.onUndo(new SparseIntArray());
         verify(mMockTabRemover)
                 .forceCloseTabs(
                         argThat(
@@ -751,7 +755,7 @@ public class TabRemoverImplUnitTest {
                 TabClosureParams.closeTabs(List.of(tab1))
                         .allowUndo(true)
                         .hideTabGroups(true)
-                        .withUndoRunnable(mUndoRunnable)
+                        .withUndoCallback(mUndoCallback)
                         .build();
         TabClosureParams newParams =
                 TabRemoverImpl.fixupTabClosureParams(
@@ -767,7 +771,7 @@ public class TabRemoverImplUnitTest {
                 TabClosureParams.closeTabs(List.of(tab1))
                         .allowUndo(true)
                         .hideTabGroups(true)
-                        .withUndoRunnable(mUndoRunnable)
+                        .withUndoCallback(mUndoCallback)
                         .build();
         TabClosureParams newParams =
                 TabRemoverImpl.fixupTabClosureParams(
@@ -784,7 +788,7 @@ public class TabRemoverImplUnitTest {
         TabClosureParams params =
                 TabClosureParams.closeTabs(List.of(tab0, tab1))
                         .allowUndo(true)
-                        .withUndoRunnable(mUndoRunnable)
+                        .withUndoCallback(mUndoCallback)
                         .build();
         List<Tab> placeholderTabs = List.of(tab2);
         TabClosureParams newParams =
@@ -793,10 +797,11 @@ public class TabRemoverImplUnitTest {
         assertNotEquals(params, newParams);
         assertEquals(params.tabCloseType, newParams.tabCloseType);
         assertEquals(params.tabs, newParams.tabs);
-        assertNotEquals(params.undoRunnable, newParams.undoRunnable);
+        assertNotEquals(params.undoCallback, newParams.undoCallback);
 
-        newParams.undoRunnable.run();
-        verify(mUndoRunnable).run();
+        SparseIntArray oldToNewTabIds = new SparseIntArray();
+        newParams.undoCallback.onUndo(oldToNewTabIds);
+        verify(mUndoCallback).onUndo(oldToNewTabIds);
         verify(mMockTabRemover)
                 .forceCloseTabs(
                         argThat(

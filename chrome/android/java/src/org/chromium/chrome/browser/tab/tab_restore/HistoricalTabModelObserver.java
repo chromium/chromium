@@ -25,6 +25,7 @@ import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.browser.tabmodel.undo.UndoBarCallbackHost;
+import org.chromium.chrome.browser.tabmodel.undo.UndoClosureCallback;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshotFactory;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
@@ -92,7 +93,7 @@ public class HistoricalTabModelObserver implements TabModelObserver {
                 tabs,
                 canRestore,
                 TabClosingSource.UNKNOWN,
-                /* undoRunnable= */ null,
+                /* undoCallback= */ null,
                 /* isAllTabs= */ false,
                 /* isUndoable= */ false);
     }
@@ -102,7 +103,7 @@ public class HistoricalTabModelObserver implements TabModelObserver {
             List<Tab> tabs,
             boolean canRestore,
             @TabClosingSource int closingSource,
-            @Nullable Runnable undoRunnable,
+            @Nullable UndoClosureCallback undoCallback,
             boolean isAllTabs,
             boolean isUndoable) {
         if (tabs.isEmpty() || !canRestore) return;
@@ -142,7 +143,7 @@ public class HistoricalTabModelObserver implements TabModelObserver {
                         tabGroupSyncService,
                         closingSource,
                         entryId,
-                        undoRunnable);
+                        undoCallback);
         if (entryId == HistoricalTabSaver.INVALID_TAB_RESTORE_ENTRY_ID
                 && !snapshot.hasReopenableHiddenGroups()) {
             return;

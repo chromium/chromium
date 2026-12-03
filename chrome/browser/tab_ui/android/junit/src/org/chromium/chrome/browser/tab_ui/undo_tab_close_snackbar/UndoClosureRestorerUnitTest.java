@@ -16,6 +16,7 @@ import static org.mockito.Mockito.when;
 import static org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.forTabModel;
 
 import android.content.Context;
+import android.util.SparseIntArray;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -42,6 +43,7 @@ import org.chromium.chrome.browser.tab_ui.R;
 import org.chromium.chrome.browser.tabmodel.TabClosingSource;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.browser.tabmodel.undo.UndoClosureCallback;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.ClosedTab;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.GroupData;
@@ -76,8 +78,9 @@ public class UndoClosureRestorerUnitTest {
     @Mock private TabModel mTabModel;
     @Mock private SnackbarManager mSnackbarManager;
     @Mock private TabGroupUiActionHandler mTabGroupUiActionHandler;
-    @Mock private Runnable mUndoRunnable;
+    @Mock private UndoClosureCallback mUndoCallback;
     @Captor private ArgumentCaptor<Snackbar> mSnackbarCaptor;
+    @Captor private ArgumentCaptor<SparseIntArray> mOldToNewTabIdsCaptor;
 
     private Context mContext;
     private UserActionTester mUserActionTester;
@@ -99,7 +102,7 @@ public class UndoClosureRestorerUnitTest {
                 createSnapshot(
                         List.of(createClosedTab(10, "Tab 1")),
                         TabClosingSource.TABLET_TAB_STRIP,
-                        mUndoRunnable);
+                        mUndoCallback);
         when(mTabModel.restoreClosedTabsForUndo(
                         snapshot, /* reselect= */ true, mTabGroupUiActionHandler))
                 .thenReturn(new int[] {101});
@@ -114,7 +117,10 @@ public class UndoClosureRestorerUnitTest {
                         mTabGroupUiActionHandler));
 
         assertEquals(1, mUserActionTester.getActionCount(TABLET_UNDO_USER_ACTION));
-        verify(mUndoRunnable).run();
+        verify(mUndoCallback).onUndo(mOldToNewTabIdsCaptor.capture());
+        SparseIntArray oldToNewTabIds = mOldToNewTabIdsCaptor.getValue();
+        assertEquals(1, oldToNewTabIds.size());
+        assertEquals(101, oldToNewTabIds.get(10, Tab.INVALID_TAB_ID));
         verify(mSnackbarManager, never()).showSnackbar(any());
     }
 
@@ -124,7 +130,7 @@ public class UndoClosureRestorerUnitTest {
                 createSnapshot(
                         List.of(createClosedTab(10, "Tab 1"), createClosedTab(20, "Tab 2")),
                         TabClosingSource.UNKNOWN,
-                        /* undoRunnable= */ null);
+                        /* undoCallback= */ null);
         when(mTabModel.restoreClosedTabsForUndo(
                         snapshot, /* reselect= */ false, /* tabGroupUiActionHandler= */ null))
                 .thenReturn(new int[] {Tab.INVALID_TAB_ID, 0});
@@ -148,7 +154,7 @@ public class UndoClosureRestorerUnitTest {
                 createSnapshot(
                         List.of(createClosedTab(10, "Tab 1"), createClosedTab(20, "Tab 2")),
                         TabClosingSource.TABLET_TAB_STRIP,
-                        mUndoRunnable);
+                        mUndoCallback);
         when(mTabModel.restoreClosedTabsForUndo(
                         snapshot, /* reselect= */ true, /* tabGroupUiActionHandler= */ null))
                 .thenReturn(new int[] {Tab.INVALID_TAB_ID, Tab.INVALID_TAB_ID});
@@ -163,7 +169,7 @@ public class UndoClosureRestorerUnitTest {
                         /* tabGroupUiActionHandler= */ null));
 
         assertEquals(0, mUserActionTester.getActionCount(TABLET_UNDO_USER_ACTION));
-        verify(mUndoRunnable, never()).run();
+        verify(mUndoCallback, never()).onUndo(any());
         verify(mSnackbarManager).showSnackbar(mSnackbarCaptor.capture());
 
         Snackbar snackbar = mSnackbarCaptor.getValue();
@@ -187,7 +193,7 @@ public class UndoClosureRestorerUnitTest {
                 createSnapshot(
                         List.of(createClosedTab(10, "Tab 1")),
                         TabClosingSource.UNKNOWN,
-                        /* undoRunnable= */ null);
+                        /* undoCallback= */ null);
         when(mTabModel.restoreClosedTabsForUndo(
                         snapshot, /* reselect= */ false, /* tabGroupUiActionHandler= */ null))
                 .thenReturn(new int[] {Tab.INVALID_TAB_ID});
@@ -209,18 +215,18 @@ public class UndoClosureRestorerUnitTest {
                 createSnapshot(
                         singleTab,
                         TabClosingSource.BOTTOM_TAB_GROUP_STRIP,
-                        /* undoRunnable= */ null),
+                        /* undoCallback= */ null),
                 TAB_STRIP_UNDO_USER_ACTION);
         assertUndoAction(
                 createSnapshot(
-                        singleTab, TabClosingSource.GRID_TAB_SWITCHER, /* undoRunnable= */ null),
+                        singleTab, TabClosingSource.GRID_TAB_SWITCHER, /* undoCallback= */ null),
                 GRID_TAB_SWITCHER_UNDO_TAB_USER_ACTION);
         assertUndoAction(
                 createSnapshot(
-                        singleTab, TabClosingSource.VERTICAL_TAB_STRIP, /* undoRunnable= */ null),
+                        singleTab, TabClosingSource.VERTICAL_TAB_STRIP, /* undoCallback= */ null),
                 VERTICAL_TABS_UNDO_TAB_USER_ACTION);
         assertUndoAction(
-                createSnapshot(singleTab, TabClosingSource.UNKNOWN, /* undoRunnable= */ null),
+                createSnapshot(singleTab, TabClosingSource.UNKNOWN, /* undoCallback= */ null),
                 /* expectedAction= */ null);
     }
 
@@ -235,7 +241,7 @@ public class UndoClosureRestorerUnitTest {
                         survivingGroup,
                         /* isAllTabs= */ false,
                         TabClosingSource.BOTTOM_TAB_GROUP_STRIP,
-                        /* undoRunnable= */ null),
+                        /* undoCallback= */ null),
                 TAB_STRIP_UNDO_USER_ACTION);
         assertUndoAction(
                 createSnapshot(
@@ -243,7 +249,7 @@ public class UndoClosureRestorerUnitTest {
                         survivingGroup,
                         /* isAllTabs= */ false,
                         TabClosingSource.GRID_TAB_SWITCHER,
-                        /* undoRunnable= */ null),
+                        /* undoCallback= */ null),
                 GRID_TAB_SWITCHER_UNDO_TAB_USER_ACTION);
         assertUndoAction(
                 createSnapshot(
@@ -251,7 +257,7 @@ public class UndoClosureRestorerUnitTest {
                         survivingGroup,
                         /* isAllTabs= */ false,
                         TabClosingSource.VERTICAL_TAB_STRIP,
-                        /* undoRunnable= */ null),
+                        /* undoCallback= */ null),
                 VERTICAL_TABS_UNDO_TAB_USER_ACTION);
     }
 
@@ -272,7 +278,7 @@ public class UndoClosureRestorerUnitTest {
                             wholeGroup,
                             /* isAllTabs= */ false,
                             TabClosingSource.GRID_TAB_SWITCHER,
-                            /* undoRunnable= */ null),
+                            /* undoCallback= */ null),
                     GRID_TAB_SWITCHER_UNDO_GROUP_USER_ACTION);
             assertUndoAction(
                     createSnapshot(
@@ -280,7 +286,7 @@ public class UndoClosureRestorerUnitTest {
                             wholeGroup,
                             /* isAllTabs= */ false,
                             TabClosingSource.VERTICAL_TAB_STRIP,
-                            /* undoRunnable= */ null),
+                            /* undoCallback= */ null),
                     VERTICAL_TABS_UNDO_GROUP_USER_ACTION);
         }
         assertUndoAction(
@@ -289,7 +295,7 @@ public class UndoClosureRestorerUnitTest {
                         wholeGroup,
                         /* isAllTabs= */ false,
                         TabClosingSource.UNKNOWN,
-                        /* undoRunnable= */ null),
+                        /* undoCallback= */ null),
                 /* expectedAction= */ null);
     }
 
@@ -303,7 +309,7 @@ public class UndoClosureRestorerUnitTest {
                         wholeGroup,
                         /* isAllTabs= */ false,
                         TabClosingSource.BOTTOM_TAB_GROUP_STRIP,
-                        /* undoRunnable= */ null),
+                        /* undoCallback= */ null),
                 TAB_STRIP_UNDO_USER_ACTION);
         assertUndoAction(
                 createSnapshot(
@@ -313,7 +319,7 @@ public class UndoClosureRestorerUnitTest {
                         wholeGroup,
                         /* isAllTabs= */ false,
                         TabClosingSource.BOTTOM_TAB_GROUP_STRIP,
-                        /* undoRunnable= */ null),
+                        /* undoCallback= */ null),
                 /* expectedAction= */ null);
     }
 
@@ -337,7 +343,7 @@ public class UndoClosureRestorerUnitTest {
                             Collections.emptyMap(),
                             /* isAllTabs= */ true,
                             source,
-                            /* undoRunnable= */ null),
+                            /* undoCallback= */ null),
                     /* expectedAction= */ null);
             assertUndoAction(
                     createSnapshot(
@@ -345,7 +351,7 @@ public class UndoClosureRestorerUnitTest {
                             wholeGroup,
                             /* isAllTabs= */ true,
                             source,
-                            /* undoRunnable= */ null),
+                            /* undoCallback= */ null),
                     /* expectedAction= */ null);
         }
     }
@@ -384,7 +390,7 @@ public class UndoClosureRestorerUnitTest {
                             singleWholeGroup,
                             /* isAllTabs= */ false,
                             source,
-                            /* undoRunnable= */ null),
+                            /* undoCallback= */ null),
                     /* expectedAction= */ null);
             assertUndoAction(
                     createSnapshot(
@@ -392,7 +398,7 @@ public class UndoClosureRestorerUnitTest {
                             twoWholeGroups,
                             /* isAllTabs= */ false,
                             source,
-                            /* undoRunnable= */ null),
+                            /* undoCallback= */ null),
                     /* expectedAction= */ null);
             assertUndoAction(
                     createSnapshot(
@@ -400,7 +406,7 @@ public class UndoClosureRestorerUnitTest {
                             Collections.emptyMap(),
                             /* isAllTabs= */ false,
                             source,
-                            /* undoRunnable= */ null),
+                            /* undoCallback= */ null),
                     /* expectedAction= */ null);
         }
     }
@@ -455,9 +461,9 @@ public class UndoClosureRestorerUnitTest {
     private static UndoClosureSnapshot createSnapshot(
             List<ClosedTab> tabs,
             @TabClosingSource int closingSource,
-            @Nullable Runnable undoRunnable) {
+            @Nullable UndoClosureCallback undoCallback) {
         return createSnapshot(
-                tabs, Collections.emptyMap(), /* isAllTabs= */ false, closingSource, undoRunnable);
+                tabs, Collections.emptyMap(), /* isAllTabs= */ false, closingSource, undoCallback);
     }
 
     private static UndoClosureSnapshot createSnapshot(
@@ -465,7 +471,7 @@ public class UndoClosureRestorerUnitTest {
             Map<Token, GroupData> groups,
             boolean isAllTabs,
             @TabClosingSource int closingSource,
-            @Nullable Runnable undoRunnable) {
+            @Nullable UndoClosureCallback undoCallback) {
         return forTabModel(
                 tabs,
                 groups,
@@ -473,6 +479,6 @@ public class UndoClosureRestorerUnitTest {
                 isAllTabs,
                 /* entryId= */ TabRestoreEntryId.INVALID_TAB_RESTORE_ENTRY_ID,
                 closingSource,
-                undoRunnable);
+                undoCallback);
     }
 }

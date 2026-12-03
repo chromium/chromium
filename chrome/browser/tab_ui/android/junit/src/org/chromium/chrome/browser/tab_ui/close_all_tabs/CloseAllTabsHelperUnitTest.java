@@ -46,6 +46,7 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorObserver;
 import org.chromium.chrome.browser.tabmodel.TabRemover;
+import org.chromium.chrome.browser.tabmodel.undo.UndoClosureCallback;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModel;
 
 import java.util.HashSet;
@@ -64,7 +65,7 @@ public class CloseAllTabsHelperUnitTest {
     @Mock private TabRemover mIncognitoTabRemover;
     @Mock private Profile mProfile;
     @Mock private ArchivedTabsDelegate mArchivedTabsDelegate;
-    @Mock private Runnable mUndoRunnable;
+    @Mock private UndoClosureCallback mUndoCallback;
 
     @Before
     public void setUp() {
@@ -81,7 +82,7 @@ public class CloseAllTabsHelperUnitTest {
     private void setUpCloseAllTabsMocks() {
         when(mTabModelSelector.getModel(false)).thenReturn(mRegularTabModel);
         when(mRegularTabModel.getTabRemover()).thenReturn(mRegularTabRemover);
-        when(mArchivedTabsDelegate.unarchiveAndGetUndoRunnable()).thenReturn(mUndoRunnable);
+        when(mArchivedTabsDelegate.unarchiveAndGetUndoCallback()).thenReturn(mUndoCallback);
     }
 
     @Test
@@ -100,8 +101,8 @@ public class CloseAllTabsHelperUnitTest {
                             params.isAllTabs
                                     && (params.allowUndo == shouldAllowUndo)
                                     && (shouldAllowUndo
-                                            ? params.undoRunnable == mUndoRunnable
-                                            : params.undoRunnable == null);
+                                            ? params.undoCallback == mUndoCallback
+                                            : params.undoCallback == null);
             ArgumentMatcher<TabClosureParams> incognitoMatcher =
                     params -> params.isAllTabs && (params.allowUndo == shouldAllowUndo);
             verify(mRegularTabRemover)
@@ -127,8 +128,8 @@ public class CloseAllTabsHelperUnitTest {
                             params.isAllTabs
                                     && (params.allowUndo == allowUndo)
                                     && (allowUndo
-                                            ? params.undoRunnable == mUndoRunnable
-                                            : params.undoRunnable == null);
+                                            ? params.undoCallback == mUndoCallback
+                                            : params.undoCallback == null);
             ArgumentMatcher<TabClosureParams> incognitoMatcher =
                     params -> params.isAllTabs && (params.allowUndo == allowUndo);
             verify(mRegularTabRemover)
@@ -151,7 +152,7 @@ public class CloseAllTabsHelperUnitTest {
             ArgumentMatcher<TabClosureParams> incognitoMatcher =
                     params -> params.isAllTabs && (params.allowUndo == allowUndo);
             verify(mArchivedTabsDelegate, never()).prepareForCloseAll(any());
-            verify(mArchivedTabsDelegate, never()).unarchiveAndGetUndoRunnable();
+            verify(mArchivedTabsDelegate, never()).unarchiveAndGetUndoCallback();
             verify(mRegularTabRemover, never()).closeTabs(any(), anyBoolean());
             verify(mIncognitoTabRemover)
                     .closeTabs(argThat(incognitoMatcher), /* allowDialog= */ eq(false));
@@ -168,7 +169,7 @@ public class CloseAllTabsHelperUnitTest {
         pinnedTab.setIsPinned(true);
         MockTab unpinnedTab = regularTabModel.addTab(2);
         when(mTabModelSelector.getModel(false)).thenReturn(regularTabModel);
-        when(mArchivedTabsDelegate.unarchiveAndGetUndoRunnable()).thenReturn(mUndoRunnable);
+        when(mArchivedTabsDelegate.unarchiveAndGetUndoCallback()).thenReturn(mUndoCallback);
 
         Callback<Boolean> callback =
                 CloseAllTabsHelper.buildCloseAllTabsCallback(
@@ -181,7 +182,7 @@ public class CloseAllTabsHelperUnitTest {
                                 && List.of(unpinnedTab).equals(params.tabs)
                                 && params.allowUndo
                                 && params.hideTabGroups
-                                && params.undoRunnable == mUndoRunnable;
+                                && params.undoCallback == mUndoCallback;
         ArgumentMatcher<TabClosureParams> incognitoMatcher =
                 params -> params.isAllTabs && params.allowUndo && params.hideTabGroups;
 
@@ -200,7 +201,7 @@ public class CloseAllTabsHelperUnitTest {
         MockTab pinnedTab2 = regularTabModel.addTab(2);
         pinnedTab2.setIsPinned(true);
         when(mTabModelSelector.getModel(false)).thenReturn(regularTabModel);
-        when(mArchivedTabsDelegate.unarchiveAndGetUndoRunnable()).thenReturn(mUndoRunnable);
+        when(mArchivedTabsDelegate.unarchiveAndGetUndoCallback()).thenReturn(mUndoCallback);
 
         Callback<Boolean> callback =
                 CloseAllTabsHelper.buildCloseAllTabsCallback(
@@ -211,7 +212,7 @@ public class CloseAllTabsHelperUnitTest {
                 params -> params.isAllTabs && params.allowUndo && params.hideTabGroups;
 
         verify(mRegularTabRemover, never()).closeTabs(any(), anyBoolean());
-        verify(mArchivedTabsDelegate).unarchiveAndGetUndoRunnable();
+        verify(mArchivedTabsDelegate).unarchiveAndGetUndoCallback();
         verify(mIncognitoTabRemover)
                 .closeTabs(argThat(incognitoMatcher), /* allowDialog= */ eq(false));
     }
@@ -225,7 +226,7 @@ public class CloseAllTabsHelperUnitTest {
         pinnedTab.setIsPinned(true);
         MockTab unarchivedTab = new MockTab(2, mProfile);
         when(mTabModelSelector.getModel(false)).thenReturn(regularTabModel);
-        when(mArchivedTabsDelegate.unarchiveAndGetUndoRunnable())
+        when(mArchivedTabsDelegate.unarchiveAndGetUndoCallback())
                 .thenAnswer(
                         _ -> {
                             regularTabModel.addTab(
@@ -233,7 +234,7 @@ public class CloseAllTabsHelperUnitTest {
                                     /* index= */ 0,
                                     TabLaunchType.FROM_RESTORE,
                                     TabCreationState.FROZEN_ON_RESTORE);
-                            return mUndoRunnable;
+                            return mUndoCallback;
                         });
 
         Callback<Boolean> callback =
@@ -247,7 +248,7 @@ public class CloseAllTabsHelperUnitTest {
                                 && List.of(unarchivedTab).equals(params.tabs)
                                 && params.allowUndo
                                 && params.hideTabGroups
-                                && params.undoRunnable == mUndoRunnable;
+                                && params.undoCallback == mUndoCallback;
         ArgumentMatcher<TabClosureParams> incognitoMatcher =
                 params -> params.isAllTabs && params.allowUndo && params.hideTabGroups;
 
@@ -265,7 +266,7 @@ public class CloseAllTabsHelperUnitTest {
         pinnedTab.setIsPinned(true);
         regularTabModel.addTab(2);
         when(mTabModelSelector.getModel(false)).thenReturn(regularTabModel);
-        when(mArchivedTabsDelegate.unarchiveAndGetUndoRunnable()).thenReturn(mUndoRunnable);
+        when(mArchivedTabsDelegate.unarchiveAndGetUndoCallback()).thenReturn(mUndoCallback);
 
         Callback<Boolean> callback =
                 CloseAllTabsHelper.buildCloseAllTabsCallback(
@@ -277,7 +278,7 @@ public class CloseAllTabsHelperUnitTest {
                         params.isAllTabs
                                 && params.allowUndo
                                 && params.hideTabGroups
-                                && params.undoRunnable == mUndoRunnable;
+                                && params.undoCallback == mUndoCallback;
         ArgumentMatcher<TabClosureParams> incognitoMatcher =
                 params -> params.isAllTabs && params.allowUndo && params.hideTabGroups;
 
@@ -299,7 +300,7 @@ public class CloseAllTabsHelperUnitTest {
                 /* closePinnedTabs= */ false);
         verify(mIncognitoTabRemover).closeTabs(any(), eq(false));
         verify(mArchivedTabsDelegate, never()).prepareForCloseAll(any());
-        verify(mArchivedTabsDelegate, never()).unarchiveAndGetUndoRunnable();
+        verify(mArchivedTabsDelegate, never()).unarchiveAndGetUndoCallback();
     }
 
     @Test
@@ -328,7 +329,7 @@ public class CloseAllTabsHelperUnitTest {
         when(mTabModelSelector.getModel(false)).thenReturn(regularTabModel);
 
         Destroyable preparationHandle = mock(Destroyable.class);
-        when(mArchivedTabsDelegate.unarchiveAndGetUndoRunnable())
+        when(mArchivedTabsDelegate.unarchiveAndGetUndoCallback())
                 .thenAnswer(
                         _ -> {
                             regularTabModel.addTab(
@@ -336,7 +337,7 @@ public class CloseAllTabsHelperUnitTest {
                                     /* index= */ 0,
                                     TabLaunchType.FROM_RESTORE,
                                     TabCreationState.FROZEN_ON_RESTORE);
-                            return mUndoRunnable;
+                            return mUndoCallback;
                         });
 
         Runnable readyCallback = startPendingCloseAll(/* allowUndo= */ true, preparationHandle);
@@ -344,7 +345,7 @@ public class CloseAllTabsHelperUnitTest {
         // Incognito closes synchronously up front; regular close is deferred.
         verify(mIncognitoTabRemover, times(1)).closeTabs(any(), eq(false));
         verify(mRegularTabRemover, never()).closeTabs(any(), anyBoolean());
-        verify(mArchivedTabsDelegate, never()).unarchiveAndGetUndoRunnable();
+        verify(mArchivedTabsDelegate, never()).unarchiveAndGetUndoCallback();
 
         // Concurrent request for the same selector is ignored while pending.
         CloseAllTabsHelper.closeAllTabsHidingTabGroups(
@@ -370,7 +371,7 @@ public class CloseAllTabsHelperUnitTest {
         TabClosureParams params = paramsCaptor.getValue();
         assertFalse(params.isAllTabs);
         assertEquals(Set.of(initialTab, archivedTab), new HashSet<>(params.tabs));
-        assertSame(mUndoRunnable, params.undoRunnable);
+        assertSame(mUndoCallback, params.undoCallback);
         verify(preparationHandle, times(1)).destroy();
     }
 
@@ -383,7 +384,7 @@ public class CloseAllTabsHelperUnitTest {
         when(mTabModelSelector.getModel(false)).thenReturn(regularTabModel);
 
         Destroyable preparationHandle = mock(Destroyable.class);
-        when(mArchivedTabsDelegate.unarchiveAndGetUndoRunnable()).thenReturn(mUndoRunnable);
+        when(mArchivedTabsDelegate.unarchiveAndGetUndoCallback()).thenReturn(mUndoCallback);
 
         Runnable readyCallback = startPendingCloseAll(/* allowUndo= */ false, preparationHandle);
 
@@ -395,7 +396,7 @@ public class CloseAllTabsHelperUnitTest {
                 TabCreationState.LIVE_IN_FOREGROUND);
         readyCallback.run();
 
-        verify(mArchivedTabsDelegate).unarchiveAndGetUndoRunnable();
+        verify(mArchivedTabsDelegate).unarchiveAndGetUndoCallback();
         verify(mRegularTabRemover, never()).closeTabs(any(), anyBoolean());
     }
 
@@ -418,7 +419,7 @@ public class CloseAllTabsHelperUnitTest {
 
         // Stale readiness callback is a no-op; subsequent request is no longer deduplicated.
         readyCallback.run();
-        verify(mArchivedTabsDelegate, never()).unarchiveAndGetUndoRunnable();
+        verify(mArchivedTabsDelegate, never()).unarchiveAndGetUndoCallback();
         verify(mRegularTabRemover, never()).closeTabs(any(), anyBoolean());
 
         when(mArchivedTabsDelegate.prepareForCloseAll(any())).thenReturn(null);
@@ -443,7 +444,7 @@ public class CloseAllTabsHelperUnitTest {
         readyCallback.run();
 
         verify(preparationHandle, times(1)).destroy();
-        verify(mArchivedTabsDelegate, never()).unarchiveAndGetUndoRunnable();
+        verify(mArchivedTabsDelegate, never()).unarchiveAndGetUndoCallback();
         verify(mRegularTabRemover, never()).closeTabs(any(), anyBoolean());
     }
 
@@ -458,7 +459,7 @@ public class CloseAllTabsHelperUnitTest {
         readyCallback.run();
 
         verify(preparationHandle, times(1)).destroy();
-        verify(mArchivedTabsDelegate, never()).unarchiveAndGetUndoRunnable();
+        verify(mArchivedTabsDelegate, never()).unarchiveAndGetUndoCallback();
         verify(mRegularTabRemover, never()).closeTabs(any(), anyBoolean());
     }
 

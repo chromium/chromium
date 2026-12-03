@@ -150,7 +150,7 @@ public class TabUndoBarController extends UndoBarController {
                                         closingSource,
                                         /* entryId= */ TabRestoreEntryId
                                                 .INVALID_TAB_RESTORE_ENTRY_ID,
-                                        /* undoRunnable= */ null);
+                                        /* undoCallback= */ null);
                         mReselectableSnapshot =
                                 mTabModelSelector.isIncognitoSelected() ? null : snapshot;
                         queueUndoBar(snapshot);

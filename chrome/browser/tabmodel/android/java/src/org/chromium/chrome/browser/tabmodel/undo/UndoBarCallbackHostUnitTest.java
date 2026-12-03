@@ -153,6 +153,6 @@ public class UndoBarCallbackHostUnitTest {
                 /* isAllTabs= */ false,
                 entryId,
                 TabClosingSource.UNKNOWN,
-                /* undoRunnable= */ null);
+                /* undoCallback= */ null);
     }
 }

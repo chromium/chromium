@@ -2863,7 +2863,7 @@ public class TabGridDialogMediatorUnitTest {
                 /* isAllTabs= */ false,
                 /* entryId= */ TabRestoreEntryId.INVALID_TAB_RESTORE_ENTRY_ID,
                 /* closingSource= */ TabClosingSource.UNKNOWN,
-                /* undoRunnable= */ null);
+                /* undoCallback= */ null);
     }
 
     private static UndoClosureSnapshot createGroupUndoClosureSnapshot(
@@ -2883,7 +2883,7 @@ public class TabGridDialogMediatorUnitTest {
                 /* isAllTabs= */ false,
                 /* entryId= */ 1,
                 TabClosingSource.UNKNOWN,
-                /* undoRunnable= */ null);
+                /* undoCallback= */ null);
     }
 
     private static void dispatchUndoClosure(TabModel tabModel, UndoClosureSnapshot snapshot) {

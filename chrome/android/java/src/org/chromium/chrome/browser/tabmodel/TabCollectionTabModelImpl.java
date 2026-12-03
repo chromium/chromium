@@ -18,6 +18,7 @@ import android.text.TextUtils;
 import android.util.ArrayMap;
 import android.util.ArraySet;
 import android.util.SparseArray;
+import android.util.SparseIntArray;
 
 import androidx.annotation.VisibleForTesting;
 
@@ -72,6 +73,7 @@ import org.chromium.chrome.browser.tabmodel.NextTabPolicy.NextTabPolicySupplier;
 import org.chromium.chrome.browser.tabmodel.PendingTabClosureManager.PendingTabClosureDelegate;
 import org.chromium.chrome.browser.tabmodel.TabGroupObserver.DidRemoveTabGroupReason;
 import org.chromium.chrome.browser.tabmodel.undo.UndoBarCallbackHost;
+import org.chromium.chrome.browser.tabmodel.undo.UndoClosureCallback;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.ui.android.split_view.SplitViewEnabledFn;
 import org.chromium.components.split_tabs.SplitTabId;
@@ -292,16 +294,17 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                     tabs,
                     /* saveToTabRestoreService= */ true,
                     TabClosingSource.UNKNOWN,
-                    /* undoRunnable= */ null,
+                    /* undoCallback= */ null,
                     /* isAllTabs= */ false,
                     /* isUndoable= */ false,
                     /* removeHidingGroups= */ true);
         }
 
         @Override
-        public void notifyOnCancelingTabClosure(@Nullable Runnable undoRunnable) {
-            if (undoRunnable != null) {
-                undoRunnable.run();
+        public void notifyOnCancelingTabClosure(
+                @Nullable UndoClosureCallback undoCallback, SparseIntArray oldToNewTabIds) {
+            if (undoCallback != null) {
+                undoCallback.onUndo(oldToNewTabIds);
             }
         }
 
@@ -2080,7 +2083,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                     tabsToClose,
                     params.saveToTabRestoreService,
                     params.tabClosingSource,
-                    params.undoRunnable,
+                    params.undoCallback,
                     params.isAllTabs,
                     finalizeUndoableClosure,
                     /* removeHidingGroups= */ false);
@@ -2107,7 +2110,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         if (isPendingClosure) {
             assumeNonNull(mPendingTabClosureManager);
             mPendingTabClosureManager.addTabClosureEvent(
-                    tabsToClose, params.undoRunnable, params.tabClosingSource);
+                    tabsToClose, params.undoCallback, params.tabClosingSource);
 
             boolean isAllTabs = params.tabCloseType == TabCloseType.ALL;
             observers.rewind();
@@ -3007,8 +3010,9 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
      * @param saveToTabRestoreService Whether the closed tabs can be restored to the
      *     TabRestoreService.
      * @param closingSource The tab closing source, e.g. the tablet tab strip.
-     * @param undoRunnable The runnable supplied with the closure to run if it is undone, or null if
-     *     none was supplied or it is not known when the closure is finalized.
+     * @param undoCallback The {@link UndoClosureCallback} supplied with the closure to run if it is
+     *     undone (receiving a mapping from pre-close tab IDs to restored tab IDs), or null if none
+     *     was supplied or it is not known when the closure is finalized.
      * @param isAllTabs Whether the closure was a close-all; false if not known when the closure is
      *     finalized.
      * @param isUndoable Whether the closure is undoable and is being finalized while {@code tabs}
@@ -3019,7 +3023,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
             List<Tab> tabs,
             boolean saveToTabRestoreService,
             @TabClosingSource int closingSource,
-            @Nullable Runnable undoRunnable,
+            @Nullable UndoClosureCallback undoCallback,
             boolean isAllTabs,
             boolean isUndoable,
             boolean removeHidingGroups) {
@@ -3028,7 +3032,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                     tabs,
                     saveToTabRestoreService,
                     closingSource,
-                    undoRunnable,
+                    undoCallback,
                     isAllTabs,
                     isUndoable);
         }

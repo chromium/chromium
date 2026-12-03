@@ -52,6 +52,7 @@ import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeatures;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeaturesJni;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.NextTabPolicy.NextTabPolicySupplier;
+import org.chromium.chrome.browser.tabmodel.undo.UndoClosureCallback;
 import org.chromium.components.browser_ui.site_settings.WebsitePreferenceBridge;
 import org.chromium.components.browser_ui.site_settings.WebsitePreferenceBridgeJni;
 import org.chromium.components.tab_groups.TabGroupColorId;
@@ -817,14 +818,14 @@ public class TabCollectionsTabModelObserversUnitTest {
                 tab2, 1, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_FOREGROUND);
         mTabModel.addTab(
                 tab3, 2, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_FOREGROUND);
-        Runnable undoRunnable = () -> {};
+        UndoClosureCallback undoCallback = oldToNewTabIds -> {};
 
         reset(mTabModelObserver);
         mTabModel.closeTabs(
                 TabClosureParams.closeTabs(List.of(tab1, tab2))
                         .allowUndo(true)
                         .tabClosingSource(TabClosingSource.GRID_TAB_SWITCHER)
-                        .withUndoRunnable(undoRunnable)
+                        .withUndoCallback(undoCallback)
                         .build());
 
         InOrder inOrder = inOrder(mTabModelObserver);
@@ -833,7 +834,7 @@ public class TabCollectionsTabModelObserversUnitTest {
                         eq(List.of(tab1, tab2)),
                         eq(true),
                         eq(TabClosingSource.GRID_TAB_SWITCHER),
-                        eq(undoRunnable),
+                        eq(undoCallback),
                         eq(false),
                         eq(true));
         inOrder.verify(mTabModelObserver).didRemoveTabForClosure(eq(tab1));

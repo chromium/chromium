@@ -5,11 +5,13 @@
 package org.chromium.chrome.browser.tab_ui.undo_tab_close_snackbar;
 
 import android.content.Context;
+import android.util.SparseIntArray;
 
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab_ui.R;
 import org.chromium.chrome.browser.tabmodel.TabClosingSource;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -56,8 +58,8 @@ public final class UndoClosureRestorer {
 
         if (anyRestored) {
             recordUndoCloseMetrics(snapshot);
-            if (snapshot.undoRunnable != null) {
-                snapshot.undoRunnable.run();
+            if (snapshot.undoCallback != null) {
+                snapshot.undoCallback.onUndo(buildOldToNewTabIds(snapshot, restoredTabIds));
             }
             return true;
         }
@@ -112,5 +114,18 @@ public final class UndoClosureRestorer {
             if (tab.groupId == null) return false;
         }
         return true;
+    }
+
+    private static SparseIntArray buildOldToNewTabIds(
+            UndoClosureSnapshot snapshot, int[] restoredTabIds) {
+        int count = Math.min(snapshot.tabs.size(), restoredTabIds.length);
+        SparseIntArray oldToNewTabIds = new SparseIntArray(count);
+        for (int i = 0; i < count; i++) {
+            @TabId int newTabId = restoredTabIds[i];
+            if (newTabId != Tab.INVALID_TAB_ID) {
+                oldToNewTabIds.put(snapshot.tabs.get(i).id, newTabId);
+            }
+        }
+        return oldToNewTabIds;
     }
 }

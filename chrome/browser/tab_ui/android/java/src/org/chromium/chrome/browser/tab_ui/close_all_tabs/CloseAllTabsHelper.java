@@ -18,6 +18,7 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorObserver;
 import org.chromium.chrome.browser.tabmodel.TabModelType;
+import org.chromium.chrome.browser.tabmodel.undo.UndoClosureCallback;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -49,11 +50,11 @@ public class CloseAllTabsHelper {
 
         /**
          * Unarchives archived tabs into the regular {@link TabModel}, releases any preparation
-         * lease, and returns a {@link Runnable} to re-archive them if the closure is undone, or
-         * {@code null} if nothing was unarchived. Must execute even when {@code allowUndo} is
-         * {@code false}.
+         * lease, and returns an {@link UndoClosureCallback} receiving a mapping from pre-close tab
+         * IDs to restored tab IDs to re-archive them if the closure is undone, or {@code null} if
+         * nothing was unarchived. Must execute even when {@code allowUndo} is {@code false}.
          */
-        @Nullable Runnable unarchiveAndGetUndoRunnable();
+        @Nullable UndoClosureCallback unarchiveAndGetUndoCallback();
     }
 
     private CloseAllTabsHelper() {}
@@ -152,7 +153,8 @@ public class CloseAllTabsHelper {
         }
         // Unarchive archived tabs first so retainPinnedTabs and tab filtering inspect the regular
         // TabModel after all unarchived tabs are restored into it.
-        @Nullable Runnable undoRunnable = archivedTabsDelegate.unarchiveAndGetUndoRunnable();
+        @Nullable UndoClosureCallback undoCallback =
+                archivedTabsDelegate.unarchiveAndGetUndoCallback();
 
         boolean retainPinnedTabs =
                 !closePinnedTabs
@@ -182,8 +184,8 @@ public class CloseAllTabsHelper {
                             : TabClosureParams.closeAllTabs();
         }
 
-        if (allowUndo && undoRunnable != null) {
-            paramsBuilder.withUndoRunnable(undoRunnable);
+        if (allowUndo && undoCallback != null) {
+            paramsBuilder.withUndoCallback(undoCallback);
         }
         regularTabModel
                 .getTabRemover()

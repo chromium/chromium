@@ -42,7 +42,7 @@ public class UndoClosureSnapshotUnitTest {
 
     @Test
     public void testConstruction() {
-        Runnable runnable = () -> {};
+        UndoClosureCallback undoCallback = oldToNewTabIds -> {};
         UndoClosureSnapshot snapshot =
                 forTabModel(
                         List.of(
@@ -67,7 +67,7 @@ public class UndoClosureSnapshotUnitTest {
                         /* isAllTabs= */ false,
                         /* entryId= */ 42,
                         /* closingSource= */ TabClosingSource.TABLET_TAB_STRIP,
-                        runnable);
+                        undoCallback);
 
         assertEquals(ClosureKind.TAB_MODEL, snapshot.kind);
         assertEquals(1, snapshot.tabs.size());
@@ -90,7 +90,7 @@ public class UndoClosureSnapshotUnitTest {
 
         assertEquals(42, snapshot.entryId);
         assertEquals(TabClosingSource.TABLET_TAB_STRIP, snapshot.closingSource);
-        assertSame(runnable, snapshot.undoRunnable);
+        assertSame(undoCallback, snapshot.undoCallback);
     }
 
     @Test
@@ -120,7 +120,7 @@ public class UndoClosureSnapshotUnitTest {
         assertEquals(3, snapshot.savedGroupTabCount);
         assertEquals(TabRestoreEntryId.INVALID_TAB_RESTORE_ENTRY_ID, snapshot.entryId);
         assertEquals(TabClosingSource.UNKNOWN, snapshot.closingSource);
-        assertNull(snapshot.undoRunnable);
+        assertNull(snapshot.undoCallback);
     }
 
     @Test
@@ -155,7 +155,7 @@ public class UndoClosureSnapshotUnitTest {
                         /* isAllTabs= */ false,
                         /* entryId= */ TabRestoreEntryId.INVALID_TAB_RESTORE_ENTRY_ID,
                         /* closingSource= */ TabClosingSource.UNKNOWN,
-                        /* undoRunnable= */ null);
+                        /* undoCallback= */ null);
 
         // Mutate original collections after construction.
         tabs.clear();
@@ -215,7 +215,7 @@ public class UndoClosureSnapshotUnitTest {
                 /* isAllTabs= */ false,
                 /* entryId= */ TabRestoreEntryId.INVALID_TAB_RESTORE_ENTRY_ID,
                 /* closingSource= */ TabClosingSource.UNKNOWN,
-                /* undoRunnable= */ null);
+                /* undoCallback= */ null);
     }
 
     private static ClosedTab createClosedTab(int id, boolean wasSelected) {
@@ -246,6 +246,6 @@ public class UndoClosureSnapshotUnitTest {
                 /* isAllTabs= */ false,
                 /* entryId= */ TabRestoreEntryId.INVALID_TAB_RESTORE_ENTRY_ID,
                 /* closingSource= */ TabClosingSource.UNKNOWN,
-                /* undoRunnable= */ null);
+                /* undoCallback= */ null);
     }
 }

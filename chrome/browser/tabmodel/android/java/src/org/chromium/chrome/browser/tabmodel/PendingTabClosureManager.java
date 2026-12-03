@@ -5,12 +5,14 @@
 package org.chromium.chrome.browser.tabmodel;
 
 import android.util.ArraySet;
+import android.util.SparseIntArray;
 
 import org.chromium.base.ThreadUtils.ThreadChecker;
 import org.chromium.base.TimeUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tabmodel.undo.UndoClosureCallback;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -57,9 +59,12 @@ public class PendingTabClosureManager {
         /**
          * Called when a TabClosureEvent is completely cancelled and about to be removed.
          *
-         * @param undoRunnable The runnable to run if the event was undone.
+         * @param undoCallback The {@link UndoClosureCallback} to run if the event was undone.
+         * @param oldToNewTabIds Mapping from pre-close tab IDs to restored tab IDs for the
+         *     cancelled tabs (identity mapping for pending closures).
          */
-        void notifyOnCancelingTabClosure(@Nullable Runnable undoRunnable);
+        void notifyOnCancelingTabClosure(
+                @Nullable UndoClosureCallback undoCallback, SparseIntArray oldToNewTabIds);
 
         /** Returns all tabs in the model. */
         List<Tab> getAllTabs();
@@ -69,22 +74,23 @@ public class PendingTabClosureManager {
     static class TabClosureEvent {
         private final List<Tab> mClosingTabs;
         private final Set<Tab> mUnhandledTabs;
-        private final @Nullable Runnable mUndoRunnable;
+        private final SparseIntArray mCancelledTabIds = new SparseIntArray();
+        private final @Nullable UndoClosureCallback mUndoCallback;
         private final long mTimestamp;
         private final @TabClosingSource int mTabClosingSource;
 
         /**
          * @param tabs The list of closing tabs.
-         * @param undoRunnable The runnable to run if the event was undone.
+         * @param undoCallback The {@link UndoClosureCallback} to run if the event was undone.
          * @param tabClosingSource The closing source of the tab closure.
          */
         public TabClosureEvent(
                 List<Tab> tabs,
-                @Nullable Runnable undoRunnable,
+                @Nullable UndoClosureCallback undoCallback,
                 @TabClosingSource int tabClosingSource) {
             mClosingTabs = new ArrayList<>(tabs);
             mUnhandledTabs = new ArraySet<>(mClosingTabs);
-            mUndoRunnable = undoRunnable;
+            mUndoCallback = undoCallback;
             mTimestamp = TimeUtils.currentTimeMillis();
             mTabClosingSource = tabClosingSource;
         }
@@ -105,6 +111,8 @@ public class PendingTabClosureManager {
             final boolean removed = mUnhandledTabs.remove(tab);
             if (removed) {
                 mClosingTabs.remove(tab);
+                int id = tab.getId();
+                mCancelledTabIds.put(id, id);
             }
             return removed;
         }
@@ -119,9 +127,14 @@ public class PendingTabClosureManager {
             return mClosingTabs;
         }
 
-        /** Returns the undo runnable. */
-        public @Nullable Runnable getUndoRunnable() {
-            return mUndoRunnable;
+        /** Returns the undo callback. */
+        public @Nullable UndoClosureCallback getUndoCallback() {
+            return mUndoCallback;
+        }
+
+        /** Returns an identity mapping from pre-close to restored tab ID for all cancelled tabs. */
+        public SparseIntArray buildCancelledIdentityTabIds() {
+            return mCancelledTabIds.clone();
         }
 
         /** Returns the timestamp (in millis) of the tab closure event. */
@@ -344,18 +357,18 @@ public class PendingTabClosureManager {
      * Creates a new closure event when pending tabs are closed.
      *
      * @param tabs The list of {@link Tab} that are closing.
-     * @param undoRunnable The runnable to run if the event was undone.
+     * @param undoCallback The {@link UndoClosureCallback} to run if the event was undone.
      * @param tabClosingSource The closing source of the tab closure.
      */
     public void addTabClosureEvent(
             List<Tab> tabs,
-            @Nullable Runnable undoRunnable,
+            @Nullable UndoClosureCallback undoCallback,
             @TabClosingSource int tabClosingSource) {
         mThreadChecker.assertOnValidThread();
         assert !mIsCommittingAllTabClosures
                 : "Modifying mTabClosureEvents while committing all tab closures.";
 
-        mTabClosureEvents.add(new TabClosureEvent(tabs, undoRunnable, tabClosingSource));
+        mTabClosureEvents.add(new TabClosureEvent(tabs, undoCallback, tabClosingSource));
     }
 
     /** Returns the list of rewindable tabs. */
@@ -431,7 +444,8 @@ public class PendingTabClosureManager {
                 if (!closingTabs.isEmpty()) {
                     commitClosuresInternal(closingTabs, event.getTabClosingSource());
                 }
-                mDelegate.notifyOnCancelingTabClosure(event.getUndoRunnable());
+                mDelegate.notifyOnCancelingTabClosure(
+                        event.getUndoCallback(), event.buildCancelledIdentityTabIds());
             }
             break;
         }

@@ -371,7 +371,7 @@ public class SavedTabGroupUndoBarControllerUnitTest {
                 /* isAllTabs= */ false,
                 entryId,
                 TabClosingSource.UNKNOWN,
-                /* undoRunnable= */ null);
+                /* undoCallback= */ null);
     }
 
     private static ClosedTab createClosedTab(@TabId int tabId, String title, int modelIndex) {

@@ -204,8 +204,11 @@ public final class UndoClosureSnapshot {
     /** The UI surface from which the tab closure originated. */
     public final @TabClosingSource int closingSource;
 
-    /** Optional callback invoked after the closed tabs are restored on undo. */
-    public final @Nullable Runnable undoRunnable;
+    /**
+     * Optional {@link UndoClosureCallback} invoked after the closed tabs are restored on undo,
+     * receiving a mapping from pre-close tab IDs to restored tab IDs.
+     */
+    public final @Nullable UndoClosureCallback undoCallback;
 
     /**
      * Constructs an immutable snapshot.
@@ -220,7 +223,7 @@ public final class UndoClosureSnapshot {
      * @param savedGroupTabCount The tab count of the saved group, if applicable.
      * @param entryId The TabRestoreService entry id.
      * @param closingSource The UI surface from which the tab closure originated.
-     * @param undoRunnable Optional callback invoked after the closed tabs are restored on undo.
+     * @param undoCallback Optional callback invoked after the closed tabs are restored on undo.
      */
     private UndoClosureSnapshot(
             @ClosureKind int kind,
@@ -233,7 +236,7 @@ public final class UndoClosureSnapshot {
             int savedGroupTabCount,
             @TabRestoreEntryId int entryId,
             @TabClosingSource int closingSource,
-            @Nullable Runnable undoRunnable) {
+            @Nullable UndoClosureCallback undoCallback) {
         this.kind = kind;
         this.tabs = Collections.unmodifiableList(new ArrayList<>(tabs));
         this.groups = Collections.unmodifiableMap(new HashMap<>(groups));
@@ -245,7 +248,7 @@ public final class UndoClosureSnapshot {
         this.savedGroupTabCount = savedGroupTabCount;
         this.entryId = entryId;
         this.closingSource = closingSource;
-        this.undoRunnable = undoRunnable;
+        this.undoCallback = undoCallback;
     }
 
     /**
@@ -259,7 +262,7 @@ public final class UndoClosureSnapshot {
      * @param isAllTabs Whether all tabs were closed.
      * @param entryId The TabRestoreService entry id.
      * @param closingSource The UI surface from which the tab closure originated.
-     * @param undoRunnable Optional callback invoked after the closed tabs are restored on undo.
+     * @param undoCallback Optional callback invoked after the closed tabs are restored on undo.
      * @return The immutable snapshot.
      */
     public static UndoClosureSnapshot forTabModel(
@@ -269,7 +272,7 @@ public final class UndoClosureSnapshot {
             boolean isAllTabs,
             @TabRestoreEntryId int entryId,
             @TabClosingSource int closingSource,
-            @Nullable Runnable undoRunnable) {
+            @Nullable UndoClosureCallback undoCallback) {
         return new UndoClosureSnapshot(
                 ClosureKind.TAB_MODEL,
                 tabs,
@@ -281,7 +284,7 @@ public final class UndoClosureSnapshot {
                 /* savedGroupTabCount= */ 0,
                 entryId,
                 closingSource,
-                undoRunnable);
+                undoCallback);
     }
 
     /**
@@ -313,7 +316,7 @@ public final class UndoClosureSnapshot {
                 savedGroupTabCount,
                 entryId,
                 /* closingSource= */ TabClosingSource.UNKNOWN,
-                /* undoRunnable= */ null);
+                /* undoCallback= */ null);
     }
 
     /**

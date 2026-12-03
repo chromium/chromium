@@ -9,6 +9,7 @@ import com.google.errorprone.annotations.DoNotMock;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tabmodel.undo.UndoClosureCallback;
 import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.Collections;
@@ -70,7 +71,7 @@ public class TabClosureParams {
         private boolean mHideTabGroups;
         private boolean mSaveToTabRestoreService = true;
         private @TabClosingSource int mTabClosingSource = TabClosingSource.UNKNOWN;
-        private @Nullable Runnable mUndoRunnable;
+        private @Nullable UndoClosureCallback mUndoCallback;
         private boolean mIsTabGroup;
         private boolean mAllowUnloadHandlers = true;
 
@@ -168,9 +169,12 @@ public class TabClosureParams {
             return this;
         }
 
-        /** Sets the undo runnable. */
-        public Builder withUndoRunnable(@Nullable Runnable undoRunnable) {
-            mUndoRunnable = undoRunnable;
+        /**
+         * Sets the {@link UndoClosureCallback}. Invoked when the closure is undone, receiving a
+         * mapping from pre-close tab IDs to restored tab IDs.
+         */
+        public Builder withUndoCallback(@Nullable UndoClosureCallback undoCallback) {
+            mUndoCallback = undoCallback;
             return this;
         }
 
@@ -178,11 +182,11 @@ public class TabClosureParams {
          * Sets whether the tabs being closed may run their {@code beforeunload} and {@code unload}
          * handlers before they are destroyed. Default is true.
          *
-         * <p>True does not mean a handler will run: the closure still has to reach a call site
-         * that consults this, the capability has to be enabled for this build and form factor,
-         * the page has to have registered a handler, and on {@code beforeunload} the user still
-         * has to confirm. False means the tabs are destroyed without the handlers being given a
-         * chance, and a registered {@code beforeunload} handler cannot cancel the closure.
+         * <p>True does not mean a handler will run: the closure still has to reach a call site that
+         * consults this, the capability has to be enabled for this build and form factor, the page
+         * has to have registered a handler, and on {@code beforeunload} the user still has to
+         * confirm. False means the tabs are destroyed without the handlers being given a chance,
+         * and a registered {@code beforeunload} handler cannot cancel the closure.
          *
          * @see TabClosureParamsUtils#areBeforeUnloadHandlersEnabled()
          */
@@ -242,7 +246,7 @@ public class TabClosureParams {
                 saveToTabRestoreService(params.saveToTabRestoreService);
             }
             tabClosingSource(params.tabClosingSource);
-            withUndoRunnable(params.undoRunnable);
+            withUndoCallback(params.undoCallback);
             if (canSetIsTabGroup(params.isTabGroup)) isTabGroup(params.isTabGroup);
             allowUnloadHandlers(params.allowUnloadHandlers);
             return this;
@@ -260,7 +264,7 @@ public class TabClosureParams {
                     mSaveToTabRestoreService,
                     mTabClosingSource,
                     mTabCloseType,
-                    mUndoRunnable,
+                    mUndoCallback,
                     mIsTabGroup,
                     mAllowUnloadHandlers);
         }
@@ -281,7 +285,7 @@ public class TabClosureParams {
     public final boolean saveToTabRestoreService;
     public final @TabClosingSource int tabClosingSource;
     public final @TabCloseType int tabCloseType;
-    public final @Nullable Runnable undoRunnable;
+    public final @Nullable UndoClosureCallback undoCallback;
     public final boolean isTabGroup;
 
     /**
@@ -300,7 +304,7 @@ public class TabClosureParams {
             boolean saveToTabRestoreService,
             @TabClosingSource int tabClosingSource,
             @TabCloseType int tabCloseType,
-            @Nullable Runnable undoRunnable,
+            @Nullable UndoClosureCallback undoCallback,
             boolean isTabGroup,
             boolean allowUnloadHandlers) {
         this.tabs = tabs;
@@ -312,7 +316,7 @@ public class TabClosureParams {
         this.saveToTabRestoreService = saveToTabRestoreService;
         this.tabClosingSource = tabClosingSource;
         this.tabCloseType = tabCloseType;
-        this.undoRunnable = undoRunnable;
+        this.undoCallback = undoCallback;
         this.isTabGroup = isTabGroup;
         this.allowUnloadHandlers = allowUnloadHandlers;
     }
@@ -380,7 +384,7 @@ public class TabClosureParams {
                     && this.saveToTabRestoreService == otherParams.saveToTabRestoreService
                     && this.tabClosingSource == otherParams.tabClosingSource
                     && this.tabCloseType == otherParams.tabCloseType
-                    && Objects.equals(this.undoRunnable, otherParams.undoRunnable)
+                    && Objects.equals(this.undoCallback, otherParams.undoCallback)
                     && this.isTabGroup == otherParams.isTabGroup
                     && this.allowUnloadHandlers == otherParams.allowUnloadHandlers;
         }
@@ -399,7 +403,7 @@ public class TabClosureParams {
                 this.saveToTabRestoreService,
                 this.tabClosingSource,
                 this.tabCloseType,
-                this.undoRunnable,
+                this.undoCallback,
                 this.isTabGroup,
                 this.allowUnloadHandlers);
     }
@@ -424,8 +428,8 @@ public class TabClosureParams {
                 + this.tabClosingSource
                 + "\ntabCloseType "
                 + this.tabCloseType
-                + "\nundoRunnable "
-                + this.undoRunnable
+                + "\nundoCallback "
+                + this.undoCallback
                 + "\nisTabGroup "
                 + this.isTabGroup
                 + "\nallowUnloadHandlers "

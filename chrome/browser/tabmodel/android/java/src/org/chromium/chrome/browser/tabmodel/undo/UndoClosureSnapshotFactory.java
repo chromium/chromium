@@ -50,7 +50,8 @@ public final class UndoClosureSnapshotFactory {
      * @param closingSource The UI surface from which the tab closure originated.
      * @param entryId The TabRestoreService session ID for the saved closure, or {@link
      *     TabRestoreEntryId#INVALID_TAB_RESTORE_ENTRY_ID} if none.
-     * @param undoRunnable Optional callback invoked after the closure is undone.
+     * @param undoCallback Optional {@link UndoClosureCallback} invoked after the closure is undone,
+     *     receiving a mapping from pre-close tab IDs to restored tab IDs.
      * @return The immutable snapshot representing the closure state.
      */
     public static UndoClosureSnapshot captureFromTabModel(
@@ -61,7 +62,7 @@ public final class UndoClosureSnapshotFactory {
             @Nullable TabGroupSyncService tabGroupSyncService,
             @TabClosingSource int closingSource,
             @TabRestoreEntryId int entryId,
-            @Nullable Runnable undoRunnable) {
+            @Nullable UndoClosureCallback undoCallback) {
         List<ClosedTab> closedTabs = new ArrayList<>(tabs.size());
         Map<Token, GroupData> groups = new HashMap<>();
 
@@ -127,7 +128,7 @@ public final class UndoClosureSnapshotFactory {
                 isAllTabs,
                 entryId,
                 closingSource,
-                undoRunnable);
+                undoCallback);
     }
 
     /**

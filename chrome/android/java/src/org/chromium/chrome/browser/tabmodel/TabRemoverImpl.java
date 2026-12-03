@@ -22,6 +22,7 @@ import org.chromium.chrome.browser.tab_ui.ActionConfirmationManager;
 import org.chromium.chrome.browser.tab_ui.ActionConfirmationManager.MaybeBlockingResult;
 import org.chromium.chrome.browser.tabmodel.TabModelActionListener.DialogType;
 import org.chromium.chrome.browser.tabmodel.TabModelRemover.TabModelRemoverFlowHandler;
+import org.chromium.chrome.browser.tabmodel.undo.UndoClosureCallback;
 import org.chromium.components.browser_ui.widget.ActionConfirmationResult;
 import org.chromium.components.data_sharing.member_role.MemberRole;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -400,13 +401,14 @@ public class TabRemoverImpl implements TabRemover {
 
         // Respect the undo operation settings of the passed-in caller. However, also ensure that
         // if the operation is undone the placeholder tabs are removed.
-        Runnable undoRunnable = params.undoRunnable;
+        @Nullable UndoClosureCallback undoCallback = params.undoCallback;
         if (createdPlaceholders) {
-            undoRunnable =
-                    () -> {
+            @Nullable UndoClosureCallback originalUndoCallback = params.undoCallback;
+            undoCallback =
+                    oldToNewTabIds -> {
                         assumeNonNull(placeholderTabs);
-                        if (params.undoRunnable != null) {
-                            params.undoRunnable.run();
+                        if (originalUndoCallback != null) {
+                            originalUndoCallback.onUndo(oldToNewTabIds);
                         }
                         // Under the undoable closure rework, undo is served from recently closed
                         // entries, so closing the placeholders must not add a recently closed
@@ -436,7 +438,7 @@ public class TabRemoverImpl implements TabRemover {
             builder.uponExit(params.uponExit && !createdPlaceholders);
         }
         return builder.allowUndo(params.allowUndo && !preventUndo)
-                .withUndoRunnable(undoRunnable)
+                .withUndoCallback(undoCallback)
                 .build();
     }
 }

@@ -559,7 +559,7 @@ public class TabUndoBarControllerUnitTest {
                 /* isAllTabs= */ false,
                 /* entryId= */ 1,
                 closingSource,
-                /* undoRunnable= */ null);
+                /* undoCallback= */ null);
     }
 
     private static UndoClosureSnapshot createGroupSnapshot(
@@ -587,6 +587,6 @@ public class TabUndoBarControllerUnitTest {
                 /* isAllTabs= */ false,
                 /* entryId= */ 1,
                 TabClosingSource.UNKNOWN,
-                /* undoRunnable= */ null);
+                /* undoCallback= */ null);
     }
 }

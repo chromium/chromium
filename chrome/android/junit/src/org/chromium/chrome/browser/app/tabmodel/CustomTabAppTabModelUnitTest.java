@@ -447,7 +447,7 @@ public class CustomTabAppTabModelUnitTest {
                         /* isAllTabs= */ false,
                         TabRestoreEntryId.INVALID_TAB_RESTORE_ENTRY_ID,
                         TabClosingSource.UNKNOWN,
-                        /* undoRunnable= */ null);
+                        /* undoCallback= */ null);
 
         assertThrows(
                 UnsupportedOperationException.class,

@@ -793,6 +793,6 @@ public class UndoGroupRestorerUnitTest {
                 /* isAllTabs= */ false,
                 /* entryId= */ 1,
                 /* closingSource= */ TabClosingSource.UNKNOWN,
-                /* undoRunnable= */ null);
+                /* undoCallback= */ null);
     }
 }
