@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
+
 #include "base/check_deref.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/callback.h"
@@ -13,17 +15,21 @@
 #include "base/test/gmock_move_support.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/types/pass_key.h"
 #include "build/build_config.h"
 #include "chrome/browser/autofill/autofill_uitest_util.h"
 #include "chrome/browser/devtools/protocol/devtools_protocol_test_support.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/autofill/content/browser/content_autofill_driver.h"
+#include "components/autofill/content/browser/test_autofill_client_injector.h"
 #include "components/autofill/content/browser/test_autofill_driver_injector.h"
 #include "components/autofill/content/browser/test_autofill_manager_injector.h"
+#include "components/autofill/content/browser/test_content_autofill_client.h"
 #include "components/autofill/content/common/mojom/autofill_driver.mojom.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager_test_api.h"
+#include "components/autofill/core/browser/foundations/mock_autofill_manager.h"
 #include "components/autofill/core/browser/foundations/mock_autofill_manager_observer.h"
 #include "components/autofill/core/browser/foundations/test_autofill_manager_waiter.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
@@ -329,6 +335,57 @@ INSTANTIATE_TEST_SUITE_P(All,
                          [](const testing::TestParamInfo<bool>& info) {
                            return info.param ? "PendingDeletion" : "Deleted";
                          });
+
+// Simulates AndroidAutofillManager by inheriting directly from AutofillManager
+// (rather than BrowserAutofillManager) and parsing forms so AutofillHandler
+// finds cached fields before dispatching.
+class PlatformAutofillManager : public testing::NiceMock<MockAutofillManager> {
+ public:
+  explicit PlatformAutofillManager(ContentAutofillDriver* driver)
+      : testing::NiceMock<MockAutofillManager>(driver) {
+    ON_CALL(*this, ShouldParseForms()).WillByDefault(testing::Return(true));
+  }
+
+  static PlatformAutofillManager& GetForRenderFrameHost(
+      content::RenderFrameHost* rfh) {
+    return static_cast<PlatformAutofillManager&>(
+        CHECK_DEREF(ContentAutofillDriver::GetForRenderFrameHost(rfh))
+            .GetAutofillManager());
+  }
+
+  [[nodiscard]] testing::AssertionResult WaitForFormsSeen(
+      size_t num_awaited_calls) {
+    return forms_seen_.Wait(num_awaited_calls);
+  }
+
+ private:
+  TestAutofillManagerWaiter forms_seen_{*this,
+                                        {AutofillManagerEvent::kFormsSeen}};
+};
+
+class PlatformAutofillTestClient : public TestContentAutofillClient {
+ public:
+  using TestContentAutofillClient::TestContentAutofillClient;
+
+  bool UsesPlatformAutofill() const override { return true; }
+
+  std::unique_ptr<AutofillManager> CreateManager(
+      base::PassKey<ContentAutofillDriver> pass_key,
+      ContentAutofillDriver& driver) override {
+    return std::make_unique<PlatformAutofillManager>(&driver);
+  }
+};
+
+class DevToolsAutofillPlatformAutofillTest : public DevToolsAutofillTestBase {
+ public:
+  PlatformAutofillManager& main_autofill_manager() {
+    return PlatformAutofillManager::GetForRenderFrameHost(main_frame());
+  }
+
+ private:
+  TestAutofillClientInjector<PlatformAutofillTestClient>
+      autofill_client_injector_;
+};
 
 IN_PROC_BROWSER_TEST_F(DevToolsAutofillTest, SetAddresses) {
   embedded_test_server()->ServeFilesFromSourceDirectory(
@@ -1228,6 +1285,77 @@ IN_PROC_BROWSER_TEST_F(
   }));
   ASSERT_TRUE(error());
   EXPECT_EQ(error()->FindStr("message"), "RenderFrameHost is being destroyed");
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsAutofillPlatformAutofillTest,
+                       TriggerFailsWhenUsingPlatformAutofill) {
+  embedded_test_server()->ServeFilesFromSourceDirectory(
+      "chrome/test/data/autofill");
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL url(
+      embedded_test_server()->GetURL("/autofill_creditcard_form.html"));
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+  ASSERT_TRUE(content::WaitForLoadStop(web_contents()));
+  Attach();
+
+  EXPECT_TRUE(main_autofill_manager().WaitForFormsSeen(1));
+
+  int backend_node_id = GetBackendNodeIdByIdAttribute("CREDIT_CARD_NUMBER");
+
+  {
+    base::DictValue params;
+    params.Set("fieldId", backend_node_id);
+    params.Set("card", GetTestCreditCard());
+    SendCommandSync("Autofill.trigger", std::move(params));
+    ASSERT_TRUE(error());
+    EXPECT_EQ(error()->FindStr("message"),
+              "Autofill is not supported when using platform autofill");
+  }
+
+  {
+    auto address_fields =
+        base::ListValue().Append(base::DictValue()
+                                     .Set("name", "ADDRESS_HOME_LINE1")
+                                     .Set("value", "123 Main Street"));
+    base::DictValue params;
+    params.Set("fieldId", backend_node_id);
+    params.Set("address",
+               base::DictValue().Set("fields", std::move(address_fields)));
+    SendCommandSync("Autofill.trigger", std::move(params));
+    ASSERT_TRUE(error());
+    EXPECT_EQ(error()->FindStr("message"),
+              "Autofill is not supported when using platform autofill");
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsAutofillPlatformAutofillTest, SetAddresses) {
+  embedded_test_server()->ServeFilesFromSourceDirectory(
+      "chrome/test/data/autofill");
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL url(
+      embedded_test_server()->GetURL("/autofill_creditcard_form.html"));
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+  ASSERT_TRUE(content::WaitForLoadStop(web_contents()));
+  Attach();
+
+  auto address_fields =
+      base::ListValue().Append(base::DictValue()
+                                   .Set("name", "ADDRESS_HOME_LINE1")
+                                   .Set("value", "Erika-mann"));
+  base::ListValue test_addresses;
+  test_addresses.Append(
+      base::DictValue().Set("fields", std::move(address_fields)));
+
+  base::DictValue params;
+  params.Set("addresses", std::move(test_addresses));
+  SendCommandSync("Autofill.setAddresses", std::move(params));
+  EXPECT_FALSE(error());
+
+  base::span<const AutofillProfile> res =
+      main_autofill_manager().client().GetTestAddresses();
+  ASSERT_EQ(res.size(), 1u);
+  EXPECT_EQ(res[0].GetAddress().GetRawInfo(FieldType::ADDRESS_HOME_LINE1),
+            u"Erika-mann");
 }
 
 }  // namespace
