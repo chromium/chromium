@@ -45,8 +45,11 @@
 #include "media/filters/opus_audio_decoder.h"
 
 #if BUILDFLAG(ENABLE_FFMPEG)
-#include "media/filters/ffmpeg_audio_decoder.h"
 #include "media/filters/ffmpeg_demuxer.h"
+#endif
+
+#if BUILDFLAG(ENABLE_FFMPEG_AUDIO_DECODERS)
+#include "media/filters/ffmpeg_audio_decoder.h"
 #endif
 
 #if BUILDFLAG(ENABLE_SYMPHONIA_DEMUXER)
@@ -264,7 +267,7 @@ std::vector<std::unique_ptr<AudioDecoder>> CreateAudioDecodersForTest(
       std::make_unique<SymphoniaAudioDecoder>(media_task_runner, media_log));
 #endif
 
-#if BUILDFLAG(ENABLE_FFMPEG)
+#if BUILDFLAG(ENABLE_FFMPEG_AUDIO_DECODERS)
   audio_decoders.push_back(
       std::make_unique<FFmpegAudioDecoder>(media_task_runner, media_log));
 #endif

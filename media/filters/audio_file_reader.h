@@ -10,10 +10,10 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "media/base/audio_decoder.h"
 #include "media/base/media_export.h"
 #include "media/base/media_util.h"
 #include "media/ffmpeg/ffmpeg_deleters.h"
-#include "media/filters/ffmpeg_audio_decoder.h"
 #include "media/filters/ffmpeg_glue.h"
 
 struct AVCodecContext;

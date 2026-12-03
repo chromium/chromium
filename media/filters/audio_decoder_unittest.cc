@@ -42,13 +42,16 @@
 #include "media/ffmpeg/ffmpeg_common.h"
 #include "media/ffmpeg/scoped_av_packet.h"
 #include "media/filters/audio_file_reader.h"
-#include "media/filters/ffmpeg_audio_decoder.h"
 #include "media/filters/in_memory_url_protocol.h"
 #include "media/filters/opus_audio_decoder.h"
 #include "media/formats/common/opus_constants.h"
 #include "media/media_buildflags.h"
 #include "media/mojo/services/gpu_mojo_media_client_test_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(ENABLE_FFMPEG_AUDIO_DECODERS)
+#include "media/filters/ffmpeg_audio_decoder.h"
+#endif
 
 #if BUILDFLAG(ENABLE_SYMPHONIA)
 #include "media/filters/symphonia_audio_decoder.h"
@@ -159,10 +162,12 @@ class AudioDecoderTest
         params_(std::get<1>(GetParam())) {
     AddSupplementalCodecsForTesting();
     switch (decoder_type_) {
+#if BUILDFLAG(ENABLE_FFMPEG_AUDIO_DECODERS)
       case AudioDecoderType::kFFmpeg:
         decoder_ = std::make_unique<FFmpegAudioDecoder>(
             task_environment_.GetMainThreadTaskRunner(), &media_log_);
         break;
+#endif
       case AudioDecoderType::kOpus:
         decoder_ = std::make_unique<OpusAudioDecoder>(
             task_environment_.GetMainThreadTaskRunner());
@@ -1512,10 +1517,12 @@ INSTANTIATE_TEST_SUITE_P(
 #endif
 );
 
+#if BUILDFLAG(ENABLE_FFMPEG_AUDIO_DECODERS)
 INSTANTIATE_TEST_SUITE_P(FFmpeg,
                          AudioDecoderTest,
                          Combine(Values(AudioDecoderType::kFFmpeg),
                                  ValuesIn(kCommonTestParams)));
+#endif
 
 INSTANTIATE_TEST_SUITE_P(Opus,
                          AudioDecoderTest,

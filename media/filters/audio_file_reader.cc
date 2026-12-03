@@ -27,9 +27,13 @@
 #include "media/base/media_switches.h"
 #include "media/ffmpeg/ffmpeg_common.h"
 #include "media/ffmpeg/scoped_av_packet.h"
-#include "media/filters/ffmpeg_audio_decoder.h"
 #include "media/filters/opus_audio_decoder.h"
 #include "media/formats/mpeg/mpeg1_audio_stream_parser.h"
+#include "media/media_buildflags.h"
+
+#if BUILDFLAG(ENABLE_FFMPEG_AUDIO_DECODERS)
+#include "media/filters/ffmpeg_audio_decoder.h"
+#endif
 
 #if BUILDFLAG(ENABLE_SYMPHONIA)
 #include "media/filters/symphonia_audio_decoder.h"
@@ -89,10 +93,17 @@ bool AudioFileReader::OpenDecoder() {
         nullptr, OpusAudioDecoder::ExecutionMode::kSynchronous);
   }
 
-  // By default, use the FFmpegAudioDecoder.
+  // FFmpegAudioDecoder handles the remaining codecs (AAC).
+#if BUILDFLAG(ENABLE_FFMPEG_AUDIO_DECODERS)
   if (!decoder_) {
     decoder_ = std::make_unique<FFmpegAudioDecoder>(
         nullptr, &media_log_, FFmpegAudioDecoder::ExecutionMode::kSynchronous);
+  }
+#endif
+
+  if (!decoder_) {
+    DLOG(WARNING) << "No audio decoder for codec " << config.codec();
+    return false;
   }
 
   // When demuxing opus from an Ogg container, ffmpeg somehow ends up generating

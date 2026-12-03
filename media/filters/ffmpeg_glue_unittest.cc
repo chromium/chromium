@@ -19,6 +19,7 @@
 #include "media/ffmpeg/ffmpeg_common.h"
 #include "media/ffmpeg/ffmpeg_deleters.h"
 #include "media/filters/in_memory_url_protocol.h"
+#include "media/media_buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 using ::testing::_;
@@ -265,7 +266,7 @@ TEST_F(FFmpegGlueDestructionTest, WithOpenWithStreams) {
   ASSERT_TRUE(glue_->OpenContext());
 }
 
-#if BUILDFLAG(USE_PROPRIETARY_CODECS)
+#if BUILDFLAG(ENABLE_FFMPEG_AUDIO_DECODERS)
 // Ensure destruction release the appropriate resources when OpenContext() is
 // called and streams have been opened. This now requires user of FFmpegGlue to
 // ensure any allocated AVCodecContext is closed prior to ~FFmpegGlue().
@@ -289,7 +290,7 @@ TEST_F(FFmpegGlueDestructionTest, WithOpenWithOpenStreams) {
   ASSERT_EQ(0, avcodec_open2(context.get(),
                              avcodec_find_decoder(context->codec_id), nullptr));
 }
-#endif  // BUILDFLAG(USE_PROPRIETARY_CODECS)
+#endif  // BUILDFLAG(ENABLE_FFMPEG_AUDIO_DECODERS)
 
 TEST_F(FFmpegGlueContainerTest, OGG) {
   InitializeAndOpen("sfx.ogg");

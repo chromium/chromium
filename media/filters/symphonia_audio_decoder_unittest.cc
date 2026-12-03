@@ -32,11 +32,14 @@
 #include "media/ffmpeg/ffmpeg_common.h"
 #include "media/ffmpeg/scoped_av_packet.h"
 #include "media/filters/audio_file_reader.h"
-#include "media/filters/ffmpeg_audio_decoder.h"
 #include "media/filters/in_memory_url_protocol.h"
 #include "media/media_buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(ENABLE_FFMPEG_AUDIO_DECODERS)
+#include "media/filters/ffmpeg_audio_decoder.h"
+#endif
 
 namespace media {
 
@@ -664,7 +667,7 @@ TEST(SymphoniaAudioDecoderTest, IsValidDecodedParametersValidation) {
       kChannels, kSampleRate, kNumFrames, kUnknownSampleFormat));
 }
 
-#if BUILDFLAG(ENABLE_FFMPEG)
+#if BUILDFLAG(ENABLE_FFMPEG_AUDIO_DECODERS)
 TEST(SymphoniaAudioDecoderTest, FFmpegAudioDecoderRejectsSymphoniaCodecs) {
   base::test::TaskEnvironment task_environment;
   NullMediaLog media_log;
@@ -696,6 +699,6 @@ TEST(SymphoniaAudioDecoderTest, FFmpegAudioDecoderRejectsSymphoniaCodecs) {
   EXPECT_EQ(opus_init_future.Get().code(),
             DecoderStatus::Codes::kUnsupportedCodec);
 }
-#endif  // BUILDFLAG(ENABLE_FFMPEG)
+#endif  // BUILDFLAG(ENABLE_FFMPEG_AUDIO_DECODERS)
 
 }  // namespace media

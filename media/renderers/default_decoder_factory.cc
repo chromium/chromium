@@ -32,7 +32,7 @@
 
 #include "media/filters/opus_audio_decoder.h"
 
-#if BUILDFLAG(ENABLE_FFMPEG)
+#if BUILDFLAG(ENABLE_FFMPEG_AUDIO_DECODERS)
 #include "media/filters/ffmpeg_audio_decoder.h"
 #endif
 
@@ -100,7 +100,7 @@ void DefaultDecoderFactory::CreateAudioDecoders(
 
   audio_decoders->push_back(std::make_unique<OpusAudioDecoder>(task_runner));
 
-#if BUILDFLAG(ENABLE_FFMPEG)
+#if BUILDFLAG(ENABLE_FFMPEG_AUDIO_DECODERS)
   audio_decoders->push_back(
       std::make_unique<FFmpegAudioDecoder>(task_runner, media_log));
 #endif

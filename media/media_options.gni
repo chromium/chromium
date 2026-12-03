@@ -262,6 +262,11 @@ declare_args() {
       media_use_ffmpeg && (!is_android || current_cpu != "arm")
 }
 
+# FFmpeg only decodes AAC audio, so FFmpegAudioDecoder is only built with
+# proprietary codecs. SymphoniaAudioDecoder and OpusAudioDecoder handle the
+# other audio codecs.
+enable_ffmpeg_audio_decoders = media_use_ffmpeg && proprietary_codecs
+
 declare_args() {
   # Enables the use of library CDMs that implements the interface defined at
   # media/cdm/api/content_decryption_module.h. If true, the actually library CDM

@@ -50,6 +50,9 @@
 #include "media/base/channel_layout.h"
 #include "media/base/decoder_status.h"
 #include "media/base/mock_media_log.h"
+#endif
+
+#if HAS_AAC_ENCODER && BUILDFLAG(ENABLE_FFMPEG_AUDIO_DECODERS)
 #include "media/filters/ffmpeg_audio_decoder.h"
 #endif
 
@@ -1058,8 +1061,7 @@ INSTANTIATE_TEST_SUITE_P(Opus,
 //
 // Feel free to break these conditions up in the future if there are tests where
 // only `HAS_AAC_ENCODER` is required.
-#if HAS_AAC_ENCODER && BUILDFLAG(ENABLE_FFMPEG) && \
-    BUILDFLAG(USE_PROPRIETARY_CODECS)
+#if HAS_AAC_ENCODER && BUILDFLAG(ENABLE_FFMPEG_AUDIO_DECODERS)
 
 class AACAudioEncoderTest : public AudioEncodersTest {
  public:
@@ -1227,7 +1229,6 @@ INSTANTIATE_TEST_SUITE_P(AAC,
                          AACAudioEncoderTest,
                          testing::ValuesIn(kTestAudioParamsAAC));
 
-#endif  // HAS_AAC_ENCODER && BUILDFLAG(ENABLE_FFMPEG) &&
-        // BUILDFLAG(USE_PROPRIETARY_CODECS)
+#endif  // HAS_AAC_ENCODER && BUILDFLAG(ENABLE_FFMPEG_AUDIO_DECODERS)
 
 }  // namespace media
