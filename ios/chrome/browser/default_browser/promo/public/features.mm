@@ -7,9 +7,6 @@
 #import "base/check.h"
 #import "base/metrics/field_trial_params.h"
 
-BASE_FEATURE(kDefaultBrowserPromoIpadInstructions,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 BASE_FEATURE(kDefaultBrowserNonModalPromoStrings,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
@@ -21,10 +18,6 @@ BASE_FEATURE_PARAM(
     &kDefaultBrowserNonModalPromoStrings,
     kDefaultBrowserNonModalPromoStringsParam,
     static_cast<int>(DefaultBrowserNonModalPromoStringsArm::kSkipCopyPaste));
-
-bool IsDefaultBrowserPromoIpadInstructions() {
-  return base::FeatureList::IsEnabled(kDefaultBrowserPromoIpadInstructions);
-}
 
 bool IsDefaultBrowserNonModalPromoStringsEnabled() {
   return base::FeatureList::IsEnabled(kDefaultBrowserNonModalPromoStrings);

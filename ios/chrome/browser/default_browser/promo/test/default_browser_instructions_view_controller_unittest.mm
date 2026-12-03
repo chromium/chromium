@@ -4,7 +4,6 @@
 
 #import "ios/chrome/browser/default_browser/promo/ui/default_browser_instructions_view_controller.h"
 
-#import "ios/chrome/browser/default_browser/promo/public/features.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/common/ui/button_stack/button_stack_constants.h"
 #import "ios/chrome/common/ui/instruction_view/instruction_view.h"
@@ -166,8 +165,7 @@ TEST_F(DefaultBrowserInstructionsViewControllerTest, AnimationViewTest) {
   UIView* animationView = GetAnimationSubview(view);
   UIView* darkAnimationView = GetDarkAnimationSubview(view);
 
-  BOOL isiPad = IsDefaultBrowserPromoIpadInstructions() &&
-                ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET;
+  BOOL isiPad = ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET;
 
   // The iPad video uses one dynamic lottie animation for dark mode.
   EXPECT_NE(animationView, nil);

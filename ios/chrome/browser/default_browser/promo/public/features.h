@@ -7,9 +7,6 @@
 
 #import "base/feature_list.h"
 
-// Feature flag to enable default browser iPad specific instructions.
-BASE_DECLARE_FEATURE(kDefaultBrowserPromoIpadInstructions);
-
 // Feature flag to enable the Default Browser Non-Modal Promo Strings
 // experiment.
 BASE_DECLARE_FEATURE(kDefaultBrowserNonModalPromoStrings);
@@ -24,9 +21,6 @@ enum class DefaultBrowserNonModalPromoStringsArm {
   kSkipCopyPaste = 1,
   kFewerSteps = 2,
 };
-
-// Returns true if the default browser iPad specific instructions are enabled.
-bool IsDefaultBrowserPromoIpadInstructions();
 
 // Returns true if the Default Browser Non-Modal Promo Strings experiment is
 // enabled.

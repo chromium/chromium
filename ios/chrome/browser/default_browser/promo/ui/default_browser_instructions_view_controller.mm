@@ -5,7 +5,6 @@
 #import "ios/chrome/browser/default_browser/promo/ui/default_browser_instructions_view_controller.h"
 
 #import "base/i18n/rtl.h"
-#import "ios/chrome/browser/default_browser/promo/public/features.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/animated_promo/animated_promo_configuration.h"
 #import "ios/chrome/browser/shared/ui/animated_promo/animated_promo_utils.h"
@@ -50,8 +49,7 @@ NSString* const kSettingsKeypath = @"IDS_IOS_SETTINGS";
 
 // Returns the animation name.
 NSString* AnimationAssetName(BOOL useDefaultAppsDestination) {
-  if (IsDefaultBrowserPromoIpadInstructions() &&
-      ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET) {
+  if (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET) {
     return base::i18n::IsRTL() ? kDefaultBrowserAnimationRtlIpad
                                : kDefaultBrowserAnimationIpad;
   }
@@ -65,14 +63,9 @@ NSString* AnimationAssetName(BOOL useDefaultAppsDestination) {
                              : kDefaultBrowserAnimation;
 }
 
-// Returns the animation name in dark mode.
+// Returns the animation name in dark mode. Not called on tablets, where the
+// animation uses dynamic colors instead of a dark mode asset.
 NSString* AnimationAssetNameDarkmode(BOOL useDefaultAppsDestination) {
-  if (IsDefaultBrowserPromoIpadInstructions() &&
-      ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET) {
-    // No separate dark mode asset for iPad when using dynamic colors.
-    return nil;
-  }
-
   if (useDefaultAppsDestination) {
     return base::i18n::IsRTL() ? kDefaultBrowserDefaultAppsAnimationRtlDarkmode
                                : kDefaultBrowserDefaultAppsAnimationDarkmode;
@@ -84,8 +77,7 @@ NSString* AnimationAssetNameDarkmode(BOOL useDefaultAppsDestination) {
 
 // Returns whether the animation supports dynamic colors.
 BOOL AreColorsDynamic() {
-  return IsDefaultBrowserPromoIpadInstructions() &&
-         ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET;
+  return ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET;
 }
 
 // Returns the color provider for the animation.
