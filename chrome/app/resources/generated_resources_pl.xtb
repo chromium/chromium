@@ -1674,7 +1674,6 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" /> – więcej opcji</translation>
 <translation id="285033512555869047">Zamknięta</translation>
 <translation id="2851291081585704741">Jesteś offline</translation>
-<translation id="2851527955600412545">Twoja organizacja zaktualizowała zasady dotyczące Gemini Enterprise w Chrome. Historia czatów może nie zostać przeniesiona.</translation>
 <translation id="285237063405807022">(wczytuję)</translation>
 <translation id="2853121255651601031">Hasło zostało zapisane</translation>
 <translation id="2855243985454069333">Usuwa historię ze wszystkich zsynchronizowanych urządzeń</translation>
@@ -3863,6 +3862,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="5206980963892466043">Obowiązują nasze <ph name="BEGIN_LINK_TERMS" />Warunki<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Warunki korzystania z usług lokalizacyjnych dla Korei<ph name="END_LINK_LOCATION_TERMS" /> oraz <ph name="BEGIN_LINK_PRIVACY" />Informacje na temat ochrony prywatności<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">Nie znaleziono urządzeń</translation>
 <translation id="5209513429611499188">Urządzenia HID z wykorzystaniem ze strony o wykorzystaniu <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Zamknij kartę</translation>
 <translation id="5211174138048232917">Eksportuj pliki historii</translation>
 <translation id="5213114823401215820">Otwórz ponownie zamkniętą grupę</translation>
 <translation id="5214639857958972833">Utworzono zakładkę „<ph name="BOOKMARK_TITLE" />”.</translation>
@@ -5733,7 +5733,6 @@ Masz jeszcze # przejętego hasła. Menedżer haseł Google zaleca, aby jak najs
 <translation id="7293774463163321848">Historię wyszukiwania, historię Gemini i hasła można usunąć w ustawieniach zarządzania nimi</translation>
 <translation id="7296503797589217366">Wybierz folder <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Zapisuj informacje ze stron, które przeglądasz, w Portfelu Google</translation>
-<translation id="7297535265731442945">Usługa Gemini Enterprise została zaktualizowana</translation>
 <translation id="7297726121602187087">Ciemnozielony</translation>
 <translation id="7298195798382681320">Zalecana</translation>
 <translation id="7299515639584427954">Zmienić domyślną aplikację do obsługiwanych linków?</translation>

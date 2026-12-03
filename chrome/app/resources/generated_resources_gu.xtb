@@ -1680,7 +1680,6 @@
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" /> માટે વધુ વિકલ્પો</translation>
 <translation id="285033512555869047">બંધ</translation>
 <translation id="2851291081585704741">તમે ઑફલાઇન છો</translation>
-<translation id="2851527955600412545">તમારી સંસ્થાએ Chromeમાં Gemini Enterprise માટે તેની પૉલિસીઓ અપડેટ કરી છે. તમારો ચૅટ ઇતિહાસ કદાચ આગળ લઈ જવામાં ન આવે.</translation>
 <translation id="285237063405807022">(લોડ કરી રહ્યાં છીએ)</translation>
 <translation id="2853121255651601031">પાસવર્ડ સાચવ્યો</translation>
 <translation id="2855243985454069333">સિંક કરેલા બધા ડિવાઇસમાંથી ઇતિહાસ ડિલીટ કરે છે</translation>
@@ -3876,6 +3875,7 @@
 <translation id="5206980963892466043">અમારી <ph name="BEGIN_LINK_TERMS" />શરતો<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />કોરિયન લોકેશન સેવાની શરતો<ph name="END_LINK_LOCATION_TERMS" /> અને <ph name="BEGIN_LINK_PRIVACY" />પ્રાઇવસી નોટિસ<ph name="END_LINK_PRIVACY" /> લાગુ થાય છે.</translation>
 <translation id="5209320130288484488">કોઈ ઉપકરણો મળ્યાં નથી</translation>
 <translation id="5209513429611499188">વપરાશના પેજ <ph name="USAGE_PAGE" /> પરથી વપરાશ ધરાવતા HID ડિવાઇસ</translation>
+<translation id="5210365745912300556">ટૅબ બંધ કરો</translation>
 <translation id="5211174138048232917">ઇતિહાસની ફાઇલોની નિકાસ કરો</translation>
 <translation id="5213114823401215820">બંધ કરેલું ગ્રૂપ ફરીથી ખોલો</translation>
 <translation id="5214639857958972833">'<ph name="BOOKMARK_TITLE" />' બુકમાર્ક બનાવ્યું.</translation>
@@ -5748,7 +5748,6 @@
 <translation id="7293774463163321848">શોધ ઇતિહાસ, Geminiના ઇતિહાસ અને પાસવર્ડને તેના મેનેજમેન્ટ સેટિંગમાં જઈને ડિલીટ કરી શકાય છે</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> ફોલ્ડર પસંદ કરો</translation>
 <translation id="7297228218361240128">તમે જુઓ છો તે પેજ પરથી Google Walletમાં માહિતી સાચવો</translation>
-<translation id="7297535265731442945">Gemini Enterprise અપડેટ કરવામાં આવ્યું હતું</translation>
 <translation id="7297726121602187087">ઘેરો લીલો</translation>
 <translation id="7298195798382681320">ભલામણ કરેલ</translation>
 <translation id="7299515639584427954">સપોર્ટેડ લિંક માટે શું ડિફૉલ્ટ ઍપ બદલીએ?</translation>

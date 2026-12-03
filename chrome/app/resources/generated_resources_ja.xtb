@@ -1678,7 +1678,6 @@
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" /> に関するその他のオプション</translation>
 <translation id="285033512555869047">閉じています</translation>
 <translation id="2851291081585704741">オフラインです</translation>
-<translation id="2851527955600412545">組織によって Gemini Enterprise in Chrome のポリシーが更新されました。チャットの履歴は引き継がれない可能性があります。</translation>
 <translation id="285237063405807022">（読み込んでいます）</translation>
 <translation id="2853121255651601031">パスワードが保存されました</translation>
 <translation id="2855243985454069333">同期しているすべてのデバイスから履歴を削除します</translation>
@@ -3870,6 +3869,7 @@
 <translation id="5206980963892466043"><ph name="BEGIN_LINK_TERMS" />利用規約<ph name="END_LINK_TERMS" />、<ph name="BEGIN_LINK_LOCATION_TERMS" />韓国の位置情報に関する利用規約<ph name="END_LINK_LOCATION_TERMS" />、および<ph name="BEGIN_LINK_PRIVACY" />プライバシーに関するお知らせ<ph name="END_LINK_PRIVACY" />が適用されます。</translation>
 <translation id="5209320130288484488">デバイスが見つかりませんでした</translation>
 <translation id="5209513429611499188">使用状況ページ <ph name="USAGE_PAGE" /> で使用状況が収集されている HID デバイス</translation>
+<translation id="5210365745912300556">タブを閉じる</translation>
 <translation id="5211174138048232917">履歴ファイルをエクスポート</translation>
 <translation id="5213114823401215820">閉じたグループを開く</translation>
 <translation id="5214639857958972833">ブックマーク「<ph name="BOOKMARK_TITLE" />」が作成されました。</translation>
@@ -5738,7 +5738,6 @@
 <translation id="7293774463163321848">検索履歴、Gemini の履歴、パスワードは管理設定で削除できます</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> フォルダを選択</translation>
 <translation id="7297228218361240128">表示したページ上の情報を Google ウォレットに保存</translation>
-<translation id="7297535265731442945">Gemini Enterprise が更新されました</translation>
 <translation id="7297726121602187087">暗い緑</translation>
 <translation id="7298195798382681320">推奨</translation>
 <translation id="7299515639584427954">対応リンクを開くデフォルトのアプリを変更しますか？</translation>

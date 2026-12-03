@@ -480,7 +480,6 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="1517467582299994451">Kodla yayımlamaq üçün Chrome brauzer sinxronizasiya ayarlarını aktiv edin</translation>
 <translation id="1521442365706402292">Sertifikatları idarə edin</translation>
 <translation id="1524903662136734524">Diskdən əlavə edin</translation>
-<translation id="1525266364271290250">Təşkilatınız siyasətləri yeniləyib və Chrome-da Gemini Enterprise-dan istifadə etməyə davam etmək üçün brauzerinizi yenidən başlatmağınızı tələb edir</translation>
 <translation id="1526274304859009691"><ph name="DEVICE" /> cihazından artırmaları və daha çoxunu əldə etmək üçün daxil olun</translation>
 <translation id="1526560967942511387">Başlıqsız Sənəd</translation>
 <translation id="1529769834253316556">Sıra hündürlüyü</translation>
@@ -1690,7 +1689,6 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" /> üçün əlavə seçimlər</translation>
 <translation id="285033512555869047">Bağlıdır</translation>
 <translation id="2851291081585704741">Oflaynsınız</translation>
-<translation id="2851527955600412545">Təşkilatınız Chrome-da Gemini Enterprise üçün siyasətlərini yenilədi. Çat tarixçəniz köçürülməyə bilər.</translation>
 <translation id="285237063405807022">(yüklənir)</translation>
 <translation id="2853121255651601031">Parol Yadda Saxlandı</translation>
 <translation id="2855243985454069333">Bütün sinxronlaşdırılmış cihazlardan tarixçəni silir</translation>
@@ -3896,6 +3894,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="5206980963892466043"><ph name="BEGIN_LINK_TERMS" />Şərtlər<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Koreya Məkan Şərtləri<ph name="END_LINK_LOCATION_TERMS" /> və <ph name="BEGIN_LINK_PRIVACY" />Məxfilik Bildirişi<ph name="END_LINK_PRIVACY" /> tətbiq olunur.</translation>
 <translation id="5209320130288484488">Heç bir cihaz tapılmadı</translation>
 <translation id="5209513429611499188"><ph name="USAGE_PAGE" /> istifadə səhifəsindən icazələri olan HID cihazları</translation>
+<translation id="5210365745912300556">Paneli qapadın</translation>
 <translation id="5211174138048232917">Tarixçə fayllarını eksport edin</translation>
 <translation id="5213114823401215820">Qapalı qrupu yenidən açın</translation>
 <translation id="5214639857958972833">"<ph name="BOOKMARK_TITLE" />" əlfəcini yaradıldı.</translation>
@@ -5774,7 +5773,6 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="7293774463163321848">Axtarış tarixçəsi, Gemini tarixçəsi və parollar onların idarəetmə ayarlarında silinə bilər</translation>
 <translation id="7296503797589217366">Qovluq seçin: <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Baxdığınız səhifələrdəki məlumatları Google Pulqabıda yadda saxlayın</translation>
-<translation id="7297535265731442945">Gemini Enterprise güncəlləndi</translation>
 <translation id="7297726121602187087">Tünd-yaşıl</translation>
 <translation id="7298195798382681320">Tövsiyə olunur</translation>
 <translation id="7299515639584427954">Dəstəklənən keçidlər üçün defolt tətbiq dəyişdirilsin?</translation>

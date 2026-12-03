@@ -1691,7 +1691,6 @@
 <translation id="2849926636739429924">ຕົວເລືອກເພີ່ມເຕີມສຳລັບ <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">ປິດແລ້ວ</translation>
 <translation id="2851291081585704741">ທ່ານອອບລາຍຢູ່</translation>
-<translation id="2851527955600412545">ອົງກອນຂອງທ່ານໄດ້ອັບເດດນະໂຍບາຍສຳລັບ Gemini Enterprise ໃນ Chrome. ປະຫວັດການສົນທະນາອາດບໍ່ໂອນຍ້າຍໄປນຳ.</translation>
 <translation id="285237063405807022">(ກຳລັງໂຫຼດ)</translation>
 <translation id="2853121255651601031">ບັນທຶກລະຫັດຜ່ານໄວ້ແລ້ວ</translation>
 <translation id="2855243985454069333">ລຶບປະຫວັດອອກຈາກອຸປະກອນທຸກເຄື່ອງທີ່ຊິ້ງໄວ້</translation>
@@ -3887,6 +3886,7 @@
 <translation id="5206980963892466043"><ph name="BEGIN_LINK_TERMS" />ຂໍ້ກຳນົດ<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />ຂໍ້ກຳນົດສະຖານທີ່ເກົາຫຼີ<ph name="END_LINK_LOCATION_TERMS" /> ແລະ <ph name="BEGIN_LINK_PRIVACY" />ປະກາດຄວາມເປັນສ່ວນຕົວ<ph name="END_LINK_PRIVACY" /> ຂອງພວກເຮົາແມ່ນມີຜົນນຳໃຊ້.</translation>
 <translation id="5209320130288484488">ບໍ່ພົບອຸ​ປະ​ກອນ​</translation>
 <translation id="5209513429611499188">ອຸປະກອນ HID ທີ່ມີການນຳໃຊ້ຈາກໜ້າການນຳໃຊ້ <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">ປິດແຖບ</translation>
 <translation id="5211174138048232917">ສົ່ງອອກໄຟລ໌ປະຫວັດ</translation>
 <translation id="5213114823401215820">ເປີດກຸ່ມທີ່ປິດໄປແລ້ວຄືນໃໝ່</translation>
 <translation id="5214639857958972833">ສ້າງບຸກມາກ '<ph name="BOOKMARK_TITLE" />' ແລ້ວ.</translation>
@@ -5755,7 +5755,6 @@
 <translation id="7293774463163321848">ທ່ານສາມາດລຶບປະຫວັດການຊອກຫາ, ປະຫວັດ Gemini ແລະ ລະຫັດຜ່ານໄດ້ໃນການຕັ້ງຄ່າການຈັດການ</translation>
 <translation id="7296503797589217366">ເລືອກໂຟນເດີ <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">ບັນທຶກຂໍ້ມູນໃສ່ Google Wallet ຈາກໜ້າທີ່ທ່ານເບິ່ງ</translation>
-<translation id="7297535265731442945">Gemini Enterprise ໄດ້ຮັບການອັບເດດແລ້ວ</translation>
 <translation id="7297726121602187087">ສີຂຽວເຂັ້ມ</translation>
 <translation id="7298195798382681320">ແນະ​ນໍາ​ໃຫ້</translation>
 <translation id="7299515639584427954">ປ່ຽນແອັບເລີ່ມຕົ້ນສຳລັບລິ້ງທີ່ຮອງຮັບບໍ?</translation>

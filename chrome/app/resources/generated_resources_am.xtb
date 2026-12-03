@@ -1687,7 +1687,6 @@
 <translation id="2849926636739429924">ለ<ph name="TAB_GROUP_NAME" /> ተጨማሪ አማራጮች</translation>
 <translation id="285033512555869047">ዝግ ነው</translation>
 <translation id="2851291081585704741">ከመስመር ውጭ ነዎት</translation>
-<translation id="2851527955600412545">ድርጅትዎ ለGemini Enterprise በChrome ውስጥ መመሪያዎቹን አዘምኗል። የውይይት ታሪክዎ ላይሸጋገር ይችላል።</translation>
 <translation id="285237063405807022">(በመጫን ላይ)</translation>
 <translation id="2853121255651601031">የይለፍ ቃሉ ተቀምጧል</translation>
 <translation id="2855243985454069333">ታሪክን ከሁሉም ከተመሳሰሉ መሣሪያዎች ይሰርዛል</translation>
@@ -3881,6 +3880,7 @@
 <translation id="5206980963892466043">የእኛ <ph name="BEGIN_LINK_TERMS" />ደንቦች<ph name="END_LINK_TERMS" />፣ <ph name="BEGIN_LINK_LOCATION_TERMS" />የኮሪያ አካባቢ ደንቦች<ph name="END_LINK_LOCATION_TERMS" /> እና <ph name="BEGIN_LINK_PRIVACY" />የግላዊነት ማስታወቂያ<ph name="END_LINK_PRIVACY" /> ይተገበራሉ።</translation>
 <translation id="5209320130288484488">ምንም መሣሪያዎች አልተገኙም</translation>
 <translation id="5209513429611499188">የአጠቃቀም ገፅ <ph name="USAGE_PAGE" /> አጠቃቀሞች ያላቸው የኤችአይዲ መሣሪያዎች</translation>
+<translation id="5210365745912300556">ትር ዝጋ</translation>
 <translation id="5211174138048232917">የታሪክ ፋይሎችን ወደ ውጭ ላክ</translation>
 <translation id="5213114823401215820">የተዘጋ ቡድንን እንደገና ይክፈቱ</translation>
 <translation id="5214639857958972833">«<ph name="BOOKMARK_TITLE" />» ዕልባት ተፈጥሯል።</translation>
@@ -5752,7 +5752,6 @@
 <translation id="7293774463163321848">የፍለጋ ታሪክ፣ የGemini ታሪክ እና የይለፍ ቃላት በአስተዳደር ቅንብሮቻቸው ውስጥ መሰረዝ ይችላሉ</translation>
 <translation id="7296503797589217366">አቃፊ <ph name="FOLDER_TITLE" /> የሚለውን ምረጥ</translation>
 <translation id="7297228218361240128">ከሚመለከቷቸው ገጾች መረጃን ወደ Google Wallet ያስቀምጡ</translation>
-<translation id="7297535265731442945">Gemini Enterprise ተዘምኗል</translation>
 <translation id="7297726121602187087">ጠቆር ያለ አረንጓዴ</translation>
 <translation id="7298195798382681320">የተመከሩ</translation>
 <translation id="7299515639584427954">የሚደገፉ አገናኞች ነባሪ መተግበሪያ ይቀየር?</translation>

@@ -1692,7 +1692,6 @@
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" />ৰ বাবে অধিক বিকল্প</translation>
 <translation id="285033512555869047">বন্ধ আছে</translation>
 <translation id="2851291081585704741">আপুনি অফলাইন হৈ আছে</translation>
-<translation id="2851527955600412545">আপোনাৰ প্ৰতিষ্ঠানে Chromeত Gemini Enterpriseৰ বাবে ইয়াৰ নীতিসমূহ আপডে’ট কৰিছে। আপোনাৰ চাটৰ ইতিহাস স্থানান্তৰ নহ’বও পাৰে।</translation>
 <translation id="285237063405807022">(ল’ড কৰি থকা হৈছে)</translation>
 <translation id="2853121255651601031">পাছৱৰ্ড ছেভ কৰা হ’ল</translation>
 <translation id="2855243985454069333">আটাইবোৰ ছিংক কৰা ডিভাইচৰ পৰা ইতিহাস মচে</translation>
@@ -3887,6 +3886,7 @@
 <translation id="5206980963892466043">আমাৰ <ph name="BEGIN_LINK_TERMS" />চৰ্তাৱলী<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />কোৰিয়ান অৱস্থানৰ চৰ্তাৱলী<ph name="END_LINK_LOCATION_TERMS" /> আৰু <ph name="BEGIN_LINK_PRIVACY" />গোপনীয়তাৰ জাননী<ph name="END_LINK_PRIVACY" /> প্ৰযোজ্য।</translation>
 <translation id="5209320130288484488">কোনো ডিভাইচ বিচাৰি পোৱা নগ’ল</translation>
 <translation id="5209513429611499188">ব্যৱহাৰ সংক্ৰান্তীয় পৃষ্ঠা <ph name="USAGE_PAGE" />ৰ পৰা HID ডিভাইচ</translation>
+<translation id="5210365745912300556">টেব বন্ধ কৰক</translation>
 <translation id="5211174138048232917">ইতিহাসৰ ফাইল ৰপ্তানি কৰক</translation>
 <translation id="5213114823401215820">বন্ধ কৰা গোট পুনৰ খোলক</translation>
 <translation id="5214639857958972833">'<ph name="BOOKMARK_TITLE" />'ৰ বুকমাৰ্ক সৃষ্টি কৰা হ’ল।</translation>
@@ -5757,7 +5757,6 @@
 <translation id="7293774463163321848">সন্ধানৰ ইতিহাস, Geminiৰ ইতিহাস আৰু পাছৱৰ্ড তেওঁৰ পৰিচালনাৰ ছেটিঙত মচিব পাৰি</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> ফ’ল্ডাৰ বাছনি কৰক</translation>
 <translation id="7297228218361240128">আপুনি চোৱা পৃষ্ঠাসমূহৰ পৰা Google Walletত তথ্য ছেভ কৰক</translation>
-<translation id="7297535265731442945">Gemini Enterprise আপডে’ট কৰা হৈছে</translation>
 <translation id="7297726121602187087">গাঢ় সেউজীয়া</translation>
 <translation id="7298195798382681320">চুপাৰিছ কৰা</translation>
 <translation id="7299515639584427954">সমৰ্থিত লিংকসমূহৰ বাবে ডিফ’ল্ট এপ্‌টো সলনি কৰিবনে?</translation>

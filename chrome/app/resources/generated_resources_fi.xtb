@@ -1691,7 +1691,6 @@
 <translation id="2849926636739429924">Lisää vaihtoehtoja: <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">Suljettu</translation>
 <translation id="2851291081585704741">Olet offline-tilassa</translation>
-<translation id="2851527955600412545">Organisaatio on päivittänyt käytännöt Gemini Enterpriselle Chromessa. Keskusteluhistoria ei ehkä siirry.</translation>
 <translation id="285237063405807022">(ladataan)</translation>
 <translation id="2853121255651601031">Salasana tallennettu</translation>
 <translation id="2855243985454069333">Poistaa kaikkien synkronoitujen laitteiden historian</translation>
@@ -3884,6 +3883,7 @@
 <translation id="5206980963892466043"><ph name="BEGIN_LINK_TERMS" />Ehtojamme<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Koreaa koskevia sijaintiehtoja<ph name="END_LINK_LOCATION_TERMS" /> ja <ph name="BEGIN_LINK_PRIVACY" />tietosuojailmoitustamme<ph name="END_LINK_PRIVACY" /> sovelletaan.</translation>
 <translation id="5209320130288484488">Laitteita ei löytynyt</translation>
 <translation id="5209513429611499188">HID-laitteet, joilla on käyttöä sivulta <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Sulje välilehti</translation>
 <translation id="5211174138048232917">Vie historiatiedostot</translation>
 <translation id="5213114823401215820">Avaa suljettu ryhmä uudelleen</translation>
 <translation id="5214639857958972833">Kirjanmerkki "<ph name="BOOKMARK_TITLE" />" luotiin.</translation>
@@ -5753,7 +5753,6 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7293774463163321848">Hakuhistoria, Gemini-historia ja salasanat voi poistaa niiden hallinta-asetuksista</translation>
 <translation id="7296503797589217366">Valitse kansio <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Tallenna tietoja Google Walletiin katselemiltasi sivuilta</translation>
-<translation id="7297535265731442945">Gemini Enterprise on päivitetty</translation>
 <translation id="7297726121602187087">Tummanvihreä</translation>
 <translation id="7298195798382681320">Suositus</translation>
 <translation id="7299515639584427954">Vaihdetaanko tuetut linkit avaava oletussovellus?</translation>

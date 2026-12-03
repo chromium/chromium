@@ -1678,7 +1678,6 @@
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" /> എന്നതിനുള്ള കൂടുതൽ ഓപ്ഷനുകൾ</translation>
 <translation id="285033512555869047">അടച്ചു</translation>
 <translation id="2851291081585704741">നിങ്ങൾ ഓഫ്‌ലൈനാണ്</translation>
-<translation id="2851527955600412545">നിങ്ങളുടെ സ്ഥാപനം Chrome-ലെ Gemini Enterprise-നുള്ള നയങ്ങൾ അപ്ഡേറ്റ് ചെയ്തു. നിങ്ങളുടെ ചാറ്റ് ചരിത്രം കൈമാറിയേക്കില്ല.</translation>
 <translation id="285237063405807022">(ലോഡ് ചെയ്യുന്നു)</translation>
 <translation id="2853121255651601031">പാസ്‌വേഡ് സംരക്ഷിച്ചു</translation>
 <translation id="2855243985454069333">സമന്വയിപ്പിച്ച എല്ലാ ഉപകരണങ്ങളിൽ നിന്നും ചരിത്രം ഇല്ലാതാക്കുന്നു</translation>
@@ -3873,6 +3872,7 @@
 <translation id="5206980963892466043">ഞങ്ങളുടെ <ph name="BEGIN_LINK_TERMS" />നിബന്ധനകളും<ph name="END_LINK_TERMS" /> <ph name="BEGIN_LINK_LOCATION_TERMS" />കൊറിയൻ ലൊക്കേഷൻ നിബന്ധനകളും<ph name="END_LINK_LOCATION_TERMS" /> <ph name="BEGIN_LINK_PRIVACY" />സ്വകാര്യതാ അറിയിപ്പും<ph name="END_LINK_PRIVACY" /> ബാധകമാണ്.</translation>
 <translation id="5209320130288484488">ഉപകരണങ്ങളൊന്നും കണ്ടെത്തിയില്ല</translation>
 <translation id="5209513429611499188"><ph name="USAGE_PAGE" /> എന്ന ഉപയോഗ പേജിൽ നിന്നുള്ള, ഉപയോഗങ്ങളോടെയുള്ള HID ഉപകരണങ്ങൾ</translation>
+<translation id="5210365745912300556">ടാബ് അടയ്ക്കൂക</translation>
 <translation id="5211174138048232917">ചരിത്ര ഫയലുകൾ എക്‌സ്‌പോർട്ട് ചെയ്യുക</translation>
 <translation id="5213114823401215820">അടച്ച ഗ്രൂപ്പ് വീണ്ടും തുറക്കുക</translation>
 <translation id="5214639857958972833">'<ph name="BOOKMARK_TITLE" />' ബുക്ക്‌മാർക്ക് സൃഷ്‌ടിച്ചു.</translation>
@@ -5742,7 +5742,6 @@
 <translation id="7293774463163321848">തിരയൽ ചരിത്രം, Gemini ചരിത്രം, പാസ്‌വേഡുകൾ എന്നിവ അവയുടെ മാനേജ്‌മെന്റ് ക്രമീകരണത്തിൽ ഇല്ലാതാക്കാം</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> എന്ന ഫോൾഡർ തിരഞ്ഞെടുക്കുക</translation>
 <translation id="7297228218361240128">നിങ്ങൾ കാണുന്ന പേജുകളിൽ നിന്ന് Google Wallet-ലേക്ക് വിവരങ്ങൾ സംരക്ഷിക്കുക</translation>
-<translation id="7297535265731442945">Gemini Enterprise അപ്ഡേറ്റ് ചെയ്തു</translation>
 <translation id="7297726121602187087">ഇരുണ്ട പച്ച</translation>
 <translation id="7298195798382681320">ശുപാർശചെയ്യുന്നത്</translation>
 <translation id="7299515639584427954">പിന്തുണാ ലിങ്കുകൾക്കുള്ള ഡിഫോൾട്ട് ആപ്പ് മാറ്റണോ?</translation>

@@ -1679,7 +1679,6 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="2849926636739429924">Weitere Optionen für „<ph name="TAB_GROUP_NAME" />“</translation>
 <translation id="285033512555869047">Geschlossen</translation>
 <translation id="2851291081585704741">Du bist offline</translation>
-<translation id="2851527955600412545">Deine Organisation hat die Richtlinien für Gemini Enterprise in Chrome aktualisiert. Dein Chatverlauf wird möglicherweise nicht übernommen.</translation>
 <translation id="285237063405807022">(wird geladen)</translation>
 <translation id="2853121255651601031">Passwort gespeichert</translation>
 <translation id="2855243985454069333">Löscht den Verlauf auf allen synchronisierten Geräten</translation>
@@ -3872,6 +3871,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="5206980963892466043">Es gelten unsere <ph name="BEGIN_LINK_TERMS" />Nutzungsbedingungen<ph name="END_LINK_TERMS" />, die <ph name="BEGIN_LINK_LOCATION_TERMS" />Standortnutzungsbedingungen für Korea<ph name="END_LINK_LOCATION_TERMS" /> und unsere <ph name="BEGIN_LINK_PRIVACY" />Datenschutzhinweise<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">Keine Geräte gefunden</translation>
 <translation id="5209513429611499188">HID-Geräte mit Nutzungen von der Nutzungsseite „<ph name="USAGE_PAGE" />“</translation>
+<translation id="5210365745912300556">Schließen</translation>
 <translation id="5211174138048232917">Verlaufsdateien exportieren</translation>
 <translation id="5213114823401215820">Geschlossene Gruppe wieder öffnen</translation>
 <translation id="5214639857958972833">Lesezeichen „<ph name="BOOKMARK_TITLE" />“ erstellt.</translation>
@@ -5737,7 +5737,6 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="7293774463163321848">Suchverlauf, Gemini-Verlauf und Passwörter können in den jeweiligen Verwaltungseinstellungen gelöscht werden</translation>
 <translation id="7296503797589217366">Ordner „<ph name="FOLDER_TITLE" />“ auswählen</translation>
 <translation id="7297228218361240128">Informationen von besuchten Seiten in Google Wallet speichern</translation>
-<translation id="7297535265731442945">Gemini Enterprise wurde aktualisiert</translation>
 <translation id="7297726121602187087">Dunkelgrün</translation>
 <translation id="7298195798382681320">Empfohlen</translation>
 <translation id="7299515639584427954">Standard-App für unterstützte Links ändern?</translation>

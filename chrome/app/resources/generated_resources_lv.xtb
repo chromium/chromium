@@ -1679,7 +1679,6 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="2849926636739429924">Citas opcijas grupai “<ph name="TAB_GROUP_NAME" />”</translation>
 <translation id="285033512555869047">Aizvērta</translation>
 <translation id="2851291081585704741">Jūs esat bezsaistē</translation>
-<translation id="2851527955600412545">Jūsu organizācija atjaunināja savas politikas attiecībā uz Gemini Enterprise pārlūkā Chrome. Jūsu tērzēšanas vēsture var netikt pārnesta.</translation>
 <translation id="285237063405807022">(notiek ielāde)</translation>
 <translation id="2853121255651601031">Parole saglabāta</translation>
 <translation id="2855243985454069333">Tiks dzēsta vēsture no visām sinhronizētajām ierīcēm</translation>
@@ -3873,6 +3872,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="5206980963892466043">Ir spēkā mūsu <ph name="BEGIN_LINK_TERMS" />noteikumi<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Korejas atrašanās vietu noteikumi<ph name="END_LINK_LOCATION_TERMS" /> un <ph name="BEGIN_LINK_PRIVACY" />konfidencialitātes paziņojums<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">Ierīces nav atrastas</translation>
 <translation id="5209513429611499188">HID ierīces ar lietojumu lapā <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Aizvērt cilni</translation>
 <translation id="5211174138048232917">Eksportēt vēstures failus</translation>
 <translation id="5213114823401215820">Atkārtoti atvērt aizvērtu grupu</translation>
 <translation id="5214639857958972833">Tika izveidota grāmatzīme “<ph name="BOOKMARK_TITLE" />”.</translation>
@@ -5742,7 +5742,6 @@ Jums ir vēl # uzlauztas paroles. Google paroļu pārvaldnieks iesaka nekavējot
 <translation id="7293774463163321848">Meklēšanas vēsturi, Gemini vēsturi un paroles var dzēst to pārvaldības iestatījumos.</translation>
 <translation id="7296503797589217366">Atlasīt mapi <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Informācijas saglabāšana lietotnē Google maks no skatītajām lapām</translation>
-<translation id="7297535265731442945">Gemini Enterprise tika atjaunināts</translation>
 <translation id="7297726121602187087">Tumši zaļa</translation>
 <translation id="7298195798382681320">Ieteicams</translation>
 <translation id="7299515639584427954">Vai mainīt noklusējuma lietotni atbalstīto saišu atvēršanai?</translation>

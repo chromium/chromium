@@ -1679,7 +1679,6 @@
 <translation id="2849926636739429924">Још опција за групу картица <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">Затворено</translation>
 <translation id="2851291081585704741">Офлајн сте</translation>
-<translation id="2851527955600412545">Организација је ажурирала смернице за Gemini Enterprise у Chrome-у. Историја чета се можда неће пренети.</translation>
 <translation id="285237063405807022">(учитавање)</translation>
 <translation id="2853121255651601031">Лозинка је сачувана</translation>
 <translation id="2855243985454069333">Брише историју са свих синхронизованих уређаја</translation>
@@ -3875,6 +3874,7 @@
 <translation id="5206980963892466043">Примењују се <ph name="BEGIN_LINK_TERMS" />Услови<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Услови коришћења локације за Кореју<ph name="END_LINK_LOCATION_TERMS" /> и <ph name="BEGIN_LINK_PRIVACY" />Обавештење о приватности<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">Није пронађен ниједан уређај</translation>
 <translation id="5209513429611499188">HID уређаји са коришћењима са странице о коришћењу <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Затвори картицу</translation>
 <translation id="5211174138048232917">Извези фајлове историје</translation>
 <translation id="5213114823401215820">Поново отвори затворену групу</translation>
 <translation id="5214639857958972833">Направљен је обележивач <ph name="BOOKMARK_TITLE" />.</translation>
@@ -5748,7 +5748,6 @@
 <translation id="7293774463163321848">Историја претраге, Gemini историја и лозинке могу да се бришу у подешавањима управљања</translation>
 <translation id="7296503797589217366">Изаберите фолдер <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Сачувајте информације у Google новчанику са страница које прегледате</translation>
-<translation id="7297535265731442945">Gemini Enterprise је ажуриран</translation>
 <translation id="7297726121602187087">Тамнозелена</translation>
 <translation id="7298195798382681320">Препоручено</translation>
 <translation id="7299515639584427954">Желите да промените подразумевану апликацију за подржане линкове?</translation>

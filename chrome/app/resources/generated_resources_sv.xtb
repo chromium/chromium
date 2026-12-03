@@ -1692,7 +1692,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2849926636739429924">Fler alternativ för <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">Stängd</translation>
 <translation id="2851291081585704741">Du är offline</translation>
-<translation id="2851527955600412545">Organisationen har uppdaterat sina policyer för Gemini Enterprise i Chrome. Chatthistoriken kanske inte överförs.</translation>
 <translation id="285237063405807022">(läser in)</translation>
 <translation id="2853121255651601031">Lösenordet sparades</translation>
 <translation id="2855243985454069333">Raderar historiken från alla synkroniserade enheter.</translation>
@@ -3888,6 +3887,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5206980963892466043">Våra <ph name="BEGIN_LINK_TERMS" />villkor<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />villkor för platstjänster i Sydkorea<ph name="END_LINK_LOCATION_TERMS" /> och vårt <ph name="BEGIN_LINK_PRIVACY" />integritetsmeddelande<ph name="END_LINK_PRIVACY" /> gäller.</translation>
 <translation id="5209320130288484488">Det gick inte att hitta några enheter</translation>
 <translation id="5209513429611499188">HID-enheter med användning från användningssidan <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Stäng flik</translation>
 <translation id="5211174138048232917">Exportera historikfiler</translation>
 <translation id="5213114823401215820">Öppna stängd grupp igen</translation>
 <translation id="5214639857958972833">Bokmärket <ph name="BOOKMARK_TITLE" /> har skapats.</translation>
@@ -5757,7 +5757,6 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7293774463163321848">Sökhistorik, Gemini-historik och lösenord kan raderas i hanteringsinställningarna</translation>
 <translation id="7296503797589217366">Välj mappen <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Spara information i Google Wallet från sidor du besöker</translation>
-<translation id="7297535265731442945">Gemini Enterprise har uppdaterats</translation>
 <translation id="7297726121602187087">Mörkgrön</translation>
 <translation id="7298195798382681320">Rekommenderas</translation>
 <translation id="7299515639584427954">Vill du ändra standardapp för länkar som stöds?</translation>

@@ -1692,7 +1692,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="2849926636739429924">Tuỳ chọn khác cho <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">Đã đóng</translation>
 <translation id="2851291081585704741">Bạn hiện không có kết nối mạng</translation>
-<translation id="2851527955600412545">Tổ chức của bạn đã cập nhật các chính sách cho Gemini Enterprise trong Chrome. Nhật ký trò chuyện của bạn có thể sẽ không được chuyển sang.</translation>
 <translation id="285237063405807022">(đang tải)</translation>
 <translation id="2853121255651601031">Đã lưu mật khẩu</translation>
 <translation id="2855243985454069333">Xoá nhật ký khỏi mọi thiết bị đã đồng bộ hoá</translation>
@@ -3888,6 +3887,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="5206980963892466043">Áp dụng <ph name="BEGIN_LINK_TERMS" />Điều khoản<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Điều khoản dịch vụ vị trí ở Hàn Quốc<ph name="END_LINK_LOCATION_TERMS" /> và <ph name="BEGIN_LINK_PRIVACY" />Thông báo về quyền riêng tư<ph name="END_LINK_PRIVACY" /> của chúng tôi.</translation>
 <translation id="5209320130288484488">Không tìm thấy thiết bị nào</translation>
 <translation id="5209513429611499188">Thiết bị HID với giá trị sử dụng từ trang sử dụng <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Đóng thẻ</translation>
 <translation id="5211174138048232917">Xuất các tệp nhật ký</translation>
 <translation id="5213114823401215820">Mở lại nhóm đã đóng</translation>
 <translation id="5214639857958972833">Đã tạo dấu trang "<ph name="BOOKMARK_TITLE" />".</translation>
@@ -5757,7 +5757,6 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="7293774463163321848">Bạn có thể xoá nhật ký tìm kiếm, nhật ký hoạt động trên Gemini và mật khẩu trong phần cài đặt quản lý tương ứng</translation>
 <translation id="7296503797589217366">Chọn thư mục <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Lưu thông tin vào Google Wallet từ các trang bạn xem</translation>
-<translation id="7297535265731442945">Gemini Enterprise đã được cập nhật</translation>
 <translation id="7297726121602187087">Xanh lục đậm</translation>
 <translation id="7298195798382681320">Được đề xuất</translation>
 <translation id="7299515639584427954">Thay đổi ứng dụng mặc định cho các đường liên kết được hỗ trợ?</translation>

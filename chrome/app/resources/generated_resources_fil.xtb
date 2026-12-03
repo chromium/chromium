@@ -1692,7 +1692,6 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="2849926636739429924">Higit pang opsyon para sa <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">Sarado</translation>
 <translation id="2851291081585704741">Offline ka</translation>
-<translation id="2851527955600412545">Na-update ng iyong organisasyon ang mga patakaran nito para sa Gemini Enterprise sa Chrome. Posibleng hindi mailipat ang history ng chat mo.</translation>
 <translation id="285237063405807022">(naglo-load)</translation>
 <translation id="2853121255651601031">Na-save ang Password</translation>
 <translation id="2855243985454069333">Dine-delete ang history sa lahat ng naka-sync na device</translation>
@@ -3888,6 +3887,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5206980963892466043">Nalalapat ang <ph name="BEGIN_LINK_TERMS" />Mga Tuntunin<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Mga Tuntunin ng Lokasyon sa Korea<ph name="END_LINK_LOCATION_TERMS" />, at <ph name="BEGIN_LINK_PRIVACY" />Notification ng Privacy<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">Walang nahanap na mga device</translation>
 <translation id="5209513429611499188">Mga HID device na may mga paggamit mula sa page ng paggamit na <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Isara ang tab</translation>
 <translation id="5211174138048232917">I-export ang Mga File ng History</translation>
 <translation id="5213114823401215820">Buksan ulit ang nakasarang grupo</translation>
 <translation id="5214639857958972833">Nagawa ang bookmark na '<ph name="BOOKMARK_TITLE" />.'</translation>
@@ -5759,7 +5759,6 @@ May # ka pang nakompromisong password. Inirerekomenda ng Google Password Manager
 <translation id="7293774463163321848">Puwedeng i-delete ang history ng paghahanap, history ng Gemini, at mga password sa mga setting ng pamamahala ng mga ito</translation>
 <translation id="7296503797589217366">Piliin ang folder na <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">I-save ang impormasyon sa Google Wallet mula sa mga page na tinitingnan mo</translation>
-<translation id="7297535265731442945">Na-update ang Gemini Enterprise</translation>
 <translation id="7297726121602187087">Dark green</translation>
 <translation id="7298195798382681320">Inirerekomenda</translation>
 <translation id="7299515639584427954">Baguhin ang default na app para sa mga sinusuportahang link?</translation>

@@ -481,7 +481,6 @@ Bet kuriuo metu patikrinkite slaptažodžius skiltyje „<ph name="GOOGLE_PASSWO
 <translation id="1517467582299994451">Jei norite perduoti naudodami kodą, įjunkite „Chrome“ naršyklės sinchronizavimo nustatymus.</translation>
 <translation id="1521442365706402292">Valdyti sertifikatus</translation>
 <translation id="1524903662136734524">Pridėti iš Disko</translation>
-<translation id="1525266364271290250">Jūsų organizacija atnaujino politiką ir reikalauja iš naujo paleisti naršyklę, kad galėtumėte toliau naudoti „Gemini Enterprise“ naršyklėje „Chrome“</translation>
 <translation id="1526274304859009691">Prisijunkite, kad gautumėte plėtinius ir kitus duomenis iš <ph name="DEVICE" /></translation>
 <translation id="1526560967942511387">Dokumentas be pavadinimo</translation>
 <translation id="1529769834253316556">Eilutės aukštis</translation>
@@ -1700,7 +1699,6 @@ Bet kuriuo metu patikrinkite slaptažodžius skiltyje „<ph name="GOOGLE_PASSWO
 <translation id="2849926636739429924">Daugiau „<ph name="TAB_GROUP_NAME" />“ parinkčių</translation>
 <translation id="285033512555869047">Uždaryta</translation>
 <translation id="2851291081585704741">Jūs neprisijungę</translation>
-<translation id="2851527955600412545">Jūsų organizacija atnaujino „Gemini Enterprise“ politiką naršyklėje „Chrome“. Pokalbių istorija gali būti neperkelta.</translation>
 <translation id="285237063405807022">(įkeliama)</translation>
 <translation id="2853121255651601031">Slaptažodis išsaugotas</translation>
 <translation id="2855243985454069333">Ištrinama istorija visuose sinchronizuojamuose įrenginiuose</translation>
@@ -3908,6 +3906,7 @@ Ar norite paleisti „<ph name="CONTROL_PANEL_APPLET_NAME" />“?</translation>
 <translation id="5206980963892466043">Taikomos mūsų <ph name="BEGIN_LINK_TERMS" />sąlygos<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Korėjos vietovės informacijos sąlygos<ph name="END_LINK_LOCATION_TERMS" /> ir <ph name="BEGIN_LINK_PRIVACY" />privatumo pranešimas<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">Įrenginių nerasta</translation>
 <translation id="5209513429611499188">HID įrenginiai ir naudojimas iš naudojimo puslapio <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Uždaryti skirtuką</translation>
 <translation id="5211174138048232917">Eksportuoti istorijos failus</translation>
 <translation id="5213114823401215820">Iš naujo atidaryti uždarytą grupę</translation>
 <translation id="5214639857958972833">Žymė „<ph name="BOOKMARK_TITLE" />“ sukurta.</translation>
@@ -5794,7 +5793,6 @@ Turite dar # pažeistų slaptažodžių. „Google“ slaptažodžių tvarkyklė
 <translation id="7293774463163321848">Paieškos istoriją, „Gemini“ istoriją ir slaptažodžius galima ištrinti jų tvarkymo nustatymuose</translation>
 <translation id="7296503797589217366">Pasirinkite aplanką „<ph name="FOLDER_TITLE" />“</translation>
 <translation id="7297228218361240128">Informacijos išsaugojimas „Google Wallet“ iš peržiūrimų puslapių</translation>
-<translation id="7297535265731442945">„Gemini Enterprise“ atnaujinta</translation>
 <translation id="7297726121602187087">Tamsiai žalia</translation>
 <translation id="7298195798382681320">Rekomenduojama</translation>
 <translation id="7299515639584427954">Pakeisti numatytąją palaikomų nuorodų programą?</translation>

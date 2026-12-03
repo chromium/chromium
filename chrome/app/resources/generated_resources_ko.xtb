@@ -1692,7 +1692,6 @@
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" /> 옵션 더보기</translation>
 <translation id="285033512555869047">닫힘</translation>
 <translation id="2851291081585704741">오프라인 상태입니다</translation>
-<translation id="2851527955600412545">조직에서 Chrome의 Gemini Enterprise 정책을 업데이트했습니다. 채팅 기록이 이전되지 않을 수 있습니다.</translation>
 <translation id="285237063405807022">(로드 중)</translation>
 <translation id="2853121255651601031">비밀번호 저장됨</translation>
 <translation id="2855243985454069333">동기화된 모든 기기에서 방문 기록 삭제</translation>
@@ -3886,6 +3885,7 @@
 <translation id="5206980963892466043">Google <ph name="BEGIN_LINK_TERMS" />약관<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />대한민국 위치 서비스 약관<ph name="END_LINK_LOCATION_TERMS" />, <ph name="BEGIN_LINK_PRIVACY" />개인정보처리방침<ph name="END_LINK_PRIVACY" />이 적용됩니다.</translation>
 <translation id="5209320130288484488">기기를 찾을 수 없음</translation>
 <translation id="5209513429611499188">사용량 페이지 <ph name="USAGE_PAGE" />의 사용량이 있는 HID 기기</translation>
+<translation id="5210365745912300556">탭 닫기</translation>
 <translation id="5211174138048232917">기록 파일 내보내기</translation>
 <translation id="5213114823401215820">닫은 그룹 다시 열기</translation>
 <translation id="5214639857958972833">'<ph name="BOOKMARK_TITLE" />' 북마크가 생성되었습니다.</translation>
@@ -5755,7 +5755,6 @@
 <translation id="7293774463163321848">관리 설정에서 Google 검색 기록, Gemini 기록, 비밀번호를 삭제할 수 있습니다.</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> 폴더 선택</translation>
 <translation id="7297228218361240128">조회한 페이지에서 Google 월렛에 정보 저장</translation>
-<translation id="7297535265731442945">Gemini Enterprise가 업데이트되었습니다</translation>
 <translation id="7297726121602187087">진한 녹색</translation>
 <translation id="7298195798382681320">권장</translation>
 <translation id="7299515639584427954">지원되는 링크에 사용할 기본 앱을 변경하시겠습니까?</translation>

@@ -1682,7 +1682,6 @@
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" /> සඳහා තව විකල්ප</translation>
 <translation id="285033512555869047">වසා ඇත</translation>
 <translation id="2851291081585704741">ඔබ නොබැඳි වේ</translation>
-<translation id="2851527955600412545">ඔබේ සංවිධානය Chrome හි Gemini Enterprise සඳහා එහි ප්‍රතිපත්ති යාවත්කාලීන කර ඇත. ඔබේ කතාබස් ඉතිහාසය ගෙන නොයනු ඇත.</translation>
 <translation id="285237063405807022">(පූරණ කෙරේ)</translation>
 <translation id="2853121255651601031">මුරපදය සුරැකිණි</translation>
 <translation id="2855243985454069333">සියලුම සමමුහූර්ත උපාංගවලින් ඉතිහාසය මකයි</translation>
@@ -3876,6 +3875,7 @@
 <translation id="5206980963892466043">අපගේ <ph name="BEGIN_LINK_TERMS" />නියම<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />කොරියානු ස්ථාන නියම<ph name="END_LINK_LOCATION_TERMS" />, සහ <ph name="BEGIN_LINK_PRIVACY" />රහස්‍යතා නිවේදනය<ph name="END_LINK_PRIVACY" /> අදාළ වේ.</translation>
 <translation id="5209320130288484488">උපාංග කිසිවක් හමු නොවිනි</translation>
 <translation id="5209513429611499188"><ph name="USAGE_PAGE" /> භාවිත පිටුවෙන් භාවිතය සහිත HID උපාංග</translation>
+<translation id="5210365745912300556">ටැබය වසන්න</translation>
 <translation id="5211174138048232917">ඉතිහාස ගොනු නිර්යාත කරන්න</translation>
 <translation id="5213114823401215820">සංවෘත සමූහය යළි විවෘත කරන්න</translation>
 <translation id="5214639857958972833">'<ph name="BOOKMARK_TITLE" />' පිටුසන නිර්මාණය කරන ලදී.</translation>
@@ -5744,7 +5744,6 @@
 <translation id="7293774463163321848">සෙවීම් ඉතිහාසය, Gemini ඉතිහාසය, සහ මුරපද ඒවායේ කළමනාකරණ සැකසීම් තුළ මකා දැමිය හැක</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> ෆෝල්ඩරය තෝරන්න</translation>
 <translation id="7297228218361240128">ඔබ බලන පිටුවලින් Google Wallet වෙත තතු සුරකින්න</translation>
-<translation id="7297535265731442945">Gemini Enterprise යාවත්කාලීන කරන ලදි</translation>
 <translation id="7297726121602187087">තද කොළ</translation>
 <translation id="7298195798382681320">නිර්දේශිතයි</translation>
 <translation id="7299515639584427954">සහාය දක්වන සබැඳි සඳහා පෙරනිමි යෙදුම වෙනස් කරන්නද?</translation>

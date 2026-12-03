@@ -480,7 +480,6 @@
 <translation id="1517467582299994451">Код арқылы трансляциялау үшін Chrome браузерін синхрондау параметрлерін іске қосыңыз.</translation>
 <translation id="1521442365706402292">Сертификаттар басқару</translation>
 <translation id="1524903662136734524">Drive-тан қосу</translation>
-<translation id="1525266364271290250">Ұйымыңыз саясаттарды жаңартты және Chrome-дағы Gemini Enterprise-ды пайдалануды жалғастыру үшін браузерді қайта іске қосуды талап етеді.</translation>
 <translation id="1526274304859009691"><ph name="DEVICE" /> құрылғысынан кеңейтімдер мен басқа деректерді алу үшін аккаунтқа кіріңіз.</translation>
 <translation id="1526560967942511387">Атаусыз құжат</translation>
 <translation id="1529769834253316556">Жол биіктігі</translation>
@@ -1687,7 +1686,6 @@
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" /> басқа опциялары</translation>
 <translation id="285033512555869047">Жабық</translation>
 <translation id="2851291081585704741">Офлайн режимдесіз</translation>
-<translation id="2851527955600412545">Ұйымыңыз Chrome-дағы Gemini Enterprise саясаттарын жаңартты. Чат тарихыңыз сақталмауы мүмкін.</translation>
 <translation id="285237063405807022">(жүктеліп жатыр)</translation>
 <translation id="2853121255651601031">Құпия сөз сақталды</translation>
 <translation id="2855243985454069333">Тарихты барлық синхрондалған құрылғыдан жояды.</translation>
@@ -3892,6 +3890,7 @@
 <translation id="5206980963892466043"><ph name="BEGIN_LINK_TERMS" />Шарттарымыз<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Корея тұтынушыларының геодерегін пайдалану шарттары<ph name="END_LINK_LOCATION_TERMS" /> және <ph name="BEGIN_LINK_PRIVACY" />Құпиялық мәлімдемесі<ph name="END_LINK_PRIVACY" /> қолданылады.</translation>
 <translation id="5209320130288484488">Құрылғылар табылмады</translation>
 <translation id="5209513429611499188"><ph name="USAGE_PAGE" /> трафик бетіндегі трафик бар HID құрылғылары</translation>
+<translation id="5210365745912300556">Қойындыны жабу</translation>
 <translation id="5211174138048232917">Тарих файлдарын экспорттау</translation>
 <translation id="5213114823401215820">Жабылған топты қайта ашу</translation>
 <translation id="5214639857958972833">"<ph name="BOOKMARK_TITLE" />" бетбелгісі жасалды.</translation>
@@ -5766,7 +5765,6 @@
 <translation id="7293774463163321848">Іздеу тарихы, Gemini тарихы мен құпия сөздерді олардың басқару параметрлерінде жоюға болады.</translation>
 <translation id="7296503797589217366">"<ph name="FOLDER_TITLE" />" қалтасын таңдау</translation>
 <translation id="7297228218361240128">Көріп отырған беттердегі ақпаратты Google Wallet-ке сақтаңыз</translation>
-<translation id="7297535265731442945">Gemini Enterprise жаңартылды</translation>
 <translation id="7297726121602187087">Қою жасыл</translation>
 <translation id="7298195798382681320">Ұсынылған</translation>
 <translation id="7299515639584427954">Қолдау көрсету сілтемелеріне арналған әдепкі қолданба өзгертілсін бе?</translation>

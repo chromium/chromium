@@ -1692,7 +1692,6 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="2849926636739429924">Meer opsies vir <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">Toe</translation>
 <translation id="2851291081585704741">Jy is vanlyn</translation>
-<translation id="2851527955600412545">Jou organisasie het hul beleide vir Gemini Enterprise in Chrome opgedateer. Jou kletsgeskiedenis sal dalk nie oorgedra word nie.</translation>
 <translation id="285237063405807022">(laai tans)</translation>
 <translation id="2853121255651601031">Wagwoord gestoor</translation>
 <translation id="2855243985454069333">Vee geskiedenis op alle gesinkroniseerde toestelle uit</translation>
@@ -3888,6 +3887,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="5206980963892466043">Ons <ph name="BEGIN_LINK_TERMS" />bepalings<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Koreaanse Liggingbepalings<ph name="END_LINK_LOCATION_TERMS" /> en <ph name="BEGIN_LINK_PRIVACY" />privaatheidkennisgewing<ph name="END_LINK_PRIVACY" /> geld.</translation>
 <translation id="5209320130288484488">Geen toestelle gevind nie</translation>
 <translation id="5209513429611499188">HID-toestelle met gebruike vanaf gebruikbladsy <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Maak oortjie toe</translation>
 <translation id="5211174138048232917">Voer geskiedenislêers uit</translation>
 <translation id="5213114823401215820">Heropen groep wat toegemaak is</translation>
 <translation id="5214639857958972833">Boekmerk “<ph name="BOOKMARK_TITLE" />” is geskep.</translation>
@@ -5757,7 +5757,6 @@ Jy het nog # gekompromitteerde wagwoorde. Google Wagwoordbestuurder beveel aan d
 <translation id="7293774463163321848">Soekgeskiedenis, Gemini-geskiedenis en wagwoorde kan in hul bestuurinstellings uitgevee word</translation>
 <translation id="7296503797589217366">Kies vouer <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Stoor inligting in Google Wallet vanaf bladsye wat jy bekyk</translation>
-<translation id="7297535265731442945">Gemini Enterprise is opgedateer</translation>
 <translation id="7297726121602187087">Donkergroen</translation>
 <translation id="7298195798382681320">Aanbevole</translation>
 <translation id="7299515639584427954">Verander verstekprogram vir gesteunde skakels?</translation>

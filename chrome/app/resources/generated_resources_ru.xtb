@@ -1679,7 +1679,6 @@
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" />: другие действия</translation>
 <translation id="285033512555869047">Закрытая</translation>
 <translation id="2851291081585704741">Нет подключения к интернету</translation>
-<translation id="2851527955600412545">Ваша организация обновила правила для Gemini Enterprise в Chrome. История чата может не сохраниться.</translation>
 <translation id="285237063405807022">(загружается)</translation>
 <translation id="2853121255651601031">Пароль сохранен</translation>
 <translation id="2855243985454069333">История будет удалена со всех синхронизируемых устройств</translation>
@@ -3874,6 +3873,7 @@
 <translation id="5206980963892466043">Действуют <ph name="BEGIN_LINK_TERMS" />Условия использования<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Условия использования геоданных для Кореи<ph name="END_LINK_LOCATION_TERMS" /> и <ph name="BEGIN_LINK_PRIVACY" />Примечание о конфиденциальности<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">Устройства не найдены</translation>
 <translation id="5209513429611499188">HID-устройства с использованием на странице <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Закрыть вкладку</translation>
 <translation id="5211174138048232917">Экспортировать историю</translation>
 <translation id="5213114823401215820">Восстановить закрытую группу</translation>
 <translation id="5214639857958972833">Закладка "<ph name="BOOKMARK_TITLE" />" создана.</translation>
@@ -5749,7 +5749,6 @@
 <translation id="7293774463163321848">Историю Поиска, историю Gemini и пароли можно удалить в настройках.</translation>
 <translation id="7296503797589217366">Выбрать папку "<ph name="FOLDER_TITLE" />"</translation>
 <translation id="7297228218361240128">Сохраняйте в Google Кошельке информацию с просматриваемых страниц</translation>
-<translation id="7297535265731442945">Помощник Gemini Enterprise обновлен</translation>
 <translation id="7297726121602187087">Темно-зеленый</translation>
 <translation id="7298195798382681320">Рекомендованные</translation>
 <translation id="7299515639584427954">Изменить приложение по умолчанию для поддерживаемых ссылок?</translation>

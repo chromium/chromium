@@ -1679,7 +1679,6 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="2849926636739429924">Ďalšie možnosti pre skupinu <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">Zavretá</translation>
 <translation id="2851291081585704741">Ste offline</translation>
-<translation id="2851527955600412545">Vaša organizácia aktualizovala svoje pravidlá pre Gemini Enterprise v Chrome. Vaša história četu sa nemusí preniesť.</translation>
 <translation id="285237063405807022">(načítava sa)</translation>
 <translation id="2853121255651601031">Heslo bolo uložené</translation>
 <translation id="2855243985454069333">Odstráni históriu zo všetkých synchronizovaných zariadení</translation>
@@ -3874,6 +3873,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="5206980963892466043">Platia naše <ph name="BEGIN_LINK_TERMS" />zmluvné podmienky<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />kórejské zmluvné podmienky služieb určovania polohy<ph name="END_LINK_LOCATION_TERMS" /> a <ph name="BEGIN_LINK_PRIVACY" />oznámenie o ochrane súkromia<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">Nenašli sa žiadne zariadenia</translation>
 <translation id="5209513429611499188">Zariadenia HID s typmi použitia zo stránky použití <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Zatvoriť kartu</translation>
 <translation id="5211174138048232917">Exportovať súbory histórie</translation>
 <translation id="5213114823401215820">Znova otvoriť zatvorenú skupinu</translation>
 <translation id="5214639857958972833">Bola vytvorená záložka <ph name="BOOKMARK_TITLE" />.</translation>
@@ -5746,7 +5746,6 @@ Máte ešte # ďalších. Správca hesiel Google odporúča okamžite dané hes
 <translation id="7293774463163321848">Históriu vyhľadávania, históriu Gemini a heslá môžete odstrániť v nastaveniach ich správy</translation>
 <translation id="7296503797589217366">Vybrať priečinok <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Ukladajte informácie z prezeraných stránok do Peňaženky Google</translation>
-<translation id="7297535265731442945">Gemini Enterprise bol aktualizovaný</translation>
 <translation id="7297726121602187087">Tmavozelená</translation>
 <translation id="7298195798382681320">Odporúčané</translation>
 <translation id="7299515639584427954">Chcete zmeniť predvolenú aplikáciu na otváranie podporovaných odkazov?</translation>

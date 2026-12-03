@@ -481,7 +481,6 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="1517467582299994451">Kod bilan namoyish qilish uchun Chrome brauzeri sinxronizatsiya sozlamalarini yoqing</translation>
 <translation id="1521442365706402292">Sertifikatlarni boshqarish</translation>
 <translation id="1524903662136734524">Drive xizmatidan kiritish</translation>
-<translation id="1525266364271290250">Tashkilotingiz siyosatlari yangilandi. Chromeda Gemini Enterprise ishlatishda davom etish uchun brauzerni qayta ishga tushirishingiz kerak</translation>
 <translation id="1526274304859009691">Kengaytmalar va boshqa maʼlumotlaringizni <ph name="DEVICE" /> qurilmasidan olish uchun hisobingizga kiring</translation>
 <translation id="1526560967942511387">Nomlanmagan hujjat</translation>
 <translation id="1529769834253316556">Qator balandligi</translation>
@@ -1692,7 +1691,6 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" /> uchun boshqa variantlar</translation>
 <translation id="285033512555869047">Yopilgan</translation>
 <translation id="2851291081585704741">Internetga ulanmagansiz</translation>
-<translation id="2851527955600412545">Tashkilotingiz Chrome ichidagi Gemini Enterprise qoidalarini yangiladi. Chat tarixingiz saqlanib qolmasligi mumkin.</translation>
 <translation id="285237063405807022">(yuklanmoqda)</translation>
 <translation id="2853121255651601031">Parol saqlandi</translation>
 <translation id="2855243985454069333">Sinxronlangan barcha qurilmalardagi brauzer tarixini oʻchirib tashlaydi</translation>
@@ -3897,6 +3895,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="5206980963892466043"><ph name="BEGIN_LINK_TERMS" />Shartlarimiz<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Koreya uchun joylashuv shartlari<ph name="END_LINK_LOCATION_TERMS" /> va <ph name="BEGIN_LINK_PRIVACY" />Maxfiylik eslatmasi<ph name="END_LINK_PRIVACY" /> amal qiladi.</translation>
 <translation id="5209320130288484488">Qurilmalar topilmadi</translation>
 <translation id="5209513429611499188"><ph name="USAGE_PAGE" /> foydalanish sahifasidan ishlatilgan HID qurilmalar</translation>
+<translation id="5210365745912300556">Varaqni yopish</translation>
 <translation id="5211174138048232917">Tarix fayllarini eksport qilish</translation>
 <translation id="5213114823401215820">Yopilgan guruhni qayta ochish</translation>
 <translation id="5214639857958972833">“<ph name="BOOKMARK_TITLE" />” bukmarki yaratildi.</translation>
@@ -5775,7 +5774,6 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="7293774463163321848">Qidiruv tarixi, Gemini tarixi va parollarni ularning boshqaruv sozlamalari orqali oʻchirish mumkin.</translation>
 <translation id="7296503797589217366">Jildni tanlang: <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Ochilgan sahifalardagi maʼlumotlarni Google Walletga saqlang</translation>
-<translation id="7297535265731442945">Gemini Enterprise yangilandi</translation>
 <translation id="7297726121602187087">Toʻq yashil</translation>
 <translation id="7298195798382681320">Tavsiya etiladi</translation>
 <translation id="7299515639584427954">Yordam havolasi uchun standart ilova oʻzgartirilsinmi?</translation>

@@ -1692,7 +1692,6 @@
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" />-এর আরও বিকল্প</translation>
 <translation id="285033512555869047">বন্ধ করা আছে</translation>
 <translation id="2851291081585704741">আপনি অফলাইন আছেন</translation>
-<translation id="2851527955600412545">আপনার সংস্থা Chrome-এ Gemini Enterprise-এর জন্য নীতি আপডেট করেছে। আপনার চ্যাট ইতিহাস হয়ত আর পাওয়া যাবে না।</translation>
 <translation id="285237063405807022">(লোড হচ্ছে)</translation>
 <translation id="2853121255651601031">পাসওয়ার্ড সেভ করা হয়েছে</translation>
 <translation id="2855243985454069333">সিঙ্ক করা সব ডিভাইস থেকে ইতিহাস মুুছে দিন</translation>
@@ -3888,6 +3887,7 @@
 <translation id="5206980963892466043">আমাদের <ph name="BEGIN_LINK_TERMS" />শর্তাবলী<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Korean লোকেশনের শর্তাবলী<ph name="END_LINK_LOCATION_TERMS" /> এবং <ph name="BEGIN_LINK_PRIVACY" />গোপনীয়তা বিজ্ঞপ্তি<ph name="END_LINK_PRIVACY" /> প্রযোজ্য।</translation>
 <translation id="5209320130288484488">কোনো ডিভাইস খুঁজে পাওয়া যায়নি</translation>
 <translation id="5209513429611499188">ব্যবহার সংক্রান্ত পৃষ্ঠা <ph name="USAGE_PAGE" /> অনুযায়ী HID ডিভাইস ব্যবহারের পরিমাণ</translation>
+<translation id="5210365745912300556">ট্যাব বন্ধ করুন</translation>
 <translation id="5211174138048232917">ইতিহাস ফাইল এক্সপোর্ট করুন</translation>
 <translation id="5213114823401215820">বন্ধ হওয়া গ্রুপ আবার খুলুন</translation>
 <translation id="5214639857958972833">'<ph name="BOOKMARK_TITLE" />' বুকমার্ক তৈরি করা হয়েছে।</translation>
@@ -5760,7 +5760,6 @@
 <translation id="7293774463163321848">সার্চ ইতিহাস, Gemini ইতিহাস এবং পাসওয়ার্ড তাদের ম্যানেজমেন্ট সেটিংস থেকে মুছে যেতে পারে</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> ফোল্ডার বেছে নিন</translation>
 <translation id="7297228218361240128">আপনার দেখা পৃষ্ঠা থেকে Google Wallet-এ তথ্য সেভ করুন</translation>
-<translation id="7297535265731442945">Gemini Enterprise আপডেট করা হয়েছে</translation>
 <translation id="7297726121602187087">গাঢ় সবুজ</translation>
 <translation id="7298195798382681320">প্রস্তাবিত</translation>
 <translation id="7299515639584427954">সহায়ক লিঙ্কের জন্য ডিফল্ট অ্যাপ পরিবর্তন করবেন?</translation>

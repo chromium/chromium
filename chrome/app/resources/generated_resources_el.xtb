@@ -1692,7 +1692,6 @@
 <translation id="2849926636739429924">Περισσότερες επιλογές για <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">Κλειστή</translation>
 <translation id="2851291081585704741">Είστε εκτός σύνδεσης</translation>
-<translation id="2851527955600412545">Ο οργανισμός σας ενημέρωσε τις πολιτικές του για το Gemini Enterprise στο Chrome. Το ιστορικό συνομιλίας σας ενδέχεται να μην μεταφερθεί.</translation>
 <translation id="285237063405807022">(γίνεται φόρτωση)</translation>
 <translation id="2853121255651601031">Ο κωδικός πρόσβασης αποθηκεύτηκε</translation>
 <translation id="2855243985454069333">Διαγράφει το ιστορικό από όλες τις συγχρονισμένες συσκευές</translation>
@@ -3888,6 +3887,7 @@
 <translation id="5206980963892466043">Ισχύουν οι <ph name="BEGIN_LINK_TERMS" />Όροι<ph name="END_LINK_TERMS" />, οι <ph name="BEGIN_LINK_LOCATION_TERMS" />Όροι τοποθεσίας Κορέας<ph name="END_LINK_LOCATION_TERMS" /> και η <ph name="BEGIN_LINK_PRIVACY" />Σημείωση απορρήτου<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">Δεν βρέθηκαν συσκευές</translation>
 <translation id="5209513429611499188">Συσκευές HID με χρήσεις από τη σελίδα χρήσης <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Κλείσιμο καρτέλας</translation>
 <translation id="5211174138048232917">Εξαγωγή αρχείων ιστορικού</translation>
 <translation id="5213114823401215820">Εκ νέου άνοιγμα κλεισμένης ομάδας</translation>
 <translation id="5214639857958972833">Δημιουργήθηκε ο σελιδοδείκτης <ph name="BOOKMARK_TITLE" />.</translation>
@@ -5758,7 +5758,6 @@
 <translation id="7293774463163321848">Το ιστορικό αναζήτησης, το ιστορικό Gemini και οι κωδικοί πρόσβασης μπορούν να διαγραφούν από τις ρυθμίσεις διαχείρισης</translation>
 <translation id="7296503797589217366">Επιλέξτε τον φάκελο <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Αποθήκευση πληροφοριών στο Πορτοφόλι Google από σελίδες που βλέπετε</translation>
-<translation id="7297535265731442945">Το Gemini Enterprise ενημερώθηκε</translation>
 <translation id="7297726121602187087">Σκούρο πράσινο</translation>
 <translation id="7298195798382681320">Προτεινόμενες</translation>
 <translation id="7299515639584427954">Αλλαγή προεπιλεγμένης εφαρμογής για υποστηριζόμενους συνδέσμους;</translation>

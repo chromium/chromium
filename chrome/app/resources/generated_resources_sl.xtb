@@ -1691,7 +1691,6 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="2849926636739429924">Več možnosti za skupino zavihkov <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">Zaprto</translation>
 <translation id="2851291081585704741">Nimate vzpostavljene povezave</translation>
-<translation id="2851527955600412545">Vaša organizacija je posodobila pravilnike za Geminija Enterprise v Chromu. Zgodovina klepeta se morda ne bo prenesla.</translation>
 <translation id="285237063405807022">(nalaganje)</translation>
 <translation id="2853121255651601031">Geslo je shranjeno</translation>
 <translation id="2855243985454069333">Izbriše zgodovino iz vseh sinhroniziranih naprav</translation>
@@ -3887,6 +3886,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="5206980963892466043">Veljajo naši <ph name="BEGIN_LINK_TERMS" />pogoji<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />pogoji za lokacijo za Korejo<ph name="END_LINK_LOCATION_TERMS" /> in <ph name="BEGIN_LINK_PRIVACY" />obvestilo o zasebnosti<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">Najti ni mogoče nobene naprave</translation>
 <translation id="5209513429611499188">Naprave HID z uporabami s <ph name="USAGE_PAGE" />. strani</translation>
+<translation id="5210365745912300556">Zapri zavihek</translation>
 <translation id="5211174138048232917">Izvoz datotek zgodovine</translation>
 <translation id="5213114823401215820">Vnovično odpiranje zaprte skupine</translation>
 <translation id="5214639857958972833">Zaznamek »<ph name="BOOKMARK_TITLE" />« je bil ustvarjen.</translation>
@@ -5763,7 +5763,6 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="7293774463163321848">Zgodovino iskanja, zgodovino Geminija in gesla lahko izbrišete v nastavitvah upravljanja</translation>
 <translation id="7296503797589217366">Izberite mapo <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Shranjevanje podatkov v Google Denarnico s strani, ki si jih ogledujete</translation>
-<translation id="7297535265731442945">Gemini Enterprise je bil posodobljen</translation>
 <translation id="7297726121602187087">Temno zelena</translation>
 <translation id="7298195798382681320">Priporočeni</translation>
 <translation id="7299515639584427954">Želite spremeniti privzeto aplikacijo za podprte povezave?</translation>

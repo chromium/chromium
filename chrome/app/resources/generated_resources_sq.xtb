@@ -1679,7 +1679,6 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="2849926636739429924">Më shumë opsione për "<ph name="TAB_GROUP_NAME" />"</translation>
 <translation id="285033512555869047">Mbyllur</translation>
 <translation id="2851291081585704741">Je offline</translation>
-<translation id="2851527955600412545">Organizata jote ka përditësuar politikat e saj për Gemini Enterprise në Chrome. Historiku yt i bisedës mund të mos bartet.</translation>
 <translation id="285237063405807022">(po ngarkohet)</translation>
 <translation id="2853121255651601031">Fjalëkalimi u ruajt</translation>
 <translation id="2855243985454069333">Fshin historikun nga të gjitha pajisjet e sinkronizuara</translation>
@@ -3874,6 +3873,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="5206980963892466043">Zbatohen <ph name="BEGIN_LINK_TERMS" />"Kushtet" tona<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />"Kushtet e shërbimit për vendndodhjen" për Korenë<ph name="END_LINK_LOCATION_TERMS" /> dhe <ph name="BEGIN_LINK_PRIVACY" />Njoftimi ynë i privatësisë<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">Nuk u gjet asnjë pajisje</translation>
 <translation id="5209513429611499188">Pajisjet HID me përdorime nga faqja e përdorimeve <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Mbyll skedën</translation>
 <translation id="5211174138048232917">Eksporto skedarët e historikut</translation>
 <translation id="5213114823401215820">Rihap grupin e mbyllur</translation>
 <translation id="5214639857958972833">Faqeshënuesi "<ph name="BOOKMARK_TITLE" />" u krijua.</translation>
@@ -5741,7 +5741,6 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="7293774463163321848">Historiku i kërkimeve, historiku i Gemini dhe fjalëkalimet mund të fshihen te cilësimet e tyre të menaxhimit</translation>
 <translation id="7296503797589217366">Zgjidh dosjen "<ph name="FOLDER_TITLE" />"</translation>
 <translation id="7297228218361240128">Ruaj informacionet te "Portofoli i Google" nga faqet që shikon</translation>
-<translation id="7297535265731442945">Gemini Enterprise u përditësua</translation>
 <translation id="7297726121602187087">E gjelbër e errët</translation>
 <translation id="7298195798382681320">I rekomanduar</translation>
 <translation id="7299515639584427954">Të ndryshohet aplikacioni i parazgjedhur për lidhjet e mbështetura?</translation>

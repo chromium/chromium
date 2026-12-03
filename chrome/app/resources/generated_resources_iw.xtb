@@ -1691,7 +1691,6 @@
 <translation id="2849926636739429924">אפשרויות נוספות בשביל <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">סגורה</translation>
 <translation id="2851291081585704741">אין חיבור לאינטרנט</translation>
-<translation id="2851527955600412545">‏הארגון שלך עדכן את כללי המדיניות לגבי Gemini Enterprise ב-Chrome. יכול להיות שהיסטוריית השיחות לא תועבר.</translation>
 <translation id="285237063405807022">(בטעינה)</translation>
 <translation id="2853121255651601031">הסיסמה נשמרה</translation>
 <translation id="2855243985454069333">מחיקת ההיסטוריה בכל המכשירים המסונכרנים</translation>
@@ -3888,6 +3887,7 @@
 <translation id="5206980963892466043">השימוש כפוף <ph name="BEGIN_LINK_TERMS" />לתנאים<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />לתנאים לגבי מיקום למשתמשים מקוריאה<ph name="END_LINK_LOCATION_TERMS" /> ו<ph name="BEGIN_LINK_PRIVACY" />להודעת הפרטיות<ph name="END_LINK_PRIVACY" /> שלנו.</translation>
 <translation id="5209320130288484488">לא נמצאו מכשירים</translation>
 <translation id="5209513429611499188">‏מכשירי HID עם ערכי שימוש מדף השימוש <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">סגירת הכרטיסייה</translation>
 <translation id="5211174138048232917">ייצוא קובצי היסטוריה</translation>
 <translation id="5213114823401215820">פתיחה מחדש של קבוצה שנסגרה</translation>
 <translation id="5214639857958972833">הסימניה '<ph name="BOOKMARK_TITLE" />' נוצרה.</translation>
@@ -5761,7 +5761,6 @@
 <translation id="7293774463163321848">‏אפשר למחוק את היסטוריית החיפושים, ההיסטוריה ב-Gemini ואת הסיסמאות בהגדרות הניהול שלהן</translation>
 <translation id="7296503797589217366">בחירת התיקייה <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">‏שמירת מידע ב-Google Wallet מדפים שצפית בהם</translation>
-<translation id="7297535265731442945">‏‫Gemini Enterprise עודכן</translation>
 <translation id="7297726121602187087">ירוק כהה</translation>
 <translation id="7298195798382681320">מומלצים</translation>
 <translation id="7299515639584427954">לשנות את האפליקציה המשמשת כברירת מחדל לקישורים הנתמכים?</translation>

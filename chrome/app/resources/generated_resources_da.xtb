@@ -1693,7 +1693,6 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2849926636739429924">Flere valgmuligheder for <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">Lukket</translation>
 <translation id="2851291081585704741">Du er offline</translation>
-<translation id="2851527955600412545">Din organisation har opdateret sine politikker for Gemini Enterprise i Chrome. Din chathistorik overføres muligvis ikke.</translation>
 <translation id="285237063405807022">(indlæser)</translation>
 <translation id="2853121255651601031">Adgangskoden er blevet gemt</translation>
 <translation id="2855243985454069333">Sletter historikken fra alle synkroniserede enheder</translation>
@@ -3889,6 +3888,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="5206980963892466043">Vores <ph name="BEGIN_LINK_TERMS" />vilkår<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />koreanske servicevilkår for lokation<ph name="END_LINK_LOCATION_TERMS" /> og <ph name="BEGIN_LINK_PRIVACY" />privatlivsmeddelelse<ph name="END_LINK_PRIVACY" /> er gældende.</translation>
 <translation id="5209320130288484488">Der blev ikke fundet nogen enheder</translation>
 <translation id="5209513429611499188">HID-enheder med anvendelser fra brugssiden <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Luk fanen</translation>
 <translation id="5211174138048232917">Eksportér historikfiler</translation>
 <translation id="5213114823401215820">Åbn den lukkede gruppe igen</translation>
 <translation id="5214639857958972833">Bogmærket "<ph name="BOOKMARK_TITLE" />" er oprettet.</translation>
@@ -5760,7 +5760,6 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="7293774463163321848">Søgehistorik, Gemini-historik og adgangskoder kan slettes i de tilhørende administrationsindstillinger</translation>
 <translation id="7296503797589217366">Vælg mappen <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Gem oplysninger i Google Wallet fra de sider, du besøger</translation>
-<translation id="7297535265731442945">Gemini Enterprise er opdateret</translation>
 <translation id="7297726121602187087">Mørkegrøn</translation>
 <translation id="7298195798382681320">Anbefalet</translation>
 <translation id="7299515639584427954">Vil du skifte standardapp til understøttede links?</translation>

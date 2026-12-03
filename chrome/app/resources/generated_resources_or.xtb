@@ -481,7 +481,6 @@
 <translation id="1517467582299994451">ଏକ କୋଡ ମାଧ୍ୟମରେ କାଷ୍ଟ କରିବା ପାଇଁ, Chrome ବ୍ରାଉଜର ସିଙ୍କ ସେଟିଂସ ଚାଲୁ କରନ୍ତୁ</translation>
 <translation id="1521442365706402292">ସାର୍ଟିଫିକେଟଗୁଡିକୁ ପରିଚାଳନା କରନ୍ତୁ</translation>
 <translation id="1524903662136734524">Driveରୁ ଯୋଗ କରନ୍ତୁ</translation>
-<translation id="1525266364271290250">ଆପଣଙ୍କ ସଂସ୍ଥା ନୀତିଗୁଡ଼ିକୁ ଅପଡେଟ କରିଛି ଏବଂ Chromeରେ Gemini Enterprise ବ୍ୟବହାର କରିବା ଜାରି ରଖିବା ପାଇଁ ଆପଣ ଆପଣଙ୍କ ବ୍ରାଉଜରକୁ ପୁଣି ଲଞ୍ଚ କରିବା ଆବଶ୍ୟକ କରେ</translation>
 <translation id="1526274304859009691"><ph name="DEVICE" />ରୁ ଆପଣଙ୍କ ଏକ୍ସଟେନସନ ଏବଂ ଆହୁରି ଅନେକ କିଛି ପାଇବାକୁ ସାଇନ ଇନ କରନ୍ତୁ</translation>
 <translation id="1526560967942511387">ଆଖ୍ୟାବିହୀନ ଡକ୍ୟୁମେଣ୍ଟ</translation>
 <translation id="1529769834253316556">ଲାଇନ ହାଇଟ</translation>
@@ -1689,7 +1688,6 @@
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" /> ପାଇଁ ଅଧିକ ବିକଳ୍ପ</translation>
 <translation id="285033512555869047">ବନ୍ଦ ଅଛି</translation>
 <translation id="2851291081585704741">ଆପଣ ଅଫଲାଇନ ଅଛନ୍ତି</translation>
-<translation id="2851527955600412545">ଆପଣଙ୍କ ସଂସ୍ଥା Chromeରେ Gemini Enterprise ପାଇଁ ଏହାର ନୀତିଗୁଡ଼ିକୁ ଅପଡେଟ କରିଛି। ଆପଣଙ୍କ ଚାଟ ଇତିହାସ କେରି ଓଭର ହୋଇନପାରେ।</translation>
 <translation id="285237063405807022">(ଲୋଡ ହେଉଛି)</translation>
 <translation id="2853121255651601031">ପାସୱାର୍ଡ ସେଭ କରାଯାଇଛି</translation>
 <translation id="2855243985454069333">ସିଙ୍କ କରାଯାଇଥିବା ସମସ୍ତ ଡିଭାଇସରୁ ଇତିହାସକୁ ଖାଲି କରେ</translation>
@@ -3895,6 +3893,7 @@
 <translation id="5206980963892466043">ଆମ <ph name="BEGIN_LINK_TERMS" />ସର୍ତ୍ତାବଳୀ<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />କୋରିଆନ ଲୋକେସନ ସର୍ତ୍ତାବଳୀ<ph name="END_LINK_LOCATION_TERMS" /> ଏବଂ <ph name="BEGIN_LINK_PRIVACY" />ଗୋପନୀୟତା ନୋଟିସ<ph name="END_LINK_PRIVACY" /> ଲାଗୁ ହୁଏ।</translation>
 <translation id="5209320130288484488">କୌଣସି ଡିଭାଇସ୍ ମିଳିଲା ନାହିଁ</translation>
 <translation id="5209513429611499188">ବ୍ୟବହାର ପୃଷ୍ଠା <ph name="USAGE_PAGE" />ରୁ ବ୍ୟବହାର ସହ HID ଡିଭାଇସଗୁଡ଼ିକ</translation>
+<translation id="5210365745912300556">ଟାବ ବନ୍ଦ କରନ୍ତୁ</translation>
 <translation id="5211174138048232917">ଇତିହାସ ଫାଇଲଗୁଡ଼ିକୁ ଏକ୍ସପୋର୍ଟ କରନ୍ତୁ</translation>
 <translation id="5213114823401215820">ବନ୍ଦ କରାଯାଇଥିବା ଗୋଷ୍ଠୀକୁ ପୁଣି ଖୋଲନ୍ତୁ</translation>
 <translation id="5214639857958972833">'<ph name="BOOKMARK_TITLE" />' ବୁକମାର୍କ ତିଆରି କରାଯାଇଛି।</translation>
@@ -5770,7 +5769,6 @@
 <translation id="7293774463163321848">ସର୍ଚ୍ଚ ଇତିହାସ, Gemini ଇତିହାସ ଏବଂ ପାସୱାର୍ଡଗୁଡ଼ିକୁ ସେଗୁଡ଼ିକର ପରିଚାଳନା ସେଟିଂସରେ ଡିଲିଟ କରାଯାଇପାରିବ</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> ଫୋଲ୍ଡର ଚୟନ କରନ୍ତୁ</translation>
 <translation id="7297228218361240128">ଆପଣ ଭ୍ୟୁ କରୁଥିବା ପୃଷ୍ଠାଗୁଡ଼ିକରୁ Google Walletରେ ସୂଚନା ସେଭ କରନ୍ତୁ</translation>
-<translation id="7297535265731442945">Gemini Enterpriseକୁ ଅପଡେଟ କରାଯାଇଛି</translation>
 <translation id="7297726121602187087">ଗାଢ଼ ସବୁଜ</translation>
 <translation id="7298195798382681320">ସୁପାରିଶ୍ କରାଯାଇଛି</translation>
 <translation id="7299515639584427954">ସମର୍ଥିତ ଲିଙ୍କଗୁଡ଼ିକ ପାଇଁ ଡିଫଲ୍ଟ ଆପ ପରିବର୍ତ୍ତନ କରିବେ?</translation>

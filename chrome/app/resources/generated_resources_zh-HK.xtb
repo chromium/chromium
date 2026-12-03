@@ -1691,7 +1691,6 @@
 <translation id="2849926636739429924">更多「<ph name="TAB_GROUP_NAME" />」嘅選項</translation>
 <translation id="285033512555869047">已關閉</translation>
 <translation id="2851291081585704741">您已離線</translation>
-<translation id="2851527955600412545">你的機構已更新「Chrome 版 Gemini Enterprise」的政策。對話記錄可能不會保留。</translation>
 <translation id="285237063405807022">(正在載入)</translation>
 <translation id="2853121255651601031">密碼已儲存</translation>
 <translation id="2855243985454069333">從所有已同步的裝置刪除記錄</translation>
@@ -3884,6 +3883,7 @@
 <translation id="5206980963892466043">受我們的《<ph name="BEGIN_LINK_TERMS" />條款<ph name="END_LINK_TERMS" />》、《<ph name="BEGIN_LINK_LOCATION_TERMS" />韓國定位條款<ph name="END_LINK_LOCATION_TERMS" />》和《<ph name="BEGIN_LINK_PRIVACY" />私隱聲明<ph name="END_LINK_PRIVACY" />》約束。</translation>
 <translation id="5209320130288484488">找不到裝置</translation>
 <translation id="5209513429611499188">已有使用量 (數據來自 <ph name="USAGE_PAGE" /> 使用量頁面) 的 HID 裝置</translation>
+<translation id="5210365745912300556">關閉分頁</translation>
 <translation id="5211174138048232917">匯出記錄檔案</translation>
 <translation id="5213114823401215820">重新開啟先前關閉的群組</translation>
 <translation id="5214639857958972833">建立咗「<ph name="BOOKMARK_TITLE" />」書籤。</translation>
@@ -5749,7 +5749,6 @@
 <translation id="7293774463163321848">搜尋記錄、Gemini 記錄和密碼可以在相應的管理設定中刪除</translation>
 <translation id="7296503797589217366">揀資料夾：<ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">將所瀏覽頁面的資料儲存至「Google 錢包」</translation>
-<translation id="7297535265731442945">Gemini Enterprise 已更新</translation>
 <translation id="7297726121602187087">深綠色</translation>
 <translation id="7298195798382681320">建議</translation>
 <translation id="7299515639584427954">是否變更開啟支援連結的預設應用程式？</translation>

@@ -1690,7 +1690,6 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2849926636739429924">További lehetőségek a következőhöz: <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">Zárva</translation>
 <translation id="2851291081585704741">Offline állapotban van</translation>
-<translation id="2851527955600412545">Szervezete frissítette a Gemini Enterprise a Chrome-ban szolgáltatásra vonatkozó irányelveit. Előfordulhat, hogy a csevegési előzmények nem kerülnek átvitelre.</translation>
 <translation id="285237063405807022">(betöltés…)</translation>
 <translation id="2853121255651601031">A jelszó mentése megtörtént</translation>
 <translation id="2855243985454069333">Az összes bejelentkezett eszközről törli az előzményeket</translation>
@@ -3885,6 +3884,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="5206980963892466043">A funkció használatára az <ph name="BEGIN_LINK_TERMS" />Általános Szerződési Feltételek<ph name="END_LINK_TERMS" />, a <ph name="BEGIN_LINK_LOCATION_TERMS" />Koreai tartózkodási helyre vonatkozó feltételek<ph name="END_LINK_LOCATION_TERMS" /> és az <ph name="BEGIN_LINK_PRIVACY" />Adatvédelmi közlemény<ph name="END_LINK_PRIVACY" /> vonatkozik.</translation>
 <translation id="5209320130288484488">Nem találhatók eszközök</translation>
 <translation id="5209513429611499188">HID-eszközök tárhelyhasználatokkal a következő használati oldalról: <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Lap bezárása</translation>
 <translation id="5211174138048232917">Előzményfájlok exportálása</translation>
 <translation id="5213114823401215820">Bezárt csoport ismételt megnyitása</translation>
 <translation id="5214639857958972833">„<ph name="BOOKMARK_TITLE" />” könyvjelző létrehozva.</translation>
@@ -5755,7 +5755,6 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="7293774463163321848">A keresési előzmények, a Gemini-előzmények és a jelszavak a kezelési beállításokban törölhetők.</translation>
 <translation id="7296503797589217366">Mappa (<ph name="FOLDER_TITLE" />) kijelölése</translation>
 <translation id="7297228218361240128">Információk mentése a Google Walletbe a megtekintett oldalakról</translation>
-<translation id="7297535265731442945">A Gemini Enterprise frissítve lett</translation>
 <translation id="7297726121602187087">Sötétzöld</translation>
 <translation id="7298195798382681320">Ajánlott</translation>
 <translation id="7299515639584427954">Módosítja a támogatott linkekhez tartozó alapértelmezett alkalmazást?</translation>

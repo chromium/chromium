@@ -1683,7 +1683,6 @@
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" /> ಗಾಗಿ ಇನ್ನಷ್ಟು ಆಯ್ಕೆಗಳು</translation>
 <translation id="285033512555869047">ಮುಚ್ಚಿದೆ</translation>
 <translation id="2851291081585704741">ನೀವು ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿದ್ದೀರಿ</translation>
-<translation id="2851527955600412545">ನಿಮ್ಮ ಸಂಸ್ಥೆಯು Chrome ನಲ್ಲಿ Gemini Enterprise ಗಾಗಿ ತನ್ನ ನೀತಿಗಳನ್ನು ಅಪ್‌ಡೇಟ್ ಮಾಡಿದೆ. ನಿಮ್ಮ ಚಾಟ್ ಇತಿಹಾಸವನ್ನು ಕ್ಯಾರಿ ಓವರ್ ಮಾಡಲಾಗದಿರಬಹುದು.</translation>
 <translation id="285237063405807022">(ಲೋಡ್ ಆಗುತ್ತಿದೆ)</translation>
 <translation id="2853121255651601031">ಪಾಸ್‌ವರ್ಡ್ ಸೇವ್ ಮಾಡಲಾಗಿದೆ</translation>
 <translation id="2855243985454069333">ಎಲ್ಲಾ ಸಿಂಕ್ ಮಾಡಿದ ಸಾಧನಗಳಿಂದ ಇತಿಹಾಸವನ್ನು ಅಳಿಸುತ್ತದೆ</translation>
@@ -3878,6 +3877,7 @@
 <translation id="5206980963892466043">ನಮ್ಮ <ph name="BEGIN_LINK_TERMS" />ನಿಯಮಗಳು<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />ಕೊರಿಯನ್ ಸ್ಥಳ ನಿಯಮಗಳು<ph name="END_LINK_LOCATION_TERMS" /> ಮತ್ತು <ph name="BEGIN_LINK_PRIVACY" />ಗೌಪ್ಯತಾ ಸೂಚನೆ<ph name="END_LINK_PRIVACY" /> ಅನ್ವಯವಾಗುತ್ತವೆ.</translation>
 <translation id="5209320130288484488">ಯಾವ ಸಾಧನಗಳೂ ಕಂಡುಬಂದಿಲ್ಲ</translation>
 <translation id="5209513429611499188">ಬಳಕೆಯ ಮಾಹಿತಿಯ ಪುಟ <ph name="USAGE_PAGE" />ನ ಪ್ರಕಾರ HID ಸಾಧನಗಳ ಬಳಕೆಗಳು</translation>
+<translation id="5210365745912300556">ಟ್ಯಾಬ್ ಅನ್ನು ಮುಚ್ಚಿ</translation>
 <translation id="5211174138048232917">ಇತಿಹಾಸದ ಫೈಲ್‌ಗಳನ್ನು ಎಕ್ಸ್‌ಪೋರ್ಟ್ ಮಾಡಿ</translation>
 <translation id="5213114823401215820">ಮುಚ್ಚಿದ ಗುಂಪನ್ನು ಮರುತೆರೆಯಿರಿ</translation>
 <translation id="5214639857958972833">'<ph name="BOOKMARK_TITLE" />' ಬುಕ್‌ಮಾರ್ಕ್ ರಚಿಸಲಾಗಿದೆ.</translation>
@@ -5749,7 +5749,6 @@
 <translation id="7293774463163321848">ಹುಡುಕಾಟ ಇತಿಹಾಸ, Gemini ಇತಿಹಾಸ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್‌ಗಳನ್ನು ಅವುಗಳ ನಿರ್ವಹಣಾ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಅಳಿಸಬಹುದು</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> ಫೋಲ್ಡರ್ ಆಯ್ಕೆಮಾಡಿ</translation>
 <translation id="7297228218361240128">ನೀವು ವೀಕ್ಷಿಸುವ ಪುಟಗಳಿಂದ Google Wallet ಗೆ ಮಾಹಿತಿಯನ್ನು ಸೇವ್ ಮಾಡಿ</translation>
-<translation id="7297535265731442945">Gemini Enterprise ಅನ್ನು ಅಪ್‌ಡೇಟ್ ಮಾಡಲಾಗಿದೆ</translation>
 <translation id="7297726121602187087">ಗಾಢ ಹಸಿರು</translation>
 <translation id="7298195798382681320">ಶಿಫಾರಸು ಮಾಡಲಾಗಿದೆ</translation>
 <translation id="7299515639584427954">ಬೆಂಬಲಿತ ಲಿಂಕ್‌ಗಳ ಡೀಫಾಲ್ಟ್ ಆ್ಯಪ್ ಅನ್ನು ಬದಲಾಯಿಸುವುದೇ?</translation>

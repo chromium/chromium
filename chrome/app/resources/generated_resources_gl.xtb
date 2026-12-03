@@ -1679,7 +1679,6 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="2849926636739429924">Máis opcións de <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">Pechado</translation>
 <translation id="2851291081585704741">Estás sen conexión</translation>
-<translation id="2851527955600412545">A túa organización actualizou as súas políticas para Gemini Enterprise en Chrome. É posible que non se transfira o teu historial de chats.</translation>
 <translation id="285237063405807022">(cargando)</translation>
 <translation id="2853121255651601031">Gardouse o contrasinal</translation>
 <translation id="2855243985454069333">Elimina o historial de todos os dispositivos sincronizados</translation>
@@ -3875,6 +3874,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="5206980963892466043">Aplícanse as nosas <ph name="BEGIN_LINK_TERMS" />Condicións<ph name="END_LINK_TERMS" />, as <ph name="BEGIN_LINK_LOCATION_TERMS" />Condicións de localización de Corea<ph name="END_LINK_LOCATION_TERMS" /> e o <ph name="BEGIN_LINK_PRIVACY" />Aviso de privacidade<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">Non se atopou ningún dispositivo</translation>
 <translation id="5209513429611499188">Dispositivos HID con usos da páxina de uso <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Pechar pestana</translation>
 <translation id="5211174138048232917">Exportar ficheiros do historial</translation>
 <translation id="5213114823401215820">Volver abrir grupo pechado</translation>
 <translation id="5214639857958972833">Marcador creado: <ph name="BOOKMARK_TITLE" />.</translation>
@@ -5740,7 +5740,6 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="7293774463163321848">O historial de busca, o historial de Gemini e os contrasinais poden eliminarse na configuración de xestión correspondente</translation>
 <translation id="7296503797589217366">Seleccionar o cartafol <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Garda información en Google Wallet a partir das páxinas que consultes</translation>
-<translation id="7297535265731442945">Actualizouse Gemini Enterprise</translation>
 <translation id="7297726121602187087">Verde escuro</translation>
 <translation id="7298195798382681320">Recomendada</translation>
 <translation id="7299515639584427954">Queres cambiar a aplicación predeterminada para abrir as ligazóns compatibles?</translation>

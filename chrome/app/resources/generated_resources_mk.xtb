@@ -1692,7 +1692,6 @@
 <translation id="2849926636739429924">Повеќе опции за <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">Затворено</translation>
 <translation id="2851291081585704741">Офлајн сте</translation>
-<translation id="2851527955600412545">Вашата организација ги ажурира своите правила за Gemini Enterprise во Chrome. Вашата историја на разговори може да не се пренесе.</translation>
 <translation id="285237063405807022">(се вчитува)</translation>
 <translation id="2853121255651601031">Лозинката е зачувана</translation>
 <translation id="2855243985454069333">Ќе се избрише историјата од сите синхронизирани уреди</translation>
@@ -3888,6 +3887,7 @@
 <translation id="5206980963892466043">Важат нашите <ph name="BEGIN_LINK_TERMS" />Услови<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />„Услови за локација“ за Кореја<ph name="END_LINK_LOCATION_TERMS" /> и <ph name="BEGIN_LINK_PRIVACY" />Известување за приватност<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">Не се пронајдени уреди</translation>
 <translation id="5209513429611499188">HID-уреди со искористеност од страницата за користење <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Затвори картичка</translation>
 <translation id="5211174138048232917">Извезете ги датотеките со историја</translation>
 <translation id="5213114823401215820">Повторно отвори ја затворената група</translation>
 <translation id="5214639857958972833">Обележувачот „<ph name="BOOKMARK_TITLE" />“ е создаден.</translation>
@@ -5758,7 +5758,6 @@
 <translation id="7293774463163321848">Историјата на пребарување, историјата на Gemini и лозинките може да се избришат во нивните поставки за управување</translation>
 <translation id="7296503797589217366">Изберете ја папката <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Зачувувајте податоци во Google Wallet од страниците што ги прегледувате</translation>
-<translation id="7297535265731442945">Gemini Enterprise се ажурира</translation>
 <translation id="7297726121602187087">Темнозелена</translation>
 <translation id="7298195798382681320">Препорачано</translation>
 <translation id="7299515639584427954">Да се промените стандардната апликација за линковите за поддршка?</translation>

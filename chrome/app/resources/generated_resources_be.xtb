@@ -1678,7 +1678,6 @@
 <translation id="2849926636739429924">Іншыя варыянты для групы ўкладак "<ph name="TAB_GROUP_NAME" />"</translation>
 <translation id="285033512555869047">Закрытая</translation>
 <translation id="2851291081585704741">Вы па-за сеткай</translation>
-<translation id="2851527955600412545">Ваша арганізацыя змяніла палітыкі для Gemini Enterprise ў Chrome. Гісторыя чата можа не перанесціся.</translation>
 <translation id="285237063405807022">(загружаецца)</translation>
 <translation id="2853121255651601031">Пароль захаваны</translation>
 <translation id="2855243985454069333">Гісторыя будзе выдалена з усіх сінхранізаваных прылад</translation>
@@ -3874,6 +3873,7 @@
 <translation id="5206980963892466043">Дзейнічаюць нашы <ph name="BEGIN_LINK_TERMS" />Умовы выкарыстання<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Умовы выкарыстання геаданых у Карэі<ph name="END_LINK_LOCATION_TERMS" /> і <ph name="BEGIN_LINK_PRIVACY" />Паведамленне аб прыватнасці<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">Прылады не знойдзены</translation>
 <translation id="5209513429611499188">Прылады HID з тыпамі выкарыстання са старонкі <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Закрыць укладку</translation>
 <translation id="5211174138048232917">Экспартаваць файлы гісторыі</translation>
 <translation id="5213114823401215820">Зноў адкрыць закрытую групу</translation>
 <translation id="5214639857958972833">Створана закладка "<ph name="BOOKMARK_TITLE" />".</translation>
@@ -5747,7 +5747,6 @@
 <translation id="7293774463163321848">Гісторыю пошуку, гісторыю ўзаемадзеяння з Gemini і паролі можна выдаліць у наладах кіравання імі</translation>
 <translation id="7296503797589217366">Выберыце папку <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Захаванне інфармацыі ў Google Кашальку са старонак, якія вы праглядаеце</translation>
-<translation id="7297535265731442945">Налады сэрвісу Gemini Enterprise абноўлены</translation>
 <translation id="7297726121602187087">Цёмна-зялёны</translation>
 <translation id="7298195798382681320">Рэкамендавана</translation>
 <translation id="7299515639584427954">Змяніць стандартную праграму для адкрыцця спасылак, якія падтрымліваюцца?</translation>

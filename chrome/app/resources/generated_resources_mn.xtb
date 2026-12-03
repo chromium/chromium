@@ -1691,7 +1691,6 @@
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" />-н бусад сонголт</translation>
 <translation id="285033512555869047">Хаалттай</translation>
 <translation id="2851291081585704741">Та офлайн байна</translation>
-<translation id="2851527955600412545">Танай байгууллага Chrome дахь Gemini Enterprise-н бодлогоо шинэчилсэн. Таны чатын түүхийг шилжүүлэхгүй байж магадгүй.</translation>
 <translation id="285237063405807022">(ачаалж байна)</translation>
 <translation id="2853121255651601031">Нууц үгийг хадгалсан</translation>
 <translation id="2855243985454069333">Синк хийсэн бүх төхөөрөмжөөс түүхийг устгана</translation>
@@ -3886,6 +3885,7 @@
 <translation id="5206980963892466043">Манай <ph name="BEGIN_LINK_TERMS" />Нөхцөл<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Бүгд Найрамдах Солонгос Улсын Байршлын үйлчилгээний нөхцөл<ph name="END_LINK_LOCATION_TERMS" />, <ph name="BEGIN_LINK_PRIVACY" />Нууцлалын сануулга<ph name="END_LINK_PRIVACY" /> хэрэгжинэ.</translation>
 <translation id="5209320130288484488">Төхөөрөмж олдсонгүй</translation>
 <translation id="5209513429611499188"><ph name="USAGE_PAGE" /> ашиглалтын хуудасны ашиглалттай HID төхөөрөмжүүд</translation>
+<translation id="5210365745912300556">Табыг хаах</translation>
 <translation id="5211174138048232917">Түүхийн файл экспортлох</translation>
 <translation id="5213114823401215820">Хаасан бүлгийг дахин нээх</translation>
 <translation id="5214639857958972833">'<ph name="BOOKMARK_TITLE" />' хавчуурга үүсгэсэн.</translation>
@@ -5754,7 +5754,6 @@
 <translation id="7293774463163321848">Хайлтын түүх, Gemini-н түүх, нууц үгийг удирдлагын тохиргооноос нь устгаж болно</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> фолдерыг сонгох</translation>
 <translation id="7297228218361240128">Үзсэн хуудаснуудаасаа Google Wallet-д мэдээлэл хадгалах</translation>
-<translation id="7297535265731442945">Gemini Enterprise-г шинэчилсэн</translation>
 <translation id="7297726121602187087">Бараан ногоон</translation>
 <translation id="7298195798382681320">Санал болгосон</translation>
 <translation id="7299515639584427954">Тусламж дэмжлэгийн холбоосын өгөгдмөл аппыг өөрчлөх үү?</translation>

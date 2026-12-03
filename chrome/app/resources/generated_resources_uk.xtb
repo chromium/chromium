@@ -1692,7 +1692,6 @@
 <translation id="2849926636739429924">Більше опцій для групи вкладок "<ph name="TAB_GROUP_NAME" />"</translation>
 <translation id="285033512555869047">Закрито</translation>
 <translation id="2851291081585704741">Ви не в мережі</translation>
-<translation id="2851527955600412545">Адміністратор вашої організації оновив правила для Gemini Enterprise у Chrome. Історія чатів може не перенестися.</translation>
 <translation id="285237063405807022">(завантажується)</translation>
 <translation id="2853121255651601031">Пароль збережено</translation>
 <translation id="2855243985454069333">Історію буде видалено з усіх синхронізованих пристроїв</translation>
@@ -3887,6 +3886,7 @@
 <translation id="5206980963892466043">Застосовуються наші <ph name="BEGIN_LINK_TERMS" />Умови<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Умови використання геоданих у Кореї<ph name="END_LINK_LOCATION_TERMS" /> і <ph name="BEGIN_LINK_PRIVACY" />Примітка про конфіденційність<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">Пристрої не знайдено.</translation>
 <translation id="5209513429611499188">Пристрої HID із використанням на сторінці <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Закрити вкладку</translation>
 <translation id="5211174138048232917">Експортувати файли історії</translation>
 <translation id="5213114823401215820">Знову відкрити закриту групу</translation>
 <translation id="5214639857958972833">Створено закладку "<ph name="BOOKMARK_TITLE" />".</translation>
@@ -5758,7 +5758,6 @@
 <translation id="7293774463163321848">Ви можете видаляти історію пошуку, історію Gemini і паролі у відповідному розділі налаштувань</translation>
 <translation id="7296503797589217366">Вибрати папку "<ph name="FOLDER_TITLE" />"</translation>
 <translation id="7297228218361240128">Зберігайте в Google Гаманці інформацію зі сторінок, які переглядаєте</translation>
-<translation id="7297535265731442945">Gemini Enterprise оновлено</translation>
 <translation id="7297726121602187087">Темно-зелений</translation>
 <translation id="7298195798382681320">Рекомендоване</translation>
 <translation id="7299515639584427954">Змінити додаток за умовчанням для підтримуваних посилань?</translation>

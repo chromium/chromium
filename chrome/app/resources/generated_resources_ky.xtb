@@ -1692,7 +1692,6 @@
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" />: кошумча параметрлер</translation>
 <translation id="285033512555869047">Жабык</translation>
 <translation id="2851291081585704741">Интернет жок</translation>
-<translation id="2851527955600412545">Уюмуңуз Chrome'догу Gemini Enterprise үчүн эрежелерин жаңыртты. Сүйлөшүүлөрүңүздүн таржымалы өткөрүлбөшү мүмкүн.</translation>
 <translation id="285237063405807022">(жүктөлүүдө)</translation>
 <translation id="2853121255651601031">Сырсөз сакталды</translation>
 <translation id="2855243985454069333">Шайкештирилген бардык түзмөктөрүңүздөгү таржымал өчүрүлөт</translation>
@@ -3888,6 +3887,7 @@
 <translation id="5206980963892466043"><ph name="BEGIN_LINK_TERMS" />Шарттарыбыз<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Жайгашкан жерге байланыштуу маалыматты колдонуу шарттарыбыз (Кореядагылар үчүн)<ph name="END_LINK_LOCATION_TERMS" /> жана <ph name="BEGIN_LINK_PRIVACY" />Купуялык билдирүүбүз<ph name="END_LINK_PRIVACY" /> колдонулат.</translation>
 <translation id="5209320130288484488">Түзмөктөр табылган жок</translation>
 <translation id="5209513429611499188"><ph name="USAGE_PAGE" /> колдонуу барагынан алынган HID түзмөктөрүнүн колдонулушу</translation>
+<translation id="5210365745912300556">Өтмөктү жабуу</translation>
 <translation id="5211174138048232917">Таржымал файлдарын экспорттоо</translation>
 <translation id="5213114823401215820">Жабылган топту кайра ачуу</translation>
 <translation id="5214639857958972833">'<ph name="BOOKMARK_TITLE" />' кыстармасы түзүлдү.</translation>
@@ -5756,7 +5756,6 @@
 <translation id="7293774463163321848">Издөө таржымалын, Gemini'дагы аракеттерди жана сырсөздөрдү алардын параметрлеринен өчүрсөңүз болот</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> папкасын тандоо</translation>
 <translation id="7297228218361240128">Көргөн барактардан маалыматты Google Капчыкка сактоо</translation>
-<translation id="7297535265731442945">Gemini Enterprise жаңыртылды</translation>
 <translation id="7297726121602187087">Күңүрт жашыл</translation>
 <translation id="7298195798382681320">Сунушталат</translation>
 <translation id="7299515639584427954">Колдоого алынган шилтемелерди ачуучу демейки колдонмону өзгөртөсүзбү?</translation>

@@ -497,6 +497,15 @@ Nếu bạn đặt chính sách này thành PromptInTab, thì khi phiên xác th
 <translation id="1386369130542976774">Chỉ định khoảng thời gian hằng tuần không thể sử dụng thiết bị ChromeOS</translation>
 <translation id="138847842893090358">Báo cáo trạng thái cập nhật hệ điều hành</translation>
 <translation id="1389138080311956934">Tiết kiệm bộ nhớ ở mức tối đa.</translation>
+<translation id="1389862042962362405">Ngăn chặn việc xoá cookie thủ công trên <ph name="YOUTUBE_PRODUCT_NAME" />.
+
+Chính sách này nhằm mục đích ngăn chặn người dùng truy cập <ph name="YOUTUBE_PRODUCT_NAME" /> trái phép sau khi xoá thủ công cookie trên <ph name="YOUTUBE_PRODUCT_NAME" /> khỏi trang cài đặt trang web.
+
+Nếu bạn đặt chính sách này thành Enabled (Bật), cookie trên <ph name="YOUTUBE_PRODUCT_NAME" /> sẽ không bị xoá thủ công.
+
+Nếu bạn đặt chính sách này thành Disabled (Tắt) hoặc không đặt, cookie trên <ph name="YOUTUBE_PRODUCT_NAME" /> sẽ được xoá một cách bình thường.
+
+Lưu ý: Chính sách này chỉ ngăn chặn việc xoá thủ công từ giao diện người dùng cài đặt trang web. Chính sách này không ngăn chặn việc tự động xoá theo chính sách <ph name="CLEAR_BROWSING_DATA_ON_EXIT_LIST_POLICY_NAME" /> hoặc chính sách <ph name="BROWSING_DATA_LIFETIME_POLICY_NAME" />. Người dùng vẫn có thể xoá tất cả cookie của họ thông qua hộp thoại Xoá dữ liệu duyệt web, bất kể chính sách này.</translation>
 <translation id="1390529781843037070">Nếu bạn đặt thành Bật hoặc không đặt chính sách này, thì người dùng sẽ có thể in bằng <ph name="CLOUD_PRINT_NAME" /> từ hộp thoại in trên <ph name="PRODUCT_NAME" />. <ph name="PRODUCT_NAME" /> có thể gửi các tài liệu tới <ph name="CLOUD_PRINT_NAME" /> để in. Điều này không ngăn người dùng gửi lệnh in trên các trang web.
 
       Nếu bạn đặt chính sách này thành Tắt, người dùng sẽ không thể in bằng <ph name="CLOUD_PRINT_NAME" /> từ hộp thoại in trên <ph name="PRODUCT_NAME" />.
@@ -3744,6 +3753,13 @@ Chính sách này chỉ áp dụng cho <ph name="PRODUCT_NAME" /> và không ả
 
       Các trang web được định cấu hình sẽ tự động mở trong trình duyệt khác không phải là <ph name="PRODUCT_NAME" />.</translation>
 <translation id="3252724033247471310">Cho phép chụp Thẻ cùng nguồn gốc theo các nguồn gốc này</translation>
+<translation id="3253165262360868986">Cho phép thiết lập danh sách các mẫu URL chỉ định những trang web mà các thành phần tích hợp của ứng dụng Gemini không thể trực tiếp hành động trên các trang trên trang web.
+
+Những URL không khớp với danh sách cho phép hoặc danh sách chặn sẽ sử dụng <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />.
+
+Nếu một URL khớp với cả danh sách cho phép và danh sách chặn thì bộ lọc cụ thể nhất sẽ xác định xem URL đó được cho phép hay bị chặn. Nếu các bộ lọc có mức độ cụ thể như nhau trong cả hai danh sách đều khớp thì danh sách cho phép sẽ được ưu tiên.
+
+Để biết thông tin chi tiết về các mẫu URL hợp lệ, vui lòng xem tại https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
 <translation id="325374928725737694">Nếu bạn tắt chính sách này thì ứng dụng web kiosk không thể hoạt động khi không có mạng. Lời nhắc kiểm tra kết nối mạng sẽ chỉ hiển thị khi phiên kiosk bắt đầu nếu thiết bị không có kết nối mạng. Điều này sẽ đảm bảo rằng thiết bị có kết nối mạng trước khi ứng dụng khởi chạy thành công.
 
 Lời nhắc kiểm tra kết nối mạng có thể không hiển thị nếu ứng dụng được thiết lập để tự động khởi chạy và <ph name="PROMPT_POLICY_NAME" /> (<ph name="PROMPT_POLICY_URL" />) đã tắt.
@@ -4639,6 +4655,8 @@ Trên <ph name="MS_WIN_NAME" />, chính sách này chỉ có trên các phiên b
 
 Trên <ph name="MAC_OS_NAME" />, chính sách này chỉ có trên các phiên bản được quản lý qua MDM (Quản lý thiết bị di động), đã liên kết với một miền qua MCX hoặc đã đăng ký <ph name="CHROME_ENTERPRISE_CORE_NAME" />.</translation>
 <translation id="3845318141474759319">Cho phép dùng Hình nền AI tạo sinh nhưng không tham gia cải tiến mô hình AI</translation>
+<translation id="3847544623017056918">Dự đoán các thao tác mạng trên bất kỳ mạng nào không phải là mạng di động
+          (Không còn được dùng trong phiên bản 50, bị loại bỏ trong phiên bản 52 trên các nền tảng không phải <ph name="IOS_NAME" />. Trên <ph name="IOS_NAME" />, nếu bạn đặt chính sách này thành 1, tính năng tải trước trang web sẽ chỉ hoạt động khi có kết nối Wi-Fi; trên các nền tảng khác sau phiên bản 52, chính sách này được coi là 0 – dự đoán các thao tác mạng trên mọi kết nối mạng.)</translation>
 <translation id="3848302969721895938">Tắt ServiceWorkerAutoPreload</translation>
 <translation id="3849923496599301707">Buộc cho phép Ứng dụng Chrome ở chế độ Kiosk</translation>
 <translation id="3851443303439635700">Kiểm soát ngưỡng lồng, là ngưỡng mà trước đó hàm JavaScript setTimeout() bắt đầu bị kẹp</translation>
@@ -8216,6 +8234,11 @@ Chính sách này không còn được dùng kể từ M124.</translation>
 <translation id="602318745029752898">Cho phép dùng các giọng nói của tính năng chuyển văn bản sang lời nói trên mạng nâng cao trong tính năng Chọn để nói</translation>
 <translation id="6026722971789064331">Kiểm soát việc sử dụng API Hệ thống tệp để ghi</translation>
 <translation id="602728333950205286">URL instant của nhà cung cấp dịch vụ tìm kiếm mặc định</translation>
+<translation id="6029494776986262071">Chính sách này kiểm soát tính năng dự đoán mạng trong <ph name="PRODUCT_NAME" />. Chính sách này còn kiểm soát tính năng tìm nạp trước DNS, kết nối trước TCP và SSL, cũng như tính năng kết xuất trước trang web.
+
+      Nếu bạn đặt chính sách này, người dùng sẽ không thể thay đổi tuỳ chọn này. Nếu bạn không đặt chính sách này, tính năng dự đoán mạng sẽ bật nhưng người dùng có thể thay đổi tuỳ chọn này.
+
+      Trên <ph name="IOS_NAME" />, chính sách này kiểm soát việc tải trước trang web trong <ph name="PRODUCT_NAME" />. Nếu bạn đặt chính sách này thành 1, tính năng tải trước trang web sẽ chỉ hoạt động khi có kết nối Wi-Fi. Nếu bạn không đặt chính sách này, tính năng tải trước trang web sẽ được đặt mặc định là chỉ hoạt động khi có kết nối Wi-Fi và người dùng có thể thay đổi tuỳ chọn này.</translation>
 <translation id="603410445099326293">Tham số cho URL đề xuất sử dụng POST</translation>
 <translation id="6034341625190551415">Kiểm soát phiên công khai và loại tài khoản kiosk.</translation>
 <translation id="6035597431797865964">Cho phép Phiên khách được quản lý tiếp tục hiển thị các thuộc tính</translation>
@@ -12101,6 +12124,13 @@ Nếu bạn không đặt chính sách này, thì giá trị mặc định chung
 
       Nếu bạn không đặt chính sách này, thì chu kỳ mặc định là 15 phút sẽ được áp dụng.</translation>
 <translation id="8420426128163801949">Cho phép người dùng bật hoặc tắt Bluetooth</translation>
+<translation id="8420679458381299852">Cho phép thiết lập danh sách các mẫu URL chỉ định những trang web mà các thành phần tích hợp của ứng dụng Gemini có thể trực tiếp hành động trên các trang trên trang web.
+
+Những URL không khớp với danh sách cho phép hoặc danh sách chặn sẽ sử dụng <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />.
+
+Nếu một URL khớp với cả danh sách cho phép và danh sách chặn thì bộ lọc cụ thể nhất sẽ xác định xem URL đó được cho phép hay bị chặn. Nếu các bộ lọc có mức độ cụ thể như nhau trong cả hai danh sách đều khớp thì danh sách cho phép sẽ được ưu tiên.
+
+Để biết thông tin chi tiết về các mẫu URL hợp lệ, vui lòng xem tại https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
 <translation id="8421202694245456861">Định cấu hình tính năng phụ đề <ph name="CLASS_TOOLS_NAME" /></translation>
 <translation id="8422658829373743789">Kiểm soát thao tác mới cho việc gửi sự kiện trên các đối tượng kiểm soát biểu mẫu đã tắt</translation>
 <translation id="8423237137411858515">Duy trì các tệp trên máy ở chế độ chỉ có thể đọc</translation>

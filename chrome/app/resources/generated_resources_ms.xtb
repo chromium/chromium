@@ -481,7 +481,6 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1517467582299994451">Untuk menghantar dengan kod, hidupkan tetapan penyegerakan penyemak imbas Chrome</translation>
 <translation id="1521442365706402292">Uruskan sijil</translation>
 <translation id="1524903662136734524">Tambahkan daripada Drive</translation>
-<translation id="1525266364271290250">Organisasi anda telah mengemaskinikan dasar dan menghendaki anda melancarkan semula penyemak imbas anda untuk terus menggunakan Gemini Enterprise dalam Chrome</translation>
 <translation id="1526274304859009691">Log masuk untuk mendapatkan sambungan anda dan pelbagai lagi daripada <ph name="DEVICE" /></translation>
 <translation id="1526560967942511387">Dokumen Tidak Bertajuk</translation>
 <translation id="1529769834253316556">Tinggi baris</translation>
@@ -1700,7 +1699,6 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2849926636739429924">Lagi pilihan untuk <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">Tertutup</translation>
 <translation id="2851291081585704741">Anda di luar talian</translation>
-<translation id="2851527955600412545">Organisasi anda mengemaskinikan dasar mereka untuk Gemini Enterprise dalam Chrome. Sejarah sembang anda mungkin tidak dipindahkan.</translation>
 <translation id="285237063405807022">(memuatkan)</translation>
 <translation id="2853121255651601031">Kata Laluan Disimpan</translation>
 <translation id="2855243985454069333">Memadamkan sejarah daripada semua peranti yang disegerakkan</translation>
@@ -3908,6 +3906,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5206980963892466043"><ph name="BEGIN_LINK_TERMS" />Syarat<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Syarat Lokasi Korea<ph name="END_LINK_LOCATION_TERMS" /> dan <ph name="BEGIN_LINK_PRIVACY" />Notis Privasi<ph name="END_LINK_PRIVACY" /> kami digunakan.</translation>
 <translation id="5209320130288484488">Tiada peranti ditemui</translation>
 <translation id="5209513429611499188">Peranti HID dengan penggunaan dari halaman penggunaan <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Tutup tab</translation>
 <translation id="5211174138048232917">Eksport Fail Sejarah</translation>
 <translation id="5213114823401215820">Buka semula kumpulan yang ditutup</translation>
 <translation id="5214639857958972833">Penanda halaman '<ph name="BOOKMARK_TITLE" />' dibuat.</translation>
@@ -5787,7 +5786,6 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="7293774463163321848">Sejarah carian, sejarah Gemini dan kata laluan boleh dipadamkan dalam tetapan pengurusan</translation>
 <translation id="7296503797589217366">Pilih <ph name="FOLDER_TITLE" /> folder</translation>
 <translation id="7297228218361240128">Simpan maklumat pada Google Wallet daripada halaman yang anda lihat</translation>
-<translation id="7297535265731442945">Gemini Enterprise telah dikemaskinikan</translation>
 <translation id="7297726121602187087">Hijau gelap</translation>
 <translation id="7298195798382681320">Disyorkan</translation>
 <translation id="7299515639584427954">Tukar apl lalai untuk pautan yang disokong?</translation>

@@ -480,7 +480,6 @@
 <translation id="1517467582299994451">‏لبث المحتوى باستخدام رمز، يجب تفعيل إعدادات مزامنة متصفّح Chrome.</translation>
 <translation id="1521442365706402292">تنظيم الشهادات</translation>
 <translation id="1524903662136734524">‏الإضافة من Drive</translation>
-<translation id="1525266364271290250">‏عدّلت مؤسستك السياسات، ويتطلب ذلك منك إعادة تشغيل المتصفّح لمواصلة استخدام Gemini Enterprise في Chrome</translation>
 <translation id="1526274304859009691">يمكنك تسجيل الدخول للوصول إلى الإضافات وغيرها من <ph name="DEVICE" /></translation>
 <translation id="1526560967942511387">مستند بلا عنوان</translation>
 <translation id="1529769834253316556">ارتفاع السطر</translation>
@@ -1687,7 +1686,6 @@
 <translation id="2849926636739429924">خيارات إضافية لـ "<ph name="TAB_GROUP_NAME" />"</translation>
 <translation id="285033512555869047">مغلقة</translation>
 <translation id="2851291081585704741">لا يتوفر اتصال بالإنترنت</translation>
-<translation id="2851527955600412545">‏عدّلت مؤسستك سياساتها المتعلّقة بـ Gemini Enterprise في Chrome. وقد لا يتم نقل سجلّ المحادثات.</translation>
 <translation id="285237063405807022">(جارٍ تحميله)</translation>
 <translation id="2853121255651601031">تم حفظ كلمة المرور.</translation>
 <translation id="2855243985454069333">سيتم حذف السجلّ من جميع الأجهزة التي تمت مزامنتها</translation>
@@ -3893,6 +3891,7 @@
 <translation id="5206980963892466043">تنطبق <ph name="BEGIN_LINK_TERMS" />بنود الخدمة<ph name="END_LINK_TERMS" />، و<ph name="BEGIN_LINK_LOCATION_TERMS" />بنود خدمة الموقع الجغرافي في كوريا<ph name="END_LINK_LOCATION_TERMS" />، و<ph name="BEGIN_LINK_PRIVACY" />إشعار الخصوصية<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">لم يتم العثور على أي أجهزة</translation>
 <translation id="5209513429611499188">‏أجهزة HID لها الاستخدامات المحدّدة في صفحة الاستخدام <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">إغلاق علامة التبويب</translation>
 <translation id="5211174138048232917">تصدير ملفات السجلّ</translation>
 <translation id="5213114823401215820">إعادة فتح مجموعة تم إغلاقها</translation>
 <translation id="5214639857958972833">تم إنشاء إشارة مرجعية بعنوان "<ph name="BOOKMARK_TITLE" />".</translation>
@@ -5781,7 +5780,6 @@
 <translation id="7293774463163321848">‏يمكنك حذف سجلّ البحث وسجلّ Gemini وكلمات المرور في إعدادات الإدارة الخاصة بكل منها</translation>
 <translation id="7296503797589217366">اختيار المجلد "<ph name="FOLDER_TITLE" />"</translation>
 <translation id="7297228218361240128">‏حفظ المعلومات في "محفظة Google" من الصفحات التي تتم زيارتها</translation>
-<translation id="7297535265731442945">‏تم تعديل Gemini Enterprise</translation>
 <translation id="7297726121602187087">أخضر داكن</translation>
 <translation id="7298195798382681320">موصى بها</translation>
 <translation id="7299515639584427954">هل تريد تغيير التطبيق التلقائي لفتح الروابط المتوافقة؟</translation>

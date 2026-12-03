@@ -481,7 +481,6 @@
 <translation id="1517467582299994451">ដើម្បីបញ្ជូនដោយ​ប្រើ​កូដ សូម​បើក​ការ​កំណត់​សមកាលកម្ម​កម្មវិធីរុករកតាមអ៊ីនធឺណិត Chrome</translation>
 <translation id="1521442365706402292">គ្រប់គ្រងវិញ្ញាបនប័ត្រ</translation>
 <translation id="1524903662136734524">បញ្ចូលពី​ថាស</translation>
-<translation id="1525266364271290250">ស្ថាប័ន​របស់អ្នក​បានធ្វើ​បច្ចុប្បន្នភាព​គោលការណ៍ និង​តម្រូវឱ្យអ្នក​ចាប់ផ្ដើម​កម្មវិធីរុករក​តាមអ៊ីនធឺណិត​របស់អ្នក​ឡើងវិញ ដើម្បី​បន្តប្រើ Gemini Enterprise ក្នុង Chrome</translation>
 <translation id="1526274304859009691">ចូលគណនី ដើម្បី​ទទួលបាន​កម្មវិធីបន្ថែម​របស់អ្នក និង​អ្វីៗជាច្រើនទៀត​ពី<ph name="DEVICE" /></translation>
 <translation id="1526560967942511387">ឯកសារគ្មានចំណងជើង</translation>
 <translation id="1529769834253316556">កម្ពស់​បន្ទាត់</translation>
@@ -1700,7 +1699,6 @@
 <translation id="2849926636739429924">ជម្រើស​ច្រើន​ទៀត​សម្រាប់ <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">បិទ</translation>
 <translation id="2851291081585704741">អ្នកគ្មាន​អ៊ីនធឺណិត​ទេ</translation>
-<translation id="2851527955600412545">ស្ថាប័ន​របស់អ្នក​បានធ្វើ​បច្ចុប្បន្នភាព​គោលការណ៍​របស់ខ្លួន​សម្រាប់ Gemini Enterprise ក្នុង Chrome។ ប្រវត្តិជជែក​របស់អ្នក​ប្រហែលជា​មិនត្រូវបាន​ផ្ទេរទេ។</translation>
 <translation id="285237063405807022">(កំពុង​ផ្ទុក)</translation>
 <translation id="2853121255651601031">បាន​រក្សាទុក​ពាក្យ​សម្ងាត់</translation>
 <translation id="2855243985454069333">លុប​ប្រវត្តិពី​គ្រប់ឧបករណ៍​ដែលបាន​ធ្វើសមកាលកម្ម</translation>
@@ -3905,6 +3903,7 @@
 <translation id="5206980963892466043"><ph name="BEGIN_LINK_TERMS" />លក្ខខណ្ឌ<ph name="END_LINK_TERMS" /> <ph name="BEGIN_LINK_LOCATION_TERMS" />លក្ខខណ្ឌទីតាំងនៅកូរ៉េ<ph name="END_LINK_LOCATION_TERMS" /> និង<ph name="BEGIN_LINK_PRIVACY" />សេចក្ដីជូន​ដំណឹង​អំពីឯកជនភាព<ph name="END_LINK_PRIVACY" />របស់យើងត្រូវបានអនុវត្ត។</translation>
 <translation id="5209320130288484488">គ្មានឧបករណ៍ត្រូវបានរកឃើញទេ</translation>
 <translation id="5209513429611499188">ឧបករណ៍ HID ដែលមានការប្រើប្រាស់ពីទំព័រប្រើប្រាស់ <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">បិទផ្ទាំង</translation>
 <translation id="5211174138048232917">នាំចេញ​ឯកសារ​ប្រវត្តិ</translation>
 <translation id="5213114823401215820">បើកក្រុមដែលបានបិទឡើងវិញ</translation>
 <translation id="5214639857958972833">បានបង្កើត​ចំណាំ '<ph name="BOOKMARK_TITLE" />'។</translation>
@@ -5783,7 +5782,6 @@
 <translation id="7293774463163321848">អាចលុប​ប្រវត្តិ​ស្វែងរក, ប្រវត្តិ Gemini និង​ពាក្យ​សម្ងាត់​នៅក្នុង​ការកំណត់​ការគ្រប់គ្រង​របស់​ពួកវាបាន</translation>
 <translation id="7296503797589217366">ជ្រើសរើស​ថត <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">រក្សាទុក​ព័ត៌មាន​ទៅ Google Wallet ពីទំព័រ​ដែលអ្នក​មើល</translation>
-<translation id="7297535265731442945">Gemini Enterprise ត្រូវបាន​ធ្វើបច្ចុប្បន្នភាព</translation>
 <translation id="7297726121602187087">បៃតង​ចាស់</translation>
 <translation id="7298195798382681320">បានណែនាំ</translation>
 <translation id="7299515639584427954">ប្ដូរ​កម្មវិធី​លំនាំដើម​សម្រាប់​តំណដែលអាចប្រើបាន​ដែរទេ?</translation>

@@ -481,7 +481,6 @@
 <translation id="1517467582299994451">कोड वापरून कास्ट करण्यासाठी, Chrome ब्राउझर सिंक सेटिंग्ज बदला हे सुरू करा</translation>
 <translation id="1521442365706402292">प्रमाणपत्रे व्यवस्थापित करा</translation>
 <translation id="1524903662136734524">Drive वरून जोडा</translation>
-<translation id="1525266364271290250">तुमच्या संस्थेने धोरणे अपडेट केली आहेत आणि Chrome मध्ये Gemini Enterprise वापरणे पुढे सुरू ठेवण्यासाठी तुम्ही तुमचा ब्राउझर पुन्हा लाँच करणे आवश्यक आहे</translation>
 <translation id="1526274304859009691"><ph name="DEVICE" /> वरून तुमची एक्स्टेंशन आणि आणखी बरेच काही मिळवण्यासाठी साइन इन करा</translation>
 <translation id="1526560967942511387">अशीर्षकांकित दस्तऐवज</translation>
 <translation id="1529769834253316556">ओळीची उंची</translation>
@@ -1700,7 +1699,6 @@
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" /> यासाठी आणखी पर्याय</translation>
 <translation id="285033512555869047">बंद आहे</translation>
 <translation id="2851291081585704741">तुम्ही ऑफलाइन आहात</translation>
-<translation id="2851527955600412545">तुमच्या संस्थेने Chrome मधील Gemini Enterprise साठीची तिची धोरणे अपडेट केली आहेत. तुमचा चॅट इतिहास कदाचित ट्रान्सफर केला जाणार नाही.</translation>
 <translation id="285237063405807022">(लोड करत आहे)</translation>
 <translation id="2853121255651601031">पासवर्ड सेव्ह केला</translation>
 <translation id="2855243985454069333">सर्व सिंक केलेल्या डिव्हाइसवरून इतिहास हटवते</translation>
@@ -3906,6 +3904,7 @@
 <translation id="5206980963892466043">आमच्या <ph name="BEGIN_LINK_TERMS" />अटी<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />कोरियन स्थान अटी<ph name="END_LINK_LOCATION_TERMS" /> आणि <ph name="BEGIN_LINK_PRIVACY" />गोपनीयता नोटिस<ph name="END_LINK_PRIVACY" /> लागू होतात.</translation>
 <translation id="5209320130288484488">कोणतीही डिव्हाइसेस आढळली नाहीत</translation>
 <translation id="5209513429611499188"><ph name="USAGE_PAGE" /> या वापर पेजवर वापर असलेली HID डिव्हाइस</translation>
+<translation id="5210365745912300556">टॅब बंद करा</translation>
 <translation id="5211174138048232917">इतिहास फाइल एक्सपोर्ट करा</translation>
 <translation id="5213114823401215820">बंद केलेला गट पुन्हा उघडा</translation>
 <translation id="5214639857958972833">'<ph name="BOOKMARK_TITLE" />' बुकमार्क तयार केले.</translation>
@@ -5787,7 +5786,6 @@ I feel - विटांची इमारत</translation>
 <translation id="7293774463163321848">Search इतिहास, Gemini इतिहास आणि पासवर्ड त्यांच्या व्यवस्थापन सेटिंग्जमधून हटवता येऊ शकतात</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> फोल्डर निवडा</translation>
 <translation id="7297228218361240128">तुम्ही पाहत असलेल्या पेजवरील माहिती Google Wallet मध्ये सेव्ह करा</translation>
-<translation id="7297535265731442945">Gemini Enterprise अपडेट केले आहे</translation>
 <translation id="7297726121602187087">गडद हिरवा</translation>
 <translation id="7298195798382681320">शिफारस केलेले</translation>
 <translation id="7299515639584427954">सपोर्ट असलेल्या लिंकसाठीचे डीफॉल्ट ॲप बदलायचे आहे का?</translation>

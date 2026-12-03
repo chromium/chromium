@@ -1679,7 +1679,6 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" /> – další možnosti</translation>
 <translation id="285033512555869047">Zavřeno</translation>
 <translation id="2851291081585704741">Nemáte připojení k internetu</translation>
-<translation id="2851527955600412545">Vaše organizace aktualizovala zásady pro Gemini Enterprise v Chromu. Historie chatu se nemusí přenést.</translation>
 <translation id="285237063405807022">(načítání)</translation>
 <translation id="2853121255651601031">Heslo uloženo</translation>
 <translation id="2855243985454069333">Vymaže historii ze všech synchronizovaných zařízení</translation>
@@ -3871,6 +3870,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="5206980963892466043">Platí naše <ph name="BEGIN_LINK_TERMS" />smluvní podmínky<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />smluvní podmínky služeb určování polohy v Koreji<ph name="END_LINK_LOCATION_TERMS" /> a <ph name="BEGIN_LINK_PRIVACY" />upozornění ve věci ochrany soukromí<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">Nebyla nalezena žádná zařízení</translation>
 <translation id="5209513429611499188">Zařízení HID s využitím ze stránky využití <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Zavřít kartu</translation>
 <translation id="5211174138048232917">Exportovat soubory historie</translation>
 <translation id="5213114823401215820">Znovu otevřít zavřenou skupinu</translation>
 <translation id="5214639857958972833">Byla vytvořena záložka <ph name="BOOKMARK_TITLE" />.</translation>
@@ -5740,7 +5740,6 @@ Máte # dalších prolomených hesel. Správce hesel Google doporučuje ihned ta
 <translation id="7293774463163321848">Historii vyhledávání, historie Gemini a hesla lze smazat v nastavení jejich správy</translation>
 <translation id="7296503797589217366">Vybrat složku <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Ukládat informace z prohlížených stránek do Peněženky Google</translation>
-<translation id="7297535265731442945">Konfigurace Gemini Enterprise byla aktualizována</translation>
 <translation id="7297726121602187087">Tmavě zelená</translation>
 <translation id="7298195798382681320">Doporučeno</translation>
 <translation id="7299515639584427954">Změnit výchozí aplikaci pro podporované odkazy?</translation>

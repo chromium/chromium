@@ -1679,7 +1679,6 @@
 <translation id="2849926636739429924">მეტი ვარიანტი <ph name="TAB_GROUP_NAME" />-ისთვის</translation>
 <translation id="285033512555869047">დაკეტილია</translation>
 <translation id="2851291081585704741">თქვენ ხაზგარეშე რეჟიმში ხართ</translation>
-<translation id="2851527955600412545">თქვენმა ორგანიზაციამ განაახლა თავისი წესები Chrome-ში Gemini Enterprise-ისთვის. თქვენი ჩეთის ისტორია შეიძლება არ გადმოვიდეს.</translation>
 <translation id="285237063405807022">(იტვირთება)</translation>
 <translation id="2853121255651601031">პაროლი შენახულია</translation>
 <translation id="2855243985454069333">ისტორიის წაშლა ყველა სინქრონიზებული მოწყობილობიდან</translation>
@@ -3875,6 +3874,7 @@
 <translation id="5206980963892466043">მოქმედებს ჩვენი <ph name="BEGIN_LINK_TERMS" />პირობები<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />კორეის მდებარეობის პირობები<ph name="END_LINK_LOCATION_TERMS" /> და <ph name="BEGIN_LINK_PRIVACY" />შეტყობინება მონაცემთა კონფიდენციალურობის წესების თაობაზე<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">მოწყობილობა ნაპოვნი არ არის</translation>
 <translation id="5209513429611499188">HID მოწყობილობები გამოყენებებით გამოყენების გვერდიდან <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">ჩანართის დახურვა</translation>
 <translation id="5211174138048232917">ისტორიის ფაილების ექსპორტი</translation>
 <translation id="5213114823401215820">დახურული ჯგუფის ხელახლა გახსნა</translation>
 <translation id="5214639857958972833">სანიშნე „<ph name="BOOKMARK_TITLE" />“ შეიქმნა.</translation>
@@ -5743,7 +5743,6 @@
 <translation id="7293774463163321848">ძიების ისტორიის, Gemini ისტორიისა და პაროლების წაშლა შესაძლებელია მათი მართვის პარამეტრებიდან</translation>
 <translation id="7296503797589217366">აირჩეს საქაღალდე <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">შეინახეთ ინფორმაცია Google საფულეში გვერდებიდან, რომლებსაც ნახულობთ</translation>
-<translation id="7297535265731442945">Gemini Enterprise განახლდა</translation>
 <translation id="7297726121602187087">მუქი მწვანე</translation>
 <translation id="7298195798382681320">რეკომენდირებულია</translation>
 <translation id="7299515639584427954">გსურთ, შეცვალოთ ნაგულისხმევი აპი მხარდაჭერილი ბმულებისთვის?</translation>

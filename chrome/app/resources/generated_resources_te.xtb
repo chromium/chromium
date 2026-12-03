@@ -1690,7 +1690,6 @@
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" /> కోసం మరిన్ని ఎంపికలు</translation>
 <translation id="285033512555869047">మూసివేసి ఉంది</translation>
 <translation id="2851291081585704741">మీరు ఆఫ్‌లైన్‌లో ఉన్నారు</translation>
-<translation id="2851527955600412545">మీ సంస్థ Chromeలో Gemini Enterprise కోసం దాని పాలసీలను అప్‌డేట్ చేసింది. మీ చాట్ హిస్టరీ క్యారీ ఓవర్ కాకపోవచ్చు.</translation>
 <translation id="285237063405807022">(లోడ్ అవుతోంది)</translation>
 <translation id="2853121255651601031">పాస్‌వర్డ్ సేవ్ చేయబడింది</translation>
 <translation id="2855243985454069333">సింక్ అయి ఉన్న పరికరాలన్నిటి నుండి హిస్టరీని తొలగిస్తుంది</translation>
@@ -3886,6 +3885,7 @@
 <translation id="5206980963892466043">మా <ph name="BEGIN_LINK_TERMS" />నియమాలు<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />కొరియన్ లొకేషన్ నియమాలు<ph name="END_LINK_LOCATION_TERMS" />, ఇంకా <ph name="BEGIN_LINK_PRIVACY" />గోప్యతా ప్రకటన<ph name="END_LINK_PRIVACY" /> వర్తిస్తాయి.</translation>
 <translation id="5209320130288484488">పరికరాలు కనుగొనబడలేదు</translation>
 <translation id="5209513429611499188"><ph name="USAGE_PAGE" /> వినియోగ పేజీలో వినియోగాలు ఉన్న HID పరికరాలు</translation>
+<translation id="5210365745912300556">ట్యాబ్‌ను మూసివేయండి</translation>
 <translation id="5211174138048232917">హిస్టరీ ఫైల్స్‌ను ఎగుమతి చేయండి</translation>
 <translation id="5213114823401215820">మూసిన గ్రూప్‌ను మళ్లీ తెరువు</translation>
 <translation id="5214639857958972833">'<ph name="BOOKMARK_TITLE" />' బుక్‌మార్క్ క్రియేట్ చేయబడింది.</translation>
@@ -5754,7 +5754,6 @@
 <translation id="7293774463163321848">సెర్చ్ హిస్టరీని, Gemini హిస్టరీని, పాస్‌వర్డ్‌లను వాటి మేనేజ్‌మెంట్ సెట్టింగ్‌ల్లో తొలగించవచ్చు</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> ఫోల్డర్‌ను ఎంచుకోండి</translation>
 <translation id="7297228218361240128">మీరు చూసే పేజీల నుండి Google Walletకు సమాచారాన్ని సేవ్ చేయండి</translation>
-<translation id="7297535265731442945">Gemini Enterprise అప్‌డేట్ అయింది</translation>
 <translation id="7297726121602187087">ముదురు ఆకుపచ్చ రంగు</translation>
 <translation id="7298195798382681320">సిఫార్సు చేయబడినవి</translation>
 <translation id="7299515639584427954">సపోర్ట్ చేయబడిన లింక్‌ల కోసం ఆటోమేటిక్ యాప్‌ను మార్చాలా?</translation>

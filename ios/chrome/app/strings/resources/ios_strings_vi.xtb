@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Nhấn vào "Quyền riêng tư và bảo mật".</translation>
 <translation id="1411386976162024013">Tìm kiếm bằng hình ảnh qua Ống kính</translation>
 <translation id="1414315029670184034">Không cho phép trang web sử dụng máy ảnh</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> muốn tải một tệp xuống rồi mở tệp đó trong Wallet của bạn.</translation>
 <translation id="1426410128494586442">Có</translation>
 <translation id="1430915738399379752">In</translation>
 <translation id="1433478348197382180">Chế độ đọc</translation>
@@ -2594,6 +2595,7 @@ Bạn có thể bắt đầu lại bất cứ lúc nào.</translation>
 <translation id="8909459547399237818">Chọn Trình quản lý mật khẩu rồi nhấn vào biểu tượng Thêm tiện ích</translation>
 <translation id="891282356902782456">Mật khẩu này chỉ được lưu trên thiết bị này. Để sử dụng mật khẩu này trên các thiết bị khác, hãy lưu mật khẩu trong Tài khoản Google của bạn, <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Đóng tất cả</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> muốn tải một tệp xuống rồi thêm tệp đó vào lịch của bạn.</translation>
 <translation id="892185197271200809">Mọi người sẽ mất ngay quyền truy cập vào nhóm thẻ "<ph name="GROUP_NAME" />" và nhóm thẻ này sẽ bị xoá khỏi mọi thiết bị</translation>
 <translation id="8923178205567790913">Mật khẩu</translation>
 <translation id="8926498511977337209">Duyệt web ở chế độ ẩn danh</translation>

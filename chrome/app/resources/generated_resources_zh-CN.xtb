@@ -1679,7 +1679,6 @@
 <translation id="2849926636739429924">“<ph name="TAB_GROUP_NAME" />”的更多选项</translation>
 <translation id="285033512555869047">已关闭</translation>
 <translation id="2851291081585704741">您目前处于离线状态</translation>
-<translation id="2851527955600412545">您的组织已更新 Chrome 中的 Gemini Enterprise 所适用的政策。您的对话记录可能不会继续保留。</translation>
 <translation id="285237063405807022">（加载中）</translation>
 <translation id="2853121255651601031">密码已保存</translation>
 <translation id="2855243985454069333">从所有已同步的设备中删除历史记录</translation>
@@ -3871,6 +3870,7 @@
 <translation id="5206980963892466043">须遵守<ph name="BEGIN_LINK_TERMS" />《Google 条款》<ph name="END_LINK_TERMS" /><ph name="BEGIN_LINK_LOCATION_TERMS" />《韩国位置信息条款》<ph name="END_LINK_LOCATION_TERMS" />和<ph name="BEGIN_LINK_PRIVACY" />《隐私权声明》<ph name="END_LINK_PRIVACY" />。</translation>
 <translation id="5209320130288484488">未找到任何设备</translation>
 <translation id="5209513429611499188">具有用法页面 <ph name="USAGE_PAGE" /> 中的任一用法的 HID 设备</translation>
+<translation id="5210365745912300556">关闭标签页</translation>
 <translation id="5211174138048232917">导出历史记录文件</translation>
 <translation id="5213114823401215820">重新打开已关闭的群组</translation>
 <translation id="5214639857958972833">已创建“<ph name="BOOKMARK_TITLE" />”书签。</translation>
@@ -5736,7 +5736,6 @@
 <translation id="7293774463163321848">可在管理设置中删除搜索记录、Gemini 历史记录和密码</translation>
 <translation id="7296503797589217366">选择“<ph name="FOLDER_TITLE" />”文件夹</translation>
 <translation id="7297228218361240128">从您查看的网页将信息保存到 Google 钱包</translation>
-<translation id="7297535265731442945">Gemini Enterprise 已更新</translation>
 <translation id="7297726121602187087">深绿色</translation>
 <translation id="7298195798382681320">推荐</translation>
 <translation id="7299515639584427954">为默认应用更改受支持的链接？</translation>

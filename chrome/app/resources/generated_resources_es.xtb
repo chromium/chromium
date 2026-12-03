@@ -1680,7 +1680,6 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="2849926636739429924">Más opciones de <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">Cerrado</translation>
 <translation id="2851291081585704741">No tienes conexión</translation>
-<translation id="2851527955600412545">Tu organización ha actualizado sus políticas de Gemini Enterprise en Chrome. Puede que tu historial de conversaciones no se transfiera.</translation>
 <translation id="285237063405807022">(cargando)</translation>
 <translation id="2853121255651601031">Contraseña guardada</translation>
 <translation id="2855243985454069333">Elimina el historial de todos los dispositivos sincronizados</translation>
@@ -3874,6 +3873,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="5206980963892466043">Se aplican nuestros <ph name="BEGIN_LINK_TERMS" />Términos<ph name="END_LINK_TERMS" />, los <ph name="BEGIN_LINK_LOCATION_TERMS" />Términos del Servicio de Ubicación de Corea<ph name="END_LINK_LOCATION_TERMS" /> y el <ph name="BEGIN_LINK_PRIVACY" />Aviso de Privacidad<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">No se ha encontrado ningún dispositivo.</translation>
 <translation id="5209513429611499188">Los dispositivos HID con usos de la página de uso <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Cerrar pestaña</translation>
 <translation id="5211174138048232917">Exportar archivos de historial</translation>
 <translation id="5213114823401215820">Volver a abrir grupo cerrado</translation>
 <translation id="5214639857958972833">Marcador "<ph name="BOOKMARK_TITLE" />" creado.</translation>
@@ -5742,7 +5742,6 @@ Tienes # contraseñas vulneradas más. El Gestor de contraseñas de Google te re
 <translation id="7293774463163321848">El historial de búsqueda, el historial de Gemini y las contraseñas se pueden eliminar en sus ajustes de gestión</translation>
 <translation id="7296503797589217366">Seleccionar carpeta <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Guarda información de las páginas que visitas en Google Wallet</translation>
-<translation id="7297535265731442945">Gemini Enterprise se ha actualizado</translation>
 <translation id="7297726121602187087">Verde oscuro</translation>
 <translation id="7298195798382681320">Recomendada</translation>
 <translation id="7299515639584427954">¿Cambiar la aplicación predeterminada para los enlaces compatibles?</translation>

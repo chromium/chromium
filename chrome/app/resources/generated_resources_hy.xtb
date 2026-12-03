@@ -1677,7 +1677,6 @@
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" />․ այլ ընտրանքներ</translation>
 <translation id="285033512555869047">Փակ է</translation>
 <translation id="2851291081585704741">Դուք օֆլայն եք</translation>
-<translation id="2851527955600412545">Ձեր կազմակերպությունը թարմացրել է իր կանոնները Chrome-ում Gemini Enterprise-ի համար։ Ձեր զրույցների պատմությունը կարող է չփոխանցվել։</translation>
 <translation id="285237063405807022">(բեռնվում է)</translation>
 <translation id="2853121255651601031">Գաղտնաբառը պահվեց</translation>
 <translation id="2855243985454069333">Ջնջել պատմությունը բոլոր համաժամացված սարքերից</translation>
@@ -3871,6 +3870,7 @@
 <translation id="5206980963892466043">Կիրառվում են մեր <ph name="BEGIN_LINK_TERMS" />Պայմանները<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Կորեայում տեղադրության մասին տվյալների օգտագործման պայմանները<ph name="END_LINK_LOCATION_TERMS" /> և <ph name="BEGIN_LINK_PRIVACY" />Գաղտնիության ծանուցագիրը<ph name="END_LINK_PRIVACY" />։</translation>
 <translation id="5209320130288484488">Սարքեր չեն գտնվել</translation>
 <translation id="5209513429611499188">HID սարքեր՝ <ph name="USAGE_PAGE" /> էջում օգտագործմամբ</translation>
+<translation id="5210365745912300556">Փակել ներդիրը</translation>
 <translation id="5211174138048232917">Արտահանել պատմության ֆայլերը</translation>
 <translation id="5213114823401215820">Վերականգնել փակված խումբը</translation>
 <translation id="5214639857958972833">«<ph name="BOOKMARK_TITLE" />» էջանիշը ստեղծված է։</translation>
@@ -5737,7 +5737,6 @@
 <translation id="7293774463163321848">Որոնման պատմությունը, Gemini-ի պատմությունը և գաղտնաբառերը կարող եք ջնջել կարգավորումների համապատասխան բաժիններում</translation>
 <translation id="7296503797589217366">Ընտրել <ph name="FOLDER_TITLE" /> պանակը</translation>
 <translation id="7297228218361240128">Պահեք տեղեկություններ Google Wallet-ում ձեր դիտած էջերից</translation>
-<translation id="7297535265731442945">Gemini Enterprise-ը թարմացվել է</translation>
 <translation id="7297726121602187087">Մուգ կանաչ</translation>
 <translation id="7298195798382681320">Հանձնարարելի</translation>
 <translation id="7299515639584427954">Փոխե՞լ աջակցվող հղումների համար կանխադրված հավելվածը</translation>

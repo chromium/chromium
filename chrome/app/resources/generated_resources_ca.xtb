@@ -1679,7 +1679,6 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="2849926636739429924">Més opcions per a <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">tancat</translation>
 <translation id="2851291081585704741">No tens connexió</translation>
-<translation id="2851527955600412545">La teva organització ha actualitzat les seves polítiques per a Gemini Enterprise a Chrome. És possible que l'historial de xats no es transfereixi.</translation>
 <translation id="285237063405807022">(s'està carregant)</translation>
 <translation id="2853121255651601031">S'ha desat la contrasenya</translation>
 <translation id="2855243985454069333">Suprimeix l'historial de tots els dispositius sincronitzats</translation>
@@ -3871,6 +3870,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="5206980963892466043">S'hi apliquen les nostres <ph name="BEGIN_LINK_TERMS" />condicions<ph name="END_LINK_TERMS" />, les <ph name="BEGIN_LINK_LOCATION_TERMS" />condicions del servei d'ubicació de Corea<ph name="END_LINK_LOCATION_TERMS" /> i l’<ph name="BEGIN_LINK_PRIVACY" />avís de privadesa<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">No s'ha trobat cap dispositiu</translation>
 <translation id="5209513429611499188">Dispositius d'interfície humana amb usos de la pàgina d'ús <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Tanca la pestanya</translation>
 <translation id="5211174138048232917">Exporta els fitxers d'historial</translation>
 <translation id="5213114823401215820">Torna a obrir el grup tancat</translation>
 <translation id="5214639857958972833">S'ha creat l'adreça d'interès "<ph name="BOOKMARK_TITLE" />".</translation>
@@ -5738,7 +5738,6 @@ Tens # contrasenyes més en perill. El gestor de contrasenyes de Google recomana
 <translation id="7293774463163321848">L'historial de cerques, l'historial de Gemini i les contrasenyes es poden suprimir a la configuració de gestió corresponent</translation>
 <translation id="7296503797589217366">Selecciona la carpeta <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Desa informació de les pàgines que consultes a Google Wallet</translation>
-<translation id="7297535265731442945">Gemini Enterprise s'ha actualitzat</translation>
 <translation id="7297726121602187087">Verd fosc</translation>
 <translation id="7298195798382681320">Recomanada</translation>
 <translation id="7299515639584427954">Vols canviar l'aplicació predeterminada per als enllaços compatibles?</translation>

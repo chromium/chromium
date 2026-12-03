@@ -1679,7 +1679,6 @@
 <translation id="2849926636739429924">ตัวเลือกเพิ่มเติมสำหรับ <ph name="TAB_GROUP_NAME" /></translation>
 <translation id="285033512555869047">ปิดอยู่</translation>
 <translation id="2851291081585704741">คุณออฟไลน์อยู่</translation>
-<translation id="2851527955600412545">องค์กรของคุณได้อัปเดตนโยบายสำหรับ Gemini Enterprise ใน Chrome ระบบอาจไม่ย้ายประวัติการแชทของคุณตามไปด้วย</translation>
 <translation id="285237063405807022">(กำลังโหลด)</translation>
 <translation id="2853121255651601031">บันทึกรหัสผ่านแล้ว</translation>
 <translation id="2855243985454069333">ลบประวัติการเข้าชมจากอุปกรณ์ที่ซิงค์ทั้งหมด</translation>
@@ -3872,6 +3871,7 @@
 <translation id="5206980963892466043">เป็นไปตาม<ph name="BEGIN_LINK_TERMS" />ข้อกำหนด<ph name="END_LINK_TERMS" /> <ph name="BEGIN_LINK_LOCATION_TERMS" />ข้อกำหนดในการให้บริการตำแหน่งในประเทศเกาหลี<ph name="END_LINK_LOCATION_TERMS" /> และ<ph name="BEGIN_LINK_PRIVACY" />ประกาศเกี่ยวกับนโยบายความเป็นส่วนตัว<ph name="END_LINK_PRIVACY" />ของเรา</translation>
 <translation id="5209320130288484488">ไม่พบอุปกรณ์</translation>
 <translation id="5209513429611499188">อุปกรณ์ HID ที่มีการใช้งานจากหน้าการใช้งาน <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">ปิดแท็บ</translation>
 <translation id="5211174138048232917">ส่งออกไฟล์ประวัติ</translation>
 <translation id="5213114823401215820">เปิดกลุ่มที่ปิดไปแล้วอีกครั้ง</translation>
 <translation id="5214639857958972833">สร้างบุ๊กมาร์ก "<ph name="BOOKMARK_TITLE" />" แล้ว</translation>
@@ -5737,7 +5737,6 @@
 <translation id="7293774463163321848">คุณลบประวัติการค้นหา ประวัติการใช้ Gemini และรหัสผ่านได้ในการตั้งค่าการจัดการ</translation>
 <translation id="7296503797589217366">เลือกโฟลเดอร์ <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">บันทึกข้อมูลไปยัง Google Wallet จากหน้าเว็บที่คุณดู</translation>
-<translation id="7297535265731442945">อัปเดต Gemini Enterprise แล้ว</translation>
 <translation id="7297726121602187087">สีเขียวเข้ม</translation>
 <translation id="7298195798382681320">แนะนำ</translation>
 <translation id="7299515639584427954">เปลี่ยนแอปเริ่มต้นสำหรับลิงก์ที่รองรับใช่ไหม</translation>

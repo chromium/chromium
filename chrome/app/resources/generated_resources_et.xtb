@@ -1683,7 +1683,6 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2849926636739429924">Rohkem valikuid vahelehegrupi <ph name="TAB_GROUP_NAME" /> jaoks</translation>
 <translation id="285033512555869047">Suletud</translation>
 <translation id="2851291081585704741">Võrguühendus puudub</translation>
-<translation id="2851527955600412545">Teie organisatsioon värskendas oma eeskirju Chrome’is kasutatava Gemini Enterprise’i jaoks. Teie vestlusajalugu ei pruugita üle kanda.</translation>
 <translation id="285237063405807022">(laadimine)</translation>
 <translation id="2853121255651601031">Parool salvestati</translation>
 <translation id="2855243985454069333">Kustutab ajaloo kõigist sünkroonitud seadmetest</translation>
@@ -3879,6 +3878,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="5206980963892466043">Kehtivad meie <ph name="BEGIN_LINK_TERMS" />tingimused<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />Korean asukohatingimused<ph name="END_LINK_LOCATION_TERMS" />, ja <ph name="BEGIN_LINK_PRIVACY" />privaatsusteatis<ph name="END_LINK_PRIVACY" />.</translation>
 <translation id="5209320130288484488">Seadmeid ei leitud</translation>
 <translation id="5209513429611499188">HID-seadmed kasutustega kasutuse lehelt <ph name="USAGE_PAGE" /></translation>
+<translation id="5210365745912300556">Sule vaheleht</translation>
 <translation id="5211174138048232917">Ekspordi ajaloofaile</translation>
 <translation id="5213114823401215820">Suletud grupi uuesti avamine</translation>
 <translation id="5214639857958972833">Järjehoidja „<ph name="BOOKMARK_TITLE" />” on loodud.</translation>
@@ -5748,7 +5748,6 @@ Teil on veel # ohustatud parooli. Google'i paroolihaldur soovitab kohe neid paro
 <translation id="7293774463163321848">Otsinguajaloo, Gemini ajaloo ja paroolid saab kustutada nende haldamise seadetes.</translation>
 <translation id="7296503797589217366">Vali kaust <ph name="FOLDER_TITLE" /></translation>
 <translation id="7297228218361240128">Vaadatavatelt lehtedelt teabe salvestamine Google Walletisse</translation>
-<translation id="7297535265731442945">Gemini Enterprise’i värskendati</translation>
 <translation id="7297726121602187087">Tumeroheline</translation>
 <translation id="7298195798382681320">Soovitatud</translation>
 <translation id="7299515639584427954">Kas muuta toetatud linkide puhul vaikerakendust?</translation>

@@ -1692,7 +1692,6 @@
 <translation id="2849926636739429924"><ph name="TAB_GROUP_NAME" /> के लिए ज़्यादा विकल्प</translation>
 <translation id="285033512555869047">बंद हो गया है</translation>
 <translation id="2851291081585704741">आप ऑफ़लाइन हैं</translation>
-<translation id="2851527955600412545">आपके संगठन ने Chrome में Gemini Enterprise के लिए अपनी नीतियां अपडेट की हैं. ऐसा हो सकता है कि आपकी चैट का इतिहास ट्रांसफ़र न हो.</translation>
 <translation id="285237063405807022">(लोड हो रहा है)</translation>
 <translation id="2853121255651601031">पासवर्ड सेव किया गया</translation>
 <translation id="2855243985454069333">सिंक किए गए सभी डिवाइसों से ब्राउज़िंग इतिहास मिटा देता है</translation>
@@ -3886,6 +3885,7 @@
 <translation id="5206980963892466043">हमारी <ph name="BEGIN_LINK_TERMS" />शर्तें<ph name="END_LINK_TERMS" />, <ph name="BEGIN_LINK_LOCATION_TERMS" />कोरिया के लिए जगह की जानकारी के बारे में सेवा की शर्तें<ph name="END_LINK_LOCATION_TERMS" />, और <ph name="BEGIN_LINK_PRIVACY" />निजता नोटिस<ph name="END_LINK_PRIVACY" /> में बताए गए नियम लागू होते हैं.</translation>
 <translation id="5209320130288484488">कोई डिवाइस नहीं मि‍ला</translation>
 <translation id="5209513429611499188">इस्तेमाल की जानकारी वाले पेज <ph name="USAGE_PAGE" /> के मुताबिक एचआईडी डिवाइस और उनका इस्तेमाल</translation>
+<translation id="5210365745912300556">टैब बंद करें</translation>
 <translation id="5211174138048232917">इतिहास वाली फ़ाइलें एक्सपोर्ट करें</translation>
 <translation id="5213114823401215820">बंद किया गया ग्रुप फिर से खोलें</translation>
 <translation id="5214639857958972833">'<ph name="BOOKMARK_TITLE" />' बुकमार्क बनाया गया.</translation>
@@ -5756,7 +5756,6 @@
 <translation id="7293774463163321848">मैनेजमेंट सेटिंग में जाकर, अपना खोज इतिहास, Gemini पर की गई गतिविधि का डेटा, और पासवर्ड मिटाए जा सकते हैं</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> फ़ोल्डर चुनें</translation>
 <translation id="7297228218361240128">देखे गए पेजों की जानकारी को Google Wallet में सेव करें</translation>
-<translation id="7297535265731442945">Gemini Enterprise को अपडेट किया गया</translation>
 <translation id="7297726121602187087">गहरा हरा</translation>
 <translation id="7298195798382681320">सुझाए गए</translation>
 <translation id="7299515639584427954">क्या आप सहायता लिंक खोलने के लिए, डिफ़ॉल्ट ऐप्लिकेशन बदलना चाहते हैं?</translation>

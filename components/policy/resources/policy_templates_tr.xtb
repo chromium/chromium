@@ -507,6 +507,15 @@ PromptInTab olarak ayarlanırsa kullanıcının kimlik doğrulama süresi doldu�
 <translation id="1386369130542976774">ChromeOS cihazların kullanılamayacağı haftalık aralıkları belirtir</translation>
 <translation id="138847842893090358">OS güncelleme durumunu bildirir</translation>
 <translation id="1389138080311956934">Maksimum bellek tasarrufu.</translation>
+<translation id="1389862042962362405"><ph name="YOUTUBE_PRODUCT_NAME" /> çerezlerinin manuel olarak silinmesini engeller.
+
+Bu politika, kullanıcıların site ayarları sayfasından <ph name="YOUTUBE_PRODUCT_NAME" /> çerezlerini manuel olarak temizledikten sonra <ph name="YOUTUBE_PRODUCT_NAME" /> hizmetlerine yetkisiz erişmesini engellemeyi amaçlar.
+
+Politika, Etkin değerine ayarlanırsa <ph name="YOUTUBE_PRODUCT_NAME" /> çerezlerinin manuel olarak silinmesi engellenir.
+
+Politika, Devre Dışı değerine ayarlanır veya ayarlanmadan bırakılırsa <ph name="YOUTUBE_PRODUCT_NAME" /> çerezleri normal şekilde silinebilir.
+
+Not: Bu politika yalnızca site ayarları kullanıcı arayüzünden manuel silme işlemini engeller. <ph name="CLEAR_BROWSING_DATA_ON_EXIT_LIST_POLICY_NAME" /> veya <ph name="BROWSING_DATA_LIFETIME_POLICY_NAME" /> politikalarıyla otomatik silme işlemini engellemez. Kullanıcılar, bu politikadan bağımsız olarak Tarama Verilerini Temizle iletişim kutusunu kullanarak tüm çerezleri temizleyebilir.</translation>
 <translation id="1390529781843037070">Politika, Etkin değerine ayarlanır veya ayarlanmadan bırakılırsa kullanıcılar, <ph name="PRODUCT_NAME" /> yazdırma iletişim kutusundan <ph name="CLOUD_PRINT_NAME" /> yazıcısına yazdırma işlemi yapabilir. <ph name="PRODUCT_NAME" />, çıktı almak için <ph name="CLOUD_PRINT_NAME" /> yazıcısına doküman gönderebilir. Bu işlem, kullanıcıların web sitelerinde yazdırma işi göndermesini engellemez.
 
       Politika, Devre Dışı değerine ayarlanırsa kullanıcılar, <ph name="PRODUCT_NAME" /> yazdırma iletişim kutusundan <ph name="CLOUD_PRINT_NAME" /> yazıcısına yazdırma işlemi yapamaz.
@@ -3808,6 +3817,13 @@ Bu politika, <ph name="PRODUCT_NAME" /> için geçerlidir ve bağımsız uygulam
 
       Yapılandırılan web siteleri otomatik olarak <ph name="PRODUCT_NAME" /> dışında bir tarayıcıda açılır.</translation>
 <translation id="3252724033247471310">Bu kaynakların Aynı Kaynak Sekmesini yakalamasına izin ver</translation>
+<translation id="3253165262360868986">Gemini uygulaması entegrasyonlarının web sayfalarında doğrudan işlem yapamayacağı sitelerin belirtildiği URL kalıpları listesinin ayarlanmasına olanak tanır.
+
+İzin verilenler listesi veya engellenenler listesiyle eşleşmeyen URL'lerde <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" /> kullanılır.
+
+Bir URL hem izin verilenler listesi hem de engellenenler listesiyle eşleşirse URL'ye izin verilip verilmeyeceğini veya URL'nin engellenip engellenmeyeceğini en ayrıntılı tanımlanmış filtre belirler. Her iki listeden de eşleşen filtrelerin ayrıntı düzeyi aynıysa izin verilenler listesi öncelikli olur.
+
+Geçerli url kalıpları hakkında ayrıntılı bilgi için https://support.google.com/chrome/a?p=url_blocklist_filter_format adresine bakabilirsiniz.</translation>
 <translation id="325374928725737694">Politika devre dışı bırakılırsa kiosk web uygulaması çevrimdışı çalışamaz. Ağ istemi, kiosk oturumu başladığında yalnızca cihaz çevrimdışıysa gösterilir. Bu sayede, uygulama başarıyla başlatılmadan önce cihazın internete bağlandığından emin olabilirsiniz.
 
 Bir uygulama otomatik başlatılacak şekilde ayarlanmışsa ve <ph name="PROMPT_POLICY_NAME" /> (<ph name="PROMPT_POLICY_URL" />) devre dışı bırakılmışsa bu ağ istemi gösterilmeyebilir.
@@ -4701,6 +4717,8 @@ Politika ayarlanmaz veya boş bırakılırsa varsayılan Yeni Sekme sayfası kul
 
 <ph name="MAC_OS_NAME" /> işletim sisteminde bu politika yalnızca MDM ile çalışan, MCX aracılığıyla bir alan adına katılmış veya <ph name="CHROME_ENTERPRISE_CORE_NAME" /> öğesine kaydolmuş örneklerde kullanılabilir.</translation>
 <translation id="3845318141474759319">Yapay zeka modellerini daha iyi hale getirmeden üretken yapay zeka duvar kağıdı özelliğine izin ver</translation>
+<translation id="3847544623017056918">Predict network actions on any network that is not cellular.
+          (50 sürümünde desteği sonlandırıldı, <ph name="IOS_NAME" /> dışındaki platformlarda 52 sürümünden kaldırıldı. <ph name="IOS_NAME" /> üzerinde 1 değerine ayarlanırsa web sayfası önceden yükleme işlemi kablosuz bağlantılarla kısıtlanır; 52'den sonraki diğer platformlarda 0 olarak değerlendirilir ve bu, "herhangi bir ağ bağlantısında ağ işlemlerini tahmin et" anlamına gelir).</translation>
 <translation id="3848302969721895938">ServiceWorkerAutoPreload'u devre dışı bırak</translation>
 <translation id="3849923496599301707">Kiosk modunda Chrome Uygulamalarına İzin Vermeye zorla</translation>
 <translation id="3851443303439635700">JavaScript setTimeout() fonksiyonu zaman aşımına uğramaya başlamadan önceki iç içe yerleştirme eşiğini kontrol et</translation>
@@ -8234,6 +8252,11 @@ Bu politikanın desteği, M124 sürümüyle birlikte sonlandırılmıştır.</tr
 <translation id="602318745029752898">Seç ve Dinle özelliğinde gelişmiş ağ metin okuma seslerine izin ver</translation>
 <translation id="6026722971789064331">Yazma için File System API'nin kullanımını kontrol et</translation>
 <translation id="602728333950205286">Varsayılan arama sağlayıcı anında arama URL'si</translation>
+<translation id="6029494776986262071">Bu politika, <ph name="PRODUCT_NAME" /> içinde ağ tahminini kontrol eder. DNS'nin önceden getirilmesini, TCP ve SSL ön bağlantısını ve web sayfalarının önceden oluşturulmasını kontrol eder.
+
+      Bu politikayı ayarlarsanız kullanıcılar değiştiremez. Bu politika ayarlanmadan bırakılırsa ağ tahmini etkinleştirilir, ancak kullanıcı bunu değiştirebilir.
+
+      <ph name="IOS_NAME" /> üzerindeki bu politika, <ph name="PRODUCT_NAME" /> içinde web sayfası önceden yükleme işlemini kontrol eder ve 1 değerine ayarlanırsa web sayfası önceden yükleme işlemini kablosuz bağlantılarla kısıtlar. Politika ayarlanmadan bırakılırsa web sayfası önceden yükleme işlemi varsayılan olarak yalnızca kablosuz bağlantıyla yapılır ve kullanıcı bu ayarı değiştirebilir.</translation>
 <translation id="603410445099326293">POST kullanan öneri URL'si parametreleri</translation>
 <translation id="6034341625190551415">Herkese açık oturum ve kiosk hesap türlerini kontrol eder.</translation>
 <translation id="6035597431797865964">Görüntü özelliklerini tutması için yönetilen misafir oturumuna izin ver</translation>
@@ -12101,6 +12124,13 @@ Bu politika ayarlanmazsa tüm siteler için genel varsayılan değer kullanılı
 
       Ayarlanmazsa 15 dakikalık varsayılan süre geçerli olur.</translation>
 <translation id="8420426128163801949">Kullanıcıların Bluetooth'u açıp kapatmalarına izin ver</translation>
+<translation id="8420679458381299852">Gemini uygulaması entegrasyonlarının web sayfalarında doğrudan işlem yapabileceği sitelerin belirtildiği URL kalıpları listesinin ayarlanmasına olanak tanır.
+
+İzin verilenler listesi veya engellenenler listesiyle eşleşmeyen URL'lerde <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" /> kullanılır.
+
+Bir URL hem izin verilenler listesi hem de engellenenler listesiyle eşleşirse URL'ye izin verilip verilmeyeceğini veya URL'nin engellenip engellenmeyeceğini en ayrıntılı tanımlanmış filtre belirler. Her iki listeden de eşleşen filtrelerin ayrıntı düzeyi aynıysa izin verilenler listesi öncelikli olur.
+
+Geçerli url kalıpları hakkında ayrıntılı bilgi için https://support.google.com/chrome/a?p=url_blocklist_filter_format adresine bakabilirsiniz.</translation>
 <translation id="8421202694245456861"><ph name="CLASS_TOOLS_NAME" /> altyazı özelliğini yapılandır</translation>
 <translation id="8422658829373743789">Devre dışı bırakılan form kontrollerinde etkinlik göndermeyle ilgili yeni davranışı kontrol et</translation>
 <translation id="8423237137411858515">Yerel dosyaları salt okuma modunda tut</translation>
