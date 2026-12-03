@@ -415,6 +415,8 @@ ci.builder(
             "chromium_win10_gtests",
             "chromium_win_rel_isolated_scripts_once",
             "gtests_once",
+            "webdriver_bidi_e2e_tests",
+            "webdriver_bidi_unittests",
         ],
         mixins = [
             "x86-64",
@@ -522,6 +524,20 @@ ci.builder(
                 reason = "Some test cases fail on win-rel (crbug/40622135).",
             ),
             "telemetry_desktop_minidump_unittests": "no_ssd",
+            "webdriver_bidi_e2e_tests": [
+                targets.mixin(
+                    experiment_percentage = 10,
+                    location_filters = ci_constants.BIDI_TEST_LOCATION_FILTERS,
+                    swarming = targets.swarming(
+                        shards = 8,
+                    ),
+                ),
+                # TODO(crbug.com/579036421): Remove once e4 failures are fixed.
+                "e2-standard-8",
+            ],
+            "webdriver_bidi_unittests": targets.mixin(
+                experiment_percentage = 10,
+            ),
             "webui_resources_tools_python_unittests": "no_ssd",
         },
     ),

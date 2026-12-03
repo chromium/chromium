@@ -3,6 +3,18 @@
 # found in the LICENSE file.
 
 ci_constants = struct(
+    # Per-test location filters for webdriver_bidi_e2e_tests. The test depends
+    # on //chrome, so gn analyze selects it for almost any browser change. With
+    # these filters, try builders only run it when WebDriver BiDi, ChromeDriver
+    # or the common CDP backend is touched. CI builders always run it.
+    BIDI_TEST_LOCATION_FILTERS = [
+        "third_party/chromium-bidi/.+",
+        "chrome/test/chromedriver/.+",
+        "content/browser/devtools/.+",
+        "chrome/browser/devtools/.+",
+        "third_party/blink/public/devtools_protocol/.+",
+        "third_party/blink/renderer/core/inspector/.+",
+    ],
     DEFAULT_EXECUTABLE = "recipe:chromium",
     DEFAULT_EXECUTION_TIMEOUT = 3 * time.hour,
     DEFAULT_FYI_PRIORITY = 35,

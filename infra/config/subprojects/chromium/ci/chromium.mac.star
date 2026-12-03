@@ -568,6 +568,8 @@ ci.thin_tester(
             "chromium_mac_gtests",
             "chromium_mac_rel_isolated_scripts",
             "chromium_websocket_h3_isolated_scripts",
+            "webdriver_bidi_e2e_tests",
+            "webdriver_bidi_unittests",
         ],
         mixins = [
             "mac_26_vm_optional",
@@ -682,6 +684,26 @@ ci.thin_tester(
             ),
             "updater_tests": targets.mixin(
                 enable_rts_filtering = True,
+            ),
+            # crbug.com/574161395: The E2E tests start a new browser for each
+            # test. On Mac VMs the browser start stalls for minutes at a time,
+            # and the VMs have no GPU, which breaks screenshot tests. Run on
+            # bare metal only.
+            "webdriver_bidi_e2e_tests": targets.per_test_modification(
+                mixins = [
+                    targets.mixin(
+                        experiment_percentage = 10,
+                        location_filters = ci_constants.BIDI_TEST_LOCATION_FILTERS,
+                        swarming = targets.swarming(
+                            shards = 8,
+                        ),
+                    ),
+                    "mac_26_arm64",
+                ],
+                remove_mixins = "mac_26_vm_optional",
+            ),
+            "webdriver_bidi_unittests": targets.mixin(
+                experiment_percentage = 10,
             ),
             "websocket_h3_content_shell_wpt_tests": targets.per_test_modification(
                 mixins = "mac_26_arm64",
