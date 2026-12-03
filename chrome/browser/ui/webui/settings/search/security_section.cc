@@ -87,7 +87,10 @@ void SecuritySection::RegisterSearchItems(Profile* profile) {
       &SecuritySection::UpdateSecureDnsProviderItem, base::Unretained(this)));
   UpdateSecureDnsProviderItem();
 #endif
-  security.Add(SettingId::kJavascriptOptimization,
+  // The ID is in the Site settings block because the row opens that page's
+  // content/v8 subpage. Registered here until the Site settings section
+  // exists.
+  security.Add(SettingId::kSiteSettingsJavascriptOptimizer,
                IDS_SETTINGS_SECURITY_JAVASCRIPT_OPTIMIZATION_LINK_TITLE,
                IDS_SETTINGS_TAG_JAVASCRIPT_OPTIMIZATION);
   // Mirrors loadTimeData "enableSecurityKeysSubpage" and
