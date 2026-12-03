@@ -56,7 +56,7 @@ enum class PageActionIconType {
   kReadingMode = 36,
   kContextualSidePanel = 37,
   kJsOptimizations = 38,
-  kRecordReplay = 39,
+  // DEPRECATED: kRecordReplay = 39,
   kIndigo = 40,
   kFederation = 41,
   kGlic = 42,

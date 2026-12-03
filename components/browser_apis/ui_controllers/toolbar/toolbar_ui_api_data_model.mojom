@@ -533,7 +533,6 @@ enum PageActionId {
   kActionShowTranslate,
   kActionShowMemorySaverChip,
   kActionShowJsOptimizationsIcon,
-  kActionRecordReplay,
   kActionShowIntentPicker,
   kActionShowZoomBubble,
   kActionSidePanelShowReadAnything,

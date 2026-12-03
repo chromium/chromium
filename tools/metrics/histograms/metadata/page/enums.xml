@@ -281,7 +281,7 @@ chromium-metrics-reviews@google.com.
   <int value="36" label="Reading mode"/>
   <int value="37" label="Contextual Task"/>
   <int value="38" label="JS Optimizations"/>
-  <int value="39" label="RecordReplay"/>
+  <int value="39" label="(Deprecated) RecordReplay"/>
   <int value="40" label="Indigo"/>
   <int value="41" label="Federation"/>
   <int value="42" label="Glic"/>

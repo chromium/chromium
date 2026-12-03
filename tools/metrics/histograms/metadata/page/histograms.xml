@@ -465,7 +465,6 @@ chromium-metrics-reviews@google.com.
   <variant name="PriceInsights" summary="Commerce price insights"/>
   <variant name="PwaInstall" summary="PWA install"/>
   <variant name="ReadingMode" summary="Reading mode"/>
-  <variant name="RecordReplay" summary="Record and replay"/>
   <variant name="SavePayments" summary="Save payments (card or IBAN)"/>
   <variant name="ShowCollaborationRecentActivity"
       summary="Collaboration recent activity"/>

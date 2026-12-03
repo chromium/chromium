@@ -98,14 +98,6 @@ constexpr auto kPageActionProperties = base::MakeFixedFlatMap<
         },
     },
     {
-        kActionRecordReplay,
-        {
-            .histogram_name = "RecordReplay",
-            .type = PageActionIconType::kRecordReplay,
-            .element_identifier = kRecordButtonElementId,
-        },
-    },
-    {
         kActionShowIntentPicker,
         {
             .histogram_name = "IntentPicker",

@@ -379,7 +379,6 @@ if (!is_android) {
       "//components/multistep_filter/core:features",
       "//components/omnibox/common:features",
       "//components/profile_metrics",
-      "//components/record_replay/core/common",
       "//components/skills:features",
       "//components/spellcheck/browser",
       "//components/trusted_vault",

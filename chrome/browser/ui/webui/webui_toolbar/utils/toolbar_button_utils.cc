@@ -523,8 +523,6 @@ actions::ActionId MojomPageActionIdToActionId(
       return kActionShowMemorySaverChip;
     case MojomPageActionId::kActionShowJsOptimizationsIcon:
       return kActionShowJsOptimizationsIcon;
-    case MojomPageActionId::kActionRecordReplay:
-      return kActionRecordReplay;
     case MojomPageActionId::kActionShowIntentPicker:
       return kActionShowIntentPicker;
     case MojomPageActionId::kActionShowZoomBubble:
@@ -603,8 +601,6 @@ MojomPageActionId ActionIdToMojomPageActionId(actions::ActionId action_id) {
       return MojomPageActionId::kActionShowMemorySaverChip;
     case kActionShowJsOptimizationsIcon:
       return MojomPageActionId::kActionShowJsOptimizationsIcon;
-    case kActionRecordReplay:
-      return MojomPageActionId::kActionRecordReplay;
     case kActionShowIntentPicker:
       return MojomPageActionId::kActionShowIntentPicker;
     case kActionShowZoomBubble:

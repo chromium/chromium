@@ -88,7 +88,6 @@ class PwaInstallPageActionController;
 class QwacWebContentsObserver;
 class ReadAnythingController;
 class RecentlyAudibleHelper;
-class RecordReplayPageActionController;
 class RevokedPermissionsTabHelper;
 class SadTabHelper;
 class SearchEngineChoiceTabHelper;
@@ -556,10 +555,6 @@ class TabFeatures {
 
   // Responsible for managing the "Zoom" page action and bubble.
   std::unique_ptr<zoom::ZoomViewController> zoom_view_controller_;
-
-  // Responsible for managing the "Record/Replay" page action.
-  std::unique_ptr<RecordReplayPageActionController>
-      record_replay_page_action_controller_;
 
   // Responsible for managing the "JS Optimizations" page action.
   std::unique_ptr<JsOptimizationsPageActionController>
