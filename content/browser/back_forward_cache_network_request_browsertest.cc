@@ -2,13 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "content/browser/back_forward_cache_browsertest.h"
-
 #include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
+#include "content/browser/back_forward_cache_browsertest.h"
 #include "content/browser/renderer_host/navigation_request.h"
 #include "content/browser/web_contents/web_contents_impl.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/shell/browser/shell.h"
@@ -100,14 +100,6 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
       "Location: /fetch2");
   fetch_response.Done();
 
-  // Ensure that the request to /fetch2 was never sent (because the page is
-  // immediately evicted) by checking after 3 seconds.
-  base::RunLoop loop;
-  base::OneShotTimer timer;
-  timer.Start(FROM_HERE, base::Seconds(3), loop.QuitClosure());
-  loop.Run();
-  EXPECT_EQ(nullptr, fetch2_response.http_request());
-
   // Page A should be evicted from the back-forward cache.
   ASSERT_TRUE(rfh_a.WaitUntilRenderFrameDeleted());
 
@@ -115,6 +107,11 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
   ASSERT_TRUE(HistoryGoBack(web_contents()));
   ExpectNotRestored({NotRestoredReason::kNetworkRequestRedirected}, {}, {}, {},
                     {}, FROM_HERE);
+  web_contents()
+      ->GetPrimaryMainFrame()
+      ->GetStoragePartition()
+      ->FlushNetworkInterfaceForTesting();
+  EXPECT_EQ(nullptr, fetch2_response.http_request());
 }
 
 class BackForwardCacheKeepAliveBrowserMigrationTest
@@ -187,19 +184,17 @@ IN_PROC_BROWSER_TEST_P(BackForwardCacheKeepAliveBrowserMigrationTest,
     ASSERT_TRUE(HistoryGoBack(web_contents()));
     ExpectRestored(FROM_HERE);
   } else {
-    // Ensure that the request to /fetch2 was never sent (because the page is
-    // immediately evicted) by checking after 3 seconds.
-    base::RunLoop loop;
-    base::OneShotTimer timer;
-    timer.Start(FROM_HERE, base::Seconds(3), loop.QuitClosure());
-    loop.Run();
-    EXPECT_EQ(nullptr, fetch2_response.http_request());
     // The redirect cannot be followed while frozen, so the page is evicted.
     delete_observer_rfh_a.WaitUntilDeleted();
     // 3) Go back to A, expecting it not to be restored due to eviction.
     ASSERT_TRUE(HistoryGoBack(web_contents()));
     ExpectNotRestored({NotRestoredReason::kNetworkRequestRedirected}, {}, {},
                       {}, {}, FROM_HERE);
+    web_contents()
+        ->GetPrimaryMainFrame()
+        ->GetStoragePartition()
+        ->FlushNetworkInterfaceForTesting();
+    EXPECT_EQ(nullptr, fetch2_response.http_request());
   }
 }
 

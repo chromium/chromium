@@ -26,6 +26,7 @@
 #include "content/public/browser/hid_delegate.h"
 #include "content/public/browser/media_session.h"
 #include "content/public/browser/payment_app_provider.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -410,14 +411,6 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheWithDedicatedWorkerBrowserTest,
       "Location: /fetch2\r\n\r\n");
   fetch1_response.Done();
 
-  // Ensure that the request to /fetch2 was never sent (because the page is
-  // immediately evicted) by checking after 3 seconds.
-  base::RunLoop loop1;
-  base::OneShotTimer timer1;
-  timer1.Start(FROM_HERE, base::Seconds(3), loop1.QuitClosure());
-  loop1.Run();
-  EXPECT_EQ(nullptr, fetch2_response.http_request());
-
   // Page A should be evicted from the back-forward cache.
   delete_observer_rfh_a.WaitUntilDeleted();
 
@@ -425,6 +418,11 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheWithDedicatedWorkerBrowserTest,
   ASSERT_TRUE(HistoryGoBack(web_contents()));
   ExpectNotRestored({NotRestoredReason::kNetworkRequestRedirected}, {}, {}, {},
                     {}, FROM_HERE);
+  web_contents()
+      ->GetPrimaryMainFrame()
+      ->GetStoragePartition()
+      ->FlushNetworkInterfaceForTesting();
+  EXPECT_EQ(nullptr, fetch2_response.http_request());
 }
 
 // Tests the case when the page starts fetching in a nested dedicated worker,
@@ -486,14 +484,6 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheWithDedicatedWorkerBrowserTest,
       "Location: /fetch2\r\n\r\n");
   fetch1_response.Done();
 
-  // Ensure that the request to /fetch2 was never sent (because the page is
-  // immediately evicted) by checking after 3 seconds.
-  base::RunLoop loop2;
-  base::OneShotTimer timer2;
-  timer2.Start(FROM_HERE, base::Seconds(3), loop2.QuitClosure());
-  loop2.Run();
-  EXPECT_EQ(nullptr, fetch2_response.http_request());
-
   // Page A should be evicted from the back-forward cache.
   delete_observer_rfh_a.WaitUntilDeleted();
 
@@ -501,6 +491,11 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheWithDedicatedWorkerBrowserTest,
   ASSERT_TRUE(HistoryGoBack(web_contents()));
   ExpectNotRestored({NotRestoredReason::kNetworkRequestRedirected}, {}, {}, {},
                     {}, FROM_HERE);
+  web_contents()
+      ->GetPrimaryMainFrame()
+      ->GetStoragePartition()
+      ->FlushNetworkInterfaceForTesting();
+  EXPECT_EQ(nullptr, fetch2_response.http_request());
 }
 
 // Tests the case when the page starts fetching in a dedicated worker, goes to
