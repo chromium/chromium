@@ -1261,6 +1261,32 @@ TEST_P(EmbeddedTestServerTest,
   EXPECT_TRUE(destroyed.Wait());
 }
 
+TEST_P(EmbeddedTestServerTest, Http2AllHeadersListsEveryHeaderField) {
+  if (GetParam().protocol != HttpConnection::Protocol::kHttp2) {
+    GTEST_SKIP()
+        << "HttpRequestTest.ParseRequest covers all_headers for HTTP/1";
+  }
+
+  std::string all_headers;
+  server_->RegisterRequestMonitor(base::BindLambdaForTesting(
+      [&](const HttpRequest& request) { all_headers = request.all_headers; }));
+  ASSERT_TRUE(StartServerAndSetUpContext());
+
+  TestDelegate delegate;
+  std::unique_ptr<URLRequest> request =
+      CreateRequest(server_->GetURL("/test"), &delegate);
+  // The HTTP/2 client sends each cookie as its own "cookie" field, so the
+  // request repeats a header name.
+  request->SetExtraRequestHeaderByName("Cookie", "a=1; b=2",
+                                       /*overwrite=*/true);
+  request->Start();
+  delegate.RunUntilComplete();
+
+  EXPECT_THAT(all_headers, testing::HasSubstr(":path: /test\r\n"));
+  EXPECT_THAT(all_headers, testing::HasSubstr("cookie: a=1\r\n"));
+  EXPECT_THAT(all_headers, testing::HasSubstr("cookie: b=2\r\n"));
+}
+
 TEST_P(EmbeddedTestServerTest, LargePost) {
   // HTTP/2's default flow-control window is 65K. Send a larger request body
   // than that to verify the server correctly updates flow control.

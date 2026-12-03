@@ -411,6 +411,7 @@ Http2Connection::OnHeaderForStream(http2::adapter::Http2StreamId stream_id,
                                    std::string_view key,
                                    std::string_view value) {
   header_map_[stream_id][std::string(key)] = std::string(value);
+  base::StrAppend(&all_headers_[stream_id], {key, ": ", value, "\r\n"});
   return http2::adapter::Http2VisitorInterface::OnHeaderResult::HEADER_OK;
 }
 
@@ -424,6 +425,8 @@ bool Http2Connection::OnEndHeadersForStream(
   request->method_string = header_map[":method"];
   request->method = HttpRequestParser::GetMethodType(request->method_string);
   request->headers = header_map;
+  request->all_headers = std::move(all_headers_[stream_id]);
+  all_headers_.erase(stream_id);
 
   request->has_content = false;
 
