@@ -146,6 +146,10 @@ public class MiniOriginBarController implements Observer {
     private boolean mIsCobrowseSheetOpen;
     private final BottomSheetObserver mBottomSheetObserver;
     private final OnLayoutChangeListener mLayoutChangeListener;
+    // Cached during construction because LocationBar#destroy() clears its container view reference
+    // before MiniOriginBarController#destroy() runs.
+    private final View mLocationBarContainerView;
+    private final OnLayoutChangeListener mLocationBarLayoutChangeListener;
     private float mMinimizationProgress;
 
     /**
@@ -185,14 +189,15 @@ public class MiniOriginBarController implements Observer {
 
         mMiniOriginBarHeight =
                 mContext.getResources().getDimensionPixelSize(R.dimen.mini_origin_bar_height);
-        mDefaultLocationBarRightPadding = mLocationBar.getContainerView().getPaddingRight();
+        mLocationBarContainerView = mLocationBar.getContainerView();
+        mDefaultLocationBarRightPadding = mLocationBarContainerView.getPaddingRight();
         mDefaultLocationBarLayoutParams =
-                (FrameLayout.LayoutParams) mLocationBar.getContainerView().getLayoutParams();
+                (FrameLayout.LayoutParams) mLocationBarContainerView.getLayoutParams();
         mBrowserControlsSizer.addObserver(this);
         mWindowInsetsAnimationListener =
                 new MiniOriginWindowInsetsAnimationListener(
                         keyboardVisibilityDelegate,
-                        (ViewGroup) mLocationBar.getContainerView(),
+                        (ViewGroup) mLocationBarContainerView,
                         controlContainerTranslationSupplier,
                         suppressToolbarSceneLayerSupplier,
                         () -> mShowingMiniOriginBar,
@@ -294,6 +299,11 @@ public class MiniOriginBarController implements Observer {
         mLayoutChangeListener =
                 CommonOnLayoutChangeListeners.createBoundsChangedListener(this::recomputeLayouts);
         mControlContainer.getView().addOnLayoutChangeListener(mLayoutChangeListener);
+        mLocationBarLayoutChangeListener =
+                CommonOnLayoutChangeListeners.createWidthChangedListener(
+                        (v, left, top, right, bottom) ->
+                                updateLocationBarTranslation(right - left));
+        mLocationBarContainerView.addOnLayoutChangeListener(mLocationBarLayoutChangeListener);
     }
 
     private void updateMiniOriginBarState(@MiniOriginEvent int event) {
@@ -318,7 +328,7 @@ public class MiniOriginBarController implements Observer {
         if (isMiniOriginBarVisibleForState(newMiniOriginState)) {
             // Cache the location bar's layout params now, since we are about to mutate them.
             mDefaultLocationBarLayoutParams =
-                    (FrameLayout.LayoutParams) mLocationBar.getContainerView().getLayoutParams();
+                    (FrameLayout.LayoutParams) mLocationBarContainerView.getLayoutParams();
             showMiniOriginBar();
             if (finishedShowing) {
                 setMinimizationProgress(1.0f);
@@ -356,14 +366,13 @@ public class MiniOriginBarController implements Observer {
                 new CoordinatorLayout.LayoutParams(LayoutParams.WRAP_CONTENT, mMiniOriginBarHeight);
         minifiedLayoutParams.gravity = Gravity.CENTER_VERTICAL;
 
-        var locationBarView = mLocationBar.getContainerView();
-        locationBarView.setLayoutParams(minifiedLayoutParams);
+        mLocationBarContainerView.setLayoutParams(minifiedLayoutParams);
         int locationBarRightPadding = 0;
-        locationBarView.setPadding(
-                locationBarView.getPaddingLeft(),
-                locationBarView.getPaddingTop(),
+        mLocationBarContainerView.setPadding(
+                mLocationBarContainerView.getPaddingLeft(),
+                mLocationBarContainerView.getPaddingTop(),
                 locationBarRightPadding,
-                locationBarView.getPaddingBottom());
+                mLocationBarContainerView.getPaddingBottom());
         mControlContainer.doSynchronousLayout(/* forceCaptureAfterLayout= */ false);
 
         recomputeLayouts();
@@ -372,19 +381,24 @@ public class MiniOriginBarController implements Observer {
     private void recomputeLayouts() {
         if (!mShowingMiniOriginBar) return;
 
-        var locationBarView = mLocationBar.getContainerView();
         var controlContainerWidth = mControlContainer.getView().getWidth();
-        locationBarView.measure(
+        mLocationBarContainerView.measure(
                 MeasureSpec.makeMeasureSpec(controlContainerWidth, MeasureSpec.AT_MOST),
                 MeasureSpec.makeMeasureSpec(mMiniOriginBarHeight, MeasureSpec.AT_MOST));
 
+        updateLocationBarTranslation(mLocationBarContainerView.getMeasuredWidth());
+    }
+
+    private void updateLocationBarTranslation(@Px int viewWidth) {
+        if (!mShowingMiniOriginBar) return;
+
+        int controlContainerWidth = mControlContainer.getView().getWidth();
         boolean isRtl = LocalizationUtils.isLayoutRtl();
-        int viewWidth = locationBarView.getMeasuredWidth();
         // The "resting position" of the left edge of the location bar assuming no translation.
         float baseLayoutLeftX = isRtl ? controlContainerWidth - viewWidth : 0;
 
         mStartingLocationBarX = mDefaultLocationBarLayoutParams.leftMargin - baseLayoutLeftX;
-        float finalLocationBarWidth = locationBarView.getMeasuredWidth() * LOCATION_BAR_FINAL_SCALE;
+        float finalLocationBarWidth = viewWidth * LOCATION_BAR_FINAL_SCALE;
         // The final x coordinate of the left edge that centers it horizontally.
         float targetAbsoluteLeftX = (controlContainerWidth - finalLocationBarWidth) / 2f;
         mFinalLocationBarTranslationX = targetAbsoluteLeftX - baseLayoutLeftX;
@@ -401,14 +415,13 @@ public class MiniOriginBarController implements Observer {
         mSuppressToolbarSceneLayerSupplier.set(false);
         mControlContainer.toggleLocationBarOnlyMode(false);
 
-        var locationBarView = mLocationBar.getContainerView();
-        locationBarView.setLayoutParams(mDefaultLocationBarLayoutParams);
-        locationBarView.setPadding(
-                locationBarView.getPaddingLeft(),
-                locationBarView.getPaddingTop(),
+        mLocationBarContainerView.setLayoutParams(mDefaultLocationBarLayoutParams);
+        mLocationBarContainerView.setPadding(
+                mLocationBarContainerView.getPaddingLeft(),
+                mLocationBarContainerView.getPaddingTop(),
                 mDefaultLocationBarRightPadding,
-                locationBarView.getPaddingBottom());
-        locationBarView.setTranslationX(0.0f);
+                mLocationBarContainerView.getPaddingBottom());
+        mLocationBarContainerView.setTranslationX(0.0f);
         mLocationBar.setUrlBarUsesSmallText(false);
 
         mControlContainer.mutateLayoutParams().height = LayoutParams.WRAP_CONTENT;
@@ -424,6 +437,7 @@ public class MiniOriginBarController implements Observer {
         mWindowInsetsAnimationListener.destroy();
         mBottomSheetController.removeObserver(mBottomSheetObserver);
         mControlContainer.getView().removeOnLayoutChangeListener(mLayoutChangeListener);
+        mLocationBarContainerView.removeOnLayoutChangeListener(mLocationBarLayoutChangeListener);
     }
 
     @Override
@@ -567,13 +581,13 @@ public class MiniOriginBarController implements Observer {
                 mStartingLocationBarX
                         + mMinimizationProgress
                                 * (mFinalLocationBarTranslationX - mStartingLocationBarX);
-        mLocationBar.getContainerView().setTranslationX(translationX);
+        mLocationBarContainerView.setTranslationX(translationX);
 
         float scale = 1.0f - mMinimizationProgress / LOCATION_BAR_SCALE_DENOMINATOR;
-        mLocationBar.getContainerView().setScaleX(scale);
-        mLocationBar.getContainerView().setScaleY(scale);
-        mLocationBar.getContainerView().setPivotY(mLocationBar.getUrlBarHeight() / 2);
-        mLocationBar.getContainerView().setPivotX(0.0f);
+        mLocationBarContainerView.setScaleX(scale);
+        mLocationBarContainerView.setScaleY(scale);
+        mLocationBarContainerView.setPivotY(mLocationBar.getUrlBarHeight() / 2);
+        mLocationBarContainerView.setPivotX(0.0f);
     }
 
     @VisibleForTesting
