@@ -486,6 +486,7 @@ public class BookmarkUtilsTest {
         assertEquals(1, mBookmarkIdListCaptor.getValue().size());
         assertNotNull(mBookmarkIdListCaptor.getValue().get(0));
         verifyNoInteractions(mBottomSheetController);
+        assertPopupAnchoredTo(visibleMenuButton, hiddenToolbar);
     }
 
     @Test
@@ -1242,10 +1243,9 @@ public class BookmarkUtilsTest {
                 Shadows.shadowOf(RuntimeEnvironment.getApplication()).getLatestPopupWindow();
         assertNotNull(popup);
         assertTrue(popup.isShowing());
-        ViewGroup content = mActivity.findViewById(android.R.id.content);
-        content.removeView(otherView);
+        ((ViewGroup) otherView.getParent()).removeView(otherView);
         assertTrue(popup.isShowing());
-        content.removeView(expectedAnchor);
+        ((ViewGroup) expectedAnchor.getParent()).removeView(expectedAnchor);
         assertFalse(popup.isShowing());
     }
 

@@ -40,6 +40,7 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs.BookmarkRowDisplayPref;
 import org.chromium.chrome.browser.bookmarks.ImprovedBookmarkRowProperties.ImageVisibility;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -263,8 +264,7 @@ public class ImprovedBookmarkRowCoordinatorTest {
     }
 
     @Test
-    @org.chromium.base.test.util.Features.EnableFeatures(
-            ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_LAYOUT)
+    @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_LAYOUT)
     public void testBookmark_desktopLayoutEnabled() {
         doReturn(BookmarkRowDisplayPref.COMPACT).when(mBookmarkUiPrefs).getBookmarkRowDisplayPref();
         PropertyModel model = mCoordinator.createBasePropertyModel(URL_BOOKMARK_ID_A);
@@ -359,14 +359,13 @@ public class ImprovedBookmarkRowCoordinatorTest {
         assertNotNull(model.get(ImprovedBookmarkRowProperties.FOLDER_START_ICON_TINT));
         assertNotNull(model.get(ImprovedBookmarkRowProperties.FOLDER_START_ICON_DRAWABLE));
         assertEquals(0, model.get(ImprovedBookmarkRowProperties.FOLDER_CHILD_COUNT));
-        assertNotNull(model.get(ImprovedBookmarkRowProperties.FOLDER_START_ICON_DRAWABLE));
         assertEquals(
                 new Pair<>(null, null),
                 model.get(ImprovedBookmarkRowProperties.FOLDER_START_IMAGE_FOLDER_DRAWABLES).get());
     }
 
     @Test
-    public void testBookmark_accountAndLocal() throws Exception {
+    public void testBookmark_accountAndLocal() {
         doReturn(BookmarkRowDisplayPref.VISUAL).when(mBookmarkUiPrefs).getBookmarkRowDisplayPref();
         FakeBookmarkModel bookmarkModel = FakeBookmarkModel.createModel();
         bookmarkModel.setAreAccountBookmarkFoldersActive(true);
@@ -389,7 +388,6 @@ public class ImprovedBookmarkRowCoordinatorTest {
                         "account",
                         new GURL("https://account.com/"));
 
-        setBookmarkImageReturnValue(mFavicon);
         PropertyModel model = mCoordinator.createBasePropertyModel(localBookmarkId);
         assertTrue(model.get(ImprovedBookmarkRowProperties.IS_LOCAL_BOOKMARK));
         // Local bookmarks will still go through the native consent flow.
@@ -397,9 +395,8 @@ public class ImprovedBookmarkRowCoordinatorTest {
                 mCoordinator.shouldShowImagesForBookmark(
                         bookmarkModel.getBookmarkById(localBookmarkId),
                         BookmarkRowDisplayPref.VISUAL));
-        assertEquals(mFavicon, model.get(ImprovedBookmarkRowProperties.START_ICON_DRAWABLE).get());
+        assertEquals(mDrawable, model.get(ImprovedBookmarkRowProperties.START_ICON_DRAWABLE).get());
 
-        setBookmarkImageReturnValue(mDrawable);
         model = mCoordinator.createBasePropertyModel(bookmarkModel.getMobileFolderId());
         assertTrue(model.get(ImprovedBookmarkRowProperties.IS_LOCAL_BOOKMARK));
         assertEquals(
