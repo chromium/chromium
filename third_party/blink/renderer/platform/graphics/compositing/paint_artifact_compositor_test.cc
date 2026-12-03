@@ -6101,5 +6101,117 @@ TEST_P(PaintArtifactCompositorTest, GetDeferredPropertyKeysCanvasDrawable) {
                   .needs_main_thread_repaint);
 }
 
+TEST_P(PaintArtifactCompositorTest,
+       CanvasOnlyPrevents2DScaleTransformWithCompositedDescendants) {
+  // Setup effect with `needs_effect_for_2d_scale_transform`.
+  EffectPaintPropertyNode::State state;
+  state.local_transform_space = e0().LocalTransformSpace();
+  state.needs_effect_for_2d_scale_transform = true;
+  state.compositor_element_id = CompositorElementIdFromUniqueObjectId(
+      NewUniqueObjectId(), CompositorElementIdNamespace::kPrimary);
+  auto* effect = EffectPaintPropertyNode::Create(e0(), std::move(state));
+
+  // Each chunk gets its own composited transform so that chunks are not
+  // merged into one layer.
+  auto new_transform = [&]() -> const TransformPaintPropertyNode& {
+    return *CreateTransform(t0(), gfx::Transform(), gfx::Point3F(),
+                            {CompositingReason::kWillChangeTransform});
+  };
+  auto add_canvas = [](TestPaintArtifact& artifact,
+                       const TransformPaintPropertyNode& transform,
+                       const EffectPaintPropertyNode& chunk_effect) {
+    auto layer = cc::Layer::Create();
+    layer->SetIsDrawable(true);
+    layer->SetBounds(gfx::Size(10, 10));
+    artifact
+        .ForeignLayerChunk(std::move(layer), gfx::Point(),
+                           DisplayItem::kForeignLayerCanvas)
+        .Properties(transform, c0(), chunk_effect);
+  };
+  auto add_drawing = [](TestPaintArtifact& artifact,
+                        const TransformPaintPropertyNode& transform,
+                        const EffectPaintPropertyNode& chunk_effect) {
+    artifact.Chunk(transform, c0(), chunk_effect)
+        .RectDrawing(gfx::Rect(0, 0, 10, 10), Color::kWhite);
+  };
+  auto scale_effect_reason = [&]() {
+    int id = ElementIdToEffectNodeIndex(effect->GetCompositorElementId());
+    EXPECT_NE(-1, id);
+    return id == -1 ? cc::RenderSurfaceReason::kNone
+                    : GetPropertyTrees()
+                          .effect_tree()
+                          .Node(id)
+                          .render_surface_reason;
+  };
+  CompositorFilterOperations blur;
+  blur.AppendBlurFilter(5);
+
+  // Only canvases: no render surface.
+  {
+    TestPaintArtifact artifact;
+    add_canvas(artifact, new_transform(), *effect);
+    add_canvas(artifact, new_transform(), *effect);
+    Update(artifact.Build());
+    ASSERT_EQ(2u, LayerCount());
+    EXPECT_EQ(cc::RenderSurfaceReason::kNone, scale_effect_reason());
+  }
+
+  // Only canvases, under child effects without render surfaces: no render
+  // surface.
+  {
+    TestPaintArtifact artifact;
+    add_canvas(artifact, new_transform(),
+               *CreateOpacityEffect(*effect, 0.5f,
+                                    {CompositingReason::kWillChangeOpacity}));
+    add_canvas(artifact, new_transform(),
+               *CreateOpacityEffect(*effect, 0.5f,
+                                    {CompositingReason::kWillChangeOpacity}));
+    Update(artifact.Build());
+    ASSERT_EQ(2u, LayerCount());
+    EXPECT_EQ(cc::RenderSurfaceReason::kNone, scale_effect_reason());
+  }
+
+  // A canvas and a drawing: the render surface is kept.
+  {
+    TestPaintArtifact artifact;
+    add_drawing(artifact, new_transform(), *effect);
+    add_canvas(artifact, new_transform(), *effect);
+    Update(artifact.Build());
+    ASSERT_EQ(2u, LayerCount());
+    EXPECT_EQ(
+        cc::RenderSurfaceReason::k2DScaleTransformWithCompositedDescendants,
+        scale_effect_reason());
+  }
+
+  // Drawings under child effects without render surfaces: the render surface
+  // is kept.
+  {
+    TestPaintArtifact artifact;
+    add_drawing(artifact, new_transform(),
+                *CreateOpacityEffect(*effect, 0.5f,
+                                     {CompositingReason::kWillChangeOpacity}));
+    add_drawing(artifact, new_transform(),
+                *CreateOpacityEffect(*effect, 0.5f,
+                                     {CompositingReason::kWillChangeOpacity}));
+    Update(artifact.Build());
+    ASSERT_EQ(2u, LayerCount());
+    EXPECT_EQ(
+        cc::RenderSurfaceReason::k2DScaleTransformWithCompositedDescendants,
+        scale_effect_reason());
+  }
+
+  // Canvases in child render surfaces: the render surface is kept.
+  {
+    TestPaintArtifact artifact;
+    add_canvas(artifact, new_transform(), *CreateFilterEffect(*effect, blur));
+    add_canvas(artifact, new_transform(), *CreateFilterEffect(*effect, blur));
+    Update(artifact.Build());
+    ASSERT_EQ(2u, LayerCount());
+    EXPECT_EQ(
+        cc::RenderSurfaceReason::k2DScaleTransformWithCompositedDescendants,
+        scale_effect_reason());
+  }
+}
+
 }  // namespace
 }  // namespace blink

@@ -72,6 +72,7 @@ class PLATFORM_EXPORT PendingLayer {
   bool HasText() const { return has_text_; }
 
   bool HasVideo() const;
+  bool HasCanvas() const;
 
   void SetCompositingTypeToOverlap() {
     DCHECK_EQ(compositing_type_, kOther);

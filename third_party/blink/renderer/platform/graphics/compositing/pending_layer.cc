@@ -920,4 +920,9 @@ bool PendingLayer::HasVideo() const {
          FirstDisplayItem().GetType() == DisplayItem::kForeignLayerVideo;
 }
 
+bool PendingLayer::HasCanvas() const {
+  return Chunks().size() == 1 && FirstPaintChunk().size() == 1 &&
+         FirstDisplayItem().GetType() == DisplayItem::kForeignLayerCanvas;
+}
+
 }  // namespace blink

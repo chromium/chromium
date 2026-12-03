@@ -1268,6 +1268,7 @@ void PaintArtifactCompositor::Update(
   cc::LayerSelection layer_selection;
   HashSet<int> layers_having_text;
   HashSet<int> layers_having_video;
+  HashSet<int> layers_having_canvas;
   for (wtf_size_t i = 0; i < pending_layers_.size(); i++) {
     auto& pending_layer = pending_layers_[i];
     const auto& property_state = pending_layer.GetPropertyTreeState();
@@ -1334,6 +1335,9 @@ void PaintArtifactCompositor::Update(
     if (pending_layer.HasVideo()) {
       layers_having_video.insert(layer.id());
     }
+    if (pending_layer.HasCanvas()) {
+      layers_having_canvas.insert(layer.id());
+    }
 
     layer.set_property_tree_sequence_number(
         root_layer_->property_tree_sequence_number());
@@ -1375,7 +1379,7 @@ void PaintArtifactCompositor::Update(
 
   auto layers = layer_list_builder.Finalize();
   property_tree_manager.UpdateConditionalRenderSurfaceReasons(
-      layers, layers_having_text, layers_having_video);
+      layers, layers_having_text, layers_having_video, layers_having_canvas);
   root_layer_->SetChildLayerList(std::move(layers));
 
   // In rare cases, we can have painted anchored elements with unpainted

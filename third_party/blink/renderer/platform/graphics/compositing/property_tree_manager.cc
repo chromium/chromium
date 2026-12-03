@@ -1460,13 +1460,19 @@ void PropertyTreeManager::PopulateCcEffectNode(
 void PropertyTreeManager::UpdateConditionalRenderSurfaceReasons(
     const cc::LayerList& layers,
     const HashSet<int>& layers_having_text,
-    const HashSet<int>& layers_having_video) {
+    const HashSet<int>& layers_having_video,
+    const HashSet<int>& layers_having_canvas) {
   // This vector is indexed by effect node id. The value is the number of
   // layers and sub-render-surfaces controlled by this effect.
   wtf_size_t tree_size = base::checked_cast<wtf_size_t>(effect_tree_.size());
   Vector<int> effect_layer_counts(tree_size);
   Vector<bool> has_text(tree_size);
   Vector<bool> has_video(tree_size);
+  // Whether the effect controls any layer or sub-render-surface that is not a
+  // canvas. Canvases are composited from their own textures, so a group of
+  // only canvases can't get better raster quality from a render surface for 2D
+  // scale; the render surface would only add a render pass.
+  Vector<bool> has_non_canvas(tree_size);
   Vector<bool> has_child_surface(tree_size);
   // Initialize the vector to count directly controlled layers.
   for (const auto& layer : layers) {
@@ -1476,6 +1482,8 @@ void PropertyTreeManager::UpdateConditionalRenderSurfaceReasons(
           layers_having_text.Contains(layer->id());
       has_video[layer->effect_tree_index()] |=
           layers_having_video.Contains(layer->id());
+      has_non_canvas[layer->effect_tree_index()] |=
+          !layers_having_canvas.Contains(layer->id());
     }
   }
 
@@ -1487,7 +1495,8 @@ void PropertyTreeManager::UpdateConditionalRenderSurfaceReasons(
 
     if (effect.render_surface_reason == cc::RenderSurfaceReason::kNone &&
         effect.needs_effect_for_2d_scale_transform &&
-        effect_layer_counts[id] >= 2 && !has_text[id] && !has_video[id]) {
+        effect_layer_counts[id] >= 2 && !has_text[id] && !has_video[id] &&
+        has_non_canvas[id]) {
       effect.render_surface_reason =
           cc::RenderSurfaceReason::k2DScaleTransformWithCompositedDescendants;
     }
@@ -1511,10 +1520,12 @@ void PropertyTreeManager::UpdateConditionalRenderSurfaceReasons(
     if (effect.HasRenderSurface()) {
       // A sub-render-surface counts as one controlled layer of the parent.
       effect_layer_counts[effect.parent_id]++;
+      has_non_canvas[effect.parent_id] = true;
       has_child_surface[effect.parent_id] = true;
     } else {
       // Otherwise all layers count as controlled layers of the parent.
       effect_layer_counts[effect.parent_id] += effect_layer_counts[id];
+      has_non_canvas[effect.parent_id] |= has_non_canvas[id];
       has_child_surface[effect.parent_id] |= has_child_surface[id];
     }
 

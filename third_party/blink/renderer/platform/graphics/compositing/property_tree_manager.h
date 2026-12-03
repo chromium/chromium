@@ -213,7 +213,8 @@ class PropertyTreeManager {
   void UpdateConditionalRenderSurfaceReasons(
       const cc::LayerList& layers,
       const HashSet<int>& layers_having_text,
-      const HashSet<int>& layers_having_video);
+      const HashSet<int>& layers_having_video,
+      const HashSet<int>& layers_having_canvas);
 
   void EnsureCompositorNodesForAnchorPositionAdjustmentContainers(
       const StackTransformPaintPropertyNodeVector& transforms);
