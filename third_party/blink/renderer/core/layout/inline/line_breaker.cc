@@ -3967,8 +3967,18 @@ void LineBreaker::RewindFloats(unsigned new_end,
         }
       }
 
-      *exclusion_space_ = item_result.exclusion_space_before_position_float;
-      UpdateLineOpportunity();
+      // Only restore `exclusion_space_` and recompute the line opportunity when
+      // a subsequent float actually modified it. `ScoreLineBreaker` uses a
+      // synthetic `LineLayoutOpportunity` at offset 0, where re-querying an
+      // unchanged exclusion space would overwrite its width or mismatch
+      // offsets.
+      if (*exclusion_space_ !=
+              item_result.exclusion_space_before_position_float ||
+          !RuntimeEnabledFeatures::
+              ScoreLineBreakerUnconsumedLeadingFloatsEnabled()) {
+        *exclusion_space_ = item_result.exclusion_space_before_position_float;
+        UpdateLineOpportunity();
+      }
       break;
     }
   }

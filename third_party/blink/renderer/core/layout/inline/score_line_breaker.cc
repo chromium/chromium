@@ -8,6 +8,7 @@
 
 #include "third_party/blink/renderer/core/layout/inline/inline_break_token.h"
 #include "third_party/blink/renderer/core/layout/inline/inline_node.h"
+#include "third_party/blink/renderer/core/layout/inline/leading_floats.h"
 #include "third_party/blink/renderer/core/layout/inline/line_breaker.h"
 #include "third_party/blink/renderer/core/layout/inline/line_info_list.h"
 #include "third_party/blink/renderer/core/layout/inline/line_widths.h"
@@ -50,6 +51,43 @@ ALWAYS_INLINE bool ShouldOptimize(const LineInfoList& line_info_list,
   return false;
 }
 
+// True if breaking the first line at `first_break` would leave a leading float
+// unconsumed or leave the first line empty (with no item creating a line box).
+bool LeavesLeadingFloatsUnconsumedOrEmpty(const LineInfo& first_line_info,
+                                          const LeadingFloats& leading_floats,
+                                          bool has_exclusions,
+                                          const LineBreakPoint& first_break) {
+  if (leading_floats.Empty() && !has_exclusions) {
+    return false;
+  }
+  if (!leading_floats.Empty() &&
+      first_break.offset.item_index <=
+          leading_floats.At(leading_floats.Count() - 1).item_index) {
+    return true;
+  }
+  if (first_break.offset == first_line_info.End()) {
+    return false;
+  }
+  if (!first_break) {
+    return true;
+  }
+  for (const InlineItemResult& item_result : first_line_info.Results()) {
+    if (!item_result.should_create_line_box) {
+      continue;
+    }
+    if (!item_result.item->Length()) {
+      return first_break.offset.item_index <= item_result.item_index;
+    }
+    // `InlineItemTextIndex::operator<=` is component-wise (`item_index <=` and
+    // `text_offset <=`). Every preceding item has `item_index + 1 <=
+    // start.item_index` and `EndOffset() <= start.text_offset`, so `offset <=
+    // item_result.Start()` holds iff `BreakLine()` stops before consuming any
+    // part of `item_result`.
+    return first_break.offset <= item_result.Start();
+  }
+  return false;  // HasLineIfEmpty() (e.g., contenteditable).
+}
+
 }  // namespace
 
 void ScoreLineBreaker::SetScoresOutForTesting(Vector<float>* scores_out) {
@@ -68,14 +106,20 @@ void ScoreLineBreaker::OptimalBreakPoints(const LeadingFloats& leading_floats,
   DCHECK_LT(line_info_list.Size(), max_lines);
   wtf_size_t line_index = 0;
   if (!line_info_list.IsEmpty()) {
-    line_index = line_info_list.Size();
-    // To compute the next line after the last cached line, update
-    // `break_token_` to the last cached break token.
-    const LineInfo& last_line = line_info_list.Back();
-    break_token_ = last_line.GetBreakToken();
-    // The last line should not be the end of paragraph.
-    // `SuspendUntilConsumed()` should have prevented this from happening.
-    DCHECK(break_token_ && !last_line.HasForcedBreak());
+    if (!leading_floats.Empty() &&
+        RuntimeEnabledFeatures::
+            ScoreLineBreakerUnconsumedLeadingFloatsEnabled()) [[unlikely]] {
+      line_info_list.Clear();
+    } else {
+      line_index = line_info_list.Size();
+      // To compute the next line after the last cached line, update
+      // `break_token_` to the last cached break token.
+      const LineInfo& last_line = line_info_list.Back();
+      break_token_ = last_line.GetBreakToken();
+      // The last line should not be the end of paragraph.
+      // `SuspendUntilConsumed()` should have prevented this from happening.
+      DCHECK(break_token_ && !last_line.HasForcedBreak());
+    }
   }
 
   // Compute line breaks and cache the results (`LineInfo`) up to
@@ -103,6 +147,26 @@ void ScoreLineBreaker::OptimalBreakPoints(const LeadingFloats& leading_floats,
     LineInfo& line_info = line_info_list.Append();
     line_breaker.NextLine(&line_info);
     break_token_ = line_info.GetBreakToken();
+    if (line_breaker.HasUnconsumedLeadingFloats() &&
+        RuntimeEnabledFeatures::
+            ScoreLineBreakerUnconsumedLeadingFloatsEnabled()) [[unlikely]] {
+      // Leading floats are positioned for the first line only. If any remain
+      // unconsumed, subsequent lines will reposition them, so stop and discard
+      // cached lines without suspending the context.
+      line_info_list.Clear();
+      return;
+    }
+    if (line_index == 0 && line_info.IsEmptyLine() &&
+        !line_info.IsEndParagraph() &&
+        (!leading_floats.Empty() || line_widths_.HasExclusions()) &&
+        RuntimeEnabledFeatures::
+            ScoreLineBreakerUnconsumedLeadingFloatsEnabled()) [[unlikely]] {
+      // An empty first line has zero block size and preserves
+      // first-formatted-line state, so subsequent lines cannot reuse
+      // `line_widths_` or cached lookahead lines from this pass.
+      line_info_list.Clear();
+      return;
+    }
     if (RuntimeEnabledFeatures::ScoreLineBreakerAbortEnabled() &&
         line_info.HasUnsuccessfulBlockInInline()) {
       context.SuspendUntilEndParagraph();
@@ -154,6 +218,18 @@ void ScoreLineBreaker::OptimalBreakPoints(const LeadingFloats& leading_floats,
     return;
   }
   DCHECK(!break_points.empty());
+
+  if (LeavesLeadingFloatsUnconsumedOrEmpty(
+          line_info_list.Front(), leading_floats, line_widths_.HasExclusions(),
+          break_points[0]) &&
+      RuntimeEnabledFeatures::ScoreLineBreakerUnconsumedLeadingFloatsEnabled())
+      [[unlikely]] {
+    // Reject break points that would leave a leading float unconsumed or leave
+    // the first line empty, falling back to the greedy `line_info_list` which
+    // already consumed all leading floats on a non-empty first line.
+    break_points.clear();
+    return;
+  }
 
   // If succeeded, clear the previously computed `line_info_list` if optimized
   // break points are different.
