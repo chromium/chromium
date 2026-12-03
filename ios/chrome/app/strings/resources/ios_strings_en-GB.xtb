@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Tap Privacy and Security</translation>
 <translation id="1411386976162024013">Lens visual search</translation>
 <translation id="1414315029670184034">Don't allow sites to use your camera</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> wants to download a file and open it in your Wallet.</translation>
 <translation id="1426410128494586442">Yes</translation>
 <translation id="1430915738399379752">Print</translation>
 <translation id="1433478348197382180">Reading mode</translation>
@@ -2594,6 +2595,7 @@ You can restart at any time.</translation>
 <translation id="8909459547399237818">Select Password Manager, then tap Add Widget</translation>
 <translation id="891282356902782456">This password is saved only to this device. To use it on your other devices, save it in your Google Account, <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Close all</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> wants to download a file and add it to your calendar.</translation>
 <translation id="892185197271200809">Everyone will immediately lose access to the '<ph name="GROUP_NAME" />' tab group, and it will be deleted from all devices</translation>
 <translation id="8923178205567790913">Passwords</translation>
 <translation id="8926498511977337209">Browse in Incognito</translation>

@@ -21,6 +21,7 @@
 <translation id="1015318665228971643">Qovluq Adına Düzəliş edin</translation>
 <translation id="1016566241875885511">Əlavə məlumat (istəyə bağlı)</translation>
 <translation id="1016876401615857435">Bu cihazda giriş açarlarından istifadə etmək üçün kimliyinizi doğrulayın</translation>
+<translation id="1017274157068243337">Cari Gemini-dan istifadəyə davam etmək üçün yenidən başladın</translation>
 <translation id="1017280919048282932">Lüğətə əlavə edin</translation>
 <translation id="1018656279737460067">Ləğv edilib</translation>
 <translation id="1020008977311763380">Nominal performans səviyyəsi: <ph name="CPU_TIER" /></translation>
@@ -212,6 +213,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="1203247227716551969">Hesabınızı doğrulayın</translation>
 <translation id="1203942045716040624">Ortaq İşçi: <ph name="SCRIPT_URL" /></translation>
 <translation id="1206832039833782423">Güvənlik kodu kartın arxasındadır</translation>
+<translation id="1207569719181453240">Tövsiyə olunandan istifadə edin</translation>
 <translation id="1208339823324516598">{GROUP_COUNT,plural, =1{Qrupu silin}other{Qrupları silin}}</translation>
 <translation id="1210376751550516429">Audio çıxış cihazı seçin</translation>
 <translation id="1211769675100312947">Qısayolları siz seçirsiniz</translation>
@@ -478,6 +480,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="1517467582299994451">Kodla yayımlamaq üçün Chrome brauzer sinxronizasiya ayarlarını aktiv edin</translation>
 <translation id="1521442365706402292">Sertifikatları idarə edin</translation>
 <translation id="1524903662136734524">Diskdən əlavə edin</translation>
+<translation id="1525266364271290250">Təşkilatınız siyasətləri yeniləyib və Chrome-da Gemini Enterprise-dan istifadə etməyə davam etmək üçün brauzerinizi yenidən başlatmağınızı tələb edir</translation>
 <translation id="1526274304859009691"><ph name="DEVICE" /> cihazından artırmaları və daha çoxunu əldə etmək üçün daxil olun</translation>
 <translation id="1526560967942511387">Başlıqsız Sənəd</translation>
 <translation id="1529769834253316556">Sıra hündürlüyü</translation>
@@ -1024,6 +1027,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="2135420518376202233">Bluetooth cihazlarının adları</translation>
 <translation id="21354425047973905">PIN-ləri gizlədin</translation>
 <translation id="2135787500304447609">Davam edin</translation>
+<translation id="2135817401849813046">Profil yaradılsın?</translation>
 <translation id="2136476978468204130">Daxil etdiyiniz parol söz yanlışdır</translation>
 <translation id="2137871148058020508">Məhsuldaxili yardım: PDF tərcümələri oxu rejiminin yan panelində görünür</translation>
 <translation id="2142328300403846845">Linki bu formada açın:</translation>
@@ -1161,6 +1165,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="2271452184061378400">Tab qruplarınız burada yaddaşda saxlanılır</translation>
 <translation id="2271986192355138465">Veb-tətbiq quraşdırma qaydası haqqında</translation>
 <translation id="2275352532065325930">Tab axtarışının yeri</translation>
+<translation id="2276192166848926921">Hesab dəyişdirilsin?</translation>
 <translation id="227763434929139750">Saytlara hərəkət və ya işıq sensorlarından istifadə etmək icazəsi verməyin</translation>
 <translation id="2278193750452754829">Bu saytda artırmalara icazə verilir. Menyunu açmaq üçün seçin</translation>
 <translation id="2278562042389100163">Brauzer pəncərəsini açın</translation>
@@ -1222,6 +1227,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="2343160676229467122"><ph name="SITE_NAME" /> saytında artırmalara icazə verilmir</translation>
 <translation id="2343390523044483367">Rocky Mountains Milli Parkı</translation>
 <translation id="234559068082989648">Chrome Tətbiqlərinin köhnə versiyaları 2022-ci ilin dekabrından sonra açılmayacaq. Yeni versiyaya güncəlləmək və ya bu tətbiqi silmək üçün administratorunuzla əlaqə saxlayın.</translation>
+<translation id="2346930159146218161">Bu kompüterdə</translation>
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> - İcazə tələb edilib, cavablandırmaq üçün Ctrl + İrəli düyməsini basın</translation>
 <translation id="2349610121459545414">Bu saytın məkanınıza girişinə icazə verməyə davam edin</translation>
 <translation id="2350133097354918058">Yenidən yükləndi</translation>
@@ -1356,6 +1362,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="2491587035099903063"><ph name="LANGUAGE" /> üzrə səsi öncədən dinləyin</translation>
 <translation id="2492461744635776704">Sertifikat giriş sorğusu hazırlanır</translation>
 <translation id="2496180316473517155">Brauzer tarixçəsi</translation>
+<translation id="2496341582341465204">Gemini ilə axtarış etməyə və işləməyə davam edə bilərsiniz, lakin o, təşkilatınızın mənbələri ilə əlaqələndirilməyib. Cavablar təşkilatınızın fayl və xidmətlərinə əsaslanmayacaq və çat tarixçəniz köçürülməyəcək.</translation>
 <translation id="2496616243169085015">Fotoqrafiya</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> - Bu söhbət zamanı bu tabı Gemini ilə paylaşırsınız</translation>
 <translation id="2498539833203011245">Minimallaşdırın</translation>
@@ -1509,6 +1516,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="2658941648214598230">Orijinal kontent göstərilsin?</translation>
 <translation id="2660779039299703961">Tədbir</translation>
 <translation id="2661315027005813059">Geri/İrəli Keşlənmiş Səhifə: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
+<translation id="2662584500881661299">Chrome-da Gemini-dan istifadə etməyə davam edə bilərsiniz, lakin o, artıq təşkilatınız tərəfindən idarə olunan məlumatları tapmayacaq və ya onlara istinad etməyəcək. Çat tarixçəniz köçürülməyəcək.</translation>
 <translation id="2662876636500006917">Chrome Veb Market</translation>
 <translation id="2665056444046933274">Saytlar bu funksiyadan bu cihazdakı digər tətbiq və xidmətlərə daxil olmaq üçün istifadə edə bilər</translation>
 <translation id="2665394472441560184">Yeni söz əlavə edin</translation>
@@ -1747,6 +1755,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="2920346489891435227">Keçidi Sağ Görünüşdə Açın</translation>
 <translation id="2920852127376356161">Protokolları nizamlamaq icazəsi verilməyib</translation>
 <translation id="292371311537977079">Chrome ayarları</translation>
+<translation id="2924766244879918241">Profil yaradıldı</translation>
 <translation id="2926085873880284723">Defolt qısayolları bərap edin</translation>
 <translation id="2926708162326352948">Tema yüklənmiş şəklə yeniləndi</translation>
 <translation id="2928030851119977280">Seçim saxlanıldı. Digər Google xidmətlərinə daxil olduqda seçiminiz tətbiq olunacaq.</translation>
@@ -1877,6 +1886,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="3048742847101793553">Skanlanmadığı üçün təşkilat bu faylı blokladı.</translation>
 <translation id="3048917188684939573">Yayım və Cihaz Jurnalları</translation>
 <translation id="3049356453907822148">Yeni bacarıq əlavə edin</translation>
+<translation id="3049518648433463756">Mövcud olan</translation>
 <translation id="3053273573829329829">İstifadəçi kodunu daxil edin</translation>
 <translation id="3057938290530993634">Növbəti dəfə asan giriş üçün ən çox daxil olduğunuz veb-saytları bərkitmək məqsədilə basıb saxlayın</translation>
 <translation id="3058498974290601450">Sinxronizasiyanı istənilən vaxt ayarlarda deaktiv edə bilərsiniz</translation>
@@ -1971,6 +1981,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="3159335509547415276">Bloklanmış hesablar haqqında məlumat əldə edin</translation>
 <translation id="3159493096109238499">Bej</translation>
 <translation id="3163085718713826852">Sertifikatın parolunu daxil edin</translation>
+<translation id="3163123168164085995">Chrome-da Gemini Enterprise artıq əlçatandır</translation>
 <translation id="3163201441334626963"><ph name="VENDOR_ID" /> vendorundan naməlum <ph name="PRODUCT_ID" /> məhsulu</translation>
 <translation id="3164329792803560526">Bu tab <ph name="APP_NAME" /> ilə paylaşılır</translation>
 <translation id="3164924738522238507">Ev, iş və daha çoxu</translation>
@@ -2523,6 +2534,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="3721119614952978349">Siz və Google</translation>
 <translation id="3721178866505920080">Artırılmış əvvəlcədən yükləməni aktivləşdirmək haqqında ətraflı məlumat</translation>
 <translation id="3722624153992426516"><ph name="IMPORT_CERTIFICATE__INSTRUCTION_NAME" /> təlimatı alınıb</translation>
+<translation id="3722965255780629153">Hesab dəyişdirildi</translation>
 <translation id="3726334084188857295"><ph name="SITE_ETLD_PLUS_ONE" /> • <ph name="LAST_USED" /></translation>
 <translation id="3726965532284929944">QT</translation>
 <translation id="3727187387656390258">Popapı izləyin</translation>
@@ -2769,6 +2781,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="3950479158728806902">Daha sürətlə daxil olmaq üçün avtomatik olaraq giriş açarı yaradın</translation>
 <translation id="3950755269510650933">Gemini-ın təcrübənizi fərdiləşdirmək üçün istifadə edə biləcəyi məlumatları idarə edin</translation>
 <translation id="3950820424414687140">Giriş</translation>
+<translation id="3953908535048190971">Təşkilatınızın siyasətlərinə görə Chrome-da Gemini Enterprise əlçatan deyil. Gemini ilə axtarış etməyə və işləməyə davam edə bilərsiniz, lakin o, təşkilatınızın mənbələri ilə əlaqələndirilməyib. Cavablar təşkilatınızın fayl və xidmətlərinə əsaslanmayacaq.</translation>
 <translation id="3954953195017194676">Son vaxtlar WebRTC tədbir girişləri çəkməmisiniz.</translation>
 <translation id="3955321697524543127">Saytlara USB cihazlarına qoşulmaq icazəsi verməyin</translation>
 <translation id="3957663711862465084">USB ayarları</translation>
@@ -3084,6 +3097,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="4330963457501417204">Mausla tuşlayaraq yığcamlaşdırılmış tabları genişləndirin</translation>
 <translation id="4334768748331667190"><ph name="MODULE_NAME" /> göstərilməyəcək</translation>
 <translation id="4335835283689002019">Təhlükəsiz Baxış deaktivdir</translation>
+<translation id="4336342431188283719">Tövsiyə olunandan istifadə edin</translation>
 <translation id="4336967529148557673">Chromium bu tapşırığı tamamlamazdan əvvəl daxil olmalısınız</translation>
 <translation id="433776600277609450">Filtr əlavə edin</translation>
 <translation id="4339203724549370495">Tətbiqi ləğv edin</translation>
@@ -3119,6 +3133,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="4370759810292068807">Bu funksiyalar Sİ istifadə edir, ilkin hazırlanma mərhələsindədir və nəticə həmişə düzgün olmaya bilər</translation>
 <translation id="4373973310429385827">Lighthouse</translation>
 <translation id="4375035964737468845">Endirilmiş faylları açın</translation>
+<translation id="4375713324844644827"><ph name="DEVICE" /> cihazında</translation>
 <translation id="4376226992615520204">Məkan deaktiv edildi</translation>
 <translation id="4377363674125277448">Serverin sertifikatı ilə bağlı problem oldu.</translation>
 <translation id="4378154925671717803">Telefon</translation>
@@ -3253,6 +3268,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="4522570452068850558">Detallar</translation>
 <translation id="4522600456902129422">Bu saytın buferi görməsinə icazə verməyə davam edin</translation>
 <translation id="4523876148417776526">XML sayt siyahıları hələ əldə edilməyib.</translation>
+<translation id="4525145875333990752">Chrome-da Gemini Enterprise əlçatan deyil</translation>
 <translation id="4526051299161934899">Gizli saxlanmış tab qrupları</translation>
 <translation id="4528216716764031072">Müasir (şəffaf)</translation>
 <translation id="4529455689802245339">Chrome Canlı Altyazı işləməyə bilər</translation>
@@ -3378,6 +3394,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="4666483368282673356">Gemini tarixçənizi idarə edin</translation>
 <translation id="4667646546186544608">kiçiltmək, kiçildin, daha kiçik, azaldın, miqyası azaldın, miqyası kiçildin, səhifə miqyası</translation>
 <translation id="4668929960204016307">,</translation>
+<translation id="4670516938999126440">Əvvəlcə Google Hesabınızla əlaqələndirilmiş Gemini ilə axtarışa davam etmək üçün Chrome yenidən başladılmalıdır</translation>
 <translation id="4670909875730475086">Təbriklər! <ph name="APP_NAME" /> cihazınızda quraşdırıldı</translation>
 <translation id="4672759829555593783"><ph name="FILE_NAME" /> faylını indi açın</translation>
 <translation id="4673785607287397025">Bağlantı problemi var. Chromecast və kompüter eyni şəbəkədə olanda yenidən cəhd edin.</translation>
@@ -3414,8 +3431,10 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="4699172675775169585">Keşlənmiş şəkillər və fayllar</translation>
 <translation id="4699357559218762027">(avto-başlatma)</translation>
 <translation id="4699473989647132421">Sahil xətti</translation>
+<translation id="4700248816060146237">Chrome-da Gemini Enterprise-a xoş gəlmisiniz</translation>
 <translation id="4700734033170984447">Bu səhifəni Gemini ilə ümumiləşdirin</translation>
 <translation id="4705082603944362042">{MIN_PIN_LENGTH,plural, =1{Yeni PIN kodu daxil edin. PIN minimum bir simvoldan ibarət olmalıdır. Bunlar hərf, rəqəm və digər simvollar ola bilər.}other{Yeni PIN kodu daxil edin. PIN minimum # simvoldan ibarət olmalıdır. Bunlar hərf, rəqəm və digər simvollar ola bilər.}}</translation>
+<translation id="4705416609012354006">Yeni profil pəncərəsində <ph name="USER_EMAIL_ADDRESS" /> ünvanından istifadə edin. Cari tablar açıq qalır.</translation>
 <translation id="4707337002099455863">Həmişə bütün saytlarda</translation>
 <translation id="4708849949179781599"><ph name="PRODUCT_NAME" /> məhsulundan çıxın</translation>
 <translation id="4708892882822652439">Tab audiosuna da icazə verin</translation>
@@ -3750,6 +3769,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="5068553687099139861">parolları göstərin</translation>
 <translation id="5068919226082848014">Pizza</translation>
 <translation id="5070630163913211970">Yeni söhbətə başladığınız zaman cari tab Gemini ilə paylaşılır. <ph name="LINK_BEGIN" />Sİ və məxfilik haqqında ətraflı məlumat<ph name="LINK_END" /></translation>
+<translation id="5071044909215005741">Gemini Enterprise ilə axtarışa başlamaq üçün Chrome-u yenidən başladın.</translation>
 <translation id="5071295820492622726">Son endirmələrə qayıdın</translation>
 <translation id="5071892329440114717">Standart qoruma detallarını göstərin</translation>
 <translation id="5072836811783999860">İdarə olunan əlfəcinləri göstərin</translation>
@@ -4848,6 +4868,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="6334414747317381822">Bacarıqlarınızı burada tapa bilərsiniz</translation>
 <translation id="6336496072159969591">Bu ikona klikləyin və sonra onu kompüterinizdə yadda saxlayın</translation>
 <translation id="6337543438445391085">Datada yenə də bəzi şəxsi məlumatlar ola bilər. İxrac edilmiş faylları nəzərdən keçirin.</translation>
+<translation id="633872643108308775">Hesab dəyişdirildi</translation>
 <translation id="6339668969738228384"><ph name="USER_EMAIL_ADDRESS" /> üçün yeni profil yaradın</translation>
 <translation id="6341850831632289108">Fiziki yerinizi aşkar edin</translation>
 <translation id="6342069812937806050">İndicə</translation>
@@ -4899,6 +4920,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="6393550101331051049">Mühafizə edilməyən məzmunun göstərilməsinə icazə verilib</translation>
 <translation id="6394634179843537518">Fayl əlavə edin</translation>
 <translation id="6395423953133416962"><ph name="BEGIN_LINK1" />Sistem məlumatı<ph name="END_LINK1" /> və <ph name="BEGIN_LINK2" />metrikləri<ph name="END_LINK2" /> göndərin</translation>
+<translation id="6397487714290370018">Chrome-da Gemini Enterprise ilə axtarışa başlamaq üçün yenidən başladın</translation>
 <translation id="6398765197997659313">Tam ekrandan çıxın</translation>
 <translation id="639880411171387127">Google Linza seçiminiz. Google Linza seçiminizi silmək üçün enter və ya geri düyməsinə basın</translation>
 <translation id="6400360390396538896">Həmişə aktiv <ph name="ORIGIN" /></translation>
@@ -5026,6 +5048,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="6540488083026747005">Bu saytda üçüncü tərəf kukilərinə icazə verdiniz</translation>
 <translation id="6541638731489116978">Bu saytın hərəkət sensorlarınıza girişini blok edilib.</translation>
 <translation id="6542417422899025860">Ən şəxsi məlumatları avtomatik silin</translation>
+<translation id="6543442716664192638">Profil yaradılsın?</translation>
 <translation id="654871471440386944">Klaviatura ilə baxış aktiv edilsin?</translation>
 <translation id="6549689063733911810">Son</translation>
 <translation id="6550675742724504774">Seçimlər</translation>
@@ -5145,6 +5168,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="6659594942844771486">Tab</translation>
 <translation id="6660099350750552197"><ph name="WINDOW_TITLE" /> - Kamera qeydə alır</translation>
 <translation id="6660301751798595791">Səs seçimi</translation>
+<translation id="6660618475263683726">Gemini ilə axtarışa davam etmək üçün Chrome-u yenidən başladın.</translation>
 <translation id="666099631117081440">Çap serverləri</translation>
 <translation id="6662339038589469159">Gemini-dan soruşmaq üçün mətn seçin</translation>
 <translation id="6662394424395160792">İstənilən cihazdan saytlara daha sürətli daxil olmaq üçün Google Parol Menecerindən istifadə edin</translation>
@@ -5159,6 +5183,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="6670767097276846646">Bəzi art;rmalar Chrome'a axtarış sistemləri əlavə edə bilər</translation>
 <translation id="6672697278890207089">Parol ifadəsi daxil edin</translation>
 <translation id="6673353404516008367">Anonim rejim cihazdan istifadə edən <ph name="BEGIN_LINK" />digər şəxslərdən baxış tarixçənizi gizlədir<ph name="END_LINK" /></translation>
+<translation id="6675643386639799976">Keçid etsəniz, çat tarixçəniz köçürülməyəcək, lakin ayarlarda istənilən vaxt geri qayıda bilərsiniz.</translation>
 <translation id="6675717447295898330">Mövcud data olmadan iş üçün yeni profil yaradın</translation>
 <translation id="6678604587151240716">Uzaq fonda quru ərazi görünməklə dənizdə sıçrayan böyük dalğalar. Narıncı işığın parıltıları üfüqdən kənarda, başqa bir qaranlıq əhval-ruhiyyəli səmadadır.</translation>
 <translation id="6678717876183468697">Sorğu linki</translation>
@@ -5178,6 +5203,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="6694634756612002311">Paylaşımı idarə edin</translation>
 <translation id="6697172646384837537">Parollarınızı haraya import edəcəyinizi seçin</translation>
 <translation id="6698810901424468597"><ph name="WEBSITE_1" /> və <ph name="WEBSITE_2" /> üzərində olan datanızı oxuyun və dəyişin</translation>
+<translation id="6698843902793742388">İstənilən vaxt profillər arasında keçid edin</translation>
 <translation id="6700480081846086223"><ph name="HOST_NAME" /> yayımlayın</translation>
 <translation id="670121579181704262">&amp;Sinxronlaşdırma aktivdir</translation>
 <translation id="6701535245008341853">Profil əldə edilə bilmədi.</translation>
@@ -5496,6 +5522,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="7015135594296285641">Artırmalara icazə verin</translation>
 <translation id="7017219178341817193">Yeni səhifə əlavə edin</translation>
 <translation id="7017354871202642555">Pəncərə ayarlandıqdan sonra rejim ayarlana bilməz.</translation>
+<translation id="7017401995560463366">Bu brauzerin administratoru Chrome-da Gemini Enterprise-ı aktivləşdirdi. <ph name="DOMAIN" /> tərəfindən iş üçün ayarlanır. O, məlumat tapa və təşkilatın faylları və xidmətləri əsasında cavablar təqdim edə bilər.</translation>
 <translation id="7020606255631609371">Keçid üçün Chrome-u yenidən başlatmaq lazımdır.</translation>
 <translation id="7020810150082302220">Defolt brauzeriniz dəyişdirildi</translation>
 <translation id="7020961208013161090">Artırmalar və bacarıqlar</translation>
@@ -5615,6 +5642,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="7165263843655074092">Bu cihazda standart təhlükəsizlik qoruması əldə edirsiniz</translation>
 <translation id="7166017546802325772">Bu qrupa yeniləmə edilməyib</translation>
 <translation id="7167486101654761064">Bu növ faylları hər zaman açın</translation>
+<translation id="7167492035723448423"><ph name="USER_EMAIL" /> seçiminə qayıtmaq istəyirsiniz?</translation>
 <translation id="7168109975831002660">Minimum şrift ölçüsü</translation>
 <translation id="7171000599584840888">Profil əlavə edin...</translation>
 <translation id="7172470549472604877">{NUM_TABS,plural, =1{Yeni qrupa tab əlavə edin}other{Yeni qrupa tablar əlavə edin}}</translation>
@@ -5685,11 +5713,13 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="7227458944009118910">Aşağıda sadalanan tətbiqlər protokol keçidlərini də idarə edə bilər. Digər tətbiqlər icazə istəyəcək.</translation>
 <translation id="7232962679391151113">{BOOKMARK_COUNT,plural, =1{1 əlfəcin və digər elementlər yalnız bu cihazda yadda saxlanılır. Onları digər cihazlarda istifadə etmək üçün Google Hesabınızda yadda saxlayın.}other{{BOOKMARK_COUNT} əlfəcin və digər elementlər yalnız bu cihazda yadda saxlanılır. Onları digər cihazlarda istifadə etmək üçün Google Hesabınızda yadda saxlayın.}}</translation>
 <translation id="723343421145275488">Şəkilləri <ph name="VISUAL_SEARCH_PROVIDER" /> ilə Axtarın</translation>
+<translation id="7234562059184754703">Bu pəncərədə <ph name="USER_EMAIL_ADDRESS" /> hesabına keçin. Cari tablar açıq qalır.</translation>
 <translation id="7235716375204803342">Fəaliyyətlər əldə edilir...</translation>
 <translation id="7235737137505019098">Daha çox hesab əlavə etmək üçün güvənlik açarında kifayət qədər boş yer yoxdur.</translation>
 <translation id="7235873936132740888">E-poçt klientinizdə yeni bir mesaj yaratmaq və ya onlayn təqviminizə yeni hadisələr əlavə etmək kimi müəyyən növ keçidlərə toxunduğunuzda saytlar xüsusi tapşırıqları yerinə yetirə bilər.</translation>
 <translation id="7237454422623102448">Sistem ayarları</translation>
 <translation id="7237820815228048635"><ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> üçün</translation>
+<translation id="7238677216545503547">Gmail və ya YouTube kimi bəzi Google tətbiqləri üçün səhifələri yeniləməli ola bilərsiniz.</translation>
 <translation id="7239401402533584029">Bir az əlavə məsləhət və ya yaradıcı ilhamla internetdə istənilən yazını yazmağınıza kömək edir</translation>
 <translation id="7241763419756062043">Axtarış və baxış keyfiyyətinizi seçin</translation>
 <translation id="7243092385765551741">Giriş açarı silinsin?</translation>
@@ -6249,6 +6279,7 @@ Buraya quraşdırılmış proqram təminatı, fayllar, brauzeriniz, cihazın əm
 <translation id="7870005751202275328">Ünvan panelinə klikləyin</translation>
 <translation id="7876027585589532670">Qısayolu redaktə etmək olmur</translation>
 <translation id="7876243839304621966">Hamısını silin</translation>
+<translation id="7876303817029245204">Çat tarixçəniz köçürülməyəcək.</translation>
 <translation id="7877212753140190672">Bu şəkil haqqında soruşun</translation>
 <translation id="7877451762676714207">Naməlum server xətası. Lütfən, yenidən cəhd edin vəya server administratoru ilə əlaqə saxlayın.</translation>
 <translation id="7879631849810108578">Qısayol ayarlanıb: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
@@ -6315,6 +6346,7 @@ Buraya quraşdırılmış proqram təminatı, fayllar, brauzeriniz, cihazın əm
 <translation id="7946243258100028201">Bu sayta aid bütün tabları bağlayana qədər <ph name="ORIGIN" /> <ph name="FOLDERNAME" /> qovluğundakı faylları görüntüləyə və kopiyalaya biləcək</translation>
 <translation id="7946586320617670168">Mənbə təhlükəsiz olmalıdır</translation>
 <translation id="794676567536738329">İcazələri təsdiq edin</translation>
+<translation id="7947179918742716848"><ph name="USER_EMAIL" /> üçün profil yaradıldı. Bu menyuda digər profilinizə qayıda bilərsiniz.</translation>
 <translation id="7947962633355574091">Video ünvanını kopyalayın</translation>
 <translation id="7947964080535614577">Saytlar adətən ödənişsiz məzmun və xidmətlər təklif etmək üçün reklamlar göstərir. Lakin bəzi saytlar müdaxilə edən və aldadıcı reklamlar göstərmələri ilə tanınır.</translation>
 <translation id="7949038991703929816">Tarixçə yüklənmədi. Fayllarda keçərli güncəlləyici loqlar olduğuna əmin olun.</translation>
@@ -6434,6 +6466,7 @@ Açar faylınızı güvənli yerdə saxlayın.</translation>
 <translation id="8054517699425078995">Bu fayl növü cihazınızı zədələyə bilər. <ph name="FILE_NAME" /> faylını yenə də saxlamaq istəyirsiniz?</translation>
 <translation id="8054883179223321715">Müəyyən video saytları üçün əlçatandır</translation>
 <translation id="8058655154417507695">Bitmə ili</translation>
+<translation id="8058859727260002063"><ph name="USER_EMAIL" /> kimi dəyişdirildi</translation>
 <translation id="8058986560951482265">Kəsik-kəsik</translation>
 <translation id="8059417245945632445">&amp;Cihazları aşkarlayın</translation>
 <translation id="8061091456562007989">Əvvəlki ayarları qaytarın</translation>
@@ -6526,11 +6559,13 @@ Açar faylınızı güvənli yerdə saxlayın.</translation>
 <translation id="8163152278172770963">Saytlara şəkildə şəkil rejiminə avtomatik daxil olmaq icazəsi verməyin</translation>
 <translation id="8163708146810922598">ən köhnə</translation>
 <translation id="8164842729077473463">Bu saytın qorunan kontenti oxutmaq üçün identifikatorlardan istifadə etməyini bloklamağa davam edin</translation>
+<translation id="8168423969194642240">Artıq iş üçün yaradılmış Gemini ilə axtarış edə bilərsiniz. O, məlumat tapa və ya təşkilatınızın faylları və xidmətləri əsasında cavablar təqdim edə bilər.</translation>
 <translation id="8168435359814927499">Kontent</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Oxuma Siyahısına Tab əlavə edin}other{Oxuma Siyahısına Tablar əlavə edin}}</translation>
 <translation id="8174047975335711832">Cihaz haqqında məlumat</translation>
 <translation id="8176332201990304395">Çəhrayı və ağ</translation>
 <translation id="8177318697334260664">{NUM_TABS,plural, =1{Tabeli yeni pəncərəyə köçürün}other{Tabelləri yeni pəncərəyə köçürün}}</translation>
+<translation id="8177438555390725227">Profil yaradıldı</translation>
 <translation id="8178657161962192959">Dünən açdınız</translation>
 <translation id="8180785270975217276">Enerjiyə Qənaət aktivdir</translation>
 <translation id="8181132988581553950">Gemini daxil olduğunuz saytlar da daxil olmaqla sizinlə eyni saytlara giriş əldə edəcək. O, üçüncü tərəflərlə lazımi məlumatları paylaşacaq. Bu məlumatlara həssas şəxsi məlumatlar da daxil ola bilər.</translation>
@@ -6762,6 +6797,7 @@ Açar faylınızı güvənli yerdə saxlayın.</translation>
 <translation id="8434837876193928924">Tab qrupu təfərrüatları</translation>
 <translation id="8435951291982398331">{NUM_TABS,plural, =1{Bu tabı düzəldin}other{Bu tabları düzəldin}}</translation>
 <translation id="8436800506934625875">Google Parol Meneceri üçün hərf və rəqəmdən ibarət bərpa PIN-i yaradın</translation>
+<translation id="8437114898564982762">Bu kompüterdə digər Google tətbiqlərinə <ph name="USER_EMAIL" /> kimi daxil olmusunuz</translation>
 <translation id="8438518537545182071">Valideyninizin seçimləri sayəsində artıq onlayn olarkən təhlükəsizlikdə olacaqsınız</translation>
 <translation id="8438566539970814960">Axtarış və brauzer fəaliyyətini təkmilləşdirin</translation>
 <translation id="8439351243086395033">Enerjiyə qənaətli Bluetooth vasitəsilə Bluetooth cihazlarına mesaj göndərin və onlardan mesaj qəbul edin.</translation>
@@ -6919,6 +6955,7 @@ Açar faylınızı güvənli yerdə saxlayın.</translation>
 <translation id="8606857385325125054">Bu tətbiq <ph name="PARENT_APP_NAME" /> tərəfindən quraşdırılıb. <ph name="APP_NAME" /> tətbiqinin sistemdən silinməsi <ph name="PARENT_APP_NAME" /> və ya quraşdırdığı digər tətbiqlərə təsir etmir.</translation>
 <translation id="8607661817136110841">Tab qruplarınız</translation>
 <translation id="860907040896565281">Klaviatura Qısayolunu fərdiləşdirin...</translation>
+<translation id="8609384931113445781">Çat tarixçəniz köçürülməyəcək, lakin onu hələ də <ph name="GEMINI_URL" /> ünvanında tapa bilərsiniz. İstənilən vaxt ayarlarda əvvəlcə Google Hesabınızla əlaqələndirilmiş Gemini-a da qayıda bilərsiniz.</translation>
 <translation id="8609465669617005112">Yuxarı köçürün</translation>
 <translation id="8611922158252451755">Keçidi olan hər kəs bütün tabları redaktə edə bilər, ona görə də paylaşarkən diqqətli olun. Keçidin müddəti 48 saat ərzində bitir.</translation>
 <translation id="8612252270453580753">&amp;Videoçərçivəni <ph name="VISUAL_SEARCH_PROVIDER" /> ilə axtarın</translation>
@@ -7037,6 +7074,7 @@ Açar faylınızı güvənli yerdə saxlayın.</translation>
 <translation id="8715480913140015283">Arxa fon tabı kameradan istifadə edir</translation>
 <translation id="8716050156658570300">Saytlar hərəkət və işıq sensorlarından istifadə etmək üçün icazə istəyə bilər</translation>
 <translation id="8717864919010420084">Linki Kopyalayın</translation>
+<translation id="871802252366489669"><ph name="USER_EMAIL" /> seçiminə qayıtmaq istəyirsiniz?</translation>
 <translation id="8719472795285728850">Artırma fəaliyyətləri dinlənilir...</translation>
 <translation id="8721093493695533465">Göstərilən sayt və quraşdırılmış tətbiqlərin saxladığı <ph name="TOTAL_USAGE" /> data silinəcək</translation>
 <translation id="8724859055372736596">Qovluqda göstərin</translation>
@@ -7166,6 +7204,7 @@ Buraya quraşdırılmış proqram təminatı, fayllar, brauzeriniz, cihazın əm
 <translation id="8863753581171631212">Linki yeni <ph name="APP" /> tətbiqində açın</translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" /> <ph name="APP_NAME" /> ilə paylaşılır</translation>
 <translation id="8864104359314908853">Parol yadda saxlandı</translation>
+<translation id="8864621997418130768">Gemini ilə axtarışa davam etmək üçün yenidən başladın</translation>
 <translation id="8866424952450451412">Aşağıdakı texnologiyalarla dəstəklənən fərdi iş axınlarını idarə edin:</translation>
 <translation id="8867102760244540173">Tabları axtarın...</translation>
 <translation id="8867568208303837180">Göndərilir...</translation>
@@ -7423,6 +7462,7 @@ Buraya quraşdırılmış proqram təminatı, fayllar, brauzeriniz, cihazın əm
 <translation id="9148126808321036104">Yenidən daxil olun</translation>
 <translation id="9148963623915467028">Bu sayt məkanınıza giriş edə bilər.</translation>
 <translation id="9149350223856106714">Bu səhifə haqqında Google-dan soruşun</translation>
+<translation id="9149838591339335235">Hesab dəyişdirilsin?</translation>
 <translation id="9149866541089851383">Düzəliş edin...</translation>
 <translation id="9150045010208374699">Kameranızı istifadə edin</translation>
 <translation id="9154194610265714752">Güncəlləşib</translation>

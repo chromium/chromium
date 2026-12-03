@@ -497,6 +497,15 @@ Si se le asigna el valor "PromptInTab", cuando la autenticación del usuario cad
 <translation id="1386369130542976774">Especifica intervalos semanales en los que no se pueden usar los dispositivos ChromeOS</translation>
 <translation id="138847842893090358">Envía el estado de las actualizaciones del sistema operativo</translation>
 <translation id="1389138080311956934">Ahorro de memoria máximo.</translation>
+<translation id="1389862042962362405">Impide la eliminación manual de cookies de <ph name="YOUTUBE_PRODUCT_NAME" />.
+
+Esta política está pensada para evitar que los usuarios accedan a <ph name="YOUTUBE_PRODUCT_NAME" /> sin autorización después de borrar manualmente sus cookies de <ph name="YOUTUBE_PRODUCT_NAME" /> desde la página de configuración del sitio.
+
+Si se habilita esta política, las cookies de <ph name="YOUTUBE_PRODUCT_NAME" /> no se podrán eliminar manualmente.
+
+Si se inhabilita esta política o no se define, las cookies de <ph name="YOUTUBE_PRODUCT_NAME" /> se podrán eliminar con normalidad.
+
+Nota: Esta política solo impide la eliminación manual desde la interfaz de usuario de la configuración del sitio. No impide que las políticas <ph name="CLEAR_BROWSING_DATA_ON_EXIT_LIST_POLICY_NAME" /> o <ph name="BROWSING_DATA_LIFETIME_POLICY_NAME" /> eliminen automáticamente las cookies. Los usuarios podrán seguir borrando todas sus cookies mediante el cuadro de diálogo Borrar datos de navegación, independientemente de esta política.</translation>
 <translation id="1390529781843037070">Si se habilita esta política o no se le asigna ningún valor, los usuarios pueden imprimir en <ph name="CLOUD_PRINT_NAME" /> desde el cuadro de diálogo de impresión de <ph name="PRODUCT_NAME" />. <ph name="PRODUCT_NAME" /> puede enviar documentos a <ph name="CLOUD_PRINT_NAME" /> para imprimirlos. No impide que los usuarios envíen trabajos de impresión desde sitios web.
 
       Si se inhabilita la política, los usuarios no pueden imprimir en <ph name="CLOUD_PRINT_NAME" /> desde el cuadro de diálogo de impresión de <ph name="PRODUCT_NAME" />.
@@ -3735,6 +3744,13 @@ Esta política es específica de <ph name="PRODUCT_NAME" /> y no afecta a <ph na
 
       Los sitios web configurados se abrirán automáticamente en un navegador diferente a <ph name="PRODUCT_NAME" />.</translation>
 <translation id="3252724033247471310">Permitir la captura de pestañas con el mismo origen de estos orígenes</translation>
+<translation id="3253165262360868986">Permite definir una lista de patrones de URL que especifiquen en qué sitios las integraciones de la aplicación Gemini no pueden actuar directamente en páginas web.
+
+Las URLs que no estén en la lista de permitidas ni en la de bloqueadas usarán <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />.
+
+Si una URL coincide con la lista de permitidas y con la de bloqueadas, el filtro más específico determinará si se permite o se bloquea. Si coinciden filtros con la misma especificidad de ambas listas, la lista de permitidas tendrá prioridad.
+
+Para obtener información detallada sobre los patrones válidos de URL, consulta https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
 <translation id="325374928725737694">Si se inhabilita la política, la aplicación web de kiosco no podrá funcionar sin conexión. Se mostrará un mensaje de red al iniciar una sesión de kiosco solo si el dispositivo no tiene conexión. Esto asegurará que el dispositivo esté online antes de que la aplicación se inicie correctamente.
 
 Puede que este mensaje de red no se muestre si una aplicación se ha configurado para que se inicie automáticamente y se inhabilite el <ph name="PROMPT_POLICY_NAME" /> (<ph name="PROMPT_POLICY_URL" />).
@@ -4612,6 +4628,8 @@ En <ph name="MS_WIN_NAME" />, esta política solo está disponible en instancias
 
 En <ph name="MAC_OS_NAME" />, esta política solo está disponible en instancias que se gestionen mediante MDM, que estén vinculadas a un dominio a través de MCX o que se hayan registrado en <ph name="CHROME_ENTERPRISE_CORE_NAME" />.</translation>
 <translation id="3845318141474759319">Permitir fondos de pantalla creados con IA generativa sin mejorar los modelos de IA</translation>
+<translation id="3847544623017056918">Predecir acciones de red en cualquier red que no sea móvil.
+          Esta opción quedó obsoleta en la versión 50 y se retiró en la versión 52 en plataformas que no sean <ph name="IOS_NAME" />. En <ph name="IOS_NAME" />, si se asigna el valor 1 a esta opción, la precarga de páginas web solo se realizará cuando haya conexión Wi-Fi. En otras plataformas, a partir de la versión 52, esta opción se trata como si se le hubiera asignado el valor 0: predecir la acciones de red en cualquier conexión de red.</translation>
 <translation id="3848302969721895938">Inhabilitar ServiceWorkerAutoPreload</translation>
 <translation id="3849923496599301707">Forzar la habilitación de las aplicaciones de Chrome en el modo Kiosco</translation>
 <translation id="3851443303439635700">Controlar el umbral de anidación antes del cual se empezará a redondear la función setTimeout() de JavaScript</translation>
@@ -8144,6 +8162,11 @@ Esta política está obsoleta a partir de la versión M124.</translation>
 <translation id="602318745029752898">Permitir las voces de conversión de texto a voz de red mejorada en Enunciar selección</translation>
 <translation id="6026722971789064331">Controlar el uso de la API File System para escritura</translation>
 <translation id="602728333950205286">URL de función Instant del proveedor de búsquedas predeterminadas</translation>
+<translation id="6029494776986262071">Esta política controla la predicción de red en <ph name="PRODUCT_NAME" />. Permite controlar tanto la precarga de DNS como la conexión previa de SSL y TCP, así como la carga previa de páginas web.
+
+      Si asignas un valor a esta política, los usuarios no podrán cambiarlo. Si no le asignas ningún valor, se habilitará la predicción de red, pero el usuario podrá cambiar este ajuste.
+
+      En <ph name="IOS_NAME" />, esta política controla la precarga de páginas web en <ph name="PRODUCT_NAME" />. Si le asignas el valor 1, la precarga de páginas web solo se realizará cuando haya conexión Wi-Fi. Si no le asignas ningún valor, de forma predeterminada la precarga de páginas web solo se realizará cuando haya conexión Wi-Fi, pero el usuario podrá cambiar este ajuste.</translation>
 <translation id="603410445099326293">Parámetros para URL sugerida que utiliza POST</translation>
 <translation id="6034341625190551415">Controla los tipos de cuenta de sesión pública y de kiosko.</translation>
 <translation id="6035597431797865964">Permitir que las sesiones de invitado gestionadas conserven las propiedades de pantalla</translation>
@@ -11967,6 +11990,13 @@ Si no se establece esta política, se usará en todos los sitios el valor predet
 
       Si no se establece esta política, se aplicará la frecuencia predeterminada de 15 minutos.</translation>
 <translation id="8420426128163801949">Permitir que los usuarios activen o desactiven el Bluetooth</translation>
+<translation id="8420679458381299852">Permite definir una lista de patrones de URL que especifiquen en qué sitios las integraciones de la aplicación Gemini pueden actuar directamente en páginas web.
+
+Las URLs que no estén en la lista de permitidas ni en la de bloqueadas usarán <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />.
+
+Si una URL coincide con la lista de permitidas y con la de bloqueadas, el filtro más específico determinará si se permite o se bloquea. Si coinciden filtros con la misma especificidad de ambas listas, la lista de permitidas tendrá prioridad.
+
+Para obtener información detallada sobre los patrones válidos de URL, consulta https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
 <translation id="8421202694245456861">Configurar la función de subtítulos de <ph name="CLASS_TOOLS_NAME" /></translation>
 <translation id="8422658829373743789">Controlar el nuevo comportamiento de envío de eventos en controles de formulario inhabilitados</translation>
 <translation id="8423237137411858515">Mantener los archivos locales en modo de solo lectura</translation>
