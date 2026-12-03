@@ -21,6 +21,7 @@ import androidx.test.filters.MediumTest;
 
 import org.junit.After;
 import org.junit.Assert;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.RuleChain;
@@ -45,8 +46,8 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
-import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.util.BookmarkTestRule;
 import org.chromium.chrome.test.util.browser.signin.AccountManagerTestRule;
 import org.chromium.components.browser_ui.widget.RecyclerViewTestUtils;
@@ -81,6 +82,9 @@ public class BookmarkPersonalizedSigninPromoTest {
                     new ParameterSet().value(true).name("IdentityManagerMigrationEnabled"),
                     new ParameterSet().value(false).name("IdentityManagerMigrationDisabled"));
 
+    // TODO(crbug.com/493130564): Migrate away from FeatureOverrides (use
+    // @EnableFeatures/@DisableFeatures or remove parameterization) and revert to
+    // AutoResetCtaTransitTestRule.
     public BookmarkPersonalizedSigninPromoTest(boolean isIdentityManagerMigrationEnabled) {
         FeatureOverrides.overrideFlag(
                 SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS,
@@ -91,22 +95,28 @@ public class BookmarkPersonalizedSigninPromoTest {
 
     private final AccountManagerTestRule mAccountManagerTestRule = new AccountManagerTestRule();
 
+    private final FreshCtaTransitTestRule mActivityTestRule =
+            ChromeTransitTestRules.freshChromeTabbedActivityRule();
+
     private final BookmarkTestRule mBookmarkTestRule = new BookmarkTestRule();
 
-    @Rule
-    public final AutoResetCtaTransitTestRule mActivityTestRule =
-            ChromeTransitTestRules.fastAutoResetCtaActivityRule();
-
     // As bookmarks need the fake AccountManagerFacade in AccountManagerTestRule,
-    // BookmarkTestRule should be initialized after and destroyed before the
+    // mActivityTestRule and BookmarkTestRule should be initialized after and destroyed before the
     // AccountManagerTestRule.
     @Rule
     public final RuleChain chain =
-            RuleChain.outerRule(mAccountManagerTestRule).around(mBookmarkTestRule);
+            RuleChain.outerRule(mAccountManagerTestRule)
+                    .around(mActivityTestRule)
+                    .around(mBookmarkTestRule);
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.LENIENT);
 
     @Mock private SyncService mSyncService;
+
+    @Before
+    public void setUp() {
+        mActivityTestRule.startOnBlankPage();
+    }
 
     @After
     public void tearDown() {
