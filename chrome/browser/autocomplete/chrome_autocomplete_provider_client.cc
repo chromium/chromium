@@ -32,7 +32,6 @@
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
-#include "chrome/browser/global_features.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/history/top_sites_factory.h"
 #include "chrome/browser/history_clusters/history_clusters_service_factory.h"
@@ -59,7 +58,6 @@
 #include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/common/webui_url_constants.h"
-#include "components/application_locale_storage/application_locale_storage.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/history/core/browser/history_service.h"
@@ -92,7 +90,6 @@
 #include "components/tabs/public/tab_interface.h"
 #include "components/translate/core/browser/translate_manager.h"
 #include "components/unified_consent/url_keyed_data_collection_consent_helper.h"
-#include "components/variations/service/variations_service.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/permission_controller_delegate.h"
 #include "content/public/browser/service_worker_context.h"
@@ -188,43 +185,16 @@ lens::LensSearchboxController* GetLensSearchboxController(
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-constexpr std::string_view kEnglishLanguageCode = "en";
-constexpr std::string kEnglishExpansionCountryCodes[] = {"au", "ca", "gb",
-                                                         "nz", "us", "za"};
-
 // Whether the given contextual search `feature` is enabled.
 bool IsContextualSearchFeatureEnabled(
     const base::Feature& feature,
     AimEligibilityService* aim_eligibility_service) {
-  // If not AIM eligible, return false.
-  if (!aim_eligibility_service || !aim_eligibility_service->IsAimEligible()) {
+  // If not CSB eligible, return false.
+  if (!aim_eligibility_service || !aim_eligibility_service->IsCsbEligible()) {
     return false;
   }
 
-  // If the feature is overridden (e.g. via server-side config or command-line),
-  // use that state.
-  auto* feature_list = base::FeatureList::GetInstance();
-  if (feature_list && feature_list->IsFeatureOverridden(feature.name)) {
-    return base::FeatureList::IsEnabled(feature);
-  }
-
-  if (!g_browser_process) {
-    return false;
-  }
-
-  auto* variations_service = g_browser_process->variations_service();
-  auto* features = g_browser_process->GetFeatures();
-
-  if (!variations_service || !features) {
-    return false;
-  }
-
-  return std::ranges::contains(
-             kEnglishExpansionCountryCodes,
-             variations_service->GetStoredPermanentCountry()) &&
-         features->application_locale_storage() &&
-         features->application_locale_storage()->GetTag().language_subtag() ==
-             kEnglishLanguageCode;
+  return base::FeatureList::IsEnabled(feature);
 }
 
 }  // namespace

@@ -6,10 +6,13 @@
 
 #include <memory>
 
+#include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -24,15 +27,19 @@
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/scoped_browser_locale.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/lens/lens_overlay_invocation_source.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
+#include "components/omnibox/common/omnibox_feature_configs.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/tabs/public/tab_interface.h"
+#include "components/variations/service/variations_service.h"
+#include "components/variations/variations_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/fake_service_worker_context.h"
 #include "content/public/test/test_storage_partition.h"
@@ -88,7 +95,8 @@ class ChromeAutocompleteProviderClientTest : public InProcessBrowserTest {
                                     base::Unretained(this)));
   }
 
-  void OnWillCreateBrowserContextServices(content::BrowserContext* context) {
+  virtual void OnWillCreateBrowserContextServices(
+      content::BrowserContext* context) {
     AimEligibilityServiceFactory::GetInstance()->SetTestingFactory(
         context, base::BindRepeating([](content::BrowserContext* context)
                                          -> std::unique_ptr<KeyedService> {
@@ -105,6 +113,8 @@ class ChromeAutocompleteProviderClientTest : public InProcessBrowserTest {
           ON_CALL(*service, IsAimEligible())
               .WillByDefault(testing::Return(true));
           ON_CALL(*service, IsFuseboxEligible())
+              .WillByDefault(testing::Return(true));
+          ON_CALL(*service, IsCsbEligible())
               .WillByDefault(testing::Return(true));
           return service;
         }));
@@ -447,4 +457,155 @@ IN_PROC_BROWSER_TEST_F(
       .Times(1);
 
   GetOmniboxEditModel()->OpenLensSearch();
+}
+
+class ChromeAutocompleteProviderClientContextualSuggestTest
+    : public ChromeAutocompleteProviderClientTest {
+ protected:
+  // These tests verify the default (non-overridden) state of the contextual
+  // suggest param features, so disable the field trial testing config to
+  // ensure no testing config entry overrides their default state.
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    ChromeAutocompleteProviderClientTest::SetUpCommandLine(command_line);
+    command_line->AppendSwitch(
+        variations::switches::kDisableFieldTrialTestingConfig);
+  }
+
+  MockAimEligibilityService* GetMockAimEligibilityService() {
+    return static_cast<MockAimEligibilityService*>(
+        AimEligibilityServiceFactory::GetForProfile(browser()->GetProfile()));
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(
+    ChromeAutocompleteProviderClientContextualSuggestTest,
+    ShouldSendSuggestParams_NonEnglishLocaleWithoutFinchOverride) {
+  ScopedBrowserLocale scoped_locale{"pt-BR"};
+  g_browser_process->variations_service()->OverrideStoredPermanentCountry("br");
+
+  auto* feature_list = base::FeatureList::GetInstance();
+  ASSERT_TRUE(feature_list);
+  ASSERT_FALSE(feature_list->IsFeatureOverridden(
+      omnibox_feature_configs::ContextualSearch::kSendContextualUrlSuggestParam
+          .name));
+  ASSERT_FALSE(feature_list->IsFeatureOverridden(
+      omnibox_feature_configs::ContextualSearch::kSendPageTitleSuggestParam
+          .name));
+
+  EXPECT_TRUE(
+      GetAutocompleteProviderClient()->ShouldSendContextualUrlSuggestParam());
+  EXPECT_TRUE(
+      GetAutocompleteProviderClient()->ShouldSendPageTitleSuggestParam());
+}
+
+IN_PROC_BROWSER_TEST_F(ChromeAutocompleteProviderClientContextualSuggestTest,
+                       ShouldSendSuggestParams_CsbIneligible) {
+  auto* aim_service = GetMockAimEligibilityService();
+  ASSERT_TRUE(aim_service);
+  ON_CALL(*aim_service, IsCsbEligible()).WillByDefault(testing::Return(false));
+
+  EXPECT_FALSE(
+      GetAutocompleteProviderClient()->ShouldSendContextualUrlSuggestParam());
+  EXPECT_FALSE(
+      GetAutocompleteProviderClient()->ShouldSendPageTitleSuggestParam());
+}
+
+class ChromeAutocompleteProviderClientNullAimEligibilityServiceTest
+    : public ChromeAutocompleteProviderClientContextualSuggestTest {
+ protected:
+  void OnWillCreateBrowserContextServices(
+      content::BrowserContext* context) override {
+    AimEligibilityServiceFactory::GetInstance()->SetTestingFactory(
+        context, BrowserContextKeyedServiceFactory::TestingFactory());
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(
+    ChromeAutocompleteProviderClientNullAimEligibilityServiceTest,
+    ShouldSendSuggestParams_NullAimEligibilityService) {
+  ASSERT_EQ(GetAutocompleteProviderClient()->GetAimEligibilityService(),
+            nullptr);
+
+  EXPECT_FALSE(
+      GetAutocompleteProviderClient()->ShouldSendContextualUrlSuggestParam());
+  EXPECT_FALSE(
+      GetAutocompleteProviderClient()->ShouldSendPageTitleSuggestParam());
+}
+
+class ChromeAutocompleteProviderClientContextualSuggestOverriddenEnabledTest
+    : public ChromeAutocompleteProviderClientContextualSuggestTest {
+ protected:
+  ChromeAutocompleteProviderClientContextualSuggestOverriddenEnabledTest() {
+    feature_list_.InitWithFeatures(
+        /*enabled_features=*/
+        {omnibox_feature_configs::ContextualSearch::
+             kSendContextualUrlSuggestParam,
+         omnibox_feature_configs::ContextualSearch::kSendPageTitleSuggestParam},
+        /*disabled_features=*/{});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    ChromeAutocompleteProviderClientContextualSuggestOverriddenEnabledTest,
+    ShouldSendSuggestParams_FeatureOverriddenEnabledRequiresEligibility) {
+  auto* aim_service = GetMockAimEligibilityService();
+  ASSERT_TRUE(aim_service);
+
+  ON_CALL(*aim_service, IsCsbEligible()).WillByDefault(testing::Return(false));
+  EXPECT_FALSE(
+      GetAutocompleteProviderClient()->ShouldSendContextualUrlSuggestParam());
+  EXPECT_FALSE(
+      GetAutocompleteProviderClient()->ShouldSendPageTitleSuggestParam());
+
+  ON_CALL(*aim_service, IsCsbEligible()).WillByDefault(testing::Return(true));
+  EXPECT_TRUE(
+      GetAutocompleteProviderClient()->ShouldSendContextualUrlSuggestParam());
+  EXPECT_TRUE(
+      GetAutocompleteProviderClient()->ShouldSendPageTitleSuggestParam());
+}
+
+class ChromeAutocompleteProviderClientSendUrlParamDisabledTest
+    : public ChromeAutocompleteProviderClientContextualSuggestTest {
+ protected:
+  ChromeAutocompleteProviderClientSendUrlParamDisabledTest() {
+    feature_list_.InitAndDisableFeature(
+        omnibox_feature_configs::ContextualSearch::
+            kSendContextualUrlSuggestParam);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    ChromeAutocompleteProviderClientSendUrlParamDisabledTest,
+    ShouldSendSuggestParams_ContextualUrlSuggestParamDisabled) {
+  EXPECT_FALSE(
+      GetAutocompleteProviderClient()->ShouldSendContextualUrlSuggestParam());
+  EXPECT_TRUE(
+      GetAutocompleteProviderClient()->ShouldSendPageTitleSuggestParam());
+}
+
+class ChromeAutocompleteProviderClientSendPageTitleParamDisabledTest
+    : public ChromeAutocompleteProviderClientContextualSuggestTest {
+ protected:
+  ChromeAutocompleteProviderClientSendPageTitleParamDisabledTest() {
+    feature_list_.InitAndDisableFeature(
+        omnibox_feature_configs::ContextualSearch::kSendPageTitleSuggestParam);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    ChromeAutocompleteProviderClientSendPageTitleParamDisabledTest,
+    ShouldSendSuggestParams_PageTitleSuggestParamDisabled) {
+  EXPECT_TRUE(
+      GetAutocompleteProviderClient()->ShouldSendContextualUrlSuggestParam());
+  EXPECT_FALSE(
+      GetAutocompleteProviderClient()->ShouldSendPageTitleSuggestParam());
 }
