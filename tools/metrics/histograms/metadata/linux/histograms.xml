@@ -22,6 +22,17 @@ chromium-metrics-reviews@google.com.
 
 <histograms>
 
+<histogram name="Linux.AppSandboxType" enum="LinuxAppSandboxType"
+    expires_after="2027-11-30">
+  <owner>pasko@chromium.org</owner>
+  <owner>thomasanderson@chromium.org</owner>
+  <summary>
+    The application sandbox (packaging format) that the browser is running
+    inside of: none, Flatpak or Snap. (Linux only) Logged on each start up, at
+    the same time as Linux.Distro3.
+  </summary>
+</histogram>
+
 <histogram name="Linux.DisplayServerSupport" enum="DisplayServerSupport"
     expires_after="never">
 <!-- expires-never: Needed to measure Linux ecosystem. -->

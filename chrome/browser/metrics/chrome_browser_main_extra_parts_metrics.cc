@@ -87,6 +87,7 @@
 
 #include "base/files/file_util.h"
 #include "base/linux_util.h"
+#include "base/nix/xdg_util.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "chrome/browser/metrics/pressure/pressure_metrics_reporter.h"
@@ -463,7 +464,38 @@ std::string TrimLinuxDistro(const std::string& distro) {
   return trimmed;
 }
 
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(UmaLinuxAppSandboxType)
+enum class UmaLinuxAppSandboxType {
+  kNone = 0,
+  kFlatpak = 1,
+  kSnap = 2,
+  kMaxValue = kSnap,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/linux/enums.xml:LinuxAppSandboxType)
+
+UmaLinuxAppSandboxType ToUmaLinuxAppSandboxType(base::nix::AppSandbox sandbox) {
+  switch (sandbox) {
+    case base::nix::AppSandbox::kNone:
+      return UmaLinuxAppSandboxType::kNone;
+    case base::nix::AppSandbox::kFlatpak:
+      return UmaLinuxAppSandboxType::kFlatpak;
+    case base::nix::AppSandbox::kSnap:
+      return UmaLinuxAppSandboxType::kSnap;
+  }
+  NOTREACHED();
+}
+
 void RecordLinuxDistro() {
+  // An app sandbox can replace `/etc/os-release`. For example, under Flatpak
+  // the file comes from the Flatpak runtime, not from the host system. Record
+  // the sandbox type alongside every distro histogram sample.
+  base::UmaHistogramEnumeration(
+      "Linux.AppSandboxType",
+      ToUmaLinuxAppSandboxType(base::nix::GetAppSandbox()));
+
   std::string distro = base::GetLinuxDistro();
   if (distro.empty() || distro == "Unknown") {
     base::UmaHistogramEnumeration("Linux.Distro3", UmaLinuxDistro::kUnknown);

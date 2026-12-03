@@ -22,6 +22,11 @@
 #include "chromeos/dbus/u2f/u2f_client.h"
 #endif
 
+#if BUILDFLAG(IS_LINUX)
+#include "base/nix/xdg_util.h"
+#include "content/public/test/test_utils.h"
+#endif
+
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
 #include "components/version_info/channel.h"
 #endif
@@ -108,6 +113,26 @@ TEST_F(ChromeBrowserMainExtraPartsMetricsTest,
   test_target.PostBrowserStart();
   histogram_tester.ExpectTotalCount(kSupportsHDRHistogramName, 1);
 }
+
+#if BUILDFLAG(IS_LINUX)
+// Verify that Linux.AppSandboxType is recorded once, together with
+// Linux.Distro3.
+TEST_F(ChromeBrowserMainExtraPartsMetricsTest,
+       AppSandboxTypeIsRecordedWithLinuxDistro) {
+  base::nix::ScopedAppSandboxOverrideForTesting sandbox_override(
+      base::nix::AppSandbox::kFlatpak);
+  base::HistogramTester histogram_tester;
+  ChromeBrowserMainExtraPartsMetricsFake test_target;
+
+  test_target.PostBrowserStart();
+  // The Linux distro metrics are recorded from the thread pool.
+  content::RunAllTasksUntilIdle();
+
+  histogram_tester.ExpectTotalCount("Linux.Distro3", 1);
+  // 1 is "Flatpak" in the LinuxAppSandboxType enum in enums.xml.
+  histogram_tester.ExpectUniqueSample("Linux.AppSandboxType", 1, 1);
+}
+#endif  // BUILDFLAG(IS_LINUX)
 
 // Tests that if the countdown is called when there are no prefs, that the pref
 // is created.

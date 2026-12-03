@@ -33,6 +33,16 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="Wayland"/>
 </enum>
 
+<!-- LINT.IfChange(LinuxAppSandboxType) -->
+
+<enum name="LinuxAppSandboxType">
+  <int value="0" label="None"/>
+  <int value="1" label="Flatpak"/>
+  <int value="2" label="Snap"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/metrics/chrome_browser_main_extra_parts_metrics.cc:UmaLinuxAppSandboxType) -->
+
 <enum name="LinuxDistro3">
   <int value="0" label="Unknown"/>
   <int value="1" label="Other"/>
