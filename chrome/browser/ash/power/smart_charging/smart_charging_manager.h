@@ -71,7 +71,7 @@ class SmartChargingManager : public ui::UserActivityObserver,
   void PowerChanged(const power_manager::PowerSupplyProperties& proto) override;
   void PowerManagerBecameAvailable(bool available) override;
   void ShutdownRequested(power_manager::RequestShutdownReason reason) override;
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override;
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
   void LidEventReceived(chromeos::PowerManagerClient::LidState state,
                         base::TimeTicks timestamp) override;
   void TabletModeEventReceived(chromeos::PowerManagerClient::TabletMode mode,

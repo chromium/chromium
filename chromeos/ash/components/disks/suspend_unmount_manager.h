@@ -35,7 +35,7 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_DISKS) SuspendUnmountManager
   void OnUnmountComplete(const std::string& mount_path, MountError error_code);
 
   // PowerManagerClient::Observer
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override;
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
   void SuspendDone(base::TimeDelta sleep_duration) override;
 
   // Callback passed to DiskMountManager holds weak pointers of this.

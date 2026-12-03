@@ -1496,7 +1496,7 @@ void CaptureModeController::OnChromeTerminating() {
 }
 
 void CaptureModeController::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   EndSessionOrRecording(EndRecordingReason::kImminentSuspend);
 }
 

@@ -36,7 +36,7 @@ class StructuredMetricsKeyEventsObserver
   void OnSessionWillBeTerminated() override;
 
   // chromeos::PowerManagerClient::Observer:
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override;
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
 
  private:
   raw_ptr<user_manager::UserManager, LeakedDanglingUntriaged> user_manager_;

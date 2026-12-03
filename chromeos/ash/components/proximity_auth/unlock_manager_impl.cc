@@ -436,7 +436,7 @@ void UnlockManagerImpl::AdapterPoweredChanged(device::BluetoothAdapter* adapter,
 }
 
 void UnlockManagerImpl::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   // TODO(crbug.com/986896): For a short time window after resuming from
   // suspension, BluetoothAdapter returns incorrect presence and power values.
   // Cache the correct values now, in case we need to check those values during

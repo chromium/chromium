@@ -532,7 +532,7 @@ void WorkingSetTrimmerPolicyChromeOS::OnTakenFromGraph(Graph* graph) {
 }
 
 void WorkingSetTrimmerPolicyChromeOS::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   base::AutoLock lock(mutex_);
   is_system_suspended_ = true;
 }

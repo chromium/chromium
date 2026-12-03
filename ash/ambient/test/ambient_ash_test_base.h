@@ -108,7 +108,7 @@ class AmbientAshTestBase : public AshTestBase {
   // Simulates the system starting to suspend with Reason |reason|.
   // Wait until the event has been processed.
   void SimulateSystemSuspendAndWait(
-      power_manager::SuspendImminent::Reason reason);
+      power_manager::SuspendImminent_Reason reason);
 
   // Return all media string view text containers. There is one per display.
   std::vector<views::View*> GetMediaStringViewTextContainers();

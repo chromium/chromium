@@ -335,7 +335,7 @@ void SmartChargingManager::ShutdownRequested(
 }
 
 void SmartChargingManager::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   LogEvent(UserChargingEvent::Event::SUSPEND);
 }

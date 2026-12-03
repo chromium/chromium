@@ -120,7 +120,7 @@ class ArcPowerBridge : public KeyedService,
   void OnConnectionClosed() override;
 
   // chromeos::PowerManagerClient::Observer overrides.
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override;
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
   void SuspendDone(base::TimeDelta sleep_duration) override;
   void ScreenBrightnessChanged(
       const power_manager::BacklightBrightnessChange& change) override;

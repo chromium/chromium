@@ -96,7 +96,7 @@ class ASH_EXPORT AmbientController
   // chromeos::PowerManagerClient::Observer:
   void ScreenIdleStateChanged(
       const power_manager::ScreenIdleState& idle_state) override;
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override;
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
   void SuspendDone(base::TimeDelta sleep_duration) override;
 
   // fingerprint::mojom::FingerprintObserver:

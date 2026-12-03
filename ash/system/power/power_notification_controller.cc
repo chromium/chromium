@@ -265,7 +265,7 @@ void PowerNotificationController::OnPowerStatusChanged() {
 }
 
 void PowerNotificationController::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   MaybeRecordCriticalNotificationOutcome(
       PowerNotificationController::CriticalNotificationOutcome::Suspended,
       base::TimeTicks::Now() - critical_notification_shown_time_);

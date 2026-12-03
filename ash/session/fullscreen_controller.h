@@ -42,7 +42,7 @@ class FullscreenController : public chromeos::PowerManagerClient::Observer {
   void MaybeShowNotification();
 
   // chromeos::PowerManagerClient::Observer:
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override;
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
   void ScreenIdleStateChanged(
       const power_manager::ScreenIdleState& proto) override;
   void ScreenBrightnessChanged(

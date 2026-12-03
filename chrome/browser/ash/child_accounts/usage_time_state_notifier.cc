@@ -89,7 +89,7 @@ void UsageTimeStateNotifier::ScreenIdleStateChanged(
 }
 
 void UsageTimeStateNotifier::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   ChangeUsageTimeState(UsageTimeState::INACTIVE);
 }
 

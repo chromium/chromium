@@ -367,7 +367,7 @@ bool AmbientAshTestBase::IsLocked() {
 }
 
 void AmbientAshTestBase::SimulateSystemSuspendAndWait(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   chromeos::FakePowerManagerClient::Get()->SendSuspendImminent(reason);
   base::RunLoop().RunUntilIdle();
 }

@@ -103,7 +103,7 @@ class FloatingWorkspaceService
   void OnShellDestroying() override;
 
   // chromeos::PowerManagerClient::Observer overrides.
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override;
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
   void SuspendDone(base::TimeDelta sleep_duration) override;
 
   std::vector<const ash::DeskTemplate*> GetFloatingWorkspaceTemplateEntries();

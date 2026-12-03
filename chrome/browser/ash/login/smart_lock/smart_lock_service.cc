@@ -119,7 +119,7 @@ class SmartLockService::PowerMonitor
 
  private:
   // PowerManagerClient::Observer:
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override {
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override {
     service_->PrepareForSuspend();
   }
 

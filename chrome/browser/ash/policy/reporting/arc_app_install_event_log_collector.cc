@@ -124,7 +124,7 @@ void ArcAppInstallEventLogCollector::OnLogout() {
 }
 
 void ArcAppInstallEventLogCollector::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   delegate_->AddForAllPackages(
       CreateSessionChangeEvent(em::AppInstallReportLogEvent::SUSPEND));
 }

@@ -117,7 +117,7 @@ class UnlockManagerImpl : public UnlockManager,
                              bool powered) override;
 
   // chromeos::PowerManagerClient::Observer:
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override;
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
   void SuspendDone(base::TimeDelta sleep_duration) override;
 
   // RemoteDeviceLifeCycle::Observer:

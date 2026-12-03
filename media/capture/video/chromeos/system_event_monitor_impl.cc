@@ -232,7 +232,7 @@ SystemEventMonitorImpl::PowerObserver::~PowerObserver() {
 }
 
 void SystemEventMonitorImpl::PowerObserver::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   base::UnguessableToken token = base::UnguessableToken::Create();
   chromeos::PowerManagerClient::Get()->BlockSuspend(token, client_name_);
   power_remote_observer_->OnSystemSuspend(base::BindPostTaskToCurrentDefault(

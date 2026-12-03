@@ -436,7 +436,7 @@ class ASH_EXPORT CaptureModeController
   void OnChromeTerminating() override;
 
   // chromeos::PowerManagerClient::Observer:
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override;
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
 
   // VideoConferenceManagerClient:
   MediaApps GetMediaApps() override;

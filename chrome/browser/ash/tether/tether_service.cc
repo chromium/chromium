@@ -247,7 +247,7 @@ void TetherService::Shutdown() {
 }
 
 void TetherService::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   suspended_ = true;
   UpdateTetherTechnologyState();
 }

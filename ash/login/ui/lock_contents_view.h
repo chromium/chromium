@@ -206,7 +206,7 @@ class ASH_EXPORT LockContentsView
   void OnKeyboardVisibilityChanged(bool is_visible) override;
 
   // chromeos::PowerManagerClient::Observer:
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override;
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
 
   // ash::EnterpriseDomainObserver:
   void OnDeviceEnterpriseInfoChanged() override;

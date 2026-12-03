@@ -94,7 +94,7 @@ class ArcVolumeMounterBridge
       ash::disks::DiskMountManager::ArcDelegate::Callback callback) override;
 
   // chromeos::PowerManagerClient::Observer overrides:
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override;
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
   void SuspendDone(base::TimeDelta sleep_duration) override;
 
   // ConnectionObserver<mojom::VolumeMounterInstance> overrides:

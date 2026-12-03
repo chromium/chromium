@@ -321,7 +321,7 @@ bool FeatureStatusProviderImpl::IsBluetoothOn() const {
 }
 
 void FeatureStatusProviderImpl::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   PA_LOG(INFO) << "Device is suspending";
   is_suspended_ = true;
   UpdateStatus();

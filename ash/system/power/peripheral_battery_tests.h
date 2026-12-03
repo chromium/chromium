@@ -9,6 +9,7 @@
 
 #include "ash/system/power/peripheral_battery_listener.h"
 #include "chromeos/dbus/power/power_manager_client.h"
+#include "chromeos/dbus/power_manager/peripheral_battery_status.pb.h"
 
 // Constants common to peripheral battery listener and notifier tests.
 

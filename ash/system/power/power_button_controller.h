@@ -143,7 +143,7 @@ class ASH_EXPORT PowerButtonController
   void ScreenBrightnessChanged(
       const power_manager::BacklightBrightnessChange& change) override;
   void PowerButtonEventReceived(bool down, base::TimeTicks timestamp) override;
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override;
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
   void SuspendDone(base::TimeDelta sleep_duration) override;
 
   // SessionObserver:

@@ -401,7 +401,7 @@ void HoldingSpaceKeyedService::OnProfileReady() {
 }
 
 void HoldingSpaceKeyedService::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   // Shutdown all delegates and clear the model when device suspends - some
   // volumes may get unmounted during suspend, and may thus incorrectly get
   // detected as deleted when device suspends - shutting down delegates during

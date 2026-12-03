@@ -327,7 +327,7 @@ void FloatingWorkspaceService::UpdateUiStateIfNeeded() {
 }
 
 void FloatingWorkspaceService::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   timestamp_before_suspend_ = base::Time::Now();
 }
 

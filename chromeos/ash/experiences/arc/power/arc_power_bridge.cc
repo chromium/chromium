@@ -202,7 +202,7 @@ void ArcPowerBridge::OnConnectionClosed() {
 }
 
 void ArcPowerBridge::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   is_suspending_ = true;
   mojom::PowerInstance* power_instance =
       ARC_GET_INSTANCE_FOR_METHOD(arc_bridge_service_->power(), Suspend);

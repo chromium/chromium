@@ -5,6 +5,9 @@
 #ifndef CHROMEOS_DBUS_POWER_POWER_MANAGER_CLIENT_H_
 #define CHROMEOS_DBUS_POWER_POWER_MANAGER_CLIENT_H_
 
+#include <stdint.h>
+#include <time.h>
+
 #include <optional>
 #include <string>
 #include <utility>
@@ -12,14 +15,10 @@
 
 #include "base/component_export.h"
 #include "base/files/scoped_file.h"
-#include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list_types.h"
 #include "base/time/time.h"
 #include "chromeos/dbus/common/dbus_callback.h"
-#include "chromeos/dbus/power_manager/peripheral_battery_status.pb.h"
-#include "chromeos/dbus/power_manager/policy.pb.h"
-#include "chromeos/dbus/power_manager/suspend.pb.h"
 #include "third_party/cros_system_api/dbus/power_manager/dbus-constants.h"
 
 namespace base {
@@ -35,11 +34,16 @@ class AmbientLightSensorChange;
 class BacklightBrightnessChange;
 class BatterySaverModeState;
 class ChargeHistoryState;
+enum PeripheralBatteryStatus_ChargeStatus : int;
+class PowerManagementPolicy;
+class PowerManagementPolicy_Delays;
 class PowerSupplyProperties;
 class ScreenIdleState;
 class SetAmbientLightSensorEnabledRequest;
 class SetBacklightBrightnessRequest;
 class SetBatterySaverModeStateRequest;
+class SuspendDone;
+enum SuspendImminent_Reason : int;
 }  // namespace power_manager
 
 namespace chromeos {
@@ -107,7 +111,7 @@ class COMPONENT_EXPORT(DBUS_POWER) PowerManagerClient {
     // Some or all of these delays may be temporarily ignored due to e.g. wake
     // locks or audio activity.
     virtual void InactivityDelaysChanged(
-        const power_manager::PowerManagementPolicy::Delays& delays) {}
+        const power_manager::PowerManagementPolicy_Delays& delays) {}
 
     // Called when the state of Battery Saver Mode has changed, and on powerd
     // startup.
@@ -148,8 +152,8 @@ class COMPONENT_EXPORT(DBUS_POWER) PowerManagerClient {
     // PowerManagerClient::BlockSuspend() may be called from within
     // SuspendImminent().  UnblockSuspend() must be called once the observer is
     // ready for suspend.
-    virtual void SuspendImminent(
-        power_manager::SuspendImminent::Reason reason) {}
+    virtual void SuspendImminent(power_manager::SuspendImminent_Reason reason) {
+    }
 
     // Called when a suspend attempt (previously announced via
     // SuspendImminent()) has completed. The system may not have actually
@@ -381,7 +385,7 @@ class COMPONENT_EXPORT(DBUS_POWER) PowerManagerClient {
   // Gets the inactivity delays currently used by powerd. Some or all of these
   // delays may be temporarily ignored due to e.g. wake locks or audio activity.
   virtual void GetInactivityDelays(
-      DBusMethodCallback<power_manager::PowerManagementPolicy::Delays>
+      DBusMethodCallback<power_manager::PowerManagementPolicy_Delays>
           callback) = 0;
 
   // Used by client code to temporarily block an imminent suspend (for up to

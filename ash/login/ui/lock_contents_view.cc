@@ -1477,7 +1477,7 @@ void LockContentsView::OnKeyboardVisibilityChanged(bool is_visible) {
 }
 
 void LockContentsView::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   LoginBigUserView* big_user = CurrentBigUserView();
   if (big_user && big_user->auth_user()) {
     big_user->auth_user()->password_view()->Reset();

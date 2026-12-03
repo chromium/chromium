@@ -47,7 +47,7 @@ void BluetoothDeviceStatusNotifierImpl::OnPairedDevicesListChanged() {
 }
 
 void BluetoothDeviceStatusNotifierImpl::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   // Set |did_recently_suspend_| when the device begins suspending. It's not
   // sufficient to set this flag in SuspendDone() because
   // OnPairedDevicesListChanged() can be called before SuspendDone() when the

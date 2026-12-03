@@ -3779,7 +3779,7 @@ void CrostiniManager::OnShuttingDown() {
 }
 
 void CrostiniManager::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   if (!crostini_sshfs_->IsSshfsMounted(DefaultContainerId())) {
     return;
   }

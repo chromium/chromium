@@ -12,6 +12,7 @@
 #include "base/time/time.h"
 #include "chromeos/ash/components/disks/disk.h"
 #include "chromeos/ash/components/disks/disk_mount_manager.h"
+#include "chromeos/dbus/power_manager/suspend.pb.h"
 
 namespace ash::disks {
 namespace {
@@ -36,7 +37,7 @@ SuspendUnmountManager::~SuspendUnmountManager() {
 }
 
 void SuspendUnmountManager::SuspendImminent(
-    const power_manager::SuspendImminent::Reason reason) {
+    const power_manager::SuspendImminent_Reason reason) {
   VLOG(1) << "SuspendImminent("
           << power_manager::SuspendImminent::Reason_Name(reason) << ")";
 

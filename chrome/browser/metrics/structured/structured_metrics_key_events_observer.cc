@@ -46,7 +46,7 @@ void StructuredMetricsKeyEventsObserver::OnSessionWillBeTerminated() {
 }
 
 void StructuredMetricsKeyEventsObserver::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   StructuredMetricsClient::Record(
       std::move(cros_events::SystemSuspended().SetReason(reason)));
 }

@@ -475,7 +475,7 @@ void ArcVolumeMounterBridge::OnReadyToSuspend(bool success) {
 }
 
 void ArcVolumeMounterBridge::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   VLOG(1) << __func__ << " called";
   DCHECK(suspend_state_ == SuspendState::NO_SUSPEND);
   suspend_state_ = SuspendState::NOT_READY_TO_SUSPEND;

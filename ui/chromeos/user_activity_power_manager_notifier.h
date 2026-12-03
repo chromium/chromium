@@ -60,7 +60,7 @@ class UI_CHROMEOS_EXPORT UserActivityPowerManagerNotifier
                         int percent_complete) override;
 
   // chromeos::PowerManagerClient::Observer:
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override;
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
   void SuspendDone(base::TimeDelta sleep_duration) override;
 
  private:

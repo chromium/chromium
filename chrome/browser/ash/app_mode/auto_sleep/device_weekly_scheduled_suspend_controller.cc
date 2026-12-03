@@ -181,7 +181,7 @@ void DeviceWeeklyScheduledSuspendController::PowerManagerBecameAvailable(
 }
 
 void DeviceWeeklyScheduledSuspendController::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   resuspend_timer_.Stop();
 }
 

@@ -109,7 +109,7 @@ class ASH_EXPORT PowerNotificationController
   void OnPowerStatusChanged() override;
 
   // Overridden from PowerManagerClient::Observer:
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override;
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
   void ShutdownRequested(power_manager::RequestShutdownReason reason) override;
   void RestartRequested(power_manager::RequestRestartReason reason) override;
 

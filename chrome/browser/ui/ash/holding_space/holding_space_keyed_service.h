@@ -162,7 +162,7 @@ class HoldingSpaceKeyedService : public KeyedService,
   void Shutdown() override;
 
   // PowerManagerClient::Observer
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override;
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
   void SuspendDone(base::TimeDelta sleep_duration) override;
 
   // Adds multiple `items` to the holding space model. `allow_duplicates`

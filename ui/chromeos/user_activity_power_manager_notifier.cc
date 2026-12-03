@@ -111,7 +111,7 @@ void UserActivityPowerManagerNotifier::MaybeNotifyUserActivity(
 }
 
 void UserActivityPowerManagerNotifier::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   suspending_ = true;
 }
 

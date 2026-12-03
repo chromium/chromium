@@ -81,7 +81,7 @@ class WorkingSetTrimmerPolicyChromeOS
   void OnPassedToGraph(Graph* graph) override;
 
   // PowerManagerClient::Observer implementations:
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override;
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
   void SuspendDone(base::TimeDelta duration) override;
 
   // We maintain the last time we reclaimed an ARC process, to allow us to not

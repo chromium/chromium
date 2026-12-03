@@ -544,7 +544,7 @@ void AmbientController::OnBacklightsForcedOffChanged(bool forced_off) {
 }
 
 void AmbientController::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   // If about to suspend, turn everything off. This covers:
   //   1. Clicking power button.
   //   2. Close lid.

@@ -399,7 +399,7 @@ void PowerButtonController::PowerButtonEventReceived(
 }
 
 void PowerButtonController::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   DismissMenu();
 }
 

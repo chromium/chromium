@@ -146,7 +146,7 @@ void DeviceEventRouter::OnRenameCompleted(const std::string& device_path,
 }
 
 void DeviceEventRouter::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   is_resuming_ = true;
 }

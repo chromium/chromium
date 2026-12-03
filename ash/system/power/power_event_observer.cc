@@ -26,6 +26,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chromeos/ash/components/feature_usage/feature_usage_metrics.h"
+#include "chromeos/dbus/power_manager/suspend.pb.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_tree_host.h"
 #include "ui/base/user_activity/user_activity_detector.h"
@@ -312,7 +313,7 @@ void PowerEventObserver::OnLockAnimationsComplete() {
 }
 
 void PowerEventObserver::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   VLOG(1) << "PowerEventObserver::SuspendImminent: reason=" << reason
           << ", lock=" << static_cast<int>(lock_state_);
   suspend_in_progress_ = true;

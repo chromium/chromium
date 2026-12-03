@@ -159,7 +159,7 @@ void FullscreenController::MaybeShowNotification() {
 }
 
 void FullscreenController::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   if (session_controller_->login_status() != LoginStatus::GUEST)
     return;
 

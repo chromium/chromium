@@ -15,7 +15,7 @@ PowerClientChromeos::~PowerClientChromeos() {
 }
 
 void PowerClientChromeos::SuspendImminent(
-    power_manager::SuspendImminent::Reason reason) {
+    power_manager::SuspendImminent_Reason reason) {
   SetSuspended(true);
 }
 

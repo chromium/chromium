@@ -49,7 +49,7 @@ class BluetoothDeviceStatusNotifierImpl
   void OnPairedDevicesListChanged() override;
 
   // chromeos::PowerManagerClient::Observer:
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override;
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
   void SuspendDone(base::TimeDelta sleep_duration) override;
 
   // Checks the paired device list to find if a device has been newly paired.

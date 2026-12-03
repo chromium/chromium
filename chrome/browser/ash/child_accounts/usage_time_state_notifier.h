@@ -65,7 +65,7 @@ class UsageTimeStateNotifier : public session_manager::SessionManagerObserver,
   // power_manager::PowerManagerClient::Observer:
   void ScreenIdleStateChanged(
       const power_manager::ScreenIdleState& state) override;
-  void SuspendImminent(power_manager::SuspendImminent::Reason reason) override;
+  void SuspendImminent(power_manager::SuspendImminent_Reason reason) override;
   void SuspendDone(base::TimeDelta sleep_duration) override;
 
   base::ObserverList<Observer> observers_;
