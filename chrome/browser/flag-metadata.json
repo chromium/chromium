@@ -1320,11 +1320,6 @@
     "expiry_milestone": 149
   },
   {
-    "name": "autofill-enable-wallet-branding",
-    "owners": ["osaul@google.com", "payments-autofill-team@google.com"],
-    "expiry_milestone": 150
-  },
-  {
     "name": "autofill-enable-wallet-branding-v2",
     "owners": ["osaul@google.com", "ferny@google.com", "payments-autofill-team@google.com"],
     "expiry_milestone": 170

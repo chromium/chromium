@@ -12265,11 +12265,6 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_VALUE_TYPE(enterprise_auth::kPingSso)},
 #endif
 
-    {"autofill-enable-wallet-branding",
-     flag_descriptions::kAutofillEnableWalletBrandingName,
-     flag_descriptions::kAutofillEnableWalletBrandingDescription, kOsAll,
-     FEATURE_VALUE_TYPE(autofill::features::kAutofillEnableWalletBranding)},
-
 #if BUILDFLAG(IS_WIN)
     {"enable-arabic-indic-digit-input",
      flag_descriptions::kArabicIndicDigitInputName,
