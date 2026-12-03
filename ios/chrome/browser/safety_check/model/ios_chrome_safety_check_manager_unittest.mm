@@ -743,28 +743,98 @@ TEST_F(IOSChromeSafetyCheckManagerTest, ClearsPasswordStateOnSignOut) {
             NameForSafetyCheckState(PasswordSafetyCheckState::kSignedOut));
 }
 
-// Tests that signing out while a password check is running stops the check
-// before clearing the state.
+// Tests that signing out while a password check is running stops the check and
+// clears both the password check state and insecure password counts.
 TEST_F(IOSChromeSafetyCheckManagerTest, StopsRunningCheckOnSignOut) {
+  password_manager::InsecurePasswordCounts initial_counts = {
+      /* compromised */ 5, /* dismissed */ 4, /* reused */ 3, /* weak */ 2};
+  safety_check_manager_->SetInsecurePasswordCountsForTesting(initial_counts);
+  safety_check_manager_->SetPasswordCheckStateForTesting(
+      PasswordSafetyCheckState::kUnmutedCompromisedPasswords);
+
   // Start a safety check and simulate the password check running.
   safety_check_manager_->StartSafetyCheck();
   safety_check_manager_->SetPasswordCheckStateForTesting(
       PasswordSafetyCheckState::kRunning);
 
-  // Verify the initial state.
+  // Verify the pre-sign-out baseline state.
+  EXPECT_EQ(safety_check_manager_->GetInsecurePasswordCounts(), initial_counts);
   EXPECT_EQ(safety_check_manager_->GetPasswordCheckState(),
             PasswordSafetyCheckState::kRunning);
 
-  // Simulate sign-in.
+  // Simulate sign-in, then sign-out while the password check is running.
   SignIn();
-
-  // Simulate sign-out.
+  ASSERT_TRUE(auth_service_->HasPrimaryIdentity());
   SignOut();
+  ASSERT_FALSE(auth_service_->HasPrimaryIdentity());
 
-  // Verify that the password check state has been reset to default, indicating
-  // the running check was stopped and the state cleared.
+  // Verify that the running check was stopped and the password state and counts
+  // were cleared to `kSignedOut` in both memory and prefs.
+  password_manager::InsecurePasswordCounts reset_counts = {
+      /* compromised */ 0, /* dismissed */ 0, /* reused */ 0, /* weak */ 0};
+  EXPECT_EQ(safety_check_manager_->GetInsecurePasswordCounts(), reset_counts);
   EXPECT_EQ(safety_check_manager_->GetPasswordCheckState(),
-            PasswordSafetyCheckState::kDefault);
+            PasswordSafetyCheckState::kSignedOut);
+
+  password_manager::InsecurePasswordCounts pref_counts =
+      DictToInsecurePasswordCounts(pref_service_->GetDict(
+          prefs::kIosSafetyCheckManagerInsecurePasswordCounts));
+  EXPECT_EQ(pref_counts, reset_counts);
+  EXPECT_EQ(pref_service_->GetString(
+                prefs::kIosSafetyCheckManagerPasswordCheckResult),
+            NameForSafetyCheckState(PasswordSafetyCheckState::kSignedOut));
+
+  // Late asynchronous updates from the cancelled check should be ignored and
+  // must not overwrite the signed-out state.
+  safety_check_manager_->PasswordCheckStatusChangedForTesting(
+      PasswordCheckState::kIdle);
+  safety_check_manager_->InsecureCredentialsChangedForTesting();
+  task_environment_.RunUntilIdle();
+
+  EXPECT_EQ(safety_check_manager_->GetInsecurePasswordCounts(), reset_counts);
+  EXPECT_EQ(safety_check_manager_->GetPasswordCheckState(),
+            PasswordSafetyCheckState::kSignedOut);
+}
+
+// Tests that signing out after stopping a running safety check still clears the
+// password check state and insecure password counts.
+TEST_F(IOSChromeSafetyCheckManagerTest,
+       ClearsPasswordStateOnSignOutAfterStoppingCheck) {
+  password_manager::InsecurePasswordCounts initial_counts = {
+      /* compromised */ 5, /* dismissed */ 4, /* reused */ 3, /* weak */ 2};
+  safety_check_manager_->SetInsecurePasswordCountsForTesting(initial_counts);
+  safety_check_manager_->SetPasswordCheckStateForTesting(
+      PasswordSafetyCheckState::kUnmutedCompromisedPasswords);
+
+  // Start and then cancel a running safety check so password check updates are
+  // currently being ignored.
+  safety_check_manager_->StartSafetyCheck();
+  safety_check_manager_->SetPasswordCheckStateForTesting(
+      PasswordSafetyCheckState::kRunning);
+  safety_check_manager_->StopSafetyCheck();
+
+  EXPECT_EQ(safety_check_manager_->GetInsecurePasswordCounts(), initial_counts);
+  EXPECT_EQ(safety_check_manager_->GetPasswordCheckState(),
+            PasswordSafetyCheckState::kUnmutedCompromisedPasswords);
+
+  SignIn();
+  ASSERT_TRUE(auth_service_->HasPrimaryIdentity());
+  SignOut();
+  ASSERT_FALSE(auth_service_->HasPrimaryIdentity());
+
+  password_manager::InsecurePasswordCounts reset_counts = {
+      /* compromised */ 0, /* dismissed */ 0, /* reused */ 0, /* weak */ 0};
+  EXPECT_EQ(safety_check_manager_->GetInsecurePasswordCounts(), reset_counts);
+  EXPECT_EQ(safety_check_manager_->GetPasswordCheckState(),
+            PasswordSafetyCheckState::kSignedOut);
+
+  password_manager::InsecurePasswordCounts pref_counts =
+      DictToInsecurePasswordCounts(pref_service_->GetDict(
+          prefs::kIosSafetyCheckManagerInsecurePasswordCounts));
+  EXPECT_EQ(pref_counts, reset_counts);
+  EXPECT_EQ(pref_service_->GetString(
+                prefs::kIosSafetyCheckManagerPasswordCheckResult),
+            NameForSafetyCheckState(PasswordSafetyCheckState::kSignedOut));
 }
 
 // Tests that signing in (an account change other than clearing the primary

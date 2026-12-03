@@ -310,8 +310,18 @@ void IOSChromeSafetyCheckManager::OnPrimaryAccountChanged(
 
   // User has signed out. The password state stored in this manager is now stale
   // as it pertains to the previous account. It must be reset.
+  const bool was_running =
+      password_check_state_ == PasswordSafetyCheckState::kRunning;
+  const bool should_ignore_password_check_changes =
+      was_running || ignore_password_check_changes_;
 
-  StopPasswordCheck();
+  if (was_running && password_check_manager_) {
+    password_check_manager_->StopPasswordCheck();
+  }
+
+  // Temporarily allow resetting the password check state and counts even if
+  // updates from a cancelled password check are currently being ignored.
+  ignore_password_check_changes_ = false;
 
   SetInsecurePasswordCounts({/* compromised */ 0, /* dismissed */ 0,
                              /* reused */ 0, /* weak */ 0});
@@ -322,6 +332,10 @@ void IOSChromeSafetyCheckManager::OnPrimaryAccountChanged(
 
   previous_insecure_password_counts_ = insecure_password_counts_;
   previous_password_check_state_ = password_check_state_;
+
+  // Continue ignoring late asynchronous callbacks from a stopped password check
+  // so they cannot overwrite the `kSignedOut` state.
+  ignore_password_check_changes_ = should_ignore_password_check_changes;
 }
 
 SafeBrowsingSafetyCheckState
