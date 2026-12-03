@@ -40,7 +40,8 @@ class AnnotatedPageContentCapturer {
   virtual ~AnnotatedPageContentCapturer() = default;
 
   using GetAIPageContentFunction =
-      base::RepeatingCallback<void(blink::mojom::AIPageContentOptionsPtr,
+      base::RepeatingCallback<void(content::WebContents*,
+                                   blink::mojom::AIPageContentOptionsPtr,
                                    optimization_guide::OnAIPageContentDone)>;
 
   using FactoryCallback =
@@ -49,6 +50,11 @@ class AnnotatedPageContentCapturer {
           Options,
           optimization_guide::OnAIPageContentDone)>;
 
+  // Captures the annotated page content of `web_contents`, which must not be
+  // null, asynchronously once it isn't loading, retrying a few times on
+  // failure. A later load restarts an in-progress capture. `callback` runs at
+  // most once and never runs if the returned capturer or `web_contents` is
+  // destroyed first.
   static std::unique_ptr<AnnotatedPageContentCapturer> Create(
       content::WebContents* web_contents,
       Options options,

@@ -8,6 +8,7 @@
 
 #include "base/functional/bind.h"
 #include "chrome/browser/password_manager/password_change/annotated_page_content_capturer_impl.h"
+#include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
 
@@ -42,6 +43,5 @@ AnnotatedPageContentCapturer::Create(
   }
   return std::make_unique<AnnotatedPageContentCapturerImpl>(
       web_contents, std::move(options), std::move(callback),
-      base::BindRepeating(&optimization_guide::GetAIPageContent,
-                          base::Unretained(web_contents)));
+      base::BindRepeating(&optimization_guide::GetAIPageContent));
 }

@@ -13,8 +13,9 @@ namespace content {
 class WebContents;
 }
 
-class AnnotatedPageContentCapturerImpl : public AnnotatedPageContentCapturer,
-                                         public content::WebContentsObserver {
+class AnnotatedPageContentCapturerImpl final
+    : public AnnotatedPageContentCapturer,
+      public content::WebContentsObserver {
  public:
   AnnotatedPageContentCapturerImpl(
       content::WebContents* web_contents,
@@ -24,13 +25,15 @@ class AnnotatedPageContentCapturerImpl : public AnnotatedPageContentCapturer,
 
   ~AnnotatedPageContentCapturerImpl() override;
 
-  // content::WebContentsObserver
+  // content::WebContentsObserver:
   void DidStopLoading() override;
+  void WebContentsDestroyed() override;
 
  private:
+  void CancelCapture();
   void CapturePageContent(
       optimization_guide::AIPageContentResultOrError result);
-  void RetryCapture();
+  void StartCapture();
 
   Options options_;
   optimization_guide::OnAIPageContentDone callback_;

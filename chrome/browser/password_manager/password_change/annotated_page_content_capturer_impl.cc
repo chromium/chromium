@@ -7,9 +7,12 @@
 #include <string>
 #include <utility>
 
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "chrome/browser/password_manager/password_change/features.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
@@ -115,26 +118,42 @@ AnnotatedPageContentCapturerImpl::AnnotatedPageContentCapturerImpl(
                                    options_.redact_subframes))
               .Then(std::move(callback))),
       get_page_content_(std::move(get_page_content)) {
+  CHECK(web_contents);
   if (!web_contents->IsLoading()) {
-    DidStopLoading();
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&AnnotatedPageContentCapturerImpl::StartCapture,
+                       weak_ptr_factory_.GetWeakPtr()));
   }
 }
 
 AnnotatedPageContentCapturerImpl::~AnnotatedPageContentCapturerImpl() = default;
 
 void AnnotatedPageContentCapturerImpl::DidStopLoading() {
-  if (web_contents()->IsLoading()) {
+  // Nobody is waiting for another capture once the result was delivered or
+  // dropped because the WebContents went away.
+  if (!callback_ || !web_contents() || web_contents()->IsLoading()) {
     return;
   }
   weak_ptr_factory_.InvalidateWeakPtrs();
-  get_page_content_.Run(
-      options_.page_content_options->Clone(),
-      base::BindOnce(&AnnotatedPageContentCapturerImpl::CapturePageContent,
-                     weak_ptr_factory_.GetWeakPtr()));
+  StartCapture();
+}
+
+void AnnotatedPageContentCapturerImpl::WebContentsDestroyed() {
+  CancelCapture();
+}
+
+void AnnotatedPageContentCapturerImpl::CancelCapture() {
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  callback_.Reset();
 }
 
 void AnnotatedPageContentCapturerImpl::CapturePageContent(
     optimization_guide::AIPageContentResultOrError result) {
+  if (!web_contents()) {
+    CancelCapture();
+    return;
+  }
   if (result.has_value() || retry_count_ >= kCapturePageContentRetryCount) {
     if (callback_) {
       std::move(callback_).Run(std::move(result));
@@ -145,14 +164,21 @@ void AnnotatedPageContentCapturerImpl::CapturePageContent(
   retry_count_++;
   base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
       FROM_HERE,
-      base::BindOnce(&AnnotatedPageContentCapturerImpl::RetryCapture,
+      base::BindOnce(&AnnotatedPageContentCapturerImpl::StartCapture,
                      weak_ptr_factory_.GetWeakPtr()),
       kCapturePageContentDelay);
 }
 
-void AnnotatedPageContentCapturerImpl::RetryCapture() {
+void AnnotatedPageContentCapturerImpl::StartCapture() {
+  if (!web_contents()) {
+    CancelCapture();
+    return;
+  }
+  if (!callback_ || web_contents()->IsLoading()) {
+    return;
+  }
   get_page_content_.Run(
-      options_.page_content_options->Clone(),
+      web_contents(), options_.page_content_options->Clone(),
       base::BindOnce(&AnnotatedPageContentCapturerImpl::CapturePageContent,
                      weak_ptr_factory_.GetWeakPtr()));
 }

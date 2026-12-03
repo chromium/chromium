@@ -5,12 +5,14 @@
 #include "chrome/browser/password_manager/password_change/annotated_page_content_capturer.h"
 
 #include "base/functional/callback.h"
+#include "base/run_loop.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/password_manager/password_change/annotated_page_content_capturer_impl.h"
@@ -18,6 +20,7 @@
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -60,6 +63,15 @@ class AnnotatedPageContentCapturerTest
   using MockGetAIPageContentFunction = base::MockCallback<
       AnnotatedPageContentCapturer::GetAIPageContentFunction>;
 
+  AnnotatedPageContentCapturerTest()
+      : ChromeRenderViewHostTestHarness(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+
+  void SetUp() override {
+    ChromeRenderViewHostTestHarness::SetUp();
+    AnnotatedPageContentCapturer::SetFactoryForTesting({});
+  }
+
   std::unique_ptr<AnnotatedPageContentCapturerImpl> CreateCapturer(
       RedactSubframes redact_subframes,
       optimization_guide::OnAIPageContentDone callback) {
@@ -83,8 +95,8 @@ TEST_F(AnnotatedPageContentCapturerTest, CaptureEmptyPageContent) {
   const char kEmptyPageContentData[] = "\n\002B\000\020\002";
   result.proto.ParseFromArray(kEmptyPageContentData,
                               sizeof(kEmptyPageContentData) - 1);
-  EXPECT_CALL(mock_get_page_content_, Run)
-      .WillOnce(RunOnceCallback<1>(std::move(result)));
+  EXPECT_CALL(mock_get_page_content_, Run(web_contents(), _, _))
+      .WillOnce(RunOnceCallback<2>(std::move(result)));
   content::WebContentsTester::For(web_contents())->TestSetIsLoading(false);
   capturer->DidStopLoading();
   EXPECT_TRUE(completion_future.IsReady());
@@ -100,8 +112,8 @@ TEST_F(AnnotatedPageContentCapturerTest, CaptureSucceedsOnFirstLoad) {
   page_content_result.proto.mutable_root_node()
       ->mutable_content_attributes()
       ->set_common_ancestor_dom_node_id(3);
-  EXPECT_CALL(mock_get_page_content_, Run)
-      .WillOnce(RunOnceCallback<1>(std::move(page_content_result)));
+  EXPECT_CALL(mock_get_page_content_, Run(web_contents(), _, _))
+      .WillOnce(RunOnceCallback<2>(std::move(page_content_result)));
   content::WebContentsTester::For(web_contents())->TestSetIsLoading(false);
   capturer->DidStopLoading();
   EXPECT_TRUE(completion_future.IsReady());
@@ -118,23 +130,22 @@ TEST_F(AnnotatedPageContentCapturerTest, CaptureRetriesOnFailure) {
   std::unique_ptr<AnnotatedPageContentCapturerImpl> capturer =
       CreateCapturer(RedactSubframes(false), completion_future.GetCallback());
 
-  EXPECT_CALL(mock_get_page_content_, Run)
-      .WillOnce(RunOnceCallback<1>(
-          base::unexpected(optimization_guide::AIPageContentError{
-              optimization_guide::AIPageContentExtractionStatus::
-                  kMainFrameNotLive,
-              "Error 1"})))
-      .WillOnce(RunOnceCallback<1>(
-          base::unexpected(optimization_guide::AIPageContentError{
-              optimization_guide::AIPageContentExtractionStatus::
-                  kMainFrameNotLive,
-              "Error 2"})))
-      .WillOnce(RunOnceCallback<1>(
-          base::unexpected(optimization_guide::AIPageContentError{
-              optimization_guide::AIPageContentExtractionStatus::
-                  kMainFrameNotLive,
-              "Error 3"})))
-      .WillOnce([&](auto, optimization_guide::OnAIPageContentDone callback) {
+  EXPECT_CALL(mock_get_page_content_, Run(web_contents(), _, _))
+      .WillOnce(RunOnceCallback<
+                2>(base::unexpected(optimization_guide::AIPageContentError{
+          optimization_guide::AIPageContentExtractionStatus::kMainFrameNotLive,
+          "Error 1"})))
+      .WillOnce(RunOnceCallback<
+                2>(base::unexpected(optimization_guide::AIPageContentError{
+          optimization_guide::AIPageContentExtractionStatus::kMainFrameNotLive,
+          "Error 2"})))
+      .WillOnce(RunOnceCallback<
+                2>(base::unexpected(optimization_guide::AIPageContentError{
+          optimization_guide::AIPageContentExtractionStatus::kMainFrameNotLive,
+          "Error 3"})))
+      .WillOnce([&](content::WebContents*,
+                    blink::mojom::AIPageContentOptionsPtr,
+                    optimization_guide::OnAIPageContentDone callback) {
         optimization_guide::AIPageContentResult page_content_result;
         page_content_result.proto.mutable_root_node()
             ->mutable_content_attributes()
@@ -156,27 +167,23 @@ TEST_F(AnnotatedPageContentCapturerTest, CaptureFailsAfterMaxRetries) {
   std::unique_ptr<AnnotatedPageContentCapturerImpl> capturer =
       CreateCapturer(RedactSubframes(false), completion_future.GetCallback());
 
-  EXPECT_CALL(mock_get_page_content_, Run)
-      .WillOnce(RunOnceCallback<1>(
-          base::unexpected(optimization_guide::AIPageContentError{
-              optimization_guide::AIPageContentExtractionStatus::
-                  kMainFrameNotLive,
-              "Error 1"})))
-      .WillOnce(RunOnceCallback<1>(
-          base::unexpected(optimization_guide::AIPageContentError{
-              optimization_guide::AIPageContentExtractionStatus::
-                  kMainFrameNotLive,
-              "Error 2"})))
-      .WillOnce(RunOnceCallback<1>(
-          base::unexpected(optimization_guide::AIPageContentError{
-              optimization_guide::AIPageContentExtractionStatus::
-                  kMainFrameNotLive,
-              "Error 3"})))
-      .WillOnce(RunOnceCallback<1>(
-          base::unexpected(optimization_guide::AIPageContentError{
-              optimization_guide::AIPageContentExtractionStatus::
-                  kMainFrameNotLive,
-              "Error 4"})));
+  EXPECT_CALL(mock_get_page_content_, Run(web_contents(), _, _))
+      .WillOnce(RunOnceCallback<
+                2>(base::unexpected(optimization_guide::AIPageContentError{
+          optimization_guide::AIPageContentExtractionStatus::kMainFrameNotLive,
+          "Error 1"})))
+      .WillOnce(RunOnceCallback<
+                2>(base::unexpected(optimization_guide::AIPageContentError{
+          optimization_guide::AIPageContentExtractionStatus::kMainFrameNotLive,
+          "Error 2"})))
+      .WillOnce(RunOnceCallback<
+                2>(base::unexpected(optimization_guide::AIPageContentError{
+          optimization_guide::AIPageContentExtractionStatus::kMainFrameNotLive,
+          "Error 3"})))
+      .WillOnce(RunOnceCallback<
+                2>(base::unexpected(optimization_guide::AIPageContentError{
+          optimization_guide::AIPageContentExtractionStatus::kMainFrameNotLive,
+          "Error 4"})));
 
   content::WebContentsTester::For(web_contents())->TestSetIsLoading(false);
   capturer->DidStopLoading();
@@ -199,11 +206,15 @@ TEST_F(AnnotatedPageContentCapturerTest, NewLoadInvalidatesPreviousRequest) {
   optimization_guide::OnAIPageContentDone first_request_callback;
   optimization_guide::OnAIPageContentDone second_request_callback;
 
-  EXPECT_CALL(mock_get_page_content_, Run)
-      .WillOnce([&](auto, optimization_guide::OnAIPageContentDone callback) {
+  EXPECT_CALL(mock_get_page_content_, Run(web_contents(), _, _))
+      .WillOnce([&](content::WebContents*,
+                    blink::mojom::AIPageContentOptionsPtr,
+                    optimization_guide::OnAIPageContentDone callback) {
         first_request_callback = std::move(callback);
       })
-      .WillOnce([&](auto, optimization_guide::OnAIPageContentDone callback) {
+      .WillOnce([&](content::WebContents*,
+                    blink::mojom::AIPageContentOptionsPtr,
+                    optimization_guide::OnAIPageContentDone callback) {
         second_request_callback = std::move(callback);
       });
 
@@ -274,8 +285,8 @@ TEST_F(AnnotatedPageContentCapturerTest, RedactsSubframesWhenEnabled) {
       ->mutable_opener_document_id()
       ->set_serialized_token("sub-token");
 
-  EXPECT_CALL(mock_get_page_content_, Run)
-      .WillOnce(RunOnceCallback<1>(std::move(result)));
+  EXPECT_CALL(mock_get_page_content_, Run(web_contents(), _, _))
+      .WillOnce(RunOnceCallback<2>(std::move(result)));
   content::WebContentsTester::For(web_contents())->TestSetIsLoading(false);
   capturer->DidStopLoading();
 
@@ -323,8 +334,8 @@ TEST_F(AnnotatedPageContentCapturerTest, ClearsPopupWhenTokensAreEmpty) {
   optimization_guide::AIPageContentResult result;
   result.proto.mutable_popup_window();
 
-  EXPECT_CALL(mock_get_page_content_, Run)
-      .WillOnce(RunOnceCallback<1>(std::move(result)));
+  EXPECT_CALL(mock_get_page_content_, Run(web_contents(), _, _))
+      .WillOnce(RunOnceCallback<2>(std::move(result)));
   content::WebContentsTester::For(web_contents())->TestSetIsLoading(false);
   capturer->DidStopLoading();
 
@@ -348,8 +359,8 @@ TEST_F(AnnotatedPageContentCapturerTest,
       ->mutable_opener_document_id()
       ->set_serialized_token("main-token");
 
-  EXPECT_CALL(mock_get_page_content_, Run)
-      .WillOnce(RunOnceCallback<1>(std::move(result)));
+  EXPECT_CALL(mock_get_page_content_, Run(web_contents(), _, _))
+      .WillOnce(RunOnceCallback<2>(std::move(result)));
   content::WebContentsTester::For(web_contents())->TestSetIsLoading(false);
   capturer->DidStopLoading();
 
@@ -365,8 +376,8 @@ TEST_F(AnnotatedPageContentCapturerTest,
   std::unique_ptr<AnnotatedPageContentCapturerImpl> capturer =
       CreateCapturer(RedactSubframes(false), completion_future.GetCallback());
 
-  EXPECT_CALL(mock_get_page_content_, Run)
-      .WillOnce(RunOnceCallback<1>(CreatePageContentWithSubframe()));
+  EXPECT_CALL(mock_get_page_content_, Run(web_contents(), _, _))
+      .WillOnce(RunOnceCallback<2>(CreatePageContentWithSubframe()));
   content::WebContentsTester::For(web_contents())->TestSetIsLoading(false);
   capturer->DidStopLoading();
 
@@ -404,8 +415,8 @@ TEST_F(AnnotatedPageContentCapturerRedactDisabledTest,
   std::unique_ptr<AnnotatedPageContentCapturerImpl> capturer =
       CreateCapturer(RedactSubframes(true), completion_future.GetCallback());
 
-  EXPECT_CALL(mock_get_page_content_, Run)
-      .WillOnce(RunOnceCallback<1>(CreatePageContentWithSubframe()));
+  EXPECT_CALL(mock_get_page_content_, Run(web_contents(), _, _))
+      .WillOnce(RunOnceCallback<2>(CreatePageContentWithSubframe()));
   content::WebContentsTester::For(web_contents())->TestSetIsLoading(false);
   capturer->DidStopLoading();
 
@@ -419,4 +430,99 @@ TEST_F(AnnotatedPageContentCapturerRedactDisabledTest,
   EXPECT_TRUE(iframe.content_attributes().iframe_data().has_frame_data());
   EXPECT_EQ(iframe.children_nodes_size(), 1);
   EXPECT_TRUE(proto.has_popup_window());
+}
+
+TEST_F(AnnotatedPageContentCapturerTest, DoesNotRecaptureAfterCompletion) {
+  base::test::TestFuture<optimization_guide::AIPageContentResultOrError>
+      completion_future;
+  EXPECT_CALL(mock_get_page_content_, Run(web_contents(), _, _))
+      .WillOnce(RunOnceCallback<2>(optimization_guide::AIPageContentResult()));
+  std::unique_ptr<AnnotatedPageContentCapturerImpl> capturer =
+      CreateCapturer(RedactSubframes(false), completion_future.GetCallback());
+  ASSERT_TRUE(completion_future.Wait());
+
+  // A later load must not start another extraction.
+  capturer->DidStopLoading();
+}
+
+TEST_F(AnnotatedPageContentCapturerTest,
+       WebContentsDestroyedCancelsPendingRetry) {
+  base::test::TestFuture<optimization_guide::AIPageContentResultOrError>
+      completion_future;
+  base::RunLoop capture_started;
+
+  EXPECT_CALL(mock_get_page_content_, Run(web_contents(), _, _))
+      .WillOnce([&](content::WebContents*,
+                    blink::mojom::AIPageContentOptionsPtr,
+                    optimization_guide::OnAIPageContentDone callback) {
+        std::move(callback).Run(
+            base::unexpected(optimization_guide::AIPageContentError{
+                optimization_guide::AIPageContentExtractionStatus::
+                    kMainFrameNotLive,
+                "Error"}));
+        capture_started.Quit();
+      });
+
+  std::unique_ptr<AnnotatedPageContentCapturerImpl> capturer =
+      CreateCapturer(RedactSubframes(false), completion_future.GetCallback());
+  capture_started.Run();
+
+  DeleteContents();
+  capturer->DidStopLoading();
+  task_environment()->FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(completion_future.IsReady());
+}
+
+TEST_F(AnnotatedPageContentCapturerTest,
+       WebContentsDestroyedIgnoresInFlightCaptureResult) {
+  base::test::TestFuture<optimization_guide::AIPageContentResultOrError>
+      completion_future;
+  base::RunLoop capture_started;
+
+  optimization_guide::OnAIPageContentDone in_flight_callback;
+  EXPECT_CALL(mock_get_page_content_, Run(web_contents(), _, _))
+      .WillOnce([&](content::WebContents*,
+                    blink::mojom::AIPageContentOptionsPtr,
+                    optimization_guide::OnAIPageContentDone callback) {
+        in_flight_callback = std::move(callback);
+        capture_started.Quit();
+      });
+
+  std::unique_ptr<AnnotatedPageContentCapturerImpl> capturer =
+      CreateCapturer(RedactSubframes(false), completion_future.GetCallback());
+  capture_started.Run();
+  ASSERT_TRUE(in_flight_callback);
+
+  DeleteContents();
+  std::move(in_flight_callback)
+      .Run(base::unexpected(optimization_guide::AIPageContentError{
+          optimization_guide::AIPageContentExtractionStatus::kMainFrameNotLive,
+          "Disconnected"}));
+  task_environment()->FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(completion_future.IsReady());
+}
+
+TEST_F(AnnotatedPageContentCapturerTest,
+       RetryCaptureAfterWebContentsDestroyedDoesNotCrash) {
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<optimization_guide::AIPageContentResultOrError>
+      completion_future;
+  ASSERT_FALSE(main_rfh()->IsRenderFrameLive());
+
+  std::unique_ptr<AnnotatedPageContentCapturer> capturer =
+      AnnotatedPageContentCapturer::Create(
+          web_contents(),
+          AnnotatedPageContentCapturer::Options(
+              blink::mojom::AIPageContentOptions::New(),
+              RedactSubframes(false)),
+          completion_future.GetCallback());
+  // Run the posted initial capture task without advancing past the 500ms retry.
+  task_environment()->FastForwardBy(base::TimeDelta());
+  histogram_tester.ExpectUniqueSample(
+      optimization_guide::kAIPageContentExtractionStatusHistogram,
+      optimization_guide::AIPageContentExtractionStatus::kMainFrameNotLive, 1);
+
+  DeleteContents();
+  task_environment()->FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(completion_future.IsReady());
 }
