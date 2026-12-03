@@ -941,11 +941,18 @@ IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
   model_->UpdatePinnedState(action_id, true);
   ASSERT_TRUE(WaitForPinnedActionVisible(mojom_action));
 
+  // Like native PinnedActionToolbarButton, a pinned action's accessible name
+  // has the pinned state appended for screen readers.
+  auto pinned_name = [](const std::u16string& name) {
+    return base::UTF16ToUTF8(l10n_util::GetStringFUTF16(
+        IDS_PINNED_ACTION_BUTTON_ACCESSIBLE_TITLE, name));
+  };
+
   // Test the default appropriate values are set for the tooltip and ax text.
   std::string default_name =
-      base::UTF16ToUTF8(action_item->GetAccessibleName().empty()
-                            ? action_item->GetTooltipText()
-                            : action_item->GetAccessibleName());
+      pinned_name(std::u16string(action_item->GetAccessibleName().empty()
+                                     ? action_item->GetTooltipText()
+                                     : action_item->GetAccessibleName()));
   // Like native PinnedActionToolbarButton, the accessible description is
   // explicitly empty; the tooltip is exposed separately.
   const std::string_view kEmptyDescription = "";
@@ -986,18 +993,40 @@ IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
   // Test all values are provided.
   action_item->SetTooltipText(u"tooltip");
   action_item->SetAccessibleName(u"accessible_name");
-  ASSERT_TRUE(WaitForButtonAccessibleState(
-      web_contents, print_node_id, "accessible_name", kEmptyDescription));
+  ASSERT_TRUE(WaitForButtonAccessibleState(web_contents, print_node_id,
+                                           pinned_name(u"accessible_name"),
+                                           kEmptyDescription));
 
   // Test accessible_name is empty (Fallback to Tooltip).
   action_item->SetAccessibleName(u"");
-  ASSERT_TRUE(WaitForButtonAccessibleState(web_contents, print_node_id,
-                                           "tooltip", kEmptyDescription));
+  ASSERT_TRUE(WaitForButtonAccessibleState(
+      web_contents, print_node_id, pinned_name(u"tooltip"), kEmptyDescription));
 
-  // Test tooltip and accessible_name are empty.
+  // Test tooltip and accessible_name are empty. No pinned suffix is added to an
+  // empty name.
   action_item->SetTooltipText(u"");
   ASSERT_TRUE(WaitForButtonAccessibleState(web_contents, print_node_id, "",
                                            kEmptyDescription));
+
+  // A popped-out (unpinned) action uses the plain name, and the name updates
+  // when the pinned state changes.
+  action_item->SetAccessibleName(u"accessible_name");
+  ASSERT_TRUE(WaitForButtonAccessibleState(web_contents, print_node_id,
+                                           pinned_name(u"accessible_name"),
+                                           kEmptyDescription));
+  webui_toolbar_view->GetPinnedToolbarActions()->ShowActionEphemerallyInToolbar(
+      action_id, /*show=*/true);
+  model_->UpdatePinnedState(action_id, false);
+  std::optional<ui::AXNodeData> popped_out_node;
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    popped_out_node = FindAccessibilityNodeData(
+        web_contents, [&](const ui::AXNodeData& data) {
+          return data.role == ax::mojom::Role::kToggleButton &&
+                 data.GetStringAttribute(ax::mojom::StringAttribute::kName) ==
+                     "accessible_name";
+        });
+    return popped_out_node.has_value();
+  })) << "No popped-out toggle button named \"accessible_name\" found.";
 }
 
 IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest, ToolbarDivider) {
