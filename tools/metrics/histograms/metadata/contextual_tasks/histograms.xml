@@ -1093,6 +1093,23 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="ContextualTasks.SearchJourney.EndReason.{JourneyType}"
+    enum="SearchJourneyEndReason" expires_after="2027-06-18">
+  <owner>juanmojica@google.com</owner>
+  <owner>chrome-contextual-tasks-eng@google.com</owner>
+  <summary>
+    Recorded once when an armed ABA search journey ends, for {JourneyType}.
+    Records why the journey ended (restored, expired, source tab navigated or
+    closed, replaced by a new search, intermediate tab, state cleared, cue
+    dismissed, or cue settings opened). CopyMatch and ContextMenuSearch are
+    recorded for all armed journeys, whereas query-hint slices (EduConceptual,
+    EduHomework, HowToWebApp, and NoQueryHint) are only recorded once the search
+    results page has registered restore parameters. A journey labeled with
+    several hints is recorded once for each.
+  </summary>
+  <token key="JourneyType" variants="AbaSearchJourneyType"/>
+</histogram>
+
 <histogram name="ContextualTasks.Session.Completed" enum="Boolean"
     expires_after="2027-05-09">
   <owner>sophiechang@chromium.org</owner>
