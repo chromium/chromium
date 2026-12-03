@@ -999,6 +999,20 @@ test("components_unittests") {
       "//components/on_device_translation:unit_tests",
       "//components/on_device_translation/service:unit_tests",
     ]
+    if (is_android) {
+      loadable_modules = [
+        "$root_out_dir/libmock_failing_translate_kit_lib.so",
+        "$root_out_dir/libmock_invalid_function_pointer_lib.so",
+        "$root_out_dir/libmock_translate_kit_lib.so",
+        "$root_out_dir/libmock_translate_kit_without_split_sentences_lib.so",
+      ]
+      loadable_module_deps = [
+        "//components/on_device_translation/service:mock_failing_translate_kit_lib",
+        "//components/on_device_translation/service:mock_invalid_function_pointer_lib",
+        "//components/on_device_translation/service:mock_translate_kit_lib",
+        "//components/on_device_translation/service:mock_translate_kit_without_split_sentences_lib",
+      ]
+    }
   }
 
   # The following unit tests cause build failures due to the absence of

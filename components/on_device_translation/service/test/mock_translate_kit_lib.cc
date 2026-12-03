@@ -65,7 +65,7 @@ void MockCheck(bool condition) {
 #endif
 }
 
-std::string StrCat(std::initializer_list<std::string_view> parts) {
+std::string Concat(std::initializer_list<std::string_view> parts) {
   size_t total_size = 0;
   for (std::string_view part : parts) {
     total_size += part.size();
@@ -179,7 +179,7 @@ class FakeTranslator {
   static std::unique_ptr<FakeTranslator> MaybeCreate(
       size_t index,
       const std::string_view package_path) {
-    std::string dict_path = StrCat({package_path, "/dict.dat"});
+    std::string dict_path = Concat({package_path, "/dict.dat"});
     auto dict_data = FakeReadOnlyMemoryMap::MaybeCreate(dict_path);
     bool is_directory = false;
     MockCheck(static_cast<bool>(dict_data) ==
@@ -198,7 +198,7 @@ class FakeTranslator {
   FakeTranslator& operator=(const FakeTranslator&) = delete;
 
   std::string Translate(const std::string_view input) {
-    return StrCat(
+    return Concat(
         {std::string_view(reinterpret_cast<const char*>(dict_->data()),
                           dict_->size()),
          input});
@@ -341,14 +341,14 @@ DISABLE_CFI_DLSYM TRANSLATE_KIT_EXPORT bool TranslatorTranslate(
   }
 
   if (input_string == "CHECK_NOT_EXIST_FILE") {
-    const std::string not_exsit_file_name = StrCat(
+    const std::string not_exsit_file_name = Concat(
         {reinterpret_cast<FakeTranslator*>(translator_ptr)->package_path(),
          "/not_exist_file"});
     std::unique_ptr<FakeReadOnlyMemoryMap> data =
         FakeReadOnlyMemoryMap::MaybeCreate(not_exsit_file_name);
     bool is_directory = false;
     bool file_exists = FileExists(not_exsit_file_name, &is_directory);
-    const std::string result = StrCat({
+    const std::string result = Concat({
         "Result of Open(): ",
         data ? "OK" : "Failed",
         ", result of FileExists(): ",

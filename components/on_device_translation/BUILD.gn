@@ -111,7 +111,6 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//components/component_updater",
     "//components/on_device_translation/public/mojom",
-    "//components/on_device_translation/service:test_support",
     "//mojo/public/cpp/bindings",
     "//mojo/public/cpp/system",
     "//testing/gmock",

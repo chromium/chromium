@@ -5,9 +5,6 @@
 // This file does not contain any of the methods in the TranslateKit API to
 // check the behavior of the InvalidFunctionPointer failure.
 
-#include <cstdint>
-
-#include "base/compiler_specific.h"
 #include "build/build_config.h"
 
 #if BUILDFLAG(IS_WIN)

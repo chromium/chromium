@@ -657,6 +657,19 @@ if (is_android) {
     android_manifest_dep = ":android_browsertests_manifest"
 
     loadable_modules = [ "$root_out_dir/libcrashpad_handler_trampoline.so" ]
+    if (enable_on_device_translation) {
+      loadable_modules += [ "$root_out_dir/libmock_translate_kit_lib.so" ]
+      loadable_module_deps = [
+        "//components/on_device_translation/service:mock_translate_kit_lib",
+      ]
+      if (translate_kit_android_use_mock_library) {
+        # `bundled_mock_translate_kit_lib` sets `output_name = "translatekit"`
+        # so tests can exercise `BundledLibrarySource` resolving the bundled
+        # library name from the APK using the mock library.
+        loadable_modules += [ "$root_out_dir/libtranslatekit.so" ]
+        loadable_module_deps += [ "//components/on_device_translation/service:bundled_mock_translate_kit_lib" ]
+      }
+    }
 
     if (!is_java_debug) {
       proguard_enabled = true
