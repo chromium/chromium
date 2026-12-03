@@ -879,37 +879,9 @@ void SkiaOutputSurfaceImplOnGpu::CopyOutputRGBAInMemory(
       std::make_unique<ReadPixelsContext>(
           std::move(request), geometry.result_selection, dest_color_space,
           geometry.tracked_element_rects, weak_ptr_);
-  // Skia readback could be synchronous. Incremement counter in case
-  // ReadbackCompleted is called immediately.
-  num_readbacks_pending_++;
-  if (auto* graphite_shared_context =
-          context_state_->graphite_shared_context()) {
-    // SkImage/SkSurface asyncRescaleAndReadPixels methods won't be implemented
-    // for Graphite. Instead the equivalent methods will be on Graphite Context.
-    if (SkSurface* surface = source.surface()) {
-      graphite_shared_context->asyncRescaleAndReadPixels(
-          surface, dst_info, src_rect, SkSurface::RescaleGamma::kSrc,
-          rescale_mode,
-          base::BindOnce(&CopyOutputResultSkiaRGBA::OnReadbackDone),
-          context.release());
-    } else {
-      graphite_shared_context->asyncRescaleAndReadPixels(
-          source.image(), dst_info, src_rect, SkSurface::RescaleGamma::kSrc,
-          rescale_mode,
-          base::BindOnce(&CopyOutputResultSkiaRGBA::OnReadbackDone),
-          context.release());
-    }
-  } else {
-    if (SkSurface* surface = source.surface()) {
-      surface->asyncRescaleAndReadPixels(
-          dst_info, src_rect, SkSurface::RescaleGamma::kSrc, rescale_mode,
-          &CopyOutputResultSkiaRGBA::OnReadbackDone, context.release());
-    } else {
-      source.image()->asyncRescaleAndReadPixels(
-          dst_info, src_rect, SkSurface::RescaleGamma::kSrc, rescale_mode,
-          &CopyOutputResultSkiaRGBA::OnReadbackDone, context.release());
-    }
-  }
+  AsyncRescaleAndReadPixels(source, dst_info, src_rect, rescale_mode,
+                            &CopyOutputResultSkiaRGBA::OnReadbackDone,
+                            context.release());
 }
 
 namespace {
@@ -1183,6 +1155,42 @@ void SkiaOutputSurfaceImplOnGpu::RenderSurface(
   }
 
   dest_canvas->restoreToCount(state_depth);
+}
+
+void SkiaOutputSurfaceImplOnGpu::AsyncRescaleAndReadPixels(
+    const gpu::SkiaReadbackSource& source,
+    const SkImageInfo& dst_info,
+    const SkIRect& src_rect,
+    SkSurface::RescaleMode rescale_mode,
+    SkSurface::ReadPixelsCallback callback,
+    SkSurface::ReadPixelsContext context) {
+  // Skia readback could be synchronous. Increment counter in case
+  // ReadbackCompleted is called immediately.
+  num_readbacks_pending_++;
+  if (auto* graphite_shared_context =
+          context_state_->graphite_shared_context()) {
+    // SkImage/SkSurface asyncRescaleAndReadPixels methods won't be implemented
+    // for Graphite. Instead the equivalent methods will be on Graphite Context.
+    if (SkSurface* surface = source.surface()) {
+      graphite_shared_context->asyncRescaleAndReadPixels(
+          surface, dst_info, src_rect, SkSurface::RescaleGamma::kSrc,
+          rescale_mode, base::BindOnce(callback), context);
+    } else {
+      graphite_shared_context->asyncRescaleAndReadPixels(
+          source.image(), dst_info, src_rect, SkSurface::RescaleGamma::kSrc,
+          rescale_mode, base::BindOnce(callback), context);
+    }
+  } else {
+    if (SkSurface* surface = source.surface()) {
+      surface->asyncRescaleAndReadPixels(dst_info, src_rect,
+                                         SkSurface::RescaleGamma::kSrc,
+                                         rescale_mode, callback, context);
+    } else {
+      source.image()->asyncRescaleAndReadPixels(
+          dst_info, src_rect, SkSurface::RescaleGamma::kSrc, rescale_mode,
+          callback, context);
+    }
+  }
 }
 
 bool SkiaOutputSurfaceImplOnGpu::FlushSurface(
@@ -1611,10 +1619,9 @@ void SkiaOutputSurfaceImplOnGpu::CopyOutputNV12(
           auto context =
               std::make_unique<NV12PlanePixelReadContext>(nv12_readback, i);
 
-          num_readbacks_pending_++;
-          plane_surfaces[i]->asyncRescaleAndReadPixels(
-              dst_info, SkIRect::MakeSize(size), SkSurface::RescaleGamma::kSrc,
-              SkSurface::RescaleMode::kRepeatedLinear,
+          AsyncRescaleAndReadPixels(
+              gpu::SkiaReadbackSource(plane_surfaces[i]), dst_info,
+              SkIRect::MakeSize(size), SkSurface::RescaleMode::kRepeatedLinear,
               &CopyOutputResultSkiaNV12::OnNV12PlaneReadbackDone,
               context.release());
         }

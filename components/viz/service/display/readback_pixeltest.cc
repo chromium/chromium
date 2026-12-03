@@ -931,6 +931,17 @@ INSTANTIATE_TEST_SUITE_P(
         testing::Values(CopyOutputResult::Destination::kSystemMemory,
                         CopyOutputResult::Destination::kSharedImage)));
 
+#if BUILDFLAG(ENABLE_SKIA_GRAPHITE_TESTS)
+INSTANTIATE_TEST_SUITE_P(
+    Graphite,
+    ReadbackPixelTestNV12,
+    testing::Combine(
+        testing::Values(RendererType::kSkiaGraphiteDawn),
+        // Result scaling: Scale by half?
+        testing::Values(true, false),
+        testing::Values(CopyOutputResult::Destination::kSystemMemory)));
+#endif  // BUILDFLAG(ENABLE_SKIA_GRAPHITE_TESTS)
+
 class ReadbackPixelTestNV12WithBlit
     : public ReadbackPixelTest,
       public testing::WithParamInterface<

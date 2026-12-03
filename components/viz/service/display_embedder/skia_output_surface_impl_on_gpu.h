@@ -420,6 +420,16 @@ class SkiaOutputSurfaceImplOnGpu
                      SkSurface* dest_surface,
                      gfx::Point destination_origin);
 
+  // Helper for `CopyOutputNV12()` & `CopyOutputRGBA()` methods, schedules an
+  // asynchronous rescale-and-readback from `source` via Graphite's shared
+  // context when Graphite is enabled, or directly on `source` under Ganesh.
+  void AsyncRescaleAndReadPixels(const gpu::SkiaReadbackSource& source,
+                                 const SkImageInfo& dst_info,
+                                 const SkIRect& src_rect,
+                                 SkSurface::RescaleMode rescale_mode,
+                                 SkSurface::ReadPixelsCallback callback,
+                                 SkSurface::ReadPixelsContext context);
+
   // Helper for `CopyOutputNV12()` & `CopyOutputRGBA()` methods, flushes writes
   // to |surface| with |end_semaphores| and |end_state|.
   bool FlushSurface(
