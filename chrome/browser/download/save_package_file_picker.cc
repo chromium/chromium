@@ -6,42 +6,46 @@
 
 #include <stddef.h>
 
+#include <initializer_list>
 #include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 
+#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/i18n/file_util_icu.h"
-#include "base/strings/utf_string_conversions.h"
+#include "base/not_fatal_until.h"
 #include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
 #include "chrome/browser/download/chrome_download_manager_delegate.h"
 #include "chrome/browser/download/download_prefs.h"
 #include "chrome/browser/platform_util.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/content_uri_utils.h"
-#endif
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/prefs/pref_member.h"
-#include "components/prefs/pref_service.h"
-#include "content/public/browser/download_manager.h"
+#include "content/public/browser/download_manager_delegate.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/save_page_type.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/page_type.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/display/types/display_constants.h"
+#include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/shell_dialogs/selected_file_info.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/android/content_uri_utils.h"
+#endif
 
 using content::RenderProcessHost;
 using content::SavePageType;
-using content::WebContents;
 
 namespace {
 
@@ -144,7 +148,7 @@ SavePackageFilePicker::SavePackageFilePicker(
     DownloadPrefs* download_prefs,
     content::SavePackagePathPickedCallback callback)
     : render_process_id_(
-          web_contents->GetPrimaryMainFrame()->GetProcess()->GetDeprecatedID()),
+          web_contents->GetPrimaryMainFrame()->GetProcess()->GetID()),
       can_save_as_complete_(can_save_as_complete),
       download_prefs_(download_prefs),
       callback_(std::move(callback)) {
@@ -270,9 +274,9 @@ void SavePackageFilePicker::SetShouldPromptUser(bool should_prompt) {
 void SavePackageFilePicker::FileSelected(const ui::SelectedFileInfo& file,
                                          int index) {
   std::unique_ptr<SavePackageFilePicker> delete_this(this);
-  RenderProcessHost* process = RenderProcessHost::FromID(render_process_id_);
-  if (!process)
+  if (!RenderProcessHost::FromID(render_process_id_)) {
     return;
+  }
   SavePageType save_type = content::SAVE_PAGE_TYPE_UNKNOWN;
 
   if (can_save_as_complete_) {

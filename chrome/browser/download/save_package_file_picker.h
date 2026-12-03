@@ -7,17 +7,27 @@
 
 #include <vector>
 
+#include "base/files/file_path.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "content/public/browser/download_manager_delegate.h"
 #include "content/public/browser/save_page_type.h"
-#include "ui/shell_dialogs/select_file_dialog.h"
+#include "content/public/common/child_process_id.h"
+#include "ui/shell_dialogs/select_file_dialog_listener.h"
 
 class DownloadPrefs;
 
+namespace content {
+class WebContents;
+}  // namespace content
+
+namespace ui {
+class SelectFileDialog;
+}  // namespace ui
+
 // Handles showing a dialog to the user to ask for the filename to save a page.
-class SavePackageFilePicker : public ui::SelectFileDialog::Listener {
+class SavePackageFilePicker : public ui::SelectFileDialogListener {
  public:
   SavePackageFilePicker(content::WebContents* web_contents,
                         const base::FilePath& suggested_path,
@@ -36,15 +46,15 @@ class SavePackageFilePicker : public ui::SelectFileDialog::Listener {
   static void SetShouldPromptUser(bool should_prompt);
 
  private:
-  // SelectFileDialog::Listener implementation.
+  // ui::SelectFileDialogListener:
   void FileSelected(const ui::SelectedFileInfo& file, int index) override;
   void FileSelectionCanceled() override;
 
   bool ShouldSaveAsOnlyHTML(content::WebContents* web_contents) const;
   bool ShouldSaveAsMHTMLByDefault() const;
 
-  // Used to look up the renderer process for this request to get the context.
-  const int render_process_id_;
+  // FileSelected() checks that the original renderer host still exists.
+  const content::ChildProcessId render_process_id_;
 
   // Whether the web page can be saved as a complete HTML file.
   const bool can_save_as_complete_;
