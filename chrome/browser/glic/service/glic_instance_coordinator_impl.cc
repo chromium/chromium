@@ -145,6 +145,14 @@ GlicInstanceCoordinatorImpl::GlicInstanceCoordinatorImpl(
   OnUpdateMemoryLimit();
   if (identity_manager) {
     identity_manager_observation_.Observe(identity_manager);
+    had_primary_account_ =
+        identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin);
+    // Register before any instance or warmed contents manager is created so
+    // sign-out removes instances before they observe ProfileReadyStateChanged.
+    profile_ready_state_subscription_ =
+        enabling->RegisterProfileReadyStateChanged(base::BindRepeating(
+            &GlicInstanceCoordinatorImpl::OnProfileReadyStateChanged,
+            base::Unretained(this)));
   }
   tab_observer_ = GlicTabObserver::Create(
       profile_, base::BindRepeating(&GlicInstanceCoordinatorImpl::OnTabEvent,
@@ -339,13 +347,48 @@ void GlicInstanceCoordinatorImpl::MaybeReportUserLeftPanel(
                                           *window);
 }
 
-void GlicInstanceCoordinatorImpl::OnPrimaryAccountChanged(
-    const signin::PrimaryAccountChangeEvent& event_details) {
-  if (event_details.GetEventTypeFor(signin::ConsentLevel::kSignin) ==
-      signin::PrimaryAccountChangeEvent::Type::kCleared) {
-    // Close all instances on sign-out.
+void GlicInstanceCoordinatorImpl::OnProfileReadyStateChanged() {
+  auto* identity_manager = identity_manager_observation_.GetSource();
+  if (!identity_manager) {
+    return;
+  }
+  const bool has_primary_account =
+      identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin);
+  if (std::exchange(had_primary_account_, has_primary_account) &&
+      !has_primary_account) {
+    // Close all instances before any instance's
+    // GlicNoWebviewContentsManager::OnProfileReadyStateChanged() runs. Because
+    // this coordinator registers on GlicEnabling before any instance is
+    // created, removing instances here covers both sign-out paths:
+    // ClearPrimaryAccount() revoking tokens (firing
+    // GlicEnabling::OnRefreshTokenRemovedForAccount() before
+    // OnPrimaryAccountChanged()) and RemovePrimaryAccountButKeepTokens() (where
+    // GlicEnabling precedes this coordinator in IdentityManager's observer
+    // list).
     RemoveAllInstances(InstanceRemovalReason::kSignedOut);
   }
+}
+
+void GlicInstanceCoordinatorImpl::OnPrimaryAccountChanged(
+    const signin::PrimaryAccountChangeEvent& event_details) {
+  switch (event_details.GetEventTypeFor(signin::ConsentLevel::kSignin)) {
+    case signin::PrimaryAccountChangeEvent::Type::kCleared:
+      had_primary_account_ = false;
+      // Close all instances on sign-out (also covers providers where
+      // GlicEnabling does not observe IdentityManager).
+      RemoveAllInstances(InstanceRemovalReason::kSignedOut);
+      break;
+    case signin::PrimaryAccountChangeEvent::Type::kSet:
+      had_primary_account_ = true;
+      break;
+    case signin::PrimaryAccountChangeEvent::Type::kNone:
+      break;
+  }
+}
+
+void GlicInstanceCoordinatorImpl::OnIdentityManagerShutdown(
+    signin::IdentityManager* identity_manager) {
+  identity_manager_observation_.Reset();
 }
 
 void GlicInstanceCoordinatorImpl::NotifyActiveInstanceChanged() {
@@ -742,6 +785,8 @@ bool GlicInstanceCoordinatorImpl::MaybeStartWarming(
 }
 
 void GlicInstanceCoordinatorImpl::Shutdown() {
+  profile_ready_state_subscription_ = {};
+  identity_manager_observation_.Reset();
   memory_consumer_registration_.reset();
   metrics_.OnShutdown();
 

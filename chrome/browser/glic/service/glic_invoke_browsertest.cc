@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "base/functional/bind.h"
+#include "base/functional/function_ref.h"
 #include "base/json/json_reader.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
@@ -34,6 +35,7 @@
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_cui_tracker.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_passkeys.h"
 #include "chrome/browser/glic/selection/selection_context.h"
 #include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
@@ -64,6 +66,15 @@
 #include "mojo/public/cpp/base/big_buffer.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if !BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/signin/identity_manager_factory.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_metrics.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/signin/public/identity_manager/primary_account_mutator.h"
+#endif
 
 #if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
 #include "components/metrics/structured/event.h"
@@ -1358,6 +1369,51 @@ class GlicInvokeNeverReadyClientBrowserTest : public GlicInvokeBrowserTest {
         kGlicRemoveBlankInstancesOnClose, {{"delay", "100ms"}});
   }
 
+ protected:
+#if !BUILDFLAG(IS_CHROMEOS)
+  void ExpectSignOutWhileLoadingEndsWithInstanceDestroyedSignedOut(
+      base::FunctionRef<void(signin::IdentityManager*)> sign_out) {
+    GlicHistogramTester histogram_tester;
+#if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
+    metrics::structured::TestStructuredMetricsRecorder recorder;
+    recorder.Initialize();
+#endif
+    tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+    base::test::TestFuture<GlicInvokeError> error_future;
+    GlicInvokeOptions options(glic::Target(*tab),
+                              mojom::InvocationSource::kTopChromeButton);
+    options.on_error = error_future.GetCallback();
+
+    coordinator().Invoke(std::move(options));
+    ASSERT_OK(WaitForGlicOpen(tab));
+
+    auto* identity_manager =
+        IdentityManagerFactory::GetForProfile(GetProfile());
+    ASSERT_TRUE(identity_manager);
+    ASSERT_TRUE(
+        identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin));
+
+    sign_out(identity_manager);
+
+    EXPECT_EQ(error_future.Get(), GlicInvokeError::kInstanceDestroyedSignedOut);
+    EXPECT_TRUE(coordinator().GetInstances().empty());
+    histogram_tester.ExpectUniqueSample(
+        "Glic.InvokeResult2.TopChromeButton",
+        GlicInvokeError::kInstanceDestroyedSignedOut, 1);
+    histogram_tester.ExpectBucketCount("Glic.InvokeResult2",
+                                       GlicInvokeError::kClientLoadError, 0);
+#if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
+    EXPECT_EQ(GetInvokeTerminatedMetric(recorder, "ClientLoadErrorReason"),
+              std::nullopt);
+    EXPECT_THAT(recorder.GetEvents(),
+                testing::Not(testing::Contains(testing::Property(
+                    &metrics::structured::Event::event_name,
+                    metrics::structured::events::v2::glic::ClientLoadError()
+                        .event_name()))));
+#endif
+  }
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
  private:
   base::test::ScopedFeatureList feature_list_;
 };
@@ -1526,6 +1582,90 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
   EXPECT_EQ(GetInstanceForTab(tab), instance);
   EXPECT_TRUE(instance->IsInvoking());
 }
+
+#if !BUILDFLAG(IS_CHROMEOS)
+// Signing out while the client is still loading must remove the instance and
+// end the invocation with `kInstanceDestroyedSignedOut` rather than letting
+// `GlicNoWebviewContentsManager::OnProfileReadyStateChanged()` fail it first
+// with `kClientLoadError` (`UNAVAILABLE`).
+IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
+                       SignOutWhileLoadingEndsWithInstanceDestroyedSignedOut) {
+  ExpectSignOutWhileLoadingEndsWithInstanceDestroyedSignedOut(
+      [](signin::IdentityManager* identity_manager) {
+        signin::ClearPrimaryAccount(identity_manager);
+      });
+}
+
+// Same as above for `RemovePrimaryAccountButKeepTokens`, which skips token
+// revocation and notifies `OnPrimaryAccountChanged(kCleared)` directly.
+IN_PROC_BROWSER_TEST_F(
+    GlicInvokeNeverReadyClientBrowserTest,
+    RemovePrimaryAccountKeepTokensWhileLoadingEndsWithInstanceDestroyedSignedOut) {
+  ExpectSignOutWhileLoadingEndsWithInstanceDestroyedSignedOut(
+      [](signin::IdentityManager* identity_manager) {
+        ASSERT_TRUE(identity_manager->GetPrimaryAccountMutator()
+                        ->RemovePrimaryAccountButKeepTokens(
+                            signin_metrics::ProfileSignout::kTest));
+      });
+}
+
+class GlicInvokeSignedOutBrowserTest : public GlicInvokeBrowserTest {
+ public:
+  GlicInvokeSignedOutBrowserTest() {
+    glic_test_environment().SetForceSigninAndModelExecutionCapability(false);
+    feature_list_.InitAndEnableFeature(features::kGlicShowForSignedOut);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// A profile that starts signed out under `kGlicShowForSignedOut` must keep its
+// sign-in panel instance across `ProfileReadyStateChanged` notifications when
+// there was no signed-in -> signed-out transition.
+IN_PROC_BROWSER_TEST_F(GlicInvokeSignedOutBrowserTest,
+                       ProfileReadyStateChangeKeepsSignInPanelWhenSignedOut) {
+  auto* identity_manager = IdentityManagerFactory::GetForProfile(GetProfile());
+  ASSERT_TRUE(identity_manager);
+  ASSERT_FALSE(
+      identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin));
+  ASSERT_EQ(GlicEnabling::GetProfileReadyState(GetProfile()),
+            mojom::ProfileReadyState::kSignInRequired);
+
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  base::test::TestFuture<void> success_future;
+  GlicInvokeOptions options(glic::Target(*tab),
+                            mojom::InvocationSource::kTopChromeButton);
+  options.on_success = success_future.GetCallback();
+
+  coordinator().Invoke(std::move(options));
+  ASSERT_TRUE(success_future.Wait());
+
+  GlicInstanceImpl* instance = GetInstanceForTab(tab);
+  ASSERT_TRUE(instance);
+  ASSERT_TRUE(instance->IsShowing());
+  ASSERT_EQ(instance->host().client_load_error_reason(),
+            ClientLoadErrorReason::kSignIn);
+
+  bool ready_state_notified = false;
+  auto subscription =
+      GlicKeyedService::Get(GetProfile())
+          ->enabling()
+          .RegisterProfileReadyStateChanged(base::BindLambdaForTesting(
+              [&ready_state_notified]() { ready_state_notified = true; }));
+
+  // Trigger a `ProfileReadyStateChanged` notification while still signed out.
+  GlicKeyedService::Get(GetProfile())
+      ->enabling()
+      .SetCompletedFre(prefs::FreStatus::kNotStarted);
+
+  EXPECT_TRUE(ready_state_notified);
+  EXPECT_EQ(GetInstanceForTab(tab), instance);
+  EXPECT_TRUE(instance->IsShowing());
+  EXPECT_EQ(instance->host().client_load_error_reason(),
+            ClientLoadErrorReason::kSignIn);
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest, InvokeSuccess) {
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
