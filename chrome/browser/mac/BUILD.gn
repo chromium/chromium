@@ -54,6 +54,7 @@ source_set("mac") {
   public = [
     "auth_session_request.h",
     "chrome_browser_main_extra_parts_mac.h",
+    "chrome_swizzle_text_input_dictation_indicator.h",
     "code_sign_clone_manager.h",
     "dock.h",
     "exception_processor.h",
@@ -78,6 +79,7 @@ source_set("impl") {
   sources = [
     "auth_session_request.mm",
     "chrome_browser_main_extra_parts_mac.mm",
+    "chrome_swizzle_text_input_dictation_indicator.mm",
     "code_sign_clone_manager.mm",
     "dock.mm",
     "exception_processor.mm",
@@ -101,7 +103,9 @@ source_set("impl") {
     "//chrome/common:constants",
     "//components/policy/core/common",
     "//components/version_info",
+    "//third_party/abseil-cpp:absl",
   ]
+  frameworks = [ "AppKit.framework" ]
 }
 
 source_set("unit_tests") {
@@ -109,6 +113,7 @@ source_set("unit_tests") {
   sources = [
     "aperitif_unittest.mm",
     "auth_session_request_unittest.mm",
+    "chrome_swizzle_text_input_dictation_indicator_unittest.mm",
     "code_sign_clone_manager_unittest.mm",
     "dock_unittest.mm",
     "exception_processor_unittest.mm",
@@ -121,11 +126,13 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//build:branding_buildflags",
     "//chrome/common:non_code_constants",
+    "//components/crash/core/common",
     "//content/test:test_support",
     "//sandbox/mac:seatbelt",
     "//sandbox/policy",
     "//sandbox/policy/mojom",
     "//testing/gtest",
+    "//third_party/abseil-cpp:absl",
   ]
   data_deps = [
     "//chrome",

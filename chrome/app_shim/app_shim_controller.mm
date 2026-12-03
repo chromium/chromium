@@ -40,6 +40,7 @@
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app_shim/app_shim_delegate.h"
 #include "chrome/app_shim/app_shim_render_widget_host_view_mac_delegate.h"
+#import "chrome/browser/mac/chrome_swizzle_text_input_dictation_indicator.h"
 #include "chrome/browser/ui/cocoa/browser_window_command_handler.h"
 #include "chrome/browser/ui/cocoa/chrome_command_dispatcher_delegate.h"
 #include "chrome/browser/ui/cocoa/main_menu_builder.h"
@@ -235,6 +236,7 @@ AppShimController::AppShimController(const Params& params)
   NSApp.delegate = delegate_;
 
   [ChromeSwizzleServicesMenuUpdater install];
+  [ChromeSwizzleTextInputDictationIndicator install];
 
   // Since this is early startup code, there is no guarantee that the state of
   // the features being tested for here matches the state from the eventualy

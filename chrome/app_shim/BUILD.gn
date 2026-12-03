@@ -31,6 +31,7 @@ source_set("app_shim") {
     "//chrome:strings",
     "//chrome/app:chrome_crash_user_streams",
     "//chrome/app:command_ids",
+    "//chrome/browser/mac",
     "//chrome/browser/renderer_host:history_swiper",
     "//chrome/browser/ui/cocoa",
     "//chrome/common",
