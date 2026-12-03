@@ -145,17 +145,9 @@ IN_PROC_BROWSER_TEST_F(ClipboardHostImplBrowserTest, Multiple) {
   });
 }
 
-class ClipboardDocUrlBrowserTestP : public ClipboardHostImplBrowserTest,
-                                    public testing::WithParamInterface<bool> {
- public:
-  ClipboardDocUrlBrowserTestP() = default;
-};
+using ClipboardDocUrlBrowserTest = ClipboardHostImplBrowserTest;
 
-INSTANTIATE_TEST_SUITE_P(ClipboardDocUrlBrowserTests,
-                         ClipboardDocUrlBrowserTestP,
-                         testing::Values(true, false));
-
-IN_PROC_BROWSER_TEST_P(ClipboardDocUrlBrowserTestP, HtmlUrl) {
+IN_PROC_BROWSER_TEST_F(ClipboardDocUrlBrowserTest, HtmlUrl) {
   GURL main_url(embedded_https_test_server().GetURL("/title1.html"));
   ASSERT_TRUE(NavigateToURL(shell(), main_url));
   PermissionController* permission_controller =
