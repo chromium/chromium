@@ -843,6 +843,42 @@ IN_PROC_BROWSER_TEST_F(TabRestoreTest, RestoreGroupInNewWindow) {
             gfx::Range(0, 1));
 }
 
+// |context| will be NULL in cases where one isn't already available (eg,
+// when invoked on Mac OS X with no windows open). In this case, a
+// new browser into which groups are restored should be created.
+IN_PROC_BROWSER_TEST_F(TabRestoreTest, RestoringGroupWhileBrowserIsClosed) {
+  ASSERT_TRUE(browser()->tab_strip_model()->SupportsTabGroups());
+
+  sessions::TabRestoreService* service =
+      TabRestoreServiceFactory::GetForProfile(browser()->GetProfile());
+  AddFileSchemeTabs(browser(), 1);
+  ASSERT_EQ(2, browser()->tab_strip_model()->count());
+  const auto group_id = browser()->tab_strip_model()->AddToNewGroup({0, 1});
+  CloseGroup(group_id);
+
+  const sessions::TabRestoreService::Entries& entries = service->entries();
+  ASSERT_GE(entries.size(), 1u);
+  ASSERT_EQ(sessions::tab_restore::Type::GROUP, entries.front()->type);
+
+  // Restore without having any context (simulates the case when no browser is
+  // currently open)
+  ui_test_utils::BrowserCreatedObserver restored_browser_observer;
+  service->RestoreEntryById(nullptr, entries.front()->id,
+                            WindowOpenDisposition::kUnknown);
+  BrowserWindowInterface* const restored_window =
+      restored_browser_observer.Wait();
+
+  // A new window should have opened.
+  ASSERT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
+
+  // Verify it contains the group.
+  TabStripModel* restored_model = restored_window->GetTabStripModel();
+  EXPECT_EQ(2, restored_model->count());
+  for (int i = 0; i < restored_model->count(); i++) {
+    EXPECT_TRUE(restored_model->GetTabGroupForTab(i).has_value());
+  }
+}
+
 // Close a group that contains a tab with an unload handler. Reject the
 // unload handler, resulting in the tab not closing while the group does. Then
 // restore the group. The group should restore intact and duplicate the

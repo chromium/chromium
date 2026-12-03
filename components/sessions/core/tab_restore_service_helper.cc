@@ -1251,6 +1251,17 @@ std::optional<std::vector<LiveTab*>> TabRestoreServiceHelper::RestoreEntryById(
           std::map<split_tabs::SplitTabId, std::vector<raw_ptr<Tab>>>
               reconstruct_split_tabs;
 
+          // |context| will be NULL in cases where one isn't already available
+          // (eg, when invoked on Mac OS X with no windows open). In this case,
+          // create a new browser into which we restore the group.
+          if (!context ||
+              disposition == ui::mojom::WindowOpenDisposition::kNewWindow) {
+            context = client_->CreateLiveTabContext(
+                context, SessionWindow::TYPE_NORMAL, std::string(), gfx::Rect(),
+                ui::mojom::WindowShowState::kNormal, std::string(),
+                std::string(), std::map<std::string, std::string>());
+          }
+
           for (const auto& tab : group.tabs) {
             LiveTab* restored_tab = context->AddRestoredTab(
                 *tab.get(), context->GetTabCount(),
