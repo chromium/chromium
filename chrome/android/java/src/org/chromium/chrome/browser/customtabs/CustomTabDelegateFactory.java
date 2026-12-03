@@ -16,6 +16,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Rect;
+import android.net.Uri;
 import android.text.TextUtils;
 
 import androidx.annotation.VisibleForTesting;
@@ -24,6 +25,7 @@ import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
 import org.chromium.base.ApiCompatibilityUtils;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.Log;
+import org.chromium.base.PackageManagerUtils;
 import org.chromium.base.supplier.SupplierUtils;
 import org.chromium.blink.mojom.DisplayMode;
 import org.chromium.blink.mojom.DisplayMode.EnumType;
@@ -154,7 +156,43 @@ public class CustomTabDelegateFactory implements TabDelegateFactory {
 
         @Override
         public boolean isUrlInPwaScope(GURL url) {
-            return mVerifier != null && mVerifier.isUrlInVerifiedScope(url.getSpec());
+            if (mVerifier == null || !mVerifier.isUrlInVerifiedScope(url.getSpec())) {
+                return false;
+            }
+            if (mActivityType == ActivityType.TRUSTED_WEB_ACTIVITY) {
+                // Intentionally narrower than shouldDisableExternalIntentRequestsForUrl() and
+                // shouldSelfNavigationLaunchAsMultipleTask(), which stay at origin-level
+                // verification to avoid per-navigation PackageManager IPC and preserve same-tab
+                // TWA behavior (crbug.com/40485189). isUrlInPwaScope() is only queried for
+                // initial navigations in new tabs in desktop windowing mode.
+                return canTwaPackageHandleUrl(url);
+            }
+            return true;
+        }
+
+        /**
+         * Returns whether the TWA package declares an enabled, specialized {@code ACTION_VIEW} +
+         * {@code CATEGORY_BROWSABLE} intent-filter matching {@code url}. This aligns TWA
+         * reparenting scope with link-handling filters (matching {@code
+         * PermissionUpdater#appHandlesBrowsableIntent}); launcher-only TWAs and unfiltered
+         * additional trusted origins therefore fall back to opening new tabs in the browser.
+         */
+        private boolean canTwaPackageHandleUrl(GURL url) {
+            // Use mIntentDataProvider rather than mClientPackageName (TabAssociatedApp), which is
+            // null on newly created window.open() / target="_blank" child tabs.
+            String twaPackageName =
+                    mIntentDataProvider != null ? mIntentDataProvider.getClientPackageName() : null;
+            if (TextUtils.isEmpty(twaPackageName)) return false;
+
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url.getSpec()));
+            intent.addCategory(Intent.CATEGORY_BROWSABLE);
+            intent.setPackage(twaPackageName);
+            List<ResolveInfo> resolveInfos =
+                    PackageManagerUtils.queryIntentActivities(
+                            intent,
+                            PackageManager.GET_RESOLVED_FILTER | PackageManager.MATCH_DEFAULT_ONLY);
+            return ExternalNavigationHandler.isPackageSpecializedHandler(
+                    twaPackageName, resolveInfos);
         }
 
         @Override
