@@ -39,7 +39,6 @@ from shared_lib import (
   HOST_BINARY_PATH,
   MINIMUM_PROCESS_LIFETIME,
   RelaunchInhibitor,
-  SCRIPT_DIR,
   SESSION_FILE_PATH,
   SYSTEM_SESSION_FILE_PATH,
   cleanup,
@@ -57,16 +56,9 @@ from shared_lib import (
 # the space character.
 HOST_EXTRA_PARAMS_ENV_VAR = "CHROME_REMOTE_DESKTOP_HOST_EXTRA_PARAMS"
 
-CRASH_UPLOADER_PATH = os.path.join(SCRIPT_DIR, "crash-uploader")
-
 # Host offline reason if the host retry count is exceeded. (Note: It may or may
 # not be possible to send this, depending on why the host is failing.)
 HOST_OFFLINE_REASON_HOST_RETRIES_EXCEEDED = "HOST_RETRIES_EXCEEDED"
-
-# Host offline reason if the crash-uploader retry count is exceeded.
-HOST_OFFLINE_REASON_CRASH_UPLOADER_RETRIES_EXCEEDED = (
-  "CRASH_UPLOADER_RETRIES_EXCEEDED"
-)
 
 # Number of processes/threads reserved for the Chrome Remote Desktop host
 # process above the user session's soft RLIMIT_NPROC limit, so that thread or
@@ -131,16 +123,6 @@ def is_supported_platform():
 
   # The session chooser expects a Debian-style Xsession script.
   return os.path.isfile(DEBIAN_XSESSION_PATH)
-
-
-def is_crash_reporting_enabled(config):
-  # Use the value in the host config for usage_stats_consent if it exists,
-  # otherwise opt into crash reporting if the owner is a Googler.
-  usage_stats_consent = config.get("usage_stats_consent", None)
-  if usage_stats_consent is not None:
-    return usage_stats_consent
-  else:
-    return config.get("host_owner", "").endswith("@google.com")
 
 
 class Config:
@@ -249,9 +231,6 @@ class Host:
     self.host_proc = None
     self.host_ready = False
     self.host_inhibitor = host_inhibitor or RelaunchInhibitor("host")
-    self.crash_reporting_enabled = False
-    self.crash_uploader_proc = None
-    self.crash_uploader_inhibitor = None
     self.inhibitors = {
       self.host_inhibitor: HOST_OFFLINE_REASON_HOST_RETRIES_EXCEEDED
     }
@@ -273,19 +252,9 @@ class Host:
     config["host_secret_hash"] = self.host_secret_hash
     config["private_key"] = self.private_key
 
-  def enable_crash_reporting(self):
-    logging.info("Configuring crash reporting")
-    self.crash_reporting_enabled = True
-    self.crash_uploader_inhibitor = RelaunchInhibitor("Crash uploader")
-    self.inhibitors[self.crash_uploader_inhibitor] = (
-      HOST_OFFLINE_REASON_CRASH_UPLOADER_RETRIES_EXCEEDED
-    )
-
   def launch_processes(self, desktop, backoff_time):
     if desktop.server_proc is not None and self.host_proc is None:
       self.launch_host(desktop, backoff_time)
-    if self.crash_uploader_proc is None:
-      self.launch_crash_uploader(desktop, backoff_time)
 
   def launch_host(self, desktop, backoff_time):
     logging.info("Launching host process")
@@ -330,34 +299,10 @@ class Host:
       self.host_proc.stdin.close()
     self.host_inhibitor.record_started(MINIMUM_PROCESS_LIFETIME, backoff_time)
 
-  def launch_crash_uploader(self, desktop, backoff_time):
-    if not self.crash_reporting_enabled:
-      return
-
-    if not os.path.exists(CRASH_UPLOADER_PATH):
-      return
-
-    logging.info("Launching crash uploader")
-
-    args = [CRASH_UPLOADER_PATH]
-    self.crash_uploader_proc = subprocess.Popen(args, env=desktop.child_env)
-
-    if not self.crash_uploader_proc.pid:
-      raise Exception("Could not start crash-uploader")
-
-    self.crash_uploader_inhibitor.record_started(
-      MINIMUM_PROCESS_LIFETIME, backoff_time
-    )
-
   def cleanup(self):
-    for proc, name in [
-      (self.host_proc, "host"),
-      (self.crash_uploader_proc, "crash-uploader"),
-    ]:
-      if proc is not None:
-        terminate_process(proc.pid, name)
-    self.host_proc = None
-    self.crash_uploader_proc = None
+    if self.host_proc is not None:
+      terminate_process(self.host_proc.pid, "host")
+      self.host_proc = None
 
   def report_offline_reason(self, desktop, reason):
     """Attempt to report the specified offline reason to the registry. This
@@ -428,16 +373,6 @@ class Host:
         desktop.server_inhibitor.record_stopped(expected=False)
         # Only tear down if the display server isn't responding.
         tear_down = True
-
-    if (
-      self.crash_uploader_proc is not None
-      and pid == self.crash_uploader_proc.pid
-    ):
-      logging.info("Crash uploader process terminated")
-      self.crash_uploader_proc = None
-      self.crash_uploader_inhibitor.record_stopped(expected=False)
-      # Don't tear down the host if the uploader is killed or crashes.
-      tear_down = False
 
     return tear_down
 
@@ -831,9 +766,6 @@ def main():
 
   if host.host_id:
     logging.info("Using host_id: " + host.host_id)
-
-  if is_crash_reporting_enabled(host_config):
-    host.enable_crash_reporting()
 
   desktop = create_desktop(
     extra_start_host_args=extra_start_host_args, host_delegate=host
