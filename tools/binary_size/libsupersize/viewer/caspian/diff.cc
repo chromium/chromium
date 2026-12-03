@@ -365,6 +365,32 @@ class DiffHelper {
 namespace caspian {
 
 namespace {
+// llvm-objdump prefixes "--line-numbers" entries (e.g.
+// "; ../../base/foo.cc:123", "; gen/foo.h:45", "; Foo():") and "--source"
+// lines (e.g. ";   return x;") with "; ". Only "after" builds include
+// "--source", so treat "; " lines that are not "<path>:<line>" locations (and
+// bare ";" from stripped blank source lines) as unchanged when diffing.
+bool IsDisassemblySourceLocation(std::string_view comment) {
+  size_t colon = comment.find(':');
+  if (colon == 0 || colon == std::string_view::npos ||
+      colon + 1 == comment.size() ||
+      comment.find_first_not_of("0123456789", colon + 1) !=
+          std::string_view::npos) {
+    return false;
+  }
+  std::string_view path = comment.substr(0, colon);
+  if (path.starts_with("//") || path.back() == '/' ||
+      path.find_first_of(" \t;()[]{}?=\"'*&<>!#") != std::string_view::npos) {
+    return false;
+  }
+  return path.contains('/') || path.contains('.');
+}
+
+bool IsIgnoredDisassemblyLine(std::string_view line) {
+  return line == ";" || (line.starts_with("; ") &&
+                         !IsDisassemblySourceLocation(line.substr(2)));
+}
+
 std::vector<std::string_view> SplitLines(std::string_view text) {
   std::vector<std::string_view> lines;
   size_t start = 0;
@@ -379,6 +405,11 @@ std::vector<std::string_view> SplitLines(std::string_view text) {
   }
   return lines;
 }
+
+struct DiffLine {
+  std::string_view text;
+  char op;
+};
 
 // Computes a line-level edit script (' ' = keep, '-' = delete from |a|,
 // '+' = insert from |b|) using Myers' O(ND) diff algorithm after stripping
@@ -479,16 +510,63 @@ std::string ComputeMyersOps(const std::vector<std::string_view>& a,
 }  // namespace
 
 // Formats a unified diff with 3 lines of context between |before_text| and
-// |after_text|, or returns an empty string if their lines are identical.
+// |after_text|, or returns an empty string if their non-source lines are
+// identical. Interleaved "--source" comment lines from |after_text| are
+// ignored when diffing and emitted as unchanged context lines in the output.
 std::string ComputeUnifiedDiff(std::string_view symbol_name,
                                std::string_view before_text,
                                std::string_view after_text) {
-  std::vector<std::string_view> a = SplitLines(before_text);
-  std::vector<std::string_view> b = SplitLines(after_text);
-  if (a == b) {
+  std::vector<std::string_view> a_raw = SplitLines(before_text);
+  std::vector<std::string_view> b_raw = SplitLines(after_text);
+  if (a_raw == b_raw) {
     return "";
   }
-  std::string ops = ComputeMyersOps(a, b);
+
+  std::vector<DiffLine> diff_lines;
+  if (a_raw.empty()) {
+    diff_lines.reserve(b_raw.size());
+    for (std::string_view line : b_raw) {
+      diff_lines.push_back({line, '+'});
+    }
+  } else if (b_raw.empty()) {
+    diff_lines.reserve(a_raw.size());
+    for (std::string_view line : a_raw) {
+      diff_lines.push_back({line, '-'});
+    }
+  } else {
+    std::vector<std::string_view> a = std::move(a_raw);
+    std::erase_if(a, IsIgnoredDisassemblyLine);
+    std::vector<std::string_view> b = b_raw;
+    std::erase_if(b, IsIgnoredDisassemblyLine);
+    if (a == b) {
+      return "";
+    }
+
+    std::string ops = ComputeMyersOps(a, b);
+    diff_lines.reserve(ops.size() + (b_raw.size() - b.size()));
+
+    size_t a_pos = 0;
+    size_t b_raw_pos = 0;
+    auto emit_ignored = [&]() {
+      while (b_raw_pos < b_raw.size() &&
+             IsIgnoredDisassemblyLine(b_raw[b_raw_pos])) {
+        diff_lines.push_back({b_raw[b_raw_pos++], ' '});
+      }
+    };
+    emit_ignored();
+    for (char op : ops) {
+      if (op == '-') {
+        diff_lines.push_back({a[a_pos++], '-'});
+      } else {
+        if (op == ' ') {
+          ++a_pos;
+        }
+        diff_lines.push_back({b_raw[b_raw_pos++], op});
+        emit_ignored();
+      }
+    }
+  }
+
   constexpr size_t kContext = 3;
 
   std::ostringstream oss;
@@ -498,8 +576,8 @@ std::string ComputeUnifiedDiff(std::string_view symbol_name,
   size_t i = 0;
   size_t a_pos = 0;
   size_t b_pos = 0;
-  while (i < ops.size()) {
-    if (ops[i] == ' ') {
+  while (i < diff_lines.size()) {
+    if (diff_lines[i].op == ' ') {
       ++i;
       ++a_pos;
       ++b_pos;
@@ -510,16 +588,17 @@ std::string ComputeUnifiedDiff(std::string_view symbol_name,
     size_t a_start = a_pos - back;
     size_t b_start = b_pos - back;
     size_t end = i;
-    while (end < ops.size()) {
-      if (ops[end] != ' ') {
+    while (end < diff_lines.size()) {
+      if (diff_lines[end].op != ' ') {
         ++end;
         continue;
       }
       size_t eq_run = 0;
-      while (end + eq_run < ops.size() && ops[end + eq_run] == ' ') {
+      while (end + eq_run < diff_lines.size() &&
+             diff_lines[end + eq_run].op == ' ') {
         ++eq_run;
       }
-      if (end + eq_run < ops.size() && eq_run <= 2 * kContext) {
+      if (end + eq_run < diff_lines.size() && eq_run <= 2 * kContext) {
         end += eq_run;
       } else {
         end += std::min(kContext, eq_run);
@@ -530,10 +609,10 @@ std::string ComputeUnifiedDiff(std::string_view symbol_name,
     size_t a_count = 0;
     size_t b_count = 0;
     for (size_t idx = start; idx < end; ++idx) {
-      if (ops[idx] != '+') {
+      if (diff_lines[idx].op != '+') {
         ++a_count;
       }
-      if (ops[idx] != '-') {
+      if (diff_lines[idx].op != '-') {
         ++b_count;
       }
     }
@@ -542,21 +621,11 @@ std::string ComputeUnifiedDiff(std::string_view symbol_name,
     oss << "@@ -" << a_line << "," << a_count << " +" << b_line << ","
         << b_count << " @@\n";
 
-    a_pos = a_start;
-    b_pos = b_start;
     for (size_t idx = start; idx < end; ++idx) {
-      char op = ops[idx];
-      oss << op;
-      if (op == '+') {
-        oss << b[b_pos++];
-      } else if (op == '-') {
-        oss << a[a_pos++];
-      } else {
-        oss << a[a_pos++];
-        ++b_pos;
-      }
-      oss << "\n";
+      oss << diff_lines[idx].op << diff_lines[idx].text << "\n";
     }
+    a_pos = a_start + a_count;
+    b_pos = b_start + b_count;
     i = end;
   }
   return oss.str();

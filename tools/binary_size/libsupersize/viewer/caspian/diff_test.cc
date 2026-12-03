@@ -520,6 +520,64 @@ TEST_F(DiffTest, TestComputeUnifiedDiff) {
   EXPECT_TRUE(diff.contains("+line4\n"));
 }
 
+TEST_F(DiffTest, TestComputeUnifiedDiffIgnoresSourceLines) {
+  const char* before =
+      "; Foo():\n"
+      "; ../../base/foo.cc:10\n"
+      "push rbp\n"
+      "; gen/bar/baz.h:20\n"
+      "mov eax, 1\n"
+      "; ../../third_party/libc++/src/include/string:30\n"
+      "ret\n";
+  const char* after_same_insts =
+      "; Foo():\n"
+      "; ../../base/foo.cc:10\n"
+      "; void Foo() {\n"
+      "push rbp\n"
+      "; gen/bar/baz.h:20\n"
+      ";     case 0:\n"
+      "; DEFINE_JNI(Foo)\n"
+      "; // ../../base/comment.cc:99\n"
+      ";   // ../../base/indented_comment.cc:99\n"
+      "; dir/:123\n"
+      "; label:123\n"
+      "; http://example.com:80\n"
+      "; */\n"
+      ";\n"
+      "mov eax, 1\n"
+      "; ../../third_party/libc++/src/include/string:30\n"
+      ";   return x;\n"
+      "; }\n"
+      "ret\n";
+  EXPECT_EQ("", ComputeUnifiedDiff("Foo()", before, after_same_insts));
+
+  const char* after_changed =
+      "; Foo():\n"
+      "; ../../base/foo.cc:12\n"
+      "; void Foo() {\n"
+      "push rbp\n"
+      "; gen/bar/baz.h:20\n"
+      ";   return 2;\n"
+      "mov eax, 2\n"
+      "; ../../third_party/libc++/src/include/string:30\n"
+      "; }\n"
+      "ret\n";
+  std::string diff = ComputeUnifiedDiff("Foo()", before, after_changed);
+  EXPECT_TRUE(diff.contains(
+      " ; Foo():\n-; ../../base/foo.cc:10\n+; ../../base/foo.cc:12\n"
+      " ; void Foo() {\n push rbp\n"));
+  EXPECT_TRUE(diff.contains(
+      " ; gen/bar/baz.h:20\n ;   return 2;\n-mov eax, 1\n+mov eax, 2\n"
+      " ; ../../third_party/libc++/src/include/string:30\n ; }\n ret\n"));
+  EXPECT_FALSE(diff.contains("+; void Foo()"));
+  EXPECT_FALSE(diff.contains("+;   return 2;"));
+  EXPECT_FALSE(diff.contains("+; }"));
+
+  // Purely added symbols still show source lines as added.
+  std::string pure_add = ComputeUnifiedDiff("Foo()", "", after_changed);
+  EXPECT_TRUE(pure_add.contains("+; void Foo() {\n+push rbp\n"));
+}
+
 TEST_F(DiffTest, TestDiffDisassemblyAndRelocations) {
   size_info1_->owned_strings.push_back("mov eax, 1\nret");
   size_info2_->owned_strings.push_back("mov eax, 2\nret");

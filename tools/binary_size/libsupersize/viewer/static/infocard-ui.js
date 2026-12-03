@@ -539,6 +539,17 @@ const displayInfocard = (() => {
   const _artifactInfo = new ArtifactInfocard(g_el.divInfocardArtifact);
   const _symbolInfo = new SymbolInfocard(g_el.divInfocardSymbol);
 
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' &&
+        g_el.divDisassemblyModal.style.display !== 'none') {
+      event.preventDefault();
+      event.stopPropagation();
+      const btnClose = /** @type {!HTMLButtonElement} */ (
+          g_el.divDisassemblyModal.querySelector('.btn-close'));
+      btnClose.click();
+    }
+  }, true);
+
   /**
    * Displays an infocard for the given symbol on the next frame.
    * @param {TreeNode} node
