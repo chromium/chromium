@@ -543,6 +543,46 @@ chrome.test.runTests([
     chrome.test.succeed();
   },
 
+  // Tests that when both fillable form edits and Ink2 annotations are present,
+  // saving records `UserAction.SAVE_WITH_INK2_ANNOTATION` and does not record
+  // `UserAction.SAVE_EDITED`.
+  // Note: `setIsEditing` cannot be unset, so tests expecting no form edits must
+  // run before this test.
+  async function testSaveWithFormEditsAndStroke() {
+    mockPlugin.clearMessages();
+    mockMetricsPrivate.reset();
+
+    viewerToolbar.setAnnotationMode(AnnotationMode.DRAW);
+    await microtasksFinished();
+    chrome.test.assertEq(AnnotationMode.DRAW, viewerToolbar.annotationMode);
+
+    // Simulate editing a fillable PDF form field and adding an Ink2 stroke.
+    controller.getEventTarget().dispatchEvent(new CustomEvent(
+        PluginControllerEventType.PLUGIN_MESSAGE,
+        {detail: {type: 'setIsEditing'}}));
+    startFinishModifiedInkStroke(controller);
+    await microtasksFinished();
+
+    const downloadControls = getDownloadControls();
+    chrome.test.assertTrue(downloadControls.hasEdits);
+    chrome.test.assertTrue(downloadControls.hasInk2Edits);
+    chrome.test.assertFalse(downloadControls.$.menu.open);
+
+    downloadControls.$.save.click();
+
+    await testSaveWithAnnotations();
+    mockMetricsPrivate.assertCount(UserAction.SAVE, 1);
+    mockMetricsPrivate.assertCount(UserAction.SAVE_FIRST, 1);
+    mockMetricsPrivate.assertCount(UserAction.SAVE_WITH_INK2_ANNOTATION, 1);
+    mockMetricsPrivate.assertCount(
+        UserAction.SAVE_WITH_INK2_ANNOTATION_FIRST, 1);
+    // TODO(crbug.com/591255098): Record form edits in `PDF.Actions` when saving
+    // with both form edits and Ink2 annotations.
+    mockMetricsPrivate.assertCount(UserAction.SAVE_EDITED, 0);
+    mockMetricsPrivate.assertCount(UserAction.SAVE_EDITED_FIRST, 0);
+    chrome.test.succeed();
+  },
+
   // <if expr="enable_pdf_save_to_drive">
   async function testSaveToDriveWithTextBoxOpen() {
     mockPlugin.clearMessages();
