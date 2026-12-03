@@ -1,0 +1,21 @@
+[document frame] name='PDF document containing 2 pages'
+++[landmark] name='Page 1'
+++++[paragraph]
+++++++[static] name='Left column line one. Left column line two. '
+++++[paragraph]
+++++++[static] name='Right column line one. Right column line two. '
+++++[heading] name='Section Heading'
+++++++[static] name='Section Heading '
+++++[paragraph]
+++++++[static] name='Section body paragraph that spans across both columns to the right margin. '
+++++[paragraph]
+++++++[static] name='Short closing line.'
+++++[footer]
+++++++[static] name='1 '
+++[landmark] name='Page 2'
+++++[paragraph]
+++++++[static] name='Left body line one. Left body line two. Left body line three. Left body line four. Left body line five. Left body line six. '
+++++[paragraph]
+++++++[static] name='Right continuation line one. Right continuation line two. '
+++++[paragraph]
+++++++[static] name='Sidebar callout line one. Sidebar callout line two.'

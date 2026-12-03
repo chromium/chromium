@@ -1,0 +1,148 @@
+{{header}}
+{{object 1 0}} <<
+  /Type /Catalog
+  /Pages 2 0 R
+>>
+endobj
+{{object 2 0}} <<
+  /Type /Pages
+  /MediaBox [0 0 400 400]
+  /Count 2
+  /Kids [3 0 R 8 0 R]
+>>
+endobj
+{{object 3 0}} <<
+  /Type /Page
+  /Parent 2 0 R
+  /Resources <<
+    /Font <<
+      /F1 4 0 R % Normal font, Times-Roman
+      /F2 5 0 R % Bold font, MyBoldFont (weight 700)
+    >>
+  >>
+  /Contents 7 0 R
+>>
+endobj
+{{object 4 0}} <<
+  /Type /Font
+  /Subtype /Type1
+  /BaseFont /Times-Roman
+>>
+endobj
+{{object 5 0}} <<
+  /Type /Font
+  /Subtype /Type1
+  /BaseFont /MyBoldFont
+  /FontDescriptor 6 0 R
+>>
+endobj
+{{object 6 0}} <<
+  /Type /FontDescriptor
+  /FontName /MyBoldFont
+  /FontWeight 700
+  /StemV 120
+  /Flags 0
+>>
+endobj
+{{object 7 0}} <<
+  {{streamlen}}
+>>
+stream
+% Page 1: footer and a narrower section heading appear before the right column.
+% Footer emitted first in stream order.
+BT
+/F1 9 Tf
+1 0 0 1 280 20 Tm
+(1) Tj
+ET
+% Top-left column block.
+BT
+/F1 10 Tf
+1 0 0 1 20 340 Tm
+(Left column line one.) Tj
+1 0 0 1 20 325 Tm
+(Left column line two.) Tj
+ET
+% Narrower section heading that does not overlap the right column horizontally.
+BT
+/F2 14 Tf
+1 0 0 1 20 265 Tm
+(Section Heading) Tj
+ET
+% Wide section body that overlaps both top columns horizontally.
+BT
+/F1 10 Tf
+1 0 0 1 20 235 Tm
+(Section body paragraph that spans across both columns to the right margin.) Tj
+ET
+% Top-right column emitted late in stream order.
+BT
+/F1 10 Tf
+1 0 0 1 210 340 Tm
+(Right column line one.) Tj
+1 0 0 1 210 325 Tm
+(Right column line two.) Tj
+ET
+% Short closing line below the wide section body.
+BT
+/F1 10 Tf
+1 0 0 1 20 200 Tm
+(Short closing line.) Tj
+ET
+endstream
+endobj
+{{object 8 0}} <<
+  /Type /Page
+  /Parent 2 0 R
+  /Resources <<
+    /Font <<
+      /F1 4 0 R
+    >>
+  >>
+  /Contents 9 0 R
+>>
+endobj
+{{object 9 0}} <<
+  {{streamlen}}
+>>
+stream
+% Page 2: left body spans vertically across the right-column gap, so the late
+% top-right sidebar callout keeps stream order after the right continuation.
+% Left-column body text.
+BT
+/F1 10 Tf
+1 0 0 1 20 340 Tm
+(Left body line one.) Tj
+1 0 0 1 20 325 Tm
+(Left body line two.) Tj
+1 0 0 1 20 310 Tm
+(Left body line three.) Tj
+1 0 0 1 20 295 Tm
+(Left body line four.) Tj
+1 0 0 1 20 280 Tm
+(Left body line five.) Tj
+1 0 0 1 20 265 Tm
+(Left body line six.) Tj
+ET
+% Lower right-column continuation of the body text.
+BT
+/F1 10 Tf
+1 0 0 1 210 280 Tm
+(Right continuation line one.) Tj
+1 0 0 1 210 265 Tm
+(Right continuation line two.) Tj
+ET
+% Top-right sidebar callout emitted last in stream order.
+BT
+/F1 10 Tf
+1 0 0 1 210 340 Tm
+(Sidebar callout line one.) Tj
+1 0 0 1 210 325 Tm
+(Sidebar callout line two.) Tj
+ET
+endstream
+endobj
+{{xref}}
+{{trailer}}
+{{startxref}}
+%%EOF

@@ -2574,6 +2574,11 @@ void ConnectPreviousAndNextOnLine(ui::AXNodeData* previous_on_line_node,
                                      previous_on_line_node->id);
 }
 
+bool OverlapsHorizontally(const gfx::RectF& a, const gfx::RectF& b) {
+  return a.x() + kComparisonEpsilon < b.right() &&
+         b.x() + kComparisonEpsilon < a.right();
+}
+
 // Returns whether the candidate block at `candidate_index` was emitted before a
 // band block above it in the same column (overlapping it horizontally). Only
 // then must the band end above the candidate so sorting can move it. Otherwise
@@ -2587,12 +2592,60 @@ bool IsEmittedBeforeBlockAboveInColumn(
   const gfx::RectF& candidate_bounds =
       block_nodes[candidate_index]->relative_bounds.bounds;
   return std::ranges::any_of(band_indices_above, [&](size_t band_index) {
-    const gfx::RectF& band_bounds =
-        block_nodes[band_index]->relative_bounds.bounds;
     return band_index > candidate_index &&
-           band_bounds.x() + kComparisonEpsilon < candidate_bounds.right() &&
-           candidate_bounds.x() + kComparisonEpsilon < band_bounds.right();
+           OverlapsHorizontally(block_nodes[band_index]->relative_bounds.bounds,
+                                candidate_bounds);
   });
+}
+
+// Returns the position in `order` where the band starting at `band_start`
+// should end before `candidate_pos`. `band_start`, `candidate_pos`, and `gaps`
+// are positions in `order`, while elements of `order` are stream indices into
+// `block_nodes`.
+//
+// Usually this returns `candidate_pos`, but if an earlier vertical gap in
+// `gaps` separates a block emitted after the candidate from narrower blocks
+// above the candidate, cuts at that earlier gap so those blocks stay with the
+// candidate's section.
+//
+// For example, with stream indices 0 (LeftCol), 1 (Heading), 2 (WideBody), and
+// 3 (RightCol):
+//   [0: LeftCol]   [3: RightCol]   <- `above`
+//   --- gap ---
+//   [1: Heading]                   <- `between`
+//   --- candidate_pos ---
+//   [2: WideBody               ]   <- `candidate_index`
+size_t FindBandCutIndex(base::span<const ui::AXNodeData* const> block_nodes,
+                        base::span<const size_t> order,
+                        size_t band_start,
+                        size_t candidate_pos,
+                        base::span<const size_t> gaps) {
+  const size_t candidate_index = order[candidate_pos];
+  const gfx::RectF& candidate_bounds =
+      block_nodes[candidate_index]->relative_bounds.bounds;
+  for (size_t gap : gaps) {
+    base::span<const size_t> above =
+        order.subspan(band_start, gap - band_start);
+    base::span<const size_t> between = order.subspan(gap, candidate_pos - gap);
+    // `SortBlockNodesByVerticalBands()` only keeps gaps with
+    // `band_start < gap < candidate_pos`, so neither span is empty (required
+    // by `std::ranges::max()` and `std::ranges::min()` below).
+    CHECK(!above.empty());
+    CHECK(!between.empty());
+    // Cut at `gap` only when `between` sits in the candidate's column, was
+    // emitted before the candidate, and would otherwise be reordered ahead of a
+    // block above `gap`.
+    if (std::ranges::max(between) < candidate_index &&
+        std::ranges::max(above) > std::ranges::min(between) &&
+        std::ranges::all_of(between, [&](size_t block_index) {
+          return OverlapsHorizontally(
+              block_nodes[block_index]->relative_bounds.bounds,
+              candidate_bounds);
+        })) {
+      return gap;
+    }
+  }
+  return candidate_pos;
 }
 
 // Reorders `block_nodes` and the matching block entries in `page_child_ids`
@@ -2606,9 +2659,10 @@ bool IsEmittedBeforeBlockAboveInColumn(
 // To avoid disrupting columns, blocks are grouped into horizontal bands:
 //   1. Blocks whose vertical intervals [y, bottom] overlap share a band.
 //   2. A block below a vertical gap also joins the band unless it was emitted
-//      before a band block above it in the same column. Gaps between
-//      side-by-side columns can line up, and splitting there would interleave
-//      the columns by `y`.
+//      before a band block above it in the same column (see
+//      `IsEmittedBeforeBlockAboveInColumn()` and `FindBandCutIndex()`). Gaps
+//      between side-by-side columns can line up, and splitting there would
+//      interleave the columns by `y`.
 //   3. Bands are ordered top-to-bottom across the page.
 //   4. Blocks within the same band (such as side-by-side columns) keep their
 //      original stream order.
@@ -2638,25 +2692,40 @@ void SortBlockNodesByVerticalBands(std::vector<ui::AXNodeData*>& block_nodes,
 
   // Sweep the `y`-sorted blocks top-to-bottom to partition `order` into
   // vertical bands [band_start, i). `band_bottom` tracks the maximum `bottom()`
-  // of all blocks in the current band.
+  // of all blocks in the current band, and `gaps` records non-overlapping gap
+  // positions inside it.
   size_t band_start = 0;
   float band_bottom = block_nodes[order[0]]->relative_bounds.bounds.bottom();
+  std::vector<size_t> gaps;
+  gaps.reserve(num_blocks);
   for (size_t i = 1; i < num_blocks; ++i) {
     const gfx::RectF& bounds = block_nodes[order[i]]->relative_bounds.bounds;
     // Whether this block's top edge is above the band's bottom edge, so its
     // vertical interval overlaps the current band.
-    const bool overlaps_band = bounds.y() + kComparisonEpsilon < band_bottom;
-    if (overlaps_band ||
-        !IsEmittedBeforeBlockAboveInColumn(
+    if (bounds.y() + kComparisonEpsilon < band_bottom) {
+      band_bottom = std::max(band_bottom, bounds.bottom());
+      continue;
+    }
+
+    if (!IsEmittedBeforeBlockAboveInColumn(
             block_nodes, base::span(order).subspan(band_start, i - band_start),
             order[i])) {
-      // Merge this block into the band.
-      band_bottom = std::ranges::max(band_bottom, bounds.bottom());
-    } else {
-      // End the band [band_start, i) and restore its stream order.
-      std::sort(order.begin() + band_start, order.begin() + i);
-      band_start = i;
-      band_bottom = bounds.bottom();
+      gaps.push_back(i);
+      band_bottom = std::max(band_bottom, bounds.bottom());
+      continue;
+    }
+
+    // End the band [band_start, cut) and restore its stream order.
+    const size_t cut =
+        FindBandCutIndex(block_nodes, order, band_start, i, gaps);
+    std::sort(order.begin() + band_start, order.begin() + cut);
+    band_start = cut;
+    // Block `i` sits below a vertical gap after `[cut, i)`, so its bottom is
+    // the new band's bottom.
+    band_bottom = bounds.bottom();
+    std::erase_if(gaps, [&](size_t gap) { return gap <= band_start; });
+    if (band_start < i) {
+      gaps.push_back(i);
     }
   }
   // Restore original stream order for the final band.

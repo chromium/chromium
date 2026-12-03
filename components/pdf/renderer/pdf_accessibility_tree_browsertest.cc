@@ -10501,6 +10501,283 @@ TEST_F(PdfAccessibilityTreeTest,
   }
 }
 
+// A sidebar callout at the top of the right column emitted after continuous
+// body text that wraps from the left column to the bottom of the right column
+// keeps its stream order instead of interrupting the body text.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicSortBlockNodesKeepsSidebarCalloutAfterBridgedColumns) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
+  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
+
+  // `LeftBody` spans y = 110..200, bridging the vertical gap in the right
+  // column between `SidebarCallout` (y = 110..139) and `RightBodyContinuation`
+  // (y = 160..189).
+  SetUpHeuristicAccessibilityTreeDetailed(
+      /*font_sizes=*/std::vector<float>(9, 10.0f),
+      std::vector<chrome_pdf::AccessibilityTextStyleInfo>(9, normal_style),
+      MakeCharVector({"LeftBodyLine1", "LeftBodyLine2", "LeftBodyLine3",
+                      "LeftBodyLine4", "LeftBodyLine5", "RightBodyLine1",
+                      "RightBodyLine2", "SidebarCalloutLine1",
+                      "SidebarCalloutLine2"}),
+      {gfx::RectF(50.0f, 110.0f, 300.0f, 18.0f),
+       gfx::RectF(50.0f, 128.0f, 300.0f, 18.0f),
+       gfx::RectF(50.0f, 146.0f, 300.0f, 18.0f),
+       gfx::RectF(50.0f, 164.0f, 300.0f, 18.0f),
+       gfx::RectF(50.0f, 182.0f, 300.0f, 18.0f),
+       gfx::RectF(450.0f, 160.0f, 300.0f, 14.0f),
+       gfx::RectF(450.0f, 175.0f, 300.0f, 14.0f),
+       gfx::RectF(450.0f, 110.0f, 300.0f, 14.0f),
+       gfx::RectF(450.0f, 125.0f, 300.0f, 14.0f)});
+
+  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
+  ASSERT_GT(pdf_root->GetChildCount(), 1u);
+  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(3u, page->GetChildCount());
+
+  constexpr std::array<std::string_view, 3> kExpectedTexts = {
+      "LeftBodyLine1LeftBodyLine2LeftBodyLine3LeftBodyLine4LeftBodyLine5",
+      "RightBodyLine1RightBodyLine2", "SidebarCalloutLine1SidebarCalloutLine2"};
+  for (size_t i = 0; i < kExpectedTexts.size(); ++i) {
+    SCOPED_TRACE(::testing::Message() << "block index " << i);
+    CheckParagraph(page->GetChildAtIndex(i), kExpectedTexts[i]);
+  }
+}
+
+// A narrow section heading below two side-by-side columns stays with the wider
+// paragraph beneath it, even when the right column is emitted later and only
+// overlaps the wider paragraph horizontally.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicSortBlockNodesCutsAboveNarrowSectionHeading) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
+  chrome_pdf::AccessibilityTextStyleInfo heading_style = CreateBoldStyle();
+  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
+
+  // `SectionHeading` (x = 50..320) stops short of `RightCol` (x = 450..750),
+  // while `SectionIntro` (x = 50..550) spans into `RightCol`. Both top columns
+  // should precede `SectionHeading`.
+  SetUpHeuristicAccessibilityTreeDetailed(
+      /*font_sizes=*/{10.0f, 10.0f, 16.0f, 10.0f, 10.0f, 10.0f},
+      {normal_style, normal_style, heading_style, normal_style, normal_style,
+       normal_style},
+      MakeCharVector({"LeftColLine1", "LeftColLine2", "SectionHeading",
+                      "SectionIntro", "RightColLine1", "RightColLine2"}),
+      {gfx::RectF(50.0f, 110.0f, 300.0f, 14.0f),
+       gfx::RectF(50.0f, 125.0f, 300.0f, 14.0f),
+       gfx::RectF(50.0f, 220.0f, 270.0f, 18.0f),
+       gfx::RectF(50.0f, 255.0f, 500.0f, 14.0f),
+       gfx::RectF(450.0f, 110.0f, 300.0f, 14.0f),
+       gfx::RectF(450.0f, 125.0f, 300.0f, 14.0f)});
+
+  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
+  ASSERT_GT(pdf_root->GetChildCount(), 1u);
+  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(4u, page->GetChildCount());
+
+  CheckParagraph(page->GetChildAtIndex(0u), "LeftColLine1LeftColLine2");
+  CheckParagraph(page->GetChildAtIndex(1u), "RightColLine1RightColLine2");
+
+  const ui::AXNode* heading = page->GetChildAtIndex(2u);
+  ASSERT_NE(nullptr, heading);
+  EXPECT_EQ(ax::mojom::Role::kHeading, heading->GetRole());
+  ASSERT_EQ(1u, heading->GetChildCount());
+  EXPECT_EQ("SectionHeading", heading->GetChildAtIndex(0u)->GetStringAttribute(
+                                  ax::mojom::StringAttribute::kName));
+
+  CheckParagraph(page->GetChildAtIndex(3u), "SectionIntro");
+}
+
+// Same as above, but the right column is shorter than the left column.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicSortBlockNodesCutsAboveNarrowSectionHeadingUnevenColumns) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
+  chrome_pdf::AccessibilityTextStyleInfo heading_style = CreateBoldStyle();
+  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
+
+  // `LeftCol` spans y = 110..154, while `RightCol` spans y = 110..139.
+  SetUpHeuristicAccessibilityTreeDetailed(
+      /*font_sizes=*/{10.0f, 10.0f, 10.0f, 16.0f, 10.0f, 10.0f, 10.0f},
+      {normal_style, normal_style, normal_style, heading_style, normal_style,
+       normal_style, normal_style},
+      MakeCharVector({"LeftColLine1", "LeftColLine2", "LeftColLine3",
+                      "SectionHeading", "SectionIntro", "RightColLine1",
+                      "RightColLine2"}),
+      {gfx::RectF(50.0f, 110.0f, 300.0f, 14.0f),
+       gfx::RectF(50.0f, 125.0f, 300.0f, 14.0f),
+       gfx::RectF(50.0f, 140.0f, 300.0f, 14.0f),
+       gfx::RectF(50.0f, 220.0f, 270.0f, 18.0f),
+       gfx::RectF(50.0f, 255.0f, 500.0f, 14.0f),
+       gfx::RectF(450.0f, 110.0f, 300.0f, 14.0f),
+       gfx::RectF(450.0f, 125.0f, 300.0f, 14.0f)});
+
+  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
+  ASSERT_GT(pdf_root->GetChildCount(), 1u);
+  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(4u, page->GetChildCount());
+
+  CheckParagraph(page->GetChildAtIndex(0u),
+                 "LeftColLine1LeftColLine2LeftColLine3");
+  CheckParagraph(page->GetChildAtIndex(1u), "RightColLine1RightColLine2");
+
+  const ui::AXNode* heading = page->GetChildAtIndex(2u);
+  ASSERT_NE(nullptr, heading);
+  EXPECT_EQ(ax::mojom::Role::kHeading, heading->GetRole());
+  ASSERT_EQ(1u, heading->GetChildCount());
+  EXPECT_EQ("SectionHeading", heading->GetChildAtIndex(0u)->GetStringAttribute(
+                                  ax::mojom::StringAttribute::kName));
+
+  CheckParagraph(page->GetChildAtIndex(3u), "SectionIntro");
+}
+
+// Same as above, but with three columns, where only the last one is emitted
+// after the wide paragraph.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicSortBlockNodesCutsAboveNarrowSectionHeadingThreeColumns) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
+  chrome_pdf::AccessibilityTextStyleInfo heading_style = CreateBoldStyle();
+  page_info_.bounds = gfx::Rect(0, 0, 1200, 1000);
+
+  SetUpHeuristicAccessibilityTreeDetailed(
+      /*font_sizes=*/{10.0f, 10.0f, 10.0f, 10.0f, 16.0f, 10.0f, 10.0f, 10.0f},
+      {normal_style, normal_style, normal_style, normal_style, heading_style,
+       normal_style, normal_style, normal_style},
+      MakeCharVector({"LeftColLine1", "LeftColLine2", "MidColLine1",
+                      "MidColLine2", "SectionHeading", "SectionIntro",
+                      "RightColLine1", "RightColLine2"}),
+      {gfx::RectF(50.0f, 110.0f, 300.0f, 14.0f),
+       gfx::RectF(50.0f, 125.0f, 300.0f, 14.0f),
+       gfx::RectF(450.0f, 110.0f, 300.0f, 14.0f),
+       gfx::RectF(450.0f, 125.0f, 300.0f, 14.0f),
+       gfx::RectF(50.0f, 220.0f, 270.0f, 18.0f),
+       gfx::RectF(50.0f, 255.0f, 1100.0f, 14.0f),
+       gfx::RectF(850.0f, 110.0f, 300.0f, 14.0f),
+       gfx::RectF(850.0f, 125.0f, 300.0f, 14.0f)});
+
+  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
+  ASSERT_GT(pdf_root->GetChildCount(), 1u);
+  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(5u, page->GetChildCount());
+
+  CheckParagraph(page->GetChildAtIndex(0u), "LeftColLine1LeftColLine2");
+  CheckParagraph(page->GetChildAtIndex(1u), "MidColLine1MidColLine2");
+  CheckParagraph(page->GetChildAtIndex(2u), "RightColLine1RightColLine2");
+
+  const ui::AXNode* heading = page->GetChildAtIndex(3u);
+  ASSERT_NE(nullptr, heading);
+  EXPECT_EQ(ax::mojom::Role::kHeading, heading->GetRole());
+  ASSERT_EQ(1u, heading->GetChildCount());
+  EXPECT_EQ("SectionHeading", heading->GetChildAtIndex(0u)->GetStringAttribute(
+                                  ax::mojom::StringAttribute::kName));
+
+  CheckParagraph(page->GetChildAtIndex(4u), "SectionIntro");
+}
+
+// In two columns, a lower right paragraph emitted before the upper right one
+// cuts the band right above itself. The lower left paragraph stays in the band
+// above, since cutting above it would interleave the two columns.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicSortBlockNodesKeepsColumnsWhenCuttingBelowOtherColumn) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
+  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
+
+  // `LeftPara2` (y = 170..199) is in the gap between `RightPara1`
+  // (y = 110..139) and `RightPara2` (y = 230..259).
+  SetUpHeuristicAccessibilityTreeDetailed(
+      /*font_sizes=*/std::vector<float>(8, 10.0f),
+      std::vector<chrome_pdf::AccessibilityTextStyleInfo>(8, normal_style),
+      MakeCharVector({"LeftPara1Line1", "LeftPara1Line2", "LeftPara2Line1",
+                      "LeftPara2Line2", "RightPara2Line1", "RightPara2Line2",
+                      "RightPara1Line1", "RightPara1Line2"}),
+      {gfx::RectF(50.0f, 110.0f, 300.0f, 14.0f),
+       gfx::RectF(50.0f, 125.0f, 300.0f, 14.0f),
+       gfx::RectF(50.0f, 170.0f, 300.0f, 14.0f),
+       gfx::RectF(50.0f, 185.0f, 300.0f, 14.0f),
+       gfx::RectF(450.0f, 230.0f, 300.0f, 14.0f),
+       gfx::RectF(450.0f, 245.0f, 300.0f, 14.0f),
+       gfx::RectF(450.0f, 110.0f, 300.0f, 14.0f),
+       gfx::RectF(450.0f, 125.0f, 300.0f, 14.0f)});
+
+  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
+  ASSERT_GT(pdf_root->GetChildCount(), 1u);
+  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(4u, page->GetChildCount());
+
+  constexpr std::array<std::string_view, 4> kExpectedTexts = {
+      "LeftPara1Line1LeftPara1Line2", "LeftPara2Line1LeftPara2Line2",
+      "RightPara1Line1RightPara1Line2", "RightPara2Line1RightPara2Line2"};
+  for (size_t i = 0; i < kExpectedTexts.size(); ++i) {
+    SCOPED_TRACE(::testing::Message() << "block index " << i);
+    CheckParagraph(page->GetChildAtIndex(i), kExpectedTexts[i]);
+  }
+}
+
+// A right-aligned footer emitted first must stay after a short left-aligned
+// closing paragraph that does not overlap the footer horizontally.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicSortBlockNodesKeepsShortParagraphBeforeEarlyFooter) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
+  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
+
+  SetUpHeuristicAccessibilityTreeDetailed(
+      /*font_sizes=*/{9.0f, 10.0f, 10.0f, 10.0f},
+      {normal_style, normal_style, normal_style, normal_style},
+      MakeCharVector({"42", "BodyLine1", "BodyLine2", "ShortClosing"}),
+      {gfx::RectF(700.0f, 950.0f, 30.0f, 12.0f),
+       gfx::RectF(50.0f, 110.0f, 700.0f, 14.0f),
+       gfx::RectF(50.0f, 125.0f, 700.0f, 14.0f),
+       gfx::RectF(50.0f, 170.0f, 200.0f, 14.0f)});
+
+  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
+  ASSERT_GT(pdf_root->GetChildCount(), 1u);
+  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(3u, page->GetChildCount());
+
+  CheckParagraph(page->GetChildAtIndex(0u), "BodyLine1BodyLine2");
+  CheckParagraph(page->GetChildAtIndex(1u), "ShortClosing");
+
+  const ui::AXNode* footer = page->GetChildAtIndex(2u);
+  ASSERT_NE(nullptr, footer);
+  EXPECT_EQ(ax::mojom::Role::kSectionFooter, footer->GetRole());
+  ASSERT_EQ(1u, footer->GetChildCount());
+  EXPECT_EQ("42", footer->GetChildAtIndex(0u)->GetStringAttribute(
+                      ax::mojom::StringAttribute::kName));
+}
+
 // Band sorting assumes left-to-right columns, so pages with right-to-left text
 // keep stream order.
 TEST_F(PdfAccessibilityTreeTest,

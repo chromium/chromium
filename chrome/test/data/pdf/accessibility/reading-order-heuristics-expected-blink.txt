@@ -1,0 +1,39 @@
+pdfRoot name='PDF document containing 2 pages' restriction=readOnly
+++region name='Page 1' restriction=readOnly isPageBreakingObject=true
+++++paragraph restriction=readOnly
+++++++staticText name='Left column line one. Left column line two. ' restriction=readOnly
+++++++++inlineTextBox name='Left column line one. ' restriction=readOnly
+++++++++inlineTextBox name='Left column line two. ' restriction=readOnly
+++++paragraph restriction=readOnly
+++++++staticText name='Right column line one. Right column line two. ' restriction=readOnly
+++++++++inlineTextBox name='Right column line one. ' restriction=readOnly
+++++++++inlineTextBox name='Right column line two. ' restriction=readOnly
+++++heading name='Section Heading' restriction=readOnly
+++++++staticText name='Section Heading ' restriction=readOnly
+++++++++inlineTextBox name='Section Heading ' restriction=readOnly
+++++paragraph restriction=readOnly
+++++++staticText name='Section body paragraph that spans across both columns to the right margin. ' restriction=readOnly
+++++++++inlineTextBox name='Section body paragraph that spans across both columns to the right margin. ' restriction=readOnly
+++++paragraph restriction=readOnly
+++++++staticText name='Short closing line.' restriction=readOnly
+++++++++inlineTextBox name='Short closing line.' restriction=readOnly
+++++sectionFooter restriction=readOnly
+++++++staticText name='1 ' restriction=readOnly
+++++++++inlineTextBox name='1 ' restriction=readOnly
+++region name='Page 2' restriction=readOnly isPageBreakingObject=true
+++++paragraph restriction=readOnly
+++++++staticText name='Left body line one. Left body line two. Left body line three. Left body line four. Left body line five. Left body line six. ' restriction=readOnly
+++++++++inlineTextBox name='Left body line one. ' restriction=readOnly
+++++++++inlineTextBox name='Left body line two. ' restriction=readOnly
+++++++++inlineTextBox name='Left body line three. ' restriction=readOnly
+++++++++inlineTextBox name='Left body line four. ' restriction=readOnly
+++++++++inlineTextBox name='Left body line five. ' restriction=readOnly
+++++++++inlineTextBox name='Left body line six. ' restriction=readOnly
+++++paragraph restriction=readOnly
+++++++staticText name='Right continuation line one. Right continuation line two. ' restriction=readOnly
+++++++++inlineTextBox name='Right continuation line one. ' restriction=readOnly
+++++++++inlineTextBox name='Right continuation line two. ' restriction=readOnly
+++++paragraph restriction=readOnly
+++++++staticText name='Sidebar callout line one. Sidebar callout line two.' restriction=readOnly
+++++++++inlineTextBox name='Sidebar callout line one. ' restriction=readOnly
+++++++++inlineTextBox name='Sidebar callout line two.' restriction=readOnly
