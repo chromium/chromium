@@ -7,11 +7,15 @@
 #import <PassKit/PassKit.h>
 #import <UIKit/UIKit.h>
 
+#import <optional>
+
 #import "base/apple/foundation_util.h"
 #import "base/functional/bind.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
+#import "components/autofill/core/browser/suggestions/suggestion_type.h"
+#import "components/autofill/ios/browser/form_suggestion.h"
 #import "components/autofill/ios/form_util/form_activity_params.h"
 #import "components/collaboration/test_support/mock_collaboration_service.h"
 #import "components/data_sharing/public/group_data.h"
@@ -68,6 +72,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/activity_service_commands.h"
 #import "ios/chrome/browser/shared/public/commands/actor_overlay_commands.h"
+#import "ios/chrome/browser/shared/public/commands/actuation_form_suggestions_commands.h"
 #import "ios/chrome/browser/shared/public/commands/autofill_commands.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
@@ -1532,6 +1537,156 @@ TEST_F(BrowserModalHostTest,
   // Subsequent dismissal when no coordinator is active is a no-op.
   [credential_bottom_sheet_handler dismissCredentialBottomSheet];
   EXPECT_OCMOCK_VERIFY(class_mock);
+}
+
+namespace {
+
+// Creates a password `FormSuggestion` for `username`.
+FormSuggestion* CreatePasswordSuggestion(NSString* username) {
+  return [FormSuggestion
+      suggestionWithValue:username
+       displayDescription:@"example.com"
+                     icon:nil
+                     type:autofill::SuggestionType::kPasswordEntry
+                  payload:autofill::Suggestion::Payload()
+           requiresReauth:NO];
+}
+
+}  // namespace
+
+// Tests that `ActuationFormSuggestionsCommands` presents and dismisses
+// `CredentialSuggestionBottomSheetCoordinator` with the given suggestions,
+// active index, and completion block.
+TEST_F(BrowserModalHostTest,
+       PresentsAndDismissesActuatedCredentialSuggestions) {
+  id class_mock =
+      OCMStrictClassMock([CredentialSuggestionBottomSheetCoordinator class]);
+  [class_mock setExpectationOrderMatters:YES];
+  CredentialSuggestionBottomSheetCoordinator* mock_coordinator = class_mock;
+  absl::Cleanup cleanup = [&] {
+    OCMStub([mock_coordinator stop]);
+    [modal_host_ clearPresentedState];
+    [class_mock stopMocking];
+  };
+
+  NSArray<FormSuggestion*>* suggestions = @[
+    CreatePasswordSuggestion(@"user1@example.com"),
+    CreatePasswordSuggestion(@"user2@example.com"),
+  ];
+  __block bool completion_called = false;
+  ActuationSuggestionSelectionCompletion completion =
+      ^(std::optional<NSInteger> selected_index) {
+        completion_called = true;
+      };
+
+  OCMExpect([class_mock alloc]).andReturn(class_mock);
+  OCMExpect([mock_coordinator initWithBaseViewController:base_view_controller_
+                                                 browser:browser_.get()
+                                             suggestions:suggestions
+                                             activeIndex:1
+                                              completion:completion])
+      .andReturn(mock_coordinator);
+  OCMExpect([mock_coordinator start]);
+
+  id<ActuationFormSuggestionsCommands> handler = HandlerForProtocol(
+      browser_->GetCommandDispatcher(), ActuationFormSuggestionsCommands);
+  [handler presentCredentialBottomSheetWithSuggestions:suggestions
+                                           activeIndex:1
+                                            completion:completion];
+  EXPECT_FALSE(completion_called);
+  EXPECT_OCMOCK_VERIFY(class_mock);
+
+  OCMExpect([mock_coordinator stop]);
+  [handler dismissActuationFormSuggestions];
+  EXPECT_OCMOCK_VERIFY(class_mock);
+
+  // Subsequent dismissal when no coordinator is active is a no-op.
+  [handler dismissActuationFormSuggestions];
+  EXPECT_OCMOCK_VERIFY(class_mock);
+}
+
+// Tests that presenting actuated credential suggestions while a
+// `CredentialSuggestionBottomSheetCoordinator` is already active stops the
+// existing coordinator before starting the replacement.
+TEST_F(BrowserModalHostTest,
+       PresentingActuatedCredentialSuggestionsReplacesExistingCoordinator) {
+  id first_mock =
+      OCMStrictClassMock([CredentialSuggestionBottomSheetCoordinator class]);
+  [first_mock setExpectationOrderMatters:YES];
+  CredentialSuggestionBottomSheetCoordinator* first_coordinator = first_mock;
+  id second_mock = nil;
+  CredentialSuggestionBottomSheetCoordinator* second_coordinator = nil;
+  absl::Cleanup cleanup = [&] {
+    OCMStub([first_coordinator stop]);
+    if (second_coordinator) {
+      OCMStub([second_coordinator stop]);
+    }
+    [modal_host_ clearPresentedState];
+    [first_mock stopMocking];
+    [second_mock stopMocking];
+  };
+
+  NSArray<FormSuggestion*>* first_suggestions = @[
+    CreatePasswordSuggestion(@"user1@example.com"),
+    CreatePasswordSuggestion(@"user2@example.com"),
+  ];
+  __block bool first_completion_called = false;
+  ActuationSuggestionSelectionCompletion first_completion =
+      ^(std::optional<NSInteger> selected_index) {
+        first_completion_called = true;
+      };
+
+  OCMExpect([first_mock alloc]).andReturn(first_mock);
+  OCMExpect([first_coordinator initWithBaseViewController:base_view_controller_
+                                                  browser:browser_.get()
+                                              suggestions:first_suggestions
+                                              activeIndex:1
+                                               completion:first_completion])
+      .andReturn(first_coordinator);
+  OCMExpect([first_coordinator start]);
+
+  id<ActuationFormSuggestionsCommands> handler = HandlerForProtocol(
+      browser_->GetCommandDispatcher(), ActuationFormSuggestionsCommands);
+  [handler presentCredentialBottomSheetWithSuggestions:first_suggestions
+                                           activeIndex:1
+                                            completion:first_completion];
+  EXPECT_FALSE(first_completion_called);
+  EXPECT_OCMOCK_VERIFY(first_mock);
+
+  // Creating `second_mock` transfers `+alloc` mocking from `first_mock` to
+  // `second_mock` while `first_mock` continues verifying instance methods.
+  second_mock =
+      OCMStrictClassMock([CredentialSuggestionBottomSheetCoordinator class]);
+  [second_mock setExpectationOrderMatters:YES];
+  second_coordinator = second_mock;
+
+  NSArray<FormSuggestion*>* second_suggestions = @[
+    CreatePasswordSuggestion(@"other@example.com"),
+  ];
+  __block bool second_completion_called = false;
+  ActuationSuggestionSelectionCompletion second_completion =
+      ^(std::optional<NSInteger> selected_index) {
+        second_completion_called = true;
+      };
+  OCMExpect([first_coordinator stop]);
+  OCMExpect([second_mock alloc]).andReturn(second_mock);
+  OCMExpect([second_coordinator initWithBaseViewController:base_view_controller_
+                                                   browser:browser_.get()
+                                               suggestions:second_suggestions
+                                               activeIndex:0
+                                                completion:second_completion])
+      .andReturn(second_coordinator);
+  OCMExpect([second_coordinator start]);
+  [handler presentCredentialBottomSheetWithSuggestions:second_suggestions
+                                           activeIndex:0
+                                            completion:second_completion];
+  EXPECT_FALSE(second_completion_called);
+  EXPECT_OCMOCK_VERIFY(first_mock);
+  EXPECT_OCMOCK_VERIFY(second_mock);
+
+  OCMExpect([second_coordinator stop]);
+  [handler dismissActuationFormSuggestions];
+  EXPECT_OCMOCK_VERIFY(second_mock);
 }
 
 namespace {

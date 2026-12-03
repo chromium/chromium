@@ -80,23 +80,10 @@ using PasswordSuggestionBottomSheetExitReason::kUsePasswordSuggestion;
 
   // The index of the suggestion that should be initially selected.
   NSInteger _activeIndex;
-}
 
-- (instancetype)initWithBaseViewController:(UIViewController*)viewController
-                                   browser:(Browser*)browser
-                               suggestions:
-                                   (NSArray<FormSuggestion*>*)suggestions
-                               activeIndex:(NSInteger)activeIndex {
-  CHECK_GE(activeIndex, 0);
-  CHECK_GT(suggestions.count, static_cast<NSUInteger>(activeIndex),
-           base::NotFatalUntil::M166);
-  self = [super initWithBaseViewController:viewController browser:browser];
-  if (self) {
-    _dismissing = NO;
-    _suggestions = [suggestions copy];
-    _activeIndex = activeIndex;
-  }
-  return self;
+  // One-shot callback invoked when the preset credential sheet finishes before
+  // `-start` transfers ownership to `_mediator`.
+  CredentialSuggestionSelectionCompletion _completion;
 }
 
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
@@ -122,6 +109,38 @@ using PasswordSuggestionBottomSheetExitReason::kUsePasswordSuggestion;
     _requestInfo = std::move(requestInfo);
   }
   return self;
+}
+
+- (instancetype)
+    initWithBaseViewController:(UIViewController*)viewController
+                       browser:(Browser*)browser
+                   suggestions:(NSArray<FormSuggestion*>*)suggestions
+                   activeIndex:(NSInteger)activeIndex
+                    completion:
+                        (CredentialSuggestionSelectionCompletion)completion {
+  CHECK_GE(activeIndex, 0);
+  CHECK_GT(suggestions.count, static_cast<NSUInteger>(activeIndex),
+           base::NotFatalUntil::M166);
+  self = [super initWithBaseViewController:viewController browser:browser];
+  if (self) {
+    _dismissing = NO;
+    _suggestions = [suggestions copy];
+    _activeIndex = activeIndex;
+    _completion = [completion copy];
+  }
+  return self;
+}
+
+- (instancetype)initWithBaseViewController:(UIViewController*)viewController
+                                   browser:(Browser*)browser
+                               suggestions:
+                                   (NSArray<FormSuggestion*>*)suggestions
+                               activeIndex:(NSInteger)activeIndex {
+  return [self initWithBaseViewController:viewController
+                                  browser:browser
+                              suggestions:suggestions
+                              activeIndex:activeIndex
+                               completion:nil];
 }
 
 #pragma mark - ChromeCoordinator
@@ -191,8 +210,10 @@ using PasswordSuggestionBottomSheetExitReason::kUsePasswordSuggestion;
     _mediator = [[PresetCredentialSuggestionBottomSheetMediator alloc]
         initWithWebStateList:webStateList
                faviconLoader:faviconLoader
-                 suggestions:_suggestions];
+                 suggestions:_suggestions
+                  completion:_completion];
     _suggestions = nil;
+    _completion = nil;
   }
   _mediator.presenter = self;
 
@@ -262,6 +283,7 @@ using PasswordSuggestionBottomSheetExitReason::kUsePasswordSuggestion;
   _suggestions = nil;
   _activeIndex = 0;
   _secondaryButtonTapped = NO;
+  _completion = nil;
   [super stop];
 }
 

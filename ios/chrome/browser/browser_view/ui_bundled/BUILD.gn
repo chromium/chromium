@@ -428,6 +428,8 @@ source_set("unit_tests") {
     ":safe_area_provider",
     ":test_support",
     ":ui_bundled",
+    "//components/autofill/core/browser",
+    "//components/autofill/ios/browser",
     "//components/autofill/ios/form_util",
     "//components/bookmarks/browser",
     "//components/bookmarks/test",

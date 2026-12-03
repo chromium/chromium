@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/passwords/bottom_sheet/coordinator/preset_credential_suggestion_bottom_sheet_mediator.h"
 
+#import <optional>
+
 #import "components/autofill/core/browser/suggestions/suggestion_type.h"
 #import "components/autofill/ios/browser/form_suggestion.h"
 #import "components/strings/grit/components_strings.h"
@@ -55,15 +57,23 @@ class PresetCredentialSuggestionBottomSheetMediatorTest : public PlatformTest {
   WebStateList web_state_list_;
 };
 
-// Tests that setting the consumer configures it with suggestions and actions.
+// Tests that setting the consumer configures it with suggestions and actions,
+// and disconnecting without selecting invokes `completion` with `std::nullopt`.
 TEST_F(PresetCredentialSuggestionBottomSheetMediatorTest, SetsUpConsumer) {
   FormSuggestion* suggestion =
       CreateSuggestion(@"user@example.com", @"example.com");
+  __block bool completion_invoked = false;
+  __block std::optional<NSInteger> received_index = 0;
+
   PresetCredentialSuggestionBottomSheetMediator* mediator =
       [[PresetCredentialSuggestionBottomSheetMediator alloc]
           initWithWebStateList:&web_state_list_
                  faviconLoader:nullptr
-                   suggestions:@[ suggestion ]];
+                   suggestions:@[ suggestion ]
+                    completion:^(std::optional<NSInteger> index) {
+                      completion_invoked = true;
+                      received_index = index;
+                    }];
 
   id consumer =
       OCMStrictProtocolMock(@protocol(CredentialSuggestionBottomSheetConsumer));
@@ -76,30 +86,43 @@ TEST_F(PresetCredentialSuggestionBottomSheetMediatorTest, SetsUpConsumer) {
 
   mediator.consumer = consumer;
   EXPECT_OCMOCK_VERIFY(consumer);
+  EXPECT_FALSE(completion_invoked);
 
   [mediator disconnect];
+  EXPECT_TRUE(completion_invoked);
+  EXPECT_EQ(received_index, std::nullopt);
 }
 
-// Tests that selecting a suggestion calls the completion handler.
+// Tests that selecting a suggestion invokes `completion` once with the selected
+// index (without firing again on `-disconnect`) and runs the UI completion.
 TEST_F(PresetCredentialSuggestionBottomSheetMediatorTest,
        SelectsSuggestionAndCallsCompletion) {
   FormSuggestion* suggestion =
       CreateSuggestion(@"user@example.com", @"example.com");
-  __block BOOL completion_called = NO;
+  __block int completion_call_count = 0;
+  __block std::optional<NSInteger> selected_index;
+  __block bool ui_completion_called = false;
 
   PresetCredentialSuggestionBottomSheetMediator* mediator =
       [[PresetCredentialSuggestionBottomSheetMediator alloc]
           initWithWebStateList:&web_state_list_
                  faviconLoader:nullptr
-                   suggestions:@[ suggestion ]];
+                   suggestions:@[ suggestion ]
+                    completion:^(std::optional<NSInteger> index) {
+                      ++completion_call_count;
+                      selected_index = index;
+                    }];
 
   [mediator selectSuggestion:suggestion
                      atIndex:0
                   completion:^{
-                    completion_called = YES;
+                    ui_completion_called = true;
                   }];
 
-  EXPECT_TRUE(completion_called);
+  EXPECT_EQ(completion_call_count, 1);
+  EXPECT_EQ(selected_index, 0);
+  EXPECT_TRUE(ui_completion_called);
 
   [mediator disconnect];
+  EXPECT_EQ(completion_call_count, 1);
 }

@@ -18,16 +18,23 @@
 @implementation PresetCredentialSuggestionBottomSheetMediator {
   // Favicon loader.
   raw_ptr<FaviconLoader> _faviconLoader;
+
+  // One-shot callback invoked with the selected suggestion index or
+  // `std::nullopt` if disconnected without a selection.
+  CredentialSuggestionSelectionCompletion _completion;
 }
 
 - (instancetype)initWithWebStateList:(WebStateList*)webStateList
                        faviconLoader:(FaviconLoader*)faviconLoader
-                         suggestions:(NSArray<FormSuggestion*>*)suggestions {
+                         suggestions:(NSArray<FormSuggestion*>*)suggestions
+                          completion:(CredentialSuggestionSelectionCompletion)
+                                         completion {
   self = [super initWithWebStateList:webStateList
                         reauthModule:nil
                          requestInfo:std::nullopt];
   if (self) {
     _faviconLoader = faviconLoader;
+    _completion = [completion copy];
     self.suggestions = suggestions;
   }
   return self;
@@ -36,8 +43,13 @@
 #pragma mark - CredentialSuggestionBottomSheetMediatorBase
 
 - (void)disconnect {
-  _faviconLoader = nullptr;
   [super disconnect];
+  _faviconLoader = nullptr;
+  CredentialSuggestionSelectionCompletion completion = _completion;
+  _completion = nil;
+  if (completion) {
+    completion(std::nullopt);
+  }
 }
 
 - (void)setConsumer:(id<CredentialSuggestionBottomSheetConsumer>)consumer {
@@ -73,6 +85,13 @@
 - (void)selectSuggestion:(FormSuggestion*)suggestion
                  atIndex:(NSInteger)index
               completion:(ProceduralBlock)completion {
+  // Clear `_completion` before invoking it so that a re-entrant `-disconnect`
+  // triggered by the callback does not invoke it a second time.
+  CredentialSuggestionSelectionCompletion selectionCompletion = _completion;
+  _completion = nil;
+  if (selectionCompletion) {
+    selectionCompletion(index);
+  }
   if (completion) {
     completion();
   }

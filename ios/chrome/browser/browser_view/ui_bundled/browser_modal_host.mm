@@ -121,6 +121,7 @@
 #import "ios/chrome/browser/shared/public/commands/activity_service_commands.h"
 #import "ios/chrome/browser/shared/public/commands/activity_service_share_url_command.h"
 #import "ios/chrome/browser/shared/public/commands/actor_overlay_commands.h"
+#import "ios/chrome/browser/shared/public/commands/actuation_form_suggestions_commands.h"
 #import "ios/chrome/browser/shared/public/commands/add_contacts_commands.h"
 #import "ios/chrome/browser/shared/public/commands/autofill_commands.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
@@ -225,6 +226,7 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 
 @interface BrowserModalHost () <ActivityServiceCommands,
                                 ActorOverlayCommands,
+                                ActuationFormSuggestionsCommands,
                                 AddContactsCommands,
                                 AutofillAddCreditCardCoordinatorDelegate,
                                 AutofillCommands,
@@ -755,6 +757,7 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
   NSArray<Protocol*>* protocols = @[
     @protocol(ActivityServiceCommands),
     @protocol(ActorOverlayCommands),
+    @protocol(ActuationFormSuggestionsCommands),
     @protocol(AddContactsCommands),
     @protocol(AutofillCommands),
     @protocol(CobaltCommands),
@@ -922,6 +925,31 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 
 - (void)showActorInteractionLimitedSnackbar {
   [_actorOverlayCoordinator showInteractionLimitedSnackbar];
+}
+
+#pragma mark - ActuationFormSuggestionsCommands
+
+- (void)
+    presentCredentialBottomSheetWithSuggestions:
+        (NSArray<FormSuggestion*>*)suggestions
+                                    activeIndex:(NSInteger)activeIndex
+                                     completion:
+                                         (ActuationSuggestionSelectionCompletion)
+                                             completion {
+  CHECK(completion);
+  [self dismissCredentialBottomSheet];
+  _credentialSuggestionBottomSheetCoordinator =
+      [[CredentialSuggestionBottomSheetCoordinator alloc]
+          initWithBaseViewController:_baseViewController
+                             browser:_browser
+                         suggestions:suggestions
+                         activeIndex:activeIndex
+                          completion:completion];
+  [_credentialSuggestionBottomSheetCoordinator start];
+}
+
+- (void)dismissActuationFormSuggestions {
+  [self dismissCredentialBottomSheet];
 }
 
 #pragma mark - AddContactsCommands

@@ -10,6 +10,7 @@
 #import <optional>
 
 #import "ios/chrome/browser/passwords/bottom_sheet/coordinator/credential_suggestion_bottom_sheet_mediator_base.h"
+#import "ios/chrome/browser/passwords/bottom_sheet/coordinator/credential_suggestion_bottom_sheet_types.h"
 
 class FaviconLoader;
 class WebStateList;
@@ -23,10 +24,13 @@ class WebStateList;
 // Designated initializer for this mediator. `webStateList` is the list of web
 // states to observe. `faviconLoader` loads favicons for suggestions.
 // `suggestions` is the preset list of form suggestions to display.
+// `completion` should NOT be `nil`; it is invoked once with the selected index
+// or `std::nullopt` when disconnected without a selection.
 - (instancetype)initWithWebStateList:(WebStateList*)webStateList
                        faviconLoader:(FaviconLoader*)faviconLoader
                          suggestions:(NSArray<FormSuggestion*>*)suggestions
-    NS_DESIGNATED_INITIALIZER;
+                          completion:(CredentialSuggestionSelectionCompletion)
+                                         completion NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)
     initWithWebStateList:(WebStateList*)webStateList
