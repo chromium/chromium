@@ -138,7 +138,7 @@ public class TrackExitReasons {
             // If the file format is not for the expected version we cannot proceed.
             if (version != FILE_VERSION) return dataList;
 
-            JSONArray dataArray = jsonRoot.optJSONArray(KEY_DATA_ARRAY);
+            JSONArray dataArray = jsonRoot.getJSONArray(KEY_DATA_ARRAY);
             for (int i = 0; i < dataArray.length(); i++) {
                 JSONObject data = dataArray.getJSONObject(i);
                 int pid = data.getInt(KEY_PID);
@@ -221,7 +221,13 @@ public class TrackExitReasons {
             }
             jsonRoot.put(KEY_DATA_ARRAY, new JSONArray(jsonDataList));
 
-            writer.write(jsonRoot.toString().getBytes());
+            // JSONObject.toString() catches JSONException internally and returns null on failure.
+            String jsonString = jsonRoot.toString();
+            if (jsonString == null) {
+                throw new JSONException("Failed to serialize JSON.");
+            }
+
+            writer.write(jsonString.getBytes());
             writer.flush();
         } catch (JSONException | IOException e) {
             Log.e(TAG, "Failed to write file.");

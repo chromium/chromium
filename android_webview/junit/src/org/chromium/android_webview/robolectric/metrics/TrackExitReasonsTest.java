@@ -34,7 +34,9 @@ import org.chromium.components.crash.browser.ProcessExitReasonFromSystem;
 
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeoutException;
@@ -88,6 +90,24 @@ public class TrackExitReasonsTest {
         assertFalse("File should initially not exist", TrackExitReasons.getFile().exists());
         List<AppStateData> dataList = TrackExitReasons.readData();
         assertEquals("Data list should be empty because there is no file", 0, dataList.size());
+    }
+
+    @Test
+    @Feature({"AndroidWebView"})
+    public void testReadDataWhenDataArrayIsMissingOrInvalid() throws IOException {
+        String[] malformedJsonInputs = {
+            "{\"version\":2}",
+            "{\"version\":2,\"dataArray\":null}",
+            "{\"version\":2,\"dataArray\":\"not_an_array\"}",
+        };
+        for (String json : malformedJsonInputs) {
+            try (FileOutputStream fos = new FileOutputStream(TrackExitReasons.getFile())) {
+                fos.write(json.getBytes(StandardCharsets.UTF_8));
+            }
+            List<AppStateData> dataList = TrackExitReasons.readData();
+            assertEquals(
+                    "Data list should be empty for malformed JSON: " + json, 0, dataList.size());
+        }
     }
 
     @Test
