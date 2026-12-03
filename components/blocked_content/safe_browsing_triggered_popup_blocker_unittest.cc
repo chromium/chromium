@@ -14,8 +14,6 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
-#include "components/back_forward_cache/back_forward_cache_disable.h"
-#include "components/back_forward_cache/disabled_reason_id.h"
 #include "components/blocked_content/popup_blocker.h"
 #include "components/blocked_content/popup_blocker_tab_helper.h"
 #include "components/blocked_content/popup_navigation_delegate.h"
@@ -35,7 +33,6 @@
 #include "components/tabs/public/tab_interface.h"
 #include "components/user_prefs/user_prefs.h"
 #include "components/variations/scoped_variations_ids_provider.h"
-#include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_handle.h"
@@ -43,7 +40,6 @@
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/mock_navigation_handle.h"
 #include "content/public/test/mock_navigation_throttle_registry.h"
 #include "content/public/test/navigation_simulator.h"
@@ -90,7 +86,6 @@ class SafeBrowsingTriggeredPopupBlockerTestBase
         &pref_service_, false /* is_off_the_record */,
         false /* store_last_modified */, false /* restore_session*/,
         false /* should_record_metrics */);
-    SetUpPrefs();
 
     subresource_filter::SubresourceFilterObserverManager::CreateForWebContents(
         web_contents());
@@ -159,8 +154,6 @@ class SafeBrowsingTriggeredPopupBlockerTestBase
   HostContentSettingsMap* settings_map() { return settings_map_.get(); }
 
  protected:
-  virtual void SetUpPrefs() {}
-
   void CreateThrottle(content::NavigationThrottleRegistry& registry) {
     // Activation is only computed when navigating a subresource filter root
     // (see content_subresource_filter_throttle_manager.h for the definition of
@@ -192,26 +185,6 @@ class SafeBrowsingTriggeredPopupBlockerTest
  public:
   SafeBrowsingTriggeredPopupBlockerTest() {
     scoped_feature_list_.InitAndEnableFeature(kAbusiveExperienceEnforce);
-  }
-
- protected:
-  void TriggerUntrustedPopup(const GURL& popup_url) {
-    content::OpenURLParams params =
-        content::OpenURLParams::CreateRendererInitiated(
-            popup_url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-            ui::PAGE_TRANSITION_LINK, content::Referrer(),
-            main_rfh()->GetCurrentInitiatorNavigationState());
-    params.user_gesture = true;
-    params.triggering_event_info =
-        blink::mojom::TriggeringEventInfo::kFromUntrustedEvent;
-    params.source_render_frame_id = main_rfh()->GetRoutingID();
-    params.source_render_process_id =
-        main_rfh()->GetProcess()->GetID().GetUnsafeValue();
-
-    MaybeBlockPopup(web_contents(), nullptr,
-                    std::make_unique<TestPopupNavigationDelegate>(
-                        popup_url, /*result_holder=*/nullptr),
-                    &params, blink::mojom::WindowFeatures(), settings_map());
   }
 };
 
@@ -602,47 +575,62 @@ TEST_F(SafeBrowsingTriggeredPopupBlockerTest, NonPrimaryFrameTree) {
 }
 
 TEST_F(SafeBrowsingTriggeredPopupBlockerTest,
-       DisablingPolicyAllowsPopupOnCommittedPage) {
-  pref_service_.SetManagedPref(prefs::kAbusiveExperienceInterventionEnforce,
-                               base::Value(true));
-
-  const GURL url("https://example.test/");
-  const GURL popup_url("https://example.popup/");
-  MarkUrlAsAbusiveEnforce(url);
-  NavigateAndCommit(url);
-
-  {
-    base::HistogramTester histogram_tester;
-    TriggerUntrustedPopup(popup_url);
-
-    EXPECT_EQ(1u, PopupBlockerTabHelper::FromWebContents(web_contents())
-                      ->GetBlockedPopupsCount());
-    EXPECT_THAT(GetMainFrameConsoleMessages(),
-                testing::ElementsAre(kAbusiveEnforceMessage));
-    histogram_tester.ExpectBucketCount(
-        "ContentSettings.Popups.StrongBlockerActions",
-        std::to_underlying(SafeBrowsingTriggeredPopupBlocker::Action::kBlocked),
-        1);
-  }
-
-  // Disable the policy without navigating and verify the already-committed
-  // page stops blocking popups.
+       DisabledByManagedPrefDoesNotBlockPopup) {
   pref_service_.SetManagedPref(prefs::kAbusiveExperienceInterventionEnforce,
                                base::Value(false));
 
+  const GURL url("https://example.test/");
+  MarkUrlAsAbusiveEnforce(url);
+  NavigateAndCommit(url);
+
   base::HistogramTester histogram_tester;
-  TriggerUntrustedPopup(popup_url);
+
+  GURL popup_url("https://example.popup/");
+  content::OpenURLParams params =
+      content::OpenURLParams::CreateRendererInitiated(
+          popup_url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+          ui::PAGE_TRANSITION_LINK, content::Referrer(),
+          main_rfh()->GetCurrentInitiatorNavigationState());
+  params.user_gesture = true;
+  params.triggering_event_info =
+      blink::mojom::TriggeringEventInfo::kFromUntrustedEvent;
+
+  MaybeBlockPopup(web_contents(), nullptr,
+                  std::make_unique<TestPopupNavigationDelegate>(
+                      popup_url, nullptr /* result_holder */),
+                  &params, blink::mojom::WindowFeatures(), settings_map());
+
+  EXPECT_EQ(0u, PopupBlockerTabHelper::FromWebContents(web_contents())
+                    ->GetBlockedPopupsCount());
+  EXPECT_TRUE(GetMainFrameConsoleMessages().empty());
+  histogram_tester.ExpectBucketCount(
+      "ContentSettings.Popups.StrongBlockerActions",
+      static_cast<int>(SafeBrowsingTriggeredPopupBlocker::Action::kConsidered),
+      1);
+  histogram_tester.ExpectBucketCount(
+      "ContentSettings.Popups.StrongBlockerActions",
+      static_cast<int>(SafeBrowsingTriggeredPopupBlocker::Action::kBlocked), 0);
+
+  // Re-enable and verify it blocks.
+  pref_service_.SetManagedPref(prefs::kAbusiveExperienceInterventionEnforce,
+                               base::Value(true));
+
+  MaybeBlockPopup(web_contents(), nullptr,
+                  std::make_unique<TestPopupNavigationDelegate>(
+                      popup_url, nullptr /* result_holder */),
+                  &params, blink::mojom::WindowFeatures(), settings_map());
 
   EXPECT_EQ(1u, PopupBlockerTabHelper::FromWebContents(web_contents())
                     ->GetBlockedPopupsCount());
-  EXPECT_THAT(GetMainFrameConsoleMessages(),
-              testing::ElementsAre(kAbusiveEnforceMessage));
-  histogram_tester.ExpectTotalCount(
-      "ContentSettings.Popups.StrongBlockerActions", 0);
+  ASSERT_EQ(1u, GetMainFrameConsoleMessages().size());
+  EXPECT_EQ(GetMainFrameConsoleMessages().front(), kAbusiveEnforceMessage);
+  histogram_tester.ExpectBucketCount(
+      "ContentSettings.Popups.StrongBlockerActions",
+      static_cast<int>(SafeBrowsingTriggeredPopupBlocker::Action::kBlocked), 1);
 }
 
 TEST_F(SafeBrowsingTriggeredPopupBlockerTest,
-       DisabledByManagedPrefStillCreatesBlocker) {
+       DisabledByManagedPrefSkipsCreation) {
   pref_service_.SetManagedPref(prefs::kAbusiveExperienceInterventionEnforce,
                                base::Value(false));
 
@@ -651,122 +639,16 @@ TEST_F(SafeBrowsingTriggeredPopupBlockerTest,
       new_contents.get());
   SafeBrowsingTriggeredPopupBlocker::MaybeCreate(new_contents.get());
 
-  SafeBrowsingTriggeredPopupBlocker* blocker_before =
-      SafeBrowsingTriggeredPopupBlocker::FromWebContents(new_contents.get());
-  EXPECT_NE(nullptr, blocker_before);
+  EXPECT_EQ(nullptr, SafeBrowsingTriggeredPopupBlocker::FromWebContents(
+                         new_contents.get()));
 
-  // Re-enable and verify `MaybeCreate()` keeps the existing blocker instance.
+  // Re-enable and verify the same `WebContents` gets a blocker.
   pref_service_.SetManagedPref(prefs::kAbusiveExperienceInterventionEnforce,
                                base::Value(true));
   SafeBrowsingTriggeredPopupBlocker::MaybeCreate(new_contents.get());
 
-  SafeBrowsingTriggeredPopupBlocker* blocker_after =
-      SafeBrowsingTriggeredPopupBlocker::FromWebContents(new_contents.get());
-  EXPECT_EQ(blocker_before, blocker_after);
-}
-
-class SafeBrowsingTriggeredPopupBlockerDisabledAtCreationTest
-    : public SafeBrowsingTriggeredPopupBlockerTest {
- protected:
-  void SetUpPrefs() override {
-    pref_service_.SetManagedPref(prefs::kAbusiveExperienceInterventionEnforce,
-                                 base::Value(false));
-  }
-};
-
-TEST_F(SafeBrowsingTriggeredPopupBlockerDisabledAtCreationTest,
-       EnablingPolicyBlocksPopupOnCommittedPage) {
-  base::HistogramTester histogram_tester;
-  const GURL url("https://example.test/");
-  const GURL popup_url("https://example.popup/");
-  MarkUrlAsAbusiveEnforce(url);
-  NavigateAndCommit(url);
-
-  TriggerUntrustedPopup(popup_url);
-
-  EXPECT_EQ(0u, PopupBlockerTabHelper::FromWebContents(web_contents())
-                    ->GetBlockedPopupsCount());
-  EXPECT_TRUE(GetMainFrameConsoleMessages().empty());
-  histogram_tester.ExpectTotalCount(
-      "ContentSettings.Popups.StrongBlockerActions", 0);
-
-  pref_service_.SetManagedPref(prefs::kAbusiveExperienceInterventionEnforce,
-                               base::Value(true));
-
-  TriggerUntrustedPopup(popup_url);
-
-  EXPECT_EQ(1u, PopupBlockerTabHelper::FromWebContents(web_contents())
-                    ->GetBlockedPopupsCount());
-  EXPECT_THAT(GetMainFrameConsoleMessages(),
-              testing::ElementsAre(kAbusiveEnforceMessage));
-  histogram_tester.ExpectBucketCount(
-      "ContentSettings.Popups.StrongBlockerActions",
-      std::to_underlying(SafeBrowsingTriggeredPopupBlocker::Action::kBlocked),
-      1);
-}
-
-TEST_F(SafeBrowsingTriggeredPopupBlockerDisabledAtCreationTest,
-       EnablingPolicyBlocksPopupAfterNavigation) {
-  pref_service_.SetManagedPref(prefs::kAbusiveExperienceInterventionEnforce,
-                               base::Value(true));
-
-  const GURL url("https://example.test/");
-  const GURL popup_url("https://example.popup/");
-  MarkUrlAsAbusiveEnforce(url);
-  NavigateAndCommit(url);
-
-  TriggerUntrustedPopup(popup_url);
-
-  EXPECT_EQ(1u, PopupBlockerTabHelper::FromWebContents(web_contents())
-                    ->GetBlockedPopupsCount());
-}
-
-TEST_F(SafeBrowsingTriggeredPopupBlockerDisabledAtCreationTest,
-       DisabledPolicyWarnSiteLogsNothing) {
-  base::HistogramTester histogram_tester;
-  const GURL url("https://example.test/");
-  MarkUrlAsAbusiveWarning(url);
-  NavigateAndCommit(url);
-
-  EXPECT_THAT(GetMainFrameConsoleMessages(),
-              testing::Not(testing::Contains(kAbusiveWarnMessage)));
-  histogram_tester.ExpectTotalCount(
-      "ContentSettings.Popups.StrongBlockerActions", 0);
-}
-
-TEST_F(SafeBrowsingTriggeredPopupBlockerDisabledAtCreationTest,
-       DisabledPolicyEnforceSiteKeepsBackForwardCache) {
-  content::BackForwardCacheDisabledTester back_forward_cache_tester;
-  const content::BackForwardCache::DisabledReason reason =
-      back_forward_cache::DisabledReason(
-          back_forward_cache::DisabledReasonId::
-              kSafeBrowsingTriggeredPopupBlocker);
-  const GURL enforce_url("https://example.enforce/");
-  const GURL other_url("https://example.other/");
-  MarkUrlAsAbusiveEnforce(enforce_url);
-
-  NavigateAndCommit(enforce_url);
-  const int disabled_policy_process_id =
-      main_rfh()->GetProcess()->GetID().GetUnsafeValue();
-  const int disabled_policy_frame_id = main_rfh()->GetRoutingID();
-  NavigateAndCommit(other_url);
-
-  EXPECT_FALSE(back_forward_cache_tester.IsDisabledForFrameWithReason(
-      disabled_policy_process_id, disabled_policy_frame_id, reason));
-
-  // Verify that enabling the policy disables BFCache on subsequent ENFORCE
-  // commits.
-  pref_service_.SetManagedPref(prefs::kAbusiveExperienceInterventionEnforce,
-                               base::Value(true));
-
-  NavigateAndCommit(enforce_url);
-  const int enabled_policy_process_id =
-      main_rfh()->GetProcess()->GetID().GetUnsafeValue();
-  const int enabled_policy_frame_id = main_rfh()->GetRoutingID();
-  NavigateAndCommit(other_url);
-
-  EXPECT_TRUE(back_forward_cache_tester.IsDisabledForFrameWithReason(
-      enabled_policy_process_id, enabled_policy_frame_id, reason));
+  EXPECT_NE(nullptr, SafeBrowsingTriggeredPopupBlocker::FromWebContents(
+                         new_contents.get()));
 }
 
 }  // namespace blocked_content

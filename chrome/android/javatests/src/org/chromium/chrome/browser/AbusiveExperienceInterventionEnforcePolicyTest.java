@@ -19,11 +19,13 @@ import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.transit.Condition;
 import org.chromium.base.test.transit.SimpleConditions;
+import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.test.util.Batch;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.app.tab_activity_glue.PopupCreatorImpl;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
@@ -34,6 +36,8 @@ import org.chromium.components.policy.test.annotations.Policies;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.safe_browsing.SafeBrowsingApiBridge;
 import org.chromium.components.user_prefs.UserPrefs;
+
+import java.util.List;
 
 /** Tests the AbusiveExperienceInterventionEnforce enterprise policy on Android. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -129,6 +133,20 @@ public class AbusiveExperienceInterventionEnforcePolicyTest {
 
     private PopupOnClickPageStation startOnAbusivePopupPage(
             boolean expectedManaged, boolean expectedEnabled) {
+        // Wait for any already-loaded profile's prefs to settle before starting the activity so
+        // `SafeBrowsingTriggeredPopupBlocker::MaybeCreate()` observes the updated policy on warm
+        // batched runs after `Policies.RegistrationHook` triggers an async refresh.
+        List<Profile> loadedProfiles =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                ProfileManager.isInitialized()
+                                        ? ProfileManager.getLoadedProfiles()
+                                        : List.of());
+        for (Profile profile : loadedProfiles) {
+            Triggers.noopTo()
+                    .waitFor(policyPrefAppliedCondition(profile, expectedManaged, expectedEnabled));
+        }
+
         // MockSafeBrowsingApiHandler responses must be added before the activity starts.
         String url = mActivityTestRule.getTestServer().getURL(PopupOnClickPageStation.PATH);
         ThreadUtils.runOnUiThreadBlocking(

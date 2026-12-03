@@ -73,11 +73,8 @@ class SafeBrowsingTriggeredPopupBlocker
 
   static void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 
-  // Creates a `SafeBrowsingTriggeredPopupBlocker` and attaches it (via
-  // UserData) to `web_contents` whenever `kAbusiveExperienceEnforce` is
-  // enabled. `prefs::kAbusiveExperienceInterventionEnforce` is checked
-  // dynamically at navigation and popup time so policy refreshes apply to
-  // existing tabs.
+  // Creates a SafeBrowsingTriggeredPopupBlocker and attaches it (via UserData)
+  // to |web_contents|.
   static void MaybeCreate(content::WebContents* web_contents);
 
   SafeBrowsingTriggeredPopupBlocker(const SafeBrowsingTriggeredPopupBlocker&) =
@@ -128,12 +125,8 @@ class SafeBrowsingTriggeredPopupBlocker
 
     void inc_num_popups_blocked() { ++num_popups_blocked_; }
 
-    void set_has_abusive_enforce_verdict(bool has_abusive_enforce_verdict) {
-      has_abusive_enforce_verdict_ = has_abusive_enforce_verdict;
-    }
-    bool has_abusive_enforce_verdict() const {
-      return has_abusive_enforce_verdict_;
-    }
+    void set_is_triggered(bool is_triggered) { is_triggered_ = is_triggered; }
+    bool is_triggered() const { return is_triggered_; }
 
     PAGE_USER_DATA_KEY_DECL();
 
@@ -141,10 +134,9 @@ class SafeBrowsingTriggeredPopupBlocker
     // How many popups are blocked in this page.
     int num_popups_blocked_ = 0;
 
-    // Whether Safe Browsing matched this page on the abusive list at ENFORCE
-    // level when it committed. Recorded regardless of the policy pref; the
-    // stronger popup blocker only applies while `IsEnabled()` is true.
-    bool has_abusive_enforce_verdict_ = false;
+    // Whether the current committed page load should trigger the stronger popup
+    // blocker.
+    bool is_triggered_ = false;
   };
 
   class NavigationHandleData
