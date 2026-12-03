@@ -1416,17 +1416,14 @@ void MediaCodecVideoDecoder::ForwardVideoFrame(
     }
   }
 
-  // Detect if the hardware decoder physically pre-rotated the video frame.
-  // If the frame's visible dimensions are perfectly swapped compared to the
-  // config's visible rect, and the rotation is 90 or 270, the decoder has
-  // already applied the rotation. We clear the transformation metadata to
-  // prevent double-rotation in the compositor (e.g., squashing portrait
-  // videos).
-  if (decoder_config_.video_transformation().IsOrthogonal()) {
-    if (frame->visible_rect().size() ==
-        gfx::TransposeSize(decoder_config_.visible_rect().size())) {
-      frame->metadata().transformation = kNoTransformation;
-    }
+  // If the decoder already rotated the frame, its visible size is the
+  // transpose of the config's, so drop the rotation to avoid rotating twice.
+  // Square frames look the same either way, so keep their rotation.
+  const gfx::Size config_size = decoder_config_.visible_rect().size();
+  if (decoder_config_.video_transformation().IsOrthogonal() &&
+      config_size.width() != config_size.height() &&
+      frame->visible_rect().size() == gfx::TransposeSize(config_size)) {
+    frame->metadata().transformation = kNoTransformation;
   }
 
   if (reset_generation == reset_generation_) {

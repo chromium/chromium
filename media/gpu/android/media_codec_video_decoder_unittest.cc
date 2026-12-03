@@ -1225,6 +1225,31 @@ TEST_P(MediaCodecVideoDecoderTest, KeepRotationMetadataOnNonPreRotatedFrame) {
   EXPECT_NE(most_recent_frame_->metadata().transformation, kNoTransformation);
 }
 
+TEST_P(MediaCodecVideoDecoderTest, KeepRotationMetadataOnSquareFrame) {
+  // A square frame looks the same whether or not the decoder rotated it, so
+  // MCVD should keep the config's rotation.
+  VideoDecoderConfig config = TestVideoConfig::Normal(codec_);
+  constexpr gfx::Size kSquareSize(240, 240);
+  config.Initialize(config.codec(), config.profile(), config.alpha_mode(),
+                    config.color_space_info(),
+                    VideoTransformation(VIDEO_ROTATION_270), kSquareSize,
+                    gfx::Rect(kSquareSize), kSquareSize, config.extra_data(),
+                    config.encryption_scheme());
+
+  auto* codec = InitializeFully_OneDecodePending(config);
+  ASSERT_TRUE(codec);
+
+  video_frame_factory_->video_frame_size_override_ = kSquareSize;
+
+  codec->AcceptOneInput();
+  codec->ProduceOneOutput();
+  EXPECT_CALL(*video_frame_factory_, MockCreateVideoFrame(_, _, _, _, _, _, _));
+  PumpCodec();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return !!most_recent_frame_; }));
+
+  EXPECT_FALSE(most_recent_frame_->metadata().transformation.has_value());
+}
+
 TEST_P(MediaCodecVideoDecoderTest, CanReadWithoutStalling) {
   InitializeFully_OneDecodePending(TestVideoConfig::Large(codec_));
   ASSERT_TRUE(mcvd_);
