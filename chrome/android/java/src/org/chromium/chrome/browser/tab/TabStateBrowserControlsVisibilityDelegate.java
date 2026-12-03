@@ -278,9 +278,11 @@ public class TabStateBrowserControlsVisibilityDelegate extends BrowserControlsVi
      */
     private boolean shouldKeepControlsHiddenOnStart(
             NavigationHandle navigation, int fallbackShowAfterMs) {
-        return fallbackShowAfterMs > 0
-                && canKeepOmniboxHiddenInTab()
-                && isToolbarScrolledOffScreen()
+        if (fallbackShowAfterMs <= 0) return false;
+        BrowserControlsStateProvider provider = getBrowserControlsStateProvider();
+        return provider != null
+                && canKeepOmniboxHiddenInTab(mTab, provider)
+                && BrowserControlsUtils.isTopToolbarScrolledOffScreen(provider)
                 && canHideBrowserControls()
                 && isSameOriginHttpOrHttpsNavigation(navigation)
                 && isEligibleNavigationType(navigation);
@@ -313,6 +315,31 @@ public class TabStateBrowserControlsVisibilityDelegate extends BrowserControlsVi
         return isInitiatedBySameOrigin(navigation);
     }
 
+    /**
+     * Returns whether the Omnibox can stay hidden across navigations in {@code tab}.
+     *
+     * <p>Shared with {@link org.chromium.chrome.browser.SwipeRefreshHandler} so two-step
+     * pull-to-refresh suppression stays in sync with the cohort of tabs where the Omnibox can stay
+     * hidden across same-origin navigations.
+     *
+     * @param tab The tab to evaluate.
+     * @param provider The active {@link BrowserControlsStateProvider} for {@code tab}.
+     */
+    public static boolean canKeepOmniboxHiddenInTab(
+            Tab tab, BrowserControlsStateProvider provider) {
+        // A hidden tab reads the controls offset of the foreground tab, and a detached tab retains
+        // its previous WindowAndroid without setting isHidden(). Keep the load lock for both.
+        if (!tab.isTabInBrowser() || tab.isHidden() || tab.isDetachedFromActivity()) {
+            return false;
+        }
+        if (DeviceInfo.isAutomotive() || DeviceInfo.isTV() || DeviceInfo.isXr()) {
+            return false;
+        }
+        // Only the top toolbar stays hidden across same-origin navigations; a bottom toolbar keeps
+        // the load lock.
+        return provider.getControlsPosition() == ControlsPosition.TOP;
+    }
+
     /** Returns whether the initiator origin of a navigation is the origin of its URL. */
     private static boolean isInitiatedBySameOrigin(NavigationHandle navigation) {
         Origin initiator = navigation.getInitiatorOrigin();
@@ -329,32 +356,6 @@ public class TabStateBrowserControlsVisibilityDelegate extends BrowserControlsVi
         return UrlUtilities.isHttpOrHttps(targetUrl)
                 && UrlUtilities.isHttpOrHttps(currentUrl)
                 && targetUrl.getOrigin().equals(currentUrl.getOrigin());
-    }
-
-    /** Returns whether the Omnibox can stay hidden across navigations in this tab. */
-    private boolean canKeepOmniboxHiddenInTab() {
-        // A hidden tab reads the controls offset of the foreground tab, and a detached tab retains
-        // its previous WindowAndroid without setting isHidden(). Keep the load lock for both.
-        if (!mTab.isTabInBrowser() || mTab.isHidden() || mTab.isDetachedFromActivity()) {
-            return false;
-        }
-        if (DeviceInfo.isAutomotive() || DeviceInfo.isTV() || DeviceInfo.isXr()) {
-            return false;
-        }
-        BrowserControlsStateProvider provider = getBrowserControlsStateProvider();
-        // Keeping the Omnibox hidden across navigations covers only the top toolbar. With a bottom
-        // toolbar, navigations keep the load lock.
-        return provider != null && provider.getControlsPosition() == ControlsPosition.TOP;
-    }
-
-    /**
-     * Returns whether the toolbar and the layers that scroll with it are scrolled off screen. A
-     * non-scrollable strip above them (for example the edge-to-edge top scalp) can still be
-     * visible.
-     */
-    private boolean isToolbarScrolledOffScreen() {
-        BrowserControlsStateProvider provider = getBrowserControlsStateProvider();
-        return provider != null && BrowserControlsUtils.isTopToolbarScrolledOffScreen(provider);
     }
 
     private @Nullable BrowserControlsStateProvider getBrowserControlsStateProvider() {
@@ -409,10 +410,11 @@ public class TabStateBrowserControlsVisibilityDelegate extends BrowserControlsVi
     private boolean canKeepControlsHiddenOnCommit(NavigationHandle navigation) {
         // Re-check tab and window eligibility in case the tab moved windows or changed controls
         // position while the navigation was in flight.
-        if (!canKeepOmniboxHiddenInTab()) return false;
+        BrowserControlsStateProvider provider = getBrowserControlsStateProvider();
+        if (provider == null || !canKeepOmniboxHiddenInTab(mTab, provider)) return false;
         // If the user scrolled to partially reveal the controls mid-load, finish showing and lock
         // them rather than leaving them partially visible on the new document.
-        if (!isToolbarScrolledOffScreen()) return false;
+        if (!BrowserControlsUtils.isTopToolbarScrolledOffScreen(provider)) return false;
         // Error pages must always display the Omnibox even when NavigationHandle#isSameOrigin() is
         // true.
         if (navigation.isErrorPage()) return false;

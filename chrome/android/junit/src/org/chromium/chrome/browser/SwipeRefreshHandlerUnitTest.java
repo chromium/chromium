@@ -33,7 +33,6 @@ import org.chromium.base.DeviceInfo;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.build.annotations.Nullable;
@@ -298,7 +297,6 @@ public class SwipeRefreshHandlerUnitTest {
     }
 
     @Test
-    @DisabledTest(message = "crbug.com/579544393")
     @EnableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
     public void testPullToRefresh_SuppressedWhenControlsNotFullyVisible() {
         SwipeRefreshHandler handler =
@@ -333,6 +331,11 @@ public class SwipeRefreshHandlerUnitTest {
         performPullAndRelease(handler);
         assertTrue(mSwipeRefreshLayout.isRefreshing());
 
+        // While already refreshing, start() returns NOT_HANDLED rather than SUPPRESSED.
+        assertEquals(
+                OverscrollStartResult.NOT_HANDLED,
+                handler.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT));
+
         // Reset and verify a subsequent suppressed gesture does not re-trigger refreshing.
         handler.reset();
         assertFalse(mSwipeRefreshLayout.isRefreshing());
@@ -345,7 +348,6 @@ public class SwipeRefreshHandlerUnitTest {
     }
 
     @Test
-    @DisabledTest(message = "crbug.com/579544393")
     @EnableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
     public void testPullToRefresh_TopControlsAtPositiveMinHeight() {
         SwipeRefreshHandler handler =
@@ -402,23 +404,27 @@ public class SwipeRefreshHandlerUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
     public void testPullToRefresh_AllowedWithBottomControls() {
+        // Keep non-zero scrollable top controls with a negative offset while the Omnibox is at the
+        // bottom (e.g. a top strip or banner) so this test exercises the ControlsPosition.TOP guard
+        // rather than short-circuiting on height <= minHeight or offset >= 0.
         mBrowserControlsManager.setControlsPosition(
                 ControlsPosition.BOTTOM,
-                /* newTopControlsHeight= */ 0,
+                /* newTopControlsHeight= */ TOP_CONTROLS_HEIGHT,
                 /* newTopControlsMinHeight= */ 0,
                 /* newRendererTopControlsOffset= */ 0,
                 /* newBottomControlsHeight= */ TOP_CONTROLS_HEIGHT,
                 /* newBottomControlsMinHeight= */ 0,
                 /* newRendererBottomControlsOffset= */ 0);
         // setControlsPosition() resets renderer offsets to 0 when no active tab is attached, so
-        // apply the hidden bottom offset explicitly via setPositionsForTab().
+        // apply the hidden offsets explicitly via setPositionsForTab().
         mBrowserControlsManager.setPositionsForTab(
-                /* topControlsOffset= */ 0,
+                /* topControlsOffset= */ HIDDEN_TOP_CONTROLS_OFFSET,
                 /* bottomControlsOffset= */ TOP_CONTROLS_HEIGHT,
                 /* topContentOffset= */ 0,
                 /* topControlsMinHeightOffset= */ 0,
                 /* bottomControlsMinHeightOffset= */ 0);
         assertTrue(BrowserControlsUtils.areBrowserControlsOffScreen(mBrowserControlsManager));
+        assertEquals(HIDDEN_TOP_CONTROLS_OFFSET, mBrowserControlsManager.getTopControlOffset());
 
         SwipeRefreshHandler handler =
                 SwipeRefreshHandler.from(mTab, context -> mSwipeRefreshLayout);
@@ -464,6 +470,75 @@ public class SwipeRefreshHandlerUnitTest {
     @EnableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
     public void testPullToRefresh_AllowedOnXr() {
         DeviceInfo.setIsXrForTesting(true);
+
+        assertPullToRefreshSucceedsWithHiddenControls();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPullToRefresh_AllowedWhenTopControlsHeightZero() {
+        // When topControlsHeight == 0, getTopControlHiddenRatio() returns 1.0f even though there
+        // are no top controls to reveal; single-pull reload must remain available.
+        mBrowserControlsManager.setTopControlsHeight(
+                /* topControlsHeight= */ 0, /* topControlsMinHeight= */ 0);
+        setTopControlsOffset(0);
+        assertFalse(BrowserControlsUtils.areTopControlsFullyVisible(mBrowserControlsManager));
+
+        SwipeRefreshHandler handler =
+                SwipeRefreshHandler.from(mTab, context -> mSwipeRefreshLayout);
+        handler.initWebContents(mWebContents);
+        assertEquals(
+                OverscrollStartResult.CONSUMED,
+                handler.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT));
+        performPullAndRelease(handler);
+        assertTrue(mSwipeRefreshLayout.isRefreshing());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPullToRefresh_AllowedWhenTopControlsOffsetPositive() {
+        // A height-shrink animation can move top controls below their resting position (offset >
+        // 0), where getTopControlHiddenRatio() is non-zero even though the toolbar is visible.
+        setTopControlsOffset(10);
+        assertEquals(10, mBrowserControlsManager.getTopControlOffset());
+
+        SwipeRefreshHandler handler =
+                SwipeRefreshHandler.from(mTab, context -> mSwipeRefreshLayout);
+        handler.initWebContents(mWebContents);
+        assertEquals(
+                OverscrollStartResult.CONSUMED,
+                handler.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT));
+        performPullAndRelease(handler);
+        assertTrue(mSwipeRefreshLayout.isRefreshing());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPullToRefresh_AllowedWhenTopControlsLockedWithNegativeOffset() {
+        // When top controls cannot scroll (e.g. TopControlsLockCoordinator sets minHeight ==
+        // height on large tablets), getTopControlOffset() can briefly stay negative before the
+        // renderer syncs; single-pull reload must remain available.
+        mBrowserControlsManager.setTopControlsHeight(
+                /* topControlsHeight= */ TOP_CONTROLS_HEIGHT,
+                /* topControlsMinHeight= */ TOP_CONTROLS_HEIGHT);
+        setTopControlsOffset(PARTIAL_REVEAL_TOP_CONTROLS_OFFSET);
+        assertEquals(
+                PARTIAL_REVEAL_TOP_CONTROLS_OFFSET, mBrowserControlsManager.getTopControlOffset());
+
+        SwipeRefreshHandler handler =
+                SwipeRefreshHandler.from(mTab, context -> mSwipeRefreshLayout);
+        handler.initWebContents(mWebContents);
+        assertEquals(
+                OverscrollStartResult.CONSUMED,
+                handler.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT));
+        performPullAndRelease(handler);
+        assertTrue(mSwipeRefreshLayout.isRefreshing());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPullToRefresh_AllowedWhenBrowserControlsProviderUnavailable() {
+        BrowserControlsStateProviderSupplier.destroy(mProviderSupplier);
 
         assertPullToRefreshSucceedsWithHiddenControls();
     }
