@@ -85,6 +85,7 @@ class CORE_EXPORT InlineLayoutAlgorithm final
 
  private:
   friend class LineWidthsTest;
+  friend class ScoreLineBreakerTest;
 
   void PositionLeadingFloats(ExclusionSpace&, LeadingFloats&);
   PositionedFloat PositionFloat(LayoutUnit origin_block_bfc_offset,
