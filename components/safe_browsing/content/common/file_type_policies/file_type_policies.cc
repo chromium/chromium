@@ -157,14 +157,6 @@ FileTypePolicies::UpdateResult FileTypePolicies::PopulateFromBinaryPb(
 
     // Check that version number increases
     if (new_config->version_id() <= config_->version_id()) {
-      // TODO(crbug.com/347288618): Remove these, since they are not
-      // expected to be useful long-term.
-      base::UmaHistogramSparse(
-          "SafeBrowsing.FileTypeUpdate.FailedUpdateSourceVersion",
-          config_->version_id());
-      base::UmaHistogramSparse(
-          "SafeBrowsing.FileTypeUpdate.FailedUpdateDestinationVersion",
-          new_config->version_id());
       return UpdateResult::FAILED_VERSION_CHECK;
     }
 

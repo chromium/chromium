@@ -1537,26 +1537,6 @@ useful for Chirp alerts (go/crca-alerts). -->
   </summary>
 </histogram>
 
-<histogram name="SafeBrowsing.FileTypeUpdate.FailedUpdateDestinationVersion"
-    units="FileTypePolices Version" expires_after="2027-01-06">
-  <owner>drubery@chromium.org</owner>
-  <owner>chrome-counter-abuse-alerts@google.com</owner>
-  <summary>
-    Records the new config version when we fail to update due to the new version
-    being lower than the current version.
-  </summary>
-</histogram>
-
-<histogram name="SafeBrowsing.FileTypeUpdate.FailedUpdateSourceVersion"
-    units="FileTypePolices Version" expires_after="2027-01-06">
-  <owner>drubery@chromium.org</owner>
-  <owner>chrome-counter-abuse-alerts@google.com</owner>
-  <summary>
-    Records the current config version when we fail to update due to the new
-    version being lower than the current version.
-  </summary>
-</histogram>
-
 <histogram name="SafeBrowsing.FileTypeUpdate.ResourceBundleResult"
     enum="SBFileTypeUpdateResult" expires_after="2027-05-09">
   <owner>drubery@chromium.org</owner>
