@@ -1,0 +1,115 @@
+# Copyright 2023 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# @generated from third_party/rust/chromium_crates_io/BUILD.gn.hbs by
+# tools/crates/gnrt.
+# Do not edit!
+
+import("//build/rust/cargo_crate.gni")
+
+cargo_crate("lib") {
+  crate_name = "zlib_rs"
+  epoch = "0.6"
+  crate_type = "rlib"
+  crate_root =
+      "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/lib.rs"
+  sources = [
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/adler32.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/adler32/avx2.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/adler32/avx512.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/adler32/avx512_vnni.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/adler32/generic.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/adler32/lsx.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/adler32/neon.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/adler32/wasm.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/allocate.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/c_api.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/cpu_features.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/crc32.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/crc32/acle.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/crc32/braid.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/crc32/combine.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/crc32/loongarch.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/crc32/pclmulqdq.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/crc32/vpclmulqdq.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/deflate.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/deflate/algorithm/fast.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/deflate/algorithm/huff.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/deflate/algorithm/medium.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/deflate/algorithm/mod.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/deflate/algorithm/quick.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/deflate/algorithm/rle.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/deflate/algorithm/slow.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/deflate/algorithm/stored.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/deflate/compare256.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/deflate/hash_calc.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/deflate/longest_match.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/deflate/pending.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/deflate/slide_hash.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/deflate/sym_buf.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/deflate/trees_tbl.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/deflate/window.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/inflate.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/inflate/bitreader.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/inflate/infback.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/inflate/inffixed_tbl.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/inflate/inftrees.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/inflate/window.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/inflate/writer.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/lib.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/stable.rs",
+    "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/weak_slice.rs",
+  ]
+  inputs = [ "//third_party/rust/chromium_crates_io/vendor/zlib-rs-v0_6/src/../README.md" ]
+
+  build_native_rust_unit_tests = false
+  edition = "2021"
+  cargo_pkg_name = "zlib-rs"
+  cargo_pkg_description = "A memory-safe zlib implementation written in rust"
+  cargo_pkg_repository = "https://github.com/trifectatechfoundation/zlib-rs"
+  cargo_pkg_version = "0.6.9"
+
+  allow_unsafe = true
+
+  features = [
+    "__internal-api",
+    "rust-allocator",
+    "std",
+  ]
+
+  # Only for usage from third-party crates. Add the crate to
+  # //third_party/rust/chromium_crates_io/Cargo.toml to use
+  # it from first-party code.
+  visibility = [ "//third_party/rust/*" ]
+
+  #####################################################################
+  # Tweaking which GN `config`s apply to this target.
+
+  # Config changes that apply to all `//third_party/rust` crates.
+  _configs_to_remove = [
+    # We don't need code coverage data for any `chromium_crates_io` crates.
+    "//build/config/coverage:default_coverage",
+
+    # This is third-party code, so remove `chromium_code` config.  We are not
+    # at the same time adding `//build/config/compiler:no_chromium_code`,
+    # because 1) we don't want to pull how warnings are handled by that config
+    # and 2) that config doesn't have any non-warnings-related stuff.
+    "//build/config/compiler:chromium_code",
+  ]
+  _configs_to_add = []
+
+  # Changing (if needed) which configs apply to this specific crate (based on
+  # `extra_kv.configs_to_remove` and `extra_kv.configs_to_add` from
+  # `gnrt_config.toml`).
+  _configs_to_remove += [ "//build/config/compiler:default_optimization" ]
+  _configs_to_add += [ "//build/config/compiler:optimize_speed" ]
+
+  # Applying config changes.
+  library_configs -= _configs_to_remove
+  library_configs += _configs_to_add
+  executable_configs -= _configs_to_remove
+  executable_configs += _configs_to_add
+  proc_macro_configs -= _configs_to_remove
+  proc_macro_configs += _configs_to_add
+}

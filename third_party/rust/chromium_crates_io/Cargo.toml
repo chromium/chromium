@@ -135,6 +135,21 @@ features = ["all-simd"]
 [dependencies.jxl-gainmap]
 version = "0.8.0"
 
+[dependencies.libz-rs-sys]
+version = "0.6.9"
+default-features = false
+# `std` detects the SIMD features of the CPU at runtime, and `rust-allocator`
+# makes the crate allocate with the Rust global allocator (without
+# `c-allocator`, there is no second, unused allocator). `semver-prefix`
+# exports the C API with a `LIBZ_RS_SYS_v0_6_x_` prefix so that its symbols
+# don't collide with //third_party/zlib (`Cr_z_*`) or the system zlib, while
+# only relying on `CARGO_PKG_VERSION_*` env vars supported by Android Soong.
+features = [
+    "rust-allocator",
+    "semver-prefix",
+    "std",
+]
+
 [dependencies.llguidance]
 version = "1.0.0"
 default-features = false

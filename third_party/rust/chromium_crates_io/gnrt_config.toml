@@ -658,6 +658,21 @@ extra_build_script_input_roots = ['../configure.rs']
 # `rustc`).
 extra_kv = { allow_unsafe = true }
 
+[crate.libz-rs-sys]
+# Chromium does not use the `gz*` stdio file-I/O API (`gz` also pulls in
+# `libc`, `gzprintf` requires unstable `c_variadic`), and uses `rust-allocator`
+# rather than `c-allocator`.
+ban_features = ["gz", "gzprintf", "c-allocator"]
+extra_input_roots = ["../README.md"]
+
+[crate.libz-rs-sys.extra_kv]
+allow_unsafe = true
+# Restrict to the `//third_party/rust/libz_rs_sys` wrapper target so callers
+# don't bypass its header, `//third_party/zlib` dep, or visibility boundary.
+visibility = ["//third_party/rust/libz_rs_sys:*"]
+configs_to_remove = ['//build/config/compiler:default_optimization']
+configs_to_add = ['//build/config/compiler:optimize_speed']
+
 [crate.link-section]
 extra_input_roots = ["../docs"]
 extra_kv = { allow_unsafe = true }
@@ -1222,6 +1237,17 @@ allow_unsafe = false
 [crate.zip]
 extra_input_roots = ['../README.md']
 extra_kv = { allow_unsafe = true }
+
+[crate.zlib-rs]
+# Chromium uses `rust-allocator` rather than `c-allocator`.
+ban_features = ["c-allocator"]
+extra_input_roots = ["../README.md"]
+
+[crate.zlib-rs.extra_kv]
+allow_unsafe = true
+# Optimize for speed, same as //third_party/zlib.
+configs_to_remove = ['//build/config/compiler:default_optimization']
+configs_to_add = ['//build/config/compiler:optimize_speed']
 
 [crate.zmij]
 extra_kv = { allow_unsafe = true }
