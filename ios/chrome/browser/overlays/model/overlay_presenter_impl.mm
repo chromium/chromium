@@ -77,8 +77,8 @@ OverlayPresenterImpl::~OverlayPresenterImpl() {
   SetActiveWebState(nullptr);
   StopObserving();
 
-  // All Webstates are detached before the Browser is destroyed so all request
-  // must be cancelled at this point.
+  // SetPresentationContext(nullptr), called before destruction, releases the
+  // state kept for any pending dismissal.
   DCHECK(!detached_presenting_request_queue_);
   removed_request_awaiting_dismissal_ = nullptr;
   web_state_list_ = nullptr;
@@ -103,14 +103,10 @@ void OverlayPresenterImpl::SetPresentationContext(
     presentation_context_->RemoveObserver(this);
   }
 
+  // The previous context's dismissal callbacks are ignored, so release the
+  // state awaiting them.
+  AbandonPendingDismissal();
   presentation_context_ = presentation_context;
-
-  // Reset `presenting` since it was tracking the status for the previous
-  // delegate's presentation context. The previous context's dismissal callbacks
-  // are ignored, so state awaiting them must be reset too.
-  presenting_ = false;
-  presented_request_ = nullptr;
-  detached_queue_replaced_delegate_ = false;
   previously_presented_requests_.clear();
 
   if (presentation_context_) {
@@ -368,8 +364,8 @@ void OverlayPresenterImpl::OverlayWasDismissed(
   // The OverlayPresenter remains as the delegate for
   // `detached_presenting_request_queue_` to ensure that `presented_request_` is
   // not deleted before the dismissal of its UI is finished.  Since the UI is
-  // now being dismissed, this reference is not needed anymore.
-  detached_presenting_request_queue_ = nullptr;
+  // now dismissed, it can stop being the delegate.
+  ReleaseDetachedPresentingRequestQueue();
 
   // Notify the observers that the overlay UI was hidden.
   for (auto& observer : observers_) {
@@ -412,6 +408,36 @@ void OverlayPresenterImpl::CancelAllOverlayUI() {
   }
 }
 
+void OverlayPresenterImpl::AbandonPendingDismissal() {
+  // Like OverlayWasDismissed(), reset the presentation state before notifying
+  // observers. `request` is kept alive by its queue or by
+  // `removed_request_awaiting_dismissal_` until observers are notified.
+  OverlayRequest* request = presenting_ ? presented_request_.get() : nullptr;
+  presenting_ = false;
+  presented_request_ = nullptr;
+  detached_queue_replaced_delegate_ = false;
+  ReleaseDetachedPresentingRequestQueue();
+  if (request) {
+    for (auto& observer : observers_) {
+      if (observer.GetRequestSupport(this)->IsRequestSupported(request)) {
+        observer.DidHideOverlay(this, request);
+      }
+    }
+  }
+  removed_request_awaiting_dismissal_ = nullptr;
+}
+
+void OverlayPresenterImpl::ReleaseDetachedPresentingRequestQueue() {
+  // Reset the member first, since SetDelegate() calls back into
+  // OverlayRequestQueueWillReplaceDelegate().
+  base::WeakPtr<OverlayRequestQueueImpl> queue =
+      detached_presenting_request_queue_;
+  detached_presenting_request_queue_.reset();
+  if (queue) {
+    queue->SetDelegate(nullptr);
+  }
+}
+
 #pragma mark WebState helpers
 
 void OverlayPresenterImpl::WebStateAddedToBrowser(web::WebState* web_state) {
@@ -424,19 +450,18 @@ void OverlayPresenterImpl::WebStateRemovedFromBrowser(
     web::WebState* web_state) {
   OverlayRequestQueueImpl* queue = GetQueueForWebState(web_state);
   queue->RemoveObserver(this);
-  // Only reset the delegate if there isn't a currently presented overlay or
-  // `presented_request_`'s WebState is not the WebState being removed. This
-  // will allow the presenter to extend the lifetime of `presented_request_` if
-  // it is removed from the queue before its dismissal finishes.
-  if (!presented_request_ ||
-      presented_request_->GetQueueWebState() != web_state) {
+  // Only remain the delegate if `queue` owns `presented_request_`. This allows
+  // the presenter to extend the lifetime of `presented_request_` if it is
+  // removed from `queue` before its dismissal finishes. If it was already
+  // removed, `removed_request_awaiting_dismissal_` owns it.
+  if (presented_request_ && queue->ContainsRequest(presented_request_.get())) {
+    detached_presenting_request_queue_ = queue->GetWeakPtr();
+  } else {
     queue->SetDelegate(nullptr);
   }
 
-  if (presented_request_ &&
-      presented_request_->GetQueueWebState() == web_state) {
-    detached_presenting_request_queue_ = GetQueueForWebState(web_state);
-  } else {
+  if (!presented_request_ ||
+      presented_request_->GetQueueWebState() != web_state) {
     // For inactive WebState removals, the overlay UI can be cancelled
     // immediately.
     CancelOverlayUIForRequest(GetFrontRequestForWebState(web_state));
@@ -476,10 +501,9 @@ void OverlayPresenterImpl::OverlayRequestRemoved(
   OverlayRequest* removed_request = request.get();
   if (presented_request_.get() == removed_request) {
     removed_request_awaiting_dismissal_ = std::move(request);
-    if (detached_presenting_request_queue_) {
-      detached_presenting_request_queue_ = nullptr;
-      queue->SetDelegate(nullptr);
-    }
+    // `queue` no longer contains `presented_request_`, so this presenter's
+    // OverlayRequestQueueWillReplaceDelegate() is a no-op.
+    ReleaseDetachedPresentingRequestQueue();
   }
   if (cancelled) {
     CancelOverlayUIForRequest(removed_request);

@@ -123,6 +123,16 @@ class OverlayPresenterImpl : public OverlayPresenter,
   // Cancels all overlays for the Browser.
   void CancelAllOverlayUI();
 
+  // Releases the state kept for the presented overlay's pending dismissal, when
+  // its dismissal callback will not be handled. Notifies observers that the
+  // presented overlay was hidden if it was still presented.
+  void AbandonPendingDismissal();
+
+  // Stops being the delegate of `detached_presenting_request_queue_`. The
+  // presenter stays its delegate only to keep `presented_request_` alive until
+  // the overlay's dismissal finishes.
+  void ReleaseDetachedPresentingRequestQueue();
+
   // Sets up and tears down observation and delegation for `web_state`'s request
   // queue when it is added or removed from the Browser.
   void WebStateAddedToBrowser(web::WebState* web_state);
@@ -171,9 +181,10 @@ class OverlayPresenterImpl : public OverlayPresenter,
   // overlay request is still presenting, requiring this presenter to cleanup
   // references to the request before the request is dismissed.
   bool detached_queue_replaced_delegate_ = false;
-  // The OverlayRequestQueue owning `presented_request_` has recently been
-  // detached.
-  raw_ptr<OverlayRequestQueueImpl> detached_presenting_request_queue_ = nullptr;
+  // The OverlayRequestQueue owning `presented_request_`, whose WebState has
+  // been detached. The presenter stays its delegate until the overlay's
+  // dismissal finishes or is abandoned.
+  base::WeakPtr<OverlayRequestQueueImpl> detached_presenting_request_queue_;
   // The request whose overlay UI is currently being presented.  The value is
   // set when `presenting_` is set to true, and is reset to nullptr when
   // `presenting_` is reset to false.  May be different from GetActiveRequest()
