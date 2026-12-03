@@ -9,11 +9,13 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/glic/host/context/glic_pin_candidate_comparator.h"
+#include "chrome/browser/glic/host/context/glic_pin_candidate_search.h"
 #include "chrome/browser/glic/host/context/glic_pinned_tab_manager.h"
 #include "chrome/browser/glic/host/context/glic_sharing_utils.h"
 #include "chrome/browser/glic/host/context/glic_tab_data.h"
@@ -95,9 +97,14 @@ GlicPinCandidateProviderImpl::GetPinCandidates(
   }
   std::vector<raw_ptr<tabs::TabInterface>> candidates =
       GetUnsortedPinCandidates();
+  const size_t max_candidates = static_cast<size_t>(options.max_candidates);
+  if (base::FeatureList::IsEnabled(kGlicPinCandidateRankedSearch)) {
+    RankPinCandidates(candidates, options.query, max_candidates);
+    return candidates;
+  }
+
   GlicPinCandidateComparator comparator(options.query);
-  const size_t limit =
-      std::min(static_cast<size_t>(options.max_candidates), candidates.size());
+  const size_t limit = std::min(max_candidates, candidates.size());
   std::partial_sort(candidates.begin(), candidates.begin() + limit,
                     candidates.end(), std::ref(comparator));
   candidates.resize(limit);

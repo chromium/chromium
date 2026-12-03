@@ -11,9 +11,11 @@
 
 #include "base/containers/fixed_flat_map.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "chrome/browser/glic/host/context/glic_pin_candidate_search.h"
 #include "chrome/browser/glic/host/context/glic_pinned_tab_manager_impl.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
@@ -117,9 +119,14 @@ class GlicPinCandidateProviderWithOverrides
 
 }  // namespace
 
-class GlicPinCandidateProviderImplBrowserTest : public GlicBrowserTest {
+// Parameterized on whether `kGlicPinCandidateRankedSearch` is enabled.
+class GlicPinCandidateProviderImplBrowserTest
+    : public GlicBrowserTest,
+      public testing::WithParamInterface<bool> {
  public:
   GlicPinCandidateProviderImplBrowserTest() {
+    feature_list_.InitWithFeatureState(kGlicPinCandidateRankedSearch,
+                                       GetParam());
     embedded_https_test_server().RegisterRequestHandler(base::BindRepeating(
         &GlicPinCandidateProviderImplBrowserTest::HandleRequest,
         base::Unretained(this)));
@@ -174,9 +181,17 @@ class GlicPinCandidateProviderImplBrowserTest : public GlicBrowserTest {
         embedded_https_test_server().GetURL("/pigeon-espionage"));
   }
 
+  base::test::ScopedFeatureList feature_list_;
   std::unique_ptr<GlicPinnedTabManagerImpl> pinned_tab_manager_;
   std::unique_ptr<GlicPinCandidateProviderWithOverrides> provider_;
 };
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         GlicPinCandidateProviderImplBrowserTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "RankedSearch" : "LegacySearch";
+                         });
 
 // TODO(b/534710453): Re-enable this test on Android. Currently flaky.
 #if BUILDFLAG(IS_ANDROID)
@@ -186,7 +201,7 @@ class GlicPinCandidateProviderImplBrowserTest : public GlicBrowserTest {
 #define MAYBE_ReturnsMultipleCandidatesSortedByActivation \
   ReturnsMultipleCandidatesSortedByActivation
 #endif
-IN_PROC_BROWSER_TEST_F(GlicPinCandidateProviderImplBrowserTest,
+IN_PROC_BROWSER_TEST_P(GlicPinCandidateProviderImplBrowserTest,
                        MAYBE_ReturnsMultipleCandidatesSortedByActivation) {
   // By default, the browser starts with a single tab open to "about:blank".
   tabs::TabInterface* tab_1 = CreateAndActivateTab(
@@ -234,7 +249,7 @@ IN_PROC_BROWSER_TEST_F(GlicPinCandidateProviderImplBrowserTest,
 #else
 #define MAYBE_SortsCandidatesByQuery SortsCandidatesByQuery
 #endif
-IN_PROC_BROWSER_TEST_F(GlicPinCandidateProviderImplBrowserTest,
+IN_PROC_BROWSER_TEST_P(GlicPinCandidateProviderImplBrowserTest,
                        MAYBE_SortsCandidatesByQuery) {
   // By default, the browser starts with a single tab open to "about:blank".
   OpenQueryRankingTabs();
@@ -264,7 +279,7 @@ IN_PROC_BROWSER_TEST_F(GlicPinCandidateProviderImplBrowserTest,
 #define MAYBE_GetPinCandidatesSortsByQueryAndTruncates \
   GetPinCandidatesSortsByQueryAndTruncates
 #endif
-IN_PROC_BROWSER_TEST_F(GlicPinCandidateProviderImplBrowserTest,
+IN_PROC_BROWSER_TEST_P(GlicPinCandidateProviderImplBrowserTest,
                        MAYBE_GetPinCandidatesSortsByQueryAndTruncates) {
   OpenQueryRankingTabs();
 
@@ -289,7 +304,39 @@ IN_PROC_BROWSER_TEST_F(GlicPinCandidateProviderImplBrowserTest,
   EXPECT_THAT(provider_->GetPinCandidates(options), testing::IsEmpty());
 }
 
-IN_PROC_BROWSER_TEST_F(GlicPinCandidateProviderImplBrowserTest,
+// TODO(b/534710453): Re-enable this test on Android. Currently flaky.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_GetPinCandidatesMatchesAllQueryTokens \
+  DISABLED_GetPinCandidatesMatchesAllQueryTokens
+#else
+#define MAYBE_GetPinCandidatesMatchesAllQueryTokens \
+  GetPinCandidatesMatchesAllQueryTokens
+#endif
+IN_PROC_BROWSER_TEST_P(GlicPinCandidateProviderImplBrowserTest,
+                       MAYBE_GetPinCandidatesMatchesAllQueryTokens) {
+  OpenQueryRankingTabs();
+
+  // No title contains "training goldfish", but one title contains both tokens.
+  mojom::GetPinCandidatesOptions options;
+  options.max_candidates = 2;
+  options.query = "training goldfish";
+  if (GetParam()) {
+    // Ranked search puts the multi-token match first, followed by the most
+    // recent non-matching tab.
+    EXPECT_THAT(GetTitles(provider_->GetPinCandidates(options)),
+                ElementsAre("Advanced Goldfish Obedience Training",
+                            "Pigeons Aren't Real: The Government Drone "
+                            "Conspiracy"));
+  } else {
+    // Legacy search only matches the whole query, so it falls back to recency.
+    EXPECT_THAT(GetTitles(provider_->GetPinCandidates(options)),
+                ElementsAre("Pigeons Aren't Real: The Government Drone "
+                            "Conspiracy",
+                            "Guide to Advanced Sock Puppetry"));
+  }
+}
+
+IN_PROC_BROWSER_TEST_P(GlicPinCandidateProviderImplBrowserTest,
                        GetPinCandidatesExcludesPinnedTabs) {
   tabs::TabInterface* pinned_tab = CreateAndActivateTab(
       embedded_https_test_server().GetURL("/why-cats-are-liquid"));
