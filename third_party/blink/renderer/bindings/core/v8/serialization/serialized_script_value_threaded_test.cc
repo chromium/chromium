@@ -11,12 +11,13 @@
 #include "third_party/blink/renderer/bindings/core/v8/to_v8_traits.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/bindings/core/v8/worker_or_worklet_script_controller.h"
-#include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer.h"
 #include "third_party/blink/renderer/core/workers/worker_thread_test_helper.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 
 namespace blink {
 
@@ -30,8 +31,11 @@ TEST(SerializedScriptValueThreadedTest,
   // Start a worker.
   WorkerReportingProxy proxy;
   WorkerThreadForTest worker_thread(proxy);
-  worker_thread.StartWithSourceCode(scope.GetWindow().GetSecurityOrigin(),
-                                    "/* no worker script */");
+  const KURL worker_url("http://fake.url/");
+  scoped_refptr<const SecurityOrigin> worker_origin =
+      SecurityOrigin::Create(worker_url);
+  worker_thread.StartWithSourceCode(worker_origin.get(),
+                                    "/* no worker script */", worker_url);
 
   // Create a serialized script value that contains transferred array buffer
   // contents.
