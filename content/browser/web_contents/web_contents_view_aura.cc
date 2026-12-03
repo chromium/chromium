@@ -979,11 +979,16 @@ gfx::NativeView WebContentsViewAura::GetContentNativeView() const {
 
 gfx::NativeWindow WebContentsViewAura::GetTopLevelNativeWindow() const {
   gfx::NativeWindow window = window_->GetToplevelWindow();
-  if (window)
+  if (window && window != window_.get()) {
     return window;
-  if (delegate_)
-    return delegate_->GetNativeWindow();
-  return nullptr;
+  }
+
+  if (delegate_) {
+    if (gfx::NativeWindow delegate_window = delegate_->GetNativeWindow()) {
+      return delegate_window;
+    }
+  }
+  return window;
 }
 
 gfx::Rect WebContentsViewAura::GetContainerBounds() const {

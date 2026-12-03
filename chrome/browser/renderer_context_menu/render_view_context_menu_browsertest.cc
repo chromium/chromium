@@ -4093,6 +4093,42 @@ IN_PROC_BROWSER_TEST_F(ContextMenuBrowserTest, BackAfterBackEntryRemoved) {
   menu_observer.WaitForMenuOpenAndClose();
 }
 
+#if defined(USE_AURA)
+// Proves that, after opening a RenderViewContextMenu on a page,
+// the page can switch the active tab while the menu remains open.
+// This detaches the originating tab's Aura window from the browser window
+// before a menu command runs. We also verify in this case, that
+// WebContentsViewAura::GetTopLevelNativeWindow() still resolves to the
+// browser window.
+IN_PROC_BROWSER_TEST_F(ContextMenuBrowserTest,
+                       GetTopLevelNativeWindowWhenTabDetachedBehindMenu) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  WebContents* tab1_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title1.html")));
+  gfx::NativeWindow browser_window = browser()->GetWindow()->GetNativeWindow();
+  ASSERT_TRUE(browser_window->Contains(tab1_contents->GetNativeView()));
+
+  base::OnceClosure switch_tabs = base::BindLambdaForTesting([&]() {
+    EXPECT_TRUE(content::ExecJs(tab1_contents, "window.open('about:blank');"));
+    ASSERT_EQ(browser()->GetTabStripModel()->count(), 2);
+    // After opening a new page, the web contents is no longer
+    // parented to the browser window.
+    EXPECT_FALSE(browser_window->Contains(tab1_contents->GetNativeView()));
+    EXPECT_EQ(tab1_contents->GetNativeView()->GetToplevelWindow(),
+              tab1_contents->GetNativeView());
+    EXPECT_EQ(tab1_contents->GetTopLevelNativeWindow(), browser_window);
+  });
+
+  ContextMenuWaiter menu_observer(IDC_RELOAD, std::move(switch_tabs));
+  content::SimulateMouseClickAt(tab1_contents, 0,
+                                blink::WebMouseEvent::Button::kRight,
+                                gfx::Point(15, 15));
+  menu_observer.WaitForMenuOpenAndClose();
+}
+#endif  // defined(USE_AURA)
+
 class SubframeContextMenuBrowserTest : public ContextMenuBrowserTest {
  public:
   void RunSubframeInitiatorTestForCommand(int command_id) {
