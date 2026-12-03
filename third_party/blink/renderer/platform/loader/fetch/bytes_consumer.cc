@@ -6,6 +6,9 @@
 
 namespace blink {
 
+BASE_FEATURE(kDeferBytesConsumerStateChangeInTwoPhaseRead,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 namespace {
 
 class ErroredBytesConsumer final : public BytesConsumer {
