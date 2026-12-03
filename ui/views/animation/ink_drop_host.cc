@@ -306,14 +306,16 @@ void InkDropHost::AddInkDropLayer(ui::Layer* ink_drop_layer) {
 }
 
 void InkDropHost::RemoveInkDropLayer(ui::Layer* ink_drop_layer) {
-  host_view_->RemoveLayerFromRegions(ink_drop_layer);
-
-  // Remove clipping.
+  // Remove clipping and mask before detaching from `host_view_`, because
+  // `RemoveLayerFromRegions()` can trigger layer/window reordering and
+  // re-entrantly reset `ink_drop_` (freeing `ink_drop_layer`).
   ink_drop_layer->SetClipRect(gfx::Rect());
   ink_drop_layer->SetRoundedCornerRadius(gfx::RoundedCornersF(0.f));
 
   // Layers safely handle destroying a mask layer before the masked layer.
   ink_drop_mask_.reset();
+
+  host_view_->RemoveLayerFromRegions(ink_drop_layer);
 }
 
 // static
