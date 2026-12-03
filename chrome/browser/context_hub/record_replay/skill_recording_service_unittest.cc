@@ -148,6 +148,9 @@ class TestBrowserInstance {
         tab_strip_model_(&tab_strip_model_delegate_, profile) {
     ON_CALL(mock_bwi_, GetProfile())
         .WillByDefault(testing::Return(&profile_.get()));
+    ON_CALL(mock_bwi_, GetType())
+        .WillByDefault(
+            testing::Return(BrowserWindowInterface::Type::TYPE_NORMAL));
     ON_CALL(mock_bwi_, GetTabStripModel())
         .WillByDefault(testing::Return(&tab_strip_model_));
     // Chrome-branded Windows builds register

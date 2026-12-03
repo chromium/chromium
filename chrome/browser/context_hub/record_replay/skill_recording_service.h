@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ref.h"
@@ -43,6 +44,7 @@ namespace context_hub {
 
 class RecordReplayMesClient;
 class SkillAudioCapturer;
+class SkillRecordingHud;
 class TabActiveObserver;
 
 // Per-profile service that manages in-memory recording sessions for capturing
@@ -136,17 +138,6 @@ class SkillRecordingService final : public KeyedService,
   // request is cancelled.
   void GenerateSkillFromRecording(GenerateSkillCallback callback);
 
-  // Forwards a transcript update to `OnTranscriptUpdate()` for testing
-  // observer notifications and transcript handling.
-  void OnTranscriptUpdateForTesting(const std::string& text,
-                                    base::TimeDelta timestamp,
-                                    bool is_final);
-
-  // Returns a screenshot completion callback bound to `weak_ptr_factory_` for
-  // testing screenshot handling and callback invalidation across sessions.
-  page_content_annotations::FetchPageContextResultCallback
-  BindScreenshotCapturedCallbackForTesting(size_t action_index);
-
   // KeyedService:
   void Shutdown() override;
 
@@ -160,10 +151,29 @@ class SkillRecordingService final : public KeyedService,
   bool ShouldTrackBrowser(BrowserWindowInterface* browser) override;
 
   // BrowserCollectionObserver:
+  void OnBrowserCreated(BrowserWindowInterface* browser) override;
   void OnBrowserActivated(BrowserWindowInterface* browser) override;
   void OnBrowserClosed(BrowserWindowInterface* browser) override;
 
+  // Forwards a transcript update to `OnTranscriptUpdate()` for testing
+  // observer notifications and transcript handling.
+  void OnTranscriptUpdateForTesting(const std::string& text,
+                                    base::TimeDelta timestamp,
+                                    bool is_final);
+
+  SkillRecordingHud* hud_for_testing() { return hud_.get(); }
+
+  // Returns a screenshot completion callback bound to `weak_ptr_factory_` for
+  // testing screenshot handling and callback invalidation across sessions.
+  page_content_annotations::FetchPageContextResultCallback
+  BindScreenshotCapturedCallbackForTesting(size_t action_index);
+
  private:
+  void ShowHudForBrowser(BrowserWindowInterface* browser);
+  void OnHudWidgetClosed(SkillRecordingHud* closed_hud);
+  void CloseHudWidget();
+  void DestroyClosingHudWidgets();
+
   void OnTranscriptUpdate(const std::string& text,
                           base::TimeDelta timestamp,
                           bool is_final);
@@ -193,8 +203,11 @@ class SkillRecordingService final : public KeyedService,
   std::unique_ptr<BrowserTabStripTracker> browser_tab_strip_tracker_;
   base::ScopedObservation<ProfileBrowserCollection, BrowserCollectionObserver>
       browser_collection_observation_{this};
+  std::unique_ptr<SkillRecordingHud> hud_;
+  std::vector<std::unique_ptr<SkillRecordingHud>> closing_huds_;
 
   base::WeakPtrFactory<SkillRecordingService> weak_ptr_factory_{this};
+  base::WeakPtrFactory<SkillRecordingService> hud_weak_ptr_factory_{this};
 };
 
 }  // namespace context_hub

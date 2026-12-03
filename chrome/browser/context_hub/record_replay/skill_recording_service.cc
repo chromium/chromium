@@ -4,11 +4,7 @@
 
 #include "chrome/browser/context_hub/record_replay/skill_recording_service.h"
 
-#include <cstddef>
 #include <cstdint>
-#include <memory>
-#include <optional>
-#include <string>
 #include <string_view>
 #include <utility>
 
@@ -29,16 +25,18 @@
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "chrome/browser/context_hub/record_replay/record_replay_mes_client.h"
-#include "chrome/browser/context_hub/record_replay/recording_artifacts.h"
 #include "chrome/browser/context_hub/record_replay/skill_audio_capturer.h"
+#include "chrome/browser/context_hub/record_replay/skill_recording_hud.h"
 #include "chrome/browser/context_hub/record_replay/tab_active_observer.h"
 #include "chrome/browser/page_content_annotations/multi_source_page_context_fetcher.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_tab_strip_tracker.h"
+#include "chrome/browser/ui/browser_window/public/browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
+#include "chrome/browser/ui/views/interaction/browser_elements_views.h"
 #include "chrome/browser/ui/webui/context_hub/context_hub.mojom-shared.h"
 #include "components/page_content_annotations/content/page_context_fetcher.h"
 #include "components/page_content_annotations/content/page_context_fetcher_options.h"
@@ -49,15 +47,60 @@
 #include "content/public/browser/scoped_accessibility_mode.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/accessibility/ax_mode.h"
+#include "ui/views/view.h"
+#include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
 namespace context_hub {
 namespace {
 
-BrowserWindowInterface* GetLastActiveBrowser(Profile& profile) {
+views::View* GetLiveAnchorView(BrowserWindowInterface* browser,
+                               const views::Widget* excluded_widget = nullptr) {
+  views::View* anchor = SkillRecordingHud::GetAnchorViewForBrowser(browser);
+  const views::Widget* widget = anchor ? anchor->GetWidget() : nullptr;
+  if (!widget || !widget->GetNativeView() || widget == excluded_widget ||
+      widget->IsClosed() || !widget->IsVisible() || widget->IsMinimized()) {
+    return nullptr;
+  }
+  return anchor;
+}
+
+bool IsEligibleNormalBrowser(BrowserWindowInterface* browser,
+                             BrowserWindowInterface* excluded_browser,
+                             const views::Widget* excluded_widget) {
+  if (!browser || browser == excluded_browser ||
+      browser->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL ||
+      browser->IsDeleteScheduled()) {
+    return false;
+  }
+  if (BrowserElementsViews::From(browser) &&
+      !GetLiveAnchorView(browser, excluded_widget)) {
+    return false;
+  }
+  return true;
+}
+
+BrowserWindowInterface* GetLastActiveNormalBrowser(
+    Profile& profile,
+    BrowserWindowInterface* excluded_browser = nullptr,
+    const views::Widget* excluded_widget = nullptr) {
   ProfileBrowserCollection* collection =
       ProfileBrowserCollection::GetForProfile(&profile);
-  return collection ? collection->GetLastActiveBrowser() : nullptr;
+  if (!collection) {
+    return nullptr;
+  }
+  BrowserWindowInterface* active_browser = nullptr;
+  collection->ForEach(
+      [&](BrowserWindowInterface* browser) {
+        if (IsEligibleNormalBrowser(browser, excluded_browser,
+                                    excluded_widget)) {
+          active_browser = browser;
+          return false;
+        }
+        return true;
+      },
+      BrowserCollection::Order::kActivation);
+  return active_browser;
 }
 
 GURL GetSanitizedRecordableUrl(content::WebContents* web_contents) {
@@ -161,19 +204,23 @@ void SkillRecordingService::StartRecording() {
       std::make_unique<BrowserTabStripTracker>(this, this);
   browser_tab_strip_tracker_->Init();
 
-  ObserveActiveTabInBrowser(GetLastActiveBrowser(*profile_));
+  BrowserWindowInterface* active_browser =
+      GetLastActiveNormalBrowser(*profile_);
+  ObserveActiveTabInBrowser(active_browser);
 
   if (!audio_capturer_) {
-    // Safe because this service owns `audio_capturer_` and resets it in
-    // `Shutdown()`.
+    // `base::Unretained(this)` is safe because `audio_capturer_` is owned by
+    // `this` and reset in `Shutdown()`.
     audio_capturer_ = std::make_unique<SkillAudioCapturer>(
         &profile_.get(),
         base::BindRepeating(&SkillRecordingService::OnTranscriptUpdate,
                             base::Unretained(this)));
   }
   audio_capturer_->Start();
-
   observers_.Notify(&Observer::OnRecordingStarted);
+  if (is_recording()) {
+    ShowHudForBrowser(GetLastActiveNormalBrowser(*profile_));
+  }
 
   if (mes_client_) {
     mes_client_->CancelPendingRequest();
@@ -184,15 +231,16 @@ void SkillRecordingService::StopRecording() {
   if (!is_recording()) {
     return;
   }
+  start_time_.reset();
   if (audio_capturer_) {
     audio_capturer_->Stop();
   }
-  start_time_.reset();
   browser_collection_observation_.Reset();
   weak_ptr_factory_.InvalidateWeakPtrs();
   tab_observer_.reset();
   browser_tab_strip_tracker_.reset();
   scoped_accessibility_mode_.reset();
+  CloseHudWidget();
 
   for (RecordedAction& action : artifacts_.actions) {
     action.is_loading_screenshot = false;
@@ -270,19 +318,6 @@ void SkillRecordingService::GenerateSkillFromRecording(
   mes_client_->GenerateSkillFromRecording(artifacts_, std::move(callback));
 }
 
-void SkillRecordingService::OnTranscriptUpdateForTesting(
-    const std::string& text,
-    base::TimeDelta timestamp,
-    bool is_final) {
-  OnTranscriptUpdate(text, timestamp, is_final);
-}
-
-page_content_annotations::FetchPageContextResultCallback
-SkillRecordingService::BindScreenshotCapturedCallbackForTesting(
-    size_t action_index) {
-  return BindScreenshotCapturedCallback(action_index);
-}
-
 void SkillRecordingService::Shutdown() {
   if (is_shut_down_) {
     return;
@@ -290,6 +325,9 @@ void SkillRecordingService::Shutdown() {
   is_shut_down_ = true;
   StopRecording();
   artifacts_ = RecordingArtifacts();
+  hud_weak_ptr_factory_.InvalidateWeakPtrs();
+  DestroyClosingHudWidgets();
+  hud_.reset();
   audio_capturer_.reset();
   mes_client_.reset();
   observers_.Notify(&Observer::OnSkillRecordingServiceShuttingDown);
@@ -324,7 +362,8 @@ void SkillRecordingService::OnTabStripModelChanged(
     return;
   }
 
-  BrowserWindowInterface* active_browser = GetLastActiveBrowser(*profile_);
+  BrowserWindowInterface* active_browser =
+      GetLastActiveNormalBrowser(*profile_);
   if (!active_browser ||
       active_browser->GetTabStripModel() != tab_strip_model) {
     return;
@@ -343,27 +382,151 @@ void SkillRecordingService::OnTabStripModelChanged(
 
 bool SkillRecordingService::ShouldTrackBrowser(
     BrowserWindowInterface* browser) {
-  return browser && browser->GetProfile() == &profile_.get();
+  return browser && browser->GetProfile() == &profile_.get() &&
+         browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL;
+}
+
+void SkillRecordingService::OnBrowserCreated(BrowserWindowInterface* browser) {
+  if (!is_recording() || !ShouldTrackBrowser(browser) ||
+      !IsEligibleNormalBrowser(browser, /*excluded_browser=*/nullptr,
+                               /*excluded_widget=*/nullptr)) {
+    return;
+  }
+  if (!tab_observer_) {
+    ObserveActiveTabInBrowser(browser);
+  }
+  if (!hud_) {
+    ShowHudForBrowser(browser);
+  }
 }
 
 void SkillRecordingService::OnBrowserActivated(
     BrowserWindowInterface* browser) {
+  if (!is_recording() || !ShouldTrackBrowser(browser) ||
+      !IsEligibleNormalBrowser(browser, /*excluded_browser=*/nullptr,
+                               /*excluded_widget=*/nullptr)) {
+    return;
+  }
+  const bool had_hud = hud_ != nullptr;
+  ShowHudForBrowser(browser);
   if (!is_recording()) {
+    return;
+  }
+  if (had_hud && !hud_) {
+    StopRecording();
     return;
   }
   SwitchActiveBrowser(browser);
 }
 
 void SkillRecordingService::OnBrowserClosed(BrowserWindowInterface* browser) {
+  if (!is_recording() || !ShouldTrackBrowser(browser)) {
+    return;
+  }
+  const bool had_hud = hud_ != nullptr;
+  BrowserWindowInterface* next_active =
+      GetLastActiveNormalBrowser(*profile_, /*excluded_browser=*/browser);
+  if (!next_active) {
+    StopRecording();
+    return;
+  }
+  ShowHudForBrowser(next_active);
   if (!is_recording()) {
     return;
   }
-  BrowserWindowInterface* last_active = GetLastActiveBrowser(*profile_);
-  if (!last_active || last_active == browser) {
-    tab_observer_.reset();
+  if (had_hud && !hud_) {
+    StopRecording();
     return;
   }
-  SwitchActiveBrowser(last_active);
+  SwitchActiveBrowser(next_active);
+}
+
+void SkillRecordingService::OnTranscriptUpdateForTesting(
+    const std::string& text,
+    base::TimeDelta timestamp,
+    bool is_final) {
+  OnTranscriptUpdate(text, timestamp, is_final);
+}
+
+page_content_annotations::FetchPageContextResultCallback
+SkillRecordingService::BindScreenshotCapturedCallbackForTesting(
+    size_t action_index) {
+  return BindScreenshotCapturedCallback(action_index);
+}
+
+void SkillRecordingService::ShowHudForBrowser(BrowserWindowInterface* browser) {
+  views::View* new_anchor = GetLiveAnchorView(browser);
+  if (!new_anchor) {
+    CloseHudWidget();
+    return;
+  }
+  if (hud_) {
+    if (hud_->anchor_view() == new_anchor) {
+      return;
+    }
+    CloseHudWidget();
+  }
+  hud_ = SkillRecordingHud::Create(
+      new_anchor,
+      base::BindRepeating(&SkillRecordingService::StopRecording,
+                          weak_ptr_factory_.GetWeakPtr()),
+      base::BindOnce(&SkillRecordingService::OnHudWidgetClosed,
+                     hud_weak_ptr_factory_.GetWeakPtr()));
+  if (hud_) {
+    hud_->Show();
+  }
+}
+
+void SkillRecordingService::OnHudWidgetClosed(SkillRecordingHud* closed_hud) {
+  if (!hud_ || hud_.get() != closed_hud) {
+    return;
+  }
+  const views::Widget* closing_anchor_widget = hud_->initial_anchor_widget();
+  const bool anchor_was_removed = hud_->anchor_view() == nullptr ||
+                                  !closing_anchor_widget ||
+                                  closing_anchor_widget->IsClosed();
+  CloseHudWidget();
+  if (!is_recording()) {
+    return;
+  }
+  if (anchor_was_removed) {
+    if (BrowserWindowInterface* active_browser = GetLastActiveNormalBrowser(
+            *profile_, /*excluded_browser=*/nullptr, closing_anchor_widget)) {
+      views::View* expected_anchor = GetLiveAnchorView(active_browser);
+      ShowHudForBrowser(active_browser);
+      if (is_recording() && hud_ && hud_->anchor_view() == expected_anchor) {
+        SwitchActiveBrowser(active_browser);
+      }
+    }
+  }
+  if (!hud_) {
+    StopRecording();
+  }
+}
+
+void SkillRecordingService::CloseHudWidget() {
+  if (!hud_) {
+    return;
+  }
+  std::unique_ptr<SkillRecordingHud> hud = std::move(hud_);
+  if (is_shut_down_) {
+    return;
+  }
+  hud->Hide();
+  const bool should_post = closing_huds_.empty();
+  closing_huds_.push_back(std::move(hud));
+  if (should_post) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&SkillRecordingService::DestroyClosingHudWidgets,
+                       hud_weak_ptr_factory_.GetWeakPtr()));
+  }
+}
+
+void SkillRecordingService::DestroyClosingHudWidgets() {
+  std::vector<std::unique_ptr<SkillRecordingHud>> closing_huds =
+      std::exchange(closing_huds_, {});
+  closing_huds.clear();
 }
 
 void SkillRecordingService::OnTranscriptUpdate(const std::string& text,
