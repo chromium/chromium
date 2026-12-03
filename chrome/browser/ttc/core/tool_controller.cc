@@ -750,10 +750,8 @@ void ToolController::GetPointer(ToolResponseCallback callback) {
                             std::move(callback));
   std::vector<actor::PointerLocation> locations =
       ResolvePointerLocations(*session_controller_);
-  // The tool's description follows the same params.
+  // The tool's description follows the same param.
   const actor::GetPointerResultOptions options{
-      .include_node_identity =
-          actor::kActorGetPointerToolIncludeNodeIdentity.Get(),
       .use_selection = actor::kActorGetPointerToolUseSelection.Get()};
   // Whether the user has selected something is only known once the page is
   // captured.

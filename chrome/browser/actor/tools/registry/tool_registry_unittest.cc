@@ -636,19 +636,7 @@ TEST(ToolRegistryTest, GetPointerToolDescriptionFollowsParams) {
         GetPointerToolRequest::GetToolDefinition();
     ASSERT_TRUE(by_default.has_value());
     EXPECT_THAT(by_default->description,
-                testing::HasSubstr("without a node id"));
-    EXPECT_THAT(by_default->description,
                 testing::Not(testing::HasSubstr("selection")));
-  }
-  {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndEnableFeatureWithParameters(
-        kActorGetPointerTool, {{"include_node_identity", "true"}});
-    const std::optional<ToolDefinition> with_node_identity =
-        GetPointerToolRequest::GetToolDefinition();
-    ASSERT_TRUE(with_node_identity.has_value());
-    EXPECT_THAT(with_node_identity->description,
-                testing::Not(testing::HasSubstr("without a node id")));
   }
   {
     base::test::ScopedFeatureList feature_list;

@@ -35,8 +35,6 @@ struct PointerLocation {
 
 // What the tool reports.
 struct GetPointerResultOptions {
-  // Whether the element at a point is reported with its identity.
-  bool include_node_identity = false;
   // Whether the user's selection is reported if they are not pointing.
   bool use_selection = false;
 };

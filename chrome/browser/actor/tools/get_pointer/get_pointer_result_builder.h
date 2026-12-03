@@ -30,10 +30,13 @@ struct PointerContext;
 //     // pointer rested there) or "moving" (it was only passing). "node" is
 //     // the element there as DescribeNodeAtPoint() describes it, and is
 //     // absent if there is none. It has the element's identity, which is the
-//     // pair of its DOM node id and document id ("dom_node_id" and
-//     // "document_id"), only if `options.include_node_identity`.
+//     // pair of its DOM node id and document id. The server replaces the pair
+//     // with the node id that the model knows the element by, or removes it
+//     // if there is none.
 //     "points": [{"index": 1, "x": 412, "y": 233, "kind": "dwell",
-//                 "node": {"type": "image", "label": "...", "bounds": {...}}}],
+//                 "node": {"dom_node_id": 57, "document_id": "...",
+//                          "type": "image", "label": "...",
+//                          "bounds": {...}}}],
 //     // The part of the viewport that the image shows.
 //     "crop_region": {"x": 162, "y": 83, "width": 500, "height": 300},
 //     "viewport": {"width": 1280, "height": 720}

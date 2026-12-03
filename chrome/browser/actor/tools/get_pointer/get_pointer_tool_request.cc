@@ -10,7 +10,6 @@
 #include <string_view>
 #include <utility>
 
-#include "base/strings/strcat.h"
 #include "base/time/time.h"
 #include "chrome/browser/actor/actor_surface.h"
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_tool.h"
@@ -49,18 +48,14 @@ GetPointerToolRequest::~GetPointerToolRequest() = default;
 
 // static
 std::optional<ToolDefinition> GetPointerToolRequest::GetToolDefinition() {
-  std::string description = base::StrCat(
-      {"Returns a small image of the active webpage around where the user's "
-       "pointer has been during their current request, with a crosshair "
-       "marking the pointed-at spot, plus the page element under it. Use it "
-       "when the user refers to something on screen with words like "
-       "\"this\", \"that\", \"here\" or \"there\" without naming it. ",
-       kActorGetPointerToolIncludeNodeIdentity.Get()
-           ? ""
-           : "The element comes without a node id; to act on it, find it in "
-             "the page content by its label or text. ",
-       "If it returns no_active_pointer, the user is not pointing at "
-       "anything; answer from the page content or ask."});
+  std::string description =
+      "Returns a small image of the active webpage around where the user's "
+      "pointer has been during their current request, with a crosshair "
+      "marking the pointed-at spot, plus the page element under it. Use it "
+      "when the user refers to something on screen with words like "
+      "\"this\", \"that\", \"here\" or \"there\" without naming it. "
+      "If it returns no_active_pointer, the user is not pointing at "
+      "anything; answer from the page content or ask.";
   if (kActorGetPointerToolUseSelection.Get()) {
     description +=
         " If the user is not pointing but has selected text or an image on "

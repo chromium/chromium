@@ -146,11 +146,6 @@ extern const base::FeatureParam<base::TimeDelta> kActorGetPointerToolIdleLimit;
 // The most locations get_pointer reports; more than one serves "compare this
 // with that".
 extern const base::FeatureParam<int> kActorGetPointerToolMaxResults;
-// Whether get_pointer reports the DOM node and document ids of the elements
-// it describes. Off until the server maps them to the node ids that the model
-// knows: until then the model would mistake a DOM node id for one of those
-// and act on another element.
-extern const base::FeatureParam<bool> kActorGetPointerToolIncludeNodeIdentity;
 // How long get_pointer waits for the page to be captured before it gives up.
 extern const base::FeatureParam<base::TimeDelta>
     kActorGetPointerToolCaptureTimeout;

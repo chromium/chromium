@@ -160,8 +160,6 @@ const base::FeatureParam<base::TimeDelta> kActorGetPointerToolIdleLimit{
     &kActorGetPointerTool, "idle_limit", base::Seconds(15)};
 const base::FeatureParam<int> kActorGetPointerToolMaxResults{
     &kActorGetPointerTool, "max_results", 1};
-const base::FeatureParam<bool> kActorGetPointerToolIncludeNodeIdentity{
-    &kActorGetPointerTool, "include_node_identity", false};
 const base::FeatureParam<base::TimeDelta> kActorGetPointerToolCaptureTimeout{
     &kActorGetPointerTool, "capture_timeout", base::Seconds(3)};
 const base::FeatureParam<bool> kActorGetPointerToolUseSelection{

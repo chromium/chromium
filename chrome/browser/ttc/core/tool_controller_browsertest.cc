@@ -3286,7 +3286,17 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest,
   const base::DictValue* node = point.FindDict("node");
   ASSERT_TRUE(node);
   EXPECT_THAT(node->FindString("text"), testing::Pointee(std::string("Buy")));
-  EXPECT_FALSE(node->contains("dom_node_id"));
+  // The element comes with its identity, as the tools that act on elements
+  // take it.
+  content::RenderFrameHost* main_frame = web_contents()->GetPrimaryMainFrame();
+  const std::optional<int> button_id =
+      content::GetDOMNodeId(*main_frame, "button");
+  ASSERT_TRUE(button_id);
+  EXPECT_EQ(node->FindInt("dom_node_id"), button_id);
+  EXPECT_EQ(node->FindStr("document_id"),
+            optimization_guide::DocumentIdentifierUserData::
+                GetOrCreateForCurrentDocument(main_frame)
+                    ->serialized_token());
 
   // The session's observers are told the same point, for the UI to show.
   EXPECT_THAT(observer.points(), testing::ElementsAre(gfx::Point(30, 18)));
@@ -3312,49 +3322,6 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest,
   EXPECT_THAT(entries[0].details,
               testing::Contains(testing::Pair(
                   "result", testing::HasSubstr("\"status\":\"ok\""))));
-}
-
-class ToolControllerGetPointerNodeIdentityBrowserTest
-    : public ToolControllerGetPointerBrowserTest {
- public:
-  ToolControllerGetPointerNodeIdentityBrowserTest() {
-    scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        actor::kActorGetPointerTool, {{"include_node_identity", "true"}});
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-// With the param on, the element comes with its identity, and the tool's
-// description no longer says that it does not.
-IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerNodeIdentityBrowserTest,
-                       ReportsNodeIdentity) {
-  SessionControllerImpl* controller = StartSessionAt(PageWithText());
-  ASSERT_TRUE(controller);
-  std::vector<ToolDefinition> tools = controller->GetToolDefinitions();
-  auto get_pointer =
-      std::ranges::find(tools, "get_pointer", &ToolDefinition::name);
-  ASSERT_NE(get_pointer, tools.end());
-  EXPECT_THAT(get_pointer->description,
-              testing::Not(testing::HasSubstr("without a node id")));
-
-  ASSERT_TRUE(content::ExecJs(
-      web_contents(),
-      "document.body.innerHTML = \"<button style='position: fixed; left: 0; "
-      "top: 0; width: 100%; height: 100%'>Buy</button>\";"));
-  PressAt(gfx::Point(30, 18));
-  base::test::TestFuture<ToolResponse> future;
-  CallGetPointer(*controller, future);
-  ToolResponse response = future.Take();
-  ASSERT_TRUE(response.Ok());
-  const base::ListValue* points = response.GetResult().FindList("points");
-  ASSERT_TRUE(points);
-  ASSERT_EQ(points->size(), 1u);
-  const base::DictValue* node = points->front().GetDict().FindDict("node");
-  ASSERT_TRUE(node);
-  EXPECT_TRUE(node->FindInt("dom_node_id"));
-  EXPECT_TRUE(node->FindString("document_id"));
 }
 
 // A user whose pointer the session has not seen is not pointing.

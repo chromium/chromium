@@ -99,6 +99,9 @@ PointerContext MakeContext() {
                  gfx::Rect(800, 400, 400, 400), 2);
   image->set_common_ancestor_dom_node_id(57);
   image->set_label("Book cover");
+  context.page_content.mutable_main_frame_data()
+      ->mutable_document_identifier()
+      ->set_serialized_token("main-document");
   return context;
 }
 
@@ -109,12 +112,15 @@ TEST(GetPointerResultBuilderTest, ShowsAndDescribesWhereTheUserPointed) {
                                                   GetPointerResultOptions());
   ASSERT_TRUE(result.Ok());
 
-  // The element is described without its DOM node and document ids.
+  // The element is described with its identity, which the server maps to the
+  // node id that the model knows it by.
   EXPECT_THAT(Dict(result), IsJson(R"({
     "status": "ok",
     "points": [{
       "index": 1, "x": 500, "y": 300, "kind": "dwell",
       "node": {
+        "dom_node_id": 57,
+        "document_id": "main-document",
         "type": "image",
         "label": "Book cover",
         "bounds": {"x": 400, "y": 200, "width": 200, "height": 200}
@@ -131,24 +137,6 @@ TEST(GetPointerResultBuilderTest, ShowsAndDescribesWhereTheUserPointed) {
   const SkBitmap image = gfx::JPEGCodec::Decode(jpeg->data);
   EXPECT_EQ(image.width(), 1000);
   EXPECT_EQ(image.height(), 600);
-}
-
-// The element's identity is only reported if asked for.
-TEST(GetPointerResultBuilderTest, NodeIdentity) {
-  PointerContext context = MakeContext();
-  context.page_content.mutable_main_frame_data()
-      ->mutable_document_identifier()
-      ->set_serialized_token("main-document");
-  const std::vector<Location> locations = {{.point = gfx::PointF(500, 300)}};
-  const ToolResult result = BuildGetPointerResult(
-      context, locations, {.include_node_identity = true});
-  ASSERT_TRUE(result.Ok());
-  const base::DictValue* node =
-      Dict(result).FindList("points")->front().GetDict().FindDict("node");
-  ASSERT_TRUE(node);
-  EXPECT_EQ(node->FindInt("dom_node_id"), 57);
-  EXPECT_THAT(node->FindString("document_id"),
-              testing::Pointee(std::string("main-document")));
 }
 
 // Points are reported in the order the user pointed, numbered from 1. One
@@ -355,6 +343,8 @@ TEST_F(GetPointerResultBuilderSelectionTest, SelectionOfAnImage) {
   const base::DictValue* description = Dict(result).FindDict("selection");
   ASSERT_TRUE(description);
   // The paragraphs at the ends of the range are not part of what is selected.
+  // The image comes without its identity: the server only maps those of the
+  // elements pointed at for the model.
   EXPECT_THAT(*description, IsJson(R"({
     "nodes": [{
       "type": "image",
@@ -366,19 +356,6 @@ TEST_F(GetPointerResultBuilderSelectionTest, SelectionOfAnImage) {
   })"));
   EXPECT_FALSE(Dict(result).contains("points"));
   EXPECT_FALSE(ImageData(result).empty());
-
-  // The image's identity is not reported even when identities are asked for:
-  // the server only maps those of the elements pointed at for the model.
-  const ToolResult with_identity = BuildGetPointerResult(
-      context, {}, {.include_node_identity = true, .use_selection = true});
-  ASSERT_TRUE(with_identity.Ok());
-  const base::ListValue* nodes =
-      Dict(with_identity).FindListByDottedPath("selection.nodes");
-  ASSERT_TRUE(nodes);
-  ASSERT_EQ(nodes->size(), 1u);
-  const base::DictValue& node = nodes->front().GetDict();
-  EXPECT_FALSE(node.contains("dom_node_id"));
-  EXPECT_FALSE(node.contains("document_id"));
 
   // If text is selected as well, only the text is reported. The bounds are of
   // everything in the range: the two paragraphs and the image.

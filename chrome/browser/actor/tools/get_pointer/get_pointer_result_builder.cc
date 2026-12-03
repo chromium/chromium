@@ -182,11 +182,10 @@ std::optional<GetPointerToolResult> BuildSelectionResult(
       }
     }
   } else {
-    // Described without their identity, whatever
-    // `GetPointerResultOptions::include_node_identity` says: the model must
-    // not be given a DOM node id that the server has not mapped to one of the
-    // node ids it knows, and the server maps those of the elements pointed at
-    // only.
+    // Described without their identity, unlike an element pointed at: the
+    // model must not be given a DOM node id that the server has not mapped to
+    // one of the node ids it knows, and the server maps those of the elements
+    // pointed at only.
     base::ListValue nodes;
     for (const ContentNode* node : range) {
       const gfx::Rect box = VisibleBox(*node);
@@ -300,10 +299,6 @@ ToolResult BuildGetPointerResult(const PointerContext& context,
                                 .Set("kind", kind);
     if (std::optional<base::DictValue> node = DescribeNodeAtPoint(
             context.page_content, points[i], context.scale_factor)) {
-      if (!options.include_node_identity) {
-        node->Remove("dom_node_id");
-        node->Remove("document_id");
-      }
       point.Set("node", std::move(*node));
     }
     point_list.Append(std::move(point));
