@@ -5,6 +5,8 @@
 #include "android_webview/browser/gfx/browser_view_renderer.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <limits>
 #include <memory>
 #include <utility>
 
@@ -13,16 +15,17 @@
 #include "android_webview/browser/gfx/root_frame_sink.h"
 #include "android_webview/browser/gfx/root_frame_sink_proxy.h"
 #include "android_webview/common/aw_features.h"
-#include "cc/base/features.h"
 #include "base/auto_reset.h"
 #include "base/check_op.h"
 #include "base/memory/raw_ptr.h"
+#include "base/numerics/clamped_math.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/supports_user_data.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/trace_event/traced_value.h"
+#include "cc/base/features.h"
 #include "cc/base/math_util.h"
 #include "components/viz/common/features.h"
 #include "components/viz/common/frame_sinks/copy_output_request.h"
@@ -47,9 +50,11 @@ namespace {
 constexpr double kEpsilon = 1e-8;
 
 // Used to calculate memory allocation. Determined experimentally.
-constexpr size_t kMinMemoryMultiplier = 20;
-constexpr size_t kBytesPerPixel = 4;
-constexpr size_t kMemoryAllocationStep = 5 * 1024 * 1024;
+constexpr int kMinMemoryMultiplier = 20;
+constexpr uint32_t kBytesPerPixel = 4;
+constexpr uint32_t kMemoryAllocationStep = 5 * 1024 * 1024;
+constexpr uint32_t kMaxMemoryAllocationSteps =
+    std::numeric_limits<uint32_t>::max() / kMemoryAllocationStep;
 
 const void* const kBrowserViewRendererUserDataKey =
     &kBrowserViewRendererUserDataKey;
@@ -222,15 +227,17 @@ gfx::Rect BrowserViewRenderer::ComputeTileRectAndUpdateMemoryPolicy() {
                         : viewport_rect_for_tile_priority_in_screen_space;
   }
 
-  size_t width = interest_rect.width();
-  size_t height = interest_rect.height();
-  size_t memory_multiplier = static_cast<size_t>(
-      std::max(kMinMemoryMultiplier,
-               static_cast<size_t>(::features::kWebViewMemoryMultiplierParam.Get())));
-  size_t bytes_limit = memory_multiplier * kBytesPerPixel * width * height;
-  // Round up to a multiple of kMemoryAllocationStep.
-  bytes_limit =
-      (bytes_limit / kMemoryAllocationStep + 1) * kMemoryAllocationStep;
+  int memory_multiplier = std::max(
+      kMinMemoryMultiplier, ::features::kWebViewMemoryMultiplierParam.Get());
+  base::ClampedNumeric<uint32_t> bytes_limit = memory_multiplier;
+  bytes_limit *= kBytesPerPixel;
+  bytes_limit *= interest_rect.width();
+  bytes_limit *= interest_rect.height();
+  // Round up to a multiple of kMemoryAllocationStep, clamped to the largest
+  // multiple that fits in uint32_t (matching the Mojo SetMemoryPolicy IPC).
+  uint32_t steps = std::min(bytes_limit.RawValue() / kMemoryAllocationStep + 1u,
+                            kMaxMemoryAllocationSteps);
+  bytes_limit = steps * kMemoryAllocationStep;
 
   compositor_->SetMemoryPolicy(bytes_limit);
   return viewport_rect_for_tile_priority_in_view_space;
