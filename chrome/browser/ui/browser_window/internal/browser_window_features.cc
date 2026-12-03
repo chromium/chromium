@@ -214,6 +214,11 @@
 #include "extensions/buildflags/buildflags.h"
 #include "ui/views/interaction/element_highlighter_views.h"
 
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/agents/agent_window_controller.h"
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/extensions/extension_browser_window_helper.h"
 
@@ -584,6 +589,14 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
   // instantiated in this block (please keep this list ordered without taking
   // into consideration buildflags, repeating buildflags is ok):
   if (browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL) {
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+    if (agents::AgentServiceFactory::GetForProfile(profile)) {
+      agent_window_controller_ =
+          GetUserDataFactory().CreateInstance<agents::AgentWindowController>(
+              *browser, *browser);
+    }
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
     if (ttc::AiOverlayDialogController::IsEnabledForProfile(profile)) {
       ai_overlay_dialog_controller_ =
           GetUserDataFactory()
@@ -1323,6 +1336,9 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
   glic_iph_controller_.reset();
   initial_web_ui_manager_.reset();
   ai_overlay_dialog_controller_.reset();
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  agent_window_controller_.reset();
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
   // Owned-by-all members.
   // contextual_tasks_* are reset first because the group is constructed last

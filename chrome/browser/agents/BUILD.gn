@@ -41,6 +41,19 @@ source_set("impl") {
   ]
 }
 
+if (!is_android) {
+  source_set("window_controller") {
+    sources = [
+      "agent_window_controller.cc",
+      "agent_window_controller.h",
+    ]
+
+    public_deps = [ "//ui/base/unowned_user_data" ]
+
+    deps = [ "//chrome/browser/ui/browser_window" ]
+  }
+}
+
 source_set("unit_tests") {
   testonly = true
 
@@ -57,4 +70,13 @@ source_set("unit_tests") {
     "//testing/gtest",
     "//url",
   ]
+
+  if (!is_android) {
+    sources += [ "agent_window_controller_unittest.cc" ]
+    deps += [
+      ":window_controller",
+      "//chrome/browser/ui/browser_window/test:test_support",
+      "//testing/gmock",
+    ]
+  }
 }

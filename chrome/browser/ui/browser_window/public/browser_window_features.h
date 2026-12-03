@@ -151,6 +151,12 @@ class OverscrollPrefManager;
 class AIPageActionController;
 #endif
 
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+namespace agents {
+class AgentWindowController;
+}  // namespace agents
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
 #if BUILDFLAG(IS_CHROMEOS)
 namespace ash::boca {
 class OnTaskLockedController;
@@ -560,6 +566,10 @@ class BrowserWindowFeatures {
 #if defined(USE_AURA)
   std::unique_ptr<OverscrollPrefManager> overscroll_pref_manager_;
 #endif  // defined(USE_AURA)
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  std::unique_ptr<agents::AgentWindowController> agent_window_controller_;
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
   std::unique_ptr<extensions::ExtensionBrowserWindowHelper>
