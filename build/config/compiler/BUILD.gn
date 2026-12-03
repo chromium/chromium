@@ -211,7 +211,7 @@ declare_args() {
   # compiler config.
   is_wexit_time_destructors_default = build_with_chromium
 
-  # Enable Clang's -Wlifetime-safety-permissive warnings in chromium_code.
+  # Enable Clang's lifetime safety warnings in chromium_code.
   # https://clang.llvm.org/docs/LifetimeSafety.html
   # TODO(crbug.com/570169685): Enable by default once baseline warnings are
   # fixed.
@@ -2562,12 +2562,22 @@ config("wglobal_constructors") {
   }
 }
 
-# Enables Clang's compile-time lifetime safety analysis
-# (-Wlifetime-safety-permissive).
+# Enables Clang's compile-time lifetime safety analysis via explicit
+# sub-warnings rather than the umbrella -Wlifetime-safety-permissive group, so
+# newly added upstream checks do not silently block Clang rolls.
 # See: https://clang.llvm.org/docs/LifetimeSafety.html
 config("lifetime_safety") {
   if (is_clang && enable_lifetime_safety_warnings) {
-    cflags_cc = [ "-Wlifetime-safety-permissive" ]
+    cflags_cc = [
+      "-Wlifetime-safety-use-after-scope",
+      "-Wlifetime-safety-return-stack-addr",
+
+      # TODO(crbug.com/570169685): Enable additional checks once baseline
+      # warnings and upstream false positives are resolved:
+      #   -Wlifetime-safety-dangling-field
+      #   -Wlifetime-safety-dangling-global
+      #   -Wlifetime-safety-use-after-free
+    ]
     cflags_objcc = cflags_cc
   }
 }
