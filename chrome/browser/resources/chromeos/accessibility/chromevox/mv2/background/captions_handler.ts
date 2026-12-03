@@ -31,6 +31,13 @@ interface LastOutputData {
   end: number;
 }
 
+interface LineAlignment {
+  // Start index of the matched overlap in the buffered caption lines.
+  oldStart: number;
+  // Start index of the matched overlap in the incoming caption lines.
+  curStart: number;
+}
+
 export class CaptionsHandler implements ChromeVoxRangeObserver {
   static instance: CaptionsHandler;
 
@@ -40,13 +47,22 @@ export class CaptionsHandler implements ChromeVoxRangeObserver {
   private waitingForCaptions_ = false;
 
   private captionsLabel_: AutomationNode|null = null;
-  private boundOnCaptionsLabelChanged_: Listener|null = null;
+  private readonly boundOnCaptionsLabelChanged_: Listener = () =>
+      this.onCaptionsLabelChanged_();
 
   // Max lines of captions to keep around.
   static readonly MAX_LINES = 100;
 
   // Captions line buffer.
   private captionLines_: string[] = [];
+
+  // Whether `captionLines_` has evicted leading lines since the current
+  // caption stream started (allowing incoming caption bubble updates to retain
+  // older lines preceding `captionLines_[0]` under `LiveCaptionScrollable`).
+  private hasEvicted_ = false;
+
+  // Timer ID for coalescing bursts of caption label accessibility events.
+  private pendingUpdateTimerId_: number|null = null;
 
   // Tracks the last data sent to the Braille display.
   private lastOutput_: LastOutputData = {
@@ -194,31 +210,57 @@ export class CaptionsHandler implements ChromeVoxRangeObserver {
   private startObserveCaptions_(captionsLabel: AutomationNode): void {
     this.captionsLabel_ = captionsLabel;
 
-    if (!this.boundOnCaptionsLabelChanged_) {
-      this.boundOnCaptionsLabelChanged_ = () => this.onCaptionsLabelChanged_();
-    }
-
     this.captionsLabel_.addEventListener(
         EventType.TEXT_CHANGED, this.boundOnCaptionsLabelChanged_, true);
+    this.captionsLabel_.addEventListener(
+        EventType.CHILDREN_CHANGED, this.boundOnCaptionsLabelChanged_, true);
     this.updateCaptions_();
   }
 
   /** Stops observing live caption label. */
   private stopObserveCaptions_(): void {
+    if (this.pendingUpdateTimerId_ !== null) {
+      clearTimeout(this.pendingUpdateTimerId_);
+      this.pendingUpdateTimerId_ = null;
+    }
+
     if (!this.captionsLabel_) {
       return;
     }
 
     this.captionLines_ = [];
+    this.hasEvicted_ = false;
     this.resetLastOutput_();
 
     this.captionsLabel_.removeEventListener(
-        EventType.TEXT_CHANGED, this.boundOnCaptionsLabelChanged_!, true);
+        EventType.TEXT_CHANGED, this.boundOnCaptionsLabelChanged_, true);
+    this.captionsLabel_.removeEventListener(
+        EventType.CHILDREN_CHANGED, this.boundOnCaptionsLabelChanged_, true);
     this.captionsLabel_ = null;
   }
 
   /** Invoked when captions label is changed. */
   private onCaptionsLabelChanged_(): void {
+    // Coalesce bursts of accessibility events (e.g., when front-truncating a
+    // scrollable label updates every virtual line child in one batch).
+    if (this.pendingUpdateTimerId_ !== null) {
+      return;
+    }
+    this.pendingUpdateTimerId_ = setTimeout(() => {
+      this.pendingUpdateTimerId_ = null;
+      this.updateCaptions_();
+    }, 0);
+  }
+
+  /**
+   * Synchronously runs any coalesced caption label update before navigating.
+   */
+  private flushPendingUpdate_(): void {
+    if (this.pendingUpdateTimerId_ === null) {
+      return;
+    }
+    clearTimeout(this.pendingUpdateTimerId_);
+    this.pendingUpdateTimerId_ = null;
     this.updateCaptions_();
   }
 
@@ -231,53 +273,156 @@ export class CaptionsHandler implements ChromeVoxRangeObserver {
       return;
     }
 
-    let currentLines: string[] = [];
-    for (let i = 0, child; child = this.captionsLabel_.children[i]; ++i) {
-      if (child.name) {
-        currentLines.push(child.name);
+    const currentLines: string[] = [];
+    for (const child of this.captionsLabel_.children) {
+      const name = child.name;
+      if (name) {
+        currentLines.push(name);
       }
     }
 
     this.mergeLines_(currentLines);
   }
 
+  /**
+   * Finds the best alignment between `captionLines_` and `currentLines` by
+   * maximizing consecutive matching lines while rejecting candidates whose
+   * unmatched trailing lines exceed `Math.max(MAX_TAIL_DIFF_LINES, matched)`.
+   * Supports both the standard case where `currentLines` starts inside
+   * `captionLines_` and the `LiveCaptionScrollable` case where `currentLines`
+   * retains older lines that `captionLines_` has already evicted.
+   */
+  private findAlignment_(currentLines: string[]): LineAlignment|null {
+    const oldLines = this.captionLines_;
+    if (oldLines.length === 0 || currentLines.length === 0) {
+      return null;
+    }
+
+    const maxPossibleMatch = Math.min(oldLines.length, currentLines.length);
+    let bestOldStart = -1;
+    let bestCurStart = -1;
+    let bestMatched = 0;
+
+    const consider = (oldStart: number, curStart: number): void => {
+      const overlap =
+          Math.min(oldLines.length - oldStart, currentLines.length - curStart);
+      if (overlap <= bestMatched) {
+        return;
+      }
+      if (oldLines.length - (oldStart + overlap) >
+          Math.max(MAX_TAIL_DIFF_LINES, overlap)) {
+        return;
+      }
+      let matched = 0;
+      while (matched < overlap &&
+             oldLines[oldStart + matched] ===
+                 currentLines[curStart + matched]) {
+        matched++;
+      }
+      if (matched === 0) {
+        return;
+      }
+      // Only the trailing partial-text lines of `oldLines` may change or
+      // contract; reject alignments that diverge earlier in committed history.
+      const oldRemainder = oldLines.length - (oldStart + matched);
+      if (oldRemainder > Math.max(MAX_TAIL_DIFF_LINES, matched)) {
+        return;
+      }
+      if (curStart > 0 && matched < 2) {
+        return;
+      }
+      if (matched > bestMatched) {
+        bestOldStart = oldStart;
+        bestCurStart = curStart;
+        bestMatched = matched;
+      }
+    };
+
+    // Case 2 first (when `captionLines_` has evicted leading lines): iterate
+    // `curStart` descending so ties prefer the most recent position in
+    // `currentLines` and avoid unnecessary eviction.
+    if (this.hasEvicted_) {
+      for (let curStart = currentLines.length - 1; curStart >= 1; --curStart) {
+        consider(0, curStart);
+        if (bestMatched === maxPossibleMatch) {
+          break;
+        }
+      }
+    }
+
+    // Case 1: `currentLines` starts at or after `captionLines_[0]`. Iterate
+    // from the end so single-line ties prefer the most recent match.
+    if (bestMatched < maxPossibleMatch) {
+      for (let oldStart = oldLines.length - 1; oldStart >= 0; --oldStart) {
+        consider(oldStart, 0);
+        if (bestMatched === maxPossibleMatch) {
+          break;
+        }
+      }
+    }
+
+    return bestMatched > 0 ? {oldStart: bestOldStart, curStart: bestCurStart} :
+                             null;
+  }
+
   /** Merge the current lines in caption bubble with the line buffer. */
   private mergeLines_(currentLines: string[]): void {
+    if (currentLines.length === 0) {
+      this.captionLines_ = [];
+      this.hasEvicted_ = false;
+      this.resetLastOutput_();
+      return;
+    }
+
     // Finds an insertion point to update the line buffer.
-    const fullMatchFirstLine: number =
-        this.captionLines_.lastIndexOf(currentLines[0]);
-    if (fullMatchFirstLine !== -1) {
-      // If first line of `currentLines` is found, copy `currentLines` at the
-      // index.
+    const alignment = this.findAlignment_(currentLines);
+    if (alignment) {
+      // Align `currentLines` with `captionLines_` at the matched overlap.
       this.captionLines_.splice(
-          fullMatchFirstLine, this.captionLines_.length - fullMatchFirstLine,
-          ...currentLines);
+          alignment.oldStart, this.captionLines_.length - alignment.oldStart,
+          ...currentLines.slice(alignment.curStart));
     } else if (currentLines.length === 1 || this.captionLines_.length === 1) {
       // If buffer is initiating, just copying over. Reset tracking if
       // `currentLines` is not relevant.
       if (this.lastOutput_.lineIndex !== -1) {
-        let lastOutputText =
+        const lastOutputText =
             this.captionLines_[this.lastOutput_.lineIndex].substring(
                 this.lastOutput_.start, this.lastOutput_.end);
-        if (currentLines[0].indexOf(lastOutputText) === -1) {
+        if (!lastOutputText || currentLines[0].indexOf(lastOutputText) === -1) {
           this.resetLastOutput_();
         }
       }
 
       this.captionLines_ = [...currentLines];
+      this.hasEvicted_ = false;
     } else {
       // Otherwise, restart tracking.
       this.captionLines_ = [...currentLines];
+      this.hasEvicted_ = false;
       this.resetLastOutput_();
     }
 
     // Trim when the line buffer is more than MAX_LINES.
-    while (this.captionLines_.length > CaptionsHandler.MAX_LINES) {
-      this.captionLines_.shift();
-      this.lastOutput_.lineIndex--;
+    if (this.captionLines_.length > CaptionsHandler.MAX_LINES) {
+      const excess = this.captionLines_.length - CaptionsHandler.MAX_LINES;
+      this.captionLines_.splice(0, excess);
+      this.hasEvicted_ = true;
+      if (this.lastOutput_.lineIndex !== -1) {
+        this.lastOutput_.lineIndex -= excess;
+      }
     }
     if (this.lastOutput_.lineIndex < 0) {
       this.resetLastOutput_();
+    } else if (this.lastOutput_.lineIndex >= this.captionLines_.length) {
+      this.output_(this.captionLines_.length - 1);
+    } else {
+      const activeLength =
+          this.captionLines_[this.lastOutput_.lineIndex].length;
+      if (this.lastOutput_.start >= activeLength) {
+        this.output_(this.lastOutput_.lineIndex);
+      } else if (this.lastOutput_.end > activeLength) {
+        this.lastOutput_.end = activeLength;
+      }
     }
 
     if (this.lastOutput_.lineIndex === -1 && this.captionLines_.length > 0) {
@@ -310,6 +455,8 @@ export class CaptionsHandler implements ChromeVoxRangeObserver {
 
   /** Output the previous line if there is one. */
   previous(): void {
+    this.flushPendingUpdate_();
+
     if (this.lastOutput_.lineIndex == -1) {
       return;
     }
@@ -330,6 +477,8 @@ export class CaptionsHandler implements ChromeVoxRangeObserver {
 
   /** Output the next line if there is one. */
   next(): void {
+    this.flushPendingUpdate_();
+
     if (this.lastOutput_.lineIndex == -1) {
       return;
     }
@@ -351,5 +500,14 @@ export class CaptionsHandler implements ChromeVoxRangeObserver {
 }
 
 const CAPTION_BUBBLE_LABEL = 'CaptionBubbleLabel';
+
+// Floor on how many trailing lines of the existing buffer may differ or
+// contract during an update while still treating it as the same caption stream
+// (longer matched prefixes allow up to `matched` trailing lines to re-wrap so
+// multi-line partial utterances don't reset tracking). Large enough to cover
+// typical in-progress partial-text revisions when history is short, while small
+// enough to reject false alignments deeper in committed history when switching
+// streams or repeating short lines.
+const MAX_TAIL_DIFF_LINES = 4;
 
 TestImportManager.exportForTesting(CaptionsHandler);
