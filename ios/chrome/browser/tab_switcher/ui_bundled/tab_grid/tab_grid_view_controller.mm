@@ -330,9 +330,10 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
     [self setContentVisible:self.viewVisible];
   }
   [self updateAccessibilityElements];
-  NSArray<UITrait>* traits = TraitCollectionSetForTraits(nil);
-  [self registerForTraitChanges:traits
-                     withAction:@selector(handleTraitChanges)];
+  [self
+      registerForTraitChanges:
+          @[ UITraitVerticalSizeClass.class, UITraitHorizontalSizeClass.class ]
+                   withAction:@selector(handleTraitChanges)];
 }
 
 - (void)viewDidLayoutSubviews {

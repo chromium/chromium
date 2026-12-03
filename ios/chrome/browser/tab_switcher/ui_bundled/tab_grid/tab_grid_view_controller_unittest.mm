@@ -26,10 +26,15 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_new_tab_button.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_top_toolbar.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
+#import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+
+@interface TabGridViewController (Testing)
+- (void)handleTraitChanges;
+@end
 
 namespace {
 
@@ -432,6 +437,39 @@ TEST_F(TabGridViewControllerTest,
   EXPECT_TRUE(CanPerform(@"keyCommand_closeTab"));
 
   [mock_incognito_grid stopMocking];
+}
+
+// Tests that `handleTraitChanges` only runs on size-class changes and ignores
+// unrelated trait changes such as `UITraitUserInterfaceStyle`.
+TEST_F(TabGridViewControllerTest, OnlySizeClassChangesTriggerTraitUpdates) {
+  ScopedKeyWindow scoped_key_window;
+  UIWindow* window = scoped_key_window.Get();
+  window.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+  window.traitOverrides.verticalSizeClass = UIUserInterfaceSizeClassRegular;
+  window.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+  window.rootViewController = view_controller_;
+  [window layoutIfNeeded];
+  [window updateTraitsIfNeeded];
+  [view_controller_.view updateTraitsIfNeeded];
+
+  id mock_vc = OCMPartialMock(view_controller_);
+  __block int trait_change_count = 0;
+  OCMStub([mock_vc handleTraitChanges]).andDo(^(NSInvocation*) {
+    ++trait_change_count;
+  });
+
+  window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  [window updateTraitsIfNeeded];
+  [view_controller_.view updateTraitsIfNeeded];
+  EXPECT_EQ(0, trait_change_count);
+
+  window.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassRegular;
+  [window updateTraitsIfNeeded];
+  [view_controller_.view updateTraitsIfNeeded];
+  EXPECT_EQ(1, trait_change_count);
+
+  [mock_vc stopMocking];
+  window.rootViewController = nil;
 }
 
 }  // namespace
