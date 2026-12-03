@@ -619,6 +619,10 @@ source_set("platform_browser_tests") {
     deps += [ "//chrome/browser/ui/prefs:browser_tests" ]
   }
 
+  if (enable_on_device_translation) {
+    deps += [ "//chrome/browser/on_device_translation:platform_browser_tests" ]
+  }
+
   if (enable_extensions_core) {
     deps += [ "//chrome/renderer/extensions:platform_browser_tests" ]
   }
