@@ -16,6 +16,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/strings/string_util.h"
 #include "base/time/time.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -85,6 +86,90 @@ LaunchpadTask::Status ToLaunchpadTaskStatus(
   }
 }
 
+std::optional<SourceReference> ParseSourceReference(
+    const personal_context::proto::SourceReference& ref) {
+  if (ref.has_gmail()) {
+    if (std::optional<GURL> url = ExtractGmailUrl(ref.gmail())) {
+      return GmailReference{
+          .url = *std::move(url),
+          .subject = std::string(ref.gmail().subject()),
+      };
+    }
+    return std::nullopt;
+  }
+  if (ref.has_chrome_history_entry()) {
+    const personal_context::proto::ChromeHistoryEntry& history_proto =
+        ref.chrome_history_entry();
+    if (std::optional<GURL> url = ParseHttpOrHttpsUrl(history_proto.url())) {
+      ChromeHistoryEntry history_entry{
+          .url = *std::move(url),
+          .title = std::string(history_proto.title()),
+      };
+      if (history_proto.has_visit_timestamp()) {
+        history_entry.visit_timestamp =
+            ProtoTimestampToTime(history_proto.visit_timestamp());
+      }
+      return history_entry;
+    }
+  }
+  return std::nullopt;
+}
+
+std::optional<LaunchpadAction> ParseLaunchpadAction(
+    const personal_context::proto::AutoTodoItem::Action& action_proto) {
+  std::string label(
+      base::TrimWhitespaceASCII(action_proto.label(), base::TRIM_ALL));
+
+  switch (action_proto.action_case()) {
+    case personal_context::proto::AutoTodoItem::Action::kHumanAction: {
+      std::optional<GURL> url =
+          ParseHttpOrHttpsUrl(action_proto.human_action().target_url());
+      if (!url.has_value()) {
+        return std::nullopt;
+      }
+      return LaunchpadAction{
+          .label = std::move(label),
+          .payload = HumanAction{.target_url = *std::move(url)},
+      };
+    }
+    case personal_context::proto::AutoTodoItem::Action::kViewReferencesAction: {
+      std::vector<SourceReference> references;
+      for (const personal_context::proto::SourceReference& ref :
+           action_proto.view_references_action().references()) {
+        if (std::optional<SourceReference> parsed = ParseSourceReference(ref)) {
+          references.push_back(*std::move(parsed));
+        }
+      }
+      if (references.empty()) {
+        return std::nullopt;
+      }
+      return LaunchpadAction{
+          .label = std::move(label),
+          .payload = ViewReferencesAction{.references = std::move(references)},
+      };
+    }
+    case personal_context::proto::AutoTodoItem::Action::kBrowserTaskAction: {
+      std::optional<GURL> url =
+          ParseHttpOrHttpsUrl(action_proto.browser_task_action().target_url());
+      std::string_view prompt = base::TrimWhitespaceASCII(
+          action_proto.browser_task_action().action_prompt(), base::TRIM_ALL);
+      if (!url.has_value() || prompt.empty()) {
+        return std::nullopt;
+      }
+      return LaunchpadAction{
+          .label = std::move(label),
+          .payload =
+              BrowserTaskAction{
+                  .target_url = *std::move(url),
+                  .action_prompt = std::string(prompt),
+              },
+      };
+    }
+    case personal_context::proto::AutoTodoItem::Action::ACTION_NOT_SET:
+      return std::nullopt;
+  }
+}
+
 LaunchpadTask ToLaunchpadTask(
     const personal_context::proto::AutoTodoItem& todo) {
   if (todo.id().empty()) {
@@ -97,31 +182,18 @@ LaunchpadTask ToLaunchpadTask(
   task.description = todo.description();
   task.importance_score = todo.importance_score();
   task.status = ToLaunchpadTaskStatus(todo.status());
-  task.actionable_url = ParseHttpOrHttpsUrl(todo.actionable_url());
 
   for (const personal_context::proto::SourceReference& ref :
        todo.source_references()) {
-    if (ref.has_gmail()) {
-      if (std::optional<GURL> url = ExtractGmailUrl(ref.gmail())) {
-        task.source_references.push_back(GmailReference{
-            .url = *std::move(url),
-            .subject = std::string(ref.gmail().subject()),
-        });
-      }
-    } else if (ref.has_chrome_history_entry()) {
-      const personal_context::proto::ChromeHistoryEntry& history_proto =
-          ref.chrome_history_entry();
-      if (std::optional<GURL> url = ParseHttpOrHttpsUrl(history_proto.url())) {
-        ChromeHistoryEntry history_entry{
-            .url = *std::move(url),
-            .title = std::string(history_proto.title()),
-        };
-        if (history_proto.has_visit_timestamp()) {
-          history_entry.visit_timestamp =
-              ProtoTimestampToTime(history_proto.visit_timestamp());
-        }
-        task.source_references.push_back(std::move(history_entry));
-      }
+    if (std::optional<SourceReference> parsed = ParseSourceReference(ref)) {
+      task.source_references.push_back(*std::move(parsed));
+    }
+  }
+  for (const personal_context::proto::AutoTodoItem::Action& action_proto :
+       todo.actions()) {
+    if (std::optional<LaunchpadAction> parsed =
+            ParseLaunchpadAction(action_proto)) {
+      task.actions.push_back(*std::move(parsed));
     }
   }
   return task;

@@ -42,10 +42,52 @@ union SourceReference {
   ChromeHistoryEntry chrome_history_entry;
 };
 
-// Represents a task in Launchpad, sent browser -> WebUI via
-// `PageHandler.GenerateTasks` and `PageHandler.GetTasks`. Values are fetched
-// via Context Memory Service, but may be derived from untrusted third-party
-// content.
+// Next-step browser action opened directly by the user.
+struct HumanAction {
+  // Valid HTTP or HTTPS URL (may be 1P or untrusted 3P, derived from user
+  // context) where the user can complete the task.
+  url.mojom.Url target_url;
+};
+
+// Next-step browser action that opens cited source references together (e.g.,
+// in a tab group).
+struct ViewReferencesAction {
+  // Non-empty list of cited source references to open together.
+  array<SourceReference> references;
+};
+
+// Next-step agentic browser action.
+struct BrowserTaskAction {
+  // Valid HTTP or HTTPS URL (may be 1P or untrusted 3P, derived from user
+  // context) where agentic actuation should start.
+  url.mojom.Url target_url;
+  // Non-empty (non-whitespace) natural-language instruction prompt for
+  // agentic actuation. Sent to trusted WebUI for plain-text upfront
+  // confirmation display before launching agent (never render as HTML markup)
+  // and must not be trusted if echoed back to browser actuation (see
+  // TODO(crbug.com/585642152) to resolve prompts browser-side by task ID).
+  string action_prompt;
+};
+
+// Action-specific payload for a `LaunchpadAction`.
+union ActionPayload {
+  HumanAction human_action;
+  ViewReferencesAction view_references_action;
+  BrowserTaskAction browser_task_action;
+};
+
+// Actionable next step associated with a `LaunchpadTask`.
+struct LaunchpadAction {
+  // Concise user-facing CTA button label; may be empty (UI falls back to a
+  // default label). Derived from untrusted 3P content; render strictly as plain
+  // text.
+  string label;
+  ActionPayload payload;
+};
+
+// Represents a task in Launchpad, sent via `PageHandler.GetTasks` and
+// `Page.OnTasksChanged`. Values are fetched via Context Memory Service,
+// but may be derived from untrusted third-party content.
 //
 // WARNING: All string fields must only be rendered as text (e.g. inside text
 // bindings or `textContent`), never interpreted as HTML markup.
@@ -59,10 +101,8 @@ struct LaunchpadTask {
   float score;
   // Source references from which the task was generated.
   array<SourceReference> source_references;
-  // Optional valid HTTP or HTTPS URL to act on the task; null if absent.
-  // TODO(crbug.com/586294506): Remove this in favor of structured actions
-  // once supported server-side.
-  url.mojom.Url? actionable_url;
+  // Structured next-step actions for completing or continuing this task.
+  array<LaunchpadAction> actions;
 };
 
 // Generation state and status metadata tracked by `LaunchpadService`

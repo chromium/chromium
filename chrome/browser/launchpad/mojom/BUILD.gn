@@ -43,6 +43,26 @@ mojom("mojo_bindings") {
           cpp = "::launchpad::SourceReference"
         },
         {
+          mojom = "launchpad.mojom.HumanAction"
+          cpp = "::launchpad::HumanAction"
+        },
+        {
+          mojom = "launchpad.mojom.ViewReferencesAction"
+          cpp = "::launchpad::ViewReferencesAction"
+        },
+        {
+          mojom = "launchpad.mojom.BrowserTaskAction"
+          cpp = "::launchpad::BrowserTaskAction"
+        },
+        {
+          mojom = "launchpad.mojom.ActionPayload"
+          cpp = "::launchpad::LaunchpadAction::Payload"
+        },
+        {
+          mojom = "launchpad.mojom.LaunchpadAction"
+          cpp = "::launchpad::LaunchpadAction"
+        },
+        {
           mojom = "launchpad.mojom.LaunchpadTask"
           cpp = "::launchpad::LaunchpadTask"
         },

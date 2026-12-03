@@ -7,7 +7,7 @@ import 'chrome://context-hub/taskbox/ai_taskbox.js';
 import {browserProxyFactory, PageHandlerRemote} from 'chrome://context-hub/launchpad.mojom-webui.js';
 import type {PageRemote} from 'chrome://context-hub/launchpad.mojom-webui.js';
 import {TaskStatus} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
-import type {LaunchpadTask, SourceReference, TasksGenerationMetadata} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
+import type {LaunchpadAction, LaunchpadTask, SourceReference, TasksGenerationMetadata} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
 import type {AiTaskboxElement} from 'chrome://context-hub/taskbox/ai_taskbox.js';
 import type {TodoItemElement} from 'chrome://context-hub/taskbox/todo_item.js';
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
@@ -53,6 +53,16 @@ function createMetadata(overrides: Partial<TasksGenerationMetadata> = {}):
   };
 }
 
+function createHumanAction(
+    targetUrl: string, label = 'Open link'): LaunchpadAction {
+  return {
+    label,
+    payload: {
+      humanAction: {targetUrl},
+    },
+  };
+}
+
 function createLaunchpadTask(overrides: Partial<LaunchpadTask>): LaunchpadTask {
   return {
     id: 'task-1',
@@ -61,7 +71,7 @@ function createLaunchpadTask(overrides: Partial<LaunchpadTask>): LaunchpadTask {
     status: TaskStatus.kActive,
     score: 0.5,
     sourceReferences: [],
-    actionableUrl: 'https://example.com/action',
+    actions: [createHumanAction('https://example.com/action')],
     ...overrides,
   };
 }
@@ -127,7 +137,14 @@ suite('AiTaskboxLaunchpad', () => {
           id: 'hist-active',
           title: 'Resume Trip Research',
           score: 0.7,
-          actionableUrl: null,
+          actions: [{
+            label: 'Open research tabs',
+            payload: {
+              viewReferencesAction: {
+                references: [createHistoryRef('https://example.com/trip')],
+              },
+            },
+          }],
           sourceReferences: [createHistoryRef('https://example.com/trip')],
         }),
       ],

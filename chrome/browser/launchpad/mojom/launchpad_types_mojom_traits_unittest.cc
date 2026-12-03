@@ -56,7 +56,6 @@ TEST(LaunchpadTypesMojomTraitsTest, LaunchpadTaskRoundTrip) {
   launchpad::LaunchpadTask input_task = MakeValidTask();
   input_task.status = launchpad::LaunchpadTask::Status::kCompleted;
   input_task.importance_score = 0.75f;
-  input_task.actionable_url = GURL("https://docs.google.com/document/d/123");
   input_task.source_references.push_back(launchpad::GmailReference{
       .url = GURL("https://mail.google.com/mail/u/0/#inbox/xyz"),
       .subject = "Design review request",
@@ -71,6 +70,41 @@ TEST(LaunchpadTypesMojomTraitsTest, LaunchpadTaskRoundTrip) {
       .title = "Unset Timestamp Entry",
       .visit_timestamp = base::Time(),
   });
+  input_task.actions.push_back(launchpad::LaunchpadAction{
+      .label = "Open doc",
+      .payload =
+          launchpad::HumanAction{
+              .target_url = GURL("https://docs.google.com/document/d/123"),
+          },
+  });
+  input_task.actions.push_back(launchpad::LaunchpadAction{
+      .label = "Open references",
+      .payload =
+          launchpad::ViewReferencesAction{
+              .references =
+                  {
+                      launchpad::GmailReference{
+                          .url = GURL(
+                              "https://mail.google.com/mail/u/0/#inbox/xyz"),
+                          .subject = "Design review request",
+                      },
+                      launchpad::ChromeHistoryEntry{
+                          .url = GURL("https://docs.google.com/document/d/123"),
+                          .title = "LaunchPad Design",
+                          .visit_timestamp = base::Time::UnixEpoch() +
+                                             base::Seconds(1700000123),
+                      },
+                  },
+          },
+  });
+  input_task.actions.push_back(launchpad::LaunchpadAction{
+      .label = "Fill RSVP",
+      .payload =
+          launchpad::BrowserTaskAction{
+              .target_url = GURL("https://example.com/rsvp"),
+              .action_prompt = "Fill out the RSVP form with attending = yes.",
+          },
+  });
 
   launchpad::LaunchpadTask output_task;
   ASSERT_TRUE(
@@ -81,7 +115,6 @@ TEST(LaunchpadTypesMojomTraitsTest, LaunchpadTaskRoundTrip) {
   EXPECT_EQ(input_task.description, output_task.description);
   EXPECT_EQ(input_task.status, output_task.status);
   EXPECT_FLOAT_EQ(input_task.importance_score, output_task.importance_score);
-  EXPECT_EQ(input_task.actionable_url, output_task.actionable_url);
   ASSERT_EQ(3u, output_task.source_references.size());
 
   const auto* gmail =
@@ -106,6 +139,41 @@ TEST(LaunchpadTypesMojomTraitsTest, LaunchpadTaskRoundTrip) {
             null_timestamp_history->url);
   EXPECT_EQ("Unset Timestamp Entry", null_timestamp_history->title);
   EXPECT_TRUE(null_timestamp_history->visit_timestamp.is_null());
+
+  ASSERT_EQ(3u, output_task.actions.size());
+  EXPECT_EQ("Open doc", output_task.actions[0].label);
+  const auto* human =
+      std::get_if<launchpad::HumanAction>(&output_task.actions[0].payload);
+  ASSERT_TRUE(human);
+  EXPECT_EQ(GURL("https://docs.google.com/document/d/123"), human->target_url);
+
+  EXPECT_EQ("Open references", output_task.actions[1].label);
+  const auto* view_refs = std::get_if<launchpad::ViewReferencesAction>(
+      &output_task.actions[1].payload);
+  ASSERT_TRUE(view_refs);
+  ASSERT_EQ(2u, view_refs->references.size());
+  const auto* view_ref_gmail =
+      std::get_if<launchpad::GmailReference>(&view_refs->references[0]);
+  ASSERT_TRUE(view_ref_gmail);
+  EXPECT_EQ(GURL("https://mail.google.com/mail/u/0/#inbox/xyz"),
+            view_ref_gmail->url);
+  EXPECT_EQ("Design review request", view_ref_gmail->subject);
+  const auto* view_ref_history =
+      std::get_if<launchpad::ChromeHistoryEntry>(&view_refs->references[1]);
+  ASSERT_TRUE(view_ref_history);
+  EXPECT_EQ(GURL("https://docs.google.com/document/d/123"),
+            view_ref_history->url);
+  EXPECT_EQ("LaunchPad Design", view_ref_history->title);
+  EXPECT_EQ(base::Time::UnixEpoch() + base::Seconds(1700000123),
+            view_ref_history->visit_timestamp);
+
+  EXPECT_EQ("Fill RSVP", output_task.actions[2].label);
+  const auto* browser_task =
+      std::get_if<launchpad::BrowserTaskAction>(&output_task.actions[2].payload);
+  ASSERT_TRUE(browser_task);
+  EXPECT_EQ(GURL("https://example.com/rsvp"), browser_task->target_url);
+  EXPECT_EQ("Fill out the RSVP form with attending = yes.",
+            browser_task->action_prompt);
 }
 
 TEST(LaunchpadTypesMojomTraitsTest, MojomStructPtrToCppTask) {
@@ -115,7 +183,6 @@ TEST(LaunchpadTypesMojomTraitsTest, MojomStructPtrToCppTask) {
   mojom_task->description = "Tax folder";
   mojom_task->status = launchpad::LaunchpadTask::Status::kDismissed;
   mojom_task->score = 0.25f;
-  mojom_task->actionable_url = std::nullopt;
   mojom_task->source_references.push_back(launchpad::GmailReference{
       .url = GURL("https://mail.google.com/mail/u/0/#inbox/receipt"),
       .subject = "Order receipt",
@@ -124,6 +191,13 @@ TEST(LaunchpadTypesMojomTraitsTest, MojomStructPtrToCppTask) {
       .url = GURL("https://example.com/receipts"),
       .title = "Receipts",
       .visit_timestamp = base::Time(),
+  });
+  mojom_task->actions.push_back(launchpad::LaunchpadAction{
+      .label = "",
+      .payload =
+          launchpad::HumanAction{
+              .target_url = GURL("https://example.com/receipts"),
+          },
   });
 
   launchpad::LaunchpadTask from_mojom;
@@ -135,8 +209,13 @@ TEST(LaunchpadTypesMojomTraitsTest, MojomStructPtrToCppTask) {
   EXPECT_EQ("Tax folder", from_mojom.description);
   EXPECT_EQ(launchpad::LaunchpadTask::Status::kDismissed, from_mojom.status);
   EXPECT_FLOAT_EQ(0.25f, from_mojom.importance_score);
-  EXPECT_EQ(std::nullopt, from_mojom.actionable_url);
   ASSERT_EQ(2u, from_mojom.source_references.size());
+  ASSERT_EQ(1u, from_mojom.actions.size());
+  EXPECT_EQ("", from_mojom.actions[0].label);
+  const auto* human =
+      std::get_if<launchpad::HumanAction>(&from_mojom.actions[0].payload);
+  ASSERT_TRUE(human);
+  EXPECT_EQ(GURL("https://example.com/receipts"), human->target_url);
 
   const auto* gmail =
       std::get_if<launchpad::GmailReference>(&from_mojom.source_references[0]);
@@ -163,7 +242,7 @@ TEST(LaunchpadTypesMojomTraitsTest, RejectsEmptyId) {
           task, output));
 }
 
-TEST(LaunchpadTypesMojomTraitsTest, RejectsInvalidOrDisallowedActionableUrl) {
+TEST(LaunchpadTypesMojomTraitsTest, RejectsInvalidOrDisallowedHumanActionUrl) {
   for (const GURL& bad_url : {
            GURL(),
            GURL("not-a-url"),
@@ -171,15 +250,113 @@ TEST(LaunchpadTypesMojomTraitsTest, RejectsInvalidOrDisallowedActionableUrl) {
            GURL("javascript:alert(1)"),
            GURL("file:///etc/passwd"),
        }) {
-    launchpad::LaunchpadTask task = MakeValidTask();
-    task.actionable_url = bad_url;
+    launchpad::HumanAction action{.target_url = bad_url};
+    launchpad::HumanAction output;
+    EXPECT_FALSE(
+        mojo::test::SerializeAndDeserialize<launchpad::mojom::HumanAction>(
+            action, output))
+        << "Expected rejection for HumanAction target_url: "
+        << bad_url.possibly_invalid_spec();
+  }
+}
 
+TEST(LaunchpadTypesMojomTraitsTest, RejectsEmptyOrInvalidViewReferencesAction) {
+  launchpad::ViewReferencesAction empty_action;
+  launchpad::ViewReferencesAction empty_output;
+  EXPECT_FALSE(
+      mojo::test::SerializeAndDeserialize<
+          launchpad::mojom::ViewReferencesAction>(empty_action, empty_output));
+
+  launchpad::ViewReferencesAction bad_ref_action{
+      .references =
+          {
+              launchpad::ChromeHistoryEntry{
+                  .url = GURL("chrome://settings"),
+                  .title = "Settings",
+                  .visit_timestamp = base::Time(),
+              },
+          },
+  };
+  launchpad::ViewReferencesAction bad_ref_output;
+  EXPECT_FALSE(mojo::test::SerializeAndDeserialize<
+               launchpad::mojom::ViewReferencesAction>(bad_ref_action,
+                                                       bad_ref_output));
+}
+
+TEST(LaunchpadTypesMojomTraitsTest, RejectsInvalidBrowserTaskAction) {
+  for (const GURL& bad_url : {
+           GURL(),
+           GURL("not-a-url"),
+           GURL("chrome://settings"),
+           GURL("javascript:alert(1)"),
+           GURL("file:///etc/passwd"),
+       }) {
+    launchpad::BrowserTaskAction action{
+        .target_url = bad_url,
+        .action_prompt = "Fill form",
+    };
+    launchpad::BrowserTaskAction output;
+    EXPECT_FALSE(
+        mojo::test::SerializeAndDeserialize<launchpad::mojom::BrowserTaskAction>(
+            action, output))
+        << "Expected rejection for BrowserTaskAction target_url: "
+        << bad_url.possibly_invalid_spec();
+  }
+
+  for (const char* bad_prompt : {"", "   ", "\t\r\n"}) {
+    launchpad::BrowserTaskAction action{
+        .target_url = GURL("https://example.com/rsvp"),
+        .action_prompt = bad_prompt,
+    };
+    launchpad::BrowserTaskAction output;
+    EXPECT_FALSE(
+        mojo::test::SerializeAndDeserialize<launchpad::mojom::BrowserTaskAction>(
+            action, output))
+        << "Expected rejection for BrowserTaskAction prompt: '" << bad_prompt
+        << "'";
+  }
+}
+
+TEST(LaunchpadTypesMojomTraitsTest, RejectsInvalidTaskActions) {
+  {
+    launchpad::LaunchpadTask task = MakeValidTask();
+    task.actions.push_back(launchpad::LaunchpadAction{
+        .label = "Bad URL",
+        .payload =
+            launchpad::HumanAction{
+                .target_url = GURL("javascript:alert(1)"),
+            },
+    });
     launchpad::LaunchpadTask output;
     EXPECT_FALSE(
         mojo::test::SerializeAndDeserialize<launchpad::mojom::LaunchpadTask>(
-            task, output))
-        << "Expected rejection for actionable_url: "
-        << bad_url.possibly_invalid_spec();
+            task, output));
+  }
+  {
+    launchpad::LaunchpadTask task = MakeValidTask();
+    task.actions.push_back(launchpad::LaunchpadAction{
+        .label = "Empty references",
+        .payload = launchpad::ViewReferencesAction{},
+    });
+    launchpad::LaunchpadTask output;
+    EXPECT_FALSE(
+        mojo::test::SerializeAndDeserialize<launchpad::mojom::LaunchpadTask>(
+            task, output));
+  }
+  {
+    launchpad::LaunchpadTask task = MakeValidTask();
+    task.actions.push_back(launchpad::LaunchpadAction{
+        .label = "Whitespace prompt",
+        .payload =
+            launchpad::BrowserTaskAction{
+                .target_url = GURL("https://example.com/rsvp"),
+                .action_prompt = "   ",
+            },
+    });
+    launchpad::LaunchpadTask output;
+    EXPECT_FALSE(
+        mojo::test::SerializeAndDeserialize<launchpad::mojom::LaunchpadTask>(
+            task, output));
   }
 }
 

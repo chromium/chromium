@@ -111,7 +111,6 @@ TEST_F(LaunchpadServiceTest, GenerateTasks_ServiceSuccess) {
   todo->set_id("task_1");
   todo->set_title("Test Todo");
   todo->set_description("Test Description");
-  todo->set_actionable_url("https://example.com/action");
   todo->set_importance_score(0.85f);
   todo->set_status(personal_context::proto::AutoTodoItem::STATUS_COMPLETED);
 
@@ -132,6 +131,25 @@ TEST_F(LaunchpadServiceTest, GenerateTasks_ServiceSuccess) {
   ref_history->mutable_chrome_history_entry()
       ->mutable_visit_timestamp()
       ->set_nanos(500000000);
+
+  auto* human_action = todo->add_actions();
+  human_action->set_label("  Pay bill  ");
+  human_action->mutable_human_action()->set_target_url(
+      "https://example.com/action");
+
+  auto* view_refs_action = todo->add_actions();
+  view_refs_action->set_label("Open sources");
+  *view_refs_action->mutable_view_references_action()->add_references() =
+      *ref_gmail;
+  *view_refs_action->mutable_view_references_action()->add_references() =
+      *ref_history;
+
+  auto* browser_task_action = todo->add_actions();
+  browser_task_action->set_label("Fill form");
+  browser_task_action->mutable_browser_task_action()->set_target_url(
+      "https://example.com/rsvp");
+  browser_task_action->mutable_browser_task_action()->set_action_prompt(
+      "  Complete the RSVP form  ");
 
   personal_context::proto::Any any_response;
   expected_response.SerializeToString(any_response.mutable_value());
@@ -158,7 +176,6 @@ TEST_F(LaunchpadServiceTest, GenerateTasks_ServiceSuccess) {
   EXPECT_EQ(result->at(0).description, "Test Description");
   EXPECT_FLOAT_EQ(result->at(0).importance_score, 0.85f);
   EXPECT_EQ(result->at(0).status, LaunchpadTask::Status::kCompleted);
-  EXPECT_EQ(result->at(0).actionable_url, GURL("https://example.com/action"));
   ASSERT_EQ(result->at(0).source_references.size(), 2u);
   EXPECT_THAT(
       result->at(0).source_references[0],
@@ -170,6 +187,30 @@ TEST_F(LaunchpadServiceTest, GenerateTasks_ServiceSuccess) {
                   base::Time::UnixEpoch() + base::Seconds(1700000000) +
                       base::Nanoseconds(500000000))));
 
+  ASSERT_EQ(result->at(0).actions.size(), 3u);
+  EXPECT_EQ(result->at(0).actions[0].label, "Pay bill");
+  EXPECT_THAT(
+      result->at(0).actions[0].payload,
+      VariantWith<HumanAction>(FieldsAre(GURL("https://example.com/action"))));
+  EXPECT_EQ(result->at(0).actions[1].label, "Open sources");
+  const auto* view_refs =
+      std::get_if<ViewReferencesAction>(&result->at(0).actions[1].payload);
+  ASSERT_TRUE(view_refs);
+  ASSERT_EQ(view_refs->references.size(), 2u);
+  EXPECT_THAT(
+      view_refs->references[0],
+      VariantWith<GmailReference>(FieldsAre(
+          GURL("https://mail.google.com/mail/u/0/#inbox/123"), "Subject 1")));
+  EXPECT_THAT(view_refs->references[1],
+              VariantWith<ChromeHistoryEntry>(FieldsAre(
+                  GURL("https://example.com/history"), "History Title",
+                  base::Time::UnixEpoch() + base::Seconds(1700000000) +
+                      base::Nanoseconds(500000000))));
+  EXPECT_EQ(result->at(0).actions[2].label, "Fill form");
+  EXPECT_THAT(result->at(0).actions[2].payload,
+              VariantWith<BrowserTaskAction>(FieldsAre(
+                  GURL("https://example.com/rsvp"), "Complete the RSVP form")));
+
   base::test::TestFuture<std::vector<LaunchpadTask>> get_future;
   service_.GetAllTasks(get_future.GetCallback());
   std::vector<LaunchpadTask> cached_tasks = get_future.Take();
@@ -177,6 +218,7 @@ TEST_F(LaunchpadServiceTest, GenerateTasks_ServiceSuccess) {
   EXPECT_EQ(cached_tasks[0].id, "task_1");
   EXPECT_EQ(cached_tasks[0].title, "Test Todo");
   EXPECT_EQ(cached_tasks[0].status, LaunchpadTask::Status::kCompleted);
+  ASSERT_EQ(cached_tasks[0].actions.size(), 3u);
 }
 
 TEST_F(LaunchpadServiceTest, GenerateTasks_FiltersEmptyIdAndInvalidUrls) {
@@ -187,12 +229,55 @@ TEST_F(LaunchpadServiceTest, GenerateTasks_FiltersEmptyIdAndInvalidUrls) {
   auto* empty_id_todo = expected_response.add_todos();
   empty_id_todo->set_title("Missing ID");
 
-  // Task with valid ID but non-HTTP(S) URLs and sub-second Unix timestamp.
+  // Task with valid ID, non-HTTP(S) URLs, invalid actions, and sub-second Unix
+  // timestamp.
   auto* todo = expected_response.add_todos();
   todo->set_id("task_valid");
   todo->set_title("Valid Task");
-  todo->set_actionable_url("javascript:alert(1)");
   todo->set_status(personal_context::proto::AutoTodoItem::STATUS_DISMISSED);
+
+  auto* bad_human_action = todo->add_actions();
+  bad_human_action->set_label("Bad link");
+  bad_human_action->mutable_human_action()->set_target_url(
+      "javascript:alert(1)");
+
+  auto* empty_view_refs_action = todo->add_actions();
+  empty_view_refs_action->set_label("Bad refs");
+  empty_view_refs_action->mutable_view_references_action()
+      ->add_references()
+      ->mutable_chrome_history_entry()
+      ->set_url("chrome://settings");
+
+  auto* empty_prompt_action = todo->add_actions();
+  empty_prompt_action->set_label("No prompt");
+  empty_prompt_action->mutable_browser_task_action()->set_target_url(
+      "https://example.com/ok");
+  empty_prompt_action->mutable_browser_task_action()->set_action_prompt("   ");
+
+  auto* bad_url_browser_task_action = todo->add_actions();
+  bad_url_browser_task_action->set_label("Bad AB URL");
+  bad_url_browser_task_action->mutable_browser_task_action()->set_target_url(
+      "file:///etc/passwd");
+  bad_url_browser_task_action->mutable_browser_task_action()->set_action_prompt(
+      "Run something");
+
+  auto* unset_action = todo->add_actions();
+  unset_action->set_label("Unset oneof");
+
+  // Valid ViewReferencesAction containing one bad ref and one valid ref should
+  // keep only the valid ref.
+  auto* mixed_view_refs_action = todo->add_actions();
+  mixed_view_refs_action->set_label("   ");
+  mixed_view_refs_action->mutable_view_references_action()
+      ->add_references()
+      ->mutable_chrome_history_entry()
+      ->set_url("file:///etc/passwd");
+  auto* valid_action_ref =
+      mixed_view_refs_action->mutable_view_references_action()
+          ->add_references();
+  valid_action_ref->mutable_chrome_history_entry()->set_url(
+      "https://example.com/valid-ref");
+  valid_action_ref->mutable_chrome_history_entry()->set_title("Valid Ref");
 
   auto* bad_gmail = todo->add_source_references();
   bad_gmail->mutable_gmail()->mutable_message_urls()->set_desktop_web_url(
@@ -243,7 +328,16 @@ TEST_F(LaunchpadServiceTest, GenerateTasks_FiltersEmptyIdAndInvalidUrls) {
   ASSERT_EQ(result->size(), 1u);
   EXPECT_EQ(result->at(0).id, "task_valid");
   EXPECT_EQ(result->at(0).status, LaunchpadTask::Status::kDismissed);
-  EXPECT_FALSE(result->at(0).actionable_url.has_value());
+  ASSERT_EQ(result->at(0).actions.size(), 1u);
+  EXPECT_EQ(result->at(0).actions[0].label, "");
+  const auto* view_refs =
+      std::get_if<ViewReferencesAction>(&result->at(0).actions[0].payload);
+  ASSERT_TRUE(view_refs);
+  ASSERT_EQ(view_refs->references.size(), 1u);
+  EXPECT_THAT(
+      view_refs->references[0],
+      VariantWith<ChromeHistoryEntry>(FieldsAre(
+          GURL("https://example.com/valid-ref"), "Valid Ref", base::Time())));
   ASSERT_EQ(result->at(0).source_references.size(), 2u);
   EXPECT_THAT(result->at(0).source_references[0],
               VariantWith<ChromeHistoryEntry>(FieldsAre(

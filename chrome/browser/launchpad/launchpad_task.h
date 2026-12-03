@@ -31,6 +31,34 @@ struct ChromeHistoryEntry {
 // Source reference from which a `LaunchpadTask` was generated.
 using SourceReference = std::variant<GmailReference, ChromeHistoryEntry>;
 
+// Next-step browser action opened directly by the user.
+struct HumanAction {
+  GURL target_url;
+};
+
+// Next-step browser action that opens cited source references together (e.g.,
+// in a tab group).
+struct ViewReferencesAction {
+  std::vector<SourceReference> references;
+};
+
+// Next-step agentic browser action.
+struct BrowserTaskAction {
+  GURL target_url;
+  std::string action_prompt;
+};
+
+// Actionable next step associated with a `LaunchpadTask`.
+struct LaunchpadAction {
+  using Payload =
+      std::variant<HumanAction, ViewReferencesAction, BrowserTaskAction>;
+
+  // Concise user-facing CTA button label; may be empty (UI falls back to a
+  // default label).
+  std::string label;
+  Payload payload;
+};
+
 // Structure representing a Launchpad task stored in `TasksStore`.
 struct LaunchpadTask {
   enum class Status {
@@ -55,9 +83,8 @@ struct LaunchpadTask {
   // Source references from which the task was generated.
   std::vector<SourceReference> source_references;
 
-  // Actionable URL where the user can complete the task. `std::nullopt` if
-  // using source references instead.
-  std::optional<GURL> actionable_url;
+  // Structured next-step actions for completing or continuing this task.
+  std::vector<LaunchpadAction> actions;
 };
 
 // Generation state and status metadata tracked by `LaunchpadService`.

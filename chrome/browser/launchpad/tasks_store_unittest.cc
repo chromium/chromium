@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "base/strings/strcat.h"
@@ -37,7 +38,11 @@ TEST_F(TasksStoreTest, AddAllTasksAndGetTasks) {
   task1.title = "Task 1";
   task1.source_references = {GmailReference{
       .url = GURL("https://mail.google.com/123"), .subject = "Test Subject"}};
-  task1.actionable_url = GURL("https://example.com/checkin");
+  task1.actions = {LaunchpadAction{
+      .label = "Check in",
+      .payload =
+          HumanAction{.target_url = GURL("https://example.com/check-in")},
+  }};
 
   LaunchpadTask task2;
   task2.id = "task_2";
@@ -56,7 +61,12 @@ TEST_F(TasksStoreTest, AddAllTasksAndGetTasks) {
   EXPECT_EQ(tasks[0].title, "Task 1");
   EXPECT_EQ(tasks[0].status, LaunchpadTask::Status::kActive);
   ASSERT_EQ(tasks[0].source_references.size(), 1u);
-  EXPECT_EQ(tasks[0].actionable_url, GURL("https://example.com/checkin"));
+  ASSERT_EQ(tasks[0].actions.size(), 1u);
+  EXPECT_EQ(tasks[0].actions[0].label, "Check in");
+  const auto* human_action =
+      std::get_if<HumanAction>(&tasks[0].actions[0].payload);
+  ASSERT_TRUE(human_action);
+  EXPECT_EQ(human_action->target_url, GURL("https://example.com/check-in"));
   EXPECT_EQ(tasks[1].id, "task_2");
   EXPECT_EQ(tasks[1].title, "Task 2");
 }

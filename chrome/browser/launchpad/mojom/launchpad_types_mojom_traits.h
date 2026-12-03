@@ -85,6 +85,86 @@ struct UnionTraits<launchpad::mojom::SourceReferenceDataView,
 };
 
 template <>
+struct StructTraits<launchpad::mojom::HumanActionDataView,
+                    launchpad::HumanAction> {
+  static const GURL& target_url(const launchpad::HumanAction& action) {
+    return action.target_url;
+  }
+
+  static bool Read(launchpad::mojom::HumanActionDataView data,
+                   launchpad::HumanAction* out);
+};
+
+template <>
+struct StructTraits<launchpad::mojom::ViewReferencesActionDataView,
+                    launchpad::ViewReferencesAction> {
+  static const std::vector<launchpad::SourceReference>& references(
+      const launchpad::ViewReferencesAction& action) {
+    return action.references;
+  }
+
+  static bool Read(launchpad::mojom::ViewReferencesActionDataView data,
+                   launchpad::ViewReferencesAction* out);
+};
+
+template <>
+struct StructTraits<launchpad::mojom::BrowserTaskActionDataView,
+                    launchpad::BrowserTaskAction> {
+  static const GURL& target_url(const launchpad::BrowserTaskAction& action) {
+    return action.target_url;
+  }
+
+  static const std::string& action_prompt(
+      const launchpad::BrowserTaskAction& action) {
+    return action.action_prompt;
+  }
+
+  static bool Read(launchpad::mojom::BrowserTaskActionDataView data,
+                   launchpad::BrowserTaskAction* out);
+};
+
+template <>
+struct UnionTraits<launchpad::mojom::ActionPayloadDataView,
+                   launchpad::LaunchpadAction::Payload> {
+  static launchpad::mojom::ActionPayloadDataView::Tag GetTag(
+      const launchpad::LaunchpadAction::Payload& payload);
+
+  static const launchpad::HumanAction& human_action(
+      const launchpad::LaunchpadAction::Payload& payload) {
+    return std::get<launchpad::HumanAction>(payload);
+  }
+
+  static const launchpad::ViewReferencesAction& view_references_action(
+      const launchpad::LaunchpadAction::Payload& payload) {
+    return std::get<launchpad::ViewReferencesAction>(payload);
+  }
+
+  static const launchpad::BrowserTaskAction& browser_task_action(
+      const launchpad::LaunchpadAction::Payload& payload) {
+    return std::get<launchpad::BrowserTaskAction>(payload);
+  }
+
+  static bool Read(launchpad::mojom::ActionPayloadDataView data,
+                   launchpad::LaunchpadAction::Payload* out);
+};
+
+template <>
+struct StructTraits<launchpad::mojom::LaunchpadActionDataView,
+                    launchpad::LaunchpadAction> {
+  static const std::string& label(const launchpad::LaunchpadAction& action) {
+    return action.label;
+  }
+
+  static const launchpad::LaunchpadAction::Payload& payload(
+      const launchpad::LaunchpadAction& action) {
+    return action.payload;
+  }
+
+  static bool Read(launchpad::mojom::LaunchpadActionDataView data,
+                   launchpad::LaunchpadAction* out);
+};
+
+template <>
 struct StructTraits<launchpad::mojom::LaunchpadTaskDataView,
                     launchpad::LaunchpadTask> {
   static const std::string& id(const launchpad::LaunchpadTask& task) {
@@ -107,9 +187,9 @@ struct StructTraits<launchpad::mojom::LaunchpadTaskDataView,
       const launchpad::LaunchpadTask& task) {
     return task.source_references;
   }
-  static const std::optional<GURL>& actionable_url(
+  static const std::vector<launchpad::LaunchpadAction>& actions(
       const launchpad::LaunchpadTask& task) {
-    return task.actionable_url;
+    return task.actions;
   }
 
   static bool Read(launchpad::mojom::LaunchpadTaskDataView data,

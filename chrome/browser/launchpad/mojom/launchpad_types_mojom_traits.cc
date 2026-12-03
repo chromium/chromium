@@ -9,6 +9,7 @@
 #include <variant>
 
 #include "base/notreached.h"
+#include "base/strings/string_util.h"
 #include "mojo/public/cpp/base/time_mojom_traits.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "url/mojom/url_gurl_mojom_traits.h"
@@ -106,6 +107,95 @@ bool UnionTraits<launchpad::mojom::SourceReferenceDataView,
 }
 
 // static
+bool StructTraits<
+    launchpad::mojom::HumanActionDataView,
+    launchpad::HumanAction>::Read(launchpad::mojom::HumanActionDataView data,
+                                  launchpad::HumanAction* out) {
+  return data.ReadTargetUrl(&out->target_url) && out->target_url.is_valid() &&
+         out->target_url.SchemeIsHTTPOrHTTPS();
+}
+
+// static
+bool StructTraits<launchpad::mojom::ViewReferencesActionDataView,
+                  launchpad::ViewReferencesAction>::
+    Read(launchpad::mojom::ViewReferencesActionDataView data,
+         launchpad::ViewReferencesAction* out) {
+  return data.ReadReferences(&out->references) && !out->references.empty();
+}
+
+// static
+bool StructTraits<launchpad::mojom::BrowserTaskActionDataView,
+                  launchpad::BrowserTaskAction>::
+    Read(launchpad::mojom::BrowserTaskActionDataView data,
+         launchpad::BrowserTaskAction* out) {
+  return data.ReadTargetUrl(&out->target_url) && out->target_url.is_valid() &&
+         out->target_url.SchemeIsHTTPOrHTTPS() &&
+         data.ReadActionPrompt(&out->action_prompt) &&
+         !base::TrimWhitespaceASCII(out->action_prompt, base::TRIM_ALL).empty();
+}
+
+// static
+launchpad::mojom::ActionPayloadDataView::Tag
+UnionTraits<launchpad::mojom::ActionPayloadDataView,
+            launchpad::LaunchpadAction::Payload>::
+    GetTag(const launchpad::LaunchpadAction::Payload& payload) {
+  using Tag = launchpad::mojom::ActionPayloadDataView::Tag;
+  return std::visit(
+      absl::Overload{
+          [](const launchpad::HumanAction&) { return Tag::kHumanAction; },
+          [](const launchpad::ViewReferencesAction&) {
+            return Tag::kViewReferencesAction;
+          },
+          [](const launchpad::BrowserTaskAction&) {
+            return Tag::kBrowserTaskAction;
+          },
+      },
+      payload);
+}
+
+// static
+bool UnionTraits<launchpad::mojom::ActionPayloadDataView,
+                 launchpad::LaunchpadAction::Payload>::
+    Read(launchpad::mojom::ActionPayloadDataView data,
+         launchpad::LaunchpadAction::Payload* out) {
+  switch (data.tag()) {
+    case launchpad::mojom::ActionPayloadDataView::Tag::kHumanAction: {
+      launchpad::HumanAction human_action;
+      if (!data.ReadHumanAction(&human_action)) {
+        return false;
+      }
+      *out = std::move(human_action);
+      return true;
+    }
+    case launchpad::mojom::ActionPayloadDataView::Tag::kViewReferencesAction: {
+      launchpad::ViewReferencesAction view_references_action;
+      if (!data.ReadViewReferencesAction(&view_references_action)) {
+        return false;
+      }
+      *out = std::move(view_references_action);
+      return true;
+    }
+    case launchpad::mojom::ActionPayloadDataView::Tag::kBrowserTaskAction: {
+      launchpad::BrowserTaskAction browser_task_action;
+      if (!data.ReadBrowserTaskAction(&browser_task_action)) {
+        return false;
+      }
+      *out = std::move(browser_task_action);
+      return true;
+    }
+  }
+  return false;
+}
+
+// static
+bool StructTraits<launchpad::mojom::LaunchpadActionDataView,
+                  launchpad::LaunchpadAction>::
+    Read(launchpad::mojom::LaunchpadActionDataView data,
+         launchpad::LaunchpadAction* out) {
+  return data.ReadLabel(&out->label) && data.ReadPayload(&out->payload);
+}
+
+// static
 bool StructTraits<launchpad::mojom::LaunchpadTaskDataView,
                   launchpad::LaunchpadTask>::
     Read(launchpad::mojom::LaunchpadTaskDataView data,
@@ -115,12 +205,7 @@ bool StructTraits<launchpad::mojom::LaunchpadTaskDataView,
       !data.ReadDescription(&out->description) ||
       !data.ReadStatus(&out->status) ||
       !data.ReadSourceReferences(&out->source_references) ||
-      !data.ReadActionableUrl(&out->actionable_url)) {
-    return false;
-  }
-  if (out->actionable_url.has_value() &&
-      (!out->actionable_url->is_valid() ||
-       !out->actionable_url->SchemeIsHTTPOrHTTPS())) {
+      !data.ReadActions(&out->actions)) {
     return false;
   }
   const float score = data.score();

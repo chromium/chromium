@@ -252,7 +252,6 @@ TEST_F(LaunchpadPageHandlerTest, GenerateAndGetTasks_MapsFieldsCorrectly) {
   todo->set_id("task_1");
   todo->set_title("Pay utility bill");
   todo->set_description("Due Friday");
-  todo->set_actionable_url("https://example.com/pay");
   todo->set_importance_score(0.9f);
   todo->set_status(personal_context::proto::AutoTodoItem::STATUS_ACTIVE);
 
@@ -268,6 +267,23 @@ TEST_F(LaunchpadPageHandlerTest, GenerateAndGetTasks_MapsFieldsCorrectly) {
   history_ref->mutable_chrome_history_entry()
       ->mutable_visit_timestamp()
       ->set_seconds(1700000000);
+
+  auto* human_action = todo->add_actions();
+  human_action->set_label("Pay bill");
+  human_action->mutable_human_action()->set_target_url(
+      "https://example.com/pay");
+
+  auto* view_refs_action = todo->add_actions();
+  view_refs_action->set_label("Open sources");
+  *view_refs_action->mutable_view_references_action()->add_references() =
+      *gmail_ref;
+
+  auto* browser_task_action = todo->add_actions();
+  browser_task_action->set_label("Pay with Agent");
+  browser_task_action->mutable_browser_task_action()->set_target_url(
+      "https://example.com/pay");
+  browser_task_action->mutable_browser_task_action()->set_action_prompt(
+      "Navigate to billing portal and prepare payment.");
 
   EXPECT_CALL(
       *mock_personal_context_service_,
@@ -314,7 +330,24 @@ TEST_F(LaunchpadPageHandlerTest, GenerateAndGetTasks_MapsFieldsCorrectly) {
   EXPECT_EQ("Due Friday", task.description);
   EXPECT_EQ(launchpad::LaunchpadTask::Status::kActive, task.status);
   EXPECT_FLOAT_EQ(0.9f, task.importance_score);
-  EXPECT_EQ(GURL("https://example.com/pay"), task.actionable_url);
+  ASSERT_EQ(3u, task.actions.size());
+  EXPECT_EQ("Pay bill", task.actions[0].label);
+  const auto* human =
+      std::get_if<launchpad::HumanAction>(&task.actions[0].payload);
+  ASSERT_TRUE(human);
+  EXPECT_EQ(GURL("https://example.com/pay"), human->target_url);
+  EXPECT_EQ("Open sources", task.actions[1].label);
+  const auto* view_refs =
+      std::get_if<launchpad::ViewReferencesAction>(&task.actions[1].payload);
+  ASSERT_TRUE(view_refs);
+  ASSERT_EQ(1u, view_refs->references.size());
+  EXPECT_EQ("Pay with Agent", task.actions[2].label);
+  const auto* browser_task =
+      std::get_if<launchpad::BrowserTaskAction>(&task.actions[2].payload);
+  ASSERT_TRUE(browser_task);
+  EXPECT_EQ(GURL("https://example.com/pay"), browser_task->target_url);
+  EXPECT_EQ("Navigate to billing portal and prepare payment.",
+            browser_task->action_prompt);
   ASSERT_EQ(2u, task.source_references.size());
   const auto* gmail =
       std::get_if<launchpad::GmailReference>(&task.source_references[0]);
