@@ -9,7 +9,7 @@
 #include "base/strings/stringprintf.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/webui/webui_url_utils.h"
+#include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_config.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/grit/browser_resources.h"
 #include "components/prefs/pref_service.h"
@@ -109,11 +109,11 @@ IncognitoNavigationThrottle::WillStartRequest() {
     return content::NavigationThrottle::PROCEED;
   }
 
-  // Allow-list internal Top Chrome WebUIs.
-  // These are part of the browser's own UI (like the reload button, tab search,
-  // etc.) and do not access the web.
+  // Allow-list internal Top Chrome WebUIs (like the reload button, tab search,
+  // etc.) that are part of the browser's own UI. Any embedded web frames inside
+  // them are still checked by this throttle.
   const GURL& url = navigation_handle()->GetURL();
-  if (IsTopChromeWebUIURL(url)) {
+  if (TopChromeWebUIConfig::From(profile_, url) != nullptr) {
     return content::NavigationThrottle::PROCEED;
   }
 

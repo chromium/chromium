@@ -3,10 +3,17 @@
 // found in the LICENSE file.
 #include "chrome/browser/enterprise/incognito/incognito_navigation_throttle.h"
 
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/ref_counted_memory.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
@@ -17,23 +24,36 @@
 #include "chrome/browser/sync/test/integration/extensions_helper.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/webui/top_chrome/top_chrome_web_ui_controller.h"
+#include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_config.h"
+#include "chrome/browser/ui/webui/top_chrome/untrusted_top_chrome_web_ui_controller.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/policy_constants.h"
+#include "content/public/browser/browser_context.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_ui.h"
+#include "content/public/browser/web_ui_data_source.h"
 #include "content/public/common/content_features.h"
+#include "content/public/common/url_constants.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
+#include "content/public/test/scoped_web_ui_controller_factory_registration.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/common/extension.h"
+#include "net/base/net_errors.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "services/network/public/mojom/content_security_policy.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "url/gurl.h"
 
 using testing::NotNull;
 
@@ -249,8 +269,89 @@ IN_PROC_BROWSER_TEST_F(IncognitoNavigationThrottleBrowserTest,
       IsMissingExtensionsBlockingPageSown(incognito_browser(), extensions));
 }
 
+namespace {
+
+constexpr char kTestDedicatedTopChromeHost[] = "test-dedicated-top-chrome";
+constexpr char kTestUntrustedTopChromeURL[] =
+    "chrome-untrusted://test-untrusted-top-chrome/";
+
+content::WebUIDataSource* AddTestHtmlDataSource(
+    content::BrowserContext* browser_context,
+    const std::string& source_name) {
+  content::WebUIDataSource* source =
+      content::WebUIDataSource::CreateAndAdd(browser_context, source_name);
+  source->SetRequestFilter(
+      base::BindRepeating([](const std::string& path) { return true; }),
+      base::BindRepeating(
+          [](const std::string& path,
+             content::WebUIDataSource::GotDataCallback callback) {
+            std::move(callback).Run(
+                base::MakeRefCounted<base::RefCountedString>(
+                    "<html><body>Top Chrome Test</body></html>"));
+          }));
+  return source;
+}
+
+class TestTopChromeWebUIController : public TopChromeWebUIController {
+ public:
+  explicit TestTopChromeWebUIController(content::WebUI* web_ui)
+      : TopChromeWebUIController(web_ui) {
+    AddTestHtmlDataSource(web_ui->GetWebContents()->GetBrowserContext(),
+                          kTestDedicatedTopChromeHost);
+  }
+
+  static std::string_view GetWebUIName() { return "TestTopChrome"; }
+};
+
+class TestUntrustedTopChromeWebUIController
+    : public UntrustedTopChromeWebUIController {
+ public:
+  explicit TestUntrustedTopChromeWebUIController(content::WebUI* web_ui)
+      : UntrustedTopChromeWebUIController(web_ui) {
+    content::WebUIDataSource* source =
+        AddTestHtmlDataSource(web_ui->GetWebContents()->GetBrowserContext(),
+                              kTestUntrustedTopChromeURL);
+    source->OverrideContentSecurityPolicy(
+        network::mojom::CSPDirectiveName::FrameSrc, "frame-src http: https:;");
+  }
+
+  static std::string_view GetWebUIName() { return "TestUntrustedTopChrome"; }
+};
+
+class TestDisabledTopChromeWebUIConfig
+    : public DefaultTopChromeWebUIConfig<TestTopChromeWebUIController> {
+ public:
+  TestDisabledTopChromeWebUIConfig()
+      : DefaultTopChromeWebUIConfig(content::kChromeUIScheme,
+                                    kTestDisabledTopChromeHost) {}
+
+  bool IsWebUIEnabled(content::BrowserContext* browser_context) override {
+    return false;
+  }
+
+ private:
+  static constexpr char kTestDisabledTopChromeHost[] =
+      "test-disabled-top-chrome";
+};
+
+}  // namespace
+
 IN_PROC_BROWSER_TEST_F(IncognitoNavigationThrottleBrowserTest,
                        Policy_AllowsTopChromeWebUI) {
+  content::ScopedWebUIConfigRegistration dedicated_top_chrome_config(
+      std::make_unique<
+          DefaultTopChromeWebUIConfig<TestTopChromeWebUIController>>(
+          content::kChromeUIScheme, kTestDedicatedTopChromeHost,
+          TopChromeWebUIConfig::ProcessModel::kDedicatedProcess));
+  static constexpr char kTestUntrustedTopChromeHost[] =
+      "test-untrusted-top-chrome";
+  content::ScopedWebUIConfigRegistration untrusted_top_chrome_config(
+      std::make_unique<
+          DefaultTopChromeWebUIConfig<TestUntrustedTopChromeWebUIController>>(
+          content::kChromeUIUntrustedScheme, kTestUntrustedTopChromeHost));
+  content::ScopedWebUIConfigRegistration disabled_top_chrome_config(
+      std::make_unique<TestDisabledTopChromeWebUIConfig>());
+
   const extensions::Extension* extension = InstallExtension();
   SetMandatoryExtensionsForIncognitoNavigation({extension->id()});
 
@@ -259,18 +360,58 @@ IN_PROC_BROWSER_TEST_F(IncognitoNavigationThrottleBrowserTest,
   EXPECT_TRUE(IsUnallowedExtensionsBlockingPageSown(incognito_browser(),
                                                     {extension->name()}));
 
-  // Navigate to a Top Chrome WebUI URL. Content is allowed.
-  const GURL top_chrome_url(chrome::kChromeUITabSearchURL);
-  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-      incognito_browser(), top_chrome_url,
-      ui::mojom::WindowOpenDisposition::kCurrentTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
-
+  // Incognito-enabled Top Chrome WebUIs are allowed regardless of process model
+  // or scheme. `content::NavigateToURL()` also asserts that each navigation
+  // commits without an error page.
+  static constexpr char kTestDedicatedTopChromeURL[] =
+      "chrome://test-dedicated-top-chrome/";
   content::WebContents* web_contents =
       incognito_browser()->GetTabStripModel()->GetActiveWebContents();
-  EXPECT_EQ(top_chrome_url, web_contents->GetLastCommittedURL());
-  EXPECT_FALSE(IsUnallowedExtensionsBlockingPageSown(incognito_browser(),
-                                                     {extension->name()}));
+  for (const char* url_str :
+       {chrome::kChromeUITabSearchURL, kTestDedicatedTopChromeURL,
+        kTestUntrustedTopChromeURL}) {
+    const GURL top_chrome_url(url_str);
+    SCOPED_TRACE(top_chrome_url.spec());
+    EXPECT_TRUE(content::NavigateToURL(web_contents, top_chrome_url));
+    EXPECT_FALSE(IsUnallowedExtensionsBlockingPageSown(incognito_browser(),
+                                                       {extension->name()}));
+  }
+
+  // Embedded web frames inside an allowed `chrome-untrusted://` Top Chrome
+  // WebUI are still checked and blocked by `IncognitoNavigationThrottle`.
+  {
+    ASSERT_TRUE(
+        content::NavigateToURL(web_contents, GURL(kTestUntrustedTopChromeURL)));
+    const GURL embedded_web_url =
+        embedded_test_server()->GetURL("/simple_page.html");
+    content::TestNavigationObserver observer(web_contents, 1);
+    ASSERT_TRUE(content::ExecJs(
+        web_contents,
+        content::JsReplace("const iframe = document.createElement('iframe');"
+                           "iframe.src = $1;"
+                           "document.body.appendChild(iframe);",
+                           embedded_web_url)));
+    observer.Wait();
+    EXPECT_EQ(embedded_web_url, observer.last_navigation_url());
+    EXPECT_FALSE(observer.last_navigation_succeeded());
+    EXPECT_EQ(net::ERR_BLOCKED_BY_ADMINISTRATOR,
+              observer.last_net_error_code());
+  }
+
+  // Non-Top Chrome WebUIs and disabled Top Chrome WebUIs are still blocked.
+  static constexpr char kTestDisabledTopChromeURL[] =
+      "chrome://test-disabled-top-chrome/";
+  for (const char* url_str :
+       {chrome::kChromeUIVersionURL, kTestDisabledTopChromeURL}) {
+    const GURL blocked_url(url_str);
+    SCOPED_TRACE(blocked_url.spec());
+    ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+        incognito_browser(), blocked_url,
+        ui::mojom::WindowOpenDisposition::kCurrentTab,
+        ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+    EXPECT_TRUE(IsUnallowedExtensionsBlockingPageSown(incognito_browser(),
+                                                      {extension->name()}));
+  }
 }
 
 }  // namespace enterprise_incognito
