@@ -1166,6 +1166,7 @@ source_set("interactive_ui_tests") {
       "//components/sessions",
       "//components/strings:components_strings",
       "//extensions/common",
+      "//google_apis",
       "//services/network:test_support",
       "//third_party/lens_server_proto:lens_overlay_proto",
       "//ui/base/interaction:test_support",
