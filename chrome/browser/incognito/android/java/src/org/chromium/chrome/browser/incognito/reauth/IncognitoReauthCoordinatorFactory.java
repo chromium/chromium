@@ -6,18 +6,21 @@ package org.chromium.chrome.browser.incognito.reauth;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.VisibleForTesting;
 
+import org.chromium.base.ContextUtils;
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.hub.HubManager;
 import org.chromium.chrome.browser.hub.PaneManager;
+import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthManager.IncognitoReauthCallback;
 import org.chromium.chrome.browser.layouts.LayoutManager;
 import org.chromium.chrome.browser.layouts.LayoutType;
@@ -183,8 +186,19 @@ public class IncognitoReauthCoordinatorFactory {
      * @return {@link Runnable} to use when the user presses back while the re-auth is being shown.
      */
     Runnable getBackPressRunnable() {
-        // Both "See other tabs" and back-press shares the same logic.
+        // An Incognito window has no regular tabs to show, so "See other tabs" does not apply
+        // there. Send the window to the background instead, as back press does in a regular
+        // window with nothing left to go back to.
+        if (mIsTabbedActivity && IncognitoUtils.shouldOpenIncognitoAsWindow()) {
+            return this::moveTaskToBack;
+        }
+        // Otherwise, both "See other tabs" and back-press share the same logic.
         return getSeeOtherTabsRunnable();
+    }
+
+    private void moveTaskToBack() {
+        Activity activity = ContextUtils.activityFromContext(mContext);
+        if (activity != null) activity.moveTaskToBack(/* nonRoot= */ true);
     }
 
     /**

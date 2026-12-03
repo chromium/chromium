@@ -16,6 +16,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 
@@ -30,6 +31,8 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.ParameterizedRobolectricTestRunner;
+import org.robolectric.Robolectric;
+import org.robolectric.Shadows;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.DeviceInfo;
@@ -40,6 +43,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.hub.HubManager;
 import org.chromium.chrome.browser.hub.PaneId;
 import org.chromium.chrome.browser.hub.PaneManager;
+import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.layouts.LayoutManager;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.tab_ui.TabSwitcherCustomViewManager;
@@ -100,6 +104,10 @@ public class IncognitoReauthCoordinatorFactoryTest {
 
     @Before
     public void setUp() {
+        // Incognito opening as a window has its own test. Pin it off here so that the other tests
+        // do not depend on the display size Robolectric emulates.
+        IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(false);
+
         when(mHubManagerMock.getPaneManager()).thenReturn(mPaneManagerMock);
         mHubManagerSupplier.set(mHubManagerMock);
 
@@ -295,6 +303,35 @@ public class IncognitoReauthCoordinatorFactoryTest {
         } else {
             doNothing().when(mContextMock).startActivity(mIntentMock);
             backPressRunnable.run();
+            verify(mContextMock, times(1)).startActivity(mIntentMock);
+        }
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW)
+    public void testBackPressRunnable_IncognitoAsWindow_MovesTaskToBack_ExceptForCct() {
+        IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(true);
+        if (mIsTabbedActivity) {
+            Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+            mIncognitoReauthCoordinatorFactory =
+                    new IncognitoReauthCoordinatorFactory(
+                            activity,
+                            mTabModelSelectorMock,
+                            mModalDialogManagerMock,
+                            mIncognitoReauthManagerMock,
+                            mLayoutManagerMock,
+                            mHubManagerSupplier,
+                            mIntentMock,
+                            /* isTabbedActivity= */ true);
+
+            mIncognitoReauthCoordinatorFactory.getBackPressRunnable().run();
+
+            // The regular model must not be selected in an Incognito window. tearDown() verifies
+            // that the tab model selector and the layout manager were left untouched.
+            assertTrue(Shadows.shadowOf(activity).isTaskMovedToBack());
+        } else {
+            doNothing().when(mContextMock).startActivity(mIntentMock);
+            mIncognitoReauthCoordinatorFactory.getBackPressRunnable().run();
             verify(mContextMock, times(1)).startActivity(mIntentMock);
         }
     }
