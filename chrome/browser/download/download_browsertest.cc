@@ -10,6 +10,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -26,6 +27,7 @@
 #include "base/memory/ref_counted.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
@@ -5464,4 +5466,197 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, DownloadFromWebApp) {
   auto* web_app_data = DownloadItemWebAppData::Get(all_downloads[0]);
   EXPECT_NE(web_app_data, nullptr);
   EXPECT_EQ(web_app_data->id(), app_id);
+}
+
+IN_PROC_BROWSER_TEST_F(DownloadTest, PRE_HistoryValidationOnReload) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::FilePath external_dir =
+      browser()->GetProfile()->GetPath().AppendASCII("external_sample_dir");
+  ASSERT_TRUE(base::CreateDirectory(external_dir));
+
+  base::FilePath transient_path =
+      external_dir.AppendASCII("transient_existing.txt");
+  base::FilePath interrupted_path =
+      external_dir.AppendASCII("interrupted_existing.txt");
+  base::FilePath completed_path =
+      external_dir.AppendASCII("completed_existing.txt");
+
+  ASSERT_TRUE(base::WriteFile(transient_path, "original transient content"));
+  ASSERT_TRUE(
+      base::WriteFile(interrupted_path, "original interrupted content"));
+  ASSERT_TRUE(base::WriteFile(completed_path, "completed file content"));
+
+  history::HistoryService* history_service =
+      HistoryServiceFactory::GetForProfile(browser()->GetProfile(),
+                                           ServiceAccessType::EXPLICIT_ACCESS);
+  ASSERT_NE(history_service, nullptr);
+
+  const base::Time now = base::Time::Now();
+  auto insert_row = [&](history::DownloadId id, const std::string& guid,
+                        const base::FilePath& path, const GURL& url,
+                        history::DownloadState state,
+                        download::DownloadInterruptReason reason,
+                        history::DownloadDangerType danger_type, bool transient,
+                        const std::string& etag) {
+    history::DownloadRow row;
+    row.id = id;
+    row.guid = guid;
+    row.current_path = path;
+    row.target_path = path;
+    row.url_chain = {url};
+    row.start_time = now;
+    row.end_time =
+        state == history::DownloadState::COMPLETE ? now : base::Time();
+    row.received_bytes = state == history::DownloadState::COMPLETE ? 22 : 0;
+    row.total_bytes = 22;
+    row.state = state;
+    row.danger_type = danger_type;
+    row.interrupt_reason = history::ToHistoryDownloadInterruptReason(reason);
+    row.transient = transient;
+    row.etag = etag;
+    row.mime_type = "text/plain";
+    row.original_mime_type = "text/plain";
+
+    base::RunLoop loop;
+    history_service->CreateDownload(
+        row, base::BindLambdaForTesting([&](bool success) {
+          EXPECT_TRUE(success);
+          loop.Quit();
+        }));
+    loop.Run();
+  };
+
+  insert_row(501, "11111111-1111-4111-8111-111111111111", transient_path,
+             GURL("https://history-reload.example/transient.txt"),
+             history::DownloadState::INTERRUPTED,
+             download::DOWNLOAD_INTERRUPT_REASON_NETWORK_FAILED,
+             history::DownloadDangerType::NOT_DANGEROUS,
+             /*transient=*/true, "\"etag-transient\"");
+  insert_row(502, "22222222-2222-4222-8222-222222222222", interrupted_path,
+             GURL("https://history-reload.example/resumed.txt"),
+             history::DownloadState::INTERRUPTED,
+             download::DOWNLOAD_INTERRUPT_REASON_NETWORK_FAILED,
+             history::DownloadDangerType::USER_VALIDATED,
+             /*transient=*/false, "\"etag-interrupted\"");
+  insert_row(503, "33333333-3333-4333-8333-333333333333", completed_path,
+             GURL("https://history-reload.example/completed.txt"),
+             history::DownloadState::COMPLETE,
+             download::DOWNLOAD_INTERRUPT_REASON_NONE,
+             history::DownloadDangerType::NOT_DANGEROUS,
+             /*transient=*/false, "\"etag-completed\"");
+
+  base::RunLoop flush_loop;
+  history_service->FlushForTest(flush_loop.QuitWhenIdleClosure());
+  flush_loop.Run();
+}
+
+IN_PROC_BROWSER_TEST_F(DownloadTest, HistoryValidationOnReload) {
+  class HistoryQueryCompleteWaiter : public DownloadHistory::Observer {
+   public:
+    explicit HistoryQueryCompleteWaiter(DownloadHistory* download_history) {
+      observation_.Observe(download_history);
+    }
+    ~HistoryQueryCompleteWaiter() override = default;
+    void Wait() {
+      if (!complete_) {
+        run_loop_.Run();
+      }
+    }
+    void OnHistoryQueryComplete() override {
+      complete_ = true;
+      run_loop_.Quit();
+    }
+    void OnDownloadHistoryDestroyed() override { observation_.Reset(); }
+
+   private:
+    base::ScopedObservation<DownloadHistory, DownloadHistory::Observer>
+        observation_{this};
+    bool complete_ = false;
+    base::RunLoop run_loop_;
+  };
+
+  const GURL kResumedUrl("https://history-reload.example/resumed.txt");
+  constexpr std::string_view kDownloadedPayload = "freshly downloaded content";
+  content::URLLoaderInterceptor interceptor(base::BindLambdaForTesting(
+      [kResumedUrl, kDownloadedPayload](
+          content::URLLoaderInterceptor::RequestParams* params) {
+        if (params->url_request.url != kResumedUrl) {
+          return false;
+        }
+        content::URLLoaderInterceptor::WriteResponse(
+            "HTTP/1.1 200 OK\nContent-Type: text/plain\n\n", kDownloadedPayload,
+            params->client.get());
+        return true;
+      }));
+
+  content::DownloadManager* manager = DownloadManagerForBrowser(browser());
+  if (base::FeatureList::IsEnabled(
+          download::features::kDeferredDownloadHistoryLoading)) {
+    manager->GetDelegate()->GetNextId(base::DoNothing());
+  }
+
+  DownloadCoreService* download_core_service =
+      DownloadCoreServiceFactory::GetForBrowserContext(browser()->GetProfile());
+  ASSERT_NE(download_core_service, nullptr);
+  ASSERT_NE(download_core_service->GetDownloadHistory(), nullptr);
+  HistoryQueryCompleteWaiter history_waiter(
+      download_core_service->GetDownloadHistory());
+  history_waiter.Wait();
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::FilePath external_dir =
+      browser()->GetProfile()->GetPath().AppendASCII("external_sample_dir");
+  base::FilePath transient_path =
+      external_dir.AppendASCII("transient_existing.txt");
+  base::FilePath interrupted_path =
+      external_dir.AppendASCII("interrupted_existing.txt");
+  base::FilePath completed_path =
+      external_dir.AppendASCII("completed_existing.txt");
+
+  // The transient entry must not be imported.
+  EXPECT_EQ(nullptr,
+            manager->GetDownloadByGuid("11111111-1111-4111-8111-111111111111"));
+
+  // The completed entry retains its persisted paths.
+  DownloadItem* completed_item =
+      manager->GetDownloadByGuid("33333333-3333-4333-8333-333333333333");
+  ASSERT_NE(nullptr, completed_item);
+  EXPECT_EQ(completed_path, completed_item->GetFullPath());
+  EXPECT_EQ(completed_path, completed_item->GetTargetFilePath());
+
+  // The resumable interrupted entry must have cleared partial-state paths and
+  // validators, reset pre-validated danger_type, and resuming it must write
+  // into the default download directory without truncating or modifying
+  // `interrupted_path`.
+  DownloadItem* interrupted_item =
+      manager->GetDownloadByGuid("22222222-2222-4222-8222-222222222222");
+  ASSERT_NE(nullptr, interrupted_item);
+  EXPECT_TRUE(interrupted_item->GetFullPath().empty());
+  EXPECT_TRUE(interrupted_item->GetTargetFilePath().empty());
+  EXPECT_TRUE(interrupted_item->GetETag().empty());
+  EXPECT_EQ(0, interrupted_item->GetReceivedBytes());
+  EXPECT_EQ(download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+            interrupted_item->GetDangerType());
+
+  content::DownloadTestObserverTerminal completion_observer(
+      manager, 1, content::DownloadTestObserver::ON_DANGEROUS_DOWNLOAD_FAIL);
+  interrupted_item->Resume(true);
+  completion_observer.WaitForFinished();
+
+  EXPECT_EQ(DownloadItem::COMPLETE, interrupted_item->GetState());
+  EXPECT_EQ(GetDownloadDirectory(browser()),
+            interrupted_item->GetTargetFilePath().DirName());
+
+  std::string transient_contents;
+  ASSERT_TRUE(base::ReadFileToString(transient_path, &transient_contents));
+  EXPECT_EQ("original transient content", transient_contents);
+
+  std::string interrupted_contents;
+  ASSERT_TRUE(base::ReadFileToString(interrupted_path, &interrupted_contents));
+  EXPECT_EQ("original interrupted content", interrupted_contents);
+
+  std::string downloaded_contents;
+  ASSERT_TRUE(base::ReadFileToString(interrupted_item->GetTargetFilePath(),
+                                     &downloaded_contents));
+  EXPECT_EQ(kDownloadedPayload, downloaded_contents);
 }

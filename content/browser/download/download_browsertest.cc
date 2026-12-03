@@ -1455,7 +1455,7 @@ class ParallelDownloadTest : public DownloadContentTest {
     TestDownloadHttpResponse::StartServing(parameters, server_url);
 
     base::FilePath intermediate_file_path =
-        GetDownloadDirectory().AppendASCII("intermediate");
+        GetDownloadDirectory().AppendASCII("intermediate.crdownload");
     std::vector<GURL> url_chain;
     url_chain.push_back(server_url);
 
@@ -3197,7 +3197,7 @@ IN_PROC_BROWSER_TEST_F(DownloadContentTest, ResumeRestoredDownload_NoFile) {
   TestDownloadHttpResponse::StartServing(parameters, server_url);
 
   base::FilePath intermediate_file_path =
-      GetDownloadDirectory().AppendASCII("intermediate");
+      GetDownloadDirectory().AppendASCII("intermediate.crdownload");
   std::vector<GURL> url_chain;
 
   const int kIntermediateSize = 1331;
@@ -3259,7 +3259,7 @@ IN_PROC_BROWSER_TEST_F(DownloadContentTest, ResumeRestoredDownload_NoHash) {
   TestDownloadHttpResponse::StartServing(parameters, server_url);
 
   base::FilePath intermediate_file_path =
-      GetDownloadDirectory().AppendASCII("intermediate");
+      GetDownloadDirectory().AppendASCII("intermediate.crdownload");
   std::vector<GURL> url_chain;
 
   const int kIntermediateSize = 1331;
@@ -3315,7 +3315,7 @@ IN_PROC_BROWSER_TEST_F(DownloadContentTest,
   TestDownloadHttpResponse::StartServing(parameters, server_url);
 
   base::FilePath intermediate_file_path =
-      GetDownloadDirectory().AppendASCII("intermediate");
+      GetDownloadDirectory().AppendASCII("intermediate.crdownload");
   std::vector<GURL> url_chain;
 
   const int kIntermediateSize = 1331;
@@ -3372,7 +3372,7 @@ IN_PROC_BROWSER_TEST_F(DownloadContentTest,
   TestDownloadHttpResponse::StartServing(parameters, server_url);
 
   base::FilePath intermediate_file_path =
-      GetDownloadDirectory().AppendASCII("intermediate");
+      GetDownloadDirectory().AppendASCII("intermediate.crdownload");
   std::vector<GURL> url_chain;
 
   const int kIntermediateSize = 1331;
@@ -3441,7 +3441,7 @@ IN_PROC_BROWSER_TEST_F(DownloadContentTest, ResumeRestoredDownload_WrongHash) {
   TestDownloadHttpResponse::StartServing(parameters, server_url);
 
   base::FilePath intermediate_file_path =
-      GetDownloadDirectory().AppendASCII("intermediate");
+      GetDownloadDirectory().AppendASCII("intermediate.crdownload");
   std::vector<GURL> url_chain;
 
   const int kIntermediateSize = 1331;
@@ -3524,7 +3524,7 @@ IN_PROC_BROWSER_TEST_F(DownloadContentTest, ResumeRestoredDownload_ShortFile) {
   TestDownloadHttpResponse::StartServing(parameters, server_url);
 
   base::FilePath intermediate_file_path =
-      GetDownloadDirectory().AppendASCII("intermediate");
+      GetDownloadDirectory().AppendASCII("intermediate.crdownload");
   std::vector<GURL> url_chain;
 
   const int kIntermediateSize = 1331;
@@ -3600,7 +3600,7 @@ IN_PROC_BROWSER_TEST_F(DownloadContentTest, ResumeRestoredDownload_LongFile) {
   TestDownloadHttpResponse::StartServing(parameters, server_url);
 
   base::FilePath intermediate_file_path =
-      GetDownloadDirectory().AppendASCII("intermediate");
+      GetDownloadDirectory().AppendASCII("intermediate.crdownload");
   std::vector<GURL> url_chain;
 
   // Size of file is slightly longer than the size known to

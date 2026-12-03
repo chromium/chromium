@@ -15,6 +15,7 @@
 #include <tuple>
 #include <utility>
 
+#include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -37,6 +38,7 @@
 #include "components/download/public/common/download_item_factory.h"
 #include "components/download/public/common/download_item_impl.h"
 #include "components/download/public/common/download_item_impl_delegate.h"
+#include "components/download/public/common/download_task_runner.h"
 #include "components/download/public/common/mock_download_file.h"
 #include "components/download/public/common/mock_download_item_impl.h"
 #include "components/download/public/common/mock_input_stream.h"
@@ -267,6 +269,16 @@ download::DownloadItemImpl* MockDownloadItemFactory::CreatePersistedItem(
       new StrictMock<download::MockDownloadItemImpl>(&item_delegate_);
   EXPECT_CALL(*result, GetId()).WillRepeatedly(Return(download_id));
   EXPECT_CALL(*result, GetGuid()).WillRepeatedly(ReturnRefOfCopy(guid));
+  EXPECT_CALL(*result, GetFullPath())
+      .WillRepeatedly(ReturnRefOfCopy(current_path));
+  EXPECT_CALL(*result, GetTargetFilePath())
+      .WillRepeatedly(ReturnRefOfCopy(target_path));
+  EXPECT_CALL(*result, GetReceivedBytes())
+      .WillRepeatedly(Return(received_bytes));
+  EXPECT_CALL(*result, GetReceivedSlices())
+      .WillRepeatedly(ReturnRefOfCopy(received_slices));
+  EXPECT_CALL(*result, GetETag()).WillRepeatedly(ReturnRefOfCopy(etag));
+  EXPECT_CALL(*result, GetDangerType()).WillRepeatedly(Return(danger_type));
   EXPECT_CALL(*result, IsTransient()).WillRepeatedly(Return(transient));
 #if BUILDFLAG(IS_ANDROID)
   if (target_path.IsContentUri()) {
@@ -1178,6 +1190,263 @@ TEST_F(DownloadManagerTest, WaitForActiveDownloadsInitialization) {
   EXPECT_FALSE(active_initialized_post);
   run_loop2.Run();
   EXPECT_TRUE(active_initialized_post);
+}
+
+TEST_F(DownloadManagerTest,
+       CreateDownloadItemValidatesPersistedEntriesAndSanitizesPaths) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath default_dir = temp_dir.GetPath().AppendASCII("default");
+  const base::FilePath other_dir = temp_dir.GetPath().AppendASCII("other");
+  ASSERT_TRUE(base::CreateDirectory(default_dir));
+  ASSERT_TRUE(base::CreateDirectory(other_dir));
+
+  const base::FilePath sample_file = other_dir.AppendASCII("sample.txt");
+  const base::FilePath external_expired_crdownload =
+      other_dir.AppendASCII("expired_external.crdownload");
+  const base::FilePath local_expired_crdownload =
+      default_dir.AppendASCII("expired_local.crdownload");
+  ASSERT_TRUE(base::WriteFile(sample_file, "sample_data"));
+  ASSERT_TRUE(base::WriteFile(external_expired_crdownload, "partial"));
+  ASSERT_TRUE(base::WriteFile(local_expired_crdownload, "partial"));
+
+  EXPECT_CALL(GetMockDownloadManagerDelegate(), GetSaveDir(_, _, _))
+      .WillRepeatedly(
+          DoAll(SetArgPointee<1>(default_dir), SetArgPointee<2>(default_dir)));
+
+  const std::vector<GURL> url_chain = {GURL("https://example.com/sample.txt")};
+  const base::Time now = base::Time::Now();
+  const base::Time expired_time =
+      now - 2 * download::GetExpiredDownloadDeleteTime();
+  const StoragePartitionConfig partition_config =
+      StoragePartitionConfig::CreateDefault(
+          download_manager_->GetBrowserContext());
+
+  auto create_persisted =
+      [&](const std::string& guid, uint32_t id,
+          const base::FilePath& current_path, const base::FilePath& target_path,
+          const std::vector<GURL>& urls, base::Time start_time,
+          const std::string& etag, int64_t received_bytes,
+          download::DownloadItem::DownloadState state,
+          download::DownloadDangerType danger_type,
+          download::DownloadInterruptReason reason, bool transient = false,
+          const std::vector<download::DownloadItem::ReceivedSlice>& slices =
+              {}) {
+        return download_manager_->CreateDownloadItem(
+            guid, id, current_path, target_path, urls, GURL(), partition_config,
+            GURL(), GURL(), std::nullopt, "text/plain", "text/plain",
+            start_time, start_time, etag, std::string(), received_bytes, 10,
+            std::string(), state, danger_type, reason, false, start_time,
+            transient, slices, base::FilePath());
+      };
+  auto random_guid = []() {
+    return base::Uuid::GenerateRandomV4().AsLowercaseString();
+  };
+
+  // Invalid UUID, kInvalidId, and IN_PROGRESS state are rejected.
+  EXPECT_EQ(nullptr, create_persisted(
+                         "not-a-uuid", 18, sample_file, sample_file, url_chain,
+                         now, "", 10, download::DownloadItem::COMPLETE,
+                         download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+                         download::DOWNLOAD_INTERRUPT_REASON_NONE));
+  EXPECT_EQ(nullptr,
+            create_persisted(random_guid(), download::DownloadItem::kInvalidId,
+                             sample_file, sample_file, url_chain, now, "", 10,
+                             download::DownloadItem::COMPLETE,
+                             download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+                             download::DOWNLOAD_INTERRUPT_REASON_NONE));
+  EXPECT_EQ(nullptr, create_persisted(
+                         random_guid(), 18, sample_file, sample_file, url_chain,
+                         now, "", 10, download::DownloadItem::IN_PROGRESS,
+                         download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+                         download::DOWNLOAD_INTERRUPT_REASON_NONE));
+
+  // Expired/empty-url_chain entries return nullptr: external files are never
+  // deleted, while validated `.crdownload` files inside `default_dir` are
+  // cleaned up.
+  EXPECT_EQ(nullptr,
+            create_persisted(random_guid(), 19, sample_file, sample_file, {},
+                             now, "", 10, download::DownloadItem::COMPLETE,
+                             download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+                             download::DOWNLOAD_INTERRUPT_REASON_NONE));
+  EXPECT_EQ(nullptr, create_persisted(
+                         random_guid(), 20, external_expired_crdownload,
+                         sample_file, url_chain, expired_time, "", 0,
+                         download::DownloadItem::CANCELLED,
+                         download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+                         download::DOWNLOAD_INTERRUPT_REASON_USER_CANCELED));
+  EXPECT_EQ(
+      nullptr,
+      create_persisted(random_guid(), 21, local_expired_crdownload,
+                       default_dir.AppendASCII("expired_local.txt"), url_chain,
+                       expired_time, "", 0, download::DownloadItem::INTERRUPTED,
+                       download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+                       download::DOWNLOAD_INTERRUPT_REASON_NETWORK_FAILED));
+
+  // OnDownloadsInitialized: expired external file is preserved; non-expired
+  // Save-As `.crdownload` outside `default_dir` preserves its partial state
+  // and survives rejected or conflicting History rows.
+  auto in_progress_manager = std::make_unique<TestInProgressManager>();
+  auto make_in_progress = [&](const std::string& guid, uint32_t id,
+                              const base::FilePath& current_path,
+                              const base::FilePath& target_path,
+                              base::Time start_time, const std::string& etag,
+                              int64_t received_bytes) {
+    return std::make_unique<download::DownloadItemImpl>(
+        in_progress_manager.get(), guid, id, current_path, target_path,
+        url_chain, GURL(),
+        download_manager_
+            ->StoragePartitionConfigToSerializedEmbedderDownloadData(
+                partition_config),
+        GURL(), GURL(), std::nullopt, "text/plain", "text/plain", start_time,
+        start_time, etag, std::string(), received_bytes, 10, 0, std::string(),
+        download::DownloadItem::INTERRUPTED,
+        download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+        download::DOWNLOAD_INTERRUPT_REASON_NETWORK_FAILED, false, false, false,
+        start_time, false, std::vector<download::DownloadItem::ReceivedSlice>(),
+        download::kInvalidRange, download::kInvalidRange, nullptr);
+  };
+  const std::string expired_in_progress_guid = random_guid();
+  const std::string external_in_progress_guid = random_guid();
+  in_progress_manager->AddDownloadItem(
+      make_in_progress(expired_in_progress_guid, 28, sample_file, sample_file,
+                       expired_time, "", 0));
+  const base::FilePath external_partial =
+      other_dir.AppendASCII("external.crdownload");
+  in_progress_manager->AddDownloadItem(
+      make_in_progress(external_in_progress_guid, 29, external_partial,
+                       sample_file, now, "\"etag\"", 5));
+
+  SetInProgressDownloadManager(std::move(in_progress_manager));
+  OnInProgressDownloadManagerInitialized();
+  EXPECT_EQ(nullptr,
+            download_manager_->GetDownloadByGuid(expired_in_progress_guid));
+
+  download::DownloadItem* loaded_external_in_progress =
+      download_manager_->GetDownloadByGuid(external_in_progress_guid);
+  ASSERT_NE(nullptr, loaded_external_in_progress);
+  EXPECT_EQ(external_partial, loaded_external_in_progress->GetFullPath());
+  EXPECT_EQ(sample_file, loaded_external_in_progress->GetTargetFilePath());
+  EXPECT_EQ(5, loaded_external_in_progress->GetReceivedBytes());
+
+  // Malformed or conflicting History rows do not drop the pending in-progress
+  // item.
+  EXPECT_EQ(nullptr, create_persisted(
+                         external_in_progress_guid, 29, base::FilePath(),
+                         base::FilePath(), {}, now, "", 0,
+                         download::DownloadItem::INTERRUPTED,
+                         download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+                         download::DOWNLOAD_INTERRUPT_REASON_NETWORK_FAILED));
+  EXPECT_EQ(
+      nullptr,
+      create_persisted(random_guid(), 29, base::FilePath(), base::FilePath(),
+                       url_chain, now, "", 0, download::DownloadItem::COMPLETE,
+                       download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+                       download::DOWNLOAD_INTERRUPT_REASON_NONE));
+  EXPECT_EQ(nullptr,
+            create_persisted(external_in_progress_guid, 29, base::FilePath(),
+                             base::FilePath(), url_chain, now, "", 0,
+                             download::DownloadItem::INTERRUPTED,
+                             download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+                             download::DOWNLOAD_INTERRUPT_REASON_NETWORK_FAILED,
+                             /*transient=*/true));
+  EXPECT_EQ(loaded_external_in_progress,
+            download_manager_->GetDownloadByGuid(external_in_progress_guid));
+
+  base::RunLoop delete_barrier;
+  download::GetDownloadTaskRunner()->PostTask(FROM_HERE,
+                                              delete_barrier.QuitClosure());
+  delete_barrier.Run();
+  EXPECT_TRUE(base::PathExists(sample_file));
+  EXPECT_TRUE(base::PathExists(external_expired_crdownload));
+  EXPECT_FALSE(base::PathExists(local_expired_crdownload));
+
+  EXPECT_CALL(GetMockObserver(), OnDownloadCreated(download_manager_.get(), _))
+      .Times(6);
+  EXPECT_CALL(GetMockDownloadManagerDelegate(), AttachExtraInfo(_)).Times(6);
+
+  // Terminal cancelled / non-resumable interrupted entries clear
+  // `current_path`.
+  download::DownloadItem* cancelled_item =
+      create_persisted(random_guid(), 22, sample_file, sample_file, url_chain,
+                       now, "", 0, download::DownloadItem::CANCELLED,
+                       download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+                       download::DOWNLOAD_INTERRUPT_REASON_USER_CANCELED);
+  ASSERT_NE(nullptr, cancelled_item);
+  EXPECT_TRUE(cancelled_item->GetFullPath().empty());
+
+  download::DownloadItem* terminal_interrupted_item =
+      create_persisted(random_guid(), 23, sample_file, sample_file, url_chain,
+                       now, "", 0, download::DownloadItem::INTERRUPTED,
+                       download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+                       download::DOWNLOAD_INTERRUPT_REASON_SERVER_FORBIDDEN);
+  ASSERT_NE(nullptr, terminal_interrupted_item);
+  EXPECT_TRUE(terminal_interrupted_item->GetFullPath().empty());
+
+  // Non-`.crdownload` resumable interrupted entry clears partial state and
+  // resets pre-validated danger_type; parent-traversal `target_path` also
+  // clears partial state.
+  download::DownloadItem* non_crdownload_item =
+      create_persisted(random_guid(), 24, sample_file, sample_file, url_chain,
+                       now, "\"etag\"", 5, download::DownloadItem::INTERRUPTED,
+                       download::DOWNLOAD_DANGER_TYPE_USER_VALIDATED,
+                       download::DOWNLOAD_INTERRUPT_REASON_NETWORK_FAILED);
+  ASSERT_NE(nullptr, non_crdownload_item);
+  EXPECT_TRUE(non_crdownload_item->GetFullPath().empty());
+  EXPECT_TRUE(non_crdownload_item->GetTargetFilePath().empty());
+  EXPECT_EQ(0, non_crdownload_item->GetReceivedBytes());
+  EXPECT_TRUE(non_crdownload_item->GetETag().empty());
+  EXPECT_EQ(download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+            non_crdownload_item->GetDangerType());
+
+  const base::FilePath valid_partial =
+      default_dir.AppendASCII("valid.crdownload");
+  download::DownloadItem* traversal_target_item = create_persisted(
+      random_guid(), 30, valid_partial,
+      default_dir.AppendASCII("..").AppendASCII("escape.txt"), url_chain, now,
+      "\"etag\"", 5, download::DownloadItem::INTERRUPTED,
+      download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+      download::DOWNLOAD_INTERRUPT_REASON_NETWORK_FAILED);
+  ASSERT_NE(nullptr, traversal_target_item);
+  EXPECT_TRUE(traversal_target_item->GetFullPath().empty());
+  EXPECT_TRUE(traversal_target_item->GetTargetFilePath().empty());
+  EXPECT_EQ(0, traversal_target_item->GetReceivedBytes());
+
+  // Valid Save-As `.crdownload` outside `default_dir` preserves partial state,
+  // resets pre-validated danger_type, and strips forged slices.
+  const base::FilePath custom_dir_partial =
+      other_dir.AppendASCII("partial.crdownload");
+  download::DownloadItem* valid_resumable_item = create_persisted(
+      random_guid(), 25, custom_dir_partial, sample_file, url_chain, now,
+      "\"etag\"", 5, download::DownloadItem::INTERRUPTED,
+      download::DOWNLOAD_DANGER_TYPE_USER_VALIDATED,
+      download::DOWNLOAD_INTERRUPT_REASON_NETWORK_FAILED, /*transient=*/false,
+      {download::DownloadItem::ReceivedSlice(/*offset=*/0,
+                                             /*received_bytes=*/99,
+                                             /*finished=*/false)});
+  ASSERT_NE(nullptr, valid_resumable_item);
+  EXPECT_EQ(custom_dir_partial, valid_resumable_item->GetFullPath());
+  EXPECT_EQ(sample_file, valid_resumable_item->GetTargetFilePath());
+  EXPECT_EQ(5, valid_resumable_item->GetReceivedBytes());
+  EXPECT_TRUE(valid_resumable_item->GetReceivedSlices().empty());
+  EXPECT_EQ(download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+            valid_resumable_item->GetDangerType());
+
+  // Completed entries retain `current_path`; duplicate GUID is rejected.
+  const std::string completed_guid = random_guid();
+  download::DownloadItem* completed_item =
+      create_persisted(completed_guid, 26, sample_file, sample_file, url_chain,
+                       now, "", 10, download::DownloadItem::COMPLETE,
+                       download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+                       download::DOWNLOAD_INTERRUPT_REASON_NONE);
+  ASSERT_NE(nullptr, completed_item);
+  EXPECT_EQ(sample_file, completed_item->GetFullPath());
+  EXPECT_EQ(
+      nullptr,
+      create_persisted(completed_guid, 27, sample_file, sample_file, url_chain,
+                       now, "", 10, download::DownloadItem::COMPLETE,
+                       download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+                       download::DOWNLOAD_INTERRUPT_REASON_NONE));
 }
 
 }  // namespace content

@@ -5,6 +5,7 @@
 #include "content/browser/download/download_manager_impl.h"
 
 #include <iterator>
+#include <optional>
 #include <utility>
 
 #include "base/debug/alias.h"
@@ -24,6 +25,7 @@
 #include "base/synchronization/lock.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
+#include "base/uuid.h"
 #include "build/build_config.h"
 #include "components/download/database/in_progress/download_entry.h"
 #include "components/download/public/common/download_create_info.h"
@@ -282,6 +284,32 @@ void DeleteDownloadedFileOnUIThread(const base::FilePath& file_path) {
         FROM_HERE,
         base::BindOnce(base::IgnoreResult(&download::DeleteDownloadedFile),
                        file_path));
+  }
+}
+
+template <typename DirGetter>
+void DeleteSafePartialFileOnUIThread(const base::FilePath& file_path,
+                                     DirGetter&& get_default_download_dir) {
+  if (file_path.empty()) {
+    return;
+  }
+#if BUILDFLAG(IS_ANDROID)
+  if (file_path.IsContentUri()) {
+    return;
+  }
+#endif
+  // Fail fast on malformed or non-`.crdownload` paths before lazily querying
+  // the delegate for the default download directory.
+  if (!download::IsValidPersistedDownloadPath(
+          file_path, /*allowed_dir=*/std::nullopt,
+          /*require_crdownload_extension=*/true)) {
+    return;
+  }
+  // Only delete validated `.crdownload` files inside the default download dir.
+  if (download::IsValidPersistedDownloadPath(
+          file_path, /*allowed_dir=*/get_default_download_dir(),
+          /*require_crdownload_extension=*/true)) {
+    DeleteDownloadedFileOnUIThread(file_path);
   }
 }
 
@@ -856,20 +884,30 @@ base::FilePath DownloadManagerImpl::GetDefaultDownloadDirectory() {
 
 void DownloadManagerImpl::OnDownloadsInitialized() {
   in_progress_downloads_ = in_progress_manager_->TakeInProgressDownloads();
+  std::optional<base::FilePath> default_download_dir;
+  auto get_default_download_dir = [&]() -> const base::FilePath& {
+    if (!default_download_dir.has_value()) {
+      default_download_dir = GetDefaultDownloadDirectory();
+    }
+    return *default_download_dir;
+  };
+
   uint32_t max_id = download::DownloadItem::kInvalidId;
   for (auto it = in_progress_downloads_.begin();
        it != in_progress_downloads_.end();) {
     download::DownloadItemImpl* download = it->get();
     uint32_t id = download->GetId();
-    if (id > max_id)
+    if (id > max_id) {
       max_id = id;
+    }
 
     // Clean up cancelled and non resumable interrupted downloads.
     if (ShouldClearDownloadFromDB(download->GetURL(), download->GetState(),
                                   download->GetLastReason(),
                                   download->GetStartTime())) {
       cleared_download_guids_on_startup_.insert(download->GetGuid());
-      DeleteDownloadedFileOnUIThread(download->GetFullPath());
+      DeleteSafePartialFileOnUIThread(download->GetFullPath(),
+                                      get_default_download_dir);
       it = in_progress_downloads_.erase(it);
       continue;
     }
@@ -1354,9 +1392,23 @@ download::DownloadItem* DownloadManagerImpl::CreateDownloadItem(
     bool transient,
     const std::vector<download::DownloadItem::ReceivedSlice>& received_slices,
     const base::FilePath& display_name) {
-  // Retrieve the in-progress download if it exists. Notice that this also
-  // removes it from |in_progress_downloads_|.
-  auto in_progress_download = RetrieveInProgressDownload(id);
+  const bool is_valid_persisted_entry =
+      id != download::DownloadItem::kInvalidId &&
+      (state == download::DownloadItem::COMPLETE ||
+       state == download::DownloadItem::INTERRUPTED ||
+       state == download::DownloadItem::CANCELLED) &&
+      base::Uuid::ParseCaseInsensitive(guid).is_valid() &&
+      !downloads_.contains(id) && !downloads_by_guid_.contains(guid);
+  if (!is_valid_persisted_entry) {
+    return nullptr;
+  }
+
+  for (const auto& entry : in_progress_downloads_) {
+    if ((entry->GetId() == id) != (entry->GetGuid() == guid) ||
+        (entry->GetId() == id && entry->IsTransient() != transient)) {
+      return nullptr;
+    }
+  }
 
   // Return null to clear cancelled or non-resumable download.
   if (cleared_download_guids_on_startup_.contains(guid)) {
@@ -1366,17 +1418,81 @@ download::DownloadItem* DownloadManagerImpl::CreateDownloadItem(
   if (url_chain.empty() ||
       ShouldClearDownloadFromDB(url_chain.back(), state, interrupt_reason,
                                 start_time)) {
-    DeleteDownloadedFileOnUIThread(current_path);
+    DeleteSafePartialFileOnUIThread(
+        current_path, [this]() { return GetDefaultDownloadDirectory(); });
     return nullptr;
   }
+
+  bool clear_partial_state = false;
+  bool clear_target_path = false;
+  if (state != download::DownloadItem::COMPLETE &&
+      (!current_path.empty() || !target_path.empty())) {
+    if (transient) {
+      clear_partial_state = true;
+      clear_target_path = true;
+    } else if (download::IsDownloadDone(url_chain.back(), state,
+                                        interrupt_reason)) {
+      clear_partial_state = !current_path.empty();
+      clear_target_path = target_path.ReferencesParent();
+    } else if (!download::IsValidPersistedDownloadPath(
+                   current_path, /*allowed_dir=*/std::nullopt,
+                   /*require_crdownload_extension=*/true) ||
+               !download::IsValidPersistedDownloadPath(
+                   target_path, /*allowed_dir=*/std::nullopt,
+                   /*require_crdownload_extension=*/false)) {
+      clear_partial_state = true;
+      clear_target_path = true;
+    }
+  }
+
+  const base::FilePath empty_path;
+  const std::string empty_string;
+  const std::vector<download::DownloadItem::ReceivedSlice> empty_slices;
+  const base::FilePath& sanitized_current_path =
+      clear_partial_state ? empty_path : current_path;
+  const base::FilePath& sanitized_target_path =
+      clear_target_path ? empty_path : target_path;
+
+#if BUILDFLAG(IS_ANDROID)
+  base::FilePath android_display_name;
+  if (sanitized_target_path.IsContentUri()) {
+    android_display_name =
+        base::FeatureList::IsEnabled(
+            download::features::kRetrieveDisplayNamesForHistoryDownloads)
+            ? display_name
+            : in_progress_manager_->GetDownloadDisplayName(
+                  sanitized_target_path);
+    if (android_display_name.empty()) {
+      return nullptr;
+    }
+  }
+#endif
+
+  // Retrieve the in-progress download only after all early-return checks
+  // succeed so pending in-progress items are never dropped on a rejected row.
+  auto in_progress_download = RetrieveInProgressDownload(id);
+
+  const download::DownloadDangerType sanitized_danger_type =
+      download::SanitizePersistedDownloadDangerType(danger_type, state);
+  const bool clear_invalid_slices =
+      clear_partial_state ||
+      (!received_slices.empty() &&
+       (sanitized_current_path.empty() ||
+        !download::AreReceivedSlicesValid(received_slices, received_bytes)));
+
   auto item = base::WrapUnique(item_factory_->CreatePersistedItem(
-      this, guid, id, current_path, target_path, url_chain, referrer_url,
+      this, guid, id, sanitized_current_path, sanitized_target_path, url_chain,
+      referrer_url,
       StoragePartitionConfigToSerializedEmbedderDownloadData(
           storage_partition_config),
       tab_url, tab_refererr_url, request_initiator, mime_type,
-      original_mime_type, start_time, end_time, etag, last_modified,
-      received_bytes, total_bytes, hash, state, danger_type, interrupt_reason,
-      opened, last_access_time, transient, received_slices));
+      original_mime_type, start_time, end_time,
+      clear_partial_state ? empty_string : etag,
+      clear_partial_state ? empty_string : last_modified,
+      clear_partial_state ? 0 : received_bytes, total_bytes,
+      clear_partial_state ? empty_string : hash, state, sanitized_danger_type,
+      interrupt_reason, opened, last_access_time, transient,
+      clear_invalid_slices ? empty_slices : received_slices));
   if (in_progress_download) {
     // If a download is in both history DB and in-progress DB, we should
     // be able to remove the in-progress entry if the following 2 conditions
@@ -1400,16 +1516,8 @@ download::DownloadItem* DownloadManagerImpl::CreateDownloadItem(
     }
   }
 #if BUILDFLAG(IS_ANDROID)
-  if (target_path.IsContentUri()) {
-    base::FilePath android_display_name =
-        base::FeatureList::IsEnabled(
-            download::features::kRetrieveDisplayNamesForHistoryDownloads)
-            ? display_name
-            : in_progress_manager_->GetDownloadDisplayName(target_path);
-    if (!android_display_name.empty())
-      item->SetDisplayName(android_display_name);
-    else
-      return nullptr;
+  if (!android_display_name.empty()) {
+    item->SetDisplayName(android_display_name);
   }
 #endif
   download::DownloadItemImpl* download = item.get();

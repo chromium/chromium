@@ -583,6 +583,13 @@ void DownloadHistory::LoadHistoryDownloads(
       continue;
     }
 
+    // Transient downloads are never persisted to history (see
+    // NeedToUpdateDownloadHistory()). Remove unexpected transient rows.
+    if (row.transient) {
+      ScheduleRemoveDownload(row.id);
+      continue;
+    }
+
     base::FilePath display_name;
 #if BUILDFLAG(IS_ANDROID)
     if (base::FeatureList::IsEnabled(
@@ -603,6 +610,35 @@ void DownloadHistory::LoadHistoryDownloads(
     std::vector<GURL> url_chain = row.url_chain;
     download::TruncateDataUrlAtTheEndIfNeeded(&url_chain);
 
+    // Resumable downloads are persisted in the in-progress database rather than
+    // the history database. Clear partial-state fields on resumable interrupted
+    // history rows so resumption restarts cleanly with target determination
+    // unless matched with an in-progress database entry in CreateDownloadItem.
+    const bool sanitize_resumable_row =
+        history_download_state == download::DownloadItem::INTERRUPTED &&
+        !download::IsDownloadDone(
+            url_chain.empty() ? GURL::EmptyGURL() : url_chain.back(),
+            history_download_state, history_reason);
+
+    const base::FilePath empty_path;
+    const std::string empty_string;
+    const base::FilePath& current_path =
+        sanitize_resumable_row ? empty_path : row.current_path;
+    const base::FilePath& target_path =
+        sanitize_resumable_row ? empty_path : row.target_path;
+    const std::string& etag = sanitize_resumable_row ? empty_string : row.etag;
+    const std::string& last_modified =
+        sanitize_resumable_row ? empty_string : row.last_modified;
+    const int64_t received_bytes =
+        sanitize_resumable_row ? 0 : row.received_bytes;
+    std::vector<download::DownloadItem::ReceivedSlice> received_slices =
+        sanitize_resumable_row
+            ? std::vector<download::DownloadItem::ReceivedSlice>()
+            : history::ToContentReceivedSlices(row.download_slice_info);
+    if (sanitize_resumable_row) {
+      display_name.clear();
+    }
+
     // If the serialized EmbedderDownloadData is not present in DownloadRow,
     // use the site URL to grab the appropriate StoragePartitionConfig to use
     // to create the DownloadItem. Since DownloadRow comes from the download
@@ -619,22 +655,22 @@ void DownloadHistory::LoadHistoryDownloads(
                   row.embedder_download_data);
     }
     download::DownloadItem* item = notifier_.GetManager()->CreateDownloadItem(
-        row.guid, loading_id_, row.current_path, row.target_path, url_chain,
+        row.guid, loading_id_, current_path, target_path, url_chain,
         row.referrer_url, storage_partition_config, row.tab_url,
         row.tab_referrer_url, std::nullopt, row.mime_type,
-        row.original_mime_type, row.start_time, row.end_time, row.etag,
-        row.last_modified, row.received_bytes, row.total_bytes,
+        row.original_mime_type, row.start_time, row.end_time, etag,
+        last_modified, received_bytes, row.total_bytes,
         std::string(),  // TODO(asanka): Need to persist and restore hash of
                         // partial file for an interrupted download. No need to
                         // store hash for a completed file.
         history_download_state,
         history::ToContentDownloadDangerType(row.danger_type), history_reason,
-        row.opened, row.last_access_time, row.transient,
-        history::ToContentReceivedSlices(row.download_slice_info),
+        row.opened, row.last_access_time, row.transient, received_slices,
         display_name);
     // DownloadManager returns a nullptr if it decides to remove the download
     // permanently.
     if (item == nullptr) {
+      loading_id_ = download::DownloadItem::kInvalidId;
       ScheduleRemoveDownload(row.id);
       continue;
     }

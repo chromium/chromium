@@ -1505,4 +1505,111 @@ TEST_F(DownloadHistoryTest, ByWebAppId) {
 }
 #endif
 
+TEST_F(DownloadHistoryTest, SkipsAndRemovesTransientRowFromHistory) {
+  history::DownloadRow transient_row;
+  InitDownloadRow(FILE_PATH_LITERAL("/custom/dir/transient_sample.bin"),
+                  "https://example.com/transient.bin",
+                  "https://example.com/referrer.html",
+                  download::DownloadItem::INTERRUPTED, &transient_row);
+  transient_row.id = history::ToHistoryDownloadId(100);
+  transient_row.transient = true;
+  transient_row.interrupt_reason = history::ToHistoryDownloadInterruptReason(
+      download::DOWNLOAD_INTERRUPT_REASON_NETWORK_FAILED);
+
+  history::DownloadRow completed_row;
+  InitBasicItem(FILE_PATH_LITERAL("/custom/dir/completed_sample.pdf"),
+                "https://example.com/completed.pdf",
+                "https://example.com/referrer.html",
+                download::DownloadItem::COMPLETE, &completed_row);
+
+  history::DownloadRow rejected_row;
+  InitDownloadRow(FILE_PATH_LITERAL("/custom/dir/rejected.bin"),
+                  "https://example.com/rejected.bin",
+                  "https://example.com/referrer.html",
+                  download::DownloadItem::COMPLETE, &rejected_row);
+  rejected_row.id = history::ToHistoryDownloadId(3);
+
+  CreateDownloadHistory(
+      {CreateDownloadHistoryEntry(transient_row,
+                                  LoadDownloadRowResult::kSkipCreation),
+       CreateDownloadHistoryEntry(completed_row),
+       CreateDownloadHistoryEntry(rejected_row,
+                                  LoadDownloadRowResult::kRemoveDownload)});
+
+  ExpectDownloadsRemoved({transient_row.id, rejected_row.id});
+  EXPECT_TRUE(DownloadHistory::IsPersisted(&item(0)));
+
+  // A subsequent download assigned `rejected_row.id` must not be mistaken for
+  // a history-restored item due to a stale `loading_id_`.
+  history::DownloadRow fresh_row;
+  InitBasicItem(FILE_PATH_LITERAL("/custom/dir/fresh.pdf"),
+                "https://example.com/fresh.pdf",
+                "https://example.com/referrer.html",
+                download::DownloadItem::COMPLETE, &fresh_row);
+  ASSERT_EQ(rejected_row.id, fresh_row.id);
+  EXPECT_CALL(item(1), IsDone()).WillRepeatedly(Return(true));
+  CallOnDownloadCreated(1);
+  ExpectDownloadCreated(fresh_row);
+}
+
+TEST_F(DownloadHistoryTest, SanitizesResumableInterruptedHistoryRow) {
+  history::DownloadRow interrupted_row;
+  InitBasicItem(FILE_PATH_LITERAL("/custom/dir/interrupted_sample.bin"),
+                "https://example.com/interrupted.bin",
+                "https://example.com/referrer.html",
+                download::DownloadItem::INTERRUPTED, &interrupted_row);
+  interrupted_row.interrupt_reason = history::ToHistoryDownloadInterruptReason(
+      download::DOWNLOAD_INTERRUPT_REASON_NETWORK_FAILED);
+  interrupted_row.download_slice_info = {
+      history::DownloadSliceInfo(interrupted_row.id, 0, 50, false)};
+
+  history::DownloadRow sanitized_row = interrupted_row;
+  sanitized_row.current_path.clear();
+  sanitized_row.target_path.clear();
+  sanitized_row.etag.clear();
+  sanitized_row.last_modified.clear();
+  sanitized_row.received_bytes = 0;
+  sanitized_row.download_slice_info.clear();
+
+  history::DownloadRow completed_row;
+  InitBasicItem(FILE_PATH_LITERAL("/custom/dir/completed_sample.pdf"),
+                "https://example.com/completed.pdf",
+                "https://example.com/referrer.html",
+                download::DownloadItem::COMPLETE, &completed_row);
+
+  EXPECT_CALL(manager(), AddObserver(_))
+      .WillOnce([this](content::DownloadManager::Observer* observer) {
+        SetManagerObserver(observer);
+      });
+  EXPECT_CALL(manager(), RemoveObserver(_));
+  EXPECT_CALL(manager(), MockCreateDownloadItem(
+                             GetCreateDownloadItemAdapterFromDownloadRow(
+                                 sanitized_row, base::FilePath())))
+      .WillOnce([this] {
+        CallOnDownloadCreated(0);
+        return &item(0);
+      });
+  EXPECT_CALL(manager(), MockCreateDownloadItem(
+                             GetCreateDownloadItemAdapterFromDownloadRow(
+                                 completed_row, base::FilePath())))
+      .WillOnce([this] {
+        CallOnDownloadCreated(1);
+        return &item(1);
+      });
+
+  auto adapter = std::make_unique<FakeHistoryAdapter>();
+  FakeHistoryAdapter* adapter_ptr = adapter.get();
+  adapter_ptr->ExpectWillQueryDownloads({interrupted_row, completed_row});
+  EXPECT_CALL(manager(), GetAllDownloads(_)).WillRepeatedly(Return());
+  auto download_history =
+      std::make_unique<DownloadHistory>(&manager(), std::move(adapter));
+  content::RunAllPendingInMessageLoop(content::BrowserThread::UI);
+  adapter_ptr->ExpectQueryDownloadsDone();
+  adapter_ptr->ExpectNoDownloadsRemoved();
+  adapter_ptr->ExpectNoDownloadUpdated();
+  EXPECT_TRUE(DownloadHistory::IsPersisted(&item(0)));
+  EXPECT_TRUE(DownloadHistory::IsPersisted(&item(1)));
+  SetManagerObserver(nullptr);
+}
+
 }  // anonymous namespace
