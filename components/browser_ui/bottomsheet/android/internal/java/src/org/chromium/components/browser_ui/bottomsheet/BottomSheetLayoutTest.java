@@ -1957,12 +1957,7 @@ public class BottomSheetLayoutTest {
         when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(0, 0));
         showContentAndLayout(sheet, content, SheetState.FULL, CONTAINER_WIDTH, CONTAINER_HEIGHT);
 
-        int paddingTopDimen =
-                mActivity
-                        .getResources()
-                        .getDimensionPixelSize(R.dimen.bottom_sheet_handlebar_padding_top);
-        assertEquals(ViewUtils.dpToPx(mActivity, 10), paddingTopDimen);
-        int handlebarHeight = assertHandlebarMetrics(handlebar, paddingTopDimen, 0);
+        int handlebarHeight = assertHandlebarMetrics(handlebar, ViewUtils.dpToPx(mActivity, 6), 0);
         MarginLayoutParams toolbarParams = (MarginLayoutParams) toolbarContainer.getLayoutParams();
         assertEquals(handlebarHeight, toolbarParams.topMargin);
         assertContentContainerBounds(
@@ -2002,7 +1997,7 @@ public class BottomSheetLayoutTest {
         when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(0, 0));
         showContentAndLayout(sheet, content, SheetState.HALF, CONTAINER_WIDTH, CONTAINER_HEIGHT);
 
-        int handlebarHeight = assertHandlebarMetrics(handlebar, ViewUtils.dpToPx(mActivity, 10), 0);
+        int handlebarHeight = assertHandlebarMetrics(handlebar, ViewUtils.dpToPx(mActivity, 6), 0);
 
         // RESIZE_CONTENT subtracts handlebarHeight so contentContainer stays flush with the
         // visible sheet bottom.

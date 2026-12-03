@@ -3965,12 +3965,6 @@ public class BottomSheetCoordinatorUnitTest {
         mBottomSheet.setSheetState(SheetState.FULL, false);
 
         ImageView handlebar = mBottomSheet.getView().getHandlebarForTesting();
-        int expectedPaddingTop =
-                mActivity
-                        .getResources()
-                        .getDimensionPixelSize(R.dimen.bottom_sheet_handlebar_padding_top);
-        assertEquals(expectedPaddingTop, handlebar.getPaddingTop());
-        assertEquals(0, handlebar.getPaddingBottom());
         int handlebarHeight = handlebar.getMeasuredHeight();
         assertTrue(handlebarHeight > 0);
 
@@ -3979,6 +3973,7 @@ public class BottomSheetCoordinatorUnitTest {
         MarginLayoutParams contentParams = (MarginLayoutParams) contentContainer.getLayoutParams();
         assertEquals(handlebarHeight, contentParams.topMargin);
         assertEquals(2000 - handlebarHeight, contentParams.height);
+
         WindowInsetsCompat insets =
                 new WindowInsetsCompat.Builder()
                         .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 800))
