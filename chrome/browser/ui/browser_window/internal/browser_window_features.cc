@@ -909,18 +909,15 @@ void BrowserWindowFeatures::InitPostWindowConstruction(
         std::make_unique<ScrimViewController>(browser_view);
   }
 
-  // TODO(crbug.com/346148093): Move SidePanelCoordinator construction to Init.
   // TODO(crbug.com/346148554): Do not create a SidePanelCoordinator for most
   // browser.h types. Conceptually, SidePanelCoordinator handles the "model"
   // whereas BrowserView::side_panel_ handles the "ui". When we stop making
   // this for most browser.h types, we should also stop making the side_panel_.
   if (browser_view) {
-    side_panel_coordinator_ =
-        GetUserDataFactory().CreateInstance<SidePanelCoordinator>(*browser_,
-                                                                  browser);
+    side_panel_ui_ = GetUserDataFactory().CreateInstance<SidePanelCoordinator>(
+        *browser_, browser);
   } else if (webui_browser_window) {
-    webui_browser_side_panel_ui_ =
-        std::make_unique<WebUIBrowserSidePanelUI>(browser);
+    side_panel_ui_ = std::make_unique<WebUIBrowserSidePanelUI>(browser);
   }
 
   bookmarks_side_panel_coordinator_ =
@@ -1268,10 +1265,8 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
   history_clusters_side_panel_coordinator_.reset();
   comments_side_panel_coordinator_.reset();
   bookmarks_side_panel_coordinator_.reset();
-  // TODO(crbug.com/346148093): This logic should not be gated behind a
-  // conditional.
-  if (side_panel_coordinator_) {
-    side_panel_coordinator_->TearDownPreBrowserWindowDestruction();
+  if (side_panel_ui_) {
+    side_panel_ui_->TearDownPreBrowserWindowDestruction();
   }
   scrim_view_controller_.reset();
   profile_menu_coordinator_.reset();

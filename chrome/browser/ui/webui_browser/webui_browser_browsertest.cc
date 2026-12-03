@@ -26,6 +26,10 @@
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
+#include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -63,6 +67,8 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/views/view.h"
+#include "ui/views/view_class_properties.h"
 
 // Use an anonymous namespace here to avoid colliding with the other
 // WebUIBrowserTest defined in chrome/test/base/ash/web_ui_browser_test.h
@@ -723,4 +729,39 @@ IN_PROC_BROWSER_TEST_F(WebUIBrowserTest,
   ASSERT_TRUE(window);
 
   EXPECT_EQ(SidePanelUI::From(browser()), window->GetWebUIBrowserSidePanelUI());
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIBrowserTest,
+                       SidePanelClearsDetachedFocusManagerOnCacheAndClose) {
+  BrowserWindowInterface* second_browser =
+      CreateBrowser(browser()->GetProfile());
+  auto* side_panel_ui = SidePanelUI::From(second_browser);
+  ASSERT_TRUE(side_panel_ui);
+
+  const SidePanelEntryKey bookmarks_key(SidePanelEntryId::kBookmarks);
+  const SidePanelEntryKey reading_list_key(SidePanelEntryId::kReadingList);
+
+  side_panel_ui->Show(bookmarks_key);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return side_panel_ui->IsSidePanelEntryShowing(bookmarks_key); }));
+
+  // Switching to another side panel caches the previous view. Its detached
+  // FocusManager property must be cleared so it cannot dangle if the window
+  // is destroyed before the cached view.
+  side_panel_ui->Show(reading_list_key);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return side_panel_ui->IsSidePanelEntryShowing(reading_list_key);
+  }));
+
+  SidePanelEntry* bookmarks_entry =
+      SidePanelRegistry::From(second_browser)->GetEntryForKey(bookmarks_key);
+  ASSERT_TRUE(bookmarks_entry);
+  ASSERT_TRUE(bookmarks_entry->CachedView());
+  EXPECT_EQ(bookmarks_entry->CachedView()->GetProperty(
+                views::kDetachedViewFocusManagerKey),
+            nullptr);
+
+  // Closing the window while a side panel is active and another is cached must
+  // tear down side panel views before the Widget/FocusManager is destroyed.
+  CloseBrowserSynchronously(second_browser);
 }

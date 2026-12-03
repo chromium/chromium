@@ -23,6 +23,7 @@ class WebUIBrowserSidePanelUI : public SidePanelUIBase {
   ~WebUIBrowserSidePanelUI() override;
 
   // SidePanelUI:
+  void TearDownPreBrowserWindowDestruction() override;
   void Close(SidePanelEntryHideReason reason,
              bool suppress_animations) override;
   void Toggle(SidePanelEntryKey key,
@@ -55,6 +56,7 @@ class WebUIBrowserSidePanelUI : public SidePanelUIBase {
       SidePanelRegistry* new_contextual_registry) override;
 
   WebUIBrowserWindow* GetWebUIBrowserWindow();
+  void ClearCachedEntryViews(bool include_active_entry = false);
 
   // Owns the WebView of this side panel. The WebView itself is never rendered.
   // Instead, WebViews containing WebContents will be hosted by Webium in a

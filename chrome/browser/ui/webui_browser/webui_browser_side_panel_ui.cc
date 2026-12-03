@@ -129,6 +129,10 @@ void WebUIBrowserSidePanelUI::PopulateSidePanel(
       // TODO(webium): Call previous_entry->OnEntryHidden() below when the entry
       // is swapped.
 
+      if (current_side_panel_view_) {
+        current_side_panel_view_->ClearProperty(
+            views::kDetachedViewFocusManagerKey);
+      }
       previous_entry->CacheView(std::move(current_side_panel_view_));
       current_side_panel_view_.reset();
     }
@@ -185,6 +189,10 @@ void WebUIBrowserSidePanelUI::MaybeShowEntryOnTabStripModelChanged(
           current_key()->key &&
       current_key()->tab_handle) {
     auto* active_entry = old_contextual_registry->GetActiveEntry().value();
+    if (current_side_panel_view_) {
+      current_side_panel_view_->ClearProperty(
+          views::kDetachedViewFocusManagerKey);
+    }
     active_entry->CacheView(std::move(current_side_panel_view_));
     current_side_panel_view_.reset();
   }
@@ -213,9 +221,41 @@ void WebUIBrowserSidePanelUI::OnSidePanelClosed() {
 
   SidePanelRegistry::From(browser())->ResetActiveEntry();
 
-  current_side_panel_view_.reset();
-  // TODO(webium): Clear cached views for registry entries for global and
-  // contextual registries.
+  if (current_side_panel_view_) {
+    current_side_panel_view_->ClearProperty(
+        views::kDetachedViewFocusManagerKey);
+    current_side_panel_view_.reset();
+  }
+  ClearCachedEntryViews();
+}
+
+void WebUIBrowserSidePanelUI::TearDownPreBrowserWindowDestruction() {
+  waiter()->ResetLoadingEntryIfNecessary();
+  if (IsSidePanelShowing()) {
+    SidePanelEntry* previous_entry = GetEntryForUniqueKey(*current_key());
+    SetCurrentKey(std::nullopt);
+    if (previous_entry) {
+      previous_entry->OnEntryHidden();
+    }
+  }
+  if (current_side_panel_view_) {
+    current_side_panel_view_->ClearProperty(
+        views::kDetachedViewFocusManagerKey);
+    current_side_panel_view_.reset();
+  }
+  ClearCachedEntryViews(/*include_active_entry=*/true);
+}
+
+void WebUIBrowserSidePanelUI::ClearCachedEntryViews(bool include_active_entry) {
+  if (auto* window_registry = SidePanelRegistry::From(browser())) {
+    window_registry->ClearCachedEntryViews(include_active_entry);
+  }
+  TabStripModel* model = browser()->GetTabStripModel();
+  for (tabs::TabInterface* tab : *model) {
+    if (auto* registry = SidePanelRegistry::From(tab)) {
+      registry->ClearCachedEntryViews(include_active_entry);
+    }
+  }
 }
 
 WebUIBrowserWindow* WebUIBrowserSidePanelUI::GetWebUIBrowserWindow() {

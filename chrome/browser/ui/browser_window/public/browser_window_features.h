@@ -125,7 +125,6 @@ class TranslateController;
 class UnloadController;
 class UpgradeNotificationController;
 class VerticalTabIphController;
-class WebUIBrowserSidePanelUI;
 class WindowFeatureController;
 class WindowMetadataController;
 class ZoomBubbleCoordinator;
@@ -517,14 +516,11 @@ class BrowserWindowFeatures {
   std::unique_ptr<ScrimViewController> scrim_view_controller_;
   std::unique_ptr<tab_groups::SharedTabGroupFeedbackController>
       shared_tab_group_feedback_controller_;
-  std::unique_ptr<SidePanelUI> side_panel_coordinator_;
+  std::unique_ptr<SidePanelUI> side_panel_ui_;
   std::unique_ptr<skills::SkillsUiWindowController>
       skills_ui_window_controller_;
   std::unique_ptr<split_tabs::SplitTabHighlightController>
       split_tab_highlight_controller_;
-
-  // Members owned only when a WebUIBrowserWindow is used.
-  std::unique_ptr<WebUIBrowserSidePanelUI> webui_browser_side_panel_ui_;
 
   // Platform-specific members.
 #if BUILDFLAG(IS_MAC)
