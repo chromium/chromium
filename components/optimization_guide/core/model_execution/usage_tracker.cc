@@ -13,9 +13,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
-#include "components/optimization_guide/core/model_execution/on_device_features.h"
 #include "components/optimization_guide/core/model_execution/on_device_prefs.h"
-#include "components/optimization_guide/public/mojom/model_broker.mojom-shared.h"
 #include "components/prefs/pref_service.h"
 #include "services/preferences/public/cpp/dictionary_value_update.h"
 #include "services/preferences/public/cpp/scoped_pref_update.h"
@@ -62,11 +60,6 @@ UsageTracker::~UsageTracker() = default;
 void UsageTracker::RaisePriority(const std::string& use_case_name,
                                  Priority priority) {
   DCHECK_GE(priority, Priority::kBestEffort);
-  // TODO(crbug.com/548711885): Bandaid fix to avoid downloading scam detection
-  // model at foreground priority.
-  if (use_case_name == ToUseCaseName(mojom::OnDeviceFeature::kScamDetection)) {
-    priority = Priority::kBestEffort;
-  }
 
   TRACE_EVENT("optimization_guide", "UsageTracker::RaisePriority", "use_case",
               use_case_name, "priority", static_cast<int>(priority));

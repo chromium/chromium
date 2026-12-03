@@ -249,10 +249,6 @@ TEST_F(ClientSideDetectionIntelligentScanDelegateAndroidTest,
       "SBClientPhishing.ServerSideModelExecutionSuccess", true, 1);
   histogram_tester_.ExpectTotalCount(
       "SBClientPhishing.ServerSideModelExecutionDuration", 1);
-  // server-side model execution shouldn't log on-device model execution
-  // metrics.
-  histogram_tester_.ExpectTotalCount(
-      "SBClientPhishing.OnDeviceModelExecutionSuccess", 0);
 }
 
 TEST_F(ClientSideDetectionIntelligentScanDelegateAndroidTest,

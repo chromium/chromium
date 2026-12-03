@@ -6782,13 +6782,6 @@ inline constexpr char kCastMirroringNativeNV12Description[] =
     "If enabled, NV12 video frames will be sent to the encoder without being "
     "converted to I420 during Cast Mirroring.";
 
-inline constexpr char
-    kClientSideDetectionServerModelForScamDetectionDesktopName[] =
-        "Client Side Detection Server Model for Scam Detection on Desktop";
-inline constexpr char
-    kClientSideDetectionServerModelForScamDetectionDesktopDescription[] =
-        "Enables server model for scam detection on Desktop.";
-
 inline constexpr char kComposeboxDriveContextMenuOptionName[] =
     "Composebox Drive Context Menu Option";
 inline constexpr char kComposeboxDriveContextMenuOptionDescription[] =

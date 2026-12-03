@@ -33,11 +33,10 @@ ScopedModelBrokerAndroidFeatureList::ScopedModelBrokerAndroidFeatureList() {
       {
           {features::kOptimizationGuideModelExecution, {}},
           {features::kAICorePrompt, {}},
-          {features::kAICoreScamDetection, {}},
           {features::kAICoreTest, {}},
           {features::kAndroidModelConfigComponentLoading, {}},
       },
-      {features::kRequirePersistentModeForScamDetection});
+      {});
 }
 
 ScopedModelBrokerAndroidFeatureList::~ScopedModelBrokerAndroidFeatureList() =

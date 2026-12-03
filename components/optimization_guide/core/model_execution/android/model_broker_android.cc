@@ -69,11 +69,6 @@ std::optional<AICoreFeature> GetAICoreFeatureFor(
         return proto::MODEL_EXECUTION_FEATURE_PROMPT_API;
       }
       break;
-    case mojom::OnDeviceFeature::kScamDetection:
-      if (base::FeatureList::IsEnabled(features::kAICoreScamDetection)) {
-        return proto::MODEL_EXECUTION_FEATURE_SCAM_DETECTION;
-      }
-      break;
     case mojom::OnDeviceFeature::kTest:
       if (base::FeatureList::IsEnabled(features::kAICoreTest)) {
         return proto::MODEL_EXECUTION_FEATURE_TEST;
@@ -106,19 +101,6 @@ proto::OnDeviceModelVersions GetModelVersions(const AICoreModelSpec& spec) {
   base_model_metadata->set_base_model_name(spec.name);
   base_model_metadata->set_base_model_version(spec.version);
   return versions;
-}
-
-bool RequirePersistentModeForFeature(mojom::OnDeviceFeature feature) {
-  switch (feature) {
-    case mojom::OnDeviceFeature::kScamDetection:
-      // TODO(crbug.com/428248156): Pending decision on whether it is required
-      // to gate scam detection on persistent mode, which may limit device reach
-      // on other OEMs.
-      return base::FeatureList::IsEnabled(
-          features::kRequirePersistentModeForScamDetection);
-    default:
-      return true;
-  }
 }
 
 on_device_model::Capabilities AICoreModelCapabilities() {
@@ -235,22 +217,16 @@ void SolutionImpl::ReportHealthyCompletion() {
 
 namespace features {
 // kAICorePrompt is not yet implemented in Chrome-branded builds, so disable it
-// there to avoid assertion failures, while kAICoreScamDetection is only
-// available in Chrome-branded builds, so disable it in non-Chrome-branded
-// builds.
+// there to avoid assertion failures.
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
 BASE_FEATURE(kAICorePrompt, base::FEATURE_DISABLED_BY_DEFAULT);
-BASE_FEATURE(kAICoreScamDetection, base::FEATURE_ENABLED_BY_DEFAULT);
 #else
 BASE_FEATURE(kAICorePrompt, base::FEATURE_ENABLED_BY_DEFAULT);
-BASE_FEATURE(kAICoreScamDetection, base::FEATURE_DISABLED_BY_DEFAULT);
 #endif
 BASE_FEATURE(kAICoreTest, base::FEATURE_DISABLED_BY_DEFAULT);
 // TODO(crbug.com/584946010): Enable only after component configs are served
 // and validated.
 BASE_FEATURE(kAndroidModelConfigComponentLoading,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-BASE_FEATURE(kRequirePersistentModeForScamDetection,
              base::FEATURE_DISABLED_BY_DEFAULT);
 }  // namespace features
 
@@ -370,7 +346,7 @@ void ModelBrokerAndroid::SolutionFactory::MaybeStartDownload(
     return;
   }
   auto params = on_device_model::mojom::DownloaderParams::New();
-  params->require_persistent_mode = RequirePersistentModeForFeature(feature);
+  params->require_persistent_mode = true;
   auto [it, inserted] = model_downloaders_.emplace(
       *aicore_feature,
       std::make_unique<on_device_model::ModelDownloaderAndroid>(

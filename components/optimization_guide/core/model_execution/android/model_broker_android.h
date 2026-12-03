@@ -42,10 +42,8 @@ namespace optimization_guide {
 
 namespace features {
 BASE_DECLARE_FEATURE(kAICorePrompt);
-BASE_DECLARE_FEATURE(kAICoreScamDetection);
 BASE_DECLARE_FEATURE(kAICoreTest);
 BASE_DECLARE_FEATURE(kAndroidModelConfigComponentLoading);
-BASE_DECLARE_FEATURE(kRequirePersistentModeForScamDetection);
 }  // namespace features
 
 class ModelBrokerAndroid;

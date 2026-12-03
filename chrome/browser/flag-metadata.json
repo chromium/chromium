@@ -2110,14 +2110,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "client-side-detection-server-model-for-scam-detection-desktop",
-    "owners": [
-      "tiffanysong@google.com",
-      "chrome-counter-abuse-alerts@google.com"
-    ],
-    "expiry_milestone": 165
-  },
-  {
     "name": "client-side-detection-server-model-for-scam-detection-ios",
     "owners": [
       "jdh@chromium.org",

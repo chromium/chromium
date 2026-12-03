@@ -202,14 +202,6 @@ BASE_DECLARE_FEATURE(kClientSideDetectionScamScore);
 BASE_DECLARE_FEATURE(kClientSideDetectionSecondForceRequestWithDelay);
 extern const base::FeatureParam<int> kCsdForceRequestDelayMs;
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
-// Inquire the server-side model instead of the on-device model for scam
-// detection on Desktop.
-BASE_DECLARE_FEATURE(kClientSideDetectionServerModelForScamDetectionDesktop);
-extern const base::FeatureParam<int>
-    kClientSideDetectionServerModelMaxScansPerDayDesktop;
-#endif
-
 #if BUILDFLAG(IS_IOS)
 // Controls whether scam detection via the server-side model is enabled on iOS.
 BASE_DECLARE_FEATURE(kClientSideDetectionServerModelForScamDetectionIos);

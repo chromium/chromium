@@ -233,16 +233,6 @@ BASE_FEATURE(kClientSideDetectionSecondForceRequestWithDelay,
 constexpr base::FeatureParam<int> kCsdForceRequestDelayMs{
     &kClientSideDetectionSecondForceRequestWithDelay, "RequestDelayMs", 2000};
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
-BASE_FEATURE(kClientSideDetectionServerModelForScamDetectionDesktop,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-constexpr base::FeatureParam<int>
-    kClientSideDetectionServerModelMaxScansPerDayDesktop{
-        &kClientSideDetectionServerModelForScamDetectionDesktop,
-        "MaxIntelligentScansPerDayDesktop",
-        /*default_value=*/5};
-#endif
-
 #if BUILDFLAG(IS_IOS)
 BASE_FEATURE(kClientSideDetectionServerModelForScamDetectionIos,
              base::FEATURE_DISABLED_BY_DEFAULT);

@@ -112,25 +112,6 @@ class ModelBrokerAndroidFeatureDisabledList {
   base::test::ScopedFeatureList feature_list_;
 };
 
-class RequirePersistentModeForScamDetectionEnabledFeatureList {
- public:
-  RequirePersistentModeForScamDetectionEnabledFeatureList() {
-    feature_list_.InitWithFeaturesAndParameters(
-        {
-            {features::kOptimizationGuideModelExecution, {}},
-            {features::kAICorePrompt, {}},
-            {features::kAICoreScamDetection, {}},
-            {features::kAICoreTest, {}},
-            {features::kRequirePersistentModeForScamDetection, {}},
-        },
-        {});
-  }
-  ~RequirePersistentModeForScamDetectionEnabledFeatureList() = default;
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
 class ModelBrokerAndroidTest : public testing::Test {
  public:
   ModelBrokerAndroidTest() {
@@ -145,11 +126,6 @@ class ModelBrokerAndroidTest : public testing::Test {
   void InstallTestFeatureConfig() {
     fake_broker_.UpdateManifest(
         MakeFeatureManifestAsset(mojom::OnDeviceFeature::kTest));
-  }
-
-  void InstallScamDetectionFeatureConfig() {
-    fake_broker_.UpdateManifest(
-        MakeFeatureManifestAsset(mojom::OnDeviceFeature::kScamDetection));
   }
 
   // Requests a session for `feature` and completes the pending model download.
@@ -205,24 +181,6 @@ TEST_F(ModelBrokerAndroidTest, RequirePersistentModeForTest) {
   fake_broker_.java_helper().VerifyDownloaderParams(
       proto::ModelExecutionFeature::MODEL_EXECUTION_FEATURE_TEST,
       /*require_persistent_mode=*/true);
-}
-
-TEST_F(ModelBrokerAndroidTest, DoesNotRequirePersistentModeForScamDetection) {
-  InstallScamDetectionFeatureConfig();
-  ModelBrokerClient client(fake_broker_.BindAndPassRemote(), nullptr);
-
-  base::test::TestFuture<ModelBrokerClient::CreateSessionResult> future;
-  client.CreateSession(mojom::OnDeviceFeature::kScamDetection,
-                       SessionConfigParams{}, future.GetCallback());
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return client.GetSubscriber(mojom::OnDeviceFeature::kScamDetection)
-               .unavailable_reason() ==
-           mojom::ModelUnavailableReason::kPendingAssets;
-  }));
-
-  fake_broker_.java_helper().VerifyDownloaderParams(
-      proto::ModelExecutionFeature::MODEL_EXECUTION_FEATURE_SCAM_DETECTION,
-      /*require_persistent_mode=*/false);
 }
 
 // Verify that when requesting a session while assets are still pending, the
@@ -693,11 +651,11 @@ TEST_F(ModelBrokerAndroidStatusCheckTest, BarrierWaitsForAllStatusChecks) {
                        future.GetCallback());
 
   // CheckModelStatus creates one status checker per unique AICore
-  // feature. With kAICorePrompt and kScamDetection enabled plus kAICoreTest
-  // enabled in the test feature list, the unique AICore features are: PROMPT
-  // (covers kPromptApi, kSummarize), SCAM_DETECTION (kScamDetection), and TEST.
+  // feature. With kAICorePrompt and kAICoreTest enabled in the test feature
+  // list, the unique AICore features are: PROMPT (covers kPromptApi,
+  // kSummarize) and TEST.
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return fake_broker_.java_helper().GetStatusCheckerCount() == 3;
+    return fake_broker_.java_helper().GetStatusCheckerCount() == 2;
   }));
 
   // Complete status checks for all AICore features. The barrier fires,
@@ -730,35 +688,6 @@ TEST_F(ModelBrokerAndroidStatusCheckTest,
   // The returned AICoreModelSpec makes the summarize solution available.
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return !subscriber.unavailable_reason().has_value(); }));
-}
-
-class ModelBrokerAndroidRequirePersistentModeEnabledTest
-    : public ModelBrokerAndroidTest {
- public:
-  ModelBrokerAndroidRequirePersistentModeEnabledTest() = default;
-  ~ModelBrokerAndroidRequirePersistentModeEnabledTest() override = default;
-
- private:
-  RequirePersistentModeForScamDetectionEnabledFeatureList feature_list_;
-};
-
-TEST_F(ModelBrokerAndroidRequirePersistentModeEnabledTest,
-       RequirePersistentModeForScamDetection) {
-  InstallScamDetectionFeatureConfig();
-  ModelBrokerClient client(fake_broker_.BindAndPassRemote(), nullptr);
-
-  base::test::TestFuture<ModelBrokerClient::CreateSessionResult> future;
-  client.CreateSession(mojom::OnDeviceFeature::kScamDetection,
-                       SessionConfigParams{}, future.GetCallback());
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return client.GetSubscriber(mojom::OnDeviceFeature::kScamDetection)
-               .unavailable_reason() ==
-           mojom::ModelUnavailableReason::kPendingAssets;
-  }));
-
-  fake_broker_.java_helper().VerifyDownloaderParams(
-      proto::ModelExecutionFeature::MODEL_EXECUTION_FEATURE_SCAM_DETECTION,
-      /*require_persistent_mode=*/true);
 }
 
 class ModelBrokerAndroidFeatureDisabledTest : public ModelBrokerAndroidTest {
