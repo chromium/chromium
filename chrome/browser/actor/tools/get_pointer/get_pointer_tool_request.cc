@@ -18,6 +18,7 @@
 #include "chrome/browser/actor/tools/registry/tool_definition_builder.h"
 #include "chrome/browser/actor/tools/tool_request_visitor_functor.h"
 #include "chrome/common/actor/action_result.h"
+#include "components/actor/core/actor_features.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
@@ -47,21 +48,20 @@ GetPointerToolRequest& GetPointerToolRequest::operator=(
 GetPointerToolRequest::~GetPointerToolRequest() = default;
 
 // static
-std::optional<ToolDefinition> GetPointerToolRequest::GetToolDefinition(
-    const GetPointerResultOptions& options) {
+std::optional<ToolDefinition> GetPointerToolRequest::GetToolDefinition() {
   std::string description = base::StrCat(
       {"Returns a small image of the active webpage around where the user's "
        "pointer has been during their current request, with a crosshair "
        "marking the pointed-at spot, plus the page element under it. Use it "
        "when the user refers to something on screen with words like "
        "\"this\", \"that\", \"here\" or \"there\" without naming it. ",
-       options.include_node_identity
+       kActorGetPointerToolIncludeNodeIdentity.Get()
            ? ""
            : "The element comes without a node id; to act on it, find it in "
              "the page content by its label or text. ",
        "If it returns no_active_pointer, the user is not pointing at "
        "anything; answer from the page content or ask."});
-  if (options.use_selection) {
+  if (kActorGetPointerToolUseSelection.Get()) {
     description +=
         " If the user is not pointing but has selected text or an image on "
         "the page, it returns the selection instead, in an image without a "

@@ -61,10 +61,10 @@ class GetPointerToolRequest : public TabToolRequest {
   ~GetPointerToolRequest() override;
 
   // Returns the `ToolId::kGetPointer` tool schema definition. Its description
-  // tells the model what a result holds, which depends on `options`: pass the
-  // ones that requests are made with.
-  static std::optional<ToolDefinition> GetToolDefinition(
-      const GetPointerResultOptions& options = {});
+  // tells the model what a result holds, going by the params of
+  // `kActorGetPointerTool`. Callers take a request's options from the same
+  // params.
+  static std::optional<ToolDefinition> GetToolDefinition();
 
   // ToolRequest:
   CreateToolResult CreateTool(TaskId task_id,

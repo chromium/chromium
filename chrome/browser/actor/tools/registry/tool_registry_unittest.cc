@@ -51,6 +51,7 @@
 #include "chrome/common/buildflags.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/actor/core/actor_features.h"
 #include "components/optimization_guide/proto/features/wire/tool_declaration.pb.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -628,25 +629,36 @@ TEST(ToolRegistryTest, GetPointerToolDefinition) {
 }
 
 // The description tells the model what a result holds, so it follows the
-// options that requests are made with.
-TEST(ToolRegistryTest, GetPointerToolDescriptionFollowsOptions) {
-  const std::optional<ToolDefinition> by_default =
-      GetPointerToolRequest::GetToolDefinition();
-  ASSERT_TRUE(by_default.has_value());
-  EXPECT_THAT(by_default->description, testing::HasSubstr("without a node id"));
-  EXPECT_THAT(by_default->description,
-              testing::Not(testing::HasSubstr("selection")));
-
-  const std::optional<ToolDefinition> with_node_identity =
-      GetPointerToolRequest::GetToolDefinition({.include_node_identity = true});
-  ASSERT_TRUE(with_node_identity.has_value());
-  EXPECT_THAT(with_node_identity->description,
-              testing::Not(testing::HasSubstr("without a node id")));
-
-  const std::optional<ToolDefinition> with_selection =
-      GetPointerToolRequest::GetToolDefinition({.use_selection = true});
-  ASSERT_TRUE(with_selection.has_value());
-  EXPECT_THAT(with_selection->description, testing::HasSubstr("selection"));
+// params that requests are made with.
+TEST(ToolRegistryTest, GetPointerToolDescriptionFollowsParams) {
+  {
+    const std::optional<ToolDefinition> by_default =
+        GetPointerToolRequest::GetToolDefinition();
+    ASSERT_TRUE(by_default.has_value());
+    EXPECT_THAT(by_default->description,
+                testing::HasSubstr("without a node id"));
+    EXPECT_THAT(by_default->description,
+                testing::Not(testing::HasSubstr("selection")));
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        kActorGetPointerTool, {{"include_node_identity", "true"}});
+    const std::optional<ToolDefinition> with_node_identity =
+        GetPointerToolRequest::GetToolDefinition();
+    ASSERT_TRUE(with_node_identity.has_value());
+    EXPECT_THAT(with_node_identity->description,
+                testing::Not(testing::HasSubstr("without a node id")));
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        kActorGetPointerTool, {{"use_selection", "true"}});
+    const std::optional<ToolDefinition> with_selection =
+        GetPointerToolRequest::GetToolDefinition();
+    ASSERT_TRUE(with_selection.has_value());
+    EXPECT_THAT(with_selection->description, testing::HasSubstr("selection"));
+  }
 }
 
 TEST(ToolRegistryTest, GetScreenshotToolDefinition) {

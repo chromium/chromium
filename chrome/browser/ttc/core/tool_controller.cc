@@ -111,14 +111,6 @@ void OnToolCallFinished(
   std::move(callback).Run(std::move(response));
 }
 
-// What get_pointer reports, from the feature's params. The tool's definition
-// and its requests are made with the same options.
-actor::GetPointerResultOptions GetPointerResultOptionsFromParams() {
-  return {.include_node_identity =
-              actor::kActorGetPointerToolIncludeNodeIdentity.Get(),
-          .use_selection = actor::kActorGetPointerToolUseSelection.Get()};
-}
-
 // Returns the TTC definition of a tool that the actor defines.
 ToolDefinition FromActorToolDefinition(
     const actor::ToolDefinition& actor_tool) {
@@ -483,14 +475,16 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
   if (SupportsWindowManagementTools()) {
     supported_tool_ids.Put(actor::ToolId::kCreateWindow);
   }
+  if (base::FeatureList::IsEnabled(actor::kActorGetPointerTool)) {
+    supported_tool_ids.Put(actor::ToolId::kGetPointer);
+  }
   std::vector<const actor::ToolDefinition*> actor_tools =
       actor_service->tool_registry().GetToolsByIds(supported_tool_ids);
 
   // Tools defined below rather than taken from the registry: the legacy
   // click_element, set_text, select_option, scroll_page, and
   // close_voice_interface; close_window where window tools are supported.
-  // get_pointer, behind its flag, is added below too.
-  constexpr size_t kNumLocalTools = 7;
+  constexpr size_t kNumLocalTools = 6;
   std::vector<ToolDefinition> tools;
   tools.reserve(actor_tools.size() + kNumLocalTools);
   for (const actor::ToolDefinition* actor_tool : actor_tools) {
@@ -642,14 +636,6 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
     tools.push_back(std::move(close_window));
   }
 
-  if (base::FeatureList::IsEnabled(actor::kActorGetPointerTool)) {
-    // Asked of the tool rather than the registry: the description depends on
-    // the options, and the registry has the one for the default options.
-    tools.push_back(FromActorToolDefinition(
-        *actor::GetPointerToolRequest::GetToolDefinition(
-            GetPointerResultOptionsFromParams())));
-  }
-
   return tools;
 }
 
@@ -764,8 +750,11 @@ void ToolController::GetPointer(ToolResponseCallback callback) {
                             std::move(callback));
   std::vector<actor::PointerLocation> locations =
       ResolvePointerLocations(*session_controller_);
-  const actor::GetPointerResultOptions options =
-      GetPointerResultOptionsFromParams();
+  // The tool's description follows the same params.
+  const actor::GetPointerResultOptions options{
+      .include_node_identity =
+          actor::kActorGetPointerToolIncludeNodeIdentity.Get(),
+      .use_selection = actor::kActorGetPointerToolUseSelection.Get()};
   // Whether the user has selected something is only known once the page is
   // captured.
   if (locations.empty() && !options.use_selection) {
