@@ -28,6 +28,8 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/download/public/common/download_danger_type.h"
+#include "components/download/public/common/download_source.h"
+#include "components/download/public/common/download_url_parameters.h"
 #include "components/download/public/common/mock_download_item.h"
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/core/common/features.h"
@@ -41,8 +43,11 @@
 #include "content/public/test/web_contents_tester.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "net/base/isolation_info.h"
+#include "net/cookies/site_for_cookies.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 namespace {
@@ -612,4 +617,83 @@ TEST_F(DownloadsDOMHandlerWithFakeSafeBrowsingTestIgnoreHats,
                                     web_ui());
     handler.GetDownloads({});
   }
+}
+
+TEST_F(DownloadsDOMHandlerTest,
+       RetryDownloadPreservesInitiatorAndIsolationInfo) {
+  auto profile_manager =
+      std::make_unique<testing::NiceMock<content::MockDownloadManager>>();
+  content::MockDownloadManager* raw_profile_manager = profile_manager.get();
+  profile()->SetDownloadManagerForTesting(std::move(profile_manager));
+
+  const GURL kDownloadUrl("https://victim.example/file.txt");
+  const url::Origin kInitiator =
+      url::Origin::Create(GURL("https://attacker.example"));
+  const std::optional<url::Origin> kOptionalInitiator = kInitiator;
+  const std::optional<net::IsolationInfo> kIsolationInfo =
+      net::IsolationInfo::Create(net::IsolationInfo::RequestType::kMainFrame,
+                                 kInitiator, kInitiator,
+                                 net::SiteForCookies::FromOrigin(kInitiator));
+
+  testing::NiceMock<download::MockDownloadItem> item;
+  ON_CALL(item, GetURL()).WillByDefault(ReturnRef(kDownloadUrl));
+  ON_CALL(item, GetRequestInitiator())
+      .WillByDefault(ReturnRef(kOptionalInitiator));
+  ON_CALL(item, GetIsolationInfo()).WillByDefault(ReturnRef(kIsolationInfo));
+  EXPECT_CALL(*manager(), GetDownload(1)).WillOnce(Return(&item));
+
+  std::optional<url::Origin> captured_initiator;
+  std::optional<net::IsolationInfo> captured_isolation_info;
+  download::DownloadSource captured_source = download::DownloadSource::UNKNOWN;
+  EXPECT_CALL(*raw_profile_manager, DownloadUrlMock(testing::_))
+      .WillOnce([&](download::DownloadUrlParameters* params) {
+        captured_initiator = params->initiator();
+        captured_isolation_info = params->isolation_info();
+        captured_source = params->download_source();
+      });
+
+  TestDownloadsDOMHandler handler(page_.BindAndGetRemote(), manager(),
+                                  web_ui());
+  handler.RetryDownload("1");
+
+  EXPECT_EQ(captured_initiator, kOptionalInitiator);
+  ASSERT_TRUE(captured_isolation_info.has_value());
+  EXPECT_TRUE(captured_isolation_info->IsEqualForTesting(*kIsolationInfo));
+  EXPECT_EQ(captured_source, download::DownloadSource::RETRY);
+}
+
+TEST_F(DownloadsDOMHandlerTest,
+       RetryDownloadKeepsNulloptInitiatorForBrowserInitiatedDownload) {
+  auto profile_manager =
+      std::make_unique<testing::NiceMock<content::MockDownloadManager>>();
+  content::MockDownloadManager* raw_profile_manager = profile_manager.get();
+  profile()->SetDownloadManagerForTesting(std::move(profile_manager));
+
+  const GURL kDownloadUrl("https://example.test/file.txt");
+  const std::optional<url::Origin> kNoInitiator = std::nullopt;
+  const std::optional<net::IsolationInfo> kNoIsolationInfo = std::nullopt;
+
+  testing::NiceMock<download::MockDownloadItem> item;
+  ON_CALL(item, GetURL()).WillByDefault(ReturnRef(kDownloadUrl));
+  ON_CALL(item, GetRequestInitiator()).WillByDefault(ReturnRef(kNoInitiator));
+  ON_CALL(item, GetIsolationInfo()).WillByDefault(ReturnRef(kNoIsolationInfo));
+  EXPECT_CALL(*manager(), GetDownload(1)).WillOnce(Return(&item));
+
+  std::optional<url::Origin> captured_initiator =
+      url::Origin::Create(GURL("https://placeholder.test"));
+  std::optional<net::IsolationInfo> captured_isolation_info =
+      net::IsolationInfo::CreateForInternalRequest(
+          url::Origin::Create(GURL("https://placeholder.test")));
+  EXPECT_CALL(*raw_profile_manager, DownloadUrlMock(testing::_))
+      .WillOnce([&](download::DownloadUrlParameters* params) {
+        captured_initiator = params->initiator();
+        captured_isolation_info = params->isolation_info();
+      });
+
+  TestDownloadsDOMHandler handler(page_.BindAndGetRemote(), manager(),
+                                  web_ui());
+  handler.RetryDownload("1");
+
+  EXPECT_FALSE(captured_initiator.has_value());
+  EXPECT_FALSE(captured_isolation_info.has_value());
 }

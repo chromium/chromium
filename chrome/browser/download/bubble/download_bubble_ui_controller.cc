@@ -4,6 +4,8 @@
 
 #include "chrome/browser/download/bubble/download_bubble_ui_controller.h"
 
+#include <optional>
+
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
@@ -48,6 +50,7 @@
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/browser/download_manager.h"
+#include "net/base/isolation_info.h"
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #include "chrome/browser/safe_browsing/download_protection/download_protection_service.h"
@@ -386,6 +389,14 @@ void DownloadBubbleUIController::RetryDownload(
   // Use the last URL in the chain like resumption does.
   auto download_url_params = std::make_unique<download::DownloadUrlParameters>(
       model->GetURL(), traffic_annotation);
+  if (download::DownloadItem* item = model->GetDownloadItem()) {
+    download_url_params->set_initiator(item->GetRequestInitiator());
+    if (const std::optional<net::IsolationInfo>& isolation_info =
+            item->GetIsolationInfo();
+        isolation_info.has_value()) {
+      download_url_params->set_isolation_info(*isolation_info);
+    }
+  }
   // Set to false because user interaction is needed.
   download_url_params->set_content_initiated(false);
   download_url_params->set_download_source(

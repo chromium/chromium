@@ -4,6 +4,8 @@
 
 #include "chrome/browser/download/bubble/download_bubble_ui_controller.h"
 
+#include <optional>
+
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
@@ -22,10 +24,14 @@
 #include "chrome/browser/download/offline_item_model_manager_factory.h"
 #include "chrome/browser/offline_items_collection/offline_content_aggregator_factory.h"
 #include "chrome/browser/profiles/profile_key.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/download/public/common/download_danger_type.h"
 #include "components/download/public/common/download_item.h"
+#include "components/download/public/common/download_source.h"
+#include "components/download/public/common/download_url_parameters.h"
 #include "components/download/public/common/mock_download_item.h"
 #include "components/offline_items_collection/core/offline_item.h"
 #include "components/offline_items_collection/core/offline_item_state.h"
@@ -34,7 +40,11 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/mock_download_manager.h"
 #include "content/public/test/test_utils.h"
+#include "net/base/isolation_info.h"
+#include "net/cookies/site_for_cookies.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace {
 
@@ -589,6 +599,82 @@ IN_PROC_BROWSER_TEST_F(DownloadBubbleUIControllerTest,
   } else {
     EXPECT_EQ(controller().GetPartialView().size(), 0u);
   }
+}
+
+IN_PROC_BROWSER_TEST_F(DownloadBubbleUIControllerTest,
+                       RetryDownloadPreservesInitiatorAndIsolationInfo) {
+  const GURL kDownloadUrl("https://attacker.example/invoice");
+  const url::Origin kInitiator =
+      url::Origin::Create(GURL("https://attacker.example"));
+  const std::optional<url::Origin> kOptionalInitiator = kInitiator;
+  const std::optional<net::IsolationInfo> kIsolationInfo =
+      net::IsolationInfo::Create(net::IsolationInfo::RequestType::kMainFrame,
+                                 kInitiator, kInitiator,
+                                 net::SiteForCookies::FromOrigin(kInitiator));
+
+  NiceMock<download::MockDownloadItem> mock_item;
+  ON_CALL(mock_item, GetURL()).WillByDefault(ReturnRef(kDownloadUrl));
+  ON_CALL(mock_item, GetRequestInitiator())
+      .WillByDefault(ReturnRef(kOptionalInitiator));
+  ON_CALL(mock_item, GetIsolationInfo())
+      .WillByDefault(ReturnRef(kIsolationInfo));
+
+  std::optional<url::Origin> captured_initiator;
+  std::optional<net::IsolationInfo> captured_isolation_info;
+  download::DownloadSource captured_source = download::DownloadSource::UNKNOWN;
+  EXPECT_CALL(manager(), DownloadUrlMock(_))
+      .WillOnce([&](download::DownloadUrlParameters* params) {
+        captured_initiator = params->initiator();
+        captured_isolation_info = params->isolation_info();
+        captured_source = params->download_source();
+      });
+
+  DownloadUIModelPtr model = DownloadItemModel::Wrap(&mock_item);
+  controller().SetDownloadDisplayController(
+      DownloadToolbarUIController::From(browser())->display_controller());
+  controller().ProcessDownloadButtonPress(
+      model->GetWeakPtr(), DownloadCommands::RETRY, /*is_main_view=*/true);
+  controller().SetDownloadDisplayController(&display_controller());
+
+  EXPECT_EQ(captured_initiator, kOptionalInitiator);
+  ASSERT_TRUE(captured_isolation_info.has_value());
+  EXPECT_TRUE(captured_isolation_info->IsEqualForTesting(*kIsolationInfo));
+  EXPECT_EQ(captured_source, download::DownloadSource::RETRY_FROM_BUBBLE);
+}
+
+IN_PROC_BROWSER_TEST_F(DownloadBubbleUIControllerTest,
+                       RetryDownloadKeepsNulloptForBrowserInitiatedDownload) {
+  const GURL kDownloadUrl("https://example.test/file.zip");
+  const std::optional<url::Origin> kNoInitiator = std::nullopt;
+  const std::optional<net::IsolationInfo> kNoIsolationInfo = std::nullopt;
+
+  NiceMock<download::MockDownloadItem> mock_item;
+  ON_CALL(mock_item, GetURL()).WillByDefault(ReturnRef(kDownloadUrl));
+  ON_CALL(mock_item, GetRequestInitiator())
+      .WillByDefault(ReturnRef(kNoInitiator));
+  ON_CALL(mock_item, GetIsolationInfo())
+      .WillByDefault(ReturnRef(kNoIsolationInfo));
+
+  std::optional<url::Origin> captured_initiator =
+      url::Origin::Create(GURL("https://placeholder.test"));
+  std::optional<net::IsolationInfo> captured_isolation_info =
+      net::IsolationInfo::CreateForInternalRequest(
+          url::Origin::Create(GURL("https://placeholder.test")));
+  EXPECT_CALL(manager(), DownloadUrlMock(_))
+      .WillOnce([&](download::DownloadUrlParameters* params) {
+        captured_initiator = params->initiator();
+        captured_isolation_info = params->isolation_info();
+      });
+
+  DownloadUIModelPtr model = DownloadItemModel::Wrap(&mock_item);
+  controller().SetDownloadDisplayController(
+      DownloadToolbarUIController::From(browser())->display_controller());
+  controller().ProcessDownloadButtonPress(
+      model->GetWeakPtr(), DownloadCommands::RETRY, /*is_main_view=*/true);
+  controller().SetDownloadDisplayController(&display_controller());
+
+  EXPECT_FALSE(captured_initiator.has_value());
+  EXPECT_FALSE(captured_isolation_info.has_value());
 }
 
 }  // namespace

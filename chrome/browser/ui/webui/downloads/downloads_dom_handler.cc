@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -57,6 +58,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "net/base/filename_util.h"
+#include "net/base/isolation_info.h"
 #include "ui/base/l10n/time_format.h"
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
@@ -373,6 +375,11 @@ void DownloadsDOMHandler::RetryDownload(const std::string& id) {
       render_frame_host->CreateDownloadUrlParameters(url, traffic_annotation);
   dl_params->set_content_initiated(true);
   dl_params->set_initiator(file->GetRequestInitiator());
+  if (const std::optional<net::IsolationInfo>& isolation_info =
+          file->GetIsolationInfo();
+      isolation_info.has_value()) {
+    dl_params->set_isolation_info(*isolation_info);
+  }
   dl_params->set_download_source(download::DownloadSource::RETRY);
 
   web_contents->GetBrowserContext()->GetDownloadManager()->DownloadUrl(
