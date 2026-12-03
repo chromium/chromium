@@ -93,7 +93,7 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
         declareEnterCondition(
                 new LayoutTypeVisibleCondition(mActivityElement, LayoutType.BROWSING));
 
-        mToolbar = declareDefaultFacility(new ToolbarFacility());
+        mToolbar = declareDefaultChild(new ToolbarFacility());
     }
 
     /** Returns the ACTIVE toolbar of this Station. */
@@ -105,7 +105,7 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
 
     /**
      * Returns the ToolbarFacility entered by default with this Station, e.g. to skip it with {@link
-     * Outcome#withoutDefaultFacility} before the Station is entered.
+     * Outcome#withoutDefaultChild} before the Station is entered.
      */
     public ToolbarFacility getDefaultToolbar() {
         return mToolbar;

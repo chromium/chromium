@@ -52,7 +52,7 @@ import java.util.function.Supplier;
 public class Outcome<R extends @Nullable Object> {
     private final List<Facility<?>> mFacilitiesToEnter = new ArrayList<>();
     private final List<Facility<?>> mFacilitiesToExit = new ArrayList<>();
-    private final List<Facility<?>> mDefaultFacilitiesToSkip = new ArrayList<>();
+    private final List<ConditionalState> mDefaultChildrenToSkip = new ArrayList<>();
     private final List<State> mStatesToEnter = new ArrayList<>();
     private final List<State> mStatesToExit = new ArrayList<>();
     private final List<Condition> mConditions = new ArrayList<>();
@@ -152,11 +152,11 @@ public class Outcome<R extends @Nullable Object> {
     }
 
     /**
-     * Also skip |facility|, a default Facility of the destination Station, when the app is expected
-     * to arrive without it.
+     * Also skip |child|, a default child of the destination Station, when the app is expected to
+     * arrive without it.
      */
-    public Outcome<R> withoutDefaultFacility(Facility<?> facility) {
-        mDefaultFacilitiesToSkip.add(facility);
+    public Outcome<R> withoutDefaultChild(ConditionalState child) {
+        mDefaultChildrenToSkip.add(child);
         return this;
     }
 
@@ -243,7 +243,7 @@ public class Outcome<R extends @Nullable Object> {
             mStatesToExit.add(state);
         }
         mConditions.addAll(other.mConditions);
-        mDefaultFacilitiesToSkip.addAll(other.mDefaultFacilitiesToSkip);
+        mDefaultChildrenToSkip.addAll(other.mDefaultChildrenToSkip);
         mInNewTask |= other.mInNewTask;
     }
 
@@ -273,8 +273,8 @@ public class Outcome<R extends @Nullable Object> {
         return mFacilitiesToExit;
     }
 
-    List<Facility<?>> getDefaultFacilitiesToSkip() {
-        return mDefaultFacilitiesToSkip;
+    List<ConditionalState> getDefaultChildrenToSkip() {
+        return mDefaultChildrenToSkip;
     }
 
     List<State> getStatesToEnter() {

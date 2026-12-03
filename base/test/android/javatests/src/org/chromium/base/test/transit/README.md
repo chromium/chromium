@@ -392,12 +392,13 @@ methods**.
 
 Useful patterns and specialized bases:
 
-* **Default Facilities**: A `Station` can declare default `Facility` instances
-  with `declareDefaultFacility()`. They are entered together with the `Station`
-  in every transition to it, so UI that is usually present (e.g. a toolbar) can
-  be modelled as a `Facility` and exited on its own when it goes away. Callers
-  can also attach extra `Facility` instances to a page transition via
-  `BasePageStation.Builder#withFacility(facility)`.
+* **Default children**: A `Station` can declare default `Facility` or `State`
+  children with `declareDefaultChild()`. They are entered together with the
+  `Station` in every transition to it (with the `Station` as parent if they have
+  none), so UI that is usually present (e.g. a toolbar) can be modelled as a
+  child and exited on its own when it goes away. Callers can skip one with
+  `Outcome#withoutDefaultChild()`, or attach extra `Facility` instances to a
+  page transition via `BasePageStation.Builder#withFacility(facility)`.
 * **`ScrollableFacility`**: Base for scrollable lists, menus, and RecyclerViews
   (`declareContainerView(...)` and `declareItems(ItemsBuilder)`), providing item
   actions like `scrollToAndSelectTo()`.
@@ -425,9 +426,11 @@ As with `Stations`, concrete, app-specific implementations of State should be
 created in the Transit Layer declaring **Elements**. It usually won't have any
 transition methods.
 
-A State has no parent by default. Calling `setParent()` before entering it ties
-it to another `ConditionalState`: exiting the parent then also exits the State,
-and the State looks for Views in the parent's Activity if it declares none.
+A State has no parent by default, unless declared as a default child of a
+`Station` with `declareDefaultChild()`. Calling `setParent()` before entering it
+ties it to another `ConditionalState`: exiting the parent then also exits the
+State, and the State looks for Views in the parent's Activity if it declares
+none.
 
 [**`State`**]: https://source.chromium.org/search?q=symbol:org.chromium.base.test.transit.State&ss=chromium
 

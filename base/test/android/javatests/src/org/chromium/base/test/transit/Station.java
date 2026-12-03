@@ -38,7 +38,7 @@ public abstract class Station<HostActivityT extends Activity> extends Conditiona
     private static int sLastStationId;
 
     private final int mId;
-    private final List<Facility<?>> mDefaultFacilities = new ArrayList<>();
+    private final List<ConditionalState> mDefaultChildren = new ArrayList<>();
     private final String mName;
     private final @Nullable Class<HostActivityT> mActivityClass;
 
@@ -62,20 +62,26 @@ public abstract class Station<HostActivityT extends Activity> extends Conditiona
     }
 
     /**
-     * Declare a Facility that is entered together with this Station in every Trip to it.
+     * Declare a child ({@link Facility} or {@link State}) that is entered together with this
+     * Station in every Trip to it, with this Station as its parent if it has none.
      *
      * <p>Call before the Station is transitioned to, e.g. in its constructor. Passing the same
-     * Facility to {@link TripBuilder#arriveAt(Station, Facility[])} as well is fine; it is entered
-     * once.
+     * child explicitly in the Trip (e.g. via {@link TripBuilder#arriveAt(Station, Facility[])} or
+     * {@link Outcome#and(State)}) is fine; it is entered once. Skip it on a specific Trip with
+     * {@link Outcome#withoutDefaultChild(ConditionalState)}.
      */
-    protected <FacilityT extends Facility<?>> FacilityT declareDefaultFacility(FacilityT facility) {
+    protected <ChildT extends ConditionalState> ChildT declareDefaultChild(ChildT child) {
         assertInPhase(Phase.NEW);
-        mDefaultFacilities.add(facility);
-        return facility;
+        assert child instanceof Facility<?> || child instanceof State
+                : String.format(
+                        "Default child of %s must be a Facility or State, not %s", this, child);
+        child.assertInPhase(Phase.NEW);
+        mDefaultChildren.add(child);
+        return child;
     }
 
-    List<Facility<?>> getDefaultFacilities() {
-        return mDefaultFacilities;
+    List<ConditionalState> getDefaultChildren() {
+        return mDefaultChildren;
     }
 
     /**

@@ -83,7 +83,7 @@ public class RegularNewTabPageStation extends CtaPageStation {
 
         omnibox =
                 omniboxFocused
-                        ? declareDefaultFacility(new OmniboxFacility(/* fakeSuggestions= */ null))
+                        ? declareDefaultChild(new OmniboxFacility(/* fakeSuggestions= */ null))
                         : null;
 
         if (nativeNtp) {
@@ -168,7 +168,7 @@ public class RegularNewTabPageStation extends CtaPageStation {
                         .build();
         Outcome<RegularNewTabPageStation> outcome = Outcome.enter(ntp);
         if (omniboxFocused && !origin.getActivity().isTablet()) {
-            outcome = outcome.withoutDefaultFacility(ntp.getDefaultToolbar());
+            outcome = outcome.withoutDefaultChild(ntp.getDefaultToolbar());
         }
         return outcome;
     }

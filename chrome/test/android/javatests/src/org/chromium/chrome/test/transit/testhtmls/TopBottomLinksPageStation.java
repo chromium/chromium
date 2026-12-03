@@ -31,7 +31,7 @@ public class TopBottomLinksPageStation extends WebPageStation {
 
     protected TopBottomLinksPageStation(Config config) {
         super(config);
-        topFacility = declareDefaultFacility(new TopFacility());
+        topFacility = declareDefaultChild(new TopFacility());
     }
 
     /** Load the page, landing at its {@link TopFacility} by default. */

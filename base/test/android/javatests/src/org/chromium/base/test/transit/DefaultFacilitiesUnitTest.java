@@ -22,7 +22,7 @@ import org.chromium.base.test.transit.ConditionalState.Phase;
 import org.chromium.build.annotations.Nullable;
 
 /**
- * Unit tests for {@link Station#declareDefaultFacility(Facility)} and {@link
+ * Unit tests for {@link Station#declareDefaultChild(ConditionalState)} and {@link
  * Station#getActiveFacility(Class)}.
  */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -46,7 +46,17 @@ public class DefaultFacilitiesUnitTest {
 
         StationWithDefaultFacility(@Nullable Class<Activity> activityClass) {
             super(activityClass);
-            defaultFacility = declareDefaultFacility(new TestFacility());
+            defaultFacility = declareDefaultChild(new TestFacility());
+        }
+    }
+
+    /** A Station with one default State. */
+    private static class StationWithDefaultState extends Station<Activity> {
+        public final TestState defaultState;
+
+        StationWithDefaultState() {
+            super(Activity.class);
+            defaultState = declareDefaultChild(new TestState());
         }
     }
 
@@ -55,6 +65,15 @@ public class DefaultFacilitiesUnitTest {
         public final Element<String> valueElement;
 
         TestFacility() {
+            valueElement = declareEnterConditionAsElement(new AlwaysFulfilledCondition());
+        }
+    }
+
+    /** A State with a single Element fulfilled as soon as it is checked. */
+    private static class TestState extends State {
+        public final Element<String> valueElement;
+
+        TestState() {
             valueElement = declareEnterConditionAsElement(new AlwaysFulfilledCondition());
         }
     }
@@ -122,8 +141,7 @@ public class DefaultFacilitiesUnitTest {
                         origin.noopTo()
                                 .reach(
                                         Outcome.enter(destination)
-                                                .withoutDefaultFacility(
-                                                        destination.defaultFacility)));
+                                                .withoutDefaultChild(destination.defaultFacility)));
 
         assertEquals(Phase.ACTIVE, destination.getPhase());
         assertEquals(Phase.NEW, destination.defaultFacility.getPhase());
@@ -142,9 +160,8 @@ public class DefaultFacilitiesUnitTest {
                                 origin.noopTo()
                                         .reach(
                                                 Outcome.enter(destination)
-                                                        .withoutDefaultFacility(
-                                                                notDefaultFacility)));
-        assertTrue(error.getMessage(), error.getMessage().contains("is not a default Facility"));
+                                                        .withoutDefaultChild(notDefaultFacility)));
+        assertTrue(error.getMessage(), error.getMessage().contains("is not a default child"));
     }
 
     @Test
@@ -160,7 +177,7 @@ public class DefaultFacilitiesUnitTest {
                                         .reach(
                                                 Outcome.enter(destination)
                                                         .and(destination.defaultFacility)
-                                                        .withoutDefaultFacility(
+                                                        .withoutDefaultChild(
                                                                 destination.defaultFacility)));
         assertTrue(error.getMessage(), error.getMessage().contains("is both skipped and entered"));
     }
@@ -240,5 +257,110 @@ public class DefaultFacilitiesUnitTest {
         mTransitRule.runTransition(() -> station.noopTo().enterFacility(new TestFacility()));
 
         assertThrows(AssertionError.class, () -> station.getActiveFacility(TestFacility.class));
+    }
+
+    @Test
+    public void testArriveAt_entersDefaultState() throws Throwable {
+        PlainStation origin = hopOnTo(new PlainStation());
+
+        StationWithDefaultState destination = new StationWithDefaultState();
+        mTransitRule.runTransition(() -> origin.noopTo().arriveAt(destination));
+
+        assertEquals(Phase.ACTIVE, destination.getPhase());
+        assertEquals(Phase.ACTIVE, destination.defaultState.getPhase());
+        assertSame(destination, destination.defaultState.getParent());
+        assertEquals("value", destination.defaultState.valueElement.value());
+    }
+
+    @Test
+    public void testReach_defaultStateAlsoPassedExplicitly_isEnteredOnce() throws Throwable {
+        PlainStation origin = hopOnTo(new PlainStation());
+
+        StationWithDefaultState destination = new StationWithDefaultState();
+        mTransitRule.runTransition(
+                () ->
+                        origin.noopTo()
+                                .reach(Outcome.enter(destination).and(destination.defaultState)));
+
+        assertEquals(Phase.ACTIVE, destination.defaultState.getPhase());
+        assertSame(destination, destination.defaultState.getParent());
+    }
+
+    @Test
+    public void testReach_withoutDefaultState_doesNotEnterIt() throws Throwable {
+        PlainStation origin = hopOnTo(new PlainStation());
+
+        StationWithDefaultState destination = new StationWithDefaultState();
+        mTransitRule.runTransition(
+                () ->
+                        origin.noopTo()
+                                .reach(
+                                        Outcome.enter(destination)
+                                                .withoutDefaultChild(destination.defaultState)));
+
+        assertEquals(Phase.ACTIVE, destination.getPhase());
+        assertEquals(Phase.NEW, destination.defaultState.getPhase());
+        assertNull(destination.defaultState.getParent());
+    }
+
+    @Test
+    public void testReach_withoutAndEnteringSameDefaultState_throws() throws Throwable {
+        PlainStation origin = hopOnTo(new PlainStation());
+        StationWithDefaultState destination = new StationWithDefaultState();
+
+        AssertionError error =
+                mTransitRule.runTransitionExpectingThrow(
+                        AssertionError.class,
+                        () ->
+                                origin.noopTo()
+                                        .reach(
+                                                Outcome.enter(destination)
+                                                        .and(destination.defaultState)
+                                                        .withoutDefaultChild(
+                                                                destination.defaultState)));
+        assertTrue(error.getMessage(), error.getMessage().contains("is both skipped and entered"));
+    }
+
+    @Test
+    public void testLeavingStation_exitsDefaultState() throws Throwable {
+        StationWithDefaultState origin = hopOnTo(new StationWithDefaultState());
+
+        PlainStation destination = new PlainStation();
+        mTransitRule.runTransition(() -> origin.noopTo().arriveAt(destination));
+
+        assertEquals(Phase.FINISHED, origin.defaultState.getPhase());
+    }
+
+    @Test
+    public void testDeclareDefaultChild_preservesExplicitParent() throws Throwable {
+        StationWithDefaultFacility station = new StationWithDefaultFacility();
+        TestState childState = new TestState();
+        childState.setParent(station.defaultFacility);
+        station.declareDefaultChild(childState);
+
+        hopOnTo(station);
+        assertEquals(Phase.ACTIVE, childState.getPhase());
+        assertSame(station.defaultFacility, childState.getParent());
+
+        PlainStation destination = new PlainStation();
+        mTransitRule.runTransition(() -> station.noopTo().arriveAt(destination));
+        assertEquals(Phase.FINISHED, childState.getPhase());
+    }
+
+    @Test
+    public void testDeclareDefaultChild_nonNewChild_throws() throws Throwable {
+        StationWithDefaultState activeStation = hopOnTo(new StationWithDefaultState());
+        PlainStation newStation = new PlainStation();
+
+        assertThrows(
+                AssertionError.class,
+                () -> newStation.declareDefaultChild(activeStation.defaultState));
+    }
+
+    @Test
+    public void testDeclareDefaultChild_station_throws() {
+        PlainStation station = new PlainStation();
+        PlainStation child = new PlainStation();
+        assertThrows(AssertionError.class, () -> station.declareDefaultChild(child));
     }
 }

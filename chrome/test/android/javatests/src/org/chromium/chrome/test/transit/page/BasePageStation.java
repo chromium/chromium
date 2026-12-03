@@ -231,7 +231,7 @@ public class BasePageStation<HostActivity extends ChromeActivity>
         public PageT build() {
             PageT page = mFactoryMethod.apply(mConfig);
             for (Facility<? super PageT> facility : mFacilities) {
-                page.declareDefaultFacility(facility);
+                page.declareDefaultChild(facility);
             }
             return page;
         }
