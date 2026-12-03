@@ -678,7 +678,9 @@ void ServiceWorkerVersion::StopWorker(base::OnceClosure callback) {
 
 void ServiceWorkerVersion::TriggerIdleTerminationAsap() {
   needs_to_be_terminated_asap_ = true;
-  endpoint()->SetIdleDelay(base::Seconds(0));
+  if (running_status() == blink::EmbeddedWorkerStatus::kRunning) {
+    endpoint()->SetIdleDelay(base::Seconds(0));
+  }
 }
 
 bool ServiceWorkerVersion::OnRequestTermination(
@@ -1072,6 +1074,10 @@ void ServiceWorkerVersion::AddControllee(
       context_->GetLiveRegistration(registration_id_);
   if (registration) {
     registration->set_self_update_delay(base::TimeDelta());
+    if (!registration->waiting_version() ||
+        !registration->waiting_version()->skip_waiting()) {
+      needs_to_be_terminated_asap_ = false;
+    }
   }
 
   // Notify observers asynchronously for consistency with RemoveControllee.
@@ -1704,6 +1710,11 @@ void ServiceWorkerVersion::OnStarted(
     for (const auto& [uuid, timeout_type] : pending_external_requests) {
       StartExternalRequest(uuid, timeout_type);
     }
+  }
+
+  if (running_status() == blink::EmbeddedWorkerStatus::kRunning &&
+      needs_to_be_terminated_asap_) {
+    endpoint()->SetIdleDelay(base::Seconds(0));
   }
 }
 
@@ -2892,7 +2903,6 @@ void ServiceWorkerVersion::StartWorkerInternal() {
   max_request_expiration_time_ = tick_clock_->NowTicks() + kRequestTimeout;
 
   worker_is_idle_on_renderer_ = false;
-  needs_to_be_terminated_asap_ = false;
 
   auto provider_info =
       blink::mojom::ServiceWorkerProviderInfoForStartWorker::New();

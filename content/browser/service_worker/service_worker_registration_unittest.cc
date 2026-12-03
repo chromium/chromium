@@ -603,6 +603,68 @@ TEST_P(ServiceWorkerActivationTest, NoInflightRequest) {
   EXPECT_EQ(version_2.get(), reg->active_version());
 }
 
+// Test activation when the lame-duck active worker is restarted due to a start
+// request (e.g. postMessage) arriving while it is stopping.
+TEST_P(ServiceWorkerActivationTest, RestartWhileStopping) {
+  scoped_refptr<ServiceWorkerRegistration> reg = registration();
+  scoped_refptr<ServiceWorkerVersion> version_1 = reg->active_version();
+  scoped_refptr<ServiceWorkerVersion> version_2 = reg->waiting_version();
+  auto runner = base::MakeRefCounted<base::TestSimpleTaskRunner>();
+  reg->SetTaskRunnerForTest(runner);
+
+  // Remove the controllee. Since there is an in-flight request,
+  // activation should not yet happen, but idle termination ASAP is requested.
+  RemoveControllee();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(version_1.get(), reg->active_version());
+  ASSERT_TRUE(version_1_service_worker());
+  EXPECT_EQ(base::Seconds(0), version_1_service_worker()->idle_delay().value());
+
+  // Finish the in-flight request and trigger idle termination so version_1
+  // enters the stopping state.
+  version_1->FinishRequest(inflight_request_id(), /*was_handled=*/true);
+  EXPECT_TRUE(version_1->OnRequestTermination(0));
+  EXPECT_EQ(blink::EmbeddedWorkerStatus::kStopping,
+            version_1->running_status());
+
+  // While version_1 is stopping, queue a new StartWorker request (simulating
+  // e.g. a postMessage arriving for the outgoing active worker).
+  auto restarted_client =
+      helper_
+          ->AddNewPendingInstanceClient<FakeEmbeddedWorkerInstanceClient>(
+              helper_.get())
+          ->GetWeakPtr();
+  auto restarted_service_worker =
+      helper_->AddNewPendingServiceWorker<FakeServiceWorker>(helper_.get())
+          ->AsWeakPtr();
+  std::optional<blink::ServiceWorkerStatusCode> start_status;
+  version_1->StartWorker(
+      ServiceWorkerMetrics::EventType::MESSAGE,
+      ReceiveServiceWorkerStatus(&start_status, base::DoNothing()));
+
+  // Let version_1 finish stopping and restart.
+  base::RunLoop().RunUntilIdle();
+  ASSERT_TRUE(start_status.has_value());
+  EXPECT_EQ(blink::ServiceWorkerStatusCode::kOk, start_status.value());
+  EXPECT_EQ(blink::EmbeddedWorkerStatus::kRunning, version_1->running_status());
+  EXPECT_EQ(version_1.get(), reg->active_version());
+
+  // The restarted active worker should still have a zero idle delay so that it
+  // terminates as soon as it becomes idle instead of waiting 30 seconds.
+  ASSERT_TRUE(restarted_service_worker);
+  ASSERT_TRUE(restarted_service_worker->idle_delay().has_value());
+  EXPECT_EQ(base::Seconds(0), restarted_service_worker->idle_delay().value());
+
+  // Once the restarted worker becomes idle and requests termination, version_2
+  // should activate.
+  ASSERT_TRUE(restarted_client);
+  RequestTermination(&restarted_client->host());
+
+  TestServiceWorkerObserver observer(helper_->context_wrapper());
+  observer.RunUntilActivated(version_2.get(), runner);
+  EXPECT_EQ(version_2.get(), reg->active_version());
+}
+
 // Test activation triggered by skipWaiting and finishing requests.
 TEST_P(ServiceWorkerActivationTest, SkipWaitingWithInflightRequest) {
   scoped_refptr<ServiceWorkerRegistration> reg = registration();

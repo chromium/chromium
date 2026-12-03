@@ -294,13 +294,10 @@ void ServiceWorkerRegistration::ActivateWaitingVersionWhenReady() {
   }
 
   if (IsLameDuckActiveVersion()) {
-    if (active_version()->running_status() ==
-        blink::EmbeddedWorkerStatus::kRunning) {
-      // If the waiting worker is ready and the active worker needs to be
-      // swapped out, ask the active worker to trigger idle timer as soon as
-      // possible.
-      active_version()->TriggerIdleTerminationAsap();
-    }
+    // If the waiting worker is ready and the active worker needs to be
+    // swapped out, ask the active worker to trigger idle timer as soon as
+    // possible.
+    active_version()->TriggerIdleTerminationAsap();
     StartLameDuckTimer();
   }
 }
@@ -432,9 +429,7 @@ void ServiceWorkerRegistration::OnNoControllees(ServiceWorkerVersion* version) {
   }
 
   if (IsLameDuckActiveVersion()) {
-    if (should_activate_when_ready_ &&
-        active_version()->running_status() ==
-            blink::EmbeddedWorkerStatus::kRunning) {
+    if (should_activate_when_ready_) {
       // If the waiting worker is ready and the active worker needs to be
       // swapped out, ask the active worker to trigger idle timer as soon as
       // possible.
