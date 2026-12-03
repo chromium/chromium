@@ -4,6 +4,7 @@
 
 #include "android_webview/browser/metrics/memory_metrics_logger.h"
 
+#include <atomic>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -203,7 +204,7 @@ struct MemoryMetricsLogger::State : public base::RefCountedThreadSafe<State> {
   // MemoryInstrumentation requires a SequencedTaskRunner.
   scoped_refptr<base::SequencedTaskRunner> task_runner;
 
-  bool stop_logging = false;
+  std::atomic<bool> stop_logging{false};
 
  private:
   friend class base::RefCountedThreadSafe<State>;
