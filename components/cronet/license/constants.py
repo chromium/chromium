@@ -107,13 +107,6 @@ RAW_LICENSE_TO_FORMATTED_DETAILS = {
 #
 # The current structure is Mapper(dictionary_key, expected_value, value_to_write)
 POST_PROCESS_OPERATION = {
-    "third_party/apache-portable-runtime/README.chromium": create_license_post_processing(
-        Mapper(
-            "License",
-            ['Apache-2.0', 'BSD-3-Clause', 'ISC', 'dso', 'Zlib'],
-            ["Apache 2.0"],
-        )
-    ),
     "third_party/compiler-rt/README.chromium": create_license_post_processing(
         Mapper(
             "License", ['NCSA', 'Apache-with-LLVM-Exception', 'MIT'], ["MIT"]

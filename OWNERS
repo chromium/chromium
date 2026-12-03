@@ -142,7 +142,6 @@ per-file third_party/androidx/third_party/ink/src=*
 per-file third_party/androidx_javascriptengine/src=*
 per-file third_party/angle=*
 per-file third_party/anonymous_tokens/src=*
-per-file third_party/apache-portable-runtime/src=*
 per-file third_party/arcore-android-sdk/src=*
 per-file third_party/boringssl/src=*
 per-file third_party/breakpad/breakpad=*

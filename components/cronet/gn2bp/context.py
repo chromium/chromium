@@ -184,14 +184,6 @@ class TranslationContext:
 // this can be removed.""",
                 ),
             ],
-            '//third_party/apache-portable-runtime:apr#testing': [
-                ExtendList(
-                    'cflags',
-                    [
-                        "-Wno-incompatible-pointer-types-discards-qualifiers",
-                    ],
-                )
-            ],
             # TODO(b/324872305): Remove when gn desc expands public_configs and update code to propagate the
             # include_dir from the public_configs.
             '//base/allocator/partition_allocator/src/partition_alloc:buildflags': [
