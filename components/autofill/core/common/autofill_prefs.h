@@ -165,6 +165,8 @@ inline constexpr char kAutofillBlockedTypesIdentityDocsValue[] =
     "identity_docs";
 inline constexpr char kAutofillBlockedTypesTravelValue[] = "travel";
 inline constexpr char kAutofillBlockedTypesShoppingValue[] = "shopping";
+inline constexpr char kAutofillBlockedTypesDealsAndRewardsValue[] =
+    "deals_and_rewards";
 // The file path where the autofill states data is downloaded to.
 inline constexpr char kAutofillStatesDataDir[] = "autofill.states_data_dir";
 // The (randomly inititialied) seed value to use when encoding form/field

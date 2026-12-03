@@ -12,6 +12,7 @@ export enum AutofillPolicyDataCategory {
   IDENTITY_DOCS = 'identity_docs',
   TRAVEL = 'travel',
   SHOPPING = 'shopping',
+  DEALS_AND_REWARDS = 'deals_and_rewards',
 }
 // LINT.ThenChange(//components/autofill/core/browser/permissions/autofill_policy_service.cc:AutofillPolicyDataCategory)
 

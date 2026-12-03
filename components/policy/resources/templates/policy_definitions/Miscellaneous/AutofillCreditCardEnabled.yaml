@@ -3,7 +3,7 @@ deprecated: true
 desc: |-
   This policy is deprecated in M156, please use <ph name="AUTOFILL_SETTINGS_POLICY_NAME">AutofillSettings</ph> instead.
 
-  To persist the current behavior of disabling <ph name="AUTOFILL_CREDIT_CARD_ENABLED_POLICY_NAME">AutofillCreditCardEnabled</ph>, configure <ph name="AUTOFILL_SETTINGS_POLICY_NAME">AutofillSettings</ph> with "url_pattern" set to "*" and "blocked_types" set to ["payments"].
+  To persist the current behavior of disabling <ph name="AUTOFILL_CREDIT_CARD_ENABLED_POLICY_NAME">AutofillCreditCardEnabled</ph>, configure <ph name="AUTOFILL_SETTINGS_POLICY_NAME">AutofillSettings</ph> with "url_pattern" set to "*" and "blocked_types" set to ["payments", "deals_and_rewards"]. "deals_and_rewards" is supported starting in Chrome 161. Chrome 157 to 160 ignore it, but Chrome 154 to 156 reject the whole policy if it is present, so use ["payments"] for those versions.
 
   Setting the policy to True or leaving it unset means users can control autofill suggestions for credit cards in the UI.
 

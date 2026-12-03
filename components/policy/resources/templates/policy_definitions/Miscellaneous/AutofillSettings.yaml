@@ -13,6 +13,7 @@ desc: |-
   * "identity_docs": Blocks filling and saving of identity documents (e.g. passport, drivers license, national id).
   * "travel": Blocks filling and saving of travel information (e.g. flight reservation, vehicle registration).
   * "shopping": Blocks filling and saving of shopping information (e.g. online orders, shipments).
+  * "deals_and_rewards": Blocks filling of Google Wallet offers (e.g. promo codes) and loyalty cards (supported starting in Chrome 161+ on Windows, macOS, Linux and ChromeOS, but not supported on Android or iOS yet).
   * "all": Blocks filling and saving of all Autofill data types.
 
   If a data type is blocked for a site, both the generation of suggestions and the prompt to save/import new data of that type are disabled on that site.
@@ -54,6 +55,7 @@ schema:
           - travel
           - shopping
           - all
+          - deals_and_rewards
           type: string
         type: array
     required:

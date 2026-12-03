@@ -38,6 +38,27 @@
             ]
           }
         }
+      },
+      {
+        "note": "Deals and rewards blocked type mapped to preferences.",
+        "policies": {
+          "AutofillSettings": [
+            {
+              "url_pattern": "*",
+              "blocked_types": ["deals_and_rewards"]
+            }
+          ]
+        },
+        "prefs": {
+          "autofill.types_blocked": {
+            "value": [
+              {
+                "url_pattern": "*",
+                "blocked_types": ["deals_and_rewards"]
+              }
+            ]
+          }
+        }
       }
     ]
   }

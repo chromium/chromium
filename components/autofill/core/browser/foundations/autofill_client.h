@@ -211,7 +211,9 @@ class AutofillClient {
     kTravel,
     // Autofill AI shopping details (e.g. orders, shipments).
     kShopping,
-    kMaxValue = kShopping,
+    // Google Wallet offers (e.g. promo codes) and loyalty cards.
+    kDealsAndRewards,
+    kMaxValue = kDealsAndRewards,
   };
   // LINT.ThenChange(//components/autofill/core/browser/permissions/autofill_policy_service.cc:AutofillPolicyDataCategory,//components/autofill/core/browser/permissions/autofill_policy_service_unittest.cc:AutofillPolicyDataCategory)
 

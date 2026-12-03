@@ -11,6 +11,7 @@
 #include "components/autofill/core/browser/autofill_type.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/common/autofill_features.h"
+#include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
@@ -36,6 +37,8 @@ class AutofillPolicyServiceTest : public testing::Test {
         prefs::kAutofillAiTravelEntitiesEnabled, true);
     prefs_.registry()->RegisterBooleanPref(
         prefs::kAutofillAiShoppingEntitiesEnabled, true);
+    prefs_.registry()->RegisterBooleanPref(
+        prefs::kAutofillOffersAndLoyaltyCardsEnabled, true);
     service_ = std::make_unique<AutofillPolicyService>(&prefs_);
   }
 
@@ -405,6 +408,9 @@ TEST_F(AutofillPolicyServiceTest, AllCategoryBlocksAllAutofillDataTypes) {
   EXPECT_TRUE(service()->IsAutofillTypeBlockedByPolicy(
       GURL("https://www.example.com"),
       AutofillClient::AutofillPolicyDataCategory::kShopping));
+  EXPECT_TRUE(service()->IsAutofillTypeBlockedByPolicy(
+      GURL("https://www.example.com"),
+      AutofillClient::AutofillPolicyDataCategory::kDealsAndRewards));
   // LINT.ThenChange(//components/autofill/core/browser/foundations/autofill_client.h:AutofillPolicyDataCategory,//components/autofill/core/browser/permissions/autofill_policy_service.cc:AutofillPolicyDataCategory)
 
   EXPECT_FALSE(service()->IsAutofillTypeBlockedByPolicy(
@@ -495,6 +501,103 @@ TEST_F(AutofillPolicyServiceTest,
       prefs_, url, AutofillClient::AutofillPolicyDataCategory::kShopping));
 }
 
+// Tests that the offers and loyalty cards category is blocked when the policy
+// rule configures it for a matching domain, without blocking payments.
+TEST_F(AutofillPolicyServiceTest, DealsAndRewardsCategoryBlocksAutofill) {
+  SetPolicy(base::ListValue().Append(
+      base::DictValue()
+          .Set("url_pattern", "https://[*.]example.com")
+          .Set("blocked_types",
+               base::ListValue().Append("deals_and_rewards"))));
+
+  EXPECT_TRUE(IsAutofillTypeBlockedByPolicy(
+      GURL("https://www.example.com"),
+      AutofillClient::AutofillPolicyDataCategory::kDealsAndRewards));
+  EXPECT_FALSE(IsAutofillTypeBlockedByPolicy(
+      GURL("https://www.example.com"),
+      AutofillClient::AutofillPolicyDataCategory::kPayments));
+  EXPECT_FALSE(IsAutofillTypeBlockedByPolicy(
+      GURL("https://www.google.com"),
+      AutofillClient::AutofillPolicyDataCategory::kDealsAndRewards));
+}
+
+// Tests that blocking payments does not block offers and loyalty cards, since
+// they are a separate category.
+TEST_F(AutofillPolicyServiceTest, PaymentsCategoryDoesNotBlockDealsAndRewards) {
+  SetPolicy(base::ListValue().Append(
+      base::DictValue()
+          .Set("url_pattern", "https://[*.]example.com")
+          .Set("blocked_types", base::ListValue().Append("payments"))));
+
+  EXPECT_TRUE(IsAutofillTypeBlockedByPolicy(
+      GURL("https://www.example.com"),
+      AutofillClient::AutofillPolicyDataCategory::kPayments));
+  EXPECT_FALSE(IsAutofillTypeBlockedByPolicy(
+      GURL("https://www.example.com"),
+      AutofillClient::AutofillPolicyDataCategory::kDealsAndRewards));
+}
+
+// Tests that turning off the offers and loyalty cards pref blocks the category
+// everywhere, without blocking payments.
+TEST_F(AutofillPolicyServiceTest,
+       OffersAndLoyaltyCardsPrefDisabledBlocksCategory) {
+  const GURL url("https://www.example.com");
+  prefs_.SetBoolean(prefs::kAutofillOffersAndLoyaltyCardsEnabled, false);
+
+  EXPECT_TRUE(IsAutofillTypeBlockedByPolicy(
+      url, AutofillClient::AutofillPolicyDataCategory::kDealsAndRewards));
+  EXPECT_FALSE(IsAutofillTypeBlockedByPolicy(
+      url, AutofillClient::AutofillPolicyDataCategory::kPayments));
+  // The user's choice is not an enterprise policy.
+  EXPECT_FALSE(AutofillPolicyService::IsAutofillTypeDisabledByEnterprisePolicy(
+      prefs_, url,
+      AutofillClient::AutofillPolicyDataCategory::kDealsAndRewards));
+}
+
+// Tests that when AutofillCreditCardEnabled is disabled by enterprise admin
+// policy (managed pref), offers and loyalty cards are also blocked by policy.
+// The user turning off payment methods autofill does not block them.
+TEST_F(AutofillPolicyServiceTest,
+       CreditCardAutofillManagedDisabledBlocksOffersAndLoyaltyCards) {
+  const GURL url("https://www.example.com");
+
+  // User disabling payment methods autofill does NOT block offers and loyalty
+  // cards. They have their own pref.
+  prefs_.SetBoolean(prefs::kAutofillCreditCardEnabled, false);
+  EXPECT_FALSE(IsAutofillTypeBlockedByPolicy(
+      url, AutofillClient::AutofillPolicyDataCategory::kDealsAndRewards));
+  EXPECT_FALSE(AutofillPolicyService::IsAutofillTypeDisabledByEnterprisePolicy(
+      prefs_, url,
+      AutofillClient::AutofillPolicyDataCategory::kDealsAndRewards));
+
+  // Enterprise admin disabling payment methods autofill BLOCKS offers and
+  // loyalty cards by policy.
+  prefs_.SetManagedPref(prefs::kAutofillCreditCardEnabled, base::Value(false));
+  EXPECT_TRUE(IsAutofillTypeBlockedByPolicy(
+      url, AutofillClient::AutofillPolicyDataCategory::kDealsAndRewards));
+  EXPECT_TRUE(AutofillPolicyService::IsAutofillTypeDisabledByEnterprisePolicy(
+      prefs_, url,
+      AutofillClient::AutofillPolicyDataCategory::kDealsAndRewards));
+
+  // The legacy policy applies even when the AutofillSettings policy is
+  // disabled, in both methods.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(
+        features::kAutofillEnableAutofillSettingsEnterprisePolicy);
+    EXPECT_TRUE(IsAutofillTypeBlockedByPolicy(
+        url, AutofillClient::AutofillPolicyDataCategory::kDealsAndRewards));
+    EXPECT_TRUE(AutofillPolicyService::IsAutofillTypeDisabledByEnterprisePolicy(
+        prefs_, url,
+        AutofillClient::AutofillPolicyDataCategory::kDealsAndRewards));
+  }
+
+  // An enterprise admin enabling payment methods autofill does not block them.
+  prefs_.SetManagedPref(prefs::kAutofillCreditCardEnabled, base::Value(true));
+  EXPECT_FALSE(IsAutofillTypeBlockedByPolicy(
+      url, AutofillClient::AutofillPolicyDataCategory::kDealsAndRewards));
+}
+
 TEST(AutofillPolicyServiceCategoryTest,
      GetAutofillPolicyDataCategoriesForType) {
   using enum AutofillClient::AutofillPolicyDataCategory;
@@ -539,6 +642,57 @@ TEST(AutofillPolicyServiceCategoryTest,
           AutofillType({CREDIT_CARD_NUMBER, PASSPORT_NUMBER}));
   EXPECT_TRUE(multi_categories.contains(kPayments));
   EXPECT_TRUE(multi_categories.contains(kIdentityDocs));
+}
+
+// Tests that promo code and loyalty fields map to the offers and loyalty cards
+// category when the feature is enabled.
+TEST(AutofillPolicyServiceCategoryTest,
+     GetAutofillPolicyDataCategoriesForType_DealsAndRewards) {
+  using enum AutofillClient::AutofillPolicyDataCategory;
+  base::test::ScopedFeatureList feature_list{
+      features::kAutofillEnableOffersAndLoyaltyCardsSettings};
+
+  auto categories_for_type = [](FieldType type) {
+    return AutofillPolicyService::GetAutofillPolicyDataCategoriesForType(
+        AutofillType(type));
+  };
+
+  EXPECT_EQ(categories_for_type(MERCHANT_PROMO_CODE),
+            DenseSet({kDealsAndRewards}));
+  EXPECT_EQ(categories_for_type(LOYALTY_MEMBERSHIP_ID),
+            DenseSet({kDealsAndRewards}));
+  EXPECT_EQ(categories_for_type(LOYALTY_MEMBERSHIP_PROGRAM),
+            DenseSet({kDealsAndRewards}));
+  EXPECT_EQ(categories_for_type(LOYALTY_MEMBERSHIP_PROVIDER),
+            DenseSet({kDealsAndRewards}));
+  // `EMAIL_OR_LOYALTY_MEMBERSHIP_ID` is also an email type.
+  EXPECT_EQ(categories_for_type(EMAIL_OR_LOYALTY_MEMBERSHIP_ID),
+            DenseSet({kContactInfo, kDealsAndRewards}));
+  EXPECT_FALSE(
+      categories_for_type(CREDIT_CARD_NUMBER).contains(kDealsAndRewards));
+  EXPECT_FALSE(categories_for_type(EMAIL_ADDRESS).contains(kDealsAndRewards));
+}
+
+// Tests that promo code and loyalty fields don't map to the offers and loyalty
+// cards category when the feature is disabled.
+TEST(AutofillPolicyServiceCategoryTest,
+     GetAutofillPolicyDataCategoriesForType_DealsAndRewardsDisabled) {
+  using enum AutofillClient::AutofillPolicyDataCategory;
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAutofillEnableOffersAndLoyaltyCardsSettings);
+
+  auto categories_for_type = [](FieldType type) {
+    return AutofillPolicyService::GetAutofillPolicyDataCategoriesForType(
+        AutofillType(type));
+  };
+
+  EXPECT_TRUE(categories_for_type(MERCHANT_PROMO_CODE).empty());
+  EXPECT_TRUE(categories_for_type(LOYALTY_MEMBERSHIP_ID).empty());
+  EXPECT_TRUE(categories_for_type(LOYALTY_MEMBERSHIP_PROGRAM).empty());
+  EXPECT_TRUE(categories_for_type(LOYALTY_MEMBERSHIP_PROVIDER).empty());
+  EXPECT_EQ(categories_for_type(EMAIL_OR_LOYALTY_MEMBERSHIP_ID),
+            DenseSet({kContactInfo}));
 }
 
 }  // namespace
