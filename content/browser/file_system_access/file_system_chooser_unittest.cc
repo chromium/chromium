@@ -37,7 +37,6 @@ class FileSystemChooserTest : public RenderViewHostImplTestHarness {
   }
 
   void TearDown() override {
-    ui::SelectFileDialog::SetFactory(nullptr);
     web_contents_.reset();
     RenderViewHostImplTestHarness::TearDown();
   }
@@ -72,12 +71,11 @@ class FileSystemChooserTest : public RenderViewHostImplTestHarness {
   }
 
   std::unique_ptr<content::WebContents> web_contents_;
-  // Must persist throughout TearDown().
   SelectFileDialogParams dialog_params_;
 };
 
 TEST_F(FileSystemChooserTest, EmptyAccepts) {
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<CancellingSelectFileDialogFactory>(&dialog_params_));
   SyncShowDialog({}, /*include_accepts_all=*/true);
 
@@ -93,7 +91,7 @@ TEST_F(FileSystemChooserTest, EmptyAccepts) {
 }
 
 TEST_F(FileSystemChooserTest, EmptyAcceptsIgnoresIncludeAcceptsAll) {
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<CancellingSelectFileDialogFactory>(&dialog_params_));
   SyncShowDialog({}, /*include_accepts_all=*/false);
 
@@ -110,7 +108,7 @@ TEST_F(FileSystemChooserTest, EmptyAcceptsIgnoresIncludeAcceptsAll) {
 }
 
 TEST_F(FileSystemChooserTest, AcceptsMimeTypes) {
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<CancellingSelectFileDialogFactory>(&dialog_params_));
   std::vector<blink::mojom::ChooseFileSystemEntryAcceptsOptionPtr> accepts;
   accepts.emplace_back(blink::mojom::ChooseFileSystemEntryAcceptsOption::New(
@@ -155,7 +153,7 @@ TEST_F(FileSystemChooserTest, AcceptsMimeTypes) {
 }
 
 TEST_F(FileSystemChooserTest, AcceptsExtensions) {
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<CancellingSelectFileDialogFactory>(&dialog_params_));
   std::vector<blink::mojom::ChooseFileSystemEntryAcceptsOptionPtr> accepts;
   accepts.emplace_back(blink::mojom::ChooseFileSystemEntryAcceptsOption::New(
@@ -185,7 +183,7 @@ TEST_F(FileSystemChooserTest, AcceptsExtensions) {
 }
 
 TEST_F(FileSystemChooserTest, AcceptsExtensionsAndMimeTypes) {
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<CancellingSelectFileDialogFactory>(&dialog_params_));
   std::vector<blink::mojom::ChooseFileSystemEntryAcceptsOptionPtr> accepts;
   accepts.emplace_back(blink::mojom::ChooseFileSystemEntryAcceptsOption::New(
@@ -222,7 +220,7 @@ TEST_F(FileSystemChooserTest, AcceptsExtensionsAndMimeTypes) {
 }
 
 TEST_F(FileSystemChooserTest, IgnoreShellIntegratedExtensions) {
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<CancellingSelectFileDialogFactory>(&dialog_params_));
   std::vector<blink::mojom::ChooseFileSystemEntryAcceptsOptionPtr> accepts;
   accepts.emplace_back(blink::mojom::ChooseFileSystemEntryAcceptsOption::New(
@@ -254,9 +252,8 @@ TEST_F(FileSystemChooserTest, LocalPath) {
   const base::FilePath local_path(FILE_PATH_LITERAL("/foo/bar"));
   ui::SelectedFileInfo selected_file(local_path, local_path);
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<FakeSelectFileDialogFactory>(
-          std::vector<ui::SelectedFileInfo>{selected_file}));
+  ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<ui::SelectedFileInfo>{selected_file});
   auto results = SyncShowDialog({},
                                 /*include_accepts_all=*/true);
   ASSERT_EQ(results.size(), 1u);
@@ -271,9 +268,8 @@ TEST_F(FileSystemChooserTest, ExternalPath) {
   ui::SelectedFileInfo selected_file(local_path, local_path);
   selected_file.virtual_path = virtual_path;
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<FakeSelectFileDialogFactory>(
-          std::vector<ui::SelectedFileInfo>{selected_file}));
+  ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<ui::SelectedFileInfo>{selected_file});
   auto results = SyncShowDialog({},
                                 /*include_accepts_all=*/true);
   ASSERT_EQ(results.size(), 1u);
@@ -282,7 +278,7 @@ TEST_F(FileSystemChooserTest, ExternalPath) {
 }
 
 TEST_F(FileSystemChooserTest, DescriptionSanitization) {
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<CancellingSelectFileDialogFactory>(&dialog_params_));
   std::vector<blink::mojom::ChooseFileSystemEntryAcceptsOptionPtr> accepts;
   accepts.emplace_back(blink::mojom::ChooseFileSystemEntryAcceptsOption::New(
@@ -326,7 +322,7 @@ TEST_F(FileSystemChooserTest, DialogCaller) {
   const GURL gurl("https://www.example.com");
   content::WebContentsTester::For(web_contents())->NavigateAndCommit(gurl);
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<CancellingSelectFileDialogFactory>(&dialog_params_));
   SyncShowDialog({}, /*include_accepts_all=*/true);
 
@@ -338,7 +334,7 @@ TEST_F(FileSystemChooserTest, DefaultPath) {
   base::FilePath default_dir = base::FilePath(FILE_PATH_LITERAL("default"))
                                    .Append(FILE_PATH_LITERAL("dir"));
   base::FilePath suggested_name(FILE_PATH_LITERAL("suggested.txt"));
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<CancellingSelectFileDialogFactory>(&dialog_params_));
 
   // Set only default-dir.
@@ -360,7 +356,7 @@ TEST_F(FileSystemChooserTest, DefaultPath) {
 
 TEST_F(FileSystemChooserTest,
        OverlongExtensionDoesNotRevealShellIntegratedExtension) {
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<CancellingSelectFileDialogFactory>(&dialog_params_));
 
   SyncShowDialog({},
@@ -374,7 +370,7 @@ TEST_F(FileSystemChooserTest,
 
 TEST_F(FileSystemChooserTest,
        MultipleOverlongExtensionsDoNotRevealShellIntegratedExtension) {
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<CancellingSelectFileDialogFactory>(&dialog_params_));
 
   SyncShowDialog({},

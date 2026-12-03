@@ -105,9 +105,8 @@ class FileSystemAccessFileHandleImplWriteModeBrowserTest
         directory_path, FILE_PATH_LITERAL("test"), &dir_path));
 
     // Set up file picker to select the file.
-    ui::SelectFileDialog::SetFactory(
-        std::make_unique<FakeSelectFileDialogFactory>(
-            std::vector<base::FilePath>{file_path}));
+    ScopedSelectFileDialogFactory dialog_factory(
+        std::vector<base::FilePath>{file_path});
     EXPECT_TRUE(NavigateToURL(shell(), test_url_));
     EXPECT_EQ(file_path.BaseName().AsUTF8Unsafe(),
               EvalJs(shell(),
@@ -117,9 +116,8 @@ class FileSystemAccessFileHandleImplWriteModeBrowserTest
                      "  return e.name; })()"));
 
     // Set up directory picker to select the directory.
-    ui::SelectFileDialog::SetFactory(
-        std::make_unique<FakeSelectFileDialogFactory>(
-            std::vector<base::FilePath>{dir_path}));
+    ScopedSelectFileDialogFactory directory_dialog_factory(
+        std::vector<base::FilePath>{dir_path});
     EXPECT_EQ(dir_path.BaseName().AsUTF8Unsafe(),
               EvalJs(shell(),
                      "(async () => {"
@@ -312,9 +310,8 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessFileHandleGetUniqueIdBrowserTest,
     EXPECT_TRUE(base::WriteFile(file_path, file_contents));
   }
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{file_path}));
+  ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{file_path});
   EXPECT_TRUE(NavigateToURL(shell(), test_url_));
   EXPECT_EQ(file_path.BaseName().AsUTF8Unsafe(),
             EvalJs(shell(),

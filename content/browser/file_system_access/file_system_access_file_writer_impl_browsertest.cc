@@ -27,9 +27,6 @@
 #include "content/shell/browser/shell.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "third_party/blink/public/common/features_generated.h"
-#include "ui/shell_dialogs/select_file_dialog.h"
-#include "ui/shell_dialogs/select_file_dialog_factory.h"
-#include "ui/shell_dialogs/select_file_policy.h"
 
 #if BUILDFLAG(IS_WIN)
 #include <windows.h>
@@ -50,9 +47,8 @@ class FileSystemAccessFileWriterBrowserTestBase
         base::CreateTemporaryFileInDir(temp_dir_.GetPath(), &test_file));
     EXPECT_TRUE(base::WriteFile(test_file, contents));
 
-    ui::SelectFileDialog::SetFactory(
-        std::make_unique<FakeSelectFileDialogFactory>(
-            std::vector<base::FilePath>{test_file}));
+    ScopedSelectFileDialogFactory dialog_factory(
+        std::vector<base::FilePath>{test_file});
     EXPECT_TRUE(NavigateToURL(shell(), test_url_));
     EXPECT_EQ(test_file.BaseName().AsUTF8Unsafe(),
               EvalJs(shell(),
@@ -75,9 +71,8 @@ class FileSystemAccessFileWriterBrowserTestBase
     std::string file_data = "hello world!";
     EXPECT_TRUE(base::WriteFile(test_file, file_data));
 
-    ui::SelectFileDialog::SetFactory(
-        std::make_unique<FakeSelectFileDialogFactory>(
-            std::vector<base::FilePath>{test_file}));
+    ScopedSelectFileDialogFactory dialog_factory(
+        std::vector<base::FilePath>{test_file});
     EXPECT_TRUE(NavigateToURL(shell(), test_url_));
     EXPECT_EQ(test_file.BaseName().AsUTF8Unsafe(),
               EvalJs(shell(),
@@ -325,9 +320,8 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessFileWriterBrowserTest,
     EXPECT_TRUE(base::CreateTemporaryDirInDir(
         temp_dir_.GetPath(), FILE_PATH_LITERAL("parent"), &test_dir));
 
-    ui::SelectFileDialog::SetFactory(
-        std::make_unique<FakeSelectFileDialogFactory>(
-            std::vector<base::FilePath>{test_dir}));
+    ScopedSelectFileDialogFactory dialog_factory(
+        std::vector<base::FilePath>{test_dir});
     EXPECT_TRUE(NavigateToURL(shell(), test_url_));
     EXPECT_EQ(test_dir.BaseName().AsUTF8Unsafe(),
               EvalJs(shell(),

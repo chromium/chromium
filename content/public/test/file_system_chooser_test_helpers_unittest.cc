@@ -69,13 +69,8 @@ void OpenFileDialog(ui::SelectFileDialog::Listener* listener) {
 
 }  // namespace
 
-class ScopedSelectFileDialogFactoryTest : public testing::Test {
- public:
-  void TearDown() override { ui::SelectFileDialog::SetFactory(nullptr); }
-};
-
-TEST_F(ScopedSelectFileDialogFactoryTest,
-       PersistsConfiguredFilesAcrossMultipleDialogs) {
+TEST(ScopedSelectFileDialogFactoryTest,
+     PersistsConfiguredFilesAcrossMultipleDialogs) {
   base::FilePath test_file(FILE_PATH_LITERAL("/test/path/file.txt"));
   TestSelectFileDialogListener listener;
 
@@ -91,7 +86,7 @@ TEST_F(ScopedSelectFileDialogFactoryTest,
   EXPECT_THAT(listener.selected_files(), testing::ElementsAre(test_file));
 }
 
-TEST_F(ScopedSelectFileDialogFactoryTest, NestedScopesRestoration) {
+TEST(ScopedSelectFileDialogFactoryTest, NestedScopesRestoration) {
   base::FilePath outer_file(FILE_PATH_LITERAL("/test/path/outer.txt"));
   base::FilePath inner_file(FILE_PATH_LITERAL("/test/path/inner.txt"));
   TestSelectFileDialogListener listener;
@@ -122,7 +117,7 @@ TEST_F(ScopedSelectFileDialogFactoryTest, NestedScopesRestoration) {
   EXPECT_THAT(listener.selected_files(), testing::ElementsAre(outer_file));
 }
 
-TEST_F(ScopedSelectFileDialogFactoryTest, CancellingWhenNoFilesConfigured) {
+TEST(ScopedSelectFileDialogFactoryTest, CancellingWhenNoFilesConfigured) {
   TestSelectFileDialogListener listener;
   ScopedSelectFileDialogFactory factory;
 
@@ -131,7 +126,7 @@ TEST_F(ScopedSelectFileDialogFactoryTest, CancellingWhenNoFilesConfigured) {
   EXPECT_THAT(listener.selected_files(), testing::IsEmpty());
 }
 
-TEST_F(ScopedSelectFileDialogFactoryTest, RestoresExternalFactory) {
+TEST(ScopedSelectFileDialogFactoryTest, RestoresExternalFactory) {
   class CustomFactory : public ui::SelectFileDialogFactory {
    public:
     explicit CustomFactory(bool* called) : called_(called) {}
@@ -149,7 +144,7 @@ TEST_F(ScopedSelectFileDialogFactoryTest, RestoresExternalFactory) {
   };
 
   bool custom_factory_called = false;
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<CustomFactory>(&custom_factory_called));
 
   base::FilePath test_file(FILE_PATH_LITERAL("/test/path/file.txt"));

@@ -128,7 +128,6 @@ class FileSystemChooserBrowserTest : public ContentBrowserTest {
     ContentBrowserTest::TearDown();
     storage::ExternalMountPoints::GetSystemInstance()->RevokeFileSystem(
         kTestMountPoint);
-    ui::SelectFileDialog::SetFactory(nullptr);
     ASSERT_TRUE(temp_dir_.Delete());
   }
 
@@ -162,7 +161,6 @@ class FileSystemChooserBrowserTest : public ContentBrowserTest {
 
  protected:
   base::ScopedTempDir temp_dir_;
-  // Must persist through TearDown().
   SelectFileDialogParams dialog_params_;
 
  private:
@@ -171,8 +169,7 @@ class FileSystemChooserBrowserTest : public ContentBrowserTest {
 };
 
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, CancelDialog) {
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<CancellingSelectFileDialogFactory>());
+  ScopedSelectFileDialogFactory dialog_factory;
   ASSERT_TRUE(
       NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
   auto result = EvalJs(shell(), "self.showOpenFilePicker()");
@@ -183,7 +180,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, CancelDialog) {
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, OpenFile) {
   const std::string file_contents = "hello world!";
   const base::FilePath test_file = CreateTestFile(file_contents);
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_file}, &dialog_params_));
   ASSERT_TRUE(
@@ -213,7 +210,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, OpenFileNonASCII) {
     EXPECT_TRUE(base::WriteFile(test_file, file_contents));
   }
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_file}, &dialog_params_));
   ASSERT_TRUE(
@@ -241,7 +238,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
   ui::SelectedFileInfo selected_file = {test_file, test_file};
   selected_file.display_name = base::FilePath::FromASCII(display_name).value();
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<ui::SelectedFileInfo>{selected_file}, &dialog_params_));
   ASSERT_TRUE(
@@ -255,7 +252,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, FullscreenOpenFile) {
   const std::string file_contents = "hello world!";
   const base::FilePath test_file = CreateTestFile(file_contents);
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_file}, &dialog_params_));
   ASSERT_TRUE(
@@ -274,7 +271,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, FullscreenOpenFile) {
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
                        OpenFile_BlockedPermission) {
   const base::FilePath test_file = CreateTestFile("Save File");
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_file}, &dialog_params_));
 
@@ -309,7 +306,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, OpenFile_ExternalPath) {
   ui::SelectedFileInfo selected_file = {base::FilePath(), base::FilePath()};
   selected_file.virtual_path = virtual_path;
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<ui::SelectedFileInfo>{selected_file}, &dialog_params_));
   ASSERT_TRUE(
@@ -339,7 +336,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, SaveFile_NonExistingFile) {
     base::ScopedAllowBlockingForTesting allow_blocking;
     ASSERT_TRUE(base::DeleteFile(test_file));
   }
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_file}, &dialog_params_));
   ASSERT_TRUE(
@@ -391,7 +388,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
   }
 #endif
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_file}, &dialog_params_));
   ASSERT_TRUE(
@@ -416,8 +413,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, SaveFile_CancelDialog) {
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<CancellingSelectFileDialogFactory>());
+  ScopedSelectFileDialogFactory dialog_factory;
   ASSERT_TRUE(
       NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
   EXPECT_EQ("AbortError", EvalJs(shell(),
@@ -441,7 +437,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, SaveFile_ReadOnlyFile) {
     }
     ASSERT_EQ(base::File::FILE_ERROR_ACCESS_DENIED, file.error_details());
 
-    ui::SelectFileDialog::SetFactory(
+    ui::ScopedSetSelectFileDialogFactory dialog_factory(
         std::make_unique<FakeSelectFileDialogFactory>(
             std::vector<base::FilePath>{test_file}, &dialog_params_));
     ASSERT_TRUE(
@@ -461,7 +457,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
                        SaveFile_MissingParentDirectory) {
   const base::FilePath test_file =
       temp_dir_.GetPath().AppendASCII("missing").AppendASCII("file");
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_file}, &dialog_params_));
   ASSERT_TRUE(
@@ -487,7 +483,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
     ASSERT_TRUE(base::CreateSymbolicLink(target_file, symbolic_link));
   }
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{symbolic_link}, &dialog_params_));
   ASSERT_TRUE(
@@ -523,7 +519,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, SaveFile_RejectsFifo) {
   }
   ASSERT_TRUE(fifo_reader.is_valid());
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{fifo_path}, &dialog_params_));
   ASSERT_TRUE(
@@ -548,7 +544,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
     ASSERT_EQ(0, mkfifo(fifo_path.value().c_str(), 0600));
   }
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{fifo_path}, &dialog_params_));
   ASSERT_TRUE(
@@ -575,7 +571,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
   ui::SelectedFileInfo selected_file = {base::FilePath(), base::FilePath()};
   selected_file.virtual_path = virtual_path;
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<ui::SelectedFileInfo>{selected_file}, &dialog_params_));
   ASSERT_TRUE(
@@ -596,7 +592,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
                        SaveFile_NoEnterpriseChecks) {
   const PathInfo test_file_info(CreateTestFile("Save File"));
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_file_info.path}, &dialog_params_));
 
@@ -687,7 +683,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
                        SaveFile_BlockedPermission) {
   const base::FilePath test_file = CreateTestFile("Save File");
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_file}, &dialog_params_));
 
@@ -720,7 +716,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, FullscreenSaveFile) {
   const base::FilePath test_file = CreateTestFile("Hello World");
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_file}, &dialog_params_));
   ASSERT_TRUE(
@@ -738,7 +734,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, FullscreenSaveFile) {
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, OpenMultipleFiles) {
   const base::FilePath test_file1 = CreateTestFile("file1");
   const base::FilePath test_file2 = CreateTestFile("file2");
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_file1, test_file2},
           &dialog_params_));
@@ -758,7 +754,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
                        FullscreenOpenMultipleFiles) {
   const base::FilePath test_file1 = CreateTestFile("file1");
   const base::FilePath test_file2 = CreateTestFile("file2");
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_file1, test_file2},
           &dialog_params_));
@@ -777,7 +773,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, OpenDirectory) {
   base::FilePath test_dir = CreateTestDir();
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_dir}, &dialog_params_));
   ASSERT_TRUE(
@@ -793,7 +789,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, OpenDirectory) {
 
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, FullscreenOpenDirectory) {
   base::FilePath test_dir = CreateTestDir();
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_dir}, &dialog_params_));
   ASSERT_TRUE(
@@ -811,7 +807,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, FullscreenOpenDirectory) {
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
                        OpenDirectory_BlockedPermission) {
   base::FilePath test_dir = CreateTestDir();
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_dir}, &dialog_params_));
 
@@ -839,7 +835,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, OpenDirectory_DenyAccess) {
   PathInfo test_dir_info(CreateTestDir());
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_dir_info.path}, &dialog_params_));
 
@@ -931,7 +927,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, OpenDirectory_DenyAccess) {
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
                        OpenDirectoryWithReadAccess) {
   PathInfo test_dir_info(CreateTestDir());
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_dir_info.path}, &dialog_params_));
 
@@ -1027,7 +1023,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
                        OpenDirectoryWithReadWriteAccess) {
   PathInfo test_dir_info(CreateTestDir());
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_dir_info.path}, &dialog_params_));
 
@@ -1140,7 +1136,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
   const std::string file_contents = "Hello World";
   const base::FilePath test_file = CreateTestFile(file_contents);
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_file}, &dialog_params_));
 
@@ -1210,7 +1206,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
     ASSERT_TRUE(base::DeleteFile(test_file));
   }
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_file}, &dialog_params_));
 
@@ -1269,7 +1265,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, AcceptsOptions) {
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<CancellingSelectFileDialogFactory>(&dialog_params_));
   ASSERT_TRUE(
       NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
@@ -1306,7 +1302,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, AcceptsOptions) {
 }
 
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, UndefinedAccepts) {
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<CancellingSelectFileDialogFactory>(&dialog_params_));
   ASSERT_TRUE(
       NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
@@ -1324,7 +1320,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
                        OpenDirectory_LastPickedDirExists) {
   PathInfo test_dir_info(CreateTestDir());
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_dir_info.path}, &dialog_params_));
 
@@ -1422,7 +1418,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
                        OpenDirectory_LastPickedDirNotExists) {
   PathInfo test_dir_info(CreateTestDir());
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_dir_info.path}, &dialog_params_));
 
@@ -1526,7 +1522,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
                        OpenDirectory_LastPickedDirExistsExternal) {
   PathInfo test_dir_info(CreateTestDir());
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_dir_info.path}, &dialog_params_));
 
@@ -1627,7 +1623,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
                        OpenDirectory_LastPickedDirNotExistsExternal) {
   PathInfo test_dir_info(CreateTestDir());
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_dir_info.path}, &dialog_params_));
 
@@ -1733,7 +1729,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
                        StartIn_WellKnownDirectory) {
   PathInfo test_dir_info(CreateTestDir());
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_dir_info.path}, &dialog_params_));
 
@@ -1846,7 +1842,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, StartIn_FileHandle) {
     EXPECT_TRUE(base::CreateTemporaryFileInDir(test_file_dir, &test_file));
   }
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_file}, &dialog_params_));
   ASSERT_TRUE(
@@ -1885,7 +1881,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, StartIn_DirectoryHandle) {
         temp_dir_.GetPath(), FILE_PATH_LITERAL("handles"), &test_dir));
   }
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_dir}, &dialog_params_));
   ASSERT_TRUE(
@@ -1921,7 +1917,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
   ui::SelectedFileInfo selected_file = {base::FilePath(), base::FilePath()};
   selected_file.virtual_path = virtual_path;
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<ui::SelectedFileInfo>{selected_file}, &dialog_params_));
   ASSERT_TRUE(
@@ -1964,7 +1960,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, StartIn_Symlink) {
     base::CreateSymbolicLink(test_dir, symlink);
   }
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{symlink}, &dialog_params_));
   ASSERT_TRUE(
@@ -2080,7 +2076,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, SuggestedName) {
 
   for (const auto& name_info : name_infos) {
     SCOPED_TRACE(name_info.suggested_name);
-    ui::SelectFileDialog::SetFactory(
+    ui::ScopedSetSelectFileDialogFactory dialog_factory(
         std::make_unique<FakeSelectFileDialogFactory>(
             std::vector<base::FilePath>{test_file}, &dialog_params_));
     ASSERT_TRUE(
@@ -2125,7 +2121,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
 
   for (const auto& name_info : name_infos) {
     SCOPED_TRACE(name_info.suggested_name);
-    ui::SelectFileDialog::SetFactory(
+    ui::ScopedSetSelectFileDialogFactory dialog_factory(
         std::make_unique<FakeSelectFileDialogFactory>(
             std::vector<base::FilePath>{test_file}, &dialog_params_));
     ASSERT_TRUE(
@@ -2161,7 +2157,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, StartIn_ID) {
         temp_dir_.GetPath(), FILE_PATH_LITERAL("test123"), &test_dir));
   }
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_dir}, &dialog_params_));
 
@@ -2255,78 +2251,81 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, StartIn_Priority) {
   ASSERT_TRUE(
       NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
 
-  // (A) Acquire a handle to the "handle" directory to be used later. Use the
-  // default `id`.
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{dir_handle}, &dialog_params_));
-  EXPECT_EQ(
-      dir_handle.BaseName().AsUTF8Unsafe(),
-      EvalJs(shell(), JsReplace("(async () => {"
-                                "  let e = await self.showDirectoryPicker();"
-                                "  self.handle = e;"
-                                "  return e.name; })()",
-                                id)));
-  EXPECT_EQ(ui::SelectFileDialog::SELECT_FOLDER, dialog_params_.type);
-  EXPECT_EQ(base::FilePath(), dialog_params_.default_path);
+  {
+    // (A) Acquire a handle to the "handle" directory to be used later. Use the
+    // default `id`.
+    ui::ScopedSetSelectFileDialogFactory dialog_factory(
+        std::make_unique<FakeSelectFileDialogFactory>(
+            std::vector<base::FilePath>{dir_handle}, &dialog_params_));
+    EXPECT_EQ(
+        dir_handle.BaseName().AsUTF8Unsafe(),
+        EvalJs(shell(), JsReplace("(async () => {"
+                                  "  let e = await self.showDirectoryPicker();"
+                                  "  self.handle = e;"
+                                  "  return e.name; })()",
+                                  id)));
+    EXPECT_EQ(ui::SelectFileDialog::SELECT_FOLDER, dialog_params_.type);
+    EXPECT_EQ(base::FilePath(), dialog_params_.default_path);
 
-  // (B) Use the default `id`, which should have been set.
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{dir_handle}, &dialog_params_));
-  EXPECT_EQ(
-      dir_handle.BaseName().AsUTF8Unsafe(),
-      EvalJs(shell(), JsReplace("(async () => {"
-                                "  let e = await self.showDirectoryPicker();"
-                                "  self.handle = e;"
-                                "  return e.name; })()",
-                                id)));
-  EXPECT_EQ(ui::SelectFileDialog::SELECT_FOLDER, dialog_params_.type);
-  EXPECT_EQ(dir_handle.AsEndingWithSeparator(), dialog_params_.default_path);
+    // (B) Use the default `id`, which should have been set.
+    EXPECT_EQ(
+        dir_handle.BaseName().AsUTF8Unsafe(),
+        EvalJs(shell(), JsReplace("(async () => {"
+                                  "  let e = await self.showDirectoryPicker();"
+                                  "  self.handle = e;"
+                                  "  return e.name; })()",
+                                  id)));
+    EXPECT_EQ(ui::SelectFileDialog::SELECT_FOLDER, dialog_params_.type);
+    EXPECT_EQ(dir_handle.AsEndingWithSeparator(), dialog_params_.default_path);
+  }
 
-  // (C) Since this new `id` has not yet been set, fall back on using the
-  // WellKnownDirectory specified via `startIn`.
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{desktop_dir}, &dialog_params_));
-  EXPECT_EQ(
-      desktop_dir.BaseName().AsUTF8Unsafe(),
-      EvalJs(shell(), JsReplace("(async () => {"
-                                "  let e = await self.showDirectoryPicker({ "
-                                "id: $1, startIn: 'desktop' });"
-                                "  self.selected_entry = e;"
-                                "  return e.name; })()",
-                                id)));
-  EXPECT_EQ(ui::SelectFileDialog::SELECT_FOLDER, dialog_params_.type);
-  EXPECT_EQ(desktop_dir.AsEndingWithSeparator(), dialog_params_.default_path);
+  {
+    // (C) Since this new `id` has not yet been set, fall back on using the
+    // WellKnownDirectory specified via `startIn`.
+    ui::ScopedSetSelectFileDialogFactory dialog_factory(
+        std::make_unique<FakeSelectFileDialogFactory>(
+            std::vector<base::FilePath>{desktop_dir}, &dialog_params_));
+    EXPECT_EQ(
+        desktop_dir.BaseName().AsUTF8Unsafe(),
+        EvalJs(shell(), JsReplace("(async () => {"
+                                  "  let e = await self.showDirectoryPicker({ "
+                                  "id: $1, startIn: 'desktop' });"
+                                  "  self.selected_entry = e;"
+                                  "  return e.name; })()",
+                                  id)));
+    EXPECT_EQ(ui::SelectFileDialog::SELECT_FOLDER, dialog_params_.type);
+    EXPECT_EQ(desktop_dir.AsEndingWithSeparator(), dialog_params_.default_path);
 
-  // (D) The `id` is set. Use the LastPickedDirectory given this `id`.
-  EXPECT_EQ(
-      desktop_dir.BaseName().AsUTF8Unsafe(),
-      EvalJs(shell(), JsReplace("(async () => {"
-                                "  let e = await self.showDirectoryPicker({ "
-                                "id: $1, startIn: 'music' });"
-                                "  self.selected_entry = e;"
-                                "  return e.name; })()",
-                                id)));
-  EXPECT_EQ(ui::SelectFileDialog::SELECT_FOLDER, dialog_params_.type);
-  EXPECT_EQ(desktop_dir.AsEndingWithSeparator(), dialog_params_.default_path);
+    // (D) The `id` is set. Use the LastPickedDirectory given this `id`.
+    EXPECT_EQ(
+        desktop_dir.BaseName().AsUTF8Unsafe(),
+        EvalJs(shell(), JsReplace("(async () => {"
+                                  "  let e = await self.showDirectoryPicker({ "
+                                  "id: $1, startIn: 'music' });"
+                                  "  self.selected_entry = e;"
+                                  "  return e.name; })()",
+                                  id)));
+    EXPECT_EQ(ui::SelectFileDialog::SELECT_FOLDER, dialog_params_.type);
+    EXPECT_EQ(desktop_dir.AsEndingWithSeparator(), dialog_params_.default_path);
+  }
 
-  // (E) A directory handle is specified via `startIn`, so prioritize this over
-  // the stored ID.
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{dir_handle}, &dialog_params_));
-  EXPECT_EQ(
-      dir_handle.BaseName().AsUTF8Unsafe(),
-      EvalJs(shell(), JsReplace("(async () => {"
-                                "  let e = await self.showDirectoryPicker({ "
-                                "id: $1, startIn: self.handle });"
-                                "  self.selected_entry = e;"
-                                "  return e.name; })()",
-                                id)));
-  EXPECT_EQ(ui::SelectFileDialog::SELECT_FOLDER, dialog_params_.type);
-  EXPECT_EQ(dir_handle.AsEndingWithSeparator(), dialog_params_.default_path);
+  {
+    // (E) A directory handle is specified via `startIn`, so prioritize this
+    // over the stored ID.
+    ui::ScopedSetSelectFileDialogFactory dialog_factory(
+        std::make_unique<FakeSelectFileDialogFactory>(
+            std::vector<base::FilePath>{dir_handle}, &dialog_params_));
+    EXPECT_EQ(
+        dir_handle.BaseName().AsUTF8Unsafe(),
+        EvalJs(shell(), JsReplace("(async () => {"
+                                  "  let e = await self.showDirectoryPicker({ "
+                                  "id: $1, startIn: self.handle });"
+                                  "  self.selected_entry = e;"
+                                  "  return e.name; })()",
+                                  id)));
+    EXPECT_EQ(ui::SelectFileDialog::SELECT_FOLDER, dialog_params_.type);
+    EXPECT_EQ(dir_handle.AsEndingWithSeparator(), dialog_params_.default_path);
+  }
 }
 
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, PickerTitle) {
@@ -2341,7 +2340,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, PickerTitle) {
           ->GetFileSystemAccessEntryFactory())
       ->SetPermissionContextForTesting(&permission_context);
 
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_dir}, &dialog_params_));
   ASSERT_TRUE(
@@ -2374,7 +2373,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, DontShowWhileHidden) {
 
   // Record the state of the dialog.
   SelectFileDialogRecorder recorder;
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<ObservableSelectFileDialogFactory>(
           recorder.GetWeakPtr()));
 
@@ -2400,7 +2399,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, DontShowWhileInactive) {
 
   // Record the state of the dialog.
   SelectFileDialogRecorder recorder;
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<ObservableSelectFileDialogFactory>(
           recorder.GetWeakPtr()));
 
@@ -2436,7 +2435,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, MAYBE_ShowThenHide) {
 
   // Record the state of the dialog.
   SelectFileDialogRecorder recorder;
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<ObservableSelectFileDialogFactory>(
           recorder.GetWeakPtr()));
 
@@ -2516,7 +2515,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
 
   // Record the state of the dialog.
   SelectFileDialogRecorder recorder;
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<ObservableSelectFileDialogFactory>(
           recorder.GetWeakPtr()));
 
@@ -2552,7 +2551,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
 
   // Record the state of the dialog.
   SelectFileDialogRecorder recorder;
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<ObservableSelectFileDialogFactory>(
           recorder.GetWeakPtr()));
 
@@ -2613,7 +2612,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
 
   // Record the state of the dialog.
   SelectFileDialogRecorder recorder;
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<ObservableSelectFileDialogFactory>(
           recorder.GetWeakPtr()));
 
@@ -2660,7 +2659,7 @@ class FileSystemChooserBackForwardCacheBrowserTest
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBackForwardCacheBrowserTest,
                        IsEligibleForBackForwardCache) {
   const base::FilePath test_file = CreateTestFile("file contents");
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{test_file}, &dialog_params_));
   ASSERT_TRUE(
@@ -2705,7 +2704,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBackForwardCacheBrowserTest,
 
   // Record the state of the dialog.
   SelectFileDialogRecorder recorder;
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<ObservableSelectFileDialogFactory>(
           recorder.GetWeakPtr()));
 

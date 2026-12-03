@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <optional>
 
 #include "base/base_paths.h"
 #include "base/files/file_util.h"
@@ -31,6 +32,7 @@
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/shell_dialogs/select_file_dialog.h"
 
 namespace content {
 
@@ -132,11 +134,6 @@ std::optional<base::FilePath> CreateSymlinkToBePicked(
     }
     EXPECT_EQ(result, CreateSymbolicLinkResult::kSucceeded);
   }
-
-  // Set up the file dialog factory with the symlink path
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{symlink_path}));
 
   // Navigate to the test URL
   EXPECT_TRUE(NavigateToURL(shell, test_url));
@@ -263,8 +260,8 @@ class FileSystemAccessObserverBrowserTestBase : public ContentBrowserTest {
 
   void TearDown() override {
     ContentBrowserTest::TearDown();
+    dialog_factory_.reset();
     ASSERT_TRUE(temp_dir_.Delete());
-    ui::SelectFileDialog::SetFactory(nullptr);
   }
 
   base::FilePath CreateFileToBePicked() {
@@ -276,9 +273,7 @@ class FileSystemAccessObserverBrowserTestBase : public ContentBrowserTest {
       EXPECT_TRUE(base::WriteFile(file_path, "observe me"));
     }
 
-    ui::SelectFileDialog::SetFactory(
-        std::make_unique<FakeSelectFileDialogFactory>(
-            std::vector<base::FilePath>{file_path}));
+    dialog_factory_.emplace(std::vector<base::FilePath>{file_path});
     EXPECT_TRUE(NavigateToURL(shell(), test_url_));
     return file_path;
   }
@@ -291,15 +286,14 @@ class FileSystemAccessObserverBrowserTestBase : public ContentBrowserTest {
           temp_dir_.GetPath(), FILE_PATH_LITERAL("test"), &dir_path));
     }
 
-    ui::SelectFileDialog::SetFactory(
-        std::make_unique<FakeSelectFileDialogFactory>(
-            std::vector<base::FilePath>{dir_path}));
+    dialog_factory_.emplace(std::vector<base::FilePath>{dir_path});
     EXPECT_TRUE(NavigateToURL(shell(), test_url_));
     return dir_path;
   }
 
  protected:
   base::ScopedTempDir temp_dir_;
+  std::optional<ScopedSelectFileDialogFactory> dialog_factory_;
   GURL test_url_;
 };
 
@@ -486,6 +480,8 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessObserveWithFlagBrowserTest,
   if (!symlink_path.has_value()) {
     GTEST_SKIP() << "Platform does not support symlinks.";
   }
+  ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{*symlink_path});
   const std::string script =
       // clang-format off
       "(async () => {"
@@ -1798,7 +1794,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessObserverCrossOriginTokenBypassTest,
   // If the picker were shown, it would select a file inside origin A's
   // directory. `dialog_params` records whether a dialog was created at all.
   SelectFileDialogParams dialog_params;
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
       std::make_unique<FakeSelectFileDialogFactory>(
           std::vector<base::FilePath>{file_in_victim_dir_path},
           &dialog_params));

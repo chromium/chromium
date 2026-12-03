@@ -48,7 +48,6 @@ void FileSystemAccessHandleImplBrowserTestBase::SetUpCommandLine(
 void FileSystemAccessHandleImplBrowserTestBase::TearDown() {
   ContentBrowserTest::TearDown();
   ASSERT_TRUE(temp_dir_.Delete());
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 void FileSystemAccessHandleImplBrowserTestBase::CreateTestDirectoryInDirectory(
@@ -58,9 +57,8 @@ void FileSystemAccessHandleImplBrowserTestBase::CreateTestDirectoryInDirectory(
   EXPECT_TRUE(base::CreateTemporaryDirInDir(
       directory_path, FILE_PATH_LITERAL("test"), &result));
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{result}));
+  ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{result});
   EXPECT_TRUE(NavigateToURL(shell(), test_url_));
   EXPECT_EQ(result.BaseName().AsUTF8Unsafe(),
             EvalJs(shell(),
@@ -78,9 +76,8 @@ void FileSystemAccessHandleImplBrowserTestBase::CreateTestFileInDirectory(
   EXPECT_TRUE(base::CreateTemporaryFileInDir(directory_path, &result));
   EXPECT_TRUE(base::WriteFile(result, contents));
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<FakeSelectFileDialogFactory>(
-          std::vector<base::FilePath>{result}));
+  ScopedSelectFileDialogFactory dialog_factory(
+      std::vector<base::FilePath>{result});
   EXPECT_TRUE(NavigateToURL(shell(), test_url_));
   EXPECT_EQ(result.BaseName().AsUTF8Unsafe(),
             EvalJs(shell(),
