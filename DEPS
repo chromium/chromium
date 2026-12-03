@@ -330,7 +330,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling Skia
   # and whatever else without interference from each other.
-  'skia_revision': '01132797f64b79a1592afdffa097210e96416936',
+  'skia_revision': '0cd4de93c8f8e92d3706a9ef7bf7bcd38bac67db',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling V8
   # and whatever else without interference from each other.
@@ -346,7 +346,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling PDFium
   # and whatever else without interference from each other.
-  'pdfium_revision': '65a1784fbce7c80d4e3e226f69d56e28de06425b',
+  'pdfium_revision': '4f5d961370b660733eb3b5dbb64e5fccabd3c6d6',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling BoringSSL
   # and whatever else without interference from each other.
