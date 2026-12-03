@@ -85,7 +85,8 @@ bool IsRedirectAllowedByConnectionAllowlist(
           : initiator_policies.connection_allowlists.reporting_source;
 
   // 1. Check report-only redirect behavior
-  if (initiator_policies.connection_allowlists.report_only.has_value() &&
+  if (network_context &&
+      initiator_policies.connection_allowlists.report_only.has_value() &&
       initiator_policies.connection_allowlists.report_only->redirect_behavior ==
           network::ConnectionAllowlist::RedirectBehavior::kBlock &&
       initiator_policies.connection_allowlists.report_only->reporting_endpoint
@@ -134,8 +135,10 @@ bool ConnectionAllowlistAllowsUrlAndReportIfNeeded(
           ? reporting_source
           : policies.connection_allowlists.reporting_source;
 
-  // 1. Check report-only allowlist
-  if (policies.connection_allowlists.report_only.has_value()) {
+  // 1. Check report-only allowlist (skipped when `network_context` is null,
+  // i.e. reporting is suppressed).
+  if (network_context &&
+      policies.connection_allowlists.report_only.has_value()) {
     if (!network::ConnectionAllowlistMatchesUrl(
             policies.connection_allowlists.report_only.value(), url)) {
       if (policies.connection_allowlists.report_only->reporting_endpoint
@@ -195,10 +198,13 @@ network::ConnectionAllowlists GetConnectionAllowlistsForWorker(
   return network::ConnectionAllowlists();
 }
 
-bool FrameConnectionAllowlistAllowsRequestAndReportIfNeeded(
+namespace {
+
+bool FrameConnectionAllowlistAllowsRequestImpl(
     RenderFrameHost* render_frame_host,
     const GURL& url,
-    bool is_redirect) {
+    bool is_redirect,
+    bool should_report) {
   if (!base::FeatureList::IsEnabled(network::features::kConnectionAllowlists)) {
     return true;
   }
@@ -226,15 +232,22 @@ bool FrameConnectionAllowlistAllowsRequestAndReportIfNeeded(
     return true;
   }
 
-  network::mojom::NetworkContext* network_context =
-      render_frame_host->GetProcess()
-          ->GetStoragePartition()
-          ->GetNetworkContext();
-  net::NetworkAnonymizationKey network_anonymization_key =
-      render_frame_host->GetIsolationInfoForSubresources()
-          .network_anonymization_key();
-  std::optional<base::UnguessableToken> reporting_source =
-      render_frame_host->GetReportingSource();
+  if (!should_report && !policies.connection_allowlists.enforced.has_value()) {
+    return true;
+  }
+
+  network::mojom::NetworkContext* network_context = nullptr;
+  net::NetworkAnonymizationKey network_anonymization_key;
+  std::optional<base::UnguessableToken> reporting_source;
+  if (should_report) {
+    network_context = render_frame_host->GetProcess()
+                          ->GetStoragePartition()
+                          ->GetNetworkContext();
+    network_anonymization_key =
+        render_frame_host->GetIsolationInfoForSubresources()
+            .network_anonymization_key();
+    reporting_source = render_frame_host->GetReportingSource();
+  }
 
   if (is_redirect) {
     // For redirects, the connection allowlist either allows or blocks the
@@ -248,6 +261,24 @@ bool FrameConnectionAllowlistAllowsRequestAndReportIfNeeded(
   return ConnectionAllowlistAllowsUrlAndReportIfNeeded(
       policies, url, network_context, network_anonymization_key,
       reporting_source);
+}
+
+}  // namespace
+
+bool FrameConnectionAllowlistAllowsRequestAndReportIfNeeded(
+    RenderFrameHost* render_frame_host,
+    const GURL& url,
+    bool is_redirect) {
+  return FrameConnectionAllowlistAllowsRequestImpl(
+      render_frame_host, url, is_redirect, /*should_report=*/true);
+}
+
+bool FrameConnectionAllowlistAllowsRequestWithoutReporting(
+    RenderFrameHost* render_frame_host,
+    const GURL& url,
+    bool is_redirect) {
+  return FrameConnectionAllowlistAllowsRequestImpl(
+      render_frame_host, url, is_redirect, /*should_report=*/false);
 }
 
 bool IsWebRTCAllowedByConnectionAllowlist(RenderFrameHost* frame) {

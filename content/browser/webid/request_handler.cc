@@ -28,6 +28,7 @@
 #include "base/types/optional_util.h"
 #include "base/values.h"
 #include "content/browser/bad_message.h"
+#include "content/browser/connection_allowlist_utils.h"
 #include "content/browser/devtools/devtools_instrumentation.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
@@ -42,7 +43,6 @@
 #include "content/browser/webid/user_info_request.h"
 #include "content/browser/webid/webid_utils.h"
 #include "content/public/browser/browser_context.h"
-#include "content/public/browser/connection_allowlist_util.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
@@ -1550,7 +1550,10 @@ void RequestHandler::ShowModalDialog(DialogType dialog_type,
     return;
   }
 
-  if (!content::FrameConnectionAllowlistAllowsRequestAndReportIfNeeded(
+  // Modal dialog URLs (`continue_on`, `login_url`, `error.url`) are supplied by
+  // the IDP and must not be disclosed to the RP via Connection-Allowlist
+  // violation reports.
+  if (!content::FrameConnectionAllowlistAllowsRequestWithoutReporting(
           &render_frame_host(), url_to_show, /*is_redirect=*/false)) {
     CompleteRequestWithError(
         FederatedRequestResult::kPopupBlockedByConnectionAllowlist,

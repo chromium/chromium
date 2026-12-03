@@ -48,6 +48,12 @@ scrutiny and enforcement for them by the browser. These enforcements occur in th
 that they cannot be side-stepped by a malicious renderer process. This is why all of FedCM network
 requests occur in the browser process.
 
+FedCM fetches and IDP modal dialog navigations (`continue_on`, `login_url`, `error.url`) are
+checked against the initiator RP frame's enforced `Connection-Allowlist`, but intentionally
+suppress `Connection-Allowlist` violation reporting. Because endpoint/picture/dialog URLs are
+chosen by the IDP and later fetches depend on private browser sign-in and permission state,
+reporting violations to the RP's reporting endpoint would create a cross-origin information leak.
+
 **TODO**: Explain various fetches that occur in
 [idp_network_request_manager.h](idp_network_request_manager.h) in particular
 which storage partition are used for them, any special caching logic, or request parameter

@@ -16,9 +16,9 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/types/optional_ref.h"
 #include "base/values.h"
+#include "content/browser/connection_allowlist_utils.h"
 #include "content/browser/devtools/devtools_instrumentation.h"
 #include "content/browser/webid/flags.h"
-#include "content/public/browser/connection_allowlist_util.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "net/base/net_errors.h"
@@ -282,7 +282,12 @@ void NetworkRequestManager::DownloadUrl(
         frame_tree_node_id_, *resource_request, post_data);
   }
 
-  if (!content::FrameConnectionAllowlistAllowsRequestAndReportIfNeeded(
+  // Suppress Connection-Allowlist reporting: WebID fetches include IDP-chosen
+  // endpoint URLs and per-user account `picture` URLs, and whether later
+  // fetches run at all is gated on private browser sign-in/permission state.
+  // Reporting violations to the RP's reporting endpoint would disclose those
+  // cross-origin URLs and state to the RP.
+  if (!content::FrameConnectionAllowlistAllowsRequestWithoutReporting(
           render_frame_host, resource_request->url,
           /*is_redirect=*/false)) {
     // The request URL is not allowed by the initiator frame's connection
@@ -435,22 +440,18 @@ NetworkRequestManager::CreateUncredentialedResourceRequest(
     CHECK(!follow_redirects, base::NotFatalUntil::M158);
   }
   if (follow_redirects &&
-      content::FrameConnectionAllowlistAllowsRequestAndReportIfNeeded(
+      content::FrameConnectionAllowlistAllowsRequestWithoutReporting(
           initiator_document_.AsRenderFrameHostIfValid(), resource_request->url,
           /*is_redirect=*/true)) {
     // Only follow redirects if the initiator frame's connection allowlist
     // allows redirects. Otherwise, set the `redirect_mode` to `kError` so that
     // redirects will not be followed.
-    // TODO(crbug.com/482728970): The connection allowlist check on redirect for
-    // `NetworkRequestManager` is implemented in a different way compared with
-    // the usual approach used for most other network requests. Instead of
-    // checking the connection allowlists redirect directive when the redirect
-    // takes place, `NetworkRequestManager` decides whether the resource request
-    // follows the redirect during request initiation. This is because the
-    // request will use the URLLoaderFactory associated with the browser
-    // process, which makes it difficult to retrieve the connection allowlist
-    // during the redirect. For connection allowlists reporting, special
-    // handling may be required.
+    // Note: Unlike standard network requests that check the `redirects`
+    // directive when a redirect occurs, `NetworkRequestManager` decides upfront
+    // via `redirect_mode` because its browser-process `URLLoaderFactory` does
+    // not carry the initiator frame's connection allowlist during redirects.
+    // WebID intentionally suppresses Connection-Allowlist reporting so that
+    // cross-origin IDP URLs and redirect behavior are not disclosed to the RP.
     resource_request->redirect_mode = network::mojom::RedirectMode::kFollow;
   } else {
     resource_request->redirect_mode = network::mojom::RedirectMode::kError;
