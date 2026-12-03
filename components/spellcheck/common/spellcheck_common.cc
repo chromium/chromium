@@ -123,7 +123,8 @@ base::FilePath GetVersionedFileName(std::string_view input_language,
   // version number if you're updating only dic_delta files.
   static constexpr LanguageVersion kSpecialVersionString[] = {
       // Jan 9, 2013: Add "FLAG num" to aff to avoid heapcheck crash.
-      {"tr-TR", "-4-0"},
+      // Dec 2026: Update Turkish dictionary to Zemberek-based tr-TR-5-0.
+      {"tr-TR", "-5-0"},
 
       // Mar 4, 2014: Add Tajik dictionary.
       {"tg-TG", "-5-0"},
