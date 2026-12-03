@@ -142,9 +142,19 @@ TEST_F(RustLogIntegrationTest, MAYBE_Placeholders) {
   log_error_with_placeholder_from_rust(2);
 }
 
-// TODO(crbug.com/374023535): Logging does not work in component builds.
-// TODO(crbug.com/497896152): Avoid failures that seem CFI-related and re-enable
-TEST(RustLogIntegrationTestWithoutMocking, DISABLED_Panic) {
+// Official builds compile `std` with `-Cpanic=immediate-abort` (see
+// `//build/rust:panic_immediate_abort`), so `panic!` traps without calling
+// the panic hook.
+//
+// TODO(crbug.com/498216362): Enable in component builds on all platforms
+// (when `rust_dylibs_in_component_build` from `//build/config/rust.gni` is
+// true there).
+#if defined(OFFICIAL_BUILD) || defined(COMPONENT_BUILD)
+#define MAYBE_Panic DISABLED_Panic
+#else
+#define MAYBE_Panic Panic
+#endif
+TEST(RustLogIntegrationTestWithoutMocking, MAYBE_Panic) {
   std::string expected_msg;
 
   // Verify presence of `LOG(FATAL)`-specific prefix in the message.
