@@ -31,16 +31,19 @@ import android.Manifest;
 import android.app.ActivityManager;
 import android.app.ActivityOptions;
 import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.Point;
 import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
@@ -105,6 +108,7 @@ import org.chromium.customtabsclient.shared.CustomTabsHelper;
 import org.chromium.customtabsclient.shared.ServiceConnection;
 import org.chromium.customtabsclient.shared.ServiceConnectionCallback;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -182,7 +186,9 @@ public class MainActivity extends AppCompatActivity
 
     private static final int DEFAULT_BREAKPOINT = 840;
     private static CustomTabsClient sClient;
+    private static @Nullable WeakReference<MainActivity> sCurrentActivity;
     private AutoCompleteTextView mEditUrl;
+    private boolean mLastStartActivityForResult;
     private AuthTabSession mAuthTabSession;
     private CustomTabsSession mCustomTabsSession;
     private CustomTabsServiceConnection mConnection;
@@ -250,6 +256,7 @@ public class MainActivity extends AppCompatActivity
             "androidx.browser.customtabs.extra.ACTIVITY_SCROLL_CONTENT_RESIZE";
     private static final String EXTRA_TRANSLUCENT_BACKGROUND =
             "androidx.browser.customtabs.extra.TRANSLUCENT_BACKGROUND";
+    private static int sNextRequestCode = 100;
     private static final String EXTRA_TABBED_CCT_ACCOUNT_ID =
             "androidx.browser.customtabs.extra.EXTRA_TABBED_CCT_ACCOUNT_ID";
 
@@ -463,6 +470,7 @@ public class MainActivity extends AppCompatActivity
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        sCurrentActivity = new WeakReference<>(this);
         DynamicColors.applyToActivityIfAvailable(this);
         setContentView(R.layout.main);
         ViewCompat.setOnApplyWindowInsetsListener(
@@ -1088,6 +1096,9 @@ public class MainActivity extends AppCompatActivity
 
     @Override
     protected void onDestroy() {
+        if (sCurrentActivity != null && sCurrentActivity.get() == this) {
+            sCurrentActivity = null;
+        }
         if (!isChangingConfigurations()) {
             mMediaPlayer.release();
             unbindCustomTabsService();
@@ -1199,16 +1210,42 @@ public class MainActivity extends AppCompatActivity
 
     private void launchCct(
             String url, SharedPreferences.Editor editor, boolean startActivityForResult) {
+        mLastStartActivityForResult = startActivityForResult;
+        launchCct(url, editor, startActivityForResult, /* forceNewSession= */ false);
+    }
+
+    private void launchAnotherTabbedCct(@Nullable String url) {
+        if (isFinishing() || isDestroyed()) return;
+        String targetUrl = !TextUtils.isEmpty(url) ? url : mEditUrl.getText().toString();
+        launchCct(
+                targetUrl,
+                mSharedPref.edit(),
+                mLastStartActivityForResult,
+                /* forceNewSession= */ true);
+    }
+
+    private void launchCct(
+            String url,
+            SharedPreferences.Editor editor,
+            boolean startActivityForResult,
+            boolean forceNewSession) {
         url = mayPrependUrl(url);
-        CustomTabsSession session = getSession();
+        CustomTabsSession session =
+                forceNewSession
+                        ? (sClient != null ? sClient.newSession(new NavigationCallback()) : null)
+                        : getSession();
         CustomTabsIntent.Builder builder = new CustomTabsIntent.Builder(session);
         prepareMenuItems(builder);
         handleContextualMenuItems(builder);
-        if (mShowActionButtonCheckbox.isChecked()) {
-            prepareActionButton(builder);
-        }
-        if (mShowAdditionalActionButtonCheckbox.isChecked()) {
-            addToolbarItem(builder, 0);
+        if (mEnabledTabbedCctCheckbox.isChecked()) {
+            prepareTabbedCctActionButton(this, builder, url);
+        } else {
+            if (mShowActionButtonCheckbox.isChecked()) {
+                prepareActionButton(builder);
+            }
+            if (mShowAdditionalActionButtonCheckbox.isChecked()) {
+                addToolbarItem(builder, 0);
+            }
         }
         boolean isPcct = mCctType.equals(CCT_OPTION_PARTIAL);
         prepareAesthetics(builder, isPcct);
@@ -1300,7 +1337,7 @@ public class MainActivity extends AppCompatActivity
                 builder.setSecondaryToolbarSwipeUpGesture(pi);
             }
             customTabsIntent = builder.build();
-            if (mUseSeparateTaskCheckbox.isChecked()) {
+            if (!forceNewSession && mUseSeparateTaskCheckbox.isChecked()) {
                 customTabsIntent.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             }
             customTabsIntent.intent.putExtra(
@@ -1579,6 +1616,38 @@ public class MainActivity extends AppCompatActivity
                 PendingIntent.getActivity(this, 0, actionIntent, PendingIntent.FLAG_IMMUTABLE);
         Bitmap icon = BitmapFactory.decodeResource(getResources(), R.drawable.baseline_send_white);
         builder.setActionButton(icon, "send email", pi, true);
+    }
+
+    /** BroadcastReceiver that launches a new Custom Tab on top of the current task. */
+    public static class NewCctReceiver extends BroadcastReceiver {
+        static final String EXTRA_URL = "extra_url";
+
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            MainActivity activity = sCurrentActivity != null ? sCurrentActivity.get() : null;
+            if (activity == null) return;
+            String url = intent != null ? intent.getStringExtra(EXTRA_URL) : null;
+            activity.launchAnotherTabbedCct(url);
+        }
+    }
+
+    private static void prepareTabbedCctActionButton(
+            Context context, CustomTabsIntent.Builder builder, String url) {
+        Intent intent = new Intent(context, NewCctReceiver.class);
+        intent.putExtra(NewCctReceiver.EXTRA_URL, url);
+        PendingIntent pi =
+                PendingIntent.getBroadcast(
+                        context,
+                        sNextRequestCode++,
+                        intent,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Drawable drawable = ContextCompat.getDrawable(context, R.drawable.tab);
+        int iconSizePx = Math.round(36 * context.getResources().getDisplayMetrics().density);
+        Bitmap icon = Bitmap.createBitmap(iconSizePx, iconSizePx, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(icon);
+        drawable.setBounds(0, 0, canvas.getWidth(), canvas.getHeight());
+        drawable.draw(canvas);
+        builder.setActionButton(icon, "Open another CCT", pi, true);
     }
 
     private void addToolbarItem(CustomTabsIntent.Builder builder, int id) {

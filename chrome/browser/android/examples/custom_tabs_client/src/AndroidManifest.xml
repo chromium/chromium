@@ -55,6 +55,9 @@
         <receiver android:name=".BottomBarManager"/>
         <receiver android:name=".BottomBarManager$SwipeUpReceiver"/>
         <receiver android:name=".ContextualMenuItemReceiver"/>
+        <receiver
+            android:name=".MainActivity$NewCctReceiver"
+            android:exported="false" />
 
 
         <service

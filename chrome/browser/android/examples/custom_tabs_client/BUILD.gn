@@ -60,6 +60,7 @@ android_resources("chrome_tabs_client_example_apk_resources") {
     "src/res/drawable-xxxhdpi/ic_arrow_back.png",
     "src/res/drawable-xxxhdpi/ic_launcher.png",
     "src/res/drawable-xxxhdpi/ic_share.png",
+    "src/res/drawable/tab.xml",
     "src/res/layout/main.xml",
     "src/res/layout/remote_view.xml",
     "src/res/raw/amazing_grace.mp3",
