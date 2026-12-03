@@ -359,6 +359,10 @@ void DataObject::AddObserver(Observer* observer) {
   observers_.insert(observer);
 }
 
+void DataObject::RemoveObserver(Observer* observer) {
+  observers_.erase(observer);
+}
+
 void DataObject::NotifyItemListChanged() const {
   for (const Member<Observer>& observer : observers_)
     observer->OnItemListChanged();

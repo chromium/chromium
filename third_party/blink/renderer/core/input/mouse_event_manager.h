@@ -7,6 +7,7 @@
 
 #include <optional>
 
+#include "base/feature_list.h"
 #include "base/time/time.h"
 #include "third_party/blink/public/common/input/pointer_id.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
@@ -21,6 +22,7 @@
 namespace blink {
 
 class ContainerNode;
+class DragData;
 class DragState;
 class DataTransfer;
 class Element;
@@ -28,6 +30,22 @@ class HitTestResult;
 class InputDeviceCapabilities;
 class LocalFrame;
 class ScrollManager;
+
+enum class DataTransferAccessPolicy;
+
+// Kill switch for creating a fresh, short-lived DataTransfer per drag event
+// instead of sharing a single DataTransfer across events or frames.
+// TODO(crbug.com/578669762): Remove once rolled out.
+CORE_EXPORT BASE_DECLARE_FEATURE(kPerEventDragDataTransfer);
+
+// Result of dispatching a drag target event
+// (dragenter/dragover/dragleave/drop). `drop_operation` is std::nullopt when no
+// dropEffect was initialized (or dispatch was skipped), and holds the chosen
+// DragOperation (including kNone) otherwise.
+struct DragTargetResponse {
+  WebInputEventResult result = WebInputEventResult::kNotHandled;
+  std::optional<ui::mojom::blink::DragOperation> drop_operation;
+};
 
 enum class DragHandlingResult {
   // The event was not handled and callers should try to use the mouse event for
@@ -82,13 +100,19 @@ class CORE_EXPORT MouseEventManager final
       PointerEventFactory::PointerTarget* pointer_down_target,
       PointerEventFactory::PointerTarget* pointer_up_target);
 
-  WebInputEventResult DispatchDragSrcEvent(const AtomicString& event_type,
-                                           const WebMouseEvent&);
-  WebInputEventResult DispatchDragEvent(const AtomicString& event_type,
-                                        Node* target,
-                                        Node* related_target,
-                                        const WebMouseEvent&,
-                                        DataTransfer*);
+  WebInputEventResult DispatchDragSrcEvent(
+      const AtomicString& event_type,
+      const WebMouseEvent&,
+      std::optional<ui::mojom::blink::DragOperation> operation = std::nullopt);
+  DragTargetResponse DispatchDragEvent(
+      const AtomicString& event_type,
+      Node* target,
+      Node* related_target,
+      const WebMouseEvent&,
+      const DragData&,
+      DataTransferAccessPolicy,
+      std::optional<ui::mojom::blink::DragOperation> initial_drop_operation,
+      DataTransfer* legacy_data_transfer);
 
   // Resets the internal state of this object.
   void Clear();
@@ -220,6 +244,12 @@ class CORE_EXPORT MouseEventManager final
   bool TryStartDrag(const MouseEventWithHitTestResults&);
   void ClearDragDataTransfer();
   DataTransfer* CreateDraggingDataTransfer() const;
+  WebInputEventResult DispatchDragEventWithDataTransfer(
+      const AtomicString& event_type,
+      Node* target,
+      Node* related_target,
+      const WebMouseEvent&,
+      DataTransfer*);
 
   void HandleRemoveSubtree(Node&, bool include_root);
   void ResetDragSource();

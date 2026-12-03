@@ -29,6 +29,7 @@
 #include <cmath>
 #include <memory>
 
+#include "base/feature_list.h"
 #include "base/memory/scoped_refptr.h"
 #include "build/build_config.h"
 #include "third_party/blink/public/common/page/drag_operation.h"
@@ -64,6 +65,7 @@
 #include "third_party/blink/renderer/core/html/html_plugin_element.h"
 #include "third_party/blink/renderer/core/html/plugin_document.h"
 #include "third_party/blink/renderer/core/input/event_handler.h"
+#include "third_party/blink/renderer/core/input/mouse_event_manager.h"
 #include "third_party/blink/renderer/core/input_type_names.h"
 #include "third_party/blink/renderer/core/layout/hit_test_request.h"
 #include "third_party/blink/renderer/core/layout/hit_test_result.h"
@@ -143,12 +145,14 @@ WebMouseEvent CreateMouseEvent(const DragData& drag_data) {
 
 DataTransfer* CreateDraggingDataTransfer(DataTransferAccessPolicy policy,
                                          const DragData& drag_data) {
+  CHECK(!base::FeatureList::IsEnabled(kPerEventDragDataTransfer));
   return DataTransfer::Create(DataTransfer::kDragAndDrop, policy,
                               drag_data.PlatformData());
 }
 
 void SetSourceEffectAllowedForDragData(DataTransfer* data_transfer,
                                        const DragData& drag_data) {
+  CHECK(!base::FeatureList::IsEnabled(kPerEventDragDataTransfer));
   const String& source_effect_allowed =
       drag_data.PlatformData()->SourceEffectAllowed();
   const DragOperationsMask source_operation_mask =
@@ -158,6 +162,16 @@ void SetSourceEffectAllowedForDragData(DataTransfer* data_transfer,
   } else {
     data_transfer->SetSourceEffectAllowed(AtomicString(source_effect_allowed));
   }
+}
+
+DataTransfer* CreateLegacyDraggingDataTransfer(DataTransferAccessPolicy policy,
+                                               const DragData& drag_data) {
+  if (base::FeatureList::IsEnabled(kPerEventDragDataTransfer)) {
+    return nullptr;
+  }
+  DataTransfer* data_transfer = CreateDraggingDataTransfer(policy, drag_data);
+  SetSourceEffectAllowedForDragData(data_transfer, drag_data);
+  return data_transfer;
 }
 
 }  // namespace
@@ -262,15 +276,10 @@ void DragController::DragExited(const DragData& drag_data,
                                 LocalFrame& local_root) {
   LocalFrameView* frame_view(local_root.View());
   if (frame_view) {
-    const DataTransferAccessPolicy policy =
-        DataTransferAccessPolicy::kTypesReadable;
-    DataTransfer* data_transfer = CreateDraggingDataTransfer(policy, drag_data);
-    SetSourceEffectAllowedForDragData(data_transfer, drag_data);
-    local_root.GetEventHandler().CancelDragAndDrop(CreateMouseEvent(drag_data),
-                                                   data_transfer);
-    data_transfer->SetAccessPolicy(
-        DataTransferAccessPolicy::kNumb);  // invalidate clipboard here for
-                                           // security
+    ScopedDataTransfer legacy_data_transfer(CreateLegacyDraggingDataTransfer(
+        DataTransferAccessPolicy::kTypesReadable, drag_data));
+    local_root.GetEventHandler().CancelDragAndDrop(
+        CreateMouseEvent(drag_data), drag_data, legacy_data_transfer.Get());
   }
   MouseMovedIntoDocument(nullptr);
   if (file_input_element_under_mouse_) {
@@ -295,14 +304,18 @@ void DragController::PerformDrop(DragData& drag_data,
       DragExited(drag_data, local_root);
     } else if (local_root.View()) {
       // Sending an event can result in the destruction of the view and part.
-      DataTransfer* data_transfer = CreateDraggingDataTransfer(
-          DataTransferAccessPolicy::kReadable, drag_data);
-      data_transfer->SetDestinationOperation(browser_drag_operation.operation);
-      SetSourceEffectAllowedForDragData(data_transfer, drag_data);
+      ScopedDataTransfer legacy_data_transfer(CreateLegacyDraggingDataTransfer(
+          DataTransferAccessPolicy::kReadable, drag_data));
+      if (legacy_data_transfer) {
+        legacy_data_transfer->SetDestinationOperation(
+            browser_drag_operation.operation);
+      }
       EventHandler& event_handler = local_root.GetEventHandler();
-      prevented_default = event_handler.PerformDragAndDrop(
-                              CreateMouseEvent(drag_data), data_transfer) !=
-                          WebInputEventResult::kNotHandled;
+      prevented_default =
+          event_handler.PerformDragAndDrop(
+              CreateMouseEvent(drag_data), drag_data,
+              browser_drag_operation.operation,
+              legacy_data_transfer.Get()) != WebInputEventResult::kNotHandled;
       if (!prevented_default && document_under_mouse_) {
         // When drop target is plugin element and it can process drag, we
         // should prevent default behavior.
@@ -315,9 +328,6 @@ void DragController::PerformDrop(DragData& drag_data,
         prevented_default |=
             html_plugin_element && html_plugin_element->CanProcessDrag();
       }
-
-      // Invalidate clipboard here for security.
-      data_transfer->SetAccessPolicy(DataTransferAccessPolicy::kNumb);
     }
     if (prevented_default) {
       document_under_mouse_ = nullptr;
@@ -899,35 +909,36 @@ bool DragController::TryDHTMLDrag(const DragData& drag_data,
     return false;
   }
 
-  const DataTransferAccessPolicy policy =
-      DataTransferAccessPolicy::kTypesReadable;
-  DataTransfer* data_transfer = CreateDraggingDataTransfer(policy, drag_data);
-  const DragOperationsMask src_op_mask =
-      drag_data.DraggingSourceOperationMask();
-  SetSourceEffectAllowedForDragData(data_transfer, drag_data);
+  ScopedDataTransfer legacy_data_transfer(CreateLegacyDraggingDataTransfer(
+      DataTransferAccessPolicy::kTypesReadable, drag_data));
 
   const WebMouseEvent event = CreateMouseEvent(drag_data);
-  if (local_root.GetEventHandler().UpdateDragAndDrop(event, data_transfer) ==
-      WebInputEventResult::kNotHandled) {
-    data_transfer->SetAccessPolicy(
-        DataTransferAccessPolicy::kNumb);  // invalidate clipboard here for
-                                           // security
+  const DragTargetResponse response =
+      local_root.GetEventHandler().UpdateDragAndDrop(
+          event, drag_data, legacy_data_transfer.Get());
+  if (response.result == WebInputEventResult::kNotHandled) {
     return false;
   }
 
-  if (!data_transfer->DropEffectIsInitialized()) {
+  const DragOperationsMask src_op_mask =
+      drag_data.DraggingSourceOperationMask();
+  const std::optional<DragOperation> drop_operation =
+      legacy_data_transfer
+          ? (legacy_data_transfer->DropEffectIsInitialized()
+                 ? std::make_optional(
+                       legacy_data_transfer->DestinationOperation())
+                 : std::nullopt)
+          : response.drop_operation;
+  if (!drop_operation.has_value()) {
     operation = DefaultOperationForDrag(src_op_mask);
   } else {
-    operation = data_transfer->DestinationOperation();
+    operation = *drop_operation;
     if (!(src_op_mask & static_cast<int>(operation))) {
       // The element picked an operation which is not supported by the source.
       operation = DragOperation::kNone;
     }
   }
 
-  data_transfer->SetAccessPolicy(
-      DataTransferAccessPolicy::kNumb);  // invalidate clipboard here for
-                                         // security
   return true;
 }
 
@@ -1554,6 +1565,11 @@ DragState& DragController::GetDragState() {
 }
 
 void DragController::ContextDestroyed() {
+  if (drag_state_ && drag_state_->drag_data_transfer_) {
+    drag_state_->drag_data_transfer_->ClearDragImage();
+    drag_state_->drag_data_transfer_->SetAccessPolicy(
+        DataTransferAccessPolicy::kNumb);
+  }
   drag_state_ = nullptr;
 }
 

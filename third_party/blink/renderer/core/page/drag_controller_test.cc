@@ -4,18 +4,23 @@
 
 #include "third_party/blink/renderer/core/page/drag_controller.h"
 
+#include "base/test/scoped_feature_list.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/page/drag_operation.h"
 #include "third_party/blink/renderer/core/clipboard/data_object.h"
 #include "third_party/blink/renderer/core/clipboard/data_transfer.h"
 #include "third_party/blink/renderer/core/clipboard/data_transfer_access_policy.h"
+#include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
+#include "third_party/blink/renderer/core/events/drag_event.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
+#include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/html/html_image_element.h"
+#include "third_party/blink/renderer/core/input/mouse_event_manager.h"
 #include "third_party/blink/renderer/core/loader/resource/image_resource_content.h"
 #include "third_party/blink/renderer/core/page/autoscroll_controller.h"
 #include "third_party/blink/renderer/core/page/drag_data.h"
@@ -1155,6 +1160,644 @@ TEST_F(DragControllerSimTest, ImageDragAltAttributeReallocatedDuringBlur) {
   String title;
   data_object->UrlAndTitle(url, &title);
   EXPECT_EQ("initial-alt", title);
+}
+
+TEST_F(DragControllerSimTest, CrossOriginDragDoesNotShareDataTransfer) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(800, 600));
+  SimRequest main_resource("https://example.com/main.html", "text/html");
+  SimRequest child_resource("https://cross-origin.example/child.html",
+                            "text/html");
+  LoadURL("https://example.com/main.html");
+
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      * { margin: 0; }
+      #main-target { position: absolute; left: 0; top: 0; width: 200px; height: 200px; }
+      #child-frame { position: absolute; left: 200px; top: 0; width: 200px; height: 200px; border: 0; }
+    </style>
+    <div id="main-target"></div>
+    <iframe id="child-frame" src="https://cross-origin.example/child.html"></iframe>
+    <script>
+      Object.defineProperty(DataTransfer.prototype, '__realmTag', {
+        value: 'main',
+        configurable: true,
+      });
+      const seen = [];
+      const events = [];
+      const errors = [];
+      let deferredEnterEvent = null;
+      for (const type of ['dragenter', 'dragover', 'dragleave', 'drop']) {
+        document.addEventListener(type, e => {
+          if (type !== 'dragleave') {
+            e.preventDefault();
+          }
+          if (type === 'dragenter' && !deferredEnterEvent) {
+            // Defer first wrapper creation until dragleave runs after the
+            // cross-origin child frame has wrapped its dragenter DataTransfer.
+            deferredEnterEvent = e;
+            events.push(type);
+            return;
+          }
+          if (type === 'dragleave' && deferredEnterEvent) {
+            const deferredDt = deferredEnterEvent.dataTransfer;
+            deferredEnterEvent = null;
+            if (Object.getPrototypeOf(deferredDt) !== DataTransfer.prototype ||
+                deferredDt.__realmTag !== 'main' ||
+                deferredDt.types.length !== 0) {
+              errors.push('deferred-enter');
+            }
+          }
+          const dt = e.dataTransfer;
+          if (type === 'dragenter' || type === 'dragover') {
+            dt.dropEffect = 'copy';
+          } else if (type === 'dragleave' && dt.dropEffect !== 'none') {
+            errors.push('dragleave-drop-effect:' + dt.dropEffect);
+          }
+          if (Object.getPrototypeOf(dt) !== DataTransfer.prototype ||
+              Object.getPrototypeOf(Object.getPrototypeOf(dt)) !==
+                  Object.prototype ||
+              dt.__realmTag !== 'main' ||
+              Object.getPrototypeOf(dt.files) !== FileList.prototype ||
+              Object.getPrototypeOf(dt.items) !==
+                  DataTransferItemList.prototype ||
+              Object.getPrototypeOf(dt.types) !== Array.prototype ||
+              !dt.types.includes('text/plain') ||
+              seen.includes(dt) ||
+              seen.some(prev => prev.types.length !== 0)) {
+            errors.push(type + ':' + String(dt && dt.__realmTag));
+          }
+          seen.push(dt);
+          events.push(type);
+          document.body.dataset.events = events.join(',');
+          document.body.dataset.status = errors.length ? errors.join(';') : 'ok';
+        }, true);
+      }
+    </script>
+  )HTML");
+
+  child_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      * { margin: 0; }
+      #child-target { position: absolute; inset: 0; }
+    </style>
+    <div id="child-target"></div>
+    <script>
+      Object.defineProperty(DataTransfer.prototype, '__realmTag', {
+        value: 'child',
+        configurable: true,
+      });
+      const seen = [];
+      const events = [];
+      const errors = [];
+      for (const type of ['dragenter', 'dragover', 'dragleave', 'drop']) {
+        document.addEventListener(type, e => {
+          if (type !== 'dragleave') {
+            e.preventDefault();
+          }
+          const dt = e.dataTransfer;
+          if (type === 'dragenter' || type === 'dragover') {
+            dt.dropEffect = 'link';
+          } else if (type === 'dragleave' && dt.dropEffect !== 'none') {
+            errors.push('dragleave-drop-effect:' + dt.dropEffect);
+          } else if (type === 'drop' &&
+                     (dt.getData('text/plain') !== 'payload' ||
+                      dt.dropEffect !== 'link')) {
+            errors.push('drop:' + dt.dropEffect);
+          }
+          if (Object.getPrototypeOf(dt) !== DataTransfer.prototype ||
+              Object.getPrototypeOf(Object.getPrototypeOf(dt)) !==
+                  Object.prototype ||
+              dt.__realmTag !== 'child' ||
+              Object.getPrototypeOf(dt.files) !== FileList.prototype ||
+              Object.getPrototypeOf(dt.items) !==
+                  DataTransferItemList.prototype ||
+              Object.getPrototypeOf(dt.types) !== Array.prototype ||
+              !dt.types.includes('text/plain') ||
+              seen.includes(dt) ||
+              seen.some(prev => prev.types.length !== 0)) {
+            errors.push(type + ':' + String(dt && dt.__realmTag));
+          }
+          seen.push(dt);
+          events.push(type);
+          document.body.dataset.events = events.join(',');
+          document.body.dataset.status = errors.length ? errors.join(';') : 'ok';
+        }, true);
+      }
+    </script>
+  )HTML");
+
+  Compositor().BeginFrame();
+
+  auto* iframe = To<HTMLIFrameElement>(GetElementById("child-frame"));
+  ASSERT_TRUE(iframe);
+  Document* child_document = iframe->contentDocument();
+  ASSERT_TRUE(child_document);
+  ASSERT_FALSE(
+      GetDocument().GetExecutionContext()->GetSecurityOrigin()->CanAccess(
+          child_document->GetExecutionContext()->GetSecurityOrigin()));
+
+  WebDragData drag_data;
+  WebDragData::StringItem item;
+  item.type = "text/plain";
+  item.data = "payload";
+  drag_data.AddItem(item);
+
+  WebFrameWidget* widget = WebView().MainFrameImpl()->FrameWidget();
+  const gfx::PointF main_pt(50, 50);
+  const gfx::PointF child_pt(250, 50);
+
+  ui::mojom::DragOperation negotiated_op = ui::mojom::DragOperation::kNone;
+  bool document_handling = false;
+  auto record_op = base::BindRepeating(
+      [](ui::mojom::DragOperation* out_op, bool* out_handling,
+         ui::mojom::DragOperation op, bool handling) {
+        *out_op = op;
+        *out_handling = handling;
+      },
+      &negotiated_op, &document_handling);
+
+  widget->DragTargetDragEnter(drag_data, main_pt, main_pt, kDragOperationEvery,
+                              0, record_op);
+  EXPECT_EQ(ui::mojom::DragOperation::kCopy, negotiated_op);
+  EXPECT_TRUE(document_handling);
+
+  // Crossing into the cross-origin child frame fires child dragenter before
+  // main-frame dragleave; neither wrappers nor negotiated dropEffect may leak
+  // or be clobbered across the two dispatches.
+  widget->DragTargetDragOver(child_pt, child_pt, kDragOperationEvery, 0,
+                             record_op);
+  EXPECT_EQ(ui::mojom::DragOperation::kLink, negotiated_op);
+  EXPECT_TRUE(document_handling);
+
+  // Crossing back out of the child frame into the main frame must preserve the
+  // main frame's dragenter handling and negotiated dropEffect ('copy').
+  widget->DragTargetDragOver(main_pt, main_pt, kDragOperationEvery, 0,
+                             record_op);
+  EXPECT_EQ(ui::mojom::DragOperation::kCopy, negotiated_op);
+  EXPECT_TRUE(document_handling);
+
+  widget->DragTargetDragOver(child_pt, child_pt, kDragOperationEvery, 0,
+                             record_op);
+  EXPECT_EQ(ui::mojom::DragOperation::kLink, negotiated_op);
+  EXPECT_TRUE(document_handling);
+
+  widget->DragTargetDrop(drag_data, child_pt, child_pt, 0, base::DoNothing());
+
+  EXPECT_EQ("ok",
+            GetDocument().body()->getAttribute(AtomicString("data-status")));
+  EXPECT_EQ("ok",
+            child_document->body()->getAttribute(AtomicString("data-status")));
+  EXPECT_EQ("dragenter,dragleave,dragenter,dragleave",
+            GetDocument().body()->getAttribute(AtomicString("data-events")));
+  EXPECT_EQ("dragenter,dragleave,dragenter,drop",
+            child_document->body()->getAttribute(AtomicString("data-events")));
+}
+
+TEST_F(DragControllerSimTest,
+       DragEnterAndLeaveUseSeparateDataTransfersAndRespectAdoption) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(400, 400));
+  SimRequest main_resource("https://example.com/main.html", "text/html");
+  LoadURL("https://example.com/main.html");
+
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      body { margin: 0; }
+      #a { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
+      #b { position: absolute; left: 100px; top: 0; width: 100px; height: 100px; }
+      #c { position: absolute; left: 200px; top: 0; width: 100px; height: 100px; }
+      #child { position: absolute; left: 0; top: 200px; width: 100px; height: 100px; border: 0; }
+    </style>
+    <div id="a"></div>
+    <div id="b"></div>
+    <div id="c"></div>
+    <iframe id="child" srcdoc="<!DOCTYPE html><body></body>"></iframe>
+    <script>
+      const a = document.getElementById('a');
+      const b = document.getElementById('b');
+      const c = document.getElementById('c');
+      const child = document.getElementById('child');
+      let enterBDt = null;
+      let enterCDt = null;
+      b.addEventListener('dragenter', e => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'link';
+        enterBDt = e.dataTransfer;
+      });
+      a.addEventListener('dragleave', e => {
+        const errors = [];
+        if (e.dataTransfer === enterBDt) errors.push('reused-enter-b-dt');
+        if (e.dataTransfer.dropEffect !== 'none') {
+          errors.push('dragleave-drop-effect:' + e.dataTransfer.dropEffect);
+        }
+        if (enterBDt.types.length !== 0) {
+          errors.push('enter-b-dt-not-disconnected');
+        }
+        document.body.dataset.sameDocSeparate =
+            errors.length ? errors.join(';') : 'ok';
+      });
+      c.addEventListener('dragenter', e => {
+        e.preventDefault();
+        enterCDt = e.dataTransfer;
+        child.contentDocument.body.appendChild(b);
+      });
+      b.addEventListener('dragleave', e => {
+        const dt = e.dataTransfer;
+        const errors = [];
+        if (dt === enterCDt) errors.push('reused-enter-c-dt');
+        if (Object.getPrototypeOf(dt) !==
+            child.contentWindow.DataTransfer.prototype) {
+          errors.push('wrong-adopted-realm-prototype');
+        }
+        document.body.dataset.adoptedIsolated =
+            errors.length ? errors.join(';') : 'ok';
+      });
+    </script>
+  )HTML");
+
+  Compositor().BeginFrame();
+
+  WebDragData drag_data;
+  WebDragData::StringItem item;
+  item.type = "text/plain";
+  item.data = "payload";
+  drag_data.AddItem(item);
+
+  ui::mojom::DragOperation negotiated_op = ui::mojom::DragOperation::kNone;
+  auto record_op = base::BindRepeating(
+      [](ui::mojom::DragOperation* out_op, ui::mojom::DragOperation op, bool) {
+        *out_op = op;
+      },
+      &negotiated_op);
+
+  WebFrameWidget* widget = WebView().MainFrameImpl()->FrameWidget();
+  widget->DragTargetDragEnter(drag_data, gfx::PointF(50, 50),
+                              gfx::PointF(50, 50), kDragOperationEvery, 0,
+                              record_op);
+  widget->DragTargetDragOver(gfx::PointF(150, 50), gfx::PointF(150, 50),
+                             kDragOperationEvery, 0, record_op);
+  EXPECT_EQ(ui::mojom::DragOperation::kLink, negotiated_op);
+  widget->DragTargetDragOver(gfx::PointF(250, 50), gfx::PointF(250, 50),
+                             kDragOperationEvery, 0, base::DoNothing());
+
+  EXPECT_EQ("ok", GetDocument().body()->getAttribute(
+                      AtomicString("data-same-doc-separate")));
+  EXPECT_EQ("ok", GetDocument().body()->getAttribute(
+                      AtomicString("data-adopted-isolated")));
+}
+
+TEST_F(DragControllerSimTest,
+       DragSourceEventsUseSeparateDataTransfersAcrossAdoption) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(400, 400));
+  SimRequest main_resource("https://example.com/main.html", "text/html");
+  LoadURL("https://example.com/main.html");
+
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      body { margin: 0; }
+      #src { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
+      #target { position: absolute; left: 100px; top: 0; width: 100px; height: 100px; }
+      #child { position: absolute; left: 0; top: 200px; width: 100px; height: 100px; border: 0; }
+    </style>
+    <div id="src" draggable="true">drag me</div>
+    <div id="target"></div>
+    <iframe id="child" srcdoc="<!DOCTYPE html><body></body>"></iframe>
+    <script>
+      const src = document.getElementById('src');
+      const target = document.getElementById('target');
+      const child = document.getElementById('child');
+      let startDt = null;
+      let dragDt = null;
+      src.addEventListener('dragstart', e => {
+        startDt = e.dataTransfer;
+        startDt.effectAllowed = 'copyMove';
+        startDt.dropEffect = 'move';
+        startDt.setData('text/plain', 'src-payload');
+      });
+      src.addEventListener('drag', e => {
+        dragDt = e.dataTransfer;
+        const errors = [];
+        if (dragDt === startDt) errors.push('reused-dragstart-dt');
+        if (dragDt.dropEffect !== 'none') {
+          errors.push('drag-drop-effect:' + dragDt.dropEffect);
+        }
+        if (startDt.types.length !== 0) {
+          errors.push('start-dt-not-disconnected');
+        }
+        if (!dragDt.types.includes('text/plain')) {
+          errors.push('missing-text-plain-type');
+        }
+        document.body.dataset.dragIsolated =
+            errors.length ? errors.join(';') : 'ok';
+        // Adopt drag_src into child iframe before dragend.
+        child.contentDocument.body.appendChild(src);
+      });
+      src.addEventListener('dragend', e => {
+        const endDt = e.dataTransfer;
+        const errors = [];
+        if (endDt === startDt) errors.push('reused-dragstart-dt');
+        if (endDt === dragDt) errors.push('reused-drag-dt');
+        if (endDt.dropEffect !== 'copy') {
+          errors.push('dragend-drop-effect:' + endDt.dropEffect);
+        }
+        if (Object.getPrototypeOf(endDt) !==
+            child.contentWindow.DataTransfer.prototype) {
+          errors.push('wrong-adopted-realm-prototype');
+        }
+        document.body.dataset.endAdopted =
+            errors.length ? errors.join(';') : 'ok';
+      });
+      target.addEventListener('dragenter', e => e.preventDefault());
+      target.addEventListener('dragover', e => e.preventDefault());
+    </script>
+  )HTML");
+
+  Compositor().BeginFrame();
+
+  WebFrameWidget* widget = WebView().MainFrameImpl()->FrameWidget();
+
+  WebMouseEvent mouse_down(WebInputEvent::Type::kMouseDown,
+                           WebInputEvent::kNoModifiers,
+                           WebInputEvent::GetStaticTimeStampForTests());
+  mouse_down.button = WebMouseEvent::Button::kLeft;
+  mouse_down.click_count = 1;
+  mouse_down.SetPositionInWidget(20, 20);
+  mouse_down.SetPositionInScreen(20, 20);
+  widget->HandleInputEvent(
+      WebCoalescedInputEvent(mouse_down, ui::LatencyInfo()));
+
+  WebMouseEvent mouse_move(WebInputEvent::Type::kMouseMove,
+                           WebInputEvent::Modifiers::kLeftButtonDown,
+                           WebInputEvent::GetStaticTimeStampForTests());
+  mouse_move.button = WebMouseEvent::Button::kLeft;
+  mouse_move.SetPositionInWidget(80, 20);
+  mouse_move.SetPositionInScreen(80, 20);
+  widget->HandleInputEvent(
+      WebCoalescedInputEvent(mouse_move, ui::LatencyInfo()));
+
+  WebDragData drag_data;
+  WebDragData::StringItem item;
+  item.type = "text/plain";
+  item.data = "src-payload";
+  drag_data.AddItem(item);
+
+  widget->DragTargetDragEnter(drag_data, gfx::PointF(150, 50),
+                              gfx::PointF(150, 50), kDragOperationEvery, 0,
+                              base::DoNothing());
+  widget->DragSourceEndedAt(gfx::PointF(150, 50), gfx::PointF(150, 50),
+                            ui::mojom::DragOperation::kCopy, base::DoNothing());
+
+  EXPECT_EQ("ok", GetDocument().body()->getAttribute(
+                      AtomicString("data-drag-isolated")));
+  EXPECT_EQ("ok", GetDocument().body()->getAttribute(
+                      AtomicString("data-end-adopted")));
+}
+
+// Kill-switch coverage: when kPerEventDragDataTransfer is disabled, the legacy
+// shared-DataTransfer behavior is restored for both drag target and drag source
+// events.
+TEST_F(DragControllerSimTest,
+       LegacyDataTransferBehaviorWhenKillSwitchDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kPerEventDragDataTransfer);
+
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(400, 400));
+  SimRequest main_resource("https://example.com/main.html", "text/html");
+  LoadURL("https://example.com/main.html");
+
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      body { margin: 0; }
+      #src { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
+      #a { position: absolute; left: 100px; top: 0; width: 100px; height: 100px; }
+      #b { position: absolute; left: 200px; top: 0; width: 100px; height: 100px; }
+    </style>
+    <div id="src" draggable="true">drag me</div>
+    <div id="a"></div>
+    <div id="b"></div>
+    <script>
+      const src = document.getElementById('src');
+      const a = document.getElementById('a');
+      const b = document.getElementById('b');
+      let enterBDt = null;
+      let startDt = null;
+      let leaveBCount = 0;
+
+      a.addEventListener('dragenter', e => e.preventDefault());
+      b.addEventListener('dragenter', e => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'link';
+        enterBDt = e.dataTransfer;
+      });
+      b.addEventListener('dragover', e => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'link';
+      });
+      a.addEventListener('dragleave', e => {
+        const errors = [];
+        if (e.dataTransfer !== enterBDt) errors.push('expected-shared-dt');
+        if (e.dataTransfer.dropEffect !== 'none') {
+          errors.push('dragleave-drop-effect:' + e.dataTransfer.dropEffect);
+        }
+        document.body.dataset.targetShared =
+            errors.length ? errors.join(';') : 'ok';
+      });
+      b.addEventListener('dragleave', e => {
+        leaveBCount++;
+        document.body.dataset.leaveB =
+            e.dataTransfer.dropEffect === 'none' ? String(leaveBCount) : 'bad';
+      });
+      b.addEventListener('drop', e => {
+        e.preventDefault();
+        const ok = e.dataTransfer.getData('text/plain') === 'payload' &&
+                   e.dataTransfer.dropEffect === 'link';
+        document.body.dataset.dropStatus = ok ? 'ok' : 'bad';
+      });
+
+      src.addEventListener('dragstart', e => {
+        startDt = e.dataTransfer;
+        startDt.setData('text/plain', 'src-payload');
+      });
+      src.addEventListener('drag', e => {
+        document.body.dataset.srcDragShared =
+            e.dataTransfer === startDt ? 'ok' : 'bad';
+      });
+      src.addEventListener('dragend', e => {
+        const ok = e.dataTransfer === startDt &&
+                   e.dataTransfer.dropEffect === 'copy';
+        document.body.dataset.srcEndShared = ok ? 'ok' : 'bad';
+      });
+    </script>
+  )HTML");
+
+  Compositor().BeginFrame();
+
+  WebDragData drag_data;
+  WebDragData::StringItem item;
+  item.type = "text/plain";
+  item.data = "payload";
+  drag_data.AddItem(item);
+
+  ui::mojom::DragOperation negotiated_op = ui::mojom::DragOperation::kNone;
+  auto record_op = base::BindRepeating(
+      [](ui::mojom::DragOperation* out_op, ui::mojom::DragOperation op, bool) {
+        *out_op = op;
+      },
+      &negotiated_op);
+
+  WebFrameWidget* widget = WebView().MainFrameImpl()->FrameWidget();
+  const gfx::PointF a_pt(150, 50);
+  const gfx::PointF b_pt(250, 50);
+
+  widget->DragTargetDragEnter(drag_data, a_pt, a_pt, kDragOperationEvery, 0,
+                              record_op);
+  // Moving from #a to #b fires dragenter on #b and dragleave on #a with the
+  // same legacy DataTransfer; dragleave resets dropEffect so TryDHTMLDrag falls
+  // back to DefaultOperationForDrag (kCopy).
+  widget->DragTargetDragOver(b_pt, b_pt, kDragOperationEvery, 0, record_op);
+  EXPECT_EQ(ui::mojom::DragOperation::kCopy, negotiated_op);
+  // Subsequent dragover on #b negotiates 'link' without a dragleave reset.
+  widget->DragTargetDragOver(b_pt, b_pt, kDragOperationEvery, 0, record_op);
+  EXPECT_EQ(ui::mojom::DragOperation::kLink, negotiated_op);
+  // DragExited exercises the legacy CancelDragAndDrop path.
+  widget->DragTargetDragLeave(gfx::PointF(), gfx::PointF());
+
+  // Re-enter #b and drop to exercise the legacy PerformDrop path.
+  widget->DragTargetDragEnter(drag_data, b_pt, b_pt, kDragOperationEvery, 0,
+                              record_op);
+  EXPECT_EQ(ui::mojom::DragOperation::kLink, negotiated_op);
+  widget->DragTargetDrop(drag_data, b_pt, b_pt, 0, base::DoNothing());
+
+  // Exercise legacy dragstart -> drag -> dragend sharing.
+  WebMouseEvent mouse_down(WebInputEvent::Type::kMouseDown,
+                           WebInputEvent::kNoModifiers,
+                           WebInputEvent::GetStaticTimeStampForTests());
+  mouse_down.button = WebMouseEvent::Button::kLeft;
+  mouse_down.click_count = 1;
+  mouse_down.SetPositionInWidget(20, 20);
+  mouse_down.SetPositionInScreen(20, 20);
+  widget->HandleInputEvent(
+      WebCoalescedInputEvent(mouse_down, ui::LatencyInfo()));
+
+  WebMouseEvent mouse_move(WebInputEvent::Type::kMouseMove,
+                           WebInputEvent::Modifiers::kLeftButtonDown,
+                           WebInputEvent::GetStaticTimeStampForTests());
+  mouse_move.button = WebMouseEvent::Button::kLeft;
+  mouse_move.SetPositionInWidget(80, 20);
+  mouse_move.SetPositionInScreen(80, 20);
+  widget->HandleInputEvent(
+      WebCoalescedInputEvent(mouse_move, ui::LatencyInfo()));
+
+  widget->DragTargetDragEnter(drag_data, a_pt, a_pt, kDragOperationEvery, 0,
+                              base::DoNothing());
+  widget->DragSourceEndedAt(a_pt, a_pt, ui::mojom::DragOperation::kCopy,
+                            base::DoNothing());
+
+  EXPECT_EQ("ok", GetDocument().body()->getAttribute(
+                      AtomicString("data-target-shared")));
+  EXPECT_EQ("1",
+            GetDocument().body()->getAttribute(AtomicString("data-leave-b")));
+  EXPECT_EQ("ok", GetDocument().body()->getAttribute(
+                      AtomicString("data-drop-status")));
+  EXPECT_EQ("ok", GetDocument().body()->getAttribute(
+                      AtomicString("data-src-drag-shared")));
+  EXPECT_EQ("ok", GetDocument().body()->getAttribute(
+                      AtomicString("data-src-end-shared")));
+}
+
+// Regression test: if DragController::ContextDestroyed() runs during dragstart
+// without detaching the frame (e.g. a synchronous LocalFrame::SetDOMWindow()),
+// the stashed dragstart DataTransfer must be neutered to kNumb rather than
+// staying kWritable.
+TEST_F(DragControllerSimTest,
+       DragStartContextDestroyedNeutersStashedDataTransfer) {
+  class ContextDestroyingDragStartListener final : public NativeEventListener {
+   public:
+    explicit ContextDestroyingDragStartListener(DragController& controller)
+        : controller_(&controller) {}
+
+    void Invoke(ExecutionContext*, Event* event) override {
+      auto* drag_event = To<DragEvent>(event);
+      stashed_data_transfer_ = drag_event->dataTransfer();
+      ASSERT_TRUE(stashed_data_transfer_);
+      EXPECT_TRUE(stashed_data_transfer_->CanWriteData());
+      stashed_data_transfer_->setData("text/plain", "initial");
+      // Simulate LocalFrame::SetDOMWindow() -> Reset() -> ContextDestroyed()
+      // while the frame remains attached to its Page.
+      controller_->ContextDestroyed();
+      EXPECT_FALSE(stashed_data_transfer_->CanWriteData());
+      EXPECT_FALSE(stashed_data_transfer_->CanReadTypes());
+    }
+
+    DataTransfer* stashed_data_transfer() const {
+      return stashed_data_transfer_.Get();
+    }
+
+    void Trace(Visitor* visitor) const override {
+      visitor->Trace(controller_);
+      visitor->Trace(stashed_data_transfer_);
+      NativeEventListener::Trace(visitor);
+    }
+
+   private:
+    Member<DragController> controller_;
+    Member<DataTransfer> stashed_data_transfer_;
+  };
+
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(400, 400));
+  SimRequest main_resource("https://example.com/main.html", "text/html");
+  LoadURL("https://example.com/main.html");
+
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      body { margin: 0; }
+      #src { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
+    </style>
+    <div id="src" draggable="true">drag me</div>
+  )HTML");
+
+  Compositor().BeginFrame();
+
+  DragController& drag_controller = WebView().GetPage()->GetDragController();
+  auto* listener =
+      MakeGarbageCollected<ContextDestroyingDragStartListener>(drag_controller);
+  GetElementById("src")->addEventListener(event_type_names::kDragstart,
+                                          listener);
+
+  WebFrameWidget* widget = WebView().MainFrameImpl()->FrameWidget();
+
+  WebMouseEvent mouse_down(WebInputEvent::Type::kMouseDown,
+                           WebInputEvent::kNoModifiers,
+                           WebInputEvent::GetStaticTimeStampForTests());
+  mouse_down.button = WebMouseEvent::Button::kLeft;
+  mouse_down.click_count = 1;
+  mouse_down.SetPositionInWidget(20, 20);
+  mouse_down.SetPositionInScreen(20, 20);
+  widget->HandleInputEvent(
+      WebCoalescedInputEvent(mouse_down, ui::LatencyInfo()));
+
+  WebMouseEvent mouse_move(WebInputEvent::Type::kMouseMove,
+                           WebInputEvent::Modifiers::kLeftButtonDown,
+                           WebInputEvent::GetStaticTimeStampForTests());
+  mouse_move.button = WebMouseEvent::Button::kLeft;
+  mouse_move.SetPositionInWidget(80, 20);
+  mouse_move.SetPositionInScreen(80, 20);
+  widget->HandleInputEvent(
+      WebCoalescedInputEvent(mouse_move, ui::LatencyInfo()));
+
+  EXPECT_TRUE(GetDocument().GetFrame()->GetPage());
+  DataTransfer* stashed_dt = listener->stashed_data_transfer();
+  ASSERT_TRUE(stashed_dt);
+  EXPECT_FALSE(stashed_dt->CanWriteData());
+  EXPECT_FALSE(stashed_dt->CanReadTypes());
+  stashed_dt->setData("text/html", "<b>mutated</b>");
+  EXPECT_TRUE(stashed_dt->types().empty());
+  EXPECT_EQ(nullptr, drag_controller.GetDragState().drag_data_transfer_.Get());
 }
 
 }  // namespace blink

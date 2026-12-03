@@ -43,6 +43,7 @@
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom-blink.h"
 #include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/renderer/core/clipboard/data_transfer.h"
+#include "third_party/blink/renderer/core/clipboard/data_transfer_access_policy.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
@@ -1372,13 +1373,14 @@ LocalFrame* EventHandler::LocalFrameFromTargetNodeForTesting(Node* target) {
   return LocalFrameFromTargetNode(target);
 }
 
-WebInputEventResult EventHandler::UpdateDragAndDrop(
+DragTargetResponse EventHandler::UpdateDragAndDrop(
     const WebMouseEvent& event,
-    DataTransfer* data_transfer) {
-  WebInputEventResult event_result = WebInputEventResult::kNotHandled;
+    const DragData& drag_data,
+    DataTransfer* legacy_data_transfer) {
+  DragTargetResponse response;
 
   if (!frame_->View())
-    return event_result;
+    return response;
 
   HitTestRequest request(HitTestRequest::kReadOnly);
   MouseEventWithHitTestResults mev =
@@ -1420,8 +1422,8 @@ WebInputEventResult EventHandler::UpdateDragAndDrop(
     // Moreover, this ordering conforms to section 7.9.4 of the HTML 5 spec.
     // <http://dev.w3.org/html5/spec/Overview.html#drag-and-drop-processing-model>.
     if (auto* target_frame = LocalFrameFromTargetNode(new_target)) {
-      event_result = target_frame->GetEventHandler().UpdateDragAndDrop(
-          event, data_transfer);
+      response = target_frame->GetEventHandler().UpdateDragAndDrop(
+          event, drag_data, legacy_data_transfer);
     } else if (new_target) {
       // As per section 7.9.4 of the HTML 5 spec., we must always fire a drag
       // event before firing a dragenter, dragleave, or dragover event.
@@ -1431,18 +1433,24 @@ WebInputEventResult EventHandler::UpdateDragAndDrop(
         mouse_event_manager_->DispatchDragSrcEvent(event_type_names::kDrag,
                                                    event);
       }
-      event_result = mouse_event_manager_->DispatchDragEvent(
+      response = mouse_event_manager_->DispatchDragEvent(
           event_type_names::kDragenter, new_target, drag_target_, event,
-          data_transfer);
+          drag_data, DataTransferAccessPolicy::kTypesReadable, std::nullopt,
+          legacy_data_transfer);
     }
 
     if (auto* target_frame = LocalFrameFromTargetNode(drag_target_.Get())) {
-      event_result = target_frame->GetEventHandler().UpdateDragAndDrop(
-          event, data_transfer);
+      const DragTargetResponse leave_response =
+          target_frame->GetEventHandler().UpdateDragAndDrop(
+              event, drag_data, legacy_data_transfer);
+      if (!new_target || legacy_data_transfer) {
+        response = leave_response;
+      }
     } else if (drag_target_) {
-      mouse_event_manager_->DispatchDragEvent(event_type_names::kDragleave,
-                                              drag_target_.Get(), new_target,
-                                              event, data_transfer);
+      mouse_event_manager_->DispatchDragEvent(
+          event_type_names::kDragleave, drag_target_.Get(), new_target, event,
+          drag_data, DataTransferAccessPolicy::kTypesReadable, std::nullopt,
+          legacy_data_transfer);
     }
 
     if (new_target) {
@@ -1454,8 +1462,8 @@ WebInputEventResult EventHandler::UpdateDragAndDrop(
     }
   } else {
     if (auto* target_frame = LocalFrameFromTargetNode(new_target)) {
-      event_result = target_frame->GetEventHandler().UpdateDragAndDrop(
-          event, data_transfer);
+      response = target_frame->GetEventHandler().UpdateDragAndDrop(
+          event, drag_data, legacy_data_transfer);
     } else if (new_target) {
       // Note, when dealing with sub-frames, we may need to fire only a dragover
       // event as a drag event may have been fired earlier.
@@ -1466,44 +1474,53 @@ WebInputEventResult EventHandler::UpdateDragAndDrop(
         mouse_event_manager_->DispatchDragSrcEvent(event_type_names::kDrag,
                                                    event);
       }
-      event_result = mouse_event_manager_->DispatchDragEvent(
-          event_type_names::kDragover, new_target, nullptr, event,
-          data_transfer);
+      response = mouse_event_manager_->DispatchDragEvent(
+          event_type_names::kDragover, new_target, nullptr, event, drag_data,
+          DataTransferAccessPolicy::kTypesReadable, std::nullopt,
+          legacy_data_transfer);
       should_only_fire_drag_over_event_ = false;
     }
   }
   drag_target_ = new_target;
 
-  return event_result;
+  return response;
 }
 
 void EventHandler::CancelDragAndDrop(const WebMouseEvent& event,
-                                     DataTransfer* data_transfer) {
+                                     const DragData& drag_data,
+                                     DataTransfer* legacy_data_transfer) {
   if (auto* target_frame = LocalFrameFromTargetNode(drag_target_.Get())) {
-    target_frame->GetEventHandler().CancelDragAndDrop(event, data_transfer);
+    target_frame->GetEventHandler().CancelDragAndDrop(event, drag_data,
+                                                      legacy_data_transfer);
   } else if (drag_target_.Get()) {
     if (mouse_event_manager_->GetDragState().drag_src_) {
       mouse_event_manager_->DispatchDragSrcEvent(event_type_names::kDrag,
                                                  event);
     }
-    mouse_event_manager_->DispatchDragEvent(event_type_names::kDragleave,
-                                            drag_target_.Get(), nullptr, event,
-                                            data_transfer);
+    mouse_event_manager_->DispatchDragEvent(
+        event_type_names::kDragleave, drag_target_.Get(), nullptr, event,
+        drag_data, DataTransferAccessPolicy::kTypesReadable, std::nullopt,
+        legacy_data_transfer);
   }
   ClearDragState();
 }
 
 WebInputEventResult EventHandler::PerformDragAndDrop(
     const WebMouseEvent& event,
-    DataTransfer* data_transfer) {
+    const DragData& drag_data,
+    ui::mojom::blink::DragOperation browser_drag_operation,
+    DataTransfer* legacy_data_transfer) {
   WebInputEventResult result = WebInputEventResult::kNotHandled;
   if (auto* target_frame = LocalFrameFromTargetNode(drag_target_.Get())) {
-    result = target_frame->GetEventHandler().PerformDragAndDrop(event,
-                                                                data_transfer);
+    result = target_frame->GetEventHandler().PerformDragAndDrop(
+        event, drag_data, browser_drag_operation, legacy_data_transfer);
   } else if (drag_target_.Get()) {
-    result = mouse_event_manager_->DispatchDragEvent(
-        event_type_names::kDrop, drag_target_.Get(), nullptr, event,
-        data_transfer);
+    result = mouse_event_manager_
+                 ->DispatchDragEvent(
+                     event_type_names::kDrop, drag_target_.Get(), nullptr,
+                     event, drag_data, DataTransferAccessPolicy::kReadable,
+                     browser_drag_operation, legacy_data_transfer)
+                 .result;
   }
   ClearDragState();
   return result;

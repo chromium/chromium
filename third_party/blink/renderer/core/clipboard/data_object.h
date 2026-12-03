@@ -138,6 +138,9 @@ class CORE_EXPORT DataObject : public GarbageCollected<DataObject>,
   // Adds an observer (and retains a reference to it) that is notified
   // whenever the underlying item_list_ changes.
   void AddObserver(Observer*);
+  // Removes a previously added observer. Removing an observer that is not
+  // currently registered is a no-op.
+  void RemoveObserver(Observer*);
 
   void Trace(Visitor*) const override;
 

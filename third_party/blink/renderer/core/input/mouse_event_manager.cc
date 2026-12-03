@@ -6,6 +6,7 @@
 
 #include <cmath>
 
+#include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "build/build_config.h"
 #include "third_party/blink/public/platform/web_input_event_result.h"
@@ -42,6 +43,7 @@
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/page/autoscroll_controller.h"
 #include "third_party/blink/renderer/core/page/drag_controller.h"
+#include "third_party/blink/renderer/core/page/drag_data.h"
 #include "third_party/blink/renderer/core/page/drag_state.h"
 #include "third_party/blink/renderer/core/page/focus_controller.h"
 #include "third_party/blink/renderer/core/page/page.h"
@@ -56,6 +58,8 @@
 #include "ui/gfx/geometry/vector2d_f.h"
 
 namespace blink {
+
+BASE_FEATURE(kPerEventDragDataTransfer, base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
 
@@ -124,6 +128,37 @@ const int kDragThresholdX = 4;
 const int kDragThresholdY = 4;
 constexpr base::TimeDelta kTextDragDelay = base::Seconds(0.0);
 #endif
+
+// Ensures `source_data_transfer` is neutered on every early exit from
+// TryStartDrag() (including frame detach, ContextDestroyed(), or nested drag
+// replacement) where HandleDrag()'s ClearDragDataTransfer() would skip or miss
+// it.
+class ScopedDragStartCleanup {
+  STACK_ALLOCATED();
+
+ public:
+  ScopedDragStartCleanup(DragState* drag_state,
+                         DataTransfer* source_data_transfer)
+      : drag_state_(drag_state), source_data_transfer_(source_data_transfer) {}
+  ScopedDragStartCleanup(const ScopedDragStartCleanup&) = delete;
+  ScopedDragStartCleanup& operator=(const ScopedDragStartCleanup&) = delete;
+  ~ScopedDragStartCleanup() {
+    if (!drag_started_) {
+      source_data_transfer_->ClearDragImage();
+      source_data_transfer_->SetAccessPolicy(DataTransferAccessPolicy::kNumb);
+      if (drag_state_->drag_data_transfer_ == source_data_transfer_) {
+        drag_state_->drag_data_transfer_ = nullptr;
+        drag_state_->drag_src_ = nullptr;
+      }
+    }
+  }
+  void MarkDragStarted() { drag_started_ = true; }
+
+ private:
+  DragState* drag_state_;
+  DataTransfer* source_data_transfer_;
+  bool drag_started_ = false;
+};
 
 }  // namespace
 
@@ -1037,63 +1072,90 @@ bool MouseEventManager::TryStartDrag(
   // Clear it anyway, just to make sure it gets numbified.
   ClearDragDataTransfer();
 
-  GetDragState().drag_data_transfer_ = CreateDraggingDataTransfer();
+  DragState* drag_state = &GetDragState();
+  DataTransfer* source_data_transfer = CreateDraggingDataTransfer();
+  drag_state->drag_data_transfer_ = source_data_transfer;
+  ScopedDragStartCleanup cleanup_guard(drag_state, source_data_transfer);
 
   DragController& drag_controller = frame_->GetPage()->GetDragController();
   if (!frame_->View() ||
       !drag_controller.PopulateDragDataTransfer(
-          frame_, GetDragState(), mouse_down_pos_,
+          frame_, *drag_state, mouse_down_pos_,
           frame_->View()->ConvertFromRootFrame(
               gfx::ToFlooredPoint(event.Event().PositionInRootFrame())))) {
     return false;
   }
 
-  if (DispatchDragSrcEvent(event_type_names::kDragstart, mouse_down_) !=
-      WebInputEventResult::kNotHandled) {
+  // PopulateDragDataTransfer() may dispatch synchronous events (e.g. blur)
+  // that detach `frame_` or destroy/replace the drag state.
+  if (!frame_->GetPage() ||
+      GetDragState().drag_data_transfer_ != source_data_transfer) {
     return false;
   }
 
+  const WebInputEventResult dragstart_result =
+      DispatchDragSrcEvent(event_type_names::kDragstart, mouse_down_);
+
   // Dispatching the event could cause |frame_| to be detached.
-  if (!frame_->GetPage())
+  if (!frame_->GetPage()) {
     return false;
+  }
+
+  if (dragstart_result != WebInputEventResult::kNotHandled) {
+    return false;
+  }
 
   // If dispatching dragstart brings about another mouse down -- one way
   // this will happen is if a DevTools user breaks within a dragstart
   // handler and then clicks on the suspended page -- the drag state is
-  // reset. Hence, need to check if this particular drag operation can
-  // continue even if dispatchEvent() indicates no (direct) cancellation.
-  // Do that by checking if m_dragSrc is still set.
-  if (!GetDragState().drag_src_)
+  // reset. Similarly, ContextDestroyed() or a nested drag may clear or replace
+  // `drag_data_transfer_`. Check that this drag operation is still active.
+  if (!GetDragState().drag_src_ ||
+      GetDragState().drag_data_transfer_ != source_data_transfer) {
     return false;
+  }
 
   // Do not start dragging in password field.
   // TODO(editing-dev): The use of
   // updateStyleAndLayoutIgnorePendingStylesheets needs to be audited.  See
   // http://crbug.com/590369 for more details.
   frame_->GetDocument()->UpdateStyleAndLayout(DocumentUpdateReason::kInput);
+  if (!frame_->GetPage() || !GetDragState().drag_src_ ||
+      GetDragState().drag_data_transfer_ != source_data_transfer) {
+    return false;
+  }
   if (GetDragState().drag_type_ == kDragSourceActionSelection &&
       IsInPasswordField(
           frame_->Selection().ComputeVisibleSelectionInDomTree().Start())) {
     return false;
   }
 
-  // Set the clipboard access policy to protected
-  // (https://html.spec.whatwg.org/multipage/dnd.html#concept-dnd-p) to
-  // prevent changes in the clipboard after dragstart event has been fired:
-  // https://html.spec.whatwg.org/multipage/dnd.html#dndevents
-  // According to
-  // https://html.spec.whatwg.org/multipage/dnd.html#dom-datatransfer-setdragimage,
-  // drag image is only allowed to be changed during dragstart event.
-  GetDragState().drag_data_transfer_->SetAccessPolicy(
-      DataTransferAccessPolicy::kTypesReadable);
+  if (base::FeatureList::IsEnabled(kPerEventDragDataTransfer)) {
+    // Disconnect the dragstart DataTransfer once dragstart has finished:
+    // https://html.spec.whatwg.org/multipage/dnd.html#dndevents
+    // Subsequent drag and dragend events receive fresh DataTransfer instances.
+    source_data_transfer->SetAccessPolicy(DataTransferAccessPolicy::kNumb);
+  } else {
+    // Set the clipboard access policy to protected
+    // (https://html.spec.whatwg.org/multipage/dnd.html#concept-dnd-p) to
+    // prevent changes in the clipboard after dragstart event has been fired:
+    // https://html.spec.whatwg.org/multipage/dnd.html#dndevents
+    source_data_transfer->SetAccessPolicy(
+        DataTransferAccessPolicy::kTypesReadable);
+  }
 
   if (drag_controller.StartDrag(frame_, GetDragState(), event.Event(),
                                 mouse_down_pos_)) {
+    cleanup_guard.MarkDragStarted();
     return true;
   }
 
   // Drag was canned at the last minute - we owe m_dragSrc a DRAGEND event
-  DispatchDragSrcEvent(event_type_names::kDragend, event.Event());
+  DispatchDragSrcEvent(
+      event_type_names::kDragend, event.Event(),
+      base::FeatureList::IsEnabled(kPerEventDragDataTransfer)
+          ? std::make_optional(ui::mojom::blink::DragOperation::kNone)
+          : std::nullopt);
 
   return false;
 }
@@ -1102,16 +1164,88 @@ bool MouseEventManager::TryStartDrag(
 // eventhandler canceled.
 WebInputEventResult MouseEventManager::DispatchDragSrcEvent(
     const AtomicString& event_type,
-    const WebMouseEvent& event) {
+    const WebMouseEvent& event,
+    std::optional<ui::mojom::blink::DragOperation> operation) {
   CHECK(event_type == event_type_names::kDrag ||
         event_type == event_type_names::kDragend ||
         event_type == event_type_names::kDragstart);
 
-  return DispatchDragEvent(event_type, GetDragState().drag_src_.Get(), nullptr,
-                           event, GetDragState().drag_data_transfer_.Get());
+  Node* drag_src = GetDragState().drag_src_.Get();
+  DataTransfer* source_data_transfer = GetDragState().drag_data_transfer_.Get();
+  if (!drag_src || !source_data_transfer) {
+    return WebInputEventResult::kNotHandled;
+  }
+
+  if (event_type == event_type_names::kDragstart ||
+      !base::FeatureList::IsEnabled(kPerEventDragDataTransfer)) {
+    if (event_type == event_type_names::kDragend && operation.has_value()) {
+      source_data_transfer->SetDestinationOperation(*operation);
+    }
+    return DispatchDragEventWithDataTransfer(event_type, drag_src, nullptr,
+                                             event, source_data_transfer);
+  }
+
+  // Create a fresh DataTransfer so drag and dragend events never reuse the
+  // dragstart DataTransfer or leak a wrapper across documents if drag_src was
+  // adopted.
+  ScopedDataTransfer data_transfer(DataTransfer::Create(
+      DataTransfer::kDragAndDrop, DataTransferAccessPolicy::kTypesReadable,
+      source_data_transfer->GetDataObject()));
+  data_transfer->SetSourceEffectAllowed(source_data_transfer->effectAllowed());
+  if (event_type == event_type_names::kDragend && operation.has_value()) {
+    data_transfer->SetDestinationOperation(*operation);
+  }
+  return DispatchDragEventWithDataTransfer(event_type, drag_src, nullptr, event,
+                                           data_transfer.Get());
 }
 
-WebInputEventResult MouseEventManager::DispatchDragEvent(
+DragTargetResponse MouseEventManager::DispatchDragEvent(
+    const AtomicString& event_type,
+    Node* drag_target,
+    Node* related_target,
+    const WebMouseEvent& event,
+    const DragData& drag_data,
+    DataTransferAccessPolicy policy,
+    std::optional<ui::mojom::blink::DragOperation> initial_drop_operation,
+    DataTransfer* legacy_data_transfer) {
+  DCHECK_EQ(legacy_data_transfer != nullptr,
+            !base::FeatureList::IsEnabled(kPerEventDragDataTransfer));
+  if (!frame_->View() || !drag_target) {
+    return {};
+  }
+
+  if (legacy_data_transfer) {
+    return {DispatchDragEventWithDataTransfer(event_type, drag_target,
+                                              related_target, event,
+                                              legacy_data_transfer),
+            std::nullopt};
+  }
+
+  ScopedDataTransfer data_transfer(DataTransfer::Create(
+      DataTransfer::kDragAndDrop, policy, drag_data.PlatformData()));
+  const String& source_effect_allowed =
+      drag_data.PlatformData()->SourceEffectAllowed();
+  if (source_effect_allowed.empty()) {
+    data_transfer->SetSourceOperation(drag_data.DraggingSourceOperationMask());
+  } else {
+    data_transfer->SetSourceEffectAllowed(AtomicString(source_effect_allowed));
+  }
+  if (initial_drop_operation.has_value()) {
+    data_transfer->SetDestinationOperation(*initial_drop_operation);
+  }
+
+  const WebInputEventResult result = DispatchDragEventWithDataTransfer(
+      event_type, drag_target, related_target, event, data_transfer.Get());
+
+  std::optional<ui::mojom::blink::DragOperation> drop_operation;
+  if (data_transfer->DropEffectIsInitialized()) {
+    drop_operation = data_transfer->DestinationOperation();
+  }
+
+  return {result, drop_operation};
+}
+
+WebInputEventResult MouseEventManager::DispatchDragEventWithDataTransfer(
     const AtomicString& event_type,
     Node* drag_target,
     Node* related_target,
@@ -1166,11 +1300,10 @@ WebInputEventResult MouseEventManager::DispatchDragEvent(
 
   const auto event_result = event_handling_util::ToWebInputEventResult(
       drag_target->DispatchEvent(*me));
-  // If the drop effect was overridden to none for a dragLeave, reset it to
-  // an uninitialized state. In cases where a drag leaves a target, having
-  // dropEffect explicitly set to none would be incorrect and may
-  // cause unintended behavior when the dataTransfer object is reused.
-  if (event_type == event_type_names::kDragleave) {
+  // In the legacy shared-DataTransfer path, reset dropEffect after dragleave so
+  // the shared object does not carry an explicit 'none' into subsequent reuse.
+  if (!base::FeatureList::IsEnabled(kPerEventDragDataTransfer) &&
+      event_type == event_type_names::kDragleave) {
     data_transfer->resetDropEffect();
   }
   return event_result;
@@ -1190,7 +1323,6 @@ void MouseEventManager::DragSourceEndedAt(
     const std::optional<WebMouseEvent>& event,
     ui::mojom::blink::DragOperation operation) {
   if (GetDragState().drag_src_) {
-    GetDragState().drag_data_transfer_->SetDestinationOperation(operation);
     WebMouseEvent drag_end_event = [&]() {
       if (event) {
         return *event;
@@ -1220,7 +1352,7 @@ void MouseEventManager::DragSourceEndedAt(
       return fallback_event;
     }();
     // The return value is ignored because dragend is not cancelable.
-    DispatchDragSrcEvent(event_type_names::kDragend, drag_end_event);
+    DispatchDragSrcEvent(event_type_names::kDragend, drag_end_event, operation);
   }
   ReportDragEnd();
   ClearDragDataTransfer();

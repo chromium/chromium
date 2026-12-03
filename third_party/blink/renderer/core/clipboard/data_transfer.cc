@@ -711,6 +711,9 @@ void DataTransfer::SetAccessPolicy(DataTransferAccessPolicy policy) {
   DCHECK(policy_ != DataTransferAccessPolicy::kNumb ||
          policy == DataTransferAccessPolicy::kNumb);
   policy_ = policy;
+  if (policy_ == DataTransferAccessPolicy::kNumb && data_object_) {
+    data_object_->RemoveObserver(this);
+  }
 }
 
 bool DataTransfer::CanReadTypes() const {
@@ -811,6 +814,12 @@ void DataTransfer::Trace(Visitor* visitor) const {
   visitor->Trace(drag_image_element_);
   visitor->Trace(files_);
   ScriptWrappable::Trace(visitor);
+}
+
+ScopedDataTransfer::~ScopedDataTransfer() {
+  if (data_transfer_) {
+    data_transfer_->SetAccessPolicy(DataTransferAccessPolicy::kNumb);
+  }
 }
 
 }  // namespace blink
