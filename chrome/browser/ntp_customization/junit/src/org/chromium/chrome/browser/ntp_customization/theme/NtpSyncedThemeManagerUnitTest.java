@@ -88,7 +88,7 @@ public class NtpSyncedThemeManagerUnitTest {
     public void setUp() {
         // The manager uses ContextUtils.getApplicationContext(), which Robolectric wraps.
         mContext = ContextUtils.getApplicationContext();
-        NtpCustomizationUtils.setImageFetcherForTesting(mImageFetcher);
+        NtpCustomizationUtils.setNetworkImageFetcherForTesting(mImageFetcher);
         NtpSyncedThemeBridgeJni.setInstanceForTesting(mNatives);
         CrossDeviceThemeTracker.setInstanceForTesting(mCrossDeviceThemeTrackerNatives);
         mBridge = NtpSyncedThemeBridge.create(mProfile);

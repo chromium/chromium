@@ -103,11 +103,14 @@ import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgrou
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.PlatformType;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileKey;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.native_page.NativePage;
 import org.chromium.chrome.browser.util.HashUtil;
 import org.chromium.components.image_fetcher.ImageFetcher;
 import org.chromium.components.image_fetcher.ImageFetcher.Params;
+import org.chromium.components.image_fetcher.ImageFetcherConfig;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeStateProvider;
 import org.chromium.ui.test.util.MockitoHelper;
@@ -119,6 +122,7 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.nio.file.Files;
 
 /** Unit tests for {@link NtpCustomizationUtils} */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -154,6 +158,8 @@ public class NtpCustomizationUtilsUnitTest {
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private NtpCustomizationUtils.Natives mMockJni;
     @Mock private NtpCustomizationPolicyManager mPolicyManager;
+    @Mock private Profile mProfile;
+    @Mock private ProfileKey mProfileKey;
 
     private Context mContext;
     private Resources mResources;
@@ -469,7 +475,7 @@ public class NtpCustomizationUtilsUnitTest {
         // Saves the bitmap to a file on the disk.
         Bitmap bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
         File file = NtpCustomizationUtils.createBackgroundImageFile();
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, file);
+        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, file, /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi(); // Wait for async file operations.
 
         assertTrue(file.exists());
@@ -483,7 +489,7 @@ public class NtpCustomizationUtilsUnitTest {
         // Saves the bitmap to a file on the disk.
         Bitmap bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
         File file = NtpCustomizationUtils.createBackgroundImageFile();
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, file);
+        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, file, /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi(); // Wait for async file operations.
 
         // Reads the bitmap from the file.
@@ -513,7 +519,7 @@ public class NtpCustomizationUtilsUnitTest {
         } else {
             targetFile = new File(filePath);
         }
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, targetFile);
+        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, targetFile, /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi(); // Wait for async file operations.
 
         Callback<Bitmap> callback = MockitoHelper.mockCallback();
@@ -668,10 +674,12 @@ public class NtpCustomizationUtilsUnitTest {
         File uploadImageFile = NtpCustomizationUtils.createUploadImageFileInDirForTesting("test");
         File themeCollectionImageFile =
                 NtpCustomizationUtils.createThemeCollectionImageFileInDirForTesting("test_theme");
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, imageFile);
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, dailyRefreshImageFile);
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, uploadImageFile);
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, themeCollectionImageFile);
+        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, imageFile, /* useJpeg= */ false);
+        NtpCustomizationUtils.saveBitmapImageToFile(
+                bitmap, dailyRefreshImageFile, /* useJpeg= */ false);
+        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, uploadImageFile, /* useJpeg= */ false);
+        NtpCustomizationUtils.saveBitmapImageToFile(
+                bitmap, themeCollectionImageFile, /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi();
         assertTrue(imageFile.exists());
         assertTrue(dailyRefreshImageFile.exists());
@@ -1703,7 +1711,7 @@ public class NtpCustomizationUtilsUnitTest {
         // Saves the bitmap to a file on the disk.
         Bitmap bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
         File dailyRefreshFile = NtpCustomizationUtils.createDailyRefreshBackgroundImageFile();
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, dailyRefreshFile);
+        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, dailyRefreshFile, /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi(); // Wait for async file operations.
 
         // Reads the bitmap from the file.
@@ -1783,7 +1791,7 @@ public class NtpCustomizationUtilsUnitTest {
     }
 
     @Test
-    public void testSaveDailyRefreshBackgroundInfo() {
+    public void testSaveDailyRefreshBackgroundInfo() throws IOException {
         CustomBackgroundInfo customBackgroundInfo = startSavingDailyRefreshBackgroundInfo();
 
         // Nothing is saved until the image file has been written.
@@ -1791,6 +1799,7 @@ public class NtpCustomizationUtilsUnitTest {
 
         RobolectricUtil.runAllBackgroundAndUi(); // Wait for async file operations.
         assertDailyRefreshDataSaved(customBackgroundInfo);
+        assertIsJpegFile(NtpCustomizationUtils.createDailyRefreshBackgroundImageFile());
     }
 
     @Test
@@ -2604,6 +2613,83 @@ public class NtpCustomizationUtilsUnitTest {
                         mContext, /* checkDailyRefresh= */ false));
     }
 
+    @Test
+    public void testSaveBackgroundImageFile_themeCollection_savesAsJpeg() throws IOException {
+        Bitmap bitmap =
+                Bitmap.createBitmap(/* width= */ 100, /* height= */ 100, Bitmap.Config.ARGB_8888);
+        bitmap.eraseColor(Color.WHITE);
+        NtpBackgroundDataThemeCollection themeCollectionData =
+                new NtpBackgroundDataThemeCollection(
+                        PlatformType.ANDROID,
+                        createDailyRefreshInfo(JUnitTestGURLs.URL_1),
+                        /* backgroundImageInfo= */ null,
+                        bitmap,
+                        /* primaryColor= */ null,
+                        /* fileIdHash= */ null);
+        File file = NtpCustomizationUtils.createBackgroundImageFile();
+
+        NtpCustomizationUtils.saveBackgroundImageFile(themeCollectionData, bitmap);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertIsJpegFile(file);
+        Bitmap decoded = NtpCustomizationUtils.readNtpBackgroundImageImpl(file);
+        assertNotNull(decoded);
+        assertEquals(bitmap.getWidth(), decoded.getWidth());
+        assertEquals(bitmap.getHeight(), decoded.getHeight());
+    }
+
+    @Test
+    public void testSaveBackgroundImageFile_uploadedImage_savesAsPng() throws IOException {
+        Bitmap bitmap =
+                Bitmap.createBitmap(/* width= */ 10, /* height= */ 10, Bitmap.Config.ARGB_8888);
+        bitmap.eraseColor(Color.TRANSPARENT);
+        bitmap.setPixel(/* x= */ 0, /* y= */ 0, Color.BLUE);
+        NtpBackgroundDataUploadImage uploadImageData =
+                new NtpBackgroundDataUploadImage(
+                        PlatformType.ANDROID,
+                        /* backgroundImageInfo= */ null,
+                        bitmap,
+                        /* primaryColor= */ null,
+                        /* fileIdHash= */ null);
+        File file = NtpCustomizationUtils.createBackgroundImageFile();
+
+        NtpCustomizationUtils.saveBackgroundImageFile(uploadImageData, bitmap);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        byte[] bytes = Files.readAllBytes(file.toPath());
+        assertTrue(bytes.length >= 4);
+        // PNG files start with 0x89, 'P', 'N', 'G'.
+        assertEquals((byte) 0x89, bytes[0]);
+        assertEquals((byte) 0x50, bytes[1]);
+        assertEquals((byte) 0x4E, bytes[2]);
+        assertEquals((byte) 0x47, bytes[3]);
+        Bitmap decoded = NtpCustomizationUtils.readNtpBackgroundImageImpl(file);
+        assertNotNull(decoded);
+        assertTrue(bitmap.sameAs(decoded));
+    }
+
+    @Test
+    public void testCreateImageFetchers_useExpectedConfigs() {
+        when(mProfile.getProfileKey()).thenReturn(mProfileKey);
+
+        ImageFetcher diskCachedFetcher = NtpCustomizationUtils.createImageFetcher(mProfile);
+        ImageFetcher networkFetcher = NtpCustomizationUtils.createNetworkImageFetcher(mProfile);
+
+        assertEquals(ImageFetcherConfig.IN_MEMORY_WITH_DISK_CACHE, diskCachedFetcher.getConfig());
+        assertEquals(ImageFetcherConfig.NETWORK_ONLY, networkFetcher.getConfig());
+        diskCachedFetcher.destroy();
+        networkFetcher.destroy();
+    }
+
+    private static void assertIsJpegFile(File file) throws IOException {
+        byte[] bytes = Files.readAllBytes(file.toPath());
+        assertTrue(bytes.length >= 3);
+        // JPEG files start with 0xFF, 0xD8, 0xFF.
+        assertEquals((byte) 0xFF, bytes[0]);
+        assertEquals((byte) 0xD8, bytes[1]);
+        assertEquals((byte) 0xFF, bytes[2]);
+    }
+
     private NtpBackgroundDataColor createColorData(
             @NtpThemeColorId int colorId, boolean isDailyRefreshEnabled) {
         return new NtpBackgroundDataColor(
@@ -2778,7 +2864,8 @@ public class NtpCustomizationUtilsUnitTest {
     private static void saveBitmapToFile(File file) {
         NtpCustomizationUtils.saveBitmapImageToFile(
                 Bitmap.createBitmap(/* width= */ 1, /* height= */ 1, Bitmap.Config.ARGB_8888),
-                file);
+                file,
+                /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi();
         assertTrue(file.exists());
     }

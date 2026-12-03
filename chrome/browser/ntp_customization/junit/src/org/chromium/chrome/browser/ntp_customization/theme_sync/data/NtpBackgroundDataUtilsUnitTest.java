@@ -262,7 +262,7 @@ public class NtpBackgroundDataUtilsUnitTest {
         } else {
             targetFile = new File(filePath);
         }
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, targetFile);
+        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, targetFile, /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi();
 
         final Bitmap[] receivedBitmap = new Bitmap[1];

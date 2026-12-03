@@ -121,7 +121,7 @@ public class NtpSyncedThemeManager
         }
         ProfileManager.addObserver(this);
         mProfile = profile;
-        mImageFetcher = NtpCustomizationUtils.createImageFetcher(profile);
+        mImageFetcher = NtpCustomizationUtils.createNetworkImageFetcher(profile);
         mNtpSyncedThemeBridge = NtpSyncedThemeBridge.getForProfile(profile);
         mNtpSyncedThemeBridge.setObserver(this);
         // A theme synced before the observer attached is only stored in native preferences.

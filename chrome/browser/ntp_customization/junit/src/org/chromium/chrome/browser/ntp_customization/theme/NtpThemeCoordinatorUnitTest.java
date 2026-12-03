@@ -85,6 +85,7 @@ public class NtpThemeCoordinatorUnitTest {
     @Mock private Runnable mResetCustomizedThemeRunnable;
     @Mock private NtpThemeCollectionsCoordinator mNtpThemeCollectionsCoordinator;
     @Mock private ImageFetcher mImageFetcher;
+    @Mock private ImageFetcher mNetworkImageFetcher;
     @Captor private ArgumentCaptor<Callback<Bitmap>> mBitmapCallbackCaptor;
 
     private static final String FILE_ID_HASH = "test_file_id_hash";
@@ -108,6 +109,7 @@ public class NtpThemeCoordinatorUnitTest {
                 .thenReturn(mNativeNtpThemeCollectionBridge);
         NtpCustomizationConfigManager.setInstanceForTesting(mNtpCustomizationConfigManager);
         NtpCustomizationUtils.setImageFetcherForTesting(mImageFetcher);
+        NtpCustomizationUtils.setNetworkImageFetcherForTesting(mNetworkImageFetcher);
 
         mCoordinator =
                 new NtpThemeCoordinator(
@@ -218,9 +220,15 @@ public class NtpThemeCoordinatorUnitTest {
         ntpThemeCollectionManager.setThemeCollectionImage(image);
 
         ntpThemeCollectionManager.onCustomBackgroundImageUpdated(
-                new CustomBackgroundInfo(url, "collection", false, false));
-        verify(mImageFetcher).fetchImage(any(), mBitmapCallbackCaptor.capture());
-        Bitmap bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+                new CustomBackgroundInfo(
+                        url,
+                        "collection",
+                        /* isUploadedImage= */ false,
+                        /* isDailyRefreshEnabled= */ false));
+        verify(mImageFetcher, never()).fetchImage(any(), any());
+        verify(mNetworkImageFetcher).fetchImage(any(), mBitmapCallbackCaptor.capture());
+        Bitmap bitmap =
+                Bitmap.createBitmap(/* width= */ 1, /* height= */ 1, Bitmap.Config.ARGB_8888);
         mBitmapCallbackCaptor.getValue().onResult(bitmap);
 
         verify(mNtpThemeCollectionsCoordinator)

@@ -1069,7 +1069,8 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
                     nonNtp);
             return;
         }
-        @Nullable ImageFetcher imageFetcher = NtpCustomizationUtils.createImageFetcher(profile);
+        @Nullable ImageFetcher imageFetcher =
+                NtpCustomizationUtils.createNetworkImageFetcher(profile);
         if (imageFetcher == null) {
             applyAndNotifySettingImport(
                     profile,

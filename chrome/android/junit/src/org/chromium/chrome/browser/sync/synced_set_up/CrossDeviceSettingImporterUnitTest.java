@@ -182,7 +182,7 @@ public class CrossDeviceSettingImporterUnitTest {
         UserPrefs.setPrefServiceForTesting(mPrefService);
         HomeModulesConfigManager.setInstanceForTesting(mHomeModulesConfigManager);
         NtpCustomizationConfigManager.setInstanceForTesting(mNtpCustomizationConfigManager);
-        NtpCustomizationUtils.setImageFetcherForTesting(mImageFetcher);
+        NtpCustomizationUtils.setNetworkImageFetcherForTesting(mImageFetcher);
         SyncServiceFactory.setInstanceForTesting(mSyncService);
 
         // Sync and Cross-Device tracker mocks.

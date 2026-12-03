@@ -39,8 +39,9 @@ public class NtpThemeCollectionManager {
     private final Context mContext;
     private final NtpCustomizationConfigManager mNtpCustomizationConfigManager;
     private final Callback<Bitmap> mOnThemeImageSelectedCallback;
-    private final @Nullable ImageFetcher mImageFetcher;
+    private @Nullable ImageFetcher mImageFetcher;
     private boolean mHasActiveSelection;
+    private boolean mIsDestroyed;
     // Cancels the callback of the in-flight download when a newer selection starts, or when the
     // current selection is canceled or destroyed, so that any stale result is dropped when it
     // arrives.
@@ -59,17 +60,24 @@ public class NtpThemeCollectionManager {
         mNtpThemeCollectionBridge =
                 new NtpThemeCollectionBridge(profile, this::onCustomBackgroundImageUpdated);
         mOnThemeImageSelectedCallback = onThemeImageSelectedCallback;
-        mImageFetcher = NtpCustomizationUtils.createImageFetcher(profile);
+        mImageFetcher = NtpCustomizationUtils.createNetworkImageFetcher(profile);
         mNtpCustomizationConfigManager = NtpCustomizationConfigManager.getInstance();
     }
 
     /**
-     * Cleans up the C++ side of {@link NtpThemeCollectionBridge} and cancels any in-flight
-     * download.
+     * Cleans up the C++ side of {@link NtpThemeCollectionBridge}, cancels any in-flight download,
+     * and destroys the {@link ImageFetcher}.
      */
     public void destroy() {
+        if (mIsDestroyed) return;
+
+        mIsDestroyed = true;
         mNtpThemeCollectionBridge.destroy();
         cancelPendingSelection();
+        if (mImageFetcher != null) {
+            mImageFetcher.destroy();
+            mImageFetcher = null;
+        }
     }
 
     /**

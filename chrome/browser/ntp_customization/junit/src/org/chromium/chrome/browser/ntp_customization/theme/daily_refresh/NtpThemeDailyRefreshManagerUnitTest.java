@@ -487,7 +487,9 @@ public class NtpThemeDailyRefreshManagerUnitTest {
         NtpCustomizationUtils.setDailyRefreshCustomizedPrimaryColorToSharedPreference(Color.BLUE);
         File dailyRefreshFile = NtpCustomizationUtils.createDailyRefreshBackgroundImageFile();
         NtpCustomizationUtils.saveBitmapImageToFile(
-                Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), dailyRefreshFile);
+                Bitmap.createBitmap(/* width= */ 1, /* height= */ 1, Bitmap.Config.ARGB_8888),
+                dailyRefreshFile,
+                /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi(); // Wait for async file operations.
         assertTrue(dailyRefreshFile.exists());
 
@@ -581,7 +583,9 @@ public class NtpThemeDailyRefreshManagerUnitTest {
         NtpCustomizationUtils.setCustomizedPrimaryColorToSharedPreference(Color.RED);
         // A stale daily refresh image file without the daily refresh info.
         NtpCustomizationUtils.saveBitmapImageToFile(
-                Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), dailyRefreshFile);
+                Bitmap.createBitmap(/* width= */ 1, /* height= */ 1, Bitmap.Config.ARGB_8888),
+                dailyRefreshFile,
+                /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi(); // Wait for async file operations.
         assertTrue(dailyRefreshFile.exists());
         assertFalse(mainFile.exists());
@@ -658,7 +662,7 @@ public class NtpThemeDailyRefreshManagerUnitTest {
                 isDailyUpdateApplied
                         ? NtpCustomizationUtils.createDailyRefreshBackgroundImageFile()
                         : new File(filePath);
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, targetFile);
+        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, targetFile, /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi();
 
         if (isDailyUpdateApplied) {
@@ -716,7 +720,8 @@ public class NtpThemeDailyRefreshManagerUnitTest {
     private static void saveBitmapToFile(File file) {
         NtpCustomizationUtils.saveBitmapImageToFile(
                 Bitmap.createBitmap(/* width= */ 1, /* height= */ 1, Bitmap.Config.ARGB_8888),
-                file);
+                file,
+                /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi();
         assertTrue(file.exists());
     }

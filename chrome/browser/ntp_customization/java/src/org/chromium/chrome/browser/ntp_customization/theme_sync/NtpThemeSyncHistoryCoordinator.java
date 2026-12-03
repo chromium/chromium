@@ -71,6 +71,7 @@ public class NtpThemeSyncHistoryCoordinator {
     private @Nullable NtpBackgroundDataBase mInitiallySelectedNtpBackgroundData;
     private boolean mHasRecordedInitialSelection;
     private @Nullable ImageFetcher mImageFetcher;
+    private @Nullable ImageFetcher mNetworkImageFetcher;
     private int mLastSelectedIndex;
     private boolean mIsDestroyed;
 
@@ -349,14 +350,18 @@ public class NtpThemeSyncHistoryCoordinator {
             return;
         }
 
-        if (mImageFetcher == null) {
-            mImageFetcher = NtpCustomizationUtils.createImageFetcher(mProfile);
-        }
-
         NtpCustomizationUtils.fetchThemeCollectionImage(
-                mImageFetcher,
+                getNetworkImageFetcher(),
                 themeCollectionData.getCustomBackgroundInfo().backgroundUrl,
                 (bitmap) -> onBitmapOfOtherPlatformsFetched(themeCollectionData, bitmap));
+    }
+
+    /** Returns the network-only {@link ImageFetcher} used for full-size wallpapers. */
+    private ImageFetcher getNetworkImageFetcher() {
+        if (mNetworkImageFetcher == null) {
+            mNetworkImageFetcher = NtpCustomizationUtils.createNetworkImageFetcher(mProfile);
+        }
+        return mNetworkImageFetcher;
     }
 
     /** Called after the bitmap of the data from other platforms is fetched. */
@@ -442,11 +447,8 @@ public class NtpThemeSyncHistoryCoordinator {
         boolean updateOtherPlatformThemeData = false;
         if (backgroundData instanceof NtpBackgroundDataThemeCollection themeCollectionData) {
             if (themeCollectionData.getBitmap() == null) {
-                if (mImageFetcher == null) {
-                    mImageFetcher = NtpCustomizationUtils.createImageFetcher(mProfile);
-                }
                 NtpCustomizationUtils.fetchThemeCollectionImage(
-                        assumeNonNull(mImageFetcher),
+                        getNetworkImageFetcher(),
                         themeCollectionData.getCustomBackgroundInfo().backgroundUrl,
                         (bitmap) -> {
                             onUserClickedThemeCollectionImageBitmapFetched(
@@ -528,7 +530,17 @@ public class NtpThemeSyncHistoryCoordinator {
 
     /** Cleans up resources and references when the coordinator is destroyed. */
     public void destroy() {
+        if (mIsDestroyed) return;
+
         mIsDestroyed = true;
+        if (mImageFetcher != null) {
+            mImageFetcher.destroy();
+            mImageFetcher = null;
+        }
+        if (mNetworkImageFetcher != null) {
+            mNetworkImageFetcher.destroy();
+            mNetworkImageFetcher = null;
+        }
         mDataShowingList.clear();
         mInitiallySelectedNtpBackgroundData = null;
         mHasRecordedInitialSelection = false;

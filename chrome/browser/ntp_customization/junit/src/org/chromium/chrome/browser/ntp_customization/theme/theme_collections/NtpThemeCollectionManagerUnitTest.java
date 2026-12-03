@@ -9,6 +9,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
@@ -71,7 +72,7 @@ public class NtpThemeCollectionManagerUnitTest {
     @Before
     public void setUp() {
         mContext = ApplicationProvider.getApplicationContext();
-        NtpCustomizationUtils.setImageFetcherForTesting(mImageFetcher);
+        NtpCustomizationUtils.setNetworkImageFetcherForTesting(mImageFetcher);
         NtpThemeCollectionBridgeJni.setInstanceForTesting(mNatives);
         mNativeNtpThemeCollectionBridge = JniUniquePtr.createForTesting(1L);
         when(mNatives.init(any(), any())).thenReturn(mNativeNtpThemeCollectionBridge);
@@ -106,6 +107,11 @@ public class NtpThemeCollectionManagerUnitTest {
 
         mNtpThemeCollectionManager.destroy();
         mNativeNtpThemeCollectionBridge = null;
+        verify(mImageFetcher).destroy();
+
+        clearInvocations(mImageFetcher);
+        mNtpThemeCollectionManager.destroy();
+        verify(mImageFetcher, never()).destroy();
 
         mBitmapCallbackCaptor
                 .getValue()

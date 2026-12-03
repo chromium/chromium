@@ -236,11 +236,16 @@ public class NtpCustomizationUtils {
     static final String NTP_BACKGROUND_IMAGE_FILE_FOR_DAILY_REFRESH =
             "ntp_background_image_for_daily_refresh";
 
+    // Theme collection wallpapers are photos without transparency. JPEG at quality 90 cuts file
+    // size from ~8-10 MB (PNG) to ~0.5-1.5 MB without noticeable quality loss. User-uploaded images
+    // still use PNG to preserve transparency.
+    private static final int THEME_COLLECTION_IMAGE_JPEG_QUALITY = 90;
     private static final int IMAGE_SIZE_FOR_EXTRACTING_COLOR = 100;
     private static final String TAG = "NtpCustomization";
     private static final String DELIMITER = "|";
     private static final int LEGACY_CUSTOM_BACKGROUND_INFO_NUM_FIELDS = 4;
     private static @Nullable ImageFetcher sImageFetcherForTesting;
+    private static @Nullable ImageFetcher sNetworkImageFetcherForTesting;
 
     /**
      * Every list in NTP customization bottom sheets should use this function to get the background
@@ -593,18 +598,21 @@ public class NtpCustomizationUtils {
             NtpBackgroundDataImageBase imageData, @Nullable Bitmap backgroundImageBitmap) {
         String filePath = imageData.getLastUploadImageFilePath();
         File file = getBackgroundImageFileFromPath(filePath);
-        saveBitmapImageToFile(backgroundImageBitmap, file);
+        boolean useJpeg = imageData.getBackgroundType() == NtpBackgroundType.THEME_COLLECTION;
+        saveBitmapImageToFile(backgroundImageBitmap, file, useJpeg);
         imageData.setIsBitmapSaved(backgroundImageBitmap != null);
     }
 
     /**
-     * Saves the background image if it isn't null, otherwise removes the file.
+     * Saves the background image to disk, or deletes the file if the bitmap is null.
      *
-     * @param backgroundImageBitmap The bitmap of the background image.
+     * @param backgroundImageBitmap The bitmap to save.
      * @param file The file to save the image to.
+     * @param useJpeg Whether to compress as JPEG instead of PNG.
      */
     @VisibleForTesting
-    public static void saveBitmapImageToFile(@Nullable Bitmap backgroundImageBitmap, File file) {
+    public static void saveBitmapImageToFile(
+            @Nullable Bitmap backgroundImageBitmap, File file, boolean useJpeg) {
         if (backgroundImageBitmap == null) {
             deleteBackgroundImageFile(file);
             return;
@@ -613,7 +621,7 @@ public class NtpCustomizationUtils {
         new BackgroundOnlyAsyncTask<Void>() {
             @Override
             protected Void doInBackground() {
-                saveBitmapImageToFileImpl(backgroundImageBitmap, file);
+                saveBitmapImageToFileImpl(backgroundImageBitmap, file, useJpeg);
                 return null;
             }
         }.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
@@ -693,11 +701,16 @@ public class NtpCustomizationUtils {
      *
      * @param backgroundImageBitmap The bitmap to save.
      * @param file The file to save the image to.
+     * @param useJpeg Whether to compress as JPEG instead of lossless PNG.
      * @return Whether the image is saved.
      */
-    private static boolean saveBitmapImageToFileImpl(Bitmap backgroundImageBitmap, File file) {
+    private static boolean saveBitmapImageToFileImpl(
+            Bitmap backgroundImageBitmap, File file, boolean useJpeg) {
+        Bitmap.CompressFormat format =
+                useJpeg ? Bitmap.CompressFormat.JPEG : Bitmap.CompressFormat.PNG;
+        int quality = useJpeg ? THEME_COLLECTION_IMAGE_JPEG_QUALITY : 100;
         try (FileOutputStream fileOutputStream = new FileOutputStream(file)) {
-            return backgroundImageBitmap.compress(Bitmap.CompressFormat.PNG, 100, fileOutputStream);
+            return backgroundImageBitmap.compress(format, quality, fileOutputStream);
         } catch (IOException e) {
             Log.i(TAG, "Failed to save background image to: " + file.getAbsolutePath());
             return false;
@@ -1381,7 +1394,7 @@ public class NtpCustomizationUtils {
     }
 
     /**
-     * Creates an {@link ImageFetcher} for fetching theme collection images.
+     * Creates an {@link ImageFetcher} with in-memory and disk caches, for preview thumbnails.
      *
      * @param profile The profile to create the image fetcher for.
      */
@@ -1394,6 +1407,21 @@ public class NtpCustomizationUtils {
                 ImageFetcherConfig.IN_MEMORY_WITH_DISK_CACHE,
                 profile.getProfileKey(),
                 GlobalDiscardableReferencePool.getReferencePool());
+    }
+
+    /**
+     * Creates a network-only {@link ImageFetcher} without in-memory or disk caches, for full-size
+     * theme collection images. NTP saves those images to its own files on disk.
+     *
+     * @param profile The profile to create the image fetcher for.
+     */
+    public static ImageFetcher createNetworkImageFetcher(Profile profile) {
+        if (sNetworkImageFetcherForTesting != null) {
+            return sNetworkImageFetcherForTesting;
+        }
+
+        return ImageFetcherFactory.createImageFetcher(
+                ImageFetcherConfig.NETWORK_ONLY, profile.getProfileKey());
     }
 
     /**
@@ -1671,7 +1699,10 @@ public class NtpCustomizationUtils {
             @Override
             protected @Nullable Integer doInBackground() {
                 mIsImageSaved =
-                        saveBitmapImageToFileImpl(bitmap, createDailyRefreshBackgroundImageFile());
+                        saveBitmapImageToFileImpl(
+                                bitmap,
+                                createDailyRefreshBackgroundImageFile(),
+                                /* useJpeg= */ true);
                 return mIsImageSaved ? getContentBasedSeedColor(bitmap) : null;
             }
 
@@ -2066,6 +2097,12 @@ public class NtpCustomizationUtils {
     public static void setImageFetcherForTesting(ImageFetcher imageFetcher) {
         sImageFetcherForTesting = imageFetcher;
         ResettersForTesting.register(() -> sImageFetcherForTesting = null);
+    }
+
+    /** Sets the {@link ImageFetcher} returned by {@link #createNetworkImageFetcher} in tests. */
+    public static void setNetworkImageFetcherForTesting(ImageFetcher imageFetcher) {
+        sNetworkImageFetcherForTesting = imageFetcher;
+        ResettersForTesting.register(() -> sNetworkImageFetcherForTesting = null);
     }
 
     /**

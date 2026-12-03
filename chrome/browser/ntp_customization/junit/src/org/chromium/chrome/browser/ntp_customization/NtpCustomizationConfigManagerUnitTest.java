@@ -1078,12 +1078,14 @@ public class NtpCustomizationConfigManagerUnitTest {
         if (isSyncEnabled) {
             File customImageFile =
                     NtpCustomizationUtils.createUploadImageFileInDirForTesting(FILE_ID_HASH);
-            NtpCustomizationUtils.saveBitmapImageToFile(mBitmap, customImageFile);
+            NtpCustomizationUtils.saveBitmapImageToFile(
+                    mBitmap, customImageFile, /* useJpeg= */ false);
             NtpCustomizationUtils.setBackgroundImageFilePathToSharedPreference(
                     customImageFile.getAbsolutePath());
         } else {
             File defaultImageFile = NtpCustomizationUtils.createBackgroundImageFile();
-            NtpCustomizationUtils.saveBitmapImageToFile(mBitmap, defaultImageFile);
+            NtpCustomizationUtils.saveBitmapImageToFile(
+                    mBitmap, defaultImageFile, /* useJpeg= */ false);
         }
 
         NtpBackgroundDataUploadImage imageData =

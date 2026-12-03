@@ -298,7 +298,7 @@ public class NtpBackgroundDataManagerUnitTest {
                         fileHash);
 
         File savedFile = new File(uploadImage.getLastUploadImageFilePath());
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, savedFile);
+        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, savedFile, /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi();
         assertTrue(savedFile.exists());
 
@@ -344,7 +344,7 @@ public class NtpBackgroundDataManagerUnitTest {
                 new NtpBackgroundDataUploadImage(
                         remotePlatform, null, bitmap, null, "hash_remote1");
         File file1 = new File(remoteData1.getLastUploadImageFilePath());
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, file1);
+        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, file1, /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi();
         assertTrue(file1.exists());
 
@@ -366,7 +366,7 @@ public class NtpBackgroundDataManagerUnitTest {
 
         // Case 2: Remote platform, in Local List, AND in Remote List.
         // Re-create the file.
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, file1);
+        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, file1, /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi();
         assertTrue(file1.exists());
 
@@ -401,7 +401,7 @@ public class NtpBackgroundDataManagerUnitTest {
 
         // Case 3: Evict from Remote List, but it IS in Local List.
         // Re-create the file.
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, file1);
+        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, file1, /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi();
         assertTrue(file1.exists());
 
@@ -451,7 +451,7 @@ public class NtpBackgroundDataManagerUnitTest {
                 sharedFile.getAbsolutePath(),
                 new File(remoteData2.getLastUploadImageFilePath()).getAbsolutePath());
 
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, sharedFile);
+        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, sharedFile, /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi();
         assertTrue(sharedFile.exists());
 
@@ -509,7 +509,7 @@ public class NtpBackgroundDataManagerUnitTest {
                         remoteHash);
 
         File remoteFile = new File(remoteData.getLastUploadImageFilePath());
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, remoteFile);
+        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, remoteFile, /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi();
         assertTrue(remoteFile.exists());
 
@@ -1079,7 +1079,7 @@ public class NtpBackgroundDataManagerUnitTest {
                         fileHash);
 
         File savedFile = new File(themeData.getLastUploadImageFilePath());
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, savedFile);
+        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, savedFile, /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi();
         assertTrue(savedFile.exists());
         return themeData;
@@ -1120,8 +1120,9 @@ public class NtpBackgroundDataManagerUnitTest {
 
         File localUsedFile = new File(iosThemeData.getLastUploadImageFilePath());
         File remoteUsedOnlyFile = new File(desktopThemeData.getLastUploadImageFilePath());
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, localUsedFile);
-        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, remoteUsedOnlyFile);
+        NtpCustomizationUtils.saveBitmapImageToFile(bitmap, localUsedFile, /* useJpeg= */ false);
+        NtpCustomizationUtils.saveBitmapImageToFile(
+                bitmap, remoteUsedOnlyFile, /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi();
         assertTrue(localUsedFile.exists());
         assertTrue(remoteUsedOnlyFile.exists());
