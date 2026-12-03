@@ -9,6 +9,7 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
@@ -70,6 +71,10 @@ namespace {
 
 // If non-zero, overrides the maximum width of a menu item's submenu.
 DEFINE_UI_CLASS_PROPERTY_KEY(int, kSubmenuMaxWidthKey, 0)
+
+// Exclusive upper bound for SelectedResultPosition (exact buckets 0..15,
+// covering the 15 search result slots plus a reserved settings fallback slot).
+constexpr int kMaxSelectedResultPositionExclusive = 16;
 
 bool ShouldRoundBottomCorners(size_t index,
                               const actions::ActionListVector& items) {
@@ -462,8 +467,22 @@ void ActionAppMenu::ExecuteCommand(int id, int mouse_event_flags) {
 
   if (is_search_result) {
     NotifySearchResultClicked();
-    if (search_controller_) {
-      search_controller_->OnSearchResultSelected();
+  }
+
+  // Pinned notification rows stay above the search bar while search results
+  // are shown; only rows carrying search result metadata are search hits.
+  if (showing_search_results_) {
+    if (const AppMenuSearchController::SearchResultMetadata* metadata =
+            base_action->GetProperty(
+                AppMenuSearchController::kSearchResultMetadataKey)) {
+      base::UmaHistogramEnumeration("WrenchMenu.Search.SelectedResultCategory",
+                                    metadata->category);
+      base::UmaHistogramExactLinear("WrenchMenu.Search.SelectedResultPosition",
+                                    metadata->position,
+                                    kMaxSelectedResultPositionExclusive);
+      if (search_controller_) {
+        search_controller_->OnSearchResultSelected();
+      }
     }
   }
 

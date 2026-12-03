@@ -37,6 +37,7 @@
 #include "components/url_formatter/elide_url.h"
 #include "ui/actions/actions.h"
 #include "ui/base/accelerators/menu_label_accelerator_util.h"
+#include "ui/base/class_property.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/ui_base_features.h"
@@ -197,6 +198,16 @@ void InvokeSettingsSearch(AppMenuSearchController::Delegate* delegate,
 }
 
 }  // namespace
+
+DEFINE_UI_CLASS_PROPERTY_TYPE(AppMenuSearchController::SearchResultMetadata*)
+
+DEFINE_OWNED_UI_CLASS_PROPERTY_KEY(
+    AppMenuSearchController::SearchResultMetadata,
+    kSearchResultMetadataInternal)
+
+const ui::ClassProperty<AppMenuSearchController::SearchResultMetadata*>* const
+    AppMenuSearchController::kSearchResultMetadataKey =
+        kSearchResultMetadataInternal;
 
 AppMenuSearchController::SearchResults::SearchResults() = default;
 AppMenuSearchController::SearchResults::SearchResults(SearchResults&&) =
@@ -542,8 +553,11 @@ AppMenuSearchController::BuildSearchResultsTree(
     return root;
   }
 
-  auto append_section = [&root](std::optional<std::u16string_view> title,
-                                const std::vector<SearchResults::Item>& items) {
+  int position = 0;
+  auto append_section = [&root, &position](
+                            std::optional<std::u16string_view> title,
+                            WrenchMenuSearchResultCategory category,
+                            const std::vector<SearchResults::Item>& items) {
     if (items.empty()) {
       return;
     }
@@ -561,6 +575,9 @@ AppMenuSearchController::BuildSearchResultsTree(
     for (const auto& item : items) {
       auto indirect_item =
           std::make_unique<actions::IndirectActionItem>(item.action_item);
+      indirect_item->SetProperty(
+          kSearchResultMetadataKey,
+          SearchResultMetadata{.category = category, .position = position++});
       // Always show the title that matched, even when it's the action's own
       // text. Otherwise the row shows the action's text, which can differ
       // (e.g. a text override on the menu row) or be empty (icon-only
@@ -596,16 +613,17 @@ AppMenuSearchController::BuildSearchResultsTree(
     }
   };
 
-  append_section(std::nullopt, results.actions);
+  append_section(std::nullopt, WrenchMenuSearchResultCategory::kAction,
+                 results.actions);
   append_section(
       l10n_util::GetStringUTF16(IDS_APP_MENU_SEARCH_BOOKMARKS_HEADER),
-      results.bookmarks);
+      WrenchMenuSearchResultCategory::kBookmark, results.bookmarks);
   append_section(
       l10n_util::GetStringUTF16(IDS_APP_MENU_SEARCH_TAB_GROUPS_HEADER),
-      results.tab_groups);
+      WrenchMenuSearchResultCategory::kTabGroup, results.tab_groups);
   append_section(
       l10n_util::GetStringUTF16(IDS_APP_MENU_SEARCH_RECENT_TABS_HEADER),
-      results.recent_tabs);
+      WrenchMenuSearchResultCategory::kRecentTab, results.recent_tabs);
   append_settings_search_item();
 
   return root;

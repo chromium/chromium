@@ -1074,6 +1074,100 @@ TEST_F(AppMenuSearchControllerTest, SettingsSearchRowEscapesAmpersands) {
 }
 
 TEST_F(AppMenuSearchControllerTest,
+       BuildSearchResultsTreeAttachesSearchResultMetadata) {
+  PopulateSections(u"Target", /*actions=*/2, /*bookmarks=*/1, /*tab_groups=*/1,
+                   /*recent_tabs=*/2);
+  controller_->InitializeSearchIndex();
+  const std::unique_ptr<actions::ActionItem> results_root =
+      controller_->Search(u"Target");
+  ASSERT_NE(results_root, nullptr);
+
+  // Actions sit directly under root (positions 0, 1); each categorized section
+  // has a header (no metadata) followed by its clickable results.
+  const auto& root_children = results_root->GetChildren().children();
+  ASSERT_EQ(root_children.size(), 5u + kSettingsSearchRowCount);
+
+  const auto expect_metadata =
+      [](const actions::BaseAction* item,
+         WrenchMenuSearchResultCategory expected_category,
+         int expected_position) {
+        const AppMenuSearchController::SearchResultMetadata* metadata =
+            item->GetProperty(
+                AppMenuSearchController::kSearchResultMetadataKey);
+        ASSERT_NE(metadata, nullptr);
+        EXPECT_EQ(metadata->category, expected_category);
+        EXPECT_EQ(metadata->position, expected_position);
+      };
+  const auto expect_section_metadata =
+      [&](const actions::BaseAction* section,
+          WrenchMenuSearchResultCategory category, int first_position,
+          size_t count) {
+        EXPECT_EQ(section->GetProperty(
+                      AppMenuSearchController::kSearchResultMetadataKey),
+                  nullptr);
+        const auto& children = section->GetChildren().children();
+        ASSERT_EQ(children.size(), count + 1);
+        EXPECT_EQ(children[0]->GetProperty(
+                      AppMenuSearchController::kSearchResultMetadataKey),
+                  nullptr);
+        for (size_t i = 0; i < count; ++i) {
+          expect_metadata(children[i + 1].get(), category,
+                          first_position + static_cast<int>(i));
+        }
+      };
+
+  expect_metadata(root_children[0].get(),
+                  WrenchMenuSearchResultCategory::kAction, 0);
+  expect_metadata(root_children[1].get(),
+                  WrenchMenuSearchResultCategory::kAction, 1);
+  expect_section_metadata(root_children[2].get(),
+                          WrenchMenuSearchResultCategory::kBookmark, 2, 1);
+  expect_section_metadata(root_children[3].get(),
+                          WrenchMenuSearchResultCategory::kTabGroup, 3, 1);
+  expect_section_metadata(root_children[4].get(),
+                          WrenchMenuSearchResultCategory::kRecentTab, 4, 2);
+
+  // The disabled "No results" row carries no search result metadata.
+  const std::unique_ptr<actions::ActionItem> empty_results =
+      controller_->Search(u"zzzzz");
+  ASSERT_NE(empty_results, nullptr);
+  ASSERT_EQ(empty_results->GetChildren().children().size(),
+            1u + kSettingsSearchRowCount);
+  EXPECT_EQ(empty_results->GetChildren().children()[0]->GetProperty(
+                AppMenuSearchController::kSearchResultMetadataKey),
+            nullptr);
+}
+
+TEST_F(AppMenuSearchControllerTest,
+       BuildSearchResultsTreeSkipsEmptySectionsWhenNumberingPositions) {
+  PopulateSections(u"Only", /*actions=*/0, /*bookmarks=*/1, /*tab_groups=*/0,
+                   /*recent_tabs=*/1);
+  controller_->InitializeSearchIndex();
+  const std::unique_ptr<actions::ActionItem> results_root =
+      controller_->Search(u"Only");
+  ASSERT_NE(results_root, nullptr);
+
+  const auto& sections = results_root->GetChildren().children();
+  ASSERT_EQ(sections.size(), 2u + kSettingsSearchRowCount);
+
+  const auto* bookmark_metadata =
+      sections[0]->GetChildren().children()[1]->GetProperty(
+          AppMenuSearchController::kSearchResultMetadataKey);
+  ASSERT_NE(bookmark_metadata, nullptr);
+  EXPECT_EQ(bookmark_metadata->category,
+            WrenchMenuSearchResultCategory::kBookmark);
+  EXPECT_EQ(bookmark_metadata->position, 0);
+
+  const auto* recent_tab_metadata =
+      sections[1]->GetChildren().children()[1]->GetProperty(
+          AppMenuSearchController::kSearchResultMetadataKey);
+  ASSERT_NE(recent_tab_metadata, nullptr);
+  EXPECT_EQ(recent_tab_metadata->category,
+            WrenchMenuSearchResultCategory::kRecentTab);
+  EXPECT_EQ(recent_tab_metadata->position, 1);
+}
+
+TEST_F(AppMenuSearchControllerTest,
        BuildSearchResultsTreeAttachesSecondaryText) {
   auto bookmarks_menu = actions::ActionItem::Builder()
                             .SetActionId(kActionBookmarksSubmenu)
