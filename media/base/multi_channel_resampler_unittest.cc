@@ -11,6 +11,7 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/test/bind.h"
 #include "media/base/audio_bus.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -133,6 +134,62 @@ TEST_P(MultiChannelResamplerTest, HighLatency) {
 
 TEST_P(MultiChannelResamplerTest, LowLatency) {
   LowLatencyTest(GetParam());
+}
+
+TEST_P(MultiChannelResamplerTest, InitializedWithSilence) {
+  const int channels = GetParam();
+  InitializeAudioData(channels, kLowLatencySize);
+  for (auto channel : audio_bus_->AllChannels()) {
+    std::ranges::fill(channel, kFillValue);
+  }
+
+  int read_calls = 0;
+  MultiChannelResampler resampler(
+      channels, kScaleFactor, SincResampler::kDefaultRequestSize,
+      base::BindLambdaForTesting([&](int frame_delay, AudioBus* audio_bus) {
+        ++read_calls;
+        EXPECT_TRUE(audio_bus->AreFramesZero());
+      }));
+
+  resampler.Resample(kLowLatencySize, audio_bus_.get());
+  EXPECT_GT(read_calls, 0);
+  EXPECT_TRUE(audio_bus_->AreFramesZero());
+}
+
+TEST_P(MultiChannelResamplerTest, FlushZerosInternalBuffers) {
+  const int channels = GetParam();
+  InitializeAudioData(channels, kLowLatencySize);
+
+  bool write_input = true;
+  int post_flush_read_calls = 0;
+  MultiChannelResampler resampler(
+      channels, kScaleFactor, SincResampler::kDefaultRequestSize,
+      base::BindLambdaForTesting([&](int frame_delay, AudioBus* audio_bus) {
+        if (write_input) {
+          for (auto channel : audio_bus->AllChannels()) {
+            std::ranges::fill(channel, kFillValue);
+          }
+        } else {
+          ++post_flush_read_calls;
+          EXPECT_TRUE(audio_bus->AreFramesZero());
+        }
+      }));
+
+  // Populate internal buffers with non-zero data.
+  resampler.Resample(kLowLatencySize, audio_bus_.get());
+  EXPECT_FALSE(audio_bus_->AreFramesZero());
+
+  // Flush should zero all internal buffers, including the scratch buffer used
+  // for channels 1..N-1.
+  resampler.Flush();
+  write_input = false;
+  for (auto channel : audio_bus_->AllChannels()) {
+    std::ranges::fill(channel, kFillValue);
+  }
+
+  resampler.Resample(kLowLatencySize, audio_bus_.get());
+  EXPECT_GT(post_flush_read_calls, 0);
+  EXPECT_TRUE(audio_bus_->AreFramesZero());
 }
 
 // Test common channel layouts: mono, stereo, 5.1, 7.1.

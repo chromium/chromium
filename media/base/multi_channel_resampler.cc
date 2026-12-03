@@ -38,6 +38,7 @@ MultiChannelResampler::MultiChannelResampler(int channels,
   // |destination| provided to ProvideInput() directly.
   if (channels > 1) {
     resampler_audio_bus_ = AudioBus::Create(channels - 1, request_size);
+    resampler_audio_bus_->Zero();
     for (int i = 0; i < resampler_audio_bus_->channels(); ++i) {
       wrapped_resampler_audio_bus_->SetChannelData(
           i + 1, resampler_audio_bus_->channel(i));
@@ -110,6 +111,9 @@ void MultiChannelResampler::ProvideInput(int channel,
 void MultiChannelResampler::Flush() {
   for (const auto& resampler : resamplers_) {
     resampler->Flush();
+  }
+  if (resampler_audio_bus_) {
+    resampler_audio_bus_->Zero();
   }
 }
 
