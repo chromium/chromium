@@ -2060,7 +2060,8 @@ TEST_P(FileSystemAccessDirectoryHandleImplRemoveEntryTest,
 
   EXPECT_CALL(permission_context_, ConfirmSensitiveEntryAccess_).Times(0);
   if (GetParam().is_feature_enabled) {
-    EXPECT_CALL(permission_context_, NotifyEntryRemoved(_, _)).Times(1);
+    EXPECT_CALL(permission_context_, NotifyEntryRemovalAttempted(_, _))
+        .Times(1);
   }
 
   base::test::TestFuture<blink::mojom::FileSystemAccessErrorPtr> future;
@@ -2095,9 +2096,9 @@ TEST_P(FileSystemAccessDirectoryHandleImplRemoveEntryTest,
                                                      allow_grant_));
 
   EXPECT_CALL(permission_context_, ConfirmSensitiveEntryAccess_).Times(0);
-  // `DidRemove` skips `NotifyEntryRemoved` for `kFileSystemTypeTest`
+  // `DidRemove` skips `NotifyEntryRemovalAttempted` for `kFileSystemTypeTest`
   // because `ShouldTrackUsage()` returns false.
-  EXPECT_CALL(permission_context_, NotifyEntryRemoved(_, _)).Times(0);
+  EXPECT_CALL(permission_context_, NotifyEntryRemovalAttempted(_, _)).Times(0);
 
   base::test::TestFuture<blink::mojom::FileSystemAccessErrorPtr> future;
   handle->RemoveEntry("entry.txt", /*recurse=*/false, future.GetCallback());
