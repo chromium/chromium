@@ -9977,13 +9977,21 @@ void RenderFrameHostImpl::EnterFullscreen(
     }
   }
 
+  // Focusing the window and entering fullscreen mode below run embedder code
+  // that can destroy this object. For example, focusing the window
+  // synchronously notifies window activation observers, which can end up
+  // closing this WebContents (see crbug.com/591405838). See also
+  // crbug.com/1506535 and crbug.com/498752242.
+  base::WeakPtr<RenderFrameHostImpl> weak_ptr = GetWeakPtr();
+
   // Focus the window if another frame may have delegated the capability.
   if (had_fullscreen_token && !GetView()->HasFocus()) {
     GetView()->Focus();
+    if (!weak_ptr) {
+      return;
+    }
   }
-  // This may spin the message loop and destroy this object.
-  // See crbug.com/1506535, crbug.com/498752242.
-  base::WeakPtr<RenderFrameHostImpl> weak_ptr = GetWeakPtr();
+
   delegate_->EnterFullscreenMode(this, *options);
   if (!weak_ptr) {
     return;

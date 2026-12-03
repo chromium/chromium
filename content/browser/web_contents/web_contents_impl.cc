@@ -5100,12 +5100,23 @@ void WebContentsImpl::EnterFullscreenMode(
       ContainsOrIsFocusedWebContents() ||
       GetContentClient()->browser()->IsFullscreenAllowedForUnfocusedWebContents(
           this));
+
+  // Activating the window and entering fullscreen mode below run embedder code
+  // that can destroy this object. For example, activating the window
+  // synchronously notifies window activation observers, which can end up
+  // closing this WebContents (see crbug.com/591405838). See also
+  // crbug.com/1506535 and crbug.com/498752242.
+  base::WeakPtr<WebContents> weak_ptr = GetWeakPtr();
+
   // Ensure the window is made active to take input focus. The window may be
   // inactive when sites request fullscreen via capability delegation, consume
   // transient activation from a gesture made before another window was focused,
   // or if the site has been granted the Automatic Fullscreen content setting.
   // Note: requests by inactive tabs of multi-tab windows are rejected earlier.
   Activate();
+  if (!weak_ptr) {
+    return;
+  }
 
   // When WebView is the `delegate_` we can end up with VisualProperties changes
   // synchronously. Notify the view ahead so it can handle the transition.
@@ -5114,9 +5125,6 @@ void WebContentsImpl::EnterFullscreenMode(
   }
 
   if (delegate_) {
-    // This may spin the message loop and destroy this object.
-    // See crbug.com/1506535, crbug.com/498752242.
-    base::WeakPtr<WebContents> weak_ptr = GetWeakPtr();
     delegate_->EnterFullscreenModeForTab(requesting_frame, options);
     if (!weak_ptr) {
       return;
@@ -5148,8 +5156,8 @@ void WebContentsImpl::ExitFullscreenMode(bool will_cause_resize) {
                          base::TimeTicks::Now());
 
   if (delegate_) {
-    // This may spin the message loop and destroy this object.
-    // See crbug.com/1506535, crbug.com/498752242.
+    // ExitFullscreenModeForTab() runs embedder code that can destroy this
+    // object. See crbug.com/1506535.
     base::WeakPtr<WebContents> weak_ptr = GetWeakPtr();
     delegate_->ExitFullscreenModeForTab(this);
     if (!weak_ptr) {
