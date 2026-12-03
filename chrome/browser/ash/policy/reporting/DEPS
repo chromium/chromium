@@ -16,20 +16,10 @@ include_rules = [
   # directory basis. See //tools/chromeos/gen_deps.sh for details.
   "+chrome/browser/apps/app_service",
   "+chrome/browser/ash/app_list/arc",
-  "+chrome/browser/ash/app_mode",
   "+chrome/browser/ash/arc",
-  "+chrome/browser/ash/login/app_mode",
-  "+chrome/browser/ash/login/lock",
-  "+chrome/browser/ash/login/session",
-  "+chrome/browser/ash/login/test",
-  "+chrome/browser/ash/login/users",
-  "+chrome/browser/ash/net/network_diagnostics",
   "+chrome/browser/ash/net/network_health",
-  "+chrome/browser/ash/policy/affiliation",
   "+chrome/browser/ash/policy/core",
-  "+chrome/browser/ash/policy/remote_commands",
   "+chrome/browser/ash/policy/status_collector",
-  "+chrome/browser/ash/policy/test_support",
   "+chrome/browser/ash/power/ml/idle_event_notifier.h",
   "+chrome/browser/ash/profiles",
   "+chrome/browser/ash/settings",
@@ -43,7 +33,6 @@ include_rules = [
   # have been separated from //chrome/browser/support_tool.
   "+chrome/browser/support_tool",
   "+chrome/browser/upgrade_detector",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
@@ -51,7 +40,20 @@ specific_include_rules = {
   "app_usage_telemetry_sampler_browsertest\\.cc": [
     "+chrome/browser/sync/sync_service_factory.h",
   ],
+  "fake_network_diagnostics_util\\.(cc|h)": [
+    "+chrome/browser/ash/net/network_diagnostics",
+  ],
   ".*(unittest|browsertest)\\.cc": [
+    "+chrome/browser/ash/app_mode",
+    "+chrome/browser/ash/login/app_mode",
+    "+chrome/browser/ash/login/lock",
+    "+chrome/browser/ash/login/session",
+    "+chrome/browser/ash/login/test",
+    "+chrome/browser/ash/login/users",
+    "+chrome/browser/ash/net/network_diagnostics",
+    "+chrome/browser/ash/policy/affiliation",
+    "+chrome/browser/ash/policy/remote_commands",
+    "+chrome/browser/ash/policy/test_support",
     "+chrome/browser/extensions/browsertest_util.h",
     "+chrome/browser/ui/browser_window.h",
     "+chrome/browser/ui/web_applications/test",
@@ -59,6 +61,7 @@ specific_include_rules = {
     "+chrome/browser/web_applications/test",
     "+chrome/browser/web_applications/user_display_mode.h",
     "+chrome/browser/web_applications/web_app_install_info.h",
+    "+chrome/test/base",
   ],
   ".*browsertest\\.cc": [
     "+chrome/browser/ui/browser_window/public/browser_window_interface.h",
