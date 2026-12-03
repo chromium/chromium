@@ -192,6 +192,9 @@ chromium-metrics-reviews@google.com.
   <int value="2301" label="ExecuteJsTimeout"/>
   <int value="2302" label="ExecuteJsNavigated"/>
   <int value="2303" label="ExecuteJsTargetNotMainFrame"/>
+  <int value="2400" label="UndoCloseTabServiceUnavailable"/>
+  <int value="2401" label="UndoCloseTabNoClosedEntries"/>
+  <int value="2402" label="UndoCloseTabRestoreFailed"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/actor/public/mojom/actor_types.mojom:ActionResultCode) -->

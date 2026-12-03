@@ -293,6 +293,8 @@ source_set("impl") {
     "tools/translate_page_tool.h",
     "tools/translate_page_tool_request.cc",
     "tools/type_tool_request.cc",
+    "tools/undo_close_tab_tool.cc",
+    "tools/undo_close_tab_tool.h",
     "tools/validate_url_util.cc",
     "tools/validate_url_util.h",
     "tools/wait_tool.cc",
@@ -332,6 +334,7 @@ source_set("impl") {
     "//chrome/browser/profiles:profile",
     "//chrome/browser/profiles:profile_io_data",
     "//chrome/browser/search_engines",
+    "//chrome/browser/sessions",
     "//chrome/browser/signin",
     "//chrome/browser/stream_transport",
     "//chrome/browser/tab_list",
@@ -372,6 +375,7 @@ source_set("impl") {
     "//components/safe_browsing:buildflags",
     "//components/safe_browsing/core/common:safe_browsing_prefs",
     "//components/search_engines",
+    "//components/sessions",
     "//components/shared_highlighting/core/common",
     "//components/stream_transport/public",
     "//components/stream_transport/public:service",
@@ -389,6 +393,7 @@ source_set("impl") {
     "//third_party/perfetto:libperfetto",
     "//third_party/perfetto/protos/perfetto/config:zero_gen",
     "//third_party/perfetto/protos/perfetto/trace/perfetto:zero_gen",
+    "//ui/base/mojom",
     "//ui/events/types:headers",
     "//ui/gfx/codec",
     "//url",
@@ -423,6 +428,7 @@ source_set("impl") {
   if (!is_android) {
     deps += [
       "//chrome/browser/ui:browser_commands",
+      "//chrome/browser/ui:browser_live_tab_context",
       "//chrome/browser/ui:browser_window_header",
       "//chrome/browser/ui/waap:window_creation",
     ]
@@ -603,6 +609,7 @@ source_set("unit_tests") {
     "tools/tool_request_unittest.cc",
     "tools/tool_result_unittest.cc",
     "tools/type_tool_request_unittest.cc",
+    "tools/undo_close_tab_tool_unittest.cc",
     "transport/actor_keyed_service_adapter_unittest.cc",
     "transport/chrome_actuation_transport_handler_factory_unittest.cc",
   ]
@@ -629,6 +636,7 @@ source_set("unit_tests") {
     "//chrome/browser/password_manager",
     "//chrome/browser/password_manager:test_support",
     "//chrome/browser/preloading:prefs",
+    "//chrome/browser/sessions",
     "//chrome/browser/stream_transport",
     "//chrome/test:test_support",
     "//chrome/test/base:chrome_render_view_host_test_harness",
@@ -650,6 +658,7 @@ source_set("unit_tests") {
     "//components/password_manager/content/browser",
     "//components/password_manager/core/browser:test_support",
     "//components/policy/core/common:test_support",
+    "//components/sessions:test_support",
     "//components/stream_transport/public",
     "//components/stream_transport/public:buildflags",
     "//components/stream_transport/public:service",
@@ -657,9 +666,12 @@ source_set("unit_tests") {
     "//components/ukm:test_support",
     "//content/public/browser",
     "//skia",
+    "//testing/gmock",
     "//testing/gtest",
     "//third_party/fuzztest",
+    "//ui/base/mojom",
     "//ui/gfx/codec",
+    "//ui/gfx/geometry",
     "//url",
   ]
   if (is_android) {

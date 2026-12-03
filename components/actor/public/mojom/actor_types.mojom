@@ -661,6 +661,19 @@ enum ActionResultCode {
   // runs in the main frame.
   kExecuteJsTargetNotMainFrame = 2303,
 
+  ///////////////////////////////////////////////////////////////////////
+  // Codes 2400-2499: Errors for undo close tab.
+
+  // The profile keeps no closed-tab history, for example in incognito.
+  kUndoCloseTabServiceUnavailable = 2400,
+
+  // There is no recently closed tab to reopen. Closed windows and tab groups
+  // do not count.
+  kUndoCloseTabNoClosedEntries = 2401,
+
+  // The closed tab could not be reopened.
+  kUndoCloseTabRestoreFailed = 2402,
+
   // Please see the comment above about adding new values.
 };
 
