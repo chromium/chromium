@@ -93,6 +93,7 @@
 #include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/frame/frame_owner.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/frame/viewport_data.h"
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
@@ -5009,6 +5010,36 @@ StyleEngine::FindFunctionAcrossScopes(const AtomicString& name,
   return {nullptr, nullptr};
 }
 
+void StyleEngine::AddPendingAnimationStyleRecalc(Element& element) {
+  DCHECK_EQ(&element.GetDocument(), &GetDocument());
+  pending_animation_style_recalc_elements_.insert(&element);
+  if (LocalFrameView* view = GetDocument().View()) {
+    view->ScheduleAnimation(cc::BeginMainFrameReason::kAnimation);
+  }
+}
+
+bool StyleEngine::HasPendingAnimationStyleRecalc(const Element& element) const {
+  return pending_animation_style_recalc_elements_.Contains(
+      const_cast<Element*>(&element));
+}
+
+void StyleEngine::ApplyPendingAnimationStyleRecalcs() {
+  CHECK(!GetDocument().InStyleRecalc());
+  CHECK(!InApplyAnimationUpdate());
+  if (pending_animation_style_recalc_elements_.empty()) {
+    return;
+  }
+  HeapHashSet<WeakMember<Element>> pending;
+  pending.swap(pending_animation_style_recalc_elements_);
+  for (Element* element : pending) {
+    if (!element || !element->isConnected() ||
+        element->GetDocument() != GetDocument()) {
+      continue;
+    }
+    element->SetNeedsAnimationStyleRecalc();
+  }
+}
+
 void StyleEngine::Trace(Visitor* visitor) const {
   visitor->Trace(document_);
   visitor->Trace(injected_user_style_sheets_);
@@ -5041,6 +5072,8 @@ void StyleEngine::Trace(Visitor* visitor) const {
   visitor->Trace(tracker_);
   visitor->Trace(text_tracks_);
   visitor->Trace(vtt_originating_element_);
+  visitor->Trace(applying_animation_update_element_);
+  visitor->Trace(pending_animation_style_recalc_elements_);
   visitor->Trace(parent_for_detached_subtree_);
   visitor->Trace(view_transition_rule_);
   visitor->Trace(view_transition_preview_rule_);

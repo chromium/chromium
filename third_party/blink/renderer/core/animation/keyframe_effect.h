@@ -106,10 +106,7 @@ class CORE_EXPORT KeyframeEffect final : public AnimationEffect {
   bool HasRevert() const;
   const KeyframeEffectModelBase* Model() const { return model_.Get(); }
   KeyframeEffectModelBase* Model() { return model_.Get(); }
-  void SetModel(KeyframeEffectModelBase* model) {
-    DCHECK(model);
-    model_ = model;
-  }
+  void SetModel(KeyframeEffectModelBase* model);
   Priority GetPriority() const { return priority_; }
 
   void NotifySampledEffectRemovedFromEffectStack();

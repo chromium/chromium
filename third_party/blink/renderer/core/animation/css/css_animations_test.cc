@@ -4907,6 +4907,77 @@ TEST_P(CSSAnimationsTest, ColorAnimationUsesIndependentInheritedFastPath) {
             child_style->VisitedDependentColor(GetCSSPropertyColor()));
 }
 
+TEST_P(CSSAnimationsTest,
+       RetargetedAnimationCancellationInvalidatesTargetStyle) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @keyframes k1 {
+        from { color: rgb(255, 0, 0); }
+        to { color: rgb(255, 0, 0); }
+      }
+      @keyframes k2 {
+        from { color: rgb(0, 0, 255); }
+        to { color: rgb(0, 0, 255); }
+      }
+      #owner {
+        animation: k1 100s paused, k2 100s paused;
+      }
+      #local {
+        animation: k1 100s paused, k2 100s paused;
+      }
+      #target {
+        color: rgb(0, 128, 0);
+      }
+    </style>
+    <div id="owner"></div>
+    <div id="local"></div>
+    <div id="target"></div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* owner = GetElementById("owner");
+  Element* local = GetElementById("local");
+  Element* target = GetElementById("target");
+
+  // Cancelling a non-retargeted animation on #local must not trigger a
+  // redundant extra style recalc on #local during ApplyAnimations().
+  unsigned count = GetStyleEngine().StyleForElementCount();
+  local->setAttribute(html_names::kStyleAttr,
+                      AtomicString("animation-name: k1"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(1u, GetStyleEngine().StyleForElementCount() - count);
+  EXPECT_FALSE(GetStyleEngine().HasPendingAnimationStyleRecalcs());
+  EXPECT_EQ(
+      Color::FromRGB(255, 0, 0),
+      local->GetComputedStyle()->VisitedDependentColor(GetCSSPropertyColor()));
+
+  // Retarget #owner's animations to #target.
+  HeapVector<Member<Animation>> animations = owner->getAnimations();
+  ASSERT_EQ(animations.size(), 2u);
+  To<KeyframeEffect>(animations[0]->effect())->setTarget(target);
+  To<KeyframeEffect>(animations[1]->effect())->setTarget(target);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(
+      Color::FromRGB(0, 0, 255),
+      target->GetComputedStyle()->VisitedDependentColor(GetCSSPropertyColor()));
+
+  // Cancel k2 on #owner: PostStyleUpdateScope::ApplyAnimations() must not
+  // dirty style synchronously, and instead records #target for the next style
+  // update so #target picks up k1 before any subsequent layout runs.
+  owner->setAttribute(html_names::kStyleAttr,
+                      AtomicString("animation-name: k1"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(GetDocument().NeedsLayoutTreeUpdate());
+  EXPECT_TRUE(GetStyleEngine().HasPendingAnimationStyleRecalc(*target));
+
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(GetDocument().NeedsLayoutTreeUpdate());
+  EXPECT_FALSE(GetStyleEngine().HasPendingAnimationStyleRecalcs());
+  EXPECT_EQ(
+      Color::FromRGB(255, 0, 0),
+      target->GetComputedStyle()->VisitedDependentColor(GetCSSPropertyColor()));
+}
+
 class CSSAnimationsDeathTest : public RenderingTest {
  public:
   CSSAnimationsDeathTest()

@@ -74,7 +74,7 @@ bool PostStyleUpdateScope::ApplyPseudo() {
 
 void PostStyleUpdateScope::ApplyAnimations() {
   StyleEngine::InApplyAnimationUpdateScope in_apply_animation_update_scope(
-      document_.GetStyleEngine());
+      document_.GetStyleEngine(), /*element=*/nullptr);
 
   HeapHashSet<Member<Element>> pending;
   std::swap(pending, animation_data_.elements_with_pending_updates_);
@@ -85,7 +85,7 @@ void PostStyleUpdateScope::ApplyAnimations() {
       continue;
     }
     StyleEngine::InApplyAnimationUpdateScope element_apply_scope(
-        element->GetDocument().GetStyleEngine());
+        element->GetDocument().GetStyleEngine(), element.Get());
     element_animations->CssAnimations().MaybeApplyPendingUpdate(element.Get());
   }
 

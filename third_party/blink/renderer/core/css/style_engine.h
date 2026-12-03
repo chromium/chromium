@@ -494,14 +494,33 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
     STACK_ALLOCATED();
 
    public:
-    explicit InApplyAnimationUpdateScope(StyleEngine& engine)
-        : auto_reset_(&engine.in_apply_animation_update_, true) {}
+    InApplyAnimationUpdateScope(StyleEngine& engine, const Element* element)
+        : engine_(engine),
+          auto_reset_(&engine.in_apply_animation_update_, true),
+          previous_element_(engine.applying_animation_update_element_.Get()) {
+      engine_.applying_animation_update_element_ = element;
+    }
+    ~InApplyAnimationUpdateScope() {
+      engine_.applying_animation_update_element_ = previous_element_;
+    }
 
    private:
+    StyleEngine& engine_;
     base::AutoReset<bool> auto_reset_;
+    const Element* previous_element_;
   };
 
   bool InApplyAnimationUpdate() const { return in_apply_animation_update_; }
+  bool IsApplyingAnimationUpdateFor(const Element& element) const {
+    return applying_animation_update_element_ == &element;
+  }
+
+  void AddPendingAnimationStyleRecalc(Element& element);
+  bool HasPendingAnimationStyleRecalc(const Element& element) const;
+  bool HasPendingAnimationStyleRecalcs() const {
+    return !pending_animation_style_recalc_elements_.empty();
+  }
+  void ApplyPendingAnimationStyleRecalcs();
 
   class InEnsureComputedStyleScope {
     STACK_ALLOCATED();
@@ -1295,6 +1314,20 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
 
   HeapHashSet<Member<TextTrack>> text_tracks_;
   Member<Element> vtt_originating_element_;
+
+  // The element whose pending CSSAnimationUpdate is currently being applied in
+  // PostStyleUpdateScope::ApplyAnimations(), used to suppress redundant
+  // animation style invalidation on that element while deferring invalidations
+  // for retargeted animations affecting other elements.
+  Member<const Element> applying_animation_update_element_;
+
+  // Elements invalidated via SetNeedsAnimationStyleRecalc() during
+  // PostStyleUpdateScope::ApplyAnimations() (e.g. targets of retargeted CSS
+  // animations or transitions). Drained at the start of the next
+  // UpdateStyleAndLayoutTreeForThisDocument() so PostStyleUpdateScope does not
+  // dirty style or loop, while ensuring ComputedStyle is synchronized with
+  // EffectStack before any subsequent layout or interleaved style recalc.
+  HeapHashSet<WeakMember<Element>> pending_animation_style_recalc_elements_;
 
   // When removing subtrees from the flat tree DOM, whitespace siblings of the
   // root may need to be updated. The LayoutObject parent of the detached

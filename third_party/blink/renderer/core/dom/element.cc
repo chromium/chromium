@@ -7770,7 +7770,12 @@ void Element::SetNeedsAnimationStyleRecalc() {
   if (GetDocument().InStyleRecalc()) {
     return;
   }
-  if (GetDocument().GetStyleEngine().InApplyAnimationUpdate()) {
+  StyleEngine& style_engine = GetDocument().GetStyleEngine();
+  if (style_engine.InApplyAnimationUpdate()) {
+    if (!style_engine.IsApplyingAnimationUpdateFor(*this) &&
+        GetStyleChangeType() == kNoStyleChange) {
+      style_engine.AddPendingAnimationStyleRecalc(*this);
+    }
     return;
   }
   if (GetStyleChangeType() != kNoStyleChange) {

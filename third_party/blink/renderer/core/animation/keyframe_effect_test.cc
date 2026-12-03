@@ -504,6 +504,34 @@ TEST_F(KeyframeEffectTest, RotationTransformsDoNotPreserveAxisAlignment) {
       effect->UpdateBoxSizeAndCheckTransformAxisAlignment(gfx::SizeF()));
 }
 
+TEST_F(AnimationKeyframeEffectV8Test,
+       CopyConstructorResetsPriorityAndEventDelegate) {
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+
+  class DummyEventDelegate : public AnimationEffect::EventDelegate {
+   public:
+    bool RequiresIterationEvents(const AnimationEffect&) override {
+      return false;
+    }
+    void OnEventCondition(const AnimationEffect&, Timing::Phase) override {}
+  };
+
+  auto* delegate = MakeGarbageCollected<DummyEventDelegate>();
+  auto* source = MakeGarbageCollected<KeyframeEffect>(
+      element.Get(), CreateEmptyEffectModel(), Timing(),
+      KeyframeEffect::kTransitionPriority, delegate);
+  ASSERT_EQ(source->GetPriority(), KeyframeEffect::kTransitionPriority);
+  ASSERT_EQ(source->GetEventDelegate(), delegate);
+
+  NonThrowableExceptionState exception_state;
+  KeyframeEffect* clone =
+      KeyframeEffect::Create(script_state, source, exception_state);
+  ASSERT_TRUE(clone);
+  EXPECT_EQ(clone->GetPriority(), KeyframeEffect::kDefaultPriority);
+  EXPECT_EQ(clone->GetEventDelegate(), nullptr);
+}
+
 TEST_F(KeyframeEffectTest, RotationsDoNotPreserveAxisAlignment) {
   auto* effect = GetTwoFrameEffect(CSSPropertyID::kRotate, "10deg", "20deg");
   EXPECT_FALSE(

@@ -2761,9 +2761,11 @@ void Document::UpdateStyleAndLayoutTreeForThisDocument() {
   ViewTransitionUtils::WillUpdateStyleAndLayoutTree(*this);
 
   bool needs_slot_assignment = IsSlotAssignmentDirty();
+  bool has_pending_animation_recalcs =
+      GetStyleEngine().HasPendingAnimationStyleRecalcs();
   bool needs_layout_tree_update = false;
 
-  if (!needs_slot_assignment) {
+  if (!needs_slot_assignment && !has_pending_animation_recalcs) {
     needs_layout_tree_update = NeedsLayoutTreeUpdateForThisDocument();
     if (!needs_layout_tree_update) {
       // Early out for no-op calls before the UMA/UKM measurement is set up to
@@ -2783,6 +2785,11 @@ void Document::UpdateStyleAndLayoutTreeForThisDocument() {
     // NeedsLayoutTreeUpdateForThisDocument().
     GetSlotAssignmentEngine().RecalcSlotAssignments();
     DCHECK(!needs_layout_tree_update) << "Should be postponed above";
+    needs_layout_tree_update = NeedsLayoutTreeUpdateForThisDocument();
+  }
+
+  if (has_pending_animation_recalcs) {
+    GetStyleEngine().ApplyPendingAnimationStyleRecalcs();
     needs_layout_tree_update = NeedsLayoutTreeUpdateForThisDocument();
   }
 
@@ -3001,7 +3008,8 @@ void Document::UpdateStyleAndLayoutTreeForElement(const Element* element,
   }
   DCHECK(!InStyleRecalc())
       << "UpdateStyleAndLayoutTreeForElement called from within style recalc";
-  if (!NeedsLayoutTreeUpdateForNodeIncludingDisplayLocked(*element)) {
+  if (!NeedsLayoutTreeUpdateForNodeIncludingDisplayLocked(*element) &&
+      !GetStyleEngine().HasPendingAnimationStyleRecalc(*element)) {
     return;
   }
 
@@ -3010,6 +3018,10 @@ void Document::UpdateStyleAndLayoutTreeForElement(const Element* element,
       /*include_self=*/false, /*only_cv_auto=*/only_cv_auto);
   ElementLayoutUpgrade upgrade(*element);
   UpdateStyleAndLayoutTree(upgrade);
+  if (element->InActiveDocument() &&
+      GetStyleEngine().HasPendingAnimationStyleRecalc(*element)) {
+    UpdateStyleAndLayoutTree(upgrade);
+  }
 }
 
 void Document::UpdateStyleAndLayoutTreeForSubtree(const Element* element,
@@ -3023,6 +3035,7 @@ void Document::UpdateStyleAndLayoutTreeForSubtree(const Element* element,
       << "UpdateStyleAndLayoutTreeForSubtree called from within style recalc";
 
   if (NeedsLayoutTreeUpdateForNodeIncludingDisplayLocked(*element) ||
+      GetStyleEngine().HasPendingAnimationStyleRecalcs() ||
       element->ChildNeedsStyleRecalc() ||
       element->ChildNeedsStyleInvalidation()) {
     DisplayLockUtilities::ScopedForcedUpdate scoped_update_forced(
