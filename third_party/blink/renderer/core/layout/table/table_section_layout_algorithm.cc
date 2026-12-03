@@ -31,7 +31,9 @@ TableSectionLayoutAlgorithm::TableSectionLayoutAlgorithm(
 // +--------------------------+
 const LayoutResult* TableSectionLayoutAlgorithm::Layout() {
   const auto& constraint_space = GetConstraintSpace();
-  const TableConstraintSpaceData& table_data = *constraint_space.TableData();
+  const TableConstraintSpaceData::ActiveLayoutScope table_data_scope(
+      constraint_space.TableData());
+  const TableConstraintSpaceData& table_data = *table_data_scope;
   const auto& section =
       table_data.sections[constraint_space.TableSectionIndex()];
   const wtf_size_t start_row_index = section.start_row_index;
