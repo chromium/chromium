@@ -1268,7 +1268,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                 // The title parameter is nullable to support partial updates (null indicates no
                 // change), but titleChanged guarantees it is non-null here. assumeNonNull is
                 // required because static analysis (NullAway) cannot track this dependency.
-                observer.didChangeTabGroupTitle(rawToken, assumeNonNull(title));
+                observer.didChangeTabGroupTitle(tabGroupId, assumeNonNull(title));
             }
             if (colorChanged) {
                 observer.didChangeTabGroupColor(rawToken, assumeNonNull(sanitizedColorId));

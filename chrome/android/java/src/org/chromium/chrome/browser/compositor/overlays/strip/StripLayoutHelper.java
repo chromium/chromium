@@ -320,8 +320,9 @@ public class StripLayoutHelper
                 }
 
                 @Override
-                public void didChangeTabGroupTitle(Token tabGroupId, @Nullable String newTitle) {
-                    updateGroupTextAndSharedState(tabGroupId);
+                public void didChangeTabGroupTitle(
+                        TabGroupId tabGroupId, @Nullable String newTitle) {
+                    updateGroupTextAndSharedState(tabGroupId.getToken());
                     mRenderHost.requestRender();
                 }
 

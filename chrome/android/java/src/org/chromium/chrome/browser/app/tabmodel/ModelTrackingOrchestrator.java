@@ -44,6 +44,7 @@ import org.chromium.chrome.browser.tabmodel.TabPersistenceUtils;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.tab_groups.TabGroupColorId;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tabs.TabStripCollection;
 import org.chromium.url.GURL;
 
@@ -650,7 +651,7 @@ public class ModelTrackingOrchestrator {
             }
 
             @Override
-            public void didChangeTabGroupTitle(Token tabGroupId, @Nullable String newTitle) {
+            public void didChangeTabGroupTitle(TabGroupId tabGroupId, @Nullable String newTitle) {
                 saveStructureSnapshot(
                         incognito, /* clearUnusedNodes= */ false, CallbackUtils.emptyRunnable());
             }

@@ -145,9 +145,7 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
                             Tab movedTab, int tabModelOldIndex, int tabModelNewIndex) {
                         if (tabModelNewIndex == tabModelOldIndex) return;
                         moveTabItem(movedTab);
-                        updateGroupItem(
-                                TabGroupId.toOptionalToken(movedTab.getTabGroupId()),
-                                PayloadType.TAB_GROUP_ORDER);
+                        updateGroupItem(movedTab.getTabGroupId(), PayloadType.TAB_GROUP_ORDER);
                     }
 
                     @Override
@@ -158,18 +156,18 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
                             TabItem existingItem = syncTabItem(movedTab);
                             updateTabItem(existingItem, PayloadType.GROUP_MEMBERSHIP);
                         }
-                        updateGroupItem(oldTabGroupId.getToken(), PayloadType.GROUP_MEMBERSHIP);
+                        updateGroupItem(oldTabGroupId, PayloadType.GROUP_MEMBERSHIP);
                     }
 
                     @Override
-                    public void didChangeTabGroupTitle(Token tabGroupId, String newTitle) {
+                    public void didChangeTabGroupTitle(TabGroupId tabGroupId, String newTitle) {
                         updateGroupItem(tabGroupId, PayloadType.TITLE);
                     }
 
                     @Override
                     public void didChangeTabGroupColor(
                             Token tabGroupId, @TabGroupColorId int newColor) {
-                        updateGroupItem(tabGroupId, PayloadType.COLOR);
+                        updateGroupItem(TabGroupId.fromRawToken(tabGroupId), PayloadType.COLOR);
                     }
 
                     @Override
@@ -291,8 +289,7 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
         // Unconditionally remove the tab item (no-op when collapsed, removes the child row when
         // expanded) and refresh the parent group header if grouped.
         removeTabItem(tab.getId());
-        updateGroupItem(
-                TabGroupId.toOptionalToken(tab.getTabGroupId()), PayloadType.GROUP_MEMBERSHIP);
+        updateGroupItem(tab.getTabGroupId(), PayloadType.GROUP_MEMBERSHIP);
     }
 
     /**
@@ -326,9 +323,9 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
     }
 
     /** Updates the existing {@link TabGroupItem} in {@link #mItems} and notifies observers. */
-    private void updateGroupItem(@Nullable Token tabGroupId, @PayloadType int payload) {
+    private void updateGroupItem(@Nullable TabGroupId tabGroupId, @PayloadType int payload) {
         if (tabGroupId == null) return;
-        int index = indexOfTabGroupId(tabGroupId);
+        int index = indexOfTabGroupId(tabGroupId.getToken());
         if (index == TabList.INVALID_TAB_INDEX) return;
         updateGroupItemAt(index, payload);
     }

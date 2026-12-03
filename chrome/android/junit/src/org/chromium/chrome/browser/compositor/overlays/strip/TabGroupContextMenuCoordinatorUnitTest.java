@@ -710,7 +710,7 @@ public class TabGroupContextMenuCoordinatorUnitTest {
         // A remote sync update arrives while the menu is showing.
         mTabGroupContextMenuCoordinator
                 .getTabGroupObserverForTesting()
-                .didChangeTabGroupTitle(TAB_GROUP_ID, "Remote Sync Title");
+                .didChangeTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), "Remote Sync Title");
         assertEquals("Remote Sync Title", groupTitleEditText.getText().toString());
 
         // Dismiss menu without further user edits; verify local edit does not overwrite remote

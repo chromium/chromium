@@ -2374,16 +2374,17 @@ public class TabGridDialogMediatorUnitTest {
         List<Tab> tabGroup = new ArrayList<>(Arrays.asList(mTab1, mTab2));
         createTabGroup(tabGroup, TAB_GROUP_ID);
 
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+        when(mTabModel.getTabGroupTitle(LOCAL_TAB_GROUP_ID.tabGroupId))
                 .thenReturn(CUSTOMIZED_DIALOG_TITLE);
         assertTrue(mMediator.onReset(tabGroup));
 
         assertEquals(CUSTOMIZED_DIALOG_TITLE, mModel.get(TabGridDialogProperties.HEADER_TITLE));
 
         String newTitle = "BAR";
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(newTitle);
-        mTabGroupObserverCaptor.getValue().didChangeTabGroupTitle(TAB_GROUP_ID, newTitle);
+        when(mTabModel.getTabGroupTitle(LOCAL_TAB_GROUP_ID.tabGroupId)).thenReturn(newTitle);
+        mTabGroupObserverCaptor
+                .getValue()
+                .didChangeTabGroupTitle(LOCAL_TAB_GROUP_ID.tabGroupId, newTitle);
 
         assertThat(mModel.get(TabGridDialogProperties.HEADER_TITLE), equalTo(newTitle));
     }

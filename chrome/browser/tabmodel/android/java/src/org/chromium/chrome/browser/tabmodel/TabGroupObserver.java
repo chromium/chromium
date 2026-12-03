@@ -116,7 +116,7 @@ public interface TabGroupObserver {
      * @param tabGroupId The tab group id.
      * @param newTitle The new title.
      */
-    default void didChangeTabGroupTitle(Token tabGroupId, String newTitle) {}
+    default void didChangeTabGroupTitle(TabGroupId tabGroupId, String newTitle) {}
 
     /**
      * This method is called after a new color is set on a tab group.

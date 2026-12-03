@@ -139,8 +139,8 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tok
     private final TabGroupObserver mTabGroupObserver =
             new TabGroupObserver() {
                 @Override
-                public void didChangeTabGroupTitle(Token tabGroupId, String newTitle) {
-                    if (isMenuShowing() && mTabGroupId.equals(tabGroupId)) {
+                public void didChangeTabGroupTitle(TabGroupId tabGroupId, String newTitle) {
+                    if (isMenuShowing() && mTabGroupId.equals(tabGroupId.getToken())) {
                         if (mGroupTitleEditText != null) {
                             String currentText = mGroupTitleEditText.getText().toString();
                             boolean isTextUnchanged = currentText.equals(newTitle);

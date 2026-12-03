@@ -464,7 +464,7 @@ public class NestedLayoutDelegateUnitTest {
 
     @Test
     public void testDidChangeTabGroupTitle() {
-        mDelegate.didChangeTabGroupTitle(TAB_GROUP_ID, "New Title");
+        mDelegate.didChangeTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), "New Title");
         verify(mMediator).updateTabGroupTitle(TAB_GROUP_ID);
     }
 

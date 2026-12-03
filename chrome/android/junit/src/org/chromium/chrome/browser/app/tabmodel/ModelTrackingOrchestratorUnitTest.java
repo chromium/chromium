@@ -571,8 +571,8 @@ public class ModelTrackingOrchestratorUnitTest {
         verify(mRegularTabModel).addTabGroupObserver(mTabGroupObserverCaptor.capture());
         TabGroupObserver observer = mTabGroupObserverCaptor.getValue();
 
-        Token groupId = Token.createRandom();
-        observer.didChangeTabGroupCollapsed(groupId, true, false);
+        TabGroupId groupId = TabGroupId.generateNew();
+        observer.didChangeTabGroupCollapsed(groupId.getToken(), true, false);
         observer.didChangeTabGroupTitle(groupId, "New Title");
 
         // Verifies saveStructureSnapshot is called for collapsing and title changes.

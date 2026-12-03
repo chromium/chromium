@@ -1486,8 +1486,8 @@ public class TabCollectionTabModelImplTest {
         TabGroupObserver titleObserver =
                 new TabGroupObserver() {
                     @Override
-                    public void didChangeTabGroupTitle(Token id, String newTitle) {
-                        assertEquals(tabGroupToken, id);
+                    public void didChangeTabGroupTitle(TabGroupId id, String newTitle) {
+                        assertEquals(tabGroupId, id);
                         assertEquals(testTitle, newTitle);
                         titleChangedHelper.notifyCalled();
                     }
@@ -1505,8 +1505,8 @@ public class TabCollectionTabModelImplTest {
         TabGroupObserver titleDeleteObserver =
                 new TabGroupObserver() {
                     @Override
-                    public void didChangeTabGroupTitle(Token id, String newTitle) {
-                        assertEquals(tabGroupToken, id);
+                    public void didChangeTabGroupTitle(TabGroupId id, String newTitle) {
+                        assertEquals(tabGroupId, id);
                         assertEquals(UNSET_TAB_GROUP_TITLE, newTitle);
                         titleDeletedHelper.notifyCalled();
                     }
@@ -1669,8 +1669,8 @@ public class TabCollectionTabModelImplTest {
         TabGroupObserver observer =
                 new TabGroupObserver() {
                     @Override
-                    public void didChangeTabGroupTitle(Token groupTitleId, String groupTitle) {
-                        if (!tabGroupToken.equals(groupTitleId)) return;
+                    public void didChangeTabGroupTitle(TabGroupId groupTitleId, String groupTitle) {
+                        if (!tabGroupId.equals(groupTitleId)) return;
 
                         assertEquals(newTitle, groupTitle);
                         titleCallback.notifyCalled();
@@ -1735,7 +1735,7 @@ public class TabCollectionTabModelImplTest {
         TabGroupObserver observer =
                 new TabGroupObserver() {
                     @Override
-                    public void didChangeTabGroupTitle(Token groupTitleId, String groupTitle) {
+                    public void didChangeTabGroupTitle(TabGroupId groupTitleId, String groupTitle) {
                         callbackHelper.notifyCalled();
                     }
 
@@ -1978,8 +1978,8 @@ public class TabCollectionTabModelImplTest {
         TabGroupObserver observer =
                 new TabGroupObserver() {
                     @Override
-                    public void didChangeTabGroupTitle(Token groupTitleId, String groupTitle) {
-                        if (!tabGroupToken.equals(groupTitleId)) return;
+                    public void didChangeTabGroupTitle(TabGroupId groupTitleId, String groupTitle) {
+                        if (!tabGroupId.equals(groupTitleId)) return;
 
                         assertEquals(UNSET_TAB_GROUP_TITLE, groupTitle);
                         titleCallback.notifyCalled();

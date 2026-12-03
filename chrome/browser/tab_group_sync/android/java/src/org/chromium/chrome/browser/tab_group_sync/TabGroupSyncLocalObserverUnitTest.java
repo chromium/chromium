@@ -664,15 +664,19 @@ public class TabGroupSyncLocalObserverUnitTest {
     @Test
     public void testDidChangeTitle() {
         // Valid title.
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(TOKEN_1))).thenReturn(TITLE_1);
-        mTabGroupObserverCaptor.getValue().didChangeTabGroupTitle(TOKEN_1, TITLE_1);
+        when(mTabModel.getTabGroupTitle(LOCAL_TAB_GROUP_ID_1.tabGroupId)).thenReturn(TITLE_1);
+        mTabGroupObserverCaptor
+                .getValue()
+                .didChangeTabGroupTitle(LOCAL_TAB_GROUP_ID_1.tabGroupId, TITLE_1);
         verify(mTabGroupSyncService, times(1))
                 .updateVisualData(eq(LOCAL_TAB_GROUP_ID_1), eq(TITLE_1), anyInt());
 
         // Unset title.
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(TOKEN_1)))
+        when(mTabModel.getTabGroupTitle(LOCAL_TAB_GROUP_ID_1.tabGroupId))
                 .thenReturn(UNSET_TAB_GROUP_TITLE);
-        mTabGroupObserverCaptor.getValue().didChangeTabGroupTitle(TOKEN_1, UNSET_TAB_GROUP_TITLE);
+        mTabGroupObserverCaptor
+                .getValue()
+                .didChangeTabGroupTitle(LOCAL_TAB_GROUP_ID_1.tabGroupId, UNSET_TAB_GROUP_TITLE);
         verify(mTabGroupSyncService, times(1))
                 .updateVisualData(eq(LOCAL_TAB_GROUP_ID_1), eq(UNSET_TAB_GROUP_TITLE), anyInt());
     }
@@ -689,9 +693,11 @@ public class TabGroupSyncLocalObserverUnitTest {
 
     @Test
     public void testDidChangeTitleAndColorForNonExistingGroup() {
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TOKEN_1))).thenReturn(false);
+        when(mTabModel.containsTabGroup(LOCAL_TAB_GROUP_ID_1.tabGroupId)).thenReturn(false);
         // Handle updates for non-existing groups.
-        mTabGroupObserverCaptor.getValue().didChangeTabGroupTitle(TOKEN_1, TITLE_1);
+        mTabGroupObserverCaptor
+                .getValue()
+                .didChangeTabGroupTitle(LOCAL_TAB_GROUP_ID_1.tabGroupId, TITLE_1);
         verify(mTabGroupSyncService, never()).updateVisualData(any(), any(), anyInt());
 
         // Handle updates for non-existing groups.

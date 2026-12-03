@@ -894,7 +894,8 @@ public class GroupedTabListDataProviderUnitTest extends TabListDataProviderTestB
         groupTabs(TAB_GROUP_ID, mTab1, mTab2);
         setUpProviderWithTabs(/* supportsGroupExpansion= */ false, mTab1, mTab2);
 
-        mTabGroupObserver.didChangeTabGroupTitle(TAB_GROUP_ID, "New Title");
+        mTabGroupObserver.didChangeTabGroupTitle(
+                TabGroupId.fromRawToken(TAB_GROUP_ID), "New Title");
 
         verify(mObserver)
                 .onItemUpdated(
@@ -908,7 +909,8 @@ public class GroupedTabListDataProviderUnitTest extends TabListDataProviderTestB
     public void testDidChangeTabGroupTitle_UnknownGroup_NoOps() {
         setUpProviderWithTabs(/* supportsGroupExpansion= */ false, mTab1);
 
-        mTabGroupObserver.didChangeTabGroupTitle(TAB_GROUP_ID, "New Title");
+        mTabGroupObserver.didChangeTabGroupTitle(
+                TabGroupId.fromRawToken(TAB_GROUP_ID), "New Title");
 
         verifyNoMoreInteractions(mObserver);
         assertItems(item(TAB1_ID));

@@ -439,12 +439,12 @@ public class TabGridDialogMediator
                         if (!isVisible()) return;
 
                         // Ignore updates to tabs in other tab groups.
-                        Token tabGroupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
+                        TabGroupId tabGroupId = tab.getTabGroupId();
                         if (!currentTabGroupIdMatches(tabGroupId)) {
                             return;
                         }
 
-                        List<Tab> relatedTabs = getTabsInGroup(tabGroupId);
+                        List<Tab> relatedTabs = getTabsInGroup(mCurrentTabGroupId);
                         // If the group is empty, update the animation and hide the dialog.
                         if (relatedTabs.isEmpty()) {
                             hideDialog(false);
@@ -544,7 +544,7 @@ public class TabGridDialogMediator
         mTabGroupObserver =
                 new TabGroupObserver() {
                     @Override
-                    public void didChangeTabGroupTitle(Token tabGroupId, String newTitle) {
+                    public void didChangeTabGroupTitle(TabGroupId tabGroupId, String newTitle) {
                         if (currentTabGroupIdMatches(tabGroupId)
                                 && !Objects.equals(
                                         mModel.get(TabGridDialogProperties.HEADER_TITLE),
@@ -557,23 +557,21 @@ public class TabGridDialogMediator
                     @Override
                     public void didChangeTabGroupColor(
                             Token tabGroupId, @TabGroupColorId int newColor) {
-                        if (currentTabGroupIdMatches(tabGroupId)) {
+                        if (currentTabGroupIdMatches(TabGroupId.fromRawToken(tabGroupId))) {
                             mModel.set(TabGridDialogProperties.TAB_GROUP_COLOR_ID, newColor);
                         }
                     }
 
                     @Override
                     public void didMoveTabOutOfGroup(Tab movedTab, TabGroupId oldTabGroupId) {
-                        if (!isVisible() || !currentTabGroupIdMatches(oldTabGroupId.getToken()))
-                            return;
+                        if (!isVisible() || !currentTabGroupIdMatches(oldTabGroupId)) return;
                         updateDialog();
                     }
 
                     @Override
                     public void didMergeTabToGroup(Tab movedTab, boolean isDestinationTab) {
                         if (!isVisible() || mCurrentTabGroupId == null) return;
-                        if (currentTabGroupIdMatches(
-                                TabGroupId.toOptionalToken(movedTab.getTabGroupId()))) {
+                        if (currentTabGroupIdMatches(movedTab.getTabGroupId())) {
                             updateDialog();
                         }
                     }
@@ -947,7 +945,7 @@ public class TabGridDialogMediator
         assumeNonNull(tabModel);
         Tab currentTab = tabModel.getCurrentTabSupplier().get();
         if (currentTab == null) return;
-        if (!currentTabGroupIdMatches(TabGroupId.toOptionalToken(currentTab.getTabGroupId()))) {
+        if (!currentTabGroupIdMatches(currentTab.getTabGroupId())) {
             mModel.set(TabGridDialogProperties.INITIAL_SCROLL_INDEX, 0);
             return;
         }
@@ -1123,10 +1121,9 @@ public class TabGridDialogMediator
                         collaborationId,
                         mTransitiveSharedGroupObserver.getCollaborationIdSupplier().get());
 
-        if (!currentTabGroupIdMatches(tabGroupId)) return;
-        EitherGroupId eitherId =
-                EitherGroupId.createLocalId(
-                        new LocalTabGroupId(TabGroupId.fromRawToken(tabGroupId)));
+        TabGroupId groupId = TabGroupId.fromRawToken(tabGroupId);
+        if (!currentTabGroupIdMatches(groupId)) return;
+        EitherGroupId eitherId = EitherGroupId.createLocalId(new LocalTabGroupId(groupId));
 
         if (menuId == R.id.ungroup_tab || menuId == R.id.select_tabs) {
             RecordUserAction.record("TabGridDialogMenu.SelectTabs");
@@ -1521,8 +1518,10 @@ public class TabGridDialogMediator
         }
     }
 
-    private boolean currentTabGroupIdMatches(@Nullable Token otherTabGroupId) {
-        return mCurrentTabGroupId != null && mCurrentTabGroupId.equals(otherTabGroupId);
+    private boolean currentTabGroupIdMatches(@Nullable TabGroupId otherTabGroupId) {
+        return mCurrentTabGroupId != null
+                && otherTabGroupId != null
+                && mCurrentTabGroupId.equals(otherTabGroupId.getToken());
     }
 
     @Nullable Token getCurrentTabGroupIdForTesting() {

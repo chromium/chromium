@@ -789,7 +789,7 @@ public class GroupedLayoutDelegateUnitTest {
     @Test
     public void testDidChangeTabGroupTitle() {
         String newTitle = "New Title";
-        mDelegate.didChangeTabGroupTitle(TAB_GROUP_ID, newTitle);
+        mDelegate.didChangeTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), newTitle);
         verify(mMediator).updateTabGroupTitle(TAB_GROUP_ID);
     }
 
