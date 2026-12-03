@@ -71,7 +71,7 @@ table.request-response td {
 }
 
 .expander::before {
-  content: '▶';
+  content: '\25b6'; /* right-pointing triangle */
   cursor: pointer;
   display: inline-block;
   transition: transform 0.1s;

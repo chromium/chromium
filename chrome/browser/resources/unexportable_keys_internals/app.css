@@ -57,11 +57,11 @@ th {
 }
 
 .sort-header[aria-sort='ascending']::after {
-  content: ' ▲';
+  content: ' \25b2'; /* up-pointing triangle */
 }
 
 .sort-header[aria-sort='descending']::after {
-  content: ' ▼';
+  content: ' \25bc'; /* down-pointing triangle */
 }
 
 .wrapped-key {

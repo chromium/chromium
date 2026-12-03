@@ -14,6 +14,14 @@ export default {
     'declaration-block-no-duplicate-custom-properties': true,
     'declaration-block-no-duplicate-properties': true,
     'declaration-block-no-shorthand-property-overrides': true,
+    'declaration-property-value-disallowed-list': [
+      {'/.*/': [/[^\x00-\x7f]/]},
+      {
+        message: (prop, value) =>
+            `Unexpected non-ASCII character in '${prop}: ${value}'. ` +
+            'Use CSS hex escapes (e.g. \'\\2022\') instead.',
+      },
+    ],
     'declaration-property-value-no-unknown': true,
     'function-calc-no-unspaced-operator': true,
     'function-no-unknown': true,

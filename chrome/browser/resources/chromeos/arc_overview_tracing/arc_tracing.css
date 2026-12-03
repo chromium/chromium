@@ -148,7 +148,7 @@
 }
 
 .arc-tracing-close-button::after {
-  content: '✖'; /* UTF-8 symbol */
+  content: '\2716'; /* heavy multiplication x */
 }
 
 .arc-tracing-dot {

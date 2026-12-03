@@ -79,12 +79,12 @@ table th[data-sort-key] {
 }
 
 table th.sort-column::after {
-  content: ' ▲';
+  content: ' \25b2'; /* up-pointing triangle */
   font-size: 10px;
 }
 
 table th.sort-column-reverse::after {
-  content: ' ▼';
+  content: ' \25bc'; /* down-pointing triangle */
   font-size: 10px;
 }
 

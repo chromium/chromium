@@ -11,6 +11,7 @@ webui_sources = set(
     'generate_zip.py',
     'minify_js.py',
     'rollup_plugin.mjs',
+    'stylelint.config_base.mjs',
     'stylelint.py',
     'lit_template_formatter/html_utils.js',
     'lit_template_formatter/format_html.js',

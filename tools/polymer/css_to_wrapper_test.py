@@ -146,6 +146,32 @@ class CssToWrapperTest(unittest.TestCase):
       'css_to_wrapper/expected/foo_relative_style.css.ts',
     )
 
+  def testCssToWrapperBackslashEscapes(self):
+    for minify in [False, True]:
+      with tempfile.TemporaryDirectory(dir=_HERE_DIR) as out_dir:
+        args = [
+          '--in_folder',
+          os.path.join(_HERE_DIR, 'tests'),
+          '--out_folder',
+          out_dir,
+          '--in_files',
+          'css_to_wrapper/foo_backslash_lit.css',
+        ]
+        if minify:
+          args.append('--minify')
+        css_to_wrapper.main(args)
+        out_path = os.path.join(
+          out_dir, 'css_to_wrapper/foo_backslash_lit.css.ts'
+        )
+        with open(out_path, 'r', encoding='utf-8') as f:
+          actual = f.read()
+        expected_css = (
+          ".sort-arrow::after{content:'\\\\25b2'}"
+          if minify
+          else ".sort-arrow::after {\n  content: '\\\\25b2';\n}"
+        )
+        self.assertIn(f'css`{expected_css}`', actual)
+
 
 if __name__ == '__main__':
   unittest.main()

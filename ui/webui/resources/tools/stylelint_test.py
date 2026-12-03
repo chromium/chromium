@@ -56,6 +56,20 @@ class StylelintTest(unittest.TestCase):
     _EXPECTED_STRING = "block-no-empty"
     self.assertTrue(_EXPECTED_STRING in str(context.exception))
 
+  def testNonAscii(self):
+    self._run_test(["non_ascii_escaped.css"])
+    actual_contents = self._read_file(
+      os.path.join(self._out_dir, "stylelint_result.txt")
+    )
+    self.assertMultiLineEqual("OK", actual_contents)
+
+    with self.assertRaises(RuntimeError) as context:
+      self._run_test(["non_ascii_violation.css"])
+    self.assertIn(
+      "declaration-property-value-disallowed-list", str(context.exception)
+    )
+    self.assertIn("Unexpected non-ASCII character", str(context.exception))
+
 
 if __name__ == "__main__":
   unittest.main()

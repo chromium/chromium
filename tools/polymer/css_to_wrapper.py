@@ -291,6 +291,10 @@ def main(argv):
         'Unexpected empty CSS file found: ' + in_file
       )
 
+    # Escape backslashes so CSS hex escapes (e.g. '\25b2') survive embedding
+    # inside JavaScript template literals.
+    content = content.replace('\\', '\\\\')
+
     # Extract the URL scheme that should be used for absolute URL imports.
     scheme = None
     if metadata['scheme'] in ['default', 'chrome']:
