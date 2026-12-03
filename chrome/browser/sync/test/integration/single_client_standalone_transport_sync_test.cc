@@ -87,15 +87,8 @@ class SingleClientStandaloneTransportSyncTest : public SyncTest {
   // but now only runs in transport mode. It might be worth renaming or merging
   // with other tests.
   SingleClientStandaloneTransportSyncTest() : SyncTest(SINGLE_CLIENT) {
-    override_features_.InitWithFeatures(
-        /*enabled_features=*/
-        {
-#if BUILDFLAG(IS_CHROMEOS)
-            syncer::kSyncEnableContactInfoDataTypeForCustomPassphraseUsers,
-#endif  // BUILDFLAG(IS_CHROMEOS)
-            switches::kSyncEnableBookmarksInTransportMode,
-        },
-        /*disabled_features=*/{});
+    override_features_.InitAndEnableFeature(
+        switches::kSyncEnableBookmarksInTransportMode);
   }
 
   SyncTest::SetupSyncMode GetSetupSyncMode() const override {
@@ -361,8 +354,8 @@ IN_PROC_BROWSER_TEST_F(SingleClientStandaloneTransportSyncTest,
 
   // CONTACT_INFO is controlled by the kAutofill datatype. With a custom
   // passphrase, it's additionally guarded by
-  // IsContactInfoDataTypeForCustomPassphraseUsersEnabled(). It is enabled by
-  // default on mobile and desktop, and enabled by this test on ChromeOS.
+  // IsContactInfoDataTypeForCustomPassphraseUsersEnabled(), which is enabled by
+  // default on all platforms.
   EXPECT_TRUE(
       GetSyncService(0)->GetActiveDataTypes().Has(syncer::CONTACT_INFO));
 }
