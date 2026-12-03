@@ -501,7 +501,6 @@ component("base") {
     "//net",
     "//third_party/brotli:dec",
     "//third_party/icu",
-    "//third_party/modp_b64",
     "//third_party/zlib",
     "//third_party/zlib/google:compression_utils",
     "//third_party/zstd:decompress",
