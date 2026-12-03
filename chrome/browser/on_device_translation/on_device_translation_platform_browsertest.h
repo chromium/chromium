@@ -121,6 +121,8 @@ class OnDeviceTranslationPlatformBrowserTest : public PlatformBrowserTest {
   content::RenderFrameHost* AddIframe(size_t index);
   // Removes the iframe that `AddIframe(index)` added.
   void RemoveIframe(size_t index);
+  // The origin of the iframe that `AddIframe(index)` adds.
+  static url::Origin GetIframeOrigin(size_t index);
 
  private:
   base::test::ScopedFeatureList feature_list_;

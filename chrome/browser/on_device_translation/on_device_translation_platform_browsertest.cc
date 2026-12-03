@@ -23,9 +23,13 @@
 #include <tuple>
 #include <utility>
 
+#include "base/check.h"
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/no_destructor.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -34,6 +38,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/values.h"
 #include "build/android_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
@@ -46,11 +51,17 @@
 #include "chrome/test/base/chrome_test_utils.h"
 #include "components/keyed_service/content/browser_context_keyed_service_factory.h"
 #include "components/language/core/browser/pref_names.h"
+#include "components/metrics/content/subprocess_metrics_provider.h"
 #include "components/on_device_translation/features.h"
 #include "components/on_device_translation/installer.h"
 #include "components/on_device_translation/public/language_pack.h"
 #include "components/on_device_translation/service/test/test_util.h"
+#include "components/on_device_translation/service_controller.h"
 #include "components/on_device_translation/service_controller_manager.h"
+#include "components/policy/core/browser/browser_policy_connector.h"
+#include "components/policy/core/common/mock_configuration_policy_provider.h"
+#include "components/policy/core/common/policy_map.h"
+#include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/network_service_instance.h"
 #include "content/public/browser/render_frame_host.h"
@@ -383,6 +394,12 @@ void OnDeviceTranslationPlatformBrowserTest::RemoveIframe(size_t index) {
       "removed");
 }
 
+// static
+url::Origin OnDeviceTranslationPlatformBrowserTest::GetIframeOrigin(
+    size_t index) {
+  return url::Origin::Create(GetIframeUrl(index));
+}
+
 namespace {
 
 // Tests `availability()` before and after the language pack is installed.
@@ -686,6 +703,79 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
               ElementsAre(LanguagePackKey::kEn_Es));
 }
 
+// Tests the Translator API with the TranslatorAPIAllowed policy.
+class OnDeviceTranslationPolicyBrowserTest
+    : public OnDeviceTranslationPlatformBrowserTest {
+ public:
+  void SetUpInProcessBrowserTestFixture() override {
+    OnDeviceTranslationPlatformBrowserTest::SetUpInProcessBrowserTestFixture();
+    policy_provider_.SetDefaultReturns(
+        /*is_initialization_complete_return=*/true,
+        /*is_first_policy_load_complete_return=*/true);
+    policy::BrowserPolicyConnector::SetPolicyProviderForTesting(
+        &policy_provider_);
+  }
+
+ protected:
+  void SetTranslatorApiAllowed(bool allowed) {
+    policy::PolicyMap policies;
+    // Android lists the policy as future_on, so it only applies when it is
+    // listed in EnableExperimentalPolicies.
+    base::ListValue experimental_policies;
+    experimental_policies.Append(policy::key::kTranslatorAPIAllowed);
+    policies.Set(policy::key::kEnableExperimentalPolicies,
+                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
+                 policy::POLICY_SOURCE_PLATFORM,
+                 base::Value(std::move(experimental_policies)), nullptr);
+    policies.Set(policy::key::kTranslatorAPIAllowed,
+                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
+                 policy::POLICY_SOURCE_CLOUD, base::Value(allowed), nullptr);
+    policy_provider_.UpdateChromePolicy(policies);
+  }
+
+ private:
+  testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
+};
+
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPolicyBrowserTest,
+                       DisallowedByPolicy) {
+  installer().InstallLanguagePackNow(LanguagePackKey::kEn_Es);
+  SetTranslatorApiAllowed(false);
+  EXPECT_EQ(GetAvailability("en", "es"), "unavailable");
+
+  std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
+      ObserveConsole("The translation is disallowed by policy.");
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), kCreateError);
+  EXPECT_TRUE(console_observer->Wait());
+  EXPECT_FALSE(
+      GetServiceControllerManager()->IsServiceRunning(GetTestOrigin()));
+
+  // The policy applies without a restart.
+  SetTranslatorApiAllowed(true);
+  EXPECT_EQ(GetAvailability("en", "es"), "available");
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
+}
+
+// Tests a device with less RAM than TranslationAPIMinPhysicalMemoryMB.
+class OnDeviceTranslationLowMemoryDeviceBrowserTest
+    : public OnDeviceTranslationPlatformBrowserTest {
+ public:
+  OnDeviceTranslationLowMemoryDeviceBrowserTest()
+      : OnDeviceTranslationPlatformBrowserTest(
+            {{kTranslationAPIMinPhysicalMemoryMB.name, "2147483647"}}) {}
+};
+
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationLowMemoryDeviceBrowserTest,
+                       Unavailable) {
+  EXPECT_EQ(GetAvailability("en", "es"), "unavailable");
+
+  std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
+      ObserveConsole("Translation is not supported on this device.");
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), kCreateError);
+  EXPECT_TRUE(console_observer->Wait());
+  // No language pack is downloaded for a device that can't use it.
+  EXPECT_THAT(installer().requested_language_packs(), IsEmpty());
+}
 // Tests the free disk space check across `availability()` and `create()`.
 class OnDeviceTranslationLowDiskSpaceBrowserTest
     : public OnDeviceTranslationPlatformBrowserTest {
@@ -865,6 +955,231 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationMeteredKillswitchBrowserTest,
   EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
   EXPECT_THAT(installer().requested_language_packs(),
               ElementsAre(LanguagePackKey::kEn_Es));
+}
+
+// Tests the input size limit of `translate()` and `translateStreaming()`.
+// Android has a limit by default. The test sets the same limit elsewhere.
+class OnDeviceTranslationInputLimitBrowserTest
+    : public OnDeviceTranslationPlatformBrowserTest {
+ public:
+  OnDeviceTranslationInputLimitBrowserTest()
+      : OnDeviceTranslationPlatformBrowserTest(
+#if BUILDFLAG(IS_ANDROID)
+            {}
+#else
+            {{kTranslationAPIMaxInputSizeBytes.name, "262144"}}
+#endif
+        ) {
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationInputLimitBrowserTest,
+                       LargeInputFails) {
+  installer().InstallLanguagePackNow(LanguagePackKey::kEn_Es);
+  EXPECT_EQ(EvalJsCatchingError(GetWebContents(), R"(
+      const translator = await Translator.create({
+        sourceLanguage: 'en',
+        targetLanguage: 'es',
+      });
+      const limit = 256 * 1024;
+      if (translator.inputQuota !== limit) {
+        return 'Unexpected inputQuota: ' + translator.inputQuota;
+      }
+      const emptyUsage = await translator.measureInputUsage('');
+      if (emptyUsage !== 0) {
+        return 'Unexpected empty usage: ' + emptyUsage;
+      }
+      const multibyteUsage =
+          await translator.measureInputUsage('\u00e9'.repeat(10));
+      if (multibyteUsage !== 20) {
+        return 'Unexpected multibyte usage: ' + multibyteUsage;
+      }
+      const result = await translator.translate('a'.repeat(limit));
+      if (result.length !== 'en to es: '.length + limit) {
+        return `Unexpected length: ${result.length}`;
+      }
+      const errors = [];
+      try {
+        await translator.translate('a'.repeat(limit + 1));
+      } catch (e) {
+        if (e.quota !== translator.inputQuota) {
+          return 'translate quota mismatch: ' + e.quota;
+        }
+        errors.push(`${e.name} ${e.requested} ${e.quota}`);
+      }
+      try {
+        for await (const chunk of
+                   translator.translateStreaming('a'.repeat(limit + 1))) {
+        }
+      } catch (e) {
+        if (e.quota !== translator.inputQuota) {
+          return 'stream quota mismatch: ' + e.quota;
+        }
+        errors.push(`${e.name} ${e.requested} ${e.quota}`);
+      }
+      return errors.join('|');
+  )"),
+            "QuotaExceededError 262145 262144|QuotaExceededError 262145 "
+            "262144");
+}
+
+// Tests the limit on translation services per profile, using a long idle
+// timeout so the test covers evicting a running-but-idle service.
+class OnDeviceTranslationServiceLimitBrowserTest
+    : public OnDeviceTranslationPlatformBrowserTest {
+ public:
+  OnDeviceTranslationServiceLimitBrowserTest()
+      : OnDeviceTranslationPlatformBrowserTest({
+            {kTranslationAPIServiceIdleTimeout.name, "10m"},
+            {"TranslationAPIMaxServiceCount", "2"},
+        }) {}
+};
+
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationServiceLimitBrowserTest,
+                       ExceedServiceCountLimit) {
+  ASSERT_EQ(GetTranslationAPIMaxServiceCount(), 2u);
+  installer().InstallLanguagePackNow(LanguagePackKey::kEn_Es);
+
+  content::RenderFrameHost* frame0 = AddIframe(0);
+  content::RenderFrameHost* frame1 = AddIframe(1);
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello", frame0), "en to es: hello");
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello", frame1), "en to es: hello");
+
+  // A third origin can't get a service while the others have translators.
+  content::RenderFrameHost* frame2 = AddIframe(2);
+  std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
+      ObserveConsole("The translation service count exceeded the limitation.");
+  EXPECT_EQ(GetAvailability("en", "es", frame2), "unavailable");
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello", frame2), kCreateError);
+  EXPECT_TRUE(console_observer->Wait());
+
+  // Once frame 0's translator disconnects, origin 0's controller enters its
+  // idle window while the service process keeps running. Wait for that
+  // disconnect to reach the browser so `HasRoomFor()` allows frame 2 to
+  // reclaim origin 0's warm idle service.
+  RemoveIframe(0);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    auto can_result = base::MakeRefCounted<base::RefCountedData<
+        std::optional<OnDeviceTranslationController::CanTranslateResult>>>();
+    GetServiceControllerManager()->CanTranslate(
+        GetIframeOrigin(2), "en", "es",
+        base::BindOnce(
+            [](scoped_refptr<base::RefCountedData<std::optional<
+                   OnDeviceTranslationController::CanTranslateResult>>> out,
+               OnDeviceTranslationController::CanTranslateResult result) {
+              out->data = result;
+            },
+            can_result));
+    // `FixedPathLibrarySource::Load()` and `CanTranslateImpl()` run
+    // synchronously once `kEn_Es` is installed.
+    CHECK(can_result->data.has_value());
+    return can_result->data ==
+           OnDeviceTranslationController::CanTranslateResult::kReadily;
+  }));
+
+  // `availability()` reports available while keeping origin 0's warm idle
+  // service running; `create()` then evicts origin 0's controller on demand.
+  EXPECT_TRUE(
+      GetServiceControllerManager()->IsServiceRunning(GetIframeOrigin(0)));
+  EXPECT_EQ(GetAvailability("en", "es", frame2), "available");
+  EXPECT_TRUE(
+      GetServiceControllerManager()->IsServiceRunning(GetIframeOrigin(0)));
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello", frame2), "en to es: hello");
+  EXPECT_FALSE(
+      GetServiceControllerManager()->IsServiceRunning(GetIframeOrigin(0)));
+  EXPECT_TRUE(
+      GetServiceControllerManager()->IsServiceRunning(GetIframeOrigin(1)));
+  EXPECT_TRUE(
+      GetServiceControllerManager()->IsServiceRunning(GetIframeOrigin(2)));
+}
+
+// Tests that a service stops after its idle timeout once it has no translator.
+class OnDeviceTranslationServiceIdleTimeoutBrowserTest
+    : public OnDeviceTranslationPlatformBrowserTest {
+ public:
+  OnDeviceTranslationServiceIdleTimeoutBrowserTest()
+      : OnDeviceTranslationPlatformBrowserTest({
+            {kTranslationAPIServiceIdleTimeout.name, "1s"},
+        }) {}
+};
+
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationServiceIdleTimeoutBrowserTest,
+                       ServiceEndsWithoutTranslator) {
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
+  ASSERT_TRUE(GetServiceControllerManager()->IsServiceRunning(GetTestOrigin()));
+
+  ASSERT_TRUE(
+      content::ExecJs(GetWebContents(), "window._translator.destroy();"));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !GetServiceControllerManager()->IsServiceRunning(GetTestOrigin());
+  }));
+
+  // The next translator starts a new service.
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
+  EXPECT_TRUE(GetServiceControllerManager()->IsServiceRunning(GetTestOrigin()));
+}
+
+// Tests that the service unloads the model of an idle translator, and loads it
+// again on the next translation.
+class OnDeviceTranslationModelIdleUnloadBrowserTest
+    : public OnDeviceTranslationPlatformBrowserTest {
+ public:
+  // Short, so that the test doesn't wait long. The test doesn't depend on the
+  // model staying loaded between two translations.
+  OnDeviceTranslationModelIdleUnloadBrowserTest()
+      : OnDeviceTranslationPlatformBrowserTest(
+            {{kTranslationAPIModelIdleUnloadTimeout.name, "500ms"}}) {}
+
+ protected:
+  // Replaces the dictionary of the fake language pack after the model unloads.
+  // A loaded model keeps the old file mapped (and on Windows blocks replacing
+  // it), whereas reloading reads the new file.
+  void ReplaceDictionary(LanguagePackKey language_pack,
+                         std::string_view content) {
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    const base::FilePath pack_dir =
+        installer().GetLanguagePackPath(language_pack);
+    const base::FilePath new_file = pack_dir.AppendASCII("dict.dat.new");
+    ASSERT_TRUE(base::WriteFile(new_file, content));
+    // Wait until the service unmaps the old dictionary file on Windows.
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return base::ReplaceFile(new_file, pack_dir.AppendASCII("dict.dat"),
+                               nullptr);
+    }));
+  }
+
+  std::string TranslateAgain(std::string_view input) {
+    return EvalJsCatchingError(
+        GetWebContents(),
+        JsReplace("return await window._translator.translate($1);", input));
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationModelIdleUnloadBrowserTest,
+                       UnloadAndReload) {
+  base::HistogramTester histogram_tester;
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
+
+  // Wait until the model is unloaded: it unloaded more often than it loaded
+  // again. On a slow device, it can also unload before the first translation,
+  // which then loads it again. Nothing else unloads the model in this test.
+  auto total_count = [&](const char* name) {
+    return histogram_tester.GetHistogramSamplesSinceCreation(name)
+        ->TotalCount();
+  };
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    content::FetchHistogramsFromChildProcesses();
+    // The service process records into shared memory, which this merges.
+    metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
+    return total_count("AI.Translation.ModelUnloadReason") >
+           total_count("AI.Translation.ModelReloadSuccess");
+  }));
+
+  // Replace the dictionary once the model is unloaded so the next translation
+  // proves it reloaded from disk.
+  ReplaceDictionary(LanguagePackKey::kEn_Es, "reloaded: ");
+  EXPECT_EQ(TranslateAgain("two"), "reloaded: two");
+  EXPECT_TRUE(GetServiceControllerManager()->IsServiceRunning(GetTestOrigin()));
 }
 
 #if defined(TRANSLATE_KIT_ANDROID_USE_MOCK_LIBRARY)
