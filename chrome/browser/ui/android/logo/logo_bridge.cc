@@ -136,6 +136,7 @@ void LogoBridge::RecordImpression(std::string_view log_url) {
           trigger: "A doodle is shown on the new tab page."
           data: "URL for logging impressions, provided by the server."
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "https://www.google.com/async/ddllog"
           internal {
             contacts {
               email: "clank-start@google.com"
