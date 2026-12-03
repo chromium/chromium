@@ -18,6 +18,7 @@
 #include "base/rand_util.h"
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/base_jni/InputHintChecker_jni.h"
@@ -213,9 +214,9 @@ void InputHintChecker::TransitionToState(InitState new_state) {
 }
 
 void InputHintChecker::RunOffThreadInitialization() {
-  JNIEnv* env = AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThreadWithName("InputHintCheckerInit");
   InitGlobalRefsAndMethodIds(env);
-  DetachFromVM();
+  jni_zero::DetachCurrentThread();
 }
 
 void InputHintChecker::InitGlobalRefsAndMethodIds(JNIEnv* env) {

@@ -4,13 +4,18 @@
 
 #include "base/android/scoped_java_ref.h"
 
+#include <sys/prctl.h>
+
+#include <array>
 #include <iterator>
+#include <string>
 #include <type_traits>
 #include <vector>
 
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/compiler_specific.h"
+#include "base/threading/simple_thread.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/jni_zero/system_jni/Integer_shared_jni.h"
 
@@ -470,6 +475,49 @@ TEST_F(JArrayViewTest, RangeBasedFor) {
     EXPECT_EQ(element, primitive_array_members_[i++]);
   }
   EXPECT_EQ(i, array_len_);
+}
+
+namespace {
+
+void VerifyThreadEnvOnAttachedThread() {
+  JNIEnv* env = AttachCurrentThread();
+  ASSERT_NE(env, nullptr);
+  EXPECT_EQ(env, AttachCurrentThread());
+  EXPECT_EQ("ok", ConvertJavaStringToUTF8(ConvertUTF8ToJavaString(env, "ok")));
+}
+
+std::string GetOsThreadName() {
+  std::array<char, 16> name = {};
+  EXPECT_EQ(0, prctl(PR_GET_NAME, name.data()));
+  return name.data();
+}
+
+}  // namespace
+
+TEST(JniThreadEnvTest, AttachAndDetachReattachPreservesThreadName) {
+  VerifyThreadEnvOnAttachedThread();
+
+  class WorkerThread : public SimpleThread {
+   public:
+    WorkerThread() : SimpleThread("JniWorker") {}
+    void Run() override {
+      std::string initial_name = GetOsThreadName();
+      EXPECT_EQ("JniWorker", initial_name);
+      VerifyThreadEnvOnAttachedThread();
+      EXPECT_EQ(initial_name, GetOsThreadName());
+      jni_zero::DetachCurrentThread();
+      VerifyThreadEnvOnAttachedThread();
+      EXPECT_EQ(initial_name, GetOsThreadName());
+      // Detaching directly via JavaVM leaves g_did_attach set; re-attaching
+      // must still succeed.
+      ASSERT_EQ(JNI_OK, jni_zero::GetVM()->DetachCurrentThread());
+      VerifyThreadEnvOnAttachedThread();
+      jni_zero::DetachCurrentThread();
+    }
+  };
+  WorkerThread worker;
+  worker.Start();
+  worker.Join();
 }
 
 }  // namespace android

@@ -35,23 +35,16 @@ BASE_EXPORT extern const char kUncaughtExceptionMessage[];
 BASE_EXPORT extern const char kUncaughtExceptionHandlerFailedMessage[];
 BASE_EXPORT extern const char kOomInGetJavaExceptionInfoMessage[];
 
-// Attaches the current thread to the VM (if necessary) and return the JNIEnv*.
+// Gets or creates the `JNIEnv*` for the current thread. Preserves the
+// thread name when attaching (unlike JNI's `AttachCurrentThread()`).
 inline JNIEnv* AttachCurrentThread() {
   return jni_zero::AttachCurrentThread();
 }
 
-// Same to AttachCurrentThread except that thread name will be set to
-// |thread_name| if it is the first call. Otherwise, thread_name won't be
-// changed. AttachCurrentThread() doesn't regard underlying platform thread
-// name, but just resets it to "Thread-???". This function should be called
-// right after new thread is created if it is important to keep thread name.
+// Same as `AttachCurrentThread()` except uses the given thread name when
+// attaching.
 inline JNIEnv* AttachCurrentThreadWithName(const std::string& thread_name) {
   return jni_zero::AttachCurrentThreadWithName(thread_name);
-}
-
-// Detaches the current thread from VM if it is attached.
-inline void DetachFromVM() {
-  jni_zero::DetachFromVM();
 }
 
 // Initializes the global JVM.
@@ -61,7 +54,7 @@ BASE_EXPORT void InitVM(JavaVM* vm);
 // immediately on native library load, so this is still correct even very
 // early in startup.
 inline bool IsJavaAvailable() {
-  return jni_zero::IsVMInitialized();
+  return jni_zero::GetVM() != nullptr;
 }
 
 // Returns the global JVM, or nullptr if it has not been initialized.

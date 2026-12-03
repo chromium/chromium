@@ -29,6 +29,7 @@
 #include "base/threading/platform_thread_internal_posix.h"
 #include "base/threading/thread_id_name_manager.h"
 #include "base/trace_event/trace_event.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/tasks_jni/ThreadUtils_jni.h"
@@ -385,7 +386,7 @@ void PlatformThreadAndroid::InitializeFeatures() {
 void InitThreading() {}
 
 void TerminateOnThread() {
-  base::android::DetachFromVM();
+  jni_zero::DetachCurrentThread();
 }
 
 size_t GetDefaultThreadStackSize(const pthread_attr_t& attributes) {

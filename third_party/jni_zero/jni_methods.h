@@ -15,27 +15,17 @@
 #include "third_party/jni_zero/java_refs.h"
 
 namespace jni_zero {
-// Attaches the current thread to the VM (if necessary) and return the JNIEnv*.
-JNIEnv* AttachCurrentThread();
-
-// Same to AttachCurrentThread except that thread name will be set to
-// |thread_name| if it is the first call. Otherwise, thread_name won't be
-// changed. AttachCurrentThread() doesn't regard underlying platform thread
-// name, but just resets it to "Thread-???". This function should be called
-// right after new thread is created if it is important to keep thread name.
-JNIEnv* AttachCurrentThreadWithName(const std::string& thread_name);
-
-// Detaches the current thread from VM if it is attached.
-void DetachFromVM();
 
 // Initializes the global JVM.
 void InitVM(JavaVM* vm);
 
-// Returns true if the global JVM has been initialized.
-bool IsVMInitialized();
-
 // Returns the global JVM, or nullptr if it has not been initialized.
 JavaVM* GetVM();
+
+// Deprecated: kept for external callers; use `GetVM() != nullptr`.
+inline bool IsVMInitialized() {
+  return GetVM() != nullptr;
+}
 
 // Do not allow any future native->java calls.
 // This is necessary in gtest DEATH_TESTS to prevent
@@ -43,6 +33,24 @@ JavaVM* GetVM();
 // https://crbug.com/1484834
 void DisableJvmForTesting();
 
+// Gets or creates the `JNIEnv*` for the current thread. Preserves the
+// thread name when attaching (unlike JNI's `AttachCurrentThread()`).
+JNIEnv* AttachCurrentThread();
+
+// Same as `AttachCurrentThread()` except uses the given thread name when
+// attaching.
+JNIEnv* AttachCurrentThreadWithName(const std::string& thread_name);
+
+// Detaches the current thread from VM if it is attached (no-op otherwise).
+void DetachCurrentThread();
+
+// Deprecated: kept for external callers; use `DetachCurrentThread()`.
+inline void DetachFromVM() {
+  DetachCurrentThread();
+}
+
+// Sets a callback to be called when an uncaught Java exception occurs during
+// a JNI operation or a @CalledByNative method.
 void SetExceptionHandler(void (*callback)(JNIEnv*));
 
 // Returns true if an exception is pending in the provided JNIEnv*.
