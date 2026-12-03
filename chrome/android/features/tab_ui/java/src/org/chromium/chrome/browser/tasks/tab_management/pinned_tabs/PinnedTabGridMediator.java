@@ -9,16 +9,15 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
+import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.browser.tasks.tab_management.TabListModel;
 import org.chromium.chrome.browser.tasks.tab_management.TabProperties;
 import org.chromium.ui.modelutil.ListObservable;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.PropertyModel;
 
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -199,22 +198,14 @@ public class PinnedTabGridMediator {
         int insertionIndex = mPinnedModelList.size();
         if (mTabModel != null) {
             int tabId = TabProperties.getTabId(item.model);
-            Map<Integer, Integer> tabIdToModelIndex = new HashMap<>();
-            for (int i = 0; i < mTabModel.getCount(); i++) {
-                Tab tab = mTabModel.getTabAt(i);
-                if (tab != null) {
-                    tabIdToModelIndex.put(tab.getId(), i);
-                }
-            }
-            int indexInModel = tabIdToModelIndex.getOrDefault(tabId, TabModel.INVALID_TAB_INDEX);
+            int indexInModel = TabModelUtils.getTabIndexById(mTabModel, tabId);
             if (indexInModel != TabModel.INVALID_TAB_INDEX) {
                 insertionIndex = 0;
                 while (insertionIndex < mPinnedModelList.size()) {
                     ListItem currentItem = mPinnedModelList.get(insertionIndex);
                     int currentTabId = TabProperties.getTabId(currentItem.model);
                     int currentIndexInModel =
-                            tabIdToModelIndex.getOrDefault(
-                                    currentTabId, TabModel.INVALID_TAB_INDEX);
+                            TabModelUtils.getTabIndexById(mTabModel, currentTabId);
                     if (currentIndexInModel != TabModel.INVALID_TAB_INDEX
                             && currentIndexInModel > indexInModel) {
                         break;
