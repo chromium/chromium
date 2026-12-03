@@ -54,13 +54,29 @@ public class TabGridDialogToolbarView extends FrameLayout {
     private @Nullable FrameLayout mImageTilesContainer;
     private boolean mNeedsKeyboardShow;
     private boolean mNeedsFocus;
+    private @Nullable KeyboardVisibilityDelegate mKeyboardVisibilityDelegate;
+    private @Nullable KeyboardVisibilityDelegate mListeningKeyboardVisibilityDelegate;
+
+    private final KeyboardVisibilityDelegate.KeyboardVisibilityListener
+            mKeyboardVisibilityListener =
+                    new KeyboardVisibilityDelegate.KeyboardVisibilityListener() {
+                        @Override
+                        public void keyboardObscuringChanged(boolean isObscuring) {
+                            if (isObscuring) {
+                                cancelPendingKeyboardShow();
+                            }
+                        }
+                    };
 
     private final Runnable mShowKeyboardRunnable =
             () -> {
-                if (!mTitleTextView.isFocused() && !mNeedsFocus) return;
+                if (!mTitleTextView.isFocused() && !mNeedsFocus) {
+                    cancelPendingKeyboardShow();
+                    return;
+                }
                 if (hasWindowFocus()) {
-                    mNeedsKeyboardShow = false;
-                    KeyboardVisibilityDelegate delegate = KeyboardVisibilityDelegate.getInstance();
+                    cancelPendingKeyboardShow();
+                    KeyboardVisibilityDelegate delegate = getKeyboardVisibilityDelegate();
                     if (!delegate.isKeyboardObscuring(mTitleTextView)) {
                         delegate.showKeyboard(mTitleTextView);
                     }
@@ -162,20 +178,42 @@ public class TabGridDialogToolbarView extends FrameLayout {
         }
     }
 
+    void setKeyboardVisibilityDelegate(KeyboardVisibilityDelegate keyboardVisibilityDelegate) {
+        mKeyboardVisibilityDelegate = keyboardVisibilityDelegate;
+    }
+
+    private KeyboardVisibilityDelegate getKeyboardVisibilityDelegate() {
+        return mKeyboardVisibilityDelegate != null
+                ? mKeyboardVisibilityDelegate
+                : KeyboardVisibilityDelegate.getInstance();
+    }
+
+    private void cancelPendingKeyboardShow() {
+        removeCallbacks(mShowKeyboardRunnable);
+        mNeedsKeyboardShow = false;
+        if (mListeningKeyboardVisibilityDelegate != null) {
+            mListeningKeyboardVisibilityDelegate.removeKeyboardVisibilityListener(
+                    mKeyboardVisibilityListener);
+            mListeningKeyboardVisibilityDelegate = null;
+        }
+    }
+
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        removeCallbacks(mShowKeyboardRunnable);
-        mNeedsKeyboardShow = false;
+        cancelPendingKeyboardShow();
         mNeedsFocus = false;
     }
 
     void updateKeyboardVisibility(boolean shouldShow) {
-        removeCallbacks(mShowKeyboardRunnable);
+        cancelPendingKeyboardShow();
         if (shouldShow) {
+            KeyboardVisibilityDelegate delegate = getKeyboardVisibilityDelegate();
+            if (delegate.isKeyboardObscuring(mTitleTextView)) return;
+            mListeningKeyboardVisibilityDelegate = delegate;
+            delegate.addKeyboardVisibilityListener(mKeyboardVisibilityListener);
             postDelayed(mShowKeyboardRunnable, SHOW_KEYBOARD_DELAY_MS);
         } else {
-            mNeedsKeyboardShow = false;
             hideKeyboard();
         }
     }
@@ -185,8 +223,7 @@ public class TabGridDialogToolbarView extends FrameLayout {
     }
 
     void hideKeyboard() {
-        KeyboardVisibilityDelegate delegate = KeyboardVisibilityDelegate.getInstance();
-        delegate.hideKeyboard(this);
+        getKeyboardVisibilityDelegate().hideKeyboard(this);
     }
 
     void setTitle(String title) {
