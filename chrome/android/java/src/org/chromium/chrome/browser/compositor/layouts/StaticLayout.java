@@ -29,6 +29,7 @@ import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.layouts.scene_layer.SceneLayer;
 import org.chromium.chrome.browser.tab.SadTab;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
@@ -44,8 +45,9 @@ import java.util.Collections;
 
 // TODO(meiliang): Rename to StaticLayoutMediator.
 /**
- * A {@link Layout} that shows a single active {@link Tab} at full screen using its live layer (or
- * background color when a live layer is not available, such as for native or sad tabs).
+ * A {@link Layout} that shows a single active {@link Tab} at full screen using its live layer,
+ * falling back to its cached static thumbnail when a live layer is not available (such as for
+ * native or sad tabs), or background color if no thumbnail is cached.
  */
 @NullMarked
 public class StaticLayout extends Layout {
@@ -260,11 +262,7 @@ public class StaticLayout extends Layout {
 
                     @Override
                     public void onShown(Tab tab, @TabSelectionType int type) {
-                        if (mModel.get(LayoutTab.TAB_ID) != tab.getId()) {
-                            setStaticTab(tab);
-                        } else {
-                            updateStaticTab(tab);
-                        }
+                        setStaticTab(tab);
                     }
 
                     @Override
@@ -343,20 +341,20 @@ public class StaticLayout extends Layout {
         super.doneHiding();
     }
 
-    private void updateVisibleIds(int tabId) {
+    private void updateVisibleIds(@TabId int tabId, boolean canUseLiveTexture) {
         // May be called when inactive. Prevent this from updating until the layout is shown.
         if (!isActive()) return;
 
-        updateCacheVisibleIdsAndPrimary(Collections.emptyList(), tabId);
+        // Check if we can use the live texture as frozen or native pages don't support live layer.
+        if (canUseLiveTexture) {
+            updateCacheVisibleIdsAndPrimary(Collections.emptyList(), tabId);
+        } else {
+            updateCacheVisibleIdsAndPrimary(Collections.singletonList(tabId), tabId);
+        }
     }
 
     private void setStaticTab(Tab tab) {
         assert tab != null;
-
-        if (mModel.get(LayoutTab.TAB_ID) == tab.getId()) {
-            updateVisibleIds(tab.getId());
-            return;
-        }
 
         mModel.set(LayoutTab.TAB_ID, tab.getId());
         updateStaticTab(tab);
@@ -365,9 +363,10 @@ public class StaticLayout extends Layout {
     private void updateStaticTab(Tab tab) {
         if (mModel.get(LayoutTab.TAB_ID) != tab.getId()) return;
 
-        updateVisibleIds(tab.getId());
+        boolean canUseLiveTexture = canUseLiveTexture(tab);
+        updateVisibleIds(tab.getId(), canUseLiveTexture);
         mModel.set(LayoutTab.BACKGROUND_COLOR, ThemeUtils.getBackgroundColor(tab));
-        mModel.set(LayoutTab.CAN_USE_LIVE_TEXTURE, canUseLiveTexture(tab));
+        mModel.set(LayoutTab.CAN_USE_LIVE_TEXTURE, canUseLiveTexture);
     }
 
     private boolean canUseLiveTexture(Tab tab) {

@@ -97,6 +97,7 @@ public class StaticLayoutUnitTest {
     @Mock StaticTabSceneLayer mStaticTabSceneLayer;
 
     @Mock private TabContentManager mTabContentManager;
+    @Mock private NativePage mNativePage;
 
     @Mock private TabModelSelector mTabModelSelector;
     @Spy private TabModel mTabModel;
@@ -379,7 +380,31 @@ public class StaticLayoutUnitTest {
 
         assertEquals(mTab2.getId(), mModel.get(LayoutTab.TAB_ID));
         assertFalse(mModel.get(LayoutTab.CAN_USE_LIVE_TEXTURE));
-        verify(mTabContentManager).updateVisibleIds(eq(Collections.emptyList()), eq(TAB2_ID));
+        verify(mTabContentManager)
+                .updateVisibleIds(eq(Collections.singletonList(TAB2_ID)), eq(TAB2_ID));
+    }
+
+    @Test
+    public void testSetStaticTab_SyncsLiveTextureOnInactiveSelection() {
+        mStaticLayout.setIsActive(false);
+        getTabModelSelectorTabModelObserverFromCaptor()
+                .didSelectTab(mTab2, TabSelectionType.FROM_USER, TAB1_ID);
+
+        assertEquals(TAB2_ID, mModel.get(LayoutTab.TAB_ID));
+        assertTrue(mModel.get(LayoutTab.CAN_USE_LIVE_TEXTURE));
+        verify(mTabContentManager, never()).updateVisibleIds(any(), anyInt());
+
+        doReturn(true).when(mTab2).isNativePage();
+        doReturn(BACKGROUND_COLOR).when(mNativePage).getBackgroundColor();
+        doReturn(mNativePage).when(mTab2).getNativePage();
+        doReturn(mTab2).when(mTabModelSelector).getCurrentTab();
+
+        mStaticLayout.setIsActive(true);
+        mStaticLayout.show(0, false);
+
+        assertFalse(mModel.get(LayoutTab.CAN_USE_LIVE_TEXTURE));
+        verify(mTabContentManager)
+                .updateVisibleIds(eq(Collections.singletonList(TAB2_ID)), eq(TAB2_ID));
     }
 
     @Test
@@ -417,7 +442,8 @@ public class StaticLayoutUnitTest {
         doReturn(new GURL("chrome-native://bookmarks/")).when(mTab1).getUrl();
         mTabObserverCaptor.getValue().onUrlUpdated(mTab1);
         assertFalse(mModel.get(LayoutTab.CAN_USE_LIVE_TEXTURE));
-        verify(mTabContentManager).updateVisibleIds(eq(Collections.emptyList()), eq(TAB1_ID));
+        verify(mTabContentManager)
+                .updateVisibleIds(eq(Collections.singletonList(TAB1_ID)), eq(TAB1_ID));
 
         reset(mTabContentManager);
 
@@ -438,7 +464,8 @@ public class StaticLayoutUnitTest {
         doReturn(nativePage).when(mTab1).getNativePage();
         mTabObserverCaptor.getValue().onUrlUpdated(mTab1);
         assertFalse(mModel.get(LayoutTab.CAN_USE_LIVE_TEXTURE));
-        verify(mTabContentManager).updateVisibleIds(eq(Collections.emptyList()), eq(TAB1_ID));
+        verify(mTabContentManager)
+                .updateVisibleIds(eq(Collections.singletonList(TAB1_ID)), eq(TAB1_ID));
 
         reset(mTabContentManager);
 

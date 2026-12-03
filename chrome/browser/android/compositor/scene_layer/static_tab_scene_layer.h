@@ -21,6 +21,10 @@ class TabContentManager;
 // A SceneLayer to render a static tab.
 class StaticTabSceneLayer : public SceneLayer {
  public:
+  // `can_use_thumbnail` controls whether cached static thumbnails may be used
+  // when a live layer is expected (`can_use_live_layer == true` in
+  // `UpdateTabLayer`). When `can_use_live_layer` is false (e.g., native or sad
+  // pages), cached static thumbnails are still used as fallback.
   StaticTabSceneLayer(JNIEnv* env,
                       const base::android::JavaRef<jobject>& jobj,
                       bool can_use_thumbnail);

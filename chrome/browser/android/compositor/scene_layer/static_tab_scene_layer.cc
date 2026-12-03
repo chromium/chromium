@@ -72,7 +72,8 @@ void StaticTabSceneLayer::UpdateTabLayer(JNIEnv* env,
       }
     }
   }
-  content_layer_->SetProperties(id, can_use_thumbnail_, std::move(live_layer));
+  content_layer_->SetProperties(id, can_use_thumbnail_ || !can_use_live_layer,
+                                std::move(live_layer));
 
   content_layer_->layer()->SetPosition(gfx::PointF(x, y));
   content_layer_->layer()->SetIsDrawable(true);
