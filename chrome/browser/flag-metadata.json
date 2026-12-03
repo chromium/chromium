@@ -6540,11 +6540,6 @@
     "expiry_milestone": 162
   },
   {
-    "name": "ios-signal-sharing",
-    "owners": [ "mickaczmarczyk@google.com", "szymonkurek@google.com" ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "ios-soft-lock",
     "owners": [
       "alimariam@google.com",
