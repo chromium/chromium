@@ -317,8 +317,11 @@ void Decoration::UpdateAppearanceImmediately() {
 
   if (fading_layer()) {
     fading_layer()->SetBounds(fading_bounds - layer_offset);
-    fading_layer()->UpdateNinePatchOcclusion(
-        ToNineboxOcclusion(occlusion_rect, fading_margins));
+    // Clear occlusion rather than reusing the new appearance's occlusion rect,
+    // which may not fit `fading_appearance_`'s ninebox geometry (e.g., if
+    // corner radii or a highlight border change mid-fade). Keeping the stale
+    // pre-fade occlusion would also break if `content_bounds_` grows mid-fade.
+    fading_layer()->UpdateNinePatchOcclusion(gfx::Rect());
   }
 }
 

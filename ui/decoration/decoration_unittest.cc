@@ -326,6 +326,30 @@ TEST_F(DecorationTest, FadingLayerTracksContentBounds) {
             decoration().fading_layer_for_testing()->bounds());
 }
 
+// The fading layer's occlusion is cleared during a cross-fade instead of
+// keeping its stale pre-fade rect or reusing the new appearance's occlusion.
+TEST_F(DecorationTest, FadingLayerClearsOcclusion) {
+  set_details(MakeDetails(10, gfx::Rect(5, 5, 90, 90)));
+  decoration().SetContentBounds(gfx::Rect(0, 0, 100, 100));
+  ASSERT_EQ(gfx::Rect(15, 15, 90, 90),
+            decoration().decoration_layer_for_testing()->occlusion());
+
+  set_details(MakeDetails(20, gfx::Rect(15, 15, 70, 70)));
+  source().TriggerChanged(base::Milliseconds(100));
+  ASSERT_TRUE(decoration().fading_layer_for_testing());
+
+  EXPECT_EQ(gfx::Rect(35, 35, 70, 70),
+            decoration().decoration_layer_for_testing()->occlusion());
+  EXPECT_TRUE(decoration().fading_layer_for_testing()->occlusion().IsEmpty());
+
+  // Resizing mid-fade keeps the fading layer's occlusion cleared.
+  set_details(MakeDetails(20, gfx::Rect(15, 15, 170, 170)));
+  decoration().SetContentBounds(gfx::Rect(0, 0, 200, 200));
+  EXPECT_EQ(gfx::Rect(35, 35, 170, 170),
+            decoration().decoration_layer_for_testing()->occlusion());
+  EXPECT_TRUE(decoration().fading_layer_for_testing()->occlusion().IsEmpty());
+}
+
 // The fading layer collapses if the content becomes empty during a cross-fade.
 TEST_F(DecorationTest, FadingLayerCollapsesForEmptyContent) {
   decoration().SetContentBounds(gfx::Rect(0, 0, 100, 100));
