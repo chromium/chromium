@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_ACTOR_TOOLS_GET_SCREENSHOT_TOOL_H_
 
 #include <memory>
-#include <optional>
 #include <string>
 
 #include "base/memory/weak_ptr.h"
@@ -58,8 +57,6 @@ class GetScreenshotTool : public Tool {
   ActorSurfaceHandle GetTargetActorSurface() const override;
 
  private:
-  std::optional<mojom::ActionResultCode> CheckTargetPage() const;
-
   void OnScreenshotFetched(
       ToolResultCallback callback,
       base::expected<

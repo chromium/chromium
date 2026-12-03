@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_ACTOR_TOOLS_GET_POINTER_GET_POINTER_TOOL_H_
 
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -17,7 +16,6 @@
 #include "chrome/browser/actor/tools/get_pointer/pointer_context_capturer.h"
 #include "chrome/browser/actor/tools/tool.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
-#include "components/actor/public/mojom/actor_types.mojom-forward.h"
 
 class GURL;
 
@@ -69,10 +67,6 @@ class GetPointerTool : public Tool {
   ActorSurfaceHandle GetTargetActorSurface() const override;
 
  private:
-  // Returns the error to fail with if the tab cannot be captured or no longer
-  // shows `target_page_`.
-  std::optional<mojom::ActionResultCode> CheckTargetPage() const;
-
   void OnCaptured(base::ElapsedTimer capture_timer,
                   ToolResultCallback callback,
                   PointerContextCapturer::Result context);

@@ -22,11 +22,11 @@
 #include "chrome/browser/actor/tool_result_data.h"
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_result_builder.h"
 #include "chrome/browser/actor/tools/get_pointer/pointer_context.h"
+#include "chrome/browser/actor/tools/page_capture_utils.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/common/actor/action_result.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
-#include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
 #include "url/gurl.h"
 
@@ -60,7 +60,8 @@ void GetPointerTool::Validate(DeprecatedToolCallback callback) {
 
 mojom::ActionResultPtr GetPointerTool::TimeOfUseValidation(
     const optimization_guide::proto::AnnotatedPageContent* last_observation) {
-  const std::optional<mojom::ActionResultCode> error = CheckTargetPage();
+  const std::optional<mojom::ActionResultCode> error =
+      CheckCaptureTargetPage(actor_surface_handle_, target_page_);
   return error ? MakeResult(*error) : MakeOkResult();
 }
 
@@ -70,21 +71,6 @@ void GetPointerTool::Invoke(ToolResultCallback callback) {
                     base::BindOnce(&GetPointerTool::OnCaptured,
                                    weak_ptr_factory_.GetWeakPtr(),
                                    base::ElapsedTimer(), std::move(callback)));
-}
-
-std::optional<mojom::ActionResultCode> GetPointerTool::CheckTargetPage() const {
-  ActorSurface* actor_surface = actor_surface_handle_.Get();
-  if (!actor_surface || !actor_surface->GetWebContents()) {
-    return mojom::ActionResultCode::kTabWentAway;
-  }
-  content::WebContents* web_contents = actor_surface->GetWebContents();
-  if (web_contents->IsCrashed()) {
-    return mojom::ActionResultCode::kRendererCrashed;
-  }
-  if (!target_page_ || &*target_page_ != &web_contents->GetPrimaryPage()) {
-    return mojom::ActionResultCode::kScreenshotCapturePageChanged;
-  }
-  return std::nullopt;
 }
 
 void GetPointerTool::OnCaptured(base::ElapsedTimer capture_timer,
@@ -110,7 +96,8 @@ void GetPointerTool::OnCaptured(base::ElapsedTimer capture_timer,
 void GetPointerTool::OnResultBuilt(ToolResultCallback callback,
                                    ToolResult result) {
   // The tab may have crashed or gone to another page since the capture.
-  if (std::optional<mojom::ActionResultCode> error = CheckTargetPage()) {
+  if (std::optional<mojom::ActionResultCode> error =
+          CheckCaptureTargetPage(actor_surface_handle_, target_page_)) {
     result = ToolResult(ToolError(*error));
   } else if (result.Ok()) {
     result.deprecated_action_result()->requires_page_stabilization = false;

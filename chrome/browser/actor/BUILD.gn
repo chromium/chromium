@@ -252,6 +252,8 @@ source_set("impl") {
     "tools/open_known_page_tool.h",
     "tools/open_known_page_tool_request.cc",
     "tools/open_url_tool_request.cc",
+    "tools/page_capture_utils.cc",
+    "tools/page_capture_utils.h",
     "tools/page_search_utils.cc",
     "tools/page_search_utils.h",
     "tools/page_target_util.cc",
