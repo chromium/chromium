@@ -5,7 +5,10 @@
 package org.chromium.chrome.browser.ttc;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -60,5 +63,23 @@ public class TtcKeyedServiceTest {
     public void testGetSpeakerWithoutNative() {
         TtcKeyedService service = TtcKeyedService.create(0);
         assertEquals(Speaker.IDLE, service.getSpeaker());
+    }
+
+    @Test
+    public void testSaveDebugTrace() {
+        when(mNatives.canSaveDebugTrace(NATIVE_PTR)).thenReturn(true);
+        assertTrue(mService.canSaveDebugTrace());
+
+        mService.saveDebugTrace();
+        verify(mNatives).saveDebugTrace(NATIVE_PTR);
+    }
+
+    @Test
+    public void testSaveDebugTraceWithoutNative() {
+        TtcKeyedService service = TtcKeyedService.create(0);
+        assertFalse(service.canSaveDebugTrace());
+        // No-op without native.
+        service.saveDebugTrace();
+        verify(mNatives, never()).saveDebugTrace(anyLong());
     }
 }

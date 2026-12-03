@@ -50,6 +50,10 @@ class TtcKeyedServiceAndroid : public base::SupportsUserData::Data {
   bool IsMicMuted(JNIEnv* env);
   // Returns the active session's Speaker, or kIdle if there is no session.
   int32_t GetSpeaker(JNIEnv* env);
+  // Whether the active session's in-memory debug trace can be saved, and
+  // prompts the user to save it.
+  bool CanSaveDebugTrace(JNIEnv* env);
+  void SaveDebugTrace(JNIEnv* env);
 
   // Called by SessionViewAndroid to surface session events in the Java UI.
   void OnSessionLifecycleChanged(SessionLifecycle lifecycle);

@@ -415,6 +415,7 @@ source_set("unit_tests") {
     "//ui/events:events_base",
     "//ui/gfx:test_support",
     "//ui/gfx/geometry",
+    "//ui/shell_dialogs:test_support",
     "//url",
 
     # Only ChromeOS tests use these, but `gn check` on every platform sees

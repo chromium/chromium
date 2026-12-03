@@ -140,6 +140,26 @@ public class TtcKeyedService {
         return TtcKeyedServiceJni.get().getSpeaker(mNativePtr);
     }
 
+    /**
+     * Returns whether the active session records an in-memory debug trace that can be saved, see
+     * {@link #saveDebugTrace()}.
+     */
+    public boolean canSaveDebugTrace() {
+        ThreadUtils.assertOnUiThread();
+        if (mNativePtr == 0) return false;
+        return TtcKeyedServiceJni.get().canSaveDebugTrace(mNativePtr);
+    }
+
+    /**
+     * Asks the user for a file and saves the active session's in-memory debug trace to it. No-op if
+     * it can't be saved.
+     */
+    public void saveDebugTrace() {
+        ThreadUtils.assertOnUiThread();
+        if (mNativePtr == 0) return;
+        TtcKeyedServiceJni.get().saveDebugTrace(mNativePtr);
+    }
+
     public void addObserver(Observer observer) {
         mObservers.addObserver(observer);
     }
@@ -230,5 +250,9 @@ public class TtcKeyedService {
         boolean isMicMuted(long nativeTtcKeyedServiceAndroid);
 
         int getSpeaker(long nativeTtcKeyedServiceAndroid);
+
+        boolean canSaveDebugTrace(long nativeTtcKeyedServiceAndroid);
+
+        void saveDebugTrace(long nativeTtcKeyedServiceAndroid);
     }
 }

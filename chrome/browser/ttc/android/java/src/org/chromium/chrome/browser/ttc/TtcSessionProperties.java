@@ -46,6 +46,14 @@ class TtcSessionProperties {
     static final WritableBooleanPropertyKey PAUSE_ENABLED = new WritableBooleanPropertyKey();
 
     /**
+     * Click listener for the voice plate's debug-only "Save trace" button, which saves the
+     * session's in-memory debug trace. Set by the mediator only while the trace can be saved; the
+     * button is hidden while it's null.
+     */
+    static final WritableObjectPropertyKey<View.OnClickListener> ON_SAVE_TRACE_CLICK_LISTENER =
+            new WritableObjectPropertyKey<>();
+
+    /**
      * The {@link TtcWaveformView.Mode} of the voice plate's waveform: bars following {@link
      * #AUDIO_LEVEL} while the session is listening, resting dots otherwise.
      */
@@ -59,6 +67,7 @@ class TtcSessionProperties {
         MIC_MUTED,
         ON_PAUSE_CLICK_LISTENER,
         PAUSE_ENABLED,
+        ON_SAVE_TRACE_CLICK_LISTENER,
         WAVEFORM_MODE
     };
 }

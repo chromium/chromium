@@ -11,6 +11,7 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -21,6 +22,7 @@
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/session_controller_impl.h"
+#include "chrome/browser/ttc/core/session_journal_impl.h"
 #include "chrome/browser/ttc/core/states.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service_factory.h"
 #include "chrome/test/base/testing_profile.h"
@@ -34,6 +36,7 @@
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/shell_dialogs/fake_select_file_dialog.h"
 
 namespace ttc {
 
@@ -130,6 +133,37 @@ TEST_F(TtcKeyedServiceUnitTest, MicMuteNeedsLiveSession) {
   EXPECT_FALSE(service_->SetMicMuted(true));
   EXPECT_FALSE(service_->IsMicMuted());
 }
+
+TEST_F(TtcKeyedServiceUnitTest, SavingDebugTraceNeedsInMemoryJournal) {
+  EXPECT_FALSE(service_->CanSaveActiveSessionDebugTrace());
+  // No-op without a session.
+  service_->SaveActiveSessionDebugTrace();
+
+  // Nor with a session that doesn't keep its journal in memory.
+  ASSERT_FALSE(SessionJournalImpl::IsInMemoryJournalEnabled());
+  service_->StartSession();
+  EXPECT_FALSE(service_->CanSaveActiveSessionDebugTrace());
+}
+
+// The in-memory journal can get enabled after the service is created, e.g. on
+// Android, where dogfood clients are only known once the accounts are.
+// TODO(b/589701268): Also on Android, once it can keep the journal in memory.
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(TtcKeyedServiceUnitTest, SavesDebugTraceOnceInMemoryJournalEnabled) {
+  bool dialog_opened = false;
+  ui::FakeSelectFileDialog::RegisterFactory()->SetOpenCallback(
+      base::BindLambdaForTesting([&] { dialog_opened = true; }));
+  base::test::ScopedFeatureList in_memory_journal(kTtcInMemoryJournal);
+
+  service_->StartSession();
+  ASSERT_TRUE(service_->CanSaveActiveSessionDebugTrace());
+  service_->SaveActiveSessionDebugTrace();
+  EXPECT_TRUE(dialog_opened);
+
+  service_->EndSession();
+  ui::SelectFileDialog::SetFactory(nullptr);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(TtcKeyedServiceUnitTest, StartSession) {
   EXPECT_FALSE(service_->is_session_active());

@@ -110,6 +110,14 @@ int32_t TtcKeyedServiceAndroid::GetSpeaker(JNIEnv* env) {
   return static_cast<int32_t>(service_->GetSpeaker());
 }
 
+bool TtcKeyedServiceAndroid::CanSaveDebugTrace(JNIEnv* env) {
+  return service_->CanSaveActiveSessionDebugTrace();
+}
+
+void TtcKeyedServiceAndroid::SaveDebugTrace(JNIEnv* env) {
+  service_->SaveActiveSessionDebugTrace();
+}
+
 void TtcKeyedServiceAndroid::OnAudioLevelChanged(float audio_level) {
   JNIEnv* env = AttachCurrentThread();
   Java_TtcKeyedService_onAudioLevelChanged(env, java_obj_, audio_level);

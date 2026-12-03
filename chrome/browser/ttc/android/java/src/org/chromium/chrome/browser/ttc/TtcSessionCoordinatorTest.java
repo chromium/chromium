@@ -202,6 +202,20 @@ public class TtcSessionCoordinatorTest {
 
     @Test
     @Config(qualifiers = "sw600dp")
+    public void testVoicePlateSaveTraceButtonSavesTrace() {
+        when(mService.isSessionActive()).thenReturn(true);
+        when(mService.canSaveDebugTrace()).thenReturn(true);
+        createCoordinator();
+        verify(mFloatingPillLayer).addPill(mPillCaptor.capture(), eq(PillType.TTC_VOICE_PLATE));
+        ViewGroup plate = (ViewGroup) mPillCaptor.getValue();
+
+        // The save trace button is just before the close button, at the end.
+        plate.getChildAt(plate.getChildCount() - 2).performClick();
+        verify(mService).saveDebugTrace();
+    }
+
+    @Test
+    @Config(qualifiers = "sw600dp")
     public void testLargeScreenBuildsVoicePlateOnlyOnceSessionShows() {
         createCoordinator();
         verify(mFloatingPillLayer, never()).addPill(any(), anyInt());

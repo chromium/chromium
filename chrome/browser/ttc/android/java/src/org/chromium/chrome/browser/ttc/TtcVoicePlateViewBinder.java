@@ -8,6 +8,7 @@ import static org.chromium.chrome.browser.ttc.TtcSessionProperties.AUDIO_LEVEL;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.MIC_MUTED;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.ON_CLICK_LISTENER;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.ON_PAUSE_CLICK_LISTENER;
+import static org.chromium.chrome.browser.ttc.TtcSessionProperties.ON_SAVE_TRACE_CLICK_LISTENER;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.PAUSE_ENABLED;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.STATUS_TEXT_RES_ID;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.VISIBLE;
@@ -31,6 +32,8 @@ class TtcVoicePlateViewBinder {
             view.setOnCloseClickListener(model.get(ON_CLICK_LISTENER));
         } else if (key == ON_PAUSE_CLICK_LISTENER) {
             view.setOnPauseClickListener(model.get(ON_PAUSE_CLICK_LISTENER));
+        } else if (key == ON_SAVE_TRACE_CLICK_LISTENER) {
+            view.setOnSaveTraceClickListener(model.get(ON_SAVE_TRACE_CLICK_LISTENER));
         } else if (key == PAUSE_ENABLED) {
             view.setPauseEnabled(model.get(PAUSE_ENABLED));
         } else if (key == WAVEFORM_MODE) {

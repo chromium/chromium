@@ -24,15 +24,16 @@ import org.chromium.components.browser_ui.widget.floating_pill.FloatingPillView;
 
 /**
  * The large-screen TTC voice plate: a floating pill with the session's waveform, a button to pause
- * (mute) the microphone and a button to end the session. It's a {@link FloatingPillView}, which its
- * owner shows in the window's floating pill container on the bottom edge of the toolbar, next to
- * e.g. auto browse's "Take over task" button.
+ * (mute) the microphone, a debug-only button to save the session's trace, and a button to end the
+ * session. It's a {@link FloatingPillView}, which its owner shows in the window's floating pill
+ * container on the bottom edge of the toolbar, next to e.g. auto browse's "Take over task" button.
  */
 @NullMarked
 class TtcVoicePlateView {
     private final FloatingPillView mPill;
     private final TtcWaveformView mWaveform;
     private final ImageButton mPauseButton;
+    private final ImageButton mSaveTraceButton;
     private final ImageButton mCloseButton;
 
     /** Inflates the voice plate, hidden and without a parent. */
@@ -60,6 +61,18 @@ class TtcVoicePlateView {
 
         mPauseButton = mPill.findViewById(R.id.ttc_voice_plate_pause_button);
         setMicMuted(false);
+
+        // A debug-only button for developers and dogfooders to save the session's debug trace to a
+        // file, before the close button as on desktop. Hidden until setOnSaveTraceClickListener()
+        // gives it a listener.
+        mSaveTraceButton =
+                mPill.addButton(
+                        assumeNonNull(
+                                ContextCompat.getDrawable(
+                                        pill.getContext(), R.drawable.ic_download)),
+                        res.getString(R.string.ttc_voice_plate_save_trace),
+                        v -> {});
+        mSaveTraceButton.setVisibility(View.GONE);
 
         // Ends the session, as on desktop. Added last, so it's at the end of the pill. Its click
         // listener is set by setOnCloseClickListener().
@@ -128,6 +141,12 @@ class TtcVoicePlateView {
         mPauseButton.setOnClickListener(listener);
     }
 
+    /** Shows the "Save trace" button with {@code listener}, or hides it if it's null. */
+    void setOnSaveTraceClickListener(View.@Nullable OnClickListener listener) {
+        mSaveTraceButton.setOnClickListener(listener);
+        mSaveTraceButton.setVisibility(listener != null ? View.VISIBLE : View.GONE);
+    }
+
     void setOnCloseClickListener(View.@Nullable OnClickListener listener) {
         mCloseButton.setOnClickListener(listener);
     }
@@ -142,6 +161,10 @@ class TtcVoicePlateView {
 
     ImageButton getPauseButtonForTesting() {
         return mPauseButton;
+    }
+
+    ImageButton getSaveTraceButtonForTesting() {
+        return mSaveTraceButton;
     }
 
     ImageButton getCloseButtonForTesting() {

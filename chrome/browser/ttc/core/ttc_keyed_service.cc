@@ -43,10 +43,7 @@ TtcKeyedService::TtcKeyedService(Profile* profile,
           profile_
               ? std::make_unique<actor::ActorEnterprisePolicyChecker>(profile_)
               : nullptr),
-      actor_ui_state_manager_(std::make_unique<TtcActorUiStateManager>()),
-      journal_trace_saver_(SessionJournalImpl::IsInMemoryJournalEnabled()
-                               ? std::make_unique<JournalTraceSaver>()
-                               : nullptr) {}
+      actor_ui_state_manager_(std::make_unique<TtcActorUiStateManager>()) {}
 
 TtcKeyedService::~TtcKeyedService() = default;
 
@@ -70,6 +67,16 @@ bool TtcKeyedService::IsMicMuted() const {
 Speaker TtcKeyedService::GetSpeaker() const {
   return session_controller_ ? session_controller_->GetSpeaker()
                              : Speaker::kIdle;
+}
+
+bool TtcKeyedService::CanSaveActiveSessionDebugTrace() const {
+  return session_controller_ && session_controller_->CanSaveDebugTrace();
+}
+
+void TtcKeyedService::SaveActiveSessionDebugTrace() {
+  if (CanSaveActiveSessionDebugTrace()) {
+    session_controller_->SaveDebugTrace();
+  }
 }
 
 const actor::EnterprisePolicyChecker*
@@ -143,7 +150,11 @@ void TtcKeyedService::SaveDebugTrace(base::PassKey<SessionControllerImpl>,
                                      BrowserWindowInterface* browser,
                                      SessionJournalImpl& journal) {
   CHECK(profile_);
-  CHECK(journal_trace_saver_);
+  // Created when first needed: whether a session keeps its journal in memory
+  // can change after this service is created.
+  if (!journal_trace_saver_) {
+    journal_trace_saver_ = std::make_unique<JournalTraceSaver>();
+  }
   journal_trace_saver_->SaveDebugTrace(web_contents, browser, journal);
 }
 

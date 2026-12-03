@@ -55,7 +55,6 @@ void JournalTraceSaver::SaveDebugTrace(content::WebContents* web_contents,
     return;
   }
 
-  CHECK(SessionJournalImpl::IsInMemoryJournalEnabled());
   pending_trace_data_ = journal.GetSnapshot();
   CHECK(!pending_trace_data_.empty());
 
@@ -72,7 +71,8 @@ void JournalTraceSaver::SaveDebugTrace(content::WebContents* web_contents,
   gfx::NativeWindow owning_window = gfx::NativeWindow();
   if (browser && browser->GetWindow()) {
     owning_window = browser->GetWindow()->GetNativeWindow();
-  } else if (web_contents) {
+  }
+  if (!owning_window && web_contents) {
     owning_window = web_contents->GetTopLevelNativeWindow();
   }
 

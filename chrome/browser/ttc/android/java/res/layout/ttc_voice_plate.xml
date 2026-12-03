@@ -7,8 +7,8 @@ found in the LICENSE file.
 
 <!-- The large-screen TTC voice plate: a floating pill with the session's
      waveform and a button to pause (mute) the microphone, shown in the
-     window's floating pill container. TtcVoicePlateView adds the close button
-     at the end. -->
+     window's floating pill container. TtcVoicePlateView adds the debug-only
+     save trace button and the close button at the end. -->
 <org.chromium.components.browser_ui.widget.floating_pill.FloatingPillView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"

@@ -435,7 +435,7 @@ Speaker SessionControllerImpl::GetSpeaker() const {
 }
 
 bool SessionControllerImpl::CanSaveDebugTrace() const {
-  return SessionJournalImpl::IsInMemoryJournalEnabled();
+  return journal_.HasInMemorySerializer();
 }
 
 void SessionControllerImpl::SaveDebugTrace() {

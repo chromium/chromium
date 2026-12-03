@@ -6,6 +6,8 @@ package org.chromium.chrome.browser.ttc;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -1177,6 +1179,20 @@ public class TtcSessionMediatorTest {
 
         mediator.onServiceStateChanged(ServiceState.SESSION_INACTIVE);
         assertFalse(mModel.get(TtcSessionProperties.PAUSE_ENABLED));
+    }
+
+    @Test
+    public void testSaveTraceOnlyWhileTraceCanBeSaved() {
+        TtcSessionMediator mediator = createMediator();
+        mediator.onServiceStateChanged(ServiceState.SESSION_ACTIVE);
+        assertNull(mModel.get(TtcSessionProperties.ON_SAVE_TRACE_CLICK_LISTENER));
+
+        when(mService.canSaveDebugTrace()).thenReturn(true);
+        mediator.onServiceStateChanged(ServiceState.SESSION_ACTIVE);
+        assertNotNull(mModel.get(TtcSessionProperties.ON_SAVE_TRACE_CLICK_LISTENER));
+
+        mediator.onServiceStateChanged(ServiceState.SESSION_INACTIVE);
+        assertNull(mModel.get(TtcSessionProperties.ON_SAVE_TRACE_CLICK_LISTENER));
     }
 
     @Test
