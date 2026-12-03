@@ -54,19 +54,21 @@ export function getHtml(this: TodoItemElement) {
     </div>
   </div>
   <div class="todo-actions">
-    ${this.canActOnWeb_ ? html`
+    ${this.browserTaskAction_ ? html`
       <cr-button class="tonal-button run-task-button" id="runTaskButton"
-          title="Run task" aria-label="Run task"
-          ?disabled="${this.disableRunTask || this.isRunningTask_ ||
-              !this.canRunTask_()}"
+          title="${this.browserTaskAction_.label}"
+          aria-label="${this.browserTaskAction_.label}"
+          ?disabled="${this.disableRunTask || this.isRunningTask_}"
           @click="${this.onRunTaskButtonClick_}">
         <cr-icon icon="context-hub:cursor-spark"></cr-icon>
       </cr-button>
     ` : ''}
-    <cr-button class="tonal-button action-pill-button" id="openTabButton"
-        ?disabled="${!this.canOpenTab_()}" @click="${this.onOpenTabClick_}">
-      Open tab
-    </cr-button>
+    ${this.openTabAction_ ? html`
+      <cr-button class="tonal-button action-pill-button" id="openTabButton"
+          title="${this.openTabAction_.label}" @click="${this.onOpenTabClick_}">
+        <span class="action-pill-label">${this.openTabAction_.label}</span>
+      </cr-button>
+    ` : ''}
     ${this.feedbackMode ? html`
       <div class="thumb-group">
         <cr-icon-button class="no-overlap" id="thumbsUp"

@@ -142,6 +142,13 @@
   white-space: nowrap;
 }
 
+.action-pill-label {
+  display: block;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .run-task-button {
   border-radius: 50%;
   min-width: 36px;

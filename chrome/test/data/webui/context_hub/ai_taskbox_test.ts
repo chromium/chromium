@@ -134,6 +134,14 @@ suite('AiTaskboxLaunchpad', () => {
           score: 0.8,
         }),
         createLaunchpadTask({
+          id: 'ws-dismissed',
+          title: 'Dismissed Mail',
+          status: TaskStatus.kDismissed,
+          score: 0.6,
+          actions: [createHumanAction(
+              'https://example.com/dismissed', 'Open dismissed')],
+        }),
+        createLaunchpadTask({
           id: 'hist-active',
           title: 'Resume Trip Research',
           score: 0.7,
@@ -167,11 +175,35 @@ suite('AiTaskboxLaunchpad', () => {
       assertTrue(item.disable_state_mgmt);
       assertFalse(item.disableRunTask);
       assertTrue(item.disable_feedback);
+      assertEquals(1, item.actions.length);
     }
+    assertEquals(
+        'Open link',
+        items[0]!.shadowRoot.querySelector(
+                                '#openTabButton')!.textContent.trim());
+    assertEquals(
+        'Open research tabs',
+        items[1]!.shadowRoot.querySelector(
+                                '#openTabButton')!.textContent.trim());
 
-    // Completed section count reflects the completed task.
+    // Completed and dismissed sections also bind actions onto todo-item.
     const completedHeading = $('.completed-expand-button h2')!;
     assertEquals('Completed To-dos (1)', completedHeading.textContent.trim());
+    const completedItem = taskbox.shadowRoot.querySelector<TodoItemElement>(
+        '.completed-todo-list todo-item')!;
+    assertEquals(1, completedItem.actions.length);
+    assertEquals(
+        'Open link',
+        completedItem.shadowRoot.querySelector(
+                                    '#openTabButton')!.textContent.trim());
+
+    const dismissedItem = taskbox.shadowRoot.querySelector<TodoItemElement>(
+        '.dismissed-todo-list todo-item')!;
+    assertEquals(1, dismissedItem.actions.length);
+    assertEquals(
+        'Open dismissed',
+        dismissedItem.shadowRoot.querySelector(
+                                    '#openTabButton')!.textContent.trim());
   });
 
   test('clicking refresh calls generateTasks and updates list', async () => {

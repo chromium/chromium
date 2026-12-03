@@ -10,6 +10,7 @@ import '//resources/cr_elements/icons.html.js';
 import '../icons.html.js';
 
 import type {CrActionMenuElement} from '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {OpenWindowProxyImpl} from '//resources/js/open_window_proxy.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
@@ -18,7 +19,7 @@ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import {browserProxyFactory} from '../context_hub.mojom-webui.js';
 import {browserProxyFactory as launchpadBrowserProxyFactory, MAX_URLS_TO_OPEN_IN_TAB_GROUP} from '../launchpad.mojom-webui.js';
 import {TaskStatus} from '../launchpad_types.mojom-webui.js';
-import type {SourceReference} from '../launchpad_types.mojom-webui.js';
+import type {LaunchpadAction, SourceReference} from '../launchpad_types.mojom-webui.js';
 
 import {getCss} from './todo_item.css.js';
 import {getHtml} from './todo_item.html.js';
@@ -47,6 +48,31 @@ interface SourceReferenceItem {
   url: string;
 }
 
+type OpenTabAction =|{kind: 'url', label: string, url: string}|
+    {kind: 'view-references', label: string, urls: string[]};
+
+interface BrowserTaskActionItem {
+  label: string;
+  url: string;
+  prompt: string;
+}
+
+function extractReferenceUrls(references: SourceReference[]): string[] {
+  const urls: string[] = [];
+  for (const ref of references) {
+    let url = '';
+    if (ref.gmail) {
+      url = ref.gmail.messageUrl;
+    } else if (ref.chromeHistoryEntry) {
+      url = ref.chromeHistoryEntry.url;
+    }
+    if (isWebUrl(url)) {
+      urls.push(url);
+    }
+  }
+  return urls;
+}
+
 export interface TodoItemElement {
   $: {
     menu: CrActionMenuElement,
@@ -72,7 +98,7 @@ export class TodoItemElement extends CrLitElement {
       heading: {type: String},
       description: {type: String},
       status: {type: Number},
-      actionableUrl: {type: String},
+      actions: {type: Array},
       sourceReferences: {type: Array},
       score: {type: Number},
       liked: {type: Boolean},
@@ -82,6 +108,8 @@ export class TodoItemElement extends CrLitElement {
       disable_feedback: {type: Boolean},
       isRunningTask_: {type: Boolean},
       references_: {type: Array},
+      openTabAction_: {type: Object},
+      browserTaskAction_: {type: Object},
     };
   }
 
@@ -89,7 +117,7 @@ export class TodoItemElement extends CrLitElement {
   accessor heading: string = '';
   accessor description: string = '';
   accessor status: TaskStatus = TaskStatus.kActive;
-  accessor actionableUrl: string = '';
+  accessor actions: LaunchpadAction[] = [];
   accessor sourceReferences: SourceReference[] = [];
   accessor score: number|null|undefined = null;
   accessor liked: boolean|null = null;
@@ -99,23 +127,26 @@ export class TodoItemElement extends CrLitElement {
   accessor disableRunTask: boolean = false;
   // TODO(b/586300169): Support thumbs up/down feedback for Launchpad tasks.
   accessor disable_feedback: boolean = false;
+  protected accessor isRunningTask_: boolean = false;
+  protected accessor references_: SourceReferenceItem[] = [];
+  protected accessor openTabAction_: OpenTabAction|null = null;
+  protected accessor browserTaskAction_: BrowserTaskActionItem|null = null;
+
   private readonly launchpadEnabled_: boolean =
       loadTimeData.valueExists('kLaunchpad') &&
       loadTimeData.getBoolean('kLaunchpad');
-  protected readonly canActOnWeb_: boolean = this.launchpadEnabled_ &&
+  private readonly canActOnWeb_: boolean = this.launchpadEnabled_ &&
       loadTimeData.valueExists('can_act_on_web') &&
       loadTimeData.getBoolean('can_act_on_web');
-  protected accessor isRunningTask_: boolean = false;
-  protected accessor references_: SourceReferenceItem[] = [];
-
-  private openableReferenceUrls_: string[] = [];
 
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
 
     if (changedProperties.has('sourceReferences')) {
       this.references_ = this.computeReferences_();
-      this.openableReferenceUrls_ = this.references_.map(item => item.url);
+    }
+    if (changedProperties.has('actions')) {
+      this.updateActions_();
     }
   }
 
@@ -174,10 +205,12 @@ export class TodoItemElement extends CrLitElement {
     const scoreStr = this.score !== null && this.score !== undefined ?
         this.score.toFixed(2) :
         '';
+    const actionUrl =
+        this.openTabAction_?.kind === 'url' ? this.openTabAction_.url : '';
     const details = [
       this.heading,
       this.description,
-      this.actionableUrl,
+      actionUrl,
       scoreStr,
     ].join(' / ');
 
@@ -225,22 +258,33 @@ export class TodoItemElement extends CrLitElement {
 
   protected async onOpenTabClick_(e: Event) {
     e.stopPropagation();
-    if (this.actionableUrl) {
-      window.open(this.actionableUrl, '_blank');
+    if (!this.openTabAction_) {
       return;
     }
-    await this.openReferencesInTabGroup_();
+    switch (this.openTabAction_.kind) {
+      case 'url':
+        OpenWindowProxyImpl.getInstance().openUrl(this.openTabAction_.url);
+        return;
+      case 'view-references':
+        await this.openUrlsInTabGroup_(this.openTabAction_.urls);
+        return;
+      default:
+        assertNotReachedCase(this.openTabAction_);
+    }
   }
 
   protected async onRunTaskButtonClick_(e: Event) {
     e.stopPropagation();
-    const taskSummary = this.getTaskSummary_();
-    if (this.disableRunTask || this.isRunningTask_ || !taskSummary) {
+    if (!this.canActOnWeb_ || !this.browserTaskAction_ || this.disableRunTask ||
+        this.isRunningTask_) {
       return;
     }
-    const prompt = `${taskSummary} If you need more information ` +
-        `to complete your task or if you have any questions, ask.`;
+    const {prompt, url} = this.browserTaskAction_;
+    const fullPrompt = prompt.includes(url) ? prompt : `${prompt} ${url}`;
+    await this.runBrowserTaskPrompt_(fullPrompt);
+  }
 
+  private async runBrowserTaskPrompt_(prompt: string) {
     this.isRunningTask_ = true;
     try {
       const {success} =
@@ -256,8 +300,7 @@ export class TodoItemElement extends CrLitElement {
     }
   }
 
-  private async openReferencesInTabGroup_() {
-    const urls = this.openableReferenceUrls_;
+  private async openUrlsInTabGroup_(urls: string[]) {
     if (urls.length === 0) {
       return;
     }
@@ -281,6 +324,58 @@ export class TodoItemElement extends CrLitElement {
     }
   }
 
+  private updateActions_() {
+    let openTabAction: OpenTabAction|null = null;
+    let browserTaskAction: BrowserTaskActionItem|null = null;
+
+    // The server emits at most one action per task, so only inspect the first
+    // entry.
+    const action = this.actions?.[0];
+    if (action) {
+      const label = action.label.trim();
+      if (action.payload.humanAction) {
+        const url = action.payload.humanAction.targetUrl;
+        if (isWebUrl(url)) {
+          openTabAction = {
+            kind: 'url',
+            label: label || 'Open tab',
+            url,
+          };
+        }
+      } else if (action.payload.viewReferencesAction) {
+        const urls = extractReferenceUrls(
+            action.payload.viewReferencesAction.references);
+        if (urls.length > 0) {
+          openTabAction = {
+            kind: 'view-references',
+            label: label || (urls.length === 1 ? 'Open tab' : 'Open tabs'),
+            urls,
+          };
+        }
+      } else if (action.payload.browserTaskAction) {
+        const url = action.payload.browserTaskAction.targetUrl;
+        const prompt = action.payload.browserTaskAction.actionPrompt.trim();
+        if (isWebUrl(url) && prompt) {
+          openTabAction = {
+            kind: 'url',
+            label: label || 'Open tab',
+            url,
+          };
+          if (this.canActOnWeb_) {
+            browserTaskAction = {
+              label: label ? `Run task: ${label}` : 'Run task',
+              url,
+              prompt,
+            };
+          }
+        }
+      }
+    }
+
+    this.openTabAction_ = openTabAction;
+    this.browserTaskAction_ = browserTaskAction;
+  }
+
   private computeReferences_(): SourceReferenceItem[] {
     if (!this.sourceReferences) {
       return [];
@@ -301,21 +396,6 @@ export class TodoItemElement extends CrLitElement {
       }
     }
     return references;
-  }
-
-  private getTaskSummary_(): string {
-    const targetUrl =
-        this.actionableUrl || this.openableReferenceUrls_[0] || '';
-    return [this.heading.trim(), targetUrl].filter(Boolean).join(' ');
-  }
-
-  protected canRunTask_(): boolean {
-    return Boolean(this.getTaskSummary_());
-  }
-
-  protected canOpenTab_(): boolean {
-    return Boolean(this.actionableUrl) ||
-        this.openableReferenceUrls_.length > 0;
   }
 }
 

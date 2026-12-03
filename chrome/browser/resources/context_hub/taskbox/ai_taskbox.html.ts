@@ -64,11 +64,10 @@ export function getHtml(this: AiTaskboxElement) {
         ${this.todos && this.todos.length > 0 ? html`
           <!-- TODO(b/586299803): Enable state management once Launchpad task
                status updates are wired. -->
-          <!-- TODO(crbug.com/592368604): Pass structured actions to
-               todo-item in follow-up CL. -->
           ${repeat(this.todos, item => item.id, item => html`
             <todo-item .id="${item.id}" .heading="${item.title}"
                 .description="${item.description}" .status="${item.status}"
+                .actions="${item.actions}"
                 .sourceReferences="${item.sourceReferences}"
                 .score="${item.score}"
                 .liked="${this.feedbacks_.get(item.id) ?? null}"
@@ -121,6 +120,7 @@ export function getHtml(this: AiTaskboxElement) {
               ${repeat(this.completedTodos, item => item.id, item => html`
                 <todo-item .id="${item.id}" .heading="${item.title}"
                     .description="${item.description}" .status="${item.status}"
+                    .actions="${item.actions}"
                     .sourceReferences="${item.sourceReferences}"
                     .score="${item.score}"
                     .liked="${this.feedbacks_.get(item.id) ?? null}"
@@ -157,6 +157,7 @@ export function getHtml(this: AiTaskboxElement) {
               ${repeat(this.dismissedTodos, item => item.id, item => html`
                 <todo-item .id="${item.id}" .heading="${item.title}"
                     .description="${item.description}" .status="${item.status}"
+                    .actions="${item.actions}"
                     .sourceReferences="${item.sourceReferences}"
                     .score="${item.score}"
                     .liked="${this.feedbacks_.get(item.id) ?? null}"
