@@ -17,6 +17,7 @@ android_library("android_test_message_pump_support_java") {
 }
 
 android_library("content_java_test_support") {
+  resources_package = "org.chromium.content"
   testonly = true
 
   deps = [
@@ -24,9 +25,11 @@ android_library("content_java_test_support") {
     "//base:base_java",
     "//base:base_java_test_support",
     "//base:base_java_test_support_uncommon",
+    "//base:flagged_apis_java",
     "//base:process_launcher_java",
     "//base/test:public_transit_java",
     "//content/public/android:content_java",
+    "//content/public/android:content_java_resources",
     "//mojo/public/java:bindings_java",
     "//net/android:net_java",
     "//net/android:net_java_test_support",
@@ -69,8 +72,10 @@ android_library("content_java_test_support") {
     "javatests/src/org/chromium/content_public/browser/test/util/NavigationHandleTestBuilder.java",
     "javatests/src/org/chromium/content_public/browser/test/util/PrefetchTestUtil.java",
     "javatests/src/org/chromium/content_public/browser/test/util/RenderProcessHostUtils.java",
+    "javatests/src/org/chromium/content_public/browser/test/util/SelectionTestUtils.java",
     "javatests/src/org/chromium/content_public/browser/test/util/TestCallbackHelperContainer.java",
     "javatests/src/org/chromium/content_public/browser/test/util/TestInputMethodManagerWrapper.java",
+    "javatests/src/org/chromium/content_public/browser/test/util/TestSelectionActionMenuDelegate.java",
     "javatests/src/org/chromium/content_public/browser/test/util/TestSelectionDropdownMenuDelegate.java",
     "javatests/src/org/chromium/content_public/browser/test/util/TestSelectionPopupController.java",
     "javatests/src/org/chromium/content_public/browser/test/util/TestTouchUtils.java",

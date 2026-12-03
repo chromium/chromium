@@ -8,20 +8,22 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyChar;
 import static org.mockito.ArgumentMatchers.anyInt;
 
+import static org.chromium.content_public.browser.test.util.SelectionTestUtils.createResolveInfoWithActivityInfo;
+import static org.chromium.content_public.browser.test.util.SelectionTestUtils.hasId;
+import static org.chromium.content_public.browser.test.util.SelectionTestUtils.hasTitle;
+import static org.chromium.content_public.browser.test.util.SelectionTestUtils.isDivider;
+import static org.chromium.content_public.browser.test.util.SelectionTestUtils.verifyMenu;
+
 import android.app.PendingIntent;
 import android.app.RemoteAction;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ActivityInfo;
-import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Icon;
 import android.os.SystemClock;
-import android.text.TextUtils;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
@@ -50,7 +52,6 @@ import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.base.test.util.UrlUtils;
-import org.chromium.build.annotations.Nullable;
 import org.chromium.content.R;
 import org.chromium.content.browser.input.ChromiumBaseInputConnection;
 import org.chromium.content.browser.input.ImeTestUtils;
@@ -65,6 +66,8 @@ import org.chromium.content_public.browser.selection.SelectionClient;
 import org.chromium.content_public.browser.selection.SelectionMenuItem;
 import org.chromium.content_public.browser.test.ContentJUnit4ClassRunner;
 import org.chromium.content_public.browser.test.util.DOMUtils;
+import org.chromium.content_public.browser.test.util.SelectionTestUtils.ItemMatcher;
+import org.chromium.content_public.browser.test.util.TestSelectionActionMenuDelegate;
 import org.chromium.content_public.browser.test.util.TestSelectionDropdownMenuDelegate;
 import org.chromium.content_public.browser.test.util.TouchCommon;
 import org.chromium.content_public.browser.test.util.WebContentsUtils;
@@ -74,7 +77,6 @@ import org.chromium.ui.test.util.DeviceRestriction;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.Callable;
 
 /** Integration tests for text selection-related behavior. */
@@ -104,6 +106,7 @@ public class ContentTextSelectionTest {
                         + "</form></body></html>");
     private WebContents mWebContents;
     private SelectionPopupControllerImpl mSelectionPopupController;
+    private Context mContext;
 
     private static class TestSelectionClient implements SelectionClient {
         private SelectionClient.Result mResult;
@@ -143,62 +146,6 @@ public class ContentTextSelectionTest {
         }
     }
 
-    private static class TestSelectionActionMenuDelegate implements SelectionActionMenuDelegate {
-
-        @Override
-        public List<SelectionMenuItem> getAdditionalMenuItems(
-                @MenuType int menuType,
-                boolean isSelectionPassword,
-                boolean isSelectionReadOnly,
-                String selectedText) {
-            if (selectedText.isEmpty()) {
-                return List.of(
-                        new SelectionMenuItem.Builder("testNonSelectionItem")
-                                .setOrderAndCategory(
-                                        0, SelectionMenuItem.ItemGroupOffset.SECONDARY_ASSIST_ITEMS)
-                                .build());
-            }
-            return new ArrayList<>();
-        }
-
-        @Override
-        public List<ResolveInfo> filterTextProcessingActivities(
-                @MenuType int menuType, List<ResolveInfo> activities) {
-            List<ResolveInfo> resolveInfos = new ArrayList<>();
-            ResolveInfo resolveInfo =
-                    createResolveInfoWithActivityInfo("ProcessTextActivity", true);
-            resolveInfos.add(resolveInfo);
-            return resolveInfos;
-        }
-
-        @Override
-        public boolean canReuseCachedSelectionMenu(@MenuType int menuType) {
-            return true;
-        }
-
-        private ResolveInfo createResolveInfoWithActivityInfo(
-                String activityName, boolean exported) {
-            String packageName = "org.chromium.content.browser.ContentTextSelectionTest";
-
-            ActivityInfo activityInfo = new ActivityInfo();
-            activityInfo.packageName = packageName;
-            activityInfo.name = activityName;
-            activityInfo.exported = exported;
-            activityInfo.applicationInfo = new ApplicationInfo();
-            activityInfo.applicationInfo.flags = ApplicationInfo.FLAG_SYSTEM;
-
-            ResolveInfo resolveInfo =
-                    new ResolveInfo() {
-                        @Override
-                        public CharSequence loadLabel(PackageManager pm) {
-                            return "testTextProcessingItem";
-                        }
-                    };
-            resolveInfo.activityInfo = activityInfo;
-            return resolveInfo;
-        }
-    }
-
     @Before
     public void setUp() {
         mActivityTestRule.launchContentShellWithUrl(DATA_URL);
@@ -207,6 +154,7 @@ public class ContentTextSelectionTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> WebContentsUtils.simulateEndOfPaintHolding(mWebContents));
         mSelectionPopupController = mActivityTestRule.getSelectionPopupController();
+        mContext = mActivityTestRule.getActivity();
         waitForSelectActionBarVisible(false);
         waitForPastePopupStatus(false);
     }
@@ -380,7 +328,25 @@ public class ContentTextSelectionTest {
 
     private void setUpTestCorrectPasteMenuItemsAddedWhenThereIsNoSelection() throws Throwable {
         SelectionActionMenuDelegate selectionActionMenuDelegate =
-                new TestSelectionActionMenuDelegate();
+                new TestSelectionActionMenuDelegate() {
+                    @Override
+                    public List<SelectionMenuItem> getAdditionalMenuItems(
+                            int menuType,
+                            boolean isSelectionPassword,
+                            boolean isSelectionReadOnly,
+                            String selectedText) {
+                        if (selectedText.isEmpty()) {
+                            return List.of(
+                                    new SelectionMenuItem.Builder("testNonSelectionItem")
+                                            .setOrderAndCategory(
+                                                    0,
+                                                    SelectionMenuItem.ItemGroupOffset
+                                                            .SECONDARY_ASSIST_ITEMS)
+                                            .build());
+                        }
+                        return new ArrayList<>();
+                    }
+                };
         mSelectionPopupController.setSelectionActionMenuDelegate(selectionActionMenuDelegate);
         copyStringToClipboard("SampleTextToCopy");
         // TODO(crbug.com/452918681): Update to use rightClickNode for dropdown tests. Currently,
@@ -407,7 +373,7 @@ public class ContentTextSelectionTest {
         TestSelectionDropdownMenuDelegate dropdownDelegate =
                 new TestSelectionDropdownMenuDelegate();
         MVCListAdapter.ModelList items = menu.getMenuAsDropdown(dropdownDelegate);
-        verifyMenu(items, matchers, dropdownDelegate);
+        verifyMenu(mContext, items, matchers, dropdownDelegate);
     }
 
     @Test
@@ -426,12 +392,23 @@ public class ContentTextSelectionTest {
         ArrayList<MenuItem> actualItems = new ArrayList<>();
         Menu fakeMenu = createFakeMenu(actualItems);
         menu.getMenuAsActionMode(fakeMenu);
-        verifyMenu(actualItems, matchers);
+        verifyMenu(mContext, actualItems, matchers);
     }
 
     private void setUpTestCorrectSelectionMenuItemsAddedForInputSelection() throws Throwable {
         SelectionActionMenuDelegate selectionActionMenuDelegate =
-                new TestSelectionActionMenuDelegate();
+                new TestSelectionActionMenuDelegate() {
+                    @Override
+                    public List<ResolveInfo> filterTextProcessingActivities(
+                            @MenuType int menuType, List<ResolveInfo> activities) {
+                        List<ResolveInfo> resolveInfos = new ArrayList<>();
+                        ResolveInfo resolveInfo =
+                                createResolveInfoWithActivityInfo(
+                                        "ProcessTextActivity", true, /* drawable= */ null);
+                        resolveInfos.add(resolveInfo);
+                        return resolveInfos;
+                    }
+                };
         mSelectionPopupController.setSelectionActionMenuDelegate(selectionActionMenuDelegate);
         // For primary assist item.
         SelectionClient.Result result = new SelectionClient.Result();
@@ -477,7 +454,7 @@ public class ContentTextSelectionTest {
         TestSelectionDropdownMenuDelegate dropdownDelegate =
                 new TestSelectionDropdownMenuDelegate();
         MVCListAdapter.ModelList items = menu.getMenuAsDropdown(dropdownDelegate);
-        verifyMenu(items, matchers, dropdownDelegate);
+        verifyMenu(mContext, items, matchers, dropdownDelegate);
         // Check correct processText intent state is sent to 3rd party apps.
         Assert.assertFalse(
                 menu.getMenuItemsForTesting()
@@ -505,7 +482,7 @@ public class ContentTextSelectionTest {
         ArrayList<MenuItem> actualItems = new ArrayList<>();
         Menu fakeMenu = createFakeMenu(actualItems);
         menu.getMenuAsActionMode(fakeMenu);
-        verifyMenu(actualItems, matchers);
+        verifyMenu(mContext, actualItems, matchers);
         // Check correct processText intent state is sent to 3rd party apps.
         Assert.assertFalse(
                 menu.getMenuItemsForTesting()
@@ -516,7 +493,18 @@ public class ContentTextSelectionTest {
 
     private void setUpTestCorrectSelectionMenuItemsAddedForPlainTextSelection() throws Throwable {
         SelectionActionMenuDelegate selectionActionMenuDelegate =
-                new TestSelectionActionMenuDelegate();
+                new TestSelectionActionMenuDelegate() {
+                    @Override
+                    public List<ResolveInfo> filterTextProcessingActivities(
+                            @MenuType int menuType, List<ResolveInfo> activities) {
+                        List<ResolveInfo> resolveInfos = new ArrayList<>();
+                        ResolveInfo resolveInfo =
+                                createResolveInfoWithActivityInfo(
+                                        "ProcessTextActivity", true, /* drawable= */ null);
+                        resolveInfos.add(resolveInfo);
+                        return resolveInfos;
+                    }
+                };
         mSelectionPopupController.setSelectionActionMenuDelegate(selectionActionMenuDelegate);
         // For primary assist item.
         SelectionClient.Result result = new SelectionClient.Result();
@@ -565,7 +553,7 @@ public class ContentTextSelectionTest {
         TestSelectionDropdownMenuDelegate dropdownDelegate =
                 new TestSelectionDropdownMenuDelegate();
         MVCListAdapter.ModelList items = menu.getMenuAsDropdown(dropdownDelegate);
-        verifyMenu(items, matchers, dropdownDelegate);
+        verifyMenu(mContext, items, matchers, dropdownDelegate);
 
         // Check correct processText intent state is sent to 3rd party apps.
         Assert.assertTrue(
@@ -606,7 +594,7 @@ public class ContentTextSelectionTest {
         ArrayList<MenuItem> actualItems = new ArrayList<>();
         Menu fakeMenu = createFakeMenu(actualItems);
         menu.getMenuAsActionMode(fakeMenu);
-        verifyMenu(actualItems, matchers);
+        verifyMenu(mContext, actualItems, matchers);
 
         // Check correct processText intent state is sent to 3rd party apps.
         Assert.assertTrue(
@@ -1368,64 +1356,6 @@ public class ContentTextSelectionTest {
                     Criteria.checkThat(
                             mSelectionPopupController.isInsertionForTesting(), Matchers.is(show));
                 });
-    }
-
-    // An interface used to check some property of a SelectionMenuItem. To add a new matcher, create
-    // a helper method below that returns an implementation. A call to verifyMenu will check all of
-    // the matchers for a given menu.
-    private interface ItemMatcher {
-        // Check whether the given item matches the criteria. A value of null means the item is a
-        // divider.
-        boolean check(@Nullable SelectionMenuItem item);
-    }
-
-    // Non-static as it needs access to mActivityTestRule.
-    private ItemMatcher hasTitle(CharSequence title) {
-        return item ->
-                item != null
-                        && TextUtils.equals(item.getTitle(mActivityTestRule.getActivity()), title);
-    }
-
-    private static ItemMatcher hasId(int id) {
-        return item -> item != null && item.id == id;
-    }
-
-    private static ItemMatcher isDivider() {
-        return Objects::isNull;
-    }
-
-    private static void verifyMenu(
-            MVCListAdapter.ModelList actual,
-            List<ItemMatcher> expected,
-            TestSelectionDropdownMenuDelegate delegate) {
-        Assert.assertEquals(
-                "Menu items and matchers differed in size.", expected.size(), actual.size());
-        for (int i = 0; i < expected.size(); i++) {
-            SelectionMenuItem menuItem = delegate.getMinimalMenuItem(actual.get(i).model);
-            Assert.assertTrue(
-                    "Menu item at position " + i + " failed its matcher.",
-                    expected.get(i)
-                            .check(
-                                    actual.get(i).type
-                                                    == TestSelectionDropdownMenuDelegate
-                                                            .ListMenuItemType.DIVIDER
-                                            ? null
-                                            : menuItem));
-        }
-    }
-
-    private static void verifyMenu(List<MenuItem> menuItems, List<ItemMatcher> expected) {
-        Assert.assertEquals(
-                "Menu items and matchers differed in size.", expected.size(), menuItems.size());
-        for (int i = 0; i < expected.size(); i++) {
-            SelectionMenuItem menuItem =
-                    new SelectionMenuItem.Builder(menuItems.get(i).getTitle())
-                            .setId(menuItems.get(i).getItemId())
-                            .build();
-            Assert.assertTrue(
-                    "Menu item at position " + i + " failed its matcher.",
-                    expected.get(i).check(menuItem));
-        }
     }
 
     /**

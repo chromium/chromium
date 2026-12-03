@@ -20,6 +20,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
 import static org.chromium.content_public.browser.selection.ActionModeCallbackHelper.MENU_ITEM_PROCESS_TEXT;
+import static org.chromium.content_public.browser.test.util.SelectionTestUtils.createResolveInfoWithActivityInfo;
 import static org.chromium.ui.listmenu.ListItemType.MENU_ITEM;
 import static org.chromium.ui.listmenu.ListMenuItemProperties.TITLE;
 
@@ -28,8 +29,6 @@ import android.app.RemoteAction;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ActivityInfo;
-import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.TypedArray;
@@ -746,7 +745,9 @@ public class SelectionPopupControllerTest {
 
         // test activityInfo exported=false
         List<ResolveInfo> list1 = new ArrayList<>();
-        ResolveInfo resolveInfo1 = createResolveInfoWithActivityInfo("ProcessTextActivity1", false);
+        ResolveInfo resolveInfo1 =
+                createResolveInfoWithActivityInfo(
+                        "ProcessTextActivity1", false, /* drawable= */ null);
         list1.add(resolveInfo1);
         when(mPackageManager.queryIntentActivities(any(Intent.class), anyInt())).thenReturn(list1);
 
@@ -757,7 +758,9 @@ public class SelectionPopupControllerTest {
 
         // test activityInfo exported=true
         List<ResolveInfo> list2 = new ArrayList<>();
-        ResolveInfo resolveInfo2 = createResolveInfoWithActivityInfo("ProcessTextActivity2", true);
+        ResolveInfo resolveInfo2 =
+                createResolveInfoWithActivityInfo(
+                        "ProcessTextActivity2", true, /* drawable= */ null);
         list2.add(resolveInfo2);
         when(mPackageManager.queryIntentActivities(any(Intent.class), anyInt())).thenReturn(list2);
 
@@ -1393,27 +1396,6 @@ public class SelectionPopupControllerTest {
 
     private void setDropdownMenuFeatureEnabled(boolean enabled) {
         SelectionPopupControllerImpl.setEnableTabletUiModeForTesting(enabled);
-    }
-
-    private ResolveInfo createResolveInfoWithActivityInfo(String activityName, boolean exported) {
-        String packageName = "org.chromium.content.browser.selection.SelectionPopupControllerTest";
-
-        ActivityInfo activityInfo = new ActivityInfo();
-        activityInfo.packageName = packageName;
-        activityInfo.name = activityName;
-        activityInfo.exported = exported;
-        activityInfo.applicationInfo = new ApplicationInfo();
-        activityInfo.applicationInfo.flags = ApplicationInfo.FLAG_SYSTEM;
-
-        ResolveInfo resolveInfo =
-                new ResolveInfo() {
-                    @Override
-                    public CharSequence loadLabel(PackageManager pm) {
-                        return "TEST_LABEL";
-                    }
-                };
-        resolveInfo.activityInfo = activityInfo;
-        return resolveInfo;
     }
 
     @Test
