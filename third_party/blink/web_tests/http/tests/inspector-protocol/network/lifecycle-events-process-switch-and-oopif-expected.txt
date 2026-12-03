@@ -1,0 +1,65 @@
+Tests connection and security fields across a cross-process navigation, an out-of-process iframe, multiple sessions on the same target, and Network.disable followed by Network.enable.
+--- subresource before cross-process navigation
+status: 200
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+--- subresource after cross-process navigation
+status: 200
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+--- OOPIF subresource
+status: 200
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+--- subresource after second session disabled Network and detached
+status: 200
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+--- subresource after second session detached without Network.disable
+status: 200
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+--- subresource on second session after first session disabled Network
+status: 200
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+--- subresource after Network.disable and re-enable
+status: 200
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+--- worker subresource after page session disabled Network
+status: 200
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+--- subresource after worker session detached and page enabled Network
+status: 200
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+
