@@ -5,7 +5,9 @@
 #include "chrome/browser/ui/android/autofill/autofill_ai_attribution_verification_sheet_bridge.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/functional/callback.h"
 #include "base/test/bind.h"
@@ -13,6 +15,7 @@
 #include "chrome/browser/ui/android/autofill/autofill_ai_attribution_verification_sheet_bridge_test_api.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
+#include "components/autofill/core/browser/ui/autofill_ai/entity_attribute_update_details.h"
 #include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -27,6 +30,19 @@ namespace {
 using Decision = AutofillClient::AutofillAiVerificationDecision;
 using DecisionCallback = AutofillClient::AutofillAiVerificationDecisionCallback;
 using ::testing::InSequence;
+
+std::vector<EntityAttributeUpdateDetails> SampleAttributes() {
+  return {EntityAttributeUpdateDetails(
+              /*attribute_name=*/u"Name",
+              /*attribute_value=*/u"Alex Park",
+              /*old_attribute_value=*/std::nullopt,
+              EntityAttributeUpdateType::kNewEntityAttributeAdded),
+          EntityAttributeUpdateDetails(
+              /*attribute_name=*/u"Number",
+              /*attribute_value=*/u"E12345678",
+              /*old_attribute_value=*/std::nullopt,
+              EntityAttributeUpdateType::kNewEntityAttributeAdded)};
+}
 
 class MainFrameDeletionObserver : public content::WebContentsObserver {
  public:
@@ -72,7 +88,7 @@ TEST_F(AutofillAiAttributionVerificationSheetBridgeTest,
   base::MockCallback<DecisionCallback> decision_cb;
   EXPECT_CALL(decision_cb, Run(Decision::kDismiss));
 
-  bridge_->RequestShowContent(decision_cb.Get());
+  bridge_->RequestShowContent(SampleAttributes(), decision_cb.Get());
 }
 
 TEST_F(AutofillAiAttributionVerificationSheetBridgeTest,
@@ -81,7 +97,7 @@ TEST_F(AutofillAiAttributionVerificationSheetBridgeTest,
   base::MockCallback<DecisionCallback> decision_cb;
   EXPECT_CALL(decision_cb, Run(Decision::kDismiss));
 
-  bridge_->RequestShowContent(decision_cb.Get());
+  bridge_->RequestShowContent(SampleAttributes(), decision_cb.Get());
 }
 
 TEST_F(AutofillAiAttributionVerificationSheetBridgeTest,
@@ -93,7 +109,7 @@ TEST_F(AutofillAiAttributionVerificationSheetBridgeTest,
   MainFrameDeletionObserver observer(
       contents, base::BindLambdaForTesting([&]() {
         ASSERT_TRUE(contents->IsBeingDestroyed());
-        bridge_->RequestShowContent(decision_cb.Get());
+        bridge_->RequestShowContent(SampleAttributes(), decision_cb.Get());
         testing::Mock::VerifyAndClearExpectations(&decision_cb);
         bridge_.reset();
       }));
@@ -108,7 +124,7 @@ TEST_F(AutofillAiAttributionVerificationSheetBridgeTest,
   base::MockCallback<DecisionCallback> decision_cb;
   EXPECT_CALL(decision_cb, Run(Decision::kDismiss));
 
-  bridge_->RequestShowContent(decision_cb.Get());
+  bridge_->RequestShowContent(SampleAttributes(), decision_cb.Get());
 }
 
 TEST_F(AutofillAiAttributionVerificationSheetBridgeTest,
@@ -132,7 +148,7 @@ TEST_F(AutofillAiAttributionVerificationSheetBridgeTest,
   }
 
   test_api(*bridge_).SetDecisionCallback(first_cb.Get());
-  bridge_->RequestShowContent(second_cb.Get());
+  bridge_->RequestShowContent(SampleAttributes(), second_cb.Get());
 }
 
 TEST_F(AutofillAiAttributionVerificationSheetBridgeTest,

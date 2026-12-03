@@ -8,7 +8,9 @@ import android.content.Context;
 import android.content.res.Resources;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.TextView;
 
 import androidx.annotation.StringRes;
 
@@ -17,6 +19,8 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.autofill.R;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetType;
+
+import java.util.List;
 
 /**
  * View and {@link BottomSheetContent} implementation for the Autofill AI attribution verification
@@ -28,6 +32,7 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetType;
             new BottomSheetType.Builder().setUserInitiated(true).setModal(false).build();
 
     private final ScrollView mScrollView;
+    private final LinearLayout mAttributesCard;
     private @Nullable Runnable mDismissHandler;
 
     AutofillAiAttributionVerificationSheetView(Context context) {
@@ -37,10 +42,38 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetType;
                                 .inflate(
                                         R.layout.autofill_ai_attribution_verification_sheet,
                                         /* root= */ null);
+        mAttributesCard =
+                mScrollView.findViewById(
+                        R.id.autofill_ai_attribution_verification_sheet_attributes);
     }
 
     void setDismissHandler(Runnable dismissHandler) {
         mDismissHandler = dismissHandler;
+    }
+
+    void setAttributes(List<EntityAttributeUpdateDetails> attributes) {
+        mAttributesCard.removeAllViews();
+        if (attributes.isEmpty()) {
+            mAttributesCard.setVisibility(View.GONE);
+            return;
+        }
+
+        LayoutInflater inflater = LayoutInflater.from(mAttributesCard.getContext());
+        for (EntityAttributeUpdateDetails details : attributes) {
+            View row =
+                    inflater.inflate(
+                            R.layout.autofill_ai_attribution_verification_attribute_row,
+                            mAttributesCard,
+                            /* attachToRoot= */ false);
+            TextView labelView =
+                    row.findViewById(R.id.autofill_ai_attribution_verification_row_label);
+            TextView valueView =
+                    row.findViewById(R.id.autofill_ai_attribution_verification_row_value);
+            labelView.setText(details.getAttributeName());
+            valueView.setText(details.getAttributeValue());
+            mAttributesCard.addView(row);
+        }
+        mAttributesCard.setVisibility(View.VISIBLE);
     }
 
     @Override

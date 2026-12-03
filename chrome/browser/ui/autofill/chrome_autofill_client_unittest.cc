@@ -7,12 +7,14 @@
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/test/gmock_callback_support.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -112,6 +114,7 @@
 #include "chrome/browser/ui/android/autofill/autofill_snackbar_type.h"
 #include "chrome/browser/ui/android/autofill/email_verification_bottom_sheet_bridge.h"
 #include "components/autofill/core/browser/payments/autofill_save_card_ui_info.h"
+#include "components/autofill/core/browser/ui/autofill_ai/entity_attribute_update_details.h"
 #include "components/autofill/core/browser/ui/autofill_tapjacking_protector.h"
 #include "components/autofill/core/browser/ui/mock_autofill_tapjacking_protector.h"
 #include "ui/android/window_android.h"
@@ -1266,7 +1269,8 @@ class MockAutofillAiAttributionVerificationSheetBridge
 
   MOCK_METHOD(void,
               RequestShowContent,
-              (AutofillClient::AutofillAiVerificationDecisionCallback),
+              (const std::vector<EntityAttributeUpdateDetails>&,
+               AutofillClient::AutofillAiVerificationDecisionCallback),
               (override));
 };
 
@@ -1280,12 +1284,16 @@ TEST_F(ChromeAutofillClientTest,
   test_api(*client()).set_autofill_ai_attribution_verification_sheet_bridge(
       std::move(mock_bridge));
 
-  EXPECT_CALL(*bridge_ptr, RequestShowContent)
-      .WillOnce(
-          [](AutofillClient::AutofillAiVerificationDecisionCallback callback) {
-            std::move(callback).Run(
-                AutofillClient::AutofillAiVerificationDecision::kConfirm);
-          });
+  const EntityInstance entity = test::GetPassportEntityInstance(
+      {.record_type = EntityInstance::RecordType::kPersonalContext});
+  const std::vector<EntityAttributeUpdateDetails> expected_attributes =
+      EntityAttributeUpdateDetails::GetUpdatedAttributesDetails(
+          entity, /*old_entity=*/std::nullopt, client()->GetAppLocale());
+  ASSERT_FALSE(expected_attributes.empty());
+
+  EXPECT_CALL(*bridge_ptr, RequestShowContent(expected_attributes, _))
+      .WillOnce(base::test::RunOnceCallback<1>(
+          AutofillClient::AutofillAiVerificationDecision::kConfirm));
 
   base::MockCallback<AutofillClient::AutofillAiVerificationDecisionCallback>
       decision_cb;
@@ -1293,9 +1301,7 @@ TEST_F(ChromeAutofillClientTest,
               Run(AutofillClient::AutofillAiVerificationDecision::kConfirm));
 
   client()->ShowAutofillAiAttributionVerification(
-      test::GetPassportEntityInstance(
-          {.record_type = EntityInstance::RecordType::kPersonalContext}),
-      GURL("https://mail.google.com/mail/u/0/#inbox/1"),
+      entity, GURL("https://mail.google.com/mail/u/0/#inbox/1"),
       gfx::RectF(0, 0, 10, 10), decision_cb.Get());
 }
 

@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.autofill.autofill_ai;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -15,6 +16,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+
+import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ATTRIBUTES;
 
 import org.jni_zero.JniRawPtr;
 import org.junit.After;
@@ -29,6 +32,7 @@ import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetBridge.NativeAutofillAiAttributionVerificationSheetBridge;
+import org.chromium.components.autofill.autofill_ai.EntityAttributeUpdateType;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerFactory;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
 import org.chromium.components.browser_ui.bottomsheet.ManagedBottomSheetController;
@@ -36,12 +40,27 @@ import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.base.WindowAndroid;
 
 import java.lang.ref.WeakReference;
+import java.util.List;
 
 /** Unit tests for {@link AutofillAiAttributionVerificationSheetBridge}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class AutofillAiAttributionVerificationSheetBridgeTest {
     private static final long NATIVE_BRIDGE = 12345L;
     private static final long OTHER_NATIVE_BRIDGE = 67890L;
+    private static final List<EntityAttributeUpdateDetails> SAMPLE_ATTRIBUTES =
+            List.of(
+                    new EntityAttributeUpdateDetails(
+                            "Name",
+                            "Alex Park",
+                            /* oldAttributeValue= */ "",
+                            EntityAttributeUpdateType.NEW_ENTITY_ATTRIBUTE_ADDED));
+    private static final List<EntityAttributeUpdateDetails> OTHER_ATTRIBUTES =
+            List.of(
+                    new EntityAttributeUpdateDetails(
+                            "Number",
+                            "E12345678",
+                            /* oldAttributeValue= */ "",
+                            EntityAttributeUpdateType.NEW_ENTITY_ATTRIBUTE_ADDED));
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -75,11 +94,12 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
 
     @Test
     public void testRequestShowContent_showsAndExpandsSheet() {
-        mBridge.requestShowContent();
+        mBridge.requestShowContent(SAMPLE_ATTRIBUTES);
 
         AutofillAiAttributionVerificationSheetCoordinator coordinator =
                 mBridge.getCoordinatorForTesting();
         assertNotNull(coordinator);
+        assertEquals(SAMPLE_ATTRIBUTES, coordinator.getPropertyModelForTesting().get(ATTRIBUTES));
         verify(mBottomSheetController)
                 .requestShowContent(eq(coordinator.getViewForTesting()), /* animate= */ eq(true));
         verify(mBottomSheetController).expandSheet();
@@ -87,15 +107,17 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
 
     @Test
     public void testRequestShowContent_calledMultipleTimes_destroysPreviousCoordinator() {
-        mBridge.requestShowContent();
+        mBridge.requestShowContent(SAMPLE_ATTRIBUTES);
         AutofillAiAttributionVerificationSheetCoordinator firstCoordinator =
                 mBridge.getCoordinatorForTesting();
         assertNotNull(firstCoordinator);
 
-        mBridge.requestShowContent();
+        mBridge.requestShowContent(OTHER_ATTRIBUTES);
         AutofillAiAttributionVerificationSheetCoordinator secondCoordinator =
                 mBridge.getCoordinatorForTesting();
         assertNotNull(secondCoordinator);
+        assertEquals(
+                OTHER_ATTRIBUTES, secondCoordinator.getPropertyModelForTesting().get(ATTRIBUTES));
 
         verify(mBottomSheetController)
                 .hideContent(eq(firstCoordinator.getViewForTesting()), /* animate= */ eq(false));
@@ -112,7 +134,7 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
                 new AutofillAiAttributionVerificationSheetBridge(
                         nativeBridge, windowWithoutController);
 
-        bridge.requestShowContent();
+        bridge.requestShowContent(SAMPLE_ATTRIBUTES);
 
         verify(mBridgeNatives).onDismissed(nativeBridge);
         assertNull(bridge.getCoordinatorForTesting());
@@ -130,7 +152,7 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
         AutofillAiAttributionVerificationSheetBridge bridge =
                 new AutofillAiAttributionVerificationSheetBridge(nativeBridge, window);
 
-        bridge.requestShowContent();
+        bridge.requestShowContent(SAMPLE_ATTRIBUTES);
 
         verify(mBridgeNatives).onDismissed(nativeBridge);
         assertNull(bridge.getCoordinatorForTesting());
@@ -139,7 +161,7 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
 
     @Test
     public void testOnDismissed_notifiesNativeAndClearsCoordinator() {
-        mBridge.requestShowContent();
+        mBridge.requestShowContent(SAMPLE_ATTRIBUTES);
         assertNotNull(mBridge.getCoordinatorForTesting());
 
         mBridge.onDismissed();
@@ -150,7 +172,7 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
 
     @Test
     public void testDestroy_hidesCoordinatorWithoutNotifyingNative() {
-        mBridge.requestShowContent();
+        mBridge.requestShowContent(SAMPLE_ATTRIBUTES);
         AutofillAiAttributionVerificationSheetCoordinator coordinator =
                 mBridge.getCoordinatorForTesting();
         assertNotNull(coordinator);
@@ -182,7 +204,7 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
     @Test
     public void testRequestShowContent_whenNativeDestroyed_doesNothing() {
         mBridge.destroy();
-        mBridge.requestShowContent();
+        mBridge.requestShowContent(SAMPLE_ATTRIBUTES);
 
         assertNull(mBridge.getCoordinatorForTesting());
         verifyNoInteractions(mBottomSheetController);

@@ -7,6 +7,9 @@ package org.chromium.chrome.browser.autofill.autofill_ai;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel.ReadableObjectPropertyKey;
+import org.chromium.ui.modelutil.PropertyModel.WritableObjectPropertyKey;
+
+import java.util.List;
 
 /** Properties for the Autofill AI attribution verification bottom sheet. */
 @NullMarked
@@ -14,7 +17,10 @@ import org.chromium.ui.modelutil.PropertyModel.ReadableObjectPropertyKey;
     static final ReadableObjectPropertyKey<Runnable> DISMISS_HANDLER =
             new ReadableObjectPropertyKey<>("dismiss_handler");
 
-    static final PropertyKey[] ALL_KEYS = {DISMISS_HANDLER};
+    static final WritableObjectPropertyKey<List<EntityAttributeUpdateDetails>> ATTRIBUTES =
+            new WritableObjectPropertyKey<>("attributes");
+
+    static final PropertyKey[] ALL_KEYS = {DISMISS_HANDLER, ATTRIBUTES};
 
     private AutofillAiAttributionVerificationSheetProperties() {}
 }

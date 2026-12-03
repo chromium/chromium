@@ -9,4 +9,24 @@ found in the LICENSE file.
     android:id="@+id/autofill_ai_attribution_verification_sheet_scroll_view"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingHorizontal="@dimen/autofill_bottom_sheet_padding_horizontal" />
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/autofill_bottom_sheet_padding_horizontal"
+        android:paddingTop="@dimen/autofill_bottom_sheet_spacing_extra_small"
+        android:paddingBottom="@dimen/autofill_bottom_sheet_spacing_large">
+
+        <LinearLayout
+            android:id="@+id/autofill_ai_attribution_verification_sheet_attributes"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/card_container_background"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/autofill_bottom_sheet_spacing_medium"
+            android:paddingVertical="@dimen/autofill_bottom_sheet_spacing_extra_small"
+            android:visibility="gone" />
+    </LinearLayout>
+</ScrollView>

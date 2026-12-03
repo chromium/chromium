@@ -20,6 +20,8 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
 import org.chromium.ui.base.WindowAndroid;
 
+import java.util.List;
+
 /** JNI bridge entry point to show the Autofill AI attribution verification bottom sheet. */
 @JNINamespace("autofill")
 @NullMarked
@@ -41,7 +43,9 @@ public class AutofillAiAttributionVerificationSheetBridge
     }
 
     @CalledByNative
-    public void requestShowContent() {
+    public void requestShowContent(
+            @JniType("std::vector<autofill::EntityAttributeUpdateDetails>")
+                    List<EntityAttributeUpdateDetails> attributes) {
         if (mNativeBridge == null) {
             return;
         }
@@ -61,7 +65,7 @@ public class AutofillAiAttributionVerificationSheetBridge
         mCoordinator =
                 new AutofillAiAttributionVerificationSheetCoordinator(
                         context, bottomSheetController, /* delegate= */ this);
-        mCoordinator.requestShowContent();
+        mCoordinator.requestShowContent(attributes);
     }
 
     @Override

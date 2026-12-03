@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="@dimen/min_touch_target_size"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:focusable="true">
+
+    <TextView
+        android:id="@+id/autofill_ai_attribution_verification_row_label"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginEnd="@dimen/autofill_bottom_sheet_spacing_medium"
+        android:textAppearance="@style/TextAppearance.TextMedium.Secondary" />
+
+    <TextView
+        android:id="@+id/autofill_ai_attribution_verification_row_value"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="2"
+        android:textAlignment="viewEnd"
+        android:textDirection="locale"
+        android:textAppearance="@style/TextAppearance.TextMedium.Primary" />
+</LinearLayout>

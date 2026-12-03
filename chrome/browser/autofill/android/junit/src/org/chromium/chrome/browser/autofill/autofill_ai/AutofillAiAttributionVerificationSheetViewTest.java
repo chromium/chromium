@@ -13,7 +13,12 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ATTRIBUTES;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.DISMISS_HANDLER;
+
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -26,11 +31,15 @@ import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.autofill.R;
+import org.chromium.components.autofill.autofill_ai.EntityAttributeUpdateType;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetType;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
+
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Unit tests for {@link AutofillAiAttributionVerificationSheetView} and {@link
@@ -112,9 +121,88 @@ public class AutofillAiAttributionVerificationSheetViewTest {
     }
 
     @Test
+    public void testAttributes_hiddenByDefault() {
+        LinearLayout attributesCard =
+                mView.getContentView()
+                        .findViewById(R.id.autofill_ai_attribution_verification_sheet_attributes);
+        assertEquals(View.GONE, attributesCard.getVisibility());
+        assertEquals(0, attributesCard.getChildCount());
+    }
+
+    @Test
+    public void testSetAttributes_populatesCardWithRowsInOrder() {
+        mModel.set(
+                ATTRIBUTES,
+                List.of(
+                        createAttribute("Name", "Alex Park"),
+                        createAttribute("Number", "E12345678")));
+
+        LinearLayout attributesCard =
+                mView.getContentView()
+                        .findViewById(R.id.autofill_ai_attribution_verification_sheet_attributes);
+        assertEquals(View.VISIBLE, attributesCard.getVisibility());
+        assertEquals(2, attributesCard.getChildCount());
+
+        View firstRow = attributesCard.getChildAt(0);
+        assertTrue(firstRow.isFocusable());
+        assertRowText(firstRow, "Name", "Alex Park");
+
+        View secondRow = attributesCard.getChildAt(1);
+        assertTrue(secondRow.isFocusable());
+        assertRowText(secondRow, "Number", "E12345678");
+    }
+
+    @Test
+    public void testSetAttributes_replacesExistingRows() {
+        mModel.set(
+                ATTRIBUTES,
+                List.of(
+                        createAttribute("Name", "Alex Park"),
+                        createAttribute("Number", "E12345678")));
+        mModel.set(ATTRIBUTES, List.of(createAttribute("Country", "United States")));
+
+        LinearLayout attributesCard =
+                mView.getContentView()
+                        .findViewById(R.id.autofill_ai_attribution_verification_sheet_attributes);
+        assertEquals(View.VISIBLE, attributesCard.getVisibility());
+        assertEquals(1, attributesCard.getChildCount());
+        assertRowText(attributesCard.getChildAt(0), "Country", "United States");
+    }
+
+    @Test
+    public void testSetAttributes_emptyHidesCard() {
+        LinearLayout attributesCard =
+                mView.getContentView()
+                        .findViewById(R.id.autofill_ai_attribution_verification_sheet_attributes);
+
+        mModel.set(ATTRIBUTES, List.of(createAttribute("Name", "Alex Park")));
+        assertEquals(View.VISIBLE, attributesCard.getVisibility());
+        assertEquals(1, attributesCard.getChildCount());
+
+        mModel.set(ATTRIBUTES, Collections.emptyList());
+        assertEquals(View.GONE, attributesCard.getVisibility());
+        assertEquals(0, attributesCard.getChildCount());
+    }
+
+    @Test
     public void testDestroy_notifiesBoundDismissHandler() {
         mView.destroy();
 
         verify(mDismissHandler, times(1)).run();
+    }
+
+    private static EntityAttributeUpdateDetails createAttribute(String name, String value) {
+        return new EntityAttributeUpdateDetails(
+                name,
+                value,
+                /* oldAttributeValue= */ "",
+                EntityAttributeUpdateType.NEW_ENTITY_ATTRIBUTE_ADDED);
+    }
+
+    private static void assertRowText(View row, String expectedLabel, String expectedValue) {
+        TextView labelView = row.findViewById(R.id.autofill_ai_attribution_verification_row_label);
+        TextView valueView = row.findViewById(R.id.autofill_ai_attribution_verification_row_value);
+        assertEquals(expectedLabel, labelView.getText().toString());
+        assertEquals(expectedValue, valueView.getText().toString());
     }
 }
