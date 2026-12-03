@@ -5,6 +5,7 @@
 import("../build_webui_tests.gni")
 import("./action_chips/action_chips.gni")
 import("./composebox/composebox.gni")
+import("./focus_mode_toggle/focus_mode_toggle.gni")
 import("./modules/modules.gni")
 import("./ntp_promo/ntp_promo.gni")
 import("./preset_chip/preset_chip.gni")
@@ -44,7 +45,8 @@ build_webui_tests("build") {
         "searchbox_lens_button_test.ts",
         "searchbox_ntp_test.ts",
       ] + modules_test_files + composebox_test_files + ntp_promo_test_files +
-      action_chips_test_files + preset_chip_test_files
+      action_chips_test_files + preset_chip_test_files +
+      focus_mode_toggle_test_files
 
   ts_tsconfig_base = "tsconfig_base.json"
 

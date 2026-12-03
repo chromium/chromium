@@ -220,6 +220,11 @@ IN_PROC_BROWSER_TEST_F(NewTabPageTest, PresetChip) {
   RunTest("new_tab_page/preset_chip/preset_chip_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(NewTabPageTest, FocusModeToggle) {
+  RunTest("new_tab_page/focus_mode_toggle/focus_mode_toggle_test.js",
+          "mocha.run()");
+}
+
 using NewTabPageNtpPromoTest = NewTabPageBrowserTest;
 
 IN_PROC_BROWSER_TEST_F(NewTabPageNtpPromoTest, IndividualPromosTest) {

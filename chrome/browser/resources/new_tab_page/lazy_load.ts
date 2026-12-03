@@ -13,6 +13,7 @@
 // LINT.IfChange(LazyLoadedModules)
 import './action_chips/action_chips.js';
 import './doodle_share_dialog.js';
+import './focus_mode_toggle/focus_mode_toggle.js';
 import './iframe.js';
 import './lens_upload_dialog.js';
 import './modules/module_descriptors.js';
@@ -51,6 +52,7 @@ export {CrToastElement} from 'chrome://resources/cr_elements/cr_toast/cr_toast.j
 export type {ActionChipClickDetail} from './action_chips/action_chips.js';
 export {ActionChipsElement, resetRequestTimingRecordedForTesting} from './action_chips/action_chips.js';
 export {DoodleShareDialogElement} from './doodle_share_dialog.js';
+export {FocusModeToggleElement} from './focus_mode_toggle/focus_mode_toggle.js';
 export {IframeElement} from './iframe.js';
 export {LensErrorType, LensFormElement, LensSubmitType} from './lens_form.js';
 export {LensUploadDialogAction, LensUploadDialogElement, LensUploadDialogError} from './lens_upload_dialog.js';

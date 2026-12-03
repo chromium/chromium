@@ -1,0 +1,153 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #import=chrome://resources/cr_elements/cr_shared_style_lit.css.js
+ * #import=chrome://resources/cr_elements/cr_icons_lit.css.js
+ * #include=cr-shared-style-lit cr-icons-lit
+ * #css_wrapper_metadata_end */
+
+:host {
+  display: inline-flex;
+}
+
+.mode-rail {
+  background-color: color-mix(
+      in srgb,
+      var(--color-new-tab-page-primary-foreground) 7%,
+      var(--color-new-tab-page-module-background));
+  border-radius: 100px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+}
+
+:host([show-background-image]) .mode-rail {
+  background-color: var(--ntp-protected-icon-background-color);
+}
+
+.mode-btn {
+  align-items: center;
+  background-color: transparent;
+  border: none;
+  border-radius: 50%;
+  color: var(--color-new-tab-page-secondary-foreground);
+  cursor: pointer;
+  display: flex;
+  height: 32px;
+  justify-content: center;
+  padding: 0;
+  position: relative;
+  transition: background-color 180ms, color 180ms, box-shadow 180ms;
+  width: 32px;
+}
+
+.mode-icon {
+  --iron-icon-fill-color: none;
+  --iron-icon-height: 18px;
+  --iron-icon-stroke-color: currentColor;
+  --iron-icon-width: 18px;
+  flex-shrink: 0;
+}
+
+.mode-btn:hover {
+  background-color: var(--color-new-tab-page-control-background-hovered);
+  color: var(--color-new-tab-page-primary-foreground);
+}
+
+.mode-btn.active {
+  background-color: var(--color-new-tab-page-module-item-background);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+  color: var(--color-new-tab-page-primary-foreground);
+}
+
+:host([show-background-image]) .mode-btn:not(.active) {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+:host([show-background-image]) .mode-btn:not(.active):hover {
+  background-color: var(--ntp-protected-icon-background-color-hovered);
+  color: white;
+}
+
+.mode-btn:focus-visible {
+  outline: 2px solid var(--color-new-tab-page-focus-ring);
+  outline-offset: 2px;
+}
+
+.mode-btn:hover,
+.mode-btn:focus-visible {
+  z-index: 1;
+}
+
+.mode-tip {
+  background-color: var(--color-new-tab-page-module-item-background);
+  border-radius: 100px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+  color: var(--color-new-tab-page-primary-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  inset-inline-end: calc(100% + 12px);
+  line-height: 1;
+  opacity: 0;
+  padding: 8px 12px;
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  transform: translate(4px, -50%);
+  transition: opacity 140ms, transform 180ms cubic-bezier(0.2, 0, 0, 1);
+  white-space: nowrap;
+}
+
+:host-context([dir='rtl']) .mode-tip {
+  transform: translate(-4px, -50%);
+}
+
+.mode-btn:hover .mode-tip,
+.mode-btn:focus-visible .mode-tip {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-btn,
+  .mode-tip {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .mode-rail,
+  :host([show-background-image]) .mode-rail {
+    background-color: ButtonFace;
+    border: 1px solid ButtonBorder;
+    forced-color-adjust: none;
+  }
+
+  .mode-btn,
+  :host([show-background-image]) .mode-btn:not(.active) {
+    color: ButtonText;
+    forced-color-adjust: none;
+  }
+
+  .mode-btn:hover,
+  .mode-btn:focus-visible,
+  .mode-btn.active,
+  :host([show-background-image]) .mode-btn:not(.active):hover {
+    background-color: Highlight;
+    box-shadow: none;
+    color: HighlightText;
+  }
+
+  .mode-tip {
+    background-color: Canvas;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+    color: CanvasText;
+    forced-color-adjust: none;
+  }
+}

@@ -5,6 +5,7 @@
 import("//build/config/chrome_build.gni")
 import("//ui/webui/webui_features.gni")
 import("./action_chips/action_chips.gni")
+import("./focus_mode_toggle/focus_mode_toggle.gni")
 import("./icons/icons.gni")
 import("./modules/modules.gni")
 import("./ntp_promo/ntp_promo.gni")
@@ -43,7 +44,8 @@ all_ts_files = [
                  "utils.ts",
                  "window_proxy.ts",
                ] + modules_ts_files + ntp_promo_ts_files +
-               action_chips_ts_files + preset_chip_ts_files
+               action_chips_ts_files + preset_chip_ts_files +
+               focus_mode_toggle_ts_files
 
 # Files holding a Lit element definition and have an equivalent .html file.
 all_web_component_files = [
@@ -72,7 +74,8 @@ all_css_files = [
                   "ntp_searchbox.css",
                   "voice_search_overlay.css",
                 ] + modules_css_files + ntp_promo_css_files +
-                action_chips_css_files + preset_chip_css_files
+                action_chips_css_files + preset_chip_css_files +
+                focus_mode_toggle_css_files
 
 # The lists below are shared with
 # //chrome/browser/resources/new_tab_page_extension, which compiles these
