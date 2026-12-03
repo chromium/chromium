@@ -30,6 +30,50 @@ class _CalledByNativesStatics;
 }  // namespace jni_zero_internal
 
 namespace jni_zero::internal {
+#if JNI_ZERO_DCHECK_IS_ON()
+void ValidateThreadEnv(JNIEnv* env) noexcept;
+#endif
+
+// Returns the current thread's `JNIEnv*` as an integer, attaching the thread
+// if needed. Callers should use `GetThreadEnv()` instead.
+[[gnu::const]] uintptr_t GetThreadEnvRaw() noexcept;
+
+// Returns the current thread's `JNIEnv*`, attaching the thread if needed.
+inline JNIEnv* GetThreadEnv() noexcept {
+  JNIEnv* env = reinterpret_cast<JNIEnv*>(GetThreadEnvRaw());
+#if defined(__clang__)
+  __builtin_assume(env != nullptr);
+#endif
+  return env;
+}
+
+// Variant of `AssumeThreadEnv()` for `@NativeMethods` entrypoints, where `env`
+// is already guaranteed by the JVM to belong to the current thread.
+inline void AssumeTrustedThreadEnv(JNIEnv* env) noexcept {
+// Excluded under UBSan because `-fsanitize=builtin` evaluates
+// `__builtin_assume`'s operand at runtime, preventing dead-code elimination of
+// `GetThreadEnvRaw()`.
+#if defined(__OPTIMIZE__) && defined(__clang__) && \
+    !JNI_ZERO_HAS_FEATURE(undefined_behavior_sanitizer)
+  // Sequence `env_int` before `GetThreadEnvRaw()` so `env_int` dominates the
+  // call in SSA order and GVN replaces `GetThreadEnvRaw()` with `env_int`
+  // (allowing dead-code elimination of the const call) rather than vice versa.
+  uintptr_t env_int = reinterpret_cast<uintptr_t>(env);
+  __builtin_assume(env_int == GetThreadEnvRaw());
+#else
+  (void)env;
+#endif
+}
+
+// Allows dominated `GetThreadEnv()` and `AttachCurrentThread()` calls in the
+// same function to reuse `env` (which must belong to the current thread).
+inline void AssumeThreadEnv(JNIEnv* env) noexcept {
+#if JNI_ZERO_DCHECK_IS_ON()
+  ValidateThreadEnv(env);
+#endif
+  AssumeTrustedThreadEnv(env);
+}
+
 template <typename T>
 struct _JniFuncMappings;
 

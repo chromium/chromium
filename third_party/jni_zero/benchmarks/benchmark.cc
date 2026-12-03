@@ -153,13 +153,19 @@ static std::string JNI_Benchmark_RunNativeToJavaParamSizesBenchmark(
   return benchmark_log.str();
 }
 
+namespace {
+NOINLINE void AttachCurrentThreadForBenchmark() {
+  DoNotOptimize(AttachCurrentThread());
+}
+}  // namespace
+
 static std::string JNI_Benchmark_RunAttachCurrentThreadBenchmark(
     JNIEnv* unused) {
   std::stringstream benchmark_log;
   const int kNumTries = 10000;
   base::ElapsedTimer timer;
   for (int tries = 0; tries < kNumTries; tries++) {
-    AttachCurrentThread();
+    AttachCurrentThreadForBenchmark();
   }
   double elapsed_us = timer.Elapsed().InMicrosecondsF();
   benchmark_log << "Calling AttachCurrentThread (" << kNumTries

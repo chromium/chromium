@@ -45,6 +45,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleTypeUse() {}
     /* Prevent -Wunused-function warning. */                                                       \
     YouForgotToCallMacro_DEFINE_JNI_SampleTypeUse();                                               \
                                                                                                    \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     ::my::cpp::Define* _ptr = reinterpret_cast<::my::cpp::Define*>(self);                          \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
@@ -67,6 +68,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleTypeUse() {}
   JNI_ZERO_BOUNDARY_EXPORT jobject Java_org_jni_1zero_GEN_1JNI_org_1jni_11zero_1SampleTypeUse_1makeOwned( \
       JNIEnv* env,                                                                                 \
       jclass jcaller) {                                                                            \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -90,6 +92,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleTypeUse() {}
   JNI_ZERO_BOUNDARY_EXPORT int64_t Java_org_jni_1zero_GEN_1JNI_org_1jni_11zero_1SampleTypeUse_1makeRaw( \
       JNIEnv* env,                                                                                 \
       jclass jcaller) {                                                                            \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -113,6 +116,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleTypeUse() {}
       JNIEnv* env,                                                                                 \
       jclass jcaller,                                                                              \
       int64_t ptr) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     ::my::cpp::Define* ptr_converted = reinterpret_cast<::my::cpp::Define*>(ptr);                  \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \

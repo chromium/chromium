@@ -37,7 +37,10 @@ BASE_EXPORT extern const char kOomInGetJavaExceptionInfoMessage[];
 
 // Gets or creates the `JNIEnv*` for the current thread. Preserves the
 // thread name when attaching (unlike JNI's `AttachCurrentThread()`).
-inline JNIEnv* AttachCurrentThread() {
+[[nodiscard(
+    "Discarded calls may be optimized away; use AttachCurrentThreadWithName() "
+    "if only attaching")]] inline JNIEnv*
+AttachCurrentThread() {
   return jni_zero::AttachCurrentThread();
 }
 

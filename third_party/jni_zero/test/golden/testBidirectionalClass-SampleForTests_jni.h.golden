@@ -122,6 +122,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
     /* Prevent -Wunused-function warning. */                                                       \
     YouForgotToCallMacro_DEFINE_JNI_SampleForTests();                                              \
                                                                                                    \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto caller_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,        \
         static_cast<::org::jni_zero::JSampleForTests>(caller));                                    \
     auto b_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests_InnerStructB>::CreateLeaky(env, \
@@ -149,6 +150,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       JNIEnv* env,                                                                                 \
       jclass jcaller,                                                                              \
       jobject arg) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto arg_ref = jni_zero::JavaRef<::org::jni_zero::JSampleUnderSamePackage>::CreateLeaky(env,   \
         static_cast<::org::jni_zero::JSampleUnderSamePackage>(arg));                               \
     /* Lambda required to make "if constexpr" work properly. */                                    \
@@ -175,6 +177,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       int64_t nativeCPPClass,                                                                      \
       jobject caller,                                                                              \
       jobject bytes) {                                                                             \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto caller_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,        \
         static_cast<::org::jni_zero::JSampleForTests>(caller));                                    \
     std::vector<uint8_t> bytes_converted = jni_zero::FromJniArray<std::vector<uint8_t>>(           \
@@ -203,6 +206,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       JNIEnv* env,                                                                                 \
       jclass jcaller,                                                                              \
       jobject _env) {                                                                              \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto env_ref = jni_zero::JavaRef<jclass>::CreateLeaky(env,                                     \
         static_cast<jclass>(_env));                                                                \
     /* Lambda required to make "if constexpr" work properly. */                                    \
@@ -228,6 +232,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       JNIEnv* env,                                                                                 \
       jclass jcaller,                                                                              \
       jobject ret) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto ret_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,           \
         static_cast<::org::jni_zero::JSampleForTests>(ret));                                       \
     /* Lambda required to make "if constexpr" work properly. */                                    \
@@ -252,6 +257,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
   JNI_ZERO_BOUNDARY_EXPORT float Java_org_jni_1zero_GEN_1JNI_org_1jni_11zero_1SampleForTests_1getFloatFunction( \
       JNIEnv* env,                                                                                 \
       jclass jcaller) {                                                                            \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -275,6 +281,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       JNIEnv* env,                                                                                 \
       jclass jcaller,                                                                              \
       jobject _jcaller) {                                                                          \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto jcaller_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,       \
         static_cast<::org::jni_zero::JSampleForTests>(_jcaller));                                  \
     /* Lambda required to make "if constexpr" work properly. */                                    \
@@ -300,6 +307,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       JNIEnv* env,                                                                                 \
       jclass jcaller,                                                                              \
       jobject arg0) {                                                                              \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto arg0_ref = jni_zero::JavaRef<jthrowable>::CreateLeaky(env,                                \
         static_cast<jthrowable>(arg0));                                                            \
     /* Lambda required to make "if constexpr" work properly. */                                    \
@@ -329,6 +337,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       jobject bytes,                                                                               \
       jobject convertedType,                                                                       \
       jobject nonConvertedArray) {                                                                 \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto caller_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,        \
         static_cast<::org::jni_zero::JSampleForTests>(caller));                                    \
     auto param_ref = jni_zero::JavaRef<jstring>::CreateLeaky(env,                                  \
@@ -387,6 +396,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       jclass jcaller,                                                                              \
       int64_t nativeCPPClass,                                                                      \
       jobject caller) {                                                                            \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto caller_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,        \
         static_cast<::org::jni_zero::JSampleForTests>(caller));                                    \
     CPPClass* _ptr = reinterpret_cast<CPPClass*>(nativeCPPClass);                                  \
@@ -412,6 +422,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       JNIEnv* env,                                                                                 \
       jclass jcaller,                                                                              \
       jobject items) {                                                                             \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     std::vector<std::string> items_converted = jni_zero::FromJniCollection<std::vector<std::string>>( \
         env,                                                                                       \
         jni_zero::JavaRef<jobject>::CreateLeaky(env, items));                                      \
@@ -439,6 +450,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       JNIEnv* env,                                                                                 \
       jclass jcaller,                                                                              \
       jobject arg0) {                                                                              \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     std::map<std::string, std::string> arg0_converted = jni_zero::FromJniType<std::map<std::string, std::string>>( \
         env,                                                                                       \
         jni_zero::JavaRef<jobject>::CreateLeaky(env, arg0));                                       \
@@ -468,6 +480,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       int64_t nativeCPPClass,                                                                      \
       jobject caller,                                                                              \
       jobject strings) {                                                                           \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto caller_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,        \
         static_cast<::org::jni_zero::JSampleForTests>(caller));                                    \
     std::vector<std::string> strings_converted = jni_zero::FromJniArray<std::vector<std::string>>( \
@@ -498,6 +511,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       jclass jcaller,                                                                              \
       int64_t nativePtr,                                                                           \
       jobject caller) {                                                                            \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto caller_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,        \
         static_cast<::org::jni_zero::JSampleForTests>(caller));                                    \
     CPPClass::InnerClass* _ptr = reinterpret_cast<CPPClass::InnerClass*>(nativePtr);               \
@@ -530,6 +544,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       jobject l,                                                                                   \
       jobject f,                                                                                   \
       jobject d) {                                                                                 \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     std::vector<uint8_t> b_converted = jni_zero::FromJniArray<std::vector<uint8_t>>(               \
         env,                                                                                       \
         jni_zero::JavaRef<jbyteArray>::CreateLeaky(env, static_cast<jbyteArray>(b)));              \
@@ -606,6 +621,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       jclass jcaller,                                                                              \
       int64_t nativeCPPClass,                                                                      \
       jobject caller) {                                                                            \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto caller_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,        \
         static_cast<::org::jni_zero::JSampleForTests>(caller));                                    \
     CPPClass* _ptr = reinterpret_cast<CPPClass*>(nativeCPPClass);                                  \
@@ -631,6 +647,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
   JNI_ZERO_BOUNDARY_EXPORT int32_t Java_org_jni_1zero_GEN_1JNI_org_1jni_11zero_1SampleForTests_1returnFromEnum( \
       JNIEnv* env,                                                                                 \
       jclass jcaller) {                                                                            \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -658,6 +675,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       jclass jcaller,                                                                              \
       jobject obj,                                                                                 \
       jobject rect) {                                                                              \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto obj_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,           \
         static_cast<::org::jni_zero::JSampleForTests>(obj));                                       \
     auto rect_ref = jni_zero::JavaRef<::android::graphics::JRect>::CreateLeaky(env,                \

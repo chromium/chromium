@@ -179,6 +179,7 @@ def entry_point_method(sb,
       sb('/* Prevent -Wunused-function warning. */\n')
       sb(f'{marker_func_name}();\n')
       sb('\n')
+    sb('::jni_zero::internal::AssumeTrustedThreadEnv(env);\n')
 
     param_rvalues = [_prep_param(sb, param, native) for param in params]
     if not native.static:

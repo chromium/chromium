@@ -75,6 +75,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
     /* Prevent -Wunused-function warning. */                                                       \
     YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases();                                        \
                                                                                                    \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto caller_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,        \
         static_cast<::org::jni_zero::JSampleForTests>(caller));                                    \
     auto b_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests_InnerStructB>::CreateLeaky(env, \
@@ -102,6 +103,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
       JNIEnv* env,                                                                                 \
       jobject a,                                                                                   \
       jobject b) {                                                                                 \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto a_ref = jni_zero::JavaRef<JArray<int32_t>>::CreateLeaky(env,                              \
         static_cast<JArray<int32_t>>(a));                                                          \
     auto b_ref = jni_zero::JavaRef<JArray<JArray<jobject>>>::CreateLeaky(env,                      \
@@ -129,6 +131,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
       JNIEnv* env,                                                                                 \
       jobject a,                                                                                   \
       jobject b) {                                                                                 \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto a_ref = jni_zero::JavaRef<JArray<int32_t>>::CreateLeaky(env,                              \
         static_cast<JArray<int32_t>>(a));                                                          \
     auto b_ref = jni_zero::JavaRef<JArray<JArray<jthrowable>>>::CreateLeaky(env,                   \
@@ -154,6 +157,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT void Muxed_org_jni_1zero_SampleProxyEdgeCases_foo__weirdly__escaped_name1( \
       JNIEnv* env) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -175,6 +179,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
   JNI_ZERO_MUXED_ENTRYPOINT jobject Muxed_org_jni_1zero_SampleProxyEdgeCases_genericsWithNestedClassArray( \
       JNIEnv* env,                                                                                 \
       jobject arg) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto arg_ref = jni_zero::JavaRef<JArray<::java::util::JMap<::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass, JArray<::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass>>>>::CreateLeaky(env, \
         static_cast<JArray<::java::util::JMap<::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass, JArray<::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass>>>>(arg)); \
     /* Lambda required to make "if constexpr" work properly. */                                    \
@@ -200,6 +205,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
       JNIEnv* env,                                                                                 \
       jobject b,                                                                                   \
       jobject i) {                                                                                 \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto b_ref = jni_zero::JavaRef<::org::jni_zero::internal::JBoolean>::CreateLeaky(env,          \
         static_cast<::org::jni_zero::internal::JBoolean>(b));                                      \
     auto i_ref = jni_zero::JavaRef<::org::jni_zero::JSampleProxyEdgeCases_Integer>::CreateLeaky(env, \
@@ -225,6 +231,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
   JNI_ZERO_MUXED_ENTRYPOINT bool Muxed_org_jni_1zero_SampleProxyEdgeCases_setStringBuilder(        \
       JNIEnv* env,                                                                                 \
       jobject sb) {                                                                                \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto sb_ref = jni_zero::JavaRef<::java::lang::JStringBuilder>::CreateLeaky(env,                \
         static_cast<::java::lang::JStringBuilder>(sb));                                            \
     /* Lambda required to make "if constexpr" work properly. */                                    \
@@ -249,6 +256,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
   JNI_ZERO_MUXED_ENTRYPOINT int32_t Muxed_org_jni_1zero_SampleProxyEdgeCases_setStringBuilder(     \
       JNIEnv* env,                                                                                 \
       int32_t sb) {                                                                                \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -269,6 +277,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
   }                                                                                                \
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT void Muxed_org_jni_1zero_SampleProxyEdgeCases_fooForTest(JNIEnv* env) { \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -289,6 +298,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT void Muxed_org_jni_1zero_SampleProxyEdgeCases_fooForTesting(           \
       JNIEnv* env) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -308,6 +318,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
   }                                                                                                \
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT void Muxed_org_jni_1zero_SampleProxyEdgeCases_fooForTests(JNIEnv* env) { \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \

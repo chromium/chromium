@@ -35,13 +35,21 @@ void DisableJvmForTesting();
 
 // Gets or creates the `JNIEnv*` for the current thread. Preserves the
 // thread name when attaching (unlike JNI's `AttachCurrentThread()`).
-JNIEnv* AttachCurrentThread();
+[[nodiscard(
+    "Discarded calls may be optimized away; use AttachCurrentThreadWithName() "
+    "if only attaching")]] inline JNIEnv*
+AttachCurrentThread() {
+  return internal::GetThreadEnv();
+}
 
 // Same as `AttachCurrentThread()` except uses the given thread name when
 // attaching.
 JNIEnv* AttachCurrentThreadWithName(const std::string& thread_name);
 
 // Detaches the current thread from VM if it is attached (no-op otherwise).
+// Callers that detach and re-attach on the same thread must not call
+// `AttachCurrentThread()` both before and after detaching in the same inlined
+// function frame.
 void DetachCurrentThread();
 
 // Deprecated: kept for external callers; use `DetachCurrentThread()`.

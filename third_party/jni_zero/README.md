@@ -40,6 +40,45 @@ types.
 
 ## Usage
 
+You must call `jni_zero::InitVM(vm)` before using any generated JNI methods
+(generally done from `JNI_OnLoad`).
+
+### Using JNIEnv
+
+The conventional way to deal with `JNIEnv*` instances is to:
+
+- Pass along the one provided to native entrypoints, or
+- Use `vm->GetEnv()` / `vm->AttachCurrentThread()` to retrieve them elsewhere.
+
+On Android (ARM64 big/mid cores), JNI lookup options have different tradeoffs:
+
+- `vm->GetEnv()` takes ~60-90 ns because ART acquires a reader lock for JVMTI
+  hooks on every call.
+- `vm->AttachCurrentThread(&env, nullptr)` takes ~3-5 ns when already attached
+  (backed by Bionic's fixed ART thread TLS slot), **but** when attaching an
+  unattached native thread with `nullptr` args, ART assigns `"Thread-N"` and
+  overwrites the OS thread name (`prctl(PR_SET_NAME)`).
+- Native ELF `thread_local` (`minSdkVersion >= 29`) takes ~1.5-2.5 ns, whereas
+  emulated TLS (`__emutls_get_address` on `minSdkVersion < 29`) takes ~4-6 ns.
+
+JNI Zero optimizes `JNIEnv*` lookups in two ways:
+
+1. `jni_zero::AttachCurrentThread()` uses a `thread_local` flag to preserve the
+   OS thread name via `prctl(PR_GET_NAME)` on first attachment, and calls
+   `vm->AttachCurrentThread(&env, nullptr)` thereafter. Safe even when host-app
+   threads detach directly via `JavaVM::DetachCurrentThread()` and later
+   re-attach (though re-attaching after a direct `DetachCurrentThread()` without
+   `jni_zero::DetachCurrentThread()` resets the OS thread name to `"Thread-N"`).
+2. Uses `[[gnu::const]]` and `__builtin_assume` on `JNIEnv*` lookups
+   (`jni_zero::AttachCurrentThread()` and internal wrapper lookups) to optimize
+   away repeated lookups within the same scope once a `JNIEnv*` is known
+   (detaching and re-attaching within the same inlined function frame across
+   `JNIEnv*` lookups is unsupported).
+
+As a result, optimal binary size and performance are achieved by having JNI Zero
+wrappers retrieve `JNIEnv*` internally on demand rather than pass an `env`
+parameter through call chains.
+
 ### Java Smart Pointers
 
 Pointers to Java objects must be registered with JNI in order to prevent garbage

@@ -64,6 +64,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForKotlinTests() {}
     /* Prevent -Wunused-function warning. */                                                       \
     YouForgotToCallMacro_DEFINE_JNI_SampleForKotlinTests();                                        \
                                                                                                    \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto o_ref = jni_zero::JavaRef<jobject>::CreateLeaky(env,                                      \
         o);                                                                                        \
     /* Lambda required to make "if constexpr" work properly. */                                    \
@@ -90,6 +91,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForKotlinTests() {}
       jclass jcaller,                                                                              \
       int32_t a,                                                                                   \
       int32_t b) {                                                                                 \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -113,6 +115,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForKotlinTests() {}
       JNIEnv* env,                                                                                 \
       jclass jcaller,                                                                              \
       jobject c) {                                                                                 \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto c_ref = jni_zero::JavaRef<jclass>::CreateLeaky(env,                                       \
         static_cast<jclass>(c));                                                                   \
     /* Lambda required to make "if constexpr" work properly. */                                    \
@@ -138,6 +141,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForKotlinTests() {}
       JNIEnv* env,                                                                                 \
       jclass jcaller,                                                                              \
       jobject str) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     std::string str_converted = jni_zero::FromJniType<std::string>(                                \
         env,                                                                                       \
         jni_zero::JavaRef<jobject>::CreateLeaky(env, str));                                        \
@@ -165,6 +169,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForKotlinTests() {}
       JNIEnv* env,                                                                                 \
       jclass jcaller,                                                                              \
       int64_t nativeSampleForKotlinTests) {                                                        \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     SampleForKotlinTests* _ptr = reinterpret_cast<SampleForKotlinTests*>(nativeSampleForKotlinTests); \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
@@ -188,6 +193,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForKotlinTests() {}
       JNIEnv* env,                                                                                 \
       jclass jcaller,                                                                              \
       jobject s) {                                                                                 \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto s_ref = jni_zero::JavaRef<jstring>::CreateLeaky(env,                                      \
         static_cast<jstring>(s));                                                                  \
     /* Lambda required to make "if constexpr" work properly. */                                    \
@@ -213,6 +219,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForKotlinTests() {}
       JNIEnv* env,                                                                                 \
       jclass jcaller,                                                                              \
       jobject list) {                                                                              \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     std::vector<std::string> list_converted = jni_zero::FromJniCollection<std::vector<std::string>>( \
         env,                                                                                       \
         jni_zero::JavaRef<jobject>::CreateLeaky(env, list));                                       \
@@ -243,6 +250,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForKotlinTests() {}
       JNIEnv* env,                                                                                 \
       jclass jcaller,                                                                              \
       jobject bytes) {                                                                             \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto bytes_ref = jni_zero::JavaRef<JArray<int8_t>>::CreateLeaky(env,                           \
         static_cast<JArray<int8_t>>(bytes));                                                       \
     /* Lambda required to make "if constexpr" work properly. */                                    \

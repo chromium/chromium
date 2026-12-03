@@ -47,6 +47,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleGenerics() {}
     /* Prevent -Wunused-function warning. */                                                       \
     YouForgotToCallMacro_DEFINE_JNI_SampleGenerics();                                              \
                                                                                                    \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto arg_ref = jni_zero::JavaRef<::java::util::JList<jstring>>::CreateLeaky(env,               \
         static_cast<::java::util::JList<jstring>>(arg));                                           \
     /* Lambda required to make "if constexpr" work properly. */                                    \
@@ -72,6 +73,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleGenerics() {}
       jclass jcaller,                                                                              \
       jobject arg,                                                                                 \
       jobject arg2) {                                                                              \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto arg_ref = jni_zero::JavaRef<::org::jni_zero::JSampleGenerics<::java::util::JList<jstring>>>::CreateLeaky(env, \
         static_cast<::org::jni_zero::JSampleGenerics<::java::util::JList<jstring>>>(arg));         \
     auto arg2_ref = jni_zero::JavaRef<::java::util::JList<jstring>>::CreateLeaky(env,              \

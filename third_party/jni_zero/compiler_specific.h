@@ -20,6 +20,12 @@
 #endif
 #endif
 
+#if defined(__has_feature)
+#define JNI_ZERO_HAS_FEATURE(x) __has_feature(x)
+#else
+#define JNI_ZERO_HAS_FEATURE(x) 0
+#endif
+
 #if __has_cpp_attribute(clang::trivial_abi)
 #define JNI_ZERO_TRIVIAL_ABI [[clang::trivial_abi]]
 #else

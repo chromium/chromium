@@ -479,9 +479,17 @@ TEST_F(JArrayViewTest, RangeBasedFor) {
 
 namespace {
 
-void VerifyThreadEnvOnAttachedThread() {
-  JNIEnv* env = AttachCurrentThread();
-  ASSERT_NE(env, nullptr);
+NOINLINE JNIEnv* CallAttachCurrentThreadOutOfLine() {
+  return AttachCurrentThread();
+}
+
+// NOINLINE prevents [[gnu::const]] GetThreadEnvRaw() and AssumeThreadEnv() from
+// being CSE'd across detach calls within WorkerThread::Run().
+NOINLINE void VerifyThreadEnvOnAttachedThread() {
+  ASSERT_NE(jni_zero::internal::GetThreadEnvRaw(), 0u);
+  JNIEnv* env = jni_zero::internal::GetThreadEnv();
+  EXPECT_EQ(env, CallAttachCurrentThreadOutOfLine());
+  jni_zero::internal::AssumeThreadEnv(env);
   EXPECT_EQ(env, AttachCurrentThread());
   EXPECT_EQ("ok", ConvertJavaStringToUTF8(ConvertUTF8ToJavaString(env, "ok")));
 }

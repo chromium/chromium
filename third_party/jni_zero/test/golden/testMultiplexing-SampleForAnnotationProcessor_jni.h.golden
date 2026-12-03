@@ -137,6 +137,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
     /* Prevent -Wunused-function warning. */                                                       \
     YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor();                                \
                                                                                                    \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto sample_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForAnnotationProcessor>::CreateLeaky(env, \
         static_cast<::org::jni_zero::JSampleForAnnotationProcessor>(sample));                      \
     /* Lambda required to make "if constexpr" work properly. */                                    \
@@ -159,6 +160,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
   }                                                                                                \
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT void Muxed_org_jni_1zero_SampleForAnnotationProcessor_foo(JNIEnv* env) { \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -179,6 +181,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT bool Muxed_org_jni_1zero_SampleForAnnotationProcessor_hasPhalange(     \
       JNIEnv* env) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -200,6 +203,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT jobject Muxed_org_jni_1zero_SampleForAnnotationProcessor_returnClass(  \
       JNIEnv* env) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -221,6 +225,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT jobject Muxed_org_jni_1zero_SampleForAnnotationProcessor_returnClasses( \
       JNIEnv* env) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -243,6 +248,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
   JNI_ZERO_MUXED_ENTRYPOINT jobject Muxed_org_jni_1zero_SampleForAnnotationProcessor_returnConvertedAppObjects( \
       JNIEnv* env,                                                                                 \
       jobject __arrayClazz) {                                                                      \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -268,6 +274,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT jobject Muxed_org_jni_1zero_SampleForAnnotationProcessor_returnConvertedInts( \
       JNIEnv* env) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -290,6 +297,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT jobject Muxed_org_jni_1zero_SampleForAnnotationProcessor_returnConvertedString( \
       JNIEnv* env) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -312,6 +320,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT jobject Muxed_org_jni_1zero_SampleForAnnotationProcessor_returnConvertedStrings( \
       JNIEnv* env) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -337,6 +346,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT jobject Muxed_org_jni_1zero_SampleForAnnotationProcessor_returnObject( \
       JNIEnv* env) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -358,6 +368,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT jobject Muxed_org_jni_1zero_SampleForAnnotationProcessor_returnObjects( \
       JNIEnv* env) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -379,6 +390,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT jobject Muxed_org_jni_1zero_SampleForAnnotationProcessor_returnString( \
       JNIEnv* env) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -400,6 +412,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT jobject Muxed_org_jni_1zero_SampleForAnnotationProcessor_returnStrings( \
       JNIEnv* env) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -421,6 +434,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT jobject Muxed_org_jni_1zero_SampleForAnnotationProcessor_returnStruct( \
       JNIEnv* env) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -442,6 +456,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT jobject Muxed_org_jni_1zero_SampleForAnnotationProcessor_returnStructs( \
       JNIEnv* env) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -463,6 +478,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT jobject Muxed_org_jni_1zero_SampleForAnnotationProcessor_returnThrowable( \
       JNIEnv* env) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -484,6 +500,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
                                                                                                    \
   JNI_ZERO_MUXED_ENTRYPOINT jobject Muxed_org_jni_1zero_SampleForAnnotationProcessor_returnThrowables( \
       JNIEnv* env) {                                                                               \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -506,6 +523,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
   JNI_ZERO_MUXED_ENTRYPOINT jobject Muxed_org_jni_1zero_SampleForAnnotationProcessor_revString(    \
       JNIEnv* env,                                                                                 \
       jobject stringToReverse) {                                                                   \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto stringToReverse_ref = jni_zero::JavaRef<jstring>::CreateLeaky(env,                        \
         static_cast<jstring>(stringToReverse));                                                    \
     /* Lambda required to make "if constexpr" work properly. */                                    \
@@ -530,6 +548,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
   JNI_ZERO_MUXED_ENTRYPOINT jobject Muxed_org_jni_1zero_SampleForAnnotationProcessor_sendSamplesToNative( \
       JNIEnv* env,                                                                                 \
       jobject strs) {                                                                              \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto strs_ref = jni_zero::JavaRef<JArray<::org::jni_zero::JSampleForAnnotationProcessor>>::CreateLeaky(env, \
         static_cast<JArray<::org::jni_zero::JSampleForAnnotationProcessor>>(strs));                \
     /* Lambda required to make "if constexpr" work properly. */                                    \
@@ -554,6 +573,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
   JNI_ZERO_MUXED_ENTRYPOINT jobject Muxed_org_jni_1zero_SampleForAnnotationProcessor_sendToNative( \
       JNIEnv* env,                                                                                 \
       jobject strs) {                                                                              \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto strs_ref = jni_zero::JavaRef<JArray<jstring>>::CreateLeaky(env,                           \
         static_cast<JArray<jstring>>(strs));                                                       \
     /* Lambda required to make "if constexpr" work properly. */                                    \
@@ -593,6 +613,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
       jobject bools,                                                                               \
       int16_t zshort,                                                                              \
       bool zbool) {                                                                                \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     int zint_converted = jni_zero::internal::PrimitiveConvert<int, int32_t>::FromJniType(          \
         env,                                                                                       \
         zint);                                                                                     \
@@ -723,6 +744,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
       jobject view,                                                                                \
       jobject context,                                                                             \
       jobject convertedObjects) {                                                                  \
+    ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     auto clazz_ref = jni_zero::JavaRef<jclass>::CreateLeaky(env,                                   \
         static_cast<jclass>(clazz));                                                               \
     auto classes_ref = jni_zero::JavaRef<JArray<jclass>>::CreateLeaky(env,                         \

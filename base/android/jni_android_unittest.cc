@@ -146,7 +146,7 @@ TEST(JniAndroidTest, GetJavaStackTraceIfPresent_NoEnv) {
       java_stack_1_ = GetJavaStackTraceIfPresent();
 
       // Test with a JNIEnv but no Java frames.
-      AttachCurrentThread();
+      AttachCurrentThreadWithName("TestThread");
       java_stack_2_ = GetJavaStackTraceIfPresent();
     }
 
