@@ -13,7 +13,7 @@ export function getHtml(this: SettingsOnDeviceAiPageElement) {
     search-icon="cr:search" @search-term-changed="${this.onSearchTermChanged_}">
   <settings-toggle-button id="onDeviceAiToggle"
       pref-key="synthetic.settings.on_device_ai_enabled"
-      label="$i18n{onDeviceAiCapabilitiesLabel}"
+      label="$i18n{onDeviceAiCapabilitiesLabel}" aria-show-label
       sub-label-with-link="$i18n{onDeviceAiCapabilitiesSubLabel}" no-set-pref
       no-toggle-on-host-click @click="${this.onInfoExpandClick_}"
       @sub-label-link-clicked="${this.onOnDeviceAiSubLabelLinkClicked_}"
