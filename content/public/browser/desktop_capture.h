@@ -7,9 +7,11 @@
 
 class SkBitmap;
 
+#include <memory>
 #include <optional>
 
 #include "base/functional/callback.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/desktop_media_id.h"
@@ -99,6 +101,53 @@ class CONTENT_EXPORT ScreenshotCaptureRequest {
 CONTENT_EXPORT std::unique_ptr<ScreenshotCaptureRequest> CaptureScreenshot(
     DesktopMediaID source,
     base::OnceCallback<void(const ::SkBitmap&)> callback);
+
+// A handle that keeps a native screen capture picker session alive, so that
+// the source the user picked can be captured more than once without showing
+// the picker again.
+//
+// Destroying the handle releases the session. Must be used and destroyed on
+// the UI thread.
+class CONTENT_EXPORT RetainedNativeScreenCaptureSession {
+ public:
+  virtual ~RetainedNativeScreenCaptureSession() = default;
+
+  // Captures a fresh screenshot of the session, with the same contract as the
+  // free function CaptureScreenshot() above (including returning nullptr
+  // without invoking `callback` if initialization fails).
+  //
+  // When a non-null `ScreenshotCaptureRequest` is returned, `callback` is
+  // always invoked asynchronously on the UI thread (never synchronously before
+  // `CaptureScreenshot()` returns), and the returned request must be destroyed
+  // on the UI thread.
+  //
+  // `callback` receives an empty bitmap if the session can no longer be
+  // captured, in which case the caller should destroy this handle and have the
+  // user pick a source again.
+  //
+  // The returned request may outlive this session. Destroying this session does
+  // not cancel an in-flight request (only destroying the returned request
+  // guarantees `callback` will not run), though releasing the session may cause
+  // an in-flight capture to complete with an empty bitmap.
+  virtual std::unique_ptr<ScreenshotCaptureRequest> CaptureScreenshot(
+      base::OnceCallback<void(const ::SkBitmap&)> callback) = 0;
+};
+
+// Retains the native screen capture picker session `source` so that it can be
+// captured repeatedly through the returned handle.
+//
+// The session is released when the handle is destroyed, or once it has gone
+// unused for `idle_timeout` (which the platform may shorten). Each
+// `CaptureScreenshot()` call resets the `idle_timeout` inactivity window.
+//
+// Returns nullptr if `source` is not a valid native picker session
+// (`IdType::kNativePickerSession` with a non-null id), if `idle_timeout` is not
+// positive, if `source` is already retained, or if the session cannot be
+// retained (in which case the caller should capture it once with
+// CaptureScreenshot() instead). Must be called on the UI thread.
+CONTENT_EXPORT std::unique_ptr<RetainedNativeScreenCaptureSession>
+RetainNativeScreenCaptureSession(DesktopMediaID source,
+                                 base::TimeDelta idle_timeout);
 
 }  // namespace content::desktop_capture
 

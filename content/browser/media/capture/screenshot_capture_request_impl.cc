@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/check.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
@@ -15,6 +16,7 @@
 #include "base/task/thread_pool.h"
 #include "base/threading/thread_checker.h"
 #include "build/build_config.h"
+#include "content/public/browser/browser_thread.h"
 #include "third_party/libyuv/include/libyuv.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColorType.h"
@@ -169,11 +171,31 @@ std::unique_ptr<webrtc::DesktopCapturer>& GetInjectedDesktopCapturer() {
   return *capturer;
 }
 
+RetainNativeScreenCaptureSessionCallbackForTesting&
+GetRetainSessionTestingCallback() {
+  static base::NoDestructor<RetainNativeScreenCaptureSessionCallbackForTesting>
+      callback;
+  return *callback;
+}
+
 }  // namespace
 
 void SetDesktopCapturerForTesting(  // IN-TEST
     std::unique_ptr<webrtc::DesktopCapturer> capturer) {
   GetInjectedDesktopCapturer() = std::move(capturer);
+}
+
+void SetRetainNativeScreenCaptureSessionCallbackForTesting(  // IN-TEST
+    RetainNativeScreenCaptureSessionCallbackForTesting callback) {
+  // Tests using `RenderViewHostTestHarness` shut down the task environment in
+  // `TearDown()`, before destroying scoped test helper members, so clearing
+  // this callback from a destructor can run after `BrowserThread::UI` is gone.
+  if (BrowserThread::IsThreadInitialized(BrowserThread::UI)) {
+    CHECK_CURRENTLY_ON(BrowserThread::UI);
+  }
+  auto& current = GetRetainSessionTestingCallback();
+  CHECK(!callback || !current);
+  current = std::move(callback);
 }
 
 std::unique_ptr<ScreenshotCaptureRequest> CreateScreenshotCaptureRequest(
@@ -211,6 +233,27 @@ std::unique_ptr<ScreenshotCaptureRequest> CreateScreenshotCaptureRequest(
 
   return std::make_unique<ScreenshotCaptureRequestImpl>(std::move(capturer),
                                                         std::move(callback));
+}
+
+std::unique_ptr<RetainedNativeScreenCaptureSession>
+CreateRetainedNativeScreenCaptureSession(DesktopMediaID source,
+                                         base::TimeDelta idle_timeout) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  // Upper bounds on `idle_timeout` are enforced by the platform backend (e.g.
+  // `media::kMacNativeScreenCapturePickerSessionCacheMaxIdleTimeout` on
+  // macOS).
+  if (source.id_type != DesktopMediaID::IdType::kNativePickerSession ||
+      source.is_null() || source.id == DesktopMediaID::kNullId ||
+      !idle_timeout.is_positive()) {
+    return nullptr;
+  }
+  if (const auto& testing_callback = GetRetainSessionTestingCallback()) {
+    return testing_callback.Run(source, idle_timeout);
+  }
+  // TODO(crbug.com/575410002): Wire up macOS session retention via
+  // `NativeScreenCapturePickerMac` (rejecting duplicate retains and
+  // guaranteeing async UI-thread callbacks on missing filters).
+  return nullptr;
 }
 
 }  // namespace content::desktop_capture

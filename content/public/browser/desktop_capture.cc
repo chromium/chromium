@@ -189,4 +189,10 @@ std::unique_ptr<ScreenshotCaptureRequest> CaptureScreenshot(
   return CreateScreenshotCaptureRequest(source, std::move(callback));
 }
 
+std::unique_ptr<RetainedNativeScreenCaptureSession>
+RetainNativeScreenCaptureSession(DesktopMediaID source,
+                                 base::TimeDelta idle_timeout) {
+  return CreateRetainedNativeScreenCaptureSession(source, idle_timeout);
+}
+
 }  // namespace content::desktop_capture

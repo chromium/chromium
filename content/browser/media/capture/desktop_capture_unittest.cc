@@ -9,20 +9,29 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
+#include "base/time/time.h"
+#include "content/public/browser/browser_thread.h"
+#include "content/public/browser/desktop_media_id.h"
+#include "content/public/test/browser_task_environment.h"
 #include "content/public/test/desktop_capture_test_utils.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/libyuv/include/libyuv.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capturer.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_frame.h"
 
 #if BUILDFLAG(IS_MAC)
 #include "base/task/bind_post_task.h"
-#include "content/public/browser/browser_thread.h"
-#include "content/public/test/browser_task_environment.h"
 #endif
 
 namespace content::desktop_capture {
@@ -191,5 +200,293 @@ TEST_F(DesktopCaptureMacTest, CancelMacNativePickerBeforeCapture) {
   EXPECT_FALSE(callback_run);
 }
 #endif  // BUILDFLAG(IS_MAC)
+
+namespace {
+
+constexpr DesktopMediaID::Id kSessionId = 7;
+constexpr DesktopMediaID::Id kOtherSessionId = 8;
+constexpr base::TimeDelta kIdleTimeout = base::Minutes(30);
+
+// Returns the id of a screen that was picked through the native picker.
+DesktopMediaID NativePickerScreen(DesktopMediaID::Id session_id) {
+  DesktopMediaID media_id(DesktopMediaID::TYPE_SCREEN, session_id);
+  media_id.id_type = DesktopMediaID::IdType::kNativePickerSession;
+  return media_id;
+}
+
+}  // namespace
+
+class RetainedNativeScreenCaptureSessionTest : public testing::Test {
+ protected:
+  // Takes a screenshot of `session` and waits for its result.
+  static SkBitmap CaptureAndWait(RetainedNativeScreenCaptureSession& session) {
+    base::test::TestFuture<const SkBitmap&> future;
+    std::unique_ptr<ScreenshotCaptureRequest> request =
+        session.CaptureScreenshot(future.GetCallback());
+    EXPECT_TRUE(request);
+    if (!request) {
+      return SkBitmap();
+    }
+    return future.Get();
+  }
+
+  content::BrowserTaskEnvironment task_environment_;
+};
+
+TEST_F(RetainedNativeScreenCaptureSessionTest, RetainReturnsNullByDefault) {
+  EXPECT_FALSE(RetainNativeScreenCaptureSession(NativePickerScreen(kSessionId),
+                                                kIdleTimeout));
+}
+
+TEST_F(RetainedNativeScreenCaptureSessionTest,
+       NonPositiveIdleTimeoutReturnsNull) {
+  ScopedRetainedNativeScreenCaptureSessionFactoryForTesting factory;
+  const DesktopMediaID source = NativePickerScreen(kSessionId);
+
+  EXPECT_FALSE(RetainNativeScreenCaptureSession(source, base::TimeDelta()));
+  EXPECT_FALSE(RetainNativeScreenCaptureSession(source, -base::Seconds(1)));
+  EXPECT_TRUE(factory.retain_calls().empty());
+}
+
+TEST_F(RetainedNativeScreenCaptureSessionTest, InvalidSourceReturnsNull) {
+  ScopedRetainedNativeScreenCaptureSessionFactoryForTesting factory;
+
+  // Null DesktopMediaID.
+  EXPECT_FALSE(
+      RetainNativeScreenCaptureSession(DesktopMediaID(), kIdleTimeout));
+  // Non-native-picker source (default kPlatformNative id_type).
+  EXPECT_FALSE(RetainNativeScreenCaptureSession(
+      DesktopMediaID(DesktopMediaID::TYPE_SCREEN, kSessionId), kIdleTimeout));
+  // Native picker source with kNullId.
+  EXPECT_FALSE(RetainNativeScreenCaptureSession(
+      NativePickerScreen(DesktopMediaID::kNullId), kIdleTimeout));
+  EXPECT_TRUE(factory.retain_calls().empty());
+}
+
+TEST_F(RetainedNativeScreenCaptureSessionTest, ScopedFactoryOverridesRetain) {
+  const DesktopMediaID source = NativePickerScreen(kSessionId);
+  {
+    ScopedRetainedNativeScreenCaptureSessionFactoryForTesting factory;
+    EXPECT_TRUE(RetainNativeScreenCaptureSession(source, kIdleTimeout));
+
+    ASSERT_EQ(factory.retain_calls().size(), 1u);
+    EXPECT_EQ(factory.retain_calls()[0].source, source);
+    EXPECT_EQ(factory.retain_calls()[0].idle_timeout, kIdleTimeout);
+  }
+
+  // The override goes away with the scoped object.
+  EXPECT_FALSE(RetainNativeScreenCaptureSession(source, kIdleTimeout));
+}
+
+TEST_F(RetainedNativeScreenCaptureSessionTest,
+       FactoryCanMakeRetentionUnavailable) {
+  ScopedRetainedNativeScreenCaptureSessionFactoryForTesting factory;
+  factory.set_retention_available(false);
+
+  EXPECT_FALSE(RetainNativeScreenCaptureSession(NativePickerScreen(kSessionId),
+                                                kIdleTimeout));
+  // The attempt is still recorded.
+  EXPECT_EQ(factory.retain_calls().size(), 1u);
+}
+
+TEST_F(RetainedNativeScreenCaptureSessionTest, FactoryRecordsReleasedSessions) {
+  ScopedRetainedNativeScreenCaptureSessionFactoryForTesting factory;
+  std::unique_ptr<RetainedNativeScreenCaptureSession> session =
+      RetainNativeScreenCaptureSession(NativePickerScreen(kSessionId),
+                                       kIdleTimeout);
+  ASSERT_TRUE(session);
+  EXPECT_THAT(factory.released_session_ids(), testing::IsEmpty());
+
+  session.reset();
+  EXPECT_THAT(factory.released_session_ids(), testing::ElementsAre(kSessionId));
+}
+
+TEST_F(RetainedNativeScreenCaptureSessionTest,
+       FakeSessionCapturesBitmapByDefault) {
+  ScopedRetainedNativeScreenCaptureSessionFactoryForTesting factory;
+  std::unique_ptr<RetainedNativeScreenCaptureSession> session =
+      RetainNativeScreenCaptureSession(NativePickerScreen(kSessionId),
+                                       kIdleTimeout);
+  ASSERT_TRUE(session);
+
+  EXPECT_FALSE(CaptureAndWait(*session).drawsNothing());
+}
+
+TEST_F(RetainedNativeScreenCaptureSessionTest,
+       FakeSessionCapturesScriptedBitmap) {
+  ScopedRetainedNativeScreenCaptureSessionFactoryForTesting factory;
+  std::unique_ptr<RetainedNativeScreenCaptureSession> session =
+      RetainNativeScreenCaptureSession(NativePickerScreen(kSessionId),
+                                       kIdleTimeout);
+  ASSERT_TRUE(session);
+
+  SkBitmap red_bitmap;
+  red_bitmap.allocN32Pixels(4, 3);
+  red_bitmap.eraseColor(SK_ColorRED);
+  factory.SetCaptureResult(kSessionId, red_bitmap);
+  const SkBitmap captured = CaptureAndWait(*session);
+  EXPECT_EQ(captured.width(), 4);
+  EXPECT_EQ(captured.height(), 3);
+  EXPECT_EQ(captured.getColor(0, 0), SK_ColorRED);
+
+  // An empty bitmap stands for a session that can no longer be captured.
+  factory.SetCaptureResult(kSessionId, SkBitmap());
+  EXPECT_TRUE(CaptureAndWait(*session).drawsNothing());
+}
+
+TEST_F(RetainedNativeScreenCaptureSessionTest, FakeSessionCanFailCaptureStart) {
+  ScopedRetainedNativeScreenCaptureSessionFactoryForTesting factory;
+  std::unique_ptr<RetainedNativeScreenCaptureSession> session =
+      RetainNativeScreenCaptureSession(NativePickerScreen(kSessionId),
+                                       kIdleTimeout);
+  ASSERT_TRUE(session);
+
+  factory.SetCaptureStartFails(kSessionId, true);
+  bool callback_run = false;
+  EXPECT_FALSE(session->CaptureScreenshot(base::BindLambdaForTesting(
+      [&](const SkBitmap&) { callback_run = true; })));
+
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_FALSE(callback_run);
+
+  factory.SetCaptureStartFails(kSessionId, false);
+  EXPECT_FALSE(CaptureAndWait(*session).drawsNothing());
+}
+
+TEST_F(RetainedNativeScreenCaptureSessionTest, DestroyingRequestDropsCallback) {
+  ScopedRetainedNativeScreenCaptureSessionFactoryForTesting factory;
+  std::unique_ptr<RetainedNativeScreenCaptureSession> session =
+      RetainNativeScreenCaptureSession(NativePickerScreen(kSessionId),
+                                       kIdleTimeout);
+  ASSERT_TRUE(session);
+
+  bool callback_run = false;
+  std::unique_ptr<ScreenshotCaptureRequest> request =
+      session->CaptureScreenshot(base::BindLambdaForTesting(
+          [&](const SkBitmap&) { callback_run = true; }));
+  ASSERT_TRUE(request);
+  request.reset();
+
+  // The fake request posted its completion to this sequence when it was
+  // created. Wait for a task posted after that one, by which point the
+  // callback would have run if destroying the request had not dropped it.
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_FALSE(callback_run);
+}
+
+TEST_F(RetainedNativeScreenCaptureSessionTest, FakeSessionCanOutliveFactory) {
+  std::unique_ptr<RetainedNativeScreenCaptureSession> session;
+  {
+    ScopedRetainedNativeScreenCaptureSessionFactoryForTesting factory;
+    session = RetainNativeScreenCaptureSession(NativePickerScreen(kSessionId),
+                                               kIdleTimeout);
+  }
+  ASSERT_TRUE(session);
+
+  // Without its factory, the session can no longer be captured.
+  EXPECT_TRUE(CaptureAndWait(*session).drawsNothing());
+}
+
+TEST_F(RetainedNativeScreenCaptureSessionTest, RequestCanOutliveSession) {
+  ScopedRetainedNativeScreenCaptureSessionFactoryForTesting factory;
+  std::unique_ptr<RetainedNativeScreenCaptureSession> session =
+      RetainNativeScreenCaptureSession(NativePickerScreen(kSessionId),
+                                       kIdleTimeout);
+  ASSERT_TRUE(session);
+
+  base::test::TestFuture<const SkBitmap&> future;
+  std::unique_ptr<ScreenshotCaptureRequest> request =
+      session->CaptureScreenshot(future.GetCallback());
+  ASSERT_TRUE(request);
+
+  // Destroying the session leaves the in-flight request valid.
+  session.reset();
+  EXPECT_FALSE(future.Get().drawsNothing());
+}
+
+TEST_F(RetainedNativeScreenCaptureSessionTest,
+       DuplicateRetainReturnsNullWhileActive) {
+  ScopedRetainedNativeScreenCaptureSessionFactoryForTesting factory;
+  const DesktopMediaID source = NativePickerScreen(kSessionId);
+
+  std::unique_ptr<RetainedNativeScreenCaptureSession> session =
+      RetainNativeScreenCaptureSession(source, kIdleTimeout);
+  ASSERT_TRUE(session);
+
+  // Retaining an already-retained source returns nullptr.
+  EXPECT_FALSE(RetainNativeScreenCaptureSession(source, kIdleTimeout));
+  EXPECT_EQ(factory.retain_calls().size(), 2u);
+
+  // Once released, the session can be retained again.
+  session.reset();
+  EXPECT_THAT(factory.released_session_ids(), testing::ElementsAre(kSessionId));
+  EXPECT_TRUE(RetainNativeScreenCaptureSession(source, kIdleTimeout));
+}
+
+TEST_F(RetainedNativeScreenCaptureSessionTest,
+       MultipleSessionsAreIndependentAndOrdered) {
+  ScopedRetainedNativeScreenCaptureSessionFactoryForTesting factory;
+  const DesktopMediaID first_source = NativePickerScreen(kSessionId);
+  const DesktopMediaID second_source = NativePickerScreen(kOtherSessionId);
+
+  std::unique_ptr<RetainedNativeScreenCaptureSession> first_session =
+      RetainNativeScreenCaptureSession(first_source, kIdleTimeout);
+  std::unique_ptr<RetainedNativeScreenCaptureSession> second_session =
+      RetainNativeScreenCaptureSession(second_source, kIdleTimeout);
+  ASSERT_TRUE(first_session);
+  ASSERT_TRUE(second_session);
+
+  ASSERT_EQ(factory.retain_calls().size(), 2u);
+  EXPECT_EQ(factory.retain_calls()[0].source, first_source);
+  EXPECT_EQ(factory.retain_calls()[1].source, second_source);
+
+  SkBitmap red_bitmap;
+  red_bitmap.allocN32Pixels(4, 3);
+  red_bitmap.eraseColor(SK_ColorRED);
+  factory.SetCaptureResult(kSessionId, red_bitmap);
+  factory.SetCaptureStartFails(kOtherSessionId, true);
+
+  EXPECT_EQ(CaptureAndWait(*first_session).getColor(0, 0), SK_ColorRED);
+  EXPECT_FALSE(second_session->CaptureScreenshot(base::DoNothing()));
+
+  SkBitmap blue_bitmap;
+  blue_bitmap.allocN32Pixels(2, 2);
+  blue_bitmap.eraseColor(SK_ColorBLUE);
+  factory.SetCaptureStartFails(kOtherSessionId, false);
+  factory.SetCaptureResult(kOtherSessionId, blue_bitmap);
+
+  EXPECT_EQ(CaptureAndWait(*first_session).getColor(0, 0), SK_ColorRED);
+  EXPECT_EQ(CaptureAndWait(*second_session).getColor(0, 0), SK_ColorBLUE);
+
+  second_session.reset();
+  first_session.reset();
+  EXPECT_THAT(factory.released_session_ids(),
+              testing::ElementsAre(kOtherSessionId, kSessionId));
+}
+
+TEST(RetainedNativeScreenCaptureSessionShutdownTest,
+     FactoryCanBeDestroyedAfterUiThreadShutdown) {
+  auto task_environment = std::make_unique<content::BrowserTaskEnvironment>();
+  {
+    ScopedRetainedNativeScreenCaptureSessionFactoryForTesting factory;
+    // Shut down `BrowserThread::UI` before `factory` is destroyed, mirroring
+    // `RenderViewHostTestHarness::TearDown()`.
+    task_environment.reset();
+    EXPECT_FALSE(BrowserThread::IsThreadInitialized(BrowserThread::UI));
+  }
+
+  // Confirm the global testing callback was still cleared so a new factory can
+  // be installed cleanly.
+  task_environment = std::make_unique<content::BrowserTaskEnvironment>();
+  ScopedRetainedNativeScreenCaptureSessionFactoryForTesting next_factory;
+  EXPECT_TRUE(RetainNativeScreenCaptureSession(NativePickerScreen(kSessionId),
+                                               kIdleTimeout));
+}
 
 }  // namespace content::desktop_capture
