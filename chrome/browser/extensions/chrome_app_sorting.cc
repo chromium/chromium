@@ -8,26 +8,35 @@
 #include <array>
 #include <memory>
 #include <optional>
+#include <tuple>
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/extensions/install_tracker_factory.h"
 #include "chrome/browser/extensions/sync/extension_sync_service.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/web_applications/locks/app_lock.h"
 #include "chrome/browser/web_applications/web_app.h"
+#include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_filter.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
+#include "chrome/browser/web_applications/web_app_registry_update.h"
 #include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "chrome/common/extensions/extension_constants.h"
 #include "components/app_constants/constants.h"
 #include "components/webapps/common/web_app_id.h"
 #include "extensions/browser/extension_prefs.h"
+#include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_system.h"
 #include "extensions/browser/install_tracker.h"
 #include "extensions/common/constants.h"
@@ -201,7 +210,7 @@ void ChromeAppSorting::InitializePageOrdinalMapFromWebApps() {
     return;
 
   web_app_registrar_ = &web_app_provider->registrar_unsafe();
-  web_app_sync_bridge_ = &web_app_provider->sync_bridge_unsafe();
+  web_app_scheduler_ = web_app_provider->scheduler().GetWeakPtr();
   app_registrar_observation_.Observe(&web_app_provider->registrar_unsafe());
   install_manager_observation_.Observe(&web_app_provider->install_manager());
   InitializePageOrdinalMap(web_app_registrar_->GetAppIds());
@@ -348,6 +357,10 @@ syncer::StringOrdinal ChromeAppSorting::GetAppLaunchOrdinal(
   if (web_app_registrar_ &&
       web_app_registrar_->AppMatches(
           extension_id, web_app::WebAppFilter::IsAppSurfaceableToUser())) {
+    auto pending = pending_web_app_ordinals_.find(extension_id);
+    if (pending != pending_web_app_ordinals_.end()) {
+      return pending->second.app_launch_ordinal;
+    }
     return web_app_registrar_->GetAppById(extension_id)->user_launch_ordinal();
   }
 
@@ -370,19 +383,20 @@ void ChromeAppSorting::SetAppLaunchOrdinal(
   }
 
   syncer::StringOrdinal page_ordinal = GetPageOrdinal(extension_id);
-  RemoveOrdinalMapping(
-      extension_id, page_ordinal, GetAppLaunchOrdinal(extension_id));
-  AddOrdinalMapping(extension_id, page_ordinal, new_app_launch_ordinal);
 
   // TODO(crbug.com/379136842): Verify that the allowed states as part of
   // IsAppSurfaceableToUser() is correct.
   if (web_app_registrar_ &&
       web_app_registrar_->AppMatches(
           extension_id, web_app::WebAppFilter::IsAppSurfaceableToUser())) {
-    web_app_sync_bridge_->SetUserLaunchOrdinal(extension_id,
-                                               new_app_launch_ordinal);
+    CHECK(new_app_launch_ordinal.IsValid());
+    QueueWebAppOrdinals(extension_id, page_ordinal, new_app_launch_ordinal);
     return;
   }
+
+  RemoveOrdinalMapping(extension_id, page_ordinal,
+                       GetAppLaunchOrdinal(extension_id));
+  AddOrdinalMapping(extension_id, page_ordinal, new_app_launch_ordinal);
 
   std::optional<base::Value> new_value;
   if (new_app_launch_ordinal.IsValid()) {
@@ -447,6 +461,10 @@ syncer::StringOrdinal ChromeAppSorting::GetPageOrdinal(
   if (web_app_registrar_ &&
       web_app_registrar_->AppMatches(
           extension_id, web_app::WebAppFilter::IsAppSurfaceableToUser())) {
+    auto pending = pending_web_app_ordinals_.find(extension_id);
+    if (pending != pending_web_app_ordinals_.end()) {
+      return pending->second.page_ordinal;
+    }
     return web_app_registrar_->GetAppById(extension_id)->user_page_ordinal();
   }
 
@@ -466,18 +484,20 @@ void ChromeAppSorting::SetPageOrdinal(
     return;
 
   syncer::StringOrdinal app_launch_ordinal = GetAppLaunchOrdinal(extension_id);
-  RemoveOrdinalMapping(
-      extension_id, GetPageOrdinal(extension_id), app_launch_ordinal);
-  AddOrdinalMapping(extension_id, new_page_ordinal, app_launch_ordinal);
 
   // TODO(crbug.com/379136842): Verify that the allowed states as part of
   // IsAppSurfaceableToUser() is correct.
   if (web_app_registrar_ &&
       web_app_registrar_->AppMatches(
           extension_id, web_app::WebAppFilter::IsAppSurfaceableToUser())) {
-    web_app_sync_bridge_->SetUserPageOrdinal(extension_id, new_page_ordinal);
+    CHECK(new_page_ordinal.IsValid());
+    QueueWebAppOrdinals(extension_id, new_page_ordinal, app_launch_ordinal);
     return;
   }
+
+  RemoveOrdinalMapping(extension_id, GetPageOrdinal(extension_id),
+                       app_launch_ordinal);
+  AddOrdinalMapping(extension_id, new_page_ordinal, app_launch_ordinal);
 
   std::optional<base::Value> new_value;
   if (new_page_ordinal.IsValid()) {
@@ -490,12 +510,111 @@ void ChromeAppSorting::SetPageOrdinal(
   SyncIfNeeded(extension_id);
 }
 
-void ChromeAppSorting::ClearOrdinals(const ExtensionId& extension_id) {
-  RemoveOrdinalMapping(extension_id,
-                       GetPageOrdinal(extension_id),
-                       GetAppLaunchOrdinal(extension_id));
+void ChromeAppSorting::QueueWebAppOrdinals(
+    const ExtensionId& app_id,
+    const syncer::StringOrdinal& page,
+    const syncer::StringOrdinal& launch) {
+  if (!web_app_scheduler_ ||
+      Profile::FromBrowserContext(browser_context_)->ShutdownStarted()) {
+    return;
+  }
+  RemoveOrdinalMapping(app_id, GetPageOrdinal(app_id),
+                       GetAppLaunchOrdinal(app_id));
+  AddOrdinalMapping(app_id, page, launch);
+  auto [pending, inserted] = pending_web_app_ordinals_.try_emplace(app_id);
+  pending->second.page_ordinal = page;
+  pending->second.app_launch_ordinal = launch;
+  if (inserted) {
+    base::ScopedClosureRunner on_cancel(
+        base::BindOnce(&ChromeAppSorting::OnOrdinalWriteCancelled,
+                       weak_factory_.GetWeakPtr(), app_id));
+    web_app_scheduler_->ScheduleCallback(
+        "PersistWebAppOrdinals", web_app::AppLockDescription(app_id),
+        base::BindOnce(&ChromeAppSorting::PersistWebAppOrdinals,
+                       weak_factory_.GetWeakPtr(), app_id,
+                       std::move(on_cancel)),
+        base::DoNothing());
+  }
+}
 
+void ChromeAppSorting::PersistWebAppOrdinals(
+    const ExtensionId& app_id,
+    base::ScopedClosureRunner on_cancel,
+    web_app::AppLock& lock,
+    base::DictValue& debug_value) {
+  std::ignore = on_cancel.Release();
+  debug_value.Set("app_id", app_id);
+  auto pending = pending_web_app_ordinals_.extract(app_id);
+  if (pending.empty()) {
+    debug_value.Set("result", "no pending move");
+    return;
+  }
+  debug_value.Set("page", pending.mapped().page_ordinal.ToDebugString());
+  debug_value.Set("launch",
+                  pending.mapped().app_launch_ordinal.ToDebugString());
+  if (!lock.registrar().AppMatches(
+          app_id, web_app::WebAppFilter::IsAppSurfaceableToUser())) {
+    debug_value.Set("result", "app no longer surfaceable");
+    DiscardWebAppOrdinalMapping(app_id, pending.mapped());
+    return;
+  }
+  debug_value.Set("result", "updated ordinals");
+  web_app::ScopedRegistryUpdate update = lock.sync_bridge().BeginUpdate();
+  web_app::WebApp* app = update->UpdateApp(app_id);
+  app->SetUserPageOrdinal(pending.mapped().page_ordinal);
+  app->SetUserLaunchOrdinal(pending.mapped().app_launch_ordinal);
+}
+
+void ChromeAppSorting::OnOrdinalWriteCancelled(const ExtensionId& app_id) {
+  auto pending = pending_web_app_ordinals_.extract(app_id);
+  if (pending.empty()) {
+    return;
+  }
+  if (web_app_registrar_ &&
+      web_app_registrar_->AppMatches(
+          app_id, web_app::WebAppFilter::IsAppSurfaceableToUser())) {
+    RemoveOrdinalMapping(app_id, pending.mapped().page_ordinal,
+                         pending.mapped().app_launch_ordinal);
+    AddOrdinalMapping(app_id, GetPageOrdinal(app_id),
+                      GetAppLaunchOrdinal(app_id));
+    return;
+  }
+  DiscardWebAppOrdinalMapping(app_id, pending.mapped());
+}
+
+void ChromeAppSorting::DiscardWebAppOrdinalMapping(
+    const ExtensionId& app_id,
+    const AppOrdinals& ordinals) {
+  RemoveOrdinalMapping(app_id, ordinals.page_ordinal,
+                       ordinals.app_launch_ordinal);
+  // Uninstall observers run while the web app may still be surfaceable.
+  // Read the same-ID extension's ordinals directly from its preferences.
+  const Extension* extension =
+      ExtensionRegistry::Get(browser_context_)->GetInstalledExtension(app_id);
+  if (!extension || !extension->is_app()) {
+    return;
+  }
   ExtensionPrefs* prefs = ExtensionPrefs::Get(browser_context_);
+  std::string page, launch;
+  prefs->ReadPrefAsString(app_id, kPrefPageOrdinal, &page);
+  prefs->ReadPrefAsString(app_id, kPrefAppLaunchOrdinal, &launch);
+  AddOrdinalMapping(app_id, syncer::StringOrdinal(page),
+                    syncer::StringOrdinal(launch));
+}
+
+void ChromeAppSorting::ClearOrdinals(const ExtensionId& extension_id) {
+  ExtensionPrefs* prefs = ExtensionPrefs::Get(browser_context_);
+  std::string page, launch;
+  prefs->ReadPrefAsString(extension_id, kPrefPageOrdinal, &page);
+  prefs->ReadPrefAsString(extension_id, kPrefAppLaunchOrdinal, &launch);
+  RemoveOrdinalMapping(extension_id, syncer::StringOrdinal(page),
+                       syncer::StringOrdinal(launch));
+  if (web_app_registrar_ &&
+      web_app_registrar_->AppMatches(
+          extension_id, web_app::WebAppFilter::IsAppSurfaceableToUser())) {
+    AddOrdinalMapping(extension_id, GetPageOrdinal(extension_id),
+                      GetAppLaunchOrdinal(extension_id));
+  }
   prefs->UpdateExtensionPref(extension_id, kPrefPageOrdinal, std::nullopt);
   prefs->UpdateExtensionPref(extension_id, kPrefAppLaunchOrdinal, std::nullopt);
 }
@@ -531,6 +650,9 @@ void ChromeAppSorting::SetExtensionVisible(const ExtensionId& extension_id,
 }
 
 void ChromeAppSorting::OnWebAppInstalled(const webapps::AppId& app_id) {
+  if (pending_web_app_ordinals_.contains(app_id)) {
+    return;
+  }
   const web_app::WebApp* web_app = web_app_registrar_->GetAppById(app_id);
   // There seems to be a racy bug where |web_app| can be a nullptr. Until that
   // bug is solved, check for that here. https://crbug.com/40703690
@@ -541,6 +663,13 @@ void ChromeAppSorting::OnWebAppInstalled(const webapps::AppId& app_id) {
     AddOrdinalMapping(web_app->app_id(), web_app->user_page_ordinal(),
                       web_app->user_launch_ordinal());
     FixNTPOrdinalCollisions();
+  }
+}
+
+void ChromeAppSorting::OnWebAppWillBeUninstalled(const webapps::AppId& app_id) {
+  auto pending = pending_web_app_ordinals_.extract(app_id);
+  if (!pending.empty()) {
+    DiscardWebAppOrdinalMapping(app_id, pending.mapped());
   }
 }
 
@@ -564,16 +693,31 @@ void ChromeAppSorting::OnWebAppsWillBeUpdatedFromSync(
     CHECK(old_web_app_state, base::NotFatalUntil::M161);
     CHECK_EQ(new_web_app_state->app_id(), old_web_app_state->app_id(),
              base::NotFatalUntil::M161);
-    if (old_web_app_state->user_page_ordinal() !=
-            new_web_app_state->user_page_ordinal() ||
-        old_web_app_state->user_launch_ordinal() !=
-            new_web_app_state->user_launch_ordinal()) {
-      RemoveOrdinalMapping(old_web_app_state->app_id(),
-                           old_web_app_state->user_page_ordinal(),
-                           old_web_app_state->user_launch_ordinal());
-      AddOrdinalMapping(new_web_app_state->app_id(),
-                        new_web_app_state->user_page_ordinal(),
-                        new_web_app_state->user_launch_ordinal());
+    syncer::StringOrdinal page = new_web_app_state->user_page_ordinal();
+    syncer::StringOrdinal launch = new_web_app_state->user_launch_ordinal();
+    syncer::StringOrdinal old_page = old_web_app_state->user_page_ordinal();
+    syncer::StringOrdinal old_launch = old_web_app_state->user_launch_ordinal();
+    if (old_page == page && old_launch == launch) {
+      continue;
+    }
+
+    // Preserve a queued local move on any axis that sync didn't change.
+    auto pending = pending_web_app_ordinals_.find(new_web_app_state->app_id());
+    if (pending != pending_web_app_ordinals_.end()) {
+      if (page == old_page) {
+        page = pending->second.page_ordinal;
+      }
+      if (launch == old_launch) {
+        launch = pending->second.app_launch_ordinal;
+      }
+      old_page = pending->second.page_ordinal;
+      old_launch = pending->second.app_launch_ordinal;
+      pending->second.page_ordinal = page;
+      pending->second.app_launch_ordinal = launch;
+    }
+    if (old_page != page || old_launch != launch) {
+      RemoveOrdinalMapping(old_web_app_state->app_id(), old_page, old_launch);
+      AddOrdinalMapping(new_web_app_state->app_id(), page, launch);
       fix_ntp = true;
     }
   }
@@ -591,6 +735,9 @@ void ChromeAppSorting::OnWebAppsWillBeUpdatedFromSync(
 }
 
 void ChromeAppSorting::OnAppRegistrarDestroyed() {
+  web_app_scheduler_ = nullptr;
+  web_app_registrar_ = nullptr;
+  pending_web_app_ordinals_.clear();
   app_registrar_observation_.Reset();
 }
 
@@ -683,8 +830,8 @@ void ChromeAppSorting::RemoveOrdinalMapping(
   if (page_map == ntp_ordinal_map_.end())
     return;
 
-  for (auto it = page_map->second.find(app_launch_ordinal);
-       it != page_map->second.end(); ++it) {
+  const auto [first, last] = page_map->second.equal_range(app_launch_ordinal);
+  for (auto it = first; it != last; ++it) {
     if (it->second == extension_id) {
       page_map->second.erase(it);
       break;

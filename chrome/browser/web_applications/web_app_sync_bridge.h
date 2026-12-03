@@ -33,7 +33,6 @@ struct EntityData;
 class MetadataBatch;
 class MetadataChangeList;
 class ModelError;
-class StringOrdinal;
 }  // namespace syncer
 
 namespace sync_pb {
@@ -157,15 +156,6 @@ class WebAppSyncBridge : public syncer::DataTypeSyncBridge {
   void SetAppUserDisplayModeForTesting(
       const webapps::AppId& app_id,
       mojom::UserDisplayMode user_display_mode);
-
-  // These methods are used by extensions::AppSorting, which manages the sorting
-  // of web apps on chrome://apps.
-  // TODO(crbug.com/41490924): Remove this and use a command instead.
-  void SetUserPageOrdinal(const webapps::AppId& app_id,
-                          syncer::StringOrdinal user_page_ordinal);
-  // TODO(crbug.com/41490924): Remove this and use a command instead.
-  void SetUserLaunchOrdinal(const webapps::AppId& app_id,
-                            syncer::StringOrdinal user_launch_ordinal);
 
   // An access to read-only registry. Does an upcast to read-only type.
   const WebAppRegistrar& registrar() const { return *registrar_; }

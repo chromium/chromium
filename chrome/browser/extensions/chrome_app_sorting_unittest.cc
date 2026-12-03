@@ -8,14 +8,24 @@
 
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/values.h"
 #include "chrome/browser/extensions/extension_prefs_unittest.h"
+#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
+#include "chrome/browser/web_applications/test/web_app_test.h"
+#include "chrome/browser/web_applications/web_app.h"
+#include "chrome/browser/web_applications/web_app_command_manager.h"
+#include "chrome/browser/web_applications/web_app_provider.h"
+#include "chrome/browser/web_applications/web_app_registry_update.h"
+#include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "components/crx_file/id_util.h"
 #include "components/sync/model/string_ordinal.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
+#include "extensions/common/extension_builder.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/manifest_constants.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 using extensions::mojom::ManifestLocation;
 
@@ -921,6 +931,144 @@ class ChromeAppSortingSetExtensionVisible : public ExtensionPrefsTest {
 };
 TEST_F(ChromeAppSortingSetExtensionVisible,
        ChromeAppSortingSetExtensionVisible) {
+}
+
+class ChromeAppSortingWebAppTest : public WebAppTest {
+ protected:
+  void SetUp() override {
+    WebAppTest::SetUp();
+    web_app::test::AwaitStartWebAppProviderAndSubsystems(profile());
+    app_id_ = web_app::test::InstallDummyWebApp(
+        profile(), "Sortable app", GURL("https://sortable.example/"));
+    sorting_ = std::make_unique<ChromeAppSorting>(profile());
+    sorting_->InitializePageOrdinalMapFromWebApps();
+    sorting_->SetPageOrdinal(app_id_, initial_);
+    sorting_->SetAppLaunchOrdinal(app_id_, initial_);
+    FlushCommands();
+  }
+
+  void TearDown() override {
+    sorting_.reset();
+    WebAppTest::TearDown();
+  }
+
+  void FlushCommands() {
+    provider().command_manager().AwaitAllCommandsCompleteForTesting();
+  }
+
+  const web_app::WebApp& app() {
+    return *provider().registrar_unsafe().GetAppById(app_id_);
+  }
+
+  // An empty page starts at the initial ordinal. An occupied page starts
+  // before the lowest launch ordinal of its apps.
+  void ExpectEmptyPage(const syncer::StringOrdinal& page) {
+    EXPECT_EQ(initial_, sorting_->CreateFirstAppLaunchOrdinal(page));
+  }
+
+  std::unique_ptr<ChromeAppSorting> sorting_;
+  webapps::AppId app_id_;
+  const syncer::StringOrdinal initial_ =
+      syncer::StringOrdinal::CreateInitialOrdinal();
+  const syncer::StringOrdinal next_ = initial_.CreateAfter();
+};
+
+TEST_F(ChromeAppSortingWebAppTest, MovesBeforeLockIsGranted) {
+  sorting_->SetPageOrdinal(app_id_, next_);
+  sorting_->SetAppLaunchOrdinal(app_id_, next_);
+  EXPECT_EQ(next_, sorting_->GetPageOrdinal(app_id_));
+  EXPECT_EQ(next_, sorting_->GetAppLaunchOrdinal(app_id_));
+  EXPECT_EQ(initial_, app().user_page_ordinal());
+  FlushCommands();
+  EXPECT_EQ(next_, app().user_page_ordinal());
+  EXPECT_EQ(next_, app().user_launch_ordinal());
+}
+
+TEST_F(ChromeAppSortingWebAppTest, SyncOverridesOnlyTheAxisItChanged) {
+  sorting_->SetPageOrdinal(app_id_, next_);
+  sorting_->SetAppLaunchOrdinal(app_id_, next_);
+  const auto remote_launch = next_.CreateAfter();
+  {
+    auto update = provider().sync_bridge_unsafe().BeginUpdate();
+    auto* remote = update->UpdateApp(app_id_);
+    remote->SetUserLaunchOrdinal(remote_launch);
+    const web_app::WebApp* updated[] = {remote};
+    sorting_->OnWebAppsWillBeUpdatedFromSync(updated);
+  }
+  EXPECT_EQ(next_, sorting_->GetPageOrdinal(app_id_));
+  EXPECT_EQ(remote_launch, sorting_->GetAppLaunchOrdinal(app_id_));
+  EXPECT_EQ(remote_launch.CreateBefore(),
+            sorting_->CreateFirstAppLaunchOrdinal(next_));
+  FlushCommands();
+  EXPECT_EQ(next_, app().user_page_ordinal());
+  EXPECT_EQ(remote_launch, app().user_launch_ordinal());
+}
+
+TEST_F(ChromeAppSortingWebAppTest, ReinstallWhileMoveIsQueued) {
+  sorting_->SetPageOrdinal(app_id_, next_);
+  provider().install_manager().NotifyWebAppInstalled(app_id_);
+  ExpectEmptyPage(initial_);
+  EXPECT_EQ(initial_.CreateBefore(),
+            sorting_->CreateFirstAppLaunchOrdinal(next_));
+  FlushCommands();
+  EXPECT_EQ(next_, app().user_page_ordinal());
+}
+
+TEST_F(ChromeAppSortingWebAppTest, UninstallRestoresSameIdExtension) {
+  const auto extension_page = next_.CreateAfter();
+  auto extension =
+      ExtensionBuilder("Legacy app", ExtensionBuilder::Type::PLATFORM_APP)
+          .SetID(app_id_)
+          .Build();
+  ExtensionRegistry::Get(profile())->AddEnabled(extension);
+  auto* prefs = ExtensionPrefs::Get(profile());
+  prefs->UpdateExtensionPref(app_id_, "page_ordinal",
+                             base::Value(extension_page.ToInternalValue()));
+  prefs->UpdateExtensionPref(app_id_, "app_launcher_ordinal",
+                             base::Value(initial_.ToInternalValue()));
+  sorting_->SetPageOrdinal(app_id_, next_);
+  provider().install_manager().NotifyWebAppWillBeUninstalled(app_id_);
+  ExpectEmptyPage(next_);
+  EXPECT_EQ(initial_.CreateBefore(),
+            sorting_->CreateFirstAppLaunchOrdinal(extension_page));
+  FlushCommands();
+  EXPECT_EQ(initial_, app().user_page_ordinal());
+}
+
+TEST_F(ChromeAppSortingWebAppTest, ClearingExtensionPrefsPreservesQueuedMove) {
+  sorting_->SetPageOrdinal(app_id_, next_);
+  auto* prefs = ExtensionPrefs::Get(profile());
+  prefs->UpdateExtensionPref(app_id_, "page_ordinal",
+                             base::Value(next_.ToInternalValue()));
+  prefs->UpdateExtensionPref(app_id_, "app_launcher_ordinal",
+                             base::Value(initial_.ToInternalValue()));
+  sorting_->ClearOrdinals(app_id_);
+  EXPECT_EQ(initial_.CreateBefore(),
+            sorting_->CreateFirstAppLaunchOrdinal(next_));
+  FlushCommands();
+  EXPECT_EQ(next_, app().user_page_ordinal());
+}
+
+TEST_F(ChromeAppSortingWebAppTest, AppNoLongerSurfaceableWhenLockIsGranted) {
+  sorting_->SetPageOrdinal(app_id_, next_);
+  {
+    auto update = provider().sync_bridge_unsafe().BeginUpdate();
+    update->UpdateApp(app_id_)->SetIsUninstalling(true);
+  }
+  FlushCommands();
+  ExpectEmptyPage(next_);
+  EXPECT_EQ(initial_, app().user_page_ordinal());
+}
+
+TEST_F(ChromeAppSortingWebAppTest, ShutdownRestoresPersistedPosition) {
+  sorting_->SetPageOrdinal(app_id_, next_);
+  provider().command_manager().Shutdown();
+  EXPECT_EQ(initial_, sorting_->GetPageOrdinal(app_id_));
+  ExpectEmptyPage(next_);
+  sorting_->SetAppLaunchOrdinal(app_id_, next_);
+  EXPECT_EQ(initial_, sorting_->GetAppLaunchOrdinal(app_id_));
+  EXPECT_EQ(initial_.CreateBefore(),
+            sorting_->CreateFirstAppLaunchOrdinal(initial_));
 }
 
 }  // namespace extensions

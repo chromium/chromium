@@ -28,9 +28,15 @@
 #include "extensions/browser/extension_registry_observer.h"
 #include "extensions/common/extension_id.h"
 
+namespace base {
+class DictValue;
+class ScopedClosureRunner;
+}  // namespace base
+
 namespace web_app {
+class AppLock;
 class WebApp;
-class WebAppSyncBridge;
+class WebAppCommandScheduler;
 }  // namespace web_app
 
 namespace extensions {
@@ -83,6 +89,7 @@ class ChromeAppSorting : public AppSorting,
 
   // web_app::WebAppInstallManagerObserver:
   void OnWebAppInstalled(const webapps::AppId& app_id) override;
+  void OnWebAppWillBeUninstalled(const webapps::AppId& app_id) override;
   void OnWebAppInstallManagerDestroyed() override;
 
   // web_app::WebAppRegistrarObserver:
@@ -125,6 +132,22 @@ class ChromeAppSorting : public AppSorting,
     syncer::StringOrdinal app_launch_ordinal;
   };
   using AppOrdinalsMap = std::map<ExtensionId, AppOrdinals>;
+
+  // Updates the visible sort order and coalesces moves until the app lock is
+  // held.
+  void QueueWebAppOrdinals(const ExtensionId& app_id,
+                           const syncer::StringOrdinal& page,
+                           const syncer::StringOrdinal& launch);
+  // Restores the persisted ordering if shutdown drops the queued write.
+  void OnOrdinalWriteCancelled(const ExtensionId& app_id);
+  // Removes the web app position and restores any same-ID extension.
+  void DiscardWebAppOrdinalMapping(const ExtensionId& app_id,
+                                   const AppOrdinals& ordinals);
+  // Writes the latest pending position once the command acquires the app lock.
+  void PersistWebAppOrdinals(const ExtensionId& app_id,
+                             base::ScopedClosureRunner on_cancel,
+                             web_app::AppLock& lock,
+                             base::DictValue& debug_value);
 
   // This function returns the lowest ordinal on `page_ordinal` if
   // `return_value` == AppLaunchOrdinalReturn::MIN_ORDINAL, otherwise it returns
@@ -186,8 +209,9 @@ class ChromeAppSorting : public AppSorting,
       nullptr;
   raw_ptr<const web_app::WebAppRegistrar, AcrossTasksDanglingUntriaged>
       web_app_registrar_ = nullptr;
-  raw_ptr<web_app::WebAppSyncBridge, AcrossTasksDanglingUntriaged>
-      web_app_sync_bridge_ = nullptr;
+  base::WeakPtr<web_app::WebAppCommandScheduler> web_app_scheduler_;
+  // Sorting callers can read or move an app again while its write is queued.
+  AppOrdinalsMap pending_web_app_ordinals_;
   base::ScopedObservation<web_app::WebAppRegistrar,
                           web_app::WebAppRegistrarObserver>
       app_registrar_observation_{this};

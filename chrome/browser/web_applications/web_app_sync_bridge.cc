@@ -54,7 +54,6 @@
 #include "components/sync/model/metadata_change_list.h"
 #include "components/sync/model/model_error.h"
 #include "components/sync/model/mutable_data_batch.h"
-#include "components/sync/model/string_ordinal.h"
 #include "components/sync/protocol/entity_data.h"
 #include "components/sync/protocol/entity_specifics.pb.h"
 #include "components/sync/protocol/web_app_specifics.equal.h"
@@ -218,45 +217,6 @@ void WebAppSyncBridge::SetAppUserDisplayModeForTesting(
   }
 
   registrar_->NotifyWebAppUserDisplayModeChanged(app_id, user_display_mode);
-}
-
-void WebAppSyncBridge::SetUserPageOrdinal(const webapps::AppId& app_id,
-                                          syncer::StringOrdinal page_ordinal) {
-  CHECK(page_ordinal.IsValid());
-  ScopedRegistryUpdate update = BeginUpdate();
-  WebApp* web_app = update->UpdateApp(app_id);
-  // Due to the extensions sync system setting ordinals on sync, this can get
-  // called before the app is installed in the web apps system. Until apps are
-  // no longer double-installed on both systems, ignore this case.
-  // https://crbug.com/40703751
-  // TODO(crbug.com/379136842): This is likely too 'permissive' of a check, and
-  // different more restrictive filter should likely be used instead.
-  if (!registrar_->AppMatches(app_id, WebAppFilter::IsAppSurfaceableToUser())) {
-    return;
-  }
-  if (web_app) {
-    web_app->SetUserPageOrdinal(page_ordinal);
-  }
-}
-
-void WebAppSyncBridge::SetUserLaunchOrdinal(
-    const webapps::AppId& app_id,
-    syncer::StringOrdinal launch_ordinal) {
-  CHECK(launch_ordinal.IsValid());
-  ScopedRegistryUpdate update = BeginUpdate();
-  // Due to the extensions sync system setting ordinals on sync, this can get
-  // called before the app is installed in the web apps system. Until apps are
-  // no longer double-installed on both systems, ignore this case.
-  // https://crbug.com/40703751
-  // TODO(crbug.com/379136842): This is likely too 'permissive' of a check, and
-  // different more restrictive filter should likely be used instead.
-  if (!registrar_->AppMatches(app_id, WebAppFilter::IsAppSurfaceableToUser())) {
-    return;
-  }
-  WebApp* web_app = update->UpdateApp(app_id);
-  if (web_app) {
-    web_app->SetUserLaunchOrdinal(launch_ordinal);
-  }
 }
 
 void WebAppSyncBridge::CommitUpdate(
