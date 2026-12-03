@@ -144,8 +144,8 @@ BASE_FEATURE(kPasswordCompromiseWarningInDetailsCard,
 // Enables the actor PasswordChangeTool.
 BASE_FEATURE(kChangePasswordTool, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Temporarily disabled as mitigation for crbug.com/485895402.
-BASE_FEATURE(kPasswordDateLastFilled, base::FEATURE_DISABLED_BY_DEFAULT);
+// Enabled by default in M161. Remove in or after M164.
+BASE_FEATURE(kPasswordDateLastFilled, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kPasswordFormClientsideClassifier,
 #if BUILDFLAG(IS_IOS)
