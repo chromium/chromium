@@ -71,8 +71,9 @@ class ASH_EXPORT CursorWindowController : public aura::WindowObserver {
   // Sets cursor compositing mode on/off.
   void SetCursorCompositingEnabled(bool enabled);
 
-  // Updates the container window for the cursor window controller.
-  void UpdateContainer();
+  // Updates the container window for the cursor window controller using the
+  // display at the current cursor screen location.
+  void UpdateContainerFromCursorLocation();
 
   // Sets the display on which to draw cursor.
   void SetDisplay(const display::Display& display);
@@ -117,6 +118,10 @@ class ASH_EXPORT CursorWindowController : public aura::WindowObserver {
   // Sets the container window for the cursor window controller.
   // Closes the cursor window if |container| is NULL.
   void SetContainer(aura::Window* container);
+
+  // Updates the cursor container for `display_`. Returns false if `display_` is
+  // not an active display with a root window controller.
+  bool UpdateContainerForDisplay();
 
   // Sets the bounds of the container in screen coordinates and rotation.
   void SetBoundsInScreenAndRotation(const gfx::Rect& bounds,

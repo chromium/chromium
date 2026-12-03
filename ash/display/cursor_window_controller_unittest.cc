@@ -191,6 +191,41 @@ TEST_F(CursorWindowControllerTest, MoveToDifferentDisplay) {
   EXPECT_EQ(50, cursor_bounds.y() + hot_point.y());
 }
 
+// Verifies that moving an enlarged cursor from a display that fits the hardware
+// cursor plane onto a display that requires software cursor compositing
+// attaches the composited cursor to the target display.
+TEST_F(CursorWindowControllerTest, SwitchToCompositingAcrossDisplays) {
+  UpdateDisplay("640x400*2,640x400");
+  SetCursorCompositionEnabled(false);
+
+  const int64_t primary_id = GetPrimaryDisplay().id();
+  const int64_t secondary_id = GetSecondaryDisplay().id();
+
+  display::ManagedDisplayInfo primary_info =
+      display_manager()->GetDisplayInfo(primary_id);
+  primary_info.set_maximum_cursor_size({64, 64});
+  display::ManagedDisplayInfo secondary_info =
+      display_manager()->GetDisplayInfo(secondary_id);
+  secondary_info.set_maximum_cursor_size({256, 256});
+  display_manager()->OnNativeDisplaysChanged({primary_info, secondary_info});
+
+  // On the secondary display (256 DIP hardware plane), the 64 DIP large cursor
+  // stays on the hardware cursor plane.
+  ui::test::EventGenerator* generator = GetEventGenerator();
+  generator->MoveMouseTo({400, 100});
+  Shell::Get()->accessibility_controller()->large_cursor().SetEnabled(true);
+  ASSERT_FALSE(cursor_window_controller()->is_cursor_compositing_enabled());
+
+  // Moving back to the primary display (32 DIP hardware plane) enables cursor
+  // compositing and must attach the cursor widget to the primary root window.
+  generator->MoveMouseTo({100, 100});
+  EXPECT_TRUE(cursor_window_controller()->is_cursor_compositing_enabled());
+  EXPECT_EQ(primary_id, GetCursorDisplayId());
+  aura::Window* primary_root = Shell::GetRootWindowForDisplayId(primary_id);
+  ASSERT_TRUE(GetCursorHostWindow());
+  EXPECT_TRUE(primary_root->Contains(GetCursorHostWindow()));
+}
+
 // Make sure that composition cursor inherits the visibility state.
 TEST_F(CursorWindowControllerTest, VisibilityTest) {
   ASSERT_TRUE(GetCursorHostWindow());
