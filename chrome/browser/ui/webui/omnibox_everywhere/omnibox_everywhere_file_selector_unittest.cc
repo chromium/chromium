@@ -8,9 +8,11 @@
 #include <optional>
 
 #include "base/functional/bind.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/geometry/rect.h"
@@ -75,9 +77,10 @@ TEST_F(OmniboxEverywhereFileSelectorTest,
   EXPECT_EQ(0, dialog_opened_count());
 
   // Changing the widget height (including collapsing to a multi-line query
-  // Composebox height like 300 DIP) immediately presents the native file dialog
+  // Composebox height like 300 DIP) schedules presenting the native file dialog
   // without waiting for the fallback timer.
   widget()->SetBounds(gfx::Rect(0, 0, 600, 300));
+  task_environment()->RunUntilIdle();
   EXPECT_EQ(1, dialog_opened_count());
 
   // Advancing past the fallback timer must not open a duplicate dialog.
@@ -126,6 +129,26 @@ TEST_F(OmniboxEverywhereFileSelectorTest,
   EXPECT_EQ(1, closed_count());
   EXPECT_EQ(1, canceled_count());
 }
+
+TEST_F(OmniboxEverywhereFileSelectorTest,
+       SettleDelayAppliesWhenUnboundedParamEnabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      omnibox::kOmniboxEverywhere, {{"OmniboxEverywhereUnbounded", "true"}});
+
+  auto selector = CreateFileSelector();
+  selector->OpenFileUploadDialog(/*web_contents=*/nullptr, /*is_image=*/true,
+                                 /*edit_model=*/nullptr, std::nullopt,
+                                 /*was_ai_mode_open=*/false);
+  widget()->SetBounds(gfx::Rect(0, 0, 600, 300));
+  EXPECT_EQ(0, dialog_opened_count());
+
+  task_environment()->FastForwardBy(base::Milliseconds(99));
+  EXPECT_EQ(0, dialog_opened_count());
+
+  task_environment()->FastForwardBy(base::Milliseconds(1));
+  EXPECT_EQ(1, dialog_opened_count());
+}
 #else
 TEST_F(OmniboxEverywhereFileSelectorTest, OpensDialogImmediatelyOnNonMac) {
   auto selector = CreateFileSelector();
@@ -133,6 +156,7 @@ TEST_F(OmniboxEverywhereFileSelectorTest, OpensDialogImmediatelyOnNonMac) {
                                  /*edit_model=*/nullptr, std::nullopt,
                                  /*was_ai_mode_open=*/false);
   EXPECT_EQ(1, opened_count());
+  task_environment()->RunUntilIdle();
   EXPECT_EQ(1, dialog_opened_count());
 }
 #endif  // BUILDFLAG(IS_MAC)
@@ -146,6 +170,7 @@ TEST_F(OmniboxEverywhereFileSelectorTest,
 #if BUILDFLAG(IS_MAC)
   widget()->SetBounds(gfx::Rect(0, 0, 600, 140));
 #endif
+  task_environment()->RunUntilIdle();
   EXPECT_EQ(1, dialog_opened_count());
 
   selector->Cancel();
@@ -167,6 +192,7 @@ TEST_F(OmniboxEverywhereFileSelectorTest,
 #if BUILDFLAG(IS_MAC)
   widget()->SetBounds(gfx::Rect(0, 0, 600, 140));
 #endif
+  task_environment()->RunUntilIdle();
   EXPECT_EQ(1, dialog_opened_count());
 
   selector->FileSelectionCanceled();

@@ -132,9 +132,9 @@ ${this.errorMessage ? html`
                           this.onContextMenuEntrypointClick_}"
                       @context-menu-closed="${this.onContextMenuClosed}"
                       @context-menu-opened="${this.onContextMenuOpened}"
-                      @open-image-upload="${this.onOpenImageUpload}"
-                      @open-file-upload="${this.onOpenFileUpload}"
-                      @open-drive-upload="${this.onOpenDriveUpload}"
+                      @open-image-upload="${this.onOpenImageUpload_}"
+                      @open-file-upload="${this.onOpenFileUpload_}"
+                      @open-drive-upload="${this.onOpenDriveUpload_}"
                       @smart-tab-sharing-active-changed="${
                           this.onSmartTabSharingActiveChanged}"
                       @share-tabs-flyout-open-changed="${

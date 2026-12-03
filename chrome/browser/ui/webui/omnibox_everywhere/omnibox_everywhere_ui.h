@@ -159,6 +159,7 @@ class OmniboxEverywhereUI
   // Shows the native Views context menu anchored below the WebUI entrypoint
   // button. `anchor_rect` is in WebUI viewport coordinates (CSS DIPs).
   void ShowContextActionMenu(const gfx::Rect& anchor_rect);
+  void OpenFileUploadDialog(bool is_image);
 
   // Shows the native overflow (three-dot) menu containing Omnibox Everywhere
   // settings, anchored below the WebUI overflow button. `anchor_rect` is in
@@ -264,6 +265,10 @@ class OmniboxEverywhereUI
   void FocusInput();
   void OnDemoted();
 
+  OmniboxEverywhereFileSelector* file_selector_for_testing() const {
+    return file_selector_.get();
+  }
+
  private:
   void OnComposeboxHandlerDisconnected();
   void ExecuteScreenshotCommand(
@@ -272,6 +277,7 @@ class OmniboxEverywhereUI
   void OnScreenshotCaptureDone(
       const std::optional<base::UnguessableToken>& token);
   void OnContextUploadCanceled();
+  void EnsureFileSelector(content::WebContents* web_contents);
   void ResetScreenshotMenu();
   void SynthesizeMouseMoveEvent();
 

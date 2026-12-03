@@ -9,24 +9,41 @@
 #include "build/build_config.h"
 #include "content/public/browser/web_contents.h"
 
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
-#include "ui/gfx/geometry/rect.h"
+#include "chrome/browser/ui/omnibox/omnibox_next_features.h"
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 
+#if BUILDFLAG(IS_MAC)
+#include "ui/gfx/geometry/rect.h"
+#endif  // BUILDFLAG(IS_MAC)
+
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 namespace {
 
+// Settle delay before presenting the native file chooser so Blink's
+// `DidPresentFrameAfterDismissal()` finishes tearing down any unbounded menu
+// popup window on macOS and Windows.
+base::TimeDelta GetPostResizeSettleDelay() {
+  return omnibox::kOmniboxEverywhereUnboundedParam.Get()
+             ? base::Milliseconds(100)
+             : base::TimeDelta();
+}
+
+#if BUILDFLAG(IS_MAC)
 // Fallback timeout when waiting on macOS for the WebUI to collapse its
 // dropdown (`is-pending-context-upload`) and report updated widget bounds via
 // `ResizeDueToAutoResize()` -> `OnWidgetBoundsChanged()`. If the widget was
 // already at its collapsed height (so no bounds change occurs) or the renderer
 // is busy, this bounds the wait before presenting `NSOpenPanel`.
 constexpr base::TimeDelta kWidgetResizeTimeout = base::Milliseconds(150);
+#endif  // BUILDFLAG(IS_MAC)
 
 }  // namespace
-#endif  // BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 
 OmniboxEverywhereFileSelector::OmniboxEverywhereFileSelector(
     gfx::NativeWindow owning_window,
@@ -52,9 +69,14 @@ void OmniboxEverywhereFileSelector::OpenFileUploadDialog(
     OmniboxEditModel* edit_model,
     std::optional<lens::ImageEncodingOptions> image_encoding_options,
     bool was_ai_mode_open) {
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
   ResetPendingShow();
 #endif
+
+  // Cancel any previous file selection before notifying `opened_callback_` so
+  // its `closed_callback_` cannot clear `Modal::kFileChooser` after the new
+  // picker is marked open.
+  CancelFileSelection();
 
   // Notify `OmniboxEverywhereUI::OnFileChooserOpened()` immediately so the
   // WebUI transitions to the collapsed Composebox state
@@ -63,19 +85,21 @@ void OmniboxEverywhereFileSelector::OpenFileUploadDialog(
     opened_callback_.Run();
   }
 
-#if BUILDFLAG(IS_MAC)
-  // On macOS, `SelectFileDialog` attaches `NSOpenPanel` as a window-modal sheet
-  // directly to the Loomnibox `NSWindow`. Defer presenting the sheet until
-  // `OnWidgetBoundsChanged()` observes the post-collapse height (or
-  // `kWidgetResizeTimeout` expires if the widget was already collapsed) so the
-  // sheet does not jump mid-animation.
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
   pending_show_callback_ = base::BindOnce(
       &OmniboxEverywhereFileSelector::ShowFileUploadDialog,
       weak_ptr_factory_.GetWeakPtr(),
       web_contents ? web_contents->GetWeakPtr() : nullptr,
       web_contents != nullptr, is_image, std::move(image_encoding_options),
       was_ai_mode_open);
+#endif
 
+#if BUILDFLAG(IS_MAC)
+  // On macOS, `SelectFileDialog` attaches `NSOpenPanel` as a window-modal sheet
+  // directly to the Loomnibox `NSWindow`. Defer presenting the sheet until
+  // `OnWidgetBoundsChanged()` observes the post-collapse height (plus
+  // `GetPostResizeSettleDelay()` for unbounded menu dismissal) or
+  // `kWidgetResizeTimeout` expires.
   gfx::NativeWindow top_window =
       web_contents && web_contents->GetTopLevelNativeWindow()
           ? web_contents->GetTopLevelNativeWindow()
@@ -84,13 +108,17 @@ void OmniboxEverywhereFileSelector::OpenFileUploadDialog(
       top_window ? views::Widget::GetWidgetForNativeWindow(top_window)
                  : nullptr;
   if (!widget) {
-    RunPendingShowCallback();
+    show_timer_.Start(FROM_HERE, GetPostResizeSettleDelay(), this,
+                      &OmniboxEverywhereFileSelector::RunPendingShowCallback);
     return;
   }
 
   initial_widget_height_ = widget->GetWindowBoundsInScreen().height();
   widget_observation_.Observe(widget);
   show_timer_.Start(FROM_HERE, kWidgetResizeTimeout, this,
+                    &OmniboxEverywhereFileSelector::RunPendingShowCallback);
+#elif BUILDFLAG(IS_WIN)
+  show_timer_.Start(FROM_HERE, GetPostResizeSettleDelay(), this,
                     &OmniboxEverywhereFileSelector::RunPendingShowCallback);
 #else
   OmniboxPopupFileSelector::OpenFileUploadDialog(
@@ -107,7 +135,7 @@ void OmniboxEverywhereFileSelector::FileSelectionCanceled() {
 }
 
 void OmniboxEverywhereFileSelector::Cancel() {
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
   const bool had_pending_show = !pending_show_callback_.is_null();
   ResetPendingShow();
 #else
@@ -132,7 +160,7 @@ void OmniboxEverywhereFileSelector::OnFileSelectionOpened() {
 
 void OmniboxEverywhereFileSelector::NotifyFileSelectionClosed(
     bool /*file_selected*/) {
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
   ResetPendingShow();
 #endif
   if (closed_callback_) {
@@ -150,14 +178,18 @@ void OmniboxEverywhereFileSelector::OnWidgetBoundsChanged(
     views::Widget* widget,
     const gfx::Rect& new_bounds) {
   if (new_bounds.height() != initial_widget_height_) {
-    RunPendingShowCallback();
+    widget_observation_.Reset();
+    show_timer_.Start(FROM_HERE, GetPostResizeSettleDelay(), this,
+                      &OmniboxEverywhereFileSelector::RunPendingShowCallback);
   }
 }
 
 void OmniboxEverywhereFileSelector::OnWidgetDestroying(views::Widget* widget) {
   ResetPendingShow();
 }
+#endif  // BUILDFLAG(IS_MAC)
 
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 void OmniboxEverywhereFileSelector::ShowFileUploadDialog(
     base::WeakPtr<content::WebContents> weak_web_contents,
     bool has_web_contents,
@@ -182,7 +214,9 @@ void OmniboxEverywhereFileSelector::RunPendingShowCallback() {
 
 void OmniboxEverywhereFileSelector::ResetPendingShow() {
   show_timer_.Stop();
+#if BUILDFLAG(IS_MAC)
   widget_observation_.Reset();
+#endif
   pending_show_callback_.Reset();
 }
-#endif  // BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
