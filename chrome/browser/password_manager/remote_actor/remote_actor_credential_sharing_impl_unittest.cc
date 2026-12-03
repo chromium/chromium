@@ -590,6 +590,33 @@ TEST_F(RemoteActorCredentialSharingImplTest,
                   "RemoteActorCredentialSharing: Request from subframe"));
 }
 
+// Verify that calling `RequestAgentAuthentication()` on a top-level main frame
+// that has entered pending deletion resolves with false without killing the
+// renderer.
+TEST_F(
+    RemoteActorCredentialSharingImplTest,
+    RequestAgentAuthentication_PendingDeletionMainFrame_ReturnsFalseWithoutBadMessage) {
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow(GURL(kGeminiOrigin), /*sign_in=*/false);
+  content::RenderFrameHost* old_rfh = main_rfh();
+  content::LeaveInPendingDeletionState(old_rfh);
+  NavigateAndCommit(GURL("https://example.com"));
+  ASSERT_FALSE(old_rfh->IsInPrimaryMainFrame());
+  ASSERT_EQ(old_rfh->GetParentOrOuterDocument(), nullptr);
+
+  MockBadMessageHelper bad_message_helper;
+  EXPECT_CALL(bad_message_helper, OnBadMessage).Times(0);
+
+  base::test::TestFuture<bool> result;
+  remote->RequestAgentAuthentication(
+      /*gaia_id=*/"123456789",
+      /*domain=*/"example.com",
+      /*task_id=*/"actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      result.GetCallback());
+  EXPECT_FALSE(result.Get());
+}
+
 // Verify that calling `RequestAgentAuthentication()` without user activation
 // fails precondition validation and returns false.
 TEST_F(RemoteActorCredentialSharingImplTest,

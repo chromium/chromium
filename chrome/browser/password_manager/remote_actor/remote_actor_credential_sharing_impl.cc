@@ -430,8 +430,13 @@ bool RemoteActorCredentialSharingImpl::ValidateRequestPreconditions(
   content::RenderFrameHost& target_frame = render_frame_host();
 
   if (!target_frame.IsInPrimaryMainFrame()) {
-    receiver_.ReportBadMessage(
-        "RemoteActorCredentialSharing: Request from subframe");
+    // Only kill the renderer if the caller is genuinely a subframe or nested
+    // frame; a top-level main frame can race into BFCache or pending deletion
+    // while a legitimate Mojo call is in flight.
+    if (target_frame.GetParentOrOuterDocument()) {
+      receiver_.ReportBadMessage(
+          "RemoteActorCredentialSharing: Request from subframe");
+    }
     return false;
   }
 
