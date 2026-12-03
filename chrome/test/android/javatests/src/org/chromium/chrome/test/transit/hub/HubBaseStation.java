@@ -153,7 +153,7 @@ public abstract class HubBaseStation
             SoftKeyboardFacility keyboard = new SoftKeyboardFacility();
             HistoryPaneStation station =
                     clickPaneButtonTo(PaneId.HISTORY).reach(historyPane.and(keyboard));
-            keyboard.close();
+            keyboard.close(station.paneHostElement);
             return station;
         }
         return clickPaneButtonTo(PaneId.HISTORY).reach(historyPane);
