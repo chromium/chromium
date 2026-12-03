@@ -195,12 +195,18 @@ void ContentIndexProviderImpl::DidGetEntryToOpen(
   if (!entry)
     return;
 
+  // Attribute the navigation to the entry's origin so the request and any
+  // redirects evaluate SameSite cookies and Fetch Metadata against that origin
+  // instead of treating it as browser-UI-initiated.
+  const url::Origin initiator_origin = url::Origin::Create(entry->launch_url);
+
 #if BUILDFLAG(IS_ANDROID)
   content::OpenURLParams params =
       content::OpenURLParams::CreateBrowserInitiated(
           entry->launch_url,
           ui::mojom::WindowOpenDisposition::kNewForegroundTab,
           ui::PAGE_TRANSITION_LINK);
+  params.initiator_origin = initiator_origin;
   ServiceTabLauncher::GetInstance()->LaunchTab(
       profile_, params,
       base::BindOnce(&ContentIndexProviderImpl::DidOpenTab,
@@ -208,6 +214,7 @@ void ContentIndexProviderImpl::DidGetEntryToOpen(
 #else
   NavigateParams nav_params(profile_, entry->launch_url,
                             ui::PAGE_TRANSITION_LINK);
+  nav_params.initiator_origin = initiator_origin;
   Navigate(&nav_params);
   DidOpenTab(std::move(*entry), nav_params.navigated_or_inserted_contents);
 #endif
