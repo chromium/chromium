@@ -13869,6 +13869,10 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_VALUE_TYPE(autofill::features::kAutofillPdf)},
 #endif  // BUILDFLAG(ENABLE_PDF)
 
+    {"agents", flag_descriptions::kAgentsName,
+     flag_descriptions::kAgentsDescription, kOsDesktop | kOsAndroid,
+     FEATURE_VALUE_TYPE(features::kAgents)},
+
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum
     // "LoginCustomFlags" in tools/metrics/histograms/enums.xml. See "Flag

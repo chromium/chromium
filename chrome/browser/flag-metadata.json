@@ -155,6 +155,14 @@
     "expiry_milestone": 160
   },
   {
+    "name": "agents",
+    "owners": [
+      "erikchen@chromium.org",
+      "estalin@chromium.org"
+    ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "ai-hub-new-badge",
     "owners": [
       "yasamans@google.com",

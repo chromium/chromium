@@ -123,6 +123,9 @@ bool IsUseUnifiedLockedStateControllerEnabled() {
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
+// Enables agents in Chrome.
+BASE_FEATURE(kAgents, base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Enables stricter cryptography settings for CNSA2 compliance. This is not
 // needed for security, but may be required by some organizations.
 BASE_FEATURE(kCryptographyComplianceCnsa, base::FEATURE_DISABLED_BY_DEFAULT);
