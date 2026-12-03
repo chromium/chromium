@@ -14,12 +14,16 @@
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
+#include "net/base/features.h"
 #include "net/base/io_buffer.h"
 #include "net/base/net_errors.h"
 #include "net/base/test_completion_callback.h"
 #include "net/quic/quic_chromium_client_session.h"
 #include "net/quic/quic_context.h"
+#include "net/quic/quic_http_utils.h"
 #include "net/test/gtest_util.h"
 #include "net/test/test_with_task_environment.h"
 #include "net/third_party/quiche/src/quiche/common/http/http_header_block.h"
@@ -165,12 +169,34 @@ MockQuicClientSessionBase::MockQuicClientSessionBase(
 
 MockQuicClientSessionBase::~MockQuicClientSessionBase() = default;
 
+struct TestParams {
+  quic::ParsedQuicVersion version;
+  bool net_task_scheduler_quic_enabled = false;
+};
+
+std::string PrintToString(const TestParams& p) {
+  return base::StrCat(
+      {ParsedQuicVersionToString(p.version),
+       p.net_task_scheduler_quic_enabled ? "_SchedulerQuic" : "_Default"});
+}
+
+std::vector<TestParams> GetTestParams() {
+  std::vector<TestParams> params;
+  quic::ParsedQuicVersionVector all_supported_versions =
+      AllSupportedQuicVersions();
+  for (const auto& version : all_supported_versions) {
+    params.push_back(TestParams{version, false});
+    params.push_back(TestParams{version, true});
+  }
+  return params;
+}
+
 class QuicChromiumClientStreamTest
-    : public ::testing::TestWithParam<quic::ParsedQuicVersion>,
+    : public ::testing::TestWithParam<TestParams>,
       public WithTaskEnvironment {
  public:
   QuicChromiumClientStreamTest()
-      : version_(GetParam()),
+      : version_(GetParam().version),
         crypto_config_(
             quic::test::crypto_test_utils::ProofVerifierForTesting()),
         session_(new quic::test::MockQuicConnection(
@@ -178,6 +204,9 @@ class QuicChromiumClientStreamTest
             &alarm_factory_,
             quic::Perspective::IS_CLIENT,
             quic::test::SupportedVersions(version_))) {
+    AddScopedFeatureList().InitWithFeatureState(
+        features::kNetTaskSchedulerQuic,
+        GetParam().net_task_scheduler_quic_enabled);
     quic::test::QuicConfigPeer::SetReceivedInitialSessionFlowControlWindow(
         session_.config(), quic::kMinimumFlowControlSendWindow);
     quic::test::QuicConfigPeer::
@@ -307,8 +336,55 @@ class QuicChromiumClientStreamTest
 
 INSTANTIATE_TEST_SUITE_P(Version,
                          QuicChromiumClientStreamTest,
-                         ::testing::ValuesIn(AllSupportedQuicVersions()),
+                         ::testing::ValuesIn(GetTestParams()),
                          ::testing::PrintToStringParamName());
+
+TEST_P(QuicChromiumClientStreamTest, CallbacksRespectStreamPriority) {
+  QuicChromiumClientStream* stream2 = new QuicChromiumClientStream(
+      GetNthClientInitiatedBidirectionalStreamId(1), &session_,
+      quic::QuicServerId(), quic::BIDIRECTIONAL, NetLogWithSource(),
+      TRAFFIC_ANNOTATION_FOR_TESTS,
+      /*max_stream_limit_pending_delay=*/base::TimeDelta());
+  session_.ActivateStream(base::WrapUnique(stream2));
+  handle2_ = stream2->CreateHandle();
+
+  handle_->SetPriority(quic::QuicStreamPriority(quic::HttpStreamPriority{
+      ConvertRequestPriorityToQuicPriority(DEFAULT_PRIORITY),
+      kDefaultPriorityIncremental}));
+  handle2_->SetPriority(quic::QuicStreamPriority(
+      quic::HttpStreamPriority{ConvertRequestPriorityToQuicPriority(HIGHEST),
+                               kDefaultPriorityIncremental}));
+
+  InitializeHeaders();
+  quiche::HttpHeaderBlock out_headers1;
+  quiche::HttpHeaderBlock out_headers2;
+  std::vector<int> order;
+  base::RunLoop headers_loop;
+  auto record = [&](int id) {
+    return base::BindLambdaForTesting([&, id](int rv) {
+      EXPECT_GT(rv, 0);
+      order.push_back(id);
+      if (order.size() == 2u) {
+        headers_loop.Quit();
+      }
+    });
+  };
+
+  ASSERT_THAT(handle_->ReadInitialHeaders(&out_headers1, record(1)),
+              test::IsError(ERR_IO_PENDING));
+  ASSERT_THAT(handle2_->ReadInitialHeaders(&out_headers2, record(2)),
+              test::IsError(ERR_IO_PENDING));
+
+  quic::QuicHeaderList h = quic::test::AsHeaderList(headers_);
+  stream_->OnStreamHeaderList(false, h.uncompressed_header_bytes(), h);
+  stream2->OnStreamHeaderList(false, h.uncompressed_header_bytes(), h);
+  headers_loop.Run();
+
+  const std::vector<int> expected_order =
+      GetParam().net_task_scheduler_quic_enabled ? std::vector<int>{2, 1}
+                                                 : std::vector<int>{1, 2};
+  EXPECT_EQ(order, expected_order);
+}
 
 TEST_P(QuicChromiumClientStreamTest, Handle) {
   testing::InSequence seq;

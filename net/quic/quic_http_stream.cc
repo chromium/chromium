@@ -25,6 +25,7 @@
 #include "net/log/net_log_event_type.h"
 #include "net/log/net_log_source.h"
 #include "net/quic/quic_http_utils.h"
+#include "net/quic/quic_task_runner.h"
 #include "net/spdy/multiplexed_session_creation_initiator.h"
 #include "net/spdy/spdy_http_utils.h"
 #include "net/ssl/ssl_info.h"
@@ -723,7 +724,7 @@ int QuicHttpStream::ProcessResponseHeaders(
   // take care of 0-RTT where request is sent before handshake is confirmed.
   connect_timing_ = quic_session()->GetConnectTiming();
 
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+  GetQuicTaskRunner(priority_)->PostTask(
       FROM_HERE, base::BindOnce(&QuicHttpStream::ReadTrailingHeaders,
                                 weak_factory_.GetWeakPtr()));
 

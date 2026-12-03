@@ -124,14 +124,17 @@ const uint16_t kDefaultServerPort = 443;
 struct TestParams {
   quic::ParsedQuicVersion version;
   bool set_priority_to_internal_stream_enabled = false;
+  bool net_task_scheduler_quic_enabled = false;
 };
 
 // Used by ::testing::PrintToStringParamName().
 std::string PrintToString(const TestParams& p) {
-  return base::StrCat({ParsedQuicVersionToString(p.version),
-                       p.set_priority_to_internal_stream_enabled
-                           ? "_SetPriorityToInternalStream"
-                           : "_NoSetPriorityToInternalStream"});
+  return base::StrCat(
+      {ParsedQuicVersionToString(p.version),
+       p.set_priority_to_internal_stream_enabled
+           ? "_SetPriorityToInternalStream"
+           : "_NoSetPriorityToInternalStream",
+       p.net_task_scheduler_quic_enabled ? "_SchedulerQuic" : "_Default"});
 }
 
 std::vector<TestParams> GetTestParams() {
@@ -139,8 +142,11 @@ std::vector<TestParams> GetTestParams() {
   quic::ParsedQuicVersionVector all_supported_versions =
       AllSupportedQuicVersions();
   for (const auto& version : all_supported_versions) {
-    params.push_back(TestParams{version, false});
-    params.push_back(TestParams{version, true});
+    for (bool set_priority : {false, true}) {
+      for (bool scheduler_quic : {false, true}) {
+        params.push_back(TestParams{version, set_priority, scheduler_quic});
+      }
+    }
   }
   return params;
 }
@@ -313,9 +319,12 @@ class QuicHttpStreamTest : public ::testing::TestWithParam<TestParams>,
                       /*client_priority_uses_incremental=*/false,
                       /*use_priority_header=*/false),
         printer_(version_) {
-    AddScopedFeatureList().InitWithFeatureState(
-        features::kQuicSetPriorityToInternalStream,
-        GetParam().set_priority_to_internal_stream_enabled);
+    AddScopedFeatureList().InitWithFeatureStates({
+        {features::kQuicSetPriorityToInternalStream,
+         GetParam().set_priority_to_internal_stream_enabled},
+        {features::kNetTaskSchedulerQuic,
+         GetParam().net_task_scheduler_quic_enabled},
+    });
     FLAGS_quic_enable_http3_grease_randomness = false;
     quic::QuicEnableVersion(version_);
     IPAddress ip(192, 0, 2, 33);

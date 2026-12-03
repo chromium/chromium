@@ -888,6 +888,9 @@ NET_EXPORT BASE_DECLARE_FEATURE(kNetTaskSchedulerHostResolver);
 // When enabled, Simple Disk Cache uses the Net Task Scheduler.
 NET_EXPORT BASE_DECLARE_FEATURE(kNetTaskSchedulerSimpleDiskCache);
 
+// When enabled, QUIC stream callbacks use the Net Task Scheduler.
+NET_EXPORT BASE_DECLARE_FEATURE(kNetTaskSchedulerQuic);
+
 // When enabled, Net Task Scheduler supports per-net::RequestPriority task
 // queues for each RequestPriority variant.
 //

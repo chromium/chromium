@@ -266,6 +266,8 @@ class NET_EXPORT_PRIVATE QuicChromiumClientStream
 
     base::TimeDelta max_stream_limit_pending_delay_;
 
+    quic::QuicStreamPriority priority_;
+
     base::WeakPtrFactory<Handle> weak_factory_{this};
   };
 

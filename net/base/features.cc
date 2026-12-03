@@ -869,6 +869,7 @@ BASE_FEATURE(kNetTaskScheduler, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kNetTaskSchedulerHostResolver, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kNetTaskSchedulerSimpleDiskCache,
              base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kNetTaskSchedulerQuic, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE_PARAM(bool,
                    kNetTaskSchedulerHttpProxyConnectJob,

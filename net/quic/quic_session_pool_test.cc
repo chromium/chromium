@@ -164,11 +164,14 @@ using ::testing::ElementsAre;
 // Run QuicSessionPoolTest instances with all values of version.
 struct TestParams {
   quic::ParsedQuicVersion version;
+  bool net_task_scheduler_quic_enabled = false;
 };
 
 // Used by ::testing::PrintToStringParamName().
 std::string PrintToString(const TestParams& p) {
-  return ParsedQuicVersionToString(p.version);
+  return base::StrCat(
+      {ParsedQuicVersionToString(p.version),
+       p.net_task_scheduler_quic_enabled ? "_SchedulerQuic" : "_Default"});
 }
 
 QuicSessionPool::QuicCryptoClientConfigKey CreateTestQuicCryptoClientConfigKey(
@@ -191,7 +194,8 @@ std::vector<TestParams> GetTestParams() {
   quic::ParsedQuicVersionVector all_supported_versions =
       AllSupportedQuicVersions();
   for (const auto& version : all_supported_versions) {
-    params.push_back(TestParams{version});
+    params.push_back(TestParams{version, false});
+    params.push_back(TestParams{version, true});
   }
   return params;
 }
@@ -386,7 +390,16 @@ class QuicSessionPoolTest : public QuicSessionPoolTestBase,
       "Net.QuicSession.StartupLocalAddressCheck";
 
   QuicSessionPoolTest()
-      : QuicSessionPoolTestBase(GetParam().version),
+      : QuicSessionPoolTestBase(
+            GetParam().version,
+            GetParam().net_task_scheduler_quic_enabled
+                ? std::vector<
+                      base::test::FeatureRef>{features::kNetTaskSchedulerQuic}
+                : std::vector<base::test::FeatureRef>{},
+            GetParam().net_task_scheduler_quic_enabled
+                ? std::vector<base::test::FeatureRef>{}
+                : std::vector<
+                      base::test::FeatureRef>{features::kNetTaskSchedulerQuic}),
         runner_(base::MakeRefCounted<TestTaskRunner>(context_.mock_clock())) {}
 
   void RunTestLoopUntilIdle();
@@ -4721,6 +4734,7 @@ void QuicSessionPoolTest::TestMigrationOnNetworkMadeDefault(IoMode write_mode) {
   // Using a testing task runner so that we can control time.
   auto task_runner = base::MakeRefCounted<base::TestMockTimeTaskRunner>();
   QuicSessionPoolPeer::SetTaskRunner(pool_.get(), task_runner.get());
+  ScopedMockTaskRunnerForTesting scoped_mock_task_runner(task_runner);
 
   scoped_mock_network_change_notifier_->mock_network_change_notifier()
       ->QueueNetworkMadeDefault(kDefaultNetworkForTests);

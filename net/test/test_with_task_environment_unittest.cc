@@ -7,6 +7,7 @@
 #include "base/feature_list.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_simple_task_runner.h"
 #include "net/base/features.h"
 #include "net/base/scheduler/task_runner.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -80,6 +81,18 @@ class WithTaskEnvironmentFeatureListTest : public TestWithTaskEnvironment {
 TEST_F(WithTaskEnvironmentFeatureListTest, FeatureRemainsDisabled) {
   EXPECT_FALSE(base::FeatureList::IsEnabled(features::kNetTaskScheduler));
   EXPECT_TRUE(base::FeatureList::IsEnabled(features::kAsyncDns));
+}
+
+TEST_F(TestWithTaskEnvironment, ScopedMockTaskRunnerForTesting) {
+  auto mock_runner = base::MakeRefCounted<base::TestSimpleTaskRunner>();
+  auto original_runner = GetTaskRunner(RequestPriority::HIGHEST);
+  {
+    ScopedMockTaskRunnerForTesting scoped_mock(mock_runner);
+    for (int i = 0; i < NUM_PRIORITIES; ++i) {
+      EXPECT_EQ(GetTaskRunner(static_cast<RequestPriority>(i)), mock_runner);
+    }
+  }
+  EXPECT_EQ(GetTaskRunner(RequestPriority::HIGHEST), original_runner);
 }
 
 }  // namespace

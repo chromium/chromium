@@ -5,23 +5,45 @@
 #ifndef NET_TEST_TEST_WITH_TASK_ENVIRONMENT_H_
 #define NET_TEST_TEST_WITH_TASK_ENVIRONMENT_H_
 
+#include <array>
 #include <list>
 #include <memory>
 #include <vector>
 
+#include "base/memory/scoped_refptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "net/base/request_priority.h"
 #include "net/test/test_net_log_manager.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace base {
+class SingleThreadTaskRunner;
 class TickClock;
 }  // namespace base
 
 namespace net {
 
 class NetTaskScheduler;
+
+// A scoped helper for testing that overrides all priority task runners in
+// `internal::TaskRunnerGlobals` with the provided mock task runner.
+// Restores the previous task runners upon destruction.
+class ScopedMockTaskRunnerForTesting {
+ public:
+  explicit ScopedMockTaskRunnerForTesting(
+      scoped_refptr<base::SingleThreadTaskRunner> task_runner);
+  ScopedMockTaskRunnerForTesting(const ScopedMockTaskRunnerForTesting&) =
+      delete;
+  ScopedMockTaskRunnerForTesting& operator=(
+      const ScopedMockTaskRunnerForTesting&) = delete;
+  ~ScopedMockTaskRunnerForTesting();
+
+ private:
+  std::array<scoped_refptr<base::SingleThreadTaskRunner>, NUM_PRIORITIES>
+      original_task_runners_;
+};
 
 // A specialized TaskEnvironment for net/ tests that automatically configures
 // the NetTaskScheduler if the kNetTaskScheduler feature is enabled.

@@ -24,6 +24,7 @@
 #include "net/log/net_log_event_type.h"
 #include "net/quic/quic_chromium_client_session.h"
 #include "net/quic/quic_http_utils.h"
+#include "net/quic/quic_task_runner.h"
 #include "net/spdy/spdy_log_util.h"
 #include "net/third_party/quiche/src/quiche/quic/core/http/quic_spdy_session.h"
 #include "net/third_party/quiche/src/quiche/quic/core/http/spdy_utils.h"
@@ -46,6 +47,17 @@ class ScopedBoolSaver {
   raw_ptr<bool> var_;
   bool old_val_;
 };
+
+const scoped_refptr<base::SingleThreadTaskRunner>& GetStreamTaskRunner(
+    const quic::QuicStreamPriority& priority) {
+  const int urgency = priority.http().urgency;
+  const RequestPriority request_priority =
+      (urgency > HIGHEST || urgency < 0)
+          ? MINIMUM_PRIORITY
+          : static_cast<RequestPriority>(HIGHEST - urgency);
+  return GetQuicTaskRunner(request_priority);
+}
+
 }  // namespace
 
 QuicChromiumClientStream::Handle::Handle(
@@ -132,10 +144,11 @@ void QuicChromiumClientStream::Handle::SetStopSendingCallback(
     CompletionOnceCallback callback) {
   stop_sending_callback_ = std::move(callback);
   if (stop_sending_received_ || !stream_) {
-    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(&QuicChromiumClientStream::Handle::NotifyStopSending,
-                       weak_factory_.GetWeakPtr()));
+    GetStreamTaskRunner(stream_ ? stream_->priority() : priority_)
+        ->PostTask(
+            FROM_HERE,
+            base::BindOnce(&QuicChromiumClientStream::Handle::NotifyStopSending,
+                           weak_factory_.GetWeakPtr()));
   }
 }
 
@@ -145,10 +158,11 @@ void QuicChromiumClientStream::Handle::OnStopSending() {
     return;
   }
   write_callback_.Reset();
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(&QuicChromiumClientStream::Handle::NotifyStopSending,
-                     weak_factory_.GetWeakPtr()));
+  GetStreamTaskRunner(stream_ ? stream_->priority() : priority_)
+      ->PostTask(
+          FROM_HERE,
+          base::BindOnce(&QuicChromiumClientStream::Handle::NotifyStopSending,
+                         weak_factory_.GetWeakPtr()));
 }
 
 void QuicChromiumClientStream::Handle::NotifyStopSending() {
@@ -199,7 +213,7 @@ void QuicChromiumClientStream::Handle::OnError(int error) {
   // Post a task to invoke the callbacks to ensure that there is no reentrancy.
   // A ScopedPacketFlusher might cause an error which closes the stream under
   // the call stack of the owner of the handle.
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+  GetStreamTaskRunner(priority_)->PostTask(
       FROM_HERE,
       base::BindOnce(&QuicChromiumClientStream::Handle::InvokeCallbacksOnClose,
                      weak_factory_.GetWeakPtr(), error));
@@ -416,6 +430,7 @@ void QuicChromiumClientStream::Handle::
 
 void QuicChromiumClientStream::Handle::SetPriority(
     const quic::QuicStreamPriority& priority) {
+  priority_ = priority;
   if (stream_) {
     stream_->SetPriority(priority);
   }
@@ -539,6 +554,7 @@ const NetLogWithSource& QuicChromiumClientStream::Handle::net_log() const {
 
 void QuicChromiumClientStream::Handle::SaveState() {
   DCHECK(stream_);
+  priority_ = stream_->priority();
   fin_sent_ = stream_->fin_sent();
   fin_received_ = stream_->fin_received();
   num_bytes_consumed_ = stream_->sequencer()->NumBytesConsumed();
@@ -853,11 +869,12 @@ int QuicChromiumClientStream::Read(IOBuffer* buf, int buf_len) {
 
 void QuicChromiumClientStream::NotifyHandleOfInitialHeadersAvailableLater() {
   DCHECK(handle_);
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(
-          &QuicChromiumClientStream::NotifyHandleOfInitialHeadersAvailable,
-          weak_factory_.GetWeakPtr()));
+  GetStreamTaskRunner(priority())
+      ->PostTask(
+          FROM_HERE,
+          base::BindOnce(
+              &QuicChromiumClientStream::NotifyHandleOfInitialHeadersAvailable,
+              weak_factory_.GetWeakPtr()));
 }
 
 void QuicChromiumClientStream::NotifyHandleOfInitialHeadersAvailable() {
@@ -870,11 +887,12 @@ void QuicChromiumClientStream::NotifyHandleOfInitialHeadersAvailable() {
 
 void QuicChromiumClientStream::NotifyHandleOfTrailingHeadersAvailableLater() {
   DCHECK(handle_);
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(
-          &QuicChromiumClientStream::NotifyHandleOfTrailingHeadersAvailable,
-          weak_factory_.GetWeakPtr()));
+  GetStreamTaskRunner(priority())
+      ->PostTask(
+          FROM_HERE,
+          base::BindOnce(
+              &QuicChromiumClientStream::NotifyHandleOfTrailingHeadersAvailable,
+              weak_factory_.GetWeakPtr()));
 }
 
 void QuicChromiumClientStream::NotifyHandleOfTrailingHeadersAvailable() {
@@ -970,10 +988,11 @@ bool QuicChromiumClientStream::DeliverTrailingHeaders(
 
 void QuicChromiumClientStream::NotifyHandleOfDataAvailableLater() {
   DCHECK(handle_);
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(&QuicChromiumClientStream::NotifyHandleOfDataAvailable,
-                     weak_factory_.GetWeakPtr()));
+  GetStreamTaskRunner(priority())
+      ->PostTask(
+          FROM_HERE,
+          base::BindOnce(&QuicChromiumClientStream::NotifyHandleOfDataAvailable,
+                         weak_factory_.GetWeakPtr()));
 }
 
 void QuicChromiumClientStream::NotifyHandleOfDataAvailable() {

@@ -10,10 +10,12 @@
 #include "base/feature_list.h"
 #include "base/task/sequence_manager/sequence_manager.h"
 #include "base/task/sequence_manager/task_queue.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_feature_list.h"
 #include "net/base/features.h"
 #include "net/base/scheduler/net_task_priority.h"
 #include "net/base/scheduler/net_task_scheduler.h"
+#include "net/base/scheduler/task_runner.h"
 #include "net/log/net_log.h"
 #include "net/log/net_log_capture_mode.h"
 #include "net/test/test_net_log_manager.h"
@@ -84,6 +86,18 @@ WithTaskEnvironment::~WithTaskEnvironment() = default;
 
 base::test::ScopedFeatureList& WithTaskEnvironment::AddScopedFeatureList() {
   return scoped_feature_lists_.Emplace();
+}
+
+ScopedMockTaskRunnerForTesting::ScopedMockTaskRunnerForTesting(
+    scoped_refptr<base::SingleThreadTaskRunner> task_runner)
+    : original_task_runners_(internal::GetTaskRunnerGlobals().task_runners) {
+  for (auto& runner : internal::GetTaskRunnerGlobals().task_runners) {
+    runner = task_runner;
+  }
+}
+
+ScopedMockTaskRunnerForTesting::~ScopedMockTaskRunnerForTesting() {
+  internal::GetTaskRunnerGlobals().task_runners = original_task_runners_;
 }
 
 }  // namespace net
