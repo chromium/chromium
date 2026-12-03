@@ -53,8 +53,7 @@ class ImageReaderGLOwnerTest : public testing::Test {
 
     GpuDriverBugWorkarounds workarounds;
     auto context_state = base::MakeRefCounted<SharedContextState>(
-        share_group_, surface, context_,
-        false /* use_virtualized_gl_contexts */, base::DoNothing(),
+        context_, false /* use_virtualized_gl_contexts */, base::DoNothing(),
         GrContextType::kGL);
     context_state->InitializeSkia(GpuPreferences(), workarounds);
     context_state->InitializeGL(GpuPreferences(), workarounds,

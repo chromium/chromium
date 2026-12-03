@@ -188,7 +188,6 @@ class D3DImageBackingFactoryTest
   void SetUp() override {
     D3DImageBackingFactoryTestBase::SetUp();
     GpuDriverBugWorkarounds workarounds;
-    scoped_refptr<gl::GLShareGroup> share_group = new gl::GLShareGroup();
 
     auto [gr_context_type, skia_backend_type] = GetParam();
     if (gr_context_type == GrContextType::kGraphiteDawn) {
@@ -206,7 +205,7 @@ class D3DImageBackingFactoryTest
     }
 
     context_state_ = base::MakeRefCounted<SharedContextState>(
-        std::move(share_group), surface_, context_,
+        context_,
         /*use_virtualized_gl_contexts=*/false, base::DoNothing(),
         gr_context_type, /*vulkan_context_provider=*/nullptr,
         dawn_context_provider_.get());

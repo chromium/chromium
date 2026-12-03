@@ -538,7 +538,7 @@ class NdkVideoEncoderAcceleratorTest
     ASSERT_TRUE(gl_context_->MakeCurrent(gl_surface_.get()));
 
     context_state_ = base::MakeRefCounted<gpu::SharedContextState>(
-        base::MakeRefCounted<gl::GLShareGroup>(), gl_surface_, gl_context_,
+        gl_context_,
         /*use_virtualized_gl_contexts=*/false, base::DoNothing(),
         gpu::GrContextType::kGL);
     ASSERT_TRUE(context_state_->InitializeGL(gpu_preferences, gpu_workarounds,

@@ -262,8 +262,6 @@ void SharedContextState::compileError(const char* shader,
 }
 
 SharedContextState::SharedContextState(
-    scoped_refptr<gl::GLShareGroup> share_group,
-    scoped_refptr<gl::GLSurface> surface,
     scoped_refptr<gl::GLContext> context,
     bool use_virtualized_gl_contexts,
     ContextLostCallback context_lost_callback,
@@ -297,7 +295,6 @@ SharedContextState::SharedContextState(
       gr_context_options_provider_(gr_context_options_provider),
       created_on_compositor_gpu_thread_(created_on_compositor_gpu_thread),
       is_drdc_enabled_(direct_rendering_display_compositor_enabled),
-      share_group_(std::move(share_group)),
       context_(context),
       real_context_(std::move(context)),
       sk_surface_cache_(MaxNumSkSurface()) {
@@ -318,10 +315,7 @@ SharedContextState::SharedContextState(
   }
 
   if (context_) {
-    DCHECK(surface && context_->default_surface());
-    // |this| no longer stores the |surface| as that one must be stored by the
-    // context. Do a sanity check that it is true.
-    DCHECK(context_->default_surface() == surface);
+    DCHECK(context_->default_surface());
   }
 
   if (base::SingleThreadTaskRunner::HasCurrentDefault()) {
@@ -801,7 +795,7 @@ bool SharedContextState::InitializeGLWithFeatureInfo(
 
   if (use_virtualized_gl_contexts_) {
     auto virtual_context = base::MakeRefCounted<GLContextVirtual>(
-        share_group_.get(), real_context_.get(),
+        real_context_->share_group(), real_context_.get(),
         weak_ptr_factory_.GetWeakPtr());
     if (!virtual_context->Initialize(surface(), gl::GLContextAttribs())) {
       LOG(ERROR) << "SharedContextState::InitializeGL failure Initialize "
@@ -1295,6 +1289,10 @@ void SharedContextState::UseShaderCache(
   if (gr_shader_cache_) {
     cache_use.emplace(gr_shader_cache_, client_id);
   }
+}
+
+gl::GLShareGroup* SharedContextState::share_group() const {
+  return context_ ? context_->share_group() : nullptr;
 }
 
 gl::GLSurface* SharedContextState::surface() const {

@@ -297,7 +297,7 @@ class ServiceTransferCacheContextTest : public testing::Test {
 
     GpuDriverBugWorkarounds workarounds;
     context_state_ = base::MakeRefCounted<SharedContextState>(
-        std::move(share_group_a), surface_a_, context_a_,
+        context_a_,
         /*use_virtualized_gl_contexts=*/false, base::DoNothing(),
         GrContextType::kGL);
     ASSERT_TRUE(context_state_->InitializeSkia(GpuPreferences(), workarounds));

@@ -39,7 +39,7 @@ class SharedImageFactoryTest : public testing::Test {
     ASSERT_TRUE(result);
 
     context_state_ = base::MakeRefCounted<SharedContextState>(
-        base::MakeRefCounted<gl::GLShareGroup>(), surface_, context_,
+        context_,
         /*use_virtualized_gl_contexts=*/false, base::DoNothing(),
         GrContextType::kGL);
 

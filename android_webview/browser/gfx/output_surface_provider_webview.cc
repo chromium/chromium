@@ -96,11 +96,6 @@ scoped_refptr<gpu::SharedContextState> CreateSharedContextStateHelper(
           ->gpu_feature_info()
           .enabled_gpu_driver_bug_workarounds);
 
-  // The SharedContextState expect to receive a GLSurface that was used to
-  // create the GLContext. In case of Vulkan, a GLContext is passed, but
-  // |gl_surface| is a AWGLSurface, which wraps the real GLSurface that was
-  // used to create a context.
-  scoped_refptr<gl::GLSurface> gl_surface_for_scs;
   bool context_made_current = true;
   if (!enable_vulkan ||
       !base::FeatureList::IsEnabled(::features::kSkipDisabledGLContextOnDrDC)) {
@@ -108,7 +103,6 @@ scoped_refptr<gpu::SharedContextState> CreateSharedContextStateHelper(
     // GLNonOwnedContext instead of crashing.
     if (enable_vulkan && real_context.second) {
       gl_context = std::move(real_context.second);
-      gl_surface_for_scs = std::move(real_context.first);
     } else {
       auto share_group = base::MakeRefCounted<gl::GLShareGroup>();
       gl::GLContextAttribs attribs;
@@ -132,20 +126,18 @@ scoped_refptr<gpu::SharedContextState> CreateSharedContextStateHelper(
           gl::init::CreateGLContext(share_group.get(), gl_surface, attribs);
       if (gl_context) {
         context_made_current = gl_context->MakeCurrent(gl_surface);
-        gl_surface_for_scs = gl_surface;
       } else {
         context_made_current = false;
       }
     }
   }
 
-  auto* share_group = gl_context ? gl_context->share_group() : nullptr;
   // Context loss is checked and handled on RenderThread in
   // HardwareRenderer::CrashOnContextLoss(), so no immediate OnContextLost
   // callback handler is required here.
   auto shared_context_state = base::MakeRefCounted<gpu::SharedContextState>(
-      share_group, std::move(gl_surface_for_scs), std::move(gl_context),
-      /*use_virtualized_gl_contexts=*/false, base::DoNothing(),
+      std::move(gl_context), /*use_virtualized_gl_contexts=*/false,
+      base::DoNothing(),
       GpuServiceWebView::GetInstance()->gpu_preferences().gr_context_type,
       vulkan_context_provider, /*dawn_context_provider=*/nullptr,
       /*peak_memory_monitor=*/nullptr,

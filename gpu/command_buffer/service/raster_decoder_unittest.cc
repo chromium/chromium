@@ -230,9 +230,8 @@ class RasterDecoderOOPTest : public testing::Test, public DecoderClient {
         kGpuFeatureStatusEnabled;
 
     context_state_ = base::MakeRefCounted<SharedContextState>(
-        std::move(share_group), std::move(surface), std::move(context),
-        false /* use_virtualized_gl_contexts */, base::DoNothing(),
-        GpuPreferences().gr_context_type);
+        std::move(context), false /* use_virtualized_gl_contexts */,
+        base::DoNothing(), GpuPreferences().gr_context_type);
     context_state_->InitializeSkia(GpuPreferences(), workarounds);
     context_state_->InitializeGL(GpuPreferences(), workarounds,
                                  gpu_feature_info_);
@@ -1310,7 +1309,7 @@ TEST_F(RasterDecoderOOPTest, MakeCurrentAndDestroyWithGrContextTypeNone) {
   ASSERT_TRUE(context->MakeCurrent(surface.get()));
 
   auto none_context_state = base::MakeRefCounted<SharedContextState>(
-      std::move(share_group), std::move(surface), std::move(context),
+      std::move(context),
       /*use_virtualized_gl_contexts=*/false, base::DoNothing(),
       GrContextType::kNone);
   ASSERT_TRUE(
@@ -1506,7 +1505,7 @@ class RasterDecoderGaneshGLReadbackTest : public testing::Test,
     GpuFeatureInfo gpu_feature_info;
 
     context_state_ = base::MakeRefCounted<SharedContextState>(
-        share_group_, surface_, context_,
+        context_,
         /*use_virtualized_gl_contexts=*/false, base::DoNothing(),
         GrContextType::kGL);
     ASSERT_TRUE(context_state_->InitializeGL(gpu_preferences, workarounds,

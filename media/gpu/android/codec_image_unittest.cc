@@ -341,7 +341,7 @@ TEST_F(CodecImageTest, RenderAfterUnusedDoesntCrash) {
 TEST_F(CodecImageTest, ProduceVideoReturnsNull) {
   auto image = NewImage(kTextureOwner);
   auto context_state = base::MakeRefCounted<gpu::SharedContextState>(
-      share_group_, context_->default_surface(), context_,
+      context_,
       /*use_virtualized_gl_contexts=*/false, base::DoNothing(),
       gpu::GrContextType::kGL);
 

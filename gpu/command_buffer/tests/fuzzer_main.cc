@@ -386,7 +386,6 @@ class CommandBufferSetup {
     }
     shared_context->MakeCurrentDefault();
     context_state_ = base::MakeRefCounted<SharedContextState>(
-        share_group_, shared_context->default_surface(),
         std::move(shared_context),
         config_.workarounds.use_virtualized_gl_contexts, base::DoNothing(),
         gpu_preferences_.gr_context_type);

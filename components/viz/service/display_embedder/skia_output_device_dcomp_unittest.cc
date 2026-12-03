@@ -101,8 +101,6 @@ class SkiaOutputDeviceDCompTest : public testing::Test {
     auto context = base::MakeRefCounted<gl::GLContextStub>();
     context->Initialize(surface.get(), gl::GLContextAttribs());
     context_state_ = base::MakeRefCounted<gpu::SharedContextState>(
-        /*share_group=*/nullptr,
-        surface,
         context,
         /*use_virtualized_gl_contexts=*/false,
         /*context_lost_callback=*/base::DoNothing(),

@@ -528,7 +528,7 @@ class CompoundImageBackingCopyToGpuMemoryBufferTest
     auto context = base::MakeRefCounted<gl::GLContextStub>(share_group.get());
     CHECK(context->Initialize(surface.get(), {}));
     auto context_state = base::MakeRefCounted<SharedContextState>(
-        std::move(share_group), std::move(surface), std::move(context),
+        std::move(context),
         /*use_virtualized_gl_contexts=*/false, base::DoNothing(),
         gr_context_type);
     context_state->MarkContextLost();

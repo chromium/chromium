@@ -211,7 +211,7 @@ void SharedImageTestBase::InitializeContext(GrContextType context_type) {
   ASSERT_TRUE(make_current_result);
 
   context_state_ = base::MakeRefCounted<SharedContextState>(
-      base::MakeRefCounted<gl::GLShareGroup>(), gl_surface_, gl_context_,
+      gl_context_,
       /*use_virtualized_gl_contexts=*/false, base::DoNothing(), context_type
 #if BUILDFLAG(ENABLE_VULKAN)
       ,

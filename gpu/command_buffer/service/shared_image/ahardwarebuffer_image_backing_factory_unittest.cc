@@ -491,7 +491,7 @@ TEST_P(AHardwareBufferImageBackingFactoryTest,
 #endif
 
         auto context_state2 = base::MakeRefCounted<SharedContextState>(
-            base::MakeRefCounted<gl::GLShareGroup>(), surface2, context2,
+            context2,
             /*use_virtualized_gl_contexts=*/false, base::DoNothing(),
             GrContextType(), vulkan_context_provider, dawn_context_provider2);
         ASSERT_TRUE(context_state2->InitializeGL(

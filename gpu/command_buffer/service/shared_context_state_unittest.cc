@@ -103,8 +103,7 @@ TEST_F(SharedContextStateTest, InitFailsIfLostContext) {
         .WillOnce(Return(GL_GUILTY_CONTEXT_RESET));
 
     auto shared_context_state = base::MakeRefCounted<SharedContextState>(
-        new gl::GLShareGroup(), surface, context,
-        false /* use_virtualized_gl_contexts */, base::DoNothing(),
+        context, false /* use_virtualized_gl_contexts */, base::DoNothing(),
         GrContextType::kGL);
 
     bool result =
@@ -139,8 +138,7 @@ TEST_F(SharedContextStateTest, GLOptionsProviderSetsCustomOptions) {
     GpuDriverBugWorkarounds workarounds;
 
     auto shared_context_state = base::MakeRefCounted<SharedContextState>(
-        share_group.get(), surface, context,
-        false /* use_virtualized_gl_contexts */, base::DoNothing(),
+        context, false /* use_virtualized_gl_contexts */, base::DoNothing(),
         GrContextType::kGL);
     StrictMock<MockGrContextOptionsProvider> provider;
     shared_context_state->gr_context_options_provider_ = &provider;
@@ -183,8 +181,7 @@ TEST_F(SharedContextStateTest, VulkanOptionsProviderSetsCustomOptions) {
     GpuDriverBugWorkarounds workarounds;
 
     auto shared_context_state = base::MakeRefCounted<SharedContextState>(
-        share_group.get(), surface, context,
-        false /* use_virtualized_gl_contexts */, base::DoNothing(),
+        context, false /* use_virtualized_gl_contexts */, base::DoNothing(),
         GrContextType::kVulkan);
     StrictMock<MockGrContextOptionsProvider> provider;
     shared_context_state->gr_context_options_provider_ = &provider;
@@ -216,8 +213,7 @@ TEST_F(SharedContextStateTest, ThreadLocalStorageBasics) {
     context->Initialize(surface.get(), {});
 
     auto shared_context_state = base::MakeRefCounted<SharedContextState>(
-        share_group.get(), surface, context,
-        false /* use_virtualized_gl_contexts */, base::DoNothing(),
+        context, false /* use_virtualized_gl_contexts */, base::DoNothing(),
         GrContextType::kNone);
 
     EXPECT_TRUE(shared_context_state->MakeCurrent(surface.get()));

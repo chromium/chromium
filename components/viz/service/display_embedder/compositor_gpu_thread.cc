@@ -182,14 +182,13 @@ CompositorGpuThread::GetSharedContextState() {
       gpu_preferences.gr_context_type == gpu::GrContextType::kGL ||
       !base::FeatureList::IsEnabled(features::kSkipDisabledGLContextOnDrDC);
 
-  scoped_refptr<gl::GLShareGroup> share_group;
-  scoped_refptr<gl::GLSurface> surface;
   scoped_refptr<gl::GLContext> context;
   if (init_gl) {
     // Create a new share group. Note that this share group is different from
     // the share group which gpu main thread uses.
-    share_group = base::MakeRefCounted<gl::GLShareGroup>();
-    surface = gl::init::CreateOffscreenGLSurface(display_, gfx::Size());
+    auto share_group = base::MakeRefCounted<gl::GLShareGroup>();
+    scoped_refptr<gl::GLSurface> surface =
+        gl::init::CreateOffscreenGLSurface(display_, gfx::Size());
 
     const bool use_passthrough_decoder =
         gpu_preferences.use_passthrough_cmd_decoder;
@@ -229,7 +228,7 @@ CompositorGpuThread::GetSharedContextState() {
 
   // Create a SharedContextState.
   auto shared_context_state = base::MakeRefCounted<gpu::SharedContextState>(
-      std::move(share_group), std::move(surface), std::move(context),
+      std::move(context),
       /*use_virtualized_gl_contexts=*/false,
       gpu_channel_manager_->GetContextLostCallback(),
       gpu_preferences.gr_context_type,

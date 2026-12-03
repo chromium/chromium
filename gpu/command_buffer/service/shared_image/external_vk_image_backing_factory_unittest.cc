@@ -892,7 +892,7 @@ class ExternalVkImageBackingFactoryAngleVulkanTest
     ASSERT_TRUE(gl_context_->MakeCurrent(gl_surface_.get()));
 
     context_state_ = base::MakeRefCounted<SharedContextState>(
-        base::MakeRefCounted<gl::GLShareGroup>(), gl_surface_, gl_context_,
+        gl_context_,
         /*use_virtualized_gl_contexts=*/false, base::DoNothing(), context_type,
         vulkan_context_provider_.get());
     ASSERT_TRUE(context_state_->InitializeGL(gpu_preferences_, gpu_workarounds_,

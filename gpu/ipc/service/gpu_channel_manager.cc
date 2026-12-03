@@ -1010,8 +1010,7 @@ scoped_refptr<SharedContextState> GpuChannelManager::GetSharedContextState(
 
   // TODO(penghuang): https://crbug.com/899735 Handle device lost for Vulkan.
   auto shared_context_state = base::MakeRefCounted<SharedContextState>(
-      std::move(share_group), std::move(surface), std::move(context),
-      use_virtualized_gl_contexts,
+      std::move(context), use_virtualized_gl_contexts,
       base::BindOnce(&GpuChannelManager::OnContextLost, base::Unretained(this),
                      context_lost_count_ + 1),
       gpu_preferences_.gr_context_type, vulkan_context_provider_,

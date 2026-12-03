@@ -102,8 +102,6 @@ class GPU_GLES2_EXPORT SharedContextState
   // TODO(vikassoni): Refactor code to have seperate constructor for GL and
   // Vulkan and not initialize/use GL related info for vulkan and vice-versa.
   SharedContextState(
-      scoped_refptr<gl::GLShareGroup> share_group,
-      scoped_refptr<gl::GLSurface> surface,
       scoped_refptr<gl::GLContext> context,
       bool use_virtualized_gl_contexts,
       ContextLostCallback context_lost_callback,
@@ -204,7 +202,7 @@ class GPU_GLES2_EXPORT SharedContextState
 
   GLFormatCaps GetGLFormatCaps() { return GLFormatCaps(feature_info()); }
 
-  gl::GLShareGroup* share_group() const { return share_group_.get(); }
+  gl::GLShareGroup* share_group() const;
   gl::GLContext* context() const { return context_.get(); }
   gl::GLContext* real_context() const { return real_context_.get(); }
   gl::GLSurface* surface() const;
@@ -408,7 +406,6 @@ class GPU_GLES2_EXPORT SharedContextState
   std::unique_ptr<skgpu::graphite::PrecompileContext> precompile_context_;
   base::RepeatingTimer pipeline_cache_stats_timer_;
 
-  scoped_refptr<gl::GLShareGroup> share_group_;
   scoped_refptr<gl::GLContext> context_;
   scoped_refptr<gl::GLContext> real_context_;
 

@@ -2434,7 +2434,6 @@ bool GLES2DecoderPassthroughImpl::LazySharedContextState::Initialize() {
   // TODO(crbug.com/40064510): Add copying shared image to GL Texture support
   // within Graphite.
   shared_context_state_ = base::MakeRefCounted<SharedContextState>(
-      impl_->context_->share_group(), std::move(gl_surface),
       std::move(gl_context),
       /*use_virtualized_gl_contexts=*/false, base::DoNothing(),
       GrContextType::kGL);

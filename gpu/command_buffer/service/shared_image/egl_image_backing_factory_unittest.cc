@@ -98,9 +98,8 @@ void CreateSharedContext(const GpuDriverBugWorkarounds& workarounds,
   bool result = context->MakeCurrent(surface.get());
   ASSERT_TRUE(result);
 
-  scoped_refptr<gl::GLShareGroup> share_group = new gl::GLShareGroup();
   context_state = base::MakeRefCounted<SharedContextState>(
-      std::move(share_group), surface, context,
+      context,
       /*use_virtualized_gl_contexts=*/false, base::DoNothing(),
       GrContextType::kGL);
   context_state->InitializeSkia(GpuPreferences(), workarounds);

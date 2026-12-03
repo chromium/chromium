@@ -662,7 +662,7 @@ VulkanOverlayAdaptorTest::VulkanOverlayAdaptorTest()
       test_sii_(base::MakeRefCounted<gpu::TestSharedImageInterface>()) {
   context_->MakeCurrent(surface_.get());
   context_state_ = base::MakeRefCounted<gpu::SharedContextState>(
-      share_group_, surface_, context_, false, base::DoNothing(),
+      context_, false, base::DoNothing(),
       gpu::GpuPreferences().gr_context_type);
   shared_image_factory_ = std::make_unique<gpu::SharedImageFactory>(
       gpu_preferences_, gpu_workarounds_, gpu_info_, context_state_.get(),
