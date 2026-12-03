@@ -380,8 +380,7 @@ export class SettingsClearBrowsingDataDialogElement extends
   }
 
   protected onCancelClick_() {
-    this.metricsBrowserProxy_.recordClearBrowsingDataCancelled();
-    this.$.deleteBrowsingDataDialog.close();
+    this.$.deleteBrowsingDataDialog.cancel();
   }
 
   protected onDialogCancel_() {

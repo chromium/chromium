@@ -138,10 +138,19 @@ suite('DeleteBrowsingDataDialog', function() {
   }
 
   test('CancelButton', async function() {
+    let cancelFired = false;
+    dialog.addEventListener('cancel', () => {
+      cancelFired = true;
+    }, {once: true});
+    const closeEventPromise = eventToPromise('close', dialog);
     dialog.$.cancelButton.click();
-    await testMetricsBrowserProxy.whenCalled(
-        'recordClearBrowsingDataCancelled');
-    await eventToPromise('close', dialog);
+    await closeEventPromise;
+    assertTrue(cancelFired);
+    assertEquals('', dialog.$.deleteBrowsingDataDialog.getNative().returnValue);
+    assertEquals(
+        1,
+        testMetricsBrowserProxy.getCallCount(
+            'recordClearBrowsingDataCancelled'));
   });
 
   test('DialogEscapeKey', async function() {
