@@ -39,7 +39,7 @@ namespace enterprise_connectors {
 
 class BinaryUploadService;
 class ClipboardRequestHandler;
-class ContentAnalysisDialogControllerBase;
+class ContentAnalysisDialogController;
 class FilesRequestHandlerBase;
 #if !BUILDFLAG(IS_ANDROID)
 class PagePrintRequestHandler;
@@ -460,7 +460,7 @@ class ContentAnalysisDelegate : public ContentAnalysisDelegateBase,
   CompletionCallback callback_;
 
   // Pointer to UI when enabled.
-  raw_ptr<ContentAnalysisDialogControllerBase> dialog_ = nullptr;
+  raw_ptr<ContentAnalysisDialogController> dialog_ = nullptr;
 
   // Access point to use to record UMA metrics.
   DeepScanAccessPoint access_point_;

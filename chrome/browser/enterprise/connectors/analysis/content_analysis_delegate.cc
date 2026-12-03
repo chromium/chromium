@@ -27,7 +27,6 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/enterprise/connectors/analysis/content_analysis_dialog_controller_base.h"
 #include "chrome/browser/enterprise/connectors/analysis/files_request_handler.h"
 #include "chrome/browser/enterprise/connectors/common.h"
 #include "chrome/browser/enterprise/connectors/connectors_service.h"
@@ -81,6 +80,7 @@
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/enterprise/connectors/analysis/content_analysis_dialog_controller.h"
 #include "chrome/browser/enterprise/connectors/analysis/copy_warning_delegate_tracker.h"
 #include "chrome/browser/enterprise/connectors/analysis/page_print_analysis_request.h"
 #include "chrome/browser/enterprise/connectors/analysis/page_print_request_handler.h"
@@ -520,9 +520,9 @@ void ContentAnalysisDelegate::CreateForWebContents(
   // If the UI is enabled, create the modal dialog.
   if (show_in_progress_ui || show_fail_closed_ui) {
 #if BUILDFLAG(IS_ANDROID)
-    // TODO(crbug.com/428696170): Implement ContentAnalysisDialogControllerBase
-    // and its Create() for Android, then remove this branch. Until then, the
-    // analysis continues without UI.
+    // TODO(crbug.com/428696170): Implement ContentAnalysisDialogController on
+    // Android, then remove this branch. Until then, the analysis continues
+    // without UI.
     NOTIMPLEMENTED();
 #else
     ContentAnalysisDelegate* delegate_ptr = delegate.get();
@@ -534,11 +534,11 @@ void ContentAnalysisDelegate::CreateForWebContents(
         show_fail_closed_ui ? FinalContentAnalysisResult::FAIL_CLOSED
                             : FinalContentAnalysisResult::SUCCESS;
 
-    // This dialog is owned by the constrained_window code.
+    // The controller owns `delegate` and deletes itself when the dialog closes.
     content::WebContents* top_web_contents =
         guest_view::GuestViewBase::GetTopLevelWebContents(
             web_contents->GetResponsibleWebContents());
-    delegate_ptr->dialog_ = ContentAnalysisDialogControllerBase::Create(
+    delegate_ptr->dialog_ = new ContentAnalysisDialogController(
         std::move(delegate),
         delegate_ptr->data_.settings.cloud_or_local_settings
             .is_cloud_analysis(),
@@ -755,6 +755,9 @@ bool ContentAnalysisDelegate::ShowFinalResultInDialog() {
     return false;
   }
 
+#if BUILDFLAG(IS_ANDROID)
+  NOTREACHED();
+#else
   if (access_point_ == DeepScanAccessPoint::ACTOR && web_contents_ &&
       !web_contents_->IsBeingDestroyed() &&
       final_result_ != FinalContentAnalysisResult::SUCCESS) {
@@ -766,6 +769,7 @@ bool ContentAnalysisDelegate::ShowFinalResultInDialog() {
 
   dialog_->ShowResult(final_result_);
   return true;
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 bool ContentAnalysisDelegate::ShowFinalResultInToast() {
@@ -929,8 +933,12 @@ bool ContentAnalysisDelegate::CancelDialog() {
     return false;
   }
 
+#if BUILDFLAG(IS_ANDROID)
+  NOTREACHED();
+#else
   dialog_->CancelDialogAndDelete();
   return true;
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 #if !BUILDFLAG(IS_ANDROID)

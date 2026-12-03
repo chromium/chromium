@@ -339,7 +339,6 @@ source_set("enterprise") {
   if (enterprise_cloud_content_analysis || is_android) {
     public += [
       "connectors/analysis/content_analysis_delegate.h",
-      "connectors/analysis/content_analysis_dialog_controller_base.h",
       "connectors/analysis/files_request_handler.h",
     ]
   }

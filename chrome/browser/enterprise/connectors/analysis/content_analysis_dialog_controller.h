@@ -11,7 +11,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
-#include "chrome/browser/enterprise/connectors/analysis/content_analysis_dialog_controller_base.h"
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_dialog_delegate.h"
 #include "chrome/browser/enterprise/connectors/common.h"
 #include "chrome/browser/safe_browsing/cloud_content_scanning/deep_scanning_utils.h"
@@ -30,12 +29,14 @@ class WebContents;
 
 namespace enterprise_connectors {
 
-// Dialog shown for Deep Scanning to offer the possibility of cancelling the
-// upload to the user. This is the Views implementation of
-// ContentAnalysisDialogControllerBase.
+// Represents the dialog shown for Deep Scanning to offer the possibility of
+// cancelling the upload to the user.
+// This class owns the `ContentAnalysisDelegateBase` passed to it. It also
+// creates and owns a `ContentAnalysisDialogDelegate` class responsible for
+// showing the UI when indicated by this controller. This class is responsible
+// for deleting itself after the deep scanning has finished.
 class ContentAnalysisDialogController
-    : public ContentAnalysisDialogControllerBase,
-      public content::WebContentsObserver,
+    : public content::WebContentsObserver,
       public download::DownloadItem::Observer {
  public:
   // TestObserver should be implemented by tests that need to track when certain
@@ -110,14 +111,13 @@ class ContentAnalysisDialogController
   void WebContentsDestroyed() override;
   void PrimaryPageChanged(content::Page& page) override;
 
-  // ContentAnalysisDialogControllerBase:
   // Updates the dialog with the result, and simply delete it from memory if
   // nothing should be shown.
-  void ShowResult(FinalContentAnalysisResult result) override;
+  void ShowResult(FinalContentAnalysisResult result);
 
   // Cancels the dialog an schedules it for deletion if visible, otherwise
   // simply deletes it soon.
-  void CancelDialogAndDelete() override;
+  void CancelDialogAndDelete();
 
   void CloseDialog(views::Widget::ClosedReason reason);
 
