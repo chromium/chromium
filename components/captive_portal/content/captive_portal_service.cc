@@ -154,6 +154,7 @@ void CaptivePortalService::DetectCaptivePortalInternal() {
             "SSL interstitials)."
           data: "None."
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "http://connectivitycheck.gstatic.com/generate_204"
         }
         policy {
           cookies_allowed: NO
