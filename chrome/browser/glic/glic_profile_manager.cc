@@ -11,7 +11,6 @@
 #include "base/task/sequenced_task_runner.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/glic/glic_network_throttler.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -74,7 +73,6 @@ GlicProfileManager* GlicProfileManager::GetInstance() {
 }
 
 GlicProfileManager::GlicProfileManager() {
-  network_throttler_ = GlicNetworkThrottler::MaybeCreateFromCommandLine();
   ProfileManager* profile_manager = g_browser_process->profile_manager();
   if (profile_manager) {
     profile_manager->AddObserver(this);
@@ -143,7 +141,6 @@ void GlicProfileManager::SetCurrentDetachedGlic(Profile* profile) {
 }
 
 void GlicProfileManager::Shutdown() {
-  network_throttler_.reset();
   g_browser_process->profile_manager()->RemoveObserver(this);
 }
 
@@ -219,7 +216,6 @@ void GlicProfileManager::OnProfileWillBeDestroyed(Profile* profile) {
   if (current_detached_glic_ && current_detached_glic_->profile() == profile) {
     current_detached_glic_.reset();
   }
-  GlicNetworkThrottler::MaybeDetach(profile);
   profile_observations_.RemoveObservation(profile);
 }
 

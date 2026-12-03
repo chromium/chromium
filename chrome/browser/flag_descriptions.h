@@ -2009,11 +2009,6 @@ inline constexpr char kGlicGuestUrlPresetsDescription[] =
     "Overrides the Bluebird environment URL used for Glic with user-configured "
     "values. Intended for manual testing only.";
 
-inline constexpr char kGlicThrottleNetworkName[] = "Glic network throttling";
-inline constexpr char kGlicThrottleNetworkDescription[] =
-    "Simulates slow or offline network conditions (3G, Slow 4G, Fast 4G, or "
-    "Offline) across Gemini in Chrome contexts for testing.";
-
 inline constexpr char kGlicCaaGuestErrorName[] = "Glic CAA Guest Error";
 inline constexpr char kGlicCaaGuestErrorDescription[] =
     "Enables the Glic CAA Guest Error UI when there are authentication issues.";

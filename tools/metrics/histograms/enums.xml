@@ -21128,7 +21128,6 @@ from previous Chrome versions.
   <int value="1784778011" label="Topics:disabled"/>
   <int value="1784982889" label="OptimizationGuideOnDeviceModel:disabled"/>
   <int value="1785093465" label="enable-document-passive-event-listeners"/>
-  <int value="1785188429" label="glic-throttle-network"/>
   <int value="1785274337"
       label="AutofillEnableOfferNotificationCrossTabTracking:disabled"/>
   <int value="1785884719" label="TabGroupHome:enabled"/>

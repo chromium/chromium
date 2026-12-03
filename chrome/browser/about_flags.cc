@@ -3739,13 +3739,6 @@ const FeatureEntry::FeatureVariation kGlicGuestUrlPresetTypes[] = {
     {"Pre-prod", kGlicGuestUrlPresetTypePreprod, nullptr},
     {"Prod", kGlicGuestUrlPresetTypeProd, nullptr}};
 
-const FeatureEntry::Choice kGlicThrottleNetworkChoices[] = {
-    {flags_ui::kGenericExperimentChoiceDefault, "", ""},
-    {"3G (Slow)", switches::kGlicThrottleNetwork, "3g"},
-    {"Slow 4G", switches::kGlicThrottleNetwork, "slow-4g"},
-    {"Fast 4G", switches::kGlicThrottleNetwork, "fast-4g"},
-    {"Offline", switches::kGlicThrottleNetwork, "offline"},
-};
 const FeatureEntry::FeatureParam kGlicShowNotTellTutorialsArm1[] = {
     {"tutorials_arm", "1"}};
 const FeatureEntry::FeatureParam kGlicShowNotTellTutorialsArm2[] = {
@@ -10676,10 +10669,6 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_WITH_PARAMS_VALUE_TYPE(features::kGlicGuestUrlPresets,
                                     kGlicGuestUrlPresetTypes,
                                     "GlicGuestUrlPresets")},
-
-    {"glic-throttle-network", flag_descriptions::kGlicThrottleNetworkName,
-     flag_descriptions::kGlicThrottleNetworkDescription, kOsAll,
-     MULTI_VALUE_TYPE(kGlicThrottleNetworkChoices)},
 
     {"glic-caa-guest-error", flag_descriptions::kGlicCaaGuestErrorName,
      flag_descriptions::kGlicCaaGuestErrorDescription, kOsDesktop,

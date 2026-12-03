@@ -1145,8 +1145,6 @@ inline constexpr char kGlicGuestUrlPresetPreprod[] =
 
 inline constexpr char kGlicGuestUrlPresetProd[] = "glic-guest-url-preset-prod";
 
-inline constexpr char kGlicThrottleNetwork[] = "glic-throttle-network";
-
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 // Writes open and installed web apps for each profile to the specified file
 // without launching a new browser window or tab. Pass a absolute file path
