@@ -43268,6 +43268,16 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="VoiceTyping.SelectionOverlayInvocation">
+  <owner>amyasinghal@google.com</owner>
+  <owner>src/chrome/browser/dictation/OWNERS</owner>
+  <owner>src/chrome/browser/glic/selection/OWNERS</owner>
+  <description>
+    Recorded when the user starts a Voice Typing session by clicking the mic
+    icon in the selection overlay prompt box.
+  </description>
+</action>
+
 <action name="VoiceTyping.Stream.Cancelled">
   <owner>amyasinghal@google.com</owner>
   <owner>src/chrome/browser/dictation/OWNERS</owner>

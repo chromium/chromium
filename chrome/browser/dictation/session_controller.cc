@@ -8,7 +8,9 @@
 #include <memory>
 #include <utility>
 
+#include "base/auto_reset.h"
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
 #include "base/notreached.h"
@@ -30,6 +32,13 @@
 
 namespace dictation {
 
+SessionParams::SessionParams() = default;
+SessionParams::SessionParams(const SessionParams&) = default;
+SessionParams& SessionParams::operator=(const SessionParams&) = default;
+SessionParams::SessionParams(SessionParams&&) = default;
+SessionParams& SessionParams::operator=(SessionParams&&) = default;
+SessionParams::~SessionParams() = default;
+
 SessionController::StreamEntry::StreamEntry(
     std::unique_ptr<Target> target,
     std::unique_ptr<StreamProvider> provider)
@@ -37,12 +46,14 @@ SessionController::StreamEntry::StreamEntry(
 
 SessionController::StreamEntry::~StreamEntry() = default;
 
-SessionController::SessionController(SessionControllerDelegate& delegate)
-    : delegate_(delegate) {
+SessionController::SessionController(SessionControllerDelegate& delegate,
+                                     SessionParams params)
+    : delegate_(delegate), params_(std::move(params)) {
   VT_LOG(GetBrowserContext()) << "=== Session Started";
 }
 
 SessionController::~SessionController() {
+  CHECK(!notifying_observers_);
   CHECK(state_ != SessionState::kInactive ||
         (!attached_stream_ && finalizing_streams_.empty()));
   ClearCurrentTarget();
@@ -68,6 +79,7 @@ void SessionController::StartDictationStream(
     DictationStreamStartTrigger trigger,
     base::TimeTicks trigger_time) {
   CHECK(target);
+  CHECK(!notifying_observers_);
   // TODO(b/525856380): Add support for "swapping in" a new stream. That is,
   // end the current stream and start a new one without entering the
   // finalization state which could flash states the UI.
@@ -108,6 +120,7 @@ void SessionController::StartDictationStream(
   MoveToState(SessionState::kStreamInitializing);
 
   if (ui_) {
+    base::AutoReset<bool> notifying(&notifying_observers_, true);
     ui_->OnStartedStream(
         last_used_target_id_.value_or(content::GlobalDOMNodeId()));
   }
@@ -136,6 +149,7 @@ void SessionController::OnTargetInvalidated() {
 
 void SessionController::EndDictationStream(DictationStreamEndTrigger trigger) {
   VT_LOG(GetBrowserContext()) << __func__;
+  CHECK(!notifying_observers_);
   CHECK(attached_stream_);
   CHECK(state_ == SessionState::kStreamInitializing ||
         state_ == SessionState::kTranscribing);
@@ -182,7 +196,7 @@ SessionState SessionController::GetState() const {
 void SessionController::HostTabDidClose() {
   // Intentionally end the session synchronously in this path to avoid dangling
   // pointers to deleted UI components.
-  EndSessionSynchronously();
+  EndSessionSynchronously(DictationStreamEndTrigger::kDestructor);
   // WARNING: `this` is deleted, do not add code below here.
 }
 
@@ -190,6 +204,7 @@ void SessionController::DidUpdateStreamProviderState(
     StreamProvider& stream_provider,
     StreamProvider::StreamState old_state,
     StreamErrorReason reason) {
+  CHECK(!notifying_observers_);
   using StreamState = StreamProvider::StreamState;
 
   const bool is_attached =
@@ -285,6 +300,7 @@ void SessionController::ClearCurrentTarget() {
 }
 
 void SessionController::MoveToState(SessionState new_state) {
+  CHECK(!notifying_observers_);
   if (new_state == state_) {
     return;
   }
@@ -322,7 +338,10 @@ void SessionController::MoveToState(SessionState new_state) {
     }
   }
 
-  session_state_changed_callback_list_.Notify(new_state);
+  {
+    base::AutoReset<bool> notifying(&notifying_observers_, true);
+    session_state_changed_callback_list_.Notify(new_state);
+  }
 
   if (state_ == SessionState::kInactive && is_shutting_down_) {
     const base::TimeDelta delay =
@@ -330,7 +349,8 @@ void SessionController::MoveToState(SessionState new_state) {
     auto_session_end_timer_.Start(
         FROM_HERE, delay,
         base::BindOnce(&SessionController::EndSessionSynchronously,
-                       weak_ptr_factory_.GetWeakPtr()));
+                       weak_ptr_factory_.GetWeakPtr(),
+                       DictationStreamEndTrigger::kDestructor));
   }
 }
 
@@ -381,17 +401,21 @@ void SessionController::EndSessionAsynchronously() {
                        if (!this_ptr) {
                          return;
                        }
-                       this_ptr->EndSessionSynchronously();
+                       this_ptr->EndSessionSynchronously(
+                           DictationStreamEndTrigger::kDestructor);
                        CHECK(!this_ptr);
                      },
                      weak_ptr_factory_.GetWeakPtr()));
 }
 
-void SessionController::EndSessionSynchronously() {
+void SessionController::EndSessionSynchronously(
+    DictationStreamEndTrigger trigger) {
+  CHECK(!notifying_observers_);
+  CHECK_NE(state_, SessionState::kEnded);
   auto_session_end_timer_.Stop();
   // Stop the stream now, as `kEnded` can't be left once entered.
   if (attached_stream_) {
-    EndDictationStream(DictationStreamEndTrigger::kDestructor);
+    EndDictationStream(trigger);
   }
   ClearCurrentTarget();
   MoveToState(SessionState::kEnded);

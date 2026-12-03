@@ -92,7 +92,8 @@ class DictationSessionControllerTest : public ChromeRenderViewHostTestHarness {
     ChromeRenderViewHostTestHarness::SetUp();
     ON_CALL(mock_delegate_, GetBrowserContext())
         .WillByDefault(Return(profile()));
-    controller_ = std::make_unique<SessionController>(mock_delegate_);
+    controller_ =
+        std::make_unique<SessionController>(mock_delegate_, SessionParams());
   }
 
   void TearDown() override {
@@ -1476,6 +1477,21 @@ TEST_F(DictationSessionControllerTest, WakeLockReleasedOnDestruction) {
       GetActiveWakeLocks(device::mojom::WakeLockType::kPreventDisplaySleep), 0);
 }
 
+TEST_F(DictationSessionControllerTest, ResetUiCallsDelegateCreateUi) {
+  SessionParams params;
+  params.entry_point = DictationSessionEntryPoint::kSelectionOverlay;
+  controller_ =
+      std::make_unique<SessionController>(mock_delegate_, std::move(params));
+  EXPECT_EQ(controller_->params().entry_point,
+            DictationSessionEntryPoint::kSelectionOverlay);
+
+  auto mock_ui = std::make_unique<testing::NiceMock<MockSessionUi>>();
+  MockSessionUi* ui_ptr = mock_ui.get();
+  EXPECT_CALL(mock_delegate_, CreateUi(_)).WillOnce(Return(std::move(mock_ui)));
+  controller_->ResetUi();
+  EXPECT_EQ(controller_->ui(), ui_ptr);
+}
+
 class FakeTarget final : public Target {
  public:
   explicit FakeTarget(bool* destroyed = nullptr) : destroyed_(destroyed) {}
@@ -1731,6 +1747,25 @@ TEST_F(DictationSessionControllerTest,
     controller_.reset();
   });
   tab_detach_callbacks.Notify(&tab, tabs::TabInterface::DetachReason::kDelete);
+  EXPECT_EQ(controller_, nullptr);
+}
+
+TEST_F(DictationSessionControllerTest,
+       EndSessionSynchronouslyForwardsCustomTrigger) {
+  controller_->StartDictationStream(MakeDomTarget(EmptyTarget()),
+                                    DictationStreamStartTrigger::kSessionStart,
+                                    base::TimeTicks::Now());
+  auto* stream_provider =
+      static_cast<MockStreamProvider*>(controller_->attached_stream_provider());
+  ASSERT_NE(stream_provider, nullptr);
+
+  EXPECT_CALL(*stream_provider, Stop(DictationStreamEndTrigger::kCancelButton));
+  EXPECT_CALL(mock_delegate_, EndSession()).WillOnce([this]() {
+    controller_.reset();
+  });
+
+  controller_->EndSessionSynchronously(
+      DictationStreamEndTrigger::kCancelButton);
   EXPECT_EQ(controller_, nullptr);
 }
 

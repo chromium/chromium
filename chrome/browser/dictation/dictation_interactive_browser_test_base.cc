@@ -29,7 +29,7 @@ DictationInteractiveBrowserTestBase::~DictationInteractiveBrowserTestBase() =
 void DictationInteractiveBrowserTestBase::TearDownOnMainThread() {
   if (SessionController* const controller =
           dictation_service().session_controller()) {
-    controller->EndSessionSynchronously();
+    controller->EndSessionSynchronously(DictationStreamEndTrigger::kTest);
   }
   InteractiveBrowserTestMixin<DictationBrowserTestBase>::TearDownOnMainThread();
 }

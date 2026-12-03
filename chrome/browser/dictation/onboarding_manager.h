@@ -10,7 +10,7 @@
 
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
-#include "chrome/browser/dictation/metrics.h"
+#include "chrome/browser/dictation/session_controller.h"
 
 class PrefService;
 
@@ -37,12 +37,13 @@ class OnboardingManager {
   // Returns true if first-run onboarding has not yet been completed.
   bool NeedsOnboarding() const;
 
-  // Shows the onboarding dialog on `tab`, storing `target` and `entry_point` to
-  // start the session once onboarding completes.
+  // Shows the onboarding dialog on `tab`, storing `target` and `params` to
+  // start the session once onboarding completes. Fails closed without showing
+  // the dialog if `tab` cannot currently display a tab-modal UI.
   // TODO(b/527240600): Consider returning an error state when failing closed.
   void ShowOnboarding(tabs::TabInterface& tab,
                       std::unique_ptr<Target> target,
-                      DictationSessionEntryPoint entry_point);
+                      SessionParams params);
 
  private:
   void OnOnboardingCompleted();
@@ -57,14 +58,14 @@ class OnboardingManager {
   struct PendingSession {
     PendingSession(base::WeakPtr<tabs::TabInterface> tab,
                    std::unique_ptr<Target> target,
-                   DictationSessionEntryPoint entry_point);
+                   SessionParams params);
     PendingSession(PendingSession&&);
     PendingSession& operator=(PendingSession&&);
     ~PendingSession();
 
     base::WeakPtr<tabs::TabInterface> tab;
     std::unique_ptr<Target> target;
-    DictationSessionEntryPoint entry_point;
+    SessionParams params;
   };
   std::optional<PendingSession> pending_session_;
 

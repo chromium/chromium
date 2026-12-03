@@ -34,7 +34,7 @@ class Profile;
 namespace content {
 class BrowserContext;
 struct GlobalDOMNodeId;
-}
+}  // namespace content
 
 namespace optimization_guide {
 class OptimizationGuideDecider;
@@ -85,11 +85,11 @@ class DictationKeyedService : public KeyedService,
   void SetReviewingPageStatusEnabledForTesting(bool enabled);
 
   // Called when onboarding is completed. Starts a new session from the given
-  // target. It's the caller's responsibility to ensure this is never called
-  // while an existing session is in progress.
+  // target and params. It's the caller's responsibility to ensure this is
+  // never called while an existing session is in progress.
   void DidCompleteOnboarding(tabs::TabInterface& tab,
                              std::unique_ptr<Target> target,
-                             DictationSessionEntryPoint entry_point);
+                             SessionParams params);
 
   // Called when the Dictation Connector component extension finishes
   // installing.
@@ -140,6 +140,23 @@ class DictationKeyedService : public KeyedService,
 
   bool IsEnabledAndReady() const;
 
+  // Triggers a dictation session for `target`, starting a new session or
+  // updating an existing compatible session to start a new stream. Ends any
+  // incompatible active session first (e.g., when either session uses a custom
+  // `SessionUiFactory`, or for selection-overlay/non-DOM sessions). Returns a
+  // weak pointer to the active `SessionController`, or null if dictation is not
+  // enabled and ready, `target->GetHostTab()` is null, or onboarding was
+  // shown/failed closed instead.
+  base::WeakPtr<SessionController> TriggerSession(
+      std::unique_ptr<Target> target,
+      SessionParams params);
+
+  // Registers a callback invoked whenever `IsEnabledAndReady()` changes (e.g.
+  // connector extension installation or enterprise policy change). Not invoked
+  // immediately upon registration.
+  base::CallbackListSubscription AddAvailabilityChangedCallback(
+      base::RepeatingCallback<void(bool)> callback);
+
   // Checks the Optimization Guide's cached DICTATION_ELIGIBLE hint for `url`.
   // Returns `kEligible` if the hint is present and its DictationMetadata marks
   // the page eligible, `kUnknown` if the hint is not yet in the cache (e.g. a
@@ -177,20 +194,22 @@ class DictationKeyedService : public KeyedService,
           callback);
 
  private:
-  // Starts a new session from the given target. It's the caller's
-  // responsibility to ensure this never called while an existing session in
-  // progress.
-  void StartSession(tabs::TabInterface& tab,
-                    std::unique_ptr<Target> target,
-                    DictationSessionEntryPoint entry_point,
-                    base::TimeTicks trigger_time);
+  // Starts a new session for `target` and `params`. It's the caller's
+  // responsibility to ensure this is never called while an existing session is
+  // in progress.
+  base::WeakPtr<SessionController> StartSession(tabs::TabInterface& tab,
+                                                std::unique_ptr<Target> target,
+                                                SessionParams params,
+                                                base::TimeTicks trigger_time);
 
   void OnPrefChanged();
+  void NotifyAvailabilityChangedIfNeeded();
+  void NotifyDictationTabChanged(tabs::TabInterface* tab);
   void UpdateHotkeyManager();
 
   // Ends the session, if any, through its controller, so that it enters
   // `kEnded` like any other session end.
-  void EndActiveSession();
+  void EndActiveSession(DictationStreamEndTrigger trigger);
 
   bool HasCompletedOnboarding() const;
   bool HasTabIndicator() const;
@@ -207,12 +226,6 @@ class DictationKeyedService : public KeyedService,
   void UpdateUserEducationForStartSession(
       tabs::TabInterface& tab,
       DictationSessionEntryPoint entry_point);
-
-  // Handles triggering a session, either starting a new one
-  // or updating an existing session to start a new stream, possibly in a new
-  // tab.
-  void TriggerSession(std::unique_ptr<Target> target,
-                      DictationSessionEntryPoint entry_point);
 
   // Toggles dictation on the active browser's focused editable field (or stops
   // an active stream). Returns true if a new stream was triggered.
@@ -239,7 +252,9 @@ class DictationKeyedService : public KeyedService,
   std::unique_ptr<HotkeyManager> hotkey_manager_;
 
   struct SessionState {
-    SessionState(SessionControllerDelegate& delegate, tabs::TabInterface& tab);
+    SessionState(SessionControllerDelegate& delegate,
+                 tabs::TabInterface& tab,
+                 SessionParams params);
     ~SessionState();
 
     SessionController controller_;
@@ -256,6 +271,10 @@ class DictationKeyedService : public KeyedService,
 
   base::RepeatingCallbackList<void(const content::GlobalDOMNodeId&)>
       session_ended_callbacks_;
+
+  base::RepeatingCallbackList<void(bool)> availability_changed_callbacks_;
+  bool last_notified_availability_ = false;
+  bool notifying_observers_ = false;
 };
 
 }  // namespace dictation

@@ -46,6 +46,10 @@ void RecordDictationSessionStartSource(DictationSessionEntryPoint entry_point) {
       base::RecordAction(
           base::UserMetricsAction("VoiceTyping.HotkeyInvocation"));
       break;
+    case DictationSessionEntryPoint::kSelectionOverlay:
+      base::RecordAction(
+          base::UserMetricsAction("VoiceTyping.SelectionOverlayInvocation"));
+      break;
   }
 }
 

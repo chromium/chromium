@@ -22,8 +22,8 @@ class SessionUi;
 class StreamProvider;
 
 // Interface for a Profile-level delegate for the dictation session. The
-// SessionControllerDelegate class is responsible creation of the concrete
-// implementations of various objects
+// SessionControllerDelegate class is responsible for creation of the concrete
+// implementations of various objects.
 class SessionControllerDelegate {
  public:
   virtual ~SessionControllerDelegate() = default;

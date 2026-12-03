@@ -9,6 +9,7 @@
 #include <optional>
 
 #include "base/callback_list.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
@@ -28,12 +29,40 @@ namespace content {
 class BrowserContext;
 }  // namespace content
 
+namespace tabs {
+class TabInterface;
+}  // namespace tabs
+
 namespace dictation {
 
 enum class DictationStreamEndTrigger;
 class SessionControllerDelegate;
 class SessionUi;
 class StreamProvider;
+
+// Factory callback for creating a custom `SessionUi` for a dictation session.
+// When null, `DictationKeyedService` creates the default bubble UI
+// (`SessionUiImpl`).
+using SessionUiFactory = base::RepeatingCallback<std::unique_ptr<SessionUi>(
+    tabs::TabInterface& tab,
+    SessionUiDelegate& delegate)>;
+
+// Configuration controlling a dictation session's entry point and UI.
+struct SessionParams {
+  SessionParams();
+  SessionParams(const SessionParams&);
+  SessionParams& operator=(const SessionParams&);
+  SessionParams(SessionParams&&);
+  SessionParams& operator=(SessionParams&&);
+  ~SessionParams();
+
+  DictationSessionEntryPoint entry_point =
+      DictationSessionEntryPoint::kContextMenu;
+
+  // Optional factory for creating a custom `SessionUi`. When null, the default
+  // bubble UI (`SessionUiImpl`) is created.
+  SessionUiFactory ui_factory;
+};
 
 // The session_controller is a coordinating class between the StreamProvider,
 // Target, and UI. It manages Profile-level state and transitions and
@@ -42,10 +71,16 @@ class SessionController : public SessionUiDelegate,
                           public StreamProviderDelegate,
                           public Target::Delegate {
  public:
-  explicit SessionController(SessionControllerDelegate& delegate);
+  SessionController(SessionControllerDelegate& delegate, SessionParams params);
   ~SessionController() override;
   SessionController(const SessionController&) = delete;
   SessionController& operator=(const SessionController&) = delete;
+
+  const SessionParams& params() const { return params_; }
+
+  base::WeakPtr<SessionController> GetWeakPtr() {
+    return weak_ptr_factory_.GetWeakPtr();
+  }
 
   // Called by the service to prime the session for a new UI.
   void ResetUi();
@@ -84,7 +119,7 @@ class SessionController : public SessionUiDelegate,
 
   // Stops any stream, moves to `SessionState::kEnded`, then asks the delegate
   // to destroy the session, and so `this`. Every session ends through here.
-  void EndSessionSynchronously();
+  void EndSessionSynchronously(DictationStreamEndTrigger trigger);
 
   StreamProvider* attached_stream_provider() const {
     return attached_stream_ ? attached_stream_->provider.get() : nullptr;
@@ -127,9 +162,11 @@ class SessionController : public SessionUiDelegate,
   content::BrowserContext* GetBrowserContext() const;
 
   const base::raw_ref<SessionControllerDelegate> delegate_;
+  const SessionParams params_;
 
   SessionState state_ = SessionState::kInactive;
   bool is_shutting_down_ = false;
+  bool notifying_observers_ = false;
 
   // Target retained after its stream finishes so it can continue observing
   // target-surface lifecycle/input events (e.g. a second Escape press or

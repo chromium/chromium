@@ -174,7 +174,8 @@ IN_PROC_BROWSER_TEST_F(DictationSessionUiImplInteractiveUiTest,
 
     // End first session.
     Do([this] {
-      dictation_service().session_controller()->EndSessionSynchronously();
+      dictation_service().session_controller()->EndSessionSynchronously(
+          DictationStreamEndTrigger::kTest);
     }),
     WaitForHide(DictationBubbleUi::kViewElementIdForTesting),
 
@@ -190,7 +191,8 @@ IN_PROC_BROWSER_TEST_F(DictationSessionUiImplInteractiveUiTest,
 
     // End second session.
     Do([this] {
-      dictation_service().session_controller()->EndSessionSynchronously();
+      dictation_service().session_controller()->EndSessionSynchronously(
+          DictationStreamEndTrigger::kTest);
     }),
     WaitForHide(DictationBubbleUi::kViewElementIdForTesting),
 

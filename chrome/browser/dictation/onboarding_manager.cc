@@ -20,10 +20,10 @@ namespace dictation {
 OnboardingManager::PendingSession::PendingSession(
     base::WeakPtr<tabs::TabInterface> tab,
     std::unique_ptr<Target> target,
-    DictationSessionEntryPoint entry_point)
+    SessionParams params)
     : tab(std::move(tab)),
       target(std::move(target)),
-      entry_point(entry_point) {}
+      params(std::move(params)) {}
 
 OnboardingManager::PendingSession::PendingSession(PendingSession&&) = default;
 OnboardingManager::PendingSession& OnboardingManager::PendingSession::operator=(
@@ -42,7 +42,7 @@ bool OnboardingManager::NeedsOnboarding() const {
 
 void OnboardingManager::ShowOnboarding(tabs::TabInterface& tab,
                                        std::unique_ptr<Target> target,
-                                       DictationSessionEntryPoint entry_point) {
+                                       SessionParams params) {
   CHECK(NeedsOnboarding());
 
   // If an FRE dialog is already active on another tab, close it before opening
@@ -52,9 +52,20 @@ void OnboardingManager::ShowOnboarding(tabs::TabInterface& tab,
     pending_session_.reset();
   }
 
+  // `OnboardingDialogController::Show()` presents a tab-modal dialog via
+  // `TabDialogManager`, which CHECK-fails if another tab-modal UI (such as
+  // `OverlayBaseController` for the Glic selection overlay) is already active
+  // on `tab`. Fail closed instead of crashing.
+  // TODO(b/527240600): Decide how voice input consent/onboarding should be
+  // presented when triggered from a tab-modal overlay.
+  if (!tab.CanShowModalUI()) {
+    return;
+  }
+
   // TODO(bokan): I think we can extract this from the dialog_controller_ rather
   // than explicitly holding a weak ptr here.
-  pending_session_.emplace(tab.GetWeakPtr(), std::move(target), entry_point);
+  pending_session_.emplace(tab.GetWeakPtr(), std::move(target),
+                           std::move(params));
 
   dialog_controller_ = std::make_unique<OnboardingDialogController>(tab);
   dialog_controller_->Show(
@@ -82,7 +93,7 @@ void OnboardingManager::OnDialogClosed() {
   if (!NeedsOnboarding()) {
     if (pending && pending->tab && pending->target) {
       service_->DidCompleteOnboarding(*pending->tab, std::move(pending->target),
-                                      pending->entry_point);
+                                      std::move(pending->params));
     }
   }
 }

@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_DICTATION_TEST_UTIL_H_
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -130,6 +131,11 @@ std::string GetEditableExpectedText(content::RenderFrameHost* render_frame_host,
 // content::SimulateKeyPress, which sets skip_if_unhandled = true).
 void ForwardEnterKeyPress(content::RenderWidgetHost* widget_host,
                           int modifiers);
+
+// Returns the multiplexer StreamId of the attached `ListenerStreamProvider` on
+// `controller`. CHECK-fails if there is no attached stream provider.
+DictationMultiplexer::StreamId GetAttachedStreamIdForTesting(
+    const SessionController& controller);
 
 class MockStreamProvider : public StreamProvider {
  public:
@@ -301,6 +307,10 @@ class MockDictationKeyedService : public DictationKeyedService {
     ui_register_global_hotkey_ = register_global_hotkey;
   }
 
+  void set_use_real_stream_provider(bool use_real) {
+    use_real_stream_provider_ = use_real;
+  }
+
   FakeGlobalAcceleratorListener& fake_global_listener() {
     return fake_global_listener_.listener();
   }
@@ -311,6 +321,7 @@ class MockDictationKeyedService : public DictationKeyedService {
  private:
   bool ui_show_tab_indicator_ = true;
   bool ui_register_global_hotkey_ = true;
+  bool use_real_stream_provider_ = false;
   ScopedFakeGlobalAcceleratorListener fake_global_listener_{*this};
   device::TestWakeLockProvider wake_lock_provider_;
 };

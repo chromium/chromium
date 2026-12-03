@@ -41,6 +41,7 @@ this directory.
 <enum name="DictationSessionEntryPoint">
   <int value="0" label="Context Menu"/>
   <int value="1" label="Hotkey"/>
+  <int value="2" label="Selection Overlay"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/dictation/metrics.h:DictationSessionEntryPoint) -->

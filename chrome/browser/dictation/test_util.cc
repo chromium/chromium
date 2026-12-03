@@ -333,6 +333,14 @@ std::string GetEditableExpectedText(content::RenderFrameHost* render_frame_host,
   return last_seen_string;
 }
 
+DictationMultiplexer::StreamId GetAttachedStreamIdForTesting(
+    const SessionController& controller) {
+  const auto* provider = static_cast<const ListenerStreamProvider*>(
+      controller.attached_stream_provider());
+  CHECK(provider);
+  return provider->stream_id_for_testing();
+}
+
 using ::testing::_;
 
 MockStreamProvider::MockStreamProvider() = default;
@@ -375,10 +383,16 @@ MockDictationKeyedService::~MockDictationKeyedService() = default;
 
 std::unique_ptr<StreamProvider> MockDictationKeyedService::CreateStreamProvider(
     SessionController& controller) const {
+  if (use_real_stream_provider_) {
+    return DictationKeyedService::CreateStreamProvider(controller);
+  }
   return std::make_unique<testing::NiceMock<MockStreamProvider>>();
 }
 std::unique_ptr<SessionUi> MockDictationKeyedService::CreateUi(
     SessionController& controller) const {
+  if (controller.params().ui_factory) {
+    return DictationKeyedService::CreateUi(controller);
+  }
   auto mock_ui = std::make_unique<testing::NiceMock<MockSessionUi>>();
   mock_ui->set_show_reviewing_page_status(ConsumeShowReviewingPageStatus());
   mock_ui->set_should_show_tab_indicator(ui_show_tab_indicator_);
@@ -434,7 +448,7 @@ ScopedFakeGlobalAcceleratorListener::~ScopedFakeGlobalAcceleratorListener() {
   // End the session first so that nothing remains registered with
   // `listener_` once the default listener is restored.
   if (SessionController* const controller = service_->session_controller()) {
-    controller->EndSessionSynchronously();
+    controller->EndSessionSynchronously(DictationStreamEndTrigger::kTest);
   }
 }
 

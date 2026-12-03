@@ -36,6 +36,8 @@ inline constexpr std::string_view kContextMenuInvocationActionName =
     "VoiceTyping.ContextMenuInvocation";
 inline constexpr std::string_view kHotkeyInvocationActionName =
     "VoiceTyping.HotkeyInvocation";
+inline constexpr std::string_view kSelectionOverlayInvocationActionName =
+    "VoiceTyping.SelectionOverlayInvocation";
 inline constexpr std::string_view kFirstRunExperienceAcceptedActionName =
     "VoiceTyping.FirstRunExperience.Accepted";
 inline constexpr std::string_view kFirstRunExperienceDismissedActionName =
@@ -67,7 +69,8 @@ enum class DictationFirstRunExitStatus {
 enum class DictationSessionEntryPoint {
   kContextMenu = 0,
   kHotkeyToggle = 1,
-  kMaxValue = kHotkeyToggle,
+  kSelectionOverlay = 2,
+  kMaxValue = kSelectionOverlay,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/voice_typing/enums.xml:DictationSessionEntryPoint)
 

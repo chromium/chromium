@@ -4,18 +4,32 @@
 
 #include "chrome/browser/dictation/dictation_keyed_service.h"
 
+#include <optional>
+#include <string>
 #include <vector>
 
+#include "base/callback_list.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ref.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
+#include "chrome/browser/dictation/callback_target.h"
+#include "chrome/browser/dictation/dictation_context_fetcher.h"
 #include "chrome/browser/dictation/dictation_keyed_service_factory.h"
 #include "chrome/browser/dictation/dom_target.h"
 #include "chrome/browser/dictation/metrics.h"
+#include "chrome/browser/dictation/noop_session_ui.h"
 #include "chrome/browser/dictation/reviewing_page_status_ui_controller.h"
 #include "chrome/browser/dictation/scoped_global_hotkey.h"
+#include "chrome/browser/dictation/session_ui.h"
+#include "chrome/browser/dictation/session_ui_delegate.h"
+#include "chrome/browser/dictation/stream_provider.h"
 #include "chrome/browser/dictation/test_util.h"
+#include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/prefs/pref_service.h"
@@ -27,6 +41,7 @@
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
+#include "extensions/browser/test_event_router.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/dom/dom_node_id.h"
@@ -49,8 +64,15 @@ class DictationKeyedServiceTest : public testing::Test {
         .WillByDefault(testing::Return(tab_weak_factory_.GetWeakPtr()));
     ON_CALL(tab_, GetContents())
         .WillByDefault(testing::Return(web_contents_.get()));
+    ON_CALL(tab_, CanShowModalUI()).WillByDefault(testing::Return(true));
+    ON_CALL(tab_, RegisterWillDetach(testing::_))
+        .WillByDefault([this](tabs::TabInterface::WillDetach cb) {
+          return tab_detach_callbacks_.Add(std::move(cb));
+        });
+    webui::SetTabInterface(web_contents_.get(), &tab_);
     profile_.GetPrefs()->SetBoolean(prefs::kPrefDictationOnboardingCompleted,
                                     true);
+    extensions::CreateAndUseTestEventRouter(&profile_);
     // Go through the factory so that DictationKeyedService::Get() (used by
     // HotkeyManager) returns `service_`.
     DictationKeyedServiceFactory::GetInstance()->SetTestingFactory(
@@ -67,8 +89,9 @@ class DictationKeyedServiceTest : public testing::Test {
     // `service_` is owned by `profile_`, which outlives `tab_` and
     // `web_contents_`, so end any session that may refer to them.
     if (SessionController* const controller = service_->session_controller()) {
-      controller->EndSessionSynchronously();
+      controller->EndSessionSynchronously(DictationStreamEndTrigger::kTest);
     }
+    webui::SetTabInterface(web_contents_.get(), nullptr);
   }
 
  protected:
@@ -110,9 +133,31 @@ class DictationKeyedServiceTest : public testing::Test {
     auto* mock_ui = static_cast<MockSessionUi*>(controller->ui_for_testing());
     CHECK(mock_ui);
     const bool shown = mock_ui->show_reviewing_page_status();
-    service_->session_controller()->EndSessionSynchronously();
+    service_->session_controller()->EndSessionSynchronously(
+        DictationStreamEndTrigger::kTest);
     return shown;
   }
+
+  std::unique_ptr<Target> MakeCallbackTarget(
+      CallbackTarget::CommitCallback on_commit) {
+    return std::make_unique<CallbackTarget>(&tab_, DictationUrlCategory::kGlic,
+                                            std::move(on_commit),
+                                            base::NullCallback());
+  }
+
+  SessionParams MakeHeadlessParams() {
+    SessionParams params;
+    params.entry_point = DictationSessionEntryPoint::kSelectionOverlay;
+    params.ui_factory = base::BindLambdaForTesting(
+        [this](tabs::TabInterface& tab,
+               SessionUiDelegate& delegate) -> std::unique_ptr<SessionUi> {
+          ++custom_ui_created_count_;
+          return std::make_unique<NoopSessionUi>(tab, delegate);
+        });
+    return params;
+  }
+
+  int custom_ui_created_count_ = 0;
 
   content::BrowserTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
@@ -120,6 +165,9 @@ class DictationKeyedServiceTest : public testing::Test {
   TestingProfile profile_;
   base::test::ScopedFeatureList scoped_feature_list_;
   std::unique_ptr<content::WebContents> web_contents_;
+  base::RepeatingCallbackList<void(tabs::TabInterface*,
+                                   tabs::TabInterface::DetachReason)>
+      tab_detach_callbacks_;
   tabs::MockTabInterface tab_;
   base::WeakPtrFactory<tabs::TabInterface> tab_weak_factory_;
   raw_ptr<MockDictationKeyedService> service_;
@@ -136,7 +184,8 @@ TEST_F(DictationKeyedServiceTest, EndSessionRemovesController) {
   service_->StartSessionForTesting(tab_, EmptyTarget(),
                                    DictationSessionEntryPoint::kContextMenu);
   ASSERT_NE(service_->session_controller(), nullptr);
-  service_->session_controller()->EndSessionSynchronously();
+  service_->session_controller()->EndSessionSynchronously(
+      DictationStreamEndTrigger::kTest);
   EXPECT_EQ(service_->session_controller(), nullptr);
 }
 
@@ -274,7 +323,8 @@ TEST_F(DictationKeyedServiceTest, TabChangedCallbackNotified) {
   EXPECT_EQ(callback_count, 2);
   EXPECT_EQ(service_->GetActiveDictationTab(), &tab_);
 
-  service_->session_controller()->EndSessionSynchronously();
+  service_->session_controller()->EndSessionSynchronously(
+      DictationStreamEndTrigger::kTest);
   EXPECT_EQ(callback_count, 3);
   EXPECT_EQ(service_->GetActiveDictationTab(), nullptr);
 }
@@ -296,7 +346,8 @@ TEST_F(DictationKeyedServiceTest, UiSuppressingTabIndicatorSkipsTabCallbacks) {
   EXPECT_EQ(callback_count, 1);
   EXPECT_EQ(service_->GetActiveDictationTab(), nullptr);
 
-  service_->session_controller()->EndSessionSynchronously();
+  service_->session_controller()->EndSessionSynchronously(
+      DictationStreamEndTrigger::kTest);
   EXPECT_EQ(callback_count, 1);
   EXPECT_EQ(service_->GetActiveDictationTab(), nullptr);
 }
@@ -470,6 +521,365 @@ TEST_F(DictationKeyedServiceTest,
       ReviewingPageStatusUiController::kCooldownPeriod - base::Minutes(5));
   EXPECT_TRUE(StartSessionAndGetReviewingPageStatus(tab_));
   EXPECT_FALSE(StartSessionAndGetReviewingPageStatus(tab_2));
+}
+
+TEST_F(DictationKeyedServiceTest,
+       TriggerSessionWithCallbackTargetCompletesWithLatestTranscript) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+  service_->set_use_real_stream_provider(true);
+
+  int tab_changed_count = 0;
+  base::CallbackListSubscription tab_sub =
+      service_->AddDictationTabChangedCallback(base::BindLambdaForTesting(
+          [&](tabs::TabInterface*) { ++tab_changed_count; }));
+  ASSERT_EQ(tab_changed_count, 1);
+
+  int session_ended_count = 0;
+  base::CallbackListSubscription ended_sub =
+      service_->AddSessionEndedCallback(base::BindLambdaForTesting(
+          [&](const content::GlobalDOMNodeId&) { ++session_ended_count; }));
+
+  std::optional<std::u16string> completed_transcript;
+  base::WeakPtr<SessionController> controller = service_->TriggerSession(
+      MakeCallbackTarget(
+          base::BindLambdaForTesting([&](std::u16string transcript) {
+            completed_transcript = std::move(transcript);
+          })),
+      MakeHeadlessParams());
+  ASSERT_TRUE(controller);
+  EXPECT_EQ(custom_ui_created_count_, 1);
+  EXPECT_EQ(service_->GetActiveDictationTab(), nullptr);
+  // NoopSessionUi returns false for ShouldShowTabIndicator() and
+  // ShouldRegisterGlobalHotkey().
+  EXPECT_EQ(tab_changed_count, 1);
+  EXPECT_EQ(global_hotkey(), nullptr);
+  EXPECT_FALSE(global_listener().IsListeningFor(hotkey()));
+
+  histogram_tester.ExpectUniqueSample(
+      kSessionStartSourceHistogramName,
+      DictationSessionEntryPoint::kSelectionOverlay, 1);
+  histogram_tester.ExpectUniqueSample(kSessionUrlCategoryHistogramName,
+                                      DictationUrlCategory::kGlic, 1);
+  EXPECT_EQ(
+      user_action_tester.GetActionCount(kSelectionOverlayInvocationActionName),
+      1);
+
+  StreamProvider* provider = controller->attached_stream_provider();
+  ASSERT_NE(provider, nullptr);
+
+  provider->OnStreamStateChanged(StreamProvider::StreamState::kTranscribing,
+                                 StreamErrorReason::kNone);
+  provider->OnTranscriptionUpdated("hel", /*is_final=*/false);
+  provider->OnTranscriptionUpdated("hello", /*is_final=*/false);
+  EXPECT_FALSE(completed_transcript.has_value());
+
+  controller->FinalizeAndShutdown(DictationStreamEndTrigger::kTest);
+  EXPECT_EQ(controller->GetState(), SessionState::kFinalizing);
+
+  provider->OnTranscriptionUpdated("hello world", /*is_final=*/true);
+  provider->OnStreamStateChanged(StreamProvider::StreamState::kComplete,
+                                 StreamErrorReason::kNone);
+
+  EXPECT_EQ(completed_transcript, u"hello world");
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return service_->session_controller() == nullptr; }));
+  EXPECT_FALSE(controller);
+  EXPECT_EQ(tab_changed_count, 1);
+  // No DOM target was set, so DOM-target session-ended listeners aren't fired.
+  EXPECT_EQ(session_ended_count, 0);
+}
+
+TEST_F(DictationKeyedServiceTest,
+       TriggerSessionWithCallbackTargetCancelDiscardsTranscription) {
+  service_->set_use_real_stream_provider(true);
+  bool completed = false;
+
+  base::WeakPtr<SessionController> controller =
+      service_->TriggerSession(MakeCallbackTarget(base::BindLambdaForTesting(
+                                   [&](std::u16string) { completed = true; })),
+                               MakeHeadlessParams());
+  ASSERT_TRUE(controller);
+
+  StreamProvider* provider = controller->attached_stream_provider();
+  ASSERT_NE(provider, nullptr);
+  provider->OnTranscriptionUpdated("draft", /*is_final=*/false);
+
+  controller->EndSessionSynchronously(DictationStreamEndTrigger::kTest);
+  EXPECT_FALSE(controller);
+  EXPECT_EQ(service_->session_controller(), nullptr);
+  EXPECT_FALSE(completed);
+}
+
+TEST_F(DictationKeyedServiceTest,
+       TriggerSessionWithCallbackTargetFailedEndsSession) {
+  service_->set_use_real_stream_provider(true);
+  bool completed = false;
+  base::test::TestFuture<void> ended_future;
+
+  base::WeakPtr<SessionController> controller =
+      service_->TriggerSession(MakeCallbackTarget(base::BindLambdaForTesting(
+                                   [&](std::u16string) { completed = true; })),
+                               MakeHeadlessParams());
+  ASSERT_TRUE(controller);
+
+  base::CallbackListSubscription state_sub =
+      controller->AddSessionStateChangedCallback(
+          base::BindLambdaForTesting([&](SessionState state) {
+            if (state == SessionState::kEnded) {
+              ended_future.SetValue();
+            }
+          }));
+
+  StreamProvider* provider = controller->attached_stream_provider();
+  ASSERT_NE(provider, nullptr);
+  provider->OnStreamStateChanged(StreamProvider::StreamState::kFailed,
+                                 StreamErrorReason::kNoMicrophone);
+
+  ASSERT_TRUE(ended_future.Wait());
+  EXPECT_FALSE(completed);
+  EXPECT_FALSE(controller);
+  EXPECT_EQ(service_->session_controller(), nullptr);
+}
+
+TEST_F(DictationKeyedServiceTest,
+       TriggerSessionPreemptionBetweenUiTypesAndPolicyDisable) {
+  service_->set_use_real_stream_provider(true);
+
+  // Start a default bubble session, then preempt with a custom UI session on
+  // the same tab.
+  StartContextMenuSession();
+  ASSERT_NE(service_->session_controller(), nullptr);
+  EXPECT_EQ(custom_ui_created_count_, 0);
+  EXPECT_EQ(service_->GetActiveDictationTab(), &tab_);
+
+  bool first_ended = false;
+  base::WeakPtr<SessionController> first = service_->TriggerSession(
+      MakeCallbackTarget(base::DoNothing()), MakeHeadlessParams());
+  ASSERT_TRUE(first);
+  EXPECT_EQ(custom_ui_created_count_, 1);
+  EXPECT_EQ(service_->GetActiveDictationTab(), nullptr);
+
+  base::CallbackListSubscription first_sub =
+      first->AddSessionStateChangedCallback(
+          base::BindLambdaForTesting([&](SessionState state) {
+            if (state == SessionState::kEnded) {
+              first_ended = true;
+            }
+          }));
+
+  // Starting a second custom-UI session ends the first.
+  bool second_ended = false;
+  base::WeakPtr<SessionController> second = service_->TriggerSession(
+      MakeCallbackTarget(base::DoNothing()), MakeHeadlessParams());
+  ASSERT_TRUE(second);
+  EXPECT_TRUE(first_ended);
+  EXPECT_FALSE(first);
+
+  base::CallbackListSubscription second_sub =
+      second->AddSessionStateChangedCallback(
+          base::BindLambdaForTesting([&](SessionState state) {
+            if (state == SessionState::kEnded) {
+              second_ended = true;
+            }
+          }));
+
+  // Triggering a standard bubble session on the same tab ends the custom UI
+  // session and recreates the default UI (never reusing NoopSessionUi).
+  SessionParams bubble_params;
+  bubble_params.entry_point = DictationSessionEntryPoint::kContextMenu;
+  base::WeakPtr<SessionController> bubble = service_->TriggerSession(
+      std::make_unique<DomTarget>(TargetDetails(TargetInPage(1))),
+      std::move(bubble_params));
+  ASSERT_TRUE(bubble);
+  EXPECT_TRUE(second_ended);
+  EXPECT_FALSE(second);
+  EXPECT_EQ(custom_ui_created_count_, 2);
+  EXPECT_EQ(service_->GetActiveDictationTab(), &tab_);
+
+  // Policy disable ends an active custom-UI session and blocks new ones.
+  bool third_ended = false;
+  base::WeakPtr<SessionController> third = service_->TriggerSession(
+      MakeCallbackTarget(base::DoNothing()), MakeHeadlessParams());
+  ASSERT_TRUE(third);
+  base::CallbackListSubscription third_sub =
+      third->AddSessionStateChangedCallback(
+          base::BindLambdaForTesting([&](SessionState state) {
+            if (state == SessionState::kEnded) {
+              third_ended = true;
+            }
+          }));
+
+  profile_.GetPrefs()->SetInteger(prefs::kVoiceTypingSettings, 2);
+  EXPECT_TRUE(third_ended);
+  EXPECT_FALSE(third);
+  EXPECT_EQ(service_->session_controller(), nullptr);
+
+  EXPECT_FALSE(service_->TriggerSession(MakeCallbackTarget(base::DoNothing()),
+                                        MakeHeadlessParams()));
+}
+
+TEST_F(DictationKeyedServiceTest,
+       CallbackTargetSkipsPageContextAndDeliversRaw) {
+  service_->set_use_real_stream_provider(true);
+  std::optional<std::u16string> committed;
+
+  base::WeakPtr<SessionController> controller = service_->TriggerSession(
+      MakeCallbackTarget(base::BindLambdaForTesting(
+          [&](std::u16string text) { committed = std::move(text); })),
+      MakeHeadlessParams());
+  ASSERT_TRUE(controller);
+  StreamProvider* provider = controller->attached_stream_provider();
+  ASSERT_NE(provider, nullptr);
+  Target* target = provider->GetTarget();
+  ASSERT_NE(target, nullptr);
+  EXPECT_EQ(target->AsDomTarget(), nullptr);
+  EXPECT_EQ(target->CreateContextFetcher(), nullptr);
+
+  // CallbackTarget does not apply DOM transcription formatting, so the trailing
+  // period is expected to be preserved verbatim.
+  provider->OnTranscriptionUpdated("raw text.", /*is_final=*/true);
+  provider->OnStreamStateChanged(StreamProvider::StreamState::kComplete,
+                                 StreamErrorReason::kNone);
+  EXPECT_EQ(committed, u"raw text.");
+}
+
+TEST_F(DictationKeyedServiceTest,
+       TriggerSessionWithCustomSessionUiReceivesAudioLevelAndErrors) {
+  class RecordingSessionUi final : public NoopSessionUi {
+   public:
+    RecordingSessionUi(tabs::TabInterface& tab,
+                       SessionUiDelegate& delegate,
+                       std::vector<float>& levels,
+                       std::vector<StreamErrorReason>& errors)
+        : NoopSessionUi(tab, delegate), levels_(levels), errors_(errors) {}
+    ~RecordingSessionUi() override = default;
+
+    void UpdateAudioLevel(float audio_level) override {
+      levels_->push_back(audio_level);
+    }
+    void OnError(StreamType stream_type, StreamErrorReason reason) override {
+      errors_->push_back(reason);
+    }
+
+   private:
+    const raw_ref<std::vector<float>> levels_;
+    const raw_ref<std::vector<StreamErrorReason>> errors_;
+  };
+
+  service_->set_use_real_stream_provider(true);
+  std::vector<float> audio_levels;
+  std::vector<StreamErrorReason> error_reasons;
+
+  SessionParams params = MakeHeadlessParams();
+  params.ui_factory = base::BindLambdaForTesting(
+      [&](tabs::TabInterface& tab,
+          SessionUiDelegate& delegate) -> std::unique_ptr<SessionUi> {
+        return std::make_unique<RecordingSessionUi>(tab, delegate, audio_levels,
+                                                    error_reasons);
+      });
+
+  base::WeakPtr<SessionController> controller = service_->TriggerSession(
+      MakeCallbackTarget(base::DoNothing()), std::move(params));
+  ASSERT_TRUE(controller);
+  EXPECT_EQ(service_->GetActiveDictationTab(), nullptr);
+  EXPECT_FALSE(global_listener().IsListeningFor(hotkey()));
+
+  service_->UpdateAudioLevel(0.25f);
+  service_->UpdateAudioLevel(0.75f);
+  EXPECT_THAT(audio_levels, testing::ElementsAre(0.25f, 0.75f));
+
+  StreamProvider* provider = controller->attached_stream_provider();
+  ASSERT_NE(provider, nullptr);
+  provider->OnStreamStateChanged(StreamProvider::StreamState::kFailed,
+                                 StreamErrorReason::kNoMicrophone);
+  EXPECT_THAT(error_reasons,
+              testing::ElementsAre(StreamErrorReason::kNoMicrophone));
+  controller->EndSessionSynchronously(DictationStreamEndTrigger::kTest);
+  EXPECT_FALSE(controller);
+}
+
+TEST_F(DictationKeyedServiceTest,
+       TriggerSessionFailsClosedWhenOnboardingIncompleteAndModalUiUnavailable) {
+  profile_.GetPrefs()->SetBoolean(prefs::kPrefDictationOnboardingCompleted,
+                                  false);
+  ON_CALL(tab_, CanShowModalUI()).WillByDefault(testing::Return(false));
+
+  bool committed = false;
+  base::WeakPtr<SessionController> controller =
+      service_->TriggerSession(MakeCallbackTarget(base::BindLambdaForTesting(
+                                   [&](std::u16string) { committed = true; })),
+                               MakeHeadlessParams());
+  EXPECT_FALSE(controller);
+  EXPECT_EQ(service_->session_controller(), nullptr);
+  EXPECT_FALSE(committed);
+}
+
+TEST_F(DictationKeyedServiceTest, NoopSessionUiEndsSessionOnTabDelete) {
+  base::WeakPtr<SessionController> controller = service_->TriggerSession(
+      MakeCallbackTarget(base::DoNothing()), MakeHeadlessParams());
+  ASSERT_TRUE(controller);
+
+  // Non-delete detach (e.g. moving tab between windows) keeps session alive.
+  tab_detach_callbacks_.Notify(
+      &tab_, tabs::TabInterface::DetachReason::kInsertIntoOtherWindow);
+  EXPECT_TRUE(controller);
+  EXPECT_NE(service_->session_controller(), nullptr);
+
+  // Tab delete ends session synchronously.
+  tab_detach_callbacks_.Notify(&tab_,
+                               tabs::TabInterface::DetachReason::kDelete);
+  EXPECT_FALSE(controller);
+  EXPECT_EQ(service_->session_controller(), nullptr);
+}
+
+TEST_F(DictationKeyedServiceTest, AvailabilityChangedCallbackNotified) {
+  std::vector<bool> notifications;
+  base::CallbackListSubscription subscription =
+      service_->AddAvailabilityChangedCallback(base::BindLambdaForTesting(
+          [&](bool available) { notifications.push_back(available); }));
+
+  EXPECT_TRUE(notifications.empty());
+
+  // Disable via policy: true -> false.
+  profile_.GetPrefs()->SetInteger(prefs::kVoiceTypingSettings, 2);
+  // Redundant connector install while disabled must not re-notify.
+  service_->DidInstallConnector();
+  // Re-enable via policy: false -> true.
+  profile_.GetPrefs()->SetInteger(prefs::kVoiceTypingSettings, 0);
+  // Switching between enabled policy values (0 -> 1) or redundant connector
+  // install while already ready must not re-notify.
+  profile_.GetPrefs()->SetInteger(prefs::kVoiceTypingSettings, 1);
+  service_->DidInstallConnector();
+
+  EXPECT_THAT(notifications, testing::ElementsAre(false, true));
+}
+
+TEST_F(DictationKeyedServiceTest,
+       TriggerSessionPreemptionRecordsAutoDoneAndPreemptsSelectionOverlay) {
+  service_->set_use_real_stream_provider(true);
+  base::HistogramTester histogram_tester;
+
+  // Start a kSelectionOverlay session without a custom ui_factory.
+  service_->StartSessionForTesting(
+      tab_, EmptyTarget(), DictationSessionEntryPoint::kSelectionOverlay);
+  base::WeakPtr<SessionController> overlay_session =
+      service_->session_controller()->GetWeakPtr();
+  ASSERT_TRUE(overlay_session);
+
+  // Triggering a standard DOM session must preempt the selection-overlay
+  // session (even without ui_factory) and end its stream with
+  // kNewSessionTriggered (recording kAutoDone, not kAutoCancelled).
+  SessionParams dom_params;
+  dom_params.entry_point = DictationSessionEntryPoint::kContextMenu;
+  base::WeakPtr<SessionController> dom_session = service_->TriggerSession(
+      std::make_unique<DomTarget>(TargetDetails(TargetInPage(1))),
+      std::move(dom_params));
+  EXPECT_FALSE(overlay_session);
+  ASSERT_TRUE(dom_session);
+
+  histogram_tester.ExpectUniqueSample(kStreamExitReasonHistogramName,
+                                      DictationStreamExitStatus::kAutoDone, 1);
 }
 
 }  // namespace dictation
