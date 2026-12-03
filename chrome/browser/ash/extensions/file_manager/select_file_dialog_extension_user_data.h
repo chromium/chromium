@@ -9,7 +9,7 @@
 
 #include "base/memory/scoped_refptr.h"
 #include "base/supports_user_data.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_file_destination.h"
+#include "chrome/browser/ash/policy/dlp/dlp_file_destination.h"
 #include "ui/shell_dialogs/select_file_dialog.h"
 
 class SelectFileDialogExtension;

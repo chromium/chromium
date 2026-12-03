@@ -177,7 +177,7 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/wm/window_pin_util.h"
-#include "chrome/browser/chromeos/policy/dlp/test/mock_dlp_content_manager.h"
+#include "chrome/browser/ash/policy/dlp/test/mock_dlp_content_manager.h"
 #endif
 
 namespace extensions {

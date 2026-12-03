@@ -13,7 +13,7 @@
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_file_destination.h"
+#include "chrome/browser/ash/policy/dlp/dlp_file_destination.h"
 #include "ui/color/color_provider_source_observer.h"
 #include "ui/gfx/native_ui_types.h"  // gfx::NativeWindow
 #include "ui/shell_dialogs/select_file_dialog.h"

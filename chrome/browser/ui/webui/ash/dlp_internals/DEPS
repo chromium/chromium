@@ -9,7 +9,7 @@ include_rules = [
 
   # Other ash directories in //chrome.
   "+chrome/browser/ash/file_manager",
-  "+chrome/browser/chromeos/policy/dlp",
+  "+chrome/browser/ash/policy/dlp",
 
   # Existing dependencies within //chrome. There is an active effort to
   # refactor //chrome/browser/ui/ash to break these dependencies; see b/332804822.

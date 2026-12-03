@@ -92,14 +92,8 @@ source_set("data_controls") {
     deps += [
       "//chrome/browser/ash/policy/dlp",
       "//components/user_manager",
-
-      # Included for allow_circular_includes_from.
-      "//chrome/browser/chromeos/policy/dlp",
     ]
-    allow_circular_includes_from += [
-      "//chrome/browser/ash/policy/dlp",
-      "//chrome/browser/chromeos/policy/dlp",
-    ]
+    allow_circular_includes_from += [ "//chrome/browser/ash/policy/dlp" ]
   }
 }
 

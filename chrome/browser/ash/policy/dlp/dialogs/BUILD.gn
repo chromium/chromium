@@ -6,6 +6,10 @@ assert(is_chromeos)
 
 static_library("dialogs") {
   sources = [
+    "dlp_warn_dialog.cc",
+    "dlp_warn_dialog.h",
+    "dlp_warn_notifier.cc",
+    "dlp_warn_notifier.h",
     "files_policy_dialog.cc",
     "files_policy_dialog.h",
     "files_policy_dialog_utils.cc",
@@ -14,6 +18,8 @@ static_library("dialogs") {
     "files_policy_error_dialog.h",
     "files_policy_warn_dialog.cc",
     "files_policy_warn_dialog.h",
+    "policy_dialog_base.cc",
+    "policy_dialog_base.h",
   ]
   public_deps = [ "//chrome/browser/enterprise" ]
   deps = [
@@ -22,23 +28,48 @@ static_library("dialogs") {
     "//ash/style",
     "//base",
     "//chrome/app:generated_resources",
-    "//chrome/browser/chromeos/policy/dlp",
-    "//chrome/browser/chromeos/policy/dlp/dialogs",
     "//components/enterprise/common/proto:connectors_proto",
     "//components/enterprise/data_controls/core/browser",
     "//components/services/quarantine/public/mojom",
     "//components/services/storage/public/mojom",
     "//components/strings:components_strings",
+    "//components/vector_icons",
     "//content/common:buildflags",
     "//content/public/common:interfaces",
+    "//ui/aura",
     "//ui/base",
     "//ui/base:types",
     "//ui/base/metadata",
+    "//ui/base/mojom",
     "//ui/chromeos/strings",
+    "//ui/chromeos/styles:cros_tokens_color_mappings",
     "//ui/gfx",
     "//ui/gfx/geometry",
     "//ui/views",
     "//url",
+
+    # TODO(crbug.com/556482973): Use //chrome/browser/ash/policy/dlp
+    # instead after fixing cyclic dependency.
+    "//chromeos/dbus/dlp:dlp_proto",
+    "//storage/browser",
+  ]
+}
+
+static_library("test_support") {
+  testonly = true
+
+  sources = [
+    "mock_dlp_warn_notifier.cc",
+    "mock_dlp_warn_notifier.h",
+  ]
+
+  deps = [
+    ":dialogs",
+    "//base",
+    "//chrome/browser/ash/policy/dlp",
+    "//testing/gmock",
+    "//ui/gfx",
+    "//ui/views",
   ]
 }
 
@@ -56,9 +87,8 @@ source_set("browser_tests") {
     "//chrome/browser/ash/file_manager",
     "//chrome/browser/ash/file_manager:test_support",
     "//chrome/browser/ash/policy/dlp",
+    "//chrome/browser/ash/policy/dlp/test:test_support",
     "//chrome/browser/ash/system_web_apps",
-    "//chrome/browser/chromeos/policy/dlp",
-    "//chrome/browser/chromeos/policy/dlp/test:test_support",
     "//chrome/browser/ui:browser_window_header",
     "//chrome/browser/ui/ash/system_web_apps",
     "//chrome/common:chrome_features",

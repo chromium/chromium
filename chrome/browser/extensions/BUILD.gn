@@ -1352,6 +1352,7 @@ source_set("extensions") {
       "//chrome/browser/ash/ownership",
       "//chrome/browser/ash/platform_keys",
       "//chrome/browser/ash/policy/core",
+      "//chrome/browser/ash/policy/dlp",
       "//chrome/browser/ash/policy/handlers",
       "//chrome/browser/ash/printing",
       "//chrome/browser/ash/profiles",
@@ -1370,7 +1371,6 @@ source_set("extensions") {
       # TODO(crbug.com/40230380): Find an appropriate spot for vpn_provider.
       "//chrome/browser/chromeos/extensions/vpn_provider",
       "//chrome/browser/chromeos/extensions/wm",
-      "//chrome/browser/chromeos/policy/dlp",
       "//chrome/browser/devtools",
       "//chrome/browser/nearby_sharing/common",
       "//chrome/browser/policy:system_features_disable_list",
@@ -1901,8 +1901,8 @@ source_set("chrome_extensions_browser_client") {
   if (is_chromeos) {
     deps += [
       "//chrome/browser/ash/login/demo_mode",
+      "//chrome/browser/ash/policy/dlp",
       "//chrome/browser/ash/profiles",
-      "//chrome/browser/chromeos/policy/dlp",
       "//chromeos/ash/components/demo_mode",
       "//chromeos/components/mgs",
     ]
@@ -2298,10 +2298,10 @@ source_set("unit_tests") {
       "//chrome/browser/ash/login/smart_lock",
       "//chrome/browser/ash/login/test:user_session_test_environment_delegate",
       "//chrome/browser/ash/login/users",
+      "//chrome/browser/ash/policy/dlp",
       "//chrome/browser/ash/printing",
       "//chrome/browser/ash/scanning",
       "//chrome/browser/ash/scanning:test_support",
-      "//chrome/browser/chromeos/policy/dlp",
       "//chrome/browser/extensions/api/braille_display_private",
       "//chrome/browser/extensions/api/terminal:startup_status",
       "//chrome/browser/prefs:util",
@@ -2894,6 +2894,7 @@ source_set("browser_tests") {
       "//chrome/browser/ash/platform_keys/key_permissions:test_support",
       "//chrome/browser/ash/policy/affiliation:test_support",
       "//chrome/browser/ash/policy/core:test_support",
+      "//chrome/browser/ash/policy/dlp/test:test_support",
       "//chrome/browser/ash/policy/test_support",
       "//chrome/browser/ash/remote_apps",
       "//chrome/browser/ash/scanning",
@@ -2905,7 +2906,6 @@ source_set("browser_tests") {
       "//chrome/browser/chromeos/extensions/telemetry/api:browser_tests",
       "//chrome/browser/chromeos/extensions/vpn_provider",
       "//chrome/browser/chromeos/extensions/wm",
-      "//chrome/browser/chromeos/policy/dlp/test:test_support",
       "//chrome/browser/error_reporting:test_support",
       "//chrome/browser/extensions/api/enterprise_platform_keys_private:browser_tests",
       "//chrome/browser/guest_view",

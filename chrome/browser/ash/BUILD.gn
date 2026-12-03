@@ -351,6 +351,7 @@ if (is_chromeos_device) {
       "//chrome/browser/ash/file_manager:interactive_ui_tests",
       "//chrome/browser/ash/growth:interactive_ui_tests",
       "//chrome/browser/ash/os_feedback:interactive_ui_tests",
+      "//chrome/browser/ash/policy/dlp:interactive_ui_tests",
       "//chrome/browser/ash/printing/print_management:interactive_ui_tests",
     ]
   }

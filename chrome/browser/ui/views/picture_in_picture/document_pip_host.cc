@@ -73,7 +73,7 @@
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_features.h"
 #include "ash/public/cpp/window_properties.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_content_tab_helper.h"
+#include "chrome/browser/ash/policy/dlp/dlp_content_tab_helper.h"
 #include "ui/aura/window.h"
 #endif
 

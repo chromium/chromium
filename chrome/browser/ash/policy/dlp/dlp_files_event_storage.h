@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_ASH_POLICY_DLP_DLP_FILES_EVENT_STORAGE_H_
 
 #include <sys/types.h>
+
 #include <map>
 #include <vector>
 
@@ -14,7 +15,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_file_destination.h"
+#include "chrome/browser/ash/policy/dlp/dlp_file_destination.h"
 
 namespace policy {
 

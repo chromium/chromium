@@ -33,7 +33,7 @@
 #include "ui/base/models/image_model.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/chromeos/policy/dlp/dlp_content_manager_observer.h"
+#include "chrome/browser/ash/policy/dlp/dlp_content_manager_observer.h"
 #endif
 
 namespace content {

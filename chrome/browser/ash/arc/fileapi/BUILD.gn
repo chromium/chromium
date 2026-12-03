@@ -71,7 +71,6 @@ static_library("fileapi") {
     "//chrome/browser/ash/fusebox",
     "//chrome/browser/ash/guest_os",
     "//chrome/browser/ash/policy/dlp",
-    "//chrome/browser/chromeos/policy/dlp",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ui/select_file_policy",
     "//chrome/common",

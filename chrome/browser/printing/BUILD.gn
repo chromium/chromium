@@ -228,8 +228,8 @@ if (enable_printing) {
         ]
         deps += [
           "//chrome/browser/ash/arc/print_spooler",
+          "//chrome/browser/ash/policy/dlp",
           "//chrome/browser/ash/printing",
-          "//chrome/browser/chromeos/policy/dlp",
           "//chromeos/ash/components/browser_context_helper",
         ]
         if (use_cups) {

@@ -2,7 +2,6 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//build/config/chromeos/args.gni")
 import("//build/config/ozone.gni")
 import("//extensions/buildflags/buildflags.gni")
 import("//printing/buildflags/buildflags.gni")
@@ -25,7 +24,6 @@ group("unit_tests") {
     "//chrome/browser/chromeos/extensions/odfs_config_private:unit_tests",
     "//chrome/browser/chromeos/extensions/telemetry:unit_tests",
     "//chrome/browser/chromeos/gemini_app:unit_tests",
-    "//chrome/browser/chromeos/policy/dlp:unit_tests",
     "//chrome/browser/chromeos/reporting:unit_tests",
     "//chrome/browser/chromeos/reporting/network:unit_tests",
     "//chrome/browser/chromeos/reporting/websites:unit_tests",
@@ -51,16 +49,7 @@ group("browser_tests") {
     "//chrome/browser/chromeos/extensions/odfs_config_private:browser_tests",
     "//chrome/browser/chromeos/extensions/system_log:browser_tests",
     "//chrome/browser/chromeos/policy:browser_tests",
-    "//chrome/browser/chromeos/policy/dlp:browser_tests",
     "//chrome/browser/chromeos/reporting/network:browser_tests",
     "//chrome/browser/chromeos/reporting/websites:browser_tests",
   ]
-}
-
-if (!is_chromeos_device) {
-  group("interactive_ui_tests") {
-    testonly = true
-
-    deps = [ "//chrome/browser/chromeos/policy/dlp:interactive_ui_tests" ]
-  }
 }

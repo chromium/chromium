@@ -341,7 +341,6 @@ source_set("impl") {
       "//chrome/browser/ash/file_manager",
       "//chrome/browser/ash/policy/dlp",
       "//chrome/browser/ash/policy/skyvault",
-      "//chrome/browser/chromeos/policy/dlp",
       "//chrome/browser/content_index",
       "//chrome/browser/enterprise/connectors/analysis:obfuscation_rename_handler",
       "//chrome/browser/ui/ash/system_web_apps",
@@ -566,9 +565,8 @@ source_set("unit_tests") {
       "//chrome/browser/apps/app_service",
       "//chrome/browser/apps/app_service:test_support",
       "//chrome/browser/ash/policy/dlp",
+      "//chrome/browser/ash/policy/dlp/test:test_support",
       "//chrome/browser/ash/policy/skyvault",
-      "//chrome/browser/chromeos/policy/dlp",
-      "//chrome/browser/chromeos/policy/dlp/test:test_support",
       "//chromeos/ash/components/browser_context_helper",
       "//chromeos/ash/components/disks:test_support",
     ]

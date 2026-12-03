@@ -105,8 +105,8 @@ source_set("unit_tests") {
   ]
   if (is_chromeos) {
     deps += [
-      "//chrome/browser/chromeos/policy/dlp",
-      "//chrome/browser/chromeos/policy/dlp/test:test_support",
+      "//chrome/browser/ash/policy/dlp",
+      "//chrome/browser/ash/policy/dlp/test:test_support",
     ]
   }
 }

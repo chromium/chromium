@@ -10,10 +10,10 @@
 #include "base/files/file_path.h"
 #include "chrome/browser/ash/file_manager/io_task.h"
 #include "chrome/browser/ash/policy/dlp/dialogs/files_policy_dialog.h"
+#include "chrome/browser/ash/policy/dlp/dialogs/policy_dialog_base.h"
+#include "chrome/browser/ash/policy/dlp/dlp_file_destination.h"
+#include "chrome/browser/ash/policy/dlp/dlp_files_utils.h"
 #include "chrome/browser/ash/policy/dlp/files_policy_notification_manager.h"
-#include "chrome/browser/chromeos/policy/dlp/dialogs/policy_dialog_base.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_file_destination.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_files_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 
 using ::testing::Mock;

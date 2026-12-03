@@ -38,7 +38,7 @@ static_library("vm") {
     "//chrome/browser/ash/guest_os",
     "//chrome/browser/ash/guest_os/public",
     "//chrome/browser/ash/policy/core",
-    "//chrome/browser/chromeos/policy/dlp",
+    "//chrome/browser/ash/policy/dlp",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ui:chrome_pages",
     "//chrome/browser/ui/select_file_policy",

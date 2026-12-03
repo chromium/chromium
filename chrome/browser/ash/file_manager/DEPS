@@ -23,7 +23,6 @@ include_rules = [
   "+chrome/browser/ash/profiles",
   "+chrome/browser/ash/smb_client",
   "+chrome/browser/ash/system_web_apps",
-  "+chrome/browser/chromeos/policy/dlp",
   "+chrome/browser/download",
   "+chrome/browser/enterprise/connectors",
   "+chrome/browser/extensions/extension_service.h",

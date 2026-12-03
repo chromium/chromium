@@ -11,10 +11,10 @@
 #include <utility>
 
 #include "base/files/file_path.h"
-#include "chrome/browser/chromeos/policy/dlp/dialogs/policy_dialog_base.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_confidential_file.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_file_destination.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_files_utils.h"
+#include "chrome/browser/ash/policy/dlp/dialogs/policy_dialog_base.h"
+#include "chrome/browser/ash/policy/dlp/dlp_confidential_file.h"
+#include "chrome/browser/ash/policy/dlp/dlp_file_destination.h"
+#include "chrome/browser/ash/policy/dlp/dlp_files_utils.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/widget/widget.h"

@@ -214,8 +214,8 @@ source_set("impl") {
       "//chrome/browser/ash/arc/intent_helper",
       "//chrome/browser/ash/boca/on_task",
       "//chrome/browser/ash/input_method",
+      "//chrome/browser/ash/policy/dlp",
       "//chrome/browser/chromeos/arc",
-      "//chrome/browser/chromeos/policy/dlp",
       "//chrome/browser/ui:settings_window_manager_chromeos",
       "//chrome/browser/ui/ash/read_write_cards",
       "//chrome/browser/ui/ash/read_write_cards:read_write_cards_manager",
@@ -295,7 +295,7 @@ static_library("test_support") {
   }
 
   if (is_chromeos) {
-    deps += [ "//chrome/browser/chromeos/policy/dlp" ]
+    deps += [ "//chrome/browser/ash/policy/dlp" ]
   }
 }
 
@@ -385,8 +385,8 @@ if (!is_android) {
     if (is_chromeos) {
       sources += [ "read_write_card_observer_unittest.cc" ]
       deps += [
-        "//chrome/browser/chromeos/policy/dlp",
-        "//chrome/browser/chromeos/policy/dlp/test:test_support",
+        "//chrome/browser/ash/policy/dlp",
+        "//chrome/browser/ash/policy/dlp/test:test_support",
         "//chrome/browser/ui/ash/read_write_cards",
       ]
     }

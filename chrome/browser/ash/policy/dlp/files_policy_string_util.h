@@ -8,7 +8,7 @@
 #include <string>
 
 #include "chrome/browser/ash/policy/dlp/dialogs/files_policy_dialog.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_files_utils.h"
+#include "chrome/browser/ash/policy/dlp/dlp_files_utils.h"
 
 namespace policy::files_string_util {
 // Returns the title for notification or dialog informing the user that the

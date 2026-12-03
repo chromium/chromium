@@ -19,7 +19,7 @@ static_library("dlp_internals") {
     "//ash/constants",
     "//base",
     "//chrome/browser/ash/file_manager",
-    "//chrome/browser/chromeos/policy/dlp",
+    "//chrome/browser/ash/policy/dlp",
     "//chrome/browser/enterprise/data_controls",
     "//chrome/browser/resources/chromeos/dlp_internals:resources",
     "//chromeos/ash/components/browser_context_helper",

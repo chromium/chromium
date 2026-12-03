@@ -8,7 +8,7 @@
 #include "base/test/test_mock_time_task_runner.h"
 #include "chrome/browser/ash/policy/dlp/dlp_files_controller_ash.h"
 #include "chrome/browser/ash/policy/dlp/dlp_files_event_storage.h"
-#include "chrome/browser/chromeos/policy/dlp/test/dlp_files_test_base.h"
+#include "chrome/browser/ash/policy/dlp/test/dlp_files_test_base.h"
 #include "chrome/browser/enterprise/data_controls/dlp_reporting_manager_test_helper.h"
 #include "chrome/browser/policy/messaging_layer/public/report_client_test_util.h"
 #include "chrome/test/base/testing_browser_process.h"

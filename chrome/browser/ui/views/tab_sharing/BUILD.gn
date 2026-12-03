@@ -64,7 +64,7 @@ source_set("tab_sharing") {
   ]
 
   if (is_chromeos) {
-    deps += [ "//chrome/browser/chromeos/policy/dlp" ]
+    deps += [ "//chrome/browser/ash/policy/dlp" ]
   }
 }
 
@@ -145,7 +145,7 @@ source_set("browser_tests") {
   ]
 
   if (is_chromeos) {
-    deps += [ "//chrome/browser/chromeos/policy/dlp" ]
+    deps += [ "//chrome/browser/ash/policy/dlp" ]
   }
 }
 

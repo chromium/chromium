@@ -75,7 +75,7 @@
 #include "url/origin.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/chromeos/policy/dlp/dlp_content_tab_helper.h"
+#include "chrome/browser/ash/policy/dlp/dlp_content_tab_helper.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #include "components/enterprise/buildflags/buildflags.h"

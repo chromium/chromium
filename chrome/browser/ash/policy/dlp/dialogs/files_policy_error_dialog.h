@@ -9,8 +9,8 @@
 
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ash/policy/dlp/dialogs/files_policy_dialog.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_confidential_file.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_files_utils.h"
+#include "chrome/browser/ash/policy/dlp/dlp_confidential_file.h"
+#include "chrome/browser/ash/policy/dlp/dlp_files_utils.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/gfx/native_ui_types.h"
 

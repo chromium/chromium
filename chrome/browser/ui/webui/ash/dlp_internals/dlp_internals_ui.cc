@@ -5,8 +5,8 @@
 #include "chrome/browser/ui/webui/ash/dlp_internals/dlp_internals_ui.h"
 
 #include "ash/constants/url_constants.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_rules_manager.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_rules_manager_factory.h"
+#include "chrome/browser/ash/policy/dlp/dlp_rules_manager.h"
+#include "chrome/browser/ash/policy/dlp/dlp_rules_manager_factory.h"
 #include "chrome/grit/dlp_internals_resources.h"
 #include "chrome/grit/dlp_internals_resources_map.h"
 #include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"

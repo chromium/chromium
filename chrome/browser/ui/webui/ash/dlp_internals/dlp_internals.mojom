@@ -30,7 +30,7 @@ struct DataTransferEndpoint {
 };
 
 // Represents DLP content restrictions.
-// See chrome/browser/chromeos/policy/dlp/dlp_content_restriction_set.h
+// See chrome/browser/ash/policy/dlp/dlp_content_restriction_set.h
 // for DlpContentRestriction enum.
 enum ContentRestriction {
   kScreenshot = 0,
