@@ -579,6 +579,13 @@ class ContextualSearchSessionHandle {
   // `TabInfo::pending_delayed_upload`, in attach order.
   std::vector<SessionID> GetPendingDelayedTabIds() const;
 
+  // Discards an unsubmitted pending delayed tab entry matching `token` without
+  // removing restored or submitted context for the same tab (e.g. when dropping
+  // an ephemeral auto-suggested tab). Returns the removed `TabInfo::tab_id`, if
+  // any.
+  std::optional<int32_t> RemovePendingDelayedTab(
+      const base::UnguessableToken& token);
+
   // Deletes the tab that `token` refers to, e.g. when the user removes its
   // chip. Unlike `DeleteFile()`, which deletes exactly `token` and keeps the
   // tab attached if `token` is no longer its current token, this also deletes

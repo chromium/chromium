@@ -14,6 +14,7 @@
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
+#include "chrome/browser/contextual_search/contextual_search_service_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
 #include "chrome/browser/contextual_tasks/active_task_context_provider.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_cookie_synchronizer.h"
@@ -31,6 +32,8 @@
 #include "chrome/browser/tab_list/mock_tab_list_interface.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/contextual_search/contextual_search_metrics_recorder.h"
+#include "components/contextual_search/contextual_search_service.h"
+#include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/contextual_search/contextual_search_types.h"
 #include "components/contextual_search/mock_contextual_search_session_handle.h"
 #include "components/contextual_search/pref_names.h"
@@ -4878,6 +4881,157 @@ TEST_F(
   EXPECT_FALSE(context_state_messages.back().has_explicit_context());
 
   user_data->SetSearchMessageDispatcherForTesting(base::NullCallback());
+  webui::SetBrowserWindowInterface(web_contents_, nullptr);
+}
+
+TEST_F(
+    ContextualTasksWebContentsUserDataTest,
+    UpdateImplicitTabContext_TabSwitchWithTitleChangeKeepsRestoredTabsAndUnderline) {
+  base::test::ScopedFeatureList feature_list{kContextualTasksContextLibrary};
+
+  ui::UnownedUserDataHost unowned_user_data_host;
+  testing::NiceMock<MockBrowserWindowInterface> mock_browser_window;
+  ON_CALL(mock_browser_window, GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(unowned_user_data_host));
+  testing::NiceMock<MockTabListInterface> mock_tab_list;
+  ui::ScopedUnownedUserData<TabListInterface> tab_list_registration(
+      unowned_user_data_host, mock_tab_list);
+  testing::NiceMock<MockActiveTaskContextProvider>
+      mock_active_task_context_provider;
+  ui::ScopedUnownedUserData<ActiveTaskContextProvider>
+      active_task_context_provider_registration(
+          unowned_user_data_host, mock_active_task_context_provider);
+  testing::NiceMock<MockContextualTasksPanelController> mock_panel_controller(
+      &mock_browser_window);
+  ON_CALL(mock_panel_controller, IsPanelOpenForContextualTask())
+      .WillByDefault(testing::Return(true));
+  ON_CALL(mock_panel_controller, GetActiveWebContents())
+      .WillByDefault(testing::Return(web_contents_.get()));
+  ON_CALL(mock_panel_controller, GetPanelWebContentsList())
+      .WillByDefault(testing::Return(
+          std::vector<content::WebContents*>{web_contents_.get()}));
+  webui::SetBrowserWindowInterface(web_contents_, &mock_browser_window);
+
+  content::WebContents* giant_panda_contents =
+      web_contents_factory_->CreateWebContents(profile_.get());
+  sessions::SessionTabHelper::CreateForWebContents(giant_panda_contents,
+                                                   base::NullCallback());
+  const GURL giant_panda_url("https://en.wikipedia.org/wiki/Giant_panda");
+  content::WebContentsTester::For(giant_panda_contents)
+      ->NavigateAndCommit(giant_panda_url);
+  content::WebContentsTester::For(giant_panda_contents)
+      ->SetTitle(u"Giant panda - Wikipedia");
+  const SessionID giant_panda_id =
+      sessions::SessionTabHelper::IdForTab(giant_panda_contents);
+
+  content::WebContents* red_panda_contents =
+      web_contents_factory_->CreateWebContents(profile_.get());
+  sessions::SessionTabHelper::CreateForWebContents(red_panda_contents,
+                                                   base::NullCallback());
+  const GURL red_panda_url("https://en.wikipedia.org/wiki/Red_panda");
+  content::WebContentsTester::For(red_panda_contents)
+      ->NavigateAndCommit(red_panda_url);
+  content::WebContentsTester::For(red_panda_contents)
+      ->SetTitle(u"Red panda - Wikipedia");
+  const SessionID red_panda_id =
+      sessions::SessionTabHelper::IdForTab(red_panda_contents);
+
+  tabs::MockTabInterface giant_panda_tab;
+  ON_CALL(giant_panda_tab, GetContents())
+      .WillByDefault(testing::Return(giant_panda_contents));
+  ON_CALL(giant_panda_tab, GetBrowserWindowInterface())
+      .WillByDefault(testing::Return(&mock_browser_window));
+
+  tabs::MockTabInterface red_panda_tab;
+  ON_CALL(red_panda_tab, GetContents())
+      .WillByDefault(testing::Return(red_panda_contents));
+  ON_CALL(red_panda_tab, GetBrowserWindowInterface())
+      .WillByDefault(testing::Return(&mock_browser_window));
+
+  std::vector<tabs::TabInterface*> all_tabs = {&giant_panda_tab,
+                                               &red_panda_tab};
+  tabs::TabInterface* active_tab = &giant_panda_tab;
+  ON_CALL(mock_tab_list, GetActiveTab()).WillByDefault([&active_tab]() {
+    return active_tab;
+  });
+  ON_CALL(mock_tab_list, GetAllTabs())
+      .WillByDefault(testing::ReturnPointee(&all_tabs));
+
+  auto* search_service =
+      ContextualSearchServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(search_service, nullptr);
+  auto session_handle = search_service->CreateSessionForTesting(
+      std::make_unique<testing::NiceMock<
+          contextual_search::MockContextualSearchContextController>>(),
+      nullptr);
+  session_handle->CheckSearchContentSharingSettings(profile_->GetPrefs());
+  auto* real_handle = session_handle.get();
+  ContextualSearchWebContentsHelper::GetOrCreateForWebContents(web_contents_)
+      ->SetTaskSession(std::nullopt, std::move(session_handle),
+                       /*input_state_model=*/nullptr);
+
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          web_contents_);
+  ASSERT_NE(user_data, nullptr);
+  user_data->OnHandshakeComplete();
+
+  lens::SearchToClientMessage page_changed_msg;
+  page_changed_msg.mutable_on_page_changed()->set_is_zero_state(false);
+  std::vector<uint8_t> page_changed_bytes(page_changed_msg.ByteSizeLong());
+  page_changed_msg.SerializeToArray(page_changed_bytes.data(),
+                                    page_changed_bytes.size());
+  ASSERT_TRUE(user_data->OnSearchMessageReceived(page_changed_bytes));
+
+  // Restore both tabs with server-normalized titles that differ from the live
+  // WebContents titles.
+  lens::SearchToClientMessage message;
+  auto* update = message.mutable_update_thread_context_library();
+  auto* tab1_ctx = update->add_contexts();
+  tab1_ctx->set_context_id(101);
+  tab1_ctx->set_has_chrome_tab_data(true);
+  tab1_ctx->mutable_webpage()->set_url(giant_panda_url.spec());
+  tab1_ctx->mutable_webpage()->set_title("Giant panda");
+
+  auto* tab2_ctx = update->add_contexts();
+  tab2_ctx->set_context_id(102);
+  tab2_ctx->set_has_chrome_tab_data(true);
+  tab2_ctx->mutable_webpage()->set_url(red_panda_url.spec());
+  tab2_ctx->mutable_webpage()->set_title("Red panda");
+
+  std::vector<uint8_t> bytes(message.ByteSizeLong());
+  message.SerializeToArray(bytes.data(), bytes.size());
+  ASSERT_TRUE(user_data->OnSearchMessageReceived(bytes));
+
+  ASSERT_EQ(real_handle->GetTabContextState().restored.size(), 2u);
+  EXPECT_EQ(real_handle->GetTabContextState().restored[0].tab_id,
+            giant_panda_id.id());
+  EXPECT_EQ(real_handle->GetTabContextState().restored[1].tab_id,
+            red_panda_id.id());
+  EXPECT_TRUE(real_handle->GetTabContextState().attached.empty());
+
+  // Switching to the Red panda tab (even after a dynamic title change) and
+  // back to Giant panda must not remove tab underlines, evict restored context,
+  // or demote either tab to an ephemeral `implicit_tab_`.
+  EXPECT_CALL(mock_active_task_context_provider,
+              RemoveLocalTabUnderline(testing::_, testing::_))
+      .Times(0);
+  content::WebContentsTester::For(red_panda_contents)
+      ->SetTitle(u"Red panda (updated) - Wikipedia");
+  active_tab = &red_panda_tab;
+  user_data->UpdateImplicitTabContext();
+  EXPECT_EQ(real_handle->GetTabContextState().restored.size(), 2u);
+  EXPECT_TRUE(real_handle->GetTabContextState().attached.empty());
+
+  active_tab = &giant_panda_tab;
+  user_data->UpdateImplicitTabContext();
+  ASSERT_EQ(real_handle->GetTabContextState().restored.size(), 2u);
+  EXPECT_EQ(real_handle->GetTabContextState().restored[0].tab_id,
+            giant_panda_id.id());
+  EXPECT_EQ(real_handle->GetTabContextState().restored[1].tab_id,
+            red_panda_id.id());
+  EXPECT_TRUE(real_handle->GetTabContextState().attached.empty());
+
   webui::SetBrowserWindowInterface(web_contents_, nullptr);
 }
 #endif

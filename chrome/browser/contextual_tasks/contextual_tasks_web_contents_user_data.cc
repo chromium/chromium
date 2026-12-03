@@ -2681,12 +2681,10 @@ void ContextualTasksWebContentsUserData::UpdateImplicitTabContext() {
       std::ranges::any_of(
           GetPrimaryPageSearchState().committed_url_resources,
           [&](const contextual_tasks::UrlResource& resource) {
-            return !resource.url.is_empty() &&
-                   IsCommittedResourceActive(resource, *session_handle) &&
-                   (resource.url == last_committed_url ||
-                    session_handle->AreUrlsEquivalent(
-                        resource.url, resource.title.value_or(""),
-                        last_committed_url, tab_title));
+            return session_handle->AreUrlsEquivalent(
+                       resource.url, resource.title.value_or(""),
+                       last_committed_url, tab_title) &&
+                   IsCommittedResourceActive(resource, *session_handle);
           });
   if (already_in_task_resources ||
       session_handle->HasTabInContext(
@@ -2797,7 +2795,7 @@ void ContextualTasksWebContentsUserData::RemoveImplicitTabContext() {
     return;
   }
   [[maybe_unused]] const std::optional<int32_t> session_tab_id =
-      session_handle->DeleteTabContext(old_token);
+      session_handle->RemovePendingDelayedTab(old_token);
   OnTabContextRemoved(old_token);
 #if !BUILDFLAG(IS_ANDROID)
   RemoveAttachedTabUnderline(session_tab_id, *this,

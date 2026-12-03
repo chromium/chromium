@@ -1491,6 +1491,31 @@ std::vector<SessionID> ContextualSearchSessionHandle::GetPendingDelayedTabIds()
   return tab_ids;
 }
 
+std::optional<int32_t> ContextualSearchSessionHandle::RemovePendingDelayedTab(
+    const base::UnguessableToken& token) {
+  std::optional<int32_t> removed_tab_id;
+  const bool attached_removed =
+      std::erase_if(tab_context_.attached, [&](const TabInfo& tab) {
+        if (!tab.pending_delayed_upload || tab.context_token != token) {
+          return false;
+        }
+        removed_tab_id = tab.tab_id;
+        return true;
+      }) > 0;
+  if (!attached_removed) {
+    return std::nullopt;
+  }
+  if (auto it = delayed_tab_token_ids_.find(token);
+      it != delayed_tab_token_ids_.end()) {
+    if (!removed_tab_id.has_value()) {
+      removed_tab_id = it->second.id();
+    }
+    delayed_tab_token_ids_.erase(it);
+  }
+  NotifyTabContextSubscribers();
+  return removed_tab_id;
+}
+
 std::optional<int32_t> ContextualSearchSessionHandle::DeleteTabContext(
     const base::UnguessableToken& token) {
   // Superseded tab uploads keep their tab in their file info, and delayed tab
@@ -1682,11 +1707,16 @@ ContextualSearchSessionHandle::OnTabClosedOrNavigated(
   }
 
   auto* context_controller = GetController();
-  auto is_url_equivalent_to_current = [&](const GURL& url,
-                                          const std::string& title) {
-    if (!current_url.has_value() || !current_url->is_valid() ||
-        url.is_empty() || !url.is_valid()) {
+  const bool tab_was_closed = !current_url.has_value();
+  auto should_keep_for_current_url = [&](const GURL& url,
+                                         const std::string& title) {
+    if (tab_was_closed) {
       return false;
+    }
+    // Keep pre-commit entries while both the stored URL and the tab's current
+    // URL are empty; evict them once the tab closes or commits a real URL.
+    if (url.is_empty() && current_url->is_empty()) {
+      return true;
     }
     return AreUrlsEquivalent(url, title, *current_url,
                              current_title.value_or(""));
@@ -1715,7 +1745,7 @@ ContextualSearchSessionHandle::OnTabClosedOrNavigated(
           tab_url = *info->tab_url;
           tab_title = info->tab_title.value_or("");
         }
-        if (is_url_equivalent_to_current(tab_url, tab_title)) {
+        if (should_keep_for_current_url(tab_url, tab_title)) {
           return false;
         }
 
@@ -1754,9 +1784,8 @@ ContextualSearchSessionHandle::OnTabClosedOrNavigated(
       if (!info || info->tab_session_id != tab_session_id) {
         return false;
       }
-      if (info->tab_url.has_value() &&
-          is_url_equivalent_to_current(*info->tab_url,
-                                       info->tab_title.value_or(""))) {
+      if (should_keep_for_current_url(info->tab_url.value_or(GURL()),
+                                      info->tab_title.value_or(""))) {
         return false;
       }
       append_unique_token(token);
@@ -1776,9 +1805,8 @@ ContextualSearchSessionHandle::OnTabClosedOrNavigated(
       if (!info || info->tab_session_id != tab_session_id) {
         return false;
       }
-      if (info->tab_url.has_value() &&
-          is_url_equivalent_to_current(*info->tab_url,
-                                       info->tab_title.value_or(""))) {
+      if (should_keep_for_current_url(info->tab_url.value_or(GURL()),
+                                      info->tab_title.value_or(""))) {
         return false;
       }
       append_unique_token(token);
@@ -1817,7 +1845,7 @@ ContextualSearchSessionHandle::OnTabClosedOrNavigated(
         if (tab.tab_id != tab_session_id.id()) {
           return false;
         }
-        if (is_url_equivalent_to_current(tab.url, tab.title)) {
+        if (should_keep_for_current_url(tab.url, tab.title)) {
           return false;
         }
         const bool already_displaced = std::ranges::any_of(
@@ -1836,7 +1864,9 @@ ContextualSearchSessionHandle::OnTabClosedOrNavigated(
   // 5. Clear stale deselection entry if the tab closed or navigated away.
   if (auto it = tab_context_.deselected.find(tab_session_id);
       it != tab_context_.deselected.end()) {
-    if (!is_url_equivalent_to_current(it->second.first, it->second.second)) {
+    if (tab_was_closed ||
+        !AreUrlsEquivalent(it->second.first, it->second.second, *current_url,
+                           current_title.value_or(""))) {
       tab_context_.deselected.erase(it);
     }
   }
@@ -1858,10 +1888,7 @@ bool ContextualSearchSessionHandle::IsTabDisplaced(
   const int32_t tab_id = tab_session_id.id();
   auto matches_url = [&](const GURL& other_url,
                          const std::string& other_title) {
-    if (url.is_empty() || other_url.is_empty()) {
-      return true;
-    }
-    return url == other_url ||
+    return url.is_empty() || other_url.is_empty() ||
            AreUrlsEquivalent(url, title, other_url, other_title);
   };
   const bool in_displaced =
@@ -2134,16 +2161,8 @@ bool ContextualSearchSessionHandle::IsTabDeselected(
     return false;
   }
 
-  bool is_equivalent = false;
-  if (auto* validator = GetTabValidator()) {
-    is_equivalent = validator->AreUrlsEquivalent(
-        it->second.first, it->second.second, current_url, current_title);
-  } else {
-    is_equivalent =
-        it->second.first.GetWithoutRef() == current_url.GetWithoutRef();
-  }
-
-  if (!is_equivalent) {
+  if (!AreUrlsEquivalent(it->second.first, it->second.second, current_url,
+                         current_title)) {
     tab_context_.deselected.erase(it);
     return false;
   }
@@ -2155,6 +2174,12 @@ bool ContextualSearchSessionHandle::AreUrlsEquivalent(
     const std::string& title1,
     const GURL& url2,
     const std::string& title2) const {
+  if (!url1.is_valid() || !url2.is_valid()) {
+    return false;
+  }
+  if (url1 == url2) {
+    return true;
+  }
   if (auto* validator = GetTabValidator()) {
     return validator->AreUrlsEquivalent(url1, title1, url2, title2);
   }
@@ -2167,9 +2192,7 @@ bool ContextualSearchSessionHandle::HasTabInContext(
     const std::string& title,
     std::optional<base::UnguessableToken> ignored_token) const {
   auto shows_same_page = [&](const TabInfo& tab) {
-    return !tab.url.is_empty() &&
-           (tab.url == url ||
-            AreUrlsEquivalent(tab.url, tab.title, url, title));
+    return AreUrlsEquivalent(tab.url, tab.title, url, title);
   };
   if (std::ranges::any_of(tab_context_.restored, shows_same_page)) {
     return true;

@@ -3315,6 +3315,28 @@ TEST_F(ComposeboxInputPlateMediatorTest,
   EXPECT_EQ(consumer_.items[1].state, ComposeboxInputItemState::kLoading);
 }
 
+// Tests that an attached tab item with an empty URL stays matched to its
+// pre-commit WebState while the WebState's visible URL is also empty, and stops
+// matching once the WebState navigates to a non-empty URL.
+TEST_F(ComposeboxInputPlateMediatorTest,
+       EmptyUrlTabItemMatchesPreCommitWebStateUntilNavigated) {
+  StubPageContextExtraction();
+  web::FakeWebState* active_web_state =
+      static_cast<web::FakeWebState*>(web_state_list_->GetActiveWebState());
+  active_web_state->SetVisibleURL(GURL());
+  web::WebStateID tab_id = active_web_state->GetUniqueIdentifier();
+
+  [mediator_
+      attachTabSelection:ComposeboxTabSelection{.selected_ids = {tab_id}}];
+  ASSERT_EQ(consumer_.items.count, 1U);
+  EXPECT_TRUE(consumer_.items.firstObject.tabURL.is_empty());
+  EXPECT_TRUE([mediator_ attachedWebStateIDsInCurrentContext].contains(tab_id));
+
+  active_web_state->SetVisibleURL(GURL("https://example.com"));
+  EXPECT_FALSE(
+      [mediator_ attachedWebStateIDsInCurrentContext].contains(tab_id));
+}
+
 // Tests that refreshing the auto-attached active tab in Co-browse, as focusing
 // the omnibox again does, keeps the in-flight page context extraction of a tab
 // attached from the tab picker.
