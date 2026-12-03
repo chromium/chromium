@@ -7,8 +7,14 @@ import("//build/config/apple/swift_source_set.gni")
 swift_source_set("live_activity") {
   module_name = "ios_chrome_widget_kit_extension_live_activity"
   bridge_header = "live_activity_swift_bridge.h"
-  sources = [ "first_run_live_activity.swift" ]
-  deps = [ "//ios/chrome/common/app_group:helper" ]
+  sources = [
+    "first_run_live_activity.swift",
+    "first_run_live_activity_views.swift",
+  ]
+  deps = [
+    "//ios/chrome/common/app_group:helper",
+    "//ios/chrome/common/ui/colors/resources",
+  ]
   public_deps = [ "//ios/chrome/common/live_activity" ]
   frameworks = [
     "ActivityKit.framework",

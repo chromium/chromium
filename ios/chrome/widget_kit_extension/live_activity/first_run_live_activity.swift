@@ -16,9 +16,8 @@ public struct FirstRunLiveActivity: Widget {
   public init() {}
 
   public var body: some WidgetConfiguration {
-    ActivityConfiguration(for: FirstRunActivityAttributes.self) { _ in
-      // TODO(crbug.com/466213758): Render the Lock Screen banner view.
-      EmptyView()
+    ActivityConfiguration(for: FirstRunActivityAttributes.self) { context in
+      FirstRunLiveActivityLockScreenView(context: context)
         .widgetURL(Self.deepLinkURL)
     } dynamicIsland: { _ in
       DynamicIsland {

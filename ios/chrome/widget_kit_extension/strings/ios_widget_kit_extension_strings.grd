@@ -191,6 +191,36 @@
       <message name="IDS_IOS_WIDGET_KIT_EXTENSION_DELETED_ACCOUNT" desc="Accessibility label for the deleted account ui on widget" meaning="String used in the deleted account ui to tell the user to change the account used in the widget. [iOS only]">
         The account used with the widget was removed. To select a different account, tap Edit Widget.
       </message>
+      <message name="IDS_IOS_WIDGET_KIT_EXTENSION_FRE_LIVE_ACTIVITY_ACCESSIBILITY_LABEL" desc="Accessibility label for the First Run Experience Live Activity widget. [CHAR_LIMIT=40][iOS only]" meaning="VoiceOver accessibility label for the First Run Experience Live Activity on the Lock Screen and Dynamic Island. [iOS only]">
+        Chrome setup progress
+      </message>
+      <message name="IDS_IOS_WIDGET_KIT_EXTENSION_FRE_LIVE_ACTIVITY_ACCESSIBILITY_VALUE" desc="Accessibility value for the First Run Experience Live Activity progress bar showing the percentage completed. [CHAR_LIMIT=40][iOS only]" meaning="VoiceOver accessibility value for the First Run Experience Live Activity progress percentage. [iOS only]">
+        <ph name="PROGRESS_PERCENTAGE">$1<ex>20%</ex></ph> complete
+      </message>
+      <message name="IDS_IOS_WIDGET_KIT_EXTENSION_FRE_LIVE_ACTIVITY_DEFAULT_BROWSER_SUBTITLE" desc="Eyebrow subtitle shown on the First Run Experience Live Activity when the user is on the Default Browser promo step. [CHAR_LIMIT=40][iOS only]" meaning="Subtitle for the Default Browser step of the First Run Experience Live Activity. [iOS only]">
+        Welcome to Chrome
+      </message>
+      <message name="IDS_IOS_WIDGET_KIT_EXTENSION_FRE_LIVE_ACTIVITY_DEFAULT_BROWSER_TITLE" desc="Headline title shown on the First Run Experience Live Activity when the user is on the Default Browser promo step. [CHAR_LIMIT=70][iOS only]" meaning="Title for the Default Browser step of the First Run Experience Live Activity. [iOS only]">
+        Finish setup to get the best of Chrome
+      </message>
+      <message name="IDS_IOS_WIDGET_KIT_EXTENSION_FRE_LIVE_ACTIVITY_HISTORY_SYNC_SUBTITLE" desc="Eyebrow subtitle shown on the First Run Experience Live Activity when the user is on the History Sync step. [CHAR_LIMIT=40][iOS only]">
+        Make Chrome your own
+      </message>
+      <message name="IDS_IOS_WIDGET_KIT_EXTENSION_FRE_LIVE_ACTIVITY_HISTORY_SYNC_TITLE" desc="Headline title shown on the First Run Experience Live Activity when the user is on the History Sync step. [CHAR_LIMIT=70][iOS only]" meaning="Title for the History Sync step of the First Run Experience Live Activity. [iOS only]">
+        Access your tabs and history across devices
+      </message>
+      <message name="IDS_IOS_WIDGET_KIT_EXTENSION_FRE_LIVE_ACTIVITY_LENS_PROMO_SUBTITLE" desc="Eyebrow subtitle shown on the First Run Experience Live Activity when the user is on the Interactive Lens promo step. [CHAR_LIMIT=40][iOS only]" meaning="Subtitle for the Interactive Lens promo step of the First Run Experience Live Activity. [iOS only]">
+        Almost there!
+      </message>
+      <message name="IDS_IOS_WIDGET_KIT_EXTENSION_FRE_LIVE_ACTIVITY_LENS_PROMO_TITLE" desc="Headline title shown on the First Run Experience Live Activity when the user is on the Interactive Lens promo step. [CHAR_LIMIT=70][iOS only]" meaning="Title for the Interactive Lens promo step of the First Run Experience Live Activity. [iOS only]">
+        Complete one more step to get the best of Chrome
+      </message>
+      <message name="IDS_IOS_WIDGET_KIT_EXTENSION_FRE_LIVE_ACTIVITY_SIGN_IN_SUBTITLE" desc="Eyebrow subtitle shown on the First Run Experience Live Activity when the user is on the Sign-In step. [CHAR_LIMIT=40][iOS only]">
+        Make Chrome your own
+      </message>
+      <message name="IDS_IOS_WIDGET_KIT_EXTENSION_FRE_LIVE_ACTIVITY_SIGN_IN_TITLE" desc="Headline title shown on the First Run Experience Live Activity when the user is on the Sign-In step. [CHAR_LIMIT=70][iOS only]" meaning="Title for the Sign-In step of the First Run Experience Live Activity. [iOS only]">
+        Sign in to get your bookmarks and more
+      </message>
       <message name="IDS_IOS_WIDGET_KIT_EXTENSION_GAME_A11Y_LABEL" desc="Accessibility label for the dino game widget" meaning="Accessibility label for the dino game widget [CHAR_LIMIT=40][iOS only]">
         Jump into Chrome Dino Game
       </message>

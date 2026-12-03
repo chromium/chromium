@@ -8,6 +8,13 @@ bundle_data_xcassets("resources") {
   catalog = "Assets.xcassets"
   sources = [
     "Assets.xcassets/Contents.json",
+    "Assets.xcassets/first_run_live_activity_chrome_logo.imageset/Contents.json",
+    "Assets.xcassets/first_run_live_activity_chrome_logo.imageset/first_run_live_activity_chrome_logo_dark.png",
+    "Assets.xcassets/first_run_live_activity_chrome_logo.imageset/first_run_live_activity_chrome_logo_dark@2x.png",
+    "Assets.xcassets/first_run_live_activity_chrome_logo.imageset/first_run_live_activity_chrome_logo_dark@3x.png",
+    "Assets.xcassets/first_run_live_activity_chrome_logo.imageset/first_run_live_activity_chrome_logo_light.png",
+    "Assets.xcassets/first_run_live_activity_chrome_logo.imageset/first_run_live_activity_chrome_logo_light@2x.png",
+    "Assets.xcassets/first_run_live_activity_chrome_logo.imageset/first_run_live_activity_chrome_logo_light@3x.png",
     "Assets.xcassets/lockscreen_chrome_logo.imageset/Contents.json",
     "Assets.xcassets/lockscreen_chrome_logo.imageset/lockscreen_chrome_logo.png",
     "Assets.xcassets/lockscreen_chrome_logo.imageset/lockscreen_chrome_logo@2x.png",
