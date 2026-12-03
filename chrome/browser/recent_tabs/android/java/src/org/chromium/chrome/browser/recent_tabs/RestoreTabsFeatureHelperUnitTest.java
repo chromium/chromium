@@ -5,7 +5,6 @@
 package org.chromium.chrome.browser.recent_tabs;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -53,6 +52,8 @@ import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeaturesJni;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
+import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.browser.tabmodel.TabModelType;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.FeatureConstants;
@@ -351,7 +352,7 @@ public class RestoreTabsFeatureHelperUnitTest {
         Assert.assertArrayEquals(new int[0], result);
         verify(mTabCreatorManager, never()).getTabCreator(/* incognito= */ false);
         verify(mForeignSessionHelperJniMock, never())
-                .openForeignSessionTabsAsBackgroundTabs(any(), any(), any(), any(), anyBoolean());
+                .openForeignSessionTabsAsBackgroundTabs(any(), any(), any(), any());
     }
 
     @Test
@@ -382,8 +383,7 @@ public class RestoreTabsFeatureHelperUnitTest {
                         eq(mNativeForeignSessionHelper),
                         eq(newTab),
                         eq(new int[] {101, 102}),
-                        eq("test_tag"),
-                        eq(false)))
+                        eq("test_tag")))
                 .thenReturn(new int[] {7, Tab.INVALID_TAB_ID});
 
         var userActionTester = new UserActionTester();
@@ -400,32 +400,66 @@ public class RestoreTabsFeatureHelperUnitTest {
                         eq(mNativeForeignSessionHelper),
                         eq(newTab),
                         eq(new int[] {101, 102}),
-                        eq("test_tag"),
-                        eq(false));
+                        eq("test_tag"));
     }
 
     @Test
-    public void testOpenForeignSessionTabsInBackground_returnsIdsForAnchor() {
+    public void testOpenForeignSessionTabsInBackground_returnsIdsForTabModel() {
         ForeignSessionHelper foreignSessionHelper = new ForeignSessionHelper(mProfile);
-        Tab anchorTab = mock(Tab.class);
+        TabModel tabModel = mock(TabModel.class);
+        when(tabModel.getTabModelType()).thenReturn(TabModelType.STANDARD);
+        ForeignSessionTab tab1 =
+                new ForeignSessionTab(JUnitTestGURLs.URL_1, "title1", 32L, 32L, 101);
+        ForeignSessionTab tab2 =
+                new ForeignSessionTab(JUnitTestGURLs.URL_2, "title2", 33L, 33L, 102);
+        ForeignSession session =
+                new ForeignSession("test_tag", "iPhone", 32L, List.of(), FormFactor.PHONE);
+        when(mForeignSessionHelperJniMock.openForeignSessionTabsInBackground(
+                        mNativeForeignSessionHelper, tabModel, new int[] {101, 102}, "test_tag"))
+                .thenReturn(new int[] {7, Tab.INVALID_TAB_ID});
+
+        UserActionTester userActionTester = new UserActionTester();
+        int[] result =
+                foreignSessionHelper.openForeignSessionTabsInBackground(
+                        List.of(tab1, tab2), session, tabModel);
+
+        Assert.assertArrayEquals(new int[] {7, Tab.INVALID_TAB_ID}, result);
+        Assert.assertEquals(1, userActionTester.getActionCount("MobileCrossDeviceTabJourney"));
+        userActionTester.tearDown();
+    }
+
+    @Test
+    public void testOpenForeignSessionTabsInBackground_skipsNativeForEmptyOrInvalidModel() {
+        ForeignSessionHelper foreignSessionHelper = new ForeignSessionHelper(mProfile);
         ForeignSessionTab tab1 =
                 new ForeignSessionTab(JUnitTestGURLs.URL_1, "title1", 32L, 32L, 101);
         ForeignSession session =
-                new ForeignSession(
-                        "test_tag",
-                        "John's iPhone 6",
-                        32L,
-                        Collections.emptyList(),
-                        FormFactor.PHONE);
-        when(mForeignSessionHelperJniMock.openForeignSessionTabsAsBackgroundTabs(
-                        mNativeForeignSessionHelper, anchorTab, new int[] {101}, "test_tag", true))
-                .thenReturn(new int[] {7});
+                new ForeignSession("test_tag", "iPhone", 32L, List.of(), FormFactor.PHONE);
 
-        int[] result =
+        TabModel standardModel = mock(TabModel.class);
+        when(standardModel.getTabModelType()).thenReturn(TabModelType.STANDARD);
+        Assert.assertArrayEquals(
+                new int[0],
                 foreignSessionHelper.openForeignSessionTabsInBackground(
-                        List.of(tab1), session, anchorTab);
+                        List.of(), session, standardModel));
 
-        Assert.assertArrayEquals(new int[] {7}, result);
+        TabModel emptyModel = mock(TabModel.class);
+        when(emptyModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
+        Assert.assertArrayEquals(
+                new int[] {Tab.INVALID_TAB_ID},
+                foreignSessionHelper.openForeignSessionTabsInBackground(
+                        List.of(tab1), session, emptyModel));
+
+        TabModel otrModel = mock(TabModel.class);
+        when(otrModel.getTabModelType()).thenReturn(TabModelType.STANDARD);
+        when(otrModel.isOffTheRecord()).thenReturn(true);
+        Assert.assertArrayEquals(
+                new int[] {Tab.INVALID_TAB_ID},
+                foreignSessionHelper.openForeignSessionTabsInBackground(
+                        List.of(tab1), session, otrModel));
+
+        verify(mForeignSessionHelperJniMock, never())
+                .openForeignSessionTabsInBackground(any(), any(), any(), any());
     }
 
     @Test
@@ -455,7 +489,7 @@ public class RestoreTabsFeatureHelperUnitTest {
 
         Assert.assertArrayEquals(new int[] {Tab.INVALID_TAB_ID}, result);
         verify(mForeignSessionHelperJniMock, never())
-                .openForeignSessionTabsAsBackgroundTabs(any(), any(), any(), any(), anyBoolean());
+                .openForeignSessionTabsAsBackgroundTabs(any(), any(), any(), any());
     }
 
     @Test

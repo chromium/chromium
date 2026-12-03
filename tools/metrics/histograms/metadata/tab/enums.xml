@@ -200,6 +200,7 @@ chromium-metrics-reviews@google.com.
   <int value="9" label="Group un-shared from UI"/>
   <int value="10" label="Open from toast action"/>
   <int value="11" label="Opened from projects panel"/>
+  <int value="12" label="Opened from restore tabs promo"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/saved_tab_groups/public/types.h:OpeningSource) -->

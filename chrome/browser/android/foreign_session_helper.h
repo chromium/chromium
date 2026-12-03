@@ -17,6 +17,7 @@
 #include "chrome/browser/profiles/profile.h"
 
 class TabAndroid;
+class TabModel;
 
 namespace content {
 class WebContents;
@@ -63,17 +64,23 @@ class ForeignSessionHelper {
   void DeleteForeignSession(const std::string& session_tag);
   void SetInvalidationsForSessionsEnabled(bool enabled);
   // Restores the foreign tabs in `session_tab_ids` into the tab model of
-  // `tab_android`. If `all_in_background` is true, every tab restores as a
-  // background tab without a renderer and `tab_android` stays in place as the
-  // parent. Otherwise the first tab that restores replaces `tab_android` and
-  // the rest restore as background tabs without a renderer. Returns one entry
-  // per input ID, in input order: the Android ID of the restored tab, or
+  // `tab_android`. The first tab that restores replaces `tab_android` and the
+  // rest restore as background tabs without a renderer. Returns one entry per
+  // input ID, in input order: the Android ID of the restored tab, or
   // `TabAndroid::kInvalidTabId` if that tab was not restored.
   std::vector<int32_t> OpenForeignSessionTabsAsBackgroundTabs(
       TabAndroid* tab_android,
       const std::vector<int32_t>& session_tab_ids,
-      const std::string& session_tag,
-      bool all_in_background);
+      const std::string& session_tag);
+  // Restores every foreign tab in `session_tab_ids` as a background tab
+  // without a renderer into an active regular `tab_model` without changing the
+  // active tab. Returns one entry per input ID, in input order: the Android ID
+  // of the restored tab, or `TabAndroid::kInvalidTabId` if that tab was not
+  // restored.
+  std::vector<int32_t> OpenForeignSessionTabsInBackground(
+      TabModel* tab_model,
+      const std::vector<int32_t>& session_tab_ids,
+      const std::string& session_tag);
 
  private:
   // Fires |callback_| if it is not null.

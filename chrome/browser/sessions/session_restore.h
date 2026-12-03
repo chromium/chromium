@@ -14,6 +14,7 @@
 #include "base/gtest_prod_util.h"
 #include "base/no_destructor.h"
 #include "base/observer_list.h"
+#include "build/build_config.h"
 #include "chrome/browser/sessions/session_restore_observer.h"
 #include "components/sessions/core/session_types.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
@@ -21,6 +22,9 @@
 class BrowserWindowInterface;
 class Profile;
 class SessionRestoreImpl;
+#if BUILDFLAG(IS_ANDROID)
+class TabModel;
+#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace content {
 class WebContents;
@@ -121,6 +125,15 @@ class SessionRestore {
       const sessions::SessionTab& tab,
       ui::mojom::WindowOpenDisposition disposition,
       bool skip_renderer_creation = false);
+
+#if BUILDFLAG(IS_ANDROID)
+  // Restores `tab` as a background tab without a renderer into `tab_model`
+  // with no parent tab. Returns the restored WebContents, or nullptr if tab
+  // creation fails.
+  static content::WebContents* RestoreForeignSessionTabInBackground(
+      TabModel* tab_model,
+      const sessions::SessionTab& tab);
+#endif  // BUILDFLAG(IS_ANDROID)
 
   // Returns true if we're in the process of restoring |profile|.
   static bool IsRestoring(const Profile* profile);

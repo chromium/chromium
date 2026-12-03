@@ -292,11 +292,18 @@ class ForeignSessionHelperRestoreTest : public ChromeRenderViewHostTestHarness {
   }
 
   std::vector<int32_t> Restore(TabAndroid* anchor_tab,
-                               const std::vector<int32_t>& session_tab_ids,
-                               bool all_in_background = false) {
+                               const std::vector<int32_t>& session_tab_ids) {
     ForeignSessionHelper helper(profile());
     return helper.OpenForeignSessionTabsAsBackgroundTabs(
-        anchor_tab, session_tab_ids, kSessionTag, all_in_background);
+        anchor_tab, session_tab_ids, kSessionTag);
+  }
+
+  std::vector<int32_t> RestoreInBackground(
+      TabModel* tab_model,
+      const std::vector<int32_t>& session_tab_ids) {
+    ForeignSessionHelper helper(profile());
+    return helper.OpenForeignSessionTabsInBackground(tab_model, session_tab_ids,
+                                                     kSessionTag);
   }
 };
 
@@ -334,30 +341,31 @@ TEST_F(ForeignSessionHelperRestoreTest, ReturnsRestoredTabIdsInOrder) {
                                tab_model.GetTabAt(1)->GetAndroidId()));
 }
 
-TEST_F(ForeignSessionHelperRestoreTest, AllInBackgroundReturnsIdsInOrder) {
+TEST_F(ForeignSessionHelperRestoreTest,
+       BackgroundReturnsIdsInOrderIntoEmptyTabModel) {
   OwningTestTabModel tab_model(profile());
-  TabAndroid* anchor_tab = tab_model.AddEmptyTab(0);
+  EXPECT_TRUE(RestoreInBackground(&tab_model, {}).empty());
+
   int32_t first = AddForeignTab(kUrl1);
   int32_t second = AddForeignTab(kUrl2);
 
   std::vector<int32_t> ids =
-      Restore(anchor_tab, {first, kUnknownSessionTabId, second},
-              /*all_in_background=*/true);
+      RestoreInBackground(&tab_model, {first, kUnknownSessionTabId, second});
 
-  ASSERT_EQ(3, tab_model.GetTabCount());
-  EXPECT_THAT(ids, ElementsAre(tab_model.GetTabAt(1)->GetAndroidId(),
+  ASSERT_EQ(2, tab_model.GetTabCount());
+  EXPECT_THAT(ids, ElementsAre(tab_model.GetTabAt(0)->GetAndroidId(),
                                TabAndroid::kInvalidTabId,
-                               tab_model.GetTabAt(2)->GetAndroidId()));
+                               tab_model.GetTabAt(1)->GetAndroidId()));
 }
 
-TEST_F(ForeignSessionHelperRestoreTest, AllInBackgroundKeepsAnchorSelected) {
+TEST_F(ForeignSessionHelperRestoreTest, BackgroundKeepsExistingTabSelected) {
   OwningTestTabModel tab_model(profile());
-  TabAndroid* anchor_tab = tab_model.AddEmptyTab(0, /*select=*/true);
+  TabAndroid* existing_tab = tab_model.AddEmptyTab(0, /*select=*/true);
 
-  Restore(anchor_tab, {AddForeignTab(kUrl1), AddForeignTab(kUrl2)},
-          /*all_in_background=*/true);
+  RestoreInBackground(&tab_model, {AddForeignTab(kUrl1), AddForeignTab(kUrl2)});
 
-  EXPECT_EQ(anchor_tab, tab_model.GetTabAt(0));
+  EXPECT_EQ(3, tab_model.GetTabCount());
+  EXPECT_EQ(existing_tab, tab_model.GetTabAt(0));
   EXPECT_EQ(0, tab_model.GetActiveIndex());
 }
 
@@ -371,20 +379,7 @@ TEST_F(ForeignSessionHelperRestoreTest, CreateTabFailureReturnsInvalid) {
 
   EXPECT_THAT(Restore(anchor_tab.get(), {AddForeignTab(kUrl1)}),
               ElementsAre(TabAndroid::kInvalidTabId));
-  TabModelList::RemoveTabModel(&tab_model);
-}
-
-TEST_F(ForeignSessionHelperRestoreTest,
-       CreateTabFailureInBackgroundReturnsInvalid) {
-  std::unique_ptr<TabAndroid> anchor_tab = TabAndroid::CreateForTesting(
-      profile(), kAnchorTabId, CreateTestWebContents());
-  // TestTabModel::CreateTab() always fails.
-  TestTabModel tab_model(profile());
-  tab_model.SetWebContentsList({anchor_tab->web_contents()});
-  TabModelList::AddTabModel(&tab_model);
-
-  EXPECT_THAT(Restore(anchor_tab.get(), {AddForeignTab(kUrl1)},
-                      /*all_in_background=*/true),
+  EXPECT_THAT(RestoreInBackground(&tab_model, {AddForeignTab(kUrl1)}),
               ElementsAre(TabAndroid::kInvalidTabId));
   TabModelList::RemoveTabModel(&tab_model);
 }
@@ -397,6 +392,32 @@ TEST_F(ForeignSessionHelperRestoreTest, CrossProfileAnchorReturnsInvalid) {
   EXPECT_THAT(Restore(anchor_tab, {AddForeignTab(kUrl1)}),
               ElementsAre(TabAndroid::kInvalidTabId));
   EXPECT_EQ(1, tab_model.GetTabCount());
+}
+
+TEST_F(ForeignSessionHelperRestoreTest,
+       BackgroundInvalidTabModelReturnsInvalid) {
+  int32_t tab_id = AddForeignTab(kUrl1);
+
+  EXPECT_THAT(RestoreInBackground(nullptr, {tab_id}),
+              ElementsAre(TabAndroid::kInvalidTabId));
+
+  OwningTestTabModel unregistered(profile());
+  TabModelList::RemoveTabModel(&unregistered);
+  EXPECT_THAT(RestoreInBackground(&unregistered, {tab_id}),
+              ElementsAre(TabAndroid::kInvalidTabId));
+  EXPECT_EQ(0, unregistered.GetTabCount());
+
+  OwningTestTabModel otr_model(
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true));
+  EXPECT_THAT(RestoreInBackground(&otr_model, {tab_id}),
+              ElementsAre(TabAndroid::kInvalidTabId));
+  EXPECT_EQ(0, otr_model.GetTabCount());
+
+  OwningTestTabModel headless(profile(), chrome::android::ActivityType::kTabbed,
+                              TabModel::TabModelType::kHeadless);
+  EXPECT_THAT(RestoreInBackground(&headless, {tab_id}),
+              ElementsAre(TabAndroid::kInvalidTabId));
+  EXPECT_EQ(0, headless.GetTabCount());
 }
 
 }  // namespace

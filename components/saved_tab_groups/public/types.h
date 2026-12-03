@@ -119,8 +119,10 @@ enum class OpeningSource {
   kOpenedFromToastAction = 10,
   // Desktop only. The group was opened from the projects panel.
   kOpenedFromProjectsPanel = 11,
+  // Android only. The group was opened from the Restore Tabs promo.
+  kOpenedFromRestoreTabsPromo = 12,
 
-  kMaxValue = kOpenedFromProjectsPanel,
+  kMaxValue = kOpenedFromRestoreTabsPromo,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/tab/enums.xml:GroupOpeningSource)
 

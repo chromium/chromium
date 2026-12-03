@@ -4,9 +4,12 @@
 
 #include "chrome/browser/sessions/session_restore.h"
 
+#include <memory>
+#include <utility>
 #include <vector>
 
 #include "base/barrier_callback.h"
+#include "base/check.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
@@ -43,6 +46,29 @@ BrowserWindowInterface::Type BrowserTypeFromWindowType(
 }
 #endif  // #if BUILDFLAG(ENABLE_DESKTOP_ANDROID_EXTENSIONS)
 
+std::unique_ptr<content::WebContents> CreateRestoredWebContents(
+    Profile* profile,
+    const sessions::SessionTab& session_tab,
+    bool skip_renderer_creation) {
+  CHECK(session_tab.navigations.size() > 0, base::NotFatalUntil::M163);
+  std::vector<std::unique_ptr<content::NavigationEntry>> entries =
+      sessions::ContentSerializedNavigationBuilder::ToNavigationEntries(
+          session_tab.navigations, profile);
+
+  content::WebContents::CreateParams create_params(profile);
+  if (skip_renderer_creation) {
+    create_params.initially_hidden = true;
+    create_params.desired_renderer_state =
+        content::WebContents::CreateParams::kNoRendererProcess;
+  }
+  std::unique_ptr<content::WebContents> new_web_contents =
+      content::WebContents::Create(create_params);
+  new_web_contents->GetController().Restore(
+      session_tab.normalized_navigation_index(),
+      content::RestoreType::kRestored, &entries);
+  return new_web_contents;
+}
+
 }  // namespace
 
 // The android implementation does not do anything "foreign session" specific.
@@ -54,33 +80,20 @@ content::WebContents* SessionRestore::RestoreForeignSessionTab(
     const sessions::SessionTab& session_tab,
     ui::mojom::WindowOpenDisposition disposition,
     bool skip_renderer_creation) {
-  CHECK(session_tab.navigations.size() > 0, base::NotFatalUntil::M163);
   content::BrowserContext* context = web_contents->GetBrowserContext();
   Profile* profile = Profile::FromBrowserContext(context);
   TabModel* tab_model = TabModelList::GetTabModelForWebContents(web_contents);
   CHECK(tab_model, base::NotFatalUntil::M163);
-  std::vector<std::unique_ptr<content::NavigationEntry>> entries =
-      sessions::ContentSerializedNavigationBuilder::ToNavigationEntries(
-          session_tab.navigations, profile);
 
   bool is_background_tab =
       disposition == ui::mojom::WindowOpenDisposition::kNewBackgroundTab;
-  content::WebContents::CreateParams create_params(context);
-  if (is_background_tab && skip_renderer_creation) {
-    create_params.initially_hidden = true;
-    create_params.desired_renderer_state =
-        content::WebContents::CreateParams::kNoRendererProcess;
-  }
   // Ensure that skipping renderer creation is only enabled for background tabs.
   CHECK(skip_renderer_creation ? is_background_tab : true,
         base::NotFatalUntil::M163);
   std::unique_ptr<content::WebContents> new_web_contents =
-      content::WebContents::Create(create_params);
-
+      CreateRestoredWebContents(profile, session_tab,
+                                is_background_tab && skip_renderer_creation);
   content::WebContents* raw_new_web_contents = new_web_contents.get();
-  int selected_index = session_tab.normalized_navigation_index();
-  new_web_contents->GetController().Restore(
-      selected_index, content::RestoreType::kRestored, &entries);
 
   TabAndroid* current_tab = TabAndroid::FromWebContents(web_contents);
   CHECK(current_tab, base::NotFatalUntil::M163);
@@ -110,6 +123,28 @@ content::WebContents* SessionRestore::RestoreForeignSessionTab(
           : TabModel::TabLaunchType::FROM_RECENT_TABS;
   if (!tab_model->CreateTab(current_tab, std::move(new_web_contents),
                             TabModel::kInvalidIndex, launch_type,
+                            /*should_pin=*/false)) {
+    return nullptr;
+  }
+  return raw_new_web_contents;
+}
+
+// static
+content::WebContents* SessionRestore::RestoreForeignSessionTabInBackground(
+    TabModel* tab_model,
+    const sessions::SessionTab& session_tab) {
+  CHECK(tab_model);
+  Profile* profile = tab_model->GetProfile();
+  if (!profile || session_tab.navigations.empty()) {
+    return nullptr;
+  }
+  std::unique_ptr<content::WebContents> new_web_contents =
+      CreateRestoredWebContents(profile, session_tab,
+                                /*skip_renderer_creation=*/true);
+  content::WebContents* raw_new_web_contents = new_web_contents.get();
+  if (!tab_model->CreateTab(/*parent=*/nullptr, std::move(new_web_contents),
+                            TabModel::kInvalidIndex,
+                            TabModel::TabLaunchType::FROM_RECENT_TABS,
                             /*should_pin=*/false)) {
     return nullptr;
   }
