@@ -28,6 +28,9 @@ namespace message_center {
 
 class MESSAGE_CENTER_EXPORT NotificationInputDelegate {
  public:
+  // Invoked when inline reply `text` is submitted for the action at `index`.
+  // Implementations may synchronously destroy the calling
+  // `NotificationInputContainer`.
   virtual void OnNotificationInputSubmit(size_t index,
                                          const std::u16string& text) = 0;
   virtual ~NotificationInputDelegate() = default;

@@ -42,6 +42,8 @@ const char kBadMessageInvalidNotificationActionButtons[] =
     "match the number of actions.";
 const char kBadMessageNonPersistentNotificationFromServiceWorker[] =
     "Received a non-persistent notification from a service worker.";
+const char kBadMessageNonPersistentNotificationWithActions[] =
+    "Received a non-persistent notification with actions.";
 const char kBadMessageEmptyNotificationToken[] =
     "Received an empty notification token.";
 
@@ -165,6 +167,12 @@ void BlinkNotificationServiceImpl::DisplayNonPersistentNotification(
   if (!ValidateNotificationDataAndResources(platform_notification_data,
                                             notification_resources))
     return;
+
+  if (!platform_notification_data.actions.empty()) {
+    receiver_.ReportBadMessage(kBadMessageNonPersistentNotificationWithActions);
+    OnConnectionError();
+    return;
+  }
 
   if (!browser_context_ ||
       !browser_context_->GetPlatformNotificationService()) {

@@ -41,8 +41,10 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/notifications/notification_constants.h"
 #include "third_party/blink/public/common/notifications/notification_resources.h"
+#include "third_party/blink/public/common/notifications/platform_notification_data.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
+#include "third_party/blink/public/mojom/notifications/notification.mojom.h"
 #include "third_party/blink/public/mojom/notifications/notification_service.mojom.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_registration_options.mojom.h"
@@ -65,6 +67,8 @@ const char kTestOrigin[] = "https://example.com";
 const char kTestServiceWorkerUrl[] = "https://example.com/sw.js";
 const char kBadMessageInvalidNotificationTriggerTimestamp[] =
     "Received an invalid notification trigger timestamp.";
+const char kBadMessageNonPersistentNotificationWithActions[] =
+    "Received a non-persistent notification with actions.";
 
 class MockNonPersistentNotificationListener
     : public blink::mojom::NonPersistentNotificationListener {
@@ -92,6 +96,18 @@ class MockNonPersistentNotificationListener
   mojo::Receiver<blink::mojom::NonPersistentNotificationListener> receiver_{
       this};
 };
+
+// Returns notification data with one inline reply (TEXT) action.
+blink::PlatformNotificationData CreateNotificationDataWithTextAction() {
+  blink::PlatformNotificationData notification_data;
+  auto action = blink::mojom::NotificationAction::New();
+  action->type = blink::mojom::NotificationActionType::TEXT;
+  action->action = "reply_action";
+  action->title = u"Reply";
+  action->placeholder = u"Placeholder";
+  notification_data.actions.push_back(std::move(action));
+  return notification_data;
+}
 
 }  // anonymous namespace
 
@@ -922,6 +938,55 @@ TEST_F(BlinkNotificationServiceImplTest, RejectsTriggerTimestampOverAYear) {
 
   EXPECT_EQ(1u, bad_messages_.size());
   EXPECT_EQ(kBadMessageInvalidNotificationTriggerTimestamp, bad_messages_[0]);
+}
+
+TEST_F(BlinkNotificationServiceImplTest,
+       DisplayPersistentNotificationAllowsActions) {
+  SetPermissionStatus(blink::mojom::PermissionStatus::GRANTED);
+
+  scoped_refptr<ServiceWorkerRegistration> registration;
+  RegisterServiceWorker(&registration);
+
+  blink::NotificationResources notification_resources;
+  notification_resources.action_icons.emplace_back();
+
+  DisplayPersistentNotificationSync(registration->id(),
+                                    CreateNotificationDataWithTextAction(),
+                                    notification_resources);
+  EXPECT_EQ(blink::mojom::PersistentNotificationError::NONE,
+            display_persistent_callback_result_);
+  RunAllTasksUntilIdle();
+  EXPECT_TRUE(bad_messages_.empty());
+  EXPECT_EQ(1u, GetDisplayedNotifications().size());
+}
+
+TEST_F(BlinkNotificationServiceImplTest,
+       DisplayNonPersistentNotificationRejectsActions) {
+  ASSERT_TRUE(bad_messages_.empty());
+  SetPermissionStatus(blink::mojom::PermissionStatus::GRANTED);
+
+  blink::NotificationResources notification_resources;
+  notification_resources.action_icons.emplace_back();
+
+  // Use a context-owned service, so that `OnConnectionError()` deletes it.
+  mojo::Remote<blink::mojom::NotificationService> service_remote;
+  notification_context_->CreateService(
+      &render_process_host_, storage_key_,
+      /*document_url=*/GURL(),
+      contents_->GetPrimaryMainFrame()->GetWeakDocumentPtr(),
+      RenderProcessHost::NotificationServiceCreatorType::kDocument,
+      service_remote.BindNewPipeAndPassReceiver());
+
+  base::RunLoop run_loop;
+  service_remote.set_disconnect_handler(run_loop.QuitClosure());
+  service_remote->DisplayNonPersistentNotification(
+      "token", CreateNotificationDataWithTextAction(), notification_resources,
+      non_persistent_notification_listener_.GetRemote());
+  run_loop.Run();
+
+  ASSERT_EQ(1u, bad_messages_.size());
+  EXPECT_EQ(kBadMessageNonPersistentNotificationWithActions, bad_messages_[0]);
+  EXPECT_TRUE(GetDisplayedNotifications().empty());
 }
 
 }  // namespace content
