@@ -11,6 +11,7 @@
 #include "components/autofill/content/browser/content_autofill_driver.h"
 #include "components/autofill/content/browser/content_autofill_driver_factory.h"
 #include "components/autofill/core/browser/foundations/autofill_manager.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents.h"
 
 using protocol::String;
@@ -42,8 +43,10 @@ class AutofillHandler : public protocol::Autofill::Backend,
                std::unique_ptr<protocol::Autofill::Address> address,
                std::unique_ptr<TriggerCallback> callback) override;
 
-  // Called after form extraction is finished in all frames.
-  void ContinueTrigger(content::RenderFrameHost* frame_rfh,
+  // Called after form extraction is finished in all frames. `weak_document`
+  // refers to the document that `Trigger()` was called for, which might be gone
+  // by then.
+  void ContinueTrigger(content::WeakDocumentPtr weak_document,
                        int field_id,
                        std::optional<String> frame_id,
                        std::unique_ptr<protocol::Autofill::CreditCard> card,

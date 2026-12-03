@@ -4,17 +4,21 @@
 
 #include "base/check_deref.h"
 #include "base/containers/to_vector.h"
+#include "base/functional/callback.h"
 #include "base/i18n/language_tag.h"
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/gmock_move_support.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/autofill/autofill_uitest_util.h"
 #include "chrome/browser/devtools/protocol/devtools_protocol_test_support.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/autofill/content/browser/content_autofill_driver.h"
+#include "components/autofill/content/browser/test_autofill_driver_injector.h"
 #include "components/autofill/content/browser/test_autofill_manager_injector.h"
 #include "components/autofill/content/common/mojom/autofill_driver.mojom.h"
 #include "components/autofill/core/browser/field_types.h"
@@ -31,6 +35,8 @@
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/render_frame_host_test_support.h"
+#include "content/public/test/test_utils.h"
 #include "net/dns/mock_host_resolver.h"
 #include "testing/gmock/include/gmock/gmock.h"
 
@@ -125,9 +131,28 @@ class TestAutofillManager : public BrowserAutofillManager {
                                         {AutofillManagerEvent::kFormsSeen}};
 };
 
-class DevToolsAutofillTest : public DevToolsProtocolTestBase {
+// A `ContentAutofillDriver` that doesn't ask the renderers to extract forms.
+// Instead, tests decide when the form extraction is finished.
+class MockAutofillDriver : public ContentAutofillDriver {
  public:
-  DevToolsAutofillTest() = default;
+  using ContentAutofillDriver::ContentAutofillDriver;
+
+  static MockAutofillDriver& GetForRenderFrameHost(
+      content::RenderFrameHost* rfh) {
+    return static_cast<MockAutofillDriver&>(
+        CHECK_DEREF(ContentAutofillDriver::GetForRenderFrameHost(rfh)));
+  }
+
+  MOCK_METHOD(void,
+              TriggerFormExtractionInAllFrames,
+              (bool force,
+               base::OnceCallback<void(bool success)>
+                   form_extraction_finished_callback),
+              (override));
+};
+
+class DevToolsAutofillTestBase : public DevToolsProtocolTestBase {
+ public:
   void SetUpCommandLine(base::CommandLine* command_line) override {
     DevToolsProtocolTestBase::SetUpCommandLine(command_line);
 #if BUILDFLAG(IS_ANDROID)
@@ -144,10 +169,6 @@ class DevToolsAutofillTest : public DevToolsProtocolTestBase {
 
   content::RenderFrameHost* main_frame() {
     return web_contents()->GetPrimaryMainFrame();
-  }
-
-  TestAutofillManager& main_autofill_manager() {
-    return TestAutofillManager::GetForRenderFrameHost(main_frame());
   }
 
   std::string EvaluateAndGetValue(const std::string& expression,
@@ -274,8 +295,38 @@ class DevToolsAutofillTest : public DevToolsProtocolTestBase {
 
  private:
   test::AutofillBrowserTestEnvironment autofill_test_environment_;
+};
+
+class DevToolsAutofillTest : public DevToolsAutofillTestBase {
+ public:
+  TestAutofillManager& main_autofill_manager() {
+    return TestAutofillManager::GetForRenderFrameHost(main_frame());
+  }
+
+ private:
   TestAutofillManagerInjector<TestAutofillManager> autofill_manager_injector_;
 };
+
+// Lets tests decide when the form extraction that `Autofill.trigger` waits for
+// is finished. The param determines if the RenderFrameHost of a detached frame
+// is left in pending deletion, rather than being deleted.
+class DevToolsAutofillFormExtractionTest
+    : public DevToolsAutofillTestBase,
+      public testing::WithParamInterface<bool> {
+ public:
+  bool leave_in_pending_deletion() const { return GetParam(); }
+
+ private:
+  TestAutofillDriverInjector<testing::NiceMock<MockAutofillDriver>>
+      autofill_driver_injector_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         DevToolsAutofillFormExtractionTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "PendingDeletion" : "Deleted";
+                         });
 
 IN_PROC_BROWSER_TEST_F(DevToolsAutofillTest, SetAddresses) {
   embedded_test_server()->ServeFilesFromSourceDirectory(
@@ -1016,6 +1067,70 @@ IN_PROC_BROWSER_TEST_F(DevToolsAutofillTest, TriggerWithNeitherCardNorAddress) {
   EXPECT_TRUE(error());
   EXPECT_EQ(*error()->FindString("message"),
             "Either card or address must be provided");
+}
+
+// Tests that `Autofill.trigger` fails gracefully if the frame it targets is
+// detached while the form extraction is still in progress, no matter if the
+// RenderFrameHost of the frame is already gone when the form extraction
+// finishes. Regression test for crbug.com/592082919.
+IN_PROC_BROWSER_TEST_P(DevToolsAutofillFormExtractionTest,
+                       TriggerInFrameDetachedDuringFormExtraction) {
+  embedded_test_server()->ServeFilesFromSourceDirectory(
+      "chrome/test/data/autofill");
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(), embedded_test_server()->GetURL(
+                          "a.com", "/autofill_creditcard_form_in_oopif.html")));
+  ASSERT_TRUE(content::WaitForLoadStop(web_contents()));
+  Attach();
+
+  content::RenderFrameHostWrapper iframe(
+      content::ChildFrameAt(main_frame(), 0));
+  ASSERT_TRUE(iframe);
+  if (leave_in_pending_deletion()) {
+    content::LeaveInPendingDeletionState(iframe.get());
+  }
+
+  // `Autofill.trigger` first waits for the form extraction to finish. Forced
+  // form extractions have other triggers and don't matter here.
+  MockAutofillDriver& iframe_driver =
+      MockAutofillDriver::GetForRenderFrameHost(iframe.get());
+  base::OnceCallback<void(bool)> form_extraction_finished;
+  EXPECT_CALL(iframe_driver,
+              TriggerFormExtractionInAllFrames(/*force=*/true, _))
+      .Times(testing::AnyNumber());
+  EXPECT_CALL(iframe_driver,
+              TriggerFormExtractionInAllFrames(/*force=*/false, _))
+      .WillOnce(MoveArg<1>(&form_extraction_finished));
+  base::DictValue params;
+  params.Set("fieldId", 1);
+  params.Set("frameId", iframe->GetDevToolsFrameToken().ToString());
+  params.Set("card", GetTestCreditCard());
+  const int responses_before_trigger = received_responses_count();
+  SendCommandAsync("Autofill.trigger", std::move(params));
+  ASSERT_TRUE(form_extraction_finished);
+  EXPECT_EQ(received_responses_count(), responses_before_trigger);
+
+  // Detach the frame before the form extraction finishes.
+  ASSERT_TRUE(content::ExecJs(main_frame(),
+                              "document.querySelector('iframe').remove();"));
+  if (leave_in_pending_deletion()) {
+    // The RenderFrameHost only stays around until its unload timer fires, so
+    // the message loop must not run before the form extraction finishes.
+    ASSERT_FALSE(iframe.IsDestroyed());
+    ASSERT_TRUE(iframe->IsInLifecycleState(
+        content::RenderFrameHost::LifecycleState::kPendingDeletion));
+  } else {
+    ASSERT_TRUE(iframe.WaitUntilRenderFrameDeleted());
+    ASSERT_TRUE(iframe.IsDestroyed());
+  }
+
+  std::move(form_extraction_finished).Run(/*success=*/true);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return received_responses_count() == responses_before_trigger + 1;
+  }));
+  ASSERT_TRUE(error());
+  EXPECT_EQ(error()->FindStr("message"), "Frame was detached or navigated");
 }
 
 }  // namespace

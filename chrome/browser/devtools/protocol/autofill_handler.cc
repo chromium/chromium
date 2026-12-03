@@ -127,22 +127,35 @@ void AutofillHandler::Trigger(
 
   // The form extraction is done by AutofillAgent in renderer process and might
   // not be finished yet, so we need to trigger it and to wait for it to finish
-  // before continuing. See https://crbug.com/442016685.
+  // before continuing. See https://crbug.com/442016685. The frame might be
+  // detached or navigated in the meantime, so `frame_rfh` must not be used
+  // after the form extraction.
   autofill_driver->GetAutofillManager().TriggerFormExtractionInAllFrames(
-      /*force=*/false, base::BindOnce(&AutofillHandler::ContinueTrigger,
-                                      weak_ptr_factory_.GetWeakPtr(), frame_rfh,
-                                      field_id, frame_id, std::move(card),
-                                      std::move(address), std::move(callback)));
+      /*force=*/false,
+      base::BindOnce(&AutofillHandler::ContinueTrigger,
+                     weak_ptr_factory_.GetWeakPtr(),
+                     frame_rfh->GetWeakDocumentPtr(), field_id, frame_id,
+                     std::move(card), std::move(address), std::move(callback)));
 }
 
 void AutofillHandler::ContinueTrigger(
-    content::RenderFrameHost* frame_rfh,
+    content::WeakDocumentPtr weak_document,
     int field_id,
     std::optional<String> frame_id,
     std::unique_ptr<protocol::Autofill::CreditCard> card,
     std::unique_ptr<protocol::Autofill::Address> address,
     std::unique_ptr<TriggerCallback> callback,
     bool success) {
+  // `weak_document` stays valid while the document is pending deletion or in
+  // the back/forward cache, so also check that it's still active.
+  content::RenderFrameHost* frame_rfh =
+      weak_document.AsRenderFrameHostIfValid();
+  if (!frame_rfh || !frame_rfh->IsActive()) {
+    callback->sendFailure(
+        Response::ServerError("Frame was detached or navigated"));
+    return;
+  }
+
   autofill::LocalFrameToken frame_token(frame_rfh->GetFrameToken().value());
   autofill::FieldGlobalId global_field_id = {
       frame_token, autofill::FieldRendererId(field_id)};
