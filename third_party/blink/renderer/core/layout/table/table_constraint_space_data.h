@@ -5,11 +5,14 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_TABLE_TABLE_CONSTRAINT_SPACE_DATA_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_TABLE_TABLE_CONSTRAINT_SPACE_DATA_H_
 
+#include "base/check.h"
 #include "base/check_op.h"
+#include "base/memory/scoped_refptr.h"
 #include "third_party/blink/renderer/core/layout/geometry/logical_size.h"
 #include "third_party/blink/renderer/core/layout/table/table_column_location.h"
 #include "third_party/blink/renderer/platform/geometry/layout_unit.h"
 #include "third_party/blink/renderer/platform/text/writing_mode.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/ref_counted.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 
@@ -21,6 +24,35 @@ namespace blink {
 // from most other algorithms, where the constraint space data is not shared.
 class TableConstraintSpaceData : public RefCounted<TableConstraintSpaceData> {
  public:
+  // TODO(crbug.com/591996483): Keeps a `TableConstraintSpaceData` alive and
+  // marks it as actively in use while a table section or row layout algorithm
+  // is on the stack, so re-entrant layout cannot free or replace it out from
+  // under the algorithm.
+  class ActiveLayoutScope {
+    STACK_ALLOCATED();
+
+   public:
+    explicit ActiveLayoutScope(const TableConstraintSpaceData* data)
+        : data_(data) {
+      CHECK(data_);
+      ++data_->active_layout_count_;
+    }
+    ActiveLayoutScope(const ActiveLayoutScope&) = delete;
+    ActiveLayoutScope& operator=(const ActiveLayoutScope&) = delete;
+    ~ActiveLayoutScope() {
+      DCHECK_GT(data_->active_layout_count_, 0u);
+      --data_->active_layout_count_;
+    }
+
+    const TableConstraintSpaceData& operator*() const { return *data_; }
+    const TableConstraintSpaceData* operator->() const { return data_.get(); }
+
+   private:
+    const scoped_refptr<const TableConstraintSpaceData> data_;
+  };
+
+  bool HasActiveLayout() const { return active_layout_count_ > 0; }
+
   // |Section| holds the row index information used to map between table and
   // section row indexes.
   struct Section {
@@ -185,6 +217,9 @@ class TableConstraintSpaceData : public RefCounted<TableConstraintSpaceData> {
   // If the block-size of the table is specified (not 'auto').
   bool is_table_block_size_specified;
   bool has_collapsed_borders;
+
+ private:
+  mutable wtf_size_t active_layout_count_ = 0;
 };
 
 }  // namespace blink

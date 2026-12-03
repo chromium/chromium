@@ -8838,3 +8838,5 @@ crbug.com/591308488 [ Debug Linux ] external/wpt/encoding/unsupported-labels.win
 
 # Gardener 2026-11-30
 crbug.com/591849311 [ Debug Linux ] external/wpt/webrtc/RTCIceConnectionState-candidate-pair.https.html [ Failure Pass ]
+
+crbug.com/591012095 external/wpt/css/css-anchor-position/container-queries/anchored-fallback-merge-anonymous-blocks.html [ Crash Failure ]
