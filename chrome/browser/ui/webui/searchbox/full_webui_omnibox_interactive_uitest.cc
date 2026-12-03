@@ -162,6 +162,7 @@
 #include "content/public/common/drop_data.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/text_input_test_utils.h"
 #include "extensions/common/extension.h"
@@ -8608,10 +8609,11 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
       CheckOmniboxFocus(true));
 }
 
-// Verifies that a same-document navigation (e.g. history.pushState) after
-// clicking into the page does NOT dismiss the popup or discard the draft.
+// Verifies that a same-document navigation to a new URL (e.g. clicking a link
+// in a single-page app, which calls history.pushState) after clicking into the
+// page dismisses the popup, discards the draft, and shows the new URL.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
-                       SameDocumentNavigationWithDraftDoesNotDismissPopup) {
+                       SameDocumentNavigationWithDraftDismissesPopup) {
   ASSERT_TRUE(embedded_test_server()->Start());
   const GURL url_a = embedded_test_server()->GetURL("/title1.html");
 
@@ -8622,9 +8624,10 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
       InputWebUIText("foo"),
       // Verify popup is open and user input is in progress.
       WaitForPopupState(OmniboxPopupState::kFull),
+      CheckUserInputInProgress(true),
       // Click into the page body to unfocus the Omnibox.
       ClickWebPageBody(kTab1), WaitForVisibleOmniboxUnfocused(),
-      // Trigger a same-document navigation (history.pushState).
+      // Trigger a same-document navigation to a new URL (history.pushState).
       InAnyContext(ExecuteJs(
           kTab1, "() => { window.history.pushState({}, '', '#fragment'); }")),
       // Wait for the browser to commit the navigation, so the checks below
@@ -8637,6 +8640,52 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        ->GetLastCommittedURL() == url_a.Resolve("#fragment");
           },
           "WaitForSameDocumentNavigationCommitted"),
+      // Verify the popup is dismissed, the draft is discarded, and the omnibox
+      // shows the new URL.
+      WaitForPopupDismissed(), WaitForPopupState(OmniboxPopupState::kNone),
+      CheckUserInputInProgress(false),
+      CheckResult(
+          [this]() {
+            auto* location_bar =
+                BrowserWindow::FromBrowser(browser())->GetLocationBar();
+            return location_bar->GetOmniboxView()->GetText().find(
+                       u"#fragment") != std::u16string::npos;
+          },
+          true, "OmniboxShowsNewUrl"));
+}
+
+// Verifies that a same-document navigation that keeps the URL (e.g.
+// history.replaceState with the current URL) after clicking into the page does
+// NOT dismiss the popup or discard the draft.
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
+                       SameUrlSameDocumentNavigationWithDraftKeepsPopup) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL url_a = embedded_test_server()->GetURL("/title1.html");
+  std::unique_ptr<content::TestNavigationObserver> navigation_observer;
+
+  RunTestSequence(
+      // Open Tab 1 at page A and focus Omnibox to open WebUI popup.
+      OpenInitialTabAndFocusOmnibox(kTab1, url_a),
+      // Type a draft into the WebUI input.
+      InputWebUIText("foo"),
+      // Verify popup is open and user input is in progress.
+      WaitForPopupState(OmniboxPopupState::kFull),
+      // Click into the page body to unfocus the Omnibox.
+      ClickWebPageBody(kTab1), WaitForVisibleOmniboxUnfocused(),
+      Do([this, &navigation_observer]() {
+        navigation_observer = std::make_unique<content::TestNavigationObserver>(
+            browser()->tab_strip_model()->GetActiveWebContents());
+      }),
+      // Trigger a same-document navigation that keeps the URL.
+      InAnyContext(ExecuteJs(
+          kTab1,
+          "() => { window.history.replaceState({}, '', location.href); }")),
+      // Wait for the browser to commit the navigation, so the checks below
+      // run after it has been processed.
+      Do([&navigation_observer]() {
+        navigation_observer->Wait();
+        EXPECT_TRUE(navigation_observer->last_navigation_succeeded());
+      }),
       // Verify popup state remains kFull and user input remains in progress.
       CheckPopupState(OmniboxPopupState::kFull), CheckUserInputInProgress(true),
       CheckVisibleOmniboxUnfocused());

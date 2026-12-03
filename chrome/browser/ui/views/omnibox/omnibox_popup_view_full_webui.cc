@@ -707,17 +707,24 @@ void OmniboxPopupViewFullWebUI::DidFinishNavigation(
       !navigation_handle->IsInPrimaryMainFrame()) {
     return;
   }
+  // A same-document navigation that keeps the URL, e.g.
+  // `history.replaceState()` with the current URL, doesn't change the URL the
+  // omnibox shows, so leave the omnibox as is, like `OmniboxViewViews` does.
+  if (navigation_handle->IsSameDocument() &&
+      navigation_handle->GetURL() ==
+          navigation_handle->GetPreviousPrimaryMainFrameURL()) {
+    return;
+  }
   // A selection saved for the previous URL doesn't apply to the new one, even
   // after a same-document navigation, as `OmniboxViewViews::RevertAll()` drops
   // its saved selection whenever the URL changes.
   ClearSavedSelectionForFocusChange();
   // Clicking into the page with a draft in the omnibox leaves the popup open,
   // unfocused, to show the draft (see OmniboxPopupFullPresenter::OnEvent()).
-  // A later cross-document navigation of the page, e.g. clicking a link, ends
-  // that edit session.
-  if (navigation_handle->IsSameDocument()) {
-    return;
-  }
+  // A later navigation of the page to a new URL ends that edit session, e.g.
+  // clicking a link, including one handled in the page by
+  // `history.pushState()`, as in single-page apps.
+  //
   // An unfocused draft is shown in the open popup, or kept in the edit model
   // while the popup is closed because the location bar isn't drawn (see
   // `ReshowPopup()`). Leave the AI Mode popup alone.
