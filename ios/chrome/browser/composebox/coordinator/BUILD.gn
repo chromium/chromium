@@ -32,7 +32,6 @@ source_set("coordinator") {
     "//ios/chrome/browser/composebox/ui/presentation",
     "//ios/chrome/browser/shared/model/browser",
     "//ios/web/public",
-    "//ios/web/public/js_messaging",
     "//ui/base",
   ]
   frameworks = [ "PDFKit.framework" ]

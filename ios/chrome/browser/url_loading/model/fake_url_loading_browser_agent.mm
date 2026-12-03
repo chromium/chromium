@@ -36,3 +36,10 @@ void FakeUrlLoadingBrowserAgent::SwitchToTab(const UrlLoadParams& params) {
   last_params = params;
   switch_tab_call_count++;
 }
+
+void FakeUrlLoadingBrowserAgent::ExecuteJavaScriptURL(
+    const GURL& url,
+    web::WebState* web_state) {
+  last_javascript_url = url;
+  load_javascript_url_call_count++;
+}

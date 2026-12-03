@@ -16,8 +16,9 @@
 #import "ios/chrome/browser/shared/model/browser/browser_user_data.h"
 #import "url/gurl.h"
 
-class SceneUrlLoadingService;
 class Browser;
+class JavaScriptURLTarget;
+class SceneUrlLoadingService;
 class UrlLoadingNotifierBrowserAgent;
 struct UrlLoadParams;
 namespace web {
@@ -74,6 +75,21 @@ class UrlLoadingBrowserAgent : public BrowserUserData<UrlLoadingBrowserAgent> {
   void LoadUrlInTab(const UrlLoadParams& params,
                     web::WebState* target_web_state);
 
+  // Safe `javascript:` URL execution: UIs that accept a `javascript:` URL
+  // (such as the omnibox/composebox or bookmarks) must capture the active page
+  // via `CaptureJavaScriptURLTarget()` when presented, and pass that target to
+  // `LoadJavaScriptURL()` when the user triggers the URL. That way a navigation
+  // or tab switch while the UI is open cannot cause the script to execute on a
+  // different page.
+
+  // Captures the active tab's current page as the target for a subsequent
+  // `LoadJavaScriptURL()` call.
+  JavaScriptURLTarget CaptureJavaScriptURLTarget() const;
+
+  // Executes `url` in the active tab if it still matches `target`. `url` must
+  // have the `javascript:` scheme.
+  void LoadJavaScriptURL(const GURL& url, const JavaScriptURLTarget& target);
+
   // Provides a weak pointer to this instance.
   base::WeakPtr<UrlLoadingBrowserAgent> AsWeakPtr();
 
@@ -95,6 +111,10 @@ class UrlLoadingBrowserAgent : public BrowserUserData<UrlLoadingBrowserAgent> {
 
   // Loads a url based on `params` in a new tab.
   virtual void LoadUrlInNewTab(const UrlLoadParams& params);
+
+  // Executes `url` in `web_state` after target validation. `url` must have the
+  // `javascript:` scheme and `web_state` must be non-null.
+  virtual void ExecuteJavaScriptURL(const GURL& url, web::WebState* web_state);
 
   // Helper function implementing the creation and insertion of the new tab
   // for LoadUrlInNewTab(). It is split to a separate function as it can be

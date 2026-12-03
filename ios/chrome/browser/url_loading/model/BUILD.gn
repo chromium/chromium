@@ -6,6 +6,8 @@ source_set("model") {
   sources = [
     "image_search_param_generator.h",
     "image_search_param_generator.mm",
+    "java_script_url_target.h",
+    "java_script_url_target.mm",
     "scene_url_loading_service.h",
     "scene_url_loading_service.mm",
     "url_interceptor.h",
@@ -22,7 +24,11 @@ source_set("model") {
     "url_loading_util.h",
     "url_loading_util.mm",
   ]
-  public_deps = [ "//base" ]
+  public_deps = [
+    "//base",
+    "//ios/web/public",
+    "//url",
+  ]
   deps = [
     "//components/omnibox/browser",
     "//components/omnibox/browser:location_bar",
@@ -52,9 +58,9 @@ source_set("model") {
     "//ios/chrome/browser/tab_insertion/model",
     "//ios/chrome/browser/web/model",
     "//ios/components/webui:url_constants",
-    "//ios/web/public",
+    "//ios/web/public/js_messaging",
+    "//ios/web/public/navigation",
     "//ui/base",
-    "//url",
   ]
 }
 
@@ -96,6 +102,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "image_search_param_generator_unittest.mm",
+    "java_script_url_target_unittest.mm",
     "url_loading_browser_agent_unittest.mm",
     "url_loading_observer_bridge_unittest.mm",
     "url_loading_util_unittest.mm",
@@ -119,6 +126,8 @@ source_set("unit_tests") {
     "//ios/chrome/test:test_support",
     "//ios/testing:ocmock_support",
     "//ios/web",
+    "//ios/web/public/js_messaging",
+    "//ios/web/public/navigation",
     "//ios/web/public/test",
     "//ios/web/public/test/fakes",
     "//testing/gmock",

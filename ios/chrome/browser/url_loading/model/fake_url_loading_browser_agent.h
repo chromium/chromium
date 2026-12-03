@@ -21,10 +21,14 @@ class FakeUrlLoadingBrowserAgent : public UrlLoadingBrowserAgent {
   // `LoadUrlInCurrentTab` or `LoadUrlInNewTab`.
   UrlLoadParams last_params;
 
+  // The last `javascript:` URL passed to `ExecuteJavaScriptURL`.
+  GURL last_javascript_url;
+
   // Call counts for overridden methods.
   int load_current_tab_call_count = 0;
   int switch_tab_call_count = 0;
   int load_new_tab_call_count = 0;
+  int load_javascript_url_call_count = 0;
 
  private:
   explicit FakeUrlLoadingBrowserAgent(Browser* browser);
@@ -37,6 +41,9 @@ class FakeUrlLoadingBrowserAgent : public UrlLoadingBrowserAgent {
 
   // Opens a url based on `params` in a new tab.
   void LoadUrlInNewTab(const UrlLoadParams& params) override;
+
+  // Records a `javascript:` URL execution on `web_state`.
+  void ExecuteJavaScriptURL(const GURL& url, web::WebState* web_state) override;
 };
 
 #endif  // IOS_CHROME_BROWSER_URL_LOADING_MODEL_FAKE_URL_LOADING_BROWSER_AGENT_H_
