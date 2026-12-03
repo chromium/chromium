@@ -7,6 +7,8 @@
 
 #include "remoting/host/host_main.h"
 
+#include <stdio.h>
+
 #include <string>
 
 #include "base/at_exit.h"
@@ -79,6 +81,10 @@
 #include <commctrl.h>
 #include <shellapi.h>
 #endif  // BUILDFLAG(IS_WIN)
+
+#if BUILDFLAG(REMOTING_USE_HOST_ENTRY_POINT)
+#include <iostream>
+#endif  // BUILDFLAG(REMOTING_USE_HOST_ENTRY_POINT)
 
 namespace remoting {
 
@@ -530,5 +536,21 @@ int HostMain(int argc, char** argv) {
 
   return exit_code;
 }
+
+#if BUILDFLAG(REMOTING_USE_HOST_ENTRY_POINT)
+void RunHostMainAndExit(int (*main_fn)(int, char**)) {
+  // CommandLine::Init() ignores the passed parameters on Windows, so it is
+  // safe to pass (0, nullptr) here.
+  int exit_code = main_fn(0, nullptr);
+  // ExitProcess() bypasses remoting_core.dll CRT atexit stdio flushing, so
+  // flush C++ and C output streams centrally before terminating.
+  std::cout.flush();
+  std::clog.flush();
+  std::wcout.flush();
+  std::wclog.flush();
+  fflush(nullptr);
+  ::ExitProcess(exit_code);
+}
+#endif  // BUILDFLAG(REMOTING_USE_HOST_ENTRY_POINT)
 
 }  // namespace remoting

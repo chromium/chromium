@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <windows.h>
-
 #include "remoting/host/host_entry_point_buildflags.h"
 #include "remoting/host/host_main.h"
 
@@ -11,12 +9,11 @@
 // The common entry point for remoting_host.exe and remoting_desktop.exe. In
 // order to be really small the app doesn't link against the CRT.
 void HostEntryPoint() {
-  // CommandLine::Init() ignores the passed parameters on Windows, so it is safe
-  // to pass nullptr here.
-  int exit_code = remoting::HostMain(0, nullptr);
-  ExitProcess(exit_code);
+  remoting::RunHostMainAndExit(&remoting::HostMain);
 }
 #else
+#include <windows.h>
+
 // Executables instrumented with a sanitizer or Clang profiling need CRT
 // initialization and clean CRT teardown (atexit handlers). We do not use the
 // /ENTRY switch in those builds and return directly from wWinMain.

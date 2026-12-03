@@ -6,16 +6,11 @@
 #include "remoting/host/webauthn/remote_webauthn_main.h"
 
 #if BUILDFLAG(REMOTING_USE_HOST_ENTRY_POINT)
-#include <windows.h>
-#endif  // BUILDFLAG(REMOTING_USE_HOST_ENTRY_POINT)
+#include "remoting/host/host_main.h"
 
-#if BUILDFLAG(REMOTING_USE_HOST_ENTRY_POINT)
 // In order to be really small the app doesn't link against the CRT.
 void HostEntryPoint() {
-  // CommandLine::Init() ignores the passed parameters on Windows, so it is
-  // safe to pass nullptr here.
-  int exit_code = remoting::RemoteWebAuthnMain(0, nullptr);
-  ExitProcess(exit_code);
+  remoting::RunHostMainAndExit(&remoting::RemoteWebAuthnMain);
 }
 #else
 int main(int argc, char** argv) {

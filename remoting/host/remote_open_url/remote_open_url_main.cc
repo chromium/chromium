@@ -39,7 +39,6 @@ int RemoteOpenUrlMain(int argc, char** argv) {
   if (args.size() > 1) {
     printf("Usage: %s [URL]\n",
            command_line->GetProgram().AsUTF8Unsafe().c_str());
-    fflush(stdout);
     return -1;
   }
 

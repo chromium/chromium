@@ -135,12 +135,13 @@ process with a standalone binary:
     remoting/host/remote_open_url/remote_open_url_main.cc as examples. On
     Windows, always read the program name and arguments from
     `base::CommandLine` instead of raw `argc`/`argv` (since CRT-free
-    `HostEntryPoint()` passes `(0, nullptr)`), and call `fflush(stdout)`
-    explicitly after writing to `stdout` (since `ExitProcess()` bypasses
-    `remoting_core.dll` CRT `atexit` flushing).
+    `RunHostMainAndExit()` passes `(0, nullptr)`). Exit-time C/C++ stdio
+    flushing is handled centrally by `RunHostMainAndExit()`; only interactive
+    prompts before blocking on `stdin` need explicit mid-process
+    `fflush(stdout)`.
 1.  Create an entry point file calling the function in the main function header.
-    For Windows binaries, guard a CRT-free `HostEntryPoint()` (calling
-    `*Main(0, nullptr)` and `ExitProcess(exit_code)`) behind
+    For Windows binaries, guard a CRT-free `HostEntryPoint()` calling
+    `remoting::RunHostMainAndExit(&remoting::*Main)` behind
     `#if BUILDFLAG(REMOTING_USE_HOST_ENTRY_POINT)` with a standard `main()`
     fallback in `#else` (for non-Windows platforms and Windows sanitizer or
     Clang profiling builds). See
