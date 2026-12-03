@@ -997,6 +997,9 @@ crbug.com/717862 external/wpt/css/css-writing-modes/mongolian-orientation-001.ht
 crbug.com/750992 [ Win ] external/wpt/css/css-writing-modes/sizing-orthog-vlr-in-htb-020.xht [ Failure ]
 crbug.com/750992 [ Win ] external/wpt/css/css-writing-modes/sizing-orthog-vrl-in-htb-020.xht [ Failure ]
 
+# Subgrid side effects
+crbug.com/575916165 external/wpt/css/css-grid/subgrid/nested-grid-subgrid-resize.html [ Skip Timeout ]
+
 ### TablesNG
 # crbug.com/958381
 

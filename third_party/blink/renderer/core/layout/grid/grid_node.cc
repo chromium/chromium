@@ -43,6 +43,9 @@ GridItems* GridNode::ConstructGridItems(
 
   GridItems* grid_items = MakeGarbageCollected<GridItems>();
   auto* layout_grid = To<LayoutGrid>(box_.Get());
+  const bool is_parent_subgrid =
+      !line_resolver.HasStandaloneAxis(kForColumns) ||
+      !line_resolver.HasStandaloneAxis(kForRows);
   const GridPlacementData* cached_placement_data = nullptr;
 
   if (layout_grid->HasCachedPlacementData()) {
@@ -84,6 +87,7 @@ GridItems* GridNode::ConstructGridItems(
           To<BlockNode>(child), parent_grid_style, root_grid_style,
           must_consider_grid_items_for_column_sizing,
           must_consider_grid_items_for_row_sizing);
+      grid_item->is_parent_subgrid = is_parent_subgrid;
 
       // If this grid is itself an auto-placed subgrid (e.g. inside a
       // grid-lanes ancestor whose placement happens after track sizing), then
