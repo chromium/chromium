@@ -5,11 +5,12 @@
 #include "chrome/browser/ui/webui/side_panel/actor_task/actor_task_side_panel_ui.h"
 
 #include <memory>
+#include <utility>
 
-#include "base/feature_list.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
+#include "chrome/browser/ui/webui/side_panel/actor_task/actor_task_page_handler.h"
 #include "chrome/browser/ui/webui/theme_source.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/side_panel_actor_task_resources.h"
@@ -26,8 +27,8 @@ ActorTaskSidePanelUIConfig::ActorTaskSidePanelUIConfig()
 
 bool ActorTaskSidePanelUIConfig::IsWebUIEnabled(
     content::BrowserContext* browser_context) {
-  return Profile::FromBrowserContext(browser_context)->IsRegularProfile() &&
-         base::FeatureList::IsEnabled(features::kActorTaskUi);
+  return ActorTaskSidePanelCoordinator::IsSupported(
+      Profile::FromBrowserContext(browser_context));
 }
 
 ActorTaskSidePanelUI::ActorTaskSidePanelUI(content::WebUI* web_ui)
@@ -50,3 +51,15 @@ ActorTaskSidePanelUI::ActorTaskSidePanelUI(content::WebUI* web_ui)
 ActorTaskSidePanelUI::~ActorTaskSidePanelUI() = default;
 
 WEB_UI_CONTROLLER_TYPE_IMPL(ActorTaskSidePanelUI)
+
+void ActorTaskSidePanelUI::BindInterface(
+    mojo::PendingReceiver<actor_task::mojom::PageHandlerFactory> receiver) {
+  page_factory_receiver_.reset();
+  page_factory_receiver_.Bind(std::move(receiver));
+}
+
+void ActorTaskSidePanelUI::CreatePageHandler(
+    mojo::PendingReceiver<actor_task::mojom::PageHandler> receiver) {
+  page_handler_ =
+      std::make_unique<ActorTaskPageHandler>(std::move(receiver), this);
+}

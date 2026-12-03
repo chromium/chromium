@@ -362,6 +362,7 @@ if (!is_android) {
       "//chrome/browser/ui/views/location_bar/cookie_controls",
       "//chrome/browser/ui/views/media_router",
       "//chrome/browser/ui/views/send_tab_to_self",
+      "//chrome/browser/ui/views/side_panel",
       "//chrome/browser/ui/views/tabs/groups",
       "//chrome/browser/ui/views/tabs/organizer",
       "//chrome/browser/ui/views/toolbar",

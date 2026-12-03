@@ -185,6 +185,7 @@
 #include "chrome/browser/ui/views/location_bar/cookie_controls/cookie_controls_page_action_controller.h"
 #include "chrome/browser/ui/views/location_bar/lens_overlay_homework_page_action_controller.h"
 #include "chrome/browser/ui/views/media_router/cast_browser_controller.h"
+#include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/tabs/groups/recent_activity_bubble_dialog_view.h"
 #include "chrome/browser/ui/views/toolbar/ai_overlay_toolbar_button.h"
 #include "chrome/browser/ui/views/toolbar/chrome_labs/chrome_labs_coordinator.h"
@@ -525,6 +526,16 @@ void BrowserActions::InitializeSidePanelActions() {
                             ? kDevicesIcon
                             : kDevicesChromeRefreshOldIcon,
                         kActionSidePanelShowTabsFromOtherDevices, bwi, true)
+            .Build());
+  }
+  if (ActorTaskSidePanelCoordinator::IsSupported(profile)) {
+    root_action_item_->AddChild(
+        SidePanelAction(
+            SidePanelEntryId::kActorTask, IDS_SIDE_PANEL_ACTOR_TASK_TITLE,
+            IDS_SIDE_PANEL_ACTOR_TASK_TITLE,
+            features::IsRoundedIconsEnabled() ? vector_icons::kChecklistIcon
+                                              : vector_icons::kChecklistOldIcon,
+            kActionSidePanelShowActorTask, bwi, false)
             .Build());
   }
   root_action_item_->AddChild(

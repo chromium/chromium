@@ -4,10 +4,13 @@
 
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
+import {browserProxyFactory} from './actor_task.mojom-webui.js';
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
 
 export class ActorTaskAppElement extends CrLitElement {
+  private actorTaskApi_ = browserProxyFactory.getInstance();
+
   static get is() {
     return 'actor-task-app';
   }
@@ -18,6 +21,13 @@ export class ActorTaskAppElement extends CrLitElement {
 
   override render() {
     return getHtml.bind(this)();
+  }
+
+  override connectedCallback() {
+    super.connectedCallback();
+    // `CrLitElement` renders synchronously in `super.connectedCallback()`, so
+    // the content is ready to show.
+    this.actorTaskApi_.handler.showUI();
   }
 }
 

@@ -34,6 +34,7 @@
 #include "ui/base/unowned_user_data/user_data_factory.h"
 
 class ActorBorderViewController;
+class ActorTaskSidePanelCoordinator;
 class ActorUiWindowController;
 class AvatarToolbarIphController;
 class BookmarkBarController;
@@ -314,6 +315,8 @@ class BrowserWindowFeatures {
   // Members owned by all browser window types.
   std::unique_ptr<UnloadController> unload_controller_;
   std::unique_ptr<ActorBorderViewController> actor_border_view_controller_;
+  std::unique_ptr<ActorTaskSidePanelCoordinator>
+      actor_task_side_panel_coordinator_;
   std::unique_ptr<ttc::AiOverlayDialogController> ai_overlay_dialog_controller_;
 
   // Helper which handles bookmark app specific browser configuration.

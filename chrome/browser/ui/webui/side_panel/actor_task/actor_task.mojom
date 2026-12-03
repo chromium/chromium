@@ -1,0 +1,20 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module actor_task.mojom;
+
+// Implemented in the browser process, one per `ActorTaskSidePanelUI`, and
+// called by the chrome://actor-task-side-panel.top-chrome renderer to bootstrap
+// communication with the browser.
+interface PageHandlerFactory {
+  // The WebUI calls this method when the page is first initialized.
+  CreatePageHandler(pending_receiver<PageHandler> handler);
+};
+
+// Implemented in the browser process, one per `ActorTaskSidePanelUI`, and
+// called by the chrome://actor-task-side-panel.top-chrome renderer.
+interface PageHandler {
+  // Notifies the embedder that the page is ready to be shown.
+  ShowUI();
+};

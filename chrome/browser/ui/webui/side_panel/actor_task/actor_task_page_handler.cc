@@ -1,0 +1,28 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/ui/webui/side_panel/actor_task/actor_task_page_handler.h"
+
+#include <utility>
+
+#include "base/check_deref.h"
+#include "base/memory/weak_ptr.h"
+#include "chrome/browser/ui/webui/side_panel/actor_task/actor_task_side_panel_ui.h"
+#include "chrome/browser/ui/webui/top_chrome/top_chrome_web_ui_controller.h"
+
+ActorTaskPageHandler::ActorTaskPageHandler(
+    mojo::PendingReceiver<actor_task::mojom::PageHandler> receiver,
+    ActorTaskSidePanelUI* actor_task_ui)
+    : receiver_(this, std::move(receiver)),
+      actor_task_ui_(CHECK_DEREF(actor_task_ui)) {}
+
+ActorTaskPageHandler::~ActorTaskPageHandler() = default;
+
+void ActorTaskPageHandler::ShowUI() {
+  base::WeakPtr<TopChromeWebUIController::Embedder> embedder =
+      actor_task_ui_->embedder();
+  if (embedder) {
+    embedder->ShowUI();
+  }
+}

@@ -157,6 +157,7 @@
 #include "chrome/browser/ui/views/profiles/profile_customization_bubble_sync_controller.h"
 #include "chrome/browser/ui/views/profiles/profile_menu_coordinator.h"
 #include "chrome/browser/ui/views/sharing/sharing_window_controller.h"
+#include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/bookmarks/bookmarks_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/comments/comments_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/history/history_side_panel_coordinator.h"
@@ -1017,6 +1018,12 @@ void BrowserWindowFeatures::InitPostWindowConstruction(
   // instantiated in this block (please keep this list ordered without taking
   // into consideration buildflags, repeating buildflags is ok):
   if (browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL) {
+    if (ActorTaskSidePanelCoordinator::IsSupported(profile)) {
+      actor_task_side_panel_coordinator_ =
+          GetUserDataFactory().CreateInstance<ActorTaskSidePanelCoordinator>(
+              *browser, browser);
+    }
+
     if (browser_view) {
       if (base::FeatureList::IsEnabled(features::kGlicActorUi)) {
         std::vector<std::pair<views::WebView*, ActorOverlayWebView*>>
@@ -1238,6 +1245,7 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
   if (actor_ui_window_controller_) {
     actor_ui_window_controller_->TearDown();
   }
+  actor_task_side_panel_coordinator_.reset();
 
   // Owned-by-all members.
   // Must be before user_education_: cancel delayed avatar IPHs first.

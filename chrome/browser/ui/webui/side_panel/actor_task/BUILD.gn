@@ -2,26 +2,39 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//mojo/public/tools/bindings/mojom.gni")
+
 assert(!is_android)
+
+mojom("mojo_bindings") {
+  sources = [ "actor_task.mojom" ]
+  webui_module_path = "/"
+}
 
 source_set("actor_task") {
   public = [ "actor_task_side_panel_ui.h" ]
   public_deps = [
+    ":mojo_bindings",
     "//chrome/browser/ui/webui/top_chrome",
     "//content/public/browser",
+    "//mojo/public/cpp/bindings",
   ]
 }
 
 source_set("impl") {
-  sources = [ "actor_task_side_panel_ui.cc" ]
+  sources = [
+    "actor_task_page_handler.cc",
+    "actor_task_page_handler.h",
+    "actor_task_side_panel_ui.cc",
+  ]
   public_deps = [ ":actor_task" ]
   deps = [
     "//base",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/side_panel/actor_task:resources",
+    "//chrome/browser/ui/views/side_panel",
     "//chrome/browser/ui/webui:theme_source",
     "//chrome/common",
-    "//chrome/common:chrome_features",
     "//ui/webui",
   ]
 }

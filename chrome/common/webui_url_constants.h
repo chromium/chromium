@@ -394,6 +394,8 @@ inline constexpr char kChromeUIWebApksHost[] = "webapks";
 #else
 inline constexpr char kChromeUIActorTaskSidePanelHost[] =
     "actor-task-side-panel.top-chrome";
+inline constexpr char kChromeUIActorTaskSidePanelURL[] =
+    "chrome://actor-task-side-panel.top-chrome/";
 inline constexpr char kChromeUIAppServiceInternalsHost[] =
     "app-service-internals";
 inline constexpr char kChromeUIAutofillMlInternalsHost[] =
