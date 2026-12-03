@@ -30,6 +30,7 @@
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/contextual_search/tab_contextualization_controller.h"
+#include "chrome/browser/ui/side_panel/mock_side_panel_ui.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/contextual_search/contextual_search_context_controller.h"
 #include "components/contextual_search/contextual_search_types.h"
@@ -647,6 +648,42 @@ TEST_F(ContextualTasksOmniboxQueryHelperTest,
   EXPECT_EQ(web_contents_->GetLastCommittedURL(),
             GURL("https://example.com/page2"));
   EXPECT_EQ(web_contents_->GetController().GetPendingEntry(), nullptr);
+}
+
+TEST_F(ContextualTasksOmniboxQueryHelperTest,
+       SidePanelCannotShow_FallsBackToTabNavigationWithoutSession) {
+  NiceMock<MockSidePanelUI> mock_side_panel_ui(window_unowned_user_data_host_);
+  ON_CALL(mock_side_panel_ui, CanShow()).WillByDefault(Return(false));
+
+  const GURL suggestion_url("https://www.google.com/search?q=narrow+window");
+  ExpectDirectTabNavigationWithoutSession(suggestion_url);
+}
+
+TEST_F(ContextualTasksOmniboxQueryHelperTest,
+       SidePanelCannotShowAfterCapture_SkipsUploadAndFallsBack) {
+  NiceMock<MockSidePanelUI> mock_side_panel_ui(window_unowned_user_data_host_);
+  bool can_show = true;
+  ON_CALL(mock_side_panel_ui, CanShow()).WillByDefault([&]() {
+    return can_show;
+  });
+
+  lens::TabContextualizationController::GetPageContextCallback capture_cb;
+  EXPECT_CALL(*mock_tab_contextualization_controller_, GetPageContext(_))
+      .WillOnce([&](auto callback) { capture_cb = std::move(callback); });
+  auto session = CreateMockSession();
+  EXPECT_CALL(*session, StartTabContextUploadFlow(_, _, _)).Times(0);
+  EXPECT_CALL(*search_service(), CreateSession(_, _, _))
+      .WillOnce(Return(std::move(session)));
+
+  const GURL suggestion_url("https://www.google.com/search?q=resized+mid+flow");
+  ContextualTasksOmniboxQueryHelper::Start(web_contents_.get(), suggestion_url);
+  ASSERT_TRUE(capture_cb);
+
+  can_show = false;
+  std::move(capture_cb).Run(MakePageContentData(/*eligible=*/true));
+  ASSERT_NE(web_contents_->GetController().GetPendingEntry(), nullptr);
+  EXPECT_EQ(web_contents_->GetController().GetPendingEntry()->GetURL(),
+            suggestion_url);
 }
 
 }  // namespace contextual_tasks

@@ -18,6 +18,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/contextual_search/tab_contextualization_controller.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "components/contextual_search/contextual_search_context_controller.h"
 #include "components/contextual_search/contextual_search_service.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
@@ -167,6 +168,12 @@ void ContextualTasksOmniboxQueryHelper::OnTabContextCaptured(
     }
     page_content_data.reset();
   }
+  // Re-check panel availability right before uploading so a window resize while
+  // `GetPageContext()` was in flight never silently uploads page content.
+  if (!GetSidePanelUiService()) {
+    LoadInTabAndReset(suggestion_url_);
+    return;
+  }
   if (page_content_data && page_content_data->context_input.has_value() &&
       !page_content_data->context_input->empty()) {
     page_content_data->is_implicit_upload = true;
@@ -226,6 +233,10 @@ ContextualTasksOmniboxQueryHelper::GetSidePanelUiService() {
       tab ? tab->GetBrowserWindowInterface() : nullptr;
   if (!browser_window ||
       !ContextualTasksPanelController::From(browser_window)) {
+    return nullptr;
+  }
+  if (auto* side_panel_ui = SidePanelUI::From(browser_window);
+      side_panel_ui && !side_panel_ui->CanShow()) {
     return nullptr;
   }
   return ContextualTasksUiServiceFactory::GetForBrowserContext(

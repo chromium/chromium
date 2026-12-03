@@ -18,6 +18,12 @@ import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.lens.LensController;
+import org.chromium.chrome.browser.omnibox.R;
+import org.chromium.components.omnibox.OmniboxCapabilities;
 import org.chromium.components.omnibox.action.ActionPresentationMode;
 import org.chromium.components.omnibox.action.OmniboxActionDelegate;
 import org.chromium.components.omnibox.action.OmniboxActionId;
@@ -49,5 +55,29 @@ public class OmniboxLensOverlayActionUnitTest {
     public void testExecute_success() {
         assertTrue(mAction.execute(mGenericDelegate));
         verify(mGenericDelegate).openLensOverlay();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTEXTUAL_TASKS_ENTRY_POINTS)
+    public void testIcon_usesSparkOnDesktopWhenEntryPointsEnabled() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        var action = new OmniboxLensOverlayAction(12345L, "Ask Google", "Ask Google");
+        assertEquals(R.drawable.search_spark_black_24dp, action.icon.chipIconRes);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTEXTUAL_TASKS_ENTRY_POINTS)
+    public void testIcon_usesLensOnNonDesktopWhenEntryPointsEnabled() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(false);
+        var action = new OmniboxLensOverlayAction(12345L, "Ask Google", "Ask Google");
+        assertEquals(LensController.getInstance().getLensIconResourceId(), action.icon.chipIconRes);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CONTEXTUAL_TASKS_ENTRY_POINTS)
+    public void testIcon_usesLensWhenEntryPointsDisabled() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        var action = new OmniboxLensOverlayAction(12345L, "Ask Google", "Ask Google");
+        assertEquals(LensController.getInstance().getLensIconResourceId(), action.icon.chipIconRes);
     }
 }

@@ -23,6 +23,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search/search.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/common/chrome_render_frame.mojom.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/browser_ui/util/android/url_constants.h"
@@ -147,8 +148,12 @@ void OnImageRetrievedForAskGoogle(
   if (!tab || !tab->IsActivated() || !tab->GetBrowserWindowInterface()) {
     return;
   }
-  auto* controller =
-      ContextualTasksPanelController::From(tab->GetBrowserWindowInterface());
+  auto* window = tab->GetBrowserWindowInterface();
+  if (auto* side_panel_ui = SidePanelUI::From(window);
+      side_panel_ui && !side_panel_ui->CanShow()) {
+    return;
+  }
+  auto* controller = ContextualTasksPanelController::From(window);
   if (!controller) {
     return;
   }
@@ -296,7 +301,14 @@ void ContextualTasksBridge::OpenAskGoogleAboutThisImage(
   if (!ShouldShowAskGoogleEntryPoints(web_contents)) {
     return;
   }
-  if (render_frame_host) {
+  tabs::TabInterface* tab =
+      tabs::TabInterface::MaybeGetFromContents(web_contents);
+  auto* side_panel_ui =
+      tab && tab->GetBrowserWindowInterface()
+          ? SidePanelUI::From(tab->GetBrowserWindowInterface())
+          : nullptr;
+  const bool can_show_panel = !side_panel_ui || side_panel_ui->CanShow();
+  if (render_frame_host && can_show_panel) {
     constexpr int kMaxImageDimensionPx = 2048;
     mojo::AssociatedRemote<chrome::mojom::ChromeRenderFrame>
         chrome_render_frame;

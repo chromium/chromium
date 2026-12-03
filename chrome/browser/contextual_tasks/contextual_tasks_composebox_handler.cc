@@ -1092,6 +1092,12 @@ void ContextualTasksComposeboxHandler::AddFileContextFromBytes(
     std::string file_name,
     std::string mime_type,
     std::string bytes) {
+  if (bytes.empty()) {
+    return;
+  }
+  // Image-only entry point: dismiss any auto-suggested active tab chip so the
+  // tab snapshot is not implicitly uploaded alongside the image (b/584354237).
+  ClearFiles(/*should_block_auto_suggested_tabs=*/true);
   auto file_data = std::make_unique<FileData>();
   file_data->name = std::move(file_name);
   file_data->mime_type = std::move(mime_type);

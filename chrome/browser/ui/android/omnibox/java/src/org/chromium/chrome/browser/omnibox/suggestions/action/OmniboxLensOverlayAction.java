@@ -4,9 +4,13 @@
 
 package org.chromium.chrome.browser.omnibox.suggestions.action;
 
+import androidx.annotation.DrawableRes;
+
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.lens.LensController;
 import org.chromium.chrome.browser.omnibox.R;
+import org.chromium.components.omnibox.OmniboxCapabilities;
 import org.chromium.components.omnibox.action.ActionPresentationMode;
 import org.chromium.components.omnibox.action.OmniboxAction;
 import org.chromium.components.omnibox.action.OmniboxActionDelegate;
@@ -25,12 +29,19 @@ public class OmniboxLensOverlayAction extends OmniboxAction {
                 nativeInstance,
                 hint,
                 accessibilityHint,
-                new ActionIcon(
-                        LensController.getInstance().getLensIconResourceId(),
-                        /* tintWithTextColor= */ true),
+                new ActionIcon(getIconResourceId(), /* tintWithTextColor= */ true),
                 R.style.TextAppearance_ChipText,
                 ActionPresentationMode.CHIP,
                 WindowOpenDisposition.CURRENT_TAB);
+    }
+
+    private static @DrawableRes int getIconResourceId() {
+        if (OmniboxCapabilities.isDesktopPlatform()
+                && ChromeFeatureList.sContextualTasksEntryPoints.isEnabled()
+                && ChromeFeatureList.sContextualTasksEntryPointsOmnibox.getValue()) {
+            return R.drawable.search_spark_black_24dp;
+        }
+        return LensController.getInstance().getLensIconResourceId();
     }
 
     @Override
