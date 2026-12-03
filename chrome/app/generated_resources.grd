@@ -8625,6 +8625,32 @@ Keep your key file in a safe place. You will need it to create new versions of y
         Start
       </message>
 
+      <!-- NTP Widget Platform Onboarding -->
+      <message name="IDS_NTP_WIDGET_PLATFORM_ONBOARDING_EYEBROW" translateable="false" desc="Short label shown above the title of the onboarding banner on the New Tab Page. The banner introduces presets, which are predefined layouts of cards for the page.">
+        New on your New Tab
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_ONBOARDING_TITLE" translateable="false" desc="Title of the onboarding banner on the New Tab Page that invites the user to try a preset, which is a predefined layout of cards for the page.">
+        Make this page yours
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_ONBOARDING_DESCRIPTION" translateable="false" desc="Body text of the onboarding banner on the New Tab Page that invites the user to try a preset, which is a predefined layout of cards for the page. 'Widgets' refers to the cards that are shown right below the banner.">
+        New looks and cards for this page, in your theme. Your widgets stay right below, just as they are.
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_ONBOARDING_TRY_PRESET_BUTTON" translateable="false" desc="Label of the button in the New Tab Page onboarding banner that switches the page to a preset so that the user can try it.">
+        Try <ph name="PRESET_NAME">$1<ex>Productivity</ex></ph> preset
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_ONBOARDING_DISMISS_BUTTON" translateable="false" desc="Label of the button in the New Tab Page onboarding banner that dismisses the banner without changing the page.">
+        Keep my page as it is
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_ONBOARDING_KEEP_PRESET_BUTTON" translateable="false" desc="Label of the button in the New Tab Page onboarding banner that keeps the preset the user is currently trying and dismisses the banner.">
+        Keep <ph name="PRESET_NAME">$1<ex>Productivity</ex></ph>
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_ONBOARDING_SWITCH_BACK_BUTTON" translateable="false" desc="Label of the button in the New Tab Page onboarding banner that stops trying a preset and switches the page back to the preset it used before.">
+        Switch back to <ph name="PRESET_NAME">$1<ex>Classic</ex></ph>
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_ONBOARDING_CURRENT_PRESET" translateable="false" desc="Text shown on a preset card in the New Tab Page onboarding banner to indicate that the page currently uses that preset.">
+        Current page
+      </message>
+
       <!-- Mobile NTP Middle Slot Promo -->
       <message name="IDS_NTP_MOBILE_PROMO_HEADER" desc="Header for a promo that shows on the Desktop NTP prompting user to scan a QR code with their mobile device">
         Get Chrome on your mobile device

@@ -116,6 +116,7 @@ const LAZY_ELEMENTS = [
   'ntp-module-wrapper',
   'ntp-modules',
   'ntp-most-relevant-tab-resumption-module',
+  'ntp-onboarding-banner',
   'ntp-outlook-calendar-module',
   'ntp-preset-chip',
   'ntp-tab-groups-module',

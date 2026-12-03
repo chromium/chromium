@@ -9,22 +9,23 @@ import("./file_suggestion/file_suggestion.gni")
 import("./launchpad/launchpad.gni")
 import("./most_relevant_tab_resumption/most_relevant_tab_resumption.gni")
 import("./tab_groups/tab_groups.gni")
+import("./widget_platform/widget_platform.gni")
 
 if (!is_official_build) {
   import("./dummy/dummy.gni")
 }
 
-modules_test_files =
-    [
-      "modules/info_dialog_test.ts",
-      "modules/module_descriptor_test.ts",
-      "modules/module_registry_test.ts",
-      "modules/module_wrapper_test.ts",
-      "modules/modules_test.ts",
-      "modules/module_header_test.ts",
-    ] + authentication_test_files + calendar_test_files +
-    file_suggestion_test_files + launchpad_test_files +
-    most_relevant_tab_resumption_test_files + tab_groups_test_files
+modules_test_files = [
+                       "modules/info_dialog_test.ts",
+                       "modules/module_descriptor_test.ts",
+                       "modules/module_registry_test.ts",
+                       "modules/module_wrapper_test.ts",
+                       "modules/modules_test.ts",
+                       "modules/module_header_test.ts",
+                     ] + authentication_test_files + calendar_test_files +
+                     file_suggestion_test_files + launchpad_test_files +
+                     most_relevant_tab_resumption_test_files +
+                     tab_groups_test_files + widget_platform_test_files
 
 if (!is_official_build) {
   modules_test_files += dummy_test_files
