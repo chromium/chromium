@@ -2911,7 +2911,12 @@ void View::OnFocus() {}
 void View::OnBlur() {}
 
 void View::Focus() {
+  ViewTracker tracker(this);
   OnFocus();
+  // Guard against re-entrancy from `OnFocus()` (e.g., native focus changes).
+  if (!tracker.view()) {
+    return;
+  }
 
   // TODO(pbos): Investigate if parts of this can run unconditionally.
   if (!suppress_default_focus_handling_) {
@@ -2920,6 +2925,11 @@ void View::Focus() {
     FocusManager* focus_manager = GetFocusManager();
     if (focus_manager) {
       focus_manager->ClearNativeFocus();
+      // Clearing native focus can restack windows and trigger occlusion or
+      // visibility notifications that synchronously close the widget.
+      if (!tracker.view()) {
+        return;
+      }
     }
 
     // Notify assistive technologies of the focus change.
