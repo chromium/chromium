@@ -49,7 +49,6 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.notifications.NotificationContentDetectionManager.SuspiciousNotificationWarningInteractions;
 import org.chromium.chrome.browser.permissions.PermissionTestRule;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -153,7 +152,7 @@ public class NotificationPlatformBridgeTest {
         return ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         SiteEngagementService.getForBrowserContext(
-                                        ProfileManager.getLastUsedRegularProfile())
+                                        mActivityTestRule.getProfile(false))
                                 .getScore(mPermissionTestRule.getOrigin()));
     }
 
@@ -515,7 +514,7 @@ public class NotificationPlatformBridgeTest {
         // Disable notification vibration in preferences.
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
-                        UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                        UserPrefs.get(mActivityTestRule.getProfile(false))
                                 .setBoolean(NOTIFICATIONS_VIBRATE_ENABLED, false));
 
         Notification notification = showAndGetNotification("MyNotification", notificationOptions);
@@ -562,7 +561,7 @@ public class NotificationPlatformBridgeTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         Assert.assertTrue(
-                                UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                                UserPrefs.get(mActivityTestRule.getProfile(false))
                                         .getBoolean(NOTIFICATIONS_VIBRATE_ENABLED)));
 
         Notification notification = showAndGetNotification("MyNotification", "{ vibrate: 42 }");
