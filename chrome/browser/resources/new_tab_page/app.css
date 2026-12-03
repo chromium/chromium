@@ -279,7 +279,7 @@ ntp-searchbox[shown] {
 
 #backgroundImageAttribution {
   border-radius: 8px;
-  bottom: 16px;
+  bottom: var(--ntp-bottom-controls-inset_);
   color: var(--color-new-tab-page-attribution-foreground);
   /* 100cqw = width of the rhsWrapper (query container). */
   inset-inline-start: calc(100% - 100cqw + var(--ntp-bottom-controls-inset_));
@@ -290,13 +290,6 @@ ntp-searchbox[shown] {
   z-index: -1;
   background-color: var(--ntp-protected-icon-background-color);
   text-shadow: none;
-}
-
-/* With the LHS present, center the attribution on the customize buttons (32px
- * tall), whatever its own height is. */
-:host([enable-threads-rail_]) #backgroundImageAttribution {
-  bottom: calc(var(--ntp-bottom-controls-inset_) + 16px);
-  translate: 0 50%;
 }
 
 #backgroundImageAttribution:hover {
