@@ -54,6 +54,7 @@ import org.chromium.chrome.browser.customtabs.FirstMeaningfulPaintObserver;
 import org.chromium.chrome.browser.customtabs.HiddenTabHolder.HiddenTab;
 import org.chromium.chrome.browser.customtabs.PageLoadMetricsObserver;
 import org.chromium.chrome.browser.customtabs.TwaOfflineDataProvider;
+import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.PauseResumeWithNativeObserver;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -75,6 +76,8 @@ import org.chromium.chrome.browser.translate.TranslateBridge;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.ActivityWindowAndroid;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 
 /** Creates a new Tab or retrieves an existing Tab for the CustomTabActivity, and initializes it. */
@@ -236,9 +239,46 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
     }
 
     public void retainTabsOnFinish() {
-        saveState();
-        mTabPersistencePolicy.retireMetadataStateFileAsync();
-        mTabFactory.releaseAppTabModelOrchestrator();
+        try {
+            TabModelSelector selector = mTabFactory.getTabModelSelectorIfInitialized();
+            if (selector == null) {
+                return;
+            }
+            if (!selector.isTabStateInitialized()) {
+                mTabPersistencePolicy.retireMetadataStateFileAsync();
+                return;
+            }
+            TabModel regularModel = selector.getModel(/* incognito= */ false);
+            @Nullable List<Tab> placeholders = null;
+            for (Tab tab : regularModel) {
+                if (AppTabsPlaceholder.is(tab)) {
+                    if (placeholders == null) {
+                        placeholders = new ArrayList<>();
+                    }
+                    placeholders.add(tab);
+                }
+            }
+            if (placeholders != null) {
+                regularModel
+                        .getTabRemover()
+                        .closeTabs(
+                                TabClosureParams.closeTabs(placeholders)
+                                        .allowUndo(false)
+                                        .saveToTabRestoreService(false)
+                                        .allowUnloadHandlers(false)
+                                        .build(),
+                                /* allowDialog= */ false);
+            }
+            if (regularModel.getCount() == 0) {
+                mTabFactory.getTabModelOrchestrator().clearCurrentWindow();
+                mTabPersistencePolicy.deleteMetadataStateFileAsync();
+                return;
+            }
+            saveState();
+            mTabPersistencePolicy.retireMetadataStateFileAsync();
+        } finally {
+            mTabFactory.releaseAppTabModelOrchestrator();
+        }
     }
 
     public void saveState() {

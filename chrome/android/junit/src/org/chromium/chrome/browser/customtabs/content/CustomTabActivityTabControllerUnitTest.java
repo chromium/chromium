@@ -57,6 +57,7 @@ import org.chromium.chrome.browser.cookies.CookiesFetcher;
 import org.chromium.chrome.browser.cookies.CookiesFetcherJni;
 import org.chromium.chrome.browser.customtabs.CustomTabResumeManager;
 import org.chromium.chrome.browser.customtabs.HiddenTabHolder.HiddenTab;
+import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -64,13 +65,16 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.tabmodel.AsyncTabParams;
+import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.chrome.browser.tabmodel.TabRemover;
 import org.chromium.chrome.browser.tabmodel.TabReparentingParams;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefsJni;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.net.NetId;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Tests for {@link CustomTabActivityTabController}. */
@@ -800,6 +804,9 @@ public class CustomTabActivityTabControllerUnitTest {
 
     @Test
     public void retainTabsOnFinish_savesRetiresAndReleasesAppTabModelOrchestrator() {
+        Tab realTab = env.prepareTab();
+        setUpRegularTabModelForRetain(new ArrayList<>(List.of(realTab)));
+
         mTabController.retainTabsOnFinish();
 
         InOrder inOrder =
@@ -807,5 +814,123 @@ public class CustomTabActivityTabControllerUnitTest {
         inOrder.verify(env.tabModelOrchestrator).saveState();
         inOrder.verify(env.tabPersistencePolicy).retireMetadataStateFileAsync();
         inOrder.verify(env.tabFactory).releaseAppTabModelOrchestrator();
+    }
+
+    @Test
+    public void retainTabsOnFinish_nullSelector_releasesOrchestratorWithoutSavingOrDeleting() {
+        when(env.tabFactory.getTabModelSelectorIfInitialized()).thenReturn(null);
+
+        mTabController.retainTabsOnFinish();
+
+        verify(env.tabFactory).releaseAppTabModelOrchestrator();
+        verify(env.tabModelOrchestrator, never()).saveState();
+        verify(env.tabModelOrchestrator, never()).clearCurrentWindow();
+        verify(env.tabPersistencePolicy, never()).retireMetadataStateFileAsync();
+        verify(env.tabPersistencePolicy, never()).deleteMetadataStateFileAsync();
+    }
+
+    @Test
+    public void retainTabsOnFinish_uninitializedTabState_retiresAndReleasesWithoutSaving() {
+        when(env.tabFactory.getTabModelSelectorIfInitialized()).thenReturn(env.tabModelSelector);
+        when(env.tabModelSelector.isTabStateInitialized()).thenReturn(false);
+
+        mTabController.retainTabsOnFinish();
+
+        InOrder inOrder = inOrder(env.tabPersistencePolicy, env.tabFactory);
+        inOrder.verify(env.tabPersistencePolicy).retireMetadataStateFileAsync();
+        inOrder.verify(env.tabFactory).releaseAppTabModelOrchestrator();
+        verify(env.tabModelOrchestrator, never()).saveState();
+        verify(env.tabModelOrchestrator, never()).clearCurrentWindow();
+        verify(env.tabPersistencePolicy, never()).deleteMetadataStateFileAsync();
+    }
+
+    @Test
+    public void retainTabsOnFinish_onlyPlaceholderTab_deletesMetadataInsteadOfRetiring() {
+        Tab placeholderTab = env.prepareTab();
+        AppTabsPlaceholder.mark(placeholderTab);
+        List<Tab> tabs = new ArrayList<>(List.of(placeholderTab));
+        TabRemover tabRemover = setUpRegularTabModelForRetain(tabs);
+
+        mTabController.retainTabsOnFinish();
+
+        verify(tabRemover)
+                .closeTabs(
+                        eq(
+                                TabClosureParams.closeTabs(List.of(placeholderTab))
+                                        .allowUndo(false)
+                                        .saveToTabRestoreService(false)
+                                        .allowUnloadHandlers(false)
+                                        .build()),
+                        eq(false));
+        InOrder inOrder =
+                inOrder(env.tabModelOrchestrator, env.tabPersistencePolicy, env.tabFactory);
+        inOrder.verify(env.tabModelOrchestrator).clearCurrentWindow();
+        inOrder.verify(env.tabPersistencePolicy).deleteMetadataStateFileAsync();
+        inOrder.verify(env.tabFactory).releaseAppTabModelOrchestrator();
+        verify(env.tabModelOrchestrator, never()).saveState();
+        verify(env.tabPersistencePolicy, never()).retireMetadataStateFileAsync();
+    }
+
+    @Test
+    public void retainTabsOnFinish_stripsPlaceholderAndRetiresRealTabs() {
+        Tab realTab = env.prepareTab();
+        Tab placeholderTab = env.prepareTab();
+        AppTabsPlaceholder.mark(placeholderTab);
+        List<Tab> tabs = new ArrayList<>(List.of(realTab, placeholderTab));
+        TabRemover tabRemover = setUpRegularTabModelForRetain(tabs);
+
+        mTabController.retainTabsOnFinish();
+
+        verify(tabRemover)
+                .closeTabs(
+                        eq(
+                                TabClosureParams.closeTabs(List.of(placeholderTab))
+                                        .allowUndo(false)
+                                        .saveToTabRestoreService(false)
+                                        .allowUnloadHandlers(false)
+                                        .build()),
+                        eq(false));
+        InOrder inOrder =
+                inOrder(env.tabModelOrchestrator, env.tabPersistencePolicy, env.tabFactory);
+        inOrder.verify(env.tabModelOrchestrator).saveState();
+        inOrder.verify(env.tabPersistencePolicy).retireMetadataStateFileAsync();
+        inOrder.verify(env.tabFactory).releaseAppTabModelOrchestrator();
+        verify(env.tabModelOrchestrator, never()).clearCurrentWindow();
+        verify(env.tabPersistencePolicy, never()).deleteMetadataStateFileAsync();
+    }
+
+    @Test
+    public void retainTabsOnFinish_onlyRealTabs_retiresWithoutClosing() {
+        Tab realTab = env.prepareTab();
+        List<Tab> tabs = new ArrayList<>(List.of(realTab));
+        TabRemover tabRemover = setUpRegularTabModelForRetain(tabs);
+
+        mTabController.retainTabsOnFinish();
+
+        verify(tabRemover, never()).closeTabs(any(), anyBoolean());
+        verify(env.tabModelOrchestrator).saveState();
+        verify(env.tabPersistencePolicy).retireMetadataStateFileAsync();
+        verify(env.tabFactory).releaseAppTabModelOrchestrator();
+        verify(env.tabPersistencePolicy, never()).deleteMetadataStateFileAsync();
+    }
+
+    private TabRemover setUpRegularTabModelForRetain(List<Tab> tabs) {
+        when(env.tabFactory.getTabModelSelectorIfInitialized()).thenReturn(env.tabModelSelector);
+        when(env.tabModelSelector.isTabStateInitialized()).thenReturn(true);
+        TabRemover tabRemover = mock(TabRemover.class);
+        when(env.tabModel.getTabRemover()).thenReturn(tabRemover);
+        when(env.tabModel.iterator()).thenAnswer(inv -> new ArrayList<>(tabs).iterator());
+        when(env.tabModel.getCount()).thenAnswer(inv -> tabs.size());
+        doAnswer(
+                        inv -> {
+                            TabClosureParams params = inv.getArgument(0);
+                            if (params.tabs != null) {
+                                tabs.removeAll(params.tabs);
+                            }
+                            return null;
+                        })
+                .when(tabRemover)
+                .closeTabs(any(), anyBoolean());
+        return tabRemover;
     }
 }

@@ -807,6 +807,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/customtabs/NavigationInfoCaptureTriggerTest.java",
       "src/org/chromium/chrome/browser/customtabs/RequestThrottlerTest.java",
       "src/org/chromium/chrome/browser/customtabs/TrustedCdnTest.java",
+      "src/org/chromium/chrome/browser/customtabs/apptabs/AppTabsPlaceholderUnitTest.java",
       "src/org/chromium/chrome/browser/customtabs/apptabs/TabbedCctUiConfigUnitTest.java",
       "src/org/chromium/chrome/browser/customtabs/content/CustomTabActivityContentTestEnvironment.java",
       "src/org/chromium/chrome/browser/customtabs/content/CustomTabActivityLaunchHandlerTest.java",
