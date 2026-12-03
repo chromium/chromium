@@ -394,7 +394,9 @@ TEST_F(OriginTest, UnsafelyCreateUniqueOnInvalidInput) {
                {"host-only", "\r", 0},
                {"host-only", "example.com", 22},
                {"host-only", "", 0},  // Only file: may have an empty host.
-               {"file", "", 123}};    // file: shouldn't have a port.
+               {"HTTPS", "example.com", 443},
+               {"STANDARD-BUT-NOACCESS", "example.com", 0},
+               {"file", "", 123}};  // file: shouldn't have a port.
 
   for (const auto& test : cases) {
     SCOPED_TRACE(testing::Message()

@@ -37,10 +37,11 @@ struct Parsed;
 //
 // In particular, note that:
 //
-// * SchemeHostPort can only represent schemes which follow the RFC 3986 syntax
-//   (e.g. those registered with GURL as "standard schemes"). Non-standard
-//   schemes such as "blob", "filesystem", "data", and "javascript" can only be
-//   represented as invalid SchemeHostPort objects.
+// * SchemeHostPort can only represent canonicalized, lowercase schemes which
+//   follow the RFC 3986 syntax (e.g. those registered with GURL as "standard
+//   schemes"). Scheme validation is case-sensitive: non-standard or
+//   non-canonical schemes (such as "blob", "filesystem", "data", "javascript",
+//   or "HTTPS") can only be represented as invalid SchemeHostPort objects.
 //
 // * For example, the "file" scheme follows the standard syntax, but it is
 //   important to note that the authority portion (host, port) is optional.
@@ -87,8 +88,8 @@ class CRUBIT_UNSAFE_BITWISE_RELOCATABLE COMPONENT_EXPORT(URL) SchemeHostPort {
 
   // Creates a (scheme, host, port) tuple. |host| must be a canonicalized
   // A-label (that is, '☃.net' must be provided as 'xn--n3h.net'). |scheme|
-  // must be a standard scheme. |port| must be 0 if |scheme| does not support
-  // ports (e.g. 'file').
+  // must be a canonicalized, lowercase standard scheme. |port| must be 0 if
+  // |scheme| does not support ports (e.g. 'file').
   //
   // Copies the data in |scheme| and |host|.
   SchemeHostPort(std::string_view scheme, std::string_view host, uint16_t port);

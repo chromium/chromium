@@ -30,6 +30,15 @@ namespace url {
 
 namespace {
 
+bool IsCanonicalScheme(std::string_view scheme) {
+  RawCanonOutput<32> canon_scheme;
+  Component out_scheme;
+  if (!CanonicalizeScheme(scheme, &canon_scheme, &out_scheme)) {
+    return false;
+  }
+  return scheme == out_scheme.AsViewOn(canon_scheme.view());
+}
+
 bool IsCanonicalHost(std::string_view host, bool is_file_scheme) {
   std::string canon_host;
 
@@ -66,9 +75,13 @@ bool IsValidInput(std::string_view scheme,
                   std::string_view host,
                   uint16_t port,
                   SchemeHostPort::ConstructPolicy policy) {
-  // Empty schemes are never valid.
-  if (scheme.empty())
+  // Schemes must be valid and canonical. Checking this before
+  // GetStandardSchemeType() is important because GetStandardSchemeType()
+  // matches ASCII-case-insensitively, whereas GetNoAccessSchemes(),
+  // kFileScheme, and DefaultPortForScheme() match case-sensitively.
+  if (!IsCanonicalScheme(scheme)) {
     return false;
+  }
 
   // about:blank and other no-access schemes translate into an opaque origin.
   // This helps consistency with ShouldTreatAsOpaqueOrigin in Blink.

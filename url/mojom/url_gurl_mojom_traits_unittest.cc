@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <stdint.h>
+
 #include <optional>
 #include <string>
 #include <utility>
@@ -231,6 +233,25 @@ TEST_F(MojoGURLStructTraitsTest, OriginDeserializationWithEmptyHost) {
   // Among `SCHEME_WITH_HOST` schemes, only file: may have an empty host.
   EXPECT_TRUE(can_deserialize("file", "", std::nullopt));
   EXPECT_TRUE(can_deserialize("file", "", nonce));
+}
+
+TEST_F(MojoGURLStructTraitsTest, OriginDeserializationWithNonCanonicalScheme) {
+  ScopedSchemeRegistryForTests scoped_registry;
+  AddStandardScheme("chrome-error", SCHEME_WITH_HOST);
+  AddNoAccessScheme("chrome-error");
+
+  auto can_deserialize = [](std::string scheme, std::string host,
+                            uint16_t port) {
+    mojom::OriginPtr input = mojom::Origin::New(
+        std::move(scheme), std::move(host), port, std::nullopt);
+    Origin output;
+    return mojo::test::SerializeAndDeserialize<mojom::Origin>(input, output);
+  };
+
+  EXPECT_FALSE(can_deserialize("HTTPS", "example.com", 443));
+  EXPECT_FALSE(can_deserialize("CHROME-ERROR", "chromewebdata", 0));
+  EXPECT_FALSE(can_deserialize("chrome-error", "chromewebdata", 0));
+  EXPECT_TRUE(can_deserialize("https", "example.com", 443));
 }
 
 // Test that the "kMaxURLChars" values are the same in url.mojom and

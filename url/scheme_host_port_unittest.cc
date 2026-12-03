@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <array>
+#include <string_view>
 
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -147,6 +148,9 @@ TEST_F(SchemeHostPortTest, InvalidConstruction) {
                {"http", "example.com\rnot-example.com", 80},
                {"http", "example.com\n", 80},
                {"http", "example.com\r", 80},
+               {"HTTP", "example.com", 80},
+               {"HTTPS", "example.com", 443},
+               {"FILE", "example.com", 0},
                {"file", "", 80}};  // Can''t have a port for file: scheme.
 
   for (const auto& test : cases) {
@@ -306,6 +310,30 @@ TEST_F(SchemeHostPortTest, EmptyHostGurlConversion) {
   url::SchemeHostPort local_tuple("local-nonstandard", "", 0);
   EXPECT_TRUE(local_tuple.IsValid());
   ExpectParsedUrlsEqual(GURL(local_tuple.Serialize()), local_tuple.GetURL());
+}
+
+TEST_F(SchemeHostPortTest, InvalidSchemeWithAndroidWebViewHack) {
+  url::EnableNonStandardSchemesForAndroidWebView();
+
+  const std::string_view kInvalidSchemes[] = {
+      "",           std::string_view("\0", 1),
+      "UPPER",      "1abc",
+      "bad:scheme", "bad_scheme",
+      "bad scheme", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaA",
+  };
+  for (std::string_view scheme : kInvalidSchemes) {
+    SCOPED_TRACE(scheme);
+    url::SchemeHostPort tuple(scheme, "", 0);
+    EXPECT_FALSE(tuple.IsValid());
+  }
+
+  for (std::string_view scheme :
+       {"a+b-c.0", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}) {
+    SCOPED_TRACE(scheme);
+    url::SchemeHostPort valid(scheme, "", 0);
+    EXPECT_TRUE(valid.IsValid());
+    ExpectParsedUrlsEqual(GURL(valid.Serialize()), valid.GetURL());
+  }
 }
 
 }  // namespace url
