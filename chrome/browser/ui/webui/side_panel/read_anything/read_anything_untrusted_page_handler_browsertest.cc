@@ -82,7 +82,6 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/public/test/test_web_ui.h"
-#include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
@@ -891,6 +890,25 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
 
   handler_ = CreateHandler();
   handler_->OnActiveAXTreeIDChanged();
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
+                       HtmlWithIframePdf_NotTreatedAsPdf) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/pdf/test-iframe.html")));
+  content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
+  content::RenderFrameHost* iframe = content::ChildFrameAt(main_frame, 0);
+  ASSERT_TRUE(iframe);
+  ASSERT_TRUE(pdf_extension_test_util::EnsurePDFHasLoaded(iframe));
+
+  EXPECT_CALL(page_, OnActiveAXTreeIDChanged(main_frame->GetAXTreeID(), _,
+                                             /*is_pdf=*/false))
+      .Times(1);
+  EXPECT_CALL(page_, OnActiveAXTreeIDChanged(_, _, /*is_pdf=*/true)).Times(0);
+  handler_ = CreateHandler();
 }
 
 // Deleting the PDF content frame must clear the cached "found a PDF frame"
@@ -3284,20 +3302,16 @@ IN_PROC_BROWSER_TEST_F(
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
                        OnActiveAXTreeIDChanged_ResetsWaitingForPdfFrame) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  content::RenderFrameHost* pdf_rfh = LoadPdfAndGetContentFrame(
+      embedded_test_server()->GetURL("/pdf/test.pdf"));
+  ASSERT_TRUE(pdf_rfh);
   handler_ = CreateHandler();
-  content::WebContents* contents = GetReadAnythingWebContents();
   page_.receiver_.FlushForTesting();
 
-  // Manually attach a MimeHandlerStreamManager to the contents. This simulates
-  // the scenario where we identify the page as a PDF but the PDF frame has not
-  // loaded yet, setting is_waiting_for_pdf_frame_ to true.
-  extensions::mime_handler::MimeHandlerStreamManager::Create(contents);
-  handler_->OnActiveAXTreeIDChanged();
-
-  // Remove MimeHandlerStreamManager so  subsequent navigations are treated as
-  // normal pages.
-  contents->RemoveUserData(
-      extensions::mime_handler::MimeHandlerStreamManager::UserDataKey());
+  // Simulate the PDF content frame going away, so the page is identified as a
+  // PDF that is still waiting for its content frame.
+  handler_->RenderFrameDeleted(pdf_rfh);
 
   // Verify that navigating to a normal page correctly resets the PDF waiting
   // state. If the state isn't reset, we would return early and be stuck in a
@@ -3849,15 +3863,14 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerDistillerRefactorTest,
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerDistillerRefactorTest,
                        RequestReadabilityDistillation_WaitingForPdfFrame) {
   ASSERT_TRUE(embedded_test_server()->Start());
+  content::RenderFrameHost* pdf_rfh = LoadPdfAndGetContentFrame(
+      embedded_test_server()->GetURL("/pdf/test.pdf"));
+  ASSERT_TRUE(pdf_rfh);
   handler_ = CreateHandler();
-  content::WebContents* contents = GetReadAnythingWebContents();
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), embedded_test_server()->GetURL("/simple.html")));
 
-  // Simulate identifying the page as a PDF but the PDF frame has not
-  // loaded yet.
-  extensions::mime_handler::MimeHandlerStreamManager::Create(contents);
-  handler_->OnActiveAXTreeIDChanged();
+  // Simulate the PDF content frame going away, so the page is identified as a
+  // PDF that is still waiting for its content frame.
+  handler_->RenderFrameDeleted(pdf_rfh);
 
   // Attempt to make a readability distillation. With the refactor, the renderer
   // owns distillation state transitions.
@@ -3879,9 +3892,6 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerDistillerRefactorTest,
   EXPECT_TRUE(content.empty());
   EXPECT_FALSE(handler_->readability_content().has_value());
   page_.receiver_.FlushForTesting();
-
-  contents->RemoveUserData(
-      extensions::mime_handler::MimeHandlerStreamManager::UserDataKey());
 }
 
 IN_PROC_BROWSER_TEST_F(

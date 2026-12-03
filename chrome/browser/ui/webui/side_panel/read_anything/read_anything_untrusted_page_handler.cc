@@ -335,9 +335,12 @@ bool IsPdfContents(content::WebContents* contents, bool has_pdf_observer) {
   if (!contents) {
     return false;
   }
+  // With OOPIF PDF, embedded PDFs also attach a `MimeHandlerStreamManager`, so
+  // also check that the tab itself is a PDF.
   return chrome_pdf::features::IsOopifPdfEnabled()
-             ? !!extensions::mime_handler::MimeHandlerStreamManager::
-                    FromWebContents(contents)
+             ? IsFullPagePdf(contents) &&
+                   !!extensions::mime_handler::MimeHandlerStreamManager::
+                        FromWebContents(contents)
              : has_pdf_observer;
 }
 
