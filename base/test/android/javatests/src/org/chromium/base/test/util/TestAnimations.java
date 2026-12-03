@@ -39,22 +39,7 @@ public class TestAnimations {
 
     private static final String TAG = "TestAnimations";
     // Start as null because we cannot trust that animations were left enabled by the previous test.
-    // Written on the instrumentation thread during test setup (reset/setEnabled) and read on the UI
-    // thread during clicks (ForgivingClickAction).
-    private static volatile @Nullable Boolean sAnimationsEnabled;
-
-    /** Returns whether Android animations are currently enabled for tests. */
-    public static boolean isEnabled() {
-        Boolean animationsEnabled = sAnimationsEnabled;
-        if (animationsEnabled != null) {
-            return animationsEnabled;
-        }
-        return Settings.Global.getFloat(
-                        ContextUtils.getApplicationContext().getContentResolver(),
-                        Settings.Global.ANIMATOR_DURATION_SCALE,
-                        /* def= */ 1.0f)
-                != 0.0f;
-    }
+    private static @Nullable Boolean sAnimationsEnabled;
 
     /** Enable / disable animations based on @EnableAnimations annotation. */
     public static void reset(Class<?> testClass, @Nullable Method testMethod) {
