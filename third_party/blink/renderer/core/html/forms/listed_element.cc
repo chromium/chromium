@@ -43,6 +43,7 @@
 #include "third_party/blink/renderer/core/html/forms/html_form_control_element_with_state.h"
 #include "third_party/blink/renderer/core/html/forms/html_form_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_legend_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_range_group_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/forms/validity_state.h"
 #include "third_party/blink/renderer/core/html/html_object_element.h"
@@ -249,7 +250,12 @@ void ListedElement::RemovedFrom(ContainerNode& insertion_point) {
     ResetFormOwner();
   }
 
-  DisabledStateMightBeChanged();
+  // Preserve the last notified state until insertion establishes the final
+  // ancestry of an atomic move.
+  if (!RuntimeEnabledFeatures::RangeGroupEnabled() ||
+      !element.GetDocument().StatePreservingAtomicMoveInProgress()) {
+    DisabledStateMightBeChanged();
+  }
 
   if (ClassSupportsStateRestore() && insertion_point.isConnected() &&
       !element.ContainingShadowRoot() &&
@@ -757,8 +763,9 @@ void ListedElement::ReadonlyAttributeChanged() {
 void ListedElement::UpdateAncestorDisabledState() const {
   ancestor_disabled_state_ = AncestorDisabledState::kEnabled;
   const HTMLElement& element = ToHTMLElement();
-  if (may_have_fieldset_ancestor_ &&
-      element.GetDocument().HasAtLeastOneDisabledFieldset()) {
+  if ((may_have_fieldset_ancestor_ &&
+       element.GetDocument().HasAtLeastOneDisabledFieldset()) ||
+      RuntimeEnabledFeatures::RangeGroupEnabled()) {
     may_have_fieldset_ancestor_ = false;
     ContainerNode* last_legend_ancestor = nullptr;
     for (auto* ancestor = Traversal<HTMLElement>::FirstAncestor(element);
@@ -779,6 +786,17 @@ void ListedElement::UpdateAncestorDisabledState() const {
           ancestor_disabled_state_ = AncestorDisabledState::kDisabled;
           break;
         }
+      } else if (auto* const group =
+                     RuntimeEnabledFeatures::RangeGroupEnabled()
+                         ? DynamicTo<HTMLRangeGroupElement>(ancestor)
+                         : nullptr;
+                 group && group->FastHasAttribute(html_names::kDisabledAttr)) {
+        if (last_legend_ancestor && last_legend_ancestor == group->Legend()) {
+          continue;
+        }
+        // Only the explicit attribute propagates, not aggregate disabledness.
+        ancestor_disabled_state_ = AncestorDisabledState::kDisabled;
+        break;
       }
     }
   }

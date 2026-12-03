@@ -84,6 +84,7 @@
 #include "third_party/blink/renderer/core/html/forms/html_label_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_opt_group_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_option_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_range_group_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
 #include "third_party/blink/renderer/core/html/forms/text_control_element.h"
@@ -4452,7 +4453,12 @@ bool AXObject::ComputeIsDescendantOfDisabledNode() {
   }
 
   if (AXObject* parent = ParentObject()) {
-    return parent->IsDescendantOfDisabledNode() || parent->IsDisabled();
+    // Native rangegroup disabledness is resolved per control, including legend
+    // exceptions. Its aggregate state must not disable unrelated descendants.
+    // The inherited state still carries explicit and ancestor aria-disabled.
+    return parent->IsDescendantOfDisabledNode() ||
+           (!IsA<HTMLRangeGroupElement>(parent->GetNode()) &&
+            parent->IsDisabled());
   }
 
   return false;

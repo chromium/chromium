@@ -5737,6 +5737,7 @@
       // inputs on a shared track while preserving each input's semantics.
       // https://open-ui.org/components/enhanced-range-input.explainer/
       name: "RangeGroup",
+      status: "experimental",
     },
     {
       name: "RasterInducingScroll",

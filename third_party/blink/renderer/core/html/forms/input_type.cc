@@ -197,7 +197,7 @@ void InputType::Trace(Visitor* visitor) const {
 bool InputType::ShouldSuppressChangeEventForDisabledStateChange(
     DisabledChangedReason reason) const {
   return GetElement().GetDocument().StatePreservingAtomicMoveInProgress() ||
-         reason == DisabledChangedReason::kFieldsetChildrenChanged;
+         reason == DisabledChangedReason::kDisablednessDependencyChanged;
 }
 
 const AtomicString& InputType::FormControlTypeAsString() const {

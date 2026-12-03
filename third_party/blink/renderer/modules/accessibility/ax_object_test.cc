@@ -2629,6 +2629,172 @@ TEST_F(AccessibilityTest, UpdateTreeUpdatesInheritedDisabledProperty) {
   ASSERT_TRUE(mark->IsDescendantOfDisabledNode());
 }
 
+class RangeGroupAccessibilityTest : public AccessibilityTest {
+ protected:
+  void ExpectSerializedDisabledState(const char* id,
+                                     ax::mojom::Restriction restriction) {
+    SCOPED_TRACE(id);
+    GetAXObjectCache().UpdateAXForAllDocuments();
+    const AXObject* const object = GetAXObjectByElementId(id);
+    ASSERT_NE(nullptr, object);
+    ScopedFreezeAXCache freeze(GetAXObjectCache());
+    ui::AXNodeData data;
+    object->Serialize(&data, ui::kAXModeComplete);
+    EXPECT_EQ(restriction, data.GetRestriction());
+    if (data.role == ax::mojom::Role::kSlider) {
+      EXPECT_EQ(restriction == ax::mojom::Restriction::kNone,
+                data.HasAction(ax::mojom::Action::kIncrement));
+      EXPECT_EQ(restriction == ax::mojom::Restriction::kNone,
+                data.HasAction(ax::mojom::Action::kDecrement));
+    }
+  }
+
+ private:
+  ScopedRangeGroupForTest rangegroup_enabled_{true};
+};
+
+TEST_F(RangeGroupAccessibilityTest,
+       NativeDisablednessPreservesLegendException) {
+  SetBodyInnerHTML(R"HTML(
+    <rangegroup id="group" role="group" aria-label="Volume" disabled>
+      <legend>
+        <input id="legend-range" type="range">
+        <button id="legend-button">Legend</button>
+        <button id="own-disabled" disabled>Disabled</button>
+      </legend>
+      <div>
+        <input id="range" type="range">
+        <button id="button">Action</button>
+        <a id="link" href="#target">Link</a>
+        <div id="focusable" tabindex="0">Focusable</div>
+        <rangegroup role="group" aria-label="Nested">
+          <legend><button id="nested-legend">Nested legend</button></legend>
+          <input id="nested-range" type="range">
+        </rangegroup>
+      </div>
+    </rangegroup>
+  )HTML");
+
+  for (const char* id : {"group", "range", "button", "own-disabled",
+                         "nested-legend", "nested-range"}) {
+    ExpectSerializedDisabledState(id, ax::mojom::Restriction::kDisabled);
+  }
+  for (const char* id :
+       {"legend-range", "legend-button", "link", "focusable"}) {
+    ExpectSerializedDisabledState(id, ax::mojom::Restriction::kNone);
+  }
+
+  GetElementById("group")->removeAttribute(html_names::kDisabledAttr);
+  for (const char* id :
+       {"group", "range", "button", "nested-legend", "nested-range"}) {
+    ExpectSerializedDisabledState(id, ax::mojom::Restriction::kNone);
+  }
+  ExpectSerializedDisabledState("own-disabled",
+                                ax::mojom::Restriction::kDisabled);
+}
+
+TEST_F(RangeGroupAccessibilityTest, AggregateDisablednessDoesNotPropagate) {
+  SetBodyInnerHTML(R"HTML(
+    <rangegroup id="group" role="group" aria-label="Volume">
+      <input id="range" type="range" disabled>
+      <div>
+        <button id="button">Action</button>
+        <textarea id="textarea"></textarea>
+        <a id="link" href="#target">Link</a>
+        <rangegroup id="nested" role="group" aria-label="Nested">
+          <input id="nested-range" type="range">
+        </rangegroup>
+      </div>
+    </rangegroup>
+  )HTML");
+
+  ExpectSerializedDisabledState("group", ax::mojom::Restriction::kDisabled);
+  ExpectSerializedDisabledState("range", ax::mojom::Restriction::kDisabled);
+  for (const char* id :
+       {"button", "textarea", "link", "nested", "nested-range"}) {
+    ExpectSerializedDisabledState(id, ax::mojom::Restriction::kNone);
+  }
+
+  GetElementById("range")->removeAttribute(html_names::kDisabledAttr);
+  ExpectSerializedDisabledState("group", ax::mojom::Restriction::kNone);
+  ExpectSerializedDisabledState("range", ax::mojom::Restriction::kNone);
+  GetElementById("range")->setAttribute(html_names::kDisabledAttr,
+                                        g_empty_atom);
+  ExpectSerializedDisabledState("group", ax::mojom::Restriction::kDisabled);
+  ExpectSerializedDisabledState("button", ax::mojom::Restriction::kNone);
+  ExpectSerializedDisabledState("nested-range", ax::mojom::Restriction::kNone);
+}
+
+TEST_F(RangeGroupAccessibilityTest, AggregateDisablednessUpdatesFocusability) {
+  SetBodyInnerHTML(R"HTML(
+    <rangegroup id="group" role="group" aria-label="Volume" tabindex="0">
+      <input id="range" type="range">
+    </rangegroup>
+  )HTML");
+
+  const auto expect_group_state = [&](bool disabled) {
+    SCOPED_TRACE(disabled);
+    GetAXObjectCache().UpdateAXForAllDocuments();
+    const AXObject* const group = GetAXObjectByElementId("group");
+    ASSERT_NE(nullptr, group);
+    ScopedFreezeAXCache freeze(GetAXObjectCache());
+    ui::AXNodeData data;
+    group->Serialize(&data, ui::kAXModeComplete);
+    EXPECT_EQ(disabled ? ax::mojom::Restriction::kDisabled
+                       : ax::mojom::Restriction::kNone,
+              data.GetRestriction());
+    EXPECT_EQ(!disabled, data.HasState(ax::mojom::State::kFocusable));
+  };
+
+  expect_group_state(/*disabled=*/false);
+  GetElementById("range")->setAttribute(html_names::kDisabledAttr,
+                                        g_empty_atom);
+  expect_group_state(/*disabled=*/true);
+  GetElementById("range")->removeAttribute(html_names::kDisabledAttr);
+  expect_group_state(/*disabled=*/false);
+  GetElementById("range")->setAttribute(html_names::kDisabledAttr,
+                                        g_empty_atom);
+  expect_group_state(/*disabled=*/true);
+  GetElementById("range")->remove();
+  expect_group_state(/*disabled=*/false);
+}
+
+TEST_F(RangeGroupAccessibilityTest, AriaDisabledInheritanceIsPreserved) {
+  SetBodyInnerHTML(R"HTML(
+    <div id="ancestor" role="group" aria-label="Outer">
+      <rangegroup id="group" role="group" aria-label="Volume">
+        <legend><button id="legend-button">Legend</button></legend>
+        <input id="range" type="range">
+        <button id="button">Action</button>
+        <a id="link" href="#target">Link</a>
+      </rangegroup>
+    </div>
+  )HTML");
+
+  GetElementById("group")->setAttribute(html_names::kAriaDisabledAttr,
+                                        keywords::kTrue);
+  for (const char* id : {"legend-button", "range", "button", "link"}) {
+    ExpectSerializedDisabledState(id, ax::mojom::Restriction::kDisabled);
+  }
+  GetElementById("group")->removeAttribute(html_names::kAriaDisabledAttr);
+  GetElementById("ancestor")
+      ->setAttribute(html_names::kAriaDisabledAttr, keywords::kTrue);
+  for (const char* id : {"legend-button", "range", "button", "link"}) {
+    ExpectSerializedDisabledState(id, ax::mojom::Restriction::kDisabled);
+  }
+  GetElementById("group")->setAttribute(html_names::kAriaDisabledAttr,
+                                        keywords::kFalse);
+  for (const char* id : {"legend-button", "range", "button", "link"}) {
+    ExpectSerializedDisabledState(id, ax::mojom::Restriction::kNone);
+  }
+  GetElementById("group")->setAttribute(html_names::kDisabledAttr,
+                                        g_empty_atom);
+  ExpectSerializedDisabledState("range", ax::mojom::Restriction::kDisabled);
+  ExpectSerializedDisabledState("button", ax::mojom::Restriction::kDisabled);
+  ExpectSerializedDisabledState("legend-button", ax::mojom::Restriction::kNone);
+  ExpectSerializedDisabledState("link", ax::mojom::Restriction::kNone);
+}
+
 class AccessibilityReplaceRangesTest : public AccessibilitySelectionTest {
  protected:
   ui::AXActionData SetSelectionTextAndCreateReplaceAction(

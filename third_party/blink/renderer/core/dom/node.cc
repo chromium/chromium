@@ -112,6 +112,7 @@
 #include "third_party/blink/renderer/core/html/forms/html_form_control_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_form_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_range_group_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/forms/text_control_element.h"
 #include "third_party/blink/renderer/core/html/html_body_element.h"
@@ -809,6 +810,14 @@ void Node::moveBefore(Node* new_child,
   }
 
   insertBefore(new_child, ref_child, exception_state);
+  if (!exception_state.HadException() && moved_element &&
+      RuntimeEnabledFeatures::RangeGroupEnabled()) {
+    CHECK(old_parent);
+    // Keep disabled-state updates inside the atomic move so controls do not
+    // synchronously dispatch focus or change events.
+    HTMLRangeGroupElement::ReconcileDisabledStateAfterMove(*moved_element,
+                                                           *old_parent);
+  }
   GetDocument().SetStatePreservingAtomicMoveType(
       Document::AtomicMoveType::kNone);
 

@@ -1087,6 +1087,15 @@ html element progress
     property value
 html element q
     property cite
+html element rangegroup
+    property disabled
+    property form
+    property max
+    property min
+    property name
+    property stepBetween
+    property type
+    property willValidate
 html element rb
 html element rp
 html element rt

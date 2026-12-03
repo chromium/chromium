@@ -182,7 +182,7 @@ void HTMLFieldSetElement::ChildrenChanged(const ChildrenChange& change) {
     for (HTMLLegendElement& legend :
          Traversal<HTMLLegendElement>::ChildrenOf(*this)) {
       if (Element* element = InvalidateDescendantDisabledStateAndFindFocusedOne(
-              legend, DisabledChangedReason::kFieldsetChildrenChanged)) {
+              legend, DisabledChangedReason::kDisablednessDependencyChanged)) {
         focused_element = element;
       }
     }

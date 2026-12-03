@@ -4989,6 +4989,22 @@ interface HTMLQuoteElement : HTMLElement
     getter cite
     method constructor
     setter cite
+interface HTMLRangeGroupElement : HTMLElement
+    attribute @@toStringTag
+    getter disabled
+    getter form
+    getter max
+    getter min
+    getter name
+    getter stepBetween
+    getter type
+    getter willValidate
+    method constructor
+    setter disabled
+    setter max
+    setter min
+    setter name
+    setter stepBetween
 interface HTMLScriptElement : HTMLElement
     static method supports
     attribute @@toStringTag

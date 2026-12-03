@@ -50,6 +50,7 @@
 #include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/dom_token_list.h"
+#include "third_party/blink/renderer/core/dom/element_traversal.h"
 #include "third_party/blink/renderer/core/dom/events/event_dispatch_forbidden_scope.h"
 #include "third_party/blink/renderer/core/dom/events/scoped_event_queue.h"
 #include "third_party/blink/renderer/core/dom/events/simulated_click_options.h"
@@ -77,8 +78,10 @@
 #include "third_party/blink/renderer/core/html/forms/html_data_list_options_collection.h"
 #include "third_party/blink/renderer/core/html/forms/html_form_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_option_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_range_group_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/forms/input_type.h"
+#include "third_party/blink/renderer/core/html/forms/listed_element.h"
 #include "third_party/blink/renderer/core/html/forms/radio_button_group_scope.h"
 #include "third_party/blink/renderer/core/html/forms/search_input_type.h"
 #include "third_party/blink/renderer/core/html/forms/text_input_type.h"
@@ -456,6 +459,11 @@ void HTMLInputElement::UpdateType(const AtomicString& type_attribute_value) {
     return;
   }
 
+  HTMLRangeGroupElement* const old_range_group =
+      RuntimeEnabledFeatures::RangeGroupEnabled()
+          ? HTMLRangeGroupElement::NearestAncestorForRangeInput(*this)
+          : nullptr;
+
   if (isConnected()) {
     UseCounter::Count(GetDocument(),
                       WebFeature::kHTMLInputElementTypeChangedWhileConnected);
@@ -675,6 +683,10 @@ void HTMLInputElement::UpdateType(const AtomicString& type_attribute_value) {
       formOwner() && isConnected())
     formOwner()->InvalidateDefaultButtonStyle();
   NotifyFormStateChanged();
+
+  if (RuntimeEnabledFeatures::RangeGroupEnabled()) {
+    NotifyRangeGroupMembershipChanged(old_range_group);
+  }
 }
 
 void HTMLInputElement::SubtreeHasChanged() {
@@ -2015,6 +2027,13 @@ Node::InsertionNotificationRequest HTMLInputElement::InsertedInto(
     }
   }
 
+  // Atomic moves reconcile the final subtree state in Node::moveBefore().
+  if (RuntimeEnabledFeatures::RangeGroupEnabled() &&
+      FormControlType() == FormControlType::kInputRange &&
+      !GetDocument().StatePreservingAtomicMoveInProgress()) {
+    NotifyRangeGroupMembershipChanged(nullptr);
+  }
+
   // DidNotifySubtreeInsertionsToDocument() re-resolves the list attribute
   // target, which cannot have changed if there is no (non-empty) list
   // attribute: DataList() is null before and after the insertion.
@@ -2023,6 +2042,16 @@ Node::InsertionNotificationRequest HTMLInputElement::InsertedInto(
 }
 
 void HTMLInputElement::RemovedFrom(ContainerNode& insertion_point) {
+  HTMLRangeGroupElement* old_range_group = nullptr;
+  if (RuntimeEnabledFeatures::RangeGroupEnabled() &&
+      FormControlType() == FormControlType::kInputRange &&
+      !GetDocument().StatePreservingAtomicMoveInProgress()) {
+    old_range_group = Traversal<HTMLRangeGroupElement>::FirstAncestor(*this);
+    if (!old_range_group) {
+      old_range_group = Traversal<HTMLRangeGroupElement>::FirstAncestorOrSelf(
+          insertion_point);
+    }
+  }
   input_type_view_->ClosePopupView();
   if (insertion_point.isConnected()) {
     if (!Form()) {
@@ -2046,6 +2075,10 @@ void HTMLInputElement::RemovedFrom(ContainerNode& insertion_point) {
       nearest_ancestor_select_ = nullptr;
       nearest_ancestor_select_child_ = nullptr;
     }
+  }
+
+  if (old_range_group) {
+    NotifyRangeGroupMembershipChanged(old_range_group);
   }
 }
 
@@ -2075,7 +2108,29 @@ void HTMLInputElement::RequiredAttributeChanged() {
 
 void HTMLInputElement::DisabledAttributeChanged(DisabledChangedReason reason) {
   TextControlElement::DisabledAttributeChanged(reason);
+  // Update the group before the view can synchronously dispatch change.
+  if (HTMLRangeGroupElement* const range_group =
+          RuntimeEnabledFeatures::RangeGroupEnabled()
+              ? HTMLRangeGroupElement::NearestAncestorForRangeInput(*this)
+              : nullptr) {
+    range_group->ParticipantDisabledStateChanged(reason);
+  }
   input_type_view_->DisabledAttributeChanged(reason);
+}
+
+void HTMLInputElement::NotifyRangeGroupMembershipChanged(
+    HTMLRangeGroupElement* old_range_group) {
+  CHECK(RuntimeEnabledFeatures::RangeGroupEnabled());
+  HTMLRangeGroupElement* const new_range_group =
+      HTMLRangeGroupElement::NearestAncestorForRangeInput(*this);
+  if (old_range_group) {
+    old_range_group->ParticipantDisabledStateChanged(
+        DisabledChangedReason::kDisablednessDependencyChanged);
+  }
+  if (new_range_group && new_range_group != old_range_group) {
+    new_range_group->ParticipantDisabledStateChanged(
+        DisabledChangedReason::kDisablednessDependencyChanged);
+  }
 }
 
 void HTMLInputElement::SelectColorInColorChooser(const Color& color) {

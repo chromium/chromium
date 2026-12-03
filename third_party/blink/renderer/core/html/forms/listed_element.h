@@ -51,10 +51,9 @@ enum class DisabledChangedReason {
   // kAttributeChanged means that the disabled attribute was added or removed
   // from an element.
   kAttributeChanged,
-  // kFieldsetChildrenChanged means that the disabledness of an element is being
-  // changed due to children being added, removed, or moved from a fieldset
-  // element.
-  kFieldsetChildrenChanged,
+  // Disabledness changed because a related element or its children changed,
+  // such as a fieldset's legend order or a rangegroup's disabled contribution.
+  kDisablednessDependencyChanged,
 };
 
 // https://html.spec.whatwg.org/C/#category-listed

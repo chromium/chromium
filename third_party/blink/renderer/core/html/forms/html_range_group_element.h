@@ -10,6 +10,9 @@
 
 namespace blink {
 
+class HTMLInputElement;
+class HTMLLegendElement;
+
 class CORE_EXPORT HTMLRangeGroupElement final : public HTMLFormControlElement {
   DEFINE_WRAPPERTYPEINFO();
 
@@ -20,14 +23,35 @@ class CORE_EXPORT HTMLRangeGroupElement final : public HTMLFormControlElement {
     return ElementType::kHTMLRangeGroupElement;
   }
 
+  bool IsDisabledFormControl() const override;
+  HTMLLegendElement* Legend() const;
+  static void ReconcileDisabledStateAfterMove(Element& moved_subtree,
+                                              ContainerNode& old_parent);
+
  private:
+  friend class HTMLInputElement;
+
+  // Returns the nearest DOM-ancestor rangegroup when `input` is a range input.
+  // Nested rangegroups therefore own their inputs.
+  static HTMLRangeGroupElement* NearestAncestorForRangeInput(HTMLInputElement&);
+
   bool IsEnumeratable() const override { return true; }
   bool IsSubmittableElement() override { return false; }
   bool RecalcWillValidate() const override { return false; }
   mojom::blink::FormControlType FormControlType() const override;
   const AtomicString& FormControlTypeAsString() const override;
   FocusableState SupportsFocus(UpdateBehavior) const override;
+  void DisabledAttributeChanged(DisabledChangedReason) override;
+  void AncestorDisabledStateWasChanged(DisabledChangedReason) override;
+  void ChildrenChanged(const ChildrenChange&) override;
   bool AlwaysCreateUserAgentShadowRoot() const override { return false; }
+
+  void NotifyDescendantsDisabledStateChanged();
+  void ParticipantDisabledStateChanged(DisabledChangedReason);
+
+  // Only range participants contribute to this aggregate.
+  mutable bool all_participants_disabled_ = false;
+  mutable bool participant_disabled_state_cache_valid_ = false;
 };
 
 }  // namespace blink
