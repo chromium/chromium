@@ -2802,6 +2802,7 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
       std::make_unique<
           enterprise_custom_headers::HttpHeaderInjectionPolicyHandler>(
           chrome_schema));
+#if !BUILDFLAG(IS_CHROMEOS)
   handlers->AddHandler(std::make_unique<CloudUserOnlyPolicyChecker>(
       std::make_unique<SimpleSchemaValidatingPolicyHandler>(
           key::kManagedClientCertificateForUserConfig,
@@ -2810,6 +2811,7 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
           chrome_schema, SCHEMA_ALLOW_UNKNOWN,
           SimpleSchemaValidatingPolicyHandler::RECOMMENDED_PROHIBITED,
           SimpleSchemaValidatingPolicyHandler::MANDATORY_ALLOWED)));
+#endif  // !BUILDFLAG(IS_CHROMEOS)
   // Policies for all platforms - End
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
