@@ -2136,6 +2136,8 @@ source_set("core") {
 
   if (enable_extensions_core) {
     deps += [
+      "//chrome/browser/agents",
+      "//chrome/browser/agents:impl",
       "//chrome/browser/enterprise/incognito",
       "//chrome/browser/extensions",
       "//chrome/browser/extensions:chrome_extensions_browser_client",

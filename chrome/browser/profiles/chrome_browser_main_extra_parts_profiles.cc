@@ -576,6 +576,7 @@
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_extension_bridge_factory.h"
 #include "chrome/browser/extensions/keyed_services/browser_context_keyed_service_factories.h"
 #include "chrome/browser/omnibox/omnibox_input_watcher_factory.h"
@@ -1228,6 +1229,7 @@ void ChromeBrowserMainExtraPartsProfiles::
   OmniboxPopupWebUIPoolFactory::GetInstance();
 #endif
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  agents::AgentServiceFactory::GetInstance();
   AimEligibilityExtensionBridgeFactory::GetInstance();
 #if BUILDFLAG(ENABLE_WEBUI_NTP)
   NewTabPageExtensionBridgeFactory::GetInstance();

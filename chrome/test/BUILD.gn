@@ -3374,6 +3374,7 @@ test("unit_tests") {
   # //chrome/browser/extensions/BUILD.gn or //chrome/common/extensions/BUILD.gn.
   if (enable_extensions_core) {
     deps += [
+      "//chrome/browser/agents:unit_tests",
       "//chrome/browser/clipboard:unit_tests",
       "//chrome/browser/extensions:unit_tests",
       "//chrome/browser/ui/webui/extensions:unit_tests",
