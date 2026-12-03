@@ -263,8 +263,17 @@ void CanvasResourceDispatcher::OnBeginFrame(
   // We usually never get to BeginFrame if we are on RAF mode. But it could
   // still happen that begin frame gets requested and we don't have a frame
   // anymore, so we shouldn't let the compositor wait.
-  const bool submitted_frame = Client() && Client()->BeginFrame();
-
+  bool submitted_frame = false;
+  if (CanvasResourceDispatcherClient* client = Client()) {
+    base::WeakPtr<CanvasResourceDispatcher> weak_this =
+        weak_ptr_factory_.GetWeakPtr();
+    submitted_frame = client->BeginFrame();
+    if (!weak_this) {
+      // `BeginFrame()` may synchronously destroy `this` (e.g., on context
+      // loss).
+      return;
+    }
+  }
   if (!submitted_frame) {
     sink_->DidNotProduceFrame(current_begin_frame_ack_);
   }
@@ -282,9 +291,15 @@ void CanvasResourceDispatcher::OnFakeFrameTimer(TimerBase* timer) {
 
   // Since this is a synthetic OBF, create a manual ack to go with it.
   current_begin_frame_ack_ = viz::BeginFrameAck::CreateManualAckWithDamage();
+  base::WeakPtr<CanvasResourceDispatcher> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   // It doesn't matter if this succeeds or fails, because viz didn't ask for a
   // frame from us.
   Client()->BeginFrame();
+  if (!weak_this) {
+    // `BeginFrame()` may synchronously destroy `this` (e.g., on context loss).
+    return;
+  }
   current_begin_frame_ack_.frame_id.sequence_number =
       viz::BeginFrameArgs::kInvalidFrameNumber;
 }
