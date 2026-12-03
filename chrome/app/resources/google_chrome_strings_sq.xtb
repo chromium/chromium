@@ -639,6 +639,7 @@ Google Chrome nuk është në gjendje të rikuperojë cilësimet e tua.</transla
 <translation id="7140653346177713799">{COUNT,plural, =0{Ka një përditësim të ri për Chrome dhe do të zbatohet sapo ta rinisësh.}=1{Ka një përditësim të ri për Chrome dhe do të zbatohet sapo ta rinisësh. Dritarja jote "e fshehtë" nuk do të rihapet.}other{Ka një përditësim të ri për Chrome dhe do të zbatohet sapo ta rinisësh. # dritaret e tua "të fshehta" nuk do të rihapen.}}</translation>
 <translation id="7161904924553537242">Mirë se vjen në Google Chrome</translation>
 <translation id="7193885263065350793">Organizata jote e mbyll Chrome kur ai nuk përdoret për <ph name="TIMEOUT_DURATION" />.</translation>
+<translation id="7194833607346290233">Merr më shumë nga informacionet e tua të ruajtura në Chrome</translation>
 <translation id="7274402351400635015">Mund të përdorësh Chrome sa herë që klikon te lidhjet në mesazhe, dokumente dhe aplikacione të tjera. Ai do të gozhdohet gjithashtu te shiriti i detyrave.</translation>
 <translation id="7285616922384953075"><ph name="MANAGER" /> menaxhon Chrome</translation>
 <translation id="7285990705317078173">Shkarko Chrome në telefon për të monitoruar çmimet dhe për të marrë sinjalizime kur ka rënie çmimi në ndonjë sajt</translation>
@@ -787,6 +788,7 @@ Faqeshënuesit e rinj nuk mund të ruhen në llogarinë tënde derisa të fshish
 <translation id="8533056045953418157">Cakto Google Chrome si shikuesin e parazgjedhur të skedarëve PDF</translation>
 <translation id="854593887324189900">Kërkoje këtë imazh me "Lenten e Google"</translation>
 <translation id="8555465886620020932">Gabim shërbimi: <ph name="SERVICE_ERROR" />.</translation>
+<translation id="8563392812123748563">Kur përdor të njëjtën llogari në Chrome në të gjitha pajisjet e tua, mund të marrësh më shumë nga të dhënat e tua dhe të vazhdosh aty ku e ke lënë.</translation>
 <translation id="8564408666201523086">Me sukses! Tani mund të bësh me lehtësi pyetje ndërkohë që shfleton me "Kërko në Google" në panelin anësor</translation>
 <translation id="856656450041460113">Kërko në listën e gjuhëve</translation>
 <translation id="8568499811906962479">Mund ta gozhdosh panelin e "Kërko në Google" për të bërë pyetje ndërkohë që shfleton</translation>
@@ -856,6 +858,7 @@ Faqeshënuesit e rinj nuk mund të ruhen në llogarinë tënde derisa të fshish
 <translation id="911206726377975832">Të fshihen po ashtu të dhënat e shfletimit?</translation>
 <translation id="9138603949443464873">Për të zbatuar ndryshimet, rinis Chrome</translation>
 <translation id="9148058034647219655">Dil</translation>
+<translation id="9199638038421375114">Mund ta menaxhosh gjithmonë llogarinë tënde në Chrome nga kjo meny.</translation>
 <translation id="9210313013767007472"><ph name="USER_NAME_OR_EMAIL" />. Anëtarësim në Google.</translation>
 <translation id="922152298093051471">Personalizo Chrome</translation>
 <translation id="93760716455950538">Rinis Chrome OS Flex</translation>

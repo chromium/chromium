@@ -21,6 +21,7 @@
 <translation id="1015318665228971643">Editar nome da pasta</translation>
 <translation id="1016566241875885511">Informações adicionais (opcional)</translation>
 <translation id="1016876401615857435">Para usar as chaves de acesso neste dispositivo, valide a sua identidade</translation>
+<translation id="1017274157068243337">Reinicie para continuar a usar o Gemini atual</translation>
 <translation id="1017280919048282932">&amp;Adicionar ao dicionário</translation>
 <translation id="1018656279737460067">Cancelado</translation>
 <translation id="1020008977311763380">O nível de desempenho nominal é: <ph name="CPU_TIER" /></translation>
@@ -212,6 +213,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="1203247227716551969">Valide a sua conta</translation>
 <translation id="1203942045716040624">Trabalhador partilhado: <ph name="SCRIPT_URL" /></translation>
 <translation id="1206832039833782423">O código de segurança encontra-se no verso do cartão</translation>
+<translation id="1207569719181453240">Usar recomendada</translation>
 <translation id="1208339823324516598">{GROUP_COUNT,plural, =1{Eliminar grupo}other{Eliminar grupos}}</translation>
 <translation id="1210376751550516429">Escolha um dispositivo de saída de áudio</translation>
 <translation id="1211769675100312947">Os atalhos são organizados por si</translation>
@@ -1025,6 +1027,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="2135420518376202233">Nomes de dispositivos Bluetooth</translation>
 <translation id="21354425047973905">Ocultar PINs</translation>
 <translation id="2135787500304447609">&amp;Continuar</translation>
+<translation id="2135817401849813046">Criar perfil?</translation>
 <translation id="2136476978468204130">A frase de acesso introduzida está incorreta</translation>
 <translation id="2137871148058020508">Ajuda no produto: as traduções de PDFs aparecem no painel lateral do modo de leitura</translation>
 <translation id="2142328300403846845">Abrir link como</translation>
@@ -1159,6 +1162,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="2271452184061378400">Os seus grupos de separadores são guardados aqui</translation>
 <translation id="2271986192355138465">Saiba como instalar apps Web</translation>
 <translation id="2275352532065325930">Posição na Pesquisa de separadores</translation>
+<translation id="2276192166848926921">Alterar conta?</translation>
 <translation id="227763434929139750">Não permitir que os sites usem sensores de movimento ou de luz</translation>
 <translation id="2278193750452754829">Extensões permitidas neste site. Selecione para abrir o menu</translation>
 <translation id="2278562042389100163">Abrir janela do browser</translation>
@@ -1220,6 +1224,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="2343160676229467122">As extensões não são permitidas em <ph name="SITE_NAME" /></translation>
 <translation id="2343390523044483367">Parque Nacional das Montanhas Rochosas</translation>
 <translation id="234559068082989648">As versões antigas das Apps do Chrome não vão abrir depois de dezembro de 2022. Contacte o seu administrador para atualizar para uma nova versão ou remover esta app.</translation>
+<translation id="2346930159146218161">Neste computador</translation>
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> – Autorização solicitada, prima Ctrl + Avançar para responder</translation>
 <translation id="2349610121459545414">Continuar a permitir que este site aceda à sua localização</translation>
 <translation id="2350133097354918058">Atualizada.</translation>
@@ -1354,6 +1359,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="2491587035099903063">pré-visualizar voz em <ph name="LANGUAGE" /></translation>
 <translation id="2492461744635776704">A preparar pedido de assinatura de certificado…</translation>
 <translation id="2496180316473517155">Histórico de navegação</translation>
+<translation id="2496341582341465204">Pode continuar a navegar e a trabalhar com o Gemini, mas este não está associado às fontes da sua organização. As respostas não vão ser ancoradas nos ficheiros e serviços da sua organização, e o seu histórico do chat não vai ser transferido.</translation>
 <translation id="2496616243169085015">Fotografia</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> – Está a partilhar este separador com o Gemini durante esta conversa</translation>
 <translation id="2498539833203011245">Minimizar</translation>
@@ -1745,6 +1751,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="2920346489891435227">Abrir link na vista direita</translation>
 <translation id="2920852127376356161">Sem autorização para processar protocolos</translation>
 <translation id="292371311537977079">Definições do Chrome</translation>
+<translation id="2924766244879918241">Perfil criado</translation>
 <translation id="2926085873880284723">Restaurar atalhos predefinidos</translation>
 <translation id="2926708162326352948">Tema atualizado para a imagem carregada</translation>
 <translation id="2928030851119977280">Escolha guardada. A sua escolha vai ser aplicada quando iniciar sessão noutros serviços Google.</translation>
@@ -1875,6 +1882,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="3048742847101793553">A sua organização bloqueou este ficheiro porque a análise falhou.</translation>
 <translation id="3048917188684939573">Registos de transmissão e do dispositivo</translation>
 <translation id="3049356453907822148">Adicionar uma nova competência</translation>
+<translation id="3049518648433463756">Atual</translation>
 <translation id="3053273573829329829">Ativar o PIN do utilizador</translation>
 <translation id="3057938290530993634">Toque sem soltar para fixar os seus Websites mais visitados para facilitar o acesso da próxima vez</translation>
 <translation id="3058498974290601450">Pode ativar a sincronização em qualquer altura nas definições.</translation>
@@ -1969,6 +1977,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="3159335509547415276">Saiba mais sobre contas bloqueadas</translation>
 <translation id="3159493096109238499">Bege</translation>
 <translation id="3163085718713826852">Introduza a palavra-passe do certificado</translation>
+<translation id="3163123168164085995">O Gemini Enterprise no Chrome já está disponível</translation>
 <translation id="3163201441334626963">Produto desconhecido <ph name="PRODUCT_ID" /> do fornecedor <ph name="VENDOR_ID" /></translation>
 <translation id="3164329792803560526">A partilhar este separador com o <ph name="APP_NAME" />…</translation>
 <translation id="3164924738522238507">Casa, trabalho e muito mais</translation>
@@ -2521,6 +2530,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="3721119614952978349">Eu e a Google</translation>
 <translation id="3721178866505920080">Mais informações sobre a ativação do pré-carregamento alargado</translation>
 <translation id="3722624153992426516">Instrução <ph name="IMPORT_CERTIFICATE__INSTRUCTION_NAME" /> recebida</translation>
+<translation id="3722965255780629153">Conta alterada</translation>
 <translation id="3726334084188857295"><ph name="SITE_ETLD_PLUS_ONE" /> • <ph name="LAST_USED" /></translation>
 <translation id="3726965532284929944">QT</translation>
 <translation id="3727187387656390258">Inspeccionar pop-up</translation>
@@ -2766,6 +2776,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="3950479158728806902">Criar automaticamente uma chave de acesso para iniciar sessão mais rápido</translation>
 <translation id="3950755269510650933">Faça a gestão das informações que o Gemini pode usar para personalizar a sua experiência</translation>
 <translation id="3950820424414687140">Iniciar sessão</translation>
+<translation id="3953908535048190971">O Gemini Enterprise no Chrome não está disponível devido às políticas da sua organização. Pode continuar a navegar e a trabalhar com o Gemini, mas este não está associado às fontes da sua organização. As respostas não vão ser ancoradas nos ficheiros e serviços da sua organização.</translation>
 <translation id="3954953195017194676">Não existem registos de eventos WebRTC capturados recentemente.</translation>
 <translation id="3955321697524543127">Não permitir que os sites estabeleçam ligação a dispositivos USB</translation>
 <translation id="3957663711862465084">Definições de USB</translation>
@@ -3083,6 +3094,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="4330963457501417204">Expandir separadores reduzidos ao passar o cursor do rato</translation>
 <translation id="4334768748331667190">Não vai ver <ph name="MODULE_NAME" /> novamente</translation>
 <translation id="4335835283689002019">A Navegação segura está desativada.</translation>
+<translation id="4336342431188283719">Usar recomendada</translation>
 <translation id="4336967529148557673">Tem de iniciar sessão para que o Chromium possa concluir esta tarefa</translation>
 <translation id="433776600277609450">Adicionar filtro</translation>
 <translation id="4339203724549370495">Desinstalar app</translation>
@@ -3118,6 +3130,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="4370759810292068807">Estas funcionalidades usam IA, estão em desenvolvimento inicial e nem sempre estão certas</translation>
 <translation id="4373973310429385827">Farol</translation>
 <translation id="4375035964737468845">Abrir ficheiros transferidos</translation>
+<translation id="4375713324844644827">No <ph name="DEVICE" /></translation>
 <translation id="4376226992615520204">Localização desativada</translation>
 <translation id="4377363674125277448">Ocorreu um problema com o certificado do servidor.</translation>
 <translation id="4378154925671717803">Telemóvel</translation>
@@ -3252,6 +3265,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="4522570452068850558">Detalhes</translation>
 <translation id="4522600456902129422">Continuar a permitir que este site veja a área de transferência</translation>
 <translation id="4523876148417776526">Ainda não fora obtidas listas de sites XML.</translation>
+<translation id="4525145875333990752">O Gemini Enterprise no Chrome não está disponível</translation>
 <translation id="4526051299161934899">Grupos de separadores guardados ocultos</translation>
 <translation id="4528216716764031072">Moderno (transparente)</translation>
 <translation id="4529455689802245339">As Legendas instantâneas do Chrome podem não funcionar</translation>
@@ -3378,6 +3392,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="4666483368282673356">Faça a gestão do seu histórico do Gemini</translation>
 <translation id="4667646546186544608">diminuir zoom, encolher, mais pequeno, reduzir, diminuir, diminuir recursos, zoom da página</translation>
 <translation id="4668929960204016307">,</translation>
+<translation id="4670516938999126440">O Chrome tem de ser reiniciado para continuar a navegar com o Gemini originalmente associado à sua Conta Google</translation>
 <translation id="4670909875730475086">Parabéns! A app <ph name="APP_NAME" /> foi instalada com êxito no seu dispositivo</translation>
 <translation id="4672759829555593783">Abrir <ph name="FILE_NAME" /> agora</translation>
 <translation id="4673785607287397025">Problemas ao associar. Certifique-se de que o Chromecast e o computador estão na mesma rede e tente novamente.</translation>
@@ -3414,8 +3429,10 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="4699172675775169585">Imagens e ficheiros em cache</translation>
 <translation id="4699357559218762027">(com iniciação automática)</translation>
 <translation id="4699473989647132421">Costa</translation>
+<translation id="4700248816060146237">Damos-lhe as boas-vindas ao Gemini Enterprise no Chrome</translation>
 <translation id="4700734033170984447">Resumir esta página com o Gemini</translation>
 <translation id="4705082603944362042">{MIN_PIN_LENGTH,plural, =1{Introduza o novo PIN. Um PIN tem de ter, pelo menos, um caráter e pode incluir letras, números e outros carateres.}other{Introduza o novo PIN. Um PIN tem de ter pelo menos # carateres e pode incluir letras, números e outros carateres.}}</translation>
+<translation id="4705416609012354006">Use <ph name="USER_EMAIL_ADDRESS" /> numa nova janela de perfil. Os separadores atuais permanecem abertos.</translation>
 <translation id="4707337002099455863">Sempre em todos os sites</translation>
 <translation id="4708849949179781599">Sair do <ph name="PRODUCT_NAME" /></translation>
 <translation id="4708892882822652439">Permitir também o áudio do separador</translation>
@@ -3750,6 +3767,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="5068553687099139861">mostrar palavras-passe</translation>
 <translation id="5068919226082848014">Piza</translation>
 <translation id="5070630163913211970">O separador atual é partilhado com o Gemini quando inicia um novo chat. <ph name="LINK_BEGIN" />Saiba mais sobre a IA e a privacidade<ph name="LINK_END" /></translation>
+<translation id="5071044909215005741">Reinicie o Chrome para começar a navegar com o Gemini Enterprise.</translation>
 <translation id="5071295820492622726">Voltar às transferências recentes</translation>
 <translation id="5071892329440114717">Mostrar detalhes de proteção padrão</translation>
 <translation id="5072836811783999860">Mostrar marcadores geridos</translation>
@@ -4851,6 +4869,7 @@ Certifique-se de que não revela informações confidenciais.</translation>
 <translation id="6334414747317381822">As suas competências vão ser apresentadas aqui</translation>
 <translation id="6336496072159969591">Clique neste ícone e, de seguida, guarde-o no computador</translation>
 <translation id="6337543438445391085">Algumas informações pessoais ainda podem ser incluídas nos dados. Certifique-se de que revê os ficheiros exportados.</translation>
+<translation id="633872643108308775">Conta alterada</translation>
 <translation id="6339668969738228384">Criar um novo perfil para <ph name="USER_EMAIL_ADDRESS" /></translation>
 <translation id="6341850831632289108">Detetar a sua localização física</translation>
 <translation id="6342069812937806050">Mesmo agora</translation>
@@ -4902,6 +4921,7 @@ Certifique-se de que não revela informações confidenciais.</translation>
 <translation id="6393550101331051049">Com autorização para mostrar conteúdo inseguro</translation>
 <translation id="6394634179843537518">Adicionar ficheiro</translation>
 <translation id="6395423953133416962">Enviar <ph name="BEGIN_LINK1" />informações do sistema<ph name="END_LINK1" /> e <ph name="BEGIN_LINK2" />métricas<ph name="END_LINK2" /></translation>
+<translation id="6397487714290370018">Reinicie para começar a navegar com o Gemini Enterprise no Chrome</translation>
 <translation id="6398765197997659313">Sair do modo de ecrã inteiro</translation>
 <translation id="639880411171387127">A sua seleção do Google Lens. Prima Enter ou a tecla de retrocesso para eliminar a sua seleção do Google Lens</translation>
 <translation id="6400360390396538896">Sempre em <ph name="ORIGIN" /></translation>
@@ -5029,6 +5049,7 @@ Certifique-se de que não revela informações confidenciais.</translation>
 <translation id="6540488083026747005">Permitiu cookies de terceiros neste site</translation>
 <translation id="6541638731489116978">Este site foi impedido de aceder aos sensores de movimentos.</translation>
 <translation id="6542417422899025860">Remover automaticamente a maioria das informações pessoais</translation>
+<translation id="6543442716664192638">Criar perfil?</translation>
 <translation id="654871471440386944">Ativar a navegação por cursor?</translation>
 <translation id="6549689063733911810">Recente</translation>
 <translation id="6550675742724504774">Opções</translation>
@@ -5148,6 +5169,7 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="6659594942844771486">Separador</translation>
 <translation id="6660099350750552197"><ph name="WINDOW_TITLE" />: gravação da câmara</translation>
 <translation id="6660301751798595791">Seleção da voz</translation>
+<translation id="6660618475263683726">Reinicie o Chrome para continuar a navegar com o Gemini.</translation>
 <translation id="666099631117081440">Servidores de impressão</translation>
 <translation id="6662339038589469159">Selecionar texto para pedir ao Gemini</translation>
 <translation id="6662394424395160792">Use o Gestor de Palavras-passe da Google para iniciar sessão mais rapidamente em sites a partir de qualquer um dos seus dispositivos</translation>
@@ -5162,6 +5184,7 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="6670767097276846646">Algumas extensões podem adicionar motores de pesquisa ao Chrome</translation>
 <translation id="6672697278890207089">Introduza a frase de acesso</translation>
 <translation id="6673353404516008367">O Modo de navegação anónima mantém <ph name="BEGIN_LINK" />a sua navegação privada para outras pessoas<ph name="END_LINK" /> que usam o seu dispositivo</translation>
+<translation id="6675643386639799976">Se mudar, o seu histórico do chat não é transferido, mas pode reverter esta ação em qualquer altura nas definições.</translation>
 <translation id="6675717447295898330">Criar um novo perfil para o trabalho sem os meus dados existentes</translation>
 <translation id="6678604587151240716">Grandes ondas a salpicar no mar, com terra no fundo distante. Alguns traços de luz laranja para lá do horizonte, num céu escuro e temperamental.</translation>
 <translation id="6678717876183468697">URL de consulta</translation>
@@ -5181,6 +5204,7 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="6694634756612002311">Gerir partilha</translation>
 <translation id="6697172646384837537">Selecione para onde quer importar as suas palavras-passe</translation>
 <translation id="6698810901424468597">Ler e alterar os seus dados em <ph name="WEBSITE_1" /> e <ph name="WEBSITE_2" /></translation>
+<translation id="6698843902793742388">Alterne entre perfis em qualquer altura</translation>
 <translation id="6700480081846086223">Transmitir <ph name="HOST_NAME" /></translation>
 <translation id="670121579181704262">&amp;A sincronização está ativada</translation>
 <translation id="6701535245008341853">Não foi possível obter o perfil.</translation>
@@ -5499,6 +5523,7 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="7015135594296285641">Permitir extensões</translation>
 <translation id="7017219178341817193">Adicionar uma nova página</translation>
 <translation id="7017354871202642555">Não é possível definir o modo uma vez definida a janela.</translation>
+<translation id="7017401995560463366">O administrador deste navegador ativou o Gemini Enterprise no Chrome. Foi configurado por <ph name="DOMAIN" /> para o trabalho. Este pode encontrar informações ou dar respostas ancoradas nos ficheiros e serviços da organização.</translation>
 <translation id="7020810150082302220">O seu navegador predefinido foi alterado</translation>
 <translation id="7020961208013161090">Extensões e competências</translation>
 <translation id="7022562585984256452">A sua página inicial foi definida.</translation>
@@ -5618,6 +5643,7 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="7165263843655074092">Vai obter a proteção de segurança padrão neste dispositivo</translation>
 <translation id="7166017546802325772">Nenhuma atualização a este grupo</translation>
 <translation id="7167486101654761064">&amp;Abrir sempre ficheiros deste tipo</translation>
+<translation id="7167492035723448423">Voltar a usar <ph name="USER_EMAIL" /></translation>
 <translation id="7168109975831002660">Tamanho mínimo do tipo de letra</translation>
 <translation id="7171000599584840888">Adicionar perfil…</translation>
 <translation id="7172470549472604877">{NUM_TABS,plural, =1{Adicionar separador a novo grupo}other{Adicionar separadores a novo grupo}}</translation>
@@ -5688,11 +5714,13 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="7227458944009118910">As apps listadas abaixo também podem processar links de protocolo. Outras apps pedirão autorização.</translation>
 <translation id="7232962679391151113">{BOOKMARK_COUNT,plural, =1{1 marcador e outros itens estão guardados apenas neste dispositivo. Para usá-los nos seus outros dispositivos, guarde-os na sua Conta Google.}other{{BOOKMARK_COUNT} marcadores e outros itens estão guardados apenas neste dispositivo. Para usá-los nos seus outros dispositivos, guarde-os na sua Conta Google.}}</translation>
 <translation id="723343421145275488">Pesquisar imagens com o <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
+<translation id="7234562059184754703">Mude para <ph name="USER_EMAIL_ADDRESS" /> nesta janela. Os separadores atuais permanecem abertos.</translation>
 <translation id="7235716375204803342">A obter atividades…</translation>
 <translation id="7235737137505019098">A sua chave de segurança não tem espaço suficiente para mais contas.</translation>
 <translation id="7235873936132740888">Os sites podem processar tarefas especiais quando clicar em determinados tipos de links, como criar uma nova mensagem no cliente de email ou adicionar novos eventos ao calendário online.</translation>
 <translation id="7237454422623102448">Definições do Sistema</translation>
 <translation id="7237820815228048635">De <ph name="EXAMPLE_DOMAIN_1" /> e <ph name="EXAMPLE_DOMAIN_2" /></translation>
+<translation id="7238677216545503547">Pode ter de atualizar as páginas de algumas apps Google, como o Gmail ou o YouTube.</translation>
 <translation id="7239401402533584029">Ajuda a escrever o que quiser na Web com um pouco mais de inspiração criativa ou aperfeiçoamento</translation>
 <translation id="7241763419756062043">Escolha a qualidade da pesquisa e navegação</translation>
 <translation id="7243092385765551741">Eliminar a chave de acesso?</translation>
@@ -6251,6 +6279,7 @@ Pode incluir informações sobre o software instalado, os ficheiros, o navegador
 <translation id="7870005751202275328">Clique na barra de endereço</translation>
 <translation id="7876027585589532670">Não é possível editar o atalho.</translation>
 <translation id="7876243839304621966">Remover tudo</translation>
+<translation id="7876303817029245204">O seu histórico do chat não é transferido.</translation>
 <translation id="7877212753140190672">Pergunte acerca desta imagem</translation>
 <translation id="7877451762676714207">Erro de servidor desconhecido. Tente novamente ou contacte o gestor do servidor.</translation>
 <translation id="7879631849810108578">Atalho definido: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
@@ -6317,6 +6346,7 @@ Pode incluir informações sobre o software instalado, os ficheiros, o navegador
 <translation id="7946243258100028201"><ph name="ORIGIN" /> vai poder ver e fazer as suas próprias cópias dos ficheiros na pasta <ph name="FOLDERNAME" /> até fechar todos os separadores deste site</translation>
 <translation id="7946586320617670168">A origem tem de ser segura.</translation>
 <translation id="794676567536738329">Confirmar Permissões</translation>
+<translation id="7947179918742716848">Perfil criado para <ph name="USER_EMAIL" />. Pode voltar ao seu outro perfil neste menu.</translation>
 <translation id="7947962633355574091">C&amp;opiar Endereço do vídeo</translation>
 <translation id="7947964080535614577">Normalmente, os sites mostram anúncios para poderem fornecer conteúdos ou serviços sem custo financeiro. No entanto, alguns sites são conhecidos por mostrarem anúncios intrusivos ou enganadores.</translation>
 <translation id="7949038991703929816">Falha ao carregar o histórico. Certifique-se de que os ficheiros contêm registos do atualizador válidos.</translation>
@@ -6437,6 +6467,7 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8054883179223321715">Disponível para sites de vídeo específicos</translation>
 <translation id="8056380829138945153">Mostrar Google Lens e Modo IA</translation>
 <translation id="8058655154417507695">Ano de expiração</translation>
+<translation id="8058859727260002063">Conta alterada para <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">Irregular</translation>
 <translation id="8059417245945632445">&amp;Inspecionar dispositivos</translation>
 <translation id="8061091456562007989">Repor</translation>
@@ -6529,11 +6560,13 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8163152278172770963">Não permitir que os sites entrem automaticamente no modo ecrã no ecrã</translation>
 <translation id="8163708146810922598">mais antigos</translation>
 <translation id="8164842729077473463">Continuar a impedir que este site use identificadores para reproduzir conteúdo protegido</translation>
+<translation id="8168423969194642240">Já pode navegar com o Gemini que foi criado para o trabalho. Este pode encontrar informações ou dar respostas ancoradas nos ficheiros e serviços da sua organização.</translation>
 <translation id="8168435359814927499">Conteúdo</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Adicionar separador à lista de leitura}other{Adicionar separadores à lista de leitura}}</translation>
 <translation id="8174047975335711832">Informações do dispositivo</translation>
 <translation id="8176332201990304395">Cor-de-rosa e branco</translation>
 <translation id="8177318697334260664">{NUM_TABS,plural, =1{Mover separador para nova janela}other{Mover separadores para nova janela}}</translation>
+<translation id="8177438555390725227">Perfil criado</translation>
 <translation id="8178657161962192959">Abriu este documento ontem</translation>
 <translation id="8180785270975217276">Poupança de energia ativada</translation>
 <translation id="8181132988581553950">O Gemini terá acesso a todos os sites aos quais acede, incluindo os sites em que tem sessão iniciada. Irá partilhar as informações necessárias com terceiros, que podem incluir informações pessoais que considere confidenciais.</translation>
@@ -6764,6 +6797,7 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8434837876193928924">Detalhes do grupo de separadores</translation>
 <translation id="8435951291982398331">{NUM_TABS,plural, =1{Corrigir este separador}other{Corrigir estes separadores}}</translation>
 <translation id="8436800506934625875">Crie um PIN de recuperação alfanumérico para o Gestor de Palavras-passe da Google</translation>
+<translation id="8437114898564982762">Tem sessão iniciada noutras apps Google neste computador como <ph name="USER_EMAIL" /></translation>
 <translation id="8438518537545182071">Agora, as escolhas dos teus pais dão-te mais segurança online</translation>
 <translation id="8438566539970814960">Melhorar as pesquisas e a navegação</translation>
 <translation id="8439351243086395033">Enviar mensagens para e receber mensagens de dispositivos Bluetooth através de Bluetooth Low Energy.</translation>
@@ -6921,6 +6955,7 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8606857385325125054">Esta app foi instalada pela app <ph name="PARENT_APP_NAME" />. A desinstalação da app <ph name="APP_NAME" /> não afeta a app <ph name="PARENT_APP_NAME" /> nem outras apps que tenha instalado.</translation>
 <translation id="8607661817136110841">Os seus grupos de separadores</translation>
 <translation id="860907040896565281">Personalizar atalho de teclado…</translation>
+<translation id="8609384931113445781">O seu histórico do chat não é transferido, mas continua a poder encontrá-lo em <ph name="GEMINI_URL" />. Também pode voltar ao Gemini originalmente associado à sua Conta Google em qualquer altura nas definições.</translation>
 <translation id="8609465669617005112">Mover para cima</translation>
 <translation id="8611922158252451755">Qualquer pessoa com o link pode editar todos os separadores, por isso partilhe-o de forma inteligente. O link expira em 48 horas.</translation>
 <translation id="8612252270453580753">Pe&amp;squisar frame do vídeo com o <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
@@ -7039,6 +7074,7 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8715480913140015283">O separador em segundo plano está a utilizar a sua câmara.</translation>
 <translation id="8716050156658570300">Os sites podem pedir para usar sensores de movimento e de luz</translation>
 <translation id="8717864919010420084">Copiar link</translation>
+<translation id="871802252366489669">Voltar a usar <ph name="USER_EMAIL" /></translation>
 <translation id="8719472795285728850">A ouvir atividades de extensões…</translation>
 <translation id="8721093493695533465">Esta ação vai eliminar <ph name="TOTAL_USAGE" /> de dados armazenados pelos sites apresentados e pelas apps instaladas</translation>
 <translation id="8724859055372736596">Mo&amp;strar numa Pasta</translation>
@@ -7170,6 +7206,7 @@ Pode incluir informações sobre o software instalado, os ficheiros, o navegador
 <translation id="8863753581171631212">Abrir link numa nova janela da aplicação <ph name="APP" /></translation>
 <translation id="8864055848767439877">A partilhar <ph name="TAB_NAME" /> com o <ph name="APP_NAME" />…</translation>
 <translation id="8864104359314908853">A sua palavra-passe foi guardada</translation>
+<translation id="8864621997418130768">Reinicie para continuar a navegar com o Gemini</translation>
 <translation id="8866424952450451412">Faça a gestão dos seus fluxos de trabalho personalizados com tecnologia do</translation>
 <translation id="8867102760244540173">Pesquisar separadores…</translation>
 <translation id="8867568208303837180">A enviar...</translation>
@@ -7428,6 +7465,7 @@ Pode incluir informações sobre o software instalado, os ficheiros, o navegador
 <translation id="9148126808321036104">Iniciar sessão novamente</translation>
 <translation id="9148963623915467028">Este site pode aceder à sua localização.</translation>
 <translation id="9149350223856106714">Perguntar ao Google acerca desta página</translation>
+<translation id="9149838591339335235">Alterar conta?</translation>
 <translation id="9149866541089851383">Editar...</translation>
 <translation id="9150045010208374699">Usar a sua câmara</translation>
 <translation id="9154194610265714752">Atualizado</translation>

@@ -636,6 +636,7 @@ Mõned funktsioonid ei pruugi saadaval olla. Määrake muu profiilikataloog või
 <translation id="7140653346177713799">{COUNT,plural, =0{Saadaval on uus Chrome'i värskendus, mis rakendatakse taaskäivitamisel.}=1{Saadaval on uus Chrome'i värskendus, mis rakendatakse taaskäivitamisel. Teie inkognito akent ei avata uuesti.}other{Saadaval on uus Chrome'i värskendus, mis rakendatakse taaskäivitamisel. Teie # inkognito akent ei avata uuesti.}}</translation>
 <translation id="7161904924553537242">Tere tulemast Google Chrome'i</translation>
 <translation id="7193885263065350793">Teie organisatsioon suleb Chrome'i, kui seda ei kasutata <ph name="TIMEOUT_DURATION" /> jooksul.</translation>
+<translation id="7194833607346290233">Kasutage rohkem oma salvestatud Chrome'i teavet</translation>
 <translation id="7274402351400635015">Saate kasutada Chrome'i sõnumites, dokumentides ja teistes rakendustes olevatel linkidel klõpsates. See kinnitatakse ka teie tegumiribale.</translation>
 <translation id="7285616922384953075"><ph name="MANAGER" /> haldab Chrome'i</translation>
 <translation id="7285990705317078173">Laadige oma telefoni alla Chrome, et jälgida hindu ja saada märguandeid, kui hind mõnel saidil langeb.</translation>
@@ -787,6 +788,7 @@ Uusi järjehoidjaid ei saa teie kontole salvestada, enne kui mõned kustutate. K
 <translation id="8533056045953418157">Määrake Google Chrome oma PDF-vaikevaaturiks</translation>
 <translation id="854593887324189900">Otsi sellelt pildilt Google Lensiga</translation>
 <translation id="8555465886620020932">Teenuse viga: <ph name="SERVICE_ERROR" />.</translation>
+<translation id="8563392812123748563">Kui kasutate kõigis oma seadmetes Chrome'is sama kontot, saate kasutada rohkem oma andmeid ja jätkata sealt, kus pooleli jäite.</translation>
 <translation id="8564408666201523086">Õnnestus! Nüüd saate külgpaneelil oleva Google'i otsingu kaudu sirvimise ajal hõlpsasti küsimusi esitada.</translation>
 <translation id="856656450041460113">Keeleloendi otsing</translation>
 <translation id="8568499811906962479">Saate Google'i otsingu paneeli kinnitada, et sirvimise ajal küsimusi esitada</translation>
@@ -856,6 +858,7 @@ Uusi järjehoidjaid ei saa teie kontole salvestada, enne kui mõned kustutate. K
 <translation id="911206726377975832">Kas kustutada ka teie sirvimisandmed?</translation>
 <translation id="9138603949443464873">Muudatuste rakendamiseks käivitage Chrome uuesti</translation>
 <translation id="9148058034647219655">Välju</translation>
+<translation id="9199638038421375114">Selle menüü kaudu saate alati oma kontot Chrome'is hallata.</translation>
 <translation id="9210313013767007472"><ph name="USER_NAME_OR_EMAIL" />. Google'i liikmesus.</translation>
 <translation id="922152298093051471">Chrome'i kohandamine</translation>
 <translation id="93760716455950538">Taaskäivitage Chrome OS Flex</translation>

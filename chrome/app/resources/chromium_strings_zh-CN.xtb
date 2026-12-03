@@ -420,6 +420,7 @@
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{与 Google 搜索分享标签页}other{与 Google 搜索分享 # 个标签页}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{您的管理员要求您重新启动 Chromium 以应用一项更新。隔离窗口将不会重新打开。}other{您的管理员要求您重新启动 Chromium 以应用一项更新。# 个隔离窗口将不会重新打开。}}</translation>
 <translation id="5596627076506792578">更多选项</translation>
+<translation id="5602727230429365683">您将错过新功能和安全修复。如需更新 Chromium，请使用软件包管理系统。</translation>
 <translation id="5608863008645990586">切换到由 <ph name="DOMAIN" /> 管理的 Gemini Enterprise</translation>
 <translation id="5614149501995591823"><ph name="IMPORTANT_UPDATE" />已准备就绪。您可以立即重新启动，也可以将 Chromium 设置为在下次屏幕保持开启状态且连续闲置 <ph name="IDLE_DURATION" />后更新。</translation>
 <translation id="5623402015214259806">{0,plural, =0{有一项可用的 Chromium 更新}=1{有一项可用的 Chromium 更新}other{有一项可用的 Chromium 更新（已发布 # 天）}}</translation>

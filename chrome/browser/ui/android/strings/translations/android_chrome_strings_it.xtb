@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Verifica la tua identità per assicurarti di poter usare sempre le password nel tuo Account Google</translation>
 <translation id="1187810343066461819">Elimina anche preferiti, cronologia e altri dati da questa auto</translation>
 <translation id="1191987227666124897">Richiesta di revoca del consenso</translation>
+<translation id="119220636935771414">Schede non attive, gruppi da altri dispositivi</translation>
 <translation id="1193729455103054076">Vuoi usare una password efficace?</translation>
 <translation id="11947597112837849">indirizzo email</translation>
 <translation id="1197267115302279827">Sposta i Preferiti</translation>
@@ -115,6 +116,7 @@
 Per altre impostazioni che utilizzano i dati per migliorare la tua esperienza con Chrome, vai alle impostazioni dei <ph name="BEGIN_LINK2" />servizi Google<ph name="END_LINK2" />.</translation>
 <translation id="1407069428457324124">Tema scuro</translation>
 <translation id="1407135791313364759">Apri tutte</translation>
+<translation id="1408135466133328510">Zoom predefinito, sottotitoli codificati</translation>
 <translation id="1409879593029778104">Download di <ph name="FILE_NAME" /> impedito perché il file esiste già.</translation>
 <translation id="1413446866325418126">Salva i dati nel tuo Account Google</translation>
 <translation id="1414919006379339073">Chiudi la finestra in uso</translation>
@@ -177,6 +179,7 @@ Solo chi conosce la tua passphrase può leggere i tuoi dati criptati. La passphr
 <translation id="1672586136351118594">Non visualizzare più</translation>
 <translation id="1683774088349393383">\u0020e chiusi dopo <ph name="MONTHS_ARCHIVED" /> mesi</translation>
 <translation id="1689333818294560261">Nickname</translation>
+<translation id="1692712537475336402">Dati di navigazione, controllo di sicurezza</translation>
 <translation id="1696555181932908973">Puoi provare altri metodi per continuare su <ph name="SITE_ETLD_PLUS_ONE" />.</translation>
 <translation id="1702543251015153180">Vuoi cambiare le impostazioni del tema scuro?</translation>
 <translation id="1702907158640575240">Browser gestito</translation>
@@ -2085,6 +2088,7 @@ Per modificare questa impostazione, <ph name="BEGIN_LINK" />elimina i dati di Ch
 <translation id="8863714995118816041">Autorizzazioni consentite di nuovo per il sito <ph name="SITE_NAME" /></translation>
 <translation id="8864055848767439877">Condivisione di <ph name="TAB_NAME" /> con <ph name="APP_NAME" /></translation>
 <translation id="8865415417596392024">Dati di Chrome nel tuo account</translation>
+<translation id="8866771569205959287">Lingue preferite, traduzioni</translation>
 <translation id="886968456388055613">Filtra per utente che ha navigato</translation>
 <translation id="8872506776304248286">Apri nell'app</translation>
 <translation id="8876112961028111440">Accedi per avere a disposizione i preferiti, le password, i dati di Compilazione automatica e altro ancora su tutti i tuoi dispositivi.</translation>
@@ -2159,6 +2163,7 @@ Per modificare questa impostazione, <ph name="BEGIN_LINK" />elimina i dati di Ch
 <translation id="9106148373857059373">Flusso di salvataggio dei preferiti chiuso</translation>
 <translation id="9108808586816295166">Il sistema DNS sicuro potrebbe non essere sempre disponibile</translation>
 <translation id="9112483451228487295">Elimina rapidamente dati di navigazione</translation>
+<translation id="9114157328827328761">Tema, home page, scorciatoia per la barra degli strumenti</translation>
 <translation id="9124978074365039456">Acquista, traduci e identifica ciò che vedi usando la fotocamera e la galleria fotografica</translation>
 <translation id="9130135798965366513">Per continuare, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> condividerà il tuo <ph name="FIELDS_STRING" /> con questo sito. Leggi le <ph name="BEGIN_LINK1" />norme sulla privacy<ph name="END_LINK1" /> e i <ph name="BEGIN_LINK2" />termini di servizio<ph name="END_LINK2" /> del sito.</translation>
 <translation id="9133397713400217035">Esplora offline</translation>

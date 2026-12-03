@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">为了确保您可以一直使用 Google 账号中的密码，请验证是您本人在操作</translation>
 <translation id="1187810343066461819">同时从此车载系统中删除书签、历史记录等信息</translation>
 <translation id="1191987227666124897">选择拒绝请求</translation>
+<translation id="119220636935771414">闲置标签页、来自其他设备的标签页分组</translation>
 <translation id="1193729455103054076">使用安全系数高的密码？</translation>
 <translation id="11947597112837849">邮箱</translation>
 <translation id="1197267115302279827">移动书签</translation>
@@ -115,6 +116,7 @@
 如需更多使用数据来提升 Chrome 体验的设置，请前往 <ph name="BEGIN_LINK2" />Google 服务<ph name="END_LINK2" />。</translation>
 <translation id="1407069428457324124">深色主题</translation>
 <translation id="1407135791313364759">全部打开</translation>
+<translation id="1408135466133328510">默认缩放、字幕</translation>
 <translation id="1409879593029778104">系统已阻止下载 <ph name="FILE_NAME" />，因为文件已存在。</translation>
 <translation id="1413446866325418126">将数据保存到您的 Google 账号中</translation>
 <translation id="1414919006379339073">关闭当前窗口</translation>
@@ -177,6 +179,7 @@
 <translation id="1672586136351118594">不再显示</translation>
 <translation id="1683774088349393383">，并会在 <ph name="MONTHS_ARCHIVED" /> 个月后关闭</translation>
 <translation id="1689333818294560261">别名</translation>
+<translation id="1692712537475336402">浏览数据、安全检查</translation>
 <translation id="1696555181932908973">您可以尝试在 <ph name="SITE_ETLD_PLUS_ONE" /> 上通过其他方法继续操作。</translation>
 <translation id="1702543251015153180">更改您的深色主题设置？</translation>
 <translation id="1702907158640575240">受管理的浏览器</translation>
@@ -2083,6 +2086,7 @@
 <translation id="8863714995118816041">已重新为 <ph name="SITE_NAME" /> 授予权限</translation>
 <translation id="8864055848767439877">正在与 <ph name="APP_NAME" /> 共享“<ph name="TAB_NAME" />”</translation>
 <translation id="8865415417596392024">您账号中的 Chrome 数据</translation>
+<translation id="8866771569205959287">首选语言、翻译</translation>
 <translation id="886968456388055613">按浏览者过滤</translation>
 <translation id="8872506776304248286">在应用中打开</translation>
 <translation id="8876112961028111440">登录后即可在所有设备上获取保存的书签、密码、自动填充信息等内容。</translation>
@@ -2157,6 +2161,7 @@
 <translation id="9106148373857059373">书签保存流程已关闭</translation>
 <translation id="9108808586816295166">安全 DNS 未必一直可用</translation>
 <translation id="9112483451228487295">快速删除浏览数据</translation>
+<translation id="9114157328827328761">主题、主页、工具栏快捷方式</translation>
 <translation id="9124978074365039456">打开相机和图库，轻松购物、实时翻译、拍照识物</translation>
 <translation id="9130135798965366513">如果您继续，<ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> 会将您的<ph name="FIELDS_STRING" />分享给此网站。您可查看此网站的<ph name="BEGIN_LINK1" />隐私权政策<ph name="END_LINK1" />和<ph name="BEGIN_LINK2" />服务条款<ph name="END_LINK2" />。</translation>
 <translation id="9133397713400217035">离线浏览</translation>

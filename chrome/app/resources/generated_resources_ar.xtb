@@ -784,6 +784,7 @@
 <translation id="1851551847729706116">جارٍ مشاركة <ph name="TAB_NAME" /> مع علامة التبويب هذه</translation>
 <translation id="1854180393107901205">إيقاف البث</translation>
 <translation id="1857044401921988155">عند النقر على "حفظ"، ستصبح مجموعة علامات التبويب هذه مجلد إشارات مرجعية وستتم إزالتها من مجموعاتك على جميع الأجهزة</translation>
+<translation id="1858652634014471688">في الوقت الحالي، لا يمكن لهذه الإضافة الوصول إلى بياناتك على هذا الموقع الإلكتروني إلا عند النقر على رمزها</translation>
 <translation id="1859294693760125695">لم أعد مهتمًّا</translation>
 <translation id="1859339856433307593">هناك كلمة مرور لهذا الحساب (<ph name="USER_EMAIL" />) محفوظة حاليًا في "<ph name="BRAND" />".</translation>
 <translation id="1861262398884155592">هذا المجلد فارغ</translation>
@@ -1007,6 +1008,7 @@
 <translation id="2114326799768592691">تحديث الإطار</translation>
 <translation id="2115808389282428160">عدم السماح للمواقع الإلكترونية بالوصول إلى التطبيقات والخدمات الأخرى على هذا الجهاز</translation>
 <translation id="2116619964159595185">تتّصل المواقع الإلكترونية عادةً بأجهزة تتضمّن بلوتوث لتتيح ميزات مثل إعداد جهاز مرشد منخفض الطاقة أو جهاز تتبُّع للحالة الصحية أو مستوى اللياقة البدنية أو مصباح ذكي أو مزامنة بيانات تلك الأجهزة.</translation>
+<translation id="2117418736479959999">انقر على رمز الإضافات لإدارة إضافاتك</translation>
 <translation id="2118594521750010466">الإصلاح الآن</translation>
 <translation id="2119602978828978573">اللغات المتاحة لميزة "النسخ النصي التلقائي"</translation>
 <translation id="2120639962942052471">تم حظر إذن <ph name="PERMISSION" />.</translation>
@@ -3630,6 +3632,7 @@
 <translation id="490375751687810070">عمودي</translation>
 <translation id="4906679076183257864">إعادة ضبط على الإعدادات التلقائية</translation>
 <translation id="4907129260985716018">اختيار الوقت الذي يمكن للإضافة فيه قراءة بيانات الموقع الإلكتروني وتغييرها</translation>
+<translation id="4908893273698037926">انقر على "عند النقر على الإضافة فقط" للاطّلاع على جميع خيارات الأذونات</translation>
 <translation id="4912643508233590958">عمليات التنشيط من الوضع بعيد</translation>
 <translation id="4913209098186576320">قد يكون هذا الملف خطيرًا<ph name="LINE_BREAK" />تستغرق عملية التحقق هذه وقتًا أطول من المعتاد...</translation>
 <translation id="4915961947098019832">المواقع الإلكترونية التي يُسمح لها بعرض الصور</translation>
@@ -4243,6 +4246,7 @@
 <translation id="5616571005307953937">ترتيب الإشارات المرجعية من الأقدم إلى الأحدث</translation>
 <translation id="561698261642843490">‏إغلاق Firefox</translation>
 <translation id="5616991717083739666">تثبيت المجموعة في شريط الإشارات</translation>
+<translation id="5617102698820048861">قد تتطلب بعض الإضافات وصولاً دائمًا لتعمل على النحو المتوقّع. يمكنك متى شئت تغيير ذلك.</translation>
 <translation id="561748693926762192">مزامنة مجموعات علامات التبويب</translation>
 <translation id="5620163320393916465">ما مِن كلمات مرور محفوظة.</translation>
 <translation id="5620540760831960151">‏تتأثّر هذه القائمة بالسياسات <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4899,6 +4903,7 @@
 <translation id="6379228010899751161">يُرجى إثبات هويتك للتأكّد من أنّه يمكنك استخدام كلمات المرور في حسابك (<ph name="ACCOUNT_EMAIL" />)</translation>
 <translation id="6379827283296619736">لا، أريد مواصلة استخدام ملف العمل هذا</translation>
 <translation id="6380618366311601172">‏لن يتمكّن Gemini من إكمال المهام التي تتطلّب تسجيل الدخول على <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">اضبط إذن الوصول إلى البيانات لهذه الإضافة</translation>
 <translation id="6383382161803538830">وضع القراءة غير متاح على هذه الصفحة</translation>
 <translation id="638418309848716977">الروابط المتوافقة</translation>
 <translation id="6384275966486438344">تغيير إعدادات البحث لـ: <ph name="SEARCH_HOST" /></translation>
@@ -6401,6 +6406,8 @@
 <translation id="8000020256436988724">شريط الأدوات</translation>
 <translation id="800117767980299235">تمييز النص المقروء</translation>
 <translation id="8001561107130904792">مشاركة محتوى الصفحة</translation>
+<translation id="8001891211663742263">افتح قائمة الإضافات</translation>
+<translation id="8001985815636144092">اختَر كيفية وصول الإضافة إلى بياناتك</translation>
 <translation id="8002597610026749658">‏يمكن لمتصفِّح Chrome إنشاء الترجمة والشرح لهذه اللغات الموضّحة هنا</translation>
 <translation id="8004092996156083991">إذا تم اختراق كلمات المرور الخاصة بك، سنُعلمك بذلك</translation>
 <translation id="8004582292198964060">المتصفّح</translation>
@@ -7194,6 +7201,7 @@
 <translation id="8845001906332463065">الحصول على مساعدة</translation>
 <translation id="8846132060409673887">قراءة نموذج هذا الكمبيوتر والشركة المصنِّعة</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">التحكّم في حالات وصول "<ph name="EXTENSION_NAME" />" إلى بياناتك</translation>
 <translation id="8849262417389398097">تم التحقّق من <ph name="CHECKED" /> من إجمالي <ph name="CHECKING" />.</translation>
 <translation id="885246833287407341">وسيطات وظيفة واجهة برمجة التطبيقات</translation>
 <translation id="8853586775156634952">سيتم حفظ هذه البطاقة في هذا الجهاز فقط</translation>

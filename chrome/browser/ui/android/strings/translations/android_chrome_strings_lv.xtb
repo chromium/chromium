@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Lai vienmēr varētu izmantot Google kontā saglabātās paroles, apstipriniet savu identitāti</translation>
 <translation id="1187810343066461819">Arī izdzēst grāmatzīmes, vēsturi un citu informāciju šajā automašīnas profilā</translation>
 <translation id="1191987227666124897">Atteikšanās pieprasījums</translation>
+<translation id="119220636935771414">Neaktīvās cilnes, grupas no citām ierīcēm</translation>
 <translation id="1193729455103054076">Vai izmantot drošu paroli?</translation>
 <translation id="11947597112837849">e-pasta adrese</translation>
 <translation id="1197267115302279827">Pārvietot grāmatzīmes</translation>
@@ -115,6 +116,7 @@
 Lai skatītu citus iestatījumus, kuros dati tiek izmantoti Chrome lietošanas iespēju uzlabošanai, pārejiet uz sadaļu <ph name="BEGIN_LINK2" />Google pakalpojumi<ph name="END_LINK2" />.</translation>
 <translation id="1407069428457324124">Tumšais motīvs</translation>
 <translation id="1407135791313364759">Atvērt visas</translation>
+<translation id="1408135466133328510">Noklusējuma tālummaiņa, subtitri</translation>
 <translation id="1409879593029778104">Fails <ph name="FILE_NAME" /> netika lejupielādēts, jo tas jau pastāv.</translation>
 <translation id="1413446866325418126">Datu saglabāšana Google kontā</translation>
 <translation id="1414919006379339073">Aizvērt pašreizējo logu</translation>
@@ -177,6 +179,7 @@ Jūsu šifrētos datus var lasīt tikai personas, kurām ir jūsu ieejas frāze.
 <translation id="1672586136351118594">Vairs nerādīt</translation>
 <translation id="1683774088349393383">\u0020un tās tiek aizvērtas pēc <ph name="MONTHS_ARCHIVED" /> mēnešiem.</translation>
 <translation id="1689333818294560261">Apzīmējums</translation>
+<translation id="1692712537475336402">Pārlūkošanas dati, drošības pārbaude</translation>
 <translation id="1696555181932908973">Varat izmēģināt citus veidus, kā turpināt darbu vietnē <ph name="SITE_ETLD_PLUS_ONE" />.</translation>
 <translation id="1702543251015153180">Vai mainīt jūsu tumšā motīva iestatījumus?</translation>
 <translation id="1702907158640575240">Pārvaldīts pārlūks</translation>
@@ -2085,6 +2088,7 @@ Lai mainītu šo iestatījumu, <ph name="BEGIN_LINK" />izdzēsiet Chrome datus s
 <translation id="8863714995118816041">Vietnei <ph name="SITE_NAME" /> atkal ir piešķirtas atļaujas.</translation>
 <translation id="8864055848767439877">Notiek <ph name="TAB_NAME" /> kopīgošana lietotnē <ph name="APP_NAME" /></translation>
 <translation id="8865415417596392024">Chrome dati jūsu kontā</translation>
+<translation id="8866771569205959287">Vēlamās valodas, tulkojumi</translation>
 <translation id="886968456388055613">Filtrēšana pēc pārlūkotāja</translation>
 <translation id="8872506776304248286">Atvērt lietotnē</translation>
 <translation id="8876112961028111440">Pierakstieties, lai varētu piekļūt grāmatzīmēm, parolēm, automātiskās aizpildes informācijai un citiem datiem visās savās ierīcēs.</translation>
@@ -2159,6 +2163,7 @@ Lai mainītu šo iestatījumu, <ph name="BEGIN_LINK" />izdzēsiet Chrome datus s
 <translation id="9106148373857059373">Grāmatzīmes saglabāšanas plūsma ir aizvērta</translation>
 <translation id="9108808586816295166">Drošs DNS serveris var nebūt pieejams visu laiku.</translation>
 <translation id="9112483451228487295">Pārlūkošanas datu ātra dzēšana</translation>
+<translation id="9114157328827328761">Motīvs, sākumlapa, rīkjoslas saīsne</translation>
 <translation id="9124978074365039456">Iepērcieties, tulkojiet un identificējiet redzamo saturu, izmantojot kameru un fotoattēlu galeriju.</translation>
 <translation id="9130135798965366513">Lai turpinātu, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> kopīgos ar šo vietni šādus jūsu datus: <ph name="FIELDS_STRING" />. Skatiet šīs vietnes <ph name="BEGIN_LINK1" />konfidencialitātes politiku<ph name="END_LINK1" /> un <ph name="BEGIN_LINK2" />pakalpojumu sniegšanas noteikumus<ph name="END_LINK2" />.</translation>
 <translation id="9133397713400217035">Izpētīt bezsaisti</translation>

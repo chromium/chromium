@@ -118,6 +118,7 @@
 <translation id="2174917724755363426">انسٹالیشن مکمل نہیں ہے۔ کیا آپ واقعی منسوخ کرنا چاہتے ہیں؟</translation>
 <translation id="2185166961232948079">‏Chromium - نیٹ ورک سائن ان - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">اپ ڈیٹ چیک کرنے میں خرابی: <ph name="UPDATE_CHECK_ERROR" />۔</translation>
+<translation id="2197044454642338662">‏جب آپ اپنے تمام آلات پر Chromium میں ایک ہی اکاؤنٹ استعمال کرتے ہیں تو آپ اپنا مزید ڈیٹا حاصل کر سکتے ہیں اور وہیں سے شروع کر سکتے ہیں جہاں سے آپ نے چھوڑا تھا۔</translation>
 <translation id="2199210295479376551">‏‫Chromium سے اکاؤنٹ ہٹائیں</translation>
 <translation id="2199625713624030299">‏‫Chrome میں 'تلاش' بند کریں</translation>
 <translation id="2209877494277346829">‏‫Chromium کو دیگر ایپس سے الگ کریں</translation>
@@ -356,6 +357,7 @@
 <translation id="4746050847053251315">‏بہر حال Chromium بند کریں؟</translation>
 <translation id="4748217263233248895">‏Chromium کے لیے ایک خاص سیکیورٹی اپ ڈیٹ ابھی ابھی لاگو کیا گیا ہے۔ ابھی دوبارہ شروع کریں اور ہم آپ کے ٹیبز کو بحال کر دیں گے۔</translation>
 <translation id="4771701986670315895">‏آپ نے حال ہی میں ملاحظہ نہیں کیا ہے۔ ‫Chromium نے <ph name="PERMISSION_1" />، <ph name="PERMISSION_2" /> اور <ph name="COUNT" /> مزید کو ہٹا دیا۔</translation>
+<translation id="4780594963498128279">‏اپنی محفوظ کردہ Chromium معلومات سے مزید حاصل کریں</translation>
 <translation id="4786083865378785874">‏اگر Chromium میں Gemini کھلا ہے تو نئے ٹیبز بناتے وقت سائیڈ پینل کھلا رہتا ہے</translation>
 <translation id="479167709087336770">‏یہ وہی املا جانچ کنندہ استعمال کرتا ہے جسے Google تلاش میں استعمال کیا جاتا ہے۔ آپ براؤزر میں جو متن ٹائپ کرتے ہیں، اسے Google کو بھیجا جاتا ہے۔ آپ اس برتاؤ کو کسی بھی وقت ترتیبات میں تبدیل کر سکتے ہیں۔</translation>
 <translation id="4814736265800133385">‏اکاؤنٹ کے بغیر Chromium استعمال کریں</translation>
@@ -454,6 +456,7 @@
 <translation id="5924017743176219022">انٹرنیٹ سے منسلک کیا جا رہا ہے…</translation>
 <translation id="5941711191222866238">چھوٹا کریں</translation>
 <translation id="5953657885167112863">‏‫Chromium کو اپنا بنائیں</translation>
+<translation id="5959107183803051449">‏آپ اس مینو سے Chromium میں ہمیشہ اپنے اکاؤنٹ کا نظم کر سکتے ہیں۔</translation>
 <translation id="5960071705175224773">آپ کی ترتیبات کو ایک نامعلوم ایپ نے تبدیل کر دیا</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{‏1 منٹ تک Chromium کا استعمال نہ ہونے پر آپ کی تنظیم خودکار طور پر اسے بند کر دیتی ہے۔}other{‏# منٹ تک Chromium کا استعمال نہ ہونے پر آپ کی تنظیم خودکار طور پر اسے بند کر دیتی ہے۔}}</translation>
 <translation id="5990360079535151574">ٹول بار پر "سیاق و سباق سے متعلق ٹاسکس" بٹن سے، آپ براؤز کرتے وقت سوالات پوچھنے کے لیے سیاق و سباق سے متعلق ٹاسکس کو دوبارہ کھول سکتے ہیں</translation>

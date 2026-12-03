@@ -21,6 +21,7 @@
 <translation id="1015318665228971643">Urejanje imena mape</translation>
 <translation id="1016566241875885511">Dodatni podatki (izbirno)</translation>
 <translation id="1016876401615857435">Če želite ključe za dostop uporabljati v tej napravi, potrdite, da ste to vi</translation>
+<translation id="1017274157068243337">Znova zaženite, če želite še naprej uporabljati trenutnega Geminija</translation>
 <translation id="1017280919048282932">&amp;Dodaj v slovar</translation>
 <translation id="1018656279737460067">Preklicano</translation>
 <translation id="1020008977311763380">Nominalna stopnja zmogljivosti je: <ph name="CPU_TIER" /></translation>
@@ -212,6 +213,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="1203247227716551969">Preverite račun</translation>
 <translation id="1203942045716040624">Proces v skupni rabi: <ph name="SCRIPT_URL" /></translation>
 <translation id="1206832039833782423">Varnostna koda je na hrbtni strani kartice</translation>
+<translation id="1207569719181453240">Uporabi priporočeno</translation>
 <translation id="1208339823324516598">{GROUP_COUNT,plural, =1{Izbriši skupino}one{Izbriši skupine}two{Izbriši skupine}few{Izbriši skupine}other{Izbriši skupine}}</translation>
 <translation id="1210376751550516429">Izberite zvočno izhodno napravo</translation>
 <translation id="1211769675100312947">Bližnjice izberete vi</translation>
@@ -1033,6 +1035,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="2135420518376202233">Imena naprav Bluetooth</translation>
 <translation id="21354425047973905">Skrivanje kod PIN</translation>
 <translation id="2135787500304447609">&amp;Nadaljuj</translation>
+<translation id="2135817401849813046">Želite ustvariti profil?</translation>
 <translation id="2136476978468204130">Vnesli ste napačno geslo</translation>
 <translation id="2137871148058020508">Pomoč v izdelku: Prevodi datotek PDF so prikazani v stranskem podoknu načina za branje</translation>
 <translation id="2142328300403846845">Odpiranje povezave kot</translation>
@@ -1170,6 +1173,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="2271452184061378400">Skupine zavihkov so shranjene tukaj</translation>
 <translation id="2271986192355138465">Preberite več o nameščanju spletnih aplikacij</translation>
 <translation id="2275352532065325930">Položaj iskanja zavihkov</translation>
+<translation id="2276192166848926921">Želite spremeniti račun?</translation>
 <translation id="227763434929139750">Spletnim mestom ni dovoljena uporaba tipal gibanja ali svetlobe</translation>
 <translation id="2278193750452754829">Razširitve na tem spletnem mestu so dovoljene. Izberite, če želite odpreti meni.</translation>
 <translation id="2278562042389100163">Odpri okno brskalnika</translation>
@@ -1231,6 +1235,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="2343160676229467122">Razširitve niso dovoljene na spletnem mestu <ph name="SITE_NAME" /></translation>
 <translation id="2343390523044483367">Narodni park v Skalnem gorovju</translation>
 <translation id="234559068082989648">Stare različice aplikacij za Chrome se po decembru 2022 ne bodo odprle. Obrnite se na skrbnika, da to aplikacijo posodobi na novo različico ali jo odstrani.</translation>
+<translation id="2346930159146218161">V tem računalniku</translation>
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> – Zahtevano je dovoljenje; pritisnite Ctrl + tipko za naprej, če se želite odzvati.</translation>
 <translation id="2349610121459545414">Še naprej omogoči temu spletnemu mestu dostop do lokacije</translation>
 <translation id="2350133097354918058">Znova naložena</translation>
@@ -1365,6 +1370,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="2491587035099903063">predogled glasu za jezik <ph name="LANGUAGE" /></translation>
 <translation id="2492461744635776704">Pripravljanje zahteve za podpisovanje potrdil</translation>
 <translation id="2496180316473517155">Zgodovina brskanja</translation>
+<translation id="2496341582341465204">Še naprej lahko brskate in uporabljate Geminija, vendar ni povezan z viri vaše organizacije. Odgovori ne bodo temeljili na datotekah in storitvah vaše organizacije, zgodovina klepeta pa se ne bo prenesla.</translation>
 <translation id="2496616243169085015">Fotografija</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> – Ta zavihek delite z Geminijem ves čas tega pogovora</translation>
 <translation id="2498539833203011245">Minimiraj</translation>
@@ -1755,6 +1761,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="2920346489891435227">Odpiranje povezave v desnem pogledu</translation>
 <translation id="2920852127376356161">Ni dovoljena obravnava protokolov.</translation>
 <translation id="292371311537977079">Chromove nastavitve</translation>
+<translation id="2924766244879918241">Profil je ustvarjen</translation>
 <translation id="2926085873880284723">Obnovi privzete bližnjice</translation>
 <translation id="2926708162326352948">Tema je posodobljena na naloženo sliko</translation>
 <translation id="2928030851119977280">Izbira je shranjena. Uporabljena bo, ko se prijavite v druge Googlove storitve.</translation>
@@ -1885,6 +1892,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="3048742847101793553">Vaša organizacija je blokirala to datoteko, ker pregled ni uspel.</translation>
 <translation id="3048917188684939573">Dnevniki predvajanja in naprav</translation>
 <translation id="3049356453907822148">Dodaj novo veščino</translation>
+<translation id="3049518648433463756">Obstoječ</translation>
 <translation id="3053273573829329829">Omogoči kodo PIN uporabnika</translation>
 <translation id="3057938290530993634">Pridržite, če želite pripeti najbolj obiskana spletna mesta za preprost dostop</translation>
 <translation id="3058498974290601450">Sinhronizacijo lahko kadarkoli vklopite v nastavitvah.</translation>
@@ -1979,6 +1987,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="3159335509547415276">Preberite več o blokiranih računih</translation>
 <translation id="3159493096109238499">Bež</translation>
 <translation id="3163085718713826852">Vnesite geslo za potrdilo</translation>
+<translation id="3163123168164085995">Gemini Enterprise v Chromu je zdaj na voljo</translation>
 <translation id="3163201441334626963">Neznan izdelek <ph name="PRODUCT_ID" /> dobavitelja <ph name="VENDOR_ID" /></translation>
 <translation id="3164329792803560526">Deljenje tega zavihka z aplikacijo <ph name="APP_NAME" /></translation>
 <translation id="3164924738522238507">Domači, službeni in drugi naslovi</translation>
@@ -2531,6 +2540,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="3721119614952978349">Vi in Google</translation>
 <translation id="3721178866505920080">Več informacij o vklopu razširjenega vnaprejšnjega nalaganja</translation>
 <translation id="3722624153992426516">Prejelo je navodilo: <ph name="IMPORT_CERTIFICATE__INSTRUCTION_NAME" />.</translation>
+<translation id="3722965255780629153">Račun je spremenjen</translation>
 <translation id="3726334084188857295"><ph name="SITE_ETLD_PLUS_ONE" /> • <ph name="LAST_USED" /></translation>
 <translation id="3726965532284929944">QT</translation>
 <translation id="3727187387656390258">Preglej pojavno okno</translation>
@@ -2776,6 +2786,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="3950479158728806902">Samodejno ustvarjanje ključa za dostop za hitrejšo prijavo</translation>
 <translation id="3950755269510650933">Upravljajte podatke, ki jih Gemini lahko uporablja za osebno prilagajanje izkušnje</translation>
 <translation id="3950820424414687140">Prijava</translation>
+<translation id="3953908535048190971">Gemini Enterprise v Chromu ni na voljo zaradi pravilnikov vaše organizacije. Še naprej lahko brskate in uporabljate Geminija, vendar ni povezan z viri vaše organizacije. Odgovori ne bodo temeljili na datotekah in storitvah vaše organizacije.</translation>
 <translation id="3954953195017194676">Nimate nedavno zajetih dnevnikov dogodkov za WebRTC.</translation>
 <translation id="3955321697524543127">Spletnim mestom ni dovoljeno povezovanje z napravami USB.</translation>
 <translation id="3957663711862465084">Nastavitve USB-ja</translation>
@@ -3093,6 +3104,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="4330963457501417204">Razširitev strnjenih zavihkov s premikom miškinega kazalca nanje</translation>
 <translation id="4334768748331667190">Modul <ph name="MODULE_NAME" /> ne bo več prikazan</translation>
 <translation id="4335835283689002019">Varno brskanje je izklopljeno</translation>
+<translation id="4336342431188283719">Uporabi priporočeno</translation>
 <translation id="4336967529148557673">Preden lahko Chromium dokonča to opravilo, se morate prijaviti</translation>
 <translation id="433776600277609450">Dodajanje filtra</translation>
 <translation id="4339203724549370495">Odmesti aplikacijo</translation>
@@ -3128,6 +3140,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="4370759810292068807">Te funkcije uporabljajo umetno inteligenco in so v zgodnjem razvoju, zato se lahko včasih tudi zmotijo</translation>
 <translation id="4373973310429385827">Svetilnik</translation>
 <translation id="4375035964737468845">Odpiranje prenesenih slik</translation>
+<translation id="4375713324844644827">V napravi <ph name="DEVICE" /></translation>
 <translation id="4376226992615520204">Lokacija je izklopljena</translation>
 <translation id="4377363674125277448">Težava s potrdilom strežnika.</translation>
 <translation id="4378154925671717803">Telefon</translation>
@@ -3262,6 +3275,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="4522570452068850558">Podrobnosti</translation>
 <translation id="4522600456902129422">Še naprej omogoči temu spletnemu mestu ogled odložišča</translation>
 <translation id="4523876148417776526">Seznami spletnih mest XML še niso bili pridobljeni.</translation>
+<translation id="4525145875333990752">Gemini Enterprise v Chromu ni na voljo</translation>
 <translation id="4526051299161934899">Skrite skupine shranjenih zavihkov</translation>
 <translation id="4528216716764031072">Sodobno (prosojno)</translation>
 <translation id="4529455689802245339">Samodejni podnapisi v Chromu morda ne bodo delovali</translation>
@@ -3387,6 +3401,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="4666483368282673356">Upravljanje zgodovine v Geminiju</translation>
 <translation id="4667646546186544608">pomanjšaj, skrči, manjše, zmanjšaj, pomanjšanje, pomanjšava, pomanjšava strani</translation>
 <translation id="4668929960204016307">,</translation>
+<translation id="4670516938999126440">Chrome je treba znova zagnati, če želite nadaljevati brskanje z Geminijem, ki je bil prvotno povezan z vašim računom Google</translation>
 <translation id="4670909875730475086">Čestitamo! Aplikacija <ph name="APP_NAME" /> je bila uspešno nameščena v napravi.</translation>
 <translation id="4672759829555593783">Odpiranje datoteke <ph name="FILE_NAME" /></translation>
 <translation id="4673785607287397025">Težave pri povezovanju. Preverite, ali sta Chromecast in računalnik povezana v isto omrežje, nato poskusite znova.</translation>
@@ -3423,8 +3438,10 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="4699172675775169585">Predpomnjene slike in datoteke</translation>
 <translation id="4699357559218762027">(samodejno zagnana)</translation>
 <translation id="4699473989647132421">Obala</translation>
+<translation id="4700248816060146237">Pozdravljeni v Geminiju Enterprise v Chromu</translation>
 <translation id="4700734033170984447">Povzemi to stran z Geminijem</translation>
 <translation id="4705082603944362042">{MIN_PIN_LENGTH,plural, =1{Vnesite novo kodo PIN. Koda PIN mora biti dolga vsaj en znak in lahko vsebuje črke, števke in druge znake.}one{Vnesite novo kodo PIN. Koda PIN mora biti dolga vsaj # znak in lahko vsebuje črke, števke in druge znake.}two{Vnesite novo kodo PIN. Koda PIN mora biti dolga vsaj # znaka in lahko vsebuje črke, števke in druge znake.}few{Vnesite novo kodo PIN. Koda PIN mora biti dolga vsaj # znake in lahko vsebuje črke, števke in druge znake.}other{Vnesite novo kodo PIN. Koda PIN mora biti dolga vsaj # znakov in lahko vsebuje črke, števke in druge znake.}}</translation>
+<translation id="4705416609012354006">Uporabite račun <ph name="USER_EMAIL_ADDRESS" /> v novem oknu profila. Trenutni zavihki ostanejo odprti.</translation>
 <translation id="4707337002099455863">Vedno na vseh spletnih mestih</translation>
 <translation id="4708849949179781599">Zapri <ph name="PRODUCT_NAME" /></translation>
 <translation id="4708892882822652439">Dovoli tudi zvok zavihka</translation>
@@ -3758,6 +3775,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="5068553687099139861">pokazati gesla</translation>
 <translation id="5068919226082848014">Pica</translation>
 <translation id="5070630163913211970">Trenutni zavihek se deli z Geminijem, ko začnete nov klepet. <ph name="LINK_BEGIN" />Preberite več o umetni inteligenci in zasebnosti<ph name="LINK_END" /></translation>
+<translation id="5071044909215005741">Znova zaženite Chrome, če želite začeti brskati z Geminijem Enterprise.</translation>
 <translation id="5071295820492622726">Nazaj na nedavne prenose</translation>
 <translation id="5071892329440114717">Prikaz podatkov o standardni zaščiti</translation>
 <translation id="5072836811783999860">Prikaz upravljanih zaznamkov</translation>
@@ -4858,6 +4876,7 @@ Poskrbite, da ne boste razkrili morebitnih občutljivih podatkov.</translation>
 <translation id="6334414747317381822">Tu bodo prikazane vaše veščine</translation>
 <translation id="6336496072159969591">Kliknite to ikono in element shranite v računalnik</translation>
 <translation id="6337543438445391085">Nekateri osebni podatki so morda še vedno vključeni v podatke. Preglejte izvožene datoteke.</translation>
+<translation id="633872643108308775">Račun je spremenjen</translation>
 <translation id="6339668969738228384">Ustvarjanje novega profila za uporabnika <ph name="USER_EMAIL_ADDRESS" /></translation>
 <translation id="6341850831632289108">Odkrijte svojo fizično lokacijo</translation>
 <translation id="6342069812937806050">Pravkar</translation>
@@ -4909,6 +4928,7 @@ Poskrbite, da ne boste razkrili morebitnih občutljivih podatkov.</translation>
 <translation id="6393550101331051049">Dovoljeno je prikazovanje vsebine, ki ni varna</translation>
 <translation id="6394634179843537518">Dodaj datoteko</translation>
 <translation id="6395423953133416962">Pošlji <ph name="BEGIN_LINK1" />podatke o sistemu<ph name="END_LINK1" /> in <ph name="BEGIN_LINK2" />meritve<ph name="END_LINK2" /></translation>
+<translation id="6397487714290370018">Znova zaženite, če želite začeti brskati z Geminijem Enterprise v Chromu</translation>
 <translation id="6398765197997659313">Izhod iz celozaslonskega načina</translation>
 <translation id="639880411171387127">Vaš izbor v Googlu Lens. Pritisnite tipko Enter ali vračalko, če želite izbrisati izbor v Googlu Lens</translation>
 <translation id="6400360390396538896">Vedno vklopljeno <ph name="ORIGIN" /></translation>
@@ -5036,6 +5056,7 @@ Poskrbite, da ne boste razkrili morebitnih občutljivih podatkov.</translation>
 <translation id="6540488083026747005">Na tem spletnem mestu ste dovolili piškotke tretjih oseb</translation>
 <translation id="6541638731489116978">Temu spletnemu mestu je preprečen dostop do tipal gibanja.</translation>
 <translation id="6542417422899025860">Samodejno odstranjevanje večine osebnih podatkov</translation>
+<translation id="6543442716664192638">Želite ustvariti profil?</translation>
 <translation id="654871471440386944">Želite vklopiti brskanje s kazalko?</translation>
 <translation id="6549689063733911810">Nedavno</translation>
 <translation id="6550675742724504774">Možnosti</translation>
@@ -5161,6 +5182,7 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="6659594942844771486">Zavihek</translation>
 <translation id="6660099350750552197"><ph name="WINDOW_TITLE" /> – snemanje s kamero</translation>
 <translation id="6660301751798595791">Izbira glasu</translation>
+<translation id="6660618475263683726">Znova zaženite Chrome, če želite nadaljevati brskanje z Geminijem.</translation>
 <translation id="666099631117081440">Strežniki za tiskanje</translation>
 <translation id="6662339038589469159">Izberite besedilo, če želite vprašati Geminija</translation>
 <translation id="6662394424395160792">Z Googlovim upraviteljem gesel se hitreje prijavite na spletnih mestih v vseh svojih napravah</translation>
@@ -5175,6 +5197,7 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="6670767097276846646">Nekatere razširitve lahko v Chrome dodajo iskalnike.</translation>
 <translation id="6672697278890207089">Vnesite geslo</translation>
 <translation id="6673353404516008367">Anonimni način poskrbi, da <ph name="BEGIN_LINK" />brskanje ostane zasebno pred drugimi<ph name="END_LINK" />, ki uporabljajo vašo napravo</translation>
+<translation id="6675643386639799976">Če preklopite, se zgodovina klepeta ne bo prenesla, vendar lahko kadar koli preklopite nazaj v nastavitvah.</translation>
 <translation id="6675717447295898330">Ustvari nov profil za službo brez obstoječih podatkov</translation>
 <translation id="6678604587151240716">Veliki morski valovi, ki pljuskajo, kopno daleč v ozadju. Sledi oranžne svetlobe so tik za obzorjem na sicer temačnem nebu.</translation>
 <translation id="6678717876183468697">URL poizvedbe</translation>
@@ -5194,6 +5217,7 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="6694634756612002311">Upravljaj deljenje</translation>
 <translation id="6697172646384837537">Izberite, kam želite uvoziti gesla.</translation>
 <translation id="6698810901424468597">Branje in spreminjanje vaših podatkov na spletnih mestih <ph name="WEBSITE_1" /> in <ph name="WEBSITE_2" /></translation>
+<translation id="6698843902793742388">Kadar koli preklopite med profili</translation>
 <translation id="6700480081846086223">Predvajanje <ph name="HOST_NAME" /></translation>
 <translation id="670121579181704262">&amp;Sinhronizacija je vklopljena</translation>
 <translation id="6701535245008341853">Profila ni bilo mogoče dobiti.</translation>
@@ -5512,6 +5536,7 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="7015135594296285641">Dovolitev razširitev</translation>
 <translation id="7017219178341817193">Dodaj novo stran</translation>
 <translation id="7017354871202642555">Ko enkrat nastavite okno, ni mogoče nastaviti načina.</translation>
+<translation id="7017401995560463366">Skrbnik tega brskalnika je omogočil Geminija Enterprise v Chromu. Za delo jo je nastavila domena <ph name="DOMAIN" />. Išče lahko informacije ali zagotavlja odgovore, ki temeljijo na datotekah in storitvah organizacije.</translation>
 <translation id="7020810150082302220">Privzeti brskalnik je bil spremenjen</translation>
 <translation id="7020961208013161090">Razširitve in veščine</translation>
 <translation id="7022562585984256452">Domača stran je nastavljena.</translation>
@@ -5631,6 +5656,7 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="7165263843655074092">V tej napravi uporabljate standardno varnostno zaščito</translation>
 <translation id="7166017546802325772">Ni novosti za to skupino</translation>
 <translation id="7167486101654761064">&amp;Vedno odpri to vrsto datotek</translation>
+<translation id="7167492035723448423">Preklopi nazaj na račun <ph name="USER_EMAIL" /></translation>
 <translation id="7168109975831002660">Najmanjša velikost pisave</translation>
 <translation id="7171000599584840888">Dodajanje profila …</translation>
 <translation id="7172470549472604877">{NUM_TABS,plural, =1{Dodaj zavihek novi skupini}one{Dodaj zavihke novi skupini}two{Dodaj zavihke novi skupini}few{Dodaj zavihke novi skupini}other{Dodaj zavihke novi skupini}}</translation>
@@ -5701,11 +5727,13 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="7227458944009118910">Spodaj navedene aplikacije lahko obravnavajo tudi povezave za protokol. Druge aplikacije bodo zahtevale dovoljenje.</translation>
 <translation id="7232962679391151113">{BOOKMARK_COUNT,plural, =1{1 geslo in drugi elementi so shranjeni samo v tej napravi. Če jih želite uporabljati v drugih napravah, jih shranite v računu Google.}one{{BOOKMARK_COUNT} geslo in drugi elementi so shranjeni samo v tej napravi. Če jih želite uporabljati v drugih napravah, jih shranite v računu Google.}two{{BOOKMARK_COUNT} gesli in drugi elementi so shranjeni samo v tej napravi. Če jih želite uporabljati v drugih napravah, jih shranite v računu Google.}few{{BOOKMARK_COUNT} gesla in drugi elementi so shranjeni samo v tej napravi. Če jih želite uporabljati v drugih napravah, jih shranite v računu Google.}other{{BOOKMARK_COUNT} gesel in drugi elementi so shranjeni samo v tej napravi. Če jih želite uporabljati v drugih napravah, jih shranite v računu Google.}}</translation>
 <translation id="723343421145275488">Išči slike s tem: <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
+<translation id="7234562059184754703">V tem oknu preklopite na račun <ph name="USER_EMAIL_ADDRESS" />. Trenutni zavihki ostanejo odprti.</translation>
 <translation id="7235716375204803342">Pridobivanje dejavnosti ...</translation>
 <translation id="7235737137505019098">Na varnostnem ključu ni dovolj prostora za dodatne račune.</translation>
 <translation id="7235873936132740888">Ko kliknete določene vrste povezav, lahko spletna mesta obravnavajo posebna opravila, kot je ustvarjanje novega sporočila v e-poštnem odjemalcu ali dodajanje novih dogodkov v spletni koledar.</translation>
 <translation id="7237454422623102448">Sistemske nastavitve</translation>
 <translation id="7237820815228048635">Za <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /></translation>
+<translation id="7238677216545503547">Morda boste morali osvežiti strani za nekatere Googlove aplikacije, kot je Gmail ali YouTube.</translation>
 <translation id="7239401402533584029">Pomaga vam napisati vse v spletu s kančkom dodatnih izboljšav ali ustvarjalnega navdiha</translation>
 <translation id="7241763419756062043">Izbira kakovosti iskanja in brskanja</translation>
 <translation id="7243092385765551741">Želite izbrisati geslo?</translation>
@@ -6264,6 +6292,7 @@ To lahko vključuje podatke o nameščeni programski opremi, datotekah, brskalni
 <translation id="7870005751202275328">Kliknite naslovno vrstico</translation>
 <translation id="7876027585589532670">Bližnjice ni mogoče urediti.</translation>
 <translation id="7876243839304621966">Odstrani vse</translation>
+<translation id="7876303817029245204">Zgodovina klepeta se ne bo prenesla.</translation>
 <translation id="7877212753140190672">Vprašajte o tej sliki</translation>
 <translation id="7877451762676714207">Neznana napaka strežnika. Poskusite znova ali se obrnite na skrbnika strežnika.</translation>
 <translation id="7879631849810108578">Bližnjica je nastavljena: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
@@ -6330,6 +6359,7 @@ To lahko vključuje podatke o nameščeni programski opremi, datotekah, brskalni
 <translation id="7946243258100028201">Spletno mesto <ph name="ORIGIN" /> si bo lahko ogledovalo datoteke v mapi <ph name="FOLDERNAME" /> in v njej ustvarjalo kopije teh datotek, dokler ne zaprete vseh zavihkov tega spletnega mesta</translation>
 <translation id="7946586320617670168">Izvor mora biti varen</translation>
 <translation id="794676567536738329">Potrditev dovoljenj</translation>
+<translation id="7947179918742716848">Profil je ustvarjen za račun <ph name="USER_EMAIL" />. V tem meniju se lahko vrnete v drug profil.</translation>
 <translation id="7947962633355574091">Kopiraj naslov videoposnetka</translation>
 <translation id="7947964080535614577">Spletna mesta običajno prikazujejo oglase zato, da vam lahko zagotovijo vsebino ali storitve brez stroškov. Vseeno pa so nekatera spletna mesta znana po tem, da prikazujejo vsiljive ali zavajajoče oglase.</translation>
 <translation id="7949038991703929816">Zgodovine ni bilo mogoče naložiti. Poskrbite, da bodo datoteke vsebovale veljavne dnevnike storitve za posodabljanje.</translation>
@@ -6449,6 +6479,7 @@ Datoteko s ključem shranite na varnem. Potrebovali jo boste za izdelavo novih r
 <translation id="8054517699425078995">Ta vrsta datoteke lahko škoduje vaši napravi. Želite vseeno obdržati datoteko <ph name="FILE_NAME" />?</translation>
 <translation id="8054883179223321715">Na voljo za določena spletna mesta z videoposnetki</translation>
 <translation id="8058655154417507695">Leto poteka</translation>
+<translation id="8058859727260002063">Spremenjeno v <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">Migeta</translation>
 <translation id="8059417245945632445">&amp;Pregled naprav</translation>
 <translation id="8061091456562007989">Razveljavi spremembo</translation>
@@ -6541,11 +6572,13 @@ Datoteko s ključem shranite na varnem. Potrebovali jo boste za izdelavo novih r
 <translation id="8163152278172770963">Spletnim mestom ni dovoljeno samodejno preklapljanje v način slike v sliki</translation>
 <translation id="8163708146810922598">najstarejši</translation>
 <translation id="8164842729077473463">Temu spletnemu mestu še naprej blokiraj uporabo identifikatorjev za predvajanje zaščitene vsebine</translation>
+<translation id="8168423969194642240">Zdaj lahko brskate z Geminijem, ki je ustvarjen za delo. Išče lahko informacije ali zagotavlja odgovore, ki temeljijo na datotekah in storitvah organizacije.</translation>
 <translation id="8168435359814927499">Vsebina</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Dodaj zavihek na bralni seznam}one{Dodaj zavihke na bralni seznam}two{Dodaj zavihke na bralni seznam}few{Dodaj zavihke na bralni seznam}other{Dodaj zavihke na bralni seznam}}</translation>
 <translation id="8174047975335711832">Podatki o napravi</translation>
 <translation id="8176332201990304395">Rožnata in bela</translation>
 <translation id="8177318697334260664">{NUM_TABS,plural, =1{Premik zavihka v novo okno}one{Premik zavihka v novo okno}two{Premik zavihkov v novo okno}few{Premik zavihkov v novo okno}other{Premik zavihkov v novo okno}}</translation>
+<translation id="8177438555390725227">Profil je ustvarjen</translation>
 <translation id="8178657161962192959">Odprli ste včeraj</translation>
 <translation id="8180785270975217276">Varčevanje z energijo je vklopljeno</translation>
 <translation id="8181132988581553950">Gemini bo imel dostop do istih spletnih mest kot vi, vključno s spletnimi mesti, na katerih ste prijavljeni. Potrebne podatke bo delil s tretjimi osebami, kar lahko vključuje osebne podatke, ki se vam morda zdijo občutljivi.</translation>
@@ -6776,6 +6809,7 @@ Datoteko s ključem shranite na varnem. Potrebovali jo boste za izdelavo novih r
 <translation id="8434837876193928924">Podrobnosti o skupini zavihkov</translation>
 <translation id="8435951291982398331">{NUM_TABS,plural, =1{Odpravi težavo s tem zavihkom}one{Odpravi težavo s temi zavihki}two{Odpravi težavo s temi zavihki}few{Odpravi težavo s temi zavihki}other{Odpravi težavo s temi zavihki}}</translation>
 <translation id="8436800506934625875">Ustvarjanje alfanumerične kode PIN za obnovitev za Googlovega upravitelja gesel</translation>
+<translation id="8437114898564982762">V druge Googlove aplikacije v tem računalniku ste prijavljeni kot <ph name="USER_EMAIL" /></translation>
 <translation id="8438518537545182071">Zaradi starševih odločitev bo splet zate varnejši</translation>
 <translation id="8438566539970814960">Izboljšanje iskanja in brskanja</translation>
 <translation id="8439351243086395033">Pošiljanje sporočil napravam Bluetooth in prejemanje sporočil od naprav Bluetooth prek Bluetootha z majhno porabo energije.</translation>
@@ -6933,6 +6967,7 @@ Datoteko s ključem shranite na varnem. Potrebovali jo boste za izdelavo novih r
 <translation id="8606857385325125054">To aplikacijo je namestila aplikacija <ph name="PARENT_APP_NAME" />. Če odstranite aplikacijo <ph name="APP_NAME" />, to ne vpliva na aplikacijo <ph name="PARENT_APP_NAME" /> ali druge aplikacije, ki jih je namestila.</translation>
 <translation id="8607661817136110841">Vaše skupine zavihkov</translation>
 <translation id="860907040896565281">Prilagajanje bližnjičnih tipk …</translation>
+<translation id="8609384931113445781">Zgodovina klepeta se ne bo prenesla, vendar jo lahko še vedno najdete na <ph name="GEMINI_URL" />. V nastavitvah lahko kadar koli preklopite nazaj na Geminija, ki je bil prvotno povezan z vašim računom Google.</translation>
 <translation id="8609465669617005112">Premakni navzgor</translation>
 <translation id="8611922158252451755">Vsi s povezavo lahko urejajo vse zavihke, zato premišljeno delite vsebino. Povezava poteče čez 48 ur.</translation>
 <translation id="8612252270453580753">&amp;Iskanje videosličice s ponudnikom <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
@@ -7051,6 +7086,7 @@ Datoteko s ključem shranite na varnem. Potrebovali jo boste za izdelavo novih r
 <translation id="8715480913140015283">Zavihek v ozadju uporablja kamero</translation>
 <translation id="8716050156658570300">Spletna mesta lahko zahtevajo uporabo tipal gibanja in svetlobe</translation>
 <translation id="8717864919010420084">Kopiraj povezavo</translation>
+<translation id="871802252366489669">Preklopi nazaj na račun <ph name="USER_EMAIL" /></translation>
 <translation id="8719472795285728850">Poslušanje dejavnosti razširitev …</translation>
 <translation id="8721093493695533465">S tem boste izbrisali <ph name="TOTAL_USAGE" /> podatkov, ki so jih shranila prikazana spletna mesta in nameščene aplikacije</translation>
 <translation id="8724859055372736596">&amp;Pokaži v mapi</translation>
@@ -7182,6 +7218,7 @@ To lahko vključuje podatke o nameščeni programski opremi, datotekah, brskalni
 <translation id="8863753581171631212">Odpiranje povezave v novem oknu aplikacije <ph name="APP" /></translation>
 <translation id="8864055848767439877">Deljenje zavihka <ph name="TAB_NAME" /> z aplikacijo <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">Geslo je shranjeno</translation>
+<translation id="8864621997418130768">Znova zaženite, če želite nadaljevati brskanje z Geminijem</translation>
 <translation id="8866424952450451412">Upravljanje potekov dela po meri, ki uporabljajo tehnologijo</translation>
 <translation id="8867102760244540173">Iskanje zavihkov …</translation>
 <translation id="8867568208303837180">Pošiljanje ...</translation>
@@ -7439,6 +7476,7 @@ To lahko vključuje podatke o nameščeni programski opremi, datotekah, brskalni
 <translation id="9148126808321036104">Prijavite se znova</translation>
 <translation id="9148963623915467028">To spletno mesto lahko dostopa do vaše lokacije.</translation>
 <translation id="9149350223856106714">Vprašajte Google o tej strani</translation>
+<translation id="9149838591339335235">Želite spremeniti račun?</translation>
 <translation id="9149866541089851383">Uredi ...</translation>
 <translation id="9150045010208374699">Uporabite kamero</translation>
 <translation id="9154194610265714752">Posodobljeno</translation>
