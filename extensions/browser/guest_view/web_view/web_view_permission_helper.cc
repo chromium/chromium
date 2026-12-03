@@ -5,6 +5,7 @@
 #include "extensions/browser/guest_view/web_view/web_view_permission_helper.h"
 
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/feature_list.h"
@@ -188,6 +189,24 @@ void RecordUserInitiatedUMA(
 
 } // namespace
 
+WebViewPermissionHelper::EmbedderMediaPermissionSubscription::
+    EmbedderMediaPermissionSubscription(
+        content::GlobalRenderFrameHostId embedder_rfh_id,
+        std::unique_ptr<content::PermissionController::PermissionSubscription>
+            subscription)
+    : embedder_rfh_id(embedder_rfh_id), subscription(std::move(subscription)) {}
+
+WebViewPermissionHelper::EmbedderMediaPermissionSubscription::
+    EmbedderMediaPermissionSubscription(EmbedderMediaPermissionSubscription&&) =
+        default;
+
+WebViewPermissionHelper::EmbedderMediaPermissionSubscription&
+WebViewPermissionHelper::EmbedderMediaPermissionSubscription::operator=(
+    EmbedderMediaPermissionSubscription&&) = default;
+
+WebViewPermissionHelper::EmbedderMediaPermissionSubscription::
+    ~EmbedderMediaPermissionSubscription() = default;
+
 WebViewPermissionHelper::WebViewPermissionHelper(WebViewGuest* web_view_guest)
     : next_permission_request_id_(guest_view::kInstanceIDNone),
       web_view_guest_(web_view_guest) {
@@ -195,8 +214,7 @@ WebViewPermissionHelper::WebViewPermissionHelper(WebViewGuest* web_view_guest)
       ExtensionsAPIClient::Get()->CreateWebViewPermissionHelperDelegate(this);
 }
 
-WebViewPermissionHelper::~WebViewPermissionHelper() {
-}
+WebViewPermissionHelper::~WebViewPermissionHelper() = default;
 
 // static
 WebViewPermissionHelper* WebViewPermissionHelper::FromRenderFrameHost(
@@ -439,7 +457,13 @@ void WebViewPermissionHelper::GrantMediaPermission(
     const url::Origin& requesting_origin) {
   CHECK(type == ContentSettingsType::MEDIASTREAM_MIC ||
         type == ContentSettingsType::MEDIASTREAM_CAMERA);
-  granted_media_permissions_.insert(std::make_pair(requesting_origin, type));
+  EnsureEmbedderMediaPermissionSubscription(type);
+  const auto [it, inserted] = granted_media_permissions_.insert(
+      std::make_pair(requesting_origin, type));
+  if (inserted) {
+    web_view_permission_helper_delegate_->NotifyEphemeralMediaPermissionChanged(
+        type, requesting_origin);
+  }
 }
 
 void WebViewPermissionHelper::RevokeMediaPermission(
@@ -447,7 +471,11 @@ void WebViewPermissionHelper::RevokeMediaPermission(
     const url::Origin& requesting_origin) {
   CHECK(type == ContentSettingsType::MEDIASTREAM_MIC ||
         type == ContentSettingsType::MEDIASTREAM_CAMERA);
-  granted_media_permissions_.erase(std::make_pair(requesting_origin, type));
+  if (granted_media_permissions_.erase(
+          std::make_pair(requesting_origin, type)) > 0) {
+    web_view_permission_helper_delegate_->NotifyEphemeralMediaPermissionChanged(
+        type, requesting_origin);
+  }
 }
 
 std::optional<content::PermissionResult>
@@ -455,62 +483,142 @@ WebViewPermissionHelper::OverridePermissionResult(
     ContentSettingsType type,
     const url::Origin& requesting_origin) {
   if (HasMediaPermission(type, requesting_origin)) {
-    // TODO(crbug.com/513228207): Add firing a change event when the embedder's
-    // permission is revoked.
-    content::RenderFrameHost* embedder_rfh = web_view_guest()->embedder_rfh();
-    if (!web_view_guest()->attached() || !embedder_rfh) {
-      return content::PermissionResult(
-          blink::mojom::PermissionStatus::DENIED,
-          content::PermissionStatusSource::UNSPECIFIED);
-    }
-    blink::PermissionType permission_type;
-    if (!permissions::PermissionUtil::GetPermissionType(type,
-                                                        &permission_type)) {
-      return content::PermissionResult(
-          blink::mojom::PermissionStatus::DENIED,
-          content::PermissionStatusSource::UNSPECIFIED);
-    }
     content::PermissionResult embedder_result =
-        embedder_rfh->GetBrowserContext()
-            ->GetPermissionController()
-            ->GetPermissionResultForCurrentDocument(
-                content::PermissionDescriptorUtil::
-                    CreatePermissionDescriptorForPermissionType(
-                        permission_type),
-                embedder_rfh);
-    if (embedder_result.status == blink::mojom::PermissionStatus::DENIED) {
-      return content::PermissionResult(
-          blink::mojom::PermissionStatus::DENIED,
-          content::PermissionStatusSource::UNSPECIFIED);
-    }
+        GetEmbedderMediaPermissionResult(type);
     if (embedder_result.status == blink::mojom::PermissionStatus::GRANTED) {
       return content::PermissionResult(
           blink::mojom::PermissionStatus::GRANTED,
           content::PermissionStatusSource::UNSPECIFIED);
     }
-    // For Chrome platform apps, Permissions API queries return 'prompt'
-    // (crbug.com/40215363) even when media permissions are declared in the
-    // manifest. Check the manifest if the embedder is a platform app.
-    const Extension* extension =
-        ExtensionRegistry::Get(embedder_rfh->GetBrowserContext())
-            ->enabled_extensions()
-            .GetExtensionOrAppByURL(
-                embedder_rfh->GetLastCommittedOrigin().GetURL());
-    if (extension && extension->is_platform_app()) {
-      mojom::APIPermissionID permission_id =
-          (type == ContentSettingsType::MEDIASTREAM_MIC)
-              ? mojom::APIPermissionID::kAudioCapture
-              : mojom::APIPermissionID::kVideoCapture;
-      if (extension->permissions_data()->HasAPIPermission(permission_id)) {
-        return content::PermissionResult(
-            blink::mojom::PermissionStatus::GRANTED,
-            content::PermissionStatusSource::UNSPECIFIED);
-      }
+    if (web_view_guest()->IsOwnedByControlledFrameEmbedder()) {
+      // In Controlled Frame, losing the embedder's permission revokes the
+      // ephemeral grant (OnEmbedderMediaPermissionChanged() evicts it), so
+      // report the guest's ungranted state rather than the embedder's.
+      return web_view_permission_helper_delegate_->OverridePermissionResult(
+          type, requesting_origin);
     }
-    return embedder_result;
+    // <webview> mirrors the embedder, so re-allowing it restores the grant.
+    return content::PermissionResult(
+        embedder_result.status, content::PermissionStatusSource::UNSPECIFIED);
   }
   return web_view_permission_helper_delegate_->OverridePermissionResult(
       type, requesting_origin);
+}
+
+content::PermissionResult
+WebViewPermissionHelper::GetEmbedderMediaPermissionResult(
+    ContentSettingsType type) const {
+  content::RenderFrameHost* embedder_rfh = web_view_guest_->embedder_rfh();
+  if (!web_view_guest_->attached() || !embedder_rfh) {
+    return content::PermissionResult(
+        blink::mojom::PermissionStatus::DENIED,
+        content::PermissionStatusSource::UNSPECIFIED);
+  }
+  blink::PermissionType permission_type;
+  if (!permissions::PermissionUtil::GetPermissionType(type, &permission_type)) {
+    return content::PermissionResult(
+        blink::mojom::PermissionStatus::DENIED,
+        content::PermissionStatusSource::UNSPECIFIED);
+  }
+  content::PermissionResult embedder_result =
+      embedder_rfh->GetBrowserContext()
+          ->GetPermissionController()
+          ->GetPermissionResultForCurrentDocument(
+              content::PermissionDescriptorUtil::
+                  CreatePermissionDescriptorForPermissionType(permission_type),
+              embedder_rfh);
+  if (embedder_result.status == blink::mojom::PermissionStatus::DENIED ||
+      embedder_result.status == blink::mojom::PermissionStatus::GRANTED) {
+    return embedder_result;
+  }
+  // For Chrome platform apps, Permissions API queries return 'prompt'
+  // (crbug.com/40215363) even when media permissions are declared in the
+  // manifest. Check the manifest if the embedder is a platform app.
+  const Extension* extension =
+      ExtensionRegistry::Get(embedder_rfh->GetBrowserContext())
+          ->enabled_extensions()
+          .GetExtensionOrAppByURL(
+              embedder_rfh->GetLastCommittedOrigin().GetURL());
+  if (extension && extension->is_platform_app()) {
+    mojom::APIPermissionID permission_id =
+        (type == ContentSettingsType::MEDIASTREAM_MIC)
+            ? mojom::APIPermissionID::kAudioCapture
+            : mojom::APIPermissionID::kVideoCapture;
+    if (extension->permissions_data()->HasAPIPermission(permission_id)) {
+      return content::PermissionResult(
+          blink::mojom::PermissionStatus::GRANTED,
+          content::PermissionStatusSource::UNSPECIFIED);
+    }
+  }
+  return embedder_result;
+}
+
+void WebViewPermissionHelper::EnsureEmbedderMediaPermissionSubscription(
+    ContentSettingsType type) {
+  if (!web_view_guest_->attached()) {
+    return;
+  }
+  content::RenderFrameHost* embedder_rfh = web_view_guest_->embedder_rfh();
+  if (!embedder_rfh) {
+    return;
+  }
+  const content::GlobalRenderFrameHostId embedder_rfh_id =
+      embedder_rfh->GetGlobalId();
+  auto it = embedder_media_subscriptions_.find(type);
+  if (it != embedder_media_subscriptions_.end() &&
+      it->second.embedder_rfh_id == embedder_rfh_id &&
+      it->second.subscription) {
+    return;
+  }
+  blink::PermissionType permission_type;
+  if (!permissions::PermissionUtil::GetPermissionType(type, &permission_type)) {
+    return;
+  }
+  std::unique_ptr<content::PermissionController::PermissionSubscription>
+      subscription =
+          embedder_rfh->GetBrowserContext()
+              ->GetPermissionController()
+              ->SubscribeToPermissionResultChange(
+                  content::PermissionDescriptorUtil::
+                      CreatePermissionDescriptorForPermissionType(
+                          permission_type),
+                  /*render_process_host=*/nullptr, embedder_rfh,
+                  permissions::PermissionUtil::GetLastCommittedOriginAsURL(
+                      embedder_rfh),
+                  /*should_include_device_status=*/false,
+                  base::BindRepeating(&WebViewPermissionHelper::
+                                          OnEmbedderMediaPermissionChanged,
+                                      weak_factory_.GetWeakPtr(), type));
+  embedder_media_subscriptions_.insert_or_assign(
+      type, EmbedderMediaPermissionSubscription(embedder_rfh_id,
+                                                std::move(subscription)));
+}
+
+void WebViewPermissionHelper::OnEmbedderMediaPermissionChanged(
+    ContentSettingsType type,
+    content::PermissionResult /*result*/) {
+  const bool should_evict =
+      web_view_guest_->IsOwnedByControlledFrameEmbedder() &&
+      GetEmbedderMediaPermissionResult(type).status !=
+          blink::mojom::PermissionStatus::GRANTED;
+
+  std::vector<url::Origin> affected_origins;
+  for (auto it = granted_media_permissions_.begin();
+       it != granted_media_permissions_.end();) {
+    if (it->second == type) {
+      affected_origins.push_back(it->first);
+      if (should_evict) {
+        it = granted_media_permissions_.erase(it);
+        continue;
+      }
+    }
+    ++it;
+  }
+
+  for (const url::Origin& origin : affected_origins) {
+    web_view_permission_helper_delegate_->NotifyEphemeralMediaPermissionChanged(
+        type, origin);
+  }
 }
 
 void WebViewPermissionHelper::RequestPermission(

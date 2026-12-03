@@ -24,9 +24,12 @@
 #include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
 #include "base/thread_annotations.h"
+#include "base/values.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/chrome_content_browser_client.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+#include "chrome/browser/controlled_frame/controlled_frame_media_permission_cache.h"
+#include "chrome/browser/controlled_frame/controlled_frame_media_permission_cache_factory.h"
 #include "chrome/browser/controlled_frame/controlled_frame_permission_request_test_base.h"
 #include "chrome/browser/hid/chrome_hid_delegate.h"
 #include "chrome/browser/hid/hid_chooser_context_factory.h"
@@ -37,6 +40,7 @@
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
+#include "components/content_settings/core/common/pref_names.h"
 #include "components/download/public/common/download_item.h"
 #include "components/guest_view/browser/guest_view_manager.h"
 #include "components/permissions/mock_chooser_controller_view.h"
@@ -1217,6 +1221,51 @@ class ControlledFrameEphemeralMediaPermissionBrowserTest
     run_loop.Run();
     ASSERT_TRUE(content::ExecJs(frame, "new Promise(r => setTimeout(r, 0));"));
   }
+
+  // Starts an audio track in `frame` and stores it in `window.audioTrack`.
+  // `window.audioEnded` resolves to 'ENDED' once the track ends.
+  std::string StartAudioTrack(content::RenderFrameHost* frame) {
+    return content::EvalJs(frame, R"(
+      (async () => {
+        const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+        window.audioTrack = stream.getAudioTracks()[0];
+        window.audioEnded = new Promise((resolve) => {
+          window.audioTrack.addEventListener(
+              'ended', () => resolve('ENDED'), {once: true});
+        });
+        return window.audioTrack.readyState === 'live' ? 'LIVE' : 'NOT_LIVE';
+      })();
+    )")
+        .ExtractString();
+  }
+
+  // Stores a promise in `window[variable]` that resolves to the new state of
+  // permission `name` on its next `change` event.
+  void WatchPermissionChange(content::RenderFrameHost* frame,
+                             const std::string& name,
+                             const std::string& variable) {
+    ASSERT_TRUE(content::ExecJs(frame, content::JsReplace(R"(
+      (async () => {
+        const status = await navigator.permissions.query({name: $1});
+        window[$2] = new Promise((resolve) => {
+          status.addEventListener(
+              'change', () => resolve(status.state), {once: true});
+        });
+      })();
+    )",
+                                                          name, variable)));
+  }
+
+  bool CacheHasPermission(content::RenderFrameHost* app_frame,
+                          content::RenderFrameHost* guest_frame,
+                          ContentSettingsType type) {
+    auto* cache =
+        ControlledFrameMediaPermissionCacheFactory::GetForBrowserContext(
+            profile());
+    return cache &&
+           cache->HasPermission(app_frame->GetLastCommittedOrigin(),
+                                guest_frame->GetLastCommittedOrigin(), type);
+  }
 };
 
 // An ephemeral media grant applies to its origin within the guest, including
@@ -1637,6 +1686,276 @@ IN_PROC_BROWSER_TEST_F(ControlledFramePermissionIsolationBrowserTest,
   EXPECT_EQ(before, after);
   EXPECT_TRUE(permission_helper->HasClipboardPermission(
       WEB_VIEW_PERMISSION_TYPE_CLIPBOARD_READ_WRITE, guest_origin));
+}
+
+// A successful getUserMedia() records an ephemeral grant per media type, and
+// revoking the embedder's permission for a type stops only that type's guest
+// stream, fires a `change` event and evicts the grant, so re-allowing the
+// embedder does not restore it without a new request.
+IN_PROC_BROWSER_TEST_F(ControlledFrameEphemeralMediaPermissionBrowserTest,
+                       EmbedderRevocationStopsActiveStream) {
+  auto [app_frame, controlled_frame] =
+      InstallAndOpenIwaThenCreateControlledFrame(
+          /*controlled_frame_host_name=*/"guest.com", "/empty.html",
+          GetMediaManifestBuilder());
+  ASSERT_TRUE(app_frame);
+  ASSERT_TRUE(controlled_frame);
+  AllowEmbedderMedia(app_frame);
+  const GURL embedder_url = app_frame->GetLastCommittedOrigin().GetURL();
+
+  EXPECT_EQ("prompt", QueryPermission(controlled_frame, "camera"));
+  EXPECT_EQ("prompt", QueryPermission(controlled_frame, "microphone"));
+  WatchPermissionChange(controlled_frame, "camera", "cameraGranted");
+  ASSERT_EQ("LIVE", StartVideoTrack(controlled_frame));
+  EXPECT_EQ("granted",
+            content::EvalJs(controlled_frame, "window.cameraGranted"));
+  EXPECT_TRUE(CacheHasPermission(app_frame, controlled_frame,
+                                 ContentSettingsType::MEDIASTREAM_CAMERA));
+  EXPECT_FALSE(CacheHasPermission(app_frame, controlled_frame,
+                                  ContentSettingsType::MEDIASTREAM_MIC));
+  EXPECT_EQ("prompt", QueryPermission(controlled_frame, "microphone"));
+  ASSERT_EQ("LIVE", StartAudioTrack(controlled_frame));
+  EXPECT_EQ("granted", QueryPermission(controlled_frame, "microphone"));
+  EXPECT_TRUE(CacheHasPermission(app_frame, controlled_frame,
+                                 ContentSettingsType::MEDIASTREAM_MIC));
+
+  // Blocking the embedder's camera stops only the guest video track.
+  WatchPermissionChange(controlled_frame, "camera", "cameraRevoked");
+  SetPermission(embedder_url, ContentSettingsType::MEDIASTREAM_CAMERA,
+                CONTENT_SETTING_BLOCK);
+  EXPECT_EQ("ENDED", content::EvalJs(controlled_frame, "window.videoEnded"));
+  EXPECT_EQ("prompt",
+            content::EvalJs(controlled_frame, "window.cameraRevoked"));
+  EXPECT_EQ("prompt", QueryPermission(controlled_frame, "camera"));
+  EXPECT_FALSE(CacheHasPermission(app_frame, controlled_frame,
+                                  ContentSettingsType::MEDIASTREAM_CAMERA));
+  EXPECT_EQ("live",
+            content::EvalJs(controlled_frame, "window.audioTrack.readyState"));
+  EXPECT_EQ("granted", QueryPermission(controlled_frame, "microphone"));
+  EXPECT_TRUE(CacheHasPermission(app_frame, controlled_frame,
+                                 ContentSettingsType::MEDIASTREAM_MIC));
+
+  // Resetting the embedder's microphone to ASK also counts as a revocation.
+  WatchPermissionChange(controlled_frame, "microphone", "micRevoked");
+  SetPermission(embedder_url, ContentSettingsType::MEDIASTREAM_MIC,
+                CONTENT_SETTING_DEFAULT);
+  EXPECT_EQ("ENDED", content::EvalJs(controlled_frame, "window.audioEnded"));
+  EXPECT_EQ("prompt", content::EvalJs(controlled_frame, "window.micRevoked"));
+  EXPECT_FALSE(CacheHasPermission(app_frame, controlled_frame,
+                                  ContentSettingsType::MEDIASTREAM_MIC));
+
+  // Re-allowing the embedder does not resurrect the evicted guest grant.
+  SetPermission(embedder_url, ContentSettingsType::MEDIASTREAM_CAMERA,
+                CONTENT_SETTING_ALLOW);
+  EXPECT_EQ("prompt", QueryPermission(controlled_frame, "camera"));
+
+  // A new request records a new grant.
+  ASSERT_EQ("LIVE", StartVideoTrack(controlled_frame));
+  EXPECT_EQ("granted", QueryPermission(controlled_frame, "camera"));
+}
+
+IN_PROC_BROWSER_TEST_F(ControlledFrameEphemeralMediaPermissionBrowserTest,
+                       ClearBrowsingDataStopsActiveStream) {
+  auto [app_frame, controlled_frame] =
+      InstallAndOpenIwaThenCreateControlledFrame(
+          /*controlled_frame_host_name=*/"guest.com", "/empty.html",
+          GetMediaManifestBuilder());
+  ASSERT_TRUE(app_frame);
+  ASSERT_TRUE(controlled_frame);
+  AllowEmbedderMedia(app_frame);
+  ASSERT_EQ("LIVE", StartVideoTrack(controlled_frame));
+
+  HostContentSettingsMapFactory::GetForProfile(profile())
+      ->ClearSettingsForOneType(ContentSettingsType::MEDIASTREAM_CAMERA);
+
+  EXPECT_EQ("ENDED", content::EvalJs(controlled_frame, "window.videoEnded"));
+  EXPECT_EQ("prompt", QueryPermission(controlled_frame, "camera"));
+}
+
+// Ephemeral grants are keyed by the requesting frame's own origin: a
+// cross-origin subframe gets its own grant (and its stream stops on embedder
+// revocation) without that grant applying to the guest main frame.
+IN_PROC_BROWSER_TEST_F(ControlledFrameEphemeralMediaPermissionBrowserTest,
+                       EmbedderRevocationStopsCrossOriginSubframeStream) {
+  auto [app_frame, controlled_frame] =
+      InstallAndOpenIwaThenCreateControlledFrame(
+          /*controlled_frame_host_name=*/"guest.com", "/empty.html",
+          GetMediaManifestBuilder());
+  ASSERT_TRUE(app_frame);
+  ASSERT_TRUE(controlled_frame);
+  AllowEmbedderMedia(app_frame);
+
+  content::RenderFrameHost* subframe = AppendIframe(
+      controlled_frame,
+      embedded_https_test_server().GetURL("subframe.com", "/empty.html"),
+      "camera");
+  ASSERT_TRUE(subframe);
+  ASSERT_EQ("LIVE", StartVideoTrack(subframe));
+  EXPECT_EQ("granted", QueryPermission(subframe, "camera"));
+  EXPECT_EQ("prompt", QueryPermission(controlled_frame, "camera"));
+
+  SetPermission(app_frame->GetLastCommittedOrigin().GetURL(),
+                ContentSettingsType::MEDIASTREAM_CAMERA, CONTENT_SETTING_BLOCK);
+
+  EXPECT_EQ("ENDED", content::EvalJs(subframe, "window.videoEnded"));
+  EXPECT_EQ("prompt", QueryPermission(subframe, "camera"));
+}
+
+// The embedder approves media for a specific origin (the `permissionrequest`
+// event reports it), so a grant for the guest main frame must not apply to a
+// cross-origin subframe.
+IN_PROC_BROWSER_TEST_F(ControlledFrameEphemeralMediaPermissionBrowserTest,
+                       MainFrameGrantDoesNotApplyToCrossOriginSubframe) {
+  auto [app_frame, controlled_frame] =
+      InstallAndOpenIwaThenCreateControlledFrame(
+          /*controlled_frame_host_name=*/"guest.com", "/empty.html",
+          GetMediaManifestBuilder());
+  ASSERT_TRUE(app_frame);
+  ASSERT_TRUE(controlled_frame);
+  AllowEmbedderMedia(app_frame);
+
+  ASSERT_TRUE(RequestEphemeralMediaPermission(
+      controlled_frame, ContentSettingsType::MEDIASTREAM_CAMERA));
+  EXPECT_EQ("granted", QueryPermission(controlled_frame, "camera"));
+
+  content::RenderFrameHost* subframe = AppendIframe(
+      controlled_frame,
+      embedded_https_test_server().GetURL("subframe.com", "/empty.html"),
+      "camera");
+  ASSERT_TRUE(subframe);
+  EXPECT_EQ("prompt", QueryPermission(subframe, "camera"));
+}
+
+// A getUserMedia() request that the embedder's own permission rejects records
+// neither an ephemeral grant nor a media permission cache entry.
+IN_PROC_BROWSER_TEST_F(ControlledFrameEphemeralMediaPermissionBrowserTest,
+                       EmbedderDenialRecordsNoGrant) {
+  auto [app_frame, controlled_frame] =
+      InstallAndOpenIwaThenCreateControlledFrame(
+          /*controlled_frame_host_name=*/"guest.com", "/empty.html",
+          GetMediaManifestBuilder());
+  ASSERT_TRUE(app_frame);
+  ASSERT_TRUE(controlled_frame);
+  AllowEmbedderMedia(app_frame);
+  SetPermission(app_frame->GetLastCommittedOrigin().GetURL(),
+                ContentSettingsType::MEDIASTREAM_CAMERA, CONTENT_SETTING_BLOCK);
+
+  EXPECT_EQ("FAIL: NotAllowedError", RunGetVideo(controlled_frame));
+  EXPECT_EQ("prompt", QueryPermission(controlled_frame, "camera"));
+  EXPECT_FALSE(CacheHasPermission(app_frame, controlled_frame,
+                                  ContentSettingsType::MEDIASTREAM_CAMERA));
+
+  SetPermission(app_frame->GetLastCommittedOrigin().GetURL(),
+                ContentSettingsType::MEDIASTREAM_CAMERA, CONTENT_SETTING_ALLOW);
+  EXPECT_EQ("SUCCESS", RunGetVideo(controlled_frame));
+  EXPECT_EQ("granted", QueryPermission(controlled_frame, "camera"));
+  EXPECT_TRUE(CacheHasPermission(app_frame, controlled_frame,
+                                 ContentSettingsType::MEDIASTREAM_CAMERA));
+  EXPECT_FALSE(CacheHasPermission(app_frame, controlled_frame,
+                                  ContentSettingsType::MEDIASTREAM_MIC));
+}
+
+// Enterprise media capture policies (not yet backed by HostContentSettingsMap)
+// must both preserve cached grants when ALWAYS_ALLOW and evict them when
+// revoked or overridden by ALWAYS_DENY.
+IN_PROC_BROWSER_TEST_F(ControlledFrameEphemeralMediaPermissionBrowserTest,
+                       DevicePolicyAllowlistPreservesAndRevokesCache) {
+  auto [app_frame, controlled_frame] =
+      InstallAndOpenIwaThenCreateControlledFrame(
+          /*controlled_frame_host_name=*/"guest.com", "/empty.html",
+          GetMediaManifestBuilder());
+  ASSERT_TRUE(app_frame);
+  ASSERT_TRUE(controlled_frame);
+  ASSERT_TRUE(content::ExecJs(app_frame, R"(
+    document.querySelector('controlledframe').addEventListener(
+        'permissionrequest', (e) => e.request.allow());
+  )"));
+
+  const GURL embedder_url = app_frame->GetLastCommittedOrigin().GetURL();
+
+  // Allow camera for the embedder via enterprise URL allowlist only (HCSM
+  // stays at default ASK).
+  profile()->GetPrefs()->SetList(prefs::kVideoCaptureAllowedUrls,
+                                 base::ListValue().Append(embedder_url.spec()));
+  EXPECT_EQ("SUCCESS", RunGetVideo(controlled_frame));
+  EXPECT_TRUE(CacheHasPermission(app_frame, controlled_frame,
+                                 ContentSettingsType::MEDIASTREAM_CAMERA));
+
+  // Clearing HCSM must not evict an entry still allowed by enterprise policy.
+  HostContentSettingsMapFactory::GetForProfile(profile())
+      ->ClearSettingsForOneType(ContentSettingsType::MEDIASTREAM_CAMERA);
+  EXPECT_TRUE(CacheHasPermission(app_frame, controlled_frame,
+                                 ContentSettingsType::MEDIASTREAM_CAMERA));
+
+  // Removing the embedder from the allowlist while HCSM is ASK evicts the
+  // cache entry.
+  profile()->GetPrefs()->SetList(prefs::kVideoCaptureAllowedUrls,
+                                 base::ListValue());
+  EXPECT_FALSE(CacheHasPermission(app_frame, controlled_frame,
+                                  ContentSettingsType::MEDIASTREAM_CAMERA));
+
+  // Now grant both camera and mic via HCSM, then disable video capture via
+  // enterprise policy: only camera is evicted and subsequent requests fail.
+  SetPermission(embedder_url, ContentSettingsType::MEDIASTREAM_CAMERA,
+                CONTENT_SETTING_ALLOW);
+  SetPermission(embedder_url, ContentSettingsType::MEDIASTREAM_MIC,
+                CONTENT_SETTING_ALLOW);
+  EXPECT_EQ("SUCCESS", RunGetVideo(controlled_frame));
+  ASSERT_TRUE(RequestEphemeralMediaPermission(
+      controlled_frame, ContentSettingsType::MEDIASTREAM_MIC));
+  EXPECT_TRUE(CacheHasPermission(app_frame, controlled_frame,
+                                 ContentSettingsType::MEDIASTREAM_CAMERA));
+  EXPECT_TRUE(CacheHasPermission(app_frame, controlled_frame,
+                                 ContentSettingsType::MEDIASTREAM_MIC));
+
+  profile()->GetPrefs()->SetBoolean(prefs::kVideoCaptureAllowed, false);
+  EXPECT_FALSE(CacheHasPermission(app_frame, controlled_frame,
+                                  ContentSettingsType::MEDIASTREAM_CAMERA));
+  EXPECT_TRUE(CacheHasPermission(app_frame, controlled_frame,
+                                 ContentSettingsType::MEDIASTREAM_MIC));
+  EXPECT_EQ("FAIL: NotAllowedError", RunGetVideo(controlled_frame));
+}
+
+// RequestMediaPermission() (used by PEPC <usermedia>) keeps
+// ControlledFrameMediaPermissionCache in sync on both grant and denial.
+IN_PROC_BROWSER_TEST_F(ControlledFrameEphemeralMediaPermissionBrowserTest,
+                       RequestMediaPermissionUpdatesCacheOnGrantAndDeny) {
+  auto [app_frame, controlled_frame] =
+      InstallAndOpenIwaThenCreateControlledFrame(
+          /*controlled_frame_host_name=*/"guest.com", "/empty.html",
+          GetMediaManifestBuilder());
+  ASSERT_TRUE(app_frame);
+  ASSERT_TRUE(controlled_frame);
+
+  const GURL embedder_url = app_frame->GetLastCommittedOrigin().GetURL();
+  SetPermission(embedder_url, ContentSettingsType::MEDIASTREAM_CAMERA,
+                CONTENT_SETTING_ALLOW);
+  ASSERT_TRUE(content::ExecJs(app_frame, R"(
+    window.shouldDeny = false;
+    document.querySelector('controlledframe').addEventListener(
+        'permissionrequest', (e) => {
+          if (window.shouldDeny) {
+            e.request.deny();
+          } else {
+            e.request.allow();
+          }
+        });
+  )"));
+
+  EXPECT_FALSE(CacheHasPermission(app_frame, controlled_frame,
+                                  ContentSettingsType::MEDIASTREAM_CAMERA));
+  ASSERT_TRUE(RequestEphemeralMediaPermission(
+      controlled_frame, ContentSettingsType::MEDIASTREAM_CAMERA));
+  EXPECT_TRUE(CacheHasPermission(app_frame, controlled_frame,
+                                 ContentSettingsType::MEDIASTREAM_CAMERA));
+  EXPECT_EQ("granted", QueryPermission(controlled_frame, "camera"));
+
+  ASSERT_TRUE(content::ExecJs(app_frame, "window.shouldDeny = true;"));
+  EXPECT_FALSE(RequestEphemeralMediaPermission(
+      controlled_frame, ContentSettingsType::MEDIASTREAM_CAMERA));
+  EXPECT_FALSE(CacheHasPermission(app_frame, controlled_frame,
+                                  ContentSettingsType::MEDIASTREAM_CAMERA));
+  EXPECT_EQ("prompt", QueryPermission(controlled_frame, "camera"));
 }
 
 // TODO(crbug.com/422421852): These tests require document focus,

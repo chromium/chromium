@@ -12,11 +12,15 @@
 #include "base/metrics/user_metrics.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+#include "chrome/browser/permissions/permission_manager_factory.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/guest_view/browser/guest_view_base.h"
+#include "components/permissions/permission_manager.h"
+#include "components/permissions/permission_util.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/permission_controller.h"
 #include "content/public/browser/permission_descriptor_util.h"
@@ -29,10 +33,16 @@
 #include "extensions/browser/guest_view/web_view/web_view_constants.h"
 #include "extensions/browser/guest_view/web_view/web_view_guest.h"
 #include "extensions/browser/guest_view/web_view/web_view_permission_types.h"
+#include "extensions/buildflags/buildflags.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-shared.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "url/origin.h"
+
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+#include "chrome/browser/controlled_frame/controlled_frame_media_permission_cache.h"
+#include "chrome/browser/controlled_frame/controlled_frame_media_permission_cache_factory.h"
+#endif
 
 #if BUILDFLAG(ENABLE_PLUGINS)
 #include "chrome/browser/plugins/chrome_plugin_service_filter.h"
@@ -88,6 +98,35 @@ bool IsContentSettingAllowedInEmbedder(
       embedder_url, embedder_url, content_settings_type);
   return setting == CONTENT_SETTING_ALLOW ||
          setting == CONTENT_SETTING_SESSION_ONLY;
+}
+
+void UpdateControlledFrameMediaPermissionCache(
+    WebViewGuest* web_view_guest,
+    ContentSettingsType type,
+    const url::Origin& requesting_origin,
+    bool granted) {
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+  if (!web_view_guest->attached() ||
+      !web_view_guest->IsOwnedByControlledFrameEmbedder()) {
+    return;
+  }
+  content::RenderFrameHost* embedder_rfh = web_view_guest->embedder_rfh();
+  if (!embedder_rfh) {
+    return;
+  }
+  auto* cache = controlled_frame::ControlledFrameMediaPermissionCacheFactory::
+      GetForBrowserContext(web_view_guest->browser_context());
+  if (!cache) {
+    return;
+  }
+  if (granted) {
+    cache->AddPermission(embedder_rfh->GetLastCommittedOrigin(),
+                         requesting_origin, type);
+  } else {
+    cache->RemovePermission(embedder_rfh->GetLastCommittedOrigin(),
+                            requesting_origin, type);
+  }
+#endif
 }
 
 }  // anonymous namespace
@@ -355,6 +394,9 @@ void ChromeWebViewPermissionHelperDelegate::OnMediaPermissionResponse(
   CHECK(type == ContentSettingsType::MEDIASTREAM_MIC ||
         type == ContentSettingsType::MEDIASTREAM_CAMERA);
   if (!allow) {
+    UpdateControlledFrameMediaPermissionCache(web_view_guest(), type,
+                                              requesting_origin,
+                                              /*granted=*/false);
     web_view_permission_helper()->RevokeMediaPermission(type,
                                                         requesting_origin);
     std::move(callback).Run(content::PermissionResult(
@@ -375,7 +417,11 @@ void ChromeWebViewPermissionHelperDelegate::OnMediaPermissionResponse(
              ContentSettingsType type, const url::Origin& requesting_origin,
              content::PermissionResult result) {
             if (delegate) {
-              if (result.status == blink::mojom::PermissionStatus::GRANTED) {
+              const bool granted =
+                  result.status == blink::mojom::PermissionStatus::GRANTED;
+              UpdateControlledFrameMediaPermissionCache(
+                  delegate->web_view_guest(), type, requesting_origin, granted);
+              if (granted) {
                 delegate->web_view_permission_helper()->GrantMediaPermission(
                     type, requesting_origin);
               } else {
@@ -703,6 +749,31 @@ ChromeWebViewPermissionHelperDelegate::OverridePermissionResult(
     }
   }
   return std::nullopt;
+}
+
+void ChromeWebViewPermissionHelperDelegate::
+    NotifyEphemeralMediaPermissionChanged(
+        ContentSettingsType type,
+        const url::Origin& requesting_origin) {
+  auto* permission_manager = PermissionManagerFactory::GetForProfile(
+      Profile::FromBrowserContext(web_view_guest()->browser_context()));
+  if (!permission_manager) {
+    return;
+  }
+
+  // Subscriptions are matched by delegated requesting origin, which is the
+  // guest main frame's origin for subframes, so notify for both.
+  const GURL requesting_url = requesting_origin.GetURL();
+  permission_manager->NotifyPermissionChangedForOrigin(requesting_url, type);
+  if (content::RenderFrameHost* main_frame =
+          web_view_guest()->GetGuestMainFrame()) {
+    const GURL main_frame_url =
+        permissions::PermissionUtil::GetLastCommittedOriginAsURL(main_frame);
+    if (main_frame_url != requesting_url) {
+      permission_manager->NotifyPermissionChangedForOrigin(main_frame_url,
+                                                           type);
+    }
+  }
 }
 
 }  // namespace extensions

@@ -69,6 +69,14 @@ class PermissionManager : public KeyedService,
   void OnEmbargoStarted(const GURL& origin,
                         ContentSettingsType content_type) override;
 
+  // Re-evaluates permission status subscriptions whose (delegated) requesting
+  // origin is `origin` after permission state for `content_setting` that is not
+  // backed by content settings changed, e.g. an ephemeral GuestView grant. Like
+  // OnEmbargoStarted(), only subscribers whose status actually changed are
+  // notified.
+  void NotifyPermissionChangedForOrigin(const GURL& origin,
+                                        ContentSettingsType content_setting);
+
   PermissionContextBase* GetPermissionContextForTesting(
       ContentSettingsType type);
 

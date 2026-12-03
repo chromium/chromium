@@ -122,6 +122,12 @@ class WebViewPermissionHelperDelegate {
       ContentSettingsType type,
       const url::Origin& requesting_origin);
 
+  // Notifies the browser permission layer that an ephemeral media permission
+  // grant for `requesting_origin` inside this guest was added or revoked.
+  virtual void NotifyEphemeralMediaPermissionChanged(
+      ContentSettingsType type,
+      const url::Origin& requesting_origin) {}
+
   WebViewPermissionHelper* web_view_permission_helper() const {
     return web_view_permission_helper_;
   }

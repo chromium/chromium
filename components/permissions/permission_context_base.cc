@@ -426,10 +426,13 @@ content::PermissionResult PermissionContextBase::GetPermissionStatus(
       guest_view::GuestViewBase::FromRenderFrameHost(render_frame_host);
   if (guest) {
     // Content inside GuestView instances may have different permission
-    // behavior.
+    // behavior. GuestView ephemeral grants are recorded per requesting origin,
+    // and OverridePermissionResult() expects the frame's requesting origin
+    // rather than the delegated `requesting_origin`.
     std::optional<content::PermissionResult> maybe_result =
-        guest->OverridePermissionResult(content_settings_type_,
-                                        url::Origin::Create(requesting_origin));
+        guest->OverridePermissionResult(
+            content_settings_type_,
+            render_frame_host->GetLastCommittedOrigin());
     if (maybe_result.has_value()) {
       return maybe_result.value();
     }

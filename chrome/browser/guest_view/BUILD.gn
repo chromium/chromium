@@ -63,18 +63,25 @@ source_set("impl") {
     "//chrome/browser/accessibility:impl",
     "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/media/webrtc",
+    "//chrome/browser/permissions",
     "//chrome/browser/plugins",
+    "//chrome/browser/profiles:profile",
     "//chrome/browser/renderer_context_menu",
     "//chrome/browser/ssl",
     "//chrome/browser/ui/tab_contents",
     "//components/captive_portal/core:buildflags",
+    "//components/content_settings/core/common",
     "//components/guest_view/browser",
     "//components/pdf/common:constants",
     "//components/pdf/common:util",
+    "//components/permissions",
   ]
 
   if (enable_extensions) {
-    deps += [ "//chrome/browser/controlled_frame" ]
+    deps += [
+      "//chrome/browser/controlled_frame",
+      "//chrome/browser/controlled_frame:media_access_handler_impl",
+    ]
 
     if (is_chromeos) {
       deps += [

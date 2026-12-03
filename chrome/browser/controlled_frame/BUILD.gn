@@ -53,12 +53,21 @@ source_set("media_access_handler_impl") {
   public_deps = [ "//chrome/browser/media:access_handler" ]
   deps = [
     ":media_access_handler",
+    "//base",
     "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/media/webrtc",
     "//chrome/browser/profiles:profile",
     "//chrome/common:constants",
+    "//components/content_settings/core/browser",
+    "//components/content_settings/core/common",
     "//components/content_settings/core/common:pref_names",
+    "//components/keyed_service/core",
+    "//components/prefs",
+    "//content/public/browser",
     "//extensions/browser",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom:mojom_permissions_policy",
+    "//url",
   ]
 }
 
@@ -125,6 +134,8 @@ source_set("unit_tests") {
     "//chrome/common:chrome_features",
     "//chrome/test:test_support",
     "//components/content_settings/core/common",
+    "//components/content_settings/core/common:pref_names",
+    "//components/prefs",
     "//content/public/browser",
     "//content/public/common",
     "//content/test:test_support",
@@ -178,6 +189,7 @@ source_set("browser_tests") {
 
   deps = [
     ":controlled_frame",
+    ":media_access_handler_impl",
     ":test_support",
     "//base",
     "//build:buildflag_header_h",
@@ -207,6 +219,7 @@ source_set("browser_tests") {
     "//chrome/test:test_support",
     "//components/content_settings/core/browser",
     "//components/content_settings/core/common",
+    "//components/content_settings/core/common:pref_names",
     "//components/download/public/common:public",
     "//components/embedder_support",
     "//components/embedder_support:user_agent",

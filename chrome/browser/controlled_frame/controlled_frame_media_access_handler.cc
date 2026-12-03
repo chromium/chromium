@@ -4,20 +4,31 @@
 
 #include "chrome/browser/controlled_frame/controlled_frame_media_access_handler.h"
 
+#include <memory>
+#include <utility>
+
+#include "base/check.h"
+#include "base/check_op.h"
+#include "base/functional/bind.h"
+#include "base/notreached.h"
 #include "base/types/expected.h"
 #include "chrome/browser/controlled_frame/controlled_frame_media_permission_cache.h"
 #include "chrome/browser/controlled_frame/controlled_frame_media_permission_cache_factory.h"
 #include "chrome/browser/media/webrtc/media_stream_device_permissions.h"
 #include "chrome/browser/profiles/profile.h"
+#include "components/content_settings/core/common/content_settings_types.h"
 #include "components/content_settings/core/common/pref_names.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/media_stream_request.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "extensions/browser/browser_frame_context_data.h"
 #include "extensions/browser/guest_view/web_view/web_view_guest.h"
+#include "extensions/browser/guest_view/web_view/web_view_permission_helper.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-shared.h"
+#include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 
 namespace controlled_frame {
@@ -40,6 +51,92 @@ GetPermissionPolicyFeatureForMediaStreamType(
 bool IsMediaStreamTypeSupported(blink::mojom::MediaStreamType type) {
   return type == blink::mojom::MediaStreamType::DEVICE_VIDEO_CAPTURE ||
          type == blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE;
+}
+
+ContentSettingsType GetContentSettingsTypeForMediaStreamType(
+    blink::mojom::MediaStreamType type) {
+  switch (type) {
+    case blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE:
+      return ContentSettingsType::MEDIASTREAM_MIC;
+    case blink::mojom::MediaStreamType::DEVICE_VIDEO_CAPTURE:
+      return ContentSettingsType::MEDIASTREAM_CAMERA;
+    default:
+      NOTREACHED();
+  }
+}
+
+// Records the embedder-approved media types of a successful request as
+// ephemeral grants for `requesting_origin` in the guest, provided the guest
+// is still attached and the requesting frame did not navigate.
+void RecordGrantedMedia(content::GlobalRenderFrameHostId requesting_rfh_id,
+                        const url::Origin& embedder_origin,
+                        const url::Origin& requesting_origin,
+                        const blink::mojom::StreamDevicesSet& stream_devices) {
+  bool granted_mic = false;
+  bool granted_camera = false;
+  for (const blink::mojom::StreamDevicesPtr& devices :
+       stream_devices.stream_devices) {
+    granted_mic |= devices->audio_device.has_value() &&
+                   devices->audio_device->type ==
+                       blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE;
+    granted_camera |= devices->video_device.has_value() &&
+                      devices->video_device->type ==
+                          blink::mojom::MediaStreamType::DEVICE_VIDEO_CAPTURE;
+  }
+  if (!granted_mic && !granted_camera) {
+    return;
+  }
+
+  content::RenderFrameHost* requesting_rfh =
+      content::RenderFrameHost::FromID(requesting_rfh_id);
+  if (!requesting_rfh ||
+      requesting_rfh->GetLastCommittedOrigin() != requesting_origin) {
+    return;
+  }
+  extensions::WebViewGuest* web_view =
+      extensions::WebViewGuest::FromRenderFrameHost(requesting_rfh);
+  if (!web_view || !web_view->attached()) {
+    return;
+  }
+  CHECK_EQ(web_view->embedder_rfh()->GetLastCommittedOrigin(), embedder_origin);
+
+  auto* cache =
+      ControlledFrameMediaPermissionCacheFactory::GetForBrowserContext(
+          requesting_rfh->GetBrowserContext());
+  extensions::WebViewPermissionHelper* permission_helper =
+      web_view->web_view_permission_helper();
+  CHECK(permission_helper);
+  if (granted_mic) {
+    if (cache) {
+      cache->AddPermission(embedder_origin, requesting_origin,
+                           ContentSettingsType::MEDIASTREAM_MIC);
+    }
+    permission_helper->GrantMediaPermission(
+        ContentSettingsType::MEDIASTREAM_MIC, requesting_origin);
+  }
+  if (granted_camera) {
+    if (cache) {
+      cache->AddPermission(embedder_origin, requesting_origin,
+                           ContentSettingsType::MEDIASTREAM_CAMERA);
+    }
+    permission_helper->GrantMediaPermission(
+        ContentSettingsType::MEDIASTREAM_CAMERA, requesting_origin);
+  }
+}
+
+void OnMediaAccessRequestResult(
+    content::GlobalRenderFrameHostId requesting_rfh_id,
+    const url::Origin& embedder_origin,
+    const url::Origin& requesting_origin,
+    content::MediaResponseCallback callback,
+    const blink::mojom::StreamDevicesSet& stream_devices_set,
+    blink::mojom::MediaStreamRequestResult result,
+    std::unique_ptr<content::MediaStreamUI> ui) {
+  if (result == blink::mojom::MediaStreamRequestResult::OK) {
+    RecordGrantedMedia(requesting_rfh_id, embedder_origin, requesting_origin,
+                       stream_devices_set);
+  }
+  std::move(callback).Run(stream_devices_set, result, std::move(ui));
 }
 
 }  // namespace
@@ -93,15 +190,15 @@ bool ControlledFrameMediaAccessHandler::CheckMediaAccessPermission(
   // Technically, Controlled Frame permission check needs to be done
   // asynchronously (via an event handled by the embedder). However, this method
   // must return immediately. `ControlledFrameMediaPermissionCache` is used as a
-  // caching mechanism. An embedder origin + requesting origin pair in the cache
-  // must have already passed the asynchronous checks at least once.
-  // Note that the type check can be omitted here because WebView Permission
-  // Request API does not differentiate audio and video requests, they are both
-  // treated as "media".
+  // caching mechanism. An embedder origin + requesting origin + media type
+  // entry in the cache must have already passed the asynchronous checks at
+  // least once.
   auto* cache =
       ControlledFrameMediaPermissionCacheFactory::GetForBrowserContext(
           render_frame_host->GetBrowserContext());
-  if (!cache || !cache->HasPermission(embedder_origin, requesting_origin)) {
+  if (!cache ||
+      !cache->HasPermission(embedder_origin, requesting_origin,
+                            GetContentSettingsTypeForMediaStreamType(type))) {
     return false;
   }
 
@@ -128,16 +225,9 @@ void ControlledFrameMediaAccessHandler::HandleRequest(
   CHECK(web_view->attached());
   CHECK(web_view->IsOwnedByControlledFrameEmbedder());
 
-  const url::Origin& embedder_origin =
+  const url::Origin embedder_origin =
       web_view->embedder_rfh()->GetLastCommittedOrigin();
-  const url::Origin& requesting_origin = request.url_origin;
-
-  auto* cache =
-      ControlledFrameMediaPermissionCacheFactory::GetForBrowserContext(
-          web_contents->GetBrowserContext());
-  if (cache) {
-    cache->AddPermission(embedder_origin, requesting_origin);
-  }
+  const url::Origin requesting_origin = request.url_origin;
 
   if (request.audio_type !=
           blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE &&
@@ -181,6 +271,8 @@ void ControlledFrameMediaAccessHandler::HandleRequest(
     return;
   }
 
+  const content::GlobalRenderFrameHostId requesting_rfh_id =
+      requesting_rfh->GetGlobalId();
   content::GlobalRenderFrameHostId embedder_rfh_id =
       web_view->embedder_rfh()->GetGlobalId();
   content::MediaStreamRequest embedder_request = request;
@@ -200,8 +292,11 @@ void ControlledFrameMediaAccessHandler::HandleRequest(
   }
   web_view->embedder_web_contents()
       ->GetDelegate()
-      ->RequestMediaAccessPermission(web_view->embedder_web_contents(),
-                                     embedder_request, std::move(callback));
+      ->RequestMediaAccessPermission(
+          web_view->embedder_web_contents(), embedder_request,
+          base::BindOnce(&OnMediaAccessRequestResult, requesting_rfh_id,
+                         embedder_origin, requesting_origin,
+                         std::move(callback)));
 }
 
 bool ControlledFrameMediaAccessHandler::IsAllowedByPermissionsPolicy(

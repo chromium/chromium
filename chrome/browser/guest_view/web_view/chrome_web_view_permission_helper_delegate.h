@@ -100,6 +100,10 @@ class ChromeWebViewPermissionHelperDelegate
       ContentSettingsType type,
       const url::Origin& requesting_origin) override;
 
+  void NotifyEphemeralMediaPermissionChanged(
+      ContentSettingsType type,
+      const url::Origin& requesting_origin) override;
+
  private:
 #if BUILDFLAG(ENABLE_PLUGINS)
   // chrome::mojom::PluginAuthHost methods.

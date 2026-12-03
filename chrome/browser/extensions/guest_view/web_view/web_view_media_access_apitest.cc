@@ -539,4 +539,60 @@ IN_PROC_BROWSER_TEST_F(WebViewMediaAccessPEPCAPITest, TestPEPC_Revocation) {
   StopTestServer();
 }
 
+// Verifies that the guest is notified (via a Permissions API `change` event)
+// when the embedder's media permission is revoked and restored, instead of
+// only reporting the new state on the next query.
+IN_PROC_BROWSER_TEST_F(WebViewMediaAccessPEPCAPITest,
+                       TestPEPC_EmbedderRevocationFiresChangeEvent) {
+  std::string app_location = "web_view/media_access/allow_pepc";
+  StartTestServer(app_location);
+  LaunchApp(app_location);
+
+  auto mock = std::make_unique<MockWebContentsDelegate>();
+  embedder_web_contents_->SetDelegate(mock.get());
+
+  ExtensionTestMessageListener test_run_listener("TEST_PASSED");
+  EXPECT_TRUE(content::ExecJs(embedder_web_contents_.get(),
+                              "runTest('testAllowPEPC');"));
+  ASSERT_TRUE(test_run_listener.WaitUntilSatisfied());
+
+  content::RenderFrameHost* guest_rfh =
+      GetGuestViewManager()->WaitForSingleGuestRenderFrameHostCreated();
+  ASSERT_TRUE(guest_rfh);
+  ASSERT_EQ("granted",
+            content::EvalJs(guest_rfh,
+                            "navigator.permissions.query({name: 'microphone'})"
+                            ".then(p => p.state);"));
+
+  constexpr char kWatchMicrophoneChange[] = R"(
+    (async () => {
+      const status = await navigator.permissions.query({name: 'microphone'});
+      window.micChanged = new Promise((resolve) => {
+        status.addEventListener(
+            'change', () => resolve(status.state), {once: true});
+      });
+    })();
+  )";
+  HostContentSettingsMap* host_content_settings_map =
+      HostContentSettingsMapFactory::GetForProfile(Profile::FromBrowserContext(
+          embedder_web_contents_->GetBrowserContext()));
+
+  ASSERT_TRUE(content::ExecJs(guest_rfh, kWatchMicrophoneChange));
+  host_content_settings_map->SetContentSettingDefaultScope(
+      embedder_web_contents_->GetLastCommittedURL(),
+      embedder_web_contents_->GetLastCommittedURL(),
+      ContentSettingsType::MEDIASTREAM_MIC, CONTENT_SETTING_BLOCK);
+  EXPECT_EQ("denied", content::EvalJs(guest_rfh, "window.micChanged"));
+
+  // <webview> grants follow the embedder, so unblocking restores them.
+  ASSERT_TRUE(content::ExecJs(guest_rfh, kWatchMicrophoneChange));
+  host_content_settings_map->SetContentSettingDefaultScope(
+      embedder_web_contents_->GetLastCommittedURL(),
+      embedder_web_contents_->GetLastCommittedURL(),
+      ContentSettingsType::MEDIASTREAM_MIC, CONTENT_SETTING_DEFAULT);
+  EXPECT_EQ("granted", content::EvalJs(guest_rfh, "window.micChanged"));
+
+  StopTestServer();
+}
+
 }  // namespace extensions

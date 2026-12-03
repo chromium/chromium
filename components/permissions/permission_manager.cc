@@ -235,6 +235,20 @@ void PermissionManager::OnEmbargoStarted(const GURL& origin,
                       ContentSettingsTypeSet(content_type));
 }
 
+void PermissionManager::NotifyPermissionChangedForOrigin(
+    const GURL& origin,
+    ContentSettingsType content_setting) {
+  ContentSettingsPattern primary_pattern =
+      ContentSettingsPattern::FromURLNoWildcard(origin);
+  if (!primary_pattern.IsValid()) {
+    // Invalid or empty URLs (such as from opaque origins) cannot be expressed
+    // as a pattern and never match a subscription's requesting origin.
+    return;
+  }
+  OnPermissionChanged(primary_pattern, ContentSettingsPattern::Wildcard(),
+                      ContentSettingsTypeSet(content_setting));
+}
+
 PermissionContextBase* PermissionManager::GetPermissionContextForTesting(
     ContentSettingsType type) {
   return GetPermissionContext(type);
