@@ -18,6 +18,7 @@
 #import "components/sync/test/test_sync_service.h"
 #import "download_manager_tab_helper.h"
 #import "ios/chrome/browser/download/model/download_directory_util.h"
+#import "ios/chrome/browser/download/model/download_tab_helper_test_util.h"
 #import "ios/chrome/browser/drive/model/drive_policy.h"
 #import "ios/chrome/browser/drive/model/drive_tab_helper.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
@@ -501,4 +502,140 @@ TEST_F(DownloadManagerTabHelperTest,
   // false. It must be ignored.
   MaybeMoveDownloadToDownloadsDirectory(task_weak, false);
   EXPECT_EQ(nullptr, tab_helper()->GetActiveDownloadTask());
+}
+
+// Tests that a kNotStarted download task is cleaned up when a committed
+// cross-document navigation finishes on a visible tab.
+TEST_F(DownloadManagerTabHelperTest,
+       NotStartedDownloadCleanedUpOnCommittedCrossDocumentNavigation) {
+  web_state_->WasShown();
+  std::unique_ptr<web::FakeDownloadTask> task =
+      CreateFakeDownloadTask(GURL(kUrl), kMimeType);
+  base::WeakPtr<web::DownloadTask> weak_task = task->GetWeakPtr();
+  tab_helper()->SetCurrentDownload(std::move(task));
+  ASSERT_TRUE(tab_helper()->has_download_task());
+  ASSERT_EQ(weak_task.get(), delegate_.currentDownloadTask);
+
+  DispatchCommittedCrossDocumentNavigationFinished(web_state_);
+
+  EXPECT_FALSE(tab_helper()->has_download_task());
+  EXPECT_EQ(nullptr, tab_helper()->GetActiveDownloadTask());
+  EXPECT_EQ(nullptr, delegate_.currentDownloadTask);
+  EXPECT_FALSE(weak_task);
+}
+
+// Tests that a kNotStarted download task is cleaned up on a committed
+// cross-document navigation even when the tab is hidden, and is not shown when
+// the tab later becomes visible.
+TEST_F(
+    DownloadManagerTabHelperTest,
+    NotStartedDownloadCleanedUpWhenHiddenOnCommittedCrossDocumentNavigation) {
+  web_state_->WasHidden();
+  std::unique_ptr<web::FakeDownloadTask> task =
+      CreateFakeDownloadTask(GURL(kUrl), kMimeType);
+  base::WeakPtr<web::DownloadTask> weak_task = task->GetWeakPtr();
+  tab_helper()->SetCurrentDownload(std::move(task));
+  ASSERT_TRUE(tab_helper()->has_download_task());
+  ASSERT_EQ(nullptr, delegate_.currentDownloadTask);
+
+  DispatchCommittedCrossDocumentNavigationFinished(web_state_);
+
+  EXPECT_FALSE(tab_helper()->has_download_task());
+  EXPECT_EQ(nullptr, tab_helper()->GetActiveDownloadTask());
+  EXPECT_FALSE(weak_task);
+
+  web_state_->WasShown();
+  EXPECT_EQ(nullptr, delegate_.currentDownloadTask);
+  EXPECT_FALSE(delegate_.state);
+}
+
+// Tests that a kNotStarted download task is retained on committed same-document
+// and uncommitted cross-document navigations.
+TEST_F(DownloadManagerTabHelperTest,
+       NotStartedDownloadRetainedOnSameDocumentAndUncommittedNavigation) {
+  web_state_->WasShown();
+  std::unique_ptr<web::FakeDownloadTask> task =
+      CreateFakeDownloadTask(GURL(kUrl), kMimeType);
+  web::FakeDownloadTask* task_ptr = task.get();
+  base::WeakPtr<web::DownloadTask> weak_task = task->GetWeakPtr();
+  tab_helper()->SetCurrentDownload(std::move(task));
+  ASSERT_EQ(task_ptr, tab_helper()->GetActiveDownloadTask());
+
+  DispatchCommittedSameDocumentNavigationFinished(web_state_);
+  EXPECT_TRUE(tab_helper()->has_download_task());
+  EXPECT_EQ(task_ptr, tab_helper()->GetActiveDownloadTask());
+  EXPECT_EQ(task_ptr, delegate_.currentDownloadTask);
+  EXPECT_TRUE(weak_task);
+
+  DispatchUncommittedCrossDocumentNavigationFinished(web_state_);
+  EXPECT_TRUE(tab_helper()->has_download_task());
+  EXPECT_EQ(task_ptr, tab_helper()->GetActiveDownloadTask());
+  EXPECT_EQ(task_ptr, delegate_.currentDownloadTask);
+  EXPECT_TRUE(weak_task);
+}
+
+// Tests that a kInProgress download task is retained when a committed
+// cross-document navigation finishes.
+TEST_F(DownloadManagerTabHelperTest,
+       InProgressDownloadRetainedOnCommittedCrossDocumentNavigation) {
+  web_state_->WasShown();
+  std::unique_ptr<web::FakeDownloadTask> task =
+      CreateFakeDownloadTask(GURL(kUrl), kMimeType);
+  web::FakeDownloadTask* task_ptr = task.get();
+  tab_helper()->SetCurrentDownload(std::move(task));
+  task_ptr->Start(base::FilePath());
+  ASSERT_EQ(web::DownloadTask::State::kInProgress, task_ptr->GetState());
+
+  DispatchCommittedCrossDocumentNavigationFinished(web_state_);
+
+  EXPECT_TRUE(tab_helper()->has_download_task());
+  EXPECT_EQ(task_ptr, tab_helper()->GetActiveDownloadTask());
+  EXPECT_EQ(task_ptr, delegate_.currentDownloadTask);
+  EXPECT_EQ(web::DownloadTask::State::kInProgress, task_ptr->GetState());
+}
+
+// Tests that a kComplete download task is retained when a committed
+// cross-document navigation finishes.
+TEST_F(DownloadManagerTabHelperTest,
+       CompleteDownloadRetainedOnCommittedCrossDocumentNavigation) {
+  web_state_->WasShown();
+  std::unique_ptr<web::FakeDownloadTask> task =
+      CreateFakeDownloadTask(GURL(kUrl), kMimeType);
+  web::FakeDownloadTask* task_ptr = task.get();
+  task_ptr->SetIdentifier(@"test_id");
+  task_ptr->SetGeneratedFileName(base::FilePath("test.txt"));
+  tab_helper()->SetCurrentDownload(std::move(task));
+  task_ptr->SetDone(true);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !tab_helper()->GetDownloadTaskFinalFilePath().empty(); }));
+
+  DispatchCommittedCrossDocumentNavigationFinished(web_state_);
+
+  EXPECT_TRUE(tab_helper()->has_download_task());
+  EXPECT_EQ(task_ptr, tab_helper()->GetActiveDownloadTask());
+  EXPECT_EQ(task_ptr, delegate_.currentDownloadTask);
+  EXPECT_EQ(web::DownloadTask::State::kComplete, task_ptr->GetState());
+}
+
+// Tests that failed download tasks are retained when a committed
+// cross-document navigation finishes.
+TEST_F(DownloadManagerTabHelperTest,
+       FailedDownloadRetainedOnCommittedCrossDocumentNavigation) {
+  web_state_->WasShown();
+  std::unique_ptr<web::FakeDownloadTask> task =
+      CreateFakeDownloadTask(GURL(kUrl), kMimeType);
+  web::FakeDownloadTask* task_ptr = task.get();
+  tab_helper()->SetCurrentDownload(std::move(task));
+
+  task_ptr->SetState(web::DownloadTask::State::kFailed);
+  DispatchCommittedCrossDocumentNavigationFinished(web_state_);
+  EXPECT_TRUE(tab_helper()->has_download_task());
+  EXPECT_EQ(task_ptr, tab_helper()->GetActiveDownloadTask());
+  EXPECT_EQ(task_ptr, delegate_.currentDownloadTask);
+
+  task_ptr->SetState(web::DownloadTask::State::kFailedNotResumable);
+  DispatchCommittedCrossDocumentNavigationFinished(web_state_);
+  EXPECT_TRUE(tab_helper()->has_download_task());
+  EXPECT_EQ(task_ptr, tab_helper()->GetActiveDownloadTask());
+  EXPECT_EQ(task_ptr, delegate_.currentDownloadTask);
 }

@@ -25,6 +25,7 @@ struct FileDownloadScanningResources;
 
 namespace web {
 class DownloadTask;
+class NavigationContext;
 class WebState;
 }  // namespace web
 
@@ -89,6 +90,8 @@ class DownloadManagerTabHelper
   friend class web::WebStateUserData<DownloadManagerTabHelper>;
 
   // web::WebStateObserver overrides:
+  void DidFinishNavigation(web::WebState* web_state,
+                           web::NavigationContext* navigation_context) override;
   void WasShown(web::WebState* web_state) override;
   void WasHidden(web::WebState* web_state) override;
   void WebStateDestroyed(web::WebState* web_state) override;

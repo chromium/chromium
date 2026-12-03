@@ -43,6 +43,7 @@
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/web/public/download/download_task.h"
+#import "ios/web/public/navigation/navigation_context.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 
 DownloadManagerTabHelper::DownloadManagerTabHelper(web::WebState* web_state)
@@ -168,6 +169,19 @@ bool DownloadManagerTabHelper::WillDownloadTaskBeSavedToDrive() const {
 }
 
 #pragma mark - web::WebStateObserver
+
+void DownloadManagerTabHelper::DidFinishNavigation(
+    web::WebState* web_state,
+    web::NavigationContext* navigation_context) {
+  CHECK_EQ(web_state_, web_state);
+  if (!navigation_context->HasCommitted() ||
+      navigation_context->IsSameDocument()) {
+    return;
+  }
+  if (task_ && task_->GetState() == web::DownloadTask::State::kNotStarted) {
+    CleanupCurrentDownload();
+  }
+}
 
 void DownloadManagerTabHelper::WasShown(web::WebState* web_state) {
   if (task_ && delegate_ && !delegate_started_) {

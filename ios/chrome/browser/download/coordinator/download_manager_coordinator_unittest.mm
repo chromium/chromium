@@ -57,6 +57,7 @@
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/fakes/fake_download_task.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "net/base/apple/url_conversions.h"
@@ -1118,4 +1119,32 @@ TEST_F(DownloadManagerCoordinatorTest,
   ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, ^{
     return base_view_controller_.presentedViewController == nil;
   }));
+}
+
+// Tests that a committed cross-document navigation cleans up a kNotStarted
+// download, dismisses the download banner, and allows subsequent downloads to
+// present normally.
+TEST_F(DownloadManagerCoordinatorTest,
+       DismissesNotStartedBannerOnCommittedCrossDocumentNavigation) {
+  web_state_->WasShown();
+  tab_helper()->SetDelegate(coordinator_);
+  tab_helper()->SetCurrentDownload(CreateTestTask());
+
+  ASSERT_TRUE(coordinator_.viewController);
+  ASSERT_EQ(1U, base_view_controller_.childViewControllers.count);
+
+  web::FakeNavigationContext context;
+  context.SetHasCommitted(true);
+  context.SetIsSameDocument(false);
+  web_state_->OnNavigationFinished(&context);
+
+  EXPECT_FALSE(tab_helper()->has_download_task());
+  EXPECT_FALSE(coordinator_.viewController);
+  EXPECT_EQ(0U, base_view_controller_.childViewControllers.count);
+
+  // Verify a new download offered on the navigated page presents cleanly.
+  tab_helper()->SetCurrentDownload(CreateTestTask());
+  EXPECT_TRUE(tab_helper()->has_download_task());
+  EXPECT_TRUE(coordinator_.viewController);
+  EXPECT_EQ(1U, base_view_controller_.childViewControllers.count);
 }
