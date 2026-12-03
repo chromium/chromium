@@ -683,11 +683,6 @@ void NotificationListView::ConfigureMessageView(
   }
 }
 
-std::vector<raw_ptr<message_center::Notification, DanglingUntriaged>>
-NotificationListView::GetStackedNotifications() const {
-  return message_center_view_->GetStackedNotifications();
-}
-
 std::vector<std::string>
 NotificationListView::GetNonVisibleNotificationIdsInViewHierarchy() const {
   return message_center_view_->GetNonVisibleNotificationIdsInViewHierarchy();

@@ -84,20 +84,8 @@ class TestNotificationListView : public NotificationListView {
   ~TestNotificationListView() override = default;
 
   void set_stacked_notification_count(int stacked_notification_count) {
-    stacked_notifications_.clear();
-    notification_id_list_.clear();
-    for (int i = 0; i < stacked_notification_count; i++) {
-      std::string id = base::NumberToString(0);
-      auto notification = std::make_unique<Notification>(
-          message_center::NOTIFICATION_TYPE_SIMPLE, id, u"test title",
-          u"test message", ui::ImageModel(),
-          std::u16string() /* display_source */, GURL(),
-          message_center::NotifierId(), message_center::RichNotificationData(),
-          new message_center::NotificationDelegate());
-
-      stacked_notifications_.push_back(notification.get());
-      notification_id_list_.push_back(id);
-    }
+    notification_id_list_.assign(stacked_notification_count,
+                                 base::NumberToString(0));
   }
 
   // NotificationListView:
@@ -108,19 +96,12 @@ class TestNotificationListView : public NotificationListView {
     return message_view;
   }
 
-  std::vector<raw_ptr<message_center::Notification, DanglingUntriaged>>
-  GetStackedNotifications() const override {
-    return stacked_notifications_;
-  }
-
   std::vector<std::string> GetNonVisibleNotificationIdsInViewHierarchy()
       const override {
     return notification_id_list_;
   }
 
  private:
-  std::vector<raw_ptr<message_center::Notification, DanglingUntriaged>>
-      stacked_notifications_;
   std::vector<std::string> notification_id_list_;
 };
 

@@ -165,10 +165,6 @@ class ASH_EXPORT NotificationListView
   void ConfigureMessageView(message_center::MessageView* message_view);
 
   // Virtual for testing.
-  virtual std::vector<raw_ptr<message_center::Notification, DanglingUntriaged>>
-  GetStackedNotifications() const;
-
-  // Virtual for testing.
   virtual std::vector<std::string> GetNonVisibleNotificationIdsInViewHierarchy()
       const;
 
