@@ -71,14 +71,6 @@ bool PinMatchesCategory(IPin* pin, REFGUID category) {
   return found;
 }
 
-// Check if a Pin's MediaType matches a given |major_type|.
-bool PinMatchesMajorType(IPin* pin, REFGUID major_type) {
-  DCHECK(pin);
-  AM_MEDIA_TYPE connection_media_type;
-  const HRESULT hr = pin->ConnectionMediaType(&connection_media_type);
-  return SUCCEEDED(hr) && connection_media_type.majortype == major_type;
-}
-
 // Check if the video capture device supports pan, tilt and zoom controls.
 // static
 VideoCaptureControlSupport VideoCaptureDeviceWin::GetControlSupport(
@@ -110,7 +102,7 @@ void VideoCaptureDeviceWin::GetDeviceCapabilityList(
     bool query_detailed_frame_rates,
     CapabilityList* out_capability_list) {
   ComPtr<IPin> output_capture_pin(VideoCaptureDeviceWin::GetPin(
-      capture_filter.Get(), PINDIR_OUTPUT, PIN_CATEGORY_CAPTURE, GUID_NULL));
+      capture_filter.Get(), PINDIR_OUTPUT, PIN_CATEGORY_CAPTURE));
   if (!output_capture_pin.Get()) {
     DLOG(ERROR) << "Failed to get capture output pin";
     return;
@@ -213,13 +205,12 @@ void VideoCaptureDeviceWin::GetPinCapabilityList(
   }
 }
 
-// Finds an IPin on an IBaseFilter given the direction, Category and/or Major
-// Type. If either |category| or |major_type| are GUID_NULL, they are ignored.
+// Finds an IPin on an IBaseFilter given the direction and Category. If
+// |category| is GUID_NULL, it is ignored.
 // static
 ComPtr<IPin> VideoCaptureDeviceWin::GetPin(ComPtr<IBaseFilter> capture_filter,
                                            PIN_DIRECTION pin_dir,
-                                           REFGUID category,
-                                           REFGUID major_type) {
+                                           REFGUID category) {
   ComPtr<IPin> pin;
   ComPtr<IEnumPins> pin_enum;
   HRESULT hr = capture_filter->EnumPins(&pin_enum);
@@ -231,12 +222,9 @@ ComPtr<IPin> VideoCaptureDeviceWin::GetPin(ComPtr<IBaseFilter> capture_filter,
   while ((hr = pin_enum->Next(1, &pin, nullptr)) == S_OK) {
     PIN_DIRECTION this_pin_dir = static_cast<PIN_DIRECTION>(-1);
     hr = pin->QueryDirection(&this_pin_dir);
-    if (pin_dir == this_pin_dir) {
-      if ((category == GUID_NULL || PinMatchesCategory(pin.Get(), category)) &&
-          (major_type == GUID_NULL ||
-           PinMatchesMajorType(pin.Get(), major_type))) {
-        return pin;
-      }
+    if (pin_dir == this_pin_dir &&
+        (category == GUID_NULL || PinMatchesCategory(pin.Get(), category))) {
+      return pin;
     }
     pin.Reset();
   }
@@ -410,8 +398,8 @@ VideoCaptureDeviceWin::~VideoCaptureDeviceWin() {
 
 bool VideoCaptureDeviceWin::Init() {
   DCHECK(thread_checker_.CalledOnValidThread());
-  output_capture_pin_ = GetPin(capture_filter_.Get(), PINDIR_OUTPUT,
-                               PIN_CATEGORY_CAPTURE, GUID_NULL);
+  output_capture_pin_ =
+      GetPin(capture_filter_.Get(), PINDIR_OUTPUT, PIN_CATEGORY_CAPTURE);
   if (!output_capture_pin_.Get()) {
     DLOG(ERROR) << "Failed to get capture output pin";
     return false;

@@ -76,8 +76,7 @@ class CAPTURE_EXPORT VideoCaptureDeviceWin : public VideoCaptureDevice,
   static Microsoft::WRL::ComPtr<IPin> GetPin(
       Microsoft::WRL::ComPtr<IBaseFilter> capture_filter,
       PIN_DIRECTION pin_dir,
-      REFGUID category,
-      REFGUID major_type);
+      REFGUID category);
   static VideoPixelFormat TranslateMediaSubtypeToPixelFormat(
       const GUID& sub_type);
 
