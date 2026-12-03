@@ -1280,4 +1280,7 @@ BASE_FEATURE(kQuicDefaultPragueCubic, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kBlockCredentialsInPacFileFetcher,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kRejectNonLeafEcdsaP256ForKnownRoots,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace net::features
