@@ -8,10 +8,12 @@ import {type ThreadsRailElement} from './threads_rail.js';
 export function getHtml(this: ThreadsRailElement) {
   return html`<!--_html_template_start_-->
 <div id="rail" @click="${this.onRailClick_}">
-  <cr-icon-button id="logoButton" suppress-rtl-flip
-      @click="${this.onLogoClick_}"
-      title="${this.i18n('aimThreadsGoogleSearchLabel')}">
-  </cr-icon-button>
+  ${!this.hideLogo ? html`
+    <cr-icon-button id="logoButton" suppress-rtl-flip
+        @click="${this.onLogoClick_}"
+        title="${this.i18n('aimThreadsGoogleSearchLabel')}">
+    </cr-icon-button>
+  ` : nothing}
   <div id="iconsContainer">
     ${this.getItems_().map((item, index) => html`
       <cr-icon-button data-index="${index}"

@@ -663,6 +663,10 @@ base::DictValue BuildLoadTimeData(Profile* profile,
   const bool enable_threads_rail =
       IsThreadsRailEnabled(aim_eligible, lhs_rail_config != nullptr);
   dict.Set("enableThreadsRail", enable_threads_rail);
+  dict.Set("enableThreadsRailBrandmarkOverlay",
+           enable_threads_rail &&
+               base::FeatureList::IsEnabled(
+                   ntp_features::kNtpThreadsRailBrandmarkOverlay));
   dict.Set("threadsRailPreloadDebounceMs",
            ntp_features::kNtpThreadsRailPreloadDebounceMsParam.Get());
   if (enable_threads_rail && lhs_rail_config) {

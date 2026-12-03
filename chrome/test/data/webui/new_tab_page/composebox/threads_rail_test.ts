@@ -357,6 +357,40 @@ suite('NewTabPageThreadsRailTest', () => {
             ThreadsRailAction.RAIL_BACKGROUND_CLICKED));
   });
 
+  test(
+      'omits logo button and preserves layout when hideLogo is true',
+      async () => {
+        await createThreadsRail({
+          items: [
+            {
+              iconSvg: '<svg></svg>',
+              name: 'AI Mode history',
+              clientAction: LhsClientAction.EXPAND_RAIL,
+            },
+          ],
+        });
+        const rail =
+            threadsRailElement.shadowRoot.querySelector<HTMLElement>('#rail')!;
+        const iconsContainer =
+            threadsRailElement.shadowRoot.querySelector<HTMLElement>(
+                '#iconsContainer')!;
+        const defaultWidth = rail.offsetWidth;
+        const defaultIconsTop = iconsContainer.getBoundingClientRect().top -
+            rail.getBoundingClientRect().top;
+
+        threadsRailElement.hideLogo = true;
+        await microtasksFinished();
+
+        assertFalse(
+            !!threadsRailElement.shadowRoot.querySelector('#logoButton'));
+        assertEquals(defaultWidth, rail.offsetWidth);
+        assertNear(
+            defaultIconsTop,
+            iconsContainer.getBoundingClientRect().top -
+                rail.getBoundingClientRect().top,
+            LAYOUT_TOLERANCE_PX);
+      });
+
   test('focuses the item with the requested action', async () => {
     await createThreadsRail({
       items: [

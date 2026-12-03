@@ -7098,6 +7098,12 @@ inline constexpr char kNtpThreadsRailDescription[] =
     "folded state natively in Chrome while the expanded state is rendered by "
     "Google Search.";
 
+inline constexpr char kNtpThreadsRailBrandmarkOverlayName[] =
+    "NTP Threads Rail Brandmark Overlay";
+inline constexpr char kNtpThreadsRailBrandmarkOverlayDescription[] =
+    "Enables the persistent animated Google brandmark overlay above the "
+    "folded and expanded Threads Rail on the NTP.";
+
 inline constexpr char kNtpSimplificationBookmarkBarName[] =
     "NTP Simplification Bookmark Bar";
 inline constexpr char kNtpSimplificationBookmarkBarDescription[] =

@@ -13078,6 +13078,7 @@ from previous Chrome versions.
   <int value="-583842972"
       label="WebAuthenticationPasskeysUIExperiment:enabled"/>
   <int value="-583193481" label="AndroidHubSearchTabGroups:enabled"/>
+  <int value="-582893202" label="NtpThreadsRailBrandmarkOverlay:disabled"/>
   <int value="-582870536" label="BluetoothNextHandsfreeProfile:enabled"/>
   <int value="-582745629"
       label="CompositorViewShrinkWhenKeyboardHidden:disabled"/>
@@ -20685,6 +20686,7 @@ from previous Chrome versions.
   <int value="1662277267" label="DecodeScriptSourceOffThread:disabled"/>
   <int value="1662466302" label="NtpRealboxUseGoogleGIcon:enabled"/>
   <int value="1662543761" label="PdfOopif:disabled"/>
+  <int value="1662599040" label="NtpThreadsRailBrandmarkOverlay:enabled"/>
   <int value="1663523447" label="AndroidWindowOcclusion:enabled"/>
   <int value="1663574600" label="WebViewDisplayCutout:enabled"/>
   <int value="1664021307" label="sparky-server-url:disabled"/>

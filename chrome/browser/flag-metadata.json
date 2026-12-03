@@ -7456,6 +7456,11 @@
     "expiry_milestone": 162
   },
   {
+    "name": "ntp-threads-rail-brandmark-overlay",
+    "owners": [ "bofengchen@google.com", "chrome-desktop-ntp@google.com" ],
+    "expiry_milestone": 162
+  },
+  {
     "name": "ntp-vision",
     "owners": ["yanlinghu@google.com","hanxi@chromium.org", "clank-start@google.com"],
     "expiry_milestone": 160

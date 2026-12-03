@@ -6,10 +6,11 @@
  * #type=style-lit
  * #css_wrapper_metadata_end */
 
-/* Stack #folded, #ghostLoader, and #expanded in a single grid cell (without
- * setting position: relative on :host, which would clip cr-tooltip's absolute
- * positioning inside #ghostLoader) so they can cross-fade over the rail
- * background while :host animates its width. */
+/* Stack #folded, #ghostLoader, #expanded, and #brandmark in a single grid cell
+ * (without setting position: relative on :host, which would clip cr-tooltip's
+ * absolute positioning inside #ghostLoader) so #folded, #ghostLoader, and
+ * #expanded can cross-fade over the rail background while #brandmark animates
+ * continuously above them. */
 :host {
   background-color: var(--color-new-tab-page-threads-rail-background);
   display: grid;
@@ -24,11 +25,17 @@
   width: var(--cr-left-hand-side-width, fit-content);
 }
 
-/* Overrides cr-icon-button's pointer-events: auto inside #folded (and any
- * sibling folded controls) while pointer hit-testing is suppressed after
- * collapse. */
+/* Shared with #folded (<cr-threads-rail>) and #brandmark (<ntp-lhs-brandmark>)
+ * so one suppression toggle overrides cr-icon-button's pointer-events: auto in
+ * both shadow roots on collapse. */
 :host([suppress-folded-pointer-hover_]) {
   --lhs-folded-pointer-events: none;
+}
+
+#brandmark {
+  grid-area: 1 / 1;
+  justify-self: start;
+  z-index: 1;
 }
 
 /* Stack the views in one grid cell and hide each unless it is active. Uses CSS

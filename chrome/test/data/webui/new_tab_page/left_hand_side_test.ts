@@ -8,8 +8,8 @@ import 'chrome://new-tab-page/lazy_load.js';
 
 import type {IframeElement} from 'chrome://new-tab-page/lazy_load.js';
 import {LhsClientAction} from 'chrome://new-tab-page/lazy_load.js';
-import type {LeftHandSideElement} from 'chrome://new-tab-page/new_tab_page.js';
-import {COLOR_PROVIDER_CHANGED, ColorChangeUpdater, NtpLhsMessageType, ThreadsRailExpandedAction, TooltipPosition, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
+import type {LeftHandSideElement, LhsBrandmarkElement} from 'chrome://new-tab-page/new_tab_page.js';
+import {COLOR_PROVIDER_CHANGED, ColorChangeUpdater, NtpLhsMessageType, ThreadsRailAction, ThreadsRailExpandedAction, TooltipPosition, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import type {CrTooltipElement} from 'chrome://resources/cr_elements/cr_tooltip/cr_tooltip.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
@@ -1932,4 +1932,192 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertEquals(folded, leftHandSide.shadowRoot.activeElement);
         assertEquals(expandButton, folded.shadowRoot.activeElement);
       });
+
+  function getBrandmark(): LhsBrandmarkElement {
+    const brandmark =
+        leftHandSide.shadowRoot.querySelector<LhsBrandmarkElement>(
+            '#brandmark');
+    assertTrue(!!brandmark);
+    return brandmark;
+  }
+
+  test(
+      'mounts brandmark overlay and syncs state when overlay flag is enabled',
+      async () => {
+        loadTimeData.overrideValues({
+          enableThreadsRailBrandmarkOverlay: false,
+        });
+        await createLeftHandSide();
+        assertFalse(!!leftHandSide.shadowRoot.querySelector('#brandmark'));
+        const foldedWithoutOverlay = leftHandSide.$.folded;
+        assertFalse(foldedWithoutOverlay.hideLogo);
+        foldedWithoutOverlay.click();
+        await microtasksFinished();
+        assertEquals(
+            'flex',
+            getComputedStyle(
+                getGhostLoaderShadowRoot().querySelector('.ghost-logo')!)
+                .display);
+
+        loadTimeData.overrideValues({
+          enableThreadsRailBrandmarkOverlay: true,
+        });
+        await createLeftHandSide();
+        const folded = leftHandSide.$.folded;
+        assertTrue(folded.hideLogo);
+        const brandmark = getBrandmark();
+        assertFalse(brandmark.expanded);
+        assertFalse(brandmark.isDark);
+
+        // Expanding updates brandmark immediately and omits .ghost-logo.
+        folded.click();
+        await microtasksFinished();
+        assertTrue(isGhostLoaderVisible());
+        assertFalse(!!getGhostLoaderShadowRoot().querySelector('.ghost-logo'));
+        assertTrue(brandmark.expanded);
+
+        postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 261});
+        leftHandSide.isDark = true;
+        await microtasksFinished();
+        assertFalse(isGhostLoaderVisible());
+        assertTrue(brandmark.expanded);
+        assertTrue(brandmark.isDark);
+
+        postLhsMessage({type: NtpLhsMessageType.NTP_LHS_CLOSE});
+        await microtasksFinished();
+        assertFalse(brandmark.expanded);
+        assertEquals(
+            'none', getComputedStyle(brandmark.$.logoButton).pointerEvents);
+
+        window.dispatchEvent(new PointerEvent('pointermove'));
+        await microtasksFinished();
+        assertEquals(
+            'auto', getComputedStyle(brandmark.$.logoButton).pointerEvents);
+      });
+
+  test(
+      'navigates to googleBaseUrl on brandmark clicks without toggling rail',
+      async () => {
+        const googleBaseUrl = 'https://www.google.com/';
+        loadTimeData.overrideValues({
+          enableThreadsRailBrandmarkOverlay: true,
+          googleBaseUrl,
+        });
+        await createLeftHandSide();
+
+        const brandmark = getBrandmark();
+        brandmark.$.logoButton.click();
+        await microtasksFinished();
+
+        assertEquals(1, windowProxy.getCallCount('navigate'));
+        assertEquals(googleBaseUrl, windowProxy.getArgs('navigate')[0]);
+        assertEquals(
+            1,
+            metrics.count(
+                'NewTabPage.ThreadsRail.Action',
+                ThreadsRailAction.LOGO_CLICKED));
+        assertFalse(!!getExpandedIframe());
+
+        await expandLeftHandSide();
+        postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 261});
+        await microtasksFinished();
+
+        brandmark.$.wordmark.click();
+        assertEquals(2, windowProxy.getCallCount('navigate'));
+        assertEquals(googleBaseUrl, windowProxy.getArgs('navigate')[1]);
+        assertEquals(
+            1,
+            metrics.count(
+                'NewTabPage.ThreadsRail.ExpandedAction',
+                ThreadsRailExpandedAction.LOGO_CLICKED));
+      });
+
+  test(
+      'keeps preload timer and hover interval across brandmark and folded rail',
+      async () => {
+        loadTimeData.overrideValues({
+          enableThreadsRailBrandmarkOverlay: true,
+          threadsRailPreloadDebounceMs: 100,
+        });
+        windowProxy.setResultFor('setTimeout', 42);
+        await createLeftHandSide();
+
+        const folded = leftHandSide.$.folded;
+        const brandmark = getBrandmark();
+
+        // Hover folded at t=100, then move pointer onto brandmark at t=300.
+        windowProxy.setResultFor('now', 100);
+        folded.dispatchEvent(new PointerEvent('pointerenter'));
+        windowProxy.setResultFor('now', 300);
+        folded.dispatchEvent(
+            new PointerEvent('pointerleave', {relatedTarget: brandmark}));
+        brandmark.dispatchEvent(new PointerEvent('pointerenter'));
+        await microtasksFinished();
+        assertEquals(1, windowProxy.getCallCount('setTimeout'));
+        assertEquals(0, windowProxy.getCallCount('clearTimeout'));
+
+        // Tab from brandmark to folded at t=500, then pointer leaves outside
+        // while focus stays on folded.
+        windowProxy.setResultFor('now', 500);
+        brandmark.dispatchEvent(new FocusEvent('focusin'));
+        brandmark.dispatchEvent(
+            new FocusEvent('focusout', {relatedTarget: folded}));
+        folded.dispatchEvent(new FocusEvent('focusin'));
+        brandmark.dispatchEvent(
+            new PointerEvent('pointerleave', {relatedTarget: document.body}));
+        await microtasksFinished();
+        assertEquals(0, windowProxy.getCallCount('clearTimeout'));
+
+        // Expand at t=900 records continuous 800ms interval from t=100.
+        windowProxy.setResultFor('now', 900);
+        folded.fire('expand-rail', new MouseEvent('click'));
+        await microtasksFinished();
+        assertEquals(
+            1,
+            metrics.count(
+                'NewTabPage.ThreadsRail.LongestFocusDurationBeforeExpand',
+                800));
+      });
+
+  test('aligns brandmark geometry in LTR and RTL', async () => {
+    loadTimeData.overrideValues({
+      enableThreadsRailBrandmarkOverlay: true,
+    });
+    await createLeftHandSide();
+
+    const brandmark = getBrandmark();
+    const logoButton = brandmark.$.logoButton;
+    const wordmark = brandmark.$.wordmark;
+
+    const lhsLtrRect = leftHandSide.getBoundingClientRect();
+    const logoLtrRect = logoButton.getBoundingClientRect();
+    assertNear(lhsLtrRect.left + 12, logoLtrRect.left, LAYOUT_TOLERANCE_PX);
+    assertNear(lhsLtrRect.top + 30, logoLtrRect.top, LAYOUT_TOLERANCE_PX);
+
+    document.documentElement.dir = 'rtl';
+    const lhsCollapsedRtlRect = leftHandSide.getBoundingClientRect();
+    const logoRtlRect = logoButton.getBoundingClientRect();
+    assertNear(
+        lhsCollapsedRtlRect.right - 12, logoRtlRect.right, LAYOUT_TOLERANCE_PX);
+    document.documentElement.dir = '';
+
+    await expandLeftHandSide();
+    postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 261});
+    await microtasksFinished();
+
+    const lhsExpandedLtrRect = leftHandSide.getBoundingClientRect();
+    const wordmarkLtrRect = wordmark.getBoundingClientRect();
+    assertNear(
+        lhsExpandedLtrRect.left + 20, wordmarkLtrRect.left,
+        LAYOUT_TOLERANCE_PX);
+    assertNear(
+        lhsExpandedLtrRect.top + 32, wordmarkLtrRect.top, LAYOUT_TOLERANCE_PX);
+
+    document.documentElement.dir = 'rtl';
+    const lhsExpandedRtlRect = leftHandSide.getBoundingClientRect();
+    const wordmarkRtlRect = wordmark.getBoundingClientRect();
+    assertNear(
+        lhsExpandedRtlRect.right - 20, wordmarkRtlRect.right,
+        LAYOUT_TOLERANCE_PX);
+  });
 });

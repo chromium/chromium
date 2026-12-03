@@ -7373,7 +7373,7 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_VALUE_TYPE(ntp_features::kNtpEnableInstantApiAndroid)},
 
     {"ntp-threads-rail", flag_descriptions::kNtpThreadsRailName,
-     flag_descriptions::kNtpThreadsRailDescription, kOsDesktop,
+     flag_descriptions::kNtpThreadsRailDescription, kOsDesktop | kOsAndroid,
      FEATURE_WITH_PARAMS_VALUE_TYPE(ntp_features::kNtpThreadsRail,
                                     kNtpThreadsRailVariations,
                                     "NtpThreadsRail")},
@@ -14007,6 +14007,12 @@ const FeatureEntry kFeatureEntries[] = {
      kOsAll,
      FEATURE_VALUE_TYPE(
          autofill::features::kAutofillRegionalizedPrivatePassesUxRefine)},
+
+    {"ntp-threads-rail-brandmark-overlay",
+     flag_descriptions::kNtpThreadsRailBrandmarkOverlayName,
+     flag_descriptions::kNtpThreadsRailBrandmarkOverlayDescription,
+     kOsDesktop | kOsAndroid,
+     FEATURE_VALUE_TYPE(ntp_features::kNtpThreadsRailBrandmarkOverlay)},
 
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum
