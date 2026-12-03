@@ -92,5 +92,69 @@ class InclusionPathCheckerTest(unittest.TestCase):
             self.assertFalse(file_path in errors[0].message)
 
 
+class ChromeWebViewExportsCheckerTest(unittest.TestCase):
+    """Tests the _CheckChromeWebViewExports presubmit check."""
+
+    def _run_check(self, files):
+        mock_input = PRESUBMIT_test_mocks.MockInputApi()
+        mock_input.presubmit_local_path = SRC_IOS_WEB_VIEW_PATH
+        mock_files = [
+            PRESUBMIT_test_mocks.MockFile(
+                os.path.join(SRC_PATH, path), contents.splitlines()
+            )
+            for path, contents in files.items()
+        ]
+        mock_input.InitFiles(mock_files)
+        mock_input.change = PRESUBMIT_test_mocks.MockChange(mock_files)
+        mock_output = PRESUBMIT_test_mocks.MockOutputApi()
+        return PRESUBMIT._CheckChromeWebViewExports(mock_input, mock_output)
+
+    def testMatchingExportsPass(self):
+        errors = self._run_check(
+            {
+                'ios/web_view/public/cwv_export.h': (
+                    '#define CWV_EXPORT '
+                    '__attribute__((visibility("default")))\n'
+                ),
+                'ios/web_view/public/cwv_foo.h': (
+                    '// CWV_EXPORT @interface CWVIgnoredInComment : NSObject\n'
+                    'FOUNDATION_EXPORT CWV_EXPORT\n'
+                    '    NSErrorDomain const CWVFooErrorDomain;\n'
+                    'CWV_EXPORT\n'
+                    '@protocol CWVFooDelegate <NSObject>\n'
+                    '@end\n'
+                    'CWV_EXPORT\n'
+                    '@interface CWVFoo : NSObject\n'
+                    '@end\n'
+                ),
+                'ios/web_view/framework/ChromeWebView.exports': (
+                    '# Header comment\n'
+                    '_CWVFooErrorDomain\n'
+                    '_OBJC_CLASS_$_CWVFoo\n'
+                    '_OBJC_METACLASS_$_CWVFoo\n'
+                ),
+            }
+        )
+        self.assertEqual(errors, [])
+
+    def testMissingAndExtraExportsFailWithActionableMessage(self):
+        errors = self._run_check(
+            {
+                'ios/web_view/public/cwv_foo.h': (
+                    'CWV_EXPORT\n@interface CWVFoo : NSObject\n@end\n'
+                ),
+                'ios/web_view/framework/ChromeWebView.exports': (
+                    '_OBJC_CLASS_$_CWVStale\n'
+                ),
+            }
+        )
+        self.assertEqual(len(errors), 1)
+        self.assertEqual(errors[0].type, 'error')
+        self.assertIn('_OBJC_CLASS_$_CWVFoo', errors[0].message)
+        self.assertIn('_OBJC_METACLASS_$_CWVFoo', errors[0].message)
+        self.assertIn('_OBJC_CLASS_$_CWVStale', errors[0].message)
+        self.assertIn('ChromeWebView.exports', errors[0].message)
+
+
 if __name__ == '__main__':
     unittest.main()

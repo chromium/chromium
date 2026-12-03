@@ -73,6 +73,17 @@ if (current_toolchain == _framework_toolchain) {
     output_name = ios_web_view_output_name
     info_plist_target = ":info_plist"
 
+    # Limit dynamic exports to the explicit `ChromeWebView.exports` allowlist
+    # so internal Rust FFI symbols (which bypass `-Zdefault-visibility=hidden`)
+    # become private externs and `-dead_strip` can remove unreferenced crates
+    # and static tables.
+    # TODO(crbug.com/592193585): Clean up this explicit exports list if/when
+    # Rust stops exporting internal FFI symbols by default (crbug.com/40274892)
+    # and an allowlist is no longer needed.
+    inputs = [ "ChromeWebView.exports" ]
+    ldflags = [ "-Wl,-exported_symbols_list," +
+                rebase_path("ChromeWebView.exports", root_build_dir) ]
+
     public_headers = get_target_outputs(":web_view_umbrella_header")
     public_headers += ios_web_view_public_headers
 

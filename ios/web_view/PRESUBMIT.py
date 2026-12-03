@@ -9,9 +9,20 @@ for more details about the presubmit API built into depot_tools.
 """
 
 import os
+import re
 import sys
 
 INCLUSION_PREFIXES = ('#import "', '#include "')
+_BLOCK_COMMENT_RE = re.compile(r'/\*.*?\*/', re.DOTALL)
+_LINE_COMMENT_RE = re.compile(r'//.*')
+_CWV_EXPORT_DECL_RE = re.compile(
+    r'\bCWV_EXPORT\b\s*(.*?)(?=;|\{|@end\b|\bCWV_EXPORT\b)', re.DOTALL
+)
+_OBJC_CATEGORY_RE = re.compile(r'@interface\s+[A-Za-z_][A-Za-z0-9_]*\s*\(')
+_OBJC_INTERFACE_RE = re.compile(
+    r'@interface\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?::|<|$)'
+)
+_TRAILING_IDENT_RE = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)$')
 
 
 def _CheckAbsolutePathInclusionInPublicHeaders(input_api, output_api):
@@ -77,11 +88,126 @@ def _CheckAbsolutePathInclusionInPublicHeaders(input_api, output_api):
     return [output_api.PresubmitError(error_message)]
 
 
+def _ExtractCwvExportedSymbols(header_contents):
+    """Extracts Mach-O exported symbol names from CWV_EXPORT declarations."""
+    stripped = _BLOCK_COMMENT_RE.sub('', header_contents)
+    stripped = _LINE_COMMENT_RE.sub('', stripped)
+    symbols = set()
+    errors = []
+
+    for match in _CWV_EXPORT_DECL_RE.finditer(stripped):
+        decl = ' '.join(match.group(1).split())
+        if decl.startswith('@protocol') or _OBJC_CATEGORY_RE.search(decl):
+            continue
+        if '@interface' in decl:
+            interface_match = _OBJC_INTERFACE_RE.search(decl)
+            if not interface_match:
+                errors.append(
+                    'Unparsed @interface CWV_EXPORT declaration: %s' % decl
+                )
+                continue
+            cls = interface_match.group(1)
+            symbols.add('_OBJC_CLASS_$_%s' % cls)
+            symbols.add('_OBJC_METACLASS_$_%s' % cls)
+            continue
+
+        decl_prefix = decl.split('(', 1)[0].strip() if '(' in decl else decl
+        ident_match = _TRAILING_IDENT_RE.search(decl_prefix)
+        if not ident_match:
+            errors.append('Unparsed CWV_EXPORT declaration: %s' % decl)
+            continue
+        symbols.add('_%s' % ident_match.group(1))
+
+    return symbols, errors
+
+
+def _CheckChromeWebViewExports(input_api, output_api):
+    """Ensures CWV_EXPORT headers match ChromeWebView.exports."""
+    normpath = os.path.normpath
+    local_dir = normpath(input_api.PresubmitLocalPath())
+    public_dir = normpath(os.path.join(local_dir, 'public'))
+    exports_path = normpath(
+        os.path.join(local_dir, 'framework', 'ChromeWebView.exports')
+    )
+
+    relevant = any(
+        normpath(f.AbsoluteLocalPath()) == exports_path
+        or (
+            normpath(f.AbsoluteLocalPath()).startswith(public_dir + os.sep)
+            and f.LocalPath().endswith('.h')
+        )
+        for f in input_api.change.AffectedFiles(include_deletes=True)
+    )
+    if not relevant:
+        return []
+
+    if not input_api.os_path.exists(exports_path):
+        return [
+            output_api.PresubmitError(
+                'Missing %s required to control '
+                'ChromeWebView.framework exports.' % exports_path
+            )
+        ]
+
+    listed_symbols = set()
+    duplicates = []
+    for raw_line in input_api.ReadFile(exports_path).splitlines():
+        line = raw_line.split('#', 1)[0].strip()
+        if not line:
+            continue
+        if line in listed_symbols:
+            duplicates.append(line)
+        listed_symbols.add(line)
+
+    expected_symbols = set()
+    parse_errors = []
+    for header_path in sorted(input_api.glob(os.path.join(public_dir, '*.h'))):
+        if os.path.basename(header_path) == 'cwv_export.h':
+            continue
+        symbols, header_errors = _ExtractCwvExportedSymbols(
+            input_api.ReadFile(header_path)
+        )
+        expected_symbols.update(symbols)
+        for err in header_errors:
+            parse_errors.append('%s: %s' % (header_path, err))
+
+    problems = []
+    missing = sorted(expected_symbols - listed_symbols)
+    extra = sorted(listed_symbols - expected_symbols)
+    if missing:
+        problems.append(
+            'CWV_EXPORT declarations missing from %s (add these symbols so '
+            'embedders can link them):\n  %s'
+            % (exports_path, '\n  '.join(missing))
+        )
+    if extra:
+        problems.append(
+            'Symbols in %s without a matching CWV_EXPORT declaration in %s '
+            '(remove stale symbols to avoid linker errors):\n  %s'
+            % (exports_path, public_dir, '\n  '.join(extra))
+        )
+    if duplicates:
+        problems.append(
+            'Duplicate symbols in %s:\n  %s'
+            % (exports_path, '\n  '.join(sorted(set(duplicates))))
+        )
+    if parse_errors:
+        problems.append(
+            'Failed to parse CWV_EXPORT declarations:\n  %s'
+            % '\n  '.join(parse_errors)
+        )
+
+    if problems:
+        return [output_api.PresubmitError('\n\n'.join(problems))]
+    return []
+
+
 def _CheckCommon(input_api, output_api):
     results = []
     results.extend(
         _CheckAbsolutePathInclusionInPublicHeaders(input_api, output_api)
     )
+    results.extend(_CheckChromeWebViewExports(input_api, output_api))
 
     # Import shared iOS NFU linter
     original_sys_path = sys.path[:]

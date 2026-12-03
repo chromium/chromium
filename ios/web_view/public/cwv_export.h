@@ -6,7 +6,8 @@
 #define IOS_WEB_VIEW_PUBLIC_CWV_EXPORT_H_
 
 // All public classes in //ios/web_view must be prefixed with CWV_EXPORT, so
-// that clients of //ios/web_view dynamic library can link them.
+// that clients of //ios/web_view dynamic library can link them, and listed in
+// //ios/web_view/framework/ChromeWebView.exports.
 //
 // This is because a dynamic library only exports symbols marked
 // __attribute__((visibility("default"))).
