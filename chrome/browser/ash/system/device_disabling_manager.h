@@ -18,10 +18,6 @@
 
 class PrefService;
 
-namespace policy {
-class BrowserPolicyConnectorAsh;
-}
-
 namespace session_manager {
 class SessionManager;
 }
@@ -87,13 +83,11 @@ class DeviceDisablingManager
 
   // Following pointers must be non-null, and must outlive `this`:
   // - `local_state`
-  // - `browser_policy_connector_ash`
   // - `device_restriction_schedule_controller`
   // - `session_manager`
   // `delegate` must outlive `this`.
   DeviceDisablingManager(
       const PrefService* local_state,
-      const policy::BrowserPolicyConnectorAsh* browser_policy_connector_ash,
       policy::DeviceRestrictionScheduleController*
           device_restriction_schedule_controller,
       Delegate* delegate,
@@ -156,8 +150,6 @@ class DeviceDisablingManager
   void Update();
 
   const raw_ref<const PrefService> local_state_;
-  const raw_ref<const policy::BrowserPolicyConnectorAsh>
-      browser_policy_connector_ash_;
   const raw_ref<policy::DeviceRestrictionScheduleController>
       device_restriction_schedule_controller_;
 

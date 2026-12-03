@@ -14,7 +14,6 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ref_counted.h"
 #include "base/run_loop.h"
-#include "chrome/browser/ash/policy/core/device_cloud_policy_manager_ash.h"
 #include "chrome/browser/ash/policy/server_backed_state/server_backed_device_state.h"
 #include "chrome/browser/ash/settings/device_settings_service.h"
 #include "chrome/browser/ash/settings/scoped_cros_settings_test_helper.h"
@@ -123,9 +122,6 @@ void DeviceDisablingManagerTestBase::TearDown() {
 void DeviceDisablingManagerTestBase::CreateDeviceDisablingManager() {
   device_disabling_manager_ = std::make_unique<DeviceDisablingManager>(
       TestingBrowserProcess::GetGlobal()->local_state(),
-      TestingBrowserProcess::GetGlobal()
-          ->platform_part()
-          ->browser_policy_connector_ash(),
       TestingBrowserProcess::GetGlobal()
           ->platform_part()
           ->device_restriction_schedule_controller(),

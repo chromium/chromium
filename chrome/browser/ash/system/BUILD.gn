@@ -169,7 +169,6 @@ source_set("unit_tests") {
     "//chrome/browser",
     "//chrome/browser:browser_process_platform_part",
     "//chrome/browser/ash/login/users:test_support",
-    "//chrome/browser/ash/policy/core:test_support",
     "//chrome/browser/ash/policy/server_backed_state",
     "//chrome/browser/ash/settings",
     "//chrome/browser/ash/settings:test_support",

@@ -157,7 +157,6 @@ static_library("core") {
     "//chrome/browser/ash/policy/enrollment",
     "//chrome/browser/ash/policy/rsu",
     "//chrome/browser/ash/settings",
-    "//chrome/browser/ash/system",
     "//chrome/browser/ash/tpm",
 
     # enterprise headers include device_attributes.h.
