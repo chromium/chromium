@@ -2,7 +2,7 @@ Name: Noto Color Emoji
 URL: https://github.com/googlei18n/noto-emoji
 Version: v2.051
 Revision: 8998f5dd683424a73e2314a8c1f1e359c19e8742
-Update Mechanism: Manual
+Update Mechanism: Static (https://crbug.com/590341097)
 License: OFL-1.1
 License File: LICENSE
 Shipped: no

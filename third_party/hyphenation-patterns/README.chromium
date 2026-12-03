@@ -4,10 +4,10 @@ URL: https://android.googlesource.com/platform/external/hyphenation-patterns/
 Version: N/A
 Date: 2023-01-24
 Revision: 06ce8d348f9145e41e8f52ff9f83470fe3563084
-Update Mechanism: Manual
+Update Mechanism: Static (https://crbug.com/590340843)
 Security Critical: no
 Shipped: yes
-License: BSD-3-Clause, CC-BY-3.0, FSFAP, LGPL-2.1, MIT, MPL-1.1, MPL-2.0, Unicode-DFS-2015, Unlicense, zxing
+License: BSD-3-Clause, CC-BY-3.0, FSFAP, LGPL-2.1, MIT, MPL-1.1, MPL-2.0, Unicode-DFS-2015, Unlicense
 License File: LICENSE
 License Android Compatible: yes
 

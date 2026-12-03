@@ -1,7 +1,7 @@
 Name: ICU
 URL: http://site.icu-project.org/
 Version: 60
-Update Mechanism: Manual
+Update Mechanism: Static.HardFork (https://crbug.com/590340559)
 License: Unicode-DFS-2016, ICU
 License File: LICENSE
 Security Critical: yes

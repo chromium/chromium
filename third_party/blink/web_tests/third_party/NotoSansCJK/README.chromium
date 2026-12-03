@@ -4,7 +4,7 @@ License File: LICENSE_OFL.txt
 Shipped: no
 URL: https://github.com/googlei18n/noto-cjk
 Version: 1.004
-Update Mechanism: Manual
+Update Mechanism: Static (https://crbug.com/590340407)
 Security Critical: no
 
 Description:

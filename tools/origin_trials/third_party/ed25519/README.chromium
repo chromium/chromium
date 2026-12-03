@@ -3,7 +3,7 @@ Short Name: Ed25519
 URL: http://ed25519.cr.yp.to/software.html
 Version: N/A
 Date: 2017-01-22
-Update Mechanism: Manual
+Update Mechanism: Static (https://crbug.com/590340902)
 License: Public Domain
 License File: LICENSE
 Security Critical: no

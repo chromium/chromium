@@ -2,7 +2,7 @@ Name: Tamachiyomi
 Short Name: N/A
 URL: Google Internal
 Version: N/A
-Update Mechanism: Manual
+Update Mechanism: Static (https://crbug.com/590341179)
 License: MIT
 License File: LICENSE
 Security Critical: No

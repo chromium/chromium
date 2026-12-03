@@ -2,7 +2,7 @@ Name: xcbproto
 Short Name: xcbproto
 URL: https://gitlab.freedesktop.org/xorg/proto/xcbproto
 Revision: 77d7fc04da729ddc5ed4aacf30253726fac24dca
-Update Mechanism: Manual
+Update Mechanism: Static (https://crbug.com/590341890)
 Version: 1.14.1
 CPEPrefix: unknown
 Security Critical: no
