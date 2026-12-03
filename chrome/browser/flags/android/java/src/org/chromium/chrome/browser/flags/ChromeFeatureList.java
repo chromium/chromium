@@ -14,7 +14,6 @@ import org.chromium.base.SysUtils;
 import org.chromium.base.TimeUtils;
 import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.build.annotations.Nullable;
 import org.chromium.components.cached_flags.BooleanCachedFeatureParam;
 import org.chromium.components.cached_flags.CachedFeatureParam;
 import org.chromium.components.cached_flags.CachedFlag;
@@ -983,26 +982,6 @@ public abstract class ChromeFeatureList {
 
     // keep-sorted end
     // LINT.ThenChange(//chrome/browser/flags/android/chrome_feature_list.cc:FeaturesExposedToJava)
-
-    /**
-     * This map contains each flag's default value in tests, which is previously a CachedFlag's
-     * defaultValueInTests. This is what gets returned when you run {@link
-     * ChromeFeatureList#isEnabled(String)} in test builds. It should be in sync with the
-     * fieldtrial_testing_config.json.
-     */
-    static final @Nullable Map<String, Boolean> sFlagsDefaultValuesInTests =
-            !BuildConfig.IS_FOR_TEST
-                    ? null
-                    : Map.ofEntries(
-                            Map.entry(ACCOUNT_FOR_SUPPRESSED_KEYBOARD_INSETS, true),
-                            Map.entry(ANDROID_THEME_RESOURCE_PROVIDER, false),
-                            Map.entry(AVOID_TASK_TRAMPOLINES, true),
-                            Map.entry(DEVICE_REAUTH_REFACTOR, true),
-                            Map.entry(GMSCORE_BIND_SERVICE_OPTIMIZATION, true),
-                            Map.entry(IGNORE_NEW_INTENTS_DURING_STARTUP, true),
-                            Map.entry(NTP_AURORA, true),
-                            Map.entry(NTP_AURORA_V2, true),
-                            Map.entry(UNIVERSAL_KEYBOARD_HANDLING, true));
 
     // keep-sorted start group_prefixes=["public static final CachedFlag"]
     public static final CachedFlag sAccountPickerDialog =
@@ -2062,58 +2041,6 @@ public abstract class ChromeFeatureList {
                     Map.entry(
                             XPLAT_SYNCED_SETUP_THEMES,
                             Map.of(XPLAT_SYNCED_SETUP_THEMES_OBSERVATION_ONLY, "false")));
-
-    /**
-     * This map contains each parameter's default value in tests. This is what gets returned when
-     * you run functions like {@link ChromeFeatureList#getFieldTrialParamByFeatureAsBoolean(String,
-     * String)} in test builds. It should be in sync with the fieldtrial_testing_config.json.
-     */
-    static final @Nullable Map<String, Map<String, String>> sParamsDefaultValuesInTests =
-            !BuildConfig.IS_FOR_TEST
-                    ? null
-                    : Map.ofEntries(
-                            Map.entry(
-                                    ANDROID_DEVICE_SIGNALS_DISCLAIMER,
-                                    Map.of(
-                                            ANDROID_DEVICE_SIGNALS_DISCLAIMER_CLEAR_CONSENT,
-                                            "false")),
-                            Map.entry(
-                                    ANDROID_THEME_RESOURCE_PROVIDER,
-                                    Map.of(ANDROID_THEME_RESOURCE_PROVIDER_FORCE_LIGHT, "false")),
-                            Map.entry(
-                                    FRE_STRING_CHANGES,
-                                    Map.ofEntries(
-                                            Map.entry(FRE_STRING_CHANGES_PERSONALIZED, "true"),
-                                            Map.entry(FRE_STRING_CHANGES_SAFETY, "false"),
-                                            Map.entry(FRE_STRING_CHANGES_SEAMLESSNESS, "false"))),
-                            Map.entry(
-                                    GLIC_NATIVE_FRE_ANDROID,
-                                    Map.ofEntries(
-                                            Map.entry(
-                                                    GLIC_NATIVE_FRE_ANDROID_SKELETON_TIMEOUT_MS,
-                                                    "15000"),
-                                            Map.entry(
-                                                    GLIC_NATIVE_FRE_ANDROID_USE_TRAIN_ENTERPRISE_COPY,
-                                                    "false"))),
-                            Map.entry(
-                                    IPH_BOOKMARK_BAR_VISIBILITY,
-                                    Map.of(IPH_BOOKMARK_BAR_VISIBILITY_VARIANT, "medium")),
-                            Map.entry(
-                                    NTP_AURORA,
-                                    Map.ofEntries(
-                                            Map.entry(NTP_AURORA_CHANGE_BUTTON_COLOR, "true"),
-                                            Map.entry(NTP_AURORA_PADDING_STYLE, "3"))),
-                            Map.entry(
-                                    NTP_AURORA_V2,
-                                    Map.ofEntries(
-                                            Map.entry(NTP_AURORA_V2_ACTION_CHIPS, "1"),
-                                            Map.entry(NTP_AURORA_V2_LAYOUT_TYPE, "0"))),
-                            Map.entry(
-                                    USE_P_LINK_IN_HELP,
-                                    Map.of(USE_P_LINK_IN_HELP_HOMEPAGE_CONTEXTS, "")),
-                            Map.entry(
-                                    XPLAT_SYNCED_SETUP_THEMES,
-                                    Map.of(XPLAT_SYNCED_SETUP_THEMES_OBSERVATION_ONLY, "false")));
 
     // CachedFeatureParam instances.
     /* Alphabetical order by feature name, arbitrary order by param name: */

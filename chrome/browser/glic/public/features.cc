@@ -356,6 +356,16 @@ BASE_FEATURE(kGlicExperimentalOptInBottomSheet,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kGlicNativeFreAndroid, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE_PARAM(int,
+                   kGlicNativeFreAndroidSkeletonTimeoutMs,
+                   &kGlicNativeFreAndroid,
+                   "skeleton_timeout_ms",
+                   15000);
+BASE_FEATURE_PARAM(bool,
+                   kGlicNativeFreAndroidUseTrainEnterpriseCopy,
+                   &kGlicNativeFreAndroid,
+                   "use_train_enterprise_copy",
+                   false);
 #endif  // BUILDFLAG(IS_ANDROID)
 
 BASE_FEATURE(kGlicActionFirstFRE, base::FEATURE_DISABLED_BY_DEFAULT);

@@ -34,16 +34,23 @@ import java.util.Set;
 public class ChromeFeatureListUnitTest {
     private static final double EPSILON = 1e-7f;
 
-    /** In unit tests, all flags checked must have their value specified. */
+    /**
+     * In Robolectric tests, the native library is not available, so querying a flag that cannot be
+     * resolved in Java using a feature override or default value in tests results in an exception.
+     */
     @Test(expected = IllegalArgumentException.class)
-    public void testNoOverridesDefaultDisabled_throws() {
-        ChromeFeatureList.isEnabled(ChromeFeatureList.TEST_DEFAULT_DISABLED);
+    public void testNoOverridesNoDefaultValueInTests_throws() {
+        ChromeFeatureList.isEnabled("RandomFlagWithNoOverride");
     }
 
-    /** In unit tests, all flags checked must have their value specified. */
-    @Test(expected = IllegalArgumentException.class)
-    public void testNoOverridesDefaultEnabled_throws() {
-        ChromeFeatureList.isEnabled(ChromeFeatureList.TEST_DEFAULT_ENABLED);
+    /**
+     * In Robolectric tests, flags without a feature override resolve to their default values in
+     * tests.
+     */
+    @Test
+    public void testNoOverrides_returnsDefaultValuesInTests() {
+        assertFalse(ChromeFeatureList.isEnabled(ChromeFeatureList.TEST_DEFAULT_DISABLED));
+        assertTrue(ChromeFeatureList.isEnabled(ChromeFeatureList.TEST_DEFAULT_ENABLED));
     }
 
     /** In unit tests, flags may have their value specified by the EnableFeatures annotation. */

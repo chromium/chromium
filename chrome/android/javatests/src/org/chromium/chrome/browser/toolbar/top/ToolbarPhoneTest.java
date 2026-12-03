@@ -818,6 +818,7 @@ public class ToolbarPhoneTest {
 
     @Test
     @MediumTest
+    @EnableFeatures(ChromeFeatureList.NTP_AURORA)
     public void testLocationBarNotShiftedAfterNtpUnfocus() {
         mActivityTestRule.loadUrl(getOriginalNativeNtpUrl());
         Tab tab = mActivityTestRule.getActivityTab();

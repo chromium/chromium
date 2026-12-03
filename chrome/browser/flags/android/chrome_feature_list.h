@@ -394,11 +394,17 @@ BASE_DECLARE_FEATURE(kXplatSyncedSetupThemes);
 // FeatureParams exposed to Java through the k*ParamsExposedToJava arrays.
 // Alphabetical:
 // go/keep-sorted start
+BASE_DECLARE_FEATURE_PARAM(bool, kAndroidDeviceSignalsDisclaimerClearConsent);
 BASE_DECLARE_FEATURE_PARAM(bool, kAndroidThemeResourceProviderForceLight);
+BASE_DECLARE_FEATURE_PARAM(bool, kFREStringChangesPersonalized);
+BASE_DECLARE_FEATURE_PARAM(bool, kFREStringChangesSafety);
+BASE_DECLARE_FEATURE_PARAM(bool, kFREStringChangesSeamlessness);
 BASE_DECLARE_FEATURE_PARAM(bool, kNtpAuroraChangeButtonColor);
+BASE_DECLARE_FEATURE_PARAM(bool, kXplatSyncedSetupThemesObservationOnly);
 BASE_DECLARE_FEATURE_PARAM(int, kNtpAuroraPaddingStyle);
 BASE_DECLARE_FEATURE_PARAM(int, kNtpAuroraV2ActionChips);
 BASE_DECLARE_FEATURE_PARAM(int, kNtpAuroraV2LayoutType);
+BASE_DECLARE_FEATURE_PARAM(std::string, kUsePLinkInHelpHomepageContexts);
 // go/keep-sorted end
 
 // For FeatureParam, Alphabetical:
@@ -450,29 +456,9 @@ inline constexpr base::FeatureParam<bool> kCCTNavigationalPrefetchHoldback(
     false);
 
 inline constexpr base::FeatureParam<bool>
-    kClearDeviceSignalsPermissionOnStartup{
-        &kAndroidDeviceSignalsDisclaimer,
-        "clear_device_signals_permission_on_startup", false};
-
-inline constexpr base::FeatureParam<bool>
     kEnableAndroidSidePanelDisableAnimations(&kEnableAndroidSidePanel,
                                              "disable_animations",
                                              false);
-
-inline constexpr base::FeatureParam<bool> kFREStringChangesPersonalized(
-    &kFREStringChanges,
-    "personalized",
-    /*default_value=*/false);
-
-inline constexpr base::FeatureParam<bool> kFREStringChangesSafety(
-    &kFREStringChanges,
-    "safety",
-    /*default_value=*/false);
-
-inline constexpr base::FeatureParam<bool> kFREStringChangesSeamlessness(
-    &kFREStringChanges,
-    "seamlessness",
-    /*default_value=*/false);
 
 inline constexpr base::FeatureParam<int> kGestureUserEducationPageDelay(
     &kGestureUserEducationBackSwipe,
@@ -572,11 +558,6 @@ inline constexpr base::FeatureParam<bool> kTouchToSearchCalloutIph(
 inline constexpr base::FeatureParam<bool>
     kTouchToSearchCalloutSnippetAsSubtitle(&kTouchToSearchCallout,
                                            "snippet_as_subtitle",
-                                           /*default_value=*/false);
-
-inline constexpr base::FeatureParam<bool>
-    kXplatSyncedSetupThemesObservationOnly(&kXplatSyncedSetupThemes,
-                                           "observation_only",
                                            /*default_value=*/false);
 
 }  // namespace chrome::android

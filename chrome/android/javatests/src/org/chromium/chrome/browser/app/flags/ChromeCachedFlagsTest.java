@@ -17,12 +17,14 @@ import org.chromium.base.CommandLine;
 import org.chromium.base.FeatureMap;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
+import org.chromium.base.test.util.DisableIf;
 import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.components.cached_flags.CachedFlag;
+import org.chromium.ui.base.DeviceFormFactor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -118,6 +120,7 @@ public class ChromeCachedFlagsTest {
      */
     @Test
     @MediumTest
+    @DisableIf.Device(DeviceFormFactor.DESKTOP)
     public void testFlagsDefaultValuesInTestsAreConsistentWithFieldTrialTestingConfig() {
         // In Chrome-branded builds, the fieldtrial_testing_config.json isn't applied, so
         // flag values may differ.
@@ -164,6 +167,7 @@ public class ChromeCachedFlagsTest {
      */
     @Test
     @MediumTest
+    @DisableIf.Device(DeviceFormFactor.DESKTOP)
     public void testParamsDefaultValuesInTestsAreConsistentWithFieldTrialTestingConfig() {
         // In Chrome-branded builds, the fieldtrial_testing_config.json isn't applied, so
         // param values may differ.

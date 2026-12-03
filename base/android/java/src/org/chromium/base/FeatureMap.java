@@ -44,7 +44,7 @@ public abstract class FeatureMap {
 
     /**
      * Returns a map from the feature name to the feature's default value in tests, for all features
-     * associated with this feature map.
+     * associated with this feature map. These values are only used while native is not initialized.
      */
     public @Nullable Map<String, Boolean> getFlagsDefaultValuesInTests() {
         return null;
@@ -60,7 +60,8 @@ public abstract class FeatureMap {
 
     /**
      * Returns a map from the feature name, to a map from the param name to the param's default
-     * value in tests, for all params associated with this feature map.
+     * value in tests, for all params associated with this feature map. These values are only used
+     * while native is not initialized.
      */
     public @Nullable Map<String, Map<String, String>> getParamsDefaultValuesInTests() {
         return null;
@@ -68,12 +69,19 @@ public abstract class FeatureMap {
 
     /**
      * Given a feature name, retrieve the default value in tests of that feature from {@link
-     * FeatureMap#getFlagsDefaultValuesInTests()}. If there is no default value, return null.
+     * FeatureMap#getFlagsDefaultValuesInTests()}. If there is no default value, or if native is
+     * initialized, return null.
      */
     @CheckDiscard("getFlagsDefaultValuesInTests() should return null in non-test builds")
     private @Nullable Boolean getFlagDefaultValueInTests(String featureName) {
         Map<String, Boolean> flagsDefaultValuesInTests = getFlagsDefaultValuesInTests();
         if (flagsDefaultValuesInTests == null) {
+            return null;
+        }
+        // Native values can differ from the default values in tests, e.g. when the
+        // fieldtrial_testing_config.json isn't applied. Hence, query flag values from native
+        // once native is initialized.
+        if (FeatureList.isNativeInitialized()) {
             return null;
         }
         return flagsDefaultValuesInTests.get(featureName);
@@ -105,13 +113,20 @@ public abstract class FeatureMap {
 
     /**
      * Given a feature name and a param name, retrieve the default value in tests of that param from
-     * {@link FeatureMap#getParamsDefaultValuesInTests()}.
+     * {@link FeatureMap#getParamsDefaultValuesInTests()}. If there is no default value, or if
+     * native is initialized, return null.
      */
     @CheckDiscard("getParamsDefaultValuesInTests() should return null in non-test builds")
     private @Nullable String getParamDefaultValueInTests(String featureName, String paramName) {
         Map<String, Map<String, String>> paramsDefaultValuesInTests =
                 getParamsDefaultValuesInTests();
         if (paramsDefaultValuesInTests == null) {
+            return null;
+        }
+        // Native values can differ from the default values in tests, e.g. when the
+        // fieldtrial_testing_config.json isn't applied. Hence, query param values from native
+        // once native is initialized.
+        if (FeatureList.isNativeInitialized()) {
             return null;
         }
         Map<String, String> paramNameToDefaultValue = paramsDefaultValuesInTests.get(featureName);
@@ -147,10 +162,9 @@ public abstract class FeatureMap {
      * <ol>
      *   <li>Returns any values set through @Enable/@DisableFeatures annotations or {@link
      *       FeatureOverrides}
-     *   <li>If there is no value set, returns any default value in tests in {@link
-     *       FeatureMap#getFlagsDefaultValuesInTests()}
-     *   <li>If there is no default value in tests, this will query the feature value from native
-     *       and return the native value
+     *   <li>If there is no value set and native is not initialized, returns any default value in
+     *       tests in {@link FeatureMap#getFlagsDefaultValuesInTests()}
+     *   <li>Otherwise, this will query the feature value from native and return the native value
      * </ol>
      *
      * @param featureName The name of the feature to query.

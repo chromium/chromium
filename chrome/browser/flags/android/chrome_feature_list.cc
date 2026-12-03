@@ -6,6 +6,7 @@
 
 #include <stddef.h>
 
+#include <array>
 #include <string>
 
 #include "base/android/feature_map.h"
@@ -666,17 +667,33 @@ const base::Feature* const kFeaturesExposedToJava[] = {
 // Alphabetical:
 const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
 // go/keep-sorted start
+    &features::kGlicNativeFreAndroidUseTrainEnterpriseCopy,
+    &kAndroidDeviceSignalsDisclaimerClearConsent,
     &kAndroidThemeResourceProviderForceLight,
+    &kFREStringChangesPersonalized,
+    &kFREStringChangesSafety,
+    &kFREStringChangesSeamlessness,
     &kNtpAuroraChangeButtonColor,
+    &kXplatSyncedSetupThemesObservationOnly,
 // go/keep-sorted end
 };
 
 // Alphabetical:
 const base::FeatureParam<int>* const kIntParamsExposedToJava[] = {
 // go/keep-sorted start
+    &features::kGlicNativeFreAndroidSkeletonTimeoutMs,
     &kNtpAuroraPaddingStyle,
     &kNtpAuroraV2ActionChips,
     &kNtpAuroraV2LayoutType,
+// go/keep-sorted end
+};
+
+const std::array<const base::FeatureParam<double>*, 0> kDoubleParamsExposedToJava = {};
+
+// Alphabetical:
+const base::FeatureParam<std::string>* const kStringParamsExposedToJava[] = {
+// go/keep-sorted start
+    &kUsePLinkInHelpHomepageContexts,
 // go/keep-sorted end
 };
 
@@ -684,7 +701,8 @@ const base::FeatureParam<int>* const kIntParamsExposedToJava[] = {
 base::android::FeatureMap* GetFeatureMap() {
   static base::NoDestructor<base::android::FeatureMap> kFeatureMap(
       kFeaturesExposedToJava, kBooleanParamsExposedToJava,
-      kIntParamsExposedToJava);
+      kIntParamsExposedToJava, kDoubleParamsExposedToJava,
+      kStringParamsExposedToJava);
   return kFeatureMap.get();
 }
 
@@ -1075,14 +1093,39 @@ BASE_RUNTIME_MUTABLE_FEATURE(kIgnoreNewIntentsDuringStartup, base::FEATURE_ENABL
 // Alphabetical:
 // go/keep-sorted start sticky_comments=yes
 BASE_FEATURE_PARAM(bool,
+                   kAndroidDeviceSignalsDisclaimerClearConsent,
+                   &kAndroidDeviceSignalsDisclaimer,
+                   "clear_device_signals_permission_on_startup",
+                   false);
+BASE_FEATURE_PARAM(bool,
                    kAndroidThemeResourceProviderForceLight,
                    &kAndroidThemeResourceProvider,
                    "force_light_theme",
                    false);
 BASE_FEATURE_PARAM(bool,
+                   kFREStringChangesPersonalized,
+                   &kFREStringChanges,
+                   "personalized",
+                   false);
+BASE_FEATURE_PARAM(bool,
+                   kFREStringChangesSafety,
+                   &kFREStringChanges,
+                   "safety",
+                   false);
+BASE_FEATURE_PARAM(bool,
+                   kFREStringChangesSeamlessness,
+                   &kFREStringChanges,
+                   "seamlessness",
+                   false);
+BASE_FEATURE_PARAM(bool,
                    kNtpAuroraChangeButtonColor,
                    &kNtpAurora,
                    "change_button_color",
+                   false);
+BASE_FEATURE_PARAM(bool,
+                   kXplatSyncedSetupThemesObservationOnly,
+                   &kXplatSyncedSetupThemes,
+                   "observation_only",
                    false);
 BASE_FEATURE_PARAM(int,
                    kNtpAuroraPaddingStyle,
@@ -1099,6 +1142,11 @@ BASE_FEATURE_PARAM(int,
                    &kNtpAuroraV2,
                    "layout_type",
                    0);
+BASE_FEATURE_PARAM(std::string,
+                   kUsePLinkInHelpHomepageContexts,
+                   &kUsePLinkInHelp,
+                   "extra_homepage_help_contexts",
+                   "");
 // go/keep-sorted end
 
 // clang-format on

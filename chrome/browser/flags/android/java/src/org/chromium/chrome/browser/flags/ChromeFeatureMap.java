@@ -49,7 +49,7 @@ public class ChromeFeatureMap extends FeatureMap {
 
     @Override
     public @Nullable Map<String, Boolean> getFlagsDefaultValuesInTests() {
-        return ChromeFeatureList.sFlagsDefaultValuesInTests;
+        return ChromeFeatures.FLAGS_DEFAULT_VALUES_IN_TESTS;
     }
 
     @Override
@@ -59,7 +59,7 @@ public class ChromeFeatureMap extends FeatureMap {
 
     @Override
     public @Nullable Map<String, Map<String, String>> getParamsDefaultValuesInTests() {
-        return ChromeFeatureList.sParamsDefaultValuesInTests;
+        return ChromeFeatures.PARAMS_DEFAULT_VALUES_IN_TESTS;
     }
 
     @NativeMethods

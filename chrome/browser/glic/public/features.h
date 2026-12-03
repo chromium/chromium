@@ -265,6 +265,8 @@ BASE_DECLARE_FEATURE(kGlicExperimentalOptInBottomSheet);
 
 // Enables the native FRE on Android.
 BASE_DECLARE_FEATURE(kGlicNativeFreAndroid);
+BASE_DECLARE_FEATURE_PARAM(int, kGlicNativeFreAndroidSkeletonTimeoutMs);
+BASE_DECLARE_FEATURE_PARAM(bool, kGlicNativeFreAndroidUseTrainEnterpriseCopy);
 #endif  // BUILDFLAG(IS_ANDROID)
 
 BASE_DECLARE_FEATURE(kGlicActionFirstFRE);

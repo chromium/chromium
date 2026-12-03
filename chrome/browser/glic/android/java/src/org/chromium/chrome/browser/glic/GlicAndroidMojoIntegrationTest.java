@@ -54,7 +54,11 @@ import java.util.List;
     // test server.
     "ignore-certificate-errors"
 })
-@EnableFeatures({ChromeFeatureList.GLIC, ChromeFeatureList.TAB_BOTTOM_SHEET})
+@EnableFeatures({
+    ChromeFeatureList.GLIC,
+    ChromeFeatureList.TAB_BOTTOM_SHEET,
+    ChromeFeatureList.AVOID_TASK_TRAMPOLINES,
+})
 @DisableFeatures(ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL)
 // Pre-existing Activity leak in StartupSigninStateCheckController, hit by every
 // test here because setUp() signs in.
