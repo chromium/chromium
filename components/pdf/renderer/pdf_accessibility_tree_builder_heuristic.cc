@@ -2958,6 +2958,7 @@ void RecordListEndMetrics(const ListLevel& level,
 // Adds the character count of `level`'s last item, which ends at
 // `end_char_index`, to `level.item_char_counts`.
 void AddLastItemCharCount(ListLevel& level, size_t end_char_index) {
+  CHECK_GE(end_char_index, level.last_item_start_char_index);
   level.item_char_counts.push_back(end_char_index -
                                    level.last_item_start_char_index);
 }
@@ -3324,8 +3325,8 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
 
     bool add_text_run = true;
     if (features::IsPdfAccessibilityHeuristicEnhancementsEnabled()) {
-      // Add every link and image that starts at or before this run, without
-      // moving `text_run_index` backward.
+      // Add every link, image, and highlight that starts at or before this run,
+      // without moving `text_run_index` backward.
       size_t next_text_run_index = text_run_index;
       while (true) {
         if (IsObjectWithRangeInTextRun(builder_->links(), current_link_index_,
@@ -3342,6 +3343,17 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
           BuildStaticNode(&static_text_state);
           AddImageToParaNode(images[current_image_index_++], block_node,
                              &text_run_index);
+        } else if (IsObjectWithRangeInTextRun(builder_->highlights(),
+                                              current_highlight_index_,
+                                              text_run_index)) {
+          BuildStaticNode(&static_text_state);
+          if (AddHighlightToParaNodeWithEnhancements(
+                  builder_->highlights()[current_highlight_index_++],
+                  block_node, &previous_on_line_node, &line_helper,
+                  &next_text_run_index)) {
+            add_text_run = false;
+            text_run_index = next_text_run_index - 1;
+          }
         } else {
           break;
         }
@@ -3352,10 +3364,8 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
     // helper steps `text_run_index` back, so `continue` revisits this run.
     //
     // When `kPdfAccessibilityHeuristicEnhancements` is enabled, the loop above
-    // already added every link and image at or before this run, so only the
-    // highlight or last branch can run. If a link already added this run, the
-    // highlight waits for the next run, since `AddHighlightToParaNode()` steps
-    // `text_run_index` back and would add this run again.
+    // already added every object at or before this run, so only the last
+    // branch can run.
     //
     // If the `text_run_index` is less than or equal to the link's
     // `text_run_index`, then push the link node in the block.
@@ -3373,9 +3383,9 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
       AddImageToParaNode(images[current_image_index_++], block_node,
                          &text_run_index);
       continue;
-    } else if (add_text_run && IsObjectWithRangeInTextRun(
-                                   builder_->highlights(),
-                                   current_highlight_index_, text_run_index)) {
+    } else if (IsObjectWithRangeInTextRun(builder_->highlights(),
+                                          current_highlight_index_,
+                                          text_run_index)) {
       BuildStaticNode(&static_text_state);
       AddHighlightToParaNode(
           (builder_->highlights())[current_highlight_index_++], block_node,
@@ -4035,6 +4045,27 @@ void PdfAccessibilityTreeBuilderHeuristic::AddHighlightToParaNode(
     ui::AXNodeData* popup_note_node = builder_->CreatePopupNoteNode(highlight);
     highlight_node->child_ids.push_back(popup_note_node->id);
   }
+}
+
+bool PdfAccessibilityTreeBuilderHeuristic::
+    AddHighlightToParaNodeWithEnhancements(
+        const chrome_pdf::AccessibilityHighlightInfo& highlight,
+        ui::AXNodeData* para_node,
+        ui::AXNodeData** previous_on_line_node,
+        LineHelper* line_helper,
+        size_t* text_run_index) {
+  ui::AXNodeData* highlight_node = builder_->CreateHighlightNode(highlight);
+  para_node->child_ids.push_back(highlight_node->id);
+
+  const bool added_runs = AddTextToObjectNodeWithEnhancements(
+      highlight.text_range.index, highlight.text_range.count, highlight_node,
+      para_node, previous_on_line_node, line_helper, text_run_index);
+
+  if (!highlight.note_text.empty()) {
+    ui::AXNodeData* popup_note_node = builder_->CreatePopupNoteNode(highlight);
+    highlight_node->child_ids.push_back(popup_note_node->id);
+  }
+  return added_runs;
 }
 
 void PdfAccessibilityTreeBuilderHeuristic::AddRemainingAnnotations(

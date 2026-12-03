@@ -351,6 +351,20 @@ class PdfAccessibilityTreeBuilderHeuristic {
       LineHelper* line_helper,
       size_t* text_run_index);
 
+  // Creates a `kPdfActionableHighlight` node (with its text runs and optional
+  // popup note) as a child of `para_node`. `*text_run_index` is the first run
+  // not added yet and only moves forward. Returns true if the highlight added
+  // new runs and advanced `*text_run_index`, or false if it had no new runs to
+  // add.
+  // TODO(crbug.com/467180032): Rename to `AddHighlightToParaNode()` and remove
+  // the old one when `kPdfAccessibilityHeuristicEnhancements` is removed.
+  bool AddHighlightToParaNodeWithEnhancements(
+      const chrome_pdf::AccessibilityHighlightInfo& highlight,
+      ui::AXNodeData* para_node,
+      ui::AXNodeData** previous_on_line_node,
+      LineHelper* line_helper,
+      size_t* text_run_index);
+
   void AddRemainingAnnotations(
       base::span<const chrome_pdf::AccessibilityImageInfo> images,
       ui::AXNodeData* para_node
