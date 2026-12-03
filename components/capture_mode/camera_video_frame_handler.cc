@@ -12,6 +12,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/shared_memory_mapping.h"
 #include "base/memory/unsafe_shared_memory_region.h"
+#include "base/memory/weak_ptr.h"
 #include "base/system/sys_info.h"
 #include "components/capture_mode/capture_mode_util.h"
 #include "components/viz/common/gpu/context_lost_observer.h"
@@ -22,6 +23,7 @@
 #include "gpu/command_buffer/common/shared_image_usage.h"
 #include "gpu/config/gpu_feature_info.h"
 #include "gpu/config/gpu_finch_features.h"
+#include "media/base/format_utils.h"
 #include "media/base/media_switches.h"
 #include "media/base/video_frame.h"
 #include "media/base/video_types.h"
@@ -93,7 +95,6 @@ bool IsFatalError(media::VideoCaptureError error) {
 }
 #endif
 
-
 #if BUILDFLAG(IS_WIN)
 bool IsD3DSharedImageSupported(ui::ContextFactory* context_factory) {
   DCHECK(context_factory);
@@ -159,24 +160,33 @@ class SharedMemoryBufferHandleHolder : public BufferHandleHolder {
   // BufferHandleHolder:
   scoped_refptr<media::VideoFrame> OnFrameReadyInBuffer(
       video_capture::mojom::ReadyFrameInBufferPtr buffer) override {
-    const size_t mapping_size = media::VideoFrame::AllocationSize(
-        buffer->frame_info->pixel_format, buffer->frame_info->coded_size);
-
     const auto& mapping = mapping_->data;
     if (!mapping.IsValid()) {
       return {};
     }
-    DCHECK_GE(mapping.size(), mapping_size);
 
+    // The frame info comes from the video capture service, so drop frames that
+    // are invalid or don't fit in the buffer.
     auto& frame_info = buffer->frame_info;
+    if (!media::VideoFrame::IsValidConfig(
+            frame_info->pixel_format, media::VideoFrame::STORAGE_UNOWNED_MEMORY,
+            frame_info->coded_size, frame_info->visible_rect,
+            frame_info->visible_rect.size()) ||
+        mapping.size() <
+            media::VideoFrame::AllocationSize(frame_info->pixel_format,
+                                              frame_info->coded_size)) {
+      return {};
+    }
+
     auto frame = media::VideoFrame::WrapExternalData(
         frame_info->pixel_format, frame_info->coded_size,
         frame_info->visible_rect, frame_info->visible_rect.size(), mapping,
         frame_info->timestamp);
-
-    if (frame) {
-      frame->AddDestructionObserver(base::DoNothingWithBoundArgs(mapping_));
+    if (!frame) {
+      return {};
     }
+
+    frame->AddDestructionObserver(base::DoNothingWithBoundArgs(mapping_));
     frame->metadata().MergeMetadataFrom(frame_info->metadata);
 
     return frame;
@@ -187,6 +197,49 @@ class SharedMemoryBufferHandleHolder : public BufferHandleHolder {
   scoped_refptr<base::RefCountedData<base::WritableSharedMemoryMapping>>
       mapping_;
 };
+
+// Returns whether `shared_image` can back a video frame described by
+// `frame_info`.
+bool CanWrapInVideoFrame(const gpu::ClientSharedImage& shared_image,
+                         const media::mojom::VideoFrameInfoPtr& frame_info) {
+  if (frame_info->pixel_format != media::VideoPixelFormat::PIXEL_FORMAT_NV12 &&
+      frame_info->pixel_format != media::VideoPixelFormat::PIXEL_FORMAT_ARGB) {
+    LOG(ERROR) << "Unsupported pixel format";
+    return false;
+  }
+
+  if (frame_info->coded_size != shared_image.size()) {
+    LOG(ERROR) << "Different sizes, frame_info="
+               << frame_info->coded_size.ToString()
+               << " shared_image=" << shared_image.size().ToString();
+    return false;
+  }
+
+  return true;
+}
+
+// Wraps `shared_image` in a video frame described by `frame_info`, whose
+// consumers wait on `sync_token` before reading it. Returns the frame if
+// wrapping was successful, or an empty refptr otherwise.
+scoped_refptr<media::VideoFrame> WrapInVideoFrame(
+    scoped_refptr<gpu::ClientSharedImage> shared_image,
+    const gpu::SyncToken& sync_token,
+    media::VideoFrame::ReleaseMailboxCB release_callback,
+    const media::mojom::VideoFrameInfoPtr& frame_info) {
+  auto frame = media::VideoFrame::WrapSharedImage(
+      frame_info->pixel_format, std::move(shared_image), sync_token,
+      std::move(release_callback), frame_info->visible_rect,
+      frame_info->visible_rect.size(), frame_info->timestamp);
+  if (!frame) {
+    LOG(ERROR) << "Failed to create a video frame.";
+    return frame;
+  }
+
+  frame->metadata().read_lock_fences_enabled = true;
+  frame->metadata().MergeMetadataFrom(frame_info->metadata);
+
+  return frame;
+}
 
 // -----------------------------------------------------------------------------
 // GpuMemoryBufferHandleHolder:
@@ -336,19 +389,9 @@ class GpuMemoryBufferHandleHolder : public BufferHandleHolder,
   scoped_refptr<media::VideoFrame> WrapSharedImageInVideoFrame(
       const media::mojom::VideoFrameInfoPtr& frame_info) {
     DCHECK(!should_create_shared_image_);
+    CHECK(shared_image_);
 
-    if (frame_info->pixel_format !=
-            media::VideoPixelFormat::PIXEL_FORMAT_NV12 &&
-        frame_info->pixel_format !=
-            media::VideoPixelFormat::PIXEL_FORMAT_ARGB) {
-      LOG(ERROR) << "Unsupported pixel format";
-      return {};
-    }
-
-    if (frame_info->coded_size != shared_image_->size()) {
-      LOG(ERROR) << "Different sizes, frame_info="
-                 << frame_info->coded_size.ToString()
-                 << " shared_image=" << shared_image_->size().ToString();
+    if (!CanWrapInVideoFrame(*shared_image_, frame_info)) {
       return {};
     }
 
@@ -358,26 +401,20 @@ class GpuMemoryBufferHandleHolder : public BufferHandleHolder,
     DCHECK(!frame_info->is_premapped);
 #endif
 
-    CHECK(shared_image_);
-    auto frame = media::VideoFrame::WrapSharedImage(
-        frame_info->pixel_format, shared_image_, shared_image_sync_token_,
+    auto frame = WrapInVideoFrame(
+        shared_image_, shared_image_sync_token_,
         base::BindOnce(&GpuMemoryBufferHandleHolder::OnMailboxReleased,
                        weak_ptr_factory_.GetWeakPtr()),
-        frame_info->visible_rect, frame_info->visible_rect.size(),
-        frame_info->timestamp);
+        frame_info);
     shared_image_sync_token_.Clear();
 
     if (!frame) {
-      LOG(ERROR) << "Failed to create a video frame.";
       return frame;
     }
 
     auto format = shared_image_->format();
     // If format is not multiplanar it must be used for testing.
     CHECK(format.is_multi_plane() || g_force_use_gpu_memory_buffer_for_test);
-
-    frame->metadata().read_lock_fences_enabled = true;
-    frame->metadata().MergeMetadataFrom(frame_info->metadata);
 
     return frame;
   }
@@ -520,6 +557,329 @@ class WinGpuMemoryBufferHandleHolder : public BufferHandleHolder {
 };
 #endif
 
+// -----------------------------------------------------------------------------
+// SharedImageHandleHolder:
+
+// Defines an implementation for a `BufferHandleHolder` that can extract a video
+// frame that is backed by a `kSharedImage` buffer type. The shared image is
+// exported by the video capture service and imported into this process's GPU
+// channel, so the produced frame is rendered without copying any pixels.
+class SharedImageHandleHolder : public BufferHandleHolder,
+                                public viz::ContextLostObserver {
+ public:
+  SharedImageHandleHolder(media::mojom::VideoBufferHandlePtr buffer_handle,
+                          ui::ContextFactory* context_factory)
+      : shared_image_handle_(
+            std::move(buffer_handle->get_shared_image_handle())),
+        context_factory_(context_factory) {
+    DCHECK(shared_image_handle_);
+    // `context_factory` is null only in unit tests, in which case frames are
+    // dropped.
+    context_provider_ =
+        context_factory
+            ? context_factory->SharedMainThreadRasterContextProvider()
+            : nullptr;
+    if (context_provider_) {
+      context_provider_->AddObserver(this);
+    }
+  }
+
+  SharedImageHandleHolder(const SharedImageHandleHolder&) = delete;
+  SharedImageHandleHolder& operator=(const SharedImageHandleHolder&) = delete;
+
+  ~SharedImageHandleHolder() override {
+    if (!context_provider_) {
+      return;
+    }
+
+    context_provider_->RemoveObserver(this);
+
+    if (!shared_image_) {
+      return;
+    }
+    shared_image_->UpdateDestructionSyncToken(release_sync_token_);
+  }
+
+  // BufferHandleHolder:
+  scoped_refptr<media::VideoFrame> OnFrameReadyInBuffer(
+      video_capture::mojom::ReadyFrameInBufferPtr buffer) override {
+    if (!context_provider_) {
+      LOG(ERROR) << "No GPU context provider.";
+      return {};
+    }
+
+    if (!MaybeImportSharedImage()) {
+      LOG(ERROR) << "Failed to import the shared image.";
+      return {};
+    }
+
+    const auto& frame_info = buffer->frame_info;
+    if (!CanWrapInVideoFrame(*shared_image_, frame_info)) {
+      return {};
+    }
+
+    // The shared image is described by the video capture service. Frames are
+    // read through the raster interface, so drop them if the shared image
+    // can't be read that way or doesn't match the frame's pixel format.
+    if (!shared_image_->usage().HasAny(
+            gpu::SHARED_IMAGE_USAGE_RASTER_READ |
+            gpu::SHARED_IMAGE_USAGE_RASTER_COPY_SOURCE) ||
+        media::VideoPixelFormatToSharedImageFormat(frame_info->pixel_format) !=
+            shared_image_->format()) {
+      LOG(ERROR) << "The shared image can't back the frame.";
+      return {};
+    }
+
+    gpu::SharedImageInterface* shared_image_interface =
+        context_provider_->SharedImageInterface();
+    DCHECK(shared_image_interface);
+
+    // The capture service may rewrite the shared image in place between
+    // frames. In that case, flag the backing as externally updated before each
+    // read and wait on the release sync token of the previous frame. Otherwise
+    // wait on the producer's sync token, which this process can verify only if
+    // it comes from its own GPU channel.
+    gpu::SyncToken acquire_sync_token;
+    if (shared_image_handle_->is_rewritten_in_place) {
+      acquire_sync_token =
+          shared_image_->BackingWasExternallyUpdated(release_sync_token_);
+      shared_image_interface->VerifySyncToken(acquire_sync_token);
+    } else {
+      acquire_sync_token = shared_image_handle_->sync_token;
+      if (acquire_sync_token.HasData() &&
+          !acquire_sync_token.verified_flush()) {
+        if (!shared_image_interface->CanVerifySyncToken(acquire_sync_token)) {
+          LOG(ERROR) << "Unverified foreign SyncToken in shared image handle.";
+          return {};
+        }
+        shared_image_interface->VerifySyncToken(acquire_sync_token);
+      }
+    }
+
+    return WrapInVideoFrame(
+        shared_image_, acquire_sync_token,
+        base::BindOnce(&SharedImageHandleHolder::OnSharedImageReleased,
+                       weak_ptr_factory_.GetWeakPtr(), shared_image_),
+        frame_info);
+  }
+
+  // viz::ContextLostObserver:
+  void OnContextLost() override {
+    DCHECK(context_provider_);
+    context_provider_->RemoveObserver(this);
+
+    // The import belongs to the lost context's SharedImageInterface, so drop
+    // it and re-import from the retained handle set on the next frame. The
+    // release sync token belongs to the lost context too, and so do those of
+    // the frames still wrapping the dropped import, which must not reach this
+    // holder anymore.
+    weak_ptr_factory_.InvalidateWeakPtrs();
+    shared_image_.reset();
+    release_sync_token_ = gpu::SyncToken();
+    should_import_shared_image_ = true;
+
+    context_provider_ =
+        context_factory_->SharedMainThreadRasterContextProvider();
+    if (context_provider_) {
+      context_provider_->AddObserver(this);
+    }
+  }
+
+#if BUILDFLAG(IS_WIN)
+  // Returns whether frames can be extracted from the shared image. Painting
+  // them requires GPU rasterization, and importing the D3D11 textures the
+  // Windows video capture path delivers requires D3D shared image support.
+  bool CanUseSharedImage() const {
+    if (!context_provider_ || !features::IsUiGpuRasterizationEnabled() ||
+        context_provider_->GetGpuFeatureInfo()
+                .status_values[gpu::GPU_FEATURE_TYPE_GPU_TILE_RASTERIZATION] !=
+            gpu::kGpuFeatureStatusEnabled) {
+      return false;
+    }
+    gpu::SharedImageInterface* shared_image_interface =
+        context_provider_->SharedImageInterface();
+    return shared_image_interface &&
+           shared_image_interface->GetCapabilities().shared_image_d3d;
+  }
+
+  const media::mojom::SharedImageBufferHandleSetPtr& GetSharedImageHandle()
+      const {
+    return shared_image_handle_;
+  }
+#endif
+
+ private:
+  // Imports the shared image exported by the video capture service into this
+  // process's GPU channel, unless it is already imported. Returns true if
+  // the import succeeded.
+  bool MaybeImportSharedImage() {
+    DCHECK(context_provider_);
+
+    if (!should_import_shared_image_) {
+      return true;
+    }
+
+    gpu::SharedImageInterface* shared_image_interface =
+        context_provider_->SharedImageInterface();
+    if (!shared_image_interface) {
+      return false;
+    }
+
+    auto exported_shared_image = shared_image_handle_->shared_image.Clone();
+    shared_image_ = shared_image_interface->ImportSharedImage(
+        std::move(exported_shared_image));
+    if (!shared_image_) {
+      return false;
+    }
+
+    should_import_shared_image_ = false;
+    return true;
+  }
+
+  // Called when a video frame wrapping `shared_image` is destroyed. While
+  // `holder` still uses `shared_image`, it keeps `release_sync_token` to order
+  // the next update of the backing after the frame's reads. Otherwise `holder`
+  // was destroyed or the GPU context was lost before the frame, so the token
+  // orders the destruction of `shared_image` instead.
+  static void OnSharedImageReleased(
+      base::WeakPtr<SharedImageHandleHolder> holder,
+      scoped_refptr<gpu::ClientSharedImage> shared_image,
+      const gpu::SyncToken& release_sync_token) {
+    if (holder && holder->shared_image_ == shared_image) {
+      holder->release_sync_token_ = release_sync_token;
+      return;
+    }
+    shared_image->UpdateDestructionSyncToken(release_sync_token);
+  }
+
+  // Retained so the shared image can be re-imported after a GPU context loss.
+  const media::mojom::SharedImageBufferHandleSetPtr shared_image_handle_;
+
+  const raw_ptr<ui::ContextFactory> context_factory_;
+
+  scoped_refptr<viz::RasterContextProvider> context_provider_;
+
+  // The imported shared image backing the delivered frames.
+  scoped_refptr<gpu::ClientSharedImage> shared_image_;
+
+  // The release sync token of the above `shared_image_`'s last consumer.
+  gpu::SyncToken release_sync_token_;
+
+  bool should_import_shared_image_ = true;
+
+  base::WeakPtrFactory<SharedImageHandleHolder> weak_ptr_factory_{this};
+};
+
+#if BUILDFLAG(IS_WIN)
+// -----------------------------------------------------------------------------
+// WinSharedImageHandleHolder:
+
+// Defines an implementation for a `BufferHandleHolder` that can extract a video
+// frame that is backed by a `kSharedImage` buffer type on Win. Like
+// `WinGpuMemoryBufferHandleHolder`, it allows the possibility to map the memory
+// and produce a software video frame.
+class WinSharedImageHandleHolder : public BufferHandleHolder {
+ public:
+  WinSharedImageHandleHolder(
+      base::RepeatingClosure require_mapped_frame_callback,
+      media::mojom::VideoBufferHandlePtr buffer_handle,
+      ui::ContextFactory* context_factory)
+      : si_holder_(std::move(buffer_handle), context_factory),
+        require_mapped_frame_callback_(
+            std::move(require_mapped_frame_callback)) {
+    CHECK(require_mapped_frame_callback_);
+  }
+  WinSharedImageHandleHolder(const WinSharedImageHandleHolder&) = delete;
+  WinSharedImageHandleHolder& operator=(const WinSharedImageHandleHolder&) =
+      delete;
+  ~WinSharedImageHandleHolder() override = default;
+
+  // BufferHandleHolder:
+  scoped_refptr<media::VideoFrame> OnFrameReadyInBuffer(
+      video_capture::mojom::ReadyFrameInBufferPtr buffer) override {
+    if (si_holder_.CanUseSharedImage()) {
+      return si_holder_.OnFrameReadyInBuffer(std::move(buffer));
+    }
+    if (buffer->frame_info->is_premapped) {
+      return OnPremappedFrameReadyInBuffer(std::move(buffer));
+    }
+    require_mapped_frame_callback_.Run();
+    return {};
+  }
+
+ private:
+  // Produces a software video frame from the region the producer pre-maps the
+  // frames into, which it delivers in the shared image's DXGI handle.
+  scoped_refptr<media::VideoFrame> OnPremappedFrameReadyInBuffer(
+      video_capture::mojom::ReadyFrameInBufferPtr buffer) {
+    if (!sh_mem_holder_ && !premapped_region_missing_) {
+      base::UnsafeSharedMemoryRegion region = GetPremappedRegion();
+      if (region.IsValid()) {
+        sh_mem_holder_ =
+            std::make_unique<SharedMemoryBufferHandleHolder>(region);
+      } else {
+        LOG(ERROR) << "Pre-mapped frames without a pre-mapped region.";
+        premapped_region_missing_ = true;
+      }
+    }
+    if (!sh_mem_holder_) {
+      return {};
+    }
+    return sh_mem_holder_->OnFrameReadyInBuffer(std::move(buffer));
+  }
+
+  // Returns the pre-mapped region delivered in the shared image's DXGI handle,
+  // or an invalid region if there is none.
+  base::UnsafeSharedMemoryRegion GetPremappedRegion() const {
+    auto shared_image = gpu::ClientSharedImage::ImportUnowned(
+        si_holder_.GetSharedImageHandle()->shared_image.Clone());
+    if (shared_image->is_software() ||
+        shared_image->GetGpuMemoryBufferType() != gfx::DXGI_SHARED_HANDLE) {
+      return {};
+    }
+    return shared_image->CloneGpuMemoryBufferHandle()
+        .dxgi_handle()
+        .TakeRegion();
+  }
+
+  // A shared image handle holder used to extract and return the video frame
+  // when the shared image can be used.
+  SharedImageHandleHolder si_holder_;
+
+  // A shared memory handle holder used to extract and return the video frame
+  // when frame is pre-mapped. Created along with the first such frame.
+  std::unique_ptr<SharedMemoryBufferHandleHolder> sh_mem_holder_;
+
+  // Set when the shared image turns out to have no pre-mapped region. That
+  // can't change, so pre-mapped frames are then dropped without looking again.
+  bool premapped_region_missing_ = false;
+
+  // A callback that is used to request pre-mapped frames.
+  const base::RepeatingClosure require_mapped_frame_callback_;
+};
+#endif
+
+// -----------------------------------------------------------------------------
+// NullBufferHandleHolder:
+
+// Defines an implementation for a `BufferHandleHolder` for unrecognized buffer
+// handle types. It drops the frames delivered through its buffer instead of
+// crashing, since the browser process must tolerate any handle type produced
+// by the video capture service.
+class NullBufferHandleHolder : public BufferHandleHolder {
+ public:
+  NullBufferHandleHolder() = default;
+  NullBufferHandleHolder(const NullBufferHandleHolder&) = delete;
+  NullBufferHandleHolder& operator=(const NullBufferHandleHolder&) = delete;
+  ~NullBufferHandleHolder() override = default;
+
+  // BufferHandleHolder:
+  scoped_refptr<media::VideoFrame> OnFrameReadyInBuffer(
+      video_capture::mojom::ReadyFrameInBufferPtr buffer) override {
+    return {};
+  }
+};
+
 // Notifies the passed `VideoFrameAccessHandler` that the handler is done using
 // the buffer.
 void OnFrameGone(
@@ -546,18 +906,36 @@ std::unique_ptr<BufferHandleHolder> BufferHandleHolder::Create(
         std::move(buffer_handle));
   }
 
-  DCHECK(buffer_handle->is_gpu_memory_buffer_handle());
-#if BUILDFLAG(IS_MAC)
-  return std::make_unique<MacGpuMemoryBufferHandleHolder>(
-      std::move(buffer_handle), context_factory);
-#elif BUILDFLAG(IS_WIN)
-  return std::make_unique<WinGpuMemoryBufferHandleHolder>(
-      std::move(require_mapped_frame_callback), std::move(buffer_handle),
-      context_factory);
+  if (buffer_handle->is_shared_image_handle()) {
+#if BUILDFLAG(IS_WIN)
+    return std::make_unique<WinSharedImageHandleHolder>(
+        std::move(require_mapped_frame_callback), std::move(buffer_handle),
+        context_factory);
 #else
-  return std::make_unique<GpuMemoryBufferHandleHolder>(std::move(buffer_handle),
-                                                       context_factory);
+    return std::make_unique<SharedImageHandleHolder>(std::move(buffer_handle),
+                                                     context_factory);
 #endif
+  }
+
+  if (buffer_handle->is_gpu_memory_buffer_handle()) {
+#if BUILDFLAG(IS_MAC)
+    return std::make_unique<MacGpuMemoryBufferHandleHolder>(
+        std::move(buffer_handle), context_factory);
+#elif BUILDFLAG(IS_WIN)
+    return std::make_unique<WinGpuMemoryBufferHandleHolder>(
+        std::move(require_mapped_frame_callback), std::move(buffer_handle),
+        context_factory);
+#else
+    return std::make_unique<GpuMemoryBufferHandleHolder>(
+        std::move(buffer_handle), context_factory);
+#endif
+  }
+
+  // Unrecognized handle types (e.g. read-only shared memory) are tolerated by
+  // dropping their frames, since the browser process must never CHECK on a
+  // handle type produced by the video capture service.
+  LOG(ERROR) << "Unexpected VideoBufferHandle type; dropping frames.";
+  return std::make_unique<NullBufferHandleHolder>();
 }
 
 // -----------------------------------------------------------------------------

@@ -37,15 +37,16 @@ namespace capture_mode {
 // handle, and able to extract a `VideoFrame` from the buffer when the frame
 // becomes ready in it. Concrete subclasses implements this frame extraction
 // differently based on the type of the buffer.
-class BufferHandleHolder {
+class CAPTURE_MODE_EXPORT BufferHandleHolder {
  public:
   BufferHandleHolder(const BufferHandleHolder&) = delete;
   BufferHandleHolder& operator=(const BufferHandleHolder&) = delete;
   virtual ~BufferHandleHolder();
 
   // Creates and returns a concrete implementation of this interface that
-  // matches the buffer type of the given `buffer_handle`.
-  // We only support the `kGpuMemoryBuffer` and `kSharedMemory` buffer types.
+  // matches the buffer type of the given `buffer_handle`. The `kSharedMemory`,
+  // `kSharedImage` and `kGpuMemoryBuffer` buffer types are supported. Any
+  // other type is tolerated by dropping the frames delivered through it.
   // `require_mapped_frame_callback` is a callback that is passed to the buffer
   // handle only on Windows. It is used to request pre-mapped frames.
   static std::unique_ptr<BufferHandleHolder> Create(

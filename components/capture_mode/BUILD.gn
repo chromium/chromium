@@ -36,6 +36,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "audio_capturer_unittest.cc",
+    "camera_video_frame_handler_unittest.cc",
     "capture_mode_util_unittest.cc",
   ]
   deps = [
@@ -44,8 +45,14 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//components/viz/common",
     "//components/viz/test:test_support",
+    "//gpu:test_support",
     "//gpu/config",
+    "//gpu/ipc/common:surface_handle_type",
+    "//media",
+    "//media/capture/mojom:video_capture_buffer",
     "//services/audio/public/cpp:test_support",
+    "//services/video_capture/public/mojom",
+    "//testing/gmock",
     "//testing/gtest",
     "//ui/base:features",
     "//ui/compositor",

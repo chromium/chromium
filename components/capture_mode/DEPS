@@ -19,7 +19,12 @@ include_rules = [
 
 specific_include_rules = {
   ".*unittest\\.cc": [
+    "+components/viz/common/resources/shared_image_format.h",
     "+components/viz/test",
+    "+gpu/GLES2/gl2extchromium.h",
+    "+gpu/command_buffer/client/test_shared_image_interface.h",
+    "+gpu/command_buffer/common/sync_token.h",
+    "+gpu/ipc/common/surface_handle.h",
     "+services/audio/public/cpp/fake_stream_factory.h",
   ],
 }
