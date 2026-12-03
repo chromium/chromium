@@ -860,7 +860,7 @@ void VariationsFieldTrialCreator::LoadSeedFromJsonFile(
 
   // Override Local State seed prefs.
   std::optional<std::vector<uint8_t>> decoded_seed =
-      base::Base64DecodeEarlyStartup(seed_data->GetString());
+      base::Base64Decode(seed_data->GetString());
   if (!decoded_seed.has_value()) {
     client_->ExitWithMessage(
         base::StrCat({"Failed to decode seed data in contents of \"",

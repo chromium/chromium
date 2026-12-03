@@ -367,7 +367,7 @@ std::string DecodeLocalStateSeedData(std::string_view stored_seed_data) {
     return std::string(stored_seed_data);
   }
   std::optional<std::vector<uint8_t>> decoded_data =
-      base::Base64DecodeEarlyStartup(stored_seed_data);
+      base::Base64Decode(stored_seed_data);
   std::string uncompressed_data;
   // If the seed is empty, compression::GzipUncompress() will return false.
   // However, we still want to write an empty seed to the file.
@@ -731,7 +731,7 @@ void SeedReaderWriter::StoreBase64EncodedSeedAndSignatureForTesting(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   EnsureSeedFileReadSync();
   std::optional<std::vector<uint8_t>> decoded_seed_data =
-      base::Base64DecodeEarlyStartup(base64_compressed_data);
+      base::Base64Decode(base64_compressed_data);
   CHECK(decoded_seed_data.has_value())
       << "Failed to decode base64 compressed data";
   std::string uncompressed_seed_data;
@@ -1360,7 +1360,7 @@ LoadSeedResult SeedReaderWriter::ProcessStoredSeedData(
     // Because clients not using a seed file get seed data from local state
     // instead, they need to decode the base64-encoded seed data first.
     case SeedStorageFormat::kCompressedAndBase64Encoded:
-      decoded_data = base::Base64DecodeEarlyStartup(stored_seed_data);
+      decoded_data = base::Base64Decode(stored_seed_data);
       if (!decoded_data.has_value()) {
         return LoadSeedResult::kCorruptBase64;
       }

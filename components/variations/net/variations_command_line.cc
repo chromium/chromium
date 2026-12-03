@@ -92,7 +92,7 @@ void MaybeUnpackVariationsStateFile() {
   }
   base::TrimString(file_content, base::kWhitespaceASCII, &file_content);
   std::optional<std::vector<uint8_t>> serialized_json =
-      base::Base64DecodeEarlyStartup(file_content);
+      base::Base64Decode(file_content);
   if (!serialized_json.has_value()) {
     ExitWithMessage(base::StrCat(
         {"Base64 decode failed from file: ", variations_path.AsUTF8Unsafe(),

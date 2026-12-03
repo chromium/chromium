@@ -22,7 +22,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/fuzztest/src/fuzztest/fuzztest.h"
 #include "third_party/modp_b64/modp_b64.h"
 
 namespace base {
@@ -35,17 +34,8 @@ class Base64Test : public testing::TestWithParam<bool> {
   ~Base64Test() override = default;
 
   void SetUp() override {
-    if (GetParam()) {
-      feature_list_.InitWithFeatures(
-          /*enabled_features=*/{features::kBase64SimdBase64Encode,
-                                features::kBase64SimdBase64Decode},
-          /*disabled_features=*/{});
-    } else {
-      feature_list_.InitWithFeatures(
-          /*enabled_features=*/{},
-          /*disabled_features=*/{features::kBase64SimdBase64Encode,
-                                 features::kBase64SimdBase64Decode});
-    }
+    feature_list_.InitWithFeatureState(features::kBase64SimdBase64Encode,
+                                       GetParam());
   }
 
  private:
@@ -186,12 +176,6 @@ TEST_P(Base64Test, Binary) {
   EXPECT_THAT(Base64Decode(""), testing::Optional(testing::IsEmpty()));
   EXPECT_FALSE(Base64Decode("invalid base64!"));
 
-  EXPECT_THAT(Base64DecodeEarlyStartup(binary_encoded),
-              testing::Optional(testing::ElementsAreArray(kData)));
-  EXPECT_THAT(Base64DecodeEarlyStartup(""),
-              testing::Optional(testing::IsEmpty()));
-  EXPECT_FALSE(Base64DecodeEarlyStartup("invalid base64!").has_value());
-
   std::string encoded_with_prefix = "PREFIX";
   Base64EncodeAppend(kData, &encoded_with_prefix);
   EXPECT_EQ(encoded_with_prefix, "PREFIX" + binary_encoded);
@@ -308,34 +292,5 @@ TEST_P(Base64Test, Overflow) {
 }
 
 INSTANTIATE_TEST_SUITE_P(All, Base64Test, testing::Bool());
-
-void FuzzBase64DecodeMatches(std::string_view input,
-                             Base64DecodePolicy policy) {
-  std::string modp_output = "MODP_SENTINEL";
-  const bool modp_ok =
-      Base64DecodeModpB64ForTesting(input, &modp_output, policy);
-
-  std::string simd_output = "SIMD_SENTINEL";
-  const bool simd_ok =
-      Base64DecodeBase64SimdForTesting(input, &simd_output, policy);
-
-  EXPECT_EQ(modp_ok, simd_ok);
-  if (modp_ok) {
-    EXPECT_EQ(modp_output, simd_output);
-  } else {
-    EXPECT_EQ(modp_output, "MODP_SENTINEL");
-    EXPECT_EQ(simd_output, "SIMD_SENTINEL");
-  }
-}
-
-FUZZ_TEST(Base64FuzzTest, FuzzBase64DecodeMatches)
-    .WithDomains(fuzztest::OneOf(fuzztest::Arbitrary<std::string>(),
-                                 fuzztest::StringOf(fuzztest::ElementOf<char>(
-                                     {'A',  'B',  'C',  'Z',  'a',  'b', 'c',
-                                      'z',  '0',  '9',  '+',  '/',  '=', ' ',
-                                      '\t', '\n', '\r', '\f', '\v', '!'}))),
-                 fuzztest::ElementOf<Base64DecodePolicy>(
-                     {Base64DecodePolicy::kStrict,
-                      Base64DecodePolicy::kForgiving}));
 
 }  // namespace base

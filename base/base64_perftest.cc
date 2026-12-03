@@ -9,10 +9,8 @@
 
 #include <algorithm>
 #include <string>
-#include <string_view>
 #include <vector>
 
-#include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/test/insecure_random_generator.h"
@@ -23,7 +21,6 @@ namespace base {
 namespace {
 
 using EncodeAppendFn = void (*)(span<const uint8_t>, std::string*);
-using DecodeFn = bool (*)(std::string_view, std::string*, Base64DecodePolicy);
 
 std::vector<uint8_t> GenerateInput(size_t size) {
   test::InsecureRandomGenerator rand_gen;
@@ -54,30 +51,6 @@ void BM_Base64Encode_Base64Simd(::benchmark::State& state) {
   RunBase64Encode<&Base64EncodeAppendBase64SimdForTesting>(state);
 }
 
-template <DecodeFn Decode>
-void RunBase64Decode(::benchmark::State& state) {
-  const size_t encoded_size = checked_cast<size_t>(state.range(0));
-  const std::vector<uint8_t> raw = GenerateInput(encoded_size / 4 * 3);
-  const std::string encoded = Base64Encode(raw);
-  CHECK_EQ(encoded.size(), encoded_size);
-
-  for (auto _ : state) {
-    std::string decoded;
-    bool ok = Decode(encoded, &decoded, Base64DecodePolicy::kStrict);
-    ::benchmark::DoNotOptimize(ok);
-    ::benchmark::DoNotOptimize(decoded);
-  }
-  state.SetBytesProcessed(state.iterations() * state.range(0));
-}
-
-void BM_Base64Decode_ModpB64(::benchmark::State& state) {
-  RunBase64Decode<&Base64DecodeModpB64ForTesting>(state);
-}
-
-void BM_Base64Decode_Base64Simd(::benchmark::State& state) {
-  RunBase64Decode<&Base64DecodeBase64SimdForTesting>(state);
-}
-
 void AddBenchmarkArgs(::benchmark::Benchmark* benchmark) {
   benchmark->Arg(64)->Arg(1024)->Arg(64 * 1024)->Arg(1024 * 1024);
 }
@@ -89,11 +62,6 @@ void AddBenchmarkArgs(::benchmark::Benchmark* benchmark) {
 TEST(Base64PerfTest, Encode) {
   BENCHMARK(BM_Base64Encode_ModpB64)->Apply(AddBenchmarkArgs);
   BENCHMARK(BM_Base64Encode_Base64Simd)->Apply(AddBenchmarkArgs);
-}
-
-TEST(Base64PerfTest, Decode) {
-  BENCHMARK(BM_Base64Decode_ModpB64)->Apply(AddBenchmarkArgs);
-  BENCHMARK(BM_Base64Decode_Base64Simd)->Apply(AddBenchmarkArgs);
 }
 
 }  // namespace
