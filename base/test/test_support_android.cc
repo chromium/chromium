@@ -6,6 +6,8 @@
 #include <stdarg.h>
 #include <string.h>
 
+#include <atomic>
+
 #include "base/android/path_utils.h"
 #include "base/files/file_path.h"
 #include "base/logging.h"
@@ -23,13 +25,10 @@ base::FilePath* g_test_data_dir = nullptr;
 uint32_t g_non_delayed_enter_count;
 
 struct RunState {
-  RunState(base::MessagePump::Delegate* delegate, int run_depth)
-      : delegate(delegate), run_depth(run_depth), should_quit(false) {}
+  explicit RunState(base::MessagePump::Delegate* delegate)
+      : delegate(delegate), should_quit(false) {}
 
   raw_ptr<base::MessagePump::Delegate> delegate;
-
-  // Used to count how many Run() invocations are on the stack.
-  int run_depth;
 
   // Used to flag that the current Run() invocation should return ASAP.
   bool should_quit;
@@ -85,14 +84,16 @@ class MessagePumpAndroidStub : public base::MessagePumpAndroid {
   void Run(base::MessagePump::Delegate* delegate) override {
     // The following was based on message_pump_glib.cc, except we're using a
     // WaitableEvent since there are no native message loop to use.
-    RunState state(delegate, g_state ? g_state->run_depth + 1 : 1);
+    const int run_depth =
+        run_depth_.fetch_add(1, std::memory_order_relaxed) + 1;
+    RunState state(delegate);
 
     RunState* previous_state = g_state;
     g_state = &state;
 
     // When not nested we can use the looper, otherwise fall back
     // to the stub implementation.
-    if (g_state->run_depth > 1) {
+    if (run_depth > 1) {
       RunNested(delegate);
     } else {
       SetQuit(false);
@@ -114,6 +115,7 @@ class MessagePumpAndroidStub : public base::MessagePumpAndroid {
     }
 
     g_state = previous_state;
+    run_depth_.fetch_sub(1, std::memory_order_relaxed);
   }
 
   void OnNonDelayedLooperCallback() override {
@@ -153,7 +155,7 @@ class MessagePumpAndroidStub : public base::MessagePumpAndroid {
 
   void Quit() override {
     CHECK(g_state);
-    if (g_state->run_depth > 1) {
+    if (run_depth_.load(std::memory_order_relaxed) > 1) {
       Waitable::GetInstance()->Quit();
     } else {
       MessagePumpAndroid::Quit();
@@ -161,7 +163,7 @@ class MessagePumpAndroidStub : public base::MessagePumpAndroid {
   }
 
   void ScheduleWork() override {
-    if (g_state && g_state->run_depth > 1) {
+    if (run_depth_.load(std::memory_order_relaxed) > 1) {
       Waitable::GetInstance()->Signal();
     } else {
       MessagePumpAndroid::ScheduleWork();
@@ -170,12 +172,18 @@ class MessagePumpAndroidStub : public base::MessagePumpAndroid {
 
   void ScheduleDelayedWork(
       const Delegate::NextWorkInfo& next_work_info) override {
-    if (g_state && g_state->run_depth > 1) {
+    if (run_depth_.load(std::memory_order_relaxed) > 1) {
       Waitable::GetInstance()->Signal();
     } else {
       MessagePumpAndroid::ScheduleDelayedWork(next_work_info);
     }
   }
+
+ private:
+  // Incremented/decremented on the Run() thread and read concurrently from
+  // other threads in ScheduleWork()/ScheduleDelayedWork(). Relaxed ordering
+  // suffices as no other state depends on its ordering.
+  std::atomic<int> run_depth_{0};
 };
 
 std::unique_ptr<base::MessagePump> CreateMessagePumpAndroidStub() {
