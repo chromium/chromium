@@ -1713,8 +1713,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             new NavigationPredictorBridge(
                     originalProfile, getLifecycleDispatcher(), this::isWarmOnResume);
 
-            if (NtpCustomizationUtils.isNtpThemeCustomizationEnabledByPolicy()
-                    && !isIncognitoWindow()) {
+            if (NtpCustomizationUtils.isNtpThemeEditableByUser() && !isIncognitoWindow()) {
                 CrossDeviceThemeTracker themeTracker =
                         CrossDeviceThemeTracker.getForProfile(originalProfile);
                 if (themeTracker != null) {
@@ -4338,7 +4337,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             NtpCustomizationPolicyManager.getInstance().onDeferredStartup();
         }
 
-        if (NtpCustomizationUtils.isNtpThemeCustomizationEnabledByPolicy()) {
+        if (NtpCustomizationUtils.isNtpThemeEditableByUser()) {
             NtpThemeDailyRefreshManager.getInstance().maybeSaveDailyRefreshAndReset(this);
             NtpSyncedThemeManager.getInstance().maybeFetchNextThemeCollectionImage();
         }

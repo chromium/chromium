@@ -112,7 +112,7 @@ public class NtpSyncedThemeManager
     public void onFinishNativeInitialization(Profile profile) {
         // On tablets, this method is called regardless of the policy, so guard here. The policy is
         // fixed for the lifetime of the process.
-        if (!NtpCustomizationUtils.isNtpThemeCustomizationEnabledByPolicy()) return;
+        if (!NtpCustomizationUtils.isNtpThemeEditableByUser()) return;
 
         if (mProfile == profile) return;
 

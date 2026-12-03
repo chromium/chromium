@@ -79,7 +79,7 @@ public class NtpCustomizationPromoManager {
             return false;
         }
 
-        if (!NtpCustomizationUtils.isNtpThemeCustomizationEnabled(windowAndroid, isLff)) {
+        if (!NtpCustomizationUtils.isNtpThemeEditableByUser(windowAndroid, isLff)) {
             return false;
         }
 
@@ -122,7 +122,7 @@ public class NtpCustomizationPromoManager {
      */
     public static boolean canShowCustomizationIph(
             Tab tab, WindowAndroid windowAndroid, boolean isLff) {
-        if (!NtpCustomizationUtils.isNtpThemeCustomizationEnabled(windowAndroid, isLff)) {
+        if (!NtpCustomizationUtils.isNtpThemeEditableByUser(windowAndroid, isLff)) {
             return false;
         }
 
@@ -153,7 +153,7 @@ public class NtpCustomizationPromoManager {
      * @param isLff Whether the current device is a large form factor (LFF) device.
      */
     public static boolean canTriggerCustomizationPromo(WindowAndroid windowAndroid, boolean isLff) {
-        return NtpCustomizationUtils.isNtpThemeCustomizationEnabled(windowAndroid, isLff);
+        return NtpCustomizationUtils.isNtpThemeEditableByUser(windowAndroid, isLff);
     }
 
     /**

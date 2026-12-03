@@ -1971,6 +1971,18 @@ public class CrossDeviceSettingImporterUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.XPLAT_SYNCED_SETUP_THEMES)
+    public void testIsThemeFeatureEnabled_PolicyThemeColorSet_ReturnsFalse() {
+        NtpCustomizationPolicyManager policyManager = mock(NtpCustomizationPolicyManager.class);
+        when(policyManager.isNtpCustomBackgroundEnabled()).thenReturn(true);
+        when(policyManager.getPolicyThemeColor()).thenReturn(0xFF1A73E8);
+        NtpCustomizationPolicyManager.setInstanceForTesting(policyManager);
+
+        CrossDeviceSettingImporter importer = initializeCrossDeviceSettingImporter();
+        assertFalse(importer.isThemeFeatureEnabled());
+    }
+
+    @Test
     @DisableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
     @EnableFeatures(ChromeFeatureList.XPLAT_SYNCED_SETUP_THEMES)
     public void testOnTabChange_ThemeSyncDisabled_DoesNotStallNonThemeImports() {

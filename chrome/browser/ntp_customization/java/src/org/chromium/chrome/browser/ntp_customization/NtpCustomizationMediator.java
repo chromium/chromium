@@ -345,7 +345,7 @@ public class NtpCustomizationMediator implements TemplateUrlServiceObserver {
         }
 
         if (!mIsNtpCustomizationSyncEnabled
-                && NtpCustomizationUtils.isNtpThemeCustomizationEnabled(
+                && NtpCustomizationUtils.isNtpThemeEditableByUser(
                         mWindowAndroid,
                         DeviceFormFactor.isNonMultiDisplayContextOnTablet(context))) {
             content.add(THEME);

@@ -268,7 +268,7 @@ public class NtpThemeDailyRefreshManager {
      */
     public void maybeSaveDailyRefreshAndReset(Context context) {
         if ((!mIsDailyUpdateApplied && !mShouldSkipDailyRefreshForThemeCollection)
-                || !NtpCustomizationUtils.isNtpThemeCustomizationEnabledByPolicy()) {
+                || !NtpCustomizationUtils.isNtpThemeEditableByUser()) {
             return;
         }
 

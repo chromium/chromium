@@ -176,6 +176,7 @@ public class NtpCustomizationUtilsUnitTest {
     public void tearDown() {
         // Clean up preferences to not affect other tests.
         NtpCustomizationUtils.resetSharedPreferenceForTesting();
+        ChromeSharedPreferences.getInstance().removeKey(ChromePreferenceKeys.IS_DSE_GOOGLE);
         ColorUtils.setInNightModeForTesting(false);
         // Clean up files.
         NtpCustomizationUtils.maybeDeleteFile(NtpCustomizationUtils.createBackgroundImageFile());
@@ -258,6 +259,7 @@ public class NtpCustomizationUtilsUnitTest {
     @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
     public void testIsNTPCustomizationSyncEnabledWithWindowAndroid_ThemeSyncEnabled() {
         NtpCustomizationPolicyManager.setInstanceForTesting(mPolicyManager);
+        when(mPolicyManager.getPolicyThemeColor()).thenReturn(null);
 
         when(mPolicyManager.isNtpCustomBackgroundEnabled()).thenReturn(false);
         assertFalse(
@@ -275,6 +277,16 @@ public class NtpCustomizationUtilsUnitTest {
                 NtpCustomizationUtils.isNTPCustomizationSyncEnabled(
                         mWindowAndroid, /* isLff= */ false));
 
+        // Setting BrowserThemeColor policy disables sync for both phones and LFF devices.
+        when(mPolicyManager.getPolicyThemeColor()).thenReturn(Color.BLUE);
+        assertFalse(
+                NtpCustomizationUtils.isNTPCustomizationSyncEnabled(
+                        mWindowAndroid, /* isLff= */ true));
+        assertFalse(
+                NtpCustomizationUtils.isNTPCustomizationSyncEnabled(
+                        mWindowAndroid, /* isLff= */ false));
+        when(mPolicyManager.getPolicyThemeColor()).thenReturn(null);
+
         // Disabling edge-to-edge only affects phones; LFF devices remain unaffected.
         mEdgeToEdgeStateProvider.detach();
         assertFalse(
@@ -290,13 +302,12 @@ public class NtpCustomizationUtilsUnitTest {
     public void testIsNTPCustomizationSyncEnabledWithWindowAndroid_ThemeSyncDisabled() {
         NtpCustomizationPolicyManager.setInstanceForTesting(mPolicyManager);
         when(mPolicyManager.isNtpCustomBackgroundEnabled()).thenReturn(true);
+        when(mPolicyManager.getPolicyThemeColor()).thenReturn(null);
 
         assertTrue(
-                NtpCustomizationUtils.isNtpThemeCustomizationEnabled(
-                        mWindowAndroid, /* isLff= */ true));
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ true));
         assertTrue(
-                NtpCustomizationUtils.isNtpThemeCustomizationEnabled(
-                        mWindowAndroid, /* isLff= */ false));
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ false));
 
         assertFalse(
                 NtpCustomizationUtils.isNTPCustomizationSyncEnabled(
@@ -310,47 +321,118 @@ public class NtpCustomizationUtilsUnitTest {
     public void testIsNtpThemeCustomizationEnabledWithWindowAndroid() {
         NtpCustomizationPolicyManager policyManager = mock(NtpCustomizationPolicyManager.class);
         NtpCustomizationPolicyManager.setInstanceForTesting(policyManager);
+        when(policyManager.getPolicyThemeColor()).thenReturn(null);
 
         // Case 1: returns false on tablet if policy is disabled.
         when(policyManager.isNtpCustomBackgroundEnabled()).thenReturn(false);
         assertFalse(
-                NtpCustomizationUtils.isNtpThemeCustomizationEnabled(
-                        mWindowAndroid, /* isLff= */ true));
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ true));
 
         // Case 2: Tablet - return true regardless of EdgeToEdge.
         when(policyManager.isNtpCustomBackgroundEnabled()).thenReturn(true);
         assertTrue(
-                NtpCustomizationUtils.isNtpThemeCustomizationEnabled(
-                        mWindowAndroid, /* isLff= */ true));
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ true));
 
         // Case 3: Phone - should return true if EdgeToEdge is enabled.
         assertTrue(
-                NtpCustomizationUtils.isNtpThemeCustomizationEnabled(
-                        mWindowAndroid, /* isLff= */ false));
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ false));
 
         // Case 4: Phone - should return false if EdgeToEdge is disabled.
         mEdgeToEdgeStateProvider.releaseSetDecorFitsSystemWindowToken(0);
         assertFalse(
-                NtpCustomizationUtils.isNtpThemeCustomizationEnabled(
-                        mWindowAndroid, /* isLff= */ false));
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ false));
         mEdgeToEdgeStateProvider.detach();
     }
 
     @Test
     @EnableFeatures({ChromeFeatureList.USE_WEB_UI_NTP_ANDROID})
+    @DisableFeatures({ChromeFeatureList.USE_WEB_UI_NTP_3P_DSE})
     public void testIsNtpThemeCustomizationEnabledWithWindowAndroid_WebUiNtpEnabled() {
         DeviceInfo.setIsDesktopForTesting(true);
         // Skips the early exit: !isNtpThemeCustomizationEnabledByPolicy()
         NtpCustomizationPolicyManager policyManager = mock(NtpCustomizationPolicyManager.class);
         NtpCustomizationPolicyManager.setInstanceForTesting(policyManager);
         when(policyManager.isNtpCustomBackgroundEnabled()).thenReturn(true);
+        when(policyManager.getPolicyThemeColor()).thenReturn(null);
 
+        assertTrue(
+                NtpCustomizationUtils.isNtpThemeSupportedForDevice(
+                        mWindowAndroid, /* isLff= */ false));
+        assertTrue(
+                NtpCustomizationUtils.isNtpThemeSupportedForDevice(
+                        mWindowAndroid, /* isLff= */ true));
+        assertFalse(NtpCustomizationUtils.isNtpThemeEditableByUser());
         assertFalse(
-                NtpCustomizationUtils.isNtpThemeCustomizationEnabled(
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ false));
+        assertFalse(
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ true));
+
+        // Switching to a 3P DSE without USE_WEB_UI_NTP_3P_DSE shows the Java NTP, so theme
+        // customization is supported and editable again.
+        ChromeSharedPreferences.getInstance()
+                .writeBoolean(ChromePreferenceKeys.IS_DSE_GOOGLE, false);
+        assertTrue(
+                NtpCustomizationUtils.isNtpThemeSupportedForDevice(
+                        mWindowAndroid, /* isLff= */ true));
+        assertTrue(NtpCustomizationUtils.isNtpThemeEditableByUser());
+        assertTrue(
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ true));
+    }
+
+    @Test
+    @DisableFeatures({ChromeFeatureList.USE_WEB_UI_NTP_ANDROID})
+    public void testIsNtpThemeSupportedForDevice_DesktopWithoutWebUiNtpEnabled() {
+        DeviceInfo.setIsDesktopForTesting(true);
+        NtpCustomizationPolicyManager.setInstanceForTesting(mPolicyManager);
+        when(mPolicyManager.isNtpCustomBackgroundEnabled()).thenReturn(true);
+        when(mPolicyManager.getPolicyThemeColor()).thenReturn(null);
+
+        assertTrue(
+                NtpCustomizationUtils.isNtpThemeSupportedForDevice(
+                        mWindowAndroid, /* isLff= */ true));
+        assertTrue(
+                NtpCustomizationUtils.isNtpThemeSupportedForDevice(
+                        mWindowAndroid, /* isLff= */ false));
+        assertTrue(NtpCustomizationUtils.isNtpThemeEditableByUser());
+        assertTrue(
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ true));
+    }
+
+    @Test
+    public void testIsNtpThemeSupportedForDevice() {
+        NtpCustomizationPolicyManager.setInstanceForTesting(mPolicyManager);
+
+        // Tablet / LFF and edge-to-edge phones stay supported even while policies disable editing.
+        when(mPolicyManager.isNtpCustomBackgroundEnabled()).thenReturn(true);
+        when(mPolicyManager.getPolicyThemeColor()).thenReturn(Color.BLUE);
+        assertTrue(
+                NtpCustomizationUtils.isNtpThemeSupportedForDevice(
+                        mWindowAndroid, /* isLff= */ true));
+        assertTrue(
+                NtpCustomizationUtils.isNtpThemeSupportedForDevice(
                         mWindowAndroid, /* isLff= */ false));
         assertFalse(
-                NtpCustomizationUtils.isNtpThemeCustomizationEnabled(
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ false));
+
+        when(mPolicyManager.isNtpCustomBackgroundEnabled()).thenReturn(false);
+        assertTrue(
+                NtpCustomizationUtils.isNtpThemeSupportedForDevice(
                         mWindowAndroid, /* isLff= */ true));
+        assertTrue(
+                NtpCustomizationUtils.isNtpThemeSupportedForDevice(
+                        mWindowAndroid, /* isLff= */ false));
+        assertFalse(
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ true));
+
+        // Non-edge-to-edge phones remain gated out.
+        mEdgeToEdgeStateProvider.releaseSetDecorFitsSystemWindowToken(0);
+        assertFalse(
+                NtpCustomizationUtils.isNtpThemeSupportedForDevice(
+                        mWindowAndroid, /* isLff= */ false));
+        assertTrue(
+                NtpCustomizationUtils.isNtpThemeSupportedForDevice(
+                        mWindowAndroid, /* isLff= */ true));
+        mEdgeToEdgeStateProvider.detach();
     }
 
     @Test
@@ -359,6 +441,7 @@ public class NtpCustomizationUtilsUnitTest {
         NtpCustomizationPolicyManager policyManager = mock(NtpCustomizationPolicyManager.class);
         NtpCustomizationPolicyManager.setInstanceForTesting(policyManager);
         when(policyManager.isNtpCustomBackgroundEnabled()).thenReturn(true);
+        when(policyManager.getPolicyThemeColor()).thenReturn(null);
 
         assertEquals(NtpBackgroundType.DEFAULT, NtpCustomizationUtils.getNtpBackgroundType());
 
@@ -2391,6 +2474,134 @@ public class NtpCustomizationUtilsUnitTest {
         NtpCustomizationUtils.resetNtpCustomBackgroundDataForPolicy();
         RobolectricUtil.runAllBackgroundAndUi();
         assertFalse(NtpCustomizationUtils.shouldSkipOsThemeColor());
+    }
+
+    @Test
+    public void testIsNtpThemeEditableByUser_PolicyThemeColor() {
+        ChromeSharedPreferences.getInstance()
+                .writeBoolean(ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_ENABLED, true);
+        ChromeSharedPreferences.getInstance()
+                .removeKey(ChromePreferenceKeys.NTP_CUSTOMIZATION_POLICY_THEME_COLOR);
+        NtpCustomizationPolicyManager.createInstanceForTesting();
+
+        assertTrue(NtpCustomizationUtils.isNtpThemeCustomizationEnabledByPolicy());
+        assertTrue(NtpCustomizationUtils.isNtpThemeEditableByUser());
+        assertTrue(
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ true));
+
+        ChromeSharedPreferences.getInstance()
+                .writeInt(ChromePreferenceKeys.NTP_CUSTOMIZATION_POLICY_THEME_COLOR, Color.BLUE);
+        NtpCustomizationPolicyManager.createInstanceForTesting();
+
+        assertTrue(NtpCustomizationUtils.isNtpThemeCustomizationEnabledByPolicy());
+        assertFalse(NtpCustomizationUtils.isNtpThemeEditableByUser());
+        assertFalse(
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ true));
+        assertFalse(
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ false));
+    }
+
+    @Test
+    public void testGetNtpBackgroundType_PolicyThemeColor() {
+        NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(IMAGE_FROM_DISK);
+
+        ChromeSharedPreferences.getInstance()
+                .writeInt(ChromePreferenceKeys.NTP_CUSTOMIZATION_POLICY_THEME_COLOR, Color.BLUE);
+        NtpCustomizationPolicyManager.createInstanceForTesting();
+        assertEquals(COLOR_FROM_HEX, NtpCustomizationUtils.getNtpBackgroundType());
+
+        ChromeSharedPreferences.getInstance()
+                .removeKey(ChromePreferenceKeys.NTP_CUSTOMIZATION_POLICY_THEME_COLOR);
+        NtpCustomizationPolicyManager.createInstanceForTesting();
+        assertEquals(IMAGE_FROM_DISK, NtpCustomizationUtils.getNtpBackgroundType());
+
+        ChromeSharedPreferences.getInstance()
+                .writeInt(ChromePreferenceKeys.NTP_CUSTOMIZATION_POLICY_THEME_COLOR, Color.BLUE);
+        ChromeSharedPreferences.getInstance()
+                .writeBoolean(ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_ENABLED, false);
+        NtpCustomizationPolicyManager.createInstanceForTesting();
+        assertEquals(DEFAULT, NtpCustomizationUtils.getNtpBackgroundType());
+    }
+
+    @Test
+    public void testGetPrimaryColorFromCustomizedThemeColor_PolicyThemeColor() {
+        int seedColor = Color.parseColor("#1A73E8");
+        ChromeSharedPreferences.getInstance()
+                .writeInt(ChromePreferenceKeys.NTP_CUSTOMIZATION_POLICY_THEME_COLOR, seedColor);
+        NtpCustomizationPolicyManager.createInstanceForTesting();
+        NtpCustomizationUtils.setCustomizedPrimaryColorToSharedPreference(Color.RED);
+
+        ColorUtils.setInNightModeForTesting(false);
+        Integer lightPrimary =
+                NtpCustomizationUtils.getPrimaryColorFromCustomizedThemeColor(
+                        mContext, /* checkDailyRefresh= */ false);
+        assertNotNull(lightPrimary);
+        assertEquals(
+                NtpCustomizationPolicyManager.getPolicyPrimaryColor(mContext, seedColor),
+                lightPrimary.intValue());
+
+        ColorUtils.setInNightModeForTesting(true);
+        Integer darkPrimary =
+                NtpCustomizationUtils.getPrimaryColorFromCustomizedThemeColor(
+                        mContext, /* checkDailyRefresh= */ false);
+        assertNotNull(darkPrimary);
+        assertEquals(
+                NtpCustomizationPolicyManager.getPolicyPrimaryColor(mContext, seedColor),
+                darkPrimary.intValue());
+        assertFalse(lightPrimary.equals(darkPrimary));
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.USE_WEB_UI_NTP_ANDROID})
+    @DisableFeatures({ChromeFeatureList.USE_WEB_UI_NTP_3P_DSE})
+    public void testGetPrimaryColorFromCustomizedThemeColor_PolicyThemeColor_WebUiNtpEnabled() {
+        DeviceInfo.setIsDesktopForTesting(true);
+        int seedColor = Color.parseColor("#1A73E8");
+        ChromeSharedPreferences.getInstance()
+                .writeInt(ChromePreferenceKeys.NTP_CUSTOMIZATION_POLICY_THEME_COLOR, seedColor);
+        NtpCustomizationPolicyManager.createInstanceForTesting();
+
+        // Cached BrowserThemeColor must not apply when WebUI NTP is shown on Android Desktop,
+        // while isNtpThemeSupportedForDevice() remains true so policy observation stays active.
+        assertTrue(
+                NtpCustomizationUtils.isNtpThemeSupportedForDevice(
+                        mWindowAndroid, /* isLff= */ true));
+        assertFalse(
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ true));
+        assertNull(NtpCustomizationUtils.getEffectivePolicyThemeColor());
+        assertEquals(DEFAULT, NtpCustomizationUtils.getNtpBackgroundType());
+        assertNull(
+                NtpCustomizationUtils.getPrimaryColorFromCustomizedThemeColor(
+                        mContext, /* checkDailyRefresh= */ false));
+
+        // WebUI-synced / user themes in SharedPreferences must still be served by
+        // getNtpBackgroundType() and getPrimaryColorFromCustomizedThemeColor() when WebUI NTP is
+        // active, without being overridden by BrowserThemeColor.
+        int userColor = Color.GREEN;
+        NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(COLOR_FROM_HEX);
+        ChromeSharedPreferences.getInstance()
+                .writeInt(ChromePreferenceKeys.NTP_CUSTOMIZATION_PRIMARY_COLOR, userColor);
+        assertEquals(COLOR_FROM_HEX, NtpCustomizationUtils.getNtpBackgroundType());
+        assertEquals(
+                Integer.valueOf(userColor),
+                NtpCustomizationUtils.getPrimaryColorFromCustomizedThemeColor(
+                        mContext, /* checkDailyRefresh= */ false));
+
+        // When WebUI NTP is not shown (3P DSE with USE_WEB_UI_NTP_3P_DSE disabled),
+        // BrowserThemeColor applies to the Java NTP.
+        ChromeSharedPreferences.getInstance()
+                .writeBoolean(ChromePreferenceKeys.IS_DSE_GOOGLE, false);
+        assertTrue(
+                NtpCustomizationUtils.isNtpThemeSupportedForDevice(
+                        mWindowAndroid, /* isLff= */ true));
+        assertEquals(
+                Integer.valueOf(seedColor), NtpCustomizationUtils.getEffectivePolicyThemeColor());
+        assertEquals(COLOR_FROM_HEX, NtpCustomizationUtils.getNtpBackgroundType());
+        assertEquals(
+                Integer.valueOf(
+                        NtpCustomizationPolicyManager.getPolicyPrimaryColor(mContext, seedColor)),
+                NtpCustomizationUtils.getPrimaryColorFromCustomizedThemeColor(
+                        mContext, /* checkDailyRefresh= */ false));
     }
 
     private NtpBackgroundDataColor createColorData(

@@ -121,6 +121,7 @@ public class NtpCustomizationMediatorUnitTest {
         NtpCustomizationConfigManager.setInstanceForTesting(mConfigManager);
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
         when(mNtpCustomizationPolicyManager.isNtpCustomBackgroundEnabled()).thenReturn(true);
+        when(mNtpCustomizationPolicyManager.getPolicyThemeColor()).thenReturn(null);
         NtpCustomizationPolicyManager.setInstanceForTesting(mNtpCustomizationPolicyManager);
 
         mE2EProvider = NtpCustomizationTestHelper.setupEdgeToEdge(mWindowAndroid);
@@ -433,6 +434,18 @@ public class NtpCustomizationMediatorUnitTest {
 
         assertTrue("List should contain THEME", listContent.contains(THEME));
         assertEquals(List.of(MVT, NTP_CARDS, THEME), listContent);
+    }
+
+    @Test
+    public void testBuildListContent_ExcludesThemeWhenPolicyThemeColorSet() {
+        when(mNtpCustomizationPolicyManager.getPolicyThemeColor()).thenReturn(0xFF1A73E8);
+
+        List<Integer> listContent = mMediator.buildListContent(mContext);
+
+        assertFalse(
+                "List should NOT contain THEME when BrowserThemeColor policy is set",
+                listContent.contains(THEME));
+        assertEquals(List.of(MVT, NTP_CARDS), listContent);
     }
 
     @Test

@@ -169,6 +169,9 @@ public final class ChromePreferenceKeys {
     public static final String NTP_CUSTOMIZATION_BACKGROUND_ENABLED =
             "Chrome.Policy.NtpCustomBackgroundEnabled";
 
+    public static final String NTP_CUSTOMIZATION_POLICY_THEME_COLOR =
+            "Chrome.Policy.BrowserThemeColor";
+
     /** The Uri of the NTP's background image. */
     public static final String NTP_CUSTOMIZATION_BACKGROUND_TYPE =
             "Chrome.NtpCustomization.NtpBackgroundImageType";
@@ -1073,6 +1076,7 @@ public final class ChromePreferenceKeys {
                 CROSS_DEVICE_IMPORTED_NON_NTP_SETTINGS,
                 CROSS_DEVICE_IMPORTED_ALL_SETTINGS,
                 NTP_CUSTOMIZATION_BACKGROUND_ENABLED,
+                NTP_CUSTOMIZATION_POLICY_THEME_COLOR,
                 NTP_CUSTOMIZATION_BACKGROUND_TYPE,
                 NTP_CUSTOMIZATION_THEME_COLOR_ID,
                 NTP_CUSTOMIZATION_BACKGROUND_COLOR,

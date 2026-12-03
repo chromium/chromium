@@ -16,8 +16,11 @@ import androidx.annotation.StringRes;
 import androidx.core.graphics.drawable.DrawableCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.color.DynamicColors;
+
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
 import org.chromium.chrome.browser.ntp_customization.R;
 import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorInfo.NtpThemeColorId;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataBase;
@@ -206,14 +209,22 @@ public class NtpThemeColorUtils {
 
     /**
      * Gets the background color from the given backgroundData. Returns the default background color
-     * if backgroundData is null.
+     * if backgroundData is null, or when the BrowserThemeColor enterprise policy is active on a
+     * device where DynamicColors is available (matching the Activity's dynamically tinted surface
+     * tokens). On devices without DynamicColors, falls back to the background colors computed in
+     * {@link
+     * org.chromium.chrome.browser.ntp_customization.policy.NtpCustomizationPolicyManager#createPolicyThemeColorInfo}.
      *
      * @param context Used to get a color's int value based on the theme.
      * @param backgroundData The NtpBackgroundDataBase instance.
      */
     public static @ColorInt int getBackgroundColorFromNtpBackgroundData(
             Context context, @Nullable NtpBackgroundDataBase backgroundData) {
-        if (backgroundData == null) return getDefaultBackgroundColor(context);
+        if (backgroundData == null
+                || (NtpCustomizationUtils.getEffectivePolicyThemeColor() != null
+                        && DynamicColors.isDynamicColorAvailable())) {
+            return getDefaultBackgroundColor(context);
+        }
 
         if (backgroundData
                 instanceof NtpBackgroundDataCustomizedColor ntpBackgroundDataCustomizedColor) {
@@ -269,7 +280,9 @@ public class NtpThemeColorUtils {
     public static @ColorInt int getPrimaryColorFromColorInfo(
             Context context, NtpThemeColorInfo colorInfo) {
         if (colorInfo instanceof NtpThemeColorFromHexInfo ntpThemeColorFromHexInfo) {
-            return ntpThemeColorFromHexInfo.primaryColorLight;
+            return ColorUtils.inNightMode(context)
+                    ? ntpThemeColorFromHexInfo.primaryColorDark
+                    : ntpThemeColorFromHexInfo.primaryColorLight;
         }
 
         return context.getColor(colorInfo.primaryColorResId);

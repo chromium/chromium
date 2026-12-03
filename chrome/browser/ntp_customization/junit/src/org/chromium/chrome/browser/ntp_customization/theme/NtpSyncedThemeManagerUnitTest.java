@@ -284,6 +284,21 @@ public class NtpSyncedThemeManagerUnitTest {
     }
 
     @Test
+    public void testOnFinishNativeInitialization_policyThemeColorSet_doesNotAttach() {
+        NtpCustomizationPolicyManager policyManager = mock(NtpCustomizationPolicyManager.class);
+        NtpCustomizationPolicyManager.setInstanceForTesting(policyManager);
+        when(policyManager.isNtpCustomBackgroundEnabled()).thenReturn(true);
+        when(policyManager.getPolicyThemeColor()).thenReturn(0xFF1A73E8);
+
+        mNtpSyncedThemeManager =
+                new NtpSyncedThemeManager(NtpCustomizationConfigManager.getInstance());
+        mNtpSyncedThemeManager.onFinishNativeInitialization(mProfile);
+
+        verify(mNatives, never()).getForProfile(any());
+        verify(mNatives, never()).getStoredContinuousThemeAndNotify(any());
+    }
+
+    @Test
     public void testOnFinishNativeInitialization_differentProfile_destroysPreviousState() {
         mNtpSyncedThemeManager = createInitializedManager();
         mNtpSyncedThemeManager.onFinishNativeInitialization(mOtherProfile);

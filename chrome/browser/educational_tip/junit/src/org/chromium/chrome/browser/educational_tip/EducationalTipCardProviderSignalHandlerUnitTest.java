@@ -198,6 +198,7 @@ public class EducationalTipCardProviderSignalHandlerUnitTest {
     @Test
     public void testCreateInputContext_NtpThemePromoCard() {
         when(mNtpCustomizationPolicyManager.isNtpCustomBackgroundEnabled()).thenReturn(true);
+        when(mNtpCustomizationPolicyManager.getPolicyThemeColor()).thenReturn(null);
         when(mActionDelegate.supportCustomizedNtpTheme()).thenReturn(true);
         NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(
                 NtpBackgroundType.CHROME_COLOR);

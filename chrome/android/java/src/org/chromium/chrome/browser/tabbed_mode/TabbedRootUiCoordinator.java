@@ -1661,14 +1661,16 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
         initTabGroupSyncController(originalProfile);
 
         boolean isTablet = DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity);
+        // Observe policy changes on supported devices even when WebUI NTP or policies disable user
+        // editing, while gating out non-edge-to-edge phones.
+        if (NtpCustomizationUtils.isNtpThemeSupportedForDevice(mWindowAndroid, isTablet)) {
+            NtpCustomizationPolicyManager.getInstance()
+                    .onFinishNativeInitialization(originalProfile);
+        }
         boolean isNtpThemeCustomizationEnabled =
-                isTablet
-                        || NtpCustomizationUtils.supportsEnableEdgeToEdgeOnTop(
-                                mWindowAndroid, isTablet);
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, isTablet);
         if (isNtpThemeCustomizationEnabled) {
             NtpSyncedThemeManager.getInstance().onFinishNativeInitialization(originalProfile);
-            NtpCustomizationPolicyManager.getInstance()
-                    .onFinishNativeInitialization(currentlySelectedProfile);
             if (NtpCustomizationUtils.isNTPCustomizationSyncEnabled()) {
                 NtpBackgroundDataSyncController.getInstance()
                         .onFinishNativeInitialization(originalProfile);

@@ -84,6 +84,7 @@ public class NtpCustomizationPromoManagerUnitTest {
         NtpCustomizationPolicyManager policyManager = mock(NtpCustomizationPolicyManager.class);
         NtpCustomizationPolicyManager.setInstanceForTesting(policyManager);
         when(policyManager.isNtpCustomBackgroundEnabled()).thenReturn(true);
+        when(policyManager.getPolicyThemeColor()).thenReturn(null);
         NtpCustomizationPromoManager.setEnableForTesting(true);
 
         mEdgeToEdgeStateProvider = NtpCustomizationTestHelper.setupEdgeToEdge(mWindowAndroid);
@@ -100,8 +101,7 @@ public class NtpCustomizationPromoManagerUnitTest {
     public void testCanTriggerCustomizationBottomSheet() {
         mFakeTimeTestRule.advanceMillis(Duration.ofDays(10).toMillis());
         assertTrue(
-                NtpCustomizationUtils.isNtpThemeCustomizationEnabled(
-                        mWindowAndroid, /* isLff= */ false));
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ false));
 
         NtpCustomizationConfigManager configManager = mock(NtpCustomizationConfigManager.class);
         NtpCustomizationConfigManager.setInstanceForTesting(configManager);
@@ -387,13 +387,11 @@ public class NtpCustomizationPromoManagerUnitTest {
         DeviceInfo.setIsDesktopForTesting(true);
         assertTrue(UrlOverrideUtils.isWebUiNtpOverrideEnabled());
         assertFalse(
-                NtpCustomizationUtils.isNtpThemeCustomizationEnabled(
-                        mWindowAndroid, /* isLff= */ false));
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ false));
         assertFalse(
-                NtpCustomizationUtils.isNtpThemeCustomizationEnabled(
-                        mWindowAndroid, /* isLff= */ true));
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ true));
 
-        // isNtpThemeCustomizationEnabled returning false disables the clank theme entry points:
+        // isNtpThemeEditableByUser returning false disables the clank theme entry points:
         // 1. Hides the theme tip bottom sheet.
         NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(NtpBackgroundType.DEFAULT);
         NtpCustomizationConfigManager configManager = mock(NtpCustomizationConfigManager.class);
@@ -424,13 +422,11 @@ public class NtpCustomizationPromoManagerUnitTest {
         DeviceInfo.setIsDesktopForTesting(true);
         assertFalse(UrlOverrideUtils.isWebUiNtpOverrideEnabled());
         assertTrue(
-                NtpCustomizationUtils.isNtpThemeCustomizationEnabled(
-                        mWindowAndroid, /* isLff= */ false));
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ false));
         assertTrue(
-                NtpCustomizationUtils.isNtpThemeCustomizationEnabled(
-                        mWindowAndroid, /* isLff= */ true));
+                NtpCustomizationUtils.isNtpThemeEditableByUser(mWindowAndroid, /* isLff= */ true));
 
-        // Verifies that when isNtpThemeCustomizationEnabled returns true and all other conditions
+        // Verifies that when isNtpThemeEditableByUser returns true and all other conditions
         // are satisfied, canTriggerCustomizationBottomSheet returns true
         NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(NtpBackgroundType.DEFAULT);
         NtpCustomizationConfigManager configManager = mock(NtpCustomizationConfigManager.class);
@@ -440,7 +436,7 @@ public class NtpCustomizationPromoManagerUnitTest {
                 NtpCustomizationPromoManager.canTriggerCustomizationBottomSheet(
                         mWindowAndroid, /* isLff= */ true, /* ntpOpenedCount= */ 2));
 
-        // Verifies that when isNtpThemeCustomizationEnabled returns true and all other conditions
+        // Verifies that when isNtpThemeEditableByUser returns true and all other conditions
         // are satisfied, canShowCustomizationIph returns true
         setThemeTipBottomSheetShownOutsideCoolDown();
         when(mTab.isIncognitoBranded()).thenReturn(false);

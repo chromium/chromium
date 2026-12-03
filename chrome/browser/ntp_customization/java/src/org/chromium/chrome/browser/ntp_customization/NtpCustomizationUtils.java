@@ -372,26 +372,47 @@ public class NtpCustomizationUtils {
     }
 
     /**
-     * Returns whether custom Ntp's background theme is enabled.
+     * Returns whether the user is allowed to edit the NTP background theme (custom background
+     * policy enabled, WebUI NTP override not active, and no enterprise BrowserThemeColor policy
+     * set).
+     */
+    public static boolean isNtpThemeEditableByUser() {
+        return isNtpThemeCustomizationEnabledByPolicy()
+                && !isWebUiNtpOverrideEnabled()
+                && NtpCustomizationPolicyManager.getInstance().getPolicyThemeColor() == null;
+    }
+
+    /**
+     * Returns whether the given window and form factor support NTP theme customization (either a
+     * tablet/LFF device or a phone on Android R+ with edge-to-edge enabled), independent of WebUI
+     * NTP override or enterprise policy.
+     */
+    public static boolean isNtpThemeSupportedForDevice(WindowAndroid windowAndroid, boolean isLff) {
+        if (isLff) return true;
+
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                && EdgeToEdgeStateProvider.isEdgeToEdgeEnabledForWindow(windowAndroid);
+    }
+
+    /**
+     * Returns whether the user can edit the NTP background theme on the given window/form factor.
      *
      * @param windowAndroid The instance of {@link WindowAndroid}
      * @param isLff Whether the current device is a large form factor (LFF) device.
      */
-    public static boolean isNtpThemeCustomizationEnabled(
-            WindowAndroid windowAndroid, boolean isLff) {
-        if (!isNtpThemeCustomizationEnabledByPolicy()) {
-            return false;
-        }
+    public static boolean isNtpThemeEditableByUser(WindowAndroid windowAndroid, boolean isLff) {
+        return isNtpThemeEditableByUser() && isNtpThemeSupportedForDevice(windowAndroid, isLff);
+    }
 
+    /**
+     * Returns the managed BrowserThemeColor if it applies to the Java NTP (i.e. not overridden by
+     * WebUI NTP), or null otherwise.
+     */
+    public static @Nullable @ColorInt Integer getEffectivePolicyThemeColor() {
         if (isWebUiNtpOverrideEnabled()) {
-            return false;
+            return null;
         }
-
-        if (isLff) return true;
-
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false;
-
-        return EdgeToEdgeStateProvider.isEdgeToEdgeEnabledForWindow(windowAndroid);
+        return NtpCustomizationPolicyManager.getInstance().getPolicyThemeColor();
     }
 
     /**
@@ -405,6 +426,13 @@ public class NtpCustomizationUtils {
         @NtpBackgroundType int imageType = getNtpBackgroundType();
         if (imageType == NtpBackgroundType.DEFAULT) {
             return null;
+        }
+
+        @Nullable
+        @ColorInt
+        Integer policyColor = getEffectivePolicyThemeColor();
+        if (policyColor != null) {
+            return NtpCustomizationPolicyManager.getPolicyPrimaryColor(context, policyColor);
         }
 
         NtpThemeDailyRefreshManager ntpThemeDailyRefreshManager =
@@ -510,11 +538,17 @@ public class NtpCustomizationUtils {
 
     /**
      * Gets the current NTP's background type from the SharedPreference. Returns
-     * NtpBackgroundType.DEFAULT if NTP theme customization is disabled by policy.
+     * NtpBackgroundType.DEFAULT if NTP theme customization is disabled by policy, or
+     * NtpBackgroundType.COLOR_FROM_HEX if BrowserThemeColor policy is active and not overridden by
+     * WebUI NTP.
      */
     public static @NtpBackgroundType int getNtpBackgroundType() {
         if (!isNtpThemeCustomizationEnabledByPolicy()) {
             return NtpBackgroundType.DEFAULT;
+        }
+
+        if (getEffectivePolicyThemeColor() != null) {
+            return NtpBackgroundType.COLOR_FROM_HEX;
         }
 
         return getNtpBackgroundTypeFromSharedPreference();
@@ -1224,9 +1258,8 @@ public class NtpCustomizationUtils {
     public static boolean supportsEnableEdgeToEdgeOnTop(
             WindowAndroid windowAndroid, boolean isLff) {
         return !isLff
-                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
                 && isNtpThemeCustomizationEnabledByPolicy()
-                && EdgeToEdgeStateProvider.isEdgeToEdgeEnabledForWindow(windowAndroid);
+                && isNtpThemeSupportedForDevice(windowAndroid, isLff);
     }
 
     /**
@@ -2027,6 +2060,7 @@ public class NtpCustomizationUtils {
         prefsManager.removeKey(NTP_CUSTOMIZATION_THEME_IS_SNACKBAR_SHOWN);
         prefsManager.removeKey(NTP_CUSTOMIZATION_LAST_APPLY_THEME_TIMESTAMP_MS);
         NtpBackgroundDataManager.resetSharedPreference();
+        NtpCustomizationPolicyManager.resetSharedPreferenceForTesting();
     }
 
     public static void setImageFetcherForTesting(ImageFetcher imageFetcher) {
@@ -2127,8 +2161,7 @@ public class NtpCustomizationUtils {
      */
     public static boolean isNTPCustomizationSyncEnabled(
             WindowAndroid windowAndroid, boolean isLff) {
-        return isNTPCustomizationSyncEnabled()
-                && isNtpThemeCustomizationEnabled(windowAndroid, isLff);
+        return isNTPCustomizationSyncEnabled() && isNtpThemeEditableByUser(windowAndroid, isLff);
     }
 
     /**
