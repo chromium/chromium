@@ -16,6 +16,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mockito;
 
+import org.chromium.base.test.transit.ActivityElement;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.DisableIf;
@@ -206,6 +207,7 @@ public class HubLayoutPublicTransitTest {
         newTabPage =
                 mCtaTestRule
                         .pauseAndResumeActivityTo(tabSwitcher)
+                        .withTimeout(ActivityElement.NEW_TASK_TIMEOUT_MS)
                         .arriveAt(
                                 RegularNewTabPageStation.newBuilder()
                                         .initSelectingExistingTab()
