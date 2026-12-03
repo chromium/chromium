@@ -43,6 +43,9 @@ class WebStateID;
 /// Processes the given `fileURL` for a file.
 - (void)processFileURL:(GURL)fileURL isPDF:(BOOL)isPDF;
 
+/// Processes the given `itemProvider` for a dropped file.
+- (void)processFileItemProvider:(NSItemProvider*)itemProvider isPDF:(BOOL)isPDF;
+
 /// Processes the given `itemProvider` for an image.
 - (void)processImageItemProvider:(NSItemProvider*)itemProvider
                          assetID:(NSString*)assetID

@@ -1040,6 +1040,21 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
       }));
 }
 
+- (void)processFileItemProvider:(NSItemProvider*)itemProvider
+                          isPDF:(BOOL)isPDF {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(_sequenceChecker);
+  if (!_items) {
+    return;
+  }
+
+  __weak __typeof(self) weakSelf = self;
+  LoadComposeboxDroppedFile(
+      itemProvider, isPDF,
+      base::BindOnce(^(ComposeboxDroppedFileResult result) {
+        [weakSelf didReadDroppedFile:std::move(result) isPDF:isPDF];
+      }));
+}
+
 - (void)processImageItemProvider:(NSItemProvider*)itemProvider
                          assetID:(NSString*)assetID
                           source:(ComposeboxInputItemSource)source {
@@ -2538,6 +2553,37 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
                       withData:data
                       mimeType:ComposeboxMimeTypeForContentType(contentType,
                                                                 isPDF)];
+}
+
+// Handles a dropped file read in memory by `LoadComposeboxDroppedFile`.
+- (void)didReadDroppedFile:(ComposeboxDroppedFileResult)result
+                     isPDF:(BOOL)isPDF {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(_sequenceChecker);
+  if (!_items) {
+    return;
+  }
+
+  switch (result.status) {
+    case ComposeboxDroppedFileStatus::kFailed:
+    case ComposeboxDroppedFileStatus::kTooLarge:
+      [self.delegate showSnackbarForItemUploadDidFail];
+      return;
+    case ComposeboxDroppedFileStatus::kSuccess:
+      break;
+  }
+
+  ComposeboxInputItemType itemType =
+      isPDF ? ComposeboxInputItemType::kComposeboxInputItemTypePDF
+            : ComposeboxInputItemType::kComposeboxInputItemTypeRawFile;
+  ComposeboxInputItem* item = [[ComposeboxInputItem alloc]
+      initWithComposeboxInputItemType:itemType
+                              assetID:[NSUUID UUID].UUIDString
+                               source:ComposeboxInputItemSource::kDragAndDrop];
+  item.title = result.file_name;
+  [self addItem:item];
+  [self startFileUploadForItem:item
+                      withData:result.data
+                      mimeType:std::move(result.mime_type)];
 }
 
 // Transitions `item` to `kUploading` and starts the contextual file upload.
