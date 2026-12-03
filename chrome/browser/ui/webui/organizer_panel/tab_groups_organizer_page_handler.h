@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 
+#include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
@@ -26,6 +27,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 
 class BrowserWindowInterface;
+class OrganizerPanelController;
 class Profile;
 class TabGroup;
 
@@ -97,6 +99,7 @@ class TabGroupsOrganizerPageHandler
   void OnTabGroupChanged(const TabGroupChange& change) override;
 
  private:
+  void OnOrganizerPanelStateChanged(OrganizerPanelController* controller);
   void OnContextMenuCommandExecuted(
       const tab_groups::TabGroupMenuAction& action);
   void OnContextMenuClosed();
@@ -116,6 +119,7 @@ class TabGroupsOrganizerPageHandler
       tab_group_sync_service_observation_{this};
   base::ScopedObservation<ProfileBrowserCollection, BrowserCollectionObserver>
       browser_collection_observation_{this};
+  base::CallbackListSubscription organizer_panel_subscription_;
   int latest_command_id_ = 0;
   ShowContextMenuCallback on_menu_closed_callback_;
   std::unique_ptr<tab_groups::STGTabsMenuModel> menu_model_;
