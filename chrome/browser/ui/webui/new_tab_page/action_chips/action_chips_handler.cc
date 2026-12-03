@@ -17,6 +17,7 @@
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips.mojom.h"
+#include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips_eligibility.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips_generator.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips_metrics.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/tab_id_generator.h"
@@ -155,8 +156,13 @@ ActionChipsHandler::ActionChipsHandler(
 ActionChipsHandler::~ActionChipsHandler() = default;
 
 void ActionChipsHandler::StartActionChipsRetrieval() {
+  RetrieveActionChips(/*should_throttle=*/false);
+}
+
+void ActionChipsHandler::RetrieveActionChips(bool should_throttle) {
   const auto start_time = base::TimeTicks::Now();
-  if (!page_.is_bound()) {
+  if (!page_.is_bound() || !action_chips::AreActionChipsEligible(profile_)) {
+    last_processed_url_.reset();
     return;
   }
 
@@ -170,9 +176,10 @@ void ActionChipsHandler::StartActionChipsRetrieval() {
 
   const GURL current_url =
       tab != nullptr ? tab->GetContents()->GetLastCommittedURL() : GURL();
-  if (ShouldThrottleRetrieval(current_url)) {
+  if (should_throttle && last_processed_url_ == current_url) {
     return;
   }
+  last_processed_url_ = current_url;
 
   action_chips_generator_->GenerateActionChips(
       std::move(tab),
@@ -201,7 +208,9 @@ void ActionChipsHandler::SetActionChipsVisibility(bool is_visible) {
 
 void ActionChipsHandler::SendActionChipsToUi(base::TimeTicks start_time,
                                              std::vector<ActionChipPtr> chips) {
-  if (!page_.is_bound()) {
+  // Re-check eligibility because `GenerateActionChips()` is asynchronous and
+  // the profile may lose eligibility while a request is in flight.
+  if (!page_.is_bound() || !action_chips::AreActionChipsEligible(profile_)) {
     return;
   }
   if (chips.size() <= 1) {
@@ -229,7 +238,7 @@ void ActionChipsHandler::OnTabStripModelChanged(
   if (!IsTabReadyForActionChipsRetrieval(web_contents_.get(), change)) {
     return;
   }
-  StartActionChipsRetrieval();
+  RetrieveActionChips(/*should_throttle=*/true);
 }
 
 bool ActionChipsHandler::UpdateTabStripModelObservation() {
@@ -247,18 +256,9 @@ void ActionChipsHandler::OnBrowserWindowInterfaceChanged() {
   if (!UpdateTabStripModelObservation()) {
     return;
   }
-  last_processed_url_.reset();
-  StartActionChipsRetrieval();
+  RetrieveActionChips(/*should_throttle=*/false);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
-
-bool ActionChipsHandler::ShouldThrottleRetrieval(const GURL& current_url) {
-  if (last_processed_url_ == current_url) {
-    return true;
-  }
-  last_processed_url_ = current_url;
-  return false;
-}
 
 void ActionChipsHandler::OnVisibilityChanged() {
   if (profile_->GetPrefs()->GetBoolean(prefs::kNtpToolChipsVisible)) {

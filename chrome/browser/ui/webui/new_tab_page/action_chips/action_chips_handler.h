@@ -76,15 +76,16 @@ class ActionChipsHandler : public action_chips::mojom::ActionChipsHandler
 #endif
 
  private:
+  // Starts retrieving action chips if eligible. When `should_throttle` is true
+  // (used for C++ tab-strip refreshes), skips retrieval if the most recent
+  // tab's URL matches `last_processed_url_`. Mojo mount/remount calls and
+  // browser-window changes pass `false` to always retrieve fresh chips.
+  void RetrieveActionChips(bool should_throttle);
+
   void SendActionChipsToUi(
       base::TimeTicks start_time,
       std::vector<action_chips::mojom::ActionChipPtr> chips);
 
-  // Returns true if chips retrieval should not occur in the current call.
-  // This method was introduced to address the issue of jittering experience
-  // when the user switches among multiple NTPs without a change in the most
-  // recent tab.
-  bool ShouldThrottleRetrieval(const GURL& current_url);
   void OnVisibilityChanged();
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -104,6 +105,8 @@ class ActionChipsHandler : public action_chips::mojom::ActionChipsHandler
   base::CallbackListSubscription browser_window_interface_subscription_;
 #endif
 
+  // Tracks the most recent tab URL used for retrieval to avoid chip jitter when
+  // switching among multiple NTPs without a change in the most recent tab.
   std::optional<GURL> last_processed_url_;
   bool has_recorded_any_shown_ = false;
 

@@ -19,7 +19,9 @@
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
@@ -36,6 +38,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "components/contextual_search/pref_names.h"
 #include "components/omnibox/browser/fusebox_action.mojom.h"
+#include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
 #include "components/search/ntp_features.h"
 #include "components/search_engines/template_url.h"
@@ -50,6 +53,7 @@
 #include "content/public/test/test_web_ui.h"
 #include "content/public/test/web_contents_tester.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -281,7 +285,12 @@ class TabStripModelFixture {
 
 class ActionChipsHandlerTest : public testing::Test {
  public:
-  ActionChipsHandlerTest() = default;
+  ActionChipsHandlerTest() {
+    scoped_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{ntp_features::kNtpNextFeatures,
+                              ntp_features::kNtpScaledActionChips},
+        /*disabled_features=*/{});
+  }
   void SetUp() override {
     testing::Test::SetUp();
 
@@ -291,8 +300,22 @@ class ActionChipsHandlerTest : public testing::Test {
     profile_builder.AddTestingFactory(
         TemplateURLServiceFactory::GetInstance(),
         base::BindRepeating(&TemplateURLServiceFactory::BuildInstanceFor));
+    profile_builder.AddTestingFactory(
+        AimEligibilityServiceFactory::GetInstance(),
+        base::BindRepeating([](content::BrowserContext* context)
+                                -> std::unique_ptr<KeyedService> {
+          auto* profile = Profile::FromBrowserContext(context);
+          return std::make_unique<testing::NiceMock<MockAimEligibilityService>>(
+              *profile->GetPrefs(),
+              TemplateURLServiceFactory::GetForProfile(profile),
+              /*url_loader_factory=*/nullptr,
+              /*identity_manager=*/nullptr);
+        }));
     profile_builder.SetPath(profile_dir_.GetPath());
     profile_ = profile_builder.Build();
+    mock_aim_service_ =
+        static_cast<testing::NiceMock<MockAimEligibilityService>*>(
+            AimEligibilityServiceFactory::GetForProfile(profile_.get()));
 
     profile_->GetPrefs()->SetBoolean(prefs::kNtpToolChipsVisible, true);
 
@@ -346,6 +369,9 @@ class ActionChipsHandlerTest : public testing::Test {
   std::unique_ptr<content::TestWebUI> web_ui_;
   std::unique_ptr<FakeActionChipsHandler> handler_;
   raw_ptr<MockActionChipsGenerator> mock_action_chips_generator_ = nullptr;
+  raw_ptr<testing::NiceMock<MockAimEligibilityService>> mock_aim_service_ =
+      nullptr;
+  base::test::ScopedFeatureList scoped_feature_list_;
 
   const tabs::TabModel::PreventFeatureInitializationForTesting prevent_;
   variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{
@@ -660,36 +686,41 @@ TEST_F(ActionChipsHandlerTest, DiscardWebContentsDoesNotCrash) {
 
 TEST_F(ActionChipsHandlerTest,
        RetrievalIsThrottledWhenMostRecentTabUrlHasNotChanged) {
-  // 1. Initial call (no tabs, URL is empty). Should trigger retrieval.
+  // 1. Initial mount call (no tabs, URL is empty). Triggers retrieval.
   EXPECT_CALL(*mock_action_chips_generator_, GenerateActionChips(_, _))
       .Times(1);
   handler().StartActionChipsRetrieval();
+  testing::Mock::VerifyAndClearExpectations(mock_action_chips_generator_);
 
-  // 2. Second call with same state (still no tabs). Should be throttled.
+  // 2. Add an ignored tab (index 1) and switch back to NTP (index 0).
+  // Observer refresh sees the same empty URL and is throttled.
+  AddTab(GURL("about:blank"), u"Blank");
   EXPECT_CALL(*mock_action_chips_generator_, GenerateActionChips(_, _))
       .Times(0);
-  handler().StartActionChipsRetrieval();
-
-  // 3. Add a tab. Now most recent URL is "https://example.com".
+  tab_strip_model_fixture_->Activate(/*index=*/0);
   testing::Mock::VerifyAndClearExpectations(mock_action_chips_generator_);
+
+  // 3. Add a valid tab (index 2, "https://example.com") and activate NTP.
+  // Most recent URL changed, so observer refresh triggers retrieval.
   AddTab(GURL("https://example.com"), u"Example");
-
   EXPECT_CALL(*mock_action_chips_generator_, GenerateActionChips(_, _))
       .Times(1);
-  handler().StartActionChipsRetrieval();
+  tab_strip_model_fixture_->Activate(/*index=*/0);
+  testing::Mock::VerifyAndClearExpectations(mock_action_chips_generator_);
 
-  // 4. Call again with same tab. Should be throttled.
+  // 4. Switch away and back to NTP with the same tab URL. Throttled.
+  tab_strip_model_fixture_->Activate(/*index=*/2);
   EXPECT_CALL(*mock_action_chips_generator_, GenerateActionChips(_, _))
       .Times(0);
-  handler().StartActionChipsRetrieval();
-
-  // 5. Navigate the tab to a new URL.
+  tab_strip_model_fixture_->Activate(/*index=*/0);
   testing::Mock::VerifyAndClearExpectations(mock_action_chips_generator_);
-  SetTabUrl(1, GURL("https://example.org"));
 
+  // 5. Navigate the tab to a new URL and activate NTP. Triggers retrieval.
+  SetTabUrl(2, GURL("https://example.org"));
+  tab_strip_model_fixture_->Activate(/*index=*/2);
   EXPECT_CALL(*mock_action_chips_generator_, GenerateActionChips(_, _))
       .Times(1);
-  handler().StartActionChipsRetrieval();
+  tab_strip_model_fixture_->Activate(/*index=*/0);
 }
 
 TEST_F(ActionChipsHandlerTest, ContextSharingDisabled) {
@@ -699,6 +730,11 @@ TEST_F(ActionChipsHandlerTest, ContextSharingDisabled) {
       static_cast<int>(
           contextual_search::SearchContentSharingSettingsValue::kDisabled));
 
+  // Add a tab that would normally become the recent tab chip.
+  AddTab(GURL("https://www.example.com"), u"Example Tab");
+  tab_strip_model_fixture_->Activate(/*index=*/0);
+  page_.FlushForTesting();
+
   std::vector<ActionChipPtr> actual_chips;
   base::RunLoop run_loop;
   EXPECT_CALL(page_, OnActionChipsChanged(_))
@@ -707,10 +743,6 @@ TEST_F(ActionChipsHandlerTest, ContextSharingDisabled) {
             actual_chips = std::move(action_chips);
             run_loop.Quit();
           });
-
-  // Add a tab that would normally become the recent tab chip.
-  AddTab(GURL("https://www.example.com"), u"Example Tab");
-  tab_strip_model_fixture_->Activate(/*index=*/0);
 
   // Act
   handler().StartActionChipsRetrieval();
@@ -739,6 +771,71 @@ TEST_F(ActionChipsHandlerTest, ActionChipVisbilityChanged) {
   // Ensure `OnActionChipsChanged` is called when visibility changes to true.
   EXPECT_CALL(page_, OnActionChipsChanged(_)).Times(1);
   profile_->GetPrefs()->SetBoolean(prefs::kNtpToolChipsVisible, true);
+  page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&page_);
+}
+
+TEST_F(ActionChipsHandlerTest, DoesNotRetrieveOrRecordMetricsWhenIneligible) {
+  base::OnceCallback<void(std::vector<ActionChipPtr>)> in_flight_callback;
+  EXPECT_CALL(*mock_action_chips_generator_, GenerateActionChips(_, _))
+      .WillOnce(
+          [&in_flight_callback](
+              base::optional_ref<const tabs::TabInterface>,
+              base::OnceCallback<void(std::vector<ActionChipPtr>)> callback) {
+            in_flight_callback = std::move(callback);
+          });
+  handler().StartActionChipsRetrieval();
+  ASSERT_TRUE(in_flight_callback);
+  testing::Mock::VerifyAndClearExpectations(mock_action_chips_generator_);
+
+  // Profile loses eligibility at runtime.
+  ON_CALL(*mock_aim_service_, IsAimEligible()).WillByDefault(Return(false));
+  ON_CALL(*mock_aim_service_, IsFuseboxEligible()).WillByDefault(Return(false));
+
+  EXPECT_CALL(*mock_action_chips_generator_, GenerateActionChips(_, _))
+      .Times(0);
+  EXPECT_CALL(page_, OnActionChipsChanged(_)).Times(0);
+
+  // In-flight callback from before becoming ineligible is dropped without
+  // recording metrics.
+  std::move(in_flight_callback)
+      .Run(MakeActionChipsVector(
+          MakeActionChip(CreateStaticDeepSearchChip()),
+          MakeActionChip(CreateStaticImageGenerationChip())));
+
+  // Subsequent Mojo calls and tab-strip refreshes are also suppressed.
+  handler().StartActionChipsRetrieval();
+  AddTab(GURL("https://www.example.com"), u"Example Tab");
+  tab_strip_model_fixture_->Activate(/*index=*/0);
+  page_.FlushForTesting();
+
+  histogram_tester_.ExpectTotalCount("NewTabPage.ActionChips.Shown2", 0);
+  histogram_tester_.ExpectTotalCount("NewTabPage.ActionChips.AnyShown", 0);
+  histogram_tester_.ExpectTotalCount(
+      "NewTabPage.ActionChips.Handler.ActionChipsRetrievalLatency", 0);
+}
+
+TEST_F(ActionChipsHandlerTest,
+       MojoStartActionChipsRetrievalBypassesUrlThrottleOnRemount) {
+  AddTab(GURL("https://www.example.com"), u"Example Tab");
+
+  // 1. An observer refresh (`OnTabStripModelChanged`) caches the current tab
+  // URL.
+  EXPECT_CALL(page_, OnActionChipsChanged(_)).Times(1);
+  tab_strip_model_fixture_->Activate(/*index=*/0);
+  page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&page_);
+
+  // 2. A subsequent mount/remount Mojo `StartActionChipsRetrieval()` call from
+  // `connectedCallback()` for the same URL is not throttled.
+  EXPECT_CALL(page_, OnActionChipsChanged(_)).Times(1);
+  handler().StartActionChipsRetrieval();
+  page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&page_);
+
+  // 3. Repeated Mojo remount calls for the same URL still receive chips.
+  EXPECT_CALL(page_, OnActionChipsChanged(_)).Times(1);
+  handler().StartActionChipsRetrieval();
   page_.FlushForTesting();
   testing::Mock::VerifyAndClearExpectations(&page_);
 }
