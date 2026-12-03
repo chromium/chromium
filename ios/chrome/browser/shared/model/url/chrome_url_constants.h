@@ -232,6 +232,11 @@ inline constexpr char kGeminiExtensionsURL[] = "https://gemini.google.com/apps";
 inline constexpr char kGeminiAppStorePromoURL[] =
     "https://www.google.com/chrome/mobile/#scrollable-gemini-in-chrome-slide-1";
 
+// Default URL opened when the user taps the Gemini Chrome Tip in the Magic
+// Stack.
+inline constexpr char kGeminiMagicStackTipURL[] =
+    "https://artsandculture.google.com/entity/impressionism/m03xj1";
+
 // URL for the Connected Apps Settings row.
 inline constexpr char kConnectedAppsURL[] =
     "https://myactivity.google.com/search-services/apps?pli=1";
