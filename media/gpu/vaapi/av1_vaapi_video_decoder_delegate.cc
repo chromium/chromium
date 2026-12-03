@@ -710,6 +710,15 @@ bool FillAV1SliceParameters(
     base::span<const uint8_t> data,
     std::vector<VASliceParameterBufferAV1>& va_slice_params) {
   CHECK_GT(tile_columns, 0u);
+  // Restrict the maximum number of tiles in order to avoid sending too many
+  // buffers to the driver. We use 128 as the limit since that's the largest
+  // number of tiles for defined levels in A.3 of the AV1 specification.
+  constexpr size_t kMaxNumTiles = 128;
+  if (tile_buffers.size() > kMaxNumTiles) {
+    DLOG(ERROR) << "Too many tiles for the VA-API driver: "
+                << tile_buffers.size() << " > " << kMaxNumTiles;
+    return false;
+  }
   const uint16_t num_tiles = base::checked_cast<uint16_t>(tile_buffers.size());
   va_slice_params.resize(num_tiles);
   for (uint16_t tile = 0; tile < num_tiles; ++tile) {
