@@ -6,6 +6,7 @@
 
 #include <stddef.h>
 
+#include <algorithm>
 #include <memory>
 #include <set>
 #include <string>
@@ -99,6 +100,8 @@ const char kErrorFailToShowInputView[] =
 const char kErrorFailToHideInputView[] =
     "Unable to hide the input view window because the keyboard is not enabled.";
 const char kErrorRouterNotAvailable[] = "The router is not available.";
+const char kErrorEngineNotCurrent[] =
+    "The engine is not the current IME bridge handler.";
 const char kErrorInvalidInputMethod[] = "Input method not found.";
 const char kErrorSpellCheckNotAvailable[] =
     "Spellcheck service is not available.";
@@ -116,9 +119,18 @@ InputMethodEngine* GetEngineIfActive(content::BrowserContext* browser_context,
   Profile* profile = Profile::FromBrowserContext(browser_context);
   extensions::InputImeEventRouter* event_router =
       extensions::GetInputImeEventRouter(profile);
-  DCHECK(event_router) << kErrorRouterNotAvailable;
+  CHECK(event_router) << kErrorRouterNotAvailable;
   InputMethodEngine* engine =
       event_router->GetEngineIfActive(extension_id, error);
+  if (!engine) {
+    // `event_router->GetEngineIfActive()` populates `error` on failure.
+    CHECK(!error->empty());
+    return nullptr;
+  }
+  if (ash::IMEBridge::Get()->GetCurrentEngineHandler() != engine) {
+    *error = kErrorEngineNotCurrent;
+    return nullptr;
+  }
   return engine;
 }
 
@@ -318,14 +330,23 @@ InputMethodPrivateOpenOptionsPageFunction::Run() {
 
 ExtensionFunction::ResponseAction
 InputMethodPrivateGetSurroundingTextFunction::Run() {
+  std::optional<GetSurroundingText::Params> params =
+      GetSurroundingText::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  std::string error;
+  InputMethodEngine* engine =
+      GetEngineIfActive(browser_context(), extension_id(), &error);
+  if (!engine) {
+    return RespondNow(Error(InformativeError(error, static_function_name())));
+  }
+
   ash::TextInputTarget* input_context =
       ash::IMEBridge::Get()->GetInputContextHandler();
   if (!input_context)
     return RespondNow(Error(InformativeError(
         kErrorInputContextHandlerNotAvailable, static_function_name())));
 
-  std::optional<GetSurroundingText::Params> params =
-      GetSurroundingText::Params::Create(args());
   if (params->before_length < 0 || params->after_length < 0)
     return RespondNow(Error(InformativeError(
         base::StringPrintf("%s before_length = %d, after_length = %d.",
@@ -346,16 +367,21 @@ InputMethodPrivateGetSurroundingTextFunction::Run() {
   // Makes sure |selection_start| is less or equals to |selection_end|.
   if (selection_start > selection_end)
     std::swap(selection_start, selection_end);
+  // Complex rich text editors can transiently report stale/out-of-range
+  // selection bounds, so fall back to an undefined result rather than crashing.
+  if (selection_end > info.surrounding_text.length()) {
+    return RespondNow(WithArguments(base::Value()));
+  }
 
   uint32_t text_before_end = selection_start;
   uint32_t text_before_start = text_before_end > param_before_length
                                    ? text_before_end - param_before_length
                                    : 0;
   uint32_t text_after_start = selection_end;
-  uint32_t text_after_end =
-      text_after_start + param_after_length < info.surrounding_text.length()
-          ? text_after_start + param_after_length
-          : info.surrounding_text.length();
+  size_t text_after_end =
+      text_after_start +
+      std::min<size_t>(info.surrounding_text.length() - text_after_start,
+                       param_after_length);
 
   ret.Set("before",
           info.surrounding_text.substr(text_before_start,

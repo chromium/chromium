@@ -2,32 +2,74 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <limits>
 #include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "ash/constants/ash_pref_names.h"
 #include "ash/constants/ash_switches.h"
 #include "base/command_line.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/i18n/language_tag.h"
-#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/strings/stringprintf.h"
+#include "base/strings/utf_string_conversions.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
+#include "base/values.h"
+#include "chrome/browser/ash/extensions/input_method_api.h"
 #include "chrome/browser/ash/extensions/input_method_event_router.h"
+#include "chrome/browser/ash/login/test/login_manager_mixin.h"
+#include "chrome/browser/ash/profiles/profile_helper.h"
+#include "chrome/browser/extensions/api/input_ime/input_ime_api.h"
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/ash/login/user_adding_screen.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/chrome_test_path_utils.h"
+#include "chrome/test/base/mixin_based_in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/prefs/pref_service.h"
+#include "components/session_manager/core/session_manager.h"
+#include "components/user_manager/user_manager.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "extensions/browser/api/test/test_api.h"
+#include "extensions/browser/api_test_utils.h"
+#include "extensions/browser/background_script_executor.h"
+#include "extensions/browser/extension_function.h"
+#include "extensions/browser/extension_function_dispatcher.h"
+#include "extensions/common/extension.h"
+#include "extensions/common/extension_builder.h"
+#include "extensions/common/extension_id.h"
+#include "extensions/common/manifest_handlers/input_components_handler.h"
+#include "extensions/common/mojom/extra_response_data.mojom.h"
+#include "extensions/common/mojom/response_wrapper.mojom.h"
 #include "extensions/common/switches.h"
+#include "extensions/test/extension_background_page_waiter.h"
 #include "extensions/test/extension_test_message_listener.h"
+#include "extensions/test/test_extension_dir.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/base_window.h"
 #include "ui/base/ime/ash/extension_ime_util.h"
 #include "ui/base/ime/ash/ime_bridge.h"
 #include "ui/base/ime/ash/input_method_descriptor.h"
 #include "ui/base/ime/ash/input_method_manager.h"
 #include "ui/base/ime/ash/input_method_util.h"
+#include "ui/base/ime/ash/mock_ime_input_context_handler.h"
+#include "ui/base/ime/ash/text_input_method.h"
+#include "ui/base/ime/ash/text_input_target.h"
+#include "ui/base/ime/text_input_type.h"
+#include "ui/gfx/range/range.h"
+#include "url/gurl.h"
 
 namespace {
 
@@ -175,4 +217,292 @@ IN_PROC_BROWSER_TEST_F(ExtensionInputMethodApiTest, ImeMenuAPITest) {
 
 IN_PROC_BROWSER_TEST_F(ExtensionInputMethodApiTest, Settings) {
   ASSERT_TRUE(RunExtensionTest("input_method/settings")) << message_;
+}
+
+namespace {
+
+scoped_refptr<extensions::InputMethodPrivateGetSurroundingTextFunction>
+MakeGetSurroundingTextFunction(const extensions::Extension* extension) {
+  auto function = base::MakeRefCounted<
+      extensions::InputMethodPrivateGetSurroundingTextFunction>();
+  function->SetName(extensions::InputMethodPrivateGetSurroundingTextFunction::
+                        static_function_name());
+  function->set_extension(extension);
+  return function;
+}
+
+void ExpectSurroundingTextDict(const base::DictValue& info,
+                               std::string_view expected_before,
+                               std::string_view expected_selected,
+                               std::string_view expected_after) {
+  EXPECT_THAT(info.FindStr("before"), testing::Optional(expected_before));
+  EXPECT_THAT(info.FindStr("selected"), testing::Optional(expected_selected));
+  EXPECT_THAT(info.FindStr("after"), testing::Optional(expected_after));
+}
+
+void ExpectGetSurroundingText(Profile* profile,
+                              const extensions::Extension* extension,
+                              std::string_view expected_before,
+                              std::string_view expected_selected,
+                              std::string_view expected_after,
+                              int before_length = 100,
+                              int after_length = 100) {
+  std::optional<base::Value> result =
+      extensions::api_test_utils::RunFunctionAndReturnSingleResult(
+          MakeGetSurroundingTextFunction(extension),
+          base::StringPrintf("[%d, %d]", before_length, after_length), profile);
+  ASSERT_TRUE(result && result->is_dict());
+  ExpectSurroundingTextDict(result->GetDict(), expected_before,
+                            expected_selected, expected_after);
+}
+
+void ExpectGetSurroundingTextError(Profile* profile,
+                                   const extensions::Extension* extension,
+                                   std::string_view expected_error_substring,
+                                   int before_length = 100,
+                                   int after_length = 100) {
+  std::string error = extensions::api_test_utils::RunFunctionAndReturnError(
+      MakeGetSurroundingTextFunction(extension),
+      base::StringPrintf("[%d, %d]", before_length, after_length), profile);
+  EXPECT_THAT(error, testing::HasSubstr(expected_error_substring))
+      << "ext_id=" << extension->id();
+}
+
+void ActivateTestIme(const extensions::ExtensionId& extension_id) {
+  const std::string ime_id =
+      ash::extension_ime_util::GetInputMethodID(extension_id, "test_ime");
+  auto active_state = InputMethodManager::Get()->GetActiveIMEState();
+  active_state->SetEnabledExtensionImes({ime_id});
+  active_state->ChangeInputMethod(ime_id, /*show_message=*/false);
+}
+
+void FocusTextFieldWithValue(BrowserWindowInterface* browser,
+                             std::string_view text_value,
+                             std::optional<int> selection_pos = std::nullopt) {
+  const int caret = selection_pos.value_or(static_cast<int>(text_value.size()));
+  browser->GetWindow()->Show();
+  browser->GetWindow()->Activate();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser, GURL("data:text/html,<input id='text' type='text'>")));
+  ASSERT_TRUE(content::ExecJs(
+      browser->GetTabStripModel()->GetActiveWebContents(),
+      content::JsReplace("const el = document.getElementById('text');"
+                         "el.value = $1; el.focus();"
+                         "el.setSelectionRange($2, $2);",
+                         text_value, caret)));
+
+  const std::u16string expected_text = base::UTF8ToUTF16(text_value);
+  const gfx::Range expected_selection(caret, caret);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    auto* bridge = ash::IMEBridge::Get();
+    auto* input_context = bridge->GetInputContextHandler();
+    if (!input_context ||
+        bridge->GetCurrentInputContext().type != ui::TEXT_INPUT_TYPE_TEXT) {
+      return false;
+    }
+    const ash::SurroundingTextInfo info =
+        input_context->GetSurroundingTextInfo();
+    return info.surrounding_text == expected_text &&
+           info.selection_range == expected_selection;
+  }));
+}
+
+class FakeSurroundingTextInputContextHandler
+    : public ash::MockIMEInputContextHandler {
+ public:
+  explicit FakeSurroundingTextInputContextHandler(ash::SurroundingTextInfo info)
+      : info_(std::move(info)) {}
+  ash::SurroundingTextInfo GetSurroundingTextInfo() override { return info_; }
+
+ private:
+  ash::SurroundingTextInfo info_;
+};
+
+// Manifest whose key maps to "ilanclmaeigfpnmdlgelmhkpkegdioip" (allowlisted by
+// ExtensionInputMethodApiTest).
+constexpr char kAllowlistedImeManifest[] =
+    "{\"key\":\"MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC9fDu8apG3Dz72XTT3Ym1SfG"
+    "t06tdowTlYQ+3lGlCbVpfnMOmewgRgYxzUtUPso9aQERZcmI2+7UtbWjtk6/usl9Hr7a1JBQw"
+    "faUoUygEe56ajUeZhe/ErkH5CXT84U0pokfPr5vMvc7RVPduU+UBiF0DnGb/hSpzz/1UhJ5H9"
+    "AwIDAQAB\",\"name\":\"Test IME\",\"version\":\"1.0\","
+    "\"manifest_version\":3,"
+    "\"background\":{\"service_worker\":\"background.js\"},"
+    "\"permissions\":[\"input\",\"inputMethodPrivate\"],"
+    "\"input_components\":[{\"name\":\"Test IME\",\"id\":\"test_ime\","
+    "\"language\":\"en\",\"layouts\":[\"us\"]}]}";
+
+}  // namespace
+
+IN_PROC_BROWSER_TEST_F(ExtensionInputMethodApiTest,
+                       GetSurroundingTextAuthorization) {
+  Profile* profile = browser()->GetProfile();
+  ASSERT_NO_FATAL_FAILURE(
+      FocusTextFieldWithValue(browser(), "hello world", /*selection_pos=*/5));
+
+  // An extension that does not register an IME engine is rejected.
+  scoped_refptr<const extensions::Extension> non_ime_ext =
+      extensions::ExtensionBuilder("Non-IME").Build();
+  ExpectGetSurroundingTextError(profile, non_ime_ext.get(),
+                                "The engine is not available.");
+
+  // Load an allowlisted IME extension; it is rejected while not active.
+  extensions::TestExtensionDir ime_dir;
+  ime_dir.WriteManifest(kAllowlistedImeManifest);
+  ime_dir.WriteFile(FILE_PATH_LITERAL("background.js"), "");
+  const extensions::Extension* ime_ext = LoadExtension(ime_dir.UnpackedPath());
+  ASSERT_TRUE(ime_ext);
+  ExpectGetSurroundingTextError(profile, ime_ext, "The engine is not active.");
+
+  // Once active, verify end-to-end JS bindings + permission + IPC access.
+  ActivateTestIme(ime_ext->id());
+  extensions::ExtensionBackgroundPageWaiter(profile, *ime_ext)
+      .WaitForBackgroundInitialized();
+  base::Value js_result = extensions::BackgroundScriptExecutor::ExecuteScript(
+      profile, ime_ext->id(),
+      "chrome.inputMethodPrivate.getSurroundingText(100, 100, "
+      "(info) => chrome.test.sendScriptResult(info));",
+      extensions::BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
+  ASSERT_TRUE(js_result.is_dict());
+  ExpectSurroundingTextDict(js_result.GetDict(), "hello", "", " world");
+
+  // Negative lengths and malformed IPC args are rejected.
+  ExpectGetSurroundingTextError(profile, ime_ext, "Invalid negative parameters",
+                                /*before_length=*/-1, /*after_length=*/0);
+  ExpectGetSurroundingTextError(profile, ime_ext, "Invalid negative parameters",
+                                /*before_length=*/0, /*after_length=*/-1);
+  {
+    extensions::ExtensionFunctionDispatcher dispatcher(profile);
+    auto fn = MakeGetSurroundingTextFunction(ime_ext);
+    fn->SetArgs(base::ListValue());
+    fn->SetDispatcher(dispatcher.AsWeakPtr());
+    fn->set_has_callback(true);
+    base::test::TestFuture<
+        ExtensionFunction::ResponseType, extensions::mojom::ResponseWrapperPtr,
+        const std::string&, extensions::mojom::ExtraResponseDataPtr>
+        future;
+    fn->set_response_callback(future.GetCallback());
+    fn->RunWithValidation().Execute();
+    EXPECT_EQ(ExtensionFunction::ResponseType::kBadMessage,
+              std::get<0>(future.Take()));
+  }
+
+  // Even if the extension's engine still believes it is active, reject when it
+  // does not match IMEBridge's current engine handler.
+  {
+    ash::IMEBridge* bridge = ash::IMEBridge::Get();
+    ash::TextInputMethod* saved_engine = bridge->GetCurrentEngineHandler();
+    ASSERT_TRUE(saved_engine);
+    base::ScopedClosureRunner restore_engine(
+        base::BindOnce(&ash::IMEBridge::SetCurrentEngineHandler,
+                       base::Unretained(bridge), saved_engine));
+    bridge->SetCurrentEngineHandler(nullptr);
+
+    ExpectGetSurroundingTextError(
+        profile, ime_ext, "The engine is not the current IME bridge handler.");
+  }
+
+  // Out-of-bounds selection_range returns undefined; large after_length clamps
+  // without integer overflow.
+  {
+    ash::IMEBridge* bridge = ash::IMEBridge::Get();
+    base::ScopedClosureRunner restore_context(base::BindOnce(
+        &ash::IMEBridge::SetInputContextHandler, base::Unretained(bridge),
+        bridge->GetInputContextHandler()));
+
+    FakeSurroundingTextInputContextHandler oob_handler(
+        {u"short", gfx::Range(0, 100)});
+    bridge->SetInputContextHandler(&oob_handler);
+    std::optional<base::Value> oob_result =
+        extensions::api_test_utils::RunFunctionAndReturnSingleResult(
+            MakeGetSurroundingTextFunction(ime_ext), "[10, 10]", profile);
+    EXPECT_TRUE(oob_result && oob_result->is_none());
+
+    FakeSurroundingTextInputContextHandler clamp_handler(
+        {u"abcdef", gfx::Range(2, 4)});
+    bridge->SetInputContextHandler(&clamp_handler);
+    ExpectGetSurroundingText(profile, ime_ext, "b", "cd", "ef",
+                             /*before_length=*/1,
+                             /*after_length=*/std::numeric_limits<int>::max());
+  }
+}
+
+class InputMethodPrivateMultiUserBrowserTest
+    : public MixinBasedInProcessBrowserTest {
+ public:
+  InputMethodPrivateMultiUserBrowserTest() {
+    set_exit_when_last_browser_closes(false);
+    login_mixin_.AppendRegularUsers(2);
+  }
+  InputMethodPrivateMultiUserBrowserTest(
+      const InputMethodPrivateMultiUserBrowserTest&) = delete;
+  InputMethodPrivateMultiUserBrowserTest& operator=(
+      const InputMethodPrivateMultiUserBrowserTest&) = delete;
+
+ protected:
+  ash::LoginManagerMixin login_mixin_{&mixin_host_};
+};
+
+IN_PROC_BROWSER_TEST_F(InputMethodPrivateMultiUserBrowserTest,
+                       InactiveUserCannotReadActiveUserSurroundingText) {
+  const auto& users = login_mixin_.users();
+  auto* user_manager = user_manager::UserManager::Get();
+
+  // Sign in User A and register/activate User A's IME engine.
+  login_mixin_.LoginWithDefaultContext(users[0]);
+  login_mixin_.WaitForActiveSession();
+  Profile* profile_a = ash::ProfileHelper::Get()->GetProfileByUser(
+      user_manager->FindUser(users[0].account_id));
+  ASSERT_TRUE(profile_a);
+
+  scoped_refptr<const extensions::Extension> ime_ext_a =
+      extensions::ExtensionBuilder("User A IME").Build();
+  extensions::InputComponentInfo component;
+  component.name = "Test IME";
+  component.id = "test_ime";
+  component.languages.insert("en");
+  component.layouts.insert("us");
+  ASSERT_TRUE(
+      extensions::GetInputImeEventRouter(profile_a)->RegisterImeExtension(
+          ime_ext_a->id(), {component}));
+  ActivateTestIme(ime_ext_a->id());
+
+  BrowserWindowInterface* browser_a = CreateBrowser(profile_a);
+  ASSERT_NO_FATAL_FAILURE(FocusTextFieldWithValue(browser_a, "user-a-text"));
+  ExpectGetSurroundingText(profile_a, ime_ext_a.get(), "user-a-text", "", "");
+
+  // Add and switch to User B, then wait for the adding overlay to finish and
+  // the session to become active before focusing User B's text field.
+  ash::UserAddingScreen::Get()->Start();
+  login_mixin_.LoginWithDefaultContext(users[1]);
+  ASSERT_TRUE(base::test::RunUntil([]() {
+    return !ash::UserAddingScreen::Get()->IsRunning() &&
+           session_manager::SessionManager::Get()->session_state() ==
+               session_manager::SessionState::ACTIVE;
+  }));
+  ASSERT_EQ(user_manager->GetActiveUser()->GetAccountId(), users[1].account_id);
+
+  Profile* profile_b = ash::ProfileHelper::Get()->GetProfileByUser(
+      user_manager->FindUser(users[1].account_id));
+  ASSERT_TRUE(profile_b);
+  BrowserWindowInterface* browser_b = CreateBrowser(profile_b);
+  ASSERT_NO_FATAL_FAILURE(FocusTextFieldWithValue(browser_b, "user-b-secret"));
+
+  // User A's previously active IME extension may not read User B's text.
+  ExpectGetSurroundingTextError(profile_a, ime_ext_a.get(),
+                                "The engine is not active.");
+
+  // Switching back to User A restores User A's active IME access.
+  user_manager->SwitchActiveUser(users[0].account_id);
+  ASSERT_EQ(user_manager->GetActiveUser()->GetAccountId(), users[0].account_id);
+  ASSERT_NO_FATAL_FAILURE(FocusTextFieldWithValue(browser_a, "user-a-again"));
+  ExpectGetSurroundingText(profile_a, ime_ext_a.get(), "user-a-again", "", "");
+
+  // Directly switching from User A to User B (without UserAddingScreen) must
+  // also disable User A's IME engine and block reading User B's text.
+  user_manager->SwitchActiveUser(users[1].account_id);
+  ASSERT_EQ(user_manager->GetActiveUser()->GetAccountId(), users[1].account_id);
+  ASSERT_NO_FATAL_FAILURE(
+      FocusTextFieldWithValue(browser_b, "user-b-direct-switch"));
+  ExpectGetSurroundingTextError(profile_a, ime_ext_a.get(),
+                                "The engine is not active.");
 }
