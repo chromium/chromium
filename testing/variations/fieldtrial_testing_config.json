@@ -17127,6 +17127,21 @@
             ]
         }
     ],
+    "PrivateAiUseTlsSessionIOS": [
+        {
+            "platforms": [
+                "ios"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_20261202",
+                    "enable_features": [
+                        "PrivateAiUseTlsSession"
+                    ]
+                }
+            ]
+        }
+    ],
     "PrivateInsights": [
         {
             "platforms": [
