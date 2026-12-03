@@ -903,6 +903,36 @@ TEST_F(NewTabPageHandlerTest, GetAnimatedDoodle) {
   EXPECT_EQ("alt text", doodle->description);
 }
 
+TEST_F(NewTabPageHandlerTest, GetDoodleWithoutShareUrl) {
+  search_provider_logos::EncodedLogo logo;
+  logo.encoded_image =
+      base::MakeRefCounted<base::RefCountedString>(std::string("light image"));
+  logo.metadata.type = search_provider_logos::LogoType::SIMPLE;
+  logo.metadata.mime_type = "image/png";
+
+  new_tab_page::mojom::DoodlePtr doodle = GetDoodle(logo);
+
+  ASSERT_TRUE(doodle);
+  ASSERT_TRUE(doodle->image);
+  EXPECT_FALSE(doodle->image->on_click_url.has_value());
+  EXPECT_FALSE(doodle->image->share_url.has_value());
+}
+
+TEST_F(NewTabPageHandlerTest, GetDoodleWithInvalidShareUrl) {
+  search_provider_logos::EncodedLogo logo;
+  logo.encoded_image =
+      base::MakeRefCounted<base::RefCountedString>(std::string("light image"));
+  logo.metadata.type = search_provider_logos::LogoType::SIMPLE;
+  logo.metadata.mime_type = "image/png";
+  logo.metadata.short_link = GURL("invalid");
+
+  new_tab_page::mojom::DoodlePtr doodle = GetDoodle(logo);
+
+  ASSERT_TRUE(doodle);
+  ASSERT_TRUE(doodle->image);
+  EXPECT_FALSE(doodle->image->share_url.has_value());
+}
+
 TEST_F(NewTabPageHandlerTest, OnStaticDoodleImageClicked) {
   handler_->OnDoodleImageClicked(
       /*type=*/new_tab_page::mojom::DoodleImageType::kStatic,

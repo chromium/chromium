@@ -104,8 +104,9 @@ struct AllModeImageDoodle {
   ImageDoodle? dark;
   // URL opened in new tab when the doodle is clicked.
   url.mojom.Url? on_click_url;
-  // URL displayed to users, which they can use to share the doodle.
-  url.mojom.Url share_url;
+  // URL displayed to users, which they can use to share the doodle. Null if the
+  // doodle has no valid share link or is not shareable.
+  url.mojom.Url? share_url;
 };
 
 // A doodle. Retrieved from the Google doodle server.

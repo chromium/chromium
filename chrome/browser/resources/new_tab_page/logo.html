@@ -14,19 +14,21 @@ ${this.showDoodle_ ? html`
             ?aria-hidden="${this.imageDoodleTabIndex_ === 0}"
             @load="${this.onImageLoad_}">
       </div>
-      <cr-button id="shareButton" title="${this.i18n('shareDoodle')}"
-          @click="${this.onShareButtonClick_}">
-        <cr-icon id="shareButtonIcon"
-            icon="${this.webuiRoundedIconsEnabled_ ?
-                'ntp-doodle:share' : 'ntp-doodle:share-old'}">
-        </cr-icon>
-      </cr-button>
+      ${this.showShareButton_ ? html`
+        <cr-button id="shareButton" title="${this.i18n('shareDoodle')}"
+            @click="${this.onShareButtonClick_}">
+          <cr-icon id="shareButtonIcon"
+              icon="${this.webuiRoundedIconsEnabled_ ?
+                  'ntp-doodle:share' : 'ntp-doodle:share-old'}">
+          </cr-icon>
+        </cr-button>
+      ` : ''}
     </div>
   </div>
 ` : ''}
 ${this.showShareDialog_ ? html`
   <ntp-doodle-share-dialog .title="${this.doodle_!.description}"
-      .url="${this.doodle_!.image!.shareUrl}"
+      .url="${this.doodle_!.image!.shareUrl!}"
       @close="${this.onShareDialogClose_}" @share="${this.onShare_}">
   </ntp-doodle-share-dialog>
 ` : ''}

@@ -498,6 +498,84 @@ suite('NewTabPageLogoTest', () => {
     assertFalse(!!logo.shadowRoot.querySelector('ntp-doodle-share-dialog'));
   });
 
+  [null, ''].forEach(shareUrl => {
+    const label = shareUrl === null ? 'null' : 'empty';
+    test(`doodle with ${label} shareUrl hides share button`, async () => {
+      // Arrange.
+      const doodle = createImageDoodle();
+      doodle.image!.shareUrl = shareUrl;
+
+      // Act.
+      const logo = await createLogo(doodle, createTheme({isDark: false}));
+
+      // Assert.
+      assertNotStyle($$(logo, '#doodle')!, 'display', 'none');
+      assertNotStyle($$(logo, '#image')!, 'display', 'none');
+      assertFalse(!!$$(logo, '#shareButton'));
+      assertFalse(!!logo.shadowRoot.querySelector('ntp-doodle-share-dialog'));
+    });
+  });
+
+  test('sharing doodle without onClickUrl does not throw or log', async () => {
+    // Arrange.
+    const doodle = createImageDoodle();
+    doodle.image!.onClickUrl = null;
+    const logo = await createLogo(doodle, createTheme({isDark: false}));
+    $$<HTMLElement>(logo, '#shareButton')!.click();
+    await microtasksFinished();
+
+    // Act.
+    logo.shadowRoot.querySelector('ntp-doodle-share-dialog')!.dispatchEvent(
+        new CustomEvent('share', {detail: DoodleShareChannel.kFacebook}));
+    await microtasksFinished();
+
+    // Assert.
+    assertEquals(0, handler.getCallCount('onDoodleShared'));
+  });
+
+  test('hiding doodle closes open share dialog', async () => {
+    // Arrange.
+    const doodle = createImageDoodle();
+    doodle.image!.dark = null;
+    const logo = await createLogo(doodle, createTheme({isDark: false}));
+    $$<HTMLElement>(logo, '#shareButton')!.click();
+    await microtasksFinished();
+    assertTrue(!!logo.shadowRoot.querySelector('ntp-doodle-share-dialog'));
+
+    // Act.
+    logo.theme = createTheme({isDark: true});
+    await microtasksFinished();
+
+    // Assert.
+    assertFalse(!!logo.shadowRoot.querySelector('ntp-doodle-share-dialog'));
+  });
+
+  test(
+      'hiding doodle during lazy load prevents opening share dialog',
+      async () => {
+        // Arrange.
+        const lazyLoadResolver = new PromiseResolver<void>();
+        windowProxy.resetResolver('ensureLazyLoaded');
+        windowProxy.setResultFor('ensureLazyLoaded', lazyLoadResolver.promise);
+        const doodle = createImageDoodle();
+        doodle.image!.dark = null;
+        const logo = await createLogo(doodle, createTheme({isDark: false}));
+
+        // Act: click share button, hide doodle before lazy load completes, then
+        // resolve lazy load and restore the doodle.
+        $$<HTMLElement>(logo, '#shareButton')!.click();
+        await microtasksFinished();
+        logo.theme = createTheme({isDark: true});
+        await microtasksFinished();
+        lazyLoadResolver.resolve();
+        await microtasksFinished();
+        logo.theme = createTheme({isDark: false});
+        await microtasksFinished();
+
+        // Assert: share dialog remains closed when the doodle reappears.
+        assertFalse(!!logo.shadowRoot.querySelector('ntp-doodle-share-dialog'));
+      });
+
   [true, false].forEach(roundedIcons => {
     test(`share button icon with rounded icons ${roundedIcons}`, async () => {
       // Arrange.

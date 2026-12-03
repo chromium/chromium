@@ -1203,7 +1203,9 @@ void NewTabPageHandler::OnLogoAvailable(
     if (logo->metadata.on_click_url.is_valid()) {
       image_doodle->on_click_url = logo->metadata.on_click_url;
     }
-    image_doodle->share_url = logo->metadata.short_link;
+    if (logo->metadata.short_link.is_valid()) {
+      image_doodle->share_url = logo->metadata.short_link;
+    }
     doodle->image = std::move(image_doodle);
   } else {
     std::move(callback).Run(nullptr);
