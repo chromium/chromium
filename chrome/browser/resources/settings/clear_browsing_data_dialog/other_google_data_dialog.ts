@@ -20,7 +20,6 @@ import type {CrLinkRowElement} from 'chrome://resources/cr_elements/cr_link_row/
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
-import {sanitizeInnerHtml} from 'chrome://resources/js/parse_html_subset.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {PasswordManagerImpl, PasswordManagerPage} from '../autofill_page/passwords/password_manager_proxy.js';
@@ -66,8 +65,7 @@ export class SettingsOtherGoogleDataDialogElement extends
   }
 
   protected accessor isGoogleDse_: boolean = false;
-  protected accessor nonGoogleSearchHistorySubLabel_: TrustedHTML =
-      window.trustedTypes!.emptyHTML;
+  protected accessor nonGoogleSearchHistorySubLabel_: string = '';
   private accessor syncStatus_: SyncStatus|undefined = undefined;
 
   private clearBrowsingDataBrowserProxy_: ClearBrowsingDataBrowserProxy =
@@ -94,7 +92,7 @@ export class SettingsOtherGoogleDataDialogElement extends
   private updateDseStatus_(event: UpdateSyncStateEvent) {
     this.isGoogleDse_ = !event.isNonGoogleDse;
     this.nonGoogleSearchHistorySubLabel_ =
-        sanitizeInnerHtml(event.nonGoogleSearchHistoryString);
+        event.nonGoogleSearchHistoryString ?? '';
   }
 
   private handleSyncStatus_(syncStatus: SyncStatus) {

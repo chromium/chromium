@@ -63,7 +63,7 @@ export interface ClearBrowsingDataResult {
 export interface UpdateSyncStateEvent {
   signedIn: boolean;
   isNonGoogleDse: boolean;
-  nonGoogleSearchHistoryString: string;
+  nonGoogleSearchHistoryString?: string;
 }
 
 export interface ClearBrowsingDataBrowserProxy {

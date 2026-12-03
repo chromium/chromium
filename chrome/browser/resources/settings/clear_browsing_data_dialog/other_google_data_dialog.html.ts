@@ -46,8 +46,9 @@ export function getHtml(this: SettingsOtherGoogleDataDialogElement) {
         </cr-link-row>
       ` : ''}
       ${!this.isGoogleDse_ ? html`
-        <cr-link-row id="nonGoogleSearchHistoryLink" external no-hover
+        <cr-link-row id="nonGoogleSearchHistoryLink" no-hover
             using-slotted-label class="hide-icon"
+            aria-show-label aria-show-sublabel
             sub-label="${this.nonGoogleSearchHistorySubLabel_}">
           <div slot="label" class="label">$i18n{searchHistory}</div>
         </cr-link-row>

@@ -290,4 +290,44 @@ suite('OtherGoogleDataDialog', function() {
     await microtasksFinished();
     assertFalse(isChildVisible(dialog, '#geminiAppsActivityLink'));
   });
+
+  test(
+      'NonGoogleSearchHistoryRowAccessibilityAndPlainTextSubLabel',
+      async function() {
+        // Baseline: Google DSE hides the non-Google search history row even
+        // when nonGoogleSearchHistoryString is omitted by C++.
+        setSignedInAndDseState(SignedInState.SIGNED_IN, /*isGoogleDse=*/ true);
+        await microtasksFinished();
+        assertFalse(isChildVisible(dialog, '#nonGoogleSearchHistoryLink'));
+
+        // Switch to a non-Google DSE whose name contains '&' and '<...>'.
+        const rawInstruction =
+            'Your search engine is Duck & Go <Work>. See their instructions ' +
+            'for deleting your search history, if applicable.';
+        setSignedInAndDseState(
+            SignedInState.SIGNED_IN, /*isGoogleDse=*/ false, rawInstruction);
+        await microtasksFinished();
+
+        const row = dialog.shadowRoot.querySelector<CrLinkRowElement>(
+            '#nonGoogleSearchHistoryLink');
+        assertTrue(row !== null);
+        assertTrue(isVisible(row));
+
+        // Plain-text sub-label must not HTML-escape '&' or fail on '<...>'.
+        assertEquals(rawInstruction, row.subLabel);
+
+        // Because the trailing icon button is hidden via CSS, the row must not
+        // expose external-link/hover affordances and must keep #label and
+        // #subLabel exposed to assistive technology (aria-hidden="false").
+        assertFalse(row.external);
+        assertTrue(row.hasAttribute('no-hover'));
+        assertEquals('default', getComputedStyle(row).cursor);
+
+        const labelEl = row.shadowRoot.querySelector('#label');
+        const subLabelEl = row.shadowRoot.querySelector('#subLabel');
+        assertTrue(labelEl !== null);
+        assertTrue(subLabelEl !== null);
+        assertEquals('false', labelEl.getAttribute('aria-hidden'));
+        assertEquals('false', subLabelEl.getAttribute('aria-hidden'));
+      });
 });
