@@ -9,10 +9,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 
 #include "base/compiler_specific.h"
-#include "base/notreached.h"
 #include "build/build_config.h"
 #include "components/on_device_translation/service/translate_kit_structs.h"
 
@@ -25,9 +25,9 @@
 extern "C" {
 
 TRANSLATE_KIT_EXPORT bool GetTranslateKitVersion(TranslateKitVersion* version) {
-  CHECK(version);
-  CHECK(version->buffer);
-  CHECK(version->buffer_size);
+  if (!version || !version->buffer || !version->buffer_size) {
+    std::abort();
+  }
 
   // Always return a maximum version.
   constexpr char kMaxVersion[] = "9999.99.99.99";
@@ -49,24 +49,24 @@ TRANSLATE_KIT_EXPORT uintptr_t CreateTranslateKit() {
 }
 
 TRANSLATE_KIT_EXPORT void DeleteTranslateKit(uintptr_t kit_ptr) {
-  NOTREACHED();
+  std::abort();
 }
 
 TRANSLATE_KIT_EXPORT bool TranslateKitSetLanguagePackages(
     uintptr_t kit_ptr,
     TranslateKitSetLanguagePackagesArgs args) {
-  NOTREACHED();
+  std::abort();
 }
 
 TRANSLATE_KIT_EXPORT uintptr_t
 TranslateKitCreateTranslator(uintptr_t kit_ptr,
                              TranslateKitLanguage source_lang,
                              TranslateKitLanguage target_lang) {
-  NOTREACHED();
+  std::abort();
 }
 
 TRANSLATE_KIT_EXPORT void DeleteTranslator(uintptr_t translator_ptr) {
-  NOTREACHED();
+  std::abort();
 }
 
 typedef void (*TranslateCallbackFn)(TranslateKitOutputText, std::uintptr_t);
@@ -75,7 +75,7 @@ DISABLE_CFI_DLSYM TRANSLATE_KIT_EXPORT bool TranslatorTranslate(
     TranslateKitInputText input,
     TranslateCallbackFn callback,
     std::uintptr_t user_data) {
-  NOTREACHED();
+  std::abort();
 }
 
 typedef void (*SentenceSplitCallbackFn)(TranslateKitOutputText, std::uintptr_t);
@@ -84,7 +84,7 @@ DISABLE_CFI_DLSYM TRANSLATE_KIT_EXPORT bool TranslateKitSplitSentences(
     TranslateKitLanguage source_lang,
     SentenceSplitCallbackFn callback,
     std::uintptr_t user_data) {
-  NOTREACHED();
+  std::abort();
 }
 
 }  // extern C

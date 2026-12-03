@@ -87,7 +87,6 @@ source_set("unit_tests") {
     "//components/on_device_translation:public",
     "//components/on_device_translation:test_support",
     "//components/on_device_translation/public/mojom",
-    "//components/on_device_translation/service/:test_support",
     "//components/prefs",
     "//components/prefs:test_support",
     "//components/sync_preferences:test_support",
