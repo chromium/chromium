@@ -143,11 +143,10 @@ class RegistryLookupCache {
     write_index_ = (write_index_ + 1) % kMaxCacheSize;
   }
 
-  // Executes a lambda while holding the cache's lock. Clears the cache as a
-  // side effect.
-  void WithLockThenClearForTesting(base::FunctionRef<void()> f) {
+  // Replaces the TLD graph with `graph` and clears the cache.
+  void SetGraphForTesting(base::span<const uint8_t> graph) {
     base::AutoLock scoped_lock(lock_);
-    f();
+    g_graph = graph;
     cache_ = {};
     write_index_ = 0u;
   }
@@ -648,12 +647,11 @@ ScopedFindDomainGraphForTesting::ScopedFindDomainGraphForTesting(
     base::span<const uint8_t> domains)
     : previous_graph_(g_graph) {
   CHECK(!domains.empty());
-  GetLookupCache().WithLockThenClearForTesting([&] { g_graph = domains; });
+  GetLookupCache().SetGraphForTesting(domains);
 }
 
 ScopedFindDomainGraphForTesting::~ScopedFindDomainGraphForTesting() {
-  GetLookupCache().WithLockThenClearForTesting(
-      [&] { g_graph = previous_graph_; });
+  GetLookupCache().SetGraphForTesting(previous_graph_);
 }
 
 }  // namespace net::registry_controlled_domains
