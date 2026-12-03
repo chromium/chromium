@@ -328,6 +328,7 @@ class CONTENT_EXPORT FileSystemAccessHandleBase {
           callback);
   void DidRemove(
       const storage::FileSystemURL& url,
+      bool recurse,
       scoped_refptr<FileSystemAccessLockManager::LockHandle> lock,
       base::OnceCallback<void(blink::mojom::FileSystemAccessErrorPtr)> callback,
       base::File::Error result);

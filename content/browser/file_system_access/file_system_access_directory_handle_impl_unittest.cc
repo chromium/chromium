@@ -1728,6 +1728,20 @@ TEST_P(FileSystemAccessDirectoryHandleImplRemoveTest, NonExistent) {
             blink::mojom::FileSystemAccessStatus::kFileError);
 }
 
+TEST_P(FileSystemAccessDirectoryHandleImplRemoveTest, Recurse_NonExistent) {
+  const base::FilePath dir = dir_.GetPath().AppendASCII("non_existent_dir");
+  auto handle = GetHandleWithPermissions(dir, /*read=*/true, /*write=*/true);
+  if (GetParam().is_feature_enabled) {
+    EXPECT_CALL(permission_context_,
+                NotifyEntryRemovalAttempted(_, PathInfo(dir)));
+  }
+
+  base::test::TestFuture<blink::mojom::FileSystemAccessErrorPtr> future;
+  handle->Remove(/*recurse=*/true, future.GetCallback());
+
+  EXPECT_EQ(future.Get()->file_error, base::File::FILE_ERROR_NOT_FOUND);
+}
+
 // Verifies that `Remove()` requests the correct permissions before removing a
 // directory. When `kFileSystemAccessWriteMode` is
 // - disabled: it should request both read and write permissions.

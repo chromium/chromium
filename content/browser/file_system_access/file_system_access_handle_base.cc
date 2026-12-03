@@ -1146,7 +1146,7 @@ void FileSystemAccessHandleBase::PerformRemove(
   // the operation completes.
   auto wrapped_callback =
       base::BindOnce(&FileSystemAccessHandleBase::DidRemove, AsWeakPtr(), url,
-                     std::move(lock), std::move(callback));
+                     recurse, std::move(lock), std::move(callback));
 
   manager()->DoFileSystemOperation(FROM_HERE,
                                    &storage::FileSystemOperationRunner::Remove,
@@ -1155,17 +1155,18 @@ void FileSystemAccessHandleBase::PerformRemove(
 
 void FileSystemAccessHandleBase::DidRemove(
     const storage::FileSystemURL& url,
+    bool recurse,
     scoped_refptr<FileSystemAccessLockManager::LockHandle> lock,
     base::OnceCallback<void(blink::mojom::FileSystemAccessErrorPtr)> callback,
     base::File::Error result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  // Update permission grants appropriately after removing the entry.
-  // See crbug.com/421690393.
+  // Recursive removal can partially succeed and then return an error.
+  // See crbug.com/421690393 and crbug.com/553267148.
   if (base::FeatureList::IsEnabled(
           blink::features::kFileSystemAccessRevokeReadOnRemove) &&
-      result == base::File::FILE_OK && manager()->permission_context() &&
-      ShouldTrackUsage(url_)) {
+      (result == base::File::FILE_OK || recurse) &&
+      manager()->permission_context() && ShouldTrackUsage(url_)) {
     manager()->permission_context()->NotifyEntryRemovalAttempted(
         context_.storage_key.origin(), PathInfo(url.path()));
   }

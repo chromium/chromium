@@ -7,6 +7,7 @@
 #include <optional>
 #include <tuple>
 
+#include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -1830,6 +1831,146 @@ IN_PROC_BROWSER_TEST_F(
           return e.name;
         }
       })())"));
+
+  ui::SelectFileDialog::SetFactory(nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ChromeFileSystemAccessPermissionContextRevokeAndRestoreBrowserTest,
+    PartialRecursiveRemoveFailureRevokesReadPermission) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  const base::FilePath directory = temp_dir().GetPath().AppendASCII("target");
+  const base::FilePath removed_file = directory.AppendASCII("removed.txt");
+  const base::FilePath blocked_directory = directory.AppendASCII("blocked");
+  const base::FilePath blocked_file =
+      blocked_directory.AppendASCII("blocked.txt");
+  ASSERT_TRUE(base::CreateDirectory(blocked_directory));
+  ASSERT_TRUE(base::WriteFile(removed_file, "initial contents"));
+  ASSERT_TRUE(base::WriteFile(blocked_file, "blocked contents"));
+
+  const GURL url = embedded_test_server()->GetURL("/empty.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  const url::Origin origin = GetOrigin();
+  permission_context()->SetOriginHasExtendedPermissionForTesting(origin);
+  SetUpAndGetHandleWithInitialPermissions("fileHandle", removed_file,
+                                          /*expect_extended_grants=*/true);
+
+  ui::SelectFileDialog::SetFactory(
+      std::make_unique<content::FakeSelectFileDialogFactory>(
+          std::vector<base::FilePath>{directory}));
+  ASSERT_TRUE(content::ExecJs(GetWebContents(), R"((async () => {
+        self.dirHandle = await self.showDirectoryPicker({mode: 'readwrite'});
+      })())"));
+  VerifyPermissions(
+      origin, directory,
+      ChromeFileSystemAccessPermissionContext::HandleType::kDirectory,
+      content::PermissionStatus::GRANTED, content::PermissionStatus::GRANTED,
+      /*expected_extended_read=*/true, /*expected_extended_write=*/true);
+
+#if BUILDFLAG(IS_POSIX)
+  // Restore write access on scope exit so test cleanup can delete the contents.
+  base::FilePermissionRestorer restore_permissions(blocked_directory);
+  ASSERT_TRUE(base::MakeFileUnwritable(blocked_directory));
+#elif BUILDFLAG(IS_WIN)
+  // Omitting FLAG_WIN_SHARE_DELETE prevents deletion while this handle is open.
+  base::File locked_file(blocked_file,
+                         base::File::FLAG_OPEN | base::File::FLAG_READ);
+  ASSERT_TRUE(locked_file.IsValid());
+#endif
+
+  // Files are deleted before descending into subdirectories.
+  EXPECT_EQ("InvalidStateError",
+            content::EvalJs(GetWebContents(), R"((async () => {
+        try {
+          await self.dirHandle.remove({recursive: true});
+          return 'removed';
+        } catch (e) {
+          return e.name;
+        }
+      })())"));
+  ASSERT_FALSE(base::PathExists(removed_file));
+  ASSERT_TRUE(base::PathExists(blocked_file));
+
+  VerifyPermissions(
+      origin, directory,
+      ChromeFileSystemAccessPermissionContext::HandleType::kDirectory,
+      content::PermissionStatus::DENIED, content::PermissionStatus::GRANTED,
+      /*expected_extended_read=*/false, /*expected_extended_write=*/true);
+  VerifyPermissions(origin, removed_file,
+                    ChromeFileSystemAccessPermissionContext::HandleType::kFile,
+                    content::PermissionStatus::DENIED,
+                    content::PermissionStatus::GRANTED,
+                    /*expected_extended_read=*/false,
+                    /*expected_extended_write=*/true);
+
+  ASSERT_TRUE(base::WriteFile(removed_file, "externally restored contents"));
+  EXPECT_EQ("NotAllowedError",
+            content::EvalJs(GetWebContents(), R"((async () => {
+        try {
+          await self.fileHandle.getFile();
+          return 'readable';
+        } catch (e) {
+          return e.name;
+        }
+      })())"));
+
+  ui::SelectFileDialog::SetFactory(nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ChromeFileSystemAccessPermissionContextRevokeAndRestoreBrowserTest,
+    RecursiveRemoveFailureWithoutDeletionRevokesReadPermission) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  const base::FilePath directory = temp_dir().GetPath().AppendASCII("target");
+  const base::FilePath file = directory.AppendASCII("blocked.txt");
+  ASSERT_TRUE(base::CreateDirectory(directory));
+  ASSERT_TRUE(base::WriteFile(file, "initial contents"));
+
+  const GURL url = embedded_test_server()->GetURL("/empty.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  const url::Origin origin = GetOrigin();
+  permission_context()->SetOriginHasExtendedPermissionForTesting(origin);
+  ui::SelectFileDialog::SetFactory(
+      std::make_unique<content::FakeSelectFileDialogFactory>(
+          std::vector<base::FilePath>{directory}));
+  FileSystemAccessPermissionRequestManager::FromWebContents(GetWebContents())
+      ->set_auto_response_for_test(permissions::PermissionAction::GRANTED);
+  ASSERT_TRUE(content::ExecJs(GetWebContents(), R"((async () => {
+        self.dirHandle = await self.showDirectoryPicker({mode: 'readwrite'});
+      })())"));
+  VerifyPermissions(
+      origin, directory,
+      ChromeFileSystemAccessPermissionContext::HandleType::kDirectory,
+      content::PermissionStatus::GRANTED, content::PermissionStatus::GRANTED,
+      /*expected_extended_read=*/true, /*expected_extended_write=*/true);
+
+#if BUILDFLAG(IS_POSIX)
+  // Restore write access on scope exit so test cleanup can delete the contents.
+  base::FilePermissionRestorer restore_permissions(directory);
+  ASSERT_TRUE(base::MakeFileUnwritable(directory));
+#elif BUILDFLAG(IS_WIN)
+  // Omitting FLAG_WIN_SHARE_DELETE prevents deletion while this handle is open.
+  base::File locked_file(file, base::File::FLAG_OPEN | base::File::FLAG_READ);
+  ASSERT_TRUE(locked_file.IsValid());
+#endif
+
+  EXPECT_EQ("InvalidStateError",
+            content::EvalJs(GetWebContents(), R"((async () => {
+        try {
+          await self.dirHandle.remove({recursive: true});
+          return 'removed';
+        } catch (e) {
+          return e.name;
+        }
+      })())"));
+  ASSERT_TRUE(base::DirectoryExists(directory));
+  ASSERT_TRUE(base::PathExists(file));
+
+  VerifyPermissions(
+      origin, directory,
+      ChromeFileSystemAccessPermissionContext::HandleType::kDirectory,
+      content::PermissionStatus::DENIED, content::PermissionStatus::GRANTED,
+      /*expected_extended_read=*/false, /*expected_extended_write=*/true);
 
   ui::SelectFileDialog::SetFactory(nullptr);
 }
