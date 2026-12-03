@@ -1479,6 +1479,8 @@ class CORE_EXPORT LocalFrameView final
       ResponsiveIframeAsyncResizeAvoidsSyncLayoutAndLimitsLayouts);
   FRIEND_TEST_ALL_PREFIXES(HTMLIFrameElementSimTest,
                            ResponsiveIframeDisplayNoneSkipsUntilAttached);
+  FRIEND_TEST_ALL_PREFIXES(InternalPopupMenuTest,
+                           DocumentInstallShouldntUseDisposedView);
 };
 
 inline void LocalFrameView::IncrementVisuallyNonEmptyCharacterCount(

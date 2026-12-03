@@ -567,6 +567,14 @@ void LocalFrameView::Dispose() {
     DCHECK(frame_->GetPage());
 
     viewport_scrollable_area_->ResetAnimators();
+
+    // TODO(crbug.com/592731112): Ideally we'd fix how popups use a frame but
+    // this is currently necessary because WebPagePopups attach an initial
+    // document, then destroy it (disposing this LocalFrameView), then _reuse_
+    // this LocalFrameView. To ensure the viewport_scrollable_area_ gets
+    // recreated (since its layout viewport was disposed as part of disposing
+    // the initial document), we must clear this pointer here so it gets
+    // recreated when installing the new document calls InitializeRootScroller.
     viewport_scrollable_area_.Clear();
     frame_->GetPage()->GlobalRootScrollerController().Reset();
   }
