@@ -698,12 +698,6 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest, InvokeWithAutoSubmitHidden) {
 #if BUILDFLAG(IS_ANDROID)
 namespace {
 
-// Returns the WebContents that offscreen rendering targets: the guest contents.
-content::WebContents* GetOffscreenRenderingContents(
-    GlicInstanceImpl& instance) {
-  return instance.host().web_client_contents();
-}
-
 // Invokes Glic with auto-submit on `tab` without showing the panel, and returns
 // the instance. The client stays in hidden initialization, so offscreen
 // rendering is active.
@@ -727,7 +721,7 @@ void ExpectReloadMovesOffscreenRenderingToNewContents(
     GlicInstanceImpl& instance,
     tabs::TabInterface& tab) {
   ASSERT_TRUE(instance.is_offscreen_rendering_active_for_testing());
-  content::WebContents* old_contents = GetOffscreenRenderingContents(instance);
+  content::WebContents* old_contents = instance.host().web_client_contents();
   ASSERT_TRUE(old_contents);
   content::WebContentsDestroyedWatcher old_contents_watcher(old_contents);
 
@@ -735,7 +729,7 @@ void ExpectReloadMovesOffscreenRenderingToNewContents(
   EXPECT_TRUE(old_contents_watcher.IsDestroyed());
 
   EXPECT_TRUE(instance.is_offscreen_rendering_active_for_testing());
-  content::WebContents* new_contents = GetOffscreenRenderingContents(instance);
+  content::WebContents* new_contents = instance.host().web_client_contents();
   ASSERT_TRUE(new_contents);
   gfx::NativeWindow offscreen_window = new_contents->GetTopLevelNativeWindow();
   ASSERT_TRUE(offscreen_window);
@@ -755,7 +749,7 @@ void ExpectReloadMovesOffscreenRenderingToNewContents(
 void ExpectHibernateThenShowStopsOffscreenRendering(GlicInstanceImpl& instance,
                                                     tabs::TabInterface& tab) {
   ASSERT_TRUE(instance.is_offscreen_rendering_active_for_testing());
-  content::WebContents* old_contents = GetOffscreenRenderingContents(instance);
+  content::WebContents* old_contents = instance.host().web_client_contents();
   ASSERT_TRUE(old_contents);
   content::WebContentsDestroyedWatcher old_contents_watcher(old_contents);
 
@@ -766,10 +760,48 @@ void ExpectHibernateThenShowStopsOffscreenRendering(GlicInstanceImpl& instance,
   instance.Show(ShowOptions::ForSidePanel(tab));
   EXPECT_FALSE(instance.is_offscreen_rendering_active_for_testing());
   EXPECT_TRUE(instance.IsShowing());
-  ASSERT_TRUE(GetOffscreenRenderingContents(instance));
+  ASSERT_TRUE(instance.host().web_client_contents());
 }
 
 }  // namespace
+
+class GlicInvokeOffscreenRenderingDisabledBrowserTest
+    : public GlicInvokeBrowserTest {
+ public:
+  GlicInvokeOffscreenRenderingDisabledBrowserTest() {
+    scoped_feature_list_.InitAndDisableFeature(
+        features::kGlicAndroidOffscreenRendering);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicInvokeOffscreenRenderingDisabledBrowserTest,
+                       InvokeWithAutoSubmitHiddenDoesNotAttach) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  base::test::TestFuture<void> success_future;
+  base::test::TestFuture<std::string> conversation_id_future;
+
+  GlicInvokeOptions options(glic::Target(*tab),
+                            mojom::InvocationSource::kOsButton);
+  options.on_success = success_future.GetCallback();
+
+  GlicInvokeWithAutoSubmitOptions auto_submit_options;
+  auto_submit_options.on_conversation_id_ready =
+      conversation_id_future.GetCallback();
+  auto_submit_options.show_panel = false;
+
+  coordinator().InvokeWithAutoSubmit(GetPassKey(), std::move(options),
+                                     std::move(auto_submit_options));
+
+  GlicInstanceImpl* instance = coordinator().GetInstanceImplForTab(tab);
+  ASSERT_TRUE(instance);
+  EXPECT_FALSE(instance->is_offscreen_rendering_active_for_testing());
+  content::WebContents* contents = instance->host().web_client_contents();
+  ASSERT_TRUE(contents);
+  EXPECT_FALSE(contents->GetTopLevelNativeWindow());
+}
 
 class GlicInvokeOffscreenRenderingBrowserTest : public GlicInvokeBrowserTest {
  public:
@@ -832,44 +864,6 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeOffscreenRenderingBrowserTest,
   GlicInstanceImpl* instance = InvokeHidden(coordinator(), *tab, GetPassKey());
   ASSERT_TRUE(instance);
   ExpectHibernateThenShowStopsOffscreenRendering(*instance, *tab);
-}
-
-class GlicInvokeOffscreenRenderingDisabledBrowserTest
-    : public GlicInvokeBrowserTest {
- public:
-  GlicInvokeOffscreenRenderingDisabledBrowserTest() {
-    scoped_feature_list_.InitAndDisableFeature(
-        features::kGlicAndroidOffscreenRendering);
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(GlicInvokeOffscreenRenderingDisabledBrowserTest,
-                       InvokeWithAutoSubmitHiddenDoesNotAttach) {
-  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
-  base::test::TestFuture<void> success_future;
-  base::test::TestFuture<std::string> conversation_id_future;
-
-  GlicInvokeOptions options(glic::Target(*tab),
-                            mojom::InvocationSource::kOsButton);
-  options.on_success = success_future.GetCallback();
-
-  GlicInvokeWithAutoSubmitOptions auto_submit_options;
-  auto_submit_options.on_conversation_id_ready =
-      conversation_id_future.GetCallback();
-  auto_submit_options.show_panel = false;
-
-  coordinator().InvokeWithAutoSubmit(GetPassKey(), std::move(options),
-                                     std::move(auto_submit_options));
-
-  GlicInstanceImpl* instance = coordinator().GetInstanceImplForTab(tab);
-  ASSERT_TRUE(instance);
-  EXPECT_FALSE(instance->is_offscreen_rendering_active_for_testing());
-  content::WebContents* contents = GetOffscreenRenderingContents(*instance);
-  ASSERT_TRUE(contents);
-  EXPECT_FALSE(contents->GetTopLevelNativeWindow());
 }
 #endif
 
