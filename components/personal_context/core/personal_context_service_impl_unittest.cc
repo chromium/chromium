@@ -15,10 +15,14 @@
 #include "base/test/task_environment.h"
 #include "base/test/test.pb.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
+#include "components/personal_context/core/context_memory_error.h"
 #include "components/personal_context/core/mock_personal_context_eligibility_service.h"
 #include "components/personal_context/core/personal_context_features.h"
 #include "components/personal_context/core/personal_context_key_manager.h"
 #include "components/personal_context/core/personal_context_prefs.h"
+#include "components/personal_context/core/personal_context_types.h"
+#include "components/personal_context/proto/context_memory_service.pb.h"
 #include "components/personal_context/proto/features/common_data.pb.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
@@ -29,6 +33,7 @@
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/test/test_url_loader_factory.h"
+#include "services/network/test/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -176,6 +181,69 @@ TEST_F(PersonalContextServiceImplTest, FetchPiiEntitiesDelegatesToManager) {
   FetchPiiEntitiesResult result = future.Take();
   ASSERT_TRUE(result.response.has_value());
   EXPECT_EQ("test_id", result.response.value().server_request_id());
+}
+
+TEST_F(PersonalContextServiceImplTest, MutateContextDelegatesToManager) {
+  SetAutomaticIssueOfAccessTokens();
+
+  base::test::TestFuture<MutateContextResult> future;
+  TestMessage request_metadata;
+  request_metadata.set_test("mutate_request_payload");
+  const ContextMemoryRequestOptions options{.request_timeout =
+                                                base::Seconds(15)};
+  personal_context_service()->MutateContext(
+      proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, request_metadata, options,
+      future.GetCallback());
+
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  auto* pending_request = test_url_loader_factory_.GetPendingRequest(0);
+  EXPECT_EQ(pending_request->request.headers.GetHeader("X-Server-Timeout"),
+            "15");
+
+  proto::MutateContextRequest sent_request;
+  ASSERT_TRUE(sent_request.ParseFromString(
+      network::GetUploadData(pending_request->request)));
+  EXPECT_EQ(sent_request.feature(), proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS);
+  TestMessage sent_metadata;
+  ASSERT_TRUE(
+      sent_metadata.ParseFromString(sent_request.request_metadata().value()));
+  EXPECT_THAT(sent_metadata, EqualsProto(request_metadata));
+
+  proto::MutateContextResponse mutate_response;
+  mutate_response.set_server_request_id("mutate_req_id");
+  mutate_response.mutable_response_metadata()->set_type_url(
+      "type.googleapis.com/test.Message");
+  mutate_response.mutable_response_metadata()->set_value("mutate response");
+  EXPECT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://contextmemoryservice.pa.googleapis.com/v1:mutateContext",
+      mutate_response.SerializeAsString(), net::HTTP_OK,
+      network::TestURLLoaderFactory::kUrlMatchPrefix));
+
+  MutateContextResult result = future.Take();
+  ASSERT_TRUE(result.response.has_value());
+  EXPECT_THAT(*result.response,
+              EqualsProto(mutate_response.response_metadata()));
+  EXPECT_EQ(result.server_request_id, "mutate_req_id");
+}
+
+TEST_F(PersonalContextServiceImplTest, MutateContextPropagatesError) {
+  SetAutomaticIssueOfAccessTokens();
+
+  base::test::TestFuture<MutateContextResult> future;
+  const ContextMemoryRequestOptions options;
+  personal_context_service()->MutateContext(
+      proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, TestMessage(), options,
+      future.GetCallback());
+
+  EXPECT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://contextmemoryservice.pa.googleapis.com/v1:mutateContext", "",
+      net::HTTP_TOO_MANY_REQUESTS,
+      network::TestURLLoaderFactory::kUrlMatchPrefix));
+
+  MutateContextResult result = future.Take();
+  ASSERT_FALSE(result.response.has_value());
+  EXPECT_EQ(result.response.error().error(),
+            ContextMemoryError::ExecutionError::kRequestThrottled);
 }
 
 TEST_F(PersonalContextServiceImplTest, DecryptEntitySuccess_Passport) {

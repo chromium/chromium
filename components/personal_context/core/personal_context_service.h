@@ -34,6 +34,18 @@ class PersonalContextService : public KeyedService {
                                 const ContextMemoryRequestOptions& options,
                                 FetchPiiContextCallback callback) = 0;
 
+  // Mutates context for `feature` with `request_metadata` using `options` and
+  // invokes `callback` with the result. Unlike `FetchContext()`, in-flight
+  // mutations are not cancelled by subsequent requests; requests exceeding the
+  // per-feature concurrency cap fail asynchronously with
+  // `ContextMemoryError::ExecutionError::kRequestThrottled`. Pending callbacks
+  // are not invoked if the service is shut down before completion.
+  virtual void MutateContext(
+      proto::ContextMemoryFeature feature,
+      const google::protobuf::MessageLite& request_metadata,
+      const ContextMemoryRequestOptions& options,
+      MutateContextCallback callback) = 0;
+
   // Decrypts the `encrypted_entity` field in `entity` using this device's
   // private key and converts it to an Entity. Returns the deserialized and
   // converted `Entity` on success, or `std::nullopt` if decryption, parsing,

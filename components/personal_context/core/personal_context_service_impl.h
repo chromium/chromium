@@ -54,6 +54,10 @@ class PersonalContextServiceImpl : public PersonalContextService {
   void FetchPiiEntities(const proto::FetchPiiEntitiesRequest& request,
                         const ContextMemoryRequestOptions& options,
                         FetchPiiContextCallback callback) override;
+  void MutateContext(proto::ContextMemoryFeature feature,
+                     const google::protobuf::MessageLite& request_metadata,
+                     const ContextMemoryRequestOptions& options,
+                     MutateContextCallback callback) override;
   std::optional<proto::Entity> DecryptEntity(
       const proto::Entity& entity) override;
 

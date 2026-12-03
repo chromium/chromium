@@ -29,6 +29,13 @@ class MockPersonalContextService : public PersonalContextService {
                const ContextMemoryRequestOptions& options,
                FetchPiiContextCallback callback),
               (override));
+  MOCK_METHOD(void,
+              MutateContext,
+              (proto::ContextMemoryFeature feature,
+               const google::protobuf::MessageLite& request_metadata,
+               const ContextMemoryRequestOptions& options,
+               MutateContextCallback callback),
+              (override));
   MOCK_METHOD(std::optional<proto::Entity>,
               DecryptEntity,
               (const proto::Entity& entity),

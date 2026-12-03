@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/check.h"
@@ -283,6 +284,15 @@ void PersonalContextServiceImpl::FetchPiiEntities(
     FetchPiiContextCallback callback) {
   personal_context_manager_->FetchPiiEntities(request, options.request_timeout,
                                               std::move(callback));
+}
+
+void PersonalContextServiceImpl::MutateContext(
+    proto::ContextMemoryFeature feature,
+    const google::protobuf::MessageLite& request_metadata,
+    const ContextMemoryRequestOptions& options,
+    MutateContextCallback callback) {
+  personal_context_manager_->MutateContext(
+      feature, request_metadata, options.request_timeout, std::move(callback));
 }
 
 std::optional<proto::Entity> PersonalContextServiceImpl::DecryptEntity(
