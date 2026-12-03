@@ -25,8 +25,8 @@ namespace views {
 // destroyed. Destroying or reassigning this handle inside `on_close` is safe.
 //
 // An owned `WidgetDelegate` is deleted on a subsequent task after the widget is
-// destroyed so it always outlives the widget. View-derived delegates are owned
-// by the View tree and cannot be passed as owned delegates.
+// destroyed so it always outlives the widget. When a View-derived delegate is
+// passed to `Create`, the widget's View tree takes ownership of it instead.
 //
 // Destroying this handle directly closes and destroys the widget without
 // running `on_close`.
@@ -48,6 +48,20 @@ class VIEWS_EXPORT ScopedWidget {
   ScopedWidget& operator=(ScopedWidget&& other) noexcept;
 
   ~ScopedWidget();
+
+  // Creates a `CLIENT_OWNS_WIDGET` `Widget` and takes ownership of `delegate`.
+  // View-derived delegates are transferred to the widget's View tree instead.
+  // `params.delegate` must be null.
+  static ScopedWidget Create(Widget::InitParams params,
+                             std::unique_ptr<WidgetDelegate> delegate,
+                             OnCloseCallback on_close = base::DoNothing());
+
+  // Creates a `CLIENT_OWNS_WIDGET` `Widget` whose `delegate` is owned by the
+  // caller and outlives this `ScopedWidget`.
+  static ScopedWidget CreateWithUnownedDelegate(
+      Widget::InitParams params,
+      WidgetDelegate* delegate,
+      OnCloseCallback on_close = base::DoNothing());
 
   // Adopts an existing `CLIENT_OWNS_WIDGET` `Widget` and optional owned
   // `WidgetDelegate`. Passkey-protected for migration purposes.

@@ -70,6 +70,46 @@ ScopedWidget::~ScopedWidget() {
 }
 
 // static
+ScopedWidget ScopedWidget::Create(Widget::InitParams params,
+                                  std::unique_ptr<WidgetDelegate> delegate,
+                                  OnCloseCallback on_close) {
+  CHECK(!params.delegate) << "Pass the delegate via the `delegate` parameter.";
+
+  if (delegate) {
+    CHECK(!delegate->owned_by_widget())
+        << "WidgetDelegate is already owned by the Widget.";
+
+    if (delegate->AsView(WidgetDelegate::AsViewPassKey())) {
+      // The widget's View tree takes ownership of View-derived delegates.
+      return CreateWithUnownedDelegate(std::move(params), delegate.release(),
+                                       std::move(on_close));
+    }
+
+    params.delegate = delegate.get();
+  }
+
+  params.ownership = Widget::InitParams::CLIENT_OWNS_WIDGET;
+  auto widget = std::make_unique<Widget>(std::move(params));
+
+  return Adopt(AdoptPassKey(), std::move(widget), std::move(delegate),
+               std::move(on_close));
+}
+
+// static
+ScopedWidget ScopedWidget::CreateWithUnownedDelegate(Widget::InitParams params,
+                                                     WidgetDelegate* delegate,
+                                                     OnCloseCallback on_close) {
+  CHECK(!params.delegate) << "Pass the delegate via the `delegate` parameter.";
+
+  params.delegate = delegate;
+  params.ownership = Widget::InitParams::CLIENT_OWNS_WIDGET;
+  auto widget = std::make_unique<Widget>(std::move(params));
+
+  return AdoptWithUnownedDelegate(AdoptPassKey(), std::move(widget),
+                                  std::move(on_close));
+}
+
+// static
 ScopedWidget ScopedWidget::Adopt(AdoptPassKey,
                                  std::unique_ptr<Widget> widget,
                                  std::unique_ptr<WidgetDelegate> owned_delegate,
