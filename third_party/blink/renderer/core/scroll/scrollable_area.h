@@ -532,7 +532,7 @@ class CORE_EXPORT ScrollableArea : public GarbageCollectedMixin {
 
   void Trace(Visitor*) const override;
 
-  virtual void ResetAnimators();
+  void ResetAnimators();
 
   virtual bool RestoreScrollAnchor(const SerializedAnchor&) { return false; }
   virtual ScrollAnchor* GetScrollAnchor() { return nullptr; }

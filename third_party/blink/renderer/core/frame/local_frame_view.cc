@@ -559,14 +559,12 @@ void LocalFrameView::Dispose() {
   // LocalFrameView. Figure out what's going on and fix LocalFrameView to be
   // disposed with the correct timing.
 
-  // We need to clear the RootFrameViewport's animator since it gets called
-  // from non-GC'd objects and RootFrameViewport will still have a pointer to
-  // this class.
   if (viewport_scrollable_area_) {
     DCHECK(frame_->IsMainFrame());
     DCHECK(frame_->GetPage());
 
-    viewport_scrollable_area_->ResetAnimators();
+    // Ensure animations detach and callbacks are flushed.
+    frame_->GetPage()->GetVisualViewport().ResetAnimators();
 
     // TODO(crbug.com/592731112): Ideally we'd fix how popups use a frame but
     // this is currently necessary because WebPagePopups attach an initial
