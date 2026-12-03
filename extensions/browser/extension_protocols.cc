@@ -23,7 +23,6 @@
 #include "base/files/file_util.h"
 #include "base/format_macros.h"
 #include "base/functional/bind.h"
-#include "base/hash/sha1.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted_memory.h"
@@ -58,6 +57,7 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/common/child_process_id.h"
 #include "content/public/common/content_features.h"
+#include "crypto/obsolete/sha1.h"
 #include "extensions/browser/component_extension_resource_manager.h"
 #include "extensions/browser/content_verifier/content_verifier.h"
 #include "extensions/browser/content_verifier/content_verify_job.h"
@@ -500,11 +500,9 @@ void AddCacheHeaders(net::HttpResponseHeaders& headers,
 
   // Hash the time and make an etag to avoid exposing the exact
   // user installation time of the extension.
-  std::string hash =
-      base::StringPrintf("%" PRId64, last_modified_time.ToInternalValue());
-  hash = base::SHA1HashString(hash);
-  headers.SetHeader(
-      "ETag", base::StringPrintf(R"("%s")", base::Base64Encode(hash).c_str()));
+  std::string hash = Sha1AsBase64ForExtensionProtocolEtag(
+      base::StringPrintf("%" PRId64, last_modified_time.ToInternalValue()));
+  headers.SetHeader("ETag", base::StringPrintf(R"("%s")", hash.c_str()));
 
   // Also force revalidation.
   headers.SetHeader("cache-control", "no-cache");
@@ -1189,6 +1187,10 @@ class ExtensionURLLoaderFactory : public network::SelfDeletingURLLoaderFactory {
 };
 
 }  // namespace
+
+std::string Sha1AsBase64ForExtensionProtocolEtag(std::string_view data) {
+  return base::Base64Encode(crypto::obsolete::Sha1::Hash(data));
+}
 
 void SetExtensionProtocolTestHandler(ExtensionProtocolTestHandler* handler) {
   g_test_handler = handler;

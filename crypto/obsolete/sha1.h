@@ -72,6 +72,10 @@ std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForEntryHashKey(
     std::string_view key);
 }  // namespace disk_cache::simple_util
 
+namespace extensions {
+std::string Sha1AsBase64ForExtensionProtocolEtag(std::string_view data);
+}  // namespace extensions
+
 namespace gcm {
 std::string Sha1AsHexForGServicesSettings(std::string_view data);
 }  // namespace gcm
@@ -167,6 +171,8 @@ class CRYPTO_EXPORT Sha1 {
   friend std::string crx_file::id_util::HashedIdInHex(std::string_view id);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size>
   disk_cache::simple_util::Sha1ForEntryHashKey(std::string_view key);
+  friend std::string extensions::Sha1AsBase64ForExtensionProtocolEtag(
+      std::string_view data);
   friend std::string gcm::Sha1AsHexForGServicesSettings(std::string_view data);
   friend std::string image_fetcher::HashUrlToKeyForImageCache(
       std::string_view input);
