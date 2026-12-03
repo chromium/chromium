@@ -275,6 +275,38 @@ bool UpdateClosedEntries(
   return modified;
 }
 
+// Removes tabs matching `delete_tab` from `tabs`, shifting surviving
+// `tabstrip_index` values and adjusting `selected_tab_index` when provided.
+// Returns true if `tabs` becomes empty.
+bool DeleteFromTabs(std::vector<std::unique_ptr<tab_restore::Tab>>& tabs,
+                    base::FunctionRef<bool(tab_restore::Tab*)> delete_tab,
+                    int* selected_tab_index = nullptr) {
+  std::vector<std::unique_ptr<tab_restore::Tab>> new_tabs;
+  int deleted_tabs_count = 0;
+  for (size_t i = 0; i < tabs.size(); ++i) {
+    std::unique_ptr<tab_restore::Tab>& tab = tabs[i];
+    if (delete_tab(tab.get())) {
+      if (selected_tab_index && static_cast<int>(i) == *selected_tab_index) {
+        *selected_tab_index =
+            new_tabs.empty() ? 0 : static_cast<int>(new_tabs.size() - 1);
+      }
+      ++deleted_tabs_count;
+    } else {
+      // Adjust indices according to number of deleted tabs.
+      if (selected_tab_index && static_cast<int>(i) == *selected_tab_index) {
+        *selected_tab_index -= deleted_tabs_count;
+      }
+      if (tab->tabstrip_index >= 0) {
+        DCHECK_GE(tab->tabstrip_index, deleted_tabs_count);
+        tab->tabstrip_index -= deleted_tabs_count;
+      }
+      new_tabs.push_back(std::move(tab));
+    }
+  }
+  tabs = std::move(new_tabs);
+  return tabs.empty();
+}
+
 }  // namespace
 
 // TabRestoreServiceHelper::Observer -------------------------------------------
@@ -665,51 +697,20 @@ bool TabRestoreServiceHelper::DeleteFromWindow(
     const DeletionPredicate& predicate,
     Window* window) {
   CHECK(ValidateWindow(*window));
-  std::vector<std::unique_ptr<Tab>> new_tabs;
-  int deleted_tabs_count = 0;
-  for (size_t i = 0; i < window->tabs.size(); i++) {
-    std::unique_ptr<Tab>& tab = window->tabs[i];
-    if (DeleteFromTab(predicate, tab.get())) {
-      if (static_cast<int>(i) == window->selected_tab_index) {
-        window->selected_tab_index = new_tabs.empty() ? 0 : new_tabs.size() - 1;
-      }
-      deleted_tabs_count++;
-    } else {
-      // Adjust indices according to number of deleted tabs.
-      if (static_cast<int>(i) == window->selected_tab_index) {
-        window->selected_tab_index -= deleted_tabs_count;
-      }
-      if (tab->tabstrip_index >= 0) {
-        DCHECK_GE(tab->tabstrip_index, deleted_tabs_count);
-        tab->tabstrip_index -= deleted_tabs_count;
-      }
-      new_tabs.push_back(std::move(tab));
-    }
-  }
-  window->tabs = std::move(new_tabs);
-  CHECK(window->tabs.empty() || ValidateWindow(*window));
-  return window->tabs.empty();
+  const bool empty = DeleteFromTabs(
+      window->tabs,
+      [&predicate](Tab* tab) { return DeleteFromTab(predicate, tab); },
+      &window->selected_tab_index);
+  CHECK(empty || ValidateWindow(*window));
+  return empty;
 }
 
 bool TabRestoreServiceHelper::DeleteFromGroup(
     const DeletionPredicate& predicate,
     Group* group) {
-  std::vector<std::unique_ptr<Tab>> new_tabs;
-  int deleted_tabs_count = 0;
-  for (std::unique_ptr<Tab>& tab : group->tabs) {
-    if (DeleteFromTab(predicate, tab.get())) {
-      deleted_tabs_count++;
-    } else {
-      // Adjust indices according to number of deleted tabs.
-      if (tab->tabstrip_index >= 0) {
-        DCHECK_GE(tab->tabstrip_index, deleted_tabs_count);
-        tab->tabstrip_index -= deleted_tabs_count;
-      }
-      new_tabs.push_back(std::move(tab));
-    }
-  }
-  group->tabs = std::move(new_tabs);
-  return group->tabs.empty();
+  return DeleteFromTabs(group->tabs, [&predicate](Tab* tab) {
+    return DeleteFromTab(predicate, tab);
+  });
 }
 
 bool TabRestoreServiceHelper::DeleteFromSplit(
