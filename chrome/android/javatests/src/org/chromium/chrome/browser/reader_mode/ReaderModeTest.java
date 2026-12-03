@@ -32,7 +32,6 @@ import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.download.DownloadTestRule;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
@@ -237,7 +236,7 @@ public class ReaderModeTest {
     public void tearDown() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    PrefService prefs = UserPrefs.get(ProfileManager.getLastUsedRegularProfile());
+                    PrefService prefs = UserPrefs.get(mActivityTestRule.getProfile(false));
                     prefs.clearPref("dom_distiller.theme");
                     prefs.clearPref("dom_distiller.font_scale");
                 });
@@ -249,7 +248,7 @@ public class ReaderModeTest {
                 () -> {
                     WebDistillerService webDistillerService =
                             ReaderModeServiceFactory.getForProfile(
-                                    ProfileManager.getLastUsedRegularProfile());
+                                    mActivityTestRule.getProfile(false));
                     prefs.set(webDistillerService.getDistilledPagePrefs());
                 });
         return prefs.get();
