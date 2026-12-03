@@ -31,11 +31,13 @@
 #include <utility>
 
 #include "base/auto_reset.h"
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/field_trial_params.h"
+#include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/timer/lap_timer.h"
 #include "base/trace_event/typed_macros.h"
@@ -433,6 +435,30 @@ void LocalFrameView::Trace(Visitor* visitor) const {
   visitor->Trace(pending_scroll_marker_selection_updates_);
 }
 
+void LocalFrameView::ForAllPlugins(
+    base::FunctionRef<void(WebPluginContainerImpl&)> function) {
+  if (plugins_.empty()) {
+    return;
+  }
+  if (RuntimeEnabledFeatures::LocalFrameViewCheckPluginsIterationEnabled()) {
+    base::AutoReset<int> iterating_plugins(
+        &plugins_iteration_count_,
+        base::CheckAdd(plugins_iteration_count_, 1).ValueOrDie());
+    for (const auto& plugin : plugins_) {
+      function(*plugin);
+    }
+    return;
+  }
+  // Kill-switch fallback: iterate a snapshot so mutating `plugins_` does not
+  // invalidate active iterators.
+  HeapVector<Member<WebPluginContainerImpl>, 4> plugins(plugins_);
+  for (const auto& plugin : plugins) {
+    if (plugins_.Contains(plugin)) {
+      function(*plugin);
+    }
+  }
+}
+
 void LocalFrameView::ForAllChildViewsAndPlugins(
     base::FunctionRef<void(EmbeddedContentView&)> function) {
 #if DCHECK_IS_ON()
@@ -452,9 +478,8 @@ void LocalFrameView::ForAllChildViewsAndPlugins(
 #endif
   }
 
-  for (const auto& plugin : plugins_) {
-    function(*plugin);
-  }
+  ForAllPlugins(
+      [&function](WebPluginContainerImpl& plugin) { function(plugin); });
 }
 
 void LocalFrameView::ForAllChildLocalFrameViews(
@@ -3733,9 +3758,9 @@ void LocalFrameView::UpdateStyleAndLayoutIfNeededRecursive() {
   // TODO(rendering-core) This currently runs the entire lifecycle on plugin
   // WebViews. We should have a way to only run these other Documents to the
   // same lifecycle stage as this frame.
-  for (const auto& plugin : plugins_) {
-    plugin->UpdateAllLifecyclePhases();
-  }
+  ForAllPlugins([](WebPluginContainerImpl& plugin) {
+    plugin.UpdateAllLifecyclePhases();
+  });
   CheckDoesNotNeedLayout();
 
   // FIXME: Calling layout() shouldn't trigger script execution or have any
@@ -4388,6 +4413,12 @@ void LocalFrameView::DetachFromLayout() {
 }
 
 void LocalFrameView::AddPlugin(WebPluginContainerImpl* plugin) {
+  // Mutating `plugins_` while iterating it (e.g., via lazy slot assignment
+  // recalc detaching a plugin during lifecycle updates) can rehash the set and
+  // invalidate active iterators.
+  if (RuntimeEnabledFeatures::LocalFrameViewCheckPluginsIterationEnabled()) {
+    CHECK_EQ(plugins_iteration_count_, 0);
+  }
   DCHECK(!plugins_.Contains(plugin));
   plugins_.insert(plugin);
   plugin->UpdateRenderThrottlingStatus(
@@ -4395,6 +4426,10 @@ void LocalFrameView::AddPlugin(WebPluginContainerImpl* plugin) {
 }
 
 void LocalFrameView::RemovePlugin(WebPluginContainerImpl* plugin) {
+  // See comment in `AddPlugin()`.
+  if (RuntimeEnabledFeatures::LocalFrameViewCheckPluginsIterationEnabled()) {
+    CHECK_EQ(plugins_iteration_count_, 0);
+  }
   DCHECK(plugins_.Contains(plugin));
   plugins_.erase(plugin);
 }
@@ -5425,11 +5460,11 @@ void LocalFrameView::UpdateRenderThrottlingStatus(bool hidden_for_throttling,
   if (was_hidden != IsHiddenForThrottling() ||
       was_subtree_throttled != IsSubtreeThrottled() ||
       was_display_locked != IsDisplayLockThrottled()) {
-    for (const auto& plugin : plugins_) {
-      plugin->UpdateRenderThrottlingStatus(IsHiddenForThrottling(),
-                                           IsSubtreeThrottled(),
-                                           IsDisplayLockThrottled());
-    }
+    ForAllPlugins([this](WebPluginContainerImpl& plugin) {
+      plugin.UpdateRenderThrottlingStatus(IsHiddenForThrottling(),
+                                          IsSubtreeThrottled(),
+                                          IsDisplayLockThrottled());
+    });
   }
 }
 

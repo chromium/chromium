@@ -5,7 +5,12 @@
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 
 #include <memory>
+#include <utility>
 
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/test/bind.h"
+#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/with_feature_override.h"
@@ -14,15 +19,18 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/scroll/scrollbar_mode.mojom-blink.h"
+#include "third_party/blink/public/web/web_plugin_params.h"
 #include "third_party/blink/renderer/core/css/css_style_declaration.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/exported/web_plugin_container_impl.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
 #include "third_party/blink/renderer/core/html/html_anchor_element.h"
 #include "third_party/blink/renderer/core/html/html_div_element.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
+#include "third_party/blink/renderer/core/html/html_plugin_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/layout/layout_view.h"
@@ -34,6 +42,7 @@
 #include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
 #include "third_party/blink/renderer/core/script/classic_script.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
+#include "third_party/blink/renderer/core/testing/fake_web_plugin.h"
 #include "third_party/blink/renderer/core/testing/scoped_mock_overlay_scrollbars.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
@@ -2208,6 +2217,225 @@ TEST_F(LocalFrameViewSimTest, ResizeObserverErrorMutatesScrollOffset) {
   Compositor().BeginFrame();
   EXPECT_FALSE(
       GetDocument().GetLayoutView()->DescendantNeedsPaintPropertyUpdate());
+}
+
+class CallbackWebPlugin : public FakeWebPlugin {
+ public:
+  explicit CallbackWebPlugin(const WebPluginParams& params)
+      : FakeWebPlugin(params) {}
+
+  void SetOnUpdateAllLifecyclePhases(base::RepeatingClosure callback) {
+    on_update_all_lifecycle_phases_ = std::move(callback);
+  }
+  void SetOnUpdateRenderThrottlingStatus(base::RepeatingClosure callback) {
+    on_update_render_throttling_status_ = std::move(callback);
+  }
+  void SetOnUpdateVisibility(base::RepeatingClosure callback) {
+    on_update_visibility_ = std::move(callback);
+  }
+
+  void UpdateAllLifecyclePhases(DocumentUpdateReason) override {
+    if (on_update_all_lifecycle_phases_) {
+      on_update_all_lifecycle_phases_.Run();
+    }
+  }
+  void UpdateRenderThrottlingStatus(bool, bool, bool) override {
+    if (on_update_render_throttling_status_) {
+      on_update_render_throttling_status_.Run();
+    }
+  }
+  void UpdateVisibility(bool) override {
+    if (on_update_visibility_) {
+      on_update_visibility_.Run();
+    }
+  }
+
+ private:
+  base::RepeatingClosure on_update_all_lifecycle_phases_;
+  base::RepeatingClosure on_update_render_throttling_status_;
+  base::RepeatingClosure on_update_visibility_;
+};
+
+std::pair<CallbackWebPlugin*, WebPluginContainerImpl*> CreateCallbackPlugin(
+    Element* element) {
+  auto* plugin_element = To<HTMLPlugInElement>(element);
+  CHECK(plugin_element);
+  auto* web_plugin = new CallbackWebPlugin(WebPluginParams());
+  auto* container =
+      MakeGarbageCollected<WebPluginContainerImpl>(*plugin_element, web_plugin);
+  CHECK(web_plugin->Initialize(container));
+  return {web_plugin, container};
+}
+
+using LocalFrameViewDeathTest = LocalFrameViewTest;
+
+TEST_F(LocalFrameViewDeathTest,
+       RemovePluginCrashesDuringUpdateAllLifecyclePhases) {
+  SetBodyInnerHTML("<embed id='e'>");
+  auto [web_plugin, container] = CreateCallbackPlugin(GetElementById("e"));
+
+  LocalFrameView* frame_view = GetDocument().View();
+  frame_view->AddPlugin(container);
+  web_plugin->SetOnUpdateAllLifecyclePhases(base::BindLambdaForTesting(
+      [frame_view, container]() { frame_view->RemovePlugin(container); }));
+
+  EXPECT_CHECK_DEATH_WITH(UpdateAllLifecyclePhasesForTest(),
+                          "plugins_iteration_count_");
+
+  web_plugin->SetOnUpdateAllLifecyclePhases(base::NullCallback());
+  frame_view->RemovePlugin(container);
+  container->Dispose();
+}
+
+TEST_F(LocalFrameViewDeathTest,
+       AddPluginCrashesDuringUpdateAllLifecyclePhases) {
+  SetBodyInnerHTML("<embed id='e1'><embed id='e2'>");
+  auto [web_plugin1, container1] = CreateCallbackPlugin(GetElementById("e1"));
+  auto [web_plugin2, container2] = CreateCallbackPlugin(GetElementById("e2"));
+
+  LocalFrameView* frame_view = GetDocument().View();
+  frame_view->AddPlugin(container1);
+  web_plugin1->SetOnUpdateAllLifecyclePhases(base::BindLambdaForTesting(
+      [frame_view, container2]() { frame_view->AddPlugin(container2); }));
+
+  EXPECT_CHECK_DEATH_WITH(UpdateAllLifecyclePhasesForTest(),
+                          "plugins_iteration_count_");
+
+  web_plugin1->SetOnUpdateAllLifecyclePhases(base::NullCallback());
+  frame_view->RemovePlugin(container1);
+  container1->Dispose();
+  container2->Dispose();
+}
+
+TEST_F(LocalFrameViewDeathTest,
+       RemovePluginCrashesDuringUpdateRenderThrottlingStatus) {
+  SetBodyInnerHTML("<embed id='e'>");
+  auto [web_plugin, container] = CreateCallbackPlugin(GetElementById("e"));
+
+  LocalFrameView* frame_view = GetDocument().View();
+  frame_view->AddPlugin(container);
+  web_plugin->SetOnUpdateRenderThrottlingStatus(base::BindLambdaForTesting(
+      [frame_view, container]() { frame_view->RemovePlugin(container); }));
+
+  EXPECT_CHECK_DEATH_WITH(
+      frame_view->UpdateRenderThrottlingStatus(
+          /*hidden_for_throttling=*/true, /*subtree_throttled=*/false,
+          /*display_locked=*/false, /*recurse=*/false),
+      "plugins_iteration_count_");
+
+  web_plugin->SetOnUpdateRenderThrottlingStatus(base::NullCallback());
+  frame_view->RemovePlugin(container);
+  container->Dispose();
+}
+
+TEST_F(LocalFrameViewDeathTest,
+       RemovePluginCrashesDuringForAllChildViewsAndPlugins) {
+  SetBodyInnerHTML("<embed id='e'>");
+  auto [web_plugin, container] = CreateCallbackPlugin(GetElementById("e"));
+  container->Show();
+  container->SetParentVisible(true);
+
+  LocalFrameView* frame_view = GetDocument().View();
+  frame_view->AddPlugin(container);
+  web_plugin->SetOnUpdateVisibility(base::BindLambdaForTesting(
+      [frame_view, container]() { frame_view->RemovePlugin(container); }));
+
+  EXPECT_CHECK_DEATH_WITH(frame_view->Hide(), "plugins_iteration_count_");
+
+  web_plugin->SetOnUpdateVisibility(base::NullCallback());
+  frame_view->RemovePlugin(container);
+  container->Dispose();
+}
+
+TEST_F(LocalFrameViewDeathTest, NestedPluginsIterationKeepsGuardActive) {
+  SetBodyInnerHTML("<embed id='e'>");
+  auto [web_plugin, container] = CreateCallbackPlugin(GetElementById("e"));
+
+  LocalFrameView* frame_view = GetDocument().View();
+  frame_view->AddPlugin(container);
+
+  // Nested non-mutating iteration is allowed.
+  bool nested_called = false;
+  web_plugin->SetOnUpdateRenderThrottlingStatus(
+      base::BindLambdaForTesting([&nested_called]() { nested_called = true; }));
+  web_plugin->SetOnUpdateAllLifecyclePhases(
+      base::BindLambdaForTesting([frame_view]() {
+        frame_view->UpdateRenderThrottlingStatus(
+            /*hidden_for_throttling=*/true, /*subtree_throttled=*/false,
+            /*display_locked=*/false, /*recurse=*/false);
+      }));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(nested_called);
+
+  // After the nested iteration exits, the outer iteration must still reject
+  // mutation.
+  ASSERT_TRUE(frame_view->IsHiddenForThrottling());
+  bool nested_ran_before_remove = false;
+  web_plugin->SetOnUpdateRenderThrottlingStatus(base::BindLambdaForTesting(
+      [&nested_ran_before_remove]() { nested_ran_before_remove = true; }));
+  web_plugin->SetOnUpdateAllLifecyclePhases(base::BindLambdaForTesting(
+      [&nested_ran_before_remove, frame_view, container]() {
+        frame_view->UpdateRenderThrottlingStatus(
+            /*hidden_for_throttling=*/false, /*subtree_throttled=*/false,
+            /*display_locked=*/false, /*recurse=*/false);
+        CHECK(nested_ran_before_remove);
+        frame_view->RemovePlugin(container);
+      }));
+  EXPECT_CHECK_DEATH_WITH(UpdateAllLifecyclePhasesForTest(),
+                          "plugins_iteration_count_");
+
+  // Once iteration finishes, removing the plugin succeeds.
+  web_plugin->SetOnUpdateRenderThrottlingStatus(base::NullCallback());
+  web_plugin->SetOnUpdateAllLifecyclePhases(base::NullCallback());
+  frame_view->RemovePlugin(container);
+  EXPECT_TRUE(frame_view->Plugins().empty());
+  container->Dispose();
+}
+
+TEST_F(LocalFrameViewTest, PluginsMutationUsesSnapshotWhenKillSwitchDisabled) {
+  ScopedLocalFrameViewCheckPluginsIterationForTest disable_check(false);
+
+  SetBodyInnerHTML("<embed id='e1'><embed id='e2'><embed id='e3'>");
+  auto [web_plugin1, container1] = CreateCallbackPlugin(GetElementById("e1"));
+  auto [web_plugin2, container2] = CreateCallbackPlugin(GetElementById("e2"));
+  auto [web_plugin3, container3] = CreateCallbackPlugin(GetElementById("e3"));
+
+  LocalFrameView* frame_view = GetDocument().View();
+  frame_view->AddPlugin(container1);
+  frame_view->AddPlugin(container2);
+
+  int called_count = 0;
+  web_plugin1->SetOnUpdateAllLifecyclePhases(base::BindLambdaForTesting(
+      [&called_count, frame_view, container2, container3]() {
+        ++called_count;
+        frame_view->RemovePlugin(container2);
+        frame_view->AddPlugin(container3);
+      }));
+  web_plugin2->SetOnUpdateAllLifecyclePhases(base::BindLambdaForTesting(
+      [&called_count, frame_view, container1, container3]() {
+        ++called_count;
+        frame_view->RemovePlugin(container1);
+        frame_view->AddPlugin(container3);
+      }));
+
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(called_count, 1);
+  EXPECT_EQ(frame_view->Plugins().size(), 2u);
+  EXPECT_TRUE(frame_view->Plugins().Contains(container3));
+
+  web_plugin1->SetOnUpdateAllLifecyclePhases(base::NullCallback());
+  web_plugin2->SetOnUpdateAllLifecyclePhases(base::NullCallback());
+  if (frame_view->Plugins().Contains(container1)) {
+    frame_view->RemovePlugin(container1);
+  }
+  if (frame_view->Plugins().Contains(container2)) {
+    frame_view->RemovePlugin(container2);
+  }
+  frame_view->RemovePlugin(container3);
+  EXPECT_TRUE(frame_view->Plugins().empty());
+  container1->Dispose();
+  container2->Dispose();
+  container3->Dispose();
 }
 
 }  // namespace
