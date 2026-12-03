@@ -41,10 +41,11 @@ struct ServerJournalEvent;
 // own, updated whenever the active page changes (e.g. from ActiveTabTracker).
 class SessionJournalImpl : public SessionJournal {
  public:
-  // Whether a session's actor journal should be serialized in memory. On
-  // desktop platforms, enabled when `kTtcInMemoryJournal` is enabled, or by
-  // default on dogfood clients when `kTtcInMemoryJournal` is not explicitly
-  // disabled.
+  // Whether a session's actor journal should be serialized in memory. Enabled
+  // when `kTtcInMemoryJournal` is enabled, or by default on dogfood clients
+  // when `kTtcInMemoryJournal` is not explicitly disabled. This can change
+  // while Chrome runs, e.g. on Android, where dogfood clients are only known
+  // once the accounts are, so it only applies to sessions started after.
   static bool IsInMemoryJournalEnabled();
 
   // `journal` must outlive `this`.

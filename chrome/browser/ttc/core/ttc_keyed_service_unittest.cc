@@ -147,8 +147,6 @@ TEST_F(TtcKeyedServiceUnitTest, SavingDebugTraceNeedsInMemoryJournal) {
 
 // The in-memory journal can get enabled after the service is created, e.g. on
 // Android, where dogfood clients are only known once the accounts are.
-// TODO(b/589701268): Also on Android, once it can keep the journal in memory.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(TtcKeyedServiceUnitTest, SavesDebugTraceOnceInMemoryJournalEnabled) {
   bool dialog_opened = false;
   ui::FakeSelectFileDialog::RegisterFactory()->SetOpenCallback(
@@ -163,7 +161,6 @@ TEST_F(TtcKeyedServiceUnitTest, SavesDebugTraceOnceInMemoryJournalEnabled) {
   service_->EndSession();
   ui::SelectFileDialog::SetFactory(nullptr);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(TtcKeyedServiceUnitTest, StartSession) {
   EXPECT_FALSE(service_->is_session_active());

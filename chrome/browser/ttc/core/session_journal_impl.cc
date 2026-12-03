@@ -29,18 +29,25 @@
 #include "components/ttc/app/public/server_journal_event.h"
 #include "url/gurl.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "base/feature_list.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/ttc/core/features.h"
 #include "components/variations/service/variations_service.h"
-#endif
 
 namespace ttc {
 
 namespace {
 
+// The most recent part of a session's journal that's kept in memory, to be
+// saved from the UI. Saving copies it, so the peak use is twice this. Lower on
+// Android, since Chrome is in the background while the file picker is open,
+// where it's more likely to be killed. 64 MiB still keeps roughly 12 to 30
+// minutes of a session, mostly the user's voice.
+#if BUILDFLAG(IS_ANDROID)
+constexpr base::ByteSize kInMemoryJournalMaxSize = base::MiB(64);
+#else
 constexpr base::ByteSize kInMemoryJournalMaxSize = base::MiB(128);
+#endif
 
 uint64_t MakeTrackUUID(SessionJournal::Track track, actor::TaskId task_id) {
   switch (track) {
@@ -67,11 +74,6 @@ void EnsureUniquePath(
 
 // static
 bool SessionJournalImpl::IsInMemoryJournalEnabled() {
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(b/589701268): Add a UI surface to export the in-memory trace on
-  // Android before enabling this.
-  return false;
-#else
   if (std::optional<bool> overridden =
           base::FeatureList::GetStateIfOverridden(kTtcInMemoryJournal)) {
     return *overridden;
@@ -79,7 +81,6 @@ bool SessionJournalImpl::IsInMemoryJournalEnabled() {
   variations::VariationsService* variations_service =
       g_browser_process ? g_browser_process->variations_service() : nullptr;
   return variations_service && variations_service->IsLikelyDogfoodClient();
-#endif
 }
 
 SessionJournalImpl::SessionJournalImpl(actor::AggregatedJournal& journal,
