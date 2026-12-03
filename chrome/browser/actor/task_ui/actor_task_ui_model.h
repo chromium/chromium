@@ -83,6 +83,8 @@ class ActorTaskUiModel {
     base::Time time;
     // What the task reported, ready to show.
     std::string text;
+
+    friend bool operator==(const WorklogEntry&, const WorklogEntry&) = default;
   };
 
   // What the task needs from the user before it can continue: a confirmation,
@@ -109,6 +111,8 @@ class ActorTaskUiModel {
     Kind kind = Kind::kOther;
     // Text from the task that explains what it needs, ready to show.
     std::string message;
+
+    friend bool operator==(const UserRequest&, const UserRequest&) = default;
   };
 
   // A snapshot of one task. Surfaces render it as is; they don't keep it.
@@ -154,6 +158,8 @@ class ActorTaskUiModel {
     // Which controls the task allows right now, given its lifecycle and its
     // caller. Surfaces offer only these. Empty when none apply.
     Controls allowed_controls;
+
+    friend bool operator==(const TaskView&, const TaskView&) = default;
   };
 
   class Observer : public base::CheckedObserver {
@@ -161,14 +167,13 @@ class ActorTaskUiModel {
     // Called when the model starts listing `task`, and whenever any field of
     // `task` changes after that, including a new worklog entry.
     virtual void OnTaskUpdated(const TaskView& task) {}
-    // The model no longer lists the task, for example after a finished task
-    // ages out.
+    // The model no longer lists the task.
     virtual void OnTaskRemoved(TaskUiId id) {}
   };
 
   virtual ~ActorTaskUiModel() = default;
 
-  // Running tasks and recently finished ones, most recently started first.
+  // Running and finished tasks, most recently started first.
   virtual std::vector<TaskView> GetTasks() const = 0;
   virtual std::optional<TaskView> GetTask(TaskUiId id) const = 0;
 

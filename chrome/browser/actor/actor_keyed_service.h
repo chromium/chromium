@@ -30,6 +30,7 @@
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_task_delegate.h"
 #include "chrome/browser/actor/actor_task_options.h"
+#include "chrome/browser/actor/task_ui/buildflags.h"
 #include "chrome/browser/actor/tools/registry/tool_registry.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
@@ -247,13 +248,17 @@ class ActorKeyedService : public KeyedService,
   ui::ActorUiStateManager* GetActorUiStateManager(
       base::PassKey<ui::ActorUiStateManager>);
 
-  // Returns the per-profile task UI model for surfaces outside the tab, or
-  // nullptr if none is installed.
+  // Returns the per-profile task UI model for surfaces outside the tab. Null
+  // after `Shutdown()`, which destroys the model, so observers must stop
+  // observing it before then.
   ActorTaskUiModel* GetActorTaskUiModel();
-  // Installs the per-profile task UI model during factory construction, before
-  // any UI surface observes it.
+#if BUILDFLAG(ENABLE_ACTOR_TASK_UI_FAKE_SCENARIO)
+  // Replaces the default task UI model with a fake for trying the UI without
+  // a server (`--actor-task-ui-fake-scenario`). Called only during factory
+  // construction, before any UI surface observes the model.
   void SetActorTaskUiModel(base::PassKey<ActorKeyedServiceFactory>,
                            std::unique_ptr<ActorTaskUiModel> model);
+#endif
 
   // Returns true if there is a task that is actively (i.e. not paused) acting
   // in the given `tab`.
@@ -492,9 +497,8 @@ class ActorKeyedService : public KeyedService,
   // ActorUiStateManagerInterface* passed in via CreateTaskImpl instead.
   std::unique_ptr<ui::ActorUiStateManager> actor_ui_state_manager_;
 
-  // Per-profile task UI model installed by `ActorKeyedServiceFactory` (for
-  // example, a `ScriptedActorTaskUiModel` when `--actor-task-ui-fake-scenario`
-  // is set).
+  // Lists the profile's browser actuation tasks for UI surfaces outside the
+  // tab, such as a side panel or notifications. See `GetActorTaskUiModel()`.
   std::unique_ptr<ActorTaskUiModel> actor_task_ui_model_;
 
   // Declared before `surface_registry_` so the manager outlives the registry

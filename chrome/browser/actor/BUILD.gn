@@ -96,6 +96,7 @@ source_set("actor") {
   public_deps = [
     ":types",
     "//base",
+    "//chrome/browser/actor/task_ui:buildflags",
     "//chrome/browser/actor/tools/registry",
     "//chrome/browser/actor/ui:dom_node_geometry",
     "//chrome/browser/glic:mojo_bindings",
@@ -310,6 +311,7 @@ source_set("impl") {
     "//chrome/browser:browser_process",
     "//chrome/browser/actor/task_ui",
     "//chrome/browser/actor/task_ui:buildflags",
+    "//chrome/browser/actor/task_ui:impl",
     "//chrome/browser/actor/tools/registry:impl",
     "//chrome/browser/actor/ui",
     "//chrome/browser/actor/ui:event_dispatcher",

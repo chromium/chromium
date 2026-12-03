@@ -70,17 +70,52 @@ group("test_support") {
   ]
 }
 
+# Owned by `ActorKeyedService`, which is built in //chrome/browser/actor:impl.
+# Like //chrome/browser/actor/ui, this target doesn't depend on
+# //chrome/browser/actor:impl, so //chrome/browser/actor:impl can depend on it
+# without a cycle.
+source_set("impl") {
+  visibility = [
+    ":unit_tests",
+    "//chrome/browser/actor:impl",
+  ]
+  sources = [
+    "actor_task_ui_model_impl.cc",
+    "actor_task_ui_model_impl.h",
+  ]
+  public_deps = [
+    ":task_ui",
+    "//base",
+    "//components/actor/core:task_id",
+  ]
+  deps = [
+    "//chrome/browser/actor",
+    "//components/actor/core",
+  ]
+}
+
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "actor_task_ui_model_impl_unittest.cc",
     "fake_actor_task_ui_model_unittest.cc",
     "scripted_actor_task_ui_model_unittest.cc",
   ]
   deps = [
     ":fake_task_ui_model",
+    ":impl",
     ":scripted_task_ui_model",
     ":task_ui",
+    "//base",
     "//base/test:test_support",
+    "//chrome/browser/actor",
+    "//chrome/browser/actor:test_support",
+    "//chrome/browser/profiles:profile",
+    "//chrome/common",
+    "//chrome/test:test_support",
+    "//components/actor/core",
+    "//components/keyed_service/core",
+    "//content/test:test_support",
     "//testing/gmock",
     "//testing/gtest",
   ]

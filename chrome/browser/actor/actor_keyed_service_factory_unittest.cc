@@ -6,6 +6,7 @@
 
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/actor/task_ui/buildflags.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_profile.h"
@@ -16,7 +17,6 @@
 #include "base/scoped_observation.h"
 #include "base/test/scoped_command_line.h"
 #include "base/time/time.h"
-#include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/actor/task_ui/scripted_actor_task_ui_model.h"  // nogncheck
 #endif
 
@@ -34,13 +34,14 @@ class ActorKeyedServiceFactoryTest : public testing::Test {
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
 };
 
-TEST_F(ActorKeyedServiceFactoryTest, NoSwitchLeavesTaskUiModelNull) {
+TEST_F(ActorKeyedServiceFactoryTest, NoSwitchInstallsDefaultTaskUiModel) {
   TestingProfile profile;
 
   ActorKeyedService* service =
       ActorKeyedServiceFactory::GetActorKeyedService(&profile);
   ASSERT_NE(service, nullptr);
-  EXPECT_EQ(service->GetActorTaskUiModel(), nullptr);
+  ASSERT_NE(service->GetActorTaskUiModel(), nullptr);
+  EXPECT_TRUE(service->GetActorTaskUiModel()->GetTasks().empty());
 }
 
 #if BUILDFLAG(ENABLE_ACTOR_TASK_UI_FAKE_SCENARIO)
@@ -95,7 +96,8 @@ TEST_F(ActorKeyedServiceFactoryTest,
             ActorTaskUiModel::Lifecycle::kSucceeded);
 }
 
-TEST_F(ActorKeyedServiceFactoryTest, UnknownScenarioSwitchLeavesModelNull) {
+TEST_F(ActorKeyedServiceFactoryTest,
+       UnknownScenarioSwitchKeepsDefaultTaskUiModel) {
   base::test::ScopedCommandLine command_line;
   command_line.GetProcessCommandLine()->AppendSwitchASCII(
       kActorTaskUiFakeScenarioSwitch, "does-not-exist");
@@ -104,7 +106,8 @@ TEST_F(ActorKeyedServiceFactoryTest, UnknownScenarioSwitchLeavesModelNull) {
   ActorKeyedService* service =
       ActorKeyedServiceFactory::GetActorKeyedService(&profile);
   ASSERT_NE(service, nullptr);
-  EXPECT_EQ(service->GetActorTaskUiModel(), nullptr);
+  ASSERT_NE(service->GetActorTaskUiModel(), nullptr);
+  EXPECT_TRUE(service->GetActorTaskUiModel()->GetTasks().empty());
 }
 
 TEST_F(ActorKeyedServiceFactoryDisabledTest,
