@@ -970,7 +970,7 @@ import java.util.concurrent.atomic.AtomicReference;
     }
 
     /* package */ void advanceInputProtectorClock() {
-        mClock.advanceCurrentTimeMillis(SAFE_INPUT_DELAY);
+        ThreadUtils.runOnUiThreadBlocking(() -> mClock.advanceCurrentTimeMillis(SAFE_INPUT_DELAY));
     }
 
     @Override

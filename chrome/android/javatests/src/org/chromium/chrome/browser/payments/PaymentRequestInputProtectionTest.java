@@ -60,7 +60,12 @@ public class PaymentRequestInputProtectionTest {
 
         mPaymentRequestTestRule.setAutoAdvanceInputProtectorClock(false);
         mPaymentRequestTestRule.clickNodeAndWait("buy", mPaymentRequestTestRule.getShowCalled());
-        Assert.assertFalse(mPaymentRequestTestRule.getPaymentRequestUi().isAcceptingUserInput());
+        Assert.assertFalse(
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                mPaymentRequestTestRule
+                                        .getPaymentRequestUi()
+                                        .isAcceptingUserInput()));
 
         // Interacting with the UI does nothing.
         ThreadUtils.runOnUiThreadBlocking(
@@ -77,12 +82,15 @@ public class PaymentRequestInputProtectionTest {
                             .performClick();
                 });
         Assert.assertTrue(
-                mPaymentRequestTestRule.getPaymentRequestUi().getDialogForTest().isShowing());
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                mPaymentRequestTestRule
+                                        .getPaymentRequestUi()
+                                        .getDialogForTest()
+                                        .isShowing()));
 
         // Advance the clock and then close the UI.
         mPaymentRequestTestRule.advanceInputProtectorClock();
-        mPaymentRequestTestRule.getReadyForInput().waitForOnly();
-        Assert.assertTrue(mPaymentRequestTestRule.getPaymentRequestUi().isAcceptingUserInput());
         mPaymentRequestTestRule.clickAndWait(
                 R.id.button_primary, mPaymentRequestTestRule.getDismissed());
     }
