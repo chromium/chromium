@@ -20,8 +20,10 @@
 #include "base/command_line.h"
 #include "base/containers/span.h"
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/ref_counted.h"
 #include "base/path_service.h"
@@ -31,8 +33,11 @@
 #include "base/process/process_iterator.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/test_timeouts.h"
+#include "base/threading/platform_thread.h"
 #include "base/threading/thread.h"
+#include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/common/chrome_constants.h"
@@ -41,6 +46,8 @@
 #include "chrome/common/chrome_switches.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/test_launcher_utils.h"
+#include "content/public/common/content_constants.h"
+#include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gmock/include/gmock/gmock.h"
 
@@ -149,8 +156,11 @@ class ProcessSingletonTest : public InProcessBrowserTest {
   void TearDown() override {
     InProcessBrowserTest::TearDown();
     // Stop the threads.
-    for (size_t i = 0; i < kNbThreads; ++i)
-      chrome_starter_threads_[i]->Stop();
+    for (size_t i = 0; i < kNbThreads; ++i) {
+      if (chrome_starter_threads_[i]) {
+        chrome_starter_threads_[i]->Stop();
+      }
+    }
   }
 
   // This method is used to make sure we kill the main browser process after
@@ -334,3 +344,45 @@ IN_PROC_BROWSER_TEST_F(ProcessSingletonTest, MAYBE_StartupRaceCondition) {
     }
   }
 }
+
+#if BUILDFLAG(IS_LINUX)
+// SIGTERM, as sent on logout or reboot, ends the browser through
+// chrome::SessionEnding(), which skips the normal shutdown. The SingletonLock
+// must still be removed, or the next launch after a hostname change sees the
+// profile as in use by another computer.
+IN_PROC_BROWSER_TEST_F(ProcessSingletonTest, SigtermRemovesSingletonLock) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  const base::FilePath user_data_dir = temp_profile_dir_.GetPath();
+  base::CommandLine command_line(GetCommandLineForRelaunch());
+  command_line.RemoveSwitch(switches::kUserDataDir);
+  command_line.AppendSwitchPath(switches::kUserDataDir, user_data_dir);
+  command_line.AppendSwitchASCII(switches::kRemoteDebuggingPort, "0");
+  base::Process process =
+      base::LaunchProcess(command_line, base::LaunchOptions());
+  ASSERT_TRUE(process.IsValid());
+  base::ScopedClosureRunner kill_process(
+      base::BindLambdaForTesting([&] { KillProcessTree(process); }));
+
+  // DevToolsActivePort is written once the main message loop is about to run,
+  // after the SIGTERM handler is installed.
+  const base::FilePath port_file =
+      user_data_dir.Append(content::kDevToolsActivePortFileName);
+  const base::TimeTicks deadline =
+      base::TimeTicks::Now() + TestTimeouts::action_max_timeout();
+  while (!base::PathExists(port_file) && base::TimeTicks::Now() < deadline) {
+    base::PlatformThread::Sleep(base::Milliseconds(50));
+  }
+  ASSERT_TRUE(base::PathExists(port_file));
+
+  const base::FilePath lock_path =
+      user_data_dir.Append(chrome::kSingletonLockFilename);
+  ASSERT_TRUE(base::IsLink(lock_path));
+
+  kill_process.RunAndReset();
+  EXPECT_FALSE(base::IsLink(lock_path));
+  EXPECT_FALSE(
+      base::IsLink(user_data_dir.Append(chrome::kSingletonSocketFilename)));
+  EXPECT_FALSE(
+      base::IsLink(user_data_dir.Append(chrome::kSingletonCookieFilename)));
+}
+#endif  // BUILDFLAG(IS_LINUX)

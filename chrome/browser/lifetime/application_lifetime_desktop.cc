@@ -25,6 +25,7 @@
 #include "chrome/browser/background/glic/glic_background_mode_manager.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/browser_process_platform_part.h"
+#include "chrome/browser/buildflags.h"
 #include "chrome/browser/download/download_core_service.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
@@ -74,6 +75,10 @@
 #if BUILDFLAG(IS_MAC)
 #include "chrome/browser/shutdown_watchdog_mac.h"
 #endif  // BUILDFLAG(IS_MAC)
+
+#if BUILDFLAG(ENABLE_PROCESS_SINGLETON) && BUILDFLAG(IS_POSIX)
+#include "chrome/browser/chrome_process_singleton.h"  // nogncheck
+#endif  // BUILDFLAG(ENABLE_PROCESS_SINGLETON) && BUILDFLAG(IS_POSIX)
 
 #if BUILDFLAG(ENABLE_SESSION_SERVICE)
 #include "chrome/browser/sessions/session_data_service.h"
@@ -518,6 +523,17 @@ void SessionEnding() {
   // Emit the shutdown metric for the end-session case. The process will exit
   // after this point.
   browser_shutdown::RecordShutdownMetrics();
+
+#if BUILDFLAG(ENABLE_PROCESS_SINGLETON) && BUILDFLAG(IS_POSIX)
+  // The normal shutdown path removes the SingletonLock, SingletonSocket and
+  // SingletonCookie links, but it doesn't run here. A stale lock is only
+  // detected as orphaned when the hostname is unchanged, so after a reboot
+  // with a new hostname the profile would appear to be in use by another
+  // computer.
+  if (ChromeProcessSingleton::IsSingletonInstance()) {
+    ChromeProcessSingleton::GetInstance()->Cleanup();
+  }
+#endif
 
 #if BUILDFLAG(IS_WIN)
   base::win::SetShouldCrashOnProcessDetach(false);

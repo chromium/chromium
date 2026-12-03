@@ -77,7 +77,10 @@ void ChromeProcessSingleton::Cleanup() {
 #if BUILDFLAG(IS_WIN)
   direct_launch_manager_.reset();
 #endif
-  if (is_singleton_instance_) {
+  // Cleanup() may run again if the session ends during shutdown. By then
+  // another instance may own the lock, so only release it once.
+  if (is_singleton_instance_ && !cleaned_up_) {
+    cleaned_up_ = true;
     process_singleton_.Cleanup();
   }
 }

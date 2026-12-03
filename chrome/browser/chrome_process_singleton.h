@@ -86,6 +86,9 @@ class ChromeProcessSingleton {
   // Whether or not this instance is the running single instance.
   bool is_singleton_instance_ = false;
 
+  // Whether `Cleanup()` already released the lock.
+  bool cleaned_up_ = false;
+
   // We compose these two locks with the client-supplied notification callback.
   // First |modal_dialog_lock_| will discard any notifications that arrive while
   // a modal dialog is active. Otherwise, it will pass the notification to

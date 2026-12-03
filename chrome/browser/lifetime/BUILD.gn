@@ -199,6 +199,9 @@ source_set("impl") {
       "//components/site_engagement/content",
       "//ui/base/idle",
     ]
+    if (is_posix && !is_chromeos) {
+      deps += [ "//chrome/browser:chrome_process_singleton" ]
+    }
   }
 
   if (is_win || is_mac || is_linux) {
