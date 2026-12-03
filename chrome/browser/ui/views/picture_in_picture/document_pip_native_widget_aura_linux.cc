@@ -109,6 +109,9 @@ class DocumentPipDesktopWindowTreeHostLinux
     const float scale = device_scale_factor();
     const gfx::Size size = frame->GetWidget()->GetWindowBoundsInScreen().size();
     const auto state = window->GetPlatformWindowState();
+    if (state == ui::PlatformWindowState::kMinimized) {
+      return;
+    }
     const gfx::Insets insets = CalculateInsetsInDIP(state);
 
     if (SupportsClientFrameShadow()) {

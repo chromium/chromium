@@ -282,6 +282,9 @@ void DesktopWindowTreeHostLinux::UpdateFrameRegions() {
   }
 
   auto* window = platform_window();
+  if (window->GetPlatformWindowState() == ui::PlatformWindowState::kMinimized) {
+    return;
+  }
   float scale = device_scale_factor();
   gfx::Insets frame_insets = frame_view_linux->GetFrameBorderInsets();
 
@@ -522,6 +525,16 @@ void DesktopWindowTreeHostLinux::OnBoundsChanged(const BoundsChange& change) {
 
   if (weak_this.get()) {
     UpdateFrameHints();
+  }
+}
+
+void DesktopWindowTreeHostLinux::OnWindowStateChanged(
+    ui::PlatformWindowState old_state,
+    ui::PlatformWindowState new_state) {
+  auto weak_this = weak_factory_.GetWeakPtr();
+  DesktopWindowTreeHostPlatform::OnWindowStateChanged(old_state, new_state);
+  if (weak_this.get()) {
+    UpdateFrameRegions();
   }
 }
 

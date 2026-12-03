@@ -1653,6 +1653,16 @@ void X11Window::UpdateDecorationInsets() {
     return;
   }
 
+  // While minimized, the compositor is hidden and keeps the last rendered
+  // frame, so leave _GTK_FRAME_EXTENTS unchanged. Deleting it makes Mutter
+  // shift and shrink the X11 window by the extents while hidden, causing a
+  // visible jump when unminimizing (https://crbug.com/40848605), while windows
+  // minimized from maximized or fullscreen keep empty extents
+  // (https://crbug.com/40811985).
+  if (GetPlatformWindowState() == PlatformWindowState::kMinimized) {
+    return;
+  }
+
   auto atom = connection_->GetAtom("_GTK_FRAME_EXTENTS");
   auto insets_dip =
       platform_window_delegate_->CalculateInsetsInDIP(GetPlatformWindowState());

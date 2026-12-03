@@ -74,7 +74,7 @@ class TestPlatformWindowDelegate : public PlatformWindowDelegate {
   void OnDamageRect(const gfx::Rect& damaged_region) override {}
   void DispatchEvent(Event* event) override {}
   void OnCloseRequest() override {}
-  void OnClosed() override {}
+  void OnClosed() override { window_ = nullptr; }
   void OnWindowStateChanged(PlatformWindowState old_state,
                             PlatformWindowState new_state) override {
     state_ = new_state;
@@ -107,7 +107,10 @@ class TestPlatformWindowDelegate : public PlatformWindowDelegate {
 
   gfx::Insets CalculateInsetsInDIP(
       PlatformWindowState window_state) const override {
-    return insets_;
+    return (window_state == PlatformWindowState::kNormal ||
+            window_state == PlatformWindowState::kUnknown)
+               ? insets_
+               : gfx::Insets();
   }
 
   bool CanMaximize() const override { return can_maximize_; }
@@ -470,6 +473,76 @@ TEST_F(X11WindowTest, MotifHintsOmitMaximizeWhenCannotMaximize) {
   hints = get_motif_hints(x11_window);
   ASSERT_EQ(5u, hints.size());
   EXPECT_FALSE(hints[0] & kMwmHintsFunctions);
+}
+
+// Minimizing a window must leave _GTK_FRAME_EXTENTS at the pre-minimize value:
+// shadow extents when minimized from normal (https://crbug.com/40848605) and
+// unset when minimized from maximized (https://crbug.com/40811985).
+TEST_F(X11WindowTest, MinimizePreservesDecorationInsets) {
+  auto* connection = x11::Connection::Get();
+  auto supported_hints = connection->SetExtraWmSupportedHintsForTesting(
+      {connection->GetAtom("_GTK_FRAME_EXTENTS")});
+
+  TestPlatformWindowDelegate delegate;
+  constexpr gfx::Insets kInsets = gfx::Insets::TLBR(19, 22, 25, 22);
+  delegate.set_insets(kInsets);
+  auto window =
+      CreateX11Window(&delegate, gfx::Rect(100, 80, 900, 600), nullptr);
+  delegate.set_window(window.get());
+  window->Show(false);
+  {
+    base::RunLoop run_loop;
+    x11::WmSync wm_sync(connection, run_loop.QuitClosure(),
+                        /*sync_with_wm=*/true);
+    run_loop.Run();
+  }
+  connection->Sync();
+  connection->DispatchAll();
+  const auto x11_window = static_cast<x11::Window>(delegate.widget());
+  ASSERT_NE(x11_window, x11::Window::None);
+  ASSERT_TRUE(window->CanSetDecorationInsets());
+  EXPECT_EQ(std::vector<uint32_t>({22, 22, 19, 25}),
+            GetGtkFrameExtents(x11_window));
+
+  const x11::Atom net_wm_state = connection->GetAtom("_NET_WM_STATE");
+  const x11::Atom hidden = connection->GetAtom("_NET_WM_STATE_HIDDEN");
+  const x11::Atom max_horz =
+      connection->GetAtom("_NET_WM_STATE_MAXIMIZED_HORZ");
+  const x11::Atom max_vert =
+      connection->GetAtom("_NET_WM_STATE_MAXIMIZED_VERT");
+  auto set_wm_state = [&](const std::vector<x11::Atom>& atoms) {
+    if (atoms.empty()) {
+      connection->DeleteProperty(x11_window, net_wm_state);
+    } else {
+      connection->SetArrayProperty(x11_window, net_wm_state, x11::Atom::ATOM,
+                                   atoms);
+    }
+    connection->Sync();
+    connection->DispatchAll();
+  };
+
+  // Normal -> Minimized -> Normal: shadow extents stay published throughout.
+  set_wm_state({hidden});
+  EXPECT_EQ(PlatformWindowState::kMinimized, window->GetPlatformWindowState());
+  EXPECT_EQ(std::vector<uint32_t>({22, 22, 19, 25}),
+            GetGtkFrameExtents(x11_window));
+
+  set_wm_state({});
+  EXPECT_EQ(PlatformWindowState::kNormal, window->GetPlatformWindowState());
+  EXPECT_EQ(std::vector<uint32_t>({22, 22, 19, 25}),
+            GetGtkFrameExtents(x11_window));
+
+  // Maximized -> Minimized: extents are cleared on maximize and stay unset
+  // while minimized (X11 keeps MAXIMIZED_* alongside HIDDEN).
+  set_wm_state({max_horz, max_vert});
+  EXPECT_EQ(PlatformWindowState::kMaximized, window->GetPlatformWindowState());
+  EXPECT_TRUE(GetGtkFrameExtents(x11_window).empty());
+
+  set_wm_state({max_horz, max_vert, hidden});
+  EXPECT_EQ(PlatformWindowState::kMinimized, window->GetPlatformWindowState());
+  EXPECT_TRUE(GetGtkFrameExtents(x11_window).empty());
+
+  delegate.set_window(nullptr);
 }
 
 // https://crbug.com/898742: Test is flaky.

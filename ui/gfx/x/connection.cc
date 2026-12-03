@@ -339,6 +339,9 @@ std::string Connection::GetWmName() {
 }
 
 bool Connection::WmSupportsHint(Atom atom) {
+  if (std::ranges::contains(extra_wm_supported_hints_for_testing_, atom)) {
+    return true;
+  }
   if (WmSupportsEwmh()) {
     auto supported = root_props_->GetAsSpan<Atom>(GetAtom("_NET_SUPPORTED"));
     return std::ranges::contains(supported, atom);
@@ -350,6 +353,12 @@ base::CallbackListSubscription Connection::RegisterWmPropertiesChangedCallback(
     base::RepeatingClosure callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return wm_properties_changed_callbacks_.Add(std::move(callback));
+}
+
+base::AutoReset<std::vector<Atom>>
+Connection::SetExtraWmSupportedHintsForTesting(std::vector<Atom> hints) {
+  return base::AutoReset<std::vector<Atom>>(
+      &extra_wm_supported_hints_for_testing_, std::move(hints));
 }
 
 Connection::Request::Request(ResponseCallback callback)

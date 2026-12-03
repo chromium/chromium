@@ -211,6 +211,14 @@ void BrowserDesktopWindowTreeHostLinux::UpdateFrameHints() {
 
   auto* window = platform_window();
   auto window_state = window->GetPlatformWindowState();
+  // While minimized, the compositor is hidden and retains the frame from before
+  // the window was minimized, so keep the pre-minimize input and opaque
+  // regions. Expanding the opaque region to the outer bounds would paint the
+  // retained client-drawn shadow opaque on unminimize
+  // (https://crbug.com/40848605).
+  if (window_state == ui::PlatformWindowState::kMinimized) {
+    return;
+  }
   float scale = device_scale_factor();
   auto* view = static_cast<BrowserFrameView*>(browser_widget_->GetFrameView());
   const gfx::Size widget_size =

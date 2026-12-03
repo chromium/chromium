@@ -96,6 +96,8 @@ class VIEWS_EXPORT DesktopWindowTreeHostLinux
   void DispatchEvent(ui::Event* event) override;
   void OnClosed() override;
   void OnBoundsChanged(const BoundsChange& change) override;
+  void OnWindowStateChanged(ui::PlatformWindowState old_state,
+                            ui::PlatformWindowState new_state) override;
   void OnWindowTiledStateChanged(ui::WindowTiledEdges new_tiled_edges) override;
 
   ui::X11Extension* GetX11Extension();

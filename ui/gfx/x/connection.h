@@ -7,7 +7,9 @@
 
 #include <array>
 #include <optional>
+#include <vector>
 
+#include "base/auto_reset.h"
 #include "base/callback_list.h"
 #include "base/compiler_specific.h"
 #include "base/component_export.h"
@@ -479,6 +481,11 @@ class COMPONENT_EXPORT(X11) Connection final : public XProto,
   base::CallbackListSubscription RegisterWmPropertiesChangedCallback(
       base::RepeatingClosure callback);
 
+  // Treats `hints` as supported by `WmSupportsHint()` on this connection
+  // without mutating `_NET_SUPPORTED` on the shared X11 root window.
+  base::AutoReset<std::vector<Atom>> SetExtraWmSupportedHintsForTesting(
+      std::vector<Atom> hints);
+
  private:
   friend class FutureBase;
   friend class FutureImpl;
@@ -633,6 +640,7 @@ class COMPONENT_EXPORT(X11) Connection final : public XProto,
   std::unique_ptr<PropertyCache> root_props_;
   std::unique_ptr<PropertyCache> wm_props_;
   base::RepeatingClosureList wm_properties_changed_callbacks_;
+  std::vector<Atom> extra_wm_supported_hints_for_testing_;
 
   base::WeakPtrFactory<Connection> weak_factory_{this};
 };
