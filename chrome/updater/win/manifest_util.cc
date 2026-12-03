@@ -16,6 +16,7 @@
 
 #include "base/base_paths.h"
 #include "base/containers/fixed_flat_map.h"
+#include "base/files/file.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -97,10 +98,9 @@ std::optional<ProtocolParserXML::Results> ParseOfflineManifest(
 
 }  // namespace
 
-OfflineInstallInfo ReadInstallCommandFromManifest(
-    const std::wstring& offline_dir_guid,
-    std::string_view app_id,
-    std::string_view install_data_index) {
+OfflineInstallInfo ReadOfflineInstallInfo(const std::wstring& offline_dir_guid,
+                                          std::string_view app_id,
+                                          std::string_view install_data_index) {
   if (offline_dir_guid.empty()) {
     VLOG(1) << "Unexpected: offline install without an offline directory.";
     return {};
@@ -151,14 +151,18 @@ OfflineInstallInfo ReadInstallCommandFromManifest(
               << it->manifest.run;
       return base::FilePath();
     }
+
+    // An empty `run` names `app_dir` itself, so check that `path` is a file.
     const base::FilePath path(app_dir.AppendUTF8(it->manifest.run));
-    return base::PathExists(path)
-               ? path
-               : base::FileEnumerator(
-                     app_dir, false, base::FileEnumerator::FILES, {},
-                     base::FileEnumerator::FolderSearchPolicy::ALL,
-                     base::FileEnumerator::ErrorPolicy::IGNORE_ERRORS)
-                     .Next();
+    base::File::Info info;
+    if (base::GetFileInfo(path, &info) && !info.is_directory) {
+      return path;
+    }
+    return base::FileEnumerator(
+               app_dir, /*recursive=*/false, base::FileEnumerator::FILES,
+               /*pattern=*/{}, base::FileEnumerator::FolderSearchPolicy::ALL,
+               base::FileEnumerator::ErrorPolicy::IGNORE_ERRORS)
+        .Next();
   }();
   install_info.install_args = it->manifest.arguments;
 

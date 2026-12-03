@@ -13,11 +13,10 @@
 
 namespace updater {
 
-// The values that `ReadInstallCommandFromManifest()` reads from an offline
-// manifest to install an app. Every field is empty if the offline directory is
-// invalid, or if the function can't find or parse the manifest. Otherwise, a
-// field is empty if the manifest doesn't provide it, except as noted on
-// `installer_path`.
+// The values that `ReadOfflineInstallInfo()` reads from an offline manifest to
+// install an app. Every field is empty if the offline directory is invalid, or
+// if the function can't find or parse the manifest. Otherwise, a field is empty
+// if the manifest doesn't provide it, except as noted on `installer_path`.
 struct OfflineInstallInfo {
   // The manifest's system requirements, which apply to all of its apps.
   OfflineManifestSystemRequirements requirements;
@@ -25,11 +24,10 @@ struct OfflineInstallInfo {
   // The version of the app installer.
   std::string installer_version;
 
-  // The app installer: the path in the app's offline directory that the
-  // manifest's `run` attribute names, if it exists, else the first file in
-  // that directory. If the app has no install action, this is the app's
-  // offline directory itself. Empty if `run` is an absolute path or contains
-  // a `..` component, or if neither exists.
+  // The app installer: the file in the app's offline directory that the
+  // manifest's `run` attribute names, else the first file in that directory.
+  // Empty if the manifest has no entry for the app, if `run` is an absolute
+  // path or contains a `..` component, or if neither file exists.
   base::FilePath installer_path;
 
   // The command line arguments for the app installer.
@@ -62,10 +60,9 @@ struct OfflineInstallInfo {
 // The manifest file contains the update check response in XML format.
 // See https://github.com/google/omaha/blob/master/doc/ServerProtocol.md for
 // protocol details.
-OfflineInstallInfo ReadInstallCommandFromManifest(
-    const std::wstring& offline_dir_guid,
-    std::string_view app_id,
-    std::string_view install_data_index);
+OfflineInstallInfo ReadOfflineInstallInfo(const std::wstring& offline_dir_guid,
+                                          std::string_view app_id,
+                                          std::string_view install_data_index);
 
 // Returns `true` if:
 // * `arch` is empty, or
