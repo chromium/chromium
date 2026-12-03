@@ -11,6 +11,7 @@
 #include "base/check_deref.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory_coordinator/scoped_memory_pressure_level_override.h"
 #include "base/path_service.h"
@@ -116,7 +117,6 @@
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
-#include "base/functional/callback_helpers.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/devtools/chrome_devtools_manager_delegate.h"
 #include "chrome/browser/prefs/session_startup_pref.h"
@@ -991,11 +991,9 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
       base::DictValue().Set("browserContextId", isolated_context_id)));
 }
 
-// TODO(https://crbug.com/580985658): Re-enable after fixing OwningTestTabModel
-// outliving the disposed OTR Profile.
 IN_PROC_BROWSER_TEST_F(
     DevToolsProtocolTest,
-    DISABLED_DisposeBrowserContextClosesFrozenTabsAcrossTabModelRemoval) {
+    DisposeBrowserContextClosesFrozenTabsAcrossTabModelRemoval) {
   AttachToBrowserTarget();
 
   const base::DictValue* result =
@@ -1040,14 +1038,34 @@ IN_PROC_BROWSER_TEST_F(
   };
   const size_t model_count = count_models();
 
-  OwningTestTabModel later_model_a(context_profile);
-  OwningTestTabModel later_model_b(context_profile);
+  Profile* regular_profile =
+      chrome_test_utils::GetProfile(this)->GetOriginalProfile();
+  ASSERT_TRUE(regular_profile);
+  Profile* shared_otr_profile = regular_profile->GetOffTheRecordProfile(
+      Profile::OTRProfileID::CreateUniqueForTesting(),
+      /*create_if_needed=*/true);
+  ASSERT_TRUE(shared_otr_profile);
+  base::ScopedClosureRunner destroy_shared_otr(base::BindOnce(
+      &Profile::DestroyOffTheRecordProfile, base::Unretained(regular_profile),
+      base::Unretained(shared_otr_profile)));
 
-  ASSERT_TRUE(later_model_a.AddEmptyTab(0, /*select=*/true));
-  TabAndroid* frozen_tab_a = later_model_a.AddEmptyTab(1, /*select=*/false);
+  OwningTestTabModel later_model_a(shared_otr_profile);
+  OwningTestTabModel later_model_b(shared_otr_profile);
+
+  auto add_context_tab = [context_profile](OwningTestTabModel& model,
+                                           size_t index, bool select) {
+    return model.AddTabFromWebContents(
+        content::WebContents::Create(
+            content::WebContents::CreateParams(context_profile)),
+        index, select);
+  };
+  ASSERT_TRUE(add_context_tab(later_model_a, 0, /*select=*/true));
+  TabAndroid* frozen_tab_a =
+      add_context_tab(later_model_a, 1, /*select=*/false);
   ASSERT_TRUE(frozen_tab_a);
-  ASSERT_TRUE(later_model_b.AddEmptyTab(0, /*select=*/true));
-  TabAndroid* frozen_tab_b = later_model_b.AddEmptyTab(1, /*select=*/false);
+  ASSERT_TRUE(add_context_tab(later_model_b, 0, /*select=*/true));
+  TabAndroid* frozen_tab_b =
+      add_context_tab(later_model_b, 1, /*select=*/false);
   ASSERT_TRUE(frozen_tab_b);
 
   ASSERT_EQ(context_profile, frozen_tab_a->profile());

@@ -716,7 +716,17 @@ void OwningTestTabModel::MoveTab(tabs::TabHandle tab, int index) {
 }
 
 void OwningTestTabModel::CloseTab(tabs::TabHandle tab) {
-  NOTIMPLEMENTED();
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  TabAndroid* tab_android = TabAndroid::FromTabHandle(tab);
+  if (!tab_android) {
+    return;
+  }
+  for (size_t i = 0; i < owned_tabs_.size(); ++i) {
+    if (owned_tabs_[i].get() == tab_android) {
+      CloseTabAt(static_cast<int>(i));
+      return;
+    }
+  }
 }
 
 std::vector<tabs::TabInterface*> OwningTestTabModel::GetAllTabs() {
@@ -851,8 +861,15 @@ TabAndroid* OwningTestTabModel::AddTabFromWebContents(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK_LE(index, owned_tabs_.size());
 
+  Profile* tab_profile =
+      web_contents
+          ? Profile::FromBrowserContext(web_contents->GetBrowserContext())
+          : GetProfile();
+  CHECK_EQ(tab_profile->GetOriginalProfile(),
+           GetProfile()->GetOriginalProfile());
+  CHECK_EQ(tab_profile->IsOffTheRecord(), GetProfile()->IsOffTheRecord());
   std::unique_ptr<TabAndroid> tab = TabAndroid::CreateForTesting(
-      GetProfile(), next_tab_id_++, std::move(web_contents));
+      tab_profile, next_tab_id_++, std::move(web_contents));
   TabAndroid* raw_tab = tab.get();
   owned_tabs_.insert(owned_tabs_.begin() + index, std::move(tab));
   observer_list_.Notify(&TabModelObserver::DidAddTab, raw_tab, launch_type);

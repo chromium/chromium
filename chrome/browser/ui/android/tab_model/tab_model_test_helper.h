@@ -250,8 +250,10 @@ class OwningTestTabModel : public TabModel {
                           TabModel::TabLaunchType launch_type =
                               TabModel::TabLaunchType::FROM_CHROME_UI);
 
-  // Adds a new tab containing `web_contents` at `index`. If `select` is true
-  // the new tab will become active.
+  // Adds a new tab containing `web_contents` at `index`. When `web_contents` is
+  // non-null, its `Profile` is used for the tab and must match `GetProfile()`
+  // in original profile and off-the-record state. Otherwise, `GetProfile()` is
+  // used. If `select` is true, the new tab becomes active.
   TabAndroid* AddTabFromWebContents(
       std::unique_ptr<content::WebContents> web_contents,
       size_t index,

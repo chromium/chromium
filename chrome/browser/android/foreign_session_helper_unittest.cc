@@ -327,10 +327,11 @@ TEST_F(ForeignSessionHelperRestoreTest, ReturnsRestoredTabIdsInOrder) {
   std::vector<int32_t> ids =
       Restore(anchor_tab, {first, kUnknownSessionTabId, second});
 
-  ASSERT_EQ(3, tab_model.GetTabCount());
-  EXPECT_THAT(ids, ElementsAre(tab_model.GetTabAt(1)->GetAndroidId(),
+  // The first restored tab replaces `anchor_tab`, which is closed.
+  ASSERT_EQ(2, tab_model.GetTabCount());
+  EXPECT_THAT(ids, ElementsAre(tab_model.GetTabAt(0)->GetAndroidId(),
                                TabAndroid::kInvalidTabId,
-                               tab_model.GetTabAt(2)->GetAndroidId()));
+                               tab_model.GetTabAt(1)->GetAndroidId()));
 }
 
 TEST_F(ForeignSessionHelperRestoreTest, AllInBackgroundReturnsIdsInOrder) {
