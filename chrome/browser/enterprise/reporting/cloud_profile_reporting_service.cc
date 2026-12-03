@@ -145,8 +145,7 @@ void CloudProfileReportingService::CreateReportScheduler() {
   // Launch metadata should only be collected and uploaded once per browser
   // session, so do not recreate `browser_launch_controller_` if policy
   // reconnects mid-session.
-  if (!browser_launch_controller_ &&
-      base::FeatureList::IsEnabled(kBrowserLaunchMetadataReporting)) {
+  if (!browser_launch_controller_) {
     browser_launch_controller_ =
         BrowserLaunchEventControllerFactoryDesktop::CreateForProfile(profile_);
     if (browser_launch_controller_) {

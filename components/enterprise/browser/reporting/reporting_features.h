@@ -19,10 +19,6 @@ BASE_DECLARE_FEATURE(kSaasUsageReporting);
 // report.
 BASE_DECLARE_FEATURE(kGeminiInChromeUsageReporting);
 
-// Controls whether the browser should report launch-related metadata,
-// such as the exact command line switches used at startup.
-BASE_DECLARE_FEATURE(kBrowserLaunchMetadataReporting);
-
 #if BUILDFLAG(IS_ANDROID)
 // Controls whether the browser on Android should use its package name as the
 // executable path identifier in CBCM reports.

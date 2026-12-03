@@ -605,13 +605,9 @@ void ChromeBrowserCloudManagementController::InitializeReporting() {
     }
   }
 
-  if (base::FeatureList::IsEnabled(
-          enterprise_reporting::kBrowserLaunchMetadataReporting)) {
-    browser_launch_controller_ =
-        delegate_->CreateBrowserLaunchEventController();
-    if (browser_launch_controller_) {
-      browser_launch_controller_->CollectAndUpload();
-    }
+  browser_launch_controller_ = delegate_->CreateBrowserLaunchEventController();
+  if (browser_launch_controller_) {
+    browser_launch_controller_->CollectAndUpload();
   }
 
   NotifyCloudReportingLaunched();
