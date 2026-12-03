@@ -24,7 +24,6 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.composeplate.ComposeplateUtils;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.suggestions.SiteSuggestion;
 import org.chromium.chrome.browser.suggestions.tile.TilesLinearLayout;
@@ -73,7 +72,7 @@ public class NewTabPageMemoryLeakTest {
                 ThreadUtils.runOnUiThreadBlocking(
                         () ->
                                 TemplateUrlServiceFactory.getForProfile(
-                                        ProfileManager.getLastUsedRegularProfile()));
+                                        mActivityTestRule.getProfile(false)));
         TemplateUrlServiceFactory.setInstanceForTesting(templateUrlService);
 
         new OmniboxTestUtils(mActivityTestRule.getActivity());
