@@ -4,6 +4,7 @@
 
 #include "ui/views/widget/desktop_aura/desktop_native_widget_aura.h"
 
+#include <cstdlib>
 #include <memory>
 #include <string_view>
 #include <utility>
@@ -14,6 +15,8 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_auto_reset.h"
+#include "base/memory/weak_ptr.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/scoped_observation.h"
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
@@ -48,6 +51,7 @@
 #include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size_conversions.h"
+#include "ui/gfx/geometry/vector2d.h"
 #include "ui/views/corewm/tooltip.h"
 #include "ui/views/corewm/tooltip_controller.h"
 #include "ui/views/drag_utils.h"
@@ -197,6 +201,7 @@ class DesktopNativeWidgetTopLevelHandler : public aura::WindowObserver,
       top_level_handler->native_window_observation_.Observe(native_window);
     }
     top_level_handler->child_window_ = child_window;
+    top_level_handler->child_origin_in_screen_ = bounds.origin();
     return native_window;
   }
 
@@ -236,13 +241,15 @@ class DesktopNativeWidgetTopLevelHandler : public aura::WindowObserver,
     // place of SetSize. We need to pass the bounds in screen coordinates to
     // the Widget::SetBounds function.
     if (top_level_widget_ && window == child_window_) {
+      // The widget is already where RealignChildWindow() puts the child.
+      if (realigning_child_window_) {
+        return;
+      }
+      child_origin_in_screen_ = window->GetBoundsInScreen().origin();
       top_level_widget_->SetBounds(window->GetBoundsInScreen());
     } else if (top_level_widget_ &&
                native_window_observation_.IsObservingSource(window)) {
-      // Only the origin is realigned: the widget's size is the child's size
-      // after a DIP/pixel round trip, so copying it back would feed rounding
-      // error into the child on fractional device scale factors.
-      child_window_->SetBounds(gfx::Rect(child_window_->bounds().size()));
+      RealignChildWindow();
     }
   }
 
@@ -256,13 +263,8 @@ class DesktopNativeWidgetTopLevelHandler : public aura::WindowObserver,
 
   void OnWidgetBoundsChanged(Widget* widget,
                              const gfx::Rect& new_bounds) override {
-    // Realign the child to (0, 0) on both moves and resizes of the hosting
-    // widget. Only the origin is realigned: the widget's size is the child's
-    // size after a DIP/pixel round trip, so copying it back would feed
-    // rounding error into the child on fractional device scale factors.
-    if (child_window_) {
-      child_window_->SetBounds(gfx::Rect(child_window_->bounds().size()));
-    }
+    // Realign the child on both moves and resizes of the hosting widget.
+    RealignChildWindow();
   }
 
  private:
@@ -270,12 +272,55 @@ class DesktopNativeWidgetTopLevelHandler : public aura::WindowObserver,
 
   ~DesktopNativeWidgetTopLevelHandler() override = default;
 
+  // Moves `child_window_` back to the origin of `top_level_widget_`. Only the
+  // origin is realigned: the widget's size is the child's size after a
+  // DIP/pixel round trip, so copying it back would feed rounding error into
+  // the child on fractional device scale factors. The widget's origin goes
+  // through the same round trip and may land up to a rounding step away from
+  // where the child was placed; that offset is kept. Pulling the child to the
+  // rounded origin would move it away from the position its owner requested
+  // (e.g. a <select> popup's renderer), which then requests it again, and the
+  // two never settle.
+  void RealignChildWindow() {
+    if (!child_window_ || !top_level_widget_) {
+      return;
+    }
+    gfx::Vector2d offset =
+        child_origin_in_screen_ -
+        top_level_widget_->GetWindowBoundsInScreen().origin();
+    const float scale = display::Screen::Get()
+                            ->GetDisplayNearestWindow(child_window_)
+                            .device_scale_factor();
+    const int max_rounding_error = base::ClampCeil(1.0f / scale);
+    if (std::abs(offset.x()) > max_rounding_error ||
+        std::abs(offset.y()) > max_rounding_error) {
+      offset = gfx::Vector2d();
+    }
+    // Observers of the bounds change may destroy `child_window_`, which
+    // deletes `this`.
+    base::WeakPtr<DesktopNativeWidgetTopLevelHandler> weak_this =
+        weak_ptr_factory_.GetWeakPtr();
+    base::WeakAutoReset realigning(
+        weak_this,
+        &DesktopNativeWidgetTopLevelHandler::realigning_child_window_, true);
+    child_window_->SetBounds(gfx::Rect(gfx::PointAtOffsetFromOrigin(offset),
+                                       child_window_->bounds().size()));
+    if (weak_this) {
+      child_origin_in_screen_ = child_window_->GetBoundsInScreen().origin();
+    }
+  }
+
   raw_ptr<Widget> top_level_widget_ = nullptr;
   raw_ptr<aura::Window> child_window_ = nullptr;
+  // Where `child_window_` was last placed on screen.
+  gfx::Point child_origin_in_screen_;
+  bool realigning_child_window_ = false;
   base::ScopedObservation<Widget, WidgetObserver> top_level_widget_observation_{
       this};
   base::ScopedObservation<aura::Window, aura::WindowObserver>
       native_window_observation_{this};
+  base::WeakPtrFactory<DesktopNativeWidgetTopLevelHandler> weak_ptr_factory_{
+      this};
 };
 
 class DesktopNativeWidgetAuraWindowParentingClient

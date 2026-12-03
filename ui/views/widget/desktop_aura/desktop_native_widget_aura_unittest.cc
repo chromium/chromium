@@ -1167,6 +1167,47 @@ TEST_F(DesktopNativeWidgetAuraTest, TopLevelOwnedPopupRealignedOnPureMove) {
   ASSERT_NO_FATAL_FAILURE(popup_window.DestroyOwnedWindow());
 }
 
+// This test validates that an owned popup keeps the screen position it asked
+// for when the hosting widget lands a rounding step away from it, as happens
+// on fractional device scale factors. Realigning the popup to the widget's
+// origin would move it off the requested position, and the popup's owner
+// would request it again forever.
+TEST_F(DesktopNativeWidgetAuraTest, TopLevelOwnedPopupKeepsRoundedPosition) {
+  base::test::ScopedFeatureList feature_list(
+      ::features::kChildWindowRealignedOnWidgetMove);
+  DesktopAuraTopLevelWindowTest popup_window;
+
+  popup_window.set_use_async_mode(false);
+
+  ASSERT_NO_FATAL_FAILURE(
+      popup_window.CreateTopLevelWindow(gfx::Rect(0, 0, 200, 200), false));
+
+  const gfx::Rect requested_bounds(
+      gfx::Point(40, 60), popup_window.owned_window()->bounds().size());
+  popup_window.owned_window()->SetBoundsInScreen(
+      requested_bounds,
+      display::Screen::Get()->GetDisplayNearestPoint(gfx::Point()));
+
+  // Simulate the hosting widget's origin being rounded one DIP up.
+  views::Widget* top_level_widget = popup_window.top_level_widget();
+  const gfx::Rect rounded_bounds(gfx::Point(40, 59), requested_bounds.size());
+  top_level_widget->SetBounds(rounded_bounds);
+
+  EXPECT_EQ(rounded_bounds, top_level_widget->GetWindowBoundsInScreen());
+  EXPECT_EQ(requested_bounds, popup_window.owned_window()->GetBoundsInScreen());
+
+  // Moving the widget by more than a rounding step realigns the popup to
+  // (0, 0).
+  const gfx::Rect far_bounds(gfx::Point(40, 70), requested_bounds.size());
+  top_level_widget->SetBounds(far_bounds);
+
+  EXPECT_EQ(far_bounds, top_level_widget->GetWindowBoundsInScreen());
+  EXPECT_EQ(gfx::Point(), popup_window.owned_window()->bounds().origin());
+  EXPECT_EQ(far_bounds, popup_window.owned_window()->GetBoundsInScreen());
+
+  ASSERT_NO_FATAL_FAILURE(popup_window.DestroyOwnedWindow());
+}
+
 #endif  // !BUILDFLAG(IS_FUCHSIA)
 
 // The following code verifies we can correctly destroy a Widget from a mouse
