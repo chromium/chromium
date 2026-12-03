@@ -112,37 +112,18 @@ class InitialWebUIWindowMetricsManager {
     return &unpainted_10s_timer_;
   }
 
-  // Returns the creation source recorded via `SetWindowCreationInfo()`, or
-  // `std::nullopt` if not yet set.
-  std::optional<waap::NewWindowCreationSource> GetCreationSourceForTesting()
-      const {
-    return window_creation_info_
-               ? std::make_optional(window_creation_info_->source)
-               : std::nullopt;
+  waap::NewWindowCreationSource GetCreationSourceForTesting() const {
+    return creation_source_;
   }
 
   base::TimeTicks GetTriggerTimeForTesting() const {
-    return window_creation_info_ ? window_creation_info_->trigger_time
-                                 : base::TimeTicks();
+    return new_window_trigger_time_;
   }
 
  private:
   enum class UnpaintedTerminationReason {
     kWindowClosed,
     kRenderProcessGone,
-  };
-
-  // Creation metadata recorded via `SetWindowCreationInfo()`.
-  struct WindowCreationInfo {
-    // The source that initiated this window's creation.
-    waap::NewWindowCreationSource source;
-
-    // The non-null timestamp when this window creation was initiated.
-    base::TimeTicks creation_time;
-
-    // The timestamp of the input event or trigger that initiated this window
-    // creation, or null if unknown.
-    base::TimeTicks trigger_time;
   };
 
   // Helper to record unpainted termination metrics on window close or crash.
@@ -179,9 +160,20 @@ class InitialWebUIWindowMetricsManager {
   ui::ScopedUnownedUserData<InitialWebUIWindowMetricsManager>
       scoped_data_holder_;
 
-  // Creation metadata for this window. Populated via `SetWindowCreationInfo()`
-  // prior to showing the window.
-  std::optional<WindowCreationInfo> window_creation_info_;
+  // The source of this window's creation.
+  // Updated when `SetWindowCreationInfo` is called. Can still be null if the
+  // window was created via uninterested paths.
+  waap::NewWindowCreationSource creation_source_ =
+      waap::NewWindowCreationSource::kUnknown;
+
+  // The timestamp when this window creation was initiated.
+  // Updated when `SetWindowCreationInfo` is called. Can still be null if the
+  // window was created via uninterested paths.
+  std::optional<base::TimeTicks> new_window_start_time_;
+
+  // The timestamp of the input event or trigger that initiated this window
+  // creation. Null if unknown.
+  base::TimeTicks new_window_trigger_time_;
 
   bool is_new_window_first_paint_recorded_ = false;
   bool is_new_window_reload_button_first_paint_recorded_ = false;
