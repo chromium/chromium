@@ -44,6 +44,9 @@ export class ContextualTasksToolbarAppElement extends CrLitElement {
         reflect: true,
       },
       onboardingTooltipShowing_: {type: Boolean},
+      // <if expr="not is_android">
+      layoutConstantsVersion_: {type: Number},
+      // </if>
     };
   }
 
@@ -54,6 +57,9 @@ export class ContextualTasksToolbarAppElement extends CrLitElement {
   protected readonly isUserSignedIn_: boolean =
       loadTimeData.getBoolean('isSignedIn');
   protected accessor onboardingTooltipShowing_: boolean = false;
+  // <if expr="not is_android">
+  protected accessor layoutConstantsVersion_: number = 0;
+  // </if>
 
   private toolbarBrowserProxy_: ToolbarBrowserProxy =
       ToolbarBrowserProxyImpl.getInstance();
@@ -84,6 +90,13 @@ export class ContextualTasksToolbarAppElement extends CrLitElement {
             this.isAiPage_ = isAiPage;
           }),
     ];
+    // <if expr="not is_android">
+    this.toolbarListenerIds_.push(
+        toolbarCallbackRouter.onLayoutConstantsVersionChanged.addListener(
+            (version: number) => {
+              this.layoutConstantsVersion_ = version;
+            }));
+    // </if>
   }
 
   override disconnectedCallback() {

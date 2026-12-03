@@ -170,6 +170,10 @@ interface Page {
   // which determines the label of the sign out item in the account menu. This
   // is 0 when there is no account to show in the account menu.
   SetSignedInAccountCount(uint32 count);
+
+  // Notifies the toolbar WebUI that the layout constants version changed (e.g.
+  // when TouchUI mode toggles) so it reloads `layout_constants_v<N>.css`.
+  OnLayoutConstantsVersionChanged(uint32 version);
 };
 // Observer interface (page) implemented by WebUI to receive push
 // updates from browser process.
