@@ -17,10 +17,6 @@
 #include "build/build_config.h"
 #include "chrome/browser/certificate_viewer.h"
 #include "chrome/browser/glic/host/guest_util.h"
-#include "chrome/browser/glic/public/glic_enabling.h"
-#include "chrome/browser/glic/public/glic_keyed_service.h"
-#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
-#include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
@@ -59,8 +55,7 @@ namespace {
 
 // Checks that `contents` is for glic.
 bool IsForGlic(content::WebContents* contents) {
-  return glic::IsGlicWebUI(contents) ||
-         glic::IsGlicWebUI(contents->GetOutermostWebContents());
+  return glic::IsGlicGuest(contents);
 }
 
 // Combines IsForGlic with glic dev switch.

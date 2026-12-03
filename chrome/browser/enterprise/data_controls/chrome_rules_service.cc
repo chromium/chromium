@@ -96,8 +96,8 @@ ActionSourceOrDestination ChromeRulesService::ExtractPasteActionContext(
                            ->IsIncognitoProfile();
     action.other_profile = endpoint.browser_context() != profile_;
   }
-  if (endpoint.web_contents() && (glic::IsGlicGuest(endpoint.web_contents()) ||
-                                  glic::IsGlicWebUI(endpoint.web_contents()))) {
+  if (endpoint.web_contents() &&
+      glic::IsAnyGlicWebContents(endpoint.web_contents())) {
     action.gemini_in_chrome = true;
   }
   return action;

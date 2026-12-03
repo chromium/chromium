@@ -184,8 +184,7 @@ class SkillsWebViewV2InteractiveUITest : public InteractiveBrowserTest {
       : glic_test_environment_(
             glic::GlicTestEnvironmentConfig{
                 .force_signin_and_glic_capability = true,
-                .fre_status = glic::prefs::FreStatus::kCompleted,
-                .override_cookie_sync_result = true},
+                .fre_status = glic::prefs::FreStatus::kCompleted},
             GetEnabledFeatures(),
             glic::GetDefaultDisabledGlicTestFeatures()) {}
   ~SkillsWebViewV2InteractiveUITest() override = default;

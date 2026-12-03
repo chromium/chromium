@@ -496,8 +496,8 @@ TEST_F(DataProtectionClipboardUtilsTypesTest, CacheBasicPasteSource_Endpoints) {
     EXPECT_EQ(cached.page_content_type, web_contents()->GetContentsMimeType());
     EXPECT_FALSE(cached.gemini_in_chrome);
 
-    // 5. Gemini in Chrome (GlicWebUI).
-    glic::CreateGlicWebUiData(web_contents());
+    // 5. Gemini in Chrome (Glic).
+    glic::CreateGlicOverlayData(web_contents());
     BasicPasteSource cached_glic = CacheBasicPasteSource(wc_endpoint);
     EXPECT_TRUE(cached_glic.gemini_in_chrome);
   }

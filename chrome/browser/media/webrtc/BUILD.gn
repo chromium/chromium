@@ -263,10 +263,7 @@ source_set("webrtc") {
       "display_media_access_handler.cc",
       "display_media_access_handler.h",
     ]
-    deps += [
-      "//chrome/browser/glic",
-      "//chrome/browser/ui:url_identity",
-    ]
+    deps += [ "//chrome/browser/ui:url_identity" ]
 
     if (is_android) {
       sources += [

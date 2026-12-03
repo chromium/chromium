@@ -24,7 +24,6 @@
 #include "chrome/browser/glic/host/context/glic_share_image_handler.h"
 #include "chrome/browser/glic/host/glic_features.mojom.h"
 #include "chrome/browser/glic/host/guest_util.h"
-#include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/test_support/interactive_glic_test.h"
 #include "chrome/browser/profiles/profile_manager.h"
@@ -232,34 +231,14 @@ class GlicInteractiveContextMenuTestBase
   }
 
   auto PollForAndInstrumentGlic() {
-    if (glic::GlicKeyedService::IsNoWebviewEnabled(browser()->GetProfile())) {
-      return Steps(UninstrumentWebContents(glic::kGlicContentsElementId, false),
-                   UninstrumentWebContents(glic::kGlicHostElementId, false),
-                   WaitForGlicViewWebContents(),
-                   InAnyContext(Steps(
-                       InstrumentNonTabWebView(glic::kGlicContentsElementId,
-                                               kGlicViewElementId),
-                       InstrumentNonTabWebView(glic::kGlicHostElementId,
-                                               kGlicViewElementId),
-                       WaitForWebContentsReady(glic::kGlicContentsElementId),
-                       // TODO(b:448604727): State observation is currently
-                       // unsupported with multi- instance, so we will poll.
-                       PollUntil(
-                           [this]() {
-                             if (auto* instance = GetGlicInstanceImpl()) {
-                               return instance->host().IsWebClientConnected();
-                             }
-                             return false;
-                           },
-                           "polling until web client is ready"))));
-    }
     return Steps(UninstrumentWebContents(glic::kGlicContentsElementId, false),
                  UninstrumentWebContents(glic::kGlicHostElementId, false),
+                 WaitForGlicViewWebContents(),
                  InAnyContext(Steps(
+                     InstrumentNonTabWebView(glic::kGlicContentsElementId,
+                                             kGlicViewElementId),
                      InstrumentNonTabWebView(glic::kGlicHostElementId,
                                              kGlicViewElementId),
-                     InstrumentInnerWebContents(glic::kGlicContentsElementId,
-                                                glic::kGlicHostElementId, 0),
                      WaitForWebContentsReady(glic::kGlicContentsElementId),
                      // TODO(b:448604727): State observation is currently
                      // unsupported with multi- instance, so we will poll.

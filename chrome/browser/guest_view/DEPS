@@ -13,7 +13,6 @@ include_rules = [
   "+chrome/browser/controlled_frame/controlled_frame_media_permission_cache.h",
   "+chrome/browser/controlled_frame/controlled_frame_media_permission_cache_factory.h",
   "+chrome/browser/controlled_frame/controlled_frame_user_agent_util.h",
-  "+chrome/browser/glic/host/guest_util.h",
   "+chrome/browser/guest_view",
   "+chrome/browser/media/webrtc/media_capture_devices_dispatcher.h",
   "+chrome/browser/performance_manager/public",

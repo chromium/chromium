@@ -103,8 +103,7 @@ BasicPasteSource CacheBasicPasteSource(
   if (auto* web_contents = source.web_contents()) {
     cached.title = base::UTF16ToUTF8(web_contents->GetTitle());
     cached.page_content_type = web_contents->GetContentsMimeType();
-    cached.gemini_in_chrome =
-        glic::IsGlicGuest(web_contents) || glic::IsGlicWebUI(web_contents);
+    cached.gemini_in_chrome = glic::IsAnyGlicWebContents(web_contents);
   }
   return cached;
 }

@@ -119,7 +119,7 @@ std::optional<DictationUrlCategory> GetUrlCategoryFromTargetId(
     return std::nullopt;
   }
 
-  if (glic::IsGlicGuest(web_contents) || glic::IsGlicWebUI(web_contents)) {
+  if (glic::IsAnyGlicWebContents(web_contents)) {
     return DictationUrlCategory::kGlic;
   }
 
