@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "ash/shell.h"
 #include "ash/wm/window_state.h"
 #include "ash/wm/wm_event.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -13,10 +14,12 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "content/public/test/browser_test.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
+#include "ui/decoration/highlight_border.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_observer.h"
+#include "ui/wm/core/decoration_controller.h"
 
 namespace {
 
@@ -119,6 +122,37 @@ IN_PROC_BROWSER_TEST_F(BrowserFrameAshTest, SnappedWindowSaveBounds) {
   new_browser->GetWindow()->Show();
   aura::Window* new_window = new_browser->GetWindow()->GetNativeWindow();
   EXPECT_EQ(snapped_size, new_window->GetBoundsInScreen().size());
+}
+
+// Tests that a browser window displays a highlight border with `kHalfInsets`
+// when restored, and hides it when maximized or fullscreen.
+IN_PROC_BROWSER_TEST_F(BrowserFrameAshTest, HighlightBorder) {
+  aura::Window* window = browser()->GetWindow()->GetNativeWindow();
+  views::Widget* widget = views::Widget::GetWidgetForNativeWindow(window);
+  ASSERT_FALSE(widget->IsMaximized());
+
+  wm::DecorationController* decoration_controller =
+      ash::Shell::Get()->decoration_controller();
+  EXPECT_TRUE(decoration_controller->IsHighlightBorderVisibleForWindow(window));
+  const ui::decoration::HighlightBorder* highlight_border =
+      wm::DecorationController::GetHighlightBorderForWindow(window);
+  ASSERT_TRUE(highlight_border);
+  EXPECT_EQ(ui::decoration::HighlightBorder::InsetsType::kHalfInsets,
+            highlight_border->insets_type());
+
+  widget->Maximize();
+  EXPECT_FALSE(
+      decoration_controller->IsHighlightBorderVisibleForWindow(window));
+
+  widget->Restore();
+  EXPECT_TRUE(decoration_controller->IsHighlightBorderVisibleForWindow(window));
+
+  ui_test_utils::ToggleFullscreenModeAndWait(browser());
+  EXPECT_FALSE(
+      decoration_controller->IsHighlightBorderVisibleForWindow(window));
+
+  ui_test_utils::ToggleFullscreenModeAndWait(browser());
+  EXPECT_TRUE(decoration_controller->IsHighlightBorderVisibleForWindow(window));
 }
 
 INSTANTIATE_TEST_SUITE_P(BrowserTestTabbedOrApp,
