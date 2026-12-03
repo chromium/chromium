@@ -155,6 +155,7 @@ IN_PROC_BROWSER_TEST_F(AIPageActionControllerBrowserTest, AddedChipAndBubble) {
   const std::u16string ready_title =
       l10n_util::GetStringUTF16(IDS_ON_DEVICE_AI_READY_TITLE);
   EXPECT_EQ(ready_title, chip().GetText());
+  EXPECT_EQ(ready_title, chip().GetAccessibleName());
   EXPECT_TRUE(IsExpandedChipShowing());
   EXPECT_FALSE(GetBubbleDialog());
 
@@ -182,8 +183,10 @@ IN_PROC_BROWSER_TEST_F(AIPageActionControllerBrowserTest,
   controller().OnModelSessionCreated(OnDeviceBaseModel::kGemma4,
                                      browser()->GetActiveTabInterface());
 
-  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_ON_DEVICE_AI_UPDATED_CHIP_LABEL),
-            chip().GetText());
+  const std::u16string updated_label =
+      l10n_util::GetStringUTF16(IDS_ON_DEVICE_AI_UPDATED_CHIP_LABEL);
+  EXPECT_EQ(updated_label, chip().GetText());
+  EXPECT_EQ(updated_label, chip().GetAccessibleName());
   EXPECT_TRUE(IsExpandedChipShowing());
   EXPECT_FALSE(GetBubbleDialog());
 
@@ -196,6 +199,7 @@ IN_PROC_BROWSER_TEST_F(AIPageActionControllerBrowserTest,
   // Canceling the dialog clicks Settings and opens the on-device AI subpage.
   CloseBubble(/*accept=*/false);
   EXPECT_TRUE(WaitForChipCollapse());
+  EXPECT_EQ(updated_label, chip().GetAccessibleName());
   EXPECT_EQ(
       GURL("chrome://settings/ai/onDeviceAi"),
       browser()->GetTabStripModel()->GetActiveWebContents()->GetVisibleURL());

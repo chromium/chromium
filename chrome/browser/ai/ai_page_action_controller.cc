@@ -201,6 +201,7 @@ void AIPageActionController::OnModelSessionCreated(OnDeviceBaseModel base_model,
                                            : IDS_ON_DEVICE_AI_READY_TITLE);
   page_action_controller->OverrideText(kActionOnDeviceAi, chip_label);
   page_action_controller->OverrideTooltip(kActionOnDeviceAi, chip_label);
+  page_action_controller->OverrideAccessibleName(kActionOnDeviceAi, chip_label);
   page_action_controller->Show(kActionOnDeviceAi);
   page_action_controller->ShowSuggestionChip(kActionOnDeviceAi,
                                              {.should_announce_chip = true});
