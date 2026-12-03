@@ -475,7 +475,6 @@ found in the LICENSE file.
     <dimen name="autofill_bottom_sheet_button_spinner_size">24dp</dimen>
     <dimen name="autofill_bottom_sheet_chip_top_margin">22dp</dimen>
     <dimen name="autofill_bottom_sheet_confirm_button_top_margin">22dp</dimen>
-    <dimen name="autofill_bottom_sheet_drag_handlebar_spacing_top">8dp</dimen>
     <dimen name="autofill_bottom_sheet_padding_horizontal">24dp</dimen>
     <dimen name="autofill_bottom_sheet_spacing_extra_small">8dp</dimen>
     <dimen name="autofill_bottom_sheet_spacing_medium">16dp</dimen>

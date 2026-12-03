@@ -7,7 +7,6 @@ package org.chromium.chrome.browser.autofill.email_verification;
 import static org.chromium.chrome.browser.autofill.email_verification.EmailVerificationBottomSheetProperties.CANCEL_BUTTON_LABEL;
 import static org.chromium.chrome.browser.autofill.email_verification.EmailVerificationBottomSheetProperties.CONFIRM_BUTTON_LABEL;
 import static org.chromium.chrome.browser.autofill.email_verification.EmailVerificationBottomSheetProperties.DESCRIPTION;
-import static org.chromium.chrome.browser.autofill.email_verification.EmailVerificationBottomSheetProperties.DRAG_HANDLE_VISIBLE;
 import static org.chromium.chrome.browser.autofill.email_verification.EmailVerificationBottomSheetProperties.ON_CANCEL_CLICKED;
 import static org.chromium.chrome.browser.autofill.email_verification.EmailVerificationBottomSheetProperties.ON_CONFIRM_CLICKED;
 import static org.chromium.chrome.browser.autofill.email_verification.EmailVerificationBottomSheetProperties.SHOW_LOADING_STATE;
@@ -33,9 +32,6 @@ import org.chromium.ui.modelutil.PropertyModel;
             view.mConfirmButton.setText(model.get(CONFIRM_BUTTON_LABEL));
         } else if (propertyKey == CANCEL_BUTTON_LABEL) {
             view.mCancelButton.setText(model.get(CANCEL_BUTTON_LABEL));
-        } else if (propertyKey == DRAG_HANDLE_VISIBLE) {
-            view.mDragHandler.setVisibility(
-                    model.get(DRAG_HANDLE_VISIBLE) ? View.VISIBLE : View.GONE);
         } else if (propertyKey == ON_CONFIRM_CLICKED) {
             view.mConfirmButton.setOnClickListener(_ -> model.get(ON_CONFIRM_CLICKED).run());
         } else if (propertyKey == ON_CANCEL_CLICKED) {

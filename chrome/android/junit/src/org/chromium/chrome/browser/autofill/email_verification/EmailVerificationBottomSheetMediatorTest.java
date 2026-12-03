@@ -81,7 +81,6 @@ public final class EmailVerificationBottomSheetMediatorTest {
         assertEquals(
                 mActivity.getString(R.string.autofill_email_verifier_prompt_not_now),
                 model.get(EmailVerificationBottomSheetProperties.CANCEL_BUTTON_LABEL));
-        assertTrue(model.get(EmailVerificationBottomSheetProperties.DRAG_HANDLE_VISIBLE));
         assertFalse(model.get(EmailVerificationBottomSheetProperties.SHOW_LOADING_STATE));
     }
 

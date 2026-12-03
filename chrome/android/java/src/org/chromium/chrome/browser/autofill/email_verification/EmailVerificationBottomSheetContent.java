@@ -66,6 +66,11 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetType;
     }
 
     @Override
+    public boolean showHandlebar() {
+        return true;
+    }
+
+    @Override
     public int getPriority() {
         return ContentPriority.HIGH;
     }

@@ -119,7 +119,6 @@ public final class EmailVerificationBottomSheetCoordinatorTest {
         assertEquals(
                 mActivity.getString(R.string.autofill_email_verifier_prompt_not_now),
                 model.get(EmailVerificationBottomSheetProperties.CANCEL_BUTTON_LABEL));
-        assertTrue(model.get(EmailVerificationBottomSheetProperties.DRAG_HANDLE_VISIBLE));
         assertFalse(model.get(EmailVerificationBottomSheetProperties.SHOW_LOADING_STATE));
 
         EmailVerificationBottomSheetView view = mCoordinator.getViewForTesting();

@@ -9,7 +9,6 @@ import android.content.Context;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.autofill.AutofillSheetUiController;
-import org.chromium.chrome.browser.autofill.AutofillSheetUiControllerFactory;
 import org.chromium.components.autofill.EmailVerificationPermissionUiStatus;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
@@ -67,10 +66,6 @@ import org.chromium.ui.modelutil.PropertyModel;
                         .with(
                                 EmailVerificationBottomSheetProperties.CANCEL_BUTTON_LABEL,
                                 cancelButtonLabel)
-                        .with(
-                                EmailVerificationBottomSheetProperties.DRAG_HANDLE_VISIBLE,
-                                !AutofillSheetUiControllerFactory.shouldUseNonBlockingDialog(
-                                        context))
                         .with(
                                 EmailVerificationBottomSheetProperties.ON_CONFIRM_CLICKED,
                                 this::onAccepted)

@@ -22,9 +22,6 @@ import org.chromium.chrome.R;
     /** The view that contains all other views. */
     final ViewGroup mContentView;
 
-    /** The drag handler of the bottom sheet. */
-    final ImageView mDragHandler;
-
     /** The view that optionally scrolls the contents on smaller screens. */
     final ScrollView mScrollView;
 
@@ -47,13 +44,12 @@ import org.chromium.chrome.R;
     final ProgressBar mConfirmButtonSpinner;
 
     EmailVerificationBottomSheetView(Context context) {
-        mContentView =
-                (ViewGroup)
+        mScrollView =
+                (ScrollView)
                         LayoutInflater.from(context)
                                 .inflate(
                                         R.layout.email_verification_bottom_sheet, /* root= */ null);
-        mDragHandler = mContentView.findViewById(R.id.email_verification_drag_handler);
-        mScrollView = mContentView.findViewById(R.id.email_verification_scroll_view);
+        mContentView = mScrollView;
         mIcon = mContentView.findViewById(R.id.email_verification_icon);
         mTitle = mContentView.findViewById(R.id.email_verification_title_text);
         mDescription = mContentView.findViewById(R.id.email_verification_description_text);
