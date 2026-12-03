@@ -584,6 +584,13 @@ ntp-lens-upload-dialog {
   z-index: -2;
 }
 
+/* Match #backgroundImage's visibility: hidden when no custom background image
+ * is active so this fixed z-index: -2 wrapper does not emit a hit-test
+ * PaintChunk that splits the default NTP into two composited layers. */
+:host(:not([show-background-image_])) #backgroundImageContainer {
+  visibility: hidden;
+}
+
 #backgroundImageContainer[data-position-x='left'] {
   justify-content: left;
 }
