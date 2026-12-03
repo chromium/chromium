@@ -138,6 +138,7 @@ constexpr absl::Overload PreToolEventsFn{
       auto [pt, source] = ComputeMouseTarget(*tab, tr.GetTarget());
       return EventSequence<AsyncUiEvent>{MouseMove(*tab, pt, source)};
     },
+    NoUiEvents<UndoCloseTabToolRequest>,
     NoUiEvents<WaitToolRequest>,
     NoUiEvents<AttemptLoginToolRequest>,
     NoUiEvents<AttemptFormFillingToolRequest>,
@@ -188,6 +189,7 @@ constexpr absl::Overload PostToolEventsFn{
     NoUiEvents<SwitchTabToolRequest>,
     NoUiEvents<TranslatePageToolRequest>,
     NoUiEvents<TypeToolRequest>,
+    NoUiEvents<UndoCloseTabToolRequest>,
     NoUiEvents<WaitToolRequest>,
     NoUiEvents<AttemptLoginToolRequest>,
     NoUiEvents<AttemptFormFillingToolRequest>,

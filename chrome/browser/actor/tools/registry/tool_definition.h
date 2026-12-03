@@ -111,7 +111,9 @@ enum class ToolId {
   kGetScreenshot = 41,
   // Reports what the user pointed at on the active webpage.
   kGetPointer = 42,
-  kMaxValue = kGetPointer,
+  // Reopens the most recently closed tab.
+  kUndoCloseTab = 43,
+  kMaxValue = kUndoCloseTab,
 };
 
 // How the server should resolve an argument before sending a tool call to

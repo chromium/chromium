@@ -46,6 +46,7 @@
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/translate_page_tool_request.h"
 #include "chrome/browser/actor/tools/type_tool_request.h"
+#include "chrome/browser/actor/tools/undo_close_tab_tool_request.h"
 #include "chrome/browser/actor/tools/wait_tool_request.h"
 #include "chrome/browser/actor/tools/window_management_tool_request.h"
 #include "chrome/common/buildflags.h"
@@ -1220,6 +1221,33 @@ TEST(ToolRegistryTest, GetAllToolsContainsScriptTool) {
   EXPECT_TRUE(std::ranges::contains(service->tool_registry().GetAllTools(),
                                     ToolId::kScript, &ToolDefinition::id));
 }
+
+TEST(ToolRegistryTest, UndoCloseTabToolDefinition) {
+  const std::optional<ToolDefinition> definition =
+      UndoCloseTabToolRequest::GetToolDefinition();
+  ASSERT_TRUE(definition.has_value());
+  EXPECT_THAT(
+      *definition,
+      testing::AllOf(
+          testing::Field(&ToolDefinition::id, ToolId::kUndoCloseTab),
+          testing::Field(&ToolDefinition::name, "undo_close_tab"),
+          testing::Field(&ToolDefinition::parameters_json_schema,
+                         base::test::DictionaryHasValue(
+                             "properties", base::Value(base::DictValue())))));
+}
+
+TEST(ToolRegistryTest, GetAllToolsContainsUndoCloseTabTool) {
+  base::test::ScopedFeatureList scoped_feature_list(features::kGlicActor);
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+  ActorKeyedService* service = ActorKeyedService::Get(&profile);
+  ASSERT_TRUE(service);
+
+  EXPECT_TRUE(std::ranges::contains(service->tool_registry().GetAllTools(),
+                                    ToolId::kUndoCloseTab,
+                                    &ToolDefinition::id));
+}
+
 TEST(ToolRegistryTest, ToolIdToNameReturnsEmptyForUnrecognizedId) {
   EXPECT_TRUE(ToolRegistry::ToolIdToName(kUnrecognizedToolId).empty());
 }

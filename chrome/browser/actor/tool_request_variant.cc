@@ -153,6 +153,9 @@ class ConvertToVariantFn : public ToolRequestVisitorFunctor {
   void Apply(const TypeToolRequest& tr) override {
     var_ = ToolRequestVariant(tr);
   }
+  void Apply(const UndoCloseTabToolRequest& tr) override {
+    var_ = ToolRequestVariant(tr);
+  }
   void Apply(const WaitToolRequest& tr) override {
     var_ = ToolRequestVariant(tr);
   }

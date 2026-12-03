@@ -19,6 +19,7 @@
 #include "base/uuid.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
+#include "chrome/browser/actor/tools/undo_close_tab_tool_request.h"
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/test/base/testing_profile.h"
@@ -268,6 +269,10 @@ class UndoCloseTabToolTest : public testing::Test {
   raw_ptr<NiceMock<MockTabRestoreService>> mock_service_ = nullptr;
   raw_ptr<sessions::TabRestoreServiceObserver> observer_ = nullptr;
 };
+
+TEST_F(UndoCloseTabToolTest, RequestActsOnWebContentsReturnsFalse) {
+  EXPECT_FALSE(UndoCloseTabToolRequest().ActsOnWebContents());
+}
 
 TEST_F(UndoCloseTabToolTest, ValidateReturnsServiceUnavailableWhenServiceNull) {
   std::unique_ptr<UndoCloseTabTool> tool = CreateTool();

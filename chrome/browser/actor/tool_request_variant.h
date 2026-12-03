@@ -59,6 +59,7 @@ using ToolRequestVariant = std::variant<ActivateTabToolRequest,
                                         SwitchTabToolRequest,
                                         TranslatePageToolRequest,
                                         TypeToolRequest,
+                                        UndoCloseTabToolRequest,
                                         WaitToolRequest>;
 // LINT.ThenChange(//tools/metrics/histograms/metadata/actor/histograms.xml:ToolRequest)
 
