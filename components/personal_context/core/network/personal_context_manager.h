@@ -13,6 +13,9 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
+#include "base/time/time.h"
+#include "base/types/expected.h"
+#include "components/personal_context/core/context_memory_error.h"
 #include "components/personal_context/core/personal_context_types.h"
 #include "components/personal_context/proto/context_memory_service.pb.h"
 #include "url/gurl.h"
@@ -51,6 +54,16 @@ class PersonalContextManager final {
                         std::optional<base::TimeDelta> timeout,
                         FetchPiiContextCallback callback);
 
+  // Mutates personal context for `feature`. Invokes `callback` on request
+  // completion. Unlike `FetchContext()`, in-flight mutations are not cancelled
+  // by subsequent requests; requests exceeding the per-feature concurrency cap
+  // fail asynchronously with
+  // `ContextMemoryError::ExecutionError::kRequestThrottled`.
+  void MutateContext(proto::ContextMemoryFeature feature,
+                     const google::protobuf::MessageLite& request_metadata,
+                     std::optional<base::TimeDelta> timeout,
+                     MutateContextCallback callback);
+
   void Shutdown();
 
  private:
@@ -79,6 +92,15 @@ class PersonalContextManager final {
       base::expected<const proto::FetchPiiEntitiesResponse, ContextMemoryError>
           fetch_response);
 
+  // Invoked when the mutate context result is available.
+  void OnMutateContextResponse(
+      proto::ContextMemoryFeature feature,
+      FetcherId fetcher_id,
+      base::TimeTicks start_time,
+      MutateContextCallback callback,
+      base::expected<const proto::MutateContextResponse, ContextMemoryError>
+          mutate_response);
+
   // The next available `FetcherId`. Assigned in increasing order.
   FetcherId next_fetcher_id_ = 0;
 
@@ -89,6 +111,10 @@ class PersonalContextManager final {
   // The active PII fetchers per ContextMemoryFeature.
   base::flat_map<proto::ContextMemoryFeature, ActiveFeatureFetchers>
       active_pii_fetchers_;
+
+  // The active mutation fetchers per `proto::ContextMemoryFeature`.
+  base::flat_map<proto::ContextMemoryFeature, ActiveFeatureFetchers>
+      active_mutate_fetchers_;
 
   // The URL Loader Factory that will be used by the fetchers.
   scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;

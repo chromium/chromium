@@ -4,16 +4,22 @@
 
 #include "components/personal_context/core/network/personal_context_manager.h"
 
+#include <array>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -172,6 +178,26 @@ class PersonalContextManagerTest : public testing::Test {
     std::string serialized_response;
     pii_response.SerializeToString(&serialized_response);
     return SimulatePiiResponse(serialized_response, net::HTTP_OK);
+  }
+
+  bool SimulateMutateResponse(std::string_view content,
+                              net::HttpStatusCode http_status) {
+    return test_url_loader_factory_.SimulateResponseForPendingRequest(
+        "https://contextmemoryservice.pa.googleapis.com/v1:mutateContext",
+        std::string(content), http_status,
+        network::TestURLLoaderFactory::kUrlMatchPrefix);
+  }
+
+  bool SimulateSuccessfulMutateResponse() {
+    TestMessage test_message;
+    test_message.set_test("mutate response");
+    proto::MutateContextResponse mutate_response;
+    mutate_response.set_server_request_id("mutate_test_id");
+    proto::Any* any_metadata = mutate_response.mutable_response_metadata();
+    any_metadata->set_type_url("type.googleapis.com/base.test.TestMessage");
+    test_message.SerializeToString(any_metadata->mutable_value());
+    return SimulateMutateResponse(mutate_response.SerializeAsString(),
+                                  net::HTTP_OK);
   }
 
   void SetAutomaticIssueOfAccessTokens() {
@@ -391,6 +417,301 @@ TEST_F(PersonalContextManagerTest,
       "PersonalContext.FetchPiiEntities.ErrorStatus.AmbientAutofill",
       ContextMemoryError::ExecutionError::kCancelled,
       /*expected_bucket_count=*/1);
+}
+
+TEST_F(PersonalContextManagerTest, MutateContextEmptyAccessToken) {
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<MutateContextResult> future;
+  personal_context_manager()->MutateContext(
+      proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, TestMessage(),
+      /*timeout=*/std::nullopt, future.GetCallback());
+
+  MutateContextResult result = future.Take();
+  ASSERT_FALSE(result.response.has_value());
+  EXPECT_EQ(result.response.error().error(),
+            ContextMemoryError::ExecutionError::kPermissionDenied);
+  EXPECT_TRUE(result.server_request_id.empty());
+
+  histogram_tester.ExpectUniqueSample(
+      "PersonalContext.MutateContext.Result.AutoTodos", /*sample=*/false,
+      /*expected_bucket_count=*/1);
+  histogram_tester.ExpectTotalCount(
+      "PersonalContext.MutateContext.Latency.AutoTodos",
+      /*expected_count=*/1);
+  histogram_tester.ExpectUniqueSample(
+      "PersonalContext.MutateContext.ErrorStatus.AutoTodos",
+      ContextMemoryError::ExecutionError::kPermissionDenied,
+      /*expected_bucket_count=*/1);
+}
+
+TEST_F(PersonalContextManagerTest, MutateContextWithUserSignIn) {
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<MutateContextResult> future;
+  SetAutomaticIssueOfAccessTokens();
+  personal_context_manager()->MutateContext(
+      proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, TestMessage(),
+      /*timeout=*/std::nullopt, future.GetCallback());
+
+  ASSERT_TRUE(SimulateSuccessfulMutateResponse());
+  MutateContextResult result = future.Take();
+  ASSERT_TRUE(result.response.has_value());
+  TestMessage output;
+  ASSERT_TRUE(output.ParseFromString(result.response->value()));
+  EXPECT_EQ(output.test(), "mutate response");
+  EXPECT_EQ(result.server_request_id, "mutate_test_id");
+
+  histogram_tester.ExpectUniqueSample(
+      "PersonalContext.MutateContext.Result.AutoTodos", /*sample=*/true,
+      /*expected_bucket_count=*/1);
+  histogram_tester.ExpectTotalCount(
+      "PersonalContext.MutateContext.Latency.AutoTodos",
+      /*expected_count=*/1);
+}
+
+TEST_F(PersonalContextManagerTest, MutateContextWithTimeout) {
+  base::test::TestFuture<MutateContextResult> future;
+  SetAutomaticIssueOfAccessTokens();
+  personal_context_manager()->MutateContext(
+      proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, TestMessage(),
+      /*timeout=*/base::Seconds(25), future.GetCallback());
+
+  ASSERT_EQ(test_url_loader_factory()->NumPending(), 1);
+  auto* pending_request = test_url_loader_factory()->GetPendingRequest(0);
+  EXPECT_EQ(pending_request->request.headers.GetHeader("X-Server-Timeout"),
+            "25");
+
+  ASSERT_TRUE(SimulateSuccessfulMutateResponse());
+  EXPECT_TRUE(future.Take().response.has_value());
+}
+
+TEST_F(PersonalContextManagerTest, MutateContextServerError) {
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<MutateContextResult> future;
+  SetAutomaticIssueOfAccessTokens();
+  personal_context_manager()->MutateContext(
+      proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, TestMessage(),
+      /*timeout=*/std::nullopt, future.GetCallback());
+
+  ASSERT_TRUE(SimulateMutateResponse("", net::HTTP_TOO_MANY_REQUESTS));
+  MutateContextResult result = future.Take();
+  ASSERT_FALSE(result.response.has_value());
+  EXPECT_EQ(result.response.error().error(),
+            ContextMemoryError::ExecutionError::kRequestThrottled);
+  EXPECT_TRUE(result.server_request_id.empty());
+
+  histogram_tester.ExpectUniqueSample(
+      "PersonalContext.MutateContext.Result.AutoTodos", /*sample=*/false,
+      /*expected_bucket_count=*/1);
+  histogram_tester.ExpectTotalCount(
+      "PersonalContext.MutateContext.Latency.AutoTodos",
+      /*expected_count=*/1);
+  histogram_tester.ExpectUniqueSample(
+      "PersonalContext.MutateContext.ErrorStatus.AutoTodos",
+      ContextMemoryError::ExecutionError::kRequestThrottled,
+      /*expected_bucket_count=*/1);
+}
+
+TEST_F(PersonalContextManagerTest, MutateContextEmptyResponseMetadataSucceeds) {
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<MutateContextResult> future;
+  SetAutomaticIssueOfAccessTokens();
+  personal_context_manager()->MutateContext(
+      proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, TestMessage(),
+      /*timeout=*/std::nullopt, future.GetCallback());
+
+  proto::MutateContextResponse empty_response;
+  empty_response.set_server_request_id("empty_metadata_id");
+  ASSERT_TRUE(
+      SimulateMutateResponse(empty_response.SerializeAsString(), net::HTTP_OK));
+
+  MutateContextResult result = future.Take();
+  ASSERT_TRUE(result.response.has_value());
+  EXPECT_EQ(result.server_request_id, "empty_metadata_id");
+  EXPECT_TRUE(result.response->type_url().empty());
+  EXPECT_TRUE(result.response->value().empty());
+
+  histogram_tester.ExpectUniqueSample(
+      "PersonalContext.MutateContext.Result.AutoTodos", /*sample=*/true,
+      /*expected_bucket_count=*/1);
+}
+
+TEST_F(PersonalContextManagerTest,
+       MutateContextIsolatedFromFetchContextCancellation) {
+  base::test::TestFuture<MutateContextResult> mutate_future;
+  RemoteResponseHolder fetch_holder1;
+  RemoteResponseHolder fetch_holder2;
+  SetAutomaticIssueOfAccessTokens();
+
+  personal_context_manager()->MutateContext(
+      proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, TestMessage(),
+      /*timeout=*/std::nullopt, mutate_future.GetCallback());
+
+  // Issuing two `FetchContext()` calls cancels the first `FetchContext()` call,
+  // leaving the in-flight `MutateContext()` call untouched.
+  personal_context_manager()->FetchContext(
+      proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, TestMessage(),
+      /*timeout=*/std::nullopt, fetch_holder1.GetCallback());
+  personal_context_manager()->FetchContext(
+      proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, TestMessage(),
+      /*timeout=*/std::nullopt, fetch_holder2.GetCallback());
+
+  EXPECT_FALSE(fetch_holder1.GetFinalStatus());
+  EXPECT_EQ(fetch_holder1.error(),
+            ContextMemoryError::ExecutionError::kCancelled);
+  EXPECT_FALSE(mutate_future.IsReady());
+
+  ASSERT_TRUE(SimulateSuccessfulMutateResponse());
+  MutateContextResult mutate_result = mutate_future.Take();
+  ASSERT_TRUE(mutate_result.response.has_value());
+  EXPECT_EQ(mutate_result.server_request_id, "mutate_test_id");
+
+  EXPECT_TRUE(SimulateSuccessfulResponse());
+  EXPECT_TRUE(fetch_holder2.GetFinalStatus());
+}
+
+TEST_F(PersonalContextManagerTest,
+       MutateContextMultipleParallelRequestsThrottlesExcessWithoutCancelling) {
+  static constexpr size_t kMaxParallelMutations = 10;
+  base::HistogramTester histogram_tester;
+  std::array<base::test::TestFuture<MutateContextResult>, kMaxParallelMutations>
+      in_flight_futures;
+  base::test::TestFuture<MutateContextResult> excess_future;
+  SetAutomaticIssueOfAccessTokens();
+
+  for (auto& future : in_flight_futures) {
+    personal_context_manager()->MutateContext(
+        proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, TestMessage(),
+        /*timeout=*/std::nullopt, future.GetCallback());
+  }
+  ASSERT_EQ(test_url_loader_factory()->NumPending(),
+            static_cast<int>(kMaxParallelMutations));
+
+  // An 11th concurrent mutation fails asynchronously with `kRequestThrottled`
+  // without cancelling any of the 10 in-flight mutations.
+  personal_context_manager()->MutateContext(
+      proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, TestMessage(),
+      /*timeout=*/std::nullopt, excess_future.GetCallback());
+  EXPECT_FALSE(excess_future.IsReady());
+  histogram_tester.ExpectTotalCount(
+      "PersonalContext.MutateContext.Result.AutoTodos", 0);
+
+  MutateContextResult excess_result = excess_future.Take();
+  ASSERT_FALSE(excess_result.response.has_value());
+  EXPECT_EQ(excess_result.response.error().error(),
+            ContextMemoryError::ExecutionError::kRequestThrottled);
+  EXPECT_EQ(test_url_loader_factory()->NumPending(),
+            static_cast<int>(kMaxParallelMutations));
+
+  // Completing one `AUTO_TODOS` mutation frees its slot for a subsequent call.
+  ASSERT_TRUE(SimulateSuccessfulMutateResponse());
+  EXPECT_TRUE(in_flight_futures[0].Take().response.has_value());
+
+  base::test::TestFuture<MutateContextResult> post_release_future;
+  personal_context_manager()->MutateContext(
+      proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, TestMessage(),
+      /*timeout=*/std::nullopt, post_release_future.GetCallback());
+  EXPECT_FALSE(post_release_future.IsReady());
+  ASSERT_EQ(test_url_loader_factory()->NumPending(),
+            static_cast<int>(kMaxParallelMutations));
+
+  for (size_t i = 1; i < in_flight_futures.size(); ++i) {
+    SCOPED_TRACE(i);
+    EXPECT_TRUE(SimulateSuccessfulMutateResponse());
+  }
+  // Complete the post-release mutation.
+  EXPECT_TRUE(SimulateSuccessfulMutateResponse());
+
+  for (size_t i = 1; i < in_flight_futures.size(); ++i) {
+    SCOPED_TRACE(i);
+    EXPECT_TRUE(in_flight_futures[i].Take().response.has_value());
+  }
+  EXPECT_TRUE(post_release_future.Take().response.has_value());
+
+  histogram_tester.ExpectTotalCount(
+      "PersonalContext.MutateContext.Result.AutoTodos",
+      /*expected_count=*/kMaxParallelMutations + 2);
+  histogram_tester.ExpectBucketCount(
+      "PersonalContext.MutateContext.Result.AutoTodos", /*sample=*/false,
+      /*expected_count=*/1);
+  histogram_tester.ExpectBucketCount(
+      "PersonalContext.MutateContext.Result.AutoTodos", /*sample=*/true,
+      /*expected_count=*/kMaxParallelMutations + 1);
+  histogram_tester.ExpectTotalCount(
+      "PersonalContext.MutateContext.Latency.AutoTodos",
+      /*expected_count=*/kMaxParallelMutations + 1);
+  histogram_tester.ExpectTotalCount(
+      "PersonalContext.MutateContext.ErrorStatus.AutoTodos", 0);
+}
+
+TEST_F(PersonalContextManagerTest,
+       ShutdownClearsActiveMutateFetchersWithoutRunningCallbacks) {
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<MutateContextResult> future;
+  SetAutomaticIssueOfAccessTokens();
+
+  personal_context_manager()->MutateContext(
+      proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, TestMessage(),
+      /*timeout=*/std::nullopt, future.GetCallback());
+  ASSERT_EQ(test_url_loader_factory()->NumPending(), 1);
+
+  personal_context_manager()->Shutdown();
+
+  EXPECT_EQ(test_url_loader_factory()->NumPending(), 0);
+  EXPECT_FALSE(future.IsReady());
+  histogram_tester.ExpectTotalCount(
+      "PersonalContext.MutateContext.Result.AutoTodos", 0);
+  histogram_tester.ExpectTotalCount(
+      "PersonalContext.MutateContext.Latency.AutoTodos", 0);
+  histogram_tester.ExpectUniqueSample(
+      "PersonalContext.MutateContext.ErrorStatus.AutoTodos",
+      ContextMemoryError::ExecutionError::kCancelled,
+      /*expected_bucket_count=*/1);
+}
+
+TEST_F(PersonalContextManagerTest,
+       ShutdownDropsQueuedThrottledMutateCallbackWithoutRecordingResult) {
+  static constexpr size_t kMaxParallelMutations = 10;
+  base::HistogramTester histogram_tester;
+  std::array<base::test::TestFuture<MutateContextResult>, kMaxParallelMutations>
+      in_flight_futures;
+  base::test::TestFuture<MutateContextResult> throttled_future;
+  SetAutomaticIssueOfAccessTokens();
+
+  for (auto& future : in_flight_futures) {
+    personal_context_manager()->MutateContext(
+        proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, TestMessage(),
+        /*timeout=*/std::nullopt, future.GetCallback());
+  }
+  ASSERT_EQ(test_url_loader_factory()->NumPending(),
+            static_cast<int>(kMaxParallelMutations));
+
+  // Queue an 11th throttled mutation, then shut down before the posted task
+  // runs. Neither the queued callback nor `Result` should fire.
+  personal_context_manager()->MutateContext(
+      proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, TestMessage(),
+      /*timeout=*/std::nullopt, throttled_future.GetCallback());
+  EXPECT_FALSE(throttled_future.IsReady());
+
+  personal_context_manager()->Shutdown();
+
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+
+  EXPECT_EQ(test_url_loader_factory()->NumPending(), 0);
+  EXPECT_FALSE(throttled_future.IsReady());
+  for (const auto& future : in_flight_futures) {
+    EXPECT_FALSE(future.IsReady());
+  }
+  histogram_tester.ExpectTotalCount(
+      "PersonalContext.MutateContext.Result.AutoTodos", 0);
+  histogram_tester.ExpectTotalCount(
+      "PersonalContext.MutateContext.Latency.AutoTodos", 0);
+  histogram_tester.ExpectUniqueSample(
+      "PersonalContext.MutateContext.ErrorStatus.AutoTodos",
+      ContextMemoryError::ExecutionError::kCancelled,
+      /*expected_bucket_count=*/kMaxParallelMutations);
 }
 
 }  // namespace

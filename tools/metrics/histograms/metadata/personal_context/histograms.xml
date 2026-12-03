@@ -173,7 +173,35 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records the specific execution error code when mutating context in the
     Context Memory Service fails for the {ContextMemoryFeature} capability.
-    Recorded on request failure.
+    Recorded on request failure in PersonalContextFetcher; not recorded when a
+    request is rejected locally for exceeding the per-feature concurrency cap.
+  </summary>
+  <token key="ContextMemoryFeature" variants="ContextMemoryFeature"/>
+</histogram>
+
+<histogram name="PersonalContext.MutateContext.Latency.{ContextMemoryFeature}"
+    units="ms" expires_after="2027-11-15">
+  <owner>akvuong@google.com</owner>
+  <owner>chrome-memory-context-eng@google.com</owner>
+  <summary>
+    Records the duration in milliseconds taken to complete a context mutation
+    request to the Context Memory Service for the {ContextMemoryFeature}
+    capability. Recorded upon network request completion or failure; not
+    recorded when a request is rejected locally for exceeding the per-feature
+    concurrency cap or cancelled during profile shutdown.
+  </summary>
+  <token key="ContextMemoryFeature" variants="ContextMemoryFeature"/>
+</histogram>
+
+<histogram name="PersonalContext.MutateContext.Result.{ContextMemoryFeature}"
+    enum="BooleanSuccess" expires_after="2027-11-15">
+  <owner>akvuong@google.com</owner>
+  <owner>chrome-memory-context-eng@google.com</owner>
+  <summary>
+    Records whether the context mutation request to the Context Memory Service
+    succeeded for the {ContextMemoryFeature} capability. Recorded upon request
+    completion or failure (including local concurrency-cap rejections); not
+    recorded when cancelled during profile shutdown.
   </summary>
   <token key="ContextMemoryFeature" variants="ContextMemoryFeature"/>
 </histogram>

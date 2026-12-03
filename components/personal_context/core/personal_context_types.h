@@ -6,6 +6,7 @@
 #define COMPONENTS_PERSONAL_CONTEXT_CORE_PERSONAL_CONTEXT_TYPES_H_
 
 #include <optional>
+#include <string>
 #include <string_view>
 
 #include "base/functional/callback_forward.h"
@@ -103,7 +104,30 @@ struct FetchPiiEntitiesResult {
 using FetchPiiContextCallback =
     base::OnceCallback<void(FetchPiiEntitiesResult)>;
 
-// Optional parameters for PersonalContextService::FetchContext
+// Defines the result of a `PersonalContextService::MutateContext()` operation.
+struct MutateContextResult {
+  explicit MutateContextResult(base::expected<proto::Any /*response_metadata*/,
+                                              ContextMemoryError> response,
+                               std::string server_request_id = "");
+  MutateContextResult(const MutateContextResult&) = delete;
+  MutateContextResult& operator=(const MutateContextResult&) = delete;
+  MutateContextResult(MutateContextResult&& other);
+  MutateContextResult& operator=(MutateContextResult&& other);
+  ~MutateContextResult();
+
+  // The server response, containing either the feature-specific metadata
+  // (or an empty `proto::Any` when omitted by the server) or a
+  // `ContextMemoryError`.
+  base::expected<proto::Any /*response_metadata*/, ContextMemoryError> response;
+
+  // The server request ID, used to identify the request in the logs.
+  std::string server_request_id;
+};
+
+// Callback for receiving the result of a `MutateContext()` call.
+using MutateContextCallback = base::OnceCallback<void(MutateContextResult)>;
+
+// Optional parameters for `PersonalContextService` requests.
 struct ContextMemoryRequestOptions {
   // Sets the X-Server-Timeout header of the HTTP request
   std::optional<base::TimeDelta> request_timeout;

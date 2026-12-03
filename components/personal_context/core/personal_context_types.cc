@@ -4,7 +4,13 @@
 
 #include "components/personal_context/core/personal_context_types.h"
 
+#include <string>
+#include <utility>
+
 #include "base/notreached.h"
+#include "base/types/expected.h"
+#include "components/personal_context/core/context_memory_error.h"
+#include "components/personal_context/proto/context_memory_service.pb.h"
 
 namespace personal_context {
 
@@ -67,5 +73,19 @@ FetchPiiEntitiesResult::FetchPiiEntitiesResult(FetchPiiEntitiesResult&& other) =
     default;
 
 FetchPiiEntitiesResult::~FetchPiiEntitiesResult() = default;
+
+MutateContextResult::MutateContextResult(
+    base::expected<proto::Any /*response_metadata*/, ContextMemoryError>
+        response,
+    std::string server_request_id)
+    : response(std::move(response)),
+      server_request_id(std::move(server_request_id)) {}
+
+MutateContextResult::MutateContextResult(MutateContextResult&& other) = default;
+
+MutateContextResult& MutateContextResult::operator=(
+    MutateContextResult&& other) = default;
+
+MutateContextResult::~MutateContextResult() = default;
 
 }  // namespace personal_context
