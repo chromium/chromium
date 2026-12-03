@@ -100,6 +100,7 @@ import org.chromium.base.test.util.UserActionTester;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.pdf.PdfUtils.PdfHyperlinkClickResult;
+import org.chromium.chrome.browser.pdf.PdfUtils.PdfLoadResult;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.native_page.BeforeUnloadCallback;
@@ -2655,6 +2656,106 @@ public class PdfCoordinatorUnitTest {
         InOrder inOrder = inOrder(spyFragment);
         inOrder.verify(spyFragment).setEditModeEnabled(false);
         inOrder.verify(spyFragment).setDocumentUri(null);
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    public void testResetLoadState_ClearsSuccessStateForReloadMetrics() {
+        createPdfCoordinator();
+        PdfDocument pdfDocument = Mockito.mock(PdfDocument.class);
+        PdfCoordinator.ChromePdfViewerFragment fragment = mPdfCoordinator.mChromePdfViewerFragment;
+
+        HistogramWatcher firstLoadWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Android.Pdf.DocumentLoadResult.Detail", PdfLoadResult.SUCCESS)
+                        .expectAnyRecord("Android.Pdf.DocumentLoadTime.FirstPaired")
+                        .build();
+        fragment.mDocumentLoadStartTimestamp = 1L;
+        fragment.onLoadDocumentSuccess(pdfDocument);
+        firstLoadWatcher.assertExpected();
+
+        HistogramWatcher resetWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.Pdf.DocumentLoadResult.Detail")
+                        .build();
+        mPdfCoordinator.resetLoadState();
+        resetWatcher.assertExpected();
+        assertEquals(0L, fragment.mDocumentLoadStartTimestamp);
+        assertFalse(fragment.mIsLoadDocumentSuccess);
+        assertFalse(fragment.mIsLoadDocumentError);
+
+        HistogramWatcher reloadWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Android.Pdf.DocumentLoadResult.Detail", PdfLoadResult.SUCCESS)
+                        .expectAnyRecord("Android.Pdf.DocumentLoadTime.FirstPaired")
+                        .build();
+        fragment.mDocumentLoadStartTimestamp = 1L;
+        fragment.onLoadDocumentSuccess(pdfDocument);
+        reloadWatcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    public void testResetLoadState_ClearsErrorStateForReloadMetrics() {
+        createPdfCoordinator();
+        PdfCoordinator.ChromePdfViewerFragment fragment = mPdfCoordinator.mChromePdfViewerFragment;
+
+        HistogramWatcher firstErrorWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Android.Pdf.DocumentLoadResult.Detail", PdfLoadResult.ERROR)
+                        .build();
+        fragment.mDocumentLoadStartTimestamp = 1L;
+        fragment.onLoadDocumentError(new RuntimeException("Initial error"));
+        firstErrorWatcher.assertExpected();
+
+        HistogramWatcher resetWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.Pdf.DocumentLoadResult.Detail")
+                        .build();
+        mPdfCoordinator.resetLoadState();
+        resetWatcher.assertExpected();
+        assertEquals(0L, fragment.mDocumentLoadStartTimestamp);
+        assertFalse(fragment.mIsLoadDocumentSuccess);
+        assertFalse(fragment.mIsLoadDocumentError);
+
+        HistogramWatcher reloadErrorWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Android.Pdf.DocumentLoadResult.Detail", PdfLoadResult.ERROR)
+                        .build();
+        fragment.mDocumentLoadStartTimestamp = 1L;
+        fragment.onLoadDocumentError(new RuntimeException("Reload error"));
+        reloadErrorWatcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    public void testResetLoadState_RecordsAbortWhenLoadInProgress() {
+        createPdfCoordinator();
+        PdfCoordinator.ChromePdfViewerFragment fragment = mPdfCoordinator.mChromePdfViewerFragment;
+        fragment.mDocumentLoadStartTimestamp = 1L;
+
+        HistogramWatcher abortWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Android.Pdf.DocumentLoadResult.Detail", PdfLoadResult.ABORT)
+                        .build();
+        mPdfCoordinator.resetLoadState();
+        abortWatcher.assertExpected();
+        assertEquals(0L, fragment.mDocumentLoadStartTimestamp);
+        assertFalse(fragment.mIsLoadDocumentSuccess);
+        assertFalse(fragment.mIsLoadDocumentError);
+
+        // Subsequent destroy must not record a duplicate ABORT.
+        HistogramWatcher destroyWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.Pdf.DocumentLoadResult.Detail")
+                        .build();
+        mPdfCoordinator.destroy();
+        destroyWatcher.assertExpected();
     }
 
     @Test

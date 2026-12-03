@@ -1823,11 +1823,7 @@ public class PdfCoordinator
         mPdfFragmentViewTracker.removeViewWithTag(mTabId);
 
         // Record abort when there is paired pdf load but no load success or error.
-        if (mChromePdfViewerFragment.mDocumentLoadStartTimestamp > 0
-                && !mChromePdfViewerFragment.mIsLoadDocumentSuccess
-                && !mChromePdfViewerFragment.mIsLoadDocumentError) {
-            PdfUtils.recordPdfLoadResultDetail(PdfLoadResult.ABORT);
-        }
+        recordAbortIfLoadInProgress();
         if (!mFragmentManager.isDestroyed() && mChromePdfViewerFragment.getDelegate() == this) {
             FragmentTransaction transaction =
                     mFragmentManager.beginTransaction().remove(mChromePdfViewerFragment);
@@ -2099,6 +2095,13 @@ public class PdfCoordinator
         mIsFitToPageActive = TriState.NOT_SET;
         mLastFitZoom = -1f;
         if (mChromePdfViewerFragment != null) {
+            // Pair any superseded in-flight load with ABORT before resetting tracking fields so
+            // subsequent loads on the reused fragment record their own paired result metrics and
+            // stale callbacks fired while resetting are ignored.
+            recordAbortIfLoadInProgress();
+            mChromePdfViewerFragment.mDocumentLoadStartTimestamp = 0;
+            mChromePdfViewerFragment.mIsLoadDocumentSuccess = false;
+            mChromePdfViewerFragment.mIsLoadDocumentError = false;
             if (mChromePdfViewerFragment.isAdded()) {
                 mChromePdfViewerFragment.setEditModeEnabled(false);
                 mChromePdfViewerFragment.setDocumentUri(null);
@@ -2116,6 +2119,15 @@ public class PdfCoordinator
         }
         mHasMadeAnyChanges = false;
         mIsEditModeActive = false;
+    }
+
+    private void recordAbortIfLoadInProgress() {
+        if (mChromePdfViewerFragment != null
+                && mChromePdfViewerFragment.mDocumentLoadStartTimestamp > 0
+                && !mChromePdfViewerFragment.mIsLoadDocumentSuccess
+                && !mChromePdfViewerFragment.mIsLoadDocumentError) {
+            PdfUtils.recordPdfLoadResultDetail(PdfLoadResult.ABORT);
+        }
     }
 
     @Override
