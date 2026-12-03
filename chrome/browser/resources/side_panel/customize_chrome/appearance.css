@@ -145,3 +145,23 @@ cr-theme-color-picker {
     --cr-icon-image: url(icons/sparkle.svg);
   }
 }
+
+:host-context([customize-chrome-refresh]) {
+  /* GM3 small tonal button. A long label wraps, and the button grows to
+   * fit it instead of overflowing. min-height keeps the 40px floating
+   * button height for a single line. */
+  .floating-button {
+    border-radius: 12px;
+    flex-shrink: 1;
+    height: auto;
+    min-height: 40px;
+  }
+
+  /* Same size as #wallpaperSearchIcon. This has to stay after the
+   * webui-rounded-icons block, which has the same specificity. */
+  #editThemeIcon {
+    --cr-icon-size: 20px;
+    height: 20px;
+    width: 20px;
+  }
+}

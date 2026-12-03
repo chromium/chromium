@@ -36,6 +36,10 @@ suite('AppearanceTest', () => {
   let handler: TestMock<CustomizeChromePageHandlerRemote>;
   let metrics: MetricsTracker;
 
+  suiteSetup(() => {
+    document.documentElement.removeAttribute('customize-chrome-refresh');
+  });
+
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     handler = installMock(
@@ -743,6 +747,69 @@ suite('AppearanceTest', () => {
       callbackRouterRemote.attachedTabStateUpdated(t);
       await microtasksFinished();
       checkIdsVisibility(t);
+    });
+  });
+
+  suite('CustomizeChromeRefresh', () => {
+    let originalChangeTheme: string;
+    let originalWallpaperSearchButtonEnabled: boolean;
+
+    suiteSetup(() => {
+      originalChangeTheme = loadTimeData.getString('changeTheme');
+      originalWallpaperSearchButtonEnabled =
+          loadTimeData.getBoolean('wallpaperSearchButtonEnabled');
+      // With wallpaper search off, the edit theme button shows the
+      // changeTheme label and is the only button in its row.
+      loadTimeData.overrideValues({
+        changeTheme: 'A label that is long enough to wrap',
+        wallpaperSearchButtonEnabled: false,
+      });
+      document.documentElement.setAttribute('customize-chrome-refresh', '');
+    });
+
+    suiteTeardown(() => {
+      loadTimeData.overrideValues({
+        changeTheme: originalChangeTheme,
+        wallpaperSearchButtonEnabled: originalWallpaperSearchButtonEnabled,
+      });
+      document.documentElement.removeAttribute('customize-chrome-refresh');
+    });
+
+    test('edit theme button is a GM3 tonal button', () => {
+      // The refresh icon size has to win over the rounded icons one.
+      document.documentElement.setAttribute('webui-rounded-icons', '');
+
+      try {
+        assertStyle(
+            appearanceElement.$.editThemeButton, 'border-radius', '12px');
+        const icon = $$(appearanceElement, '#editThemeIcon')!;
+        assertStyle(icon, 'width', '20px');
+        assertEquals(
+            '20px',
+            getComputedStyle(icon).getPropertyValue('--cr-icon-size').trim());
+      } finally {
+        document.documentElement.removeAttribute('webui-rounded-icons');
+      }
+    });
+
+    test('edit theme button grows when its label wraps', () => {
+      const button = appearanceElement.$.editThemeButton;
+      const singleLineHeight = button.offsetHeight;
+      assertEquals(40, singleLineHeight);
+      // Narrow enough for the label to need more than one line.
+      document.body.style.width = '150px';
+
+      try {
+        assertTrue(button.offsetHeight > singleLineHeight);
+        assertTrue(button.scrollHeight <= button.clientHeight);
+        assertTrue(button.scrollWidth <= button.clientWidth);
+        assertTrue(
+            button.offsetWidth <=
+            $$<HTMLElement>(
+                appearanceElement, '#editButtonsContainer')!.offsetWidth);
+      } finally {
+        document.body.style.width = '';
+      }
     });
   });
 });
