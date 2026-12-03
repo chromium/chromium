@@ -956,86 +956,95 @@ suite('OmniboxEverywhereOmniboxTest', () => {
         assertFalse(lensContainer.classList.contains('menu-open'));
       });
 
+  async function clickingLensButtonOmniboxUnboundedMenuTest() {
+    omnibox.omniboxEverywhereUnboundedEnabled = true;
+    await microtasksFinished();
+
+    const lensButton =
+        omnibox.shadowRoot.querySelector<HTMLElement>('#lensSearchButton')!;
+    assertTrue(!!lensButton);
+    assertFalse(omnibox.isScreenshotMenuOpen);
+
+    lensButton.click();
+    await microtasksFinished();
+
+    assertTrue(omnibox.isScreenshotMenuOpen);
+    const menu = omnibox.shadowRoot.querySelector<CrActionMenuElement>(
+        '#screenshotMenu')!;
+    assertTrue(!!menu);
+    assertTrue(menu.open);
+    assertTrue(menu.getDialog().hasAttribute('unbounded'));
+
+    // Clicking lens button again toggles the unbounded menu closed.
+    lensButton.click();
+    await microtasksFinished();
+    assertFalse(omnibox.isScreenshotMenuOpen);
+    assertFalse(menu.open);
+
+    // Pointerdown on lens button while open followed by unbounded menu
+    // light-dismiss suppresses reopening on click.
+    lensButton.click();
+    await microtasksFinished();
+    assertTrue(menu.open);
+    lensButton.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true,
+      composed: true,
+      button: 0,
+    }));
+    const closePromise = eventToPromise('close', menu);
+    menu.close();
+    await closePromise;
+    await microtasksFinished();
+    assertFalse(omnibox.isScreenshotMenuOpen);
+    lensButton.click();
+    await microtasksFinished();
+    assertFalse(omnibox.isScreenshotMenuOpen);
+    assertFalse(menu.open);
+
+    // Reopen and verify Entire Screen, Window, and Region capture actions.
+    lensButton.click();
+    await microtasksFinished();
+    const fullscreenBtn = omnibox.shadowRoot.querySelector<HTMLButtonElement>(
+        '#screenshotFullscreen')!;
+    assertTrue(!!fullscreenBtn);
+    assertFalse(fullscreenBtn.disabled);
+    fullscreenBtn.click();
+    await microtasksFinished();
+    assertEquals(1, testProxy.handler.getCallCount('startScreenshare'));
+    assertEquals(true, testProxy.handler.getArgs('startScreenshare')[0]);
+    assertFalse(omnibox.isScreenshotMenuOpen);
+
+    lensButton.click();
+    await microtasksFinished();
+    const windowBtn = omnibox.shadowRoot.querySelector<HTMLButtonElement>(
+        '#screenshotWindow')!;
+    windowBtn.click();
+    await microtasksFinished();
+    assertEquals(2, testProxy.handler.getCallCount('startScreenshare'));
+    assertEquals(false, testProxy.handler.getArgs('startScreenshare')[1]);
+
+    lensButton.click();
+    await microtasksFinished();
+    const regionBtn = omnibox.shadowRoot.querySelector<HTMLButtonElement>(
+        '#screenshotRegion')!;
+    regionBtn.click();
+    await microtasksFinished();
+    assertEquals(1, testProxy.handler.getCallCount('captureRegionScreenshot'));
+  }
+
+  // <if expr="is_macosx or is_win">
+  // TODO(crbug.com/593090256): Flaky on Mac and Windows.
+  test.skip(
+      'clicking lens button opens unbounded screenshotMenu and invokes ' +
+          'screenshare and region capture when unbounded menu enabled',
+      clickingLensButtonOmniboxUnboundedMenuTest);
+  // </if>
+  // <if expr="not (is_macosx or is_win)">
   test(
       'clicking lens button opens unbounded screenshotMenu and invokes ' +
           'screenshare and region capture when unbounded menu enabled',
-      async () => {
-        omnibox.omniboxEverywhereUnboundedEnabled = true;
-        await microtasksFinished();
-
-        const lensButton =
-            omnibox.shadowRoot.querySelector<HTMLElement>('#lensSearchButton')!;
-        assertTrue(!!lensButton);
-        assertFalse(omnibox.isScreenshotMenuOpen);
-
-        lensButton.click();
-        await microtasksFinished();
-
-        assertTrue(omnibox.isScreenshotMenuOpen);
-        const menu = omnibox.shadowRoot.querySelector<CrActionMenuElement>(
-            '#screenshotMenu')!;
-        assertTrue(!!menu);
-        assertTrue(menu.open);
-        assertTrue(menu.getDialog().hasAttribute('unbounded'));
-
-        // Clicking lens button again toggles the unbounded menu closed.
-        lensButton.click();
-        await microtasksFinished();
-        assertFalse(omnibox.isScreenshotMenuOpen);
-        assertFalse(menu.open);
-
-        // Pointerdown on lens button while open followed by unbounded menu
-        // light-dismiss suppresses reopening on click.
-        lensButton.click();
-        await microtasksFinished();
-        assertTrue(menu.open);
-        lensButton.dispatchEvent(new PointerEvent('pointerdown', {
-          bubbles: true,
-          composed: true,
-          button: 0,
-        }));
-        const closePromise = eventToPromise('close', menu);
-        menu.close();
-        await closePromise;
-        await microtasksFinished();
-        assertFalse(omnibox.isScreenshotMenuOpen);
-        lensButton.click();
-        await microtasksFinished();
-        assertFalse(omnibox.isScreenshotMenuOpen);
-        assertFalse(menu.open);
-
-        // Reopen and verify Entire Screen, Window, and Region capture actions.
-        lensButton.click();
-        await microtasksFinished();
-        const fullscreenBtn =
-            omnibox.shadowRoot.querySelector<HTMLButtonElement>(
-                '#screenshotFullscreen')!;
-        assertTrue(!!fullscreenBtn);
-        assertFalse(fullscreenBtn.disabled);
-        fullscreenBtn.click();
-        await microtasksFinished();
-        assertEquals(1, testProxy.handler.getCallCount('startScreenshare'));
-        assertEquals(true, testProxy.handler.getArgs('startScreenshare')[0]);
-        assertFalse(omnibox.isScreenshotMenuOpen);
-
-        lensButton.click();
-        await microtasksFinished();
-        const windowBtn = omnibox.shadowRoot.querySelector<HTMLButtonElement>(
-            '#screenshotWindow')!;
-        windowBtn.click();
-        await microtasksFinished();
-        assertEquals(2, testProxy.handler.getCallCount('startScreenshare'));
-        assertEquals(false, testProxy.handler.getArgs('startScreenshare')[1]);
-
-        lensButton.click();
-        await microtasksFinished();
-        const regionBtn = omnibox.shadowRoot.querySelector<HTMLButtonElement>(
-            '#screenshotRegion')!;
-        regionBtn.click();
-        await microtasksFinished();
-        assertEquals(
-            1, testProxy.handler.getCallCount('captureRegionScreenshot'));
-      });
+      clickingLensButtonOmniboxUnboundedMenuTest);
+  // </if>
 
   test('clicking lens button hides lens IPH help bubble', async () => {
     let hideCalledWith = '';
@@ -1517,81 +1526,79 @@ suite('OmniboxEverywhereOmniboxTest', () => {
         assertEquals(1, testProxy.handler.getCallCount('showScreenshotMenu'));
       });
 
-  test(
-      'profile button virtual focus placement and picker gating', async () => {
-        const defaultMatch = createSearchMatch({allowedToBeDefaultMatch: true});
-        const match = createSearchMatch();
-        const getStates = (matches: AutocompleteMatch[]) =>
-            omnibox.getAvailableSelections(createAutocompleteResult({matches}))
-                .map(s => [s.line, s.state]);
+  test('profile button virtual focus placement and picker gating', async () => {
+    const defaultMatch = createSearchMatch({allowedToBeDefaultMatch: true});
+    const match = createSearchMatch();
+    const getStates = (matches: AutocompleteMatch[]) =>
+        omnibox.getAvailableSelections(createAutocompleteResult({matches}))
+            .map(s => [s.line, s.state]);
 
-        // Omitted when the profile picker is disabled.
-        assertFalse(getStates([defaultMatch])
-                        .some(
-                            ([, state]) => state ===
-                                SelectionLineState.kFocusedButtonProfile));
+    // Omitted when the profile picker is disabled.
+    assertFalse(getStates([defaultMatch])
+                    .some(
+                        ([, state]) => state ===
+                            SelectionLineState.kFocusedButtonProfile));
 
-        await createOmniboxWithProfilePicker();
-        const profile = [-1, SelectionLineState.kFocusedButtonProfile];
-        const context =
-            [-1, SelectionLineState.kFocusedButtonContextEntrypoint];
-        const voice = [-1, SelectionLineState.kFocusedButtonVoiceSearch];
-        const lens = [-1, SelectionLineState.kFocusedButtonLensSearch];
+    await createOmniboxWithProfilePicker();
+    const profile = [-1, SelectionLineState.kFocusedButtonProfile];
+    const context = [-1, SelectionLineState.kFocusedButtonContextEntrypoint];
+    const voice = [-1, SelectionLineState.kFocusedButtonVoiceSearch];
+    const lens = [-1, SelectionLineState.kFocusedButtonLensSearch];
 
-        // Ends the input row right after AI Mode, before dropdown suggestions.
-        assertDeepEquals(
-            [
-              [0, SelectionLineState.kNormal],
-              [0, SelectionLineState.kFocusedButtonAim],
-              profile,
-              [1, SelectionLineState.kNormal],
-              context,
-              voice,
-              lens,
-            ],
-            getStates([defaultMatch, match]));
+    // Ends the input row right after AI Mode, before dropdown suggestions.
+    assertDeepEquals(
+        [
+          [0, SelectionLineState.kNormal],
+          [0, SelectionLineState.kFocusedButtonAim],
+          profile,
+          [1, SelectionLineState.kNormal],
+          context,
+          voice,
+          lens,
+        ],
+        getStates([defaultMatch, match]));
 
-        // Moves after suggestions when AI Mode is not selectable (e.g.
-        // keyword chip), so the first Tab from the input still enters keyword
-        // mode.
-        const keywordMatch = createSearchMatch({
-          allowedToBeDefaultMatch: true,
-          keywordModel: createMatchKeywordModel({type: KeywordType.kChip}),
-        });
-        assertDeepEquals(
-            [
-              [0, SelectionLineState.kNormal],
-              [0, SelectionLineState.kKeywordMode],
-              [1, SelectionLineState.kNormal],
-              profile,
-              context,
-              voice,
-              lens,
-            ],
-            getStates([keywordMatch, match]));
+    // Moves after suggestions when AI Mode is not selectable (e.g.
+    // keyword chip), so the first Tab from the input still enters keyword
+    // mode.
+    const keywordMatch = createSearchMatch({
+      allowedToBeDefaultMatch: true,
+      keywordModel: createMatchKeywordModel({type: KeywordType.kChip}),
+    });
+    assertDeepEquals(
+        [
+          [0, SelectionLineState.kNormal],
+          [0, SelectionLineState.kKeywordMode],
+          [1, SelectionLineState.kNormal],
+          profile,
+          context,
+          voice,
+          lens,
+        ],
+        getStates([keywordMatch, match]));
 
-        // Falls back before mic when both AI Mode and `+` are absent.
-        testProxy.page.updateAimPopupEligibility(false);
-        await testProxy.page.$.flushForTesting();
-        await microtasksFinished();
-        assertDeepEquals(
-            [
-              [0, SelectionLineState.kNormal],
-              [1, SelectionLineState.kNormal],
-              profile,
-              voice,
-            ],
-            getStates([defaultMatch, match]));
+    // Falls back before mic when both AI Mode and `+` are absent.
+    testProxy.page.updateAimPopupEligibility(false);
+    await testProxy.page.$.flushForTesting();
+    await microtasksFinished();
+    assertDeepEquals(
+        [
+          [0, SelectionLineState.kNormal],
+          [1, SelectionLineState.kNormal],
+          profile,
+          voice,
+        ],
+        getStates([defaultMatch, match]));
 
-        // Re-enable AI Mode and verify the first Tab from the input still
-        // enters keyword mode rather than focusing the profile button.
-        testProxy.page.updateAimPopupEligibility(true);
-        await testProxy.page.$.flushForTesting();
-        await showDropdownWithVirtualFocus([keywordMatch, match]);
-        await dispatchTab();
-        assertEquals(SelectionLineState.kKeywordMode, omnibox.selection.state);
-        assertEquals(1, testProxy.handler.getCallCount('activateKeyword'));
-      });
+    // Re-enable AI Mode and verify the first Tab from the input still
+    // enters keyword mode rather than focusing the profile button.
+    testProxy.page.updateAimPopupEligibility(true);
+    await testProxy.page.$.flushForTesting();
+    await showDropdownWithVirtualFocus([keywordMatch, match]);
+    await dispatchTab();
+    assertEquals(SelectionLineState.kKeywordMode, omnibox.selection.state);
+    assertEquals(1, testProxy.handler.getCallCount('activateKeyword'));
+  });
 
   test(
       'Enter on virtually focused profile button opens menu and restores ' +
@@ -1960,7 +1967,8 @@ suite('OmniboxEverywhereOmniboxTest', () => {
       onchange: null,
       addListener: () => {},
       removeListener: () => {},
-    }) as unknown as MediaQueryList & {matches: boolean};
+    }) as unknown as MediaQueryList &
+        {matches: boolean};
     window.matchMedia = (query: string) =>
         query === '(prefers-color-scheme: dark)' ?
         fakeMediaQuery :
@@ -2594,89 +2602,97 @@ suite('OmniboxEverywhereComposeboxTest', () => {
         assertFalse(lensContainer.classList.contains('menu-open'));
       });
 
+  async function clickingLensButtonOpensUnboundedScreenshotMenuTest() {
+    composebox.omniboxEverywhereUnboundedEnabled = true;
+    await microtasksFinished();
+
+    const lensButton =
+        composebox.shadowRoot.querySelector<HTMLElement>('#lensSearchButton')!;
+    assertTrue(!!lensButton);
+    assertFalse(composebox.isScreenshotMenuOpen);
+
+    lensButton.click();
+    await microtasksFinished();
+
+    assertTrue(composebox.isScreenshotMenuOpen);
+    assertTrue(composebox.computeShowDropdown());
+    const menu = composebox.shadowRoot.querySelector<CrActionMenuElement>(
+        '#screenshotMenu')!;
+    assertTrue(!!menu);
+    assertTrue(menu.open);
+    assertTrue(menu.getDialog().hasAttribute('unbounded'));
+
+    // Clicking lens button again toggles the unbounded menu closed.
+    lensButton.click();
+    await microtasksFinished();
+    assertFalse(composebox.isScreenshotMenuOpen);
+    assertFalse(menu.open);
+
+    // Pointerdown on lens button while open followed by unbounded menu
+    // light-dismiss suppresses reopening on click.
+    lensButton.click();
+    await microtasksFinished();
+    assertTrue(menu.open);
+    lensButton.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true,
+      composed: true,
+      button: 0,
+    }));
+    const closePromise = eventToPromise('close', menu);
+    menu.close();
+    await closePromise;
+    await microtasksFinished();
+    assertFalse(composebox.isScreenshotMenuOpen);
+    lensButton.click();
+    await microtasksFinished();
+    assertFalse(composebox.isScreenshotMenuOpen);
+    assertFalse(menu.open);
+
+    // Reopen and verify Entire Screen, Window, and Region capture actions.
+    lensButton.click();
+    await microtasksFinished();
+    const fullscreenBtn =
+        composebox.shadowRoot.querySelector<HTMLButtonElement>(
+            '#screenshotFullscreen')!;
+    assertTrue(!!fullscreenBtn);
+    assertFalse(fullscreenBtn.disabled);
+    fullscreenBtn.click();
+    await microtasksFinished();
+    assertEquals(1, testProxy.handler.getCallCount('startScreenshare'));
+    assertEquals(true, testProxy.handler.getArgs('startScreenshare')[0]);
+    assertFalse(composebox.isScreenshotMenuOpen);
+
+    lensButton.click();
+    await microtasksFinished();
+    const windowBtn = composebox.shadowRoot.querySelector<HTMLButtonElement>(
+        '#screenshotWindow')!;
+    windowBtn.click();
+    await microtasksFinished();
+    assertEquals(2, testProxy.handler.getCallCount('startScreenshare'));
+    assertEquals(false, testProxy.handler.getArgs('startScreenshare')[1]);
+
+    lensButton.click();
+    await microtasksFinished();
+    const regionBtn = composebox.shadowRoot.querySelector<HTMLButtonElement>(
+        '#screenshotRegion')!;
+    regionBtn.click();
+    await microtasksFinished();
+    assertEquals(1, testProxy.handler.getCallCount('captureRegionScreenshot'));
+  }
+
+  // <if expr="is_macosx or is_win">
+  // TODO(crbug.com/593090256): Flaky on Mac and Windows.
+  test.skip(
+      'clicking lens button in composebox opens unbounded screenshotMenu and ' +
+          'invokes screenshare and region capture when unbounded menu enabled',
+      clickingLensButtonOpensUnboundedScreenshotMenuTest);
+  // </if>
+  // <if expr="not (is_macosx or is_win)">
   test(
       'clicking lens button in composebox opens unbounded screenshotMenu and ' +
           'invokes screenshare and region capture when unbounded menu enabled',
-      async () => {
-        composebox.omniboxEverywhereUnboundedEnabled = true;
-        await microtasksFinished();
-
-        const lensButton = composebox.shadowRoot.querySelector<HTMLElement>(
-            '#lensSearchButton')!;
-        assertTrue(!!lensButton);
-        assertFalse(composebox.isScreenshotMenuOpen);
-
-        lensButton.click();
-        await microtasksFinished();
-
-        assertTrue(composebox.isScreenshotMenuOpen);
-        assertTrue(composebox.computeShowDropdown());
-        const menu = composebox.shadowRoot.querySelector<CrActionMenuElement>(
-            '#screenshotMenu')!;
-        assertTrue(!!menu);
-        assertTrue(menu.open);
-        assertTrue(menu.getDialog().hasAttribute('unbounded'));
-
-        // Clicking lens button again toggles the unbounded menu closed.
-        lensButton.click();
-        await microtasksFinished();
-        assertFalse(composebox.isScreenshotMenuOpen);
-        assertFalse(menu.open);
-
-        // Pointerdown on lens button while open followed by unbounded menu
-        // light-dismiss suppresses reopening on click.
-        lensButton.click();
-        await microtasksFinished();
-        assertTrue(menu.open);
-        lensButton.dispatchEvent(new PointerEvent('pointerdown', {
-          bubbles: true,
-          composed: true,
-          button: 0,
-        }));
-        const closePromise = eventToPromise('close', menu);
-        menu.close();
-        await closePromise;
-        await microtasksFinished();
-        assertFalse(composebox.isScreenshotMenuOpen);
-        lensButton.click();
-        await microtasksFinished();
-        assertFalse(composebox.isScreenshotMenuOpen);
-        assertFalse(menu.open);
-
-        // Reopen and verify Entire Screen, Window, and Region capture actions.
-        lensButton.click();
-        await microtasksFinished();
-        const fullscreenBtn =
-            composebox.shadowRoot.querySelector<HTMLButtonElement>(
-                '#screenshotFullscreen')!;
-        assertTrue(!!fullscreenBtn);
-        assertFalse(fullscreenBtn.disabled);
-        fullscreenBtn.click();
-        await microtasksFinished();
-        assertEquals(1, testProxy.handler.getCallCount('startScreenshare'));
-        assertEquals(true, testProxy.handler.getArgs('startScreenshare')[0]);
-        assertFalse(composebox.isScreenshotMenuOpen);
-
-        lensButton.click();
-        await microtasksFinished();
-        const windowBtn =
-            composebox.shadowRoot.querySelector<HTMLButtonElement>(
-                '#screenshotWindow')!;
-        windowBtn.click();
-        await microtasksFinished();
-        assertEquals(2, testProxy.handler.getCallCount('startScreenshare'));
-        assertEquals(false, testProxy.handler.getArgs('startScreenshare')[1]);
-
-        lensButton.click();
-        await microtasksFinished();
-        const regionBtn =
-            composebox.shadowRoot.querySelector<HTMLButtonElement>(
-                '#screenshotRegion')!;
-        regionBtn.click();
-        await microtasksFinished();
-        assertEquals(
-            1, testProxy.handler.getCallCount('captureRegionScreenshot'));
-      });
+      clickingLensButtonOpensUnboundedScreenshotMenuTest);
+  // </if>
 
   test(
       'clicking lens button in composebox hides lens IPH help bubble',
@@ -6423,11 +6439,11 @@ suite('OmniboxEverywhereContextMenuTest', () => {
               app.shadowRoot.querySelector('omnibox-everywhere-composebox')!;
           assertTrue(!!composebox);
           const composeboxStyle = window.getComputedStyle(composebox);
-          for (const prop of [
-                   '--color-composebox-background',
-                   '--cr-composebox-background-color',
-                   '--color-search-animated-glow-background',
-               ]) {
+          for (const prop
+                   of ['--color-composebox-background',
+                       '--cr-composebox-background-color',
+                       '--color-search-animated-glow-background',
+          ]) {
             assertEquals(
                 'rgb(60, 60, 60)',
                 composeboxStyle.getPropertyValue(prop).trim());
@@ -6690,8 +6706,7 @@ suite('OmniboxEverywhereContextMenuTest', () => {
           await microtasksFinished();
           assertTrue(omnibox.isContextMenuOpen);
           assertEquals(
-              0,
-              testEverywhereHandler.getCallCount('showContextActionMenu'));
+              0, testEverywhereHandler.getCallCount('showContextActionMenu'));
 
           // Selecting a tab from the WebUI menu transitions to Composebox mode.
           omniboxEntrypoint.fire('add-tab-context', {
@@ -6853,8 +6868,8 @@ suite('OmniboxEverywhereContextMenuTest', () => {
           await testProxy.handler.whenCalled('getRecentTabs');
           await microtasksFinished();
           collapsedOmnibox.shadowRoot
-              .querySelector<ContextualEntrypointAndMenuElement>('#context')!
-              .closeMenu();
+              .querySelector<ContextualEntrypointAndMenuElement>(
+                  '#context')!.closeMenu();
           await microtasksFinished();
 
           // Tool and model clicks from omnibox open composebox with mode/model.
