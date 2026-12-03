@@ -164,14 +164,9 @@ source_set("interactive_ui_tests") {
   deps = [
     ":test_support",
     ":webid",
-    "//build/config/linux/dbus:buildflags",
     "//chrome/browser/ui:browser_element_identifiers",
     "//content/public/browser",
     "//content/test:test_support",
-    "//ui/base:ozone_buildflags",
     "//ui/base:test_support",
   ]
-  if (use_ozone) {
-    deps += [ "//ui/ozone" ]
-  }
 }
