@@ -23,6 +23,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
@@ -55,7 +56,9 @@ import android.view.View;
 import android.widget.EditText;
 
 import androidx.annotation.IdRes;
+import androidx.annotation.StringRes;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -71,6 +74,7 @@ import org.robolectric.shadows.ShadowLooper;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.Token;
+import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -78,6 +82,7 @@ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.build.annotations.Nullable;
@@ -117,6 +122,7 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.browser.tabmodel.TabRemover;
 import org.chromium.chrome.browser.tabmodel.TabUiUnitTestUtils;
+import org.chromium.chrome.browser.tabmodel.undo.UndoBarCallbackHost;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.ClosedTab;
 import org.chromium.chrome.browser.tasks.tab_management.TabGridItemLongPressOrchestrator.CancelLongPressTabItemEventListener;
@@ -155,6 +161,7 @@ import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
+import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.ui.KeyboardVisibilityDelegate;
@@ -168,6 +175,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
@@ -204,6 +213,7 @@ public class TabGridDialogMediatorUnitTest {
     @Mock private TabCreator mTabCreator;
     @Mock private TabGridDialogMediator.AnimationSourceViewProvider mAnimationSourceViewProvider;
     @Mock private TabModel mTabModel;
+    @Mock private TabModel mNewTabModel;
     @Mock private TabRemover mTabRemover;
     @Mock private TabListEditorCoordinator.TabListEditorController mTabListEditorController;
     @Mock private Editable mEditable;
@@ -262,6 +272,7 @@ public class TabGridDialogMediatorUnitTest {
             ObservableSuppliers.createNullable();
 
     private UserActionTester mActionTester;
+    private UserDataHost mTabModelUserDataHost;
     private Tab mTab1;
     private Tab mTab2;
     private Activity mActivity;
@@ -298,6 +309,8 @@ public class TabGridDialogMediatorUnitTest {
         mTab1 = prepareTab(TAB1_ID, TAB1_TITLE);
         mTab2 = prepareTab(TAB2_ID, TAB2_TITLE);
 
+        mTabModelUserDataHost = new UserDataHost();
+        when(mTabModel.getUserDataHost()).thenReturn(mTabModelUserDataHost);
         mCurrentTabModelSupplier.set(mTabModel);
         when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mTabModel.isIncognitoBranded()).thenReturn(false);
@@ -331,6 +344,12 @@ public class TabGridDialogMediatorUnitTest {
         mMediator.initWithNative(LazyOneshotSupplier.fromValue(mTabListEditorController));
         assertThat(mTabModelObserverCaptor.getAllValues().isEmpty(), equalTo(false));
         assertThat(mTabGroupObserverCaptor.getAllValues().isEmpty(), equalTo(false));
+        assertTrue(UndoBarCallbackHost.hasCallbacks(mTabModel));
+    }
+
+    @After
+    public void tearDown() {
+        mTabModelUserDataHost.destroy();
     }
 
     @Test
@@ -1903,6 +1922,376 @@ public class TabGridDialogMediatorUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testOnUndoableClosure_singleTab_showsSnackbarAndArmsReselect() {
+        mModel.set(TabGridDialogProperties.IS_DIALOG_VISIBLE, true);
+        mMediator.setCurrentTabGroupIdForTesting(TAB_GROUP_ID);
+        UndoClosureSnapshot snapshot =
+                createGroupUndoClosureSnapshot(
+                        TAB_GROUP_ID,
+                        List.of(
+                                createClosedTab(
+                                        TAB1_ID,
+                                        TAB1_TITLE,
+                                        TAB_GROUP_ID,
+                                        /* wasSelected= */ true)));
+
+        dispatchUndoClosure(mTabModel, snapshot);
+
+        verifyUndoSnackbarShown(
+                TAB1_TITLE, Snackbar.UMA_TAB_CLOSE_UNDO, R.string.undo_bar_close_message, snapshot);
+
+        when(mTabModel.restoreClosedTabsForUndo(
+                        snapshot, /* reselect= */ true, /* tabGroupUiActionHandler= */ null))
+                .thenReturn(new int[] {TAB1_ID});
+        mMediator.onAction(snapshot);
+        verify(mTabModel)
+                .restoreClosedTabsForUndo(
+                        snapshot, /* reselect= */ true, /* tabGroupUiActionHandler= */ null);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testOnUndoableClosure_multipleTabs_showsSnackbarAndDisarmsReselect() {
+        mModel.set(TabGridDialogProperties.IS_DIALOG_VISIBLE, true);
+        mMediator.setCurrentTabGroupIdForTesting(TAB_GROUP_ID);
+        UndoClosureSnapshot priorSelectedSnapshot =
+                createGroupUndoClosureSnapshot(
+                        TAB_GROUP_ID,
+                        List.of(
+                                createClosedTab(
+                                        TAB3_ID,
+                                        TAB3_TITLE,
+                                        TAB_GROUP_ID,
+                                        /* wasSelected= */ true)));
+        dispatchUndoClosure(mTabModel, priorSelectedSnapshot);
+        clearInvocations(mSnackbarManager);
+
+        UndoClosureSnapshot snapshot =
+                createGroupUndoClosureSnapshot(
+                        TAB_GROUP_ID,
+                        List.of(
+                                createClosedTab(
+                                        TAB1_ID,
+                                        TAB1_TITLE,
+                                        TAB_GROUP_ID,
+                                        /* wasSelected= */ false),
+                                createClosedTab(
+                                        TAB2_ID,
+                                        TAB2_TITLE,
+                                        TAB_GROUP_ID,
+                                        /* wasSelected= */ false)));
+
+        dispatchUndoClosure(mTabModel, snapshot);
+
+        verifyUndoSnackbarShown(
+                String.format(Locale.getDefault(), "%d", 2),
+                Snackbar.UMA_TAB_CLOSE_MULTIPLE_UNDO,
+                R.string.undo_bar_close_all_message,
+                snapshot);
+
+        when(mTabModel.restoreClosedTabsForUndo(any(), eq(false), isNull()))
+                .thenReturn(new int[] {TAB1_ID});
+        mMediator.onAction(snapshot);
+        mMediator.onAction(priorSelectedSnapshot);
+        verify(mTabModel)
+                .restoreClosedTabsForUndo(
+                        snapshot, /* reselect= */ false, /* tabGroupUiActionHandler= */ null);
+        verify(mTabModel)
+                .restoreClosedTabsForUndo(
+                        priorSelectedSnapshot,
+                        /* reselect= */ false,
+                        /* tabGroupUiActionHandler= */ null);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testOnUndoableClosure_flagOff_ignored() {
+        mModel.set(TabGridDialogProperties.IS_DIALOG_VISIBLE, true);
+        mMediator.setCurrentTabGroupIdForTesting(TAB_GROUP_ID);
+        UndoClosureSnapshot snapshot =
+                createGroupUndoClosureSnapshot(
+                        TAB_GROUP_ID,
+                        List.of(
+                                createClosedTab(
+                                        TAB1_ID,
+                                        TAB1_TITLE,
+                                        TAB_GROUP_ID,
+                                        /* wasSelected= */ true)));
+
+        dispatchUndoClosure(mTabModel, snapshot);
+
+        verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testOnUndoableClosure_ignoredConditions() {
+        UndoClosureSnapshot groupSnapshot =
+                createGroupUndoClosureSnapshot(
+                        TAB_GROUP_ID,
+                        List.of(
+                                createClosedTab(
+                                        TAB1_ID,
+                                        TAB1_TITLE,
+                                        TAB_GROUP_ID,
+                                        /* wasSelected= */ true)));
+        UndoClosureSnapshot armedSnapshot =
+                createGroupUndoClosureSnapshot(
+                        TAB_GROUP_ID,
+                        List.of(
+                                createClosedTab(
+                                        TAB2_ID,
+                                        TAB2_TITLE,
+                                        TAB_GROUP_ID,
+                                        /* wasSelected= */ true)));
+        when(mTabModel.restoreClosedTabsForUndo(
+                        armedSnapshot, /* reselect= */ false, /* tabGroupUiActionHandler= */ null))
+                .thenReturn(new int[] {TAB2_ID});
+
+        // (a) Dialog hidden.
+        mModel.set(TabGridDialogProperties.IS_DIALOG_VISIBLE, false);
+        mMediator.setCurrentTabGroupIdForTesting(TAB_GROUP_ID);
+        mMediator.setReselectableSnapshotForTesting(armedSnapshot);
+        dispatchUndoClosure(mTabModel, groupSnapshot);
+        verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
+        mMediator.onAction(armedSnapshot);
+        verify(mTabModel)
+                .restoreClosedTabsForUndo(
+                        armedSnapshot, /* reselect= */ false, /* tabGroupUiActionHandler= */ null);
+        clearInvocations(mTabModel);
+
+        // (b) Null mCurrentTabGroupId.
+        mModel.set(TabGridDialogProperties.IS_DIALOG_VISIBLE, true);
+        mMediator.setCurrentTabGroupIdForTesting(null);
+        mMediator.setReselectableSnapshotForTesting(armedSnapshot);
+        dispatchUndoClosure(mTabModel, groupSnapshot);
+        verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
+        mMediator.onAction(armedSnapshot);
+        verify(mTabModel)
+                .restoreClosedTabsForUndo(
+                        armedSnapshot, /* reselect= */ false, /* tabGroupUiActionHandler= */ null);
+        clearInvocations(mTabModel);
+
+        // (c) Empty tabs.
+        mMediator.setCurrentTabGroupIdForTesting(TAB_GROUP_ID);
+        mMediator.setReselectableSnapshotForTesting(armedSnapshot);
+        dispatchUndoClosure(
+                mTabModel, createGroupUndoClosureSnapshot(TAB_GROUP_ID, Collections.emptyList()));
+        verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
+        mMediator.onAction(armedSnapshot);
+        verify(mTabModel)
+                .restoreClosedTabsForUndo(
+                        armedSnapshot, /* reselect= */ false, /* tabGroupUiActionHandler= */ null);
+        clearInvocations(mTabModel);
+
+        // (d) Ungrouped closure.
+        mMediator.setReselectableSnapshotForTesting(armedSnapshot);
+        dispatchUndoClosure(mTabModel, createUndoClosureSnapshot());
+        verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
+        mMediator.onAction(armedSnapshot);
+        verify(mTabModel)
+                .restoreClosedTabsForUndo(
+                        armedSnapshot, /* reselect= */ false, /* tabGroupUiActionHandler= */ null);
+        clearInvocations(mTabModel);
+
+        // (e) Different group.
+        Token otherGroupId = new Token(3L, 4L);
+        mMediator.setReselectableSnapshotForTesting(armedSnapshot);
+        dispatchUndoClosure(
+                mTabModel,
+                createGroupUndoClosureSnapshot(
+                        otherGroupId,
+                        List.of(
+                                createClosedTab(
+                                        TAB3_ID,
+                                        TAB3_TITLE,
+                                        otherGroupId,
+                                        /* wasSelected= */ true))));
+        verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
+        mMediator.onAction(armedSnapshot);
+        verify(mTabModel)
+                .restoreClosedTabsForUndo(
+                        armedSnapshot, /* reselect= */ false, /* tabGroupUiActionHandler= */ null);
+        clearInvocations(mTabModel);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testUndoableTabClosureRework_legacyObserverCallbacksIgnored() {
+        mModel.set(TabGridDialogProperties.IS_DIALOG_VISIBLE, true);
+        mMediator.setCurrentTabGroupIdForTesting(TAB_GROUP_ID);
+        TabModelObserver observer = mTabModelObserverCaptor.getValue();
+
+        observer.onTabClosePending(
+                List.of(mTab1), /* isAllTabs= */ false, TabClosingSource.UNKNOWN);
+        observer.onTabClosePending(
+                List.of(mTab1, mTab2), /* isAllTabs= */ false, TabClosingSource.UNKNOWN);
+        observer.tabClosureUndone(mTab1);
+        observer.tabClosureCommitted(mTab1);
+        observer.onFinishingMultipleTabClosure(List.of(mTab1), /* canRestore= */ true);
+        observer.onFinishingMultipleTabClosure(List.of(mTab1, mTab2), /* canRestore= */ true);
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
+        verify(mSnackbarManager, never()).dismissSnackbars(any());
+        verify(mSnackbarManager, never()).dismissSnackbars(any(), any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testUndoableTabClosureRework_didAddTabFromUndoClosureKeepsDialogVisible() {
+        mModel.set(TabGridDialogProperties.IS_DIALOG_VISIBLE, true);
+        when(mTabModel.isTabStateInitialized()).thenReturn(true);
+
+        Tab restoredTab = prepareTab(TAB3_ID, TAB3_TITLE);
+        mTabModelObserverCaptor
+                .getValue()
+                .didAddTab(
+                        restoredTab,
+                        TabLaunchType.FROM_UNDO_CLOSURE,
+                        TabCreationState.LIVE_IN_FOREGROUND,
+                        /* markedForSelection= */ false);
+
+        assertTrue(mModel.get(TabGridDialogProperties.IS_DIALOG_VISIBLE));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testUndoableTabClosureRework_allTabsClosureCommittedDismissesAndDisarmsReselect() {
+        mModel.set(TabGridDialogProperties.IS_DIALOG_VISIBLE, true);
+        mMediator.setCurrentTabGroupIdForTesting(TAB_GROUP_ID);
+        UndoClosureSnapshot snapshot =
+                createGroupUndoClosureSnapshot(
+                        TAB_GROUP_ID,
+                        List.of(
+                                createClosedTab(
+                                        TAB1_ID,
+                                        TAB1_TITLE,
+                                        TAB_GROUP_ID,
+                                        /* wasSelected= */ true)));
+        dispatchUndoClosure(mTabModel, snapshot);
+
+        mTabModelObserverCaptor.getValue().allTabsClosureCommitted(/* isIncognito= */ false);
+        verify(mSnackbarManager).dismissSnackbars(mMediator);
+
+        when(mTabModel.restoreClosedTabsForUndo(
+                        snapshot, /* reselect= */ false, /* tabGroupUiActionHandler= */ null))
+                .thenReturn(new int[] {TAB1_ID});
+        mMediator.onAction(snapshot);
+        verify(mTabModel)
+                .restoreClosedTabsForUndo(
+                        snapshot, /* reselect= */ false, /* tabGroupUiActionHandler= */ null);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testOnDidActiveStateChange_disarmsReselectWhenInactive() {
+        mModel.set(TabGridDialogProperties.IS_DIALOG_VISIBLE, true);
+        mMediator.setCurrentTabGroupIdForTesting(TAB_GROUP_ID);
+        TabModelObserver observer = mTabModelObserverCaptor.getValue();
+        when(mTabModel.restoreClosedTabsForUndo(any(), anyBoolean(), isNull()))
+                .thenReturn(new int[] {TAB1_ID});
+
+        UndoClosureSnapshot snapshotActive =
+                createGroupUndoClosureSnapshot(
+                        TAB_GROUP_ID,
+                        List.of(
+                                createClosedTab(
+                                        TAB1_ID,
+                                        TAB1_TITLE,
+                                        TAB_GROUP_ID,
+                                        /* wasSelected= */ true)));
+        dispatchUndoClosure(mTabModel, snapshotActive);
+        observer.onDidActiveStateChange(mTabModel, /* active= */ true);
+        mMediator.onAction(snapshotActive);
+        verify(mTabModel)
+                .restoreClosedTabsForUndo(
+                        snapshotActive, /* reselect= */ true, /* tabGroupUiActionHandler= */ null);
+
+        UndoClosureSnapshot snapshotInactive =
+                createGroupUndoClosureSnapshot(
+                        TAB_GROUP_ID,
+                        List.of(
+                                createClosedTab(
+                                        TAB2_ID,
+                                        TAB2_TITLE,
+                                        TAB_GROUP_ID,
+                                        /* wasSelected= */ true)));
+        dispatchUndoClosure(mTabModel, snapshotInactive);
+        observer.onDidActiveStateChange(mTabModel, /* active= */ false);
+        mMediator.onAction(snapshotInactive);
+        verify(mTabModel)
+                .restoreClosedTabsForUndo(
+                        snapshotInactive,
+                        /* reselect= */ false,
+                        /* tabGroupUiActionHandler= */ null);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testOnTabModelChanged_updatesTabModelObserverAndDismissesSnackbars() {
+        UserDataHost newUserDataHost = new UserDataHost();
+        try {
+            when(mNewTabModel.getUserDataHost()).thenReturn(newUserDataHost);
+            mModel.set(TabGridDialogProperties.IS_DIALOG_VISIBLE, true);
+            mMediator.setCurrentTabGroupIdForTesting(TAB_GROUP_ID);
+            UndoClosureSnapshot oldSnapshot =
+                    createGroupUndoClosureSnapshot(
+                            TAB_GROUP_ID,
+                            List.of(
+                                    createClosedTab(
+                                            TAB1_ID,
+                                            TAB1_TITLE,
+                                            TAB_GROUP_ID,
+                                            /* wasSelected= */ true)));
+            dispatchUndoClosure(mTabModel, oldSnapshot);
+            clearInvocations(mSnackbarManager);
+
+            mCurrentTabModelSupplier.set(mNewTabModel);
+
+            verify(mTabModel).removeObserver(mTabModelObserverCaptor.getValue());
+            verify(mNewTabModel).addObserver(mTabModelObserverCaptor.getValue());
+            assertFalse(UndoBarCallbackHost.hasCallbacks(mTabModel));
+            assertTrue(UndoBarCallbackHost.hasCallbacks(mNewTabModel));
+            verify(mSnackbarManager).dismissSnackbars(mMediator);
+
+            // Dispatches on the old model are ignored; dispatches on the new model show a snackbar
+            // and restore onto the new model.
+            dispatchUndoClosure(mTabModel, oldSnapshot);
+            verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
+
+            UndoClosureSnapshot newSnapshot =
+                    createGroupUndoClosureSnapshot(
+                            TAB_GROUP_ID,
+                            List.of(
+                                    createClosedTab(
+                                            TAB2_ID,
+                                            TAB2_TITLE,
+                                            TAB_GROUP_ID,
+                                            /* wasSelected= */ true)));
+            dispatchUndoClosure(mNewTabModel, newSnapshot);
+            verifyUndoSnackbarShown(
+                    TAB2_TITLE,
+                    Snackbar.UMA_TAB_CLOSE_UNDO,
+                    R.string.undo_bar_close_message,
+                    newSnapshot);
+
+            when(mNewTabModel.restoreClosedTabsForUndo(
+                            newSnapshot, /* reselect= */ true, /* tabGroupUiActionHandler= */ null))
+                    .thenReturn(new int[] {TAB2_ID});
+            mMediator.onAction(newSnapshot);
+            verify(mNewTabModel)
+                    .restoreClosedTabsForUndo(
+                            newSnapshot, /* reselect= */ true, /* tabGroupUiActionHandler= */ null);
+
+            mMediator.destroy();
+            assertFalse(UndoBarCallbackHost.hasCallbacks(mNewTabModel));
+        } finally {
+            newUserDataHost.destroy();
+        }
+    }
+
+    @Test
     public void testScrollToTab() {
         // Mock that tab1, tab2 and newTab are in the same group and newTab is the root tab.
         Tab newTab = prepareTab(TAB3_ID, TAB3_TITLE);
@@ -2090,6 +2479,7 @@ public class TabGridDialogMediatorUnitTest {
         mMediator.destroy();
 
         verify(mTabModel).removeObserver(mTabModelObserverCaptor.capture());
+        assertFalse(UndoBarCallbackHost.hasCallbacks(mTabModel));
         assertFalse(mCurrentTabModelSupplier.hasObservers());
         verify(mDesktopWindowStateManager).removeObserver(mMediator);
         verify(mMessagingBackendService).removePersistentMessageObserver(any());
@@ -2429,23 +2819,71 @@ public class TabGridDialogMediatorUnitTest {
         return tab;
     }
 
+    private void verifyUndoSnackbarShown(
+            String expectedContent,
+            int expectedUmaIdentifier,
+            @StringRes int expectedTemplateRes,
+            Object expectedActionData) {
+        verify(mSnackbarManager).showSnackbar(mSnackbarCaptor.capture());
+        Snackbar expectedSnackbar =
+                Snackbar.make(
+                                expectedContent,
+                                mMediator,
+                                Snackbar.TYPE_ACTION,
+                                expectedUmaIdentifier)
+                        .setTemplateText(mActivity.getString(expectedTemplateRes))
+                        .setAction(mActivity.getString(R.string.undo), expectedActionData);
+        assertEquals(expectedSnackbar, mSnackbarCaptor.getValue());
+    }
+
+    private static ClosedTab createClosedTab(
+            int id, String title, @Nullable Token groupId, boolean wasSelected) {
+        return new ClosedTab(
+                id,
+                title,
+                groupId,
+                /* indexInGroup= */ TabList.INVALID_TAB_INDEX,
+                /* modelIndex= */ TabList.INVALID_TAB_INDEX,
+                /* pinned= */ false,
+                wasSelected);
+    }
+
     private static UndoClosureSnapshot createUndoClosureSnapshot() {
         return UndoClosureSnapshot.forTabModel(
                 List.of(
-                        new ClosedTab(
-                                /* id= */ TAB1_ID,
-                                "title",
-                                /* groupId= */ null,
-                                /* indexInGroup= */ TabList.INVALID_TAB_INDEX,
-                                /* modelIndex= */ TabList.INVALID_TAB_INDEX,
-                                /* pinned= */ false,
-                                /* wasSelected= */ false)),
+                        createClosedTab(
+                                TAB1_ID, "title", /* groupId= */ null, /* wasSelected= */ false)),
                 /* groups= */ Collections.emptyMap(),
                 /* isTabGroupSyncEnabled= */ false,
                 /* isAllTabs= */ false,
                 /* entryId= */ TabRestoreEntryId.INVALID_TAB_RESTORE_ENTRY_ID,
                 /* closingSource= */ TabClosingSource.UNKNOWN,
                 /* undoRunnable= */ null);
+    }
+
+    private static UndoClosureSnapshot createGroupUndoClosureSnapshot(
+            Token groupId, List<ClosedTab> closedTabs) {
+        UndoClosureSnapshot.GroupData groupData =
+                new UndoClosureSnapshot.GroupData(
+                        GROUP_TITLE,
+                        TabGroupColorId.GREY,
+                        /* collapsed= */ false,
+                        /* isHiding= */ false,
+                        /* survivesInModel= */ true,
+                        /* savedTabGroupSyncId= */ null);
+        return UndoClosureSnapshot.forTabModel(
+                closedTabs,
+                Map.of(groupId, groupData),
+                /* isTabGroupSyncEnabled= */ false,
+                /* isAllTabs= */ false,
+                /* entryId= */ 1,
+                TabClosingSource.UNKNOWN,
+                /* undoRunnable= */ null);
+    }
+
+    private static void dispatchUndoClosure(TabModel tabModel, UndoClosureSnapshot snapshot) {
+        UndoBarCallbackHost.setPendingClosure(tabModel, snapshot);
+        UndoBarCallbackHost.dispatchPendingClosure(tabModel);
     }
 
     private void mockTabsInGroup(Token tabGroupId, List<Tab> tabs) {

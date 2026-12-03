@@ -71,6 +71,7 @@ import org.chromium.chrome.browser.tabmodel.TabGroupUtils.TabMovedCallback;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
+import org.chromium.chrome.browser.tabmodel.undo.UndoBarCallbackHost;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.tasks.tab_management.TabGridContextMenuCoordinator.ShowTabListEditor;
 import org.chromium.chrome.browser.tasks.tab_management.TabGridItemLongPressOrchestrator.CancelLongPressTabItemEventListener;
@@ -240,6 +241,7 @@ public class TabGridDialogMediator
 
     private final Callback<@Nullable TabModel> mOnTabModelChanged =
             new ValueChangedCallback<>(this::onTabModelChanged);
+    private final Callback<UndoClosureSnapshot> mUndoBarCallback = this::onUndoableClosure;
     private final Callback<@Nullable String> mOnCollaborationIdChanged =
             this::onCollaborationIdChanged;
     private final Callback<@Nullable Integer> mOnGroupSharedStateChanged =
@@ -381,10 +383,11 @@ public class TabGridDialogMediator
                             return;
                         }
 
-                        // For tab group sync or data sharing a tab can be added without needing
-                        // to close the tab grid dialog. The UI updates for this event are driven
-                        // from TabListMediator's implementation.
-                        if (TabLaunchTypeUtils.isRemoteBackgroundLaunch(type)) {
+                        // For tab group sync, data sharing, or undoing a tab closure, a tab can be
+                        // added without needing to close the tab grid dialog. The UI updates for
+                        // this event are driven from TabListMediator's implementation.
+                        if (TabLaunchTypeUtils.isRemoteBackgroundLaunch(type)
+                                || type == TabLaunchType.FROM_UNDO_CLOSURE) {
                             return;
                         }
                         hideDialog(false);
@@ -392,6 +395,7 @@ public class TabGridDialogMediator
 
                     @Override
                     public void tabClosureUndone(Tab tab) {
+                        if (ChromeFeatureList.sUndoableTabClosureRework.isEnabled()) return;
                         // Allow this to update when invisible so the undo bar is handled correctly.
                         updateDialog();
                         dismissSingleTabSnackbar(tab.getId());
@@ -416,6 +420,13 @@ public class TabGridDialogMediator
                         if (type == TabSelectionType.FROM_USER && !isTabSwitcherContext) {
                             // Hide the dialog from the strip context only.
                             hideDialog(false);
+                        }
+                    }
+
+                    @Override
+                    public void onDidActiveStateChange(TabModel tabModel, boolean active) {
+                        if (!active) {
+                            mReselectableSnapshot = null;
                         }
                     }
 
@@ -447,41 +458,36 @@ public class TabGridDialogMediator
                             List<Tab> closedTabs,
                             boolean isAllTabs,
                             @TabClosingSource int closingSource) {
+                        if (ChromeFeatureList.sUndoableTabClosureRework.isEnabled()) return;
                         if (!isVisible() || mSnackbarManager == null) return;
 
                         // TODO(b/338447134): This shouldn't show a snackbar if the tabs aren't in
                         // this group. However, background closures are currently not-undoable so
                         // this is fine for now...
                         if (closedTabs.size() == 1) {
-                            showSingleTabClosureSnackbar(closedTabs.get(0));
+                            Tab closedTab = closedTabs.get(0);
+                            showUndoSnackbar(
+                                    /* tabCount= */ 1, closedTab.getTitle(), closedTab.getId());
                             return;
                         }
 
                         assert !isAllTabs;
-                        String content =
-                                String.format(Locale.getDefault(), "%d", closedTabs.size());
-                        mSnackbarManager.showSnackbar(
-                                Snackbar.make(
-                                                content,
-                                                TabGridDialogMediator.this,
-                                                Snackbar.TYPE_ACTION,
-                                                Snackbar.UMA_TAB_CLOSE_MULTIPLE_UNDO)
-                                        .setTemplateText(
-                                                mActivity.getString(
-                                                        R.string.undo_bar_close_all_message))
-                                        .setAction(
-                                                mActivity.getString(R.string.undo),
-                                                TabModelUtils.getTabIds(closedTabs)));
+                        showUndoSnackbar(
+                                closedTabs.size(),
+                                /* singleTabTitle= */ null,
+                                TabModelUtils.getTabIds(closedTabs));
                     }
 
                     @Override
                     public void tabClosureCommitted(Tab tab) {
+                        if (ChromeFeatureList.sUndoableTabClosureRework.isEnabled()) return;
                         // Allow this to update while invisible so the snackbar updates correctly.
                         dismissSingleTabSnackbar(tab.getId());
                     }
 
                     @Override
                     public void onFinishingMultipleTabClosure(List<Tab> tabs, boolean canRestore) {
+                        if (ChromeFeatureList.sUndoableTabClosureRework.isEnabled()) return;
                         // Allow this to update while invisible so the snackbar updates correctly.
                         if (tabs.size() == 1) {
                             dismissSingleTabSnackbar(tabs.get(0).getId());
@@ -492,23 +498,9 @@ public class TabGridDialogMediator
 
                     @Override
                     public void allTabsClosureCommitted(boolean isIncognito) {
+                        mReselectableSnapshot = null;
                         // Allow this to update while invisible so the snackbar updates correctly.
                         dismissAllSnackbars();
-                    }
-
-                    private void showSingleTabClosureSnackbar(Tab tab) {
-                        if (mSnackbarManager == null) return;
-                        mSnackbarManager.showSnackbar(
-                                Snackbar.make(
-                                                tab.getTitle(),
-                                                TabGridDialogMediator.this,
-                                                Snackbar.TYPE_ACTION,
-                                                Snackbar.UMA_TAB_CLOSE_UNDO)
-                                        .setTemplateText(
-                                                mActivity.getString(
-                                                        R.string.undo_bar_close_message))
-                                        .setAction(
-                                                mActivity.getString(R.string.undo), tab.getId()));
                     }
 
                     /**
@@ -537,6 +529,10 @@ public class TabGridDialogMediator
 
                     private void dismissAllSnackbars() {
                         if (mSnackbarManager == null) return;
+                        if (ChromeFeatureList.sUndoableTabClosureRework.isEnabled()) {
+                            mSnackbarManager.dismissSnackbars(TabGridDialogMediator.this);
+                            return;
+                        }
                         PostTask.postTask(
                                 TaskTraits.UI_DEFAULT,
                                 () ->
@@ -1362,6 +1358,38 @@ public class TabGridDialogMediator
         mCurrentGroupModifiedTitle = null;
     }
 
+    private void onUndoableClosure(UndoClosureSnapshot snapshot) {
+        if (!ChromeFeatureList.sUndoableTabClosureRework.isEnabled()) return;
+        mReselectableSnapshot = null;
+
+        if (!isVisible() || mSnackbarManager == null || snapshot.tabs.isEmpty()) return;
+        if (mCurrentTabGroupId == null || !snapshot.groups.containsKey(mCurrentTabGroupId)) return;
+
+        mReselectableSnapshot = snapshot.hasSelectedTab() ? snapshot : null;
+
+        showUndoSnackbar(
+                snapshot.tabs.size(),
+                snapshot.tabs.size() == 1 ? snapshot.tabs.get(0).title : null,
+                snapshot);
+    }
+
+    private void showUndoSnackbar(
+            int tabCount, @Nullable String singleTabTitle, Object actionData) {
+        if (mSnackbarManager == null) return;
+        boolean singleTab = tabCount == 1;
+        @Nullable String content =
+                singleTab ? singleTabTitle : String.format(Locale.getDefault(), "%d", tabCount);
+        int umaIdentifier =
+                singleTab ? Snackbar.UMA_TAB_CLOSE_UNDO : Snackbar.UMA_TAB_CLOSE_MULTIPLE_UNDO;
+        @StringRes
+        int templateRes =
+                singleTab ? R.string.undo_bar_close_message : R.string.undo_bar_close_all_message;
+        mSnackbarManager.showSnackbar(
+                Snackbar.make(content, this, Snackbar.TYPE_ACTION, umaIdentifier)
+                        .setTemplateText(mActivity.getString(templateRes))
+                        .setAction(mActivity.getString(R.string.undo), actionData));
+    }
+
     // SnackbarManager.SnackbarController implementation.
     @Override
     public void onAction(@Nullable Object actionData) {
@@ -1469,12 +1497,18 @@ public class TabGridDialogMediator
     private void onTabModelChanged(@Nullable TabModel newTabModel, @Nullable TabModel oldTabModel) {
         removeTabModelObserver(oldTabModel);
         mReselectableSnapshot = null;
+        if (oldTabModel != null
+                && mSnackbarManager != null
+                && ChromeFeatureList.sUndoableTabClosureRework.isEnabled()) {
+            mSnackbarManager.dismissSnackbars(this);
+        }
 
         if (newTabModel != null) {
             boolean isIncognito = newTabModel.isIncognito();
             updateColorProperties(mActivity, isIncognito);
             newTabModel.addObserver(mTabModelObserver);
             newTabModel.addTabGroupObserver(mTabGroupObserver);
+            UndoBarCallbackHost.addCallback(newTabModel, mUndoBarCallback);
         }
     }
 
@@ -1482,6 +1516,7 @@ public class TabGridDialogMediator
         if (tabModel != null) {
             tabModel.removeObserver(mTabModelObserver);
             tabModel.removeTabGroupObserver(mTabGroupObserver);
+            UndoBarCallbackHost.removeCallback(tabModel, mUndoBarCallback);
         }
     }
 
