@@ -6,6 +6,8 @@ desc: |-
         Setting the policy to a valid hex color causes a theme based on that color to be automatically generated and applied to the browser. Users won't be able to change the theme set by the policy.
 
         Leaving the policy unset lets users change their browser's theme as preferred.
+
+        Note: On Android, the policy is applied to browser only after restart.
 example_value: '#FFFFFF'
 features:
   dynamic_refresh: true
@@ -20,6 +22,7 @@ schema:
   description: Hex color which will be used to generate and apply a theme to the browser.
   type: string
 supported_on:
+- android:161-
 - chrome.*:91-
 - ios:142-
 tags: []

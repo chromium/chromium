@@ -1469,6 +1469,7 @@ source_set("impl") {
       "//chrome/browser/ui/android/tab_model",
       "//components/enterprise/device_trust",
       "//components/performance_manager",
+      "//components/themes:policy",
     ]
   }
 
