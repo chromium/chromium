@@ -16,6 +16,7 @@
 #include "base/lazy_instance.h"
 #include "base/no_destructor.h"
 #include "base/path_service.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
@@ -293,6 +294,8 @@ const char kRedirectToEchoBodyPath[] = "/redirect_to_echo_body";
 const char kSetCookiePath[] = "/set_cookie?";
 const char kUseEncodingPath[] = "/use_encoding?";
 const char kEchoBodyPath[] = "/echo_body";
+constexpr char kEchoStreamPath[] = "/echo_stream";
+constexpr char kEchoTrailersPath[] = "/echo_trailers";
 
 const char kSimpleResponse[] = "The quick brown fox jumps over the lazy dog.";
 
@@ -432,6 +435,63 @@ std::unique_ptr<net::test_server::HttpResponse> CronetTestRequestHandler(
   return nullptr;
 }
 
+// Echoes each piece of the request body as soon as it arrives, so a test can
+// read the echo before its next write. The request headers and method come
+// back as "echo-<name>" and "echo-method" response headers. With
+// `echo_headers_in_trailers`, they are repeated as trailers.
+class EchoStreamResponse final
+    : public net::test_server::StreamingRequestHttpResponse {
+ public:
+  EchoStreamResponse(base::StringPairs echo_headers,
+                     bool echo_headers_in_trailers)
+      : echo_headers_(std::move(echo_headers)),
+        echo_headers_in_trailers_(echo_headers_in_trailers) {}
+
+  void SendResponse(
+      base::WeakPtr<net::test_server::HttpResponseDelegate> delegate) override {
+    delegate_ = std::move(delegate);
+    delegate_->SendResponseHeaders(net::HTTP_OK, "OK", echo_headers_);
+  }
+
+  void OnRequestBodyData(std::string_view data) override {
+    delegate_->SendContents(data);
+  }
+
+  void OnRequestBodyEnd() override {
+    if (echo_headers_in_trailers_) {
+      delegate_->SendTrailersAndFinish(echo_headers_);
+      return;
+    }
+    delegate_->FinishResponse();
+  }
+
+ private:
+  const base::StringPairs echo_headers_;
+  const bool echo_headers_in_trailers_;
+  // The delegate owns this response and outlives these calls.
+  base::WeakPtr<net::test_server::HttpResponseDelegate> delegate_;
+};
+
+std::unique_ptr<net::test_server::StreamingRequestHttpResponse>
+CronetTestStreamingRequestHandler(
+    const net::test_server::HttpRequest& request) {
+  if (request.relative_url != kEchoStreamPath &&
+      request.relative_url != kEchoTrailersPath) {
+    return nullptr;
+  }
+  base::StringPairs echo_headers;
+  for (const auto& [name, value] : request.headers) {
+    // Skip the HTTP/2 pseudo-headers, such as ":path".
+    if (!name.starts_with(':')) {
+      echo_headers.emplace_back(base::StrCat({"echo-", name}), value);
+    }
+  }
+  echo_headers.emplace_back("echo-method", request.method_string);
+  return std::make_unique<EchoStreamResponse>(
+      std::move(echo_headers),
+      /*echo_headers_in_trailers=*/request.relative_url == kEchoTrailersPath);
+}
+
 }  // namespace
 
 namespace cronet {
@@ -456,6 +516,10 @@ EmbeddedTestServerAdapter::EmbeddedTestServerAdapter(
   test_server.SetConnectionListener(connection_listener_.get());
   test_server.RegisterRequestHandler(
       base::BindRepeating(&CronetTestRequestHandler, &test_server));
+  if (protocol == net::test_server::HttpConnection::Protocol::kHttp2) {
+    test_server.RegisterStreamingRequestHandler(
+        base::BindRepeating(&CronetTestStreamingRequestHandler));
+  }
   test_server.ServeFilesFromDirectory(test_files_root);
   net::test_server::RegisterDefaultHandlers(&test_server);
 }
@@ -538,6 +602,14 @@ std::string EmbeddedTestServerAdapter::GetEchoAllHeadersURL(JNIEnv* env) {
 
 std::string EmbeddedTestServerAdapter::GetEchoBodyURL(JNIEnv* env) {
   return GetFileURL(env, kEchoBodyPath);
+}
+
+std::string EmbeddedTestServerAdapter::GetEchoStreamURL(JNIEnv* env) {
+  return GetFileURL(env, kEchoStreamPath);
+}
+
+std::string EmbeddedTestServerAdapter::GetEchoTrailersURL(JNIEnv* env) {
+  return GetFileURL(env, kEchoTrailersPath);
 }
 
 std::string EmbeddedTestServerAdapter::GetRedirectToEchoBodyURL(JNIEnv* env) {

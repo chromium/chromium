@@ -77,6 +77,11 @@ class EmbeddedTestServerAdapter {
   std::string GetEchoAllHeadersURL(JNIEnv* env);
   // Returns URL which echoes data in a request body.
   std::string GetEchoBodyURL(JNIEnv* env);
+  // Returns URL which echoes the request body as it arrives. HTTP/2 only.
+  std::string GetEchoStreamURL(JNIEnv* env);
+  // Same as `GetEchoStreamURL()`, and also echoes the request headers as
+  // trailers.
+  std::string GetEchoTrailersURL(JNIEnv* env);
   // Returns URL which redirects to URL that echoes data in a request body.
   std::string GetRedirectToEchoBodyURL(JNIEnv* env);
   // Returns a URL that the server will return an Exabyte of data.
