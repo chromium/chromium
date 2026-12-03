@@ -566,28 +566,159 @@ Each section is structured like so:
   ([source](../remoting/protocol/spake2_authenticator.cc))
 * Standard: [draft-irtf-cfrg-spake2-02][draft-cfrg-spake2]
 
+## KDF / XOF
+
+### HKDF
+
+* Implementations: [boringssl][boringssl]
+* Aliases: HKDF-SHA-256, HKDF-SHA-384, HKDF-SHA-512
+* Recommended: yes
+* Used: pervasively (including TLS 1.3, QUIC, HPKE, WebCrypto
+  ([source](../components/webcrypto/algorithms/hkdf.cc)), FIDO/WebAuthn
+  ([source](../device/fido/cable/v2_handshake.cc)), and Trusted Vault
+  ([source](../components/trusted_vault/securebox.cc)))
+* Standard: [RFC 5869][rfc-5869]
+
+### PBKDF2
+
+* Implementations: [boringssl][boringssl], [unrar][unrar-pbkdf2]
+* Aliases: PBKDF2-HMAC-SHA-1, PBKDF2-HMAC-SHA-256, PBKDF2-HMAC-SHA-384,
+  PBKDF2-HMAC-SHA-512, PKCS #5 PBKDF2
+* Used: WebCrypto ([source](../components/webcrypto/algorithms/pbkdf2.cc)),
+  OS Crypt on macOS and Linux
+  ([source](../components/os_crypt/async/browser/keychain_key_provider.mm),
+  [source](../components/os_crypt/async/browser/freedesktop_secret_key_provider.cc)),
+  Sync legacy Nigori ([source](../components/sync/model/crypto/nigori.cc)),
+  ChromeOS ONC decryption ([source](../chromeos/components/onc/onc_utils.cc)),
+  ChromeOS token encryption
+  ([source](../chrome/browser/device_identity/chromeos/token_encryptor.cc)),
+  and RAR5 archive decryption ([source](../third_party/unrar/src/crypt5.cpp)).
+  `//crypto` only exposes PBKDF2-HMAC-SHA-1 ([source](kdf.h)), which is
+  deprecated.
+* Standard: [RFC 8018][rfc-8018]
+
+### scrypt
+
+* Implementations: [boringssl][boringssl]
+* Used: Sync custom passphrase key derivation
+  ([source](../components/sync/model/crypto/nigori.cc)), Password Manager leak
+  detection
+  ([source](../components/password_manager/core/browser/leak_detection/encryption_utils.cc)),
+  WebAuthn Google Password Manager PIN hashing
+  ([source](../chrome/browser/webauthn/gpm_pin_crypto.cc))
+* Standard: [RFC 7914][rfc-7914]
+
+### TLS PRF
+
+* Implementations: [boringssl][boringssl]
+* Aliases: `P_hash`, TLS 1.2 PRF
+* Used: TLS 1.2 key derivation and keying material export
+  ([source](../net/socket/ssl_client_socket_impl.cc),
+  [source](../net/socket/ssl_server_socket_impl.cc))
+* Standard: [RFC 5246][rfc-5246]
+
 ## Other
+
+### CTR-DRBG
+
+* Implementations: [boringssl][boringssl]
+* Aliases: AES-256-CTR-DRBG, `CTR_DRBG`
+* Recommended: yes
+* Used: pervasively via `base::RandBytes`
+  ([source](../base/rand_util_posix.cc), [source](../base/rand_util_win.cc),
+  [source](../base/rand_util_fuchsia.cc)) and `crypto::RandBytes`
+  ([source](random.cc)) as Chromium's CSPRNG (seeded from the OS entropy source)
+* Standard: [NIST SP 800-90A][sp-800-90a]
+
+### TOTP
+
+* Implementations: [parent access code](../chrome/browser/ash/child_accounts/parent_access_code/authenticator.cc)
+  (built on [boringssl][boringssl] HMAC-SHA-1)
+* Aliases: Time-Based One-Time Password
+* Used: ChromeOS parent access codes
+  ([source](../chrome/browser/ash/child_accounts/parent_access_code/authenticator.cc))
+* Standard: [RFC 6238][rfc-6238]
+
+### VOPRF (Private State Tokens)
+
+* Implementations: [boringssl][boringssl]
+* Aliases: `TRUST_TOKEN_pst_v1_voprf`, Trust Tokens VOPRF
+* Used: Private State Tokens
+  ([source](../services/network/trust_tokens/boringssl_trust_token_state.cc))
+* Standard: [Private State Token API][pst-spec] (P-384 VOPRF, related to
+  [RFC 9497][rfc-9497])
+
+### RSA Blind Signatures
+
+* Implementations: [`anonymous_tokens`][anonymous-tokens] (built on
+  [boringssl][boringssl])
+* Aliases: RSABSSA, RSA-BSSA, Partially Blind RSA Signatures
+* Used: Private AI blind-signed authentication tokens via QUICHE `BlindSignAuth`
+  ([source](../components/private_ai/phosphor/blind_sign_auth_factory_impl.cc))
+* Standard: [RFC 9474][rfc-9474],
+  [draft-amjad-cfrg-partially-blind-rsa][draft-partially-blind-rsa]
+
+### ATHM
+
+* Implementations: [`anonymous_tokens`][anonymous-tokens] (built on
+  [boringssl][boringssl])
+* Aliases: Anonymous Tokens with Hidden Metadata
+* Used: Private Verification Tokens
+  ([source](../components/private_verification_tokens/common/athm_ffi/athm_ffi.rs))
+* Standard: [draft-yun-cfrg-athm][draft-athm]
+
+### EC Commutative Cipher
+
+* Implementations: [private-join-and-compute][private-join-and-compute] (built
+  on [boringssl][boringssl])
+* Aliases: ECCommutativeCipher, DH-OPRF
+* Used: Password Manager leak detection
+  ([source](../components/password_manager/core/browser/leak_detection/encryption_utils.cc)),
+  ChromeOS Private Set Membership OPRF
+  ([source](../third_party/private_membership/src/internal/oprf_utils.cc))
+* Standard: [ePrint 2008/356][eprint-2008-356]
+
+### RLWE Homomorphic Encryption
+
+* Implementations: [shell-encryption][shell-encryption],
+  [`private_membership`][private-membership]
+* Aliases: Ring-LWE, SHELL, PSM-RLWE
+* Used: ChromeOS Private Set Membership for device auto-enrollment
+  ([source](../chrome/browser/ash/policy/enrollment/psm/rlwe_dmserver_client_impl.cc)),
+  carrier lock
+  ([source](../chromeos/ash/components/carrier_lock/psm_claim_verifier_impl.cc)),
+  and device active reporting
+  ([source](../chromeos/ash/components/report/device_metrics/use_case/psm_client_manager.h))
+* Standard: none (research construction; see
+  [shell-encryption][shell-encryption] and
+  [`private_membership`][private-membership])
 
 [anonymous-tokens]: ../third_party/anonymous_tokens
 [boringssl]: ../third_party/boringssl
+[draft-athm]: https://datatracker.ietf.org/doc/draft-yun-cfrg-athm/
 [draft-cfrg-hybrid-kems]: https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-concrete-hybrid-kems-02
 [draft-cfrg-spake2]: https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-spake2-02
+[draft-partially-blind-rsa]: https://datatracker.ietf.org/doc/draft-amjad-cfrg-partially-blind-rsa/
 [draft-tls-mlkem]: https://datatracker.ietf.org/doc/html/draft-ietf-tls-mlkem-04
-[ffmpeg-aes]: ../third_party/ffmpeg/libavutil/aes.c
+[eprint-2008-356]: https://eprint.iacr.org/2008/356
 [ffmpeg-aes-ctr]: ../third_party/ffmpeg/libavutil/aes_ctr.c
-[fips-46-3]: https://csrc.nist.gov/pubs/fips/46-3/final
+[ffmpeg-aes]: ../third_party/ffmpeg/libavutil/aes.c
 [fips-180-4]: https://csrc.nist.gov/pubs/fips/180-4/upd1/final
 [fips-186-5]: https://csrc.nist.gov/pubs/fips/186-5/final
 [fips-197]: https://csrc.nist.gov/pubs/fips/197/upd1/final
 [fips-198-1]: https://csrc.nist.gov/pubs/fips/198-1/final
 [fips-203]: https://csrc.nist.gov/pubs/fips/203/final
 [fips-204]: https://csrc.nist.gov/pubs/fips/204/final
+[fips-46-3]: https://csrc.nist.gov/pubs/fips/46-3/final
 [nist-sp-800-38a]: https://csrc.nist.gov/pubs/sp/800/38/a/final
 [nist-sp-800-38d]: https://csrc.nist.gov/pubs/sp/800/38/d/final
 [nist-sp-800-56a]: https://csrc.nist.gov/pubs/sp/800/56a/r3/final
 [nist-sp-800-67]: https://csrc.nist.gov/pubs/sp/800/67/r2/final
 [pdfium-aes]: ../third_party/pdfium/core/fdrm/fx_crypt_aes.cpp
 [pdfium-rc4]: ../third_party/pdfium/core/fdrm/fx_crypt.cpp
+[private-join-and-compute]: ../third_party/private-join-and-compute
+[private-membership]: ../third_party/private_membership
+[pst-spec]: https://wicg.github.io/trust-token-api/
 [rfc-10024]: https://www.rfc-editor.org/info/rfc10024/
 [rfc-1320]: https://www.rfc-editor.org/info/rfc1320/
 [rfc-1321]: https://www.rfc-editor.org/info/rfc1321/
@@ -595,8 +726,13 @@ Each section is structured like so:
 [rfc-2268]: https://www.rfc-editor.org/info/rfc2268/
 [rfc-3394]: https://www.rfc-editor.org/info/rfc3394/
 [rfc-5116]: https://www.rfc-editor.org/info/rfc5116/
+[rfc-5246]: https://www.rfc-editor.org/info/rfc5246/
+[rfc-5869]: https://www.rfc-editor.org/info/rfc5869/
+[rfc-6238]: https://www.rfc-editor.org/info/rfc6238/
 [rfc-7748]: https://www.rfc-editor.org/info/rfc7748/
+[rfc-7914]: https://www.rfc-editor.org/info/rfc7914/
 [rfc-8017]: https://www.rfc-editor.org/info/rfc8017/
+[rfc-8018]: https://www.rfc-editor.org/info/rfc8018/
 [rfc-8032]: https://www.rfc-editor.org/info/rfc8032/
 [rfc-8188]: https://www.rfc-editor.org/info/rfc8188/
 [rfc-8291]: https://www.rfc-editor.org/info/rfc8291/
@@ -604,6 +740,10 @@ Each section is structured like so:
 [rfc-8452]: https://www.rfc-editor.org/info/rfc8452/
 [rfc-9180]: https://www.rfc-editor.org/info/rfc9180/
 [rfc-9474]: https://www.rfc-editor.org/info/rfc9474/
+[rfc-9497]: https://www.rfc-editor.org/info/rfc9497/
 [sec-1]: https://www.secg.org/sec1-v2.pdf
+[shell-encryption]: ../third_party/shell-encryption
+[sp-800-90a]: https://csrc.nist.gov/pubs/sp/800/90/a/r1/final
 [unrar-hmac]: ../third_party/unrar/src/crypt5.cpp
+[unrar-pbkdf2]: ../third_party/unrar/src/crypt5.cpp
 [webrtc-hmac]: ../third_party/webrtc/rtc_base/message_digest.cc
