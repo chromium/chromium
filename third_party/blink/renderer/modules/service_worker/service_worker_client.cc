@@ -124,7 +124,7 @@ void ServiceWorkerClient::postMessage(ScriptState* script_state,
       }
       // Transient popup capability is tracked on ServiceWorkerGlobalScope.
       // See crbug.com/542314185.
-      if (!sw_scope->ConsumePopupCapabilityDelegation()) {
+      if (!sw_scope->IsPopupCapabilityDelegationAllowed()) {
         exception_state.ThrowDOMException(
             DOMExceptionCode::kNotAllowedError,
             "Delegation is not allowed without transient user activation.");
@@ -146,6 +146,14 @@ void ServiceWorkerClient::postMessage(ScriptState* script_state,
       context, transferables.message_ports, exception_state);
   if (exception_state.HadException())
     return;
+
+  if (delegated_capability == mojom::blink::DelegatedCapability::kPopup &&
+      !sw_scope->ConsumePopupCapabilityDelegation()) {
+    exception_state.ThrowDOMException(
+        DOMExceptionCode::kNotAllowedError,
+        "Delegation is not allowed without transient user activation.");
+    return;
+  }
 
   msg.sender_agent_cluster_id = context->GetAgentClusterID();
   msg.locked_to_sender_agent_cluster = msg.message->IsLockedToAgentCluster();

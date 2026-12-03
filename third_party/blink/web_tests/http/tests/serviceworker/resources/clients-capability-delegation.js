@@ -137,6 +137,31 @@ var TESTS = [
       self.postMessage('no worker clients found');
     }
     runNextTestOrQuit();
+  },
+
+  async function testTransferErrorDoesNotConsumeToken() {
+    const e = await synthesizeNotificationClick();
+    let resolveTest;
+    e.waitUntil(new Promise(resolve => {
+      resolveTest = resolve;
+    }));
+
+    const ch = new MessageChannel();
+    try {
+      client.postMessage({type: 'delegate-popup'},
+                         {transfer: [ch.port1, ch.port1], delegate: 'popup'});
+      self.postMessage('duplicate transfer postMessage should have thrown');
+    } catch (err) {
+      self.postMessage('duplicate transfer postMessage threw: ' + err.name);
+    }
+
+    let resultPromise = waitForPopupResult();
+    client.postMessage({type: 'delegate-popup'}, {delegate: 'popup'});
+    let result = await resultPromise;
+    self.postMessage('postMessage after DataCloneError result: ' + result);
+    resolveTest();
+    await new Promise(r => setTimeout(r, 0));
+    runNextTestOrQuit();
   }
 ];
 
