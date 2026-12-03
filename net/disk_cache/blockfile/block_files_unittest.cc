@@ -10,13 +10,12 @@
 #include "base/containers/span.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_util.h"
+#include "base/test/insecure_random_generator.h"
 #include "build/build_config.h"
 #include "net/disk_cache/disk_cache.h"
 #include "net/disk_cache/disk_cache_test_base.h"
 #include "net/disk_cache/disk_cache_test_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
-
-using base::Time;
 
 namespace {
 
@@ -107,18 +106,17 @@ TEST_F(DiskCacheTest, BlockFiles_Recover) {
   const int kNumEntries = 2000;
   std::array<CacheAddr, kNumEntries> entries;
 
-  int seed = static_cast<int>(Time::Now().ToInternalValue());
-  srand(seed);
+  base::test::InsecureRandomGenerator rng;
   for (auto& entry : entries) {
     Addr address(0);
-    int size = (rand() % 4) + 1;
+    int size = rng.RandUint32() % 4 + 1;
     EXPECT_TRUE(files.CreateBlock(RANKINGS, size, &address));
     entry = address.value();
   }
 
   for (int i = 0; i < kNumEntries; i++) {
-    int source1 = rand() % kNumEntries;
-    int source2 = rand() % kNumEntries;
+    int source1 = rng.RandUint32() % kNumEntries;
+    int source2 = rng.RandUint32() % kNumEntries;
     CacheAddr temp = entries[source1];
     entries[source1] = entries[source2];
     entries[source2] = temp;

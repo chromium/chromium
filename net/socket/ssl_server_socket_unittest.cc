@@ -40,6 +40,7 @@
 #include "base/strings/string_view_util.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/insecure_random_generator.h"
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
 #include "crypto/evp.h"
@@ -242,7 +243,7 @@ class FakeSocket : public StreamSocket {
            int buf_len,
            CompletionOnceCallback callback) override {
     // Read random number of bytes.
-    buf_len = rand() % buf_len + 1;
+    buf_len = rng_.RandUint32() % buf_len + 1;
     return incoming_->Read(buf, buf_len, std::move(callback));
   }
 
@@ -251,7 +252,7 @@ class FakeSocket : public StreamSocket {
             CompletionOnceCallback callback,
             const NetworkTrafficAnnotationTag& traffic_annotation) override {
     // Write random number of bytes.
-    buf_len = rand() % buf_len + 1;
+    buf_len = rng_.RandUint32() % buf_len + 1;
     return outgoing_->Write(buf, buf_len, std::move(callback),
                             TRAFFIC_ANNOTATION_FOR_TESTS);
   }
@@ -302,6 +303,7 @@ class FakeSocket : public StreamSocket {
   NetLogWithSource net_log_;
   raw_ptr<FakeDataChannel> incoming_;
   raw_ptr<FakeDataChannel> outgoing_;
+  base::test::InsecureRandomGenerator rng_;
 };
 
 }  // namespace

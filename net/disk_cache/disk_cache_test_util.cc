@@ -9,13 +9,12 @@
 #include "base/files/file_path.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/insecure_random_generator.h"
 #include "net/base/net_errors.h"
 #include "net/disk_cache/backend_cleanup_tracker.h"
 #include "net/disk_cache/blockfile/backend_impl.h"
 #include "net/disk_cache/blockfile/file.h"
 #include "net/disk_cache/cache_util.h"
-
-using base::Time;
 
 std::string GenerateKey(bool same_length) {
   char key[200];
@@ -26,15 +25,9 @@ std::string GenerateKey(bool same_length) {
 }
 
 void CacheTestFillBuffer(base::span<uint8_t> buffer, bool no_nulls) {
-  static bool called = false;
-  if (!called) {
-    called = true;
-    int seed = static_cast<int>(Time::Now().ToInternalValue());
-    srand(seed);
-  }
-
+  base::test::InsecureRandomGenerator rng;
   for (size_t i = 0; i < buffer.size(); i++) {
-    buffer[i] = static_cast<char>(rand());
+    buffer[i] = static_cast<char>(rng.RandUint32());
     if (!buffer[i] && no_nulls)
       buffer[i] = 'g';
   }

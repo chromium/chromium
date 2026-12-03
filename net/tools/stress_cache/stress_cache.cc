@@ -40,6 +40,7 @@
 #include "base/task/single_thread_task_executor.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
+#include "base/test/insecure_random_generator.h"
 #include "base/test/test_future.h"
 #include "base/threading/platform_thread.h"
 #include "base/threading/thread.h"
@@ -58,8 +59,6 @@
 #if BUILDFLAG(IS_WIN)
 #include "base/logging_win.h"
 #endif
-
-using base::Time;
 
 const int kError = -1;
 const int kExpectedCrash = 100;
@@ -101,9 +100,9 @@ int MasterCode() {
 
 // -----------------------------------------------------------------------
 
-std::string GenerateStressKey() {
+std::string GenerateStressKey(const base::test::InsecureRandomGenerator& rng) {
   char key[20 * 1024];
-  size_t size = 50 + rand() % 20000;
+  size_t size = 50 + rng.RandUint32() % 20000;
   auto key_span = base::as_writable_byte_span(key);
   CacheTestFillBuffer(key_span.first(size), true);
   key_span[size - 1] = '\0';
@@ -165,6 +164,7 @@ struct Data {
   disk_cache::BackendImpl* cache = nullptr;
   std::array<std::string, kNumKeys> keys;
   std::array<EntryWrapper, kNumEntries> entries;
+  base::test::InsecureRandomGenerator rng;
 };
 
 Data* g_data = nullptr;
@@ -219,8 +219,9 @@ void EntryWrapper::OnReadDone(int result) {
 }
 
 void EntryWrapper::DoWrite() {
-  bool truncate = (rand() % 2 == 0);
-  int size = kBufferSize - (rand() % 20) * kBufferSize / 20;
+  bool truncate = (g_data->rng.RandUint32() % 2 == 0);
+  int size = kBufferSize -
+             static_cast<int>(g_data->rng.RandUint32() % 20) * kBufferSize / 20;
   state_ = WRITE;
   std::string payload = base::StringPrintf(
       "Write: %d iter: %d, size: %d, truncate: %d     ", g_data->writes,
@@ -241,7 +242,7 @@ void EntryWrapper::OnWriteDone(int size, int result) {
   if (!(g_data->writes++ % 100))
     printf("Entries: %d    \r", g_data->writes);
 
-  int random = rand() % 100;
+  int random = g_data->rng.RandUint32() % 100;
   std::string key = entry_->GetKey();
   if (random > 90)
     return DoDelete(key);  // 10% delete then close.
@@ -291,13 +292,13 @@ void LoopTask() {
   if (g_data->pendig_operations >= kNumEntries)
     return;
 
-  int slot = rand() % kNumEntries;
+  int slot = g_data->rng.RandUint32() % kNumEntries;
   if (g_data->entries[slot].state() == NONE) {
     // Each slot will have some keys assigned to it so that the same entry will
     // not be open by two slots, which means that the state is well known at
     // all times.
     int keys_per_entry = kNumKeys / kNumEntries;
-    int key = rand() % keys_per_entry + keys_per_entry * slot;
+    int key = g_data->rng.RandUint32() % keys_per_entry + keys_per_entry * slot;
     g_data->pendig_operations++;
     g_data->entries[slot].DoOpen(key);
   }
@@ -347,11 +348,8 @@ void StressTheCache(int iteration) {
   }
   printf("Iteration %d, initial entries: %d\n", iteration, result.value());
 
-  int seed = static_cast<int>(Time::Now().ToInternalValue());
-  srand(seed);
-
   for (auto& key : g_data->keys)
-    key = GenerateStressKey();
+    key = GenerateStressKey(g_data->rng);
 
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(&LoopTask));
@@ -372,7 +370,9 @@ void CrashCallback() {
   if (g_crashing)
     return;
 
-  if (rand() % 100 > 30) {
+  // Runs on the crash thread, so don't share g_data->rng.
+  base::test::InsecureRandomGenerator rng;
+  if (rng.RandUint32() % 100 > 30) {
     printf("sweet death...\n");
 
     // Terminate the current process without doing normal process-exit cleanup.

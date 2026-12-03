@@ -35,6 +35,7 @@
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
+#include "base/test/insecure_random_generator.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -1338,9 +1339,6 @@ void DiskCacheBackendTest::BackendLoad() {
   SetMask(0xf);
   SetMaxSize(0x100000);
   InitCache();
-  int seed = static_cast<int>(Time::Now().ToInternalValue());
-  srand(seed);
-
   std::array<disk_cache::Entry*, kLargeNumEntries> entries;
   for (auto*& entry : entries) {
     std::string key = GenerateKey(true);
@@ -1348,9 +1346,10 @@ void DiskCacheBackendTest::BackendLoad() {
   }
   EXPECT_EQ(kLargeNumEntries, GetEntryCount());
 
+  base::test::InsecureRandomGenerator rng;
   for (int i = 0; i < kLargeNumEntries; i++) {
-    int source1 = rand() % kLargeNumEntries;
-    int source2 = rand() % kLargeNumEntries;
+    int source1 = rng.RandUint32() % kLargeNumEntries;
+    int source2 = rng.RandUint32() % kLargeNumEntries;
     disk_cache::Entry* temp = entries[source1];
     entries[source1] = entries[source2];
     entries[source2] = temp;
@@ -1599,9 +1598,6 @@ void DiskCacheBackendTest::BackendInvalidEntryWithLoad() {
   SetMaxSize(0x100000);
   InitCache();
 
-  int seed = static_cast<int>(Time::Now().ToInternalValue());
-  srand(seed);
-
   const int kNumEntries = 100;
   std::array<disk_cache::Entry*, kNumEntries> entries;
   for (auto*& entry : entries) {
@@ -1610,9 +1606,10 @@ void DiskCacheBackendTest::BackendInvalidEntryWithLoad() {
   }
   EXPECT_EQ(kNumEntries, GetEntryCount());
 
+  base::test::InsecureRandomGenerator rng;
   for (int i = 0; i < kNumEntries; i++) {
-    int source1 = rand() % kNumEntries;
-    int source2 = rand() % kNumEntries;
+    int source1 = rng.RandUint32() % kNumEntries;
+    int source2 = rng.RandUint32() % kNumEntries;
     disk_cache::Entry* temp = entries[source1];
     entries[source1] = entries[source2];
     entries[source2] = temp;
@@ -2056,9 +2053,6 @@ TEST_F(DiskCacheBackendTest, NewEvictionInvalidEntryEnumeration) {
 // iterators, we don't generate fatal errors or reset the cache.
 void DiskCacheBackendTest::BackendFixEnumerators() {
   InitCache();
-
-  int seed = static_cast<int>(Time::Now().ToInternalValue());
-  srand(seed);
 
   const int kNumEntries = 10;
   for (int i = 0; i < kNumEntries; i++) {

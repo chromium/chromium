@@ -10,6 +10,7 @@
 
 #include "base/compiler_specific.h"
 #include "base/logging.h"
+#include "base/test/insecure_random_generator.h"
 #include "net/log/net_log_with_source.h"
 #include "net/spdy/spdy_test_util_common.h"
 #include "net/third_party/quiche/src/quiche/common/http/http_header_block.h"
@@ -135,6 +136,7 @@ class TestBufferedSpdyVisitor : public BufferedSpdyFramerVisitorInterface {
     const char* input_ptr = frame.data();
     size_t input_remaining = frame.size();
     buffered_spdy_framer_.set_visitor(this);
+    base::test::InsecureRandomGenerator rng;
     while (input_remaining > 0 &&
            buffered_spdy_framer_.spdy_framer_error() ==
                http2::Http2DecoderAdapter::SPDY_NO_ERROR) {
@@ -143,7 +145,7 @@ class TestBufferedSpdyVisitor : public BufferedSpdyFramerVisitorInterface {
       // the socket.
       const size_t kMaxReadSize = 32;
       size_t bytes_read =
-          (rand() % std::min(input_remaining, kMaxReadSize)) + 1;
+          rng.RandUint32() % std::min(input_remaining, kMaxReadSize) + 1;
       size_t bytes_processed =
           buffered_spdy_framer_.ProcessInput(input_ptr, bytes_read);
       input_remaining -= bytes_processed;
