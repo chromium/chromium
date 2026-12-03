@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.url_constants;
 
+import android.net.Uri;
+
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -11,6 +13,7 @@ import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.url.GURL;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -186,7 +189,7 @@ public class UrlConstantResolver {
      * @param url The native page URL to check for an active override.
      * @return The overridden URL if enabled, or {@code url} if no override applies.
      */
-    public String getUrlOverrideIfPresent(String url) {
+    private String getUrlOverrideIfPresent(String url) {
         if (!ChromeFeatureList.sChromeNativeUrlOverriding.isEnabled()) return url;
 
         UrlConstantOverride override = mUrlConstantOverrides.get(url);
@@ -194,5 +197,49 @@ public class UrlConstantResolver {
 
         String urlOverride = override.getUrlOverrideIfEnabled();
         return urlOverride == null ? url : urlOverride;
+    }
+
+    /**
+     * Normalizes {@code url} by scheme and host and resolves an override if one is registered and
+     * enabled, or returns {@code url} unchanged otherwise.
+     *
+     * <p>Matching ignores path, query, fragment, trailing slash, and ASCII case differences in
+     * scheme and host.
+     *
+     * @param url The native page URL to check for an active override.
+     * @return The overridden URL if enabled, or {@code url} if no override applies.
+     */
+    public String normalizeAndGetUrlOverrideIfPresent(String url) {
+        if (!ChromeFeatureList.sChromeNativeUrlOverriding.isEnabled()
+                || mUrlConstantOverrides.isEmpty()) {
+            return url;
+        }
+
+        String key = normalizeUrlKey(url);
+        if (key == null) return url;
+
+        UrlConstantOverride override = mUrlConstantOverrides.get(key);
+        if (override == null) return url;
+
+        String urlOverride = override.getUrlOverrideIfEnabled();
+        return urlOverride == null ? url : urlOverride;
+    }
+
+    /**
+     * Normalizes {@code url} to a lowercase {@code scheme://host/} lookup key, ignoring path,
+     * query, fragment, and trailing slash. Returns {@code null} if {@code url} is empty, opaque,
+     * lacks a scheme or host, or contains userinfo or a port.
+     */
+    private static @Nullable String normalizeUrlKey(String url) {
+        if (url.isEmpty()) return null;
+        Uri uri = Uri.parse(url);
+        if (uri.isOpaque()) return null;
+
+        String scheme = uri.getScheme();
+        String host = uri.getHost();
+        if (scheme == null || scheme.isEmpty() || host == null || host.isEmpty()) return null;
+        if (!host.equals(uri.getEncodedAuthority())) return null;
+
+        return scheme.toLowerCase(Locale.ROOT) + "://" + host.toLowerCase(Locale.ROOT) + "/";
     }
 }

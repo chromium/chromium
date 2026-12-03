@@ -78,6 +78,8 @@ public class TabNativePageControllerUnitTest {
     private static final String NTP_URL = "chrome-native://newtab/";
     private static final String CHROME_NTP_URL = "chrome://newtab/";
     private static final String BOOKMARKS_URL = "chrome-native://bookmarks/";
+    private static final String BOOKMARKS_FOLDER_URL = "chrome-native://bookmarks/folder/123";
+    private static final String CHROME_BOOKMARKS_URL = "chrome://bookmarks/";
 
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -353,6 +355,35 @@ public class TabNativePageControllerUnitTest {
 
         verify(mNavigationController).loadUrl(mLoadUrlParamsCaptor.capture());
         assertEquals(CHROME_NTP_URL, mLoadUrlParamsCaptor.getValue().getUrl());
+        assertTrue(mLoadUrlParamsCaptor.getValue().getShouldReplaceCurrentEntry());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CHROME_NATIVE_URL_OVERRIDING)
+    public void
+            testMaybeUnfreezeNativePage_whenSubpathUrlBecomesOverridden_hidesFrozenPageAndLoadsUrl() {
+        NativePage page = mockNativePage(BOOKMARKS_FOLDER_URL);
+        mController.showNativePage(page);
+        mController.freezeNativePage();
+        assertTrue(assertNonNull(mController.getNativePage()).isFrozen());
+        clearInvocations(mObserver, mNavigationController);
+
+        // Simulate a bookmarks override becoming active while frozen so a folder subpath URL
+        // resolves to chrome://bookmarks/ and createNativePage returns null.
+        ExtensionsUrlOverrideRegistry.setBookmarksPageOverrideEnabled(true);
+        when(mDelegateFactory.createNativePage(CHROME_BOOKMARKS_URL, null, mTab, null))
+                .thenReturn(null);
+
+        assertFalse(mController.maybeUnfreezeNativePage());
+        assertNull(mController.getNativePage());
+        verify(mDelegateFactory, never())
+                .createNativePage(eq(BOOKMARKS_FOLDER_URL), any(), any(), any());
+        // Invoked once during unfreeze and once inside mTab.loadUrl().
+        verify(mDelegateFactory, times(2)).createNativePage(CHROME_BOOKMARKS_URL, null, mTab, null);
+        verify(mObserver).onContentChanged(mTab);
+
+        verify(mNavigationController).loadUrl(mLoadUrlParamsCaptor.capture());
+        assertEquals(CHROME_BOOKMARKS_URL, mLoadUrlParamsCaptor.getValue().getUrl());
         assertTrue(mLoadUrlParamsCaptor.getValue().getShouldReplaceCurrentEntry());
     }
 

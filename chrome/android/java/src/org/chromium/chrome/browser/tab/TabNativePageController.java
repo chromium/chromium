@@ -362,7 +362,7 @@ final class TabNativePageController {
         String resolvedUrl =
                 ChromeFeatureList.sRecoverFromUncreatableNativePage.isEnabled()
                         ? UrlConstantResolverFactory.getForProfile(mTab.getProfile())
-                                .getUrlOverrideIfPresent(url)
+                                .normalizeAndGetUrlOverrideIfPresent(url)
                         : url;
         boolean isNativePageShown =
                 maybeShowNativePage(

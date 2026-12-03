@@ -6,6 +6,8 @@ package org.chromium.chrome.browser.url_constants;
 
 import static org.junit.Assert.assertEquals;
 
+import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalBookmarksUrl;
+import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalHistoryUrl;
 import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeBookmarksUrl;
 import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeHistoryUrl;
 import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeNtpUrl;
@@ -120,28 +122,173 @@ public class UrlConstantResolverUnitTest {
     }
 
     @Test
-    public void testGetUrlOverrideIfPresent() {
+    public void testNormalizeAndGetUrlOverrideIfPresent() {
         assertEquals(
                 getOriginalNativeNtpUrl(),
-                mResolver.getUrlOverrideIfPresent(getOriginalNativeNtpUrl()));
-        assertEquals(getOriginalNtpUrl(), mResolver.getUrlOverrideIfPresent(getOriginalNtpUrl()));
+                mResolver.normalizeAndGetUrlOverrideIfPresent(getOriginalNativeNtpUrl()));
+        assertEquals(
+                getOriginalNtpUrl(),
+                mResolver.normalizeAndGetUrlOverrideIfPresent(getOriginalNtpUrl()));
 
         mResolver.registerOverride(getOriginalNativeNtpUrl(), () -> null);
         assertEquals(
                 getOriginalNativeNtpUrl(),
-                mResolver.getUrlOverrideIfPresent(getOriginalNativeNtpUrl()));
+                mResolver.normalizeAndGetUrlOverrideIfPresent(getOriginalNativeNtpUrl()));
 
         mResolver.registerOverride(getOriginalNativeNtpUrl(), () -> OVERRIDE_URL);
-        assertEquals(OVERRIDE_URL, mResolver.getUrlOverrideIfPresent(getOriginalNativeNtpUrl()));
-        assertEquals(getOriginalNtpUrl(), mResolver.getUrlOverrideIfPresent(getOriginalNtpUrl()));
+        assertEquals(
+                OVERRIDE_URL,
+                mResolver.normalizeAndGetUrlOverrideIfPresent(getOriginalNativeNtpUrl()));
+        assertEquals(
+                getOriginalNtpUrl(),
+                mResolver.normalizeAndGetUrlOverrideIfPresent(getOriginalNtpUrl()));
     }
 
     @Test
     @DisableFeatures(ChromeFeatureList.CHROME_NATIVE_URL_OVERRIDING)
-    public void testGetUrlOverrideIfPresent_FeatureDisabled() {
+    public void testNormalizeAndGetUrlOverrideIfPresent_FeatureDisabled() {
         mResolver.registerOverride(getOriginalNativeNtpUrl(), () -> OVERRIDE_URL);
+        mResolver.registerOverride(getOriginalNativeBookmarksUrl(), () -> OVERRIDE_URL);
         assertEquals(
                 getOriginalNativeNtpUrl(),
-                mResolver.getUrlOverrideIfPresent(getOriginalNativeNtpUrl()));
+                mResolver.normalizeAndGetUrlOverrideIfPresent(getOriginalNativeNtpUrl()));
+        assertEquals(
+                "chrome-native://bookmarks/folder/123",
+                mResolver.normalizeAndGetUrlOverrideIfPresent(
+                        "chrome-native://bookmarks/folder/123"));
+    }
+
+    @Test
+    public void
+            testNormalizeAndGetUrlOverrideIfPresent_MatchesSubpathsQueryFragmentsAndMissingTrailingSlash() {
+        mResolver.registerOverride(
+                getOriginalNativeNtpUrl(), UrlConstantResolver::getOriginalNtpUrl);
+        mResolver.registerOverride(
+                getOriginalNativeBookmarksUrl(), UrlConstantResolver::getOriginalBookmarksUrl);
+        mResolver.registerOverride(
+                getOriginalNativeHistoryUrl(), UrlConstantResolver::getOriginalHistoryUrl);
+
+        // Missing trailing slash.
+        assertEquals(
+                getOriginalNtpUrl(),
+                mResolver.normalizeAndGetUrlOverrideIfPresent("chrome-native://newtab"));
+        assertEquals(
+                getOriginalBookmarksUrl(),
+                mResolver.normalizeAndGetUrlOverrideIfPresent("chrome-native://bookmarks"));
+        assertEquals(
+                getOriginalHistoryUrl(),
+                mResolver.normalizeAndGetUrlOverrideIfPresent("chrome-native://history"));
+
+        // Subpaths (e.g. BookmarkManagerMediator folder URLs).
+        assertEquals(
+                getOriginalBookmarksUrl(),
+                mResolver.normalizeAndGetUrlOverrideIfPresent(
+                        "chrome-native://bookmarks/folder/123"));
+        assertEquals(
+                getOriginalBookmarksUrl(),
+                mResolver.normalizeAndGetUrlOverrideIfPresent(
+                        "chrome-native://bookmarks/folder/123/"));
+        assertEquals(
+                getOriginalNtpUrl(),
+                mResolver.normalizeAndGetUrlOverrideIfPresent("chrome-native://newtab/subpath"));
+
+        // Query parameters (e.g. HistoryPage search queries).
+        assertEquals(
+                getOriginalHistoryUrl(),
+                mResolver.normalizeAndGetUrlOverrideIfPresent(
+                        "chrome-native://history/?q=search+term"));
+        assertEquals(
+                getOriginalHistoryUrl(),
+                mResolver.normalizeAndGetUrlOverrideIfPresent("chrome-native://history?q=search"));
+        assertEquals(
+                getOriginalBookmarksUrl(),
+                mResolver.normalizeAndGetUrlOverrideIfPresent("chrome-native://bookmarks/?q=foo"));
+        assertEquals(
+                getOriginalBookmarksUrl(),
+                mResolver.normalizeAndGetUrlOverrideIfPresent("chrome-native://bookmarks?q=foo"));
+
+        // Fragments.
+        assertEquals(
+                getOriginalNtpUrl(),
+                mResolver.normalizeAndGetUrlOverrideIfPresent(
+                        "chrome-native://newtab/#most_visited"));
+        assertEquals(
+                getOriginalNtpUrl(),
+                mResolver.normalizeAndGetUrlOverrideIfPresent(
+                        "chrome-native://newtab#most_visited"));
+        assertEquals(
+                getOriginalBookmarksUrl(),
+                mResolver.normalizeAndGetUrlOverrideIfPresent("chrome-native://bookmarks/#123"));
+    }
+
+    @Test
+    public void testNormalizeAndGetUrlOverrideIfPresent_CaseInsensitiveSchemeAndHost() {
+        mResolver.registerOverride(
+                getOriginalNativeNtpUrl(), UrlConstantResolver::getOriginalNtpUrl);
+        mResolver.registerOverride(
+                getOriginalNativeBookmarksUrl(), UrlConstantResolver::getOriginalBookmarksUrl);
+        mResolver.registerOverride(
+                getOriginalNativeHistoryUrl(), UrlConstantResolver::getOriginalHistoryUrl);
+
+        assertEquals(
+                getOriginalNtpUrl(),
+                mResolver.normalizeAndGetUrlOverrideIfPresent("CHROME-NATIVE://NEWTAB/"));
+        assertEquals(
+                getOriginalBookmarksUrl(),
+                mResolver.normalizeAndGetUrlOverrideIfPresent(
+                        "Chrome-Native://Bookmarks/folder/1"));
+        assertEquals(
+                getOriginalHistoryUrl(),
+                mResolver.normalizeAndGetUrlOverrideIfPresent("chrome-native://HISTORY/?q=test"));
+    }
+
+    @Test
+    public void testNormalizeAndGetUrlOverrideIfPresent_OverrideDisabledReturnsOriginalUrl() {
+        mResolver.registerOverride(getOriginalNativeBookmarksUrl(), () -> null);
+        String folderUrl = "chrome-native://bookmarks/folder/123";
+        assertEquals(folderUrl, mResolver.normalizeAndGetUrlOverrideIfPresent(folderUrl));
+    }
+
+    @Test
+    public void
+            testNormalizeAndGetUrlOverrideIfPresent_NonMatchingAndMalformedUrlsReturnUnchanged() {
+        mResolver.registerOverride(
+                getOriginalNativeNtpUrl(), UrlConstantResolver::getOriginalNtpUrl);
+        mResolver.registerOverride(
+                getOriginalNativeBookmarksUrl(), UrlConstantResolver::getOriginalBookmarksUrl);
+        mResolver.registerOverride(
+                getOriginalNativeHistoryUrl(), UrlConstantResolver::getOriginalHistoryUrl);
+
+        String[] nonMatchingUrls = {
+            // Different schemes.
+            "chrome://newtab/",
+            "chrome://bookmarks/folder/123",
+            "chrome://history/?q=test",
+            "https://newtab/",
+            "https://bookmarks/folder/123",
+            // Unregistered or prefix-matching hosts.
+            "chrome-native://newtablet/",
+            "chrome-native://bookmarks-extra/",
+            "chrome-native://downloads/",
+            // Empty host or opaque URIs.
+            "chrome-native:///bookmarks/",
+            "chrome-native:///",
+            "chrome-native:newtab",
+            "chrome-native:bookmarks/folder/123",
+            // Userinfo or port in authority.
+            "chrome-native://user@bookmarks/",
+            "chrome-native://@bookmarks/",
+            "chrome-native://bookmarks:8080/",
+            "chrome-native://bookmarks:/",
+            "chrome-native://bookmarks@pdf/",
+            // Percent-encoded host.
+            "chrome-native://%62ookmarks/",
+            // Empty or invalid strings.
+            "",
+            "not-a-url",
+        };
+        for (String url : nonMatchingUrls) {
+            assertEquals(url, mResolver.normalizeAndGetUrlOverrideIfPresent(url));
+        }
     }
 }
