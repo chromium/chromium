@@ -48,24 +48,21 @@ void SwapPromiseManager::WillCommit() {
 
 std::vector<std::unique_ptr<SwapPromise>>
 SwapPromiseManager::TakeSwapPromises() {
-  std::vector<std::unique_ptr<SwapPromise>> result;
-  result.swap(swap_promise_list_);
-  return result;
+  return std::exchange(swap_promise_list_, {});
 }
 
 void SwapPromiseManager::BreakSwapPromises(
     SwapPromise::DidNotSwapReason reason) {
-  std::vector<std::unique_ptr<SwapPromise>> keep_active_swap_promises;
-  keep_active_swap_promises.reserve(swap_promise_list_.size());
+  std::vector<std::unique_ptr<SwapPromise>> current_swap_promises =
+      std::exchange(swap_promise_list_, {});
 
   base::TimeTicks timestamp = base::TimeTicks::Now();
-  for (auto& swap_promise : swap_promise_list_) {
+  for (auto& swap_promise : current_swap_promises) {
     if (swap_promise->DidNotSwap(reason, timestamp) ==
         SwapPromise::DidNotSwapAction::KEEP_ACTIVE) {
-      keep_active_swap_promises.push_back(std::move(swap_promise));
+      swap_promise_list_.push_back(std::move(swap_promise));
     }
   }
-  swap_promise_list_.swap(keep_active_swap_promises);
 }
 
 }  // namespace cc
