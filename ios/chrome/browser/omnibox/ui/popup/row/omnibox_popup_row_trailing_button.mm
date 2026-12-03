@@ -63,7 +63,7 @@ const CGFloat kTrailingButtonDotPointSize = 8.0f;
 #pragma mark - UIView
 
 - (CGSize)intrinsicContentSize {
-  if (self.trailingIconType != TrailingIconType::kBlueDot) {
+  if (self.trailingIconType != TrailingIconType::kDot) {
     return [super intrinsicContentSize];
   }
   // The dot gets the append arrow's size, so that it is centered where the
@@ -77,7 +77,7 @@ const CGFloat kTrailingButtonDotPointSize = 8.0f;
 
 - (void)layoutSubviews {
   [super layoutSubviews];
-  if (self.trailingIconType != TrailingIconType::kBlueDot ||
+  if (self.trailingIconType != TrailingIconType::kDot ||
       CGRectIsEmpty(self.bounds)) {
     return;
   }
@@ -139,7 +139,7 @@ const CGFloat kTrailingButtonDotPointSize = 8.0f;
         self.accessibilityIdentifier =
             kOmniboxPopupRowSwitchTabAccessibilityIdentifier;
         break;
-      case TrailingIconType::kBlueDot:
+      case TrailingIconType::kDot:
         icon = SymbolWithPointSize(SymbolCircleFill,
                                    kTrailingButtonDotPointSize * multiplier);
         self.accessibilityIdentifier = nil;

@@ -100,8 +100,8 @@ std::optional<mojom::ActionIconType> GetActionIcon(
       return mojom::ActionIconType::kQueryBuilding;
     case omnibox::SuggestTemplateInfo::NAVIGATION_ARROW:
       return mojom::ActionIconType::kNavigationArrow;
-    case omnibox::SuggestTemplateInfo::BLUE_DOT:
-      return mojom::ActionIconType::kBlueDot;
+    case omnibox::SuggestTemplateInfo::DOT:
+      return mojom::ActionIconType::kDot;
   }
   return std::nullopt;
 }

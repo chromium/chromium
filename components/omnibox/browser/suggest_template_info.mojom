@@ -118,7 +118,7 @@ enum ActionIconType {
   kActionIconTypeUnspecified = 0,
   kQueryBuilding = 1,
   kNavigationArrow = 2,
-  kBlueDot = 3,
+  kDot = 3,
 };
 // LINT.ThenChange(//third_party/omnibox_proto/suggest_template_info.proto:ActionIconType)
 

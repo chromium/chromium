@@ -194,8 +194,8 @@ public abstract class BaseSuggestionViewProcessor implements SuggestionProcessor
         // The dot only marks the suggestion, so it isn't a button. It shows next to the remove
         // button and when the suggestion can't be refined, and taps on it open the suggestion. It
         // keeps its own accent color instead of the icon tint.
-        boolean showBlueDot = suggestion.getActionIconType() == ActionIconType.BLUE_DOT;
-        if (showBlueDot) {
+        boolean showDot = suggestion.getActionIconType() == ActionIconType.DOT;
+        if (showDot) {
             model.set(
                     BaseSuggestionViewProperties.END_ICON,
                     OmniboxDrawableState.forSmallIcon(
@@ -225,7 +225,7 @@ public abstract class BaseSuggestionViewProcessor implements SuggestionProcessor
         }
 
         // The dot replaces the refine button.
-        if (showBlueDot || !suggestion.isRefineable()) return;
+        if (showDot || !suggestion.isRefineable()) return;
 
         String iconString =
                 mUiContext.resourceProvider.getString(

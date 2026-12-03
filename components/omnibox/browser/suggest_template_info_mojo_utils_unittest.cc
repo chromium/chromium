@@ -188,8 +188,8 @@ TEST(SuggestTemplateInfoMojoUtilsTest, PopulatesActionIconFromSuggestTemplate) {
             mojom::ActionIconType::kQueryBuilding);
   EXPECT_EQ(action_icon_for(omnibox::SuggestTemplateInfo::NAVIGATION_ARROW),
             mojom::ActionIconType::kNavigationArrow);
-  EXPECT_EQ(action_icon_for(omnibox::SuggestTemplateInfo::BLUE_DOT),
-            mojom::ActionIconType::kBlueDot);
+  EXPECT_EQ(action_icon_for(omnibox::SuggestTemplateInfo::DOT),
+            mojom::ActionIconType::kDot);
 }
 
 TEST(SuggestTemplateInfoMojoUtilsTest,

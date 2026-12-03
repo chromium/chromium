@@ -155,7 +155,7 @@ suite('CrComponentsRealboxMatchTest', () => {
     assertEquals(0, testProxy.handler.getCallCount('openAutocompleteMatch'));
   });
 
-  test('RemoveButtonTakesPrecedenceOverBlueDot', async () => {
+  test('RemoveButtonTakesPrecedenceOverDot', async () => {
     matchEl.match = createAutocompleteMatch({supportsDeletion: true});
     await microtasksFinished();
     assertFalse(!!matchEl.shadowRoot.querySelector('#actionIcon'));
@@ -163,11 +163,11 @@ suite('CrComponentsRealboxMatchTest', () => {
     matchEl.match = createAutocompleteMatch({
       supportsDeletion: true,
       suggestTemplate:
-          createSuggestTemplateInfo({actionIcon: ActionIconType.kBlueDot}),
+          createSuggestTemplateInfo({actionIcon: ActionIconType.kDot}),
     });
     await microtasksFinished();
     const dot =
-        matchEl.shadowRoot.querySelector<HTMLElement>('#actionIcon.blue-dot');
+        matchEl.shadowRoot.querySelector<HTMLElement>('#actionIcon.dot');
     assertTrue(!!dot);
     assertFalse(matchEl.$.remove.hidden);
     assertEquals('block', getComputedStyle(dot).display);

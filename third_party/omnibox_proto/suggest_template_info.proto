@@ -257,8 +257,9 @@ message SuggestTemplateInfo {
     // Navigation arrow icon (e.g. forward chevron), used for AI Mode
     // suggestions.
     NAVIGATION_ARROW = 2;
-    // Blue dot icon, used for agentic suggestions that have a new update.
-    BLUE_DOT = 3;
+    // Dot icon, used for agentic suggestions that have a new update. The client
+    // picks the color, e.g. from its theme.
+    DOT = 3;
   }
 
   // The icon on the right hand side of the suggestion.

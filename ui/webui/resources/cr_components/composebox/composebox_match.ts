@@ -231,8 +231,8 @@ export class ComposeboxMatchElement extends CrLitElement {
   // match, or an empty string if there is none or desktop has no design for it.
   protected getActionIconClass_(): string {
     switch (this.match.suggestTemplate.actionIcon) {
-      case ActionIconType.kBlueDot:
-        return 'blue-dot';
+      case ActionIconType.kDot:
+        return 'dot';
       case ActionIconType.kActionIconTypeUnspecified:
       case ActionIconType.kQueryBuilding:
       case ActionIconType.kNavigationArrow:
