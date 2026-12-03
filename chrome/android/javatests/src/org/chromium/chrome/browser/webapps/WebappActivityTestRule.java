@@ -19,18 +19,26 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import org.hamcrest.Matchers;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.TriState;
+import org.chromium.base.test.transit.Triggers;
+import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.UrlUtils;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.customtabs.CustomTabsIntentTestUtils;
+import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabBrowserControlsConstraintsHelper;
 import org.chromium.chrome.test.ChromeActivityTestRule;
-import org.chromium.chrome.test.util.ChromeTabUtils;
+import org.chromium.chrome.test.transit.page.PageLoadedCondition;
+import org.chromium.chrome.test.transit.page.PageUrlCondition;
 import org.chromium.content_public.browser.test.util.DOMUtils;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
+
+import java.util.function.Supplier;
 
 /** Custom {@link ChromeActivityTestRule} for tests using {@link WebappActivity}. */
 public class WebappActivityTestRule extends ChromeActivityTestRule<WebappActivity> {
@@ -154,15 +162,27 @@ public class WebappActivityTestRule extends ChromeActivityTestRule<WebappActivit
         WebappActivity webappActivity = getActivity();
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
 
-        CriteriaHelper.pollInstrumentationThread(
-                () -> {
-                    Criteria.checkThat(webappActivity.getActivityTab(), Matchers.notNullValue());
-                },
-                STARTUP_TIMEOUT,
-                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
-
-        ChromeTabUtils.waitForTabPageLoaded(webappActivity.getActivityTab(), startUrl);
+        waitForActivityTabPageLoaded(webappActivity, startUrl, STARTUP_TIMEOUT);
         waitUntilSplashscreenHides();
+    }
+
+    /**
+     * Waits for {@code activity}'s current tab to exist and finish loading {@code url} (or the
+     * current page if {@code url} is null).
+     */
+    static void waitForActivityTabPageLoaded(
+            WebappActivity activity, @Nullable String url, long timeoutMs) {
+        Supplier<Tab> activityTabSupplier = activity::getActivityTab;
+        TripBuilder waitTrip =
+                Triggers.noopTo()
+                        .withTimeout(timeoutMs)
+                        .waitForAnd(new PageLoadedCondition(activityTabSupplier, TriState.NOT_SET));
+        if (url != null) {
+            waitTrip =
+                    waitTrip.waitForAnd(
+                            new PageUrlCondition(Matchers.is(url), activityTabSupplier));
+        }
+        waitTrip.complete();
     }
 
     public static void assertToolbarShownMaybeHideable(ChromeActivity activity) {

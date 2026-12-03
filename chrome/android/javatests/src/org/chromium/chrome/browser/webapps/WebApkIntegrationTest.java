@@ -34,6 +34,7 @@ import org.chromium.base.IntentUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
+import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
@@ -55,7 +56,7 @@ import org.chromium.chrome.test.ChromeActivityTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.page.BasePageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.util.ChromeTabUtils;
+import org.chromium.chrome.test.transit.page.WebappPageStation;
 import org.chromium.components.webapk.lib.client.WebApkValidator;
 import org.chromium.components.webapk.proto.WebApkProto;
 import org.chromium.components.webapps.AddToHomescreenCoordinator;
@@ -201,17 +202,15 @@ public class WebApkIntegrationTest {
         intent.putExtra(Intent.EXTRA_TEXT, sharedText);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
-        ApplicationProvider.getApplicationContext().startActivity(intent);
-
-        WebappActivity lastActivity =
-                ChromeActivityTestRule.waitFor(WebappActivity.class, STARTUP_TIMEOUT);
-        Assert.assertEquals(ActivityType.WEB_APK, lastActivity.getActivityType());
-
-        Tab tab = lastActivity.getActivityTab();
-        ChromeTabUtils.waitForTabPageLoaded(tab, expectedShareUrl);
+        WebappPageStation webappPage =
+                Triggers.startActivityTo(intent)
+                        .withTimeout(STARTUP_TIMEOUT)
+                        .reach(WebappPageStation.at(expectedShareUrl).inNewWindow());
+        Assert.assertEquals(ActivityType.WEB_APK, webappPage.getActivity().getActivityType());
         String postDataJson =
                 JavaScriptUtils.executeJavaScriptAndWaitForResult(
-                        tab.getWebContents(), "document.getElementsByTagName('pre')[0].innerText");
+                        webappPage.webContentsElement.value(),
+                        "document.getElementsByTagName('pre')[0].innerText");
         assertEquals("\"title=Fun+tea+parties\\ntext=Boston\\n\"", postDataJson);
     }
 
@@ -400,17 +399,13 @@ public class WebApkIntegrationTest {
                     ChromeActivityTestRule.waitFor(WebappActivity.class, STARTUP_TIMEOUT);
             Assert.assertEquals(ActivityType.WEB_APK, webappActivity.getActivityType());
 
-            CriteriaHelper.pollUiThread(
-                    () -> {
-                        Tab candidateTab = webappActivity.getActivityTab();
-                        Criteria.checkThat(candidateTab, Matchers.notNullValue());
-                        Criteria.checkThat(candidateTab.getWebContents(), Matchers.notNullValue());
-                    },
-                    STARTUP_TIMEOUT,
-                    CriteriaHelper.DEFAULT_POLLING_INTERVAL);
-            Tab webappTab =
-                    ThreadUtils.runOnUiThreadBlocking(() -> webappActivity.getActivityTab());
-            ChromeTabUtils.waitForTabPageLoaded(webappTab, pageUrl);
+            WebappPageStation webappPage =
+                    Triggers.noopTo()
+                            .withTimeout(STARTUP_TIMEOUT)
+                            .hopOnTo(
+                                    webappActivity,
+                                    WebappPageStation.at(pageUrl).withEntryPoint().build());
+            Tab webappTab = webappPage.getTab();
             WebappActivityTestRule.waitUntilSplashHides(webappActivity);
 
             CriteriaHelper.pollInstrumentationThread(

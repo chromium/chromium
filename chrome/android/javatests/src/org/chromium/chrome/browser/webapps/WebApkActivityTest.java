@@ -38,7 +38,7 @@ import org.chromium.chrome.browser.tab.TabTestUtils;
 import org.chromium.chrome.browser.tab.TabWebContentsDelegateAndroid;
 import org.chromium.chrome.test.ChromeActivityTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
-import org.chromium.chrome.test.util.ChromeTabUtils;
+import org.chromium.chrome.test.transit.page.WebappPageStation;
 import org.chromium.chrome.test.util.browser.webapps.WebApkIntentDataProviderBuilder;
 import org.chromium.components.permissions.PermissionDialogController;
 import org.chromium.net.test.EmbeddedTestServer;
@@ -80,22 +80,24 @@ public final class WebApkActivityTest {
     @LargeTest
     @Feature({"WebApk"})
     public void testLaunchAndNavigateOutsideScope() throws Exception {
+        String inScopeUrl = getTestServerUrl("scope_a/page_1.html");
         WebappActivity webApkActivity =
                 mActivityTestRule.startWebApkActivity(
-                        createIntentDataProvider(
-                                getTestServerUrl("scope_a/page_1.html"),
-                                getTestServerUrl("scope_a/")));
+                        createIntentDataProvider(inScopeUrl, getTestServerUrl("scope_a/")));
         assertEquals(
                 BrowserControlsState.HIDDEN,
                 WebappActivityTestRule.getToolbarShowState(webApkActivity));
 
         // We navigate outside scope and expect CCT toolbar to show on top of WebAPK Activity.
         String outOfScopeUrl = getTestServerUrl("manifest_test_page.html");
-        mActivityTestRule.runJavaScriptCodeInCurrentTab(
-                "window.top.location = '" + outOfScopeUrl + "'");
-
-        ChromeTabUtils.waitForTabPageLoaded(webApkActivity.getActivityTab(), outOfScopeUrl);
-        WebappActivityTestRule.assertToolbarShownMaybeHideable(webApkActivity);
+        WebappPageStation page =
+                WebappPageStation.at(inScopeUrl)
+                        .shownIn(mActivityTestRule.getActivityTab())
+                        .await();
+        page =
+                page.runJsTo("window.top.location = '" + outOfScopeUrl + "'")
+                        .arriveAt(WebappPageStation.at(outOfScopeUrl).initFrom(page).build());
+        WebappActivityTestRule.assertToolbarShownMaybeHideable(page.getActivity());
     }
 
     /**

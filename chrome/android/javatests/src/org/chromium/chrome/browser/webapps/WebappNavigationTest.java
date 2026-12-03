@@ -37,6 +37,7 @@ import org.chromium.base.ApiCompatibilityUtils;
 import org.chromium.base.CommandLine;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -50,8 +51,6 @@ import org.chromium.base.test.util.Restriction;
 import org.chromium.blink.mojom.DisplayMode;
 import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.ChromeTabbedActivity;
-import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.customtabs.CustomTabsTestUtils;
 import org.chromium.chrome.browser.firstrun.FirstRunStatus;
@@ -59,13 +58,16 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.test.MockCertVerifierRuleAndroid;
-import org.chromium.chrome.test.ChromeActivityTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
+import org.chromium.chrome.test.transit.page.PageLoadStoppedCondition;
+import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.page.WebappPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.chrome.test.util.browser.contextmenu.ContextMenuUtils;
 import org.chromium.chrome.test.util.browser.webapps.WebappTestPage;
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.permissions.PermissionDialogController;
+import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.NativeLibraryTestUtils;
 import org.chromium.content_public.browser.test.util.DOMUtils;
@@ -136,16 +138,17 @@ public class WebappNavigationTest {
     @Feature({"Webapps"})
     @Restriction(DeviceFormFactor.PHONE)
     public void testRegularLinkOffOriginNoWebappThemeColor() throws Exception {
-        WebappActivity activity = runWebappActivityAndWaitForIdle(mActivityTestRule.createIntent());
+        WebappPageStation page = runWebappActivityAndWaitForIdle(mActivityTestRule.createIntent());
         assertEquals(
-                BrowserControlsState.HIDDEN, WebappActivityTestRule.getToolbarShowState(activity));
+                BrowserControlsState.HIDDEN,
+                WebappActivityTestRule.getToolbarShowState(page.getActivity()));
 
-        addAnchorAndClick(offOriginUrl(), "_self");
-
-        ChromeTabUtils.waitForTabPageLoaded(
-                ThreadUtils.runOnUiThreadBlocking(() -> activity.getActivityTab()), offOriginUrl());
-        WebappActivityTestRule.assertToolbarShownMaybeHideable(activity);
-        assertEquals(getDefaultPrimaryColor(), activity.getToolbarManager().getPrimaryColor());
+        page =
+                addAnchorAndClickTo(page, offOriginUrl(), "_self")
+                        .arriveAt(WebappPageStation.at(offOriginUrl()).initFrom(page).build());
+        WebappActivityTestRule.assertToolbarShownMaybeHideable(page.getActivity());
+        assertEquals(
+                getDefaultPrimaryColor(), page.getActivity().getToolbarManager().getPrimaryColor());
     }
 
     /**
@@ -158,20 +161,20 @@ public class WebappNavigationTest {
     @Feature({"Webapps"})
     @Restriction(DeviceFormFactor.PHONE)
     public void testRegularLinkOffOriginThemeColor() throws Exception {
-        WebappActivity activity =
+        WebappPageStation page =
                 runWebappActivityAndWaitForIdle(
                         mActivityTestRule
                                 .createIntent()
                                 .putExtra(WebappConstants.EXTRA_THEME_COLOR, (long) Color.CYAN));
         assertEquals(
-                BrowserControlsState.HIDDEN, WebappActivityTestRule.getToolbarShowState(activity));
+                BrowserControlsState.HIDDEN,
+                WebappActivityTestRule.getToolbarShowState(page.getActivity()));
 
-        addAnchorAndClick(offOriginUrl(), "_self");
-
-        ChromeTabUtils.waitForTabPageLoaded(
-                ThreadUtils.runOnUiThreadBlocking(() -> activity.getActivityTab()), offOriginUrl());
-        WebappActivityTestRule.assertToolbarShownMaybeHideable(activity);
-        assertEquals(Color.CYAN, activity.getToolbarManager().getPrimaryColor());
+        page =
+                addAnchorAndClickTo(page, offOriginUrl(), "_self")
+                        .arriveAt(WebappPageStation.at(offOriginUrl()).initFrom(page).build());
+        WebappActivityTestRule.assertToolbarShownMaybeHideable(page.getActivity());
+        assertEquals(Color.CYAN, page.getActivity().getToolbarManager().getPrimaryColor());
     }
 
     /**
@@ -191,15 +194,15 @@ public class WebappNavigationTest {
         String url = WebappTestPage.getTestUrl(mActivityTestRule.getTestServer());
         CommandLine.getInstance()
                 .appendSwitchWithValue(ChromeSwitches.DISABLE_DIGITAL_ASSET_LINK_VERIFICATION, url);
-        mActivityTestRule.startWebappActivity(
-                launchIntent.putExtra(WebappConstants.EXTRA_URL, url));
-        WebappActivity activity = mActivityTestRule.getActivity();
+        WebappPageStation page = runWebappActivityAndWaitForIdleWithUrl(launchIntent, url);
         assertEquals(
-                BrowserControlsState.HIDDEN, WebappActivityTestRule.getToolbarShowState(activity));
-        addAnchorAndClick(offOriginUrl(), "_self");
-        ChromeTabUtils.waitForTabPageLoaded(mActivityTestRule.getActivityTab(), offOriginUrl());
-        WebappActivityTestRule.assertToolbarShownMaybeHideable(activity);
-        assertEquals(Color.CYAN, activity.getToolbarManager().getPrimaryColor());
+                BrowserControlsState.HIDDEN,
+                WebappActivityTestRule.getToolbarShowState(page.getActivity()));
+        page =
+                addAnchorAndClickTo(page, offOriginUrl(), "_self")
+                        .arriveAt(WebappPageStation.at(offOriginUrl()).initFrom(page).build());
+        WebappActivityTestRule.assertToolbarShownMaybeHideable(page.getActivity());
+        assertEquals(Color.CYAN, page.getActivity().getToolbarManager().getPrimaryColor());
     }
 
     @Test
@@ -219,7 +222,8 @@ public class WebappNavigationTest {
                 mActivityTestRule
                         .createIntent()
                         .putExtra(WebappConstants.EXTRA_DISPLAY_MODE, displayMode);
-        WebappActivity activity = runWebappActivityAndWaitForIdle(intent);
+        WebappPageStation page = runWebappActivityAndWaitForIdle(intent);
+        WebappActivity activity = page.getActivity();
         assertEquals(
                 BrowserControlsState.HIDDEN, WebappActivityTestRule.getToolbarShowState(activity));
 
@@ -239,10 +243,8 @@ public class WebappNavigationTest {
 
         // Navigate off-origin via JS; clicking an anchor is unreliable while the page draws
         // edge-to-edge because the click coordinates are offset.
-        mActivityTestRule.runJavaScriptCodeInCurrentTab(
-                String.format("location.assign('%s');", offOriginUrl()));
-        ChromeTabUtils.waitForTabPageLoaded(
-                ThreadUtils.runOnUiThreadBlocking(() -> activity.getActivityTab()), offOriginUrl());
+        page.runJsTo(String.format("location.assign('%s');", offOriginUrl()))
+                .arriveAt(WebappPageStation.at(offOriginUrl()).initFrom(page).build());
         WebappActivityTestRule.assertToolbarShownMaybeHideable(activity);
 
         // The new page never declared viewport-fit=cover; the cutout mode should be restored.
@@ -284,9 +286,9 @@ public class WebappNavigationTest {
     @Restriction(DeviceFormFactor.PHONE)
     @MinAndroidSdkLevel(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @EnableFeatures({SHORT_EDGES_CUTOUT_MODE_STANDALONE})
-    public void testRegularLinkOffOriginShortEdgesCutoutMode()
-            throws Exception {
-        WebappActivity activity = runWebappActivityAndWaitForIdle(mActivityTestRule.createIntent());
+    public void testRegularLinkOffOriginShortEdgesCutoutMode() throws Exception {
+        WebappPageStation page = runWebappActivityAndWaitForIdle(mActivityTestRule.createIntent());
+        WebappActivity activity = page.getActivity();
         assertEquals(
                 BrowserControlsState.HIDDEN, WebappActivityTestRule.getToolbarShowState(activity));
 
@@ -306,10 +308,8 @@ public class WebappNavigationTest {
 
         // Navigate off-origin via JS; clicking an anchor is unreliable while the page draws
         // edge-to-edge because the click coordinates are offset.
-        mActivityTestRule.runJavaScriptCodeInCurrentTab(
-                String.format("location.assign('%s');", offOriginUrl()));
-        ChromeTabUtils.waitForTabPageLoaded(
-                ThreadUtils.runOnUiThreadBlocking(() -> activity.getActivityTab()), offOriginUrl());
+        page.runJsTo(String.format("location.assign('%s');", offOriginUrl()))
+                .arriveAt(WebappPageStation.at(offOriginUrl()).initFrom(page).build());
         WebappActivityTestRule.assertToolbarShownMaybeHideable(activity);
 
         // The new page never declared viewport-fit=cover; the cutout mode should be restored.
@@ -352,7 +352,7 @@ public class WebappNavigationTest {
                         .createIntent()
                         .putExtra(WebappConstants.EXTRA_THEME_COLOR, (long) Color.CYAN);
         mActivityTestRule.addTwaExtrasToIntent(launchIntent);
-        WebappActivity activity =
+        WebappPageStation page =
                 runWebappActivityAndWaitForIdleWithUrl(
                         launchIntent,
                         mActivityTestRule
@@ -363,11 +363,13 @@ public class WebappNavigationTest {
                 String.format(
                         "document.getElementById('form').setAttribute('action', '%s')",
                         offOriginUrl()));
-        clickNodeWithId("post_button");
-
-        ChromeTabUtils.waitForTabPageLoaded(
-                ThreadUtils.runOnUiThreadBlocking(() -> activity.getActivityTab()), offOriginUrl());
-        assertEquals(Color.CYAN, activity.getToolbarManager().getPrimaryColor());
+        WebappPageStation offOriginPage =
+                page.runTo(
+                                () ->
+                                        DOMUtils.clickNodeWithJavaScript(
+                                                page.webContentsElement.value(), "post_button"))
+                        .arriveAt(WebappPageStation.at(offOriginUrl()).initFrom(page).build());
+        assertEquals(Color.CYAN, offOriginPage.getActivity().getToolbarManager().getPrimaryColor());
     }
 
     /**
@@ -378,19 +380,12 @@ public class WebappNavigationTest {
     @SmallTest
     @Feature({"Webapps"})
     public void testOffScopeNewTabLinkShowsToolbar() throws Exception {
-        runWebappActivityAndWaitForIdle(mActivityTestRule.createIntent());
-        addAnchorAndClick(offOriginUrl(), "_blank");
-        ChromeActivity activity = mActivityTestRule.getActivity();
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    Criteria.checkThat(
-                            activity.getTabModelSelector().getModel(false).getCount(),
-                            Matchers.is(2));
-                });
-        ChromeTabUtils.waitForTabPageLoaded(
-                ThreadUtils.runOnUiThreadBlocking(() -> activity.getActivityTab()), offOriginUrl());
+        WebappPageStation page = runWebappActivityAndWaitForIdle(mActivityTestRule.createIntent());
+        page =
+                addAnchorAndClickTo(page, offOriginUrl(), "_blank")
+                        .arriveAt(WebappPageStation.at(offOriginUrl()).initOpeningNewTab().build());
 
-        WebappActivityTestRule.assertToolbarShownMaybeHideable(activity);
+        WebappActivityTestRule.assertToolbarShownMaybeHideable(page.getActivity());
     }
 
     /**
@@ -403,19 +398,12 @@ public class WebappNavigationTest {
     @DisabledTest(message = "Flaky, see crbug.com/352075550")
     public void testInScopeNewTabLinkShowsToolbar() throws Exception {
         String inScopeUrl = WebappTestPage.getTestUrl(mActivityTestRule.getTestServer());
-        runWebappActivityAndWaitForIdle(mActivityTestRule.createIntent());
-        addAnchorAndClick(inScopeUrl, "_blank");
-        ChromeActivity activity = mActivityTestRule.getActivity();
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    Criteria.checkThat(
-                            activity.getTabModelSelector().getModel(false).getCount(),
-                            Matchers.is(2));
-                });
-        ChromeTabUtils.waitForTabPageLoaded(
-                ThreadUtils.runOnUiThreadBlocking(() -> activity.getActivityTab()), inScopeUrl);
+        WebappPageStation page = runWebappActivityAndWaitForIdle(mActivityTestRule.createIntent());
+        page =
+                addAnchorAndClickTo(page, inScopeUrl, "_blank")
+                        .arriveAt(WebappPageStation.at(inScopeUrl).initOpeningNewTab().build());
 
-        WebappActivityTestRule.assertToolbarShownMaybeHideable(activity);
+        WebappActivityTestRule.assertToolbarShownMaybeHideable(page.getActivity());
     }
 
     /**
@@ -427,14 +415,18 @@ public class WebappNavigationTest {
     @Feature({"Webapps"})
     @Restriction(DeviceFormFactor.PHONE)
     public void testInScopeNavigationStaysInWebapp() throws Exception {
-        WebappActivity activity = runWebappActivityAndWaitForIdle(mActivityTestRule.createIntent());
+        WebappPageStation page = runWebappActivityAndWaitForIdle(mActivityTestRule.createIntent());
         String otherPageUrl = WebappTestPage.getTestUrl(mActivityTestRule.getTestServer());
-        addAnchorAndClick(otherPageUrl, "_self");
-        ChromeTabUtils.waitForTabPageLoaded(
-                ThreadUtils.runOnUiThreadBlocking(() -> activity.getActivityTab()), otherPageUrl);
+        page =
+                addAnchorAndClickTo(page, otherPageUrl, "_self")
+                        .waitForAnd(
+                                new PageLoadStoppedCondition(
+                                        page.getTab(), /* expectedUrl= */ null))
+                        .arriveAt(WebappPageStation.at(otherPageUrl).initFrom(page).build());
 
         assertEquals(
-                BrowserControlsState.HIDDEN, WebappActivityTestRule.getToolbarShowState(activity));
+                BrowserControlsState.HIDDEN,
+                WebappActivityTestRule.getToolbarShowState(page.getActivity()));
     }
 
     @Test
@@ -443,7 +435,8 @@ public class WebappNavigationTest {
     public void testOpenInChromeFromContextMenuTabbedChrome() throws Exception {
         // Needed to get full context menu.
         FirstRunStatus.setFirstRunFlowComplete(true);
-        WebappActivity activity = runWebappActivityAndWaitForIdle(mActivityTestRule.createIntent());
+        WebappActivity activity =
+                runWebappActivityAndWaitForIdle(mActivityTestRule.createIntent()).getActivity();
         CriteriaHelper.pollUiThread(
                 () -> !activity.getCompositorViewHolderForTesting().controlsResizeView());
 
@@ -475,7 +468,7 @@ public class WebappNavigationTest {
     @Feature({"Webapps"})
     @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO) // Flaky, see crbug.com/393521531
     public void testOpenInChromeFromCustomMenuTabbedChrome() {
-        WebappActivity activity =
+        WebappPageStation page =
                 runWebappActivityAndWaitForIdle(
                         mActivityTestRule
                                 .createIntent()
@@ -483,51 +476,46 @@ public class WebappNavigationTest {
                                         WebappConstants.EXTRA_DISPLAY_MODE,
                                         DisplayMode.MINIMAL_UI));
 
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    activity.getCustomTabActivityNavigationController().openCurrentUrlInBrowser();
-                });
-
-        ChromeTabbedActivity tabbedChrome =
-                ChromeActivityTestRule.waitFor(ChromeTabbedActivity.class);
-        ChromeTabUtils.waitForTabPageLoaded(
-                ThreadUtils.runOnUiThreadBlocking(() -> tabbedChrome.getActivityTab()),
-                WebappTestPage.getTestUrl(mActivityTestRule.getTestServer()));
+        String expectedUrl = WebappTestPage.getTestUrl(mActivityTestRule.getTestServer());
+        page.runOnUiThreadTo(
+                        () ->
+                                page.getActivity()
+                                        .getCustomTabActivityNavigationController()
+                                        .openCurrentUrlInBrowser())
+                .reach(WebPageStation.at(expectedUrl).inNewWindow());
     }
 
     @Test
     @LargeTest
     @Feature({"Webapps"})
     public void testCloseButtonReturnsToMostRecentInScopeUrl() throws Exception {
-        WebappActivity activity = runWebappActivityAndWaitForIdle(mActivityTestRule.createIntent());
-        Tab tab = ThreadUtils.runOnUiThreadBlocking(() -> activity.getActivityTab());
+        WebappPageStation page = runWebappActivityAndWaitForIdle(mActivityTestRule.createIntent());
+        WebappActivity activity = page.getActivity();
+        Tab tab = page.getTab();
 
         String otherInScopeUrl = WebappTestPage.getTestUrl(mActivityTestRule.getTestServer());
-        mActivityTestRule.loadUrlInTab(otherInScopeUrl, PageTransition.LINK, tab);
+        page = loadLinkInPage(page, otherInScopeUrl);
         assertEquals(otherInScopeUrl, ChromeTabUtils.getUrlStringOnUiThread(tab));
 
-        mActivityTestRule.loadUrlInTab(
-                offOriginUrl(), PageTransition.LINK, tab, /* secondsToWait= */ 10);
+        page = loadLinkInPage(page, offOriginUrl());
         String mozillaUrl =
                 mActivityTestRule
                         .getTestServer()
                         .getURLWithHostName("mozilla.org", "/defaultresponse");
-        mActivityTestRule.loadUrlInTab(
-                mozillaUrl, PageTransition.LINK, tab, /* secondsToWait= */ 10);
+        page = loadLinkInPage(page, mozillaUrl);
 
         // Toolbar with the close button should be visible.
         WebappActivityTestRule.assertToolbarShownMaybeHideable(activity);
 
-        // Navigate back to in-scope through a close button.
-        ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        activity.getToolbarManager()
-                                .getToolbarLayoutForTesting()
-                                .findViewById(R.id.close_button)
-                                .callOnClick());
-
-        // We should end up on most recent in-scope URL.
-        ChromeTabUtils.waitForTabPageLoaded(tab, otherInScopeUrl);
+        // Navigate back to in-scope through a close button. We should end up on most recent
+        // in-scope URL.
+        page.runOnUiThreadTo(
+                        () ->
+                                activity.getToolbarManager()
+                                        .getToolbarLayoutForTesting()
+                                        .findViewById(R.id.close_button)
+                                        .callOnClick())
+                .arriveAt(WebappPageStation.at(otherInScopeUrl).initFrom(page).build());
     }
 
     /**
@@ -540,13 +528,11 @@ public class WebappNavigationTest {
     public void testCloseButtonReturnsToUrlBeforeRedirects() throws Exception {
         Intent launchIntent = mActivityTestRule.createIntent();
         mActivityTestRule.addTwaExtrasToIntent(launchIntent);
-        WebappActivity activity = runWebappActivityAndWaitForIdle(launchIntent);
+        WebappPageStation page = runWebappActivityAndWaitForIdle(launchIntent);
+        WebappActivity activity = page.getActivity();
 
         EmbeddedTestServer testServer = mActivityTestRule.getTestServer();
         String initialInScopeUrl = WebappTestPage.getTestUrl(testServer);
-        ChromeTabUtils.waitForTabPageLoaded(
-                ThreadUtils.runOnUiThreadBlocking(() -> activity.getActivityTab()),
-                initialInScopeUrl);
 
         final String redirectingUrl =
                 testServer.getURL(
@@ -559,24 +545,20 @@ public class WebappNavigationTest {
                                 + Base64.encodeToString(
                                         ApiCompatibilityUtils.getBytesUtf8(offOriginUrl()),
                                         Base64.URL_SAFE));
-        addAnchorAndClick(redirectingUrl, "_self");
+        page =
+                addAnchorAndClickTo(page, redirectingUrl, "_self")
+                        .arriveAt(WebappPageStation.at(offOriginUrl()).initFrom(page).build());
 
-        ChromeTabUtils.waitForTabPageLoaded(
-                ThreadUtils.runOnUiThreadBlocking(() -> activity.getActivityTab()), offOriginUrl());
-
-        // Close the Minimal UI.
+        // Close the Minimal UI. The WebappActivity should be navigated to the page prior to the
+        // redirect.
         WebappActivityTestRule.assertToolbarShownMaybeHideable(activity);
-        ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        activity.getToolbarManager()
-                                .getToolbarLayoutForTesting()
-                                .findViewById(R.id.close_button)
-                                .callOnClick());
-
-        // The WebappActivity should be navigated to the page prior to the redirect.
-        ChromeTabUtils.waitForTabPageLoaded(
-                ThreadUtils.runOnUiThreadBlocking(() -> activity.getActivityTab()),
-                initialInScopeUrl);
+        page.runOnUiThreadTo(
+                        () ->
+                                activity.getToolbarManager()
+                                        .getToolbarLayoutForTesting()
+                                        .findViewById(R.id.close_button)
+                                        .callOnClick())
+                .arriveAt(WebappPageStation.at(initialInScopeUrl).initFrom(page).build());
     }
 
     /** Test a permission dialog can be correctly presented and dismissed by navigation. */
@@ -589,10 +571,12 @@ public class WebappNavigationTest {
 
         WebappActivity activity =
                 runWebappActivityAndWaitForIdleWithUrl(
-                        launchIntent,
-                        mActivityTestRule
-                                .getTestServer()
-                                .getURL("/content/test/data/android/permission_navigation.html"));
+                                launchIntent,
+                                mActivityTestRule
+                                        .getTestServer()
+                                        .getURL(
+                                                "/content/test/data/android/permission_navigation.html"))
+                        .getActivity();
         mActivityTestRule.runJavaScriptCodeWithUserGestureInCurrentTab(
                 "requestGeolocationPermission()");
         CriteriaHelper.pollUiThread(
@@ -624,14 +608,21 @@ public class WebappNavigationTest {
                 "Permission prompt is not dismissed.");
     }
 
-    private WebappActivity runWebappActivityAndWaitForIdle(Intent intent) {
+    private WebappPageStation runWebappActivityAndWaitForIdle(Intent intent) {
         return runWebappActivityAndWaitForIdleWithUrl(
                 intent, WebappTestPage.getTestUrl(mActivityTestRule.getTestServer()));
     }
 
-    private WebappActivity runWebappActivityAndWaitForIdleWithUrl(Intent intent, String url) {
+    private WebappPageStation runWebappActivityAndWaitForIdleWithUrl(Intent intent, String url) {
         mActivityTestRule.startWebappActivity(intent.putExtra(WebappConstants.EXTRA_URL, url));
-        return mActivityTestRule.getActivity();
+        return WebappPageStation.at(url).shownIn(mActivityTestRule.getActivityTab()).await();
+    }
+
+    private WebappPageStation loadLinkInPage(WebappPageStation page, String url) {
+        return page.runOnUiThreadTo(
+                        () -> page.getTab().loadUrl(new LoadUrlParams(url, PageTransition.LINK)))
+                .waitForAnd(new PageLoadStoppedCondition(page.getTab(), /* expectedUrl= */ null))
+                .arriveAt(WebappPageStation.at(url).initFrom(page).build());
     }
 
     private long getDefaultPrimaryColor() {
@@ -642,7 +633,7 @@ public class WebappNavigationTest {
         return mActivityTestRule.getTestServer().getURLWithHostName("foo.com", "/defaultresponse");
     }
 
-    private void addAnchor(String id, String url, String target) throws Exception {
+    private void addAnchor(String id, String url, String target) throws TimeoutException {
         mActivityTestRule.runJavaScriptCodeInCurrentTab(
                 String.format(
                         "var aTag = document.createElement('a');"
@@ -654,16 +645,15 @@ public class WebappNavigationTest {
                         id, url, target));
     }
 
-    private void clickNodeWithId(String id) throws Exception {
-        DOMUtils.clickNodeWithJavaScript(
-                ThreadUtils.runOnUiThreadBlocking(
-                                () -> mActivityTestRule.getActivity().getActivityTab())
-                        .getWebContents(),
-                id);
-    }
-
-    private void addAnchorAndClick(String url, String target) throws Exception {
-        addAnchor("testId", url, target);
-        clickNodeWithId("testId");
+    private TripBuilder addAnchorAndClickTo(WebappPageStation page, String url, String target) {
+        return page.runTo(
+                () -> {
+                    try {
+                        addAnchor("testId", url, target);
+                        DOMUtils.clickNodeWithJavaScript(page.webContentsElement.value(), "testId");
+                    } catch (TimeoutException e) {
+                        throw new RuntimeException(e);
+                    }
+                });
     }
 }

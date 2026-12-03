@@ -9,15 +9,10 @@ import android.content.Intent;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import org.hamcrest.Matchers;
-
-import org.chromium.base.test.util.Criteria;
-import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.browserservices.intents.WebappInfo;
 import org.chromium.chrome.test.ChromeActivityTestRule;
-import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.webapk.lib.common.WebApkConstants;
 
 /** Custom {@link ChromeActivityTestRule} for tests using a WebAPK {@link WebappActivity}. */
@@ -69,14 +64,8 @@ public class WebApkActivityTestRule extends ChromeActivityTestRule<WebappActivit
         setActivity(webApkActivity);
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
 
-        CriteriaHelper.pollInstrumentationThread(
-                () -> {
-                    Criteria.checkThat(webApkActivity.getActivityTab(), Matchers.notNullValue());
-                },
-                STARTUP_TIMEOUT,
-                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
-
-        ChromeTabUtils.waitForTabPageLoaded(webApkActivity.getActivityTab(), startUrl);
+        WebappActivityTestRule.waitForActivityTabPageLoaded(
+                webApkActivity, startUrl, STARTUP_TIMEOUT);
         WebappActivityTestRule.waitUntilSplashHides(webApkActivity);
         return webApkActivity;
     }

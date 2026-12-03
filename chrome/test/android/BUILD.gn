@@ -224,6 +224,7 @@ android_library("chrome_java_transit") {
     "javatests/src/org/chromium/chrome/test/transit/page/SwipingToTabFacility.java",
     "javatests/src/org/chromium/chrome/test/transit/page/TabSwitcherActionMenuFacility.java",
     "javatests/src/org/chromium/chrome/test/transit/page/WebPageStation.java",
+    "javatests/src/org/chromium/chrome/test/transit/page/WebappPageStation.java",
     "javatests/src/org/chromium/chrome/test/transit/quick_delete/QuickDeleteDialogFacility.java",
     "javatests/src/org/chromium/chrome/test/transit/quick_delete/QuickDeleteSnackbarFacility.java",
     "javatests/src/org/chromium/chrome/test/transit/reader_mode/ReaderModeBottomSheetExpandedFacility.java",
