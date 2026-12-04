@@ -2,9 +2,19 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "ash/controls/contextual_tooltip.h"
 #include "ash/public/cpp/test/shell_test_api.h"
+#include "ash/session/session_controller_impl.h"
+#include "ash/shell.h"
+#include "ash/wm/gestures/back_gesture/back_gesture_contextual_nudge.h"
+#include "ash/wm/gestures/back_gesture/back_gesture_contextual_nudge_controller_impl.h"
+#include "ash/wm/gestures/back_gesture/back_gesture_event_handler.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller_test_api.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/path_service.h"
+#include "base/test/simple_test_clock.h"
+#include "base/time/time.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -19,9 +29,11 @@
 #include "content/public/test/hit_test_region_observer.h"
 #include "net/dns/mock_host_resolver.h"
 #include "ui/aura/window.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/display/screen.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/events/types/event_type.h"
+#include "ui/gfx/scoped_animation_duration_scale_mode.h"
 
 namespace {
 
@@ -206,4 +218,68 @@ IN_PROC_BROWSER_TEST_F(BackGestureBrowserTest, PreventDefault) {
   EXPECT_FALSE(recorder.HasReceivedEvent(ui::EventType::kKeyPressed));
   EXPECT_FALSE(recorder.HasReceivedEvent(ui::EventType::kKeyReleased));
   browser_window->RemovePreTargetHandler(&recorder);
+}
+
+// Tests that switching tabs while the back-gesture nudge is shown and
+// animations are disabled cleanly dismisses the nudge and stops window
+// monitoring.
+IN_PROC_BROWSER_TEST_F(BackGestureBrowserTest,
+                       TabSwitchDismissesShownNudgeWithDisabledAnimations) {
+  auto* nudge_controller = ash::Shell::Get()
+                               ->back_gesture_event_handler()
+                               ->nudge_controller_for_testing();
+  ASSERT_TRUE(nudge_controller);
+
+  base::SimpleTestClock test_clock;
+  ash::contextual_tooltip::OverrideClockForTesting(&test_clock);
+  base::ScopedClosureRunner reset_clock(
+      base::BindOnce(&ash::contextual_tooltip::ClearClockOverrideForTesting));
+  test_clock.Advance(base::Seconds(360));
+  PrefService* prefs =
+      ash::Shell::Get()->session_controller()->GetActivePrefService();
+  ASSERT_TRUE(prefs);
+  ash::contextual_tooltip::HandleNudgeShown(
+      prefs, ash::contextual_tooltip::TooltipType::kInAppToHome);
+  test_clock.Advance(
+      ash::contextual_tooltip::kMinIntervalBetweenBackAndDragHandleNudge * 2);
+
+  // Re-enter tablet mode so window monitoring starts with a live delegate.
+  ash::TabletModeControllerTestApi tablet_mode_api;
+  tablet_mode_api.LeaveTabletMode();
+  tablet_mode_api.EnterTabletMode();
+  ASSERT_TRUE(nudge_controller->is_monitoring_windows());
+  ASSERT_NE(nullptr, nudge_controller->nudge_delegate());
+
+  const GURL url1 =
+      embedded_test_server()->GetURL("/page_touch_action_default.html");
+  const GURL url2 =
+      embedded_test_server()->GetURL("/page_touch_action_none.html");
+
+  // Open a second tab and navigate twice so `CanGoBack()` is true and a nudge
+  // is created.
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), url1, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  ASSERT_EQ(browser()->tab_strip_model()->count(), 2);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url2));
+  ASSERT_TRUE(nudge_controller->nudge());
+  ASSERT_FALSE(nudge_controller->nudge()->ShouldNudgeCountAsShown());
+
+  // Mark the nudge as shown and switch tabs under disabled animations so
+  // dismissal synchronously resets `nudge_delegate_` inside
+  // `BackGestureContextualNudgeDelegate::OnActiveWebContentsChanged()`.
+  nudge_controller->nudge()->SetNudgeShownForTesting();
+  ASSERT_TRUE(nudge_controller->nudge()->ShouldNudgeCountAsShown());
+  {
+    gfx::ScopedAnimationDurationScaleMode disable_animation(
+        gfx::ScopedAnimationDurationScaleMode::DISABLE_ANIMATION);
+    browser()->tab_strip_model()->ActivateTabAt(0);
+  }
+
+  EXPECT_EQ(nullptr, nudge_controller->nudge());
+  EXPECT_FALSE(nudge_controller->is_monitoring_windows());
+  EXPECT_EQ(nullptr, nudge_controller->nudge_delegate());
+
+  // Navigating the newly active tab verifies no stale observer remains.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url1));
 }

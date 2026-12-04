@@ -20,7 +20,11 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_clock.h"
 #include "build/build_config.h"
+#include "ui/compositor/layer.h"
+#include "ui/compositor/layer_animator.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
+#include "ui/views/view.h"
+#include "ui/views/widget/widget.h"
 #include "ui/wm/core/window_util.h"
 
 namespace ash {
@@ -465,6 +469,78 @@ TEST_P(BackGestureContextualNudgeControllerTestA11yPrefs,
       ->SetBoolean(GetParam(), true);
   std::unique_ptr<aura::Window> window = CreateWindowWithAppType();
   EXPECT_FALSE(nudge());
+}
+
+class BackGestureContextualNudgeControllerMockTimeTest
+    : public BackGestureContextualNudgeControllerTest {
+ public:
+  BackGestureContextualNudgeControllerMockTimeTest()
+      : BackGestureContextualNudgeControllerTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+  BackGestureContextualNudgeControllerMockTimeTest(
+      const BackGestureContextualNudgeControllerMockTimeTest&) = delete;
+  BackGestureContextualNudgeControllerMockTimeTest& operator=(
+      const BackGestureContextualNudgeControllerMockTimeTest&) = delete;
+  ~BackGestureContextualNudgeControllerMockTimeTest() override = default;
+
+ protected:
+  // Advances the nudge through its pause timer and slide-in animation so it
+  // enters the bouncing stage and counts as shown.
+  void AdvanceToShownBouncingStage() {
+    ASSERT_TRUE(nudge());
+    task_environment()->FastForwardBy(base::Seconds(10));
+    ASSERT_TRUE(nudge());
+    ui::LayerAnimator* animator =
+        nudge()->widget()->GetContentsView()->layer()->GetAnimator();
+    ASSERT_TRUE(animator->is_animating());
+    animator->StopAnimating();
+    ASSERT_TRUE(nudge());
+    ASSERT_TRUE(nudge()->ShouldNudgeCountAsShown());
+  }
+};
+
+// Tests that activating another window while a shown nudge fades out
+// synchronously stops window monitoring cleanly.
+TEST_F(BackGestureContextualNudgeControllerMockTimeTest,
+       ActivateWindowAfterShownNudgeFadesOutSynchronously) {
+  std::unique_ptr<aura::Window> window1;
+  {
+    gfx::ScopedAnimationDurationScaleMode normal_duration(
+        gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+    window1 = CreateWindowWithAppType();
+    AdvanceToShownBouncingStage();
+    ASSERT_TRUE(nudge_controller()->is_monitoring_windows());
+    ASSERT_TRUE(nudge_controller()->nudge_delegate());
+  }
+
+  gfx::ScopedAnimationDurationScaleMode disable_animation(
+      gfx::ScopedAnimationDurationScaleMode::DISABLE_ANIMATION);
+  std::unique_ptr<aura::Window> window2 = CreateWindowWithAppType();
+  EXPECT_FALSE(nudge());
+  EXPECT_FALSE(nudge_controller()->nudge_delegate());
+  EXPECT_FALSE(nudge_controller()->is_monitoring_windows());
+}
+
+// Tests that `NavigationEntryChanged()` while a shown nudge fades out
+// synchronously stops window monitoring without creating another nudge.
+TEST_F(BackGestureContextualNudgeControllerMockTimeTest,
+       NavigationEntryChangedAfterShownNudgeFadesOutSynchronously) {
+  std::unique_ptr<aura::Window> window;
+  {
+    gfx::ScopedAnimationDurationScaleMode normal_duration(
+        gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+    window = CreateWindowWithAppType();
+    AdvanceToShownBouncingStage();
+    ASSERT_TRUE(nudge_controller()->is_monitoring_windows());
+    ASSERT_TRUE(nudge_controller()->nudge_delegate());
+  }
+
+  gfx::ScopedAnimationDurationScaleMode disable_animation(
+      gfx::ScopedAnimationDurationScaleMode::DISABLE_ANIMATION);
+  nudge_controller()->NavigationEntryChanged(window.get());
+  EXPECT_FALSE(nudge());
+  EXPECT_FALSE(nudge_controller()->nudge_delegate());
+  EXPECT_FALSE(nudge_controller()->is_monitoring_windows());
 }
 
 }  // namespace ash

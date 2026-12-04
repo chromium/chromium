@@ -27,8 +27,10 @@ source_set("browser_tests") {
   sources = [ "back_gesture_browsertest.cc" ]
 
   deps = [
+    "//ash",
     "//ash:test_support",
     "//base",
+    "//base/test:test_support",
     "//chrome/browser/ui:browser_window_header",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/test/base:in_process_browser_test",
@@ -37,8 +39,10 @@ source_set("browser_tests") {
     "//content/test:test_support",
     "//net:test_support",
     "//ui/aura",
+    "//ui/base/mojom:mojom_shared",
     "//ui/display",
     "//ui/events:test_support",
     "//ui/events/types:headers",
+    "//ui/gfx:animation_scale",
   ]
 }

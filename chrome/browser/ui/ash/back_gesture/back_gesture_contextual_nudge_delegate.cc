@@ -66,8 +66,11 @@ void BackGestureContextualNudgeDelegate::OnActiveWebContentsChanged(
     content::WebContents* new_contents,
     bool selection_only) {
   if (window_ && browser->GetNativeWindow() == window_) {
-    controller_->NavigationEntryChanged(window_);
+    // Update observation before notifying `controller_`, because
+    // `NavigationEntryChanged()` may synchronously stop monitoring and destroy
+    // `this`.
     Observe(new_contents);
+    controller_->NavigationEntryChanged(window_);
   }
 }
 
