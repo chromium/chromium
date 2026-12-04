@@ -68,6 +68,7 @@
 #include "chrome/browser/ui/views/location_bar/omnibox_popup_file_selector.h"
 #include "chrome/browser/ui/views/location_bar/selected_keyword_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_context_menu.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_latency_tracker.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_aim_presenter.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_closer.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_full_presenter.h"
@@ -2068,6 +2069,11 @@ void LocationBarView::OnFullWebUiOmniboxReady() {
   // `omnibox_view_` no longer has active focus, so setting its behavior to
   // `FocusBehavior::NEVER` will not trigger ` View::AdvanceFocusIfNecessary()`.
   UpdateFocusBehavior(is_toolbar_visible_);
+
+  // After any handoff above, which ends the omnibox latency journey if it shows
+  // the Full WebUI omnibox focused. A journey still held for the handoff is
+  // dropped.
+  OmniboxLatencyTracker::OnFullWebUIOmniboxReady(browser_);
 }
 
 void LocationBarView::OnPopupStateChanged(OmniboxPopupState old_state,

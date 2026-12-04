@@ -61,6 +61,7 @@
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/location_bar/icon_label_bubble_view.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_latency_tracker.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_placeholder_util.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_closer.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter_base.h"
@@ -1881,6 +1882,19 @@ void OmniboxViewViews::OnFocus() {
     location_bar_view_->OnOmniboxFocused();
   }
 
+  // In Full WebUI mode, this textfield only holds the focus until the Full
+  // WebUI omnibox is ready, and the latency journey ends at the handoff once
+  // that one shows the focus.
+  if (location_bar_view_ && IsFullWebUIOmnibox() &&
+      !IsFullWebUIOmniboxReady()) {
+    // TODO(b/578627841): Rename the held-focus inputs in
+    // omnibox_latency_tracker.h, such as `OnFocusHeldForFullWebUI()` and
+    // `OnHeldFocusLost()`, to say "temporary focus", along with their callers
+    // and tests.
+    OmniboxLatencyTracker::OnFocusHeldForFullWebUI(
+        location_bar_view_->GetBrowser(), location_bar_view_->GetWebContents());
+  }
+
   // When navigated to via Tab or Shift+Tab, open and focus the full WebUI
   // popup instead of retaining focus in the native view.
   if (IsFullWebUIOmniboxReady() && is_focus_traversal) {
@@ -1912,6 +1926,14 @@ void OmniboxViewViews::OnBlur() {
     ElideAndResetScrollPosition();
     ClearAccessibilityLabel();
     return;
+  }
+
+  // Any other blur before the Full WebUI omnibox is ready loses the focus that
+  // this textfield held for it, which drops the latency journey waiting for the
+  // handoff.
+  if (location_bar_view_ && IsFullWebUIOmnibox() &&
+      !IsFullWebUIOmniboxReady()) {
+    OmniboxLatencyTracker::OnHeldFocusLost(location_bar_view_->GetBrowser());
   }
 
   const OmniboxPopupState popup_state =

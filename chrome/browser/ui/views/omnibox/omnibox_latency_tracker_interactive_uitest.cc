@@ -7,8 +7,11 @@
 
 #include "chrome/browser/ui/views/omnibox/omnibox_latency_tracker.h"
 
+#include <string>
 #include <utility>
 
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
@@ -22,6 +25,9 @@
 #include "chrome/browser/ui/view_ids.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter_base.h"
+#include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
+#include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/interactive_test_utils.h"
@@ -38,6 +44,24 @@ using State = OmniboxLatencyTracker::State;
 LocationBarView* GetLocationBarView(BrowserWindowInterface* browser) {
   return BrowserView::GetBrowserViewForBrowser(browser)->GetLocationBarView();
 }
+
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+// Describes the state that the latency metrics depend on, for failures.
+std::string DescribeLatencyState(BrowserWindowInterface* browser) {
+  const OmniboxLatencyTracker* tracker = OmniboxLatencyTracker::From(browser);
+  const char* drop_reason =
+      tracker ? tracker->GetLastDropReasonForTesting() : nullptr;
+  const bool popup_open =
+      GetLocationBarView(browser)->GetOmniboxPopupView()->IsOpen();
+  return base::StrCat({"tracker state: ",
+                       tracker ? base::NumberToString(static_cast<int>(
+                                     tracker->GetStateForTesting()))
+                               : "none",
+                       ", drop reason: ", drop_reason ? drop_reason : "none",
+                       ", window active: ", browser->IsActive() ? "yes" : "no",
+                       ", popup open: ", popup_open ? "yes" : "no"});
+}
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 // Enables the Full WebUI omnibox.
 class OmniboxLatencyTrackerFullWebUITestBase : public InProcessBrowserTest {
@@ -252,6 +276,49 @@ IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUITest,
   // Assert.
   EXPECT_EQ(tracker->GetStateForTesting(), State::kNotMeasured);
 }
+
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+// On macOS and Linux, where a window is activated after `Show()`, a startup
+// window whose first activation comes more than
+// `OmniboxLatencyTracker::kMaxShowToActivationDelay` after its show drops its
+// journey, since the sample would include how long the user took to bring the
+// window forward.
+IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUITest,
+                       StartupWindowActivatedLateDropsJourney) {
+  // Arrange: an unshown startup window with an NTP, where any delay between its
+  // show and its first activation is late. It's created inactive, so that its
+  // show doesn't activate it: this harness keeps the test app active, and on
+  // macOS a `Show()` that activates makes the window key right away. Its Full
+  // WebUI omnibox's page is released, so that the Views omnibox takes the focus
+  // that the activation restores, as before that page is ready. Then show it.
+  ASSERT_NO_FATAL_FAILURE(SettleHarnessWindow());
+  OmniboxLatencyTracker::ResetStartupWindowForTesting();
+  const auto no_activation_delay =
+      OmniboxLatencyTracker::SetMaxShowToActivationDelayForTesting(
+          -base::Microseconds(1));
+  BrowserWindowInterface* startup_browser =
+      CreateUnshownWindow(GURL(), ui::mojom::WindowShowState::kInactive);
+  ASSERT_TRUE(startup_browser);
+  LocationBarView* location_bar = GetLocationBarView(startup_browser);
+  ASSERT_TRUE(location_bar->GetOmniboxPopupPresenterForTesting()
+                  ->ReleaseWebUIContents());
+  ASSERT_FALSE(location_bar->IsFullWebUiOmniboxReady());
+  OmniboxLatencyTracker* tracker = OmniboxLatencyTracker::From(startup_browser);
+  ASSERT_TRUE(tracker);
+  startup_browser->GetWindow()->Show();
+  ASSERT_EQ(tracker->GetStateForTesting(), State::kAwaitingAutoFocus);
+
+  // Act: activate the window after its show.
+  ASSERT_TRUE(BringWindowToFront(startup_browser));
+
+  // Assert.
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return tracker->GetStateForTesting() != State::kAwaitingAutoFocus;
+  })) << DescribeLatencyState(startup_browser);
+  EXPECT_EQ(tracker->GetStateForTesting(), State::kDropped);
+  EXPECT_STREQ(tracker->GetLastDropReasonForTesting(), "activated_late");
+}
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 // A popup window (`TYPE_POPUP`) has no tracker, yet claims the startup window
 // when it's the first window shown, so that no window measures StartupToReady.
