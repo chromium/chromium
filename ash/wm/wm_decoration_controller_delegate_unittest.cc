@@ -182,7 +182,8 @@ TEST_F(WmDecorationControllerDelegateTest,
   EXPECT_FALSE(
       decoration_controller->IsHighlightBorderVisibleForWindow(window.get()));
 
-  window->SetProperty(wm::kWindowHasHighlightBorderKey, true);
+  window->SetProperty(wm::kWindowHighlightBorderKey,
+                      wm::HighlightBorderType::kInside);
   EXPECT_TRUE(decoration_controller->IsShadowVisibleForWindow(window.get()));
   EXPECT_TRUE(
       decoration_controller->IsHighlightBorderVisibleForWindow(window.get()));
@@ -294,9 +295,11 @@ TEST_F(WmDecorationControllerDelegateTest, HighlightBorderHiddenWhenOccluded) {
   constexpr gfx::Rect kBounds(100, 100, 300, 200);
 
   auto window1 = CreateWindowWithAppType(AppType::SYSTEM_APP, kBounds);
-  window1->SetProperty(wm::kWindowHasHighlightBorderKey, true);
+  window1->SetProperty(wm::kWindowHighlightBorderKey,
+                       wm::HighlightBorderType::kInside);
   auto window2 = CreateWindowWithAppType(AppType::SYSTEM_APP, kBounds);
-  window2->SetProperty(wm::kWindowHasHighlightBorderKey, true);
+  window2->SetProperty(wm::kWindowHighlightBorderKey,
+                       wm::HighlightBorderType::kInside);
 
   // window2 occludes window1.
   EXPECT_FALSE(
@@ -314,7 +317,8 @@ TEST_F(WmDecorationControllerDelegateTest, HighlightBorderHiddenWhenOccluded) {
 TEST_F(WmDecorationControllerDelegateTest, HighlightBorderThemeColors) {
   auto window = CreateWindowWithAppType(AppType::SYSTEM_APP, {300, 200});
   auto* widget = views::Widget::GetWidgetForNativeWindow(window.get());
-  window->SetProperty(wm::kWindowHasHighlightBorderKey, true);
+  window->SetProperty(wm::kWindowHighlightBorderKey,
+                      wm::HighlightBorderType::kInside);
 
   auto get_color = [&](ui::ColorId id) {
     return widget->GetColorProvider()->GetColor(id);
@@ -413,7 +417,8 @@ class DecorationVisibilityRecorder : public aura::WindowObserver {
 TEST_F(WmDecorationControllerDelegateTest, HideDecorationDuringOverview) {
   auto* decoration_controller = Shell::Get()->decoration_controller();
   auto window = CreateWindowWithAppType(AppType::SYSTEM_APP, {200, 300});
-  window->SetProperty(wm::kWindowHasHighlightBorderKey, true);
+  window->SetProperty(wm::kWindowHighlightBorderKey,
+                      wm::HighlightBorderType::kInside);
   auto* decoration =
       decoration_controller->GetDecorationForWindow(window.get());
   ASSERT_TRUE(decoration);
@@ -441,9 +446,11 @@ TEST_F(WmDecorationControllerDelegateTest, HideDecorationDuringOverview) {
   wm::SetShadowElevation(window.get(), wm::kShadowElevationInactiveWindow);
   EXPECT_FALSE(decoration->layer()->GetTargetVisibility());
   wm::SetShadowElevation(window.get(), wm::kShadowElevationDefault);
-  window->SetProperty(wm::kWindowHasHighlightBorderKey, false);
+  window->SetProperty(wm::kWindowHighlightBorderKey,
+                      wm::HighlightBorderType::kNone);
   EXPECT_FALSE(decoration->layer()->GetTargetVisibility());
-  window->SetProperty(wm::kWindowHasHighlightBorderKey, true);
+  window->SetProperty(wm::kWindowHighlightBorderKey,
+                      wm::HighlightBorderType::kInside);
   EXPECT_FALSE(decoration->layer()->GetTargetVisibility());
   EXPECT_FALSE(decoration_controller->IsShadowVisibleForWindow(window.get()));
   EXPECT_FALSE(

@@ -421,7 +421,7 @@ TEST_F(DecorationControllerTest, HighlightBorderVisibilityAndShowStates) {
   window->Init(ui::LAYER_TEXTURED);
   ParentWindow(window.get());
   window->SetBounds(gfx::Rect(10, 20, 300, 400));
-  window->SetProperty(kWindowHasHighlightBorderKey, true);
+  window->SetProperty(kWindowHighlightBorderKey, HighlightBorderType::kInside);
   window->Show();
 
   EXPECT_TRUE(decoration_controller()->IsShadowVisibleForWindow(window.get()));
@@ -455,7 +455,7 @@ TEST_F(DecorationControllerTest, HighlightBorderVisibilityAndShowStates) {
       decoration_controller()->IsHighlightBorderVisibleForWindow(window.get()));
 
   // Disabling the highlight border property removes only the highlight border.
-  window->SetProperty(kWindowHasHighlightBorderKey, false);
+  window->SetProperty(kWindowHighlightBorderKey, HighlightBorderType::kNone);
   EXPECT_TRUE(decoration_controller()->IsShadowVisibleForWindow(window.get()));
   EXPECT_FALSE(
       decoration_controller()->IsHighlightBorderVisibleForWindow(window.get()));
@@ -500,7 +500,7 @@ TEST_F(DecorationControllerTest, HighlightBorderInsetsTypes) {
   window->Init(ui::LAYER_TEXTURED);
   ParentWindow(window.get());
   window->SetBounds(gfx::Rect(10, 20, 300, 400));
-  window->SetProperty(kWindowHasHighlightBorderKey, true);
+  window->SetProperty(kWindowHighlightBorderKey, HighlightBorderType::kInside);
   window->Show();
 
   ui::decoration::HighlightBorder* highlight_border =
@@ -509,22 +509,21 @@ TEST_F(DecorationControllerTest, HighlightBorderInsetsTypes) {
   EXPECT_EQ(ui::decoration::HighlightBorder::InsetsType::kNoInsets,
             highlight_border->insets_type());
 
-  // Switching to `kHalfInsets` and `kFullInsets` updates the existing border.
-  window->SetProperty(kWindowHighlightBorderInsetsKey,
-                      ui::decoration::HighlightBorder::InsetsType::kHalfInsets);
+  // Switching to `kCentered` and `kOutside` updates the existing border.
+  window->SetProperty(kWindowHighlightBorderKey,
+                      HighlightBorderType::kCentered);
   EXPECT_EQ(ui::decoration::HighlightBorder::InsetsType::kHalfInsets,
             highlight_border->insets_type());
 
-  window->SetProperty(kWindowHighlightBorderInsetsKey,
-                      ui::decoration::HighlightBorder::InsetsType::kFullInsets);
+  window->SetProperty(kWindowHighlightBorderKey, HighlightBorderType::kOutside);
   EXPECT_EQ(ui::decoration::HighlightBorder::InsetsType::kFullInsets,
             highlight_border->insets_type());
 
-  // Toggling the highlight border off and back on preserves the configured
-  // insets type.
-  window->SetProperty(kWindowHasHighlightBorderKey, false);
+  // Clearing to `kNone` removes the border, and setting `kOutside` recreates
+  // it with the requested insets type.
+  window->SetProperty(kWindowHighlightBorderKey, HighlightBorderType::kNone);
   EXPECT_FALSE(DecorationController::GetHighlightBorderForWindow(window.get()));
-  window->SetProperty(kWindowHasHighlightBorderKey, true);
+  window->SetProperty(kWindowHighlightBorderKey, HighlightBorderType::kOutside);
   highlight_border =
       DecorationController::GetHighlightBorderForWindow(window.get());
   ASSERT_TRUE(highlight_border);
@@ -554,7 +553,7 @@ TEST_F(DecorationControllerTest, HighlightBorderStacksAboveChildWindows) {
   EXPECT_EQ(window->layer()->children().front(), decoration->layer());
 
   // Enabling the highlight border stacks the decoration at the top.
-  window->SetProperty(kWindowHasHighlightBorderKey, true);
+  window->SetProperty(kWindowHighlightBorderKey, HighlightBorderType::kInside);
   EXPECT_EQ(window->layer()->children().back(), decoration->layer());
 
   // Adding another child window afterwards keeps the decoration on top.
@@ -565,7 +564,7 @@ TEST_F(DecorationControllerTest, HighlightBorderStacksAboveChildWindows) {
   EXPECT_EQ(window->layer()->children().back(), decoration->layer());
 
   // Clearing the highlight border restacks the decoration at the bottom.
-  window->SetProperty(kWindowHasHighlightBorderKey, false);
+  window->SetProperty(kWindowHighlightBorderKey, HighlightBorderType::kNone);
   EXPECT_EQ(window->layer()->children().front(), decoration->layer());
 }
 

@@ -132,7 +132,8 @@ bool WmDecorationControllerDelegate::ShouldShowHighlightBorderForWindow(
     return false;
   }
 
-  if (!window->GetProperty(::wm::kWindowHasHighlightBorderKey)) {
+  if (window->GetProperty(::wm::kWindowHighlightBorderKey) ==
+      ::wm::HighlightBorderType::kNone) {
     return false;
   }
 

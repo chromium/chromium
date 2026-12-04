@@ -11,6 +11,7 @@
 #include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
+#include "base/notreached.h"
 #include "base/scoped_multi_source_observation.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/env.h"
@@ -73,6 +74,20 @@ bool IsFullscreenOrMaximized(const aura::Window* window) {
       window->GetProperty(aura::client::kShowStateKey);
   return show_state == ui::mojom::WindowShowState::kFullscreen ||
          show_state == ui::mojom::WindowShowState::kMaximized;
+}
+
+ui::decoration::HighlightBorder::InsetsType ToHighlightBorderInsetsType(
+    HighlightBorderType type) {
+  switch (type) {
+    case HighlightBorderType::kInside:
+      return ui::decoration::HighlightBorder::InsetsType::kNoInsets;
+    case HighlightBorderType::kCentered:
+      return ui::decoration::HighlightBorder::InsetsType::kHalfInsets;
+    case HighlightBorderType::kOutside:
+      return ui::decoration::HighlightBorder::InsetsType::kFullInsets;
+    case HighlightBorderType::kNone:
+      NOTREACHED();
+  }
 }
 
 }  // namespace
@@ -237,14 +252,9 @@ void DecorationController::Impl::OnWindowPropertyChanged(aura::Window* window,
   bool decoration_will_change = false;
   if (key == kShadowElevationKey) {
     decoration_will_change = window->GetProperty(kShadowElevationKey) != old;
-  } else if (key == kWindowHasHighlightBorderKey) {
-    decoration_will_change =
-        window->GetProperty(kWindowHasHighlightBorderKey) !=
-        static_cast<bool>(old);
-  } else if (key == kWindowHighlightBorderInsetsKey) {
-    decoration_will_change =
-        window->GetProperty(kWindowHighlightBorderInsetsKey) !=
-        static_cast<ui::decoration::HighlightBorder::InsetsType>(old);
+  } else if (key == kWindowHighlightBorderKey) {
+    decoration_will_change = window->GetProperty(kWindowHighlightBorderKey) !=
+                             static_cast<HighlightBorderType>(old);
   } else if (key == aura::client::kShowStateKey) {
     decoration_will_change = window->GetProperty(aura::client::kShowStateKey) !=
                              static_cast<ui::mojom::WindowShowState>(old);
@@ -348,7 +358,8 @@ bool DecorationController::Impl::ShouldShowHighlightBorderForWindow(
     return false;
   }
 
-  return window->GetProperty(kWindowHasHighlightBorderKey);
+  return window->GetProperty(kWindowHighlightBorderKey) !=
+         HighlightBorderType::kNone;
 }
 
 void DecorationController::Impl::OnWindowOcclusionChanged(
@@ -415,7 +426,8 @@ void DecorationController::Impl::HandlePossibleDecorationVisibilityChange(
 
   if (should_show_highlight_border) {
     const ui::decoration::HighlightBorder::InsetsType insets_type =
-        window->GetProperty(kWindowHighlightBorderInsetsKey);
+        ToHighlightBorderInsetsType(
+            window->GetProperty(kWindowHighlightBorderKey));
     if (!source->highlight_border()) {
       source->SetHighlightBorder(
           std::make_unique<ui::decoration::HighlightBorder>(

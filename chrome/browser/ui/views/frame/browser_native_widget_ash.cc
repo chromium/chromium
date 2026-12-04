@@ -35,7 +35,6 @@
 #include "ui/aura/window.h"
 #include "ui/aura/window_observer.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
-#include "ui/decoration/highlight_border.h"
 #include "ui/views/view.h"
 #include "ui/wm/core/shadow_types.h"
 
@@ -212,11 +211,8 @@ views::Widget::InitParams BrowserNativeWidgetAsh::GetWidgetParams(
   params.init_properties_container.SetProperty(
       app_restore::kBrowserAppNameKey,
       BrowserInitState::From(browser)->create_params().app_name);
-  params.init_properties_container.SetProperty(wm::kWindowHasHighlightBorderKey,
-                                               true);
   params.init_properties_container.SetProperty(
-      wm::kWindowHighlightBorderInsetsKey,
-      ui::decoration::HighlightBorder::InsetsType::kHalfInsets);
+      wm::kWindowHighlightBorderKey, wm::HighlightBorderType::kCentered);
 
   bool is_app =
       browser->GetType() == BrowserWindowInterface::Type::TYPE_APP ||
