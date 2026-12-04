@@ -273,21 +273,20 @@ void SVGLengthTearOff::convertToSpecifiedUnits(
         Format("Cannot convert to unknown or invalid units ({}).", unit_type));
     return;
   }
-  // Cannot convert unparsed values.
-  // See https://github.com/w3c/svgwg/issues/1038
-  if (Target()->AsCSSValue().IsUnparsedDeclaration()) {
-    ThrowUnresolvableRelativeLength(exception_state);
-    return;
+  // Unparsed values (var()) should convert as 0 (same as returned by the
+  // 'value' IDL attribute).
+  float value_in_specified_units = 0;
+  if (!Target()->AsCSSValue().IsUnparsedDeclaration()) {
+    SVGElement* context_element = ContextElement();
+    if (!EnsureResolvable(*Target(), *css_unit_type, context_element)) {
+      ThrowUnresolvableRelativeLength(exception_state);
+      return;
+    }
+    SVGLengthContext length_context(context_element);
+    float absolute = Target()->Value(length_context);
+    value_in_specified_units = length_context.ConvertValueFromUserUnits(
+        absolute, Target()->UnitMode(), *css_unit_type);
   }
-  SVGElement* context_element = ContextElement();
-  if (!EnsureResolvable(*Target(), *css_unit_type, context_element)) {
-    ThrowUnresolvableRelativeLength(exception_state);
-    return;
-  }
-  SVGLengthContext length_context(context_element);
-  float absolute = Target()->Value(length_context);
-  float value_in_specified_units = length_context.ConvertValueFromUserUnits(
-      absolute, Target()->UnitMode(), *css_unit_type);
   Target()->SetNumericValue(value_in_specified_units, *css_unit_type);
   CommitChange(SVGPropertyCommitReason::kUpdated);
 }
