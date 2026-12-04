@@ -1297,7 +1297,9 @@ BrowserAccessibilityManagerAndroid::CreateSetSelectionActionData(
 // `ConvertAndroidSelectionPositionToChrome()` (e.g. peeling ignored wrappers
 // for tree positions before falling back to `AsUnignoredSelectionPosition()` so
 // `TryReanchorToOriginalAnchor()` and tree/text position ping-ponging can be
-// removed).
+// removed). When refactoring, preserve inward clamping at frame boundaries so
+// leading or trailing ignored nodes do not drop the selection, and keep iframe
+// host child-tree boundaries distinct from childless leaves.
 std::optional<BrowserAccessibilityManagerAndroid::AndroidPosition>
 BrowserAccessibilityManagerAndroid::ConvertChromeSelectionPositionToAndroid(
     ui::AXNodeID node_id,
@@ -1310,29 +1312,48 @@ BrowserAccessibilityManagerAndroid::ConvertChromeSelectionPositionToAndroid(
     return std::nullopt;
   }
 
-  ui::AXNodePosition::AXPositionInstance position =
-      ui::AXNodePosition::CreatePosition(*node, offset, affinity, offset_type);
   const ui::AXNodePosition::AXPositionInstance original_position =
-      position->Clone();
+      ui::AXNodePosition::CreatePosition(*node, offset, affinity, offset_type);
+
+  auto resolve_unignored_in_frame =
+      [this, &original_position](ui::AXPositionAdjustmentBehavior behavior) {
+        ui::AXNodePosition::AXPositionInstance resolved =
+            original_position->AsUnignoredSelectionPosition(
+                behavior, /*force_convert_leaf_to_text=*/false);
+
+        // Moving to the nearest unignored node can leave this frame, because
+        // leaf traversal in `AXPosition` crosses frame boundaries. If such a
+        // position is sent back to Chrome as part of a selection, the selection
+        // would be rejected as the endpoints are in different frames.
+        // To avoid this, move the position up to the node that hosts the frame
+        // that it descended into, which is in `this` frame.
+        // A position that moved into an ancestor frame instead has no such
+        // equivalent and the loop ends with a null position.
+        while (!resolved->IsNullPosition() &&
+               resolved->tree_id() != GetTreeID()) {
+          resolved = resolved->CreateParentPosition();
+        }
+        return resolved;
+      };
+
   // Move the position to the nearest unignored node. This node can be a
   // descendant of the current node and Android specific logic in the rest of
   // this function will not handle it.
   // See `text-selection-inside-hidden-element.html` as an example.
-  position = position->AsUnignoredSelectionPosition(
+  const ui::AXPositionAdjustmentBehavior adjustment_behavior =
       is_backward ? ui::AXPositionAdjustmentBehavior::kMoveForward
-                  : ui::AXPositionAdjustmentBehavior::kMoveBackward,
-      /*force_convert_leaf_to_text=*/false);
-
-  // Moving to the nearest unignored node can leave this frame, because leaf
-  // traversal in `AXPosition` crosses frame boundaries. If such a position is
-  // sent back to Chrome as part of a selection, the selection would be
-  // rejected as the endpoints are in different frames.
-  // To avoid this, move the position up to the node that hosts the frame that
-  // it descended into, which is in `this` frame.
-  // A position that moved into an ancestor frame instead has no such equivalent
-  // and the loop ends with a null position.
-  while (!position->IsNullPosition() && position->tree_id() != GetTreeID()) {
-    position = position->CreateParentPosition();
+                  : ui::AXPositionAdjustmentBehavior::kMoveBackward;
+  ui::AXNodePosition::AXPositionInstance position =
+      resolve_unignored_in_frame(adjustment_behavior);
+  if (position->IsNullPosition()) {
+    // At a document or frame edge with a leading or trailing ignored node,
+    // outward adjustment walks past the boundary and returns a null position.
+    // Retry in the opposite direction to clamp inward onto the nearest
+    // unignored node in this frame.
+    const ui::AXPositionAdjustmentBehavior opposite_behavior =
+        is_backward ? ui::AXPositionAdjustmentBehavior::kMoveBackward
+                    : ui::AXPositionAdjustmentBehavior::kMoveForward;
+    position = resolve_unignored_in_frame(opposite_behavior);
   }
   if (position->IsNullPosition()) {
     return std::nullopt;
@@ -1371,13 +1392,16 @@ BrowserAccessibilityManagerAndroid::ConvertChromeSelectionPositionToAndroid(
     // its unignored parent and re-anchoring to the original anchor. This will
     // keep a closer parity with the original position and helps avoid a text
     // position that Blink does not support, like a cross boundary selection.
-    if (original_position->IsTreePosition() && position->text_offset() == 0) {
+    const bool is_at_start = position->text_offset() == 0;
+    const bool is_at_end = !is_at_start && position->AtEndOfAnchor();
+    if (original_position->IsTreePosition() && (is_at_start || is_at_end)) {
       if (ui::AXNode* parent_ax_node =
               lowest_platform_ancestor->node()->GetUnignoredParent()) {
         if (auto* parent_node = static_cast<BrowserAccessibilityAndroid*>(
                 GetFromAXNode(parent_ax_node))) {
           int child_offset =
-              lowest_platform_ancestor->node()->GetUnignoredIndexInParent();
+              lowest_platform_ancestor->node()->GetUnignoredIndexInParent() +
+              (is_at_end ? 1 : 0);
           if (auto android_pos = TryReanchorToOriginalAnchor(
                   original_position->GetAnchor(), parent_node, child_offset)) {
             return android_pos;
@@ -1410,14 +1434,13 @@ BrowserAccessibilityManagerAndroid::ConvertChromeSelectionPositionToAndroid(
   int anchor_child_count = position->GetAnchor()->GetChildCount();
   if (position->child_index() == ui::AXNodePosition::BEFORE_TEXT ||
       anchor_child_count == 0) {
-    // A tree position with BEFORE_TEXT child index points to before the anchor
-    // node, hence the node itself is considered as target.
-    // A non BEFORE_TEXT child offset for a leaf node points to after the anchor
-    // point. Hence again the target is set to the anchor node, but keeping a
-    // note to select after it.
+    // A tree position with `BEFORE_TEXT` points before the anchor node, so the
+    // node itself is the target. For a childless leaf or an iframe host (whose
+    // children live in a child tree), `AtEndOfAnchor()` counts the child tree
+    // so `TreePosition(iframe, 0)` selects before the iframe while
+    // end-of-anchor positions select after it.
     target_node = position->GetAnchor();
-    at_end_of_anchor =
-        (position->child_index() != ui::AXNodePosition::BEFORE_TEXT);
+    at_end_of_anchor = position->AtEndOfAnchor();
   } else if (position->child_index() < anchor_child_count) {
     target_node =
         position->GetAnchor()->GetChildAtIndex(position->child_index());
