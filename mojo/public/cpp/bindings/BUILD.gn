@@ -133,6 +133,7 @@ component("bindings_base") {
     "struct_traits.h",
     "type_converter.h",
     "union_traits.h",
+    "unverified.h",
     "urgent_message_scope.cc",
     "urgent_message_scope.h",
   ]

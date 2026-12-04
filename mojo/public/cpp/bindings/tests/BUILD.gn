@@ -72,6 +72,7 @@ source_set("tests") {
     "testable_multiplex_router.h",
     "type_conversion_unittest.cc",
     "union_unittest.cc",
+    "unverified_unittest.cc",
     "validation_context_unittest.cc",
     "validation_unittest.cc",
     "variant_test_util.h",
@@ -140,7 +141,10 @@ source_set("tests") {
 
 if (enable_nocompile_tests) {
   nocompile_source_set("bindings_nocompile_tests") {
-    sources = [ "binder_map_nocompile.nc" ]
+    sources = [
+      "binder_map_nocompile.nc",
+      "unverified_nocompile.nc",
+    ]
     deps = [
       ":test_mojom",
       "//mojo/public/cpp/bindings",
