@@ -40,6 +40,7 @@
 #include "components/webapps/browser/installable/installable_logging.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
 #include "components/webapps/browser/web_contents/web_app_url_loader.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 
@@ -217,6 +218,8 @@ void InstallFromSyncCommand::OnWebAppUrlLoadedGetWebAppInstallInfo(
     return;
   }
 
+  loaded_page_ = lock_->shared_web_contents().GetPrimaryPage().GetWeakPtr();
+
   data_retriever_->GetWebAppInstallInfo(
       &lock_->shared_web_contents(),
       base::BindOnce(&InstallFromSyncCommand::OnGetWebAppInstallInfo,
@@ -265,8 +268,7 @@ void InstallFromSyncCommand::OnDidPerformInstallableCheck(
       ManifestToWebAppInstallInfoJob::CreateAndStart(
           *opt_manifest, *data_retriever_.get(),
           /*background_installation=*/true, webapps::WebappInstallSource::SYNC,
-          lock_->shared_web_contents().GetWeakPtr(), [](IconUrlSizeSet&) {},
-          GetMutableDebugValue(),
+          loaded_page_, [](IconUrlSizeSet&) {}, GetMutableDebugValue(),
           base::BindOnce(
               &InstallFromSyncCommand::
                   OnWebAppInstallInfoRetrievedMergeAndFinalizeInstall,
@@ -277,6 +279,11 @@ void InstallFromSyncCommand::OnDidPerformInstallableCheck(
 void InstallFromSyncCommand::
     OnWebAppInstallInfoRetrievedMergeAndFinalizeInstall(
         std::unique_ptr<WebAppInstallInfo> install_info) {
+  if (!install_info) {
+    InstallFallback(
+        webapps::InstallResultCode::kCancelledDueToMainFrameNavigation);
+    return;
+  }
   // Ensure that the manifest linked is the right one.
   webapps::AppId generated_app_id =
       GenerateAppIdFromManifestId(install_info->manifest_id());
@@ -459,9 +466,9 @@ void InstallFromSyncCommand::OnPreparedForFallbackIconDownload(
   // list.
   // TODO(dmurph): Also use favicons. https://crbug.com/40226606.
   data_retriever_->GetIcons(
-      &web_contents, std::move(icon_urls),
-      /*download_page_favicons=*/false,
-      /*fail_all_if_any_fail=*/false,
+      web_contents.GetPrimaryPage().GetWeakPtr(), std::move(icon_urls),
+      IconDownloaderOptions{.download_page_favicons = false,
+                            .fail_all_if_any_fail = false},
       base::BindOnce(&InstallFromSyncCommand::OnIconsRetrievedForFallbackInfo,
                      weak_ptr_factory_.GetWeakPtr()));
 }

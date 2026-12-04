@@ -76,6 +76,7 @@ class FakeWebContentsManager : public WebContentsManager {
     // `WebAppDataRetriever::CheckInstallabilityAndRetrieveManifest`:
     // Called when this call is executed.
     base::OnceClosure on_manifest_fetch;
+    bool return_null_manifest = false;
     bool has_service_worker = false;
     // An empty url is considered an absent url.
     GURL manifest_url;

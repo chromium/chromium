@@ -32,6 +32,7 @@
 #include "components/webapps/browser/install_result_code.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
 #include "components/webapps/common/web_app_id.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/url_util.h"
 #include "third_party/blink/public/mojom/manifest/manifest.mojom.h"
@@ -148,7 +149,9 @@ void InstallAppFromVerifiedManifestCommand::OnManifestParsed(
       ManifestToWebAppInstallInfoJob::CreateAndStart(
           manifest, *data_retriever_.get(), /*background_installation=*/true,
           install_source_,
-          web_contents_lock_->shared_web_contents().GetWeakPtr(),
+          web_contents_lock_->shared_web_contents()
+              .GetPrimaryPage()
+              .GetWeakPtr(),
           icon_url_modifications, GetMutableDebugValue(),
           base::BindOnce(&InstallAppFromVerifiedManifestCommand::
                              OnInstallInfoParsedFromManifest,
@@ -158,7 +161,11 @@ void InstallAppFromVerifiedManifestCommand::OnManifestParsed(
 
 void InstallAppFromVerifiedManifestCommand::OnInstallInfoParsedFromManifest(
     std::unique_ptr<WebAppInstallInfo> install_info) {
-  CHECK(install_info);
+  if (!install_info) {
+    Abort(CommandResult::kFailure,
+          webapps::InstallResultCode::kCancelledDueToMainFrameNavigation);
+    return;
+  }
   web_app_info_ = std::move(install_info);
 
   if (web_app_info_->icon_bitmaps.empty()) {

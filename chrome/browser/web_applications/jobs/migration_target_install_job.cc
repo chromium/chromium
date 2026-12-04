@@ -114,7 +114,7 @@ void MigrationTargetInstallJob::Start() {
       ManifestToWebAppInstallInfoJob::CreateAndStart(
           manifest_, data_retriever_.get(),
           /*background_installation=*/true,
-          webapps::WebappInstallSource::MIGRATION, web_contents_,
+          webapps::WebappInstallSource::MIGRATION, initiating_page_,
           [](IconUrlSizeSet&) {},
           *debug_value_->EnsureDict("ManifestToWebAppInstallInfoJob"),
           base::BindOnce(&MigrationTargetInstallJob::

@@ -30,12 +30,16 @@
 #include "components/webapps/common/web_page_metadata.mojom.h"
 #include "components/webapps/common/web_page_metadata_agent.mojom-test-utils.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/site_instance.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/navigation_simulator.h"
+#include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/web_contents_tester.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
@@ -346,10 +350,10 @@ TEST_F(WebAppDataRetrieverTest, GetIcons_WebContentsDestroyed) {
 
   base::RunLoop run_loop;
   WebAppDataRetriever retriever;
-  retriever.GetIcons(web_contents(),
+  retriever.GetIcons(web_contents()->GetPrimaryPage().GetWeakPtr(),
                      /*extra_favicon_urls=*/IconUrlSizeSet(),
-                     /*download_page_favicons=*/false,
-                     /*fail_all_if_any_fail=*/false,
+                     IconDownloaderOptions{.download_page_favicons = false,
+                                           .fail_all_if_any_fail = false},
                      base::BindLambdaForTesting(
                          [&](IconsDownloadedResult result, IconsMap icons_map,
                              DownloadedIconsHttpResults icons_http_results) {
@@ -510,6 +514,91 @@ TEST_F(WebAppDataRetrieverTest, CheckTimeoutTriggers) {
   ASSERT_FALSE(primary_manifest_future.Get().has_value());
   EXPECT_EQ(primary_manifest_future.Get().error()->error,
             blink::mojom::ManifestRequestResult::kNoManifestSpecified);
+}
+
+TEST_F(WebAppDataRetrieverTest, GetIcons_NullPage) {
+  base::test::TestFuture<IconsDownloadedResult, IconsMap,
+                         DownloadedIconsHttpResults>
+      test_future;
+  WebAppDataRetriever retriever;
+  retriever.GetIcons(nullptr,
+                     {IconUrlWithSize::CreateForUnspecifiedSize(
+                         GURL("https://foo.example/icon.png"))},
+                     IconDownloaderOptions{.download_page_favicons = false,
+                                           .fail_all_if_any_fail = false},
+                     test_future.GetCallback());
+  EXPECT_FALSE(test_future.IsReady());
+
+  EXPECT_THAT(test_future.Get(),
+              testing::FieldsAre(IconsDownloadedResult::kPrimaryPageChanged,
+                                 testing::IsEmpty(), testing::IsEmpty()));
+}
+
+TEST_F(WebAppDataRetrieverTest, GetIcons_StalePageAfterNavigation) {
+  web_contents_tester()->NavigateAndCommit(GURL("https://foo.example"));
+  base::WeakPtr<content::Page> old_page =
+      web_contents()->GetPrimaryPage().GetWeakPtr();
+  ASSERT_TRUE(old_page);
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://bar.example"));
+
+  base::test::TestFuture<IconsDownloadedResult, IconsMap,
+                         DownloadedIconsHttpResults>
+      test_future;
+  WebAppDataRetriever retriever;
+  retriever.GetIcons(old_page,
+                     {IconUrlWithSize::CreateForUnspecifiedSize(
+                         GURL("https://foo.example/icon.png"))},
+                     IconDownloaderOptions{.download_page_favicons = false,
+                                           .fail_all_if_any_fail = false},
+                     test_future.GetCallback());
+  EXPECT_FALSE(test_future.IsReady());
+
+  EXPECT_THAT(test_future.Get(),
+              testing::FieldsAre(IconsDownloadedResult::kPrimaryPageChanged,
+                                 testing::IsEmpty(), testing::IsEmpty()));
+}
+
+class WebAppDataRetrieverPrerenderTest : public WebAppDataRetrieverTest {
+ public:
+  WebAppDataRetrieverPrerenderTest() = default;
+
+ private:
+  content::test::ScopedPrerenderFeatureList prerender_feature_list_;
+};
+
+TEST_F(WebAppDataRetrieverPrerenderTest, GetIcons_NonPrimaryPrerenderPage) {
+  content::test::ScopedPrerenderWebContentsDelegate web_contents_delegate(
+      *web_contents());
+
+  web_contents_tester()->NavigateAndCommit(GURL("https://foo.example"));
+  const GURL prerender_url("https://foo.example/bar");
+  content::RenderFrameHost* prerender_frame =
+      content::WebContentsTester::For(web_contents())
+          ->AddPrerenderAndCommitNavigation(prerender_url);
+  ASSERT_EQ(prerender_frame->GetLifecycleState(),
+            content::RenderFrameHost::LifecycleState::kPrerendering);
+  base::WeakPtr<content::Page> prerender_page =
+      prerender_frame->GetPage().GetWeakPtr();
+  ASSERT_TRUE(prerender_page);
+  ASSERT_FALSE(prerender_page->IsPrimary());
+
+  base::test::TestFuture<IconsDownloadedResult, IconsMap,
+                         DownloadedIconsHttpResults>
+      test_future;
+  WebAppDataRetriever retriever;
+  retriever.GetIcons(prerender_page,
+                     {IconUrlWithSize::CreateForUnspecifiedSize(
+                         GURL("https://foo.example/icon.png"))},
+                     IconDownloaderOptions{.download_page_favicons = false,
+                                           .fail_all_if_any_fail = false},
+                     test_future.GetCallback());
+  EXPECT_FALSE(test_future.IsReady());
+
+  EXPECT_THAT(test_future.Get(),
+              testing::FieldsAre(IconsDownloadedResult::kPrimaryPageChanged,
+                                 testing::IsEmpty(), testing::IsEmpty()));
 }
 
 }  // namespace

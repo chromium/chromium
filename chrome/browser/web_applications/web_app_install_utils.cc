@@ -56,7 +56,9 @@
 #include "components/webapps/browser/installable/installable_evaluator.h"
 #include "components/webapps/browser/installable/installable_manager.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/manifest_icon_downloader.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
@@ -867,6 +869,20 @@ bool IsCrossOriginCommittedDocument(const content::WebContents& web_contents,
   // reverts to empty.
   return !main_frame->GetLastCommittedURL().is_empty() &&
          !main_frame->GetLastCommittedOrigin().IsSameOriginWith(expected_url);
+}
+
+content::WebContents* GetLivePrimaryWebContents(
+    const base::WeakPtr<content::Page>& page) {
+  if (!page || !page->IsPrimary()) {
+    return nullptr;
+  }
+  content::WebContents* web_contents =
+      content::WebContents::FromRenderFrameHost(&page->GetMainDocument());
+  if (!web_contents || web_contents->IsBeingDestroyed() ||
+      web_contents->GetBrowserContext()->ShutdownStarted()) {
+    return nullptr;
+  }
+  return web_contents;
 }
 
 }  // namespace web_app

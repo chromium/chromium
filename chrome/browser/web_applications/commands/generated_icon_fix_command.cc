@@ -25,6 +25,8 @@
 #include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "chrome/browser/web_applications/web_contents/web_app_icon_downloader.h"
 #include "chrome/browser/web_applications/web_contents/web_contents_manager.h"
+#include "content/public/browser/page.h"
+#include "content/public/browser/web_contents.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace web_app {
@@ -84,7 +86,7 @@ void GeneratedIconFixCommand::StartWithLock(
     icon_urls.emplace(IconUrlWithSize::CreateForUnspecifiedSize(icon_info.url));
   }
   icon_downloader_->Start(
-      &lock_->shared_web_contents(), icon_urls,
+      lock_->shared_web_contents().GetPrimaryPage().GetWeakPtr(), icon_urls,
       base::BindOnce(&GeneratedIconFixCommand::OnIconsDownloaded,
                      weak_factory_.GetWeakPtr()),
       IconDownloaderOptions{.download_page_favicons = false});

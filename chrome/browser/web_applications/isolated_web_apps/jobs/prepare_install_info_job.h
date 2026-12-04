@@ -32,6 +32,10 @@
 
 class Profile;
 
+namespace content {
+class Page;
+}  // namespace content
+
 namespace web_app {
 
 BASE_DECLARE_FEATURE(kIsolatedWebAppIsolateInstallPageProcess);
@@ -144,6 +148,7 @@ class PrepareInstallInfoJob : public ProfileObserver {
   IsolatedWebAppUrlInfo url_info_;
 
   std::unique_ptr<content::WebContents> web_contents_;
+  base::WeakPtr<content::Page> loaded_page_;
   std::unique_ptr<WebAppDataRetriever> data_retriever_;
   std::unique_ptr<ManifestToWebAppInstallInfoJob> manifest_to_install_info_job_;
   base::DictValue manifest_to_info_debug_data_;

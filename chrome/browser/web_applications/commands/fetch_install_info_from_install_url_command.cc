@@ -21,16 +21,12 @@
 #include "chrome/browser/web_applications/web_contents/web_app_data_retriever.h"
 #include "chrome/browser/web_applications/web_contents/web_contents_manager.h"
 #include "components/webapps/browser/web_contents/web_app_url_loader.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "url/origin.h"
 
 namespace web_app {
-
-bool FetchInstallInfoFromInstallUrlCommand::
-    FetchInstallInfoFromInstallUrlCommand::IsWebContentsDestroyed() {
-  return lock_->shared_web_contents().IsBeingDestroyed();
-}
 
 FetchInstallInfoFromInstallUrlCommand::FetchInstallInfoFromInstallUrlCommand(
     webapps::ManifestId manifest_id,
@@ -80,13 +76,6 @@ void FetchInstallInfoFromInstallUrlCommand::StartWithLock(
   url_loader_ = lock_->web_contents_manager().CreateUrlLoader();
   data_retriever_ = lock_->web_contents_manager().CreateDataRetriever();
 
-  if (IsWebContentsDestroyed()) {
-    CompleteCommandAndSelfDestruct(
-        FetchInstallInfoResult::kWebContentsWasDestroyed,
-        /*install_info=*/nullptr);
-    return;
-  }
-
   url_loader_->LoadUrl(
       install_url_, &lock_->shared_web_contents(),
       webapps::WebAppUrlLoader::UrlComparison::kIgnoreQueryParamsAndRef,
@@ -105,6 +94,8 @@ void FetchInstallInfoFromInstallUrlCommand::
                                    /*install_info=*/nullptr);
     return;
   }
+
+  loaded_page_ = lock_->shared_web_contents().GetPrimaryPage().GetWeakPtr();
 
   data_retriever_->GetWebAppInstallInfo(
       &lock_->shared_web_contents(),
@@ -155,9 +146,8 @@ void FetchInstallInfoFromInstallUrlCommand::
         ManifestToWebAppInstallInfoJob::CreateAndStart(
             *opt_manifest, *data_retriever_.get(),
             /*background_installation=*/true,
-            webapps::WebappInstallSource::SUB_APP,
-            lock_->shared_web_contents().GetWeakPtr(), [](IconUrlSizeSet&) {},
-            GetMutableDebugValue(),
+            webapps::WebappInstallSource::SUB_APP, loaded_page_,
+            [](IconUrlSizeSet&) {}, GetMutableDebugValue(),
             base::BindOnce(
                 &FetchInstallInfoFromInstallUrlCommand::OnInstallInfoFetched,
                 weak_ptr_factory_.GetWeakPtr()),
@@ -168,9 +158,9 @@ void FetchInstallInfoFromInstallUrlCommand::
   IconUrlSizeSet icon_urls = GetValidIconUrlsToDownload(*web_app_info);
 
   data_retriever_->GetIcons(
-      &lock_->shared_web_contents(), std::move(icon_urls),
-      /*download_page_favicons=*/true,
-      /*fail_all_if_any_fail=*/false,
+      loaded_page_, std::move(icon_urls),
+      IconDownloaderOptions{.download_page_favicons = true,
+                            .fail_all_if_any_fail = false},
       base::BindOnce(
           &FetchInstallInfoFromInstallUrlCommand::OnIconsRetrievedForNoManifest,
           weak_ptr_factory_.GetWeakPtr(), std::move(web_app_info)));
@@ -199,7 +189,11 @@ void FetchInstallInfoFromInstallUrlCommand::OnIconsRetrievedForNoManifest(
 
 void FetchInstallInfoFromInstallUrlCommand::OnInstallInfoFetched(
     std::unique_ptr<WebAppInstallInfo> info_from_manifest) {
-  CHECK(info_from_manifest);
+  if (!info_from_manifest) {
+    CompleteCommandAndSelfDestruct(FetchInstallInfoResult::kFailure,
+                                   /*install_info=*/nullptr);
+    return;
+  }
   info_from_manifest->install_url = install_url_;
 
   const webapps::AppId app_id =

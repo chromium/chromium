@@ -39,6 +39,7 @@
 #include "components/webapps/browser/installable/installable_metrics.h"
 #include "components/webapps/browser/uninstall_result_code.h"
 #include "components/webapps/common/web_app_id.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
@@ -349,7 +350,10 @@ std::unique_ptr<WebAppInstallInfo> GetInstallInfoForCurrentManifest(
       provider->web_contents_manager().CreateDataRetriever();
   auto job = ManifestToWebAppInstallInfoJob::CreateAndStart(
       manifest, *retriever.get(), /*background_installation=*/false,
-      webapps::WebappInstallSource::OMNIBOX_INSTALL_ICON, web_contents,
+      webapps::WebappInstallSource::OMNIBOX_INSTALL_ICON,
+      !web_contents->IsBeingDestroyed()
+          ? web_contents->GetPrimaryPage().GetWeakPtr()
+          : nullptr,
       [](IconUrlSizeSet&) {}, debug_data, test_future.GetCallback(),
       construct_options);
   EXPECT_TRUE(test_future.Wait(base::RunLoop::Type::kNestableTasksAllowed));

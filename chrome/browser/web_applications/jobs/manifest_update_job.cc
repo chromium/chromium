@@ -255,7 +255,7 @@ void ManifestUpdateJob::Start() {
       ManifestToWebAppInstallInfoJob::CreateAndStart(
           manifest_, *data_retriever_,
           /*background_installation=*/false,
-          webapps::WebappInstallSource::MENU_BROWSER_TAB, web_contents_,
+          webapps::WebappInstallSource::MENU_BROWSER_TAB, initiating_page_,
           [](IconUrlSizeSet&) {},
           *debug_value_->EnsureDict("manifest_to_install_info_job"),
           base::BindOnce(&ManifestUpdateJob::OnWebAppInfoCreated,
@@ -416,7 +416,7 @@ void ManifestUpdateJob::ContinueToFetchIcons() {
   }
 
   manifest_to_install_info_job_->FetchIcons(
-      *new_install_info_, *web_contents_,
+      *new_install_info_, initiating_page_,
       base::BindOnce(&ManifestUpdateJob::OnIconsFetched,
                      weak_factory_.GetWeakPtr()),
       /*icon_url_modifications=*/std::nullopt, icon_fetch_options);

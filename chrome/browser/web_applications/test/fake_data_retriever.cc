@@ -51,11 +51,18 @@ void FakeDataRetriever::CheckInstallabilityAndRetrieveManifest(
   ScheduleCompletionCallback();
 }
 
-void FakeDataRetriever::GetIcons(content::WebContents* web_contents,
+void FakeDataRetriever::GetIcons(base::WeakPtr<content::Page> page,
                                  const IconUrlSizeSet& icon_urls,
-                                 bool skip_page_favicons,
-                                 bool fail_all_if_any_fail,
+                                 IconDownloaderOptions options,
                                  GetIconsCallback callback) {
+  if (!GetLivePrimaryWebContents(page)) {
+    completion_callback_ = base::BindOnce(
+        std::move(callback), IconsDownloadedResult::kPrimaryPageChanged,
+        IconsMap{}, DownloadedIconsHttpResults{});
+    ScheduleCompletionCallback();
+    return;
+  }
+
   completion_callback_ =
       base::BindOnce(std::move(callback), icons_downloaded_result_,
                      std::move(icons_map_), std::move(icons_http_results_));

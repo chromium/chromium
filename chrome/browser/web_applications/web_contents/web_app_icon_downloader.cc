@@ -25,6 +25,7 @@
 #include "chrome/browser/web_applications/web_app_install_utils.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "net/http/http_status_code.h"
@@ -42,37 +43,30 @@ base::FeatureParam<base::TimeDelta> kTimeoutTime(
     "timeout_time",
     WebAppIconDownloader::kDefaultSecondsToWaitForIconDownloading);
 
-// TODO(b/302531937): Make this a utility that can be used through out the
-// web_applications/ system.
-bool WebContentsShuttingDown(content::WebContents* web_contents) {
-  return !web_contents || web_contents->IsBeingDestroyed() ||
-         web_contents->GetBrowserContext()->ShutdownStarted();
-}
-
 }  // namespace
 
 WebAppIconDownloader::WebAppIconDownloader() = default;
 WebAppIconDownloader::~WebAppIconDownloader() = default;
 
-void WebAppIconDownloader::Start(content::WebContents* web_contents,
+void WebAppIconDownloader::Start(base::WeakPtr<content::Page> page,
                                  const IconUrlSizeSet& extra_icon_urls,
                                  WebAppIconDownloaderCallback callback,
                                  IconDownloaderOptions options) {
   // Cannot call start more than once.
   CHECK_EQ(pending_requests(), 0ul);
-  CHECK(web_contents);
-  CHECK(!web_contents->IsBeingDestroyed());
-  Observe(web_contents);
   callback_ = std::move(callback);
   options_ = options;
 
-  if (WebContentsShuttingDown(web_contents)) {
+  content::WebContents* web_contents = GetLivePrimaryWebContents(page);
+  if (!web_contents) {
     // Reports http status code for the failure.
     CancelDownloads(IconsDownloadedResult::kPrimaryPageChanged,
                     DownloadedIconsHttpResults{},
                     WebAppIconDownloaderResult::kPrimaryPageChanged);
     return;
   }
+
+  Observe(web_contents);
 
   if (base::FeatureList::IsEnabled(kIconDownloaderTimeout)) {
     timer_.Start(FROM_HERE, kTimeoutTime.Get(),

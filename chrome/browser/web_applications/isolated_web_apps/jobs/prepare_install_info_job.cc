@@ -22,6 +22,7 @@
 #include "components/webapps/browser/web_contents/web_app_url_loader.h"
 #include "components/webapps/isolated_web_apps/types/source.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "third_party/blink/public/common/manifest/manifest_util.h"
@@ -166,6 +167,8 @@ void PrepareInstallInfoJob::OnLoadInstallUrl(
     return;
   }
 
+  loaded_page_ = web_contents_->GetPrimaryPage().GetWeakPtr();
+
   std::move(next_step_callback).Run();
 }
 
@@ -283,8 +286,8 @@ void PrepareInstallInfoJob::ParseInstallInfoFromManifest(
       ManifestToWebAppInstallInfoJob::CreateAndStart(
           *manifest_, *data_retriever_.get(),
           /*background_installation=*/false,
-          webapps::WebappInstallSource::IWA_GRAPHICAL_INSTALLER,
-          web_contents_->GetWeakPtr(), [](IconUrlSizeSet& icon_url_size_set) {},
+          webapps::WebappInstallSource::IWA_GRAPHICAL_INSTALLER, loaded_page_,
+          [](IconUrlSizeSet& icon_url_size_set) {},
           manifest_to_info_debug_data_,
           base::BindOnce(
               &PrepareInstallInfoJob::OnGettingInstallInfoFromManifest,

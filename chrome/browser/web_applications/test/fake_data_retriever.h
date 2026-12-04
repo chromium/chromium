@@ -20,6 +20,10 @@
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "url/gurl.h"
 
+namespace content {
+class Page;
+}  // namespace content
+
 namespace web_app {
 
 // All WebAppDataRetriever operations are async, so this class posts tasks
@@ -42,10 +46,9 @@ class FakeDataRetriever : public WebAppDataRetriever {
       content::WebContents* web_contents,
       CheckInstallabilityCallback callback,
       std::optional<webapps::InstallableParams> params) override;
-  void GetIcons(content::WebContents* web_contents,
+  void GetIcons(base::WeakPtr<content::Page> page,
                 const IconUrlSizeSet& icon_urls,
-                bool skip_page_favicons,
-                bool fail_all_if_any_fail,
+                IconDownloaderOptions options,
                 GetIconsCallback callback) override;
 
   // Set info to respond on |GetWebAppInstallInfo|.

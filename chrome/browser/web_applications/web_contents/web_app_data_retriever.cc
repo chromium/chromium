@@ -34,6 +34,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/page_manifest_manager.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
@@ -214,19 +215,16 @@ void WebAppDataRetriever::GetPrimaryPageFirstSpecifiedManifest(
                      weak_ptr_factory_.GetWeakPtr()));
 }
 
-void WebAppDataRetriever::GetIcons(content::WebContents* web_contents,
+void WebAppDataRetriever::GetIcons(base::WeakPtr<content::Page> page,
                                    const IconUrlSizeSet& icon_urls,
-                                   bool download_page_favicons,
-                                   bool fail_all_if_any_fail,
+                                   IconDownloaderOptions options,
                                    GetIconsCallback callback) {
-  CHECK(!web_contents->IsBeingDestroyed(), base::NotFatalUntil::M162);
-  Observe(web_contents);
-
   // Concurrent calls are not allowed.
   CHECK(!HasPendingCall());
   get_icons_callback_ = std::move(callback);
 
-  if (ShouldStopRetrieval()) {
+  content::WebContents* web_contents = GetLivePrimaryWebContents(page);
+  if (!web_contents) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(&WebAppDataRetriever::CallCallbackOnError,
@@ -235,12 +233,11 @@ void WebAppDataRetriever::GetIcons(content::WebContents* web_contents,
     return;
   }
 
-  IconDownloaderOptions options = {
-      .download_page_favicons = download_page_favicons,
-      .fail_all_if_any_fail = fail_all_if_any_fail};
+  Observe(web_contents);
+
   icon_downloader_ = std::make_unique<WebAppIconDownloader>();
   icon_downloader_->Start(
-      web_contents, icon_urls,
+      std::move(page), icon_urls,
       base::BindOnce(&WebAppDataRetriever::OnIconsDownloaded,
                      weak_ptr_factory_.GetWeakPtr()),
       options);

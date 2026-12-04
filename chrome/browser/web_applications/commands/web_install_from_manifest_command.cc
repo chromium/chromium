@@ -122,7 +122,9 @@ void WebInstallFromManifestCommand::StartWithLock(
       ManifestToWebAppInstallInfoJob::CreateAndStart(
           manifest_, *data_retriever_.get(),
           /*background_installation=*/true, kInstallSource,
-          web_contents_lock_->shared_web_contents().GetWeakPtr(),
+          web_contents_lock_->shared_web_contents()
+              .GetPrimaryPage()
+              .GetWeakPtr(),
           [](IconUrlSizeSet& icon_url_size_set) {}, GetMutableDebugValue(),
           base::BindOnce(&WebInstallFromManifestCommand::
                              OnWebAppInstallInfoCreatedShowDialog,
@@ -144,11 +146,9 @@ void WebInstallFromManifestCommand::PrimaryPageChanged(content::Page& page) {
 
 void WebInstallFromManifestCommand::OnWebAppInstallInfoCreatedShowDialog(
     std::unique_ptr<WebAppInstallInfo> install_info) {
-  CHECK(install_info);
-  // Critical origin-spoofing check: if the initiating page navigated to a new
-  // document while we were downloading icons, the dialog would read the wrong
-  // origin. Abort before showing it.
-  if (IsInitiatingPageGone()) {
+  // Abort if the initiating page navigated to a new document while icons were
+  // downloading, or if the manifest job exited early without install info.
+  if (IsInitiatingPageGone() || !install_info) {
     Abort(webapps::InstallResultCode::kCancelledDueToMainFrameNavigation);
     return;
   }

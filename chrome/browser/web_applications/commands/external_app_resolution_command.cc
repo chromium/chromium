@@ -52,6 +52,7 @@
 #include "components/webapps/browser/uninstall_result_code.h"
 #include "components/webapps/browser/web_contents/web_app_url_loader.h"
 #include "components/webapps/common/web_app_id.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -201,6 +202,7 @@ void ExternalAppResolutionCommand::OnUrlLoadedAndBranchInstallation(
       RejectCrossOriginInstallInfo();
       return;
     }
+    loaded_page_ = web_contents_->GetPrimaryPage().GetWeakPtr();
     data_retriever_->GetWebAppInstallInfo(
         web_contents_.get(),
         base::BindOnce(
@@ -396,9 +398,8 @@ void ExternalAppResolutionCommand::RetrieveWebAppInfoFromManifest(
   manifest_to_install_info_job_ =
       ManifestToWebAppInstallInfoJob::CreateAndStart(
           manifest, *data_retriever_.get(),
-          /*background_installation=*/true, install_surface_,
-          web_contents_->GetWeakPtr(), [](IconUrlSizeSet&) {},
-          GetMutableDebugValue(),
+          /*background_installation=*/true, install_surface_, loaded_page_,
+          [](IconUrlSizeSet&) {}, GetMutableDebugValue(),
           base::BindOnce(&ExternalAppResolutionCommand::
                              OnWebAppInstallInfoParsedFromManifest,
                          weak_ptr_factory_.GetWeakPtr()),
@@ -408,9 +409,12 @@ void ExternalAppResolutionCommand::RetrieveWebAppInfoFromManifest(
 void ExternalAppResolutionCommand::OnWebAppInstallInfoParsedFromManifest(
     std::unique_ptr<WebAppInstallInfo> install_info) {
   CHECK(install_params_.has_value());
-  CHECK(web_contents_ && !web_contents_->IsBeingDestroyed());
 
   web_app_info_ = std::move(install_info);
+  if (!web_app_info_) {
+    Abort(webapps::InstallResultCode::kCancelledDueToMainFrameNavigation);
+    return;
+  }
   if (install_params_->install_as_diy) {
     web_app_info_->is_diy_app = true;
     const GURL document_url = web_contents_->GetLastCommittedURL();
@@ -443,9 +447,9 @@ void ExternalAppResolutionCommand::OnPreparedForIconRetrievingForFallbackInfo(
   // `download_page_favicons` is false because `web_contents_` has been reset
   // to `about:blank` and only the icons in `icon_urls` are downloaded.
   data_retriever_->GetIcons(
-      web_contents_.get(), std::move(icon_urls),
-      /*download_page_favicons=*/false,
-      /*fail_all_if_any_fail=*/false,
+      web_contents_->GetPrimaryPage().GetWeakPtr(), std::move(icon_urls),
+      IconDownloaderOptions{.download_page_favicons = false,
+                            .fail_all_if_any_fail = false},
       base::BindOnce(
           &ExternalAppResolutionCommand::OnIconsRetrievedUpgradeLockDescription,
           weak_ptr_factory_.GetWeakPtr()));

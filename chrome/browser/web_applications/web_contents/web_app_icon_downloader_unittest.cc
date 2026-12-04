@@ -17,6 +17,7 @@
 #include "chrome/browser/web_applications/test/web_app_test.h"
 #include "chrome/browser/web_applications/web_app_constants.h"
 #include "chrome/browser/web_applications/web_app_install_utils.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/prerender_test_util.h"
@@ -82,8 +83,8 @@ TEST_F(WebAppIconDownloaderTest, SimpleDownload) {
       test_future;
   WebAppIconDownloader downloader;
 
-  downloader.Start(web_contents(), std::vector<IconUrlWithSize>(),
-                   test_future.GetCallback());
+  downloader.Start(web_contents()->GetPrimaryPage().GetWeakPtr(),
+                   std::vector<IconUrlWithSize>(), test_future.GetCallback());
   const std::vector<gfx::Size> sizes{gfx::Size(32, 32)};
   web_contents_tester()->TestDidDownloadImage(
       /*url=*/favicon_url->icon_url,
@@ -116,8 +117,8 @@ TEST_F(WebAppIconDownloaderTest, NoHTTPStatusCode) {
   favicon_urls.push_back(mojo::Clone(favicon_url));
   web_contents_tester()->TestSetFaviconURL(mojo::Clone(favicon_urls));
 
-  downloader.Start(web_contents(), std::vector<IconUrlWithSize>(),
-                   test_future.GetCallback());
+  downloader.Start(web_contents()->GetPrimaryPage().GetWeakPtr(),
+                   std::vector<IconUrlWithSize>(), test_future.GetCallback());
 
   std::vector<gfx::Size> sizes = {gfx::Size(0, 0)};
   // data: URLs have a 0 HTTP status code.
@@ -166,7 +167,8 @@ TEST_F(WebAppIconDownloaderTest, DownloadMultipleUrls) {
 
   web_contents_tester()->TestSetFaviconURL(mojo::Clone(favicon_urls));
 
-  downloader.Start(web_contents(), extra_urls, test_future.GetCallback());
+  downloader.Start(web_contents()->GetPrimaryPage().GetWeakPtr(), extra_urls,
+                   test_future.GetCallback());
 
   std::vector<gfx::Size> sizes_1(1, gfx::Size(16, 16));
   web_contents_tester()->TestDidDownloadImage(
@@ -228,7 +230,8 @@ TEST_F(WebAppIconDownloaderTest, SkipPageFavicons) {
                          DownloadedIconsHttpResults>
       test_future;
   WebAppIconDownloader downloader;
-  downloader.Start(web_contents(), extra_urls, test_future.GetCallback(),
+  downloader.Start(web_contents()->GetPrimaryPage().GetWeakPtr(), extra_urls,
+                   test_future.GetCallback(),
                    {.download_page_favicons = false});
 
   const std::vector<gfx::Size> sizes_1 = {gfx::Size{16, 16}};
@@ -274,8 +277,8 @@ TEST_F(WebAppIconDownloaderTest, ShuttingDown) {
       /*is_default_icon=*/false));
   web_contents_tester()->TestSetFaviconURL(mojo::Clone(favicon_urls));
 
-  downloader.Start(web_contents(), std::vector<IconUrlWithSize>(),
-                   test_future.GetCallback());
+  downloader.Start(web_contents()->GetPrimaryPage().GetWeakPtr(),
+                   std::vector<IconUrlWithSize>(), test_future.GetCallback());
 
   static_cast<content::WebContentsObserver&>(downloader).WebContentsDestroyed();
 
@@ -299,8 +302,8 @@ TEST_F(WebAppIconDownloaderTest, PageNavigates) {
       /*is_default_icon=*/false));
   web_contents_tester()->TestSetFaviconURL(mojo::Clone(favicon_urls));
 
-  downloader.Start(web_contents(), std::vector<IconUrlWithSize>(),
-                   test_future.GetCallback());
+  downloader.Start(web_contents()->GetPrimaryPage().GetWeakPtr(),
+                   std::vector<IconUrlWithSize>(), test_future.GetCallback());
 
   content::NavigationSimulator::CreateRendererInitiated(
       GURL("https://foo.example"), main_rfh())
@@ -320,7 +323,7 @@ TEST_F(WebAppIconDownloaderTest, PageNavigatesAfterDownload) {
                          DownloadedIconsHttpResults>
       test_future;
   WebAppIconDownloader downloader;
-  downloader.Start(web_contents(),
+  downloader.Start(web_contents()->GetPrimaryPage().GetWeakPtr(),
                    std::vector<IconUrlWithSize>{
                        IconUrlWithSize::CreateForUnspecifiedSize(url)},
                    test_future.GetCallback(),
@@ -361,8 +364,8 @@ TEST_F(WebAppIconDownloaderTest, PageNavigatesSameDocument) {
 
   web_contents_tester()->TestUpdateFaviconURL(mojo::Clone(favicon_urls));
 
-  downloader.Start(web_contents(), std::vector<IconUrlWithSize>(),
-                   test_future.GetCallback());
+  downloader.Start(web_contents()->GetPrimaryPage().GetWeakPtr(),
+                   std::vector<IconUrlWithSize>(), test_future.GetCallback());
 
   content::NavigationSimulator::CreateRendererInitiated(
       GURL("https://foo.example/#test"), main_rfh())
@@ -402,8 +405,8 @@ TEST_F(WebAppIconDownloaderTest, HungAllIconsFail) {
       test_future;
   WebAppIconDownloader downloader;
 
-  downloader.Start(web_contents(), std::vector<IconUrlWithSize>(),
-                   test_future.GetCallback());
+  downloader.Start(web_contents()->GetPrimaryPage().GetWeakPtr(),
+                   std::vector<IconUrlWithSize>(), test_future.GetCallback());
 
   task_runner->FastForwardBy(
       WebAppIconDownloader::kDefaultSecondsToWaitForIconDownloading);
@@ -441,8 +444,9 @@ TEST_F(WebAppIconDownloaderTest, HungFailAllOption) {
 
   // Even if one download succeeds, since the `fail_all_if_any_fail` option is
   // on, it should totally fail.
-  downloader.Start(web_contents(), std::vector<IconUrlWithSize>(),
-                   test_future.GetCallback(), {.fail_all_if_any_fail = true});
+  downloader.Start(web_contents()->GetPrimaryPage().GetWeakPtr(),
+                   std::vector<IconUrlWithSize>(), test_future.GetCallback(),
+                   {.fail_all_if_any_fail = true});
   const std::vector<gfx::Size> sizes{gfx::Size(32, 32)};
   web_contents_tester()->TestDidDownloadImage(
       /*url=*/favicon_url->icon_url,
@@ -486,8 +490,8 @@ TEST_F(WebAppIconDownloaderTest, HungIconSuccess) {
 
   // Even though one icon hangs, the other does not, so we can partially
   // succeed.
-  downloader.Start(web_contents(), std::vector<IconUrlWithSize>(),
-                   test_future.GetCallback());
+  downloader.Start(web_contents()->GetPrimaryPage().GetWeakPtr(),
+                   std::vector<IconUrlWithSize>(), test_future.GetCallback());
 
   const std::vector<gfx::Size> sizes{gfx::Size(32, 32)};
   web_contents_tester()->TestDidDownloadImage(
@@ -541,8 +545,8 @@ TEST_F(WebAppIconDownloaderPrerenderTest, PrerenderedPageNavigates) {
       std::vector<gfx::Size>(), /*is_default_icon=*/false));
 
   web_contents_tester()->TestUpdateFaviconURL(mojo::Clone(favicon_urls));
-  downloader.Start(web_contents(), std::vector<IconUrlWithSize>(),
-                   test_future.GetCallback());
+  downloader.Start(web_contents()->GetPrimaryPage().GetWeakPtr(),
+                   std::vector<IconUrlWithSize>(), test_future.GetCallback());
 
   // Start a prerender and navigate the test page.
   const GURL& prerender_url = GURL("http://foo.example/bar");
@@ -585,7 +589,8 @@ TEST_F(WebAppIconDownloaderTest,
                          DownloadedIconsHttpResults>
       test_future;
   WebAppIconDownloader downloader;
-  downloader.Start(web_contents(), extra_urls, test_future.GetCallback(),
+  downloader.Start(web_contents()->GetPrimaryPage().GetWeakPtr(), extra_urls,
+                   test_future.GetCallback(),
                    {.download_page_favicons = false});
 
   EXPECT_EQ(2u, downloader.pending_requests());
@@ -610,6 +615,107 @@ TEST_F(WebAppIconDownloaderTest,
   ASSERT_EQ(2u, icons_map[svg_url].size());
   EXPECT_EQ(32, icons_map[svg_url][0].width());
   EXPECT_EQ(64, icons_map[svg_url][1].width());
+}
+
+TEST_F(WebAppIconDownloaderTest, NullPageFailsClosed) {
+  const GURL icon_url("https://www.example.com/icon.png");
+  std::vector<IconUrlWithSize> extra_urls = {
+      IconUrlWithSize::CreateForUnspecifiedSize(icon_url),
+  };
+
+  base::test::TestFuture<IconsDownloadedResult, IconsMap,
+                         DownloadedIconsHttpResults>
+      test_future;
+  WebAppIconDownloader downloader;
+  downloader.Start(nullptr, extra_urls, test_future.GetCallback());
+  EXPECT_FALSE(test_future.IsReady());
+
+  EXPECT_EQ(0u, downloader.pending_requests());
+  EXPECT_THAT(test_future.Get(),
+              FieldsAre(IconsDownloadedResult::kPrimaryPageChanged, IsEmpty(),
+                        IsEmpty()));
+}
+
+TEST_F(WebAppIconDownloaderTest, StalePageAfterNavigationFailsClosed) {
+  base::WeakPtr<content::Page> old_page =
+      web_contents()->GetPrimaryPage().GetWeakPtr();
+  ASSERT_TRUE(old_page);
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://other.example/"));
+
+  const GURL icon_url("https://www.example.com/icon.png");
+  std::vector<IconUrlWithSize> extra_urls = {
+      IconUrlWithSize::CreateForUnspecifiedSize(icon_url),
+  };
+
+  base::test::TestFuture<IconsDownloadedResult, IconsMap,
+                         DownloadedIconsHttpResults>
+      test_future;
+  WebAppIconDownloader downloader;
+  downloader.Start(old_page, extra_urls, test_future.GetCallback());
+  EXPECT_FALSE(test_future.IsReady());
+
+  EXPECT_EQ(0u, downloader.pending_requests());
+  EXPECT_THAT(test_future.Get(),
+              FieldsAre(IconsDownloadedResult::kPrimaryPageChanged, IsEmpty(),
+                        IsEmpty()));
+}
+
+TEST_F(WebAppIconDownloaderTest, DeleteContentsDuringDownloadFailsClosed) {
+  const GURL icon_url("https://www.example.com/icon.png");
+  std::vector<IconUrlWithSize> extra_urls = {
+      IconUrlWithSize::CreateForUnspecifiedSize(icon_url),
+  };
+
+  base::test::TestFuture<IconsDownloadedResult, IconsMap,
+                         DownloadedIconsHttpResults>
+      test_future;
+  WebAppIconDownloader downloader;
+  downloader.Start(web_contents()->GetPrimaryPage().GetWeakPtr(), extra_urls,
+                   test_future.GetCallback(),
+                   {.download_page_favicons = false});
+  DeleteContents();
+  EXPECT_FALSE(test_future.IsReady());
+
+  EXPECT_THAT(test_future.Get(),
+              FieldsAre(IconsDownloadedResult::kPrimaryPageChanged, IsEmpty(),
+                        IsEmpty()));
+}
+
+TEST_F(WebAppIconDownloaderPrerenderTest,
+       PrerenderedNonPrimaryPageFailsClosed) {
+  content::test::ScopedPrerenderWebContentsDelegate web_contents_delegate(
+      *web_contents());
+
+  NavigateAndCommit(GURL("http://foo.example"));
+  const GURL prerender_url("http://foo.example/bar");
+  content::RenderFrameHost* prerender_frame =
+      content::WebContentsTester::For(web_contents())
+          ->AddPrerenderAndCommitNavigation(prerender_url);
+  ASSERT_EQ(prerender_frame->GetLifecycleState(),
+            content::RenderFrameHost::LifecycleState::kPrerendering);
+  base::WeakPtr<content::Page> prerender_page =
+      prerender_frame->GetPage().GetWeakPtr();
+  ASSERT_TRUE(prerender_page);
+  ASSERT_FALSE(prerender_page->IsPrimary());
+
+  const GURL icon_url("http://foo.example/icon.png");
+  std::vector<IconUrlWithSize> extra_urls = {
+      IconUrlWithSize::CreateForUnspecifiedSize(icon_url),
+  };
+
+  base::test::TestFuture<IconsDownloadedResult, IconsMap,
+                         DownloadedIconsHttpResults>
+      test_future;
+  WebAppIconDownloader downloader;
+  downloader.Start(prerender_page, extra_urls, test_future.GetCallback());
+  EXPECT_FALSE(test_future.IsReady());
+
+  EXPECT_EQ(0u, downloader.pending_requests());
+  EXPECT_THAT(test_future.Get(),
+              FieldsAre(IconsDownloadedResult::kPrimaryPageChanged, IsEmpty(),
+                        IsEmpty()));
 }
 
 }  // namespace

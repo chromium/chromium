@@ -39,7 +39,9 @@
 #include "components/services/app_service/public/cpp/share_target.h"
 #include "components/webapps/browser/installable/installable_logging.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/test/navigation_simulator.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
@@ -888,8 +890,8 @@ TEST_F(ManifestToWebAppInstallInfoJobTest, DeferIconFetching) {
   auto job = ManifestToWebAppInstallInfoJob::CreateAndStart(
       manifest, *retriever.get(), /*background_installation=*/false,
       webapps::WebappInstallSource::OMNIBOX_INSTALL_ICON,
-      web_contents()->GetWeakPtr(), [](IconUrlSizeSet&) {}, debug_data,
-      future.GetCallback(), options);
+      web_contents()->GetPrimaryPage().GetWeakPtr(), [](IconUrlSizeSet&) {},
+      debug_data, future.GetCallback(), options);
   ASSERT_TRUE(future.Wait(base::RunLoop::Type::kNestableTasksAllowed));
 
   std::unique_ptr<WebAppInstallInfo> web_app_info = future.Take();
@@ -906,7 +908,8 @@ TEST_F(ManifestToWebAppInstallInfoJobTest, DeferIconFetching) {
       base::BindLambdaForTesting([&]() { product_icon_fetched = true; });
 
   base::test::TestFuture<void> icons_fetched;
-  job->FetchIcons(*web_app_info, *web_contents(), icons_fetched.GetCallback(),
+  job->FetchIcons(*web_app_info, web_contents()->GetPrimaryPage().GetWeakPtr(),
+                  icons_fetched.GetCallback(),
                   /*icon_url_modifications=*/std::nullopt,
                   {.shortcut_menu_item_icons = false});
   ASSERT_TRUE(icons_fetched.Wait(base::RunLoop::Type::kNestableTasksAllowed));
@@ -2564,6 +2567,92 @@ TEST_F(ManifestToWebAppInstallInfoJobTest,
             web_app_info->trusted_icon_bitmaps.any[kIconSize].width());
   EXPECT_EQ(kIconSize,
             web_app_info->trusted_icon_bitmaps.any[kIconSize].height());
+}
+
+TEST_F(ManifestToWebAppInstallInfoJobTest, NullOrStalePageFailsClosed) {
+  SetupBasicPageState();
+  auto& manifest = GetPageManifest();
+
+  base::DictValue debug_data;
+  base::test::TestFuture<std::unique_ptr<WebAppInstallInfo>> start_future;
+  auto null_page_job = ManifestToWebAppInstallInfoJob::CreateAndStart(
+      manifest, *fake_retriever_, /*background_installation=*/false,
+      webapps::WebappInstallSource::OMNIBOX_INSTALL_ICON, nullptr,
+      [](IconUrlSizeSet&) {}, debug_data, start_future.GetCallback());
+  EXPECT_FALSE(start_future.IsReady());
+  ASSERT_TRUE(start_future.Wait(base::RunLoop::Type::kNestableTasksAllowed));
+  EXPECT_EQ(start_future.Take(), nullptr);
+  EXPECT_EQ(null_page_job->icon_download_result(),
+            IconsDownloadedResult::kPrimaryPageChanged);
+
+  base::DictValue defer_debug_data;
+  base::test::TestFuture<std::unique_ptr<WebAppInstallInfo>> defer_future;
+  WebAppInstallInfoConstructOptions options;
+  options.defer_icon_fetching = true;
+  auto defer_job = ManifestToWebAppInstallInfoJob::CreateAndStart(
+      manifest, *fake_retriever_, /*background_installation=*/false,
+      webapps::WebappInstallSource::OMNIBOX_INSTALL_ICON,
+      web_contents()->GetPrimaryPage().GetWeakPtr(), [](IconUrlSizeSet&) {},
+      defer_debug_data, defer_future.GetCallback(), options);
+  ASSERT_TRUE(defer_future.Wait(base::RunLoop::Type::kNestableTasksAllowed));
+  std::unique_ptr<WebAppInstallInfo> info = defer_future.Take();
+  ASSERT_TRUE(info);
+
+  base::test::TestFuture<void> fetch_future;
+  defer_job->FetchIcons(*info, nullptr, fetch_future.GetCallback());
+  EXPECT_FALSE(fetch_future.IsReady());
+  ASSERT_TRUE(fetch_future.Wait(base::RunLoop::Type::kNestableTasksAllowed));
+  EXPECT_EQ(defer_job->icon_download_result(),
+            IconsDownloadedResult::kPrimaryPageChanged);
+
+  // Stale / navigated-away Page WeakPtr fails closed on CreateAndStart and
+  // FetchIcons.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://foo.example/"));
+  base::WeakPtr<content::Page> stale_page =
+      web_contents()->GetPrimaryPage().GetWeakPtr();
+  ASSERT_TRUE(stale_page);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://bar.example/"));
+
+  base::DictValue stale_debug_data;
+  base::test::TestFuture<std::unique_ptr<WebAppInstallInfo>> stale_future;
+  auto stale_page_job = ManifestToWebAppInstallInfoJob::CreateAndStart(
+      manifest, *fake_retriever_, /*background_installation=*/false,
+      webapps::WebappInstallSource::OMNIBOX_INSTALL_ICON, stale_page,
+      [](IconUrlSizeSet&) {}, stale_debug_data, stale_future.GetCallback());
+  EXPECT_FALSE(stale_future.IsReady());
+  ASSERT_TRUE(stale_future.Wait(base::RunLoop::Type::kNestableTasksAllowed));
+  EXPECT_EQ(stale_future.Take(), nullptr);
+  EXPECT_EQ(stale_page_job->icon_download_result(),
+            IconsDownloadedResult::kPrimaryPageChanged);
+
+  base::WeakPtr<content::Page> defer_stale_page =
+      web_contents()->GetPrimaryPage().GetWeakPtr();
+  ASSERT_TRUE(defer_stale_page);
+  base::DictValue defer_stale_debug_data;
+  base::test::TestFuture<std::unique_ptr<WebAppInstallInfo>> defer_stale_future;
+  auto defer_stale_job = ManifestToWebAppInstallInfoJob::CreateAndStart(
+      manifest, *fake_retriever_, /*background_installation=*/false,
+      webapps::WebappInstallSource::OMNIBOX_INSTALL_ICON, defer_stale_page,
+      [](IconUrlSizeSet&) {}, defer_stale_debug_data,
+      defer_stale_future.GetCallback(), options);
+  ASSERT_TRUE(
+      defer_stale_future.Wait(base::RunLoop::Type::kNestableTasksAllowed));
+  std::unique_ptr<WebAppInstallInfo> defer_stale_info =
+      defer_stale_future.Take();
+  ASSERT_TRUE(defer_stale_info);
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://baz.example/"));
+  base::test::TestFuture<void> fetch_stale_future;
+  defer_stale_job->FetchIcons(*defer_stale_info, defer_stale_page,
+                              fetch_stale_future.GetCallback());
+  EXPECT_FALSE(fetch_stale_future.IsReady());
+  ASSERT_TRUE(
+      fetch_stale_future.Wait(base::RunLoop::Type::kNestableTasksAllowed));
+  EXPECT_EQ(defer_stale_job->icon_download_result(),
+            IconsDownloadedResult::kPrimaryPageChanged);
 }
 
 }  // namespace

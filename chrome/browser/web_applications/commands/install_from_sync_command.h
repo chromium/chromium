@@ -32,6 +32,10 @@
 
 class Profile;
 
+namespace content {
+class Page;
+}  // namespace content
+
 namespace webapps {
 class WebAppUrlLoader;
 enum class WebAppUrlLoaderResult;
@@ -145,6 +149,7 @@ class InstallFromSyncCommand
   std::unique_ptr<webapps::WebAppUrlLoader> url_loader_;
   std::unique_ptr<WebAppDataRetriever> data_retriever_;
   std::unique_ptr<ManifestToWebAppInstallInfoJob> manifest_to_install_info_job_;
+  base::WeakPtr<content::Page> loaded_page_;
   std::unique_ptr<GatherMigrationSourceInfoJob>
       gather_migration_source_info_job_;
   std::unique_ptr<FinalizeInstallOrUpdateJob> install_job_;

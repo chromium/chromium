@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_WEB_APPLICATIONS_COMMANDS_FETCH_INSTALL_INFO_FROM_INSTALL_URL_COMMAND_H_
 
 #include "base/functional/callback_forward.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/web_applications/commands/web_app_command.h"
 #include "chrome/browser/web_applications/jobs/manifest_to_web_app_install_info_job.h"
 #include "chrome/browser/web_applications/locks/shared_web_contents_lock.h"
@@ -15,6 +16,10 @@
 #include "chrome/browser/web_applications/web_app_logging.h"
 #include "components/webapps/browser/installable/installable_logging.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
+
+namespace content {
+class Page;
+}
 
 namespace webapps {
 class WebAppUrlLoader;
@@ -48,7 +53,6 @@ class FetchInstallInfoFromInstallUrlCommand
   void StartWithLock(std::unique_ptr<SharedWebContentsLock> lock) override;
 
  private:
-  bool IsWebContentsDestroyed();
   void OnWebAppUrlLoadedGetWebAppInstallInfo(
       webapps::WebAppUrlLoaderResult result);
   void OnGetWebAppInstallInfo(std::unique_ptr<WebAppInstallInfo> install_info);
@@ -84,6 +88,7 @@ class FetchInstallInfoFromInstallUrlCommand
   std::unique_ptr<webapps::WebAppUrlLoader> url_loader_;
   std::unique_ptr<WebAppDataRetriever> data_retriever_;
   std::unique_ptr<ManifestToWebAppInstallInfoJob> manifest_to_install_info_job_;
+  base::WeakPtr<content::Page> loaded_page_;
 
   base::WeakPtrFactory<FetchInstallInfoFromInstallUrlCommand> weak_ptr_factory_{
       this};

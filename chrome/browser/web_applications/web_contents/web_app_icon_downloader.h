@@ -19,6 +19,10 @@
 
 class SkBitmap;
 
+namespace content {
+class Page;
+}
+
 namespace gfx {
 class Size;
 }
@@ -58,7 +62,9 @@ class WebAppIconDownloader : public content::WebContentsObserver {
   // the web contents (e.g. this allows adding icons from the web app manifest).
   // If `options.download_page_favicons` is true, the page's favicons will also
   // be downloaded.
-  virtual void Start(content::WebContents* web_contents,
+  // If `page` is not a live primary page, `Start()` fails asynchronously with
+  // `IconsDownloadedResult::kPrimaryPageChanged`.
+  virtual void Start(base::WeakPtr<content::Page> page,
                      const IconUrlSizeSet& extra_icon_urls,
                      WebAppIconDownloaderCallback callback,
                      IconDownloaderOptions options = IconDownloaderOptions());

@@ -26,7 +26,7 @@ class Value;
 }  // namespace base
 
 namespace content {
-class WebContents;
+class Page;
 }  // namespace content
 
 namespace web_app {
@@ -102,7 +102,7 @@ class ManifestToWebAppInstallInfoJob {
       WebAppDataRetriever& data_retriever,
       bool background_installation,
       webapps::WebappInstallSource install_source,
-      base::WeakPtr<content::WebContents> web_contents,
+      base::WeakPtr<content::Page> page,
       base::FunctionRef<void(IconUrlSizeSet&)> icon_url_modifications,
       base::DictValue& debug_data,
       WebAppInstallInfoCreationCallback creation_callback,
@@ -122,8 +122,10 @@ class ManifestToWebAppInstallInfoJob {
   // - This will CHECK-fail if called before the callback given to
   //   `CreateAndStart` has been called.
   // - This will CHECK-fail if `defer_icon_fetching` was `false`.
+  // - If `page` is not a live primary page, `FetchIcons` fails closed
+  //   asynchronously with `IconsDownloadedResult::kPrimaryPageChanged`.
   void FetchIcons(WebAppInstallInfo& install_info,
-                  content::WebContents& web_contents,
+                  base::WeakPtr<content::Page> page,
                   base::OnceClosure callback,
                   std::optional<base::FunctionRef<void(IconUrlSizeSet&)>>
                       icon_url_modifications = std::nullopt,
@@ -149,11 +151,12 @@ class ManifestToWebAppInstallInfoJob {
   // raw pointer instead of an unique ptr.
   WebAppInstallInfo& install_info();
 
-  void Start(base::WeakPtr<content::WebContents> web_contents,
+  void Start(base::WeakPtr<content::Page> page,
              base::FunctionRef<void(IconUrlSizeSet&)> icon_url_modifications);
+  void PostPrimaryPageChangedFailure();
   void ParseManifestAndPopulateInfo();
   void FetchIconsInternal(
-      content::WebContents& web_contents,
+      base::WeakPtr<content::Page> page,
       std::optional<base::FunctionRef<void(IconUrlSizeSet&)>>
           icon_url_modifications,
       IconUrlExtractionOptions icon_url_options);

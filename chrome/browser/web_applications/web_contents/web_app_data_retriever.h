@@ -31,6 +31,7 @@ class Manifest;
 }  // namespace blink
 
 namespace content {
+class Page;
 class WebContents;
 }
 
@@ -105,14 +106,13 @@ class WebAppDataRetriever : content::WebContentsObserver {
       content::WebContents& web_contents,
       ManifestCallbackList::CallbackType callback);
 
-  // Downloads icons specified in `icon_urls` and, if `download_page_favicons`
-  // is true, the page's favicons. Runs `callback` with the icon data,
-  // which includes the url for each icon and http results for each url
-  // fetched.
-  virtual void GetIcons(content::WebContents* web_contents,
+  // Downloads icons specified in `icon_urls` and, if
+  // `options.download_page_favicons` is true, the page's favicons. Runs
+  // `callback` with the icon data, which includes the url for each icon and
+  // http results for each url fetched.
+  virtual void GetIcons(base::WeakPtr<content::Page> page,
                         const IconUrlSizeSet& icon_urls,
-                        bool download_page_favicons,
-                        bool fail_all_if_any_fail,
+                        IconDownloaderOptions options,
                         GetIconsCallback callback);
 
   // WebContentsObserver:

@@ -25,6 +25,7 @@
 #include "components/webapps/browser/web_contents/web_app_url_loader.h"
 #include "components/webapps/common/web_page_metadata.mojom.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "third_party/blink/public/mojom/manifest/manifest.mojom.h"
@@ -134,12 +135,20 @@ class FakeWebContentsManager::FakeWebAppIconDownloader
       : manager_(std::move(web_contents_manager)) {}
   ~FakeWebAppIconDownloader() override = default;
 
-  void Start(content::WebContents* web_contents,
+  void Start(base::WeakPtr<content::Page> page,
              const IconUrlSizeSet& extra_icon_urls,
              WebAppIconDownloaderCallback callback,
              IconDownloaderOptions options) override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     CHECK(manager_);
+    content::WebContents* web_contents = GetLivePrimaryWebContents(page);
+    if (!web_contents) {
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(std::move(callback),
+                                    IconsDownloadedResult::kPrimaryPageChanged,
+                                    IconsMap{}, DownloadedIconsHttpResults{}));
+      return;
+    }
     IconsMap icons_map;
     DownloadedIconsHttpResults per_icon_results;
     for (const IconUrlWithSize& icon_url_with_size : extra_icon_urls) {
@@ -201,12 +210,12 @@ class FakeWebContentsManager::FakeWebAppIconDownloader
           << "No url has been loaded on this web contents. " << url.spec();
       auto page_it = manager_->page_state_.find(url);
       if (page_it != manager_->page_state_.end()) {
-        FakeWebContentsManager::FakePageState& page = page_it->second;
-        if (!page.favicon_url.is_empty()) {
-          icons_map[page.favicon_url] = page.favicon;
+        FakeWebContentsManager::FakePageState& page_state = page_it->second;
+        if (!page_state.favicon_url.is_empty()) {
+          icons_map[page_state.favicon_url] = page_state.favicon;
           per_icon_results[IconUrlWithSize::CreateForUnspecifiedSize(
-              page.favicon_url)] = page.favicon.empty() ? 404 : 200;
-          if (page.favicon.empty() && options.fail_all_if_any_fail) {
+              page_state.favicon_url)] = page_state.favicon.empty() ? 404 : 200;
+          if (page_state.favicon.empty() && options.fail_all_if_any_fail) {
             base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
                 FROM_HERE,
                 base::BindOnce(std::move(callback),
@@ -278,6 +287,9 @@ class FakeWebContentsManager::FakeWebAppDataRetriever
   std::optional<blink::Manifest> ResolveManifest(
       FakeWebContentsManager::FakePageState& page,
       const GURL& url) {
+    if (page.return_null_manifest) {
+      return std::nullopt;
+    }
     std::optional<blink::Manifest> manifest =
         page.opt_manifest.has_value() ? page.opt_manifest
                                       : blink::Manifest::CreateDefault(url);
@@ -386,10 +398,9 @@ class FakeWebContentsManager::FakeWebAppDataRetriever
         base::BindOnce(std::move(callback), std::move(manifest_result)));
   }
 
-  void GetIcons(content::WebContents* web_contents,
+  void GetIcons(base::WeakPtr<content::Page> page,
                 const IconUrlSizeSet& extra_favicon_urls,
-                bool download_page_favicons,
-                bool fail_all_if_any_fail,
+                IconDownloaderOptions options,
                 GetIconsCallback callback) override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     CHECK(manager_);
@@ -398,10 +409,9 @@ class FakeWebContentsManager::FakeWebAppDataRetriever
     FakeWebAppIconDownloader* downloader_ptr = fake_downloader.get();
     base::OnceClosure owning_callback =
         base::DoNothingWithBoundArgs(std::move(fake_downloader));
-    downloader_ptr->Start(web_contents, extra_favicon_urls,
+    downloader_ptr->Start(std::move(page), extra_favicon_urls,
                           std::move(callback).Then(std::move(owning_callback)),
-                          {.download_page_favicons = download_page_favicons,
-                           .fail_all_if_any_fail = fail_all_if_any_fail});
+                          options);
   }
 
  private:

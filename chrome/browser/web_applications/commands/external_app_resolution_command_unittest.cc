@@ -103,47 +103,6 @@ class MockWebAppUiManager : public web_app::FakeWebAppUiManager {
               (override));
 };
 
-// Delegates `GetWebAppInstallInfo` and `GetIcons` to a
-// `FakeWebContentsManager`-backed retriever while simulating a page without a
-// manifest so `ExternalAppResolutionCommand` takes its fallback path.
-// Exists because `FakeWebContentsManager::FakePageState` does not yet have a
-// `return_null_manifest` toggle (`ResolveManifest` synthesizes a default
-// manifest when `opt_manifest` is `std::nullopt`).
-class NoManifestFallbackDataRetriever : public WebAppDataRetriever {
- public:
-  explicit NoManifestFallbackDataRetriever(
-      std::unique_ptr<WebAppDataRetriever> delegate)
-      : delegate_(std::move(delegate)) {}
-  ~NoManifestFallbackDataRetriever() override = default;
-
-  void GetWebAppInstallInfo(content::WebContents* web_contents,
-                            GetWebAppInstallInfoCallback callback) override {
-    delegate_->GetWebAppInstallInfo(web_contents, std::move(callback));
-  }
-
-  void CheckInstallabilityAndRetrieveManifest(
-      content::WebContents* web_contents,
-      CheckInstallabilityCallback callback,
-      std::optional<webapps::InstallableParams> params) override {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(std::move(callback), std::nullopt,
-                                  /*valid_manifest_for_web_app=*/false,
-                                  webapps::InstallableStatusCode::NO_MANIFEST));
-  }
-
-  void GetIcons(content::WebContents* web_contents,
-                const IconUrlSizeSet& icon_urls,
-                bool download_page_favicons,
-                bool fail_all_if_any_fail,
-                GetIconsCallback callback) override {
-    delegate_->GetIcons(web_contents, icon_urls, download_page_favicons,
-                        fail_all_if_any_fail, std::move(callback));
-  }
-
- private:
-  std::unique_ptr<WebAppDataRetriever> delegate_;
-};
-
 // TODO: Update tests to use the `FakeWebContentsManager` and set manifest/icons
 // directly on it instead of using `SetDataRetrieverForTesting()`.
 class ExternalAppResolutionCommandTest : public WebAppTest {
@@ -1456,6 +1415,7 @@ TEST_F(ExternalAppResolutionCommandTest,
   auto& page_state =
       fake_web_contents_manager().GetOrCreatePageState(kWebAppUrl);
   page_state.url_load_result = webapps::WebAppUrlLoaderResult::kUrlLoaded;
+  page_state.return_null_manifest = true;
   page_state.opt_metadata =
       FakeWebContentsManager::CreateMetadataWithIconAndTitle(
           u"Fallback App", kFallbackIconUrl, 144);
@@ -1474,9 +1434,7 @@ TEST_F(ExternalAppResolutionCommandTest,
   icon_state.on_icon_fetched =
       base::BindLambdaForTesting([&]() { icon_fetched = true; });
 
-  auto result = InstallAndWait(
-      install_options, std::make_unique<NoManifestFallbackDataRetriever>(
-                           fake_web_contents_manager().CreateDataRetriever()));
+  auto result = InstallAndWait(install_options);
   fake_web_contents_manager().SetPrepareForLoadCallback(base::NullCallback());
 
   EXPECT_EQ(prepare_for_load_calls, 2);
@@ -1510,6 +1468,7 @@ TEST_F(ExternalAppResolutionCommandTest,
     auto& page_state =
         fake_web_contents_manager().GetOrCreatePageState(install_url);
     page_state.url_load_result = webapps::WebAppUrlLoaderResult::kUrlLoaded;
+    page_state.return_null_manifest = true;
     page_state.opt_metadata =
         FakeWebContentsManager::CreateMetadataWithIconAndTitle(
             u"Fallback App", kFallbackIconUrl, 144);
@@ -1529,10 +1488,7 @@ TEST_F(ExternalAppResolutionCommandTest,
     icon_state.on_icon_fetched =
         base::BindLambdaForTesting([&]() { icon_fetched = true; });
 
-    auto result =
-        InstallAndWait(install_options,
-                       std::make_unique<NoManifestFallbackDataRetriever>(
-                           fake_web_contents_manager().CreateDataRetriever()));
+    auto result = InstallAndWait(install_options);
     fake_web_contents_manager().SetPrepareForLoadCallback(base::NullCallback());
     icon_state.on_icon_fetched = base::NullCallback();
 
@@ -1556,6 +1512,7 @@ TEST_F(ExternalAppResolutionCommandTest,
   auto& page_state =
       fake_web_contents_manager().GetOrCreatePageState(kWebAppUrl);
   page_state.url_load_result = webapps::WebAppUrlLoaderResult::kUrlLoaded;
+  page_state.return_null_manifest = true;
   page_state.opt_metadata =
       FakeWebContentsManager::CreateMetadataWithIconAndTitle(
           u"Fallback App", kFallbackIconUrl, 144);
@@ -1577,9 +1534,7 @@ TEST_F(ExternalAppResolutionCommandTest,
   icon_state.on_icon_fetched =
       base::BindLambdaForTesting([&icon_fetched]() { icon_fetched = true; });
 
-  auto result = InstallAndWait(
-      install_options, std::make_unique<NoManifestFallbackDataRetriever>(
-                           fake_web_contents_manager().CreateDataRetriever()));
+  auto result = InstallAndWait(install_options);
   fake_web_contents_manager().SetPrepareForLoadCallback(base::NullCallback());
 
   EXPECT_EQ(prepare_for_load_calls, 2);

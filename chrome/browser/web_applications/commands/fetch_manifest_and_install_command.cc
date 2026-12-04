@@ -54,6 +54,7 @@
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/manifest_icon_downloader.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
@@ -530,11 +531,14 @@ void FetchManifestAndInstallCommand::OnDidCheckForIntentToPlayStore(
     fallback_info = web_app_info_->Clone();
   }
 
+  // Captured inline at job start because `DidFinishNavigation` permits
+  // same-origin navigations prior to icon fetching.
   manifest_to_install_info_job_ =
       ManifestToWebAppInstallInfoJob::CreateAndStart(
           *opt_manifest_, *data_retriever_.get(),
-          /*background_installation=*/false, install_surface_, web_contents_,
-          [](IconUrlSizeSet&) {}, GetMutableDebugValue(),
+          /*background_installation=*/false, install_surface_,
+          web_contents_->GetPrimaryPage().GetWeakPtr(), [](IconUrlSizeSet&) {},
+          GetMutableDebugValue(),
           base::BindOnce(&FetchManifestAndInstallCommand::
                              OnInstallInfoObtainedMergeAndShowDialog,
                          weak_ptr_factory_.GetWeakPtr()),
@@ -548,7 +552,10 @@ void FetchManifestAndInstallCommand::OnInstallInfoObtainedMergeAndShowDialog(
     return;
   }
 
-  CHECK(install_info);
+  if (!install_info) {
+    Abort(webapps::InstallResultCode::kCancelledDueToMainFrameNavigation);
+    return;
+  }
   bool is_promotable_install = true;
 
   // Apply fallback behavior specific changes if needed.
@@ -581,10 +588,12 @@ void FetchManifestAndInstallCommand::OnInstallInfoObtainedMergeAndShowDialog(
       web_app_info_ = std::move(install_info);
       web_app_info_->is_diy_app = true;
 
+      // Re-captured because `DidFinishNavigation` permits same-origin
+      // navigations prior to fallback icon fetching.
       data_retriever_->GetIcons(
-          web_contents_.get(), {},
-          /*download_page_favicons=*/true,
-          /*fail_all_if_any_fail=*/false,
+          web_contents_->GetPrimaryPage().GetWeakPtr(), {},
+          IconDownloaderOptions{.download_page_favicons = true,
+                                .fail_all_if_any_fail = false},
           base::BindOnce(&FetchManifestAndInstallCommand::
                              OnIconsDownloadedForFallbackInfoShowDialog,
                          weak_ptr_factory_.GetWeakPtr()));
