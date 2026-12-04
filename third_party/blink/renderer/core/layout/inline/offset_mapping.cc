@@ -15,6 +15,7 @@
 #include "third_party/blink/renderer/core/layout/block_node.h"
 #include "third_party/blink/renderer/core/layout/inline/inline_node.h"
 #include "third_party/blink/renderer/core/layout/layout_text_fragment.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/text/character.h"
 
 namespace blink {
@@ -118,9 +119,12 @@ void OffsetMappingUnit::AssertValid() const {
 
 const Node* OffsetMappingUnit::AssociatedNode() const {
   if (const auto* text_fragment =
-          DynamicTo<LayoutTextFragment>(layout_object_.Get()))
+          DynamicTo<LayoutTextFragment>(layout_object_.Get())) {
     return text_fragment->AssociatedTextNode();
-  return layout_object_->GetNode();
+  }
+  return RuntimeEnabledFeatures::OffsetMappingSkipPseudoElementEnabled()
+             ? layout_object_->NonPseudoNode()
+             : layout_object_->GetNode();
 }
 
 const Node& OffsetMappingUnit::GetOwner() const {
