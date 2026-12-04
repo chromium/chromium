@@ -1390,8 +1390,9 @@ void FrameSinkManagerImpl::UpdateThrottling() {
 }
 
 bool FrameSinkManagerImpl::ThrottleIntervalHasEffect() const {
-  return !global_throttle_interval_ ||
-         throttle_interval_ > global_throttle_interval_;
+  return !frame_sink_ids_to_throttle_.empty() &&
+         (!global_throttle_interval_ ||
+          throttle_interval_ > global_throttle_interval_);
 }
 
 void FrameSinkManagerImpl::MaybeEraseHitTestQuery(
