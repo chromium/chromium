@@ -23,6 +23,7 @@ source_set("ui") {
     "//ios/chrome/browser/first_run/public:constants",
     "//ios/chrome/browser/first_run/public:features",
     "//ios/chrome/browser/shared/public/features",
+    "//ios/chrome/browser/shared/ui/animated_promo:utils",
     "//ios/chrome/browser/shared/ui/image",
     "//ios/chrome/browser/shared/ui/symbols",
     "//ios/chrome/browser/shared/ui/table_view/content_configuration",
@@ -40,11 +41,15 @@ source_set("ui") {
 
 source_set("unit_tests") {
   testonly = true
-  sources =
-      [ "default_browser_android_switcher_screen_view_controller_unittest.mm" ]
+  sources = [
+    "default_browser_android_switcher_screen_view_controller_unittest.mm",
+    "default_browser_animated_screen_view_controller_unittest.mm",
+  ]
   deps = [
     ":ui",
+    "//base/test:test_support",
     "//ios/chrome/app/strings",
+    "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/test/app:test_support",
     "//testing/gtest",
     "//ui/base",

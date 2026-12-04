@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/default_browser/promo/ui/default_browser_instructions_view_controller.h"
 
+#import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/common/ui/button_stack/button_stack_constants.h"
 #import "ios/chrome/common/ui/instruction_view/instruction_view.h"
@@ -13,7 +14,6 @@
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
-#import "ui/base/device_form_factor.h"
 #import "ui/base/l10n/l10n_util.h"
 
 using DefaultBrowserInstructionsViewControllerTest = PlatformTest;
@@ -150,8 +150,11 @@ TEST_F(DefaultBrowserInstructionsViewControllerTest,
   EXPECT_TRUE(HasTertiaryActionButton(view));
 }
 
-// Test the animation view.
+// Tests that the animation uses dynamic colors instead of a separate dark mode
+// animation.
 TEST_F(DefaultBrowserInstructionsViewControllerTest, AnimationViewTest) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kIOSUseDefaultAppsDestinationForPromos);
   DefaultBrowserInstructionsViewController* instructionsViewController =
       [[DefaultBrowserInstructionsViewController alloc]
               initWithDismissButton:YES
@@ -163,18 +166,7 @@ TEST_F(DefaultBrowserInstructionsViewControllerTest, AnimationViewTest) {
   ASSERT_NE(instructionsViewController, nil);
 
   UIView* animationView = GetAnimationSubview(view);
-  UIView* darkAnimationView = GetDarkAnimationSubview(view);
-
-  BOOL isiPad = ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET;
-
-  // The iPad video uses one dynamic lottie animation for dark mode.
-  EXPECT_NE(animationView, nil);
-  if (isiPad) {
-    EXPECT_EQ(darkAnimationView, nil);
-  } else {
-    EXPECT_NE(darkAnimationView, nil);
-  }
-
+  ASSERT_NE(animationView, nil);
   EXPECT_FALSE(animationView.hidden);
-  EXPECT_EQ(darkAnimationView.hidden, !isiPad);
+  EXPECT_EQ(GetDarkAnimationSubview(view), nil);
 }

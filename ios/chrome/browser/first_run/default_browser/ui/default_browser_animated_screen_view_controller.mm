@@ -10,6 +10,7 @@
 #import "ios/chrome/browser/first_run/public/features.h"
 #import "ios/chrome/browser/first_run/public/first_run_constants.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/animated_promo/animated_promo_utils.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/ui/button_stack/button_stack_configuration.h"
@@ -27,8 +28,6 @@ namespace {
 // Video animation asset names.
 NSString* const kDefaultBrowserAnimation = @"default_browser_animation";
 NSString* const kDefaultBrowserAnimationRtl = @"default_browser_animation_rtl";
-NSString* const kDefaultBrowserAnimationDarkmode =
-    @"default_browser_animation_darkmode";
 NSString* const kDefaultBrowserAnimationRtlDarkmode =
     @"default_browser_animation_rtl_darkmode";
 // TODO(crbug.com/458333601): Update the animations to use the dynamically
@@ -58,6 +57,28 @@ const CGFloat kStackViewSpacing = 10;
 
 // Spacing above the title.
 const CGFloat kTitleTopMarginWhenNoHeaderImage = 30;
+
+// Returns the color provider for the animations using dynamic colors.
+NSDictionary<NSString*, UIColor*>* ColorProvider() {
+  return @{
+    kBlueColor : [UIColor colorNamed:kBlueColor],
+    kBlue600Color : [UIColor colorNamed:kBlue600Color],
+    kGrey200Color : [UIColor colorNamed:kGrey200Color],
+    kPrimaryBackgroundColor : [UIColor colorNamed:kPrimaryBackgroundColor],
+    kSecondaryBackgroundColor : [UIColor colorNamed:kSecondaryBackgroundColor],
+    kDarkerScrimBackgroundColor :
+        [UIColor colorNamed:kDarkerScrimBackgroundColor],
+    kTextPrimaryColor : [UIColor colorNamed:kTextPrimaryColor],
+    // The chevron fill already has ~30% opacity in the Lottie JSON (for What's
+    // New), so strip the color's alpha to avoid multiplying it twice.
+    kLensOverlayConsentDialogAnimationPlayerButtonColor : [[UIColor
+        colorNamed:kLensOverlayConsentDialogAnimationPlayerButtonColor]
+        colorWithAlphaComponent:1.0],
+    kChromeKeypath : [UIColor colorNamed:kTextPrimaryColor],
+    kDefaultBrowserAppKeypath : [UIColor colorNamed:kTextPrimaryColor],
+  };
+}
+
 }  // namespace
 
 @implementation DefaultBrowserAnimatedScreenViewController {
@@ -136,16 +157,20 @@ const CGFloat kTitleTopMarginWhenNoHeaderImage = 30;
 // Returns a content stack that includes the animation and instructions views.
 - (UIStackView*)contentStack:(BOOL)useDefaultAppsDestination {
   [self createAnimationViews:useDefaultAppsDestination];
-  UIStackView* stack = [[UIStackView alloc] initWithArrangedSubviews:@[
-    _animationViewWrapper.animationView,
-    _animationViewWrapperDarkMode.animationView
-  ]];
+  UIStackView* stack = [[UIStackView alloc]
+      initWithArrangedSubviews:@[ _animationViewWrapper.animationView ]];
   [NSLayoutConstraint activateConstraints:@[
     [_animationViewWrapper.animationView.widthAnchor
         constraintEqualToAnchor:stack.widthAnchor],
-    [_animationViewWrapperDarkMode.animationView.widthAnchor
-        constraintEqualToAnchor:stack.widthAnchor],
   ]];
+
+  if (_animationViewWrapperDarkMode) {
+    [stack addArrangedSubview:_animationViewWrapperDarkMode.animationView];
+    [NSLayoutConstraint activateConstraints:@[
+      [_animationViewWrapperDarkMode.animationView.widthAnchor
+          constraintEqualToAnchor:stack.widthAnchor],
+    ]];
+  }
 
   if ([self shouldShowInstructions]) {
     UIView* instructionsView =
@@ -165,10 +190,11 @@ const CGFloat kTitleTopMarginWhenNoHeaderImage = 30;
   return stack;
 }
 
-// Creates the animation views. Sets `_animationViewWrapper` and
-// `_animationViewWrapperDarkMode`.
+// Creates the animation views. Sets `_animationViewWrapper` and, for
+// animations not using dynamic colors, `_animationViewWrapperDarkMode`.
 - (void)createAnimationViews:(BOOL)useDefaultAppsDestination {
   NSString* animationAssetName = nil;
+  // Stays nil for animations using dynamic colors.
   NSString* animationAssetNameDarkMode = nil;
 
   if (useDefaultAppsDestination) {
@@ -186,17 +212,18 @@ const CGFloat kTitleTopMarginWhenNoHeaderImage = 30;
       animationAssetNameDarkMode = kDefaultBrowserAnimationRtlDarkmode;
     } else {
       animationAssetName = kDefaultBrowserAnimation;
-      animationAssetNameDarkMode = kDefaultBrowserAnimationDarkmode;
     }
   }
 
   _animationViewWrapper = [self createAnimation:animationAssetName];
   _animationViewWrapper.animationView.accessibilityIdentifier =
       kDefaultBrowserInstructionsViewAnimationViewId;
-  _animationViewWrapperDarkMode =
-      [self createAnimation:animationAssetNameDarkMode];
-  _animationViewWrapperDarkMode.animationView.accessibilityIdentifier =
-      kDefaultBrowserInstructionsViewDarkAnimationViewId;
+  if (animationAssetNameDarkMode) {
+    _animationViewWrapperDarkMode =
+        [self createAnimation:animationAssetNameDarkMode];
+    _animationViewWrapperDarkMode.animationView.accessibilityIdentifier =
+        kDefaultBrowserInstructionsViewDarkAnimationViewId;
+  }
 
   // Set the text localization.
   NSDictionary* textProvider = @{
@@ -265,8 +292,20 @@ const CGFloat kTitleTopMarginWhenNoHeaderImage = 30;
   return ios::provider::GenerateLottieAnimation(config);
 }
 
-// Selects regular or dark mode animation based on the given style.
+// Selects regular or dark mode animation based on the given style. Animations
+// without a dark mode asset instead have their dynamic colors set again, as
+// they are resolved for the current style when they are set.
 - (void)selectAnimationForStyle:(UIUserInterfaceStyle)style {
+  if (!_animationViewWrapperDarkMode) {
+    NSDictionary<NSString*, UIColor*>* colorProvider = ColorProvider();
+    ConfigureAnimationCustomColors(_animationViewWrapper, colorProvider,
+                                   colorProvider);
+    if (![_animationViewWrapper isAnimationPlaying]) {
+      [_animationViewWrapper play];
+    }
+    return;
+  }
+
   if (style == UIUserInterfaceStyleDark) {
     _animationViewWrapper.animationView.hidden = YES;
     [_animationViewWrapper stop];
