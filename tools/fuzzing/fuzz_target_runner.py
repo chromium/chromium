@@ -13,14 +13,14 @@ Example:
     --target=zlib_inflate_fuzzer --duration=15m \\
     --output-dir=/tmp/pb/zlib/libfuzzer/1
 
-Planned output directory:
-  trial.json      Inputs: target, engine and options, command and env, host.
-  summary.json    Results: exit reason, engine exit code and wall time.
-  logs/           engine.log, the engine's combined stdout and stderr.
-  corpus/ crashes/ work/ home/
+Output directory:
+  logs/engine.log  The engine's combined stdout and stderr.
+  corpus/          Inputs the engine kept.
+  crashes/         Inputs that crashed the target.
+  work/ home/      The engine's cwd and $HOME.
 
 Exit codes:
-  0    The session ran; read summary.json.
+  0    The session ran, whether or not the engine found a crash.
   1    A runner bug (an uncaught Python exception).
   2    Bad flags, build dir or output dir.
   3    The target isn't built in the build dir.
@@ -36,9 +36,14 @@ import enum
 import os
 import pathlib
 import re
+import subprocess
 import sys
 
 import engines
+
+# The dynamic loader exits with this when it can't load the binary, e.g. a
+# shared library or symbol is missing because the build is stale.
+_LOADER_ERROR_EXIT_CODE = 127
 
 
 class ExitCode(enum.IntEnum):
@@ -54,7 +59,7 @@ class ExitCode(enum.IntEnum):
 
 
 class SetupError(Exception):
-  """A problem with the build dir or output dir. Carries the exit code."""
+  """The session could not start. Carries the exit code."""
 
   def __init__(self, message: str, exit_code: ExitCode = ExitCode.BAD_SPEC):
     super().__init__(message)
@@ -63,10 +68,12 @@ class SetupError(Exception):
 
 @dataclasses.dataclass(frozen=True)
 class Layout:
-  """The directory paths within the output directory."""
+  """The paths within the output directory."""
 
   root: pathlib.Path
 
+  # The writable corpus: it starts empty and the engine saves the inputs it
+  # keeps here.
   @property
   def corpus(self) -> pathlib.Path:
     return self.root / 'corpus'
@@ -89,6 +96,11 @@ class Layout:
   def logs(self) -> pathlib.Path:
     return self.root / 'logs'
 
+  # The engine's combined stdout and stderr.
+  @property
+  def engine_log(self) -> pathlib.Path:
+    return self.logs / 'engine.log'
+
   def subdirs(self) -> list[pathlib.Path]:
     return [self.corpus, self.crashes, self.work, self.home, self.logs]
 
@@ -101,12 +113,23 @@ def parse_duration(value: str) -> int:
   else:
     parts = re.findall(r'(\d+)([hms])', value)
     if not parts or ''.join(num + unit for num, unit in parts) != value:
-      raise argparse.ArgumentTypeError('bad duration: %r' % value)
+      raise argparse.ArgumentTypeError(f'bad duration: {value!r}')
     units = {'h': 3600, 'm': 60, 's': 1}
     duration = sum(int(num) * units[unit] for num, unit in parts)
   if duration <= 0:
-    raise argparse.ArgumentTypeError('duration must be positive: %r' % value)
+    raise argparse.ArgumentTypeError(f'duration must be positive: {value!r}')
   return duration
+
+
+def parse_seed(value: str) -> int:
+  """Parses a seed. 0 is rejected because the engines take it to mean a random
+  seed. Negative is rejected since the value wraps to a different fixed seed."""
+  value = value.strip()
+  if not value.isdecimal() or int(value) == 0:
+    raise argparse.ArgumentTypeError(
+      f'seed must be a positive integer: {value!r}'
+    )
+  return int(value)
 
 
 def parse_nonempty(value: str) -> str:
@@ -153,8 +176,8 @@ def session_from_argv(argv: list[str] | None) -> Session:
   )
   parser.add_argument(
     '--seed',
-    type=int,
-    help='Engine RNG seed. If unset, the engine picks a random one.',
+    type=parse_seed,
+    help='Positive engine RNG seed. If unset, the engine picks a random one.',
   )
   # TODO(crbug.com/581948942): Add flags for the engine limits in EngineOptions.
   args = parser.parse_args(argv)
@@ -162,7 +185,9 @@ def session_from_argv(argv: list[str] | None) -> Session:
   return Session(
     adapter=engines.get_adapter(args.engine),
     target=engines.Target(build_dir=args.build_dir, name=args.target),
-    options=engines.EngineOptions(duration_s=args.duration, seed=args.seed),
+    engine_options=engines.EngineOptions(
+      duration_s=args.duration, seed=args.seed
+    ),
     layout=Layout(args.output_dir),
   )
 
@@ -173,22 +198,80 @@ class Session:
 
   adapter: engines.EngineAdapter
   target: engines.Target
-  options: engines.EngineOptions
+  engine_options: engines.EngineOptions
   layout: Layout
-  # TODO(crbug.com/581948942): Add a hard-deadline timeout.
+  # TODO(crbug.com/581948942): Add a hard-deadline timeout, and stop the engine
+  # when the runner is interrupted.
 
   def run(self) -> ExitCode:
     """Runs the session."""
-    # TODO(crbug.com/581948942): Validate build/output dirs, run the engine
-    # via self.adapter.command(), and record trial.json, summary.json, and logs.
-    raise NotImplementedError('fuzz_target_runner.py is a skeleton')
+    # TODO(crbug.com/581948942): Record the session in trial.json (inputs) and
+    # summary.json (results).
+
+    # Check the build before creating anything, so that a missing target leaves
+    # no output dir behind.
+    binary = self.target.binary
+    if not binary.is_file():
+      raise SetupError(
+        f'fuzz target is not built: {binary}', ExitCode.MISSING_BINARY
+      )
+
+    # Create the output dir.
+    root = self.layout.root
+    try:
+      if not root.exists():
+        root.mkdir(parents=True)
+      elif not root.is_dir():
+        raise SetupError(f'output dir is not a directory: {root}')
+      elif any(root.iterdir()):
+        raise SetupError(f'output dir is not empty: {root}')
+      for subdir in self.layout.subdirs():
+        subdir.mkdir()
+    except OSError as e:
+      raise SetupError(f'cannot create the output dir: {e}') from e
+
+    # Run the engine until it stops by itself.
+    command = self.adapter.command(
+      self.target,
+      self.engine_options,
+      corpus_dir=self.layout.corpus,
+      crashes_dir=self.layout.crashes,
+    )
+    # TODO(crbug.com/581948942): Pin the sanitizer options.
+    env = dict(os.environ, HOME=str(self.layout.home))
+    # TODO(crbug.com/581948942): Add an option to also print the engine's
+    # output to stdout.
+    log_path = self.layout.engine_log
+    with open(log_path, 'wb') as log:
+      try:
+        engine = subprocess.run(
+          command,
+          cwd=self.layout.work,
+          env=env,
+          stdin=subprocess.DEVNULL,
+          stdout=log,
+          stderr=subprocess.STDOUT,
+          check=False,
+        )
+      except OSError as e:
+        raise SetupError(
+          f'failed to start the engine: {e}', ExitCode.ENGINE_DID_NOT_START
+        ) from e
+    if engine.returncode == _LOADER_ERROR_EXIT_CODE:
+      raise SetupError(
+        f'the engine could not be loaded, see {log_path}',
+        ExitCode.ENGINE_DID_NOT_START,
+      )
+    # Any other engine exit code is a result, not a runner failure: libFuzzer
+    # exits with a non-zero code when it finds a crash.
+    return ExitCode.OK
 
 
 def main(argv: list[str] | None = None) -> ExitCode:
   try:
     return session_from_argv(argv).run()
   except SetupError as e:
-    print('error: %s' % e, file=sys.stderr)
+    print(f'error: {e}', file=sys.stderr)
     return e.exit_code
 
 

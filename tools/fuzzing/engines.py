@@ -16,7 +16,7 @@ def get_adapter(engine: str) -> EngineAdapter:
   """Returns a new adapter for an engine named in ENGINES."""
   if engine == 'libfuzzer':
     return LibFuzzerAdapter()
-  raise ValueError('unknown engine: %s' % engine)
+  raise ValueError(f'unknown engine: {engine}')
 
 
 @dataclasses.dataclass(frozen=True)
@@ -25,6 +25,10 @@ class Target:
 
   build_dir: pathlib.Path
   name: str
+
+  @property
+  def binary(self) -> pathlib.Path:
+    return self.build_dir / self.name
 
 
 @dataclasses.dataclass(frozen=True)
@@ -53,9 +57,8 @@ class EngineAdapter:
   ) -> list[str]:
     """Returns the command line that runs the target under this engine.
 
-    The binary is <target.build_dir>/<target.name>. The engine writes its corpus
-    into corpus_dir and its crashes into crashes_dir, and stops by itself after
-    options.duration_s.
+    The engine writes its corpus into corpus_dir and its crashes into
+    crashes_dir, and stops by itself after options.duration_s.
     """
     raise NotImplementedError
 
@@ -63,4 +66,24 @@ class EngineAdapter:
 class LibFuzzerAdapter(EngineAdapter):
   name = 'libfuzzer'
 
-  # TODO(crbug.com/581948942): Implement command().
+  def command(
+    self,
+    target: Target,
+    options: EngineOptions,
+    *,
+    corpus_dir: pathlib.Path,
+    crashes_dir: pathlib.Path,
+  ) -> list[str]:
+    command = [
+      str(target.binary),
+      # libFuzzer starts this clock at startup, but only checks it between
+      # mutations: it runs every input of an initial corpus first.
+      f'-max_total_time={options.duration_s}',
+      # libFuzzer puts the crash file name right after the prefix.
+      f'-artifact_prefix={crashes_dir}/',
+    ]
+    if options.seed is not None:
+      command.append(f'-seed={options.seed}')
+    # libFuzzer writes the inputs it keeps into the first corpus dir.
+    command.append(str(corpus_dir))
+    return command
