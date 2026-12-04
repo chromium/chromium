@@ -44,6 +44,13 @@ interface Page {
   // Full state, in reply to RequestState(). Sent on this pipe so that it is
   // ordered with OnUpdate().
   OnState(State state);
+  // Batched updates for the current session, usually every 100 ms while it is
+  // live.
+  // Events are append-only; `first_event_index` is the index of
+  // `new_events[0]` in the session's event list, so that the page can skip
+  // events it already has (e.g. from OnState()) and detect gaps.
+  OnUpdate(Snapshot snapshot, uint64 first_event_index,
+           array<TimelineEvent> new_events);
 };
 
 // Implemented by the browser, one per chrome://ttc-internals page. Serves the

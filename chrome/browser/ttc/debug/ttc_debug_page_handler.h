@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_TTC_DEBUG_TTC_DEBUG_PAGE_HANDLER_H_
 #define CHROME_BROWSER_TTC_DEBUG_TTC_DEBUG_PAGE_HANDLER_H_
 
+#include "base/callback_list.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ttc/debug/ttc_debug.mojom.h"
 #include "chrome/browser/ttc/debug/ttc_debug_session.h"
@@ -41,10 +42,13 @@ class TtcDebugPageHandler : public ttc_debug::mojom::PageHandler {
  private:
   // Returns the session to serve, or null if there is none.
   TtcDebugSession* GetSession();
+  // Sends the page an update of the service's current session.
+  void OnDebugUpdate(const TtcDebugSession::Update& update);
 
   base::WeakPtr<TtcDebugToolsService> service_;
   mojo::Remote<ttc_debug::mojom::Page> page_;
   mojo::Receiver<ttc_debug::mojom::PageHandler> receiver_;
+  base::CallbackListSubscription update_subscription_;
 };
 
 }  // namespace ttc

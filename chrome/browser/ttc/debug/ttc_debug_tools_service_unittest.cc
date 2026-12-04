@@ -5,6 +5,8 @@
 #include "chrome/browser/ttc/debug/ttc_debug_tools_service.h"
 
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
@@ -15,10 +17,36 @@
 #include "chrome/browser/ttc/debug/ttc_debug_session.h"
 #include "chrome/test/base/testing_profile.h"
 #include "content/public/test/browser_task_environment.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace ttc {
 namespace {
+
+using testing::ElementsAre;
+using Updates = std::vector<TtcDebugSession::Update>;
+
+// Records the updates that the service forwards in `updates`.
+TtcDebugToolsService::UpdateCallback RecordIn(Updates* updates) {
+  return base::BindRepeating(
+      [](Updates* updates, const TtcDebugSession::Update& update) {
+        updates->push_back(update);
+      },
+      updates);
+}
+
+// What was passed to TtcDebugSession::OnError(), according to `updates`.
+std::vector<std::string> Errors(const Updates& updates) {
+  std::vector<std::string> errors;
+  for (const TtcDebugSession::Update& update : updates) {
+    for (const TtcDebugSession::TimelineEvent& event : update.new_events) {
+      if (event.kind == TtcDebugSession::EventKind::kError) {
+        errors.push_back(event.label);
+      }
+    }
+  }
+  return errors;
+}
 
 class TtcDebugToolsServiceTest : public testing::Test {
  protected:
@@ -85,6 +113,75 @@ TEST_F(TtcDebugToolsServiceTest, ShutdownDropsTheRecord) {
 TEST_F(TtcDebugToolsServiceTest, SessionsGetTheAudioCap) {
   EXPECT_EQ(service_.BeginSession(nullptr)->recorder().cap_bytes(),
             TtcDebugToolsService::kAudioCapBytes);
+}
+
+// A callback gets the updates of the current session, including one that
+// starts after the callback was added.
+TEST_F(TtcDebugToolsServiceTest, ForwardsUpdatesOfTheCurrentSession) {
+  Updates updates;
+  base::CallbackListSubscription subscription =
+      service_.AddUpdateCallback(RecordIn(&updates));
+
+  service_.BeginSession(nullptr)->OnError("first");
+  task_environment_.FastForwardBy(TtcDebugSession::kFlushInterval);
+  EXPECT_THAT(Errors(updates), ElementsAre("first"));
+
+  TtcDebugSession* second = service_.BeginSession(nullptr);
+  updates.clear();
+  second->OnError("second");
+  task_environment_.FastForwardBy(TtcDebugSession::kFlushInterval);
+  EXPECT_THAT(Errors(updates), ElementsAre("second"));
+  ASSERT_FALSE(updates.empty());
+  EXPECT_EQ(updates.back().first_event_index + updates.back().new_events.size(),
+            second->events().size());
+}
+
+// A session only batches updates while there are callbacks, so a callback
+// isn't sent what happened before it was added, or while there were none.
+TEST_F(TtcDebugToolsServiceTest, UpdatesStartWhenACallbackIsAdded) {
+  TtcDebugSession* session = service_.BeginSession(nullptr);
+  session->OnError("before");
+  task_environment_.FastForwardBy(TtcDebugSession::kFlushInterval);
+
+  Updates updates;
+  base::CallbackListSubscription subscription =
+      service_.AddUpdateCallback(RecordIn(&updates));
+  session->OnError("during");
+  task_environment_.FastForwardBy(TtcDebugSession::kFlushInterval);
+  EXPECT_THAT(Errors(updates), ElementsAre("during"));
+
+  subscription = {};
+  updates.clear();
+  session->OnError("between");
+  task_environment_.FastForwardBy(TtcDebugSession::kFlushInterval);
+
+  subscription = service_.AddUpdateCallback(RecordIn(&updates));
+  session->OnError("after");
+  task_environment_.FastForwardBy(TtcDebugSession::kFlushInterval);
+  EXPECT_THAT(Errors(updates), ElementsAre("after"));
+}
+
+// Every callback gets the updates, and they keep coming until the last
+// callback is gone.
+TEST_F(TtcDebugToolsServiceTest, ForwardsUpdatesToEveryCallback) {
+  TtcDebugSession* session = service_.BeginSession(nullptr);
+  Updates first_updates;
+  Updates second_updates;
+  base::CallbackListSubscription first =
+      service_.AddUpdateCallback(RecordIn(&first_updates));
+  base::CallbackListSubscription second =
+      service_.AddUpdateCallback(RecordIn(&second_updates));
+
+  session->OnError("both");
+  task_environment_.FastForwardBy(TtcDebugSession::kFlushInterval);
+  EXPECT_THAT(Errors(first_updates), ElementsAre("both"));
+  EXPECT_THAT(Errors(second_updates), ElementsAre("both"));
+
+  first = {};
+  session->OnError("second only");
+  task_environment_.FastForwardBy(TtcDebugSession::kFlushInterval);
+  EXPECT_THAT(Errors(first_updates), ElementsAre("both"));
+  EXPECT_THAT(Errors(second_updates), ElementsAre("both", "second only"));
 }
 
 class TtcDebugToolsServiceFactoryTest : public testing::Test {

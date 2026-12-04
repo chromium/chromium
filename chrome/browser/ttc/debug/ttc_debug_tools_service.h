@@ -14,6 +14,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
+#include "chrome/browser/ttc/debug/ttc_debug_session.h"
 #include "components/keyed_service/core/keyed_service.h"
 
 namespace content {
@@ -27,15 +28,21 @@ class TickClock;
 namespace ttc {
 
 class SessionJournal;
-class TtcDebugSession;
 
 // Holds the debug record of the most recent TTC session, for
 // chrome://ttc-internals. Records are kept in memory only: a new TTC session
 // replaces the previous record, and everything is dropped on shutdown.
 //
+// The debug page subscribes here rather than to a session, so that it follows
+// whichever session is current.
+//
 // Only created when both ttc::kTtc and ttc::kTtcDebugTools are enabled.
-class TtcDebugToolsService : public KeyedService {
+class TtcDebugToolsService : public KeyedService,
+                             public TtcDebugSession::Observer {
  public:
+  using UpdateCallback =
+      base::RepeatingCallback<void(const TtcDebugSession::Update&)>;
+
   // Returns the service for `context`, or null if the debug tools are not
   // enabled for it.
   static TtcDebugToolsService* Get(content::BrowserContext* context);
@@ -71,16 +78,31 @@ class TtcDebugToolsService : public KeyedService {
   base::CallbackListSubscription AddSessionChangedCallback(
       base::RepeatingClosure callback);
 
+  // Runs `callback` with the batched updates of current_session(), and with
+  // those of the session that replaces it. A session only batches updates
+  // while there are callbacks, so they cover what happens from then on; the
+  // rest is read from current_session().
+  base::CallbackListSubscription AddUpdateCallback(UpdateCallback callback);
+
   void SetTickClockForTesting(const base::TickClock* clock) { clock_ = clock; }
 
   // KeyedService:
   void Shutdown() override;
 
  private:
+  // TtcDebugSession::Observer:
+  void OnDebugUpdate(const TtcDebugSession::Update& update) override;
+
+  // Stops observing `current_session_` once the last update callback is gone.
+  void OnUpdateCallbackRemoved();
+
   SEQUENCE_CHECKER(sequence_checker_);
 
   std::unique_ptr<TtcDebugSession> current_session_;
   base::RepeatingClosureList session_changed_callbacks_;
+  // `current_session_` is observed exactly while this has callbacks.
+  base::RepeatingCallbackList<void(const TtcDebugSession::Update&)>
+      update_callbacks_;
   raw_ptr<const base::TickClock> clock_;
 
   base::WeakPtrFactory<TtcDebugToolsService> weak_factory_{this};

@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ttc/debug/ttc_debug_page_handler.h"
 
+#include <stdint.h>
+
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -26,6 +28,11 @@ namespace {
 // Records what the handler sends to the page.
 class FakePage : public ttc_debug::mojom::Page {
  public:
+  struct UpdateRecord {
+    uint64_t first_event_index = 0;
+    size_t new_events = 0;
+  };
+
   mojo::PendingRemote<ttc_debug::mojom::Page> BindNewPipeAndPassRemote() {
     return receiver_.BindNewPipeAndPassRemote();
   }
@@ -37,8 +44,15 @@ class FakePage : public ttc_debug::mojom::Page {
   void OnState(ttc_debug::mojom::StatePtr state) override {
     states.push_back(std::move(state));
   }
+  void OnUpdate(
+      ttc_debug::mojom::SnapshotPtr snapshot,
+      uint64_t first_event_index,
+      std::vector<ttc_debug::mojom::TimelineEventPtr> new_events) override {
+    updates.push_back({first_event_index, new_events.size()});
+  }
 
   std::vector<ttc_debug::mojom::StatePtr> states;
+  std::vector<UpdateRecord> updates;
 
  private:
   mojo::Receiver<ttc_debug::mojom::Page> receiver_{this};
@@ -59,6 +73,12 @@ class TtcDebugPageHandlerTest : public testing::Test {
     handler_ = std::make_unique<TtcDebugPageHandler>(
         service_, page_.BindNewPipeAndPassRemote(),
         handler_remote_.BindNewPipeAndPassReceiver());
+  }
+
+  // Delivers pending session updates to the page.
+  void FlushUpdates() {
+    task_environment_.FastForwardBy(TtcDebugSession::kFlushInterval);
+    page_.Flush();
   }
 
   // Requests the state over the PageHandler pipe and returns what the handler
@@ -105,6 +125,30 @@ TEST_F(TtcDebugPageHandlerTest, RequestStateSendsFullState) {
       state->events, [](const auto& event) { return event->kind == "error"; });
   ASSERT_NE(error, state->events.end());
   EXPECT_EQ((*error)->label, "boom");
+}
+
+// The handler passes the session's event index through, so that the page can
+// line updates up with the state it fetched.
+TEST_F(TtcDebugPageHandlerTest, UpdatesCarryTheirFirstEventIndex) {
+  TtcDebugSession* session = service_.BeginSession(/*journal=*/nullptr);
+  session->OnTransportStateChanged(true);
+  CreateHandler();
+  const size_t first_new_event = session->events().size();
+
+  session->OnTransportStateChanged(false);
+  session->OnError("boom");
+  FlushUpdates();
+  session->OnTransportStateChanged(true);
+  FlushUpdates();
+
+  ASSERT_FALSE(page_.updates.empty());
+  EXPECT_EQ(page_.updates[0].first_event_index, first_new_event);
+  uint64_t next = first_new_event;
+  for (const FakePage::UpdateRecord& update : page_.updates) {
+    EXPECT_EQ(update.first_event_index, next);
+    next = update.first_event_index + update.new_events;
+  }
+  EXPECT_EQ(next, session->events().size());
 }
 
 // Every field reaches the page, with the record's names for its states.

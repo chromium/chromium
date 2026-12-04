@@ -10,17 +10,23 @@
 
 import {BrowserProxy} from './browser_proxy.js';
 import {state} from './state.js';
-import type {Snapshot, State} from './ttc_debug.mojom-webui.js';
+import type {Snapshot, State, TimelineEvent} from './ttc_debug.mojom-webui.js';
 
 // ---------------------------------------------------------------------------
 // State updates
 
-// Asks the browser for the full state. The reply arrives as onState().
+// Asks the browser for the full state, unless a request is already pending.
+// The reply arrives as onState(), ordered with onUpdate().
 function requestState() {
+  if (state.awaitingState) {
+    return;
+  }
+  state.awaitingState = true;
   BrowserProxy.getInstance().handler.requestState();
 }
 
 function onState({snapshot, events}: State) {
+  state.awaitingState = false;
   state.events = events;
   setSnapshot(snapshot);
 }
@@ -29,12 +35,33 @@ function setSnapshot(snapshot: Snapshot) {
   state.snapshot = snapshot;
 }
 
+function onUpdate(
+    snapshot: Snapshot, firstEventIndex: bigint, newEvents: TimelineEvent[]) {
+  // The pending OnState() already includes this update.
+  if (state.awaitingState) {
+    return;
+  }
+  // Events may overlap with what OnState() had; skip those. A gap means
+  // updates were missed, so start over.
+  const first = Number(firstEventIndex);
+  if (first > state.events.length) {
+    requestState();
+    return;
+  }
+  const added = newEvents.slice(state.events.length - first);
+  for (const event of added) {
+    state.events.push(event);
+  }
+  setSnapshot(snapshot);
+}
+
 // ---------------------------------------------------------------------------
 // Main
 
 function main() {
   const proxy = BrowserProxy.getInstance();
   proxy.callbackRouter.onState.addListener(onState);
+  proxy.callbackRouter.onUpdate.addListener(onUpdate);
 
   requestState();
 }

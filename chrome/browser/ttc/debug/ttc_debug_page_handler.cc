@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/containers/to_vector.h"
+#include "base/functional/bind.h"
 
 namespace ttc {
 
@@ -34,7 +35,11 @@ TtcDebugPageHandler::TtcDebugPageHandler(
     mojo::PendingReceiver<ttc_debug::mojom::PageHandler> receiver)
     : service_(service.GetWeakPtr()),
       page_(std::move(page)),
-      receiver_(this, std::move(receiver)) {}
+      receiver_(this, std::move(receiver)) {
+  // Unretained is safe: subscriptions are destroyed with this object.
+  update_subscription_ = service.AddUpdateCallback(base::BindRepeating(
+      &TtcDebugPageHandler::OnDebugUpdate, base::Unretained(this)));
+}
 
 TtcDebugPageHandler::~TtcDebugPageHandler() = default;
 
@@ -74,6 +79,11 @@ void TtcDebugPageHandler::RequestState() {
     state->snapshot = EmptySnapshot();
   }
   page_->OnState(std::move(state));
+}
+
+void TtcDebugPageHandler::OnDebugUpdate(const TtcDebugSession::Update& update) {
+  page_->OnUpdate(ToMojo(update.snapshot), update.first_event_index,
+                  ToMojoArray(update.new_events));
 }
 
 }  // namespace ttc
