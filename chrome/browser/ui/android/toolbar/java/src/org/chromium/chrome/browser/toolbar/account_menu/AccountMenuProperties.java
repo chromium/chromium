@@ -37,7 +37,8 @@ public class AccountMenuProperties {
         ItemType.PROMO_CARD,
         ItemType.IDENTITY_CARD,
         ItemType.ERROR_CARD,
-        ItemType.PROFILE_ROW
+        ItemType.PROFILE_ROW,
+        ItemType.SECTION_HEADER
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface ItemType {
@@ -47,6 +48,7 @@ public class AccountMenuProperties {
         int IDENTITY_CARD = 3;
         int ERROR_CARD = 4;
         int PROFILE_ROW = 5;
+        int SECTION_HEADER = 6;
     }
 
     /** Properties for menu items in the Account Menu. */
@@ -251,6 +253,22 @@ public class AccountMenuProperties {
                     .with(IS_SECTION_TOP, isSectionTop)
                     .with(IS_SECTION_BOTTOM, isSectionBottom)
                     .build();
+        }
+    }
+
+    /** Properties for a section header in the Account Menu. */
+    public static class SectionHeaderProperties {
+        /** Title text of the header. */
+        public static final WritableObjectPropertyKey<String> TITLE =
+                new WritableObjectPropertyKey<>();
+
+        public static final PropertyKey[] ALL_KEYS = {TITLE};
+
+        private SectionHeaderProperties() {}
+
+        /** Factory helper to create a PropertyModel. */
+        public static PropertyModel createModel(String title) {
+            return new PropertyModel.Builder(ALL_KEYS).with(TITLE, title).build();
         }
     }
 }

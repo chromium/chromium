@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+
+<!-- A section header in the account menu, e.g. "Other Chrome profiles". -->
+<TextView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingTop="16dp"
+    android:paddingBottom="13dp"
+    android:paddingHorizontal="@dimen/account_menu_card_margin_horizontal"
+    android:accessibilityHeading="true"
+    android:textAppearance="@style/TextAppearance.TextMediumThick.Secondary" />

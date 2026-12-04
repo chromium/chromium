@@ -51,6 +51,7 @@ import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.It
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.MenuItemProperties;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.ProfileRowProperties;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.PromoCardProperties;
+import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.SectionHeaderProperties;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig.NoAccountSigninMode;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig.WithAccountSigninMode;
@@ -639,8 +640,8 @@ public class AccountMenuMediator
     }
 
     /**
-     * Adds a row for each profile in {@link ProfileAttributesStorage} other than the current one,
-     * showing its profile name.
+     * Adds the "Other Chrome profiles" section with a header, then a row for each profile in {@link
+     * ProfileAttributesStorage} other than the current one, showing its profile name.
      */
     // TODO(crbug.com/546299633): Switch to the profile using its token when its row is tapped.
     private void addBrowseAsSection() {
@@ -671,6 +672,13 @@ public class AccountMenuMediator
                 .get(profileRows.size() - 1)
                 .model
                 .set(ProfileRowProperties.IS_SECTION_BOTTOM, true);
+        addBrowseAsHeader();
         mModelList.addAll(profileRows);
+    }
+
+    private void addBrowseAsHeader() {
+        String header = mContext.getString(R.string.profile_menu_profiles_list_title);
+        mModelList.add(
+                new ListItem(ItemType.SECTION_HEADER, SectionHeaderProperties.createModel(header)));
     }
 }

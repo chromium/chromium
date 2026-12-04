@@ -26,6 +26,7 @@ import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.Id
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.MenuItemProperties;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.ProfileRowProperties;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.PromoCardProperties;
+import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.SectionHeaderProperties;
 import org.chromium.chrome.browser.ui.signin.AiTierPillUtils;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 import org.chromium.components.browser_ui.widget.containment.ContainerStyle;
@@ -293,6 +294,15 @@ public class AccountMenuViewBinder {
                             .build();
             ContainmentViewStyler.applyBackgroundStyle(view, style);
             ContainmentViewStyler.applyMargins(view, style);
+        } else {
+            assert false : "Unhandled property key: " + propertyKey;
+        }
+    }
+
+    /** Binds a section header in the Account Menu. */
+    public static void bindSectionHeader(PropertyModel model, View view, PropertyKey propertyKey) {
+        if (propertyKey == SectionHeaderProperties.TITLE) {
+            ((TextView) view).setText(model.get(SectionHeaderProperties.TITLE));
         } else {
             assert false : "Unhandled property key: " + propertyKey;
         }

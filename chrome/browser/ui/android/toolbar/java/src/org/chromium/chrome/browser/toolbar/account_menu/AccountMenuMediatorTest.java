@@ -82,6 +82,7 @@ import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.It
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.MenuItemProperties;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.ProfileRowProperties;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.PromoCardProperties;
+import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.SectionHeaderProperties;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
 import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
 import org.chromium.chrome.test.util.browser.signin.AccountManagerTestRule;
@@ -918,6 +919,7 @@ public class AccountMenuMediatorTest {
         mMediator.updateMenuItems(/* recordShownMetrics= */ false);
 
         for (ListItem item : mModelList) {
+            assertNotEquals(ItemType.SECTION_HEADER, item.type);
             assertNotEquals(ItemType.PROFILE_ROW, item.type);
         }
     }
@@ -940,6 +942,12 @@ public class AccountMenuMediatorTest {
                         TestAccounts.ACCOUNT2.getId(),
                         TestAccounts.MANAGED_ACCOUNT.getId()));
         mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+
+        ListItem headerItem = mModelList.get(mModelList.size() - 4);
+        assertEquals(ItemType.SECTION_HEADER, headerItem.type);
+        assertEquals(
+                mContext.getString(R.string.profile_menu_profiles_list_title),
+                headerItem.model.get(SectionHeaderProperties.TITLE));
 
         ListItem firstRow = mModelList.get(mModelList.size() - 3);
         assertEquals(ItemType.PROFILE_ROW, firstRow.type);

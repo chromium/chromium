@@ -112,6 +112,10 @@ public class AccountMenuCoordinator {
                 ItemType.PROFILE_ROW,
                 new LayoutViewBuilder<>(R.layout.account_menu_item),
                 AccountMenuViewBinder::bindProfileRow);
+        mAdapter.registerType(
+                ItemType.SECTION_HEADER,
+                new LayoutViewBuilder<>(R.layout.account_menu_section_header),
+                AccountMenuViewBinder::bindSectionHeader);
         // TODO(crbug.com/565733817): Remove DIVIDER registration and account_menu_divider.xml when
         // SigninButtonProfileMenuRefinements is launched.
         mAdapter.registerType(
