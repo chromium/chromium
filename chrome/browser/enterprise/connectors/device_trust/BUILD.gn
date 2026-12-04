@@ -12,6 +12,71 @@ source_set("features") {
   public_deps = [ "//base" ]
 }
 
+# Included in both browser_tests and android_browsertests.
+source_set("platform_browser_tests") {
+  testonly = true
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+  configs += [ "//components/enterprise:extra_warnings" ]
+
+  sources = [ "device_trust_browsertest.cc" ]
+
+  data = [ "//chrome/test/data/enterprise/connectors/device_trust/" ]
+
+  deps = [
+    ":features",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/browser/enterprise",
+    "//chrome/browser/enterprise/connectors/device_trust/test:test_support",
+    "//chrome/browser/profiles:profile",
+    "//chrome/test:test_support",
+    "//chrome/test/base:chrome_test_utils",
+    "//components/device_signals/test:test_support",
+    "//components/enterprise/device_trust/core:device_trust_service",
+    "//components/enterprise/device_trust/core:metrics",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//testing/gtest",
+    "//ui/base",
+  ]
+
+  if (is_android) {
+    deps += [ "//chrome/browser/enterprise/connectors/device_trust/attestation/android:test_support" ]
+  } else {
+    deps += [ "//chrome/browser/ui/browser_window" ]
+  }
+
+  if (is_win || is_mac || is_linux) {
+    deps += [
+      "//chrome/browser/enterprise/connectors/device_trust/key_management/browser/commands:test_support",
+      "//chrome/browser/enterprise/connectors/device_trust/key_management/core/persistence:test_support",
+      "//chrome/browser/ui:browser_element_identifiers",
+      "//chrome/test/interaction",
+      "//components/device_signals/core/browser",
+      "//components/enterprise/device_trust/core",
+      "//components/prefs",
+    ]
+  }
+
+  if (is_win) {
+    deps += [
+      "//chrome/browser:browser_process",
+      "//chrome/browser/enterprise/test:test_support",
+      "//chrome/browser/policy",
+      "//components/device_signals/core/common",
+      "//components/device_signals/core/common:features",
+      "//components/enterprise",
+    ]
+  }
+
+  if (is_chromeos) {
+    deps += [
+      "//chrome/browser/ash/attestation",
+      "//chrome/browser/ash/attestation:test_support",
+    ]
+  }
+}
+
 source_set("unit_tests") {
   testonly = true
 

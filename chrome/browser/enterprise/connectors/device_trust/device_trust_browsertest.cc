@@ -2,10 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/test/test_future.h"
@@ -17,21 +19,24 @@
 #include "chrome/browser/enterprise/connectors/device_trust/test/device_trust_browsertest_base.h"
 #include "chrome/browser/enterprise/connectors/device_trust/test/test_constants.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/test/base/in_process_browser_test.h"
-#include "chrome/test/base/mixin_based_in_process_browser_test.h"
+#include "chrome/test/base/chrome_test_utils.h"
 #include "components/device_signals/test/signals_contract.h"
 #include "components/enterprise/device_trust/core/device_trust_service.h"
 #include "components/enterprise/device_trust/core/metrics_utils.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/mock_navigation_handle.h"
 #include "content/public/test/mock_navigation_throttle_registry.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/page_transition_types.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/test/base/in_process_browser_test.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_WIN)
 #include "base/containers/flat_map.h"
@@ -49,10 +54,12 @@
 #include "chrome/browser/ash/attestation/mock_tpm_challenge_key.h"
 #include "chrome/browser/ash/attestation/tpm_challenge_key.h"
 #include "chrome/browser/ash/attestation/tpm_challenge_key_result.h"
+#elif BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/enterprise/connectors/device_trust/attestation/android/test/scoped_fake_attestation_token_generator.h"
 #else
 #include "chrome/browser/enterprise/connectors/device_trust/key_management/browser/commands/scoped_key_rotation_command_factory.h"  // nogncheck
 #include "chrome/browser/enterprise/connectors/device_trust/key_management/core/persistence/scoped_key_persistence_delegate_factory.h"  // nogncheck
-#include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"  // nogncheck
 #include "chrome/test/interaction/interactive_browser_test.h"
 #include "components/device_signals/core/browser/pref_names.h"
 #include "components/enterprise/device_trust/core/device_trust_key_manager.h"
@@ -137,6 +144,33 @@ class DeviceTrustAshBrowserTest : public test::DeviceTrustBrowserTestBase {
 };
 
 using DeviceTrustBrowserTest = DeviceTrustAshBrowserTest;
+#elif BUILDFLAG(IS_ANDROID)
+class DeviceTrustAndroidBrowserTest : public test::DeviceTrustBrowserTestBase {
+ protected:
+  explicit DeviceTrustAndroidBrowserTest(
+      std::optional<DeviceTrustConnectorState> state = std::nullopt)
+      : DeviceTrustBrowserTestBase(std::move(state)) {}
+
+  void SetUpInProcessBrowserTestFixture() override {
+    test::DeviceTrustBrowserTestBase::SetUpInProcessBrowserTestFixture();
+    // android_browsertests has no downstream attestation token delegate, so the
+    // default one fails every request and responses stay unsigned. Fake a
+    // token so that browser-level attestation is signed, as on other
+    // platforms.
+    fake_token_generator_.emplace(std::vector<uint8_t>{0x01, 0x02, 0x03},
+                                  /*error_message=*/std::nullopt);
+  }
+
+  void TearDownInProcessBrowserTestFixture() override {
+    fake_token_generator_.reset();
+    test::DeviceTrustBrowserTestBase::TearDownInProcessBrowserTestFixture();
+  }
+
+ private:
+  std::optional<ScopedFakeAttestationTokenGenerator> fake_token_generator_;
+};
+
+using DeviceTrustBrowserTest = DeviceTrustAndroidBrowserTest;
 #else
 class DeviceTrustDesktopBrowserTest : public test::DeviceTrustBrowserTestBase {
  protected:
@@ -227,10 +261,14 @@ IN_PROC_BROWSER_TEST_F(DeviceTrustBrowserTest, AttestationPrefEmptyList) {
 // navigation handle in incognito mode.
 IN_PROC_BROWSER_TEST_F(DeviceTrustBrowserTest,
                        CreateNavigationThrottleIncognitoMode) {
-  // Add incognito browser for the mock navigation handle.
-  auto* incognito_browser = CreateIncognitoBrowser(browser()->GetProfile());
-  content::MockNavigationHandle mock_nav_handle(
-      incognito_browser->GetTabStripModel()->GetActiveWebContents());
+  // Add incognito web contents for the mock navigation handle.
+  Profile* incognito_profile =
+      chrome_test_utils::GetProfile(this)->GetPrimaryOTRProfile(
+          /*create_if_needed=*/true);
+  std::unique_ptr<content::WebContents> incognito_web_contents =
+      content::WebContents::Create(
+          content::WebContents::CreateParams(incognito_profile));
+  content::MockNavigationHandle mock_nav_handle(incognito_web_contents.get());
   content::MockNavigationThrottleRegistry registry(
       &mock_nav_handle,
       content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
@@ -275,13 +313,13 @@ IN_PROC_BROWSER_TEST_P(DeviceTrustDelayedManagementBrowserTest,
   device_trust_mixin_->EnableUserInlinePolicy();
 
   DTAttestationResult success_result = DTAttestationResult::kSuccess;
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-  // On desktop platforms, consent is required when the device is not managed.
+#if !BUILDFLAG(IS_CHROMEOS)
+  // Consent is required when the device is not managed.
   device_trust_mixin_->SetConsentGiven(true);
 
   // Also, attestation is not yet supported.
   success_result = DTAttestationResult::kSuccessNoSignature;
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
   ResetState();
   TriggerUrlNavigation();
@@ -302,8 +340,8 @@ INSTANTIATE_TEST_SUITE_P(ManagedState,
 // Tests that signal values respect the expected format and is filled-out as
 // expect per platform.
 IN_PROC_BROWSER_TEST_F(DeviceTrustBrowserTest, SignalsContract) {
-  auto* device_trust_service =
-      DeviceTrustServiceFactory::GetForProfile(browser()->GetProfile());
+  auto* device_trust_service = DeviceTrustServiceFactory::GetForProfile(
+      chrome_test_utils::GetProfile(this));
   ASSERT_TRUE(device_trust_service);
 
   base::test::TestFuture<base::DictValue> future;
@@ -766,6 +804,10 @@ INSTANTIATE_TEST_SUITE_P(
                      /*is_device_inline_flow_enabled=*/testing::Values(false),
                      /*is_consent_policy_enabled=*/testing::Values(false)));
 
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
+#if !BUILDFLAG(IS_CHROMEOS)
+
 class DeviceTrustPolicyLevelBrowserTest
     : public DeviceTrustBrowserTest,
       public testing::WithParamInterface<
@@ -837,7 +879,54 @@ INSTANTIATE_TEST_SUITE_P(
                      /*will_trigger_device_inline_flow=*/testing::Bool(),
                      /*will_trigger_user_inline_flow=*/testing::Bool()));
 
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+// Tests that a managed user's attestation flow doesn't start without consent
+// where consent is required, and starts once the user consents. Navigations
+// without a user gesture don't show the consent dialog on desktop.
+class DeviceTrustMissingConsentBrowserTest
+    : public DeviceTrustBrowserTest,
+      public testing::WithParamInterface<
+          /* Whether the browser is cloud-managed. The managed user is never
+          affiliated with it. */
+          bool> {
+ protected:
+  DeviceTrustMissingConsentBrowserTest()
+      : DeviceTrustBrowserTest(DeviceTrustConnectorState({
+            .affiliated = false,
+            .cloud_user_management_level = DeviceTrustManagementLevel({
+                .is_managed = true,
+                .is_inline_policy_enabled = true,
+            }),
+            .cloud_machine_management_level = DeviceTrustManagementLevel({
+                .is_managed = GetParam(),
+                .is_inline_policy_enabled = false,
+            }),
+        })) {}
+};
+
+IN_PROC_BROWSER_TEST_P(DeviceTrustMissingConsentBrowserTest,
+                       AttestationStartsAfterConsent) {
+  TriggerUrlNavigation();
+  VerifyNoInlineFlowOccurred();
+
+  device_trust_mixin_->SetConsentGiven(true);
+
+  ResetState();
+  TriggerUrlNavigation();
+  // Only the user-level attestation runs, and it doesn't sign the response
+  // outside ChromeOS.
+  VerifyAttestationFlowSuccessful(DTAttestationResult::kSuccessNoSignature,
+                                  DTAttestationPolicyLevel::kUser);
+}
+
+INSTANTIATE_TEST_SUITE_P(UnmanagedBrowser,
+                         DeviceTrustMissingConsentBrowserTest,
+                         testing::Values(false));
+
+INSTANTIATE_TEST_SUITE_P(UnaffiliatedUser,
+                         DeviceTrustMissingConsentBrowserTest,
+                         testing::Values(true));
+
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_CHROMEOS)
 

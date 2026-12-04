@@ -2695,7 +2695,6 @@ source_set("browser_tests") {
     "//components/embedder_support",
     "//components/enterprise:test_support",
     "//components/enterprise/browser/promotion",
-    "//components/enterprise/device_trust/core:device_trust_service",
     "//components/enterprise/isolated_mode:test_support",
     "//components/infobars/content",
     "//components/infobars/core",
@@ -3164,31 +3163,14 @@ source_set("browser_tests") {
       deps += [
         "//chrome/browser/enterprise/connectors/test:test_support",
         "//chrome/browser/ui/webui:chrome_web_contents_handler",
+        "//components/device_signals/test:test_support",
         "//components/enterprise/buildflags",
         "//components/enterprise/connectors/core",
       ]
     }
-    if (is_win || is_linux || is_mac || is_chromeos) {
-      sources += [ "//chrome/browser/enterprise/connectors/device_trust/device_trust_browsertest.cc" ]
-
-      deps += [
-        "//chrome/browser/enterprise/connectors/device_trust:features",
-        "//chrome/browser/enterprise/connectors/device_trust/test:test_support",
-        "//components/device_signals/core/common",
-        "//components/device_signals/core/common:features",
-        "//components/device_signals/test:test_support",
-        "//components/enterprise/connectors/core",
-        "//components/enterprise/device_trust/core:metrics",
-      ]
-    }
 
     if (is_win || is_linux || is_mac) {
-      deps += [
-        "//chrome/browser/enterprise/connectors/device_trust/key_management/browser/commands:test_support",
-        "//chrome/browser/enterprise/connectors/device_trust/key_management/core/persistence:test_support",
-        "//chrome/browser/ui/webui/app_home:mojo_bindings",
-        "//components/device_signals/core/browser",
-      ]
+      deps += [ "//chrome/browser/ui/webui/app_home:mojo_bindings" ]
     }
 
     deps += [
