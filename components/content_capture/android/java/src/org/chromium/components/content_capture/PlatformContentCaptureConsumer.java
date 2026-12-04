@@ -45,7 +45,7 @@ public class PlatformContentCaptureConsumer implements ContentCaptureConsumer {
             Context context,
             View view,
             @Nullable ViewStructure structure,
-            WebContents unused_webContents) {
+            @Nullable WebContents unused_webContents) {
         if (!PlatformContentCaptureController.lazyInit().shouldStartCapture()) {
             return null;
         }

@@ -2397,12 +2397,13 @@ public class CompositorViewHolder extends FrameLayout
         Tab foregroundTab = getForegroundTab();
         if (foregroundTab != null) initializeTab(foregroundTab);
 
+        // The WebContents is null if there is no tab, or if the tab has none. Content capture then
+        // captures nothing.
         if (mOnscreenContentProvider == null) {
             mOnscreenContentProvider =
-                    new OnscreenContentProvider(
-                            getContext(), this, assumeNonNull(getWebContents()));
+                    new OnscreenContentProvider(getContext(), this, getWebContents());
         } else {
-            mOnscreenContentProvider.onWebContentsChanged(assumeNonNull(getWebContents()));
+            mOnscreenContentProvider.onWebContentsChanged(getWebContents());
         }
     }
 

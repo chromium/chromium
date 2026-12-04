@@ -50,13 +50,17 @@ public class OnscreenContentProvider {
 
     private ContentCaptureMetadata.Builder mMetadataBuilder = ContentCaptureMetadata.newBuilder();
 
-    private WeakReference<WebContents> mWebContents;
+    private WeakReference<@Nullable WebContents> mWebContents;
+
+    // Whether destroy() was called. onWebContentsChanged() does not create the native object after
+    // that.
+    private boolean mDestroyed;
 
     public OnscreenContentProvider(
             Context context,
             View view,
             @Nullable ViewStructure structure,
-            WebContents webContents) {
+            @Nullable WebContents webContents) {
         mWebContents = new WeakReference<>(webContents);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -71,11 +75,12 @@ public class OnscreenContentProvider {
         }
     }
 
-    public OnscreenContentProvider(Context context, View view, WebContents webContents) {
+    public OnscreenContentProvider(Context context, View view, @Nullable WebContents webContents) {
         this(context, view, null, webContents);
     }
 
     public void destroy() {
+        mDestroyed = true;
         destroyNativeObject();
     }
 
@@ -103,12 +108,23 @@ public class OnscreenContentProvider {
         if (mContentCaptureConsumers.isEmpty()) destroyNativeObject();
     }
 
-    public void onWebContentsChanged(WebContents current) {
+    /**
+     * Switches content capture to another WebContents. If content capture has not started because
+     * there was no WebContents, starts it for this one.
+     *
+     * @param current The WebContents to capture content from, or null to stop capturing content
+     *     from the previous one.
+     */
+    public void onWebContentsChanged(@Nullable WebContents current) {
         mWebContents = new WeakReference<>(current);
         if (mNativeOnscreenContentProviderAndroid != null) {
             OnscreenContentProviderJni.get()
                     .onWebContentsChanged(
                             assumeNonNull(mNativeOnscreenContentProviderAndroid), current);
+        } else if (!mDestroyed && !mContentCaptureConsumers.isEmpty()) {
+            // The native object is only created for a WebContents, so it does not exist yet if
+            // there was none.
+            createNativeObject();
         }
     }
 
