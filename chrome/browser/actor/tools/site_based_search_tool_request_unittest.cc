@@ -6,20 +6,24 @@
 
 #include <memory>
 #include <string>
-#include <utility>
+#include <variant>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/time/time.h"
 #include "chrome/browser/actor/actor_surface_impl.h"
-#include "chrome/browser/actor/actor_test_util.h"
-#include "chrome/browser/actor/tools/tool.h"
+#include "chrome/browser/actor/execution_engine_dispatcher.h"
+#include "chrome/browser/actor/tools/navigate_tool_request.h"
+#include "chrome/browser/actor/tools/perform_search_tool_request.h"
 #include "chrome/browser/actor/tools/tool_request.h"
+#include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/common/actor/action_result.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/aggregated_journal.h"
-#include "components/actor/core/task_id.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
@@ -79,6 +83,16 @@ class SiteBasedSearchToolRequestTest : public testing::Test {
         template_url_service_->Add(std::make_unique<TemplateURL>(data)));
   }
 
+  // Returns the first action of `request`'s dispatcher: the sub-request it
+  // runs, or its result if it fails without running one.
+  ExecutionEngineDispatcher::NextAction GetFirstAction(
+      const SiteBasedSearchToolRequest& request) {
+    std::unique_ptr<ExecutionEngineDispatcher> dispatcher =
+        request.CreateDispatcher();
+    CHECK(dispatcher);
+    return dispatcher->GetNext(delegate_);
+  }
+
  protected:
   content::BrowserTaskEnvironment task_environment_;
   std::unique_ptr<TestingProfile> profile_;
@@ -92,7 +106,7 @@ class SiteBasedSearchToolRequestTest : public testing::Test {
 };
 
 // Fails with kSiteBasedSearchNotAvailable when the TemplateURLService has not
-// loaded yet (and does not trigger Load()).
+// loaded yet (and does not trigger Load()), without running any tool.
 TEST_F(SiteBasedSearchToolRequestTest, FailsWhenTemplateURLServiceNotLoaded) {
   template_url_service_->set_disable_load(true);
   ASSERT_FALSE(template_url_service_->loaded());
@@ -101,11 +115,13 @@ TEST_F(SiteBasedSearchToolRequestTest, FailsWhenTemplateURLServiceNotLoaded) {
   SiteBasedSearchToolRequest request(actor_surface_->GetHandle(),
                                      GURL("https://example.com/"), "kittens");
 
-  ToolRequest::CreateToolResult result =
-      request.CreateTool(TaskId(1), delegate_);
-  EXPECT_EQ(result.result->code,
+  ExecutionEngineDispatcher::NextAction next = GetFirstAction(request);
+  ASSERT_TRUE(std::holds_alternative<ToolResultWithLatencyInfo>(next));
+  const ToolResultWithLatencyInfo& result =
+      std::get<ToolResultWithLatencyInfo>(next);
+  EXPECT_EQ(result.tool_result.deprecated_action_result()->code,
             mojom::ActionResultCode::kSiteBasedSearchNotAvailable);
-  EXPECT_FALSE(result.tool);
+  EXPECT_EQ(result.tool_name, SiteBasedSearchToolRequest::kName);
   EXPECT_FALSE(template_url_service_->loaded());
 }
 
@@ -116,11 +132,77 @@ TEST_F(SiteBasedSearchToolRequestTest, FailsWhenSiteHasNoRegistrableDomain) {
   SiteBasedSearchToolRequest request(actor_surface_->GetHandle(),
                                      GURL("http://localhost:8080/"), "status");
 
-  ToolRequest::CreateToolResult result =
-      request.CreateTool(TaskId(1), delegate_);
-  EXPECT_EQ(result.result->code,
+  ExecutionEngineDispatcher::NextAction next = GetFirstAction(request);
+  ASSERT_TRUE(std::holds_alternative<ToolResultWithLatencyInfo>(next));
+  EXPECT_EQ(std::get<ToolResultWithLatencyInfo>(next)
+                .tool_result.deprecated_action_result()
+                ->code,
             mojom::ActionResultCode::kSiteBasedSearchNotAvailable);
-  EXPECT_FALSE(result.tool);
+}
+
+// With a search engine for the site, runs a navigation to the site's search
+// results URL.
+TEST_F(SiteBasedSearchToolRequestTest, NavigatesToSiteSearchUrl) {
+  template_url_service_->Load();
+  ASSERT_TRUE(template_url_service_->loaded());
+  AddSiteSearch("example.com");
+
+  SiteBasedSearchToolRequest request(actor_surface_->GetHandle(),
+                                     GURL("https://example.com/"), "kittens");
+
+  ExecutionEngineDispatcher::NextAction next = GetFirstAction(request);
+  ASSERT_TRUE(std::holds_alternative<std::unique_ptr<ToolRequest>>(next));
+  const ToolRequest& sub_request =
+      *std::get<std::unique_ptr<ToolRequest>>(next);
+  ASSERT_EQ(sub_request.Name(), NavigateToolRequest::kName);
+  EXPECT_EQ(static_cast<const NavigateToolRequest&>(sub_request).url(),
+            GURL("https://example.com/search?q=kittens"));
+}
+
+// Without a search engine for the site, runs a default search restricted to the
+// site's registrable domain.
+TEST_F(SiteBasedSearchToolRequestTest, FallsBackToSiteScopedDefaultSearch) {
+  template_url_service_->Load();
+  ASSERT_TRUE(template_url_service_->loaded());
+
+  SiteBasedSearchToolRequest request(actor_surface_->GetHandle(),
+                                     GURL("https://www.example.com/"),
+                                     "  kittens ");
+
+  ExecutionEngineDispatcher::NextAction next = GetFirstAction(request);
+  ASSERT_TRUE(std::holds_alternative<std::unique_ptr<ToolRequest>>(next));
+  const ToolRequest& sub_request =
+      *std::get<std::unique_ptr<ToolRequest>>(next);
+  ASSERT_EQ(sub_request.Name(), PerformSearchToolRequest::kName);
+  EXPECT_EQ(static_cast<const PerformSearchToolRequest&>(sub_request).query(),
+            "kittens site:example.com");
+}
+
+// The search request's result is reported as the result of the
+// `site_based_search` tool.
+TEST_F(SiteBasedSearchToolRequestTest, ReportsSubRequestResultAsOwn) {
+  template_url_service_->Load();
+  ASSERT_TRUE(template_url_service_->loaded());
+  AddSiteSearch("example.com");
+
+  SiteBasedSearchToolRequest request(actor_surface_->GetHandle(),
+                                     GURL("https://example.com/"), "kittens");
+  std::unique_ptr<ExecutionEngineDispatcher> dispatcher =
+      request.CreateDispatcher();
+  ASSERT_TRUE(dispatcher);
+  ASSERT_TRUE(std::holds_alternative<std::unique_ptr<ToolRequest>>(
+      dispatcher->GetNext(delegate_)));
+
+  const base::TimeTicks now = base::TimeTicks::Now();
+  dispatcher->OnToolCompleted(ToolResultWithLatencyInfo(
+      now, now, MakeOkResult(), NavigateToolRequest::kName));
+
+  ExecutionEngineDispatcher::NextAction next = dispatcher->GetNext(delegate_);
+  ASSERT_TRUE(std::holds_alternative<ToolResultWithLatencyInfo>(next));
+  const ToolResultWithLatencyInfo& result =
+      std::get<ToolResultWithLatencyInfo>(next);
+  EXPECT_TRUE(result.tool_result.Ok());
+  EXPECT_EQ(result.tool_name, SiteBasedSearchToolRequest::kName);
 }
 
 }  // namespace

@@ -11,22 +11,30 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
+#include "chrome/browser/actor/composite_tool_dispatcher.h"
+#include "chrome/browser/actor/execution_engine_dispatcher.h"
 #include "chrome/browser/actor/tools/navigate_tool_request.h"
 #include "chrome/browser/actor/tools/perform_search_tool_request.h"
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/registry/tool_definition_builder.h"
 #include "chrome/browser/actor/tools/registry/tool_schema_builder.h"
-#include "chrome/browser/actor/tools/tool.h"
 #include "chrome/browser/actor/tools/tool_delegate.h"
+#include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tool_request_visitor_functor.h"
+#include "chrome/browser/actor/tools/tool_result.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/common/actor/action_result.h"
-#include "components/actor/core/actor_surface.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
+#include "components/search_engines/search_terms_data.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
@@ -115,6 +123,126 @@ std::optional<GURL> FindSiteSearchUrl(
   return std::nullopt;
 }
 
+// Returns the request that runs the search for `query` on the site at
+// `site_url`, resolved synchronously: a navigation to the site's search results
+// URL if the profile has a usable search engine for the site, otherwise a
+// default search engine search for the query restricted to the site with
+// `site:`. Returns an error result if neither is possible.
+base::expected<std::unique_ptr<ToolRequest>, mojom::ActionResultPtr>
+CreateSearchRequest(const ActorSurfaceHandle& actor_surface_handle,
+                    const GURL& site_url,
+                    std::string_view query,
+                    Profile& profile) {
+  if (query.empty()) {
+    return base::unexpected(MakeResult(
+        mojom::ActionResultCode::kArgumentsInvalid,
+        /*requires_page_stabilization=*/false, "Search query is empty."));
+  }
+
+  if (!site_url.is_valid() || !site_url.SchemeIsHTTPOrHTTPS() ||
+      !site_url.has_host()) {
+    return base::unexpected(
+        MakeResult(mojom::ActionResultCode::kArgumentsInvalid,
+                   /*requires_page_stabilization=*/false,
+                   "Site URL must be a valid http(s) URL."));
+  }
+
+  const std::string site_domain = GetSiteDomain(site_url);
+  if (site_domain.empty()) {
+    return base::unexpected(
+        MakeResult(mojom::ActionResultCode::kSiteBasedSearchNotAvailable,
+                   /*requires_page_stabilization=*/false,
+                   base::StrCat({"Can't search ", site_url.host(),
+                                 " because it has no registrable domain."})));
+  }
+
+  TemplateURLService* template_url_service =
+      TemplateURLServiceFactory::GetForProfile(&profile);
+  if (!template_url_service) {
+    return base::unexpected(
+        MakeResult(mojom::ActionResultCode::kSearchServiceUnavailable,
+                   /*requires_page_stabilization=*/false,
+                   "TemplateURLService is unavailable."));
+  }
+
+  if (!template_url_service->loaded()) {
+    return base::unexpected(
+        MakeResult(mojom::ActionResultCode::kSiteBasedSearchNotAvailable,
+                   /*requires_page_stabilization=*/false,
+                   "Search engines haven't loaded yet."));
+  }
+
+  if (std::optional<GURL> search_url = FindSiteSearchUrl(
+          *template_url_service, site_url, site_domain, query)) {
+    return std::make_unique<NavigateToolRequest>(actor_surface_handle,
+                                                 std::move(*search_url));
+  }
+
+  // No usable search engine for the site: search the default search engine
+  // for the query, restricted to the site.
+  return std::make_unique<PerformSearchToolRequest>(
+      actor_surface_handle, base::StrCat({query, " site:", site_domain}));
+}
+
+// Runs `site_based_search` as a composite of existing tools: a
+// `NavigateToolRequest` to the site's search results URL, or a
+// `PerformSearchToolRequest` for the site-scoped default search fallback. The
+// sub-request goes through all of ExecutionEngine's usual checks, and its
+// result is reported as the result of `site_based_search`.
+class SiteBasedSearchDispatcher : public CompositeToolDispatcher {
+ public:
+  SiteBasedSearchDispatcher(ActorSurfaceHandle actor_surface_handle,
+                            GURL site_url,
+                            std::string query,
+                            bool skip_observation_delay)
+      : CompositeToolDispatcher(SiteBasedSearchToolRequest::kName),
+        actor_surface_handle_(actor_surface_handle),
+        site_url_(std::move(site_url)),
+        query_(std::move(query)),
+        skip_observation_delay_(skip_observation_delay) {}
+  ~SiteBasedSearchDispatcher() override = default;
+
+ protected:
+  // CompositeToolDispatcher:
+  StepGenerators GetToolSequence() override {
+    return DefineToolSequence(
+        // First `GetNext()` call: resolve and return the search request, or
+        // fail without running any tool.
+        base::BindOnce(
+            [](SiteBasedSearchDispatcher* self,
+               ToolDelegate& tool_delegate) -> StepResult {
+              base::expected<std::unique_ptr<ToolRequest>,
+                             mojom::ActionResultPtr>
+                  search_request = CreateSearchRequest(
+                      self->actor_surface_handle_, self->site_url_,
+                      self->query_, tool_delegate.GetProfile());
+              if (!search_request.has_value()) {
+                const base::TimeTicks now = base::TimeTicks::Now();
+                return ToolResultWithLatencyInfo(
+                    now, now, std::move(search_request.error()),
+                    SiteBasedSearchToolRequest::kName);
+              }
+              (*search_request)
+                  ->SetSkipObservationDelay(self->skip_observation_delay_);
+              return std::move(*search_request);
+            },
+            base::Unretained(this)),
+
+        // Second `GetNext()` call: report the search request's result as the
+        // result of `site_based_search`.
+        base::BindOnce([](SiteBasedSearchDispatcher* self, ToolDelegate&,
+                          const ToolResultWithLatencyInfo*)
+                           -> StepResult { return self->GetMergedResult(); },
+                       base::Unretained(this)));
+  }
+
+ private:
+  const ActorSurfaceHandle actor_surface_handle_;
+  const GURL site_url_;
+  const std::string query_;
+  const bool skip_observation_delay_;
+};
+
 }  // namespace
 
 SiteBasedSearchToolRequest::SiteBasedSearchToolRequest(
@@ -149,77 +277,17 @@ bool SiteBasedSearchToolRequest::RequiresUrlCheckInCurrentTab() const {
   return false;
 }
 
-base::expected<GURL, mojom::ActionResultPtr>
-SiteBasedSearchToolRequest::ResolveSearchUrl(Profile& profile) const {
-  if (query_.empty()) {
-    return base::unexpected(MakeResult(
-        mojom::ActionResultCode::kArgumentsInvalid,
-        /*requires_page_stabilization=*/false, "Search query is empty."));
-  }
-
-  if (!site_url_.is_valid() || !site_url_.SchemeIsHTTPOrHTTPS() ||
-      !site_url_.has_host()) {
-    return base::unexpected(
-        MakeResult(mojom::ActionResultCode::kArgumentsInvalid,
-                   /*requires_page_stabilization=*/false,
-                   "Site URL must be a valid http(s) URL."));
-  }
-
-  const std::string site_domain = GetSiteDomain(site_url_);
-  if (site_domain.empty()) {
-    return base::unexpected(
-        MakeResult(mojom::ActionResultCode::kSiteBasedSearchNotAvailable,
-                   /*requires_page_stabilization=*/false,
-                   base::StrCat({"Can't search ", site_url_.host(),
-                                 " because it has no registrable domain."})));
-  }
-
-  TemplateURLService* template_url_service =
-      TemplateURLServiceFactory::GetForProfile(&profile);
-  if (!template_url_service) {
-    return base::unexpected(
-        MakeResult(mojom::ActionResultCode::kSearchServiceUnavailable,
-                   /*requires_page_stabilization=*/false,
-                   "TemplateURLService is unavailable."));
-  }
-
-  if (!template_url_service->loaded()) {
-    return base::unexpected(
-        MakeResult(mojom::ActionResultCode::kSiteBasedSearchNotAvailable,
-                   /*requires_page_stabilization=*/false,
-                   "Search engines haven't loaded yet."));
-  }
-
-  if (std::optional<GURL> search_url = FindSiteSearchUrl(
-          *template_url_service, site_url_, site_domain, query_)) {
-    return std::move(*search_url);
-  }
-
-  // No usable search engine for the site: search the default search engine
-  // for the query, restricted to the site.
-  return PerformSearchToolRequest::ResolveDefaultSearchUrl(
-      profile, base::StrCat({query_, " site:", site_domain}));
-}
-
 ToolRequest::CreateToolResult SiteBasedSearchToolRequest::CreateTool(
     TaskId task_id,
     ToolDelegate& tool_delegate) const {
-  ActorSurface* actor_surface = GetActorSurfaceHandle().Get();
-  if (!actor_surface) {
-    return {/*tool=*/nullptr,
-            MakeResult(mojom::ActionResultCode::kTabWentAway,
-                       /*requires_page_stabilization=*/false,
-                       "The target surface is no longer present.")};
-  }
+  // ExecutionEngine runs this request through `CreateDispatcher()` instead.
+  NOTREACHED();
+}
 
-  base::expected<GURL, mojom::ActionResultPtr> search_url =
-      ResolveSearchUrl(tool_delegate.GetProfile());
-  if (!search_url.has_value()) {
-    return {/*tool=*/nullptr, std::move(search_url.error())};
-  }
-
-  return NavigateToolRequest(GetActorSurfaceHandle(), std::move(*search_url))
-      .CreateTool(task_id, tool_delegate);
+std::unique_ptr<ExecutionEngineDispatcher>
+SiteBasedSearchToolRequest::CreateDispatcher() const {
+  return std::make_unique<SiteBasedSearchDispatcher>(
+      GetActorSurfaceHandle(), site_url_, query_, ShouldSkipObservationDelay());
 }
 
 void SiteBasedSearchToolRequest::Apply(ToolRequestVisitorFunctor& f) const {
