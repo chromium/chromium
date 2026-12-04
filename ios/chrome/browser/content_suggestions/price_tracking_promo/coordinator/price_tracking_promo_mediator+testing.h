@@ -8,7 +8,7 @@
 #import "ios/chrome/browser/content_suggestions/price_tracking_promo/coordinator/price_tracking_promo_mediator.h"
 
 class AuthenticationService;
-class NotificationsSettingsObserver;
+@class NotificationsSettingsObserver;
 class PrefService;
 @class PriceTrackingPromoConfig;
 class PushNotificationService;
