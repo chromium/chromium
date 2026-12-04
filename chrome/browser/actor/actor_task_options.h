@@ -16,6 +16,7 @@
 
 namespace actor {
 
+class ActorFlowDelegate;
 class ActorTaskDelegate;
 
 // Options for creating an ActorTask.
@@ -33,6 +34,9 @@ struct ActorTaskOptions {
 
   // Optional delegate for handling user interventions and task events.
   base::WeakPtr<ActorTaskDelegate> delegate;
+
+  // Decides which UI the task shows. Uses default ActorTaskUiOptions if null.
+  base::WeakPtr<ActorFlowDelegate> flow_delegate;
 
   // Invocation source that first opened the Glic instance this task was
   // created from. std::nullopt for tasks not created via Glic.

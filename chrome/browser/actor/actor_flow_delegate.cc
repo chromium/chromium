@@ -12,19 +12,19 @@ ActorFlowDelegate::ActorFlowDelegate() = default;
 
 ActorFlowDelegate::~ActorFlowDelegate() = default;
 
-bool ActorFlowDelegate::ShouldShowBrowserUi() const {
-  return false;
+ActorTaskUiOptions ActorFlowDelegate::GetUiOptions() const {
+  return {};
 }
 
-BrowserUiActorFlowDelegate::BrowserUiActorFlowDelegate() = default;
+DisabledUiActorFlowDelegate::DisabledUiActorFlowDelegate() = default;
 
-BrowserUiActorFlowDelegate::~BrowserUiActorFlowDelegate() = default;
+DisabledUiActorFlowDelegate::~DisabledUiActorFlowDelegate() = default;
 
-bool BrowserUiActorFlowDelegate::ShouldShowBrowserUi() const {
-  return true;
+ActorTaskUiOptions DisabledUiActorFlowDelegate::GetUiOptions() const {
+  return {.show_browser_ui = false};
 }
 
-base::WeakPtr<ActorFlowDelegate> BrowserUiActorFlowDelegate::GetWeakPtr() {
+base::WeakPtr<ActorFlowDelegate> DisabledUiActorFlowDelegate::GetWeakPtr() {
   return weak_ptr_factory_.GetWeakPtr();
 }
 

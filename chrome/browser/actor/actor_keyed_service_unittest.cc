@@ -6,15 +6,18 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/command_line.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/to_string.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/test_future.h"
+#include "chrome/browser/actor/actor_flow_delegate.h"
 #include "chrome/browser/actor/actor_proto_conversion.h"
 #include "chrome/browser/actor/actor_surface.h"
 #include "chrome/browser/actor/actor_surface_handle.h"
@@ -925,6 +928,51 @@ TEST_F(ActorKeyedServiceTest, CreateTaskWithOptions_SkipHistoryRecording) {
   const ActorTask* skip_task = actor_service->GetTask(skip_task_id);
   ASSERT_TRUE(skip_task);
   EXPECT_TRUE(skip_task->skip_history_recording());
+}
+
+TEST_F(ActorKeyedServiceTest, CreateTaskWithOptions_FlowDelegate) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+
+  TaskId default_task_id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), ui_state_manager());
+  EXPECT_TRUE(
+      actor_service->GetTask(default_task_id)->ui_options().show_browser_ui);
+
+  DisabledUiActorFlowDelegate disabled_ui_delegate;
+  ActorTaskOptions disabled_ui_options;
+  disabled_ui_options.flow_delegate = disabled_ui_delegate.GetWeakPtr();
+  TaskId disabled_ui_task_id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), ui_state_manager(),
+      std::move(disabled_ui_options));
+  EXPECT_FALSE(actor_service->GetTask(disabled_ui_task_id)
+                   ->ui_options()
+                   .show_browser_ui);
+}
+
+TEST_F(ActorKeyedServiceTest, TaskKeepsFlowDelegateAnswerAfterDelegateIsGone) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+
+  auto flow_delegate = std::make_unique<DisabledUiActorFlowDelegate>();
+  ActorTaskOptions options;
+  options.flow_delegate = flow_delegate->GetWeakPtr();
+  TaskId task_id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), ui_state_manager(),
+      std::move(options));
+  flow_delegate.reset();
+
+  EXPECT_FALSE(actor_service->GetTask(task_id)->ui_options().show_browser_ui);
+}
+
+TEST_F(ActorKeyedServiceTest, CreateTaskShowsBrowserUi) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+
+  TaskId task_id = actor_service->CreateTask(TestTaskSourceInfo(),
+                                             NoEnterprisePolicyChecker());
+
+  EXPECT_TRUE(actor_service->GetTask(task_id)->ui_options().show_browser_ui);
 }
 
 }  // namespace

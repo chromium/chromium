@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/memory/raw_ref.h"
+#include "chrome/browser/actor/actor_flow_delegate.h"
 #include "chrome/browser/ttc/core/ttc_actor_task_delegate.h"
 #include "components/actor/core/task_id.h"
 
@@ -46,6 +47,9 @@ class ActorTaskHolder {
   // The delegate of every task this object creates, including replacements.
   // Tasks hold it by WeakPtr, since the actor service owns them.
   TtcActorTaskDelegate task_delegate_;
+
+  // Disables browser UI for every task this object creates.
+  actor::DisabledUiActorFlowDelegate flow_delegate_;
 
   // The task can be stopped outside of this class, e.g. when the user closes a
   // tab it acted on (see EnsureTaskCreated()), in which case it's replaced by a

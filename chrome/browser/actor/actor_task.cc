@@ -17,6 +17,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/action_tracker_for_metrics.h"
+#include "chrome/browser/actor/actor_flow_delegate.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_metrics.h"
 #include "chrome/browser/actor/actor_surface.h"
@@ -203,6 +204,8 @@ ActorTask::ActorTask(base::PassKey<ActorKeyedService, ActorTask>,
                               glic::mojom::FeatureMode::kUnspecified)
                         : glic::mojom::FeatureMode::kUnspecified),
       skip_history_recording_(options.skip_history_recording),
+      ui_options_(options.flow_delegate ? options.flow_delegate->GetUiOptions()
+                                        : ActorTaskUiOptions()),
       glic_initial_invocation_source_(options.glic_initial_invocation_source),
       retain_tabs_after_act_(options.retain_tabs_after_act),
       policy_checker_(*policy_checker),

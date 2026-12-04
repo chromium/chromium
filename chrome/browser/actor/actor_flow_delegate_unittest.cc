@@ -23,19 +23,19 @@ class TestActorFlowDelegate final : public ActorFlowDelegate {
   base::WeakPtrFactory<TestActorFlowDelegate> weak_ptr_factory_{this};
 };
 
-TEST(ActorFlowDelegateTest, HidesBrowserUiByDefault) {
+TEST(ActorFlowDelegateTest, ShowsBrowserUiByDefault) {
   TestActorFlowDelegate flow_delegate;
-  EXPECT_FALSE(flow_delegate.ShouldShowBrowserUi());
+  EXPECT_TRUE(flow_delegate.GetUiOptions().show_browser_ui);
 }
 
-TEST(ActorFlowDelegateTest, BrowserUiDelegateShowsBrowserUi) {
-  BrowserUiActorFlowDelegate flow_delegate;
-  EXPECT_TRUE(flow_delegate.ShouldShowBrowserUi());
+TEST(ActorFlowDelegateTest, DisabledUiDelegateHidesBrowserUi) {
+  DisabledUiActorFlowDelegate flow_delegate;
+  EXPECT_FALSE(flow_delegate.GetUiOptions().show_browser_ui);
 }
 
 TEST(ActorFlowDelegateTest,
-     BrowserUiDelegateGetWeakPtrInvalidatedOnDestruction) {
-  auto flow_delegate = std::make_unique<BrowserUiActorFlowDelegate>();
+     DisabledUiDelegateGetWeakPtrInvalidatedOnDestruction) {
+  auto flow_delegate = std::make_unique<DisabledUiActorFlowDelegate>();
   base::WeakPtr<ActorFlowDelegate> weak_ptr = flow_delegate->GetWeakPtr();
   EXPECT_EQ(weak_ptr.get(), flow_delegate.get());
 

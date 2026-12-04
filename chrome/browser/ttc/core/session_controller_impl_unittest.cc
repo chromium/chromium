@@ -30,6 +30,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
+#include "chrome/browser/actor/actor_flow_delegate.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
@@ -893,6 +894,7 @@ TEST_F(TtcSessionControllerImplTest,
   EXPECT_EQ(first_task->source_info().type,
             actor::TaskSourceInfo::Client::kTtc);
   EXPECT_EQ(first_task->source_info().id, std::nullopt);
+  EXPECT_FALSE(first_task->ui_options().show_browser_ui);
 
   // Empty session ID is ignored.
   EXPECT_CALL(*mock_critical_action_service,
@@ -928,6 +930,7 @@ TEST_F(TtcSessionControllerImplTest,
   EXPECT_EQ(second_task->source_info().type,
             actor::TaskSourceInfo::Client::kTtc);
   EXPECT_EQ(second_task->source_info().id, "server-session-456");
+  EXPECT_FALSE(second_task->ui_options().show_browser_ui);
 }
 
 namespace {

@@ -23,6 +23,7 @@
 #include "base/timer/elapsed_timer.h"
 #include "base/types/pass_key.h"
 #include "build/build_config.h"
+#include "chrome/browser/actor/actor_flow_delegate.h"
 #include "chrome/browser/actor/actor_navigation_throttle.h"
 #include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/actor_task_delegate.h"
@@ -119,6 +120,9 @@ class ActorTask : public base::SupportsUserData {
   // Returns true if navigations and critical actions performed during the task
   // should be excluded from Chrome history and critical action logging.
   bool skip_history_recording() const { return skip_history_recording_; }
+
+  // Which browser UI this task shows.
+  const ActorTaskUiOptions& ui_options() const { return ui_options_; }
 
   std::optional<glic::mojom::InvocationSource> glic_initial_invocation_source()
       const {
@@ -514,6 +518,9 @@ class ActorTask : public base::SupportsUserData {
   // Whether navigations and critical actions performed during the task should
   // be excluded from Chrome history and critical action logging.
   const bool skip_history_recording_ = false;
+
+  // Read from the task's ActorFlowDelegate when the task was created.
+  const ActorTaskUiOptions ui_options_;
 
   // Invocation source that first opened the Glic instance this task was
   // created from. nullopt for tasks not created via Glic.
