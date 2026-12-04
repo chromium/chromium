@@ -30,9 +30,9 @@ class BlockBreakToken;
 // In all cases, though child break tokens are processed first, in break token
 // order. The iterator then resumes unstarted items from those positions onward.
 //
-// For reading-flow, `kReadingFlow` requires no break token and
-// processes each lane fully before moving to the next, without deferring
-// spanners.
+// Reading-flow modes require no break token and process each lane fully before
+// moving to the next, without deferring spanners. `kCrossTrackReadingFlow` also
+// returns non-owning spanner entries so each lane retains its full occupancy.
 //
 // The placement tree is not modified during iteration. Fragmentation state may
 // mark lanes as finished while their child break tokens are being processed.
@@ -48,6 +48,7 @@ class CORE_EXPORT GridLanesItemIterator {
   enum IterationMode {
     kFragmentation,
     kReadingFlow,
+    kCrossTrackReadingFlow,
   };
 
   GridLanesItemIterator(const GridLanesDataVector& grid_lanes,

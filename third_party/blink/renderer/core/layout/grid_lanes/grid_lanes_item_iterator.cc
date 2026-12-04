@@ -220,7 +220,7 @@ GridLanesItemData* GridLanesItemIterator::FindNextItem(
     const BlockBreakToken* item_break_token) {
   while (grid_lane_idx_ < grid_lanes_.size()) {
     const GridLaneData& lane_data = grid_lanes_[grid_lane_idx_];
-    if (iteration_mode_ == kReadingFlow || lane_data.has_unfinished_items ||
+    if (iteration_mode_ != kFragmentation || lane_data.has_unfinished_items ||
         item_break_token) {
       while (!grid_lanes_item_index_path_.empty()) {
         const ItemIndexPath item_index_path = grid_lanes_item_index_path_;
@@ -234,10 +234,11 @@ GridLanesItemData* GridLanesItemIterator::FindNextItem(
           break;
         }
 
-        if (item_data->is_item_start &&
+        if ((item_data->is_item_start ||
+             iteration_mode_ == kCrossTrackReadingFlow) &&
             (!item_break_token ||
              item_data->item->node == item_break_token->InputNode())) {
-          if (!item_break_token && is_column_ &&
+          if (!item_break_token && is_column_ && item_data->is_item_start &&
               StartPendingColumnSpanner(*item_data, item_index_path)) {
             // If this item is the start of a spanner, we must process the items
             // before it in every lane it spans first, so move on to the next

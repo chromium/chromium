@@ -53,7 +53,8 @@ struct GridLanesItemPlacementData
   LayoutUnit forward_stacking_start;
 
   // Index of the item's fragment in the container builder during normal layout.
-  // Unset during fragmentation collection.
+  // During fragmentation collection there are no builder children, so this is
+  // the item's pre-fragmentation ordinal, used to index reading-flow data.
   wtf_size_t builder_child_index = kNotFound;
 
   // Cached by gap-decoration collection for spanners placed first in a lane.

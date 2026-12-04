@@ -80,6 +80,7 @@ struct ReadingFlowItem {
   Member<GridItemData> item;
   LayoutUnit end_offset;
   LayoutUnit stacking_size;
+  bool is_already_read = false;
 };
 
 struct ReadingLane {
@@ -816,12 +817,15 @@ void GridLanesLayoutAlgorithm::SetReadingFlowNodes(
       add_item_to_reading_flow_nodes(item);
     }
   } else {
-    GridLanesItemIterator item_iterator(grid_lanes, /*break_token=*/nullptr,
-                                        style.IsReverseGridLanesFillDirection()
-                                            ? GridLanesItemIterator::kPreorder
-                                            : GridLanesItemIterator::kPostorder,
-                                        GridLanesItemIterator::kReadingFlow,
-                                        is_for_columns);
+    GridLanesItemIterator item_iterator(
+        grid_lanes, /*break_token=*/nullptr,
+        style.IsReverseGridLanesFillDirection()
+            ? GridLanesItemIterator::kPreorder
+            : GridLanesItemIterator::kPostorder,
+        reading_flow == EReadingFlow::kGridLanesFlow
+            ? GridLanesItemIterator::kCrossTrackReadingFlow
+            : GridLanesItemIterator::kReadingFlow,
+        is_for_columns);
     if (reading_flow == EReadingFlow::kGridLanesTrack) {
       for (auto entry = item_iterator.NextEntry(); !entry.IsNull();
            entry = item_iterator.NextEntry()) {
@@ -833,37 +837,61 @@ void GridLanesLayoutAlgorithm::SetReadingFlowNodes(
         add_item_to_reading_flow_nodes(*entry.grid_lanes_item->item);
       }
     } else {
-      // A list of all the items (in kGridLanesTrack order), along with the
-      // additional information that will be needed to determine their
-      // kGridLanesFlow reading flow order.
-      HeapVector<ReadingFlowItem> items;
-      items.ReserveInitialCapacity(grid_items.Size());
+      // A map from builder child index to the `ReadingFlowItem` (grid item data
+      // and geometry needed to determine kGridLanesFlow order). During
+      // fragmentation collection, indices are pre-fragmentation ordinals. Each
+      // spanner appears only once.
+      HeapVector<ReadingFlowItem> unique_reading_flow_items(
+          GetConstraintSpace().HasBlockFragmentation()
+              ? grid_items.Size()
+              : container_builder_.Children().size());
 
-      // A map from lane index to the next item to process and the exclusive end
-      // of that lane's items.
-      Vector<ReadingLane> reading_lanes(grid_lanes.size());
+      // An ordered list of indexes into `unique_reading_flow_items` in
+      // kGridLanesTrack order. Each item has an entry in every lane it
+      // occupies, so spanners appear multiple times, each pointing to the same
+      // unique index.
+      Vector<wtf_size_t> reading_flow_item_entries;
+      reading_flow_item_entries.ReserveInitialCapacity(grid_items.Size());
 
-      // An ordered list of all the lanes (identified by index) that have items
-      // not yet added to the reading flow.
-      Vector<wtf_size_t> active_lanes;
-      active_lanes.ReserveInitialCapacity(grid_lanes.size());
+      // An ordered list of all the lanes that have items not yet added to the
+      // reading flow.
+      Vector<ReadingLane> active_reading_lanes;
+      active_reading_lanes.ReserveInitialCapacity(grid_lanes.size());
 
-      // Run through all the items in kGridLanesTrack order, populating all of
-      // the above variables.
+      // Run through all the items from the iterator, populating all of
+      // the above variables. Note that the iteration finishes each lane before
+      // moving to the next, so we can depend on that to optimize our
+      // processing.
+      wtf_size_t current_lane_idx = kNotFound;
       for (auto entry = item_iterator.NextEntry(); !entry.IsNull();
            entry = item_iterator.NextEntry()) {
         if (!entry.grid_lanes_item) {
           // Token-only entries are resumed out-of-flow descendants.
           continue;
         }
-        const wtf_size_t lane_idx = entry.grid_lane_idx;
-        auto& reading_lane = reading_lanes[lane_idx];
-        // If this entry will be the first item in its lane (i.e. the lane has
-        // no 'end' yet), record the planned item index as the 'next' item in
-        // the lane, and mark the lane as active.
-        if (reading_lane.end_idx == 0) {
-          reading_lane.next_item_idx = items.size();
-          active_lanes.push_back(lane_idx);
+
+        // If this entry will be the first item in its lane (i.e., the lane
+        // index differs from the previous item's lane index), create a new
+        // active reading lane starting at this item. (The end of the range is
+        // updated below).
+        if (entry.grid_lane_idx != current_lane_idx) {
+          const wtf_size_t start = reading_flow_item_entries.size();
+          active_reading_lanes.push_back(ReadingLane{start, start});
+          current_lane_idx = entry.grid_lane_idx;
+        }
+
+        const auto& data = *entry.grid_lanes_item->grid_lanes_placement_data;
+        reading_flow_item_entries.push_back(data.builder_child_index);
+
+        // Mark the end of this lane assuming this was the last item in the
+        // lane. If there are more items in this lane, this value will be
+        // updated as they are reached.
+        active_reading_lanes.back().end_idx = reading_flow_item_entries.size();
+
+        // Spanners only need to be calculated once, so skip out
+        // if this is a continuation.
+        if (!entry.grid_lanes_item->is_item_start) {
+          continue;
         }
 
         // Fetch the relevant placement data for this item - namely, using the
@@ -871,7 +899,6 @@ void GridLanesLayoutAlgorithm::SetReadingFlowNodes(
         // stacking size of the item (for later determining overlap percentages)
         // and the end offset of the item (for later determining reading flow
         // region divisions).
-        const auto& data = *entry.grid_lanes_item->grid_lanes_placement_data;
         LogicalOffset offset;
         LayoutUnit stacking_size;
         if (GetConstraintSpace().HasBlockFragmentation()) {
@@ -895,24 +922,29 @@ void GridLanesLayoutAlgorithm::SetReadingFlowNodes(
             is_for_columns ? offset.block_offset : offset.inline_offset;
         const LayoutUnit end = start + stacking_size;
 
-        items.push_back(
-            ReadingFlowItem{entry.grid_lanes_item->item, end, stacking_size});
-
-        // Mark the end of this lane assuming this was the last item in the
-        // lane. If there are more items in this lane, this value will be
-        // updated as they are reached.
-        reading_lane.end_idx = items.size();
+        unique_reading_flow_items[data.builder_child_index] =
+            ReadingFlowItem{entry.grid_lanes_item->item, end, stacking_size};
       }
 
-      while (!active_lanes.empty()) {
+      while (!active_reading_lanes.empty()) {
         LayoutUnit region_end_offset = LayoutUnit::Min();
-        // Look at the next unhandled item in each lane and bump out the
-        // `region_end_offset` to the furthest one out. This establishes our
-        // reading region.
-        for (wtf_size_t lane_idx : active_lanes) {
-          const auto& reading_lane = reading_lanes[lane_idx];
-          region_end_offset = std::max(
-              region_end_offset, items[reading_lane.next_item_idx].end_offset);
+        // Look at the next unhandled item in each lane, skipping spanners
+        // already read in a previous region, and bump out `region_end_offset`
+        // to the furthest one out. This establishes our reading region.
+        for (auto& reading_lane : active_reading_lanes) {
+          while (reading_lane.next_item_idx < reading_lane.end_idx &&
+                 unique_reading_flow_items
+                     [reading_flow_item_entries[reading_lane.next_item_idx]]
+                         .is_already_read) {
+            ++reading_lane.next_item_idx;
+          }
+          if (reading_lane.next_item_idx < reading_lane.end_idx) {
+            region_end_offset = std::max(
+                region_end_offset,
+                unique_reading_flow_items
+                    [reading_flow_item_entries[reading_lane.next_item_idx]]
+                        .end_offset);
+          }
         }
 
         // Go through each lane, add the first item, and continue adding
@@ -921,13 +953,22 @@ void GridLanesLayoutAlgorithm::SetReadingFlowNodes(
         // the lane). This is a provisional heuristic, pending resolution of
         // https://github.com/w3c/csswg-drafts/issues/5675.
         wtf_size_t active_lane_count = 0;
-        for (wtf_size_t lane_idx : active_lanes) {
-          auto& reading_lane = reading_lanes[lane_idx];
+        for (auto& reading_lane : active_reading_lanes) {
           bool is_first = true;
           for (auto& index = reading_lane.next_item_idx;
                index < reading_lane.end_idx; ++index) {
+            auto& item =
+                unique_reading_flow_items[reading_flow_item_entries[index]];
+            // If this is a spanner that has already been included in
+            // our final reading flow (in another lane), don't consider
+            // adding it again, but do ensure we treat it as our 'first item'
+            // if we are still looking for one of those.
+            if (item.is_already_read) {
+              is_first = false;
+              continue;
+            }
+
             if (!is_first) {
-              const auto& item = items[index];
               const LayoutUnit overflow =
                   (item.end_offset - region_end_offset).ClampNegativeToZero();
               // Compare in raw units to keep the exact 1/3 boundary. A
@@ -937,14 +978,15 @@ void GridLanesLayoutAlgorithm::SetReadingFlowNodes(
                 break;
               }
             }
-            add_item_to_reading_flow_nodes(*items[index].item);
+            add_item_to_reading_flow_nodes(*item.item);
+            item.is_already_read = true;
             is_first = false;
           }
           if (reading_lane.next_item_idx < reading_lane.end_idx) {
-            active_lanes[active_lane_count++] = lane_idx;
+            active_reading_lanes[active_lane_count++] = reading_lane;
           }
         }
-        active_lanes.Shrink(active_lane_count);
+        active_reading_lanes.Shrink(active_lane_count);
       }
     }
   }
@@ -2466,6 +2508,7 @@ void GridLanesLayoutAlgorithm::RunGridLanesPlacementPhase(
     }
   }
 
+  wtf_size_t next_fragmentation_item_idx = 0;
   for (auto& grid_lanes_item : grid_items) {
     std::optional<GridSizingTree> rebuilt_sizing_tree;
     GridSizingSubtree child_sizing_subtree;
@@ -2913,6 +2956,8 @@ void GridLanesLayoutAlgorithm::RunGridLanesPlacementPhase(
 
         if (is_fragmentation_collection) {
           grid_lanes_placement_data->total_block_size = fragment.BlockSize();
+          grid_lanes_placement_data->builder_child_index =
+              next_fragmentation_item_idx++;
           // TODO(kschmi): Update inherited row geometry when fragmentation
           // expands or shifts rows before passing it to a subgrid.
           if (is_for_columns) {
