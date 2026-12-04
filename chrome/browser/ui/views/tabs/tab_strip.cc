@@ -1558,6 +1558,30 @@ void TabStrip::OnSplitContentsChanged(
   OnSplitContentsChanged(GetTabViewModelIndices(split_tabs));
 }
 
+void TabStrip::SetSelection(
+    const base::flat_set<tabs::TabHandle>& selected_tabs,
+    tabs::TabHandle active_tab,
+    tabs::TabHandle anchor_tab) {
+  ui::ListSelectionModel new_selection;
+  for (int i = 0; i < GetTabCount(); ++i) {
+    const tabs::TabHandle handle = tab_at(i)->tab_handle();
+    if (handle == tabs::TabHandle::Null()) {
+      continue;
+    }
+    const size_t index = static_cast<size_t>(i);
+    if (selected_tabs.contains(handle)) {
+      new_selection.AddIndexToSelection(index);
+    }
+    if (handle == active_tab) {
+      new_selection.set_active(index);
+    }
+    if (handle == anchor_tab) {
+      new_selection.set_anchor(index);
+    }
+  }
+  SetSelection(new_selection);
+}
+
 void TabStrip::SetSelection(const ui::ListSelectionModel& new_selection) {
   // This CHECK ensures there is always an active tab to maintain UI
   // consistency.

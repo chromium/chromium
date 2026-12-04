@@ -22,7 +22,6 @@
 #include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/tab_interface.h"
 #include "third_party/perfetto/include/perfetto/tracing/traced_value_forward.h"
-#include "ui/base/models/list_selection_model.h"
 
 class TabStripModel;
 namespace tabs {
@@ -221,23 +220,23 @@ struct TabStripSelectionChange {
 
   TabStripSelectionChange& operator=(const TabStripSelectionChange& other);
 
-  // Fill TabStripSelectionChange with given `state` and `model`. Note that
-  // `new_state` and `new_model` will be filled too so that selection_changed()
-  // and active_tab_changed() won't return true.
-  TabStripSelectionChange(const tabs::TabStripModelSelectionState& state,
-                          const ui::ListSelectionModel& model);
+  // Fill TabStripSelectionChange with given `state`. Note that `new_state` will
+  // be filled too so that selection_changed() and active_tab_changed() won't
+  // return true.
+  explicit TabStripSelectionChange(
+      const tabs::TabStripModelSelectionState& state);
 
   bool active_tab_changed() const;
 
   bool selection_changed() const {
-    return selected_tabs_were_removed || old_model != new_model;
+    return selected_tabs_were_removed ||
+           old_state.active_tab_handle() != new_state.active_tab_handle() ||
+           old_state.anchor_tab_handle() != new_state.anchor_tab_handle() ||
+           old_state.selected_tabs() != new_state.selected_tabs();
   }
 
   tabs::TabStripModelSelectionState old_state;
   tabs::TabStripModelSelectionState new_state;
-
-  ui::ListSelectionModel old_model;
-  ui::ListSelectionModel new_model;
 
   bool selected_tabs_were_removed = false;
 

@@ -433,8 +433,7 @@ DetachedTab::DetachedTab(DetachedTab&&) = default;
 struct TabStripModel::DetachNotifications {
   explicit DetachNotifications(
       const tabs::TabStripModelSelectionState& selection_state)
-      : old_selection_state(selection_state.AsDetached()),
-        selection_model(selection_state.GetListSelectionModel()) {}
+      : old_selection_state(selection_state.AsDetached()) {}
   DetachNotifications(const DetachNotifications&) = delete;
   DetachNotifications& operator=(const DetachNotifications&) = delete;
   ~DetachNotifications() = default;
@@ -445,9 +444,6 @@ struct TabStripModel::DetachNotifications {
 
   // The selection state prior to any tabs being detached.
   const tabs::TabStripModelSelectionState old_selection_state;
-
-  // The selection model prior to any tabs being detached.
-  const ui::ListSelectionModel selection_model;
 };
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -1213,8 +1209,8 @@ void TabStripModel::SendDetachWebContentsNotifications(
 
     TabStripModelChange change(std::move(remove));
 
-    TabStripSelectionChange selection(notifications->old_selection_state,
-                                      notifications->selection_model);
+    TabStripSelectionChange selection =
+        CreateSelectionChange(notifications->old_selection_state);
     UpdateNewSelectionState(selection, selection_model_);
     selection.reason = TabStripModelObserver::CHANGE_REASON_NONE;
     selection.selected_tabs_were_removed = std::ranges::any_of(
@@ -4858,15 +4854,13 @@ tabs::TabStripModelSelectionState TabStripModel::GetSelectionStateFrom(
 
 TabStripSelectionChange TabStripModel::CreateSelectionChange(
     const tabs::TabStripModelSelectionState& old_selection_state) const {
-  return TabStripSelectionChange(old_selection_state,
-                                 old_selection_state.GetListSelectionModel());
+  return TabStripSelectionChange(old_selection_state);
 }
 
 void TabStripModel::UpdateNewSelectionState(
     TabStripSelectionChange& selection,
     const tabs::TabStripModelSelectionState& new_selection_state) const {
   selection.new_state = new_selection_state.AsDetached();
-  selection.new_model = new_selection_state.GetListSelectionModel();
 }
 
 bool TabStripModel::CloseWebContentses(
@@ -6192,24 +6186,17 @@ TabStripModel::PrepareTabsToMoveToIndex(const std::vector<int>& tab_indices,
       CalculateIncrementalTabMoves(tab_indices, destination_index);
   std::vector<MoveNotification> notifications;
 
-  ui::ListSelectionModel old_selection_model(
-      selection_model().GetListSelectionModel());
   UpdateSelectionModelForMoves(tab_indices, destination_index);
+  const TabStripSelectionChange unchanged_selection =
+      CreateSelectionChange(selection_model_);
   for (std::pair<int, int> move : moved_indices) {
     if (move.first != move.second) {
       FixOpeners(move.first);
     }
 
-    // Update the `old_selection_model`
-    TabStripSelectionChange selection;
-    if (move.first == move.second) {
-      selection = TabStripSelectionChange();
-    } else {
-      selection =
-          TabStripSelectionChange(selection_model_, old_selection_model);
-      old_selection_model.Move(move.first, move.second, 1);
-      selection.new_model = old_selection_model;
-    }
+    TabStripSelectionChange selection = (move.first == move.second)
+                                            ? TabStripSelectionChange()
+                                            : unchanged_selection;
 
     const tabs::TabInterface* const tab = GetTabAtIndex(move.first);
     const MoveNotification notification = {move.first, tab->GetGroup(),

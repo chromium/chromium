@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/time/time.h"
@@ -202,6 +203,9 @@ class TabStrip : public views::View,
 
   // Invoked when the selection is updated.
   void SetSelection(const ui::ListSelectionModel& new_selection);
+  void SetSelection(const base::flat_set<tabs::TabHandle>& selected_tabs,
+                    tabs::TabHandle active_tab,
+                    tabs::TabHandle anchor_tab);
 
   // Returns the TabGroupHeader with ID `id`.
   TabGroupHeader* group_header(const tab_groups::TabGroupId& id) const {

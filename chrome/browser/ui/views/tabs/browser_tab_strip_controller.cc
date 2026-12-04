@@ -177,7 +177,11 @@ void BrowserTabStripController::InitFromModel(TabStrip* tabstrip) {
 
   // Set the active selected tab.
   if (!model_->empty()) {
-    tabstrip_->SetSelection(GetSelectionModel());
+    const tabs::TabStripModelSelectionState& selection_state =
+        model_->selection_model();
+    tabstrip_->SetSelection(selection_state.selected_tabs(),
+                            selection_state.active_tab_handle(),
+                            selection_state.anchor_tab_handle());
   }
 
   tabstrip_->StopAnimating();
@@ -631,7 +635,9 @@ void BrowserTabStripController::OnTabStripModelChanged(
   }
 
   if (selection.selection_changed()) {
-    tabstrip_->SetSelection(selection.new_model);
+    tabstrip_->SetSelection(selection.new_state.selected_tabs(),
+                            selection.new_state.active_tab_handle(),
+                            selection.new_state.anchor_tab_handle());
   }
 }
 

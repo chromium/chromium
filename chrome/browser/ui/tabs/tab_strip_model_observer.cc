@@ -138,12 +138,8 @@ void TabStripModelChange::WriteIntoTrace(perfetto::TracedValue context) const {
 TabStripSelectionChange::TabStripSelectionChange() = default;
 
 TabStripSelectionChange::TabStripSelectionChange(
-    const tabs::TabStripModelSelectionState& state,
-    const ui::ListSelectionModel& selection_model)
-    : old_state(state.AsDetached()),
-      new_state(old_state),
-      old_model(selection_model),
-      new_model(selection_model) {}
+    const tabs::TabStripModelSelectionState& state)
+    : old_state(state.AsDetached()), new_state(old_state) {}
 
 TabStripSelectionChange::~TabStripSelectionChange() = default;
 

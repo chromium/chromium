@@ -61,9 +61,7 @@ void BrowserTabStripTracker::MaybeTrackBrowser(
   }
 
   TabStripModelChange change(std::move(insert));
-  TabStripSelectionChange selection(
-      tab_strip_model->selection_model(),
-      tab_strip_model->selection_model().GetListSelectionModel());
+  TabStripSelectionChange selection(tab_strip_model->selection_model());
   tab_strip_model_observer_->OnTabStripModelChanged(tab_strip_model, change,
                                                     selection);
 }
