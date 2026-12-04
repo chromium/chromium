@@ -20,7 +20,7 @@ wtf_size_t ExpansionOpportunityCount(const String& text,
         /* allows_trailing_expansion */ false);
     setup.CountOpportunities(method, spacing.Text(), TextDirection::kLtr);
   }
-  return spacing.ExpansionOppotunityCount();
+  return spacing.ExpansionOpportunityCount();
 }
 
 }  // namespace

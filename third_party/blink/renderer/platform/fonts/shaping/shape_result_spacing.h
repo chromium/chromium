@@ -43,7 +43,7 @@ class PLATFORM_EXPORT ShapeResultSpacing final {
     return is_word_spacing_applied_;
   }
   bool HasExpansion() const { return expansion_opportunity_count_; }
-  wtf_size_t ExpansionOppotunityCount() const {
+  wtf_size_t ExpansionOpportunityCount() const {
     return expansion_opportunity_count_;
   }
 

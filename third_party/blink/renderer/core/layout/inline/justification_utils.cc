@@ -290,7 +290,7 @@ std::optional<LayoutUnit> ApplyJustificationInternal(
   LayoutUnit inset;
   if (is_ruby) {
     wtf_size_t count =
-        std::min(spacing.ExpansionOppotunityCount(),
+        std::min(spacing.ExpansionOpportunityCount(),
                  static_cast<wtf_size_t>(LayoutUnit::Max().Floor()));
     // Inset the ruby base/text by half the inter-ideograph expansion amount.
     inset = space / (count + 1);
