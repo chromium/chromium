@@ -86,10 +86,11 @@ void UpdateFileHandlerCommand::StartWithLock(std::unique_ptr<AppLock> lock) {
 
 void UpdateFileHandlerCommand::OnFileHandlerUpdated(
     bool file_handling_enabled) {
-  CHECK_EQ(
+  // TODO(crbug.com/592013319): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_EQ(
       file_handling_enabled,
-      lock_->registrar().ExpectThatFileHandlersAreRegisteredWithOs(app_id_),
-      base::NotFatalUntil::M162);
+      lock_->registrar().ExpectThatFileHandlersAreRegisteredWithOs(app_id_));
   CompleteAndSelfDestruct(CommandResult::kSuccess);
 }
 
