@@ -75,12 +75,18 @@ class BluetoothClassicMedium : public api::BluetoothClassicMedium,
   std::optional<DiscoveryCallback> discovery_callback_;
   mojo::Remote<bluetooth::mojom::DiscoverySession> discovery_session_;
 
-  // This is a mapping of MAC addresses to discovered Bluetooth devices.
+  // Mapping of MAC addresses to Bluetooth devices vended via discovery
+  // callbacks or GetRemoteDevice(). Entries are never erased while this medium
+  // is alive because callers (e.g., Nearby Connections endpoints and
+  // BluetoothSocket) retain raw pointers and references to them across
+  // discovery events and sessions. An entry with a populated
+  // `last_discovered_time` is currently active in discovery; clearing it marks
+  // the device lost/inactive without freeing it.
   std::map<std::string, chrome::BluetoothDevice>
       discovered_bluetooth_devices_map_;
 
-  // Used to periodically remove devices that haven't produced any Bluetooth
-  // events for N minutes.
+  // Used to periodically mark devices lost when they haven't produced any
+  // Bluetooth events for `kStaleBluetoothDeviceTimeout`.
   base::RepeatingTimer stale_bluetooth_device_timer_;
 };
 
