@@ -1124,15 +1124,8 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksLensInteractionBrowserTest,
   EXPECT_TRUE(controller->IsShowingUI());
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_TextQueryFromComposeboxLoadsResult \
-  DISABLED_TextQueryFromComposeboxLoadsResult
-#else
-#define MAYBE_TextQueryFromComposeboxLoadsResult \
-  TextQueryFromComposeboxLoadsResult
-#endif
 IN_PROC_BROWSER_TEST_F(ContextualTasksLensInteractionBrowserTest,
-                       MAYBE_TextQueryFromComposeboxLoadsResult) {
+                       TextQueryFromComposeboxLoadsResult) {
   // Wait for the page to be painted to prevent flakiness when screenshotting.
   WaitForPaint();
 
