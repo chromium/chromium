@@ -35,7 +35,6 @@ import org.chromium.base.test.util.PackageManagerWrapper;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.share.ShareHistoryBridge;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -154,10 +153,7 @@ public class ShareSheetTest {
                 new PackageManagerReplacingContext(ContextUtils.getApplicationContext(), this));
 
         mPage = mActivityTestRule.startOnBlankPage();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mProfile = ProfileManager.getLastUsedRegularProfile();
-                });
+        mProfile = mActivityTestRule.getProfile(false);
     }
 
     // Open the share sheet from the menu and wait for its open animation to
