@@ -80,6 +80,7 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_view_host.h"
@@ -101,6 +102,8 @@
 #include "content/public/test/prerender_test_util.h"
 #include "content/public/test/slow_download_http_response.h"
 #include "content/public/test/test_navigation_observer.h"
+#include "content/public/test/test_navigation_throttle.h"
+#include "content/public/test/test_navigation_throttle_inserter.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/web_transport_simple_test_server.h"
 #include "content/shell/browser/shell.h"
@@ -2237,6 +2240,83 @@ IN_PROC_BROWSER_TEST_F(SitePerProcessDevToolsProtocolTest,
     params = WaitForNotification("Target.targetCrashed", true);
   }
   EXPECT_EQ(frame_target_id, *params.FindString("targetId"));
+}
+
+class SitePerProcessWaitForDebuggerCancelledNavigationTest
+    : public SitePerProcessDevToolsProtocolTest {
+ protected:
+  // Auto-attaches with `waitForDebuggerOnStart` and starts a cross-site iframe
+  // navigation that is paused for the debugger. A throttle that runs after the
+  // DevTools throttle cancels the navigation synchronously once it is resumed,
+  // which destroys the iframe target and its sessions. Returns the session id
+  // of the iframe target.
+  std::string StartPausedIframeNavigationThatIsCancelledOnResume() {
+    EXPECT_TRUE(embedded_test_server()->Start());
+    EXPECT_TRUE(NavigateToURL(
+        shell(), embedded_test_server()->GetURL("a.test", "/title1.html")));
+    Attach();
+
+    base::DictValue auto_attach_params;
+    auto_attach_params.Set("autoAttach", true);
+    auto_attach_params.Set("waitForDebuggerOnStart", true);
+    auto_attach_params.Set("flatten", true);
+    SendCommandSync("Target.setAutoAttach", std::move(auto_attach_params));
+
+    throttle_inserter_ = std::make_unique<TestNavigationThrottleInserter>(
+        shell()->web_contents(),
+        base::BindRepeating([](NavigationThrottleRegistry& registry) {
+          if (registry.GetNavigationHandle().IsInMainFrame()) {
+            return;
+          }
+          auto throttle = std::make_unique<TestNavigationThrottle>(registry);
+          throttle->SetResponse(TestNavigationThrottle::WILL_PROCESS_RESPONSE,
+                                TestNavigationThrottle::SYNCHRONOUS,
+                                NavigationThrottle::CANCEL_AND_IGNORE);
+          registry.AddThrottle(std::move(throttle));
+        }));
+
+    const GURL frame_url =
+        embedded_test_server()->GetURL("b.test", "/title1.html");
+    EXPECT_TRUE(ExecJs(shell(), JsReplace(R"(
+      const iframe = document.createElement('iframe');
+      iframe.src = $1;
+      document.body.appendChild(iframe);
+    )",
+                                          frame_url)));
+
+    base::DictValue attached =
+        WaitForNotification("Target.attachedToTarget", true);
+    EXPECT_THAT(attached.FindStrByDottedPath("targetInfo.type"),
+                testing::Optional(std::string_view("iframe")));
+    EXPECT_THAT(attached.FindBool("waitingForDebugger"),
+                testing::Optional(true));
+    EXPECT_TRUE(child()->navigation_request());
+    return std::string(attached.FindStr("sessionId").value_or(""));
+  }
+
+  FrameTreeNode* child() {
+    return static_cast<WebContentsImpl*>(shell()->web_contents())
+        ->GetPrimaryFrameTree()
+        .root()
+        ->child_at(0);
+  }
+
+ private:
+  std::unique_ptr<TestNavigationThrottleInserter> throttle_inserter_;
+};
+
+// Regression test for https://crbug.com/590197238.
+IN_PROC_BROWSER_TEST_F(SitePerProcessWaitForDebuggerCancelledNavigationTest,
+                       DetachFromTarget) {
+  const std::string session_id =
+      StartPausedIframeNavigationThatIsCancelledOnResume();
+
+  base::DictValue detach_params;
+  detach_params.Set("sessionId", session_id);
+  EXPECT_TRUE(
+      SendCommandSync("Target.detachFromTarget", std::move(detach_params)));
+  EXPECT_FALSE(child()->navigation_request());
+  EXPECT_FALSE(child()->current_frame_host()->IsCrossProcessSubframe());
 }
 
 class FlattenedDevToolsProtocolTest
