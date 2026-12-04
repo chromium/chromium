@@ -14,6 +14,8 @@
 #include <type_traits>
 #include <utility>
 
+#include "base/check_op.h"
+#include "base/containers/span.h"
 #include "base/notreached.h"
 #include "base/numerics/angle_conversions.h"
 #include "third_party/blink/renderer/platform/geometry/progress_clamping.h"
@@ -139,6 +141,43 @@ ValueType EvaluateProgressFunction(ValueType progress,
     return result;
   }
   return std::clamp(result, ValueType{0}, ValueType{1});
+}
+
+// Operands alternate between values and percentages. Specified percentages
+// have already been clamped to [0, 100]; -1 denotes an omitted percentage.
+// https://drafts.csswg.org/css-values-5/#normalize-mix-percentages
+// https://drafts.csswg.org/css-values-5/#calc-mix
+template <typename T>
+  requires std::floating_point<T>
+T EvaluateCalcMix(base::span<const T> operands) {
+  DCHECK(!operands.empty());
+  DCHECK_EQ(operands.size() % 2, 0u);
+  T specified_sum = 0;
+  size_t omitted = 0;
+  for (size_t i = 1; i < operands.size(); i += 2) {
+    if (std::isnan(operands[i])) {
+      return operands[i];
+    }
+    if (operands[i] < 0) {
+      ++omitted;
+    } else {
+      specified_sum += operands[i];
+    }
+  }
+  const T omitted_share =
+      omitted ? std::max(T{100} - specified_sum, T{0}) / static_cast<T>(omitted)
+              : T{0};
+  // calc-mix() leaves "force normalization" false. After filling omitted
+  // weights, any percentage left over below 100% applies to zero.
+  const T divisor = std::max(T{100}, specified_sum);
+  T result = 0;
+  for (size_t i = 0; i < operands.size(); i += 2) {
+    const T percentage = operands[i + 1] < 0 ? omitted_share : operands[i + 1];
+    const T contribution = operands[i] * (percentage / divisor);
+    // Starting with positive zero would erase an all-negative-zero sum.
+    result = i == 0 ? contribution : result + contribution;
+  }
+  return result;
 }
 
 template <class OperatorType, typename ValueType>
