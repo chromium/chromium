@@ -38,9 +38,8 @@ class TestVariationsService : public variations::TestVariationsService {
   using variations::TestVariationsService::TestVariationsService;
 
   void NotifySeedFetched() {
-    OnSeedStoreResult(/*is_delta_compressed=*/false,
-                      /*geo_or_day_changed=*/false,
-                      /*store_success=*/true, variations::VariationsSeed());
+    OnSeedStoreResult(/*is_delta_compressed=*/false, /*store_success=*/true,
+                      variations::VariationsSeed());
   }
 };
 

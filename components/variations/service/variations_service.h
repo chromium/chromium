@@ -111,7 +111,9 @@ class VariationsService
     virtual void OnSeedFetched() {}
 
     // Called when a seed fetch (200 OK or 304 Not Modified) updates the stored
-    // country or administrative area.
+    // country or administrative area. Note that this fires immediately upon
+    // receiving the response, before seed validation and storage complete and
+    // before server- and client-provided seed timestamps are updated.
     // ATTENTION: This is also called when the seed date crosses a UTC day
     // boundary so that observers are notified at least once per day.
     virtual void OnCountryOrAdminAreaChanged() {}
@@ -361,7 +363,6 @@ class VariationsService
 
   // Processes the result of StoreSeed().
   void OnSeedStoreResult(bool is_delta_compressed,
-                         bool geo_or_day_changed,
                          bool store_success,
                          VariationsSeed seed);
 
@@ -403,15 +404,9 @@ class VariationsService
 
   // Records a 304 response from the variations server. Updates the client fetch
   // time and clears failure streaks. If `response_date` has a value (present on
-  // secure HTTPS responses), updates the stored seed date. If `country_code` is
-  // non-empty (present on secure HTTPS responses), updates the stored session
-  // country and administrative area. Notifies observers via
-  // `OnCountryOrAdminAreaChanged()` if the stored country or administrative
-  // area changed or the seed date crossed a UTC day boundary.
+  // secure HTTPS responses), updates the stored seed date.
   void RecordSuccessfulFetchSeedNotModified(
-      std::optional<base::Time> response_date,
-      std::string_view country_code = std::string_view(),
-      std::string_view geo_level1 = std::string_view());
+      std::optional<base::Time> response_date);
 
   // Performs a simulation of the given `seed` to find any runtime mutable
   // changes that need to be applied to the current session, and apply them.
@@ -474,6 +469,14 @@ class VariationsService
   // Notifies observers that the country, administrative area, or seed date day
   // has changed.
   void NotifyCountryOrAdminAreaChanged();
+
+  // Updates the stored session country and administrative area from a trusted
+  // response and notifies observers if the geo values changed or
+  // `response_date` crossed a UTC day boundary.
+  void MaybeUpdateCountryAndNotifyObservers(
+      std::optional<base::Time> response_date,
+      std::string_view country_code,
+      std::string_view geo_level1);
 
   // Called by SimpleURLLoader when |pending_seed_request_| load completes.
   void OnSimpleLoaderComplete(std::optional<std::string> response_body);

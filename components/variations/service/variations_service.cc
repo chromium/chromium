@@ -903,19 +903,9 @@ void VariationsService::StoreSeed(std::string seed_data,
                                   bool is_gzip_compressed) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  const UpdateSeedDateResult date_result =
-      field_trial_creator_.seed_store()->GetSeedDateUpdateResult(seed_date);
-  const bool day_changed = date_result == UpdateSeedDateResult::kNewDay ||
-                           date_result == UpdateSeedDateResult::kNoOldDate;
-  const bool geo_changed =
-      !country_code.empty() &&
-      (country_code != field_trial_creator_.seed_store()->GetLatestCountry() ||
-       geo_level1 != field_trial_creator_.seed_store()->GetLatestGeoLevel1());
-  const bool geo_or_day_changed = geo_changed || day_changed;
-
-  base::OnceCallback<void(bool, VariationsSeed)> done_callback = base::BindOnce(
-      &VariationsService::OnSeedStoreResult, weak_ptr_factory_.GetWeakPtr(),
-      is_delta_compressed, geo_or_day_changed);
+  base::OnceCallback<void(bool, VariationsSeed)> done_callback =
+      base::BindOnce(&VariationsService::OnSeedStoreResult,
+                     weak_ptr_factory_.GetWeakPtr(), is_delta_compressed);
   field_trial_creator_.seed_store()->StoreSeedData(
       std::move(done_callback), std::move(seed_data), std::move(seed_signature),
       std::move(country_code), std::move(geo_level1), seed_date,
@@ -924,7 +914,6 @@ void VariationsService::StoreSeed(std::string seed_data,
 }
 
 void VariationsService::OnSeedStoreResult(bool is_delta_compressed,
-                                          bool geo_or_day_changed,
                                           bool store_success,
                                           VariationsSeed seed) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -956,9 +945,6 @@ void VariationsService::OnSeedStoreResult(bool is_delta_compressed,
     }
 
     NotifySeedFetched();
-    if (geo_or_day_changed) {
-      NotifyCountryOrAdminAreaChanged();
-    }
   }
 }
 
@@ -1230,11 +1216,24 @@ void VariationsService::NotifySeedFetched() {
   }
 }
 
-void VariationsService::NotifyCountryOrAdminAreaChanged() {
+void VariationsService::MaybeUpdateCountryAndNotifyObservers(
+    std::optional<base::Time> response_date,
+    std::string_view country_code,
+    std::string_view geo_level1) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  for (auto& observer : observer_list_) {
-    observer.OnCountryOrAdminAreaChanged();
+  const UpdateSeedDateResult date_result =
+      field_trial_creator_.seed_store()->GetSeedDateUpdateResult(
+          response_date.value_or(base::Time()));
+  const bool day_changed = date_result == UpdateSeedDateResult::kNewDay ||
+                           date_result == UpdateSeedDateResult::kNoOldDate;
+  const bool geo_changed =
+      field_trial_creator_.seed_store()->UpdateSessionCountryAndGeoLevel1(
+          country_code, geo_level1);
+  if (geo_changed || day_changed) {
+    for (auto& observer : observer_list_) {
+      observer.OnCountryOrAdminAreaChanged();
+    }
   }
 }
 
@@ -1344,25 +1343,43 @@ void VariationsService::OnSimpleLoaderComplete(
     geo_level1 = GetHeaderValue(headers.get(), "X-Geo-Level-1");
   }
 
-  if (response_code == net::HTTP_NOT_MODIFIED) {
-    // TODO(crbug.com/420652919): Reject responses without a date.
-    RecordSuccessfulFetchSeedNotModified(response_date, country_code,
-                                         geo_level1);
-    return;
-  }
-
-  // We're now handling the HTTP_OK success case.
-  DCHECK_EQ(response_code, net::HTTP_OK);
-
-  bool is_delta_compressed;
-  bool is_gzip_compressed;
-  if (!GetInstanceManipulations(headers.get(), &is_delta_compressed,
+  bool is_delta_compressed = false;
+  bool is_gzip_compressed = false;
+  if (response_code == net::HTTP_OK &&
+      !GetInstanceManipulations(headers.get(), &is_delta_compressed,
                                 &is_gzip_compressed)) {
     // The header does not specify supported instance manipulations, unable to
     // process data. Details of errors were logged by GetInstanceManipulations.
     ReportUnsupportedSeedFormatError();
     return;
   }
+
+  // Update the stored session country and administrative area immediately upon
+  // receiving a trusted HTTPS response, rather than waiting for asynchronous
+  // seed storage to complete. This ordering is especially useful for the FRE,
+  // where features may need to read the country before BEST_EFFORT background
+  // seed storage finishes.
+  //
+  // It is possible, but rare, that the call below results in two seed writes to
+  // disk. This can occur in the following scenario:
+  // 1. MaybeUpdateCountryAndNotifyObservers() detects a country change and
+  //    calls UpdateSessionCountryAndGeoLevel1(). This schedules a seed write.
+  // 2. StoreSeed() takes more than 1s (ImportantFileWriter's coalesce window)
+  //    to complete.
+  // 3. The scheduled write from 1 is flushed.
+  // 4. StoreSeed() completes and schedules a new write.
+  //
+  // Both 1. and 2. above are rare enough that this is not a concern in
+  // practice.
+  MaybeUpdateCountryAndNotifyObservers(response_date, country_code, geo_level1);
+
+  if (response_code == net::HTTP_NOT_MODIFIED) {
+    // TODO(crbug.com/420652919): Reject responses without a date.
+    RecordSuccessfulFetchSeedNotModified(response_date);
+    return;
+  }
+
+  CHECK_EQ(response_code, net::HTTP_OK);
 
   std::string_view signature =
       GetHeaderValue(headers.get(), "X-Seed-Signature");
@@ -1747,9 +1764,7 @@ void VariationsService::RecordSuccessfulFetchNewSeed() {
 }
 
 void VariationsService::RecordSuccessfulFetchSeedNotModified(
-    std::optional<base::Time> response_date,
-    std::string_view country_code,
-    std::string_view geo_level1) {
+    std::optional<base::Time> response_date) {
   // Update the client-side fetch time to the current time.
   field_trial_creator_.seed_store()->RecordLastFetchTime(base::Time::Now());
   safe_seed_manager_.RecordSuccessfulFetch(field_trial_creator_.seed_store());
@@ -1757,16 +1772,8 @@ void VariationsService::RecordSuccessfulFetchSeedNotModified(
   // Callers set `response_date` to std::nullopt for insecure HTTP retries
   // because unauthenticated Date headers cannot be trusted. A null date logs
   // kNoNewDate and keeps the stored seed date.
-  const UpdateSeedDateResult date_result =
-      field_trial_creator_.seed_store()->UpdateSeedDateAndLogDayChange(
-          response_date.value_or(base::Time()));
-  const bool geo_changed =
-      field_trial_creator_.seed_store()->UpdateSessionCountryAndGeoLevel1(
-          country_code, geo_level1);
-  if (geo_changed || date_result == UpdateSeedDateResult::kNewDay ||
-      date_result == UpdateSeedDateResult::kNoOldDate) {
-    NotifyCountryOrAdminAreaChanged();
-  }
+  field_trial_creator_.seed_store()->UpdateSeedDateAndLogDayChange(
+      response_date.value_or(base::Time()));
 }
 
 VariationsSeedStore* VariationsService::GetSeedStoreForTesting() {
