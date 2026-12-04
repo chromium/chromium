@@ -118,11 +118,17 @@ consoles.console_view(
     ("clang-tot-device", "iOS|internal", "dev"),
 )]
 
+_CLANG_BUILDERS = []
+
+def _clang_builder(*, name, **kwargs):
+    _CLANG_BUILDERS.append(name)
+    return ci.builder(name = name, **kwargs)
+
 def tot_mac_builder(*, name, is_rust = False, **kwargs):
     if "gn_args" in kwargs:
         kwargs["gn_args"].configs.append("mac")
     desc_tool = "Rust" if is_rust else "Clang"
-    return ci.builder(
+    return _clang_builder(
         name = name,
         os = os.MAC_DEFAULT,
         ssd = True,
@@ -140,7 +146,7 @@ def tot_mac_builder(*, name, is_rust = False, **kwargs):
 def clang_tot_linux_builder(short_name, category = "ToT Linux", **kwargs):
     if "gn_args" in kwargs:
         kwargs["gn_args"].configs.append("linux")
-    ci.builder(
+    _clang_builder(
         console_view_entry = consoles.console_view_entry(
             category = category,
             short_name = short_name,
@@ -154,7 +160,7 @@ def clang_tot_linux_builder(short_name, category = "ToT Linux", **kwargs):
         **kwargs
     )
 
-ci.builder(
+_clang_builder(
     name = "CFI Linux CF",
     description_html = "Builds Linux release binaries with Control Flow Integrity (CFI) and uploads archives to ClusterFuzz.",
     builder_spec = builder_config.builder_spec(
@@ -198,7 +204,7 @@ ci.builder(
     notifies = ["CFI Linux"],
 )
 
-ci.builder(
+_clang_builder(
     name = "CFI Linux ToT",
     description_html = "Builds and tests Chromium with Tip-of-Tree Clang and Control Flow Integrity (CFI) on Linux x64.",
     builder_spec = builder_config.builder_spec(
@@ -244,7 +250,7 @@ ci.builder(
     notifies = ["CFI Linux"],
 )
 
-ci.builder(
+_clang_builder(
     name = "CrWinAsan",
     description_html = "Builds and tests Chromium with Tip-of-Tree Clang and AddressSanitizer on Windows x64.",
     builder_spec = builder_config.builder_spec(
@@ -295,7 +301,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "CrWinAsan(dll)",
     description_html = "Builds and tests Chromium component (DLL) build with Tip-of-Tree Clang and AddressSanitizer on Windows x64.",
     builder_spec = builder_config.builder_spec(
@@ -346,7 +352,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTAndroid",
     description_html = "Builds and tests Chromium with Tip-of-Tree Clang on Android ARM release.",
     triggered_by = ["clang-tot-gitiles-trigger-0"],
@@ -410,7 +416,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTAndroid (dbg)",
     description_html = "Builds Chromium with Tip-of-Tree Clang on Android ARM debug.",
     triggered_by = ["clang-tot-gitiles-trigger-3"],
@@ -455,7 +461,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTAndroid x64",
     description_html = "Builds Chromium with Tip-of-Tree Clang on Android x64 release.",
     triggered_by = ["clang-tot-gitiles-trigger-3"],
@@ -512,7 +518,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTAndroid x86",
     description_html = "Builds Chromium with Tip-of-Tree Clang on Android x86 release.",
     triggered_by = ["clang-tot-gitiles-trigger-2"],
@@ -558,7 +564,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTAndroidCoverage x86",
     description_html = "Builds Chromium with Tip-of-Tree Clang and Clang code coverage enabled on Android x86 release.",
     triggered_by = ["clang-tot-gitiles-trigger-3"],
@@ -606,7 +612,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTAndroid64",
     description_html = "Builds Chromium with Tip-of-Tree Clang on Android ARM64 release.",
     triggered_by = ["clang-tot-gitiles-trigger-1"],
@@ -651,7 +657,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTAndroidOfficial",
     description_html = "Builds official Chromium release with Tip-of-Tree Clang on Android ARM64.",
     triggered_by = ["clang-tot-gitiles-trigger-3"],
@@ -698,7 +704,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTChromeOS",
     description_html = "Builds Ash Chrome with Tip-of-Tree Clang on Linux x64 release.",
     triggered_by = ["clang-tot-gitiles-trigger-0"],
@@ -740,7 +746,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTChromeOS (dbg)",
     description_html = "Builds Ash Chrome with Tip-of-Tree Clang on Linux x64 debug.",
     triggered_by = ["clang-tot-gitiles-trigger-1"],
@@ -782,7 +788,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTFuchsia x64",
     description_html = "Builds and tests Chromium with Tip-of-Tree Clang on Fuchsia x64 release.",
     triggered_by = ["clang-tot-gitiles-trigger-2"],
@@ -875,7 +881,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTFuchsiaOfficial arm64",
     description_html = "Builds and tests official Chromium release with Tip-of-Tree Clang on Fuchsia ARM64.",
     triggered_by = ["clang-tot-gitiles-trigger-0"],
@@ -1315,7 +1321,7 @@ clang_tot_linux_builder(
     short_name = "usn",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTWin",
     description_html = "Builds and tests Chromium with Tip-of-Tree Clang on Windows x86 release.",
     builder_spec = builder_config.builder_spec(
@@ -1368,7 +1374,7 @@ ci.builder(
     ],
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTWin(dbg)",
     description_html = "Builds and tests Chromium with Tip-of-Tree Clang on Windows x86 debug.",
     builder_spec = builder_config.builder_spec(
@@ -1417,7 +1423,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTWin(dll)",
     description_html = "Builds and tests Chromium component (DLL) build with Tip-of-Tree Clang on Windows x86 release.",
     builder_spec = builder_config.builder_spec(
@@ -1467,7 +1473,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTWin64",
     description_html = "Builds and tests Chromium with Tip-of-Tree Clang on Windows x64 release.",
     builder_spec = builder_config.builder_spec(
@@ -1516,7 +1522,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTWin64(dbg)",
     description_html = "Builds and tests Chromium with Tip-of-Tree Clang on Windows x64 debug.",
     builder_spec = builder_config.builder_spec(
@@ -1566,7 +1572,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTWin64(dll)",
     description_html = "Builds and tests Chromium component (DLL) build with Tip-of-Tree Clang on Windows x64 release.",
     builder_spec = builder_config.builder_spec(
@@ -1616,7 +1622,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTWinASanLibfuzzer",
     description_html = "Builds libFuzzer targets with Tip-of-Tree Clang and AddressSanitizer on Windows x64.",
     builder_spec = builder_config.builder_spec(
@@ -1664,7 +1670,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTWinArm64PGO",
     description_html = "Builds Chromium with Tip-of-Tree Clang and Profile-Guided Optimization (PGO) on Windows ARM64.",
     builder_spec = builder_config.builder_spec(
@@ -1716,7 +1722,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTWindowsCoverage",
     description_html = "Builds and tests Chromium with Tip-of-Tree Clang and Clang code coverage enabled on Windows x64.",
     executable = "recipe:chromium_clang_coverage_tot",
@@ -1741,7 +1747,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTWin64PGO",
     description_html = "Builds and tests Chromium with Tip-of-Tree Clang and Profile-Guided Optimization (PGO) on Windows x64.",
     builder_spec = builder_config.builder_spec(
@@ -1790,7 +1796,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "linux-win-cross-clang-tot-rel",
     description_html = "Linux to Windows cross compile with Clang ToT. " +
                        "Previously at {}.".format(
@@ -1843,7 +1849,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTiOS",
     description_html = "Builds and tests Chromium with Tip-of-Tree Clang on iOS ARM64 simulator.",
     builder_spec = builder_config.builder_spec(
@@ -1903,7 +1909,7 @@ ci.builder(
     xcode = xcode.xcode_default,
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTiOSDevice",
     description_html = "Builds and tests Chromium with Tip-of-Tree Clang on iOS ARM64 devices.",
     builder_spec = builder_config.builder_spec(
@@ -2255,7 +2261,7 @@ tot_mac_builder(
 ### Rust builders: These are also on the clang/lexan waterfall and watched by
 ### the same gardening rotation
 
-ci.builder(
+_clang_builder(
     name = "ToTRustLinux(dbg)",
     description_html = "Builder that builds and tests chromium using ToT Rust," +
                        "built against ToT LLVM, on linux in debug mode.",
@@ -2302,7 +2308,7 @@ ci.builder(
     contact_team_email = "lexan@google.com",
 )
 
-ci.builder(
+_clang_builder(
     name = "ToTRustWin(dbg)",
     description_html = "Builder that builds and tests chromium using ToT Rust," +
                        "built against ToT LLVM, on windows in debug mode.",
@@ -2388,3 +2394,18 @@ tot_mac_builder(
     execution_timeout = 20 * time.hour,
     is_rust = True,
 )
+
+def _add_lexan_scheduler_binding():
+    # Allow the Chromium Toolchain (Lexan) team to manually trigger builders in
+    # chromium.clang via LUCI Scheduler.
+    if settings.is_main:
+        luci.binding(
+            roles = "role/scheduler.triggerer",
+            groups = "mdb/lpt-c-toolchain-windows",
+            conditions = [
+                luci.restrict_attribute("scheduler.job.name", _CLANG_BUILDERS),
+            ],
+            realm = "ci",
+        )
+
+_add_lexan_scheduler_binding()
