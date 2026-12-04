@@ -55,8 +55,14 @@ TEST_F(PreloadingUtilsPrivacyHeadersTest, SendsDntWhenPrefEnabled) {
   EXPECT_FALSE(headers.HasHeader(blink::kGlobalPrivacyControlHeader));
 }
 
-TEST_F(PreloadingUtilsPrivacyHeadersTest,
-       GpcOmittedWhenFeaturesDisabledByDefault) {
+TEST_F(PreloadingUtilsPrivacyHeadersTest, GpcOmittedWhenFeaturesDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{},
+      /*disabled_features=*/
+      {universal_optout::features::kUniversalOptOutSettings,
+       blink::features::kGlobalPrivacyControlApi,
+       blink::features::kGlobalPrivacyControlForce});
   prefs_.SetBoolean(universal_optout::prefs::kUniversalOptOutEnabled, true);
 
   net::HttpRequestHeaders headers;

@@ -544,8 +544,11 @@ API_AVAILABLE(ios(18.4)) {
 TEST_F(ExtensionServiceTest, TestSilentModeBlocksStartupWithTimeout)
 API_AVAILABLE(ios(18.4)) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      universal_optout::features::kUniversalOptOutExtensionSilent);
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{universal_optout::features::
+                                kUniversalOptOutExtensionSilent},
+      /*disabled_features=*/{
+          universal_optout::features::kUniversalOptOutSettings});
 
   SetOptedIn(false);
 
@@ -579,8 +582,11 @@ API_AVAILABLE(ios(18.4)) {
 TEST_F(ExtensionServiceTest, TestSilentModeLoadsBeforeTimeout)
 API_AVAILABLE(ios(18.4)) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      universal_optout::features::kUniversalOptOutExtensionSilent);
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{universal_optout::features::
+                                kUniversalOptOutExtensionSilent},
+      /*disabled_features=*/{
+          universal_optout::features::kUniversalOptOutSettings});
 
   SetOptedIn(false);
 
@@ -618,8 +624,11 @@ API_AVAILABLE(ios(18.4)) {
 TEST_F(ExtensionServiceTest, TestSilentModeLoadFailureDoesNotSetGPCLoadError)
 API_AVAILABLE(ios(18.4)) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      universal_optout::features::kUniversalOptOutExtensionSilent);
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{universal_optout::features::
+                                kUniversalOptOutExtensionSilent},
+      /*disabled_features=*/{
+          universal_optout::features::kUniversalOptOutSettings});
 
   SetOptedIn(false);
 
@@ -651,11 +660,14 @@ API_AVAILABLE(ios(18.4)) {
 TEST_F(ExtensionServiceTest, TestSilentModeControllerOnlyDoesNotLoadExtension)
 API_AVAILABLE(ios(18.4)) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      universal_optout::features::kUniversalOptOutExtensionSilent,
-      {{universal_optout::features::
-            kUniversalOptOutExtensionSilentControllerOnly.name,
-        "true"}});
+  feature_list.InitWithFeaturesAndParameters(
+      /*enabled_features=*/
+      {{universal_optout::features::kUniversalOptOutExtensionSilent,
+        {{universal_optout::features::
+              kUniversalOptOutExtensionSilentControllerOnly.name,
+          "true"}}}},
+      /*disabled_features=*/{
+          universal_optout::features::kUniversalOptOutSettings});
 
   SetOptedIn(false);
 

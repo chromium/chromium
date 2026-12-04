@@ -414,7 +414,8 @@ TEST_F(ExtensionServiceFactoryTest,
   scoped_feature_list_.InitWithFeatures(
       /*enabled_features=*/
       {universal_optout::features::kUniversalOptOutExtensionSilent},
-      /*disabled_features=*/{});
+      /*disabled_features=*/{
+          universal_optout::features::kUniversalOptOutSettings});
   [[NSUserDefaults standardUserDefaults]
       setInteger:static_cast<NSInteger>(
                      experimental_flags::UniversalOptOutEligibilityOverride::
@@ -469,11 +470,14 @@ TEST_F(ExtensionServiceFactoryTest,
 TEST_F(ExtensionServiceFactoryTest,
        TestFactoryReturnsServiceWhenSilentControllerOnly)
 API_AVAILABLE(ios(18.4)) {
-  scoped_feature_list_.InitAndEnableFeatureWithParameters(
-      universal_optout::features::kUniversalOptOutExtensionSilent,
-      {{universal_optout::features::
-            kUniversalOptOutExtensionSilentControllerOnly.name,
-        "true"}});
+  scoped_feature_list_.InitWithFeaturesAndParameters(
+      /*enabled_features=*/
+      {{universal_optout::features::kUniversalOptOutExtensionSilent,
+        {{universal_optout::features::
+              kUniversalOptOutExtensionSilentControllerOnly.name,
+          "true"}}}},
+      /*disabled_features=*/{
+          universal_optout::features::kUniversalOptOutSettings});
 
   TestProfileIOS::Builder builder;
   builder.AddTestingFactory(ExtensionServiceFactory::GetInstance(),

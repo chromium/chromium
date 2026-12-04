@@ -20686,40 +20686,6 @@
             ]
         }
     ],
-    "UniversalOptOutSettings": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop",
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "GlobalPrivacyControlApi",
-                        "UniversalOptOutSettings"
-                    ]
-                }
-            ]
-        },
-        {
-            "platforms": [
-                "ios"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "UniversalOptOutSettings"
-                    ]
-                }
-            ]
-        }
-    ],
     "UniversalOptOutUpdateOnGeoLocationChanged": [
         {
             "platforms": [

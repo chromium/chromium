@@ -337,8 +337,11 @@ TEST_F(WebExtensionErrorSceneAgentTest,
 // snackbar.
 TEST_F(WebExtensionErrorSceneAgentTest, SilentModeDoesNotShowSnackbar) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      universal_optout::features::kUniversalOptOutExtensionSilent);
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{universal_optout::features::
+                                kUniversalOptOutExtensionSilent},
+      /*disabled_features=*/{
+          universal_optout::features::kUniversalOptOutSettings});
 
   scene_state_.UIEnabled = YES;
   scene_state_.activationLevel = SceneActivationLevelForegroundActive;

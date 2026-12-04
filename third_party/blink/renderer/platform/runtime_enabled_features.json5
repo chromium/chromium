@@ -3853,7 +3853,7 @@
     {
       // Gates the navigator.globalPrivacyControl JavaScript API.
       name: "GlobalPrivacyControlApi",
-      status: "experimental",
+      status: "stable",
     },
     {
       name: "GlobalPrivacyControlForce",

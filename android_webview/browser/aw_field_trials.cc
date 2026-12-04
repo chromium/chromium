@@ -436,4 +436,10 @@ void AwFieldTrials::RegisterFeatureOverrides(base::FeatureList* feature_list) {
   // DISABLED_TEMPORARY: AndroidAdaptiveAffinityMode was only evaluated on
   // Android and Android Desktop, not Android WebView.
   aw_feature_overrides.DisableFeature(blink::features::kUsePerformanceHelper);
+
+  // DISABLED_INCOMPATIBLE: Global Privacy Control is backed by Chrome's
+  // Universal Opt-Out settings, which are not available in WebView. Do not
+  // expose navigator.globalPrivacyControl in WebView.
+  aw_feature_overrides.DisableFeature(
+      blink::features::kGlobalPrivacyControlApi);
 }
