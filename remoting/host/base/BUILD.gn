@@ -55,6 +55,11 @@ source_set("unit_tests") {
     "//third_party/webrtc_overrides:webrtc_component",
   ]
 
+  if (is_mac) {
+    sources += [ "desktop_environment_options_unittest.cc" ]
+    deps += [ "//remoting/base" ]
+  }
+
   if (is_win) {
     sources += [ "process_util_win_unittest.cc" ]
   }

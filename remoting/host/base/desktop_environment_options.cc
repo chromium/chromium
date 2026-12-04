@@ -11,6 +11,10 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 
+#if BUILDFLAG(IS_MAC)
+#include "remoting/base/logging.h"
+#endif  // BUILDFLAG(IS_MAC)
+
 namespace remoting {
 
 using DesktopCaptureOptions = webrtc::DesktopCaptureOptions;
@@ -166,7 +170,20 @@ void DesktopEnvironmentOptions::ApplySessionOptions(
     desktop_capture_options_.set_allow_sck_capturer(
         *options.enable_sck_capturer);
   }
-#endif  // IS_MAC
+  if (enable_privacy_overlay() &&
+      !desktop_capture_options_.allow_sck_capturer()) {
+    if (options.enable_sck_capturer == false) {
+      LOG(WARNING) << "Privacy overlay requested, but ScreenCaptureKit "
+                      "capturer is explicitly disabled; disabling privacy "
+                      "overlay.";
+      set_enable_privacy_overlay(false);
+    } else {
+      HOST_LOG << "Implicitly enabling ScreenCaptureKit capturer because the "
+                  "privacy overlay was requested.";
+      desktop_capture_options_.set_allow_sck_capturer(true);
+    }
+  }
+#endif  // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_WIN)
   if (options.allow_dxgi_capturer.has_value()) {
