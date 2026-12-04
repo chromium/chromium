@@ -91,21 +91,29 @@ suite('TodoItem', () => {
     launchpadHandler.setResultFor(
         'openUrlsInTabGroup', Promise.resolve({success: true}));
     launchpadHandler.setResultFor('runTask', Promise.resolve({success: true}));
+    launchpadHandler.setResultFor(
+        'updateTaskStatus', Promise.resolve({success: true}));
 
     openWindowProxy = new TestOpenWindowProxy();
     OpenWindowProxyImpl.setInstance(openWindowProxy);
   });
 
   async function createItem({
+    id = 'task-1',
+    status = TaskStatus.kActive,
     actions = [],
     sourceReferences = [],
     heading = 'Plan trip',
   }: {
+    id?: string,
+    status?: TaskStatus,
     actions?: LaunchpadAction[],
     sourceReferences?: SourceReference[],
     heading?: string,
   } = {}) {
     item = document.createElement('todo-item');
+    item.id = id;
+    item.status = status;
     item.heading = heading;
     item.actions = actions;
     item.sourceReferences = sourceReferences;
@@ -496,8 +504,10 @@ suite('TodoItem', () => {
   });
 
   test('more menu opens and closes on dismiss or mark active', async () => {
-    await createItem(
-        {sourceReferences: [createHistoryRef('https://example.com/a')]});
+    await createItem({
+      id: 'task-menu',
+      sourceReferences: [createHistoryRef('https://example.com/a')],
+    });
 
     const moreButton = query<CrIconButtonElement>('#moreButton')!;
     assertEquals('menu', moreButton.getAttribute('aria-haspopup'));
@@ -510,8 +520,14 @@ suite('TodoItem', () => {
     assertTrue(menu.open);
 
     query<HTMLButtonElement>('#dismissButton')!.click();
+    const dismissArgs = await launchpadHandler.whenCalled('updateTaskStatus');
     await microtasksFinished();
     assertFalse(menu.open);
+    assertDeepEquals(['task-menu', TaskStatus.kDismissed], dismissArgs);
+
+    launchpadHandler.resetResolver('updateTaskStatus');
+    launchpadHandler.setResultFor(
+        'updateTaskStatus', Promise.resolve({success: true}));
 
     item.status = TaskStatus.kDismissed;
     await microtasksFinished();
@@ -524,9 +540,112 @@ suite('TodoItem', () => {
     assertNull(query('#dismissButton'));
 
     query<HTMLButtonElement>('#menuMarkActiveButton')!.click();
+    const activeArgs = await launchpadHandler.whenCalled('updateTaskStatus');
     await microtasksFinished();
     assertFalse(menu.open);
+    assertDeepEquals(['task-menu', TaskStatus.kActive], activeArgs);
   });
+
+  test(
+      'check circle toggles active and completed via updateTaskStatus',
+      async () => {
+        await createItem({id: 'task-toggle', status: TaskStatus.kActive});
+
+        const checkCircle = query<CrIconButtonElement>('#check-circle')!;
+        checkCircle.click();
+        const completeArgs =
+            await launchpadHandler.whenCalled('updateTaskStatus');
+        await microtasksFinished();
+        assertDeepEquals(['task-toggle', TaskStatus.kCompleted], completeArgs);
+
+        launchpadHandler.resetResolver('updateTaskStatus');
+        launchpadHandler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+
+        item.status = TaskStatus.kCompleted;
+        await microtasksFinished();
+
+        checkCircle.click();
+        const reactivateArgs =
+            await launchpadHandler.whenCalled('updateTaskStatus');
+        await microtasksFinished();
+        assertDeepEquals(['task-toggle', TaskStatus.kActive], reactivateArgs);
+      });
+
+  test(
+      'status controls disable while updateTaskStatus is in flight',
+      async () => {
+        const resolver = new PromiseResolver<{success: boolean}>();
+        launchpadHandler.setResultFor('updateTaskStatus', resolver.promise);
+        await createItem({
+          id: 'task-inflight',
+          actions: [createHumanAction('https://example.com/a')],
+        });
+
+        const checkCircle = query<CrIconButtonElement>('#check-circle')!;
+        const moreButton = query<CrIconButtonElement>('#moreButton')!;
+        const dismissButton = query<HTMLButtonElement>('#dismissButton')!;
+        const openTabButton = query<CrButtonElement>('#openTabButton')!;
+
+        checkCircle.click();
+        await microtasksFinished();
+
+        assertTrue(checkCircle.disabled);
+        assertTrue(moreButton.disabled);
+        assertTrue(dismissButton.disabled);
+        assertFalse(openTabButton.disabled);
+
+        // Duplicate clicks while in flight should not issue another RPC.
+        checkCircle.click();
+        dismissButton.click();
+        await microtasksFinished();
+        assertEquals(1, launchpadHandler.getCallCount('updateTaskStatus'));
+
+        resolver.resolve({success: false});
+        await microtasksFinished();
+
+        assertFalse(checkCircle.disabled);
+        assertFalse(moreButton.disabled);
+        assertFalse(dismissButton.disabled);
+      });
+
+  test(
+      'status updates skip Mojo when disabled, id is empty, or kLaunchpad is ' +
+          'disabled',
+      async () => {
+        await createItem({id: 'task-guarded'});
+        const checkCircle = query<CrIconButtonElement>('#check-circle')!;
+        const moreButton = query<CrIconButtonElement>('#moreButton')!;
+        const menu = query<CrActionMenuElement>('#menu')!;
+
+        // Setting `disable_state_mgmt` guards handlers immediately, even before
+        // Lit flushes `disabled` onto the controls.
+        item.disable_state_mgmt = true;
+        checkCircle.click();
+        moreButton.click();
+        query<HTMLButtonElement>('#dismissButton')!.click();
+        await microtasksFinished();
+        assertFalse(menu.open);
+        assertEquals(0, launchpadHandler.getCallCount('updateTaskStatus'));
+
+        // Empty id skips Mojo calls.
+        item.disable_state_mgmt = false;
+        item.id = '';
+        await microtasksFinished();
+        checkCircle.click();
+        query<HTMLButtonElement>('#dismissButton')!.click();
+        await microtasksFinished();
+        assertEquals(0, launchpadHandler.getCallCount('updateTaskStatus'));
+
+        // Disabled `kLaunchpad` flag skips Mojo calls.
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        loadTimeData.overrideValues({kLaunchpad: false, can_act_on_web: false});
+        await createItem({id: 'task-flag-off'});
+        query<CrIconButtonElement>('#check-circle')!.click();
+        query<HTMLButtonElement>('#dismissButton')!.click();
+        await microtasksFinished();
+        assertEquals(0, launchpadHandler.getCallCount('updateTaskStatus'));
+      });
 
   test(
       'disable_state_mgmt disables check-circle and more actions', async () => {

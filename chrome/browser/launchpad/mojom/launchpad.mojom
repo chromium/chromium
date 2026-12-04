@@ -48,6 +48,13 @@ interface PageHandler {
   [RuntimeFeature=launchpad.mojom.features.kLaunchpad]
   GenerateTasks() => (bool success);
 
+  // Updates the `status` of the Launchpad task identified by `task_id`.
+  // Returns `false` if `task_id` is empty, not found, task generation is in
+  // flight, or `LaunchpadService` is unavailable. When the status changes,
+  // updated tasks are pushed via `Page.OnTasksChanged`.
+  [RuntimeFeature=launchpad.mojom.features.kLaunchpad]
+  UpdateTaskStatus(string task_id, TaskStatus status) => (bool success);
+
   // Invokes Glic in actuation (AutoBrowse) mode to execute `prompt` in the
   // hosting browser window. Rejects empty prompts and prompts longer than
   // `kMaxRunTaskPromptLength` bytes (returning `false`).

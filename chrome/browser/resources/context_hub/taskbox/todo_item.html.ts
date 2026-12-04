@@ -16,7 +16,7 @@ export function getHtml(this: TodoItemElement) {
       <cr-icon-button id="check-circle"
           class="no-overlap${
               this.status === TaskStatus.kCompleted ? ' completed' : ''}"
-          ?disabled="${this.disable_state_mgmt}"
+          ?disabled="${this.disable_state_mgmt || this.isUpdatingStatus_}"
           iron-icon="${this.getCheckCircleIcon_()}"
           title="${this.status === TaskStatus.kCompleted ? 'Mark active' :
                                                            'Mark completed'}"
@@ -87,7 +87,7 @@ export function getHtml(this: TodoItemElement) {
     ` : ''}
     <cr-icon-button class="no-overlap" id="moreButton" iron-icon="cr:more-vert"
         title="More actions" aria-label="More actions" aria-haspopup="menu"
-        ?disabled="${this.disable_state_mgmt}"
+        ?disabled="${this.disable_state_mgmt || this.isUpdatingStatus_}"
         @click="${this.onMoreButtonClick_}">
     </cr-icon-button>
   </div>
@@ -95,13 +95,13 @@ export function getHtml(this: TodoItemElement) {
 <cr-action-menu id="menu">
   ${this.status === TaskStatus.kDismissed ? html`
     <button class="dropdown-item" id="menuMarkActiveButton"
-        ?disabled="${this.disable_state_mgmt}"
+        ?disabled="${this.disable_state_mgmt || this.isUpdatingStatus_}"
         @click="${this.onMenuMarkActiveButtonClick_}">
       Mark active
     </button>
   ` : html`
     <button class="dropdown-item" id="dismissButton"
-        ?disabled="${this.disable_state_mgmt}"
+        ?disabled="${this.disable_state_mgmt || this.isUpdatingStatus_}"
         @click="${this.onDismissButtonClick_}">
       Dismiss Todo
     </button>

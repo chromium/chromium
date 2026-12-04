@@ -34,8 +34,8 @@ class LaunchpadService : public KeyedService {
  public:
   class Observer : public base::CheckedObserver {
    public:
-    // Currently invoked when a generation completes and stores updated tasks.
-    // TODO(b/586299803): Also notify on user task status mutations.
+    // Invoked when tasks in the store change (e.g., when generation completes
+    // or a task's status is updated).
     virtual void OnTasksChanged(base::span<const LaunchpadTask> tasks) = 0;
     virtual void OnTasksGenerationStateChanged(
         const TasksGenerationMetadata& metadata) = 0;
@@ -75,6 +75,13 @@ class LaunchpadService : public KeyedService {
   // TODO(b/586300169): Read from server cache when implemented.
   void GetAllTasks(TasksStore::GetAllTasksCallback callback) const;
 
+  // Updates the status of the task identified by `task_id` in `tasks_store_`,
+  // notifies observers via `OnTasksChanged()` if the status changed, and
+  // invokes `callback` with whether the update succeeded.
+  void UpdateTaskStatus(const std::string& task_id,
+                        LaunchpadTask::Status status,
+                        TasksStore::OperationCallback callback);
+
   // Invokes Glic with auto-submit in actuation (AutoBrowse) mode to execute
   // `prompt` in `browser_window`. Returns true if the invocation was
   // dispatched, or false if `prompt` is empty or Glic is unavailable.
@@ -100,6 +107,14 @@ class LaunchpadService : public KeyedService {
   // `GenerateTasks()` callbacks with `result`.
   void CompleteTaskGeneration(std::optional<std::vector<LaunchpadTask>> result,
                               std::optional<base::Time> last_generation_time);
+
+  // Handles completion of a local cache status mutation and refreshes
+  // observers when the status changed.
+  void OnTaskStatusUpdated(TasksStore::OperationCallback callback,
+                           TasksStore::UpdateStatusResult result);
+  void OnTasksRetrievedAfterStatusUpdate(
+      TasksStore::OperationCallback callback,
+      std::vector<LaunchpadTask> stored_tasks);
 
   const raw_ref<Profile> profile_;
   const raw_ref<personal_context::PersonalContextService>

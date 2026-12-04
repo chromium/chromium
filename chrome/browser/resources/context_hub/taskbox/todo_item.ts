@@ -107,6 +107,7 @@ export class TodoItemElement extends CrLitElement {
       disableRunTask: {type: Boolean},
       disable_feedback: {type: Boolean},
       isRunningTask_: {type: Boolean},
+      isUpdatingStatus_: {type: Boolean},
       references_: {type: Array},
       openTabAction_: {type: Object},
       browserTaskAction_: {type: Object},
@@ -122,12 +123,12 @@ export class TodoItemElement extends CrLitElement {
   accessor score: number|null|undefined = null;
   accessor liked: boolean|null = null;
   accessor feedbackMode: boolean = false;
-  // TODO(b/586299803): Support task status updates for Launchpad tasks.
   accessor disable_state_mgmt: boolean = false;
   accessor disableRunTask: boolean = false;
   // TODO(b/586300169): Support thumbs up/down feedback for Launchpad tasks.
   accessor disable_feedback: boolean = false;
   protected accessor isRunningTask_: boolean = false;
+  protected accessor isUpdatingStatus_: boolean = false;
   protected accessor references_: SourceReferenceItem[] = [];
   protected accessor openTabAction_: OpenTabAction|null = null;
   protected accessor browserTaskAction_: BrowserTaskActionItem|null = null;
@@ -222,38 +223,51 @@ export class TodoItemElement extends CrLitElement {
     window.open(`${FIRST_PARTY_FORM_URL}?${params.toString()}`, '_blank');
   }
 
-  protected onCheckCircleClick_(e: Event) {
+  protected async onCheckCircleClick_(e: Event) {
     e.stopPropagation();
-    if (this.disable_state_mgmt) {
-      return;
-    }
-    // TODO(b/586299803): Wire task completion status updates to
-    // LaunchpadService.
+    const nextStatus = this.status === TaskStatus.kCompleted ?
+        TaskStatus.kActive :
+        TaskStatus.kCompleted;
+    await this.updateTaskStatus_(nextStatus);
   }
 
-  protected onDismissButtonClick_(e: Event) {
+  protected async onDismissButtonClick_(e: Event) {
     e.stopPropagation();
     this.$.menu.close();
-    if (this.disable_state_mgmt) {
-      return;
-    }
-    // TODO(b/586299803): Wire task dismissal status updates to
-    // LaunchpadService.
+    await this.updateTaskStatus_(TaskStatus.kDismissed);
   }
 
-  protected onMenuMarkActiveButtonClick_(e: Event) {
+  protected async onMenuMarkActiveButtonClick_(e: Event) {
     e.stopPropagation();
     this.$.menu.close();
-    if (this.disable_state_mgmt) {
-      return;
-    }
-    // TODO(b/586299803): Wire task reactivation status updates to
-    // LaunchpadService.
+    await this.updateTaskStatus_(TaskStatus.kActive);
   }
 
   protected onMoreButtonClick_(e: Event) {
     e.stopPropagation();
+    if (this.disable_state_mgmt || this.isUpdatingStatus_) {
+      return;
+    }
     this.$.menu.showAt(e.currentTarget as HTMLElement);
+  }
+
+  private async updateTaskStatus_(status: TaskStatus) {
+    if (!this.launchpadEnabled_ || !this.id || this.disable_state_mgmt ||
+        this.isUpdatingStatus_) {
+      return;
+    }
+    this.isUpdatingStatus_ = true;
+    try {
+      const {success} = await launchpadBrowserProxyFactory.getInstance()
+                            .handler.updateTaskStatus(this.id, status);
+      if (!success) {
+        console.error('Failed to update task status.');
+      }
+    } catch (err) {
+      console.error('Failed to update task status:', err);
+    } finally {
+      this.isUpdatingStatus_ = false;
+    }
   }
 
   protected async onOpenTabClick_(e: Event) {

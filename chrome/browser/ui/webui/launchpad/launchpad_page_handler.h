@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/memory/raw_ref.h"
+#include "chrome/browser/launchpad/launchpad_task.h"
 #include "chrome/browser/launchpad/mojom/launchpad.mojom.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -25,8 +26,9 @@ class WebContents;
 
 // Browser-side Mojo handler shared by trusted Launchpad WebUIs (e.g., NTP
 // Launchpad widget and Context Hub). Wraps `launchpad::LaunchpadService` to
-// serve tasks and generation metadata, push `launchpad::mojom::Page` observer
-// updates, invoke AutoBrowse task actuation, and handle safe tab-group opening.
+// serve/update tasks and generation metadata, push `launchpad::mojom::Page`
+// observer updates, invoke agentic task actuation, and handle safe tab-group
+// opening.
 class LaunchpadPageHandler : public launchpad::mojom::PageHandler {
  public:
   LaunchpadPageHandler(
@@ -43,6 +45,9 @@ class LaunchpadPageHandler : public launchpad::mojom::PageHandler {
   // launchpad::mojom::PageHandler:
   void GetTasks(GetTasksCallback callback) override;
   void GenerateTasks(GenerateTasksCallback callback) override;
+  void UpdateTaskStatus(const std::string& task_id,
+                        launchpad::LaunchpadTask::Status status,
+                        UpdateTaskStatusCallback callback) override;
   void RunTask(const std::string& prompt, RunTaskCallback callback) override;
   void OpenUrlsInTabGroup(const std::string& group_label,
                           const std::vector<GURL>& urls,

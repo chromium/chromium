@@ -274,6 +274,28 @@ void LaunchpadService::GetAllTasks(
   tasks_store_.GetAllTasks(std::move(callback));
 }
 
+void LaunchpadService::UpdateTaskStatus(
+    const std::string& task_id,
+    LaunchpadTask::Status status,
+    TasksStore::OperationCallback callback) {
+  if (task_id.empty() || generation_metadata_.is_generating) {
+    std::move(callback).Run(false);
+    return;
+  }
+
+  // TODO(b/586299803): Apply optimistic local cache updates and write this
+  // mutation asynchronously to Context Memory Service via
+  // `MutateAutoTodosRequest` / `TaskStatusMutation` (rolling back/resyncing on
+  // failure). Once mutations are async, also coordinate in-flight CMS
+  // mutations with `GenerateTasks()` and cache fetches (e.g., via a generation
+  // epoch or queuing/reconciling pending mutations) so stale responses cannot
+  // overwrite newer state.
+  tasks_store_.UpdateTaskStatus(
+      task_id, status,
+      base::BindOnce(&LaunchpadService::OnTaskStatusUpdated,
+                     weak_factory_.GetWeakPtr(), std::move(callback)));
+}
+
 bool LaunchpadService::RunTask(const std::string& prompt,
                                BrowserWindowInterface* browser_window) {
   return RunTaskForProfile(&profile_.get(), prompt, browser_window);
@@ -358,6 +380,31 @@ void LaunchpadService::CompleteTaskGeneration(
   for (auto& callback : callbacks) {
     std::move(callback).Run(result);
   }
+}
+
+void LaunchpadService::OnTaskStatusUpdated(
+    TasksStore::OperationCallback callback,
+    TasksStore::UpdateStatusResult result) {
+  switch (result) {
+    case TasksStore::UpdateStatusResult::kNotFound:
+      std::move(callback).Run(false);
+      return;
+    case TasksStore::UpdateStatusResult::kUnchanged:
+      std::move(callback).Run(true);
+      return;
+    case TasksStore::UpdateStatusResult::kUpdated:
+      tasks_store_.GetAllTasks(
+          base::BindOnce(&LaunchpadService::OnTasksRetrievedAfterStatusUpdate,
+                         weak_factory_.GetWeakPtr(), std::move(callback)));
+      return;
+  }
+}
+
+void LaunchpadService::OnTasksRetrievedAfterStatusUpdate(
+    TasksStore::OperationCallback callback,
+    std::vector<LaunchpadTask> stored_tasks) {
+  observers_.Notify(&Observer::OnTasksChanged, stored_tasks);
+  std::move(callback).Run(true);
 }
 
 }  // namespace launchpad

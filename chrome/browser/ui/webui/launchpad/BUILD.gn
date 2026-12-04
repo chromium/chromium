@@ -10,13 +10,13 @@ source_set("launchpad") {
 
   public_deps = [
     "//base",
+    "//chrome/browser/launchpad:types",
     "//chrome/browser/launchpad/mojom:mojo_bindings",
     "//mojo/public/cpp/bindings",
   ]
 
   deps = [
     "//chrome/browser/launchpad",
-    "//chrome/browser/launchpad:types",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/tabs:tab_strip",

@@ -18,7 +18,15 @@ namespace launchpad {
 // In-memory store for `LaunchpadTask` items backed by `base::LRUCache`.
 class TasksStore {
  public:
+  enum class UpdateStatusResult {
+    kUpdated,
+    kUnchanged,
+    kNotFound,
+  };
+
   using OperationCallback = base::OnceCallback<void(bool success)>;
+  using UpdateStatusCallback =
+      base::OnceCallback<void(UpdateStatusResult result)>;
   using GetAllTasksCallback =
       base::OnceCallback<void(std::vector<LaunchpadTask>)>;
 
@@ -32,6 +40,14 @@ class TasksStore {
   // empty `id` are ignored.
   void AddAllTasks(base::span<const LaunchpadTask> tasks,
                    OperationCallback callback);
+
+  // Updates the status of the task with `task_id` in the store without
+  // changing its LRU order. Invokes `callback` with `kUpdated` if the status
+  // changed, `kUnchanged` if the task already had `status`, or `kNotFound` if
+  // `task_id` is empty or not in the store.
+  void UpdateTaskStatus(const std::string& task_id,
+                        LaunchpadTask::Status status,
+                        UpdateStatusCallback callback);
 
   // Clears all tasks from the store.
   void Clear(base::OnceClosure callback);

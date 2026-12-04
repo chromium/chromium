@@ -592,9 +592,184 @@ TEST_F(LaunchpadPageHandlerTest, NullServiceHandledGracefully) {
   remote_->GenerateTasks(generate_future.GetCallback());
   EXPECT_FALSE(generate_future.Get());
 
+  base::test::TestFuture<bool> update_status_future;
+  remote_->UpdateTaskStatus("task_1",
+                            launchpad::LaunchpadTask::Status::kCompleted,
+                            update_status_future.GetCallback());
+  EXPECT_FALSE(update_status_future.Get());
+
   base::test::TestFuture<bool> run_future;
   remote_->RunTask("Book flight", run_future.GetCallback());
   EXPECT_FALSE(run_future.Get());
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       UpdateTaskStatus_UpdatesCacheAndPropagatesToObservers) {
+  personal_context::proto::AutoTodosResponse response;
+  auto* todo1 = response.add_todos();
+  todo1->set_id("task_1");
+  todo1->set_title("Task 1");
+  todo1->set_status(personal_context::proto::AutoTodoItem::STATUS_ACTIVE);
+  auto* todo2 = response.add_todos();
+  todo2->set_id("task_2");
+  todo2->set_title("Task 2");
+  todo2->set_status(personal_context::proto::AutoTodoItem::STATUS_ACTIVE);
+
+  EXPECT_CALL(
+      *mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+          base::ok(SerializeAutoTodosResponse(response)))));
+
+  GenerateTasksFuture generate_future;
+  remote_->GenerateTasks(generate_future.GetCallback());
+  ASSERT_TRUE(generate_future.Get());
+  mock_page_.Flush();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  // Attach a second handler to verify status mutations propagate across all
+  // observing surfaces. Declare task vectors before the mock pages so they
+  // outlive the expectations capturing them by reference.
+  std::vector<launchpad::LaunchpadTask> first_page_tasks;
+  std::vector<launchpad::LaunchpadTask> second_page_tasks;
+  testing::NiceMock<MockLaunchpadPage> second_mock_page;
+  mojo::Remote<launchpad::mojom::PageHandler> second_remote;
+  LaunchpadPageHandler second_handler(
+      second_remote.BindNewPipeAndPassReceiver(),
+      second_mock_page.BindAndGetRemote(), web_contents());
+
+  EXPECT_CALL(mock_page_, OnTasksChanged(_))
+      .Times(3)
+      .WillRepeatedly([&](const std::vector<launchpad::LaunchpadTask>& tasks) {
+        first_page_tasks = tasks;
+      });
+  EXPECT_CALL(second_mock_page, OnTasksChanged(_))
+      .Times(3)
+      .WillRepeatedly([&](const std::vector<launchpad::LaunchpadTask>& tasks) {
+        second_page_tasks = tasks;
+      });
+
+  base::test::TestFuture<bool> complete_future;
+  remote_->UpdateTaskStatus("task_1",
+                            launchpad::LaunchpadTask::Status::kCompleted,
+                            complete_future.GetCallback());
+  EXPECT_TRUE(complete_future.Get());
+  mock_page_.Flush();
+  second_mock_page.Flush();
+
+  ASSERT_EQ(2u, first_page_tasks.size());
+  EXPECT_EQ("task_1", first_page_tasks[0].id);
+  EXPECT_EQ(launchpad::LaunchpadTask::Status::kCompleted,
+            first_page_tasks[0].status);
+  EXPECT_EQ(launchpad::LaunchpadTask::Status::kActive,
+            first_page_tasks[1].status);
+  ASSERT_EQ(2u, second_page_tasks.size());
+  EXPECT_EQ(launchpad::LaunchpadTask::Status::kCompleted,
+            second_page_tasks[0].status);
+
+  // Re-applying the same status succeeds without broadcasting `OnTasksChanged`.
+  base::test::TestFuture<bool> noop_future;
+  remote_->UpdateTaskStatus("task_1",
+                            launchpad::LaunchpadTask::Status::kCompleted,
+                            noop_future.GetCallback());
+  EXPECT_TRUE(noop_future.Get());
+  mock_page_.Flush();
+  second_mock_page.Flush();
+
+  base::test::TestFuture<bool> dismiss_future;
+  remote_->UpdateTaskStatus("task_1",
+                            launchpad::LaunchpadTask::Status::kDismissed,
+                            dismiss_future.GetCallback());
+  EXPECT_TRUE(dismiss_future.Get());
+  mock_page_.Flush();
+  second_mock_page.Flush();
+  EXPECT_EQ(launchpad::LaunchpadTask::Status::kDismissed,
+            first_page_tasks[0].status);
+  EXPECT_EQ(launchpad::LaunchpadTask::Status::kDismissed,
+            second_page_tasks[0].status);
+
+  base::test::TestFuture<bool> reactivate_future;
+  remote_->UpdateTaskStatus("task_1", launchpad::LaunchpadTask::Status::kActive,
+                            reactivate_future.GetCallback());
+  EXPECT_TRUE(reactivate_future.Get());
+  mock_page_.Flush();
+  second_mock_page.Flush();
+  EXPECT_EQ(launchpad::LaunchpadTask::Status::kActive,
+            first_page_tasks[0].status);
+  EXPECT_EQ(launchpad::LaunchpadTask::Status::kActive,
+            second_page_tasks[0].status);
+
+  GetTasksFuture get_future;
+  remote_->GetTasks(get_future.GetCallback());
+  ASSERT_EQ(2u, get_future.Get<0>().size());
+  EXPECT_EQ(launchpad::LaunchpadTask::Status::kActive,
+            get_future.Get<0>()[0].status);
+}
+
+TEST_F(LaunchpadPageHandlerTest, UpdateTaskStatus_RejectedWhileGenerating) {
+  personal_context::proto::AutoTodosResponse initial_response;
+  auto* todo = initial_response.add_todos();
+  todo->set_id("task_1");
+  todo->set_title("Task 1");
+  todo->set_status(personal_context::proto::AutoTodoItem::STATUS_ACTIVE);
+
+  personal_context::FetchContextCallback pending_fetch_callback;
+  EXPECT_CALL(
+      *mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+          base::ok(SerializeAutoTodosResponse(initial_response)))))
+      .WillOnce([&](personal_context::proto::ContextMemoryFeature,
+                    const google::protobuf::MessageLite&,
+                    const personal_context::ContextMemoryRequestOptions&,
+                    personal_context::FetchContextCallback callback) {
+        pending_fetch_callback = std::move(callback);
+      });
+
+  GenerateTasksFuture initial_generate_future;
+  remote_->GenerateTasks(initial_generate_future.GetCallback());
+  ASSERT_TRUE(initial_generate_future.Get());
+  mock_page_.Flush();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  EXPECT_CALL(mock_page_, OnTasksChanged(_)).Times(0);
+
+  GenerateTasksFuture in_flight_generate_future;
+  remote_->GenerateTasks(in_flight_generate_future.GetCallback());
+  remote_.FlushForTesting();
+  ASSERT_TRUE(pending_fetch_callback);
+
+  base::test::TestFuture<bool> update_future;
+  remote_->UpdateTaskStatus("task_1",
+                            launchpad::LaunchpadTask::Status::kCompleted,
+                            update_future.GetCallback());
+  EXPECT_FALSE(update_future.Get());
+  mock_page_.Flush();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  std::move(pending_fetch_callback)
+      .Run(personal_context::FetchContextResult(
+          base::ok(SerializeAutoTodosResponse(initial_response))));
+  EXPECT_TRUE(in_flight_generate_future.Get());
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       UpdateTaskStatus_EmptyOrUnknownIdReturnsFalse) {
+  EXPECT_CALL(mock_page_, OnTasksChanged(_)).Times(0);
+
+  base::test::TestFuture<bool> empty_id_future;
+  remote_->UpdateTaskStatus("", launchpad::LaunchpadTask::Status::kCompleted,
+                            empty_id_future.GetCallback());
+  EXPECT_FALSE(empty_id_future.Get());
+
+  base::test::TestFuture<bool> missing_id_future;
+  remote_->UpdateTaskStatus("missing_task",
+                            launchpad::LaunchpadTask::Status::kDismissed,
+                            missing_id_future.GetCallback());
+  EXPECT_FALSE(missing_id_future.Get());
+  mock_page_.Flush();
 }
 
 TEST_F(LaunchpadPageHandlerTest, RunTask_InvokesGlicAutoBrowse) {

@@ -28,6 +28,26 @@ void TasksStore::AddAllTasks(base::span<const LaunchpadTask> tasks,
   std::move(callback).Run(true);
 }
 
+void TasksStore::UpdateTaskStatus(const std::string& task_id,
+                                  LaunchpadTask::Status status,
+                                  UpdateStatusCallback callback) {
+  if (task_id.empty()) {
+    std::move(callback).Run(UpdateStatusResult::kNotFound);
+    return;
+  }
+  auto it = entries_.Peek(task_id);
+  if (it == entries_.end()) {
+    std::move(callback).Run(UpdateStatusResult::kNotFound);
+    return;
+  }
+  if (it->second.status == status) {
+    std::move(callback).Run(UpdateStatusResult::kUnchanged);
+    return;
+  }
+  it->second.status = status;
+  std::move(callback).Run(UpdateStatusResult::kUpdated);
+}
+
 void TasksStore::Clear(base::OnceClosure callback) {
   entries_.Clear();
   std::move(callback).Run();

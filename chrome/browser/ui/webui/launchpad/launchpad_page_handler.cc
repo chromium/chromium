@@ -124,6 +124,27 @@ void LaunchpadPageHandler::GenerateTasks(GenerateTasksCallback callback) {
       mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback), false)));
 }
 
+void LaunchpadPageHandler::UpdateTaskStatus(
+    const std::string& task_id,
+    launchpad::LaunchpadTask::Status status,
+    UpdateTaskStatusCallback callback) {
+  if (task_id.empty()) {
+    std::move(callback).Run(false);
+    return;
+  }
+
+  launchpad::LaunchpadService* service =
+      LaunchpadServiceFactory::GetForProfile(&profile_.get());
+  if (!service) {
+    std::move(callback).Run(false);
+    return;
+  }
+
+  service->UpdateTaskStatus(
+      task_id, status,
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback), false));
+}
+
 void LaunchpadPageHandler::RunTask(const std::string& prompt,
                                    RunTaskCallback callback) {
   // TODO(crbug.com/585642152): Temporary until teamfood launch; replace the

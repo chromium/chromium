@@ -62,8 +62,6 @@ export function getHtml(this: AiTaskboxElement) {
 
       <div class="todo-list">
         ${this.todos && this.todos.length > 0 ? html`
-          <!-- TODO(b/586299803): Enable state management once Launchpad task
-               status updates are wired. -->
           ${repeat(this.todos, item => item.id, item => html`
             <todo-item .id="${item.id}" .heading="${item.title}"
                 .description="${item.description}" .status="${item.status}"
@@ -72,7 +70,7 @@ export function getHtml(this: AiTaskboxElement) {
                 .score="${item.score}"
                 .liked="${this.feedbacks_.get(item.id) ?? null}"
                 .feedbackMode="${this.feedbackModeEnabled_}"
-                .disable_state_mgmt="${true}"
+                .disable_state_mgmt="${this.isGeneratingGmailTodos_}"
                 .disableRunTask="${this.isGeneratingGmailTodos_}"
                 .disable_feedback="${true}">
             </todo-item>
@@ -115,8 +113,6 @@ export function getHtml(this: AiTaskboxElement) {
                 (this.completedTodos?.length || 0) > 0}">
           <div class="todo-list completed-todo-list">
             ${this.completedTodos && this.completedTodos.length > 0 ? html`
-              <!-- TODO(b/586299803): Enable state management once Launchpad
-                   task status updates are wired. -->
               ${repeat(this.completedTodos, item => item.id, item => html`
                 <todo-item .id="${item.id}" .heading="${item.title}"
                     .description="${item.description}" .status="${item.status}"
@@ -125,7 +121,7 @@ export function getHtml(this: AiTaskboxElement) {
                     .score="${item.score}"
                     .liked="${this.feedbacks_.get(item.id) ?? null}"
                     .feedbackMode="${this.feedbackModeEnabled_}"
-                    .disable_state_mgmt="${true}"
+                    .disable_state_mgmt="${this.isGeneratingGmailTodos_}"
                     .disableRunTask="${this.isGeneratingGmailTodos_}"
                     .disable_feedback="${true}">
                 </todo-item>
@@ -152,8 +148,6 @@ export function getHtml(this: AiTaskboxElement) {
                 (this.dismissedTodos?.length || 0) > 0}">
           <div class="todo-list dismissed-todo-list">
             ${this.dismissedTodos && this.dismissedTodos.length > 0 ? html`
-              <!-- TODO(b/586299803): Enable state management once Launchpad
-                   task status updates are wired. -->
               ${repeat(this.dismissedTodos, item => item.id, item => html`
                 <todo-item .id="${item.id}" .heading="${item.title}"
                     .description="${item.description}" .status="${item.status}"
@@ -162,7 +156,7 @@ export function getHtml(this: AiTaskboxElement) {
                     .score="${item.score}"
                     .liked="${this.feedbacks_.get(item.id) ?? null}"
                     .feedbackMode="${this.feedbackModeEnabled_}"
-                    .disable_state_mgmt="${true}"
+                    .disable_state_mgmt="${this.isGeneratingGmailTodos_}"
                     .disableRunTask="${this.isGeneratingGmailTodos_}"
                     .disable_feedback="${true}">
                 </todo-item>
