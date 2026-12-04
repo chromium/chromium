@@ -1459,22 +1459,14 @@ bool ShouldUseSeparateRendererBinary() {
         // (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX))
 
 #if BUILDFLAG(IS_WIN)
-#if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY) || \
-    (!defined(COMPONENT_BUILD) && !defined(ADDRESS_SANITIZER))
-// Returns true if the current process was launched from `chrome.exe`.
-bool IsLaunchedFromChromeExe() {
-  base::FilePath exe_path;
-  return base::PathService::Get(base::FILE_EXE, &exe_path) &&
-         exe_path.BaseName().value() == chrome::kBrowserProcessExecutableName;
-}
-#endif
-
 // Selects the renderer module for `process` (recording any staged dynamic
 // patch on `ChildModuleManager` once per launch) and appends the switches
-// instructing `chrome.exe` which renderer DLL to load. `process` may be null.
+// instructing `MainDllLoader` which renderer DLL to load. `process` may be
+// null.
 void SelectAndAppendRendererModuleSwitches(
     base::CommandLine& command_line,
-    content::RenderProcessHost* process) {
+    content::RenderProcessHost* process,
+    [[maybe_unused]] bool launched_from_main_dll_loader) {
   if (process) {
     if (child_module::ChildModuleManager* child_module_manager =
             g_browser_process->GetFeatures()->child_module_manager()) {
@@ -1494,7 +1486,7 @@ void SelectAndAppendRendererModuleSwitches(
     }
   }
 #if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
-  if (IsLaunchedFromChromeExe() && ShouldUseSeparateRendererBinary()) {
+  if (launched_from_main_dll_loader && ShouldUseSeparateRendererBinary()) {
     command_line.AppendSwitch(switches::kSeparateRendererBinary);
   }
 #endif
@@ -1706,7 +1698,16 @@ ChromeContentBrowserClient::GetPopupNavigationDelegateFactoryForTesting() {
   return g_popup_navigation_delegate_factory;
 }
 
+#if BUILDFLAG(IS_WIN)
+ChromeContentBrowserClient::ChromeContentBrowserClient()
+    : ChromeContentBrowserClient(/*launched_from_main_dll_loader=*/false) {}
+
+ChromeContentBrowserClient::ChromeContentBrowserClient(
+    bool launched_from_main_dll_loader)
+    : launched_from_main_dll_loader_(launched_from_main_dll_loader) {
+#else
 ChromeContentBrowserClient::ChromeContentBrowserClient() {
+#endif
 #if BUILDFLAG(ENABLE_PLUGINS)
   extra_parts_.push_back(
       std::make_unique<ChromeContentBrowserClientPluginsPart>());
@@ -3287,7 +3288,8 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
 #endif
 
 #if BUILDFLAG(IS_WIN)
-    SelectAndAppendRendererModuleSwitches(*command_line, process);
+    SelectAndAppendRendererModuleSwitches(*command_line, process,
+                                          launched_from_main_dll_loader_);
 #endif
 
     MaybeCopyDisableWebRtcEncryptionSwitch(command_line, browser_command_line,
@@ -5707,8 +5709,9 @@ bool ChromeContentBrowserClient::PreSpawnChild(
     return true;
   }
 
-  // Only enable signing mitigation if launching from chrome.exe.
-  if (!IsLaunchedFromChromeExe()) {
+  // Only enable signing mitigation if launched via `MainDllLoader` (where
+  // `chrome.dll` and `chrome_elf.dll` exist as separate DLLs).
+  if (!launched_from_main_dll_loader_) {
     return true;
   }
 
@@ -5746,7 +5749,7 @@ ChromeContentBrowserClient::GetRendererSandboxPolicyExtension(
 #if defined(COMPONENT_BUILD) || defined(ADDRESS_SANITIZER)
   return std::nullopt;
 #else
-  if (!IsLaunchedFromChromeExe()) {
+  if (!launched_from_main_dll_loader_) {
     return std::nullopt;
   }
   if (child_module::ChildModuleManager* child_module_manager =

@@ -3831,16 +3831,6 @@ class ChromeContentBrowserClientDynamicPatchTest : public testing::Test {
 #endif  // BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(IS_WIN)
-  // Overrides `base::FILE_EXE` to simulate launching from `chrome.exe` in the
-  // overridden `base::DIR_EXE` directory.
-  void OverrideChromeExePath() {
-    chrome_exe_override_.emplace(
-        base::FILE_EXE,
-        base::PathService::CheckedGet(base::DIR_EXE)
-            .Append(chrome::kBrowserProcessExecutableName),
-        /*is_absolute=*/true, /*create=*/false);
-  }
-
   base::CommandLine BuildChildCommandLineWithExtraSwitches(
       ChromeContentBrowserClient& client,
       content::RenderProcessHost& host,
@@ -3885,7 +3875,6 @@ class ChromeContentBrowserClientDynamicPatchTest : public testing::Test {
  protected:
 #if BUILDFLAG(IS_WIN)
   base::ScopedPathOverride path_override_{base::DIR_EXE};
-  std::optional<base::ScopedPathOverride> chrome_exe_override_;
 #if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
   const base::ScopedClosureRunner reset_preread_group_{[] {
     const startup_metric_utils::PrereadExperimentGroup previous =
@@ -4018,8 +4007,7 @@ TEST_F(ChromeContentBrowserClientDynamicPatchTest,
 
 TEST_F(ChromeContentBrowserClientDynamicPatchTest,
        GetRendererSandboxPolicyExtension) {
-  OverrideChromeExePath();
-  ChromeContentBrowserClient client;
+  ChromeContentBrowserClient client(/*launched_from_main_dll_loader=*/true);
   content::MockRenderProcessHost process_host(&profile_);
 #if defined(COMPONENT_BUILD) || defined(ADDRESS_SANITIZER)
   EXPECT_EQ(client.GetRendererSandboxPolicyExtension(process_host.GetID()),
@@ -4052,7 +4040,7 @@ TEST_F(ChromeContentBrowserClientDynamicPatchTest,
 }
 
 TEST_F(ChromeContentBrowserClientDynamicPatchTest,
-       GetRendererSandboxPolicyExtensionReturnsNulloptForNonChromeExe) {
+       GetRendererSandboxPolicyExtensionReturnsNulloptWithoutMainDllLoader) {
   ChromeContentBrowserClient client;
   content::MockRenderProcessHost process_host(&profile_);
   StagePatch(base::Version("9999.0.0.1"));
@@ -4096,7 +4084,6 @@ TEST_F(ChromeContentBrowserClientDynamicPatchTest,
 
 TEST_F(ChromeContentBrowserClientDynamicPatchTest,
        GetRendererSubprocessTypeUnpatchedDoesNotActivateTrial) {
-  OverrideChromeExePath();
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeaturesAndParameters(
       {{features::kSeparateRendererAlpfBucket, {}}},
@@ -4110,7 +4097,7 @@ TEST_F(ChromeContentBrowserClientDynamicPatchTest,
   ASSERT_NE(trial, nullptr);
   ASSERT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
 
-  ChromeContentBrowserClient client;
+  ChromeContentBrowserClient client(/*launched_from_main_dll_loader=*/true);
   content::MockRenderProcessHost unpatched_host(&profile_);
   base::CommandLine unpatched_cmd = BuildChildCommandLineWithExtraSwitches(
       client, unpatched_host, switches::kRendererProcess);
@@ -4127,8 +4114,7 @@ TEST_F(ChromeContentBrowserClientDynamicPatchTest,
 #if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
 TEST_F(ChromeContentBrowserClientDynamicPatchTest,
        GetRendererSubprocessTypeSeparateBinaryEnabled) {
-  OverrideChromeExePath();
-  ChromeContentBrowserClient client;
+  ChromeContentBrowserClient client(/*launched_from_main_dll_loader=*/true);
 
   content::MockRenderProcessHost host(&profile_);
   base::CommandLine renderer_cmd = BuildChildCommandLineWithExtraSwitches(
@@ -4265,8 +4251,7 @@ TEST_F(ChromeContentBrowserClientDynamicPatchTest,
 #if BUILDFLAG(IS_WIN)
 TEST_F(ChromeContentBrowserClientDynamicPatchTest,
        SeparateRendererBinaryIgnoresNonRendererProcess) {
-  OverrideChromeExePath();
-  ChromeContentBrowserClient client;
+  ChromeContentBrowserClient client(/*launched_from_main_dll_loader=*/true);
   content::MockRenderProcessHost host(&profile_);
 
   base::CommandLine utility_cmd = BuildChildCommandLineWithExtraSwitches(
@@ -4275,7 +4260,7 @@ TEST_F(ChromeContentBrowserClientDynamicPatchTest,
 }
 
 TEST_F(ChromeContentBrowserClientDynamicPatchTest,
-       SeparateRendererBinaryIgnoresNonChromeExe) {
+       SeparateRendererBinarySkippedWithoutMainDllLoader) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(
       features::kSeparateRendererBinary, {});
@@ -4294,7 +4279,6 @@ TEST_F(ChromeContentBrowserClientDynamicPatchTest,
 
 TEST_F(ChromeContentBrowserClientDynamicPatchTest,
        SeparateRendererBinaryStagedPatchPrecedence) {
-  OverrideChromeExePath();
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(
       features::kSeparateRendererBinary, {});
@@ -4306,7 +4290,7 @@ TEST_F(ChromeContentBrowserClientDynamicPatchTest,
   const base::Version version("9999.0.0.1");
   [[maybe_unused]] const base::FilePath patched_binary = StagePatch(version);
 
-  ChromeContentBrowserClient client;
+  ChromeContentBrowserClient client(/*launched_from_main_dll_loader=*/true);
   content::MockRenderProcessHost patched_host(&profile_);
   base::CommandLine patched_cmd = BuildChildCommandLineWithExtraSwitches(
       client, patched_host, switches::kRendererProcess);
@@ -4341,12 +4325,11 @@ TEST_F(ChromeContentBrowserClientDynamicPatchTest,
 
 TEST_F(ChromeContentBrowserClientDynamicPatchTest,
        SeparateRendererBinaryDisabledUsesMainDll) {
-  OverrideChromeExePath();
   base::test::ScopedFeatureList disable_separate_renderer;
   disable_separate_renderer.InitAndDisableFeature(
       features::kSeparateRendererBinary);
 
-  ChromeContentBrowserClient client;
+  ChromeContentBrowserClient client(/*launched_from_main_dll_loader=*/true);
   content::MockRenderProcessHost host(&profile_);
   base::CommandLine disabled_cmd = BuildChildCommandLineWithExtraSwitches(
       client, host, switches::kRendererProcess);
@@ -4364,14 +4347,13 @@ TEST_F(ChromeContentBrowserClientDynamicPatchTest,
 
 TEST_F(ChromeContentBrowserClientDynamicPatchTest,
        SeparateRendererBinaryInSeparateArm) {
-  OverrideChromeExePath();
   const base::AutoReset<base::TimeTicks> entry_override =
       startup_metric_utils::GetCommon().SetChromeMainEntryTimeForTesting(
           base::TimeTicks::Now());
   const base::ScopedClosureRunner reset_ssd =
       performance_manager::SetChromeDllOnSsdForTesting(/*on_fixed_ssd=*/false);
 
-  ChromeContentBrowserClient client;
+  ChromeContentBrowserClient client(/*launched_from_main_dll_loader=*/true);
   content::MockRenderProcessHost host(&profile_);
   base::CommandLine cmd = BuildChildCommandLineWithExtraSwitches(
       client, host, switches::kRendererProcess);
@@ -4382,7 +4364,6 @@ TEST_F(ChromeContentBrowserClientDynamicPatchTest,
 
 TEST_F(ChromeContentBrowserClientDynamicPatchTest,
        SeparateRendererBinaryIgnoredInNonSeparateArm) {
-  OverrideChromeExePath();
   startup_metric_utils::GetCommon().RecordPreReadTime(
       {}, {}, startup_metric_utils::PrereadExperimentGroup::kSynchronous);
   const base::ScopedClosureRunner reset_ssd =
@@ -4396,7 +4377,7 @@ TEST_F(ChromeContentBrowserClientDynamicPatchTest,
   ASSERT_NE(trial, nullptr);
   ASSERT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
 
-  ChromeContentBrowserClient client;
+  ChromeContentBrowserClient client(/*launched_from_main_dll_loader=*/true);
   content::MockRenderProcessHost host(&profile_);
   base::CommandLine cmd = BuildChildCommandLineWithExtraSwitches(
       client, host, switches::kRendererProcess);
@@ -4408,7 +4389,6 @@ TEST_F(ChromeContentBrowserClientDynamicPatchTest,
 
 TEST_F(ChromeContentBrowserClientDynamicPatchTest,
        SeparateRendererBinaryCommandLineOverrideEnablesInNonSeparateArm) {
-  OverrideChromeExePath();
   startup_metric_utils::GetCommon().RecordPreReadTime(
       {}, {}, startup_metric_utils::PrereadExperimentGroup::kSynchronous);
   base::test::ScopedFeatureList enable_from_command_line;
@@ -4417,7 +4397,7 @@ TEST_F(ChromeContentBrowserClientDynamicPatchTest,
   const base::ScopedClosureRunner reset_ssd =
       performance_manager::SetChromeDllOnSsdForTesting(/*on_fixed_ssd=*/false);
 
-  ChromeContentBrowserClient client;
+  ChromeContentBrowserClient client(/*launched_from_main_dll_loader=*/true);
   content::MockRenderProcessHost host(&profile_);
   base::CommandLine cmd = BuildChildCommandLineWithExtraSwitches(
       client, host, switches::kRendererProcess);

@@ -885,15 +885,18 @@ ChromeMainDelegate::ChromeMainDelegate()
 ChromeMainDelegate::ChromeMainDelegate() = default;
 #endif
 
-ChromeMainDelegate::ChromeMainDelegate(const StartupTimestamps& timestamps)
 #if BUILDFLAG(IS_WIN) && !defined(BUILDING_CHROME_RENDERER)
+ChromeMainDelegate::ChromeMainDelegate(const StartupTimestamps& timestamps,
+                                       bool launched_from_main_dll_loader)
     : exe_entry_point_qpc_delta_(
           std::holds_alternative<base::TimeDelta>(
               timestamps.exe_entry_point_ticks)
               ? std::get<base::TimeDelta>(timestamps.exe_entry_point_ticks)
-              : base::TimeDelta())
+              : base::TimeDelta()),
+      launched_from_main_dll_loader_(launched_from_main_dll_loader) {
+#else
+ChromeMainDelegate::ChromeMainDelegate(const StartupTimestamps& timestamps) {
 #endif
-{
   // Record startup metrics in the browser process. For component builds, there
   // is no way to know the type of process (process command line is not yet
   // initialized), so the function below will also be called in renderers.
@@ -1960,8 +1963,13 @@ content::ContentClient* ChromeMainDelegate::CreateContentClient() {
 content::ContentBrowserClient*
 ChromeMainDelegate::CreateContentBrowserClient() {
 #if !defined(BUILDING_CHROME_RENDERER)
+#if BUILDFLAG(IS_WIN)
+  chrome_content_browser_client_ = std::make_unique<ChromeContentBrowserClient>(
+      launched_from_main_dll_loader_);
+#else
   chrome_content_browser_client_ =
       std::make_unique<ChromeContentBrowserClient>();
+#endif
 #if !BUILDFLAG(IS_ANDROID)
   // Android does this in `ChromeMainDelegateAndroid::PreSandboxStartup`.
   CHECK(sampling_profiler_);

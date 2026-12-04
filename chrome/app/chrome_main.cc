@@ -134,7 +134,8 @@ int ChromeMain(int argc, const char** argv) {
       base::Microseconds(exe_entry_point_qpc_delta),
       base::TimeTicks::FromInternalValue(preread_begin_ticks),
       base::TimeTicks::FromInternalValue(preread_end_ticks), preread_group};
-  ChromeMainDelegate chrome_main_delegate(timestamps);
+  ChromeMainDelegate chrome_main_delegate(
+      timestamps, /*launched_from_main_dll_loader=*/true);
 #else  // BUILDFLAG(IS_WIN)
   ChromeMainDelegate chrome_main_delegate(
       {.exe_entry_point_ticks = base::TimeTicks::Now()});

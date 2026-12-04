@@ -180,6 +180,13 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   GetPopupNavigationDelegateFactoryForTesting();
 
   ChromeContentBrowserClient();
+#if BUILDFLAG(IS_WIN)
+  // `launched_from_main_dll_loader` is true when the process was launched via
+  // `MainDllLoader` (`ChromeMain()` in `chrome.dll`), where `chrome.dll`,
+  // `chrome_elf.dll`, and optionally `chrome_renderer.dll` exist as separate
+  // DLLs rather than a monolithic test/fuzzer binary.
+  explicit ChromeContentBrowserClient(bool launched_from_main_dll_loader);
+#endif
 
   ChromeContentBrowserClient(const ChromeContentBrowserClient&) = delete;
   ChromeContentBrowserClient& operator=(const ChromeContentBrowserClient&) =
@@ -1478,6 +1485,11 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   std::unique_ptr<MainThreadStackSamplingProfiler> sampling_profiler_;
 
 #if BUILDFLAG(IS_WIN)
+  // True when the process was launched via `MainDllLoader` (`ChromeMain()` in
+  // `chrome.dll`) rather than a monolithic test/fuzzer binary. Immutable after
+  // construction so `PreSpawnChild()` can safely read it on the
+  // PROCESS_LAUNCHER thread while UI-thread methods also read it.
+  const bool launched_from_main_dll_loader_ = false;
   std::unique_ptr<WindowsSystemTracingClient> windows_system_tracing_client_;
 #endif
 

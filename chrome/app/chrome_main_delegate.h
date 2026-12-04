@@ -49,7 +49,17 @@ class ChromeMainDelegate : public content::ContentMainDelegate {
   // chrome.exe). On Windows, StartupTimestamps also contains timing information
   // for calls to base::PreReadFile. `timestamps`' lifetime does not need to
   // last beyond the constructor call.
+#if BUILDFLAG(IS_WIN) && !defined(BUILDING_CHROME_RENDERER)
+  // `launched_from_main_dll_loader` is true when constructed from
+  // `ChromeMain()` in `chrome.dll`, indicating the process was launched via
+  // `MainDllLoader` (where `chrome.dll`, `chrome_elf.dll`, and optionally
+  // `chrome_renderer.dll` exist as separate DLLs) rather than a monolithic
+  // test/fuzzer binary.
+  explicit ChromeMainDelegate(const StartupTimestamps& timestamps,
+                              bool launched_from_main_dll_loader = false);
+#else
   explicit ChromeMainDelegate(const StartupTimestamps& timestamps);
+#endif
 
   ChromeMainDelegate(const ChromeMainDelegate&) = delete;
   ChromeMainDelegate& operator=(const ChromeMainDelegate&) = delete;
@@ -117,6 +127,9 @@ class ChromeMainDelegate : public content::ContentMainDelegate {
   // Entry-point QPC delta passed from chrome.exe, forwarded to the isolated
   // browser process if this process becomes the stub.
   base::TimeDelta exe_entry_point_qpc_delta_;
+  // True when constructed from `ChromeMain()`, indicating the process was
+  // launched via `MainDllLoader` rather than a monolithic test/fuzzer binary.
+  const bool launched_from_main_dll_loader_ = false;
 #endif
 #endif  // !defined(BUILDING_CHROME_RENDERER)
   std::unique_ptr<tracing::TracingSamplerProfiler> tracing_sampler_profiler_;
