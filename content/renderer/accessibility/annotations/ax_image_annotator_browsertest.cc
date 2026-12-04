@@ -7,6 +7,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -22,6 +24,7 @@
 #include "content/public/renderer/render_frame.h"
 #include "content/public/renderer/render_frame_observer.h"
 #include "content/public/test/frame_load_waiter.h"
+#include "content/public/test/test_content_client.h"
 #include "content/renderer/accessibility/annotations/ax_annotators_manager.h"
 #include "content/renderer/accessibility/render_accessibility_impl.h"
 #include "content/renderer/accessibility/render_accessibility_impl_test.h"
@@ -40,6 +43,7 @@
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_mode.h"
+#include "ui/accessibility/ax_node_data.h"
 #include "ui/accessibility/ax_tree_update.h"
 #include "ui/gfx/geometry/size.h"
 
@@ -199,6 +203,17 @@ class TestMojoUkmRecorder : public ukm::MojoUkmRecorder {
   std::vector<ukm::mojom::UkmEntryPtr> entries_;
 };
 
+class TestImageAnnotationContentClient : public TestContentClient {
+ public:
+  using TestContentClient::GetLocalizedString;
+
+  std::u16string GetLocalizedString(
+      int /*message_id*/,
+      const std::u16string& replacement) override {
+    return replacement;
+  }
+};
+
 image_annotation::mojom::AnnotateImageResultPtr MakeLabelResult(
     const std::string& label) {
   std::vector<image_annotation::mojom::AnnotationPtr> annotations;
@@ -222,6 +237,20 @@ bool HasSucceededAnnotation(const std::vector<ui::AXTreeUpdate>& updates,
   return false;
 }
 
+std::optional<ui::AXNodeData> FindLastNodeData(
+    const std::vector<ui::AXTreeUpdate>& updates,
+    ui::AXNodeID node_id) {
+  std::optional<ui::AXNodeData> found;
+  for (const ui::AXTreeUpdate& update : updates) {
+    for (const ui::AXNodeData& node : update.nodes) {
+      if (node.id == node_id) {
+        found = node;
+      }
+    }
+  }
+  return found;
+}
+
 }  // namespace
 
 class AXImageAnnotatorTest : public RenderAccessibilityImplTest {
@@ -232,6 +261,10 @@ class AXImageAnnotatorTest : public RenderAccessibilityImplTest {
   ~AXImageAnnotatorTest() override = default;
 
  protected:
+  ContentClient* CreateContentClient() override {
+    return new TestImageAnnotationContentClient();
+  }
+
   void InstallTestImageAnnotator(RenderAccessibilityImpl* render_accessibility,
                                  MockImageAnnotationService& service) {
     auto annotator =
@@ -883,6 +916,69 @@ TEST_F(AXImageAnnotatorAsyncActionsDisabledTest,
           image_annotation::mojom::AnnotateImageError::kFailure));
   observer.Wait();
   EXPECT_TRUE(destroyed);
+}
+
+// Verifies that overlapping AnnotateImage RPCs where the first succeeds and
+// the second resolves with an error do not violate ImageInfo::HasAnnotation()'s
+// status/annotation invariant and clear the previous annotation string.
+TEST_F(AXImageAnnotatorTest, OverlappingAnnotateImageSuccessThenError) {
+  LoadHTMLAndRefreshAccessibilityTree(base::StringPrintf(R"HTML(
+      <body>
+        <img id="A" src="%s" style="width: 200px; height: 150px;">
+      </body>
+      )HTML",
+                                                         kImage1)
+                                          .c_str());
+  mock_annotator_service().WaitForCalls(1u);
+
+  WebDocument document = GetMainFrame()->GetDocument();
+  WebAXObject root_obj = WebAXObject::FromWebDocument(document);
+  ASSERT_FALSE(root_obj.IsNull());
+  WebAXObject img_obj = WebAXObject::FromWebNode(document.GetElementById("A"));
+  ASSERT_FALSE(img_obj.IsDetached());
+  const ui::AXNodeID img_ax_id = img_obj.AxID();
+
+  // Trigger overlapping AnnotateImage RPCs while the first is pending.
+  MarkSubtreeDirty(root_obj);
+  SendPendingAccessibilityEvents();
+  mock_annotator_service().WaitForCalls(2u);
+  ASSERT_GE(mock_annotator_service().callbacks_.size(), 2u);
+
+  // First RPC succeeds and populates annotation_.
+  ClearHandledUpdates();
+  std::move(mock_annotator_service().callbacks_[0])
+      .Run(MakeLabelResult("Sample label"));
+  mock_annotator_service().FlushForTesting();
+  SendPendingAccessibilityEvents();
+  {
+    std::optional<ui::AXNodeData> img_node =
+        FindLastNodeData(GetHandledAccUpdates(), img_ax_id);
+    ASSERT_TRUE(img_node.has_value());
+    EXPECT_EQ(ax::mojom::ImageAnnotationStatus::kAnnotationSucceeded,
+              img_node->GetImageAnnotationStatus());
+    EXPECT_EQ("Sample label",
+              img_node->GetStringAttribute(
+                  ax::mojom::StringAttribute::kImageAnnotation));
+  }
+
+  // Second RPC resolves with failure; subsequent Annotate() must not crash and
+  // must clear the previous annotation string.
+  ClearHandledUpdates();
+  std::move(mock_annotator_service().callbacks_[1])
+      .Run(image_annotation::mojom::AnnotateImageResult::NewErrorCode(
+          image_annotation::mojom::AnnotateImageError::kFailure));
+  mock_annotator_service().FlushForTesting();
+  SendPendingAccessibilityEvents();
+  EXPECT_FALSE(WebAXObject::IsDirty(document));
+  {
+    std::optional<ui::AXNodeData> img_node =
+        FindLastNodeData(GetHandledAccUpdates(), img_ax_id);
+    ASSERT_TRUE(img_node.has_value());
+    EXPECT_EQ(ax::mojom::ImageAnnotationStatus::kAnnotationProcessFailed,
+              img_node->GetImageAnnotationStatus());
+    EXPECT_EQ("", img_node->GetStringAttribute(
+                      ax::mojom::StringAttribute::kImageAnnotation));
+  }
 }
 
 }  // namespace content

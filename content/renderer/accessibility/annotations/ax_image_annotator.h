@@ -78,6 +78,9 @@ class CONTENT_EXPORT AXImageAnnotator : public AXAnnotator,
     void set_status(ax::mojom::ImageAnnotationStatus status) {
       DCHECK_NE(status, ax::mojom::ImageAnnotationStatus::kNone);
       status_ = status;
+      if (status_ != ax::mojom::ImageAnnotationStatus::kAnnotationSucceeded) {
+        annotation_.reset();
+      }
     }
 
     const std::string& annotation() const {
