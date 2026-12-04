@@ -1,8 +1,8 @@
 Name: Lottie Web
 Short Name: lottie-web
 URL: https://github.com/airbnb/lottie-web
-Version: v5.5.2
-Revision: cf1342af04325dce9053690f5f496ca8ccdb745e
+Version: v5.13.0
+Revision: bede03d25d232826e0c9dca1733d542d8a7754fb
 Update Mechanism: Manual
 License: MIT
 License File: src/LICENSE.md, LICENSE
@@ -23,15 +23,20 @@ src/build/player/lottie_light_canvas.js is the canvas player without
 expressions.
 
 lottie_worker_shim.js lets that player run in a dedicated worker. It gives the
-player `window` and a small `document`, removes XMLHttpRequest and fetch so the
-worker makes no network requests, and defines the expression interfaces that
-the v5.5.2 player calls even without the expression plugin. Since the shim
-makes no element other than a canvas and has no XMLHttpRequest, an animation
-with images, footage, external segments or fonts without glyph data fails to
-load.
+player `window` and a small `document`, and removes XMLHttpRequest and fetch so
+the worker makes no network requests. Since the shim makes no element other than
+a canvas and has no XMLHttpRequest, an animation with images, footage or
+external segments fails to load.
+
+The v5.13.0 player itself stops drawing an animation once one of two kinds of
+layer is in range. One is text whose font has no glyph data, since the canvas
+player draws text only from glyphs. The other is a layer with a luma matte,
+since the player calls an `assetLoader.loadLumaCanvas()` that its build leaves
+undefined.
 
 lottie_worker.js is the Chromium wrapper that handles the messages sent to the
-worker thread, including playSegments and the "completed" event.
+worker thread, including playSegments and the "completed" event. It also keeps
+the 2D state that the player caches in CVContextData across canvas size changes.
 
 LICENSE holds the notices of the code that upstream bundles in the player.
 
@@ -45,3 +50,5 @@ crowbar build --no-dry-run ./
 copy.bara.sky lists every file it imports. If the new upstream version adds a
 file Chromium needs, add it there and to the minify inputs in BUILD.gn.
 Check the notices in LICENSE against the new player.
+Check CACHED_CONTEXT_PROPERTIES in lottie_worker.js against the `applied*`
+fields of CVContextData in the new player.

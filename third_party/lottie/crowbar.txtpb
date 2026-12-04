@@ -1,9 +1,9 @@
 upstream {
-  commit: "cf1342af04325dce9053690f5f496ca8ccdb745e"
+  version: "v5.13.0"
   artifacts {
     git {
       repository: "https://github.com/airbnb/lottie-web"
-      commit: "cf1342af04325dce9053690f5f496ca8ccdb745e"
+      commit: "bede03d25d232826e0c9dca1733d542d8a7754fb"
     }
   }
 }
@@ -12,4 +12,11 @@ stages {
     patch { copybara {} }
   }
   publish { git {} }
+}
+latest {
+  semver {}
+  git {
+    repository: "https://github.com/airbnb/lottie-web"
+    tags {}
+  }
 }

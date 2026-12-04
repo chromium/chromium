@@ -41,19 +41,3 @@ for (const name of ['XMLHttpRequest', 'fetch']) {
     delete owner[name];
   }
 }
-
-// lottie_light_canvas.js v5.5.2 calls `element.initExpressions()` from
-// `CanvasRenderer.prototype.buildItem()` without the plugin check that the SVG
-// renderer has, and `initExpressions()` names these expression interfaces,
-// which the light build does not define.
-// TODO(crbug.com/590635921): Remove these stubs once src/ is v5.10.0 or newer,
-// where `initExpressions()` returns early without expression interfaces.
-function LayerExpressionInterface() {
-  return {registerMaskInterface() {}, registerEffectsInterface() {}};
-}
-const EffectsExpressionInterface = {
-  createEffectsInterface() {},
-};
-function CompExpressionInterface() {}
-function ShapeExpressionInterface() {}
-function TextExpressionInterface() {}

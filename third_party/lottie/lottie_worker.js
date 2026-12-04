@@ -162,6 +162,49 @@ function updateCanvasSize(canvas, size) {
 }
 
 /**
+ * The 2D context properties that lottie_light_canvas.js caches in its
+ * `CVContextData` `applied*` fields. The player sets one again only when the
+ * cached value changes, but setting the canvas size resets them on the context,
+ * so the frame drawn after a resize would use the defaults, for example black
+ * fills and 1 px wide strokes. A roll that adds an `applied*` field there needs
+ * its property here.
+ */
+const CACHED_CONTEXT_PROPERTIES = [
+  'fillStyle',
+  'strokeStyle',
+  'lineWidth',
+  'lineCap',
+  'lineJoin',
+  'miterLimit',
+];
+
+/**
+ * Keeps the cached 2D state across every size change of `canvas`, both in
+ * `updateCanvasSize()` and in the player's `resize()`, which draws the current
+ * frame right after setting the size.
+ * @param {OffscreenCanvas} canvas
+ */
+function keepContextStateOnResize(canvas) {
+  const context = canvas.getContext('2d');
+  for (const dimension of ['width', 'height']) {
+    const descriptor =
+        Object.getOwnPropertyDescriptor(OffscreenCanvas.prototype, dimension);
+    Object.defineProperty(canvas, dimension, {
+      configurable: true,
+      get: descriptor.get,
+      set(value) {
+        const kept = {};
+        for (const name of CACHED_CONTEXT_PROPERTIES) {
+          kept[name] = context[name];
+        }
+        descriptor.set.call(this, value);
+        Object.assign(context, kept);
+      },
+    });
+  }
+}
+
+/**
  * Updates the animation state to play or pause. Informs the parent thread if
  * the state has changed.
  * @param {Object<string, bool>} control Has information about playing or
@@ -209,6 +252,7 @@ onmessage = function(evt) {
     canvas = currentAnimation.renderer.canvasContext.canvas;
   } else if (evt.data.canvas) {
     canvas = evt.data.canvas;
+    keepContextStateOnResize(canvas);
   } else {
     return;
   }
