@@ -68,7 +68,7 @@ TEST_F(DiscardableSharedMemoryManagerTest, AllocateForClient) {
 
   base::UnsafeSharedMemoryRegion shared_region;
   manager_->AllocateLockedDiscardableSharedMemoryForClient(
-      kInvalidUniqueID, kDataSize.InBytes(), 0, &shared_region);
+      kInvalidUniqueID, kDataSize, 0, &shared_region);
   ASSERT_TRUE(shared_region.IsValid());
 
   base::DiscardableSharedMemory memory(std::move(shared_region));
@@ -89,7 +89,7 @@ TEST_F(DiscardableSharedMemoryManagerTest, Purge) {
 
   base::UnsafeSharedMemoryRegion shared_region1;
   manager_->AllocateLockedDiscardableSharedMemoryForClient(
-      kInvalidUniqueID, kDataSize.InBytes(), 1, &shared_region1);
+      kInvalidUniqueID, kDataSize, 1, &shared_region1);
   ASSERT_TRUE(shared_region1.IsValid());
 
   base::DiscardableSharedMemory memory1(std::move(shared_region1));
@@ -98,7 +98,7 @@ TEST_F(DiscardableSharedMemoryManagerTest, Purge) {
 
   base::UnsafeSharedMemoryRegion shared_region2;
   manager_->AllocateLockedDiscardableSharedMemoryForClient(
-      kInvalidUniqueID, kDataSize.InBytes(), 2, &shared_region2);
+      kInvalidUniqueID, kDataSize, 2, &shared_region2);
   ASSERT_TRUE(shared_region2.IsValid());
 
   base::DiscardableSharedMemory memory2(std::move(shared_region2));
@@ -153,7 +153,7 @@ TEST_F(DiscardableSharedMemoryManagerTest, EnforceMemoryPolicy) {
 
   base::UnsafeSharedMemoryRegion shared_region;
   manager_->AllocateLockedDiscardableSharedMemoryForClient(
-      kInvalidUniqueID, kDataSize.InBytes(), 0, &shared_region);
+      kInvalidUniqueID, kDataSize, 0, &shared_region);
   ASSERT_TRUE(shared_region.IsValid());
 
   base::DiscardableSharedMemory memory(std::move(shared_region));
@@ -191,7 +191,7 @@ TEST_F(DiscardableSharedMemoryManagerTest,
 
   base::UnsafeSharedMemoryRegion shared_region1;
   manager_->AllocateLockedDiscardableSharedMemoryForClient(
-      kInvalidUniqueID, kDataSize.InBytes(), 1, &shared_region1);
+      kInvalidUniqueID, kDataSize, 1, &shared_region1);
   ASSERT_TRUE(shared_region1.IsValid());
 
   base::DiscardableSharedMemory memory1(std::move(shared_region1));
@@ -200,7 +200,7 @@ TEST_F(DiscardableSharedMemoryManagerTest,
 
   base::UnsafeSharedMemoryRegion shared_region2;
   manager_->AllocateLockedDiscardableSharedMemoryForClient(
-      kInvalidUniqueID, kDataSize.InBytes(), 2, &shared_region2);
+      kInvalidUniqueID, kDataSize, 2, &shared_region2);
   ASSERT_TRUE(shared_region2.IsValid());
 
   base::DiscardableSharedMemory memory2(std::move(shared_region2));
@@ -230,14 +230,14 @@ TEST_F(DiscardableSharedMemoryManagerTest, OnModerateMemoryPressure) {
 
   base::UnsafeSharedMemoryRegion shared_region1;
   manager_->AllocateLockedDiscardableSharedMemoryForClient(
-      kInvalidUniqueID, kDataSize.InBytes(), 1, &shared_region1);
+      kInvalidUniqueID, kDataSize, 1, &shared_region1);
   ASSERT_TRUE(shared_region1.IsValid());
   base::DiscardableSharedMemory memory1(std::move(shared_region1));
   ASSERT_TRUE(memory1.Map(kDataSize));
 
   base::UnsafeSharedMemoryRegion shared_region2;
   manager_->AllocateLockedDiscardableSharedMemoryForClient(
-      kInvalidUniqueID, kDataSize.InBytes(), 2, &shared_region2);
+      kInvalidUniqueID, kDataSize, 2, &shared_region2);
   ASSERT_TRUE(shared_region2.IsValid());
   base::DiscardableSharedMemory memory2(std::move(shared_region2));
   ASSERT_TRUE(memory2.Map(kDataSize));
@@ -270,14 +270,14 @@ TEST_F(DiscardableSharedMemoryManagerTest, OnCriticalMemoryPressure) {
 
   base::UnsafeSharedMemoryRegion shared_region1;
   manager_->AllocateLockedDiscardableSharedMemoryForClient(
-      kInvalidUniqueID, kDataSize.InBytes(), 1, &shared_region1);
+      kInvalidUniqueID, kDataSize, 1, &shared_region1);
   ASSERT_TRUE(shared_region1.IsValid());
   base::DiscardableSharedMemory memory1(std::move(shared_region1));
   ASSERT_TRUE(memory1.Map(kDataSize));
 
   base::UnsafeSharedMemoryRegion shared_region2;
   manager_->AllocateLockedDiscardableSharedMemoryForClient(
-      kInvalidUniqueID, kDataSize.InBytes(), 2, &shared_region2);
+      kInvalidUniqueID, kDataSize, 2, &shared_region2);
   ASSERT_TRUE(shared_region2.IsValid());
   base::DiscardableSharedMemory memory2(std::move(shared_region2));
   ASSERT_TRUE(memory2.Map(kDataSize));
@@ -334,7 +334,7 @@ class SetMaxBytesRunner : public base::DelegateSimpleThread::Delegate {
 
 TEST_F(DiscardableSharedMemoryManagerScheduleEnforceMemoryPolicyTest,
        SetMaxBytesOnSimpleThread) {
-  constexpr int kDataSize = 1024;
+  constexpr base::ByteSize kDataSize = base::KiB(1);
 
   base::UnsafeSharedMemoryRegion shared_region;
   manager_->AllocateLockedDiscardableSharedMemoryForClient(
@@ -343,7 +343,7 @@ TEST_F(DiscardableSharedMemoryManagerScheduleEnforceMemoryPolicyTest,
 
   // Set the max bytes to a value that will require EnforceMemoryPolicy()
   // to be schedule on a thread without a message loop.
-  SetMaxBytesRunner runner(manager_.get(), base::ByteSize(kDataSize - 1));
+  SetMaxBytesRunner runner(manager_.get(), kDataSize - base::ByteSizeDelta(1));
   base::DelegateSimpleThread thread(&runner, "max_bytes_setter");
   thread.Start();
   thread.Join();
@@ -356,14 +356,14 @@ TEST_F(DiscardableSharedMemoryManagerTest,
 
   base::UnsafeSharedMemoryRegion shared_region1;
   manager_->AllocateLockedDiscardableSharedMemoryForClient(
-      kInvalidUniqueID, kDataSize.InBytes(), 1, &shared_region1);
+      kInvalidUniqueID, kDataSize, 1, &shared_region1);
   ASSERT_TRUE(shared_region1.IsValid());
   base::DiscardableSharedMemory memory1(std::move(shared_region1));
   ASSERT_TRUE(memory1.Map(kDataSize));
 
   base::UnsafeSharedMemoryRegion shared_region2;
   manager_->AllocateLockedDiscardableSharedMemoryForClient(
-      kInvalidUniqueID, kDataSize.InBytes(), 2, &shared_region2);
+      kInvalidUniqueID, kDataSize, 2, &shared_region2);
   ASSERT_TRUE(shared_region2.IsValid());
   base::DiscardableSharedMemory memory2(std::move(shared_region2));
   ASSERT_TRUE(memory2.Map(kDataSize));

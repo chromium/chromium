@@ -84,7 +84,7 @@ class DISCARDABLE_MEMORY_EXPORT DiscardableSharedMemoryManager
   // A valid shared memory region is returned on success.
   void AllocateLockedDiscardableSharedMemoryForClient(
       int client_id,
-      size_t size,
+      base::ByteSize size,
       int32_t id,
       base::UnsafeSharedMemoryRegion* shared_memory_region);
 
@@ -149,7 +149,7 @@ class DISCARDABLE_MEMORY_EXPORT DiscardableSharedMemoryManager
 
   void AllocateLockedDiscardableSharedMemory(
       int client_id,
-      size_t size,
+      base::ByteSize size,
       int32_t id,
       base::UnsafeSharedMemoryRegion* shared_memory_region);
   void DeletedDiscardableSharedMemory(int32_t id, int client_id);
