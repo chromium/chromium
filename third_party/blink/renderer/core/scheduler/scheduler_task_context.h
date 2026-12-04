@@ -12,25 +12,24 @@
 namespace blink {
 class AbortSignal;
 class DOMTaskSignal;
-class ExecutionContext;
+class ScriptState;
 
 class SchedulerTaskContext : public GarbageCollected<SchedulerTaskContext> {
  public:
-  SchedulerTaskContext(ExecutionContext* scheduler_context,
+  SchedulerTaskContext(ScriptState* scheduler_script_state,
                        AbortSignal* abort_source,
                        DOMTaskSignal* priority_source);
 
   AbortSignal* AbortSource();
   DOMTaskSignal* PrioritySource();
-
-  bool CanPropagateTo(const ExecutionContext& target) const;
+  const ScriptState* GetScriptState() const;
 
   void Trace(Visitor*) const;
 
  private:
   const Member<AbortSignal> abort_source_;
   const Member<DOMTaskSignal> priority_source_;
-  const WeakMember<ExecutionContext> scheduler_execution_context_;
+  const WeakMember<ScriptState> scheduler_script_state_;
 };
 
 }  // namespace blink

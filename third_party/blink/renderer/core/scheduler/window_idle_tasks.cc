@@ -10,11 +10,12 @@
 namespace blink {
 
 uint32_t WindowIdleTasks::requestIdleCallback(
+    ScriptState* script_state,
     LocalDOMWindow& window,
     V8IdleRequestCallback* callback,
     const IdleRequestOptions* options) {
   return WindowIdleTasksManager::From(window).RequestIdleCallback(
-      callback, options, base::PassKey<WindowIdleTasks>{});
+      script_state, callback, options, base::PassKey<WindowIdleTasks>{});
 }
 
 void WindowIdleTasks::cancelIdleCallback(LocalDOMWindow& window, uint32_t id) {

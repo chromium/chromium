@@ -17,6 +17,7 @@
 namespace blink {
 class IdleRequestOptions;
 class LocalDOMWindow;
+class ScriptState;
 class V8IdleRequestCallback;
 class WindowIdleTasks;
 class WindowIdleTasksManagerTest;
@@ -44,7 +45,8 @@ class CORE_EXPORT WindowIdleTasksManager final
   void ContextDestroyed() override;
 
   // https://www.w3.org/TR/requestidlecallback/#the-requestidlecallback-method
-  uint32_t RequestIdleCallback(V8IdleRequestCallback*,
+  uint32_t RequestIdleCallback(ScriptState*,
+                               V8IdleRequestCallback*,
                                const IdleRequestOptions*,
                                PassKey);
 

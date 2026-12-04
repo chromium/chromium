@@ -7,6 +7,6 @@
 [
   ImplementedAs=WindowIdleTasks
 ] partial interface Window {
-  [Measure] unsigned long requestIdleCallback(IdleRequestCallback callback, optional IdleRequestOptions options = {});
+  [CallWith=ScriptState, Measure] unsigned long requestIdleCallback(IdleRequestCallback callback, optional IdleRequestOptions options = {});
   void cancelIdleCallback(unsigned long handle);
 };

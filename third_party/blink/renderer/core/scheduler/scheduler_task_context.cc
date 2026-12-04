@@ -5,22 +5,22 @@
 #include "third_party/blink/renderer/core/scheduler/scheduler_task_context.h"
 
 #include "third_party/blink/renderer/core/dom/abort_signal.h"
-#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/scheduler/dom_task_signal.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 
 namespace blink {
 
-SchedulerTaskContext::SchedulerTaskContext(ExecutionContext* context,
+SchedulerTaskContext::SchedulerTaskContext(ScriptState* scheduler_script_state,
                                            AbortSignal* abort_source,
                                            DOMTaskSignal* priority_source)
     : abort_source_(abort_source),
       priority_source_(priority_source),
-      scheduler_execution_context_(context) {}
+      scheduler_script_state_(scheduler_script_state) {}
 
 void SchedulerTaskContext::Trace(Visitor* visitor) const {
   visitor->Trace(abort_source_);
   visitor->Trace(priority_source_);
-  visitor->Trace(scheduler_execution_context_);
+  visitor->Trace(scheduler_script_state_);
 }
 
 AbortSignal* SchedulerTaskContext::AbortSource() {
@@ -31,9 +31,8 @@ DOMTaskSignal* SchedulerTaskContext::PrioritySource() {
   return priority_source_.Get();
 }
 
-bool SchedulerTaskContext::CanPropagateTo(
-    const ExecutionContext& target) const {
-  return &target == scheduler_execution_context_.Get();
+const ScriptState* SchedulerTaskContext::GetScriptState() const {
+  return scheduler_script_state_.Get();
 }
 
 }  // namespace blink

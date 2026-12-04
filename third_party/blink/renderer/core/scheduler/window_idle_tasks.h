@@ -11,13 +11,15 @@
 namespace blink {
 class IdleRequestOptions;
 class LocalDOMWindow;
+class ScriptState;
 class V8IdleRequestCallback;
 
 class CORE_EXPORT WindowIdleTasks {
   STATIC_ONLY(WindowIdleTasks);
 
  public:
-  static uint32_t requestIdleCallback(LocalDOMWindow&,
+  static uint32_t requestIdleCallback(ScriptState*,
+                                      LocalDOMWindow&,
                                       V8IdleRequestCallback*,
                                       const IdleRequestOptions*);
   static void cancelIdleCallback(LocalDOMWindow&, uint32_t id);

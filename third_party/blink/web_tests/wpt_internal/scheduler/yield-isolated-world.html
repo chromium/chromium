@@ -1,0 +1,188 @@
+<!doctype html>
+<title>Scheduler: yield() does not inherit task context across worlds</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script type="module">
+import {WebFeature} from '/gen/third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom.m.js';
+
+const ISOLATED_WORLD_1 = 1;
+const ISOLATED_WORLD_2 = 2;
+const kInherit = WebFeature.kSchedulerYieldNonTrivialInherit;
+const kCrossFrame =
+    WebFeature.kSchedulerYieldNonTrivialInheritCrossFrameIgnored;
+
+function clearUseCounters() {
+  internals.clearUseCounter(document, kInherit);
+  internals.clearUseCounter(document, kCrossFrame);
+}
+
+function checkUseCounters(inherit, crossFrame) {
+  assert_equals(internals.isUseCounted(document, kInherit), inherit,
+      'kSchedulerYieldNonTrivialInherit');
+  assert_equals(internals.isUseCounted(document, kCrossFrame), crossFrame,
+      'kSchedulerYieldNonTrivialInheritCrossFrameIgnored');
+}
+
+function evalInWorld(worldId, code) {
+  return testRunner.evaluateScriptInIsolatedWorldAndReturnValue(worldId, code);
+}
+
+function onEvent(t, type, callback) {
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  return new Promise(resolve => {
+    document.addEventListener(type, () => resolve(callback?.()),
+        { once: true, signal: controller.signal });
+  });
+}
+
+function listenAndYieldInWorld(t, worldId, eventName) {
+  const doneEvent = `${eventName}-${worldId}-done`;
+  const done = onEvent(t, doneEvent);
+  t.add_cleanup(() => {
+    evalInWorld(
+        worldId,
+        'window.__ac?.abort(); delete window.__ac; delete window.__outcome;');
+  });
+  evalInWorld(worldId, `(() => {
+    window.__ac = new AbortController();
+    document.addEventListener('${eventName}', () => {
+      scheduler.yield().then(
+        () => { window.__outcome = 'resolved'; },
+        err => { window.__outcome = 'rejected:' + err; }
+      ).finally(() => document.dispatchEvent(new Event('${doneEvent}')));
+    }, { once: true, signal: window.__ac.signal });
+  })();`);
+  return done.then(() => evalInWorld(worldId, 'window.__outcome'));
+}
+
+function yieldOrderOnEvent(t, eventName, competingPriority, yieldFirst) {
+  return onEvent(t, eventName, () => {
+    const order = [];
+    const queueYield = () => scheduler.yield().then(() => order.push('yield'));
+    const queueTask = () => scheduler.postTask(
+        () => order.push(competingPriority), { priority: competingPriority });
+    const tasks = yieldFirst ? [queueYield(), queueTask()]
+                             : [queueTask(), queueYield()];
+    return Promise.all(tasks).then(() => order);
+  });
+}
+
+promise_test(async t => {
+  clearUseCounters();
+  t.add_cleanup(() => {
+    evalInWorld(ISOLATED_WORLD_1, 'delete window.__getterCalls;');
+  });
+
+  const beforeAbort = onEvent(t, 'before-abort', () => scheduler.yield());
+  const afterAbort = onEvent(t, 'after-abort', () => Promise.all([
+    scheduler.yield(),
+    Promise.resolve().then(() => scheduler.yield()),
+  ]));
+
+  evalInWorld(ISOLATED_WORLD_1, `(() => {
+    window.__getterCalls = 0;
+    const controller = new AbortController();
+    const reason = {
+      get secret() {
+        window.__getterCalls++;
+        return 'EXTENSION_PRIVATE_SECRET';
+      },
+    };
+    scheduler.postTask(() => {
+      document.dispatchEvent(new Event('before-abort'));
+      controller.abort(reason);
+      document.dispatchEvent(new Event('after-abort'));
+    }, { signal: controller.signal }).catch(() => {});
+  })();`);
+
+  const [before, after] = await Promise.all([beforeAbort, afterAbort]);
+  assert_equals(before, undefined, 'yield() before abort should resolve');
+  assert_array_equals(after, [undefined, undefined],
+      'sync and microtask yield() after abort should resolve');
+  assert_equals(evalInWorld(ISOLATED_WORLD_1, 'window.__getterCalls'), 0,
+      'Isolated-world abort reason getter must not be invoked');
+  checkUseCounters(false, false);
+}, 'Main-world yield() does not inherit isolated-world postTask() abort signal');
+
+promise_test(async t => {
+  clearUseCounters();
+  const outcome = listenAndYieldInWorld(t, ISOLATED_WORLD_1, 'main-to-isolated');
+  const controller = new AbortController();
+  await scheduler.postTask(() => {
+    document.dispatchEvent(new Event('main-to-isolated'));
+    controller.abort('main-abort');
+  }, { signal: controller.signal }).catch(() => {});
+
+  assert_equals(await outcome, 'resolved');
+  checkUseCounters(false, false);
+}, 'Isolated-world yield() does not inherit main-world postTask() abort signal');
+
+promise_test(async t => {
+  clearUseCounters();
+  const world1Outcome = listenAndYieldInWorld(t, ISOLATED_WORLD_1, 'world1-reentry');
+  const world2Outcome = listenAndYieldInWorld(t, ISOLATED_WORLD_2, 'world1-reentry');
+
+  evalInWorld(ISOLATED_WORLD_1, `(() => {
+    const controller = new AbortController();
+    scheduler.postTask(() => {
+      document.dispatchEvent(new Event('world1-reentry'));
+      controller.abort('world1-abort');
+    }, { signal: controller.signal }).catch(() => {});
+  })();`);
+
+  assert_equals(await world1Outcome, 'rejected:world1-abort');
+  assert_equals(await world2Outcome, 'resolved');
+  checkUseCounters(true, false);
+}, 'Same isolated world inherits postTask() abort signal while another does not');
+
+promise_test(async t => {
+  clearUseCounters();
+  const order = yieldOrderOnEvent(
+      t, 'posttask-priority', 'user-blocking', /*yieldFirst=*/true);
+
+  evalInWorld(ISOLATED_WORLD_1, `scheduler.postTask(
+      () => document.dispatchEvent(new Event('posttask-priority')),
+      { priority: 'user-blocking' });`);
+
+  assert_array_equals(await order, ['user-blocking', 'yield']);
+  checkUseCounters(false, false);
+}, 'Main-world yield() does not inherit isolated-world postTask() priority');
+
+promise_test(async t => {
+  clearUseCounters();
+  const order = yieldOrderOnEvent(
+      t, 'idle-priority', 'user-visible', /*yieldFirst=*/false);
+
+  // Pass a short timeout so the idle callback fires without threaded
+  // compositing; V8IdleTask::invoke() sets the same background-priority
+  // SchedulerTaskContext on both idle and timeout paths.
+  evalInWorld(ISOLATED_WORLD_1, `requestIdleCallback(
+      () => document.dispatchEvent(new Event('idle-priority')),
+      { timeout: 1 });`);
+
+  assert_array_equals(await order, ['yield', 'user-visible']);
+  checkUseCounters(false, false);
+}, 'Main-world yield() does not inherit isolated-world requestIdleCallback() priority');
+
+promise_test(async t => {
+  clearUseCounters();
+  const iframe = document.createElement('iframe');
+  t.add_cleanup(() => iframe.remove());
+  await new Promise(resolve => {
+    iframe.onload = resolve;
+    document.body.appendChild(iframe);
+  });
+
+  const order = yieldOrderOnEvent(
+      t, 'cross-frame-priority', 'user-blocking', /*yieldFirst=*/true);
+
+  evalInWorld(ISOLATED_WORLD_1, `document.querySelector('iframe').contentWindow
+      .scheduler.postTask(
+          () => document.dispatchEvent(new Event('cross-frame-priority')),
+          { priority: 'user-blocking' });`);
+
+  assert_array_equals(await order, ['user-blocking', 'yield']);
+  checkUseCounters(false, false);
+}, 'Cross-frame cross-world yield() does not inherit or record CrossFrameIgnored');
+</script>

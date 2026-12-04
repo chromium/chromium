@@ -39,10 +39,10 @@ class WindowIdleTasksManager::V8IdleTask : public IdleTask {
  public:
   V8IdleTask(uint32_t id,
              WindowIdleTasksManager* manager,
+             ScriptState* script_state,
              V8IdleRequestCallback* callback,
              ExecutionContext* scheduling_context)
       : id_(id), window_idle_tasks_manager_(manager), callback_(callback) {
-    ScriptState* script_state = callback_->CallbackRelevantScriptState();
     auto* signal =
         DOMScheduler::scheduler(*scheduling_context)
             ->GetFixedPriorityTaskSignal(
@@ -50,7 +50,7 @@ class WindowIdleTasksManager::V8IdleTask : public IdleTask {
     web_scheduling_task_state_ = MakeGarbageCollected<WebSchedulingTaskState>(
         CaptureCurrentTaskState(scheduling_context),
         MakeGarbageCollected<SchedulerTaskContext>(
-            scheduling_context, /*abort_source=*/nullptr, signal));
+            script_state, /*abort_source=*/nullptr, signal));
   }
 
   ~V8IdleTask() override = default;
@@ -102,6 +102,7 @@ WindowIdleTasksManager::WindowIdleTasksManager(LocalDOMWindow& window)
           MakeGarbageCollected<ScriptedIdleTaskController>(&window)) {}
 
 uint32_t WindowIdleTasksManager::RequestIdleCallback(
+    ScriptState* script_state,
     V8IdleRequestCallback* callback,
     const IdleRequestOptions* options,
     PassKey) {
@@ -112,8 +113,8 @@ uint32_t WindowIdleTasksManager::RequestIdleCallback(
   uint32_t web_exposed_id = NextIdleCallbackId();
   ScriptedIdleTaskController::CallbackId callback_id =
       scripted_idle_task_controller_->RegisterCallback(
-          MakeGarbageCollected<V8IdleTask>(web_exposed_id, this, callback,
-                                           GetSupplementable()),
+          MakeGarbageCollected<V8IdleTask>(web_exposed_id, this, script_state,
+                                           callback, GetSupplementable()),
           options);
   // Registering the callback is expected to succeed.
   CHECK_GT(callback_id, 0);

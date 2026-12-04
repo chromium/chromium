@@ -22,6 +22,7 @@
 #include "third_party/blink/renderer/core/scheduler/task_attribution_task_state.h"
 #include "third_party/blink/renderer/platform/bindings/enumeration_base.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/scheduler/public/frame_or_worker_scheduler.h"
 #include "third_party/blink/renderer/platform/scheduler/public/main_thread_scheduler.h"
@@ -143,7 +144,7 @@ ScriptPromise<IDLAny> DOMScheduler::postTask(
   auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<IDLAny>>(
       script_state, exception_state.GetContext());
   auto* task_context = MakeGarbageCollected<SchedulerTaskContext>(
-      GetExecutionContext(), signal_option, priority_source);
+      script_state, signal_option, priority_source);
   MakeGarbageCollected<DOMTask>(
       resolver, callback_function, task_context, task_queue,
       base::Milliseconds(options->delay()), NextIdForTracing());
@@ -165,7 +166,8 @@ ScriptPromise<IDLUndefined> DOMScheduler::yield(
                                   fixed_priority_continuation_queues_);
   }
 
-  SchedulerTaskContext* task_context = GetSchedulerTaskContextForYield();
+  SchedulerTaskContext* task_context =
+      GetSchedulerTaskContextForYield(script_state);
   AbortSignal* abort_source =
       task_context ? task_context->AbortSource() : nullptr;
   DOMTaskSignal* priority_source =
@@ -191,7 +193,8 @@ ScriptPromise<IDLUndefined> DOMScheduler::yield(
   return resolver->Promise();
 }
 
-SchedulerTaskContext* DOMScheduler::GetSchedulerTaskContextForYield() {
+SchedulerTaskContext* DOMScheduler::GetSchedulerTaskContextForYield(
+    ScriptState* script_state) {
   auto* inherited_state =
       TaskAttributionTaskState::GetCurrent(GetExecutionContext()->GetIsolate());
   if (!inherited_state) {
@@ -204,8 +207,9 @@ SchedulerTaskContext* DOMScheduler::GetSchedulerTaskContextForYield() {
     return nullptr;
   }
 
-  bool can_use_context = task_context->CanPropagateTo(*GetExecutionContext());
-  // Record use counters for non-trival inheritance, i.e. cases where the
+  const ScriptState* task_script_state = task_context->GetScriptState();
+  bool can_use_context = task_script_state == script_state;
+  // Record use counters for non-trivial inheritance, i.e. cases where the
   // inheritance can change the scheduling in a meaningful way.
   AbortSignal* abort_source = task_context->AbortSource();
   DOMTaskSignal* priority_source = task_context->PrioritySource();
@@ -213,11 +217,15 @@ SchedulerTaskContext* DOMScheduler::GetSchedulerTaskContextForYield() {
       (priority_source && (!priority_source->HasFixedPriority() ||
                            priority_source->priority().AsEnum() !=
                                V8TaskPriority::Enum::kUserVisible))) {
-    UseCounter::Count(
-        GetExecutionContext(),
-        can_use_context
-            ? WebFeature::kSchedulerYieldNonTrivialInherit
-            : WebFeature::kSchedulerYieldNonTrivialInheritCrossFrameIgnored);
+    if (can_use_context) {
+      UseCounter::Count(GetExecutionContext(),
+                        WebFeature::kSchedulerYieldNonTrivialInherit);
+    } else if (task_script_state &&
+               &task_script_state->World() == &script_state->World()) {
+      UseCounter::Count(
+          GetExecutionContext(),
+          WebFeature::kSchedulerYieldNonTrivialInheritCrossFrameIgnored);
+    }
   }
   return can_use_context ? task_context : nullptr;
 }

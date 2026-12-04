@@ -62,6 +62,10 @@ class WindowIdleTasksManagerTest : public PageTestBase {
     return base::PassKey<WindowIdleTasksManagerTest>();
   }
 
+  ScriptState* GetScriptState() {
+    return ToScriptStateForMainWorld(&GetFrame());
+  }
+
   V8IdleRequestCallback* CreateIdleCallback() {
     ScriptState* script_state = ToScriptStateForMainWorld(&GetFrame());
     ScriptState::Scope scope(script_state);
@@ -120,12 +124,15 @@ TEST_F(WindowIdleTasksManagerTest, FromReturnsSameInstanceAndController) {
 }
 
 TEST_F(WindowIdleTasksManagerTest, RequestIdleCallbackAllocatesSequentialIds) {
-  uint32_t id1 = Manager().RequestIdleCallback(
-      CreateIdleCallback(), IdleRequestOptions::Create(), PassKey());
-  uint32_t id2 = Manager().RequestIdleCallback(
-      CreateIdleCallback(), IdleRequestOptions::Create(), PassKey());
-  uint32_t id3 = Manager().RequestIdleCallback(
-      CreateIdleCallback(), IdleRequestOptions::Create(), PassKey());
+  uint32_t id1 =
+      Manager().RequestIdleCallback(GetScriptState(), CreateIdleCallback(),
+                                    IdleRequestOptions::Create(), PassKey());
+  uint32_t id2 =
+      Manager().RequestIdleCallback(GetScriptState(), CreateIdleCallback(),
+                                    IdleRequestOptions::Create(), PassKey());
+  uint32_t id3 =
+      Manager().RequestIdleCallback(GetScriptState(), CreateIdleCallback(),
+                                    IdleRequestOptions::Create(), PassKey());
 
   EXPECT_EQ(id1, 1u);
   EXPECT_EQ(id2, 2u);
@@ -152,12 +159,15 @@ TEST_F(WindowIdleTasksManagerTest, RequestIdleCallbackAllocatesSequentialIds) {
 }
 
 TEST_F(WindowIdleTasksManagerTest, CancelIdleCallback) {
-  uint32_t id1 = Manager().RequestIdleCallback(
-      CreateIdleCallback(), IdleRequestOptions::Create(), PassKey());
-  uint32_t id2 = Manager().RequestIdleCallback(
-      CreateIdleCallback(), IdleRequestOptions::Create(), PassKey());
-  uint32_t id3 = Manager().RequestIdleCallback(
-      CreateIdleCallback(), IdleRequestOptions::Create(), PassKey());
+  uint32_t id1 =
+      Manager().RequestIdleCallback(GetScriptState(), CreateIdleCallback(),
+                                    IdleRequestOptions::Create(), PassKey());
+  uint32_t id2 =
+      Manager().RequestIdleCallback(GetScriptState(), CreateIdleCallback(),
+                                    IdleRequestOptions::Create(), PassKey());
+  uint32_t id3 =
+      Manager().RequestIdleCallback(GetScriptState(), CreateIdleCallback(),
+                                    IdleRequestOptions::Create(), PassKey());
 
   auto internal_id2 = GetInternalCallbackId(id2);
   ASSERT_TRUE(internal_id2.has_value());
@@ -182,7 +192,8 @@ TEST_F(WindowIdleTasksManagerTest, CancelIdleCallback) {
 TEST_F(WindowIdleTasksManagerTest, CancelViaWindowIdleTasks) {
   LocalDOMWindow* window = GetFrame().DomWindow();
   uint32_t id = WindowIdleTasks::requestIdleCallback(
-      *window, CreateIdleCallback(), IdleRequestOptions::Create());
+      GetScriptState(), *window, CreateIdleCallback(),
+      IdleRequestOptions::Create());
   EXPECT_EQ(id, 1u);
   EXPECT_TRUE(HasWebExposedCallback(id));
 
@@ -199,7 +210,8 @@ TEST_F(WindowIdleTasksManagerTest, InternalCallbackIsolation) {
 
   // 1. Web-exposed callback gets ID 1.
   uint32_t web_id1 = WindowIdleTasks::requestIdleCallback(
-      *window, CreateIdleCallback(), IdleRequestOptions::Create());
+      GetScriptState(), *window, CreateIdleCallback(),
+      IdleRequestOptions::Create());
   EXPECT_EQ(web_id1, 1u);
 
   // 2. An internal idle task is registered directly on
@@ -213,7 +225,8 @@ TEST_F(WindowIdleTasksManagerTest, InternalCallbackIsolation) {
 
   // 3. Web-exposed callback gets ID 2 (no gap caused by internal callback).
   uint32_t web_id2 = WindowIdleTasks::requestIdleCallback(
-      *window, CreateIdleCallback(), IdleRequestOptions::Create());
+      GetScriptState(), *window, CreateIdleCallback(),
+      IdleRequestOptions::Create());
   EXPECT_EQ(web_id2, 2u);
 
   // 4. Register a second internal idle task. Its internal CallbackId is 4
@@ -266,7 +279,8 @@ TEST_F(WindowIdleTasksManagerTest,
   // Register web-exposed callback; it also gets web ID 1, which maps to
   // internal_id 2 in ScriptedIdleTaskController.
   uint32_t web_id = WindowIdleTasks::requestIdleCallback(
-      *window, CreateIdleCallback(), IdleRequestOptions::Create());
+      GetScriptState(), *window, CreateIdleCallback(),
+      IdleRequestOptions::Create());
   EXPECT_EQ(web_id, 1u);
 
   // Cancelling web_id 1 cancels internal task 2, but NOT internal task 1.
@@ -284,8 +298,8 @@ TEST_F(WindowIdleTasksManagerTest, CallbackExecutionAndAutomaticCleanup) {
   options->setTimeout(50);
 
   uint32_t id = WindowIdleTasks::requestIdleCallback(
-      *GetFrame().DomWindow(), CreateCountingIdleCallback(&call_count),
-      options);
+      GetScriptState(), *GetFrame().DomWindow(),
+      CreateCountingIdleCallback(&call_count), options);
   EXPECT_TRUE(HasWebExposedCallback(id));
 
   FastForwardBy(base::Milliseconds(100));
@@ -302,12 +316,14 @@ TEST_F(WindowIdleTasksManagerTest, CallbackExecutionAndAutomaticCleanup) {
 TEST_F(WindowIdleTasksManagerTest, IdWrapAround) {
   SetIdleCallbackIdentifier(std::numeric_limits<int>::max() - 1);
 
-  uint32_t id1 = Manager().RequestIdleCallback(
-      CreateIdleCallback(), IdleRequestOptions::Create(), PassKey());
+  uint32_t id1 =
+      Manager().RequestIdleCallback(GetScriptState(), CreateIdleCallback(),
+                                    IdleRequestOptions::Create(), PassKey());
   EXPECT_EQ(id1, static_cast<uint32_t>(std::numeric_limits<int>::max()));
 
-  uint32_t id2 = Manager().RequestIdleCallback(
-      CreateIdleCallback(), IdleRequestOptions::Create(), PassKey());
+  uint32_t id2 =
+      Manager().RequestIdleCallback(GetScriptState(), CreateIdleCallback(),
+                                    IdleRequestOptions::Create(), PassKey());
   EXPECT_EQ(id2, 1u);
 
   EXPECT_TRUE(HasWebExposedCallback(id1));
@@ -317,16 +333,18 @@ TEST_F(WindowIdleTasksManagerTest, IdWrapAround) {
 
 TEST_F(WindowIdleTasksManagerTest, IdWrapAroundSkipsOccupiedIds) {
   // Allocate ID 1.
-  uint32_t id1 = Manager().RequestIdleCallback(
-      CreateIdleCallback(), IdleRequestOptions::Create(), PassKey());
+  uint32_t id1 =
+      Manager().RequestIdleCallback(GetScriptState(), CreateIdleCallback(),
+                                    IdleRequestOptions::Create(), PassKey());
   EXPECT_EQ(id1, 1u);
 
   // Set counter to max so next allocation will wrap around to 1.
   SetIdleCallbackIdentifier(std::numeric_limits<int>::max());
 
   // Since ID 1 is occupied, NextIdleCallbackId() should skip 1 and allocate 2.
-  uint32_t id2 = Manager().RequestIdleCallback(
-      CreateIdleCallback(), IdleRequestOptions::Create(), PassKey());
+  uint32_t id2 =
+      Manager().RequestIdleCallback(GetScriptState(), CreateIdleCallback(),
+                                    IdleRequestOptions::Create(), PassKey());
   EXPECT_EQ(id2, 2u);
 
   EXPECT_TRUE(HasWebExposedCallback(1));
@@ -336,24 +354,32 @@ TEST_F(WindowIdleTasksManagerTest, IdWrapAroundSkipsOccupiedIds) {
 
 TEST_F(WindowIdleTasksManagerTest, RequestIdleCallbackWithDestroyedContext) {
   auto page_holder = std::make_unique<DummyPageHolder>();
+  page_holder->GetFrame().GetSettings()->SetScriptEnabled(true);
+  ScriptState* script_state =
+      ToScriptStateForMainWorld(&page_holder->GetFrame());
   LocalDOMWindow* window = page_holder->GetFrame().DomWindow();
   WindowIdleTasksManager& manager = WindowIdleTasksManager::From(*window);
 
   window->FrameDestroyed();
   EXPECT_TRUE(window->IsContextDestroyed());
 
-  uint32_t id = manager.RequestIdleCallback(
-      CreateIdleCallback(), IdleRequestOptions::Create(), PassKey());
+  uint32_t id =
+      manager.RequestIdleCallback(script_state, CreateIdleCallback(),
+                                  IdleRequestOptions::Create(), PassKey());
   EXPECT_EQ(id, 0u);
 }
 
 TEST_F(WindowIdleTasksManagerTest, ContextDestroyedClearsCallbacks) {
   auto page_holder = std::make_unique<DummyPageHolder>();
+  page_holder->GetFrame().GetSettings()->SetScriptEnabled(true);
+  ScriptState* script_state =
+      ToScriptStateForMainWorld(&page_holder->GetFrame());
   LocalDOMWindow* window = page_holder->GetFrame().DomWindow();
   WindowIdleTasksManager& manager = WindowIdleTasksManager::From(*window);
 
-  uint32_t id = manager.RequestIdleCallback(
-      CreateIdleCallback(), IdleRequestOptions::Create(), PassKey());
+  uint32_t id =
+      manager.RequestIdleCallback(script_state, CreateIdleCallback(),
+                                  IdleRequestOptions::Create(), PassKey());
   EXPECT_EQ(id, 1u);
   EXPECT_EQ(WebExposedCallbackCount(manager), 1u);
 
@@ -363,8 +389,9 @@ TEST_F(WindowIdleTasksManagerTest, ContextDestroyedClearsCallbacks) {
 }
 
 TEST_F(WindowIdleTasksManagerTest, CancelInvalidIdsDoesNotCorruptMap) {
-  uint32_t id1 = Manager().RequestIdleCallback(
-      CreateIdleCallback(), IdleRequestOptions::Create(), PassKey());
+  uint32_t id1 =
+      Manager().RequestIdleCallback(GetScriptState(), CreateIdleCallback(),
+                                    IdleRequestOptions::Create(), PassKey());
   EXPECT_EQ(id1, 1u);
   Manager().CancelIdleCallback(id1, PassKey());
   EXPECT_EQ(WebExposedCallbackCount(), 0u);
@@ -373,8 +400,9 @@ TEST_F(WindowIdleTasksManagerTest, CancelInvalidIdsDoesNotCorruptMap) {
   Manager().CancelIdleCallback(std::numeric_limits<uint32_t>::max(), PassKey());
   EXPECT_EQ(WebExposedCallbackCount(), 0u);
 
-  uint32_t id2 = Manager().RequestIdleCallback(
-      CreateIdleCallback(), IdleRequestOptions::Create(), PassKey());
+  uint32_t id2 =
+      Manager().RequestIdleCallback(GetScriptState(), CreateIdleCallback(),
+                                    IdleRequestOptions::Create(), PassKey());
   EXPECT_EQ(id2, 2u);
   EXPECT_EQ(WebExposedCallbackCount(), 1u);
 }

@@ -167,8 +167,8 @@ class CORE_EXPORT DOMScheduler : public ScriptWrappable,
 
   // Returns the `SchedulerTaskContext` to use for scheduler.yield(). Records
   // UseCounters for non-trivial inheritance, both for the case where the
-  // context is used, and the cross-frame case where it's ignored.
-  SchedulerTaskContext* GetSchedulerTaskContextForYield();
+  // context is used, and the same-world cross-frame case where it's ignored.
+  SchedulerTaskContext* GetSchedulerTaskContextForYield(ScriptState*);
 
   // `fixed_priority_task_queues_` is initialized with one entry per priority,
   // indexed by priority. This will be empty when the window is detached.
