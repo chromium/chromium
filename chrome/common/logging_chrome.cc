@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <string_view>
-
 #include "build/build_config.h"
 
 #if BUILDFLAG(IS_WIN)
@@ -16,13 +14,10 @@
 
 #include "base/base_switches.h"
 #include "base/command_line.h"
-#include "base/compiler_specific.h"
-#include "base/debug/debugger.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/environment.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
-#include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/metrics/statistics_recorder.h"
 #include "base/path_service.h"
@@ -61,7 +56,6 @@ namespace {
 
 // When true, this means that error dialogs should not be shown.
 bool dialogs_are_suppressed_ = false;
-ScopedLogAssertHandler* assert_handler_ = nullptr;
 
 // This should be true for exactly the period between the end of
 // InitChromeLogging() and the beginning of CleanupChromeLogging().
@@ -83,24 +77,10 @@ const GUID kChromeTraceProviderName = {
     {0x80, 0xc1, 0x52, 0x7f, 0xea, 0x23, 0xe3, 0xa7}};
 #endif
 
-// Assertion handler for logging errors that occur when dialogs are
-// silenced.  To record a new error, pass the log string associated
-// with that error in the str parameter.
-NOINLINE void SilentRuntimeAssertHandler(const char* file,
-                                         int line,
-                                         std::string_view message,
-                                         std::string_view stack_trace) {
-  base::debug::BreakDebugger();
-}
-
-// Suppresses error/assertion dialogs and enables the logging of
-// those errors into silenced_errors_.
+// Suppresses system error/assertion dialogs.
 void SuppressDialogs() {
   if (dialogs_are_suppressed_)
     return;
-
-  assert_handler_ = new ScopedLogAssertHandler(
-      base::BindRepeating(SilentRuntimeAssertHandler));
 
 #if BUILDFLAG(IS_WIN)
   UINT new_flags =
@@ -300,8 +280,7 @@ void InitChromeLogging(const base::CommandLine& command_line,
                            command_line.HasSwitch(switches::kNoErrorDialogs);
 
   // Show fatal log messages in a dialog in debug builds when not headless.
-  if (!is_headless)
-    SetShowErrorDialogs(true);
+  SetShowErrorDialogs(!is_headless);
 
   // we want process and thread IDs because we have a lot of things running
   SetLogItems(true,    // enable_process_id

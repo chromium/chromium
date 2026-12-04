@@ -266,7 +266,11 @@ IN_PROC_BROWSER_TEST_F(MetricsServiceBrowserTest, MAYBE_CheckCrashRenderers) {
   // histograms and used for stability measurement.
   VerifyRendererExitCodeIsSignal(histogram_tester, STATUS_BREAKPOINT);
 #elif BUILDFLAG(IS_MAC)
+#if defined(OFFICIAL_BUILD)
   VerifyRendererExitCodeIsSignal(histogram_tester, SIGTRAP);
+#else
+  VerifyRendererExitCodeIsSignal(histogram_tester, SIGABRT);
+#endif
 #elif BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
 #if defined(ARCH_CPU_ARM64)
   VerifyRendererExitCodeIsSignal(histogram_tester, SIGTRAP);
