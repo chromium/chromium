@@ -115,16 +115,16 @@ void SpellCheckMarkerListImpl::Trace(Visitor* visitor) const {
   DocumentMarkerList::Trace(visitor);
 }
 
-bool SpellCheckMarkerListImpl::RemoveMarkersUnderWords(
+bool SpellCheckMarkerListImpl::RemoveMarkersIf(
     const String& node_text,
-    const Vector<String>& words) {
+    base::FunctionRef<bool(const String&)> matches) {
   bool removed_markers = false;
   for (wtf_size_t j = markers_.size(); j > 0; --j) {
     const DocumentMarker& marker = *markers_[j - 1];
     const wtf_size_t start = marker.StartOffset();
     const wtf_size_t length = marker.EndOffset() - marker.StartOffset();
     const String& marker_text = node_text.DeprecatedSubstring(start, length);
-    if (words.Contains(marker_text)) {
+    if (matches(marker_text)) {
       markers_.EraseAt(j - 1);
       removed_markers = true;
     }

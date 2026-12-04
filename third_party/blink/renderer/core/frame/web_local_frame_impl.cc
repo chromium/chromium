@@ -1569,6 +1569,13 @@ void WebLocalFrameImpl::RemoveSpellingMarkersUnderWords(
   GetFrame()->RemoveSpellingMarkersUnderWords(converted_words);
 }
 
+void WebLocalFrameImpl::RemoveSpellingMarkersIf(
+    base::FunctionRef<bool(const WebString& marker_text)> matches) {
+  GetFrame()->RemoveSpellingMarkersIf([matches](const String& marker_text) {
+    return matches(WebString(marker_text));
+  });
+}
+
 bool WebLocalFrameImpl::HasSelection() const {
   DCHECK(GetFrame());
   WebPluginContainerImpl* plugin_container =

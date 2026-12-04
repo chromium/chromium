@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_EDITING_MARKERS_SPELL_CHECK_MARKER_LIST_IMPL_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_EDITING_MARKERS_SPELL_CHECK_MARKER_LIST_IMPL_H_
 
+#include "base/functional/function_ref.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/editing/markers/document_marker_list.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
@@ -48,9 +49,10 @@ class CORE_EXPORT SpellCheckMarkerListImpl : public DocumentMarkerList {
   void Trace(Visitor*) const override;
 
   // SpellCheckMarkerListImpl-specific
+  // Removes the markers whose text in `node_text` `matches` returns true for.
   // Returns true if a marker was removed, false otherwise.
-  bool RemoveMarkersUnderWords(const String& node_text,
-                               const Vector<String>& words);
+  bool RemoveMarkersIf(const String& node_text,
+                       base::FunctionRef<bool(const String&)> matches);
 
  protected:
   SpellCheckMarkerListImpl() = default;

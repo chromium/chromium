@@ -111,6 +111,9 @@ class CORE_EXPORT DocumentMarkerController final
       const Text&,
       DocumentMarker::MarkerTypes = DocumentMarker::MarkerTypes::All());
   void RemoveSpellingMarkersUnderWords(const Vector<String>& words);
+  // Removes the spelling and grammar markers whose text `matches` returns true
+  // for.
+  void RemoveSpellingMarkersIf(base::FunctionRef<bool(const String&)> matches);
   void RemoveSuggestionMarkerByTag(const Text&, int32_t marker_tag);
   void RemoveSuggestionMarkerByType(
       const EphemeralRangeInFlatTree& range,

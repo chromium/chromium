@@ -1145,6 +1145,13 @@ void DocumentMarkerController::RemoveMarkersForNode(
 
 void DocumentMarkerController::RemoveSpellingMarkersUnderWords(
     const Vector<String>& words) {
+  RemoveSpellingMarkersIf([&words](const String& marker_text) {
+    return words.Contains(marker_text);
+  });
+}
+
+void DocumentMarkerController::RemoveSpellingMarkersIf(
+    base::FunctionRef<bool(const String&)> matches) {
   for (DocumentMarker::MarkerType type :
        DocumentMarker::MarkerTypes::Misspelling()) {
     MarkerMap* marker_map = markers_[MarkerTypeToMarkerIndex(type)];
@@ -1155,8 +1162,8 @@ void DocumentMarkerController::RemoveSpellingMarkersUnderWords(
     for (auto& node_markers : *marker_map) {
       const Text& text = *node_markers.key;
       DocumentMarkerList* const list = node_markers.value;
-      if (To<SpellCheckMarkerListImpl>(list)->RemoveMarkersUnderWords(
-              text.data(), words)) {
+      if (To<SpellCheckMarkerListImpl>(list)->RemoveMarkersIf(text.data(),
+                                                              matches)) {
         InvalidatePaintForNode(text, type);
         if (list->IsEmpty()) {
           nodes_to_remove.insert(node_markers.key);

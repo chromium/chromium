@@ -2007,6 +2007,11 @@ void LocalFrame::RemoveSpellingMarkersUnderWords(const Vector<String>& words) {
   GetSpellChecker().RemoveSpellingMarkersUnderWords(words);
 }
 
+void LocalFrame::RemoveSpellingMarkersIf(
+    base::FunctionRef<bool(const String&)> matches) {
+  GetSpellChecker().RemoveSpellingMarkersIf(matches);
+}
+
 String LocalFrame::GetLayerTreeAsTextForTesting(unsigned flags) const {
   if (!ContentLayoutObject()) {
     return String();

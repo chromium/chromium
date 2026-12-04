@@ -14,6 +14,7 @@
 #include "base/callback_list.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
+#include "base/functional/function_ref.h"
 #include "base/i18n/rtl.h"
 #include "base/memory/weak_ptr.h"
 #include "base/types/pass_key.h"
@@ -666,8 +667,16 @@ class BLINK_EXPORT WebLocalFrame : public WebFrame {
   virtual WebSpellCheckPanelHostClient* SpellCheckPanelHostClient() const = 0;
   virtual void ReplaceMisspelledRange(const WebString&) = 0;
   virtual void RemoveSpellingMarkers() = 0;
+  // Deprecated: use RemoveSpellingMarkersIf() instead.
+  // TODO(crbug.com/428005649): Move the remaining callers to
+  // RemoveSpellingMarkersIf() and remove this.
   virtual void RemoveSpellingMarkersUnderWords(
       const std::vector<WebString>& words) = 0;
+  // Removes the spelling markers whose text `matches` returns true for, e.g.
+  // the markers under any spelling of a word that normalizes to one of a set of
+  // words.
+  virtual void RemoveSpellingMarkersIf(
+      base::FunctionRef<bool(const WebString& marker_text)> matches) = 0;
 
   // Content Settings -------------------------------------------------------
 

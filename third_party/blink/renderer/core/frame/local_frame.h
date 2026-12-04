@@ -33,6 +33,7 @@
 #include <vector>
 
 #include "base/callback_list.h"
+#include "base/functional/function_ref.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
@@ -489,6 +490,9 @@ class CORE_EXPORT LocalFrame final
   Document* DocumentAtPoint(const PhysicalOffset&);
 
   void RemoveSpellingMarkersUnderWords(const Vector<String>& words);
+  // Removes the spelling and grammar markers whose text `matches` returns true
+  // for.
+  void RemoveSpellingMarkersIf(base::FunctionRef<bool(const String&)> matches);
 
   bool ShouldThrottleRendering() const;
 

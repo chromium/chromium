@@ -135,7 +135,7 @@ TEST_F(SpellingMarkerListImplTest, AddMarkerMergingEarlierAndLater) {
   EXPECT_EQ(15u, marker_list_->GetMarkers()[0]->EndOffset());
 }
 
-TEST_F(SpellingMarkerListImplTest, RemoveMarkersUnderWords) {
+TEST_F(SpellingMarkerListImplTest, RemoveMarkersIf) {
   // wor
   marker_list_->Add(CreateMarker(0, 3));
 
@@ -148,8 +148,10 @@ TEST_F(SpellingMarkerListImplTest, RemoveMarkersUnderWords) {
   // word2
   marker_list_->Add(CreateMarker(15, 20));
 
-  marker_list_->RemoveMarkersUnderWords("wor word words word2",
-                                        {"word", "word2"});
+  EXPECT_TRUE(marker_list_->RemoveMarkersIf(
+      "wor word words word2", [](const String& marker_text) {
+        return marker_text == "word" || marker_text == "word2";
+      }));
   EXPECT_EQ(2u, marker_list_->GetMarkers().size());
 
   EXPECT_EQ(0u, marker_list_->GetMarkers()[0]->StartOffset());

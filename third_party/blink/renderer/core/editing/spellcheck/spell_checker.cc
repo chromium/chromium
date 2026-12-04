@@ -517,6 +517,11 @@ void SpellChecker::RemoveSpellingMarkersUnderWords(
   marker_controller.RemoveSpellingMarkersUnderWords(words);
 }
 
+void SpellChecker::RemoveSpellingMarkersIf(
+    base::FunctionRef<bool(const String&)> matches) {
+  GetFrame().GetDocument()->Markers().RemoveSpellingMarkersIf(matches);
+}
+
 static Node* FindFirstMarkable(Node* node) {
   while (node) {
     LayoutObject* layout_object = node->GetLayoutObject();

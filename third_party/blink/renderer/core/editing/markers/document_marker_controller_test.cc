@@ -30,6 +30,8 @@
 
 #include "third_party/blink/renderer/core/editing/markers/document_marker_controller.h"
 
+#include <algorithm>
+
 #include "base/memory/scoped_refptr.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/core/dom/document.h"
@@ -370,6 +372,33 @@ TEST_F(DocumentMarkerControllerTest, RemoveSpellingMarkersUnderAllWords) {
   MarkerController().RemoveSpellingMarkersUnderWords({"foo"});
   EXPECT_TRUE(text->GetLayoutObject()->ShouldCheckForPaintInvalidation());
   ASSERT_EQ(0u, MarkerController().Markers().size());
+}
+
+TEST_F(DocumentMarkerControllerTest, RemoveSpellingMarkersIf) {
+  SetBodyContent("<div contenteditable>foo bar baz</div>");
+  Node* text = QuerySelector("div")->firstChild();
+  MarkerController().AddSpellingMarker(
+      EphemeralRange(Position(text, 0), Position(text, 3)));
+  MarkerController().AddGrammarMarker(
+      EphemeralRange(Position(text, 4), Position(text, 7)));
+  MarkerController().AddSpellingMarker(
+      EphemeralRange(Position(text, 8), Position(text, 11)));
+  ASSERT_EQ(3u, MarkerController().Markers().size());
+
+  // The predicate sees each spelling and grammar marker's text, and only the
+  // markers it returns true for are removed.
+  Vector<String> seen;
+  MarkerController().RemoveSpellingMarkersIf(
+      [&seen](const String& marker_text) {
+        seen.push_back(marker_text);
+        return marker_text == "foo" || marker_text == "bar";
+      });
+  std::ranges::sort(seen, CodeUnitCompareLessThan);
+  EXPECT_EQ(seen, (Vector<String>{"bar", "baz", "foo"}));
+  EXPECT_TRUE(text->GetLayoutObject()->ShouldCheckForPaintInvalidation());
+  ASSERT_EQ(1u, MarkerController().Markers().size());
+  EXPECT_EQ(8u, MarkerController().Markers()[0]->StartOffset());
+  EXPECT_EQ(11u, MarkerController().Markers()[0]->EndOffset());
 }
 
 TEST_F(DocumentMarkerControllerTest, RemoveSuggestionMarkerByTag) {
