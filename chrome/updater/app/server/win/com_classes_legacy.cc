@@ -19,6 +19,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/ref_counted.h"
 #include "base/process/process.h"
@@ -515,16 +516,9 @@ class AppWebImpl : public IDispatchImpl<IAppWeb> {
         state_change_callback = base::BindRepeating(
             [](AppWebImplPtr obj,
                const UpdateService::UpdateState& state_update) {
-              AppServerWin::PostOnTaskRunner(
-                  obj->task_runner_,
-                  base::BindOnce(
-                      [](AppWebImplPtr obj,
-                         const UpdateService::UpdateState& state_update,
-                         base::OnceClosure done) {
-                        obj->UpdateStateCallback(state_update);
-                        std::move(done).Run();
-                      },
-                      obj, state_update));
+              obj->task_runner_->PostTask(
+                  FROM_HERE, base::BindOnce(&AppWebImpl::UpdateStateCallback,
+                                            obj, state_update));
             },
             obj);
     base::OnceCallback<void(UpdateService::Result)> complete_callback =
