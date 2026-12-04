@@ -30,6 +30,7 @@ class Page;
 namespace actor {
 
 class ActorSurface;
+struct PointerSnapshot;
 
 // The histograms that `GetPointerTool` records.
 inline constexpr char kGetPointerCaptureLatencyHistogram[] =
@@ -37,8 +38,9 @@ inline constexpr char kGetPointerCaptureLatencyHistogram[] =
 inline constexpr char kGetPointerImageBytesHistogram[] =
     "Actor.Tools.GetPointer.ImageBytes";
 
-// Tells what the user pointed at in a tab: captures the tab's page and answers
-// with what `BuildGetPointerResult()` makes of it.
+// Tells what the user pointed at in a tab: answers directly from pre-captured
+// snapshots when supplied, or captures the tab's page and answers with what
+// `BuildGetPointerResult()` makes of it.
 class GetPointerTool : public Tool {
  public:
   // `target_page` is the page that the user pointed at. See
@@ -49,7 +51,8 @@ class GetPointerTool : public Tool {
                  base::WeakPtr<content::Page> target_page,
                  std::vector<PointerLocation> locations,
                  GetPointerResultOptions options,
-                 base::TimeDelta capture_timeout);
+                 base::TimeDelta capture_timeout,
+                 std::vector<PointerSnapshot> snapshots);
   ~GetPointerTool() override;
 
   // Tool:
@@ -76,6 +79,7 @@ class GetPointerTool : public Tool {
   const base::WeakPtr<content::Page> target_page_;
   const std::vector<PointerLocation> locations_;
   const GetPointerResultOptions options_;
+  std::vector<PointerSnapshot> snapshots_;
   PointerContextCapturer capturer_;
   base::WeakPtrFactory<GetPointerTool> weak_ptr_factory_{this};
 };

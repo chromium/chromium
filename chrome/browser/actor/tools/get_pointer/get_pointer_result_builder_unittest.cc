@@ -16,6 +16,7 @@
 #include "chrome/browser/actor/tool_result_data.h"
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_tool_result.h"
 #include "chrome/browser/actor/tools/get_pointer/pointer_context.h"
+#include "chrome/browser/actor/tools/get_pointer/pointer_snapshot.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
@@ -566,6 +567,46 @@ TEST(GetPointerResultBuilderTest, BuildPointerSnapshotsRedactsCrossOrigin) {
   SkBitmap decoded = gfx::JPEGCodec::Decode(snapshots[0]->crop_jpeg);
   ASSERT_FALSE(decoded.drawsNothing());
   EXPECT_NE(decoded.getColor(0, 0), SK_ColorWHITE);
+}
+
+TEST(GetPointerResultBuilderTest, BuildGetPointerResultFromSingleSnapshot) {
+  std::vector<std::optional<PointerSnapshot>> built = BuildPointerSnapshots(
+      MakeContext(), {{.word = "this", .point = gfx::PointF(500.4f, 299.6f)}});
+  ASSERT_EQ(built.size(), 1u);
+  ASSERT_TRUE(built[0].has_value());
+
+  std::vector<PointerSnapshot> snapshots;
+  snapshots.push_back(*built[0]);
+  const ToolResult result = BuildGetPointerResultFromSnapshots(snapshots);
+  ASSERT_TRUE(result.Ok());
+
+  const base::DictValue& dict = Dict(result);
+  EXPECT_EQ(dict.FindStr("status"), "ok");
+  EXPECT_THAT(*dict.FindDict("viewport"),
+              IsJson(R"({"width": 1000, "height": 600})"));
+  EXPECT_TRUE(dict.FindDict("crop_region"));
+
+  const base::ListValue* points = dict.FindList("points");
+  ASSERT_TRUE(points);
+  ASSERT_EQ(points->size(), 1u);
+  const base::DictValue& point = points->front().GetDict();
+  EXPECT_EQ(point.FindInt("index"), 1);
+  EXPECT_EQ(point.FindStr("word"), "this");
+  EXPECT_EQ(point.FindStr("kind"), "word");
+  EXPECT_EQ(point.FindInt("x"), 500);
+  EXPECT_EQ(point.FindInt("y"), 300);
+  const base::DictValue* node = point.FindDict("node");
+  ASSERT_TRUE(node);
+  EXPECT_EQ(node->FindInt("dom_node_id"), 57);
+  EXPECT_TRUE(node->contains("document_id"));
+  EXPECT_EQ(ImageData(result), snapshots[0].crop_jpeg);
+}
+
+TEST(GetPointerResultBuilderTest, BuildGetPointerResultFromEmptySnapshots) {
+  const ToolResult result = BuildGetPointerResultFromSnapshots({});
+  ASSERT_TRUE(result.Ok());
+  EXPECT_THAT(Dict(result), IsJson(R"({"status": "no_active_pointer"})"));
+  EXPECT_TRUE(ImageData(result).empty());
 }
 
 }  // namespace

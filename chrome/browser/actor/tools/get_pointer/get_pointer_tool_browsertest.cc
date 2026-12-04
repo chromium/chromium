@@ -4,8 +4,11 @@
 
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_tool.h"
 
+#include <stdint.h>
+
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -102,10 +105,11 @@ class ActorGetPointerToolBrowserTest : public ActorToolsTest {
       std::vector<PointerLocation> locations = {{.point = gfx::PointF(30, 18),
                                                  .is_press = true}},
       GetPointerResultOptions options = {},
-      base::TimeDelta capture_timeout = TestTimeouts::action_timeout()) {
+      base::TimeDelta capture_timeout = TestTimeouts::action_timeout(),
+      std::vector<PointerSnapshot> snapshots = {}) {
     return std::make_unique<GetPointerToolRequest>(
         ActorSurfaceHandle::From(active_tab()->GetHandle()),
-        std::move(locations), options, capture_timeout);
+        std::move(locations), options, capture_timeout, std::move(snapshots));
   }
 
   // Runs the tool for `request`, expects it to succeed and returns its answer,
@@ -119,6 +123,15 @@ class ActorGetPointerToolBrowserTest : public ActorToolsTest {
                                      ? result.Get()[0].tool_result.data()
                                      : nullptr;
     return data ? data->As<GetPointerToolResult>() : nullptr;
+  }
+
+  std::optional<PointerSnapshot> CaptureSnapshot(std::string word,
+                                                 const gfx::PointF& point) {
+    PointerSnapshotCapturer capturer(TestTimeouts::action_timeout());
+    base::test::TestFuture<std::optional<PointerSnapshot>> future;
+    capturer.Capture(web_contents(), {.word = std::move(word), .point = point},
+                     future.GetCallback());
+    return future.Take();
   }
 
  private:
@@ -409,6 +422,92 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
   ASSERT_TRUE(fresh_snapshot.has_value());
   EXPECT_EQ(fresh_snapshot->word, "new");
   EXPECT_EQ(fresh_snapshot->page.get(), &second_contents->GetPrimaryPage());
+}
+
+// When pre-captured snapshots are supplied, the tool answers directly from
+// them without performing another page capture.
+IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
+                       AnswersFromSnapshotWithoutCapturing) {
+  NavigateToPageWithButton();
+
+  std::optional<PointerSnapshot> snapshot =
+      CaptureSnapshot("this", gfx::PointF(30, 18));
+  ASSERT_TRUE(snapshot.has_value());
+  const std::vector<uint8_t> expected_jpeg = snapshot->crop_jpeg;
+
+  base::HistogramTester histograms;
+  std::vector<PointerSnapshot> snapshots;
+  snapshots.push_back(std::move(*snapshot));
+  ActResultFuture result;
+  const GetPointerToolResult* pointer = ActAndGetResult(
+      MakeRequest(/*locations=*/{}, /*options=*/{},
+                  TestTimeouts::action_timeout(), std::move(snapshots)),
+      result);
+  ASSERT_TRUE(pointer);
+  EXPECT_EQ(pointer->dict.FindStr("status"), "ok");
+  EXPECT_TRUE(pointer->dict.FindDict("crop_region"));
+  const base::ListValue* points = pointer->dict.FindList("points");
+  ASSERT_TRUE(points);
+  ASSERT_EQ(points->size(), 1u);
+  const base::DictValue& point = points->front().GetDict();
+  EXPECT_EQ(point.FindStr("word"), "this");
+  EXPECT_EQ(point.FindStr("kind"), "word");
+  const base::DictValue* node = point.FindDict("node");
+  ASSERT_TRUE(node);
+  EXPECT_TRUE(node->contains("dom_node_id"));
+  EXPECT_TRUE(node->contains("document_id"));
+  EXPECT_EQ(pointer->image_data, expected_jpeg);
+
+  histograms.ExpectTotalCount(kGetPointerCaptureLatencyHistogram, 0);
+  histograms.ExpectUniqueSample(kGetPointerImageBytesHistogram,
+                                expected_jpeg.size(), 1);
+}
+
+// Pre-captured snapshots still fail if the page navigated before execution.
+IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
+                       SnapshotFailsIfPageChanged) {
+  NavigateToPageWithButton();
+
+  std::optional<PointerSnapshot> snapshot =
+      CaptureSnapshot("this", gfx::PointF(30, 18));
+  ASSERT_TRUE(snapshot.has_value());
+
+  std::vector<PointerSnapshot> snapshots;
+  snapshots.push_back(std::move(*snapshot));
+  std::unique_ptr<ToolRequest> request =
+      MakeRequest(/*locations=*/{}, /*options=*/{},
+                  TestTimeouts::action_timeout(), std::move(snapshots));
+  ASSERT_TRUE(
+      content::NavigateToURL(web_contents(), GetUrl("/actor/blank.html")));
+
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(request), result.GetCallback());
+  ExpectErrorResult(result,
+                    mojom::ActionResultCode::kScreenshotCapturePageChanged);
+}
+
+// A snapshot captured on page A is rejected even if the request is created
+// after navigating to page B.
+IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
+                       SnapshotFromEarlierPageRejectedAfterNavigation) {
+  NavigateToPageWithButton();
+
+  std::optional<PointerSnapshot> snapshot =
+      CaptureSnapshot("this", gfx::PointF(30, 18));
+  ASSERT_TRUE(snapshot.has_value());
+
+  ASSERT_TRUE(
+      content::NavigateToURL(web_contents(), GetUrl("/actor/blank.html")));
+
+  std::vector<PointerSnapshot> snapshots;
+  snapshots.push_back(std::move(*snapshot));
+  std::unique_ptr<ToolRequest> request =
+      MakeRequest(/*locations=*/{}, /*options=*/{},
+                  TestTimeouts::action_timeout(), std::move(snapshots));
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(request), result.GetCallback());
+  ExpectErrorResult(result,
+                    mojom::ActionResultCode::kScreenshotCapturePageChanged);
 }
 
 class ActorGetPointerToolDisabledBrowserTest

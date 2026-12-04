@@ -11,6 +11,7 @@
 
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
+#include "chrome/browser/actor/tools/get_pointer/pointer_snapshot.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "ui/gfx/geometry/point_f.h"
@@ -50,10 +51,13 @@ class GetPointerToolRequest : public TabToolRequest {
   // DIP space of the tab's viewport. They come from the caller, which tracks
   // the pointer, and not from the model: the tool takes no arguments. The
   // tool fails if capturing the page takes longer than `capture_timeout`.
+  // If `snapshots` is non-empty, the tool answers directly from those
+  // pre-captured word snapshots instead of capturing the page.
   GetPointerToolRequest(ActorSurfaceHandle actor_surface_handle,
                         std::vector<PointerLocation> locations,
                         GetPointerResultOptions options,
-                        base::TimeDelta capture_timeout);
+                        base::TimeDelta capture_timeout,
+                        std::vector<PointerSnapshot> snapshots = {});
   GetPointerToolRequest(const GetPointerToolRequest&);
   GetPointerToolRequest& operator=(const GetPointerToolRequest&);
   ~GetPointerToolRequest() override;
@@ -77,6 +81,7 @@ class GetPointerToolRequest : public TabToolRequest {
   std::vector<PointerLocation> locations_;
   GetPointerResultOptions options_;
   base::TimeDelta capture_timeout_;
+  std::vector<PointerSnapshot> snapshots_;
 };
 
 }  // namespace actor

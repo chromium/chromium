@@ -21,6 +21,7 @@
 #include "chrome/browser/actor/tool_result_data.h"
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_result_builder.h"
 #include "chrome/browser/actor/tools/get_pointer/pointer_context.h"
+#include "chrome/browser/actor/tools/get_pointer/pointer_snapshot.h"
 #include "chrome/browser/actor/tools/page_capture_utils.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/common/actor/action_result.h"
@@ -38,12 +39,14 @@ GetPointerTool::GetPointerTool(TaskId task_id,
                                base::WeakPtr<content::Page> target_page,
                                std::vector<PointerLocation> locations,
                                GetPointerResultOptions options,
-                               base::TimeDelta capture_timeout)
+                               base::TimeDelta capture_timeout,
+                               std::vector<PointerSnapshot> snapshots)
     : Tool(task_id, tool_delegate),
       actor_surface_handle_(actor_surface.GetHandle()),
       target_page_(std::move(target_page)),
       locations_(std::move(locations)),
       options_(options),
+      snapshots_(std::move(snapshots)),
       capturer_(capture_timeout) {}
 
 GetPointerTool::~GetPointerTool() = default;
@@ -60,12 +63,28 @@ void GetPointerTool::Validate(DeprecatedToolCallback callback) {
 
 mojom::ActionResultPtr GetPointerTool::TimeOfUseValidation(
     const optimization_guide::proto::AnnotatedPageContent* last_observation) {
-  const std::optional<mojom::ActionResultCode> error =
-      CheckCaptureTargetPage(actor_surface_handle_, target_page_);
-  return error ? MakeResult(*error) : MakeOkResult();
+  if (std::optional<mojom::ActionResultCode> error =
+          CheckCaptureTargetPage(actor_surface_handle_, target_page_)) {
+    return MakeResult(*error);
+  }
+  for (const PointerSnapshot& snapshot : snapshots_) {
+    if (!snapshot.page || snapshot.page.get() != target_page_.get()) {
+      return MakeResult(mojom::ActionResultCode::kScreenshotCapturePageChanged);
+    }
+  }
+  return MakeOkResult();
 }
 
 void GetPointerTool::Invoke(ToolResultCallback callback) {
+  if (!snapshots_.empty()) {
+    base::ThreadPool::PostTaskAndReplyWithResult(
+        FROM_HERE, {base::TaskPriority::USER_BLOCKING},
+        base::BindOnce(&BuildGetPointerResultFromSnapshots,
+                       std::move(snapshots_)),
+        base::BindOnce(&GetPointerTool::OnResultBuilt,
+                       weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+    return;
+  }
   // The tab was found to be there just before this was called.
   capturer_.Capture(actor_surface_handle_.Get()->GetWebContents(),
                     base::BindOnce(&GetPointerTool::OnCaptured,

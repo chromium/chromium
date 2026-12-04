@@ -9,9 +9,11 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/time/time.h"
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_tool.h"
+#include "chrome/browser/actor/tools/get_pointer/pointer_snapshot.h"
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/registry/tool_definition_builder.h"
 #include "chrome/browser/actor/tools/tool_request_visitor_functor.h"
@@ -28,11 +30,13 @@ GetPointerToolRequest::GetPointerToolRequest(
     ActorSurfaceHandle actor_surface_handle,
     std::vector<PointerLocation> locations,
     GetPointerResultOptions options,
-    base::TimeDelta capture_timeout)
+    base::TimeDelta capture_timeout,
+    std::vector<PointerSnapshot> snapshots)
     : TabToolRequest(actor_surface_handle),
       locations_(std::move(locations)),
       options_(options),
-      capture_timeout_(capture_timeout) {
+      capture_timeout_(capture_timeout),
+      snapshots_(std::move(snapshots)) {
   if (ActorSurface* actor_surface = actor_surface_handle.Get();
       actor_surface && actor_surface->GetWebContents()) {
     target_page_ =
@@ -78,7 +82,7 @@ ToolRequest::CreateToolResult GetPointerToolRequest::CreateTool(
   }
   return {std::make_unique<GetPointerTool>(
               task_id, tool_delegate, *actor_surface, target_page_, locations_,
-              options_, capture_timeout_),
+              options_, capture_timeout_, snapshots_),
           MakeOkResult()};
 }
 

@@ -83,6 +83,14 @@ std::vector<std::optional<PointerSnapshot>> BuildPointerSnapshots(
     const PointerContext& context,
     std::vector<PointerSnapshotTarget> targets);
 
+// Builds a `GetPointerToolResult` from pre-captured word `snapshots`, in spoken
+// order. Each point has "index", "word", "x", "y", "kind": "word", and
+// optional "node", as in BuildGetPointerResult(). With a single snapshot, its
+// crop JPEG and "crop_region" are returned directly; stacking multiple
+// snapshots is added in a follow-up CL. Safe to run on a worker thread.
+ToolResult BuildGetPointerResultFromSnapshots(
+    base::span<const PointerSnapshot> snapshots);
+
 }  // namespace actor
 
 #endif  // CHROME_BROWSER_ACTOR_TOOLS_GET_POINTER_GET_POINTER_RESULT_BUILDER_H_

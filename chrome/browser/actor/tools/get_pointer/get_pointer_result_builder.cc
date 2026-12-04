@@ -377,4 +377,49 @@ std::vector<std::optional<PointerSnapshot>> BuildPointerSnapshots(
   return results;
 }
 
+ToolResult BuildGetPointerResultFromSnapshots(
+    base::span<const PointerSnapshot> snapshots) {
+  if (snapshots.empty()) {
+    return ToolResult(GetPointerToolResult(
+        base::DictValue().Set("status", "no_active_pointer"),
+        /*image_data=*/{}));
+  }
+
+  base::ListValue point_list;
+  for (size_t i = 0; i < snapshots.size(); ++i) {
+    const PointerSnapshot& snapshot = snapshots[i];
+    const gfx::Point position = gfx::ToRoundedPoint(snapshot.point);
+    base::DictValue point = base::DictValue()
+                                .Set("index", base::checked_cast<int>(i + 1))
+                                .Set("word", snapshot.word)
+                                .Set("x", position.x())
+                                .Set("y", position.y())
+                                .Set("kind", "word");
+    if (snapshot.node) {
+      point.Set("node", snapshot.node->Clone());
+    }
+    point_list.Append(std::move(point));
+  }
+
+  const gfx::Size& viewport = snapshots.back().viewport;
+  base::DictValue dict =
+      base::DictValue()
+          .Set("status", "ok")
+          .Set("points", std::move(point_list))
+          .Set("viewport", base::DictValue()
+                               .Set("width", viewport.width())
+                               .Set("height", viewport.height()));
+
+  std::vector<uint8_t> image = snapshots.back().crop_jpeg;
+  if (snapshots.size() == 1u) {
+    dict.Set("crop_region", RectToDict(snapshots[0].crop_region));
+  }
+  if (image.empty()) {
+    return ToolResult(
+        ToolError(mojom::ActionResultCode::kScreenshotCaptureFailed,
+                  "The image of the pointer could not be made"));
+  }
+  return ToolResult(GetPointerToolResult(std::move(dict), std::move(image)));
+}
+
 }  // namespace actor
