@@ -77,6 +77,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/autofill/model:features",
     "//ios/chrome/browser/autofill/model/bottom_sheet",
     "//ios/chrome/browser/autofill/model/message",
+    "//ios/chrome/browser/intelligence/actor/model:tab_helper",
     "//ios/chrome/browser/net/model:crurl",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/public/commands",

@@ -8,6 +8,7 @@
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_java_script_feature.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_observer.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "testing/platform_test.h"
@@ -50,6 +51,7 @@ class AutofillBottomSheetObserverBridgeTest : public PlatformTest {
     fake_web_state_.SetWebFramesManager(content_world,
                                         std::move(frames_manager));
 
+    ActorTabHelper::CreateForWebState(&fake_web_state_);
     AutofillBottomSheetTabHelper::CreateForWebState(&fake_web_state_);
     AutofillBottomSheetTabHelper* helper =
         AutofillBottomSheetTabHelper::FromWebState(&fake_web_state_);

@@ -32,6 +32,7 @@
 #import "ios/chrome/browser/autofill/model/features.h"
 #import "ios/chrome/browser/autofill/model/ios_autofill_entity_data_manager_observer_bridge.h"
 #import "ios/chrome/browser/autofill/model/message/autofill_legal_message_line.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/net/model/crurl.h"
 #import "ios/chrome/browser/shared/public/commands/autofill_commands.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -129,6 +130,7 @@ class AutofillAISaveEntityMediatorTest : public PlatformTest {
         AutofillBottomSheetJavaScriptFeature::GetInstance()
             ->GetSupportedContentWorld();
     web_state.SetWebFramesManager(content_world, std::move(frames_manager));
+    ActorTabHelper::CreateForWebState(&web_state);
     AutofillBottomSheetTabHelper::CreateForWebState(&web_state);
     tab_helper_ = AutofillBottomSheetTabHelper::FromWebState(&web_state);
   }

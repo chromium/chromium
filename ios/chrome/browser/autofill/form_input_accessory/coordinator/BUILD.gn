@@ -101,6 +101,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/autofill/model:features",
     "//ios/chrome/browser/autofill/model/bottom_sheet",
     "//ios/chrome/browser/autofill/public",
+    "//ios/chrome/browser/intelligence/actor/model:tab_helper",
     "//ios/chrome/browser/passwords/model",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
     "//ios/chrome/browser/shared/model/profile/test",

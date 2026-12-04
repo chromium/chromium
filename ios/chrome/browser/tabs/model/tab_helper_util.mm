@@ -330,8 +330,8 @@ void AttachTabHelpers(web::WebState* web_state, TabHelperFilter filter_flags) {
       !attacher.IsOffTheRecord());
   attacher.CreateWhen<SupervisedUserErrorContainer>(!attacher.IsOffTheRecord());
 
-  // Must be attached before `AutofillTabHelper` so `ChromeAutofillClientIOS`
-  // can observe `ActorTabHelper` upon construction.
+  // Must be attached before `AutofillBottomSheetTabHelper` and
+  // `AutofillTabHelper` so they can observe `ActorTabHelper` upon construction.
   const bool is_actor_tab_helper_enabled =
       IsActorEnabled() && !attacher.IsForPrerender();
   attacher.CreateWhen<ActorTabHelper>(is_actor_tab_helper_enabled);

@@ -10,6 +10,7 @@
 #import <set>
 #import <string>
 
+#import "base/callback_list.h"
 #import "base/gtest_prod_util.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
@@ -27,6 +28,10 @@
 
 class AutofillAiSaveEntityPromptModel;
 class AutofillPendingPromptManager;
+
+namespace actor {
+enum class ActorControlState;
+}  // namespace actor
 
 namespace autofill {
 class AutofillBottomSheetObserver;
@@ -284,13 +289,38 @@ class AutofillBottomSheetTabHelper
       bool allow_autofocus,
       bool only_new);
 
+  // Attaches focus listeners for `renderer_ids` in `frame_id` in JavaScript
+  // without modifying registration maps or
+  // `active_listener_renderer_ids_by_frame_`. Does nothing if `web_state_` is
+  // null, `renderer_ids` is empty, or `frame_id` does not resolve to a live
+  // frame.
+  void AttachListenersInJavaScript(
+      const std::string& frame_id,
+      const std::vector<autofill::FieldRendererId>& renderer_ids,
+      bool allow_autofocus);
+
   // Detaches focus listeners for `renderer_ids` in `frame_id`, deactivating the
-  // associated bottom sheet. Does nothing if `frame_id` does not resolve to a
-  // live frame, or if `renderer_ids` is empty and `refocus` is false.
+  // associated bottom sheet and removing them from
+  // `active_listener_renderer_ids_by_frame_`. Does nothing if `frame_id` does
+  // not resolve to a live frame, or if `renderer_ids` is empty and `refocus` is
+  // false.
   void DetachListenersForFrame(
       const std::string& frame_id,
       const std::set<autofill::FieldRendererId>& renderer_ids,
       bool refocus);
+
+  // Detaches focus listeners for `renderer_ids` in `frame_id` in JavaScript
+  // without modifying `active_listener_renderer_ids_by_frame_`.
+  void DetachListenersInJavaScript(
+      const std::string& frame_id,
+      const std::set<autofill::FieldRendererId>& renderer_ids,
+      bool refocus);
+
+  // Handles `ActorTabHelper` control state changes by suspending active JS
+  // listeners while `kActorControlled` and re-attaching them once actor
+  // control ends.
+  void OnActorControlStateChanged(actor::ActorControlState previous_state,
+                                  actor::ActorControlState new_state);
 
   // Send command to show the Credential Bottom Sheet.
   void ShowCredentialBottomSheet(const autofill::FormActivityParams& params);
@@ -363,6 +393,17 @@ class AutofillBottomSheetTabHelper
   // TODO(crbug.com/585077444): Migrate to FieldGlobalIds.
   std::map<std::string, std::set<autofill::FieldRendererId>>
       registered_password_generation_renderer_ids_;
+
+  // Renderer IDs per frame whose listeners are currently active (or suspended
+  // solely because the tab is `kActorControlled`). Unlike the
+  // `registered_*_renderer_ids_` maps, IDs are removed here when explicitly
+  // detached so already-shown or dismissed bottom sheets are not re-armed when
+  // actor control ends.
+  std::map<std::string, std::set<autofill::FieldRendererId>>
+      active_listener_renderer_ids_by_frame_;
+
+  // Subscription to `ActorTabHelper` control state changes for `web_state_`.
+  base::CallbackListSubscription actor_control_state_subscription_;
 
   base::ObserverList<autofill::AutofillBottomSheetObserver>::Unchecked
       observers_;

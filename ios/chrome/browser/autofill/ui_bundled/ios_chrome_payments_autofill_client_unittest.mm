@@ -31,6 +31,7 @@
 #import "ios/chrome/browser/infobars/model/infobar_ios.h"
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
 #import "ios/chrome/browser/infobars/model/infobar_type.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/autofill_commands.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
@@ -274,6 +275,7 @@ class IOSChromePaymentsAutofillClientTest : public PlatformTest {
     // Inject the autofill commands fake into the AutofillTabHelper and
     // ChromeAutofillClient.
     autofill_commands_ = [[FakeAutofillCommands alloc] init];
+    ActorTabHelper::CreateForWebState(web_state_.get());
     AutofillBottomSheetTabHelper::CreateForWebState(web_state_.get());
     bottomsheet_tab_helper_ =
         AutofillBottomSheetTabHelper::FromWebState(web_state_.get());

@@ -33,6 +33,7 @@
 #import "ios/chrome/browser/autofill/model/message/autofill_legal_message_line.h"
 #import "ios/chrome/browser/autofill/ui_bundled/autofill_credit_card_ui_type.h"
 #import "ios/chrome/browser/autofill/ui_bundled/bottom_sheet/save_card_bottom_sheet_consumer.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/shared/public/commands/autofill_commands.h"
 #import "ios/chrome/browser/shared/ui/util/accessibility_util.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
@@ -222,6 +223,7 @@ class SaveCardBottomSheetMediatorTest : public PlatformTest {
         AutofillBottomSheetJavaScriptFeature::GetInstance()
             ->GetSupportedContentWorld();
     web_state->SetWebFramesManager(content_world, std::move(frames_manager));
+    ActorTabHelper::CreateForWebState(web_state);
     AutofillBottomSheetTabHelper::CreateForWebState(web_state);
     return AutofillBottomSheetTabHelper::FromWebState(web_state);
   }

@@ -46,6 +46,9 @@
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_pending_prompt_manager.h"
 #import "ios/chrome/browser/autofill/model/form_input_suggestions_provider.h"
 #import "ios/chrome/browser/autofill/model/form_suggestion_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/autofill_commands.h"
@@ -198,6 +201,15 @@ AutofillBottomSheetTabHelper::AutofillBottomSheetTabHelper(
   web_state->AddObserver(this);
   pending_prompt_manager_ = std::make_unique<AutofillPendingPromptManager>(
       web_state, commands_handler_);
+  if (!IsActorEnabled()) {
+    return;
+  }
+  ActorTabHelper* actor_tab_helper = ActorTabHelper::FromWebState(web_state);
+  CHECK(actor_tab_helper);
+  actor_control_state_subscription_ =
+      actor_tab_helper->AddControlStateChangedCallback(base::BindRepeating(
+          &AutofillBottomSheetTabHelper::OnActorControlStateChanged,
+          weak_factory_.GetWeakPtr()));
 }
 
 // Public methods
@@ -280,6 +292,11 @@ AutofillBottomSheetTabHelper::GetWeakPtr() {
 
 void AutofillBottomSheetTabHelper::OnFormMessageReceived(
     const web::ScriptMessage& message) {
+  // Ignore in-flight bottom sheet triggers while an actor controls the tab.
+  if (ActorTabHelper::IsActorControlled(web_state_)) {
+    return;
+  }
+
   autofill::FormActivityParams params;
   if (!commands_handler_ ||
       !autofill::FormActivityParams::FromMessage(message, &params)) {
@@ -540,10 +557,33 @@ void AutofillBottomSheetTabHelper::AttachListeners(
   auto& rendered_ids_to_attach = only_new ? new_renderer_ids : renderer_ids;
 
   if (!rendered_ids_to_attach.empty()) {
-    // Enable the bottom sheet on the selected renderer ids.
-    AutofillBottomSheetJavaScriptFeature::GetInstance()->AttachListeners(
-        rendered_ids_to_attach, frame, allow_autofocus);
+    active_listener_renderer_ids_by_frame_[frame_id].insert(
+        rendered_ids_to_attach.begin(), rendered_ids_to_attach.end());
+    if (!ActorTabHelper::IsActorControlled(web_state_)) {
+      AttachListenersInJavaScript(frame_id, rendered_ids_to_attach,
+                                  allow_autofocus);
+    }
   }
+}
+
+void AutofillBottomSheetTabHelper::AttachListenersInJavaScript(
+    const std::string& frame_id,
+    const std::vector<autofill::FieldRendererId>& renderer_ids,
+    bool allow_autofocus) {
+  if (!web_state_ || renderer_ids.empty()) {
+    return;
+  }
+
+  web::WebFramesManager* web_frames_manager =
+      AutofillBottomSheetJavaScriptFeature::GetInstance()->GetWebFramesManager(
+          web_state_);
+  web::WebFrame* frame = web_frames_manager->GetFrameWithId(frame_id);
+  if (!frame) {
+    return;
+  }
+
+  AutofillBottomSheetJavaScriptFeature::GetInstance()->AttachListeners(
+      renderer_ids, frame, allow_autofocus);
 }
 
 void AutofillBottomSheetTabHelper::DetachPasswordListeners(
@@ -597,6 +637,25 @@ void AutofillBottomSheetTabHelper::DetachListenersForFrame(
     const std::string& frame_id,
     const std::set<autofill::FieldRendererId>& renderer_ids,
     bool refocus) {
+  if (!renderer_ids.empty()) {
+    auto it = active_listener_renderer_ids_by_frame_.find(frame_id);
+    if (it != active_listener_renderer_ids_by_frame_.end()) {
+      for (auto id : renderer_ids) {
+        it->second.erase(id);
+      }
+      if (it->second.empty()) {
+        active_listener_renderer_ids_by_frame_.erase(it);
+      }
+    }
+  }
+
+  DetachListenersInJavaScript(frame_id, renderer_ids, refocus);
+}
+
+void AutofillBottomSheetTabHelper::DetachListenersInJavaScript(
+    const std::string& frame_id,
+    const std::set<autofill::FieldRendererId>& renderer_ids,
+    bool refocus) {
   // Skip frame lookup and JS evaluation when `web_state_` was destroyed, or
   // when there are no listeners to detach and refocusing is not requested.
   if (!web_state_ || (renderer_ids.empty() && !refocus)) {
@@ -615,6 +674,41 @@ void AutofillBottomSheetTabHelper::DetachListenersForFrame(
   }
   AutofillBottomSheetJavaScriptFeature::GetInstance()->DetachListeners(
       renderer_ids, frame, refocus);
+}
+
+void AutofillBottomSheetTabHelper::OnActorControlStateChanged(
+    actor::ActorControlState previous_state,
+    actor::ActorControlState new_state) {
+  if (!web_state_) {
+    return;
+  }
+
+  const bool was_actor_controlled =
+      previous_state == actor::ActorControlState::kActorControlled;
+  const bool is_actor_controlled =
+      new_state == actor::ActorControlState::kActorControlled;
+  if (was_actor_controlled == is_actor_controlled) {
+    return;
+  }
+
+  // Web state has just been controlled by actor; detach JavaScript listeners.
+  if (is_actor_controlled) {
+    CancelPendingSuggestionRequests();
+    for (const auto& [frame_id, renderer_ids] :
+         active_listener_renderer_ids_by_frame_) {
+      DetachListenersInJavaScript(frame_id, renderer_ids, /*refocus=*/false);
+    }
+    return;
+  }
+
+  // Actor has just released web state control; re-attach JavaScript listeners.
+  for (const auto& [frame_id, renderer_ids] :
+       active_listener_renderer_ids_by_frame_) {
+    AttachListenersInJavaScript(frame_id,
+                                std::vector<autofill::FieldRendererId>(
+                                    renderer_ids.begin(), renderer_ids.end()),
+                                /*allow_autofocus=*/false);
+  }
 }
 
 void AutofillBottomSheetTabHelper::RefocusElementIfNeeded(
@@ -690,6 +784,7 @@ void AutofillBottomSheetTabHelper::DidFinishNavigation(
   registered_payments_renderer_ids_.clear();
   registered_password_generation_renderer_ids_.clear();
   registered_ambient_renderer_ids_.clear();
+  active_listener_renderer_ids_by_frame_.clear();
 }
 
 void AutofillBottomSheetTabHelper::RenderProcessGone(web::WebState* web_state) {
@@ -700,11 +795,13 @@ void AutofillBottomSheetTabHelper::RenderProcessGone(web::WebState* web_state) {
   registered_payments_renderer_ids_.clear();
   registered_password_generation_renderer_ids_.clear();
   registered_ambient_renderer_ids_.clear();
+  active_listener_renderer_ids_by_frame_.clear();
 }
 
 void AutofillBottomSheetTabHelper::WebStateDestroyed(web::WebState* web_state) {
   pending_prompt_manager_->WebStateDestroyed(web_state);
   CancelPendingSuggestionRequests();
+  actor_control_state_subscription_ = {};
   web_state->RemoveObserver(this);
   frames_manager_observation_.Reset();
   web_state_ = nullptr;
@@ -731,6 +828,7 @@ void AutofillBottomSheetTabHelper::WebFrameBecameUnavailable(
   registered_payments_renderer_ids_.erase(frame_id);
   registered_ambient_renderer_ids_.erase(frame_id);
   registered_password_generation_renderer_ids_.erase(frame_id);
+  active_listener_renderer_ids_by_frame_.erase(frame_id);
 }
 
 // autofill::AutofillManager::Observer

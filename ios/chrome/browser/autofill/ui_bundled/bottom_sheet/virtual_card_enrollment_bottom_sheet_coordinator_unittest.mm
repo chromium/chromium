@@ -13,6 +13,7 @@
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_java_script_feature.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_tab_helper.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/virtual_card_enrollment_callbacks.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/net/model/crurl.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -58,6 +59,7 @@ class VirtualCardEnrollmentBottomSheetCoordinatorTest : public PlatformTest {
         browser_->GetWebStateList()->GetWebStateAt(web_state_index);
 
     // Create the tab helper that will hold the callbacks.
+    ActorTabHelper::CreateForWebState(web_state);
     AutofillBottomSheetTabHelper::CreateForWebState(web_state);
     AutofillBottomSheetTabHelper::FromWebState(web_state)
         ->ShowVirtualCardEnrollmentBottomSheet(

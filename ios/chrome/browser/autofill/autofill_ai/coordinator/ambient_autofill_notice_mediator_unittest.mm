@@ -10,6 +10,7 @@
 #import "base/test/metrics/histogram_tester.h"
 #import "components/autofill/ios/browser/test_autofill_client_ios.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/autofill_commands.h"
 #import "ios/chrome/browser/web/model/chrome_web_client.h"
@@ -44,6 +45,7 @@ class AmbientAutofillNoticeMediatorTest : public PlatformTest {
     autofill_client_ = std::make_unique<autofill::TestAutofillClientIOS>(
         web_state_.get(), nil);
 
+    ActorTabHelper::CreateForWebState(web_state_.get());
     AutofillBottomSheetTabHelper::CreateForWebState(web_state_.get());
     tab_helper_ = AutofillBottomSheetTabHelper::FromWebState(web_state_.get());
   }

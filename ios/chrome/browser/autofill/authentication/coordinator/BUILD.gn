@@ -92,6 +92,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/autofill/authentication/ui:card_unmask_authentication_selection_mutator",
     "//ios/chrome/browser/autofill/authentication/ui:otp_input_dialog_ui",
     "//ios/chrome/browser/autofill/model/bottom_sheet",
+    "//ios/chrome/browser/intelligence/actor/model:tab_helper",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/model/web_state_list",
