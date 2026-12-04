@@ -25,6 +25,7 @@ enum class OmniboxSuggestionIconType {
   kSearchWithSparkle,
   kNotesSpark,
   kPromptSuggestion,
+  kScheduleAuto,
   // The FALLBACK_ANSWER icon is used for all answers that don't have special
   // icons above.
   kFallbackAnswer,

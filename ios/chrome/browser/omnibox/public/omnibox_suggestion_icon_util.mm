@@ -59,6 +59,9 @@ UIImage* GetOmniboxSuggestionIcon(OmniboxSuggestionIconType icon_type) {
     case OmniboxSuggestionIconType::kPromptSuggestion:
       symbol = SymbolPromptSuggestion;
       break;
+    case OmniboxSuggestionIconType::kScheduleAuto:
+      symbol = SymbolScheduleAuto;
+      break;
     case OmniboxSuggestionIconType::kCount:
       NOTREACHED();
   }

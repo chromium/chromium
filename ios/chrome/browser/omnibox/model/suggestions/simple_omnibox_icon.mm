@@ -64,6 +64,7 @@
     case OmniboxSuggestionIconType::kSearchWithSparkle:
     case OmniboxSuggestionIconType::kNotesSpark:
     case OmniboxSuggestionIconType::kPromptSuggestion:
+    case OmniboxSuggestionIconType::kScheduleAuto:
       return NO;
     case OmniboxSuggestionIconType::kCalculator:
     case OmniboxSuggestionIconType::kConversion:

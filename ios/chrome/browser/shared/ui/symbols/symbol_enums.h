@@ -104,6 +104,7 @@ typedef NS_ENUM(NSInteger, Symbol) {
   SymbolReadingList,
   SymbolRecentTabs,
   SymbolSafetyCheck,
+  SymbolScheduleAuto,
   SymbolSharedDrives,
   SymbolSquareNumber,
   SymbolTextAnalysis,
