@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
@@ -170,6 +171,12 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/webui/grit/ash_webui_common_resources.h"
+#endif
+
+#if BUILDFLAG(IS_LINUX)
+#include "base/notreached.h"
+#include "content/browser/browser_main_loop.h"
+#include "content/browser/media/media_keys_listener_manager_impl.h"
 #endif
 
 #if BUILDFLAG(IS_WIN)
@@ -5040,6 +5047,30 @@ base::CallbackListSubscription RegisterWebContentsCreationCallback(
     base::RepeatingCallback<void(WebContents*)> callback) {
   return WebContentsImpl::FriendWrapper::AddCreatedCallbackForTesting(callback);
 }
+
+#if BUILDFLAG(IS_LINUX)
+void SimulateSystemMediaControlsKeyPress(ui::KeyboardCode key_code) {
+  MediaKeysListenerManagerImpl* manager =
+      BrowserMainLoop::GetInstance()->media_keys_listener_manager();
+  CHECK(manager);
+  switch (key_code) {
+    case ui::VKEY_MEDIA_PLAY_PAUSE:
+      manager->OnPlayPause(/*sender=*/nullptr);
+      break;
+    case ui::VKEY_MEDIA_NEXT_TRACK:
+      manager->OnNext(/*sender=*/nullptr);
+      break;
+    case ui::VKEY_MEDIA_PREV_TRACK:
+      manager->OnPrevious(/*sender=*/nullptr);
+      break;
+    case ui::VKEY_MEDIA_STOP:
+      manager->OnStop(/*sender=*/nullptr);
+      break;
+    default:
+      NOTREACHED();
+  }
+}
+#endif  // BUILDFLAG(IS_LINUX)
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 void SetConditionalFocusWindowForTesting(base::TimeDelta window) {
