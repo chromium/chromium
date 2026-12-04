@@ -71,7 +71,7 @@ bool ManifestDemuxer::ManifestDemuxerStream::ManagesTrackSwitchesInternally()
 
 ManifestDemuxer::~ManifestDemuxer() {
   DCHECK(media_task_runner_->RunsTasksInCurrentSequence());
-  impl_->Stop();
+  Stop();
   impl_.reset();
   streams_.clear();
   chunk_demuxer_.reset();
@@ -86,12 +86,17 @@ ManifestDemuxer::ManifestDemuxer(
       media_log_(media_log->Clone()),
       media_task_runner_(std::move(media_task_runner)),
       impl_(std::move(impl)) {
-        media_log_->AddMessage(MediaLogMessageLevel::kINFO,
-          "Demuxing stream using ManifestDemuxer");
-      }
+  weak_this_ = weak_factory_.GetWeakPtr();
+  media_log_->AddMessage(MediaLogMessageLevel::kINFO,
+                         "Demuxing stream using ManifestDemuxer");
+}
 
 std::vector<raw_ptr<DemuxerStream>> ManifestDemuxer::GetAllStreams() {
   DCHECK(media_task_runner_->RunsTasksInCurrentSequence());
+  if (!host_) {
+    // We are in a stopped state - there are no streams.
+    return {};
+  }
   // For each stream that ChunkDemuxer returns, we need to wrap it so that we
   // can grab the timestamp. Chunk demuxer's streams live forever, so ours
   // might as well also live forever, even if that leaks a small amount of
@@ -129,6 +134,7 @@ void ManifestDemuxer::Initialize(DemuxerHost* host,
                                  PipelineStatusCallback status_cb) {
   DCHECK(media_task_runner_->RunsTasksInCurrentSequence());
   DCHECK(!pending_init_);
+  CHECK(host);
 
   host_ = host;
   pending_init_ = std::move(status_cb);
@@ -151,15 +157,25 @@ void ManifestDemuxer::Initialize(DemuxerHost* host,
 
 void ManifestDemuxer::AbortPendingReads() {
   DCHECK(media_task_runner_->RunsTasksInCurrentSequence());
+  if (!host_) {
+    // We are already in a stopped state. There is nothing to abort.
+    return;
+  }
   chunk_demuxer_->AbortPendingReads();
   impl_->AbortPendingReads(base::DoNothing());
 }
 
 void ManifestDemuxer::StartWaitingForSeek(base::TimeDelta seek_time) {
   if (!media_task_runner_->RunsTasksInCurrentSequence()) {
+    // Don't call `GetWeakPtr()` here since we are on the wrong sequence and the
+    // factory may already be doomed after `Stop()`.
     media_task_runner_->PostTask(
         FROM_HERE, base::BindOnce(&ManifestDemuxer::StartWaitingForSeek,
-                                  weak_factory_.GetWeakPtr(), seek_time));
+                                  weak_this_, seek_time));
+    return;
+  }
+  if (!host_) {
+    // We are already in a stopped state. We cannot start waiting for a seek.
     return;
   }
   media_time_ = seek_time;
@@ -169,13 +185,19 @@ void ManifestDemuxer::StartWaitingForSeek(base::TimeDelta seek_time) {
 
 void ManifestDemuxer::CancelPendingSeek(base::TimeDelta seek_time) {
   if (!media_task_runner_->RunsTasksInCurrentSequence()) {
+    // Don't call `GetWeakPtr()` here since we are on the wrong sequence and the
+    // factory may already be doomed after `Stop()`.
     media_task_runner_->PostTask(
         FROM_HERE, base::BindOnce(&ManifestDemuxer::CancelPendingSeek,
-                                  weak_factory_.GetWeakPtr(), seek_time));
+                                  weak_this_, seek_time));
     return;
   }
 
   DCHECK(media_task_runner_->RunsTasksInCurrentSequence());
+  if (!host_) {
+    // We are already in a stopped state. There are no seeks to cancel.
+    return;
+  }
 
   // Since cancellation happens from the main thread, it's possible for a
   // function order to look like:
@@ -198,6 +220,11 @@ void ManifestDemuxer::CancelPendingSeek(base::TimeDelta seek_time) {
 void ManifestDemuxer::Seek(base::TimeDelta time,
                            PipelineStatusCallback status_cb) {
   DCHECK(media_task_runner_->RunsTasksInCurrentSequence());
+  if (!host_) {
+    // Seeks after stopping are an unrecoverable error.
+    std::move(status_cb).Run(PIPELINE_ERROR_ABORT);
+    return;
+  }
   CHECK(!pending_seek_);
 
   pending_seek_ = std::move(status_cb);
@@ -231,10 +258,18 @@ bool ManifestDemuxer::IsSeekable() const {
 
 void ManifestDemuxer::Stop() {
   DCHECK(media_task_runner_->RunsTasksInCurrentSequence());
+  if (!host_) {
+    // We've already stopped!
+    return;
+  }
+  host_ = nullptr;
+  has_pending_event_ = false;
+  pending_init_.Reset();
+  pending_seek_.Reset();
   cancelable_next_event_.Cancel();
+  weak_factory_.InvalidateWeakPtrsAndDoom();
   impl_->Stop();
   chunk_demuxer_->Stop();
-  host_ = nullptr;
 }
 
 base::TimeDelta ManifestDemuxer::GetStartTime() const {
@@ -304,6 +339,11 @@ void ManifestDemuxer::OnTracksChanged(DemuxerStream::Type track_type,
                                       base::TimeDelta curr_time,
                                       TrackChangeCB change_completed_cb) {
   DCHECK(media_task_runner_->RunsTasksInCurrentSequence());
+  if (!host_) {
+    // We are stopped. There can be no track change.
+    std::move(change_completed_cb).Run({});
+    return;
+  }
   std::optional<MediaTrack::Id> chunk_demuxer_track = std::nullopt;
   if (track_id.has_value()) {
     if (track_type == DemuxerStream::AUDIO) {
@@ -324,7 +364,7 @@ void ManifestDemuxer::SetPlaybackRate(double rate) {
   DCHECK(media_task_runner_->RunsTasksInCurrentSequence());
   bool rate_increase = rate > current_playback_rate_;
   current_playback_rate_ = rate;
-  if (has_pending_event_ || pending_seek_) {
+  if (!host_ || has_pending_event_ || pending_seek_) {
     return;
   }
 
@@ -338,6 +378,7 @@ void ManifestDemuxer::SetPlaybackRate(double rate) {
 
 bool ManifestDemuxer::AddRole(std::string_view role,
                               RelaxedParserSupportedType mime) {
+  CHECK(host_);
   CHECK(chunk_demuxer_);
   if (ChunkDemuxer::kOk !=
       chunk_demuxer_->AddAutoDetectedCodecsId(std::string(role), mime)) {
@@ -442,21 +483,24 @@ void ManifestDemuxer::ResetParserState(std::string_view role,
 
 void ManifestDemuxer::OnError(PipelineStatus error) {
   DCHECK(media_task_runner_->RunsTasksInCurrentSequence());
-  cancelable_next_event_.Cancel();
-  weak_factory_.InvalidateWeakPtrsAndDoom();
+  CHECK(host_);
 
-  if (pending_init_) {
-    std::move(pending_init_).Run(std::move(error).AddHere());
-    return;
-  }
-
-  if (pending_seek_) {
-    std::move(pending_seek_).Run(std::move(error).AddHere());
-    return;
-  }
-
-  host_->OnDemuxerError(std::move(error).AddHere());
+  auto pending_init = std::move(pending_init_);
+  auto pending_seek = std::move(pending_seek_);
+  DemuxerHost* host = host_.get();
   Stop();
+
+  if (pending_init) {
+    std::move(pending_init).Run(std::move(error).AddHere());
+    return;
+  }
+
+  if (pending_seek) {
+    std::move(pending_seek).Run(std::move(error).AddHere());
+    return;
+  }
+
+  host->OnDemuxerError(std::move(error).AddHere());
 }
 
 void ManifestDemuxer::RequestSeek(base::TimeDelta time) {
