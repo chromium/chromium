@@ -3107,17 +3107,34 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarFocusMinimalInteractiveUiTest,
       ExpectFocusedView(kToolbarAppMenuButtonElementId));
 }
 
-// Test focus traversal of all WebUI controls.
-class WebUIToolbarFocusFullInteractiveUiTest
+// Test focus traversal of WebUI controls up to pinned.
+class WebUIToolbarFocusUptoPinnedInteractiveUiTest
     : public WebUIToolbarFocusInteractiveUiTestBase {
  public:
-  WebUIToolbarFocusFullInteractiveUiTest() {
+  WebUIToolbarFocusUptoPinnedInteractiveUiTest() {
     feature_list_.InitWithFeatures(
         {features::kInitialWebUI, features::kWebUIBackForwardButton,
          features::kWebUIReloadButton, features::kWebUIHomeButton,
          features::kWebUISplitTabsButton, features::kWebUILocationBar,
          features::kWebUIPinnedToolbarActions,
          features::kSkipIPCChannelPausingForNonGuests,
+         features::kWebUIInProcessResourceLoadingV2},
+        {});
+  }
+  ~WebUIToolbarFocusUptoPinnedInteractiveUiTest() override = default;
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Test focus traversal of all WebUI controls.
+class WebUIToolbarFocusFullInteractiveUiTest
+    : public WebUIToolbarFocusInteractiveUiTestBase {
+ public:
+  WebUIToolbarFocusFullInteractiveUiTest() {
+    feature_list_.InitWithFeatures(
+        {features::kInitialWebUI, features::kWebUIReloadButton,
+         features::kWebUIToolbar, features::kSkipIPCChannelPausingForNonGuests,
          features::kWebUIInProcessResourceLoadingV2},
         {});
   }
@@ -3135,7 +3152,72 @@ class WebUIToolbarFocusWithBubblesInteractiveUiTest
   WebUIToolbarFocusWithBubblesInteractiveUiTest() { SetNeedsBubbles(); }
 };
 
+// Test that we don't end up throwing on arrow press after a button
+// (incorrectly) takes focus after a click.
 IN_PROC_BROWSER_TEST_F(WebUIToolbarFocusFullInteractiveUiTest,
+                       ArrowPressFromNormallyUnfocusable) {
+#if BUILDFLAG(IS_MAC)
+  // Set Mac to non-keyboard-navigable mode, which is needed to
+  // see this problem (and is closer to the behavior on non-Mac after
+  // IDC_FOCUS_LOCATION)
+  ui::test::ScopedFakeFullKeyboardAccess::GetInstance()
+      ->set_full_keyboard_access_state(false);
+  BrowserView::GetBrowserViewForBrowser(browser())
+      ->GetWidget()
+      ->GetFocusManager()
+      ->SetKeyboardAccessible(false);
+#endif
+
+  // Navigate to a URL so that back/forward buttons are enabled.
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL url1 = embedded_test_server()->GetURL("/title1.html");
+  const GURL url2 = embedded_test_server()->GetURL("/title2.html");
+
+  // Move mouse off of toolbar. Having the mouse over the reload button when a
+  // page finishes loading may temporarily disable the reload button, making it
+  // no longer focusable, which will cause walking through focusable elements to
+  // skip over it, and the test will then fail.
+  RunTestSequence(MoveMouseTo(ToolbarView::kToolbarElementId,
+                              base::BindOnce([](ui::TrackedElement* el) {
+                                return el->GetScreenBounds().bottom_center() +
+                                       gfx::Vector2d(0, 1);
+                              })));
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url1));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url2));
+
+  RunTestSequence(
+      // Wait for toolbar to load.
+      WaitForToolbarLoaded(),
+
+      // Wait for Lit rendering to complete (until Back button is rendered in
+      // shadow DOM).
+      WaitForElementVisible(WebUIToolbarId(),
+                            DeepQuery({"toolbar-app", "#back"})),
+
+      // Focus the location bar.
+      Do(base::BindLambdaForTesting([this]() {
+        chrome::BrowserCommandController::From(browser())->ExecuteCommand(
+            IDC_FOCUS_LOCATION);
+      })),
+      ExpectFocusedWebUIElement("omnibox-text-input"),
+
+      // Click the back button. Currently, it incorrectly takes focus;
+      // which is a problem, but not the one this test covers.
+      MoveMouseTo(WebUIToolbarId(), DeepQuery({"toolbar-app", "#back"})),
+      ClickMouse(),
+
+      ExpectFocusedWebUIElement("back"),
+
+      // Now press arrow right.
+      SendKeyPress(WebUIToolbarId(), ui::VKEY_RIGHT),
+
+      // The omnibox is what should end up focused; on non-Mac it's one right of
+      // the location icon. On Mac, it's the only thing that is focusable.
+      ExpectFocusedWebUIElement("omnibox-text-input"));
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIToolbarFocusUptoPinnedInteractiveUiTest,
                        KeyboardNavigation) {
   // Navigate to a URL so that back/forward buttons are enabled.
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -3685,11 +3767,12 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarFocusFullInteractiveUiTest,
       ExpectFocusedWebUIElement("reload"));
 }
 
-class WebUIToolbarFocusFullRtlInteractiveUiTest
-    : public WebUIToolbarFocusFullInteractiveUiTest {
+class WebUIToolbarFocusUptoPinnedRtlInteractiveUiTest
+    : public WebUIToolbarFocusUptoPinnedInteractiveUiTest {
  public:
   void SetUpCommandLine(base::CommandLine* command_line) override {
-    WebUIToolbarFocusFullInteractiveUiTest::SetUpCommandLine(command_line);
+    WebUIToolbarFocusUptoPinnedInteractiveUiTest::SetUpCommandLine(
+        command_line);
     command_line->AppendSwitchASCII(switches::kForceUIDirection,
                                     switches::kForceDirectionRTL);
   }
@@ -3697,7 +3780,7 @@ class WebUIToolbarFocusFullRtlInteractiveUiTest
 
 // In RTL mode, right arrow should move to previous control, not next one.
 // (and correspondingly for left arrow)
-IN_PROC_BROWSER_TEST_F(WebUIToolbarFocusFullRtlInteractiveUiTest,
+IN_PROC_BROWSER_TEST_F(WebUIToolbarFocusUptoPinnedRtlInteractiveUiTest,
                        KeyboardNavigation) {
   // Navigate to a URL so that back/forward buttons are enabled.
   ASSERT_TRUE(embedded_test_server()->Start());

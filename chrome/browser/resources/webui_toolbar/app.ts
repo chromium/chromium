@@ -841,8 +841,18 @@ export class ToolbarAppElement extends AppElementBase {
     // Build the array of targets.
     const focusableElements = this.getDeepFocusableElements(this.shadowRoot);
 
-    const currentIndex = focusableElements.indexOf(active);
-    assert(currentIndex !== -1);
+    let currentIndex = focusableElements.indexOf(active);
+    if (currentIndex === -1) {
+      // We ended up inside an element that's not normally focusable, likely
+      // due to elements being currently incorrectly mouse-focusable.
+      // Make arrows do something useful (which probably means focusing
+      // something in the location bar in practice, as it's the only thing
+      // that would be navigable when it's not the entire toolbar that is).
+      if (focusableElements.length === 0) {
+        return;
+      }
+      currentIndex = 0;
+    }
     let nextIndex: number = 0;
 
     const shouldAdvance =
