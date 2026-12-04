@@ -10,7 +10,8 @@ import org.chromium.build.annotations.NullMarked;
 @NullMarked
 public interface AndroidSmsOtpFetcher {
     /**
-     * Triggers a SMS code retrieval request.
+     * Triggers a SMS code retrieval request. Callbacks may be invoked on any thread, including
+     * synchronously on the calling thread.
      *
      * @param otpValueCallback Callback that is called on success with the fetched OTP value string.
      * @param failureCallback A callback that is called on failure for any reason.

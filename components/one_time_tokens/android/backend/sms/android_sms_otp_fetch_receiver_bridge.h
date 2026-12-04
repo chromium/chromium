@@ -10,6 +10,7 @@
 #include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
+#include "base/thread_annotations.h"
 #include "components/one_time_tokens/android/backend/sms/android_sms_otp_fetch_receiver_bridge_interface.h"
 #include "components/one_time_tokens/android/backend/sms/sms_otp_retrieval_api_errors.h"
 
@@ -31,32 +32,25 @@ class AndroidSmsOtpFetchReceiverBridge
   // Sets the consumer to be notified when an OTP fetching request finishes.
   void SetConsumer(base::WeakPtr<Consumer> consumer) override;
 
-  // Methods called via JNI from Java.
+  // Called via JNI on the UI thread when OTP retrieval succeeds.
   void OnOtpValueRetrieved(JNIEnv* env,
                            const base::android::JavaRef<jstring>& otp_value);
 
-  // Implements consumer interface. Called via JNI when OTP value retrieval
-  // fails.
+  // Called via JNI on the UI thread when OTP retrieval fails.
   void OnOtpValueRetrievalError(JNIEnv* env, int32_t api_error_code);
 
  private:
   AndroidSmsOtpFetchReceiverBridge();
 
-  // Method to be run on the correct sequence when value retrieval succeeds.
-  void OnOtpValueRetrievedInternal(const std::string& otp_value);
-
-  // Method to be run on the correct sequence when value retrieval fails.
-  void OnOtpValueRetrievalErrorInternal(int32_t api_error_code);
-
   // The consumer to be notified when an OTP retrieval request finishes.
-  base::WeakPtr<Consumer> consumer_;
+  base::WeakPtr<Consumer> consumer_ GUARDED_BY_CONTEXT(main_sequence_checker_);
 
   // The Java counterpart to this class.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  base::android::ScopedJavaGlobalRef<jobject> java_object_
+      GUARDED_BY_CONTEXT(main_sequence_checker_);
 
   // To check that all calls are executed on the default UI sequence.
   SEQUENCE_CHECKER(main_sequence_checker_);
-  base::WeakPtrFactory<AndroidSmsOtpFetchReceiverBridge> weak_factory_{this};
 };
 
 }  // namespace one_time_tokens

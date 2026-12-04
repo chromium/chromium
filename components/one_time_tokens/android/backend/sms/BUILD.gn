@@ -25,7 +25,6 @@ source_set("backend") {
     "//base",
     "//components/keyed_service/core",
     "//components/one_time_tokens/core/browser",
-    "//content/public/browser",
   ]
 }
 
@@ -53,6 +52,7 @@ android_library("java") {
     "//build/android:build_java",
     "//components/one_time_tokens/android/backend/common:java",
     "//components/one_time_tokens/android/backend/sms:sms_otp_fetching_interface_java",
+    "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/jni_zero:gendeps_java",
     "//third_party/jni_zero:jni_zero_java",
   ]
@@ -108,6 +108,5 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//components/keyed_service/core",
     "//components/one_time_tokens/core/browser",
-    "//content/public/browser",
   ]
 }

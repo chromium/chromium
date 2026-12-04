@@ -4,6 +4,8 @@
 
 package org.chromium.components.one_time_tokens.backend.sms;
 
+import androidx.annotation.VisibleForTesting;
+
 import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.common.api.CommonStatusCodes;
 
@@ -12,19 +14,25 @@ import org.jni_zero.JNINamespace;
 import org.jni_zero.NativeClassQualifiedName;
 import org.jni_zero.NativeMethods;
 
+import org.chromium.base.ThreadUtils;
+import org.chromium.base.task.PostTask;
+import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.components.one_time_tokens.backend.OneTimeTokensBackendException;
 
 /**
  * Java-counterpart of the native AndroidSmsOtpFetchReceiverBridge. It's part of the OTP value
- * fetching backend that forwards operation callbacks to the native password manager.
+ * fetching backend that forwards operation callbacks to the native one-time-tokens backend.
+ * Callbacks may arrive on any thread; all native calls happen on the UI thread.
  */
 @NullMarked
 @JNINamespace("one_time_tokens")
 class AndroidSmsOtpFetchReceiverBridge {
+    // Only accessed on the UI thread.
     private long mNativeReceiverBridge;
 
     AndroidSmsOtpFetchReceiverBridge(long nativeReceiverBridge) {
+        ThreadUtils.assertOnUiThread();
         mNativeReceiverBridge = nativeReceiverBridge;
     }
 
@@ -34,27 +42,40 @@ class AndroidSmsOtpFetchReceiverBridge {
     }
 
     void onOtpValueRetrieved(String otpValue) {
-        if (mNativeReceiverBridge == 0) return;
-        AndroidSmsOtpFetchReceiverBridgeJni.get()
-                .onOtpValueRetrieved(mNativeReceiverBridge, otpValue);
+        PostTask.runOrPostTask(
+                TaskTraits.UI_DEFAULT,
+                () -> {
+                    if (mNativeReceiverBridge == 0) return;
+                    AndroidSmsOtpFetchReceiverBridgeJni.get()
+                            .onOtpValueRetrieved(mNativeReceiverBridge, otpValue);
+                });
     }
 
     void onOtpValueRetrievalError(Exception exception) {
-        if (mNativeReceiverBridge == 0) return;
+        int errorCode = toApiErrorCode(exception);
+        PostTask.runOrPostTask(
+                TaskTraits.UI_DEFAULT,
+                () -> {
+                    if (mNativeReceiverBridge == 0) return;
+                    AndroidSmsOtpFetchReceiverBridgeJni.get()
+                            .onOtpValueRetrievalError(mNativeReceiverBridge, errorCode);
+                });
+    }
 
-        int errorCode = CommonStatusCodes.ERROR;
+    private static int toApiErrorCode(Exception exception) {
         if (exception instanceof OneTimeTokensBackendException backendException) {
-            errorCode = backendException.getErrorCode();
+            return backendException.getErrorCode();
         }
         if (exception instanceof ApiException apiException) {
-            errorCode = apiException.getStatusCode();
+            return apiException.getStatusCode();
         }
-        AndroidSmsOtpFetchReceiverBridgeJni.get()
-                .onOtpValueRetrievalError(mNativeReceiverBridge, errorCode);
+        return CommonStatusCodes.ERROR;
     }
 
     @CalledByNative
-    private void destroy() {
+    @VisibleForTesting
+    void destroy() {
+        ThreadUtils.assertOnUiThread();
         mNativeReceiverBridge = 0;
     }
 
