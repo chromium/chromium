@@ -87,6 +87,7 @@ export {GlicBrowserProxyImpl} from './glic_page/glic_browser_proxy.js';
 export type {GlicBrowserProxy, LoginPermission} from './glic_page/glic_browser_proxy.js';
 export {SettingsGlicPageElement} from './glic_page/glic_page.js';
 export {SettingsGlicPageFeaturePrefName, SettingsGlicSubpageElement} from './glic_page/glic_subpage.js';
+export {SettingsGlicWebActuationSectionElement} from './glic_page/glic_web_actuation_section.js';
 export {resetGlobalScrollTargetForTesting, setGlobalScrollTarget} from './global_scroll_target_mixin.js';
 export {SettingsHomePageElement} from './home_page/home_page.js';
 export {SettingsHomePageIndexElement} from './home_page/home_page_index.js';

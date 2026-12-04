@@ -409,62 +409,34 @@ export function getHtml(this: SettingsGlicSubpageElement) {
       </cr-link-row>
     `}
   </div>
-  <div class="section" ?hidden="${!this.webActuationFeatureEnabled_}">
-    <h2 class="cr-title-text">$i18n{glicAutoBrowseSection}</h2>
-    <!-- Glic Policy Disabled - show disabled controls -->
-    ${this.disallowedByAdmin_ ? html`
-      <settings-toggle-button id="webActuationToggleDisabled"
-          pref-key="synthetic.settings.glic.fake_pref" disabled
-          label="$i18n{glicWebActuationToggle}"
-          sub-label-with-link="${this.getWebActuationSubLabel_()}"
+  <settings-glic-web-actuation-section
+      ?disallowed-by-admin="${this.disallowedByAdmin_}">
+    ${!this.disallowedByAdmin_ && this.showGlicExperimentalTriggering_ ?
+        html`
+      <settings-toggle-button id="glicExperimentalTriggeringToggle" class="hr"
+          ?disabled="${this.isExperimentalTriggeringDisabled_()}"
+          pref-key="synthetic.settings.glic.experimental_triggering_enabled"
+          label="$i18n{glicExperimentalTriggering}"
+          sub-label-with-link="${this.getExperimentalTriggeringSubLabel_()}"
           @sub-label-link-clicked="${
-              this.onWebActuationToggleSubLabelLinkClicked_}">
+              this.onExperimentalTriggeringToggleSubLabelLinkClicked_}"
+          @settings-boolean-control-change="${
+              this.onExperimentalTriggeringSettingsBooleanControlChange_}"
+          no-toggle-on-host-click
+          @click="${this.onExperimentalTriggeringExpandClick_}">
+        <div id="experimentalTriggeringToggleActions"
+            class="toggle-actions-container" slot="more-actions">
+          <cr-expand-button id="experimentalTriggeringExpandButton" no-hover
+              ?expanded="${this.experimentalTriggeringExpanded_}"
+              @expanded-changed="${
+                  this.onExperimentalTriggeringExpandedChanged_}"
+              aria-label="$i18n{glicExperimentalTriggering}">
+          </cr-expand-button>
+          <div class="separator"></div>
+        </div>
       </settings-toggle-button>
-    ` : html`
-      <!-- Glic Policy Enabled -->
-      ${!this.isWebActuationDisabledForEnterprise_ ? html`
-        <settings-toggle-button id="webActuationToggle"
-            pref-key="synthetic.settings.glic.web_actuation_enabled"
-            label="$i18n{glicWebActuationToggle}"
-            sub-label-with-link="${this.getWebActuationSubLabel_()}"
-            @sub-label-link-clicked="${
-                this.onWebActuationToggleSubLabelLinkClicked_}"
-            @settings-boolean-control-change="${
-                this.onWebActuationToggleSettingsBooleanControlChange_}"
-            no-toggle-on-host-click @click="${this.onWebActuationExpandClick_}">
-          <div id="webActuationToggleActions" class="toggle-actions-container"
-              slot="more-actions">
-            <cr-expand-button id="webActuationExpandButton" no-hover
-                ?expanded="${this.webActuationEnabledExpanded_}"
-                @expanded-changed="${
-                    this.onWebActuationEnabledExpandedChanged_}"
-                aria-label="$i18n{glicWebActuationToggle}">
-            </cr-expand-button>
-            <div class="separator"></div>
-          </div>
-        </settings-toggle-button>
-      ` : html`
-        <settings-toggle-button disabled id="webActuationToggle"
-            pref-key="synthetic.settings.glic.web_actuation_disabled_for_enterprise"
-            label="$i18n{glicWebActuationToggle}"
-            sub-label-with-link="${this.getWebActuationSubLabel_()}"
-            @sub-label-link-clicked="${
-                this.onWebActuationToggleSubLabelLinkClicked_}"
-            no-toggle-on-host-click @click="${this.onWebActuationExpandClick_}">
-          <div id="webActuationToggleActions" class="toggle-actions-container"
-              slot="more-actions">
-            <cr-expand-button id="webActuationExpandButton" no-hover
-                ?expanded="${this.webActuationEnabledExpanded_}"
-                @expanded-changed="${
-                    this.onWebActuationEnabledExpandedChanged_}"
-                aria-label="$i18n{glicWebActuationToggle}">
-            </cr-expand-button>
-            <div class="separator"></div>
-          </div>
-        </settings-toggle-button>
-      `}
-      <cr-collapse id="webActuationInfoCollapse"
-          ?opened="${this.webActuationEnabledExpanded_}">
+      <cr-collapse id="experimentalTriggeringInfoCollapse"
+          ?opened="${this.experimentalTriggeringExpanded_}">
         <div class="settings-columned-section">
           <div class="column">
             <h2 class="description-header">$i18n{columnHeadingWhenOn}</h2>
@@ -481,13 +453,14 @@ export function getHtml(this: SettingsGlicSubpageElement) {
                 </cr-icon>
 </if>
                 <div class="secondary">
-                  $i18n{glicWebActuationToggleWhenOn1}
+                  $i18n{glicExperimentalTriggeringWhenOn1}
                 </div>
               </li>
               <li>
-                <cr-icon aria-hidden="true" icon="cr:check-circle"></cr-icon>
+                <cr-icon aria-hidden="true" icon="settings20:agent-mode-2">
+                </cr-icon>
                 <div class="secondary">
-                  $i18n{glicWebActuationToggleWhenOn2}
+                  $i18n{glicExperimentalTriggeringWhenOn2}
                 </div>
               </li>
             </ul>
@@ -496,111 +469,30 @@ export function getHtml(this: SettingsGlicSubpageElement) {
             <h2 class="description-header">$i18n{columnHeadingConsider}</h2>
             <ul class="icon-bulleted-list">
               <li>
-<if expr="not _google_chrome">
-                <cr-icon aria-hidden="true" icon="settings20:web"></cr-icon>
-</if>
-<if expr="_google_chrome">
-                <cr-icon aria-hidden="true"
-                    icon="settings-internal:screensaver-auto">
-                </cr-icon>
-</if>
+                <cr-icon aria-hidden="true" icon="privacy:cookie"></cr-icon>
                 <div class="secondary">
-                  $i18n{glicWebActuationToggleConsider1}
+                  $i18n{glicExperimentalTriggeringConsider1}
                 </div>
               </li>
               <li>
                 <cr-icon aria-hidden="true" icon="settings20:shield"></cr-icon>
-                <div class="secondary"
-                    .innerHTML="${this.getWebActuationToggleConsider_()}">
+                <div class="secondary">
+                  $i18n{glicExperimentalTriggeringConsider2}
+                </div>
+              </li>
+              <li>
+                <cr-icon aria-hidden="true" icon="settings20:stream-science">
+                </cr-icon>
+                <div class="secondary">
+                  $i18nRaw{glicExperimentalTriggeringConsider3}
                 </div>
               </li>
             </ul>
           </div>
         </div>
       </cr-collapse>
-      ${this.showGlicExperimentalTriggering_ ? html`
-        <settings-toggle-button id="glicExperimentalTriggeringToggle" class="hr"
-            ?disabled="${this.isExperimentalTriggeringDisabled_()}"
-            pref-key="synthetic.settings.glic.experimental_triggering_enabled"
-            label="$i18n{glicExperimentalTriggering}"
-            sub-label-with-link="${this.getExperimentalTriggeringSubLabel_()}"
-            @sub-label-link-clicked="${
-                this.onExperimentalTriggeringToggleSubLabelLinkClicked_}"
-            @settings-boolean-control-change="${
-                this.onExperimentalTriggeringSettingsBooleanControlChange_}"
-            no-toggle-on-host-click
-            @click="${this.onExperimentalTriggeringExpandClick_}">
-          <div id="experimentalTriggeringToggleActions"
-              class="toggle-actions-container" slot="more-actions">
-            <cr-expand-button id="experimentalTriggeringExpandButton" no-hover
-                ?expanded="${this.experimentalTriggeringExpanded_}"
-                @expanded-changed="${
-                    this.onExperimentalTriggeringExpandedChanged_}"
-                aria-label="$i18n{glicExperimentalTriggering}">
-            </cr-expand-button>
-            <div class="separator"></div>
-          </div>
-        </settings-toggle-button>
-        <cr-collapse id="experimentalTriggeringInfoCollapse"
-            ?opened="${this.experimentalTriggeringExpanded_}">
-          <div class="settings-columned-section">
-            <div class="column">
-              <h2 class="description-header">$i18n{columnHeadingWhenOn}</h2>
-              <ul class="icon-bulleted-list">
-                <li>
-<if expr="not _google_chrome">
-                  <cr-icon aria-hidden="true"
-                      icon="settings20:arrow-selector-tool">
-                  </cr-icon>
-</if>
-<if expr="_google_chrome">
-                  <cr-icon aria-hidden="true"
-                      icon="settings-internal:arrow-selector-spark-new">
-                  </cr-icon>
-</if>
-                  <div class="secondary">
-                    $i18n{glicExperimentalTriggeringWhenOn1}
-                  </div>
-                </li>
-                <li>
-                  <cr-icon aria-hidden="true" icon="settings20:agent-mode-2">
-                  </cr-icon>
-                  <div class="secondary">
-                    $i18n{glicExperimentalTriggeringWhenOn2}
-                  </div>
-                </li>
-              </ul>
-            </div>
-            <div class="column">
-              <h2 class="description-header">$i18n{columnHeadingConsider}</h2>
-              <ul class="icon-bulleted-list">
-                <li>
-                  <cr-icon aria-hidden="true" icon="privacy:cookie"></cr-icon>
-                  <div class="secondary">
-                    $i18n{glicExperimentalTriggeringConsider1}
-                  </div>
-                </li>
-                <li>
-                  <cr-icon aria-hidden="true" icon="settings20:shield">
-                  </cr-icon>
-                  <div class="secondary">
-                    $i18n{glicExperimentalTriggeringConsider2}
-                  </div>
-                </li>
-                <li>
-                  <cr-icon aria-hidden="true" icon="settings20:stream-science">
-                  </cr-icon>
-                  <div class="secondary">
-                    $i18nRaw{glicExperimentalTriggeringConsider3}
-                  </div>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </cr-collapse>
-      ` : ''}
-    `}
-  </div>
+    ` : ''}
+  </settings-glic-web-actuation-section>
   ${this.showDevicePolicyToggle_ ? html`
     <settings-geic-assistant-switcher id="assistantSwitcher"
         .targetSelection="${GlicAssistantSelection.ENTERPRISE}">

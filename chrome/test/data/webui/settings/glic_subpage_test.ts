@@ -61,10 +61,20 @@ suite('GlicSubpage', function() {
     for (const collapseElement of collapseElements) {
       collapseElement.noAnimation = true;
     }
+
+    const webActuationSection =
+        page.shadowRoot.querySelector('settings-glic-web-actuation-section');
+    assertTrue(!!webActuationSection);
+    for (const collapseElement of
+             webActuationSection.shadowRoot.querySelectorAll('cr-collapse')) {
+      collapseElement.noAnimation = true;
+    }
   }
 
   function $<T extends HTMLElement = HTMLElement>(id: string): T|null {
-    return page.shadowRoot.querySelector<T>(`#${id}`);
+    return page.shadowRoot.querySelector<T>(`#${id}`) ??
+        page.shadowRoot.querySelector('settings-glic-web-actuation-section')!
+            .shadowRoot.querySelector<T>(`#${id}`);
   }
 
   async function assertFeatureInteractionMetrics(action: AiPageActions) {
@@ -408,7 +418,12 @@ suite('GlicSubpage', function() {
 
       toggles = page.shadowRoot.querySelectorAll(
           'settings-toggle-button:not([checked])[disabled]');
-      assertEquals(7, toggles.length);
+      assertEquals(6, toggles.length);
+      const disabledWebActuationToggle =
+          $<SettingsToggleButtonElement>('webActuationToggleDisabled');
+      assertTrue(!!disabledWebActuationToggle);
+      assertFalse(disabledWebActuationToggle.checked);
+      assertTrue(disabledWebActuationToggle.disabled);
 
       // Re-enable the policy, the page should go back to the initial state.
       await setDisallowedByAdminAndSimulateUpdate(false);
@@ -418,6 +433,7 @@ suite('GlicSubpage', function() {
       assertTrue(!!$('activityButton'));
       assertTrue(!!$('tabAccessExpandButton'));
       assertTrue(!!$('tabAccessInfoCollapse'));
+      assertFalse(!!$('webActuationToggleDisabled'));
 
       toggles = page.shadowRoot.querySelectorAll(
           'settings-toggle-button[checked]:not([disabled])');
@@ -1104,8 +1120,7 @@ suite('GlicSubpage', function() {
 
     test('assert toggle is enterprise enforced', () => {
       const webActuationToggle =
-          page.shadowRoot.querySelector<SettingsToggleButtonElement>(
-              '#webActuationToggle');
+          $<SettingsToggleButtonElement>('webActuationToggle');
       assertTrue(!!webActuationToggle);
       assertTrue(isVisible(webActuationToggle), 'Toggle should be visible');
       assertTrue(
