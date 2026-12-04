@@ -13,6 +13,7 @@
 // clang-format on
 
 #include "base/containers/flat_map.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/synchronization/lock.h"
 #include "base/thread_annotations.h"
@@ -164,7 +165,7 @@ class GPU_GLES2_EXPORT DXGISharedHandleManager
   mutable base::Lock lock_;
 
   using SharedHandleMap =
-      base::flat_map<gfx::DXGIHandleToken, DXGISharedHandleState*>;
+      base::flat_map<gfx::DXGIHandleToken, raw_ptr<DXGISharedHandleState>>;
   SharedHandleMap shared_handle_state_map_ GUARDED_BY(lock_);
 };
 

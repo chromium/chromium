@@ -330,7 +330,7 @@ class GPU_GLES2_EXPORT IOSurfaceImageBacking
 
   // This map tracks all IOSurfaceBackingEGLState instances that exist.
   base::flat_map<std::pair<EGLDisplay, base::SingleThreadTaskRunner*>,
-                 IOSurfaceBackingEGLState*>
+                 raw_ptr<IOSurfaceBackingEGLState>>
       egl_state_map_ GUARDED_BY(lock_);
 
   // If Skia is using GL, this object creates a GL texture at construction time

@@ -297,7 +297,7 @@ QueryTracker::Query* QueryTracker::GetQuery(GLuint client_id) {
 
 QueryTracker::Query* QueryTracker::GetCurrentQuery(GLenum target) {
   QueryTargetMap::iterator it = current_queries_.find(target);
-  return it != current_queries_.end() ? it->second : nullptr;
+  return it != current_queries_.end() ? it->second.get() : nullptr;
 }
 
 void QueryTracker::RemoveQuery(GLuint client_id) {

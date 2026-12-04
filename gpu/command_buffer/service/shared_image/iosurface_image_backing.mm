@@ -1208,7 +1208,7 @@ IOSurfaceImageBacking::RetainGLTexture() {
                             base::SingleThreadTaskRunner::GetCurrentDefault());
   auto found = egl_state_map_.find(key);
   if (found != egl_state_map_.end())
-    return found->second;
+    return found->second.get();
 
   std::vector<scoped_refptr<gles2::TexturePassthrough>> gl_textures;
   for (int plane_index = 0; plane_index < format().NumberOfPlanes();

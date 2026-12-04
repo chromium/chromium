@@ -42,7 +42,7 @@ BufferTracker::Buffer* BufferTracker::CreateBuffer(
 
 BufferTracker::Buffer* BufferTracker::GetBuffer(GLuint client_id) {
   BufferMap::iterator it = buffers_.find(client_id);
-  return it != buffers_.end() ? it->second : nullptr;
+  return it != buffers_.end() ? it->second.get() : nullptr;
 }
 
 void BufferTracker::RemoveBuffer(GLuint client_id) {

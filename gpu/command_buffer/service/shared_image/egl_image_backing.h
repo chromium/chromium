@@ -118,8 +118,8 @@ class EGLImageBacking : public ClearTrackingSharedImageBacking {
   // context, we only need to keep the most recent fence. Waiting on the most
   // recent read fence is enough to make sure all past read fences have been
   // signalled.
-  base::flat_map<gl::GLApi*, scoped_refptr<gl::SharedGLFenceEGL>> read_fences_
-      GUARDED_BY(lock_);
+  base::flat_map<raw_ptr<gl::GLApi>, scoped_refptr<gl::SharedGLFenceEGL>>
+      read_fences_ GUARDED_BY(lock_);
   base::flat_set<raw_ptr<const GLRepresentationShared>> active_readers_
       GUARDED_BY(lock_);
 

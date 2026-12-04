@@ -274,8 +274,7 @@ DXGISharedHandleManager::CreateAnonymousSharedHandleState(
       token, std::move(shared_handle), std::move(d3d11_texture));
 
   std::pair<SharedHandleMap::iterator, bool> inserted =
-      shared_handle_state_map_.insert(
-          std::make_pair(std::move(token), state.get()));
+      shared_handle_state_map_.emplace(std::move(token), state.get());
   DCHECK(inserted.second);
 
   return state;

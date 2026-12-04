@@ -798,12 +798,12 @@ class GLES2_IMPL_EXPORT GLES2Implementation : public GLES2Interface,
 
   // TODO(crbug.com/40285824): Spanify `mapped_buffers_` to use
   // base::span<uint8_t> instead of void*.
-  typedef std::map<const void*, MappedBuffer> MappedBufferMap;
+  typedef std::map<raw_ptr<const void>, MappedBuffer> MappedBufferMap;
   MappedBufferMap mapped_buffers_;
 
   // TODO(crbug.com/40285824): Spanify `mapped_textures_` to use
   // base::span<uint8_t> instead of void*.
-  typedef std::map<const void*, MappedTexture> MappedTextureMap;
+  typedef std::map<raw_ptr<const void>, MappedTexture> MappedTextureMap;
   MappedTextureMap mapped_textures_;
 
   scoped_refptr<ShareGroup> share_group_;

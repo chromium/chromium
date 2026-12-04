@@ -239,7 +239,7 @@ class GLES2_IMPL_EXPORT QueryTracker {
 
  private:
   typedef std::unordered_map<GLuint, std::unique_ptr<Query>> QueryIdMap;
-  typedef base::flat_map<GLenum, Query*> QueryTargetMap;
+  typedef base::flat_map<GLenum, raw_ptr<Query>> QueryTargetMap;
 
   QueryIdMap queries_;
   QueryTargetMap current_queries_;

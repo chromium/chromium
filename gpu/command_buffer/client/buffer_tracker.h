@@ -110,7 +110,7 @@ class GLES2_IMPL_EXPORT BufferTracker {
   void Free(Buffer* buffer);
 
  private:
-  typedef std::unordered_map<GLuint, Buffer*> BufferMap;
+  typedef std::unordered_map<GLuint, raw_ptr<Buffer>> BufferMap;
 
   raw_ptr<MappedMemoryManager> mapped_memory_;
   BufferMap buffers_;

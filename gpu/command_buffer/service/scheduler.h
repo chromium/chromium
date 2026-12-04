@@ -244,7 +244,7 @@ class GPU_COMMAND_BUFFER_SERVICE_EXPORT Scheduler {
   TaskGraph task_graph_;
 
   // The Sequence instances in the map are owned by `task_graph_`.
-  base::flat_map<SequenceId, Sequence*> scheduler_sequence_map_
+  base::flat_map<SequenceId, raw_ptr<Sequence>> scheduler_sequence_map_
       GUARDED_BY(lock());
 
  private:
@@ -460,7 +460,7 @@ class GPU_COMMAND_BUFFER_SERVICE_EXPORT SchedulerImpl : public Scheduler {
   // ordering the dependencies by priority and order_num.
   void RunNextTask() LOCKS_EXCLUDED(lock());
 
-  base::flat_map<base::SingleThreadTaskRunner*, PerThreadState>
+  base::flat_map<raw_ptr<base::SingleThreadTaskRunner>, PerThreadState>
       per_thread_state_map_ GUARDED_BY(lock());
 
   // Accumulated time the thread was blocked during running task

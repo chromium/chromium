@@ -11,6 +11,7 @@
 
 #include "base/containers/flat_map.h"
 #include "base/gtest_prod_util.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "build/build_config.h"
 #include "gpu/command_buffer/common/mailbox.h"
@@ -161,7 +162,7 @@ class GPU_GLES2_EXPORT OzoneImageBacking final
   // allocations/deallocations of textures and their EGLImages. That's
   // especially handy for raster tasks as there can be tens of tasks resulting
   // in creation and destruction of EGLImages, which is costly.
-  std::map<gl::GLContext*, scoped_refptr<OzoneImageGLTexturesHolder>>
+  std::map<raw_ptr<gl::GLContext>, scoped_refptr<OzoneImageGLTexturesHolder>>
       per_context_cached_textures_holders_;
 
   // Write fence that is external and does not do Begin/EndAccess (eg. exo)

@@ -433,7 +433,7 @@ void SchedulerImpl::DestroySequence(SequenceId sequence_id) {
     base::AutoLock auto_lock(lock());
     auto sequence_it = scheduler_sequence_map_.find(sequence_id);
     CHECK(sequence_it != scheduler_sequence_map_.end());
-    auto* sequence = static_cast<Sequence*>(sequence_it->second);
+    auto* sequence = static_cast<Sequence*>(sequence_it->second.get());
     if (scoped_refptr<SchedulerTaskRunner> scheduler_task_runner =
             sequence->scheduler_task_runner_) {
       // Reject new tasks before the sequence goes away. This must not be called
@@ -448,7 +448,7 @@ void SchedulerImpl::DestroySequence(SequenceId sequence_id) {
       }
       sequence_it = scheduler_sequence_map_.find(sequence_id);
       CHECK(sequence_it != scheduler_sequence_map_.end());
-      sequence = static_cast<Sequence*>(sequence_it->second);
+      sequence = static_cast<Sequence*>(sequence_it->second.get());
     }
 
     auto per_thread_it = per_thread_state_map_.find(sequence->task_runner());
@@ -577,7 +577,7 @@ SchedulerImpl::GetSortedRunnableSequences(PerThreadState& thread_state) {
 
   sorted_sequences.clear();
   for (const auto& [_, base_sequence] : scheduler_sequence_map_) {
-    auto* sequence = static_cast<Sequence*>(base_sequence);
+    auto* sequence = static_cast<Sequence*>(base_sequence.get());
     // Add any sequence that is enabled, not already running, and has any tasks.
     if (sequence->IsRunnable()) {
       SchedulingState scheduling_state = sequence->SetScheduled();
