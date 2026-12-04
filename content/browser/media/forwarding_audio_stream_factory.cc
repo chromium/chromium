@@ -70,11 +70,6 @@ ForwardingAudioStreamFactory::Core::~Core() {
   }
 }
 
-base::WeakPtr<ForwardingAudioStreamFactory::Core>
-ForwardingAudioStreamFactory::Core::AsWeakPtr() {
-  return weak_ptr_factory_.GetWeakPtr();
-}
-
 void ForwardingAudioStreamFactory::Core::CreateInputStream(
     ChildProcessId render_process_id,
     int render_frame_id,
@@ -139,7 +134,7 @@ void ForwardingAudioStreamFactory::Core::CreateLoopbackStream(
     ChildProcessId render_process_id,
     int render_frame_id,
     const base::UnguessableToken& session_id,
-    AudioStreamBroker::LoopbackSource* loopback_source,
+    base::WeakPtr<AudioStreamBroker::LoopbackSource> loopback_source,
     const media::AudioParameters& params,
     uint32_t shared_memory_count,
     bool mute_source,
@@ -147,7 +142,9 @@ void ForwardingAudioStreamFactory::Core::CreateLoopbackStream(
         renderer_factory_client) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M160);
   CHECK(!session_id.is_empty());
-  CHECK(loopback_source, base::NotFatalUntil::M160);
+  if (!loopback_source) {
+    return;
+  }
 
   TRACE_EVENT_BEGIN("audio", "CreateLoopbackStream", "group",
                     group_id_.GetLowForSerialization());
@@ -156,7 +153,7 @@ void ForwardingAudioStreamFactory::Core::CreateLoopbackStream(
   inputs_
       .emplace(
           broker_factory_->CreateAudioLoopbackStreamBroker(
-              render_process_id, render_frame_id, loopback_source, params,
+              render_process_id, render_frame_id, loopback_source.get(), params,
               shared_memory_count, mute_source,
               base::BindOnce(&ForwardingAudioStreamFactory::Core::RemoveInput,
                              base::Unretained(this)),
@@ -243,15 +240,6 @@ ForwardingAudioStreamFactory* ForwardingAudioStreamFactory::ForFrame(
   return contents->GetAudioStreamFactory();
 }
 
-// static
-ForwardingAudioStreamFactory::Core* ForwardingAudioStreamFactory::CoreForFrame(
-    RenderFrameHost* frame) {
-  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
-  ForwardingAudioStreamFactory* forwarding_factory =
-      ForwardingAudioStreamFactory::ForFrame(frame);
-  return forwarding_factory ? forwarding_factory->core() : nullptr;
-}
-
 ForwardingAudioStreamFactory::ForwardingAudioStreamFactory(
     WebContents* web_contents,
     std::unique_ptr<AudioStreamBrokerFactory> broker_factory)
@@ -259,6 +247,7 @@ ForwardingAudioStreamFactory::ForwardingAudioStreamFactory(
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
   core_ = std::make_unique<Core>(weak_ptr_factory_.GetWeakPtr(),
                                  std::move(broker_factory));
+  weak_core_ = core_->weak_ptr_factory_.GetWeakPtr();
 }
 
 ForwardingAudioStreamFactory::~ForwardingAudioStreamFactory() {
@@ -288,11 +277,8 @@ void ForwardingAudioStreamFactory::SetMuted(bool muted) {
   if (is_muted_ != muted) {
     is_muted_ = muted;
 
-    // Unretained is safe since the destruction of |core_| will be posted to the
-    // IO thread later.
     GetIOThreadTaskRunner({})->PostTask(
-        FROM_HERE,
-        base::BindOnce(&Core::SetMuted, base::Unretained(core_.get()), muted));
+        FROM_HERE, base::BindOnce(&Core::SetMuted, weak_core_, muted));
   }
 }
 
@@ -341,14 +327,12 @@ void ForwardingAudioStreamFactory::RenderFrameDeleted(
         });
   }
 
-  // Unretained is safe since the destruction of |core_| will be posted to the
-  // IO thread later.
   GetIOThreadTaskRunner({})->PostTask(
-      FROM_HERE, base::BindOnce(&Core::CleanupOrReparentStreamsBelongingTo,
-                                base::Unretained(core_.get()),
-                                render_frame_host->GetProcess()->GetID(),
-                                render_frame_host->GetRoutingID(),
-                                fallback_render_frame_id));
+      FROM_HERE,
+      base::BindOnce(&Core::CleanupOrReparentStreamsBelongingTo, weak_core_,
+                     render_frame_host->GetProcess()->GetID(),
+                     render_frame_host->GetRoutingID(),
+                     fallback_render_frame_id));
 }
 
 void ForwardingAudioStreamFactory::OverrideAudioStreamFactoryBinderForTesting(

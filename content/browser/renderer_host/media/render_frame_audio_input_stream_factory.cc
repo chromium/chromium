@@ -59,22 +59,20 @@ base::WeakPtr<AudioStreamBroker::LoopbackSource> GetLoopbackSourceOnUIThread(
     int render_process_id,
     int render_frame_id) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M158);
-  auto* source = ForwardingAudioStreamFactory::CoreForFrame(
-      (RenderFrameHost::FromID(render_process_id, render_frame_id)));
-  if (!source) {
+  auto* factory = ForwardingAudioStreamFactory::ForFrame(
+      RenderFrameHost::FromID(render_process_id, render_frame_id));
+  if (!factory) {
     // The source of the capture has already been destroyed, so fail early.
     return nullptr;
   }
-  // Return a WeakPtr (checked and dereferenced only on the IO thread) as
-  // `source` may be destroyed on the IO thread before the reply runs.
-  base::WeakPtr<AudioStreamBroker::LoopbackSource> weak_source =
-      source->AsWeakPtr();
+  base::WeakPtr<AudioStreamBroker::LoopbackSource> source =
+      factory->loopback_source();
   if (auto& callback = GetLoopbackSourceLookedUpCallback()) {
     // Lets tests destroy the captured WebContents right after the lookup,
     // queueing destruction of the loopback source ahead of the reply.
     std::move(callback).Run();
   }
-  return weak_source;
+  return source;
 }
 
 void EnumerateOutputDevices(MediaStreamManager* media_stream_manager,
@@ -226,17 +224,17 @@ RenderFrameAudioInputStreamFactory::Core::Core(
           render_frame_host->GetMainFrame()->GetGlobalFrameToken()) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M158);
 
-  ForwardingAudioStreamFactory::Core* tmp_factory =
-      ForwardingAudioStreamFactory::CoreForFrame(render_frame_host);
+  ForwardingAudioStreamFactory* factory =
+      ForwardingAudioStreamFactory::ForFrame(render_frame_host);
 
-  if (!tmp_factory) {
+  if (!factory) {
     // The only case when we not have a forwarding factory at this point is when
     // the frame belongs to an interstitial. Interstitials don't need audio, so
     // it's fine to drop the receiver.
     return;
   }
 
-  forwarding_factory_ = tmp_factory->AsWeakPtr();
+  forwarding_factory_ = factory->core();
 
   // Unretained is safe since the destruction of |this| is posted to the IO
   // thread.
@@ -348,7 +346,7 @@ void RenderFrameAudioInputStreamFactory::Core::CreateLoopbackStream(
     bool disable_local_echo,
     base::WeakPtr<AudioStreamBroker::LoopbackSource> loopback_source) {
   CHECK_CURRENTLY_ON(BrowserThread::IO);
-  if (!loopback_source || !forwarding_factory_) {
+  if (!forwarding_factory_) {
     return;
   }
 
@@ -359,8 +357,8 @@ void RenderFrameAudioInputStreamFactory::Core::CreateLoopbackStream(
   }
 
   forwarding_factory_->CreateLoopbackStream(
-      process_id_, frame_id_, session_id, loopback_source.get(), audio_params,
-      shared_memory_count, disable_local_echo, std::move(client));
+      process_id_, frame_id_, session_id, std::move(loopback_source),
+      audio_params, shared_memory_count, disable_local_echo, std::move(client));
 }
 
 void RenderFrameAudioInputStreamFactory::Core::AssociateInputAndOutputForAec(

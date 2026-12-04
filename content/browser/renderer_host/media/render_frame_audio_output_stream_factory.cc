@@ -342,17 +342,17 @@ RenderFrameAudioOutputStreamFactory::Core::Core(
                              global_render_frame_host_id_) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M152);
 
-  ForwardingAudioStreamFactory::Core* tmp_factory =
-      ForwardingAudioStreamFactory::CoreForFrame(frame);
+  ForwardingAudioStreamFactory* factory =
+      ForwardingAudioStreamFactory::ForFrame(frame);
 
-  if (!tmp_factory) {
+  if (!factory) {
     // The only case when we not have a forwarding factory at this point is when
     // the frame belongs to an interstitial. Interstitials don't need audio, so
     // it's fine to drop the request.
     return;
   }
 
-  forwarding_factory_ = tmp_factory->AsWeakPtr();
+  forwarding_factory_ = factory->core();
 
   // Unretained is safe since the destruction of |this| is posted to the IO
   // thread.

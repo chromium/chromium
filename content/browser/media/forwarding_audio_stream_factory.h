@@ -43,19 +43,10 @@ class WebContents;
 class CONTENT_EXPORT ForwardingAudioStreamFactory final
     : public WebContentsObserver {
  public:
-  // Note: all methods of Core may only be called on the IO thread except for
-  // the constructor and group_id(). The destruction of Core is posted to the
-  // IO thread when the owning ForwardingAudioStreamFactory is destructed. For
-  // using |core()|, two rules emerges.
-  // 1) If a task is posted from the UI thread to the IO thread while the
-  //    owning ForwardingAudioStreamFactory is alive, |core()| may be posted
-  //    Unretained.
-  // 2) If |core()| is held until the owning ForwardingAudioStreamFactory could
-  //    potentially be destructed, or if a task is posted to the IO thread with
-  //    the intention of accessing |core| after that task returns, using a raw
-  //    pointer is not safe. In those cases, take a weak pointer using
-  //    AsWeakPtr() and check it for validity before every use. The weak
-  //    pointer may only be checked/dereferenced on the IO thread.
+  // Core is used and destroyed on the IO thread: all its methods, except the
+  // constructor and group_id(), must be called there. Code on other threads
+  // only holds Core through core() or loopback_source(), whose WeakPtrs must
+  // be checked and dereferenced on the IO thread.
   class CONTENT_EXPORT Core final : public AudioStreamBroker::LoopbackSource {
    public:
     Core(base::WeakPtr<ForwardingAudioStreamFactory> owner,
@@ -67,8 +58,6 @@ class CONTENT_EXPORT ForwardingAudioStreamFactory final
     ~Core() final;
 
     const base::UnguessableToken& group_id() const { return group_id_; }
-
-    base::WeakPtr<ForwardingAudioStreamFactory::Core> AsWeakPtr();
 
     // TODO(crbug.com/40551225): Automatically restore streams on audio
     // service restart.
@@ -97,11 +86,12 @@ class CONTENT_EXPORT ForwardingAudioStreamFactory final
         mojo::PendingRemote<media::mojom::AudioOutputStreamProviderClient>
             client);
 
+    // Does nothing if |loopback_source| has been destroyed.
     void CreateLoopbackStream(
         ChildProcessId render_process_id,
         int render_frame_id,
         const base::UnguessableToken& session_id,
-        AudioStreamBroker::LoopbackSource* loopback_source,
+        base::WeakPtr<AudioStreamBroker::LoopbackSource> loopback_source,
         const media::AudioParameters& params,
         uint32_t shared_memory_count,
         bool mute_source,
@@ -121,7 +111,7 @@ class CONTENT_EXPORT ForwardingAudioStreamFactory final
     const base::UnguessableToken& GetGroupID() final;  // Actually const.
 
    private:
-    // For CleanupOrReparentStreamsBelongingTo.
+    // For CleanupOrReparentStreamsBelongingTo and |weak_ptr_factory_|.
     friend class ForwardingAudioStreamFactory;
 
     using InputStreamBrokerMap =
@@ -189,12 +179,6 @@ class CONTENT_EXPORT ForwardingAudioStreamFactory final
   // doesn't belong to a WebContents.
   static ForwardingAudioStreamFactory* ForFrame(RenderFrameHost* frame);
 
-  // Returns the ForwardingAudioStreamFactory::Core which takes care of stream
-  // creation for |frame|. Returns null if |frame| is null or if the frame
-  // doesn't belong to a WebContents.
-  static ForwardingAudioStreamFactory::Core* CoreForFrame(
-      RenderFrameHost* frame);
-
   // |web_contents| is null in the browser-privileged access case, i.e., when
   // the streams created with this factory will not be consumed by a renderer.
   ForwardingAudioStreamFactory(
@@ -226,7 +210,13 @@ class CONTENT_EXPORT ForwardingAudioStreamFactory final
   // clean up streams belonging to a frame when that frame is destroyed.
   void RenderFrameDeleted(RenderFrameHost* render_frame_host) final;
 
-  Core* core() { return core_.get(); }
+  // Returns Core, for creating streams on the IO thread.
+  const base::WeakPtr<Core>& core() const { return weak_core_; }
+
+  // Returns the source for capturing this WebContents' audio on the IO thread.
+  base::WeakPtr<AudioStreamBroker::LoopbackSource> loopback_source() const {
+    return weak_core_;
+  }
 
   // Allows tests to override how AudioStreamFactory interface receivers are
   // bound instead of sending them to the Audio Service.
@@ -237,6 +227,11 @@ class CONTENT_EXPORT ForwardingAudioStreamFactory final
 
  private:
   std::unique_ptr<Core> core_;
+
+  // Taken when |core_| is created, before it is used on the IO thread, and only
+  // copied afterwards.
+  base::WeakPtr<Core> weak_core_;
+
   bool is_muted_ = false;
 
   base::ScopedClosureRunner capture_handle_;
