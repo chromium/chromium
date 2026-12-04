@@ -4,3 +4,19 @@ monorail: {
 buganizer_public: {
   component_id: 1456393
 }
+agentic_review {
+  capability_groups {
+    path_expression: "google_apis/(?:.*/)?[^/]*\\.(?:cc|cpp|h|hpp|mm)"
+    content_patterns: "ProcessURLFetchResults"
+    rules: "google_apis/knowledge_base/check-is-successful-error-code-in-process-url-fetch-results.md"
+  }
+  capability_groups {
+    path_expression: "google_apis/gaia/(?:gaia_urls(?:_unittest)?|gaia_switches)\\.(?:cc|h)"
+    rules: "google_apis/knowledge_base/register-new-gaia-urls-in-initialize-from-config.md"
+  }
+  capability_groups {
+    path_expression: "google_apis/(?:.*/)?[^/]*\\.(?:cc|cpp|h|hpp|mm)"
+    content_patterns: "kFieldsParameterName|kRequestedFields|BuildFieldsQuery"
+    rules: "google_apis/knowledge_base/specify-nested-subfields-in-google-api-fields-masks.md"
+  }
+}
