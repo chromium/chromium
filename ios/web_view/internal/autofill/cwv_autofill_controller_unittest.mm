@@ -79,6 +79,7 @@
 #import "ios/web_view/internal/passwords/web_view_password_manager_client.h"
 #import "ios/web_view/internal/web_view_browser_state.h"
 #import "ios/web_view/public/cwv_autofill_controller_delegate.h"
+#import "ios/web_view/public/cwv_credit_card_saver.h"
 #import "net/base/apple/url_conversions.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -1241,6 +1242,53 @@ TEST_P(CWVAutofillControllerTest, LoadRiskDataViaDelegate) {
   EXPECT_EQ(kRiskData, actualRiskData);
 
   [delegate verify];
+}
+
+// Tests that only the save flow's risk data request reaches the
+// `CWVCreditCardSaver`; later requests reach the delegate even if the prompt is
+// dismissed without a decision while the embedder still retains the saver.
+TEST_P(CWVAutofillControllerTest, LoadRiskDataViaDelegateAfterSaverRequest) {
+  id delegate = OCMProtocolMock(@protocol(CWVAutofillControllerDelegate));
+  autofill_controller_.delegate = delegate;
+  __block CWVCreditCardSaver* saver = nil;
+  OCMStub([delegate autofillController:autofill_controller_
+               saveCreditCardWithSaver:[OCMArg checkWithBlock:^BOOL(id obj) {
+                 saver = obj;
+                 return YES;
+               }]]);
+  autofill::CreditCard credit_card = autofill::test::GetCreditCard();
+  autofill::LegalMessageLines legal_message_lines;
+  autofill::payments::PaymentsAutofillClient::SaveCreditCardOptions options;
+  [autofill_controller_ showSaveCreditCardToCloud:credit_card
+                                legalMessageLines:legal_message_lines
+                            saveCreditCardOptions:options
+                                         callback:base::DoNothing()];
+  ASSERT_NE(saver, nil);
+  base::test::TestFuture<std::string> save_risk_data_future;
+  [autofill_controller_
+      loadRiskData:save_risk_data_future.GetCallback<const std::string&>()];
+
+  OCMExpect([delegate
+      autofillControllerLoadRiskData:autofill_controller_
+                     riskDataHandler:[OCMArg checkWithBlock:^BOOL(void (
+                                         ^riskDataHandler)(NSString*)) {
+                       riskDataHandler(@"unmask_risk_data");
+                       return YES;
+                     }]]);
+  base::test::TestFuture<std::string> unmask_risk_data_future;
+  [autofill_controller_
+      loadRiskData:unmask_risk_data_future.GetCallback<const std::string&>()];
+
+  EXPECT_EQ("unmask_risk_data", unmask_risk_data_future.Get());
+  EXPECT_OCMOCK_VERIFY(delegate);
+  EXPECT_FALSE(save_risk_data_future.IsReady());
+  [saver acceptWithCardHolderFullName:@"John Doe"
+                      expirationMonth:@"08"
+                       expirationYear:@"2021"
+                             riskData:@"save_risk_data"
+                    completionHandler:^(BOOL cardSaved){
+                    }];
+  EXPECT_EQ("save_risk_data", save_risk_data_future.Get());
 }
 
 // Tests that the delegate is called for VCN enrollment and handles acceptance.

@@ -33,6 +33,10 @@ NS_ASSUME_NONNULL_BEGIN
   // Whether or not either |acceptCreditCardWithRiskData:completionHandler:| or
   // |declineCreditCardSave| has been called.
   BOOL _decisionMade;
+
+  // Whether `-loadRiskData:` was called. A saver only consumes the risk data
+  // for its own save request, even if the prompt is dismissed without a choice.
+  BOOL _riskDataRequested;
 }
 
 @synthesize creditCard = _creditCard;
@@ -106,6 +110,10 @@ NS_ASSUME_NONNULL_BEGIN
 
 #pragma mark - Internal Methods
 
+- (BOOL)needsRiskData {
+  return !_decisionMade && !_riskDataRequested;
+}
+
 - (void)handleCreditCardUploadCompleted:(BOOL)cardSaved {
   if (_saveCompletionHandler) {
     _saveCompletionHandler(cardSaved);
@@ -115,6 +123,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (void)loadRiskData:(base::OnceCallback<void(const std::string&)>)callback {
   _riskDataCallback = std::move(callback);
+  _riskDataRequested = YES;
 }
 
 @end

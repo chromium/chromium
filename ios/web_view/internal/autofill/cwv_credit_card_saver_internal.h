@@ -18,6 +18,10 @@ class CreditCard;
 
 @interface CWVCreditCardSaver ()
 
+// Whether this saver still consumes risk data. Becomes `NO` once it receives
+// its risk data request or the user decides, so later requests go elsewhere.
+@property(nonatomic, readonly) BOOL needsRiskData;
+
 // Designated Initializer.
 // |creditCard| The card that needs to be saved.
 // |saveOptions| Additional options that may apply to this save attempt.

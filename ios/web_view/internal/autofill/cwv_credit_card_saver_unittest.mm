@@ -7,6 +7,7 @@
 #import <memory>
 
 #import "base/functional/bind.h"
+#import "base/functional/callback_helpers.h"
 #import "base/run_loop.h"
 #import "base/test/bind.h"
 #import "base/test/ios/wait_util.h"
@@ -28,6 +29,17 @@ namespace ios_web_view {
 class CWVCreditCardSaverTest : public TestWithLocaleAndResources {
  protected:
   CWVCreditCardSaverTest() {}
+
+  // Creates a credit card saver with the default test card and a no-op prompt
+  // callback.
+  CWVCreditCardSaver* CreateCreditCardSaver() {
+    autofill::CreditCard credit_card = autofill::test::GetCreditCard();
+    autofill::payments::PaymentsAutofillClient::SaveCreditCardOptions options;
+    return [[CWVCreditCardSaver alloc] initWithCreditCard:credit_card
+                                              saveOptions:options
+                                        legalMessageLines:{}
+                                       savePromptCallback:base::DoNothing()];
+  }
 
   web::WebTaskEnvironment task_environment_;
 };
@@ -171,6 +183,27 @@ TEST_F(CWVCreditCardSaverTest, Accept) {
 
   EXPECT_TRUE(risk_data_used);
   EXPECT_TRUE(callback_called);
+}
+
+// Tests that the saver stops needing risk data once it receives its request,
+// even if the user never decides (e.g. the prompt is dismissed).
+TEST_F(CWVCreditCardSaverTest, NeedsRiskDataClearedOnRiskDataRequest) {
+  CWVCreditCardSaver* credit_card_saver = CreateCreditCardSaver();
+  ASSERT_TRUE(credit_card_saver.needsRiskData);
+
+  [credit_card_saver loadRiskData:base::DoNothing()];
+
+  EXPECT_FALSE(credit_card_saver.needsRiskData);
+}
+
+// Tests that the saver stops needing risk data once the user declines.
+TEST_F(CWVCreditCardSaverTest, NeedsRiskDataClearedOnDecline) {
+  CWVCreditCardSaver* credit_card_saver = CreateCreditCardSaver();
+  ASSERT_TRUE(credit_card_saver.needsRiskData);
+
+  [credit_card_saver decline];
+
+  EXPECT_FALSE(credit_card_saver.needsRiskData);
 }
 
 }  // namespace ios_web_view

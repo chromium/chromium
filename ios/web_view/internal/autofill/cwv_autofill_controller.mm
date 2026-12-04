@@ -730,12 +730,12 @@ struct FocusedFieldState {
 - (void)loadRiskData:(base::OnceCallback<void(const std::string&)>)callback {
   if (_verifier) {
     [_verifier loadRiskData:std::move(callback)];
-  } else if (_saver) {
+  } else if (_saver.needsRiskData) {
     [_saver loadRiskData:std::move(callback)];
   } else {
-    // Request risk data from the delegate. This is needed early for VCN
-    // flows, before a credit card verifier or saver object is created.
-    // The delegate will call the handler block asynchronously with the data.
+    // Request risk data from the delegate when no verifier or saver needs it
+    // (e.g. early VCN flows, or after the saver's request or decision). The
+    // delegate will call the handler block asynchronously with the data.
     if ([_delegate respondsToSelector:@selector
                    (autofillControllerLoadRiskData:riskDataHandler:)]) {
       auto wrappedRiskDataCallback =

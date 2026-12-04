@@ -263,7 +263,7 @@ typedef void (^ProceduralBlock)(void);
 // The controller's |loadRiskData:| method is a router. It will first attempt
 // to forward the request to an active |CWVCreditCardVerifier| or
 // |CWVCreditCardSaver| instance. This delegate method serves as the fallback
-// if called when neither of those objects are present. This is a common
+// if called when neither of those objects needs the data. This is a common
 // scenario for VCN flows where risk data is needed earlier in the process.
 //
 // |autofillController| The autofill controller requesting the data.
