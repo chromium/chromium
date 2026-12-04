@@ -363,12 +363,10 @@ public class ActorNotificationClickIntegrationTest {
                 () -> mActivityTestRule.getActivity().onNewIntent(intent));
 
         CriteriaHelper.pollUiThread(() -> notificationManager.getNotifications().isEmpty());
-        // A warm click reaches both onNewIntentWithNative() and maybeHandleSingleUrlIntent(), and
-        // each dismisses the notification. The routing migration dismisses it once.
-        CriteriaHelper.pollUiThread(() -> notificationManager.getCancelCount(taskId) >= 2);
+        CriteriaHelper.pollUiThread(() -> notificationManager.getCancelCount(taskId) >= 1);
         ThreadUtils.runOnUiThreadBlocking(() -> {});
         assertEquals(
-                2,
+                1,
                 (int)
                         ThreadUtils.runOnUiThreadBlocking(
                                 () -> notificationManager.getCancelCount(taskId)));

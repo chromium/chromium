@@ -2060,10 +2060,6 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
     public void onNewIntentWithNative(Intent intent) {
         try {
             TraceEvent.begin("ChromeTabbedActivity.onNewIntentWithNative");
-            if (IntentHandler.isActorNotificationIntent(intent)) {
-                ActorNotificationService.maybeDismissNotificationFromIntent(
-                        intent, mTabModelProfileSupplier.get());
-            }
             super.onNewIntentWithNative(intent);
 
             if (!IntentHandler.shouldIgnoreIntent(intent, this, /* isCustomTab= */ false)) {
