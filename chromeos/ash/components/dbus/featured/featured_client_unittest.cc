@@ -6,6 +6,7 @@
 
 #include <map>
 #include <string>
+#include <tuple>
 
 #include "base/barrier_closure.h"
 #include "base/check_op.h"
@@ -15,8 +16,10 @@
 #include "base/run_loop.h"
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
+#include "base/task/execution_fence.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
 #include "chromeos/ash/components/dbus/featured/fake_featured_client.h"
@@ -310,6 +313,32 @@ TEST_F(FeaturedClientTest,
             actual_trials.insert({trial_name, group_name});
           }));
   EXPECT_THAT(actual_trials, IsEmpty());
+
+  FeaturedClient::Shutdown();
+
+  EXPECT_EQ(FeaturedClient::Get(), nullptr);
+}
+
+TEST_F(FeaturedClientTest, ReadAndWatchTrials_DuringBestEffortFence) {
+  base::ScopedBestEffortExecutionFence best_effort_fence;
+
+  ASSERT_TRUE(base::WriteFile(
+      active_trials_dir_.Append("test_trial_1,test_group_1"), ""));
+
+  base::test::TestFuture<std::string, std::string> future;
+  FeaturedClient::InitializeForTesting(
+      bus_.get(), active_trials_dir_,
+      future.GetSequenceBoundRepeatingCallback<const std::string&,
+                                               const std::string&>());
+
+  // `ReadTrialsActivatedBeforeChromeStartup()` runs after
+  // `ListenForActiveEarlyBootTrials()` on the same sequenced task runner, so
+  // once the pre-existing trial is reported, the watcher is already active.
+  EXPECT_EQ(future.Take(), std::make_tuple("test_trial_1", "test_group_1"));
+
+  ASSERT_TRUE(base::WriteFile(
+      active_trials_dir_.Append("test_trial_2,test_group_2"), ""));
+  EXPECT_EQ(future.Take(), std::make_tuple("test_trial_2", "test_group_2"));
 
   FeaturedClient::Shutdown();
 

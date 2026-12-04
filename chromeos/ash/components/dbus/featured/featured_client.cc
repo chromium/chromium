@@ -206,10 +206,11 @@ class FeaturedClientImpl : public FeaturedClient {
 
   raw_ptr<dbus::ObjectProxy> featured_service_proxy_ = nullptr;
 
-  // Sequence runner that an post tasks that may block.
+  // Use `USER_VISIBLE` so reading and watching early-boot trial files is not
+  // blocked by a `base::ScopedBestEffortExecutionFence` during Chrome startup.
   scoped_refptr<base::SequencedTaskRunner> file_listener_task_runner_ =
       base::ThreadPool::CreateSequencedTaskRunner(
-          {base::MayBlock(), base::TaskPriority::BEST_EFFORT});
+          {base::MayBlock(), base::TaskPriority::USER_VISIBLE});
 
   // Note: This should remain the last member so it'll be destroyed and
   // invalidate its weak pointers before any other members are destroyed.
