@@ -172,20 +172,12 @@ GLCommonImageBackingFactory::GLCommonImageBackingFactory(
     info.is_compressed = compressed_format_valid;
     info.gl_format = gl_format;
     info.gl_type = gl_type;
-    info.swizzle =
-        gles2::TextureManager::GetCompatibilitySwizzle(feature_info, gl_format);
-    info.image_internal_format = gles2::TextureManager::AdjustTexInternalFormat(
-        feature_info, image_internal_format, gl_type);
+    info.image_internal_format = image_internal_format;
     info.storage_internal_format = format_desc.storage_internal_format;
-    info.adjusted_format =
-        gles2::TextureManager::AdjustTexFormat(feature_info, gl_format);
 
     if (enable_texture_storage && !info.is_compressed &&
         supports_storage_internal_format) {
       info.supports_storage = true;
-      info.adjusted_storage_internal_format =
-          gles2::TextureManager::AdjustTexStorageFormat(
-              feature_info, info.storage_internal_format);
     }
   }
 }

@@ -160,7 +160,7 @@ void GLTextureHolder::Initialize(
 #endif
       gl::ScopedProgressReporter scoped_progress_reporter(progress_reporter_);
       api->glTexStorage2DEXTFn(format_desc_.target, /*levels=*/1,
-                               format_info.adjusted_storage_internal_format,
+                               format_info.storage_internal_format,
                                plane_size.width(), plane_size.height());
     }
 
@@ -170,7 +170,7 @@ void GLTextureHolder::Initialize(
       gl::ScopedProgressReporter scoped_progress_reporter(progress_reporter_);
       api->glTexSubImage2DFn(format_desc_.target, /*level=*/0, /*xoffset=*/0,
                              /*yoffset=*/0, plane_size.width(),
-                             plane_size.height(), format_info.adjusted_format,
+                             plane_size.height(), format_info.gl_format,
                              format_desc_.data_type, pixel_data.data());
     }
   } else if (format_info.is_compressed) {
@@ -184,10 +184,10 @@ void GLTextureHolder::Initialize(
     ScopedUnpackState scoped_unpack_state(!pixel_data.empty());
     gl::ScopedProgressReporter scoped_progress_reporter(progress_reporter_);
     const void* data = pixel_data.empty() ? nullptr : pixel_data.data();
-    api->glTexImage2DFn(
-        format_desc_.target, /*level=*/0, format_desc_.image_internal_format,
-        plane_size.width(), plane_size.height(), /*border=*/0,
-        format_info.adjusted_format, format_desc_.data_type, data);
+    api->glTexImage2DFn(format_desc_.target, /*level=*/0,
+                        format_desc_.image_internal_format, plane_size.width(),
+                        plane_size.height(), /*border=*/0,
+                        format_info.gl_format, format_desc_.data_type, data);
   }
 
   if (!is_passthrough_) {
@@ -212,8 +212,6 @@ void GLTextureHolder::Initialize(
     } else {
       LOG(ERROR) << "GLTextureHolder: native storage allocation failed";
     }
-    // Must be set after initial pixel upload.
-    texture_->SetCompatibilitySwizzle(format_info.swizzle);
   }
 
   // If the extension does not exist, do not pass debug label to avoid crashes.

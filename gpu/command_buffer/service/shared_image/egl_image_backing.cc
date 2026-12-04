@@ -425,8 +425,7 @@ gl::ScopedEGLImage EGLImageBacking::GenEGLImageSibling(
   // empty we only allocate memory for the texture object which is
   // required to create EGLImage.
   if (format_info.supports_storage && IsTexStorage2DAvailable()) {
-    api->glTexStorage2DEXTFn(target, 1,
-                             format_info.adjusted_storage_internal_format,
+    api->glTexStorage2DEXTFn(target, 1, format_info.storage_internal_format,
                              plane_size.width(), plane_size.height());
 
     if (!pixel_data.empty()) {
@@ -434,7 +433,7 @@ gl::ScopedEGLImage EGLImageBacking::GenEGLImageSibling(
       ScopedUnpackState scoped_unpack_state(
           /*uploading_data=*/true);
       api->glTexSubImage2DFn(target, 0, 0, 0, plane_size.width(),
-                             plane_size.height(), format_info.adjusted_format,
+                             plane_size.height(), format_info.gl_format,
                              format_info.gl_type, pixel_data.data());
     }
   } else if (format_info.is_compressed) {
@@ -447,7 +446,7 @@ gl::ScopedEGLImage EGLImageBacking::GenEGLImageSibling(
     const void* data = pixel_data.empty() ? nullptr : pixel_data.data();
     api->glTexImage2DFn(target, 0, format_info.image_internal_format,
                         plane_size.width(), plane_size.height(), 0,
-                        format_info.adjusted_format, format_info.gl_type, data);
+                        format_info.gl_format, format_info.gl_type, data);
   }
 
   // The storage allocation of the sibling texture allocates undefined-content
