@@ -68,6 +68,11 @@ namespace crx_file::id_util {
 std::string HashedIdInHex(std::string_view id);
 }  // namespace crx_file::id_util
 
+namespace device_management_storage {
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForDeviceId(
+    std::string_view machine_id);
+}  // namespace device_management_storage
+
 namespace disk_cache::simple_util {
 std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForEntryHashKey(
     std::string_view key);
@@ -203,6 +208,8 @@ class CRYPTO_EXPORT Sha1 {
   friend std::string component_updater::HashUsername(std::string_view username);
   friend std::string content::Sha1AsHexForCacheStorage(std::string_view data);
   friend std::string crx_file::id_util::HashedIdInHex(std::string_view id);
+  friend std::array<uint8_t, crypto::obsolete::kSha1Size>
+  device_management_storage::Sha1ForDeviceId(std::string_view machine_id);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size>
   disk_cache::simple_util::Sha1ForEntryHashKey(std::string_view key);
   friend std::string extensions::Sha1AsBase64ForExtensionProtocolEtag(

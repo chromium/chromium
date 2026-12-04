@@ -13,3 +13,9 @@ include_rules = [
     "+third_party/boringssl/src/include/openssl",
     "+third_party/crashpad",
 ]
+
+specific_include_rules = {
+    "dm_storage_linux\\.cc": [
+        "+crypto/obsolete/sha1.h",
+    ],
+}
