@@ -128,12 +128,7 @@ class FuseboxAttachmentViewBinder {
             return null;
         }
         Bitmap favicon = mResourceProvider.getTabFavicon(tab);
-        Drawable drawable =
-                FuseboxTabUtils.getDrawableForTabFavicon(
-                        context,
-                        favicon,
-                        context.getResources()
-                                .getDimensionPixelSize(R.dimen.fusebox_attachment_visible_height));
+        Drawable drawable = FuseboxTabUtils.getDrawableForTabFavicon(context, favicon);
         // Only the fallback needs to be tinted, website favicons should be unchanged.
         if (favicon == null) {
             drawable.setTint(mResourceProvider.getDefaultIconColor());

@@ -11,8 +11,6 @@ import android.graphics.Bitmap;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 
-import androidx.annotation.Px;
-
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.omnibox.R;
@@ -89,24 +87,17 @@ public class FuseboxTabUtils {
     /**
      * Returns the drawable given the favicon of the tab.
      *
+     * <p>The favicon bitmap is wrapped without rescaling so the hosting view scales it only once.
+     *
      * @param context An Android context.
      * @param favicon The favicon of the tab.
-     * @param iconSizePx The size (both width and height) to scale to.
-     * @return Scaled drawable for the tab favicon or default globe fallback.
+     * @return Drawable for the tab favicon or default globe fallback.
      */
-    public static Drawable getDrawableForTabFavicon(
-            Context context, @Nullable Bitmap favicon, @Px int iconSizePx) {
-        Drawable drawable;
-        if (favicon != null) {
-            Bitmap bitmap =
-                    Bitmap.createScaledBitmap(favicon, iconSizePx, iconSizePx, /* filter= */ true);
-            drawable = new BitmapDrawable(context.getResources(), bitmap);
-            drawable.setBounds(
-                    /* left= */ 0, /* top= */ 0, /* right= */ iconSizePx, /* bottom= */ iconSizePx);
-        } else {
-            drawable = assumeNonNull(context.getDrawable(R.drawable.ic_globe_24dp));
+    public static Drawable getDrawableForTabFavicon(Context context, @Nullable Bitmap favicon) {
+        if (favicon == null) {
+            return assumeNonNull(context.getDrawable(R.drawable.ic_globe_24dp));
         }
-        return drawable;
+        return new BitmapDrawable(context.getResources(), favicon);
     }
 
     /**

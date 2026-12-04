@@ -826,14 +826,7 @@ class FuseboxViewBinder {
         Context context = viewHolder.parentView.getContext();
         View addCurrentTabButton = viewHolder.popup.mAddCurrentTab;
         Bitmap favicon = model.get(FuseboxProperties.POPUP_ATTACH_CURRENT_TAB_FAVICON);
-
-        @Px
-        int iconSize =
-                viewHolder.popup.mCarouselTiles.contains(addCurrentTabButton)
-                        ? mResourceProvider.getFuseboxCarouselIconSize()
-                        : mResourceProvider.getFuseboxPopupIconSize(
-                                model.get(FuseboxProperties.POPUP_IS_BOTTOM_SHEET));
-        Drawable drawable = FuseboxTabUtils.getDrawableForTabFavicon(context, favicon, iconSize);
+        Drawable drawable = FuseboxTabUtils.getDrawableForTabFavicon(context, favicon);
         setCustomButtonDrawables(addCurrentTabButton, drawable, /* selected= */ false);
 
         getViewHolder(addCurrentTabButton).mHasColor = favicon != null;
