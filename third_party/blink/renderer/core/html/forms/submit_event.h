@@ -16,6 +16,7 @@
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 
 namespace blink {
+class ExecutionContext;
 class SubmitEventInit;
 
 class SubmitEvent : public Event {
@@ -28,6 +29,7 @@ class SubmitEvent : public Event {
 
   void Trace(Visitor* visitor) const override;
   HTMLElement* submitter() const;
+  HTMLElement* submitterForBindings(ExecutionContext*) const;
   EventTarget* relatedTarget() const override { return related_target_.Get(); }
   void SetRelatedTarget(EventTarget* related_target) override {
     related_target_ = related_target;
@@ -89,6 +91,10 @@ class SubmitEvent : public Event {
   MemberScriptPromise<IDLAny> respond_with_promise_;
   Member<ScriptState> respond_with_script_state_;
   bool agent_invoked_ = false;
+  // Tracks whether the cleanup proposed in
+  // https://github.com/whatwg/html/issues/13351 would have applied to this
+  // event.
+  bool submitter_would_be_cleared_ = false;
 };
 
 }  // namespace blink

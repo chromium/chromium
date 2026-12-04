@@ -8,7 +8,7 @@
   Exposed=Window
 ] interface SubmitEvent : Event {
   constructor(DOMString type, optional SubmitEventInit eventInitDict = {});
-  readonly attribute HTMLElement? submitter;
+  [CallWith=ExecutionContext, ImplementedAs=submitterForBindings] readonly attribute HTMLElement? submitter;
   [RuntimeEnabled=DeclarativeWebMCP] readonly attribute boolean agentInvoked;
   [CallWith=ScriptState, RaisesException, RuntimeEnabled=DeclarativeWebMCP] void respondWith(Promise<any> agentResponse);
 };

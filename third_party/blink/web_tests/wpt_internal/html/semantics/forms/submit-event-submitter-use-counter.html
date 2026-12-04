@@ -1,0 +1,116 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>UseCounter for SubmitEvent.submitter reads after shadow dispatch</title>
+<link rel="help" href="https://github.com/whatwg/html/issues/13351">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script type="module">
+import {WebFeature} from "/gen/third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom.m.js";
+
+const feature = WebFeature.kSubmitEventSubmitterReadAfterShadowDispatch;
+
+function createForm(t, mode) {
+  internals.clearUseCounter(document, feature);
+  const host = document.body.appendChild(document.createElement("div"));
+  t.add_cleanup(() => host.remove());
+  const root = mode ? host.attachShadow({mode}) : host;
+  root.innerHTML = "<form><button>Submit</button></form>";
+  return {
+    host,
+    form: root.querySelector("form"),
+    button: root.querySelector("button"),
+  };
+}
+
+function submit(form, submitter) {
+  let event;
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    event = e;
+  }, {once: true});
+  form.requestSubmit(submitter);
+  assert_true(event.isTrusted, "Form submission fires a browser-generated event");
+  return event;
+}
+
+for (const mode of ["open", "closed"]) {
+  test(t => {
+    const {form, button} = createForm(t, mode);
+    form.addEventListener("submit", t.step_func(e => {
+      assert_equals(e.submitter, button);
+      assert_false(internals.isUseCounted(document, feature),
+          "Reading during dispatch must not count");
+    }), {once: true});
+
+    const event = submit(form, button);
+    assert_equals(event.target, null);
+    assert_false(internals.isUseCounted(document, feature),
+        "Dispatch alone must not count");
+
+    assert_equals(event.submitter, button, "The getter's behavior is unchanged");
+    assert_true(internals.isUseCounted(document, feature));
+  }, `Post-dispatch submitter reads are counted for a ${mode} shadow root`);
+}
+
+test(t => {
+  const {form, button} = createForm(t);
+  const event = submit(form, button);
+  assert_equals(event.target, form);
+  assert_equals(event.submitter, button);
+  assert_false(internals.isUseCounted(document, feature));
+}, "Post-dispatch light-DOM submitter reads are not counted");
+
+test(t => {
+  const {form} = createForm(t, "open");
+  const event = submit(form, null);
+  assert_equals(event.target, null);
+  assert_equals(event.submitter, null);
+  assert_false(internals.isUseCounted(document, feature));
+}, "A null submitter is not counted after shadow-tree dispatch");
+
+test(t => {
+  const {form, button} = createForm(t, "closed");
+  const event = new SubmitEvent("submit", {submitter: button});
+  assert_equals(event.submitter, button);
+  form.dispatchEvent(event);
+  assert_false(event.isTrusted);
+  assert_equals(event.target, null);
+  assert_equals(event.submitter, button);
+  assert_false(internals.isUseCounted(document, feature));
+}, "Script-created events are not counted before or after dispatch");
+
+test(t => {
+  const {host, form, button} = createForm(t, "open");
+  const event = submit(form, button);
+  host.append(button);
+  assert_equals(event.submitter, button);
+  assert_true(internals.isUseCounted(document, feature),
+      "Moving the submitter does not undo the earlier shadow-tree cleanup");
+
+  internals.clearUseCounter(document, feature);
+  host.addEventListener("submit", t.step_func(e => {
+    assert_false(e.isTrusted);
+    assert_equals(e.submitter, button);
+    assert_true(internals.isUseCounted(document, feature));
+  }), {once: true});
+  host.dispatchEvent(event);
+  assert_true(internals.isUseCounted(document, feature),
+      "The submitter was read during redispatch");
+}, "The original shadow-tree cleanup is remembered across DOM moves and redispatch");
+
+test(t => {
+  const {host, form, button} = createForm(t, "open");
+  const event = submit(form, button);
+  assert_equals(event.target, null);
+
+  host.dispatchEvent(event);
+  assert_false(event.isTrusted);
+  assert_equals(event.target, host);
+  assert_false(internals.isUseCounted(document, feature),
+      "Neither dispatch must count without a submitter read");
+
+  assert_equals(event.submitter, button);
+  assert_true(internals.isUseCounted(document, feature));
+}, "The first submitter read is counted even when it happens only after redispatch");
+</script>

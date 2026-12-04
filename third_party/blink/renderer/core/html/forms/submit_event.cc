@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/html/forms/submit_event.h"
 
+#include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_submit_event_init.h"
 #include "third_party/blink/renderer/core/dom/events/event_dispatcher.h"
@@ -12,6 +13,7 @@
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
+#include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
@@ -40,6 +42,15 @@ HTMLElement* SubmitEvent::submitter() const {
   return submitter_.Get();
 }
 
+HTMLElement* SubmitEvent::submitterForBindings(
+    ExecutionContext* execution_context) const {
+  if (submitter_would_be_cleared_) {
+    UseCounter::Count(execution_context,
+                      WebFeature::kSubmitEventSubmitterReadAfterShadowDispatch);
+  }
+  return submitter();
+}
+
 const AtomicString& SubmitEvent::InterfaceName() const {
   return event_interface_names::kSubmitEvent;
 }
@@ -47,7 +58,11 @@ const AtomicString& SubmitEvent::InterfaceName() const {
 DispatchEventResult SubmitEvent::DispatchEvent(EventDispatcher& dispatcher) {
   GetEventPath().AdjustForReferenceTarget(dispatcher.GetNode(),
                                           relatedTarget());
-  return dispatcher.Dispatch();
+  DispatchEventResult result = dispatcher.Dispatch();
+  if (isTrusted() && submitter_ && !RawTarget()) {
+    submitter_would_be_cleared_ = true;
+  }
+  return result;
 }
 
 void SubmitEvent::respondWith(ScriptState* script_state,
