@@ -2791,6 +2791,16 @@ TEST_F(AppShimManagerTest, OnShimFocusMultiProfileWithoutRemoteCocoa) {
   // no-op and must not call GetProfilePath() or ShowAppWindows().
   EXPECT_CALL(*delegate_, ShowAppWindows(_, _)).Times(0);
   ShimNormalFocus(host_aa_.get());
+
+  // If another profile for the same multi-profile app uses RemoteCocoa and
+  // activates while the shim is alive, RemoteCocoa is lazily initialized on
+  // the existing host.
+  EXPECT_EQ(nullptr, host_aa_->GetRemoteCocoaApplicationHost());
+  EXPECT_CALL(*delegate_, AppUsesRemoteCocoa(&profile_b_, kTestAppIdA))
+      .WillRepeatedly(Return(true));
+  manager_->OnAppActivated(&profile_b_, kTestAppIdA);
+  EXPECT_TRUE(host_aa_->UsesRemoteViews());
+  EXPECT_NE(nullptr, host_aa_->GetRemoteCocoaApplicationHost());
 }
 
 class AppShimManagerMockTimeTest : public AppShimManagerTest {

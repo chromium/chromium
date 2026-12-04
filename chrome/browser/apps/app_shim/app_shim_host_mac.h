@@ -114,6 +114,12 @@ class AppShimHost : public chrome::mojom::AppShimHost,
 
   bool UsesRemoteViews() const { return uses_remote_views_; }
 
+  // Lazily initializes `remote_cocoa_application_host_` and sends
+  // `CreateRemoteCocoaApplication()` to the shim if not already done. Used when
+  // a multi-profile app shim was created for a non-RemoteCocoa profile (e.g. a
+  // background launch) and later attaches a profile that uses RemoteCocoa.
+  void EnsureRemoteCocoaApplication();
+
   // Returns true if an AppShimHostBootstrap has already connected to this
   // host.
   bool HasBootstrapConnected() const;
@@ -239,7 +245,7 @@ class AppShimHost : public chrome::mojom::AppShimHost,
   std::string app_id_;
   base::OnceClosure on_shim_connected_for_testing_;
   base::FilePath profile_path_;
-  const bool uses_remote_views_;
+  bool uses_remote_views_;
 
   // Not a system-level PID, rather an ID assigned by content::ChildProcessHost
   // used to identify this process when registering with

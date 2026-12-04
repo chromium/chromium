@@ -45,18 +45,8 @@ AppShimHost::AppShimHost(AppShimHost::Client* client,
       launch_weak_factory_(this) {
   // Create the interfaces used to host windows, so that browser windows may be
   // created before the host process finishes launching.
-  if (uses_remote_views_ &&
-      base::FeatureList::IsEnabled(features::kAppShimRemoteCocoa)) {
-    // Create the interface that will be used by views::NativeWidgetMac to
-    // create NSWindows hosted in the app shim process.
-    mojo::PendingAssociatedReceiver<remote_cocoa::mojom::Application>
-        views_application_receiver;
-    remote_cocoa_application_host_ =
-        std::make_unique<remote_cocoa::ApplicationHost>(
-            &views_application_receiver,
-            web_app::GetBundleIdentifierForShim(app_id, profile_path));
-    app_shim_->CreateRemoteCocoaApplication(
-        std::move(views_application_receiver));
+  if (uses_remote_views_) {
+    EnsureRemoteCocoaApplication();
   }
 
   auto shared_memory = base::HistogramSharedMemory::Create(
@@ -83,6 +73,25 @@ AppShimHost::~AppShimHost() {
   if (on_shim_connected_for_testing_) {
     std::move(on_shim_connected_for_testing_).Run();
   }
+}
+
+void AppShimHost::EnsureRemoteCocoaApplication() {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  uses_remote_views_ = true;
+  if (remote_cocoa_application_host_ ||
+      !base::FeatureList::IsEnabled(features::kAppShimRemoteCocoa)) {
+    return;
+  }
+  // Create the interface that will be used by views::NativeWidgetMac to
+  // create NSWindows hosted in the app shim process.
+  mojo::PendingAssociatedReceiver<remote_cocoa::mojom::Application>
+      views_application_receiver;
+  remote_cocoa_application_host_ =
+      std::make_unique<remote_cocoa::ApplicationHost>(
+          &views_application_receiver,
+          web_app::GetBundleIdentifierForShim(app_id_, profile_path_));
+  app_shim_->CreateRemoteCocoaApplication(
+      std::move(views_application_receiver));
 }
 
 void AppShimHost::ChannelError(uint32_t custom_reason,

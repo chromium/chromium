@@ -2108,6 +2108,9 @@ AppShimManager::ProfileState* AppShimManager::GetOrCreateProfileState(
 
   // Initialize the profile menu.
   if (is_multi_profile) {
+    if (!app_state->multi_profile_host->UsesRemoteViews() && use_remote_cocoa) {
+      app_state->multi_profile_host->EnsureRemoteCocoaApplication();
+    }
     UpdateAppProfileMenu(app_state);
   }
 
