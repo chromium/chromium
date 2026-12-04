@@ -24,6 +24,7 @@
 #include "ash/capture_mode/null_capture_mode_session.h"
 #include "ash/capture_mode/search_results_panel.h"
 #include "ash/capture_mode/sunfish_scanner_feature_watcher.h"
+#include "ash/capture_mode/video_recording_watcher.h"
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
 #include "ash/constants/notifier_catalogs.h"
@@ -750,6 +751,12 @@ void CaptureModeController::RegisterProfilePrefs(PrefRegistrySimple* registry) {
                                 /*default_value=*/false);
   registry->RegisterBooleanPref(kCanShowSunfishRegionNudge,
                                 /*default_value=*/true);
+}
+
+bool CaptureModeController::is_recording_in_progress() const {
+  return is_initializing_recording_ ||
+         (video_recording_watcher_ &&
+          !video_recording_watcher_->is_shutting_down());
 }
 
 SearchResultsPanel* CaptureModeController::GetSearchResultsPanel() const {

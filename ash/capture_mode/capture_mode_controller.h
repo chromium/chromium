@@ -13,10 +13,8 @@
 #include <vector>
 
 #include "ash/ash_export.h"
-#include "ash/capture_mode/capture_mode_education_controller.h"
 #include "ash/capture_mode/capture_mode_metrics.h"
 #include "ash/capture_mode/capture_mode_types.h"
-#include "ash/capture_mode/video_recording_watcher.h"
 #include "ash/public/cpp/capture_mode/capture_mode_delegate.h"
 #include "ash/public/cpp/session/session_observer.h"
 #include "ash/scanner/scanner_session.h"
@@ -43,6 +41,7 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
+#include "ui/views/widget/unique_widget_ptr.h"
 
 class PrefRegistrySimple;
 
@@ -57,13 +56,19 @@ class SimpleURLLoader;
 class SharedURLLoaderFactory;
 }  // namespace network
 
+namespace ui {
+class LocatedEvent;
+}  // namespace ui
+
 namespace ash {
 
 class CaptureModeBehavior;
 class CaptureModeCameraController;
+class CaptureModeEducationController;
 class CaptureModeObserver;
 class BaseCaptureModeSession;
 class SearchResultsPanel;
+class VideoRecordingWatcher;
 
 // Defines a callback type that will be invoked when an attempt to delete the
 // given `path` is completed with the given status `delete_successful`.
@@ -133,11 +138,7 @@ class ASH_EXPORT CaptureModeController
     return capture_mode_session_.get();
   }
   gfx::Rect user_capture_region() const { return user_capture_region_; }
-  bool is_recording_in_progress() const {
-    return is_initializing_recording_ ||
-           (video_recording_watcher_ &&
-            !video_recording_watcher_->is_shutting_down());
-  }
+  bool is_recording_in_progress() const;
   bool can_start_new_recording() const {
     // Even if recording stops, it takes a while for the video/gif file to be
     // fully finalized. Until that happens, a new recording is not allowed to

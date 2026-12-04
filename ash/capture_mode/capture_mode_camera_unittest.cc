@@ -27,6 +27,7 @@
 #include "ash/capture_mode/fake_folder_selection_dialog_factory.h"
 #include "ash/capture_mode/fake_video_source_provider.h"
 #include "ash/capture_mode/test_capture_mode_delegate.h"
+#include "ash/capture_mode/video_recording_watcher.h"
 #include "ash/display/window_tree_host_manager.h"
 #include "ash/frame_sink/frame_sink_holder.h"
 #include "ash/public/cpp/capture_mode/capture_mode_test_api.h"
