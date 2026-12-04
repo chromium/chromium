@@ -84,6 +84,8 @@ class MAYBE_RenderFrameAudioInputStreamFactoryTest
   }
 
   void TearDown() override {
+    RenderFrameAudioInputStreamFactory::
+        SetLoopbackSourceLookedUpCallbackForTesting(base::NullCallback());
     ForwardingAudioStreamFactory::OverrideAudioStreamFactoryBinderForTesting(
         base::NullCallback());
     audio_manager_.Shutdown();
@@ -260,6 +262,27 @@ class MAYBE_RenderFrameAudioInputStreamFactoryTest
         .session_id();
   }
 
+  base::UnguessableToken GenerateWebContentsAudioStream(
+      WebContents* source_contents) {
+    RenderFrameHost* main_frame = source_contents->GetPrimaryMainFrame();
+    WebContentsMediaCaptureId capture_id(
+        main_frame->GetProcess()->GetDeprecatedID(),
+        main_frame->GetRoutingID());
+
+    url::Origin origin = url::Origin::Create(GURL("https://test.com"));
+    DesktopMediaID media_id(DesktopMediaID::TYPE_WEB_CONTENTS,
+                            DesktopMediaID::kNullId, capture_id);
+    std::string stream_id =
+        DesktopStreamsRegistry::GetInstance()->RegisterStream(
+            main_rfh()->GetProcess()->GetDeprecatedID(),
+            main_rfh()->GetRoutingID(), origin, media_id,
+            kRegistryStreamTypeTab);
+
+    return GenerateAudioStream(
+        blink::mojom::MediaStreamType::GUM_TAB_AUDIO_CAPTURE, stream_id,
+        origin);
+  }
+
   const media::AudioParameters kParams =
       media::AudioParameters::UnavailableDeviceParams();
   const std::string kDeviceId = "test id";
@@ -310,19 +333,8 @@ TEST_F(MAYBE_RenderFrameAudioInputStreamFactoryTest,
       factory_remote.BindNewPipeAndPassReceiver(), media_stream_manager_.get(),
       main_rfh());
 
-  RenderFrameHost* main_frame = source_contents->GetPrimaryMainFrame();
-  WebContentsMediaCaptureId capture_id(
-      main_frame->GetProcess()->GetDeprecatedID(), main_frame->GetRoutingID());
-
-  url::Origin origin = url::Origin::Create(GURL("https://test.com"));
-  DesktopMediaID media_id(DesktopMediaID::TYPE_WEB_CONTENTS,
-                          DesktopMediaID::kNullId, capture_id);
-  std::string stream_id = DesktopStreamsRegistry::GetInstance()->RegisterStream(
-      main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
-      origin, media_id, kRegistryStreamTypeTab);
-
-  base::UnguessableToken session_id = GenerateAudioStream(
-      blink::mojom::MediaStreamType::GUM_TAB_AUDIO_CAPTURE, stream_id, origin);
+  base::UnguessableToken session_id =
+      GenerateWebContentsAudioStream(source_contents.get());
 
   mojo::PendingRemote<blink::mojom::RendererAudioInputStreamFactoryClient>
       client;
@@ -343,19 +355,8 @@ TEST_F(MAYBE_RenderFrameAudioInputStreamFactoryTest,
       factory_remote.BindNewPipeAndPassReceiver(), media_stream_manager_.get(),
       main_rfh());
 
-  RenderFrameHost* main_frame = source_contents->GetPrimaryMainFrame();
-  WebContentsMediaCaptureId capture_id(
-      main_frame->GetProcess()->GetDeprecatedID(), main_frame->GetRoutingID());
-
-  url::Origin origin = url::Origin::Create(GURL("https://test.com"));
-  DesktopMediaID media_id(DesktopMediaID::TYPE_WEB_CONTENTS,
-                          DesktopMediaID::kNullId, capture_id);
-  std::string stream_id = DesktopStreamsRegistry::GetInstance()->RegisterStream(
-      main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
-      origin, media_id, kRegistryStreamTypeTab);
-
-  base::UnguessableToken session_id = GenerateAudioStream(
-      blink::mojom::MediaStreamType::GUM_TAB_AUDIO_CAPTURE, stream_id, origin);
+  base::UnguessableToken session_id =
+      GenerateWebContentsAudioStream(source_contents.get());
 
   source_contents.reset();
   mojo::PendingRemote<blink::mojom::RendererAudioInputStreamFactoryClient>
@@ -574,19 +575,8 @@ TEST_F(MAYBE_RenderFrameAudioInputStreamFactoryTest,
       factory_remote.BindNewPipeAndPassReceiver(), media_stream_manager_.get(),
       main_rfh());
 
-  RenderFrameHost* main_frame = source_contents->GetPrimaryMainFrame();
-  WebContentsMediaCaptureId capture_id(
-      main_frame->GetProcess()->GetDeprecatedID(), main_frame->GetRoutingID());
-
-  url::Origin origin = url::Origin::Create(GURL("https://test.com"));
-  DesktopMediaID media_id(DesktopMediaID::TYPE_WEB_CONTENTS,
-                          DesktopMediaID::kNullId, capture_id);
-  std::string stream_id = DesktopStreamsRegistry::GetInstance()->RegisterStream(
-      main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
-      origin, media_id, kRegistryStreamTypeTab);
-
-  base::UnguessableToken session_id = GenerateAudioStream(
-      blink::mojom::MediaStreamType::GUM_TAB_AUDIO_CAPTURE, stream_id, origin);
+  base::UnguessableToken session_id =
+      GenerateWebContentsAudioStream(source_contents.get());
 
   FakeRendererAudioInputStreamFactoryClient fake_client;
   mojo::Receiver<blink::mojom::RendererAudioInputStreamFactoryClient>
@@ -616,19 +606,8 @@ TEST_F(MAYBE_RenderFrameAudioInputStreamFactoryTest,
       factory_remote.BindNewPipeAndPassReceiver(), media_stream_manager_.get(),
       main_rfh());
 
-  RenderFrameHost* main_frame = source_contents->GetPrimaryMainFrame();
-  WebContentsMediaCaptureId capture_id(
-      main_frame->GetProcess()->GetDeprecatedID(), main_frame->GetRoutingID());
-
-  url::Origin origin = url::Origin::Create(GURL("https://test.com"));
-  DesktopMediaID media_id(DesktopMediaID::TYPE_WEB_CONTENTS,
-                          DesktopMediaID::kNullId, capture_id);
-  std::string stream_id = DesktopStreamsRegistry::GetInstance()->RegisterStream(
-      main_rfh()->GetProcess()->GetDeprecatedID(), main_rfh()->GetRoutingID(),
-      origin, media_id, kRegistryStreamTypeTab);
-
-  base::UnguessableToken session_id = GenerateAudioStream(
-      blink::mojom::MediaStreamType::GUM_TAB_AUDIO_CAPTURE, stream_id, origin);
+  base::UnguessableToken session_id =
+      GenerateWebContentsAudioStream(source_contents.get());
 
   // Ensure the factory receiver is bound before sending CreateStream.
   factory_remote.FlushForTesting();
@@ -656,6 +635,48 @@ TEST_F(MAYBE_RenderFrameAudioInputStreamFactoryTest,
 
   EXPECT_TRUE(client_disconnected);
   EXPECT_FALSE(!!audio_service_stream_factory_.last_created_loopback_callback);
+}
+
+TEST_F(MAYBE_RenderFrameAudioInputStreamFactoryTest,
+       DestroyCaptureSourceDuringWebContentsCaptureSetup_Fails) {
+  std::unique_ptr<WebContents> source_contents = CreateTestWebContents();
+  mojo::Remote<blink::mojom::RendererAudioInputStreamFactory> factory_remote;
+  RenderFrameAudioInputStreamFactory factory(
+      factory_remote.BindNewPipeAndPassReceiver(), media_stream_manager_.get(),
+      main_rfh());
+
+  base::UnguessableToken session_id =
+      GenerateWebContentsAudioStream(source_contents.get());
+
+  // Destroy `source_contents` right after GetLoopbackSourceOnUIThread() takes
+  // a WeakPtr to its ForwardingAudioStreamFactory::Core so that ~Core() is
+  // queued on the IO thread ahead of the CreateLoopbackStream() reply while
+  // `session_id` remains open.
+  RenderFrameAudioInputStreamFactory::
+      SetLoopbackSourceLookedUpCallbackForTesting(
+          base::BindLambdaForTesting([&]() { source_contents.reset(); }));
+
+  FakeRendererAudioInputStreamFactoryClient fake_client;
+  mojo::Receiver<blink::mojom::RendererAudioInputStreamFactoryClient>
+      client_receiver(&fake_client);
+  factory_remote->CreateStream(client_receiver.BindNewPipeAndPassRemote(),
+                               session_id, kParams, kAGC, kSharedMemoryCount,
+                               nullptr);
+  bool client_disconnected = false;
+  client_receiver.set_disconnect_handler(
+      base::BindLambdaForTesting([&]() { client_disconnected = true; }));
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return client_disconnected ||
+           !!audio_service_stream_factory_.last_created_loopback_callback;
+  }));
+
+  // The callback ran, so the source was destroyed after a successful lookup.
+  EXPECT_FALSE(source_contents);
+  EXPECT_TRUE(client_disconnected);
+  EXPECT_FALSE(!!audio_service_stream_factory_.last_created_loopback_callback);
+  EXPECT_NE(audio_input_device_manager()->GetOpenedDeviceById(session_id),
+            nullptr);
 }
 
 }  // namespace content
