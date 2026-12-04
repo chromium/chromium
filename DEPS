@@ -2245,7 +2245,7 @@ deps = {
   # Tools used when building Chrome for Chrome OS. This affects both the Simple
   # Chrome workflow, as well as the chromeos-chrome ebuild.
   'src/third_party/chromite': {
-      'url': Var('chromium_git') + '/chromiumos/chromite.git' + '@' + '9faad3f75d0383b1500b7de334e8410769ed5c73',
+      'url': Var('chromium_git') + '/chromiumos/chromite.git' + '@' + 'd60841682cff815d75078bf9e2f8d2927c9ae232',
       'condition': 'checkout_chromeos',
   },
 
