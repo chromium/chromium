@@ -3125,6 +3125,43 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorBrowserTest,
   EXPECT_EQ(future.Get(), SigninInterceptionResult::kNotDisplayed);
 }
 
+// Tests that enterprise interception UI and error dialogs on a detached
+// WebContents finish cleanly without crashing.
+IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorBrowserTest,
+                       EnterpriseInterceptionOnDetachedWebContents) {
+  GURL intercepted_url = embedded_test_server()->GetURL("/defaultresponse");
+  content::WebContents* web_contents = AddTab(intercepted_url);
+  ASSERT_TRUE(web_contents);
+
+  int tab_index =
+      browser()->GetTabStripModel()->GetIndexOfWebContents(web_contents);
+  ASSERT_NE(tab_index, TabStripModel::kNoTab);
+  std::unique_ptr<content::WebContents> detached_contents =
+      browser()->GetTabStripModel()->DetachWebContentsAtForInsertion(tab_index);
+  ASSERT_TRUE(detached_contents);
+
+  AccountInfo intercepted_account =
+      MakeAccountInfoAvailableAndUpdate("alice@example.com", "example.com");
+  WebSigninInterceptor::Delegate::BubbleParameters bubble_parameters(
+      WebSigninInterceptor::SigninInterceptionType::kEnterpriseForced,
+      intercepted_account, AccountInfo());
+
+  DiceWebSigninInterceptorDelegate real_delegate;
+  EXPECT_FALSE(real_delegate.IsSigninInterceptionSupported(*detached_contents));
+
+  base::test::TestFuture<SigninInterceptionResult> future;
+  std::unique_ptr<ScopedWebSigninInterceptionBubbleHandle> handle =
+      real_delegate.ShowSigninInterceptionBubble(
+          detached_contents.get(), bubble_parameters, future.GetCallback());
+  EXPECT_EQ(handle, nullptr);
+  EXPECT_EQ(future.Get(), SigninInterceptionResult::kNotDisplayed);
+
+  real_delegate.ShowSigninError(
+      detached_contents.get(),
+      SigninUIError::UsernameNotAllowedByPatternFromPrefs(
+          intercepted_account.GetEmail()));
+}
+
 // Tests the complete interception flow including profile and browser creation.
 IN_PROC_BROWSER_TEST_F(
     DiceWebSigninInterceptorBrowserTest,

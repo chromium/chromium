@@ -2227,6 +2227,116 @@ TEST_F(
       signin_metrics::AccessPoint::kEnterpriseDialogAfterSigninInterception, 1);
 }
 
+TEST_F(DiceWebSigninInterceptorTest,
+       ConsumerAccountForcedEnterpriseInterceptionOnEmptyProfile_Declined) {
+  base::ListValue profile_separation_exception_list;
+  profile_separation_exception_list.Append(base::Value("notexample.com"));
+  profile()->GetPrefs()->SetList(prefs::kProfileSeparationDomainExceptionList,
+                                 std::move(profile_separation_exception_list));
+
+  base::HistogramTester histogram_tester;
+  AccountInfo account_info =
+      identity_test_env()->MakeAccountAvailable("alice@gmail.com");
+  MakeValidAccountInfo(&account_info);
+  identity_test_env()->UpdateAccountInfoForAccount(account_info);
+
+  WebSigninInterceptor::Delegate::BubbleParameters expected_parameters(
+      WebSigninInterceptor::SigninInterceptionType::kEnterpriseForced,
+      account_info, AccountInfo(), SkColor(),
+      /*show_link_data_option=*/true, /*show_managed_disclaimer=*/false);
+  EXPECT_CALL(*mock_delegate(),
+              ShowSigninInterceptionBubble(
+                  web_contents(), MatchBubbleParameters(expected_parameters),
+                  testing::_))
+      .WillOnce(testing::WithArg<2>(
+          [](base::OnceCallback<void(SigninInterceptionResult)> callback) {
+            std::move(callback).Run(SigninInterceptionResult::kDeclined);
+            return nullptr;
+          }));
+
+  MaybeIntercept(account_info.GetAccountId());
+  EXPECT_FALSE(interceptor()->is_interception_in_progress());
+  EXPECT_FALSE(profile()
+                   ->GetPrefs()
+                   ->GetDict(prefs::kProfileCreationInterceptionDeclined)
+                   .empty());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.Enterprise.WorkProfile.ProfileCreatedwithPolicyUnset", false, 1);
+
+  // Account removal is deferred via PostTask and does not happen synchronously.
+  EXPECT_TRUE(
+      identity_test_env()->identity_manager()->HasAccountWithRefreshToken(
+          account_info.GetAccountId()));
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return !identity_test_env()->identity_manager()->HasAccountWithRefreshToken(
+        account_info.GetAccountId());
+  }));
+}
+
+TEST_F(DiceWebSigninInterceptorTest,
+       ForcedEnterpriseInterceptionBubbleNotDisplayedDuringCapabilitiesUpdate) {
+  profile()->GetPrefs()->SetString(prefs::kManagedAccountsSigninRestriction,
+                                   "primary_account_strict");
+  AccountInfo account_info =
+      identity_test_env()->MakeAccountAvailable("alice@example.com");
+  MakeValidAccountInfoWithoutCapabilities(&account_info, "example.com");
+  identity_test_env()->UpdateAccountInfoForAccount(account_info);
+
+  policy::UserManagementStatus management_status;
+  management_status.is_account_managed = true;
+  management_status.is_chrome_profile_management_enabled = true;
+  interceptor()->SetInterceptedAccountManagementStatusForTesting(
+      management_status);
+
+  base::HistogramTester histogram_tester;
+  interceptor()->MaybeInterceptWebSignin(
+      web_contents(), account_info.GetAccountId(),
+      signin_metrics::AccessPoint::kWebSignin, /*is_new_account=*/true,
+      /*is_chrome_signin=*/false,
+      /*primary_is_connected=*/signin::Tribool::kUnknown);
+  EXPECT_TRUE(interceptor()->is_interception_in_progress());
+
+  // Simulate the delegate synchronously reporting `kNotDisplayed` (for example,
+  // when the `WebContents` is no longer attached to a browser tab) when the
+  // account capabilities update arrives.
+  EXPECT_CALL(
+      *mock_delegate(),
+      ShowSigninInterceptionBubble(
+          web_contents(),
+          testing::Field(
+              &WebSigninInterceptor::Delegate::BubbleParameters::
+                  interception_type,
+              WebSigninInterceptor::SigninInterceptionType::kEnterpriseForced),
+          testing::_))
+      .WillOnce(testing::WithArg<2>(
+          [](base::OnceCallback<void(SigninInterceptionResult)> callback) {
+            std::move(callback).Run(SigninInterceptionResult::kNotDisplayed);
+            return nullptr;
+          }));
+
+  MakeValidAccountCapabilities(&account_info);
+  identity_test_env()->UpdateAccountInfoForAccount(account_info);
+
+  EXPECT_FALSE(interceptor()->is_interception_in_progress());
+  EXPECT_TRUE(profile()
+                  ->GetPrefs()
+                  ->GetDict(prefs::kProfileCreationInterceptionDeclined)
+                  .empty());
+  histogram_tester.ExpectTotalCount(
+      "Signin.Enterprise.WorkProfile.ProfileCreatedWithPolicySet", 0);
+  histogram_tester.ExpectTotalCount(
+      "Signin.Enterprise.WorkProfile.ProfileCreatedwithPolicyUnset", 0);
+
+  // Account removal is deferred via PostTask and does not happen synchronously.
+  EXPECT_TRUE(
+      identity_test_env()->identity_manager()->HasAccountWithRefreshToken(
+          account_info.GetAccountId()));
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return !identity_test_env()->identity_manager()->HasAccountWithRefreshToken(
+        account_info.GetAccountId());
+  }));
+}
+
 TEST_F(DiceWebSigninInterceptorTest, ConsumerAccountAllowedOnEmptyProfile) {
   base::ListValue profile_separation_exception_list;
   profile_separation_exception_list.Append(base::Value("gmail.com"));
