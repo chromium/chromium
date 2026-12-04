@@ -25,10 +25,11 @@ class CORE_EXPORT ComputeIntersectionsContext {
   STACK_ALLOCATED();
 
  public:
-  ~ComputeIntersectionsContext() {
-    // GetAndResetNextRunDelay() must have been called.
-    CHECK_EQ(next_run_delay_, base::TimeDelta::Max());
-  }
+  explicit ComputeIntersectionsContext(const LocalFrameView& frame_view);
+  ComputeIntersectionsContext(const ComputeIntersectionsContext&) = delete;
+  ComputeIntersectionsContext& operator=(const ComputeIntersectionsContext&) =
+      delete;
+  ~ComputeIntersectionsContext();
 
   base::TimeTicks GetMonotonicTime();
   DOMHighResTimeStamp GetTimeStamp(const IntersectionObserver& observer);
@@ -39,6 +40,7 @@ class CORE_EXPORT ComputeIntersectionsContext {
   base::TimeDelta GetAndResetNextRunDelay();
 
  private:
+  LocalFrameView* local_root_view_;
   base::TimeTicks monotonic_time_;
   ExecutionContext* explicit_root_execution_context_ = nullptr;
   DOMHighResTimeStamp explicit_root_timestamp_ = -1;

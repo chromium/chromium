@@ -475,6 +475,7 @@ class CORE_EXPORT LocalFrameView final
   // run yet, they will execute here.
   void DidBeginMainFrame();
   bool InvalidationDisallowed() const;
+  bool IsComputingIntersections() const;
 
   void ScheduleVisualUpdateForVisualOverflowIfNeeded();
   void ScheduleVisualUpdateForPaintInvalidationIfNeeded();
@@ -1035,6 +1036,7 @@ class CORE_EXPORT LocalFrameView final
   friend class AllowThrottlingScope;
   friend class DisallowThrottlingScope;
   friend class ForceThrottlingScope;
+  friend class ComputeIntersectionsContext;
 
   PaintControllerPersistentData& EnsurePaintControllerPersistentData();
 
@@ -1341,6 +1343,9 @@ class CORE_EXPORT LocalFrameView final
   // 2) It won't force document lifecycle updates. Dirty layout will be treated
   //    as degenerate "not intersecting" status.
   bool needs_update_delayed_intersection_ = false;
+  // True while computing intersections for the local frame tree; only set on
+  // the local root LocalFrameView. Used to detect reentry.
+  bool computing_intersections_ = false;
 
   mojom::blink::ViewportIntersectionState last_intersection_state_;
 

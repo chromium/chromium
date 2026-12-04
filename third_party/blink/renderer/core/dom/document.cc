@@ -2725,8 +2725,11 @@ void Document::UpdateStyleAndLayoutTree(LayoutUpgrade& upgrade) {
 void Document::UpdateStyleAndLayoutTreeForThisDocument() {
   DCHECK(IsMainThread());
   DCHECK(ThreadState::Current()->IsAllocationAllowed());
-  if (!IsActive() || !View() || View()->ShouldThrottleRendering() ||
-      Lifecycle().LifecyclePostponed()) {
+  if (!IsActive() || !View()) {
+    return;
+  }
+  CHECK(!View()->IsComputingIntersections());
+  if (View()->ShouldThrottleRendering() || Lifecycle().LifecyclePostponed()) {
     return;
   }
 

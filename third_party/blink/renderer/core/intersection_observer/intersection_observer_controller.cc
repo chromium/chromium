@@ -11,12 +11,28 @@
 #include "third_party/blink/renderer/core/frame/frame_owner.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/intersection_observer/intersection_observation.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 
 namespace blink {
+
+ComputeIntersectionsContext::ComputeIntersectionsContext(
+    const LocalFrameView& frame_view)
+    : local_root_view_(frame_view.GetFrame().LocalFrameRoot().View()) {
+  CHECK(local_root_view_);
+  CHECK(!local_root_view_->computing_intersections_);
+  local_root_view_->computing_intersections_ = true;
+}
+
+ComputeIntersectionsContext::~ComputeIntersectionsContext() {
+  // GetAndResetNextRunDelay() must have been called.
+  CHECK_EQ(next_run_delay_, base::TimeDelta::Max());
+  CHECK(local_root_view_->computing_intersections_);
+  local_root_view_->computing_intersections_ = false;
+}
 
 base::TimeTicks ComputeIntersectionsContext::GetMonotonicTime() {
   if (monotonic_time_.is_null()) {

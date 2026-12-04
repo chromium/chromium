@@ -1114,6 +1114,13 @@ bool LocalFrameView::InvalidationDisallowed() const {
   return GetFrame().LocalFrameRoot().View()->invalidation_disallowed_;
 }
 
+bool LocalFrameView::IsComputingIntersections() const {
+  if (LocalFrameView* root_view = GetFrame().LocalFrameRoot().View()) {
+    return root_view->computing_intersections_;
+  }
+  return false;
+}
+
 void LocalFrameView::WillCommit() {
   bool needs_post_lifecycle_steps_before_commit = false;
   if (RuntimeEnabledFeatures::CanvasDrawElementEnabled(
@@ -1146,6 +1153,7 @@ void LocalFrameView::DidBeginMainFrame() {
 }
 
 void LocalFrameView::RunPostLifecycleSteps() {
+  CHECK(!IsComputingIntersections());
   {
     InvalidationDisallowedScope invalidation_disallowed(*this);
     AllowThrottlingScope allow_throttling(*this);
@@ -1289,9 +1297,11 @@ void LocalFrameView::RunIntersectionObserverSteps() {
       GetMetricsAggregator(),
       LocalFrameMetricsAggregator::kIntersectionObservation);
 
-  ComputeIntersectionsContext context;
-  UpdateViewportIntersectionsForSubtree(
-      {IntersectionObservation::kUpdateTracking}, context);
+  {
+    ComputeIntersectionsContext context(*this);
+    UpdateViewportIntersectionsForSubtree(
+        {IntersectionObservation::kUpdateTracking}, context);
+  }
 
 #if DCHECK_IS_ON()
   DCHECK(was_dirty || !NeedsLayout());
@@ -1306,7 +1316,10 @@ void LocalFrameView::ForceUpdateViewportIntersections() {
   DisallowThrottlingScope disallow_throttling(*this);
   UpdateAllLifecyclePhasesExceptPaint(
       DocumentUpdateReason::kIntersectionObservation);
-  ComputeIntersectionsContext context;
+  if (!GetFrame().GetDocument()->IsActive()) {
+    return;
+  }
+  ComputeIntersectionsContext context(*this);
   UpdateViewportIntersectionsForSubtree(
       {IntersectionObservation::kImplicitRootObserversNeedUpdate,
        IntersectionObservation::kIgnoreDelay},
@@ -1874,8 +1887,10 @@ bool LocalFrameView::RunPostLayoutIntersectionObserverSteps() {
   DCHECK(frame_->IsLocalRoot());
   DCHECK(Lifecycle().GetState() >= DocumentLifecycle::kPrePaintClean);
 
-  ComputeIntersectionsContext context;
-  ComputePostLayoutIntersections({}, context);
+  {
+    ComputeIntersectionsContext context(*this);
+    ComputePostLayoutIntersections({}, context);
+  }
 
   bool needs_more_lifecycle_steps = false;
   ForAllNonThrottledLocalFrameViews(
@@ -2641,6 +2656,7 @@ void LocalFrameView::PrepareForLifecycleUpdateRecursive() {
 bool LocalFrameView::UpdateLifecyclePhases(
     DocumentLifecycle::LifecycleState target_state,
     DocumentUpdateReason reason) {
+  CHECK(!IsComputingIntersections());
   // If the lifecycle is postponed, which can happen if the inspector requests
   // it, then we shouldn't update any lifecycle phases.
   if (frame_->GetDocument() &&
@@ -3339,6 +3355,7 @@ bool LocalFrameView::AnyFrameIsPrintingOrPaintingPreview() {
 }
 
 void LocalFrameView::RunPaintLifecyclePhase(PaintBenchmarkMode benchmark_mode) {
+  CHECK(!IsComputingIntersections());
   DCHECK(ScriptForbiddenScope::WillBeScriptForbidden());
   DCHECK(LocalFrameTreeAllowsThrottling());
   TRACE_EVENT0("blink,benchmark", "LocalFrameView::RunPaintLifecyclePhase");
