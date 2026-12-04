@@ -179,7 +179,8 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   AppLaunchConfiguration config;
   config.features_disabled.push_back(web::features::kSmoothScrollingDefault);
   config.features_disabled.push_back(kFullscreenRefactoring);
-  // TODO(crbug.com/511992708): Fix these tests when Chrome Next is enabled.
+  // Legacy fullscreen tests must disable `kChromeNextIa` because it forces
+  // `IsFullscreenRefactoringEnabled()` to return true.
   config.features_disabled.push_back(kChromeNextIa);
   config.features_enabled.push_back(kHideToolbar);
   return config;
@@ -1449,7 +1450,8 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   config.features_disabled.push_back(
       web::features::kSmoothScrollingUseDelegate);
   config.features_disabled.push_back(kFullscreenRefactoring);
-  // TODO(crbug.com/511992708): Fix these tests when Chrome Next is enabled.
+  // Legacy fullscreen tests must disable `kChromeNextIa` because it forces
+  // `IsFullscreenRefactoringEnabled()` to return true.
   config.features_disabled.push_back(kChromeNextIa);
   return config;
 }
@@ -1544,7 +1546,8 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   config.features_enabled.push_back(web::features::kSmoothScrollingUseDelegate);
   config.features_enabled.push_back(kHideToolbar);
   config.features_disabled.push_back(kFullscreenRefactoring);
-  // TODO(crbug.com/511992708): Fix these tests when Chrome Next is enabled.
+  // Legacy fullscreen tests must disable `kChromeNextIa` because it forces
+  // `IsFullscreenRefactoringEnabled()` to return true.
   config.features_disabled.push_back(kChromeNextIa);
   return config;
 }

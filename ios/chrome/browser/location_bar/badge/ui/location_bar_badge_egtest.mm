@@ -20,7 +20,6 @@
 #import "ios/chrome/browser/location_bar/badge/ui/location_bar_badge_constants.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_test_app_interface.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
@@ -33,9 +32,11 @@
 
 namespace {
 
-// Returns the matcher for the Ask Gemini chip.
+// Returns a matcher for the visible Ask Gemini chip, disambiguating when both
+// top and bottom location bars are mounted.
 id<GREYMatcher> AskGeminiChipMatcher() {
-  return grey_accessibilityID(kLocationBarBadgeLabelIdentifier);
+  return grey_allOf(grey_accessibilityID(kLocationBarBadgeLabelIdentifier),
+                    grey_sufficientlyVisible(), nil);
 }
 
 std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
@@ -56,8 +57,6 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
 - (AppLaunchConfiguration)appConfigurationForTestCase {
   AppLaunchConfiguration config = [super appConfigurationForTestCase];
   config.features_enabled.push_back(kPageActionMenu);
-  // TODO(crbug.com/511992708): Fix these tests when Chrome Next is enabled.
-  config.features_disabled.push_back(kChromeNextIa);
   if (![self isRunningTest:
                  @selector(testAskGeminiChipDoesNotShowForNonConsentedUsers)]) {
     config.features_enabled.push_back(kAskGeminiChipIgnoreCriteria);
@@ -163,7 +162,7 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   [ChromeEarlGrey loadURL:self.testServer->GetURL("/echo")];
   [ChromeEarlGrey waitForWebStateContainingText:"/echo"];
   [ChromeEarlGrey
-      waitForNotSufficientlyVisibleElementWithMatcher:AskGeminiChipMatcher()];
+      waitForUIElementToDisappearWithMatcher:AskGeminiChipMatcher()];
 }
 
 // Tests that the Ask Gemini chip appears when the omnibox is at the bottom.
@@ -178,7 +177,7 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   [ChromeEarlGrey loadURL:self.testServer->GetURL("/echo")];
   [ChromeEarlGrey waitForWebStateContainingText:"/echo"];
   [ChromeEarlGrey
-      waitForNotSufficientlyVisibleElementWithMatcher:AskGeminiChipMatcher()];
+      waitForUIElementToDisappearWithMatcher:AskGeminiChipMatcher()];
 }
 
 // Tests that the "Ignore Criteria" flag forces the Ask Gemini chip to show.
@@ -201,14 +200,13 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   // Show the chip once.
   [ChromeEarlGrey loadURL:self.testServer->GetURL("/echo")];
   [ChromeEarlGrey waitForWebStateContainingText:"/echo"];
-  [ChromeEarlGrey
-      waitForSufficientlyVisibleElementWithMatcher:AskGeminiChipMatcher()];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:AskGeminiChipMatcher()];
 
   // Try to show the chip again, it should be throttled.
   [ChromeEarlGrey loadURL:self.testServer->GetURL("/echo_safe_page")];
   [ChromeEarlGrey waitForWebStateContainingText:"/echo_safe_page"];
   [ChromeEarlGrey
-      waitForNotSufficientlyVisibleElementWithMatcher:AskGeminiChipMatcher()];
+      waitForUIElementToDisappearWithMatcher:AskGeminiChipMatcher()];
 
   // Set the last displayed time to more than 2 hours ago.
   time = base::Time::Now() - base::Hours(3);
@@ -219,8 +217,7 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   // The chip should be shown again.
   [ChromeEarlGrey loadURL:self.testServer->GetURL("/echo")];
   [ChromeEarlGrey waitForWebStateContainingText:"/echo"];
-  [ChromeEarlGrey
-      waitForSufficientlyVisibleElementWithMatcher:AskGeminiChipMatcher()];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:AskGeminiChipMatcher()];
 }
 // Tests that the Ask Gemini chip appears even when the Reader Mode large
 // entrypoint is enabled.
