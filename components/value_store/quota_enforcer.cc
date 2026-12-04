@@ -27,12 +27,6 @@ QuotaEnforcer::ScopedQuotaTransaction::ScopedQuotaTransaction(
     QuotaEnforcer* enforcer)
     : enforcer_(enforcer) {
   CHECK(enforcer_);
-  if (!enforcer_->NeedsQuotaCalculation()) {
-    return;
-  }
-  enforcer_->LazyCalculateUsage();
-  staged_used_total_ = enforcer_->used_total_;
-  staged_used_per_setting_ = enforcer_->used_per_setting_;
 }
 
 QuotaEnforcer::ScopedQuotaTransaction::~ScopedQuotaTransaction() = default;
@@ -43,7 +37,7 @@ ValueStore::Status QuotaEnforcer::ScopedQuotaTransaction::Stage(
     const base::Value& value,
     std::optional<std::string>* value_as_json) {
   CHECK(!committed_);
-  if (!enforcer_->NeedsQuotaCalculation()) {
+  if (!PrepareStaging(options)) {
     return Status();
   }
   if (Status status = StageKey(options, key, value, value_as_json);
@@ -58,7 +52,7 @@ ValueStore::Status QuotaEnforcer::ScopedQuotaTransaction::Stage(
     const base::DictValue& settings,
     std::vector<std::string>* serialized_values) {
   CHECK(!committed_);
-  if (!enforcer_->NeedsQuotaCalculation()) {
+  if (!PrepareStaging(options)) {
     return Status();
   }
   const bool retain_json =
@@ -84,10 +78,29 @@ ValueStore::Status QuotaEnforcer::ScopedQuotaTransaction::Stage(
 void QuotaEnforcer::ScopedQuotaTransaction::Commit() {
   CHECK(!committed_);
   committed_ = true;
-  if (enforcer_->usage_calculated_) {
+  if (staged_ && enforcer_->usage_calculated_) {
     enforcer_->used_total_ = staged_used_total_;
     enforcer_->used_per_setting_ = std::move(staged_used_per_setting_);
   }
+}
+
+bool QuotaEnforcer::ScopedQuotaTransaction::PrepareStaging(
+    WriteOptions options) {
+  if (!enforcer_->NeedsQuotaCalculation()) {
+    return false;
+  }
+  // Writes that ignore quota don't need the usage, so they only keep it up to
+  // date once it has been calculated.
+  if ((options & IGNORE_QUOTA) && !enforcer_->usage_calculated_) {
+    return false;
+  }
+  if (!staged_) {
+    enforcer_->LazyCalculateUsage();
+    staged_used_total_ = enforcer_->used_total_;
+    staged_used_per_setting_ = enforcer_->used_per_setting_;
+    staged_ = true;
+  }
+  return true;
 }
 
 ValueStore::Status QuotaEnforcer::ScopedQuotaTransaction::StageKey(
@@ -95,9 +108,6 @@ ValueStore::Status QuotaEnforcer::ScopedQuotaTransaction::StageKey(
     const std::string& key,
     const base::Value& value,
     std::optional<std::string>* value_as_json) {
-  if (!enforcer_->NeedsQuotaCalculation()) {
-    return Status();
-  }
   const bool retain_json =
       value_as_json &&
       base::FeatureList::IsEnabled(kOptimizeValueStoreQuotaEnforcement);

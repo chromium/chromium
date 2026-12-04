@@ -626,6 +626,44 @@ TEST_F(QuotaEnforcerTest, UnoptimizedQuotaCalculationCallsGet) {
   EXPECT_EQ(2, storage_->write_count());
 }
 
+TEST_F(QuotaEnforcerTest, IgnoreQuotaWritesDoNotCalculateUsage) {
+  for (bool optimize_quota : {false, true}) {
+    SCOPED_TRACE(optimize_quota);
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatureState(kOptimizeValueStoreQuotaEnforcement,
+                                      optimize_quota);
+    storage_ = std::make_unique<TestingValueStore>();
+    storage_->Set(DEFAULTS, "existing", byte_value_16_);
+    CreateStorage(100, 50, 5);
+
+    // Usage is calculated with Get() when the feature is disabled, and with
+    // CalculateUsage() when it's enabled.
+    auto usage_calculations = [this] {
+      return storage_->read_count() + storage_->calculate_usage_count();
+    };
+
+    // Writes that ignore quota shouldn't read the whole store to calculate
+    // usage.
+    EXPECT_TRUE(
+        storage_->Set(IGNORE_QUOTA, "a", byte_value_256_).status().ok());
+    base::DictValue batch;
+    batch.Set("b", byte_value_1_.Clone());
+    EXPECT_TRUE(storage_->Set(IGNORE_QUOTA, batch).status().ok());
+    EXPECT_TRUE(storage_->Remove("b").status().ok());
+    EXPECT_EQ(0, usage_calculations());
+
+    // Usage is still calculated on demand and includes those writes.
+    EXPECT_EQ(281u, storage_->GetBytesInUse());
+    EXPECT_EQ(1, usage_calculations());
+
+    // Once calculated, writes that ignore quota keep it up to date.
+    EXPECT_TRUE(storage_->Set(IGNORE_QUOTA, "a", byte_value_16_).status().ok());
+    EXPECT_EQ(17u, storage_->GetBytesInUse("a"));
+    EXPECT_EQ(41u, storage_->GetBytesInUse());
+    EXPECT_EQ(1, usage_calculations());
+  }
+}
+
 TEST_F(QuotaEnforcerTest, EarlyExitBeforeCommitDiscardsStagedQuota) {
   CreateStorage(40, 20, 2);
   ASSERT_TRUE(storage_->Set(DEFAULTS, "a", byte_value_16_).status().ok());

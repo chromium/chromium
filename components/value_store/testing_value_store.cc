@@ -179,6 +179,7 @@ ValueStore::WriteResult TestingValueStore::Clear() {
 }
 
 bool TestingValueStore::CalculateUsage() {
+  calculate_usage_count_++;
   if (!status_.ok()) {
     return false;
   }

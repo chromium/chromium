@@ -36,6 +36,7 @@ class TestingValueStore : public QuotaEnforcer {
   // underlying value store have (or have not) happened.
   int read_count() { return read_count_; }
   int write_count() { return write_count_; }
+  int calculate_usage_count() { return calculate_usage_count_; }
 
   // ValueStore implementation.
   ReadResult GetKeys() override;
@@ -58,6 +59,7 @@ class TestingValueStore : public QuotaEnforcer {
   base::DictValue storage_;
   int read_count_ = 0;
   int write_count_ = 0;
+  int calculate_usage_count_ = 0;
   ValueStore::Status status_;
 };
 

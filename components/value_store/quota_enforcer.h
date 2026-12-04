@@ -62,6 +62,7 @@ class QuotaEnforcer : public ValueStore {
     // the serialized JSON when quota calculation is needed, the output
     // parameter is non-null, and `kOptimizeValueStoreQuotaEnforcement` is
     // enabled, so the backing store can reuse it without re-serializing.
+    // `IGNORE_QUOTA` writes only update the usage if it is already calculated.
     Status Stage(WriteOptions options,
                  const std::string& key,
                  const base::Value& value,
@@ -73,6 +74,11 @@ class QuotaEnforcer : public ValueStore {
     void Commit();
 
    private:
+    // Called by Stage() before staging any key. Returns false if a write with
+    // `options` doesn't need to stage quota. Otherwise calculates the usage if
+    // needed and copies it to stage the write on top of.
+    bool PrepareStaging(WriteOptions options);
+
     Status StageKey(WriteOptions options,
                     const std::string& key,
                     const base::Value& value,
@@ -82,6 +88,7 @@ class QuotaEnforcer : public ValueStore {
     QuotaEnforcer* const enforcer_;
     size_t staged_used_total_ = 0;
     std::map<std::string, size_t> staged_used_per_setting_;
+    bool staged_ = false;
     bool committed_ = false;
   };
 

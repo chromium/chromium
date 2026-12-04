@@ -359,6 +359,48 @@ TEST_F(LeveldbValueStoreUnitTest, QuotaEnforcementSingleAndBatchSet) {
   }
 }
 
+TEST_F(LeveldbValueStoreUnitTest, IgnoreQuotaWritesBeforeUsageIsCalculated) {
+  for (bool optimize_quota : {false, true}) {
+    SCOPED_TRACE(optimize_quota);
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatureState(kOptimizeValueStoreQuotaEnforcement,
+                                      optimize_quota);
+    ASSERT_TRUE(store()->Clear().status().ok());
+
+    QuotaEnforcer::Limits limits;
+    limits.quota_bytes = 25;
+    limits.quota_bytes_per_item = 15;
+    limits.max_items = 2;
+    store()->SetQuotaLimits(limits);
+
+    // Usage isn't calculated yet, so these writes aren't staged and
+    // AddToBatch() serializes the values itself.
+    // "k1" (2) + "\"this_item_is_too_long\"" (23) = 25 bytes.
+    EXPECT_TRUE(store()
+                    ->Set(ValueStore::IGNORE_QUOTA, "k1",
+                          base::Value("this_item_is_too_long"))
+                    .status()
+                    .ok());
+    base::DictValue batch;
+    batch.Set("k2", "val2");  // 2 + 6 = 8
+    batch.Set("k3", 3);       // 2 + 1 = 3
+    EXPECT_TRUE(store()->Set(ValueStore::IGNORE_QUOTA, batch).status().ok());
+
+    ValueStore::ReadResult result = store()->Get();
+    ASSERT_TRUE(result.status().ok());
+    EXPECT_EQ("this_item_is_too_long", *result.settings().FindString("k1"));
+    EXPECT_EQ("val2", *result.settings().FindString("k2"));
+    EXPECT_EQ(3, *result.settings().FindInt("k3"));
+
+    // The next write that enforces quota calculates usage from the database,
+    // which includes the writes above.
+    EXPECT_EQ(
+        ValueStore::QUOTA_EXCEEDED,
+        store()->Set(ValueStore::DEFAULTS, "k4", base::Value(4)).status().code);
+    EXPECT_EQ(36u, store()->GetBytesInUse());
+  }
+}
+
 TEST_F(LeveldbValueStoreUnitTest, QuotaUsageAfterInlineCorruptionRecovery) {
   base::test::ScopedFeatureList feature_list(
       kOptimizeValueStoreQuotaEnforcement);
