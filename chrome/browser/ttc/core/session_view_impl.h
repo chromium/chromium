@@ -45,7 +45,6 @@ class SessionViewImpl : public SessionView, public TtcViewDelegate {
   void OnSystemMicMuteChanged(bool muted, bool at_stream_start) override;
   void OnSpeakerVolumeWarning(SpeakerVolumeWarning warning) override;
   void OnPointerLocationsReported(base::span<const gfx::Point> points) override;
-  void OnPageRestricted(PageRestrictionReason reason) override;
 
   // TtcViewDelegate:
   void EndSessionAsync() override;

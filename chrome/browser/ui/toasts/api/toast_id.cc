@@ -150,8 +150,6 @@ std::string_view GetToastName(ToastId toast_id) {
       return "TtcSafetyBlockedError";
     case ToastId::kIndigoWebAndAppActivityOff:
       return "IndigoWebAndAppActivityOff";
-    case ToastId::kTtcPageRestricted:
-      return "TtcPageRestricted";
   }
 
   NOTREACHED();

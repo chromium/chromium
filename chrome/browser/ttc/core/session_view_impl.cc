@@ -123,10 +123,6 @@ void SessionViewImpl::OnPointerLocationsReported(
   }
 }
 
-void SessionViewImpl::OnPageRestricted(PageRestrictionReason reason) {
-  ShowToast(ToastId::kTtcPageRestricted);
-}
-
 void SessionViewImpl::EndSessionAsync() {
   delegate().EndSessionAsync();
 }

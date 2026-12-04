@@ -442,25 +442,6 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest, ToastShowsOnSystemMicMuted) {
   // clang-format on
 }
 
-IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest, ToastShowsOnRestrictedPage) {
-  // clang-format off
-  RunTestSequence(
-      StartSession(),
-      EnsureNotPresent(toasts::ToastView::kToastViewId),
-      Do([this]() {
-        ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
-                                                 GURL("chrome://settings/")));
-      }),
-      WaitForShow(toasts::ToastView::kToastViewId),
-      CheckResult(
-          [this]() {
-            return ToastController::From(browser())->GetCurrentToastId();
-          },
-          std::optional<ToastId>(ToastId::kTtcPageRestricted))
-  );
-  // clang-format on
-}
-
 // Stands in for the platform's output volume monitor, so the test can mute the
 // speaker.
 class SessionViewImplSpeakerVolumeBrowserTest
