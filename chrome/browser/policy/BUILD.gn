@@ -352,6 +352,7 @@ source_set("policy_specific_browser_tests") {
     "test/ssl_error_overriding_allowed_policy_browsertest.cc",
     "test/standardized_browser_zoom_browsertest.cc",
     "test/web_rtc_udp_port_range_policy_browsertest.cc",
+    "test/window_management_policy_browsertest.cc",
     "test/xslt_policy_browsertest.cc",
   ]
   deps = [
@@ -437,7 +438,6 @@ source_set("policy_specific_browser_tests") {
       "test/web_rtc_event_log_collection_allowed_policy_browsertest.cc",
       "test/web_rtc_local_ips_allowed_urls_policy_browsertest.cc",
       "test/web_rtc_text_log_collection_allowed_policy_browsertest.cc",
-      "test/window_management_policy_browsertest.cc",
     ]
 
     deps += [
@@ -478,7 +478,11 @@ source_set("policy_specific_browser_tests") {
   }
 
   if (is_android) {
-    deps += [ "//chrome/browser/safe_browsing/android:test_support" ]
+    deps += [
+      "//chrome/browser/safe_browsing/android:test_support",
+      "//components/permissions:permissions_common",
+      "//ui/android",
+    ]
   }
 
   # translator_api_policy_browsertest.cc uses desktop Browser* and

@@ -3,22 +3,27 @@
 // found in the LICENSE file.
 
 #include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/policy/policy_test_utils.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/test/base/ui_test_utils.h"
+#include "chrome/test/base/chrome_test_utils.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/policy_constants.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/test/scoped_feature_list.h"
+#include "components/permissions/features.h"
+#include "ui/android/display_android_manager.h"
+#endif
 
 namespace policy {
 
@@ -52,27 +57,48 @@ constexpr char kCheckPermissionScript[] = R"(
 )";
 
 struct PolicySet {
+#if !BUILDFLAG(IS_ANDROID)
   const char* default_setting;
   const char* allowed_for_urls_setting;
+#endif
   const char* blocked_for_urls_setting;
 };
 
 class PolicyTestWindowManagement
     : public PolicyTest,
       public testing::WithParamInterface<PolicySet> {
- public:
  protected:
+#if BUILDFLAG(IS_ANDROID)
+  void SetUpOnMainThread() override {
+    PolicyTest::SetUpOnMainThread();
+    ui::DisplayAndroidManager::SetIsDisplayTopologyAvailableForTesting(true);
+  }
+
+  void TearDownOnMainThread() override {
+    ui::DisplayAndroidManager::SetIsDisplayTopologyAvailableForTesting(false);
+    PolicyTest::TearDownOnMainThread();
+  }
+#endif
+
   const PolicySet& PolicySet() const { return GetParam(); }
+
+ private:
+#if BUILDFLAG(IS_ANDROID)
+  base::test::ScopedFeatureList scoped_feature_list_{
+      permissions::features::kAndroidWindowManagementWebApi};
+#endif
 };
 
+#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_P(PolicyTestWindowManagement, DefaultSetting) {
   ASSERT_TRUE(embedded_test_server()->Start());
   const GURL url(embedded_test_server()->GetURL("/empty.html"));
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-  auto* tab = browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(NavigateToUrl(url, this));
+  auto* tab = chrome_test_utils::GetActiveWebContents(this);
 
   HostContentSettingsMap* host_content_settings_map =
-      HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile());
+      HostContentSettingsMapFactory::GetForProfile(
+          chrome_test_utils::GetProfile(this));
   EXPECT_EQ(CONTENT_SETTING_ASK,
             host_content_settings_map->GetDefaultContentSetting(
                 ContentSettingsType::WINDOW_MANAGEMENT, nullptr));
@@ -112,8 +138,8 @@ IN_PROC_BROWSER_TEST_P(PolicyTestWindowManagement, DefaultSetting) {
 IN_PROC_BROWSER_TEST_P(PolicyTestWindowManagement, AllowedForUrlsSettings) {
   ASSERT_TRUE(embedded_test_server()->Start());
   const GURL url(embedded_test_server()->GetURL("/empty.html"));
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-  auto* tab = browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(NavigateToUrl(url, this));
+  auto* tab = chrome_test_utils::GetActiveWebContents(this);
 
   PolicyMap policies;
   base::ListValue list;
@@ -123,7 +149,8 @@ IN_PROC_BROWSER_TEST_P(PolicyTestWindowManagement, AllowedForUrlsSettings) {
   UpdateProviderPolicy(policies);
 
   HostContentSettingsMap* host_content_settings_map =
-      HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile());
+      HostContentSettingsMapFactory::GetForProfile(
+          chrome_test_utils::GetProfile(this));
   EXPECT_EQ(CONTENT_SETTING_ASK,
             host_content_settings_map->GetDefaultContentSetting(
                 ContentSettingsType::WINDOW_MANAGEMENT, nullptr));
@@ -133,12 +160,24 @@ IN_PROC_BROWSER_TEST_P(PolicyTestWindowManagement, AllowedForUrlsSettings) {
   EXPECT_EQ("granted", EvalJs(tab, kCheckPermissionScript));
   EXPECT_EQ("granted", EvalJs(tab, kGetScreensScript));
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_P(PolicyTestWindowManagement, BlockedForUrlsSettings) {
   ASSERT_TRUE(embedded_test_server()->Start());
   const GURL url(embedded_test_server()->GetURL("/empty.html"));
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-  auto* tab = browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(NavigateToUrl(url, this));
+  auto* tab = chrome_test_utils::GetActiveWebContents(this);
+
+  HostContentSettingsMap* host_content_settings_map =
+      HostContentSettingsMapFactory::GetForProfile(
+          chrome_test_utils::GetProfile(this));
+  EXPECT_EQ(CONTENT_SETTING_ASK,
+            host_content_settings_map->GetDefaultContentSetting(
+                ContentSettingsType::WINDOW_MANAGEMENT, nullptr));
+  EXPECT_EQ(CONTENT_SETTING_ASK,
+            host_content_settings_map->GetContentSetting(
+                url, url, ContentSettingsType::WINDOW_MANAGEMENT));
+  EXPECT_EQ("prompt", EvalJs(tab, kCheckPermissionScript));
 
   PolicyMap policies;
   base::ListValue list;
@@ -147,8 +186,6 @@ IN_PROC_BROWSER_TEST_P(PolicyTestWindowManagement, BlockedForUrlsSettings) {
             base::Value(std::move(list)));
   UpdateProviderPolicy(policies);
 
-  HostContentSettingsMap* host_content_settings_map =
-      HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile());
   EXPECT_EQ(CONTENT_SETTING_ASK,
             host_content_settings_map->GetDefaultContentSetting(
                 ContentSettingsType::WINDOW_MANAGEMENT, nullptr));
@@ -159,15 +196,21 @@ IN_PROC_BROWSER_TEST_P(PolicyTestWindowManagement, BlockedForUrlsSettings) {
   EXPECT_EQ("error", EvalJs(tab, kGetScreensScript));
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    PolicyTestWindowManagement,
-    ::testing::Values(PolicySet{key::kDefaultWindowPlacementSetting,
-                                key::kWindowPlacementAllowedForUrls,
-                                key::kWindowPlacementBlockedForUrls},
-                      PolicySet{key::kDefaultWindowManagementSetting,
-                                key::kWindowManagementAllowedForUrls,
-                                key::kWindowManagementBlockedForUrls}));
+INSTANTIATE_TEST_SUITE_P(All,
+                         PolicyTestWindowManagement,
+#if BUILDFLAG(IS_ANDROID)
+                         ::testing::Values(PolicySet{
+                             key::kWindowManagementBlockedForUrls})
+#else
+                         ::testing::Values(
+                             PolicySet{key::kDefaultWindowPlacementSetting,
+                                       key::kWindowPlacementAllowedForUrls,
+                                       key::kWindowPlacementBlockedForUrls},
+                             PolicySet{key::kDefaultWindowManagementSetting,
+                                       key::kWindowManagementAllowedForUrls,
+                                       key::kWindowManagementBlockedForUrls})
+#endif
+);
 }  // namespace
 
 }  // namespace policy

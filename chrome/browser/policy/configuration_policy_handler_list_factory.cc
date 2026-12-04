@@ -2886,10 +2886,20 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
       std::make_unique<SimplePolicyHandler>(key::kPromotionsEnabled,
                                             prefs::kPromotionsEnabled,
                                             base::Value::Type::BOOLEAN);
+  // TODO(crbug.com/443002352): Move `android` from `future_on` to
+  // `supported_on` in WindowManagementBlockedForUrls.yaml when
+  // `kAndroidWindowManagementWebApi` launches.
+  auto window_management_blocked_for_urls_policy_handler =
+      std::make_unique<SimplePolicyHandler>(
+          key::kWindowManagementBlockedForUrls,
+          prefs::kManagedWindowManagementBlockedForUrls,
+          base::Value::Type::LIST);
 #if BUILDFLAG(IS_ANDROID)
   handlers->AddHandler(
       std::make_unique<ContextualSearchPolicyHandlerAndroid>());
   handlers->AddHandler(std::move(promotions_enabled_policy_handler));
+  handlers->AddHandler(
+      std::move(window_management_blocked_for_urls_policy_handler));
 #else  // !BUILDFLAG(IS_ANDROID)
   handlers->AddHandler(std::make_unique<BrowsingDataLifetimePolicyHandler>(
       key::kClearBrowsingDataOnExitList,
@@ -3006,10 +3016,7 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
           key::kWindowPlacementBlockedForUrls,
           prefs::kManagedWindowManagementBlockedForUrls,
           base::Value::Type::LIST),
-      std::make_unique<SimplePolicyHandler>(
-          key::kWindowManagementBlockedForUrls,
-          prefs::kManagedWindowManagementBlockedForUrls,
-          base::Value::Type::LIST)));
+      std::move(window_management_blocked_for_urls_policy_handler)));
   handlers->AddHandler(std::make_unique<SimpleSchemaValidatingPolicyHandler>(
       key::kIsolatedWebAppInstallForceList,
       prefs::kIsolatedWebAppInstallForceList, chrome_schema,
