@@ -79,10 +79,6 @@ crubit_globally_enabled_features = [
   # that clash with standard C/C++ macros (e.g. `stdin` or `assert`).
   "reserve_standard_macros",
 
-  # `strong_ordering_traits` is a no-op: Crubit always implements `Eq` and
-  # `Ord` for C++ types whose `operator<=>` returns `std::strong_ordering`.
-  "strong_ordering_traits",
-
   # `supported` covers a few basic Crubit features.
   "supported",
 
@@ -90,9 +86,5 @@ crubit_globally_enabled_features = [
   # class template specializations (e.g. `base::IdType64<FooTag>`) used by the
   # C++ headers.
   "template_instantiation",
-
-  # `weak_ordering_traits` is a no-op: Crubit always implements `Eq` and `Ord`
-  # for C++ types whose `operator<=>` returns `std::weak_ordering`.
-  "weak_ordering_traits",
 ]
 crubit_globally_enabled_features += crubit_fast_tracked_features
