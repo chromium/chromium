@@ -9,6 +9,7 @@
 #include <string>
 
 #include "base/containers/queue.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -37,7 +38,7 @@ class WalletHttpClientImpl : public WalletHttpClient {
   WalletHttpClientImpl(
       signin::IdentityManager* identity_manager,
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-      std::string app_locale);
+      base::i18n::LanguageTag app_locale);
   ~WalletHttpClientImpl() override;
 
   WalletHttpClientImpl(const WalletHttpClientImpl&) = delete;
@@ -89,7 +90,7 @@ class WalletHttpClientImpl : public WalletHttpClient {
   const scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
 
   // The application locale used for the Accept-Language header.
-  const std::string app_locale_;
+  const base::i18n::LanguageTag app_locale_;
 
   // Owns the ongoing SimpleURLLoaders, keeping them alive until completion.
   UrlLoaderList active_loaders_;

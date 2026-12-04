@@ -9,8 +9,10 @@
 #include "base/no_destructor.h"
 #include "chrome/browser/autofill/autofill_entity_data_manager_factory.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/network/autofill_ai/fake_wallet_pass_access_manager.h"
 #include "components/autofill/core/browser/network/autofill_ai/wallet_pass_access_manager.h"
@@ -67,7 +69,9 @@ WalletPassAccessManagerFactory::BuildServiceInstanceForBrowserContext(
   return std::make_unique<WalletPassAccessManagerImpl>(
       std::make_unique<wallet::WalletHttpClientImpl>(
           identity_manager, profile->GetURLLoaderFactory(),
-          g_browser_process->GetApplicationLocale()),
+          g_browser_process->GetFeatures()
+              ->application_locale_storage()
+              ->GetTag()),
       data_manager);
 }
 

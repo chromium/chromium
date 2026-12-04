@@ -9,6 +9,7 @@
 
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/notimplemented.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/oauth_consumer_id.h"
@@ -46,7 +47,7 @@ bool IsHttpSuccess(int response_code) {
 WalletHttpClientImpl::WalletHttpClientImpl(
     signin::IdentityManager* identity_manager,
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-    std::string app_locale)
+    base::i18n::LanguageTag app_locale)
     : identity_manager_(CHECK_DEREF(identity_manager)),
       url_loader_factory_(std::move(url_loader_factory)),
       app_locale_(std::move(app_locale)) {}
@@ -157,7 +158,7 @@ void WalletHttpClientImpl::SendRequestInternal(
   resource_request->headers.SetHeader(net::HttpRequestHeaders::kAuthorization,
                                       base::StrCat({"Bearer ", *access_token}));
   resource_request->headers.SetHeader(net::HttpRequestHeaders::kAcceptLanguage,
-                                      app_locale_);
+                                      app_locale_.tag_string());
   resource_request->headers.MergeFrom(request->GetRequestHeaders());
 
   net::NetworkTrafficAnnotationTag traffic_annotation =

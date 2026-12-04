@@ -4,7 +4,6 @@
 
 #import "ios/chrome/browser/autofill/model/ios_wallet_pass_access_manager_factory.h"
 
-#import <string>
 #import <utility>
 
 #import "components/application_locale_storage/application_locale_storage.h"
@@ -54,9 +53,6 @@ IOSWalletPassAccessManagerFactory::BuildServiceInstanceFor(
   return std::make_unique<autofill::WalletPassAccessManagerImpl>(
       std::make_unique<wallet::WalletHttpClientImpl>(
           identity_manager, profile.GetSharedURLLoaderFactory(),
-          std::string(GetApplicationContext()
-                          ->GetApplicationLocaleStorage()
-                          ->GetTag()
-                          .tag_string())),
+          GetApplicationContext()->GetApplicationLocaleStorage()->GetTag()),
       data_manager);
 }

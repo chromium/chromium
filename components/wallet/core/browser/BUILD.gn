@@ -55,7 +55,10 @@ static_library("browser") {
     "//url",
   ]
 
-  public_deps = [ "//components/wallet/core/browser/proto" ]
+  public_deps = [
+    "//base/i18n:language_tag",
+    "//components/wallet/core/browser/proto",
+  ]
 }
 
 source_set("test_support") {
@@ -86,6 +89,7 @@ source_set("unit_tests") {
     ":browser",
     ":test_support",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//components/consent_auditor",
     "//components/optimization_guide/core",

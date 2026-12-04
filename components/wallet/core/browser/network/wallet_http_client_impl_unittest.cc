@@ -4,6 +4,7 @@
 
 #include "components/wallet/core/browser/network/wallet_http_client_impl.h"
 
+#include "base/i18n/language_tag.h"
 #include "base/strings/string_util.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -35,7 +36,8 @@ using testing::Eq;
 using testing::Optional;
 
 constexpr char kAccessToken[] = "test access token";
-constexpr char kAppLocale[] = "en-US";
+constexpr base::i18n::LanguageTag kAppLocale =
+    base::i18n::GetKnownLanguageTag("en-US");
 constexpr base::TimeDelta kLatency = base::Milliseconds(250);
 
 using UpsertPublicPassCallback = base::test::TestFuture<
@@ -140,7 +142,7 @@ TEST_F(WalletHttpClientImplTest, AcceptLanguageHeader) {
   std::optional<std::string> accept_language =
       pending_request->request.headers.GetHeader(
           net::HttpRequestHeaders::kAcceptLanguage);
-  EXPECT_THAT(accept_language, Optional(Eq(kAppLocale)));
+  EXPECT_THAT(accept_language, Optional(Eq(kAppLocale.tag_string())));
 }
 
 // Tests that UpsertPublicPass successfully triggers a network request and
