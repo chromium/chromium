@@ -1096,34 +1096,6 @@ TYPED_TEST(VariationsSeedProcessorTest, StudyWithLayerSelected) {
   EXPECT_TRUE(base::FieldTrialList::IsTrialActive(study->name()));
 }
 
-TYPED_TEST(VariationsSeedProcessorTest, StudyWithLegacyLayerMemberReference) {
-  VariationsSeed seed;
-
-  Layer* layer = seed.add_layers();
-  layer->set_id(42);
-  layer->set_num_slots(1);
-  Layer::LayerMember* member = layer->add_members();
-  member->set_id(82);
-  Layer::LayerMember::SlotRange* slot = member->add_slots();
-  slot->set_start(0);
-  slot->set_end(0);
-
-  Study* study = seed.add_study();
-  study->set_name("Study1");
-  study->set_activation_type(Study::ACTIVATE_ON_STARTUP);
-
-  LayerMemberReference* layer_membership = study->mutable_layer();
-  layer_membership->set_layer_id(42);
-  // `layer_member_id` is a legacy field that should still be considered.
-  // TODO(crbug.com/TBA): remove `layer_member_id` after it's fully deprecated.
-  layer_membership->set_layer_member_id(82);
-  AddExperiment("A", 1, study);
-
-  this->CreateTrialsFromSeed(seed);
-
-  EXPECT_TRUE(base::FieldTrialList::IsTrialActive(study->name()));
-}
-
 // TODO(b/260609574): Add a test for handling layers with unknown fields.
 
 TYPED_TEST(VariationsSeedProcessorTest, StudyWithLayerMemberWithNoSlots) {

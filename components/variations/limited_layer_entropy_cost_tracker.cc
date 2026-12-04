@@ -201,10 +201,7 @@ bool LimitedLayerEntropyCostTracker::AddEntropyUsedByStudy(const Study& study) {
     Invalidate();
     return false;
   }
-  const auto& layer_member_ids =
-      layer_ref.layer_member_ids().empty()
-          ? VariationsLayers::FallbackLayerMemberIds(layer_ref)
-          : layer_ref.layer_member_ids();
+  const auto& layer_member_ids = layer_ref.layer_member_ids();
   if (layer_member_ids.empty()) {
     Invalidate();
     return false;

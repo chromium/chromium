@@ -14,9 +14,7 @@ seed {
         name: "SimpleStudy"
         layer {
             layer_id: 42
-            layer_member_id: 82
-            layer_member_ids: 83
-            layer_member_ids: 84
+            layer_member_ids: 82
         }
         experiment {
             name: "GroupA"

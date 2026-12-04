@@ -247,29 +247,6 @@ TEST_F(LimitedLayerEntropyCostTrackerTest,
   EXPECT_FALSE(limited_entropy_tracker.IsEntropyLimitExceeded());
 }
 
-TEST_F(
-    LimitedLayerEntropyCostTrackerTest,
-    TestAddEntropyUsedByStudy_StudyReferencingLimitedLayerUsingFallbackField) {
-  std::vector<Study::Experiment> experiments = {
-      CreateGoogleWebExperiment(25, 100001),
-      CreateGoogleWebExperiment(25, 200002),
-      CreateExperiment(50),
-  };
-  auto test_layer = CreateLayer(
-      kTestLayerId, /*num_slots=*/100, /*entropy_mode=*/Layer::LIMITED,
-      {CreateLayerMember(kTestLayerMemberId, {{0, 99}})});
-  LayerMemberReference fallback_layer_member_reference;
-  fallback_layer_member_reference.set_layer_id(kTestLayerId);
-  fallback_layer_member_reference.set_layer_member_id(kTestLayerMemberId);
-  auto test_study =
-      CreateTestStudy(experiments, fallback_layer_member_reference);
-  LimitedLayerEntropyCostTracker limited_entropy_tracker(test_layer, 2);
-
-  EXPECT_TRUE(limited_entropy_tracker.AddEntropyUsedByStudy(test_study));
-  EXPECT_EQ(2, limited_entropy_tracker.GetMaxEntropyUsedForTesting());
-  EXPECT_FALSE(limited_entropy_tracker.IsEntropyLimitExceeded());
-}
-
 TEST_F(LimitedLayerEntropyCostTrackerTest,
        TestAddEntropyUsedByStudy_MultipleStudies) {
   using EntropyEventList = LimitedLayerEntropyCostTracker::EntropyEventList;

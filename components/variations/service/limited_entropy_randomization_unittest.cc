@@ -215,25 +215,6 @@ TEST_F(LimitedEntropyRandomizationTest,
 }
 
 TEST_F(LimitedEntropyRandomizationTest,
-       ValidConfiguration_UseDeprecatedLayerMemberIdField) {
-  auto test_layer = CreateLayer(
-      /*layer_id=*/kTestLayerId, /*num_slots=*/100,
-      /*entropy_mode=*/Layer::DEFAULT,
-      /*layer_members=*/{CreateLayerMember(kTestLayerMemberId, {{0, 49}})});
-  LayerMemberReference layer_member_reference;
-  layer_member_reference.set_layer_id(kTestLayerId);
-  layer_member_reference.set_layer_member_id(kTestLayerMemberId);
-
-  auto test_seed = CreateTestSeed(
-      {test_layer}, {CreateTestStudy(CreateExperimentsWithTwoBitsOfEntropy(),
-                                     layer_member_reference)});
-  EXPECT_FALSE(SeedHasMisconfiguredEntropy(client_state_, test_seed,
-                                           kEntropyLimit_10bits)
-                   .is_misconfigured);
-  histogram_tester_.ExpectTotalCount(kSeedRejectionReasonHistogram, 0);
-}
-
-TEST_F(LimitedEntropyRandomizationTest,
        ValidConfiguration_NoLimitedLayerReferences) {
   // Creates a layer with DEFAULT entropy mode. It would have taken 1 bit of
   // entropy if it is using LIMITED entropy mode.

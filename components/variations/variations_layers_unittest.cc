@@ -725,39 +725,29 @@ TEST_F(VariationsLayersTest, StudyEntropyProviderSelection_NoLimitedSource) {
             EntropyProviderSelection::NOT_SELECTED);
 }
 
-TEST_F(VariationsLayersTest, IsReferencingLayerMemberId_IncludeLayerMembers) {
-  LayerMemberReference layer_member_reference =
-      CreateLayerMemberReference(kLayerId, {42, 43});
-  EXPECT_FALSE(
-      VariationsLayers::IsReferencingLayerMemberId(layer_member_reference, 41));
-  EXPECT_TRUE(
-      VariationsLayers::IsReferencingLayerMemberId(layer_member_reference, 42));
-  EXPECT_TRUE(
-      VariationsLayers::IsReferencingLayerMemberId(layer_member_reference, 43));
-}
+TEST_F(VariationsLayersTest, IsLayerMemberActive) {
+  // `kTestLimitedEntropyRandomizationSource` selects slot 0 for `kLayerId` with
+  // 100 slots, so member 1 is active and members 2 and 3 are inactive.
+  const auto layer = CreateLayer({
+      .id = kLayerId,
+      .num_slots = 100u,
+      .entropy_mode = Layer::LIMITED,
+      .layer_members =
+          {
+              {.id = 1u, .start = 0u, .end = 0u},
+              {.id = 2u, .start = 1u, .end = 49u},
+              {.id = 3u, .start = 50u, .end = 99u},
+          },
+  });
+  auto seed = CreateSeed({.layers = {layer}, .studies = {}});
+  VariationsLayers layers(seed, entropy_providers_);
 
-TEST_F(VariationsLayersTest,
-       IsReferencingLayerMemberId_IncludeLayerMembers_LegacyField) {
-  LayerMemberReference layer_member_reference;
-  layer_member_reference.set_layer_id(1);
-  // `layer_member_id` is a legacy field that should be replaced with
-  // `layer_member_ids`.
-  // TODO(crbug.com/TBA): remove this test after the legacy field is deprecated.
-  layer_member_reference.set_layer_member_id(42);
-
+  EXPECT_TRUE(layers.IsLayerMemberActive(
+      CreateLayerMemberReference(kLayerId, {1u, 2u})));
+  EXPECT_FALSE(layers.IsLayerMemberActive(
+      CreateLayerMemberReference(kLayerId, {2u, 3u})));
   EXPECT_FALSE(
-      VariationsLayers::IsReferencingLayerMemberId(layer_member_reference, 41));
-  EXPECT_TRUE(
-      VariationsLayers::IsReferencingLayerMemberId(layer_member_reference, 42));
-}
-
-TEST_F(VariationsLayersTest, IsReferencingLayerMemberId_NoLayerMembers) {
-  LayerMemberReference layer_member_reference =
-      CreateLayerMemberReference(kLayerId, {});
-  EXPECT_FALSE(
-      VariationsLayers::IsReferencingLayerMemberId(layer_member_reference, 42));
-  EXPECT_FALSE(
-      VariationsLayers::IsReferencingLayerMemberId(layer_member_reference, 43));
+      layers.IsLayerMemberActive(CreateLayerMemberReference(kLayerId, {})));
 }
 
 }  // namespace variations

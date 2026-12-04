@@ -114,10 +114,7 @@ const Layer* FindLayerForStudy(const LayerByIdMap& layer_by_id_map,
     LogSeedRejectionReason(SeedRejectionReason::kInvalidLayerReference, &study);
     return nullptr;
   }
-  const auto& layer_member_ids =
-      ref.layer_member_ids().empty()
-          ? VariationsLayers::FallbackLayerMemberIds(ref)
-          : ref.layer_member_ids();
+  const auto& layer_member_ids = ref.layer_member_ids();
   if (layer_member_ids.empty()) {
     LogSeedRejectionReason(SeedRejectionReason::kEmptyLayerReference, &study);
     return nullptr;

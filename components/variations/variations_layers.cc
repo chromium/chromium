@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -259,36 +260,6 @@ bool VariationsLayers::AllowsHighEntropy(const Study& study) {
   return !HasGoogleWebExperimentId(study);
 }
 
-// static
-bool VariationsLayers::IsReferencingLayerMemberId(
-    const LayerMemberReference& layer_member_reference,
-    uint32_t layer_member_id) {
-  for (const uint32_t& selected_id :
-       layer_member_reference.layer_member_ids()) {
-    if (selected_id == layer_member_id) {
-      return true;
-    }
-  }
-  // New protos should only use `layer_member_ids` (plural), and the legacy
-  // `layer_member_id` (singular) field should NOT be given. However, for
-  // correctness, the legacy field is still checked in case the client needs to
-  // process a proto with the legacy field.
-  // TODO: crbug.com/417695924 - remove check of the legacy field after it's
-  // fully deprecated.
-  return layer_member_id == layer_member_reference.layer_member_id();
-}
-
-// TODO: crbug.com/417695924 - Remove once layer_member_ids field is launched.
-// static
-google::protobuf::RepeatedField<uint32_t>
-VariationsLayers::FallbackLayerMemberIds(const LayerMemberReference& ref) {
-  google::protobuf::RepeatedField<uint32_t> fallback_ids;
-  if (ref.has_layer_member_id() && ref.layer_member_id() != 0) {
-    fallback_ids.Add(ref.layer_member_id());
-  }
-  return fallback_ids;
-}
-
 bool VariationsLayers::IsLayerActive(uint32_t layer_id) const {
   return FindActiveLayer(layer_id) != nullptr;
 }
@@ -300,8 +271,8 @@ bool VariationsLayers::IsLayerMemberActive(
     return false;
   }
   return layer_info->active_member_id &&
-         IsReferencingLayerMemberId(layer_member_reference,
-                                    layer_info->active_member_id);
+         std::ranges::contains(layer_member_reference.layer_member_ids(),
+                               layer_info->active_member_id);
 }
 
 bool VariationsLayers::ActiveLayerMemberDependsOnHighEntropy(
