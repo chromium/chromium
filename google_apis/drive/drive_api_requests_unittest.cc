@@ -11,6 +11,7 @@
 #include <array>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -42,6 +43,7 @@
 #include "services/network/test/fake_test_cert_verifier_params_factory.h"
 #include "services/network/test/test_network_context_client.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace google_apis {
 
@@ -179,6 +181,8 @@ class DriveApiRequestsTest : public testing::Test {
 
     ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
 
+    test_server_.RegisterRequestHandler(base::BindRepeating(
+        &DriveApiRequestsTest::HandleRedirectRequest, base::Unretained(this)));
     test_server_.RegisterRequestHandler(
         base::BindRepeating(&DriveApiRequestsTest::HandleChildrenDeleteRequest,
                             base::Unretained(this)));
@@ -228,6 +232,15 @@ class DriveApiRequestsTest : public testing::Test {
     testing_properties_.push_back(public_property);
   }
 
+  // Starts `other_origin_server_`, which records the requests it receives in
+  // `other_origin_requests_`.
+  bool StartOtherOriginServer() {
+    other_origin_server_.RegisterRequestHandler(
+        base::BindRepeating(&DriveApiRequestsTest::HandleOtherOriginRequest,
+                            base::Unretained(this)));
+    return other_origin_server_.Start();
+  }
+
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::MainThreadType::IO};
   net::EmbeddedTestServer test_server_;
@@ -262,6 +275,18 @@ class DriveApiRequestsTest : public testing::Test {
   // parameters like HTTP method (ex. some requests should use DELETE
   // instead of GET).
   net::test_server::HttpRequest http_request_;
+
+  // If valid, the test server redirects every request to this URL. See also
+  // HandleRedirectRequest below.
+  GURL redirect_url_;
+
+  // The requests received by `other_origin_server_`.
+  std::vector<net::test_server::HttpRequest> other_origin_requests_;
+
+  // A server on another origin. Tests that use it start it themselves.
+  // Declared after `other_origin_requests_` so its IO thread stops before
+  // `other_origin_requests_` is destroyed.
+  net::EmbeddedTestServer other_origin_server_;
 
   // Testing properties used by multiple test cases.
   drive::Properties testing_properties_;
@@ -477,6 +502,30 @@ class DriveApiRequestsTest : public testing::Test {
     response->set_code(net::HTTP_OK);
     response->set_content_type(expected_content_type_);
     response->set_content(expected_content_);
+    return std::move(response);
+  }
+
+  // Redirects the request to `redirect_url_` if it is valid.
+  std::unique_ptr<net::test_server::HttpResponse> HandleRedirectRequest(
+      const net::test_server::HttpRequest& request) {
+    if (!redirect_url_.is_valid()) {
+      return nullptr;
+    }
+    http_request_ = request;
+
+    auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+    response->set_code(net::HTTP_FOUND);
+    response->AddCustomHeader("Location", redirect_url_.spec());
+    return std::move(response);
+  }
+
+  // Handles a request to `other_origin_server_`.
+  std::unique_ptr<net::test_server::HttpResponse> HandleOtherOriginRequest(
+      const net::test_server::HttpRequest& request) {
+    other_origin_requests_.push_back(request);
+
+    auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+    response->set_code(net::HTTP_OK);
     return std::move(response);
   }
 
@@ -1039,6 +1088,31 @@ TEST_F(DriveApiRequestsTest, FilesListRequest) {
       "&q=%22abcde%22+in+parents",
       http_request_.relative_url);
   EXPECT_TRUE(result);
+}
+
+// Verifies that a cross-origin redirect fails the request without contacting
+// the other origin, so no file list from it, with its next page link, is used.
+TEST_F(DriveApiRequestsTest, FilesListRequest_CrossOriginRedirect) {
+  ASSERT_TRUE(StartOtherOriginServer());
+  redirect_url_ = other_origin_server_.GetURL("/drive/v2/files");
+
+  ApiErrorCode error = HTTP_SUCCESS;
+  std::unique_ptr<FileList> result;
+  {
+    base::RunLoop run_loop;
+    request_sender_->StartRequestWithAuthRetry(
+        std::make_unique<drive::FilesListRequest>(
+            request_sender_.get(), *url_generator_,
+            test_util::CreateQuitCallback(
+                &run_loop,
+                test_util::CreateCopyResultCallback(&error, &result))));
+    run_loop.Run();
+  }
+
+  EXPECT_EQ(OTHER_ERROR, error);
+  EXPECT_EQ(net::test_server::METHOD_GET, http_request_.method);
+  EXPECT_FALSE(result);
+  EXPECT_TRUE(other_origin_requests_.empty());
 }
 
 TEST_F(DriveApiRequestsTest, FilesListNextPageRequest) {

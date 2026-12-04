@@ -321,11 +321,16 @@ void UrlFetchRequestBase::OnRedirect(
     const net::RedirectInfo& redirect_info,
     const network::mojom::URLResponseHead& response_head,
     std::vector<std::string>* to_be_removed_headers) {
-  // Strip the Authorization header on cross-origin redirects to prevent
-  // sensitive access tokens from leaking to third-party destinations.
-  if (!url::IsSameOriginWith(url_before_redirect, redirect_info.new_url)) {
-    to_be_removed_headers->push_back(net::HttpRequestHeaders::kAuthorization);
+  if (url::IsSameOriginWith(url_before_redirect, redirect_info.new_url)) {
+    return;
   }
+
+  // The other origin's response must not be handled as an API response:
+  // a URL taken from it, such as an upload location or a next page link,
+  // would get the access token on the next request. Deleting the loader
+  // here stops the redirect.
+  url_loader_.reset();
+  CompleteRequestWithError(OTHER_ERROR);
 }
 
 void UrlFetchRequestBase::OnDownloadProgress(ProgressCallback progress_callback,

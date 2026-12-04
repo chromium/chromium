@@ -224,9 +224,9 @@ TEST_F(BaseRequestsTest, UrlFetchRequestBaseResponseCodeOverride) {
   EXPECT_EQ(HTTP_SERVICE_UNAVAILABLE, error);
 }
 
-// Verifies that the Authorization header is removed when a request is
-// redirected to a cross-origin destination.
-TEST_F(BaseRequestsTest, AuthorizationHeaderRemovedOnCrossOriginRedirect) {
+// Verifies that a cross-origin redirect fails the request without contacting
+// the other origin, so that no response from it is handled as an API response.
+TEST_F(BaseRequestsTest, CrossOriginRedirectFailsRequest) {
   other_origin_server_.RegisterRequestHandler(base::BindRepeating(
       &BaseRequestsTest::HandleOtherOriginRequest, base::Unretained(this)));
   ASSERT_TRUE(other_origin_server_.Start());
@@ -234,7 +234,7 @@ TEST_F(BaseRequestsTest, AuthorizationHeaderRemovedOnCrossOriginRedirect) {
 
   redirect_location_ = other_origin_server_.GetURL("/target");
 
-  ApiErrorCode error = OTHER_ERROR;
+  ApiErrorCode error = HTTP_SUCCESS;
   base::RunLoop run_loop;
   sender_->StartRequestWithAuthRetry(std::make_unique<FakeUrlFetchRequest>(
       sender_.get(),
@@ -243,15 +243,9 @@ TEST_F(BaseRequestsTest, AuthorizationHeaderRemovedOnCrossOriginRedirect) {
       test_server_.GetURL("/redirect")));
   run_loop.Run();
 
-  EXPECT_EQ(HTTP_SUCCESS, error);
-  ASSERT_EQ(1u, received_requests_.size());
-  EXPECT_NE(received_requests_[0].headers.end(),
-            received_requests_[0].headers.find(
-                net::HttpRequestHeaders::kAuthorization));
-  ASSERT_EQ(1u, other_origin_requests_.size());
-  EXPECT_EQ(other_origin_requests_[0].headers.end(),
-            other_origin_requests_[0].headers.find(
-                net::HttpRequestHeaders::kAuthorization));
+  EXPECT_EQ(OTHER_ERROR, error);
+  EXPECT_EQ(1u, received_requests_.size());
+  EXPECT_TRUE(other_origin_requests_.empty());
 }
 
 // Verifies that the Authorization header is preserved when a request is
