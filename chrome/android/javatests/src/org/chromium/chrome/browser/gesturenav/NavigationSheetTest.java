@@ -34,7 +34,6 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.gesturenav.NavigationSheetMediator.ItemProperties;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabbed_mode.TabbedRootUiCoordinator;
 import org.chromium.chrome.browser.ui.RootUiCoordinator;
@@ -430,10 +429,7 @@ public class NavigationSheetTest {
         return ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     Tab tab = mActivityTestRule.getActivity().getActivityTabProvider().get();
-                    Profile profile = ProfileManager.getLastUsedRegularProfile();
-                    if (isOffTheRecord) {
-                        profile = profile.getPrimaryOtrProfile(true);
-                    }
+                    Profile profile = mActivityTestRule.getProfile(isOffTheRecord);
                     NavigationSheet navigationSheet =
                             NavigationSheet.create(
                                     tab.getContentView(),
