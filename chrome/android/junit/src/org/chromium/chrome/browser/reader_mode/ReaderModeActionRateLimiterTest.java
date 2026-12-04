@@ -6,8 +6,12 @@ package org.chromium.chrome.browser.reader_mode;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import org.junit.After;
 import org.junit.Before;
@@ -18,13 +22,16 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.TestProfile;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
+import org.chromium.components.user_prefs.UserPrefsJni;
 
 /** Unit tests for {@link ReaderModeActionRateLimiter}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -32,25 +39,27 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 public class ReaderModeActionRateLimiterTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
-    private SharedPreferencesManager mPrefs;
-    private ReaderModeActionRateLimiter mReaderModeActionRateLimiter;
-
+    @Mock private UserPrefs.Natives mUserPrefsJni;
     private @Mock ReaderModeActionRateLimiter.Observer mObserver;
+    private @Mock ReaderModeActionRateLimiter.Observer mSecondObserver;
+
+    private final PrefService mPrefs = PrefService.createForTesting();
+    private TestProfile mProfile;
+    private ReaderModeActionRateLimiter mReaderModeActionRateLimiter;
 
     @Before
     public void setUp() {
-        mPrefs = ChromeSharedPreferences.getInstance();
-        mReaderModeActionRateLimiter = ReaderModeActionRateLimiter.getInstance();
+        UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
+        mProfile = TestProfile.createRegular();
+        when(mUserPrefsJni.get(mProfile)).thenReturn(mPrefs);
+        mReaderModeActionRateLimiter = ReaderModeActionRateLimiter.getInstance(mProfile);
         mReaderModeActionRateLimiter.addObserver(mObserver);
     }
 
     @After
     public void tearDown() {
         mReaderModeActionRateLimiter.removeObserver(mObserver);
-        mPrefs.removeKey(ChromePreferenceKeys.READER_MODE_ACTION_SHOW_COUNT);
-        mPrefs.removeKey(ChromePreferenceKeys.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP);
-        mPrefs.removeKey(ChromePreferenceKeys.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP);
-        mPrefs.removeKey(ChromePreferenceKeys.READER_MODE_ACTION_SUPPRESSION_COUNT);
+        ProfileManager.onProfileDestroyed(mProfile);
     }
 
     @Test
@@ -62,8 +71,7 @@ public class ReaderModeActionRateLimiterTest {
     public void testIsActionSuppressed_suppressed() {
         long suppressionEnd =
                 System.currentTimeMillis() + ReaderModeActionRateLimiter.SUPPRESSION_WINDOW_MS;
-        mPrefs.writeLong(
-                ChromePreferenceKeys.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP, suppressionEnd);
+        mPrefs.setLong(Pref.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP, suppressionEnd);
         assertTrue(mReaderModeActionRateLimiter.isActionSuppressed());
     }
 
@@ -71,37 +79,33 @@ public class ReaderModeActionRateLimiterTest {
     public void testIsActionSuppressed_suppressionExpired() {
         long suppressionEnd =
                 System.currentTimeMillis() - ReaderModeActionRateLimiter.SUPPRESSION_WINDOW_MS;
-        mPrefs.writeLong(
-                ChromePreferenceKeys.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP, suppressionEnd);
+        mPrefs.setLong(Pref.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP, suppressionEnd);
         assertFalse(mReaderModeActionRateLimiter.isActionSuppressed());
     }
 
     @Test
     public void testOnActionShown_incrementsCount() {
         mReaderModeActionRateLimiter.onActionShown();
-        assertEquals(1, mPrefs.readInt(ChromePreferenceKeys.READER_MODE_ACTION_SHOW_COUNT));
+        assertEquals(1, mPrefs.getInteger(Pref.READER_MODE_ACTION_SHOW_COUNT));
     }
 
     @Test
     public void testOnActionShown_setsFirstTimestamp() {
         mReaderModeActionRateLimiter.onActionShown();
-        assertTrue(
-                mPrefs.readLong(ChromePreferenceKeys.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP) > 0);
+        assertTrue(mPrefs.getLong(Pref.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP) > 0);
     }
 
     @Test
     public void testOnActionShown_resetsAfterWindow() {
         long firstShown =
                 System.currentTimeMillis() - (ReaderModeActionRateLimiter.TRACKING_WINDOW_MS + 1);
-        mPrefs.writeLong(ChromePreferenceKeys.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP, firstShown);
-        mPrefs.writeInt(ChromePreferenceKeys.READER_MODE_ACTION_SHOW_COUNT, 2);
+        mPrefs.setLong(Pref.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP, firstShown);
+        mPrefs.setInteger(Pref.READER_MODE_ACTION_SHOW_COUNT, 2);
 
         mReaderModeActionRateLimiter.onActionShown();
 
-        assertEquals(1, mPrefs.readInt(ChromePreferenceKeys.READER_MODE_ACTION_SHOW_COUNT));
-        assertTrue(
-                mPrefs.readLong(ChromePreferenceKeys.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP)
-                        > firstShown);
+        assertEquals(1, mPrefs.getInteger(Pref.READER_MODE_ACTION_SHOW_COUNT));
+        assertTrue(mPrefs.getLong(Pref.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP) > firstShown);
     }
 
     @Test
@@ -111,8 +115,8 @@ public class ReaderModeActionRateLimiterTest {
 
     @Test
     public void testIsActionSuppressed_permanentCountIgnoredWithReentry() {
-        mPrefs.writeInt(
-                ChromePreferenceKeys.READER_MODE_ACTION_SUPPRESSION_COUNT,
+        mPrefs.setInteger(
+                Pref.READER_MODE_ACTION_SUPPRESSION_COUNT,
                 ReaderModeActionRateLimiter.SUPPRESSION_LIMIT);
         assertFalse(mReaderModeActionRateLimiter.isActionSuppressed());
     }
@@ -120,8 +124,8 @@ public class ReaderModeActionRateLimiterTest {
     @Test
     @DisableFeatures(ChromeFeatureList.READER_MODE_CPA_REENTRY)
     public void testIsActionSuppressed_permanentWhenReentryDisabled() {
-        mPrefs.writeInt(
-                ChromePreferenceKeys.READER_MODE_ACTION_SUPPRESSION_COUNT,
+        mPrefs.setInteger(
+                Pref.READER_MODE_ACTION_SUPPRESSION_COUNT,
                 ReaderModeActionRateLimiter.SUPPRESSION_LIMIT);
         assertTrue(mReaderModeActionRateLimiter.isActionSuppressed());
     }
@@ -136,7 +140,7 @@ public class ReaderModeActionRateLimiterTest {
         assertFalse(mReaderModeActionRateLimiter.isActionSuppressed());
         assertEquals(
                 ReaderModeActionRateLimiter.SUPPRESSION_LIMIT,
-                mPrefs.readInt(ChromePreferenceKeys.READER_MODE_ACTION_SUPPRESSION_COUNT));
+                mPrefs.getInteger(Pref.READER_MODE_ACTION_SUPPRESSION_COUNT));
     }
 
     @Test
@@ -152,16 +156,41 @@ public class ReaderModeActionRateLimiterTest {
 
     @Test
     public void testOnActionClicked_clearsPrefs() {
-        mPrefs.writeInt(ChromePreferenceKeys.READER_MODE_ACTION_SHOW_COUNT, 2);
-        mPrefs.writeLong(ChromePreferenceKeys.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP, 12345L);
-        mPrefs.writeLong(ChromePreferenceKeys.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP, 56789L);
+        mPrefs.setInteger(Pref.READER_MODE_ACTION_SHOW_COUNT, 2);
+        mPrefs.setLong(Pref.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP, 12345L);
+        mPrefs.setLong(Pref.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP, 56789L);
 
         mReaderModeActionRateLimiter.onActionClicked();
 
-        assertFalse(mPrefs.contains(ChromePreferenceKeys.READER_MODE_ACTION_SHOW_COUNT));
-        assertFalse(mPrefs.contains(ChromePreferenceKeys.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP));
-        assertFalse(
-                mPrefs.contains(ChromePreferenceKeys.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP));
+        assertFalse(mPrefs.hasPrefPath(Pref.READER_MODE_ACTION_SHOW_COUNT));
+        assertFalse(mPrefs.hasPrefPath(Pref.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP));
+        assertFalse(mPrefs.hasPrefPath(Pref.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP));
+    }
+
+    @Test
+    public void testGetInstance_incognitoUsesOriginalProfile() {
+        TestProfile incognito = TestProfile.createIncognito(mProfile);
+        assertSame(
+                mReaderModeActionRateLimiter, ReaderModeActionRateLimiter.getInstance(incognito));
+    }
+
+    @Test
+    public void testProfilesDoNotShareState() {
+        TestProfile secondProfile = TestProfile.createRegular("Profile 1");
+        PrefService secondPrefs = PrefService.createForTesting();
+        when(mUserPrefsJni.get(secondProfile)).thenReturn(secondPrefs);
+        ReaderModeActionRateLimiter secondLimiter =
+                ReaderModeActionRateLimiter.getInstance(secondProfile);
+        secondLimiter.addObserver(mSecondObserver);
+
+        createTemporarySuppression();
+
+        assertFalse(secondLimiter.isActionSuppressed());
+        assertFalse(secondPrefs.hasPrefPath(Pref.READER_MODE_ACTION_SHOW_COUNT));
+        verify(mSecondObserver, never()).onActionShown();
+
+        secondLimiter.removeObserver(mSecondObserver);
+        ProfileManager.onProfileDestroyed(secondProfile);
     }
 
     private void createTemporarySuppression() {
@@ -170,13 +199,11 @@ public class ReaderModeActionRateLimiterTest {
             mReaderModeActionRateLimiter.onActionShown();
         }
         assertTrue(mReaderModeActionRateLimiter.isActionSuppressed());
-        assertTrue(
-                mPrefs.readLong(ChromePreferenceKeys.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP)
-                        > 0);
+        assertTrue(mPrefs.getLong(Pref.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP) > 0);
     }
 
     private void resetTemporarySuppression() {
-        mPrefs.removeKeySync(ChromePreferenceKeys.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP);
-        mPrefs.removeKeySync(ChromePreferenceKeys.READER_MODE_ACTION_SHOW_COUNT);
+        mPrefs.clearPref(Pref.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP);
+        mPrefs.clearPref(Pref.READER_MODE_ACTION_SHOW_COUNT);
     }
 }

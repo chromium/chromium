@@ -196,7 +196,7 @@ public class ReaderModeActionProvider implements ContextualPageActionController.
                     ReaderModeMetrics.ReaderModeContextualPageActionEvent.SHOWN);
             // Always notify the rate limiter that the action was shown to ensure the rate limiting
             // logic is applied.
-            ReaderModeActionRateLimiter.getInstance().onActionShown();
+            ReaderModeActionRateLimiter.getInstance(tab.getProfile()).onActionShown();
         }
 
         new Handler(Looper.getMainLooper())
@@ -235,7 +235,7 @@ public class ReaderModeActionProvider implements ContextualPageActionController.
                 isDistillable
                         ? ReaderModeMetrics.ReaderModeContextualPageActionEvent.ELIGIBLE
                         : ReaderModeMetrics.ReaderModeContextualPageActionEvent.NOT_ELIGIBLE);
-        if (ReaderModeActionRateLimiter.getInstance().isActionSuppressed()) {
+        if (ReaderModeActionRateLimiter.getInstance(tab.getProfile()).isActionSuppressed()) {
             ReaderModeMetrics.recordReaderModeContextualPageActionEvent(
                     ReaderModeMetrics.ReaderModeContextualPageActionEvent.SUPPRESSED);
             return;

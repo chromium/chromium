@@ -28,6 +28,11 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(prefs::kDesktopSiteWindowSettingEnabled, false);
   registry->RegisterBooleanPref(prefs::kHistoryHomeShowInfo, true);
   registry->RegisterBooleanPref(prefs::kHistoryAppSpecificInfoSeen, false);
+  registry->RegisterIntegerPref(prefs::kReaderModeActionShowCount, 0);
+  registry->RegisterInt64Pref(prefs::kReaderModeActionFirstShownTimestamp, -1);
+  registry->RegisterIntegerPref(prefs::kReaderModeActionSuppressionCount, 0);
+  registry->RegisterInt64Pref(prefs::kReaderModeActionSuppressionEndTimestamp,
+                              -1);
 }
 
 void MigrateSharedPreferencesToProfilePrefs(
@@ -41,6 +46,20 @@ void MigrateSharedPreferencesToProfilePrefs(
   migrator.Migrate("Chrome.History.AppSpecificInfoSeen",
                    prefs::kHistoryAppSpecificInfoSeen,
                    shared_preferences::SharedPreferenceType::kBoolean);
+
+  // Added 12/2026.
+  migrator.Migrate("Chrome.ReaderMode.ActionShowCount",
+                   prefs::kReaderModeActionShowCount,
+                   shared_preferences::SharedPreferenceType::kInt);
+  migrator.Migrate("Chrome.ReaderMode.ActionFirstShownTimestamp",
+                   prefs::kReaderModeActionFirstShownTimestamp,
+                   shared_preferences::SharedPreferenceType::kLong);
+  migrator.Migrate("Chrome.ReaderMode.ActionSuppressionCount",
+                   prefs::kReaderModeActionSuppressionCount,
+                   shared_preferences::SharedPreferenceType::kInt);
+  migrator.Migrate("Chrome.ReaderMode.ActionSuppressionEndTimestamp",
+                   prefs::kReaderModeActionSuppressionEndTimestamp,
+                   shared_preferences::SharedPreferenceType::kLong);
 }
 
 }  // namespace android

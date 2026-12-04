@@ -10,13 +10,16 @@ import android.view.View;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.content.res.AppCompatResources;
 
+import org.chromium.base.Callback;
 import org.chromium.base.CallbackController;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.reader_mode.ReaderModeManager.EntryPoint;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabSupplierObserver;
@@ -49,8 +52,10 @@ public class ReaderModeToolbarButtonController extends BaseButtonDataProvider
     // Only populated when the TabSupplierObserver events fire.
     private @Nullable GURL mTabLastUrlSeen;
     private boolean mShouldShowButtonForCurrentPage;
-    // Null until native is initialized.
+    // Null until native is initialized and the profile is available.
     private @Nullable ReaderModeActionRateLimiter mReaderModeActionRateLimiter;
+    private final MonotonicObservableSupplier<Profile> mProfileSupplier;
+    private final Callback<Profile> mProfileObserver = this::onProfileAvailable;
 
     /**
      * Creates a new instance of {@code ReaderModeToolbarButtonController}.
@@ -59,6 +64,8 @@ public class ReaderModeToolbarButtonController extends BaseButtonDataProvider
      * @param activityTabSupplier Supplier for the current active tab.
      * @param modalDialogManager Modal dialog manager, used to disable the button when a dialog is
      *     visible. Can be null to disable this behavior.
+     * @param profileSupplier Supplies the current tab model's profile. Incognito profiles share
+     *     their original profile's rate limiter.
      * @param readerModeIphControllerSupplier Supplies the reader mode IPH controller, null for
      *     CCTs.
      */
@@ -66,6 +73,7 @@ public class ReaderModeToolbarButtonController extends BaseButtonDataProvider
             Context context,
             NullableObservableSupplier<Tab> activityTabSupplier,
             ModalDialogManager modalDialogManager,
+            MonotonicObservableSupplier<Profile> profileSupplier,
             Supplier<@Nullable ReaderModeIphController> readerModeIphControllerSupplier) {
         super(
                 activityTabSupplier,
@@ -80,6 +88,7 @@ public class ReaderModeToolbarButtonController extends BaseButtonDataProvider
                         .setHoverTooltipTextId(R.string.show_reading_mode_text)
                         .build());
 
+        mProfileSupplier = profileSupplier;
         mReaderModeIphControllerSupplier = readerModeIphControllerSupplier;
         mActivityTabObserver =
                 new TabSupplierObserver(activityTabSupplier) {
@@ -118,6 +127,7 @@ public class ReaderModeToolbarButtonController extends BaseButtonDataProvider
     @Override
     public void destroy() {
         super.destroy();
+        mProfileSupplier.removeObserver(mProfileObserver);
         if (mReaderModeActionRateLimiter != null) {
             mReaderModeActionRateLimiter.removeObserver(this);
         }
@@ -125,15 +135,20 @@ public class ReaderModeToolbarButtonController extends BaseButtonDataProvider
 
     @Override
     public void onFinishNativeInitialization() {
-        mReaderModeActionRateLimiter = ReaderModeActionRateLimiter.getInstance();
+        mProfileSupplier.addSyncObserverAndCallIfNonNull(mProfileObserver);
+    }
+
+    private void onProfileAvailable(Profile profile) {
+        mProfileSupplier.removeObserver(mProfileObserver);
+        mReaderModeActionRateLimiter = ReaderModeActionRateLimiter.getInstance(profile);
         mReaderModeActionRateLimiter.addObserver(this);
     }
 
     @Override
     public void onClick(View view) {
-        ReaderModeActionRateLimiter.getInstance().onActionClicked();
         Tab currentTab = mActiveTabSupplier.get();
         if (currentTab == null) return;
+        ReaderModeActionRateLimiter.getInstance(currentTab.getProfile()).onActionClicked();
 
         ReaderModeManager readerModeManager =
                 currentTab.getUserDataHost().getUserData(ReaderModeManager.class);

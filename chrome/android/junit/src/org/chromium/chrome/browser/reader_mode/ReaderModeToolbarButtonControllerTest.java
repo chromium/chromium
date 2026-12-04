@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
@@ -63,6 +64,7 @@ public class ReaderModeToolbarButtonControllerTest {
     @Mock private ModalDialogManager mMockModalDialogManager;
     @Mock private WebDistillerUrlUtilsJni mWebDistillerUrlUtilsJni;
     @Mock private Profile mProfile;
+    @Mock private Profile mOtherProfile;
     @Mock private WebDistillerService mWebDistillerService;
     @Mock private ReaderModeServiceFactoryJni mReaderModeServiceFactoryJni;
     @Mock private DistilledPagePrefs mDistilledPagePrefs;
@@ -75,6 +77,8 @@ public class ReaderModeToolbarButtonControllerTest {
 
     private final SettableMonotonicObservableSupplier<ReaderModeIphController>
             mReaderModeIphControllerSupplier = ObservableSuppliers.createMonotonic();
+    private final SettableMonotonicObservableSupplier<Profile> mProfileSupplier =
+            ObservableSuppliers.createMonotonic();
 
     private UserDataHost mUserDataHost;
     private UnownedUserDataHost mUnownedUserDataHost;
@@ -112,6 +116,7 @@ public class ReaderModeToolbarButtonControllerTest {
                 mContext,
                 mActivityTabSupplier,
                 mMockModalDialogManager,
+                mProfileSupplier,
                 mReaderModeIphControllerSupplier);
     }
 
@@ -123,6 +128,44 @@ public class ReaderModeToolbarButtonControllerTest {
         readerModeButton.getButtonSpec().getOnClickListener().onClick(null);
         verify(mReaderModeActionRateLimiter).onActionClicked();
         verify(mMockReaderModeManager).activateReaderMode(EntryPoint.TOOLBAR_BUTTON);
+    }
+
+    @Test
+    public void testObservesRateLimiterForProfile() {
+        mProfileSupplier.set(mProfile);
+        ReaderModeToolbarButtonController controller = createController();
+        controller.onFinishNativeInitialization();
+        verify(mReaderModeActionRateLimiter).addObserver(controller);
+
+        // Later profile changes (e.g. switching to incognito) don't add the observer again.
+        mProfileSupplier.set(mOtherProfile);
+        verify(mReaderModeActionRateLimiter).addObserver(controller);
+
+        controller.destroy();
+        verify(mReaderModeActionRateLimiter).removeObserver(controller);
+    }
+
+    @Test
+    public void testObservesRateLimiterWhenProfileArrivesLater() {
+        ReaderModeToolbarButtonController controller = createController();
+        controller.onFinishNativeInitialization();
+        verify(mReaderModeActionRateLimiter, never()).addObserver(any());
+
+        mProfileSupplier.set(mProfile);
+        verify(mReaderModeActionRateLimiter).addObserver(controller);
+
+        controller.destroy();
+        verify(mReaderModeActionRateLimiter).removeObserver(controller);
+    }
+
+    @Test
+    public void testDestroyBeforeProfileArrives() {
+        ReaderModeToolbarButtonController controller = createController();
+        controller.onFinishNativeInitialization();
+        controller.destroy();
+
+        mProfileSupplier.set(mProfile);
+        verify(mReaderModeActionRateLimiter, never()).addObserver(any());
     }
 
     @Test

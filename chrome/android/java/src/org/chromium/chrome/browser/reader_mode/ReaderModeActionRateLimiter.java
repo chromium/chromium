@@ -7,12 +7,15 @@ package org.chromium.chrome.browser.reader_mode;
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.ObserverList;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 
 import java.util.concurrent.TimeUnit;
 
@@ -29,6 +32,9 @@ import java.util.concurrent.TimeUnit;
  *       #SUPPRESSION_LIMIT} times (READER_MODE_ACTION_SUPPRESSION_COUNT), then it is permanently
  *       suppressed.
  * </ol>
+ *
+ * <p>The rate limiting state is stored in the profile's prefs. Off-the-record profiles share the
+ * state of their original profile.
  */
 @NullMarked
 public class ReaderModeActionRateLimiter {
@@ -52,24 +58,33 @@ public class ReaderModeActionRateLimiter {
      */
     @VisibleForTesting static final long SUPPRESSION_WINDOW_MS = TimeUnit.DAYS.toMillis(3);
 
-    @Nullable private static ReaderModeActionRateLimiter sInstance;
+    private static final ProfileKeyedMap<ReaderModeActionRateLimiter> sProfileMap =
+            new ProfileKeyedMap<>(
+                    ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL,
+                    ProfileKeyedMap.noRequiredCleanupAction());
+
+    private static @Nullable ReaderModeActionRateLimiter sInstanceForTesting;
+
+    private final ObserverList<Observer> mObservers = new ObserverList<>();
+    private final PrefService mPrefs;
 
     public interface Observer {
         /** Called when the contextual page action was just shown. */
         default void onActionShown() {}
     }
 
-    public static ReaderModeActionRateLimiter getInstance() {
-        if (sInstance == null) {
-            sInstance = new ReaderModeActionRateLimiter();
-        }
-
-        return sInstance;
+    /**
+     * Returns the rate limiter for the given profile. Off-the-record profiles use the rate limiter
+     * of their original profile.
+     */
+    public static ReaderModeActionRateLimiter getInstance(Profile profile) {
+        if (sInstanceForTesting != null) return sInstanceForTesting;
+        return sProfileMap.getForProfile(profile, ReaderModeActionRateLimiter::new);
     }
 
-    private final ObserverList<Observer> mObservers = new ObserverList<>();
-
-    private ReaderModeActionRateLimiter() {}
+    private ReaderModeActionRateLimiter(Profile profile) {
+        mPrefs = UserPrefs.get(profile);
+    }
 
     /** Adds an observer */
     public void addObserver(Observer obs) {
@@ -87,30 +102,22 @@ public class ReaderModeActionRateLimiter {
      * @return True if the action should be suppressed, false otherwise.
      */
     public boolean isActionSuppressed() {
-        SharedPreferencesManager prefs = ChromeSharedPreferences.getInstance();
         // With re-entry disabled, hitting SUPPRESSION_LIMIT blocks the action permanently, since
         // nothing resets the count.
         if (!ChromeFeatureList.isEnabled(ChromeFeatureList.READER_MODE_CPA_REENTRY)
-                && prefs.readInt(ChromePreferenceKeys.READER_MODE_ACTION_SUPPRESSION_COUNT, 0)
+                && mPrefs.getInteger(Pref.READER_MODE_ACTION_SUPPRESSION_COUNT)
                         >= SUPPRESSION_LIMIT) {
             return true;
         }
 
-        long suppressionEnd =
-                prefs.readLong(
-                        ChromePreferenceKeys.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP,
-                        INVALID_TIME);
+        long suppressionEnd = mPrefs.getLong(Pref.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP);
         return System.currentTimeMillis() < suppressionEnd;
     }
 
     /** Called when the reader mode action is shown. */
     public void onActionShown() {
-        SharedPreferencesManager prefs = ChromeSharedPreferences.getInstance();
-        long firstShownTimestamp =
-                prefs.readLong(
-                        ChromePreferenceKeys.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP,
-                        INVALID_TIME);
-        int showCount = prefs.readInt(ChromePreferenceKeys.READER_MODE_ACTION_SHOW_COUNT, 0);
+        long firstShownTimestamp = mPrefs.getLong(Pref.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP);
+        int showCount = mPrefs.getInteger(Pref.READER_MODE_ACTION_SHOW_COUNT);
 
         // The tracking window has elapsed, reset the variables.
         if (System.currentTimeMillis() - firstShownTimestamp > TRACKING_WINDOW_MS) {
@@ -121,15 +128,13 @@ public class ReaderModeActionRateLimiter {
         // The tracking window is unset, use the current timestamp.
         if (firstShownTimestamp == INVALID_TIME) {
             firstShownTimestamp = System.currentTimeMillis();
-            prefs.writeLong(
-                    ChromePreferenceKeys.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP,
-                    firstShownTimestamp);
+            mPrefs.setLong(Pref.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP, firstShownTimestamp);
         }
 
         showCount++;
-        prefs.writeInt(ChromePreferenceKeys.READER_MODE_ACTION_SHOW_COUNT, showCount);
+        mPrefs.setInteger(Pref.READER_MODE_ACTION_SHOW_COUNT, showCount);
         if (showCount >= CPA_SHOW_LIMIT) {
-            startTemporarySuppression(prefs);
+            startTemporarySuppression();
         }
 
         for (Observer obs : mObservers) {
@@ -139,7 +144,7 @@ public class ReaderModeActionRateLimiter {
 
     /** Called when the reader mode action is clicked. */
     public void onActionClicked() {
-        resetTemporarySuppression(ChromeSharedPreferences.getInstance());
+        resetTemporarySuppression();
     }
 
     /**
@@ -150,25 +155,26 @@ public class ReaderModeActionRateLimiter {
      *   <li>Increment the number of times that the CPA has been suppressed and store it.
      * </ol>
      */
-    private void startTemporarySuppression(SharedPreferencesManager prefs) {
+    private void startTemporarySuppression() {
         long suppressionEnd = System.currentTimeMillis() + SUPPRESSION_WINDOW_MS;
-        prefs.writeLong(
-                ChromePreferenceKeys.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP, suppressionEnd);
-        prefs.writeInt(
-                ChromePreferenceKeys.READER_MODE_ACTION_SUPPRESSION_COUNT,
-                prefs.readInt(ChromePreferenceKeys.READER_MODE_ACTION_SUPPRESSION_COUNT, 0) + 1);
+        mPrefs.setLong(Pref.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP, suppressionEnd);
+        mPrefs.setInteger(
+                Pref.READER_MODE_ACTION_SUPPRESSION_COUNT,
+                mPrefs.getInteger(Pref.READER_MODE_ACTION_SUPPRESSION_COUNT) + 1);
     }
 
     /** Reset all temporary suppression variables. */
-    private void resetTemporarySuppression(SharedPreferencesManager prefs) {
-        prefs.removeKey(ChromePreferenceKeys.READER_MODE_ACTION_SHOW_COUNT);
-        prefs.removeKey(ChromePreferenceKeys.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP);
-        prefs.removeKey(ChromePreferenceKeys.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP);
+    private void resetTemporarySuppression() {
+        mPrefs.clearPref(Pref.READER_MODE_ACTION_SHOW_COUNT);
+        mPrefs.clearPref(Pref.READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP);
+        mPrefs.clearPref(Pref.READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP);
     }
 
     // Testing methods.
 
+    /** Makes {@link #getInstance(Profile)} return {@code instance} for every profile. */
     public static void setInstanceForTesting(ReaderModeActionRateLimiter instance) {
-        sInstance = instance;
+        sInstanceForTesting = instance;
+        ResettersForTesting.register(() -> sInstanceForTesting = null);
     }
 }

@@ -742,30 +742,6 @@ public final class ChromePreferenceKeys {
     /** Whether the promotions were skipped on first invocation. Default value is false. */
     public static final String PROMOS_SKIPPED_ON_FIRST_START = "promos_skipped_on_first_start";
 
-    /**
-     * The number of times the reader mode contextual page action has been shown in the current
-     * tracking window.
-     */
-    public static final String READER_MODE_ACTION_SHOW_COUNT = "Chrome.ReaderMode.ActionShowCount";
-
-    /**
-     * The timestamp of the first time the reader mode contextual page action was shown in the
-     * current tracking window.
-     */
-    public static final String READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP =
-            "Chrome.ReaderMode.ActionFirstShownTimestamp";
-
-    /**
-     * The number of times the reader mode contextual page action has been temporarily suppressed.
-     * Only causes permanent suppression when ReaderModeCpaReentry is disabled.
-     */
-    public static final String READER_MODE_ACTION_SUPPRESSION_COUNT =
-            "Chrome.ReaderMode.ActionSuppressionCount";
-
-    /** The timestamp until which the reader mode contextual page action should be suppressed. */
-    public static final String READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP =
-            "Chrome.ReaderMode.ActionSuppressionEndTimestamp";
-
     public static final String IS_MVT_VISIBLE = "Chrome.NtpCustomization.IsMvtVisible";
 
     public static final String RLZ_NOTIFIED = "rlz_first_search_notified";
@@ -1176,10 +1152,14 @@ public final class ChromePreferenceKeys {
                 PRIVACY_METRICS_REPORTING_PERMITTED_BY_POLICY,
                 PRIVACY_SHOULD_USE_METRICS_CHOICE_RESTRUCTURE,
                 PROFILES_LAST_USED_PROFILE_BASE_NAME,
-                READER_MODE_ACTION_FIRST_SHOWN_TIMESTAMP,
-                READER_MODE_ACTION_SHOW_COUNT,
-                READER_MODE_ACTION_SUPPRESSION_COUNT,
-                READER_MODE_ACTION_SUPPRESSION_END_TIMESTAMP,
+                // Migrated 12/2026 to prefs::kReaderModeActionFirstShownTimestamp.
+                "Chrome.ReaderMode.ActionFirstShownTimestamp",
+                // Migrated 12/2026 to prefs::kReaderModeActionShowCount.
+                "Chrome.ReaderMode.ActionShowCount",
+                // Migrated 12/2026 to prefs::kReaderModeActionSuppressionCount.
+                "Chrome.ReaderMode.ActionSuppressionCount",
+                // Migrated 12/2026 to prefs::kReaderModeActionSuppressionEndTimestamp.
+                "Chrome.ReaderMode.ActionSuppressionEndTimestamp",
                 SEARCH_ENGINE_CHOICE_OS_CHOICE_APPLIED_TIMESTAMP,
                 SEARCH_ENGINE_CHOICE_PENDING_OS_CHOICE_DIALOG_SHOWN_ATTEMPTS,
                 SEARCH_WIDGET_ACCOUNT_EMAIL,

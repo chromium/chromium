@@ -35,6 +35,14 @@ constexpr MigratedPref kMigratedPrefs[] = {
     {"history_home_show_info", prefs::kHistoryHomeShowInfo, kBoolean},
     {"Chrome.History.AppSpecificInfoSeen", prefs::kHistoryAppSpecificInfoSeen,
      kBoolean},
+    {"Chrome.ReaderMode.ActionShowCount", prefs::kReaderModeActionShowCount,
+     kInt},
+    {"Chrome.ReaderMode.ActionFirstShownTimestamp",
+     prefs::kReaderModeActionFirstShownTimestamp, kLong},
+    {"Chrome.ReaderMode.ActionSuppressionCount",
+     prefs::kReaderModeActionSuppressionCount, kInt},
+    {"Chrome.ReaderMode.ActionSuppressionEndTimestamp",
+     prefs::kReaderModeActionSuppressionEndTimestamp, kLong},
 };
 
 class BrowserPrefsAndroidTest : public testing::Test {

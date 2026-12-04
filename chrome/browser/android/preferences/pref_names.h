@@ -21,6 +21,32 @@ inline constexpr char kHistoryHomeShowInfo[] = "history.home_show_info";
 inline constexpr char kHistoryAppSpecificInfoSeen[] =
     "history.app_specific_info_seen";
 
+// Integer number of times the reader mode contextual page action has been shown
+// in the current tracking window. Migrated from the Android SharedPreferences
+// key "Chrome.ReaderMode.ActionShowCount".
+inline constexpr char kReaderModeActionShowCount[] =
+    "reader_mode.action_show_count";
+
+// Int64 time in milliseconds since the Unix epoch when the reader mode
+// contextual page action was first shown in the current tracking window, or -1
+// if unset. Migrated from the Android SharedPreferences key
+// "Chrome.ReaderMode.ActionFirstShownTimestamp".
+inline constexpr char kReaderModeActionFirstShownTimestamp[] =
+    "reader_mode.action_first_shown_timestamp";
+
+// Integer number of times the reader mode contextual page action has been
+// temporarily suppressed. Migrated from the Android SharedPreferences key
+// "Chrome.ReaderMode.ActionSuppressionCount".
+inline constexpr char kReaderModeActionSuppressionCount[] =
+    "reader_mode.action_suppression_count";
+
+// Int64 time in milliseconds since the Unix epoch until which the reader mode
+// contextual page action is suppressed, or -1 if unset. Migrated from the
+// Android SharedPreferences key
+// "Chrome.ReaderMode.ActionSuppressionEndTimestamp".
+inline constexpr char kReaderModeActionSuppressionEndTimestamp[] =
+    "reader_mode.action_suppression_end_timestamp";
+
 }  // namespace prefs
 
 #endif  // CHROME_BROWSER_ANDROID_PREFERENCES_PREF_NAMES_H_
