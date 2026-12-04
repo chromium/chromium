@@ -10,11 +10,33 @@ struct Snapshot {
   // Whether there is a recorded TTC session, the current one or the last one.
   // False only if none has run since startup.
   bool has_session;
+  // Milliseconds since the session started. Once it has ended, the time it
+  // ended.
+  double now_ms;
+  bool ended;
+  bool transport_connected;
+  string server_session_id;
+};
+
+struct TimelineEvent {
+  // Milliseconds since the session started.
+  double t_ms;
+  // The browser's name for the event kind, e.g. "mic_level", "chunk_sent",
+  // "server_frame", "speech_start", "turn_complete" or
+  // "no_response_suspected". It is a string rather than an enum because there
+  // are over 20 kinds and more are added often: new kinds need no mojom
+  // change, and the names match the record's JSON export. The browser sets it
+  // from its own enum, never from text that came from the server or a web
+  // page, so the page may use it to pick styles.
+  string kind;
+  float value;
+  string label;
 };
 
 // Full state of a session.
 struct State {
   Snapshot snapshot;
+  array<TimelineEvent> events;
 };
 
 // Implemented by the page.

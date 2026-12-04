@@ -4,7 +4,9 @@
 
 #include "chrome/browser/ttc/debug/ttc_debug_page_handler.h"
 
+#include <algorithm>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -84,6 +86,52 @@ TEST_F(TtcDebugPageHandlerTest, RequestStateWithoutSession) {
   ASSERT_TRUE(state);
   ASSERT_TRUE(state->snapshot);
   EXPECT_FALSE(state->snapshot->has_session);
+  EXPECT_TRUE(state->events.empty());
+}
+
+TEST_F(TtcDebugPageHandlerTest, RequestStateSendsFullState) {
+  TtcDebugSession* session = service_.BeginSession(/*journal=*/nullptr);
+  session->OnTransportStateChanged(true);
+  session->OnError("boom");
+  CreateHandler();
+
+  ttc_debug::mojom::StatePtr state = RequestState();
+  ASSERT_TRUE(state);
+  ASSERT_TRUE(state->snapshot);
+  EXPECT_TRUE(state->snapshot->has_session);
+  EXPECT_TRUE(state->snapshot->transport_connected);
+  EXPECT_EQ(state->events.size(), session->events().size());
+  auto error = std::ranges::find_if(
+      state->events, [](const auto& event) { return event->kind == "error"; });
+  ASSERT_NE(error, state->events.end());
+  EXPECT_EQ((*error)->label, "boom");
+}
+
+// Every field reaches the page, with the record's names for its states.
+TEST_F(TtcDebugPageHandlerTest, ConvertsEveryField) {
+  TtcDebugSession::Snapshot snapshot;
+  snapshot.now_ms = 30;
+  snapshot.ended = true;
+  snapshot.transport_connected = true;
+  snapshot.server_session_id = "srv-1";
+  ttc_debug::mojom::SnapshotPtr state = TtcDebugPageHandler::ToMojo(snapshot);
+  EXPECT_TRUE(state->has_session);
+  EXPECT_EQ(state->now_ms, 30);
+  EXPECT_TRUE(state->ended);
+  EXPECT_TRUE(state->transport_connected);
+  EXPECT_EQ(state->server_session_id, "srv-1");
+
+  TtcDebugSession::TimelineEvent event;
+  event.t_ms = 40;
+  event.kind = TtcDebugSession::EventKind::kFrameDropped;
+  event.value = 0.5f;
+  event.label = "dropped";
+  ttc_debug::mojom::TimelineEventPtr timeline_event =
+      TtcDebugPageHandler::ToMojo(event);
+  EXPECT_EQ(timeline_event->t_ms, 40);
+  EXPECT_EQ(timeline_event->kind, "frame_dropped");
+  EXPECT_EQ(timeline_event->value, 0.5f);
+  EXPECT_EQ(timeline_event->label, "dropped");
 }
 
 TEST_F(TtcDebugPageHandlerTest, RequestStateWithSession) {

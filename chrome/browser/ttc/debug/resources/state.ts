@@ -4,12 +4,14 @@
 
 // Page state of chrome://ttc-internals: what the browser has sent so far.
 
-import type {Snapshot} from './ttc_debug.mojom-webui.js';
+import type {Snapshot, TimelineEvent} from './ttc_debug.mojom-webui.js';
 
 interface PageState {
   snapshot: Snapshot|null;
+  events: TimelineEvent[];
 }
 
 export const state: PageState = {
   snapshot: null,
+  events: [],
 };

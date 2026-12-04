@@ -20,7 +20,8 @@ function requestState() {
   BrowserProxy.getInstance().handler.requestState();
 }
 
-function onState({snapshot}: State) {
+function onState({snapshot, events}: State) {
+  state.events = events;
   setSnapshot(snapshot);
 }
 

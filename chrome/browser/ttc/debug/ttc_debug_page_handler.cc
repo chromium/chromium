@@ -4,11 +4,21 @@
 
 #include "chrome/browser/ttc/debug/ttc_debug_page_handler.h"
 
+#include <string>
 #include <utility>
+#include <vector>
+
+#include "base/containers/to_vector.h"
 
 namespace ttc {
 
 namespace {
+
+template <typename T>
+auto ToMojoArray(const std::vector<T>& items) {
+  return base::ToVector(
+      items, [](const T& item) { return TtcDebugPageHandler::ToMojo(item); });
+}
 
 ttc_debug::mojom::SnapshotPtr EmptySnapshot() {
   auto snapshot = ttc_debug::mojom::Snapshot::New();
@@ -33,7 +43,19 @@ ttc_debug::mojom::SnapshotPtr TtcDebugPageHandler::ToMojo(
     const TtcDebugSession::Snapshot& snapshot) {
   auto result = ttc_debug::mojom::Snapshot::New();
   result->has_session = true;
+  result->now_ms = snapshot.now_ms;
+  result->ended = snapshot.ended;
+  result->transport_connected = snapshot.transport_connected;
+  result->server_session_id = snapshot.server_session_id;
   return result;
+}
+
+// static
+ttc_debug::mojom::TimelineEventPtr TtcDebugPageHandler::ToMojo(
+    const TtcDebugSession::TimelineEvent& event) {
+  return ttc_debug::mojom::TimelineEvent::New(
+      event.t_ms, std::string(TtcDebugSession::EventKindName(event.kind)),
+      event.value, event.label);
 }
 
 TtcDebugSession* TtcDebugPageHandler::GetSession() {
@@ -47,6 +69,7 @@ void TtcDebugPageHandler::RequestState() {
   auto state = ttc_debug::mojom::State::New();
   if (TtcDebugSession* session = GetSession()) {
     state->snapshot = ToMojo(session->GetSnapshot());
+    state->events = ToMojoArray(session->events());
   } else {
     state->snapshot = EmptySnapshot();
   }

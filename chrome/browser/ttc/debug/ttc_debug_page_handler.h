@@ -32,6 +32,8 @@ class TtcDebugPageHandler : public ttc_debug::mojom::PageHandler {
   // use them.
   static ttc_debug::mojom::SnapshotPtr ToMojo(
       const TtcDebugSession::Snapshot& snapshot);
+  static ttc_debug::mojom::TimelineEventPtr ToMojo(
+      const TtcDebugSession::TimelineEvent& event);
 
   // ttc_debug::mojom::PageHandler:
   void RequestState() override;
