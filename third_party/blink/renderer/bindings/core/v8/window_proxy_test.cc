@@ -4,14 +4,28 @@
 
 #include "third_party/blink/renderer/bindings/core/v8/window_proxy.h"
 
+#include "base/containers/span.h"
 #include "base/memory/raw_ref.h"
+#include "third_party/blink/public/web/web_navigation_params.h"
 #include "third_party/blink/public/web/web_script_source.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
+#include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
+#include "third_party/blink/renderer/core/frame/web_remote_frame_impl.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
+#include "third_party/blink/renderer/platform/bindings/v8_binding.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "v8/include/v8-context.h"
+#include "v8/include/v8-external.h"
+#include "v8/include/v8-function.h"
 #include "v8/include/v8-local-handle.h"
+#include "v8/include/v8-microtask-queue.h"
+#include "v8/include/v8-object.h"
 
 namespace blink {
 
@@ -38,6 +52,76 @@ class WindowProxyTest : public SimTest {
 
   int DidClearWindowObjectCount() const {
     return did_clear_window_object_count_;
+  }
+
+ protected:
+  void LoadPageWithIframe() {
+    SimRequest main_resource("https://example.com/index.html", "text/html");
+    LoadURL("https://example.com/index.html");
+    main_resource.Complete(
+        "<!DOCTYPE html><html><body><iframe></iframe></body></html>");
+    ASSERT_TRUE(MainFrame().FirstChild());
+  }
+
+  v8::Local<v8::Context> ChildContext(DOMWrapperWorld& world) {
+    auto* child = To<WebLocalFrameImpl>(MainFrame().FirstChild());
+    CHECK(child);
+    return ToV8Context(child->GetFrame(), world);
+  }
+
+  void InstallCallback(v8::Local<v8::Context> context,
+                       const char* name,
+                       v8::FunctionCallback callback) {
+    v8::Isolate* isolate = Window().GetIsolate();
+    v8::Context::Scope context_scope(context);
+    v8::MicrotasksScope microtasks_scope(
+        isolate, context->GetMicrotaskQueue(),
+        v8::MicrotasksScope::kDoNotRunMicrotasks);
+    v8::Local<v8::Function> fn =
+        v8::Function::New(context, callback,
+                          v8::External::New(isolate, this,
+                                            v8::kExternalPointerTypeTagDefault))
+            .ToLocalChecked();
+    ASSERT_TRUE(context->Global()
+                    ->Set(context, V8AtomicString(isolate, name), fn)
+                    .FromMaybe(false));
+  }
+
+  void ExpectCreationContext(v8::Local<v8::Context> expected,
+                             v8::Local<v8::Value> value) {
+    ASSERT_FALSE(value.IsEmpty());
+    ASSERT_TRUE(value->IsObject());
+    EXPECT_EQ(expected, value.As<v8::Object>()->GetCreationContextChecked(
+                            Window().GetIsolate()));
+  }
+
+  static void NavigateChildCrossOriginCallback(
+      const v8::FunctionCallbackInfo<v8::Value>& info) {
+    auto* self =
+        static_cast<WindowProxyTest*>(info.DataV2().As<v8::External>()->Value(
+            v8::kExternalPointerTypeTagDefault));
+    auto* child = To<WebLocalFrameImpl>(self->MainFrame().FirstChild());
+    ASSERT_TRUE(child);
+    auto params = WebNavigationParams::CreateWithHTMLStringForTesting(
+        base::span_from_cstring("<!DOCTYPE html><p>other origin</p>"),
+        KURL("https://other.example.com/page.html"));
+    {
+      v8::HandleScope scope(info.GetIsolate());
+      child->CommitNavigation(std::move(params), nullptr);
+    }
+    info.GetIsolate()->LowMemoryNotification();
+  }
+
+  static void SwapChildToRemoteCallback(
+      const v8::FunctionCallbackInfo<v8::Value>& info) {
+    auto* self =
+        static_cast<WindowProxyTest*>(info.DataV2().As<v8::External>()->Value(
+            v8::kExternalPointerTypeTagDefault));
+    WebFrame* child = self->MainFrame().FirstChild();
+    ASSERT_TRUE(child);
+    frame_test_helpers::SwapRemoteFrame(child,
+                                        frame_test_helpers::CreateRemote());
+    info.GetIsolate()->LowMemoryNotification();
   }
 
  private:
@@ -169,6 +253,112 @@ TEST_F(WindowProxyTest, IsolatedWorldReinitializedAfterNavigation) {
           BackForwardCacheAware::kAllow);
   EXPECT_TRUE(top_via_saved->IsObject());
   EXPECT_TRUE(window_top->StrictEquals(top_via_saved));
+}
+
+TEST_F(WindowProxyTest,
+       CrossOriginNavigationDuringArgumentConversionPreservesRealm) {
+  LoadPageWithIframe();
+  v8::Isolate* const isolate = Window().GetIsolate();
+  v8::HandleScope scope(isolate);
+  v8::Local<v8::Context> initial_context =
+      ChildContext(DOMWrapperWorld::MainWorld(isolate));
+  InstallCallback(MainFrame().MainWorldScriptContext(), "navigateCrossOrigin",
+                  NavigateChildCrossOriginCallback);
+
+  v8::Local<v8::Value> style =
+      MainFrame().ExecuteScriptAndReturnValue(WebScriptSource(R"JS(
+        getComputedStyle.call(window[0], document.body, {
+          toString() { navigateCrossOrigin(); return ''; }
+        })
+      )JS"));
+  EXPECT_NE(initial_context, ChildContext(DOMWrapperWorld::MainWorld(isolate)));
+  ExpectCreationContext(initial_context, style);
+}
+
+TEST_F(WindowProxyTest,
+       UnrootedReceiverContextSurvivesGCDuringArgumentConversion) {
+  LoadPageWithIframe();
+  v8::Isolate* const isolate = Window().GetIsolate();
+  v8::HandleScope scope(isolate);
+  constexpr int32_t kIsolatedWorldId = 42;
+  Persistent<DOMWrapperWorld> isolated_world =
+      DOMWrapperWorld::EnsureIsolatedWorld(isolate, kIsolatedWorldId);
+  v8::Local<v8::Context> main_iso_context =
+      ToV8Context(MainFrame().GetFrame(), *isolated_world);
+  InstallCallback(main_iso_context, "navigateCrossOrigin",
+                  NavigateChildCrossOriginCallback);
+
+  // Run in an isolated world without holding any handle to the child's
+  // pre-navigation context (including via window[0].scrollTo). In the main
+  // world, LocalDOMWindow's eagerly created Document wrapper transitively
+  // retains the pre-navigation context via blink_receiver on the stack; in an
+  // isolated world, ScriptState only references it weakly after navigation, so
+  // it survives GC only if the scrollTo binding roots it.
+  v8::Local<v8::Value> promise =
+      MainFrame().ExecuteScriptInIsolatedWorldAndReturnValue(
+          kIsolatedWorldId, WebScriptSource(R"JS(
+            scrollTo.call(window[0], {
+              get top() { navigateCrossOrigin(); return 0; }
+            })
+          )JS"),
+          BackForwardCacheAware::kAllow);
+  ASSERT_FALSE(promise.IsEmpty());
+  ASSERT_TRUE(promise->IsPromise());
+  EXPECT_EQ(KURL("https://other.example.com/page.html"),
+            To<WebLocalFrameImpl>(MainFrame().FirstChild())
+                ->GetFrame()
+                ->GetDocument()
+                ->Url());
+  v8::Local<v8::Context> promise_context =
+      promise.As<v8::Object>()->GetCreationContextChecked(isolate);
+  EXPECT_NE(promise_context, main_iso_context);
+  EXPECT_NE(promise_context, ChildContext(*isolated_world));
+}
+
+TEST_F(WindowProxyTest, RemoteSwapDuringArgumentConversionPreservesRealm) {
+  LoadPageWithIframe();
+  v8::Isolate* const isolate = Window().GetIsolate();
+  v8::HandleScope scope(isolate);
+  v8::Local<v8::Context> initial_context =
+      ChildContext(DOMWrapperWorld::MainWorld(isolate));
+  InstallCallback(MainFrame().MainWorldScriptContext(), "swapToRemote",
+                  SwapChildToRemoteCallback);
+
+  v8::Local<v8::Value> style =
+      MainFrame().ExecuteScriptAndReturnValue(WebScriptSource(R"JS(
+        getComputedStyle.call(window[0], document.body, {
+          toString() { swapToRemote(); return ''; }
+        })
+      )JS"));
+  EXPECT_TRUE(MainFrame().FirstChild()->IsWebRemoteFrame());
+  ExpectCreationContext(initial_context, style);
+}
+
+TEST_F(WindowProxyTest,
+       IsolatedWorldNavigationDuringArgumentConversionPreservesRealm) {
+  LoadPageWithIframe();
+  v8::Isolate* const isolate = Window().GetIsolate();
+  v8::HandleScope scope(isolate);
+  constexpr int32_t kIsolatedWorldId = 42;
+  Persistent<DOMWrapperWorld> isolated_world =
+      DOMWrapperWorld::EnsureIsolatedWorld(isolate, kIsolatedWorldId);
+
+  v8::Local<v8::Context> initial_iso_context = ChildContext(*isolated_world);
+  EXPECT_NE(initial_iso_context,
+            ChildContext(DOMWrapperWorld::MainWorld(isolate)));
+  InstallCallback(ToV8Context(MainFrame().GetFrame(), *isolated_world),
+                  "navigateCrossOrigin", NavigateChildCrossOriginCallback);
+
+  v8::Local<v8::Value> style =
+      MainFrame().ExecuteScriptInIsolatedWorldAndReturnValue(
+          kIsolatedWorldId, WebScriptSource(R"JS(
+            getComputedStyle.call(window[0], document.body, {
+              toString() { navigateCrossOrigin(); return ''; }
+            })
+          )JS"),
+          BackForwardCacheAware::kAllow);
+  EXPECT_NE(initial_iso_context, ChildContext(*isolated_world));
+  ExpectCreationContext(initial_iso_context, style);
 }
 
 }  // namespace

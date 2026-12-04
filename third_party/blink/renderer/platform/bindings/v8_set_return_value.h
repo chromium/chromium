@@ -82,6 +82,18 @@ struct V8ReturnValue {
   }
 };
 
+// Returns `object`'s creation context, falling back to `isolate`'s current
+// context if unavailable (e.g. a detached or remote proxy).
+inline v8::Local<v8::Context> GetCreationContextOrCurrent(
+    v8::Isolate* isolate,
+    v8::Local<v8::Object> object) {
+  v8::Local<v8::Context> context;
+  if (!object->GetCreationContext(isolate).ToLocal(&context)) [[unlikely]] {
+    context = isolate->GetCurrentContext();
+  }
+  return context;
+}
+
 // V8 handle types
 template <FunctionCallbackInfoOrPropertyCallbackInfo CallbackInfo,
           typename S,
@@ -401,29 +413,34 @@ void V8SetReturnValue(const CallbackInfo& info,
   //    to create an appropriate wrapper object, and the ScriptState associated
   //    with the current context will still have the correct v8::Isolate and
   //    DOMWrapperWorld.
-  v8::Local<v8::Context> context;
-  if (!V8ReturnValue::GetReceiver(info)->GetCreationContext().ToLocal(
-          &context)) {
-    context = info.GetIsolate()->GetCurrentContext();
-  }
+  v8::Local<v8::Context> context = GetCreationContextOrCurrent(
+      info.GetIsolate(), V8ReturnValue::GetReceiver(info));
   V8ReturnValue::SetWrapper(info, wrappable, context);
 }
 
-// This `current_context` variant is for static operations where there is no
-// receiver object.
+// These `creation_context` variants are for static operations where there is no
+// receiver object, and for operations whose receiver's creation context may
+// change during execution (e.g. `WindowProxy`) and is captured beforehand.
+template <FunctionCallbackInfoOrPropertyCallbackInfo CallbackInfo>
+void V8SetReturnValue(const CallbackInfo& info,
+                      const ScriptWrappable& value,
+                      v8::Local<v8::Context> creation_context) {
+  ScriptWrappable* wrappable = const_cast<ScriptWrappable*>(&value);
+  if (DOMDataStore::SetReturnValue(info.GetReturnValue(), wrappable,
+                                   creation_context)) {
+    return;
+  }
+  V8ReturnValue::SetWrapper(info, wrappable, creation_context);
+}
+
 template <FunctionCallbackInfoOrPropertyCallbackInfo CallbackInfo>
 void V8SetReturnValue(const CallbackInfo& info,
                       const ScriptWrappable* value,
-                      v8::Local<v8::Context> current_context) {
+                      v8::Local<v8::Context> creation_context) {
   if (!value) [[unlikely]] {
     return info.GetReturnValue().SetNull();
   }
-  ScriptWrappable* wrappable = const_cast<ScriptWrappable*>(value);
-  if (DOMDataStore::SetReturnValue(info.GetReturnValue(), wrappable,
-                                   current_context)) {
-    return;
-  }
-  V8ReturnValue::SetWrapper(info, wrappable, current_context);
+  V8SetReturnValue(info, *value, creation_context);
 }
 
 // EnumerationBase

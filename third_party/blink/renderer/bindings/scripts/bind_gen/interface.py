@@ -58,6 +58,56 @@ def _is_none_or_str(arg):
     return arg is None or isinstance(arg, str)
 
 
+def _is_cross_origin_accessible(cg_context):
+    target = cg_context.member_like or cg_context.operation_group
+    if not target or "CrossOrigin" not in target.extended_attributes:
+        return False
+    if cg_context.attribute_set:
+        return "Setter" in target.extended_attributes.values_of("CrossOrigin")
+    return True
+
+
+def _may_have_window_proxy_receiver(cg_context):
+    interface = cg_context.interface
+    return bool(
+        interface
+        and (
+            interface.identifier == "Window"
+            or any(d.identifier == "Window" for d in interface.subclasses)
+        )
+    )
+
+
+def _should_snapshot_receiver_context(cg_context):
+    """Returns True if |v8_receiver| may be a WindowProxy whose context or
+    DOMWindow can change during argument conversion."""
+    return (
+        _may_have_window_proxy_receiver(cg_context)
+        and not cg_context.no_alloc_direct_call
+        and bool(cg_context.operation or cg_context.attribute_set)
+        and not (cg_context.member_like and cg_context.member_like.is_static)
+        and not _is_cross_origin_accessible(cg_context)
+    )
+
+
+def make_snapshot_receiver_context(cg_context):
+    if not _should_snapshot_receiver_context(cg_context):
+        return None
+    return SequenceNode(
+        [
+            WeakDependencyNode(
+                dep_syms=[
+                    "v8_receiver",
+                    "blink_receiver",
+                    "receiver_context",
+                    "receiver_script_state",
+                ]
+            ),
+            EmptyNode(),
+        ]
+    )
+
+
 def backward_compatible_api_func(cg_context):
     """
     Returns the Blink function name compatible with the old bindings generator.
@@ -343,6 +393,14 @@ def bind_callback_local_vars(code_node, cg_context):
                 ),
             ),
             S(
+                "receiver_context",
+                (
+                    "v8::Local<v8::Context> ${receiver_context} = "
+                    "bindings::GetCreationContextOrCurrent(${isolate}, "
+                    "${v8_receiver});"
+                ),
+            ),
+            S(
                 "current_script_state",
                 (
                     "ScriptState* ${current_script_state} = "
@@ -351,9 +409,11 @@ def bind_callback_local_vars(code_node, cg_context):
             ),
             S(
                 "receiver_script_state",
-                (
-                    "ScriptState* ${receiver_script_state} = "
-                    "ScriptState::ForRelevantRealm(${isolate}, ${v8_receiver});"
+                "ScriptState* ${receiver_script_state} = "
+                + (
+                    "ScriptState::From(${isolate}, ${receiver_context});"
+                    if _should_snapshot_receiver_context(cg_context)
+                    else "ScriptState::ForRelevantRealm(${isolate}, ${v8_receiver});"
                 ),
             ),
             S("isolate", "v8::Isolate* ${isolate} = ${info}.GetIsolate();"),
@@ -1507,6 +1567,14 @@ def _make_overload_dispatcher_per_arg_size(cg_context, items):
     # 12.9. if Type(V) is Object and ... @@iterator ...
     func_like = find(lambda t, u: u.is_sequence or u.is_frozen_array)
     if func_like:
+        # IsEsIterableObject runs author @@iterator script before per-overload
+        # receiver_context snapshotting.
+        assert not (
+            cg_context.operation_group
+            and not cg_context.operation_group.is_static
+            and _may_have_window_proxy_receiver(cg_context)
+            and not _is_cross_origin_accessible(cg_context)
+        )
         dispatch_if(
             "{value}->IsArray() || "  # Excessive optimization
             "bindings::IsEsIterableObject"
@@ -2137,9 +2205,18 @@ def make_v8_set_return_value(cg_context):
             args.append("bindings::V8ReturnValue::kNonNullable")
         return T("bindings::V8SetReturnValue({});".format(", ".join(args)))
 
+    snapshot_receiver_context = _should_snapshot_receiver_context(cg_context)
+    receiver_or_context = (
+        "${receiver_context}"
+        if snapshot_receiver_context
+        else "${blink_receiver}"
+    )
+
     if return_type_body.is_interface:
         args = ["${info}", "${return_value}"]
-        if (
+        if snapshot_receiver_context:
+            args.append("${receiver_context}")
+        elif (
             return_type_body.identifier == "Window"
             or return_type_body.identifier == "Location"
         ):
@@ -2154,19 +2231,19 @@ def make_v8_set_return_value(cg_context):
         return T("bindings::V8SetReturnValue({});".format(", ".join(args)))
 
     if return_type_body.is_observable_array:
-        return T(
+        return F(
             "bindings::V8SetReturnValue"
-            "(${info}, ${return_value}->GetExoticObject(), "
-            "${blink_receiver});"
+            "(${info}, ${return_value}->GetExoticObject(), {});",
+            receiver_or_context,
         )
 
     if return_type_body.is_async_iterator or return_type_body.is_sync_iterator:
         # Async iterator objects and sync iterator objects (default iterator
         # objects, map iterator objects, and set iterator objects) are
         # implemented as ScriptWrappable instances.
-        return T(
-            "bindings::V8SetReturnValue(${info}, ${return_value}, "
-            "${blink_receiver});"
+        return F(
+            "bindings::V8SetReturnValue(${info}, ${return_value}, {});",
+            receiver_or_context,
         )
 
     if return_type.is_promise:
@@ -2559,6 +2636,7 @@ EventListener* event_handler = JSEventHandler::CreateOrNull(
 
     body.extend(
         [
+            make_snapshot_receiver_context(cg_context),
             make_steps_of_ce_reactions(cg_context),
             EmptyNode(),
         ]
@@ -3149,6 +3227,7 @@ def make_operation_function_def(cg_context, function_name):
             EmptyNode(),
             make_check_argument_length(cg_context),
             EmptyNode(),
+            make_snapshot_receiver_context(cg_context),
             make_steps_of_ce_reactions(cg_context),
             EmptyNode(),
             make_check_security_of_return_value(cg_context),
