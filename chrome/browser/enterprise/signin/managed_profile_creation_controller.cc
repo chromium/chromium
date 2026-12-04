@@ -322,6 +322,9 @@ void ManagedProfileCreationController::MoveAccountIntoNewProfile() {
   bool managed_profile_already_exists =
       switch_to_entry && switch_to_entry->UserAcceptedAccountManagement();
 
+  // TODO(crbug.com/593472468): Check whether to use a dedicated
+  // `signin_metrics::AccessPoint` instead of sharing
+  // `kSigninInterceptFirstRunExperience`.
   CHECK(!profile_creator_);
   if (managed_profile_already_exists) {
     profile_creator_ = std::make_unique<DiceSignedInProfileCreator>(
@@ -330,7 +333,8 @@ void ManagedProfileCreationController::MoveAccountIntoNewProfile() {
         base::BindOnce(
             &ManagedProfileCreationController::OnNewSignedInProfileCreated,
             weak_ptr_factory_.GetWeakPtr(),
-            /*is_new_profile=*/false));
+            /*is_new_profile=*/false),
+        signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
 
     return;
   }
@@ -343,7 +347,8 @@ void ManagedProfileCreationController::MoveAccountIntoNewProfile() {
       base::BindOnce(
           &ManagedProfileCreationController::OnNewSignedInProfileCreated,
           weak_ptr_factory_.GetWeakPtr(),
-          /*is_new_profile=*/true));
+          /*is_new_profile=*/true),
+      signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
 }
 
 void ManagedProfileCreationController::OnNewSignedInProfileCreated(

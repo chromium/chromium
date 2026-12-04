@@ -97,11 +97,13 @@ DiceSignedInProfileCreator::DiceSignedInProfileCreator(
     std::vector<CoreAccountId> secondary_account_ids,
     const std::u16string& local_profile_name,
     std::optional<size_t> icon_index,
-    base::OnceCallback<void(Profile*)> callback)
+    base::OnceCallback<void(Profile*)> callback,
+    signin_metrics::AccessPoint access_point)
     : source_profile_(source_profile->GetWeakPtr()),
       initiator_account_id_(initiator_account_id),
       secondary_account_ids_(std::move(secondary_account_ids)),
       is_new_profile_(true),
+      access_point_(access_point),
       callback_(std::move(callback)) {
   CHECK(!initiator_account_id_.empty());
   ProfileAttributesStorage& storage =
@@ -124,10 +126,12 @@ DiceSignedInProfileCreator::DiceSignedInProfileCreator(
     const CoreAccountId& initiator_account_id,
     std::vector<CoreAccountId> secondary_account_ids,
     const base::FilePath& target_profile_path,
-    base::OnceCallback<void(Profile*)> callback)
+    base::OnceCallback<void(Profile*)> callback,
+    signin_metrics::AccessPoint access_point)
     : source_profile_(source_profile->GetWeakPtr()),
       initiator_account_id_(initiator_account_id),
       secondary_account_ids_(std::move(secondary_account_ids)),
+      access_point_(access_point),
       callback_(std::move(callback)) {
   CHECK(!initiator_account_id_.empty());
   // Make sure the callback is not called synchronously.
@@ -221,8 +225,7 @@ void DiceSignedInProfileCreator::OnNewProfileTokensLoaded(
   if (!new_profile_identity_manager->HasPrimaryAccount(
           signin::ConsentLevel::kSignin)) {
     new_profile_identity_manager->GetPrimaryAccountMutator()->SetPrimaryAccount(
-        initiator_account_id_, signin::ConsentLevel::kSignin,
-        signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
+        initiator_account_id_, signin::ConsentLevel::kSignin, access_point_);
   }
 
   if (callback_) {

@@ -1888,7 +1888,8 @@ void DiceWebSigninInterceptor::ProceedWithProfileCreation(
           base::BindOnce(
               &DiceWebSigninInterceptor::OnNewSignedInProfileCreated,
               base::Unretained(this),
-              std::optional<ProfilePresets>(std::move(profile_presets))));
+              std::optional<ProfilePresets>(std::move(profile_presets))),
+          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
 }
 
 void DiceWebSigninInterceptor::ProceedWithProfileSwitch(
@@ -1900,7 +1901,8 @@ void DiceWebSigninInterceptor::ProceedWithProfileSwitch(
           profile_, state_->account_id_, state_->secondary_accounts_,
           profile_path,
           base::BindOnce(&DiceWebSigninInterceptor::OnNewSignedInProfileCreated,
-                         base::Unretained(this), std::nullopt));
+                         base::Unretained(this), std::nullopt),
+          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
 }
 
 std::vector<CoreAccountId>

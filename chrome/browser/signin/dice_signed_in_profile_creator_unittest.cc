@@ -28,6 +28,7 @@
 #include "chrome/test/base/fake_profile_manager.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "content/public/test/browser_task_environment.h"
@@ -176,7 +177,8 @@ TEST_F(DiceSignedInProfileCreatorTest, CreateWithTokensLoaded) {
           profile(), account_info.GetAccountId(), std::vector<CoreAccountId>{},
           kProfileTestName, kTestIcon,
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
-                         base::Unretained(this), loop.QuitClosure()));
+                         base::Unretained(this), loop.QuitClosure()),
+          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
   loop.Run();
 
   // Check that the account was moved.
@@ -207,6 +209,27 @@ TEST_F(DiceSignedInProfileCreatorTest, CreateWithTokensLoaded) {
   EXPECT_EQ(kTestIcon, entry->GetAvatarIconIndex());
 }
 
+TEST_F(DiceSignedInProfileCreatorTest, CreateWithCustomAccessPoint) {
+  base::HistogramTester histogram_tester;
+  AccountInfo account_info =
+      identity_test_env()->MakeAccountAvailable("bob@example.com");
+
+  base::RunLoop loop;
+  std::unique_ptr<DiceSignedInProfileCreator> creator =
+      std::make_unique<DiceSignedInProfileCreator>(
+          profile(), account_info.GetAccountId(), std::vector<CoreAccountId>{},
+          kProfileTestName, profiles::GetModernAvatarIconStartIndex(),
+          base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
+                         base::Unretained(this), loop.QuitClosure()),
+          signin_metrics::AccessPoint::kAccountSwitchingPromo);
+  loop.Run();
+
+  ASSERT_TRUE(signed_in_profile());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.SignIn.Completed",
+      signin_metrics::AccessPoint::kAccountSwitchingPromo, 1);
+}
+
 TEST_F(DiceSignedInProfileCreatorTest, CreateWithTokensNotLoaded) {
   AccountInfo account_info =
       identity_test_env()->MakeAccountAvailable("bob@example.com");
@@ -220,7 +243,8 @@ TEST_F(DiceSignedInProfileCreatorTest, CreateWithTokensNotLoaded) {
           profile(), account_info.GetAccountId(), std::vector<CoreAccountId>{},
           std::u16string(), std::nullopt,
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
-                         base::Unretained(this), creator_loop.QuitClosure()));
+                         base::Unretained(this), creator_loop.QuitClosure()),
+          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
   profile_added_loop.Run();
   base::RunLoop().RunUntilIdle();
 
@@ -256,7 +280,8 @@ TEST_F(DiceSignedInProfileCreatorTest, DeleteWhileCreating) {
           profile(), account_info.GetAccountId(), std::vector<CoreAccountId>{},
           std::u16string(), std::nullopt,
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
-                         base::Unretained(this), base::OnceClosure()));
+                         base::Unretained(this), base::OnceClosure()),
+          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
   EXPECT_FALSE(creator_callback_called());
   creator.reset();
   base::RunLoop().RunUntilIdle();
@@ -276,7 +301,8 @@ TEST_F(DiceSignedInProfileCreatorTest, DeleteProfile) {
           profile(), account_info.GetAccountId(), std::vector<CoreAccountId>{},
           std::u16string(), std::nullopt,
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
-                         base::Unretained(this), creator_loop.QuitClosure()));
+                         base::Unretained(this), creator_loop.QuitClosure()),
+          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
   profile_added_loop.Run();
   base::RunLoop().RunUntilIdle();
 
@@ -317,7 +343,8 @@ TEST_F(DiceSignedInProfileCreatorTest, CreateWithMultipleTokensLoaded) {
           profile(), initiator_info.GetAccountId(), secondary_ids,
           kProfileTestName, kTestIcon,
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
-                         base::Unretained(this), loop.QuitClosure()));
+                         base::Unretained(this), loop.QuitClosure()),
+          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
   loop.Run();
 
   // Check that the accounts were moved.
@@ -385,7 +412,8 @@ TEST_F(DiceSignedInProfileCreatorTest, CreateWithMissingTokens) {
           profile(), initiator_info.GetAccountId(), secondary_ids,
           kProfileTestName, kTestIcon,
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
-                         base::Unretained(this), loop.QuitClosure()));
+                         base::Unretained(this), loop.QuitClosure()),
+          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
   loop.Run();
 
   EXPECT_TRUE(creator_callback_called());
@@ -429,7 +457,8 @@ TEST_F(DiceSignedInProfileCreatorTest, CreateWithInitiatorTokenRemoved) {
           std::vector<CoreAccountId>{secondary_info.GetAccountId()},
           std::u16string(), std::nullopt,
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
-                         base::Unretained(this), creator_loop.QuitClosure()));
+                         base::Unretained(this), creator_loop.QuitClosure()),
+          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
   profile_added_loop.Run();
 
   // The profile was created, but tokens not loaded. The callback has not been
@@ -494,7 +523,8 @@ TEST_F(DiceSignedInProfileCreatorTest,
           std::vector<CoreAccountId>{secondary_info.GetAccountId()},
           existing_profile_path,
           base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
-                         base::Unretained(this), creator_loop.QuitClosure()));
+                         base::Unretained(this), creator_loop.QuitClosure()),
+          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
   profile_added_loop.Run();
 
   // The existing profile was loaded, but tokens are not loaded yet.
