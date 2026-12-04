@@ -273,6 +273,23 @@ void ActorService::StopTask(ActorTaskId task_id,
                  std::move(callback));
 }
 
+void ActorService::StopTaskControllingWebState(web::WebState* web_state,
+                                               ActorTaskStoppedReason reason) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!web_state) {
+    return;
+  }
+  // A WebState is meant to be controlled by a single task, but this is not
+  // enforced yet: until then, every task controlling it is stopped.
+  // TODO(crbug.com/592706874): Stop at the first task once it is enforced.
+  // The task is only looked up here: `StopTask()` enqueues the command.
+  for (const auto& [task_id, task] : active_tasks_) {
+    if (task->IsControllingWebState(web_state)) {
+      StopTask(task_id, reason);
+    }
+  }
+}
+
 bool ActorService::AddTaskUpdatesObserver(
     ActorTaskId task_id,
     id<ActorTaskUpdatesObserver> observer) {

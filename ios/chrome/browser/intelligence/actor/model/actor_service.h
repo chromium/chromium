@@ -56,8 +56,9 @@ struct TaskSourceInfo;
 // from anywhere on the service's sequence, including from observer and
 // delegate callbacks:
 // - Commands (`PerformActions`, `PauseTask`, `ResumeTask`, `InterruptTask`,
-//   `StopTask`) are enqueued and return immediately. They run in call order,
-//   each as its own task, so task logic never runs on the caller's stack.
+//   `StopTask`, `StopTaskControllingWebState`) are enqueued and return
+//   immediately. They run in call order, each as its own task, so task logic
+//   never runs on the caller's stack.
 // - Task setup (`CreateTask`, `AddControlledWebState`) applies immediately, so
 //   that the task is usable as soon as the call returns.
 // - Replies and notifications are posted, in the order of the effects that
@@ -162,6 +163,13 @@ class ActorService : public KeyedService {
   void StopTask(ActorTaskId task_id,
                 ActorTaskStoppedReason reason,
                 base::OnceClosure callback = {});
+
+  // Enqueues a stop, with `reason`, of the active task controlling
+  // `web_state`. The task is resolved immediately, so `web_state` may be
+  // destroyed before the stop runs. No-op if `web_state` is null or if no
+  // active task controls it.
+  void StopTaskControllingWebState(web::WebState* web_state,
+                                   ActorTaskStoppedReason reason);
 
   // Returns the aggregated journal for this service.
   AggregatedJournal* GetJournal() {
