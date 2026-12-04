@@ -34,7 +34,7 @@ class Unverified final {
 
  public:
   // TODO(crbug.com/570738039): We should probably also allow
-  // base::OnceCallback.
+  // base::OnceCallback and/or functions via templating.
   using Validator =
       base::FunctionRef<base::expected<void, std::string>(const T&)>;
 
@@ -80,6 +80,8 @@ class Unverified final {
   //
   // Note that Extract() does not call mojo::ReportBadMessage() on failure
   // (callers remain responsible for rejecting invalid IPC).
+  // TODO(crbug.com/570738039): Consider adding a variant that does call
+  // mojo::ReportBadMessage() on failure
   base::expected<T, std::string> Extract(Validator validator) && {
     CHECK(value_.has_value()) << "mojo::Unverified::Extract() called twice or "
                                  "on a moved-from instance";

@@ -263,6 +263,7 @@ class Check(check.Check):
         if param.attributes and module.ATTRIBUTE_UNVERIFIED in param.attributes:
           self._CheckUnverifiedParameter(interface, method, param)
       if method.response_parameters:
+        # TODO(crbug.com/570738039): Add support for Unverified response params.
         for param in method.response_parameters:
           self._CheckAttributes(
             "response parameter",
