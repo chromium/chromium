@@ -5,11 +5,11 @@
 #ifndef ASH_LOGIN_LOGIN_SCREEN_CONTROLLER_H_
 #define ASH_LOGIN_LOGIN_SCREEN_CONTROLLER_H_
 
+#include <memory>
 #include <optional>
 #include <vector>
 
 #include "ash/ash_export.h"
-#include "ash/login/security_token_request_controller.h"
 #include "ash/login/ui/login_data_dispatcher.h"
 #include "ash/public/cpp/kiosk_app_menu.h"
 #include "ash/public/cpp/login_accelerators.h"
@@ -17,6 +17,7 @@
 #include "ash/public/cpp/management_disclosure_client.h"
 #include "ash/system/tray/system_tray_observer.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "ui/gfx/native_ui_types.h"
 
@@ -24,6 +25,7 @@ class PrefRegistrySimple;
 
 namespace ash {
 
+class SecurityTokenRequestController;
 class SystemTrayNotifier;
 enum class ParentCodeValidationResult;
 enum class SupervisedAction;
@@ -168,7 +170,8 @@ class ASH_EXPORT LoginScreenController : public LoginScreen,
 
   raw_ptr<SystemTrayNotifier> system_tray_notifier_;
 
-  SecurityTokenRequestController security_token_request_controller_;
+  std::unique_ptr<SecurityTokenRequestController>
+      security_token_request_controller_;
 
   // If set to false, all auth requests will forcibly fail.
   ForceFailAuth force_fail_auth_for_debug_overlay_ = ForceFailAuth::kOff;
