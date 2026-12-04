@@ -672,6 +672,45 @@ class POLICY_EXPORT CloudUserOnlyPolicyChecker
                            PolicyErrorMap* errors) override;
 };
 
+// A wrapper around a policy handler that ignores cloud user policy unless the
+// user is affiliated. Cloud user policy is `POLICY_SCOPE_USER` policy from
+// `POLICY_SOURCE_CLOUD` or `POLICY_SOURCE_CLOUD_FROM_ASH`. Values from any
+// other scope or source, such as platform policy at machine or user level, or
+// machine-level cloud policy, apply whether or not the user is affiliated.
+//
+// Only the value that takes precedence is checked. A value merged from several
+// sources (`POLICY_SOURCE_MERGED`) counts as cloud user policy if any of the
+// merged sources is cloud user policy.
+//
+// This is intended for policies that must only be set by an administrator who
+// controls the device:
+//   - By default, platform policy can only be set by an administrator of the
+//     device, at machine or user level. On Windows, for example, only
+//     administrators and SYSTEM can write to HKCU\Software\Policies.
+//   - Machine-level cloud policy, such as Chrome Enterprise Core, needs an
+//     enrollment token that only an administrator of the device can set.
+//   - Cloud user policy can be set by an administrator who only manages the
+//     user's account, so it requires affiliation.
+// Such policies should also be marked `sensitive`, so that platform policy is
+// ignored on unmanaged Windows and macOS devices, and so that
+// chrome://policy/test can't set them. Command-line policy is only loaded on
+// debug Android builds outside the Stable and Beta channels.
+class POLICY_EXPORT CloudUserRequiresAffiliationPolicyChecker
+    : public ConfigurationPolicyChecker {
+ public:
+  explicit CloudUserRequiresAffiliationPolicyChecker(
+      std::unique_ptr<NamedPolicyHandler> policy_handler);
+  CloudUserRequiresAffiliationPolicyChecker(
+      const CloudUserRequiresAffiliationPolicyChecker&) = delete;
+  CloudUserRequiresAffiliationPolicyChecker& operator=(
+      const CloudUserRequiresAffiliationPolicyChecker&) = delete;
+  ~CloudUserRequiresAffiliationPolicyChecker() override;
+
+  // ConfigurationPolicyHandler methods:
+  bool CheckPolicySettings(const PolicyMap& policies,
+                           PolicyErrorMap* errors) override;
+};
+
 // A schema policy handler string policies expecting a URL.
 class POLICY_EXPORT URLPolicyHandler : public SimplePolicyHandler {
  public:

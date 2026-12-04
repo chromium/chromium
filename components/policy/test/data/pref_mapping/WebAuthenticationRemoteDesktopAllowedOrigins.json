@@ -1,11 +1,7 @@
 [
   {
     "os": [
-      "win",
-      "linux",
-      "mac",
-      "chromeos",
-      "android"
+      "chromeos"
     ],
     "simple_policy_pref_mapping_test": {
       "pref_name": "webauthn.remote_desktop_allowed_origins",
@@ -17,5 +13,107 @@
         ]
       ]
     }
+  },
+  {
+    "os": [
+      "win",
+      "linux",
+      "mac",
+      "android"
+    ],
+    "policy_pref_mapping_tests": [
+      {
+        "note": "Default value (no policies set).",
+        "prefs": {
+          "webauthn.remote_desktop_allowed_origins": {
+            "default_value": []
+          }
+        }
+      },
+      {
+        "note": "Machine-level platform policy applies without affiliation.",
+        "policies": {
+          "WebAuthenticationRemoteDesktopAllowedOrigins": [
+            "https://remotedesktop.google.com",
+            "https://vdi.corp.example"
+          ]
+        },
+        "policies_settings": {
+          "WebAuthenticationRemoteDesktopAllowedOrigins": {
+            "scope": "machine",
+            "source": "platform"
+          }
+        },
+        "prefs": {
+          "webauthn.remote_desktop_allowed_origins": {
+            "value": [
+              "https://remotedesktop.google.com",
+              "https://vdi.corp.example"
+            ]
+          }
+        }
+      },
+      {
+        "note": "User-level platform policy applies without affiliation.",
+        "policies": {
+          "WebAuthenticationRemoteDesktopAllowedOrigins": [
+            "https://remotedesktop.google.com"
+          ]
+        },
+        "policies_settings": {
+          "WebAuthenticationRemoteDesktopAllowedOrigins": {
+            "scope": "user",
+            "source": "platform"
+          }
+        },
+        "prefs": {
+          "webauthn.remote_desktop_allowed_origins": {
+            "value": [
+              "https://remotedesktop.google.com"
+            ]
+          }
+        }
+      },
+      {
+        "note": "Machine-level cloud policy, such as Chrome Enterprise Core, applies without affiliation.",
+        "policies": {
+          "WebAuthenticationRemoteDesktopAllowedOrigins": [
+            "https://remotedesktop.google.com"
+          ]
+        },
+        "policies_settings": {
+          "WebAuthenticationRemoteDesktopAllowedOrigins": {
+            "scope": "machine",
+            "source": "cloud"
+          }
+        },
+        "prefs": {
+          "webauthn.remote_desktop_allowed_origins": {
+            "value": [
+              "https://remotedesktop.google.com"
+            ]
+          }
+        }
+      },
+      {
+        "note": "User-level cloud policy requires affiliation.",
+        "policies": {
+          "WebAuthenticationRemoteDesktopAllowedOrigins": [
+            "https://remotedesktop.google.com"
+          ]
+        },
+        "policies_settings": {
+          "WebAuthenticationRemoteDesktopAllowedOrigins": {
+            "scope": "user",
+            "source": "cloud"
+          }
+        },
+        "prefs": {
+          "webauthn.remote_desktop_allowed_origins": {
+            "default_value": []
+          }
+        }
+      }
+    ]
   }
 ]

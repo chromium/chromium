@@ -126,6 +126,15 @@ BASE_DECLARE_FEATURE(kWebAuthnRemoteClientDataJson);
 COMPONENT_EXPORT(FIDO_PUBLIC)
 BASE_DECLARE_FEATURE(kWebAuthnHybridUseFrameNetworkContext);
 
+// Outside ChromeOS, lets the `WebAuthenticationRemoteDesktopAllowedOrigins`
+// policy apply without user affiliation unless it is set by cloud user policy.
+// Disabling this only restores the affiliation check that
+// ChromeWebAuthenticationDelegateBase does when the pref is read:
+// policy::CloudUserRequiresAffiliationPolicyChecker still runs when the policy
+// is loaded, so chrome://policy and the pref are unchanged.
+COMPONENT_EXPORT(FIDO_PUBLIC)
+BASE_DECLARE_FEATURE(kWebAuthnRemoteDesktopAllowedOriginsMachinePolicy);
+
 // Enables the fix of the logic for handling identity change (the new logic
 // might decide to not terminate the running state machine in some cases,
 // whereas the previous logic was always terminating the state machine).

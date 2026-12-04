@@ -8,8 +8,10 @@
 #include <cstddef>
 #include <string_view>
 
+#include "base/feature_list.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/enterprise/util/affiliation.h"
 #include "chrome/browser/policy/chrome_browser_policy_connector.h"
@@ -18,8 +20,11 @@
 #include "chrome/browser/webauthn/webauthn_switches.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "chrome/test/base/testing_profile.h"
 #include "components/prefs/pref_service.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/browser/browser_context.h"
+#include "device/fido/public/features.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chromeos/ash/components/policy/device_local_account/device_local_account_type.h"
@@ -78,6 +83,13 @@ class OriginMayUseRemoteDesktopClientOverrideTest
     g_browser_process->browser_policy_connector()
         ->SetDeviceAffiliatedIdsForTesting({});
     profile()->GetProfilePolicyConnector()->SetUserAffiliationIdsForTesting({});
+  }
+
+  // Sets the allowed origins pref in the managed pref store, as the
+  // WebAuthenticationRemoteDesktopAllowedOrigins policy would.
+  void SetAllowedOriginsPolicy(base::ListValue origins) {
+    profile()->GetTestingPrefService()->SetManagedPref(
+        webauthn::pref_names::kRemoteDesktopAllowedOrigins, std::move(origins));
   }
 };
 
@@ -183,10 +195,7 @@ TEST_F(OriginMayUseRemoteDesktopClientOverrideTest,
       browser_context(), url::Origin::Create(GURL(kAnotherExampleOrigin))));
 
   // Set the allowed origins pref to include another origin.
-  PrefService* prefs =
-      Profile::FromBrowserContext(GetBrowserContext())->GetPrefs();
-  prefs->SetList(webauthn::pref_names::kRemoteDesktopAllowedOrigins,
-                 base::ListValue().Append(kAnotherExampleOrigin));
+  SetAllowedOriginsPolicy(base::ListValue().Append(kAnotherExampleOrigin));
 
   // Both the origin specified by the command-line switch and the origin in the
   // allowed origins pref should be allowed.
@@ -221,17 +230,20 @@ TEST_F(OriginMayUseRemoteDesktopClientOverrideTest,
   LogOutUser(kTestAtExampleDotCom);
 
   // Set the allowed origins pref to include another origin.
-  PrefService* prefs =
-      Profile::FromBrowserContext(GetBrowserContext())->GetPrefs();
-  prefs->SetList(webauthn::pref_names::kRemoteDesktopAllowedOrigins,
-                 base::ListValue().Append(kAnotherExampleOrigin));
+  SetAllowedOriginsPolicy(base::ListValue().Append(kAnotherExampleOrigin));
 
-  // False when user is not affiliated or no user regardless if policy set with
-  // origin
-  EXPECT_FALSE(delegate.OriginMayUseRemoteDesktopClientOverride(
-      browser_context(), url::Origin::Create(GURL(kExampleOrigin))));
-  EXPECT_FALSE(delegate.OriginMayUseRemoteDesktopClientOverride(
-      browser_context(), url::Origin::Create(GURL(kAnotherExampleOrigin))));
+  // On ChromeOS, the policy and the command-line origin only apply to
+  // affiliated users and kiosk sessions. Elsewhere, affiliation is enforced
+  // when the policy is applied to the pref (see
+  // policy::CloudUserRequiresAffiliationPolicyChecker), so a value set by
+  // policy applies as is, and so does the command-line origin.
+  EXPECT_EQ(!BUILDFLAG(IS_CHROMEOS),
+            delegate.OriginMayUseRemoteDesktopClientOverride(
+                browser_context(), url::Origin::Create(GURL(kExampleOrigin))));
+  EXPECT_EQ(
+      !BUILDFLAG(IS_CHROMEOS),
+      delegate.OriginMayUseRemoteDesktopClientOverride(
+          browser_context(), url::Origin::Create(GURL(kAnotherExampleOrigin))));
 
   // Behavior for case without affiliated user in a sense of corporate origins
   // should not change
@@ -246,6 +258,56 @@ TEST_F(OriginMayUseRemoteDesktopClientOverrideTest,
       url::Origin::Create(GURL("https://very.other.example.com"))));
 }
 
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(OriginMayUseRemoteDesktopClientOverrideTest,
+       AllowedOriginsPrefNotSetByPolicy_Rejected) {
+  // Affiliation isn't checked when the pref is read, so the pref is only
+  // trusted if its value comes from policy. A value in the user pref store is
+  // ignored, whether or not the user is affiliated.
+  ASSERT_TRUE(base::FeatureList::IsEnabled(
+      device::kWebAuthnRemoteDesktopAllowedOriginsMachinePolicy));
+  ChromeWebAuthenticationDelegateBase delegate;
+  PrefService* prefs = profile()->GetPrefs();
+  prefs->SetList(webauthn::pref_names::kRemoteDesktopAllowedOrigins,
+                 base::ListValue().Append(kExampleOrigin));
+  ASSERT_FALSE(prefs->IsManagedPreference(
+      webauthn::pref_names::kRemoteDesktopAllowedOrigins));
+
+  EXPECT_FALSE(delegate.OriginMayUseRemoteDesktopClientOverride(
+      browser_context(), url::Origin::Create(GURL(kExampleOrigin))));
+
+  LogOutUser(kTestAtExampleDotCom);
+  EXPECT_FALSE(delegate.OriginMayUseRemoteDesktopClientOverride(
+      browser_context(), url::Origin::Create(GURL(kExampleOrigin))));
+}
+
+TEST_F(OriginMayUseRemoteDesktopClientOverrideTest,
+       KillSwitchDisabled_RequiresAffiliation) {
+  // With the kill switch disabled, the pref only applies to affiliated users,
+  // regardless of the policy source. So does the command-line origin.
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      device::kWebAuthnRemoteDesktopAllowedOriginsMachinePolicy);
+  ChromeWebAuthenticationDelegateBase delegate;
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitchASCII(
+      webauthn::switches::kRemoteProxiedRequestsAllowedAdditionalOrigin,
+      kAnotherExampleOrigin);
+  SetAllowedOriginsPolicy(base::ListValue().Append(kExampleOrigin));
+
+  EXPECT_TRUE(delegate.OriginMayUseRemoteDesktopClientOverride(
+      browser_context(), url::Origin::Create(GURL(kExampleOrigin))));
+  EXPECT_TRUE(delegate.OriginMayUseRemoteDesktopClientOverride(
+      browser_context(), url::Origin::Create(GURL(kAnotherExampleOrigin))));
+
+  LogOutUser(kTestAtExampleDotCom);
+  EXPECT_FALSE(delegate.OriginMayUseRemoteDesktopClientOverride(
+      browser_context(), url::Origin::Create(GURL(kExampleOrigin))));
+  EXPECT_FALSE(delegate.OriginMayUseRemoteDesktopClientOverride(
+      browser_context(), url::Origin::Create(GURL(kAnotherExampleOrigin))));
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
 TEST_F(OriginMayUseRemoteDesktopClientOverrideTest,
        AdditionalOriginSwitch_WithExplicitlyEmptyAllowedOriginsPolicy) {
   // The --webauthn-remote-proxied-requests-allowed-additional-origin switch
@@ -256,17 +318,14 @@ TEST_F(OriginMayUseRemoteDesktopClientOverrideTest,
       webauthn::switches::kRemoteProxiedRequestsAllowedAdditionalOrigin,
       kExampleOrigin);
 
-  PrefService* prefs =
-      Profile::FromBrowserContext(GetBrowserContext())->GetPrefs();
-
   // Test with policy unset.
-  prefs->ClearPref(webauthn::pref_names::kRemoteDesktopAllowedOrigins);
+  profile()->GetTestingPrefService()->RemoveManagedPref(
+      webauthn::pref_names::kRemoteDesktopAllowedOrigins);
   EXPECT_FALSE(delegate.OriginMayUseRemoteDesktopClientOverride(
       browser_context(), url::Origin::Create(GURL(kExampleOrigin))));
 
   // Test with policy explicitly empty.
-  prefs->SetList(webauthn::pref_names::kRemoteDesktopAllowedOrigins,
-                 base::ListValue());
+  SetAllowedOriginsPolicy(base::ListValue());
   EXPECT_FALSE(delegate.OriginMayUseRemoteDesktopClientOverride(
       browser_context(), url::Origin::Create(GURL(kExampleOrigin))));
 }
@@ -276,11 +335,7 @@ TEST_F(OriginMayUseRemoteDesktopClientOverrideTest,
        AllowedOriginsPolicy_IWAAccepted) {
   ChromeWebAuthenticationDelegateBase delegate;
 
-  PrefService* prefs =
-      Profile::FromBrowserContext(GetBrowserContext())->GetPrefs();
-
-  prefs->SetList(webauthn::pref_names::kRemoteDesktopAllowedOrigins,
-                 base::ListValue().Append(kTestIsolatedAppOrigin));
+  SetAllowedOriginsPolicy(base::ListValue().Append(kTestIsolatedAppOrigin));
 
   EXPECT_TRUE(delegate.OriginMayUseRemoteDesktopClientOverride(
       browser_context(), url::Origin::Create(GURL(kTestIsolatedAppOrigin))));
@@ -290,11 +345,7 @@ TEST_F(OriginMayUseRemoteDesktopClientOverrideTest,
        AllowedOriginsPolicy_IWANotAccepted_Another_Caller_Origin) {
   ChromeWebAuthenticationDelegateBase delegate;
 
-  PrefService* prefs =
-      Profile::FromBrowserContext(GetBrowserContext())->GetPrefs();
-
-  prefs->SetList(webauthn::pref_names::kRemoteDesktopAllowedOrigins,
-                 base::ListValue().Append(kExampleOrigin));
+  SetAllowedOriginsPolicy(base::ListValue().Append(kExampleOrigin));
 
   EXPECT_FALSE(delegate.OriginMayUseRemoteDesktopClientOverride(
       browser_context(), url::Origin::Create(GURL(kTestIsolatedAppOrigin))));
@@ -313,9 +364,6 @@ TEST_F(OriginMayUseRemoteDesktopClientOverrideTest,
        AllowedOriginsPolicy_InvalidURLs) {
   ChromeWebAuthenticationDelegateBase delegate;
 
-  PrefService* prefs =
-      Profile::FromBrowserContext(GetBrowserContext())->GetPrefs();
-
   const std::vector<std::string> invalid_origins = {
       "invalid",
       "http://",
@@ -327,8 +375,7 @@ TEST_F(OriginMayUseRemoteDesktopClientOverrideTest,
   for (const auto& origin : invalid_origins) {
     invalid_origins_list.Append(origin);
   }
-  prefs->SetList(webauthn::pref_names::kRemoteDesktopAllowedOrigins,
-                 std::move(invalid_origins_list));
+  SetAllowedOriginsPolicy(std::move(invalid_origins_list));
 
   // None of the above invalid origins should grant access.
   for (const auto& origin : invalid_origins) {
@@ -337,8 +384,7 @@ TEST_F(OriginMayUseRemoteDesktopClientOverrideTest,
   }
 
   // A valid one, added for good measure, should still work.
-  prefs->SetList(webauthn::pref_names::kRemoteDesktopAllowedOrigins,
-                 base::ListValue().Append(kExampleOrigin));
+  SetAllowedOriginsPolicy(base::ListValue().Append(kExampleOrigin));
   EXPECT_TRUE(delegate.OriginMayUseRemoteDesktopClientOverride(
       browser_context(), url::Origin::Create(GURL(kExampleOrigin))));
 }
@@ -347,13 +393,10 @@ TEST_F(OriginMayUseRemoteDesktopClientOverrideTest,
        AllowedOriginsPolicy_MultipleValidURLs) {
   ChromeWebAuthenticationDelegateBase delegate;
 
-  PrefService* prefs =
-      Profile::FromBrowserContext(GetBrowserContext())->GetPrefs();
   base::ListValue valid_origins;
   valid_origins.Append(kExampleOrigin);
   valid_origins.Append(kAnotherExampleOrigin);
-  prefs->SetList(webauthn::pref_names::kRemoteDesktopAllowedOrigins,
-                 std::move(valid_origins));
+  SetAllowedOriginsPolicy(std::move(valid_origins));
 
   // Both origins specified in the policy should grant access.
   EXPECT_TRUE(delegate.OriginMayUseRemoteDesktopClientOverride(
@@ -370,18 +413,14 @@ TEST_F(OriginMayUseRemoteDesktopClientOverrideTest,
 TEST_F(OriginMayUseRemoteDesktopClientOverrideTest,
        AllowedOriginsPolicy_SchemePortPathMismatch) {
   ChromeWebAuthenticationDelegateBase delegate;
-  PrefService* prefs =
-      Profile::FromBrowserContext(GetBrowserContext())->GetPrefs();
 
   // Scheme mismatch.
-  prefs->SetList(webauthn::pref_names::kRemoteDesktopAllowedOrigins,
-                 base::ListValue().Append("https://example.com"));
+  SetAllowedOriginsPolicy(base::ListValue().Append("https://example.com"));
   EXPECT_FALSE(delegate.OriginMayUseRemoteDesktopClientOverride(
       browser_context(), url::Origin::Create(GURL("http://example.com"))));
 
   // Port mismatch.
-  prefs->SetList(webauthn::pref_names::kRemoteDesktopAllowedOrigins,
-                 base::ListValue().Append("https://example.com:1234"));
+  SetAllowedOriginsPolicy(base::ListValue().Append("https://example.com:1234"));
   EXPECT_FALSE(delegate.OriginMayUseRemoteDesktopClientOverride(
       browser_context(), url::Origin::Create(GURL("https://example.com"))));
   EXPECT_FALSE(delegate.OriginMayUseRemoteDesktopClientOverride(
@@ -389,8 +428,7 @@ TEST_F(OriginMayUseRemoteDesktopClientOverrideTest,
       url::Origin::Create(GURL("https://example.com:5678"))));
 
   // Path mismatch (should be allowed because paths are ignored).
-  prefs->SetList(webauthn::pref_names::kRemoteDesktopAllowedOrigins,
-                 base::ListValue().Append("https://example.com/path"));
+  SetAllowedOriginsPolicy(base::ListValue().Append("https://example.com/path"));
   EXPECT_TRUE(delegate.OriginMayUseRemoteDesktopClientOverride(
       browser_context(), url::Origin::Create(GURL("https://example.com"))));
   EXPECT_TRUE(delegate.OriginMayUseRemoteDesktopClientOverride(

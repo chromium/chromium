@@ -15,6 +15,7 @@
 #include "chrome/browser/webauthn/webauthn_switches.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
+#include "device/fido/public/features.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chromeos/components/kiosk/kiosk_utils.h"
@@ -85,11 +86,27 @@ bool RemoteDesktopClientOverrideAllowedByPolicy(
     content::BrowserContext* browser_context,
     const url::Origin& caller_origin) {
   Profile* profile = Profile::FromBrowserContext(browser_context);
+  const PrefService* prefs = profile->GetPrefs();
 
+#if BUILDFLAG(IS_CHROMEOS)
   if (!IsAffiliatedForRemoteDesktopClientOverride(profile)) {
     return false;
   }
-  const PrefService* prefs = profile->GetPrefs();
+#else
+  if (base::FeatureList::IsEnabled(
+          device::kWebAuthnRemoteDesktopAllowedOriginsMachinePolicy)) {
+    // Affiliation is checked when the policy is applied to the pref (see
+    // policy::CloudUserRequiresAffiliationPolicyChecker), so only trust a
+    // value that came from policy.
+    if (!prefs->IsManagedPreference(
+            webauthn::pref_names::kRemoteDesktopAllowedOrigins)) {
+      return false;
+    }
+  } else if (!IsAffiliatedForRemoteDesktopClientOverride(profile)) {
+    return false;
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
   const base::ListValue& allowed_origins =
       prefs->GetList(webauthn::pref_names::kRemoteDesktopAllowedOrigins);
   if (std::ranges::any_of(
@@ -119,10 +136,10 @@ bool ChromeWebAuthenticationDelegateBase::
         content::BrowserContext* browser_context,
         const url::Origin& caller_origin) {
   // Allow an origin access to the RemoteDesktopClientOverride extension and
-  // make WebAuthn requests on behalf of other origins, if a any of the
+  // make WebAuthn requests on behalf of other origins, if any of the
   // following are true:
-  //   - The origin is explicitly allowed by a device/platform-level enterprise
-  //     policy.
+  //   - The origin is explicitly allowed by platform policy or machine-level
+  //     cloud policy, or by cloud user policy for an affiliated user.
   //   - The origin is a Google-internal Chrome Remote Desktop origin and is
   //     allowed by a corresponding enterprise policy.
   //   - Either policy is active, and the origin matches the one provided by
@@ -130,8 +147,9 @@ bool ChromeWebAuthenticationDelegateBase::
   //    `--webauthn-remote-proxied-requests-allowed-additional-origin`, which
   //     is intended for testing purposes.
 
-  // Check if the origin is explicitly allowed by (device/platform level)
-  // enterprise policy, (or allowed by the command-line flag for testing).
+  // Check if the origin is explicitly allowed by platform policy or
+  // machine-level cloud policy, or by cloud user policy for an affiliated user
+  // (or allowed by the command-line flag for testing).
   if (RemoteDesktopClientOverrideAllowedByPolicy(browser_context,
                                                  caller_origin)) {
     // TODO(crbug.com/391132173): Record UMA to track how often this policy is

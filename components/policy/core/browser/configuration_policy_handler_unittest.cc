@@ -15,6 +15,7 @@
 #include "components/policy/core/browser/configuration_policy_handler_parameters.h"
 #include "components/policy/core/browser/policy_error_map.h"
 #include "components/policy/core/common/policy_map.h"
+#include "components/policy/core/common/policy_merger.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/core/common/schema.h"
 #include "components/prefs/pref_value_map.h"
@@ -1191,4 +1192,167 @@ TEST(CloudUserOnlyPolicyChecker, CheckValidatesSource) {
   }
 }
 
+TEST(CloudUserRequiresAffiliationPolicyChecker, CheckValidatesSourceAndScope) {
+  CloudUserRequiresAffiliationPolicyChecker handler(
+      std::make_unique<SimplePolicyHandler>(kTestPolicy, kTestPref,
+                                            base::Value::Type::STRING));
+
+  for (const bool is_affiliated : {false, true}) {
+    for (const PolicyScope scope : {POLICY_SCOPE_USER, POLICY_SCOPE_MACHINE}) {
+      for (int i = 0; i < POLICY_SOURCE_COUNT; ++i) {
+        const PolicySource source = static_cast<PolicySource>(i);
+        SCOPED_TRACE(testing::Message()
+                     << "is_affiliated=" << is_affiliated << " scope=" << scope
+                     << " source=" << source);
+
+        PolicyMap policy_map;
+        if (is_affiliated) {
+          policy_map.SetUserAffiliationIds({"affiliation-id"});
+          policy_map.SetDeviceAffiliationIds({"affiliation-id"});
+        }
+        policy_map.Set(kTestPolicy, POLICY_LEVEL_MANDATORY, scope, source,
+                       base::Value("some_value"), nullptr);
+
+        // Only cloud user policy requires affiliation.
+        const bool expect_applied =
+            is_affiliated || !(scope == POLICY_SCOPE_USER &&
+                               (source == POLICY_SOURCE_CLOUD ||
+                                source == POLICY_SOURCE_CLOUD_FROM_ASH));
+
+        PolicyErrorMap errors;
+        EXPECT_EQ(expect_applied,
+                  handler.CheckPolicySettings(policy_map, &errors));
+        EXPECT_EQ(expect_applied, errors.empty());
+        if (!expect_applied) {
+          continue;
+        }
+
+        PrefValueMap prefs;
+        handler.ApplyPolicySettingsWithParameters(
+            policy_map, PolicyHandlerParameters(), &prefs);
+        const base::Value* value = nullptr;
+        ASSERT_TRUE(prefs.GetValue(kTestPref, &value));
+        EXPECT_EQ(base::Value("some_value"), *value);
+      }
+    }
+  }
+}
+
+TEST(CloudUserRequiresAffiliationPolicyChecker,
+     NotAffiliatedWithoutMatchingIds) {
+  CloudUserRequiresAffiliationPolicyChecker handler(
+      std::make_unique<SimplePolicyHandler>(kTestPolicy, kTestPref,
+                                            base::Value::Type::STRING));
+  PolicyMap policy_map;
+  policy_map.SetUserAffiliationIds({"user-id"});
+  policy_map.SetDeviceAffiliationIds({"device-id"});
+  policy_map.Set(kTestPolicy, POLICY_LEVEL_MANDATORY, POLICY_SCOPE_USER,
+                 POLICY_SOURCE_CLOUD, base::Value("some_value"), nullptr);
+
+  PolicyErrorMap errors;
+  EXPECT_FALSE(handler.CheckPolicySettings(policy_map, &errors));
+  EXPECT_FALSE(errors.empty());
+}
+
+TEST(CloudUserRequiresAffiliationPolicyChecker, PolicyNotSet) {
+  CloudUserRequiresAffiliationPolicyChecker handler(
+      std::make_unique<SimplePolicyHandler>(kTestPolicy, kTestPref,
+                                            base::Value::Type::STRING));
+  PolicyMap policy_map;
+  PolicyErrorMap errors;
+  EXPECT_TRUE(handler.CheckPolicySettings(policy_map, &errors));
+  EXPECT_TRUE(errors.empty());
+}
+
+TEST(CloudUserRequiresAffiliationPolicyChecker, RunsWrappedHandlerChecks) {
+  CloudUserRequiresAffiliationPolicyChecker handler(
+      std::make_unique<SimplePolicyHandler>(kTestPolicy, kTestPref,
+                                            base::Value::Type::STRING));
+  PolicyMap policy_map;
+  // Machine-level platform policy passes the source check, but the wrapped
+  // handler still rejects a value of the wrong type.
+  policy_map.Set(kTestPolicy, POLICY_LEVEL_MANDATORY, POLICY_SCOPE_MACHINE,
+                 POLICY_SOURCE_PLATFORM, base::Value(1), nullptr);
+
+  PolicyErrorMap errors;
+  EXPECT_FALSE(handler.CheckPolicySettings(policy_map, &errors));
+  EXPECT_FALSE(errors.empty());
+}
+
+namespace {
+
+// Returns a policy map where `PolicyListMerger` merged `kTestPolicy` from two
+// list values: ["a"] from `primary_scope` and `primary_source`, which takes
+// precedence, and ["b"] from `other_scope` and `other_source`. Merging cloud
+// user policy is allowed, but the user isn't affiliated.
+PolicyMap MergeListPolicy(PolicyScope primary_scope,
+                          PolicySource primary_source,
+                          PolicyScope other_scope,
+                          PolicySource other_source) {
+  PolicyMap::Entry primary(POLICY_LEVEL_MANDATORY, primary_scope,
+                           primary_source,
+                           base::Value(base::ListValue().Append("a")), nullptr);
+  primary.AddConflictingPolicy(
+      PolicyMap::Entry(POLICY_LEVEL_MANDATORY, other_scope, other_source,
+                       base::Value(base::ListValue().Append("b")), nullptr));
+  PolicyMap policy_map;
+  policy_map.Set(kTestPolicy, std::move(primary));
+  PolicyListMerger merger({kTestPolicy});
+  merger.SetAllowUserCloudPolicyMerging(true);
+  policy_map.MergeValues({&merger});
+  return policy_map;
+}
+
+}  // namespace
+
+TEST(CloudUserRequiresAffiliationPolicyChecker,
+     MergedFromMachineLevelPolicyAppliesWithoutAffiliation) {
+  CloudUserRequiresAffiliationPolicyChecker handler(
+      std::make_unique<SimplePolicyHandler>(kTestPolicy, kTestPref,
+                                            base::Value::Type::LIST));
+  PolicyMap policy_map =
+      MergeListPolicy(POLICY_SCOPE_MACHINE, POLICY_SOURCE_PLATFORM,
+                      POLICY_SCOPE_MACHINE, POLICY_SOURCE_CLOUD);
+  ASSERT_EQ(POLICY_SOURCE_MERGED, policy_map.Get(kTestPolicy)->source);
+
+  PolicyErrorMap errors;
+  EXPECT_TRUE(handler.CheckPolicySettings(policy_map, &errors));
+  EXPECT_TRUE(errors.empty());
+
+  PrefValueMap prefs;
+  handler.ApplyPolicySettingsWithParameters(policy_map,
+                                            PolicyHandlerParameters(), &prefs);
+  const base::Value* value = nullptr;
+  ASSERT_TRUE(prefs.GetValue(kTestPref, &value));
+  EXPECT_EQ(base::Value(base::ListValue().Append("a").Append("b")), *value);
+}
+
+TEST(CloudUserRequiresAffiliationPolicyChecker,
+     MergedWithCloudUserPolicyRequiresAffiliation) {
+  CloudUserRequiresAffiliationPolicyChecker handler(
+      std::make_unique<SimplePolicyHandler>(kTestPolicy, kTestPref,
+                                            base::Value::Type::LIST));
+  // A value merged from cloud user policy and machine-level platform policy
+  // requires affiliation, whichever of them takes precedence.
+  for (const bool cloud_user_takes_precedence : {false, true}) {
+    SCOPED_TRACE(cloud_user_takes_precedence);
+    PolicyMap policy_map =
+        cloud_user_takes_precedence
+            ? MergeListPolicy(POLICY_SCOPE_USER, POLICY_SOURCE_CLOUD,
+                              POLICY_SCOPE_MACHINE, POLICY_SOURCE_PLATFORM)
+            : MergeListPolicy(POLICY_SCOPE_MACHINE, POLICY_SOURCE_PLATFORM,
+                              POLICY_SCOPE_USER, POLICY_SOURCE_CLOUD);
+    ASSERT_EQ(POLICY_SOURCE_MERGED, policy_map.Get(kTestPolicy)->source);
+
+    PolicyErrorMap errors;
+    EXPECT_FALSE(handler.CheckPolicySettings(policy_map, &errors));
+    EXPECT_FALSE(errors.empty());
+
+    policy_map.SetUserAffiliationIds({"affiliation-id"});
+    policy_map.SetDeviceAffiliationIds({"affiliation-id"});
+    PolicyErrorMap affiliated_errors;
+    EXPECT_TRUE(handler.CheckPolicySettings(policy_map, &affiliated_errors));
+    EXPECT_TRUE(affiliated_errors.empty());
+  }
+}
 }  // namespace policy

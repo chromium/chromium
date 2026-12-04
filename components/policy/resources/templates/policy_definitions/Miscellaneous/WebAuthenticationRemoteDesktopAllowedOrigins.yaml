@@ -4,17 +4,25 @@ desc: |-
   requests that originate from a browsing session on a remote host.
 
   Any origin configured in this policy can make WebAuthn requests for Relying
-  Party IDs (RP IDs) that it would normally not allowed to be able to claim.
+  Party IDs (RP IDs) that it would normally not be allowed to claim.
 
   Only valid HTTPS origins are allowed. Wildcards are not supported.
   Any invalid entries are ignored.
 
-  This policy only applies to affiliated users.
+  If this policy is not set or is set to an empty list, it doesn't allow any
+  origin to make these requests.
+
+  On <ph name="MS_WIN_NAME">Microsoft® Windows®</ph>,
+  <ph name="MAC_OS_NAME">macOS</ph>, <ph name="LINUX_OS_NAME">Linux</ph> and
+  <ph name="ANDROID_NAME">Android</ph>, this policy is ignored if it's set with
+  a managed account that is not affiliated.
+
+  On <ph name="PRODUCT_OS_NAME">$2<ex>Google ChromeOS</ex></ph>, this policy
+  only applies to affiliated users and in kiosk sessions.
 
 features:
   dynamic_refresh: true
   per_profile: true
-  platform_only: true
 supported_on:
 - chrome.*:136-
 - chrome_os:136-
@@ -30,6 +38,7 @@ schema:
   items:
     type: string
   type: array
+sensitive: true
 tags:
 - full-admin-access
 type: list

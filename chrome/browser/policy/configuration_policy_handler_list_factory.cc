@@ -966,9 +966,11 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
   { key::kRendererAccessibilityEnabled,
     prefs::kRendererAccessibilityEnabled,
     base::Value::Type::BOOLEAN },
+#if BUILDFLAG(IS_CHROMEOS)
   { key::kWebAuthenticationRemoteDesktopAllowedOrigins,
     webauthn::pref_names::kRemoteDesktopAllowedOrigins,
     base::Value::Type::LIST },
+#endif  // BUILDFLAG(IS_CHROMEOS)
   { key::kAlternateErrorPagesEnabled,
     embedder_support::kAlternateErrorPagesEnabled,
     base::Value::Type::BOOLEAN },
@@ -3079,6 +3081,13 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
       chrome_schema));
 
 #if !BUILDFLAG(IS_CHROMEOS)
+  // Only cloud user policy requires affiliation.
+  handlers->AddHandler(
+      std::make_unique<CloudUserRequiresAffiliationPolicyChecker>(
+          std::make_unique<SimplePolicyHandler>(
+              key::kWebAuthenticationRemoteDesktopAllowedOrigins,
+              webauthn::pref_names::kRemoteDesktopAllowedOrigins,
+              base::Value::Type::LIST)));
   handlers->AddHandler(
       std::make_unique<
           enterprise_connectors::EnterpriseConnectorsPolicyHandler>(

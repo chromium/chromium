@@ -982,6 +982,57 @@ bool CloudUserOnlyPolicyChecker::CheckPolicySettings(const PolicyMap& policies,
          policy_handler_->CheckPolicySettings(policies, errors);
 }
 
+// CloudUserRequiresAffiliationPolicyChecker implementation
+// --------------------------------------------------------
+namespace {
+
+bool IsCloudUserPolicy(const PolicyMap::Entry& entry) {
+  return entry.scope == POLICY_SCOPE_USER && IsCloudOnlyPolicy(entry);
+}
+
+// Returns whether `entry` is cloud user policy, or a value merged from several
+// sources, one of which is cloud user policy. A merged entry lists every merged
+// value, including the one that took precedence, as a conflict of type
+// `ConflictType::Merged`.
+bool IsOrIncludesCloudUserPolicy(const PolicyMap::Entry& entry) {
+  if (entry.source != POLICY_SOURCE_MERGED) {
+    return IsCloudUserPolicy(entry);
+  }
+  return std::ranges::any_of(
+      entry.conflicts, [](const PolicyMap::EntryConflict& conflict) {
+        return conflict.conflict_type() == PolicyMap::ConflictType::Merged &&
+               IsCloudUserPolicy(conflict.entry());
+      });
+}
+
+}  // namespace
+
+CloudUserRequiresAffiliationPolicyChecker::
+    CloudUserRequiresAffiliationPolicyChecker(
+        std::unique_ptr<NamedPolicyHandler> policy_handler)
+    : ConfigurationPolicyChecker(std::move(policy_handler)) {}
+
+CloudUserRequiresAffiliationPolicyChecker::
+    ~CloudUserRequiresAffiliationPolicyChecker() = default;
+
+bool CloudUserRequiresAffiliationPolicyChecker::CheckPolicySettings(
+    const PolicyMap& policies,
+    PolicyErrorMap* errors) {
+  const char* policy_name = policy_handler_->policy_name();
+  const PolicyMap::Entry* policy = policies.Get(policy_name);
+  if (!policy) {
+    return true;
+  }
+
+  if (IsOrIncludesCloudUserPolicy(*policy) && !policies.IsUserAffiliated()) {
+    if (errors) {
+      errors->AddError(policy_name, IDS_POLICY_USER_IS_NOT_AFFILIATED_ERROR);
+    }
+    return false;
+  }
+  return policy_handler_->CheckPolicySettings(policies, errors);
+}
+
 URLPolicyHandler::URLPolicyHandler(const char* policy_name,
                                    const char* pref_path)
     : SimplePolicyHandler(policy_name, pref_path, base::Value::Type::STRING) {}

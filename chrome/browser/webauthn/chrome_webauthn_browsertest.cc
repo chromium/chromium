@@ -67,6 +67,11 @@
 #include "components/password_manager/core/common/password_manager_ui.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/permissions/test/permission_request_observer.h"
+#include "components/policy/core/browser/browser_policy_connector.h"
+#include "components/policy/core/common/mock_configuration_policy_provider.h"
+#include "components/policy/core/common/policy_map.h"
+#include "components/policy/core/common/policy_types.h"
+#include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
@@ -98,6 +103,7 @@
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
@@ -1961,10 +1967,20 @@ class WebAuthnIWABrowserTest : public WebAuthnBrowserTest {
         switches::kEnableExperimentalWebPlatformFeatures);
   }
 
+  void SetUpInProcessBrowserTestFixture() override {
+    WebAuthnBrowserTest::SetUpInProcessBrowserTestFixture();
+    policy_provider_.SetDefaultReturns(
+        /*is_initialization_complete_return=*/true,
+        /*is_first_policy_load_complete_return=*/true);
+    policy::BrowserPolicyConnector::SetPolicyProviderForTesting(
+        &policy_provider_);
+  }
+
  protected:
   base::test::ScopedFeatureList scoped_feature_list_;
   web_app::OsIntegrationTestOverrideBlockingRegistration
       os_integration_override_;
+  testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
 };
 
 // Launches the IWA with the given ID and returns its main frame.
@@ -2077,14 +2093,18 @@ IN_PROC_BROWSER_TEST_F(
           .BuildBundle();
 
   auto url_info = app->Install(browser()->GetProfile());
-  // Put IWA origin to prefs to emulate values set by
-  // WebAuthenticationRemoteDesktopAllowedOrigins policy
-  PrefService* prefs =
-      Profile::FromBrowserContext(browser()->GetProfile())->GetPrefs();
-  base::ListValue list =
-      base::ListValue().Append("isolated-app://" + url_info->origin().host());
-  prefs->SetList(webauthn::pref_names::kRemoteDesktopAllowedOrigins,
-                 std::move(list));
+  // Put the IWA origin in the WebAuthenticationRemoteDesktopAllowedOrigins
+  // policy, set by machine-level platform policy.
+  policy::PolicyMap policies;
+  policies.Set(policy::key::kWebAuthenticationRemoteDesktopAllowedOrigins,
+               policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
+               policy::POLICY_SOURCE_PLATFORM,
+               base::Value(base::ListValue().Append("isolated-app://" +
+                                                    url_info->origin().host())),
+               nullptr);
+  policy_provider_.UpdateChromePolicy(policies);
+  ASSERT_TRUE(browser()->GetProfile()->GetPrefs()->IsManagedPreference(
+      webauthn::pref_names::kRemoteDesktopAllowedOrigins));
 
   auto virtual_device_factory =
       std::make_unique<device::test::VirtualFidoDeviceFactory>();
