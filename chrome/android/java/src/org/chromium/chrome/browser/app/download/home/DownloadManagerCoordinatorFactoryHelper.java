@@ -66,6 +66,7 @@ class DownloadManagerCoordinatorFactoryHelper {
 
         return DownloadManagerCoordinatorFactory.create(
                 activity,
+                profile.getOriginalProfile(),
                 config,
                 new PrefetchEnabledSupplier(),
                 settingsLaunchHelper,

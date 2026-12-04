@@ -100,6 +100,7 @@ public class DownloadPageUnitTest {
         when(mNativePageHost.getContext()).thenReturn(mActivity);
         when(mNativePageHost.createDefaultMarginAdapter(any())).thenReturn(mMarginAdapter);
         when(mProfile.getOtrProfileId()).thenReturn(mOtrProfileId);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         TrackerFactory.setTrackerForTests(mTracker);
         FaviconHelperJni.setInstanceForTesting(mFaviconHelperJni);
         when(mFaviconHelperJni.init()).thenReturn(1L); // Can't be 0 otherwise assertion fails.

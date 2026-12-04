@@ -26,6 +26,7 @@ import org.chromium.chrome.browser.download.home.list.ListItem;
 import org.chromium.chrome.browser.download.home.snackbars.DeleteUndoCoordinator;
 import org.chromium.chrome.browser.download.home.toolbar.ToolbarCoordinator;
 import org.chromium.chrome.browser.download.internal.R;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
@@ -62,9 +63,13 @@ class DownloadManagerCoordinatorImpl
 
     private boolean mMuteFilterChanges;
 
-    /** Builds a {@link DownloadManagerCoordinatorImpl} instance. */
+    /**
+     * Builds a {@link DownloadManagerCoordinatorImpl} instance. {@code originalProfile} must be the
+     * original regular {@link Profile} (from {@link Profile#getOriginalProfile()}).
+     */
     public DownloadManagerCoordinatorImpl(
             Activity activity,
+            Profile originalProfile,
             DownloadManagerUiConfig config,
             Supplier<Boolean> exploreOfflineTabVisibilitySupplier,
             Callback<Context> settingsNavigation,
@@ -83,6 +88,7 @@ class DownloadManagerCoordinatorImpl
         mListCoordinator =
                 new DateOrderedListCoordinator(
                         mActivity,
+                        originalProfile,
                         config,
                         exploreOfflineTabVisibilitySupplier,
                         provider,

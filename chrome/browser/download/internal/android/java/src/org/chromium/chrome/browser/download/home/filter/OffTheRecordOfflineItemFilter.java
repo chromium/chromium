@@ -8,7 +8,7 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.offline_items_collection.OfflineItem;
 
 /**
@@ -17,11 +17,22 @@ import org.chromium.components.offline_items_collection.OfflineItem;
  */
 @NullMarked
 public class OffTheRecordOfflineItemFilter extends OfflineItemFilter {
+    private final Profile mOriginalProfile;
     private final boolean mIncludeOffTheRecordItems;
 
-    /** Creates an instance of this filter and wraps {@code source}. */
-    public OffTheRecordOfflineItemFilter(boolean offTheRecord, OfflineItemFilterSource source) {
+    /**
+     * Creates an instance of this filter and wraps {@code source}.
+     *
+     * @param profile The {@link Profile} used to verify off-the-record items. Normalized via {@link
+     *     Profile#getOriginalProfile()} so callers never retain an ephemeral off-the-record {@link
+     *     Profile}.
+     * @param offTheRecord Whether off-the-record items should be shown.
+     * @param source The {@link OfflineItemFilterSource} to wrap.
+     */
+    public OffTheRecordOfflineItemFilter(
+            Profile profile, boolean offTheRecord, OfflineItemFilterSource source) {
         super(source);
+        mOriginalProfile = profile.getOriginalProfile();
         mIncludeOffTheRecordItems = offTheRecord;
         onFilterChanged();
     }
@@ -34,12 +45,9 @@ public class OffTheRecordOfflineItemFilter extends OfflineItemFilter {
 
         try {
             // Only show downloads from primary OTR profile if mIncludeOffTheRecordItems is true.
-            // TODO(crbug.com/40254448): Pass the owning profile instead of using the last used
-            // regular profile.
             OtrProfileId profileId =
                     OtrProfileId.deserializeAndVerify(
-                            assumeNonNull(item.otrProfileId),
-                            ProfileManager.getLastUsedRegularProfile());
+                            assumeNonNull(item.otrProfileId), mOriginalProfile);
             boolean isPrimaryOtr = assumeNonNull(profileId).isPrimaryOtrId();
             return !(mIncludeOffTheRecordItems && isPrimaryOtr);
         } catch (IllegalStateException e) {

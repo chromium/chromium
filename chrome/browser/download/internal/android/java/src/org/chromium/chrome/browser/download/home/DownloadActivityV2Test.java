@@ -83,6 +83,7 @@ import org.chromium.chrome.browser.download.home.rename.RenameUtils;
 import org.chromium.chrome.browser.download.home.toolbar.DownloadHomeToolbar;
 import org.chromium.chrome.browser.download.internal.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeController;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeControllerFactory;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
@@ -130,6 +131,7 @@ public class DownloadActivityV2Test {
     private static BlankUiTestActivity sActivity;
 
     @Mock private Tracker mTracker;
+    @Mock private Profile mProfile;
     @Mock private SnackbarManager mSnackbarManager;
     @Mock private UrlFormatter.Natives mUrlFormatterJniMock;
     @Mock private DownloadHelpPageLauncher mHelpPageLauncher;
@@ -182,6 +184,7 @@ public class DownloadActivityV2Test {
     @Before
     public void setUp() throws Exception {
         ModalDialogView.disableButtonTapProtectionForTesting();
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
 
         UrlFormatterJni.setInstanceForTesting(mUrlFormatterJniMock);
         when(mUrlFormatterJniMock.formatUrlForSecurityDisplay(
@@ -260,6 +263,7 @@ public class DownloadActivityV2Test {
         mDownloadCoordinator =
                 new DownloadManagerCoordinatorImpl(
                         sActivity,
+                        mProfile,
                         config,
                         isPrefetchEnabledSupplier,
                         settingsNavigation,

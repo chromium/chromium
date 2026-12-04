@@ -35,6 +35,7 @@ import org.chromium.chrome.browser.download.home.search.SearchBarCoordinator;
 import org.chromium.chrome.browser.download.home.storage.StorageCoordinator;
 import org.chromium.chrome.browser.download.home.toolbar.ToolbarCoordinator;
 import org.chromium.chrome.browser.download.internal.R;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.browser_ui.util.DimensionCompat;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
@@ -109,6 +110,8 @@ public class DateOrderedListCoordinator implements ToolbarCoordinator.ToolbarLis
      * provider} as a list of items.
      *
      * @param context The {@link Context} to use to build the views.
+     * @param originalProfile The original regular {@link Profile} (via {@link
+     *     Profile#getOriginalProfile()}) associated with the downloads.
      * @param config The {@link DownloadManagerUiConfig} to provide UI configuration params.
      * @param exploreOfflineTabVisiblitySupplier A supplier that indicates whether or not explore
      *     offline tab should be shown.
@@ -125,6 +128,7 @@ public class DateOrderedListCoordinator implements ToolbarCoordinator.ToolbarLis
      */
     public DateOrderedListCoordinator(
             Context context,
+            Profile originalProfile,
             DownloadManagerUiConfig config,
             Supplier<Boolean> exploreOfflineTabVisibilitySupplier,
             OfflineContentProvider provider,
@@ -153,6 +157,7 @@ public class DateOrderedListCoordinator implements ToolbarCoordinator.ToolbarLis
         mRenameDialogManager = new RenameDialogManager(context, modalDialogManager);
         mMediator =
                 new DateOrderedListMediator(
+                        originalProfile,
                         provider,
                         faviconProvider,
                         this::startShareIntent,
