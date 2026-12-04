@@ -10,6 +10,8 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace autofill::autofill_metrics {
@@ -41,6 +43,18 @@ TEST_F(CustomFormControlMetricsTest, ScriptLoadLoggingCallback_Failure) {
   CreateCustomFormControlScriptLoadLoggingCallback().Run(false);
   histogram_tester.ExpectTotalCount(
       "Autofill.CustomFormControls.ScriptLoadLatency", 0);
+}
+
+// Tests that the results of operations are logged to their histograms.
+TEST_F(CustomFormControlMetricsTest, OperationResult) {
+  base::HistogramTester histogram_tester;
+  LogCustomFormControlOperationResult(
+      CustomFormControlOperation::kClosePopover,
+      mojom::CustomFormControlOperationResult::kSuccess);
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Autofill.CustomFormControls.OperationResult.ClosePopover"),
+              base::BucketsAre(base::Bucket(
+                  mojom::CustomFormControlOperationResult::kSuccess, 1)));
 }
 
 }  // namespace

@@ -22,6 +22,7 @@
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/form_data.h"
 #include "components/autofill/core/common/form_field_data.h"
+#include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "content/public/renderer/render_frame.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
@@ -41,6 +42,7 @@ namespace {
 using ::testing::_;
 using ::testing::ElementsAre;
 using ::testing::Property;
+using Result = mojom::CustomFormControlOperationResult;
 
 // A minimal script that returns an empty manager.
 constexpr char kValidScript[] =
@@ -193,14 +195,14 @@ class CustomFormControlAgentTest : public test::AutofillRendererTest {
     return extracted.Take();
   }
 
-  // Closes the popover of `field` in `document` through `remote`, and waits
-  // for the reply.
-  void ClosePopover(Remote& remote,
-                    const blink::DocumentToken& document,
-                    FieldRendererId field) {
-    base::test::TestFuture<void> closed;
+  // Closes the popover of `field` in `document` through `remote` and returns
+  // the reply.
+  Result ClosePopover(Remote& remote,
+                      const blink::DocumentToken& document,
+                      FieldRendererId field) {
+    base::test::TestFuture<Result> closed;
     remote->ClosePopover(document, field, closed.GetCallback());
-    EXPECT_TRUE(closed.Wait());
+    return closed.Get();
   }
 
   // Selects the option with `value` and `text` in `field` of `document`
@@ -583,7 +585,9 @@ TEST_F(CustomFormControlAgentTest, ClosesCustomFormControlPopover) {
   ASSERT_TRUE(Bind(remote));
   ASSERT_TRUE(LoadUnsafeScript(remote, GetDocumentToken(), kFillingScript));
 
-  ClosePopover(remote, GetDocumentToken(), GetFieldRendererIdOf("state"));
+  EXPECT_EQ(
+      ClosePopover(remote, GetDocumentToken(), GetFieldRendererIdOf("state")),
+      Result::kSuccess);
   EXPECT_EQ(GetAttributeOf("state", "data-popover"), "closed");
 }
 
@@ -604,6 +608,23 @@ TEST_F(CustomFormControlAgentTest, SetsCustomFormControlValue) {
   EXPECT_EQ(GetTextOf("state"), "BY:Bavaria");
 }
 
+// Tests that `ClosePopover()` reports script errors.
+TEST_F(CustomFormControlAgentTest, ClosePopoverReportsScriptErrors) {
+  LoadHTML("<div id=state></div>");
+  Remote remote;
+  ASSERT_TRUE(Bind(remote));
+  ASSERT_TRUE(LoadUnsafeScript(remote, GetDocumentToken(), R"(
+    function createCustomFormControlManager() {
+      return {
+        async closePopover(node) { throw new Error(); },
+      };
+    }
+  )"));
+  const FieldRendererId state = GetFieldRendererIdOf("state");
+  EXPECT_EQ(ClosePopover(remote, GetDocumentToken(), state),
+            Result::kScriptError);
+}
+
 // Tests that the fill methods fail if they don't name an element of the current
 // document.
 TEST_F(CustomFormControlAgentTest, FillMethodsFailForInvalidTargets) {
@@ -622,23 +643,27 @@ TEST_F(CustomFormControlAgentTest, FillMethodsFailForInvalidTargets) {
   ExecuteJavaScriptForTests("document.getElementById('removed').remove();");
 
   auto expect_fill_methods_fail = [this, &remote](blink::DocumentToken document,
-                                                  FieldRendererId field) {
+                                                  FieldRendererId field,
+                                                  Result expected_result) {
     EXPECT_FALSE(ExtractOptions(remote, document, field));
-    ClosePopover(remote, document, field);
+    EXPECT_EQ(ClosePopover(remote, document, field), expected_result);
     SetValue(remote, document, field, u"BY", u"Bavaria");
   };
   // The previous document, which the browser may name if it sends a call
   // before it learns that the frame committed a new one.
-  expect_fill_methods_fail(previous_document, state);
+  expect_fill_methods_fail(previous_document, state, Result::kDocumentGone);
   // A null renderer id.
-  expect_fill_methods_fail(GetDocumentToken(), FieldRendererId());
+  expect_fill_methods_fail(GetDocumentToken(), FieldRendererId(),
+                           Result::kElementNotFound);
   // A renderer id that no element has.
-  expect_fill_methods_fail(GetDocumentToken(), FieldRendererId(*state + 1000));
+  expect_fill_methods_fail(GetDocumentToken(), FieldRendererId(*state + 1000),
+                           Result::kElementNotFound);
   // An element of another document (here, of a child frame).
-  expect_fill_methods_fail(GetDocumentToken(), child);
+  expect_fill_methods_fail(GetDocumentToken(), child, Result::kElementNotFound);
   // An element that was removed from the document, so scripts can't access it
   // (see `form_util::IsAccessible()`).
-  expect_fill_methods_fail(GetDocumentToken(), removed);
+  expect_fill_methods_fail(GetDocumentToken(), removed,
+                           Result::kElementNotFound);
   // Nothing was opened, closed or set.
   EXPECT_EQ(GetAttributeOf("state", "data-popover"), "");
   EXPECT_EQ(GetTextOf("state"), "");
@@ -677,7 +702,7 @@ TEST_F(CustomFormControlAgentTest,
 
   base::test::TestFuture<void> disconnected;
   remote.set_disconnect_handler(disconnected.GetCallback());
-  base::test::TestFuture<void> closed;
+  base::test::TestFuture<Result> closed;
   remote->ClosePopover(*document, GetChildFieldRendererIdOf("state"),
                        closed.GetCallback());
   ASSERT_TRUE(disconnected.Wait());

@@ -356,7 +356,7 @@ interface CustomFormControlAgent {
   // Closes the popover of the custom form control `field` in `document` that
   // `ExtractOptions()` left open. Replies once done, also if it fails.
   ClosePopover(blink.mojom.DocumentToken document, FieldRendererId field)
-      => ();
+      => (CustomFormControlOperationResult result);
 
   // Selects `option` (one of the extracted options) in the custom form control
   // `field` in `document` with the loaded script, which also closes its

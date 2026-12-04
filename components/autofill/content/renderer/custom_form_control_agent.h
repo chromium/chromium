@@ -9,6 +9,7 @@
 
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "base/types/expected.h"
 #include "components/autofill/content/common/mojom/autofill_agent.mojom.h"
 #include "components/autofill/content/renderer/custom_form_control_script_executor.h"
 #include "components/autofill/core/common/unique_ids.h"
@@ -73,11 +74,11 @@ class CustomFormControlAgent : public mojom::CustomFormControlAgent {
   // the previous document, and the call fails.
   bool IsCurrentDocument(const blink::DocumentToken& document) const;
 
-  // Returns the element of `document` whose renderer id is `field`, or a null
-  // element if `document` isn't the current document or has no such element
-  // that scripts can access.
-  blink::WebElement GetElement(const blink::DocumentToken& document,
-                               FieldRendererId field) const;
+  // Returns the element of `document` whose renderer id is `field`, or
+  // `kDocumentGone` if `document` isn't the current document, or
+  // `kElementNotFound` if it has no such element that scripts can access.
+  base::expected<blink::WebElement, mojom::CustomFormControlOperationResult>
+  GetElement(const blink::DocumentToken& document, FieldRendererId field) const;
 
   // Binds `pending_receiver`, replacing any previous connection.
   void BindReceiver(

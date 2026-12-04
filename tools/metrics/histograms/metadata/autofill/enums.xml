@@ -5268,6 +5268,23 @@ Called by update_autofill_enums.py.-->
   <int value="5" label=":-( Partial fill"/>
 </enum>
 
+<!-- LINT.IfChange(CustomFormControlOperationResult) -->
+
+<enum name="CustomFormControlOperationResult">
+  <int value="0" label="Script error">
+    The script failed, e.g. it isn't loaded, threw or returned invalid data.
+  </int>
+  <int value="1" label="Success">The call succeeded.</int>
+  <int value="2" label="Document gone">
+    The document changed during the call, e.g. by a navigation.
+  </int>
+  <int value="3" label="Element not found">
+    The element isn't in the document or isn't accessible to scripts.
+  </int>
+</enum>
+
+<!-- LINT.ThenChange(//components/autofill/core/common/mojom/autofill_types.mojom:CustomFormControlOperationResult) -->
+
 <enum name="CvcFillingFlowType">
   <int value="0" label="CVC filled without any interactive authentication"/>
   <int value="1" label="CVC filled by FIDO authentication"/>

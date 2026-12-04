@@ -497,6 +497,23 @@ enum AutofillSuggestionAvailability {
   kAutocompleteAvailable,
 };
 
+// The result of a `CustomFormControlAgent` call.
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(CustomFormControlOperationResult)
+enum CustomFormControlOperationResult {
+  // The script failed, e.g. it isn't loaded, threw or returned invalid data.
+  kScriptError = 0,
+  // The call succeeded.
+  kSuccess = 1,
+  // The document changed during the call, e.g. by a navigation.
+  kDocumentGone = 2,
+  // The element isn't in the document or isn't accessible to scripts.
+  kElementNotFound = 3,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/autofill/enums.xml:CustomFormControlOperationResult)
+
 // Represents whether an autofill action, which is an operation that changes a
 // form, will persist (kFill) or will be cleared later (kPreview).
 enum ActionPersistence {

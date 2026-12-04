@@ -319,8 +319,12 @@ void CustomFormControlScriptRunner::ApplyOption(
                                  std::move(option->text)),
         std::move(callback));
   } else if (popover_needs_to_be_closed) {
-    driver.GetCustomFormControlAgent()->ClosePopover(document_token, field,
-                                                     std::move(callback));
+    driver.GetCustomFormControlAgent()->ClosePopover(
+        document_token, field,
+        base::BindOnce(
+            &autofill_metrics::LogCustomFormControlOperationResult,
+            autofill_metrics::CustomFormControlOperation::kClosePopover)
+            .Then(std::move(callback)));
   } else {
     std::move(callback).Run();
   }

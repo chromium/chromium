@@ -4755,6 +4755,22 @@ Called by update_autofill_enums.py. This is a manual comment.-->
   </summary>
 </histogram>
 
+<histogram name="Autofill.CustomFormControls.OperationResult.{Operation}"
+    enum="CustomFormControlOperationResult" expires_after="2027-12-12">
+  <owner>luchenpeng@google.com</owner>
+  <owner>battre@chromium.org</owner>
+  <owner>fleimgruber@google.com</owner>
+  <owner>chrome-autofill-alerts@google.com</owner>
+  <summary>
+    Records the result of a {Operation} call of the custom form control script
+    in the renderer. Recorded once per reply; not recorded if the renderer never
+    replies.
+  </summary>
+  <token key="Operation">
+    <variant name="ClosePopover"/>
+  </token>
+</histogram>
+
 <histogram name="Autofill.CustomFormControls.ScriptLoadLatency" units="ms"
     expires_after="2027-12-12">
   <owner>luchenpeng@google.com</owner>

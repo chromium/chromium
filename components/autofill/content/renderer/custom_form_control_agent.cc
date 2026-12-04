@@ -16,6 +16,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/types/expected.h"
 #include "components/autofill/content/common/mojom/autofill_agent.mojom.h"
 #include "components/autofill/content/renderer/autofill_agent.h"
 #include "components/autofill/content/renderer/custom_form_control_util.h"
@@ -24,6 +25,7 @@
 #include "components/autofill/core/common/autofill_data_validation.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/form_field_data.h"
+#include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "content/public/renderer/render_frame.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_registry.h"
@@ -106,7 +108,7 @@ void CustomFormControlAgent::ExtractOptions(
     FieldRendererId field,
     ExtractOptionsCallback callback) {
   executor_.ExtractOptions(
-      GetElement(document, field),
+      GetElement(document, field).value_or(blink::WebElement()),
       base::BindOnce(
           [](ExtractOptionsCallback callback,
              std::optional<CustomFormControlOptions> options) {
@@ -130,8 +132,18 @@ void CustomFormControlAgent::ExtractOptions(
 void CustomFormControlAgent::ClosePopover(const blink::DocumentToken& document,
                                           FieldRendererId field,
                                           ClosePopoverCallback callback) {
-  executor_.ClosePopover(GetElement(document, field),
-                         base::IgnoreArgs<bool>(std::move(callback)));
+  base::expected<blink::WebElement, mojom::CustomFormControlOperationResult>
+      element = GetElement(document, field);
+  if (!element.has_value()) {
+    std::move(callback).Run(element.error());
+    return;
+  }
+  executor_.ClosePopover(
+      *element,
+      base::BindOnce([](bool success) {
+        return success ? mojom::CustomFormControlOperationResult::kSuccess
+                       : mojom::CustomFormControlOperationResult::kScriptError;
+      }).Then(std::move(callback)));
 }
 
 void CustomFormControlAgent::SetValue(const blink::DocumentToken& document,
@@ -139,7 +151,7 @@ void CustomFormControlAgent::SetValue(const blink::DocumentToken& document,
                                       mojom::SelectOptionPtr option,
                                       SetValueCallback callback) {
   executor_.SetValue(
-      GetElement(document, field),
+      GetElement(document, field).value_or(blink::WebElement()),
       SelectOption{.value = std::move(option->value),
                    .text = std::move(option->text)},
       base::IgnoreArgs<CustomFormControlSetValueResult>(std::move(callback)));
@@ -154,21 +166,24 @@ bool CustomFormControlAgent::IsCurrentDocument(
          render_frame->GetWebFrame()->GetDocument().Token() == document;
 }
 
-blink::WebElement CustomFormControlAgent::GetElement(
-    const blink::DocumentToken& document,
-    FieldRendererId field) const {
-  if (!field || !IsCurrentDocument(document)) {
-    return blink::WebElement();
+base::expected<blink::WebElement, mojom::CustomFormControlOperationResult>
+CustomFormControlAgent::GetElement(const blink::DocumentToken& document,
+                                   FieldRendererId field) const {
+  if (!IsCurrentDocument(document)) {
+    return base::unexpected(
+        mojom::CustomFormControlOperationResult::kDocumentGone);
   }
   blink::WebElement element =
       blink::WebNode::FromDomNodeId(*field).DynamicTo<blink::WebElement>();
   // The renderer id may name an element of another document of the renderer,
   // or an element that isn't accessible to scripts (e.g. in a user agent
   // shadow tree).
-  return element && element.GetDocument().Token() == document &&
-                 form_util::IsAccessible(element)
-             ? element
-             : blink::WebElement();
+  if (!element || element.GetDocument().Token() != document ||
+      !form_util::IsAccessible(element)) {
+    return base::unexpected(
+        mojom::CustomFormControlOperationResult::kElementNotFound);
+  }
+  return element;
 }
 
 void CustomFormControlAgent::BindReceiver(

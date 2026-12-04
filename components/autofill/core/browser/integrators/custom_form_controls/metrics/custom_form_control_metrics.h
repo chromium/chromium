@@ -7,8 +7,14 @@
 
 #include "base/functional/callback_forward.h"
 #include "base/time/time.h"
+#include "components/autofill/core/common/mojom/autofill_types.mojom-forward.h"
 
 namespace autofill::autofill_metrics {
+
+// The calls of `mojom::CustomFormControlAgent` whose results are logged.
+enum class CustomFormControlOperation {
+  kClosePopover,
+};
 
 // Logs the time it took to fill the custom form controls of a form, from when
 // the fill of the form started until the last custom form control was handled.
@@ -18,6 +24,11 @@ void LogCustomFormControlFillLatency(base::TimeDelta latency);
 // control script was loaded successfully.
 base::OnceCallback<void(bool success)>
 CreateCustomFormControlScriptLoadLoggingCallback();
+
+// Logs the `result` of a call of `operation`.
+void LogCustomFormControlOperationResult(
+    CustomFormControlOperation operation,
+    mojom::CustomFormControlOperationResult result);
 
 }  // namespace autofill::autofill_metrics
 

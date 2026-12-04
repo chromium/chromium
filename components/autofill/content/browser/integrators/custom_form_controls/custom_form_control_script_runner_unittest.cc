@@ -53,6 +53,8 @@
 namespace autofill {
 namespace {
 
+using ::base::Bucket;
+using ::base::BucketsAre;
 using ::base::test::RunClosure;
 using ::base::test::RunOnceCallback;
 using ::testing::_;
@@ -610,7 +612,8 @@ TEST_F(CustomFormControlScriptRunnerTest, ClosesPopoverIfNoOptionMatches) {
   EXPECT_CALL(agent(), ExtractOptions(_, FieldRendererId(1), _))
       .WillOnce(RunOnceCallback<2>(MakeOptions({{u"NY", u"New York"}})));
   EXPECT_CALL(agent(), ClosePopover(_, FieldRendererId(1), _))
-      .WillOnce(RunOnceCallback<2>());
+      .WillOnce(RunOnceCallback<2>(
+          mojom::CustomFormControlOperationResult::kSuccess));
   EXPECT_CALL(agent(), SetValue).Times(0);
   const AutofillProfile profile = test::GetFullProfile();
   ASSERT_TRUE(FillForm(manager(), &profile));
@@ -764,6 +767,34 @@ TEST_F(CustomFormControlScriptRunnerTest, EndsFillOnReset) {
   agent().Flush();
   histogram_tester.ExpectTotalCount("Autofill.CustomFormControls.FillLatency",
                                     0);
+}
+
+// Tests that the results of `ClosePopover()` are logged.
+TEST_F(CustomFormControlScriptRunnerTest, LogsClosePopoverResults) {
+  base::HistogramTester histogram_tester;
+  std::vector<mojom::DetectedCustomFormControlPtr> controls;
+  controls.push_back(MakeControl(1, "ADDRESS_HOME_STATE"));
+  controls.push_back(MakeControl(2, "ADDRESS_HOME_COUNTRY"));
+  ASSERT_TRUE(LoadScriptAndDetect(std::move(controls)));
+  // No option matches, so the controls can't be filled and their popovers are
+  // closed with `ClosePopover()`.
+  EXPECT_CALL(agent(), ExtractOptions)
+      .WillOnce(RunOnceCallback<2>(MakeOptions({{u"NY", u"New York"}})))
+      .WillOnce(RunOnceCallback<2>(MakeOptions({{u"NY", u"New York"}})));
+  EXPECT_CALL(agent(), ClosePopover(_, FieldRendererId(1), _))
+      .WillOnce(RunOnceCallback<2>(
+          mojom::CustomFormControlOperationResult::kSuccess));
+  EXPECT_CALL(agent(), ClosePopover(_, FieldRendererId(2), _))
+      .WillOnce(RunOnceCallback<2>(
+          mojom::CustomFormControlOperationResult::kScriptError));
+  const AutofillProfile profile = test::GetFullProfile();
+  ASSERT_TRUE(FillForm(manager(), &profile));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(
+          "Autofill.CustomFormControls.OperationResult.ClosePopover"),
+      BucketsAre(
+          Bucket(mojom::CustomFormControlOperationResult::kSuccess, 1),
+          Bucket(mojom::CustomFormControlOperationResult::kScriptError, 1)));
 }
 
 }  // namespace
