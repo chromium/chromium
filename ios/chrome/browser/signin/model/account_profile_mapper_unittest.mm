@@ -12,6 +12,7 @@
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/sequenced_task_runner.h"
 #import "base/task/thread_pool.h"
+#import "base/test/bind.h"
 #import "base/test/gmock_callback_support.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/run_until.h"
@@ -48,6 +49,16 @@ namespace {
 
 // Name of the personal profile.
 constexpr char kPersonalProfileName[] = "4827c83a-573c-4701-94b3-622597db84fe";
+// Name of the legacy default profile.
+constexpr char kDefaultProfile[] = "Default";
+// Name of a managed profile that sorts lexicographically before
+// `kDefaultProfile`.
+constexpr char kManagedProfileBeforeDefault[] =
+    "11111111-1111-1111-1111-111111111111";
+// Name of a managed profile that sorts lexicographically after
+// `kDefaultProfile`.
+constexpr char kManagedProfileAfterDefault[] =
+    "ffffffff-ffff-ffff-ffff-ffffffffffff";
 
 FakeSystemIdentity* gmail_identity1 =
     [FakeSystemIdentity identityWithEmail:@"foo1@gmail.com"];
@@ -322,6 +333,34 @@ class AccountProfileMapperTest : public PlatformTest {
 
   ProfileAttributesStorageIOS* profile_attributes_storage() {
     return profile_manager_->GetProfileAttributesStorage();
+  }
+
+  // Creates `name` (if not already present) and configures its on-disk
+  // attributes while no `AccountProfileMapper` is running.
+  void ConfigureProfile(std::string_view name,
+                        ProfileAttributesIOS::GaiaIdSet attached_gaia_ids,
+                        bool initialized = false,
+                        base::Time last_active_time = base::Time(),
+                        FakeSystemIdentity* primary_identity = nil) {
+    account_profile_mapper_.reset();
+    if (!profile_manager_->HasProfileWithName(name)) {
+      profile_manager_->CreateProfileAsync(name, {}, {});
+    }
+    profile_attributes_storage()->UpdateAttributesForProfileWithName(
+        name, base::BindLambdaForTesting([&](ProfileAttributesIOS& attr) {
+          attr.SetAttachedGaiaIds(attached_gaia_ids);
+          if (initialized) {
+            attr.SetFullyInitialized();
+          }
+          if (!last_active_time.is_null()) {
+            attr.SetLastActiveTime(last_active_time);
+          }
+          if (primary_identity) {
+            attr.SetAuthenticationInfo(
+                primary_identity.gaiaId,
+                base::SysNSStringToUTF8(primary_identity.userEmail));
+          }
+        }));
   }
 
  protected:
@@ -1219,8 +1258,6 @@ TEST_F(AccountProfileMapperTest, StartupStateHistogram_NoManagedAccounts) {
 // `kEachManagedAccountInSingleProfile` once per startup for healthy single or
 // multiple managed accounts.
 TEST_F(AccountProfileMapperTest, StartupStateHistogram_HealthyManagedAccounts) {
-  constexpr char kManagedProfile1[] = "11111111-1111-1111-1111-111111111111";
-  constexpr char kDefaultProfile[] = "Default";
   constexpr char kStartupStateHistogram[] =
       "Signin.IOSAccountProfileMappingStartupState";
   constexpr char kStartupStateHasDefaultHistogram[] =
@@ -1230,13 +1267,14 @@ TEST_F(AccountProfileMapperTest, StartupStateHistogram_HealthyManagedAccounts) {
 
   system_identity_manager_->AddIdentity(gmail_identity1);
   system_identity_manager_->AddIdentity(google_identity);
-  profile_manager_->CreateProfileAsync(kManagedProfile1, {}, {});
+  profile_manager_->CreateProfileAsync(kManagedProfileBeforeDefault, {}, {});
   profile_attributes_storage()->UpdateAttributesForProfileWithName(
       kPersonalProfileName, base::BindOnce([](ProfileAttributesIOS& attr) {
         attr.SetAttachedGaiaIds({gmail_identity1.gaiaId});
       }));
   profile_attributes_storage()->UpdateAttributesForProfileWithName(
-      kManagedProfile1, base::BindOnce([](ProfileAttributesIOS& attr) {
+      kManagedProfileBeforeDefault,
+      base::BindOnce([](ProfileAttributesIOS& attr) {
         attr.SetAttachedGaiaIds({google_identity.gaiaId});
       }));
 
@@ -1288,8 +1326,6 @@ TEST_F(AccountProfileMapperTest, StartupStateHistogram_HealthyManagedAccounts) {
 // and A2 (`UUID_M < "Default"`, `UUID_M` uninitialized, `"Default"`
 // initialized, `UUID_P` uninitialized vs. initialized).
 TEST_F(AccountProfileMapperTest, StartupStateHistogram_CohortA1AndA2) {
-  constexpr char kManagedProfile[] = "11111111-1111-1111-1111-111111111111";
-  constexpr char kDefaultProfile[] = "Default";
   constexpr char kStartupStateHistogram[] =
       "Signin.IOSAccountProfileMappingStartupState";
   constexpr char kStartupStateHasDefaultHistogram[] =
@@ -1297,7 +1333,7 @@ TEST_F(AccountProfileMapperTest, StartupStateHistogram_CohortA1AndA2) {
 
   system_identity_manager_->AddIdentity(gmail_identity1);
   system_identity_manager_->AddIdentity(google_identity);
-  profile_manager_->CreateProfileAsync(kManagedProfile, {}, {});
+  profile_manager_->CreateProfileAsync(kManagedProfileBeforeDefault, {}, {});
   profile_manager_->CreateProfileAsync(kDefaultProfile, {}, {});
 
   profile_attributes_storage()->UpdateAttributesForProfileWithName(
@@ -1305,7 +1341,8 @@ TEST_F(AccountProfileMapperTest, StartupStateHistogram_CohortA1AndA2) {
         attr.SetAttachedGaiaIds({gmail_identity1.gaiaId});
       }));
   profile_attributes_storage()->UpdateAttributesForProfileWithName(
-      kManagedProfile, base::BindOnce([](ProfileAttributesIOS& attr) {
+      kManagedProfileBeforeDefault,
+      base::BindOnce([](ProfileAttributesIOS& attr) {
         attr.SetAttachedGaiaIds({google_identity.gaiaId});
       }));
   profile_attributes_storage()->UpdateAttributesForProfileWithName(
@@ -1362,8 +1399,6 @@ TEST_F(AccountProfileMapperTest, StartupStateHistogram_CohortA1AndA2) {
 // A3b, and `SecondMoreRecent` (`UUID_M < "Default"`, both initialized, varying
 // `LastActiveTime`).
 TEST_F(AccountProfileMapperTest, StartupStateHistogram_CohortA3) {
-  constexpr char kManagedProfile[] = "11111111-1111-1111-1111-111111111111";
-  constexpr char kDefaultProfile[] = "Default";
   constexpr char kStartupStateHistogram[] =
       "Signin.IOSAccountProfileMappingStartupState";
   const base::Time t1 = base::Time::FromSecondsSinceUnixEpoch(100);
@@ -1371,17 +1406,18 @@ TEST_F(AccountProfileMapperTest, StartupStateHistogram_CohortA3) {
   const base::Time t3 = base::Time::FromSecondsSinceUnixEpoch(300);
 
   system_identity_manager_->AddIdentity(google_identity);
-  profile_manager_->CreateProfileAsync(kManagedProfile, {}, {});
+  profile_manager_->CreateProfileAsync(kManagedProfileBeforeDefault, {}, {});
   profile_manager_->CreateProfileAsync(kDefaultProfile, {}, {});
 
   profile_attributes_storage()->UpdateAttributesForProfileWithName(
-      kManagedProfile, base::BindOnce(
-                           [](base::Time t, ProfileAttributesIOS& attr) {
-                             attr.SetAttachedGaiaIds({google_identity.gaiaId});
-                             attr.SetFullyInitialized();
-                             attr.SetLastActiveTime(t);
-                           },
-                           t2));
+      kManagedProfileBeforeDefault,
+      base::BindOnce(
+          [](base::Time t, ProfileAttributesIOS& attr) {
+            attr.SetAttachedGaiaIds({google_identity.gaiaId});
+            attr.SetFullyInitialized();
+            attr.SetLastActiveTime(t);
+          },
+          t2));
   profile_attributes_storage()->UpdateAttributesForProfileWithName(
       kDefaultProfile, base::BindOnce(
                            [](base::Time t, ProfileAttributesIOS& attr) {
@@ -1460,8 +1496,6 @@ TEST_F(AccountProfileMapperTest, StartupStateHistogram_CohortA3) {
 // Tests that `Signin.IOSAccountProfileMappingStartupState` records Cohort B1
 // and B2 (`"Default" < UUID_M`, `UUID_M` uninitialized).
 TEST_F(AccountProfileMapperTest, StartupStateHistogram_CohortB1AndB2) {
-  constexpr char kDefaultProfile[] = "Default";
-  constexpr char kManagedProfile[] = "ffffffff-ffff-ffff-ffff-ffffffffffff";
   constexpr char kStartupStateHistogram[] =
       "Signin.IOSAccountProfileMappingStartupState";
   const base::Time t1 = base::Time::FromSecondsSinceUnixEpoch(100);
@@ -1469,7 +1503,7 @@ TEST_F(AccountProfileMapperTest, StartupStateHistogram_CohortB1AndB2) {
 
   system_identity_manager_->AddIdentity(google_identity);
   profile_manager_->CreateProfileAsync(kDefaultProfile, {}, {});
-  profile_manager_->CreateProfileAsync(kManagedProfile, {}, {});
+  profile_manager_->CreateProfileAsync(kManagedProfileAfterDefault, {}, {});
 
   profile_attributes_storage()->UpdateAttributesForProfileWithName(
       kDefaultProfile, base::BindOnce(
@@ -1480,7 +1514,8 @@ TEST_F(AccountProfileMapperTest, StartupStateHistogram_CohortB1AndB2) {
                            },
                            t1));
   profile_attributes_storage()->UpdateAttributesForProfileWithName(
-      kManagedProfile, base::BindOnce([](ProfileAttributesIOS& attr) {
+      kManagedProfileAfterDefault,
+      base::BindOnce([](ProfileAttributesIOS& attr) {
         attr.SetAttachedGaiaIds({google_identity.gaiaId});
       }));
 
@@ -1527,7 +1562,6 @@ TEST_F(AccountProfileMapperTest, StartupStateHistogram_CohortB1AndB2) {
 // `UUID_P` initialization, primary account, and `LastActiveTime`, even when a
 // second healthy managed account is present).
 TEST_F(AccountProfileMapperTest, StartupStateHistogram_CohortC) {
-  constexpr char kDefaultProfile[] = "Default";
   constexpr char kSecondManagedProfile[] =
       "22222222-2222-2222-2222-222222222222";
   constexpr char kPersonalProfile[] = "ffffffff-ffff-ffff-ffff-ffffffffffff";
@@ -1651,7 +1685,6 @@ TEST_F(AccountProfileMapperTest, StartupStateHistogram_CohortC) {
 // `kCohortB_TwoInitManaged_FirstIsDefault`, `kTwoUninitManagedProfiles`,
 // `kThreeOrMoreProfiles`, and `kMultipleCorruptedManagedAccounts`).
 TEST_F(AccountProfileMapperTest, StartupStateHistogram_UnexpectedBuckets) {
-  constexpr char kDefaultProfile[] = "Default";
   constexpr char kManagedProfile1[] = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
   constexpr char kManagedProfile2[] = "ffffffff-ffff-ffff-ffff-ffffffffffff";
   constexpr char kStartupStateHistogram[] =
@@ -1792,7 +1825,6 @@ TEST_F(AccountProfileMapperTest, StartupStateHistogram_UnexpectedBuckets) {
 
 class AccountProfileMapperCleanupTest : public AccountProfileMapperTest {
  protected:
-  static constexpr char kDefaultProfile[] = "Default";
   static constexpr char kStartupStateHistogram[] =
       "Signin.IOSAccountProfileMappingStartupState";
   static constexpr char kCleanupActionHistogram[] =
@@ -1801,40 +1833,6 @@ class AccountProfileMapperCleanupTest : public AccountProfileMapperTest {
       base::Time::FromSecondsSinceUnixEpoch(100);
   static constexpr base::Time kNewerActiveTime =
       base::Time::FromSecondsSinceUnixEpoch(200);
-
-  // Creates `name` (if not already present) and configures its on-disk
-  // attributes while no `AccountProfileMapper` is running.
-  void ConfigureProfile(std::string_view name,
-                        ProfileAttributesIOS::GaiaIdSet attached_gaia_ids,
-                        bool initialized = false,
-                        base::Time last_active_time = base::Time(),
-                        FakeSystemIdentity* primary_identity = nil) {
-    account_profile_mapper_.reset();
-    if (!profile_manager_->HasProfileWithName(name)) {
-      profile_manager_->CreateProfileAsync(name, {}, {});
-    }
-    profile_attributes_storage()->UpdateAttributesForProfileWithName(
-        name, base::BindOnce(
-                  [](ProfileAttributesIOS::GaiaIdSet gaia_ids, bool initialized,
-                     base::Time last_active_time,
-                     FakeSystemIdentity* primary_identity,
-                     ProfileAttributesIOS& attr) {
-                    attr.SetAttachedGaiaIds(gaia_ids);
-                    if (initialized) {
-                      attr.SetFullyInitialized();
-                    }
-                    if (!last_active_time.is_null()) {
-                      attr.SetLastActiveTime(last_active_time);
-                    }
-                    if (primary_identity) {
-                      attr.SetAuthenticationInfo(
-                          primary_identity.gaiaId,
-                          base::SysNSStringToUTF8(primary_identity.userEmail));
-                    }
-                  },
-                  std::move(attached_gaia_ids), initialized, last_active_time,
-                  primary_identity));
-  }
 
   // Recreates `account_profile_mapper_` (simulating browser startup) and
   // verifies the startup-state and cleanup-action histograms.
@@ -1896,9 +1894,8 @@ TEST_F(AccountProfileMapperCleanupTest, FeatureDisabled) {
   disabled_feature_list.InitAndDisableFeature(
       kCleanupCorruptedAccountProfileMappings);
 
-  constexpr char kManagedProfile[] = "11111111-1111-1111-1111-111111111111";
   system_identity_manager_->AddIdentity(google_identity);
-  ConfigureProfile(kManagedProfile, {google_identity.gaiaId},
+  ConfigureProfile(kManagedProfileBeforeDefault, {google_identity.gaiaId},
                    /*initialized=*/false);
   ConfigureProfile(kDefaultProfile, {google_identity.gaiaId},
                    /*initialized=*/true);
@@ -1908,12 +1905,14 @@ TEST_F(AccountProfileMapperCleanupTest, FeatureDisabled) {
           kCohortA1_ShadowedByUninitManaged_PersonalUninit,
       /*expected_cleanup_action=*/std::nullopt);
 
-  EXPECT_TRUE(profile_manager_->HasProfileWithName(kManagedProfile));
-  EXPECT_FALSE(profile_manager_->IsProfileMarkedForDeletion(kManagedProfile));
+  EXPECT_TRUE(
+      profile_manager_->HasProfileWithName(kManagedProfileBeforeDefault));
+  EXPECT_FALSE(profile_manager_->IsProfileMarkedForDeletion(
+      kManagedProfileBeforeDefault));
   EXPECT_TRUE(profile_manager_->HasProfileWithName(kDefaultProfile));
   EXPECT_EQ(
       account_profile_mapper_->FindProfileNameForGaiaID(google_identity.gaiaId),
-      kManagedProfile);
+      kManagedProfileBeforeDefault);
 }
 
 // Tests that `MaybeCleanUpCorruptedProfileMappings` deletes the uninitialized
@@ -1921,28 +1920,28 @@ TEST_F(AccountProfileMapperCleanupTest, FeatureDisabled) {
 // scenes and `kLastUsedProfile` to `"Default"`, and restores `"Default"` as the
 // sole profile for the managed account.
 TEST_F(AccountProfileMapperCleanupTest, CohortA1AndA2) {
-  constexpr char kManagedProfile[] = "11111111-1111-1111-1111-111111111111";
-
   system_identity_manager_->AddIdentity(gmail_identity1);
   system_identity_manager_->AddIdentity(google_identity);
-  ConfigureProfile(kManagedProfile, {google_identity.gaiaId},
+  ConfigureProfile(kManagedProfileBeforeDefault, {google_identity.gaiaId},
                    /*initialized=*/false);
   ConfigureProfile(kDefaultProfile, {google_identity.gaiaId},
                    /*initialized=*/true);
   ConfigureProfile(kPersonalProfileName, {gmail_identity1.gaiaId},
                    /*initialized=*/false);
-  profile_attributes_storage()->SetProfileNameForSceneID("scene1",
-                                                         kManagedProfile);
-  GetApplicationContext()->GetLocalState()->SetString(prefs::kLastUsedProfile,
-                                                      kManagedProfile);
+  profile_attributes_storage()->SetProfileNameForSceneID(
+      "scene1", kManagedProfileBeforeDefault);
+  GetApplicationContext()->GetLocalState()->SetString(
+      prefs::kLastUsedProfile, kManagedProfileBeforeDefault);
 
   RecreateMapperAndExpectHistograms(
       IOSAccountProfileMappingStartupState::
           kCohortA1_ShadowedByUninitManaged_PersonalUninit,
       IOSAccountProfileMappingCleanupAction::kDeletedFirstManagedProfileUninit);
 
-  EXPECT_FALSE(profile_manager_->HasProfileWithName(kManagedProfile));
-  EXPECT_TRUE(profile_manager_->IsProfileMarkedForDeletion(kManagedProfile));
+  EXPECT_FALSE(
+      profile_manager_->HasProfileWithName(kManagedProfileBeforeDefault));
+  EXPECT_TRUE(profile_manager_->IsProfileMarkedForDeletion(
+      kManagedProfileBeforeDefault));
   EXPECT_EQ(profile_attributes_storage()->GetProfileNameForSceneID("scene1"),
             kDefaultProfile);
   EXPECT_EQ(GetApplicationContext()->GetLocalState()->GetString(
@@ -1966,10 +1965,8 @@ TEST_F(AccountProfileMapperCleanupTest, CohortA1AndA2) {
 // marks `"Default"` for deletion when the managed account is later removed from
 // the device.
 TEST_F(AccountProfileMapperCleanupTest, CohortA3_KeepsFirstWhenMoreRecent) {
-  constexpr char kManagedProfile[] = "11111111-1111-1111-1111-111111111111";
-
   system_identity_manager_->AddIdentity(google_identity);
-  ConfigureProfile(kManagedProfile, {google_identity.gaiaId},
+  ConfigureProfile(kManagedProfileBeforeDefault, {google_identity.gaiaId},
                    /*initialized=*/true, kNewerActiveTime);
   ConfigureProfile(kDefaultProfile, {google_identity.gaiaId},
                    /*initialized=*/true, kOlderActiveTime);
@@ -1991,23 +1988,25 @@ TEST_F(AccountProfileMapperCleanupTest, CohortA3_KeepsFirstWhenMoreRecent) {
   EXPECT_FALSE(profile_manager_->CanCreateProfileWithName(kDefaultProfile));
   EXPECT_TRUE(IsProfileAbandoned(kDefaultProfile));
   EXPECT_EQ(profile_attributes_storage()->GetProfileNameForSceneID("scene1"),
-            kManagedProfile);
+            kManagedProfileBeforeDefault);
   EXPECT_EQ(profile_attributes_storage()->GetProfileNameForSceneID("scene2"),
             kPersonalProfileName);
   EXPECT_EQ(GetApplicationContext()->GetLocalState()->GetString(
                 prefs::kLastUsedProfile),
-            kManagedProfile);
-  EXPECT_TRUE(profile_manager_->HasProfileWithName(kManagedProfile));
+            kManagedProfileBeforeDefault);
+  EXPECT_TRUE(
+      profile_manager_->HasProfileWithName(kManagedProfileBeforeDefault));
   EXPECT_EQ(
       account_profile_mapper_->FindProfileNameForGaiaID(google_identity.gaiaId),
-      kManagedProfile);
+      kManagedProfileBeforeDefault);
 
   VerifyHealthyNextStartup();
 
   // Removing `google_identity` from the device at runtime should mark both the
   // kept profile and the abandoned profile for deletion.
   ForgetIdentitySync(google_identity);
-  EXPECT_TRUE(profile_manager_->IsProfileMarkedForDeletion(kManagedProfile));
+  EXPECT_TRUE(profile_manager_->IsProfileMarkedForDeletion(
+      kManagedProfileBeforeDefault));
   EXPECT_TRUE(profile_manager_->IsProfileMarkedForDeletion(kDefaultProfile));
   EXPECT_FALSE(IsProfileAbandoned(kDefaultProfile));
 }
@@ -2016,10 +2015,8 @@ TEST_F(AccountProfileMapperCleanupTest, CohortA3_KeepsFirstWhenMoreRecent) {
 // Managed profile (`UUID_M`) in Cohort A3 when the second Managed profile
 // (`"Default"`) has a more recent `LastActiveTime`.
 TEST_F(AccountProfileMapperCleanupTest, CohortA3_KeepsSecondWhenMoreRecent) {
-  constexpr char kManagedProfile[] = "11111111-1111-1111-1111-111111111111";
-
   system_identity_manager_->AddIdentity(google_identity);
-  ConfigureProfile(kManagedProfile, {google_identity.gaiaId},
+  ConfigureProfile(kManagedProfileBeforeDefault, {google_identity.gaiaId},
                    /*initialized=*/true, kOlderActiveTime);
   ConfigureProfile(kDefaultProfile, {google_identity.gaiaId},
                    /*initialized=*/true, kNewerActiveTime);
@@ -2030,10 +2027,13 @@ TEST_F(AccountProfileMapperCleanupTest, CohortA3_KeepsSecondWhenMoreRecent) {
       IOSAccountProfileMappingCleanupAction::
           kAbandonedFirstManagedProfileInitOlder);
 
-  EXPECT_FALSE(profile_manager_->HasProfileWithName(kManagedProfile));
-  EXPECT_FALSE(profile_manager_->IsProfileMarkedForDeletion(kManagedProfile));
-  EXPECT_FALSE(profile_manager_->CanCreateProfileWithName(kManagedProfile));
-  EXPECT_TRUE(IsProfileAbandoned(kManagedProfile));
+  EXPECT_FALSE(
+      profile_manager_->HasProfileWithName(kManagedProfileBeforeDefault));
+  EXPECT_FALSE(profile_manager_->IsProfileMarkedForDeletion(
+      kManagedProfileBeforeDefault));
+  EXPECT_FALSE(
+      profile_manager_->CanCreateProfileWithName(kManagedProfileBeforeDefault));
+  EXPECT_TRUE(IsProfileAbandoned(kManagedProfileBeforeDefault));
   EXPECT_TRUE(profile_manager_->HasProfileWithName(kDefaultProfile));
   EXPECT_EQ(
       account_profile_mapper_->FindProfileNameForGaiaID(google_identity.gaiaId),
@@ -2054,19 +2054,18 @@ TEST_F(AccountProfileMapperCleanupTest, CohortA3_KeepsSecondWhenMoreRecent) {
       system_identity_manager_, profile_manager_.get(),
       GetApplicationContext()->GetLocalState());
   EXPECT_TRUE(profile_manager_->IsProfileMarkedForDeletion(kDefaultProfile));
-  EXPECT_TRUE(profile_manager_->IsProfileMarkedForDeletion(kManagedProfile));
-  EXPECT_FALSE(IsProfileAbandoned(kManagedProfile));
+  EXPECT_TRUE(profile_manager_->IsProfileMarkedForDeletion(
+      kManagedProfileBeforeDefault));
+  EXPECT_FALSE(IsProfileAbandoned(kManagedProfileBeforeDefault));
 }
 
 // Tests that `MaybeCleanUpCorruptedProfileMappings` deletes the uninitialized
 // second Managed profile (`"Default" < UUID_M`) in Cohort B.
 TEST_F(AccountProfileMapperCleanupTest, CohortB) {
-  constexpr char kManagedProfile[] = "ffffffff-ffff-ffff-ffff-ffffffffffff";
-
   system_identity_manager_->AddIdentity(google_identity);
   ConfigureProfile(kDefaultProfile, {google_identity.gaiaId},
                    /*initialized=*/true);
-  ConfigureProfile(kManagedProfile, {google_identity.gaiaId},
+  ConfigureProfile(kManagedProfileAfterDefault, {google_identity.gaiaId},
                    /*initialized=*/false);
 
   RecreateMapperAndExpectHistograms(
@@ -2075,8 +2074,10 @@ TEST_F(AccountProfileMapperCleanupTest, CohortB) {
       IOSAccountProfileMappingCleanupAction::
           kDeletedSecondManagedProfileUninit);
 
-  EXPECT_FALSE(profile_manager_->HasProfileWithName(kManagedProfile));
-  EXPECT_TRUE(profile_manager_->IsProfileMarkedForDeletion(kManagedProfile));
+  EXPECT_FALSE(
+      profile_manager_->HasProfileWithName(kManagedProfileAfterDefault));
+  EXPECT_TRUE(profile_manager_->IsProfileMarkedForDeletion(
+      kManagedProfileAfterDefault));
   EXPECT_TRUE(profile_manager_->HasProfileWithName(kDefaultProfile));
   EXPECT_EQ(
       account_profile_mapper_->FindProfileNameForGaiaID(google_identity.gaiaId),
@@ -2159,12 +2160,10 @@ TEST_F(AccountProfileMapperCleanupTest, CohortC) {
 // the hosted domain is cached).
 TEST_F(AccountProfileMapperCleanupTest,
        SkipsRemovedConsumerAndUncachedIdentities) {
-  constexpr char kManagedProfile[] = "11111111-1111-1111-1111-111111111111";
-
   // 1. Removed identity (`google_identity` not on device): skipped by cleanup,
   // and both profiles are marked for deletion by
   // `UpdateIdentityProfileMappings()`.
-  ConfigureProfile(kManagedProfile, {google_identity.gaiaId},
+  ConfigureProfile(kManagedProfileBeforeDefault, {google_identity.gaiaId},
                    /*initialized=*/false);
   ConfigureProfile(kDefaultProfile, {google_identity.gaiaId},
                    /*initialized=*/true);
@@ -2172,7 +2171,8 @@ TEST_F(AccountProfileMapperCleanupTest,
       IOSAccountProfileMappingStartupState::
           kCohortA1_ShadowedByUninitManaged_PersonalUninit,
       /*expected_cleanup_action=*/std::nullopt);
-  EXPECT_TRUE(profile_manager_->IsProfileMarkedForDeletion(kManagedProfile));
+  EXPECT_TRUE(profile_manager_->IsProfileMarkedForDeletion(
+      kManagedProfileBeforeDefault));
   EXPECT_TRUE(profile_manager_->IsProfileMarkedForDeletion(kDefaultProfile));
 
   // 2. Consumer identity (`gmail_identity1`) attached to both Personal and
