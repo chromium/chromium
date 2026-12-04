@@ -48,6 +48,7 @@
 #include "media/base/video_codecs.h"
 #include "media/base/video_encoder.h"
 #include "media/base/video_frame.h"
+#include "media/base/video_types.h"
 #include "media/base/video_util.h"
 #include "media/base/win/color_space_util_win.h"
 #include "media/base/win/mf_helpers.h"
@@ -98,6 +99,29 @@ uint32_t GetDistanceToNextTemporalBaseLayer(uint32_t frame_number,
   return (frame_number % pattern_count == 0)
              ? 0
              : pattern_count - (frame_number % pattern_count);
+}
+
+bool CloneAndSetMediaTypeColorSpace(IMFMediaType* source_type,
+                                    MFVideoPrimaries primary,
+                                    MFVideoTransferFunction transfer,
+                                    MFVideoTransferMatrix matrix,
+                                    MFNominalRange range,
+                                    ComMFMediaType* out_type) {
+  ComMFMediaType cloned_type;
+  HRESULT hr = MFCreateMediaType(&cloned_type);
+  RETURN_ON_HR_FAILURE(hr, "Couldn't create media type for color space", false);
+  hr = source_type->CopyAllItems(cloned_type.Get());
+  RETURN_ON_HR_FAILURE(hr, "Couldn't clone media type for color space", false);
+  hr = cloned_type->SetUINT32(MF_MT_VIDEO_PRIMARIES, primary);
+  RETURN_ON_HR_FAILURE(hr, "Couldn't set primaries", false);
+  hr = cloned_type->SetUINT32(MF_MT_TRANSFER_FUNCTION, transfer);
+  RETURN_ON_HR_FAILURE(hr, "Couldn't set transfer", false);
+  hr = cloned_type->SetUINT32(MF_MT_YUV_MATRIX, matrix);
+  RETURN_ON_HR_FAILURE(hr, "Couldn't set matrix", false);
+  hr = cloned_type->SetUINT32(MF_MT_VIDEO_NOMINAL_RANGE, range);
+  RETURN_ON_HR_FAILURE(hr, "Couldn't set range", false);
+  *out_type = std::move(cloned_type);
+  return true;
 }
 
 // Per
@@ -381,6 +405,37 @@ void MediaFoundationVideoEncodeAccelerator::InitializeForTesting(
   state_ = kEncoding;
   input_visible_size_ = input_visible_size;
   dxgi_device_manager_ = std::move(dxgi_device_manager);
+}
+
+void MediaFoundationVideoEncodeAccelerator::SetEncoderForTesting(
+    ComMFTransform encoder,
+    ComMFMediaEventGenerator event_generator,
+    ComMFMediaType input_media_type,
+    ComMFMediaType output_media_type,
+    DriverVendor vendor,
+    int num_temporal_layers,
+    VideoCodecProfile profile) {
+  encoder_ = std::move(encoder);
+  encoder_.As(&codec_api_);
+  event_generator_ = std::move(event_generator);
+  imf_input_media_type_ = std::move(input_media_type);
+  imf_output_media_type_ = std::move(output_media_type);
+  vendor_ = vendor;
+  profile_ = profile;
+  codec_ = VideoCodecProfileToVideoCodec(profile);
+  num_temporal_layers_ = num_temporal_layers;
+  if (num_temporal_layers_ > 1) {
+    svc_parser_ = std::make_unique<TemporalScalabilityIdExtractor>(
+        codec_, num_temporal_layers_);
+  }
+  input_format_ = PIXEL_FORMAT_NV12;
+  encoder_needs_input_counter_ = 0;
+}
+
+void MediaFoundationVideoEncodeAccelerator::TriggerMediaEventForTesting(
+    MediaEventType event_type,
+    HRESULT status) {
+  MediaEventHandler(event_type, status);
 }
 
 VideoEncodeAccelerator::SupportedProfiles
@@ -954,6 +1009,15 @@ void MediaFoundationVideoEncodeAccelerator::EncodeInternal(
       QueueInput(std::move(frame), options, discard_output);
       break;
     }
+    case kDrainingForColorSpaceChange: {
+      if (flush_callback_) {
+        NotifyErrorStatus({EncoderStatus::Codes::kEncoderFailedEncode,
+                           "Unexpected encoder state"});
+        break;
+      }
+      QueueInput(std::move(frame), options, discard_output);
+      break;
+    }
     default:
       NotifyErrorStatus({EncoderStatus::Codes::kEncoderFailedEncode,
                          "Unexpected encoder state"});
@@ -1211,59 +1275,14 @@ bool MediaFoundationVideoEncodeAccelerator::UpdateFrameSize(
   }
   input_visible_size_ = frame_size;
 
-  HRESULT hr = S_OK;
-  // As this method is expected to be called after Flush(), it's safe to send
-  // MFT_MESSAGE_COMMAND_FLUSH here. Without MFT_MESSAGE_COMMAND_FLUSH, MFT may
-  // either:
-  // - report 0x80004005 (Unspecified error) when encode the first frame after
-  //   resolution change on Intel platform.
-  // - report issues with SPS/PPS in the NALU analyzer phase of the tests on
-  //   Qualcomm platform.
-  if (vendor_ == DriverVendor::kIntel || vendor_ == DriverVendor::kQualcomm) {
-    hr = encoder_->ProcessMessage(MFT_MESSAGE_COMMAND_FLUSH, 0);
-    if (FAILED(hr)) {
-      NotifyErrorStatus(
-          {EncoderStatus::Codes::kSystemAPICallError,
-           "Couldn't set ProcessMessage MFT_MESSAGE_COMMAND_FLUSH: " +
-               PrintHr(hr)});
-      return false;
-    }
-  }
-  // Reset the need input counter since MFT was notified to end stream.
-  encoder_needs_input_counter_ = 0;
-  hr = encoder_->ProcessMessage(MFT_MESSAGE_NOTIFY_END_OF_STREAM, 0);
-  if (FAILED(hr)) {
+  if (auto error = StopStreamingAndClearMediaTypes()) {
     NotifyErrorStatus(
-        {EncoderStatus::Codes::kSystemAPICallError,
-         "Couldn't set ProcessMessage MFT_MESSAGE_NOTIFY_END_OF_STREAM: " +
-             PrintHr(hr)});
+        {EncoderStatus::Codes::kSystemAPICallError, std::move(*error)});
     return false;
   }
-  hr = encoder_->ProcessMessage(MFT_MESSAGE_NOTIFY_END_STREAMING, 0);
-  if (FAILED(hr)) {
-    NotifyErrorStatus(
-        {EncoderStatus::Codes::kSystemAPICallError,
-         "Couldn't set ProcessMessage MFT_MESSAGE_NOTIFY_END_STREAMING: " +
-             PrintHr(hr)});
-    return false;
-  }
-  hr = encoder_->SetInputType(input_stream_id_, nullptr, 0);
-  if (FAILED(hr)) {
-    NotifyErrorStatus(
-        {EncoderStatus::Codes::kSystemAPICallError,
-         "Couldn't set input stream type to nullptr: " + PrintHr(hr)});
-    return false;
-  }
-  hr = encoder_->SetOutputType(output_stream_id_, nullptr, 0);
-  if (FAILED(hr)) {
-    NotifyErrorStatus(
-        {EncoderStatus::Codes::kSystemAPICallError,
-         "Couldn't set output stream type to nullptr: " + PrintHr(hr)});
-    return false;
-  }
-  hr = MFSetAttributeSize(imf_output_media_type_.Get(), MF_MT_FRAME_SIZE,
-                          input_visible_size_.width(),
-                          input_visible_size_.height());
+  HRESULT hr = MFSetAttributeSize(imf_output_media_type_.Get(),
+                                  MF_MT_FRAME_SIZE, input_visible_size_.width(),
+                                  input_visible_size_.height());
   if (FAILED(hr)) {
     NotifyErrorStatus({EncoderStatus::Codes::kSystemAPICallError,
                        "Couldn't set output frame size: " + PrintHr(hr)});
@@ -1290,20 +1309,9 @@ bool MediaFoundationVideoEncodeAccelerator::UpdateFrameSize(
                        "Couldn't set input media type: " + PrintHr(hr)});
     return false;
   }
-  hr = encoder_->ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0);
-  if (FAILED(hr)) {
+  if (auto error = StartStreaming()) {
     NotifyErrorStatus(
-        {EncoderStatus::Codes::kSystemAPICallError,
-         "Couldn't set ProcessMessage MFT_MESSAGE_NOTIFY_BEGIN_STREAMING: " +
-             PrintHr(hr)});
-    return false;
-  }
-  hr = encoder_->ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0);
-  if (FAILED(hr)) {
-    NotifyErrorStatus(
-        {EncoderStatus::Codes::kSystemAPICallError,
-         "Couldn't set ProcessMessage MFT_MESSAGE_NOTIFY_START_OF_STREAM: " +
-             PrintHr(hr)});
+        {EncoderStatus::Codes::kSystemAPICallError, std::move(*error)});
     return false;
   }
 
@@ -1313,6 +1321,8 @@ bool MediaFoundationVideoEncodeAccelerator::UpdateFrameSize(
   bitstream_buffer_queue_.clear();
   sample_metadata_queue_.clear();
   has_not_accepted_sample_ = false;
+  has_encoded_frames_ = false;
+  force_keyframe_after_color_space_restart_ = false;
   // Reset the input frame counter since MFT was notified to end the streaming
   // and restart with new frame size.
   input_since_keyframe_count_ = 0;
@@ -1353,12 +1363,192 @@ void MediaFoundationVideoEncodeAccelerator::DrainEncoder() {
   SetState(kFlushing);
 }
 
+std::optional<std::string>
+MediaFoundationVideoEncodeAccelerator::StopStreamingAndClearMediaTypes() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DCHECK(encoder_);
+
+  HRESULT hr = S_OK;
+  // As this method is expected to be called when no frames are in flight
+  // (after Flush()/drain or before the first input), it's safe to send
+  // MFT_MESSAGE_COMMAND_FLUSH here. Without MFT_MESSAGE_COMMAND_FLUSH, MFT may
+  // either:
+  // - report 0x80004005 (Unspecified error) when encode the first frame after
+  //   resolution change on Intel platform.
+  // - report issues with SPS/PPS in the NALU analyzer phase of the tests on
+  //   Qualcomm platform.
+  if (vendor_ == DriverVendor::kIntel || vendor_ == DriverVendor::kQualcomm) {
+    hr = encoder_->ProcessMessage(MFT_MESSAGE_COMMAND_FLUSH, 0);
+    if (FAILED(hr)) {
+      return "Couldn't set ProcessMessage MFT_MESSAGE_COMMAND_FLUSH: " +
+             PrintHr(hr);
+    }
+  }
+  // Reset the need input counter since MFT was notified to end stream.
+  encoder_needs_input_counter_ = 0;
+  hr = encoder_->ProcessMessage(MFT_MESSAGE_NOTIFY_END_OF_STREAM, 0);
+  if (FAILED(hr)) {
+    return "Couldn't set ProcessMessage MFT_MESSAGE_NOTIFY_END_OF_STREAM: " +
+           PrintHr(hr);
+  }
+  hr = encoder_->ProcessMessage(MFT_MESSAGE_NOTIFY_END_STREAMING, 0);
+  if (FAILED(hr)) {
+    return "Couldn't set ProcessMessage MFT_MESSAGE_NOTIFY_END_STREAMING: " +
+           PrintHr(hr);
+  }
+  hr = encoder_->SetInputType(input_stream_id_, nullptr, 0);
+  if (FAILED(hr)) {
+    return "Couldn't set input stream type to nullptr: " + PrintHr(hr);
+  }
+  hr = encoder_->SetOutputType(output_stream_id_, nullptr, 0);
+  if (FAILED(hr)) {
+    return "Couldn't set output stream type to nullptr: " + PrintHr(hr);
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string>
+MediaFoundationVideoEncodeAccelerator::StartStreaming() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DCHECK(encoder_);
+
+  HRESULT hr = encoder_->ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0);
+  if (FAILED(hr)) {
+    return "Couldn't set ProcessMessage MFT_MESSAGE_NOTIFY_BEGIN_STREAMING: " +
+           PrintHr(hr);
+  }
+  hr = encoder_->ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0);
+  if (FAILED(hr)) {
+    return "Couldn't set ProcessMessage MFT_MESSAGE_NOTIFY_START_OF_STREAM: " +
+           PrintHr(hr);
+  }
+  return std::nullopt;
+}
+
+void MediaFoundationVideoEncodeAccelerator::FailColorSpaceChange(
+    std::string message) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto flush_cb = std::move(flush_callback_);
+  NotifyErrorStatus(
+      {EncoderStatus::Codes::kSystemAPICallError, std::move(message)});
+  if (flush_cb) {
+    std::move(flush_cb).Run(/*success=*/false);
+  }
+}
+
+void MediaFoundationVideoEncodeAccelerator::DrainForColorSpaceChange(
+    const gfx::ColorSpace& color_space) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DCHECK(color_space.IsValid());
+  DCHECK(!pending_color_space_.has_value());
+  DCHECK(encoder_);
+
+  HRESULT hr = encoder_->ProcessMessage(MFT_MESSAGE_COMMAND_DRAIN, 0);
+  if (FAILED(hr)) {
+    FailColorSpaceChange(
+        "Couldn't set ProcessMessage MFT_MESSAGE_COMMAND_DRAIN: " +
+        PrintHr(hr));
+    return;
+  }
+  pending_color_space_ = color_space;
+  SetState(kDrainingForColorSpaceChange);
+}
+
+// static
+MediaFoundationVideoEncodeAccelerator::MediaTypeColorValues
+MediaFoundationVideoEncodeAccelerator::MediaTypeColorValues::FromColorSpace(
+    const gfx::ColorSpace& color_space) {
+  MediaTypeColorValues values;
+  GetMediaTypeColorValues(color_space, &values.primaries, &values.transfer,
+                          &values.matrix, &values.range);
+  return values;
+}
+
+bool MediaFoundationVideoEncodeAccelerator::SetEncoderColorSpace(
+    const gfx::ColorSpace& color_space) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DCHECK(color_space.IsValid());
+  DCHECK(!has_encoded_frames_);
+  DCHECK(encoder_);
+  DCHECK(imf_output_media_type_);
+  DCHECK(imf_input_media_type_);
+
+  const MediaTypeColorValues color_values =
+      MediaTypeColorValues::FromColorSpace(color_space);
+
+  ComMFMediaType new_output_type;
+  ComMFMediaType new_input_type;
+  if (!CloneAndSetMediaTypeColorSpace(
+          imf_output_media_type_.Get(), color_values.primaries,
+          color_values.transfer, color_values.matrix, color_values.range,
+          &new_output_type) ||
+      !CloneAndSetMediaTypeColorSpace(
+          imf_input_media_type_.Get(), color_values.primaries,
+          color_values.transfer, color_values.matrix, color_values.range,
+          &new_input_type)) {
+    FailColorSpaceChange("Couldn't clone media type for color space change");
+    return false;
+  }
+
+  if (auto error = StopStreamingAndClearMediaTypes()) {
+    FailColorSpaceChange(std::move(*error));
+    return false;
+  }
+
+  // Set input and output color spaces to the same value so we don't
+  // inadvertently enable any kind of color space conversion. If the MFT
+  // rejects the color space attributes, restore the previous media types.
+  HRESULT hr =
+      encoder_->SetOutputType(output_stream_id_, new_output_type.Get(), 0);
+  if (SUCCEEDED(hr)) {
+    hr = encoder_->SetInputType(input_stream_id_, new_input_type.Get(), 0);
+    if (FAILED(hr)) {
+      (void)encoder_->SetOutputType(output_stream_id_, nullptr, 0);
+    }
+  }
+  if (SUCCEEDED(hr)) {
+    imf_output_media_type_ = std::move(new_output_type);
+    imf_input_media_type_ = std::move(new_input_type);
+    DVLOG(1) << "Set encoder color space to: " << color_space.ToString();
+  } else {
+    MEDIA_LOG(WARNING, media_log_)
+        << "Couldn't set encoder color space to " << color_space.ToString()
+        << ": " << PrintHr(hr) << "; restoring previous media types.";
+    hr = encoder_->SetOutputType(output_stream_id_,
+                                 imf_output_media_type_.Get(), 0);
+    if (FAILED(hr)) {
+      FailColorSpaceChange("Couldn't restore output media type: " +
+                           PrintHr(hr));
+      return false;
+    }
+    hr = encoder_->SetInputType(input_stream_id_, imf_input_media_type_.Get(),
+                                0);
+    if (FAILED(hr)) {
+      FailColorSpaceChange("Couldn't restore input media type: " + PrintHr(hr));
+      return false;
+    }
+  }
+
+  if (auto error = StartStreaming()) {
+    FailColorSpaceChange(std::move(*error));
+    return false;
+  }
+
+  // Reset the input frame counter since the MFT was restarted.
+  input_since_keyframe_count_ = 0;
+  encoder_color_values_ = color_values;
+  force_keyframe_after_color_space_restart_ = true;
+  return true;
+}
+
 void MediaFoundationVideoEncodeAccelerator::Flush(
     FlushCallback flush_callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(flush_callback);
 
-  if (state_ != kEncoding || !encoder_) {
+  if ((state_ != kEncoding &&
+       (state_ != kDrainingForColorSpaceChange || flush_callback_)) ||
+      !encoder_) {
     DCHECK(false) << "Called Flush() with unexpected state."
                   << " State: " << static_cast<int>(state_);
     std::move(flush_callback).Run(/*success=*/false);
@@ -1366,6 +1556,12 @@ void MediaFoundationVideoEncodeAccelerator::Flush(
   }
 
   flush_callback_ = std::move(flush_callback);
+  if (state_ == kDrainingForColorSpaceChange) {
+    // Once the color space drain completes, METransformDrainComplete will
+    // transition to kPreFlushing so remaining queued inputs are encoded and
+    // drained before invoking `flush_callback_`.
+    return;
+  }
   if (pending_input_queue_.empty()) {
     // There are no pending inputs we can just ask MF encoder to drain without
     // having to wait for any more METransformNeedInput requests.
@@ -1931,6 +2127,37 @@ void MediaFoundationVideoEncodeAccelerator::FeedInputs() {
       return;
     }
 
+    if (force_keyframe_after_color_space_restart_ &&
+        next_input.discard_output) {
+      // Drop stale internal padding frames queued before the MFT restart so
+      // they do not consume the post-restart keyframe.
+      pending_input_queue_.pop_front();
+      is_drop_frame = true;
+      continue;
+    }
+
+    if (base::FeatureList::IsEnabled(kMediaFoundationEncodeColorSpace) &&
+        next_input.color_space.IsValid()) {
+      const MediaTypeColorValues color_values =
+          MediaTypeColorValues::FromColorSpace(next_input.color_space);
+      if (encoder_color_values_ != color_values) {
+        DCHECK(!has_not_accepted_sample_);
+        if (has_encoded_frames_) {
+          DrainForColorSpaceChange(next_input.color_space);
+        } else {
+          SetEncoderColorSpace(next_input.color_space);
+        }
+        return;
+      }
+    }
+
+    if (force_keyframe_after_color_space_restart_) {
+      next_input.options.key_frame = true;
+      if (pending_input_queue_.size() == 1) {
+        last_frame_was_keyframe_request_ = true;
+      }
+    }
+
     HRESULT hr = ProcessInput(next_input, is_drop_frame);
     if (hr == MF_E_NOTACCEPTING) {
       return;
@@ -1943,6 +2170,10 @@ void MediaFoundationVideoEncodeAccelerator::FeedInputs() {
     }
 
     pending_input_queue_.pop_front();
+    if (!is_drop_frame) {
+      has_encoded_frames_ = true;
+      force_keyframe_after_color_space_restart_ = false;
+    }
     input_since_keyframe_count_++;
   } while (is_drop_frame);
 
@@ -2057,9 +2288,8 @@ HRESULT MediaFoundationVideoEncodeAccelerator::ProcessInput(
                            hr);
     }
 
-    // We don't actually tell the MFT about the color space since all current
-    // MFT implementations just write UNSPECIFIED in the bitstream, and setting
-    // it can actually break some encoders; see https://crbug.com/1446081.
+    // Carry the input color space out of band as well for MFTs that ignore the
+    // media type attributes and write UNSPECIFIED in the bitstream.
     sample_metadata_queue_.push_back(OutOfBandMetadata{
         .color_space = input.color_space,
         .discard_output = input.discard_output,
@@ -2481,6 +2711,16 @@ HRESULT MediaFoundationVideoEncodeAccelerator::PopulateInputSampleBufferGpu(
     hr = vp_output_sample->GetBufferByIndex(0, &vp_output_buffer);
     RETURN_ON_HR_FAILURE(hr, "Failed to get output buffer from sample", hr);
     hr = input_sample->AddBuffer(vp_output_buffer.Get());
+    RETURN_ON_HR_FAILURE(hr, "Failed to add buffer to sample", hr);
+    // MediaFoundationVideoProcessorAccelerator leaves MF_MT_VIDEO_NOMINAL_RANGE
+    // unset on its input and output media types, so Media Foundation defaults
+    // to full-range RGB -> limited-range NV12 conversion. Keep `input` metadata
+    // in limited range so the encoder bitstream VUI matches the converted YUV.
+    if (IsRGB(frame->format()) && input.color_space.IsValid() &&
+        input.color_space.GetRangeID() == gfx::ColorSpace::RangeID::FULL) {
+      input.color_space = input.color_space.GetWithMatrixAndRange(
+          input.color_space.GetMatrixID(), gfx::ColorSpace::RangeID::LIMITED);
+    }
     return S_OK;
   }
 
@@ -2829,7 +3069,7 @@ void MediaFoundationVideoEncodeAccelerator::MediaEventHandler(
         FeedInputs();
       } else if (state_ == kPreFlushing) {
         FeedInputs();
-        if (pending_input_queue_.empty()) {
+        if (state_ == kPreFlushing && pending_input_queue_.empty()) {
           // All pending inputs are sent to the MF encoder, it's time to tell it
           // to drain and produce all outputs.
           DrainEncoder();
@@ -2842,7 +3082,9 @@ void MediaFoundationVideoEncodeAccelerator::MediaEventHandler(
       break;
     }
     case METransformDrainComplete: {
-      DCHECK(pending_input_queue_.empty());
+      if (state_ == kError) {
+        return;
+      }
       // Hardware MFTs may drop frames internally or complete drain without
       // producing a 1:1 output sample for every input frame. Notify the client
       // of any non-discarded dropped frames and clear leftover metadata so
@@ -2855,9 +3097,25 @@ void MediaFoundationVideoEncodeAccelerator::MediaEventHandler(
         }
       }
       has_not_accepted_sample_ = false;
-      DCHECK_EQ(state_, kFlushing);
+      has_encoded_frames_ = false;
       // Reset the need input counter after drain complete.
       encoder_needs_input_counter_ = 0;
+
+      if (state_ == kDrainingForColorSpaceChange) {
+        DCHECK(pending_color_space_.has_value());
+        const gfx::ColorSpace next_color_space = *pending_color_space_;
+        pending_color_space_.reset();
+        if (!SetEncoderColorSpace(next_color_space)) {
+          return;
+        }
+        DCHECK(!pending_input_queue_.empty());
+        SetState(flush_callback_ ? kPreFlushing : kEncoding);
+        break;
+      }
+
+      DCHECK(pending_input_queue_.empty());
+      DCHECK_EQ(state_, kFlushing);
+      force_keyframe_after_color_space_restart_ = false;
       auto hr = encoder_->ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0);
       if (FAILED(hr)) {
         SetState(kError);

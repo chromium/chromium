@@ -4,16 +4,31 @@
 
 #include "media/gpu/windows/media_foundation_video_encode_accelerator_win.h"
 
+#include <objbase.h>
+
+#include <codecapi.h>
 #include <d3d11.h>
 #include <dxgi.h>
+#include <mfapi.h>
+#include <mferror.h>
+#include <mfidl.h>
+#include <mftransform.h>
 #include <wrl/client.h>
+#include <wrl/implements.h>
 
 #include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 
+#include "base/containers/circular_deque.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/win/scoped_handle.h"
 #include "components/viz/common/resources/shared_image_format.h"
 #include "gpu/command_buffer/client/test_shared_image_interface.h"
@@ -25,8 +40,11 @@
 #include "media/base/video_frame.h"
 #include "media/base/win/d3d11_mocks.h"
 #include "media/base/win/dxgi_device_manager.h"
+#include "media/base/win/mf_initializer.h"
+#include "media/gpu/windows/mf_video_encoder_switches.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/color_space.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/gpu_memory_buffer_handle.h"
@@ -155,6 +173,8 @@ class TestMediaFoundationVideoEncodeAccelerator
   using MediaFoundationVideoEncodeAccelerator::InitializeForTesting;
   using MediaFoundationVideoEncodeAccelerator::
       SetDxgiResourceMappingRequiredForTesting;
+  using MediaFoundationVideoEncodeAccelerator::SetEncoderForTesting;
+  using MediaFoundationVideoEncodeAccelerator::TriggerMediaEventForTesting;
 
   TestMediaFoundationVideoEncodeAccelerator(
       const gpu::GpuPreferences& gpu_preferences,
@@ -171,6 +191,292 @@ class TestMediaFoundationVideoEncodeAccelerator
                          gfx::Size(1280, 720), std::move(dxgi_device_manager));
   }
 };
+
+class FakeMFMediaEventGenerator
+    : public Microsoft::WRL::RuntimeClass<
+          Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
+          IMFMediaEventGenerator> {
+ public:
+  STDMETHODIMP GetEvent(DWORD flags, IMFMediaEvent** event_out) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP BeginGetEvent(IMFAsyncCallback* callback,
+                             IUnknown* state) override {
+    return S_OK;
+  }
+  STDMETHODIMP EndGetEvent(IMFAsyncResult* result,
+                           IMFMediaEvent** event_out) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP QueueEvent(MediaEventType type,
+                          REFGUID extended_type,
+                          HRESULT status,
+                          const PROPVARIANT* value) override {
+    return E_NOTIMPL;
+  }
+};
+
+class FakeMFTransform
+    : public Microsoft::WRL::RuntimeClass<
+          Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
+          IMFTransform,
+          ICodecAPI> {
+ public:
+  STDMETHODIMP GetStreamLimits(DWORD* input_minimum,
+                               DWORD* input_maximum,
+                               DWORD* output_minimum,
+                               DWORD* output_maximum) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP GetStreamCount(DWORD* input_streams,
+                              DWORD* output_streams) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP GetStreamIDs(DWORD input_ids_size,
+                            DWORD* input_ids,
+                            DWORD output_ids_size,
+                            DWORD* output_ids) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP GetInputStreamInfo(DWORD input_stream_id,
+                                  MFT_INPUT_STREAM_INFO* stream_info) override {
+    *stream_info = {};
+    return S_OK;
+  }
+  STDMETHODIMP GetOutputStreamInfo(
+      DWORD output_stream_id,
+      MFT_OUTPUT_STREAM_INFO* stream_info) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP GetAttributes(IMFAttributes** attributes) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP GetInputStreamAttributes(DWORD input_stream_id,
+                                        IMFAttributes** attributes) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP GetOutputStreamAttributes(DWORD output_stream_id,
+                                         IMFAttributes** attributes) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP DeleteInputStream(DWORD stream_id) override { return E_NOTIMPL; }
+  STDMETHODIMP AddInputStreams(DWORD streams_count,
+                               DWORD* stream_ids) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP GetInputAvailableType(DWORD input_stream_index,
+                                     DWORD type_index,
+                                     IMFMediaType** type) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP GetOutputAvailableType(DWORD output_stream_index,
+                                      DWORD type_index,
+                                      IMFMediaType** type) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP SetInputType(DWORD input_stream_index,
+                            IMFMediaType* type,
+                            DWORD flags) override {
+    if (!type) {
+      current_input_type.Reset();
+      events.push_back("set_input_null");
+      return S_OK;
+    }
+    if (reject_full_range_input &&
+        MFGetAttributeUINT32(type, MF_MT_VIDEO_NOMINAL_RANGE,
+                             MFNominalRange_Unknown) == MFNominalRange_0_255) {
+      events.push_back("set_input_rejected");
+      return MF_E_INVALIDTYPE;
+    }
+    current_input_type = type;
+    events.push_back("set_input");
+    return S_OK;
+  }
+  STDMETHODIMP SetOutputType(DWORD output_stream_index,
+                             IMFMediaType* type,
+                             DWORD flags) override {
+    if (!type) {
+      current_output_type.Reset();
+      events.push_back("set_output_null");
+      return S_OK;
+    }
+    current_output_type = type;
+    events.push_back("set_output");
+    return S_OK;
+  }
+  STDMETHODIMP GetInputCurrentType(DWORD input_stream_index,
+                                   IMFMediaType** type) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP GetOutputCurrentType(DWORD output_stream_index,
+                                    IMFMediaType** type) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP GetInputStatus(DWORD input_stream_index, DWORD* flags) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP GetOutputStatus(DWORD* flags) override { return E_NOTIMPL; }
+  STDMETHODIMP SetOutputBounds(LONGLONG lower_bound,
+                               LONGLONG upper_bound) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP ProcessEvent(DWORD input_stream_id,
+                            IMFMediaEvent* event) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP ProcessMessage(MFT_MESSAGE_TYPE message,
+                              ULONG_PTR param) override {
+    switch (message) {
+      case MFT_MESSAGE_COMMAND_FLUSH:
+        events.push_back("flush");
+        break;
+      case MFT_MESSAGE_COMMAND_DRAIN:
+        events.push_back("drain");
+        break;
+      case MFT_MESSAGE_NOTIFY_END_OF_STREAM:
+        events.push_back("end_of_stream");
+        break;
+      case MFT_MESSAGE_NOTIFY_END_STREAMING:
+        events.push_back("end_streaming");
+        break;
+      case MFT_MESSAGE_NOTIFY_BEGIN_STREAMING:
+        events.push_back("begin_streaming");
+        break;
+      case MFT_MESSAGE_NOTIFY_START_OF_STREAM:
+        events.push_back("start_of_stream");
+        break;
+      default:
+        break;
+    }
+    return S_OK;
+  }
+  STDMETHODIMP ProcessInput(DWORD input_stream_index,
+                            IMFSample* sample,
+                            DWORD flags) override {
+    LONGLONG sample_time = 0;
+    HRESULT hr = sample->GetSampleTime(&sample_time);
+    if (FAILED(hr)) {
+      return hr;
+    }
+    queued_sample_times.push_back(sample_time);
+    events.push_back("process_input:" + base::NumberToString(sample_time / 10));
+    return S_OK;
+  }
+  STDMETHODIMP ProcessOutput(DWORD flags,
+                             DWORD output_samples_count,
+                             MFT_OUTPUT_DATA_BUFFER* output_samples,
+                             DWORD* status) override {
+    if (queued_sample_times.empty()) {
+      return MF_E_TRANSFORM_NEED_MORE_INPUT;
+    }
+    const LONGLONG sample_time = queued_sample_times.front();
+    queued_sample_times.pop_front();
+
+    ComMFSample sample;
+    HRESULT hr = MFCreateSample(&sample);
+    if (FAILED(hr)) {
+      return hr;
+    }
+    ComMFMediaBuffer buffer;
+    hr = MFCreateMemoryBuffer(4, &buffer);
+    if (FAILED(hr)) {
+      return hr;
+    }
+    hr = buffer->SetCurrentLength(4);
+    if (FAILED(hr)) {
+      return hr;
+    }
+    hr = sample->AddBuffer(buffer.Get());
+    if (FAILED(hr)) {
+      return hr;
+    }
+    hr = sample->SetSampleTime(sample_time);
+    if (FAILED(hr)) {
+      return hr;
+    }
+    output_samples->pSample = sample.Detach();
+    *status = 0;
+    return S_OK;
+  }
+
+  // ICodecAPI implementation.
+  STDMETHODIMP IsSupported(const GUID* api) override { return E_NOTIMPL; }
+  STDMETHODIMP IsModifiable(const GUID* api) override { return E_NOTIMPL; }
+  STDMETHODIMP GetParameterRange(const GUID* api,
+                                 VARIANT* value_min,
+                                 VARIANT* value_max,
+                                 VARIANT* stepping_delta) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP GetParameterValues(const GUID* api,
+                                  VARIANT** values,
+                                  ULONG* values_count) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP GetDefaultValue(const GUID* api, VARIANT* value) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP GetValue(const GUID* api, VARIANT* value) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP SetValue(const GUID* api, VARIANT* value) override {
+    if (api && IsEqualGUID(*api, CODECAPI_AVEncVideoForceKeyFrame) && value &&
+        value->vt == VT_UI4 && value->ulVal == 1) {
+      events.push_back("force_keyframe");
+    }
+    return S_OK;
+  }
+  STDMETHODIMP RegisterForEvent(const GUID* api, LONG_PTR user_data) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP UnregisterForEvent(const GUID* api) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP SetAllDefaults() override { return E_NOTIMPL; }
+  STDMETHODIMP SetValueWithNotify(const GUID* api,
+                                  VARIANT* value,
+                                  GUID** changed_param,
+                                  ULONG* changed_param_count) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP SetAllDefaultsWithNotify(GUID** changed_param,
+                                        ULONG* changed_param_count) override {
+    return E_NOTIMPL;
+  }
+  STDMETHODIMP GetAllSettings(IStream* stream) override { return E_NOTIMPL; }
+  STDMETHODIMP SetAllSettings(IStream* stream) override { return E_NOTIMPL; }
+  STDMETHODIMP SetAllSettingsWithNotify(IStream* stream,
+                                        GUID** changed_param,
+                                        ULONG* changed_param_count) override {
+    return E_NOTIMPL;
+  }
+
+  bool reject_full_range_input = false;
+  ComMFMediaType current_input_type;
+  ComMFMediaType current_output_type;
+  base::circular_deque<LONGLONG> queued_sample_times;
+  std::vector<std::string> events;
+};
+
+void ExpectMediaTypeColorValues(IMFMediaType* type,
+                                MFVideoPrimaries primaries,
+                                MFVideoTransferFunction transfer,
+                                MFVideoTransferMatrix matrix,
+                                MFNominalRange range) {
+  ASSERT_NE(type, nullptr);
+  EXPECT_EQ(MFGetAttributeUINT32(type, MF_MT_VIDEO_PRIMARIES,
+                                 MFVideoPrimaries_Unknown),
+            static_cast<UINT32>(primaries));
+  EXPECT_EQ(MFGetAttributeUINT32(type, MF_MT_TRANSFER_FUNCTION,
+                                 MFVideoTransFunc_Unknown),
+            static_cast<UINT32>(transfer));
+  EXPECT_EQ(MFGetAttributeUINT32(type, MF_MT_YUV_MATRIX,
+                                 MFVideoTransferMatrix_Unknown),
+            static_cast<UINT32>(matrix));
+  EXPECT_EQ(MFGetAttributeUINT32(type, MF_MT_VIDEO_NOMINAL_RANGE,
+                                 MFNominalRange_Unknown),
+            static_cast<UINT32>(range));
+}
 
 }  // namespace
 
@@ -543,5 +849,534 @@ INSTANTIATE_TEST_SUITE_P(All,
                                            PIXEL_FORMAT_I420,
                                            PIXEL_FORMAT_YV12,
                                            PIXEL_FORMAT_NV21));
+
+class MediaFoundationVideoEncodeAcceleratorColorSpaceTest
+    : public ::testing::Test {
+ protected:
+  static constexpr gfx::Size kFrameSize{64, 64};
+
+  void SetUpEncoder(DriverVendor vendor = DriverVendor::kAMD,
+                    int num_temporal_layers = 1,
+                    VideoCodecProfile profile = H264PROFILE_BASELINE) {
+    ASSERT_TRUE(InitializeMediaFoundation());
+    fake_encoder_ = Microsoft::WRL::Make<FakeMFTransform>();
+    fake_event_generator_ = Microsoft::WRL::Make<FakeMFMediaEventGenerator>();
+
+    ComMFMediaType input_type;
+    ASSERT_HRESULT_SUCCEEDED(MFCreateMediaType(&input_type));
+    ASSERT_HRESULT_SUCCEEDED(
+        input_type->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video));
+    ASSERT_HRESULT_SUCCEEDED(
+        input_type->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_NV12));
+
+    ComMFMediaType output_type;
+    ASSERT_HRESULT_SUCCEEDED(MFCreateMediaType(&output_type));
+    ASSERT_HRESULT_SUCCEEDED(
+        output_type->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video));
+    ASSERT_HRESULT_SUCCEEDED(
+        output_type->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_H264));
+
+    encoder_ = std::make_unique<TestMediaFoundationVideoEncodeAccelerator>(
+        gpu::GpuPreferences(), gpu::GpuDriverBugWorkarounds(),
+        CHROME_LUID{0, 0});
+    encoder_->InitializeForTesting(&client_, std::make_unique<NullMediaLog>(),
+                                   kFrameSize, /*dxgi_device_manager=*/nullptr);
+    encoder_->SetEncoderForTesting(
+        fake_encoder_, fake_event_generator_, std::move(input_type),
+        std::move(output_type), vendor, num_temporal_layers, profile);
+
+    EXPECT_CALL(client_, NotifyErrorStatus(_)).Times(0);
+    ON_CALL(client_, BitstreamBufferReady(_, _))
+        .WillByDefault([this](int32_t, const BitstreamBufferMetadata& md) {
+          outputs_.push_back(md);
+        });
+
+    for (int32_t i = 0; i < 4; ++i) {
+      auto shmem = base::UnsafeSharedMemoryRegion::Create(64);
+      encoder_->UseOutputBitstreamBuffer(
+          BitstreamBuffer(i, std::move(shmem), 64));
+    }
+  }
+
+  void TearDown() override {
+    if (encoder_) {
+      encoder_.release()->Destroy();
+    }
+  }
+
+  scoped_refptr<VideoFrame> CreateFrame(base::TimeDelta timestamp,
+                                        const gfx::ColorSpace& color_space) {
+    auto frame = VideoFrame::CreateZeroInitializedFrame(
+        PIXEL_FORMAT_NV12, kFrameSize, gfx::Rect(kFrameSize), kFrameSize,
+        timestamp);
+    frame->set_color_space(color_space);
+    return frame;
+  }
+
+  base::test::SingleThreadTaskEnvironment task_environment_;
+  testing::NiceMock<MockVideoEncodeAcceleratorClient> client_;
+  Microsoft::WRL::ComPtr<FakeMFTransform> fake_encoder_;
+  Microsoft::WRL::ComPtr<FakeMFMediaEventGenerator> fake_event_generator_;
+  std::unique_ptr<TestMediaFoundationVideoEncodeAccelerator> encoder_;
+  std::vector<BitstreamBufferMetadata> outputs_;
+};
+
+TEST_F(MediaFoundationVideoEncodeAcceleratorColorSpaceTest,
+       SetsInitialColorSpaceAndDrainsBeforeMidStreamChange) {
+  SetUpEncoder(DriverVendor::kAMD);
+
+  const gfx::ColorSpace kRec601 = gfx::ColorSpace::CreateREC601();
+  const gfx::ColorSpace kFullRangeSrgbYuv(
+      gfx::ColorSpace::PrimaryID::BT709, gfx::ColorSpace::TransferID::SRGB,
+      gfx::ColorSpace::MatrixID::BT709, gfx::ColorSpace::RangeID::FULL);
+
+  // First frame sets the initial color space by restarting streaming without
+  // issuing a drain (no frames are in flight yet).
+  encoder_->Encode(CreateFrame(base::Microseconds(0), kRec601), false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(
+      fake_encoder_->events,
+      testing::ElementsAre("end_of_stream", "end_streaming", "set_input_null",
+                           "set_output_null", "set_output", "set_input",
+                           "begin_streaming", "start_of_stream"));
+  ExpectMediaTypeColorValues(
+      fake_encoder_->current_output_type.Get(), MFVideoPrimaries_SMPTE170M,
+      MFVideoTransFunc_709, MFVideoTransferMatrix_BT601, MFNominalRange_16_235);
+  ExpectMediaTypeColorValues(
+      fake_encoder_->current_input_type.Get(), MFVideoPrimaries_SMPTE170M,
+      MFVideoTransFunc_709, MFVideoTransferMatrix_BT601, MFNominalRange_16_235);
+
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("force_keyframe", "process_input:0"));
+
+  // Same color space feeds immediately without draining or restarting.
+  fake_encoder_->events.clear();
+  encoder_->Encode(CreateFrame(base::Microseconds(16666), kRec601), false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("process_input:16666"));
+
+  // Changing to full-range BT.709/sRGB drains in-flight frames first rather
+  // than mutating the media types mid-stream.
+  fake_encoder_->events.clear();
+  encoder_->Encode(CreateFrame(base::Microseconds(33332), kFullRangeSrgbYuv),
+                   false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events, testing::ElementsAre("drain"));
+
+  // Additional frames and Flush() arriving during the color space drain are
+  // queued and completed after the new color space is applied.
+  fake_encoder_->events.clear();
+  encoder_->Encode(CreateFrame(base::Microseconds(49998), kFullRangeSrgbYuv),
+                   false);
+  base::test::TestFuture<bool> flush_future;
+  encoder_->Flush(flush_future.GetCallback());
+  EXPECT_FALSE(flush_future.IsReady());
+
+  encoder_->TriggerMediaEventForTesting(METransformHaveOutput);
+  encoder_->TriggerMediaEventForTesting(METransformHaveOutput);
+  ASSERT_EQ(outputs_.size(), 2u);
+  EXPECT_EQ(outputs_[0].timestamp, base::Microseconds(0));
+  EXPECT_EQ(outputs_[0].encoded_color_space, kRec601);
+  EXPECT_EQ(outputs_[1].timestamp, base::Microseconds(16666));
+  EXPECT_EQ(outputs_[1].encoded_color_space, kRec601);
+
+  encoder_->TriggerMediaEventForTesting(METransformDrainComplete);
+  EXPECT_FALSE(flush_future.IsReady());
+  EXPECT_THAT(
+      fake_encoder_->events,
+      testing::ElementsAre("end_of_stream", "end_streaming", "set_input_null",
+                           "set_output_null", "set_output", "set_input",
+                           "begin_streaming", "start_of_stream"));
+  ExpectMediaTypeColorValues(fake_encoder_->current_output_type.Get(),
+                             MFVideoPrimaries_BT709, MFVideoTransFunc_sRGB,
+                             MFVideoTransferMatrix_BT709, MFNominalRange_0_255);
+  ExpectMediaTypeColorValues(fake_encoder_->current_input_type.Get(),
+                             MFVideoPrimaries_BT709, MFVideoTransFunc_sRGB,
+                             MFVideoTransferMatrix_BT709, MFNominalRange_0_255);
+
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("force_keyframe", "process_input:33332"));
+
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("process_input:49998", "drain"));
+
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformHaveOutput);
+  encoder_->TriggerMediaEventForTesting(METransformHaveOutput);
+  encoder_->TriggerMediaEventForTesting(METransformDrainComplete);
+  EXPECT_THAT(fake_encoder_->events, testing::ElementsAre("start_of_stream"));
+  EXPECT_TRUE(flush_future.Get());
+
+  ASSERT_EQ(outputs_.size(), 4u);
+  EXPECT_EQ(outputs_[2].timestamp, base::Microseconds(33332));
+  EXPECT_EQ(outputs_[2].encoded_color_space, kFullRangeSrgbYuv);
+  EXPECT_EQ(outputs_[3].timestamp, base::Microseconds(49998));
+  EXPECT_EQ(outputs_[3].encoded_color_space, kFullRangeSrgbYuv);
+}
+
+TEST_F(MediaFoundationVideoEncodeAcceleratorColorSpaceTest,
+       RestoresPreviousMediaTypesWhenColorSpaceRejected) {
+  SetUpEncoder(DriverVendor::kAMD);
+
+  const gfx::ColorSpace kRec709 = gfx::ColorSpace::CreateREC709();
+  const gfx::ColorSpace kFullRangeSrgbYuv(
+      gfx::ColorSpace::PrimaryID::BT709, gfx::ColorSpace::TransferID::SRGB,
+      gfx::ColorSpace::MatrixID::BT709, gfx::ColorSpace::RangeID::FULL);
+
+  encoder_->Encode(CreateFrame(base::Microseconds(0), kRec709), false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+
+  fake_encoder_->reject_full_range_input = true;
+  fake_encoder_->events.clear();
+  encoder_->Encode(CreateFrame(base::Microseconds(16666), kFullRangeSrgbYuv),
+                   false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events, testing::ElementsAre("drain"));
+
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformHaveOutput);
+  encoder_->TriggerMediaEventForTesting(METransformDrainComplete);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("end_of_stream", "end_streaming",
+                                   "set_input_null", "set_output_null",
+                                   "set_output", "set_input_rejected",
+                                   "set_output_null", "set_output", "set_input",
+                                   "begin_streaming", "start_of_stream"));
+  ExpectMediaTypeColorValues(
+      fake_encoder_->current_output_type.Get(), MFVideoPrimaries_BT709,
+      MFVideoTransFunc_709, MFVideoTransferMatrix_BT709, MFNominalRange_16_235);
+  ExpectMediaTypeColorValues(
+      fake_encoder_->current_input_type.Get(), MFVideoPrimaries_BT709,
+      MFVideoTransFunc_709, MFVideoTransferMatrix_BT709, MFNominalRange_16_235);
+
+  // Subsequent frames with the rejected color space encode without retrying.
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("force_keyframe", "process_input:16666"));
+
+  fake_encoder_->events.clear();
+  encoder_->Encode(CreateFrame(base::Microseconds(33332), kFullRangeSrgbYuv),
+                   false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("process_input:33332"));
+}
+
+TEST_F(MediaFoundationVideoEncodeAcceleratorColorSpaceTest,
+       SkipsRedundantDrainAfterClientFlushAndFlushesIntel) {
+  SetUpEncoder(DriverVendor::kIntel);
+
+  const gfx::ColorSpace kRec709 = gfx::ColorSpace::CreateREC709();
+  const gfx::ColorSpace kFullRangeSrgbYuv(
+      gfx::ColorSpace::PrimaryID::BT709, gfx::ColorSpace::TransferID::SRGB,
+      gfx::ColorSpace::MatrixID::BT709, gfx::ColorSpace::RangeID::FULL);
+
+  encoder_->Encode(CreateFrame(base::Microseconds(0), kRec709), false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(
+      fake_encoder_->events,
+      testing::ElementsAre("flush", "end_of_stream", "end_streaming",
+                           "set_input_null", "set_output_null", "set_output",
+                           "set_input", "begin_streaming", "start_of_stream"));
+
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("force_keyframe", "process_input:0"));
+
+  base::test::TestFuture<bool> flush_future;
+  encoder_->Flush(flush_future.GetCallback());
+  encoder_->TriggerMediaEventForTesting(METransformHaveOutput);
+  encoder_->TriggerMediaEventForTesting(METransformDrainComplete);
+  EXPECT_TRUE(flush_future.Get());
+
+  // After a completed Flush(), no frames are in flight, so changing color space
+  // restarts directly without emitting a redundant drain.
+  fake_encoder_->events.clear();
+  encoder_->Encode(CreateFrame(base::Microseconds(16666), kFullRangeSrgbYuv),
+                   false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(
+      fake_encoder_->events,
+      testing::ElementsAre("flush", "end_of_stream", "end_streaming",
+                           "set_input_null", "set_output_null", "set_output",
+                           "set_input", "begin_streaming", "start_of_stream"));
+}
+
+TEST_F(MediaFoundationVideoEncodeAcceleratorColorSpaceTest,
+       IgnoresDrainCompleteAfterErrorDuringColorSpaceChange) {
+  SetUpEncoder(DriverVendor::kAMD);
+
+  const gfx::ColorSpace kRec709 = gfx::ColorSpace::CreateREC709();
+  const gfx::ColorSpace kFullRangeSrgbYuv(
+      gfx::ColorSpace::PrimaryID::BT709, gfx::ColorSpace::TransferID::SRGB,
+      gfx::ColorSpace::MatrixID::BT709, gfx::ColorSpace::RangeID::FULL);
+
+  encoder_->Encode(CreateFrame(base::Microseconds(0), kRec709), false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+
+  fake_encoder_->events.clear();
+  encoder_->Encode(CreateFrame(base::Microseconds(16666), kFullRangeSrgbYuv),
+                   false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events, testing::ElementsAre("drain"));
+
+  testing::Mock::VerifyAndClearExpectations(&client_);
+  EXPECT_CALL(client_, NotifyErrorStatus(_)).Times(1);
+  EXPECT_CALL(client_, BitstreamBufferReady(_, _)).Times(0);
+
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(MEError);
+  encoder_->TriggerMediaEventForTesting(METransformDrainComplete);
+  EXPECT_THAT(fake_encoder_->events, testing::IsEmpty());
+}
+
+TEST_F(MediaFoundationVideoEncodeAcceleratorColorSpaceTest,
+       HandlesFlushQueuedBeforeColorSpaceChangeFrame) {
+  SetUpEncoder(DriverVendor::kAMD);
+
+  const gfx::ColorSpace kRec709 = gfx::ColorSpace::CreateREC709();
+  const gfx::ColorSpace kFullRangeSrgbYuv(
+      gfx::ColorSpace::PrimaryID::BT709, gfx::ColorSpace::TransferID::SRGB,
+      gfx::ColorSpace::MatrixID::BT709, gfx::ColorSpace::RangeID::FULL);
+
+  encoder_->Encode(CreateFrame(base::Microseconds(0), kRec709), false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+
+  // Queue a color-space-changing frame and Flush() before the next
+  // METransformNeedInput so Flush() enters kPreFlushing.
+  fake_encoder_->events.clear();
+  encoder_->Encode(CreateFrame(base::Microseconds(16666), kFullRangeSrgbYuv),
+                   false);
+  base::test::TestFuture<bool> flush_future;
+  encoder_->Flush(flush_future.GetCallback());
+  EXPECT_FALSE(flush_future.IsReady());
+
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events, testing::ElementsAre("drain"));
+
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformHaveOutput);
+  encoder_->TriggerMediaEventForTesting(METransformDrainComplete);
+  EXPECT_FALSE(flush_future.IsReady());
+  EXPECT_THAT(
+      fake_encoder_->events,
+      testing::ElementsAre("end_of_stream", "end_streaming", "set_input_null",
+                           "set_output_null", "set_output", "set_input",
+                           "begin_streaming", "start_of_stream"));
+
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(
+      fake_encoder_->events,
+      testing::ElementsAre("force_keyframe", "process_input:16666", "drain"));
+
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformHaveOutput);
+  encoder_->TriggerMediaEventForTesting(METransformDrainComplete);
+  EXPECT_THAT(fake_encoder_->events, testing::ElementsAre("start_of_stream"));
+  EXPECT_TRUE(flush_future.Get());
+}
+
+TEST_F(MediaFoundationVideoEncodeAcceleratorColorSpaceTest,
+       SkipsDiscardPaddingFramesAndForcesKeyframeAfterRestart) {
+  SetUpEncoder(DriverVendor::kAMD, /*num_temporal_layers=*/2);
+
+  const gfx::ColorSpace kRec709 = gfx::ColorSpace::CreateREC709();
+  const gfx::ColorSpace kFullRangeSrgbYuv(
+      gfx::ColorSpace::PrimaryID::BT709, gfx::ColorSpace::TransferID::SRGB,
+      gfx::ColorSpace::MatrixID::BT709, gfx::ColorSpace::RangeID::FULL);
+
+  encoder_->Encode(CreateFrame(base::Microseconds(0), kRec709), false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("force_keyframe", "process_input:0"));
+
+  // With 2 temporal layers and 1 frame encoded, requesting a keyframe queues a
+  // discard_output padding frame ahead of the real frame. After the color space
+  // restart, the stale padding frame must be dropped so the real frame gets the
+  // post-restart keyframe.
+  fake_encoder_->events.clear();
+  encoder_->Encode(CreateFrame(base::Microseconds(16666), kFullRangeSrgbYuv),
+                   /*force_keyframe=*/true);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events, testing::ElementsAre("drain"));
+
+  encoder_->TriggerMediaEventForTesting(METransformDrainComplete);
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("force_keyframe", "process_input:16666"));
+
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events, testing::IsEmpty());
+
+  // Direct VEA callers that do not request a keyframe on color space change
+  // also get a forced keyframe on the first real frame after restart.
+  fake_encoder_->events.clear();
+  encoder_->Encode(CreateFrame(base::Microseconds(33332), kRec709),
+                   /*force_keyframe=*/false);
+  EXPECT_THAT(fake_encoder_->events, testing::ElementsAre("drain"));
+
+  encoder_->TriggerMediaEventForTesting(METransformDrainComplete);
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("force_keyframe", "process_input:33332"));
+
+  fake_encoder_->events.clear();
+  encoder_->Encode(CreateFrame(base::Microseconds(49998), kRec709),
+                   /*force_keyframe=*/false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("process_input:49998"));
+}
+
+TEST_F(MediaFoundationVideoEncodeAcceleratorColorSpaceTest,
+       SkipsRestartForInvalidAndEquivalentMappedColorSpaces) {
+  SetUpEncoder(DriverVendor::kAMD);
+
+  const gfx::ColorSpace kRec709 = gfx::ColorSpace::CreateREC709();
+  const gfx::ColorSpace kEquivalentRec709(
+      gfx::ColorSpace::PrimaryID::BT709, gfx::ColorSpace::TransferID::SMPTE170M,
+      gfx::ColorSpace::MatrixID::BT709, gfx::ColorSpace::RangeID::DERIVED);
+
+  // Invalid color space does not trigger an initial restart.
+  encoder_->Encode(CreateFrame(base::Microseconds(0), gfx::ColorSpace()),
+                   false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events, testing::ElementsAre("process_input:0"));
+
+  // First valid color space drains the in-flight frame and restarts.
+  fake_encoder_->events.clear();
+  encoder_->Encode(CreateFrame(base::Microseconds(16666), kRec709), false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events, testing::ElementsAre("drain"));
+  encoder_->TriggerMediaEventForTesting(METransformHaveOutput);
+  encoder_->TriggerMediaEventForTesting(METransformDrainComplete);
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("force_keyframe", "process_input:16666"));
+
+  // A different gfx::ColorSpace that maps to identical MF color values does not
+  // trigger a drain or restart.
+  fake_encoder_->events.clear();
+  encoder_->Encode(CreateFrame(base::Microseconds(33332), kEquivalentRec709),
+                   false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("process_input:33332"));
+
+  // Subsequent invalid color spaces also avoid restarting.
+  fake_encoder_->events.clear();
+  encoder_->Encode(CreateFrame(base::Microseconds(49998), gfx::ColorSpace()),
+                   false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("process_input:49998"));
+}
+
+TEST_F(MediaFoundationVideoEncodeAcceleratorColorSpaceTest,
+       RespectsKillSwitchFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kMediaFoundationEncodeColorSpace);
+  SetUpEncoder(DriverVendor::kAMD);
+
+  const gfx::ColorSpace kRec709 = gfx::ColorSpace::CreateREC709();
+  const gfx::ColorSpace kFullRangeSrgbYuv(
+      gfx::ColorSpace::PrimaryID::BT709, gfx::ColorSpace::TransferID::SRGB,
+      gfx::ColorSpace::MatrixID::BT709, gfx::ColorSpace::RangeID::FULL);
+
+  encoder_->Encode(CreateFrame(base::Microseconds(0), kRec709), false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events, testing::ElementsAre("process_input:0"));
+
+  fake_encoder_->events.clear();
+  encoder_->Encode(CreateFrame(base::Microseconds(16666), kFullRangeSrgbYuv),
+                   false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("process_input:16666"));
+}
+
+TEST_F(MediaFoundationVideoEncodeAcceleratorColorSpaceTest,
+       UpdatesLastFrameKeyframeRequestForVp9AfterRestart) {
+  SetUpEncoder(DriverVendor::kIntel, /*num_temporal_layers=*/1,
+               VP9PROFILE_PROFILE0);
+
+  const gfx::ColorSpace kRec709 = gfx::ColorSpace::CreateREC709();
+  const gfx::ColorSpace kFullRangeSrgbYuv(
+      gfx::ColorSpace::PrimaryID::BT709, gfx::ColorSpace::TransferID::SRGB,
+      gfx::ColorSpace::MatrixID::BT709, gfx::ColorSpace::RangeID::FULL);
+
+  // Frame 0 is queued with force_keyframe=false, then forced to a keyframe
+  // after the initial color space restart while it is the sole queued frame.
+  encoder_->Encode(CreateFrame(base::Microseconds(0), kRec709),
+                   /*force_keyframe=*/false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("force_keyframe", "process_input:0"));
+
+  // A subsequent VP9 keyframe request must see last_frame_was_keyframe_request_
+  // == true and insert a discarded non-keyframe in between.
+  fake_encoder_->events.clear();
+  encoder_->Encode(CreateFrame(base::Microseconds(16666), kRec709),
+                   /*force_keyframe=*/true);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("process_input:16666"));
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("force_keyframe", "process_input:16666"));
+
+  // When a non-keyframe is already queued behind the color-space-changing
+  // frame, forcing a keyframe on the front frame must not clobber
+  // last_frame_was_keyframe_request_ for the trailing frame.
+  fake_encoder_->events.clear();
+  encoder_->Encode(CreateFrame(base::Microseconds(33332), kFullRangeSrgbYuv),
+                   /*force_keyframe=*/false);
+  encoder_->Encode(CreateFrame(base::Microseconds(49998), kFullRangeSrgbYuv),
+                   /*force_keyframe=*/false);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events, testing::ElementsAre("drain"));
+
+  encoder_->TriggerMediaEventForTesting(METransformDrainComplete);
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("force_keyframe", "process_input:33332"));
+
+  fake_encoder_->events.clear();
+  encoder_->Encode(CreateFrame(base::Microseconds(66664), kFullRangeSrgbYuv),
+                   /*force_keyframe=*/true);
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("process_input:49998"));
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events,
+              testing::ElementsAre("force_keyframe", "process_input:66664"));
+  fake_encoder_->events.clear();
+  encoder_->TriggerMediaEventForTesting(METransformNeedInput);
+  EXPECT_THAT(fake_encoder_->events, testing::IsEmpty());
+}
 
 }  // namespace media

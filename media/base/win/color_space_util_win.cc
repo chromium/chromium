@@ -107,6 +107,7 @@ MFVideoTransferFunction ColorSpaceToMFTransfer(
     case gfx::ColorSpace::TransferID::GAMMA22:
       return MFVideoTransFunc_22;
     case gfx::ColorSpace::TransferID::BT709:
+    case gfx::ColorSpace::TransferID::SMPTE170M:
       return MFVideoTransFunc_709;
     case gfx::ColorSpace::TransferID::SMPTE240M:
       return MFVideoTransFunc_240M;

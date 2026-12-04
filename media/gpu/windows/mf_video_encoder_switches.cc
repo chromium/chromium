@@ -9,6 +9,11 @@ namespace media {
 BASE_FEATURE(kExpandMediaFoundationEncodingResolutions,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Configures Media Foundation encoder input/output media types with the input
+// frame color space, draining and restarting the MFT on mid-stream changes.
+BASE_FEATURE(kMediaFoundationEncodeColorSpace,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 #ifndef ARCH_CPU_X86
 // Temporal layers are reported to be supported by the Intel driver, but are
 // only considered supported by MediaFoundation depending on these flags. This
