@@ -9,12 +9,20 @@ assert(!is_android && !is_ios)
 
 node("minify") {
   script = "minify_lottie.py"
-  inputs = [ "lottie_worker.js" ]
+
+  # One program, in this order. The shim declares the globals the engine
+  # reads, and the wrapper reads the engine's export.
+  inputs = [
+    "lottie_worker_shim.js",
+    "src/build/player/lottie_light_canvas.js",
+    "lottie_worker.js",
+  ]
   outputs = [ "$target_gen_dir/lottie_worker.min.js" ]
   args = [
-    "--out_folder",
-    rebase_path(target_gen_dir, root_build_dir),
-  ]
+           "--out_folder",
+           rebase_path(target_gen_dir, root_build_dir),
+           "--in_files",
+         ] + rebase_path(inputs, root_build_dir)
 }
 
 generate_grd("build_grdp") {

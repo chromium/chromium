@@ -1,0 +1,2 @@
+# Format the Chromium glue, but not the upstream files in src/.
+src/**

@@ -17,10 +17,10 @@ import node_modules
 def main(argv):
   parser = argparse.ArgumentParser()
   parser.add_argument('--out_folder', required=True)
+  parser.add_argument('--in_files', nargs='+', required=True)
   args = parser.parse_args(argv)
 
-  node.RunNode([node_modules.PathToTerser(),
-          os.path.join(_HERE_PATH, 'lottie_worker.js'),
+  node.RunNode([node_modules.PathToTerser()] + args.in_files + [
           '--ascii_only=true',
           '-b', 'beautify=false',
           '--compress',

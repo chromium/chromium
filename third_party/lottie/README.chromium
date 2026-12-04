@@ -2,10 +2,10 @@ Name: Lottie Web
 Short Name: lottie-web
 URL: https://github.com/airbnb/lottie-web
 Version: v5.5.2
-Revision: f80e20477c2dc899e886e6c48c912ed8f15d8ffa
+Revision: cf1342af04325dce9053690f5f496ca8ccdb745e
 Update Mechanism: Manual
 License: MIT
-License File: LICENSE
+License File: src/LICENSE.md, LICENSE
 Security Critical: no
 Shipped: yes
 
@@ -18,22 +18,22 @@ The library imported here is the lottie-web library which is a javascript file
 that can run animations on the web.
 
 Local Modifications:
-The library has been modified to be able to run on javascript worker thread
-which provides performance benefits and some level of security sandboxing.
-The library has its document and window references removed.
-All XMLHttpRequest have also been removed.
-This means the animation will not load external assests like images and fonts.
-A wrapper function has been added to handle messages sent to the worker thread
-from the main thread.
+src/ holds two unmodified upstream files, LICENSE.md and
+build/player/lottie_light_canvas.js. The second is the canvas player without
+expressions.
 
-The code style has been updated to match chromium js style.
+lottie_worker_shim.js lets that player run in a dedicated worker. It gives the
+player `window` and a small `document`, removes XMLHttpRequest and fetch so the
+worker makes no network requests, and defines the expression interfaces that
+the v5.5.2 player calls even without the expression plugin. Since the shim
+makes no element other than a canvas and has no XMLHttpRequest, an animation
+with images, footage, external segments or fonts without glyph data fails to
+load.
 
-Added playSegments functionality to be able to play a subset of frames in the
-animation (if the animation was paused before calling playSegments,
-it would be resumed).
+lottie_worker.js is the Chromium wrapper that handles the messages sent to the
+worker thread, including playSegments and the "completed" event.
 
-Added a "completed" event to the worker wrapper to signal when a non-looping
-animation has finished playing.
+LICENSE holds the notices of the code that upstream bundles in the player.
 
 Generating Minified Version:
 Minified version automatically generated at build time via the
