@@ -1,0 +1,4 @@
+This is a testharness.js-based test.
+[FAIL] Scroller layout updates after ::scroll-marker leaves its containing block
+  assert_equals: expected 9 but got 20
+Harness: the test ran to completion.
