@@ -13,7 +13,6 @@
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
-#include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/sequence_checker.h"
 #include "base/strings/string_util.h"
@@ -29,13 +28,6 @@
 namespace {
 
 ui::ScopedSetSelectFileDialogFactory* g_test_override = nullptr;
-
-// Factory installed by the legacy SetFactory() API.
-std::unique_ptr<ui::SelectFileDialogFactory>& GetDialogFactory() {
-  static base::NoDestructor<std::unique_ptr<ui::SelectFileDialogFactory>>
-      factory;
-  return *factory;
-}
 
 void TruncateStringToSize(base::FilePath::StringType* string, size_t size) {
   if (string->size() <= size)
@@ -84,12 +76,6 @@ SelectFileDialog::FileTypeInfo::FileTypeInfo(
 
 SelectFileDialog::FileTypeInfo::~FileTypeInfo() = default;
 
-// static
-void SelectFileDialog::SetFactory(
-    std::unique_ptr<ui::SelectFileDialogFactory> factory) {
-  GetDialogFactory() = std::move(factory);
-}
-
 ScopedSetSelectFileDialogFactory::ScopedSetSelectFileDialogFactory(
     std::unique_ptr<SelectFileDialogFactory> factory)
     : factory_(std::move(factory)), override_(&g_test_override, this) {}
@@ -100,12 +86,9 @@ ScopedSetSelectFileDialogFactory::~ScopedSetSelectFileDialogFactory() = default;
 scoped_refptr<SelectFileDialog> SelectFileDialog::Create(
     Listener* listener,
     std::unique_ptr<ui::SelectFilePolicy> policy) {
-  SelectFileDialogFactory* factory = SelectFileDialogFactory::GetDefault();
-  if (g_test_override) {
-    factory = g_test_override->factory_.get();
-  } else if (GetDialogFactory()) {
-    factory = GetDialogFactory().get();
-  }
+  SelectFileDialogFactory* factory =
+      g_test_override ? g_test_override->factory_.get()
+                      : SelectFileDialogFactory::GetDefault();
   if (factory) {
     return factory->Create(listener, std::move(policy));
   }

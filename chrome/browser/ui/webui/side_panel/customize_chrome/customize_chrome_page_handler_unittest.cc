@@ -1634,23 +1634,26 @@ TEST_F(CustomizeChromePageHandlerTest,
   EXPECT_EQ(7, event_count);
 
   // Local background upload: cancel does NOT emit, file selection emits.
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<TestSelectFileDialogFactory>(/*auto_cancel=*/true));
-  base::MockCallback<
-      CustomizeChromePageHandler::ChooseLocalCustomBackgroundCallback>
-      cancel_callback;
-  EXPECT_CALL(cancel_callback, Run(false)).Times(1);
-  handler().ChooseLocalCustomBackground(cancel_callback.Get());
-  EXPECT_EQ(7, event_count);
-
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<TestSelectFileDialogFactory>(/*auto_cancel=*/false));
-  base::MockCallback<
-      CustomizeChromePageHandler::ChooseLocalCustomBackgroundCallback>
-      select_callback;
-  EXPECT_CALL(select_callback, Run(true)).Times(1);
-  handler().ChooseLocalCustomBackground(select_callback.Get());
-  EXPECT_EQ(8, event_count);
+  {
+    ui::ScopedSetSelectFileDialogFactory dialog_factory(
+        std::make_unique<TestSelectFileDialogFactory>(/*auto_cancel=*/true));
+    base::MockCallback<
+        CustomizeChromePageHandler::ChooseLocalCustomBackgroundCallback>
+        cancel_callback;
+    EXPECT_CALL(cancel_callback, Run(false)).Times(1);
+    handler().ChooseLocalCustomBackground(cancel_callback.Get());
+    EXPECT_EQ(7, event_count);
+  }
+  {
+    ui::ScopedSetSelectFileDialogFactory dialog_factory(
+        std::make_unique<TestSelectFileDialogFactory>(/*auto_cancel=*/false));
+    base::MockCallback<
+        CustomizeChromePageHandler::ChooseLocalCustomBackgroundCallback>
+        select_callback;
+    EXPECT_CALL(select_callback, Run(true)).Times(1);
+    handler().ChooseLocalCustomBackground(select_callback.Get());
+    EXPECT_EQ(8, event_count);
+  }
 
   // Non-customization navigation links and refresh calls do NOT emit.
   handler().OpenChromeWebStore();
@@ -1658,6 +1661,5 @@ TEST_F(CustomizeChromePageHandlerTest,
   handler().UpdateMostVisitedSettings();
   EXPECT_EQ(8, event_count);
 
-  ui::SelectFileDialog::SetFactory(nullptr);
   webui::SetBrowserWindowInterface(web_contents_.get(), nullptr);
 }

@@ -180,8 +180,7 @@ TEST(ShellDialogs, TestOverrideSurvivesDefaultFactoryTeardown) {
 TEST(ShellDialogs, ScopedSetSelectFileDialogFactory) {
   int last_called_id = 0;
 
-  // Set initial factory.
-  ui::SelectFileDialog::SetFactory(
+  ui::ScopedSetSelectFileDialogFactory initial_factory(
       std::make_unique<TrackingSelectFileDialogFactory>(100, &last_called_id));
 
   {
@@ -206,9 +205,6 @@ TEST(ShellDialogs, ScopedSetSelectFileDialogFactory) {
   // After scoped_factory1 is destroyed, the initial factory should be restored.
   ui::SelectFileDialog::Create(nullptr, nullptr);
   EXPECT_EQ(last_called_id, 100);
-
-  // Clean up.
-  ui::SelectFileDialog::SetFactory(nullptr);
 }
 
 namespace {

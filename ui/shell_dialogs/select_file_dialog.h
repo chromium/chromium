@@ -56,14 +56,6 @@ class SHELL_DIALOGS_EXPORT SelectFileDialog
 
   using Listener = SelectFileDialogListener;
 
-  // Sets the factory that creates SelectFileDialog objects, overriding default
-  // behaviour.
-  //
-  // This is optional and should only be used by components that have to live
-  // elsewhere in the tree due to layering violations. (For example, because of
-  // a dependency on chrome's extension system.)
-  static void SetFactory(std::unique_ptr<SelectFileDialogFactory> factory);
-
   // Creates a dialog box helper. This is an inexpensive wrapper around the
   // platform-native file selection dialog. |policy| is an optional class that
   // can prevent showing a dialog.
