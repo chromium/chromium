@@ -6,10 +6,14 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include "base/check.h"
+#include "base/feature_list.h"
+#include "base/location.h"
 #include "base/memory/ptr_util.h"
 #include "base/no_destructor.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "content/browser/preloading/prerender/prerender_host.h"
@@ -20,6 +24,14 @@
 namespace content {
 
 namespace {
+
+// If enabled, posts navigation resumption asynchronously from
+// PrerenderNoVarySearchHintCommitDeferringCondition's PrerenderHost::Observer
+// callbacks (`OnHeadersReceived` and `OnHostDestroyed`) instead of invoking
+// `resume_` synchronously, matching PrerenderCommitDeferringCondition. Kept as
+// a kill switch.
+BASE_FEATURE(kPrerenderAsyncResumeNoVarySearchHint,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Returns the root prerender frame tree node associated with navigation_request
 // of ongoing prerender activation.
@@ -80,20 +92,21 @@ PrerenderNoVarySearchHintCommitDeferringCondition::MaybeCreate(
 PrerenderNoVarySearchHintCommitDeferringCondition::
     ~PrerenderNoVarySearchHintCommitDeferringCondition() {
   block_until_head_timer_.reset();
-  // Stop observing the associated PrerenderHost to avoid use-after-free.
-  FrameTreeNode* prerender_frame_tree_node =
-      GetRootPrerenderFrameTreeNode(candidate_prerender_frame_tree_node_id_);
-  if (!prerender_frame_tree_node) {
-    // In this case the commit deferring condition was removed as an
-    // observer by the PrerenderHost destructor.
+  if (!observation_.IsObserving()) {
+    CHECK(!waiting_on_headers_);
     return;
   }
-  PrerenderHost& prerender_host =
-      PrerenderHost::GetFromFrameTreeNode(*prerender_frame_tree_node);
-  prerender_host.RemoveObserver(this);
-
-  if (waiting_on_headers_) {
-    waiting_on_headers_ = false;
+  // Stop observing the associated PrerenderHost to avoid use-after-free.
+  observation_.Reset();
+  if (!waiting_on_headers_) {
+    return;
+  }
+  waiting_on_headers_ = false;
+  FrameTreeNode* prerender_frame_tree_node =
+      GetRootPrerenderFrameTreeNode(candidate_prerender_frame_tree_node_id_);
+  if (prerender_frame_tree_node) {
+    PrerenderHost& prerender_host =
+        PrerenderHost::GetFromFrameTreeNode(*prerender_frame_tree_node);
     prerender_host.OnWaitingForHeadersFinished(
         PrerenderHost::WaitingForHeadersFinishedReason::
             kMaybeNavigationCancelled);
@@ -121,12 +134,15 @@ PrerenderNoVarySearchHintCommitDeferringCondition::
   CHECK(!prerender_host.were_headers_received());
   // Add this commit deferring condition as an observer of the associated
   // PrerenderHost.
-  prerender_host.AddObserver(this);
+  observation_.Observe(&prerender_host);
 }
 
 CommitDeferringCondition::Result
 PrerenderNoVarySearchHintCommitDeferringCondition::WillCommitNavigation(
     base::OnceClosure resume) {
+  if (!observation_.IsObserving()) {
+    return Result::kProceed;
+  }
   FrameTreeNode* prerender_frame_tree_node =
       GetRootPrerenderFrameTreeNode(candidate_prerender_frame_tree_node_id_);
   // If the prerender FrameTreeNode is gone, the prerender activation is allowed
@@ -192,7 +208,7 @@ void PrerenderNoVarySearchHintCommitDeferringCondition::OnHeadersReceived(
   CHECK(prerender_host.were_headers_received());
 
   // Remove the observer from the prerender host.
-  prerender_host.RemoveObserver(this);
+  observation_.Reset();
 
   // Let the `prerender_host` know that this navigation is done waiting on the
   // associated prerender's headers.
@@ -248,22 +264,22 @@ void PrerenderNoVarySearchHintCommitDeferringCondition::OnHeadersReceived(
   // Resume the navigation once the prerender main page has received the
   // headers.
   CHECK(resume_);
-  std::move(resume_).Run();
+  ResumeNavigation();
 
-  // Don't add any more code as "this" is destroyed by calling the
-  // resume_ callback.
+  // Don't add any more code as "this" may be destroyed by running the
+  // resume_ callback when the feature is disabled.
 }
 
 void PrerenderNoVarySearchHintCommitDeferringCondition::OnHostDestroyed(
     PrerenderFinalStatus status) {
+  // Stop observing the prerender host before running cleanup.
+  observation_.Reset();
+
   FrameTreeNode* prerender_frame_tree_node =
       GetRootPrerenderFrameTreeNode(candidate_prerender_frame_tree_node_id_);
   if (prerender_frame_tree_node) {
     PrerenderHost& prerender_host =
         PrerenderHost::GetFromFrameTreeNode(*prerender_frame_tree_node);
-
-    // Remove the observer from the prerender host.
-    prerender_host.RemoveObserver(this);
 
     // We might need to hold more state to know.
     if (waiting_on_headers_) {
@@ -280,14 +296,11 @@ void PrerenderNoVarySearchHintCommitDeferringCondition::OnHostDestroyed(
   // We don't need the timer anymore.
   block_until_head_timer_.reset();
 
-  // If we have not resumed the navigation, do it now. This could happen if the
-  // prerender is cancelled before receiving headers.
-  if (resume_) {
-    std::move(resume_).Run();
-  }
+  // Resume the navigation if it is still deferred.
+  ResumeNavigation();
 
-  // Don't add any more code as "this" is destroyed by calling the
-  // resume_ callback.
+  // Don't add any more code as "this" may be destroyed by running the
+  // resume_ callback when the feature is disabled.
 }
 
 void PrerenderNoVarySearchHintCommitDeferringCondition::
@@ -295,6 +308,7 @@ void PrerenderNoVarySearchHintCommitDeferringCondition::
   // We should never fire the timer if we are not waiting on headers.
   CHECK(waiting_on_headers_);
   waiting_on_headers_ = false;
+  observation_.Reset();
   FrameTreeNode* prerender_frame_tree_node =
       GetRootPrerenderFrameTreeNode(candidate_prerender_frame_tree_node_id_);
   if (prerender_frame_tree_node) {
@@ -306,12 +320,28 @@ void PrerenderNoVarySearchHintCommitDeferringCondition::
         PrerenderHost::WaitingForHeadersFinishedReason::kTimeoutElapsed);
   }
 
+  // Resume synchronously: this already runs from a standalone timer task, and
+  // posting a task could let a queued prerender response populate
+  // No-Vary-Search headers and match activation after recording
+  // kTimeoutElapsed.
   if (resume_) {
     std::move(resume_).Run();
   }
 
   // Don't add any more code as "this" is destroyed by calling the
   // resume_ callback.
+}
+
+void PrerenderNoVarySearchHintCommitDeferringCondition::ResumeNavigation() {
+  if (!resume_) {
+    return;
+  }
+  if (base::FeatureList::IsEnabled(kPrerenderAsyncResumeNoVarySearchHint)) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, std::move(resume_));
+  } else {
+    std::move(resume_).Run();
+  }
 }
 
 scoped_refptr<base::SingleThreadTaskRunner>

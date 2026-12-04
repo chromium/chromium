@@ -10,6 +10,7 @@
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/scoped_observation.h"
 #include "content/browser/preloading/prerender/prerender_host.h"
 #include "content/browser/renderer_host/navigation_type.h"
 #include "content/common/content_export.h"
@@ -54,6 +55,10 @@ class CONTENT_EXPORT PrerenderNoVarySearchHintCommitDeferringCondition
 
   // Called when `block_until_head_timer_` fires.
   void OnBlockUntilHeadTimerElapsed();
+  // Resumes the deferred navigation from PrerenderHost::Observer callbacks,
+  // posting asynchronously when `kPrerenderAsyncResumeNoVarySearchHint` is
+  // enabled.
+  void ResumeNavigation();
   // Used to set the timer to support testing.
   scoped_refptr<base::SingleThreadTaskRunner> GetTimerTaskRunner();
 
@@ -69,6 +74,8 @@ class CONTENT_EXPORT PrerenderNoVarySearchHintCommitDeferringCondition
   std::unique_ptr<base::OneShotTimer> block_until_head_timer_;
   // Keep track if we are waiting on headers during navigation.
   bool waiting_on_headers_ = false;
+  base::ScopedObservation<PrerenderHost, PrerenderHost::Observer> observation_{
+      this};
 
   // Used to enable injection of a task runner for precise timing control
   // in tests.
