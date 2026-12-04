@@ -7,6 +7,7 @@ package org.chromium.components.browser_ui.contacts_picker;
 import android.app.Activity;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.provider.ContactsPickerSessionContract;
 
@@ -32,6 +33,7 @@ import org.chromium.base.test.BaseJUnit4ClassRunner;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.content.browser.contacts.ContactsPickerProperties;
 import org.chromium.content_public.browser.ContactsFetcher;
 import org.chromium.content_public.browser.ContactsPicker;
 import org.chromium.content_public.browser.ContactsPickerDelegate;
@@ -132,6 +134,73 @@ public class SystemContactsPickerTest {
                     Assert.assertEquals(
                             ContactsPickerSessionContract.ACTION_PICK_CONTACTS, intent.getAction());
                 });
+    }
+
+    @Test
+    @LargeTest
+    public void testAuthorityValidation_RejectsSpoofedAuthority() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    ArgumentCaptor<WindowAndroid.IntentCallback> callbackCaptor =
+                            ArgumentCaptor.forClass(WindowAndroid.IntentCallback.class);
+                    Mockito.verify(mWindowAndroid)
+                            .showCancelableIntent(
+                                    Mockito.any(Intent.class),
+                                    callbackCaptor.capture(),
+                                    Mockito.any());
+
+                    WindowAndroid.IntentCallback callback = callbackCaptor.getValue();
+                    Assert.assertNotNull(callback);
+
+                    // A spoofed URI with userinfo passes Uri.getHost() (the expected authority)
+                    // but fails Uri.getAuthority() ("evil@" + the expected authority).
+                    Intent spoofedIntent = new Intent();
+                    spoofedIntent.setData(
+                            Uri.parse(
+                                    "content://evil@"
+                                            + ContactsPickerSessionContract.AUTHORITY
+                                            + "/session/1"));
+                    callback.onIntentCompleted(Activity.RESULT_OK, spoofedIntent);
+
+                    // Should cancel and execute ACTION_CANCEL rather than proceeding to query
+                    // provider.
+                    Mockito.verify(mListener)
+                            .onContactsPickerUserAction(
+                                    Mockito.eq(ContactsPickerListener.ContactsPickerAction.CANCEL),
+                                    Mockito.isNull(),
+                                    Mockito.eq(0),
+                                    Mockito.eq(
+                                            ContactsPickerProperties.PROPERTIES_NAMES
+                                                    | ContactsPickerProperties.PROPERTIES_EMAILS
+                                                    | ContactsPickerProperties.PROPERTIES_TELS
+                                                    | ContactsPickerProperties.PROPERTIES_ADDRESSES
+                                                    | ContactsPickerProperties.PROPERTIES_ICONS),
+                                    Mockito.eq(0));
+                });
+    }
+
+    @Test
+    @LargeTest
+    public void testAuthorityValidation_AcceptsNumericUserIdPrefix() {
+        // Verify authority parsing helper directly for various multi-user formats:
+        Assert.assertEquals(
+                "org.chromium.test.contacts",
+                PickerCategoryView.getAuthorityWithoutUserId("0@org.chromium.test.contacts"));
+        Assert.assertEquals(
+                "org.chromium.test.contacts",
+                PickerCategoryView.getAuthorityWithoutUserId("10@org.chromium.test.contacts"));
+        Assert.assertEquals(
+                "org.chromium.test.contacts",
+                PickerCategoryView.getAuthorityWithoutUserId("org.chromium.test.contacts"));
+        Assert.assertNull(
+                PickerCategoryView.getAuthorityWithoutUserId("evil@org.chromium.test.contacts"));
+        Assert.assertNull(
+                PickerCategoryView.getAuthorityWithoutUserId("com.android.contacts@evil.com"));
+        Assert.assertNull(
+                PickerCategoryView.getAuthorityWithoutUserId("+0@org.chromium.test.contacts"));
+        Assert.assertNull(
+                PickerCategoryView.getAuthorityWithoutUserId("-1@org.chromium.test.contacts"));
+        Assert.assertNull(PickerCategoryView.getAuthorityWithoutUserId(null));
     }
 
     @Test

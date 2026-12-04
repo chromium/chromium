@@ -7,9 +7,13 @@ package org.chromium.components.browser_ui.contacts_picker;
 import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.build.NullUtil.assumeNonNull;
 
+import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.Resources;
 import android.database.Cursor;
 import android.graphics.Bitmap;
@@ -30,6 +34,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.chromium.base.Callback;
 import org.chromium.base.Log;
+import org.chromium.base.PackageManagerUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.metrics.RecordHistogram;
@@ -436,7 +441,29 @@ public class PickerCategoryView extends OptimizedFrameLayout
 
     @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
     private void launchSystemPicker() {
+        if (sSkipSystemPickerIntentForTesting) {
+            return;
+        }
+
         Intent intent = new Intent(ContactsPickerSessionContract.ACTION_PICK_CONTACTS);
+        // Pin the system picker so apps that register the same action can't receive the intent.
+        List<ResolveInfo> handlers =
+                PackageManagerUtils.queryIntentActivities(
+                        intent,
+                        PackageManager.MATCH_DEFAULT_ONLY | PackageManager.MATCH_SYSTEM_ONLY);
+        if (handlers.isEmpty()) {
+            Log.e(TAG, "No system contacts picker activity found.");
+            PostTask.postTask(
+                    TaskTraits.UI_DEFAULT,
+                    () ->
+                            executeAction(
+                                    ContactsPickerListener.ContactsPickerAction.CANCEL,
+                                    null,
+                                    ACTION_CANCEL));
+            return;
+        }
+        ActivityInfo picker = handlers.get(0).activityInfo;
+        intent.setComponent(new ComponentName(picker.packageName, picker.name));
         intent.putExtra(Intent.EXTRA_USE_SYSTEM_CONTACTS_PICKER, true);
         ArrayList<String> requestedFields = new ArrayList<>();
         if (mSiteWantsNames) {
@@ -461,10 +488,6 @@ public class PickerCategoryView extends OptimizedFrameLayout
 
         intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, mMultiSelectionAllowed);
 
-        if (sSkipSystemPickerIntentForTesting) {
-            return;
-        }
-
         mWindowAndroid.showCancelableIntent(
                 intent,
                 (resultCode, data) -> {
@@ -480,7 +503,7 @@ public class PickerCategoryView extends OptimizedFrameLayout
                     boolean isCorrectAuthority =
                             sessionUri != null
                                     && ContactsPickerSessionContract.AUTHORITY.equals(
-                                            sessionUri.getHost());
+                                            getAuthorityWithoutUserId(sessionUri.getAuthority()));
                     if (sessionUri == null
                             || !ContentResolver.SCHEME_CONTENT.equals(sessionUri.getScheme())
                             || !isCorrectAuthority) {
@@ -998,6 +1021,32 @@ public class PickerCategoryView extends OptimizedFrameLayout
 
     public @Nullable TopView getTopViewForTesting() {
         return mTopView;
+    }
+
+    /**
+     * Strips the optional Android numeric user ID prefix from a content URI authority string (e.g.,
+     * "0@com.android.contacts" -> "com.android.contacts"). Returns null if the user ID prefix is
+     * present but is not a non-empty run of ASCII digits.
+     */
+    @VisibleForTesting
+    static @Nullable String getAuthorityWithoutUserId(@Nullable String authority) {
+        if (authority == null) {
+            return null;
+        }
+        int end = authority.lastIndexOf('@');
+        if (end == -1) {
+            return authority;
+        }
+        if (end == 0) {
+            return null;
+        }
+        for (int i = 0; i < end; i++) {
+            char c = authority.charAt(i);
+            if (c < '0' || c > '9') {
+                return null;
+            }
+        }
+        return authority.substring(end + 1);
     }
 
     // A wrapper around BitmapCache to keep track of contacts that don't have an icon.
