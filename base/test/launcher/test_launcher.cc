@@ -38,6 +38,7 @@
 #include "base/process/kill.h"
 #include "base/process/launch.h"
 #include "base/run_loop.h"
+#include "base/scoped_native_library.h"
 #include "base/strings/pattern.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -78,6 +79,10 @@
 
 #if BUILDFLAG(IS_APPLE)
 #include "base/apple/scoped_nsautorelease_pool.h"
+#endif
+
+#if BUILDFLAG(IS_LINUX)
+#include <dlfcn.h>  // for dlopen()
 #endif
 
 #if BUILDFLAG(IS_WIN)
@@ -368,6 +373,16 @@ bool BotModeEnabled(const CommandLine* command_line) {
 }
 
 #if BUILDFLAG(IS_LINUX)
+
+// X11 test binaries load libX11.so.6 at runtime with dlopen(), but libxcb.so.1
+// is always linked (directly or transitively via //ui/gfx/x or
+// libX11.so.6) at startup.
+bool IsLibXcbLoaded() {
+  // RTLD_NOLOAD prevents the library from loading if it is not already loaded.
+  return ScopedNativeLibrary(dlopen("libxcb.so.1", RTLD_LAZY | RTLD_NOLOAD))
+      .is_valid();
+}
+
 // Warns when tests run in parallel against a host X server instead of under
 // testing/xvfb.py (which exports XVFB_DISPLAY). Each X11 test process opens
 // several X connections, so many parallel jobs can exceed the host server's
@@ -386,6 +401,11 @@ void MaybeWarnAboutHostXServer(const CommandLine* command_line,
   const std::string platform =
       command_line->GetSwitchValueASCII("ozone-platform");
   if (!platform.empty() && platform != "x11") {
+    return;
+  }
+  // This binary won't connect to the X server if it doesn't have libxcb
+  // loaded.
+  if (!IsLibXcbLoaded()) {
     return;
   }
   fprintf(stderr,
