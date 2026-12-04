@@ -14,7 +14,6 @@
 #include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/notimplemented.h"
 #include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
 #include "remoting/host/action_executor.h"
@@ -250,9 +249,9 @@ bool Me2MeDesktopEnvironment::InitializeSecurity(
           interaction_strategy().CreateLocalInputMonitor());
     }
 #else
-    if (desktop_environment_options().enable_privacy_overlay()) {
-      NOTIMPLEMENTED();
-    }
+    // The privacy overlay is only implemented on Windows and macOS. Linux and
+    // ChromeOS do not reach this branch because they show no in-session UI,
+    // and they do not advertise `protocol::kPrivacyOverlayCapability`.
     disconnect_window_ = HostWindow::CreateDisconnectWindow();
 #endif
     disconnect_window_ = std::make_unique<HostWindowProxy>(
