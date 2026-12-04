@@ -9,10 +9,10 @@ import static org.junit.Assert.assertTrue;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.compositor.layouts.LayoutManagerChrome;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper;
-import org.chromium.chrome.test.util.TabStripUtils;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -69,7 +69,9 @@ public class TabStripTestUtils {
      * @return The TabStrip for the specified model.
      */
     public static StripLayoutHelper getActiveStripLayoutHelper(ChromeTabbedActivity activity) {
-        StripLayoutHelperManager manager = TabStripUtils.getStripLayoutHelperManager(activity);
+        LayoutManagerChrome layoutManager = activity.getLayoutManager();
+        if (layoutManager == null) return null;
+        StripLayoutHelperManager manager = layoutManager.getStripLayoutHelperManager();
         if (manager != null) {
             return manager.getActiveStripLayoutHelper();
         }

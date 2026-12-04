@@ -37,6 +37,7 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.collaboration.CollaborationServiceFactory;
 import org.chromium.chrome.browser.compositor.CompositorViewHolder;
+import org.chromium.chrome.browser.compositor.layouts.LayoutManagerChrome;
 import org.chromium.chrome.browser.data_sharing.DataSharingServiceFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.layouts.animation.CompositorAnimationHandler;
@@ -49,7 +50,6 @@ import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.tab_strip.TabStripFacility;
 import org.chromium.chrome.test.transit.tabmodel.TabsPinnedStatusCondition;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
-import org.chromium.chrome.test.util.TabStripUtils;
 import org.chromium.components.collaboration.CollaborationService;
 import org.chromium.components.collaboration.ServiceStatus;
 import org.chromium.components.data_sharing.DataSharingService;
@@ -276,23 +276,11 @@ public class TabStripRenderTest {
     @Feature({"RenderTest"})
     public void testSharedGroupAvatar_rtl() throws Exception {
         ResettersForTesting.register(
-                () ->
-                        ThreadUtils.runOnUiThreadBlocking(
-                                () -> {
-                                    ChromeTabbedActivity activity = mCtaTestRule.getActivity();
-                                    if (activity != null) {
-                                        TabStripUtils.getStripLayoutHelperManager(activity)
-                                                .updateHelperEndMargins();
-                                    }
-                                }));
+                () -> ThreadUtils.runOnUiThreadBlocking(this::updateHelperEndMargins));
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     LocalizationUtils.setRtlForTesting(true);
-                    ChromeTabbedActivity activity = mCtaTestRule.getActivity();
-                    if (activity != null) {
-                        TabStripUtils.getStripLayoutHelperManager(activity)
-                                .updateHelperEndMargins();
-                    }
+                    updateHelperEndMargins();
                 });
         StripLayoutHelper stripLayoutHelper = setupSharedGroup(GROUP_MEMBER1, GROUP_MEMBER2);
 
@@ -524,8 +512,19 @@ public class TabStripRenderTest {
         settleLayout(stripLayoutHelper);
     }
 
+    private void updateHelperEndMargins() {
+        ChromeTabbedActivity activity = mCtaTestRule.getActivity();
+        if (activity == null) return;
+        LayoutManagerChrome layoutManager = activity.getLayoutManager();
+        if (layoutManager == null) return;
+        StripLayoutHelperManager manager = layoutManager.getStripLayoutHelperManager();
+        if (manager != null) {
+            manager.updateHelperEndMargins();
+        }
+    }
+
     private void settleLayout(StripLayoutHelper stripLayoutHelper) {
-        TabStripUtils.settleDownCompositor(stripLayoutHelper);
+        CriteriaHelper.pollUiThread(() -> !stripLayoutHelper.isAnimatingForTesting());
         ThreadUtils.runOnUiThreadBlocking(() -> stripLayoutHelper.updateLayout(0));
         waitForFrameSwapped(stripLayoutHelper);
     }
