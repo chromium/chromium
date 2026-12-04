@@ -12,6 +12,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/hold_to_speak_controller.h"
+#include "chrome/browser/ttc/core/hotl/hotl_sound_player.h"
 #include "chrome/browser/ttc/core/overlay_controller.h"
 #include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/session_view_delegate.h"
@@ -131,7 +132,10 @@ void SessionViewImpl::OnHotlConfirmationRequested(
   delegate().GetJournal().Log(
       "TtcHotlPromptShown",
       actor::JournalDetailsBuilder().Add("shown", shown).Build());
-  if (!shown) {
+  if (shown) {
+    PlayHotlAttentionChime();
+    delegate().GetJournal().Log("TtcHotlChimePlayed", {});
+  } else {
     delegate().AnswerHotlConfirmationAsync(/*approved=*/false);
   }
 }

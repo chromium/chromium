@@ -10,11 +10,14 @@
 #include <utility>
 #include <vector>
 
+#include "base/auto_reset.h"
 #include "base/command_line.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -25,6 +28,7 @@
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/hotl/hotl_confirmation_args.h"
 #include "chrome/browser/ttc/core/hotl/hotl_manager.h"
+#include "chrome/browser/ttc/core/hotl/hotl_sound_player.h"
 #include "chrome/browser/ttc/core/hotl/hotl_validator.h"
 #include "chrome/browser/ttc/core/output_volume_monitor.h"
 #include "chrome/browser/ttc/core/overlay_controller.h"
@@ -125,8 +129,8 @@ class SessionViewImplBrowserTest : public TtcInteractiveBrowserTestBase {
         id, BrowserElements::From(browser())->GetContext());
   }
 
-  // Tells the session's observers that the get_pointer tool reported `points`,
-  // as the tool does.
+  // Tells the session's observers that the get_pointer tool reported
+  // `points`, as the tool does.
   void ReportPointerLocations(base::span<const gfx::Point> points) {
     static_cast<SessionControllerImpl&>(session_controller())
         .NotifyPointerLocationsReported(points);
@@ -149,9 +153,10 @@ class SessionViewImplBrowserTest : public TtcInteractiveBrowserTestBase {
   }
 
   // Whether the plate's top edge is inside the browser window, which in
-  // fullscreen is the screen. Only the bubble shadow (`kShadowBlur`) may extend
-  // past it, as with toasts in fullscreen. Uses the browser view's widget: on
-  // Mac immersive the top container lives in a separate overlay widget.
+  // fullscreen is the screen. Only the bubble shadow (`kShadowBlur`) may
+  // extend past it, as with toasts in fullscreen. Uses the browser view's
+  // widget: on Mac immersive the top container lives in a separate overlay
+  // widget.
   bool IsPlateTopInWindow() {
     const gfx::Rect window = GetBrowserView(kBrowserViewElementId)
                                  ->GetWidget()
@@ -159,6 +164,11 @@ class SessionViewImplBrowserTest : public TtcInteractiveBrowserTestBase {
     const int min_top = window.y() - views::BubbleBorder::kShadowBlur;
     return GetPlateBounds().y() >= min_top;
   }
+
+  int chime_count_ = 0;
+  base::AutoReset<base::RepeatingClosure> chime_override_ =
+      SetHotlAttentionChimeCallbackForTesting(
+          base::BindLambdaForTesting([this]() { ++chime_count_; }));
 };
 
 IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest, StartSessionShowsUI) {
@@ -308,9 +318,9 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest, DetachedTabMovesUI) {
   );
   // clang-format on
 
-  // Detaching a tab into a new window activates that window, which should bring
-  // the plate along. Done outside of a sequence because waiting on the new
-  // window blocks on a nested run loop.
+  // Detaching a tab into a new window activates that window, which should
+  // bring the plate along. Done outside of a sequence because waiting on the
+  // new window blocks on a nested run loop.
   ui_test_utils::BrowserCreatedObserver browser_created_observer;
   chrome::MoveTabsToNewWindow(browser(), {1});
   BrowserWindowInterface* const detached_browser =
@@ -533,8 +543,8 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplSpeakerVolumeBrowserTest,
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
-// Runs with the video conference tray off and on: Ash hides privacy indicators
-// for most apps when the tray is on, but not for TTC.
+// Runs with the video conference tray off and on: Ash hides privacy
+// indicators for most apps when the tray is on, but not for TTC.
 class SessionViewImplMicIndicatorBrowserTest
     : public SessionViewImplBrowserTest,
       public testing::WithParamInterface<bool> {
@@ -661,8 +671,8 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest,
   // clang-format on
 }
 
-// Closing the plate's window moves the plate to the next tabbed window, not to
-// an open popup window.
+// Closing the plate's window moves the plate to the next tabbed window, not
+// to an open popup window.
 IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest,
                        ClosingWindowMovesUIToNextTabbedWindow) {
   // clang-format off
@@ -895,6 +905,8 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplConfirmationBrowserTest,
           testing::Field(&actor::ActorJournalRecorder::Entry::details,
                          testing::Contains(testing::Pair("shown", "true")))));
   EXPECT_THAT(recorder.GetEntries("TtcHotlPromptHidden"), testing::SizeIs(2));
+  EXPECT_EQ(chime_count_, 2);
+  EXPECT_THAT(recorder.GetEntries("TtcHotlChimePlayed"), testing::SizeIs(2));
 }
 
 IN_PROC_BROWSER_TEST_F(SessionViewImplConfirmationBrowserTest,
@@ -938,6 +950,8 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplConfirmationBrowserTest,
                      testing::Each(testing::Field(
                          &actor::ActorJournalRecorder::Entry::details,
                          testing::Contains(testing::Pair("shown", "false"))))));
+  EXPECT_EQ(chime_count_, 0);
+  EXPECT_THAT(recorder.GetEntries("TtcHotlChimePlayed"), testing::IsEmpty());
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -998,9 +1012,11 @@ IN_PROC_BROWSER_TEST_F(
   CloseBrowserSynchronously(popup);
   ui_test_utils::WaitForBrowserSetLastActive(browser());
 
-  // Ending the session hides an open confirmation cleanly.
+  // Ending the session hides an open confirmation cleanly without chiming
+  // again.
   base::test::TestFuture<HotlValidator::Result> on_end;
   RequestConfirmationOnActiveTab(on_end);
+  const int chimes_before_end = chime_count_;
   // clang-format off
   RunTestSequence(
     Do([this]() { ttc_service().EndSession(); }),
@@ -1008,6 +1024,7 @@ IN_PROC_BROWSER_TEST_F(
   );
   // clang-format on
   EXPECT_FALSE(on_end.IsReady());
+  EXPECT_EQ(chime_count_, chimes_before_end);
 }
 
 }  // namespace
