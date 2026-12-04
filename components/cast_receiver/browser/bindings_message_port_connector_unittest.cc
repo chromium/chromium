@@ -27,6 +27,7 @@
 #include "base/values.h"
 #include "components/cast/message_port/message_port.h"
 #include "content/public/browser/global_routing_id.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
@@ -1323,6 +1324,56 @@ TEST_F(BindingsMessagePortConnectorTest,
   ASSERT_EQ(connector_->posted_messages().size(), 1u);
   EXPECT_EQ(connector_->posted_messages()[0].target_rfh_id, rfh2_id);
   EXPECT_EQ(connector_->posted_messages()[0].target_url, url2);
+}
+
+TEST_F(BindingsMessagePortConnectorTest,
+       CrashAbortingReadyToCommitNavigationDoesNotConnectDeadFrame) {
+  base::HistogramTester histogram_tester;
+  const GURL url1("https://www.example.com/first.html");
+  const GURL url2("https://www.example.com/second.html");
+
+  auto nav1 = content::NavigationSimulator::CreateBrowserInitiated(
+      url1, web_contents());
+  nav1->SetKeepLoading(true);
+  nav1->Commit();
+  EXPECT_TRUE(connector_->HasPendingConnectionForTesting());
+
+  // Advance a same-origin navigation to ReadyToCommit in the same renderer
+  // process, then latch doc #1's load completion while nav2 is pending commit.
+  auto nav2 = content::NavigationSimulator::CreateBrowserInitiated(
+      url2, web_contents());
+  nav2->SetKeepLoading(true);
+  nav2->ReadyToCommit();
+  ASSERT_EQ(nav2->GetNavigationHandle()->GetRenderFrameHost()->GetProcess(),
+            main_rfh()->GetProcess());
+
+  nav1->StopLoading();
+  EXPECT_TRUE(connector_->posted_messages().empty());
+
+  // Crashing the renderer process aborts the pending-commit navigation and
+  // fires DidFinishNavigation() before RenderFrameDeleted() and
+  // PrimaryMainFrameRenderProcessGone(). GetPendingPrimaryMainFrame() must
+  // reject the dead frame instead of posting or recording UMA.
+  process()->SimulateCrash();
+  EXPECT_TRUE(connector_->posted_messages().empty());
+  EXPECT_FALSE(connector_->HasPendingConnectionForTesting());
+  EXPECT_FALSE(connector_->IsConnectTimerRunningForTesting());
+  histogram_tester.ExpectTotalCount(kTriggerHistogram, 0);
+  histogram_tester.ExpectTotalCount(kDelayHistogram, 0);
+
+  // Subsequent navigation after the crash still connects cleanly.
+  auto nav3 = content::NavigationSimulator::CreateBrowserInitiated(
+      url2, web_contents());
+  nav3->SetKeepLoading(true);
+  nav3->Commit();
+  const content::GlobalRenderFrameHostId rfh3_id =
+      nav3->GetFinalRenderFrameHost()->GetGlobalId();
+  nav3->StopLoading();
+  ASSERT_EQ(connector_->posted_messages().size(), 1u);
+  EXPECT_EQ(connector_->posted_messages()[0].target_rfh_id, rfh3_id);
+  EXPECT_EQ(connector_->posted_messages()[0].target_url, url2);
+  histogram_tester.ExpectUniqueSample(kTriggerHistogram,
+                                      ConnectTrigger::kDocumentLoad, 1);
 }
 
 TEST_F(BindingsMessagePortConnectorTest,

@@ -159,7 +159,8 @@ BindingsMessagePortConnector::GetPendingPrimaryMainFrame() {
   }
   content::RenderFrameHost* rfh =
       pending_connection_->document.AsRenderFrameHostIfValid();
-  if (!rfh || rfh != web_contents()->GetPrimaryMainFrame()) {
+  if (!rfh || rfh != web_contents()->GetPrimaryMainFrame() ||
+      !rfh->IsRenderFrameLive()) {
     pending_connection_.reset();
     return nullptr;
   }

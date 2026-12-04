@@ -154,7 +154,7 @@ class BindingsMessagePortConnector
                        std::unique_ptr<cast_api_bindings::MessagePort> port);
 
   // Returns the RenderFrameHost for |pending_connection_| if it is still the
-  // active primary main-frame document of a live WebContents; otherwise clears
+  // live primary main-frame document of a live WebContents; otherwise clears
   // |pending_connection_| and returns nullptr.
   content::RenderFrameHost* GetPendingPrimaryMainFrame();
 
