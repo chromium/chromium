@@ -20,12 +20,6 @@
 #include "ui/views/widget/native_widget_private.h"
 #include "ui/views/widget/widget_observer.h"
 
-#if defined(__OBJC__)
-@class NativeWidgetMacNSWindow;
-#else
-class NativeWidgetMacNSWindow;
-#endif
-
 namespace remote_cocoa {
 namespace mojom {
 class CreateWindowParams;
@@ -259,9 +253,10 @@ class VIEWS_EXPORT NativeWidgetMac : public internal::NativeWidgetPrivate,
       const Widget::InitParams& widget_params,
       remote_cocoa::mojom::CreateWindowParams* params);
 
-  // Creates the NSWindow that will be passed to the NativeWidgetNSWindowBridge.
-  // Called by InitNativeWidget.
-  virtual NativeWidgetMacNSWindow* CreateNSWindow(
+  // Creates the in-process NSWindow and passes it to
+  // GetNSWindowHost()->CreateInProcessNSWindowBridge(). Called by
+  // InitNativeWidget() when creating an in-process window.
+  virtual void CreateInProcessNSWindow(
       const remote_cocoa::mojom::CreateWindowParams* params);
 
   // Return the BridgeFactoryHost that is to be used for creating this window

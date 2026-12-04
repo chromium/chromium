@@ -94,7 +94,7 @@ class BrowserNativeWidgetMac : public views::NativeWidgetMac,
   void PopulateCreateWindowParams(
       const views::Widget::InitParams& widget_params,
       remote_cocoa::mojom::CreateWindowParams* params) override;
-  NativeWidgetMacNSWindow* CreateNSWindow(
+  void CreateInProcessNSWindow(
       const remote_cocoa::mojom::CreateWindowParams* params) override;
   remote_cocoa::ApplicationHost* GetRemoteCocoaApplicationHost() override;
   void OnWindowInitialized() override;

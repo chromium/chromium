@@ -772,16 +772,16 @@ void BrowserNativeWidgetMac::PopulateCreateWindowParams(
   params->animation_enabled = true;
 }
 
-NativeWidgetMacNSWindow* BrowserNativeWidgetMac::CreateNSWindow(
+void BrowserNativeWidgetMac::CreateInProcessNSWindow(
     const remote_cocoa::mojom::CreateWindowParams* params) {
   CHECK(browser_view_);
-  NativeWidgetMacNSWindow* ns_window = NativeWidgetMac::CreateNSWindow(params);
+  NativeWidgetMac::CreateInProcessNSWindow(params);
+  NativeWidgetMacNSWindow* ns_window =
+      GetNSWindowHost()->GetInProcessNSWindow();
   touch_bar_delegate_ = [[BrowserWindowTouchBarViewsDelegate alloc]
       initWithBrowser:browser_view_->browser()
                window:ns_window];
   [ns_window setWindowTouchBarDelegate:touch_bar_delegate_];
-
-  return ns_window;
 }
 
 remote_cocoa::ApplicationHost*
@@ -881,8 +881,9 @@ void BrowserNativeWidgetMac::OnWindowDestroying(
   // Drop a pending end of the input-context deferral, so it does not run on a
   // closing window.
   input_context_weak_ptr_factory_.InvalidateWeakPtrs();
-  // Clear delegates set in CreateNSWindow() to prevent objects with a reference
-  // to |window| attempting to validate commands by looking for a Browser*.
+  // Clear delegates set in CreateInProcessNSWindow() to prevent objects with a
+  // reference to |window| attempting to validate commands by looking for a
+  // Browser*.
   NativeWidgetMacNSWindow* ns_window =
       base::apple::ObjCCastStrict<NativeWidgetMacNSWindow>(
           native_window.GetNativeNSWindow());

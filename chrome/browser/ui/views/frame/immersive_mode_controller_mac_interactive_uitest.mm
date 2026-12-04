@@ -73,7 +73,7 @@ class KeyOnlyRevealLockNativeWidgetMac : public views::NativeWidgetMac {
   using views::NativeWidgetMac::NativeWidgetMac;
 
  protected:
-  NativeWidgetMacNSWindow* CreateNSWindow(
+  void CreateInProcessNSWindow(
       const remote_cocoa::mojom::CreateWindowParams* params) override {
     KeyOnlyRevealLockTestWindow* window = [[KeyOnlyRevealLockTestWindow alloc]
         initWithContentRect:ui::kWindowSizeDeterminedLater
@@ -81,7 +81,7 @@ class KeyOnlyRevealLockNativeWidgetMac : public views::NativeWidgetMac {
                     backing:NSBackingStoreBuffered
                       defer:NO];
     window.releasedWhenClosed = NO;
-    return window;
+    GetNSWindowHost()->CreateInProcessNSWindowBridge(window);
   }
 };
 

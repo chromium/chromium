@@ -312,9 +312,8 @@ void NativeWidgetMac::InitNativeWidget(Widget::InitParams params) {
     ns_window_host_->CreateRemoteNSWindow(application_host,
                                           std::move(create_window_params));
   } else {
-    NativeWidgetMacNSWindow* window =
-        CreateNSWindow(create_window_params.get());
-    ns_window_host_->CreateInProcessNSWindowBridge(window);
+    CreateInProcessNSWindow(create_window_params.get());
+    CHECK(ns_window_host_->GetInProcessNSWindow());
   }
 
   // If the z-order wasn't specifically set to something other than `kNormal`,
@@ -1194,9 +1193,10 @@ void NativeWidgetMac::PopulateCreateWindowParams(
   params->animation_enabled = widget_params.animation_enabled;
 }
 
-NativeWidgetMacNSWindow* NativeWidgetMac::CreateNSWindow(
+void NativeWidgetMac::CreateInProcessNSWindow(
     const remote_cocoa::mojom::CreateWindowParams* params) {
-  return remote_cocoa::NativeWidgetNSWindowBridge::CreateNSWindow(params);
+  GetNSWindowHost()->CreateInProcessNSWindowBridge(
+      remote_cocoa::NativeWidgetNSWindowBridge::CreateNSWindow(params));
 }
 
 remote_cocoa::ApplicationHost*

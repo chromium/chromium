@@ -10,6 +10,7 @@
 
 #include "components/remote_cocoa/common/native_widget_ns_window.mojom.h"
 #import "ui/base/cocoa/window_size_constants.h"
+#import "ui/views/cocoa/native_widget_mac_ns_window_host.h"
 #include "ui/views/widget/native_widget_mac.h"
 #include "ui/views/widget/widget.h"
 
@@ -70,7 +71,7 @@ class OmniboxPopupNativeWidgetMac : public views::NativeWidgetMac {
  protected:
   // Mirrors NativeWidgetNSWindowBridge::CreateNSWindow() with our class. The
   // titlebar params are skipped since the popup is borderless.
-  NativeWidgetMacNSWindow* CreateNSWindow(
+  void CreateInProcessNSWindow(
       const remote_cocoa::mojom::CreateWindowParams* params) override {
     OmniboxPopupNSWindow* window = [[OmniboxPopupNSWindow alloc]
         initWithContentRect:ui::kWindowSizeDeterminedLater
@@ -82,7 +83,7 @@ class OmniboxPopupNativeWidgetMac : public views::NativeWidgetMac {
       window.animationBehavior = NSWindowAnimationBehaviorDocumentWindow;
     }
     window.movable = NO;
-    return window;
+    GetNSWindowHost()->CreateInProcessNSWindowBridge(window);
   }
 };
 

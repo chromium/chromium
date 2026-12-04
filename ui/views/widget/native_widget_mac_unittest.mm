@@ -218,13 +218,14 @@ class TestWindowNativeWidgetMac : public NativeWidgetMac {
                            NSWindowStyleMaskResizable;
     }
   }
-  NativeWidgetMacNSWindow* CreateNSWindow(
+  void CreateInProcessNSWindow(
       const remote_cocoa::mojom::CreateWindowParams* params) override {
-    return [[NativeWidgetMacTestWindow alloc]
+    NativeWidgetMacNSWindow* window = [[NativeWidgetMacTestWindow alloc]
         initWithContentRect:ui::kWindowSizeDeterminedLater
                   styleMask:params->style_mask
                     backing:NSBackingStoreBuffered
                       defer:NO];
+    GetNSWindowHost()->CreateInProcessNSWindowBridge(window);
   }
 };
 

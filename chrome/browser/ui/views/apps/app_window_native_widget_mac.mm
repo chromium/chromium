@@ -11,6 +11,7 @@
 #include "components/remote_cocoa/common/native_widget_ns_window.mojom.h"
 #include "extensions/browser/app_window/native_app_window.h"
 #import "ui/base/cocoa/window_size_constants.h"
+#import "ui/views/cocoa/native_widget_mac_ns_window_host.h"
 
 AppWindowNativeWidgetMac::AppWindowNativeWidgetMac(
     views::Widget* widget,
@@ -33,19 +34,17 @@ void AppWindowNativeWidgetMac::PopulateCreateWindowParams(
   }
 }
 
-NativeWidgetMacNSWindow* AppWindowNativeWidgetMac::CreateNSWindow(
+void AppWindowNativeWidgetMac::CreateInProcessNSWindow(
     const remote_cocoa::mojom::CreateWindowParams* params) {
-  NativeWidgetMacNSWindow* ns_window = NativeWidgetMac::CreateNSWindow(params);
+  NativeWidgetMac::CreateInProcessNSWindow(params);
 
   // If the window has a native or colored frame, use the same NSWindow as
   // NativeWidgetMac.
   if (!native_app_window_->IsFrameless() &&
       native_app_window_->HasFrameColor()) {
     [TitlebarBackgroundView
-        addToNSWindow:ns_window
+        addToNSWindow:GetNSWindowHost()->GetInProcessNSWindow()
           activeColor:native_app_window_->ActiveFrameColor()
         inactiveColor:native_app_window_->InactiveFrameColor()];
   }
-
-  return ns_window;
 }
