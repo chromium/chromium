@@ -611,6 +611,12 @@
   <message name="IDS_GLIC_BUTTON_CXMENU_UNPIN" desc="Name of the Glic button context menu item for unpinning Glic." formatter_data="android_java">
     Unpin
   </message>
+  <message name="IDS_GLIC_BUTTON_CXMENU_RECORD_SKILL" desc="Temporary label of the Glic button context menu item for starting skill recording." translateable="false">
+    Record a skill
+  </message>
+  <message name="IDS_GLIC_BUTTON_CXMENU_STOP_RECORDING" desc="Temporary label of the Glic button context menu item for stopping skill recording." translateable="false">
+    Stop recording
+  </message>
 
   <!-- Gemini tab strip button label -->
   <message name="IDS_GLIC_SETTING_LABEL" desc="Label in setting list used to open Gemini in Chrome settings." formatter_data="android_java">

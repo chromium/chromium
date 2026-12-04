@@ -204,7 +204,7 @@ IN_PROC_BROWSER_TEST_F(GlicButtonTest, ContextMenuHidesRecordReplayByDefault) {
   glic_button()->ShowContextMenuForViewImpl(glic_button(), gfx::Point(),
                                             ui::mojom::MenuSourceType::kMouse);
   ASSERT_TRUE(glic_button()->IsContextMenuShowingForTest());
-  ui::MenuModel* menu_model = glic_button()->GetMenuModelForTesting();
+  const ui::MenuModel* menu_model = glic_button()->GetMenuModelForTesting();
   ASSERT_TRUE(menu_model);
   EXPECT_FALSE(FindMenuItemIndex(
                    menu_model, TabStripGlicButton::kRecordReplayToggleCommandId)
@@ -230,12 +230,13 @@ IN_PROC_BROWSER_TEST_F(GlicButtonRecordReplayTest,
   glic_button()->ShowContextMenuForViewImpl(glic_button(), gfx::Point(),
                                             ui::mojom::MenuSourceType::kMouse);
   ASSERT_TRUE(glic_button()->IsContextMenuShowingForTest());
-  ui::MenuModel* menu_model = glic_button()->GetMenuModelForTesting();
+  const ui::MenuModel* menu_model = glic_button()->GetMenuModelForTesting();
   ASSERT_TRUE(menu_model);
   std::optional<size_t> item_index = FindMenuItemIndex(
       menu_model, TabStripGlicButton::kRecordReplayToggleCommandId);
   ASSERT_TRUE(item_index.has_value());
-  EXPECT_EQ(menu_model->GetLabelAt(*item_index), u"Record a skill");
+  EXPECT_EQ(menu_model->GetLabelAt(*item_index),
+            l10n_util::GetStringUTF16(IDS_GLIC_BUTTON_CXMENU_RECORD_SKILL));
 
   glic_button()->ExecuteCommand(
       TabStripGlicButton::kRecordReplayToggleCommandId, ui::EF_NONE);
@@ -248,7 +249,8 @@ IN_PROC_BROWSER_TEST_F(GlicButtonRecordReplayTest,
   item_index = FindMenuItemIndex(
       menu_model, TabStripGlicButton::kRecordReplayToggleCommandId);
   ASSERT_TRUE(item_index.has_value());
-  EXPECT_EQ(menu_model->GetLabelAt(*item_index), u"Stop recording");
+  EXPECT_EQ(menu_model->GetLabelAt(*item_index),
+            l10n_util::GetStringUTF16(IDS_GLIC_BUTTON_CXMENU_STOP_RECORDING));
 
   glic_button()->ExecuteCommand(
       TabStripGlicButton::kRecordReplayToggleCommandId, ui::EF_NONE);
@@ -269,7 +271,7 @@ IN_PROC_BROWSER_TEST_F(GlicButtonRecordReplayTest,
   glic_button()->ShowContextMenuForViewImpl(glic_button(), gfx::Point(),
                                             ui::mojom::MenuSourceType::kMouse);
   ASSERT_TRUE(glic_button()->IsContextMenuShowingForTest());
-  ui::MenuModel* menu_model = glic_button()->GetMenuModelForTesting();
+  const ui::MenuModel* menu_model = glic_button()->GetMenuModelForTesting();
   ASSERT_TRUE(menu_model);
   EXPECT_FALSE(
       FindMenuItemIndex(menu_model,

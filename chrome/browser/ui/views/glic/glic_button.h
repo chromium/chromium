@@ -489,7 +489,9 @@ class GlicButton : public GlicBaseShim<T>,
     return menu_runner_ && menu_runner_->IsRunning();
   }
 
-  ui::MenuModel* GetMenuModelForTesting() const { return menu_model_.get(); }
+  const ui::MenuModel* GetMenuModelForTesting() const {
+    return menu_model_.get();
+  }
 
   // Sets the button back to its default colors.
   void SetDefaultColors() {
@@ -731,13 +733,14 @@ class GlicButton : public GlicBaseShim<T>,
               SkillRecordingServiceFactory::GetForProfile(profile_)) {
         model->AddSeparator(ui::NORMAL_SEPARATOR);
         if (service->is_recording()) {
-          model->AddItemWithIcon(
-              kRecordReplayToggleCommandId, u"Stop recording",
+          model->AddItemWithStringIdAndIcon(
+              kRecordReplayToggleCommandId,
+              IDS_GLIC_BUTTON_CXMENU_STOP_RECORDING,
               ui::ImageModel::FromVectorIcon(vector_icons::kStopCircleIcon,
                                              ui::kColorIcon, 16));
         } else {
-          model->AddItemWithIcon(
-              kRecordReplayToggleCommandId, u"Record a skill",
+          model->AddItemWithStringIdAndIcon(
+              kRecordReplayToggleCommandId, IDS_GLIC_BUTTON_CXMENU_RECORD_SKILL,
               ui::ImageModel::FromVectorIcon(
                   vector_icons::kRadioButtonCheckedIcon, ui::kColorIcon, 16));
         }
