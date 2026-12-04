@@ -27,6 +27,7 @@ import {destroy as destroyApiListener, init as initApiListener} from './api_list
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
 import {BookmarksApiProxyImpl} from './bookmarks_api_proxy.js';
+import {BrowserProxyImpl} from './browser_proxy.js';
 import {LOCAL_STORAGE_FOLDER_STATE_KEY, LOCAL_STORAGE_TREE_WIDTH_KEY} from './constants.js';
 import {DndManager} from './dnd_manager.js';
 import {BookmarksRouter} from './router.js';
@@ -134,7 +135,7 @@ export class BookmarksAppElement extends BookmarksAppElementBase {
       initApiListener();
 
       setTimeout(function() {
-        chrome.metricsPrivate.recordTime(
+        BrowserProxyImpl.getInstance().recordTime(
             'BookmarkManager.ResultsRenderedTime',
             Math.floor(window.performance.now()));
       });

@@ -43,6 +43,12 @@ class BookmarksUIPlatformDelegateAndroid : public BookmarksUIPlatformDelegate {
     source->AddString("managedByIcon", "");
     source->AddBoolean("isManaged", false);
     source->AddString("uploadBookmarkButtonTitle", "");
+    // TODO(crbug.com/573205576): Implement clipboard, sort, and import/export
+    // commands on Android. Split view is unsupported on Android.
+    source->AddBoolean("canUseClipboard", false);
+    source->AddBoolean("canOpenInSplitView", false);
+    source->AddBoolean("canSortBookmarks", false);
+    source->AddBoolean("canImportExportBookmarks", false);
   }
 
   void InitializeHandlers(content::WebUIDataSource* source) override {

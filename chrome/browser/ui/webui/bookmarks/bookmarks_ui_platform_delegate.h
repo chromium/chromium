@@ -45,10 +45,13 @@ class BookmarksUIPlatformDelegate {
       const GURL& url);
 
   // Populates platform-specific strings and load-time data on `source`.
-  // Every platform implementation must supply `"uploadBookmarkButtonTitle"`
-  // (e.g., `""` when single-bookmark upload is unsupported) while the shared
-  // `chrome/browser/resources/bookmarks/item.html.ts` template unconditionally
-  // references `$i18n{uploadBookmarkButtonTitle}`.
+  // Every platform implementation must supply:
+  // - `"uploadBookmarkButtonTitle"` (e.g., `""` when single-bookmark upload is
+  //   unsupported) while `chrome/browser/resources/bookmarks/item.html.ts`
+  //   unconditionally references `$i18n{uploadBookmarkButtonTitle}`.
+  // - Command capability booleans (`"canUseClipboard"`, `"canOpenInSplitView"`,
+  //   `"canSortBookmarks"`, `"canImportExportBookmarks"`) read by
+  //   `chrome/browser/resources/bookmarks/command_manager.ts`.
   virtual void PopulateDataSource(content::WebUIDataSource* source) = 0;
 
   // Initializes platform-specific WebUI handlers (e.g., `ManagedUIHandler` and

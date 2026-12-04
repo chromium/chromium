@@ -344,7 +344,7 @@ export class DndManager {
 
     BookmarkManagerApiProxyImpl.getInstance().onDragEnter.addListener(
         this.handleChromeDragEnter_.bind(this));
-    chrome.bookmarkManagerPrivate.onDragLeave.addListener(
+    BookmarkManagerApiProxyImpl.getInstance().onDragLeave.addListener(
         this.clearDragData_.bind(this));
   }
 

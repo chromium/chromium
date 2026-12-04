@@ -3,9 +3,18 @@
 // found in the LICENSE file.
 
 import {sendWithPromise} from 'chrome://resources/js/cr.js';
+import type {WindowOpenDisposition} from 'chrome://resources/mojo/ui/base/mojom/window_open_disposition.mojom-webui.js';
 
 import {BookmarkPromoType} from './constants.js';
 import type {IncognitoAvailability} from './constants.js';
+
+// LINT.IfChange(OpenAllBookmarksContext)
+export enum OpenAllBookmarksContext {
+  NONE = 0,
+  IN_GROUP = 1,
+  IN_SPLIT = 2,
+}
+// LINT.ThenChange(//chrome/browser/ui/webui/bookmarks/bookmarks_message_handler.h:OpenAllBookmarksContext)
 
 // This is the data structure that is received from the browser.
 export interface PromoCardData {
@@ -22,7 +31,11 @@ export interface BrowserProxy {
   getCanEditBookmarks(): Promise<boolean>;
   getCanUploadBookmarkToAccountStorage(id: string): Promise<boolean>;
   recordInHistogram(histogram: string, bucket: number, maxBucket: number): void;
+  recordTime(histogram: string, time: number): void;
   onSingleBookmarkUploadClicked(bookmarkId: string): void;
+  openBookmarks(
+      idList: string[], disposition: WindowOpenDisposition,
+      context: OpenAllBookmarksContext): void;
   undo(): void;
   redo(): void;
 
@@ -58,8 +71,18 @@ export class BrowserProxyImpl implements BrowserProxy {
         'metricsHandler:recordInHistogram', [histogram, bucket, maxBucket]);
   }
 
+  recordTime(histogram: string, time: number) {
+    chrome.send('metricsHandler:recordTime', [histogram, time]);
+  }
+
   onSingleBookmarkUploadClicked(bookmarkId: string) {
     chrome.send('onSingleBookmarkUploadClicked', [bookmarkId]);
+  }
+
+  openBookmarks(
+      idList: string[], disposition: WindowOpenDisposition,
+      context: OpenAllBookmarksContext): void {
+    chrome.send('openBookmarks', [idList, disposition, context]);
   }
 
   undo(): void {

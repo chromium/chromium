@@ -13,6 +13,7 @@ build_webui_tests("build") {
   files = [
     "actions_test.ts",
     "app_test.ts",
+    "bookmark_manager_api_proxy_test.ts",
     "command_manager_test.ts",
     "dialog_focus_manager_test.ts",
     "dnd_manager_test.ts",
@@ -56,5 +57,6 @@ build_webui_tests("build") {
     "//ui/webui/resources/cr_components/color_change_listener:build_ts",
     "//ui/webui/resources/cr_elements:build_ts",
     "//ui/webui/resources/js:build_ts",
+    "//ui/webui/resources/mojo:build_ts",
   ]
 }

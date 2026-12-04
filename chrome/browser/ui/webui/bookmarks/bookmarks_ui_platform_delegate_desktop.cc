@@ -39,6 +39,10 @@ class BookmarksUIPlatformDelegateDesktop : public BookmarksUIPlatformDelegate {
   void PopulateDataSource(content::WebUIDataSource* source) override {
     source->AddLocalizedString("uploadBookmarkButtonTitle",
                                IDS_BOOKMARK_MOVE_TO_ACCOUNT_ICON_TOOLTIP);
+    source->AddBoolean("canUseClipboard", true);
+    source->AddBoolean("canOpenInSplitView", true);
+    source->AddBoolean("canSortBookmarks", true);
+    source->AddBoolean("canImportExportBookmarks", true);
   }
 
   void InitializeHandlers(content::WebUIDataSource* source) override {

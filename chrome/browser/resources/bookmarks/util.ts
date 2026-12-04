@@ -48,6 +48,12 @@ export function getDefaultSelectedFolder(nodes: NodeMap): string {
       }
     }
   }
+  // Fall back to the first visible permanent folder (e.g., Mobile bookmarks
+  // or Other bookmarks) if no bookmarks bar is present (e.g., hidden when
+  // empty on mobile). Kept unconditional so it stays tested in `util_test.ts`.
+  if (!selectedFolder && selectedFolderParent.children.length > 0) {
+    selectedFolder = selectedFolderParent.children[0]!;
+  }
   assert(selectedFolder);
   return selectedFolder;
 }

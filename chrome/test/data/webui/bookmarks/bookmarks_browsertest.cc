@@ -43,6 +43,10 @@ IN_PROC_BROWSER_TEST_F(BookmarksTest, App) {
   RunTest("bookmarks/app_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(BookmarksTest, BookmarkManagerApiProxy) {
+  RunTest("bookmarks/bookmark_manager_api_proxy_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(BookmarksTest, CommandManager) {
   RunTest("bookmarks/command_manager_test.js", "mocha.run()");
 }

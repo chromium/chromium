@@ -277,6 +277,27 @@ suite('util', function() {
 
     // Test that the local bookmarks bar is picked if account bar is missing.
     assertEquals('11', getDefaultSelectedFolder(nodesNoAccount));
+
+    // Test fallback to the first visible permanent folder when no bookmarks bar
+    // is present (e.g., hidden when empty on mobile form factors).
+    const nodesMobileOnly = testTree(createFolder('3', [], {
+      syncing: false,
+      folderType: chrome.bookmarks.FolderType.MOBILE,
+    }));
+    assertEquals('3', getDefaultSelectedFolder(nodesMobileOnly));
+
+    // Match `BookmarkModel` root child ordering (Other precedes Mobile) when
+    // both are visible and the bookmarks bar is hidden.
+    const nodesNoBookmarkBar = testTree(
+        createFolder('2', [], {
+          syncing: false,
+          folderType: chrome.bookmarks.FolderType.OTHER,
+        }),
+        createFolder('3', [], {
+          syncing: false,
+          folderType: chrome.bookmarks.FolderType.MOBILE,
+        }));
+    assertEquals('2', getDefaultSelectedFolder(nodesNoBookmarkBar));
   });
 
   test('searchBookmarks', function() {

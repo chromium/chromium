@@ -34,6 +34,10 @@ suite('<bookmarks-command-manager>', function() {
       splitViewEnabled: true,
       menuSimplification: false,
       isIsolatedModeEnabled: false,
+      canUseClipboard: true,
+      canOpenInSplitView: true,
+      canSortBookmarks: true,
+      canImportExportBookmarks: true,
     });
 
     const bulkChildren = [];
@@ -98,6 +102,35 @@ suite('<bookmarks-command-manager>', function() {
     document.body.appendChild(toastManager);
     DialogFocusManager.setInstance(null);
   });
+
+  teardown(function() {
+    loadTimeData.overrideValues({
+      menuSimplification: false,
+      isIsolatedModeEnabled: false,
+      canUseClipboard: true,
+      canOpenInSplitView: true,
+      canSortBookmarks: true,
+      canImportExportBookmarks: true,
+    });
+  });
+
+  function getMenuState(): {visible: Command[], dividers: Command[]} {
+    const visible: Command[] = [];
+    const dividers: Command[] = [];
+    commandManager.shadowRoot.querySelectorAll<HTMLElement>('.dropdown-item')
+        .forEach(item => {
+          const command = Number(item.dataset['command']) as Command;
+          if (!item.hidden) {
+            visible.push(command);
+          }
+          const hr = item.nextElementSibling as HTMLElement;
+          assertEquals('HR', hr.tagName);
+          if (!hr.hidden) {
+            dividers.push(command);
+          }
+        });
+    return {visible, dividers};
+  }
 
   test('context menu hides invalid commands', async () => {
     store.data.selection.items = new Set(['11', '13']);
@@ -764,6 +797,131 @@ suite('<bookmarks-command-manager>', function() {
     store.dispatch(createBookmark(item2.parentId, item2.index, item2));
     assertTrue(commandManager.canExecute(Command.SORT, new Set()));
   });
+
+  test(
+      'disabled clipboard and split view gate commands and dividers',
+      async () => {
+        loadTimeData.overrideValues({
+          canUseClipboard: false,
+          canOpenInSplitView: false,
+          menuSimplification: false,
+        });
+
+        store.data.prefs.canEdit = true;
+        store.data.selection.items = new Set(['13']);
+        store.notifyObservers();
+        await microtasksFinished();
+
+        assertFalse(commandManager.canExecute(Command.COPY, new Set(['13'])));
+        assertFalse(commandManager.canExecute(Command.CUT, new Set(['13'])));
+        assertFalse(commandManager.canExecute(Command.PASTE, new Set()));
+        assertFalse(commandManager.canExecute(
+            Command.OPEN_SPLIT_VIEW, new Set(['13'])));
+
+        // Keyboard shortcuts for disabled clipboard commands do not fire.
+        const modifier = isMac ? 'meta' : 'ctrl';
+        pressAndReleaseKeyOn(document.body, 0, modifier, 'c');
+        pressAndReleaseKeyOn(document.body, 0, modifier, 'x');
+        pressAndReleaseKeyOn(document.body, 0, modifier, 'v');
+        testCommandManager.assertLastCommand(null);
+
+        // Opening via `open-command-menu` skips disabled capability queries.
+        document.dispatchEvent(new CustomEvent('open-command-menu', {
+          bubbles: true,
+          composed: true,
+          detail: {x: 0, y: 0, source: MenuSource.ITEM},
+        }));
+        await microtasksFinished();
+        assertEquals(
+            0, bookmarkManagerProxy.getCallCount('isActiveTabInSplit'));
+        assertEquals(0, bookmarkManagerProxy.getCallCount('canPaste'));
+
+        // Default item menu (canEdit=true): no duplicate divider after PASTE.
+        assertDeepEquals(
+            {
+              visible: [
+                Command.EDIT,
+                Command.DELETE,
+                Command.OPEN_INCOGNITO,
+                Command.OPEN_NEW_GROUP,
+                Command.OPEN_NEW_TAB,
+                Command.OPEN_NEW_WINDOW,
+              ],
+              dividers: [Command.DELETE],
+            },
+            getMenuState());
+
+        // Default item menu (canEdit=false, single bookmark): no leading
+        // orphan divider after hidden PASTE.
+        store.data.prefs.canEdit = false;
+        store.notifyObservers();
+        await microtasksFinished();
+        assertDeepEquals(
+            {
+              visible: [
+                Command.OPEN_INCOGNITO,
+                Command.OPEN_NEW_GROUP,
+                Command.OPEN_NEW_TAB,
+                Command.OPEN_NEW_WINDOW,
+              ],
+              dividers: [],
+            },
+            getMenuState());
+
+        // Simplified item menu (canEdit=true): no divider after hidden PASTE.
+        loadTimeData.overrideValues({menuSimplification: true});
+        store.data.prefs.canEdit = true;
+        store.notifyObservers();
+        commandManager.openCommandMenuAtPosition(0, 0, MenuSource.ITEM);
+        await microtasksFinished();
+        assertDeepEquals(
+            {
+              visible: [
+                Command.EDIT,
+                Command.DELETE,
+                Command.OPEN_NEW_TAB,
+                Command.OPEN_NEW_WINDOW,
+                Command.OPEN_NEW_GROUP,
+                Command.OPEN_INCOGNITO,
+              ],
+              dividers: [Command.EDIT, Command.DELETE],
+            },
+            getMenuState());
+      });
+
+  test(
+      'disabled sort and import/export hide toolbar items and dividers',
+      async () => {
+        loadTimeData.overrideValues({
+          canSortBookmarks: false,
+          canImportExportBookmarks: false,
+        });
+
+        store.data.selectedFolder = '1';
+        store.data.prefs.canEdit = true;
+        store.notifyObservers();
+        await microtasksFinished();
+
+        assertFalse(commandManager.canExecute(Command.SORT, new Set()));
+        assertFalse(commandManager.canExecute(Command.IMPORT, new Set()));
+        assertFalse(commandManager.canExecute(Command.EXPORT, new Set()));
+
+        commandManager.openCommandMenuAtPosition(0, 0, MenuSource.TOOLBAR);
+        await microtasksFinished();
+
+        // Only the divider between ADD_FOLDER and HELP_CENTER is visible;
+        // leading SORT and duplicate EXPORT dividers are suppressed.
+        assertDeepEquals(
+            {
+              visible: [
+                Command.ADD_BOOKMARK,
+                Command.ADD_FOLDER,
+                Command.HELP_CENTER,
+              ],
+              dividers: [Command.ADD_FOLDER],
+            },
+            getMenuState());
+      });
 });
 
 suite('<bookmarks-item> CommandManager integration', function() {

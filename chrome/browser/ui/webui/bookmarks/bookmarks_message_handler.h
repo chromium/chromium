@@ -29,12 +29,14 @@ class BookmarksMessageHandler : public content::WebUIMessageHandler {
   // Context controlling how `OpenBookmarks()` groups opened tabs. Values match
   // `bookmarks::OpenAllBookmarksContext` and the WebUI `openBookmarks` message
   // contract.
+  // LINT.IfChange(OpenAllBookmarksContext)
   enum class OpenAllBookmarksContext {
     kNone = 0,     // Open all bookmarks as separate tabs.
     kInGroup = 1,  // Open all bookmarks in a tab group.
     kInSplit = 2,  // Open all bookmarks in a split tab.
     kMaxValue = kInSplit,
   };
+  // LINT.ThenChange(//chrome/browser/resources/bookmarks/browser_proxy.ts:OpenAllBookmarksContext)
 
   BookmarksMessageHandler();
 

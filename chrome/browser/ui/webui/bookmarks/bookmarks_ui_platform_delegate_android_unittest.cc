@@ -193,6 +193,10 @@ TEST_F(BookmarksUIPlatformDelegateAndroidWebUITest, PopulateDataSource) {
   EXPECT_EQ(strings.FindStr("managedByIcon"), "");
   EXPECT_EQ(strings.FindBool("isManaged"), false);
   EXPECT_EQ(strings.FindStr("uploadBookmarkButtonTitle"), "");
+  EXPECT_EQ(strings.FindBool("canUseClipboard"), false);
+  EXPECT_EQ(strings.FindBool("canOpenInSplitView"), false);
+  EXPECT_EQ(strings.FindBool("canSortBookmarks"), false);
+  EXPECT_EQ(strings.FindBool("canImportExportBookmarks"), false);
 }
 
 TEST_F(BookmarksUIPlatformDelegateAndroidWebUITest, RegularProfileLifecycle) {

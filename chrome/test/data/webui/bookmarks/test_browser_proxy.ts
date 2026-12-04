@@ -2,8 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {BrowserProxy} from 'chrome://bookmarks/bookmarks.js';
+import type {BrowserProxy, OpenAllBookmarksContext} from 'chrome://bookmarks/bookmarks.js';
 import {BookmarkPromoType, IncognitoAvailability} from 'chrome://bookmarks/bookmarks.js';
+import type {WindowOpenDisposition} from 'chrome://resources/mojo/ui/base/mojom/window_open_disposition.mojom-webui.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 
 /**
@@ -19,7 +20,9 @@ export class TestBookmarksBrowserProxy extends TestBrowserProxy implements
       'getCanEditBookmarks',
       'getCanUploadBookmarkToAccountStorage',
       'recordInHistogram',
+      'recordTime',
       'onSingleBookmarkUploadClicked',
+      'openBookmarks',
       'undo',
       'redo',
       'getPromoData',
@@ -52,8 +55,18 @@ export class TestBookmarksBrowserProxy extends TestBrowserProxy implements
     this.methodCalled('recordInHistogram', [histogram, bucket, maxBucket]);
   }
 
+  recordTime(histogram: string, time: number) {
+    this.methodCalled('recordTime', [histogram, time]);
+  }
+
   onSingleBookmarkUploadClicked(bookmarkId: string) {
     this.methodCalled('onSingleBookmarkUploadClicked', [bookmarkId]);
+  }
+
+  openBookmarks(
+      idList: string[], disposition: WindowOpenDisposition,
+      context: OpenAllBookmarksContext) {
+    this.methodCalled('openBookmarks', [idList, disposition, context]);
   }
 
   undo() {

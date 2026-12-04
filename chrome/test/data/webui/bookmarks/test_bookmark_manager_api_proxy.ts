@@ -9,6 +9,7 @@ import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 export class TestBookmarkManagerApiProxy extends TestBrowserProxy implements
     BookmarkManagerApiProxy {
   onDragEnter = new FakeChromeEvent();
+  onDragLeave = new FakeChromeEvent();
   private canPaste_ = false;
 
   constructor() {
@@ -17,12 +18,15 @@ export class TestBookmarkManagerApiProxy extends TestBrowserProxy implements
       'copy',
       'cut',
       'drop',
+      'exportBookmarks',
+      'importBookmarks',
       'isActiveTabInSplit',
       'openInNewTab',
       'openInNewWindow',
       'openInNewTabGroup',
       'paste',
       'removeTrees',
+      'sortChildren',
       'startDrag',
     ]);
   }
@@ -81,6 +85,20 @@ export class TestBookmarkManagerApiProxy extends TestBrowserProxy implements
 
   copy(idList: string[]) {
     this.methodCalled('copy', idList);
+    return Promise.resolve();
+  }
+
+  sortChildren(parentId: string) {
+    this.methodCalled('sortChildren', parentId);
+  }
+
+  importBookmarks() {
+    this.methodCalled('importBookmarks');
+    return Promise.resolve();
+  }
+
+  exportBookmarks() {
+    this.methodCalled('exportBookmarks');
     return Promise.resolve();
   }
 }

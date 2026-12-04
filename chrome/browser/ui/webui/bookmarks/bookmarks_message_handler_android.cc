@@ -26,10 +26,10 @@ BookmarksMessageHandlerAndroid::ResolveBookmarkNode(
           BookmarksMessageHandler::ResolveBookmarkNode(model, id_str)) {
     return node;
   }
-  // The Android `chrome.bookmarkManagerPrivate` shim passes stringified legacy
-  // numeric IDs (matching the desktop extension API) rather than
-  // `BookmarkModel` UUIDs. Reject non-positive IDs to avoid exposing
-  // `root_node()` (ID 0) and skip lookups for invalid negative IDs.
+  // `BookmarkManagerApiProxyAndroid` passes stringified legacy numeric IDs
+  // (matching the desktop extension API) rather than `BookmarkModel` UUIDs.
+  // Reject non-positive IDs to avoid exposing `root_node()` (ID 0) and skip
+  // lookups for invalid negative IDs.
   int64_t id;
   if (base::StringToInt64(id_str, &id) && id > 0) {
     return bookmarks::GetBookmarkNodeByID(model, id);
@@ -52,9 +52,8 @@ void BookmarksMessageHandlerAndroid::OpenBookmarks(
       break;
     case OpenAllBookmarksContext::kInSplit:
       // Split view is unsupported on Android (matching `OpenBookmarksAndroid()`
-      // ignoring `kNewSplitView`).
-      // TODO(crbug.com/573205736): Hide `Command.OPEN_SPLIT_VIEW` in the
-      // frontend on Android so users do not see an inactive menu item.
+      // ignoring `kNewSplitView`); `Command.OPEN_SPLIT_VIEW` is hidden in the
+      // frontend on Android.
       return;
   }
   bookmarks::OpenBookmarksAndroid(web_ui()->GetWebContents(), nodes,

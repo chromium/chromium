@@ -219,11 +219,56 @@ export class BookmarksCommandManagerElement extends
   // Command handlers:
 
   /**
+   * Returns whether |command| is supported on the current platform based on
+   * capability flags populated by `BookmarksUIPlatformDelegate`.
+   */
+  private isCommandSupported_(command: Command): boolean {
+    switch (command) {
+      case Command.COPY:
+      case Command.CUT:
+      case Command.PASTE:
+        return loadTimeData.getBoolean('canUseClipboard');
+      case Command.OPEN_SPLIT_VIEW:
+        return loadTimeData.getBoolean('canOpenInSplitView');
+      case Command.SORT:
+        return loadTimeData.getBoolean('canSortBookmarks');
+      case Command.IMPORT:
+      case Command.EXPORT:
+        return loadTimeData.getBoolean('canImportExportBookmarks');
+      case Command.ADD_BOOKMARK:
+      case Command.ADD_FOLDER:
+      case Command.DELETE:
+      case Command.DESELECT_ALL:
+      case Command.EDIT:
+      case Command.HELP_CENTER:
+      case Command.OPEN:
+      case Command.OPEN_BOOKMARK:
+      case Command.OPEN_FOLDER:
+      case Command.OPEN_INCOGNITO:
+      case Command.OPEN_ISOLATED:
+      case Command.OPEN_NEW_GROUP:
+      case Command.OPEN_NEW_TAB:
+      case Command.OPEN_NEW_WINDOW:
+      case Command.REDO:
+      case Command.SELECT_ALL:
+      case Command.SHOW_IN_FOLDER:
+      case Command.UNDO:
+      case Command.MAX_VALUE:
+        return true;
+      default:
+        assertNotReachedCase(command);
+    }
+  }
+
+  /**
    * Determine if the |command| can be executed with the given |itemIds|.
    * Commands which appear in the context menu should be implemented
    * separately using `isCommandVisible_` and `isCommandEnabled_`.
    */
   canExecute(command: Command, itemIds: Set<string>): boolean {
+    if (!this.isCommandSupported_(command)) {
+      return false;
+    }
     const state = this.getState();
     switch (command) {
       case Command.OPEN:
@@ -266,6 +311,9 @@ export class BookmarksCommandManagerElement extends
   }
 
   protected isCommandVisible_(command: Command, itemIds: Set<string>): boolean {
+    if (!this.isCommandSupported_(command)) {
+      return false;
+    }
     switch (command) {
       case Command.EDIT:
         return itemIds.size === 1 && this.globalCanEdit_;
@@ -285,6 +333,9 @@ export class BookmarksCommandManagerElement extends
       case Command.OPEN_NEW_TAB:
       case Command.OPEN_NEW_WINDOW:
       case Command.OPEN_SPLIT_VIEW:
+        // TODO(crbug.com/573205576): Gate `OPEN_NEW_WINDOW` on Android
+        // multi-window availability and use Android-specific labels for
+        // `OPEN_INCOGNITO` where single-URL opens use an Incognito tab.
         return itemIds.size > 0;
       case Command.OPEN_ISOLATED:
         return itemIds.size > 0 &&
@@ -314,6 +365,9 @@ export class BookmarksCommandManagerElement extends
   }
 
   protected isCommandEnabled_(command: Command, itemIds: Set<string>): boolean {
+    if (!this.isCommandSupported_(command)) {
+      return false;
+    }
     const state = this.getState();
     switch (command) {
       case Command.EDIT:
@@ -385,7 +439,9 @@ export class BookmarksCommandManagerElement extends
    */
   private async updateMenuState_(requestId: number): Promise<void> {
     const [isActiveTabInSplit, canPaste] = await Promise.all([
-      BookmarkManagerApiProxyImpl.getInstance().isActiveTabInSplit(),
+      this.isCommandSupported_(Command.OPEN_SPLIT_VIEW) ?
+          BookmarkManagerApiProxyImpl.getInstance().isActiveTabInSplit() :
+          Promise.resolve(false),
       this.computeCanPaste_(),
     ]);
     if (!this.isConnected || requestId !== this.menuOpenRequestId_) {
@@ -397,7 +453,7 @@ export class BookmarksCommandManagerElement extends
 
   private async computeCanPaste_(): Promise<boolean> {
     // Synthetic headings have no legacy ID and can't accept pasted items.
-    if (!this.canChangeList_()) {
+    if (!this.isCommandSupported_(Command.PASTE) || !this.canChangeList_()) {
       return false;
     }
     const state = this.getState();
@@ -535,7 +591,7 @@ export class BookmarksCommandManagerElement extends
             .then(highlightUpdatedItems);
         break;
       case Command.SORT:
-        chrome.bookmarkManagerPrivate.sortChildren(
+        BookmarkManagerApiProxyImpl.getInstance().sortChildren(
             getLegacyId(state.nodes[state.selectedFolder]));
         getToastManager().show(loadTimeData.getString('toastFolderSorted'));
         break;
@@ -548,10 +604,10 @@ export class BookmarksCommandManagerElement extends
             dialog => dialog.showAddDialog(true, state.selectedFolder));
         break;
       case Command.IMPORT:
-        chrome.bookmarkManagerPrivate.import();
+        BookmarkManagerApiProxyImpl.getInstance().importBookmarks();
         break;
       case Command.EXPORT:
-        chrome.bookmarkManagerPrivate.export();
+        BookmarkManagerApiProxyImpl.getInstance().exportBookmarks();
         break;
       case Command.HELP_CENTER:
         window.open('https://support.google.com/chrome/?p=bookmarks');
@@ -876,6 +932,9 @@ export class BookmarksCommandManagerElement extends
   }
 
   protected showDividerAfter_(command: Command): boolean {
+    if (!this.isCommandSupported_(command)) {
+      return false;
+    }
     const isSimplifiedItemOrTree = (this.menuSource_ === MenuSource.ITEM ||
                                     this.menuSource_ === MenuSource.TREE) &&
         loadTimeData.getBoolean('menuSimplification');
