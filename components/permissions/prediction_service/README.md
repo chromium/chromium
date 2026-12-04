@@ -129,13 +129,13 @@ The AIv4 model itself has a preceding dependency: it requires text embeddings ge
 
 The on-device prediction models are delivered and executed through a set of classes that interact with the `//components/optimization_guide` component.
 
-The model handlers and encoders of the prediction service build upon two main abstractions from the optimization guide:
+The model handlers and encoders of the prediction service use the following Optimization Guide classes:
 
 - **`optimization_guide::ModelHandler`**: This is the primary interface for a feature that uses an on-device model. It is responsible for observing model updates from the `OptimizationGuideModelProvider`, managing the model's lifecycle, and posting inference tasks to a background thread. `PredictionModelHandler` and `PermissionsAiv4Handler` are implementations of this class.
 
 - **`optimization_guide::BaseModelExecutor`**: This class handles the low-level details of TFLite model execution. It loads the model file, runs the interpreter, and delegates the feature-specific logic of data transformation to its subclasses via `Preprocess` and `Postprocess` methods. Implementations in this component include `PredictionModelExecutor` and `PermissionsAiEncoderBase`.
 
-  - **`optimization_guide::SignatureModelExecutor`**: A specialized version of `BaseModelExecutor` for models that use named input/output tensors (signatures) instead of indexed tensors. The `PredictionSignatureModelExecutor` is an implementation of this class.
+- **`optimization_guide::SignatureModelExecutor`**: A `TFLiteEngineModelExecutor` subclass alongside `BaseModelExecutor` for models that use named input/output tensors (signatures) instead of indexed tensors. The `PredictionSignatureModelExecutor` is an implementation of this class.
 
 ## Testing
 

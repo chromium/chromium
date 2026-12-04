@@ -64,6 +64,7 @@ static_library("inference") {
     "model_validator.cc",
     "model_validator.h",
     "signature_model_executor.h",
+    "tflite_engine_model_executor.h",
     "tflite_model_executor.h",
   ]
   public_deps = [
