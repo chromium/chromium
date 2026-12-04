@@ -810,6 +810,25 @@ _FLAG_CONFLICT_GROUPS = (
   frozenset({'--env', '--env-config'}),
   frozenset(
     {
+      '--browser-cache',
+      '--browser-cache-dir',
+      '--profile-seed',
+      '--user-data-dir',
+    }
+  ),
+  # Kept separate from the cache-dir/profile-seed group since these control
+  # cache clearing; jobs using --profile-seed against a shard with
+  # --keep-browser-cache must also pass --clear-browser-cache.
+  frozenset(
+    {
+      '--clear-browser-cache',
+      '--clear-browser-cache-dir',
+      '--keep-browser-cache',
+      '--no-clear-browser-cache',
+    }
+  ),
+  frozenset(
+    {
       '--cool-down',
       '--cool-down-threshold',
       '--cool-down-time',
