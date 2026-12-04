@@ -6,13 +6,20 @@
 
 #include "base/rand_util.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_css_style_sheet_init.h"
 #include "third_party/blink/renderer/core/css/css_property_name.h"
+#include "third_party/blink/renderer/core/css/css_style_sheet.h"
 #include "third_party/blink/renderer/core/css/css_test_helpers.h"
+#include "third_party/blink/renderer/core/css/properties/longhands.h"
+#include "third_party/blink/renderer/core/css/resolver/style_builder.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver_state.h"
+#include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
+#include "third_party/blink/renderer/core/style/style_image.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/geometry/calculation_expression_node.h"
 #include "third_party/blink/renderer/platform/geometry/calculation_value.h"
 #include "third_party/blink/renderer/platform/geometry/length.h"
@@ -434,6 +441,67 @@ TEST_F(MatchedPropertiesCacheTest, CalcValueSignedZeroNotEquated) {
   cache.Add(key, style, *parent_pos);
   EXPECT_TRUE(cache.Find(key, style, *parent_pos));
   EXPECT_FALSE(cache.Find(key, style, *parent_neg));
+}
+
+TEST_F(MatchedPropertiesCacheTest, LocalMaskImageNotSharedAcrossTreeScopes) {
+  SetBodyInnerHTML(R"HTML(
+    <div id="host"></div>
+    <svg><mask id="m"/></svg>
+    <div id="doc-target" class="masked"></div>
+  )HTML");
+
+  auto& shadow =
+      GetElementById("host")->AttachShadowRootForTesting(ShadowRootMode::kOpen);
+  shadow.SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <svg><mask id="m"/></svg>
+    <div id="target" class="masked"></div>
+  )HTML");
+
+  CSSStyleSheet* sheet = CSSStyleSheet::Create(
+      GetDocument(), CSSStyleSheetInit::Create(), ASSERT_NO_EXCEPTION);
+  sheet->replaceSync(".masked { mask-image: url(#m); }", ASSERT_NO_EXCEPTION);
+  HeapVector<Member<CSSStyleSheet>> sheets{sheet};
+  shadow.SetAdoptedStyleSheetsForTesting(sheets);
+  GetDocument().SetAdoptedStyleSheetsForTesting(sheets);
+
+  UpdateAllLifecyclePhasesForTest();
+
+  const StyleImage* shadow_image =
+      shadow.getElementById(AtomicString("target"))
+          ->ComputedStyleRef()
+          .MaskLayers()
+          .GetImage();
+  const StyleImage* doc_image =
+      GetElementById("doc-target")->ComputedStyleRef().MaskLayers().GetImage();
+  ASSERT_TRUE(shadow_image);
+  ASSERT_TRUE(doc_image);
+  EXPECT_NE(shadow_image->Data(), nullptr);
+  EXPECT_NE(doc_image->Data(), nullptr);
+  EXPECT_NE(shadow_image->Data(), doc_image->Data());
+}
+
+TEST_F(MatchedPropertiesCacheTest, LocalMaskImageCacheability) {
+  auto is_cacheable = [&](const String& value_text, bool dark = false) {
+    const CSSValue* parsed = css_test_helpers::ParseLonghand(
+        GetDocument(), GetCSSPropertyMaskImage(), value_text);
+    EXPECT_TRUE(parsed);
+    StyleRequest request(&InitialStyle());
+    request.layout_parent_override = &InitialStyle();
+    StyleResolverState state(GetDocument(), *GetDocument().body(),
+                             /*style_recalc_context=*/nullptr, request);
+    state.CreateNewStyle(InitialStyle(), InitialStyle());
+    state.StyleBuilder().SetDarkColorScheme(dark);
+    StyleBuilder::ApplyProperty(GetCSSPropertyMaskImage(), state, *parsed);
+    return MatchedPropertiesCache::IsCacheable(state);
+  };
+
+  EXPECT_FALSE(is_cacheable("url(#m)"));
+  EXPECT_FALSE(is_cacheable("url(https://example.com/mask.png), url(#m)"));
+  EXPECT_TRUE(is_cacheable("url(https://example.com/mask.png)"));
+  EXPECT_FALSE(
+      is_cacheable("light-dark(url(#m), url(https://example.com/mask.png))"));
+  EXPECT_TRUE(is_cacheable(
+      "light-dark(url(#m), url(https://example.com/mask.png))", /*dark=*/true));
 }
 
 }  // namespace blink

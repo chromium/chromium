@@ -184,10 +184,7 @@ class CORE_EXPORT StyleResolverState {
 
   void LoadPendingResources();
 
-  StyleImage* GetStyleImage(CSSPropertyID property_id, const CSSValue& value) {
-    return element_style_resources_.GetStyleImage(property_id,
-                                                  ResolveGradients(value));
-  }
+  StyleImage* GetStyleImage(CSSPropertyID, const CSSValue&);
   SVGResource* GetSVGResource(CSSPropertyID, const cssvalue::CSSURIValue&);
 
   FontBuilder& GetFontBuilder() { return font_builder_; }

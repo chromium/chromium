@@ -29,6 +29,7 @@
 #include "third_party/blink/renderer/core/css/css_gradient_value.h"
 #include "third_party/blink/renderer/core/css/css_identifier_value.h"
 #include "third_party/blink/renderer/core/css/css_image_set_value.h"
+#include "third_party/blink/renderer/core/css/css_image_value.h"
 #include "third_party/blink/renderer/core/css/css_light_dark_value_pair.h"
 #include "third_party/blink/renderer/core/css/css_property_value_set.h"
 #include "third_party/blink/renderer/core/css/css_uri_value.h"
@@ -349,6 +350,21 @@ void StyleResolverState::LoadPendingResources() {
 
   element_style_resources_.LoadPendingResources(StyleBuilder(),
                                                 CssToLengthConversionData());
+}
+
+StyleImage* StyleResolverState::GetStyleImage(CSSPropertyID property_id,
+                                              const CSSValue& value) {
+  const CSSValue& resolved_value = ResolveGradients(value);
+  if (property_id == CSSPropertyID::kMaskImage) {
+    // Local mask-image references resolve against the element's
+    // OriginatingTreeScope() in ElementStyleResources::LoadMaskSource(), so
+    // the resulting style cannot be cached in the MatchedPropertiesCache.
+    if (const auto* image_value = DynamicTo<CSSImageValue>(resolved_value);
+        image_value && image_value->IsLocal(GetDocument())) {
+      SetHasTreeScopedReference();
+    }
+  }
+  return element_style_resources_.GetStyleImage(property_id, resolved_value);
 }
 
 SVGResource* StyleResolverState::GetSVGResource(
