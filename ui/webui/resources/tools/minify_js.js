@@ -60,6 +60,7 @@ async function main() {
   const options = {
     in_folder: {type: 'string'},
     out_folder: {type: 'string'},
+    no_ascii_only: {type: 'boolean', default: false},
   };
   const parsed = parseArgs({options, allowPositionals: true});
   const args = parsed.values;
@@ -72,6 +73,14 @@ async function main() {
     mangle: false,
     module: true,
     format: {
+      // Escape non-ASCII characters in string/regex literals, untagged template
+      // literals, and identifiers (Terser intentionally leaves tagged templates
+      // such as `html`...`` and preserved license comments raw to preserve
+      // `strings.raw`). A single code point > U+00FF (e.g. \u200b, \u3000)
+      // forces Blink's ParkableString and V8 to widen the entire script from
+      // 1-byte Latin-1 to 2-byte UTF-16, while U+0080..U+00FF bytes stay 8-bit
+      // Latin-1 but still defeat pure-ASCII zero-decode fast paths.
+      ascii_only: !args['no_ascii_only'],
       comments: '/Copyright|license|LICENSE/',
     },
   };

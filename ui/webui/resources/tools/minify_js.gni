@@ -31,13 +31,16 @@ template("minify_js") {
     outputs += [ out_manifest ]
 
     args = [
-             "--in_folder",
-             rebase_path(in_folder, root_build_dir),
-             "--out_folder",
-             rebase_path(out_folder, root_build_dir),
-             "--out_manifest",
-             rebase_path(out_manifest, root_build_dir),
-             "--in_files",
-           ] + invoker.in_files
+      "--in_folder",
+      rebase_path(in_folder, root_build_dir),
+      "--out_folder",
+      rebase_path(out_folder, root_build_dir),
+      "--out_manifest",
+      rebase_path(out_manifest, root_build_dir),
+    ]
+    if (defined(invoker.ascii_only) && !invoker.ascii_only) {
+      args += [ "--no_ascii_only" ]
+    }
+    args += [ "--in_files" ] + invoker.in_files
   }
 }

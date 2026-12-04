@@ -61,6 +61,58 @@ class MinifyJsTest(unittest.TestCase):
       ["tests/minify_js/foo_expected.js", "tests/minify_js/bar_expected.js"],
     )
 
+  def _minify_snippet(self, filename, source, extra_args=()):
+    in_folder = os.path.join(self._out_dir, "in")
+    os.makedirs(in_folder, exist_ok=True)
+    with open(
+      os.path.join(in_folder, filename), "w", encoding="utf-8", newline=""
+    ) as handle:
+      handle.write(source)
+
+    manifest_path = os.path.join(self._out_dir, "manifest.json")
+    minify_js.main(
+      [
+        "--in_folder",
+        in_folder,
+        "--out_folder",
+        self._out_dir,
+        "--out_manifest",
+        manifest_path,
+        *extra_args,
+        "--in_files",
+        filename,
+      ]
+    )
+    return self._read_file(os.path.join(self._out_dir, filename))
+
+  def testAsciiOnlyEscapesStringLiterals(self):
+    actual = self._minify_snippet(
+      "non_ascii.js",
+      'export const nbsp = "\u00a0";\n'
+      'export const zwsp = "\u200b";\n'
+      'export const tpl = `sum:\u2211`;\n'
+      'export const re = /[\u200b\u00a0]/;\n',
+    )
+    self.assertTrue(actual.isascii(), f"Expected ASCII-only output: {actual!r}")
+    self.assertIn("\\xa0", actual.lower())
+    self.assertIn("\\u200b", actual.lower())
+    self.assertIn("\\u2211", actual.lower())
+
+    tagged = self._minify_snippet(
+      "tagged.js",
+      "export const tagged = html`sum:\u2211`;\n",
+    )
+    self.assertIn("html`sum:\u2211`", tagged)
+
+  def testNoAsciiOnlyPreservesNonAscii(self):
+    actual = self._minify_snippet(
+      "ja_map.js",
+      'export const ja = "あいう\u200b";\n',
+      extra_args=["--no_ascii_only"],
+    )
+    self.assertIn("あいう\u200b", actual)
+    self.assertNotIn("\\u3042", actual.lower())
+
 
 if __name__ == "__main__":
   unittest.main()

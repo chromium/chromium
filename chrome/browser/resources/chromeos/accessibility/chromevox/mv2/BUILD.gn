@@ -265,6 +265,10 @@ bundle_js("bundle_js_background") {
 minify_js("minify_js_background") {
   visibility = [ ":build" ]
 
+  # ja_phonetic_map.js contains ~96k Japanese characters that are already
+  # UTF-16 in V8 and would expand by ~288 KB uncompressed if \uXXXX-escaped.
+  ascii_only = false
+
   deps = [ ":bundle_js_background" ]
   in_folder = "$target_gen_dir/bundle/background"
   in_files = [ "es6_loader.rollup.js" ]
