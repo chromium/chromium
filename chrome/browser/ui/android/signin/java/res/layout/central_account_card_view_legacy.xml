@@ -33,21 +33,31 @@ found in the LICENSE file.
 
         </FrameLayout>
 
-        <TextView
-            android:id="@+id/central_account_primary_text"
-            android:layout_width="wrap_content"
+        <!-- One stop for screen readers when the card has a description. -->
+        <LinearLayout
+            android:id="@+id/central_account_texts"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center"
-            android:textAlignment="center"
-            android:textAppearance="@style/TextAppearance.TextLarge.Primary"/>
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/central_account_secondary_text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:textAlignment="center"
-            android:textAppearance="@style/TextAppearance.TextSmall.Secondary"/>
+            <TextView
+                android:id="@+id/central_account_primary_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textAlignment="center"
+                android:textAppearance="@style/TextAppearance.TextLarge.Primary"/>
+
+            <TextView
+                android:id="@+id/central_account_secondary_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textAlignment="center"
+                android:textAppearance="@style/TextAppearance.TextSmall.Secondary"/>
+
+        </LinearLayout>
 
     </LinearLayout>
 

@@ -1562,7 +1562,7 @@ public class ManageSyncSettingsTest {
                     Criteria.checkThat(pill, notNullValue());
                     Criteria.checkThat(pill.getVisibility(), is(View.GONE));
                     Criteria.checkThat(
-                            getCentralAccountCard(fragment).getContentDescription(), nullValue());
+                            getCentralAccountTexts(fragment).getContentDescription(), nullValue());
                 });
 
         // Resolve the error while the page is open. This also leaves no error for later tests.
@@ -1598,10 +1598,10 @@ public class ManageSyncSettingsTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     TextView pill = getAiTierPill(fragment);
-                    View card = getCentralAccountCard(fragment);
+                    View texts = getCentralAccountTexts(fragment);
                     Assert.assertEquals(
                             AiSubscriptionTierNames.getShortName(1), pill.getText().toString());
-                    // Screen readers get the tier from the card's description, not from the pill.
+                    // Screen readers get the tier from the card's texts, not from the pill.
                     Assert.assertEquals(
                             View.IMPORTANT_FOR_ACCESSIBILITY_NO,
                             pill.getImportantForAccessibility());
@@ -1612,9 +1612,9 @@ public class ManageSyncSettingsTest {
                                     TestAccounts.ACCOUNT1.getFullName(),
                                     TestAccounts.ACCOUNT1.getEmail(),
                                     AiSubscriptionTierNames.getFullName(1)),
-                            card.getContentDescription().toString());
-                    Assert.assertTrue(card.isScreenReaderFocusable());
-                    Assert.assertFalse(card.isFocusable());
+                            texts.getContentDescription().toString());
+                    Assert.assertTrue(texts.isScreenReaderFocusable());
+                    Assert.assertFalse(texts.isFocusable());
                 });
     }
 
@@ -1770,9 +1770,9 @@ public class ManageSyncSettingsTest {
         return fragment.getActivity().findViewById(R.id.central_account_ai_tier_pill);
     }
 
-    /** Returns the central account card. Must be called on the UI thread. */
-    private static View getCentralAccountCard(ManageSyncSettings fragment) {
-        return fragment.getActivity().findViewById(R.id.central_account_card);
+    /** Returns the texts container of the central account card. Must be called on the UI thread. */
+    private static View getCentralAccountTexts(ManageSyncSettings fragment) {
+        return fragment.getActivity().findViewById(R.id.central_account_texts);
     }
 
     /** Returns whether the image shown by the central account card has the AI tier ring. */

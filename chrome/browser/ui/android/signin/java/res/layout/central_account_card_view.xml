@@ -41,31 +41,41 @@ found in the LICENSE file.
 
         </FrameLayout>
 
-        <!-- The AI tier pill, below the ring. Screen readers get the tier
-             from the card's description. -->
-        <TextView
-            android:id="@+id/central_account_ai_tier_pill"
-            style="@style/AiTierPill"
-            android:layout_width="wrap_content"
+        <!-- One stop for screen readers when the card has a description. -->
+        <LinearLayout
+            android:id="@+id/central_account_texts"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:layout_marginBottom="8dp"/>
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/central_account_primary_text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:textAlignment="center"
-            android:textAppearance="@style/TextAppearance.TextLarge.Primary"/>
+            <!-- The AI tier pill, below the ring. Screen readers get the tier
+                 from the card's description. -->
+            <TextView
+                android:id="@+id/central_account_ai_tier_pill"
+                style="@style/AiTierPill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:layout_marginBottom="8dp"/>
 
-        <TextView
-            android:id="@+id/central_account_secondary_text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:textAlignment="center"
-            android:textAppearance="@style/TextAppearance.TextSmall.Secondary"/>
+            <TextView
+                android:id="@+id/central_account_primary_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textAlignment="center"
+                android:textAppearance="@style/TextAppearance.TextLarge.Primary"/>
+
+            <TextView
+                android:id="@+id/central_account_secondary_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textAlignment="center"
+                android:textAppearance="@style/TextAppearance.TextSmall.Secondary"/>
+
+        </LinearLayout>
 
     </LinearLayout>
 

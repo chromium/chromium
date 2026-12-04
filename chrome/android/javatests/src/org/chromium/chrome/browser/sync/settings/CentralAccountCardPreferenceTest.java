@@ -286,7 +286,7 @@ public class CentralAccountCardPreferenceTest {
         View view = bind(createProfileData(FULL_NAME, /* hasAiTierRing= */ false, /* tier= */ 0));
 
         assertNull(view.findViewById(R.id.central_account_ai_tier_pill));
-        assertNull(view.findViewById(R.id.central_account_card).getContentDescription());
+        assertNull(view.findViewById(R.id.central_account_texts).getContentDescription());
     }
 
     private static void assertNoAiTierPill(View view) {
@@ -294,11 +294,11 @@ public class CentralAccountCardPreferenceTest {
         assertEquals(View.GONE, pill.getVisibility());
     }
 
-    /** Checks that the card has no description, so that screen readers read its texts. */
+    /** Checks that the card's texts have no description, so that screen readers read their text. */
     private static void assertNoDescription(View view) {
-        View card = view.findViewById(R.id.central_account_card);
-        assertNull(card.getContentDescription());
-        assertFalse(card.isScreenReaderFocusable());
+        View texts = view.findViewById(R.id.central_account_texts);
+        assertNull(texts.getContentDescription());
+        assertFalse(texts.isScreenReaderFocusable());
         assertTextsImportance(view, View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
     }
 
@@ -312,12 +312,17 @@ public class CentralAccountCardPreferenceTest {
                         EMAIL));
     }
 
-    /** Checks that the card is one stop for screen readers, which read {@code description}. */
+    /**
+     * Checks that the card's texts are one stop for screen readers, which read {@code description}.
+     */
     private static void assertDescription(View view, String description) {
+        View texts = view.findViewById(R.id.central_account_texts);
+        assertEquals(description, texts.getContentDescription().toString());
+        assertTrue(texts.isScreenReaderFocusable());
+        assertFalse(texts.isFocusable());
         View card = view.findViewById(R.id.central_account_card);
-        assertEquals(description, card.getContentDescription().toString());
-        assertTrue(card.isScreenReaderFocusable());
-        assertFalse(card.isFocusable());
+        assertNull(card.getContentDescription());
+        assertFalse(card.isScreenReaderFocusable());
         // The description replaces the texts.
         assertTextsImportance(view, View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     }

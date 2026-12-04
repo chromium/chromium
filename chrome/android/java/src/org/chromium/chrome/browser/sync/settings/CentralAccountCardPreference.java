@@ -133,11 +133,12 @@ public class CentralAccountCardPreference extends Preference
                                 showsPill ? mPrimaryAccount.getAiTierFullName() : "")
                         : null;
 
-        // As for TabCardLabelView, the texts aren't read separately when the card has a
-        // description: the card is then one stop for screen readers, without keyboard focus.
-        View card = holder.findViewById(R.id.central_account_card);
-        card.setContentDescription(description);
-        card.setScreenReaderFocusable(description != null);
+        // As for TabCardLabelView, the texts aren't read separately when they have a
+        // description: they are then one stop for screen readers, without keyboard focus. The
+        // avatar is its own stop when it is tappable, so the description goes on the texts only.
+        View texts = holder.findViewById(R.id.central_account_texts);
+        texts.setContentDescription(description);
+        texts.setScreenReaderFocusable(description != null);
         int textImportance =
                 description == null
                         ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
