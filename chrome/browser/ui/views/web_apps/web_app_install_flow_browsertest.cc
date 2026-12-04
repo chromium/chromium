@@ -4,9 +4,15 @@
 
 #include <memory>
 #include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "base/auto_reset.h"
 #include "base/files/file_util.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
@@ -19,9 +25,13 @@
 #include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/banners/test_app_banner_manager_desktop.h"
+#include "chrome/browser/picture_in_picture/document_picture_in_picture_mixin_test_base.h"
+#include "chrome/browser/picture_in_picture/picture_in_picture_occlusion_tracker.h"
+#include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -31,7 +41,7 @@
 #include "chrome/browser/ui/views/page_action/page_action_view.h"
 #include "chrome/browser/ui/views/page_action/test_support/page_action_test_accessor.h"
 #include "chrome/browser/ui/views/web_apps/progress_delay.h"
-#include "chrome/browser/ui/views/web_apps/web_app_install_dialog_delegate.h"
+#include "chrome/browser/ui/views/web_apps/web_app_dialog_test_utils.h"
 #include "chrome/browser/ui/views/web_apps/web_app_install_flow_dialog_delegate.h"
 #include "chrome/browser/ui/views/web_apps/web_app_install_options_view.h"
 #include "chrome/browser/ui/views/web_apps/web_app_install_progress_view.h"
@@ -39,23 +49,33 @@
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
 #include "chrome/browser/ui/web_applications/web_app_browsertest_base.h"
 #include "chrome/browser/ui/web_applications/web_app_dialog_utils.h"
+#include "chrome/browser/ui/web_applications/web_app_dialogs.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_test_observers.h"
 #include "chrome/browser/web_applications/web_app_command_manager.h"
+#include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
+#include "chrome/browser/web_applications/web_app_screenshot_fetcher.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/url_constants.h"
+#include "chrome/test/base/mixin_based_in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/constrained_window/constrained_window_views.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "components/webapps/browser/banners/app_banner_manager.h"
 #include "components/webapps/browser/install_result_code.h"
+#include "components/webapps/browser/installable/installable_metrics.h"
+#include "components/webapps/browser/installable/ml_install_operation_tracker.h"
 #include "components/webapps/browser/installable/ml_install_result_reporter.h"
+#include "components/webapps/browser/installable/ml_installability_promoter.h"
+#include "content/public/browser/document_picture_in_picture_window_controller.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/dialog_model.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
@@ -64,6 +84,8 @@
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/types/event_type.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/views/bubble/bubble_dialog_model_host.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/checkbox.h"
@@ -1326,6 +1348,222 @@ INSTANTIATE_TEST_SUITE_P(
     });
 
 #endif  // BUILDFLAG(IS_WIN)
+
+class SimpleScreenshotFetcher : public WebAppScreenshotFetcher {
+ public:
+  SimpleScreenshotFetcher() = default;
+  ~SimpleScreenshotFetcher() override = default;
+
+  void GetScreenshot(
+      int index,
+      base::OnceCallback<void(SkBitmap, std::optional<std::u16string>)>
+          callback) override {
+    SkBitmap bitmap;
+    bitmap.allocN32Pixels(sizes_[index].width(), sizes_[index].height());
+    bitmap.eraseColor(SK_ColorGREEN);
+    std::move(callback).Run(std::move(bitmap), u"Test Screenshot");
+  }
+
+  const std::vector<gfx::Size>& GetScreenshotSizes() override { return sizes_; }
+
+  base::WeakPtr<WebAppScreenshotFetcher> GetWeakPtr() {
+    return weak_ptr_factory_.GetWeakPtr();
+  }
+
+ private:
+  std::vector<gfx::Size> sizes_ = {gfx::Size(300, 300)};
+  base::WeakPtrFactory<SimpleScreenshotFetcher> weak_ptr_factory_{this};
+};
+
+std::unique_ptr<WebAppInstallInfo> CreateTestInstallInfo() {
+  auto install_info = WebAppInstallInfo::CreateWithStartUrlForTesting(
+      GURL("https://example.com"));
+  install_info->title = u"Test App";
+  install_info->description = u"This is a test app";
+  return install_info;
+}
+
+std::unique_ptr<webapps::MlInstallOperationTracker> CreateInstallTracker(
+    content::WebContents* web_contents) {
+  return webapps::MLInstallabilityPromoter::FromWebContents(web_contents)
+      ->RegisterCurrentInstallForWebContents(
+          webapps::WebappInstallSource::OMNIBOX_INSTALL_ICON);
+}
+
+void ExpectPopupResizeClosesDialog(
+    content::WebContents* opener_web_contents,
+    const GURL& url,
+    InstallDialogType dialog_type,
+    base::WeakPtr<WebAppScreenshotFetcher> screenshot_fetcher,
+    const gfx::Rect& resized_bounds) {
+  ui_test_utils::BrowserCreatedObserver browser_observer;
+  base::expected<content::WebContents*, std::string> popup_value =
+      OpenPopupOfSize(opener_web_contents, url, /*width=*/600, /*height=*/600);
+  ASSERT_TRUE(popup_value.has_value());
+  content::WebContents* popup_contents = popup_value.value();
+  ASSERT_TRUE(content::WaitForLoadStop(popup_contents));
+  BrowserWindowInterface* popup_browser = browser_observer.Wait();
+  ASSERT_NE(popup_browser, nullptr);
+
+  views::NamedWidgetShownWaiter widget_waiter(
+      views::test::AnyWidgetTestPasskey{}, "WebAppInstallFlowDialog");
+  base::test::TestFuture<bool, std::unique_ptr<WebAppInstallInfo>,
+                         WebAppInstallationAcceptanceResultCallback>
+      dialog_future;
+  WebAppInstallFlowDialogDelegate::Show(
+      popup_contents, CreateTestInstallInfo(),
+      CreateInstallTracker(popup_contents), dialog_future.GetCallback(),
+      PwaInProductHelpState::kNotShown, std::move(screenshot_fetcher),
+      /*show_initiating_origin=*/false, dialog_type, InstallOsType::kOther,
+      std::make_unique<ProgressDelay>(base::Seconds(0), /*steps=*/1),
+      std::nullopt, std::nullopt);
+
+  views::Widget* widget = widget_waiter.WaitIfNeededAndGet();
+  ASSERT_NE(widget, nullptr);
+  EXPECT_FALSE(dialog_future.IsReady());
+
+  base::HistogramTester histograms;
+  views::test::WidgetDestroyedWaiter destroy_waiter(widget);
+  ui_test_utils::SetAndWaitForBounds(*popup_browser, resized_bounds);
+  destroy_waiter.Wait();
+
+  ASSERT_TRUE(dialog_future.Wait());
+  EXPECT_FALSE(dialog_future.Get<bool>());
+  histograms.ExpectUniqueSample(
+      "WebApp.InstallConfirmation.CloseReason",
+      views::Widget::ClosedReason::kCloseButtonClicked, 1);
+  histograms.ExpectUniqueSample("WebApp.InstallFlow.DropOffStep",
+                                InstallDialogStep::kInstallDialog, 1);
+}
+
+void ExpectPopupAutoClosesDialog(
+    content::WebContents* opener_web_contents,
+    const GURL& url,
+    const gfx::Size& popup_size,
+    InstallDialogType dialog_type,
+    base::WeakPtr<WebAppScreenshotFetcher> screenshot_fetcher) {
+  base::expected<content::WebContents*, std::string> popup_value =
+      OpenPopupOfSize(opener_web_contents, url, popup_size.width(),
+                      popup_size.height());
+  ASSERT_TRUE(popup_value.has_value());
+  content::WebContents* popup_contents = popup_value.value();
+  ASSERT_TRUE(content::WaitForLoadStop(popup_contents));
+
+  base::HistogramTester histograms;
+  views::AnyWidgetObserver widget_observer(views::test::AnyWidgetTestPasskey{});
+  base::RunLoop run_loop;
+  widget_observer.set_closing_callback(
+      base::BindLambdaForTesting([&](views::Widget* widget) {
+        if (widget->GetName() == "WebAppInstallFlowDialog") {
+          run_loop.Quit();
+        }
+      }));
+
+  base::test::TestFuture<bool, std::unique_ptr<WebAppInstallInfo>,
+                         WebAppInstallationAcceptanceResultCallback>
+      dialog_future;
+  WebAppInstallFlowDialogDelegate::Show(
+      popup_contents, CreateTestInstallInfo(),
+      CreateInstallTracker(popup_contents), dialog_future.GetCallback(),
+      PwaInProductHelpState::kNotShown, std::move(screenshot_fetcher),
+      /*show_initiating_origin=*/false, dialog_type, InstallOsType::kOther,
+      std::make_unique<ProgressDelay>(base::Seconds(0), /*steps=*/1),
+      std::nullopt, std::nullopt);
+  run_loop.Run();
+
+  ASSERT_TRUE(dialog_future.Wait());
+  EXPECT_FALSE(dialog_future.Get<bool>());
+  histograms.ExpectUniqueSample(
+      "WebApp.InstallConfirmation.CloseReason",
+      views::Widget::ClosedReason::kCloseButtonClicked, 1);
+  histograms.ExpectUniqueSample("WebApp.InstallFlow.DropOffStep",
+                                InstallDialogStep::kInstallDialog, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(WebAppInstallFlowBrowserTest,
+                       WindowSizeLoweringClosesDialog) {
+  // Make the size of the popup window too small for the dialog.
+  ExpectPopupResizeClosesDialog(
+      browser()->GetTabStripModel()->GetActiveWebContents(),
+      embedded_https_test_server().GetURL("/empty.html"),
+      InstallDialogType::kSimple, /*screenshot_fetcher=*/nullptr,
+      gfx::Rect(100, 100));
+}
+
+IN_PROC_BROWSER_TEST_F(WebAppInstallFlowBrowserTest,
+                       WindowResizeTo240ClosesDialog) {
+  SimpleScreenshotFetcher screenshot_fetcher;
+  // Resize popup window to 240px height where the origin would be occluded.
+  ExpectPopupResizeClosesDialog(
+      browser()->GetTabStripModel()->GetActiveWebContents(),
+      embedded_https_test_server().GetURL("/empty.html"),
+      InstallDialogType::kDetailed, screenshot_fetcher.GetWeakPtr(),
+      gfx::Rect(600, 240));
+}
+
+IN_PROC_BROWSER_TEST_F(WebAppInstallFlowBrowserTest,
+                       SmallPopupClosesDialogAutomatically) {
+  ExpectPopupAutoClosesDialog(
+      browser()->GetTabStripModel()->GetActiveWebContents(),
+      embedded_https_test_server().GetURL("/empty.html"), gfx::Size(200, 100),
+      InstallDialogType::kSimple, /*screenshot_fetcher=*/nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(WebAppInstallFlowBrowserTest,
+                       ShortPopupClosesDialogAutomatically) {
+  SimpleScreenshotFetcher screenshot_fetcher;
+  ExpectPopupAutoClosesDialog(
+      browser()->GetTabStripModel()->GetActiveWebContents(),
+      embedded_https_test_server().GetURL("/empty.html"), gfx::Size(600, 240),
+      InstallDialogType::kDetailed, screenshot_fetcher.GetWeakPtr());
+}
+
+class PictureInPictureInstallFlowDialogOcclusionTest
+    : public MixinBasedInProcessBrowserTest {
+ protected:
+  DocumentPictureInPictureMixinTestBase picture_in_picture_test_base_{
+      &mixin_host_};
+};
+
+IN_PROC_BROWSER_TEST_F(PictureInPictureInstallFlowDialogOcclusionTest,
+                       PipWindowCloses) {
+  picture_in_picture_test_base_.NavigateToURLAndEnterPictureInPicture(
+      browser());
+  auto* pip_web_contents =
+      picture_in_picture_test_base_.window_controller()->GetChildWebContents();
+  ASSERT_NE(nullptr, pip_web_contents);
+  picture_in_picture_test_base_.WaitForPageLoad(pip_web_contents);
+
+  views::NamedWidgetShownWaiter widget_waiter(
+      views::test::AnyWidgetTestPasskey{}, "WebAppInstallFlowDialog");
+  base::test::TestFuture<bool, std::unique_ptr<WebAppInstallInfo>,
+                         WebAppInstallationAcceptanceResultCallback>
+      dialog_future;
+  content::WebContents* active_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  WebAppInstallFlowDialogDelegate::Show(
+      active_contents, CreateTestInstallInfo(),
+      CreateInstallTracker(active_contents), dialog_future.GetCallback(),
+      PwaInProductHelpState::kNotShown,
+      /*screenshot_fetcher=*/nullptr, /*show_initiating_origin=*/false,
+      InstallDialogType::kSimple, InstallOsType::kOther,
+      std::make_unique<ProgressDelay>(base::Seconds(0), /*steps=*/1),
+      std::nullopt, std::nullopt);
+  views::Widget* widget = widget_waiter.WaitIfNeededAndGet();
+  ASSERT_NE(nullptr, widget);
+  EXPECT_FALSE(dialog_future.IsReady());
+
+  // Occlude the dialog with the picture-in-picture window and verify the PiP
+  // window closes while the install dialog remains open.
+  base::WeakPtr<views::Widget> weak_widget = widget->GetWeakPtr();
+  PictureInPictureWindowManager::GetInstance()
+      ->GetOcclusionTracker()
+      ->SetWidgetOcclusionStateForTesting(widget, /*occluded=*/true);
+  EXPECT_TRUE(picture_in_picture_test_base_.AwaitPipWindowClosedSuccessfully());
+  ASSERT_TRUE(weak_widget);
+  EXPECT_TRUE(weak_widget->IsVisible());
+  EXPECT_FALSE(dialog_future.IsReady());
+}
 
 }  // namespace
 

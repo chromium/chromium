@@ -120,6 +120,7 @@ source_set("browser_tests") {
     ":web_app_uninstall_dialog_view",
     ":web_app_update_identity_view",
     ":web_app_update_review_dialog",
+    ":web_apps",
     "//base",
     "//chrome/browser/apps/link_capturing:test_support",
     "//chrome/browser/banners:test_support",

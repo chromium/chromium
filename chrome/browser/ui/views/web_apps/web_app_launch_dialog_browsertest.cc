@@ -6,6 +6,7 @@
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/test_future.h"
+#include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -22,6 +23,13 @@
 #include "ui/views/test/widget_test.h"
 #include "ui/views/widget/any_widget_observer.h"
 #include "ui/views/widget/widget.h"
+
+#if BUILDFLAG(IS_MAC)
+#include "base/location.h"
+#include "base/memory/weak_ptr.h"
+#include "base/task/sequenced_task_runner.h"
+#include "ui/views/test/dialog_test.h"
+#endif
 
 namespace web_app {
 namespace {
@@ -109,6 +117,49 @@ IN_PROC_BROWSER_TEST_F(WebAppLaunchDialogBrowserTest,
   ASSERT_TRUE(dialog_future.Wait());
   EXPECT_FALSE(dialog_future.Get());
 }
+
+#if BUILDFLAG(IS_MAC)
+// Verifies that the macOS 1x1 placeholder guard in
+// `IsWidgetCurrentSizeSmallerThanPreferredSize()` does not dismiss the dialog.
+IN_PROC_BROWSER_TEST_F(WebAppLaunchDialogBrowserTest,
+                       AppShimPlaceholderDoesNotCloseDialog) {
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_NE(web_contents, nullptr);
+
+  views::NamedWidgetShownWaiter widget_waiter(
+      views::test::AnyWidgetTestPasskey{}, "WebInstallLaunchDialog");
+  base::test::TestFuture<bool> dialog_future;
+  ShowWebInstallAppLaunchDialog(
+      web_contents, webapps::AppId("test_app"),
+      Profile::FromBrowserContext(web_contents->GetBrowserContext()),
+      "Test Application", MakeIcon(), dialog_future.GetCallback());
+
+  views::Widget* widget = widget_waiter.WaitIfNeededAndGet();
+  ASSERT_NE(widget, nullptr);
+
+  base::WeakPtr<views::Widget> weak_widget = widget->GetWeakPtr();
+  widget->SetBounds(gfx::Rect(0, 0, 1, 1));
+  ASSERT_TRUE(weak_widget);
+  ASSERT_EQ(widget->GetWindowBoundsInScreen(), gfx::Rect(0, 0, 1, 1));
+  // Drain any `CloseDialogAsIgnored()` task posted by
+  // `OnWidgetBoundsChanged()`.
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+
+  ASSERT_TRUE(weak_widget);
+  EXPECT_FALSE(weak_widget->IsClosed());
+  EXPECT_FALSE(dialog_future.IsReady());
+
+  views::test::WidgetDestroyedWaiter destroyed_waiter(weak_widget.get());
+  views::test::CancelDialog(weak_widget.get());
+  destroyed_waiter.Wait();
+  ASSERT_TRUE(dialog_future.Wait());
+  EXPECT_FALSE(dialog_future.Get());
+}
+#endif  // BUILDFLAG(IS_MAC)
 
 }  // namespace
 }  // namespace web_app
