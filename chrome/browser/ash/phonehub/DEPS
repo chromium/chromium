@@ -24,10 +24,13 @@ include_rules = [
   "+chrome/browser/profiles",
   "+chrome/browser/ui/ash/holding_space",
   "+chrome/browser/ui/webui/ash/multidevice_setup",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
+  # Only tests need this //chrome dependency.
+  ".*_unittest\\.cc": [
+    "+chrome/test/base",
+  ],
   # The keyed service factory is the //chrome seam for the sync and favicon
   # services that PhoneHubManager takes by constructor.
   "phone_hub_manager_factory\\.cc": [

@@ -22,7 +22,6 @@ include_rules = [
   "+chrome/browser/ui/ash/multi_user",
   "+chrome/browser/ui/ash/session",
   "+chrome/browser/ui/webui/ash/floating_workspace",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
@@ -35,5 +34,6 @@ specific_include_rules = {
   "floating_workspace_service_unittest\\.cc": [
     "+chrome/browser/ash/settings/scoped_cros_settings_test_helper.h",
     "+chrome/browser/prefs",
+    "+chrome/test/base",
   ]
 }
