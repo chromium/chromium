@@ -2,15 +2,21 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "base/auto_reset.h"
+#include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
@@ -23,6 +29,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/types/expected.h"
+#include "build/build_config.h"
 #include "components/web_package/mojom/web_bundle_parser.mojom.h"
 #include "components/web_package/signed_web_bundles/ed25519_public_key.h"
 #include "components/web_package/signed_web_bundles/signed_web_bundle_id.h"
@@ -31,12 +38,14 @@
 #include "components/web_package/test_support/signed_web_bundles/key_pair.h"
 #include "components/web_package/test_support/signed_web_bundles/signature_verifier_test_utils.h"
 #include "components/webapps/isolated_web_apps/error/uma_logging.h"
+#include "components/webapps/isolated_web_apps/error/unusable_swbn_file_error.h"
 #include "components/webapps/isolated_web_apps/identity/iwa_identity_validator.h"
 #include "components/webapps/isolated_web_apps/reading/response_reader.h"
 #include "components/webapps/isolated_web_apps/reading/response_reader_factory.h"
 #include "components/webapps/isolated_web_apps/reading/response_reader_registry.h"
 #include "components/webapps/isolated_web_apps/reading/signed_web_bundle_reader.h"
 #include "components/webapps/isolated_web_apps/reading/validator.h"
+#include "components/webapps/isolated_web_apps/test_support/fake_iwa_runtime_data_provider.h"
 #include "components/webapps/isolated_web_apps/test_support/signed_web_bundle_utils.h"
 #include "components/webapps/isolated_web_apps/test_support/signing_keys.h"
 #include "components/webapps/isolated_web_apps/test_support/test_iwa_client.h"
@@ -76,6 +85,126 @@ constexpr uint8_t kEd25519Signature[64] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 7, 7, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 7, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 7, 7, 0, 0};
+
+class CloseObservingResponseReader : public IsolatedWebAppResponseReader {
+ public:
+  CloseObservingResponseReader(
+      std::unique_ptr<IsolatedWebAppResponseReader> inner,
+      base::OnceClosure on_closed)
+      : inner_(std::move(inner)), on_closed_(std::move(on_closed)) {}
+
+  web_package::SignedWebBundleIntegrityBlock GetIntegrityBlock() override {
+    return inner_->GetIntegrityBlock();
+  }
+
+  void ReadResponse(const network::ResourceRequest& resource_request,
+                    ReadResponseCallback callback) override {
+    inner_->ReadResponse(resource_request, std::move(callback));
+  }
+
+  void Close(base::OnceClosure callback) override {
+    inner_->Close(std::move(callback).Then(std::move(on_closed_)));
+  }
+
+ private:
+  std::unique_ptr<IsolatedWebAppResponseReader> inner_;
+  base::OnceClosure on_closed_;
+};
+
+class CallbackInterceptingReaderFactory
+    : public IsolatedWebAppResponseReaderFactory {
+ public:
+  CallbackInterceptingReaderFactory(content::BrowserContext* context,
+                                    base::RepeatingClosure before_callback,
+                                    base::OnceClosure on_reader_closed)
+      : IsolatedWebAppResponseReaderFactory(context),
+        before_callback_(std::move(before_callback)),
+        on_reader_closed_(std::move(on_reader_closed)) {}
+
+  void CreateResponseReader(const base::FilePath& web_bundle_path,
+                            const web_package::SignedWebBundleId& web_bundle_id,
+                            bool verify_signatures,
+                            Callback callback) override {
+    IsolatedWebAppResponseReaderFactory::CreateResponseReader(
+        web_bundle_path, web_bundle_id, verify_signatures,
+        base::BindOnce(
+            [](base::RepeatingClosure before_callback,
+               base::OnceClosure on_reader_closed, Callback callback,
+               base::expected<std::unique_ptr<IsolatedWebAppResponseReader>,
+                              UnusableSwbnFileError> result) {
+              before_callback.Run();
+              if (result.has_value() && on_reader_closed) {
+                result = std::make_unique<CloseObservingResponseReader>(
+                    std::move(*result), std::move(on_reader_closed));
+              }
+              std::move(callback).Run(std::move(result));
+            },
+            before_callback_, std::move(on_reader_closed_),
+            std::move(callback)));
+  }
+
+ private:
+  base::RepeatingClosure before_callback_;
+  base::OnceClosure on_reader_closed_;
+};
+
+class FakeResponseReader : public IsolatedWebAppResponseReader {
+ public:
+  explicit FakeResponseReader(
+      web_package::SignedWebBundleIntegrityBlock integrity_block)
+      : integrity_block_(std::move(integrity_block)) {}
+
+  web_package::SignedWebBundleIntegrityBlock GetIntegrityBlock() override {
+    return integrity_block_;
+  }
+
+  void ReadResponse(const network::ResourceRequest& resource_request,
+                    ReadResponseCallback callback) override {
+    auto head = web_package::mojom::BundleResponse::New();
+    head->response_code = 200;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(std::move(callback),
+                       Response(std::move(head), /*reader=*/nullptr)));
+  }
+
+  void Close(base::OnceClosure callback) override { std::move(callback).Run(); }
+
+ private:
+  web_package::SignedWebBundleIntegrityBlock integrity_block_;
+};
+
+class ManualResponseReaderFactory : public IsolatedWebAppResponseReaderFactory {
+ public:
+  explicit ManualResponseReaderFactory(content::BrowserContext* context)
+      : IsolatedWebAppResponseReaderFactory(context) {}
+
+  void CreateResponseReader(const base::FilePath& web_bundle_path,
+                            const web_package::SignedWebBundleId& web_bundle_id,
+                            bool verify_signatures,
+                            Callback callback) override {
+    auto [it, inserted] =
+        pending_callbacks_.emplace(web_bundle_path, std::move(callback));
+    EXPECT_TRUE(inserted);
+  }
+
+  bool HasPendingCallback(const base::FilePath& web_bundle_path) const {
+    return pending_callbacks_.contains(web_bundle_path);
+  }
+
+  void Complete(const base::FilePath& web_bundle_path,
+                base::expected<std::unique_ptr<IsolatedWebAppResponseReader>,
+                               UnusableSwbnFileError> result) {
+    auto it = pending_callbacks_.find(web_bundle_path);
+    ASSERT_NE(it, pending_callbacks_.end());
+    Callback callback = std::move(it->second);
+    pending_callbacks_.erase(it);
+    std::move(callback).Run(std::move(result));
+  }
+
+ private:
+  base::flat_map<base::FilePath, Callback> pending_callbacks_;
+};
 
 }  // namespace
 
@@ -954,10 +1083,12 @@ TEST_F(IsolatedWebAppReaderRegistryTest, CloseEmpty) {
   ASSERT_TRUE(close_future.Wait());
 }
 
-// Reopen of the closed file should work.
+// Reopen of the closed file should work and re-verify signatures on
+// non-ChromeOS platforms because ClearCacheForPath evicts verified_files_.
 TEST_F(IsolatedWebAppReaderRegistryTest, OpenCloseOpen) {
 #if !BUILDFLAG(IS_CHROMEOS)
   EXPECT_CALL(signature_verifier_, VerifySignatures)
+      .WillOnce(RunOnceCallback<2>(base::ok()))
       .WillOnce(RunOnceCallback<2>(base::ok()));
 #endif
   // Open the signed web bundle for the first time.
@@ -977,6 +1108,275 @@ TEST_F(IsolatedWebAppReaderRegistryTest, OpenCloseOpen) {
                          ReadAndFulfillResponse());
     EXPECT_EQ(new_response.head()->response_code, 200);
   }
+}
+
+TEST_F(IsolatedWebAppReaderRegistryTest, CloseMultipleTimesWhilePending) {
+#if !BUILDFLAG(IS_CHROMEOS)
+  EXPECT_CALL(signature_verifier_, VerifySignatures)
+      .WillOnce(RunOnceCallback<2>(base::ok()));
+#endif
+
+  network::ResourceRequest resource_request;
+  resource_request.url = kUrl;
+
+  base::test::TestFuture<ReadResult> read_response_future;
+  registry_->ReadResponse(web_bundle_path_, kWebBundleId, resource_request,
+                          read_response_future.GetCallback());
+
+  base::test::TestFuture<void> close_future_1;
+  base::test::TestFuture<void> close_future_2;
+  registry_->ClearCacheForPath(web_bundle_path_, close_future_1.GetCallback());
+  registry_->ClearCacheForPath(web_bundle_path_, close_future_2.GetCallback());
+
+  FulfillIntegrityBlock();
+  FulfillMetadata();
+
+  ReadResult result = read_response_future.Take();
+  EXPECT_THAT(result, ErrorIs(AllOf(Field(&ReadResponseError::type,
+                                          ReadResponseError::Type::kOtherError),
+                                    Field(&ReadResponseError::message,
+                                          "The bundle is waiting to close"))));
+  ASSERT_TRUE(close_future_1.Wait());
+  ASSERT_TRUE(close_future_2.Wait());
+  ASSERT_TRUE(base::DeleteFile(web_bundle_path_));
+}
+
+TEST_F(IsolatedWebAppReaderRegistryTest, CloseWhilePendingReaderCreationError) {
+  network::ResourceRequest resource_request;
+  resource_request.url = kUrl;
+
+  base::test::TestFuture<ReadResult> read_response_future;
+  registry_->ReadResponse(web_bundle_path_, kWebBundleId, resource_request,
+                          read_response_future.GetCallback());
+
+  base::test::TestFuture<void> close_future;
+  registry_->ClearCacheForPath(web_bundle_path_, close_future.GetCallback());
+
+  auto error = web_package::mojom::BundleIntegrityBlockParseError::New();
+  error->type = web_package::mojom::BundleParseErrorType::kFormatError;
+  error->message = "test error";
+  parser_factory_->RunIntegrityBlockCallback(nullptr, std::move(error));
+
+  ReadResult result = read_response_future.Take();
+  EXPECT_THAT(
+      result,
+      ErrorIs(AllOf(
+          Field(&ReadResponseError::type, ReadResponseError::Type::kOtherError),
+          Field(&ReadResponseError::message,
+                "Failed to parse integrity block: test error"))));
+  ASSERT_TRUE(close_future.Wait());
+  ASSERT_TRUE(base::DeleteFile(web_bundle_path_));
+}
+
+TEST_F(IsolatedWebAppReaderRegistryTest, CloseOnIdentityValidationError) {
+#if !BUILDFLAG(IS_CHROMEOS)
+  EXPECT_CALL(signature_verifier_, VerifySignatures)
+      .WillOnce(RunOnceCallback<2>(base::ok()));
+#endif
+
+  FakeIwaRuntimeDataProvider runtime_data_provider;
+  iwa_client_.SetRuntimeDataProvider(&runtime_data_provider);
+  base::ScopedClosureRunner reset_provider(
+      base::BindOnce(&test::TestIwaClient::SetRuntimeDataProvider,
+                     base::Unretained(&iwa_client_), nullptr));
+
+  base::test::TestFuture<void> reader_closed_future;
+  IsolatedWebAppReaderRegistry registry(
+      browser_context_.get(),
+      std::make_unique<CallbackInterceptingReaderFactory>(
+          browser_context_.get(), base::BindLambdaForTesting([&] {
+            runtime_data_provider.Update([&](auto& update) {
+              constexpr uint8_t kRotatedPublicKey[32] = {1, 2, 3, 4};
+              update.AddToKeyRotations(kWebBundleId, kRotatedPublicKey);
+            });
+          }),
+          reader_closed_future.GetCallback()));
+
+  network::ResourceRequest resource_request;
+  resource_request.url = kUrl;
+
+  base::test::TestFuture<ReadResult> read_response_future;
+  registry.ReadResponse(web_bundle_path_, kWebBundleId, resource_request,
+                        read_response_future.GetCallback());
+
+  FulfillIntegrityBlock();
+  FulfillMetadata();
+
+  ReadResult result = read_response_future.Take();
+  EXPECT_THAT(
+      result,
+      ErrorIs(AllOf(
+          Field(&ReadResponseError::type, ReadResponseError::Type::kOtherError),
+          Field(&ReadResponseError::message,
+                HasSubstr("Rotated key for Web Bundle ID")))));
+
+  // Ensure the asynchronous reader close completes cleanly when no close
+  // callback was queued on PendingState.
+  ASSERT_TRUE(reader_closed_future.Wait());
+  ASSERT_TRUE(base::DeleteFile(web_bundle_path_));
+}
+
+TEST_F(IsolatedWebAppReaderRegistryTest,
+       ClearCacheAfterIdleEvictionReverifiesSignatures) {
+#if !BUILDFLAG(IS_CHROMEOS)
+  EXPECT_CALL(signature_verifier_, VerifySignatures)
+      .WillOnce(RunOnceCallback<2>(base::ok()))
+      .WillOnce(RunOnceCallback<2>(base::ok()));
+#endif
+
+  {
+    ASSERT_OK_AND_ASSIGN(IsolatedWebAppResponseReader::Response response,
+                         ReadAndFulfillResponse());
+    EXPECT_EQ(response.head()->response_code, 200);
+  }
+
+  // Let the idle cleanup timer evict the cached ReadyState while keeping the
+  // path in `verified_files_`.
+  task_environment_.FastForwardBy(base::Hours(1));
+
+  // ClearCacheForPath hits a cache miss (completing synchronously), but must
+  // still evict `verified_files_` so reopening re-verifies signatures.
+  base::test::TestFuture<void> close_future;
+  registry_->ClearCacheForPath(web_bundle_path_, close_future.GetCallback());
+  EXPECT_TRUE(close_future.IsReady());
+
+  ASSERT_OK_AND_ASSIGN(IsolatedWebAppResponseReader::Response new_response,
+                       ReadAndFulfillResponse());
+  EXPECT_EQ(new_response.head()->response_code, 200);
+}
+
+TEST_F(IsolatedWebAppReaderRegistryTest,
+       ReentrantCallsDuringPendingReaderCreationError) {
+  auto factory =
+      std::make_unique<ManualResponseReaderFactory>(browser_context_.get());
+  auto* factory_ptr = factory.get();
+  IsolatedWebAppReaderRegistry registry(browser_context_.get(),
+                                        std::move(factory));
+
+  const base::FilePath second_path =
+      temp_dir_.GetPath().AppendASCII("second.swbn");
+  network::ResourceRequest resource_request;
+  resource_request.url = kUrl;
+
+  base::test::TestFuture<void> reentrant_close_future;
+  base::test::TestFuture<ReadResult> second_read_future;
+  base::test::TestFuture<ReadResult> first_read_future;
+  registry.ReadResponse(
+      web_bundle_path_, kWebBundleId, resource_request,
+      base::BindLambdaForTesting([&](ReadResult result) {
+        // Re-entering ClearCacheForPath on the same path must observe that the
+        // failed entry was already erased, and inserting a new path into the
+        // flat_map must not invalidate iterators/references in the caller.
+        registry.ClearCacheForPath(web_bundle_path_,
+                                   reentrant_close_future.GetCallback());
+        registry.ReadResponse(second_path, kWebBundleId, resource_request,
+                              second_read_future.GetCallback());
+        first_read_future.SetValue(std::move(result));
+      }));
+
+  base::test::TestFuture<void> pending_close_future;
+  registry.ClearCacheForPath(web_bundle_path_,
+                             pending_close_future.GetCallback());
+
+  factory_ptr->Complete(
+      web_bundle_path_,
+      base::unexpected(UnusableSwbnFileError(
+          UnusableSwbnFileError::Error::kIntegrityBlockParserFormatError,
+          "test error")));
+
+  EXPECT_THAT(first_read_future.Take(), ErrorIs(_));
+  EXPECT_TRUE(reentrant_close_future.IsReady());
+  EXPECT_TRUE(pending_close_future.IsReady());
+  EXPECT_TRUE(factory_ptr->HasPendingCallback(second_path));
+}
+
+TEST_F(IsolatedWebAppReaderRegistryTest, ReentrantReadDuringCloseOnArrival) {
+  auto factory =
+      std::make_unique<ManualResponseReaderFactory>(browser_context_.get());
+  auto* factory_ptr = factory.get();
+  IsolatedWebAppReaderRegistry registry(browser_context_.get(),
+                                        std::move(factory));
+
+  const base::FilePath second_path =
+      temp_dir_.GetPath().AppendASCII("second.swbn");
+  network::ResourceRequest resource_request;
+  resource_request.url = kUrl;
+
+  base::test::TestFuture<ReadResult> second_read_future;
+  base::test::TestFuture<ReadResult> first_read_future;
+  registry.ReadResponse(web_bundle_path_, kWebBundleId, resource_request,
+                        base::BindLambdaForTesting([&](ReadResult result) {
+                          // Inserting a second path forces `base::flat_map`
+                          // mutation while `OnResponseReaderCreated` is
+                          // rejecting the first entry.
+                          registry.ReadResponse(
+                              second_path, kWebBundleId, resource_request,
+                              second_read_future.GetCallback());
+                          first_read_future.SetValue(std::move(result));
+                        }));
+
+  base::test::TestFuture<void> close_future;
+  registry.ClearCacheForPath(web_bundle_path_, close_future.GetCallback());
+
+  ASSERT_OK_AND_ASSIGN(auto integrity_block,
+                       web_package::SignedWebBundleIntegrityBlock::Create(
+                           integrity_block_->Clone()));
+  factory_ptr->Complete(web_bundle_path_, std::make_unique<FakeResponseReader>(
+                                              std::move(integrity_block)));
+
+  EXPECT_THAT(first_read_future.Take(),
+              ErrorIs(AllOf(Field(&ReadResponseError::type,
+                                  ReadResponseError::Type::kOtherError),
+                            Field(&ReadResponseError::message,
+                                  "The bundle is waiting to close"))));
+  EXPECT_TRUE(close_future.IsReady());
+  EXPECT_TRUE(factory_ptr->HasPendingCallback(second_path));
+}
+
+TEST_F(IsolatedWebAppReaderRegistryTest,
+       ReentrantCallsDuringSynchronousReadyClose) {
+  auto factory =
+      std::make_unique<ManualResponseReaderFactory>(browser_context_.get());
+  auto* factory_ptr = factory.get();
+  IsolatedWebAppReaderRegistry registry(browser_context_.get(),
+                                        std::move(factory));
+
+  const base::FilePath second_path =
+      temp_dir_.GetPath().AppendASCII("second.swbn");
+  network::ResourceRequest resource_request;
+  resource_request.url = kUrl;
+
+  base::test::TestFuture<ReadResult> read_future;
+  registry.ReadResponse(web_bundle_path_, kWebBundleId, resource_request,
+                        read_future.GetCallback());
+
+  ASSERT_OK_AND_ASSIGN(auto integrity_block,
+                       web_package::SignedWebBundleIntegrityBlock::Create(
+                           integrity_block_->Clone()));
+  factory_ptr->Complete(web_bundle_path_, std::make_unique<FakeResponseReader>(
+                                              std::move(integrity_block)));
+  ASSERT_OK_AND_ASSIGN(IsolatedWebAppResponseReader::Response response,
+                       read_future.Take());
+  EXPECT_EQ(response.head()->response_code, 200);
+
+  base::test::TestFuture<void> nested_close_future;
+  base::test::TestFuture<ReadResult> second_read_future;
+  base::test::TestFuture<void> close_future;
+  registry.ClearCacheForPath(
+      web_bundle_path_, base::BindLambdaForTesting([&] {
+        // Re-entering on the same path must not observe a ReadyState with a
+        // stolen null reader, and inserting a new path must not invalidate an
+        // iterator about to be erased.
+        registry.ClearCacheForPath(web_bundle_path_,
+                                   nested_close_future.GetCallback());
+        registry.ReadResponse(second_path, kWebBundleId, resource_request,
+                              second_read_future.GetCallback());
+        close_future.SetValue();
+      }));
+
+  EXPECT_TRUE(close_future.IsReady());
+  EXPECT_TRUE(nested_close_future.IsReady());
+  EXPECT_TRUE(factory_ptr->HasPendingCallback(second_path));
 }
 
 // TODO(crbug.com/40239531): Add a test that checks the behavior when

@@ -6,30 +6,36 @@
 
 #include <algorithm>
 #include <memory>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
-#include "base/barrier_closure.h"
+#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
-#include "base/strings/strcat.h"
+#include "base/sequence_checker.h"
 #include "base/strings/stringprintf.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/types/expected_macros.h"
+#include "build/build_config.h"
 #include "components/web_package/signed_web_bundles/identity_validator.h"
 #include "components/web_package/signed_web_bundles/signed_web_bundle_id.h"
 #include "components/webapps/isolated_web_apps/client.h"
 #include "components/webapps/isolated_web_apps/error/uma_logging.h"
+#include "components/webapps/isolated_web_apps/error/unusable_swbn_file_error.h"
 #include "components/webapps/isolated_web_apps/key_distribution/iwa_runtime_data_provider.h"
 #include "components/webapps/isolated_web_apps/reading/response_reader.h"
 #include "components/webapps/isolated_web_apps/reading/response_reader_factory.h"
 #include "components/webapps/isolated_web_apps/reading/signed_web_bundle_reader.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
+#include "url/gurl.h"
 
 namespace web_app {
 
@@ -81,6 +87,8 @@ ToReadResponseHeadError(
 
 void CloseReader(std::unique_ptr<IsolatedWebAppResponseReader> reader,
                  base::OnceClosure callback) {
+  CHECK(reader);
+  CHECK(callback);
   IsolatedWebAppResponseReader* raw_reader = reader.get();
   base::OnceClosure delete_callback =
       base::DoNothingWithBoundArgs(std::move(reader));
@@ -117,12 +125,20 @@ class IsolatedWebAppReaderRegistry::Cache {
 
     bool IsCloseRequested() const { return !!close_callback_; }
 
-    void SetCloseCallback(base::OnceClosure callback) {
-      CHECK(!close_callback_);
-      close_callback_ = std::move(callback);
+    // Chains `callback` onto any already-queued close callback. Multiple
+    // `ClearCacheForPath()` calls can target the same pending entry (for
+    // example, `OnRuntimeDataChanged()` callbacks queued via
+    // `RunWhenAppCloses()` racing with each other or with uninstall).
+    void AddCloseCallback(base::OnceClosure callback) {
+      CHECK(callback);
+      close_callback_ =
+          close_callback_ ? std::move(close_callback_).Then(std::move(callback))
+                          : std::move(callback);
     }
 
-    base::OnceClosure TakeCloseCallback() { return std::move(close_callback_); }
+    base::OnceClosure MaybeTakeCloseCallback() {
+      return std::move(close_callback_);
+    }
 
    private:
     std::vector<std::pair<network::ResourceRequest,
@@ -148,6 +164,7 @@ class IsolatedWebAppReaderRegistry::Cache {
     }
 
     std::unique_ptr<IsolatedWebAppResponseReader> StealReader() {
+      CHECK(reader_);
       return std::move(reader_);
     }
 
@@ -316,6 +333,7 @@ void IsolatedWebAppReaderRegistry::ReadResponse(
 // corresponding to bundles that might be affected by key rotation. These
 // requests will be fulfilled once the app closes.
 void IsolatedWebAppReaderRegistry::OnRuntimeDataChanged() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   std::vector<std::pair<base::FilePath, web_package::SignedWebBundleId>>
       affected_ready_readers;
   for (auto& [path, entry] : *cache_) {
@@ -350,21 +368,32 @@ void IsolatedWebAppReaderRegistry::OnRuntimeDataChanged() {
 void IsolatedWebAppReaderRegistry::ClearCacheForPath(
     const base::FilePath& web_bundle_path,
     base::OnceClosure callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(callback);
+  verified_files_.erase(web_bundle_path);
+
   auto cache_entry_it = cache_->find(web_bundle_path);
   if (cache_entry_it == cache_->end()) {
     std::move(callback).Run();
     return;
   }
 
-  std::visit(absl::Overload{[&](Cache::PendingState& pending) {
-                              pending.SetCloseCallback(std::move(callback));
-                            },
-                            [&](Cache::ReadyState& ready) {
-                              CloseReader(ready.StealReader(),
-                                          std::move(callback));
-                              cache_->erase(cache_entry_it);
-                            }},
-             cache_entry_it->second);
+  std::visit(
+      absl::Overload{[&](Cache::PendingState& pending) {
+                       pending.AddCloseCallback(std::move(callback));
+                     },
+                     [&](Cache::ReadyState& ready) {
+                       std::unique_ptr<IsolatedWebAppResponseReader> reader =
+                           ready.StealReader();
+                       // Erase before calling `CloseReader()` so `cache_` never
+                       // exposes a `ReadyState` with a null reader and
+                       // `cache_entry_it` cannot be invalidated if `Close()`
+                       // runs `callback` synchronously and re-enters this
+                       // registry.
+                       cache_->erase(cache_entry_it);
+                       CloseReader(std::move(reader), std::move(callback));
+                     }},
+      cache_entry_it->second);
 }
 
 void IsolatedWebAppReaderRegistry::OnResponseReaderCreated(
@@ -385,12 +414,19 @@ void IsolatedWebAppReaderRegistry::OnResponseReaderCreated(
       auto reader, std::move(maybe_reader),
       [&](const UnusableSwbnFileError& error) {
         // Handles the case where `reader` is not defined (due to an error on a
-        // lower layer).
+        // lower layer). Extract state and erase the entry before running any
+        // caller callbacks, which may re-enter this registry and invalidate
+        // `cache_entry_it`/`pending_state` or destroy `this`.
+        base::OnceClosure close_callback =
+            pending_state.MaybeTakeCloseCallback();
+        cache_->erase(cache_entry_it);
         const auto read_response_error = ReadResponseError::ForError(error);
         for (auto& [resource_request, callback] : requests) {
           std::move(callback).Run(base::unexpected(read_response_error));
         }
-        cache_->erase(cache_entry_it);
+        if (close_callback) {
+          std::move(close_callback).Run();
+        }
       });
 
   auto should_proceed_with_response_reading =
@@ -411,15 +447,19 @@ void IsolatedWebAppReaderRegistry::OnResponseReaderCreated(
 
   if (!should_proceed_with_response_reading.has_value()) {
     // Handles the case where `reader` is defined, but has to be closed due to
-    // either an earlier ask or to identity mismatch.
+    // either an earlier ask or to identity mismatch. Extract state and erase
+    // the entry before running caller callbacks so re-entrancy cannot
+    // invalidate `cache_entry_it`/`pending_state` or observe a dying entry.
+    base::OnceClosure close_callback = pending_state.MaybeTakeCloseCallback();
+    cache_->erase(cache_entry_it);
     const auto read_response_error = ReadResponseError::ForOtherError(
         should_proceed_with_response_reading.error());
 
     for (auto& [resource_request, callback] : requests) {
       std::move(callback).Run(base::unexpected(read_response_error));
     }
-    CloseReader(std::move(reader), pending_state.TakeCloseCallback());
-    cache_->erase(cache_entry_it);
+    CloseReader(std::move(reader),
+                close_callback ? std::move(close_callback) : base::DoNothing());
     return;
   }
 

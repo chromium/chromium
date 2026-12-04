@@ -88,8 +88,9 @@ class COMPONENT_EXPORT(ISOLATED_WEB_APPS) IsolatedWebAppReaderRegistry
                     const network::ResourceRequest& resource_request,
                     ReadResponseCallback callback);
 
-  // Closes the cached readers of the given path. After callback is invoked the
-  // caller can expect that the corresponding file is closed.
+  // Closes the cached readers of the given path and clears any cached signature
+  // verification state for it. `callback` must be non-null; after it is
+  // invoked, the caller can expect that the corresponding file is closed.
   void ClearCacheForPath(const base::FilePath& web_bundle_path,
                          base::OnceClosure callback);
 
@@ -144,8 +145,10 @@ class COMPONENT_EXPORT(ISOLATED_WEB_APPS) IsolatedWebAppReaderRegistry
   base::CallbackListSubscription runtime_data_changed_subscription_;
 
   // A set of files whose signatures have been verified successfully during the
-  // current browser session. Signatures of these files are not re-verified even
-  // if their corresponding `CacheEntry` is cleaned up and later re-created.
+  // current browser session. Signatures of these files are not re-verified if
+  // their corresponding cache entry is evicted by the idle cleanup timer and
+  // later re-created. Calling `ClearCacheForPath()` removes the path from this
+  // set so that a replaced bundle at the same path is re-verified.
   base::flat_set<base::FilePath> verified_files_;
 
   const raw_ref<content::BrowserContext> browser_context_;
