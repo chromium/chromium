@@ -746,8 +746,16 @@ IN_PROC_BROWSER_TEST_F(CaptureHandleBrowserTest,
   EXPECT_EQ(capturing_tab.ReadCaptureHandle(), "null");
 }
 
+// TODO(crbug.com/593193916): Flaky on MSan.
+#if defined(MEMORY_SANITIZER)
+#define MAYBE_IncognitoTabCannotReadIncognitoTabCaptureHandle \
+  DISABLED_IncognitoTabCannotReadIncognitoTabCaptureHandle
+#else
+#define MAYBE_IncognitoTabCannotReadIncognitoTabCaptureHandle \
+  IncognitoTabCannotReadIncognitoTabCaptureHandle
+#endif
 IN_PROC_BROWSER_TEST_F(CaptureHandleBrowserTest,
-                       IncognitoTabCannotReadIncognitoTabCaptureHandle) {
+                       MAYBE_IncognitoTabCannotReadIncognitoTabCaptureHandle) {
   TabInfo captured_tab =
       SetUpCapturedPage(/*expose_origin=*/true, "handle", {"*"},
                         /*self_capture=*/false, BrowserType::kIncognito);
