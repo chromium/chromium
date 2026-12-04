@@ -6,7 +6,6 @@
 #define ASH_WEBUI_OS_FEEDBACK_UI_OS_FEEDBACK_UI_H_
 
 #include <memory>
-#include <string>
 
 #include "ash/webui/common/chrome_os_webui_config.h"
 #include "ash/webui/os_feedback_ui/backend/feedback_service_provider.h"
@@ -16,6 +15,10 @@
 #include "content/public/common/url_constants.h"
 #include "ui/web_dialogs/web_dialog_ui.h"
 #include "ui/webui/mojo_web_ui_controller.h"
+
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
 
 namespace content {
 class WebUI;
@@ -39,7 +42,7 @@ class OSFeedbackUI : public ui::MojoWebDialogUI {
  public:
   OSFeedbackUI(content::WebUI* web_ui,
                std::unique_ptr<OsFeedbackDelegate> feedback_delegate,
-               std::string application_locale);
+               base::i18n::LanguageTag application_locale);
   OSFeedbackUI(const OSFeedbackUI&) = delete;
   OSFeedbackUI& operator=(const OSFeedbackUI&) = delete;
   ~OSFeedbackUI() override;

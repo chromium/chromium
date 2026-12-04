@@ -5,6 +5,7 @@
 #include "ash/webui/os_feedback_ui/os_feedback_ui.h"
 
 #include <memory>
+#include <string>
 #include <utility>
 
 #include "ash/constants/ash_features.h"
@@ -17,6 +18,7 @@
 #include "ash/webui/os_feedback_ui/mojom/os_feedback_ui.mojom.h"
 #include "ash/webui/os_feedback_ui/url_constants.h"
 #include "base/containers/span.h"
+#include "base/i18n/language_tag.h"
 #include "chromeos/resources/grit/chromeos_strings.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition.h"
@@ -137,7 +139,7 @@ void AddLocalizedStrings(content::WebUIDataSource* source) {
 OSFeedbackUI::OSFeedbackUI(
     content::WebUI* web_ui,
     std::unique_ptr<OsFeedbackDelegate> feedback_delegate,
-    std::string application_locale)
+    base::i18n::LanguageTag application_locale)
     : ui::MojoWebDialogUI(web_ui) {
   auto* browser_context = web_ui->GetWebContents()->GetBrowserContext();
   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(

@@ -8,6 +8,7 @@
 #include <string>
 
 #include "ash/webui/os_feedback_ui/mojom/os_feedback_ui.mojom.h"
+#include "base/i18n/language_tag.h"
 #include "base/json/json_reader.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -83,7 +84,8 @@ class HelpContentProviderTest : public testing::Test {
   // Initialize provider.
   void InitializeProvider(const bool is_child_account) {
     provider_ = std::make_unique<HelpContentProvider>(
-        "en", is_child_account, test_shared_loader_factory_);
+        base::i18n::GetKnownLanguageTag("en"), is_child_account,
+        test_shared_loader_factory_);
     provider_->BindInterface(provider_remote_.BindNewPipeAndPassReceiver());
   }
 
@@ -93,7 +95,8 @@ class HelpContentProviderTest : public testing::Test {
     std::optional<base::Value> search_result =
         base::JSONReader::Read(json, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
     if (search_result) {
-      PopulateSearchResponse("en-gb", /*is_child_account=*/false, 5u,
+      PopulateSearchResponse(base::i18n::GetKnownLanguageTag("en-GB"),
+                             /*is_child_account=*/false, 5u,
                              search_result.value(), search_response);
     }
   }
@@ -125,19 +128,19 @@ TEST_F(HelpContentProviderTest, ConvertToHelpContentType) {
 // Test the ConvertSearchRequestToJson utility function.
 TEST_F(HelpContentProviderTest, ConvertSearchRequestToJson) {
   auto request = SearchRequest::New(u"how do", 10);
-  EXPECT_EQ(
-      R"({"helpcenter":"chromeos","language":"zh",)"
-      R"("max_results":"20","query":"how do"})",
-      ConvertSearchRequestToJson("zh", /*is_child_account=*/false, request));
+  EXPECT_EQ(R"({"helpcenter":"chromeos","language":"zh",)"
+            R"("max_results":"20","query":"how do"})",
+            ConvertSearchRequestToJson(base::i18n::GetKnownLanguageTag("zh"),
+                                       /*is_child_account=*/false, request));
 }
 
 // Test the ConvertSearchRequestToJsonWithChildAccount utility function.
 TEST_F(HelpContentProviderTest, ConvertSearchRequestToJsonWithChildAccount) {
   auto request = SearchRequest::New(u"how do", 10);
-  EXPECT_EQ(
-      R"({"helpcenter":"chromeos","language":"zh",)"
-      R"("max_results":"30","query":"how do"})",
-      ConvertSearchRequestToJson("zh", /*is_child_account=*/true, request));
+  EXPECT_EQ(R"({"helpcenter":"chromeos","language":"zh",)"
+            R"("max_results":"30","query":"how do"})",
+            ConvertSearchRequestToJson(base::i18n::GetKnownLanguageTag("zh"),
+                                       /*is_child_account=*/true, request));
 }
 
 // Test the PopulateSearchResponse utility function with empty json string.

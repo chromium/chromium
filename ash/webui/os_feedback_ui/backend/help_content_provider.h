@@ -9,6 +9,7 @@
 #include <string>
 
 #include "ash/webui/os_feedback_ui/mojom/os_feedback_ui.mojom.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/values.h"
@@ -30,7 +31,7 @@ using GetHelpContentsCallback =
 // Convert a search request to a JSON string as the payload to be sent to the
 // search API.
 std::string ConvertSearchRequestToJson(
-    const std::string& app_locale,
+    const base::i18n::LanguageTag& app_locale,
     bool is_child_account,
     const os_feedback_ui::mojom::SearchRequestPtr& request);
 
@@ -59,7 +60,7 @@ os_feedback_ui::mojom::HelpContentType ToHelpContentType(
 //   "totalResults": "2415"
 // }
 void PopulateSearchResponse(
-    const std::string& app_locale,
+    const base::i18n::LanguageTag& app_locale,
     bool is_child_account,
     const uint32_t max_results,
     const base::Value& search_result,
@@ -70,7 +71,7 @@ void PopulateSearchResponse(
 class HelpContentProvider : os_feedback_ui::mojom::HelpContentProvider {
  public:
   HelpContentProvider(
-      std::string app_locale,
+      base::i18n::LanguageTag app_locale,
       const bool is_child_account,
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory);
   HelpContentProvider(const HelpContentProvider&) = delete;
@@ -93,7 +94,7 @@ class HelpContentProvider : os_feedback_ui::mojom::HelpContentProvider {
       std::unique_ptr<network::SimpleURLLoader> url_loader,
       std::optional<std::string> response_body);
 
-  std::string app_locale_;
+  base::i18n::LanguageTag app_locale_;
   bool is_child_account_;
   // URLLoaderFactory used for network requests.
   scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;

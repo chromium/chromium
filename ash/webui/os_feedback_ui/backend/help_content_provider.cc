@@ -8,9 +8,12 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "ash/webui/os_feedback_ui/mojom/os_feedback_ui.mojom.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/logging.h"
@@ -172,22 +175,22 @@ HelpContentPtr GetHelpContent(const base::DictValue& data) {
 
 // Extract the language part of the locale string by removing region part if
 // any. Sample locale: en, en-us, en-gb.
-std::string ExtractLanguage(const std::string& locale) {
+std::string_view ExtractLanguage(std::string_view locale) {
   std::size_t pos = locale.find("-");
-  return (pos == std::string::npos) ? locale : locale.substr(0, pos);
+  return (pos == std::string_view::npos) ? locale : locale.substr(0, pos);
 }
 
 }  // namespace
 
 std::string ConvertSearchRequestToJson(
-    const std::string& app_locale,
+    const base::i18n::LanguageTag& app_locale,
     bool is_child_account,
     const os_feedback_ui::mojom::SearchRequestPtr& request) {
   base::DictValue request_dict;
 
   request_dict.Set("helpcenter", "chromeos");
   request_dict.Set("query", request->query);
-  request_dict.Set("language", app_locale);
+  request_dict.Set("language", app_locale.tag_string());
 
   auto requested_results = request->max_results + kExtraItemsInRawResponse;
 
@@ -217,7 +220,7 @@ HelpContentType ToHelpContentType(const std::string& result_type) {
   return HelpContentType::kUnknown;
 }
 
-void PopulateSearchResponse(const std::string& app_locale,
+void PopulateSearchResponse(const base::i18n::LanguageTag& app_locale,
                             bool is_child_account,
                             const uint32_t max_results,
                             const base::Value& search_result,
@@ -246,7 +249,7 @@ void PopulateSearchResponse(const std::string& app_locale,
     return;
   }
 
-  const std::string expected_language = ExtractLanguage(app_locale);
+  const std::string_view expected_language = app_locale.language_subtag();
   // Extract HelpContents.
   for (auto& resource : *resources) {
     if (search_response->results.size() == max_results) {
@@ -270,7 +273,7 @@ void PopulateSearchResponse(const std::string& app_locale,
 }
 
 HelpContentProvider::HelpContentProvider(
-    std::string app_locale,
+    base::i18n::LanguageTag app_locale,
     const bool is_child_account,
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory)
     : app_locale_(std::move(app_locale)),
