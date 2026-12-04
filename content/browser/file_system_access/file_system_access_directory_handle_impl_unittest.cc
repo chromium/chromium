@@ -53,6 +53,10 @@
 #include "base/test/android/content_uri_test_utils.h"
 #endif
 
+#if BUILDFLAG(IS_POSIX)
+#include <unistd.h>
+#endif
+
 namespace content {
 namespace {
 using storage::FileSystemURL;
@@ -297,7 +301,26 @@ class FileSystemAccessDirectoryHandleImplPermissionTestBase
 };
 
 class FileSystemAccessDirectoryHandleImplTest
-    : public FileSystemAccessDirectoryHandleImplTestBase {};
+    : public FileSystemAccessDirectoryHandleImplTestBase {
+ protected:
+  blink::mojom::FileSystemAccessErrorPtr MoveDirectory(
+      const base::FilePath& source_dir,
+      const base::FilePath& dest_dir,
+      const std::string& new_name) {
+    auto dest_dir_handle =
+        GetHandleWithPermissions(dest_dir, /*read=*/true, /*write=*/true);
+    auto handle =
+        GetHandleWithPermissions(source_dir, /*read=*/true, /*write=*/true);
+
+    mojo::PendingRemote<blink::mojom::FileSystemAccessTransferToken> dest_token;
+    manager_->CreateTransferToken(*dest_dir_handle,
+                                  dest_token.InitWithNewPipeAndPassReceiver());
+
+    base::test::TestFuture<blink::mojom::FileSystemAccessErrorPtr> future;
+    handle->Move(std::move(dest_token), new_name, future.GetCallback());
+    return future.Take();
+  }
+};
 
 TEST_F(FileSystemAccessDirectoryHandleImplTest, GetEntries) {
   constexpr const char* kSafeNames[] = {"a", "a.txt", "My Computer", "lnk.txt",
@@ -1237,6 +1260,269 @@ TEST_F(FileSystemAccessDirectoryHandleImplTest, MoveSourceReplacedByFileFails) {
   EXPECT_FALSE(base::DirectoryExists(source_dir));
   EXPECT_FALSE(base::PathExists(moved_dir));
 }
+
+TEST_F(FileSystemAccessDirectoryHandleImplTest,
+       MoveChecksDescendantsAtDestination) {
+  base::FilePath source_dir = dir_.GetPath().AppendASCII("source.d");
+  base::FilePath source_sub_dir = source_dir.AppendASCII("sub");
+  ASSERT_TRUE(base::CreateDirectory(source_sub_dir));
+  ASSERT_TRUE(base::WriteFile(source_sub_dir.AppendASCII("file.txt"), "data"));
+
+  base::FilePath dest_dir = dir_.GetPath().AppendASCII("dest");
+  ASSERT_TRUE(base::CreateDirectory(dest_dir));
+  base::FilePath moved_dir = dest_dir.AppendASCII("moved.d");
+
+  testing::Expectation save_check =
+      EXPECT_CALL(permission_context_,
+                  ConfirmSensitiveEntryAccess_(
+                      test_src_storage_key_.origin(), PathInfo(moved_dir),
+                      HandleType::kDirectory, AccessTrigger::kSave,
+                      kBindingContext.frame_id, _))
+          .WillOnce(
+              base::test::RunOnceCallback<5>(SensitiveEntryResult::kAllowed));
+  EXPECT_CALL(
+      permission_context_,
+      ConfirmSensitiveEntryAccess_(
+          test_src_storage_key_.origin(),
+          PathInfo(moved_dir.AppendASCII("sub")), HandleType::kDirectory,
+          AccessTrigger::kProgrammaticWrite, kBindingContext.frame_id, _))
+      .After(save_check)
+      .WillOnce(base::test::RunOnceCallback<5>(SensitiveEntryResult::kAllowed));
+  EXPECT_CALL(
+      permission_context_,
+      ConfirmSensitiveEntryAccess_(
+          test_src_storage_key_.origin(),
+          PathInfo(moved_dir.AppendASCII("sub").AppendASCII("file.txt")),
+          HandleType::kFile, AccessTrigger::kProgrammaticWrite,
+          kBindingContext.frame_id, _))
+      .After(save_check)
+      .WillOnce(base::test::RunOnceCallback<5>(SensitiveEntryResult::kAllowed));
+  EXPECT_CALL(permission_context_,
+              NotifyEntryMoved(test_src_storage_key_.origin(),
+                               PathInfo(source_dir), PathInfo(moved_dir)));
+
+  EXPECT_EQ(
+      MoveDirectory(source_dir, dest_dir, moved_dir.BaseName().AsUTF8Unsafe())
+          ->status,
+      blink::mojom::FileSystemAccessStatus::kOk);
+  EXPECT_TRUE(
+      base::PathExists(moved_dir.AppendASCII("sub").AppendASCII("file.txt")));
+  EXPECT_FALSE(base::PathExists(source_dir));
+}
+
+TEST_F(FileSystemAccessDirectoryHandleImplTest,
+       RenameFailsWhenDescendantIsBlocked) {
+  base::FilePath source_dir = dir_.GetPath().AppendASCII("staging.git");
+  ASSERT_TRUE(base::CreateDirectory(source_dir));
+  base::FilePath source_config = source_dir.AppendASCII("config");
+  ASSERT_TRUE(base::WriteFile(source_config, "[core]\n"));
+  base::FilePath renamed_dir = dir_.GetPath().AppendASCII(".git");
+
+  auto handle =
+      GetHandleWithPermissions(source_dir, /*read=*/true, /*write=*/true);
+
+  EXPECT_CALL(permission_context_, GetReadPermissionGrant)
+      .WillOnce(testing::Return(allow_grant_));
+  EXPECT_CALL(permission_context_, GetWritePermissionGrant)
+      .WillOnce(testing::Return(allow_grant_));
+  testing::Expectation save_check =
+      EXPECT_CALL(permission_context_,
+                  ConfirmSensitiveEntryAccess_(
+                      test_src_storage_key_.origin(), PathInfo(renamed_dir),
+                      HandleType::kDirectory, AccessTrigger::kSave,
+                      kBindingContext.frame_id, _))
+          .WillOnce(
+              base::test::RunOnceCallback<5>(SensitiveEntryResult::kAllowed));
+  EXPECT_CALL(
+      permission_context_,
+      ConfirmSensitiveEntryAccess_(
+          test_src_storage_key_.origin(),
+          PathInfo(renamed_dir.AppendASCII("config")), HandleType::kFile,
+          AccessTrigger::kProgrammaticWrite, kBindingContext.frame_id, _))
+      .After(save_check)
+      .WillOnce(base::test::RunOnceCallback<5>(SensitiveEntryResult::kAbort));
+
+  base::test::TestFuture<blink::mojom::FileSystemAccessErrorPtr> future;
+  handle->Rename(renamed_dir.BaseName().AsUTF8Unsafe(), future.GetCallback());
+  EXPECT_EQ(future.Get()->status,
+            blink::mojom::FileSystemAccessStatus::kInvalidArgument);
+  EXPECT_TRUE(base::PathExists(source_config));
+  EXPECT_FALSE(base::PathExists(renamed_dir));
+}
+
+TEST_F(FileSystemAccessDirectoryHandleImplTest,
+       MoveSkipsDescendantChecksWithoutWriteBlocklistCheck) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      features::kFileSystemAccessWriteBlocklistCheck);
+
+  base::FilePath source_dir = dir_.GetPath().AppendASCII("source.d");
+  base::FilePath source_sub_dir = source_dir.AppendASCII("sub");
+  ASSERT_TRUE(base::CreateDirectory(source_sub_dir));
+  ASSERT_TRUE(base::WriteFile(source_sub_dir.AppendASCII("file.txt"), "data"));
+
+  base::FilePath dest_dir = dir_.GetPath().AppendASCII("dest");
+  ASSERT_TRUE(base::CreateDirectory(dest_dir));
+  base::FilePath moved_dir = dest_dir.AppendASCII("moved.d");
+
+  EXPECT_CALL(permission_context_,
+              ConfirmSensitiveEntryAccess_(
+                  test_src_storage_key_.origin(), PathInfo(moved_dir),
+                  HandleType::kDirectory, AccessTrigger::kSave,
+                  kBindingContext.frame_id, _))
+      .WillOnce(base::test::RunOnceCallback<5>(SensitiveEntryResult::kAllowed));
+  EXPECT_CALL(permission_context_,
+              ConfirmSensitiveEntryAccess_(
+                  _, _, _, AccessTrigger::kProgrammaticWrite, _, _))
+      .Times(0);
+  EXPECT_CALL(permission_context_,
+              NotifyEntryMoved(test_src_storage_key_.origin(),
+                               PathInfo(source_dir), PathInfo(moved_dir)));
+
+  EXPECT_EQ(
+      MoveDirectory(source_dir, dest_dir, moved_dir.BaseName().AsUTF8Unsafe())
+          ->status,
+      blink::mojom::FileSystemAccessStatus::kOk);
+  EXPECT_TRUE(
+      base::PathExists(moved_dir.AppendASCII("sub").AppendASCII("file.txt")));
+  EXPECT_FALSE(base::PathExists(source_dir));
+}
+
+TEST_F(FileSystemAccessDirectoryHandleImplTest, MoveFromExternalPathFails) {
+  storage::ExternalMountPoints* mount_points =
+      storage::ExternalMountPoints::GetSystemInstance();
+  constexpr char kMountName[] = "ext_move_test_mount";
+  mount_points->RevokeFileSystem(kMountName);
+  ASSERT_TRUE(mount_points->RegisterFileSystem(
+      kMountName, storage::kFileSystemTypeTest,
+      storage::FileSystemMountOption(), base::FilePath()));
+  base::ScopedClosureRunner revoke_mount(base::BindOnce(
+      base::IgnoreResult(&storage::ExternalMountPoints::RevokeFileSystem),
+      base::Unretained(mount_points), kMountName));
+
+  base::FilePath virtual_root = mount_points->CreateVirtualRootPath(kMountName);
+  storage::FileSystemURL source_url = manager_->CreateFileSystemURLFromPath(
+      PathInfo(PathType::kExternal, virtual_root.AppendASCII("source.d")));
+  ASSERT_EQ(base::File::FILE_OK, storage::AsyncFileTestHelper::CreateDirectory(
+                                     file_system_context_.get(), source_url));
+  auto handle = std::make_unique<FileSystemAccessDirectoryHandleImpl>(
+      manager_.get(), kBindingContext, source_url,
+      FileSystemAccessManagerImpl::SharedHandleState(allow_grant_,
+                                                     allow_grant_));
+
+  base::FilePath dest_dir = dir_.GetPath().AppendASCII("dest");
+  ASSERT_TRUE(base::CreateDirectory(dest_dir));
+  base::FilePath moved_dir = dest_dir.AppendASCII("moved.d");
+  auto dest_dir_handle =
+      GetHandleWithPermissions(dest_dir, /*read=*/true, /*write=*/true);
+
+  EXPECT_CALL(permission_context_,
+              ConfirmSensitiveEntryAccess_(
+                  test_src_storage_key_.origin(), PathInfo(moved_dir),
+                  HandleType::kDirectory, AccessTrigger::kSave,
+                  kBindingContext.frame_id, _))
+      .WillOnce(base::test::RunOnceCallback<5>(SensitiveEntryResult::kAllowed));
+
+  mojo::PendingRemote<blink::mojom::FileSystemAccessTransferToken> dest_token;
+  manager_->CreateTransferToken(*dest_dir_handle,
+                                dest_token.InitWithNewPipeAndPassReceiver());
+
+  base::test::TestFuture<blink::mojom::FileSystemAccessErrorPtr> future;
+  handle->Move(std::move(dest_token), moved_dir.BaseName().AsUTF8Unsafe(),
+               future.GetCallback());
+  EXPECT_EQ(future.Get()->status,
+            blink::mojom::FileSystemAccessStatus::kInvalidArgument);
+  EXPECT_TRUE(storage::AsyncFileTestHelper::DirectoryExists(
+      file_system_context_.get(), source_url));
+  EXPECT_FALSE(base::PathExists(moved_dir));
+}
+
+#if BUILDFLAG(IS_POSIX)
+TEST_F(FileSystemAccessDirectoryHandleImplTest,
+       MoveChecksSymlinkDescendantAsFile) {
+  base::FilePath target_dir = dir_.GetPath().AppendASCII("target");
+  ASSERT_TRUE(base::CreateDirectory(target_dir));
+  ASSERT_TRUE(base::WriteFile(target_dir.AppendASCII("inner.txt"), "secret"));
+
+  base::FilePath source_dir = dir_.GetPath().AppendASCII("source.d");
+  ASSERT_TRUE(base::CreateDirectory(source_dir));
+  ASSERT_TRUE(
+      base::CreateSymbolicLink(target_dir, source_dir.AppendASCII("link")));
+
+  base::FilePath dest_dir = dir_.GetPath().AppendASCII("dest");
+  ASSERT_TRUE(base::CreateDirectory(dest_dir));
+  base::FilePath moved_dir = dest_dir.AppendASCII("moved.d");
+
+  testing::Expectation save_check =
+      EXPECT_CALL(permission_context_,
+                  ConfirmSensitiveEntryAccess_(
+                      test_src_storage_key_.origin(), PathInfo(moved_dir),
+                      HandleType::kDirectory, AccessTrigger::kSave,
+                      kBindingContext.frame_id, _))
+          .WillOnce(
+              base::test::RunOnceCallback<5>(SensitiveEntryResult::kAllowed));
+  EXPECT_CALL(
+      permission_context_,
+      ConfirmSensitiveEntryAccess_(
+          test_src_storage_key_.origin(),
+          PathInfo(moved_dir.AppendASCII("link")), HandleType::kFile,
+          AccessTrigger::kProgrammaticWrite, kBindingContext.frame_id, _))
+      .After(save_check)
+      .WillOnce(base::test::RunOnceCallback<5>(SensitiveEntryResult::kAllowed));
+  EXPECT_CALL(permission_context_,
+              NotifyEntryMoved(test_src_storage_key_.origin(),
+                               PathInfo(source_dir), PathInfo(moved_dir)));
+
+  EXPECT_EQ(
+      MoveDirectory(source_dir, dest_dir, moved_dir.BaseName().AsUTF8Unsafe())
+          ->status,
+      blink::mojom::FileSystemAccessStatus::kOk);
+  EXPECT_TRUE(base::IsLink(moved_dir.AppendASCII("link")));
+  EXPECT_TRUE(base::PathExists(target_dir.AppendASCII("inner.txt")));
+  EXPECT_FALSE(base::PathExists(source_dir));
+}
+
+TEST_F(FileSystemAccessDirectoryHandleImplTest,
+       MoveFailsWhenDescendantCannotBeListed) {
+  if (geteuid() == 0) {
+    GTEST_SKIP() << "Root ignores directory permission bits.";
+  }
+
+  for (int mode : {0000, 0400}) {
+    SCOPED_TRACE(mode == 0000 ? "0000" : "0400");
+
+    base::FilePath source_dir = dir_.GetPath().AppendASCII("source.d");
+    base::FilePath locked_dir = source_dir.AppendASCII("locked");
+    ASSERT_TRUE(base::CreateDirectory(locked_dir));
+    ASSERT_TRUE(base::WriteFile(locked_dir.AppendASCII("file.txt"), "data"));
+    ASSERT_TRUE(base::SetPosixFilePermissions(locked_dir, mode));
+    base::ScopedClosureRunner restore_permissions(base::BindOnce(
+        [](const base::FilePath& path) {
+          EXPECT_TRUE(base::SetPosixFilePermissions(path, 0700));
+        },
+        locked_dir));
+
+    base::FilePath dest_dir = dir_.GetPath().AppendASCII("dest");
+    ASSERT_TRUE(base::CreateDirectory(dest_dir));
+    base::FilePath moved_dir = dest_dir.AppendASCII("moved.d");
+
+    EXPECT_CALL(permission_context_,
+                ConfirmSensitiveEntryAccess_(
+                    test_src_storage_key_.origin(), PathInfo(moved_dir),
+                    HandleType::kDirectory, AccessTrigger::kSave,
+                    kBindingContext.frame_id, _))
+        .WillOnce(
+            base::test::RunOnceCallback<5>(SensitiveEntryResult::kAllowed));
+
+    EXPECT_EQ(
+        MoveDirectory(source_dir, dest_dir, moved_dir.BaseName().AsUTF8Unsafe())
+            ->status,
+        blink::mojom::FileSystemAccessStatus::kInvalidArgument);
+    EXPECT_TRUE(base::PathExists(source_dir));
+    EXPECT_FALSE(base::PathExists(moved_dir));
+  }
+}
+#endif  // BUILDFLAG(IS_POSIX)
 
 // Tests for `FileSystemAccessDirectoryHandleImpl::Remove()`.
 class FileSystemAccessDirectoryHandleImplRemoveTest
