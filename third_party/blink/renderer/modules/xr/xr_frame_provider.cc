@@ -80,7 +80,11 @@ XRFrameProvider::XRFrameProvider(XRSystem* xr)
       immersive_presentation_provider_(xr->GetExecutionContext()),
       layer_manager_(xr->GetExecutionContext()),
       frame_rate_controller_(xr->GetExecutionContext()),
-      last_has_focus_(xr->IsFrameFocused()) {}
+      last_has_focus_(xr->IsFrameFocused()),
+      repeating_timer_(
+          xr->GetExecutionContext()->GetTaskRunner(TaskType::kMiscPlatformAPI),
+          this,
+          &XRFrameProvider::SendFrameData) {}
 
 void XRFrameProvider::AddImmersiveSessionObserver(
     ImmersiveSessionObserver* observer) {
@@ -149,9 +153,7 @@ void XRFrameProvider::OnSessionStarted(
 
     last_frame_statistics_sent_time_ = base::TimeTicks::Now();
 
-    repeating_timer_.Start(FROM_HERE, base::Seconds(1),
-                           BindRepeating(&XRFrameProvider::SendFrameData,
-                                         WrapWeakPersistent(this)));
+    repeating_timer_.StartRepeating(base::Seconds(1), FROM_HERE);
   } else {
     // If a non-immersive session doesn't have a data provider, we don't
     // need to store a reference to it.
@@ -908,7 +910,7 @@ void XRFrameProvider::Dispose() {
   // TODO(bajones): Do something for outstanding frame requests?
 }
 
-void XRFrameProvider::SendFrameData() {
+void XRFrameProvider::SendFrameData(TimerBase*) {
   if (!immersive_session_) {
     return;
   }
@@ -969,6 +971,7 @@ void XRFrameProvider::Trace(Visitor* visitor) const {
   visitor->Trace(immersive_observers_);
   visitor->Trace(layer_manager_);
   visitor->Trace(frame_rate_controller_);
+  visitor->Trace(repeating_timer_);
 }
 
 }  // namespace blink
