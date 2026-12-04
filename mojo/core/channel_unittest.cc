@@ -23,7 +23,6 @@
 #include "base/memory/ptr_util.h"
 #include "base/memory/weak_ptr.h"
 #include "base/message_loop/message_pump_type.h"
-#include "base/process/process_handle.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/single_thread_task_runner.h"
@@ -77,8 +76,7 @@ namespace mojo::core {
 
 class TestChannel : public Channel {
  public:
-  TestChannel(Channel::Delegate* delegate)
-      : Channel(delegate, Channel::HandlePolicy::kAcceptHandles) {}
+  explicit TestChannel(Channel::Delegate* delegate) : Channel(delegate) {}
 
   base::span<char> GetReadBufferTest(size_t buffer_capacity) {
     return GetReadBuffer(buffer_capacity);
@@ -88,14 +86,6 @@ class TestChannel : public Channel {
     return OnReadComplete(bytes_read, next_read_size_hint);
   }
 
-  MOCK_METHOD(bool,
-              GetReadPlatformHandles,
-              (const void* payload,
-               size_t payload_size,
-               size_t num_handles,
-               const void* extra_header,
-               size_t extra_header_size,
-               std::vector<PlatformHandle>* handles));
   MOCK_METHOD(bool,
               GetReadPlatformHandlesForIpcz,
               (size_t, std::vector<PlatformHandle>&));
@@ -116,10 +106,6 @@ class MockChannelDelegate : public Channel::Delegate {
       base::RepeatingClosure on_message = {},
       base::RepeatingCallback<void(Channel::Error)> on_error = {})
       : on_message_(std::move(on_message)), on_error_(std::move(on_error)) {}
-  explicit MockChannelDelegate(bool is_ipcz_transport)
-      : is_ipcz_transport_(is_ipcz_transport) {}
-
-  bool IsIpczTransport() const override { return is_ipcz_transport_; }
 
   size_t GetReceivedPayloadSize() const { return payload_.size(); }
 
@@ -147,7 +133,6 @@ class MockChannelDelegate : public Channel::Delegate {
   }
 
  private:
-  const bool is_ipcz_transport_ = true;
   base::HeapArray<char> payload_;
   base::RepeatingClosure on_message_;
   base::RepeatingCallback<void(Channel::Error)> on_error_;
@@ -182,8 +167,8 @@ class ChannelWinOpenChannelsMetricsTest : public testing::Test {
                    scoped_refptr<base::SingleThreadTaskRunner> runner) {
     for (size_t i = 0; i < count; ++i) {
       PlatformChannel pipe;
-      channels_.push_back(Channel::CreateForIpczDriver(
-          &delegate_, pipe.TakeLocalEndpoint(), runner));
+      channels_.push_back(
+          Channel::Create(&delegate_, pipe.TakeLocalEndpoint(), runner));
       peers_.push_back(pipe.TakeRemoteEndpoint());
       channels_.back()->Start();
     }
@@ -243,8 +228,8 @@ TEST_F(ChannelWinOpenChannelsMetricsTest, ReadFailureCountsUntilHandleCloses) {
     PlatformChannel pipe;
     endpoint = pipe.TakeLocalEndpoint();
   }
-  channels_.push_back(Channel::CreateForIpczDriver(
-      &delegate_, std::move(endpoint), io_thread_.task_runner()));
+  channels_.push_back(Channel::Create(&delegate_, std::move(endpoint),
+                                      io_thread_.task_runner()));
   channels_.back()->Start();
   FlushIO(io_thread_.task_runner());
   histograms_.ExpectUniqueSample(kPeakOpenChannelsHistogram, 1, 1);
@@ -311,19 +296,6 @@ INSTANTIATE_TEST_SUITE_P(
                     base::CurrentProcessType::PROCESS_UTILITY));
 #endif  // BUILDFLAG(IS_WIN)
 
-Channel::MessagePtr CreateDefaultMessage(bool legacy_message) {
-  const size_t payload_size = 100;
-  Channel::MessagePtr message = Channel::Message::CreateMessage(
-      payload_size, 0,
-      legacy_message ? Channel::Message::MessageType::NORMAL_LEGACY
-                     : Channel::Message::MessageType::NORMAL);
-  char* payload = static_cast<char*>(message->mutable_payload());
-  for (size_t i = 0; i < payload_size; i++) {
-    UNSAFE_TODO(payload[i]) = static_cast<char>(i);
-  }
-  return message;
-}
-
 std::vector<uint8_t> CreateDefaultPayload() {
   std::vector<uint8_t> payload(100);
   for (size_t i = 0; i < payload.size(); i++) {
@@ -348,83 +320,6 @@ void TestMemoryEqual(const void* data1,
     // ASSERT so we don't log tons of errors if the data is different.
     UNSAFE_TODO(ASSERT_EQ(data1_char[i], data2_char[i]));
   }
-}
-
-void TestMessagesAreEqual(Channel::Message* message1,
-                          Channel::Message* message2,
-                          bool legacy_messages) {
-  // If any of the message is null, this is probably not what you wanted to
-  // test.
-  ASSERT_NE(nullptr, message1);
-  ASSERT_NE(nullptr, message2);
-
-  ASSERT_EQ(message1->payload_size(), message2->payload_size());
-  EXPECT_EQ(message1->has_handles(), message2->has_handles());
-
-  TestMemoryEqual(message1->payload(), message1->payload_size(),
-                  message2->payload(), message2->payload_size());
-
-  if (legacy_messages) {
-    return;
-  }
-
-  ASSERT_EQ(message1->extra_header_size(), message2->extra_header_size());
-  TestMemoryEqual(message1->extra_header(), message1->extra_header_size(),
-                  message2->extra_header(), message2->extra_header_size());
-}
-
-TEST(ChannelTest, LegacyMessageDeserialization) {
-  Channel::MessagePtr message = CreateDefaultMessage(true /* legacy_message */);
-  Channel::MessagePtr deserialized_message =
-      Channel::Message::Deserialize(message->data(), message->data_num_bytes(),
-                                    Channel::HandlePolicy::kAcceptHandles);
-  TestMessagesAreEqual(message.get(), deserialized_message.get(),
-                       true /* legacy_message */);
-}
-
-TEST(ChannelTest, NonLegacyMessageDeserialization) {
-  Channel::MessagePtr message =
-      CreateDefaultMessage(false /* legacy_message */);
-  Channel::MessagePtr deserialized_message =
-      Channel::Message::Deserialize(message->data(), message->data_num_bytes(),
-                                    Channel::HandlePolicy::kAcceptHandles);
-  TestMessagesAreEqual(message.get(), deserialized_message.get(),
-                       false /* legacy_message */);
-}
-
-TEST(ChannelTest, OnReadLegacyMessage) {
-  Channel::MessagePtr message = CreateDefaultMessage(true /* legacy_message */);
-
-  MockChannelDelegate channel_delegate(/*is_ipcz_transport=*/false);
-  scoped_refptr<TestChannel> channel = new TestChannel(&channel_delegate);
-  base::span<char> read_buffer = channel->GetReadBufferTest(100 * 1024);
-  read_buffer.copy_prefix_from(message->data_span());
-
-  size_t next_read_size_hint = 0;
-  EXPECT_TRUE(channel->OnReadCompleteTest(message->data_num_bytes(),
-                                          &next_read_size_hint));
-
-  TestMemoryEqual(message->payload(), message->payload_size(),
-                  channel_delegate.GetReceivedPayload(),
-                  channel_delegate.GetReceivedPayloadSize());
-}
-
-TEST(ChannelTest, OnReadNonLegacyMessage) {
-  Channel::MessagePtr message =
-      CreateDefaultMessage(false /* legacy_message */);
-
-  MockChannelDelegate channel_delegate(/*is_ipcz_transport=*/false);
-  scoped_refptr<TestChannel> channel = new TestChannel(&channel_delegate);
-  base::span<char> read_buffer = channel->GetReadBufferTest(100 * 1024);
-  read_buffer.copy_prefix_from(message->data_span());
-
-  size_t next_read_size_hint = 0;
-  EXPECT_TRUE(channel->OnReadCompleteTest(message->data_num_bytes(),
-                                          &next_read_size_hint));
-
-  TestMemoryEqual(message->payload(), message->payload_size(),
-                  channel_delegate.GetReceivedPayload(),
-                  channel_delegate.GetReceivedPayloadSize());
 }
 
 TEST(ChannelTest, OnReadMessage) {
@@ -458,8 +353,8 @@ class ChannelTestShutdownAndWriteDelegate : public Channel::Delegate {
       : quit_closure_(std::move(quit_closure)),
         client_channel_(std::move(client_channel)),
         client_thread_(std::move(client_thread)) {
-    channel_ = Channel::CreateForIpczDriver(this, std::move(endpoint),
-                                            std::move(task_runner));
+    channel_ =
+        Channel::Create(this, std::move(endpoint), std::move(task_runner));
     channel_->Start();
   }
 
@@ -474,8 +369,6 @@ class ChannelTestShutdownAndWriteDelegate : public Channel::Delegate {
   }
 
   // Channel::Delegate implementation
-  bool IsIpczTransport() const override { return true; }
-
   void OnChannelMessage(
       const void* payload,
       size_t payload_size,
@@ -531,9 +424,9 @@ TEST(ChannelTest, PeerShutdownDuringRead) {
   client_thread->StartWithOptions(
       base::Thread::Options(base::MessagePumpType::IO, 0));
 
-  scoped_refptr<Channel> client_channel = Channel::CreateForIpczDriver(
-      &client_delegate, channel.TakeRemoteEndpoint(),
-      client_thread->task_runner());
+  scoped_refptr<Channel> client_channel =
+      Channel::Create(&client_delegate, channel.TakeRemoteEndpoint(),
+                      client_thread->task_runner());
   client_channel->Start();
 
   // On the "client" IO thread, create and write a message.
@@ -583,7 +476,6 @@ class DestructionMockChannelDelegate : public MockChannelDelegate {
  public:
   using MockChannelDelegate::MockChannelDelegate;
 
-  bool IsIpczTransport() const override { return true; }
   MOCK_METHOD(void, OnChannelDestroyed, (), (override));
 };
 
@@ -612,16 +504,16 @@ TEST_P(ChannelWinCompletionBackendTest, ShutdownCancelsCrossThreadWrite) {
   base::test::TestFuture<void> channel_destroyed;
   DestructionMockChannelDelegate delegate(
       {}, base::BindLambdaForTesting([&](Channel::Error error) {
-        // IOCP reports cancelled ipcz reads as disconnection.
+        // IOCP reports cancelled reads as disconnection.
         EXPECT_FALSE(GetParam());
         EXPECT_EQ(error, Channel::Error::kDisconnected);
       }));
   EXPECT_CALL(delegate, OnChannelDestroyed()).WillOnce([&] {
     channel_destroyed.SetValue();
   });
-  scoped_refptr<Channel> channel = Channel::CreateForIpczDriver(
-      &delegate, platform_channel.TakeLocalEndpoint(),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> channel =
+      Channel::Create(&delegate, platform_channel.TakeLocalEndpoint(),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
   channel->Start();
   ASSERT_TRUE(
       WaitForChannelTasks(base::SingleThreadTaskRunner::GetCurrentDefault()));
@@ -655,9 +547,9 @@ TEST_P(ChannelWinCompletionBackendTest, PeerShutdownReportsError) {
         ++errors;
         disconnected.Quit();
       }));
-  scoped_refptr<Channel> channel = Channel::CreateForIpczDriver(
-      &delegate, platform_channel.TakeLocalEndpoint(),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> channel =
+      Channel::Create(&delegate, platform_channel.TakeLocalEndpoint(),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
   channel->Start();
   ASSERT_TRUE(
       WaitForChannelTasks(base::SingleThreadTaskRunner::GetCurrentDefault()));
@@ -691,12 +583,12 @@ TEST_P(ChannelWinCompletionBackendTest,
       WriteDefaultMessage(sender.get());
     }
   }));
-  sender = Channel::CreateForIpczDriver(
-      &sender_delegate, platform_channel.TakeLocalEndpoint(),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
-  receiver = Channel::CreateForIpczDriver(
-      &receiver_delegate, platform_channel.TakeRemoteEndpoint(),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  sender =
+      Channel::Create(&sender_delegate, platform_channel.TakeLocalEndpoint(),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
+  receiver =
+      Channel::Create(&receiver_delegate, platform_channel.TakeRemoteEndpoint(),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
   sender->Start();
   receiver->Start();
   WriteDefaultMessage(sender.get());
@@ -725,9 +617,9 @@ TEST_P(ChannelWinCompletionBackendTest,
         EXPECT_EQ(error, Channel::Error::kDisconnected);
         disconnected.Quit();
       }));
-  scoped_refptr<Channel> channel = Channel::CreateForIpczDriver(
-      &delegate, platform_channel.TakeLocalEndpoint(),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> channel =
+      Channel::Create(&delegate, platform_channel.TakeLocalEndpoint(),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
   channel->Start();
   disconnected.Run();
   channel->ShutDown();
@@ -742,7 +634,7 @@ TEST_P(ChannelWinCompletionBackendTest, ThreadTeardownRetainsUndeliveredIO) {
   base::Thread thread("Channel shutdown");
   ASSERT_TRUE(thread.StartWithOptions(
       base::Thread::Options(base::MessagePumpType::IO, 0)));
-  scoped_refptr<Channel> channel = Channel::CreateForIpczDriver(
+  scoped_refptr<Channel> channel = Channel::Create(
       &delegate, platform_channel.TakeLocalEndpoint(), thread.task_runner());
   channel->Start();
   ASSERT_TRUE(WaitForChannelTasks(thread.task_runner()));
@@ -766,9 +658,9 @@ TEST(ChannelTest, EventPumpCommunicatesWithCompletionPortPeer) {
                                            TestTimeouts::action_timeout());
   PlatformChannel platform_channel;
   MockChannelDelegate receiver_delegate;
-  scoped_refptr<Channel> receiver = Channel::CreateForIpczDriver(
-      &receiver_delegate, platform_channel.TakeLocalEndpoint(),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> receiver =
+      Channel::Create(&receiver_delegate, platform_channel.TakeLocalEndpoint(),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
   receiver->Start();
 
   base::RunLoop response_received;
@@ -777,9 +669,9 @@ TEST(ChannelTest, EventPumpCommunicatesWithCompletionPortPeer) {
   base::Thread sender_thread("Event channel");
   ASSERT_TRUE(sender_thread.StartWithOptions(
       base::Thread::Options(base::MessagePumpType::IO, 0)));
-  scoped_refptr<Channel> sender = Channel::CreateForIpczDriver(
-      &sender_delegate, platform_channel.TakeRemoteEndpoint(),
-      sender_thread.task_runner());
+  scoped_refptr<Channel> sender =
+      Channel::Create(&sender_delegate, platform_channel.TakeRemoteEndpoint(),
+                      sender_thread.task_runner());
   sender->Start();
   const std::vector<uint8_t> expected_payload = CreateDefaultPayload();
   WriteDefaultMessage(sender.get());
@@ -818,7 +710,7 @@ TEST(ChannelTest, EventPumpShutdownRetiresCompletionsWithoutReportingErrors) {
                                            TestTimeouts::action_timeout());
   PlatformChannel platform_channel;
   base::test::TestFuture<void> channel_destroyed;
-  // An ipcz channel retains its delegate during shutdown.
+  // A Channel retains its delegate during shutdown.
   DestructionMockChannelDelegate delegate(
       {}, base::BindLambdaForTesting([](Channel::Error error) {
         ADD_FAILURE() << "Shutdown completion reported error "
@@ -827,9 +719,9 @@ TEST(ChannelTest, EventPumpShutdownRetiresCompletionsWithoutReportingErrors) {
   EXPECT_CALL(delegate, OnChannelDestroyed()).WillOnce([&] {
     channel_destroyed.SetValue();
   });
-  scoped_refptr<Channel> channel = Channel::CreateForIpczDriver(
-      &delegate, platform_channel.TakeLocalEndpoint(),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> channel =
+      Channel::Create(&delegate, platform_channel.TakeLocalEndpoint(),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
   channel->Start();
   ASSERT_TRUE(
       WaitForChannelTasks(base::SingleThreadTaskRunner::GetCurrentDefault()));
@@ -840,124 +732,10 @@ TEST(ChannelTest, EventPumpShutdownRetiresCompletionsWithoutReportingErrors) {
 }
 #endif
 
-class RejectHandlesDelegate : public Channel::Delegate {
- public:
-  RejectHandlesDelegate() = default;
-
-  RejectHandlesDelegate(const RejectHandlesDelegate&) = delete;
-  RejectHandlesDelegate& operator=(const RejectHandlesDelegate&) = delete;
-
-  size_t num_messages() const { return num_messages_; }
-
-  // Channel::Delegate:
-  void OnChannelMessage(
-      const void* payload,
-      size_t payload_size,
-      std::vector<PlatformHandle> handles,
-      scoped_refptr<ipcz_driver::Envelope> envelope) override {
-    ++num_messages_;
-  }
-
-  void OnChannelError(Channel::Error error) override { quit_on_error_.Run(); }
-
-  void WaitForError() { wait_for_error_loop_.Run(); }
-
- private:
-  size_t num_messages_ = 0;
-  base::RunLoop wait_for_error_loop_;
-  base::RepeatingClosure quit_on_error_ = wait_for_error_loop_.QuitClosure();
-};
-
-TEST(ChannelTest, RejectHandles) {
-  base::test::SingleThreadTaskEnvironment task_environment(
-      base::test::TaskEnvironment::MainThreadType::IO);
-  PlatformChannel platform_channel;
-
-  RejectHandlesDelegate receiver_delegate;
-  scoped_refptr<Channel> receiver =
-      Channel::Create(&receiver_delegate,
-                      ConnectionParams(platform_channel.TakeLocalEndpoint()),
-                      Channel::HandlePolicy::kRejectHandles,
-                      base::SingleThreadTaskRunner::GetCurrentDefault());
-  receiver->Start();
-
-  RejectHandlesDelegate sender_delegate;
-  scoped_refptr<Channel> sender = Channel::Create(
-      &sender_delegate, ConnectionParams(platform_channel.TakeRemoteEndpoint()),
-      Channel::HandlePolicy::kRejectHandles,
-      base::SingleThreadTaskRunner::GetCurrentDefault());
-  sender->Start();
-
-  // Create another platform channel just to stuff one of its endpoint handles
-  // into a message. Sending this message to the receiver should cause the
-  // receiver to reject it and close the Channel without ever dispatching the
-  // message.
-  PlatformChannel dummy_channel;
-  std::vector<mojo::PlatformHandle> handles;
-  handles.push_back(dummy_channel.TakeLocalEndpoint().TakePlatformHandle());
-  auto message = Channel::Message::CreateMessage(0 /* payload_size */,
-                                                 1 /* max_handles */);
-  message->SetHandles(std::move(handles));
-  sender->Write(std::move(message));
-
-  receiver_delegate.WaitForError();
-  EXPECT_EQ(0u, receiver_delegate.num_messages());
-}
-
-TEST(ChannelTest, DeserializeMessage_BadExtraHeaderSize) {
-  // Verifies that a message payload is rejected when the extra header chunk
-  // size not properly aligned.
-  constexpr uint16_t kBadAlignment = kChannelMessageAlignment + 1;
-  constexpr uint16_t kTotalHeaderSize =
-      sizeof(Channel::Message::Header) + kBadAlignment;
-  constexpr uint32_t kEmptyPayloadSize = 8;
-  constexpr uint32_t kMessageSize = kTotalHeaderSize + kEmptyPayloadSize;
-  char message[kMessageSize];
-  UNSAFE_TODO(memset(message, 0, kMessageSize));
-
-  Channel::Message::Header* header =
-      reinterpret_cast<Channel::Message::Header*>(&message[0]);
-  header->num_bytes = kMessageSize;
-  header->num_header_bytes = kTotalHeaderSize;
-  header->message_type = Channel::Message::MessageType::NORMAL;
-  header->num_handles = 0;
-  EXPECT_EQ(nullptr,
-            Channel::Message::Deserialize(&message[0], kMessageSize,
-                                          Channel::HandlePolicy::kAcceptHandles,
-                                          base::kNullProcessHandle));
-}
-
-// This test is only enabled for Linux-based platforms.
-#if !BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_APPLE) && !BUILDFLAG(IS_FUCHSIA)
-TEST(ChannelTest, DeserializeMessage_NonZeroExtraHeaderSize) {
-  // Verifies that a message payload is rejected when the extra header chunk
-  // size anything but zero on Linux, even if it's aligned.
-  constexpr uint16_t kTotalHeaderSize =
-      sizeof(Channel::Message::Header) + kChannelMessageAlignment;
-  constexpr uint32_t kEmptyPayloadSize = 8;
-  constexpr uint32_t kMessageSize = kTotalHeaderSize + kEmptyPayloadSize;
-  char message[kMessageSize];
-  UNSAFE_TODO(memset(message, 0, kMessageSize));
-
-  Channel::Message::Header* header =
-      reinterpret_cast<Channel::Message::Header*>(&message[0]);
-  header->num_bytes = kMessageSize;
-  header->num_header_bytes = kTotalHeaderSize;
-  header->message_type = Channel::Message::MessageType::NORMAL;
-  header->num_handles = 0;
-  EXPECT_EQ(nullptr,
-            Channel::Message::Deserialize(&message[0], kMessageSize,
-                                          Channel::HandlePolicy::kAcceptHandles,
-                                          base::kNullProcessHandle));
-}
-#endif
-
 class CountingChannelDelegate : public Channel::Delegate {
  public:
   CountingChannelDelegate() = default;
   ~CountingChannelDelegate() override = default;
-
-  bool IsIpczTransport() const override { return true; }
 
   void set_on_final_message(base::OnceClosure on_final_message) {
     on_final_message_ = std::move(on_final_message);
@@ -1033,13 +811,13 @@ TEST(ChannelTest, PeerStressTest) {
   // Create two channels that run on separate threads.
   PlatformChannel platform_channel;
 
-  scoped_refptr<Channel> channel_a = Channel::CreateForIpczDriver(
-      &delegate_a, platform_channel.TakeLocalEndpoint(),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> channel_a =
+      Channel::Create(&delegate_a, platform_channel.TakeLocalEndpoint(),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
 
-  scoped_refptr<Channel> channel_b = Channel::CreateForIpczDriver(
-      &delegate_b, platform_channel.TakeRemoteEndpoint(),
-      peer_thread.task_runner());
+  scoped_refptr<Channel> channel_b =
+      Channel::Create(&delegate_b, platform_channel.TakeRemoteEndpoint(),
+                      peer_thread.task_runner());
 
   // Send a lot of messages, followed by a final terminating message.
   auto send_lots_of_messages = [](scoped_refptr<Channel> channel) {
@@ -1096,8 +874,6 @@ class CallbackChannelDelegate : public Channel::Delegate {
   CallbackChannelDelegate(const CallbackChannelDelegate&) = delete;
   CallbackChannelDelegate& operator=(const CallbackChannelDelegate&) = delete;
 
-  bool IsIpczTransport() const override { return true; }
-
   void OnChannelMessage(
       const void* payload,
       size_t payload_size,
@@ -1134,14 +910,14 @@ TEST(ChannelTest, MessageSizeTest) {
       base::test::TaskEnvironment::MainThreadType::IO);
   PlatformChannel platform_channel;
 
-  scoped_refptr<Channel> receiver = Channel::CreateForIpczDriver(
-      &receiver_delegate, platform_channel.TakeLocalEndpoint(),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> receiver =
+      Channel::Create(&receiver_delegate, platform_channel.TakeLocalEndpoint(),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
   receiver->Start();
 
-  scoped_refptr<Channel> sender = Channel::CreateForIpczDriver(
-      &sender_delegate, platform_channel.TakeRemoteEndpoint(),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> sender =
+      Channel::Create(&sender_delegate, platform_channel.TakeRemoteEndpoint(),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
   sender->Start();
 
   for (uint32_t i = 0; i < base::GetPageSize() * 4; ++i) {
@@ -1207,15 +983,15 @@ TEST(ChannelWinTest, IgnoresIOCompletionsItDidNotStart) {
   ASSERT_TRUE(other_endpoint.is_valid());
 
   CallbackChannelDelegate receiver_delegate;
-  scoped_refptr<Channel> receiver = Channel::CreateForIpczDriver(
-      &receiver_delegate, std::move(receiver_endpoint),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> receiver =
+      Channel::Create(&receiver_delegate, std::move(receiver_endpoint),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
   receiver->Start();
 
   MockChannelDelegate sender_delegate;
-  scoped_refptr<Channel> sender = Channel::CreateForIpczDriver(
-      &sender_delegate, platform_channel.TakeRemoteEndpoint(),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> sender =
+      Channel::Create(&sender_delegate, platform_channel.TakeRemoteEndpoint(),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
   sender->Start();
 
   // Let the receiver register its handle and start reading.
@@ -1259,9 +1035,9 @@ TEST(ChannelWinTest, IgnoresIOCompletionsAfterDestruction) {
   ASSERT_TRUE(other_endpoint.is_valid());
 
   CallbackChannelDelegate receiver_delegate;
-  scoped_refptr<Channel> receiver = Channel::CreateForIpczDriver(
-      &receiver_delegate, std::move(receiver_endpoint),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> receiver =
+      Channel::Create(&receiver_delegate, std::move(receiver_endpoint),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
   receiver->Start();
 
   // A message on a second channel is used below to tell when the pump has
@@ -1272,13 +1048,13 @@ TEST(ChannelWinTest, IgnoresIOCompletionsAfterDestruction) {
   // and receive the completion instead.
   PlatformChannel second_platform_channel;
   CallbackChannelDelegate second_receiver_delegate;
-  scoped_refptr<Channel> second_receiver = Channel::CreateForIpczDriver(
+  scoped_refptr<Channel> second_receiver = Channel::Create(
       &second_receiver_delegate, second_platform_channel.TakeLocalEndpoint(),
       base::SingleThreadTaskRunner::GetCurrentDefault());
   second_receiver->Start();
 
   MockChannelDelegate second_sender_delegate;
-  scoped_refptr<Channel> second_sender = Channel::CreateForIpczDriver(
+  scoped_refptr<Channel> second_sender = Channel::Create(
       &second_sender_delegate, second_platform_channel.TakeRemoteEndpoint(),
       base::SingleThreadTaskRunner::GetCurrentDefault());
   second_sender->Start();
@@ -1372,15 +1148,15 @@ TEST(ChannelTest, SendToDeadMachPortName) {
   base::apple::ScopedMachSendRight extra_send(send_name);
 
   // Channel A gets created with the Mach send right from |platform_channel|.
-  scoped_refptr<Channel> channel_a = Channel::CreateForIpczDriver(
-      &delegate_a, platform_channel.TakeLocalEndpoint(),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> channel_a =
+      Channel::Create(&delegate_a, platform_channel.TakeLocalEndpoint(),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
   channel_a->Start();
 
   // Channel B gets the receive right.
-  scoped_refptr<Channel> channel_b = Channel::CreateForIpczDriver(
-      &delegate_b, platform_channel.TakeRemoteEndpoint(),
-      peer_thread.task_runner());
+  scoped_refptr<Channel> channel_b =
+      Channel::Create(&delegate_b, platform_channel.TakeRemoteEndpoint(),
+                      peer_thread.task_runner());
   channel_b->Start();
 
   // Ensure the channels have started and are talking.
@@ -1451,14 +1227,14 @@ RequirementResult RunPeerRequirementExchange(
   base::test::SingleThreadTaskEnvironment task_environment(
       base::test::TaskEnvironment::MainThreadType::IO);
 
-  scoped_refptr<Channel> client = Channel::CreateForIpczDriver(
-      &client_delegate, std::move(client_endpoint),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> client =
+      Channel::Create(&client_delegate, std::move(client_endpoint),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
   client->Start();
 
-  scoped_refptr<Channel> server = Channel::CreateForIpczDriver(
-      &server_delegate, std::move(server_endpoint),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> server =
+      Channel::Create(&server_delegate, std::move(server_endpoint),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
   server->Start();
 
   // The receive-right (server) end validates the send-right (client) end during
@@ -1574,9 +1350,9 @@ TEST(ChannelTest, PeerProcessRequirementTimesOutWhenPeerSilent) {
   client_endpoint.set_peer_process_requirement(
       base::mac::ProcessRequirement::AlwaysMatchesForTesting());
 
-  scoped_refptr<Channel> client = Channel::CreateForIpczDriver(
-      &client_delegate, std::move(client_endpoint),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> client =
+      Channel::Create(&client_delegate, std::move(client_endpoint),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
   client->Start();
 
   // Keep the receive-right end alive but never create a channel on it, so the
@@ -1614,14 +1390,14 @@ TEST(ChannelTest, ShutDownStress) {
   // Create two channels, A and B, which run on different threads.
   PlatformChannel platform_channel;
 
-  scoped_refptr<Channel> channel_a = Channel::CreateForIpczDriver(
-      &delegate_a, platform_channel.TakeLocalEndpoint(),
-      task_environment.GetMainThreadTaskRunner());
+  scoped_refptr<Channel> channel_a =
+      Channel::Create(&delegate_a, platform_channel.TakeLocalEndpoint(),
+                      task_environment.GetMainThreadTaskRunner());
   channel_a->Start();
 
-  scoped_refptr<Channel> channel_b = Channel::CreateForIpczDriver(
-      &delegate_b, platform_channel.TakeRemoteEndpoint(),
-      peer_thread.task_runner());
+  scoped_refptr<Channel> channel_b =
+      Channel::Create(&delegate_b, platform_channel.TakeRemoteEndpoint(),
+                      peer_thread.task_runner());
   channel_b->Start();
 
   base::WaitableEvent go_event;
@@ -1675,8 +1451,6 @@ class MessageCallbackChannelDelegate : public Channel::Delegate {
   MessageCallbackChannelDelegate& operator=(
       const MessageCallbackChannelDelegate&) = delete;
 
-  bool IsIpczTransport() const override { return true; }
-
   void OnChannelMessage(
       const void* payload,
       size_t payload_size,
@@ -1722,9 +1496,9 @@ TEST(ChannelTest, IpczHeaderCompatibilityTest) {
       base::test::TaskEnvironment::MainThreadType::IO);
   PlatformChannel platform_channel;
 
-  scoped_refptr<Channel> channel = Channel::CreateForIpczDriver(
-      &receiver_delegate, platform_channel.TakeRemoteEndpoint(),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> channel =
+      Channel::Create(&receiver_delegate, platform_channel.TakeRemoteEndpoint(),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
   channel->Start();
 
   // There can be a discrepancy between the header version in the sender and the
@@ -1813,9 +1587,9 @@ TEST(ChannelTest, TryDispatchMessageWithEnvelope) {
       base::test::TaskEnvironment::MainThreadType::IO);
   PlatformChannel platform_channel;
 
-  scoped_refptr<Channel> channel = Channel::CreateForIpczDriver(
-      &receiver_delegate, platform_channel.TakeRemoteEndpoint(),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> channel =
+      Channel::Create(&receiver_delegate, platform_channel.TakeRemoteEndpoint(),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
   channel->Start();
 
   {
@@ -1876,9 +1650,9 @@ TEST(ChannelTest, WriteBeforeStartOnDisconnectedChannelReportsSingleError) {
 
   base::RunLoop error_loop;
   delegate.set_on_error(error_loop.QuitClosure());
-  scoped_refptr<Channel> channel = Channel::CreateForIpczDriver(
-      &delegate, platform_channel.TakeLocalEndpoint(),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> channel =
+      Channel::Create(&delegate, platform_channel.TakeLocalEndpoint(),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
 
   WriteDefaultMessage(channel.get());
   channel->Start();
@@ -1916,8 +1690,6 @@ class RecordingChannelDelegate : public Channel::Delegate {
 
   RecordingChannelDelegate(const RecordingChannelDelegate&) = delete;
   RecordingChannelDelegate& operator=(const RecordingChannelDelegate&) = delete;
-
-  bool IsIpczTransport() const override { return true; }
 
   void OnChannelMessage(
       const void* payload,
@@ -1967,12 +1739,12 @@ TEST(ChannelTest, NoUpgradeOfferWithoutMultipleNotifiers) {
       base::test::TaskEnvironment::MainThreadType::IO);
   PlatformChannel platform_channel;
 
-  scoped_refptr<Channel> sender = Channel::CreateForIpczDriver(
-      &sender_delegate, platform_channel.TakeLocalEndpoint(),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
-  scoped_refptr<Channel> receiver = Channel::CreateForIpczDriver(
-      &receiver_delegate, platform_channel.TakeRemoteEndpoint(),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> sender =
+      Channel::Create(&sender_delegate, platform_channel.TakeLocalEndpoint(),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
+  scoped_refptr<Channel> receiver =
+      Channel::Create(&receiver_delegate, platform_channel.TakeRemoteEndpoint(),
+                      base::SingleThreadTaskRunner::GetCurrentDefault());
   sender->Start();
   receiver->Start();
 
@@ -2010,8 +1782,6 @@ class OrderCheckingIpczChannelDelegate : public Channel::Delegate {
       delete;
   OrderCheckingIpczChannelDelegate& operator=(
       const OrderCheckingIpczChannelDelegate&) = delete;
-
-  bool IsIpczTransport() const override { return true; }
 
   void OnChannelMessage(
       const void* payload,
@@ -2167,11 +1937,9 @@ void ChannelUpgradeTest::RunOnce(OfferMode mode) {
 
   PlatformChannel platform_channel;
   scoped_refptr<Channel> channel_a = Channel::Create(
-      &delegate_a, ConnectionParams(platform_channel.TakeLocalEndpoint()),
-      Channel::HandlePolicy::kAcceptHandles, io_a.task_runner());
+      &delegate_a, platform_channel.TakeLocalEndpoint(), io_a.task_runner());
   scoped_refptr<Channel> channel_b = Channel::Create(
-      &delegate_b, ConnectionParams(platform_channel.TakeRemoteEndpoint()),
-      Channel::HandlePolicy::kAcceptHandles, io_b.task_runner());
+      &delegate_b, platform_channel.TakeRemoteEndpoint(), io_b.task_runner());
   channel_a->Start();
   channel_b->Start();
 
@@ -2199,7 +1967,6 @@ void ChannelUpgradeTest::RunOnce(OfferMode mode) {
     io_a.Stop();
     io_b.Stop();
   };
-  ASSERT_TRUE(channel_a->is_for_ipcz());
 
   // Prepare threads (`offer_a` and `offer_b`) for sending offers when `go` is
   // fired.
@@ -2349,7 +2116,7 @@ TEST_P(ChannelMacVouchersTest, ImportanceReceiver) {
   // Simulate the remote end of the channel in a process using the default mojo
   // config.
   CallbackChannelDelegate remote_delegate;
-  auto remote_channel = Channel::CreateForIpczDriver(
+  auto remote_channel = Channel::Create(
       &remote_delegate, platform_channel.TakeRemoteEndpoint(), io_task_runner);
   remote_channel->Start();
 
@@ -2359,7 +2126,7 @@ TEST_P(ChannelMacVouchersTest, ImportanceReceiver) {
       &mojo::core::internal::g_configuration.enable_mach_vouchers,
       enable_mach_vouchers_config());
   CallbackChannelDelegate local_delegate;
-  auto local_channel = Channel::CreateForIpczDriver(
+  auto local_channel = Channel::Create(
       &local_delegate, platform_channel.TakeLocalEndpoint(), io_task_runner);
   local_channel->Start();
 

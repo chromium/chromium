@@ -224,7 +224,6 @@ class MOJO_SYSTEM_IMPL_EXPORT Transport : public Object<Transport>,
       base::span<PlatformHandle> handles);
 
   // Channel::Delegate:
-  bool IsIpczTransport() const override;
   void OnChannelMessage(const void* payload,
                         size_t payload_size,
                         std::vector<PlatformHandle> handles,

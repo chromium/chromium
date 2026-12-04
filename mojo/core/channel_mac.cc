@@ -6,7 +6,6 @@
 
 #include <mach/mach.h>
 #include <string.h>
-#include <sys/fileport.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -33,6 +32,7 @@
 #include "base/metrics/histogram_macros.h"
 #include "base/numerics/byte_conversions.h"
 #include "base/rand_util.h"
+#include "base/synchronization/lock.h"
 #include "base/task/current_thread.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/thread_annotations.h"
@@ -109,9 +109,8 @@ class ChannelMac : public Channel,
  public:
   ChannelMac(Delegate* delegate,
              ConnectionParams connection_params,
-             HandlePolicy handle_policy,
              scoped_refptr<base::SingleThreadTaskRunner> io_task_runner)
-      : Channel(delegate, handle_policy, DispatchBufferPolicy::kUnmanaged),
+      : Channel(delegate, DispatchBufferPolicy::kUnmanaged),
         self_(this),
         io_task_runner_(io_task_runner),
         watch_controller_(FROM_HERE) {
@@ -204,53 +203,8 @@ class ChannelMac : public Channel,
     return (status.mps_flags & MACH_PORT_STATUS_FLAG_IMP_DONATION) != 0;
   }
 
-  bool GetReadPlatformHandles(const void* payload,
-                              size_t payload_size,
-                              size_t num_handles,
-                              const void* extra_header,
-                              size_t extra_header_size,
-                              std::vector<PlatformHandle>* handles) override {
-    // Validate the incoming handles. If validation fails, ensure they are
-    // destroyed.
-    std::vector<PlatformHandle> incoming_handles;
-    std::swap(incoming_handles, incoming_handles_);
-
-    if (extra_header_size <
-        sizeof(Message::MachPortsExtraHeader) +
-            (incoming_handles.size() * sizeof(Message::MachPortsEntry))) {
-      return false;
-    }
-
-    const auto* mach_ports_header =
-        reinterpret_cast<const Message::MachPortsExtraHeader*>(extra_header);
-    if (mach_ports_header->num_ports != incoming_handles.size()) {
-      return false;
-    }
-
-    for (uint16_t i = 0; i < mach_ports_header->num_ports; ++i) {
-      auto type = static_cast<PlatformHandle::Type>(
-          UNSAFE_TODO(mach_ports_header->entries[i]).type);
-      if (type == PlatformHandle::Type::kNone) {
-        return false;
-      } else if (type == PlatformHandle::Type::kFd &&
-                 incoming_handles[i].is_mach_send()) {
-        int fd = fileport_makefd(incoming_handles[i].GetMachSendRight().get());
-        if (fd < 0) {
-          return false;
-        }
-        incoming_handles[i] = PlatformHandle(base::ScopedFD(fd));
-      } else if (type != incoming_handles[i].type()) {
-        return false;
-      }
-    }
-
-    *handles = std::move(incoming_handles);
-    return true;
-  }
-
-  // Unlike GetReadPlatformHandles(), this does not validate the underlying
-  // PlatformHandle type here. Instead, ipcz does this in
-  // ipcz::Message::DeserializeFromTransport(), which is called by
+  // This does not validate the underlying PlatformHandle type. Instead, ipcz
+  // does this in ipcz::Message::DeserializeFromTransport(), which is called by
   // the AcceptParcel message deserializer (OnAcceptParcel).
   bool GetReadPlatformHandlesForIpcz(
       size_t num_handles,
@@ -641,20 +595,6 @@ class ChannelMac : public Channel,
           descriptor->name = handle.ReleaseMachReceiveRight();
           descriptor->disposition = MACH_MSG_TYPE_MOVE_RECEIVE;
           break;
-        case PlatformHandle::Type::kFd: {
-          // After putting the FD in a fileport, the kernel will keep a
-          // reference to the opened file, and the local descriptor can be
-          // closed.
-          kern_return_t kr =
-              fileport_makeport(handle.GetFD().get(), &descriptor->name);
-          if (kr != KERN_SUCCESS) {
-            MACH_LOG(ERROR, kr) << "fileport_makeport";
-            OnWriteErrorLocked(Error::kDisconnected);
-            return false;
-          }
-          descriptor->disposition = MACH_MSG_TYPE_MOVE_SEND;
-          break;
-        }
         default:
           NOTREACHED() << "Unsupported handle type "
                        << static_cast<int>(handle.type());
@@ -934,9 +874,9 @@ class ChannelMac : public Channel,
     incoming_handles_.clear();
     incoming_handles_.reserve(mojo_handle_count);
 
-    // Accept the descriptors into |incoming_handles_|. They will be validated
-    // in GetReadPlatformHandles(). If the handle is accepted, the name in the
-    // descriptor is cleared, so that it is not double-unrefed if the
+    // Accept the descriptors into |incoming_handles_|. They will be returned
+    // by GetReadPlatformHandlesForIpcz(). If the handle is accepted, the name
+    // in the descriptor is cleared, so that it is not double-unrefed if the
     // |scoped_message| destroys the message on error.
     auto descriptors =
         buffer.MutableSpan<mach_msg_port_descriptor_t>(mojo_handle_count);
@@ -1053,8 +993,8 @@ class ChannelMac : public Channel,
   // IO buffer for receiving Mach messages. Only accessed on |io_task_runner_|.
   base::apple::ScopedMachVM receive_buffer_;
 
-  // Handles that were received with a message that are validated and returned
-  // in GetReadPlatformHandles(). Only accessed on |io_task_runner_|.
+  // Handles that were received with a message, which are returned by
+  // GetReadPlatformHandlesForIpcz(). Only accessed on |io_task_runner_|.
   std::vector<PlatformHandle> incoming_handles_;
 
   // Watch controller for |receive_port_|, calls OnMachMessageReceived() when
@@ -1111,10 +1051,9 @@ class ChannelMac : public Channel,
 MOJO_SYSTEM_IMPL_EXPORT
 scoped_refptr<Channel> Channel::Create(
     Channel::Delegate* delegate,
-    ConnectionParams connection_params,
-    Channel::HandlePolicy handle_policy,
+    PlatformChannelEndpoint endpoint,
     scoped_refptr<base::SingleThreadTaskRunner> io_task_runner) {
-  return new ChannelMac(delegate, std::move(connection_params), handle_policy,
+  return new ChannelMac(delegate, ConnectionParams(std::move(endpoint)),
                         io_task_runner);
 }
 

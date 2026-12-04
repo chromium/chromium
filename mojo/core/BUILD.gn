@@ -65,7 +65,6 @@ source_set("impl_for_embedder") {
     "configuration.cc",
     "connection_params.cc",
     "core_ipcz.cc",
-    "fuzzing_utils.cc",
     "ipcz_api.cc",
     "ipcz_driver/base_shared_memory_service.cc",
     "ipcz_driver/data_pipe.cc",

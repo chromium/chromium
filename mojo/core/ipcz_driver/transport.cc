@@ -358,8 +358,8 @@ bool Transport::Activate(IpczHandle transport,
     ipcz_transport_ = transport;
     activity_handler_ = activity_handler;
     self_reference_for_channel_ = base::WrapRefCounted(this);
-    channel_ = Channel::CreateForIpczDriver(this, std::move(inactive_endpoint_),
-                                            io_task_runner_);
+    channel_ =
+        Channel::Create(this, std::move(inactive_endpoint_), io_task_runner_);
     if (leak_channel_on_shutdown_) {
       io_task_runner_->PostTask(
           FROM_HERE,
@@ -793,10 +793,6 @@ scoped_refptr<Transport> Transport::Deserialize(
   transport->OverrideIOTaskRunner(from_transport.io_task_runner_);
 
   return transport;
-}
-
-bool Transport::IsIpczTransport() const {
-  return true;
 }
 
 void Transport::OnChannelMessage(

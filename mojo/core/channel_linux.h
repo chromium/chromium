@@ -9,7 +9,9 @@
 #include <memory>
 #include <optional>
 
+#include "base/synchronization/lock.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/thread_annotations.h"
 #include "build/build_config.h"
 #include "mojo/core/channel_posix.h"
 
@@ -26,7 +28,6 @@ class MOJO_SYSTEM_IMPL_EXPORT ChannelLinux : public ChannelPosix {
  public:
   ChannelLinux(Delegate* delegate,
                ConnectionParams connection_params,
-               HandlePolicy handle_policy,
                scoped_refptr<base::SingleThreadTaskRunner> io_task_runner);
 
   ChannelLinux(const ChannelLinux&) = delete;

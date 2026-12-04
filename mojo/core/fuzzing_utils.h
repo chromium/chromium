@@ -17,8 +17,7 @@ namespace mojo::core {
 // doesn't need to do any work.
 class FakeChannelDelegate : public mojo::core::Channel::Delegate {
  public:
-  explicit FakeChannelDelegate(bool is_ipcz_transport)
-      : is_ipcz_transport_(is_ipcz_transport) {}
+  FakeChannelDelegate() = default;
   ~FakeChannelDelegate() override = default;
 
   void OnChannelMessage(
@@ -27,11 +26,6 @@ class FakeChannelDelegate : public mojo::core::Channel::Delegate {
       std::vector<mojo::PlatformHandle> handles,
       scoped_refptr<mojo::core::ipcz_driver::Envelope> envelope) override {}
   void OnChannelError(mojo::core::Channel::Error error) override {}
-
-  bool IsIpczTransport() const override;
-
- private:
-  const bool is_ipcz_transport_;
 };
 
 // Provides the IO task executor that a Channel requires.

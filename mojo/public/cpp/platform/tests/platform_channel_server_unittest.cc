@@ -43,7 +43,7 @@ class RunOnDestruction {
 class TestChannel : public core::Channel::Delegate {
  public:
   explicit TestChannel(PlatformChannelEndpoint endpoint)
-      : channel_(core::Channel::CreateForIpczDriver(
+      : channel_(core::Channel::Create(
             this,
             std::move(endpoint),
             base::SingleThreadTaskRunner::GetCurrentDefault())) {
@@ -76,8 +76,6 @@ class TestChannel : public core::Channel::Delegate {
   }
 
   // core::Channel::Delegate:
-  bool IsIpczTransport() const override { return true; }
-
   void OnChannelMessage(
       const void* payload,
       size_t payload_size,

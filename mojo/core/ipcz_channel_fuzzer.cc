@@ -19,17 +19,17 @@
 DEFINE_LLVM_FUZZER_TEST_ONE_INPUT_SPAN(base::span<const uint8_t> payload) {
   static base::NoDestructor<mojo::core::Environment> environment;
   mojo::PlatformChannel channel;
-  mojo::core::FakeChannelDelegate receiver_delegate{/*is_ipcz_transport=*/true};
+  mojo::core::FakeChannelDelegate receiver_delegate;
   using mojo::core::Channel;
-  auto receiver = Channel::CreateForIpczDriver(
-      &receiver_delegate, channel.TakeLocalEndpoint(),
-      environment->main_thread_task_executor.task_runner());
+  auto receiver =
+      Channel::Create(&receiver_delegate, channel.TakeLocalEndpoint(),
+                      environment->main_thread_task_executor.task_runner());
   receiver->Start();
 
-  mojo::core::FakeChannelDelegate sender_delegate{/*is_ipcz_transport=*/true};
-  auto sender = Channel::CreateForIpczDriver(
-      &sender_delegate, channel.TakeRemoteEndpoint(),
-      environment->main_thread_task_executor.task_runner());
+  mojo::core::FakeChannelDelegate sender_delegate;
+  auto sender =
+      Channel::Create(&sender_delegate, channel.TakeRemoteEndpoint(),
+                      environment->main_thread_task_executor.task_runner());
   sender->Start();
 
   // Fuzz ipcz message parsing from raw data.

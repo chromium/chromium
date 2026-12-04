@@ -39,12 +39,12 @@
 #include "base/metrics/histogram_macros.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/posix/eintr_wrapper.h"
+#include "base/rand_util.h"
 #include "base/system/sys_info.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/task_runner.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
-#include "mojo/buildflags.h"
 #include "mojo/core/embedder/features.h"
 
 namespace mojo::core {
@@ -561,12 +561,8 @@ class ChannelLinux::SharedBuffer {
 ChannelLinux::ChannelLinux(
     Delegate* delegate,
     ConnectionParams connection_params,
-    HandlePolicy handle_policy,
     scoped_refptr<base::SingleThreadTaskRunner> io_task_runner)
-    : ChannelPosix(delegate,
-                   std::move(connection_params),
-                   handle_policy,
-                   io_task_runner),
+    : ChannelPosix(delegate, std::move(connection_params), io_task_runner),
       num_pages_(g_shared_mem_pages.load()) {}
 
 ChannelLinux::~ChannelLinux() = default;
@@ -634,11 +630,7 @@ void ChannelLinux::OfferSharedMemUpgrade() {
   // that exactly one of the callers proceeds and that caller completes the
   // offer, so an offer is never lost or duplicated.
   if (!offered_.test_and_set() && UpgradesEnabled()) {
-    // Before we offer we need to make sure we can send handles, if we can't
-    // then no point in trying.
-    if (handle_policy() == HandlePolicy::kAcceptHandles) {
-      OfferSharedMemUpgradeInternal();
-    }
+    OfferSharedMemUpgradeInternal();
   }
 }
 
@@ -658,12 +650,6 @@ bool ChannelLinux::OnControlMessage(Message::MessageType message_type,
       if (!UpgradeOfferMessage::IsValidVersion(msg->version)) {
         LOG(ERROR) << "Reject shared mem upgrade unexpected version: "
                    << msg->version;
-        RejectUpgradeOffer();
-        return true;
-      }
-
-      if (!is_for_ipcz()) {
-        LOG(ERROR) << "Rejecting UPGRADE_OFFER for non-ipcz transport";
         RejectUpgradeOffer();
         return true;
       }
@@ -760,8 +746,8 @@ bool ChannelLinux::OnControlMessage(Message::MessageType message_type,
       break;
   }
 
-  return ChannelPosix::OnControlMessage(message_type, payload, payload_size,
-                                        std::move(handles));
+  return Channel::OnControlMessage(message_type, payload, payload_size,
+                                   std::move(handles));
 }
 
 void ChannelLinux::SharedMemReadReady() {
@@ -830,17 +816,12 @@ void ChannelLinux::OnWriteError(Error error) {
 }
 
 void ChannelLinux::RejectUpgradeOffer() {
-  if (is_for_ipcz()) {
-    ChannelPosix::Write(
-        Message::CreateIpczMessage({}, {}, Message::MessageType::UPGRADE_REJECT,
-                                   IncrementLastSentChannelSequenceNumber()));
-  } else {
-    ChannelPosix::RejectPreIpczUpgradeOffer();
-  }
+  ChannelPosix::Write(
+      Message::CreateIpczMessage({}, {}, Message::MessageType::UPGRADE_REJECT,
+                                 IncrementLastSentChannelSequenceNumber()));
 }
 
 void ChannelLinux::AcceptUpgradeOffer() {
-  CHECK(is_for_ipcz());
   ChannelPosix::Write(
       Message::CreateIpczMessage({}, {}, Message::MessageType::UPGRADE_ACCEPT,
                                  IncrementLastSentChannelSequenceNumber()));
@@ -922,14 +903,12 @@ void ChannelLinux::OfferSharedMemUpgradeInternal() {
   UpgradeOfferMessage offer_msg;
   offer_msg.num_pages = num_pages_;
   offer_msg.version = UpgradeOfferMessage::kEventFdNotifier;
-  MessagePtr msg;
-  DCHECK(is_for_ipcz());
   auto data =
       UNSAFE_TODO(base::span(reinterpret_cast<const uint8_t*>(&offer_msg),
                              sizeof(UpgradeOfferMessage)));
-  msg = Message::CreateIpczMessage(data, std::move(*handles),
-                                   Message::MessageType::UPGRADE_OFFER,
-                                   IncrementLastSentChannelSequenceNumber());
+  MessagePtr msg = Message::CreateIpczMessage(
+      data, std::move(*handles), Message::MessageType::UPGRADE_OFFER,
+      IncrementLastSentChannelSequenceNumber());
   ChannelPosix::Write(std::move(msg));
 }
 

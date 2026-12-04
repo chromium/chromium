@@ -8,8 +8,6 @@
 
 #include <stdint.h>
 
-#include <algorithm>
-#include <limits>
 #include <memory>
 #include <optional>
 #include <tuple>
@@ -17,7 +15,6 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
-#include "base/compiler_specific.h"
 #include "base/containers/queue.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
@@ -29,7 +26,6 @@
 #include "base/metrics/histogram_macros.h"
 #include "base/no_destructor.h"
 #include "base/process/current_process.h"
-#include "base/process/process_handle.h"
 #include "base/rand_util.h"
 #include "base/synchronization/lock.h"
 #include "base/task/current_thread.h"
@@ -39,7 +35,6 @@
 #include "base/threading/thread_local.h"
 #include "base/time/time.h"
 #include "base/win/scoped_handle.h"
-#include "base/win/win_util.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
 namespace mojo {
@@ -161,11 +156,9 @@ class ChannelWin : public Channel,
  public:
   ChannelWin(Delegate* delegate,
              ConnectionParams connection_params,
-             HandlePolicy handle_policy,
              scoped_refptr<base::SingleThreadTaskRunner> io_task_runner)
-      : Channel(delegate, handle_policy),
+      : Channel(delegate),
         base::MessagePumpForIO::IOEventHandler(FROM_HERE),
-        is_untrusted_process_(connection_params.is_untrusted_process()),
         self_(this),
         io_task_runner_(io_task_runner) {
     handle_ =
@@ -196,21 +189,6 @@ class ChannelWin : public Channel,
       creation_time = base::TimeTicks::Now();
     }
 
-    if (remote_process().IsValid()) {
-      // If we know the remote process handle, we transfer all outgoing handles
-      // to the process now rewriting them in the message.
-      std::vector<PlatformHandleInTransit> handles = message->TakeHandles();
-      for (auto& handle : handles) {
-        if (handle.handle().is_valid()) {
-          handle.TransferToProcess(
-              remote_process().Duplicate(),
-              is_untrusted_process_ ? PlatformHandleInTransit::kUntrustedTarget
-                                    : PlatformHandleInTransit::kTrustedTarget);
-        }
-      }
-      message->SetHandles(std::move(handles));
-    }
-
     bool write_error = false;
     {
       base::AutoLock lock(write_lock_);
@@ -236,43 +214,6 @@ class ChannelWin : public Channel,
   void LeakHandle() override {
     DCHECK(io_task_runner_->RunsTasksInCurrentSequence());
     leak_handle_ = true;
-  }
-
-  bool GetReadPlatformHandles(const void* payload,
-                              size_t payload_size,
-                              size_t num_handles,
-                              const void* extra_header,
-                              size_t extra_header_size,
-                              std::vector<PlatformHandle>* handles) override {
-    DCHECK(extra_header);
-    if (num_handles > std::numeric_limits<uint16_t>::max()) {
-      return false;
-    }
-    using HandleEntry = Channel::Message::HandleEntry;
-    size_t handles_size = sizeof(HandleEntry) * num_handles;
-    if (handles_size > extra_header_size) {
-      return false;
-    }
-    handles->reserve(num_handles);
-    const HandleEntry* extra_header_handles =
-        reinterpret_cast<const HandleEntry*>(extra_header);
-    for (size_t i = 0; i < num_handles; i++) {
-      HANDLE handle_value = base::win::Uint32ToHandle(
-          UNSAFE_TODO(extra_header_handles[i]).handle);
-      if (PlatformHandleInTransit::IsPseudoHandle(handle_value)) {
-        return false;
-      }
-      if (remote_process().IsValid() && handle_value != INVALID_HANDLE_VALUE) {
-        // If we know the remote process's handle, we assume it doesn't know
-        // ours; that means any handle values still belong to that process, and
-        // we need to transfer them to this process.
-        handle_value = PlatformHandleInTransit::TakeIncomingRemoteHandle(
-                           handle_value, remote_process().Handle())
-                           .ReleaseHandle();
-      }
-      handles->emplace_back(base::win::ScopedHandle(std::move(handle_value)));
-    }
-    return true;
   }
 
   bool GetReadPlatformHandlesForIpcz(
@@ -664,8 +605,6 @@ class ChannelWin : public Channel,
     ChannelWinIOHandler::Get().Unregister(&read_context_, &write_context_);
   }
 
-  const bool is_untrusted_process_;
-
   // Keeps the Channel alive at least until explicit shutdown on the IO thread.
   scoped_refptr<Channel> self_;
 
@@ -727,10 +666,9 @@ bool Channel::IsRendererProcessForMetrics() {
 // static
 scoped_refptr<Channel> Channel::Create(
     Delegate* delegate,
-    ConnectionParams connection_params,
-    HandlePolicy handle_policy,
+    PlatformChannelEndpoint endpoint,
     scoped_refptr<base::SingleThreadTaskRunner> io_task_runner) {
-  return new ChannelWin(delegate, std::move(connection_params), handle_policy,
+  return new ChannelWin(delegate, ConnectionParams(std::move(endpoint)),
                         io_task_runner);
 }
 

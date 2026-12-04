@@ -506,8 +506,7 @@ TEST_P(MultiprocessMessagePipeTestWithPipeCount, PlatformHandlePassing) {
 }
 
 // This needs to test message sharding which occurs when platform handles reach
-// certain limits: ZX_CHANNEL_MAX_MSG_HANDLES, kMaxSendmsgHandles,
-// kMaxAttachedHandles.
+// certain limits: ZX_CHANNEL_MAX_MSG_HANDLES, kMaxSendmsgHandles.
 INSTANTIATE_TEST_SUITE_P(PipeCount,
                          MultiprocessMessagePipeTestWithPipeCount,
 // Mac crashes with too many handles: crbug.com/553026855
