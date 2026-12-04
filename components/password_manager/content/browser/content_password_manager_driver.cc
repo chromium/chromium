@@ -115,6 +115,10 @@ ContentPasswordManagerDriver::GetForRenderFrameHost(
 void ContentPasswordManagerDriver::BindPendingReceiver(
     mojo::PendingAssociatedReceiver<autofill::mojom::PasswordManagerDriver>
         pending_receiver) {
+  if (password_manager_receiver_.is_bound()) {
+    mojo::ReportBadMessage("PasswordManagerDriver is already bound.");
+    return;
+  }
   if (IsRenderFrameHostSupported()) {
     password_manager_receiver_.Bind(std::move(pending_receiver));
   }

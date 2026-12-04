@@ -5,6 +5,7 @@
 #include "components/password_manager/content/browser/content_password_manager_driver.h"
 
 #include <memory>
+#include <string>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -14,6 +15,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "components/autofill/content/common/mojom/autofill_agent.mojom.h"
@@ -39,6 +41,9 @@
 #include "content/public/test/web_contents_tester.h"
 #include "content/test/test_render_frame_host.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
+#include "mojo/public/cpp/bindings/message.h"
+#include "mojo/public/cpp/system/functions.h"
 #include "services/service_manager/public/cpp/interface_provider.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -708,6 +713,31 @@ TEST_F(ContentPasswordManagerDriverTest, FillIntoFocusedField) {
       .WillOnce(base::test::RunClosure(run_loop.QuitClosure()));
   driver.FillIntoFocusedField(/*is_password=*/true, u"secret");
   run_loop.Run();
+}
+
+TEST_F(ContentPasswordManagerDriverTest,
+       BindPendingReceiverWhenAlreadyBoundReportsBadMessage) {
+  base::MockRepeatingCallback<void(const std::string&)> bad_message_callback;
+  mojo::ScopedDefaultProcessErrorHandlerForTesting error_handler(
+      bad_message_callback.Get());
+  // ReportBadMessage() requires an active MessageDispatchContext.
+  mojo::Message dummy_message(0, 0, 0, 0, nullptr);
+  mojo::internal::MessageDispatchContext context(&dummy_message);
+
+  EXPECT_CALL(bad_message_callback,
+              Run("PasswordManagerDriver is already bound."));
+
+  ContentPasswordManagerDriver driver(main_rfh(), &password_manager_client_);
+
+  mojo::AssociatedRemote<autofill::mojom::PasswordManagerDriver> remote1;
+  driver.BindPendingReceiver(remote1.BindNewEndpointAndPassDedicatedReceiver());
+
+  mojo::AssociatedRemote<autofill::mojom::PasswordManagerDriver> remote2;
+  driver.BindPendingReceiver(remote2.BindNewEndpointAndPassDedicatedReceiver());
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(remote1.is_connected());
+  EXPECT_FALSE(remote2.is_connected());
 }
 
 }  // namespace password_manager

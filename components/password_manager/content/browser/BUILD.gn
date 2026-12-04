@@ -111,6 +111,7 @@ source_set("unit_tests") {
     "//components/prefs:test_support",
     "//components/safe_browsing:buildflags",
     "//content/test:test_support",
+    "//mojo/public/cpp/system",
     "//testing/gmock",
     "//testing/gtest",
   ]
