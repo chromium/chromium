@@ -8,6 +8,7 @@
 #include <string>
 
 #include "base/base64.h"
+#include "base/i18n/language_tag.h"
 #include "base/json/json_reader.h"
 #include "base/uuid.h"
 #include "base/values.h"
@@ -20,7 +21,7 @@ namespace drive {
 TEST(ConsentKitUrlBuilderTest, BuildMinimalUrl) {
   ConsentKitUrlBuilder builder;
   builder.SetSessionIndex(1);
-  builder.SetLocale("fr");
+  builder.SetLocale(base::i18n::GetKnownLanguageTag("fr"));
 
   GURL url = builder.Build();
 
@@ -106,7 +107,7 @@ TEST(ConsentKitUrlBuilderTest, BuildMinimalUrl) {
 TEST(ConsentKitUrlBuilderTest, BuildFullUrl) {
   ConsentKitUrlBuilder builder;
   builder.SetSessionIndex(2);
-  builder.SetLocale("ja");
+  builder.SetLocale(base::i18n::GetKnownLanguageTag("ja"));
   builder.SetFlowId(987);
   builder.SetProductId(654);
   builder.SetProductSurface(123);

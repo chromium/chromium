@@ -46,11 +46,13 @@ source_set("drive_picker_host") {
   deps = [
     "//base",
     "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/drive_picker_host:resources",
     "//chrome/browser/signin",
     "//chrome/browser/ui/browser_window",
     "//chrome/common",
+    "//components/application_locale_storage",
     "//components/contextual_search:prefs",
     "//components/contextual_search:public",
     "//components/contextual_search/consent_kit",

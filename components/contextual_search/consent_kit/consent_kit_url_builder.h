@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "url/gurl.h"
 
 namespace drive {
@@ -25,8 +26,8 @@ class ConsentKitUrlBuilder {
   // Sets the user's session index (e.g., 0, 1).
   void SetSessionIndex(int session_index);
 
-  // Sets the locale string (e.g., "en-US").
-  void SetLocale(const std::string& locale);
+  // Sets the locale (e.g., "en-US").
+  void SetLocale(const base::i18n::LanguageTag& locale);
 
   void SetFlowId(int32_t flow_id);
   void SetProductId(int32_t product_id);
@@ -46,7 +47,7 @@ class ConsentKitUrlBuilder {
 
  private:
   int session_index_ = 0;
-  std::string locale_ = "en-US";
+  base::i18n::LanguageTag locale_ = base::i18n::GetKnownLanguageTag("en-US");
   int32_t flow_id_ = 0;
   int32_t product_id_ = 0;
   int32_t product_surface_ = 0;

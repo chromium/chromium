@@ -10,7 +10,10 @@ source_set("consent_kit") {
     "consent_kit_url_builder.h",
   ]
 
-  public_deps = [ "//components/contextual_search/consent_kit/proto:privacy_primitive_config_proto" ]
+  public_deps = [
+    "//base/i18n:language_tag",
+    "//components/contextual_search/consent_kit/proto:privacy_primitive_config_proto",
+  ]
 
   deps = [
     "//base",

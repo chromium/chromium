@@ -6,12 +6,14 @@
 
 #include "base/metrics/histogram_functions.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/webui/drive_picker_host/untrusted/drive_picker_host_untrusted_ui.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/drive_picker_host_resources.h"
 #include "chrome/grit/drive_picker_host_resources_map.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "components/contextual_search/consent_kit/consent_kit_result_parser.h"
 #include "components/contextual_search/consent_kit/consent_kit_url_builder.h"
 #include "components/contextual_search/consent_kit/proto/iframe_interface.pb.h"
@@ -533,7 +535,8 @@ void DrivePickerHostUI::ShowConsentKitDialog(
   if (identity_manager) {
     builder.SetSessionIndex(GetSessionIndexForPrimaryAccount(identity_manager));
   }
-  builder.SetLocale(g_browser_process->GetApplicationLocale());
+  builder.SetLocale(
+      g_browser_process->GetFeatures()->application_locale_storage()->GetTag());
   builder.SetHostOrigins(
       {url::Origin::Create(GURL(chrome::kChromeUIDrivePickerHostUntrustedURL))
            .Serialize(),

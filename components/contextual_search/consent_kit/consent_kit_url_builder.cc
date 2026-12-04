@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "base/base64.h"
+#include "base/i18n/language_tag.h"
 #include "base/json/json_writer.h"
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
@@ -37,7 +38,7 @@ void ConsentKitUrlBuilder::SetSessionIndex(int session_index) {
   session_index_ = session_index;
 }
 
-void ConsentKitUrlBuilder::SetLocale(const std::string& locale) {
+void ConsentKitUrlBuilder::SetLocale(const base::i18n::LanguageTag& locale) {
   locale_ = locale;
 }
 
@@ -99,9 +100,9 @@ GURL ConsentKitUrlBuilder::Build() {
   base::ListValue session_info =
       base::ListValue().Append(std::move(shared_consent_session_id));
 
-  base::ListValue presentation_params =
-      base::ListValue::with_capacity(2).Append(locale_).Append(
-          is_dark_mode_ ? 2 : 1);
+  base::ListValue presentation_params = base::ListValue::with_capacity(2)
+                                            .Append(locale_.tag_string())
+                                            .Append(is_dark_mode_ ? 2 : 1);
 
   base::ListValue user_info = base::ListValue().Append(session_index_);
 
@@ -130,7 +131,7 @@ GURL ConsentKitUrlBuilder::Build() {
   url = net::AppendQueryParameter(url, "ppc", json_config);
   url = net::AppendQueryParameter(url, "authuser",
                                   base::NumberToString(session_index_));
-  url = net::AppendQueryParameter(url, "hl", locale_);
+  url = net::AppendQueryParameter(url, "hl", locale_.tag_string());
   if (!use_web_view_endpoint_) {
     for (const auto& origin : host_origins_) {
       url = net::AppendQueryParameter(url, "origin", origin);
