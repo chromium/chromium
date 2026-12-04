@@ -19,7 +19,9 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_mock_time_message_loop_task_runner.h"
+#include "base/test/simple_test_tick_clock.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/time/tick_clock.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
@@ -165,7 +167,13 @@ class ReadAnythingOmniboxControllerTestBase
       : PageActionObserver(kActionSidePanelShowReadAnything),
         debounce_delay_(
             ReadAnythingOmniboxController::SetDebounceDelayForTesting(
-                base::Days(1))) {}
+                base::Days(1))),
+        tick_clock_override_(
+            ReadAnythingOmniboxController::SetTickClockForTesting(
+                &tick_clock_)) {
+    // Advance past null TimeTicks() so recorded timestamps satisfy !is_null().
+    tick_clock_.Advance(base::Seconds(100));
+  }
 
   void TearDown() override {
     ReadAnythingEntryPointController::ResetCheckCountForTesting();
@@ -229,18 +237,13 @@ class ReadAnythingOmniboxControllerTestBase
   void MockShortDwellTime() { MockDwellTime(base::Milliseconds(100)); }
 
   void MockDwellTime(base::TimeDelta time_delta) {
-    base::TimeTicks time = base::TimeTicks::Now() - time_delta;
+    base::TimeTicks time = tick_clock_.NowTicks() - time_delta;
     auto* controller =
         ReadAnythingController::From(browser()->GetActiveTabInterface());
     controller->SetDwellTimeForTesting(time);
   }
 
-  void WaitForDuration(base::TimeDelta duration) {
-    base::RunLoop run_loop;
-    base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-        FROM_HERE, run_loop.QuitClosure(), duration);
-    run_loop.Run();
-  }
+  void AdvanceClock(base::TimeDelta duration) { tick_clock_.Advance(duration); }
 
   ReadAnythingOmniboxController* GetOmniboxController(
       tabs::TabInterface* tab = nullptr) {
@@ -338,7 +341,9 @@ class ReadAnythingOmniboxControllerTestBase
   }
 
  private:
+  base::SimpleTestTickClock tick_clock_;
   base::AutoReset<base::TimeDelta> debounce_delay_;
+  base::AutoReset<const base::TickClock*> tick_clock_override_;
   gfx::AnimationTestApi::RenderModeResetter rich_animations_;
 };
 
@@ -769,15 +774,14 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(GetOmniboxIgnoredCount(), 0);
 }
 
-// TODO(crbug.com/592643847): Fix the timing issue in this test.
 IN_PROC_BROWSER_TEST_F(
     ReadAnythingOmniboxControllerBrowserTest,
-    DISABLED_PrimaryPageChanged_DoesNotCountBackgroundTimeAsDwellTime) {
+    PrimaryPageChanged_DoesNotCountBackgroundTimeAsDwellTime) {
   ShowEntryPointOnFirstTab(base::Milliseconds(1500));
 
   // Backgrounding Tab 0 should pause the dwell timer.
   browser()->GetTabStripModel()->ActivateTabAt(1);
-  WaitForDuration(base::Seconds(2));
+  AdvanceClock(base::Seconds(2));
 
   // Switching back and navigating away immediately stays under the 3s
   // threshold.
@@ -794,7 +798,7 @@ IN_PROC_BROWSER_TEST_F(
   // Switching away pauses the timer; switching back resumes it.
   browser()->GetTabStripModel()->ActivateTabAt(1);
   browser()->GetTabStripModel()->ActivateTabAt(0);
-  WaitForDuration(base::Seconds(1));
+  AdvanceClock(base::Seconds(1));
 
   EXPECT_TRUE(NavigateToURL(browser(), GURL("https://www.youtube.com")));
   EXPECT_EQ(GetOmniboxIgnoredCount(), 1);
@@ -1087,7 +1091,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
 
   // Backgrounding Tab 0 should pause the dwell timer.
   browser()->GetTabStripModel()->ActivateTabAt(1);
-  WaitForDuration(base::Seconds(2));
+  AdvanceClock(base::Seconds(2));
 
   browser()->GetTabStripModel()->CloseWebContentsAt(0,
                                                     TabCloseTypes::CLOSE_NONE);
@@ -1102,7 +1106,7 @@ IN_PROC_BROWSER_TEST_F(
   // Switching away pauses the timer; switching back resumes it.
   browser()->GetTabStripModel()->ActivateTabAt(1);
   browser()->GetTabStripModel()->ActivateTabAt(0);
-  WaitForDuration(base::Seconds(1));
+  AdvanceClock(base::Seconds(1));
 
   browser()->GetTabStripModel()->GetActiveTab()->Close();
   EXPECT_EQ(GetOmniboxIgnoredCount(), 1);

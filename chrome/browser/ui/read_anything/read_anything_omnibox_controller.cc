@@ -7,6 +7,7 @@
 #include "base/check.h"
 #include "base/check_is_test.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/time/tick_clock.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/page_action/page_action_controller.h"
 #include "chrome/browser/ui/read_anything/read_anything_controller.h"
@@ -22,6 +23,12 @@ namespace {
 
 constinit base::TimeDelta g_debounce_delay =
     ReadAnythingOmniboxController::kDebounceDelay;
+
+constinit const base::TickClock* g_tick_clock = nullptr;
+
+base::TimeTicks NowTicks() {
+  return g_tick_clock ? g_tick_clock->NowTicks() : base::TimeTicks::Now();
+}
 
 }  // namespace
 
@@ -264,7 +271,7 @@ void ReadAnythingOmniboxController::UpdateVisibility(bool should_show) {
 void ReadAnythingOmniboxController::OnPageActionIconShown(
     const page_actions::PageActionState& page_action) {
   was_shown_ = true;
-  entry_point_shown_time_ = base::TimeTicks::Now();
+  entry_point_shown_time_ = NowTicks();
 }
 
 void ReadAnythingOmniboxController::OnPageActionIconHidden(
@@ -284,7 +291,7 @@ void ReadAnythingOmniboxController::UpdateIgnored(bool is_showing) {
   // truly ignoring the Reading mode entrypoint.
   base::TimeDelta time_shown = shown_duration_;
   if (!entry_point_shown_time_.is_null()) {
-    time_shown += base::TimeTicks::Now() - entry_point_shown_time_;
+    time_shown += NowTicks() - entry_point_shown_time_;
   }
   if (time_shown.InMilliseconds() > kTimeOnPreviousPageBeforeIgnored) {
     read_anything::ReadAnythingEntryPointController::OnPageActionIgnored(
@@ -323,7 +330,7 @@ void ReadAnythingOmniboxController::StopTimers() {
 
 void ReadAnythingOmniboxController::PauseDwellTimer() {
   if (!entry_point_shown_time_.is_null()) {
-    shown_duration_ += base::TimeTicks::Now() - entry_point_shown_time_;
+    shown_duration_ += NowTicks() - entry_point_shown_time_;
     entry_point_shown_time_ = base::TimeTicks();
   }
 }
@@ -358,6 +365,14 @@ ReadAnythingOmniboxController::SetDebounceDelayForTesting(
   CHECK_IS_TEST();
   CHECK(!delay.is_negative());
   return base::AutoReset<base::TimeDelta>(&g_debounce_delay, delay);
+}
+
+base::AutoReset<const base::TickClock*>
+ReadAnythingOmniboxController::SetTickClockForTesting(
+    const base::TickClock* tick_clock) {
+  CHECK_IS_TEST();
+  CHECK(tick_clock);
+  return base::AutoReset<const base::TickClock*>(&g_tick_clock, tick_clock);
 }
 
 base::OneShotTimer&

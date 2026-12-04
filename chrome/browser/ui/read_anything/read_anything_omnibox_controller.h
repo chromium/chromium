@@ -20,6 +20,10 @@
 
 using read_anything::mojom::ReadAnythingOpenTrigger;
 
+namespace base {
+class TickClock;
+}  // namespace base
+
 // A per-tab class that handles the logic for showing or hiding the omnibox
 // entry point for Reading mode.
 class ReadAnythingOmniboxController : public tabs::ContentsObservingTabFeature,
@@ -64,6 +68,11 @@ class ReadAnythingOmniboxController : public tabs::ContentsObservingTabFeature,
   // `AutoReset` is destroyed.
   [[nodiscard]] static base::AutoReset<base::TimeDelta>
   SetDebounceDelayForTesting(base::TimeDelta delay);
+
+  // Overrides the tick clock used to measure dwell time for testing and
+  // restores the previous clock when the returned `AutoReset` is destroyed.
+  [[nodiscard]] static base::AutoReset<const base::TickClock*>
+  SetTickClockForTesting(const base::TickClock* tick_clock);
 
   // Returns the timer used to debounce suggestion checks for testing.
   base::OneShotTimer& GetDebounceTimerForTesting();
