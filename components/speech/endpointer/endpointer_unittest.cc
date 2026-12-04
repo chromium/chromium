@@ -237,12 +237,12 @@ TEST(EndpointerTest, SpeechTimestampsAcrossUtterances) {
   endpointer.SetEnvironmentEstimationMode();
 
   auto process_frames = [&](int num_frames, bool speech) {
-    srand(1);
+    base::test::InsecureRandomGenerator rng;
+    rng.ReseedForTesting(1);
     float gain = speech ? 2000.0f : 1.0f;
     for (int f = 0; f < num_frames; ++f) {
       for (int i = 0; i < frame_size; ++i) {
-        float rand_num = static_cast<float>(rand() - (RAND_MAX / 2)) /
-                         static_cast<float>(RAND_MAX);
+        float rand_num = static_cast<float>(rng.RandDouble() - 0.5);
         samples[i] = static_cast<int16_t>(gain * rand_num);
       }
       scoped_refptr<AudioChunk> frame(
