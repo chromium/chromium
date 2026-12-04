@@ -80,4 +80,25 @@ uint32_t NativePixmapUsageToGbmFlags(NativePixmapUsageSet usage) {
   return flags;
 }
 
+std::vector<uint64_t> SelectGbmModifiers(
+    std::vector<uint64_t> modifiers,
+    base::FunctionRef<std::optional<GbmModifierProbeResult>(
+        const std::vector<uint64_t>&)> probe,
+    base::FunctionRef<void(uint64_t)> on_rejected) {
+  while (!modifiers.empty()) {
+    std::optional<GbmModifierProbeResult> result = probe(modifiers);
+    if (!result) {
+      return {};
+    }
+    if (result->imported) {
+      return modifiers;
+    }
+    on_rejected(result->modifier);
+    if (std::erase(modifiers, result->modifier) == 0) {
+      return {};
+    }
+  }
+  return {};
+}
+
 }  // namespace ui

@@ -999,11 +999,14 @@ test("gfx_unittests") {
   if (is_linux || is_chromeos) {
     sources += [
       "linux/fontconfig_util_unittest.cc",
+      "linux/gbm_util_unittest.cc",
       "linux/native_pixmap_dmabuf_unittest.cc",
     ]
     deps += [
+      "//build/config/linux/libdrm",
       "//components/viz/common/resources:shared_image_format",
       "//third_party/fontconfig",
+      "//ui/gfx/linux:gbm",
     ]
   }
 

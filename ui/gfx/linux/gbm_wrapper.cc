@@ -9,11 +9,13 @@
 #include <sys/mman.h>
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -26,6 +28,7 @@
 #include "ui/gfx/linux/drm_util_linux.h"
 #include "ui/gfx/linux/gbm_buffer.h"
 #include "ui/gfx/linux/gbm_device.h"
+#include "ui/gfx/linux/gbm_util.h"
 #include "ui/gfx/linux/scoped_gbm_device.h"
 
 #if !defined(MINIGBM)
@@ -372,54 +375,57 @@ class Device final : public ui::GbmDevice {
 #else
         requested_size;
 #endif
-    auto filtered_modifiers = GetFilteredModifiers(format, flags, modifiers);
     struct gbm_bo* created_bo = nullptr;
-    bool valid_modifiers = false;
+    const std::vector<uint64_t> filtered_modifiers = SelectGbmModifiers(
+        GetFilteredModifiers(format, flags, modifiers),
+        [&](const std::vector<uint64_t>& candidates)
+            -> std::optional<GbmModifierProbeResult> {
+          struct gbm_bo* bo = gbm_bo_create_with_modifiers(
+              device_.get(), size_for_verification.width(),
+              size_for_verification.height(), format, candidates.data(),
+              candidates.size());
+          if (!bo) {
+            return std::nullopt;
+          }
 
-    while (!valid_modifiers && !filtered_modifiers.empty()) {
-      created_bo = gbm_bo_create_with_modifiers(
-          device_.get(), size_for_verification.width(),
-          size_for_verification.height(), format, filtered_modifiers.data(),
-          filtered_modifiers.size());
-      if (!created_bo) {
-        return nullptr;
-      }
+          const int planes_count = gbm_bo_get_plane_count(bo);
+          struct gbm_import_fd_modifier_data fd_data = {
+              .width =
+                  base::checked_cast<uint32_t>(size_for_verification.width()),
+              .height =
+                  base::checked_cast<uint32_t>(size_for_verification.height()),
+              .format = format,
+              .num_fds = base::checked_cast<uint32_t>(planes_count),
+              .modifier = gbm_bo_get_modifier(bo)};
+          // Store fds in a base::ScopedFDs vector. Will be released
+          // automatically.
+          std::vector<base::ScopedFD> fds;
+          for (size_t i = 0; i < static_cast<size_t>(fd_data.num_fds); ++i) {
+            fds.emplace_back(GetPlaneFdForBo(bo, i));
+            base::span(fd_data.fds)[i] = fds.back().get();
+            base::span(fd_data.strides)[i] = gbm_bo_get_stride_for_plane(bo, i);
+            base::span(fd_data.offsets)[i] = gbm_bo_get_offset(bo, i);
+          }
 
-      const int planes_count = gbm_bo_get_plane_count(created_bo);
-      struct gbm_import_fd_modifier_data fd_data = {
-          .width = base::checked_cast<uint32_t>(size_for_verification.width()),
-          .height =
-              base::checked_cast<uint32_t>(size_for_verification.height()),
-          .format = format,
-          .num_fds = base::checked_cast<uint32_t>(planes_count),
-          .modifier = gbm_bo_get_modifier(created_bo)};
-      // Store fds in a base::ScopedFDs vector. Will be released automatically.
-      std::vector<base::ScopedFD> fds;
-      for (size_t i = 0; i < static_cast<size_t>(fd_data.num_fds); ++i) {
-        fds.emplace_back(GetPlaneFdForBo(created_bo, i));
-        UNSAFE_TODO(fd_data.fds[i]) = fds.back().get();
-        UNSAFE_TODO(fd_data.strides[i]) =
-            gbm_bo_get_stride_for_plane(created_bo, i);
-        UNSAFE_TODO(fd_data.offsets[i]) = gbm_bo_get_offset(created_bo, i);
-      }
+          struct gbm_bo* imported_bo = gbm_bo_import(
+              device_.get(), GBM_BO_IMPORT_FD_MODIFIER, &fd_data, flags);
+          const bool imported = !!imported_bo;
+          if (imported) {
+            gbm_bo_destroy(imported_bo);
+          }
 
-      struct gbm_bo* imported_bo = gbm_bo_import(
-          device_.get(), GBM_BO_IMPORT_FD_MODIFIER, &fd_data, flags);
-
-      if (imported_bo) {
-        valid_modifiers = true;
-        gbm_bo_destroy(imported_bo);
-      } else {
-        AddModifierToBlocklist(format, flags, fd_data.modifier);
-        filtered_modifiers =
-            GetFilteredModifiers(format, flags, filtered_modifiers);
-      }
-
-      if (!valid_modifiers || size_for_verification != requested_size) {
-        gbm_bo_destroy(created_bo);
-        created_bo = nullptr;
-      }
-    }
+          if (imported && size_for_verification == requested_size) {
+            created_bo = bo;
+          } else {
+            gbm_bo_destroy(bo);
+          }
+          return GbmModifierProbeResult{.modifier = fd_data.modifier,
+                                        .imported = imported};
+        },
+        [&](uint64_t modifier) {
+          AddModifierToBlocklist(format, flags, modifier);
+        });
+    const bool valid_modifiers = !filtered_modifiers.empty();
 
     // If modifiers were successfully verified though `created_bo` is null here,
     // it it means that the buffer created for verification could not be reused,
