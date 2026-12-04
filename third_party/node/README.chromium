@@ -485,8 +485,8 @@ Local Modifications:
 
 Name: Lit
 Short Name: lit
-URL: https://lit.dev
-Version: 3.2.1
+URL: https://www.npmjs.com/package/lit
+Version: 3.3.0
 Update Mechanism: Manual
 License: BSD-3-Clause
 License File: node_modules/lit/LICENSE
