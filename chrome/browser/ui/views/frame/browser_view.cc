@@ -196,6 +196,7 @@
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/location_bar/webui_location_bar.h"
 #include "chrome/browser/ui/views/new_tab_footer/footer_web_view.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_latency_tracker.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_closer.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
 #include "chrome/browser/ui/views/page_action/page_action_view.h"
@@ -1461,11 +1462,31 @@ void BrowserView::Show() {
     base::PlatformThread::Sleep(features::kViewsUIDelayDuration.Get());
   }
 
-  // Guard against destruction by platform event handlers called during Show().
-  auto weak_ptr = weak_ptr_factory_.GetWeakPtr();
-  browser_widget_->Show();
-  if (!weak_ptr) {
-    return;
+  // A window created minimized, for example by session restore, counts as shown
+  // inactive: the startup doesn't bring it forward, although ChromeOS activates
+  // it briefly before minimizing it.
+  const bool created_minimized =
+      BrowserInitState::From(&*browser_)->create_params().initial_show_state ==
+      ui::mojom::WindowShowState::kMinimized;
+
+  // Keep the `OmniboxLatencyTracker` calls in this block directly around
+  // `Show()`. On Windows and ChromeOS, `Show()` usually activates the window
+  // and restores its focus synchronously, so the StartupToReady journey must
+  // start before it, and `OnWindowShown()` drops the journey if `Show()` didn't
+  // activate the window. On macOS and Linux, `OnWindowShown()` notes when
+  // `Show()` returned, which `OmniboxLatencyTracker::kMaxShowToActivationDelay`
+  // is measured from.
+  {
+    OmniboxLatencyTracker::OnWindowWillShow(
+        browser_, /*show_inactive=*/created_minimized);
+    // Guard against destruction by platform event handlers called during
+    // Show().
+    auto weak_ptr = weak_ptr_factory_.GetWeakPtr();
+    browser_widget_->Show();
+    if (!weak_ptr) {
+      return;
+    }
+    OmniboxLatencyTracker::OnWindowShown(browser_);
   }
 
   OnWindowDidShow();
@@ -1499,6 +1520,10 @@ void BrowserView::ShowInactive() {
       return;
     }
   }
+
+  // An inactive window can be the first window shown too. Such a window is
+  // never measured, so unlike `Show()`, this doesn't call `OnWindowShown()`.
+  OmniboxLatencyTracker::OnWindowWillShow(browser_, /*show_inactive=*/true);
 
   browser_widget_->ShowInactive();
 }
@@ -4153,6 +4178,10 @@ void BrowserView::OnWidgetActivationChanged(views::Widget* widget,
             !(organizer_tray_ && organizer_tray_->GetVisible())) {
           RestoreFocus();
         }
+
+        // The omnibox latency journey is dropped unless this focused the
+        // omnibox.
+        OmniboxLatencyTracker::OnFocusRestoreEnded(browser_);
       }
     }
   }
