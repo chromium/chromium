@@ -19,7 +19,6 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.transit.TransitAsserts;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
@@ -47,7 +46,6 @@ public class MultiProfileWindowTest {
 
     @Test
     @LargeTest
-    @DisabledTest(message = "crbug.com/590138463: Blocked on crrev.com/c/8597395")
     public void testOpenSecondWindowInNewProfile() {
         WebPageStation firstWindow = mCtaTestRule.startOnBlankPage();
         RegularNewTabPageStation secondWindow =
