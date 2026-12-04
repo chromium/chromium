@@ -98,9 +98,11 @@ struct GlicActivityItem {
   ~GlicActivityItem();
 
   GlicActivityType type() const { return key.type; }
+  bool has_actor_task() const { return task_id.has_value(); }
 
   GlicActivityKey key;
   std::optional<actor::TaskId> task_id;
+  std::optional<std::string> conversation_id;
   GlicActivityState state;
   std::u16string title;
   std::u16string subtitle;

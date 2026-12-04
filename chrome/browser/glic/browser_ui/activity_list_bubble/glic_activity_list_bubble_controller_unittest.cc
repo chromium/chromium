@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <string>
+#include <variant>
 
 #include "base/functional/callback_helpers.h"
 #include "base/strings/string_number_conversions.h"
@@ -45,6 +46,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "chrome/test/views/chrome_views_test_base.h"
+#include "components/actor/core/task_source_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
@@ -1108,6 +1110,42 @@ TEST_F(GlicActivityListBubbleControllerActivityHubTest,
   auto it = manager.activities().find(key);
   ASSERT_NE(it, manager.activities().end());
   EXPECT_TRUE(it->second.has_been_seen);
+}
+
+TEST_F(GlicActivityListBubbleControllerActivityHubTest,
+       OnTaskRowClicked_FallsBackToConversationWhenNoActuatedTab) {
+  auto* fake_actor_service = static_cast<actor::ActorKeyedServiceFake*>(
+      actor::ActorKeyedService::Get(profile_));
+  auto& manager = mock_glic_keyed_service_->activity_manager_impl();
+  ON_CALL(mock_glic_keyed_service_->mock_coordinator(),
+          IsConversationPresent("conv_elicit"))
+      .WillByDefault(testing::Return(true));
+
+  actor::TaskId task_id =
+      fake_actor_service->CreateTaskWithSourceInfoForTesting(
+          actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
+                                "conv_elicit"));
+  fake_actor_service->GetTask(task_id)->Interrupt(
+      /*retain_user_control=*/false,
+      actor::ActorTask::InterruptReason::kWaitingUserConfirmation);
+  manager.OnTabAddedToTask(task_id);
+
+  EXPECT_CALL(mock_glic_keyed_service_->mock_coordinator(),
+              ActivateTabWithConversation("conv_elicit"))
+      .WillOnce(testing::Return(
+          GlicInstanceCoordinator::ActivateTabResult::kSuccess));
+  EXPECT_CALL(*mock_glic_keyed_service_, Invoke(testing::_))
+      .WillOnce([](GlicInvokeOptions options) -> GlicInvocationHandle {
+        const auto* conversation =
+            std::get_if<ConversationId>(&options.target.conversation);
+        EXPECT_NE(conversation, nullptr);
+        if (conversation) {
+          EXPECT_EQ("conv_elicit", conversation->conversation_id);
+        }
+        return nullptr;
+      });
+
+  controller_->OnTaskRowClicked(task_id);
 }
 
 }  // namespace glic

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -18,6 +19,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
@@ -25,6 +27,7 @@
 #include "chrome/browser/glic/public/glic_instance.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
+#include "chrome/browser/glic/service/glic_actuation_locality_tracker.h"
 #include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/profiles/profile.h"
@@ -54,7 +57,7 @@ enum class ActivityPriority {
 };
 
 ActivityPriority GetActivityPriority(const GlicActivityItem& item) {
-  if (item.type() == GlicActivityType::kConversationResponse) {
+  if (!item.has_actor_task()) {
     if (!item.has_been_seen && item.state != GlicActivityState::kInProgress) {
       return ActivityPriority::kUnseenNeedsAttention;
     }
@@ -116,6 +119,16 @@ GlicActivityManagerImpl::~GlicActivityManagerImpl() = default;
 const absl::flat_hash_map<GlicActivityKey, GlicActivityItem>&
 GlicActivityManagerImpl::activities() const {
   return activities_;
+}
+
+const GlicActivityItem* GlicActivityManagerImpl::GetActivityForTask(
+    actor::TaskId task_id) const {
+  auto map_it = task_to_activity_key_.find(task_id);
+  if (map_it == task_to_activity_key_.end()) {
+    return nullptr;
+  }
+  auto act_it = activities_.find(map_it->second);
+  return act_it != activities_.end() ? &act_it->second : nullptr;
 }
 
 void GlicActivityManagerImpl::OnInstanceActivityStateChanged(
@@ -180,10 +193,14 @@ void GlicActivityManagerImpl::OnInstanceConversationRegistered(
   if (!conv_id) {
     return;
   }
+  const bool tasks_migrated = MigrateStandaloneTasksToConversations();
   std::string title = instance.conversation_title();
   GlicActivityKey key{GlicActivityType::kConversationResponse, *conv_id};
   if (activities_.contains(key)) {
     OnConversationTitleUpdated(*conv_id, title);
+    if (tasks_migrated) {
+      UpdateTaskNudge(/*show_bubble=*/false, /*force_notify=*/true);
+    }
     return;
   }
   auto it = instance_activity_states_.find(instance.id());
@@ -207,6 +224,19 @@ void GlicActivityManagerImpl::OnInstanceConversationRegistered(
 
 void GlicActivityManagerImpl::OnInstanceResponseStarted(
     const GlicInstance& instance) {
+  if (auto conv_id = instance.conversation_id(); conv_id && !conv_id->empty()) {
+    GlicActivityKey key{GlicActivityType::kConversationResponse, *conv_id};
+    if (auto it = activities_.find(key);
+        it != activities_.end() && it->second.task_id.has_value() &&
+        (it->second.state == GlicActivityState::kCompleted ||
+         it->second.state == GlicActivityState::kFailed)) {
+      const actor::TaskId stale_task_id = *it->second.task_id;
+      task_to_activity_key_.erase(stale_task_id);
+      CleanupActorTaskTracking(stale_task_id);
+      detached_task_ids_.insert(stale_task_id);
+      it->second.task_id.reset();
+    }
+  }
   OnInstanceActivityStateChanged(instance, GlicActivityState::kInProgress,
                                  std::nullopt);
 }
@@ -214,6 +244,12 @@ void GlicActivityManagerImpl::OnInstanceResponseStarted(
 void GlicActivityManagerImpl::OnInstanceResponseStopped(
     const GlicInstance& instance,
     mojom::ResponseStopCause cause) {
+  // Sync any active actor task for this conversation before recording the
+  // response stop. ActorUiStateManager debounces state changes (e.g., an
+  // elicitation moving a task into kWaitingOnUser) by 500ms, so without this
+  // sync an immediate onResponseStopped() would transiently or permanently
+  // show "Response ready" instead of "Needs attention".
+  SyncActiveActorTaskForConversation(instance);
   switch (cause) {
     case mojom::ResponseStopCause::kUnknown:
       OnInstanceActivityStateChanged(instance, GlicActivityState::kCompleted,
@@ -293,12 +329,32 @@ bool GlicActivityManagerImpl::OnConversationActivityStateChangedImpl(
 
   auto [it, inserted] = activities_.try_emplace(key, key, update.state);
   auto& item = it->second;
+  item.conversation_id = conversation_id;
+  if (update.title.has_value()) {
+    conversation_titles_[conversation_id] = base::UTF8ToUTF16(*update.title);
+  }
+
+  // While an actor task is attached to this conversation, the task drives the
+  // unified activity's state, subtitle, icon, and seen status. Only keep the
+  // conversation title in sync as a fallback.
+  if (item.has_actor_task()) {
+    if (update.title.has_value()) {
+      PopulateActivityItemDetails(item);
+    }
+    return false;
+  }
+
   const GlicActivityState prev_state = item.state;
   const bool prev_has_been_seen = item.has_been_seen;
   item.state = update.state;
   item.timestamp = base::Time::Now();
   if (update.title.has_value()) {
-    item.title = base::UTF8ToUTF16(*update.title);
+    item.title = conversation_titles_[conversation_id];
+  } else if (item.title.empty()) {
+    if (auto title_it = conversation_titles_.find(conversation_id);
+        title_it != conversation_titles_.end()) {
+      item.title = title_it->second;
+    }
   }
   if (update.preview_snippet.has_value()) {
     item.subtitle = base::UTF8ToUTF16(*update.preview_snippet);
@@ -336,21 +392,35 @@ void GlicActivityManagerImpl::OnConversationTitleUpdated(
   GlicActivityKey key{GlicActivityType::kConversationResponse, conversation_id};
   auto it = activities_.find(key);
   if (it != activities_.end()) {
-    it->second.title = base::UTF8ToUTF16(title);
+    std::u16string title_u16 = base::UTF8ToUTF16(title);
+    conversation_titles_[conversation_id] = title_u16;
+    if (it->second.has_actor_task()) {
+      PopulateActivityItemDetails(it->second);
+    } else {
+      it->second.title = std::move(title_u16);
+    }
     activity_alert_callback_list_.Notify(ActivityInterruptionLevel::kSilent);
   }
 }
 
 void GlicActivityManagerImpl::OnConversationDestroyed(
     const std::string& conversation_id) {
+  conversation_titles_.erase(conversation_id);
   GlicActivityKey key{GlicActivityType::kConversationResponse, conversation_id};
-  if (activities_.erase(key) > 0) {
+  if (auto it = activities_.find(key); it != activities_.end()) {
+    if (it->second.task_id.has_value()) {
+      const actor::TaskId attached_task_id = *it->second.task_id;
+      task_to_activity_key_.erase(attached_task_id);
+      CleanupActorTaskTracking(attached_task_id);
+    }
+    activities_.erase(it);
     activity_alert_callback_list_.Notify(ActivityInterruptionLevel::kSilent);
   }
   UpdateTaskNudge(/*show_bubble=*/false, /*force_notify=*/false);
 }
 
 void GlicActivityManagerImpl::RefreshActivities() {
+  MigrateStandaloneTasksToConversations();
   for (auto& [key, item] : activities_) {
     PopulateActivityItemDetails(item);
   }
@@ -363,8 +433,7 @@ GlicActivityManagerImpl::GetSortedActivities(
   std::vector<const GlicActivityItem*> sorted_items;
   sorted_items.reserve(activities_.size());
   for (const auto& [key, item] : activities_) {
-    if (item.type() == GlicActivityType::kConversationResponse &&
-        instance_coordinator &&
+    if (!item.has_actor_task() && instance_coordinator &&
         instance_coordinator->IsConversationPanelShowingForTab(key.id,
                                                                active_tab)) {
       continue;
@@ -376,10 +445,12 @@ GlicActivityManagerImpl::GetSortedActivities(
             [](const GlicActivityItem* a, const GlicActivityItem* b) {
               ActivityPriority prio_a = GetActivityPriority(*a);
               ActivityPriority prio_b = GetActivityPriority(*b);
-              return std::tie(prio_a, a->key.type, a->task_id, a->has_been_seen,
-                              b->timestamp, a->key.id) <
-                     std::tie(prio_b, b->key.type, b->task_id, b->has_been_seen,
-                              a->timestamp, b->key.id);
+              const bool a_is_plain_conv = !a->has_actor_task();
+              const bool b_is_plain_conv = !b->has_actor_task();
+              return std::tie(prio_a, a_is_plain_conv, a->task_id,
+                              a->has_been_seen, b->timestamp, a->key.id) <
+                     std::tie(prio_b, b_is_plain_conv, b->task_id,
+                              b->has_been_seen, a->timestamp, b->key.id);
             });
 
   return sorted_items;
@@ -398,7 +469,7 @@ GlicActivityNudgeState GlicActivityManagerImpl::GetCurrentActivityNudgeState()
         needs_attention_count++;
       } else if (item.state == GlicActivityState::kCompleted ||
                  item.state == GlicActivityState::kFailed) {
-        if (item.type() == GlicActivityType::kActorTask) {
+        if (item.has_actor_task()) {
           complete_tasks_count++;
         } else {
           response_ready_count++;
@@ -469,14 +540,16 @@ bool GlicActivityManagerImpl::MarkActivitySeenImpl(const GlicActivityKey& key) {
   if (it == activities_.end()) {
     return false;
   }
-  const bool was_unseen = !std::exchange(it->second.has_been_seen, true);
+  bool was_unseen = !std::exchange(it->second.has_been_seen, true);
   PopulateActivityItemDetails(it->second);
   return UpdateTaskNudge(/*show_bubble=*/false, /*force_notify=*/was_unseen);
 }
 
 void GlicActivityManagerImpl::MarkActivitySeen(actor::TaskId task_id) {
-  MarkActivitySeen(GlicActivityKey{GlicActivityType::kActorTask,
-                                   base::NumberToString(task_id.value())});
+  if (auto it = task_to_activity_key_.find(task_id);
+      it != task_to_activity_key_.end()) {
+    MarkActivitySeen(it->second);
+  }
 }
 
 void GlicActivityManagerImpl::OnTabAddedToTask(actor::TaskId task_id) {
@@ -488,12 +561,12 @@ bool GlicActivityManagerImpl::UpdateTaskNudge(bool show_bubble,
   GlicActivityNudgeState old_state = current_activity_nudge_state_;
   current_activity_nudge_state_ = GetCurrentActivityNudgeState();
 
+  const size_t current_size = activities_.size();
   const bool state_changed = (old_state != current_activity_nudge_state_);
-  const bool size_changed =
-      (last_notified_activity_count_ != activities_.size());
+  const bool size_changed = (last_notified_activity_count_ != current_size);
 
   if (state_changed || show_bubble || size_changed || force_notify) {
-    last_notified_activity_count_ = activities_.size();
+    last_notified_activity_count_ = current_size;
     activity_nudge_state_change_callback_list_.Notify(
         show_bubble, current_activity_nudge_state_);
     return true;
@@ -501,13 +574,164 @@ bool GlicActivityManagerImpl::UpdateTaskNudge(bool show_bubble,
   return false;
 }
 
+std::optional<std::string> GlicActivityManagerImpl::GetTaskConversationId(
+    actor::TaskId task_id) const {
+  if (auto* ui_state_manager = actor::ui::ActorUiStateManager::Get(profile_)) {
+    if (auto source_info = ui_state_manager->GetActorTaskSourceInfo(task_id)) {
+      if (auto conv_id = GetGeminiConversationId(*source_info)) {
+        return conv_id;
+      }
+    }
+  }
+  if (auto* instance_coordinator = GlicInstanceCoordinator::Get(profile_)) {
+    if (GlicInstance* instance =
+            instance_coordinator->GetInstanceForTaskId(task_id.value())) {
+      if (auto conv_id = instance->conversation_id();
+          conv_id && !conv_id->empty()) {
+        return conv_id;
+      }
+    }
+  }
+  return std::nullopt;
+}
+
+void GlicActivityManagerImpl::CleanupActorTaskTracking(actor::TaskId task_id) {
+  tasks_notified_of_start_.erase(task_id);
+  last_actor_task_states_.erase(task_id);
+#if !BUILDFLAG(IS_ANDROID)
+  GlicActorTaskNotificationHandler::Close(profile_, task_id);
+#endif
+}
+
+bool GlicActivityManagerImpl::DetachOrEraseActorTask(actor::TaskId task_id) {
+  CleanupActorTaskTracking(task_id);
+  auto map_it = task_to_activity_key_.find(task_id);
+  if (map_it == task_to_activity_key_.end()) {
+    return false;
+  }
+  const GlicActivityKey key = map_it->second;
+  task_to_activity_key_.erase(map_it);
+
+  auto act_it = activities_.find(key);
+  if (act_it == activities_.end()) {
+    return false;
+  }
+  if (key.type == GlicActivityType::kActorTask) {
+    activities_.erase(act_it);
+    return true;
+  }
+  if (act_it->second.task_id != task_id) {
+    return false;
+  }
+  // Detach the task while preserving the owning conversation activity.
+  auto& item = act_it->second;
+  item.task_id.reset();
+  item.state = GlicActivityState::kIdle;
+  item.has_been_seen = true;
+  item.has_tab = true;
+  item.is_enabled = true;
+  item.subtitle.clear();
+  if (auto title_it = conversation_titles_.find(key.id);
+      title_it != conversation_titles_.end()) {
+    item.title = title_it->second;
+  } else {
+    item.title.clear();
+  }
+  PopulateActivityItemDetails(item);
+  return true;
+}
+
+bool GlicActivityManagerImpl::MigrateStandaloneTasksToConversations() {
+  std::vector<std::pair<actor::TaskId, std::string>> to_migrate;
+  for (const auto& [task_id, key] : task_to_activity_key_) {
+    if (key.type != GlicActivityType::kActorTask) {
+      continue;
+    }
+    if (auto conv_id = GetTaskConversationId(task_id)) {
+      to_migrate.emplace_back(task_id, std::move(*conv_id));
+    }
+  }
+  if (to_migrate.empty()) {
+    return false;
+  }
+
+  for (const auto& [task_id, conv_id] : to_migrate) {
+    const GlicActivityKey old_key{GlicActivityType::kActorTask,
+                                  base::NumberToString(task_id.value())};
+    auto old_it = activities_.find(old_key);
+    if (old_it == activities_.end()) {
+      task_to_activity_key_.erase(task_id);
+      continue;
+    }
+    GlicActivityItem standalone_item = std::move(old_it->second);
+    activities_.erase(old_it);
+
+    const GlicActivityKey conv_key{GlicActivityType::kConversationResponse,
+                                   conv_id};
+    auto [conv_it, inserted] =
+        activities_.try_emplace(conv_key, conv_key, standalone_item.state);
+    auto& conv_item = conv_it->second;
+    conv_item.conversation_id = conv_id;
+
+    if (conv_item.task_id.has_value() && *conv_item.task_id > task_id) {
+      // Conversation already owns a newer task; discard the stale standalone
+      // entry.
+      task_to_activity_key_.erase(task_id);
+      CleanupActorTaskTracking(task_id);
+      detached_task_ids_.insert(task_id);
+      continue;
+    }
+    if (conv_item.task_id.has_value() && *conv_item.task_id < task_id) {
+      const actor::TaskId older_task_id = *conv_item.task_id;
+      task_to_activity_key_.erase(older_task_id);
+      CleanupActorTaskTracking(older_task_id);
+      detached_task_ids_.insert(older_task_id);
+    }
+
+    conv_item.task_id = task_id;
+    conv_item.state = standalone_item.state;
+    conv_item.has_been_seen = standalone_item.has_been_seen;
+    conv_item.timestamp = standalone_item.timestamp;
+    task_to_activity_key_.insert_or_assign(task_id, conv_key);
+    PopulateActivityItemDetails(conv_item);
+  }
+  return true;
+}
+
+void GlicActivityManagerImpl::SyncActiveActorTaskForConversation(
+    const GlicInstance& instance) {
+  auto* actor_service = actor::ActorKeyedService::Get(profile_);
+  if (!actor_service) {
+    return;
+  }
+
+  auto conv_id = instance.conversation_id();
+  if (!conv_id || conv_id->empty()) {
+    return;
+  }
+
+  const auto active_tasks = actor_service->GetActiveTasks();
+  for (const auto& [task_id, task] : std::views::reverse(active_tasks)) {
+    if (task->GetState() == actor::ActorTask::State::kCreated) {
+      continue;
+    }
+    if (GetGeminiConversationId(task->source_info()) == *conv_id) {
+      OnActorTaskStateUpdate(task_id);
+      return;
+    }
+  }
+}
+
 void GlicActivityManagerImpl::Shutdown() {
   instance_created_subscription_ = {};
   instance_observations_.RemoveAllObservations();
   actor_subscriptions_.clear();
   instance_activity_states_.clear();
+  conversation_titles_.clear();
   tasks_notified_of_start_.clear();
   last_actor_task_states_.clear();
+  detached_task_ids_.clear();
+  task_to_activity_key_.clear();
   activities_.clear();
 }
 
@@ -520,15 +744,16 @@ void GlicActivityManagerImpl::OnActorTaskStateUpdate(actor::TaskId task_id) {
   const auto state = ui_state_manager->GetActorTaskState(task_id);
   if (!state.has_value() ||
       state.value() == actor::ActorTask::State::kCancelled) {
-    GlicActivityKey key{GlicActivityType::kActorTask,
-                        base::NumberToString(task_id.value())};
-    activities_.erase(key);
-    tasks_notified_of_start_.erase(task_id);
-    last_actor_task_states_.erase(task_id);
-#if !BUILDFLAG(IS_ANDROID)
-    GlicActorTaskNotificationHandler::Close(profile_, task_id);
-#endif
-    UpdateTaskNudge(/*show_bubble=*/false, /*force_notify=*/false);
+    detached_task_ids_.erase(task_id);
+    const bool changed = DetachOrEraseActorTask(task_id);
+    if (changed) {
+      activity_alert_callback_list_.Notify(ActivityInterruptionLevel::kSilent);
+    }
+    UpdateTaskNudge(/*show_bubble=*/false, /*force_notify=*/changed);
+    return;
+  }
+
+  if (detached_task_ids_.contains(task_id)) {
     return;
   }
 
@@ -552,8 +777,31 @@ void GlicActivityManagerImpl::OnActorTaskStateUpdate(actor::TaskId task_id) {
   bool requires_processing =
       RequiresTaskProcessing(state.value(), feature_mode);
 
-  GlicActivityKey key{GlicActivityType::kActorTask,
-                      base::NumberToString(task_id.value())};
+  std::optional<std::string> conv_id = GetTaskConversationId(task_id);
+  if (!conv_id.has_value()) {
+    if (auto map_it = task_to_activity_key_.find(task_id);
+        map_it != task_to_activity_key_.end() &&
+        map_it->second.type == GlicActivityType::kConversationResponse) {
+      conv_id = map_it->second.id;
+    }
+  }
+
+  const GlicActivityKey key =
+      conv_id.has_value()
+          ? GlicActivityKey{GlicActivityType::kConversationResponse, *conv_id}
+          : GlicActivityKey{GlicActivityType::kActorTask,
+                            base::NumberToString(task_id.value())};
+
+  // If this task was previously tracked as a standalone entry before its
+  // conversation ID was known, migrate it cleanly into the conversation entry.
+  bool migrated_from_standalone = false;
+  if (auto old_map_it = task_to_activity_key_.find(task_id);
+      old_map_it != task_to_activity_key_.end() && old_map_it->second != key) {
+    activities_.erase(old_map_it->second);
+    task_to_activity_key_.erase(old_map_it);
+    migrated_from_standalone = true;
+  }
+
   std::optional<GlicActivityState> activity_state;
   if (RequiresAttention(state.value())) {
     activity_state = GlicActivityState::kNeedsAttention;
@@ -570,23 +818,50 @@ void GlicActivityManagerImpl::OnActorTaskStateUpdate(actor::TaskId task_id) {
   }
 
   bool actor_state_changed = false;
+  bool force_notify = migrated_from_standalone;
   if (activity_state.has_value()) {
     auto [it, inserted] = activities_.try_emplace(key, key, *activity_state);
     auto& item = it->second;
+    if (item.task_id.has_value() && *item.task_id != task_id) {
+      if (*item.task_id > task_id) {
+        // Ignore stale updates for an older actuation in the same conversation.
+        CleanupActorTaskTracking(task_id);
+        detached_task_ids_.insert(task_id);
+        if (migrated_from_standalone) {
+          activity_alert_callback_list_.Notify(
+              ActivityInterruptionLevel::kSilent);
+          UpdateTaskNudge(/*show_bubble=*/false, /*force_notify=*/true);
+        }
+        return;
+      }
+      const actor::TaskId older_task_id = *item.task_id;
+      task_to_activity_key_.erase(older_task_id);
+      CleanupActorTaskTracking(older_task_id);
+      detached_task_ids_.insert(older_task_id);
+      force_notify = true;
+    }
+
+    const bool newly_attached = (item.task_id != task_id);
     auto prev_state_it = last_actor_task_states_.find(task_id);
     actor_state_changed = prev_state_it == last_actor_task_states_.end() ||
                           prev_state_it->second != state.value();
     last_actor_task_states_[task_id] = state.value();
+
     item.task_id = task_id;
+    if (conv_id.has_value()) {
+      item.conversation_id = conv_id;
+    }
+    task_to_activity_key_.insert_or_assign(task_id, key);
     item.state = *activity_state;
     item.timestamp = base::Time::Now();
-    if (inserted || actor_state_changed || !requires_processing) {
+    if (inserted || newly_attached || actor_state_changed ||
+        !requires_processing) {
       item.has_been_seen = !requires_processing;
     }
+    force_notify |= inserted || newly_attached;
     PopulateActivityItemDetails(item);
   } else {
-    activities_.erase(key);
-    last_actor_task_states_.erase(task_id);
+    force_notify |= DetachOrEraseActorTask(task_id);
   }
 
   if (is_active_task) {
@@ -615,16 +890,14 @@ void GlicActivityManagerImpl::OnActorTaskStateUpdate(actor::TaskId task_id) {
   const bool show_bubble =
       actor_state_changed && requires_processing &&
       ShouldShowBubble(state.value(), duration, feature_mode);
-  UpdateTaskNudge(show_bubble, /*force_notify=*/false);
+  UpdateTaskNudge(show_bubble, force_notify);
 }
 
 void GlicActivityManagerImpl::PopulateActivityItemDetails(
     GlicActivityItem& item) {
-  if (item.type() == GlicActivityType::kActorTask) {
-    if (item.task_id.has_value()) {
-      PopulateActorTaskItemDetails(*item.task_id, item);
-    }
-  } else if (item.type() == GlicActivityType::kConversationResponse) {
+  if (item.has_actor_task()) {
+    PopulateActorTaskItemDetails(*item.task_id, item);
+  } else {
     if (item.has_been_seen && item.state != GlicActivityState::kInProgress) {
       item.subtitle.clear();
     }
@@ -652,9 +925,24 @@ void GlicActivityManagerImpl::PopulateActorTaskItemDetails(
   auto task_interrupt_reason =
       ui_state_manager->GetActorTaskInterruptReason(task_id);
 
+  if (!item.conversation_id.has_value()) {
+    item.conversation_id = GetTaskConversationId(task_id);
+  }
+
   bool has_tab = task_tab.has_value() && task_tab.value() != nullptr;
   if (!has_tab && IsActiveExperimentalTask(*task_state, feature_mode)) {
     has_tab = true;
+  }
+  // A task interrupted for a first-turn elicitation (e.g., confirmation or
+  // clarification before any tab has been actuated) is still actionable via
+  // its live Glic conversation and must not be shown as "Tab closed".
+  if (!has_tab && RequiresAttention(*task_state) &&
+      item.conversation_id.has_value()) {
+    if (auto* instance_coordinator = GlicInstanceCoordinator::Get(profile_);
+        instance_coordinator &&
+        instance_coordinator->IsConversationPresent(*item.conversation_id)) {
+      has_tab = true;
+    }
   }
   item.has_tab = has_tab;
 
@@ -672,6 +960,15 @@ void GlicActivityManagerImpl::PopulateActorTaskItemDetails(
   if (show_consent_override) {
     item.title =
         l10n_util::GetStringUTF16(IDS_GLIC_TASK_WAITING_FOR_CONSENT_TITLE);
+  } else if (task_title.has_value() && !task_title->empty()) {
+    item.title = base::UTF8ToUTF16(*task_title);
+  } else if (item.conversation_id.has_value()) {
+    auto title_it = conversation_titles_.find(*item.conversation_id);
+    if (title_it != conversation_titles_.end() && !title_it->second.empty()) {
+      item.title = title_it->second;
+    } else if (task_title.has_value()) {
+      item.title = base::UTF8ToUTF16(*task_title);
+    }
   } else if (task_title.has_value()) {
     item.title = base::UTF8ToUTF16(*task_title);
   }
@@ -711,15 +1008,12 @@ void GlicActivityManagerImpl::PopulateActorTaskItemDetails(
 }
 
 void GlicActivityManagerImpl::OnActorTaskRemoved(actor::TaskId task_id) {
-  GlicActivityKey key{GlicActivityType::kActorTask,
-                      base::NumberToString(task_id.value())};
-  activities_.erase(key);
-  tasks_notified_of_start_.erase(task_id);
-  last_actor_task_states_.erase(task_id);
-#if !BUILDFLAG(IS_ANDROID)
-  GlicActorTaskNotificationHandler::Close(profile_, task_id);
-#endif
-  UpdateTaskNudge(/*show_bubble=*/false, /*force_notify=*/false);
+  detached_task_ids_.erase(task_id);
+  const bool changed = DetachOrEraseActorTask(task_id);
+  if (changed) {
+    activity_alert_callback_list_.Notify(ActivityInterruptionLevel::kSilent);
+  }
+  UpdateTaskNudge(/*show_bubble=*/false, /*force_notify=*/changed);
 }
 
 // static

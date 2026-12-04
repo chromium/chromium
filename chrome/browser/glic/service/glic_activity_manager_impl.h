@@ -45,6 +45,8 @@ class GlicActivityManagerImpl : public GlicActivityManager,
   // GlicActivityManager:
   const absl::flat_hash_map<GlicActivityKey, GlicActivityItem>& activities()
       const override;
+  const GlicActivityItem* GetActivityForTask(
+      actor::TaskId task_id) const override;
   std::vector<const GlicActivityItem*> GetSortedActivities(
       const tabs::TabInterface* active_tab) const override;
   void RefreshActivities() override;
@@ -132,6 +134,11 @@ class GlicActivityManagerImpl : public GlicActivityManager,
       GlicConversationActivityUpdate update);
   bool MarkActivitySeenImpl(const GlicActivityKey& key);
   bool UpdateTaskNudge(bool show_bubble, bool force_notify);
+  std::optional<std::string> GetTaskConversationId(actor::TaskId task_id) const;
+  void CleanupActorTaskTracking(actor::TaskId task_id);
+  bool DetachOrEraseActorTask(actor::TaskId task_id);
+  bool MigrateStandaloneTasksToConversations();
+  void SyncActiveActorTaskForConversation(const GlicInstance& instance);
 
   raw_ptr<Profile> profile_;
 
@@ -144,8 +151,19 @@ class GlicActivityManagerImpl : public GlicActivityManager,
   // RegisterConversation assigns a conversation_id).
   base::flat_map<InstanceId, InstanceActivityState> instance_activity_states_;
 
-  // Map of all tracked activities.
+  // Last known title per conversation, preserved across attached actor tasks
+  // so task fallback titles and post-task idle states stay populated.
+  absl::flat_hash_map<std::string, std::u16string> conversation_titles_;
+
+  // Map of all tracked activities. Conversation-backed activities live under
+  // `{kConversationResponse, conversation_id}` (with an optional attached
+  // `task_id`); only standalone non-conversation tasks live under
+  // `{kActorTask, task_id}`.
   absl::flat_hash_map<GlicActivityKey, GlicActivityItem> activities_;
+
+  // Maps each tracked actor task ID to the key in `activities_` that currently
+  // owns it (either its conversation entry or a standalone `kActorTask` entry).
+  absl::flat_hash_map<actor::TaskId, GlicActivityKey> task_to_activity_key_;
 
   base::RepeatingCallbackList<void(bool show_bubble,
                                    GlicActivityNudgeState activity_nudge_state)>
@@ -159,6 +177,10 @@ class GlicActivityManagerImpl : public GlicActivityManager,
   absl::flat_hash_set<actor::TaskId> tasks_notified_of_start_;
   absl::flat_hash_map<actor::TaskId, actor::ActorTask::State>
       last_actor_task_states_;
+  // Actor task IDs detached or superseded by a newer turn/task in the same
+  // conversation. Ignored until ActorUiStateManager removes them so late
+  // stopped-task updates cannot re-attach and clobber newer conversation state.
+  absl::flat_hash_set<actor::TaskId> detached_task_ids_;
 };
 
 }  // namespace glic

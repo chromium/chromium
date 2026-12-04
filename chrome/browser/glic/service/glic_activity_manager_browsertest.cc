@@ -29,6 +29,7 @@
 #include "chrome/common/actor_webui.mojom.h"
 #include "chrome/common/chrome_features.h"
 #include "components/actor/core/task_id.h"
+#include "components/actor/core/task_source_info.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -437,6 +438,90 @@ IN_PROC_BROWSER_TEST_F(
     EXPECT_EQ(items[1]->state, GlicActivityState::kInProgress);
     EXPECT_EQ(items[2]->key.id, "conv_2");
     EXPECT_EQ(items[2]->state, GlicActivityState::kIdle);
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
+                       DeduplicatesActuationTasksPerConversation) {
+  tabs::TabInterface* tab1 = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance1, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance1));
+  ASSERT_TRUE(
+      RegisterConversationInClient(instance1, "conv_actuate", "Book Flight"));
+  ASSERT_TRUE(NotifyUserInputSubmittedInClient(instance1));
+  ToggleGlicForActiveTab();
+  ASSERT_OK(WaitForGlicClose(instance1));
+
+  tabs::TabInterface* tab2 = CreateAndActivateTab(GURL("about:blank"));
+
+  auto create_glic_task = [&](std::string_view title) {
+    actor::ActorTaskOptions options;
+    options.webui_task_options = actor::webui::mojom::TaskOptions::New();
+    options.webui_task_options->title = std::string(title);
+    options.webui_task_options->duration =
+        actor::webui::mojom::TaskDuration::kDefault;
+    actor::ActorKeyedService* actor_service =
+        actor::ActorKeyedService::Get(GetProfile());
+    return actor_service->CreateTaskWithOptions(
+        actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
+                              "conv_actuate"),
+        actor::NoEnterprisePolicyChecker(),
+        actor::ui::ActorUiStateManager::Get(GetProfile()), std::move(options));
+  };
+
+  actor::ActorKeyedService* actor_service =
+      actor::ActorKeyedService::Get(GetProfile());
+  actor::TaskId task_1 = create_glic_task("Search flights");
+  actor::AddTabToTask(*tab1, *actor_service->GetTask(task_1));
+  actor_service->GetTask(task_1)->Pause(/*from_actor=*/true);
+
+  ASSERT_OK(RunUntilEqual(
+      [&]() {
+        const GlicActivityItem* item =
+            activity_manager().GetActivityForTask(task_1);
+        return item && item->task_id == task_1;
+      },
+      true));
+
+  // Only one unified activity entry exists for conv_actuate with task_1
+  // attached.
+  EXPECT_EQ(activity_manager().activities().size(), 1u);
+  for (tabs::TabInterface* tab : {tab1, tab2}) {
+    std::vector<const GlicActivityItem*> items =
+        activity_manager().GetSortedActivities(tab);
+    ASSERT_EQ(items.size(), 1u);
+    EXPECT_EQ(items[0]->type(), GlicActivityType::kConversationResponse);
+    EXPECT_EQ(items[0]->key.id, "conv_actuate");
+    EXPECT_TRUE(items[0]->has_actor_task());
+    EXPECT_EQ(items[0]->task_id, task_1);
+  }
+
+  // Completing task_1 and starting a second actuation in the same conversation
+  // updates the same unified conversation entry to task_2.
+  actor_service->StopTask(task_1,
+                          actor::ActorTask::StoppedReason::kTaskComplete);
+  actor::TaskId task_2 = create_glic_task("Checkout flight");
+  actor::AddTabToTask(*tab1, *actor_service->GetTask(task_2));
+  actor_service->GetTask(task_2)->Pause(/*from_actor=*/true);
+
+  ASSERT_OK(RunUntilEqual(
+      [&]() {
+        const GlicActivityItem* item =
+            activity_manager().GetActivityForTask(task_2);
+        return item && item->task_id == task_2;
+      },
+      true));
+
+  EXPECT_EQ(activity_manager().activities().size(), 1u);
+  for (tabs::TabInterface* tab : {tab1, tab2}) {
+    std::vector<const GlicActivityItem*> items =
+        activity_manager().GetSortedActivities(tab);
+    ASSERT_EQ(items.size(), 1u);
+    EXPECT_EQ(items[0]->type(), GlicActivityType::kConversationResponse);
+    EXPECT_EQ(items[0]->key.id, "conv_actuate");
+    EXPECT_TRUE(items[0]->has_actor_task());
+    EXPECT_EQ(items[0]->task_id, task_2);
+    EXPECT_EQ(items[0]->title, u"Checkout flight");
   }
 }
 

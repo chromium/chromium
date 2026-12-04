@@ -39,6 +39,12 @@ class GlicActivityManager {
   virtual const absl::flat_hash_map<GlicActivityKey, GlicActivityItem>&
   activities() const = 0;
 
+  // Returns the activity currently tracking `task_id` (either a conversation
+  // activity with `task_id` attached or a standalone task activity), or
+  // nullptr if not tracked.
+  virtual const GlicActivityItem* GetActivityForTask(
+      actor::TaskId task_id) const = 0;
+
   // Returns tracked activities visible for `active_tab`'s context (or without
   // active-tab filtering when `active_tab` is null), sorted in canonical
   // display priority order.

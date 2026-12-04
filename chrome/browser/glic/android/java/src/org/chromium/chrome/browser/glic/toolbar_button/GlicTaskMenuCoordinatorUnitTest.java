@@ -385,6 +385,77 @@ public class GlicTaskMenuCoordinatorUnitTest {
     }
 
     @Test
+    public void testBuildModelListFromRowData_TaskWithConversationId_CallsTaskRowClicked() {
+        GlicSplitButtonDelegateBridge bridge = mock(GlicSplitButtonDelegateBridge.class);
+        GlicTaskMenuCoordinator coordinator =
+                new GlicTaskMenuCoordinator(
+                        mContext,
+                        () -> mTabModelSelector,
+                        mToggleGlicCallback,
+                        bridge,
+                        GlicInvocationSource.TOP_CHROME_BUTTON,
+                        ButtonSource.TAB_STRIP);
+
+        GlicActivityRowData row =
+                GlicActivityRowData.forTaskWithConversationIdForTesting(
+                        /* taskId= */ 42,
+                        /* conversationId= */ "conv-1",
+                        "Task",
+                        "Subtitle",
+                        GlicActivityIcon.CURSOR_SPARK,
+                        /* isEnabled= */ true,
+                        /* hasTab= */ true,
+                        /* needsReview= */ false,
+                        /* isHighlighted= */ false,
+                        /* tabId= */ 123);
+
+        ModelList modelList = coordinator.buildModelListFromRowData(Collections.singletonList(row));
+        OnClickListener clickListener =
+                modelList.get(0).model.get(ListMenuItemProperties.CLICK_LISTENER);
+        clickListener.onClick(null);
+
+        verify(bridge).onTaskRowClicked(42);
+        verify(bridge, never()).onConversationRowClicked(any());
+        verifyNoInteractions(mToggleGlicCallback, mTabModelSelector);
+    }
+
+    @Test
+    public void
+            testBuildModelListFromRowData_TaskWithConversationIdAndInvalidTab_CallsBridgeOnly() {
+        GlicSplitButtonDelegateBridge bridge = mock(GlicSplitButtonDelegateBridge.class);
+        GlicTaskMenuCoordinator coordinator =
+                new GlicTaskMenuCoordinator(
+                        mContext,
+                        () -> mTabModelSelector,
+                        mToggleGlicCallback,
+                        bridge,
+                        GlicInvocationSource.TOP_CHROME_BUTTON,
+                        ButtonSource.TAB_STRIP);
+
+        GlicActivityRowData row =
+                GlicActivityRowData.forTaskWithConversationIdForTesting(
+                        /* taskId= */ 42,
+                        /* conversationId= */ "conv-1",
+                        "Task",
+                        "Subtitle",
+                        GlicActivityIcon.HOURGLASS,
+                        /* isEnabled= */ true,
+                        /* hasTab= */ true,
+                        /* needsReview= */ true,
+                        /* isHighlighted= */ true,
+                        Tab.INVALID_TAB_ID);
+
+        ModelList modelList = coordinator.buildModelListFromRowData(Collections.singletonList(row));
+        OnClickListener clickListener =
+                modelList.get(0).model.get(ListMenuItemProperties.CLICK_LISTENER);
+        clickListener.onClick(null);
+
+        verify(bridge).onTaskRowClicked(42);
+        verify(bridge, never()).onConversationRowClicked(any());
+        verifyNoInteractions(mToggleGlicCallback, mTabModelSelector);
+    }
+
+    @Test
     public void testBuildModelListFromRowData_TaskClickWithoutBridge_UsesFallback() {
         Tab tab = mock(Tab.class);
         TabModel tabModel = mock(TabModel.class);

@@ -296,21 +296,12 @@ public class GlicTaskMenuCoordinator {
         if (!row.isEnabled) {
             return null;
         }
-        if (!TextUtils.isEmpty(row.conversationId)) {
-            String conversationId = row.conversationId;
-            return v -> {
-                dismiss();
-                if (mDelegateBridge != null) {
-                    mDelegateBridge.onConversationRowClicked(conversationId);
-                }
-            };
-        }
         if (row.isTaskRow()) {
             return v -> {
                 dismiss();
                 if (mDelegateBridge != null) {
                     mDelegateBridge.onTaskRowClicked(row.taskId);
-                    if (row.tabId == Tab.INVALID_TAB_ID) {
+                    if (row.tabId == Tab.INVALID_TAB_ID && TextUtils.isEmpty(row.conversationId)) {
                         mToggleGlicCallback.onClick(/* preventClose= */ true, mInvocationSource);
                     }
                 } else {
@@ -320,6 +311,15 @@ public class GlicTaskMenuCoordinator {
                                 selector, row.tabId, TabSelectionType.FROM_USER);
                     }
                     mToggleGlicCallback.onClick(/* preventClose= */ true, mInvocationSource);
+                }
+            };
+        }
+        if (!TextUtils.isEmpty(row.conversationId)) {
+            String conversationId = row.conversationId;
+            return v -> {
+                dismiss();
+                if (mDelegateBridge != null) {
+                    mDelegateBridge.onConversationRowClicked(conversationId);
                 }
             };
         }
