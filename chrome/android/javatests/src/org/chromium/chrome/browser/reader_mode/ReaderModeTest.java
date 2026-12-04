@@ -9,8 +9,6 @@ import static androidx.test.espresso.action.ViewActions.swipeRight;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import static org.hamcrest.Matchers.is;
-
 import static org.chromium.base.test.transit.Triggers.noopTo;
 
 import androidx.test.core.app.ApplicationProvider;
@@ -28,8 +26,6 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
-import org.chromium.base.test.util.Criteria;
-import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.download.DownloadTestRule;
 import org.chromium.chrome.browser.tab.Tab;
@@ -41,7 +37,6 @@ import org.chromium.chrome.test.transit.reader_mode.ReaderModeBottomSheetExpande
 import org.chromium.chrome.test.transit.reader_mode.ReaderModeBottomSheetPeekFacility;
 import org.chromium.chrome.test.transit.reader_mode.ReaderModeConditions.TabBackgroundColorCondition;
 import org.chromium.chrome.test.transit.reader_mode.ReaderModeConditions.TabFontSizeCondition;
-import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.web_distiller.core.DistilledPagePrefs;
@@ -103,19 +98,27 @@ public class ReaderModeTest {
     @Test
     @MediumTest
     public void testReaderModeInRegularTab() throws TimeoutException {
-        mPage = mActivityTestRule.startOnWebPage(mURL).openRegularTabAppMenu().enterReaderMode();
+        mPage =
+                mActivityTestRule
+                        .startOnWebPage(mURL)
+                        .openRegularTabAppMenu()
+                        .enterReaderMode(PAGE_TITLE);
 
         Tab originalTab = mPage.getTab();
-        waitForDistillation(PAGE_TITLE, originalTab);
+        assertDistilledContent(originalTab);
     }
 
     @Test
     @MediumTest
     public void testPreferenceInTab() throws TimeoutException {
-        mPage = mActivityTestRule.startOnWebPage(mURL).openRegularTabAppMenu().enterReaderMode();
+        mPage =
+                mActivityTestRule
+                        .startOnWebPage(mURL)
+                        .openRegularTabAppMenu()
+                        .enterReaderMode(PAGE_TITLE);
 
         Tab tab = mPage.getTab();
-        waitForDistillation(PAGE_TITLE, tab);
+        assertDistilledContent(tab);
 
         // Wait for bottom sheet to peek automatically.
         ReaderModeBottomSheetPeekFacility peekSheet =
@@ -277,25 +280,8 @@ public class ReaderModeTest {
         return runJavaScript(tab, "document.body.innerHTML");
     }
 
-    /**
-     * Wait until the distilled content is shown on the {@link Tab}.
-     *
-     * @param expectedTitle The expected title of the distilled content
-     * @param tab the tab to wait
-     */
-    private void waitForDistillation(
-            @SuppressWarnings("SameParameterValue") String expectedTitle, Tab tab)
-            throws TimeoutException {
-        CriteriaHelper.pollUiThread(
-                () ->
-                        Criteria.checkThat(
-                                ChromeTabUtils.getUrlOnUiThread(tab).getScheme(),
-                                is("chrome-distiller")));
-        ChromeTabUtils.waitForTabPageLoaded(tab, null);
-        // Distiller Viewer load the content dynamically, so waitForTabPageLoaded() is not enough.
-        CriteriaHelper.pollUiThreadLongTimeout(
-                null, () -> Criteria.checkThat(tab.getTitle(), is(expectedTitle)));
-
+    /** Assert that the distilled content is shown on the {@link Tab}. */
+    private void assertDistilledContent(Tab tab) throws TimeoutException {
         String innerHtml = getInnerHtml(tab);
         assertThat(innerHtml).contains("article-header");
         assertThat(innerHtml).contains(CONTENT);

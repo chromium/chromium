@@ -24,7 +24,9 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.TriState;
 import org.chromium.base.metrics.RecordHistogram;
+import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.CriteriaNotSatisfiedException;
@@ -50,6 +52,7 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
+import org.chromium.chrome.test.transit.page.PageLoadedCondition;
 import org.chromium.chrome.test.util.ChromeApplicationTestUtils;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -466,13 +469,14 @@ public class StartupLoadingMetricsTest {
                     ChromeApplicationTestUtils.fireHomeScreenIntent(
                             ApplicationProvider.getApplicationContext());
 
-                    // Wait for a tab to be loaded.
+                    // Wait for a tab to be loaded. Chrome is backgrounded, so it cannot enter a
+                    // page Station (which requires the Activity to be RESUMED).
                     mTabbedActivityTestRule.waitForActivityNativeInitializationComplete();
-                    CriteriaHelper.pollUiThread(
-                            () -> mTabbedActivityTestRule.getActivityTab() != null,
-                            "Tab never selected/initialized.");
-                    Tab tab = mTabbedActivityTestRule.getActivityTab();
-                    ChromeTabUtils.waitForTabPageLoaded(tab, (String) null);
+                    Triggers.noopTo()
+                            .waitFor(
+                                    new PageLoadedCondition(
+                                            mTabbedActivityTestRule::getActivityTab,
+                                            TriState.FALSE));
                 });
         assertMainIntentLaunchColdStartHistogramRecorded(0);
         assertHistogramsRecordedAsExpected(0, TABBED_SUFFIX);

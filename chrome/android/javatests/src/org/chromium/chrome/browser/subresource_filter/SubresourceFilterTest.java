@@ -35,9 +35,9 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ChromeTriggers;
+import org.chromium.chrome.test.transit.page.PageLoadStoppedCondition;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.tabmodel.TabClosingCondition;
-import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.browser_ui.modaldialog.ModalDialogView;
 import org.chromium.components.browser_ui.modaldialog.TabModalPresenter;
 import org.chromium.components.messages.MessageBannerProperties;
@@ -153,12 +153,22 @@ public final class SubresourceFilterTest {
         PropertyModel adsBlockedDialog = createAdsBlockedDialog(message);
         ModalDialogProperties.Controller dialogController =
                 adsBlockedDialog.get(ModalDialogProperties.CONTROLLER);
-        ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        dialogController.onClick(
-                                adsBlockedDialog, ModalDialogProperties.ButtonType.POSITIVE));
+        mPage =
+                mPage.runOnUiThreadTo(
+                                () ->
+                                        dialogController.onClick(
+                                                adsBlockedDialog,
+                                                ModalDialogProperties.ButtonType.POSITIVE))
+                        .waitForAnd(
+                                new PageLoadStoppedCondition(
+                                        mPage.getTab(), /* expectedUrl= */ null))
+                        .reach(WebPageStation.at(url).inSameTab(mPage));
 
-        Assert.assertTrue(verifyPageReloadedWithOriginalContent(url));
+        verifyNoMessageShown();
+
+        // Reloading should allowlist the site, so resources should no longer be filtered.
+        Assert.assertTrue(
+                Boolean.parseBoolean(mActivityTestRule.runJavaScriptCodeInCurrentTab("imgLoaded")));
     }
 
     @Test
@@ -275,16 +285,6 @@ public final class SubresourceFilterTest {
         ModalDialogManager modalDialogManager =
                 mActivityTestRule.getActivity().getModalDialogManager();
         return modalDialogManager.getCurrentDialogForTest();
-    }
-
-    private boolean verifyPageReloadedWithOriginalContent(String url) throws TimeoutException {
-        Tab tab = mActivityTestRule.getActivityTab();
-        ChromeTabUtils.waitForTabPageLoaded(tab, url);
-
-        verifyNoMessageShown();
-
-        // Reloading should allowlist the site, so resources should no longer be filtered.
-        return Boolean.parseBoolean(mActivityTestRule.runJavaScriptCodeInCurrentTab("imgLoaded"));
     }
 
     private void verifyNoMessageShown() {

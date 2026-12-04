@@ -45,7 +45,6 @@ import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.tabmodel.TabInModelCondition;
-import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.WebContents;
 
@@ -165,16 +164,16 @@ public class AutoPiPTabModelObserverHelperTest {
 
         // Open a tab in the background
         Tab backgroundTab =
-                ThreadUtils.runOnUiThreadBlocking(
-                        () -> {
-                            return mInitialActivity
-                                    .getCurrentTabCreator()
-                                    .createNewTab(
-                                            new LoadUrlParams(BLANK_PAGE_URL),
-                                            TabLaunchType.FROM_LONGPRESS_BACKGROUND,
-                                            mInitialTab);
-                        });
-        ChromeTabUtils.waitForTabPageLoaded(backgroundTab, BLANK_PAGE_URL);
+                mInitialPage
+                        .runOnUiThreadTo(
+                                () ->
+                                        mInitialActivity
+                                                .getCurrentTabCreator()
+                                                .createNewTab(
+                                                        new LoadUrlParams(BLANK_PAGE_URL),
+                                                        TabLaunchType.FROM_LONGPRESS_BACKGROUND,
+                                                        mInitialTab))
+                        .reach(mInitialPage.backgroundTabLoaded(BLANK_PAGE_URL));
         assertEquals(
                 "Callback should not have fired after opening a background tab.",
                 callCount,

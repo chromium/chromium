@@ -38,7 +38,6 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.paintpreview.player.PlayerManager;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
@@ -282,14 +281,10 @@ public class StartupPaintPreviewTest {
                         0,
                         dismissCallback.getCallCount());
 
-                ChromeTabUtils.waitForTabPageLoaded(
-                        tab,
-                        targetUrl,
-                        () ->
-                                ThreadUtils.runOnUiThreadBlocking(
-                                        () ->
-                                                startupPaintPreview.onLinkClick(
-                                                        new GURL(targetUrl))));
+                mPage =
+                        mPage.runOnUiThreadTo(
+                                        () -> startupPaintPreview.onLinkClick(new GURL(targetUrl)))
+                                .reach(WebPageStation.at(targetUrl).inSameTab(mPage));
             } finally {
                 ThreadUtils.runOnUiThreadBlocking(() -> tab.removeObserver(observer));
             }

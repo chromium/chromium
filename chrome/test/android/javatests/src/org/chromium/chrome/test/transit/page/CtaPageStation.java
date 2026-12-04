@@ -7,6 +7,8 @@ package org.chromium.chrome.test.transit.page;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 
+import static org.hamcrest.Matchers.is;
+
 import static org.chromium.base.test.transit.ViewSpec.viewSpec;
 import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeNtpUrl;
 import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNtpUrl;
@@ -19,6 +21,7 @@ import android.view.View;
 import com.google.errorprone.annotations.CheckReturnValue;
 
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.TriStateUtils;
 import org.chromium.base.test.transit.Condition;
 import org.chromium.base.test.transit.Outcome;
 import org.chromium.base.test.transit.SimpleConditions;
@@ -54,6 +57,7 @@ import org.chromium.chrome.test.transit.omnibox.OmniboxFacility;
 import org.chromium.chrome.test.transit.signin.SignedOutAccountMenuFacility;
 import org.chromium.chrome.test.transit.tab_search.TabSearchOverlayFacility;
 import org.chromium.chrome.test.transit.tab_strip.TabStripFacility;
+import org.chromium.chrome.test.transit.tabmodel.TabAddedCondition;
 import org.chromium.chrome.test.transit.tabmodel.TabClosingCondition;
 import org.chromium.chrome.test.transit.toolbar.ToolbarFacility;
 import org.chromium.chrome.test.transit.vertical_tabs.VerticalTabsFacility;
@@ -357,6 +361,16 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
                 .withIncognito(isIncognito())
                 .inSelectedTab()
                 .andWaitFor(new TabClosingCondition(tabModelElement));
+    }
+
+    /** Outcome: a new background tab is added to this TabModel and loads |expectedUrl|. */
+    public Outcome<Tab> backgroundTabLoaded(String expectedUrl) {
+        TabAddedCondition tabAdded = new TabAddedCondition(1, tabModelElement);
+        return Outcome.waitFor(
+                        tabAdded,
+                        new PageLoadedCondition(tabAdded, TriStateUtils.from(mIsIncognito)),
+                        new PageUrlCondition(is(expectedUrl), tabAdded))
+                .returning(tabAdded);
     }
 
     /**

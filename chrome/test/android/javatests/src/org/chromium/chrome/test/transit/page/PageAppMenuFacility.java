@@ -48,6 +48,7 @@ import java.util.Set;
  */
 public class PageAppMenuFacility<HostPageStationT extends CtaPageStation>
         extends CtaAppMenuFacility<HostPageStationT> {
+    private static final long DISTILLATION_TIMEOUT_MS = 10000L;
 
     protected @Nullable Item mNewTab;
     protected @Nullable Item mNewIncognitoTab;
@@ -217,10 +218,14 @@ public class PageAppMenuFacility<HostPageStationT extends CtaPageStation>
         return mSettings.scrollToAndSelectTo().arriveAt(createSettingsStation());
     }
 
-    /** Select "Show Reading Mode" from the app menu. */
-    public WebPageStation enterReaderMode() {
+    /** Select "Show Reading Mode" from the app menu and wait for the distilled title. */
+    public WebPageStation enterReaderMode(String expectedTitle) {
         return mReaderMode
                 .scrollToAndSelectTo()
-                .reach(WebPageStation.at("chrome-distiller://").inSameTab(mHostStation));
+                .withTimeout(DISTILLATION_TIMEOUT_MS)
+                .reach(
+                        WebPageStation.at("chrome-distiller://")
+                                .withExpectedTitle(expectedTitle)
+                                .inSameTab(mHostStation));
     }
 }

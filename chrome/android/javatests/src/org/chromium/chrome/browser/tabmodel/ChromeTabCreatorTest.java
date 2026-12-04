@@ -97,21 +97,21 @@ public class ChromeTabCreatorTest {
     @DisableIf.Device(DeviceFormFactor.DESKTOP) // crbug.com/376371633
     public void testCreateNewTabInBackground() {
         final Tab fgTab = mPage.loadedTabElement.value();
+        final String url = mTestServer.getURL(TEST_PATH);
         Tab bgTab =
-                ThreadUtils.runOnUiThreadBlocking(
-                        () -> {
-                            return mActivityTestRule
-                                    .getActivity()
-                                    .getCurrentTabCreator()
-                                    .createNewTab(
-                                            new LoadUrlParams(mTestServer.getURL(TEST_PATH)),
-                                            TabLaunchType.FROM_LONGPRESS_BACKGROUND,
-                                            fgTab);
-                        });
+                mPage.runOnUiThreadTo(
+                                () ->
+                                        mActivityTestRule
+                                                .getActivity()
+                                                .getCurrentTabCreator()
+                                                .createNewTab(
+                                                        new LoadUrlParams(url),
+                                                        TabLaunchType.FROM_LONGPRESS_BACKGROUND,
+                                                        fgTab))
+                        .reach(mPage.backgroundTabLoaded(url));
 
         // Verify that the background tab is loaded.
         assertNotNull(bgTab.getView());
-        ChromeTabUtils.waitForTabPageLoaded(bgTab, mTestServer.getURL(TEST_PATH));
 
         // Both foreground and background do not request desktop sites.
         assertFalse(
