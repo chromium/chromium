@@ -167,6 +167,7 @@ grit_strings("branded_strings") {
 static_library("test_support") {
   testonly = true
   visibility = [
+    ":unit_tests",
     ":win_unit_tests",
     "//chrome/test:test_support",
     "//chrome/test/base:chrome_test_launcher",
@@ -341,4 +342,11 @@ source_set("unit_tests") {
     "//components/metrics:system_profile_user_stream",
     "//testing/gtest",
   ]
+  if (is_linux) {
+    sources += [ "chrome_main_delegate_linux_unittest.cc" ]
+    deps += [
+      ":test_support",
+      "//chrome/common:non_code_constants",
+    ]
+  }
 }
