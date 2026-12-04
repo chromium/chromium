@@ -8,6 +8,7 @@
 #include <cstdlib>
 
 #include "base/check_deref.h"
+#include "base/check_op.h"
 #include "base/notreached.h"
 #include "chrome/browser/actor/ui/actor_overlay_web_view.h"
 #include "chrome/browser/browser_process.h"
@@ -306,6 +307,7 @@ void MultiContentsView::CloseSplitView() {
   contents_container_views_[1]->contents_view()->SetWebContents(nullptr);
   contents_container_views_[1]->SetVisible(false);
   resize_area_->SetVisible(false);
+  initial_start_size_on_resize_ = std::nullopt;
   UpdateContentsBorderAndOverlay();
 
   SafeInvoke(GetActiveContentsView()->web_contents())
@@ -405,6 +407,11 @@ std::vector<views::View*> MultiContentsView::GetAccessiblePanes() {
 }
 
 void MultiContentsView::OnResize(int resize_amount, bool done_resizing) {
+  if (!IsInSplitView()) {
+    // Capture loss or delayed release events can arrive after closing a split.
+    initial_start_size_on_resize_ = std::nullopt;
+    return;
+  }
   if (!initial_start_size_on_resize_.has_value()) {
     initial_start_size_on_resize_ = std::make_optional(
         GetResizeAxisComponent(contents_container_views_[0]->size()));
@@ -412,6 +419,7 @@ void MultiContentsView::OnResize(int resize_amount, bool done_resizing) {
   double total_size =
       GetResizeAxisComponent(contents_container_views_[0]->size()) +
       GetResizeAxisComponent(contents_container_views_[1]->size());
+  CHECK_GT(total_size, 0);
   double new_start_size = initial_start_size_on_resize_.value() + resize_amount;
 
   // If new_start_size is within the snap point sizes, update to the snap

@@ -63,17 +63,21 @@ void MultiContentsViewDelegateImpl::ReverseWebContents() {
 
 void MultiContentsViewDelegateImpl::ResizeWebContents(double start_ratio,
                                                       bool done_resizing) {
+  // Resize capture callbacks can arrive during teardown or split closure.
+  tabs::TabInterface* const active_tab = tab_strip_model_->GetActiveTab();
+  if (!active_tab) {
+    return;
+  }
   const std::optional<split_tabs::SplitTabId> split_tab_id =
-      tab_strip_model_->GetActiveTab()->GetSplit();
+      active_tab->GetSplit();
+  if (!split_tab_id.has_value()) {
+    return;
+  }
 
-  CHECK(split_tab_id.has_value());
   tab_strip_model_->UpdateSplitRatio(split_tab_id.value(), start_ratio,
                                      !done_resizing);
 
   if (done_resizing) {
-    const split_tabs::SplitTabId split_id =
-        tab_strip_model_->GetActiveTab()->GetSplit().value();
-
     SessionService* const session_service =
         SessionServiceFactory::GetForProfile(browser_->GetProfile());
 
@@ -82,9 +86,9 @@ void MultiContentsViewDelegateImpl::ResizeWebContents(double start_ratio,
     }
 
     const split_tabs::SplitTabVisualData* visual_data =
-        tab_strip_model_->GetSplitData(split_id)->visual_data();
-    session_service->SetSplitTabData(browser_->GetSessionID(), split_id,
-                                     visual_data);
+        tab_strip_model_->GetSplitData(split_tab_id.value())->visual_data();
+    session_service->SetSplitTabData(browser_->GetSessionID(),
+                                     split_tab_id.value(), visual_data);
   }
 }
 

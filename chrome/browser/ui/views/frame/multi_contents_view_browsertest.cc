@@ -8,7 +8,9 @@
 
 #include "base/check_deref.h"
 #include "base/files/file_path.h"
+#include "base/i18n/test/scoped_rtl_for_testing.h"
 #include "base/notreached.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
@@ -19,6 +21,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
@@ -27,6 +30,7 @@
 #include "chrome/browser/ui/views/frame/multi_contents_drop_target_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view_delegate.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view_drop_target_controller.h"
+#include "chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h"
 #include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
 #include "chrome/browser/ui/views/test/split_view_browser_test_mixin.h"
 #include "chrome/common/pref_names.h"
@@ -34,8 +38,15 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/prefs/pref_service.h"
+#include "components/security_interstitials/content/security_interstitial_controller_client.h"
+#include "components/security_interstitials/content/security_interstitial_page.h"
+#include "components/security_interstitials/content/security_interstitial_tab_helper.h"
+#include "components/security_interstitials/content/settings_page_helper.h"
+#include "components/security_interstitials/core/metrics_helper.h"
 #include "components/tabs/public/split_tab_data.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -50,6 +61,7 @@
 #include "ui/base/page_transition_types.h"
 #include "ui/compositor/layer_tree_owner.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/views/controls/label.h"
 #include "ui/views/controls/separator.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/layout/proposed_layout.h"
@@ -938,4 +950,114 @@ IN_PROC_BROWSER_TEST_F(MultiContentsViewBrowserTest, TopSeparatorLayerUsage) {
                       split_tabs::SplitTabCreatedSource::kToolbarButton);
   RunScheduledLayouts();
   EXPECT_FALSE(view->contents_separators_.top_separator->layer());
+}
+
+namespace {
+
+class UrlHidingInterstitialPage
+    : public security_interstitials::SecurityInterstitialPage {
+ public:
+  UrlHidingInterstitialPage(content::WebContents* web_contents,
+                            const GURL& request_url)
+      : security_interstitials::SecurityInterstitialPage(
+            web_contents,
+            request_url,
+            std::make_unique<
+                security_interstitials::SecurityInterstitialControllerClient>(
+                web_contents,
+                nullptr,
+                nullptr,
+                "en-US",
+                GURL(),
+                nullptr)) {}
+  void OnInterstitialClosing() override {}
+  bool ShouldDisplayURL() const override { return false; }
+
+ protected:
+  void PopulateInterstitialStrings(base::DictValue& load_time_data) override {}
+};
+
+class UrlHidingWebContentsObserver : public content::WebContentsObserver {
+ public:
+  explicit UrlHidingWebContentsObserver(content::WebContents* contents)
+      : content::WebContentsObserver(contents) {
+    security_interstitials::SecurityInterstitialTabHelper::CreateForWebContents(
+        contents);
+  }
+
+  void ReadyToCommitNavigation(content::NavigationHandle* handle) override {
+    security_interstitials::SecurityInterstitialTabHelper::
+        AssociateBlockingPage(handle,
+                              std::make_unique<UrlHidingInterstitialPage>(
+                                  web_contents(), handle->GetURL()));
+  }
+};
+
+}  // namespace
+
+IN_PROC_BROWSER_TEST_F(MultiContentsViewBrowserTest,
+                       MiniToolbarTooltipFormattingAndHiding) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  chrome::NewSplitTab(browser(), split_tabs::SplitTabLayout::kSideBySide,
+                      split_tabs::SplitTabCreatedSource::kToolbarButton);
+
+  TabStripModel* const tab_strip_model = browser()->tab_strip_model();
+  auto navigate_inactive_tab = [&](const GURL& url) {
+    tab_strip_model->ActivateTabAt(0);
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+    tab_strip_model->ActivateTabAt(1);
+    RunScheduledLayouts();
+  };
+  views::Label* const label = multi_contents_view()
+                                  ->mini_toolbar_for_testing(0)
+                                  ->domain_label_for_testing();
+  const std::u16string expected_origin =
+      u"http://127.0.0.1:" +
+      base::NumberToString16(embedded_test_server()->port());
+
+  // Strip credentials, path, query, and fragment from the tooltip.
+  GURL http_url = embedded_test_server()->GetURL("/title1.html?secret=1#frag");
+  GURL::Replacements add_creds;
+  add_creds.SetUsernameStr("trusted.example");
+  add_creds.SetPasswordStr("secret_pw");
+  navigate_inactive_tab(http_url.ReplaceComponents(add_creds));
+  EXPECT_EQ(label->GetTooltipText(), expected_origin);
+
+  // Wrap tooltip with LTR directional markers in RTL UI locales.
+  {
+    base::i18n::ScopedRTLForTesting scoped_rtl(true);
+    navigate_inactive_tab(embedded_test_server()->GetURL("/title1.html"));
+    EXPECT_EQ(label->GetTooltipText(), u"\u202A" + expected_origin + u"\u202C");
+  }
+
+  // Clear tooltip on NTP.
+  navigate_inactive_tab(GURL(chrome::kChromeUINewTabURL));
+  EXPECT_EQ(label->GetTooltipText(), u"");
+
+  // Clear both text and tooltip when ShouldDisplayURL() is false.
+  UrlHidingWebContentsObserver observer(tab_strip_model->GetWebContentsAt(0));
+  navigate_inactive_tab(http_url);
+  EXPECT_EQ(label->GetText(), u"");
+  EXPECT_EQ(label->GetTooltipText(), u"");
+}
+
+IN_PROC_BROWSER_TEST_F(MultiContentsViewBrowserTest,
+                       ResizeWebContentsAfterCloseSplitViewDoesNotCrash) {
+  chrome::NewSplitTab(browser(), split_tabs::SplitTabLayout::kSideBySide,
+                      split_tabs::SplitTabCreatedSource::kToolbarButton);
+  RunScheduledLayouts();
+  ASSERT_TRUE(multi_contents_view()->IsInSplitView());
+
+  // Closing the split or all tabs must not crash on ResizeWebContents().
+  browser()->tab_strip_model()->CloseWebContentsAt(1,
+                                                   TabCloseTypes::CLOSE_NONE);
+  EXPECT_FALSE(multi_contents_view()->IsInSplitView());
+  multi_contents_view()->delegate_for_testing()->ResizeWebContents(
+      0.5, /*done_resizing=*/true);
+
+  browser()->tab_strip_model()->CloseWebContentsAt(0,
+                                                   TabCloseTypes::CLOSE_NONE);
+  ASSERT_EQ(browser()->tab_strip_model()->GetActiveTab(), nullptr);
+  multi_contents_view()->delegate_for_testing()->ResizeWebContents(
+      0.5, /*done_resizing=*/true);
 }

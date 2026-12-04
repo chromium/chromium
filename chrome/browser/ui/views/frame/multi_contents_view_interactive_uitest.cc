@@ -22,6 +22,7 @@
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
 #include "chrome/browser/ui/tabs/split_tab_highlight_controller.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/toolbar/bookmark_sub_menu_model.h"
@@ -58,16 +59,25 @@
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "ui/actions/actions.h"
 #include "ui/base/accelerators/accelerator.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/interaction/state_observer.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/events/event_modifiers.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/vector2d.h"
 #include "ui/views/controls/separator.h"
 #include "ui/views/test/views_test_utils.h"
+#include "ui/views/view.h"
+#include "ui/views/widget/root_view.h"
+#include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(IS_MAC)
 #include "base/mac/mac_util.h"
+#endif
+
+#if defined(USE_AURA)
+#include "ui/aura/env.h"
 #endif
 
 namespace {
@@ -109,6 +119,17 @@ class MultiContentsViewUiTest
       public ::testing::WithParamInterface<split_tabs::SplitTabLayout> {
  public:
   MultiContentsViewUiTest() = default;
+
+  void SetUp() override {
+#if defined(USE_AURA)
+    // On ChromeOS, Aura holds pointer moves while a child surface resizes
+    // until the compositing ack arrives. Tests that inspect drag state before
+    // releasing the mouse would race with the held move, so disable throttling
+    // as MultiContentsViewTabDragEntrypointsUiTest does.
+    aura::Env::set_initial_throttle_input_on_resize_for_testing(false);
+#endif
+    SplitViewInteractiveTestMixin::SetUp();
+  }
 
   const std::vector<base::test::FeatureRef> GetDisabledFeatures() override {
     // TODO(crbug.com/584313535): Remove the Tab Search tests and re-enable
@@ -727,6 +748,113 @@ IN_PROC_BROWSER_TEST_P(MultiContentsViewUiTest,
       // doesn't change since it isn't the currently focused tab.
       SelectTab(kTabStripElementId, 1, InputType::kMouse, 0),
       WaitForActiveTabChange(0));
+}
+
+IN_PROC_BROWSER_TEST_P(MultiContentsViewUiTest,
+                       ResizeCaptureClearedWhenSplitClosed) {
+  using ResizeAreaLoadObserver =
+      views::test::PollingViewObserver<bool, MultiContentsResizeArea>;
+  DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(ResizeAreaLoadObserver,
+                                      kResizeAreaLoadObserver);
+  DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(MultiContentsViewLayoutObserver,
+                                      kMultiContentsViewLayoutObserver);
+  const gfx::Vector2d drag_offset =
+      GetParam() == split_tabs::SplitTabLayout::kSideBySide
+          ? gfx::Vector2d(40, 0)
+          : gfx::Vector2d(0, 40);
+  auto get_drag_target = [drag_offset]() {
+    return base::BindOnce(
+        [](gfx::Vector2d offset, ui::TrackedElement* el) {
+          return el->GetScreenBounds().CenterPoint() + offset;
+        },
+        drag_offset);
+  };
+  auto get_root_view = [this]() {
+    return static_cast<views::internal::RootView*>(
+        multi_contents_view()->GetWidget()->GetRootView());
+  };
+
+  RunTestSequence(
+      CreateTabsAndEnterSplitView(),
+      MoveMouseTo(MultiContentsResizeArea::kMultiContentsResizeAreaElementId),
+      DragMouseTo(MultiContentsResizeArea::kMultiContentsResizeAreaElementId,
+                  get_drag_target(), /*release=*/false),
+      CheckResult(
+          [this]() {
+            return multi_contents_view()
+                ->resize_area_for_testing()
+                ->is_resizing();
+          },
+          true),
+      CheckResult(
+          [this]() { return multi_contents_view()->GetWidget()->HasCapture(); },
+          true),
+      CheckResult(
+          [get_root_view]() {
+            return get_root_view()->mouse_pressed_handler_for_testing();
+          },
+          static_cast<const views::View*>(
+              multi_contents_view()->resize_area_for_testing())),
+      // Closing the split during an active drag must clear widget capture,
+      // root view mouse/gesture handlers, and resize state.
+      Do([this]() {
+        tab_strip_model()->CloseWebContentsAt(1, TabCloseTypes::CLOSE_NONE);
+      }),
+      CheckResult([this]() { return multi_contents_view()->IsInSplitView(); },
+                  false),
+      CheckResult(
+          [this]() {
+            return multi_contents_view()
+                ->resize_area_for_testing()
+                ->is_resizing();
+          },
+          false),
+      CheckResult(
+          [this]() { return multi_contents_view()->GetWidget()->HasCapture(); },
+          false),
+      CheckResult(
+          [get_root_view]() {
+            return get_root_view()->mouse_pressed_handler_for_testing();
+          },
+          static_cast<const views::View*>(nullptr)),
+      CheckResult(
+          [get_root_view]() {
+            return get_root_view()->gesture_handler_for_testing();
+          },
+          static_cast<const views::View*>(nullptr)),
+      ReleaseMouse(),
+      // Re-entering split view starts a fresh resize cleanly.
+      Do([this]() {
+        chrome::NewSplitTab(browser(), GetParam(),
+                            split_tabs::SplitTabCreatedSource::kToolbarButton);
+      }),
+      PollView(kResizeAreaLoadObserver,
+               MultiContentsResizeArea::kMultiContentsResizeAreaElementId,
+               [](const MultiContentsResizeArea* resize_area) -> bool {
+                 return resize_area->size().width() > 0 &&
+                        resize_area->size().height() > 0;
+               }),
+      WaitForState(kResizeAreaLoadObserver, true),
+      StopObservingState(kResizeAreaLoadObserver), FinishTabstripAnimations(),
+      MoveMouseTo(MultiContentsResizeArea::kMultiContentsResizeAreaElementId),
+      DragMouseTo(MultiContentsResizeArea::kMultiContentsResizeAreaElementId,
+                  get_drag_target(), /*release=*/true),
+      CheckResizeValues(
+          base::BindRepeating([](double start_size, double end_size) {
+            return !base::IsApproximatelyEqual(start_size, end_size, 1.0) &&
+                   (start_size > end_size);
+          }),
+          kMultiContentsViewLayoutObserver),
+      CheckResult(
+          [this]() {
+            return multi_contents_view()
+                ->resize_area_for_testing()
+                ->is_resizing();
+          },
+          false),
+      CheckResult(
+          [this]() { return multi_contents_view()->GetWidget()->HasCapture(); },
+          false));
 }
 
 IN_PROC_BROWSER_TEST_P(MultiContentsViewUiTest,

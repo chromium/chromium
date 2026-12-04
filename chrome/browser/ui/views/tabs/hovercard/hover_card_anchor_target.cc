@@ -6,6 +6,7 @@
 
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/performance_controls/tab_resource_usage_tab_helper.h"
+#include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_tab_data.h"
 #include "chrome/browser/ui/tabs/tab_data.h"
@@ -16,11 +17,9 @@
 #include "components/collaboration/public/messaging/message.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/tabs/public/tab_group.h"
-#include "components/url_formatter/url_formatter.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/views/view.h"
-#include "url/url_constants.h"
 
 namespace {
 
@@ -95,37 +94,15 @@ void HoverCardAnchorTarget::SetHoverCardDataFrom(
     alert_state = tab_data.alert_state;
   }
 
-  std::u16string domain;
-  bool is_domain_url = false;
-  if (domain_url.SchemeIsFile()) {
-    domain = l10n_util::GetStringUTF16(IDS_HOVER_CARD_FILE_URL_SOURCE);
-  } else if (domain_url.SchemeIsBlob()) {
-    domain = l10n_util::GetStringUTF16(IDS_HOVER_CARD_BLOB_URL_SOURCE);
-  } else if (domain_url.SchemeIs(url::kViewSourceScheme)) {
-    domain = l10n_util::GetStringUTF16(IDS_HOVER_CARD_VIEW_SOURCE_URL_SOURCE);
-  } else if (domain_url.IsAboutBlank()) {
-    domain = url::kAboutBlankURL16;
-  } else {
-    if (tab_data.should_display_url) {
-      is_domain_url = true;
-      // Hide the domain when necessary. This leaves an empty space in the
-      // card, but this scenario is very rare. Also, shrinking the card to
-      // remove the space would result in visual noise, so we keep it simple.
-      domain = url_formatter::FormatUrl(
-          domain_url,
-          url_formatter::kFormatUrlOmitDefaults |
-              url_formatter::kFormatUrlOmitHTTPS |
-              url_formatter::kFormatUrlOmitTrivialSubdomains |
-              url_formatter::kFormatUrlTrimAfterHost,
-          base::UnescapeRule::NORMAL, nullptr, nullptr, nullptr);
-    }
-  }
+  const TabUIHelper::DomainData domain_data =
+      TabUIHelper::FormatDomain(domain_url, tab_data.should_display_url);
 
   TabCardData& card_data = std::get<TabCardData>(hover_card_data_);
 
   card_data.thumbnail = tab_data.thumbnail;
   card_data.title_data = GetTabTitleLabel(tab_data);
-  card_data.domain_data = {domain, false, gfx::ELIDE_HEAD, is_domain_url};
+  card_data.domain_data = {domain_data.domain, false, gfx::ELIDE_HEAD,
+                           domain_data.is_domain_url};
 
   // Now set the collaboration data.
   using collaboration::messaging::CollaborationEvent;

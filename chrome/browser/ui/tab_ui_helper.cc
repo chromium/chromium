@@ -39,6 +39,7 @@
 #include "components/security_interstitials/content/security_interstitial_tab_helper.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/tabs/public/tab_network_state.h"
+#include "components/url_formatter/url_formatter.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
@@ -48,6 +49,7 @@
 #include "ui/gfx/image/image_skia.h"
 #include "ui/resources/grit/ui_resources.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace {
 
@@ -71,7 +73,7 @@ ui::ColorId GetDefaultFaviconBackgroundColorId(
 }
 
 bool IsNTP(const GURL& url) {
-  return search::IsNewTabPageOrigin(url) || search::IsNewTabOrigin(url) ||
+  return search::IsNewTabOrigin(url) || search::IsNTPURL(url) ||
          (url.SchemeIs(content::kChromeUIScheme) &&
           url.host() == chrome::kChromeUITabSearchHost);
 }
@@ -283,6 +285,35 @@ bool TabUIHelper::IsCrashed() {
           crashed_status == base::TERMINATION_STATUS_PROCESS_CRASHED ||
           crashed_status == base::TERMINATION_STATUS_ABNORMAL_TERMINATION ||
           crashed_status == base::TERMINATION_STATUS_LAUNCH_FAILED);
+}
+
+// static
+TabUIHelper::DomainData TabUIHelper::FormatDomain(const GURL& url,
+                                                  bool should_display_url) {
+  if (!should_display_url || IsNTP(url)) {
+    return {std::u16string(), false};
+  }
+  if (url.SchemeIsFile()) {
+    return {l10n_util::GetStringUTF16(IDS_HOVER_CARD_FILE_URL_SOURCE), false};
+  }
+  if (url.SchemeIsBlob()) {
+    return {l10n_util::GetStringUTF16(IDS_HOVER_CARD_BLOB_URL_SOURCE), false};
+  }
+  if (url.SchemeIs(url::kViewSourceScheme)) {
+    return {l10n_util::GetStringUTF16(IDS_HOVER_CARD_VIEW_SOURCE_URL_SOURCE),
+            false};
+  }
+  if (url.IsAboutBlank()) {
+    return {url::kAboutBlankURL16, false};
+  }
+  return {url_formatter::FormatUrl(
+              url,
+              url_formatter::kFormatUrlOmitDefaults |
+                  url_formatter::kFormatUrlOmitTrivialSubdomains |
+                  url_formatter::kFormatUrlOmitHTTPS |
+                  url_formatter::kFormatUrlTrimAfterHost,
+              base::UnescapeRule::NORMAL, nullptr, nullptr, nullptr),
+          true};
 }
 
 bool TabUIHelper::ShouldDisplayURL() {

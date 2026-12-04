@@ -7,12 +7,11 @@
 #include <optional>
 
 #include "base/functional/bind.h"
+#include "base/i18n/rtl.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
-#include "base/strings/utf_string_conversions.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/favicon/favicon_utils.h"
-#include "chrome/browser/search/search.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_icon.h"
@@ -26,7 +25,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "components/tabs/public/tab_alert.h"
 #include "components/tabs/public/tab_interface.h"
-#include "components/url_formatter/url_formatter.h"
+#include "components/url_formatter/elide_url.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -45,7 +44,6 @@
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
-#include "url/url_constants.h"
 
 namespace {
 constexpr int kMiniToolbarContentPadding = 4;
@@ -54,11 +52,6 @@ constexpr int kMiniToolbarDomainMaxWidth = 140;
 tabs::TabInterface* GetTabInterface(content::WebContents* web_contents) {
   return web_contents ? tabs::TabInterface::MaybeGetFromContents(web_contents)
                       : nullptr;
-}
-
-bool IsNTP(const GURL& url) {
-  return search::IsNewTabOrigin(url) || search::IsNTPURL(url) ||
-         search::IsSplitViewNewTabPage(url);
 }
 
 void SetAccessibleNameAndTooltip(views::View* view, int string_id) {
@@ -173,39 +166,27 @@ void MultiContentsViewMiniToolbar::UpdateContents() {
 
   TabUIHelper* const tab_ui_helper = TabUIHelper::From(interface);
 
-  GURL domain_url = tab_ui_helper->GetVisibleURL();
-  if (tab_ui_helper->GetLastCommittedURL().is_valid()) {
-    domain_url = tab_ui_helper->GetLastCommittedURL();
-  }
-
-  // Create the formatted domain, this will match the hover card domain.
-  std::u16string domain;
-  if (IsNTP(domain_url)) {
-    domain = u"";
-  } else if (domain_url.SchemeIsFile()) {
-    domain = l10n_util::GetStringUTF16(IDS_HOVER_CARD_FILE_URL_SOURCE);
-  } else if (domain_url.SchemeIsBlob()) {
-    domain = l10n_util::GetStringUTF16(IDS_HOVER_CARD_BLOB_URL_SOURCE);
-  } else if (domain_url.SchemeIs(url::kViewSourceScheme)) {
-    domain = l10n_util::GetStringUTF16(IDS_HOVER_CARD_VIEW_SOURCE_URL_SOURCE);
-  } else if (domain_url.IsAboutBlank()) {
-    domain = url::kAboutBlankURL16;
-  } else if (tab_ui_helper->ShouldDisplayURL()) {
-    domain = url_formatter::FormatUrl(
-        domain_url,
-        url_formatter::kFormatUrlOmitDefaults |
-            url_formatter::kFormatUrlOmitTrivialSubdomains |
-            url_formatter::kFormatUrlOmitHTTPS |
-            url_formatter::kFormatUrlTrimAfterHost,
-        base::UnescapeRule::SPACES, nullptr, nullptr, nullptr);
-  }
-  domain_label_->SetText(domain);
+  const GURL domain_url = tab_ui_helper->GetLastCommittedURL().is_valid()
+                              ? tab_ui_helper->GetLastCommittedURL()
+                              : tab_ui_helper->GetVisibleURL();
+  const TabUIHelper::DomainData domain_data =
+      TabUIHelper::FormatDomain(domain_url, tab_ui_helper->ShouldDisplayURL());
+  domain_label_->SetDirectionalityMode(
+      domain_data.is_domain_url
+          ? gfx::DirectionalityMode::DIRECTIONALITY_AS_URL
+          : gfx::DirectionalityMode::DIRECTIONALITY_FROM_TEXT);
+  domain_label_->SetText(domain_data.domain);
   domain_label_->SetElideBehavior(domain_url.IsStandard() &&
                                           !domain_url.SchemeIsFile() &&
                                           !domain_url.SchemeIsFileSystem()
                                       ? gfx::ELIDE_HEAD
                                       : gfx::ELIDE_TAIL);
-  domain_label_->SetCustomTooltipText(base::ASCIIToUTF16(domain_url.spec()));
+  std::u16string tooltip;
+  if (!domain_data.domain.empty()) {
+    tooltip = base::i18n::GetDisplayStringInLTRDirectionality(
+        url_formatter::FormatUrlForSecurityDisplay(domain_url));
+  }
+  domain_label_->SetCustomTooltipText(tooltip);
 
   UpdateFavicon(tab_ui_helper);
 }

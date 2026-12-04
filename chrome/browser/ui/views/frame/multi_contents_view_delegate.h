@@ -38,8 +38,7 @@ class MultiContentsViewDelegateImpl : public MultiContentsViewDelegate {
   // Activates the focused contents.
   void WebContentsFocused(content::WebContents* contents) override;
 
-  // Updates the split sizing ratio.
-  // Must already be in a split.
+  // Updates the split sizing ratio when the active tab is in a split.
   void ResizeWebContents(double ratio, bool done_resizing) override;
 
   // Reverses the order of split tabs.

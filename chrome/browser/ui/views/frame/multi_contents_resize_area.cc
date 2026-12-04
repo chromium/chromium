@@ -21,6 +21,7 @@
 #include "ui/views/controls/focus_ring.h"
 #include "ui/views/controls/highlight_path_generator.h"
 #include "ui/views/layout/flex_layout.h"
+#include "ui/views/widget/widget.h"
 
 namespace {
 constexpr int kHandleCornerRadius = 2;
@@ -163,6 +164,17 @@ void MultiContentsResizeArea::OnMouseExited(const ui::MouseEvent& event) {
 void MultiContentsResizeArea::SetVisible(bool visible) {
   views::View::SetVisible(visible);
   resize_handle_->UpdateVisibility();
+  if (!visible && is_resizing()) {
+    // Cancel an in-progress resize when hidden so capture and drag state do
+    // not outlive hiding or leak into a later split view.
+    if (GetWidget() && GetWidget()->HasCapture()) {
+      GetWidget()->ReleaseCapture();
+    }
+    SetMouseAndGestureHandler(nullptr);
+    if (is_resizing()) {
+      OnMouseCaptureLost();
+    }
+  }
 }
 
 void MultiContentsResizeArea::OnLayoutUpdated() {
