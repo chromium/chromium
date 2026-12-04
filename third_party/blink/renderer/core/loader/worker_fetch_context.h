@@ -79,6 +79,7 @@ class CORE_EXPORT WorkerFetchContext final : public BaseFetchContext {
   ContentSecurityPolicy* GetContentSecurityPolicy() const override;
 
   // FetchContext implementation:
+  String UserAgent() const override;
   void PrepareRequest(ResourceRequest&,
                       ResourceLoaderOptions&,
                       WebScopedVirtualTimePauser&,

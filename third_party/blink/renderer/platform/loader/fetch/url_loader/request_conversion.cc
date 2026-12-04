@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/platform/loader/fetch/url_loader/request_conversion.h"
 
+#include <string>
 #include <string_view>
 
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -314,6 +315,11 @@ void PopulateResourceRequest(const ResourceRequestHead& src,
   if (!src.GetEventSourceLastEventId().empty()) {
     dest->cors_exempt_headers.SetHeader("Last-Event-ID",
                                         src.GetEventSourceLastEventId().Utf8());
+  }
+  // The context User-Agent is encoded as UTF-8, like the User-Agent of a
+  // navigation request, which the browser sends as is.
+  if (!src.ContentUserAgent().IsNull()) {
+    dest->content_user_agent = TrimLWSAndCRLF(src.ContentUserAgent().Utf8());
   }
 
   // TODO(yhirano): Remove this WrappedResourceRequest.

@@ -22,6 +22,7 @@
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_context.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_parameters.h"
 #include "third_party/blink/renderer/platform/scheduler/test/fake_task_runner.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
 namespace blink {
 
@@ -148,6 +149,9 @@ class MockFetchContext : public FetchContext {
     return permissions_policy_.get();
   }
 
+  void set_user_agent(const String& user_agent) { user_agent_ = user_agent; }
+  String UserAgent() const override { return user_agent_; }
+
  private:
   raw_ptr<mojom::ResourceLoadInfoNotifier> resource_load_info_notifier_ =
       nullptr;
@@ -157,6 +161,7 @@ class MockFetchContext : public FetchContext {
   Vector<String> tagged_urls_;
   Vector<KURL> potentially_unused_preloads_;
   std::unique_ptr<network::PermissionsPolicy> permissions_policy_;
+  String user_agent_;
 };
 
 }  // namespace blink

@@ -266,6 +266,7 @@ source_set("unit_tests") {
     "fetch/url_loader/cached_metadata_handler_test.cc",
     "fetch/url_loader/mojo_url_loader_client_unittest.cc",
     "fetch/url_loader/navigation_body_loader_unittest.cc",
+    "fetch/url_loader/request_conversion_unittest.cc",
     "fetch/url_loader/resource_request_sender_unittest.cc",
     "fetch/url_loader/sync_load_context_unittest.cc",
     "fetch/url_loader/url_loader_unittest.cc",

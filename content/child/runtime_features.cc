@@ -295,7 +295,9 @@ void SetRuntimeFeaturesFromChromiumFeatures() {
            webnn::mojom::features::kExperimentalWebMachineLearningNeuralNetwork,
            kSetOnlyIfOverridden},
           {"LocalNetworkAccessPermissionPolicy",
-           network::features::kLocalNetworkAccessChecks}};
+           network::features::kLocalNetworkAccessChecks},
+          {"AllowUserAgentHeaderFromScript",
+           net::features::kAllowUserAgentHeaderFromScript}};
   for (const auto& mapping : runtime_feature_name_to_chromium_feature_mapping) {
     SetRuntimeFeatureFromChromiumFeature(
         mapping.chromium_feature, mapping.option, [&mapping](bool enabled) {
@@ -539,6 +541,21 @@ void ResolveInvalidConfigurations() {
   if (!base::FeatureList::IsEnabled(
           network::features::kCSPScriptSrcHashesInV1)) {
     WebRuntimeFeatures::EnableCSPHashesV1(false);
+  }
+
+  // AllowUserAgentHeaderFromScript cannot be enabled without the support of
+  // the network service, which rejects `content_user_agent` unless its own
+  // feature is enabled. --enable-blink-features is applied after the Chromium
+  // features are mapped, so it can enable only the Blink feature.
+  if (!base::FeatureList::IsEnabled(
+          net::features::kAllowUserAgentHeaderFromScript)) {
+    LOG_IF(WARNING,
+           WebRuntimeFeatures::IsAllowUserAgentHeaderFromScriptEnabled())
+        << "AllowUserAgentHeaderFromScript cannot be enabled in this "
+           "configuration. Use --"
+        << switches::kEnableFeatures << "="
+        << net::features::kAllowUserAgentHeaderFromScript.name << " instead.";
+    WebRuntimeFeatures::EnableAllowUserAgentHeaderFromScript(false);
   }
 
   if (!base::FeatureList::IsEnabled(

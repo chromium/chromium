@@ -2337,7 +2337,8 @@ ResourceFetcher::DetermineRevalidationPolicyInternal(
             "Images can be reused without cache validation."};
   }
 
-  if (existing_resource.MustReloadDueToVaryHeader(request)) {
+  if (existing_resource.MustReloadDueToVaryHeader(
+          request, [this] { return Context().UserAgent(); })) {
     return {RevalidationPolicy::kReload, "Reload due to vary header."};
   }
 

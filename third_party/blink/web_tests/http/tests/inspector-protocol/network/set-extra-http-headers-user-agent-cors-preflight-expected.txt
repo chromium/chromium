@@ -1,0 +1,4 @@
+Tests that a User-Agent set by Network.setExtraHTTPHeaders is sent with CORS preflight requests.
+Access-Control-Request-Headers: x-devtools-test
+User-Agent: Nutri-Matic Drinks Dispenser
+

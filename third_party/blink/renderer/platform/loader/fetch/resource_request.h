@@ -231,6 +231,15 @@ class PLATFORM_EXPORT ResourceRequestHead {
     SetHttpHeaderField(http_names::kUserAgent, http_user_agent);
   }
 
+  // The User-Agent of the fetch context, set instead of the User-Agent header
+  // when the AllowUserAgentHeaderFromScript feature is enabled. It is sent as
+  // network::ResourceRequest::content_user_agent, which the network service
+  // exempts from CORS checks and uses for CORS preflights.
+  const AtomicString& ContentUserAgent() const { return content_user_agent_; }
+  void SetContentUserAgent(const AtomicString& content_user_agent) {
+    content_user_agent_ = content_user_agent;
+  }
+
   void SetHTTPAccept(const AtomicString& http_accept) {
     SetHttpHeaderField(http_names::kAccept, http_accept);
   }
@@ -667,6 +676,7 @@ class PLATFORM_EXPORT ResourceRequestHead {
 
   AtomicString http_method_;
   HTTPHeaderMap http_header_fields_;
+  AtomicString content_user_agent_;
   bool report_upload_progress_ : 1;
   bool has_user_gesture_ : 1;
   bool has_text_fragment_token_ : 1;

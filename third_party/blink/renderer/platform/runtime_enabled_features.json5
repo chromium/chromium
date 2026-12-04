@@ -693,6 +693,17 @@
       base_feature: "none",
     },
     {
+      // Sends the context User-Agent as `content_user_agent` instead of a
+      // request header. Mapped from
+      // `net::features::kAllowUserAgentHeaderFromScript` in
+      // content/child/runtime_features.cc, so that the renderer and the
+      // network service agree; it has no status for the same reason.
+      // https://crbug.com/40450316
+      name: "AllowUserAgentHeaderFromScript",
+      base_feature: "none",
+      public: true,
+    },
+    {
       // Instead of creating a new DOMStringList on every access to
       // location.ancestorOrigins, return the ancestor origins list
       // stored on Document.

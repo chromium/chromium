@@ -36,6 +36,7 @@
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/weborigin/scheme_registry.h"
 #include "third_party/blink/renderer/platform/weborigin/security_policy.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 
 namespace blink {
@@ -408,6 +409,15 @@ BaseFetchContext::CanRequestInternal(
   }
 
   return std::nullopt;
+}
+
+void BaseFetchContext::SetUserAgentOnRequest(ResourceRequest& request) const {
+  const AtomicString user_agent(UserAgent());
+  if (RuntimeEnabledFeatures::AllowUserAgentHeaderFromScriptEnabled()) {
+    request.SetContentUserAgent(user_agent);
+  } else {
+    request.SetHTTPUserAgent(user_agent);
+  }
 }
 
 void BaseFetchContext::Trace(Visitor* visitor) const {

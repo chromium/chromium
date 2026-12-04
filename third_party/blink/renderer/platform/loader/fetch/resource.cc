@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <cassert>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <variant>
 
@@ -62,11 +63,14 @@
 #include "third_party/blink/renderer/platform/loader/fetch/resource_load_timing.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_loader.h"
 #include "third_party/blink/renderer/platform/loader/fetch/url_loader/background_response_processor.h"
+#include "third_party/blink/renderer/platform/network/http_names.h"
 #include "third_party/blink/renderer/platform/network/http_parsers.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/wtf/math_extras.h"
 #include "third_party/blink/renderer/platform/wtf/shared_buffer.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
@@ -216,6 +220,14 @@ constexpr base::MemoryConsumerTraits kResourceTraits(
     base::MemoryConsumerTraits::IsStateful::kNo,
     // Re-decoding from the encoded payload is computationally expensive.
     base::MemoryConsumerTraits::RecreateMemoryCost::kExpensive);
+
+String EffectiveUserAgent(const ResourceRequestHead& request) {
+  const AtomicString& header = request.HttpHeaderField(http_names::kUserAgent);
+  if (!header.IsNull()) {
+    return header;
+  }
+  return request.ContentUserAgent();
+}
 
 }  // namespace
 
@@ -1209,7 +1221,8 @@ bool Resource::HasCacheControlNoStoreHeader() const {
 }
 
 bool Resource::MustReloadDueToVaryHeader(
-    const ResourceRequest& new_request) const {
+    const ResourceRequest& new_request,
+    std::optional<base::FunctionRef<String()>> context_user_agent) const {
   const AtomicString& vary = GetResponse().HttpHeaderField(http_names::kVary);
   if (vary.IsNull())
     return false;
@@ -1220,6 +1233,19 @@ bool Resource::MustReloadDueToVaryHeader(
   ParseCommaDelimitedHeader(vary, vary_headers);
   for (const String& header : vary_headers) {
     AtomicString atomic_header(header);
+    // The User-Agent may be the context User-Agent rather than a header, and
+    // `new_request` may not have it yet.
+    if (RuntimeEnabledFeatures::AllowUserAgentHeaderFromScriptEnabled() &&
+        EqualIgnoringAsciiCase(atomic_header, http_names::kUserAgent)) {
+      String new_user_agent = EffectiveUserAgent(new_request);
+      if (new_user_agent.IsNull() && context_user_agent) {
+        new_user_agent = (*context_user_agent)();
+      }
+      if (EffectiveUserAgent(GetResourceRequest()) != new_user_agent) {
+        return true;
+      }
+      continue;
+    }
     if (GetResourceRequest().HttpHeaderField(atomic_header) !=
         new_request.HttpHeaderField(atomic_header)) {
       return true;

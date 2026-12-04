@@ -81,6 +81,7 @@
 #include "third_party/blink/renderer/platform/loader/fetch/resource_timing_utils.h"
 #include "third_party/blink/renderer/platform/loader/fetch/unique_identifier.h"
 #include "third_party/blink/renderer/platform/loader/testing/mock_resource.h"
+#include "third_party/blink/renderer/platform/network/http_names.h"
 #include "third_party/blink/renderer/platform/network/network_state_notifier.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
@@ -88,7 +89,9 @@
 #include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/weborigin/reporting_disposition.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_to_number.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
 namespace blink {
 
@@ -1599,6 +1602,38 @@ TEST_P(FrameFetchContextMockedLocalFrameClientTest,
                                     ResourceType::kRaw);
 
   EXPECT_EQ("hi", request.HttpHeaderField(http_names::kUserAgent));
+}
+
+TEST_P(FrameFetchContextMockedLocalFrameClientTest,
+       PrepareRequestSetsContentUserAgent) {
+  ScopedAllowUserAgentHeaderFromScriptForTest allow_user_agent(true);
+  EXPECT_CALL(*client, UserAgent())
+      .WillRepeatedly(testing::Return(String("hi")));
+
+  ResourceRequest request(KURL("https://localhost/"));
+  WebScopedVirtualTimePauser virtual_time_pauser;
+  ResourceLoaderOptions options(nullptr /* world */);
+  GetFetchContext()->PrepareRequest(request, options, virtual_time_pauser,
+                                    ResourceType::kRaw);
+
+  EXPECT_EQ("hi", request.ContentUserAgent());
+  EXPECT_EQ(g_null_atom, request.HttpHeaderField(http_names::kUserAgent));
+}
+
+TEST_P(FrameFetchContextMockedLocalFrameClientTest,
+       PrepareRequestWhenDetachedSetsContentUserAgent) {
+  ScopedAllowUserAgentHeaderFromScriptForTest allow_user_agent(true);
+  EXPECT_CALL(*client, UserAgent()).WillOnce(testing::Return(String("hi")));
+  dummy_page_holder = nullptr;
+
+  ResourceRequest request(KURL("https://localhost/"));
+  WebScopedVirtualTimePauser virtual_time_pauser;
+  ResourceLoaderOptions options(nullptr /* world */);
+  GetFetchContext()->PrepareRequest(request, options, virtual_time_pauser,
+                                    ResourceType::kRaw);
+
+  EXPECT_EQ("hi", request.ContentUserAgent());
+  EXPECT_EQ(g_null_atom, request.HttpHeaderField(http_names::kUserAgent));
 }
 
 TEST_P(FrameFetchContextTest, PrepareRequestHistogramCount) {

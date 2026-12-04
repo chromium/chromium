@@ -56,6 +56,7 @@
 #include "third_party/blink/renderer/platform/platform_export.h"
 #include "third_party/blink/renderer/platform/weborigin/reporting_disposition.h"
 #include "third_party/blink/renderer/platform/wtf/forward.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
 namespace network {
 class PermissionsPolicy;
@@ -223,6 +224,11 @@ class PLATFORM_EXPORT FetchContext : public GarbageCollected<FetchContext> {
   virtual const network::PermissionsPolicy* GetPermissionsPolicy() const {
     return nullptr;
   }
+
+  // Returns the User-Agent of this context: the browser's User-Agent or an
+  // override of it, e.g. from DevTools, but never one set by script. Returns a
+  // null String if the context has no User-Agent.
+  virtual String UserAgent() const { return String(); }
 
   virtual const FeatureContext* GetFeatureContext() const { return nullptr; }
 

@@ -136,6 +136,8 @@ class CORE_EXPORT FrameFetchContext final : public BaseFetchContext,
 
   FetchContext* Detach() override;
 
+  String UserAgent() const override;
+
   void Trace(Visitor*) const override;
 
   bool IsFrameContext() const override { return true; }
@@ -212,7 +214,6 @@ class CORE_EXPORT FrameFetchContext final : public BaseFetchContext,
 
   WebContentSettingsClient* GetContentSettingsClient() const;
   Settings* GetSettings() const;
-  String GetUserAgent() const;
   std::optional<UserAgentMetadata> GetUserAgentMetadata() const;
   const network::PermissionsPolicy* GetPermissionsPolicy() const override;
   const FeatureContext* GetFeatureContext() const override;

@@ -102,6 +102,7 @@
 #include "third_party/blink/renderer/platform/loader/fetch/unique_identifier.h"
 #include "third_party/blink/renderer/platform/loader/fetch/url_loader/url_loader_client.h"
 #include "third_party/blink/renderer/platform/network/http_header_map.h"
+#include "third_party/blink/renderer/platform/network/http_names.h"
 #include "third_party/blink/renderer/platform/network/network_state_notifier.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/scheduler/public/main_thread.h"
@@ -1066,6 +1067,12 @@ BuildObjectForResourceRequest(const ResourceRequest& request,
   // The request's referrer must be generated at this point.
   DCHECK_NE(request.ReferrerString(), Referrer::ClientReferrerString());
   headers.Set(http_names::kReferer, AtomicString(request.ReferrerString()));
+  // The context User-Agent is not a header, but the network service sends it
+  // unless the request has a User-Agent header.
+  if (!request.ContentUserAgent().IsNull() &&
+      !headers.Contains(http_names::kUserAgent)) {
+    headers.Set(http_names::kUserAgent, request.ContentUserAgent());
+  }
 
   std::unique_ptr<protocol::Network::Request> result =
       protocol::Network::Request::create()
@@ -1575,6 +1582,16 @@ void InspectorNetworkAgent::PrepareRequest(DocumentLoader* loader,
         }
         request.SetReferrerString(value);
         request.SetReferrerPolicy(network::mojom::ReferrerPolicy::kAlways);
+      } else if (client_is_trusted_ &&
+                 RuntimeEnabledFeatures::
+                     AllowUserAgentHeaderFromScriptEnabled() &&
+                 EqualIgnoringAsciiCase(header_name, http_names::kUserAgent)) {
+        // A User-Agent from a trusted client replaces the context User-Agent
+        // rather than adding a header, so that a CORS preflight sends it too.
+        // Clear any User-Agent already on the request, as storing it as a
+        // header below would.
+        request.ClearHttpHeaderField(http_names::kUserAgent);
+        request.SetContentUserAgent(AtomicString(value));
       } else {
         // No-cors requests skip the CORS preflight that would let the target
         // origin reject headers from untrusted clients.

@@ -108,6 +108,11 @@ class CORE_EXPORT BaseFetchContext : public FetchContext {
                    DetachableConsoleLogger* logger)
       : fetcher_properties_(properties), console_logger_(logger) {}
 
+  // Stores UserAgent() on `request`: as its context User-Agent when
+  // AllowUserAgentHeaderFromScript is enabled, as its User-Agent header
+  // otherwise.
+  void SetUserAgentOnRequest(ResourceRequest& request) const;
+
   // Used for security checks.
   virtual bool AllowScript() const = 0;
 

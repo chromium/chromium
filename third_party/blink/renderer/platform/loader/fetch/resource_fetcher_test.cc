@@ -32,9 +32,11 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
@@ -75,6 +77,7 @@
 #include "third_party/blink/renderer/platform/loader/fetch/resource_loader.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_loader_options.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_request.h"
+#include "third_party/blink/renderer/platform/loader/fetch/resource_response.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_timing_utils.h"
 #include "third_party/blink/renderer/platform/loader/fetch/unique_identifier.h"
 #include "third_party/blink/renderer/platform/loader/fetch/url_loader/url_loader.h"
@@ -84,6 +87,7 @@
 #include "third_party/blink/renderer/platform/loader/testing/mock_resource_client.h"
 #include "third_party/blink/renderer/platform/loader/testing/test_loader_factory.h"
 #include "third_party/blink/renderer/platform/loader/testing/test_resource_fetcher_properties.h"
+#include "third_party/blink/renderer/platform/network/http_names.h"
 #include "third_party/blink/renderer/platform/testing/mock_context_lifecycle_notifier.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/scoped_mocked_url.h"
@@ -94,7 +98,10 @@
 #include "third_party/blink/renderer/platform/testing/url_loader_mock_factory_impl.h"
 #include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "url/gurl.h"
 
 namespace blink {
@@ -598,6 +605,54 @@ TEST_P(ResourceFetcherTest, VaryResource) {
       FetchParameters::CreateForTest(ResourceRequest(url));
   Resource* new_resource = MockResource::Fetch(fetch_params, fetcher, nullptr);
   EXPECT_EQ(resource, new_resource);
+}
+
+// Tests that a cached response with `Vary: User-Agent` is reused only while
+// the fetch context's User-Agent matches the one the cached request was sent
+// with. The new request is compared before it is prepared, so it has no
+// User-Agent of its own yet.
+TEST_P(ResourceFetcherTest, VaryUserAgentComparesContextUserAgent) {
+  ScopedAllowUserAgentHeaderFromScriptForTest allow_user_agent(true);
+  scoped_refptr<const SecurityOrigin> source_origin =
+      SecurityOrigin::CreateUniqueOpaque();
+  const KURL url("http://example.com/foo.html");
+  ResourceRequest cached_request(url);
+  cached_request.SetRequestorOrigin(source_origin);
+  cached_request.SetContentUserAgent(AtomicString("AgentA/1.0"));
+  Resource* resource =
+      RawResource::CreateForTest(cached_request, ResourceType::kRaw);
+  AddResourceToMemoryCache(resource);
+
+  ResourceResponse response(url);
+  response.SetHttpStatusCode(200);
+  response.SetHttpHeaderField(http_names::kCacheControl,
+                              AtomicString("max-age=3600"));
+  response.SetHttpHeaderField(http_names::kVary, http_names::kUserAgent);
+  resource->ResponseReceived(response);
+  resource->FinishForTest();
+
+  auto* context = MakeGarbageCollected<MockFetchContext>();
+  auto* fetcher = CreateFetcher(
+      *MakeGarbageCollected<TestResourceFetcherProperties>(source_origin),
+      context);
+  auto fetch = [&] {
+    ResourceRequest resource_request(url);
+    resource_request.SetRequestContext(
+        mojom::blink::RequestContextType::INTERNAL);
+    FetchParameters fetch_params =
+        FetchParameters::CreateForTest(std::move(resource_request));
+    return RawResource::Fetch(fetch_params, fetcher, nullptr);
+  };
+
+  context->set_user_agent("AgentA/1.0");
+  EXPECT_EQ(resource, fetch());
+
+  context->set_user_agent("AgentB/1.0");
+  platform_->GetURLLoaderMockFactory()->RegisterURL(url, WebURLResponse(), "");
+  Resource* new_resource = fetch();
+  ASSERT_NE(resource, new_resource);
+  ASSERT_TRUE(new_resource->Loader());
+  new_resource->Loader()->Cancel();
 }
 
 class RequestSameResourceOnComplete

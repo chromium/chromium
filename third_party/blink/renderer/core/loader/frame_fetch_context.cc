@@ -416,7 +416,7 @@ void FrameFetchContext::PrepareRequest(
   // this is called during redirect.
   const bool for_redirect = request.GetRedirectInfo().has_value();
 
-  request.SetHTTPUserAgent(AtomicString(GetUserAgent()));
+  SetUserAgentOnRequest(request);
 
   if (GetResourceFetcherProperties().IsDetached()) {
     return;
@@ -1254,7 +1254,7 @@ Settings* FrameFetchContext::GetSettings() const {
   return GetFrame()->GetSettings();
 }
 
-String FrameFetchContext::GetUserAgent() const {
+String FrameFetchContext::UserAgent() const {
   if (GetResourceFetcherProperties().IsDetached()) {
     return frozen_state_->user_agent;
   }
@@ -1326,15 +1326,12 @@ FetchContext* FrameFetchContext::Detach() {
     return this;
   }
 
-  // As we completed the reduction in the user-agent, the reduced User-Agent
-  // string returns from GetUserAgent() should also be set on the User-Agent
-  // request header.
   const ClientHintsPreferences& client_hints_prefs =
       GetClientHintsPreferences();
   frozen_state_ = MakeGarbageCollected<FrozenState>(
       Url(), GetContentSecurityPolicy(), GetSiteForCookies(),
       GetTopFrameOrigin(), client_hints_prefs, GetDevicePixelRatio(),
-      GetUserAgent(), GetUserAgentMetadata(), IsIsolatedSVGChromeClient(),
+      UserAgent(), GetUserAgentMetadata(), IsIsolatedSVGChromeClient(),
       IsPrerendering());
   document_loader_ = nullptr;
   document_ = nullptr;

@@ -43,6 +43,7 @@
 #include "third_party/blink/public/mojom/security_context/insecure_request_policy.mojom-blink.h"
 #include "third_party/blink/public/mojom/v8_cache_options.mojom-blink.h"
 #include "third_party/blink/public/mojom/worker/dedicated_worker_host.mojom-blink.h"
+#include "third_party/blink/public/platform/scheduler/web_scoped_virtual_time_pauser.h"
 #include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/public/platform/web_worker_fetch_context.h"
 #include "third_party/blink/renderer/bindings/core/v8/sanitize_script_errors.h"
@@ -108,8 +109,11 @@
 #include "third_party/blink/renderer/platform/heap/visitor.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_client_settings_object_snapshot.h"
 #include "third_party/blink/renderer/platform/loader/fetch/https_state.h"
+#include "third_party/blink/renderer/platform/loader/fetch/resource.h"
+#include "third_party/blink/renderer/platform/loader/fetch/resource_loader_options.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_request.h"
 #include "third_party/blink/renderer/platform/loader/testing/test_resource_fetcher_properties.h"
+#include "third_party/blink/renderer/platform/network/http_names.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/scheduler/public/worker_scheduler.h"
@@ -121,6 +125,8 @@
 #include "third_party/blink/renderer/platform/weborigin/security_policy.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "v8-value.h"
 
@@ -1150,6 +1156,87 @@ TEST_F(DedicatedWorkerTest, PostCustomEventNoMessage) {
   EXPECT_EQ(event->type(), kCustomEventName);
   EXPECT_EQ(event->DataAsSerializedScriptValue(), nullptr);
   EXPECT_EQ(event->ports(), nullptr);
+}
+
+namespace {
+
+// Calls PrepareRequest() of a WorkerFetchContext on the worker thread and
+// checks where the context User-Agent ends up.
+void CheckPrepareRequestUserAgent(DedicatedWorkerThreadForTest* worker_thread,
+                                  bool feature_enabled) {
+  base::RunLoop run_loop;
+  PostCrossThreadTask(
+      *worker_thread->GetTaskRunner(TaskType::kInternalTest), FROM_HERE,
+      CrossThreadBindOnce(
+          [](DedicatedWorkerThreadForTest* worker_thread, bool feature_enabled,
+             CrossThreadOnceClosure quit_closure) {
+            auto* global_scope =
+                To<WorkerGlobalScope>(worker_thread->GlobalScope());
+            const KURL worker_url("http://a.test/worker.js");
+            auto* settings_object =
+                MakeGarbageCollected<FetchClientSettingsObjectSnapshot>(
+                    worker_url, worker_url, SecurityOrigin::Create(worker_url),
+                    mojom::blink::PolicyContainerPolicies::New(), String(),
+                    HttpsState::kNone, AllowedByNosniff::MimeTypeCheck::kStrict,
+                    mojom::blink::InsecureRequestPolicy::
+                        kLeaveInsecureRequestsAlone,
+                    FetchClientSettingsObject::InsecureNavigationsSet());
+            auto& properties =
+                MakeGarbageCollected<TestResourceFetcherProperties>(
+                    *settings_object)
+                    ->MakeDetachable();
+            auto* fetch_context = MakeGarbageCollected<WorkerFetchContext>(
+                properties, *global_scope,
+                base::MakeRefCounted<EmptyWebWorkerFetchContext>(),
+                /*subresource_filter=*/nullptr,
+                *global_scope->GetContentSecurityPolicy(),
+                *MakeGarbageCollected<NullWorkerResourceTimingNotifier>());
+
+            ResourceRequest request(KURL("http://b.test/script.js"));
+            ResourceLoaderOptions options(nullptr);
+            WebScopedVirtualTimePauser virtual_time_pauser;
+            fetch_context->PrepareRequest(request, options, virtual_time_pauser,
+                                          ResourceType::kScript);
+
+            EXPECT_FALSE(global_scope->UserAgent().empty());
+            EXPECT_EQ(global_scope->UserAgent(), fetch_context->UserAgent());
+            if (feature_enabled) {
+              EXPECT_EQ(AtomicString(global_scope->UserAgent()),
+                        request.ContentUserAgent());
+              EXPECT_EQ(g_null_atom,
+                        request.HttpHeaderField(http_names::kUserAgent));
+            } else {
+              EXPECT_EQ(g_null_atom, request.ContentUserAgent());
+              EXPECT_EQ(AtomicString(global_scope->UserAgent()),
+                        request.HttpHeaderField(http_names::kUserAgent));
+            }
+
+            std::move(quit_closure).Run();
+          },
+          CrossThreadUnretained(worker_thread), feature_enabled,
+          CrossThreadOnceClosure(run_loop.QuitClosure())));
+  run_loop.Run();
+}
+
+}  // namespace
+
+// Tests that PrepareRequest() stores the worker's User-Agent as
+// content_user_agent and leaves the User-Agent header unset when the feature
+// is enabled.
+TEST_F(DedicatedWorkerTest, PrepareRequestSetsContentUserAgent) {
+  ScopedAllowUserAgentHeaderFromScriptForTest allow_user_agent(true);
+  StartWorker();
+  WaitUntilWorkerIsRunning();
+  CheckPrepareRequestUserAgent(GetWorkerThread(), /*feature_enabled=*/true);
+}
+
+// Tests that PrepareRequest() stores the worker's User-Agent in the request
+// headers when the feature is disabled.
+TEST_F(DedicatedWorkerTest, PrepareRequestSetsUserAgentHeader) {
+  ScopedAllowUserAgentHeaderFromScriptForTest allow_user_agent(false);
+  StartWorker();
+  WaitUntilWorkerIsRunning();
+  CheckPrepareRequestUserAgent(GetWorkerThread(), /*feature_enabled=*/false);
 }
 
 TEST_F(DedicatedWorkerTest, SubresourceWithEmbeddedCredentials) {
