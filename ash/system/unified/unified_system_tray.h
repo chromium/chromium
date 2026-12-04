@@ -23,6 +23,10 @@
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/display/display_observer.h"
 
+namespace base {
+class Clock;
+}  // namespace base
+
 namespace display {
 enum class TabletState;
 }  // namespace display

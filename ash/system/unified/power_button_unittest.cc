@@ -6,6 +6,7 @@
 
 #include "ash/constants/quick_settings_catalogs.h"
 #include "ash/public/cpp/ash_view_ids.h"
+#include "ash/resources/vector_icons/vector_icons.h"
 #include "ash/shell.h"
 #include "ash/shutdown_controller_impl.h"
 #include "ash/style/icon_button.h"

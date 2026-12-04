@@ -5,10 +5,15 @@
 #ifndef ASH_SYSTEM_UNIFIED_QUICK_SETTINGS_VIEW_H_
 #define ASH_SYSTEM_UNIFIED_QUICK_SETTINGS_VIEW_H_
 
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "ash/ash_export.h"
 #include "ash/public/cpp/pagination/pagination_model_observer.h"
-#include "ash/system/brightness/unified_brightness_view.h"
+#include "base/memory/raw_ptr.h"
 #include "ui/base/metadata/metadata_header_macros.h"
+#include "ui/views/view.h"
 #include "ui/views/view_utils.h"
 
 namespace views {

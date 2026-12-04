@@ -12,6 +12,7 @@
 #include "ash/shell.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/system/brightness/unified_brightness_slider_controller.h"
+#include "ash/system/brightness/unified_brightness_view.h"
 #include "ash/system/dark_mode/dark_mode_feature_pod_controller.h"
 #include "ash/system/model/system_tray_model.h"
 #include "ash/system/night_light/night_light_feature_pod_controller.h"

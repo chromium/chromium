@@ -7,6 +7,7 @@
 #include <optional>
 
 #include "ash/constants/quick_settings_catalogs.h"
+#include "ash/resources/vector_icons/vector_icons.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/system/hotspot/hotspot_detailed_view.h"
 #include "ash/system/tray/tray_detailed_view.h"
