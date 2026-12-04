@@ -141,7 +141,9 @@ if (!is_android) {
       "//chrome/browser/ui:browser_commands",
       "//chrome/browser/ui/browser_web_contents_delegate",
       "//chrome/browser/ui/views/exclusive_access",
+      "//ui/base",
       "//ui/gfx/animation",
+      "//ui/views",
     ]
     if (!is_chromeos) {
       public_deps += [ "//chrome/browser:fullscreen" ]

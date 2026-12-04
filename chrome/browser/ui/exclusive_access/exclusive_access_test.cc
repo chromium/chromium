@@ -14,6 +14,7 @@
 #include "base/location.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/run_until.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -37,14 +38,36 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "extensions/common/extension.h"
 #include "third_party/blink/public/mojom/frame/fullscreen.mojom.h"
+#include "ui/base/base_window.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/animation/slide_animation.h"
+#include "ui/views/widget/widget.h"
 
 using content::WebContents;
+
+namespace {
+
+// The fullscreen state can be reported before the window is resized (e.g. on
+// Wayland). Wait for the resize, since resizing the window closes open menus.
+// The window is compared to its restored bounds rather than to its display,
+// since a fullscreen window does not always fill the display (e.g. the faked
+// fullscreen on macOS).
+void WaitForFullscreenWindowBounds(ui::BaseWindow* window) {
+  if (!window->IsFullscreen()) {
+    return;
+  }
+  views::Widget* widget =
+      views::Widget::GetWidgetForNativeWindow(window->GetNativeWindow());
+  ASSERT_TRUE(base::test::RunUntil([widget] {
+    return widget->GetWindowBoundsInScreen() != widget->GetRestoredBounds();
+  }));
+}
+
+}  // namespace
 
 const char ExclusiveAccessTest::kFullscreenKeyboardLockHTML[] =
     "/fullscreen_keyboardlock/fullscreen_keyboardlock.html";
@@ -234,6 +257,7 @@ void ExclusiveAccessTest::EnterActiveTabFullscreen() {
   BrowserWebContentsDelegate::From(browser())->EnterFullscreenModeForTab(
       tab->GetPrimaryMainFrame(), {});
   waiter.Wait();
+  WaitForFullscreenWindowBounds(browser()->GetWindow());
 }
 
 void ExclusiveAccessTest::WaitForTabFullscreenExit() {
@@ -247,6 +271,7 @@ void ExclusiveAccessTest::WaitAndVerifyFullscreenState(bool browser_fullscreen,
       browser(), {.browser_fullscreen = browser_fullscreen,
                   .tab_fullscreen = tab_fullscreen});
   waiter.Wait();
+  WaitForFullscreenWindowBounds(browser()->GetWindow());
 }
 
 void ExclusiveAccessTest::EnterExtensionInitiatedFullscreen() {
