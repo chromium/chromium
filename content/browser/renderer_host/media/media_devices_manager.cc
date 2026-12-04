@@ -915,17 +915,11 @@ void MediaDevicesManager::SetCachePolicy(MediaDeviceType type,
   }
 }
 
-void MediaDevicesManager::StartMonitoringAndPopulateCache(uint64_t request_id) {
-  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M155);
-
-  // Start monitoring all device types.
-  StartMonitoringAndPopulateCache(
-      request_id, DeviceStartMonitoringMode::kStartAudioAndVideo);
-}
-
 void MediaDevicesManager::StartMonitoringAndPopulateCache(
     uint64_t request_id,
     DeviceStartMonitoringMode start_monitoring_mode) {
+  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M162);
+
   bool start_audio_device_monitoring =
       (start_monitoring_mode == DeviceStartMonitoringMode::kStartAudio) ||
       (start_monitoring_mode == DeviceStartMonitoringMode::kStartAudioAndVideo);
@@ -1615,7 +1609,7 @@ void MediaDevicesManager::DevicesEnumerated(
   if (type == MediaDeviceType::kMediaVideoInput) {
     CHECK(ongoing_update_video_enumeration_mode_.has_value());
   }
-  UpdateSnapshot(type, snapshot);
+  UpdateSnapshot(type, snapshot, /*use_group_id=*/false);
   cache_info.UpdateCompleted();
   if (type == MediaDeviceType::kMediaVideoInput) {
     cached_video_enumeration_mode_ = ongoing_update_video_enumeration_mode_;

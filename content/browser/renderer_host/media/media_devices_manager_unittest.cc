@@ -495,7 +495,9 @@ class MediaDevicesManagerTest : public ::testing::Test {
         base::BindRepeating(&GetSaltAndOrigin));
     media_devices_manager_->SetPermissionChecker(
         std::make_unique<MediaDevicesPermissionChecker>(true));
-    media_devices_manager_->StartMonitoringAndPopulateCache();
+    media_devices_manager_->StartMonitoringAndPopulateCache(
+        /*request_id=*/0,
+        MediaDevicesManager::DeviceStartMonitoringMode::kStartAudioAndVideo);
   }
 
   void TearDown() override {

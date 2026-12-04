@@ -229,10 +229,6 @@ class CONTENT_EXPORT MediaDevicesManager
       mojo::PendingRemote<blink::mojom::MediaDevicesListener> listener);
   void UnsubscribeDeviceChangeNotifications(uint32_t subscription_id);
 
-  // Tries to start device monitoring. If successful, enables caching of
-  // enumeration results for the device types supported by the monitor.
-  void StartMonitoringAndPopulateCache(uint64_t request_id = 0);
-
   // Attempts to start device monitoring for audio and/or video. If successful,
   // enables caching of enumeration results for the device types supported by
   // the monitor.
@@ -462,7 +458,7 @@ class CONTENT_EXPORT MediaDevicesManager
                          const blink::WebMediaDeviceInfoArray& snapshot);
   void UpdateSnapshot(MediaDeviceType type,
                       const blink::WebMediaDeviceInfoArray& new_snapshot,
-                      bool use_group_id = false);
+                      bool use_group_id);
   void ProcessClientRequests();
   bool IsEnumerationRequestReady(const EnumerationRequest& request_info);
   bool CanVideoInputCacheSatisfyEnumerationMode(
