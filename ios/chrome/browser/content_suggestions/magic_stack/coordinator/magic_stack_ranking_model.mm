@@ -4,13 +4,23 @@
 
 #import "ios/chrome/browser/content_suggestions/magic_stack/coordinator/magic_stack_ranking_model.h"
 
+#import <algorithm>
+#import <array>
 #import <optional>
+#import <string>
+#import <string_view>
+#import <utility>
+#import <vector>
 
 #import "base/check.h"
+#import "base/containers/flat_map.h"
+#import "base/functional/bind.h"
 #import "base/ios/block_types.h"
 #import "base/memory/raw_ptr.h"
+#import "base/memory/scoped_refptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/histogram_macros.h"
+#import "base/notreached.h"
 #import "base/values.h"
 #import "components/bookmarks/browser/bookmark_model.h"
 #import "components/bookmarks/browser/bookmark_node.h"
@@ -40,6 +50,9 @@
 #import "components/segmentation_platform/embedder/home_modules/tips_manager/signal_constants.h"
 #import "components/segmentation_platform/public/constants.h"
 #import "components/segmentation_platform/public/features.h"
+#import "components/segmentation_platform/public/input_context.h"
+#import "components/segmentation_platform/public/prediction_options.h"
+#import "components/segmentation_platform/public/result.h"
 #import "components/segmentation_platform/public/segmentation_platform_service.h"
 #import "components/send_tab_to_self/features.h"
 #import "components/send_tab_to_self/pref_names.h"
@@ -113,6 +126,82 @@ using segmentation_platform::home_modules::EnhancedSafeBrowsingEphemeralModule;
 using segmentation_platform::home_modules::LensEphemeralModule;
 using segmentation_platform::home_modules::SavePasswordsEphemeralModule;
 
+namespace {
+
+// High-level user intent of a permanent Magic Stack module, used to determine
+// surface-aware ranking adjustments on Start vs. NTP.
+enum class MagicStackCardIntent {
+  // Modules focused on resuming a prior session or task (e.g. `TabResumption`).
+  // Boosted on the Start surface.
+  kResume,
+  // Modules focused on accelerating common actions (e.g. `Shortcuts`).
+  // Boosted on the mid-session NTP surface.
+  kAccelerate,
+  // Modules with no surface-specific ranking boost.
+  kNeutral,
+};
+
+// Maps a segmentation output `label` to its `ContentSuggestionsModuleType`, or
+// `std::nullopt` for deprecated or unrecognized labels.
+// TODO(crbug.com/391002352): Remove `kParcelTracking` entirely.
+std::optional<ContentSuggestionsModuleType> ModuleTypeForSegmentationLabel(
+    std::string_view label) {
+  static constexpr auto kLabelToModuleType =
+      std::to_array<std::pair<const char*, ContentSuggestionsModuleType>>({
+          {segmentation_platform::kMostVisitedTiles,
+           ContentSuggestionsModuleType::kMostVisited},
+          {segmentation_platform::kShortcuts,
+           ContentSuggestionsModuleType::kShortcuts},
+          {segmentation_platform::kSafetyCheck,
+           ContentSuggestionsModuleType::kSafetyCheck},
+          {segmentation_platform::kTabResumption,
+           ContentSuggestionsModuleType::kTabResumption},
+          {segmentation_platform::kShopCard,
+           ContentSuggestionsModuleType::kShopCard},
+          {segmentation_platform::kLevelUp,
+           ContentSuggestionsModuleType::kLevelUp},
+      });
+  for (const auto& [segmentation_label, module_type] : kLabelToModuleType) {
+    if (label == segmentation_label) {
+      return module_type;
+    }
+  }
+  return std::nullopt;
+}
+
+// Returns the ranking intent category for `module_type`.
+MagicStackCardIntent CardIntentForModuleType(
+    ContentSuggestionsModuleType module_type) {
+  switch (module_type) {
+    case ContentSuggestionsModuleType::kTabResumption:
+      return MagicStackCardIntent::kResume;
+    case ContentSuggestionsModuleType::kShortcuts:
+      return MagicStackCardIntent::kAccelerate;
+    case ContentSuggestionsModuleType::kInvalid:
+    case ContentSuggestionsModuleType::kMostVisited:
+    case ContentSuggestionsModuleType::kSetUpListDefaultBrowser:
+    case ContentSuggestionsModuleType::kSetUpListAutofill:
+    case ContentSuggestionsModuleType::kCompactedSetUpList:
+    case ContentSuggestionsModuleType::kSetUpListAllSet:
+    case ContentSuggestionsModuleType::kSafetyCheck:
+    case ContentSuggestionsModuleType::kSetUpListNotifications:
+    case ContentSuggestionsModuleType::kPlaceholder:
+    case ContentSuggestionsModuleType::kPriceTrackingPromo:
+    case ContentSuggestionsModuleType::kTipsWithProductImage:
+    case ContentSuggestionsModuleType::kTips:
+    case ContentSuggestionsModuleType::kSendTabPromo:
+    case ContentSuggestionsModuleType::kShopCard:
+    case ContentSuggestionsModuleType::kAppBundlePromo:
+    case ContentSuggestionsModuleType::kDefaultBrowser:
+    case ContentSuggestionsModuleType::kLevelUp:
+    case ContentSuggestionsModuleType::kTipsNTPThemeActionable:
+      return MagicStackCardIntent::kNeutral;
+  }
+  NOTREACHED();
+}
+
+}  // namespace
+
 @interface MagicStackRankingModel () <AppBundlePromoMediatorDelegate,
                                       DefaultBrowserDelegate,
                                       PriceTrackingPromoMediatorDelegate,
@@ -139,6 +228,10 @@ using segmentation_platform::home_modules::SavePasswordsEphemeralModule;
   raw_ptr<PrefService, DanglingUntriaged> _localState;
   // The latest module ranking returned from the SegmentationService.
   NSArray<NSNumber*>* _magicStackOrderFromSegmentation;
+  // The latest raw module scores returned from the SegmentationService when
+  // surface-aware ranking is enabled, retained so late-arriving context (e.g.
+  // a cross-device Tab Resumption item) can recompute the surface-aware order.
+  base::flat_map<std::string, float> _rawSegmentationScores;
   // YES if the module ranking has been received from the SegmentationService.
   BOOL _magicStackOrderFromSegmentationReceived;
   // The latest Magic Stack module order sent up to the consumer. This includes
@@ -272,6 +365,7 @@ using segmentation_platform::home_modules::SavePasswordsEphemeralModule;
   _prefObserverBridge.reset();
   _backgroundCustomizationService = nullptr;
   _levelUpHandler = nil;
+  _rawSegmentationScores.clear();
 }
 
 #pragma mark - Public
@@ -279,6 +373,7 @@ using segmentation_platform::home_modules::SavePasswordsEphemeralModule;
 - (void)fetchLatestMagicStackRanking {
   _magicStackOrderFromSegmentationReceived = NO;
   _magicStackOrderFromSegmentation = nil;
+  _rawSegmentationScores.clear();
   _latestMagicStackConfigOrder = nil;
   _ephemeralCardToShow = ContentSuggestionsModuleType::kInvalid;
   [self fetchEphemeralCardFromSegmentationPlatform];
@@ -927,6 +1022,17 @@ using segmentation_platform::home_modules::SavePasswordsEphemeralModule;
                        (scoped_refptr<segmentation_platform::InputContext>)
                            inputContext {
   __weak MagicStackRankingModel* weakSelf = self;
+  if (IsMagicStackSurfaceAwareRankingEnabled()) {
+    _segmentationService->GetAnnotatedNumericResult(
+        segmentation_platform::kIosModuleRankerKey, options, inputContext,
+        base::BindOnce(
+            [](__typeof(self) strongSelf,
+               const segmentation_platform::AnnotatedNumericResult& result) {
+              [strongSelf didReceiveNumericSegmentationResult:result];
+            },
+            weakSelf));
+    return;
+  }
   _segmentationService->GetClassificationResult(
       segmentation_platform::kIosModuleRankerKey, options, inputContext,
       base::BindOnce(
@@ -936,37 +1042,109 @@ using segmentation_platform::home_modules::SavePasswordsEphemeralModule;
           }));
 }
 
+// Applies surface-aware additive score boosts to `result` and updates the Magic
+// Stack module order.
+- (void)didReceiveNumericSegmentationResult:
+    (const segmentation_platform::AnnotatedNumericResult&)result {
+  self.hasReceivedMagicStackResponse = YES;
+  if (result.status != segmentation_platform::PredictionStatus::kSucceeded) {
+    return;
+  }
+
+  base::flat_map<std::string, float> rawScores = result.GetAllResults();
+  if (rawScores.empty()) {
+    return;
+  }
+
+  _rawSegmentationScores = std::move(rawScores);
+  [self updateMagicStackOrder:[self computeSurfaceAwareMagicStackOrder]];
+}
+
+// Computes the ranked permanent module order from `_rawSegmentationScores`
+// using the active surface and current mediator state.
+- (NSMutableArray<NSNumber*>*)computeSurfaceAwareMagicStackOrder {
+  BOOL isStartSurface = [self.homeStartDataSource isStartSurface];
+  std::vector<std::pair<ContentSuggestionsModuleType, double>> scoredModules;
+  scoredModules.reserve(_rawSegmentationScores.size());
+  for (const auto& [label, rawScore] : _rawSegmentationScores) {
+    std::optional<ContentSuggestionsModuleType> moduleType =
+        ModuleTypeForSegmentationLabel(label);
+    if (!moduleType.has_value()) {
+      continue;
+    }
+    double adjustedScore =
+        rawScore + [self scoreOffsetForModuleType:*moduleType
+                                   isStartSurface:isStartSurface];
+    scoredModules.emplace_back(*moduleType, adjustedScore);
+  }
+
+  std::stable_sort(
+      scoredModules.begin(), scoredModules.end(),
+      [](const auto& a, const auto& b) { return a.second > b.second; });
+
+  NSMutableArray<NSNumber*>* magicStackOrder = [NSMutableArray array];
+  for (const auto& [moduleType, score] : scoredModules) {
+    [magicStackOrder addObject:@(int(moduleType))];
+  }
+  if (IsLevelUpEnabled() &&
+      ![magicStackOrder
+          containsObject:@(int(ContentSuggestionsModuleType::kLevelUp))]) {
+    [magicStackOrder addObject:@(int(ContentSuggestionsModuleType::kLevelUp))];
+  }
+  return magicStackOrder;
+}
+
+// Returns the additive score offset applied to `moduleType` based on its card
+// intent and whether the active surface is Start or NTP.
+- (double)scoreOffsetForModuleType:(ContentSuggestionsModuleType)moduleType
+                    isStartSurface:(BOOL)isStartSurface {
+  switch (CardIntentForModuleType(moduleType)) {
+    case MagicStackCardIntent::kResume: {
+      if (!isStartSurface) {
+        return 0.0;
+      }
+      double offset = kMagicStackStartSurfaceResumeBoost.Get();
+      // Synced cross-device tabs can receive an extra Start boost. Guard
+      // `tabConfig` explicitly because `kLastSyncedTab == 0`.
+      TabResumptionConfig* tabConfig = _tabResumptionMediator.itemConfig;
+      BOOL isCrossDeviceTabResumption =
+          moduleType == ContentSuggestionsModuleType::kTabResumption &&
+          tabConfig &&
+          tabConfig.itemType == TabResumptionItemType::kLastSyncedTab;
+      if (isCrossDeviceTabResumption) {
+        offset += kMagicStackStartSurfaceCrossDeviceBoost.Get();
+      }
+      return offset;
+    }
+    case MagicStackCardIntent::kAccelerate:
+      return isStartSurface ? 0.0 : kMagicStackNTPAccelerateBoost.Get();
+    case MagicStackCardIntent::kNeutral:
+      return 0.0;
+  }
+  NOTREACHED();
+}
+
 - (void)didReceiveSegmentationServiceResult:
     (const segmentation_platform::ClassificationResult&)result {
   if (result.status != segmentation_platform::PredictionStatus::kSucceeded) {
     return;
   }
 
-  NSMutableArray* magicStackOrder = [NSMutableArray array];
+  NSMutableArray<NSNumber*>* magicStackOrder = [NSMutableArray array];
   for (const std::string& label : result.ordered_labels) {
-    if (label == segmentation_platform::kMostVisitedTiles) {
-      [magicStackOrder
-          addObject:@(int(ContentSuggestionsModuleType::kMostVisited))];
-    } else if (label == segmentation_platform::kShortcuts) {
-      [magicStackOrder
-          addObject:@(int(ContentSuggestionsModuleType::kShortcuts))];
-    } else if (label == segmentation_platform::kSafetyCheck) {
-      [magicStackOrder
-          addObject:@(int(ContentSuggestionsModuleType::kSafetyCheck))];
-    } else if (label == segmentation_platform::kTabResumption) {
-      [magicStackOrder
-          addObject:@(int(ContentSuggestionsModuleType::kTabResumption))];
-    } else if (label == segmentation_platform::kParcelTracking) {
-      // TODO(crbug.com/391002352): Remove kParcelTracking entirely.
-    } else if (label == segmentation_platform::kShopCard) {
-      [magicStackOrder
-          addObject:@(int(ContentSuggestionsModuleType::kShopCard))];
-    } else if (label == segmentation_platform::kLevelUp) {
-      [magicStackOrder
-          addObject:@(int(ContentSuggestionsModuleType::kLevelUp))];
+    std::optional<ContentSuggestionsModuleType> moduleType =
+        ModuleTypeForSegmentationLabel(label);
+    if (!moduleType.has_value()) {
+      continue;
     }
+    [magicStackOrder addObject:@(int(*moduleType))];
   }
+  [self updateMagicStackOrder:magicStackOrder];
+}
 
+// Publishes the ranked permanent `magicStackOrder` from segmentation and
+// notifies the delegate.
+- (void)updateMagicStackOrder:(NSMutableArray<NSNumber*>*)magicStackOrder {
   if (IsLevelUpEnabled() &&
       ![magicStackOrder
           containsObject:@(int(ContentSuggestionsModuleType::kLevelUp))]) {
@@ -1122,8 +1300,15 @@ using segmentation_platform::home_modules::SavePasswordsEphemeralModule;
   if (![self isMagicStackOrderReady]) {
     return;
   }
+  if (IsMagicStackSurfaceAwareRankingEnabled() &&
+      !_rawSegmentationScores.empty() && config &&
+      config.itemType == TabResumptionItemType::kLastSyncedTab) {
+    _magicStackOrderFromSegmentation =
+        [self computeSurfaceAwareMagicStackOrder];
+  }
   NSArray<MagicStackModule*>* rank = [self latestMagicStackConfigRank];
   NSUInteger index = [rank indexOfObject:config];
+  _latestMagicStackConfigOrder = rank;
   [self.delegate magicStackRankingModel:self
                           didInsertItem:config
                                 atIndex:index];

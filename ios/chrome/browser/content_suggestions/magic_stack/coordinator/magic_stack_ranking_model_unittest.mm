@@ -4,15 +4,22 @@
 
 #import "ios/chrome/browser/content_suggestions/magic_stack/coordinator/magic_stack_ranking_model.h"
 
+#import <cstdint>
 #import <memory>
+#import <string>
+#import <utility>
+#import <vector>
 
+#import "base/functional/callback.h"
 #import "base/ios/block_types.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/scoped_refptr.h"
+#import "base/run_loop.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_command_line.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/test_future.h"
 #import "base/test/test_timeouts.h"
 #import "base/threading/thread_restrictions.h"
 #import "base/values.h"
@@ -33,6 +40,10 @@
 #import "components/segmentation_platform/public/constants.h"
 #import "components/segmentation_platform/public/features.h"
 #import "components/segmentation_platform/public/input_context.h"
+#import "components/segmentation_platform/public/prediction_options.h"
+#import "components/segmentation_platform/public/proto/output_config.pb.h"
+#import "components/segmentation_platform/public/proto/prediction_result.pb.h"
+#import "components/segmentation_platform/public/result.h"
 #import "components/segmentation_platform/public/segmentation_platform_service.h"
 #import "components/segmentation_platform/public/testing/mock_segmentation_platform_service.h"
 #import "components/segmentation_platform/public/types/processed_value.h"
@@ -42,6 +53,7 @@
 #import "ios/chrome/browser/commerce/model/shopping_service_factory.h"
 #import "ios/chrome/browser/content_suggestions/magic_stack/coordinator/magic_stack_ranking_model+testing.h"
 #import "ios/chrome/browser/content_suggestions/magic_stack/coordinator/magic_stack_ranking_model_delegate.h"
+#import "ios/chrome/browser/content_suggestions/magic_stack/ui/magic_stack_module.h"
 #import "ios/chrome/browser/content_suggestions/model/content_suggestions_metrics_constants.h"
 #import "ios/chrome/browser/content_suggestions/model/content_suggestions_metrics_recorder.h"
 #import "ios/chrome/browser/content_suggestions/most_visited_tiles/coordinator/most_visited_tiles_mediator.h"
@@ -75,6 +87,7 @@
 #import "ios/chrome/browser/level_up/model/level_up_service_factory.h"
 #import "ios/chrome/browser/ntp/model/set_up_list_prefs.h"
 #import "ios/chrome/browser/ntp/shared/metrics/feed_metrics_constants.h"
+#import "ios/chrome/browser/ntp/ui_bundled/home_start_data_source.h"
 #import "ios/chrome/browser/reading_list/model/reading_list_model_factory.h"
 #import "ios/chrome/browser/reading_list/model/reading_list_test_utils.h"
 #import "ios/chrome/browser/safety_check/model/ios_chrome_safety_check_manager_factory.h"
@@ -105,10 +118,12 @@
 #import "ios/chrome/test/providers/app_store_bundle/test_app_store_bundle_service.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gmock/include/gmock/gmock.h"
+#import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "url/gurl.h"
 
 using set_up_list_prefs::SetUpListItemState;
 
@@ -148,7 +163,69 @@ FetchEphemeralCardInputContext(
   return captured_context;
 }
 
+// Builds a `MultiClassClassifier` `AnnotatedNumericResult` with `kSucceeded`
+// status and the given ordered `(label, score)` pairs.
+segmentation_platform::AnnotatedNumericResult MakeAnnotatedNumericResult(
+    const std::vector<std::pair<std::string, float>>& label_scores) {
+  constexpr float kDefaultRankerThreshold = -99999.0f;
+  segmentation_platform::AnnotatedNumericResult result(
+      segmentation_platform::PredictionStatus::kSucceeded);
+  segmentation_platform::proto::Predictor::MultiClassClassifier* classifier =
+      result.result.mutable_output_config()
+          ->mutable_predictor()
+          ->mutable_multi_class_classifier();
+  classifier->set_top_k_outputs(static_cast<int64_t>(label_scores.size()));
+  classifier->set_threshold(kDefaultRankerThreshold);
+  for (const auto& [label, score] : label_scores) {
+    classifier->add_class_labels(label);
+    result.result.add_result(score);
+  }
+  return result;
+}
+
+// Stubs a single `GetAnnotatedNumericResult` call for `kIosModuleRankerKey` to
+// synchronously respond with `result`.
+void ExpectAnnotatedNumericResult(
+    segmentation_platform::MockSegmentationPlatformService& service,
+    segmentation_platform::AnnotatedNumericResult result) {
+  EXPECT_CALL(service, GetAnnotatedNumericResult(
+                           segmentation_platform::kIosModuleRankerKey,
+                           testing::_, testing::_, testing::_))
+      .WillOnce([result = std::move(result)](
+                    const std::string&,
+                    const segmentation_platform::PredictionOptions&,
+                    scoped_refptr<segmentation_platform::InputContext>,
+                    segmentation_platform::AnnotatedNumericResultCallback cb) {
+        std::move(cb).Run(result);
+      });
+}
+
+// Returns the ordered `ContentSuggestionsModuleType` list extracted from
+// `modules`.
+std::vector<ContentSuggestionsModuleType> ModuleTypesFromRank(
+    NSArray<MagicStackModule*>* modules) {
+  std::vector<ContentSuggestionsModuleType> types;
+  types.reserve(modules.count);
+  for (MagicStackModule* config in modules) {
+    types.push_back(config.type);
+  }
+  return types;
+}
+
 }  // namespace
+
+// Fake HomeStartDataSource returning a configurable Start surface state.
+@interface FakeHomeStartDataSource : NSObject <HomeStartDataSource>
+@property(nonatomic, assign) BOOL startSurface;
+@end
+
+@implementation FakeHomeStartDataSource
+
+- (BOOL)isStartSurface {
+  return self.startSurface;
+}
+
+@end
 
 // Expose -addConsumer: to validate consumer calls.
 @interface SetUpListMediator (Testing)
@@ -169,6 +246,10 @@ FetchEphemeralCardInputContext(
 
 // Fake subclass of TabResumptionMediator to override item config construction.
 @interface FakeTabResumptionMediator : TabResumptionMediator
+// Optional override for `itemConfig` used to test local vs. synced tabs.
+@property(nonatomic, strong) TabResumptionConfig* overrideItemConfig;
+// When YES, `itemConfig` returns nil to simulate an in-flight async fetch.
+@property(nonatomic, assign) BOOL returnNilItemConfig;
 @end
 
 @implementation FakeTabResumptionMediator {
@@ -176,6 +257,12 @@ FetchEphemeralCardInputContext(
 }
 
 - (TabResumptionConfig*)itemConfig {
+  if (self.returnNilItemConfig) {
+    return nil;
+  }
+  if (self.overrideItemConfig) {
+    return self.overrideItemConfig;
+  }
   if (!_config) {
     _config = [[TabResumptionConfig alloc] initWithItemType:kMostRecentTab];
     _config.tabURL = GURL("http://test.com");
@@ -213,17 +300,30 @@ FetchEphemeralCardInputContext(
 @interface FakeMagicStackRankingModelDelegate
     : NSObject <MagicStackRankingModelDelegate>
 @property(strong, nonatomic) NSArray<MagicStackModule*>* rank;
+@property(nonatomic, assign) NSUInteger rankingOrderCallbackCount;
 @property(strong, nonatomic) MagicStackModule* lastInsertedItem;
 @property(nonatomic, assign) NSUInteger lastInsertionIndex;
 @property(strong, nonatomic) MagicStackModule* lastReplacedItem;
 @property(strong, nonatomic) MagicStackModule* lastReplacingItem;
+// Sets a one-shot callback invoked when `-didGetLatestRankingOrder:` fires.
+- (void)setRankingOrderCallback:(base::OnceClosure)callback;
 @end
 
-@implementation FakeMagicStackRankingModelDelegate
+@implementation FakeMagicStackRankingModelDelegate {
+  base::OnceClosure _rankingOrderCallback;
+}
+
+- (void)setRankingOrderCallback:(base::OnceClosure)callback {
+  _rankingOrderCallback = std::move(callback);
+}
 
 - (void)magicStackRankingModel:(MagicStackRankingModel*)model
       didGetLatestRankingOrder:(NSArray<MagicStackModule*>*)rank {
   _rank = rank;
+  _rankingOrderCallbackCount++;
+  if (_rankingOrderCallback) {
+    std::move(_rankingOrderCallback).Run();
+  }
 }
 - (void)magicStackRankingModel:(MagicStackRankingModel*)model
                  didInsertItem:(MagicStackModule*)item
@@ -475,6 +575,58 @@ class MagicStackRankingModelTest : public PlatformTest {
   }
 
  protected:
+  // RAII wrapper that disconnects and releases a `MagicStackRankingModel` on
+  // scope exit so it never outlives stack-local mock services or leaks into the
+  // test autorelease pool on early `ASSERT_*` failure.
+  class ScopedRankingModel {
+   public:
+    explicit ScopedRankingModel(MagicStackRankingModel* model)
+        : model_(model) {}
+    ScopedRankingModel(const ScopedRankingModel&) = delete;
+    ScopedRankingModel& operator=(const ScopedRankingModel&) = delete;
+    ~ScopedRankingModel() {
+      [model_ disconnect];
+      model_ = nil;
+    }
+
+    MagicStackRankingModel* const& get() const { return model_; }
+
+   private:
+    __strong MagicStackRankingModel* model_;
+  };
+
+  // Builds a `MagicStackRankingModel` using `segmentation_service` and
+  // `level_up_service`, disconnected and released on scope exit.
+  ScopedRankingModel CreateRankingModel(
+      segmentation_platform::SegmentationPlatformService* segmentation_service,
+      LevelUpService* level_up_service) {
+    return ScopedRankingModel([[MagicStackRankingModel alloc]
+           initWithSegmentationService:segmentation_service
+                       shoppingService:commerce::ShoppingServiceFactory::
+                                           GetForProfile(GetProfile())
+                           authService:AuthenticationServiceFactory::
+                                           GetForProfile(GetProfile())
+                           prefService:GetProfile()->GetPrefs()
+                            localState:GetLocalState()
+                       moduleMediators:@[
+                         _shortcutsMediator,
+                         _setUpListMediator,
+                         _tabResumptionMediator,
+                         _mostVisitedTilesMediator,
+                         _safetyCheckMediator,
+                         _tipsMediator,
+                         _priceTrackingPromoMediator,
+                       ]
+                           tipsManager:TipsManagerIOSFactory::GetForProfile(
+                                           browser_->GetProfile())
+                    templateURLService:ios::TemplateURLServiceFactory::
+                                           GetForProfile(browser_->GetProfile())
+                 appStoreBundleService:app_store_bundle_service_.get()
+                         bookmarkModel:bookmark_model_.get()
+                        levelUpService:level_up_service
+        backgroundCustomizationService:nullptr]);
+  }
+
   // Clears and re-writes the FirstRun sentinel file, in order to allow Set Up
   // List to display.
   void WriteFirstRunSentinel() {
@@ -1057,4 +1209,854 @@ TEST_F(MagicStackRankingModelTest,
             segmentation_platform::processing::ProcessedValue::FromFloat(0.0f));
 
   [ranking_model disconnect];
+}
+
+// Tests that with `kMagicStackSurfaceAwareRanking` disabled, the ranking model
+// continues to query `GetClassificationResult` (never
+// `GetAnnotatedNumericResult`) and preserves the baseline label order.
+TEST_F(MagicStackRankingModelTest,
+       TestSurfaceAwareRankingDisabledUsesClassificationResult) {
+  scoped_feature_list_.InitAndDisableFeature(kMagicStackSurfaceAwareRanking);
+  _setUpListMediator.shouldShowSetUpList = NO;
+
+  FakeHomeStartDataSource* start_data_source =
+      [[FakeHomeStartDataSource alloc] init];
+  start_data_source.startSurface = YES;
+
+  testing::NiceMock<segmentation_platform::MockSegmentationPlatformService>
+      mock_segmentation_service;
+  EXPECT_CALL(mock_segmentation_service,
+              GetClassificationResult(
+                  segmentation_platform::kEphemeralHomeModuleBackendKey,
+                  testing::_, testing::_, testing::_))
+      .Times(testing::AnyNumber());
+  EXPECT_CALL(
+      mock_segmentation_service,
+      GetAnnotatedNumericResult(testing::_, testing::_, testing::_, testing::_))
+      .Times(0);
+  EXPECT_CALL(
+      mock_segmentation_service,
+      GetClassificationResult(segmentation_platform::kIosModuleRankerKey,
+                              testing::_, testing::_, testing::_))
+      .WillOnce([](const std::string&,
+                   const segmentation_platform::PredictionOptions&,
+                   scoped_refptr<segmentation_platform::InputContext>,
+                   segmentation_platform::ClassificationResultCallback cb) {
+        segmentation_platform::ClassificationResult result(
+            segmentation_platform::PredictionStatus::kSucceeded);
+        result.ordered_labels = {
+            segmentation_platform::kShortcuts,
+            segmentation_platform::kTabResumption,
+        };
+        std::move(cb).Run(result);
+      });
+
+  ScopedRankingModel ranking_model =
+      CreateRankingModel(&mock_segmentation_service,
+                         LevelUpServiceFactory::GetForProfile(GetProfile()));
+  FakeMagicStackRankingModelDelegate* delegate =
+      [[FakeMagicStackRankingModelDelegate alloc] init];
+  ranking_model.get().delegate = delegate;
+  ranking_model.get().homeStartDataSource = start_data_source;
+
+  [ranking_model.get() fetchLatestMagicStackRanking];
+
+  EXPECT_TRUE(ranking_model.get().hasReceivedMagicStackResponse);
+  EXPECT_EQ(delegate.rankingOrderCallbackCount, 1u);
+  EXPECT_THAT(
+      ModuleTypesFromRank(delegate.rank),
+      testing::ElementsAre(ContentSuggestionsModuleType::kShortcuts,
+                           ContentSuggestionsModuleType::kTabResumption));
+}
+
+// Tests that `GetAnnotatedNumericResult` receives cached options on Start when
+// no freshness signal is present, on-demand options on Start when a freshness
+// signal is present, on-demand options on NTP, and preserves
+// `can_update_cache_for_future_requests`.
+TEST_F(MagicStackRankingModelTest,
+       TestSurfaceAwareRankingPredictionOptionsPreserved) {
+  scoped_feature_list_.InitAndEnableFeature(kMagicStackSurfaceAwareRanking);
+
+  FakeHomeStartDataSource* start_data_source =
+      [[FakeHomeStartDataSource alloc] init];
+
+  testing::NiceMock<segmentation_platform::MockSegmentationPlatformService>
+      mock_segmentation_service;
+  ScopedRankingModel ranking_model =
+      CreateRankingModel(&mock_segmentation_service,
+                         LevelUpServiceFactory::GetForProfile(GetProfile()));
+  ranking_model.get().homeStartDataSource = start_data_source;
+
+  // Allow unrelated ephemeral backend calls because setting an `EXPECT_CALL` on
+  // `GetClassificationResult` disables `NiceMock`'s default silence for other
+  // calls to the same mocked method.
+  EXPECT_CALL(mock_segmentation_service,
+              GetClassificationResult(
+                  segmentation_platform::kEphemeralHomeModuleBackendKey,
+                  testing::_, testing::_, testing::_))
+      .Times(testing::AnyNumber());
+  EXPECT_CALL(
+      mock_segmentation_service,
+      GetClassificationResult(segmentation_platform::kIosModuleRankerKey,
+                              testing::_, testing::_, testing::_))
+      .Times(0);
+
+  // Start surface with no freshness signal uses `ForCached(true)`.
+  start_data_source.startSurface = YES;
+  segmentation_platform::PredictionOptions start_options;
+  EXPECT_CALL(
+      mock_segmentation_service,
+      GetAnnotatedNumericResult(segmentation_platform::kIosModuleRankerKey,
+                                testing::_, testing::_, testing::_))
+      .WillOnce(testing::SaveArg<1>(&start_options));
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_FALSE(start_options.on_demand_execution);
+  EXPECT_TRUE(start_options.fallback_allowed);
+  EXPECT_TRUE(start_options.can_update_cache_for_future_requests);
+
+  // Start surface with a freshness signal (`0` impressions) uses
+  // `ForOnDemand(true)`.
+  GetProfile()->GetPrefs()->SetInteger(
+      prefs::kIosMagicStackSegmentationShortcutsImpressionsSinceFreshness, 0);
+  segmentation_platform::PredictionOptions fresh_start_options;
+  EXPECT_CALL(
+      mock_segmentation_service,
+      GetAnnotatedNumericResult(segmentation_platform::kIosModuleRankerKey,
+                                testing::_, testing::_, testing::_))
+      .WillOnce(testing::SaveArg<1>(&fresh_start_options));
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_TRUE(fresh_start_options.on_demand_execution);
+  EXPECT_TRUE(fresh_start_options.fallback_allowed);
+  EXPECT_TRUE(fresh_start_options.can_update_cache_for_future_requests);
+
+  // NTP surface uses `ForOnDemand(true)`.
+  start_data_source.startSurface = NO;
+  segmentation_platform::PredictionOptions ntp_options;
+  EXPECT_CALL(
+      mock_segmentation_service,
+      GetAnnotatedNumericResult(segmentation_platform::kIosModuleRankerKey,
+                                testing::_, testing::_, testing::_))
+      .WillOnce(testing::SaveArg<1>(&ntp_options));
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_TRUE(ntp_options.on_demand_execution);
+  EXPECT_TRUE(ntp_options.fallback_allowed);
+  EXPECT_TRUE(ntp_options.can_update_cache_for_future_requests);
+}
+
+// Tests that on the Start surface, `TabResumption` receives the resume boost
+// and moves ahead of `Shortcuts` when the boost bridges their score gap.
+TEST_F(MagicStackRankingModelTest, TestStartSurfaceBoostsTabResumption) {
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      kMagicStackSurfaceAwareRanking,
+      {{kMagicStackStartSurfaceResumeBoost.name, "5.0"},
+       {kMagicStackNTPAccelerateBoost.name, "5.0"}});
+  _setUpListMediator.shouldShowSetUpList = NO;
+
+  FakeHomeStartDataSource* start_data_source =
+      [[FakeHomeStartDataSource alloc] init];
+  start_data_source.startSurface = YES;
+
+  testing::NiceMock<segmentation_platform::MockSegmentationPlatformService>
+      mock_segmentation_service;
+  // Gap is 3.0; +5.0 Start boost puts TabResumption at 5.0 vs 3.0.
+  ExpectAnnotatedNumericResult(
+      mock_segmentation_service,
+      MakeAnnotatedNumericResult({
+          {segmentation_platform::kShortcuts, 3.0f},
+          {segmentation_platform::kTabResumption, 0.0f},
+      }));
+
+  ScopedRankingModel ranking_model =
+      CreateRankingModel(&mock_segmentation_service,
+                         LevelUpServiceFactory::GetForProfile(GetProfile()));
+  FakeMagicStackRankingModelDelegate* delegate =
+      [[FakeMagicStackRankingModelDelegate alloc] init];
+  ranking_model.get().delegate = delegate;
+  ranking_model.get().homeStartDataSource = start_data_source;
+
+  [ranking_model.get() fetchLatestMagicStackRanking];
+
+  EXPECT_THAT(ModuleTypesFromRank(delegate.rank),
+              testing::ElementsAre(ContentSuggestionsModuleType::kTabResumption,
+                                   ContentSuggestionsModuleType::kShortcuts));
+}
+
+// Tests that on the NTP surface (`isStartSurface = NO`), `Shortcuts` receives
+// the accelerate boost and moves ahead of `TabResumption` when the boost
+// bridges their score gap.
+TEST_F(MagicStackRankingModelTest, TestNTPSurfaceBoostsShortcuts) {
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      kMagicStackSurfaceAwareRanking,
+      {{kMagicStackStartSurfaceResumeBoost.name, "5.0"},
+       {kMagicStackNTPAccelerateBoost.name, "5.0"}});
+  _setUpListMediator.shouldShowSetUpList = NO;
+
+  FakeHomeStartDataSource* start_data_source =
+      [[FakeHomeStartDataSource alloc] init];
+  start_data_source.startSurface = NO;
+
+  testing::NiceMock<segmentation_platform::MockSegmentationPlatformService>
+      mock_segmentation_service;
+  // Gap is 3.0; +5.0 NTP boost puts Shortcuts at 5.0 vs 3.0.
+  ExpectAnnotatedNumericResult(
+      mock_segmentation_service,
+      MakeAnnotatedNumericResult({
+          {segmentation_platform::kTabResumption, 3.0f},
+          {segmentation_platform::kShortcuts, 0.0f},
+      }));
+
+  ScopedRankingModel ranking_model =
+      CreateRankingModel(&mock_segmentation_service,
+                         LevelUpServiceFactory::GetForProfile(GetProfile()));
+  FakeMagicStackRankingModelDelegate* delegate =
+      [[FakeMagicStackRankingModelDelegate alloc] init];
+  ranking_model.get().delegate = delegate;
+  ranking_model.get().homeStartDataSource = start_data_source;
+
+  [ranking_model.get() fetchLatestMagicStackRanking];
+
+  EXPECT_THAT(
+      ModuleTypesFromRank(delegate.rank),
+      testing::ElementsAre(ContentSuggestionsModuleType::kShortcuts,
+                           ContentSuggestionsModuleType::kTabResumption));
+}
+
+// Tests that a strong baseline score preference wins even when the opposing
+// module receives the surface boost on both Start and NTP surfaces.
+TEST_F(MagicStackRankingModelTest, TestStrongBaselinePreferenceStillWins) {
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      kMagicStackSurfaceAwareRanking,
+      {{kMagicStackStartSurfaceResumeBoost.name, "5.0"},
+       {kMagicStackNTPAccelerateBoost.name, "5.0"}});
+  _setUpListMediator.shouldShowSetUpList = NO;
+
+  FakeHomeStartDataSource* start_data_source =
+      [[FakeHomeStartDataSource alloc] init];
+  testing::NiceMock<segmentation_platform::MockSegmentationPlatformService>
+      mock_segmentation_service;
+  ScopedRankingModel ranking_model =
+      CreateRankingModel(&mock_segmentation_service,
+                         LevelUpServiceFactory::GetForProfile(GetProfile()));
+  FakeMagicStackRankingModelDelegate* delegate =
+      [[FakeMagicStackRankingModelDelegate alloc] init];
+  ranking_model.get().delegate = delegate;
+  ranking_model.get().homeStartDataSource = start_data_source;
+
+  // Start surface: Shortcuts 20.0 still beats TabResumption 10.0 + 5.0 = 15.0.
+  start_data_source.startSurface = YES;
+  ExpectAnnotatedNumericResult(
+      mock_segmentation_service,
+      MakeAnnotatedNumericResult({
+          {segmentation_platform::kShortcuts, 20.0f},
+          {segmentation_platform::kTabResumption, 10.0f},
+      }));
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_THAT(
+      ModuleTypesFromRank(delegate.rank),
+      testing::ElementsAre(ContentSuggestionsModuleType::kShortcuts,
+                           ContentSuggestionsModuleType::kTabResumption));
+
+  // NTP surface: TabResumption 20.0 still beats Shortcuts 10.0 + 5.0 = 15.0.
+  start_data_source.startSurface = NO;
+  ExpectAnnotatedNumericResult(
+      mock_segmentation_service,
+      MakeAnnotatedNumericResult({
+          {segmentation_platform::kTabResumption, 20.0f},
+          {segmentation_platform::kShortcuts, 10.0f},
+      }));
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_THAT(ModuleTypesFromRank(delegate.rank),
+              testing::ElementsAre(ContentSuggestionsModuleType::kTabResumption,
+                                   ContentSuggestionsModuleType::kShortcuts));
+}
+
+// Tests that additive offsets push negative base scores upward on both Start
+// and NTP surfaces (where multiplicative weights would invert the effect).
+TEST_F(MagicStackRankingModelTest, TestNegativeBaseScoresUseAdditiveOffset) {
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      kMagicStackSurfaceAwareRanking,
+      {{kMagicStackStartSurfaceResumeBoost.name, "5.0"},
+       {kMagicStackNTPAccelerateBoost.name, "5.0"}});
+  _setUpListMediator.shouldShowSetUpList = NO;
+
+  FakeHomeStartDataSource* start_data_source =
+      [[FakeHomeStartDataSource alloc] init];
+  testing::NiceMock<segmentation_platform::MockSegmentationPlatformService>
+      mock_segmentation_service;
+  ScopedRankingModel ranking_model =
+      CreateRankingModel(&mock_segmentation_service,
+                         LevelUpServiceFactory::GetForProfile(GetProfile()));
+  FakeMagicStackRankingModelDelegate* delegate =
+      [[FakeMagicStackRankingModelDelegate alloc] init];
+  ranking_model.get().delegate = delegate;
+  ranking_model.get().homeStartDataSource = start_data_source;
+
+  // Start surface: -52.0 + 5.0 = -47.0 beats -50.0.
+  start_data_source.startSurface = YES;
+  ExpectAnnotatedNumericResult(
+      mock_segmentation_service,
+      MakeAnnotatedNumericResult({
+          {segmentation_platform::kShortcuts, -50.0f},
+          {segmentation_platform::kTabResumption, -52.0f},
+      }));
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_THAT(ModuleTypesFromRank(delegate.rank),
+              testing::ElementsAre(ContentSuggestionsModuleType::kTabResumption,
+                                   ContentSuggestionsModuleType::kShortcuts));
+
+  // NTP surface: -52.0 + 5.0 = -47.0 beats -50.0.
+  start_data_source.startSurface = NO;
+  ExpectAnnotatedNumericResult(
+      mock_segmentation_service,
+      MakeAnnotatedNumericResult({
+          {segmentation_platform::kTabResumption, -50.0f},
+          {segmentation_platform::kShortcuts, -52.0f},
+      }));
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_THAT(
+      ModuleTypesFromRank(delegate.rank),
+      testing::ElementsAre(ContentSuggestionsModuleType::kShortcuts,
+                           ContentSuggestionsModuleType::kTabResumption));
+}
+
+// Tests that equal raw scores produce a deterministic alphabetical label order
+// via `GetAllResults()` and `std::stable_sort`.
+TEST_F(MagicStackRankingModelTest, TestRawScoreTieBreakingIsDeterministic) {
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      kMagicStackSurfaceAwareRanking,
+      {{kMagicStackStartSurfaceResumeBoost.name, "0.0"},
+       {kMagicStackStartSurfaceCrossDeviceBoost.name, "0.0"},
+       {kMagicStackNTPAccelerateBoost.name, "0.0"}});
+  _setUpListMediator.shouldShowSetUpList = NO;
+  // Make Safety Check visible so three permanent cards participate in ties.
+  GetProfile()->GetPrefs()->SetInteger(
+      prefs::kHomeCustomizationMagicStackSafetyCheckIssuesCount, 1);
+
+  FakeHomeStartDataSource* start_data_source =
+      [[FakeHomeStartDataSource alloc] init];
+  start_data_source.startSurface = NO;
+
+  testing::NiceMock<segmentation_platform::MockSegmentationPlatformService>
+      mock_segmentation_service;
+  ScopedRankingModel ranking_model =
+      CreateRankingModel(&mock_segmentation_service,
+                         LevelUpServiceFactory::GetForProfile(GetProfile()));
+  FakeMagicStackRankingModelDelegate* delegate =
+      [[FakeMagicStackRankingModelDelegate alloc] init];
+  ranking_model.get().delegate = delegate;
+  ranking_model.get().homeStartDataSource = start_data_source;
+
+  // Equal raw scores sort deterministically regardless of `class_labels` order
+  // (`SafetyCheck` < `Shortcuts` < `TabResumption`).
+  ExpectAnnotatedNumericResult(
+      mock_segmentation_service,
+      MakeAnnotatedNumericResult({
+          {segmentation_platform::kTabResumption, 0.0f},
+          {segmentation_platform::kShortcuts, 0.0f},
+          {segmentation_platform::kSafetyCheck, 0.0f},
+      }));
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_THAT(
+      ModuleTypesFromRank(delegate.rank),
+      testing::ElementsAre(ContentSuggestionsModuleType::kSafetyCheck,
+                           ContentSuggestionsModuleType::kShortcuts,
+                           ContentSuggestionsModuleType::kTabResumption));
+}
+
+// Tests that equal post-boost adjusted scores break ties deterministically in
+// alphabetical label order via `GetAllResults()` and `std::stable_sort`.
+TEST_F(MagicStackRankingModelTest, TestPostBoostTieBreakingIsDeterministic) {
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      kMagicStackSurfaceAwareRanking,
+      {{kMagicStackStartSurfaceResumeBoost.name, "5.0"},
+       {kMagicStackStartSurfaceCrossDeviceBoost.name, "0.0"},
+       {kMagicStackNTPAccelerateBoost.name, "0.0"}});
+  _setUpListMediator.shouldShowSetUpList = NO;
+
+  FakeHomeStartDataSource* start_data_source =
+      [[FakeHomeStartDataSource alloc] init];
+  start_data_source.startSurface = YES;
+
+  testing::NiceMock<segmentation_platform::MockSegmentationPlatformService>
+      mock_segmentation_service;
+  ScopedRankingModel ranking_model =
+      CreateRankingModel(&mock_segmentation_service,
+                         LevelUpServiceFactory::GetForProfile(GetProfile()));
+  FakeMagicStackRankingModelDelegate* delegate =
+      [[FakeMagicStackRankingModelDelegate alloc] init];
+  ranking_model.get().delegate = delegate;
+  ranking_model.get().homeStartDataSource = start_data_source;
+
+  // Shortcuts (5.0) vs TabResumption (0.0 + 5.0 = 5.0) on Start breaks
+  // deterministically (`Shortcuts` before `TabResumption`).
+  ExpectAnnotatedNumericResult(
+      mock_segmentation_service,
+      MakeAnnotatedNumericResult({
+          {segmentation_platform::kTabResumption, 0.0f},
+          {segmentation_platform::kShortcuts, 5.0f},
+      }));
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_THAT(
+      ModuleTypesFromRank(delegate.rank),
+      testing::ElementsAre(ContentSuggestionsModuleType::kShortcuts,
+                           ContentSuggestionsModuleType::kTabResumption));
+}
+
+// Tests that the optional `kMagicStackStartSurfaceCrossDeviceBoost` adds on top
+// of `kMagicStackStartSurfaceResumeBoost` only for synced tabs
+// (`kLastSyncedTab`) on the Start surface, and that a nil `itemConfig` does not
+// falsely match `kLastSyncedTab == 0`.
+TEST_F(MagicStackRankingModelTest, TestCrossDeviceTabResumptionBoost) {
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      kMagicStackSurfaceAwareRanking,
+      {{kMagicStackStartSurfaceResumeBoost.name, "5.0"},
+       {kMagicStackStartSurfaceCrossDeviceBoost.name, "3.0"},
+       {kMagicStackNTPAccelerateBoost.name, "0.0"}});
+  _setUpListMediator.shouldShowSetUpList = NO;
+
+  FakeHomeStartDataSource* start_data_source =
+      [[FakeHomeStartDataSource alloc] init];
+  start_data_source.startSurface = YES;
+
+  testing::NiceMock<segmentation_platform::MockSegmentationPlatformService>
+      mock_segmentation_service;
+  // Base gap is 6.0: local (+5.0 -> -1.0) loses to Shortcuts (0.0);
+  // cross-device (+5.0 + 3.0 -> +2.0) beats Shortcuts (0.0).
+  const auto make_scores = []() {
+    return MakeAnnotatedNumericResult({
+        {segmentation_platform::kShortcuts, 0.0f},
+        {segmentation_platform::kTabResumption, -6.0f},
+    });
+  };
+
+  ScopedRankingModel ranking_model =
+      CreateRankingModel(&mock_segmentation_service,
+                         LevelUpServiceFactory::GetForProfile(GetProfile()));
+  FakeMagicStackRankingModelDelegate* delegate =
+      [[FakeMagicStackRankingModelDelegate alloc] init];
+  ranking_model.get().delegate = delegate;
+  ranking_model.get().homeStartDataSource = start_data_source;
+
+  // Local tab (`kMostRecentTab`): only +5.0 boost applies, so Shortcuts stays
+  // first.
+  TabResumptionConfig* local_config = [[TabResumptionConfig alloc]
+      initWithItemType:TabResumptionItemType::kMostRecentTab];
+  local_config.tabURL = GURL("http://local.example.com");
+  _tabResumptionMediator.overrideItemConfig = local_config;
+  ExpectAnnotatedNumericResult(mock_segmentation_service, make_scores());
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_THAT(
+      ModuleTypesFromRank(delegate.rank),
+      testing::ElementsAre(ContentSuggestionsModuleType::kShortcuts,
+                           ContentSuggestionsModuleType::kTabResumption));
+
+  // Cross-device synced tab (`kLastSyncedTab`): +5.0 + 3.0 = +8.0 boost moves
+  // TabResumption ahead of Shortcuts on Start.
+  TabResumptionConfig* synced_config = [[TabResumptionConfig alloc]
+      initWithItemType:TabResumptionItemType::kLastSyncedTab];
+  synced_config.tabURL = GURL("http://synced.example.com");
+  _tabResumptionMediator.overrideItemConfig = synced_config;
+  ExpectAnnotatedNumericResult(mock_segmentation_service, make_scores());
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_THAT(ModuleTypesFromRank(delegate.rank),
+              testing::ElementsAre(ContentSuggestionsModuleType::kTabResumption,
+                                   ContentSuggestionsModuleType::kShortcuts));
+
+  // NTP surface (`isStartSurface = NO`): synced tab gets NO boost.
+  start_data_source.startSurface = NO;
+  ExpectAnnotatedNumericResult(mock_segmentation_service, make_scores());
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_THAT(
+      ModuleTypesFromRank(delegate.rank),
+      testing::ElementsAre(ContentSuggestionsModuleType::kShortcuts,
+                           ContentSuggestionsModuleType::kTabResumption));
+
+  // When `itemConfig` is nil at ranking time, messaging `itemType` on nil must
+  // NOT falsely match `kLastSyncedTab == 0`, so only the base `+5.0` Start
+  // boost applies (`-1.0 < 0.0`) and late arrival inserts at index 1 behind
+  // `Shortcuts`.
+  start_data_source.startSurface = YES;
+  _tabResumptionMediator.returnNilItemConfig = YES;
+  ExpectAnnotatedNumericResult(mock_segmentation_service, make_scores());
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_THAT(ModuleTypesFromRank(delegate.rank),
+              testing::ElementsAre(ContentSuggestionsModuleType::kShortcuts));
+
+  _tabResumptionMediator.returnNilItemConfig = NO;
+  _tabResumptionMediator.overrideItemConfig = local_config;
+  [ranking_model.get() tabResumptionMediatorDidReceiveItem];
+  EXPECT_EQ(delegate.lastInsertedItem, local_config);
+  EXPECT_EQ(delegate.lastInsertionIndex, 1u);
+}
+
+// Tests that a late-arriving synced cross-device `TabResumption` item after
+// segmentation completes recomputes the surface-aware order so
+// `kMagicStackStartSurfaceCrossDeviceBoost` applies on Start, but not on NTP.
+TEST_F(MagicStackRankingModelTest,
+       TestLateCrossDeviceTabResumptionArrivalAppliesBoost) {
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      kMagicStackSurfaceAwareRanking,
+      {{kMagicStackStartSurfaceResumeBoost.name, "5.0"},
+       {kMagicStackStartSurfaceCrossDeviceBoost.name, "3.0"},
+       {kMagicStackNTPAccelerateBoost.name, "0.0"}});
+  _setUpListMediator.shouldShowSetUpList = NO;
+
+  FakeHomeStartDataSource* start_data_source =
+      [[FakeHomeStartDataSource alloc] init];
+  start_data_source.startSurface = YES;
+
+  testing::NiceMock<segmentation_platform::MockSegmentationPlatformService>
+      mock_segmentation_service;
+  // Base gap is 6.0: without cross-device boost (+5.0 -> -1.0) Shortcuts (0.0)
+  // wins; with cross-device boost (+5.0 + 3.0 -> +2.0) TabResumption wins.
+  const auto make_scores = []() {
+    return MakeAnnotatedNumericResult({
+        {segmentation_platform::kShortcuts, 0.0f},
+        {segmentation_platform::kTabResumption, -6.0f},
+    });
+  };
+
+  ScopedRankingModel ranking_model =
+      CreateRankingModel(&mock_segmentation_service,
+                         LevelUpServiceFactory::GetForProfile(GetProfile()));
+  FakeMagicStackRankingModelDelegate* delegate =
+      [[FakeMagicStackRankingModelDelegate alloc] init];
+  ranking_model.get().delegate = delegate;
+  ranking_model.get().homeStartDataSource = start_data_source;
+
+  TabResumptionConfig* synced_config = [[TabResumptionConfig alloc]
+      initWithItemType:TabResumptionItemType::kLastSyncedTab];
+  synced_config.tabURL = GURL("http://synced.example.com");
+
+  // Start surface: segmentation resolves before `itemConfig` is available,
+  // then late cross-device arrival recomputes order and inserts at index 0.
+  _tabResumptionMediator.returnNilItemConfig = YES;
+  ExpectAnnotatedNumericResult(mock_segmentation_service, make_scores());
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_THAT(ModuleTypesFromRank(delegate.rank),
+              testing::ElementsAre(ContentSuggestionsModuleType::kShortcuts));
+
+  _tabResumptionMediator.returnNilItemConfig = NO;
+  _tabResumptionMediator.overrideItemConfig = synced_config;
+  [ranking_model.get() tabResumptionMediatorDidReceiveItem];
+  EXPECT_EQ(delegate.lastInsertedItem, synced_config);
+  EXPECT_EQ(delegate.lastInsertionIndex, 0u);
+
+  // NTP surface: late cross-device arrival receives no boost and inserts at
+  // index 1 behind `Shortcuts`.
+  start_data_source.startSurface = NO;
+  _tabResumptionMediator.returnNilItemConfig = YES;
+  ExpectAnnotatedNumericResult(mock_segmentation_service, make_scores());
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_THAT(ModuleTypesFromRank(delegate.rank),
+              testing::ElementsAre(ContentSuggestionsModuleType::kShortcuts));
+
+  _tabResumptionMediator.returnNilItemConfig = NO;
+  _tabResumptionMediator.overrideItemConfig = synced_config;
+  [ranking_model.get() tabResumptionMediatorDidReceiveItem];
+  EXPECT_EQ(delegate.lastInsertedItem, synced_config);
+  EXPECT_EQ(delegate.lastInsertionIndex, 1u);
+}
+
+// Tests that `MagicStackRankingModel` preserves Set Up List pinning, ephemeral
+// card pinning, Safety Check hiding with zero issues, Level Up fallback append,
+// neutral-card scoring, and safe skipping of deprecated/unknown labels.
+TEST_F(MagicStackRankingModelTest, TestSurfaceAwareRankingPreservesInvariants) {
+  scoped_feature_list_.InitWithFeaturesAndParameters(
+      {{kMagicStackSurfaceAwareRanking,
+        {{kMagicStackStartSurfaceResumeBoost.name, "5.0"},
+         {kMagicStackNTPAccelerateBoost.name, "5.0"}}},
+       {kIOSLevelUp, {}}},
+      {});
+  GetProfile()->GetPrefs()->SetBoolean(prefs::kLevelUpOptIn, true);
+  GetProfile()->GetPrefs()->SetInteger(
+      prefs::kHomeCustomizationMagicStackSafetyCheckIssuesCount, 0);
+
+  commerce::MockShoppingService* shopping_service =
+      static_cast<commerce::MockShoppingService*>(
+          commerce::ShoppingServiceFactory::GetForProfile(GetProfile()));
+  shopping_service->SetIsShoppingListEligible(true);
+  shopping_service->SetGetAllSubscriptionsCallbackValue({});
+
+  std::unique_ptr<LevelUpService> level_up_service =
+      std::make_unique<LevelUpService>(GetProfile()->GetPrefs());
+
+  FakeHomeStartDataSource* start_data_source =
+      [[FakeHomeStartDataSource alloc] init];
+  start_data_source.startSurface = YES;
+
+  testing::NiceMock<segmentation_platform::MockSegmentationPlatformService>
+      mock_segmentation_service;
+  EXPECT_CALL(mock_segmentation_service,
+              GetClassificationResult(
+                  segmentation_platform::kEphemeralHomeModuleBackendKey,
+                  testing::_, testing::_, testing::_))
+      .WillOnce([](const std::string&,
+                   const segmentation_platform::PredictionOptions&,
+                   scoped_refptr<segmentation_platform::InputContext>,
+                   segmentation_platform::ClassificationResultCallback cb) {
+        segmentation_platform::ClassificationResult result(
+            segmentation_platform::PredictionStatus::kSucceeded);
+        result.ordered_labels = {
+            segmentation_platform::kPriceTrackingNotificationPromo};
+        std::move(cb).Run(result);
+      });
+  // `LevelUp` intentionally omitted to verify append-if-missing fallback.
+  // Deprecated `ParcelTracking`, `MostVisitedTiles`, and an unknown label must
+  // be ignored without crashing.
+  ExpectAnnotatedNumericResult(
+      mock_segmentation_service,
+      MakeAnnotatedNumericResult({
+          {segmentation_platform::kMostVisitedTiles, 100.0f},
+          {segmentation_platform::kParcelTracking, 90.0f},
+          {"UnknownFutureCard", 80.0f},
+          {segmentation_platform::kSafetyCheck, 50.0f},
+          {segmentation_platform::kShortcuts, 2.0f},
+          {segmentation_platform::kTabResumption, 0.0f},
+      }));
+
+  ScopedRankingModel ranking_model =
+      CreateRankingModel(&mock_segmentation_service, level_up_service.get());
+  FakeMagicStackRankingModelDelegate* delegate =
+      [[FakeMagicStackRankingModelDelegate alloc] init];
+  base::test::TestFuture<void> ranking_ready;
+  [delegate setRankingOrderCallback:ranking_ready.GetCallback()];
+  ranking_model.get().delegate = delegate;
+  ranking_model.get().homeStartDataSource = start_data_source;
+
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  ASSERT_TRUE(ranking_ready.Wait());
+
+  // Expected order: pinned Set Up List, pinned Price Tracking promo ephemeral
+  // card, boosted TabResumption (5.0), Shortcuts (2.0), appended LevelUp.
+  // Safety Check is hidden because previous & current issues counts are 0.
+  EXPECT_THAT(
+      ModuleTypesFromRank(delegate.rank),
+      testing::ElementsAre(ContentSuggestionsModuleType::kCompactedSetUpList,
+                           ContentSuggestionsModuleType::kPriceTrackingPromo,
+                           ContentSuggestionsModuleType::kTabResumption,
+                           ContentSuggestionsModuleType::kShortcuts,
+                           ContentSuggestionsModuleType::kLevelUp));
+}
+
+// Tests that `SafetyCheck` and `LevelUp` are treated as neutral intent (no
+// surface boost) on both the Start and NTP surfaces when explicitly ranked by
+// the model.
+TEST_F(MagicStackRankingModelTest, TestNeutralCardsReceiveNoBoost) {
+  scoped_feature_list_.InitWithFeaturesAndParameters(
+      {{kMagicStackSurfaceAwareRanking,
+        {{kMagicStackStartSurfaceResumeBoost.name, "5.0"},
+         {kMagicStackNTPAccelerateBoost.name, "5.0"}}},
+       {kIOSLevelUp, {}}},
+      {});
+  _setUpListMediator.shouldShowSetUpList = NO;
+  GetProfile()->GetPrefs()->SetBoolean(prefs::kLevelUpOptIn, true);
+  GetProfile()->GetPrefs()->SetInteger(
+      prefs::kHomeCustomizationMagicStackSafetyCheckIssuesCount, 1);
+
+  std::unique_ptr<LevelUpService> level_up_service =
+      std::make_unique<LevelUpService>(GetProfile()->GetPrefs());
+  FakeHomeStartDataSource* start_data_source =
+      [[FakeHomeStartDataSource alloc] init];
+
+  testing::NiceMock<segmentation_platform::MockSegmentationPlatformService>
+      mock_segmentation_service;
+  ScopedRankingModel ranking_model =
+      CreateRankingModel(&mock_segmentation_service, level_up_service.get());
+  FakeMagicStackRankingModelDelegate* delegate =
+      [[FakeMagicStackRankingModelDelegate alloc] init];
+  ranking_model.get().delegate = delegate;
+  ranking_model.get().homeStartDataSource = start_data_source;
+
+  // Start surface: TabResumption (0 + 5 = 5) overtakes SafetyCheck (4) and
+  // LevelUp (3); SafetyCheck and LevelUp preserve their base order over
+  // Shortcuts (1).
+  start_data_source.startSurface = YES;
+  ExpectAnnotatedNumericResult(
+      mock_segmentation_service,
+      MakeAnnotatedNumericResult({
+          {segmentation_platform::kSafetyCheck, 4.0f},
+          {segmentation_platform::kLevelUp, 3.0f},
+          {segmentation_platform::kShortcuts, 1.0f},
+          {segmentation_platform::kTabResumption, 0.0f},
+      }));
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_THAT(ModuleTypesFromRank(delegate.rank),
+              testing::ElementsAre(ContentSuggestionsModuleType::kTabResumption,
+                                   ContentSuggestionsModuleType::kSafetyCheck,
+                                   ContentSuggestionsModuleType::kLevelUp,
+                                   ContentSuggestionsModuleType::kShortcuts));
+
+  // NTP surface: Shortcuts (0 + 5 = 5) overtakes SafetyCheck (4) and
+  // LevelUp (3); SafetyCheck and LevelUp preserve their base order over
+  // TabResumption (1).
+  start_data_source.startSurface = NO;
+  ExpectAnnotatedNumericResult(
+      mock_segmentation_service,
+      MakeAnnotatedNumericResult({
+          {segmentation_platform::kSafetyCheck, 4.0f},
+          {segmentation_platform::kLevelUp, 3.0f},
+          {segmentation_platform::kTabResumption, 1.0f},
+          {segmentation_platform::kShortcuts, 0.0f},
+      }));
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_THAT(
+      ModuleTypesFromRank(delegate.rank),
+      testing::ElementsAre(ContentSuggestionsModuleType::kShortcuts,
+                           ContentSuggestionsModuleType::kSafetyCheck,
+                           ContentSuggestionsModuleType::kLevelUp,
+                           ContentSuggestionsModuleType::kTabResumption));
+}
+
+// Tests that a failed `AnnotatedNumericResult` (`kFailed` or `kNotReady`) does
+// not crash or notify the delegate, and that a failed re-fetch keeps the
+// ranking unready so late async insertions are ignored.
+TEST_F(MagicStackRankingModelTest, TestFailedAnnotatedNumericResult) {
+  scoped_feature_list_.InitAndEnableFeature(kMagicStackSurfaceAwareRanking);
+  _setUpListMediator.shouldShowSetUpList = NO;
+
+  testing::NiceMock<segmentation_platform::MockSegmentationPlatformService>
+      mock_segmentation_service;
+  ScopedRankingModel ranking_model =
+      CreateRankingModel(&mock_segmentation_service,
+                         LevelUpServiceFactory::GetForProfile(GetProfile()));
+  FakeMagicStackRankingModelDelegate* delegate =
+      [[FakeMagicStackRankingModelDelegate alloc] init];
+  ranking_model.get().delegate = delegate;
+
+  for (segmentation_platform::PredictionStatus status :
+       {segmentation_platform::PredictionStatus::kFailed,
+        segmentation_platform::PredictionStatus::kNotReady}) {
+    SCOPED_TRACE(static_cast<int>(status));
+    ExpectAnnotatedNumericResult(
+        mock_segmentation_service,
+        segmentation_platform::AnnotatedNumericResult(status));
+
+    [ranking_model.get() fetchLatestMagicStackRanking];
+    EXPECT_TRUE(ranking_model.get().hasReceivedMagicStackResponse);
+    EXPECT_EQ(delegate.rankingOrderCallbackCount, 0u);
+    EXPECT_EQ(delegate.rank, nil);
+  }
+
+  // First fetch succeeds; a subsequent failed fetch must leave the ranking
+  // unready so late `TabResumption` arrival does not insert against stale
+  // state.
+  ExpectAnnotatedNumericResult(
+      mock_segmentation_service,
+      MakeAnnotatedNumericResult({
+          {segmentation_platform::kShortcuts, 1.0f},
+          {segmentation_platform::kTabResumption, 0.0f},
+      }));
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_EQ(delegate.rankingOrderCallbackCount, 1u);
+
+  ExpectAnnotatedNumericResult(
+      mock_segmentation_service,
+      segmentation_platform::AnnotatedNumericResult(
+          segmentation_platform::PredictionStatus::kFailed));
+  [ranking_model.get() fetchLatestMagicStackRanking];
+  EXPECT_EQ(delegate.rankingOrderCallbackCount, 1u);
+
+  [ranking_model.get() tabResumptionMediatorDidReceiveItem];
+  EXPECT_EQ(delegate.lastInsertedItem, nil);
+}
+
+// Tests that empty `AnnotatedNumericResult` outputs (missing `output_config` or
+// empty `class_labels`) are ignored gracefully without notifying the delegate.
+TEST_F(MagicStackRankingModelTest, TestEmptyAnnotatedNumericOutputConfig) {
+  scoped_feature_list_.InitAndEnableFeature(kMagicStackSurfaceAwareRanking);
+
+  std::vector<
+      std::pair<std::string, segmentation_platform::AnnotatedNumericResult>>
+      cases;
+
+  // Missing `output_config`.
+  cases.emplace_back("missing_output_config",
+                     segmentation_platform::AnnotatedNumericResult(
+                         segmentation_platform::PredictionStatus::kSucceeded));
+
+  // Empty `class_labels`.
+  {
+    segmentation_platform::AnnotatedNumericResult empty_labels(
+        segmentation_platform::PredictionStatus::kSucceeded);
+    empty_labels.result.mutable_output_config()
+        ->mutable_predictor()
+        ->mutable_multi_class_classifier();
+    cases.emplace_back("empty_class_labels", std::move(empty_labels));
+  }
+
+  testing::NiceMock<segmentation_platform::MockSegmentationPlatformService>
+      mock_segmentation_service;
+  ScopedRankingModel ranking_model =
+      CreateRankingModel(&mock_segmentation_service,
+                         LevelUpServiceFactory::GetForProfile(GetProfile()));
+  FakeMagicStackRankingModelDelegate* delegate =
+      [[FakeMagicStackRankingModelDelegate alloc] init];
+  ranking_model.get().delegate = delegate;
+
+  for (const auto& [name, malformed_result] : cases) {
+    SCOPED_TRACE(name);
+    ExpectAnnotatedNumericResult(mock_segmentation_service, malformed_result);
+
+    [ranking_model.get() fetchLatestMagicStackRanking];
+    EXPECT_TRUE(ranking_model.get().hasReceivedMagicStackResponse);
+    EXPECT_EQ(delegate.rankingOrderCallbackCount, 0u);
+    EXPECT_EQ(delegate.rank, nil);
+  }
+}
+
+// Tests that the real default `IosModuleRanker` places `TabResumption` ahead of
+// `Shortcuts` on the Start surface (both on cold cache and on a subsequent
+// cached Start fetch after NTP) and `Shortcuts` ahead of `TabResumption` on the
+// NTP surface when `kMagicStackSurfaceAwareRanking` is enabled, while keeping
+// Set Up List pinned first.
+TEST_F(MagicStackRankingModelTest,
+       TestEndToEndSurfaceAwareRankingWithDefaultModel) {
+  scoped_feature_list_.InitAndEnableFeature(kMagicStackSurfaceAwareRanking);
+
+  FakeHomeStartDataSource* start_data_source =
+      [[FakeHomeStartDataSource alloc] init];
+  FakeMagicStackRankingModelDelegate* delegate =
+      [[FakeMagicStackRankingModelDelegate alloc] init];
+  _magicStackRankingModel.delegate = delegate;
+  _magicStackRankingModel.homeStartDataSource = start_data_source;
+
+  // Cold-cache Start surface boosts `TabResumption` above `Shortcuts`.
+  start_data_source.startSurface = YES;
+  base::test::TestFuture<void> start_ranking_ready;
+  [delegate setRankingOrderCallback:start_ranking_ready.GetCallback()];
+  [_magicStackRankingModel fetchLatestMagicStackRanking];
+  ASSERT_TRUE(start_ranking_ready.Wait());
+  EXPECT_TRUE(_magicStackRankingModel.hasReceivedMagicStackResponse);
+  EXPECT_THAT(
+      ModuleTypesFromRank(delegate.rank),
+      testing::ElementsAre(ContentSuggestionsModuleType::kCompactedSetUpList,
+                           ContentSuggestionsModuleType::kTabResumption,
+                           ContentSuggestionsModuleType::kShortcuts));
+
+  // NTP surface runs on-demand (updating the cache with surface-neutral raw
+  // scores) and boosts `Shortcuts` above `TabResumption`.
+  start_data_source.startSurface = NO;
+  base::test::TestFuture<void> ntp_ranking_ready;
+  [delegate setRankingOrderCallback:ntp_ranking_ready.GetCallback()];
+  [_magicStackRankingModel fetchLatestMagicStackRanking];
+  ASSERT_TRUE(ntp_ranking_ready.Wait());
+  EXPECT_THAT(
+      ModuleTypesFromRank(delegate.rank),
+      testing::ElementsAre(ContentSuggestionsModuleType::kCompactedSetUpList,
+                           ContentSuggestionsModuleType::kShortcuts,
+                           ContentSuggestionsModuleType::kTabResumption));
+
+  // Returning to Start hits the cached `ForCached(true)` path and still boosts
+  // `TabResumption` above `Shortcuts` from the surface-neutral cached scores.
+  start_data_source.startSurface = YES;
+  base::test::TestFuture<void> cached_start_ranking_ready;
+  [delegate setRankingOrderCallback:cached_start_ranking_ready.GetCallback()];
+  [_magicStackRankingModel fetchLatestMagicStackRanking];
+  ASSERT_TRUE(cached_start_ranking_ready.Wait());
+  EXPECT_THAT(
+      ModuleTypesFromRank(delegate.rank),
+      testing::ElementsAre(ContentSuggestionsModuleType::kCompactedSetUpList,
+                           ContentSuggestionsModuleType::kTabResumption,
+                           ContentSuggestionsModuleType::kShortcuts));
 }
