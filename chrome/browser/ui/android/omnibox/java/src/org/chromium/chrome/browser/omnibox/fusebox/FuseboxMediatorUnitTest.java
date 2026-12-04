@@ -3910,7 +3910,10 @@ public class FuseboxMediatorUnitTest {
         HistogramWatcher watcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         "Omnibox.MobileFusebox.ToolButtonSelected", ToolMode.TOOL_MODE_GEMINI_PRO);
-        mModel.get(FuseboxProperties.POPUP_PINNED_TOOL_BUTTON_DATA_LIST).get(1).onClicked.run();
+        PopupButtonData ptmButton =
+                mModel.get(FuseboxProperties.POPUP_PINNED_TOOL_BUTTON_DATA_LIST).get(1);
+        assertTrue(ptmButton.hasColor);
+        ptmButton.onClicked.run();
 
         watcher.assertExpected();
         assertEquals(AutocompleteRequestType.PTM, mInput.getRequestType());
@@ -3923,6 +3926,7 @@ public class FuseboxMediatorUnitTest {
                 IconResourceIds.PTM_TOOL,
                 mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID));
         assertEquals("PTM Chip", mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_TEXT));
+        assertFalse(mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_SHOULD_TINT_ICON));
 
         mMediator.onPlusButtonClicked();
         assertTrue(

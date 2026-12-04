@@ -1936,11 +1936,12 @@ class FuseboxMediator implements BackPressHandler {
     }
 
     /**
-     * Returns whether an icon should be tinted to match the surrounding text color. The banana icon
-     * is multicolored by design, so it is left untinted in both the request type button and popup.
+     * Returns whether an icon should be tinted to match the surrounding text color. The banana and
+     * PTM tool icons may be multicolored, so they are left untinted in both the request type button
+     * and popup.
      */
     private static boolean shouldTintRequestTypeButtonIcon(@IconResourceIds int iconId) {
-        return iconId != IconResourceIds.BANANA;
+        return iconId != IconResourceIds.BANANA && iconId != IconResourceIds.PTM_TOOL;
     }
 
     private boolean trySetRequestType(@AutocompleteRequestType int requestType) {
