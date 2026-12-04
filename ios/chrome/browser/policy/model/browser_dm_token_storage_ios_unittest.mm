@@ -7,15 +7,16 @@
 #import <Foundation/Foundation.h>
 
 #import "base/base64url.h"
+#import "base/containers/span.h"
 #import "base/files/file_util.h"
 #import "base/files/scoped_temp_dir.h"
-#import "base/hash/sha1.h"
 #import "base/path_service.h"
 #import "base/run_loop.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/scoped_path_override.h"
 #import "base/test/task_environment.h"
 #import "components/policy/core/common/policy_loader_ios_constants.h"
+#import "crypto/obsolete/sha1.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 
@@ -128,7 +129,8 @@ TEST_F(BrowserDMTokenStorageIOSTest, StoreAndLoadDMToken) {
 
   base::FilePath dm_token_file_path =
       dm_token_dir_path.Append(base::Base64UrlEncode(
-          base::SHA1HashString(storage_delegate.InitClientId()),
+          crypto::obsolete::Sha1::HashForTesting(
+              base::as_byte_span(storage_delegate.InitClientId())),
           base::Base64UrlEncodePolicy::OMIT_PADDING));
 
   std::string dm_token;
@@ -154,7 +156,8 @@ TEST_F(BrowserDMTokenStorageIOSTest, DeleteDMToken) {
   BrowserDMTokenStorageIOS storage_delegate;
   base::FilePath dm_token_file_path =
       dm_token_dir_path.Append(base::Base64UrlEncode(
-          base::SHA1HashString(storage_delegate.InitClientId()),
+          crypto::obsolete::Sha1::HashForTesting(
+              base::as_byte_span(storage_delegate.InitClientId())),
           base::Base64UrlEncodePolicy::OMIT_PADDING));
   ASSERT_TRUE(base::WriteFile(base::FilePath(dm_token_file_path), kDMToken));
   ASSERT_TRUE(base::PathExists(dm_token_file_path));
@@ -190,7 +193,8 @@ TEST_F(BrowserDMTokenStorageIOSTest, DeleteEmptyDMToken) {
   base::FilePath dm_token_dir_path = app_data_dir_path.Append(kDmTokenBaseDir);
   base::FilePath dm_token_file_path =
       dm_token_dir_path.Append(base::Base64UrlEncode(
-          base::SHA1HashString(storage_delegate.InitClientId()),
+          crypto::obsolete::Sha1::HashForTesting(
+              base::as_byte_span(storage_delegate.InitClientId())),
           base::Base64UrlEncodePolicy::OMIT_PADDING));
 
   ASSERT_FALSE(base::PathExists(dm_token_file_path));

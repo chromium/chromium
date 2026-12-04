@@ -5,13 +5,16 @@
 #import "ios/chrome/browser/policy/model/browser_dm_token_storage_ios.h"
 
 #import <Foundation/Foundation.h>
+#import <stdint.h>
+
+#import <array>
+#import <string_view>
 
 #import "base/apple/backup_util.h"
 #import "base/apple/foundation_util.h"
 #import "base/base64url.h"
 #import "base/files/file_util.h"
 #import "base/files/important_file_writer.h"
-#import "base/hash/sha1.h"
 #import "base/ios/device_util.h"
 #import "base/path_service.h"
 #import "base/strings/string_util.h"
@@ -21,8 +24,14 @@
 #import "components/policy/core/common/policy_loader_ios_constants.h"
 #import "components/policy/core/common/policy_logger.h"
 #import "components/policy/policy_constants.h"
+#import "crypto/obsolete/sha1.h"
 
 namespace policy {
+
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForDmTokenFilePath(
+    std::string_view input) {
+  return crypto::obsolete::Sha1::Hash(input);
+}
 
 namespace {
 
@@ -43,7 +52,7 @@ bool GetDmTokenFilePath(base::FilePath* token_file_path,
   }
 
   *token_file_path = token_file_path->Append(
-      base::Base64UrlEncode(base::SHA1HashString(client_id),
+      base::Base64UrlEncode(Sha1ForDmTokenFilePath(client_id),
                             base::Base64UrlEncodePolicy::OMIT_PADDING));
 
   return true;
