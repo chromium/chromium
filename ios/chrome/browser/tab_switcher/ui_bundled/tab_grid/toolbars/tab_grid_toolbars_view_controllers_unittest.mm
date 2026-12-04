@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #import "base/test/metrics/user_action_tester.h"
+#import "base/test/task_environment.h"
 #import "ios/chrome/browser/keyboard/ui_bundled/UIKeyCommand+Chrome.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_bottom_toolbar.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_top_toolbar.h"
@@ -58,6 +59,7 @@ class TabGridToolbarsViewControllersTest : public PlatformTest {
     ExpectUMA(action, user_action, bottom_toolbar_);
   }
 
+  base::test::TaskEnvironment task_environment_;
   base::UserActionTester user_action_tester_;
   TabGridTopToolbar* top_toolbar_;
   TabGridBottomToolbar* bottom_toolbar_;
@@ -116,4 +118,33 @@ TEST_F(TabGridToolbarsViewControllersTest, ValidateCommand_find) {
           l10n_util::GetNSStringWithFixup(IDS_IOS_KEYBOARD_SEARCH_TABS));
     }
   }
+}
+
+// Tests that top toolbar button visibility matches the current mode and page.
+TEST_F(TabGridToolbarsViewControllersTest, TopToolbarButtonVisibility) {
+  UIButton* search_button = [top_toolbar_ valueForKey:@"searchButton"];
+  UIButton* overflow_button = [top_toolbar_ valueForKey:@"overflowMenuButton"];
+  UISearchBar* search_bar = [top_toolbar_ valueForKey:@"searchBar"];
+  UIButton* select_all_button = [top_toolbar_ valueForKey:@"selectAllButton"];
+
+  top_toolbar_.mode = TabGridMode::kNormal;
+  top_toolbar_.page = TabGridPageRegularTabs;
+  EXPECT_FALSE(search_button.hidden);
+  EXPECT_FALSE(overflow_button.hidden);
+  EXPECT_TRUE(search_bar.hidden);
+  EXPECT_TRUE(select_all_button.hidden);
+
+  top_toolbar_.page = TabGridPageTabGroups;
+  EXPECT_TRUE(overflow_button.hidden);
+  EXPECT_FALSE(search_button.hidden);
+
+  top_toolbar_.mode = TabGridMode::kSearch;
+  EXPECT_TRUE(search_button.hidden);
+  EXPECT_TRUE(overflow_button.hidden);
+  EXPECT_FALSE(search_bar.hidden);
+
+  top_toolbar_.mode = TabGridMode::kSelection;
+  EXPECT_TRUE(search_bar.hidden);
+  EXPECT_FALSE(select_all_button.hidden);
+  EXPECT_TRUE(overflow_button.hidden);
 }
