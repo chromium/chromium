@@ -412,7 +412,6 @@ component("cpp") {
     "//components/language/core/browser",
     "//components/pref_registry",
     "//components/prefs",
-    "//components/search_engines",
     "//components/sync/model",
     "//components/sync/protocol",
     "//components/sync_device_info",
