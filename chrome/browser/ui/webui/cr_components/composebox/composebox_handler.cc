@@ -325,7 +325,11 @@ void ComposeboxHandler::SubmitQuery(
 void ComposeboxHandler::ProcessContextAndOpenUrl(
     GURL url,
     const ui::mojom::WindowOpenDisposition disposition) {
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
   ContextualSearchboxHandler::ProcessContextAndOpenUrl(url, disposition);
+  if (!weak_this) {
+    return;
+  }
   // To keep the current composebox in a valid state after passing along its
   // session handle and input state model, clear both of these values. This
   // way the state will reset on the next use of the composebox. Clear the
