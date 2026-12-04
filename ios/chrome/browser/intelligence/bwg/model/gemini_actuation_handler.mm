@@ -16,9 +16,12 @@
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
+#import "base/location.h"
 #import "base/memory/raw_ptr.h"
+#import "base/memory/scoped_refptr.h"
 #import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/task/sequenced_task_runner.h"
 #import "components/actor/core/task_source_info.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
@@ -47,6 +50,10 @@
 @end
 
 namespace {
+
+// Completion block of a delegate request.
+template <typename ResponseType>
+using ResponseCompletionBlock = void (^)(ResponseType* response);
 
 // The MIME type for PNG screenshots.
 constexpr char kPNGMimeType[] = "image/png";
@@ -387,9 +394,7 @@ void AnswerRequest(GeminiActuationHandler* handler,
                    void (^completion_block)(GeminiActuationResponse*),
                    GeminiActuationResponse* response) {
   [handler forgetTaskIfWentAway:task_id withResponse:response];
-  if (completion_block) {
-    completion_block(response);
-  }
+  completion_block(response);
 }
 // Parses serialized origin strings from `origin_strings` into valid, non-opaque
 // `url::Origin` instances.
@@ -437,12 +442,31 @@ void ForwardNavigationConfirmation(
 }
 
 // Invokes `completion_block` with a `GeminiCreateTaskResponse` if non-nil.
-void AnswerCreateTask(void (^completion_block)(GeminiCreateTaskResponse*),
-                      BOOL success) {
-  if (completion_block) {
-    completion_block(
-        [[GeminiCreateTaskResponse alloc] initWithSuccess:success]);
+void AnswerCreateTask(
+    ResponseCompletionBlock<GeminiCreateTaskResponse> completion_block,
+    BOOL success) {
+  if (!completion_block) {
+    return;
   }
+  completion_block([[GeminiCreateTaskResponse alloc] initWithSuccess:success]);
+}
+
+// Returns a block that posts `completion_block` to the dispatching sequence, or
+// `nil` if `completion_block` is `nil`. Always dispatches asynchronously so the
+// SDK cannot reenter the handler while the delegate call is on the stack and
+// sees consistent timing across all paths.
+template <typename ResponseType>
+ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
+    ResponseCompletionBlock<ResponseType> completion_block) {
+  if (!completion_block) {
+    return nil;
+  }
+  scoped_refptr<base::SequencedTaskRunner> task_runner =
+      base::SequencedTaskRunner::GetCurrentDefault();
+  return ^(ResponseType* response) {
+    task_runner->PostTask(FROM_HERE,
+                          base::BindOnce(completion_block, response));
+  };
 }
 
 }  // namespace
@@ -535,6 +559,9 @@ void AnswerCreateTask(void (^completion_block)(GeminiCreateTaskResponse*),
 - (void)dispatchCreateTaskRequest:(GeminiCreateTaskRequest*)request
                   completionBlock:(void (^)(GeminiCreateTaskResponse* response))
                                       completionBlock {
+  // Wraps `completionBlock` so every path answers asynchronously on the
+  // dispatching sequence.
+  completionBlock = MakeAsyncCompletion(completionBlock);
   if (!request || request.conversationID.length == 0 || !_webStateList ||
       !_actorService) {
     AnswerCreateTask(completionBlock, NO);
@@ -579,6 +606,9 @@ void AnswerCreateTask(void (^completion_block)(GeminiCreateTaskResponse*),
                                      completionBlock {
   CHECK(request);
   CHECK(completionBlock);
+  // Wraps `completionBlock` so every path answers asynchronously on the
+  // dispatching sequence.
+  completionBlock = MakeAsyncCompletion(completionBlock);
 
   if (!_actorService ||
       _taskToWebStateIDMap.find(taskID) == _taskToWebStateIDMap.end()) {
@@ -792,9 +822,7 @@ void AnswerCreateTask(void (^completion_block)(GeminiCreateTaskResponse*),
       !_actorService->GetWebStateForID(webStateID, taskID)) {
     // TODO(crbug.com/510404682): Handle tab closure during task execution
     // gracefully rather than failing the request.
-    if (completionBlock) {
-      completionBlock(MakeTabWentAwayResponse());
-    }
+    completionBlock(MakeTabWentAwayResponse());
     return;
   }
 
@@ -802,11 +830,9 @@ void AnswerCreateTask(void (^completion_block)(GeminiCreateTaskResponse*),
       ParseActionsFromRequest(request, webStateID,
                               _browserId.value_or(SessionID::InvalidValue()));
   if (!actions.has_value()) {
-    if (completionBlock) {
-      completionBlock([[GeminiActuationResponse alloc]
-          initWithResultCode:actor::mojom::ActionResultCode::kArgumentsInvalid
-                errorMessage:"Failed to parse action proto"]);
-    }
+    completionBlock([[GeminiActuationResponse alloc]
+        initWithResultCode:actor::mojom::ActionResultCode::kArgumentsInvalid
+              errorMessage:"Failed to parse action proto"]);
     return;
   }
 
@@ -921,12 +947,10 @@ void AnswerCreateTask(void (^completion_block)(GeminiCreateTaskResponse*),
              completionBlock:
                  (void (^)(GeminiActuationResponse*))completionBlock {
   [self stopTaskWithID:taskID reason:reason onStopped:base::OnceClosure()];
-  if (completionBlock) {
-    completionBlock([[GeminiActuationResponse alloc]
-             initWithResultCode:actor::mojom::ActionResultCode::kOk
-                   userResponse:nil
-        serializedActionsResult:nil]);
-  }
+  completionBlock([[GeminiActuationResponse alloc]
+           initWithResultCode:actor::mojom::ActionResultCode::kOk
+                 userResponse:nil
+      serializedActionsResult:nil]);
 }
 
 // TODO(crbug.com/559608376): Query the active WebStateID directly from

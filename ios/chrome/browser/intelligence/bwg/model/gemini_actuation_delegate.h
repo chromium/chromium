@@ -40,8 +40,6 @@ typedef void (^GeminiNavigationConfirmationBlock)(
 // `completionBlock`, if non-nil, with whether it succeeded. Fails if
 // `request.conversationID` is nil. A prior task for the same conversation is
 // stopped first, and the new task is created once it is torn down.
-// `completionBlock` may run synchronously.
-// TODO(crbug.com/593071081): Always invoke `completionBlock` asynchronously.
 - (void)dispatchCreateTaskRequest:(GeminiCreateTaskRequest*)request
                   completionBlock:(void (^)(GeminiCreateTaskResponse* response))
                                       completionBlock;
@@ -56,9 +54,8 @@ typedef void (^GeminiNavigationConfirmationBlock)(
 // High-Level Flow:
 // - Downstream callers dispatch a `GeminiActuationRequest` (such as executing
 //   actions or yielding for user intervention).
-// - For long-lived or asynchronous operations, the `completionBlock` is held in
-//   memory per-task so that lifecycle events (such as external task stops, user
-//   cancellation, or session disconnect) can immediately respond to and unblock
+// - A pending request is answered with `kTaskWentAway` when its task stops
+//   (such as on external stop, user cancellation, or disconnect), unblocking
 //   the model.
 // - Responds with a `GeminiActuationResponse` containing execution results,
 //   user feedback, or appropriate error status codes.

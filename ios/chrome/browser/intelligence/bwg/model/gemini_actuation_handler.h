@@ -19,6 +19,8 @@ class WebStateList;
 
 // The handler for Gemini actuations, bridging to the Actor orchestration layer.
 // Also handles user chat messages, which may answer a pending task request.
+// `GeminiActuationDelegate` completion blocks always run asynchronously, never
+// while the call is on the stack.
 @interface GeminiActuationHandler
     : NSObject <GeminiActuationDelegate, GeminiChatMessageHandler>
 

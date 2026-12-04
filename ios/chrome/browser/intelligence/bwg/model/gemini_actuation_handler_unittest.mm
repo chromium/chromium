@@ -76,6 +76,10 @@
 
 namespace {
 
+// Completion blocks for Gemini actuation delegate requests.
+using CreateTaskCompletionBlock = void (^)(GeminiCreateTaskResponse* response);
+using ActuationCompletionBlock = void (^)(GeminiActuationResponse* response);
+
 // The serialized identifier of the fixture's fake WebState.
 constexpr int32_t kFakeWebStateID = 123;
 
@@ -169,22 +173,23 @@ class GeminiActuationHandlerTest : public PlatformTest {
   bool DispatchCreateTaskRequest(GeminiActuationHandler* handler,
                                  GeminiCreateTaskRequest* request) {
     base::test::TestFuture<GeminiCreateTaskResponse*> future;
-    auto* future_ptr = &future;
     [handler dispatchCreateTaskRequest:request
-                       completionBlock:^(GeminiCreateTaskResponse* response) {
-                         future_ptr->SetValue(response);
-                       }];
+                       completionBlock:GetCreateTaskCompletionBlock(future)];
     GeminiCreateTaskResponse* response = future.Get();
     EXPECT_NE(nil, response);
     return response.success;
   }
 
-  void (^GetCompletionBlock(base::test::TestFuture<GeminiActuationResponse*>&
-                                future))(GeminiActuationResponse*) {
-    base::test::TestFuture<GeminiActuationResponse*>* future_ptr = &future;
-    return ^(GeminiActuationResponse* response) {
-      future_ptr->SetValue(response);
-    };
+  // Returns a block that populates `future` with the create-task response.
+  CreateTaskCompletionBlock GetCreateTaskCompletionBlock(
+      base::test::TestFuture<GeminiCreateTaskResponse*>& future) {
+    return base::CallbackToBlock(future.GetCallback());
+  }
+
+  // Returns a block that populates `future` with the actuation response.
+  ActuationCompletionBlock GetCompletionBlock(
+      base::test::TestFuture<GeminiActuationResponse*>& future) {
+    return base::CallbackToBlock(future.GetCallback());
   }
 
   // Dispatches a yield with `reason` and expects it to be rejected, leaving the
@@ -1904,6 +1909,62 @@ TEST_F(GeminiActuationHandlerTest,
   EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
 }
 
+// Tests that `dispatchCreateTaskRequest:completionBlock:` answers an immediate
+// failure asynchronously.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchCreateTaskRequest_ImmediateFailureCompletesAsynchronously) {
+  GeminiActuationHandler* handler = CreateHandler();
+
+  base::test::TestFuture<GeminiCreateTaskResponse*> future;
+  [handler dispatchCreateTaskRequest:nil
+                     completionBlock:GetCreateTaskCompletionBlock(future)];
+  EXPECT_FALSE(future.IsReady());
+
+  ASSERT_NE(nil, future.Get());
+  EXPECT_FALSE(future.Get().success);
+}
+
+// Tests that `dispatchCreateTaskRequest:completionBlock:` answers an immediate
+// success asynchronously.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchCreateTaskRequest_ImmediateSuccessCompletesAsynchronously) {
+  GeminiActuationHandler* handler = CreateHandler();
+  SendChatMessage(handler);
+  GeminiCreateTaskRequest* request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                      conversationID:kTestConversationID];
+
+  base::test::TestFuture<GeminiCreateTaskResponse*> future;
+  [handler dispatchCreateTaskRequest:request
+                     completionBlock:GetCreateTaskCompletionBlock(future)];
+  EXPECT_FALSE(future.IsReady());
+
+  ASSERT_NE(nil, future.Get());
+  EXPECT_TRUE(future.Get().success);
+  [handler disconnect];
+}
+
+// Tests that `dispatchActuationRequest:completionBlock:` answers an immediate
+// rejection asynchronously.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchActuationRequest_ImmediateRejectionCompletesAsynchronously) {
+  GeminiActuationHandler* handler = CreateHandler();
+  GeminiActuationRequest* request =
+      [[GeminiActuationRequest alloc] initWithActionProtos:@[]
+                                                taskUpdate:nil
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
+
+  base::test::TestFuture<GeminiActuationResponse*> future;
+  [handler dispatchActuationRequest:request
+                    completionBlock:GetCompletionBlock(future)];
+  EXPECT_FALSE(future.IsReady());
+
+  ASSERT_NE(nil, future.Get());
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway,
+            future.Get().resultCode);
+}
+
 // Tests that `dispatchCreateTaskRequest:completionBlock:` creates a task and
 // routes `dispatchActuationRequest:completionBlock:` by `conversationID`, while
 // rejecting unknown or missing conversation IDs and clearing state on stop.
@@ -2161,6 +2222,7 @@ TEST_F(
   EXPECT_FALSE(replacement_future.IsReady());
 
   [handler disconnect];
+  EXPECT_FALSE(replacement_future.IsReady());
   ASSERT_NE(nil, replacement_future.Get());
   EXPECT_FALSE(replacement_future.Get().success);
   EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
