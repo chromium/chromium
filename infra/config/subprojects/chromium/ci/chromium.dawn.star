@@ -50,6 +50,10 @@ targets.builder_defaults.set(
     ],
 )
 
+deps_parent_builder_branch_throttle_args = {
+    "triggered_by": args.DEFAULT if settings.is_main else ["chromium-gitiles-trigger-6h"],
+}
+
 consoles.console_view(
     name = "chromium.dawn",
     branch_selector = [
@@ -207,6 +211,7 @@ shared_gpu.ci.linux_builder(
         short_name = "x64",
     ),
     cq_mirrors_console_view = "mirrors",
+    **deps_parent_builder_branch_throttle_args
 )
 
 shared_gpu.ci.linux_builder(
@@ -248,6 +253,7 @@ shared_gpu.ci.linux_builder(
         short_name = "arm",
     ),
     siso_remote_jobs = siso.remote_jobs.HIGH_JOBS_FOR_CI,
+    **deps_parent_builder_branch_throttle_args
 )
 
 shared_gpu.ci.linux_builder(
@@ -288,6 +294,7 @@ shared_gpu.ci.linux_builder(
         short_name = "a64",
     ),
     siso_remote_jobs = siso.remote_jobs.HIGH_JOBS_FOR_CI,
+    **deps_parent_builder_branch_throttle_args
 )
 
 ci.thin_tester(
@@ -1504,6 +1511,7 @@ shared_gpu.ci.mac_builder(
         category = "DEPS|Mac|Builder",
         short_name = "arm64",
     ),
+    **deps_parent_builder_branch_throttle_args
 )
 
 ci.thin_tester(
@@ -1732,6 +1740,7 @@ shared_gpu.ci.mac_builder(
         short_name = "x64",
     ),
     cq_mirrors_console_view = "mirrors",
+    **deps_parent_builder_branch_throttle_args
 )
 
 # Note that the Mac testers are all thin Linux VMs, triggering jobs on the
@@ -2378,6 +2387,7 @@ shared_gpu.ci.windows_builder(
     ),
     cq_mirrors_console_view = "mirrors",
     siso_remote_jobs = siso.remote_jobs.LOW_JOBS_FOR_CI,
+    **deps_parent_builder_branch_throttle_args
 )
 
 shared_gpu.ci.windows_builder(
@@ -2482,6 +2492,7 @@ shared_gpu.ci.windows_builder(
         category = "DEPS|Windows|Builder",
         short_name = "arm64",
     ),
+    **deps_parent_builder_branch_throttle_args
 )
 
 ci.thin_tester(
@@ -3096,6 +3107,7 @@ shared_gpu.ci.windows_builder(
     ),
     cq_mirrors_console_view = "mirrors",
     siso_remote_jobs = siso.remote_jobs.LOW_JOBS_FOR_CI,
+    **deps_parent_builder_branch_throttle_args
 )
 
 # Note that the Win testers are all thin Linux VMs, triggering jobs on the
