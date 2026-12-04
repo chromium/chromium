@@ -9,6 +9,7 @@
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/metrics/critical_user_journeys/features.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -16,6 +17,7 @@
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/browser/universal_optout/universal_optout_service_factory.h"
 #include "components/prefs/pref_service.h"
+#include "components/search_engines/template_url_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/universal_optout/features.h"
 #include "components/universal_optout/prefs.h"
@@ -127,6 +129,14 @@ bool IsSigninAvailable(const Profile* profile) {
 #else
   return false;
 #endif
+}
+
+bool ShouldShowSearchAggregatorSuggest(Profile* profile) {
+  CHECK(profile);
+  const TemplateURLService* template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile);
+  return template_url_service &&
+         template_url_service->GetEnterpriseSearchAggregatorEngine();
 }
 
 bool FixupAndValidateStartupPage(const std::string& url_string,

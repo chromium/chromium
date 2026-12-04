@@ -8,8 +8,10 @@
 #include <string>
 
 #include "base/files/file_path.h"
+#include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/universal_optout/universal_optout_service_factory.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
@@ -17,6 +19,9 @@
 #include "components/metrics/startup_visibility.h"
 #include "components/metrics/test/test_enabled_state_provider.h"
 #include "components/prefs/pref_service.h"
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
+#include "components/search_engines/template_url_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/universal_optout/features.h"
 #include "components/universal_optout/prefs.h"
@@ -314,5 +319,27 @@ TEST(SettingsUtilsTest, IsSigninAvailable) {
   EXPECT_FALSE(IsSigninAvailable(&profile));
 }
 #endif
+
+TEST(SettingsUtilsTest, ShouldShowSearchAggregatorSuggest) {
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+  EXPECT_FALSE(ShouldShowSearchAggregatorSuggest(&profile));
+
+  TemplateURLServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+      &profile,
+      base::BindRepeating(&TemplateURLServiceFactory::BuildInstanceFor));
+  TemplateURLService* service =
+      TemplateURLServiceFactory::GetForProfile(&profile);
+  ASSERT_NE(nullptr, service);
+  EXPECT_FALSE(ShouldShowSearchAggregatorSuggest(&profile));
+
+  TemplateURLData data;
+  data.SetShortName(u"Org");
+  data.SetKeyword(u"org");
+  data.SetURL("https://org.example/search?q={searchTerms}");
+  data.policy_origin = TemplateURLData::PolicyOrigin::kSearchAggregator;
+  service->Add(std::make_unique<TemplateURL>(data));
+  EXPECT_TRUE(ShouldShowSearchAggregatorSuggest(&profile));
+}
 
 }  // namespace settings_utils

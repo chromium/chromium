@@ -56,6 +56,10 @@ bool IsSmartCardReadersContentSettingEnabled(Profile* profile);
 // `profile`. Only available on DICE platforms.
 bool IsSigninAvailable(const Profile* profile);
 
+// Returns whether Settings shows the enterprise search aggregator suggestions
+// toggle to `profile`.
+bool ShouldShowSearchAggregatorSuggest(Profile* profile);
+
 // Invoke UI for network proxy settings.
 void ShowNetworkProxySettings(content::WebContents* web_contents);
 

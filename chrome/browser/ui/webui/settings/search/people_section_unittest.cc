@@ -1,0 +1,346 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/ui/webui/settings/search/people_section.h"
+
+#include <memory>
+#include <optional>
+#include <vector>
+
+#include "base/functional/bind.h"
+#include "base/memory/raw_ptr.h"
+#include "base/notreached.h"
+#include "base/test/scoped_feature_list.h"
+#include "build/branding_buildflags.h"
+#include "build/build_config.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
+#include "chrome/browser/ui/webui/settings/search/settings_search_item.h"
+#include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
+#include "chrome/browser/ui/webui/settings/search/settings_section.h"
+#include "chrome/grit/branded_strings.h"
+#include "chrome/grit/generated_resources.h"
+#include "chrome/test/base/testing_profile.h"
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
+#include "components/search_engines/template_url_service.h"
+#include "components/signin/public/base/signin_buildflags.h"
+#include "content/public/test/browser_task_environment.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/l10n/l10n_util.h"
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "chrome/browser/profiles/profile_attributes_entry.h"
+#include "chrome/browser/profiles/profile_attributes_storage.h"
+#include "chrome/test/base/testing_browser_process.h"
+#include "chrome/test/base/testing_profile_manager.h"
+#endif
+
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+#include "components/metrics/metrics_features.h"
+#endif
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
+#include "components/user_manager/user_manager.h"
+#endif
+
+namespace settings_search {
+
+namespace {
+
+using mojom::SettingId;
+using ::testing::Contains;
+using ::testing::ElementsAre;
+using ::testing::ElementsAreArray;
+using ::testing::IsEmpty;
+using ::testing::Not;
+using ::testing::UnorderedElementsAreArray;
+
+class SettingsSearchPeopleSectionTest : public testing::Test {
+ protected:
+  void RegisterItems() { RegisterItems(&profile_); }
+
+  void RegisterItems(Profile* profile) {
+    section_.reset();
+    registry_.emplace();
+    section_ = std::make_unique<PeopleSection>(&*registry_, profile);
+  }
+
+  std::vector<SettingId> GetIds() const {
+    std::vector<SettingId> ids;
+    for (const raw_ptr<SettingsSearchItem>& item : registry_->GetItems()) {
+      ids.push_back(item->id());
+    }
+    return ids;
+  }
+
+  const SettingsSearchItem& GetItem(SettingId id) const {
+    for (const raw_ptr<SettingsSearchItem>& item : registry_->GetItems()) {
+      if (item->id() == id) {
+        return *item;
+      }
+    }
+    NOTREACHED();
+  }
+
+  TestingProfile& profile() { return profile_; }
+
+#if BUILDFLAG(IS_CHROMEOS)
+  ash::FakeChromeUserManager* user_manager() {
+    return static_cast<ash::FakeChromeUserManager*>(
+        user_manager::UserManager::Get());
+  }
+#endif
+
+ private:
+  content::BrowserTaskEnvironment task_environment_;
+  TestingProfile profile_;
+  std::optional<SettingsSearchRegistry> registry_{std::in_place};
+  std::unique_ptr<PeopleSection> section_;
+};
+
+TEST_F(SettingsSearchPeopleSectionTest, RegistersStaticPeopleItems) {
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      metrics::features::kRestructureMetricsConsentSettings);
+#endif
+  RegisterItems();
+
+  // Keep in sync with `PeopleSection::RegisterSearchItems()`, in the order the
+  // items are registered there.
+  std::vector<SettingId> expected = {
+      SettingId::kHome,
+      SettingId::kGoogleServices,
+#if !BUILDFLAG(IS_CHROMEOS)
+      SettingId::kCustomizeProfile,
+      SettingId::kImportData,
+      SettingId::kProfileName,
+      SettingId::kProfileThemeColor,
+      SettingId::kProfileAvatar,
+#endif
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+      SettingId::kAllowChromeSignin,
+#endif
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+#if BUILDFLAG(IS_CHROMEOS)
+      SettingId::kOpenChromeOsMetricsReporting,
+#else
+      SettingId::kMetricsReporting,
+#endif
+#endif
+      SettingId::kMakeSearchesAndBrowsingBetter,
+      SettingId::kImproveSearchSuggestions,
+  };
+  EXPECT_THAT(GetIds(), UnorderedElementsAreArray(expected));
+}
+
+TEST_F(SettingsSearchPeopleSectionTest, PageItemMetadata) {
+  RegisterItems();
+
+  const SettingsSearchItem& page = GetItem(SettingId::kHome);
+  EXPECT_EQ("/", page.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_HOME), page.GetTitle());
+  EXPECT_THAT(page.breadcrumbs(), IsEmpty());
+  EXPECT_THAT(page.GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_HOME)));
+}
+
+TEST_F(SettingsSearchPeopleSectionTest, EntryRowsRouteToWhatTheyOpen) {
+  RegisterItems();
+
+  const SettingsSearchItem& google_services =
+      GetItem(SettingId::kGoogleServices);
+  EXPECT_EQ("/googleServices", google_services.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_GOOGLE_SERVICES_PAGE_TITLE),
+            google_services.GetTitle());
+  EXPECT_THAT(google_services.breadcrumbs(),
+              ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_HOME)));
+  EXPECT_THAT(google_services.GetSynonyms(), IsEmpty());
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  const SettingsSearchItem& customize_profile =
+      GetItem(SettingId::kCustomizeProfile);
+  EXPECT_EQ("/manageProfile", customize_profile.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_CUSTOMIZE_PROFILE),
+            customize_profile.GetTitle());
+  EXPECT_THAT(customize_profile.breadcrumbs(),
+              ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_HOME)));
+  EXPECT_THAT(
+      customize_profile.GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_CUSTOMIZE_PROFILE)));
+
+  const SettingsSearchItem& import_data = GetItem(SettingId::kImportData);
+  EXPECT_EQ("/importData", import_data.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_IMPORT_SETTINGS_TITLE),
+            import_data.GetTitle());
+  EXPECT_THAT(import_data.breadcrumbs(),
+              ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_HOME)));
+  EXPECT_THAT(import_data.GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_IMPORT_DATA)));
+#endif
+}
+
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(SettingsSearchPeopleSectionTest, ManageProfileSubpageItemMetadata) {
+  RegisterItems();
+
+  const SettingsSearchItem& name = GetItem(SettingId::kProfileName);
+  EXPECT_EQ("/manageProfile", name.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTING_NAME_YOUR_PROFILE),
+            name.GetTitle());
+  EXPECT_THAT(
+      name.breadcrumbs(),
+      ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_HOME),
+                  l10n_util::GetStringUTF16(IDS_SETTINGS_CUSTOMIZE_PROFILE)));
+  EXPECT_THAT(name.GetSynonyms(), IsEmpty());
+
+  const SettingsSearchItem& color = GetItem(SettingId::kProfileThemeColor);
+  EXPECT_EQ("/manageProfile", color.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_PICK_A_THEME_COLOR),
+            color.GetTitle());
+  EXPECT_EQ(name.breadcrumbs(), color.breadcrumbs());
+
+  const SettingsSearchItem& avatar = GetItem(SettingId::kProfileAvatar);
+  EXPECT_EQ("/manageProfile", avatar.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_PICK_AN_AVATAR),
+            avatar.GetTitle());
+  EXPECT_EQ(name.breadcrumbs(), avatar.breadcrumbs());
+}
+#endif
+
+TEST_F(SettingsSearchPeopleSectionTest, GoogleServicesSubpageItemMetadata) {
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      metrics::features::kRestructureMetricsConsentSettings);
+#endif
+  RegisterItems();
+
+  const SettingsSearchItem& url_collection =
+      GetItem(SettingId::kMakeSearchesAndBrowsingBetter);
+  EXPECT_EQ("/googleServices", url_collection.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(
+                IDS_SETTINGS_ENABLE_URL_KEYED_ANONYMIZED_DATA_COLLECTION),
+            url_collection.GetTitle());
+  EXPECT_THAT(url_collection.breadcrumbs(),
+              ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_HOME),
+                          l10n_util::GetStringUTF16(
+                              IDS_SETTINGS_GOOGLE_SERVICES_PAGE_TITLE)));
+  EXPECT_THAT(url_collection.GetSynonyms(), IsEmpty());
+
+  const SettingsSearchItem& suggest =
+      GetItem(SettingId::kImproveSearchSuggestions);
+  EXPECT_EQ("/googleServices", suggest.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_SUGGEST_PREF),
+            suggest.GetTitle());
+  EXPECT_EQ(url_collection.breadcrumbs(), suggest.breadcrumbs());
+  EXPECT_THAT(suggest.GetSynonyms(), IsEmpty());
+
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+#if BUILDFLAG(IS_CHROMEOS)
+  const SettingsSearchItem& metrics =
+      GetItem(SettingId::kOpenChromeOsMetricsReporting);
+#else
+  const SettingsSearchItem& metrics = GetItem(SettingId::kMetricsReporting);
+#endif
+  EXPECT_EQ("/googleServices", metrics.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_ENABLE_LOGGING_PREF),
+            metrics.GetTitle());
+  EXPECT_EQ(url_collection.breadcrumbs(), metrics.breadcrumbs());
+  EXPECT_THAT(metrics.GetSynonyms(), IsEmpty());
+#endif
+}
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+TEST_F(SettingsSearchPeopleSectionTest, SigninAvailableGating) {
+  TestingProfileManager profile_manager(TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(profile_manager.SetUp());
+  TestingProfile* managed_profile = profile_manager.CreateTestingProfile("p1");
+
+  RegisterItems(managed_profile);
+  EXPECT_THAT(GetIds(), Contains(SettingId::kAllowChromeSignin));
+  const SettingsSearchItem& signin = GetItem(SettingId::kAllowChromeSignin);
+  EXPECT_EQ("/googleServices", signin.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_SIGNIN_ALLOWED),
+            signin.GetTitle());
+  EXPECT_THAT(signin.breadcrumbs(),
+              ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_HOME),
+                          l10n_util::GetStringUTF16(
+                              IDS_SETTINGS_GOOGLE_SERVICES_PAGE_TITLE)));
+  EXPECT_THAT(signin.GetSynonyms(), IsEmpty());
+
+  ProfileAttributesEntry* entry =
+      profile_manager.profile_attributes_storage()
+          ->GetProfileAttributesWithPath(managed_profile->GetPath());
+  ASSERT_NE(nullptr, entry);
+  entry->SetProfileManagementEnrollmentToken("enrollment-token");
+
+  RegisterItems(managed_profile);
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kAllowChromeSignin)));
+}
+#endif
+
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+TEST_F(SettingsSearchPeopleSectionTest, MetricsReportingHiddenUnderConsentRestructure) {
+  base::test::ScopedFeatureList feature_list{
+      metrics::features::kRestructureMetricsConsentSettings};
+  RegisterItems();
+
+#if BUILDFLAG(IS_CHROMEOS)
+  EXPECT_THAT(GetIds(),
+              Not(Contains(SettingId::kOpenChromeOsMetricsReporting)));
+#else
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kMetricsReporting)));
+#endif
+}
+#endif
+
+TEST_F(SettingsSearchPeopleSectionTest, SearchAggregatorSuggest) {
+  TemplateURLServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+      &profile(),
+      base::BindRepeating(&TemplateURLServiceFactory::BuildInstanceFor));
+  TemplateURLService* service =
+      TemplateURLServiceFactory::GetForProfile(&profile());
+  ASSERT_NE(nullptr, service);
+
+  RegisterItems();
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kSearchAggregatorSuggest)));
+
+  TemplateURLData data;
+  data.SetShortName(u"Org");
+  data.SetKeyword(u"org");
+  data.SetURL("https://org.example/search?q={searchTerms}");
+  data.policy_origin = TemplateURLData::PolicyOrigin::kSearchAggregator;
+  service->Add(std::make_unique<TemplateURL>(data));
+
+  RegisterItems();
+  EXPECT_THAT(GetIds(), Contains(SettingId::kSearchAggregatorSuggest));
+  const SettingsSearchItem& item = GetItem(SettingId::kSearchAggregatorSuggest);
+  EXPECT_EQ("/googleServices", item.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_SEARCH_AGGREGATOR_PREF),
+            item.GetTitle());
+  EXPECT_THAT(item.breadcrumbs(),
+              ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_HOME),
+                          l10n_util::GetStringUTF16(
+                              IDS_SETTINGS_GOOGLE_SERVICES_PAGE_TITLE)));
+  EXPECT_THAT(item.GetSynonyms(), IsEmpty());
+}
+
+TEST_F(SettingsSearchPeopleSectionTest, GuestRegistersNothing) {
+#if BUILDFLAG(IS_CHROMEOS)
+  user_manager()->LoginUser(user_manager()->AddGuestUser()->GetAccountId());
+#else
+  profile().SetGuestSession(true);
+#endif
+  RegisterItems();
+
+  EXPECT_THAT(GetIds(), IsEmpty());
+}
+
+}  // namespace
+
+}  // namespace settings_search
