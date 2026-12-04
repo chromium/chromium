@@ -152,6 +152,10 @@ class OmniboxAimPopupBrowserTest : public InProcessBrowserTest {
       return nullptr;
     }
     presenter->Show();
+    // Parallel `browser_tests` processes can take OS activation, which would
+    // close the popup. Stop observing the widget so only the test's synthetic
+    // activation changes reach the presenter.
+    presenter->ResetWidgetObservationForTesting();
     auto* content =
         static_cast<OmniboxAimPopupWebUIContent*>(presenter->GetWebUIContent());
     EXPECT_TRUE(content);
@@ -1408,17 +1412,6 @@ class OmniboxAimPopupOnDemandCreationBrowserTest
         omnibox::kOmniboxAimPopupDeferCreation);
   }
 
- protected:
-  void SetUpOnMainThread() override {
-    OmniboxAimPopupBrowserTest::SetUpOnMainThread();
-    // No permission prompt shows here. `browser_tests` runs multiple browser
-    // processes at once, so another test window can take OS activation while
-    // the AIM page loads. Marking a prompt as showing keeps the popup open
-    // through that deactivation, as it does for a real prompt.
-    location_bar()->GetOmniboxPopupAimPresenter()->SetPermissionPromptShowing(
-        true);
-  }
-
  private:
   base::test::ScopedFeatureList defer_creation_feature_;
   // Explicit, so that these tests don't depend on the browser test default.
@@ -1590,11 +1583,6 @@ class OmniboxAimPopupAiModeButtonBrowserTest
         omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR);
     config.add_model_configs()->set_model(
         omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
-    // Closing the compose box leaves AI Mode. Keep it open if another test
-    // window takes OS activation, as
-    // `OmniboxAimPopupOnDemandCreationBrowserTest` does.
-    location_bar()->GetOmniboxPopupAimPresenter()->SetPermissionPromptShowing(
-        true);
   }
 
  protected:
@@ -1607,6 +1595,10 @@ class OmniboxAimPopupAiModeButtonBrowserTest
     if (!presenter->IsShown()) {
       presenter->Show();
     }
+    // Parallel `browser_tests` processes can take OS activation, which would
+    // close the popup. Stop observing the widget so only the test's synthetic
+    // activation changes reach the presenter.
+    presenter->ResetWidgetObservationForTesting();
     content::WebContents* contents =
         presenter->GetWebUIContent()->GetWrappedWebContents();
     ASSERT_TRUE(content::WaitForLoadStop(contents));
