@@ -1,0 +1,6 @@
+Verifies that sourceMapURL is reported when specified inside a style tag.
+origin: regular
+hasOwnerNode: true
+isConstructed: false
+sourceMapURL: data:application/json;charset=utf-8;base64,ew0KICAidmVyc2lvbiI6IDMsDQogICJmaWxlIjogIiIsDQogICJzb3VyY2VzIjogWyIvZGV2dG9vbHMvc291cmNlcy9yZXNvdXJjZXMvZW1wdHkuc2NzcyJdLA0KICAibmFtZXMiOiBbXSwNCiAgIm1hcHBpbmdzIjogIiINCn0=
+
