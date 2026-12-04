@@ -327,6 +327,10 @@ views::View* CertificateSelector::GetInitiallyFocusedView() {
   return table_;
 }
 
+bool CertificateSelector::ShouldAllowKeyEventsDuringInputProtection() const {
+  return false;
+}
+
 void CertificateSelector::ViewCertButtonPressed() {
   net::ClientCertIdentity* const cert = GetSelectedCert();
   if (!cert) {

@@ -70,6 +70,7 @@ class CertificateSelector : public views::DialogDelegateView,
   std::u16string GetWindowTitle() const override;
   bool IsDialogButtonEnabled(ui::mojom::DialogButton button) const override;
   views::View* GetInitiallyFocusedView() override;
+  bool ShouldAllowKeyEventsDuringInputProtection() const override;
 
   // views::TableViewObserver:
   void OnSelectionChanged() override;

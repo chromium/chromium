@@ -176,3 +176,26 @@ IN_PROC_BROWSER_TEST_F(CertificateSelectorTest,
   EXPECT_FALSE(accepted);
   EXPECT_FALSE(canceled);
 }
+
+IN_PROC_BROWSER_TEST_F(CertificateSelectorTest, EnterKeyInputProtection) {
+  bool accepted = false;
+  bool canceled = false;
+  selector_->TrackState(&accepted, &canceled);
+
+  // Enter immediately after the dialog is shown must be ignored.
+  EXPECT_TRUE(ui_test_utils::SendKeyPressSync(browser(), ui::VKEY_RETURN, false,
+                                              false, false, false));
+  EXPECT_FALSE(accepted);
+  EXPECT_FALSE(canceled);
+
+  // Enter after resetting the input-protection timestamp accepts the dialog.
+  base::RunLoop loop;
+  selector_->set_on_destroy(loop.QuitClosure());
+  selector_->ResetViewShownTimeStampForTesting();
+  EXPECT_TRUE(ui_test_utils::SendKeyPressSync(browser(), ui::VKEY_RETURN, false,
+                                              false, false, false));
+  loop.Run();
+
+  EXPECT_TRUE(accepted);
+  EXPECT_FALSE(canceled);
+}
