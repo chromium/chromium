@@ -9,6 +9,7 @@ assert(enable_extensions_core)
 source_set("agents") {
   public = [
     "agent.h",
+    "agent_permissions_manager.h",
     "agent_service.h",
     "agent_service_factory.h",
   ]
@@ -26,6 +27,7 @@ source_set("agents") {
 source_set("impl") {
   sources = [
     "agent.cc",
+    "agent_permissions_manager.cc",
     "agent_service.cc",
     "agent_service_factory.cc",
     "filler_agents.cc",
@@ -71,6 +73,7 @@ source_set("unit_tests") {
   testonly = true
 
   sources = [
+    "agent_permissions_manager_unittest.cc",
     "agent_service_unittest.cc",
     "agent_tab_controller_unittest.cc",
   ]
