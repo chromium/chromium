@@ -85,11 +85,10 @@ enum ParserPrefetchPolicy {
   kDisallowPrefetching
 };
 
-class ParserRootInsertionPoint
+class CORE_EXPORT ParserRootInsertionPoint
     : public GarbageCollected<ParserRootInsertionPoint> {
  public:
-  ParserRootInsertionPoint(ContainerNode& target, Node* ref_node)
-      : target(target), ref_node(ref_node) {}
+  ParserRootInsertionPoint(ContainerNode& target, Node* ref_node);
 
   void Trace(Visitor* visitor) const {
     visitor->Trace(target);

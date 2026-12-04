@@ -369,6 +369,22 @@ HTMLDocumentParser::HTMLDocumentParser(HTMLDocument& document,
       registry, sanitizer);
 }
 
+ParserRootInsertionPoint::ParserRootInsertionPoint(ContainerNode& target,
+                                                   Node* ref_node)
+    : target(target), ref_node(ref_node) {
+  // Script must never have access to a PseudoElement. Most DOM mutation
+  // methods go through ContainerNode::EnsurePreInsertionValidity() and related
+  // checks, which CHECK against PseudoElements. ParserRootInsertionPoint feeds
+  // nodes directly into ContainerNode::ParserInsertBefore() /
+  // ParserAppendChild(), bypassing those checks, so CHECK here that neither
+  // `target` nor `ref_node` is a PseudoElement.
+  CHECK(!target.IsPseudoElement());
+  if (ref_node) {
+    CHECK_EQ(ref_node->parentNode(), &target);
+    CHECK(!ref_node->IsPseudoElement());
+  }
+}
+
 HTMLDocumentParser::HTMLDocumentParser(
     DocumentFragment* fragment_target,
     Element* context_element,
