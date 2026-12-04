@@ -504,7 +504,47 @@ public class HomepageManagerTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.DISABLE_PARTNER_HOMEPAGE_ANDROID)
+    @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testGetDefaultHomepageGurl_DisablePartnerHomepageAndroid() {
+        HomepageManager homepageManager = HomepageManager.getInstance();
+        GURL ntpGurl = UrlConstantResolverFactory.getOriginalResolver().getNtpGurl();
+
+        when(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled())
+                .thenReturn(true);
+        when(mPartnerBrowserCustomizations.getHomePageUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
+
+        Locale.setDefault(Locale.US);
+        Assert.assertEquals(
+                "NTP should replace the partner homepage in US geo.",
+                ntpGurl,
+                homepageManager.getDefaultHomepageGurl(/* isIncognito= */ false));
+
+        Locale.setDefault(Locale.CANADA);
+        Assert.assertEquals(
+                "Partner homepage should still be used in non-US geo when restricted.",
+                JUnitTestGURLs.EXAMPLE_URL,
+                homepageManager.getDefaultHomepageGurl(/* isIncognito= */ false));
+
+        FeatureOverrides.newBuilder()
+                .param(
+                        ChromeFeatureList.DISABLE_PARTNER_HOMEPAGE_ANDROID,
+                        "apply_to_all_countries",
+                        true)
+                .apply();
+        Assert.assertEquals(
+                "NTP should replace the partner homepage in non-US geo with"
+                        + " apply_to_all_countries set to true.",
+                ntpGurl,
+                homepageManager.getDefaultHomepageGurl(/* isIncognito= */ false));
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.DISABLE_PARTNER_HOMEPAGE_ANDROID,
+        ChromeFeatureList.ANDROID_BOTTOM_BAR
+    })
+    public void testGetDefaultHomepageGurl_DisablePartnerHomepageAndroid_WithBottomBar() {
+        Locale.setDefault(Locale.US);
         HomepageManager homepageManager = HomepageManager.getInstance();
 
         when(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled())
@@ -512,7 +552,8 @@ public class HomepageManagerTest {
         when(mPartnerBrowserCustomizations.getHomePageUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
         Assert.assertEquals(
-                UrlConstantResolverFactory.getOriginalResolver().getNtpGurl(),
+                "Partner homepage should still be used with the bottom bar.",
+                JUnitTestGURLs.EXAMPLE_URL,
                 homepageManager.getDefaultHomepageGurl(/* isIncognito= */ false));
     }
 
@@ -535,15 +576,25 @@ public class HomepageManagerTest {
         ChromeFeatureList.DISABLE_PARTNER_HOMEPAGE_ANDROID
                 + ":disable_partner_homepage_android_for_zero_tabs/true"
     })
+    @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testGetHomepageGurlForZeroTabs_DisablePartnerHomepage() {
         HomepageManager homepageManager = HomepageManager.getInstance();
 
         when(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabledForZeroTabs())
-                .thenReturn(false);
+                .thenReturn(true);
         when(mPartnerBrowserCustomizations.getHomePageUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
+        Locale.setDefault(Locale.US);
         Assert.assertEquals(
+                "NTP should replace the partner homepage for zero tabs in US geo.",
                 UrlConstantResolverFactory.getOriginalResolver().getNtpGurl(),
+                homepageManager.getHomepageGurlForZeroTabs(/* isIncognito= */ false));
+
+        Locale.setDefault(Locale.CANADA);
+        Assert.assertEquals(
+                "Partner homepage should still be used for zero tabs in non-US geo when"
+                        + " restricted.",
+                JUnitTestGURLs.EXAMPLE_URL,
                 homepageManager.getHomepageGurlForZeroTabs(/* isIncognito= */ false));
     }
 

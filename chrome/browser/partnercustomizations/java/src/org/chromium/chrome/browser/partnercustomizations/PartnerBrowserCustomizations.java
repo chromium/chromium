@@ -130,8 +130,11 @@ public class PartnerBrowserCustomizations {
         return sInstance;
     }
 
-    /** Returns whether the feature to disable the partner homepage is enabled. */
-    private static boolean isDisablePartnerHomepageAndroidEnabled() {
+    /**
+     * Returns whether the partner homepage is disabled, i.e. DisablePartnerHomepageAndroid is
+     * enabled, the country is impacted and the bottom bar is not enabled.
+     */
+    public static boolean isPartnerHomepageDisabled() {
         return ChromeFeatureList.sDisablePartnerHomepageAndroid.isEnabled()
                 && isCountryImpacted(
                         ChromeFeatureList.sDisablePartnerHomepageAndroidApplyToAllCountries
@@ -150,8 +153,8 @@ public class PartnerBrowserCustomizations {
      *     has been completed.
      */
     public boolean isHomepageProviderAvailableAndEnabled() {
-        // Pretend this capability is not available if the feature is disabled.
-        if (isDisablePartnerHomepageAndroidEnabled()) {
+        // Pretend this capability is not available if the partner homepage is disabled.
+        if (isPartnerHomepageDisabled()) {
             return false;
         }
         GURL homepageUrl = getHomePageUrl();
@@ -160,8 +163,9 @@ public class PartnerBrowserCustomizations {
 
     /** {@link #isHomepageProviderAvailableAndEnabled()} but for zero tabs state decisions. */
     public boolean isHomepageProviderAvailableAndEnabledForZeroTabs() {
-        // Pretend this capability is not available if the feature is disabled for zero tabs.
-        if (isDisablePartnerHomepageAndroidEnabled()
+        // Pretend this capability is not available if the partner homepage is disabled for zero
+        // tabs.
+        if (isPartnerHomepageDisabled()
                 && ChromeFeatureList.sDisablePartnerHomepageAndroidForZeroTabs.getValue()) {
             return false;
         }

@@ -245,7 +245,7 @@ public class HomepageManager
     private GURL getDefaultHomepageGurlInternal(boolean isIncognito, boolean forZeroTabs) {
         // Shortcut to just the NTP if the partner homepage is disabled. Except for the zero tabs
         // case, which is controlled by the `disable_partner_homepage_android_for_zero_tabs` param.
-        if (ChromeFeatureList.sDisablePartnerHomepageAndroid.isEnabled()
+        if (PartnerBrowserCustomizations.isPartnerHomepageDisabled()
                 && (!forZeroTabs
                         || ChromeFeatureList.sDisablePartnerHomepageAndroidForZeroTabs
                                 .getValue())) {
