@@ -171,6 +171,7 @@ public class OnStartupSettingsFragmentTest {
         SettingsNavigationFactory.setInstanceForTesting(settingsNavigation);
         TextViewWithClickableSpans descriptionView =
                 pref.getNewTabPrefForTesting().findViewById(R.id.description);
+        assertNotNull(descriptionView);
 
         // Act: Collect keyboard-focusable views in forward TAB order, focus the description view,
         // and press Enter on the focused span.
@@ -178,23 +179,27 @@ public class OnStartupSettingsFragmentTest {
         boolean handled =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
+                            assertTrue(descriptionView.isFocusable());
                             pref.getNewTabPrefForTesting()
                                     .addFocusables(
                                             focusables, View.FOCUS_FORWARD, View.FOCUSABLES_ALL);
-                            descriptionView
-                                    .getOnFocusChangeListener()
-                                    .onFocusChange(descriptionView, /* hasFocus= */ true);
-                            descriptionView.dispatchKeyEvent(
-                                    new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
-                            return descriptionView.dispatchKeyEvent(
-                                    new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
+                            boolean wasFocusableInTouchMode =
+                                    descriptionView.isFocusableInTouchMode();
+                            descriptionView.setFocusableInTouchMode(true);
+                            try {
+                                assertTrue(descriptionView.requestFocus());
+                                descriptionView.dispatchKeyEvent(
+                                        new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
+                                return descriptionView.dispatchKeyEvent(
+                                        new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
+                            } finally {
+                                descriptionView.setFocusableInTouchMode(wasFocusableInTouchMode);
+                            }
                         });
 
         // Verify summary text, keyboard TAB focusability, clickable span, and navigation to
         // HomepageSettings.
-        assertNotNull(descriptionView);
         assertEquals(View.VISIBLE, descriptionView.getVisibility());
-        assertTrue(descriptionView.isFocusable());
         assertEquals(List.of(pref.getNewTabPrefForTesting(), descriptionView), focusables);
         assertEquals(
                 "You can customize your Homepage in settings. Defaults to the New Tab page if none"

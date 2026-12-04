@@ -10,6 +10,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.TypedArray;
 import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -115,14 +116,6 @@ public class TextViewWithClickableSpans extends TextViewWithLeading
         // See crbug.com/533362
         setSaveEnabled(false);
         setOnLongClickListener(this);
-
-        setOnFocusChangeListener(
-                (view, focused) -> {
-                    // Always focus on the first span (if present) when the view gains focus,
-                    // irrespective of the direction or source of focus, since this cannot currently
-                    // be determined.
-                    updateFocusedSpan(/* index= */ focused ? 0 : INVALID_INDEX);
-                });
     }
 
     private OnKeyListener createOnKeyListener() {
@@ -199,6 +192,22 @@ public class TextViewWithClickableSpans extends TextViewWithLeading
         setOnKeyListener(mOnKeyListener);
         invalidate();
         return true;
+    }
+
+    @Override
+    protected void onFocusChanged(
+            boolean gainFocus, int direction, @Nullable Rect previouslyFocusedRect) {
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect);
+        if (!gainFocus) {
+            updateFocusedSpan(INVALID_INDEX);
+            return;
+        }
+        int initialIndex = 0;
+        if (direction == View.FOCUS_BACKWARD) {
+            ClickableSpan @Nullable [] spans = getClickableSpans();
+            initialIndex = spans != null ? spans.length - 1 : INVALID_INDEX;
+        }
+        updateFocusedSpan(initialIndex);
     }
 
     @Override

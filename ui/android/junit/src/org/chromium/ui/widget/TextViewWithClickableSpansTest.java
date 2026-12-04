@@ -20,6 +20,7 @@ import android.text.style.ClickableSpan;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.View;
 import android.view.View.MeasureSpec;
 import android.view.accessibility.AccessibilityNodeInfo;
 
@@ -58,7 +59,7 @@ public class TextViewWithClickableSpansTest {
     public void testTextWithClickableSpan_Focused() {
         addText(/* numSpans= */ 1);
         int clickCallbackCount = mSpanClickCallbacks[0].getCallCount();
-        mView.getOnFocusChangeListener().onFocusChange(mView, true);
+        mView.onFocusChanged(true, View.FOCUS_FORWARD, /* previouslyFocusedRect= */ null);
 
         ClickableSpan[] clickableSpans = mView.getClickableSpans();
         int focusedIndex = mView.getFocusedSpanIndexForTesting();
@@ -78,11 +79,11 @@ public class TextViewWithClickableSpansTest {
     public void testTextWithClickableSpan_Unfocused() {
         addText(/* numSpans= */ 1);
         // Focus view first.
-        mView.getOnFocusChangeListener().onFocusChange(mView, true);
+        mView.onFocusChanged(true, View.FOCUS_FORWARD, /* previouslyFocusedRect= */ null);
         int focusedIndex = mView.getFocusedSpanIndexForTesting();
 
         // Clear view focus.
-        mView.getOnFocusChangeListener().onFocusChange(mView, false);
+        mView.onFocusChanged(false, View.FOCUS_FORWARD, /* previouslyFocusedRect= */ null);
 
         ClickableSpan[] clickableSpans = mView.getClickableSpans();
         assertEquals(
@@ -98,18 +99,24 @@ public class TextViewWithClickableSpansTest {
     @Test
     public void testTextWithoutClickableSpan_Focused() {
         addText(/* numSpans= */ 0);
-        mView.getOnFocusChangeListener().onFocusChange(mView, true);
+        mView.onFocusChanged(true, View.FOCUS_FORWARD, /* previouslyFocusedRect= */ null);
         assertEquals("Focused span index is incorrect.", -1, mView.getFocusedSpanIndexForTesting());
         assertFalse(
                 "Enter key press should not be handled when view is not focused.",
                 simulateEnterKeyPress());
+
+        mView.onFocusChanged(true, View.FOCUS_BACKWARD, /* previouslyFocusedRect= */ null);
+        assertEquals(
+                "Focused span index is incorrect on backward focus.",
+                -1,
+                mView.getFocusedSpanIndexForTesting());
     }
 
     @Test
     public void testOnDrawWithFocusedSpan() {
         addText(/* numSpans= */ 1);
 
-        mView.getOnFocusChangeListener().onFocusChange(mView, true);
+        mView.onFocusChanged(true, View.FOCUS_FORWARD, /* previouslyFocusedRect= */ null);
         // Trigger #onDraw() that is invoked after #invalidate() on a focus change.
         mView.onDraw(mCanvas);
 
@@ -130,7 +137,7 @@ public class TextViewWithClickableSpansTest {
         int clickCallbackCount1 = mSpanClickCallbacks[1].getCallCount();
 
         // Focus view, so that span0 is focused.
-        mView.getOnFocusChangeListener().onFocusChange(mView, true);
+        mView.onFocusChanged(true, View.FOCUS_FORWARD, /* previouslyFocusedRect= */ null);
 
         // Focus forward to navigate to span1.
         simulateTabKeyPress(/* isShiftPressed= */ false);
@@ -170,7 +177,7 @@ public class TextViewWithClickableSpansTest {
         int clickCallbackCount1 = mSpanClickCallbacks[1].getCallCount();
 
         // Focus view, and focus forward to navigate to span1.
-        mView.getOnFocusChangeListener().onFocusChange(mView, true);
+        mView.onFocusChanged(true, View.FOCUS_FORWARD, /* previouslyFocusedRect= */ null);
         simulateTabKeyPress(/* isShiftPressed= */ false);
 
         // Focus backward to navigate to span0.
@@ -197,6 +204,51 @@ public class TextViewWithClickableSpansTest {
                 mSpanClickCallbacks[1].getCallCount());
 
         // Focus backward, no other span is present.
+        simulateTabKeyPress(/* isShiftPressed= */ true);
+        assertEquals(
+                "Focused span index should be reset.", -1, mView.getFocusedSpanIndexForTesting());
+    }
+
+    @Test
+    public void testTextWithMultipleClickableSpans_FocusBackwardEntry() {
+        addText(/* numSpans= */ 2);
+        var clickableSpans = mView.getClickableSpans();
+        int clickCallbackCount0 = mSpanClickCallbacks[0].getCallCount();
+        int clickCallbackCount1 = mSpanClickCallbacks[1].getCallCount();
+
+        // Enter view in backward direction, focusing the last span (span1).
+        mView.onFocusChanged(true, View.FOCUS_BACKWARD, /* previouslyFocusedRect= */ null);
+        assertEquals("Focused span index is incorrect.", 1, mView.getFocusedSpanIndexForTesting());
+        assertTrue(
+                "Last span should be focused.",
+                ((ChromeClickableSpan) clickableSpans[1]).isFocused());
+        assertFalse(
+                "First span should not be focused.",
+                ((ChromeClickableSpan) clickableSpans[0]).isFocused());
+
+        // Dispatch enter key press on span1.
+        assertTrue(
+                "Enter key press should be handled when span is focused.", simulateEnterKeyPress());
+        assertEquals(
+                "Last span's click callback should run on enter key press.",
+                clickCallbackCount1 + 1,
+                mSpanClickCallbacks[1].getCallCount());
+        assertEquals(
+                "First span's click callback should not run on enter key press.",
+                clickCallbackCount0,
+                mSpanClickCallbacks[0].getCallCount());
+
+        // Shift+Tab moves backward to span0.
+        simulateTabKeyPress(/* isShiftPressed= */ true);
+        assertEquals("Focused span index is incorrect.", 0, mView.getFocusedSpanIndexForTesting());
+        assertTrue(
+                "First span should be focused.",
+                ((ChromeClickableSpan) clickableSpans[0]).isFocused());
+        assertFalse(
+                "Last span's focus should be cleared.",
+                ((ChromeClickableSpan) clickableSpans[1]).isFocused());
+
+        // Shift+Tab again exits the view with no remaining spans.
         simulateTabKeyPress(/* isShiftPressed= */ true);
         assertEquals(
                 "Focused span index should be reset.", -1, mView.getFocusedSpanIndexForTesting());
@@ -369,7 +421,7 @@ public class TextViewWithClickableSpansTest {
                 mView.onLongClick(mView));
         assertEquals(0, longClickCallback.getCallCount());
 
-        mView.getOnFocusChangeListener().onFocusChange(mView, true);
+        mView.onFocusChanged(true, View.FOCUS_FORWARD, /* previouslyFocusedRect= */ null);
         assertTrue(
                 "Long click should trigger when a clickable span is keyboard-focused.",
                 mView.onLongClick(mView));
