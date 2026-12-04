@@ -195,6 +195,7 @@ suite('DriveModuleV2', () => {
     const fileSuggestion = driveModule.$.fileSuggestion;
     const file = $$<HTMLElement>(fileSuggestion, '.file');
     assertTrue(!!file);
+    file.addEventListener('click', e => e.preventDefault(), {once: true});
     file.click();
     await microtasksFinished();
 

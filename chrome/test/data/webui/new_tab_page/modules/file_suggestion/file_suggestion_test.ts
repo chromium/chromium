@@ -96,6 +96,8 @@ suite('FileSuggestion', () => {
         assertTrue(!!files[clickIndex]);
         let usagePromise = eventToPromise('usage', fileSuggestion);
 
+        files[clickIndex].addEventListener(
+            'click', e => e.preventDefault(), {once: true});
         files[clickIndex].click();
         let usageEvent: Event = await usagePromise;
         assertTrue(!!usageEvent);
@@ -119,6 +121,8 @@ suite('FileSuggestion', () => {
             fileSuggestion.shadowRoot.querySelectorAll<HTMLElement>('.file');
         assertTrue(!!files[clickIndex]);
         usagePromise = eventToPromise('usage', fileSuggestion);
+        files[clickIndex].addEventListener(
+            'click', e => e.preventDefault(), {once: true});
         files[clickIndex].click();
         usageEvent = await usagePromise;
         assertTrue(!!usageEvent);
@@ -222,6 +226,7 @@ suite('FileSuggestion', () => {
         assertEquals('https://drive.google.com', link.getAttribute('href'));
 
         const usagePromise = eventToPromise('usage', fileSuggestion);
+        link.addEventListener('click', e => e.preventDefault(), {once: true});
         link.click();
         const usageEvent: Event = await usagePromise;
         assertTrue(!!usageEvent);
