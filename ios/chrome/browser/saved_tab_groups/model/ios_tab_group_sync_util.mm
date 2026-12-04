@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/saved_tab_groups/model/ios_tab_group_sync_util.h"
 
+#import "base/check.h"
 #import "base/debug/dump_without_crashing.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/collaboration/public/collaboration_service.h"
@@ -282,6 +283,33 @@ bool IsSaveableNavigation(web::NavigationContext* navigation_context) {
   }
 
   return IsURLValidForSavedTabGroups(navigation_context->GetUrl());
+}
+
+std::pair<GURL, std::u16string> GetSavedTabGroupURLAndTitle(
+    const web::WebState* web_state) {
+  CHECK(web_state);
+  const GURL& url = web_state->GetLastCommittedURL();
+  if (!IsURLValidForSavedTabGroups(url)) {
+    return GetDefaultUrlAndTitle();
+  }
+
+  // `web_state->GetTitle()` reads `GetVisibleItem()->GetTitleForDisplay()`,
+  // which formats the pending URL when a browser-initiated navigation is in
+  // flight. Read the committed item's display title instead so pending URLs are
+  // not leaked via the title.
+  if (const web::NavigationManager* navigation_manager =
+          web_state->GetNavigationManager()) {
+    const web::NavigationItem* pending_item =
+        navigation_manager->GetPendingItem();
+    if (pending_item && navigation_manager->GetVisibleItem() == pending_item) {
+      if (const web::NavigationItem* last_committed_item =
+              navigation_manager->GetLastCommittedItem()) {
+        return {url, last_committed_item->GetTitleForDisplay()};
+      }
+    }
+  }
+
+  return {url, web_state->GetTitle()};
 }
 
 bool IsTabGroupShared(const TabGroup* tab_group,

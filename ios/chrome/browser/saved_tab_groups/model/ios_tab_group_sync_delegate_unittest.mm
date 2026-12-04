@@ -9,6 +9,7 @@
 #import <string>
 
 #import "base/memory/raw_ptr.h"
+#import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/uuid.h"
@@ -16,6 +17,7 @@
 #import "components/saved_tab_groups/public/saved_tab_group.h"
 #import "components/saved_tab_groups/public/saved_tab_group_tab.h"
 #import "components/saved_tab_groups/public/types.h"
+#import "components/saved_tab_groups/public/utils.h"
 #import "components/saved_tab_groups/test_support/mock_tab_group_sync_service.h"
 #import "components/tab_groups/tab_group_color.h"
 #import "components/tab_groups/tab_group_id.h"
@@ -23,6 +25,7 @@
 #import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/app/application_delegate/app_state.h"
 #import "ios/chrome/browser/saved_tab_groups/model/ios_tab_group_action_context.h"
+#import "ios/chrome/browser/saved_tab_groups/model/ios_tab_group_sync_test_utils.h"
 #import "ios/chrome/browser/saved_tab_groups/model/ios_tab_group_sync_util.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_local_update_observer.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
@@ -64,6 +67,12 @@ namespace tab_groups {
 
 namespace {
 
+constexpr char kPendingURL[] = "https://pending.example/";
+constexpr char16_t kPendingTitle[] = u"pending.example";
+constexpr char kSettingsURL[] = "chrome://settings/";
+constexpr char16_t kSettingsTitle[] = u"Settings";
+constexpr char16_t kUpdatedGroupTitle[] = u"Updated Title";
+
 // Updates the association of the local tab id.
 void FakeUpdateLocalTabId(web::WebState* web_state,
                           SavedTabGroupTab& saved_tab,
@@ -71,6 +80,27 @@ void FakeUpdateLocalTabId(web::WebState* web_state,
   saved_tab.SetLocalTabID(web_state->GetUniqueIdentifier().identifier());
   saved_group.UpdateTab(saved_tab);
 }
+
+// `FakeWebState` subclass that records `OpenURL()` calls for verifying
+// active-tab sync updates.
+class FakeWebStateRecordingOpenURL : public web::FakeWebState {
+ public:
+  void OpenURL(const OpenURLParams& params) override {
+    open_url_count_++;
+    last_opened_url_ = params.url;
+    // Pin the current committed URL override before `SetVisibleURL()` updates
+    // `url_` so `OpenURL()` simulates an in-flight uncommitted navigation.
+    SetLastCommittedURL(GetLastCommittedURL());
+    SetVisibleURL(params.url);
+  }
+
+  int open_url_count() const { return open_url_count_; }
+  const GURL& last_opened_url() const { return last_opened_url_; }
+
+ private:
+  int open_url_count_ = 0;
+  GURL last_opened_url_;
+};
 
 }  // namespace
 
@@ -207,7 +237,7 @@ class IOSTabGroupSyncDelegateTest : public PlatformTest {
     std::vector<SavedTabGroupTab> saved_tabs;
     for (int index : indexes) {
       web::WebState* web_state = web_state_list->GetWebStateAt(index);
-      SavedTabGroupTab saved_tab(web_state->GetVisibleURL(),
+      SavedTabGroupTab saved_tab(web_state->GetLastCommittedURL(),
                                  web_state->GetTitle(), saved_tab_group_id,
                                  std::make_optional(index), std::nullopt,
                                  web_state->GetUniqueIdentifier().identifier());
@@ -703,6 +733,15 @@ TEST_F(IOSTabGroupSyncDelegateTest, CreateSavedTabGroupFromLocalGroup) {
   WebStateListBuilderFromDescription builder(web_state_list);
   ASSERT_TRUE(builder.BuildWebStateListFromDescription("| a b c* d e f"));
 
+  web::FakeWebState* web_state_0 =
+      static_cast<web::FakeWebState*>(web_state_list->GetWebStateAt(0));
+  web_state_0->SetCurrentURL(kFirstTabURL);
+  web_state_0->SetTitle(kFirstTabTitle);
+  web::FakeWebState* web_state_1 =
+      static_cast<web::FakeWebState*>(web_state_list->GetWebStateAt(1));
+  web_state_1->SetCurrentURL(kSecondTabURL);
+  web_state_1->SetTitle(kSecondTabTitle);
+
   TabGroupId tab_group_id = TabGroupId::GenerateNew();
   base::Uuid saved_tab_group_id = base::Uuid::GenerateRandomV4();
 
@@ -730,6 +769,274 @@ TEST_F(IOSTabGroupSyncDelegateTest, CreateSavedTabGroupFromLocalGroup) {
     EXPECT_EQ(saved_tab_group->saved_guid(),
               saved_tab_group->saved_tabs()[i].saved_group_guid());
   }
+}
+
+// Tests that `CreateSavedTabGroupFromLocalGroup` uses committed URLs and titles
+// rather than an in-flight pending navigation.
+TEST_F(IOSTabGroupSyncDelegateTest,
+       CreateSavedTabGroupFromLocalGroupUsesCommittedURLAndTitle) {
+  WebStateList* web_state_list = browser_same_profile_->GetWebStateList();
+  WebStateListBuilderFromDescription builder(web_state_list);
+  ASSERT_TRUE(builder.BuildWebStateListFromDescription("| a b*"));
+
+  web::FakeWebState* web_state_0 =
+      static_cast<web::FakeWebState*>(web_state_list->GetWebStateAt(0));
+  utils::ConfigurePendingNavigation(web_state_0, kFirstTabURL, kFirstTabTitle,
+                                    GURL(kPendingURL), kPendingTitle);
+
+  TabGroupId tab_group_id = TabGroupId::GenerateNew();
+  tab_groups::TabGroupVisualData visual_data(
+      kGroupTitle, tab_groups::TabGroupColorId::kBlue);
+  web_state_list->CreateGroup({0}, visual_data, tab_group_id);
+
+  std::unique_ptr<SavedTabGroup> saved_tab_group =
+      delegate_->CreateSavedTabGroupFromLocalGroup(tab_group_id);
+  ASSERT_TRUE(saved_tab_group);
+  ASSERT_EQ(1u, saved_tab_group->saved_tabs().size());
+
+  EXPECT_EQ(kFirstTabURL, saved_tab_group->saved_tabs()[0].url());
+  EXPECT_EQ(kFirstTabTitle, saved_tab_group->saved_tabs()[0].title());
+}
+
+// Fixture for `UpdateLocalTabGroup` tests that manage one or two local tabs
+// mapped to a `SavedTabGroup`.
+class IOSTabGroupSyncDelegateUpdateLocalTabGroupTest
+    : public IOSTabGroupSyncDelegateTest {
+ protected:
+  // Inserts `tab_0` and `tab_1` into `browser_`, activates `active_index`,
+  // forms a local `TabGroup`, and initializes `local_group_`, `saved_group_`,
+  // `saved_tab_0_`, and `saved_tab_1_` mapped to them.
+  void SetUpTwoTabGroup(std::unique_ptr<web::FakeWebState> tab_0,
+                        std::unique_ptr<web::FakeWebState> tab_1,
+                        int active_index,
+                        const GURL& saved_url_0,
+                        const std::u16string& saved_title_0,
+                        const GURL& saved_url_1,
+                        const std::u16string& saved_title_1) {
+    WebStateList* web_state_list = browser_->GetWebStateList();
+    web::WebState* tab_0_ptr = tab_0.get();
+    web::WebState* tab_1_ptr = tab_1.get();
+    web_state_list->InsertWebState(
+        std::move(tab_0),
+        WebStateList::InsertionParams::AtIndex(0).Activate(active_index == 0));
+    web_state_list->InsertWebState(
+        std::move(tab_1),
+        WebStateList::InsertionParams::AtIndex(1).Activate(active_index == 1));
+
+    local_group_ = web_state_list->CreateGroup(
+        {0, 1}, TabGroupVisualData(kGroupTitle, kGroupColor),
+        TabGroupId::GenerateNew());
+
+    base::Uuid saved_tab_group_id = base::Uuid::GenerateRandomV4();
+    saved_tab_0_.emplace(saved_url_0, saved_title_0, saved_tab_group_id,
+                         std::make_optional(0), kFirstTabId);
+    saved_tab_0_->SetLocalTabID(tab_0_ptr->GetUniqueIdentifier().identifier());
+    saved_tab_1_.emplace(saved_url_1, saved_title_1, saved_tab_group_id,
+                         std::make_optional(1), kSecondTabId);
+    saved_tab_1_->SetLocalTabID(tab_1_ptr->GetUniqueIdentifier().identifier());
+
+    saved_group_.emplace(
+        kUpdatedGroupTitle, TabGroupColorId::kPink,
+        std::vector<SavedTabGroupTab>{*saved_tab_0_, *saved_tab_1_},
+        std::make_optional(0), saved_tab_group_id);
+    saved_group_->SetLocalGroupId(local_group_->tab_group_id());
+  }
+
+  // Inserts active `tab` into `browser_`, forms a single-tab local `TabGroup`,
+  // and initializes `local_group_`, `saved_group_`, and `saved_tab_0_` mapped
+  // to it.
+  void SetUpSingleActiveTabGroup(std::unique_ptr<web::FakeWebState> tab,
+                                 const GURL& saved_url,
+                                 const std::u16string& saved_title) {
+    WebStateList* web_state_list = browser_->GetWebStateList();
+    web::WebState* tab_ptr = tab.get();
+    web_state_list->InsertWebState(
+        std::move(tab), WebStateList::InsertionParams::AtIndex(0).Activate());
+
+    local_group_ = web_state_list->CreateGroup(
+        {0}, TabGroupVisualData(kGroupTitle, kGroupColor),
+        TabGroupId::GenerateNew());
+
+    base::Uuid saved_tab_group_id = base::Uuid::GenerateRandomV4();
+    saved_tab_0_.emplace(saved_url, saved_title, saved_tab_group_id,
+                         std::make_optional(0), kFirstTabId);
+    saved_tab_0_->SetLocalTabID(tab_ptr->GetUniqueIdentifier().identifier());
+
+    saved_group_.emplace(kUpdatedGroupTitle, TabGroupColorId::kPink,
+                         std::vector<SavedTabGroupTab>{*saved_tab_0_},
+                         std::make_optional(0), saved_tab_group_id);
+    saved_group_->SetLocalGroupId(local_group_->tab_group_id());
+  }
+
+  raw_ptr<const TabGroup> local_group_ = nullptr;
+  std::optional<SavedTabGroup> saved_group_;
+  std::optional<SavedTabGroupTab> saved_tab_0_;
+  std::optional<SavedTabGroupTab> saved_tab_1_;
+};
+
+// Tests that `UpdateLocalTabGroup` does not overwrite local non-syncable or
+// pre-commit tabs when sync only holds `GetDefaultUrlAndTitle()`.
+TEST_F(IOSTabGroupSyncDelegateUpdateLocalTabGroupTest,
+       PreservesNonSyncableAndPreCommitTabsOnDefaultURL) {
+  WebStateList* web_state_list = browser_->GetWebStateList();
+
+  auto tab_0 = std::make_unique<web::FakeWebState>();
+  tab_0->SetCurrentURL(GURL(kSettingsURL));
+  tab_0->SetTitle(kSettingsTitle);
+  web::FakeWebState* tab_0_ptr = tab_0.get();
+
+  auto tab_1 = std::make_unique<FakeWebStateRecordingOpenURL>();
+  tab_1->SetLastCommittedURL(GURL());
+  tab_1->SetVisibleURL(GURL(kPendingURL));
+  tab_1->SetTitle(kPendingTitle);
+  FakeWebStateRecordingOpenURL* tab_1_ptr = tab_1.get();
+
+  const auto [default_url, default_title] = GetDefaultUrlAndTitle();
+  SetUpTwoTabGroup(std::move(tab_0), std::move(tab_1), /*active_index=*/1,
+                   default_url, default_title, default_url, default_title);
+
+  // Neither tab should be replaced or navigated when remote has default NTP.
+  EXPECT_CALL(*mock_service_, UpdateLocalTabId(_, _, _)).Times(0);
+  delegate_->UpdateLocalTabGroup(*saved_group_);
+
+  EXPECT_NSEQ(local_group_->GetTitle(),
+              base::SysUTF16ToNSString(kUpdatedGroupTitle));
+  EXPECT_EQ(tab_0_ptr, web_state_list->GetWebStateAt(0));
+  EXPECT_EQ(GURL(kSettingsURL),
+            web_state_list->GetWebStateAt(0)->GetLastCommittedURL());
+  EXPECT_EQ(tab_1_ptr, web_state_list->GetWebStateAt(1));
+  EXPECT_EQ(0, tab_1_ptr->open_url_count());
+  EXPECT_EQ(GURL(kPendingURL), tab_1_ptr->GetVisibleURL());
+
+  // Updating remote tabs to non-default valid URLs should still
+  // navigate/replace the local tabs.
+  saved_tab_0_->SetURL(kFirstTabURL);
+  saved_tab_0_->SetTitle(kFirstTabTitle);
+  saved_tab_1_->SetURL(kSecondTabURL);
+  saved_tab_1_->SetTitle(kSecondTabTitle);
+  saved_group_->UpdateTab(*saved_tab_0_);
+  saved_group_->UpdateTab(*saved_tab_1_);
+
+  EXPECT_CALL(*mock_service_, UpdateLocalTabId(_, kFirstTabId, _)).Times(1);
+  delegate_->UpdateLocalTabGroup(*saved_group_);
+
+  EXPECT_EQ(kFirstTabURL, web_state_list->GetWebStateAt(0)->GetVisibleURL());
+  EXPECT_EQ(1, tab_1_ptr->open_url_count());
+  EXPECT_EQ(kSecondTabURL, tab_1_ptr->last_opened_url());
+}
+
+// Tests that `UpdateLocalTabGroup` does not abort an in-flight user navigation
+// when sync still holds the tab's already-committed URL.
+TEST_F(IOSTabGroupSyncDelegateUpdateLocalTabGroupTest,
+       PreservesInFlightNavigationWhenSyncedURLMatchesCommitted) {
+  WebStateList* web_state_list = browser_->GetWebStateList();
+
+  auto tab_0 = std::make_unique<web::FakeWebState>();
+  tab_0->SetLastCommittedURL(kFirstTabURL);
+  tab_0->SetVisibleURL(GURL(kPendingURL));
+  tab_0->SetTitle(kPendingTitle);
+  web::FakeWebState* tab_0_ptr = tab_0.get();
+
+  auto tab_1 = std::make_unique<FakeWebStateRecordingOpenURL>();
+  tab_1->SetLastCommittedURL(kSecondTabURL);
+  tab_1->SetVisibleURL(GURL("https://pending-active.example/"));
+  tab_1->SetTitle(u"pending-active.example");
+  FakeWebStateRecordingOpenURL* tab_1_ptr = tab_1.get();
+
+  SetUpTwoTabGroup(std::move(tab_0), std::move(tab_1), /*active_index=*/1,
+                   kFirstTabURL, kFirstTabTitle, kSecondTabURL,
+                   kSecondTabTitle);
+
+  // Neither tab should be replaced or navigated when sync still holds the
+  // tab's committed URL.
+  EXPECT_CALL(*mock_service_, UpdateLocalTabId(_, _, _)).Times(0);
+  delegate_->UpdateLocalTabGroup(*saved_group_);
+
+  EXPECT_NSEQ(local_group_->GetTitle(),
+              base::SysUTF16ToNSString(kUpdatedGroupTitle));
+  EXPECT_EQ(tab_0_ptr, web_state_list->GetWebStateAt(0));
+  EXPECT_EQ(GURL(kPendingURL), tab_0_ptr->GetVisibleURL());
+  EXPECT_EQ(tab_1_ptr, web_state_list->GetWebStateAt(1));
+  EXPECT_EQ(0, tab_1_ptr->open_url_count());
+  EXPECT_EQ(GURL("https://pending-active.example/"),
+            tab_1_ptr->GetVisibleURL());
+
+  // Remote changes to a different URL should still update both tabs.
+  saved_tab_0_->SetURL(kThirdTabURL);
+  saved_tab_0_->SetTitle(kThirdTabTitle);
+  saved_tab_1_->SetURL(kFirstTabURL);
+  saved_tab_1_->SetTitle(kFirstTabTitle);
+  saved_group_->UpdateTab(*saved_tab_0_);
+  saved_group_->UpdateTab(*saved_tab_1_);
+
+  EXPECT_CALL(*mock_service_, UpdateLocalTabId(_, kFirstTabId, _)).Times(1);
+  delegate_->UpdateLocalTabGroup(*saved_group_);
+
+  EXPECT_EQ(kThirdTabURL, web_state_list->GetWebStateAt(0)->GetVisibleURL());
+  EXPECT_EQ(1, tab_1_ptr->open_url_count());
+  EXPECT_EQ(kFirstTabURL, tab_1_ptr->last_opened_url());
+}
+
+// Tests that `UpdateLocalTabGroup` allows remote updates to revert an in-flight
+// sync-initiated navigation on the active tab back to its committed URL.
+TEST_F(IOSTabGroupSyncDelegateUpdateLocalTabGroupTest,
+       RevertsInFlightSyncNavigationToCommittedURL) {
+  auto tab = std::make_unique<FakeWebStateRecordingOpenURL>();
+  tab->SetCurrentURL(kFirstTabURL);
+  tab->SetTitle(kFirstTabTitle);
+  FakeWebStateRecordingOpenURL* tab_ptr = tab.get();
+
+  SetUpSingleActiveTabGroup(std::move(tab), kSecondTabURL, kSecondTabTitle);
+
+  EXPECT_CALL(*mock_service_, UpdateLocalTabId(_, _, _)).Times(0);
+
+  // Remote update starts an in-flight sync load to `kSecondTabURL`, and a
+  // duplicate update for the same URL is deduplicated.
+  delegate_->UpdateLocalTabGroup(*saved_group_);
+  EXPECT_EQ(1, tab_ptr->open_url_count());
+  EXPECT_EQ(kSecondTabURL, tab_ptr->GetVisibleURL());
+  EXPECT_EQ(kFirstTabURL, tab_ptr->GetLastCommittedURL());
+
+  delegate_->UpdateLocalTabGroup(*saved_group_);
+  EXPECT_EQ(1, tab_ptr->open_url_count());
+
+  // Reverting to `kFirstTabURL` before `kSecondTabURL` commits still navigates.
+  saved_tab_0_->SetURL(kFirstTabURL);
+  saved_tab_0_->SetTitle(kFirstTabTitle);
+  saved_group_->UpdateTab(*saved_tab_0_);
+  delegate_->UpdateLocalTabGroup(*saved_group_);
+  EXPECT_EQ(2, tab_ptr->open_url_count());
+  EXPECT_EQ(kFirstTabURL, tab_ptr->last_opened_url());
+  EXPECT_EQ(kFirstTabURL, tab_ptr->GetVisibleURL());
+}
+
+// Tests that `UpdateLocalTabGroup` allows remote updates to revert an in-flight
+// sync-initiated navigation on a non-syncable active tab back to the default
+// URL.
+TEST_F(IOSTabGroupSyncDelegateUpdateLocalTabGroupTest,
+       RevertsInFlightSyncNavigationToDefaultURL) {
+  auto tab = std::make_unique<FakeWebStateRecordingOpenURL>();
+  tab->SetCurrentURL(GURL(kSettingsURL));
+  tab->SetTitle(kSettingsTitle);
+  FakeWebStateRecordingOpenURL* tab_ptr = tab.get();
+
+  SetUpSingleActiveTabGroup(std::move(tab), kSecondTabURL, kSecondTabTitle);
+
+  EXPECT_CALL(*mock_service_, UpdateLocalTabId(_, _, _)).Times(0);
+
+  delegate_->UpdateLocalTabGroup(*saved_group_);
+  EXPECT_EQ(1, tab_ptr->open_url_count());
+  EXPECT_EQ(kSecondTabURL, tab_ptr->GetVisibleURL());
+  EXPECT_EQ(GURL(kSettingsURL), tab_ptr->GetLastCommittedURL());
+
+  const auto [default_url, default_title] = GetDefaultUrlAndTitle();
+  saved_tab_0_->SetURL(default_url);
+  saved_tab_0_->SetTitle(default_title);
+  saved_group_->UpdateTab(*saved_tab_0_);
+  delegate_->UpdateLocalTabGroup(*saved_group_);
+  EXPECT_EQ(2, tab_ptr->open_url_count());
+  EXPECT_EQ(default_url, tab_ptr->last_opened_url());
+  EXPECT_EQ(default_url, tab_ptr->GetVisibleURL());
 }
 
 // Tests opening an unknown tab group ID doesn't do anything.

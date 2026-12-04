@@ -142,6 +142,11 @@ class FakeWebState : public WebState {
   void SetCurrentURL(const GURL& url);
   void SetNavigationItemCount(int count);
   void SetVisibleURL(const GURL& url);
+  // Sets `GetLastCommittedURL()` and `GetLastCommittedURLIfTrusted()`
+  // independently from `GetVisibleURL()`. Until called, they fall back to the
+  // URL set via `SetCurrentURL()` or `SetVisibleURL()`. Calling
+  // `SetCurrentURL()` resets this override.
+  void SetLastCommittedURL(GURL url);
   void SetNavigationManager(
       std::unique_ptr<NavigationManager> navigation_manager);
   void SetWebFramesManager(
@@ -219,6 +224,10 @@ class FakeWebState : public WebState {
   int navigation_item_count_ = 0;
   FaviconStatus favicon_status_;
   GURL url_;
+  // Optional committed-URL override: when set (including to an empty `GURL()`),
+  // overrides `GetLastCommittedURL()`; when `std::nullopt`, falls back to
+  // `url_`. Reset by `SetCurrentURL()`.
+  std::optional<GURL> last_committed_url_;
   std::u16string title_;
   bool content_is_html_ = true;
   std::string mime_type_;

@@ -11,7 +11,6 @@
 #import "base/strings/sys_string_conversions.h"
 #import "components/saved_tab_groups/public/tab_group_sync_service.h"
 #import "components/saved_tab_groups/public/types.h"
-#import "components/saved_tab_groups/public/utils.h"
 #import "ios/chrome/browser/saved_tab_groups/model/ios_tab_group_sync_util.h"
 #import "ios/chrome/browser/sessions/model/session_restoration_service.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
@@ -44,9 +43,16 @@ TabGroupLocalUpdateObserver::~TabGroupLocalUpdateObserver() = default;
 
 #pragma mark - Public
 
-void TabGroupLocalUpdateObserver::IgnoreNavigationForWebState(
+void TabGroupLocalUpdateObserver::IgnoreNextNavigationForWebState(
     web::WebState* web_state) {
   ignored_web_state_identifiers_.insert(web_state->GetUniqueIdentifier());
+}
+
+bool TabGroupLocalUpdateObserver::IsNextNavigationIgnoredForWebState(
+    const web::WebState* web_state) const {
+  CHECK(web_state);
+  return ignored_web_state_identifiers_.contains(
+      web_state->GetUniqueIdentifier());
 }
 
 #pragma mark - BrowserListObserver
@@ -274,13 +280,7 @@ void TabGroupLocalUpdateObserver::UpdateLocalWebStateInSyncedGroup(
   LocalTabInfo tab_info =
       utils::GetLocalTabInfo(browser_list_, web_state->GetUniqueIdentifier());
 
-  GURL url = web_state->GetVisibleURL();
-  std::u16string title = web_state->GetTitle();
-  if (!IsURLValidForSavedTabGroups(url)) {
-    url = GetDefaultUrlAndTitle().first;
-    title = GetDefaultUrlAndTitle().second;
-  }
-
+  const auto [url, title] = utils::GetSavedTabGroupURLAndTitle(web_state);
   sync_service_->NavigateTab(tab_info.tab_group->tab_group_id(),
                              web_state->GetUniqueIdentifier().identifier(), url,
                              title);
@@ -301,10 +301,10 @@ void TabGroupLocalUpdateObserver::AddLocalWebStateToSyncedGroup(
                      : utils::GetLocalTabInfo(browser_list_,
                                               web_state->GetUniqueIdentifier());
   utils::GetLocalTabInfo(browser_list_, web_state->GetUniqueIdentifier());
+  const auto [url, title] = utils::GetSavedTabGroupURLAndTitle(web_state);
   sync_service_->AddTab(tab_info.tab_group->tab_group_id(),
-                        web_state->GetUniqueIdentifier().identifier(),
-                        web_state->GetTitle(), web_state->GetVisibleURL(),
-                        std::make_optional(tab_info.index_in_group));
+                        web_state->GetUniqueIdentifier().identifier(), title,
+                        url, std::make_optional(tab_info.index_in_group));
 }
 
 void TabGroupLocalUpdateObserver::MoveLocalWebStateToSyncedGroup(
@@ -360,8 +360,8 @@ void TabGroupLocalUpdateObserver::CreateSyncedGroup(
     // Start observing the `web_state`.
     StartObservingWebState(web_state);
 
-    SavedTabGroupTab saved_tab(web_state->GetVisibleURL(),
-                               web_state->GetTitle(), saved_tab_group_id,
+    const auto [url, title] = utils::GetSavedTabGroupURLAndTitle(web_state);
+    SavedTabGroupTab saved_tab(url, title, saved_tab_group_id,
                                std::make_optional(index), std::nullopt,
                                web_state->GetUniqueIdentifier().identifier());
     saved_tabs.push_back(saved_tab);

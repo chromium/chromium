@@ -79,6 +79,21 @@ source_set("tab_group_service") {
   ]
 }
 
+source_set("test_support") {
+  testonly = true
+  sources = [
+    "ios_tab_group_sync_test_utils.h",
+    "ios_tab_group_sync_test_utils.mm",
+  ]
+  deps = [
+    "//base",
+    "//ios/web/public/navigation",
+    "//ios/web/public/test/fakes",
+    "//ui/base",
+    "//url",
+  ]
+}
+
 source_set("unit_tests") {
   testonly = true
   sources = [
@@ -89,6 +104,7 @@ source_set("unit_tests") {
   ]
   deps = [
     ":model",
+    ":test_support",
     "//base",
     "//base/test:test_support",
     "//components/collaboration:test_support",
@@ -100,6 +116,7 @@ source_set("unit_tests") {
     "//ios/chrome/app/application_delegate:app_state",
     "//ios/chrome/browser/data_sharing/model",
     "//ios/chrome/browser/saved_tab_groups/ui:utils",
+    "//ios/chrome/browser/sessions/model:session_restoration_service",
     "//ios/chrome/browser/sessions/model:session_restoration_service_factory",
     "//ios/chrome/browser/sessions/model:test_support",
     "//ios/chrome/browser/share_kit/model:factory",
@@ -115,6 +132,9 @@ source_set("unit_tests") {
     "//ios/chrome/browser/snapshots/model",
     "//ios/chrome/browser/snapshots/model:snapshot_source",
     "//ios/chrome/browser/tab_insertion/model",
+    "//ios/web/common:user_agent",
+    "//ios/web/public/navigation",
+    "//ios/web/public/session/proto",
     "//ios/web/public/test",
     "//testing/gmock",
     "//testing/gtest",

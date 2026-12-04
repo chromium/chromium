@@ -16,6 +16,7 @@
 #import "components/saved_tab_groups/test_support/mock_tab_group_sync_service.h"
 #import "components/tab_groups/tab_group_color.h"
 #import "components/tab_groups/tab_group_id.h"
+#import "ios/chrome/browser/saved_tab_groups/model/ios_tab_group_sync_test_utils.h"
 #import "ios/chrome/browser/saved_tab_groups/model/ios_tab_group_sync_util.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
 #import "ios/chrome/browser/sessions/model/session_restoration_service_factory.h"
@@ -53,6 +54,8 @@ namespace tab_groups {
 namespace {
 
 const char kTestURL[] = "https://chromium.org";
+constexpr char kPendingURL[] = "https://pending.example/";
+constexpr char16_t kPendingTitle[] = u"pending.example";
 
 // Returns the sync tab group prediction for the given `saved_group`.
 auto SyncTabGroupPrediction(SavedTabGroup saved_group) {
@@ -141,7 +144,7 @@ class TabGroupLocalUpdateObserverTest : public PlatformTest {
     std::vector<SavedTabGroupTab> saved_tabs;
     for (int index : indexes) {
       web::WebState* web_state = web_state_list->GetWebStateAt(index);
-      SavedTabGroupTab saved_tab(web_state->GetVisibleURL(),
+      SavedTabGroupTab saved_tab(web_state->GetLastCommittedURL(),
                                  web_state->GetTitle(), saved_tab_group_id,
                                  std::make_optional(index), std::nullopt,
                                  web_state->GetUniqueIdentifier().identifier());
@@ -205,6 +208,26 @@ TEST_F(TabGroupLocalUpdateObserverTest, NavigationUpdate) {
   web_state->OnNavigationFinished(navigation_context_.get());
 }
 
+// Tests that finishing a navigation while a newer pending navigation is in
+// flight syncs the committed URL and title rather than the pending URL.
+TEST_F(TabGroupLocalUpdateObserverTest, NavigationUpdateWithPendingNavigation) {
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  web::FakeWebState* web_state = InsertWebState(web_state_list);
+  web::WebStateID web_state_id = web_state->GetUniqueIdentifier();
+
+  TabGroupId tab_group_id = TabGroupId::GenerateNew();
+  web_state_list->CreateGroup({0}, {}, tab_group_id);
+
+  SetUpNavigationContext(web_state);
+  utils::ConfigurePendingNavigation(web_state, GURL(kTestURL), kNewTitle,
+                                    GURL(kPendingURL), kPendingTitle);
+
+  EXPECT_CALL(*mock_service_,
+              NavigateTab(tab_group_id, web_state_id.identifier(),
+                          Eq(GURL(kTestURL)), Eq(kNewTitle)));
+  web_state->OnNavigationFinished(navigation_context_.get());
+}
+
 // Tests that the service is not updated when the new active tab is not in the
 // group.
 TEST_F(TabGroupLocalUpdateObserverTest, ActivateRegularTab) {
@@ -252,6 +275,23 @@ TEST_F(TabGroupLocalUpdateObserverTest, AddTabToNewGroup) {
   web::FakeWebState* web_state = InsertWebState(web_state_list);
   web_state->SetCurrentURL(GURL(kTestURL));
   web_state->SetTitle(kNewTitle);
+
+  web::WebStateID web_state_id = web_state->GetUniqueIdentifier();
+  TabGroupId tab_group_id = TabGroupId::GenerateNew();
+
+  EXPECT_CALL(*mock_service_,
+              AddTab(tab_group_id, web_state_id.identifier(), kNewTitle,
+                     GURL(kTestURL), std::make_optional(0ul)));
+  web_state_list->CreateGroup({0}, {}, tab_group_id);
+}
+
+// Tests that adding a tab with an in-flight pending navigation syncs its last
+// committed URL and title rather than the pending URL.
+TEST_F(TabGroupLocalUpdateObserverTest, AddTabWithPendingNavigation) {
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  web::FakeWebState* web_state = InsertWebState(web_state_list);
+  utils::ConfigurePendingNavigation(web_state, GURL(kTestURL), kNewTitle,
+                                    GURL(kPendingURL), kPendingTitle);
 
   web::WebStateID web_state_id = web_state->GetUniqueIdentifier();
   TabGroupId tab_group_id = TabGroupId::GenerateNew();
@@ -711,6 +751,27 @@ TEST_F(TabGroupLocalUpdateObserverTest, UpdateActiveTab) {
       OnTabSelected(Eq(std::nullopt),
                     Eq(web_state_e->GetUniqueIdentifier().identifier()), _));
   web_state_list->ActivateWebStateAt(4);
+}
+
+// Tests that `IsNextNavigationIgnoredForWebState` tracks
+// `IgnoreNextNavigationForWebState` until the next navigation finishes.
+TEST_F(TabGroupLocalUpdateObserverTest, IsNextNavigationIgnoredForWebState) {
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  web::FakeWebState* web_state = InsertWebState(web_state_list);
+  TabGroupId tab_group_id = TabGroupId::GenerateNew();
+  web_state_list->CreateGroup({0}, {}, tab_group_id);
+
+  EXPECT_FALSE(local_observer_->IsNextNavigationIgnoredForWebState(web_state));
+
+  local_observer_->IgnoreNextNavigationForWebState(web_state);
+  EXPECT_TRUE(local_observer_->IsNextNavigationIgnoredForWebState(web_state));
+
+  EXPECT_CALL(*mock_service_, NavigateTab(_, _, _, _)).Times(0);
+  web_state->SetCurrentURL(GURL(kTestURL));
+  SetUpNavigationContext(web_state);
+  web_state->OnNavigationFinished(navigation_context_.get());
+
+  EXPECT_FALSE(local_observer_->IsNextNavigationIgnoredForWebState(web_state));
 }
 
 }  // namespace tab_groups

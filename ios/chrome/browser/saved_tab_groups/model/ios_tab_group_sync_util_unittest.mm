@@ -7,11 +7,14 @@
 #import "base/test/scoped_feature_list.h"
 #import "components/collaboration/test_support/mock_collaboration_service.h"
 #import "components/data_sharing/public/features.h"
+#import "components/saved_tab_groups/public/utils.h"
 #import "components/saved_tab_groups/test_support/mock_tab_group_sync_service.h"
 #import "components/tab_groups/tab_group_id.h"
 #import "ios/chrome/browser/data_sharing/model/data_sharing_service_factory.h"
+#import "ios/chrome/browser/saved_tab_groups/model/ios_tab_group_sync_test_utils.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_local_update_observer.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
+#import "ios/chrome/browser/sessions/model/session_restoration_service.h"
 #import "ios/chrome/browser/sessions/model/session_restoration_service_factory.h"
 #import "ios/chrome/browser/sessions/model/test_session_restoration_service.h"
 #import "ios/chrome/browser/share_kit/model/test_share_kit_service.h"
@@ -26,7 +29,11 @@
 #import "ios/chrome/browser/snapshots/model/snapshot_browser_agent.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_source_tab_helper.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
+#import "ios/web/common/user_agent.h"
 #import "ios/web/public/navigation/navigation_item.h"
+#import "ios/web/public/navigation/navigation_manager.h"
+#import "ios/web/public/navigation/navigation_util.h"
+#import "ios/web/public/session/proto/storage.pb.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -41,6 +48,13 @@ namespace tab_groups {
 namespace utils {
 
 namespace {
+
+constexpr char kCommittedURL[] = "https://committed.example/";
+constexpr char16_t kCommittedTitle[] = u"Committed Title";
+constexpr char kPendingURL[] = "https://pending.example/";
+constexpr char16_t kPendingTitle[] = u"pending.example";
+constexpr char kSettingsURL[] = "chrome://settings/";
+constexpr char16_t kSettingsTitle[] = u"Settings";
 
 // Returns the tab ID for the web state at `index` in `browser`.
 web::WebStateID GetTabIDForWebStateAt(int index, Browser* browser) {
@@ -599,6 +613,126 @@ TEST_F(TabGroupSyncUtilTest, GetUserRoleForGroupNonShared) {
   EXPECT_EQ(GetUserRoleForGroup(local_group, mock_service_,
                                 collaboration_service_.get()),
             data_sharing::MemberRole::kUnknown);
+}
+
+// Fixture for `GetSavedTabGroupURLAndTitle` tests.
+class TabGroupSyncUtilURLAndTitleTest : public TabGroupSyncUtilTest {
+ protected:
+  web::FakeWebState web_state_;
+};
+
+// Tests that `GetSavedTabGroupURLAndTitle` returns the committed URL and title
+// for a valid HTTP/HTTPS page.
+TEST_F(TabGroupSyncUtilURLAndTitleTest, CommittedURL) {
+  web_state_.SetCurrentURL(GURL("https://example.com"));
+  web_state_.SetTitle(u"Example Domain");
+
+  const auto [url, title] = GetSavedTabGroupURLAndTitle(&web_state_);
+  EXPECT_EQ(GURL("https://example.com"), url);
+  EXPECT_EQ(u"Example Domain", title);
+}
+
+// Tests that `GetSavedTabGroupURLAndTitle` ignores a pending navigation's URL
+// and title and returns the last committed URL and title instead.
+TEST_F(TabGroupSyncUtilURLAndTitleTest,
+       PendingNavigationUsesCommittedURLAndTitle) {
+  ConfigurePendingNavigation(&web_state_, GURL(kCommittedURL), kCommittedTitle,
+                             GURL(kPendingURL), kPendingTitle,
+                             /*pending_is_visible=*/true);
+
+  const auto [url, title] = GetSavedTabGroupURLAndTitle(&web_state_);
+  EXPECT_EQ(GURL(kCommittedURL), url);
+  EXPECT_EQ(kCommittedTitle, title);
+}
+
+// Tests that `GetSavedTabGroupURLAndTitle` uses `web_state->GetTitle()` when a
+// pending item exists but is not the visible item (e.g., renderer-initiated).
+TEST_F(TabGroupSyncUtilURLAndTitleTest, PendingNavigationNotVisible) {
+  ConfigurePendingNavigation(&web_state_, GURL(kCommittedURL), kCommittedTitle,
+                             GURL(kPendingURL), kPendingTitle,
+                             /*pending_is_visible=*/false);
+  web_state_.SetTitle(u"WebState Title");
+
+  const auto [url, title] = GetSavedTabGroupURLAndTitle(&web_state_);
+  EXPECT_EQ(GURL(kCommittedURL), url);
+  EXPECT_EQ(u"WebState Title", title);
+}
+
+// Tests that `GetSavedTabGroupURLAndTitle` falls back to the committed item's
+// URL display title when the committed item has an empty title and a pending
+// navigation is visible.
+TEST_F(TabGroupSyncUtilURLAndTitleTest,
+       PendingNavigationWithEmptyCommittedTitle) {
+  const GURL committed_url("https://committed.example/path");
+  ConfigurePendingNavigation(&web_state_, committed_url, std::u16string(),
+                             GURL(kPendingURL), kPendingTitle,
+                             /*pending_is_visible=*/true);
+
+  const auto [url, title] = GetSavedTabGroupURLAndTitle(&web_state_);
+  EXPECT_EQ(committed_url, url);
+  EXPECT_EQ(web_state_.GetNavigationManager()
+                ->GetLastCommittedItem()
+                ->GetTitleForDisplay(),
+            title);
+  EXPECT_NE(kPendingTitle, title);
+}
+
+// Tests that `GetSavedTabGroupURLAndTitle` returns `GetDefaultUrlAndTitle()`
+// when a tab only has a pre-commit pending navigation.
+TEST_F(TabGroupSyncUtilURLAndTitleTest, PreCommitEmptyURL) {
+  web_state_.SetLastCommittedURL(GURL());
+  web_state_.SetVisibleURL(GURL(kPendingURL));
+  web_state_.SetTitle(kPendingTitle);
+
+  EXPECT_EQ(GetDefaultUrlAndTitle(), GetSavedTabGroupURLAndTitle(&web_state_));
+}
+
+// Tests that `GetSavedTabGroupURLAndTitle` normalizes unsupported committed
+// schemes to `GetDefaultUrlAndTitle()`.
+TEST_F(TabGroupSyncUtilURLAndTitleTest, InvalidCommittedURL) {
+  const auto expected = GetDefaultUrlAndTitle();
+
+  web_state_.SetCurrentURL(GURL(kSettingsURL));
+  web_state_.SetTitle(kSettingsTitle);
+  EXPECT_EQ(expected, GetSavedTabGroupURLAndTitle(&web_state_));
+
+  web_state_.SetCurrentURL(GURL("file:///tmp/test.txt"));
+  web_state_.SetTitle(u"test.txt");
+  EXPECT_EQ(expected, GetSavedTabGroupURLAndTitle(&web_state_));
+}
+
+// Tests that `GetSavedTabGroupURLAndTitle` handles unrealized WebStates without
+// forcing realization.
+TEST_F(TabGroupSyncUtilURLAndTitleTest, UnrealizedWebState) {
+  SessionRestorationService* restoration_service =
+      SessionRestorationServiceFactory::GetForProfile(profile_.get());
+  const auto create_unrealized = [&](const GURL& url,
+                                     const std::u16string& title) {
+    web::proto::WebStateStorage storage = web::CreateWebStateStorage(
+        web::NavigationManager::WebLoadParams(url), title,
+        /*created_with_opener=*/false, web::UserAgentType::MOBILE,
+        base::Time::Now());
+    return restoration_service->CreateUnrealizedWebState(browser_.get(),
+                                                         std::move(storage));
+  };
+
+  std::unique_ptr<web::WebState> valid_web_state = create_unrealized(
+      GURL("https://unrealized.example/"), u"Unrealized Title");
+  ASSERT_FALSE(valid_web_state->IsRealized());
+
+  const auto [valid_url, valid_title] =
+      GetSavedTabGroupURLAndTitle(valid_web_state.get());
+  EXPECT_FALSE(valid_web_state->IsRealized());
+  EXPECT_EQ(GURL("https://unrealized.example/"), valid_url);
+  EXPECT_EQ(u"Unrealized Title", valid_title);
+
+  std::unique_ptr<web::WebState> invalid_web_state =
+      create_unrealized(GURL(kSettingsURL), kSettingsTitle);
+  ASSERT_FALSE(invalid_web_state->IsRealized());
+
+  EXPECT_EQ(GetDefaultUrlAndTitle(),
+            GetSavedTabGroupURLAndTitle(invalid_web_state.get()));
+  EXPECT_FALSE(invalid_web_state->IsRealized());
 }
 
 }  // namespace utils

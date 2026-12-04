@@ -291,11 +291,11 @@ const GURL& FakeWebState::GetVisibleURL() const {
 }
 
 const GURL& FakeWebState::GetLastCommittedURL() const {
-  return url_;
+  return last_committed_url_.has_value() ? *last_committed_url_ : url_;
 }
 
 std::optional<GURL> FakeWebState::GetLastCommittedURLIfTrusted() const {
-  return url_;
+  return GetLastCommittedURL();
 }
 
 void FakeWebState::SetLastActiveTime(base::Time time) {
@@ -519,6 +519,7 @@ bool FakeWebState::IsClosed() const {
 
 void FakeWebState::SetCurrentURL(const GURL& url) {
   url_ = url;
+  last_committed_url_.reset();
 }
 
 void FakeWebState::SetNavigationItemCount(int count) {
@@ -527,6 +528,10 @@ void FakeWebState::SetNavigationItemCount(int count) {
 
 void FakeWebState::SetVisibleURL(const GURL& url) {
   url_ = url;
+}
+
+void FakeWebState::SetLastCommittedURL(GURL url) {
+  last_committed_url_ = std::move(url);
 }
 
 void FakeWebState::SetCanTakeSnapshot(bool can_take_snapshot) {

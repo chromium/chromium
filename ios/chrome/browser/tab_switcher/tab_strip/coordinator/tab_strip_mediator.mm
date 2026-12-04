@@ -421,8 +421,8 @@ NSMutableArray<TabStripItemIdentifier*>* CreateItemIdentifiers(
 
   const web::WebState* const webState =
       afterMoveWebStateList->GetWebStateAt(afterMoveIndex);
-  const std::u16string title = webState->GetTitle();
-  const GURL url = webState->GetVisibleURL();
+  const auto [URL, title] =
+      tab_groups::utils::GetSavedTabGroupURLAndTitle(webState);
 
   {
     // As this is a "undo" the usual mechanisms should be paused as the tab
@@ -441,7 +441,7 @@ NSMutableArray<TabStripItemIdentifier*>* CreateItemIdentifiers(
         localGroupID, savedGroup->saved_tabs()[0].saved_tab_guid(),
         tabID.identifier());
 
-    _tabGroupSyncService->NavigateTab(localGroupID, tabID.identifier(), url,
+    _tabGroupSyncService->NavigateTab(localGroupID, tabID.identifier(), URL,
                                       title);
   }
 }

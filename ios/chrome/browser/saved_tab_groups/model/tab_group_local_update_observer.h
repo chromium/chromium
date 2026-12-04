@@ -38,8 +38,13 @@ class TabGroupLocalUpdateObserver : public BrowserListObserver,
   TabGroupLocalUpdateObserver& operator=(const TabGroupLocalUpdateObserver&) =
       delete;
 
-  // Ignores the synchronisation of `web_state` for its first navigation.
-  void IgnoreNavigationForWebState(web::WebState* web_state);
+  // Ignores the synchronisation of `web_state` for its next navigation.
+  void IgnoreNextNavigationForWebState(web::WebState* web_state);
+
+  // Returns whether the next navigation for `web_state` is currently ignored
+  // (i.e., a sync-initiated navigation is in flight). `web_state` must be
+  // non-null.
+  bool IsNextNavigationIgnoredForWebState(const web::WebState* web_state) const;
 
   // Called to pause propagation of local updates to sync.
   void SetSyncUpdatePaused(bool paused);
@@ -118,7 +123,7 @@ class TabGroupLocalUpdateObserver : public BrowserListObserver,
   // If `true`, don't propagate local updates.
   int sync_update_paused_ = 0;
 
-  // Tracks WebState identifiers that should be ignored for their first
+  // Tracks WebState identifiers that should be ignored for their next
   // navigation.
   std::set<web::WebStateID> ignored_web_state_identifiers_;
 

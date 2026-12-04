@@ -450,10 +450,11 @@ IOSTabGroupSyncDelegate::CreateSavedTabGroupFromLocalGroup(
     int web_state_index = tab_group_range.range_begin() + index;
     web::WebState* web_state = web_state_list->GetWebStateAt(web_state_index);
 
-    SavedTabGroupTab saved_tab(
-        web_state->GetVisibleURL(), web_state->GetTitle(), saved_tab_group_id,
-        std::make_optional(index), /*position=*/std::nullopt,
-        web_state->GetUniqueIdentifier().identifier());
+    const auto [url, title] = utils::GetSavedTabGroupURLAndTitle(web_state);
+    SavedTabGroupTab saved_tab(url, title, saved_tab_group_id,
+                               std::make_optional(index),
+                               /*saved_tab_guid=*/std::nullopt,
+                               web_state->GetUniqueIdentifier().identifier());
     saved_tabs.push_back(saved_tab);
   }
 
@@ -487,7 +488,7 @@ web::WebState* IOSTabGroupSyncDelegate::InsertDistantTab(
   }
   web::WebState* web_state = tab_insertion_browser_agent->InsertWebState(
       web_params, tab_insertion_params);
-  local_update_observer_->IgnoreNavigationForWebState(web_state);
+  local_update_observer_->IgnoreNextNavigationForWebState(web_state);
   return web_state;
 }
 
@@ -496,26 +497,45 @@ void IOSTabGroupSyncDelegate::UpdateLocalWebState(
     web::WebState* web_state,
     LocalTabGroupInfo tab_group_info,
     const SavedTabGroupTab& saved_tab) {
-  // Early return if URLs are the same.
-  if (saved_tab.url() == web_state->GetVisibleURL()) {
+  const GURL& saved_url = saved_tab.url();
+
+  // Early return if the remote URL already matches the visible URL (e.g.,
+  // already loaded or an in-flight sync load for the same URL).
+  if (saved_url == web_state->GetVisibleURL()) {
     return;
   }
 
   // Dont navigate to the new URL if its not valid for sync. We allow local
   // state to differ from sync in this case, especially since we want to honor
   // the local URL after restarts.
-  if (!IsURLValidForSavedTabGroups(saved_tab.url())) {
+  if (!IsURLValidForSavedTabGroups(saved_url)) {
     return;
+  }
+
+  // When a sync-initiated navigation is already in flight on `web_state`, let a
+  // newer remote URL supersede it. Otherwise, keep local user-initiated pending
+  // navigations and non-syncable/pre-commit tabs intact.
+  const bool has_in_flight_sync_navigation =
+      local_update_observer_->IsNextNavigationIgnoredForWebState(web_state);
+  if (!has_in_flight_sync_navigation) {
+    const GURL& last_committed_url = web_state->GetLastCommittedURL();
+    if (saved_url == last_committed_url) {
+      return;
+    }
+    if (!IsURLValidForSavedTabGroups(last_committed_url) &&
+        saved_url == GetDefaultUrlAndTitle().first) {
+      return;
+    }
   }
 
   WebStateList* web_state_list = tab_group_info.web_state_list;
 
   // If the `web_state` is the active index, open and load the updated URL.
   if (web_state_list->active_index() == web_state_index) {
-    local_update_observer_->IgnoreNavigationForWebState(web_state);
+    local_update_observer_->IgnoreNextNavigationForWebState(web_state);
 
     web_state->OpenURL(web::WebState::OpenURLParams(
-        saved_tab.url(), web::Referrer(),
+        saved_url, web::Referrer(),
         ui::mojom::WindowOpenDisposition::kCurrentTab,
         ui::PAGE_TRANSITION_GENERATED, /*is_renderer_initiated=*/false));
     return;

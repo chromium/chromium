@@ -7,6 +7,9 @@
 
 #import <Foundation/Foundation.h>
 
+#import <string>
+#import <utility>
+
 #import "base/memory/raw_ptr.h"
 #import "components/data_sharing/public/group_data.h"
 #import "components/saved_tab_groups/public/types.h"
@@ -15,6 +18,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/web_state.h"
+#import "url/gurl.h"
 
 namespace collaboration {
 class CollaborationService;
@@ -85,6 +89,16 @@ bool ShouldUpdateHistory(web::NavigationContext* navigation_context);
 // Whether the destination URL from a NavigationContext can be saved and
 // can be reloaded later on another machine.
 bool IsSaveableNavigation(web::NavigationContext* navigation_context);
+
+// Returns the committed URL and title of `web_state` suitable for syncing in a
+// saved or shared tab group. Uses `GetLastCommittedURL()` (never a pending
+// navigation's visible URL) and reads the committed navigation item's display
+// title when a pending navigation is visible so pending URLs are not leaked via
+// the title. Falls back to `GetDefaultUrlAndTitle()` if the committed URL is
+// empty or invalid for saved tab groups. Does not force realization of
+// unrealized WebStates. `web_state` must be non-null.
+std::pair<GURL, std::u16string> GetSavedTabGroupURLAndTitle(
+    const web::WebState* web_state);
 
 // Whether the given `tab_group` is shared or not.
 bool IsTabGroupShared(const TabGroup* tab_group,
