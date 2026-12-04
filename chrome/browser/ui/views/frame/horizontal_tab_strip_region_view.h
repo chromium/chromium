@@ -174,6 +174,7 @@ class HorizontalTabStripRegionViewNew : public BaseTabStripRegionView {
   gfx::Point GetLinkDropArrowPosition(
       const BrowserRootView::DropIndex& drop_index,
       DropArrow::Direction* direction) override;
+  void OnGlassFrameEligibilityChanged(bool is_eligible) override;
 
  private:
   void AddTabStripView(std::unique_ptr<views::View> view) override;

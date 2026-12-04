@@ -49,6 +49,9 @@ class TabStripFlatEdgeButton : public views::LabelButton,
 
   void SetForegroundFrameActiveColorId(ui::ColorId color_id);
   void SetForegroundFrameInactiveColorId(ui::ColorId color_id);
+  void SetBackgroundFrameActiveColorId(ui::ColorId color_id);
+  void SetBackgroundFrameInactiveColorId(ui::ColorId color_id);
+  ui::ColorId GetBackgroundColor() const;
 
   void SetExpansionFactor(float factor);
   float GetExpansionFactor() const { return expansion_factor_; }
@@ -78,6 +81,12 @@ class TabStripFlatEdgeButton : public views::LabelButton,
   ui::ColorId foreground_frame_inactive_color_id_for_testing() const {
     return foreground_frame_inactive_color_id_;
   }
+  ui::ColorId background_frame_active_color_id_for_testing() const {
+    return background_frame_active_color_id_;
+  }
+  ui::ColorId background_frame_inactive_color_id_for_testing() const {
+    return background_frame_inactive_color_id_;
+  }
 
  protected:
   // Returns whether the containing browser frame is in condensed mode (e.g.,
@@ -91,7 +100,6 @@ class TabStripFlatEdgeButton : public views::LabelButton,
   void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
 
   ui::ColorId GetForegroundColor() const;
-  ui::ColorId GetBackgroundColor() const;
   gfx::Rect GetButtonBounds() const;
   SkRRect GetButtonShape() const;
   gfx::RoundedCornersF GetButtonCornerRadii() const;
@@ -120,6 +128,8 @@ class TabStripFlatEdgeButton : public views::LabelButton,
   bool paint_transparent_ = false;
   ui::ColorId foreground_frame_active_color_id_;
   ui::ColorId foreground_frame_inactive_color_id_;
+  ui::ColorId background_frame_active_color_id_;
+  ui::ColorId background_frame_inactive_color_id_;
   base::CallbackListSubscription paint_as_active_subscription_;
 
   base::RepeatingClosureList will_invoke_action_callback_list_;

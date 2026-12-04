@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/frame/glass_frame_service.h"
 
 #include "base/callback_list.h"
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -25,13 +26,17 @@
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/chrome_pages.h"
+#include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/views/frame/base_tab_strip_region_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/interaction/browser_elements_views.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
+#include "chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.h"
 #include "chrome/browser/ui/views/tabs/tab_strip.h"
+#include "chrome/browser/ui/views/tabs/tab_strip_control_button.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -46,9 +51,16 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
+#include "ui/color/color_id.h"
+#include "ui/color/color_provider.h"
+#include "ui/gfx/canvas.h"
+#include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/views/background.h"
 #include "ui/views/view_utils.h"
 
 #if BUILDFLAG(IS_MAC)
@@ -77,6 +89,44 @@ class FakeThemeService : public ThemeService {
 
   bool is_using_extension_theme_ = false;
 };
+
+views::View* GetNewTabButton(BrowserWindowInterface* browser) {
+  views::View* const new_tab_button =
+      BrowserElementsViews::From(browser)->GetView(kNewTabButtonElementId);
+  CHECK(new_tab_button);
+  return new_tab_button;
+}
+
+SkColor GetNewTabButtonPaintedBackgroundColor(BrowserWindowInterface* browser) {
+  views::View* const new_tab_button = GetNewTabButton(browser);
+  const gfx::Size size = new_tab_button->size();
+  CHECK(!size.IsEmpty());
+  gfx::Canvas canvas(size, /*image_scale=*/1.0f, /*is_opaque=*/false);
+  if (auto* flat_edge_button =
+          views::AsViewClass<TabStripFlatEdgeButton>(new_tab_button)) {
+    flat_edge_button->OnPaintBackground(&canvas);
+  } else {
+    CHECK(new_tab_button->background());
+    new_tab_button->background()->Paint(&canvas, new_tab_button);
+  }
+  const gfx::Point center = new_tab_button->GetContentsBounds().CenterPoint();
+  return canvas.GetBitmap().getColor(center.x(), center.y());
+}
+
+SkColor GetNewTabButtonBackgroundColor(BrowserWindowInterface* browser) {
+  views::View* const new_tab_button = GetNewTabButton(browser);
+  ui::ColorId color_id;
+  if (auto* flat_edge_button =
+          views::AsViewClass<TabStripFlatEdgeButton>(new_tab_button)) {
+    color_id = flat_edge_button->GetBackgroundColor();
+  } else {
+    auto* control_button =
+        views::AsViewClass<TabStripControlButton>(new_tab_button);
+    CHECK(control_button);
+    color_id = control_button->GetBackgroundColor();
+  }
+  return new_tab_button->GetColorProvider()->GetColor(color_id);
+}
 
 }  // namespace
 
@@ -814,3 +864,66 @@ IN_PROC_BROWSER_TEST_F(GlassFrameServiceInteractiveTest,
   ASSERT_TRUE(base::test::RunUntil([&] { return !browser1_eligible; }));
   EXPECT_TRUE(GlassFrameEligibilityMatchesTabStrip(browser1));
 }
+
+class GlassFrameServiceNewTabButtonInteractiveTest
+    : public GlassFrameServiceInteractiveTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  GlassFrameServiceNewTabButtonInteractiveTest() {
+    scoped_feature_list_.InitWithFeatureState(tabs::kTabStripUnification,
+                                              GetParam());
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Regression test for crbug.com/563561412: NewTabButton must update its
+// background when glass frame eligibility changes (e.g., when a third-party
+// extension theme is installed or removed).
+IN_PROC_BROWSER_TEST_P(GlassFrameServiceNewTabButtonInteractiveTest,
+                       BackgroundUpdatesOnExtensionTheme) {
+  if (!features::IsGlassFrameEnabled()) {
+    GTEST_SKIP();
+  }
+
+  GlassFrameService* const glass_frame_service =
+      GlassFrameService::GetInstance();
+  ASSERT_TRUE(glass_frame_service->IsBrowserWindowEligible(browser()));
+
+  // Initially the browser window is eligible for glass, so NewTabButton paints
+  // transparently.
+  EXPECT_EQ(GetNewTabButtonPaintedBackgroundColor(browser()),
+            SK_ColorTRANSPARENT);
+
+  FakeThemeService* const fake_theme_service = static_cast<FakeThemeService*>(
+      ThemeServiceFactory::GetForProfile(browser()->GetProfile()));
+  ASSERT_TRUE(fake_theme_service);
+
+  // Installing an extension theme makes the browser window ineligible for
+  // glass, so NewTabButton must update to its non-glass background color.
+  fake_theme_service->set_using_extension_theme(true);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !glass_frame_service->IsBrowserWindowEligible(browser());
+  }));
+  const SkColor expected_non_glass_bg =
+      GetNewTabButtonBackgroundColor(browser());
+  EXPECT_NE(expected_non_glass_bg, SK_ColorTRANSPARENT);
+  EXPECT_EQ(GetNewTabButtonPaintedBackgroundColor(browser()),
+            expected_non_glass_bg);
+
+  // Removing the extension theme restores glass eligibility and transparency.
+  fake_theme_service->set_using_extension_theme(false);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return glass_frame_service->IsBrowserWindowEligible(browser()); }));
+  EXPECT_EQ(GetNewTabButtonPaintedBackgroundColor(browser()),
+            SK_ColorTRANSPARENT);
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         GlassFrameServiceNewTabButtonInteractiveTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "UnifiedTabStrip"
+                                             : "LegacyTabStrip";
+                         });

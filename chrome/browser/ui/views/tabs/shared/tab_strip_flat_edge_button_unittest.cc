@@ -187,6 +187,23 @@ TEST_F(TabStripFlatEdgeButtonTest, ForegroundFrameColorIds) {
             kColorNewTabButtonCRForegroundFrameInactive);
 }
 
+TEST_F(TabStripFlatEdgeButtonTest, BackgroundFrameColorIds) {
+  EXPECT_EQ(button_->background_frame_active_color_id_for_testing(),
+            kColorNewTabButtonCRBackgroundFrameActive);
+  EXPECT_EQ(button_->background_frame_inactive_color_id_for_testing(),
+            kColorNewTabButtonCRBackgroundFrameInactive);
+
+  button_->SetBackgroundFrameActiveColorId(
+      kColorNewTabButtonBackgroundFrameActive);
+  EXPECT_EQ(button_->background_frame_active_color_id_for_testing(),
+            kColorNewTabButtonBackgroundFrameActive);
+
+  button_->SetBackgroundFrameInactiveColorId(
+      kColorNewTabButtonBackgroundFrameInactive);
+  EXPECT_EQ(button_->background_frame_inactive_color_id_for_testing(),
+            kColorNewTabButtonBackgroundFrameInactive);
+}
+
 TEST_F(TabStripFlatEdgeButtonTest, SetOuterInsetsUpdatesPreferredSizeAndMask) {
   std::unique_ptr<views::Widget> widget =
       CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);

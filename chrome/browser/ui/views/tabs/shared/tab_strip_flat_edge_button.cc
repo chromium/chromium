@@ -75,7 +75,11 @@ TabStripFlatEdgeButton::TabStripFlatEdgeButton()
     : foreground_frame_active_color_id_(
           kColorTabSearchButtonCRForegroundFrameActive),
       foreground_frame_inactive_color_id_(
-          kColorTabSearchButtonCRForegroundFrameInactive) {
+          kColorTabSearchButtonCRForegroundFrameInactive),
+      background_frame_active_color_id_(
+          kColorNewTabButtonCRBackgroundFrameActive),
+      background_frame_inactive_color_id_(
+          kColorNewTabButtonCRBackgroundFrameInactive) {
   SetEventTargeter(std::make_unique<views::ViewTargeter>(this));
   ConfigureInkDrop(
       this, std::make_unique<views::RoundRectHighlightPathGenerator>(
@@ -239,6 +243,7 @@ void TabStripFlatEdgeButton::OnThemeChanged() {
                    : kColorTabStripControlButtonInkDropFrameInactive,
       frame_active ? kColorTabStripControlButtonInkDropRipple
                    : kColorTabStripControlButtonInkDropRippleFrameInactive);
+  SchedulePaint();
 }
 
 bool TabStripFlatEdgeButton::GetHitTestMask(SkPath* mask) const {
@@ -349,6 +354,24 @@ void TabStripFlatEdgeButton::SetForegroundFrameInactiveColorId(
   OnThemeChanged();
 }
 
+void TabStripFlatEdgeButton::SetBackgroundFrameActiveColorId(
+    ui::ColorId color_id) {
+  if (background_frame_active_color_id_ == color_id) {
+    return;
+  }
+  background_frame_active_color_id_ = color_id;
+  SchedulePaint();
+}
+
+void TabStripFlatEdgeButton::SetBackgroundFrameInactiveColorId(
+    ui::ColorId color_id) {
+  if (background_frame_inactive_color_id_ == color_id) {
+    return;
+  }
+  background_frame_inactive_color_id_ = color_id;
+  SchedulePaint();
+}
+
 ui::ColorId TabStripFlatEdgeButton::GetForegroundColor() const {
   return GetWidget() && GetWidget()->ShouldPaintAsActive()
              ? foreground_frame_active_color_id_
@@ -357,8 +380,8 @@ ui::ColorId TabStripFlatEdgeButton::GetForegroundColor() const {
 
 ui::ColorId TabStripFlatEdgeButton::GetBackgroundColor() const {
   return GetWidget() && GetWidget()->ShouldPaintAsActive()
-             ? kColorNewTabButtonCRBackgroundFrameActive
-             : kColorNewTabButtonCRBackgroundFrameInactive;
+             ? background_frame_active_color_id_
+             : background_frame_inactive_color_id_;
 }
 
 gfx::RoundedCornersF TabStripFlatEdgeButton::GetButtonCornerRadii() const {

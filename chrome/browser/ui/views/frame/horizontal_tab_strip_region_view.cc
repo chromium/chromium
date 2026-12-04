@@ -759,7 +759,10 @@ HorizontalTabStripRegionViewNew::HorizontalTabStripRegionViewNew(
         browser, TabStripControlButton::kButtonSize.width(),
         TabStripControlButton::kIconSize,
         TabStripControlButton::kButtonSize.width() / 2.0f);
-    new_tab_button->SetPaintTransparent(true);
+    new_tab_button->SetBackgroundFrameActiveColorId(
+        kColorNewTabButtonBackgroundFrameActive);
+    new_tab_button->SetBackgroundFrameInactiveColorId(
+        kColorNewTabButtonBackgroundFrameInactive);
     new_tab_button->SetForegroundFrameActiveColorId(
         kColorTabForegroundInactiveFrameActive);
     new_tab_button->SetForegroundFrameInactiveColorId(
@@ -1150,6 +1153,14 @@ void HorizontalTabStripRegionViewNew::AdjustViewBoundsRect(View* view,
   const gfx::Rect new_bounds =
       gfx::Rect(gfx::Point(x, GetInsets().top()), view_size);
   view->SetBoundsRect(new_bounds);
+}
+
+void HorizontalTabStripRegionViewNew::OnGlassFrameEligibilityChanged(
+    bool is_eligible) {
+  BaseTabStripRegionView::OnGlassFrameEligibilityChanged(is_eligible);
+  if (new_tab_button_) {
+    new_tab_button_->SetPaintTransparent(is_eligible);
+  }
 }
 
 BEGIN_METADATA(HorizontalTabStripRegionViewNew)
