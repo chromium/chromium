@@ -245,14 +245,14 @@ TEST_F(ActuationInterventionViewTest, TestTextInputLayout) {
   EXPECT_NSEQ(delegate_.submittedText, @"typed_answer");
 }
 
-// Tests that replacing a focused text input intervention hides and unfocuses
-// its input plate.
+// Tests that a text input intervention focuses its input plate, and that
+// replacing it hides and unfocuses the plate.
 TEST_F(ActuationInterventionViewTest, TestTextInputFocus) {
   ScopedKeyWindow scoped_key_window;
   [scoped_key_window.Get() addSubview:view_];
 
   [view_ configureWithData:[ActuationInterventionData inputItem]];
-  ASSERT_TRUE([InputPlate() becomeFirstResponder]);
+  ASSERT_TRUE(InputPlate().isFirstResponder);
 
   [view_ configureWithData:[ActuationInterventionData
                                rowItemWithActions:@[ Action(@"Done") ]]];

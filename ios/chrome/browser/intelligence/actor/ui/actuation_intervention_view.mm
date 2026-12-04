@@ -91,6 +91,10 @@ using intelligence::actor::kSpacingSmall;
     // TODO(crbug.com/578069792): Also resign when the minimized worklog hides
     // this view.
     [_inputPlateView resignFirstResponder];
+  } else {
+    // The plate is revealed by a user tap, which expects to start typing. No-op
+    // while this view is not in a window.
+    [_inputPlateView becomeFirstResponder];
   }
 }
 

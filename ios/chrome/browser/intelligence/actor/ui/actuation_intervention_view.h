@@ -40,7 +40,8 @@
 - (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 
 // Configures the view with a model data. Passing `nil` hides the view. Clears
-// the input plate, and unfocuses it unless `data` is a `kInput` intervention.
+// the input plate, and focuses it if `data` is a `kInput` intervention or
+// unfocuses it otherwise.
 - (void)configureWithData:(ActuationInterventionData*)data;
 
 @end

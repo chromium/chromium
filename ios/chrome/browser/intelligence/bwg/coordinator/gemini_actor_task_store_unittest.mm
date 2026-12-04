@@ -269,7 +269,7 @@ class GeminiActorTaskStoreTest : public PlatformTest {
 
   // Interrupts `task_id` for clarification, replying to `result`, and delivers
   // its updates.
-  void RequestClarification(
+  void InterruptForClarification(
       actor::ActorTaskId task_id,
       base::test::TestFuture<
           actor::InterventionResult<actor::InterruptTaskResult>>& result) {
@@ -278,6 +278,17 @@ class GeminiActorTaskStoreTest : public PlatformTest {
         actor::ClarificationInterrupt{.message = kClarificationMessage},
         result.GetCallback());
     actor::FlushCurrentSequence();
+  }
+
+  // Interrupts `task_id` for clarification like `InterruptForClarification`,
+  // then taps "Answer" to reveal the input.
+  void RequestClarification(
+      actor::ActorTaskId task_id,
+      base::test::TestFuture<
+          actor::InterventionResult<actor::InterruptTaskResult>>& result) {
+    InterruptForClarification(task_id, result);
+    [store_ resolveInterventionWithAction:observer_.intervention.actions
+                                              .firstObject];
   }
 
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -973,25 +984,42 @@ TEST_F(GeminiActorTaskStoreTest, ConfirmationInterruptShowsInterventionCard) {
 }
 
 // Tests that a clarification interrupt appends its question to the worklog and
-// shows an input intervention.
+// shows an "Answer" button, which reveals an input intervention while keeping
+// the task waiting on the user.
 TEST_F(GeminiActorTaskStoreTest,
        ClarificationInterruptAppendsQuestionAndShowsInput) {
   AttachAndRegister();
   base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
       result;
-  RequestClarification(task_id_, result);
+  InterruptForClarification(task_id_, result);
 
   EXPECT_FALSE(result.IsReady());
   EXPECT_EQ(actor_service_->GetActiveTaskState(), kWaitingOnUser);
   ActuationWorklogItem* question = observer_.items.lastObject;
-  EXPECT_EQ(question.style, ActuationWorklogItemStyle::kFreeform);
-  EXPECT_NSEQ(question.title, @(kClarificationMessage));
+  EXPECT_EQ(question.style, ActuationWorklogItemStyle::kLabeledFreeform);
+  EXPECT_NSEQ(
+      question.title,
+      l10n_util::GetNSString(IDS_IOS_GEMINI_ACTUATION_CLARIFICATION_TITLE));
+  EXPECT_NSEQ(question.subtitle, @(kClarificationMessage));
+  ActuationInterventionData* answer_row = observer_.intervention;
+  ASSERT_NE(answer_row, nil);
+  EXPECT_EQ(answer_row.type, ActuationInterventionType::kRow);
+  ASSERT_EQ(answer_row.actions.count, 1u);
+  EXPECT_EQ(answer_row.actions.firstObject.identifier,
+            InterventionActionIdentifier::kAnswer);
+
+  [store_ resolveInterventionWithAction:answer_row.actions.firstObject];
+
   ASSERT_NE(observer_.intervention, nil);
   EXPECT_EQ(observer_.intervention.type, ActuationInterventionType::kInput);
+  EXPECT_EQ(observer_.items.lastObject, question);
+  actor::FlushCurrentSequence();
+  EXPECT_FALSE(result.IsReady());
+  EXPECT_EQ(actor_service_->GetActiveTaskState(), kWaitingOnUser);
 }
 
 // Tests that answering a clarification clears the input, keeps the question in
-// the worklog, replies the answer and resumes the task.
+// the worklog followed by the answer, replies the answer and resumes the task.
 TEST_F(GeminiActorTaskStoreTest, AnsweringClarificationResumesTask) {
   AttachAndRegister();
   base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
@@ -1000,10 +1028,19 @@ TEST_F(GeminiActorTaskStoreTest, AnsweringClarificationResumesTask) {
   ASSERT_NE(observer_.intervention, nil);
   ActuationInterventionData* input = observer_.intervention;
   ActuationWorklogItem* question = observer_.items.lastObject;
+  const NSUInteger count_before_answer = observer_.items.count;
 
   [store_ resolveIntervention:input withReply:@"Medium"];
   EXPECT_EQ(observer_.intervention, nil);
-  EXPECT_EQ(observer_.items.lastObject, question);
+  ASSERT_EQ(observer_.items.count, count_before_answer + 1);
+  EXPECT_EQ(observer_.items[count_before_answer - 1], question);
+  ActuationWorklogItem* answer = observer_.items.lastObject;
+  EXPECT_EQ(answer.style, ActuationWorklogItemStyle::kLabeled);
+  EXPECT_NSEQ(answer.title, l10n_util::GetNSString(
+                                IDS_IOS_ACTOR_WORKLOG_USER_RESPONDED_TITLE));
+  EXPECT_NSEQ(
+      answer.subtitle,
+      l10n_util::GetNSStringF(IDS_IOS_ACTOR_WORKLOG_USER_RESPONSE, u"Medium"));
   const NSUInteger item_count = observer_.items.count;
   const NSUInteger update_count = observer_.updateCount;
 
@@ -1022,7 +1059,7 @@ TEST_F(GeminiActorTaskStoreTest, AnsweringClarificationResumesTask) {
 }
 
 // Tests that a task update repeating the step before a clarification is still
-// appended after the question, replacing the question as the latest item.
+// appended after the question and its answer, as the latest item.
 TEST_F(GeminiActorTaskStoreTest, TaskUpdateRepeatedAfterClarificationAppends) {
   AttachAndRegister();
   ExecuteTool(kClick, @"Selecting options");
@@ -1035,7 +1072,7 @@ TEST_F(GeminiActorTaskStoreTest, TaskUpdateRepeatedAfterClarificationAppends) {
   ASSERT_TRUE(result.Get().has_value());
 
   ExecuteTool(kClick, @"Selecting options");
-  EXPECT_EQ(observer_.items.count, count_before_question + 2);
+  EXPECT_EQ(observer_.items.count, count_before_question + 3);
   EXPECT_EQ(observer_.items.lastObject.style,
             ActuationWorklogItemStyle::kSimple);
   EXPECT_NSEQ(observer_.items.lastObject.title, @"Selecting options");
@@ -1104,8 +1141,9 @@ TEST_F(GeminiActorTaskStoreTest, RepeatedQuestionIsNotDuplicated) {
       task_id_, actor::ClarificationInterrupt{.message = "Which color?"},
       other_result.GetCallback());
   actor::FlushCurrentSequence();
-  EXPECT_EQ(observer_.items.count, item_count + 1);
-  EXPECT_NSEQ(observer_.items.lastObject.title, @"Which color?");
+  // The answer, then the new question.
+  EXPECT_EQ(observer_.items.count, item_count + 2);
+  EXPECT_NSEQ(observer_.items.lastObject.subtitle, @"Which color?");
 }
 
 // Tests that a reply for a pending non-input intervention (e.g. a card) is
@@ -1172,6 +1210,24 @@ TEST_F(GeminiActorTaskStoreTest, ActionWhileClarifyingIsIgnored) {
   EXPECT_EQ(actor_service_->GetActiveTaskState(), kWaitingOnUser);
 }
 
+// Tests that a reply passed with the "Answer" row, before the input is
+// revealed, is ignored and leaves the clarification pending.
+TEST_F(GeminiActorTaskStoreTest, ReplyForAnswerRowIsIgnored) {
+  AttachAndRegister();
+  base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
+      result;
+  InterruptForClarification(task_id_, result);
+  ActuationInterventionData* answer_row = observer_.intervention;
+  ASSERT_EQ(answer_row.type, ActuationInterventionType::kRow);
+
+  [store_ resolveIntervention:answer_row withReply:@"Medium"];
+
+  EXPECT_EQ(observer_.intervention, answer_row);
+  actor::FlushCurrentSequence();
+  EXPECT_FALSE(result.IsReady());
+  EXPECT_EQ(actor_service_->GetActiveTaskState(), kWaitingOnUser);
+}
+
 // Tests that replacing or disconnecting a pending clarification discards its
 // completion without invoking it, keeps the question in the worklog, and
 // ignores a late reply.
@@ -1186,6 +1242,8 @@ TEST_F(GeminiActorTaskStoreTest, ClarificationCancellation) {
                                first_completion_called = true;
                              }];
   ActuationWorklogItem* first_question = observer_.items.lastObject;
+  [store_
+      resolveInterventionWithAction:observer_.intervention.actions.firstObject];
   ActuationInterventionData* first_input = observer_.intervention;
   ASSERT_EQ(first_input.type, ActuationInterventionType::kInput);
 
@@ -1218,6 +1276,8 @@ TEST_F(GeminiActorTaskStoreTest, ClarificationCancellation) {
                                      result) {
                                second_completion_called = true;
                              }];
+  [store_
+      resolveInterventionWithAction:observer_.intervention.actions.firstObject];
   ActuationInterventionData* second_input = observer_.intervention;
   ASSERT_EQ(second_input.type, ActuationInterventionType::kInput);
 

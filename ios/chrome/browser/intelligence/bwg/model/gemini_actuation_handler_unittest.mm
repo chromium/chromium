@@ -85,6 +85,9 @@ constexpr int32_t kOtherFakeWebStateID = 456;
 // Message carried by the confirmation yield actions under test.
 NSString* const kConfirmationMessage = @"Please confirm this purchase.";
 
+// Message carried by the clarification yield actions under test.
+NSString* const kClarificationMessage = @"Which Mercury do you mean?";
+
 // Test task title and chat message constants.
 NSString* const kTestTaskTitle = @"Test Task";
 NSString* const kTestChatMessage = @"Start task";
@@ -217,6 +220,16 @@ class GeminiActuationHandlerTest : public PlatformTest {
   GeminiActuationRequest* CreateConfirmationRequest(NSString* message) {
     GeminiYieldAction* yield_action = [[GeminiYieldAction alloc]
         initWithReason:GeminiYieldReason::kConfirmation];
+    yield_action.messageToUser = message;
+    return [[GeminiActuationRequest alloc] initWithActionProtos:nil
+                                                     taskUpdate:nil
+                                                    yieldAction:yield_action];
+  }
+
+  // Returns a `kClarification` yield request carrying `message`.
+  GeminiActuationRequest* CreateClarificationRequest(NSString* message) {
+    GeminiYieldAction* yield_action = [[GeminiYieldAction alloc]
+        initWithReason:GeminiYieldReason::kClarification];
     yield_action.messageToUser = message;
     return [[GeminiActuationRequest alloc] initWithActionProtos:nil
                                                      taskUpdate:nil
@@ -1142,11 +1155,66 @@ TEST_F(
   ExpectConfirmedResponse(future1.Get());
 }
 
-// Tests that `dispatchActuationRequest` responds with `kNotImplemented` to the
-// unsupported `kClarification` reason.
+// Tests that a `kClarification` yield asks the user through the intervention
+// delegate and resolves with the user's answer and a tab observation.
 TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_Yield_Clarification) {
-  TestYieldReasonRejected(GeminiYieldReason::kClarification);
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+  FakeActorTaskInterventionDelegate* delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  actor_service_->SetTaskInterventionDelegate(task_id, delegate);
+
+  base::test::TestFuture<GeminiActuationResponse*> future;
+  [handler
+      dispatchActuationRequest:CreateClarificationRequest(kClarificationMessage)
+                     forTaskID:task_id
+               completionBlock:GetCompletionBlock(future)];
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return delegate.hasPendingClarification || future.IsReady(); }));
+
+  EXPECT_NSEQ(kClarificationMessage, delegate.clarificationMessage);
+  // The request stays pending until the user answers.
+  EXPECT_FALSE(future.IsReady());
+  ASSERT_TRUE(delegate.hasPendingClarification);
+
+  [delegate runClarificationCompletionWithAnswer:@"typed_answer"];
+
+  GeminiActuationResponse* response = future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kOk, response.resultCode);
+  EXPECT_NSEQ(@"typed_answer", response.userResponse);
+  ASSERT_NE(nil, response.serializedActionsResult);
+  optimization_guide::proto::ActionsResult actions_result;
+  ASSERT_TRUE(
+      actions_result.ParseFromArray([response.serializedActionsResult bytes],
+                                    [response.serializedActionsResult length]));
+  ASSERT_EQ(1, actions_result.tabs_size());
+  EXPECT_EQ(kFakeWebStateID, actions_result.tabs(0).id());
+}
+
+// Tests that a `kClarification` yield with no message is rejected with
+// `kArgumentsInvalid` without asking, leaving the task live.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchGeminiActuationRequest_Yield_Clarification_NoMessage) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+  FakeActorTaskInterventionDelegate* delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  actor_service_->SetTaskInterventionDelegate(task_id, delegate);
+
+  base::test::TestFuture<GeminiActuationResponse*> future;
+  [handler dispatchActuationRequest:CreateClarificationRequest(/*message=*/nil)
+                          forTaskID:task_id
+                    completionBlock:GetCompletionBlock(future)];
+
+  GeminiActuationResponse* response = future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kArgumentsInvalid,
+            response.resultCode);
+  actor::FlushCurrentSequence();
+  EXPECT_FALSE(delegate.hasPendingClarification);
+  EXPECT_NE(std::nullopt, actor_service_->GetActiveTaskState());
 }
 
 // Tests that `dispatchActuationRequest` responds with `kNotImplemented` to the
