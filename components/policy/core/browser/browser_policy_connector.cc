@@ -211,4 +211,12 @@ void BrowserPolicyConnector::RegisterPrefs(PrefRegistrySimple* registry) {
       policy_prefs::kCloudManagementEnrollmentMandatory, false);
 }
 
+// static
+void BrowserPolicyConnector::RegisterProfilePrefs(
+    PrefRegistrySimple* registry) {
+  registry->RegisterIntegerPref(
+      policy_prefs::kUserPolicyRefreshRate,
+      CloudPolicyRefreshScheduler::kDefaultRefreshDelayMs);
+}
+
 }  // namespace policy
