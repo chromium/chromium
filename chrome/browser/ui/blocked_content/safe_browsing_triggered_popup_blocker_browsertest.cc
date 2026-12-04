@@ -24,7 +24,6 @@
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/back_forward_cache/back_forward_cache_disable.h"
 #include "components/blocked_content/popup_blocker_tab_helper.h"
 #include "components/content_settings/browser/page_specific_content_settings.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
@@ -43,7 +42,6 @@
 #include "components/subresource_filter/core/browser/subresource_filter_features.h"
 #include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/render_frame_host.h"
-#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/browser_test.h"
@@ -762,31 +760,45 @@ INSTANTIATE_TEST_SUITE_P(All,
                          SafeBrowsingTriggeredInterceptingBrowserTest,
                          ::testing::Bool());
 
+// Verifies that an abusive page committed while enforcement is enabled is
+// stored in the back-forward cache and still blocks popups once restored,
+// since its Safe Browsing verdict is kept in per-page data.
 IN_PROC_BROWSER_TEST_P(SafeBrowsingTriggeredPopupBlockerBrowserTest,
-                       AbusivePagesAreNotPutIntoBackForwardCache) {
-  content::BackForwardCacheDisabledTester back_forward_cache_tester;
-  const GURL a_url(embedded_test_server()->GetURL("a.com", "/title1.html"));
+                       AbusivePageBlocksPopupAfterBackForwardCacheRestore) {
+  if (!content::BackForwardCache::IsBackForwardCacheFeatureEnabled()) {
+    GTEST_SKIP();
+  }
+
+  const char kWindowOpenPath[] = "/subresource_filter/window_open.html";
+  const GURL a_url(embedded_test_server()->GetURL("a.com", kWindowOpenPath));
   const GURL b_url(embedded_test_server()->GetURL("b.com", "/title1.html"));
   ConfigureAsAbusive(a_url);
 
-  // Navigate to an abusive page.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), a_url));
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(web_contents, a_url));
+  content::RenderFrameHostWrapper rfh_a(web_contents->GetPrimaryMainFrame());
 
-  content::RenderFrameHost* main_frame = browser()
-                                             ->GetTabStripModel()
-                                             ->GetActiveWebContents()
-                                             ->GetPrimaryMainFrame();
-  int main_frame_process_id = main_frame->GetProcess()->GetDeprecatedID();
-  int main_frame_routing_id = main_frame->GetRoutingID();
+  // Navigate away before attempting any popup: a blocked popup makes
+  // `PopupBlockerTabHelper` opt the page out of the back-forward cache.
+  ASSERT_TRUE(content::NavigateToURL(web_contents, b_url));
+  ASSERT_FALSE(rfh_a.IsDestroyed());
+  ASSERT_EQ(content::RenderFrameHost::LifecycleState::kInBackForwardCache,
+            rfh_a->GetLifecycleState());
 
-  // Navigate away from the abusive page. This should block bfcache.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), b_url));
+  base::HistogramTester histogram_tester;
+  ASSERT_TRUE(content::HistoryGoBack(web_contents));
+  ASSERT_EQ(rfh_a.get(), web_contents->GetPrimaryMainFrame());
 
-  EXPECT_TRUE(back_forward_cache_tester.IsDisabledForFrameWithReason(
-      main_frame_process_id, main_frame_routing_id,
-      back_forward_cache::DisabledReason(
-          back_forward_cache::DisabledReasonId::
-              kSafeBrowsingTriggeredPopupBlocker)));
+  EXPECT_EQ(false, content::EvalJs(web_contents, "openWindow()"));
+  EXPECT_TRUE(PageSpecificContentSettings::GetForFrame(
+                  web_contents->GetPrimaryMainFrame())
+                  ->IsContentBlocked(ContentSettingsType::POPUPS));
+  histogram_tester.ExpectBucketCount(
+      "ContentSettings.Popups.StrongBlockerActions",
+      std::to_underlying(
+          blocked_content::SafeBrowsingTriggeredPopupBlocker::Action::kBlocked),
+      1);
 }
 
 // Tests that the popup blocker UI is shown when a sub frame tries to

@@ -735,7 +735,7 @@ TEST_F(SafeBrowsingTriggeredPopupBlockerDisabledAtCreationTest,
 }
 
 TEST_F(SafeBrowsingTriggeredPopupBlockerDisabledAtCreationTest,
-       DisabledPolicyEnforceSiteKeepsBackForwardCache) {
+       EnforceSiteKeepsBackForwardCacheRegardlessOfPolicy) {
   content::BackForwardCacheDisabledTester back_forward_cache_tester;
   const content::BackForwardCache::DisabledReason reason =
       back_forward_cache::DisabledReason(
@@ -754,8 +754,7 @@ TEST_F(SafeBrowsingTriggeredPopupBlockerDisabledAtCreationTest,
   EXPECT_FALSE(back_forward_cache_tester.IsDisabledForFrameWithReason(
       disabled_policy_process_id, disabled_policy_frame_id, reason));
 
-  // Verify that enabling the policy disables BFCache on subsequent ENFORCE
-  // commits.
+  // Verify that ENFORCE commits stay eligible once the policy is enabled.
   pref_service_.SetManagedPref(prefs::kAbusiveExperienceInterventionEnforce,
                                base::Value(true));
 
@@ -765,7 +764,7 @@ TEST_F(SafeBrowsingTriggeredPopupBlockerDisabledAtCreationTest,
   const int enabled_policy_frame_id = main_rfh()->GetRoutingID();
   NavigateAndCommit(other_url);
 
-  EXPECT_TRUE(back_forward_cache_tester.IsDisabledForFrameWithReason(
+  EXPECT_FALSE(back_forward_cache_tester.IsDisabledForFrameWithReason(
       enabled_policy_process_id, enabled_policy_frame_id, reason));
 }
 
