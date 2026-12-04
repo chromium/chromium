@@ -6,6 +6,7 @@
 #define BASE_METRICS_FIELD_TRIAL_PARAMS_H_
 
 #include <array>
+#include <cstdint>
 #include <map>
 #include <string>
 
@@ -23,7 +24,10 @@ namespace base {
 
 namespace internal {
 
-BASE_EXPORT bool IsFeatureParamWithCacheEnabled();
+// Returns the active FeatureList's non-zero caching context when
+// `kFeatureParamWithCache` is enabled, or 0 when parameter caching is disabled
+// or unavailable (e.g., before a non-early FeatureList is installed).
+BASE_EXPORT uint16_t GetFeatureParamCachingContext();
 
 // A traits struct to manage the type for the default value in the following
 // FeatureParam<> template. `std::string` needs to use a string literal instead
@@ -109,10 +113,15 @@ struct FeatureParam {
                     std::is_same_v<base::TimeDelta, T>,
                 "Unsupported FeatureParam<> type");
 
+  using CacheStorageType =
+      typename internal::FeatureParamTraits<T>::CacheStorageType;
+  using CacheGetter = const CacheStorageType* (*)(const FeatureParam<T>*,
+                                                  uint16_t);
+
   constexpr FeatureParam(const Feature* feature,
                          const char* name,
                          DefaultValueType default_value,
-                         T (*cache_getter)(const FeatureParam<T>*) = nullptr)
+                         CacheGetter cache_getter = nullptr)
       : feature(feature),
         name(name),
         default_value(default_value),
@@ -121,9 +130,15 @@ struct FeatureParam {
   // Calling Get() or GetWithoutCache() will activate the field trial associated
   // with |feature|. See GetFieldTrialParamValueByFeature() for more details.
   BASE_EXPORT T Get() const {
-    if (internal::IsFeatureParamWithCacheEnabled() && cache_getter &&
-        !feature->IsRuntimeMutable()) {
-      return cache_getter(this);
+    if (cache_getter && !feature->IsRuntimeMutable()) {
+      if (const uint16_t caching_context =
+              internal::GetFeatureParamCachingContext();
+          caching_context != 0) {
+        if (const CacheStorageType* cached =
+                cache_getter(this, caching_context)) {
+          return internal::FeatureParamTraits<T>::FromCacheStorageType(*cached);
+        }
+      }
     }
     return GetWithoutCache();
   }
@@ -137,7 +152,7 @@ struct FeatureParam {
   RAW_PTR_EXCLUSION const Feature* const feature;
   const char* const name;
   const DefaultValueType default_value;
-  T (*const cache_getter)(const FeatureParam<T>*);
+  const CacheGetter cache_getter;
 };
 
 // Declarations for GetWithoutCache() specializations and explicit
@@ -194,13 +209,14 @@ struct FeatureParam<Enum, true> {
     const char* const name;
   };
 
+  using CacheGetter = const Enum* (*)(const FeatureParam<Enum>*, uint16_t);
+
   template <size_t option_count>
-  constexpr FeatureParam(
-      const Feature* feature,
-      const char* name,
-      const Enum default_value,
-      const std::array<Option, option_count>& options_array,
-      Enum (*cache_getter)(const FeatureParam<Enum>*) = nullptr)
+  constexpr FeatureParam(const Feature* feature,
+                         const char* name,
+                         const Enum default_value,
+                         const std::array<Option, option_count>& options_array,
+                         CacheGetter cache_getter = nullptr)
       : feature(feature),
         name(name),
         default_value(default_value),
@@ -210,12 +226,11 @@ struct FeatureParam<Enum, true> {
   }
 
   template <size_t option_count>
-  constexpr FeatureParam(
-      const Feature* feature,
-      const char* name,
-      const Enum default_value,
-      const Option (*options_array)[option_count],
-      Enum (*cache_getter)(const FeatureParam<Enum>*) = nullptr)
+  constexpr FeatureParam(const Feature* feature,
+                         const char* name,
+                         const Enum default_value,
+                         const Option (*options_array)[option_count],
+                         CacheGetter cache_getter = nullptr)
       : feature(feature),
         name(name),
         default_value(default_value),
@@ -227,9 +242,14 @@ struct FeatureParam<Enum, true> {
   // Calling Get() or GetWithoutCache() will activate the field trial associated
   // with |feature|. See GetFieldTrialParamValueByFeature() for more details.
   Enum Get() const {
-    if (internal::IsFeatureParamWithCacheEnabled() && cache_getter &&
-        !feature->IsRuntimeMutable()) {
-      return cache_getter(this);
+    if (cache_getter && !feature->IsRuntimeMutable()) {
+      if (const uint16_t caching_context =
+              internal::GetFeatureParamCachingContext();
+          caching_context != 0) {
+        if (const Enum* cached = cache_getter(this, caching_context)) {
+          return *cached;
+        }
+      }
     }
     return GetWithoutCache();
   }
@@ -252,7 +272,7 @@ struct FeatureParam<Enum, true> {
   const char* const name;
   const Enum default_value;
   const raw_span<const Option> options;
-  Enum (*const cache_getter)(const FeatureParam<Enum>*);
+  const CacheGetter cache_getter;
 };
 
 // Unescapes special characters from the given string. Used in

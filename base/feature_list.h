@@ -6,6 +6,7 @@
 #define BASE_FEATURE_LIST_H_
 
 #include <compare>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -651,6 +652,15 @@ class BASE_EXPORT FeatureList {
 
   // Allow Accessor to access GetOverrideStateByFeatureName().
   friend class Accessor;
+
+  // Allow `internal::GetFeatureParamCachingContext()` to query the active
+  // caching context without exposing it as part of `FeatureList`'s public API.
+  friend uint16_t internal::GetFeatureParamCachingContext();
+
+  // Returns the non-zero caching context (generation ID) of the active
+  // `FeatureList`, or 0 if no `FeatureList` is installed or the active instance
+  // is an early-access instance.
+  static uint16_t GetCachingContext();
 
   struct OverrideEntry {
     // The overridden enable (on/off) state of the feature.

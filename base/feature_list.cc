@@ -1104,6 +1104,15 @@ bool FeatureList::IsRuntimeMutabilityEnabledForTesting(
   return runtime_mutable_overrides_.contains(feature.name);
 }
 
+// static
+uint16_t FeatureList::GetCachingContext() {
+  if (!g_feature_list_instance ||
+      g_feature_list_instance->IsEarlyAccessInstance()) {
+    return 0;
+  }
+  return g_feature_list_instance->caching_context_;
+}
+
 void FeatureList::AddEarlyAllowedFeatureForTesting(std::string feature_name) {
   CHECK(IsEarlyAccessInstance());
   allowed_feature_names_.insert(std::move(feature_name));

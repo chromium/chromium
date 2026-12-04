@@ -4,6 +4,7 @@
 
 #include "base/memory_coordinator/memory_coordinator_features.h"
 
+#include <cstdint>
 #include <optional>
 
 #include "base/memory_coordinator/traits.h"
@@ -57,14 +58,22 @@ std::optional<internal::MemoryConsumerMode> GetMemoryConsumerModeOverride(
     return it->second;
   };
 
-  // Like BASE_FEATURE_PARAM, cache the parsed overrides unless the param cache
-  // is disabled, which ScopedFeatureList does when it overrides params.
-  if (!internal::IsFeatureParamWithCacheEnabled()) {
-    return find_mode(internal::ParseMemoryConsumerModeOverrides());
+  // Like BASE_FEATURE_PARAM, cache the parsed overrides for the active
+  // FeatureList caching context so FeatureList overrides in tests do not
+  // observe stale values.
+  const uint16_t caching_context = internal::GetFeatureParamCachingContext();
+  if (caching_context != 0) {
+    struct Cache {
+      uint16_t context;
+      internal::MemoryConsumerModeOverrides overrides;
+    };
+    static const NoDestructor<Cache> cache(
+        caching_context, internal::ParseMemoryConsumerModeOverrides());
+    if (cache->context == caching_context) {
+      return find_mode(cache->overrides);
+    }
   }
-  static const NoDestructor<internal::MemoryConsumerModeOverrides>
-      cached_overrides(internal::ParseMemoryConsumerModeOverrides());
-  return find_mode(*cached_overrides);
+  return find_mode(internal::ParseMemoryConsumerModeOverrides());
 }
 
 }  // namespace

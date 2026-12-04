@@ -13,8 +13,11 @@
 #include <vector>
 
 #include "base/features.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/metrics/field_trial.h"
+#include "base/metrics/field_trial_param_associator.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/strings/strcat.h"
 #include "base/test/bind.h"
@@ -56,6 +59,28 @@ BASE_FEATURE_PARAM(bool,
                    &kTestFeature1,
                    "TestFeatureParam1",
                    false);
+
+BASE_FEATURE(kTestCachedParamDisableFeature, FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE_ENUM_PARAM(TestEnum,
+                        kTestCachedParamDisableEnumParam,
+                        &kTestCachedParamDisableFeature,
+                        "stage",
+                        TestEnum::kFirst,
+                        &kTestEnumOptions);
+
+BASE_FEATURE(kTestCachedParamNoLeakFeature, FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE_PARAM(bool,
+                   kTestCachedParamNoLeakParam,
+                   &kTestCachedParamNoLeakFeature,
+                   "enabled",
+                   false);
+
+BASE_FEATURE(kTestCachedParamStringFeature, FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE_PARAM(std::string,
+                   kTestCachedParamStringParam,
+                   &kTestCachedParamStringFeature,
+                   "value",
+                   "default");
 
 void ExpectFeatures(const std::string& enabled_features,
                     const std::string& disabled_features) {
@@ -773,6 +798,105 @@ TEST_F(ScopedFeatureListTest, FeatureParameterCache) {
   feature_list_to_override_cached_parameter.InitAndEnableFeatureWithParameters(
       kTestFeature1, {{kTestFeatureParam1.name, "true"}});
   ASSERT_TRUE(kTestFeatureParam1.Get());
+}
+
+TEST_F(ScopedFeatureListTest, FeatureParameterCache_DisableFeature) {
+  FieldTrialList* backup_field_trial_list =
+      FieldTrialList::BackupInstanceForTesting();
+  ScopedClosureRunner restore_field_trial_list(BindOnce(
+      [](FieldTrialList* backup) {
+        FieldTrialParamAssociator::GetInstance()->ClearAllParamsForTesting();
+        FieldTrialList::RestoreInstanceForTesting(backup);
+      },
+      backup_field_trial_list));
+  FieldTrialParamAssociator::GetInstance()->ClearAllParamsForTesting();
+  {
+    FieldTrialList field_trial_list;
+    // Install a base FeatureList (simulating fieldtrial config or command-line
+    // flags) with parameter caching enabled, and populate the static cache.
+    auto base_feature_list = std::make_unique<FeatureList>();
+    base_feature_list->InitFromCommandLine(
+        "TestCachedParamDisableFeature:stage/second", "");
+    auto previous_feature_list = FeatureList::ClearInstanceForTesting();
+    ScopedClosureRunner restore_feature_list(BindOnce(
+        [](std::unique_ptr<FeatureList> previous) {
+          FeatureList::ClearInstanceForTesting();
+          FeatureList::RestoreInstanceForTesting(std::move(previous));
+        },
+        std::move(previous_feature_list)));
+    FeatureList::SetInstance(std::move(base_feature_list));
+
+    ASSERT_EQ(TestEnum::kSecond, kTestCachedParamDisableEnumParam.Get());
+
+    // Disabling the feature via ScopedFeatureList must not observe the stale
+    // cached value.
+    {
+      test::ScopedFeatureList feature_list;
+      feature_list.InitAndDisableFeature(kTestCachedParamDisableFeature);
+      EXPECT_EQ(TestEnum::kFirst, kTestCachedParamDisableEnumParam.Get());
+    }
+
+    EXPECT_EQ(TestEnum::kSecond, kTestCachedParamDisableEnumParam.Get());
+  }
+}
+
+TEST_F(ScopedFeatureListTest, FeatureParameterCache_NoLeakFromScopedOverride) {
+  // First access occurs inside a ScopedFeatureList override; this must not
+  // populate the process-wide static cache with the scoped value.
+  {
+    test::ScopedFeatureList feature_list;
+    feature_list.InitFromCommandLine(
+        "TestCachedParamNoLeakFeature:enabled/true", "");
+    ASSERT_TRUE(kTestCachedParamNoLeakParam.Get());
+  }
+
+  // After the ScopedFeatureList is destroyed, the parameter must reflect the
+  // base FeatureList state rather than the previous scoped override.
+  EXPECT_FALSE(kTestCachedParamNoLeakParam.Get());
+}
+
+TEST_F(ScopedFeatureListTest, FeatureParameterCache_DirectFeatureListSwap) {
+  // Replacing the active FeatureList directly (without ScopedFeatureList) also
+  // increments the caching context, invalidating any previously cached param
+  // values (including non-trivial types like std::string).
+  FieldTrialList* backup_field_trial_list =
+      FieldTrialList::BackupInstanceForTesting();
+  ScopedClosureRunner restore_field_trial_list(BindOnce(
+      [](FieldTrialList* backup) {
+        FieldTrialParamAssociator::GetInstance()->ClearAllParamsForTesting();
+        FieldTrialList::RestoreInstanceForTesting(backup);
+      },
+      backup_field_trial_list));
+  FieldTrialParamAssociator::GetInstance()->ClearAllParamsForTesting();
+
+  auto previous_feature_list = FeatureList::ClearInstanceForTesting();
+  ScopedClosureRunner restore_feature_list(BindOnce(
+      [](std::unique_ptr<FeatureList> previous) {
+        FeatureList::ClearInstanceForTesting();
+        FeatureList::RestoreInstanceForTesting(std::move(previous));
+      },
+      std::move(previous_feature_list)));
+
+  {
+    FieldTrialList first_field_trial_list;
+    auto first_feature_list = std::make_unique<FeatureList>();
+    first_feature_list->InitFromCommandLine(
+        "TestCachedParamStringFeature:value/first", "");
+    FeatureList::SetInstance(std::move(first_feature_list));
+    EXPECT_EQ("first", kTestCachedParamStringParam.Get());
+    FeatureList::ClearInstanceForTesting();
+  }
+  FieldTrialParamAssociator::GetInstance()->ClearAllParamsForTesting();
+
+  {
+    FieldTrialList second_field_trial_list;
+    auto second_feature_list = std::make_unique<FeatureList>();
+    second_feature_list->InitFromCommandLine(
+        "TestCachedParamStringFeature:value/second", "");
+    FeatureList::SetInstance(std::move(second_feature_list));
+    EXPECT_EQ("second", kTestCachedParamStringParam.Get());
+    FeatureList::ClearInstanceForTesting();
+  }
 }
 
 TEST_F(ScopedFeatureListTest, MutateRuntimeMutableFeatures) {

@@ -212,18 +212,30 @@ BASE_FEATURE_STATE_SECTION inline constinit FeatureStateStorage
 #define BASE_DECLARE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kFeature) \
   extern constinit const base::FeatureWithCountryRestriction kFeature
 
-// Five-argument version of BASE_FEATURE_PARAM macro.
+// Five-argument version of `BASE_FEATURE_PARAM` macro.
+// The static cache is intentionally write-once: in production the active
+// `FeatureList` caching context never changes, and keeping `cache` `const`
+// preserves lock-free initialization and reads for all types (including
+// `std::string`). On context mismatch (e.g., when a test swaps `FeatureList`),
+// callers fall back to `GetWithoutCache()`.
 #define BASE_FEATURE_PARAM_INTERNAL_5_ARGS(T, feature_object_name, feature, \
                                            name, default_value)             \
   namespace field_trial_params_internal {                                   \
-  T GetFeatureParamWithCacheFor##feature_object_name(                       \
-      const base::FeatureParam<T>* feature_param) {                         \
-    static const typename base::internal::FeatureParamTraits<               \
-        T>::CacheStorageType storage =                                      \
+  const typename base::internal::FeatureParamTraits<T>::CacheStorageType*   \
+  GetFeatureParamWithCacheFor##feature_object_name(                         \
+      const base::FeatureParam<T>* feature_param,                           \
+      uint16_t caching_context) {                                           \
+    struct Cache {                                                          \
+      uint16_t context;                                                     \
+      typename base::internal::FeatureParamTraits<T>::CacheStorageType      \
+          storage;                                                          \
+    };                                                                      \
+    static const Cache cache{                                               \
+        caching_context,                                                    \
         base::internal::FeatureParamTraits<T>::ToCacheStorageType(          \
-            feature_param->GetWithoutCache());                              \
-    return base::internal::FeatureParamTraits<T>::FromCacheStorageType(     \
-        storage);                                                           \
+            feature_param->GetWithoutCache()),                              \
+    };                                                                      \
+    return cache.context == caching_context ? &cache.storage : nullptr;     \
   }                                                                         \
   } /* namespace field_trial_params_internal */                             \
   constinit const base::FeatureParam<T> feature_object_name(                \
@@ -248,14 +260,25 @@ BASE_FEATURE_STATE_SECTION inline constinit FeatureStateStorage
                                                       NAME, ...)          \
   NAME
 
-// Six-argument version of BASE_FEATURE_ENUM_PARAM macro.
+// Six-argument version of `BASE_FEATURE_ENUM_PARAM` macro. Like
+// `BASE_FEATURE_PARAM_INTERNAL_5_ARGS`, the static cache is intentionally
+// write-once and callers fall back to `GetWithoutCache()` on context mismatch.
 #define BASE_FEATURE_ENUM_PARAM_INTERNAL_6_ARGS(                   \
     T, feature_object_name, feature, name, default_value, options) \
   namespace field_trial_params_internal {                          \
-  T GetFeatureParamWithCacheFor##feature_object_name(              \
-      const base::FeatureParam<T>* feature_param) {                \
-    static const T param = feature_param->GetWithoutCache();       \
-    return param;                                                  \
+  const T* GetFeatureParamWithCacheFor##feature_object_name(       \
+      const base::FeatureParam<T>* feature_param,                  \
+      uint16_t caching_context) {                                  \
+    struct Cache {                                                 \
+      uint16_t context;                                            \
+      T param;                                                     \
+    };                                                             \
+    static const Cache cache{                                      \
+        caching_context,                                           \
+        feature_param->GetWithoutCache(),                          \
+    };                                                             \
+    return cache.context == caching_context ? &cache.param         \
+                                            : nullptr;             \
   }                                                                \
   } /* field_trial_params_internal */                              \
   constinit const base::FeatureParam<T> feature_object_name(       \

@@ -69,8 +69,13 @@ void LogInvalidValue(const Feature& feature,
 
 namespace internal {
 
-bool IsFeatureParamWithCacheEnabled() {
-  return FeatureList::IsEnabled(features::kFeatureParamWithCache);
+uint16_t GetFeatureParamCachingContext() {
+  const uint16_t caching_context = FeatureList::GetCachingContext();
+  if (caching_context == 0 ||
+      !FeatureList::IsEnabled(features::kFeatureParamWithCache)) {
+    return 0;
+  }
+  return caching_context;
 }
 
 }  // namespace internal
