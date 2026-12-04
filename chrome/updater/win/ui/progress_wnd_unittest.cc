@@ -6,9 +6,12 @@
 
 #include <stddef.h>
 
+#include <array>
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/command_line.h"
@@ -20,6 +23,7 @@
 #include "base/win/registry.h"
 #include "base/win/scoped_gdi_object.h"
 #include "base/win/scoped_hdc.h"
+#include "chrome/updater/app/app_install_progress.h"
 #include "chrome/updater/test/test_scope.h"
 #include "chrome/updater/test/unit_test_util.h"
 #include "chrome/updater/test/unit_test_util_win.h"
@@ -28,6 +32,7 @@
 #include "chrome/updater/win/test/test_strings.h"
 #include "chrome/updater/win/ui/l10n_util.h"
 #include "chrome/updater/win/ui/message_loop.h"
+#include "chrome/updater/win/ui/resources/resources.grh"
 #include "chrome/updater/win/ui/resources/updater_installer_strings.h"
 #include "chrome/updater/win/ui/ui_test_util.h"
 #include "chrome/updater/win/ui/ui_util.h"
@@ -343,6 +348,100 @@ TEST_F(ProgressWndTest, OnComplete) {
     EXPECT_STREQ(completion_text, L"text");
     EXPECT_TRUE(
         ::IsWindowEnabled(::GetDlgItem(progress_wnd->hwnd(), IDC_CLOSE)));
+    progress_wnd->DestroyWindow();
+  }
+}
+
+// After the user cancels the install, the window closes without an error when
+// the install completes as canceled.
+TEST_F(ProgressWndTest, OnCompleteAfterCancel) {
+  EXPECT_CALL(*mock_progress_wnd_events_, DoCancel());
+  EXPECT_CALL(*mock_progress_wnd_events_, DoExit());
+  EXPECT_CALL(*mock_progress_wnd_events_, DoClose());
+
+  MessageLoop ui_message_loop;
+  std::unique_ptr<ProgressWnd> progress_wnd =
+      MakeProgressWindow(&ui_message_loop);
+  progress_wnd->OnDownloading("app-id", u"app-name",
+                              /*time_remaining=*/std::nullopt, /*pos=*/50);
+  progress_wnd->OnClose(WM_CLOSE, 0, 0);
+  EXPECT_TRUE(progress_wnd->is_canceled_);
+
+  progress_wnd->OnComplete(
+      {.completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+       .completion_text = u"text",
+       .apps_info = {{.app_id = "app-id",
+                      .completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+                      .is_canceled = true}}});
+  EXPECT_FALSE(progress_wnd->IsWindow());
+  if (progress_wnd->IsWindow()) {
+    progress_wnd->DestroyWindow();
+  }
+}
+
+// After the user cancels the install, the window shows an error if the install
+// fails for another reason.
+TEST_F(ProgressWndTest, OnCompleteFailedAfterCancel) {
+  using ::testing::AnyNumber;
+  EXPECT_CALL(*mock_progress_wnd_events_, DoCancel());
+  EXPECT_CALL(*mock_progress_wnd_events_, DoExit()).Times(AnyNumber());
+  EXPECT_CALL(*mock_progress_wnd_events_, DoClose()).Times(0);
+
+  MessageLoop ui_message_loop;
+  std::unique_ptr<ProgressWnd> progress_wnd =
+      MakeProgressWindow(&ui_message_loop);
+  progress_wnd->OnDownloading("app-id", u"app-name",
+                              /*time_remaining=*/std::nullopt, /*pos=*/50);
+  progress_wnd->OnClose(WM_CLOSE, 0, 0);
+  EXPECT_TRUE(progress_wnd->is_canceled_);
+
+  progress_wnd->OnComplete(
+      {.completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+       .completion_text = u"text",
+       .apps_info = {{.app_id = "app-id",
+                      .completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+                      .error_code = 1603}}});
+  EXPECT_EQ(progress_wnd->cur_state_,
+            ProgressWnd::States::STATE_COMPLETE_ERROR);
+  std::array<wchar_t, kMaxStringLen> error_text = {};
+  ::GetDlgItemTextW(progress_wnd->hwnd(), IDC_ERROR_TEXT, error_text.data(),
+                    error_text.size());
+  EXPECT_STREQ(error_text.data(), L"text");
+  EXPECT_TRUE(progress_wnd->IsWindow());
+  if (progress_wnd->IsWindow()) {
+    progress_wnd->DestroyWindow();
+  }
+}
+
+// If another client cancels the install, the window shows an error when the
+// install completes.
+TEST_F(ProgressWndTest, OnCompleteCanceledElsewhere) {
+  using ::testing::AnyNumber;
+  EXPECT_CALL(*mock_progress_wnd_events_, DoCancel()).Times(0);
+  EXPECT_CALL(*mock_progress_wnd_events_, DoExit()).Times(AnyNumber());
+  EXPECT_CALL(*mock_progress_wnd_events_, DoClose()).Times(0);
+
+  MessageLoop ui_message_loop;
+  std::unique_ptr<ProgressWnd> progress_wnd =
+      MakeProgressWindow(&ui_message_loop);
+  progress_wnd->OnDownloading("app-id", u"app-name",
+                              /*time_remaining=*/std::nullopt, /*pos=*/50);
+  EXPECT_FALSE(progress_wnd->is_canceled_);
+
+  progress_wnd->OnComplete(
+      {.completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+       .completion_text = u"text",
+       .apps_info = {{.app_id = "app-id",
+                      .completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+                      .is_canceled = true}}});
+  EXPECT_EQ(progress_wnd->cur_state_,
+            ProgressWnd::States::STATE_COMPLETE_ERROR);
+  std::array<wchar_t, kMaxStringLen> error_text = {};
+  ::GetDlgItemTextW(progress_wnd->hwnd(), IDC_ERROR_TEXT, error_text.data(),
+                    error_text.size());
+  EXPECT_STREQ(error_text.data(), L"text");
+  EXPECT_TRUE(progress_wnd->IsWindow());
+  if (progress_wnd->IsWindow()) {
     progress_wnd->DestroyWindow();
   }
 }

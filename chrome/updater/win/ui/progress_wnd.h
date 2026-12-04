@@ -91,6 +91,9 @@ class ProgressWnd : public CompleteWnd, public AppInstallProgress {
   FRIEND_TEST_ALL_PREFIXES(ProgressWndTest, OnPause);
   FRIEND_TEST_ALL_PREFIXES(ProgressWndTest, OnDownloading);
   FRIEND_TEST_ALL_PREFIXES(ProgressWndTest, OnComplete);
+  FRIEND_TEST_ALL_PREFIXES(ProgressWndTest, OnCompleteAfterCancel);
+  FRIEND_TEST_ALL_PREFIXES(ProgressWndTest, OnCompleteFailedAfterCancel);
+  FRIEND_TEST_ALL_PREFIXES(ProgressWndTest, OnCompleteCanceledElsewhere);
   FRIEND_TEST_ALL_PREFIXES(ProgressWndTest, LaunchCmdLine);
   FRIEND_TEST_ALL_PREFIXES(ProgressWndTest, FlatButtonSubclass);
   FRIEND_TEST_ALL_PREFIXES(ProgressWndTest, SetAppLogoDynamicSizing);

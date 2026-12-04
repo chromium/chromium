@@ -1290,6 +1290,14 @@ CompletionCodes GetAppCompletionCode(int error_code, bool has_launch_command) {
   }
 }
 
+// Returns true if `update_state` reports a canceled install.
+bool IsCanceled(const UpdateService::UpdateState& update_state) {
+  return update_state.error_category ==
+             UpdateService::ErrorCategory::kService &&
+         update_state.error_code ==
+             std::to_underlying(update_client::ServiceError::CANCELLED);
+}
+
 // Returns the `ObserverCompletionInfo::apps_info` entry for `update_state`,
 // with `error_code` as its error code. The entry names the updater if the
 // install didn't start. `update_state.state` must be `kUpdated`, `kNoUpdate`,
@@ -1319,6 +1327,7 @@ AppCompletionInfo MakeAppCompletionInfo(
               error_code, !update_state.installer_cmd_line.empty()),
           .error_code = error_code,
           .extra_code1 = update_state.extra_code1,
+          .is_canceled = IsCanceled(update_state),
           .post_install_launch_command_line = update_state.installer_cmd_line,
       };
       VLOG(1) << app_info.app_id << " installation completed: error category["
@@ -1480,8 +1489,10 @@ ObserverCompletionInfo HandleInstallResult(
       break;
     case UpdateService::UpdateState::State::kUpdateError:
       completion_code = CompletionCodes::COMPLETION_CODE_ERROR;
-      completion_text =
-          GetLocalizedString(IDS_INSTALL_UPDATER_FAILED_BASE, lang);
+      completion_text = GetLocalizedString(
+          IsCanceled(update_state) ? IDS_SERVICE_ERROR_CANCELLED_BASE
+                                   : IDS_INSTALL_UPDATER_FAILED_BASE,
+          lang);
       if (error_code == kErrorOk) {
         error_code = kErrorNoErrorCode;
       }
@@ -1580,8 +1591,18 @@ UpdateService::UpdateState MakeUpdateStateForResult(
     case UpdateService::Result::kInstallFailed:
       update_state.error_category = UpdateService::ErrorCategory::kInstall;
       break;
-    default:
+    case UpdateService::Result::kUpdateCanceled:
+      // Match the update service's cancellation error, so that
+      // `HandleInstallResult()` sets `is_canceled` and the install exits with
+      // `ServiceError::CANCELLED`.
       update_state.error_category = UpdateService::ErrorCategory::kService;
+      update_state.error_code =
+          std::to_underlying(update_client::ServiceError::CANCELLED);
+      break;
+    default:
+      // Use `kUnknown`, not `kService`: some `Result` values equal
+      // `ServiceError` values (`kRetryLater` equals `ServiceError::CANCELLED`).
+      update_state.error_category = UpdateService::ErrorCategory::kUnknown;
       break;
   }
   return update_state;

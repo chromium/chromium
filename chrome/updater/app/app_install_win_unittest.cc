@@ -30,6 +30,7 @@
 #include "chrome/updater/win/ui/l10n_util.h"
 #include "chrome/updater/win/ui/resources/updater_installer_strings.h"
 #include "chrome/updater/win/win_constants.h"
+#include "components/update_client/update_client_errors.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -336,6 +337,67 @@ INSTANTIATE_TEST_SUITE_P(
               .error_code = kErrorNoErrorCode,
               .post_install_launch_command_line = "launch.exe"},
          .expected_exit_code = kErrorNoErrorCode},
+        {.name = "ServiceErrorCanceled",
+         .state = UpdateService::UpdateState::State::kUpdateError,
+         .error_category = UpdateService::ErrorCategory::kService,
+         .error_code =
+             std::to_underlying(update_client::ServiceError::CANCELLED),
+         .expected_completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+         .expected_completion_text = base::WideToUTF16(
+             GetLocalizedString(IDS_SERVICE_ERROR_CANCELLED_BASE)),
+         .expected_app_info = {.app_id = "test1",
+                               .completion_code =
+                                   CompletionCodes::COMPLETION_CODE_ERROR,
+                               .error_code = std::to_underlying(
+                                   update_client::ServiceError::CANCELLED),
+                               .is_canceled = true},
+         .expected_exit_code =
+             std::to_underlying(update_client::ServiceError::CANCELLED)},
+        {.name = "ServiceErrorUpdateDisabled",
+         .state = UpdateService::UpdateState::State::kUpdateError,
+         .error_category = UpdateService::ErrorCategory::kService,
+         .error_code =
+             std::to_underlying(update_client::ServiceError::UPDATE_DISABLED),
+         .expected_completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+         .expected_completion_text = base::WideToUTF16(
+             GetLocalizedString(IDS_INSTALL_UPDATER_FAILED_BASE)),
+         .expected_app_info =
+             {.app_id = "test1",
+              .completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+              .error_code = std::to_underlying(
+                  update_client::ServiceError::UPDATE_DISABLED)},
+         .expected_exit_code =
+             std::to_underlying(update_client::ServiceError::UPDATE_DISABLED)},
+        {.name = "UpdateCheckErrorWithCanceledCode",
+         .state = UpdateService::UpdateState::State::kUpdateError,
+         .error_category = UpdateService::ErrorCategory::kUpdateCheck,
+         .error_code =
+             std::to_underlying(update_client::ServiceError::CANCELLED),
+         .expected_completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+         .expected_completion_text = base::WideToUTF16(
+             GetLocalizedString(IDS_INSTALL_UPDATER_FAILED_BASE)),
+         .expected_app_info = {.app_id = "test1",
+                               .completion_code =
+                                   CompletionCodes::COMPLETION_CODE_ERROR,
+                               .error_code = std::to_underlying(
+                                   update_client::ServiceError::CANCELLED)},
+         .expected_exit_code =
+             std::to_underlying(update_client::ServiceError::CANCELLED)},
+        {.name = "InstallerErrorWithCanceledCode",
+         .state = UpdateService::UpdateState::State::kUpdateError,
+         .error_category = UpdateService::ErrorCategory::kInstaller,
+         .error_code =
+             std::to_underlying(update_client::ServiceError::CANCELLED),
+         .expected_completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+         .expected_completion_text = base::WideToUTF16(
+             GetLocalizedString(IDS_INSTALL_UPDATER_FAILED_BASE)),
+         .expected_app_info = {.app_id = "test1",
+                               .completion_code =
+                                   CompletionCodes::COMPLETION_CODE_ERROR,
+                               .error_code = std::to_underlying(
+                                   update_client::ServiceError::CANCELLED)},
+         .expected_exit_code =
+             std::to_underlying(update_client::ServiceError::CANCELLED)},
         {.name = "InstallerError",
          .state = UpdateService::UpdateState::State::kUpdateError,
          .error_category = UpdateService::ErrorCategory::kInstaller,
@@ -685,6 +747,29 @@ TEST(AppInstallWinMakeUpdateStateForResultTest, SuccessOfflineAppUnchanged) {
             kErrorOk);
 }
 
+TEST(AppInstallWinMakeUpdateStateForResultTest, Canceled) {
+  const UpdateService::UpdateState update_state = MakeUpdateStateForResult(
+      "test1", UpdateService::Result::kUpdateCanceled,
+      /*is_offline_install=*/false, /*initial_version=*/{},
+      /*installed_version=*/{});
+  EXPECT_EQ(update_state.app_id, "test1");
+  EXPECT_EQ(update_state.state,
+            UpdateService::UpdateState::State::kUpdateError);
+  EXPECT_EQ(update_state.error_category,
+            UpdateService::ErrorCategory::kService);
+  EXPECT_EQ(update_state.error_code,
+            std::to_underlying(update_client::ServiceError::CANCELLED));
+  const ObserverCompletionInfo info = HandleInstallResult(
+      update_state, /*is_app_installed=*/false, /*lang=*/{});
+  EXPECT_EQ(
+      info.completion_text,
+      base::WideToUTF16(GetLocalizedString(IDS_SERVICE_ERROR_CANCELLED_BASE)));
+  ASSERT_EQ(info.apps_info.size(), 1u);
+  EXPECT_TRUE(info.apps_info[0].is_canceled);
+  EXPECT_EQ(GetInstallExitCode(info),
+            std::to_underlying(update_client::ServiceError::CANCELLED));
+}
+
 TEST(AppInstallWinMakeUpdateStateForResultTest, UpdateCheckFailed) {
   const UpdateService::UpdateState update_state = MakeUpdateStateForResult(
       "test1", UpdateService::Result::kUpdateCheckFailed,
@@ -719,9 +804,28 @@ TEST(AppInstallWinMakeUpdateStateForResultTest, ServiceFailed) {
   EXPECT_EQ(update_state.state,
             UpdateService::UpdateState::State::kUpdateError);
   EXPECT_EQ(update_state.error_category,
-            UpdateService::ErrorCategory::kService);
+            UpdateService::ErrorCategory::kUnknown);
   EXPECT_EQ(update_state.error_code,
             std::to_underlying(UpdateService::Result::kServiceFailed));
+}
+
+// `kRetryLater` equals `ServiceError::CANCELLED`, but isn't a cancellation.
+// Foreground installs aren't throttled, so they don't get this result.
+TEST(AppInstallWinMakeUpdateStateForResultTest, RetryLater) {
+  const UpdateService::UpdateState update_state = MakeUpdateStateForResult(
+      "test1", UpdateService::Result::kRetryLater, /*is_offline_install=*/false,
+      /*initial_version=*/{},
+      /*installed_version=*/{});
+  EXPECT_EQ(update_state.state,
+            UpdateService::UpdateState::State::kUpdateError);
+  EXPECT_EQ(update_state.error_category,
+            UpdateService::ErrorCategory::kUnknown);
+  EXPECT_EQ(update_state.error_code,
+            std::to_underlying(UpdateService::Result::kRetryLater));
+  const ObserverCompletionInfo info = HandleInstallResult(
+      update_state, /*is_app_installed=*/false, /*lang=*/{});
+  ASSERT_EQ(info.apps_info.size(), 1u);
+  EXPECT_FALSE(info.apps_info[0].is_canceled);
 }
 
 namespace {

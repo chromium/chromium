@@ -538,8 +538,15 @@ The splash screen logo can be customized by editing
 
 During installation, the user is presented with a UI that displays the progress
 of the download and installation. The user may close the dialog, which cancels
-the installation. A cancelled installation still results in an event ping to
-the server indicating an installation failure.
+the installation. The UI then shows that the installation is being cancelled,
+and closes without an error once the installation stops. If the installation
+finishes before the cancellation takes effect, the UI shows its result instead.
+Closing the dialog doesn't stop an offline installation. If another client
+cancels the installation, the UI shows an error that says the installation was
+cancelled. A cancelled installation exits with `ServiceError::CANCELLED` (see
+[Exit Code](#exit-code)). If the installation is cancelled after the update
+check found an update, the updater also sends an event ping that reports an
+installation failure.
 
 The user interface is localized in the same languages as the Chromium project.
 
@@ -574,6 +581,7 @@ updater reports the following codes for specific failures:
     for an OS that the app doesn't support.
 *   `kErrorNoErrorCode` (`75087`): the installation failed without an error
     code.
+*   `ServiceError::CANCELLED` (`3`): the installation was cancelled.
 
 ### Periodic detection of over-installed apps
 

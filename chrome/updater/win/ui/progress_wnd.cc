@@ -944,7 +944,9 @@ void ProgressWnd::OnComplete(const ObserverCompletionInfo& observer_info) {
           observer_info.help_url.possibly_invalid_spec());
       break;
     case CompletionCodes::COMPLETION_CODE_ERROR:
-      if (AreAllAppsCanceled(observer_info.apps_info)) {
+      // Close without an error only if the user canceled the install in this
+      // window. If another client canceled it, show the error.
+      if (is_canceled_ && AreAllAppsCanceled(observer_info.apps_info)) {
         CloseWindow();
         return;
       }
