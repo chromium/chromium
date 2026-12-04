@@ -126,6 +126,8 @@ class SerialIoHandler : public base::RefCountedThreadSafe<SerialIoHandler> {
   // Initiates an asynchronous close of the port.
   void Close(base::OnceClosure callback);
 
+  void SetFileForTesting(base::File file) { file_ = std::move(file); }
+
  protected:
   explicit SerialIoHandler(
       const base::FilePath& port,

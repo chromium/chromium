@@ -41,8 +41,22 @@ SerialIoHandler::SerialIoHandler(
 }
 
 SerialIoHandler::~SerialIoHandler() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  Close(base::DoNothing());
+  // This class is RefCountedThreadSafe and the last reference may be released
+  // on a base::ThreadPool worker when a task posted by the Open() flow is
+  // destroyed, so this destructor may run on any thread. Do not call Close()
+  // here: it uses base::ThreadPool::PostTaskAndReply(), which requires a
+  // sequenced context to post its reply to, and a pooled worker thread does not
+  // have one. See crbug.com/561660161.
+  //
+  // Read() and Write() hold a reference for the duration of a pending
+  // operation, so neither can be outstanding here and there is nothing to
+  // cancel.
+  if (file_.IsValid()) {
+    base::ThreadPool::PostTask(
+        FROM_HERE,
+        {base::MayBlock(), base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
+        base::BindOnce(&SerialIoHandler::DoClose, std::move(file_)));
+  }
 }
 
 void SerialIoHandler::Open(const mojom::SerialConnectionOptions& options,

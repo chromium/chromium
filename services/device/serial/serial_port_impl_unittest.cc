@@ -4,7 +4,12 @@
 
 #include "services/device/serial/serial_port_impl.h"
 
+#include "base/files/file.h"
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "base/task/thread_pool.h"
 #include "base/test/bind.h"
+#include "base/test/test_future.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
@@ -324,6 +329,38 @@ TEST_F(SerialPortImplTest, Close) {
   base::RunLoop loop;
   serial_port->Close(/*flush=*/true, loop.QuitClosure());
   loop.Run();
+}
+
+// Regression test for crbug.com/561660161. Tasks posted by the Open() flow bind
+// the handler as a scoped_refptr, so if the client disconnects while an open is
+// in flight the last reference can be released when one of those tasks is
+// destroyed on a base::ThreadPool worker. The destructor must tolerate running
+// on a sequence other than the one the handler was used on.
+TEST_F(SerialPortImplTest, HandlerDestroyedOnThreadPoolWorker) {
+  base::FilePath temp_path;
+  ASSERT_TRUE(base::CreateTemporaryFile(&temp_path));
+  base::File file(temp_path, base::File::FLAG_OPEN | base::File::FLAG_READ |
+                                 base::File::FLAG_WRITE |
+                                 base::File::FLAG_DELETE_ON_CLOSE);
+  ASSERT_TRUE(file.IsValid());
+
+  base::test::TestFuture<void> destroyed;
+  auto io_handler = base::MakeRefCounted<FakeSerialIoHandler>();
+  io_handler->SetFileForTesting(std::move(file));
+
+  // Release the last reference on an unsequenced pooled worker so
+  // ~SerialIoHandler() runs to completion there before signaling `destroyed`.
+  base::ThreadPool::PostTask(
+      FROM_HERE, {base::MayBlock()},
+      base::BindOnce(
+          [](scoped_refptr<FakeSerialIoHandler> handler,
+             base::OnceClosure done) {
+            handler.reset();
+            std::move(done).Run();
+          },
+          std::move(io_handler), destroyed.GetSequenceBoundCallback()));
+
+  EXPECT_TRUE(destroyed.Wait());
 }
 
 }  // namespace device
