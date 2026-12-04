@@ -115,11 +115,7 @@ void GLTextureHolder::Initialize(
   context_ = gl::GLContext::GetCurrent();
   CHECK(context_);
 
-  format_desc_.target = GL_TEXTURE_2D;
-  format_desc_.data_format = format_info.gl_format;
-  format_desc_.data_type = format_info.gl_type;
-  format_desc_.image_internal_format = format_info.image_internal_format;
-  format_desc_.storage_internal_format = format_info.storage_internal_format;
+  format_desc_ = format_info.desc;
 
   MakeTextureAndSetParameters(format_desc_.target, framebuffer_attachment_angle,
                               is_passthrough_ ? &passthrough_texture_ : nullptr,
@@ -160,7 +156,7 @@ void GLTextureHolder::Initialize(
 #endif
       gl::ScopedProgressReporter scoped_progress_reporter(progress_reporter_);
       api->glTexStorage2DEXTFn(format_desc_.target, /*levels=*/1,
-                               format_info.storage_internal_format,
+                               format_desc_.storage_internal_format,
                                plane_size.width(), plane_size.height());
     }
 
@@ -170,7 +166,7 @@ void GLTextureHolder::Initialize(
       gl::ScopedProgressReporter scoped_progress_reporter(progress_reporter_);
       api->glTexSubImage2DFn(format_desc_.target, /*level=*/0, /*xoffset=*/0,
                              /*yoffset=*/0, plane_size.width(),
-                             plane_size.height(), format_info.gl_format,
+                             plane_size.height(), format_desc_.data_format,
                              format_desc_.data_type, pixel_data.data());
     }
   } else if (format_info.is_compressed) {
@@ -187,7 +183,7 @@ void GLTextureHolder::Initialize(
     api->glTexImage2DFn(format_desc_.target, /*level=*/0,
                         format_desc_.image_internal_format, plane_size.width(),
                         plane_size.height(), /*border=*/0,
-                        format_info.gl_format, format_desc_.data_type, data);
+                        format_desc_.data_format, format_desc_.data_type, data);
   }
 
   if (!is_passthrough_) {

@@ -44,16 +44,7 @@ class GPU_GLES2_EXPORT GLCommonImageBackingFactory
     // Whether the texture is a compressed type.
     bool is_compressed = false;
 
-    GLenum gl_format = 0;
-    GLenum gl_type = 0;
-
-    // The internalformat portion of the format/type/internalformat triplet
-    // used when calling TexImage2D
-    GLuint image_internal_format = 0;
-
-    // The internalformat portion of the format/type/internalformat triplet
-    // used when calling TexStorage2D
-    GLuint storage_internal_format = 0;
+    GLFormatDesc desc;
   };
 
  protected:
