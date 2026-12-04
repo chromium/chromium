@@ -826,8 +826,7 @@ suite('AutofillPageV2', function() {
 
     row.click();
 
-    assertEquals(
-        '/offersAndLoyaltyCards', Router.getInstance().currentRoute.path);
+    assertEquals('/dealsAndRewards', Router.getInstance().currentRoute.path);
     const [category] = await metricsBrowserProxy.whenCalled(
         'recordYourSavedInfoCategoryClick');
     assertEquals(YourSavedInfoDataCategory.OFFERS_AND_LOYALTY_CARDS, category);

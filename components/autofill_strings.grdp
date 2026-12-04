@@ -735,10 +735,10 @@
   <message name="IDS_AUTOFILL_SHOPPING_TITLE" desc="Title for the Your saved info settings sub page that allows user to manage their list of saved shopping items. Sentence-Cased." formatter_data="android_java" translateable="false">
     Shopping
   </message>
-  <message name="IDS_AUTOFILL_OFFERS_AND_LOYALTY_CARDS_TITLE" desc="Title for the Your saved info settings sub page that allows user to manage their saved offers and loyalty cards from Google Wallet. Sentence-Cased.">
-    Offers and loyalty cards
+  <message name="IDS_AUTOFILL_DEALS_AND_REWARDS_TITLE" desc="Title for the Your saved info settings sub page that allows user to manage their saved offers and loyalty cards from Google Wallet. Sentence-Cased.">
+    Deals and rewards
   </message>
-  <message name="IDS_AUTOFILL_OFFERS_TITLE" desc="The title of a chip on the Your saved info settings page that shows how many offers, such as promo codes, the user has saved in Google Wallet. Also the header of the list of these offers on the 'Offers and loyalty cards' settings page. Sentence-Cased.">
+  <message name="IDS_AUTOFILL_OFFERS_TITLE" desc="The title of a chip on the Your saved info settings page that shows how many offers, such as promo codes, the user has saved in Google Wallet. Also the header of the list of these offers on the 'Deals and rewards' settings page. Sentence-Cased.">
     Offers
   </message>
   <message name="IDS_AUTOFILL_TRAVEL_TITLE" desc="Title for the Your saved info settings sub page that allows user to manage their list of saved travel info. Sentence-Cased." formatter_data="android_java">
@@ -756,8 +756,8 @@
   <message name="IDS_AUTOFILL_IDENTITY_DOCS_OPT_IN_TOGGLE_SUB_LABEL" desc="Sub-label for a toggle allowing users to opt into Autofill AI for identity docs. Sentence-Cased." formatter_data="android_java">
     Includes information such as passports and driver's licenses
   </message>
-  <message name="IDS_AUTOFILL_OFFERS_AND_LOYALTY_CARDS_OPT_IN_TOGGLE_LABEL" desc="Label for a toggle allowing users to enable filling of their Google Wallet offers and loyalty cards. Sentence-Cased.">
-    Fill offers and loyalty cards
+  <message name="IDS_AUTOFILL_DEALS_AND_REWARDS_OPT_IN_TOGGLE_LABEL" desc="Label for a toggle allowing users to enable filling of their Google Wallet offers and loyalty cards. Sentence-Cased.">
+    Fill deals and rewards
   </message>
   <message name="IDS_AUTOFILL_OFFERS_AND_LOYALTY_CARDS_OPT_IN_TOGGLE_SUB_LABEL" desc="Sub-label for a toggle allowing users to enable filling of their Google Wallet offers and loyalty cards. Sentence-Cased.">
     Includes information such as promo codes and loyalty cards

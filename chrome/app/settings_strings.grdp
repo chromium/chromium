@@ -370,8 +370,8 @@
     <message name="IDS_TRAVEL_SUBMENU_OPTION" desc="Text label of the Travel item in the Your saved info 3-dot submenu">
       Travel
     </message>
-    <message name="IDS_OFFERS_AND_LOYALTY_CARDS_SUBMENU_OPTION" desc="Text label of the Offers and loyalty cards item in the Your saved info 3-dot submenu">
-      Offers and loyalty cards
+    <message name="IDS_DEALS_AND_REWARDS_SUBMENU_OPTION" desc="Text label of the Deals and rewards item in the Your saved info 3-dot submenu">
+      Deals and rewards
     </message>
     <message name="IDS_SETTINGS_YOUR_SAVED_INFO_DESCRIPTION" desc="Description of the 'Your saved info' page.">
       Manage your autofill info for faster browsing &#x2014; info like passwords, payment methods, addresses, and ID cards
@@ -391,10 +391,10 @@
     <message name="IDS_SETTINGS_YOUR_SAVED_INFO_PAYMENTS_SUBLABEL" desc="Sublabel for the Payments link row on the 'Your saved info' page.">
       Credit and debit cards, IBANs, and loyalty cards
     </message>
-    <message name="IDS_SETTINGS_YOUR_SAVED_INFO_PAYMENTS_SUBLABEL_WITHOUT_LOYALTY_CARDS" desc="Sublabel for the Payments link row on the 'Your saved info' page, shown when loyalty cards are managed on the separate 'Offers and loyalty cards' page.">
+    <message name="IDS_SETTINGS_YOUR_SAVED_INFO_PAYMENTS_SUBLABEL_WITHOUT_LOYALTY_CARDS" desc="Sublabel for the Payments link row on the 'Your saved info' page, shown when loyalty cards are managed on the separate 'Deals and rewards' page.">
       Credit and debit cards and IBANs
     </message>
-    <message name="IDS_SETTINGS_YOUR_SAVED_INFO_OFFERS_AND_LOYALTY_CARDS_SUBLABEL" desc="Sublabel for the 'Offers and loyalty cards' link row on the 'Your saved info' page. The page lists the user's offers (such as promo codes) and loyalty cards saved in Google Wallet.">
+    <message name="IDS_SETTINGS_YOUR_SAVED_INFO_OFFERS_AND_LOYALTY_CARDS_SUBLABEL" desc="Sublabel for the 'Deals and rewards' link row on the 'Your saved info' page. The page lists the user's offers (such as promo codes) and loyalty cards saved in Google Wallet.">
       Promo codes and loyalty cards
     </message>
     <message name="IDS_SETTINGS_YOUR_SAVED_INFO_CONTACT_INFO_SUBLABEL" desc="Sublabel for the Contact info link row on the 'Your saved info' page.">

@@ -333,7 +333,7 @@ function createRoutes(): SettingsRoutes {
     r.TRAVEL = r.AUTOFILL.createChild('/travel', 'settings20:travel');
     if (loadTimeData.getBoolean('offersAndLoyaltyCardsSettingsEnabled')) {
       r.OFFERS_AND_LOYALTY_CARDS = r.AUTOFILL.createChild(
-          '/offersAndLoyaltyCards', 'settings20:loyalty-programs');
+          '/dealsAndRewards', 'settings20:loyalty-programs');
     }
     if (loadTimeData.getBoolean('shoppingIntegrationEnabled')) {
       r.SHOPPING =

@@ -801,9 +801,9 @@ PasswordsAndAutofillSubMenuModel::PasswordsAndAutofillSubMenuModel(
                          AppMenuModel::kTravelMenuItem);
   if (base::FeatureList::IsEnabled(
           autofill::features::kAutofillEnableOffersAndLoyaltyCardsSettings)) {
-    AddItemWithStringIdAndVectorIcon(
-        this, IDC_SHOW_OFFERS_AND_LOYALTY_CARDS,
-        IDS_OFFERS_AND_LOYALTY_CARDS_SUBMENU_OPTION, vector_icons::kSellIcon);
+    AddItemWithStringIdAndVectorIcon(this, IDC_SHOW_OFFERS_AND_LOYALTY_CARDS,
+                                     IDS_DEALS_AND_REWARDS_SUBMENU_OPTION,
+                                     vector_icons::kSellIcon);
     SetElementIdentifierAt(
         GetIndexOfCommandId(IDC_SHOW_OFFERS_AND_LOYALTY_CARDS).value(),
         AppMenuModel::kOffersAndLoyaltyCardsMenuItem);

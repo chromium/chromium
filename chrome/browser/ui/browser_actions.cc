@@ -4210,9 +4210,8 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
                 },
                 bwi),
             kActionShowOffersAndLoyaltyCards,
-            IDS_OFFERS_AND_LOYALTY_CARDS_SUBMENU_OPTION,
-            IDS_OFFERS_AND_LOYALTY_CARDS_SUBMENU_OPTION,
-            vector_icons::kSellIcon,
+            IDS_DEALS_AND_REWARDS_SUBMENU_OPTION,
+            IDS_DEALS_AND_REWARDS_SUBMENU_OPTION, vector_icons::kSellIcon,
             /*is_pinnable=*/false)
             .Build());
   }

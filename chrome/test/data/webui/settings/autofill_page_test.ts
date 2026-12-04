@@ -205,7 +205,7 @@ suite('AutofillPage', function() {
    },
    {
      cardTitle: 'offersAndLoyaltyCardsCardTitle',
-     expectedRoute: '/offersAndLoyaltyCards',
+     expectedRoute: '/dealsAndRewards',
      expectedCategory: YourSavedInfoDataCategory.OFFERS_AND_LOYALTY_CARDS,
    },
    {
@@ -354,8 +354,7 @@ suite('AutofillPage', function() {
     assertTrue(!!chip);
 
     chip.click();
-    assertEquals(
-        '/offersAndLoyaltyCards', Router.getInstance().currentRoute.path);
+    assertEquals('/dealsAndRewards', Router.getInstance().currentRoute.path);
     const [metricChip] = await metricsBrowserProxy.whenCalled(
         'recordYourSavedInfoDataChipClick');
     assertEquals(YourSavedInfoDataChip.LOYALTY_CARDS, metricChip);
@@ -415,8 +414,7 @@ suite('AutofillPage', function() {
     assertTrue(!!chip);
 
     chip.click();
-    assertEquals(
-        '/offersAndLoyaltyCards', Router.getInstance().currentRoute.path);
+    assertEquals('/dealsAndRewards', Router.getInstance().currentRoute.path);
     const [metricChip] = await metricsBrowserProxy.whenCalled(
         'recordYourSavedInfoDataChipClick');
     assertEquals(YourSavedInfoDataChip.OFFERS, metricChip);
