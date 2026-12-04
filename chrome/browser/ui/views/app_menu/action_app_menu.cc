@@ -462,6 +462,9 @@ void ActionAppMenu::ExecuteCommand(int id, int mouse_event_flags) {
 
   if (is_search_result) {
     NotifySearchResultClicked();
+    if (search_controller_) {
+      search_controller_->OnSearchResultSelected();
+    }
   }
 
   // A row's action runs before OnMenuClosed() gives the browser window its
