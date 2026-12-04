@@ -221,6 +221,8 @@ int AppUninstall::Initialize() {
       CreateScopedLock(kSetupMutex, updater_scope(), kWaitForSetupLock);
   global_prefs_ = CreateGlobalPrefs(updater_scope());
   if (global_prefs_) {
+    // Leave the CRX cache disabled: `AppUninstall` only sends an uninstall ping
+    // and then deletes the install directory.
     config_ = base::MakeRefCounted<Configurator>(
         global_prefs_, CreateExternalConstants(), updater_scope());
   }

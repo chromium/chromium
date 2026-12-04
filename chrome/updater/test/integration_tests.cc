@@ -2291,6 +2291,7 @@ TEST_F(IntegrationTest, InstallUpdaterAndTwoApps) {
   ASSERT_NO_FATAL_FAILURE(InstallUpdaterAndApp(
       kAppId, /*is_silent_install=*/true,
       base::StrCat({"appguid=", kAppId, "&ap=foo&usagestats=1"})));
+  ASSERT_TRUE(WaitForUpdaterExit());
   // The download is skipped because the CRX was cached when installing the
   // first app.
   ASSERT_NO_FATAL_FAILURE(ExpectInstallSequence(

@@ -23,6 +23,7 @@
 #include "base/process/process.h"
 #include "base/run_loop.h"
 #include "base/synchronization/lock.h"
+#include "base/synchronization/waitable_event.h"
 #include "base/time/time.h"
 #include "base/version.h"
 #include "build/build_config.h"
@@ -45,6 +46,7 @@
 #include "chrome/updater/updater_version.h"
 #include "chrome/updater/util/util.h"
 #include "components/prefs/pref_service.h"
+#include "components/update_client/crx_cache.h"
 
 namespace updater {
 
@@ -103,15 +105,17 @@ base::OnceClosure AppServer::ModeCheck() {
     }
     if (!local_prefs->GetQualified()) {
       global_prefs = nullptr;
-      prefs_ = local_prefs;
-      scoped_refptr<Configurator> config;
-      {
-        base::AutoLock lock(config_lock_);
-        config_ = base::MakeRefCounted<Configurator>(
-            prefs_, external_constants_, updater_scope());
-        config = config_;
-      }
       if (IsInternalService()) {
+        prefs_ = local_prefs;
+        scoped_refptr<Configurator> config;
+        {
+          base::AutoLock lock(config_lock_);
+          // Do not open the shared global CRX cache: `global_prefs` has been
+          // released, so the active server may own it concurrently.
+          config_ = base::MakeRefCounted<Configurator>(
+              prefs_, external_constants_, updater_scope());
+          config = config_;
+        }
         return base::BindOnce(
             &AppServer::ActiveDutyInternal, this,
             MakeQualifyingUpdateServiceInternal(config, local_prefs));
@@ -162,8 +166,9 @@ base::OnceClosure AppServer::ModeCheck() {
   scoped_refptr<Configurator> config;
   {
     base::AutoLock lock(config_lock_);
-    config_ = base::MakeRefCounted<Configurator>(prefs_, external_constants_,
-                                                 updater_scope());
+    config_ = base::MakeRefCounted<Configurator>(
+        prefs_, external_constants_, updater_scope(),
+        GetCrxCacheDirectory(updater_scope()));
     config = config_;
   }
   return base::BindOnce(
@@ -215,6 +220,14 @@ void AppServer::Uninitialize() {
   // the timer stopped.
   hang_timer_.Start(FROM_HERE, base::Minutes(1), base::DoNothing());
   hang_timer_.Stop();
+  if (config && config->GetCrxCache()) {
+    base::WaitableEvent flushed;
+    config->GetCrxCache()->Flush(
+        /*reply_callback=*/{},
+        /*synchronous_done_callback=*/base::BindOnce(
+            &base::WaitableEvent::Signal, base::Unretained(&flushed)));
+    flushed.Wait();
+  }
   if (prefs_) {
     PrefsCommitPendingWrites(prefs_->GetPrefService());
   }

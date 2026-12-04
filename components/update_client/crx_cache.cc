@@ -5,9 +5,9 @@
 #include "components/update_client/crx_cache.h"
 
 #include <map>
-#include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -15,23 +15,35 @@
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/files/important_file_writer.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/json/json_reader.h"
+#include "base/json/json_writer.h"
 #include "base/logging.h"
-#include "base/path_service.h"
 #include "base/sequence_checker.h"
-#include "base/strings/strcat.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/threading/sequence_bound.h"
 #include "base/types/expected.h"
-#include "components/prefs/json_pref_store.h"
+#include "base/values.h"
 #include "components/update_client/update_client_errors.h"
 #include "components/update_client/utils.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
 namespace update_client {
+
+namespace {
+
+constexpr base::FilePath::CharType kMetadataFileName[] =
+    FILE_PATH_LITERAL("metadata.json");
+constexpr std::string_view kMetadataFileNameUtf8 = "metadata.json";
+
+}  // namespace
 
 // Intended to be used in a base::SequenceBound: functions may block.
 class CrxCacheSynchronous {
@@ -79,61 +91,88 @@ class CrxCacheImpl : public CrxCacheSynchronous {
   void RemoveIfNot(const std::vector<std::string>& app_ids) override;
 
  private:
+  bool RemoveAllInternal(const std::string& app_id);
   void Remove(const std::string& hash);
+  void PersistMetadata();
 
   SEQUENCE_CHECKER(sequence_checker_);
   const base::FilePath cache_root_;
-
-  // Note: `~JsonPrefStore` calls `JsonPrefStore::CommitPendingWrite()`.
-  scoped_refptr<JsonPrefStore> metadata_;
+  base::ImportantFileWriter metadata_writer_;
+  base::DictValue metadata_;
 };
 
 CrxCacheImpl::CrxCacheImpl(const base::FilePath& cache_root)
     : cache_root_(cache_root),
-      metadata_(base::MakeRefCounted<JsonPrefStore>(
-          cache_root_.Append(FILE_PATH_LITERAL("metadata.json")))) {
+      metadata_writer_(cache_root_.Append(kMetadataFileName),
+                       base::ImportantFileWriter::kBlockCurrentSequence) {
   base::CreateDirectory(cache_root_);
-  metadata_->ReadPrefs();
-  absl::flat_hash_set<std::string> expected_basenames({"metadata.json"});
-  absl::flat_hash_set<std::string> found_basenames;
-  const base::Value* hashes_key = nullptr;
-  if (!metadata_->GetValue("hashes", &hashes_key) || !hashes_key->is_dict()) {
-    metadata_->SetValue("hashes", base::Value(base::DictValue()), 0);
-    CHECK(metadata_->GetValue("hashes", &hashes_key) && hashes_key->is_dict());
+  const base::FilePath metadata_path = metadata_writer_.path();
+  base::ImportantFileWriter::RestoreMissingFileIfNeeded(metadata_path);
+
+  bool dirty = false;
+  std::string json;
+  if (base::ReadFileToString(metadata_path, &json)) {
+    if (std::optional<base::DictValue> parsed =
+            base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC)) {
+      metadata_ = std::move(*parsed);
+    } else {
+      VLOG(1) << "Failed to parse CrxCache metadata: " << metadata_path;
+      dirty = true;
+    }
+    if (!metadata_.FindDict("hashes")) {
+      metadata_.Set("hashes", base::DictValue());
+      dirty = true;
+    }
+  } else {
+    metadata_.Set("hashes", base::DictValue());
   }
-  for (const auto [hash, value] : hashes_key->GetDict()) {
-    expected_basenames.insert(hash);
+
+  base::DictValue* hashes_dict = metadata_.FindDict("hashes");
+  CHECK(hashes_dict);
+
+  absl::flat_hash_set<std::string> expected_hashes;
+  absl::flat_hash_set<std::string> found_hashes;
+  for (const auto [hash, value] : *hashes_dict) {
+    expected_hashes.insert(hash);
   }
 
   // Remove files that are missing metadata entries.
   base::FileEnumerator(cache_root_, false, base::FileEnumerator::FILES)
-      .ForEach([&expected_basenames,
-                &found_basenames](const base::FilePath& file_path) {
-        if (!expected_basenames.contains(file_path.BaseName().AsUTF8Unsafe())) {
-          RetryFileOperation(&base::DeleteFile, file_path);
-        } else {
-          found_basenames.insert(file_path.BaseName().AsUTF8Unsafe());
-        }
-      });
+      .ForEach(
+          [&expected_hashes, &found_hashes](const base::FilePath& file_path) {
+            const std::string basename = file_path.BaseName().AsUTF8Unsafe();
+            if (basename == kMetadataFileNameUtf8) {
+              return;
+            }
+            if (!expected_hashes.contains(basename)) {
+              RetryFileOperation(&base::DeleteFile, file_path);
+            } else {
+              found_hashes.insert(basename);
+            }
+          });
 
   // Remove metadata entries that are missing files.
-  for (const auto& hash : expected_basenames) {
-    if (!found_basenames.contains(hash)) {
-      Remove(hash);
+  for (const auto& hash : expected_hashes) {
+    if (!found_hashes.contains(hash)) {
+      hashes_dict->Remove(hash);
+      dirty = true;
     }
   }
-}
 
+  if (dirty) {
+    PersistMetadata();
+  }
+}
 
 std::multimap<std::string, std::string> CrxCacheImpl::ListHashesByAppId()
     const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   std::multimap<std::string, std::string> hashes;
-  const base::Value* hashes_key = nullptr;
-  if (!metadata_->GetValue("hashes", &hashes_key) || !hashes_key->is_dict()) {
+  const base::DictValue* hashes_dict = metadata_.FindDict("hashes");
+  if (!hashes_dict) {
     return hashes;
   }
-  for (const auto [hash, value] : hashes_key->GetDict()) {
+  for (const auto [hash, value] : *hashes_dict) {
     if (value.is_dict()) {
       const std::string* item_appid = value.GetDict().FindString("appid");
       if (item_appid) {
@@ -147,11 +186,11 @@ std::multimap<std::string, std::string> CrxCacheImpl::ListHashesByAppId()
 base::expected<base::FilePath, UnpackerError> CrxCacheImpl::GetByHash(
     const std::string& hash) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  const base::Value* hashes_key = nullptr;
-  if (!metadata_->GetValue("hashes", &hashes_key) || !hashes_key->is_dict()) {
+  const base::DictValue* hashes_dict = metadata_.FindDict("hashes");
+  if (!hashes_dict) {
     return base::unexpected(UnpackerError::kCrxCacheMetadataCorrupted);
   }
-  if (!hashes_key->GetDict().contains(hash)) {
+  if (!hashes_dict->contains(hash)) {
     return base::unexpected(UnpackerError::kCrxCacheFileNotCached);
   }
   return cache_root_.AppendUTF8(hash);
@@ -167,7 +206,12 @@ base::expected<base::FilePath, UnpackerError> CrxCacheImpl::Put(
     return dest;  // Already cached.
   }
 
-  RemoveAll(app_id);
+  bool dirty = RemoveAllInternal(app_id);
+  absl::Cleanup persist_if_dirty = [this, &dirty] {
+    if (dirty) {
+      PersistMetadata();
+    }
+  };
   if (!base::CreateDirectory(cache_root_)) {
     return base::unexpected(UnpackerError::kFailedToCreateCacheDir);
   }
@@ -183,19 +227,26 @@ base::expected<base::FilePath, UnpackerError> CrxCacheImpl::Put(
   // Update metadata.
   base::DictValue data;
   data.Set("appid", app_id);
-  metadata_->SetValue(base::StrCat({"hashes.", hash}),
-                      base::Value(std::move(data)), 0);
+  metadata_.EnsureDict("hashes")->Set(hash, std::move(data));
+  dirty = true;
   return dest;
 }
 
 void CrxCacheImpl::RemoveAll(const std::string& app_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  absl::flat_hash_set<std::string> eviction_hashes;
-  const base::Value* hashes_key = nullptr;
-  if (!metadata_->GetValue("hashes", &hashes_key) || !hashes_key->is_dict()) {
-    return;
+  if (RemoveAllInternal(app_id)) {
+    PersistMetadata();
   }
-  for (const auto [hash, value] : hashes_key->GetDict()) {
+}
+
+bool CrxCacheImpl::RemoveAllInternal(const std::string& app_id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  absl::flat_hash_set<std::string> eviction_hashes;
+  const base::DictValue* hashes_dict = metadata_.FindDict("hashes");
+  if (!hashes_dict) {
+    return false;
+  }
+  for (const auto [hash, value] : *hashes_dict) {
     if (value.is_dict()) {
       const std::string* item_app_id = value.GetDict().FindString("appid");
       if (item_app_id && app_id == *item_app_id) {
@@ -206,22 +257,39 @@ void CrxCacheImpl::RemoveAll(const std::string& app_id) {
   for (const auto& hash : eviction_hashes) {
     Remove(hash);
   }
+  return !eviction_hashes.empty();
 }
 
 void CrxCacheImpl::RemoveIfNot(const std::vector<std::string>& app_ids) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   absl::flat_hash_set<std::string> retained_ids(app_ids.begin(), app_ids.end());
+  bool removed = false;
   for (const auto& [id, hash] : ListHashesByAppId()) {
     if (!retained_ids.contains(id)) {
-      RemoveAll(id);
+      removed |= RemoveAllInternal(id);
     }
+  }
+  if (removed) {
+    PersistMetadata();
   }
 }
 
 void CrxCacheImpl::Remove(const std::string& hash) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   RetryFileOperation(&base::DeleteFile, cache_root_.AppendUTF8(hash));
-  metadata_->RemoveValue(base::StrCat({"hashes.", hash}), 0);
+  if (base::DictValue* hashes_dict = metadata_.FindDict("hashes")) {
+    hashes_dict->Remove(hash);
+  }
+}
+
+void CrxCacheImpl::PersistMetadata() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  std::optional<std::string> json = base::WriteJson(metadata_);
+  if (!json) {
+    LOG(ERROR) << "Failed to serialize CrxCache metadata.";
+    return;
+  }
+  metadata_writer_.WriteNow(std::move(*json));
 }
 
 // CrxCacheError implements CrxCache but always returns an error.
@@ -261,15 +329,19 @@ class CrxCacheError : public CrxCacheSynchronous {
 };
 
 CrxCache::CrxCache(std::optional<base::FilePath> path) {
+  // Use the default `SKIP_ON_SHUTDOWN` behavior because Chrome destroys
+  // `CrxCache` in `PostDestroyThreads()` after `ThreadPoolInstance::Shutdown()`
+  // (where posting a `BLOCK_SHUTDOWN` destruction task would DCHECK). Each
+  // mutation writes `metadata.json` atomically on this sequence before invoking
+  // its callback, and callers that need queued operations to drain before
+  // releasing an external lock call `Flush()`.
+  auto task_runner = base::ThreadPool::CreateSequencedTaskRunner(
+      {base::MayBlock(), base::TaskPriority::USER_VISIBLE});
   if (path) {
-    delegate_ = base::SequenceBound<CrxCacheImpl>(
-        base::ThreadPool::CreateSequencedTaskRunner(
-            {base::MayBlock(), base::TaskPriority::USER_VISIBLE}),
-        *path);
+    delegate_ =
+        base::SequenceBound<CrxCacheImpl>(std::move(task_runner), *path);
   } else {
-    delegate_ = base::SequenceBound<CrxCacheError>(
-        base::ThreadPool::CreateSequencedTaskRunner(
-            {base::MayBlock(), base::TaskPriority::USER_VISIBLE}));
+    delegate_ = base::SequenceBound<CrxCacheError>(std::move(task_runner));
   }
 }
 
@@ -319,6 +391,26 @@ void CrxCache::RemoveIfNot(const std::vector<std::string>& app_ids,
   delegate_.AsyncCall(&CrxCacheSynchronous::RemoveIfNot)
       .WithArgs(app_ids)
       .Then(std::move(callback));
+}
+
+void CrxCache::Flush(base::OnceClosure reply_callback,
+                     base::OnceClosure synchronous_done_callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  base::OnceClosure posted_reply =
+      reply_callback
+          ? base::BindPostTaskToCurrentDefault(std::move(reply_callback))
+          : base::OnceClosure();
+  delegate_.PostTaskWithThisObject(base::BindOnce(
+      [](base::OnceClosure reply_callback,
+         base::ScopedClosureRunner synchronous_done_callback,
+         const CrxCacheSynchronous&) {
+        synchronous_done_callback.RunAndReset();
+        if (reply_callback) {
+          std::move(reply_callback).Run();
+        }
+      },
+      std::move(posted_reply),
+      base::ScopedClosureRunner(std::move(synchronous_done_callback))));
 }
 
 }  // namespace update_client

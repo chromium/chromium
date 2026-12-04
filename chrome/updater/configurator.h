@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/files/file_path.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/sequence_checker.h"
 #include "base/time/time.h"
@@ -48,9 +49,14 @@ enum class UpdaterScope;
 
 class Configurator : public update_client::Configurator {
  public:
+  // `crx_cache_path` is the directory for the CRX cache, or `std::nullopt` to
+  // disable caching. Because `CrxCache` does not support concurrent instances
+  // on the same directory, only the active server holding `GlobalPrefs` should
+  // pass `GetCrxCacheDirectory(scope)`.
   Configurator(scoped_refptr<UpdaterPrefs> prefs,
                scoped_refptr<ExternalConstants> external_constants,
-               UpdaterScope scope);
+               UpdaterScope scope,
+               std::optional<base::FilePath> crx_cache_path = std::nullopt);
   Configurator(const Configurator&) = delete;
   Configurator& operator=(const Configurator&) = delete;
 
