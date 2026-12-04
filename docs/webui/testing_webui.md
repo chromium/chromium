@@ -42,7 +42,33 @@ registered with the production Web UI's data source. This can be done manually,
 or (most commonly) can be done by calling `SetupWebUIDataSource()`. If using
 the test loader is not feasible for a given test - for example, test relies on
 loading a specific URL such that loading `chrome://foo-bar/test_loader.html`
-would break the test - see [Unusual Test Setups](#unusual-test-setups)
+would break the test - see [Unusual Test Setups](#unusual-test-setups).
+
+## Unit Testing Principles
+
+Every WebUI custom element (including top-level "app" elements), mixin, and
+non-proxy data class should have a dedicated unit test:
+
+* Component: `my_custom_control.ts` → `my_custom_control_test.ts`
+* Mixin: `my_cool_mixin.ts` → `my_cool_mixin_test.ts`
+* Data class: `my_data_store.ts` → `my_data_store_test.ts`
+
+Because all WebUI tests run using Mocha inside `browser_tests` or
+`interactive_ui_tests`, the distinction between unit and integration tests is
+based on scope:
+
+* **Unit tests** isolate and verify a single custom element, mixin, or data
+  class in a clean DOM.
+* **Integration-style tests** load most or all of a WebUI's DOM and test many
+  elements together.
+
+Use integration-style tests only **in addition** to dedicated unit tests, never
+as a replacement. If most features seem to require integration-style tests, the
+UI likely needs better componentization. Isolated unit tests are easier to
+review, less likely to flake from unrelated elements firing events, and less
+likely to hide bugs by subtly relying on ancestor elements.
+
+## Setting Up WebUI Tests
 
 ### Adding the BrowserTest
 UIs should add a `.cc` file with the definition of their BrowserTest class in
@@ -113,12 +139,12 @@ IN_PROC_BROWSER_TEST_F(FooBarSearchBoxTest, SearchNonEmpty) {
 }
 
 IN_PROC_BROWSER_TEST_F(FooBarSearchBoxTest, SearchEmpty) {
-  RunTestCase("SearchEmpty");
+  RunTestSuite("SearchEmpty");
 }
 
 // This class defines a convenience method to run one Mocha test from the
 // FooBarChildDialogTest suite at a time.
-class FooBarChildDialogTest: public FooBarBrowserTest
+class FooBarChildDialogTest : public FooBarBrowserTest {
  protected:
   void RunTestCase(const std::string& testCase) {
     FooBarBrowserTest::RunTest(
@@ -173,8 +199,8 @@ suite('SearchNonEmpty', function() {
     // More setup goes here
   });
 
-  test('search abc', async function () {
-    const search = searchBox.shadowRoot!.querySelector('input');
+  test('search abc', async function() {
+    const search = searchBox.shadowRoot.querySelector('input');
     assertTrue(!!search);
     search.value = 'abc';
     await eventToPromise('search-change', searchBox);
@@ -182,7 +208,7 @@ suite('SearchNonEmpty', function() {
     // Do some assertions
   });
 
-  test('search def', async function () => {
+  test('search def', async function() {
     // etc
   });
 });
@@ -192,14 +218,14 @@ suite('SearchEmpty', function() {
 
   setup(function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    const searchBox = document.createElement('foo-bar-search-box');
+    searchBox = document.createElement('foo-bar-search-box');
     document.body.appendChild(searchBox);
 
     // Different setup goes here
   });
 
-  test('search abc when empty', async() {
-    const search = searchBox.shadowRoot!.querySelector('input');
+  test('search abc when empty', async function() {
+    const search = searchBox.shadowRoot.querySelector('input');
     assertTrue(!!search);
     search.value = 'abc';
     await eventToPromise('search-change', searchBox);
@@ -228,12 +254,14 @@ build_webui_tests("build") {
     "search_box_test.ts",
   ]
 
-  # Path mapping the WebUI host URL to the path where the WebUI's compiled
-  # TypeScript files are placed by the TS compiler.
+  # For bundled (optimize = true) UIs, map only the top-level barrel file(s)
+  # so non-barrel imports fail at build time:
   ts_path_mappings =
-      [ "chrome://foo-bar/*|" +
-        rebase_path("$root_gen_dir/chrome/browser/resources/foo_bar/tsc/*",
+      [ "chrome://foo-bar/foo_bar.js|" +
+        rebase_path("$root_gen_dir/chrome/browser/resources/foo_bar/tsc/foo_bar.d.ts",
                     target_gen_dir) ]
+  # (For unbundled UIs, a wildcard mapping such as "chrome://foo-bar/*|" ->
+  # "$root_gen_dir/.../tsc/*" can be used instead.)
   ts_deps = [
     "//chrome/browser/resources/foo_bar:build_ts",
   ]
@@ -337,7 +365,7 @@ to `IN_PROC_BROWSER_TEST_F`) via `--gtest_filter`:
 
 ```sh
 autoninja -C out/Release browser_tests
-./out/Release/browser_tests --gtest_filter=FooBarSearchBoxTest.Empty
+./out/Release/browser_tests --gtest_filter=FooBarSearchBoxTest.SearchEmpty
 ```
 
 ### Debugging tests
@@ -459,7 +487,7 @@ Common `<if expr>` expressions: `is_linux`, `is_win`, `is_macosx`,
 Disabling a C++ GTest suite using the `DISABLED_` prefix is discouraged. There
 are often dozens of individual test cases under a single C++ GTest suite.
 Disabling the whole suite when a single test is failing results in decreased
-test coverage and a higher change that regressions could be introduced.
+test coverage and a higher chance that regressions could be introduced.
 
 Disabling a Mocha test for a specific bot configuration (e.g. MSAN or ASAN)
 isn't supported. If you encounter a failure, weigh the benefits of disabling
@@ -489,22 +517,154 @@ C++ level is truly necessary (e.g., the entire test suite is flaky or failing).
 WebUI test results are automatically reported to LUCI. No special handling is
 required of WebUI test authors.
 
-A single GTest typically reports a single test result. A [new test reporting
-mechanism was
-added](https://chromium-review.googlesource.com/c/chromium/src/+/6358478) to
-support reporting multiple results from a single GTest. Using this mechanism,
-each Mocha JS test can have its own entry in LUCI (see screenshot). The
-integration is accomplished by calling base::AddSubTestResult in
-WebUIMochaBrowserTest.
+A single GTest typically reports a single test result. `WebUIMochaBrowserTest`
+uses `base::AddSubTestResult` to report each Mocha JS test as its own entry in
+LUCI (see screenshot).
 
 ![screenshot of WebUI JS test results in LUCI UI](images/luci_webui_js_test_results.png)
 
-### Common errors
+## Best Practices for WebUI Unit Tests
 
-Tests that rely on focus, blur, or other input-related events need to be added
-to the interactive_ui_tests build target rather than the browser_tests target.
-browser_tests are run in parallel, and the window running the test will
+### Run every test in a clean DOM
+Clear `document.body` and append a fresh element instance in `setup()` so state
+cannot leak between tests:
+
+```ts
+setup(function() {
+  document.body.innerHTML = window.trustedTypes!.emptyHTML;
+  myTestElement = document.createElement('my-test-component');
+  document.body.appendChild(myTestElement);
+});
+```
+
+You can also use a `createTestElement()` helper when properties or
+`loadTimeData` must be configured before appending (or to share setup across
+suites in the same file), though `setup()` is simpler when it suffices because
+you don't need to remember to call it in every test. Never use `suiteSetup()`
+to clear the DOM or create the element—it only runs once per suite, not between
+tests.
+
+### Stub out all backend interactions
+Stub every proxy and backend API the element interacts with so tests never hit
+the real backend (which makes tests slow, flaky, and prone to timeouts or side
+effects like opening new windows):
+
+* **Mojo proxies:** Use `browserProxyFactory.createForTest()` with
+  `TestBrowserProxy` / `TestMock`, and register it with `setInstance()`.
+* **Other proxies:** Call `setInstance()` with a `TestBrowserProxy` stub.
+* **Verify calls:** Assert that the backend is invoked when expected with the
+  expected arguments using `whenCalled()` and `getCallCount()`.
+
+```ts
+openWindowProxy = new TestOpenWindowProxy();
+OpenWindowProxyImpl.setInstance(openWindowProxy);
+
+testFirstHandler = new TestFirstHandler();
+firstBrowserProxyFactory.setInstance({handler: testFirstHandler});
+
+testSecondHandler = new TestSecondHandler(testData);
+const {instance, remote} =
+    secondBrowserProxyFactory.createForTest(testSecondHandler);
+secondBrowserProxyFactory.setInstance(instance);
+```
+
+### Test every public property, method, user interaction, and handled event
+* **Public API:** Set every public property (in TypeScript, anything not marked
+  `private` or `protected`) to non-default values and test each branch; invoke
+  every public method.
+* **User interactions:** Simulate interactions the element handles directly
+  (e.g. `click()`, `keyDownOn()`, input changes).
+* **Events:** Fire test events for all events the element directly handles
+  (window events, child custom events, Mojo callback router calls, or
+  `WebUIListener` callbacks).
+
+### Validate using fired events, proxy calls, and DOM changes (before & after)
+Assert the initial state *before* triggering an action to prove the interaction
+caused the change, then verify the outcome:
+
+```ts
+// Fired events
+const whenChanged = eventToPromise('value-changed', el);
+el.$.saveButton.click();
+const event = await whenChanged;
+assertEquals('new-value', event.detail.value);
+
+// Proxy calls
+testHandler.resetResolver('submitData');
+const whenSubmit = testHandler.whenCalled('submitData');
+el.$.submitButton.click();
+const args = await whenSubmit;
+assertEquals('expected', args);
+
+// DOM changes (before & after)
+assertFalse(isVisible(el.$.expandableContent));
+el.$.showButton.click();
+await microtasksFinished();
+assertTrue(isVisible(el.$.expandableContent));
+```
+
+### Wait for Lit render cycles with `microtasksFinished()`
+Use `await microtasksFinished()` (from `chrome://webui-test/test_util.js`) to
+wait for Lit render cycles to complete:
+
+* Avoid `await someElement.updateComplete` unless using `MockTimer` (which
+  intercepts the `setTimeout` used by `microtasksFinished()`).
+* Avoid Polymer test utilities like `flush()` or `flushTasks()` in tests for
+  Lit UIs.
+
+## Common Errors
+
+### Focus tests (`browser_tests` vs. `interactive_ui_tests`)
+Tests that rely on focus, blur, or other input-related events—or touch
+production logic depending on `onFocus`, `onBlur`, or similar events—need to be
+added to the `interactive_ui_tests` build target rather than `browser_tests`.
+`browser_tests` are run in parallel, and the window running the test will
 gain/lose activation at unpredictable times.
 
-Tests that touch production logic that depends on onFocus, onBlur or similar
-events also needs to be added to interactive_ui_tests
+When an element has both regular browser tests and focus tests that share setup
+or helpers, put them in the same file as separate suites (e.g. `FooTest` and
+`FooFocusTest`) rather than duplicating code or dumping helpers into a
+`test_util.ts` file. In the `.cc` test files, use `runMochaSuite()` rather than
+`mocha.run()`, since `mocha.run()` runs all suites in the file.
+
+### Leaving stale elements in the DOM
+This happens when tests skip clearing `document.body` in `setup()`, clear the
+DOM only in `suiteSetup()`, create extra elements inside individual tests
+without cleaning them up, or query an existing app element left in the DOM.
+Leaving stale elements behind results in multiple copies of an element (or an
+entire app tree) responding to mock events, causing state leaks and
+interference between tests.
+
+### Reaching into private APIs
+Avoid typecasting to access private fields or methods (e.g.
+`(myElement as unknown as {privateProp_: string}).privateProp_`), and keep
+`*ForTesting()` hooks rare. Test through the element's public API and observable
+DOM/event/proxy outputs instead.
+
+### Testing child responsibilities from a parent test
+Reaching through multiple layers of shadow DOM (e.g.
+`myElement.$.input.$.input.value = ...`) means the parent test is testing the
+child's internal responsibilities. Test only the parent's public contract with
+the child (properties and events), and verify internal DOM and events in the
+child's own unit test, including for `cr-` elements, which have their own tests:
+
+```ts
+// Parent test: verify parent's contract with child
+myElement.$.input.fire('value-changed', {value: 'Invalid Input!'});
+await microtasksFinished();
+assertTrue(myElement.$.input.invalid);
+
+// Child test: verify child's internal DOM and events
+myTestInput.invalid = true;
+await microtasksFinished();
+assertFalse(myTestInput.$.errorMessage.hidden);
+```
+
+### Masking or triggering flakes with extra waiting
+* **Wait for events or DOM conditions:** Prefer awaiting the event signaling
+  what you're waiting for followed by a single `await microtasksFinished()`, or
+  use `whenCheck()` / `whenAttributeIs()`. Only chain multiple
+  `microtasksFinished()` calls when you can explain why (e.g. a property is set
+  in `updated()`). Never add arbitrary `setTimeout()` sleeps.
+* **Don't wait for long debounces or animations:** Use `MockTimer` or add a test
+  hook to override long production delays so suites don't time out.
