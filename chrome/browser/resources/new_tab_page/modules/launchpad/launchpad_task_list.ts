@@ -1,0 +1,50 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+import './launchpad_task_item.js';
+
+import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+
+import type {LaunchpadTaskData} from './launchpad_task_item.js';
+import {getCss} from './launchpad_task_list.css.js';
+import {getHtml} from './launchpad_task_list.html.js';
+
+export interface LaunchpadTaskListElement {
+  $: {
+    taskList: HTMLElement,
+  };
+}
+
+/**
+ * Displays the stacked list of task cards inside the NTP Launchpad widget.
+ */
+export class LaunchpadTaskListElement extends CrLitElement {
+  static get is() {
+    return 'ntp-launchpad-task-list';
+  }
+
+  static override get styles() {
+    return getCss();
+  }
+
+  override render() {
+    return getHtml.bind(this)();
+  }
+
+  static override get properties() {
+    return {
+      tasks: {type: Array},
+    };
+  }
+
+  accessor tasks: LaunchpadTaskData[] = [];
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'ntp-launchpad-task-list': LaunchpadTaskListElement;
+  }
+}
+
+customElements.define(LaunchpadTaskListElement.is, LaunchpadTaskListElement);

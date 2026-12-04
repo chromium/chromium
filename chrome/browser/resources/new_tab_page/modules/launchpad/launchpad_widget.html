@@ -10,4 +10,10 @@
               chrome://theme/current-channel-logo@2x 2x"
       alt="">
 </ntp-module-header>
-<div id="greeting">${this.i18n('modulesLaunchpadZeroStateGreeting')}</div>
+<div id="greeting" ?hidden="${this.tasks.length > 0}">
+  ${this.i18n('modulesLaunchpadZeroStateGreeting')}
+</div>
+<ntp-launchpad-task-list id="taskList"
+    .tasks="${this.tasks}"
+    ?hidden="${this.tasks.length === 0}">
+</ntp-launchpad-task-list>
