@@ -95,6 +95,7 @@ class DefaultBrowserHandlerTest : public testing::Test {
   }
 
   void TearDown() override {
+    local_state()->ClearPref(prefs::kDefaultBrowserDeclinedCount);
     handler_.reset();
     TestingBrowserProcess::GetGlobal()->TearDownGlobalFeaturesForTesting();
     test_web_ui_.reset();
@@ -222,6 +223,9 @@ TEST_F(DefaultBrowserHandlerTest, SetDefaultBrowser) {
   histogram_tester.ExpectUniqueSample(
       "DefaultBrowser.SettingsPage.ShellIntegration.Interaction",
       default_browser::DefaultBrowserInteractionType::kAccepted, 1);
+  EXPECT_EQ(local_state()->GetInteger(prefs::kDefaultBrowserDeclinedCount), 0);
+  EXPECT_TRUE(
+      local_state()->GetTime(prefs::kDefaultBrowserLastDeclinedTime).is_null());
 }
 
 TEST_F(DefaultBrowserHandlerTest, RecordsOutcomeWhenPageClosesBeforeSetter) {
@@ -240,10 +244,12 @@ TEST_F(DefaultBrowserHandlerTest, RecordsOutcomeWhenPageClosesBeforeSetter) {
                                        base::ListValue());
   handler()->DisallowJavascript();
   ASSERT_TRUE(setter);
+  EXPECT_EQ(local_state()->GetInteger(prefs::kDefaultBrowserDeclinedCount), 1);
   setter->Complete(default_browser::DefaultBrowserState::IS_DEFAULT);
 
   histogram_tester.ExpectUniqueSample(
       "DefaultBrowser.SettingsPage.ShellIntegration.OutcomeV2", true, 1);
+  EXPECT_EQ(local_state()->GetInteger(prefs::kDefaultBrowserDeclinedCount), 0);
 }
 
 // Check that changing the default browser policy triggers an event.

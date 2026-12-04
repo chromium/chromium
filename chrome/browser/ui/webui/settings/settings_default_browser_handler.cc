@@ -121,16 +121,27 @@ void DefaultBrowserHandler::SetAsDefaultBrowser(const base::ListValue& args) {
 #endif  // BUILDFLAG(IS_WIN)
 
   did_user_interact_ = true;
-  default_browser_controller_->OnAccepted(
-      base::BindOnce(&DefaultBrowserHandler::OnDefaultBrowserWorkerFinished,
-                     weak_ptr_factory_.GetWeakPtr(), std::nullopt));
 
   // If the user attempted to make Chrome the default browser, notify
-  // them when this changes and close all open prompts.
+  // them when this changes and close all open prompts. Done before the setter
+  // runs, since it may finish right away.
   chrome::startup::default_prompt::UpdatePrefsForDismissedPrompt(
       Profile::FromWebUI(web_ui()));
   DefaultBrowserPromptManager::GetInstance()->CloseAllPrompts(
       DefaultBrowserPromptManager::CloseReason::kAccept);
+
+  default_browser_controller_->OnAccepted(base::BindOnce(
+      [](base::WeakPtr<DefaultBrowserHandler> handler,
+         shell_integration::DefaultWebClientState state) {
+        if (handler) {
+          handler->OnDefaultBrowserWorkerFinished(std::nullopt, state);
+        } else if (state == shell_integration::IS_DEFAULT) {
+          // The page closed while the setter ran.
+          chrome::startup::default_prompt::ResetPromptPrefs(
+              /*profile=*/nullptr);
+        }
+      },
+      weak_ptr_factory_.GetWeakPtr()));
 }
 
 void DefaultBrowserHandler::OnDefaultBrowserSettingChange() {
