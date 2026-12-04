@@ -106,4 +106,9 @@ void FakeWebClient::SetExtensionController(
   extension_controller_ = extension_controller;
 }
 
+bool FakeWebClient::ShouldBlockUniversalLinksForURL(WebState* web_state,
+                                                    const GURL& url) const {
+  return block_universal_links_;
+}
+
 }  // namespace web

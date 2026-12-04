@@ -173,7 +173,7 @@ UniversalOptOutState WebClient::GetUniversalOptOutState(
   return UniversalOptOutState::kNotEligible;
 }
 
-bool WebClient::ShouldBlockUniversalLinksForURL(BrowserState* browser_state,
+bool WebClient::ShouldBlockUniversalLinksForURL(WebState* web_state,
                                                 const GURL& url) const {
   return false;
 }

@@ -1421,6 +1421,29 @@ TEST_F(CRWWebControllerPolicyDeciderTest,
       VerifyDecidePolicyForNavigationAction(url_request, expected_policy));
 }
 
+// Tests that Universal Links are blocked on a regular (non-OffTheRecord)
+// `WebState` when `WebClient::ShouldBlockUniversalLinksForURL` returns true,
+// and allowed when it returns false.
+TEST_F(CRWWebControllerPolicyDeciderTest,
+       BlockUniversalLinksWhenWebClientRequestsIt) {
+  NSURL* url = [NSURL URLWithString:@(kTestURLString)];
+  NSMutableURLRequest* url_request = [NSMutableURLRequest requestWithURL:url];
+  url_request.mainDocumentURL = url;
+
+  GetWebClient()->SetBlockUniversalLinks(false);
+  EXPECT_TRUE(VerifyDecidePolicyForNavigationAction(
+      url_request, WKNavigationActionPolicyAllow));
+
+  GetWebClient()->SetBlockUniversalLinks(true);
+  WKNavigationActionPolicy expected_policy = WKNavigationActionPolicyAllow;
+#if BUILDFLAG(BLOCK_UNIVERSAL_LINKS_IN_OFF_THE_RECORD_MODE)
+  expected_policy = kNavigationActionPolicyAllowAndBlockUniversalLinks;
+#endif  // BUILDFLAG(BLOCK_UNIVERSAL_LINKS_IN_OFF_THE_RECORD_MODE)
+
+  EXPECT_TRUE(
+      VerifyDecidePolicyForNavigationAction(url_request, expected_policy));
+}
+
 // Tests that App specific URLs in iframes are not allowed if the main frame is
 // not App specific URL.
 TEST_F(CRWWebControllerPolicyDeciderTest,

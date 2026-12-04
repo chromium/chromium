@@ -262,8 +262,8 @@ class WebClient {
   virtual UniversalOptOutState GetUniversalOptOutState(
       BrowserState* browser_state) const;
 
-  // Returns true if the `url`'s universal should be blocked.
-  virtual bool ShouldBlockUniversalLinksForURL(BrowserState* browser_state,
+  // Returns true if Universal Links should be blocked for `url` in `web_state`.
+  virtual bool ShouldBlockUniversalLinksForURL(WebState* web_state,
                                                const GURL& url) const;
 };
 

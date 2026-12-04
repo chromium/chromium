@@ -57,6 +57,8 @@ class FakeWebClient : public web::WebClient {
       BrowserState* browser_state) const override;
   ExtensionController* GetExtensionController(
       BrowserState* browser_state) const override API_AVAILABLE(ios(18.4));
+  bool ShouldBlockUniversalLinksForURL(WebState* web_state,
+                                       const GURL& url) const override;
 
   // Changes Java Script Features for testing.
   void SetJavaScriptFeatures(std::vector<JavaScriptFeature*> features);
@@ -67,6 +69,9 @@ class FakeWebClient : public web::WebClient {
   }
   void SetExtensionController(ExtensionController* extension_controller)
       API_AVAILABLE(ios(18.4));
+  void SetBlockUniversalLinks(bool block_universal_links) {
+    block_universal_links_ = block_universal_links;
+  }
 
  private:
   std::vector<raw_ptr<JavaScriptFeature, DanglingUntriaged>>
@@ -76,6 +81,7 @@ class FakeWebClient : public web::WebClient {
       UniversalOptOutState::kNotEligible;
   API_AVAILABLE(ios(18.4))
   raw_ptr<ExtensionController> extension_controller_ = nullptr;
+  bool block_universal_links_ = false;
 };
 
 }  // namespace web

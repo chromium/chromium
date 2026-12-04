@@ -55,6 +55,7 @@
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_error.h"
 #import "ios/chrome/browser/flags/chrome_switches.h"
 #import "ios/chrome/browser/https_upgrades/model/https_upgrade_service_factory.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/action_target_java_script_feature.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/attempt_form_filling_tool_java_script_feature.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/click_tool_java_script_feature.h"
@@ -736,10 +737,16 @@ web::ExtensionController* ChromeWebClient::GetExtensionController(
   return service ? service->GetExtensionController() : nullptr;
 }
 
-bool ChromeWebClient::ShouldBlockUniversalLinksForURL(
-    web::BrowserState* browser_state,
-    const GURL& url) const {
-  if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS() || !browser_state) {
+bool ChromeWebClient::ShouldBlockUniversalLinksForURL(web::WebState* web_state,
+                                                      const GURL& url) const {
+  if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS() || !web_state) {
+    return false;
+  }
+  if (ActorTabHelper::IsActorControlled(web_state)) {
+    return true;
+  }
+  web::BrowserState* browser_state = web_state->GetBrowserState();
+  if (!browser_state) {
     return false;
   }
   ProfileIOS* profile = ProfileIOS::FromBrowserState(browser_state);

@@ -50,6 +50,8 @@
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_error.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_error_service_factory_ios.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_service_factory_ios.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/reading_list/model/reading_list_model_factory.h"
 #import "ios/chrome/browser/reading_list/model/reading_list_test_utils.h"
 #import "ios/chrome/browser/safe_browsing/model/safe_browsing_blocking_page.h"
@@ -1058,14 +1060,19 @@ TEST_F(ChromeWebClientTest, GetExtensionController) API_AVAILABLE(ios(18.4)) {
             web_client.GetExtensionController(profile_with_service.get()));
 }
 
-// Test that `ShouldBlockUniversalLinksForURL` returns true for URLs matching
+// Tests that `ShouldBlockUniversalLinksForURL` returns true for URLs matching
 // the Default Search Engine's domain or host and false otherwise.
 TEST_F(ChromeWebClientTest, ShouldBlockUniversalLinksForURL) {
   ChromeWebClient web_client;
+  web::FakeWebState web_state;
 
   EXPECT_FALSE(web_client.ShouldBlockUniversalLinksForURL(
       nullptr, GURL(kGoogleSearchURL)));
-  EXPECT_FALSE(web_client.ShouldBlockUniversalLinksForURL(profile(), GURL()));
+  EXPECT_FALSE(web_client.ShouldBlockUniversalLinksForURL(
+      &web_state, GURL(kGoogleSearchURL)));
+
+  web_state.SetBrowserState(profile());
+  EXPECT_FALSE(web_client.ShouldBlockUniversalLinksForURL(&web_state, GURL()));
 
   TemplateURLService* template_url_service =
       ios::TemplateURLServiceFactory::GetForProfile(profile());
@@ -1082,21 +1089,21 @@ TEST_F(ChromeWebClientTest, ShouldBlockUniversalLinksForURL) {
   template_url_service->SetUserSelectedDefaultSearchProvider(google_url);
 
   EXPECT_TRUE(web_client.ShouldBlockUniversalLinksForURL(
-      profile(), GURL(kGoogleSearchURL)));
-  EXPECT_TRUE(web_client.ShouldBlockUniversalLinksForURL(profile(),
+      &web_state, GURL(kGoogleSearchURL)));
+  EXPECT_TRUE(web_client.ShouldBlockUniversalLinksForURL(&web_state,
                                                          GURL(kGoogleRootURL)));
   EXPECT_FALSE(web_client.ShouldBlockUniversalLinksForURL(
-      profile(), GURL(kGoogleMapsSubdomainURL)));
+      &web_state, GURL(kGoogleMapsSubdomainURL)));
   EXPECT_FALSE(web_client.ShouldBlockUniversalLinksForURL(
-      profile(), GURL(kGoogleMapsPathURL)));
+      &web_state, GURL(kGoogleMapsPathURL)));
   EXPECT_FALSE(web_client.ShouldBlockUniversalLinksForURL(
-      profile(), GURL(kGoogleDriveURL)));
+      &web_state, GURL(kGoogleDriveURL)));
   EXPECT_FALSE(web_client.ShouldBlockUniversalLinksForURL(
-      profile(), GURL(kGoogleDocsURL)));
+      &web_state, GURL(kGoogleDocsURL)));
   EXPECT_FALSE(web_client.ShouldBlockUniversalLinksForURL(
-      profile(), GURL(kExampleSearchEngineSearchURL)));
+      &web_state, GURL(kExampleSearchEngineSearchURL)));
   EXPECT_FALSE(
-      web_client.ShouldBlockUniversalLinksForURL(profile(), GURL(kNonDSEURL)));
+      web_client.ShouldBlockUniversalLinksForURL(&web_state, GURL(kNonDSEURL)));
 
   TemplateURLData example_search_engine_data;
   example_search_engine_data.SetShortName(u"ExampleSearchEngine");
@@ -1109,11 +1116,61 @@ TEST_F(ChromeWebClientTest, ShouldBlockUniversalLinksForURL) {
       example_search_engine_url);
 
   EXPECT_TRUE(web_client.ShouldBlockUniversalLinksForURL(
-      profile(), GURL(kExampleSearchEngineSearchURL)));
+      &web_state, GURL(kExampleSearchEngineSearchURL)));
   EXPECT_TRUE(web_client.ShouldBlockUniversalLinksForURL(
-      profile(), GURL(kExampleSearchEngineRootURL)));
+      &web_state, GURL(kExampleSearchEngineRootURL)));
   EXPECT_FALSE(web_client.ShouldBlockUniversalLinksForURL(
-      profile(), GURL(kGoogleSearchURL)));
+      &web_state, GURL(kGoogleSearchURL)));
+}
+
+// Tests that `ShouldBlockUniversalLinksForURL` blocks Universal Links for
+// HTTP(S) URLs only on tabs actively controlled by the actor.
+TEST_F(ChromeWebClientTest,
+       ShouldBlockUniversalLinksForURLWhenActorControlled) {
+  ChromeWebClient web_client;
+  web::FakeWebState actor_web_state;
+  actor_web_state.SetBrowserState(profile());
+  ActorTabHelper::CreateForWebState(&actor_web_state);
+  ActorTabHelper* actor_tab_helper =
+      ActorTabHelper::FromWebState(&actor_web_state);
+  ASSERT_NE(nullptr, actor_tab_helper);
+
+  web::FakeWebState other_web_state;
+  other_web_state.SetBrowserState(profile());
+  ActorTabHelper::CreateForWebState(&other_web_state);
+
+  const GURL target_url("https://www.linkedin.com/in/example");
+
+  EXPECT_FALSE(
+      web_client.ShouldBlockUniversalLinksForURL(&actor_web_state, target_url));
+  EXPECT_FALSE(
+      web_client.ShouldBlockUniversalLinksForURL(&other_web_state, target_url));
+
+  actor_tab_helper->SetControlState(actor::ActorControlState::kActorControlled);
+  EXPECT_TRUE(
+      web_client.ShouldBlockUniversalLinksForURL(&actor_web_state, target_url));
+  // Non-HTTP(S) schemes are handled outside Universal Links.
+  EXPECT_FALSE(web_client.ShouldBlockUniversalLinksForURL(
+      &actor_web_state, GURL("linkedin://profile/example")));
+  // Unrelated tabs are unaffected.
+  EXPECT_FALSE(
+      web_client.ShouldBlockUniversalLinksForURL(&other_web_state, target_url));
+
+  // Pausing (user takeover) and stopping restore normal Universal Links.
+  actor_tab_helper->SetControlState(actor::ActorControlState::kUserControlled);
+  EXPECT_FALSE(
+      web_client.ShouldBlockUniversalLinksForURL(&actor_web_state, target_url));
+
+  actor_tab_helper->SetControlState(actor::ActorControlState::kInactive);
+  EXPECT_FALSE(
+      web_client.ShouldBlockUniversalLinksForURL(&actor_web_state, target_url));
+
+  // Unrealized WebStates safely fall through without crashing or blocking.
+  web::FakeWebState unrealized_web_state;
+  unrealized_web_state.SetBrowserState(profile());
+  unrealized_web_state.SetIsRealized(false);
+  EXPECT_FALSE(web_client.ShouldBlockUniversalLinksForURL(&unrealized_web_state,
+                                                          target_url));
 }
 
 // Tests that GetExtensionController returns the controller from
