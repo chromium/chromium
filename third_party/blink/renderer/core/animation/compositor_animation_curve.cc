@@ -192,13 +192,14 @@ CompositorAnimationCurve::UpdateKeyframeSnapshot(Animation* animation) {
 
 wtf_size_t CompositorAnimationCurve::ComputeKeyframeIndex(
     double progress) const {
-  double result = 0;
+  CHECK_GE(Size(), 2u);
+  wtf_size_t result = 0;
   wtf_size_t limit = Size() - 2;
   double min_progress = GetBaseKeyframe(0).offset;
   double max_progress = GetBaseKeyframe(limit + 1).offset;
   if (progress >= max_progress) {
     result = limit;
-  } else if (progress > min_progress && limit > 0) {
+  } else if (progress >= min_progress && limit > 0) {
     // Most common case is that we are in the same keyframe interval as our
     // last call.
     result = last_index_.load();
@@ -228,7 +229,14 @@ double CompositorAnimationCurve::ComputeKeyframeIntervalProgress(
     double progress) const {
   double start = GetBaseKeyframe(index).offset;
   double end = GetBaseKeyframe(index + 1).offset;
-  double local_progress = (progress - start) / (end - start);
+  double range = end - start;
+  if (range == 0.0) {
+    // Zero-length endpoint interval (e.g. duplicate keyframes at 0 or 1).
+    // Hold the outer endpoint without dividing by zero or applying the
+    // interval's timing function, matching InterpolationEffect.
+    return progress < GetBaseKeyframe(0).offset ? 0.0 : 1.0;
+  }
+  double local_progress = (progress - start) / range;
 
   // TODO(crbug.com/347958668): Fix limit direction to account for phase and
   // direction. Important for making the correct decision at the boundary when

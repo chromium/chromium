@@ -127,28 +127,34 @@ class ClipPathPaintWorkletInput : public PaintWorkletInput {
 
   AnimationProgress GetAdjustedProgress(float progress) const {
     // TODO(crbug.com/1374390): This function should be shared with composited
-    // bgcolor animations Get the start and end clip-path based on the progress
+    // bgcolor animations. Get the start and end clip-path based on the progress
     // and offsets.
-    unsigned result_index = offsets_.size() - 1;
-    if (progress <= 0) {
+    CHECK_GE(offsets_.size(), 2u);
+    unsigned result_index = offsets_.size() - 2;
+    double min_offset = offsets_.front();
+    double max_offset = offsets_.back();
+    if (progress < min_offset) {
       result_index = 0;
-    } else if (progress > 0 && progress < 1) {
+    } else if (progress < max_offset) {
       for (unsigned i = 0; i < offsets_.size() - 1; i++) {
-        if (progress <= offsets_[i + 1]) {
+        if (progress < offsets_[i + 1]) {
           result_index = i;
           break;
         }
       }
     }
-    if (result_index == offsets_.size() - 1) {
-      result_index = offsets_.size() - 2;
+
+    double range = offsets_[result_index + 1] - offsets_[result_index];
+    if (range == 0.0) {
+      // Zero-length endpoint interval (e.g. duplicate keyframes at 0 or 1).
+      // Hold the outer endpoint without dividing by zero or applying the
+      // interval's timing function, matching InterpolationEffect.
+      return AnimationProgress(result_index,
+                               progress < min_offset ? 0.0f : 1.0f);
     }
 
-    float range = offsets_[result_index + 1] - offsets_[result_index];
     // Use offsets to calculate for intra-keyframe progress.
-    float local_progress = range == 0
-                               ? offsets_[result_index + 1]
-                               : (progress - offsets_[result_index]) / range;
+    float local_progress = (progress - offsets_[result_index]) / range;
     // Adjust for that keyframe's timing function
     // TODO(crbug.com/347958668): Correct limit direction for phase and
     // direction in order to make the correct evaluation at the boundary of a

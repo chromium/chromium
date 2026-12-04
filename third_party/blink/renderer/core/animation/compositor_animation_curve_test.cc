@@ -215,6 +215,112 @@ TEST_F(CompositorAnimationCurveTest, SampleAndIntervalCacheForwardAndBackward) {
   EXPECT_EQ(sampled, SkColors::kGreen);
 }
 
+TEST_F(CompositorAnimationCurveTest, DuplicateKeyframeOffsets) {
+  // Interior duplicate at 0.5: [0, 0.5) interpolates red -> green,
+  // [0.5, 1] interpolates blue -> white.
+  const auto interior_curve = CompositorAnimationColorCurve::CreateForTesting(
+      {Color(255, 0, 0), Color(0, 255, 0), Color(0, 0, 255),
+       Color(255, 255, 255)},
+      {0.0, 0.5, 0.5, 1.0}, CSSPropertyName(CSSPropertyID::kBackgroundColor));
+  SkColor4f sampled = SkColors::kTransparent;
+  EXPECT_EQ(interior_curve->ComputeKeyframeIndex(0.0), 0u);
+  interior_curve->Sample(0.0f, &sampled);
+  EXPECT_EQ(sampled, SkColors::kRed);
+
+  EXPECT_EQ(interior_curve->ComputeKeyframeIndex(0.5), 2u);
+  interior_curve->Sample(0.5f, &sampled);
+  EXPECT_EQ(sampled, SkColors::kBlue);
+
+  EXPECT_EQ(interior_curve->ComputeKeyframeIndex(1.0), 2u);
+  interior_curve->Sample(1.0f, &sampled);
+  EXPECT_EQ(sampled, SkColors::kWhite);
+
+  // Backward scan to the duplicate interior offset must also pick index 2.
+  EXPECT_EQ(interior_curve->ComputeKeyframeIndex(0.5), 2u);
+  interior_curve->Sample(0.5f, &sampled);
+  EXPECT_EQ(sampled, SkColors::kBlue);
+
+  // Endpoint duplicates at 0 and 1: (-inf, 0) holds red, [0, 1) interpolates
+  // green -> blue, [1, +inf) holds white, with no division by zero.
+  const auto endpoint_curve = CompositorAnimationColorCurve::CreateForTesting(
+      {Color(255, 0, 0), Color(0, 255, 0), Color(0, 0, 255),
+       Color(255, 255, 255)},
+      {0.0, 0.0, 1.0, 1.0}, CSSPropertyName(CSSPropertyID::kBackgroundColor));
+  EXPECT_EQ(endpoint_curve->ComputeKeyframeIndex(-0.1), 0u);
+  EXPECT_EQ(endpoint_curve->ComputeKeyframeIntervalProgress(0, -0.1), 0.0);
+  endpoint_curve->Sample(-0.1f, &sampled);
+  EXPECT_EQ(sampled, SkColors::kRed);
+
+  // Forward transition from 0 -> 1 at progress == 0.
+  EXPECT_EQ(endpoint_curve->ComputeKeyframeIndex(0.0), 1u);
+  EXPECT_EQ(endpoint_curve->ComputeKeyframeIntervalProgress(1, 0.0), 0.0);
+  endpoint_curve->Sample(0.0f, &sampled);
+  EXPECT_EQ(sampled, SkColors::kGreen);
+
+  EXPECT_EQ(endpoint_curve->ComputeKeyframeIndex(1.0), 2u);
+  EXPECT_EQ(endpoint_curve->ComputeKeyframeIntervalProgress(2, 1.0), 1.0);
+  endpoint_curve->Sample(1.0f, &sampled);
+  EXPECT_EQ(sampled, SkColors::kWhite);
+
+  EXPECT_EQ(endpoint_curve->ComputeKeyframeIndex(1.2), 2u);
+  EXPECT_EQ(endpoint_curve->ComputeKeyframeIntervalProgress(2, 1.2), 1.0);
+  endpoint_curve->Sample(1.2f, &sampled);
+  EXPECT_EQ(sampled, SkColors::kWhite);
+
+  // Backward transition from 2 -> 1 at progress == 0.
+  EXPECT_EQ(endpoint_curve->ComputeKeyframeIndex(0.0), 1u);
+  endpoint_curve->Sample(0.0f, &sampled);
+  EXPECT_EQ(sampled, SkColors::kGreen);
+
+  EXPECT_EQ(endpoint_curve->ComputeKeyframeIndex(-0.1), 0u);
+  endpoint_curve->Sample(-0.1f, &sampled);
+  EXPECT_EQ(sampled, SkColors::kRed);
+}
+
+TEST_F(CompositorAnimationCurveTest, DuplicateEndpointOffsetsBypassEasing) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @keyframes colorize {
+        0% {
+          background-color: rgb(255, 0, 0);
+          animation-timing-function: steps(1, jump-start);
+        }
+        0% {
+          background-color: rgb(0, 255, 0);
+          animation-timing-function: linear;
+        }
+        100% {
+          background-color: rgb(0, 0, 255);
+          animation-timing-function: linear(0, 0);
+        }
+        100% {
+          background-color: rgb(255, 255, 255);
+        }
+      }
+      #target {
+        width: 100px;
+        height: 100px;
+        animation: colorize 1s linear;
+      }
+    </style>
+    <div id="target"></div>
+  )HTML");
+  scoped_refptr<CompositorAnimationColorCurve> curve =
+      ExtractColorCurve(CSSPropertyID::kBackgroundColor);
+  ASSERT_TRUE(curve);
+  ASSERT_EQ(curve->Size(), 4u);
+
+  SkColor4f sampled = SkColors::kTransparent;
+  curve->Sample(-0.1f, &sampled);
+  EXPECT_EQ(sampled, SkColors::kRed);
+  curve->Sample(0.0f, &sampled);
+  EXPECT_EQ(sampled, SkColors::kGreen);
+  curve->Sample(1.0f, &sampled);
+  EXPECT_EQ(sampled, SkColors::kWhite);
+  curve->Sample(1.1f, &sampled);
+  EXPECT_EQ(sampled, SkColors::kWhite);
+}
+
 TEST_F(CompositorAnimationCurveTest,
        UpdateKeyframeSnapshotDuringSlotReassignment) {
   SetBodyInnerHTML(R"HTML(

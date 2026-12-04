@@ -4,6 +4,9 @@
 
 #include "third_party/blink/renderer/modules/csspaint/nativepaint/clip_path_paint_definition.h"
 
+#include "cc/paint/paint_op.h"
+#include "cc/paint/paint_op_buffer_iterator.h"
+#include "cc/paint/paint_recorder.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/renderer/core/animation/document_animations.h"
 #include "third_party/blink/renderer/core/animation/document_timeline.h"
@@ -2440,6 +2443,165 @@ TEST_F(ClipPathPaintDefinitionTest,
   EXPECT_EQ(element_animations->CompositedClipPathStatus(),
             CompositedPaintStatus::kComposited);
   EXPECT_TRUE(animation->HasActiveAnimationsOnCompositor());
+}
+
+namespace {
+
+scoped_refptr<cc::PaintWorkletInput> ExtractPaintWorkletInput(
+    Image& image,
+    const gfx::RectF& box) {
+  cc::InspectablePaintRecorder recorder;
+  cc::PaintCanvas* canvas = recorder.beginRecording(
+      gfx::Size(static_cast<int>(box.width()), static_cast<int>(box.height())));
+  cc::PaintFlags flags;
+  image.Draw(canvas, flags, box, box, ImageDrawOptions());
+  PaintRecord record = recorder.finishRecordingAsPicture();
+  for (const cc::PaintOp& op : record) {
+    if (op.GetType() == cc::PaintOpType::kDrawImageRect) {
+      return static_cast<const cc::DrawImageRectOp&>(op)
+          .image.GetPaintWorkletInput();
+    }
+  }
+  ADD_FAILURE() << "Expected kDrawImageRect op in PaintRecord";
+  return nullptr;
+}
+
+SkRect ExtractPaintedClipRect(const PaintRecord& record) {
+  for (const cc::PaintOp& op : record) {
+    if (op.GetType() == cc::PaintOpType::kDrawRRect) {
+      return static_cast<const cc::DrawRRectOp&>(op).rrect.rect();
+    }
+    if (op.GetType() == cc::PaintOpType::kDrawPath) {
+      return static_cast<const cc::DrawPathOp&>(op).path.getBounds();
+    }
+  }
+  ADD_FAILURE() << "Expected kDrawRRect or kDrawPath op in PaintRecord";
+  return SkRect::MakeEmpty();
+}
+
+}  // namespace
+
+TEST_F(ClipPathPaintDefinitionTest, DuplicateInteriorKeyframeOffset) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      body { margin: 0; }
+      @keyframes clippath {
+        0% { clip-path: inset(0px); }
+        50% {
+          clip-path: inset(40px);
+          /* Distinct timing function prevents CSS @keyframes deduplication. */
+          animation-timing-function: ease-in;
+        }
+        50% {
+          clip-path: inset(10px);
+          animation-timing-function: linear;
+        }
+        100% { clip-path: inset(20px); }
+      }
+      .animation {
+        animation: clippath 4s linear;
+      }
+    </style>
+    <div id="target" style="width: 100px; height: 100px"></div>
+  )HTML");
+
+  Element* element = GetElementById("target");
+  element->setAttribute(html_names::kClassAttr, AtomicString("animation"));
+  Animation* animation = StartAndVerifyEligibleClipPathAnimation(element, 1000);
+  const auto* frames = To<KeyframeEffect>(animation->effect())
+                           ->Model()
+                           ->GetPropertySpecificKeyframes(
+                               PropertyHandle(GetCSSPropertyClipPath()));
+  ASSERT_TRUE(frames);
+  ASSERT_EQ(frames->size(), 4u);
+
+  gfx::RectF box(0, 0, 100, 100);
+  scoped_refptr<Image> image = ClipPathPaintDefinition::Paint(
+      1.0f, box, box, *element, /*worklet_id=*/1);
+  ASSERT_TRUE(image);
+  scoped_refptr<cc::PaintWorkletInput> input =
+      ExtractPaintWorkletInput(*image, box);
+  ASSERT_TRUE(input);
+  ASSERT_EQ(input->GetPropertyKeys().size(), 1u);
+
+  auto* definition = ClipPathPaintDefinition::Create(GetFrame());
+  auto paint_at = [&](float progress) {
+    CompositorPaintWorkletJob::AnimatedPropertyValues values;
+    values.emplace(input->GetPropertyKeys()[0],
+                   CompositorPaintWorkletInput::PropertyValue(progress));
+    return ExtractPaintedClipRect(definition->Paint(input.get(), values));
+  };
+
+  EXPECT_EQ(paint_at(0.0f), SkRect::MakeLTRB(0, 0, 100, 100));
+  EXPECT_EQ(paint_at(0.25f), SkRect::MakeLTRB(20, 20, 80, 80));
+  // At the exact interior duplicate offset 0.5, match InterpolationEffect by
+  // selecting the second 50% keyframe (inset(10px)), not inset(40px).
+  EXPECT_EQ(paint_at(0.5f), SkRect::MakeLTRB(10, 10, 90, 90));
+  EXPECT_EQ(paint_at(0.75f), SkRect::MakeLTRB(15, 15, 85, 85));
+  EXPECT_EQ(paint_at(1.0f), SkRect::MakeLTRB(20, 20, 80, 80));
+}
+
+TEST_F(ClipPathPaintDefinitionTest, DuplicateEndpointKeyframeOffsets) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      body { margin: 0; }
+      @keyframes clippath {
+        0% {
+          clip-path: inset(40px);
+          animation-timing-function: steps(1, jump-start);
+        }
+        0% {
+          clip-path: inset(10px);
+          animation-timing-function: linear;
+        }
+        100% {
+          clip-path: inset(30px);
+          animation-timing-function: linear(0, 0);
+        }
+        100% {
+          clip-path: inset(0px);
+        }
+      }
+      .animation {
+        animation: clippath 4s linear;
+      }
+    </style>
+    <div id="target" style="width: 100px; height: 100px"></div>
+  )HTML");
+
+  Element* element = GetElementById("target");
+  element->setAttribute(html_names::kClassAttr, AtomicString("animation"));
+  Animation* animation = StartAndVerifyEligibleClipPathAnimation(element, 1000);
+  const auto* frames = To<KeyframeEffect>(animation->effect())
+                           ->Model()
+                           ->GetPropertySpecificKeyframes(
+                               PropertyHandle(GetCSSPropertyClipPath()));
+  ASSERT_TRUE(frames);
+  ASSERT_EQ(frames->size(), 4u);
+
+  gfx::RectF box(0, 0, 100, 100);
+  scoped_refptr<Image> image = ClipPathPaintDefinition::Paint(
+      1.0f, box, box, *element, /*worklet_id=*/1);
+  ASSERT_TRUE(image);
+  scoped_refptr<cc::PaintWorkletInput> input =
+      ExtractPaintWorkletInput(*image, box);
+  ASSERT_TRUE(input);
+  ASSERT_EQ(input->GetPropertyKeys().size(), 1u);
+
+  auto* definition = ClipPathPaintDefinition::Create(GetFrame());
+  auto paint_at = [&](float progress) {
+    CompositorPaintWorkletJob::AnimatedPropertyValues values;
+    values.emplace(input->GetPropertyKeys()[0],
+                   CompositorPaintWorkletInput::PropertyValue(progress));
+    return ExtractPaintedClipRect(definition->Paint(input.get(), values));
+  };
+
+  // Zero-length endpoint intervals hold the outer keyframe without easing.
+  EXPECT_EQ(paint_at(-0.1f), SkRect::MakeLTRB(40, 40, 60, 60));
+  EXPECT_EQ(paint_at(0.0f), SkRect::MakeLTRB(10, 10, 90, 90));
+  EXPECT_EQ(paint_at(0.5f), SkRect::MakeLTRB(20, 20, 80, 80));
+  EXPECT_EQ(paint_at(1.0f), SkRect::MakeLTRB(0, 0, 100, 100));
+  EXPECT_EQ(paint_at(1.1f), SkRect::MakeLTRB(0, 0, 100, 100));
 }
 
 }  // namespace blink
