@@ -5656,6 +5656,88 @@ TEST_F(DiskCacheEntryTest, SimpleCacheCloseResurrection) {
   entry2->Close();
 }
 
+// Cleanup bug when we notice an unverified _1 file missing on Close.
+// See https://crbug.com/590196565
+TEST_F(DiskCacheEntryTest, SimpleRenamedFileCleanup) {
+  const int kSize = 4096;
+  auto buffer = CacheTestCreateAndFillBuffer(kSize, false);
+
+  const char kKey[] = "key";
+  const uint64_t entry_hash = disk_cache::simple_util::GetEntryHashKey(kKey);
+  disk_cache::SimpleFileTracker::EntryFileKey file_key(entry_hash);
+
+  SetBackendToTest(BackendToTest::kSimple);
+  InitCache();
+
+  // Create an entry with all streams, and close it fully.
+  {
+    disk_cache::Entry* entry = nullptr;
+    ASSERT_THAT(CreateEntry(kKey, &entry), IsOk());
+    ASSERT_TRUE(entry != nullptr);
+    WriteData(entry, /*index=*/0, /*offset=*/0, buffer.get(), /*len=*/kSize / 8,
+              /*truncate=*/true);
+    WriteData(entry, /*index=*/1, /*offset=*/0, buffer.get(), /*len=*/kSize / 2,
+              /*truncate=*/true);
+    WriteData(entry, /*index=*/2, /*offset=*/0, buffer.get(), /*len=*/kSize,
+              /*truncate=*/true);
+    entry->Close();
+
+    // Make sure the close committed.
+    EXPECT_TRUE(base::test::RunUntil([&]() {
+      return simple_cache_impl_->GetNumActiveEntriesForTesting() == 0;
+    }));
+  }
+
+  base::FilePath path_1 = cache_path_.AppendASCII(
+      disk_cache::simple_util::GetFilenameFromEntryFileKeyAndFileIndex(file_key,
+                                                                       1));
+
+  // Open the entry via iterator interface.
+  std::unique_ptr<TestIterator> iter = CreateIterator();
+  disk_cache::Entry* entry = nullptr;
+  ASSERT_EQ(net::OK, iter->OpenNextEntry(&entry));
+
+  // Generate a bunch of FD pressure to cause `entry` to close its files.
+  // (The test fixture sets a limit of 64).
+  const int kOtherEntries = 70;
+  std::vector<disk_cache::Entry*> others;
+  for (int i = 0; i < kOtherEntries; ++i) {
+    disk_cache::Entry* other;
+    ASSERT_THAT(CreateEntry(base::NumberToString(i), &other), IsOk());
+    ASSERT_TRUE(other != nullptr);
+    WriteData(other, /*index=*/0, /*offset=*/0, buffer.get(), /*len=*/kSize / 8,
+              /*truncate=*/true);
+    others.push_back(other);
+  }
+
+  for (auto* other : others) {
+    other->Close();
+  }
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return simple_cache_impl_->GetNumActiveEntriesForTesting() == 1;
+  }));
+
+  // Delete the _1 file (which hasn't been key-checked yet), and close the
+  // entry, which should flag a problem due to _1 missing.
+  EXPECT_TRUE(base::DeleteFile(path_1));
+  entry->Close();
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return simple_cache_impl_->GetNumActiveEntriesForTesting() == 0;
+  }));
+
+  file_key.doom_generation = 1;
+  base::FilePath renamed_path_0 = cache_path_.AppendASCII(
+      disk_cache::simple_util::GetFilenameFromEntryFileKeyAndFileIndex(file_key,
+                                                                       0));
+  base::FilePath renamed_path_1 = cache_path_.AppendASCII(
+      disk_cache::simple_util::GetFilenameFromEntryFileKeyAndFileIndex(file_key,
+                                                                       1));
+  // Both _todelete_ files must be gone; we previously left one behind.
+  EXPECT_FALSE(base::PathExists(renamed_path_0));
+  EXPECT_FALSE(base::PathExists(renamed_path_1));
+}
+
 TEST_F(DiskCacheEntryTest, BlockFileSparsePendingAfterDtor) {
   // Test of behavior of ~EntryImpl for sparse entry that runs after backend
   // destruction.

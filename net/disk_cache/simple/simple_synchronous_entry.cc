@@ -1214,6 +1214,9 @@ void SimpleSynchronousEntry::Close(
       break;
     }
   }
+
+  // Check to see if there is a problem with file keys which suggests we should
+  // delete them to avoid trouble.
   for (int i = 0; i < kSimpleEntryNormalFileCount; ++i) {
     if (empty_file_omitted_[i])
       continue;
@@ -1221,9 +1224,21 @@ void SimpleSynchronousEntry::Close(
     if (header_and_key_check_needed_[i]) {
       SimpleFileTracker::FileHandle file = file_tracker_->Acquire(
           file_operations.get(), this, SubFileForFileIndex(i));
-      if (!file.IsOK() || !CheckHeaderAndKey(file.get(), i))
+      if (!file.IsOK() || !CheckHeaderAndKey(file.get(), i)) {
         DoomInternal(file_operations.get());
+      }
     }
+  }
+
+  // Now close the files. This is done as a separate loop to ensure that if
+  // DoomInternal() got called above all files get cleaned up.
+  // SimpleFileTracker will keep the hash + doom generation combination marked
+  // as in use until everything is closed.
+  for (int i = 0; i < kSimpleEntryNormalFileCount; ++i) {
+    if (empty_file_omitted_[i]) {
+      continue;
+    }
+
     CloseFile(file_operations.get(), i);
   }
 
