@@ -159,11 +159,16 @@ source_set("app_service_browser_tests") {
     sources +=
         [ "chromeos_reimpl_navigation_capturing_throttle_browsertest.cc" ]
     deps += [
+      "//base",
+      "//base/test:test_support",
       "//chrome/browser/apps/app_service",
       "//chrome/browser/apps/intent_helper:test_support",
+      "//chrome/browser/policy",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/web_applications/test:test_support_ui",
+      "//components/policy/core/browser",
+      "//components/prefs",
       "//components/webapps/common",
       "//content/public/browser",
       "//content/test:test_support",

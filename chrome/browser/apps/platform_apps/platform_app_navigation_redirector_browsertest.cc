@@ -4,17 +4,28 @@
 
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/run_until.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/apps/platform_apps/app_browsertest_util.h"
+#include "chrome/browser/policy/chrome_policy_blocklist_service_factory.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/embedder_support/switches.h"
+#include "components/policy/core/browser/url_list/policy_blocklist_service.h"
+#include "components/policy/core/browser/url_list/url_blocklist_manager.h"
+#include "components/policy/core/browser/url_list/url_list_policy_pref_names.h"
+#include "components/prefs/pref_service.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_base.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/prerender_test_util.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "extensions/test/extension_test_message_listener.h"
+#include "net/base/net_errors.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "ui/base/page_transition_types.h"
 
@@ -407,6 +418,38 @@ IN_PROC_BROWSER_TEST_F(PlatformAppNavigationRedirectorBrowserTest,
   TestMismatchingNavigationInBrowser(
       "url_handlers/common/mismatching_target.html", ui::PAGE_TRANSITION_TYPED,
       "Mismatching link target loaded", "url_handlers/handlers/simple");
+}
+
+// Test that the URLBlocklist policy blocks a navigation that matches an app's
+// url_handlers before the app can be launched.
+IN_PROC_BROWSER_TEST_F(PlatformAppNavigationRedirectorBrowserTest,
+                       PolicyBlocklistBlocksNavigationBeforeAppLaunch) {
+  ASSERT_TRUE(StartEmbeddedTestServer());
+  InstallPlatformApp("url_handlers/handlers/simple");
+
+  const GURL target_url = embedded_test_server()->GetURL(
+      "/extensions/platform_apps/url_handlers/common/target.html");
+  Profile* profile = browser()->GetProfile();
+  profile->GetPrefs()->SetList(policy::policy_prefs::kUrlBlocklist,
+                               base::ListValue().Append(target_url.spec()));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return ChromePolicyBlocklistServiceFactory::GetForProfile(profile)
+               ->GetURLBlocklistState(target_url) ==
+           policy::URLBlocklist::URL_IN_BLOCKLIST;
+  }));
+
+  content::WebContents* tab =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  content::TestNavigationObserver nav_observer(tab);
+  NavigateParams params(browser(), target_url, ui::PAGE_TRANSITION_TYPED);
+  ui_test_utils::NavigateToURL(&params);
+
+  EXPECT_EQ(net::ERR_BLOCKED_BY_ADMINISTRATOR,
+            nav_observer.last_net_error_code());
+  EXPECT_EQ(target_url, tab->GetLastCommittedURL());
+  EXPECT_TRUE(tab->GetPrimaryMainFrame()->IsErrorDocument());
+  EXPECT_EQ(1, browser()->tab_strip_model()->count());
+  EXPECT_EQ(0U, GetAppWindowCount());
 }
 
 // Test that a form submission in a page is never subject to interception
