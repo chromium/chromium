@@ -7,6 +7,7 @@
 #include <algorithm>
 
 #include "ash/constants/ash_pref_names.h"
+#include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/values.h"
 #include "components/prefs/pref_service.h"
@@ -28,12 +29,17 @@ ChildActivityStorage::~ChildActivityStorage() = default;
 void ChildActivityStorage::AddActivityPeriod(base::Time start,
                                              base::Time end,
                                              base::Time now) {
-  CHECK(start <= end, base::NotFatalUntil::M160);
+  if (start > end) {
+    LOG(ERROR) << "Activity period start " << start << " is after end " << end;
+    return;
+  }
 
   ScopedDictPrefUpdate update(pref_service_, pref_name_);
   base::DictValue& activity_times = update.Get();
 
   // Assign the period to day buckets in local time.
+  // TODO(crbug.com/589755671): A day is 23 or 25 hours long when DST starts
+  // or ends, so adding base::Days(1) can assign activity to the wrong day.
   base::Time day_start = GetBeginningOfDay(start);
   if (start < day_start)
     day_start -= base::Days(1);
@@ -66,10 +72,12 @@ void ChildActivityStorage::StoreChildScreenTime(base::Time activity_day_start,
   if (today_start > now)
     today_start -= base::Days(1);
 
-  // The activity windows always start and end on the reset time of two
-  // consecutive days, so it is not possible to have a window starting after
-  // the current day's reset time.
-  CHECK(activity_day_start <= today_start, base::NotFatalUntil::M160);
+  // This can happen on days when DST starts or ends. See the TODO in
+  // AddActivityPeriod().
+  if (activity_day_start > today_start) {
+    LOG(ERROR) << "Activity day start " << activity_day_start
+               << " is after today's start " << today_start;
+  }
 
   base::TimeDelta previous_activity = base::Milliseconds(
       pref_service_->GetInteger(ash::prefs::kChildScreenTimeMilliseconds));
