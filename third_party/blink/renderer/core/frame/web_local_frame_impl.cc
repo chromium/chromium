@@ -2328,10 +2328,11 @@ WebLocalFrameImpl* WebLocalFrameImpl::CreateMainFrame(
 
   frame->InitializeCoreFrame(
       page, nullptr, nullptr, nullptr, FrameInsertType::kInsertInConstructor,
-      name, opener ? &ToCoreFrame(*opener)->window_agent_factory() : nullptr,
-      opener, document_token, initiator_state_token,
-      std::move(interface_broker), std::move(policy_container), storage_key,
-      creator_base_url, sandbox_flags, std::move(sandbox_origin_token));
+      name, /*unique_name=*/g_empty_string,
+      opener ? &ToCoreFrame(*opener)->window_agent_factory() : nullptr, opener,
+      document_token, initiator_state_token, std::move(interface_broker),
+      std::move(policy_container), storage_key, creator_base_url, sandbox_flags,
+      std::move(sandbox_origin_token));
   return frame;
 }
 
@@ -2380,10 +2381,14 @@ WebLocalFrameImpl* WebLocalFrameImpl::CreateProvisional(
   // document is a weird implementation detail and this is an attempt to
   // minimize its visibility/usefulness.
   Page* page_for_provisional_frame = To<WebViewImpl>(web_view)->GetPage();
+  // Clone the current unique name so web tests that log frame unique names
+  // output something meaningful. At `Swap()` time, the unique name will be
+  // updated to the latest value.
   web_frame->InitializeCoreFrame(
       *page_for_provisional_frame, MakeGarbageCollected<DummyFrameOwner>(),
       previous_web_frame->Parent(), nullptr, FrameInsertType::kInsertLater,
-      name, &ToCoreFrame(*previous_web_frame)->window_agent_factory(),
+      name, previous_frame->UniqueName(),
+      &ToCoreFrame(*previous_web_frame)->window_agent_factory(),
       previous_web_frame->Opener(), DocumentToken(),
       /*initiator_state_token=*/InitiatorStateToken(),
       std::move(interface_broker),
@@ -2506,6 +2511,7 @@ void WebLocalFrameImpl::InitializeCoreFrame(
     WebFrame* previous_sibling,
     FrameInsertType insert_type,
     const AtomicString& name,
+    const String& unique_name,
     WindowAgentFactory* window_agent_factory,
     WebFrame* opener,
     const DocumentToken& document_token,
@@ -2517,9 +2523,9 @@ void WebLocalFrameImpl::InitializeCoreFrame(
     network::mojom::blink::WebSandboxFlags sandbox_flags,
     std::unique_ptr<base::UnguessableToken> sandbox_origin_token) {
   InitializeCoreFrameInternal(
-      page, owner, parent, previous_sibling, insert_type, name,
-      window_agent_factory, opener, document_token, initiator_state_token,
-      std::move(interface_broker),
+      page, owner, parent, previous_sibling, insert_type, name, unique_name,
+      /*freeze_unique_name=*/false, window_agent_factory, opener,
+      document_token, initiator_state_token, std::move(interface_broker),
       PolicyContainer::CreateFromWebPolicyContainer(
           std::move(policy_container)),
       storage_key, ukm::kInvalidSourceId, creator_base_url, sandbox_flags,
@@ -2533,6 +2539,8 @@ void WebLocalFrameImpl::InitializeCoreFrameInternal(
     WebFrame* previous_sibling,
     FrameInsertType insert_type,
     const AtomicString& name,
+    const String& unique_name,
+    bool freeze_unique_name,
     WindowAgentFactory* window_agent_factory,
     WebFrame* opener,
     const DocumentToken& document_token,
@@ -2552,6 +2560,8 @@ void WebLocalFrameImpl::InitializeCoreFrameInternal(
       previous_sibling_frame, insert_type, GetLocalFrameToken(),
       window_agent_factory, interface_registry_, std::move(interface_broker)));
   frame_->Tree().SetName(name);
+  frame_->InitializeUniqueName(base::PassKey<WebLocalFrameImpl>(), unique_name,
+                               freeze_unique_name);
 
   // See sandbox inheritance: content/browser/renderer_host/sandbox_flags.md
   //
@@ -2635,9 +2645,21 @@ LocalFrame* WebLocalFrameImpl::CreateChildFrame(
   // this identifier.
   ukm::SourceId document_ukm_source_id = ukm::NoURLSourceId();
 
+  // Unique names are normally derived from the initial browsing context name.
+  // When `name` is empty, fall back to the owner element's subresource
+  // attribute (e.g. `data` for <object>, `src` for <embed>) for unique name
+  // generation without changing the browsing context name itself.
+  bool is_created_by_script = ToIsolate(GetFrame())->InContext();
+  AtomicString requested_name =
+      name.empty() ? owner_element->getAttribute(
+                         owner_element->SubResourceAttributeName())
+                   : name;
+  String unique_name = GetFrame()->GenerateNewChildFrameUniqueName(
+      base::PassKey<WebLocalFrameImpl>(), requested_name, is_created_by_script);
+
   auto complete_initialization =
       [this, owner_element, &policy_container_remote, &policy_container_data,
-       &name, document_ukm_source_id](
+       &name, &unique_name, is_created_by_script, document_ukm_source_id](
           WebLocalFrame* new_child_frame, const DocumentToken& document_token,
           const InitiatorStateToken& initiator_state_token,
           CrossVariantMojoRemote<mojom::BrowserInterfaceBrokerInterfaceBase>
@@ -2655,28 +2677,21 @@ LocalFrame* WebLocalFrameImpl::CreateChildFrame(
                 std::move(policy_container_data));
 
         KURL creator_base_url(owner_element->GetDocument().BaseURL());
-        To<WebLocalFrameImpl>(new_child_frame)
-            ->InitializeCoreFrameInternal(
-                *GetFrame()->GetPage(), owner_element, this, LastChild(),
-                FrameInsertType::kInsertInConstructor, name,
-                &GetFrame()->window_agent_factory(), nullptr, document_token,
-                initiator_state_token, std::move(interface_broker),
-                std::move(policy_container),
-                GetFrame()->DomWindow()->GetStorageKey(),
-                document_ukm_source_id, creator_base_url,
-                network::mojom::blink::WebSandboxFlags::kNone,
-                std::move(sandbox_origin_token));
+        auto* child_web_frame = To<WebLocalFrameImpl>(new_child_frame);
+        child_web_frame->InitializeCoreFrameInternal(
+            *GetFrame()->GetPage(), owner_element, this, LastChild(),
+            FrameInsertType::kInsertInConstructor, name, unique_name,
+            is_created_by_script, &GetFrame()->window_agent_factory(), nullptr,
+            document_token, initiator_state_token, std::move(interface_broker),
+            std::move(policy_container),
+            GetFrame()->DomWindow()->GetStorageKey(), document_ukm_source_id,
+            creator_base_url, network::mojom::blink::WebSandboxFlags::kNone,
+            std::move(sandbox_origin_token));
       };
 
-  // FIXME: Using subResourceAttributeName as fallback is not a perfect
-  // solution. subResourceAttributeName returns just one attribute name. The
-  // element might not have the attribute, and there might be other attributes
-  // which can identify the element.
   WebLocalFrameImpl* webframe_child =
       To<WebLocalFrameImpl>(client_->CreateChildFrame(
-          scope, name,
-          owner_element->getAttribute(
-              owner_element->SubResourceAttributeName()),
+          scope, name, unique_name, is_created_by_script,
           std::move(frame_policy), owner_properties, owner_element->OwnerType(),
           WebPolicyContainerBindParams{std::move(policy_container_receiver)},
           document_ukm_source_id, complete_initialization));
@@ -3646,13 +3661,11 @@ void WebLocalFrameImpl::FlushInputForTesting(base::OnceClosure done_callback) {
   frame_widget_->FlushInputForTesting(std::move(done_callback));
 }
 
-void WebLocalFrameImpl::SetTargetToCurrentHistoryItem(const WebString& target) {
-  current_history_item_->SetTarget(target);
-}
-
 void WebLocalFrameImpl::UpdateCurrentHistoryItem() {
-  current_history_item_ = WebHistoryItem(
-      GetFrame()->Loader().GetDocumentLoader()->GetHistoryItem());
+  current_history_item_ =
+      GetFrame()->Loader().GetDocumentLoader()->GetHistoryItem();
+  CHECK(current_history_item_);
+  current_history_item_->SetTarget(GetFrame()->UniqueName());
 }
 
 PageState WebLocalFrameImpl::CurrentHistoryItemToPageState() {

@@ -35,6 +35,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/strings/strcat.h"
+#include "base/types/pass_key.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/frame/frame.mojom-blink.h"
 #include "third_party/blink/public/mojom/frame/frame_owner_properties.mojom-blink.h"
@@ -938,6 +939,7 @@ bool Frame::SwapImpl(
     TRACE_EVENT0("navigation", "Frame::SwapImpl.CloneState");
     base::ScopedUmaHistogramTimer clone_state_timer(
         "Navigation.Frame.SwapImpl.CloneState");
+    new_local_frame->CopyUniqueNameFrom(base::PassKey<Frame>(), *this);
     // A `LocalFrame` being swapped in is created provisionally, so
     // `Page::MainFrame()` or `FrameOwner::ContentFrame()` needs to be updated
     // to point to the newly swapped-in frame.

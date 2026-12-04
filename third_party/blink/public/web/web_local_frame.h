@@ -1010,7 +1010,8 @@ class BLINK_EXPORT WebLocalFrame : public WebFrame {
   // This should only be used for extensions and the webview tag.
   virtual void SetAllowsCrossBrowsingInstanceFrameLookup() = 0;
 
-  virtual void SetTargetToCurrentHistoryItem(const WebString& target) = 0;
+  // Updates the current history item to the current document loader's item and
+  // sets its target name to this frame's `UniqueName()`.
   virtual void UpdateCurrentHistoryItem() = 0;
   virtual PageState CurrentHistoryItemToPageState() = 0;
   virtual WebHistoryItem GetCurrentHistoryItem() const = 0;

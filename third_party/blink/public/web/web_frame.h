@@ -53,6 +53,7 @@ class WebElement;
 class WebLocalFrame;
 class WebRemoteFrame;
 class WebSecurityOrigin;
+class WebString;
 class WebView;
 
 // Frames may be rendered in process ('local') or out of process ('remote').
@@ -126,6 +127,13 @@ class BLINK_EXPORT WebFrame {
 
   // The frame's upgrade insecure navigations set.
   std::vector<unsigned> GetInsecureRequestToUpgrade() const;
+
+  // Unique name is an opaque, quasi-stable identifier for maintaining
+  // association with session restore state for this frame. Unlike
+  // `WebLocalFrame::AssignedName()` (the browsing context name), it is always
+  // empty for main frames and remains frozen after the frame's first commit
+  // (or immediately for script-created subframes).
+  WebString UniqueName() const;
 
   // Hierarchy ----------------------------------------------------------
 

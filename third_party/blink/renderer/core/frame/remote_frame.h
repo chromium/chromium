@@ -88,6 +88,7 @@ class CORE_EXPORT RemoteFrame final : public Frame,
   void AddResourceTimingFromChild(
       mojom::blink::ResourceTimingInfoPtr timing) override;
   bool IsAdFrame() const override;
+  String UniqueName() const override { return unique_name_; }
 
   // ChildFrameCompositor:
   const scoped_refptr<cc::Layer>& GetCcLayer() override;
@@ -157,7 +158,6 @@ class CORE_EXPORT RemoteFrame final : public Frame,
   // Called when the cursor accessibility scale factor changed.
   void CursorAccessibilityScaleFactorChanged(float scale_factor);
 
-  const String& UniqueName() const { return unique_name_; }
   const FrameVisualProperties& GetPendingVisualPropertiesForTesting() const {
     return pending_visual_properties_;
   }

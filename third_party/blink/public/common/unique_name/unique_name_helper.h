@@ -67,7 +67,7 @@ namespace blink {
 // retryNumber ::= smallest non-negative integer resulting in unique name
 class BLINK_COMMON_EXPORT UniqueNameHelper {
  public:
-  // Adapter class so UniqueNameHelper can be used with both RenderFrameImpl and
+  // Adapter class so UniqueNameHelper can be used with both LocalFrame and
   // ExplodedFrameState.
   class BLINK_COMMON_EXPORT FrameAdapter {
    public:

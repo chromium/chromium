@@ -55,10 +55,12 @@ class BLINK_EXPORT WebRemoteFrame : public WebFrame {
   // insertion order, so the local child version takes |previous_sibling| to
   // ensure that it is inserted into the correct location in the list of
   // children. If |previous_sibling| is null, the child is inserted at the
-  // beginning.
+  // beginning. `name` is the browsing context name and `unique_name` is the
+  // replicated quasi-stable unique name for the frame.
   virtual WebLocalFrame* CreateLocalChild(
       mojom::TreeScopeType,
       const WebString& name,
+      const WebString& unique_name,
       const FramePolicy&,
       WebLocalFrameClient*,
       InterfaceRegistry*,
@@ -80,10 +82,6 @@ class BLINK_EXPORT WebRemoteFrame : public WebFrame {
       bool is_potentially_trustworthy_opaque_origin) = 0;
 
   virtual void DidStartLoading() = 0;
-
-  // Unique name is an opaque identifier for maintaining association with
-  // session restore state for this frame.
-  virtual WebString UniqueName() const = 0;
 
   virtual const FrameVisualProperties& GetPendingVisualPropertiesForTesting()
       const = 0;

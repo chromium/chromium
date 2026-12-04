@@ -285,6 +285,9 @@ class CORE_EXPORT Frame : public GarbageCollected<Frame> {
   // true for both root and child ad frames.
   virtual bool IsAdFrame() const = 0;
 
+  // Returns this frame's quasi-stable unique name (empty for main frames).
+  virtual String UniqueName() const = 0;
+
   // Called to make a frame inert or non-inert. A frame is inert when there
   // is a modal dialog displayed within an ancestor frame, and this frame
   // itself is not within the dialog.

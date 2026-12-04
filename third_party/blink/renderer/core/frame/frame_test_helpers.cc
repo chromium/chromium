@@ -651,8 +651,10 @@ WebLocalFrameImpl* WebViewHelper::CreateLocalChild(
   std::unique_ptr<TestWebFrameClient> owned_client;
   client = CreateDefaultClientIfNeeded(client, owned_client);
   MockPolicyContainerHost mock_policy_container_host;
+  // Reuse `name` as the unique name in tests; unnamed children therefore
+  // receive an empty unique name.
   auto* frame = To<WebLocalFrameImpl>(parent.CreateLocalChild(
-      mojom::blink::TreeScopeType::kDocument, name, FramePolicy(), client,
+      mojom::blink::TreeScopeType::kDocument, name, name, FramePolicy(), client,
       nullptr, previous_sibling, properties, LocalFrameToken(), nullptr,
       DocumentToken(), InitiatorStateToken(), mojo::NullRemote(),
       std::make_unique<WebPolicyContainer>(
@@ -929,7 +931,8 @@ void TestWebFrameClient::FrameDetached(DetachReason detach_reason) {
 WebLocalFrame* TestWebFrameClient::CreateChildFrame(
     mojom::blink::TreeScopeType scope,
     const WebString& name,
-    const WebString& fallback_name,
+    const WebString& unique_name,
+    bool is_created_by_script,
     const FramePolicy& frame_policy,
     const WebFrameOwnerProperties&,
     FrameOwnerElementType,

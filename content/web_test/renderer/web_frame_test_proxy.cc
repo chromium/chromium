@@ -402,7 +402,8 @@ void WebFrameTestProxy::ResetTestRunnerForNewWebTest() {
 }
 
 std::string WebFrameTestProxy::GetFrameNameForWebTests() {
-  return blink::UniqueNameHelper::ExtractStableNameForTesting(unique_name());
+  return blink::UniqueNameHelper::ExtractStableNameForTesting(
+      GetWebFrame()->UniqueName().Utf8());
 }
 
 std::string WebFrameTestProxy::GetFrameDescriptionForWebTests() {

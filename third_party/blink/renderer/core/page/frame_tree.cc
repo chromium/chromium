@@ -21,6 +21,7 @@
 #include "third_party/blink/renderer/core/page/frame_tree.h"
 
 #include "base/compiler_specific.h"
+#include "base/types/pass_key.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/frame_client.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
@@ -111,7 +112,8 @@ void FrameTree::SetName(const AtomicString& name,
     if (name != name_) {
       // TODO(lukasza): https://crbug.com/660485: Eventually we need to also
       // support replication of name changes that originate in a *remote* frame.
-      To<LocalFrame>(this_frame_.Get())->Client()->DidChangeName(name);
+      To<LocalFrame>(this_frame_.Get())
+          ->DidChangeName(base::PassKey<FrameTree>(), name);
     }
   }
 

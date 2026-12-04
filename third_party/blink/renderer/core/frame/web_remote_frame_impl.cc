@@ -206,6 +206,7 @@ WebView* WebRemoteFrameImpl::View() const {
 WebLocalFrame* WebRemoteFrameImpl::CreateLocalChild(
     mojom::blink::TreeScopeType scope,
     const WebString& name,
+    const WebString& unique_name,
     const FramePolicy& frame_policy,
     WebLocalFrameClient* client,
     InterfaceRegistry* interface_registry,
@@ -240,9 +241,9 @@ WebLocalFrame* WebRemoteFrameImpl::CreateLocalChild(
 
   child->InitializeCoreFrame(
       *GetFrame()->GetPage(), owner, this, previous_sibling,
-      FrameInsertType::kInsertInConstructor, name, window_agent_factory, opener,
-      document_token, initiator_state_token, std::move(interface_broker),
-      std::move(policy_container), storage_key,
+      FrameInsertType::kInsertInConstructor, name, unique_name,
+      window_agent_factory, opener, document_token, initiator_state_token,
+      std::move(interface_broker), std::move(policy_container), storage_key,
       /*creator_base_url=*/NullUrl());
   DCHECK(child->GetFrame());
   return child;
@@ -397,10 +398,6 @@ v8::Local<v8::Object> WebRemoteFrameImpl::GlobalProxy(
 
 gfx::Rect WebRemoteFrameImpl::GetCompositingRect() {
   return GetFrame()->View()->GetCompositingRect();
-}
-
-WebString WebRemoteFrameImpl::UniqueName() const {
-  return GetFrame()->UniqueName();
 }
 
 const FrameVisualProperties&
