@@ -2718,23 +2718,24 @@ GridSizingTree GridLanesLayoutAlgorithm::ComputeGridLanesSizingTree(
         /*only_for_grid_axis=*/needs_additional_pass_for_column_subtree);
   }
 
-  // Resolve deferred nested-subgrid baselines bottom-up so that each subgrid
-  // sees finalized children before the final top-down alignment reads them.
-  if (sizing_constraint == SizingConstraint::kLayout &&
-      sizing_tree.HasDeferredSubgridBaseline()) {
-    ForEachSubgrid</*skip_grid_lanes_subgrids=*/true>(
-        GridSizingSubtree(&sizing_tree), *this,
-        [&](const GridLayoutAlgorithm& subgrid_algorithm,
-            const GridSizingSubtree& subgrid_subtree,
-            const SubgriddedItemData& /*subgrid_data*/) {
-          subgrid_algorithm.ResolveBaselinesInStandaloneAxes(
-              subgrid_subtree, &sizing_tree, SizingConstraint::kLayout,
-              /*is_measure_after_layout=*/true);
-        });
-  }
+  if (sizing_constraint == SizingConstraint::kLayout) {
+    // Resolve deferred nested-subgrid baselines bottom-up so that each subgrid
+    // sees finalized children before the final top-down alignment reads them.
+    if (sizing_tree.HasDeferredSubgridBaseline()) {
+      ForEachSubgrid</*skip_grid_lanes_subgrids=*/true>(
+          GridSizingSubtree(&sizing_tree), *this,
+          [&](const GridLayoutAlgorithm& subgrid_algorithm,
+              const GridSizingSubtree& subgrid_subtree,
+              const SubgriddedItemData& /*subgrid_data*/) {
+            subgrid_algorithm.ResolveBaselinesInStandaloneAxes(
+                subgrid_subtree, &sizing_tree, SizingConstraint::kLayout,
+                /*is_measure_after_layout=*/true);
+          });
+    }
 
-  if (sizing_tree.HasBaselines()) {
-    CompleteFinalBaselineAlignment(&sizing_tree);
+    if (sizing_tree.HasBaselines()) {
+      CompleteFinalBaselineAlignment(&sizing_tree);
+    }
   }
 
   auto& sizing_collection =
