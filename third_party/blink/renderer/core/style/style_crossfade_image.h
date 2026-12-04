@@ -38,6 +38,7 @@ class StyleCrossfadeImage final : public StyleImage {
   bool IsLoaded() const override;
   bool ErrorOccurred() const override;
   bool IsCorsSameOrigin() const override;
+  bool DependsOnCurrentColor() const override;
 
   NaturalSizingInfo GetNaturalSizingInfo(
       float multiplier,

@@ -95,6 +95,12 @@ bool StyleCrossfadeImage::IsCorsSameOrigin() const {
   });
 }
 
+bool StyleCrossfadeImage::DependsOnCurrentColor() const {
+  return std::ranges::any_of(images_, [](StyleImage* image) {
+    return image && image->DependsOnCurrentColor();
+  });
+}
+
 bool StyleCrossfadeImage::AnyImageIsNone() const {
   return std::any_of(images_.begin(), images_.end(),
                      [](StyleImage* image) { return !image; });

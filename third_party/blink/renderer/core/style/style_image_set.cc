@@ -88,6 +88,10 @@ bool StyleImageSet::IsCorsSameOrigin() const {
   return !best_fit_image_ || best_fit_image_->IsCorsSameOrigin();
 }
 
+bool StyleImageSet::DependsOnCurrentColor() const {
+  return best_fit_image_ && best_fit_image_->DependsOnCurrentColor();
+}
+
 NaturalSizingInfo StyleImageSet::GetNaturalSizingInfo(
     float multiplier,
     RespectImageOrientationEnum respect_orientation) const {

@@ -556,4 +556,62 @@ TEST_P(BoxPaintInvalidatorTest, BorderShapeBoxShadowChange) {
             PhysicalRect(-50, -50, 200, 200));
 }
 
+TEST_P(BoxPaintInvalidatorTest, BorderImageImageSetCurrentColorChange) {
+  ScopedPaintUnderInvalidationCheckingForTest under_invalidation_checking(true);
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #target {
+        width: 100px;
+        height: 100px;
+        border: 10px solid black;
+        border-image-source: image-set(linear-gradient(currentColor, black) 1x);
+        border-image-slice: 1;
+        color: red;
+      }
+    </style>
+    <div id="target"></div>
+    <div id="sibling" style="width: 10px; height: 10px; background: blue;"></div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  GetElementById("target")->setAttribute(html_names::kStyleAttr,
+                                         AtomicString("color: green"));
+  // Trigger a repaint of the layer so under-invalidation checking runs on
+  // #target's cached display item.
+  GetElementById("sibling")->setAttribute(
+      html_names::kStyleAttr,
+      AtomicString("width: 10px; height: 10px; background: yellow;"));
+  UpdateAllLifecyclePhasesForTest();
+}
+
+TEST_P(BoxPaintInvalidatorTest, BorderImageCrossfadeCurrentColorChange) {
+  ScopedPaintUnderInvalidationCheckingForTest under_invalidation_checking(true);
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #target {
+        width: 100px;
+        height: 100px;
+        border: 10px solid black;
+        border-image-source:
+            cross-fade(linear-gradient(currentColor, black),
+                       linear-gradient(black, black));
+        border-image-slice: 1;
+        color: red;
+      }
+    </style>
+    <div id="target"></div>
+    <div id="sibling" style="width: 10px; height: 10px; background: blue;"></div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  GetElementById("target")->setAttribute(html_names::kStyleAttr,
+                                         AtomicString("color: green"));
+  // Trigger a repaint of the layer so under-invalidation checking runs on
+  // #target's cached display item.
+  GetElementById("sibling")->setAttribute(
+      html_names::kStyleAttr,
+      AtomicString("width: 10px; height: 10px; background: yellow;"));
+  UpdateAllLifecyclePhasesForTest();
+}
+
 }  // namespace blink
