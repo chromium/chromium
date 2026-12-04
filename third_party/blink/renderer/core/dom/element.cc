@@ -4884,6 +4884,35 @@ void Element::AttachLayoutTree(AttachContext& context) {
     // NeedsReattachLayoutTree bit set.
     DCHECK(!ChildNeedsReattachLayoutTree());
 
+    if (skipped_container_descendants) {
+      // If style recalc was skipped for this size container's children,
+      // we don't attach the layout tree for its descendants. Notify that a
+      // reattach was blocked so descendants are marked for re-attachment when
+      // resuming style recalc.
+      //
+      // This may e.g. occur when we have nested size containers where:
+      //
+      // 1. The style recalc did not invalidate the outer container for layout
+      //    so that the style recalc would not be skipped for its descendants.
+      // 2. The inner container was marked for layout for the same style recalc
+      //    pass, causing its descendants to be skipped, but no ancestors were
+      //    mark for layout tree re-attachment so the stored child_change_ in
+      //    ContainerQueryData would not include and kReattach when resuming.
+      // 3. An ancestor box of the outer container changed size so that when the
+      //    outer container is laid out, its associated @container queries are
+      //    affected.
+      // 4. The interleaved style recalc for the outer container marks a
+      //    descendant for re-attachment due to display change resulting from a
+      //    @container evaluation change. This descendant is an ancestor of the
+      //    inner size container.
+      // 5. AttachLayoutTree() during layout tree rebuild for the interleaved
+      //    style update stops at the skipped inner size container, which is
+      //    right here.
+      // 6. Now, since the inner size container or any of its ancestors needed a
+      //    layout tree rebuild when it was skipped, we need to adjust the
+      //    ContainerQueryData::child_change_ to force re-attachment here.
+      GetContainerQueryData()->NotifyReattachLayoutTreeWasBlocked();
+    }
     if (skip_lock_descendants) {
       // If an element is locked we shouldn't attach the layout tree for its
       // descendants. We should notify that we blocked a reattach so that we

@@ -68,7 +68,7 @@ bool StyleRecalcChange::ShouldRecalcStyleFor(const Node& node) const {
 
 bool StyleRecalcChange::ShouldUpdatePseudoElement(
     const PseudoElement& pseudo_element) const {
-  if (UpdatePseudoElements()) {
+  if (UpdatePseudoElements() || MarkReattachLayoutTree()) {
     return true;
   }
   if (pseudo_element.NeedsStyleRecalc()) {
