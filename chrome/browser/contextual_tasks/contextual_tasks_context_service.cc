@@ -61,12 +61,17 @@
 #include "components/page_content_annotations/core/page_embeddings_common.h"
 #include "components/passage_embeddings/core/passage_embeddings_types.h"
 #include "components/prefs/pref_service.h"
-#include "components/sessions/content/session_tab_helper.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/url_constants.h"
 #include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/notimplemented.h"
+#else
+#include "components/sessions/content/session_tab_helper.h"
+#endif
 
 namespace contextual_tasks {
 
@@ -852,6 +857,12 @@ void ContextualTasksContextService::WarmupAllEligibleTabs(
   if (!page_embeddings_service_) {
     return;
   }
+#if BUILDFLAG(IS_ANDROID)
+  // Not implemented on Android: `PageContentCache` keys tabs by
+  // `TabAndroid::GetAndroidId()` rather than `SessionTabHelper::session_id()`,
+  // and unloaded restored tabs do not have a `WebContents`.
+  NOTIMPLEMENTED_LOG_ONCE();
+#else
   ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
       [this, browser_window_interface](BrowserWindowInterface* browser) {
         if (browser->GetProfile() != profile_) {
@@ -884,6 +895,7 @@ void ContextualTasksContextService::WarmupAllEligibleTabs(
         }
         return !browser_window_interface;
       });
+#endif
 }
 
 content::WebContents* ContextualTasksContextService::GetQueryContextualizingTab(
