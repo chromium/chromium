@@ -6,6 +6,7 @@ import '//resources/cr_elements/cr_icon/cr_icon.js';
 
 import {assert} from '//resources/js/assert.js';
 import {OpenWindowProxyImpl} from '//resources/js/open_window_proxy.js';
+import {htmlEscape} from '//resources/js/util.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import {ExtensionControlBrowserProxyImpl} from '/shared/settings/extension_control_browser_proxy.js';
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
@@ -37,7 +38,7 @@ export class ExtensionControlledMessageElement extends
     };
   }
 
-  accessor extensionName: string;
+  accessor extensionName: string = '';
   accessor extensionCanBeDisabled: boolean;
   accessor extensionId: string;
 
@@ -46,8 +47,11 @@ export class ExtensionControlledMessageElement extends
         'controlledByExtensionWithDisableOption' :
         'controlledByExtensionWithoutDisableOption';
 
+    // The extension name comes from the extension's manifest, so it must be
+    // escaped before it is substituted into a string rendered as HTML.
     return this.i18nAdvanced(disclaimerStringId, {
-      substitutions: [this.extensionName, this.i18n('opensInNewTab')],
+      substitutions:
+          [htmlEscape(this.extensionName), this.i18n('opensInNewTab')],
       attrs: ['id', 'aria-description'],
     });
   }

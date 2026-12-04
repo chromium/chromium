@@ -63,4 +63,21 @@ suite('extension controlled message', function() {
     const extensionId = await browserProxy.whenCalled('disableExtension');
     assertEquals(extensionId, message.extensionId);
   });
+
+  test('extension name is rendered as text', async function() {
+    const name = '<a href="https://attacker.example/" id="injected">Name</a>';
+    message.extensionName = name;
+    await microtasksFinished();
+
+    const disclaimer =
+        message.shadowRoot.querySelector<HTMLElement>('.secondary');
+    assertTrue(!!disclaimer);
+    assertFalse(!!disclaimer.querySelector('#injected'));
+    const links = disclaimer.querySelectorAll('a');
+    // Verify that two valid links are rendered: disable and manage.
+    assertEquals(2, links.length);
+    assertEquals('disableLink', links[0]!.id);
+    assertEquals('manageLink', links[1]!.id);
+    assertTrue(disclaimer.textContent.includes(name));
+  });
 });
