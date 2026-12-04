@@ -9,7 +9,7 @@ upstream {
 }
 upstream {
   version: "v1.7.6"
-  not_valid_until: "2026-12-16T23:57:18-08:00"
+  not_valid_until: "2026-11-09T19:25:50Z"
   artifacts {
     git {
       repository: "https://github.com/hunspell/hunspell"

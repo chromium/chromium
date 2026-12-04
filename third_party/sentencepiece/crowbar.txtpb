@@ -9,7 +9,7 @@ upstream {
 }
 upstream {
   version: "v0.2.3"
-  not_valid_until: "2026-12-16T23:58:20-08:00"
+  not_valid_until: "2026-11-19T02:03:22Z"
   artifacts {
     git {
       repository: "https://github.com/google/sentencepiece"

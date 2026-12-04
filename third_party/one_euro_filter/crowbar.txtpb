@@ -9,7 +9,7 @@ upstream {
 }
 upstream {
   commit: "3e2b68b692be3465444057698819ac258ddcdc71"
-  not_valid_until: "2026-12-16T23:57:19-08:00"
+  not_valid_until: "2026-12-02T22:07:34Z"
   artifacts {
     git {
       repository: "https://github.com/casiez/OneEuroFilter"
