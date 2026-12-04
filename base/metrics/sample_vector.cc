@@ -156,7 +156,9 @@ void SampleVectorBase::Accumulate(Sample32 value, Count32 count) {
     MountCountsStorageAndMoveSingleSample();
   }
 
-  // Handle the multi-sample case.
+  // Handle the multi-sample case. Update the bucket before `redundant_count` so
+  // `PersistentHistogramAllocator::HasUnloggedSamples()` sees completed
+  // accumulations (both are relaxed; final merges still use `GetNext()`).
   Count32 new_bucket_count =
       subtle::NoBarrier_AtomicIncrement(&counts_at(bucket_index), count);
   IncreaseSumAndCount(strict_cast<int64_t>(count) * value, count);

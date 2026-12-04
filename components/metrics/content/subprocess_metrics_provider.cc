@@ -140,7 +140,7 @@ void SubprocessMetricsProvider::DeregisterSubprocessAllocator(
           &SubprocessMetricsProvider::MergeHistogramDeltasFromAllocator, id,
           // Unretained is needed to pass a refcounted class as a raw pointer.
           // It is safe because it is kept alive by the reply task.
-          base::Unretained(allocator_ptr)),
+          base::Unretained(allocator_ptr), /*is_final_merge=*/true),
       base::BindOnce(
           &SubprocessMetricsProvider::OnMergeHistogramDeltasFromAllocator,
           std::move(allocator)));
@@ -291,14 +291,20 @@ std::string_view SubprocessMetricsProvider::GetHistogramNameForMerging(
 // static
 void SubprocessMetricsProvider::MergeHistogramDeltasFromAllocator(
     content::ChildProcessId id,
-    RefCountedAllocator* allocator) {
+    RefCountedAllocator* allocator,
+    bool is_final_merge) {
   DCHECK(allocator);
 
   int histogram_count = 0;
   base::PersistentHistogramAllocator* allocator_ptr = allocator->allocator();
   base::PersistentHistogramAllocator::Iterator hist_iter(allocator_ptr);
   while (true) {
-    std::unique_ptr<base::HistogramBase> histogram = hist_iter.GetNext();
+    // Periodic merges skip records with empty unlogged metadata to avoid
+    // reconstructing empty histograms. Final exit merges use `GetNext()` to
+    // recover samples left in buckets by a mid-`Add()` exit or reordering.
+    std::unique_ptr<base::HistogramBase> histogram =
+        is_final_merge ? hist_iter.GetNext()
+                       : hist_iter.GetNextWithUnloggedSamples();
     if (!histogram) {
       break;
     }
@@ -345,7 +351,8 @@ void SubprocessMetricsProvider::MergeHistogramDeltasFromAllocator(
 void SubprocessMetricsProvider::MergeHistogramDeltasFromAllocators(
     AllocatorByIdMap* allocators) {
   for (const auto& iter : *allocators) {
-    MergeHistogramDeltasFromAllocator(iter.first, iter.second.get());
+    MergeHistogramDeltasFromAllocator(iter.first, iter.second.get(),
+                                      /*is_final_merge=*/false);
   }
 }
 

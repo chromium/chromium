@@ -15,6 +15,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/atomicops.h"
 #include "base/compiler_specific.h"
 #include "base/containers/heap_array.h"
 #include "base/containers/span.h"
@@ -1417,6 +1418,115 @@ TEST_F(PersistentHistogramAllocatorTest, GetHistogramConcurrentNameMutation) {
   std::unique_ptr<HistogramBase> final_h = recovery->GetHistogram(ref);
   ASSERT_TRUE(final_h);
   verify_recovered(*final_h);
+}
+
+TEST_F(PersistentHistogramAllocatorTest, IteratorGetNextWithUnloggedSamples) {
+  using PersistentHistogramData =
+      PersistentHistogramAllocator::PersistentHistogramData;
+
+  std::unique_ptr<PersistentHistogramAllocator> recovery =
+      CreateChildRecoveryAllocator([] {
+        constexpr int32_t kUma = HistogramBase::kUmaTargetedHistogramFlag;
+        Histogram::FactoryGet("SingleSample", 1, 100, 10, kUma)->Add(5);
+        Histogram::FactoryGet("NeverRecorded", 1, 100, 10, kUma);
+        HistogramBase* multi =
+            Histogram::FactoryGet("MultiBucket", 1, 100, 10, kUma);
+        multi->Add(5);
+        multi->Add(50);
+        SparseHistogram::FactoryGet("EmptySparse", kUma);
+        Histogram::FactoryGet("ZeroValue", 1, 100, 10, kUma)->Add(0);
+        Histogram::FactoryGet("InFlightSingle", 1, 100, 10, kUma)->Add(7);
+        SparseHistogram::FactoryGet("ActiveSparse", kUma)->Add(11);
+      });
+
+  PersistentMemoryAllocator::Reference single_ref = 0;
+  PersistentMemoryAllocator::Reference multi_ref = 0;
+  PersistentMemoryAllocator::Reference empty_sparse_ref = 0;
+  PersistentMemoryAllocator::Reference active_sparse_ref = 0;
+  PersistentHistogramData* in_flight_data = nullptr;
+  {
+    PersistentMemoryAllocator::Iterator mem_iter(recovery->memory_allocator());
+    while (PersistentMemoryAllocator::Reference ref =
+               mem_iter.GetNextOfType<PersistentHistogramData>()) {
+      std::unique_ptr<HistogramBase> h = recovery->GetHistogram(ref);
+      ASSERT_TRUE(h);
+      if (h->histogram_name() == "SingleSample") {
+        single_ref = ref;
+      } else if (h->histogram_name() == "MultiBucket") {
+        multi_ref = ref;
+      } else if (h->histogram_name() == "EmptySparse") {
+        empty_sparse_ref = ref;
+      } else if (h->histogram_name() == "ActiveSparse") {
+        active_sparse_ref = ref;
+      } else if (h->histogram_name() == "InFlightSingle") {
+        in_flight_data =
+            recovery->memory_allocator()->GetAsObject<PersistentHistogramData>(
+                ref);
+      }
+    }
+  }
+  ASSERT_NE(0u, single_ref);
+  ASSERT_NE(0u, multi_ref);
+  ASSERT_NE(0u, empty_sparse_ref);
+  ASSERT_NE(0u, active_sparse_ref);
+  ASSERT_TRUE(in_flight_data);
+
+  // Simulate an in-flight `AccumulateSingleSample()` where `single_sample`
+  // has been updated before `IncreaseSumAndCount()` increments
+  // `redundant_count`.
+  ASSERT_EQ(1u, in_flight_data->samples_metadata.single_sample.Load().count);
+  subtle::NoBarrier_Store(&in_flight_data->samples_metadata.redundant_count, 0);
+
+  auto collect_names = [&](bool only_unlogged) {
+    std::vector<std::string> names;
+    PersistentHistogramAllocator::Iterator iter(recovery.get());
+    while (std::unique_ptr<HistogramBase> h =
+               only_unlogged ? iter.GetNextWithUnloggedSamples()
+                             : iter.GetNext()) {
+      names.emplace_back(h->histogram_name());
+    }
+    return names;
+  };
+
+  // `GetNext()` returns all 7 histograms, whereas
+  // `GetNextWithUnloggedSamples()` skips the empty records in the middle
+  // (`NeverRecorded`, `EmptySparse`) while keeping `ZeroValue` (`sum == 0`,
+  // `redundant_count == 1`) and `InFlightSingle` (`redundant_count == 0`,
+  // `single_sample.count == 1`).
+  EXPECT_THAT(collect_names(/*only_unlogged=*/false),
+              testing::UnorderedElementsAre(
+                  "SingleSample", "NeverRecorded", "MultiBucket", "EmptySparse",
+                  "ZeroValue", "InFlightSingle", "ActiveSparse"));
+  EXPECT_THAT(
+      collect_names(/*only_unlogged=*/true),
+      testing::UnorderedElementsAre("SingleSample", "MultiBucket", "ZeroValue",
+                                    "InFlightSingle", "ActiveSparse"));
+
+  // Merge all unlogged deltas; afterward, every histogram (including
+  // `MultiBucket` whose `single_sample` is disabled) must be skipped by
+  // `GetNextWithUnloggedSamples()`, while `GetNext()` still visits all 7.
+  {
+    PersistentHistogramAllocator::Iterator iter(recovery.get());
+    while (std::unique_ptr<HistogramBase> h =
+               iter.GetNextWithUnloggedSamples()) {
+      EXPECT_EQ(PersistentHistogramAllocator::MergeResult::kSuccess,
+                recovery->MergeHistogramDeltaToStatisticsRecorder(
+                    h.get(), /*name_override=*/""));
+    }
+  }
+  EXPECT_THAT(collect_names(/*only_unlogged=*/true), testing::IsEmpty());
+  EXPECT_EQ(7u, collect_names(/*only_unlogged=*/false).size());
+
+  // Adding fresh samples to previously-merged regular and sparse histograms
+  // makes them visible again to `GetNextWithUnloggedSamples()`.
+  recovery->GetHistogram(single_ref)->Add(5);
+  recovery->GetHistogram(multi_ref)->Add(25);
+  recovery->GetHistogram(empty_sparse_ref)->Add(19);
+  recovery->GetHistogram(active_sparse_ref)->Add(23);
+
+  EXPECT_THAT(collect_names(/*only_unlogged=*/true),
+              testing::UnorderedElementsAre("SingleSample", "MultiBucket",
+                                            "EmptySparse", "ActiveSparse"));
 }
 
 }  // namespace base

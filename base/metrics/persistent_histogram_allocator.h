@@ -204,6 +204,15 @@ class BASE_EXPORT PersistentHistogramAllocator {
     // reference in the process. Pass `ignore` of zero (0) to ignore nothing.
     std::unique_ptr<HistogramBase> GetNextWithIgnore(Reference ignore);
 
+    // Like `GetNext()`, but skips records whose unlogged sample metadata is
+    // empty without constructing a HistogramBase. Skipped records are not
+    // revisited, so callers must construct a fresh `Iterator` on the next pass.
+    // Intended for periodic merges: an in-flight multi-bucket/sparse
+    // `Accumulate()` (between updating the bucket/record and `redundant_count`)
+    // can be skipped until a subsequent pass. Final or one-shot merges (e.g.
+    // subprocess exit or read-only files) should use `GetNext()` instead.
+    std::unique_ptr<HistogramBase> GetNextWithUnloggedSamples();
+
    private:
     // Weak-pointer to histogram allocator being iterated over.
     raw_ptr<PersistentHistogramAllocator> allocator_;
@@ -350,6 +359,11 @@ class BASE_EXPORT PersistentHistogramAllocator {
       PersistentHistogramData* histogram_data_ptr,
       HistogramBase::NameStorage name,
       uint64_t name_hash);
+
+  // Returns true if the persistent histogram at `ref` may have unlogged
+  // samples (or if `ref` cannot be resolved to a PersistentHistogramData, so
+  // `GetHistogram()` handles invalid references identically to `GetNext()`).
+  bool HasUnloggedSamples(Reference ref) const;
 
   // Gets or creates an object in the global StatisticsRecorder matching
   // the `histogram` passed. Null is returned if one was not found and

@@ -12,11 +12,13 @@
 #include <utility>
 #include <vector>
 
+#include "base/atomicops.h"
 #include "base/base64.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram.h"
+#include "base/metrics/histogram_samples.h"
 #include "base/metrics/histogram_snapshot_manager.h"
 #include "base/metrics/persistent_histogram_allocator.h"
 #include "base/metrics/persistent_memory_allocator.h"
@@ -554,6 +556,87 @@ TEST_F(SubprocessMetricsProviderTest,
                   HistogramData{kAllowedName, /*count=*/1, /*sum=*/42}));
   EXPECT_EQ(nullptr, base::StatisticsRecorder::FindHistogram(kBlockedName));
   EXPECT_NE(nullptr, base::StatisticsRecorder::FindHistogram(kAllowedName));
+}
+
+TEST_F(SubprocessMetricsProviderTest, MergeSkipsEmptyMetadata) {
+  base::HistogramBase* foo = base::Histogram::FactoryGet(
+      "_foo", 1, 100, 10, base::HistogramBase::kUmaTargetedHistogramFlag);
+  base::HistogramBase* bar = base::Histogram::FactoryGet(
+      "_bar", 1, 100, 10, base::HistogramBase::kUmaTargetedHistogramFlag);
+  // Record two distinct buckets on `_foo` so it transitions to multi-bucket
+  // mode (`single_sample` disabled).
+  foo->Add(1);
+  foo->Add(50);
+  bar->Add(20);
+
+  base::GlobalHistogramAllocator* global_allocator =
+      base::GlobalHistogramAllocator::ReleaseForTesting();
+  auto duplicate_allocator = CreateDuplicateAllocator(global_allocator);
+
+  using PersistentHistogramData =
+      base::PersistentHistogramAllocator::PersistentHistogramData;
+  PersistentHistogramData* foo_data = nullptr;
+  {
+    base::PersistentMemoryAllocator::Iterator mem_iter(
+        duplicate_allocator->memory_allocator());
+    while (base::PersistentMemoryAllocator::Reference ref =
+               mem_iter.GetNextOfType<PersistentHistogramData>()) {
+      std::unique_ptr<base::HistogramBase> h =
+          duplicate_allocator->GetHistogram(ref);
+      if (h && h->histogram_name() == "_foo") {
+        foo_data = duplicate_allocator->memory_allocator()
+                       ->GetAsObject<PersistentHistogramData>(ref);
+        break;
+      }
+    }
+  }
+  ASSERT_TRUE(foo_data);
+
+  RegisterSubprocessAllocator(content::ChildProcessId(123),
+                              std::move(duplicate_allocator));
+
+  // Initial periodic merge drains both histograms, leaving `_foo` in
+  // multi-bucket mode with `single_sample` disabled and `redundant_count == 0`.
+  SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
+  EXPECT_THAT(
+      GetSnapshotHistograms(),
+      UnorderedElementsAre(HistogramData{"_foo", /*count=*/2, /*sum=*/51},
+                           HistogramData{"_bar", /*count=*/1, /*sum=*/20}));
+  ASSERT_TRUE(foo_data->samples_metadata.single_sample.IsDisabled());
+  ASSERT_EQ(0, base::subtle::NoBarrier_Load(
+                   &foo_data->samples_metadata.redundant_count));
+
+  base::HistogramBase* merged_foo =
+      base::StatisticsRecorder::FindHistogram("_foo");
+  ASSERT_TRUE(merged_foo);
+  ASSERT_EQ(0, merged_foo->SnapshotSamples()->GetCount(80));
+
+  // Record a new sample on both histograms, then zero `_foo`'s
+  // `redundant_count` to verify that `MergeHistogramDeltasFromAllocator()`
+  // checks unlogged metadata via `GetNextWithUnloggedSamples()` and skips
+  // `_foo` without reading its buckets.
+  foo->Add(80);
+  bar->Add(40);
+  base::subtle::NoBarrier_Store(&foo_data->samples_metadata.redundant_count, 0);
+
+  SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
+  EXPECT_THAT(GetSnapshotHistograms(), UnorderedElementsAre(HistogramData{
+                                           "_bar", /*count=*/1, /*sum=*/40}));
+  EXPECT_EQ(0, merged_foo->SnapshotSamples()->GetCount(80));
+  EXPECT_EQ(2, merged_foo->SnapshotSamples()->TotalCount());
+
+  // Deregistering the subprocess runs the final exit merge via `GetNext()`,
+  // which visits all records and recovers `_foo`'s stranded bucket sample
+  // (`80`) even with `redundant_count == 0`, alongside `_bar`'s fresh sample.
+  bar->Add(60);
+  DeregisterSubprocessAllocator(content::ChildProcessId(123));
+  task_environment()->RunUntilIdle();
+  EXPECT_THAT(
+      GetSnapshotHistograms(),
+      UnorderedElementsAre(HistogramData{"_foo", /*count=*/1, /*sum=*/80},
+                           HistogramData{"_bar", /*count=*/1, /*sum=*/60}));
+  EXPECT_EQ(1, merged_foo->SnapshotSamples()->GetCount(80));
+  EXPECT_EQ(3, merged_foo->SnapshotSamples()->TotalCount());
 }
 
 }  // namespace metrics

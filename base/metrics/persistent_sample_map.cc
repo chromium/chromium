@@ -64,7 +64,9 @@ PersistentSampleMap::~PersistentSampleMap() = default;
 void PersistentSampleMap::Accumulate(Sample32 value, Count32 count) {
   // We have to do the following atomically, because even if the caller is using
   // a lock, a separate process (that is not aware of this lock) may
-  // concurrently modify the value.
+  // concurrently modify the value. Update the sample count before
+  // `redundant_count` for `PersistentHistogramAllocator::HasUnloggedSamples()`
+  // (both are relaxed; final merges still use `GetNext()`).
   GetOrCreateSampleCountStorage(value)->fetch_add(count,
                                                   std::memory_order_relaxed);
   IncreaseSumAndCount(int64_t{count} * value, count);

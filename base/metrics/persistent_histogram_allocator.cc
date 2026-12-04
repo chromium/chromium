@@ -16,6 +16,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/atomicops.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/debug/crash_logging.h"
@@ -306,6 +307,17 @@ PersistentHistogramAllocator::Iterator::GetNextWithIgnore(Reference ignore) {
   PersistentMemoryAllocator::Reference ref;
   while ((ref = memory_iter_.GetNextOfType<PersistentHistogramData>()) != 0) {
     if (ref != ignore) {
+      return allocator_->GetHistogram(ref);
+    }
+  }
+  return nullptr;
+}
+
+std::unique_ptr<HistogramBase>
+PersistentHistogramAllocator::Iterator::GetNextWithUnloggedSamples() {
+  PersistentMemoryAllocator::Reference ref;
+  while ((ref = memory_iter_.GetNextOfType<PersistentHistogramData>()) != 0) {
+    if (allocator_->HasUnloggedSamples(ref)) {
       return allocator_->GetHistogram(ref);
     }
   }
@@ -733,6 +745,26 @@ std::unique_ptr<HistogramBase> PersistentHistogramAllocator::CreateHistogram(
   }
 
   return histogram;
+}
+
+bool PersistentHistogramAllocator::HasUnloggedSamples(Reference ref) const {
+  const PersistentHistogramData* data =
+      memory_allocator_->GetAsObject<PersistentHistogramData>(ref);
+  if (!data) {
+    // Let `GetHistogram()` return null to stop iteration on invalid records
+    // (matching `GetNext()`), rather than skipping past them.
+    return true;
+  }
+  // `redundant_count` is incremented after bucket/sparse writes (see
+  // `SampleVectorBase::Accumulate()` and `PersistentSampleMap::Accumulate()`)
+  // and cleared before `Extract()`. Both fields are 32-bit atomics (avoiding
+  // 64-bit `sum` tearing on 32-bit), and `single_sample.Load()` returns
+  // `count == 0` when empty or disabled. An in-flight multi-bucket/sparse
+  // `Accumulate()` or relaxed reordering with `Extract()` can skip a non-empty
+  // bucket until the next `Add()` or final `GetNext()` pass; periodic merges
+  // tolerate this delay.
+  return subtle::NoBarrier_Load(&data->samples_metadata.redundant_count) != 0 ||
+         data->samples_metadata.single_sample.Load().count != 0;
 }
 
 HistogramBase*

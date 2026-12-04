@@ -696,9 +696,16 @@ size_t FileMetricsProvider::MergeHistogramDeltasFromSource(SourceInfo* source) {
   const bool read_only = kSourceOptions[source->type].is_read_only;
   size_t histogram_count = 0;
   while (true) {
-    std::unique_ptr<base::HistogramBase> histogram = histogram_iter.GetNext();
-    if (!histogram)
+    // Only active read/write files are merged periodically; one-shot
+    // read-only files use `GetNext()` so samples from a mid-`Add()` exit are
+    // still recovered and `UMA.FileMetricsProvider.*.MergedHistogramsCount` is
+    // unchanged.
+    std::unique_ptr<base::HistogramBase> histogram =
+        read_only ? histogram_iter.GetNext()
+                  : histogram_iter.GetNextWithUnloggedSamples();
+    if (!histogram) {
       break;
+    }
 
     if (read_only) {
       source->allocator->MergeHistogramFinalDeltaToStatisticsRecorder(
