@@ -134,7 +134,7 @@ public interface TabGroupObserver {
      * @param animate Whether the collapse or expand should be animated.
      */
     default void didChangeTabGroupCollapsed(
-            Token tabGroupId, boolean isCollapsed, boolean animate) {}
+            TabGroupId tabGroupId, boolean isCollapsed, boolean animate) {}
 
     /**
      * This method is called after a tab group's visual data (title, color, or collapsed state) is

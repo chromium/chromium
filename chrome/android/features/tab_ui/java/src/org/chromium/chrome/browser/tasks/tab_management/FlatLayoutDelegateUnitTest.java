@@ -471,7 +471,7 @@ public class FlatLayoutDelegateUnitTest {
 
     @Test
     public void testDidChangeTabGroupCollapsed_NoOp() {
-        mDelegate.didChangeTabGroupCollapsed(TAB_GROUP_ID, true, false);
+        mDelegate.didChangeTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID), true, false);
 
         // Flat layout does not display tab group headers, so no updates should occur.
         verifyNoInteractions(mMediator);

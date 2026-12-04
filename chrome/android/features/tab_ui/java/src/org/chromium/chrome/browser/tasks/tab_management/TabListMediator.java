@@ -1317,7 +1317,7 @@ public class TabListMediator implements TabListNotificationHandler {
                 PropertyModel model = mModelList.get(insertionIndex).model;
                 if (TabProperties.isTabGroupHeader(model)
                         && !TabProperties.isTabGroupCollapsed(model)) {
-                    Token tabGroupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
+                    TabGroupId tabGroupId = tab.getTabGroupId();
                     assumeNonNull(tabGroupId);
                     insertionIndex += insertChildTabs(tabGroupId, insertionIndex);
                 }
@@ -2094,9 +2094,9 @@ public class TabListMediator implements TabListNotificationHandler {
      * @param headerIndex The index of the group header card.
      * @return The number of child tabs added to the list.
      */
-    int insertChildTabs(Token tabGroupId, int headerIndex) {
+    int insertChildTabs(TabGroupId tabGroupId, int headerIndex) {
         TabModel tabModel = getCurrentTabModelChecked();
-        List<Tab> children = tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId));
+        List<Tab> children = tabModel.getTabsInGroup(tabGroupId);
         for (int i = 0; i < children.size(); i++) {
             Tab childTab = children.get(i);
             int childIndex = headerIndex + 1 + i;

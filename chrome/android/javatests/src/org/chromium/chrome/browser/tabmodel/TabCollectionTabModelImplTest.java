@@ -1550,8 +1550,8 @@ public class TabCollectionTabModelImplTest {
                 new TabGroupObserver() {
                     @Override
                     public void didChangeTabGroupCollapsed(
-                            Token id, boolean isCollapsed, boolean animate) {
-                        assertEquals(tabGroupToken, id);
+                            TabGroupId id, boolean isCollapsed, boolean animate) {
+                        assertEquals(tabGroupId, id);
                         assertTrue(isCollapsed);
                         assertFalse(animate);
                         collapsedChangedHelper.notifyCalled();
@@ -1573,8 +1573,8 @@ public class TabCollectionTabModelImplTest {
                 new TabGroupObserver() {
                     @Override
                     public void didChangeTabGroupCollapsed(
-                            Token id, boolean isCollapsed, boolean animate) {
-                        assertEquals(tabGroupToken, id);
+                            TabGroupId id, boolean isCollapsed, boolean animate) {
+                        assertEquals(tabGroupId, id);
                         assertFalse(isCollapsed);
                         assertFalse(animate);
                         collapsedDeletedHelper.notifyCalled();
@@ -1687,8 +1687,8 @@ public class TabCollectionTabModelImplTest {
 
                     @Override
                     public void didChangeTabGroupCollapsed(
-                            Token groupCollapsedId, boolean isCollapsed, boolean animate) {
-                        if (!tabGroupToken.equals(groupCollapsedId)) return;
+                            TabGroupId groupCollapsedId, boolean isCollapsed, boolean animate) {
+                        if (!tabGroupId.equals(groupCollapsedId)) return;
 
                         assertEquals(newCollapsed, isCollapsed);
                         assertFalse(animate);
@@ -1747,7 +1747,7 @@ public class TabCollectionTabModelImplTest {
 
                     @Override
                     public void didChangeTabGroupCollapsed(
-                            Token groupCollapsedId, boolean isCollapsed, boolean animate) {
+                            TabGroupId groupCollapsedId, boolean isCollapsed, boolean animate) {
                         callbackHelper.notifyCalled();
                     }
                 };

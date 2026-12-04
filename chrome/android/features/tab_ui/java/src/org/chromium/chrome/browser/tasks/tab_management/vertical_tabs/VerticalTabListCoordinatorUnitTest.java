@@ -1173,7 +1173,7 @@ public class VerticalTabListCoordinatorUnitTest {
                             collapsedState[0] = invocation.getArgument(1);
                             for (TabGroupObserver observer : mTabGroupObservers) {
                                 observer.didChangeTabGroupCollapsed(
-                                        tabGroupId.getToken(), collapsedState[0], false);
+                                        tabGroupId, collapsedState[0], false);
                             }
                             return null;
                         })
@@ -1299,7 +1299,7 @@ public class VerticalTabListCoordinatorUnitTest {
                             collapsedState[0] = invocation.getArgument(1);
                             for (TabGroupObserver observer : mTabGroupObservers) {
                                 observer.didChangeTabGroupCollapsed(
-                                        tabGroupId.getToken(), collapsedState[0], false);
+                                        tabGroupId, collapsedState[0], false);
                             }
                             return null;
                         })
@@ -1801,11 +1801,11 @@ public class VerticalTabListCoordinatorUnitTest {
 
     @Test
     public void testGroupExpansion_DoesNotScroll() {
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.fromRawToken(new Token(1L, 2L));
         Tab headerTab = prepareMockTab(mMockTab1, TAB_ID_1);
         Tab tab2 = prepareMockTab(mMockTab2, TAB_ID_2);
         Tab tab3 = prepareMockTab(mMockTab3, TAB_ID_3);
-        setupMockTabGroup(groupId, List.of(headerTab, tab2, tab3));
+        setupMockTabGroup(groupId.getToken(), List.of(headerTab, tab2, tab3));
 
         doAnswer(
                         invocation -> {
@@ -1813,14 +1813,13 @@ public class VerticalTabListCoordinatorUnitTest {
                             boolean collapsed = invocation.getArgument(1);
                             for (TabGroupObserver observer : mTabGroupObservers) {
                                 observer.didChangeTabGroupCollapsed(
-                                        tabGroupId.getToken(), collapsed, /* animate= */ false);
+                                        tabGroupId, collapsed, /* animate= */ false);
                             }
                             return null;
                         })
                 .when(mTabModel)
-                .setTabGroupCollapsed(
-                        eq(TabGroupId.fromRawToken(groupId)), anyBoolean(), anyBoolean());
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(groupId))).thenReturn(true);
+                .setTabGroupCollapsed(eq(groupId), anyBoolean(), anyBoolean());
+        when(mTabModel.getTabGroupCollapsed(groupId)).thenReturn(true);
 
         mIsVerticalTabsActiveSupplier.set(true);
         createCoordinator();
@@ -1847,9 +1846,7 @@ public class VerticalTabListCoordinatorUnitTest {
 
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
 
-        verify(mTabModel)
-                .setTabGroupCollapsed(
-                        eq(TabGroupId.fromRawToken(groupId)), eq(false), anyBoolean());
+        verify(mTabModel).setTabGroupCollapsed(eq(groupId), eq(false), anyBoolean());
         verify(spyLayoutManager, never()).scrollToPositionWithOffset(anyInt(), anyInt());
         verify(spyLayoutManager, never()).scrollToPosition(anyInt());
     }

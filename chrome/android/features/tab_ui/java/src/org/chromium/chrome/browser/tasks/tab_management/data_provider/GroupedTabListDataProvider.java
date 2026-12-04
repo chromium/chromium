@@ -172,7 +172,7 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
 
                     @Override
                     public void didChangeTabGroupCollapsed(
-                            Token tabGroupId, boolean isCollapsed, boolean animate) {
+                            TabGroupId tabGroupId, boolean isCollapsed, boolean animate) {
                         if (!mSupportsGroupExpansion) return;
                         updateGroupCollapsed(tabGroupId, isCollapsed);
                     }
@@ -340,25 +340,24 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
         updateItemAt(index, updatedItem, payload);
     }
 
-    private void updateGroupCollapsed(Token tabGroupId, boolean isCollapsed) {
-        int headerIndex = indexOfTabGroupId(tabGroupId);
+    private void updateGroupCollapsed(TabGroupId tabGroupId, boolean isCollapsed) {
+        Token token = tabGroupId.getToken();
+        int headerIndex = indexOfTabGroupId(token);
         if (headerIndex == TabList.INVALID_TAB_INDEX) return;
 
         TabGroupItem groupItem = (TabGroupItem) mItems.get(headerIndex);
         if (groupItem.isCollapsed() == isCollapsed) return;
 
-        TabModel model = getTabModelIfGroupExists(tabGroupId);
+        TabModel model = getTabModelIfGroupExists(token);
         if (model == null) return;
 
         TabGroupItem updatedGroupItem = groupItem.withCollapsed(isCollapsed);
         updateItemAt(headerIndex, updatedGroupItem, PayloadType.COLLAPSED);
 
         if (isCollapsed) {
-            removeItemsAt(
-                    headerIndex + 1,
-                    model.getTabCountForGroup(TabGroupId.fromRawToken(tabGroupId)));
+            removeItemsAt(headerIndex + 1, model.getTabCountForGroup(tabGroupId));
         } else {
-            List<Tab> children = model.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId));
+            List<Tab> children = model.getTabsInGroup(tabGroupId);
             Tab selectedTab = getSelectedTab();
             List<TabItem> childItems = new ArrayList<>(children.size());
             for (Tab childTab : children) {

@@ -206,8 +206,9 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
     }
 
     @Override
-    public void didChangeTabGroupCollapsed(Token tabGroupId, boolean isCollapsed, boolean animate) {
-        int headerIndex = mModelList.indexFromTabGroupId(tabGroupId);
+    public void didChangeTabGroupCollapsed(
+            TabGroupId tabGroupId, boolean isCollapsed, boolean animate) {
+        int headerIndex = mModelList.indexFromTabGroupId(tabGroupId.getToken());
         if (headerIndex == TabModel.INVALID_TAB_INDEX) return;
         PropertyModel model = mModelList.get(headerIndex).model;
 
@@ -348,11 +349,11 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
         }
     }
 
-    private void removeChildTabs(Token tabGroupId) {
-        int headerIndex = mModelList.indexFromTabGroupId(tabGroupId);
+    private void removeChildTabs(TabGroupId tabGroupId) {
+        int headerIndex = mModelList.indexFromTabGroupId(tabGroupId.getToken());
         if (headerIndex == TabModel.INVALID_TAB_INDEX) return;
         TabModel tabModel = mMediator.getCurrentTabModelChecked();
-        int childCount = tabModel.getTabCountForGroup(TabGroupId.fromRawToken(tabGroupId));
+        int childCount = tabModel.getTabCountForGroup(tabGroupId);
 
         for (int i = 0; i < childCount; i++) {
             if (headerIndex + 1 < mModelList.size()) {

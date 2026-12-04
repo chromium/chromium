@@ -334,8 +334,8 @@ public class StripLayoutHelper
 
                 @Override
                 public void didChangeTabGroupCollapsed(
-                        Token tabGroupId, boolean isCollapsed, boolean animate) {
-                    final StripLayoutGroupTitle groupTitle = findGroupTitle(tabGroupId);
+                        TabGroupId tabGroupId, boolean isCollapsed, boolean animate) {
+                    final StripLayoutGroupTitle groupTitle = findGroupTitle(tabGroupId.getToken());
                     if (groupTitle == null) return;
 
                     updateTabGroupCollapsed(groupTitle, isCollapsed, animate);

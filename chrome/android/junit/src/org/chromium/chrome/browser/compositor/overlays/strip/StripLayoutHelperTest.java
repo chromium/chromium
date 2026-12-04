@@ -3990,17 +3990,18 @@ public class StripLayoutHelperTest {
 
         // Collapsing an expanded group with a dirty tab should show the group notification bubble,
         // and expanding should clear it.
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(TAB_GROUP_ID_1);
         mStripLayoutHelper
                 .getTabGroupObserverForTesting()
                 .didChangeTabGroupCollapsed(
-                        TAB_GROUP_ID_1, /* isCollapsed= */ true, /* animate= */ false);
+                        tabGroupId, /* isCollapsed= */ true, /* animate= */ false);
         assertTrue(
                 "Group notification bubble should show when collapsing with a dirty tab.",
                 groupTitle.getNotificationBubbleShown());
         mStripLayoutHelper
                 .getTabGroupObserverForTesting()
                 .didChangeTabGroupCollapsed(
-                        TAB_GROUP_ID_1, /* isCollapsed= */ false, /* animate= */ false);
+                        tabGroupId, /* isCollapsed= */ false, /* animate= */ false);
         assertFalse(
                 "Group notification bubble should clear when expanding.",
                 groupTitle.getNotificationBubbleShown());
@@ -4013,7 +4014,7 @@ public class StripLayoutHelperTest {
         mStripLayoutHelper
                 .getTabGroupObserverForTesting()
                 .didChangeTabGroupCollapsed(
-                        TAB_GROUP_ID_1, /* isCollapsed= */ true, /* animate= */ true);
+                        tabGroupId, /* isCollapsed= */ true, /* animate= */ true);
         assertTrue(
                 "Group notification bubble should show when collapsing with a dirty tab.",
                 groupTitle.getNotificationBubbleShown());
@@ -4036,7 +4037,7 @@ public class StripLayoutHelperTest {
         mStripLayoutHelper
                 .getTabGroupObserverForTesting()
                 .didChangeTabGroupCollapsed(
-                        TAB_GROUP_ID_1, /* isCollapsed= */ false, /* animate= */ true);
+                        tabGroupId, /* isCollapsed= */ false, /* animate= */ true);
         assertFalse(
                 "Group notification bubble should clear when expanding.",
                 groupTitle.getNotificationBubbleShown());

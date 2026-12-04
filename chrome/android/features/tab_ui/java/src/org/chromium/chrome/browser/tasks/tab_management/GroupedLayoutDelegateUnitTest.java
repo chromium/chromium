@@ -822,7 +822,7 @@ public class GroupedLayoutDelegateUnitTest {
 
     @Test
     public void testDidChangeTabGroupCollapsed_NoOp() {
-        mDelegate.didChangeTabGroupCollapsed(TAB_GROUP_ID, true, false);
+        mDelegate.didChangeTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID), true, false);
         verifyNoInteractions(mMediator);
     }
 

@@ -491,10 +491,10 @@ public class NestedLayoutDelegateUnitTest {
 
         assertEquals(3, mModelList.size());
 
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(2);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(TAB_GROUP_ID);
+        when(mTabModel.getTabCountForGroup(tabGroupId)).thenReturn(2);
 
-        mDelegate.didChangeTabGroupCollapsed(TAB_GROUP_ID, true, false);
+        mDelegate.didChangeTabGroupCollapsed(tabGroupId, true, false);
 
         assertTrue(headerModel.get(TabProperties.IS_COLLAPSED));
         assertEquals(1, mModelList.size());
@@ -510,13 +510,13 @@ public class NestedLayoutDelegateUnitTest {
 
         assertEquals(3, mModelList.size());
 
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(2);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(TAB_GROUP_ID);
+        when(mTabModel.getTabCountForGroup(tabGroupId)).thenReturn(2);
 
-        mDelegate.didChangeTabGroupCollapsed(TAB_GROUP_ID, true, false);
+        mDelegate.didChangeTabGroupCollapsed(tabGroupId, true, false);
         assertEquals(1, mModelList.size());
 
-        mDelegate.didChangeTabGroupCollapsed(TAB_GROUP_ID, true, false);
+        mDelegate.didChangeTabGroupCollapsed(tabGroupId, true, false);
         assertEquals(1, mModelList.size());
     }
 
@@ -527,10 +527,11 @@ public class NestedLayoutDelegateUnitTest {
 
         assertEquals(1, mModelList.size());
 
-        mDelegate.didChangeTabGroupCollapsed(TAB_GROUP_ID, false, false);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(TAB_GROUP_ID);
+        mDelegate.didChangeTabGroupCollapsed(tabGroupId, false, false);
 
         assertFalse(headerModel.get(TabProperties.IS_COLLAPSED));
-        verify(mMediator).insertChildTabs(TAB_GROUP_ID, 0);
+        verify(mMediator).insertChildTabs(tabGroupId, 0);
     }
 
     @Test

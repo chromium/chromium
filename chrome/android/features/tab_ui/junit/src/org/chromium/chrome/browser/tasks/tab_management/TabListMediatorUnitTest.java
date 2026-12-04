@@ -9568,10 +9568,10 @@ public class TabListMediatorUnitTest {
         Tab incognitoTab = prepareTab(TAB4_ID, TAB4_TITLE, TAB4_URL);
         List<Tab> tabs = new ArrayList<>(List.of(mTab1, mTab2, tab3));
         stubTabModelWithTabs(mTabModel, tabs);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(true);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(TAB_GROUP_ID);
+        when(mTab1.getTabGroupId()).thenReturn(tabGroupId);
+        when(mTab2.getTabGroupId()).thenReturn(tabGroupId);
+        when(mTabModel.getTabGroupCollapsed(tabGroupId)).thenReturn(true);
 
         GroupedTabListDataProvider provider =
                 new GroupedTabListDataProvider(
@@ -9590,10 +9590,9 @@ public class TabListMediatorUnitTest {
         assertEquals(TAB3_ID, mModelList.get(1).model.get(TabProperties.TAB_ID));
 
         // Expand inserts the children after the header: [Group, TAB1, TAB2, TAB3].
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(false);
+        when(mTabModel.getTabGroupCollapsed(tabGroupId)).thenReturn(false);
         groupObserver.didChangeTabGroupCollapsed(
-                TAB_GROUP_ID, /* isCollapsed= */ false, /* animate= */ false);
+                tabGroupId, /* isCollapsed= */ false, /* animate= */ false);
         assertEquals(4, mModelList.size());
         assertTrue(TabProperties.isTabGroupHeader(mModelList.get(0).model));
         assertEquals(TAB1_ID, mModelList.get(1).model.get(TabProperties.TAB_ID));
@@ -9605,9 +9604,7 @@ public class TabListMediatorUnitTest {
         tabs.clear();
         tabs.addAll(List.of(tab3, mTab1, mTab2));
         groupObserver.onTabGroupMoved(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                /* tabModelOldIndex= */ 0,
-                /* tabModelNewIndex= */ 1);
+                tabGroupId, /* tabModelOldIndex= */ 0, /* tabModelNewIndex= */ 1);
         assertEquals(4, mModelList.size());
         assertEquals(TAB3_ID, mModelList.get(0).model.get(TabProperties.TAB_ID));
         assertTrue(TabProperties.isTabGroupHeader(mModelList.get(1).model));
@@ -9615,10 +9612,9 @@ public class TabListMediatorUnitTest {
         assertEquals(TAB2_ID, mModelList.get(3).model.get(TabProperties.TAB_ID));
 
         // Collapse removes the children: [TAB3, Group].
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(true);
+        when(mTabModel.getTabGroupCollapsed(tabGroupId)).thenReturn(true);
         groupObserver.didChangeTabGroupCollapsed(
-                TAB_GROUP_ID, /* isCollapsed= */ true, /* animate= */ false);
+                tabGroupId, /* isCollapsed= */ true, /* animate= */ false);
         assertEquals(2, mModelList.size());
         assertEquals(TAB3_ID, mModelList.get(0).model.get(TabProperties.TAB_ID));
         assertTrue(TabProperties.isTabGroupHeader(mModelList.get(1).model));
