@@ -81,6 +81,47 @@ export class EventLogMessage {
   }
 }
 
+export function parseQueryParams(raw: string): Array<[string, string]> {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return [];
+  }
+
+  let searchParams: URLSearchParams;
+  const queryIndex = trimmed.indexOf('?');
+  const equalsIndex = trimmed.indexOf('=');
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/') ||
+      (queryIndex >= 0 && (equalsIndex === -1 || queryIndex < equalsIndex))) {
+    const parsedUrl = URL.parse(trimmed, 'https://example.invalid');
+    if (!parsedUrl) {
+      return [];
+    }
+    searchParams = parsedUrl.searchParams;
+  } else {
+    searchParams = new URLSearchParams(trimmed);
+  }
+
+  const parsed = new Map<string, string>();
+  for (const [rawKey, value] of searchParams.entries()) {
+    const key = rawKey.trim();
+    if (key) {
+      parsed.set(key, value);
+    }
+  }
+  return Array.from(parsed.entries());
+}
+
+function looksLikeQueryParamPaste(raw: string): boolean {
+  const trimmed = raw.trim();
+  return trimmed.includes('=') || trimmed.includes('&') ||
+      trimmed.includes('?') || /^https?:\/\//i.test(trimmed);
+}
+
+function isInputEmptyOrAllSelected(input: HTMLInputElement): boolean {
+  return input.value.length === 0 ||
+      (input.selectionStart === 0 && input.selectionEnd === input.value.length);
+}
+
 export interface ContextualTasksInternalsAppElement {
   $: {
     tabSelectionModeSelect: HTMLSelectElement,
@@ -350,12 +391,72 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
     }
   }
 
+  protected async onParamKeyPaste_(e: ClipboardEvent) {
+    await this.handleSmartParamPaste_(e, this.$.paramKeyInput.inputElement);
+  }
+
+  protected async onParamValuePaste_(e: ClipboardEvent) {
+    if (this.paramKey_.trim() !== '') {
+      return;
+    }
+    await this.handleSmartParamPaste_(e, this.$.paramValueInput.inputElement);
+  }
+
+  // Auto-parses pasted `key=value`, query strings, or full URLs into either the
+  // key/value fields (single pair) or active forced params (multiple pairs).
+  private async handleSmartParamPaste_(
+      e: ClipboardEvent, targetInput: HTMLInputElement) {
+    const pastedText = e.clipboardData?.getData('text') ?? '';
+    if (!looksLikeQueryParamPaste(pastedText) ||
+        !isInputEmptyOrAllSelected(targetInput)) {
+      return;
+    }
+
+    const parsed = parseQueryParams(pastedText);
+    if (parsed.length === 0) {
+      return;
+    }
+
+    e.preventDefault();
+    this.forcedParamsError_ = '';
+
+    if (parsed.length === 1) {
+      const [key, value] = parsed[0]!;
+      this.paramKey_ = key;
+      this.paramValue_ = value;
+      await this.updateComplete;
+      this.$.paramValueInput.select();
+      return;
+    }
+
+    await this.mergeAndSaveParsedParams_(parsed);
+  }
+
   protected async onAddForcedParamClick_() {
     const rawKey = this.paramKey_.trim();
     const rawValue = this.paramValue_.trim();
 
     if (!rawKey) {
-      this.forcedParamsError_ = 'Error: Enter a parameter key.';
+      if (rawValue && looksLikeQueryParamPaste(rawValue)) {
+        const parsed = parseQueryParams(rawValue);
+        if (parsed.length > 0) {
+          await this.mergeAndSaveParsedParams_(parsed);
+          return;
+        }
+      }
+      this.forcedParamsError_ =
+          'Error: Enter a parameter key (or paste key=value).';
+      return;
+    }
+
+    if (!rawValue && looksLikeQueryParamPaste(rawKey)) {
+      const parsed = parseQueryParams(rawKey);
+      if (parsed.length === 0) {
+        this.forcedParamsError_ =
+            'Error: Invalid parameter format. Use key=value.';
+        return;
+      }
+      await this.mergeAndSaveParsedParams_(parsed);
       return;
     }
 
@@ -366,7 +467,20 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
     this.paramKey_ = '';
     this.paramValue_ = '';
     this.forcedParamsError_ = '';
-    this.saveForcedParams_(nextParams);
+    await this.saveForcedParams_(nextParams);
+    await this.updateComplete;
+    this.$.paramKeyInput.focusInput();
+  }
+
+  private async mergeAndSaveParsedParams_(parsed: Array<[string, string]>) {
+    const nextParams: {[key: string]: string} = {...this.currentParams_};
+    for (const [key, value] of parsed) {
+      nextParams[key] = value;
+    }
+    this.paramKey_ = '';
+    this.paramValue_ = '';
+    this.forcedParamsError_ = '';
+    await this.saveForcedParams_(nextParams);
     await this.updateComplete;
     this.$.paramKeyInput.focusInput();
   }
@@ -384,7 +498,7 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
     this.$.paramValueInput.select();
   }
 
-  protected onRemoveForcedParamClick_(e: Event) {
+  protected async onRemoveForcedParamClick_(e: Event) {
     const target = e.currentTarget as HTMLElement;
     const key = target.dataset['key'];
     if (!key) {
@@ -393,7 +507,7 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
     const nextParams: {[key: string]: string} = {...this.currentParams_};
     delete nextParams[key];
     this.forcedParamsError_ = '';
-    this.saveForcedParams_(nextParams);
+    await this.saveForcedParams_(nextParams);
   }
 
   protected async onResetAllOverridesClick_() {

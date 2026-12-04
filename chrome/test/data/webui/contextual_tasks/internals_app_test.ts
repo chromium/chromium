@@ -7,8 +7,9 @@ import 'chrome://contextual-tasks/internals/app.js';
 import {browserProxyFactory} from 'chrome://contextual-tasks/contextual_tasks_internals.mojom-webui.js';
 import type {ContextualTasksInternalsPageHandlerInterface, EligibilityState, GetRelevantContextRequest} from 'chrome://contextual-tasks/contextual_tasks_internals.mojom-webui.js';
 import type {ContextualTasksInternalsAppElement} from 'chrome://contextual-tasks/internals/app.js';
+import {parseQueryParams} from 'chrome://contextual-tasks/internals/app.js';
 import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -70,6 +71,19 @@ class TestContextualTasksInternalsPageHandler extends TestBrowserProxy
   }
 }
 
+function dispatchPaste(target: HTMLElement, text: string): ClipboardEvent {
+  const data = new DataTransfer();
+  data.setData('text/plain', text);
+  const event = new ClipboardEvent('paste', {
+    clipboardData: data,
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+  });
+  target.dispatchEvent(event);
+  return event;
+}
+
 async function setInputValue(input: CrInputElement, value: string) {
   input.value = value;
   await microtasksFinished();
@@ -91,6 +105,26 @@ suite('ContextualTasksInternalsAppTest', () => {
     await microtasksFinished();
   });
 
+  test('parseQueryParams handles single pairs, query strings, and URLs', () => {
+    assertDeepEquals([['deb', '0']], parseQueryParams('deb=0'));
+    assertDeepEquals([['deb', '0']], parseQueryParams('&deb=0'));
+    assertDeepEquals([['ved', 'abc==']], parseQueryParams('ved=abc=='));
+    assertDeepEquals([['flag', '']], parseQueryParams('flag='));
+    assertDeepEquals(
+        [['gl', 'us'], ['deb', '0']], parseQueryParams('?gl=us&deb=0#section'));
+    assertDeepEquals(
+        [['udm', '50'], ['deb', '0']],
+        parseQueryParams('https://www.google.com/search?udm=50&deb=0#top'));
+    assertDeepEquals(
+        [['udm', '50'], ['deb', '0']],
+        parseQueryParams('/search?udm=50&deb=0#top'));
+    assertDeepEquals(
+        [['continue', 'https://www.google.com/search?q=1']],
+        parseQueryParams('continue=https://www.google.com/search?q=1'));
+    assertDeepEquals([['color', '#ff0000']], parseQueryParams('color=#ff0000'));
+    assertDeepEquals([], parseQueryParams('   '));
+  });
+
   test(
       'adds, edits, removes forced params and updates effective URL',
       async () => {
@@ -98,7 +132,7 @@ suite('ContextualTasksInternalsAppTest', () => {
             'https://www.google.com/search?...',
             app.$.effectiveUrlDisplay.textContent?.trim());
 
-        // Add key/value pairs via inputs and button click.
+        // Add a key/value pair via inputs and button click.
         await setInputValue(app.$.paramKeyInput, 'gl');
         await setInputValue(app.$.paramValueInput, 'us');
         app.$.addForcedParamButton.click();
@@ -107,8 +141,9 @@ suite('ContextualTasksInternalsAppTest', () => {
             'https://www.google.com/search?...&gl=us',
             app.$.effectiveUrlDisplay.textContent?.trim());
 
-        await setInputValue(app.$.paramKeyInput, 'deb');
-        await setInputValue(app.$.paramValueInput, '0');
+        // Type `key=value` directly into the key box and click Add.
+        await setInputValue(app.$.paramKeyInput, 'deb=0');
+        await setInputValue(app.$.paramValueInput, '');
         app.$.addForcedParamButton.click();
         await microtasksFinished();
         assertEquals(
@@ -135,6 +170,40 @@ suite('ContextualTasksInternalsAppTest', () => {
             app.$.effectiveUrlDisplay.textContent?.trim());
       });
 
+  test('auto-parses pasted single key=value into both inputs', async () => {
+    const pasteEvent = dispatchPaste(app.$.paramKeyInput, 'udm=50');
+    await microtasksFinished();
+    assertTrue(pasteEvent.defaultPrevented);
+    assertEquals('udm', app.$.paramKeyInput.value);
+    assertEquals('50', app.$.paramValueInput.value);
+    assertEquals(
+        'https://www.google.com/search?...',
+        app.$.effectiveUrlDisplay.textContent?.trim());
+  });
+
+  test(
+      'auto-parses pasted multi-param query string and saves immediately',
+      async () => {
+        const pasteEvent = dispatchPaste(
+            app.$.paramKeyInput,
+            'https://www.google.com/search?udm=50&deb=0&gl=fr');
+        await microtasksFinished();
+        assertTrue(pasteEvent.defaultPrevented);
+        assertEquals('', app.$.paramKeyInput.value);
+        assertEquals('', app.$.paramValueInput.value);
+        assertEquals(
+            'https://www.google.com/search?...&deb=0&gl=fr&udm=50',
+            app.$.effectiveUrlDisplay.textContent?.trim());
+      });
+
+  test('does not intercept value paste when key is already set', async () => {
+    await setInputValue(app.$.paramKeyInput, 'ved');
+    const pasteEvent = dispatchPaste(app.$.paramValueInput, 'abc==');
+    await microtasksFinished();
+    assertFalse(pasteEvent.defaultPrevented);
+    assertEquals('ved', app.$.paramKeyInput.value);
+  });
+
   test(
       'unified card updates host, preview, and resets all overrides',
       async () => {
@@ -145,8 +214,7 @@ suite('ContextualTasksInternalsAppTest', () => {
         assertEquals('https://gws-prod.corp.google.com/', hostArg);
         assertFalse(app.$.clearForcedHostButton.hidden);
 
-        await setInputValue(app.$.paramKeyInput, 'deb');
-        await setInputValue(app.$.paramValueInput, '0');
+        await setInputValue(app.$.paramKeyInput, 'deb=0');
         app.$.addForcedParamButton.click();
         await microtasksFinished();
         assertEquals(
