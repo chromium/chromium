@@ -426,6 +426,7 @@ ci.thin_tester(
                 ),
             ),
             "chrome_public_unit_test_apk": targets.mixin(
+                enable_rts_filtering = True,
                 swarming = targets.swarming(
                     shards = 5,
                 ),

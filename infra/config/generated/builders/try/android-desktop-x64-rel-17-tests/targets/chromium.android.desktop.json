@@ -187,6 +187,7 @@
           "--recover-devices"
         ],
         "description": "Run with android_37_desktop_x64",
+        "enable_rts_filtering": true,
         "isolate_profile_data": true,
         "merge": {
           "args": [
