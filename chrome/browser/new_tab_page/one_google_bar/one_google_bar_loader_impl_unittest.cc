@@ -6,6 +6,7 @@
 
 #include <optional>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/ref_counted.h"
 #include "base/run_loop.h"
 #include "base/strings/string_split.h"
@@ -41,7 +42,7 @@ using testing::StartsWith;
 
 namespace {
 
-const char kApplicationLocale[] = "de";
+constexpr char kApplicationLocale[] = "de";
 
 const char kMinimalValidResponse[] = R"json({"update": { "ogb": {
   "html": { "private_do_not_access_or_else_safe_html_wrapped_value": "" },
@@ -97,7 +98,8 @@ class OneGoogleBarLoaderImplTest : public testing::Test {
 
   void InitOneGoogleBarLoader() {
     one_google_bar_loader_ = std::make_unique<OneGoogleBarLoaderImpl>(
-        test_shared_loader_factory_, kApplicationLocale,
+        test_shared_loader_factory_,
+        base::i18n::GetKnownLanguageTag(kApplicationLocale),
         account_consistency_mirror_required_);
   }
 

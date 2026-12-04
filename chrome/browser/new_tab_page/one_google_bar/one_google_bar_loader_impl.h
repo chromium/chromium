@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/new_tab_page/one_google_bar/one_google_bar_loader.h"
 
@@ -25,7 +26,7 @@ class OneGoogleBarLoaderImpl : public OneGoogleBarLoader {
  public:
   OneGoogleBarLoaderImpl(
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-      const std::string& application_locale,
+      const base::i18n::LanguageTag& application_locale,
       bool account_consistency_mirror_required);
 
   OneGoogleBarLoaderImpl(const OneGoogleBarLoaderImpl&) = delete;
@@ -51,7 +52,7 @@ class OneGoogleBarLoaderImpl : public OneGoogleBarLoader {
   void Respond(Status status, const std::optional<OneGoogleBarData>& data);
 
   scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
-  const std::string application_locale_;
+  const base::i18n::LanguageTag application_locale_;
   const bool account_consistency_mirror_required_;
   const bool async_bar_parts_;
 

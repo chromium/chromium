@@ -34,6 +34,7 @@ source_set("new_tab_page") {
   ]
   public_deps = [
     "//base",
+    "//base/i18n:language_tag",
     "//chrome/browser/new_tab_page/modules/file_suggestion:mojo_bindings",
     "//chrome/browser/new_tab_page/modules/v2/calendar:mojo_bindings",
     "//chrome/browser/new_tab_page/modules/v2/most_relevant_tab_resumption:mojo_bindings",
@@ -197,6 +198,7 @@ source_set("unit_tests") {
     ":new_tab_page",
     ":test_support",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//chrome/browser/launchpad",
     "//chrome/browser/new_tab_page/prefs",

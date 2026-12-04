@@ -12,6 +12,7 @@
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/i18n/language_tag.h"
 #include "base/json/json_reader.h"
 #include "base/strings/escape.h"
 #include "base/strings/string_util.h"
@@ -276,7 +277,7 @@ void OneGoogleBarLoaderImpl::AuthenticatedURLLoader::OnURLLoaderComplete(
 
 OneGoogleBarLoaderImpl::OneGoogleBarLoaderImpl(
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-    const std::string& application_locale,
+    const base::i18n::LanguageTag& application_locale,
     bool account_consistency_mirror_required)
     : url_loader_factory_(url_loader_factory),
       application_locale_(application_locale),
@@ -324,7 +325,8 @@ GURL OneGoogleBarLoaderImpl::GetApiUrl() const {
 
   // Add the "hl=" parameter.
   if (additional_query_params_.find("hl") == additional_query_params_.end()) {
-    api_url = net::AppendQueryParameter(api_url, "hl", application_locale_);
+    api_url = net::AppendQueryParameter(api_url, "hl",
+                                        application_locale_.tag_string());
   }
 
   for (const auto& param_pair : additional_query_params_) {

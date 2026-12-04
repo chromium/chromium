@@ -5,7 +5,6 @@
 #include "chrome/browser/new_tab_page/one_google_bar/one_google_bar_service_factory.h"
 
 #include <optional>
-#include <string>
 
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
@@ -68,10 +67,9 @@ OneGoogleBarServiceFactory::BuildServiceInstanceForBrowserContext(
       identity_manager,
       std::make_unique<OneGoogleBarLoaderImpl>(
           url_loader_factory,
-          std::string(g_browser_process->GetFeatures()
-                          ->application_locale_storage()
-                          ->GetTag()
-                          .tag_string()),
+          g_browser_process->GetFeatures()
+              ->application_locale_storage()
+              ->GetTag(),
           AccountConsistencyModeManager::IsMirrorEnabledForProfile(profile) &&
               signin::SettingsAllowSigninCookies(cookie_settings.get())));
 }
