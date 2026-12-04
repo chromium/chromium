@@ -232,6 +232,7 @@ class FakeChromeRenderFrame : public chrome::mojom::ChromeRenderFrame {
   }
   void ExecuteTool(const actor::TaskId& task_id,
                    ExecuteToolCallback callback) override {
+    ++executed_tool_count_;
     RunNextToolHook();
     std::move(callback).Run(TakeToolResult());
   }
@@ -243,6 +244,7 @@ class FakeChromeRenderFrame : public chrome::mojom::ChromeRenderFrame {
 
   void InvokeTool(actor::mojom::ToolInvocationPtr request,
                   InvokeToolCallback callback) override {
+    ++executed_tool_count_;
     if (on_invoke_tool_) {
       on_invoke_tool_.Run(std::move(request), std::move(callback));
       return;
@@ -299,6 +301,8 @@ class FakeChromeRenderFrame : public chrome::mojom::ChromeRenderFrame {
     return page_stability_monitor_count_;
   }
 
+  int executed_tool_count() const { return executed_tool_count_; }
+
   const std::vector<bool>& monitor_paint_stability_flags() const {
     return monitor_paint_stability_flags_;
   }
@@ -343,6 +347,7 @@ class FakeChromeRenderFrame : public chrome::mojom::ChromeRenderFrame {
       on_invoke_tool_;
   mojom::ActionResultPtr next_tool_result_;
   base::OnceClosure next_tool_hook_;
+  int executed_tool_count_ = 0;
   int page_stability_monitor_count_ = 0;
   std::vector<bool> monitor_paint_stability_flags_;
   bool bind_page_stability_monitors_ = false;
@@ -2715,6 +2720,90 @@ TEST_F(ExecutionEngineStabilizeOncePerBundleTest,
     histograms.ExpectUniqueSample("Actor.ExecutionEngine.Bundle.SkippedWaits",
                                   0, 1);
   }
+}
+
+class ExecutionEngineInterActionDelayTest
+    : public ExecutionEngineStabilizeOncePerBundleTest {
+ public:
+  ExecutionEngineInterActionDelayTest() {
+    delay_feature_list_.InitAndEnableFeatureWithParameters(
+        kActorStabilizeOncePerBundle,
+        {{kActorBundleInterActionDelay.name, "50ms"}});
+  }
+
+ private:
+  base::test::ScopedFeatureList delay_feature_list_;
+};
+
+TEST_F(ExecutionEngineInterActionDelayTest, DelaysBetweenBundledActions) {
+  ActResultFuture result;
+  task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(1)),
+                           MakeBundleClickRequest(base::Seconds(2)),
+                           MakeBundleClickRequest(base::Seconds(3))),
+             result.GetCallback());
+  task_environment()->FastForwardBy(base::Milliseconds(49));
+  EXPECT_EQ(fake_chrome_render_frame_.executed_tool_count(), 1);
+
+  task_environment()->FastForwardBy(base::Milliseconds(1));
+  EXPECT_EQ(fake_chrome_render_frame_.executed_tool_count(), 2);
+  task_environment()->FastForwardBy(base::Milliseconds(49));
+  EXPECT_EQ(fake_chrome_render_frame_.executed_tool_count(), 2);
+  EXPECT_FALSE(result.IsReady());
+
+  // No delay follows the final action.
+  task_environment()->FastForwardBy(base::Milliseconds(1));
+  EXPECT_EQ(fake_chrome_render_frame_.executed_tool_count(), 3);
+  EXPECT_TRUE(result.IsReady());
+  ExpectOkResult(result);
+}
+
+TEST_F(ExecutionEngineInterActionDelayTest, SkipsDelayAtNavigationBoundary) {
+  fake_chrome_render_frame_.SetNextToolHook(base::BindLambdaForTesting([&]() {
+    content::NavigationSimulator::CreateRendererInitiated(
+        GURL("http://localhost/#nav"), main_rfh())
+        ->CommitSameDocument();
+  }));
+  const base::TimeTicks start = task_environment()->NowTicks();
+  ActResultFuture result;
+  task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(1)),
+                           MakeBundleClickRequest(base::Seconds(2))),
+             result.GetCallback());
+  ExpectOkResult(result);
+  EXPECT_EQ(task_environment()->NowTicks(), start);
+  EXPECT_EQ(fake_chrome_render_frame_.executed_tool_count(), 2);
+}
+
+TEST_F(ExecutionEngineInterActionDelayTest, PauseCancelsPendingDelay) {
+  ActResultFuture result;
+  task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(1)),
+                           MakeBundleClickRequest(base::Seconds(2))),
+             result.GetCallback());
+  task_environment()->FastForwardBy(base::Milliseconds(10));
+  ASSERT_EQ(fake_chrome_render_frame_.executed_tool_count(), 1);
+
+  task_->Pause(/*from_actor=*/false);
+  ExpectErrorResult(result, mojom::ActionResultCode::kTaskPaused);
+  task_environment()->FastForwardBy(base::Milliseconds(50));
+  EXPECT_EQ(fake_chrome_render_frame_.executed_tool_count(), 1);
+}
+
+TEST_F(ExecutionEngineInterActionDelayTest,
+       InterruptHoldsNextActionUntilUninterrupted) {
+  ActResultFuture result;
+  task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(1)),
+                           MakeBundleClickRequest(base::Seconds(2))),
+             result.GetCallback());
+  task_environment()->FastForwardBy(base::Milliseconds(10));
+  ASSERT_EQ(fake_chrome_render_frame_.executed_tool_count(), 1);
+
+  task_->Interrupt();
+  task_environment()->FastForwardBy(base::Milliseconds(50));
+  EXPECT_EQ(fake_chrome_render_frame_.executed_tool_count(), 1);
+  EXPECT_FALSE(result.IsReady());
+
+  task_->Uninterrupt(ActorTask::State::kActing);
+  ExpectOkResult(result);
+  EXPECT_EQ(fake_chrome_render_frame_.executed_tool_count(), 2);
 }
 
 class ExecutionEngineNavigationGatingTest : public ExecutionEngineTest {

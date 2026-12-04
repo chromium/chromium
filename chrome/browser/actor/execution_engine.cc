@@ -1419,6 +1419,7 @@ base::WeakPtr<ExecutionEngine> ExecutionEngine::GetWeakPtr() {
 void ExecutionEngine::CancelOngoingAct(mojom::ActionResultCode reason) {
   TRACE_EVENT0("actor", "ExecutionEngine::CancelOngoingAct");
   deferred_finish_tool_invoke_.Reset();
+  inter_action_delay_timer_.Stop();
   is_settling_pending_observation_ = false;
   CHECK(tool_controller_);
   tool_controller_->Cancel();
@@ -2008,6 +2009,40 @@ void ExecutionEngine::FinishedUiPostInvoke(
   }
 
   MaybeRecordActionResultCodeAfterSkippedWait(execute_result.tool_result);
+
+  // A pending observation means the next request continues the bundle.
+  const base::TimeDelta inter_action_delay = kActorBundleInterActionDelay.Get();
+  if (base::FeatureList::IsEnabled(kActorStabilizeOncePerBundle) &&
+      inter_action_delay.is_positive() && execute_result.tool_result.Ok() &&
+      tool_controller_->HasPendingObservation()) {
+    journal_->Log(
+        GetInProgressToolRequest().GetURLForJournal(), task_->id(),
+        "ExecutionEngine::InterActionDelay",
+        JournalDetailsBuilder().Add("delay", inter_action_delay).Build());
+    inter_action_delay_timer_.Start(
+        FROM_HERE, inter_action_delay,
+        base::BindOnce(&ExecutionEngine::FinishedInterActionDelay,
+                       base::Unretained(this), std::move(execute_result)));
+    return;
+  }
+
+  CurrentDispatcher().OnToolCompleted(std::move(execute_result));
+  ProcessNextFromDispatcher();
+}
+
+void ExecutionEngine::FinishedInterActionDelay(
+    ToolResultWithLatencyInfo execute_result) {
+  // Like a tool finishing while the task is interrupted, hold off the next
+  // request until the task is resumed.
+  if (base::FeatureList::IsEnabled(kGlicDeferActUntilUninterrupted) &&
+      task_->GetState() == ActorTask::State::kWaitingOnUser) {
+    CHECK(deferred_finish_tool_invoke_.is_null());
+    deferred_finish_tool_invoke_ =
+        base::BindOnce(&ExecutionEngine::FinishedInterActionDelay,
+                       base::Unretained(this), std::move(execute_result));
+    return;
+  }
+
   CurrentDispatcher().OnToolCompleted(std::move(execute_result));
   ProcessNextFromDispatcher();
 }

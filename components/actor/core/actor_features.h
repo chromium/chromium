@@ -232,6 +232,7 @@ extern const base::FeatureParam<base::TimeDelta>
 BASE_DECLARE_FEATURE(kActorStabilizeOncePerBundle);
 extern const base::FeatureParam<bool>
     kActorBundleSameDocumentNavigationIsBoundary;
+extern const base::FeatureParam<base::TimeDelta> kActorBundleInterActionDelay;
 
 // Tool execution delay and timeout parameters for Actor.
 BASE_DECLARE_FEATURE(kActorPageToolTimeout);

@@ -21,6 +21,7 @@
 #include "base/memory/safe_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
+#include "base/timer/timer.h"
 #include "base/types/id_type.h"
 #include "base/types/optional_ref.h"
 #include "base/types/pass_key.h"
@@ -414,6 +415,9 @@ class ExecutionEngine : public ToolDelegate,
       std::vector<InterceptedJavaScriptDialog> javascript_dialogs);
   void FinishedUiPostInvoke(ToolResultWithLatencyInfo execute_result,
                             mojom::ActionResultPtr ui_result);
+  // Reports the completed request and starts the next one after the
+  // `kActorBundleInterActionDelay` between bundled requests.
+  void FinishedInterActionDelay(ToolResultWithLatencyInfo execute_result);
 
   ExecutionEngineDispatcher& CurrentDispatcher();
   const ExecutionEngineDispatcher& CurrentDispatcher() const;
@@ -629,6 +633,10 @@ class ExecutionEngine : public ToolDelegate,
   // If a tool finishes while the task is in a waiting state, the finish
   // callback and processing is deferred until the task is resumed.
   base::OnceClosure deferred_finish_tool_invoke_;
+
+  // Delays starting the next request in a bundle by
+  // `kActorBundleInterActionDelay`.
+  base::OneShotTimer inter_action_delay_timer_;
 
   // Run right after the current tool is invoked.
   base::OnceClosure tool_invoke_callback_for_testing_;

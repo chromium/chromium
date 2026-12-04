@@ -274,6 +274,9 @@ const base::FeatureParam<bool> kActorBundleSameDocumentNavigationIsBoundary{
     &kActorStabilizeOncePerBundle, "same_document_navigation_is_boundary",
     true};
 
+const base::FeatureParam<base::TimeDelta> kActorBundleInterActionDelay{
+    &kActorStabilizeOncePerBundle, "inter_action_delay", base::TimeDelta()};
+
 // Experiment with different tool execution delays and timeouts for Actor.
 BASE_FEATURE(kActorPageToolTimeout, base::FEATURE_ENABLED_BY_DEFAULT);
 
