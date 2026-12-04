@@ -761,6 +761,101 @@ IN_PROC_BROWSER_TEST_F(RenderWidgetHostViewMacTest,
       << "Text replacement should be accepted on space.";
 }
 
+// Tests that text a page puts in a field is not replaced, even when the user's
+// key press (which the page cancels) triggers a text substitution check (see
+// https://crbug.com/591663954).
+IN_PROC_BROWSER_TEST_F(RenderWidgetHostViewMacTest,
+                       TextReplacementIgnoresTextNotTyped) {
+  GURL url("data:text/html,<input id=text_input autofocus><script>"
+           "let n = 0;"
+           "text_input.onkeydown = e => {"
+           "  e.preventDefault();"
+           "  if (n++ == 0) {"
+           "    text_input.value = 'omw';"
+           "    text_input.setSelectionRange(3, 3);"
+           "  } else {"
+           "    text_input.setSelectionRange(2, 2);"
+           "  }"
+           "};</script>");
+  EXPECT_TRUE(NavigateToURL(shell(), url));
+
+  RenderWidgetHostView* rwhv =
+      shell()->web_contents()->GetPrimaryMainFrame()->GetView();
+  RenderWidgetHostViewMac* rwhv_mac =
+      static_cast<RenderWidgetHostViewMac*>(rwhv);
+  RenderWidgetHostViewCocoa* rwhv_cocoa = rwhv_mac->GetInProcessNSView();
+  FakeSpellChecker* fakeSpellChecker = [[FakeSpellChecker alloc] init];
+  rwhv_cocoa.spellCheckerForTesting =
+      static_cast<NSSpellChecker*>(fakeSpellChecker);
+  EXPECT_TRUE(ExecJs(shell(), "text_input.focus()"));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return rwhv_cocoa.textInputType == ui::TEXT_INPUT_TYPE_TEXT; }));
+  static_cast<RenderWidgetHostImpl*>(rwhv->GetRenderWidgetHost())
+      ->input_router()
+      ->MakeActive();
+
+  auto type = ^(unichar c) {
+    [rwhv_cocoa keyEvent:cocoa_test_event_utils::KeyEventWithKeyCode(
+                             c, c, NSEventTypeKeyDown, 0)];
+    [rwhv_cocoa keyEvent:cocoa_test_event_utils::KeyEventWithKeyCode(
+                             c, c, NSEventTypeKeyUp, 0)];
+  };
+  type('a');
+  [fakeSpellChecker waitForCheckString];
+  TextSelectionWaiter selection_waiter(rwhv_mac);
+  type('b');
+  selection_waiter.Wait();
+
+  // Ensure that no replacement was suggested for the text the page set, and
+  // that the text wasn't replaced.
+  EXPECT_EQ(nil, fakeSpellChecker.correctionCompletionHandler);
+  EXPECT_EQ("omw", EvalJs(shell(), "text_input.value"));
+}
+
+// Tests that a text replacement is suggested for typed text after a typo in it
+// is deleted with backspace.
+IN_PROC_BROWSER_TEST_F(RenderWidgetHostViewMacTest,
+                       TextReplacementAfterBackspace) {
+  GURL url("data:text/html,<input id=text_input autofocus>");
+  EXPECT_TRUE(NavigateToURL(shell(), url));
+
+  RenderWidgetHostView* rwhv =
+      shell()->web_contents()->GetPrimaryMainFrame()->GetView();
+  RenderWidgetHostViewMac* rwhv_mac =
+      static_cast<RenderWidgetHostViewMac*>(rwhv);
+  RenderWidgetHostViewCocoa* rwhv_cocoa = rwhv_mac->GetInProcessNSView();
+  FakeSpellChecker* fakeSpellChecker = [[FakeSpellChecker alloc] init];
+  rwhv_cocoa.spellCheckerForTesting =
+      static_cast<NSSpellChecker*>(fakeSpellChecker);
+  EXPECT_TRUE(ExecJs(shell(), "text_input.focus()"));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return rwhv_cocoa.textInputType == ui::TEXT_INPUT_TYPE_TEXT; }));
+  static_cast<RenderWidgetHostImpl*>(rwhv->GetRenderWidgetHost())
+      ->input_router()
+      ->MakeActive();
+
+  auto press = ^(unsigned short keyCode, unichar c) {
+    [rwhv_cocoa keyEvent:cocoa_test_event_utils::KeyEventWithKeyCode(
+                             keyCode, c, NSEventTypeKeyDown, 0)];
+    [rwhv_cocoa keyEvent:cocoa_test_event_utils::KeyEventWithKeyCode(
+                             keyCode, c, NSEventTypeKeyUp, 0)];
+  };
+  for (unichar c : {u'o', u'm', u'x'}) {
+    press(c, c);
+    [fakeSpellChecker waitForCheckString];
+  }
+  TextSelectionWaiter selection_waiter(rwhv_mac);
+  press(kVK_Delete, '\b');
+  selection_waiter.Wait();
+  press('w', 'w');
+  [fakeSpellChecker waitForCheckString];
+
+  EXPECT_EQ("omw", EvalJs(shell(), "text_input.value"));
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return fakeSpellChecker.correctionCompletionHandler != nil;
+  })) << "showCorrectionIndicatorOfType should be called";
+}
+
 // Tests that text replacement suggestion is not shown when typing space before
 // the replacement string (i.e. when cursor is at the beginning of the
 // replacement string, rather than at the end).
