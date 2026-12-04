@@ -319,7 +319,6 @@ TestResultsTracker::~TestResultsTracker() {
   }
 
   fprintf(out_.get(), "</testsuites>\n");
-  fclose(out_);
 }
 
 bool TestResultsTracker::Init(const CommandLine& command_line) {
@@ -364,7 +363,7 @@ bool TestResultsTracker::Init(const CommandLine& command_line) {
       return false;
     }
   }
-  out_ = OpenFile(path, "w");
+  out_.reset(OpenFile(path, "w"));
   if (!out_) {
     LOG(ERROR) << "Cannot open output file: " << path.value() << ".";
     return false;

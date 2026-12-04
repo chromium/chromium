@@ -11,8 +11,8 @@
 #include <utility>
 #include <vector>
 
+#include "base/files/scoped_file.h"
 #include "base/gtest_prod_util.h"
-#include "base/memory/raw_ptr.h"
 #include "base/test/launcher/test_result.h"
 #include "base/threading/thread_checker.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
@@ -189,7 +189,7 @@ class TestResultsTracker {
   int iteration_;
 
   // File handle of output file (can be NULL if no file).
-  raw_ptr<FILE> out_;
+  ScopedFILE out_;
 };
 
 }  // namespace base

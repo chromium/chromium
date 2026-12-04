@@ -6,6 +6,9 @@
 
 #include "base/command_line.h"
 #include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
+#include "base/strings/string_util.h"
+#include "base/test/launcher/test_launcher.h"
 #include "base/test/launcher/test_result.h"
 #include "base/time/time.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -210,6 +213,100 @@ TEST(TestResultsTrackerTest, RepeatDisabledTests) {
   ASSERT_TRUE(
       results[TestResult::TEST_SUCCESS].find(TEST_NAME_WITHOUT_PREFIX) !=
       results[TestResult::TEST_SUCCESS].end());
+}
+
+TEST(TestResultsTrackerTest, WriteXmlOutputOnDestruction) {
+  ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  FilePath xml_path = temp_dir.GetPath().AppendASCII("results.xml");
+
+  CommandLine command_line(CommandLine::NO_PROGRAM);
+  command_line.AppendSwitchPath(
+      kGTestOutputFlag, FilePath(FILE_PATH_LITERAL("xml:") + xml_path.value()));
+
+  Time::Exploded exploded = {
+      .year = 2026,
+      .month = 1,
+      .day_of_month = 2,
+      .hour = 3,
+      .minute = 4,
+      .second = 5,
+  };
+  Time fixed_time;
+  ASSERT_TRUE(Time::FromUTCExploded(exploded, &fixed_time));
+
+  {
+    TestResultsTracker tracker;
+    ASSERT_TRUE(tracker.Init(command_line));
+    tracker.AddTestPlaceholder("SuiteA.PassWithTimestamp");
+    tracker.AddTestPlaceholder("SuiteA.FailWithoutTimestamp");
+    tracker.AddTestPlaceholder("SuiteB.RetryPass");
+    tracker.OnTestIterationStarting();
+    tracker.GeneratePlaceholderIteration();
+
+    TestResult pass_result;
+    pass_result.full_name = "SuiteA.PassWithTimestamp";
+    pass_result.status = TestResult::TEST_SUCCESS;
+    pass_result.elapsed_time = Milliseconds(150);
+    pass_result.timestamp = fixed_time;
+    tracker.AddTestResult(pass_result);
+
+    TestResult fail_result;
+    fail_result.full_name = "SuiteA.FailWithoutTimestamp";
+    fail_result.status = TestResult::TEST_FAILURE;
+    fail_result.elapsed_time = Milliseconds(200);
+    tracker.AddTestResult(fail_result);
+
+    TestResult retry_first;
+    retry_first.full_name = "SuiteB.RetryPass";
+    retry_first.status = TestResult::TEST_FAILURE;
+    retry_first.elapsed_time = Milliseconds(100);
+    tracker.AddTestResult(retry_first);
+
+    TestResult retry_second;
+    retry_second.full_name = "SuiteB.RetryPass";
+    retry_second.status = TestResult::TEST_SUCCESS;
+    retry_second.elapsed_time = Milliseconds(250);
+    tracker.AddTestResult(retry_second);
+  }
+
+  std::string content;
+  ASSERT_TRUE(ReadFileToString(xml_path, &content));
+  // OpenFile(path, "w") writes CRLF line endings on Windows, while
+  // ReadFileToString reads in binary mode.
+  ReplaceSubstringsAfterOffset(&content, 0, "\r\n", "\n");
+
+  EXPECT_THAT(content,
+              HasSubstr("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"));
+  EXPECT_THAT(
+      content,
+      HasSubstr("<testsuites name=\"AllTests\" tests=\"3\" failures=\"1\""
+                " disabled=\"0\" errors=\"0\" time=\"0.600\" timestamp=\""));
+  EXPECT_THAT(
+      content,
+      HasSubstr("  <testsuite name=\"SuiteA\" tests=\"2\" failures=\"1\""
+                " disabled=\"0\" errors=\"0\" time=\"0.350\" timestamp=\""));
+  EXPECT_THAT(
+      content,
+      HasSubstr("    <testcase name=\"PassWithTimestamp\" status=\"run\""
+                " time=\"0.150\" timestamp=\"2026-01-02T03:04:05\""
+                " classname=\"SuiteA\">\n"
+                "    </testcase>\n"));
+  EXPECT_THAT(
+      content,
+      HasSubstr("    <testcase name=\"FailWithoutTimestamp\" status=\"run\""
+                " time=\"0.200\" classname=\"SuiteA\">\n"
+                "      <failure message=\"\" type=\"\"></failure>\n"
+                "    </testcase>\n"));
+  EXPECT_THAT(
+      content,
+      HasSubstr("  <testsuite name=\"SuiteB\" tests=\"1\" failures=\"0\""
+                " disabled=\"0\" errors=\"0\" time=\"0.250\" timestamp=\""));
+  EXPECT_THAT(content,
+              HasSubstr("    <testcase name=\"RetryPass\" status=\"run\""
+                        " time=\"0.250\" classname=\"SuiteB\">\n"
+                        "    </testcase>\n"));
+  EXPECT_THAT(content, HasSubstr("</testsuites>\n"));
 }
 
 }  // namespace base
