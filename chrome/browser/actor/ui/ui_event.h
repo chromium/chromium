@@ -13,6 +13,7 @@
 #include "chrome/common/actor.mojom-forward.h"
 #include "chrome/common/glic_enums.mojom.h"
 #include "components/actor/core/task_id.h"
+#include "components/actor/core/task_source_info.h"
 #include "components/tabs/public/tab_interface.h"
 #include "ui/gfx/geometry/point.h"
 
@@ -53,13 +54,15 @@ struct StopTask {
   tabs::TabInterface::Handle last_acted_on_tab_handle;
   ActorTask::TaskDuration duration;
   glic::mojom::FeatureMode feature_mode;
+  std::optional<TaskSourceInfo> source_info;
 
   StopTask(actor::TaskId,
            ActorTask::State,
            const std::string& title,
            tabs::TabInterface::Handle,
            ActorTask::TaskDuration,
-           glic::mojom::FeatureMode = glic::mojom::FeatureMode::kUnspecified);
+           glic::mojom::FeatureMode = glic::mojom::FeatureMode::kUnspecified,
+           std::optional<TaskSourceInfo> source_info = std::nullopt);
   StopTask(const StopTask&);
   ~StopTask();
 };

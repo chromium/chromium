@@ -17,6 +17,7 @@
 #include "chrome/common/buildflags.h"
 #include "chrome/common/glic_enums.mojom.h"
 #include "components/actor/core/task_id.h"
+#include "components/actor/core/task_source_info.h"
 #include "components/tabs/public/tab_interface.h"
 
 class BrowserWindowInterface;
@@ -39,11 +40,20 @@ inline constexpr base::TimeDelta kProfileScopedUiUpdateDebounceDelay =
     base::Milliseconds(500);
 
 struct StoppedTaskInfo {
-  ActorTask::State final_state;
+  StoppedTaskInfo();
+  StoppedTaskInfo(const StoppedTaskInfo&);
+  StoppedTaskInfo& operator=(const StoppedTaskInfo&);
+  StoppedTaskInfo(StoppedTaskInfo&&);
+  StoppedTaskInfo& operator=(StoppedTaskInfo&&);
+  ~StoppedTaskInfo();
+
+  ActorTask::State final_state = ActorTask::State::kCreated;
   std::string title;
   tabs::TabInterface::Handle last_acted_on_tab_handle;
-  ActorTask::TaskDuration duration;
-  glic::mojom::FeatureMode feature_mode;
+  ActorTask::TaskDuration duration = ActorTask::TaskDuration::kDefault;
+  glic::mojom::FeatureMode feature_mode =
+      glic::mojom::FeatureMode::kUnspecified;
+  std::optional<TaskSourceInfo> source_info;
 };
 
 class ActorUiStateManager : public ActorUiStateManagerInterface,
@@ -118,6 +128,9 @@ class ActorUiStateManager : public ActorUiStateManagerInterface,
 
   // Gets the feature mode of a given task.
   glic::mojom::FeatureMode GetFeatureMode(TaskId task_id);
+
+  // Gets the source info of a given task, including recently stopped tasks.
+  std::optional<TaskSourceInfo> GetActorTaskSourceInfo(TaskId id);
 
   // Gets the number of inactive tasks (finished and failed). Cancelled tasks
   // are not included in this count.

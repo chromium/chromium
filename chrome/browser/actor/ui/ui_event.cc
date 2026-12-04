@@ -19,13 +19,15 @@ StopTask::StopTask(actor::TaskId id,
                    const std::string& title,
                    tabs::TabInterface::Handle last_acted_on_tab_handle,
                    ActorTask::TaskDuration duration,
-                   glic::mojom::FeatureMode feature_mode)
+                   glic::mojom::FeatureMode feature_mode,
+                   std::optional<TaskSourceInfo> source_info)
     : task_id(id),
       final_state(final_state),
       title(title),
       last_acted_on_tab_handle(last_acted_on_tab_handle),
       duration(duration),
-      feature_mode(feature_mode) {
+      feature_mode(feature_mode),
+      source_info(std::move(source_info)) {
   CHECK(ActorTask::IsCompletedState(final_state), base::NotFatalUntil::M161);
 }
 StopTask::~StopTask() = default;

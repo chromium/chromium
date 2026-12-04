@@ -119,6 +119,7 @@ void ActorKeyedServiceFake::StopTaskForTesting(  // IN-TEST
     ActorTask::StoppedReason stopped_reason) {
   const auto duration = GetTask(task_id)->get_task_duration();
   const auto feature_mode = GetTask(task_id)->feature_mode();
+  const auto source_info = GetTask(task_id)->source_info();
   StopTask(task_id, stopped_reason);
   // This fake mocks out the event dispatcher, so we need to manually notify the
   // ui state manager.
@@ -126,8 +127,8 @@ void ActorKeyedServiceFake::StopTaskForTesting(  // IN-TEST
     ui_state_manager->OnUiEvent(ui::StopTask(
         task_id, ActorTask::GetTaskStateFromStoppedReason(stopped_reason),
         "Test Task",
-        /*last_acted_on_tab_handle=*/tabs::TabHandle(), duration,
-        feature_mode));
+        /*last_acted_on_tab_handle=*/tabs::TabHandle(), duration, feature_mode,
+        source_info));
   }
 }
 

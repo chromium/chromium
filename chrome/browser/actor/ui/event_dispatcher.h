@@ -5,12 +5,14 @@
 #ifndef CHROME_BROWSER_ACTOR_UI_EVENT_DISPATCHER_H_
 #define CHROME_BROWSER_ACTOR_UI_EVENT_DISPATCHER_H_
 
+#include <optional>
 #include <string>
 
 #include "base/functional/callback.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/common/actor.mojom-forward.h"
 #include "components/actor/core/task_id.h"
+#include "components/actor/core/task_source_info.h"
 #include "components/tabs/public/tab_interface.h"
 
 namespace actor {
@@ -49,6 +51,7 @@ class UiEventDispatcher {
     tabs::TabInterface::Handle last_acted_on_tab_handle;
     ActorTask::TaskDuration duration;
     glic::mojom::FeatureMode feature_mode;
+    std::optional<TaskSourceInfo> source_info;
   };
 
   struct RemoveTab {

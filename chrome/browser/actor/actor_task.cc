@@ -558,7 +558,8 @@ void ActorTask::Stop(StoppedReason stop_reason) {
       .title = title_,
       .last_acted_on_tab_handle = last_actor_surface_handle.GetTabHandle(),
       .duration = duration_,
-      .feature_mode = feature_mode_});
+      .feature_mode = feature_mode_,
+      .source_info = source_info_});
 }
 
 void ActorTask::Pause(bool from_actor) {

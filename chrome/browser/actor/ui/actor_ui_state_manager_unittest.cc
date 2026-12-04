@@ -176,9 +176,10 @@ class ActorUiStateManagerTest : public testing::Test {
 
   // Creates a task that sends UI events to ActorUiStateManager, as in
   // production. Tasks from CreateTaskForTesting() send them to a mock.
-  TaskId CreateTaskWithUiEvents() {
+  TaskId CreateTaskWithUiEvents(
+      TaskSourceInfo source_info = TestTaskSourceInfo()) {
     return actor_keyed_service()->CreateTaskWithOptions(
-        TestTaskSourceInfo(), &policy_checker_, actor_ui_state_manager());
+        std::move(source_info), &policy_checker_, actor_ui_state_manager());
   }
 
  private:
@@ -473,6 +474,49 @@ TEST_F(ActorUiStateManagerUiEventUiTabScopedTest, GetsActiveTaskInfo) {
   EXPECT_EQ(actor_ui_state_manager()->GetActorTaskTitle(task_id), "Test Task");
   EXPECT_EQ(actor_ui_state_manager()->GetLastActedOnTab(task_id), &mock_tab());
   EXPECT_EQ(actor_ui_state_manager()->GetInactiveTaskCount(), 0u);
+}
+
+TEST_F(ActorUiStateManagerUiEventUiTabScopedTest,
+       GetActorTaskSourceInfo_ActiveStoppedExpiredCancelledAndUnknown) {
+  // Unknown task returns std::nullopt.
+  EXPECT_FALSE(actor_ui_state_manager()
+                   ->GetActorTaskSourceInfo(TaskId(999))
+                   .has_value());
+
+  // Active task returns its source info.
+  TaskId task_id = CreateTaskWithUiEvents(
+      TaskSourceInfo(TaskSourceInfo::Client::kGlic, "conv_active"));
+  std::optional<TaskSourceInfo> active_info =
+      actor_ui_state_manager()->GetActorTaskSourceInfo(task_id);
+  ASSERT_TRUE(active_info.has_value());
+  EXPECT_EQ(active_info->type, TaskSourceInfo::Client::kGlic);
+  EXPECT_EQ(active_info->id, "conv_active");
+
+  // Stopped (finished) task preserves source info until expiry.
+  actor_keyed_service()->StopTask(task_id,
+                                  ActorTask::StoppedReason::kTaskComplete);
+  std::optional<TaskSourceInfo> stopped_info =
+      actor_ui_state_manager()->GetActorTaskSourceInfo(task_id);
+  ASSERT_TRUE(stopped_info.has_value());
+  EXPECT_EQ(stopped_info->type, TaskSourceInfo::Client::kGlic);
+  EXPECT_EQ(stopped_info->id, "conv_active");
+
+  task_environment().FastForwardBy(base::Seconds(
+      features::kGlicActorUiCompletedTaskExpiryDelaySeconds.Get()));
+  EXPECT_FALSE(
+      actor_ui_state_manager()->GetActorTaskSourceInfo(task_id).has_value());
+
+  // Cancelled task is not retained after stop and returns std::nullopt.
+  TaskId cancelled_task_id = CreateTaskWithUiEvents(
+      TaskSourceInfo(TaskSourceInfo::Client::kGlic, "conv_cancelled"));
+  ASSERT_TRUE(actor_ui_state_manager()
+                  ->GetActorTaskSourceInfo(cancelled_task_id)
+                  .has_value());
+  actor_keyed_service()->StopTask(cancelled_task_id,
+                                  ActorTask::StoppedReason::kStoppedByUser);
+  EXPECT_FALSE(actor_ui_state_manager()
+                   ->GetActorTaskSourceInfo(cancelled_task_id)
+                   .has_value());
 }
 
 TEST_F(ActorUiStateManagerUiEventUiTabScopedTest, TransientTaskDelayShowsUi) {

@@ -132,6 +132,13 @@ bool MaybeShowToastViaController(BrowserWindowInterface* bwi) {
 
 }  // namespace
 
+StoppedTaskInfo::StoppedTaskInfo() = default;
+StoppedTaskInfo::StoppedTaskInfo(const StoppedTaskInfo&) = default;
+StoppedTaskInfo& StoppedTaskInfo::operator=(const StoppedTaskInfo&) = default;
+StoppedTaskInfo::StoppedTaskInfo(StoppedTaskInfo&&) = default;
+StoppedTaskInfo& StoppedTaskInfo::operator=(StoppedTaskInfo&&) = default;
+StoppedTaskInfo::~StoppedTaskInfo() = default;
+
 // static
 ActorUiStateManager* ActorUiStateManager::Get(
     content::BrowserContext* context) {
@@ -167,6 +174,18 @@ glic::mojom::FeatureMode ActorUiStateManager::GetFeatureMode(TaskId task_id) {
     return stopped_task->second.feature_mode;
   }
   return glic::mojom::FeatureMode::kUnspecified;
+}
+
+std::optional<TaskSourceInfo> ActorUiStateManager::GetActorTaskSourceInfo(
+    TaskId id) {
+  if (ActorTask* task = actor_service_->GetTask(id)) {
+    return task->source_info();
+  }
+  if (auto stopped_task = stopped_task_info_.find(id);
+      stopped_task != stopped_task_info_.end()) {
+    return stopped_task->second.source_info;
+  }
+  return std::nullopt;
 }
 
 ActorTask::TaskDuration ActorUiStateManager::GetDuration(
@@ -367,15 +386,14 @@ void ActorUiStateManager::OnUiEvent(SyncUiEvent event) {
               NotifyActorTaskStopped(e.task_id);
               return;
             }
-            stopped_task_info_.emplace(
-                e.task_id,
-                StoppedTaskInfo{
-                    .final_state = e.final_state,
-                    .title = e.title,
-                    .last_acted_on_tab_handle = e.last_acted_on_tab_handle,
-                    .duration = e.duration,
-                    .feature_mode = e.feature_mode,
-                });
+            StoppedTaskInfo info;
+            info.final_state = e.final_state;
+            info.title = e.title;
+            info.last_acted_on_tab_handle = e.last_acted_on_tab_handle;
+            info.duration = e.duration;
+            info.feature_mode = e.feature_mode;
+            info.source_info = e.source_info;
+            stopped_task_info_.emplace(e.task_id, std::move(info));
             NotifyActorTaskStopped(e.task_id);
 
             // After expiry, remove the task and notify observers.
