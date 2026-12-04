@@ -22,12 +22,14 @@
 #include "chrome/browser/ui/views/location_bar/lens_overlay_homework_page_action_controller.h"
 #include "chrome/browser/ui/views/page_action/test_support/page_action_test_accessor.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+#include "chrome/grit/branded_strings.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/lens/lens_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "url/url_constants.h"
 
 using ::testing::MatchesRegex;
@@ -145,6 +147,9 @@ IN_PROC_BROWSER_TEST_F(LensOverlayHomeworkPageActionTest, ShowsOnMatchingPage) {
   EXPECT_FALSE(focus_manager->GetFocusedView());
   WaitForLocationBarFocus(false);
   CheckVisibility(true);
+  EXPECT_EQ(lens_overlay_homework_icon_accessor().GetTooltipText(),
+            l10n_util::GetStringUTF16(
+                IDS_CONTENT_LENS_OVERLAY_ASK_GOOGLE_ENTRYPOINT_LABEL));
 
   // Focus in the location bar should hide the icon.
   location_bar()->FocusLocation(/*is_user_initiated=*/false,
