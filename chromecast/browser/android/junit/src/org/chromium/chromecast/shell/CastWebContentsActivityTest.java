@@ -240,6 +240,43 @@ public class CastWebContentsActivityTest {
     }
 
     @Test
+    public void testBrowserNotInitializedFinishesWithoutRelaunching() {
+        ActivityController<CastWebContentsActivityWithFinishCounter> lifecycle =
+                Robolectric.buildActivity(
+                        CastWebContentsActivityWithFinishCounter.class,
+                        defaultIntentForCastWebContentsActivity(mWebContents));
+        CastWebContentsActivityWithFinishCounter activity = lifecycle.get();
+        // Intentionally omit testingModeForTesting() so createdAndNotTestingState runs with
+        // CastBrowserHelper.isBrowserInitialized() == false.
+        lifecycle.create().start().stop().destroy();
+
+        assertTrue(activity.isFinishing());
+        assertEquals(1, activity.getFinishAndRemoveTaskCount());
+        assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
+    public void testNewIntentWhenBrowserNotInitializedDoesNotRelaunch() {
+        ActivityController<CastWebContentsActivityWithFinishCounter> lifecycle =
+                Robolectric.buildActivity(
+                        CastWebContentsActivityWithFinishCounter.class,
+                        defaultIntentForCastWebContentsActivity(mWebContents));
+        CastWebContentsActivityWithFinishCounter activity = lifecycle.get();
+        lifecycle.create();
+
+        Intent newIntent =
+                new Intent(
+                        Intent.ACTION_VIEW,
+                        null,
+                        RuntimeEnvironment.getApplication(),
+                        CastWebContentsActivity.class);
+        lifecycle.newIntent(newIntent);
+
+        assertEquals(1, activity.getFinishAndRemoveTaskCount());
+        assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
     public void testDropsIntentWithoutUri() {
         CastWebContentsSurfaceHelper surfaceHelper = mock(CastWebContentsSurfaceHelper.class);
         WebContents newWebContents = mock(ObservableWebContents.class);
@@ -885,6 +922,7 @@ public class CastWebContentsActivityTest {
         intent.putExtra(CastWebContentsIntentUtils.INTENT_EXTRA_FROM_CAST_CORE, true);
         mActivityLifecycle = Robolectric.buildActivity(CastWebContentsActivity.class, intent);
         mActivity = mActivityLifecycle.get();
+        mActivity.testingModeForTesting();
         mActivityLifecycle.create();
         Shadows.shadowOf(getMainLooper()).idle();
         verify(mockReceiver, times(1)).onReceive(any(Context.class), mIntentCaptor.capture());

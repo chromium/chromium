@@ -143,8 +143,15 @@ public class CastWebContentsActivity extends ComponentActivity {
     private boolean mIsInPictureInPictureMode;
 
     {
+        Observable<Intent> gotIntentWhenReadyState =
+                mIsTestingState
+                        .ignoreAnd(mGotIntentState)
+                        .or(
+                                not(mIsTestingState)
+                                        .ignoreAnd(mGotIntentState)
+                                        .filter(x -> CastBrowserHelper.isBrowserInitialized()));
         Observable<Intent> gotIntentAfterFinishingState =
-                mIsFinishingState.ignoreAndThen(mGotIntentState);
+                mIsFinishingState.ignoreAndThen(gotIntentWhenReadyState);
         Observable<?> createdAndNotTestingState = mCreatedState.and(not(mIsTestingState));
         createdAndNotTestingState.subscribe(
                 Observer.onOpen(
@@ -394,6 +401,9 @@ public class CastWebContentsActivity extends ComponentActivity {
     protected void onCreate(final Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         mCreatedState.set(Unit.unit());
+        if (isFinishing()) {
+            return;
+        }
         Intent intent = getIntent();
         if (intent != null) {
             mRootSessionId = CastWebContentsIntentUtils.getSessionId(intent);
