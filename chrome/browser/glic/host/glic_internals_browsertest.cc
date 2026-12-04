@@ -273,6 +273,22 @@ IN_PROC_BROWSER_TEST_F(GlicInternalsGeicBrowserTest,
   EXPECT_EQ("null", GetInvokeOption(contents, "payload"));
 }
 
+// Without experimental triggering screenshots, Test Take Screenshot is
+// disabled, so invokes don't take a screenshot even if its state is on.
+IN_PROC_BROWSER_TEST_F(GlicInternalsBrowserTest,
+                       InvokeIgnoresDisabledTakeScreenshot) {
+  ASSERT_FALSE(
+      GetGlicProviderSpec(chrome_test_utils::GetProfile(this))
+          .SupportsFeature(GlicFeature::kExperimentalTriggeringScreenshot));
+  content::WebContents* contents =
+      chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(LoadInternalsDebugTab(contents));
+  ASSERT_EQ(true, EvalInInternalsApp(contents,
+                                     "root.host.invokeTakeScreenshot_ = true"));
+
+  EXPECT_EQ("false", GetInvokeOption(contents, "takeScreenshot"));
+}
+
 IN_PROC_BROWSER_TEST_F(GlicInternalsBrowserTest,
                        InternalsSubpathInstantiatesGlicInternalsUI) {
   content::WebContents* contents =

@@ -34,6 +34,10 @@ inline constexpr char kGlicExperimentalTriggeringLoadTimeoutParam[] =
 glic::GlicExperimentalTriggeringFeatureParams
 PopulateExperimentalTriggeringFeatureParams(const base::Feature& feature);
 
+// Screenshots for experimental triggering. See
+// GlicFeature::kExperimentalTriggeringScreenshot.
+BASE_DECLARE_FEATURE(kGlicExperimentalTriggeringScreenshot);
+
 // Auto-opening Glic for PDFs. See GlicFeature::kPdfAutoOpen.
 BASE_DECLARE_FEATURE(kAutoOpenGlicForPdf);
 inline constexpr char kAutoOpenGlicForPdfWithOnboardingParam[] =

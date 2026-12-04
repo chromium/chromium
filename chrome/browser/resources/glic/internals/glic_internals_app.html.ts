@@ -65,7 +65,8 @@ export function getHtml(this: GlicInternalsAppElement) {
                 ${this.getFormFactorString_(this.data_.debugInfo.formFactor)}
               </span>
             ` : ''}
-            ${this.data_?.tieredRolloutInfo && !this.isGeminiEnterprise_() ?
+            ${this.data_?.tieredRolloutInfo &&
+                    this.data_.enablement.geminiAccountEligibilityChecked ?
                 html`
               <span class="badge badge-neutral">
                 Tier: ${
@@ -149,25 +150,33 @@ export function getHtml(this: GlicInternalsAppElement) {
           <tbody>
             <tr>
               <td class="status-cell-left">
-                <span
-                    class="badge ${this.data_.enablement.liveAllowed ?
-                        'badge-success' :
-                        'badge-error'}">
-                  ${this.data_.enablement.liveAllowed ? 'Allowed' :
-                                                      'Disallowed'}
-                </span>
+                ${this.supportsFeature_(GlicFeature.kLive) ? html`
+                  <span
+                      class="badge ${this.data_.enablement.liveAllowed ?
+                          'badge-success' :
+                          'badge-error'}">
+                    ${this.data_.enablement.liveAllowed ? 'Allowed' :
+                                                        'Disallowed'}
+                  </span>
+                ` : html`
+                  <span class="badge badge-neutral">Not supported</span>
+                `}
               </td>
               <td class="property-name">Account is eligible for Live</td>
             </tr>
             <tr>
               <td class="status-cell-left">
-                <span
-                    class="badge ${this.data_.enablement.shareImageAllowed ?
-                        'badge-success' :
-                        'badge-error'}">
-                  ${this.data_.enablement.shareImageAllowed ? 'Allowed' :
-                                                            'Disallowed'}
-                </span>
+                ${this.supportsFeature_(GlicFeature.kShareImage) ? html`
+                  <span
+                      class="badge ${this.data_.enablement.shareImageAllowed ?
+                          'badge-success' :
+                          'badge-error'}">
+                    ${this.data_.enablement.shareImageAllowed ? 'Allowed' :
+                                                              'Disallowed'}
+                  </span>
+                ` : html`
+                  <span class="badge badge-neutral">Not supported</span>
+                `}
               </td>
               <td class="property-name">
                 'Create Image with Gemini' Eligibility
@@ -176,9 +185,8 @@ export function getHtml(this: GlicInternalsAppElement) {
             <tr>
               <td class="status-cell-left">
                 <span
-                    class="badge ${
-                             this.isActuationEligible_() ? 'badge-success' :
-                                                           'badge-error'}">
+                    class="badge ${this.getActuationEligibilityBadgeClass_(
+                        this.data_.enablement.actuationEligibility)}">
                   ${this.getActuationEligibilityString_(
                       this.data_.enablement.actuationEligibility)}
                 </span>
@@ -188,9 +196,8 @@ export function getHtml(this: GlicInternalsAppElement) {
             <tr>
               <td class="status-cell-left">
                 <span
-                    class="badge ${this.isGlicApiActuationEligible_() ?
-                        'badge-success' :
-                        'badge-error'}">
+                    class="badge ${this.getActuationEligibilityBadgeClass_(
+                        this.data_.enablement.glicApiActuationEligibility)}">
                   ${this.getActuationEligibilityString_(
                       this.data_.enablement.glicApiActuationEligibility)}
                 </span>
@@ -200,8 +207,12 @@ export function getHtml(this: GlicInternalsAppElement) {
             <tr>
               <td class="status-cell-left">
                 <span class="badge badge-neutral">
-                  ${this.getExperimentalTriggeringStateString_(
-                      this.data_.enablement.glicExperimentalTriggeringState)}
+                  ${this.supportsFeature_(
+                      GlicFeature.kExperimentalTriggering) ?
+                      this.getExperimentalTriggeringStateString_(
+                          this.data_.enablement
+                              .glicExperimentalTriggeringState) :
+                      'Not supported'}
                 </span>
               </td>
               <td class="property-name">Experimental Triggering State</td>
@@ -220,9 +231,11 @@ export function getHtml(this: GlicInternalsAppElement) {
           Rollout / User Tier & Benefits
         </a>
       </div>
-      ${this.isGeminiEnterprise_() ? html`
+      ${this.data_ && !this.data_.enablement.geminiAccountEligibilityChecked ?
+          html`
         <div style="padding: 16px;">
-          Not applicable: Gemini Enterprise doesn't use the consumer rollout.
+          Not applicable: the provider doesn't use the Gemini account
+          eligibility checks.
         </div>
       ` : html`
         ${this.data_?.tieredRolloutInfo ? html`
@@ -670,11 +683,11 @@ export function getHtml(this: GlicInternalsAppElement) {
               @change="${this.onInvokeFocusOnShowChange_}">
           Focus Panel on Show
         </label>
-        <!-- TODO(b/581362128): Gate on a provider feature instead. -->
         <label style="flex: 1 1 calc(50% - 8px);">
           <input id="invokeTakeScreenshotCheckbox" type="checkbox"
-              .checked="${this.invokeTakeScreenshot_}"
-              ?disabled="${this.isGeminiEnterprise_()}"
+              .checked="${this.takesScreenshot_()}"
+              ?disabled="${!this.supportsFeature_(
+                  GlicFeature.kExperimentalTriggeringScreenshot)}"
               @change="${this.onInvokeTakeScreenshotChange_}">
           Test Take Screenshot
         </label>
@@ -684,7 +697,7 @@ export function getHtml(this: GlicInternalsAppElement) {
           Supersede if In Progress
         </label>
       </div>
-      ${this.invokeTakeScreenshot_ ? html`
+      ${this.takesScreenshot_() ? html`
         <div
             style="display: flex; flex-direction: column; gap: 8px;
                margin: 8px 0;">
@@ -977,27 +990,26 @@ export function getHtml(this: GlicInternalsAppElement) {
     </h2>
     ${this.data_?.config ? html`
       <div class="presets-container">
-        <!-- TODO(b/581362128): Gate on a provider feature instead. -->
         <label for="autopushInput">Autopush</label>
         <input id="autopushInput" .value="${this.data_.config.autopushGuestUrl}"
-            ?disabled="${this.isGeminiEnterprise_()}"
+            ?disabled="${!this.supportsGuestUrlPresets_()}"
             @change="${this.onAutopushInputChange}">
         <label for="stagingInput">Staging</label>
         <input id="stagingInput" .value="${this.data_.config.stagingGuestUrl}"
-            ?disabled="${this.isGeminiEnterprise_()}"
+            ?disabled="${!this.supportsGuestUrlPresets_()}"
             @change="${this.onStagingInputChange}">
         <label for="preprodInput">Preprod</label>
         <input id="preprodInput" .value="${this.data_.config.preprodGuestUrl}"
-            ?disabled="${this.isGeminiEnterprise_()}"
+            ?disabled="${!this.supportsGuestUrlPresets_()}"
             @change="${this.onPreprodInputChange}">
         <label for="prodInput">Prod</label>
         <input id="prodInput" .value="${this.data_.config.prodGuestUrl}"
-            ?disabled="${this.isGeminiEnterprise_()}"
+            ?disabled="${!this.supportsGuestUrlPresets_()}"
             @change="${this.onProdInputChange}">
         <div id="inputErrorMsg" class="hiddenElement">
           Invalid URL submitted: presets not updated
         </div>
-        <cr-button ?disabled="${this.isGeminiEnterprise_()}"
+        <cr-button ?disabled="${!this.supportsGuestUrlPresets_()}"
             @click="${this.onSavePresetsClick_}">
           Save
         </cr-button>

@@ -403,11 +403,26 @@ TEST(GlicProviderSpecImplTest, GeminiDrivePickerFollowsGlicDrivePicker) {
 #endif
 }
 
+TEST(GlicProviderSpecImplTest, GeminiSupportsGuestUrlPresetControls) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kGlicGuestUrlPresets);
+  EXPECT_TRUE(GeminiSupportsFeature(GlicFeature::kGuestUrlPresetControls));
+}
+
+TEST(GlicProviderSpecImplTest,
+     GeminiExperimentalTriggeringScreenshotFollowsFlag) {
+  ExpectGeminiFeatureFollowsFlag(
+      GlicFeature::kExperimentalTriggeringScreenshot,
+      features::kGlicExperimentalTriggeringScreenshot);
+}
+
 TEST(GlicProviderSpecImplTest, GeminiEnterpriseSupportsNoFeatures) {
   std::vector<base::test::FeatureRef> enabled_features = {
       features::kGlicLiveMode,
       features::kGlicShareImage,
       features::kGlicExperimentalTriggering,
+      features::kGlicExperimentalTriggeringScreenshot,
+      features::kGlicGuestUrlPresets,
       features::kGlicDynamicChromeTools,
       features::kAutoOpenGlicForPdf,
       features::kGlicSelectionPrompt,

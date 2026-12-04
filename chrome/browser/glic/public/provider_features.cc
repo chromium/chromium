@@ -29,6 +29,9 @@ PopulateExperimentalTriggeringFeatureParams(const base::Feature& feature) {
   return params;
 }
 
+BASE_FEATURE(kGlicExperimentalTriggeringScreenshot,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 BASE_FEATURE(kAutoOpenGlicForPdf, base::FEATURE_DISABLED_BY_DEFAULT);
 glic::GlicPdfAutoOpenFeatureParams PopulatePdfAutoOpenFeatureParams(
     const base::Feature& feature) {

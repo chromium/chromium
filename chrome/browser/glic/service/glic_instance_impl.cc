@@ -368,7 +368,7 @@ GlicInstanceImpl::GlicInstanceImpl(
   }
   experimental_triggering_manager_ =
       std::make_unique<GlicExperimentalTriggeringManager>(
-          this, &GetSharingManagerInternal());
+          this, &GetSharingManagerInternal(), &service_->provider_spec());
   experimental_triggering_session_subscription_ =
       experimental_triggering_manager_
           ->AddActiveActuationSessionChangedCallback(base::BindRepeating(

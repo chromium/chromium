@@ -1899,8 +1899,8 @@ GlicEnabling::GetExperimentalTriggeringCapabilities() const {
   }
   base::flat_set<std::string> capabilities = {kGlicCapabilityStructuredYields,
                                               kGlicCapabilityPaymentMetadata};
-  if (base::FeatureList::IsEnabled(
-          features::kGlicExperimentalTriggeringScreenshot)) {
+  if (provider_spec_->SupportsFeature(
+          GlicFeature::kExperimentalTriggeringScreenshot)) {
     capabilities.insert(kGlicCapabilityScreenshot);
   }
 #if BUILDFLAG(IS_ANDROID)

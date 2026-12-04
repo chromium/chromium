@@ -102,7 +102,7 @@ class TestExperimentalTriggeringManager
     : public GlicExperimentalTriggeringManager {
  public:
   TestExperimentalTriggeringManager()
-      : GlicExperimentalTriggeringManager(nullptr, nullptr) {}
+      : GlicExperimentalTriggeringManager(nullptr, nullptr, nullptr) {}
   ~TestExperimentalTriggeringManager() override = default;
 
   void GetExperimentalTriggeringUpdates(
@@ -5717,7 +5717,7 @@ class FakeExperimentalTriggeringClient
 
 TEST_F(GlicExperimentalTriggeringCoordinatorTest,
        ManagerClientDisconnect_ResetsRemoteAndRunsPendingUpdatesCallbackFalse) {
-  GlicExperimentalTriggeringManager manager(nullptr, nullptr);
+  GlicExperimentalTriggeringManager manager(nullptr, nullptr, nullptr);
   EXPECT_FALSE(manager.IsClientBound());
 
   int bound_notifications = 0;

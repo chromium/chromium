@@ -257,6 +257,10 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
         return base::FeatureList::IsEnabled(
             features::kGlicExperimentalTriggering);
 
+      case GlicFeature::kExperimentalTriggeringScreenshot:
+        return base::FeatureList::IsEnabled(
+            features::kGlicExperimentalTriggeringScreenshot);
+
       case GlicFeature::kPdfAutoOpen:
         return base::FeatureList::IsEnabled(features::kAutoOpenGlicForPdf);
 
@@ -339,6 +343,11 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
         return base::FeatureList::IsEnabled(features::kGlicDrivePicker) &&
                base::FeatureList::IsEnabled(omnibox::kDrivePickerV2Scope);
 #endif
+      case GlicFeature::kGuestUrlPresetControls:
+        // Always supported, so presets can be set in chrome://glic/internals
+        // before `features::kGlicGuestUrlPresets` is enabled.
+        // `MaybeApplyPresetGuestUrl()` checks the flag.
+        return true;
     }
 
     NOTREACHED();
@@ -547,6 +556,7 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
       case GlicFeature::kShareImage:
       case GlicFeature::kOsEntryPoints:
       case GlicFeature::kExperimentalTriggering:
+      case GlicFeature::kExperimentalTriggeringScreenshot:
       case GlicFeature::kPdfAutoOpen:
       case GlicFeature::kPdfSummarize:
       case GlicFeature::kSelectionInlineCue:
@@ -567,6 +577,7 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
       case GlicFeature::kDrivePicker:
       case GlicFeature::kSmartSuggestionContextMenu:
       case GlicFeature::kGeminiAppsActivity:
+      case GlicFeature::kGuestUrlPresetControls:
         return false;
     }
 

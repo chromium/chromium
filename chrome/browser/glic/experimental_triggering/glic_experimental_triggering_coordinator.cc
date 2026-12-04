@@ -45,11 +45,13 @@
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_api_metrics.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/public/glic_passkeys.h"
 #include "chrome/browser/glic/public/glic_provider_metrics.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/profiles/profile.h"
@@ -1827,8 +1829,8 @@ class ExperimentalTriggeringUpdatesHandler
           "User is not opted in to experimental triggering.");
     }
 
-    if (!base::FeatureList::IsEnabled(
-            features::kGlicExperimentalTriggeringScreenshot)) {
+    if (!glic_service->provider_spec().SupportsFeature(
+            GlicFeature::kExperimentalTriggeringScreenshot)) {
       result_logger.set_result(GlicExperimentalTriggeringIncomingMessageResult::
                                    kUnexpectedRequestPayload);
       return create_error_response(ScreenshotResult::Status::kErrorDisabled,

@@ -71,4 +71,9 @@ enum GlicFeature {
   // Linking to consumer Gemini Apps Activity
   // (myactivity.google.com/product/gemini).
   kGeminiAppsActivity,
+  // Controls for setting guest URL presets (autopush, staging, ...), which can
+  // replace the guest URL. See `MaybeApplyPresetGuestUrl()`.
+  kGuestUrlPresetControls,
+  // Capturing and uploading screenshots for experimental triggering.
+  kExperimentalTriggeringScreenshot,
 };

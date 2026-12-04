@@ -25,6 +25,7 @@
 
 namespace glic {
 class GlicInstance;
+class GlicProviderSpec;
 class GlicSharingManagerInternal;
 
 class GlicExperimentalTriggeringManager {
@@ -38,9 +39,10 @@ class GlicExperimentalTriggeringManager {
     kInstanceDestroyed,
   };
 
-  GlicExperimentalTriggeringManager(
-      GlicInstance* instance,
-      GlicSharingManagerInternal* sharing_manager);
+  // `provider_spec` is the spec of the profile's Glic provider.
+  GlicExperimentalTriggeringManager(GlicInstance* instance,
+                                    GlicSharingManagerInternal* sharing_manager,
+                                    const GlicProviderSpec* provider_spec);
   GlicExperimentalTriggeringManager(const GlicExperimentalTriggeringManager&) =
       delete;
   GlicExperimentalTriggeringManager& operator=(
@@ -141,6 +143,7 @@ class GlicExperimentalTriggeringManager {
 
   raw_ptr<glic::GlicInstance> instance_;
   raw_ptr<glic::GlicSharingManagerInternal> sharing_manager_;
+  raw_ptr<const GlicProviderSpec> provider_spec_;
   mojo::Remote<glic::mojom::ExperimentalTriggeringClient> client_;
   base::RepeatingClosureList client_bound_callbacks_;
   int active_actuation_sessions_ = 0;

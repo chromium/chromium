@@ -19,11 +19,12 @@
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_instance.h"
 #include "chrome/browser/glic/public/glic_provider_metrics.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/service/glic_instance_helper.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/common/chrome_features.h"
 #include "components/gcm_driver/crypto/rfc8291_util.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
@@ -65,8 +66,11 @@ namespace glic {
 
 GlicExperimentalTriggeringManager::GlicExperimentalTriggeringManager(
     GlicInstance* instance,
-    GlicSharingManagerInternal* sharing_manager)
-    : instance_(instance), sharing_manager_(sharing_manager) {
+    GlicSharingManagerInternal* sharing_manager,
+    const GlicProviderSpec* provider_spec)
+    : instance_(instance),
+      sharing_manager_(sharing_manager),
+      provider_spec_(provider_spec) {
   if (instance_) {
     instance_will_be_destroyed_subscription_ =
         instance_->RegisterWillBeDestroyed(base::BindOnce(
@@ -274,8 +278,8 @@ void GlicExperimentalTriggeringManager::CaptureAndUploadEncryptedScreenshot(
     const std::vector<uint8_t>& auth_secret,
     base::OnceCallback<
         void(base::expected<std::string, ScreenshotResult::Status>)> callback) {
-  if (!base::FeatureList::IsEnabled(
-          features::kGlicExperimentalTriggeringScreenshot)) {
+  if (!provider_spec_->SupportsFeature(
+          GlicFeature::kExperimentalTriggeringScreenshot)) {
     std::move(callback).Run(
         base::unexpected(ScreenshotResult::Status::kErrorDisabled));
     return;
