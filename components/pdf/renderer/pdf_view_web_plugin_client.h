@@ -104,6 +104,12 @@ class PdfViewWebPluginClient : public chrome_pdf::PdfViewWebPlugin::Client {
   void ConnectOcrIfNeeded();
 #endif
 
+  void DoTextSelectionChanged(const blink::WebString& selection_text,
+                              uint32_t offset,
+                              const gfx::Range& range);
+  void DoUpdateTextInputState();
+  void DoUpdateSelectionBounds();
+
   const raw_ptr<content::RenderFrame> render_frame_;
 
   const std::unique_ptr<content::V8ValueConverter> v8_value_converter_;
