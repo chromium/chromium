@@ -9227,6 +9227,122 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicListWithMultiLineHighlight) {
 }
 
 TEST_F(PdfAccessibilityTreeTest,
+       HeuristicCombinedListMarkerCoveredByLinkAndHighlight) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  chrome_pdf::AccessibilityLinkInfo link;
+  link.url = kChromiumTestUrl;
+  link.text_range.index = 0;
+  link.text_range.count = 1;
+  link.index_in_page = 0;
+  link.bounds = gfx::RectF(50.0f, 20.0f, 100.0f, 12.0f);
+  page_objects_.links.push_back(std::move(link));
+
+  chrome_pdf::AccessibilityHighlightInfo highlight;
+  highlight.text_range.index = 1;
+  highlight.text_range.count = 1;
+  highlight.bounds = gfx::RectF(50.0f, 40.0f, 110.0f, 12.0f);
+  page_objects_.highlights.push_back(std::move(highlight));
+
+  const ui::AXNode* page =
+      SetUpUniformHeuristicPage({"• Linked item", "• Highlighted item"},
+                                {
+                                    gfx::RectF(50.0f, 20.0f, 100.0f, 12.0f),
+                                    gfx::RectF(50.0f, 40.0f, 110.0f, 12.0f),
+                                });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  const ui::AXNode* list = page->GetChildAtIndex(0u);
+  ASSERT_NE(nullptr, list);
+  EXPECT_EQ(ax::mojom::Role::kList, list->GetRole());
+  ASSERT_EQ(2u, list->GetChildCount());
+
+  const ui::AXNode* item1 = list->GetChildAtIndex(0u);
+  ASSERT_NE(nullptr, item1);
+  ASSERT_EQ(2u, item1->GetChildCount());
+  CheckListMarker(item1->GetChildAtIndex(0u), "• ");
+  const ui::AXNode* link_node = item1->GetChildAtIndex(1u);
+  EXPECT_EQ(ax::mojom::Role::kLink, link_node->GetRole());
+  EXPECT_EQ("Linked item",
+            link_node->GetStringAttribute(ax::mojom::StringAttribute::kName));
+
+  const ui::AXNode* item2 = list->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, item2);
+  ASSERT_EQ(2u, item2->GetChildCount());
+  CheckListMarker(item2->GetChildAtIndex(0u), "• ");
+  const ui::AXNode* highlight_node = item2->GetChildAtIndex(1u);
+  EXPECT_EQ(ax::mojom::Role::kPdfActionableHighlight,
+            highlight_node->GetRole());
+  EXPECT_EQ("Highlighted item", highlight_node->GetStringAttribute(
+                                    ax::mojom::StringAttribute::kName));
+}
+
+TEST_F(PdfAccessibilityTreeTest, HeuristicStandaloneListMarkerCoveredByLinks) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  chrome_pdf::AccessibilityLinkInfo multi_run_link;
+  multi_run_link.url = kChromiumTestUrl;
+  multi_run_link.text_range.index = 0;
+  multi_run_link.text_range.count = 2;
+  multi_run_link.index_in_page = 0;
+  multi_run_link.bounds = gfx::RectF(30.0f, 20.0f, 120.0f, 12.0f);
+  page_objects_.links.push_back(std::move(multi_run_link));
+
+  chrome_pdf::AccessibilityLinkInfo marker_only_link;
+  marker_only_link.url = kChromiumTestUrl;
+  marker_only_link.text_range.index = 2;
+  marker_only_link.text_range.count = 1;
+  marker_only_link.index_in_page = 1;
+  marker_only_link.bounds = gfx::RectF(30.0f, 40.0f, 10.0f, 12.0f);
+  page_objects_.links.push_back(std::move(marker_only_link));
+
+  const ui::AXNode* page =
+      SetUpUniformHeuristicPage({"•", "Linked item", "•", "Plain item"},
+                                {
+                                    gfx::RectF(30.0f, 20.0f, 10.0f, 12.0f),
+                                    gfx::RectF(50.0f, 20.0f, 100.0f, 12.0f),
+                                    gfx::RectF(30.0f, 40.0f, 10.0f, 12.0f),
+                                    gfx::RectF(50.0f, 40.0f, 100.0f, 12.0f),
+                                });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  const ui::AXNode* list = page->GetChildAtIndex(0u);
+  ASSERT_NE(nullptr, list);
+  EXPECT_EQ(ax::mojom::Role::kList, list->GetRole());
+  ASSERT_EQ(2u, list->GetChildCount());
+
+  const ui::AXNode* item1 = list->GetChildAtIndex(0u);
+  ASSERT_NE(nullptr, item1);
+  ASSERT_EQ(2u, item1->GetChildCount());
+  CheckListMarker(item1->GetChildAtIndex(0u), "• ");
+  const ui::AXNode* link1 = item1->GetChildAtIndex(1u);
+  EXPECT_EQ(ax::mojom::Role::kLink, link1->GetRole());
+  EXPECT_EQ("Linked item",
+            link1->GetStringAttribute(ax::mojom::StringAttribute::kName));
+
+  const ui::AXNode* item2 = list->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, item2);
+  ASSERT_EQ(3u, item2->GetChildCount());
+  CheckListMarker(item2->GetChildAtIndex(0u), "• ");
+  const ui::AXNode* link2 = item2->GetChildAtIndex(1u);
+  EXPECT_EQ(ax::mojom::Role::kLink, link2->GetRole());
+  EXPECT_EQ("", link2->GetStringAttribute(ax::mojom::StringAttribute::kName));
+  EXPECT_EQ(0u, link2->GetChildCount());
+  const ui::AXNode* text2 = item2->GetChildAtIndex(2u);
+  EXPECT_EQ(ax::mojom::Role::kStaticText, text2->GetRole());
+  EXPECT_EQ("Plain item",
+            text2->GetStringAttribute(ax::mojom::StringAttribute::kName));
+}
+
+TEST_F(PdfAccessibilityTreeTest,
        HeuristicCombinedListMarkerWithImageAndZeroLengthLink) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(

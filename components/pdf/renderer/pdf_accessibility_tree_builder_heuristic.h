@@ -259,6 +259,15 @@ class PdfAccessibilityTreeBuilderHeuristic {
   // Result of `CreateBlockLevelNode()`.
   struct BlockLevelNodeResult;
 
+  // Tracks the list marker on the current item's opening run so links and
+  // highlights covering that run do not duplicate the marker text.
+  struct ConsumedListMarker {
+    size_t run_index = 0;
+    // Leading characters to skip on `run_index`: the marker and surrounding
+    // whitespace, or the whole run for a standalone marker.
+    size_t chars_to_skip = 0;
+  };
+
   // Tracks which text runs are on the same line.
   class LineHelper;
 
@@ -284,13 +293,11 @@ class PdfAccessibilityTreeBuilderHeuristic {
                            ui::AXNodeData* item_node);
 
   // Appends inline text box and static text nodes for the text run at
-  // `text_run_index` to `parent_node`. For combined marker+text runs,
-  // `marker_prefix_char_count` is the number of leading characters to skip:
-  // the marker glyph and any whitespace surrounding it.
+  // `text_run_index` to `parent_node`, without the marker of a combined
+  // marker+text run in `consumed_list_marker_`.
   ui::AXNodeData* AddTextRunToNode(size_t text_run_index,
                                    ui::AXNodeData* parent_node,
-                                   StaticTextState* static_text_state,
-                                   size_t marker_prefix_char_count = 0);
+                                   StaticTextState* static_text_state);
 
   // Adds the text runs in [`start_text_run_index`, `end_text_run_index`] to
   // `ax_node`. `line_helper` is shared with `BuildPageTree()` so lines that
@@ -405,6 +412,9 @@ class PdfAccessibilityTreeBuilderHeuristic {
   // List levels from outermost to innermost. Empty if the current block is not
   // in a list.
   std::vector<ListLevel> list_levels_;
+
+  // The current list item's marker. Unset outside list items.
+  std::optional<ConsumedListMarker> consumed_list_marker_;
 
   // Marker run whose ordered list lookahead was last recorded to UMA, so a
   // marker checked by both `BreakParagraph()` and `CreateBlockLevelNode()` is

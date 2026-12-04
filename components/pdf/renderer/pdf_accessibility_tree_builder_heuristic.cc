@@ -3277,6 +3277,7 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
     ListMarkerKind list_marker_kind;
     // If we don't have a block level node, create one.
     if (!block_node) {
+      consumed_list_marker_.reset();
       BlockLevelNodeResult result = CreateBlockLevelNode(
           text_run_index, page_properties, current_graphic);
       block_node = result.node;
@@ -3316,7 +3317,6 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
       }
     }
 
-    size_t marker_prefix_char_count = 0;
     if (list_marker_kind.form != ListMarkerForm::kNone) {
       CHECK(features::IsPdfAccessibilityHeuristicEnhancementsEnabled());
       gfx::RectF marker_bounds = text_run.bounds;
@@ -3324,7 +3324,8 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
       size_t item_start_char_index;
       if (list_marker_kind.form == ListMarkerForm::kCombined) {
         const ListMarkerPrefix prefix = GetListMarkerPrefix(run_context.chars);
-        marker_prefix_char_count = prefix.char_count;
+        consumed_list_marker_ = ConsumedListMarker{
+            .run_index = text_run_index, .chars_to_skip = prefix.char_count};
         marker_bounds.set_width(prefix.marker_width);
         item_text_x = text_run.bounds.x() +
                       GetCharsWidth(run_context.chars.first(prefix.char_count));
@@ -3336,6 +3337,8 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
         // Standalone markers are only classified when item text follows in
         // `next_run`.
         CHECK(run_context.next_run);
+        consumed_list_marker_ = ConsumedListMarker{
+            .run_index = text_run_index, .chars_to_skip = text_run.len};
         item_text_x = run_context.next_run->bounds.x();
         item_start_char_index =
             page_layout_.text_run_start_indices[text_run_index + 1];
@@ -3428,8 +3431,7 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
         current_heading_classifier = HeadingClassifier::kNone;
       }
       ui::AXNodeData* inline_text_box_node =
-          AddTextRunToNode(text_run_index, block_node, &static_text_state,
-                           marker_prefix_char_count);
+          AddTextRunToNode(text_run_index, block_node, &static_text_state);
 
       if (previous_on_line_node) {
         ConnectPreviousAndNextOnLine(previous_on_line_node,
@@ -3792,21 +3794,24 @@ void PdfAccessibilityTreeBuilderHeuristic::AddListMarkerToNode(
 ui::AXNodeData* PdfAccessibilityTreeBuilderHeuristic::AddTextRunToNode(
     size_t text_run_index,
     ui::AXNodeData* parent_node,
-    StaticTextState* static_text_state,
-    size_t marker_prefix_char_count) {
+    StaticTextState* static_text_state) {
   chrome_pdf::AccessibilityTextRunInfo text_run =
       builder_->text_runs()[text_run_index];
   chrome_pdf::PageCharacterIndex page_char_index = {
       builder_->page_index(),
       builder_->text_run_start_indices()[text_run_index]};
 
-  if (marker_prefix_char_count > 0) {
+  // The list item's `kListMarker` node already has the marker text, so trim it
+  // off the item's opening run.
+  if (consumed_list_marker_.has_value() &&
+      consumed_list_marker_->run_index == text_run_index) {
     CHECK(features::IsPdfAccessibilityHeuristicEnhancementsEnabled());
-    const float prefix_width = GetCharsWidth(
-        base::span(builder_->chars())
-            .subspan(page_char_index.char_index, marker_prefix_char_count));
-    TrimTextRunPrefix(marker_prefix_char_count, prefix_width, text_run);
-    page_char_index.char_index += marker_prefix_char_count;
+    const size_t chars_to_skip = consumed_list_marker_->chars_to_skip;
+    const float prefix_width =
+        GetCharsWidth(base::span(builder_->chars())
+                          .subspan(page_char_index.char_index, chars_to_skip));
+    TrimTextRunPrefix(chars_to_skip, prefix_width, text_run);
+    page_char_index.char_index += chars_to_skip;
   }
 
   base::span<const chrome_pdf::AccessibilityCharInfo> char_span =
@@ -3893,6 +3898,14 @@ void PdfAccessibilityTreeBuilderHeuristic::AddTextToAXNode(
 
   for (size_t text_run_index = start_text_run_index;
        text_run_index <= end_text_run_index; ++text_run_index) {
+    // A standalone list marker run is already in the item's `kListMarker`
+    // node, so skip it. `AddTextRunToNode()` trims a combined run's marker.
+    if (consumed_list_marker_.has_value() &&
+        consumed_list_marker_->run_index == text_run_index &&
+        consumed_list_marker_->chars_to_skip >=
+            builder_->text_runs()[text_run_index].len) {
+      continue;
+    }
     ui::AXNodeData* inline_text_box_node =
         AddTextRunToNode(text_run_index, ax_node, &static_text_state);
 
@@ -3988,8 +4001,9 @@ bool PdfAccessibilityTreeBuilderHeuristic::AddTextToObjectNodeWithEnhancements(
                builder_->text_runs().size()) -
       1;
   if (object_end_text_run_index < *text_run_index) {
-    // The loop already passed this object's runs, so use a separate
-    // `LineHelper` to keep the outer block's line links unchanged.
+    // The loop already passed this object's runs, e.g. an inner overlapping
+    // object or one on a standalone marker run. Use a separate `LineHelper` to
+    // keep the outer block's line links unchanged.
     ui::AXNodeData* inner_previous_on_line_node = nullptr;
     LineHelper inner_line_helper(builder_->text_runs());
     AddTextToAXNode(object_text_run_index, object_end_text_run_index,
