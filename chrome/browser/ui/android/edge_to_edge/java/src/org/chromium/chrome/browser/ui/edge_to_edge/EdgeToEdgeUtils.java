@@ -38,6 +38,7 @@ import org.chromium.ui.display.DisplayUtil;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
@@ -622,7 +623,7 @@ public class EdgeToEdgeUtils {
         if (sAlwaysDrawWebEdgeToEdgeForTesting || tab.shouldEnableEmbeddedMediaExperience()) {
             return true;
         }
-        return getWasViewportFitCover(tab);
+        return Objects.equals(getViewportFit(tab), ViewportFit.COVER);
     }
 
     /**
@@ -738,17 +739,6 @@ public class EdgeToEdgeUtils {
                 || tappableElementInsets.right > 0;
     }
 
-    /**
-     * Returns whether the given Tab has a web page that was already rendered with
-     * viewport-fit=cover.
-     */
-    static boolean getWasViewportFitCover(Tab tab) {
-        assert tab != null;
-        SafeAreaInsetsTracker safeAreaInsetsTracker =
-                DisplayCutoutController.getSafeAreaInsetsTracker(tab);
-        return safeAreaInsetsTracker == null ? false : safeAreaInsetsTracker.isViewportFitCover();
-    }
-
     public static void setAlwaysDrawWebEdgeToEdgeForTesting(boolean drawWebEdgeToEdge) {
         sAlwaysDrawWebEdgeToEdgeForTesting = drawWebEdgeToEdge;
         ResettersForTesting.register(() -> sAlwaysDrawWebEdgeToEdgeForTesting = false);
@@ -843,7 +833,7 @@ public class EdgeToEdgeUtils {
             return true;
         }
 
-        return getWasViewportFitCover(tab);
+        return Objects.equals(getViewportFit(tab), ViewportFit.COVER);
     }
 
     /**
@@ -885,6 +875,33 @@ public class EdgeToEdgeUtils {
             return isNativeTabDrawingToTopEdge(tab);
         }
         return false;
+    }
+
+    /**
+     * Returns the {@link ViewportFit} value for the given Tab's web page, normalizing {@link
+     * ViewportFit#COVER_FORCED_BY_USER_AGENT} to {@link ViewportFit#COVER}. Returns {@code null}
+     * for null or destroyed tabs and native pages.
+     *
+     * @param tab The Tab to check.
+     * @return The {@link ViewportFit} value of the web page, or {@code null} if the tab does not
+     *     represent a live web page.
+     */
+    public static @ViewportFit.EnumType @Nullable Integer getViewportFit(@Nullable Tab tab) {
+        if (tab == null || tab.isDestroyed() || tab.isNativePage()) {
+            return null;
+        }
+        SafeAreaInsetsTracker safeAreaInsetsTracker =
+                DisplayCutoutController.getSafeAreaInsetsTracker(tab);
+        // Default to AUTO when no tracker exists yet: Blink does not emit viewportFitChanged on
+        // initial AUTO loads, and DisplayCutoutTabHelper is lazily created on non-AUTO updates.
+        if (safeAreaInsetsTracker == null) {
+            return ViewportFit.AUTO;
+        }
+        @ViewportFit.EnumType int viewportFit = safeAreaInsetsTracker.getViewportFit();
+        if (viewportFit == ViewportFit.COVER_FORCED_BY_USER_AGENT) {
+            return ViewportFit.COVER;
+        }
+        return viewportFit;
     }
 
     /**

@@ -101,6 +101,7 @@ import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.UiUpdateRequest;
 import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.UiUpdateRequest.UpdateReason;
 import org.chromium.chrome.browser.ui.side_ui.SideUiObserver;
 import org.chromium.chrome.browser.ui.side_ui.SideUiStateProvider;
+import org.chromium.components.browser_ui.display_cutout.DisplayCutoutController;
 import org.chromium.content_public.browser.WebContentsObserver;
 import org.chromium.content_public.browser.test.mock.MockWebContents;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -287,6 +288,7 @@ public class EdgeToEdgeControllerTest {
     @Mock private FullscreenManager mFullscreenManager;
     @Mock private TopInsetProvider.Observer mTopInsetObserver;
     @Mock private SideUiStateProvider mSideUiStateProvider;
+    @Mock private DisplayCutoutController.Delegate mDisplayCutoutDelegate;
 
     @Captor private ArgumentCaptor<SideUiObserver> mSideUiObserverCaptor;
 
@@ -4211,6 +4213,100 @@ public class EdgeToEdgeControllerTest {
                     .getTabObserverForTesting()
                     .onPageLoadFinished(customNtpTab, JUnitTestGURLs.NTP_URL);
         }
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TOP_INSET + ":enable_top_edge_to_edge/true")
+    public void testGetViewportFit_NullNativeAndDefaultWebTab() {
+        assertNull(EdgeToEdgeUtils.getViewportFit(null));
+
+        // Destroyed non-native HTTP tab should return null rather than falling through to AUTO.
+        Tab destroyedTab =
+                createMockTab(
+                        JUnitTestGURLs.HTTP_URL,
+                        /* isNativePage= */ false,
+                        /* supportsTopEdgeToEdge= */ false);
+        when(destroyedTab.isDestroyed()).thenReturn(true);
+        assertNull(EdgeToEdgeUtils.getViewportFit(destroyedTab));
+        assertFalse(EdgeToEdgeUtils.isPageOptedIntoBottomEdgeToEdge(destroyedTab));
+        assertFalse(EdgeToEdgeUtils.tabSupportsTopEdgeToEdge(destroyedTab));
+
+        Tab defaultNtpTab =
+                createMockTab(
+                        JUnitTestGURLs.NTP_URL,
+                        /* isNativePage= */ true,
+                        /* supportsTopEdgeToEdge= */ false);
+        assertNull(EdgeToEdgeUtils.getViewportFit(defaultNtpTab));
+
+        Tab customNtpTab =
+                createMockTab(
+                        JUnitTestGURLs.NTP_URL,
+                        /* isNativePage= */ true,
+                        /* supportsTopEdgeToEdge= */ true);
+        assertNull(EdgeToEdgeUtils.getViewportFit(customNtpTab));
+
+        // Standard web tab with no SafeAreaInsetsTracker attached defaults to ViewportFit.AUTO.
+        Tab webTab =
+                createMockTab(
+                        JUnitTestGURLs.HTTP_URL,
+                        /* isNativePage= */ false,
+                        /* supportsTopEdgeToEdge= */ false);
+        assertNull(DisplayCutoutController.getSafeAreaInsetsTracker(webTab));
+        assertEquals(ViewportFit.AUTO, (int) EdgeToEdgeUtils.getViewportFit(webTab));
+        assertFalse(EdgeToEdgeUtils.isPageOptedIntoBottomEdgeToEdge(webTab));
+        assertFalse(EdgeToEdgeUtils.tabSupportsTopEdgeToEdge(webTab));
+
+        // setAlwaysDrawWebEdgeToEdgeForTesting forces edge-to-edge opt-in without altering
+        // getViewportFit().
+        EdgeToEdgeUtils.setAlwaysDrawWebEdgeToEdgeForTesting(true);
+        assertEquals(ViewportFit.AUTO, (int) EdgeToEdgeUtils.getViewportFit(webTab));
+        assertTrue(EdgeToEdgeUtils.isPageOptedIntoBottomEdgeToEdge(webTab));
+        assertTrue(EdgeToEdgeUtils.tabSupportsTopEdgeToEdge(webTab));
+
+        EdgeToEdgeUtils.setAlwaysDrawWebEdgeToEdgeForTesting(false);
+        assertEquals(ViewportFit.AUTO, (int) EdgeToEdgeUtils.getViewportFit(webTab));
+        assertFalse(EdgeToEdgeUtils.isPageOptedIntoBottomEdgeToEdge(webTab));
+        assertFalse(EdgeToEdgeUtils.tabSupportsTopEdgeToEdge(webTab));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TOP_INSET + ":enable_top_edge_to_edge/true")
+    public void testGetViewportFit_WithSafeAreaInsetsTracker() {
+        Tab webTab =
+                createMockTab(
+                        JUnitTestGURLs.HTTP_URL,
+                        /* isNativePage= */ false,
+                        /* supportsTopEdgeToEdge= */ false);
+        when(mDisplayCutoutDelegate.isDrawEdgeToEdgeEnabled()).thenReturn(true);
+        DisplayCutoutController cutoutController =
+                DisplayCutoutController.createForTab(webTab, mDisplayCutoutDelegate);
+        assertNotNull(DisplayCutoutController.getSafeAreaInsetsTracker(webTab));
+
+        // Before setViewportFit is ever called, tracker defaults to ViewportFit.AUTO.
+        assertEquals(ViewportFit.AUTO, (int) EdgeToEdgeUtils.getViewportFit(webTab));
+        assertFalse(EdgeToEdgeUtils.isPageOptedIntoBottomEdgeToEdge(webTab));
+        assertFalse(EdgeToEdgeUtils.tabSupportsTopEdgeToEdge(webTab));
+
+        cutoutController.setViewportFit(ViewportFit.CONTAIN);
+        assertEquals(ViewportFit.CONTAIN, (int) EdgeToEdgeUtils.getViewportFit(webTab));
+        assertFalse(EdgeToEdgeUtils.isPageOptedIntoBottomEdgeToEdge(webTab));
+        assertFalse(EdgeToEdgeUtils.tabSupportsTopEdgeToEdge(webTab));
+
+        cutoutController.setViewportFit(ViewportFit.COVER);
+        assertEquals(ViewportFit.COVER, (int) EdgeToEdgeUtils.getViewportFit(webTab));
+        assertTrue(EdgeToEdgeUtils.isPageOptedIntoBottomEdgeToEdge(webTab));
+        assertTrue(EdgeToEdgeUtils.tabSupportsTopEdgeToEdge(webTab));
+
+        // COVER_FORCED_BY_USER_AGENT is normalized to COVER.
+        cutoutController.setViewportFit(ViewportFit.COVER_FORCED_BY_USER_AGENT);
+        assertEquals(ViewportFit.COVER, (int) EdgeToEdgeUtils.getViewportFit(webTab));
+        assertTrue(EdgeToEdgeUtils.isPageOptedIntoBottomEdgeToEdge(webTab));
+        assertTrue(EdgeToEdgeUtils.tabSupportsTopEdgeToEdge(webTab));
+
+        cutoutController.setViewportFit(ViewportFit.AUTO);
+        assertEquals(ViewportFit.AUTO, (int) EdgeToEdgeUtils.getViewportFit(webTab));
+        assertFalse(EdgeToEdgeUtils.isPageOptedIntoBottomEdgeToEdge(webTab));
+        assertFalse(EdgeToEdgeUtils.tabSupportsTopEdgeToEdge(webTab));
     }
 
     // TODO: Verify that the value of the updated insets returned from the

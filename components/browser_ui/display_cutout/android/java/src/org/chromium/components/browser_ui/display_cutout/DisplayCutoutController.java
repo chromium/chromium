@@ -63,7 +63,7 @@ public class DisplayCutoutController implements InsetObserver.WindowInsetObserve
     private @Nullable Window mWindow;
 
     /** The current viewport fit value. */
-    private @WebContentsObserver.ViewportFitType int mViewportFit = ViewportFit.AUTO;
+    private @ViewportFit.EnumType int mViewportFit = ViewportFit.AUTO;
 
     /**
      * The current {@link InsetObserver} that we are attached to. This can be null if we have not
@@ -97,9 +97,11 @@ public class DisplayCutoutController implements InsetObserver.WindowInsetObserve
     public interface SafeAreaInsetsTracker {
 
         /**
-         * @return whether this Tracker was created for a web page set to Cover.
+         * Returns the current {@link ViewportFit} value reported for the web page (defaulting to
+         * {@link ViewportFit#AUTO} when no viewport-fit meta tag is specified).
          */
-        boolean isViewportFitCover();
+        @ViewportFit.EnumType
+        int getViewportFit();
 
         /** Return whether the safe area is constrained on the current web page. */
         boolean hasSafeAreaConstraint();
@@ -110,17 +112,17 @@ public class DisplayCutoutController implements InsetObserver.WindowInsetObserve
      * bottom in a class in a separate file.
      */
     private static class SafeAreaInsetsTrackerImpl implements SafeAreaInsetsTracker {
-        private boolean mIsViewportFitCover;
+        private @ViewportFit.EnumType int mViewportFit = ViewportFit.AUTO;
         private boolean mHasSafeAreaConstraint;
 
-        /** Sets whether this Tracker was created for a web page set to Cover. */
-        public void setIsViewportFitCover(boolean isViewportFitCover) {
-            mIsViewportFitCover = isViewportFitCover;
+        /** Sets the current {@link ViewportFit} value reported for the web page. */
+        public void setViewportFit(@ViewportFit.EnumType int viewportFit) {
+            mViewportFit = viewportFit;
         }
 
         @Override
-        public boolean isViewportFitCover() {
-            return mIsViewportFitCover;
+        public @ViewportFit.EnumType int getViewportFit() {
+            return mViewportFit;
         }
 
         /** Sets whether there are safe area constraint for the web page. */
@@ -329,9 +331,9 @@ public class DisplayCutoutController implements InsetObserver.WindowInsetObserve
      *
      * @param value The new viewport fit value.
      */
-    public void setViewportFit(@WebContentsObserver.ViewportFitType int value) {
+    public void setViewportFit(@ViewportFit.EnumType int value) {
         Log.i(TAG, "setViewportFit: %s", value);
-        mSafeAreaInsetsTracker.setIsViewportFitCover(shouldTreatViewportFitAsCover(value));
+        mSafeAreaInsetsTracker.setViewportFit(value);
 
         // TODO(crbug.com/40281421): Investigate whether if() can be turned into assert.
         // Most likely we will need to just remove this section when E2E is launched.
@@ -363,8 +365,9 @@ public class DisplayCutoutController implements InsetObserver.WindowInsetObserve
     /**
      * Gets the {@link SafeAreaInsetsTracker} associated with the given Tab.
      *
-     * @param tab The {@link Tab} that may have a web page rendered already
-     * @return A {@link SafeAreaInsetsTracker} to track changes in insets for viewport-fit=cover.
+     * @param tab The {@link Tab} that may have a web page rendered already.
+     * @return A {@link SafeAreaInsetsTracker} to track safe-area insets and {@code viewport-fit}
+     *     state for the tab, or {@code null} if unavailable.
      */
     public static @Nullable SafeAreaInsetsTracker getSafeAreaInsetsTracker(Tab tab) {
         DisplayCutoutController displayCutoutControllerInstanceForTab = from(tab);
@@ -592,8 +595,7 @@ public class DisplayCutoutController implements InsetObserver.WindowInsetObserve
         return displayMode == DisplayMode.FULLSCREEN || displayMode == DisplayMode.STANDALONE;
     }
 
-    private static boolean shouldTreatViewportFitAsCover(
-            @WebContentsObserver.ViewportFitType int value) {
+    private static boolean shouldTreatViewportFitAsCover(@ViewportFit.EnumType int value) {
         return value == ViewportFit.COVER || value == ViewportFit.COVER_FORCED_BY_USER_AGENT;
     }
 

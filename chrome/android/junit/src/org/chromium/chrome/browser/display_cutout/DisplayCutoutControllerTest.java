@@ -702,7 +702,7 @@ public class DisplayCutoutControllerTest {
 
     @Test
     @SuppressWarnings("DirectInvocationOnMock")
-    public void testGetIsViewportFitCover() {
+    public void testGetViewportFit() {
         // Go through the live creation of DisplayCutoutTabHelper.from(Tab) with our mock Tab.
         UserDataHost tabDataHost = new UserDataHost();
         when(mTab.getUserDataHost()).thenReturn(tabDataHost);
@@ -719,25 +719,51 @@ public class DisplayCutoutControllerTest {
                 tabHelper.getDisplayCutoutController(),
                 liveController);
 
+        DisplayCutoutController.SafeAreaInsetsTracker tracker =
+                DisplayCutoutController.getSafeAreaInsetsTracker(mTab);
+        Assert.assertNotNull(tracker);
+        Assert.assertEquals(
+                "SafeAreaInsetsTracker should default to ViewportFit.AUTO before setViewportFit is"
+                        + " called.",
+                ViewportFit.AUTO,
+                tracker.getViewportFit());
+
         liveController.setViewportFit(ViewportFit.AUTO);
-        Assert.assertFalse(
-                "SafeAreaInsets should have reported isViewportFitCover() false after the"
-                        + " controller's setViewportFit to Auto was called.",
-                DisplayCutoutController.getSafeAreaInsetsTracker(mTab).isViewportFitCover());
+        Assert.assertEquals(ViewportFit.AUTO, tracker.getViewportFit());
+
+        liveController.setViewportFit(ViewportFit.CONTAIN);
+        Assert.assertEquals(ViewportFit.CONTAIN, tracker.getViewportFit());
 
         liveController.setViewportFit(ViewportFit.COVER);
-        Assert.assertTrue(
-                "DisplayCutoutController.setViewportFit(cover) did not update the SafeAreaInsets"
-                        + " isViewportFitCover to true!",
-                DisplayCutoutController.getSafeAreaInsetsTracker(mTab).isViewportFitCover());
+        Assert.assertEquals(ViewportFit.COVER, tracker.getViewportFit());
 
         liveController.setViewportFit(ViewportFit.COVER_FORCED_BY_USER_AGENT);
-        Assert.assertTrue(
-                "DisplayCutoutController.setViewportFit(COVER_FORCED_BY_USER_AGENT) did not update"
-                        + " the SafeAreaInsets isViewportFitCover to true!",
-                DisplayCutoutController.getSafeAreaInsetsTracker(mTab).isViewportFitCover());
+        Assert.assertEquals(ViewportFit.COVER_FORCED_BY_USER_AGENT, tracker.getViewportFit());
+
+        liveController.setViewportFit(ViewportFit.AUTO);
+        Assert.assertEquals(ViewportFit.AUTO, tracker.getViewportFit());
 
         reset(mTab);
+    }
+
+    @Test
+    public void testGetViewportFit_PreservesReportedValueWhenEdgeToEdgeDisabled() {
+        UserDataHost tabDataHost = new UserDataHost();
+        when(mTab.getUserDataHost()).thenReturn(tabDataHost);
+        when(mDelegate.isDrawEdgeToEdgeEnabled()).thenReturn(false);
+        when(mWebContents.isFullscreenForCurrentTab()).thenReturn(false);
+        when(mDelegate.getDisplayMode()).thenReturn(DisplayMode.BROWSER);
+
+        DisplayCutoutController controller = DisplayCutoutController.createForTab(mTab, mDelegate);
+        DisplayCutoutController.SafeAreaInsetsTracker tracker =
+                DisplayCutoutController.getSafeAreaInsetsTracker(mTab);
+        Assert.assertNotNull(tracker);
+
+        // Even though DisplayCutoutController falls back to ViewportFit.AUTO for cutout layout
+        // when edge-to-edge and fullscreen are inactive, SafeAreaInsetsTracker should still
+        // preserve the page's reported ViewportFit value.
+        controller.setViewportFit(ViewportFit.CONTAIN);
+        Assert.assertEquals(ViewportFit.CONTAIN, tracker.getViewportFit());
     }
 
     @Test
