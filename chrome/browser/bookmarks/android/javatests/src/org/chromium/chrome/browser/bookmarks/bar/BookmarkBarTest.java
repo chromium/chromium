@@ -138,16 +138,14 @@ public class BookmarkBarTest {
                     new ParameterSet()
                             .value(META_SHIFT_ON, false, ClickResult.NEW_WINDOW)
                             .name("Shift"),
-                    // Desktop opens a foreground tab.
                     new ParameterSet()
                             .value(
                                     META_CTRL_ON | META_SHIFT_ON,
                                     false,
-                                    ClickResult.NEW_BACKGROUND_TAB)
+                                    ClickResult.NEW_FOREGROUND_TAB)
                             .name("CtrlShift"),
-                    // Desktop opens a foreground tab.
                     new ParameterSet()
-                            .value(META_SHIFT_ON, true, ClickResult.NEW_BACKGROUND_TAB)
+                            .value(META_SHIFT_ON, true, ClickResult.NEW_FOREGROUND_TAB)
                             .name("MiddleShift"),
                     // Desktop opens nothing.
                     new ParameterSet()
@@ -318,13 +316,8 @@ public class BookmarkBarTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_BOOKMARK_BAR_UI_CONTROLLER)
     @UseMethodParameter(ClickParams.class)
     public void testOnBookmarkItemClick_UiController(
-            int metaState, boolean isMiddleClick, @ClickResult int javaResult)
+            int metaState, boolean isMiddleClick, @ClickResult int expectedResult)
             throws ExecutionException {
-        @ClickResult int expectedResult = javaResult;
-        if ((isMiddleClick || (metaState & META_CTRL_ON) != 0)
-                && (metaState & META_SHIFT_ON) != 0) {
-            expectedResult = ClickResult.NEW_FOREGROUND_TAB;
-        }
         clickBookmarkAndExpect(metaState, isMiddleClick, expectedResult);
     }
 
