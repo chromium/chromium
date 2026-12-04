@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include "base/types/expected.h"
+#include "net/base/net_export.h"
 
 namespace net {
 
@@ -33,7 +34,7 @@ int GetLoadFlagsForExtraHeaders(const HttpRequestHeaders& extra_headers);
 // Manages HTTP validation headers (e.g., If-Modified-Since, If-None-Match)
 // provided in a request. It can parse them from HttpRequestHeaders and
 // match them against HttpResponseHeaders.
-class ValidationHeaders {
+class NET_EXPORT_PRIVATE ValidationHeaders {
  public:
   // Attempts to create a ValidationHeaders object by parsing
   // "If-Modified-Since" and "If-None-Match" headers from the provided
