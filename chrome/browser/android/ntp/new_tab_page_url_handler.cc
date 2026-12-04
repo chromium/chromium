@@ -132,11 +132,13 @@ bool HandleBookmarksURL(GURL* url, content::BrowserContext* browser_context) {
 #if BUILDFLAG(ENABLE_WEBUI_BOOKMARKS)
   // Guest profiles are excluded because
   // `BookmarksMessageHandler::OnJavascriptAllowed()` disallows Guest sessions.
+  // LINT.IfChange(UseWebUiBookmarksAndroid)
   if (base::FeatureList::IsEnabled(
           chrome::android::kUseWebUiBookmarksAndroid)) {
     Profile* profile = Profile::FromBrowserContext(browser_context);
     use_webui = profile && !profile->IsGuestSession();
   }
+  // LINT.ThenChange(//chrome/browser/ui/webui/bookmarks/bookmarks_ui_platform_delegate_android.cc:UseWebUiBookmarksAndroid)
 #endif
 
   const bool needs_rewrite = use_webui ? NeedsRewriteToWebUiBookmarksUrl(*url)

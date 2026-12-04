@@ -290,7 +290,6 @@ source_set("configs") {
 
   if (!is_android) {
     deps += [
-      "//chrome/browser/ui/webui/bookmarks",
       "//chrome/browser/ui/webui/downloads",
       "//chrome/browser/ui/webui/support_tool",
       "//chrome/browser/ui/webui/system",
@@ -318,6 +317,10 @@ source_set("configs") {
       "//chrome/browser/ui/webui/ntp_microsoft_auth",
       "//chrome/browser/ui/webui/side_panel/customize_chrome:customize_chrome_ui",
     ]
+  }
+
+  if (enable_webui_bookmarks) {
+    deps += [ "//chrome/browser/ui/webui/bookmarks" ]
   }
 
   if (enable_webui_history) {
@@ -668,14 +671,10 @@ source_set("chrome_web_ui_controller_factory") {
   ]
 
   if (is_android) {
-    deps += [
-      "//chrome/browser/ui/webui/bookmarks:bookmarks_android",
-      "//chrome/browser/ui/webui/management",
-    ]
+    deps += [ "//chrome/browser/ui/webui/management" ]
   } else {
     deps += [
       "//chrome/browser/ui/webui/app_service_internals",
-      "//chrome/browser/ui/webui/bookmarks",
       "//chrome/browser/ui/webui/downloads",
       "//chrome/browser/ui/webui/iwa_dev",
       "//chrome/browser/ui/webui/password_manager:password_manager_ui",

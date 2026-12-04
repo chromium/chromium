@@ -63,7 +63,6 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/ui/webui/bookmarks/bookmarks_ui_android.h"
 #include "components/feed/feed_feature_list.h"
 #else  // BUILDFLAG(IS_ANDROID)
 #include "base/memory/ref_counted_memory.h"
@@ -73,7 +72,6 @@
 #include "chrome/browser/media/router/discovery/access_code/access_code_cast_feature.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/app_service_internals/app_service_internals_ui.h"
-#include "chrome/browser/ui/webui/bookmarks/bookmarks_ui.h"
 #include "chrome/browser/ui/webui/downloads/downloads_ui.h"
 #include "chrome/browser/ui/webui/iwa_dev/iwa_dev_ui.h"
 #include "chrome/browser/ui/webui/management/management_ui.h"
@@ -405,7 +403,10 @@ ChromeWebUIControllerFactory::GetFaviconResourceBytes(
   }
 
   if (page_url.host() == chrome::kChromeUIBookmarksHost) {
-    return BookmarksUI::GetFaviconResourceBytes(scale_factor);
+    // `BookmarksUI` is not built when `enable_webui_bookmarks` is false (e.g.,
+    // non-Desktop Android), so load the resource directly.
+    return ui::ResourceBundle::GetSharedInstance()
+        .LoadDataResourceBytesForScale(IDR_BOOKMARKS_FAVICON, scale_factor);
   }
 
   if (page_url.host() == chrome::kChromeUIHistoryHost) {

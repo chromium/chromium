@@ -1554,6 +1554,13 @@ source_set("core") {
       "//ui/compositor",
     ]
 
+    if (enable_webui_bookmarks) {
+      deps += [
+        "//chrome/browser/ui/webui/bookmarks",
+        "//components/browser_apis/bookmarks:mojom",
+      ]
+    }
+
     if (enable_webui_history) {
       deps += [
         "//components/page_image_service/mojom:mojo_bindings",

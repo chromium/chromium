@@ -71,6 +71,10 @@
 #include "printing/buildflags/buildflags.h"
 #include "ui/webui/buildflags.h"
 
+#if BUILDFLAG(ENABLE_WEBUI_BOOKMARKS)
+#include "chrome/browser/ui/webui/bookmarks/bookmarks_ui.h"
+#endif  // BUILDFLAG(ENABLE_WEBUI_BOOKMARKS)
+
 #if BUILDFLAG(ENABLE_WEBUI_HISTORY)
 #include "chrome/browser/ui/webui/history/history_ui.h"
 #endif  // BUILDFLAG(ENABLE_WEBUI_HISTORY)
@@ -101,7 +105,6 @@
 #include "chrome/browser/ui/webui/access_code_cast/access_code_cast_ui.h"
 #include "chrome/browser/ui/webui/app_service_internals/app_service_internals_ui.h"
 #include "chrome/browser/ui/webui/autofill_ml_internals/autofill_ml_internals_ui.h"
-#include "chrome/browser/ui/webui/bookmarks/bookmarks_ui.h"
 #include "chrome/browser/ui/webui/color_pipeline_internals/color_pipeline_internals_ui.h"
 #include "chrome/browser/ui/webui/commerce/shopping_insights_side_panel_ui.h"
 #include "chrome/browser/ui/webui/craft/craft_ui.h"
@@ -347,6 +350,10 @@ void RegisterChromeWebUIConfigs() {
   map.AddWebUIConfig(std::make_unique<CertificateViewerUIConfig>());
 #endif
 
+#if BUILDFLAG(ENABLE_WEBUI_BOOKMARKS)
+  map.AddWebUIConfig(std::make_unique<BookmarksUIConfig>());
+#endif  // BUILDFLAG(ENABLE_WEBUI_BOOKMARKS)
+
 #if BUILDFLAG(ENABLE_WEBUI_HISTORY)
   map.AddWebUIConfig(std::make_unique<HistoryUIConfig>());
 #endif  // BUILDFLAG(ENABLE_WEBUI_HISTORY)
@@ -371,7 +378,6 @@ void RegisterChromeWebUIConfigs() {
   map.AddWebUIConfig(std::make_unique<AppServiceInternalsUIConfig>());
   map.AddWebUIConfig(std::make_unique<AutofillMlInternalsUIConfig>());
   map.AddWebUIConfig(std::make_unique<BookmarksSidePanelUIConfig>());
-  map.AddWebUIConfig(std::make_unique<BookmarksUIConfig>());
   map.AddWebUIConfig(std::make_unique<ColorPipelineInternalsUIConfig>());
   map.AddWebUIConfig(std::make_unique<CommentsSidePanelUIConfig>());
   map.AddWebUIConfig(

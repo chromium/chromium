@@ -5,119 +5,184 @@
 import("//extensions/buildflags/buildflags.gni")
 import("//ui/webui/webui_features.gni")
 
-if (!is_android) {
-  source_set("bookmarks") {
-    sources = [
+assert(enable_webui_bookmarks)
+
+source_set("bookmarks") {
+  sources = [
+    "bookmarks_message_handler.cc",
+    "bookmarks_ui.cc",
+  ]
+  public = [
+    "bookmarks_message_handler.h",
+    "bookmarks_ui.h",
+    "bookmarks_ui_platform_delegate.h",
+  ]
+  public_deps = [
+    "//components/browser_apis/bookmarks:mojom",
+    "//mojo/public/cpp/bindings",
+    "//ui/base/mojom",
+  ]
+  deps = [
+    "//base",
+    "//chrome/app:generated_resources",
+    "//chrome/app/theme:theme_resources",
+    "//chrome/browser/bookmarks",
+    "//chrome/browser/enterprise/isolated_mode",
+    "//chrome/browser/prefs",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/resources/bookmarks:resources",
+    "//chrome/browser/ui:ui_features",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/webui:favicon_source",
+    "//chrome/browser/ui/webui:metrics_handler",
+    "//chrome/browser/ui/webui:plural_string_handler",
+    "//chrome/browser/ui/webui:theme_source",
+    "//chrome/browser/undo",
+    "//chrome/common",
+    "//components/bookmarks/browser",
+    "//components/bookmarks/common",
+    "//components/bookmarks/managed",
+    "//components/enterprise/isolated_mode",
+    "//components/favicon_base",
+    "//components/policy/core/common",
+    "//components/prefs",
+    "//components/strings:components_strings",
+    "//components/tabs:public",
+    "//components/undo",
+    "//content/public/browser",
+    "//ui/base",
+    "//ui/webui",
+  ]
+
+  if (is_android) {
+    # Android-only helpers (`OpenBookmarksAndroid()`, `BookmarksServiceHolder`),
+    # message handler, and platform delegate.
+    friend = [ ":unit_tests" ]
+    sources += [
+      "bookmarks_message_handler_android.cc",
+      "bookmarks_message_handler_android.h",
+      "bookmarks_ui_helper_android.cc",
+      "bookmarks_ui_helper_android.h",
+      "bookmarks_ui_platform_delegate_android.cc",
+    ]
+    deps += [
+      "//chrome/browser/flags:flags_android",
+      "//chrome/browser/tab_list",
+      "//chrome/browser/ui:incognito_allowed_url",
+      "//chrome/browser/ui/android/tab_model",
+      "//chrome/browser/ui/browser_window:create_browser_window",
+      "//components/browser_apis/bookmarks",
+      "//components/browser_apis/bookmarks:impl",
+      "//components/tab_groups",
+    ]
+  } else {
+    # Non-Android side-panel prefs, promo delegates (TODO(crbug.com/587475184)),
+    # desktop message handler, platform delegate, and dependencies for promos,
+    # single-item upload, guest UI, and browser windows.
+    sources += [
       "bookmark_prefs.cc",
       "bookmark_promo_delegate.cc",
-      "bookmarks_message_handler.cc",
       "bookmarks_message_handler_desktop.cc",
-      "bookmarks_ui.cc",
       "bookmarks_ui_platform_delegate_desktop.cc",
     ]
-    public = [
+    public += [
       "bookmark_prefs.h",
       "bookmark_promo_delegate.h",
-      "bookmarks_message_handler.h",
       "bookmarks_message_handler_desktop.h",
-      "bookmarks_ui.h",
-      "bookmarks_ui_platform_delegate.h",
     ]
-    public_deps = [
-      "//components/browser_apis/bookmarks:mojom",
-      "//mojo/public/cpp/bindings",
-      "//ui/base/mojom",
-    ]
-    deps = [
-      "//base",
-      "//chrome/app:generated_resources",
-      "//chrome/app/theme:theme_resources",
-      "//chrome/browser/bookmarks",
-      "//chrome/browser/enterprise/isolated_mode",
-      "//chrome/browser/prefs",
-      "//chrome/browser/profiles:profile",
+    deps += [
       "//chrome/browser/profiles/batch_upload",
       "//chrome/browser/profiles/batch_upload:impl",
-      "//chrome/browser/resources/bookmarks:resources",
       "//chrome/browser/signin",
       "//chrome/browser/sync",
-      "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui/bookmarks",
-      "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/signin",
       "//chrome/browser/ui/views/bookmarks",
-      "//chrome/browser/ui/webui:favicon_source",
-      "//chrome/browser/ui/webui:metrics_handler",
-      "//chrome/browser/ui/webui:plural_string_handler",
-      "//chrome/browser/ui/webui:theme_source",
       "//chrome/browser/ui/webui/page_not_available_for_guest",
       "//chrome/browser/ui/webui/side_panel/bookmarks:mojo_bindings",
       "//chrome/browser/ui/webui/signin:signin_utils",
-      "//chrome/browser/undo",
-      "//chrome/common",
-      "//components/bookmarks/browser",
-      "//components/bookmarks/common",
-      "//components/bookmarks/managed",
-      "//components/enterprise/isolated_mode",
-      "//components/favicon_base",
-      "//components/policy/core/common",
-      "//components/prefs",
       "//components/signin/core/browser",
       "//components/signin/public/base",
       "//components/signin/public/identity_manager",
-      "//components/strings:components_strings",
       "//components/sync/base",
       "//components/sync/service",
-      "//components/tabs:public",
-      "//components/undo",
-      "//content/public/browser",
       "//google_apis",
-      "//ui/base",
-      "//ui/webui",
     ]
-
-    if (enable_extensions_core) {
-      deps += [ "//chrome/browser/ui/webui:managed_ui_handler" ]
-    }
   }
 
-  source_set("unit_tests") {
-    testonly = true
-    sources = [
-      "bookmark_promo_delegate_unittest.cc",
-      "bookmarks_message_handler_unittest.cc",
+  # Managed UI is handled natively on Android (matching history).
+  if (!is_android && enable_extensions_core) {
+    deps += [ "//chrome/browser/ui/webui:managed_ui_handler" ]
+  }
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "bookmarks_message_handler_unittest.cc" ]
+  deps = [
+    ":bookmarks",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/browser/bookmarks",
+    "//chrome/browser/profiles:profile",
+    "//chrome/test:test_support",
+    "//components/bookmarks/browser",
+    "//components/bookmarks/common",
+    "//components/bookmarks/test",
+    "//components/keyed_service/core",
+    "//components/prefs",
+    "//components/signin/public/base",
+    "//components/sync_preferences:test_support",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//ui/base",
+    "//url",
+  ]
+
+  if (is_android) {
+    sources += [
+      "bookmarks_android_test_helpers.cc",
+      "bookmarks_android_test_helpers.h",
+      "bookmarks_message_handler_android_unittest.cc",
+      "bookmarks_ui_helper_android_unittest.cc",
+      "bookmarks_ui_platform_delegate_android_unittest.cc",
     ]
-    deps = [
-      ":bookmarks",
-      "//base",
-      "//base/test:test_support",
+    deps += [
+      "//chrome/browser/flags:flags_android",
+      "//chrome/browser/tab_list",
+      "//chrome/browser/tab_list:test_support",
+      "//chrome/browser/ui/android/tab_model",
+      "//chrome/browser/ui/android/tab_model:test_support",
+      "//chrome/browser/ui/browser_window",
+      "//chrome/browser/ui/browser_window:create_browser_window",
+      "//chrome/browser/ui/browser_window/test:test_support",
+      "//chrome/common",
+      "//components/policy/core/common",
+      "//components/tab_groups",
+      "//components/tabs:public",
+      "//components/tabs:test_support",
+      "//ui/base:test_support",
+      "//ui/base/unowned_user_data",
+    ]
+  } else {
+    sources += [ "bookmark_promo_delegate_unittest.cc" ]
+    deps += [
       "//chrome/app:generated_resources",
-      "//chrome/browser/bookmarks",
-      "//chrome/browser/profiles:profile",
       "//chrome/browser/profiles/batch_upload",
       "//chrome/browser/profiles/batch_upload:test_support",
-      "//chrome/test:test_support",
-      "//components/bookmarks/browser",
-      "//components/bookmarks/common",
-      "//components/bookmarks/test",
-      "//components/keyed_service/core",
-      "//components/prefs",
       "//components/signin/core/browser:test_support",
-      "//components/signin/public/base",
       "//components/signin/public/identity_manager:test_support",
       "//components/sync:test_support",
       "//components/sync/base",
       "//components/sync/service",
-      "//components/sync_preferences:test_support",
-      "//content/public/browser",
-      "//content/test:test_support",
-      "//testing/gmock",
-      "//testing/gtest",
-      "//ui/base",
-      "//url",
     ]
   }
+}
 
+# Browser tests rely on desktop-only UI and test infrastructure.
+if (!is_android) {
   source_set("browser_tests") {
     testonly = true
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
@@ -150,109 +215,5 @@ if (!is_android) {
       "//ui/accessibility",
       "//ui/views",
     ]
-  }
-}
-
-if (is_android) {
-  source_set("bookmarks_android") {
-    sources = [ "bookmarks_ui_android.cc" ]
-    public = [ "bookmarks_ui_android.h" ]
-    deps = [
-      "//base",
-      "//chrome/app/theme:theme_resources",
-      "//ui/base",
-    ]
-  }
-
-  if (enable_webui_bookmarks) {
-    source_set("bookmarks_ui_helper_android") {
-      sources = [
-        "bookmarks_message_handler.cc",
-        "bookmarks_message_handler_android.cc",
-        "bookmarks_ui_helper_android.cc",
-      ]
-      public = [
-        "bookmarks_message_handler.h",
-        "bookmarks_message_handler_android.h",
-        "bookmarks_ui_helper_android.h",
-      ]
-      public_deps = [
-        "//base",
-        "//components/bookmarks/browser",
-        "//components/browser_apis/bookmarks:mojom",
-        "//components/prefs",
-        "//content/public/browser",
-        "//mojo/public/cpp/bindings",
-        "//ui/base/mojom",
-      ]
-      deps = [
-        "//chrome/browser/bookmarks",
-        "//chrome/browser/prefs",
-        "//chrome/browser/profiles:profile",
-        "//chrome/browser/tab_list",
-        "//chrome/browser/ui:incognito_allowed_url",
-        "//chrome/browser/ui/android/tab_model",
-        "//chrome/browser/ui/browser_window",
-        "//chrome/browser/ui/browser_window:create_browser_window",
-        "//chrome/browser/undo",
-        "//components/bookmarks/common",
-        "//components/browser_apis/bookmarks",
-        "//components/browser_apis/bookmarks:impl",
-        "//components/policy/core/common",
-        "//components/tab_groups",
-        "//components/tabs:public",
-        "//components/undo",
-        "//ui/base",
-        "//url",
-      ]
-    }
-
-    source_set("unit_tests") {
-      testonly = true
-      sources = [
-        "bookmarks_android_test_helpers.cc",
-        "bookmarks_android_test_helpers.h",
-        "bookmarks_message_handler_android_unittest.cc",
-        "bookmarks_message_handler_unittest.cc",
-        "bookmarks_ui_helper_android_unittest.cc",
-      ]
-      deps = [
-        ":bookmarks_ui_helper_android",
-        "//base",
-        "//base/test:test_support",
-        "//chrome/browser/bookmarks",
-        "//chrome/browser/profiles:profile",
-        "//chrome/browser/tab_list",
-        "//chrome/browser/tab_list:test_support",
-        "//chrome/browser/ui/android/tab_model",
-        "//chrome/browser/ui/android/tab_model:test_support",
-        "//chrome/browser/ui/browser_window",
-        "//chrome/browser/ui/browser_window:create_browser_window",
-        "//chrome/browser/ui/browser_window/test:test_support",
-        "//chrome/test:test_support",
-        "//components/bookmarks/browser",
-        "//components/bookmarks/common",
-        "//components/bookmarks/test",
-        "//components/browser_apis/bookmarks:mojom",
-        "//components/keyed_service/core",
-        "//components/policy/core/common",
-        "//components/prefs",
-        "//components/signin/public/base",
-        "//components/sync_preferences:test_support",
-        "//components/tab_groups",
-        "//components/tabs:public",
-        "//components/tabs:test_support",
-        "//content/public/browser",
-        "//content/test:test_support",
-        "//mojo/public/cpp/bindings",
-        "//testing/gmock",
-        "//testing/gtest",
-        "//ui/base",
-        "//ui/base:test_support",
-        "//ui/base/mojom",
-        "//ui/base/unowned_user_data",
-        "//url",
-      ]
-    }
   }
 }
