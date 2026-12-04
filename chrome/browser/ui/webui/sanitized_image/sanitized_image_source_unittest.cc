@@ -21,6 +21,7 @@
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
+#include "net/cookies/site_for_cookies.h"
 #include "net/http/http_status_code.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
@@ -536,3 +537,36 @@ TEST_F(SanitizedImageSourceTest, AnimatedImageWithStaticEncodeFalse) {
 }
 
 #endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+
+TEST_F(SanitizedImageSourceTest, DriveThumbnailIncludesSiteForCookies) {
+  const GURL test_url("https://drive.google.com/thumbnail?sz=w320&id=abc123");
+  base::MockCallback<content::URLDataSource::GotDataCallback> callback;
+
+  sanitized_image_source_->StartDataRequest(
+      GURL(base::StrCat({chrome::kChromeUIImageURL, "?", test_url.spec()})),
+      content::WebContents::Getter(), callback.Get());
+
+  auto* request = test_url_loader_factory_.GetPendingRequest(0);
+  ASSERT_TRUE(request);
+  EXPECT_EQ(test_url, request->request.url);
+  EXPECT_EQ(network::mojom::CredentialsMode::kInclude,
+            request->request.credentials_mode);
+  EXPECT_TRUE(request->request.site_for_cookies.IsEquivalent(
+      net::SiteForCookies::FromUrl(test_url)));
+}
+
+TEST_F(SanitizedImageSourceTest, DriveNonThumbnailOmitsCredentials) {
+  const GURL test_url("https://drive.google.com/drive/my-drive");
+  base::MockCallback<content::URLDataSource::GotDataCallback> callback;
+
+  sanitized_image_source_->StartDataRequest(
+      GURL(base::StrCat({chrome::kChromeUIImageURL, "?", test_url.spec()})),
+      content::WebContents::Getter(), callback.Get());
+
+  auto* request = test_url_loader_factory_.GetPendingRequest(0);
+  ASSERT_TRUE(request);
+  EXPECT_EQ(test_url, request->request.url);
+  EXPECT_EQ(network::mojom::CredentialsMode::kOmit,
+            request->request.credentials_mode);
+  EXPECT_TRUE(request->request.site_for_cookies.IsNull());
+}

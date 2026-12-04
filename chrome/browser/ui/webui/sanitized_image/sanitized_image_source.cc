@@ -30,6 +30,7 @@
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "ipc/constants.mojom.h"
 #include "net/base/url_util.h"
+#include "net/cookies/site_for_cookies.h"
 #include "net/http/http_response_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/resource_request.h"
@@ -83,6 +84,11 @@ bool IsGooglePhotosUrl(const GURL& url) {
     }
   }
   return false;
+}
+
+bool IsDriveThumbnailUrl(const GURL& url) {
+  return url.SchemeIs(url::kHttpsScheme) && url.host() == "drive.google.com" &&
+         url.path() == "/thumbnail";
 }
 
 }  // namespace
@@ -249,8 +255,12 @@ void SanitizedImageSource::StartImageDownload(
     content::URLDataSource::GotDataCallback callback) {
   auto request = std::make_unique<network::ResourceRequest>();
   request->url = request_attributes.image_url;
-  if (request_attributes.image_url.host() == "drive.google.com") {
+  const bool is_drive_thumbnail =
+      IsDriveThumbnailUrl(request_attributes.image_url);
+  if (is_drive_thumbnail) {
     request->credentials_mode = network::mojom::CredentialsMode::kInclude;
+    request->site_for_cookies =
+        net::SiteForCookies::FromUrl(request_attributes.image_url);
   } else {
     request->credentials_mode = network::mojom::CredentialsMode::kOmit;
   }
@@ -261,7 +271,7 @@ void SanitizedImageSource::StartImageDownload(
   }
 
   std::unique_ptr<network::SimpleURLLoader> loader;
-  if (request_attributes.image_url.host() == "drive.google.com") {
+  if (is_drive_thumbnail) {
     loader = network::SimpleURLLoader::Create(
         std::move(request),
         net::DefineNetworkTrafficAnnotation("drive_thumbnail_source", R"(
