@@ -2,8 +2,8 @@ Name: One Euro Filter
 Short Name: 1€ filter
 URL: https://github.com/casiez/OneEuroFilter
 Version: N/A
-Revision: d78925584245597f2aa9c4c01a802eb0f0b77fb9
-Update Mechanism: Manual
+Revision: 3e2b68b692be3465444057698819ac258ddcdc71
+Update Mechanism: Autoroll
 License: BSD-3-Clause
 License File: LICENSE
 Security Critical: no

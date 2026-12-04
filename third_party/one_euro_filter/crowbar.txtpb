@@ -1,13 +1,4 @@
 upstream {
-  commit: "d78925584245597f2aa9c4c01a802eb0f0b77fb9"
-  artifacts {
-    git {
-      repository: "https://github.com/casiez/OneEuroFilter"
-      commit: "d78925584245597f2aa9c4c01a802eb0f0b77fb9"
-    }
-  }
-}
-upstream {
   commit: "3e2b68b692be3465444057698819ac258ddcdc71"
   not_valid_until: "2026-12-02T22:07:34Z"
   artifacts {
