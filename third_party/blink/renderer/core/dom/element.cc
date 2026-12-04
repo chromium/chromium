@@ -1971,6 +1971,8 @@ bool Element::IsDialogInTopLayer() {
 // E.g. if there is `<button popovertarget=foo>` pointing to popover foo, but
 // foo was opened with `foo.showPopover()` (no invoker specified), then this
 // function will return nullptr.
+// With PopoverInvokerDocumentConfinement enabled, both elements must be
+// connected and in the same document; otherwise this returns nullptr.
 HTMLElement* Element::GetOpenPopoverTarget() const {
   if (!IsInTreeScope()) {
     return nullptr;
@@ -1984,6 +1986,11 @@ HTMLElement* Element::GetOpenPopoverTarget() const {
     return nullptr;
   }
   CHECK_EQ(popover->GetPopoverData()->invoker(), this);
+  if ((!isConnected() || !popover->isConnected() ||
+       &popover->GetDocument() != &GetDocument()) &&
+      RuntimeEnabledFeatures::PopoverInvokerDocumentConfinementEnabled()) {
+    return nullptr;
+  }
   if (FlatTreeTraversal::Contains(*popover, *this)) {
     // See crbug.com/542274292: if the popover contains its own invoker,
     // returning the popover will lead to loops.

@@ -4,24 +4,36 @@
 
 #include "third_party/blink/renderer/core/page/focus_controller.h"
 
+#include <initializer_list>
 #include <memory>
 
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/input/focus_type.mojom-blink.h"
+#include "third_party/blink/renderer/bindings/core/v8/frozen_array.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/core/css/properties/longhands.h"
 #include "third_party/blink/renderer/core/dom/column_pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/dom/focus_params.h"
+#include "third_party/blink/renderer/core/dom/focusable.h"
 #include "third_party/blink/renderer/core/dom/scroll_marker_group_pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/scroll_marker_pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
+#include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/html/html_slot_element.h"
+#include "third_party/blink/renderer/core/html_names.h"
+#include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/core/testing/sim/sim_request.h"
+#include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
+#include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 
 namespace blink {
 
@@ -1431,6 +1443,457 @@ TEST_F(FocusControllerTest, ActivateScrollMarkerDisposePseudoElement) {
       To<ScrollMarkerPseudoElement>(first_scroller_marker));
 
   EXPECT_FALSE(scroller->isConnected());
+}
+
+class FocusControllerSimTest : public SimTest {};
+
+TEST_F(FocusControllerSimTest,
+       FindAdjacentFocusableStaysWithinCrossOriginSubframe) {
+  ScopedSequentialFocusPrimitivesForTest feature(true);
+
+  SimRequest main_resource("https://example.com/", "text/html");
+  SimRequest sub_resource("https://sub.example.com/child.html", "text/html");
+
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <button id="parent-before">Before</button>
+    <iframe id="child-frame" src="https://sub.example.com/child.html"
+            tabindex="0"></iframe>
+    <button id="parent-after">After</button>
+  )HTML");
+  sub_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <div id="leading-box"></div>
+    <button id="child-first">First</button>
+    <div id="shadow-host"></div>
+    <input id="child-date" type="datetime-local">
+    <button id="child-last">Last</button>
+    <div id="trailing-box"></div>
+  )HTML");
+  test::RunPendingTasks();
+
+  Element* parent_before =
+      GetDocument().getElementById(AtomicString("parent-before"));
+  auto* iframe = To<HTMLIFrameElement>(
+      GetDocument().getElementById(AtomicString("child-frame")));
+  Element* parent_after =
+      GetDocument().getElementById(AtomicString("parent-after"));
+  ASSERT_TRUE(parent_before);
+  ASSERT_TRUE(iframe);
+  ASSERT_TRUE(parent_after);
+
+  auto* child_frame = DynamicTo<LocalFrame>(iframe->ContentFrame());
+  ASSERT_TRUE(child_frame);
+  ASSERT_EQ(iframe, child_frame->DeprecatedLocalOwner());
+  Document* child_doc = child_frame->GetDocument();
+  ASSERT_TRUE(child_doc);
+  ASSERT_FALSE(
+      GetDocument().GetExecutionContext()->GetSecurityOrigin()->CanAccess(
+          child_doc->GetExecutionContext()->GetSecurityOrigin()));
+  ASSERT_FALSE(child_doc->GetExecutionContext()->GetSecurityOrigin()->CanAccess(
+      GetDocument().GetExecutionContext()->GetSecurityOrigin()));
+
+  Element* leading_box = child_doc->getElementById(AtomicString("leading-box"));
+  Element* child_first = child_doc->getElementById(AtomicString("child-first"));
+  Element* shadow_host = child_doc->getElementById(AtomicString("shadow-host"));
+  Element* child_date = child_doc->getElementById(AtomicString("child-date"));
+  Element* child_last = child_doc->getElementById(AtomicString("child-last"));
+  Element* trailing_box =
+      child_doc->getElementById(AtomicString("trailing-box"));
+  ASSERT_TRUE(leading_box);
+  ASSERT_TRUE(child_first);
+  ASSERT_TRUE(shadow_host);
+  ASSERT_TRUE(child_date);
+  ASSERT_TRUE(child_last);
+  ASSERT_TRUE(trailing_box);
+
+  ShadowRoot& shadow_root =
+      shadow_host->AttachShadowRootForTesting(ShadowRootMode::kOpen);
+  shadow_root.SetInnerHTMLWithoutTrustedTypes(
+      "<button id='shadow-btn'>Shadow</button>"
+      "<span id='shadow-tail' tabindex='-1'>Tail</span>");
+  Element* shadow_btn = shadow_root.getElementById(AtomicString("shadow-btn"));
+  Element* shadow_tail =
+      shadow_root.getElementById(AtomicString("shadow-tail"));
+  ASSERT_TRUE(shadow_btn);
+  ASSERT_TRUE(shadow_tail);
+
+  FocusController& focus_controller =
+      GetDocument().GetPage()->GetFocusController();
+
+  // Intra-subframe sequential focus queries across light DOM, shadow trees, and
+  // UA shadow controls remain intact.
+  Focusable* from_doc = child_doc->documentElement()->nextFocusable();
+  ASSERT_TRUE(from_doc);
+  EXPECT_EQ(child_first, from_doc->target());
+
+  Focusable* from_leading = leading_box->nextFocusable();
+  ASSERT_TRUE(from_leading);
+  EXPECT_EQ(child_first, from_leading->target());
+
+  Focusable* from_first = child_first->nextFocusable();
+  ASSERT_TRUE(from_first);
+  EXPECT_EQ(nullptr, from_first->target());
+  ASSERT_EQ(1u, from_first->shadowHostChain().size());
+  EXPECT_EQ(shadow_host, from_first->shadowHostChain()[0].Get());
+
+  Focusable* from_shadow_btn = shadow_btn->nextFocusable();
+  ASSERT_TRUE(from_shadow_btn);
+  EXPECT_EQ(child_date, from_shadow_btn->target());
+
+  Focusable* from_shadow_tail = shadow_tail->nextFocusable();
+  ASSERT_TRUE(from_shadow_tail);
+  EXPECT_EQ(child_date, from_shadow_tail->target());
+
+  Focusable* from_date = child_date->nextFocusable();
+  ASSERT_TRUE(from_date);
+  EXPECT_EQ(child_last, from_date->target());
+
+  Focusable* from_trailing = trailing_box->previousFocusable();
+  ASSERT_TRUE(from_trailing);
+  EXPECT_EQ(child_last, from_trailing->target());
+
+  Focusable* from_last_backward = child_last->previousFocusable();
+  ASSERT_TRUE(from_last_backward);
+  EXPECT_EQ(child_date, from_last_backward->target());
+
+  Focusable* from_shadow_backward = shadow_btn->previousFocusable();
+  ASSERT_TRUE(from_shadow_backward);
+  EXPECT_EQ(child_first, from_shadow_backward->target());
+
+  // Subframe start and end boundaries must return nullptr rather than ascending
+  // into the parent document.
+  EXPECT_EQ(nullptr, focus_controller.FindAdjacentFocusableElementFrom(
+                         *child_last, mojom::blink::FocusType::kForward));
+  EXPECT_EQ(nullptr, focus_controller.FindAdjacentFocusableElementFrom(
+                         *child_first, mojom::blink::FocusType::kBackward));
+  EXPECT_EQ(nullptr, child_last->nextFocusable());
+  EXPECT_EQ(nullptr, trailing_box->nextFocusable());
+  EXPECT_EQ(nullptr, child_first->previousFocusable());
+  EXPECT_EQ(nullptr, leading_box->previousFocusable());
+  EXPECT_EQ(nullptr, child_doc->documentElement()->previousFocusable());
+
+  // Also verify boundaries when a UA shadow control or shadow root is at the
+  // start/end of the subframe, and when documentElement itself is focusable.
+  child_last->SetBooleanAttribute(html_names::kInertAttr, true);
+  EXPECT_EQ(nullptr, child_date->nextFocusable());
+
+  child_date->SetBooleanAttribute(html_names::kInertAttr, true);
+  EXPECT_EQ(nullptr, shadow_btn->nextFocusable());
+  EXPECT_EQ(nullptr, shadow_tail->nextFocusable());
+
+  child_first->SetBooleanAttribute(html_names::kInertAttr, true);
+  EXPECT_EQ(nullptr, shadow_btn->previousFocusable());
+
+  shadow_host->SetBooleanAttribute(html_names::kInertAttr, true);
+  child_doc->documentElement()->setAttribute(html_names::kTabindexAttr,
+                                             AtomicString("0"));
+  EXPECT_EQ(nullptr, child_doc->documentElement()->nextFocusable());
+  EXPECT_EQ(nullptr, child_doc->documentElement()->previousFocusable());
+  child_doc->documentElement()->removeAttribute(html_names::kTabindexAttr);
+
+  child_first->SetBooleanAttribute(html_names::kInertAttr, false);
+  shadow_host->SetBooleanAttribute(html_names::kInertAttr, false);
+  child_date->SetBooleanAttribute(html_names::kInertAttr, false);
+  child_last->SetBooleanAttribute(html_names::kInertAttr, false);
+
+  // Parent-document traversal treats the iframe element as a single stop.
+  Focusable* parent_to_frame = parent_before->nextFocusable();
+  ASSERT_TRUE(parent_to_frame);
+  EXPECT_EQ(iframe, parent_to_frame->target());
+  Focusable* frame_to_after = iframe->nextFocusable();
+  ASSERT_TRUE(frame_to_after);
+  EXPECT_EQ(parent_after, frame_to_after->target());
+  Focusable* after_to_frame = parent_after->previousFocusable();
+  ASSERT_TRUE(after_to_frame);
+  EXPECT_EQ(iframe, after_to_frame->target());
+
+  // Interactive Tab / Shift+Tab focus navigation continues to cross local frame
+  // boundaries into the parent document.
+  focus_controller.SetActive(true);
+  focus_controller.SetFocused(true);
+  child_last->Focus();
+  ASSERT_EQ(child_last, child_doc->FocusedElement());
+  EXPECT_TRUE(focus_controller.AdvanceFocus(mojom::blink::FocusType::kForward));
+  EXPECT_EQ(parent_after, GetDocument().FocusedElement());
+
+  child_first->Focus();
+  ASSERT_EQ(child_first, child_doc->FocusedElement());
+  EXPECT_TRUE(
+      focus_controller.AdvanceFocus(mojom::blink::FocusType::kBackward));
+  EXPECT_EQ(parent_before, GetDocument().FocusedElement());
+}
+
+TEST_F(FocusControllerSimTest,
+       FindAdjacentFocusableWithPopoverDocumentConfinementRollback) {
+  ScopedSequentialFocusPrimitivesForTest sequential_focus_feature(true);
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <button id="parent-invoker">Invoker</button>
+    <button id="parent-middle">Middle</button>
+    <iframe id="child-frame" srcdoc="
+      <button id='child-before'>Before</button>
+      <div id='child-popover' popover>
+        <button id='in-child-popover'>In Popover</button>
+      </div>
+      <button id='child-after'>After</button>
+    "></iframe>
+    <button id="parent-after">After Frame</button>
+  )HTML");
+  test::RunPendingTasks();
+
+  Element* parent_invoker =
+      GetDocument().getElementById(AtomicString("parent-invoker"));
+  Element* parent_middle =
+      GetDocument().getElementById(AtomicString("parent-middle"));
+  Element* parent_after =
+      GetDocument().getElementById(AtomicString("parent-after"));
+  auto* iframe = To<HTMLIFrameElement>(
+      GetDocument().getElementById(AtomicString("child-frame")));
+  ASSERT_TRUE(parent_invoker);
+  ASSERT_TRUE(parent_middle);
+  ASSERT_TRUE(parent_after);
+  ASSERT_TRUE(iframe);
+  Document* child_doc = iframe->contentDocument();
+  ASSERT_TRUE(child_doc);
+  Element* child_before =
+      child_doc->getElementById(AtomicString("child-before"));
+  Element* child_after = child_doc->getElementById(AtomicString("child-after"));
+  auto* child_popover =
+      To<HTMLElement>(child_doc->getElementById(AtomicString("child-popover")));
+  Element* in_child_popover =
+      child_doc->getElementById(AtomicString("in-child-popover"));
+  ASSERT_TRUE(child_before);
+  ASSERT_TRUE(child_after);
+  ASSERT_TRUE(child_popover);
+  ASSERT_TRUE(in_child_popover);
+  child_popover->ShowPopoverInternal(parent_invoker,
+                                     /*exception_state=*/nullptr);
+  ASSERT_TRUE(child_popover->popoverOpen());
+
+  FocusController& focus_controller =
+      GetDocument().GetPage()->GetFocusController();
+  focus_controller.SetActive(true);
+  focus_controller.SetFocused(true);
+  for (bool is_guard_enabled : {false, true}) {
+    SCOPED_TRACE(is_guard_enabled);
+    ScopedPopoverInvokerDocumentConfinementForTest popover_feature(
+        is_guard_enabled);
+
+    EXPECT_EQ(nullptr, child_after->nextFocusable());
+    EXPECT_EQ(nullptr, child_before->previousFocusable());
+    Focusable* after_popover = in_child_popover->nextFocusable();
+    Focusable* before_popover = in_child_popover->previousFocusable();
+    if (is_guard_enabled) {
+      ASSERT_TRUE(after_popover);
+      EXPECT_EQ(child_after, after_popover->target());
+      ASSERT_TRUE(before_popover);
+      EXPECT_EQ(child_before, before_popover->target());
+    } else {
+      EXPECT_EQ(nullptr, after_popover);
+      EXPECT_EQ(nullptr, before_popover);
+    }
+    Focusable* from_invoker = parent_invoker->nextFocusable();
+    if (is_guard_enabled) {
+      ASSERT_TRUE(from_invoker);
+      EXPECT_EQ(parent_middle, from_invoker->target());
+    } else {
+      EXPECT_EQ(nullptr, from_invoker);
+    }
+
+    // Rollback restores cross-document popover links for interactive focus,
+    // without letting the adjacent-focus APIs cross frame boundaries.
+    parent_invoker->Focus();
+    EXPECT_TRUE(
+        focus_controller.AdvanceFocus(mojom::blink::FocusType::kForward));
+    if (is_guard_enabled) {
+      EXPECT_EQ(parent_middle, GetDocument().FocusedElement());
+    } else {
+      EXPECT_EQ(in_child_popover, child_doc->FocusedElement());
+    }
+    in_child_popover->Focus();
+    EXPECT_TRUE(
+        focus_controller.AdvanceFocus(mojom::blink::FocusType::kBackward));
+    if (is_guard_enabled) {
+      EXPECT_EQ(child_before, child_doc->FocusedElement());
+    } else {
+      EXPECT_EQ(parent_invoker, GetDocument().FocusedElement());
+    }
+
+    child_after->Focus();
+    EXPECT_TRUE(
+        focus_controller.AdvanceFocus(mojom::blink::FocusType::kForward));
+    EXPECT_EQ(parent_after, GetDocument().FocusedElement());
+    child_before->Focus();
+    EXPECT_TRUE(
+        focus_controller.AdvanceFocus(mojom::blink::FocusType::kBackward));
+    EXPECT_EQ(parent_middle, GetDocument().FocusedElement());
+  }
+}
+
+TEST_F(FocusControllerSimTest,
+       FindAdjacentFocusableIgnoresInvalidPopoverInvokers) {
+  ScopedSequentialFocusPrimitivesForTest feature(true);
+
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <div id="parent-div-invoker">Non-focusable</div>
+    <button id="parent-invoker">Invoker</button>
+    <button id="parent-middle">Middle</button>
+    <div id="parent-popover" popover>
+      <button id="in-parent-popover">In Parent Popover</button>
+    </div>
+    <button id="parent-after">Parent After</button>
+    <iframe id="child-frame" srcdoc="
+      <div id='child-div-invoker'>Non-focusable</div>
+      <button id='child-before'>Child Before</button>
+      <div id='child-popover' popover>
+        <button id='in-child-popover'>In Child Popover</button>
+      </div>
+      <button id='child-after'>Child After</button>
+    "></iframe>
+  )HTML");
+  test::RunPendingTasks();
+
+  Element* parent_div_invoker =
+      GetDocument().getElementById(AtomicString("parent-div-invoker"));
+  Element* parent_invoker =
+      GetDocument().getElementById(AtomicString("parent-invoker"));
+  Element* parent_middle =
+      GetDocument().getElementById(AtomicString("parent-middle"));
+  auto* parent_popover = To<HTMLElement>(
+      GetDocument().getElementById(AtomicString("parent-popover")));
+  Element* in_parent_popover =
+      GetDocument().getElementById(AtomicString("in-parent-popover"));
+  Element* parent_after =
+      GetDocument().getElementById(AtomicString("parent-after"));
+  auto* iframe = To<HTMLIFrameElement>(
+      GetDocument().getElementById(AtomicString("child-frame")));
+  ASSERT_TRUE(parent_div_invoker);
+  ASSERT_TRUE(parent_invoker);
+  ASSERT_TRUE(parent_middle);
+  ASSERT_TRUE(parent_popover);
+  ASSERT_TRUE(in_parent_popover);
+  ASSERT_TRUE(parent_after);
+  ASSERT_TRUE(iframe);
+
+  Document* child_doc = iframe->contentDocument();
+  ASSERT_TRUE(child_doc);
+  Element* child_div_invoker =
+      child_doc->getElementById(AtomicString("child-div-invoker"));
+  Element* child_before =
+      child_doc->getElementById(AtomicString("child-before"));
+  auto* child_popover =
+      To<HTMLElement>(child_doc->getElementById(AtomicString("child-popover")));
+  Element* in_child_popover =
+      child_doc->getElementById(AtomicString("in-child-popover"));
+  Element* child_after = child_doc->getElementById(AtomicString("child-after"));
+  ASSERT_TRUE(child_div_invoker);
+  ASSERT_TRUE(child_before);
+  ASSERT_TRUE(child_popover);
+  ASSERT_TRUE(in_child_popover);
+  ASSERT_TRUE(child_after);
+
+  // 1) Connected same-document popover invoker reorders focus scope as
+  // expected.
+  parent_popover->ShowPopoverInternal(parent_invoker,
+                                      /*exception_state=*/nullptr);
+  ASSERT_TRUE(parent_popover->popoverOpen());
+  Focusable* same_doc_to_popover = parent_invoker->nextFocusable();
+  ASSERT_TRUE(same_doc_to_popover);
+  EXPECT_EQ(in_parent_popover, same_doc_to_popover->target());
+  Focusable* same_doc_out_of_popover = in_parent_popover->nextFocusable();
+  ASSERT_TRUE(same_doc_out_of_popover);
+  EXPECT_EQ(parent_middle, same_doc_out_of_popover->target());
+  Focusable* same_doc_back_to_invoker = in_parent_popover->previousFocusable();
+  ASSERT_TRUE(same_doc_back_to_invoker);
+  EXPECT_EQ(parent_invoker, same_doc_back_to_invoker->target());
+  parent_popover->hidePopover(ASSERT_NO_EXCEPTION);
+
+  // 2) Cross-document focusable invoker (parent -> child popover) does not
+  // link focus scopes across documents or skip the popover in its own document.
+  child_popover->ShowPopoverInternal(parent_invoker,
+                                     /*exception_state=*/nullptr);
+  ASSERT_TRUE(child_popover->popoverOpen());
+  Focusable* from_parent_invoker = parent_invoker->nextFocusable();
+  ASSERT_TRUE(from_parent_invoker);
+  EXPECT_EQ(parent_middle, from_parent_invoker->target());
+  Focusable* from_child_before = child_before->nextFocusable();
+  ASSERT_TRUE(from_child_before);
+  EXPECT_EQ(in_child_popover, from_child_before->target());
+  Focusable* from_child_popover_forward = in_child_popover->nextFocusable();
+  ASSERT_TRUE(from_child_popover_forward);
+  EXPECT_EQ(child_after, from_child_popover_forward->target());
+  Focusable* from_child_popover_backward =
+      in_child_popover->previousFocusable();
+  ASSERT_TRUE(from_child_popover_backward);
+  EXPECT_EQ(child_before, from_child_popover_backward->target());
+  child_popover->hidePopover(ASSERT_NO_EXCEPTION);
+
+  // 3) Cross-document non-focusable invoker (from documentElement forward walk
+  // and backward walk) does not cross documents.
+  child_popover->ShowPopoverInternal(parent_div_invoker,
+                                     /*exception_state=*/nullptr);
+  ASSERT_TRUE(child_popover->popoverOpen());
+  Focusable* from_parent_doc = GetDocument().documentElement()->nextFocusable();
+  ASSERT_TRUE(from_parent_doc);
+  EXPECT_EQ(parent_invoker, from_parent_doc->target());
+  EXPECT_EQ(nullptr, parent_invoker->previousFocusable());
+  child_popover->hidePopover(ASSERT_NO_EXCEPTION);
+
+  parent_popover->ShowPopoverInternal(child_div_invoker,
+                                      /*exception_state=*/nullptr);
+  ASSERT_TRUE(parent_popover->popoverOpen());
+  Focusable* from_child_doc = child_doc->documentElement()->nextFocusable();
+  ASSERT_TRUE(from_child_doc);
+  EXPECT_EQ(child_before, from_child_doc->target());
+  EXPECT_EQ(nullptr, child_before->previousFocusable());
+  parent_popover->hidePopover(ASSERT_NO_EXCEPTION);
+
+  // 4) Disconnected invoker does not crash or corrupt intra-document traversal.
+  Element* disconnected_invoker =
+      GetDocument().CreateRawElement(html_names::kButtonTag);
+  parent_popover->ShowPopoverInternal(disconnected_invoker,
+                                      /*exception_state=*/nullptr);
+  ASSERT_TRUE(parent_popover->popoverOpen());
+  Focusable* from_middle_to_popover = parent_middle->nextFocusable();
+  ASSERT_TRUE(from_middle_to_popover);
+  EXPECT_EQ(in_parent_popover, from_middle_to_popover->target());
+  Focusable* disconnected_forward = in_parent_popover->nextFocusable();
+  ASSERT_TRUE(disconnected_forward);
+  EXPECT_EQ(parent_after, disconnected_forward->target());
+  Focusable* disconnected_backward = in_parent_popover->previousFocusable();
+  ASSERT_TRUE(disconnected_backward);
+  EXPECT_EQ(parent_middle, disconnected_backward->target());
+  parent_popover->hidePopover(ASSERT_NO_EXCEPTION);
+
+  // 5) Invoker inside a detached ShadowRoot (IsInTreeScope() == true,
+  // isConnected() == false) does not crash or corrupt intra-document traversal.
+  Element* detached_host = GetDocument().CreateRawElement(html_names::kDivTag);
+  ShadowRoot& detached_shadow =
+      detached_host->AttachShadowRootForTesting(ShadowRootMode::kOpen);
+  detached_shadow.SetInnerHTMLWithoutTrustedTypes(
+      "<button id='detached-shadow-invoker'>Detached Shadow</button>");
+  Element* detached_shadow_invoker =
+      detached_shadow.getElementById(AtomicString("detached-shadow-invoker"));
+  ASSERT_TRUE(detached_shadow_invoker);
+  ASSERT_TRUE(detached_shadow_invoker->IsInTreeScope());
+  ASSERT_FALSE(detached_shadow_invoker->isConnected());
+
+  parent_popover->ShowPopoverInternal(detached_shadow_invoker,
+                                      /*exception_state=*/nullptr);
+  ASSERT_TRUE(parent_popover->popoverOpen());
+  Focusable* detached_shadow_forward = in_parent_popover->nextFocusable();
+  ASSERT_TRUE(detached_shadow_forward);
+  EXPECT_EQ(parent_after, detached_shadow_forward->target());
+  Focusable* detached_shadow_backward = in_parent_popover->previousFocusable();
+  ASSERT_TRUE(detached_shadow_backward);
+  EXPECT_EQ(parent_middle, detached_shadow_backward->target());
 }
 
 }  // namespace blink

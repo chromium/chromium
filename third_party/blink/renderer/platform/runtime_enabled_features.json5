@@ -5549,6 +5549,13 @@
       status: "stable",
     },
     {
+      // Ignores disconnected or cross-document popover/invoker links during
+      // focus traversal. Disabling restores legacy handling of those links;
+      // adjacent-focus APIs remain confined to their starting document.
+      name: "PopoverInvokerDocumentConfinement",
+      status: "stable",
+    },
+    {
       // Kill switch for requiring and consuming transient user activation in
       // the browser process when creating a form-control popup widget,
       // guarding against compromised renderers opening popups without a user

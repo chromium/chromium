@@ -112,6 +112,11 @@ class CORE_EXPORT FocusController final
   Element* FindFocusableElementForImeAutofillAndTesting(mojom::blink::FocusType,
                                                         Element&,
                                                         OwnerMap&);
+  // Returns the next or previous focusable element in sequential focus
+  // navigation order within `starting_element`'s document without changing
+  // focus or crossing frame boundaries (child frame owners are treated as
+  // single stops and traversal stops at the current document boundary).
+  // Mainly used by the Focusable interface.
   Element* FindAdjacentFocusableElementFrom(Element& starting_element,
                                             mojom::blink::FocusType type);
 

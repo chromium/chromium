@@ -1478,6 +1478,8 @@ class CORE_EXPORT Element : public ContainerNode {
   // a target, it isn't a popover, or the popover isn't open as the result of
   // this triggering element. (E.g. if the popover is just open on its own and
   // wasn't triggered by this invoker, this will return nullptr.)
+  // With PopoverInvokerDocumentConfinement enabled, both elements must be
+  // connected and in the same document; otherwise this returns nullptr.
   HTMLElement* GetOpenPopoverTarget() const;
   // Represents the current state of an interest invoker.
   enum class InterestState {

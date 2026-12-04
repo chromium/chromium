@@ -30,6 +30,8 @@
 #include <optional>
 #include <ranges>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/memory/stack_allocated.h"
 #include "third_party/blink/public/mojom/input/focus_type.mojom-blink.h"
 #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
@@ -373,7 +375,15 @@ Element* InvokerForOpenPopover(const Node* node) {
     return nullptr;
   }
   Element* invoker = popover->GetPopoverData()->invoker();
-  if (invoker && FlatTreeTraversal::Contains(*popover, *invoker)) {
+  if (!invoker) {
+    return nullptr;
+  }
+  if ((!popover->isConnected() || !invoker->isConnected() ||
+       &invoker->GetDocument() != &popover->GetDocument()) &&
+      RuntimeEnabledFeatures::PopoverInvokerDocumentConfinementEnabled()) {
+    return nullptr;
+  }
+  if (FlatTreeTraversal::Contains(*popover, *invoker)) {
     // See crbug.com/542274292: if the popover contains its own invoker, break
     // the loop here.
     return nullptr;
@@ -1650,12 +1660,25 @@ ScopedFocusNavigation GetScopeFor(Element*& owner,
   }
   return new_scope;
 }
+
+Element* EnclosingScopeOwner(ScopedFocusNavigation& current_scope,
+                             bool cross_frame_boundaries) {
+  if (!cross_frame_boundaries && IsA<Document>(current_scope.Root())) {
+    return nullptr;
+  }
+  Element* owner = current_scope.Owner();
+  if (owner && !cross_frame_boundaries &&
+      &owner->GetDocument() != &current_scope.Root()->GetDocument()) {
+    return nullptr;
+  }
+  return owner;
+}
 }  // namespace
 
 Element* FindFocusableElementAcrossFocusScopesForward(
     ScopedFocusNavigation& scope,
     FocusController::OwnerMap& owner_map,
-    bool descend_into_frames = true) {
+    bool cross_frame_boundaries = true) {
   const Element* current = scope.CurrentElement();
   Element* found = nullptr;
   if (current) {
@@ -1687,7 +1710,7 @@ Element* FindFocusableElementAcrossFocusScopesForward(
   // until we find one.
   ScopedFocusNavigation current_scope = scope;
   while (!found) {
-    Element* owner = current_scope.Owner();
+    Element* owner = EnclosingScopeOwner(current_scope, cross_frame_boundaries);
     if (!owner) {
       break;
     }
@@ -1703,7 +1726,7 @@ Element* FindFocusableElementAcrossFocusScopesForward(
       found = FindFocusableElementRecursivelyForward(current_scope, owner_map);
     }
   }
-  if (!descend_into_frames) {
+  if (!cross_frame_boundaries) {
     return found;
   }
   return FindFocusableElementDescendingDownIntoFrameDocument(
@@ -1713,7 +1736,7 @@ Element* FindFocusableElementAcrossFocusScopesForward(
 Element* FindFocusableElementAcrossFocusScopesBackward(
     ScopedFocusNavigation& scope,
     FocusController::OwnerMap& owner_map,
-    bool descend_into_frames = true) {
+    bool cross_frame_boundaries = true) {
   Element* found = FindFocusableElementRecursivelyBackward(scope, owner_map);
 
   while (found && found->GetOpenPopoverTarget()) {
@@ -1733,7 +1756,7 @@ Element* FindFocusableElementAcrossFocusScopesBackward(
   // until we find one.
   ScopedFocusNavigation current_scope = scope;
   while (!found) {
-    Element* owner = current_scope.Owner();
+    Element* owner = EnclosingScopeOwner(current_scope, cross_frame_boundaries);
     if (!owner)
       break;
     if ((IsKeyboardFocusableShadowHost(*owner) &&
@@ -1756,7 +1779,7 @@ Element* FindFocusableElementAcrossFocusScopesBackward(
     current_scope = GetScopeFor(owner, owner_map);
     found = FindFocusableElementRecursivelyBackward(current_scope, owner_map);
   }
-  if (!descend_into_frames) {
+  if (!cross_frame_boundaries) {
     return found;
   }
   return FindFocusableElementDescendingDownIntoFrameDocument(
@@ -1767,12 +1790,12 @@ Element* FindFocusableElementAcrossFocusScopes(
     mojom::blink::FocusType type,
     ScopedFocusNavigation& scope,
     FocusController::OwnerMap& owner_map,
-    bool descend_into_frames = true) {
+    bool cross_frame_boundaries = true) {
   return (type == mojom::blink::FocusType::kForward)
-             ? FindFocusableElementAcrossFocusScopesForward(scope, owner_map,
-                                                            descend_into_frames)
+             ? FindFocusableElementAcrossFocusScopesForward(
+                   scope, owner_map, cross_frame_boundaries)
              : FindFocusableElementAcrossFocusScopesBackward(
-                   scope, owner_map, descend_into_frames);
+                   scope, owner_map, cross_frame_boundaries);
 }
 
 InputDeviceCapabilities* SourceCapabilitiesForElement(
@@ -2352,6 +2375,7 @@ Element* FocusController::FindAdjacentFocusableElementFrom(
   };
 
   OwnerMap owner_map;
+  Element* found = nullptr;
   if (starting_element == document.documentElement() &&
       !ShouldVisit(starting_element)) {
     if (type == mojom::blink::FocusType::kBackward) {
@@ -2359,26 +2383,32 @@ Element* FocusController::FindAdjacentFocusableElementFrom(
     }
     ScopedFocusNavigation scope =
         ScopedFocusNavigation::CreateForDocument(document, owner_map);
-    return unwrap_ua_shadow_host(
-        FindFocusableElementRecursivelyForward(scope, owner_map));
+    found = FindFocusableElementRecursivelyForward(scope, owner_map);
+  } else {
+    // Frames are returned as a single stop (the frame owner element) rather
+    // than descending into them, and traversal stops at the current document
+    // boundary rather than ascending into an embedding frame's document: the
+    // result has to be an element of `document`, and another frame's document
+    // may be cross-origin or out-of-process.
+    const bool cross_frame_boundaries = false;
+    Element* start_ua_host = unwrap_ua_shadow_host(&starting_element);
+    ScopedFocusNavigation scope =
+        ScopedFocusNavigation::CreateFor(starting_element, owner_map);
+    found = FindFocusableElementAcrossFocusScopes(type, scope, owner_map,
+                                                  cross_frame_boundaries);
+    while (found && unwrap_ua_shadow_host(found) == start_ua_host) {
+      ScopedFocusNavigation next_scope =
+          ScopedFocusNavigation::CreateFor(*found, owner_map);
+      found = FindFocusableElementAcrossFocusScopes(type, next_scope, owner_map,
+                                                    cross_frame_boundaries);
+    }
   }
-
-  // Frames are returned as a single stop (the frame owner element) rather than
-  // descending into them: the result has to be an element of this document,
-  // and a child frame's document may be cross-origin or even out-of-process.
-  const bool descend_into_frames = false;
-  Element* start_ua_host = unwrap_ua_shadow_host(&starting_element);
-  ScopedFocusNavigation scope =
-      ScopedFocusNavigation::CreateFor(starting_element, owner_map);
-  Element* found = FindFocusableElementAcrossFocusScopes(type, scope, owner_map,
-                                                         descend_into_frames);
-  while (found && unwrap_ua_shadow_host(found) == start_ua_host) {
-    ScopedFocusNavigation next_scope =
-        ScopedFocusNavigation::CreateFor(*found, owner_map);
-    found = FindFocusableElementAcrossFocusScopes(type, next_scope, owner_map,
-                                                  descend_into_frames);
+  Element* result = unwrap_ua_shadow_host(found);
+  if (result && &result->GetDocument() != &document) {
+    CHECK(!RuntimeEnabledFeatures::PopoverInvokerDocumentConfinementEnabled());
+    return nullptr;
   }
-  return unwrap_ua_shadow_host(found);
+  return result;
 }
 
 Element* FocusController::NextFocusableElementForIme(

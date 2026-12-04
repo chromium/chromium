@@ -32,7 +32,7 @@ namespace {
 // ordered from outermost to innermost.
 HeapVector<Member<Element>> FullShadowHostChain(Element& element,
                                                 const TreeScope& caller_scope) {
-  DCHECK_EQ(&element.GetDocument(), &caller_scope.GetDocument());
+  CHECK_EQ(&element.GetDocument(), &caller_scope.GetDocument());
   Element* current = &element;
   if (auto* pseudo_element = DynamicTo<PseudoElement>(current)) {
     current = &pseudo_element->UltimateOriginatingElement();

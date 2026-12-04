@@ -169,4 +169,219 @@ promise_test(async (t) => {
   assert_focusable(fFrame.nextFocusable(), { target: ifAfter });
   assert_focusable(ifAfter.previousFocusable(), { target: frame });
 }, "nextFocusable() and previousFocusable() return the iframe itself without descending into it");
+
+promise_test(async (t) => {
+  const iframeScope = document.getElementById("iframe-scope");
+  const ifAfter = document.getElementById("if-after");
+  const subframe = document.createElement("iframe");
+  subframe.srcdoc = `
+    <!DOCTYPE html>
+    <button id="sub-first">First</button>
+    <div id="sub-host">
+      <template shadowrootmode="open">
+        <button id="sub-shadow">Shadow</button>
+        <span id="sub-tail" tabindex="-1">Tail</span>
+      </template>
+    </div>
+    <input id="sub-date" type="datetime-local">
+    <button id="sub-last">Last</button>
+  `;
+  iframeScope.insertBefore(subframe, ifAfter);
+  t.add_cleanup(() => subframe.remove());
+  await new Promise(resolve => subframe.addEventListener("load", resolve, { once: true }));
+  useScope(t, iframeScope);
+
+  const subDoc = subframe.contentDocument;
+  const subFirst = subDoc.getElementById("sub-first");
+  const subHost = subDoc.getElementById("sub-host");
+  const subShadow = subHost.shadowRoot.getElementById("sub-shadow");
+  const subTail = subHost.shadowRoot.getElementById("sub-tail");
+  const subDate = subDoc.getElementById("sub-date");
+  const subLast = subDoc.getElementById("sub-last");
+
+  assert_equals(subDoc.documentElement.previousFocusable(), null);
+  assert_focusable(subDoc.documentElement.nextFocusable(), { target: subFirst });
+  assert_equals(subFirst.previousFocusable(), null);
+
+  const fHost = subFirst.nextFocusable();
+  assert_focusable(fHost, { shadowHostChain: [subHost] });
+  assert_focusable(fHost.nextFocusable(), { target: subDate });
+  assert_focusable(subShadow.nextFocusable(), { target: subDate });
+  assert_focusable(subTail.nextFocusable(), { target: subDate });
+  assert_focusable(subDate.nextFocusable(), { target: subLast });
+  assert_equals(subLast.nextFocusable(), null);
+  assert_focusable(subLast.previousFocusable(), { target: subDate });
+  assert_focusable(subShadow.previousFocusable(), { target: subFirst });
+
+  subLast.inert = true;
+  assert_equals(subDate.nextFocusable(), null);
+  subDate.inert = true;
+  assert_equals(subShadow.nextFocusable(), null);
+  assert_equals(subTail.nextFocusable(), null);
+  subFirst.inert = true;
+  assert_equals(subShadow.previousFocusable(), null);
+  subHost.inert = true;
+  subDoc.documentElement.tabIndex = 0;
+  assert_equals(subDoc.documentElement.previousFocusable(), null);
+  assert_equals(subDoc.documentElement.nextFocusable(), null);
+}, "nextFocusable() and previousFocusable() inside a same-origin iframe stay within the iframe document");
+
+promise_test(async (t) => {
+  const iframeScope = document.getElementById("iframe-scope");
+  const frame = document.getElementById("frame");
+  if (!frame.contentDocument || !frame.contentDocument.getElementById("frame-inner")) {
+    await new Promise(resolve => frame.addEventListener("load", resolve, { once: true }));
+  }
+  useScope(t, iframeScope);
+
+  const ifBefore = document.getElementById("if-before");
+  const ifAfter = document.getElementById("if-after");
+  const frameDoc = frame.contentDocument;
+  const frameInner = frameDoc.getElementById("frame-inner");
+
+  const childPop = frameDoc.createElement("div");
+  childPop.popover = "auto";
+  const childPopBtn = frameDoc.createElement("button");
+  childPop.appendChild(childPopBtn);
+  const childTrailing = frameDoc.createElement("button");
+  frameDoc.body.append(childPop, childTrailing);
+  t.add_cleanup(() => {
+    childPop.remove();
+    childTrailing.remove();
+  });
+
+  // Cross-document invoker does not link focus scopes across documents or skip
+  // the popover within its own document.
+  childPop.showPopover({ source: ifBefore });
+  assert_focusable(ifBefore.nextFocusable(), { target: frame });
+  assert_focusable(frameInner.nextFocusable(), { target: childPopBtn });
+  assert_focusable(childPopBtn.nextFocusable(), { target: childTrailing });
+  assert_focusable(childPopBtn.previousFocusable(), { target: frameInner });
+  childPop.hidePopover();
+
+  // Detached-shadow-tree invoker does not link focus scopes or fail traversal.
+  const detachedHost = document.createElement("div");
+  const detachedRoot = detachedHost.attachShadow({ mode: "open" });
+  const detachedBtn = document.createElement("button");
+  detachedRoot.appendChild(detachedBtn);
+
+  const outerPop = document.createElement("div");
+  outerPop.popover = "auto";
+  const outerPopBtn = document.createElement("button");
+  outerPop.appendChild(outerPopBtn);
+  iframeScope.appendChild(outerPop);
+  t.add_cleanup(() => outerPop.remove());
+
+  outerPop.showPopover({ source: detachedBtn });
+  assert_focusable(ifAfter.nextFocusable(), { target: outerPopBtn });
+  assert_equals(outerPopBtn.nextFocusable(), null);
+  assert_focusable(outerPopBtn.previousFocusable(), { target: ifAfter });
+  outerPop.hidePopover();
+
+  // Connected same-document invoker reorders focus scope as expected.
+  outerPop.showPopover({ source: ifBefore });
+  assert_focusable(ifBefore.nextFocusable(), { target: outerPopBtn });
+  assert_focusable(outerPopBtn.nextFocusable(), { target: frame });
+  assert_focusable(outerPopBtn.previousFocusable(), { target: ifBefore });
+  outerPop.hidePopover();
+}, "nextFocusable() and previousFocusable() ignore cross-document and disconnected popover invokers");
+
+promise_test(async (t) => {
+  const iframeScope = document.getElementById("iframe-scope");
+  useScope(t, iframeScope);
+
+  const subdocMarkup = `<!DOCTYPE html>
+    <button id="sub-first">First</button>
+    <div id="sub-host">
+      <template shadowrootmode="open">
+        <button id="sub-shadow-btn">Shadow</button>
+        <span id="sub-shadow-end" tabindex="-1">End</span>
+      </template>
+    </div>
+    <input id="sub-date" type="datetime-local">
+    <button id="sub-last">Last</button>
+    <script>
+      window.addEventListener("message", () => {
+        let crossOriginBlocked = false;
+        try {
+          void parent.document.body;
+        } catch (e) {
+          crossOriginBlocked = (e.name === "SecurityError");
+        }
+        const first = document.getElementById("sub-first");
+        const host = document.getElementById("sub-host");
+        const shadowBtn = host.shadowRoot.getElementById("sub-shadow-btn");
+        const shadowEnd = host.shadowRoot.getElementById("sub-shadow-end");
+        const date = document.getElementById("sub-date");
+        const last = document.getElementById("sub-last");
+
+        const intraFrameOk =
+            document.documentElement.nextFocusable()?.target === first &&
+            first.nextFocusable()?.shadowHostChain[0] === host &&
+            shadowBtn.nextFocusable()?.target === date &&
+            shadowEnd.nextFocusable()?.target === date &&
+            date.nextFocusable()?.target === last &&
+            last.previousFocusable()?.target === date &&
+            shadowBtn.previousFocusable()?.target === first;
+        const firstPrev = first.previousFocusable();
+        const lastNext = last.nextFocusable();
+
+        last.inert = true;
+        const dateNextAtEnd = date.nextFocusable();
+        date.inert = true;
+        const shadowNextAtEnd = shadowBtn.nextFocusable();
+        const endNextAtEnd = shadowEnd.nextFocusable();
+        first.inert = true;
+        const shadowPrevAtStart = shadowBtn.previousFocusable();
+        host.inert = true;
+        document.documentElement.tabIndex = 0;
+        const docPrev = document.documentElement.previousFocusable();
+        const docNext = document.documentElement.nextFocusable();
+
+        parent.postMessage({
+          originIsOpaque: window.origin === "null",
+          crossOriginBlocked,
+          intraFrameOk,
+          allBoundariesNull:
+              firstPrev === null &&
+              lastNext === null &&
+              dateNextAtEnd === null &&
+              shadowNextAtEnd === null &&
+              endNextAtEnd === null &&
+              shadowPrevAtStart === null &&
+              docPrev === null &&
+              docNext === null,
+        }, "*");
+      });
+    <\/script>`;
+
+  for (const mode of ["sandbox-srcdoc", "data-url"]) {
+    const child = document.createElement("iframe");
+    t.add_cleanup(() => child.remove());
+    if (mode === "sandbox-srcdoc") {
+      child.sandbox = "allow-scripts";
+      child.srcdoc = subdocMarkup;
+    } else {
+      child.src = "data:text/html;charset=utf-8," + encodeURIComponent(subdocMarkup);
+    }
+    const loaded = new Promise(resolve => child.addEventListener("load", resolve, { once: true }));
+    document.getElementById("frame").after(child);
+    await loaded;
+
+    const replyPromise = new Promise(resolve => {
+      window.addEventListener("message", (e) => {
+        if (e.source === child.contentWindow) {
+          resolve(e.data);
+        }
+      }, { once: true });
+    });
+    child.contentWindow.postMessage("run", "*");
+    const result = await replyPromise;
+
+    assert_true(result.originIsOpaque, `${mode}: opaque origin`);
+    assert_true(result.crossOriginBlocked, `${mode}: cross-origin parent access blocked`);
+    assert_true(result.intraFrameOk, `${mode}: intra-frame traversal`);
+    assert_true(result.allBoundariesNull, `${mode}: all subframe boundaries return null`);
+  }
+}, "nextFocusable() and previousFocusable() inside cross-origin iframes stay within the subframe document");
 </script>
