@@ -477,12 +477,6 @@ inline constexpr char kCustomizeChromeRefreshDescription[] =
     "Enables the updated design of the Customize Chrome side panel on Desktop "
     "and Android desktop.";
 
-inline constexpr char kCustomizeChromeSidePanelExtensionsCardName[] =
-    "Customize Chrome Side Panel Extension Card";
-inline constexpr char kCustomizeChromeSidePanelExtensionsCardDescription[] =
-    "If enabled, shows an extension card within the Customize Chrome Side "
-    "Panel for access to the Chrome Web Store extensions.";
-
 inline constexpr char kCustomizeChromeWallpaperSearchName[] =
     "Customize Chrome Wallpaper Search";
 inline constexpr char kCustomizeChromeWallpaperSearchDescription[] =

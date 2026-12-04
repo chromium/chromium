@@ -8982,12 +8982,6 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_VALUE_TYPE(ntp_features::kNtpCustomizeWebUiAndroid)},
 
 #if !BUILDFLAG(IS_ANDROID)
-    {"customize-chrome-side-panel-extensions-card",
-     flag_descriptions::kCustomizeChromeSidePanelExtensionsCardName,
-     flag_descriptions::kCustomizeChromeSidePanelExtensionsCardDescription,
-     kOsDesktop,
-     FEATURE_VALUE_TYPE(ntp_features::kCustomizeChromeSidePanelExtensionsCard)},
-
     {"customize-chrome-wallpaper-search",
      flag_descriptions::kCustomizeChromeWallpaperSearchName,
      flag_descriptions::kCustomizeChromeWallpaperSearchDescription, kOsDesktop,
