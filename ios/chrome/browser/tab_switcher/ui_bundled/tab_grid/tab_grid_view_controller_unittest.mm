@@ -7,6 +7,7 @@
 #import "base/test/metrics/user_action_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/layout_state_test_passkey_factory.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/tab_grid_state.h"
@@ -20,6 +21,7 @@
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_container_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/incognito/incognito_grid_view_controller.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/pinned_tabs/pinned_tabs_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/pinned_tabs/pinned_tabs_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_mutator.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_bottom_toolbar.h"
@@ -382,6 +384,121 @@ TEST_F(TabGridViewControllerTest, InsetsAccountForAppBarInPortrait) {
   EXPECT_GT(bottom_toolbar_height, 0);
   EXPECT_EQ(incognito_grid.contentInsets.bottom,
             AppBarHeightPortrait() + bottom_toolbar_height);
+}
+
+// Tests that the bottom toolbar and pinned tabs clear the bottom App Bar via
+// constraint constants without adding a tracking layout guide, including when
+// `layoutState` is assigned before `viewDidLoad` and when assistant/floaty
+// state or App Bar position changes.
+TEST_F(TabGridViewControllerTest, BottomToolbarClearsAppBarWithoutLayoutGuide) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kChromeNextIa, kAssistantContainer, kIOSGeminiBottomSheetMigration},
+      {kFiveButtonAppBarLayout});
+  InitializeViewController(TabGridPageConfiguration::kAllPagesEnabled);
+
+  // Assign and mutate `layoutState` before loading the view (matching
+  // `TabGridCoordinator -start`) to verify pre-viewDidLoad observers don't
+  // crash and initial constraints pick up the current App Bar position.
+  SceneLayoutState* layout_state = [[SceneLayoutState alloc] init];
+  view_controller_.layoutState = layout_state;
+  [layout_state setAppBarPosition:AppBarPosition::kBottom
+                          passKey:layout_state::LayoutStateTestPassKeyFactory::
+                                      CreateSceneKey()];
+  EXPECT_FALSE(view_controller_.isViewLoaded);
+
+  UIView* root_view = view_controller_.view;
+  for (UILayoutGuide* guide in root_view.layoutGuides) {
+    EXPECT_FALSE([guide isKindOfClass:[FrameLayoutGuide class]]);
+  }
+
+  auto find_bottom_constraint = ^NSLayoutConstraint*(UIView* item) {
+    for (NSLayoutConstraint* constraint in root_view.constraints) {
+      if (constraint.firstItem == item &&
+          constraint.firstAttribute == NSLayoutAttributeBottom &&
+          constraint.active) {
+        return constraint;
+      }
+    }
+    return nil;
+  };
+
+  NSLayoutConstraint* bottom_constraint =
+      find_bottom_constraint(view_controller_.bottomToolbar);
+  ASSERT_NE(nil, bottom_constraint);
+  EXPECT_EQ(root_view, bottom_constraint.secondItem);
+
+  const CGFloat full_height = CurrentAppBarHeightPortrait(
+      /*gemini_floaty_invoked=*/NO, /*app_bar_locked_in_fullscreen=*/NO);
+  const CGFloat compact_height = CurrentAppBarHeightPortrait(
+      /*gemini_floaty_invoked=*/NO, /*app_bar_locked_in_fullscreen=*/YES);
+  ASSERT_NE(full_height, compact_height);
+  EXPECT_EQ(-full_height, bottom_constraint.constant);
+
+  // Assistant container invocation shrinks the portrait App Bar height.
+  [layout_state
+      setAssistantContainerInvoked:YES
+                           passKey:layout_state::LayoutStateTestPassKeyFactory::
+                                       CreateAssistantKey()];
+  EXPECT_EQ(-compact_height, bottom_constraint.constant);
+
+  [layout_state
+      setAssistantContainerInvoked:NO
+                           passKey:layout_state::LayoutStateTestPassKeyFactory::
+                                       CreateAssistantKey()];
+  EXPECT_EQ(-full_height, bottom_constraint.constant);
+
+  // Gemini floaty invocation also shrinks the portrait App Bar height.
+  [layout_state
+      setGeminiFloatyInvoked:YES
+                     passKey:layout_state::LayoutStateTestPassKeyFactory::
+                                 CreateAssistantKey()];
+  EXPECT_EQ(-CurrentAppBarHeightPortrait(/*gemini_floaty_invoked=*/YES,
+                                         /*app_bar_locked_in_fullscreen=*/NO),
+            bottom_constraint.constant);
+
+  [layout_state
+      setGeminiFloatyInvoked:NO
+                     passKey:layout_state::LayoutStateTestPassKeyFactory::
+                                 CreateAssistantKey()];
+  EXPECT_EQ(-full_height, bottom_constraint.constant);
+
+  const BOOL pinned_tabs_enabled = IsPinnedTabsEnabled();
+  UIView* pinned_view = pinned_tabs_enabled
+                            ? view_controller_.pinnedTabsViewController.view
+                            : nil;
+  if (pinned_tabs_enabled) {
+    view_controller_.bottomToolbar.hidden = YES;
+    [root_view setNeedsLayout];
+    [root_view layoutIfNeeded];
+
+    NSLayoutConstraint* pinned_constraint = find_bottom_constraint(pinned_view);
+    ASSERT_NE(nil, pinned_constraint);
+    EXPECT_EQ(root_view, pinned_constraint.secondItem);
+    EXPECT_EQ(-(kPinnedViewBottomPadding + full_height),
+              pinned_constraint.constant);
+  }
+
+  [layout_state setAppBarPosition:AppBarPosition::kLeft
+                          passKey:layout_state::LayoutStateTestPassKeyFactory::
+                                      CreateSceneKey()];
+  EXPECT_EQ(0, bottom_constraint.constant);
+
+  if (pinned_tabs_enabled) {
+    NSLayoutConstraint* pinned_constraint = find_bottom_constraint(pinned_view);
+    ASSERT_NE(nil, pinned_constraint);
+    EXPECT_EQ(root_view.safeAreaLayoutGuide, pinned_constraint.secondItem);
+    EXPECT_EQ(-kPinnedViewBottomPadding, pinned_constraint.constant);
+
+    // Showing the bottom toolbar re-anchors pinned tabs to the toolbar top.
+    view_controller_.bottomToolbar.hidden = NO;
+    [root_view setNeedsLayout];
+    [root_view layoutIfNeeded];
+    pinned_constraint = find_bottom_constraint(pinned_view);
+    ASSERT_NE(nil, pinned_constraint);
+    EXPECT_EQ(view_controller_.bottomToolbar, pinned_constraint.secondItem);
+    EXPECT_EQ(-kPinnedViewBottomPadding, pinned_constraint.constant);
+  }
 }
 
 // Tests that `accessibilityElements` is reset to nil when inactive tabs are

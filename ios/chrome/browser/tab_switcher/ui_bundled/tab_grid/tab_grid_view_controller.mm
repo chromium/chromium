@@ -181,11 +181,8 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   TabGridToolbarBackgroundView* _topToolbarBackground;
   TabGridToolbarBackgroundView* _bottomToolbarBackground;
 
-  // The constraints for the bottom anchor of the bottom toolbar.
+  // The constraint for the bottom anchor of the bottom toolbar.
   NSLayoutConstraint* _bottomToolbarBottomConstraint;
-  NSLayoutConstraint* _bottomToolbarAppBarConstraint;
-  // The layout guide for the AppBar.
-  UILayoutGuide* _appBarGuide;
   // Tracks the last known visibility of the bottom toolbar used for pinned
   // tabs.
   BOOL _bottomToolbarHiddenForPinnedTabs;
@@ -213,6 +210,7 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
     [_layoutState addObserver:self];
   }
   _bottomToolbar.layoutState = layoutState;
+  [self updateAppBarBottomConstraints];
 }
 
 - (void)setBottomToolbar:(TabGridBottomToolbar*)bottomToolbar {
@@ -338,24 +336,12 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
 
 - (void)viewDidLayoutSubviews {
   [super viewDidLayoutSubviews];
-  if (IsChromeNextIaEnabled()) {
-    if (self.layoutState.appBarPosition == AppBarPosition::kBottom) {
-      _bottomToolbarBottomConstraint.active = NO;
-      _bottomToolbarAppBarConstraint.active = YES;
-    } else {
-      _bottomToolbarAppBarConstraint.active = NO;
-      _bottomToolbarBottomConstraint.active = YES;
-      _bottomToolbarBottomConstraint.constant = 0;
-    }
-  }
 
   // Modify Incognito and Regular Tabs Insets.
   [self setInsetForGridViews];
 
   if (IsPinnedTabsEnabled()) {
-    BOOL isBottomToolbarHidden = self.bottomToolbar.hidden;
-    if (isBottomToolbarHidden != _bottomToolbarHiddenForPinnedTabs) {
-      _bottomToolbarHiddenForPinnedTabs = isBottomToolbarHidden;
+    if (self.bottomToolbar.hidden != _bottomToolbarHiddenForPinnedTabs) {
       [self updatePinnedTabsViewControllerConstraints];
     }
   }
@@ -637,6 +623,37 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
 }
 
 #pragma mark - Private
+
+// Returns the bottom offset needed to clear the App Bar in portrait, or 0 when
+// the App Bar is not at the bottom.
+- (CGFloat)appBarBottomOffset {
+  if (!IsChromeNextIaEnabled()) {
+    return 0;
+  }
+  SceneLayoutState* layoutState = self.layoutState;
+  if (layoutState.appBarPosition != AppBarPosition::kBottom) {
+    return 0;
+  }
+  return CurrentAppBarHeightPortrait(layoutState.geminiFloatyInvoked,
+                                     layoutState.assistantContainerInvoked);
+}
+
+// Updates the bottom toolbar and pinned tabs constraints to clear the App Bar.
+- (void)updateAppBarBottomConstraints {
+  if (!self.isViewLoaded) {
+    return;
+  }
+  CGFloat newConstant = -[self appBarBottomOffset];
+  if (_bottomToolbarBottomConstraint.constant == newConstant) {
+    return;
+  }
+  _bottomToolbarBottomConstraint.constant = newConstant;
+  // When the bottom toolbar is visible, pinned tabs are anchored to its
+  // `topAnchor` and follow `_bottomToolbarBottomConstraint` automatically.
+  if (IsPinnedTabsEnabled() && self.bottomToolbar.hidden) {
+    [self updatePinnedTabsViewControllerConstraints];
+  }
+}
 
 // Returns YES if the bottom toolbar edge background should be created.
 - (BOOL)shouldCreateBottomBackground {
@@ -1004,36 +1021,19 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   UIView* bottomToolbar = self.bottomToolbar;
   CHECK(bottomToolbar);
 
-  if (IsChromeNextIaEnabled()) {
-    [self.view addSubview:bottomToolbar];
+  [self.view addSubview:bottomToolbar];
 
-    _bottomToolbarBottomConstraint = [bottomToolbar.bottomAnchor
-        constraintEqualToAnchor:self.view.bottomAnchor];
+  _bottomToolbarBottomConstraint = [bottomToolbar.bottomAnchor
+      constraintEqualToAnchor:self.view.bottomAnchor
+                     constant:-[self appBarBottomOffset]];
 
-    _appBarGuide = [self.layoutGuideCenter makeLayoutGuideNamed:kAppBarGuide];
-    [self.view addLayoutGuide:_appBarGuide];
-    _bottomToolbarAppBarConstraint = [bottomToolbar.bottomAnchor
-        constraintEqualToAnchor:_appBarGuide.topAnchor];
-
-    [NSLayoutConstraint activateConstraints:@[
-      [bottomToolbar.leadingAnchor
-          constraintEqualToAnchor:self.view.leadingAnchor],
-      [bottomToolbar.trailingAnchor
-          constraintEqualToAnchor:self.view.trailingAnchor],
-      _bottomToolbarBottomConstraint,
-    ]];
-  } else {
-    [self.view addSubview:bottomToolbar];
-
-    [NSLayoutConstraint activateConstraints:@[
-      [bottomToolbar.bottomAnchor
-          constraintEqualToAnchor:self.view.bottomAnchor],
-      [bottomToolbar.leadingAnchor
-          constraintEqualToAnchor:self.view.leadingAnchor],
-      [bottomToolbar.trailingAnchor
-          constraintEqualToAnchor:self.view.trailingAnchor],
-    ]];
-  }
+  [NSLayoutConstraint activateConstraints:@[
+    [bottomToolbar.leadingAnchor
+        constraintEqualToAnchor:self.view.leadingAnchor],
+    [bottomToolbar.trailingAnchor
+        constraintEqualToAnchor:self.view.trailingAnchor],
+    _bottomToolbarBottomConstraint,
+  ]];
 
   [self.layoutGuideCenter referenceView:bottomToolbar
                               underName:kTabGridBottomToolbarGuide];
@@ -1056,7 +1056,6 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   [pinnedTabsViewController didMoveToParentViewController:self];
 
   [self updatePinnedTabsViewControllerConstraints];
-  _bottomToolbarHiddenForPinnedTabs = self.bottomToolbar.hidden;
 }
 
 - (void)configureViewControllerForCurrentSizeClassesAndPage {
@@ -2080,14 +2079,18 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   BOOL compactLayout = [self shouldUseCompactLayout];
 
   BOOL bottomToolbarHidden = self.bottomToolbar.hidden;
-  BOOL useAppBar = IsChromeNextIaEnabled() && bottomToolbarHidden &&
-                   self.layoutState.appBarPosition == AppBarPosition::kBottom &&
-                   _appBarGuide != nil;
+  _bottomToolbarHiddenForPinnedTabs = bottomToolbarHidden;
 
   NSLayoutYAxisAnchor* bottomAnchor = self.bottomToolbar.topAnchor;
+  CGFloat bottomConstant = -kPinnedViewBottomPadding;
   if (bottomToolbarHidden) {
-    bottomAnchor = useAppBar ? _appBarGuide.topAnchor
-                             : self.view.safeAreaLayoutGuide.bottomAnchor;
+    CGFloat appBarOffset = [self appBarBottomOffset];
+    if (appBarOffset > 0) {
+      bottomAnchor = self.view.bottomAnchor;
+      bottomConstant -= appBarOffset;
+    } else {
+      bottomAnchor = self.view.safeAreaLayoutGuide.bottomAnchor;
+    }
   }
 
   if (compactLayout) {
@@ -2098,9 +2101,8 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
       [pinnedView.trailingAnchor
           constraintEqualToAnchor:self.view.trailingAnchor
                          constant:-kPinnedViewHorizontalPadding],
-      [pinnedView.bottomAnchor
-          constraintEqualToAnchor:bottomAnchor
-                         constant:-kPinnedViewBottomPadding],
+      [pinnedView.bottomAnchor constraintEqualToAnchor:bottomAnchor
+                                              constant:bottomConstant],
     ]];
   } else {
     [pinnedTabsConstraints addObjectsFromArray:@[
@@ -2109,9 +2111,8 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
       [pinnedView.widthAnchor
           constraintEqualToAnchor:self.view.widthAnchor
                        multiplier:kPinnedViewMaxWidthInPercent],
-      [pinnedView.bottomAnchor
-          constraintEqualToAnchor:bottomAnchor
-                         constant:-kPinnedViewBottomPadding],
+      [pinnedView.bottomAnchor constraintEqualToAnchor:bottomAnchor
+                                              constant:bottomConstant],
     ]];
   }
 
@@ -2180,10 +2181,21 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
 
 - (void)layoutState:(SceneLayoutState*)layoutState
     didChangeAppBarPosition:(AppBarPosition)appBarPosition {
-  if (IsPinnedTabsEnabled()) {
-    [self updatePinnedTabsViewControllerConstraints];
+  if (!self.isViewLoaded) {
+    return;
   }
+  [self updateAppBarBottomConstraints];
   [self setInsetForGridViews];
+}
+
+- (void)layoutState:(SceneLayoutState*)layoutState
+    didChangeAssistantContainerInvoked:(BOOL)assistantContainerInvoked {
+  [self updateAppBarBottomConstraints];
+}
+
+- (void)layoutState:(SceneLayoutState*)layoutState
+    didChangeGeminiFloatyInvoked:(BOOL)geminiFloatyInvoked {
+  [self updateAppBarBottomConstraints];
 }
 
 - (id<UIContextMenuInteractionAnimating>)activeContextMenuAnimator {
