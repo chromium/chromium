@@ -31,6 +31,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/metrics_hashes.h"
 #include "base/metrics/persistent_memory_allocator.h"
+#include "base/metrics/ranges_manager.h"
 #include "base/metrics/sample_vector.h"
 #include "base/metrics/sparse_histogram.h"
 #include "base/metrics/statistics_recorder.h"
@@ -618,6 +619,48 @@ TEST_F(PersistentHistogramAllocatorTest,
     EXPECT_NE(0u, ref);
     EXPECT_EQ(valid_name, histogram->histogram_name());
   }
+}
+
+TEST_F(PersistentHistogramAllocatorTest,
+       AllocateHistogramReusesProvidedBucketRanges) {
+  GlobalHistogramAllocator* global_allocator = GlobalHistogramAllocator::Get();
+  ASSERT_TRUE(global_allocator);
+
+  // Attach a custom RangesManager to verify `AllocateHistogram()` reuses the
+  // caller's `bucket_ranges` directly instead of recovering and registering a
+  // duplicate `BucketRanges` through `ranges_manager_`.
+  RangesManager* ranges_manager = new RangesManager();
+  global_allocator->SetRangesManager(ranges_manager);
+
+  auto ranges = std::make_unique<BucketRanges>(4);
+  ranges->set_range(0, 0);
+  ranges->set_range(1, 1);
+  ranges->set_range(2, 10);
+  ranges->set_range(3, HistogramBase::kSampleType_MAX);
+  ranges->ResetChecksum();
+  const BucketRanges* registered_ranges =
+      StatisticsRecorder::RegisterOrDeleteDuplicateRanges(ranges.release());
+
+  constexpr std::string_view kName = "ReusedBucketRangesMetric";
+  const uint64_t name_hash = HashMetricName(kName);
+  PersistentHistogramAllocator::Reference ref = 0;
+  std::unique_ptr<HistogramBase> histogram =
+      global_allocator->AllocateHistogram(
+          HISTOGRAM, kName, name_hash, 1, 10, registered_ranges,
+          HistogramBase::kUmaTargetedHistogramFlag, &ref);
+  const bool ranges_manager_empty = ranges_manager->GetBucketRanges().empty();
+  ranges_manager = nullptr;
+  global_allocator->SetRangesManager(nullptr);
+
+  ASSERT_TRUE(histogram);
+  EXPECT_NE(0u, ref);
+  EXPECT_TRUE(ranges_manager_empty);
+  EXPECT_EQ(registered_ranges,
+            static_cast<const Histogram*>(histogram.get())->bucket_ranges());
+  EXPECT_EQ(name_hash, histogram->name_hash());
+  EXPECT_EQ(
+      HistogramBase::kUmaTargetedHistogramFlag | HistogramBase::kIsPersistent,
+      histogram->flags());
 }
 
 // Verify that when merging histograms from an allocator with the global

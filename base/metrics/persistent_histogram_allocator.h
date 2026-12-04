@@ -5,6 +5,8 @@
 #ifndef BASE_METRICS_PERSISTENT_HISTOGRAM_ALLOCATOR_H_
 #define BASE_METRICS_PERSISTENT_HISTOGRAM_ALLOCATOR_H_
 
+#include <stdint.h>
+
 #include <atomic>
 #include <map>
 #include <memory>
@@ -330,7 +332,7 @@ class BASE_EXPORT PersistentHistogramAllocator {
   // register BucketRanges. Takes ownership of the passed `ranges_manager`.
   //
   // WARNING: Since histograms may be created from `this` from multiple threads,
-  // for example through a direct call to CreateHistogram(), or while iterating
+  // for example through a direct call to GetHistogram(), or while iterating
   // through `this`, then the passed manager may also be accessed concurrently.
   // Hence, care must be taken to ensure that either:
   //   1) The passed manager is threadsafe (see ThreadSafeRangesManager), or
@@ -349,16 +351,20 @@ class BASE_EXPORT PersistentHistogramAllocator {
   }
 
  private:
-  // Create a histogram based on saved (persistent) information about it.
-  // `histogram_data_ptr` refers to a variable length structure, ending
-  // with the histogram name. `name` holds either a durable view into
+  // Creates a histogram backed by persistent memory from already-validated
+  // local inputs. `name` holds either a durable view into
   // `histogram_data_ptr->name` (when allocating locally) or a private copy
-  // (when reading from potentially untrusted shared memory), and `name_hash`
-  // must match `HashMetricName` of `name`.
+  // (when recovering from potentially untrusted shared memory), and `name_hash`
+  // must match `HashMetricName` of `name`. `ranges` must be null for
+  // `SPARSE_HISTOGRAM` and a valid canonical `BucketRanges` for numeric
+  // histogram types.
   std::unique_ptr<HistogramBase> CreateHistogram(
       PersistentHistogramData* histogram_data_ptr,
+      HistogramType histogram_type,
+      int32_t flags,
       HistogramBase::NameStorage name,
-      uint64_t name_hash);
+      uint64_t name_hash,
+      const BucketRanges* ranges);
 
   // Returns true if the persistent histogram at `ref` may have unlogged
   // samples (or if `ref` cannot be resolved to a PersistentHistogramData, so
