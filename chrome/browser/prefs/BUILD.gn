@@ -554,10 +554,6 @@ source_set("util_impl") {
   if (is_chromeos) {
     deps += [ "//ash/constants" ]
   }
-
-  if (is_android) {
-    deps += [ "//chrome/browser/flags:flags_android" ]
-  }
 }
 
 source_set("unit_tests") {
@@ -624,9 +620,7 @@ source_set("unit_tests") {
     "//url",
   ]
 
-  if (is_android) {
-    deps += [ "//chrome/browser/flags:flags_android" ]
-  } else {
+  if (!is_android) {
     sources += [ "persistent_renderer_prefs_unittest.cc" ]
   }
 

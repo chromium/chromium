@@ -20,7 +20,6 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
-#include "chrome/browser/flags/android/chrome_feature_list.h"
 #else
 #include "chrome/browser/ui/startup/startup_tab.h"
 #endif
@@ -75,10 +74,8 @@ SessionStartupPref::Type SessionStartupPref::GetDefaultStartupType() {
   }
 #elif BUILDFLAG(IS_ANDROID)
   // On Android desktop, restoring the last session is the default startup
-  // behavior when the restore-on-startup pref is synced.
-  if (base::android::device_info::is_desktop() &&
-      base::FeatureList::IsEnabled(
-          chrome::android::kSyncRestoreOnStartupPref)) {
+  // behavior.
+  if (base::android::device_info::is_desktop()) {
     return SessionStartupPref::LAST;
   }
 #endif

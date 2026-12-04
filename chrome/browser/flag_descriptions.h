@@ -1486,11 +1486,6 @@ inline constexpr char kOnStartupSettingsUiDesktopName[] =
 inline constexpr char kOnStartupSettingsUiDesktopDescription[] =
     "Enables the On startup settings UI surface on desktop Android.";
 
-inline constexpr char kSyncRestoreOnStartupPrefName[] =
-    "Sync Restore On Startup Pref";
-inline constexpr char kSyncRestoreOnStartupPrefDescription[] =
-    "Enables syncing of the session restore-on-startup preference on Android.";
-
 inline constexpr char kSettingsIaReorganizationName[] =
     "Settings IA Reorganization";
 inline constexpr char kSettingsIaReorganizationDescription[] =

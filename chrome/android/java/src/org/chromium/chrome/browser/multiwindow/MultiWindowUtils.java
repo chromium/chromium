@@ -1664,15 +1664,6 @@ public class MultiWindowUtils implements ActivityStateListener {
     }
 
     /**
-     * Returns whether syncing the session restore-on-startup user preference is enabled.
-     *
-     * @return {@code true} if the feature is enabled; {@code false} otherwise.
-     */
-    public static boolean isRestoreOnStartupPrefSyncEnabled() {
-        return ChromeFeatureList.sSyncRestoreOnStartupPref.isEnabled() && DeviceInfo.isDesktop();
-    }
-
-    /**
      * Returns whether the On startup settings UI feature is enabled on desktop.
      *
      * @return {@code true} if the feature is enabled; {@code false} otherwise.
@@ -1688,7 +1679,7 @@ public class MultiWindowUtils implements ActivityStateListener {
      * @return {@code true} if supported; {@code false} otherwise.
      */
     public static boolean isRestoreOnStartupPrefSupported() {
-        return isRestoreOnStartupPrefSyncEnabled() || isOnStartupSettingsUiDesktopEnabled();
+        return DeviceInfo.isDesktop();
     }
 
     /**

@@ -16,8 +16,6 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
-#include "base/test/scoped_feature_list.h"
-#include "chrome/browser/flags/android/chrome_feature_list.h"
 #endif
 
 // Unit tests for SessionStartupPref.
@@ -45,22 +43,12 @@ TEST_F(SessionStartupPrefTest, DefaultStartupType) {
   EXPECT_EQ(SessionStartupPref::LAST,
             SessionStartupPref::GetDefaultStartupType());
 #elif BUILDFLAG(IS_ANDROID)
+  // Verify that Android desktop defaults to restoring the last session.
   base::android::device_info::set_is_desktop_for_testing(true);
-  {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndEnableFeature(
-        chrome::android::kSyncRestoreOnStartupPref);
-    EXPECT_EQ(SessionStartupPref::LAST,
-              SessionStartupPref::GetDefaultStartupType());
-  }
-  {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndDisableFeature(
-        chrome::android::kSyncRestoreOnStartupPref);
-    EXPECT_EQ(SessionStartupPref::DEFAULT,
-              SessionStartupPref::GetDefaultStartupType());
-  }
+  EXPECT_EQ(SessionStartupPref::LAST,
+            SessionStartupPref::GetDefaultStartupType());
 
+  // Verify that non-desktop Android uses the default startup type.
   base::android::device_info::set_is_desktop_for_testing(false);
   EXPECT_EQ(SessionStartupPref::DEFAULT,
             SessionStartupPref::GetDefaultStartupType());

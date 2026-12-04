@@ -66,10 +66,7 @@ import java.util.concurrent.TimeUnit;
 
 /** Unit tests for {@link TabbedStartupWindowPolicyDelegate}. */
 @RunWith(BaseRobolectricTestRunner.class)
-@EnableFeatures({
-    ChromeFeatureList.SESSION_RESTORE_AFTER_CRASH,
-    ChromeFeatureList.SYNC_RESTORE_ON_STARTUP_PREF
-})
+@EnableFeatures(ChromeFeatureList.SESSION_RESTORE_AFTER_CRASH)
 public class TabbedStartupWindowPolicyDelegateUnitTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 

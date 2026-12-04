@@ -516,7 +516,6 @@ public class MultiInstanceManagerApi31UnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.SYNC_RESTORE_ON_STARTUP_PREF)
     public void testAllocInstanceId_restoreOnStartup_newTabAllocatesNewId() {
         DeviceInfo.setIsDesktopForTesting(true);
 
@@ -540,7 +539,6 @@ public class MultiInstanceManagerApi31UnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.SYNC_RESTORE_ON_STARTUP_PREF)
     public void testAllocInstanceId_restoreOnStartup_UrlsAllocatesNewId() {
         DeviceInfo.setIsDesktopForTesting(true);
 
