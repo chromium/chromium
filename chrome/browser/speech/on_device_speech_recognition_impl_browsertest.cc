@@ -635,6 +635,71 @@ IN_PROC_BROWSER_TEST_F(OnDeviceSpeechRecognitionImplBrowserTest,
                      media::mojom::AvailabilityStatus::kAvailable));
 }
 
+IN_PROC_BROWSER_TEST_F(OnDeviceSpeechRecognitionImplBrowserTest,
+                       ChineseTraditionalAndSimplified) {
+  NavigateToUrl("foo.com");
+
+  // Unmask both Chinese locales so origin masking cannot hide false kAvailable
+  // results for the uninstalled variant.
+  GURL url = embedded_https_test_server().GetURL("foo.com", "/empty.html");
+  HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile())
+      ->SetContentSettingDefaultScope(url, url,
+                                      ContentSettingsType::MEDIASTREAM_MIC,
+                                      CONTENT_SETTING_ALLOW);
+  browser()->GetProfile()->GetPrefs()->SetString(
+      language::prefs::kAcceptLanguages, "cmn-Hant-TW,cmn-Hans-CN");
+
+  base::test::TestFuture<bool> install_tw_future;
+  on_device_speech_recognition()->Install(
+      {"cmn-Hant-TW"}, media::mojom::SpeechRecognitionQuality::kCommand,
+      install_tw_future.GetCallback());
+  speech::SodaInstaller::GetInstance()->NotifySodaInstalledForTesting();
+  speech::SodaInstaller::GetInstance()->NotifySodaInstalledForTesting(
+      speech::LanguageCode::kZhTw);
+  EXPECT_TRUE(install_tw_future.Get());
+
+  base::test::TestFuture<media::mojom::AvailabilityStatus> tw_future;
+  on_device_speech_recognition()->Available(
+      {"cmn-Hant-TW"}, media::mojom::SpeechRecognitionQuality::kCommand,
+      tw_future.GetCallback());
+  EXPECT_EQ(tw_future.Get(), media::mojom::AvailabilityStatus::kAvailable);
+
+  base::test::TestFuture<media::mojom::AvailabilityStatus> cn_future;
+  on_device_speech_recognition()->Available(
+      {"cmn-Hans-CN"}, media::mojom::SpeechRecognitionQuality::kCommand,
+      cn_future.GetCallback());
+  EXPECT_EQ(cn_future.Get(), media::mojom::AvailabilityStatus::
+                                 kDownloadableWithoutTransientUserActivation);
+
+  // Verify the reverse direction: installing only Simplified Chinese must not
+  // report Traditional Chinese as available.
+  speech::SodaInstaller::GetInstance()->UninstallSodaForTesting();
+  base::test::TestFuture<bool> install_cn_future;
+  on_device_speech_recognition()->Install(
+      {"cmn-Hans-CN"}, media::mojom::SpeechRecognitionQuality::kCommand,
+      install_cn_future.GetCallback());
+  speech::SodaInstaller::GetInstance()->NotifySodaInstalledForTesting();
+  speech::SodaInstaller::GetInstance()->NotifySodaInstalledForTesting(
+      speech::LanguageCode::kZhCn);
+  EXPECT_TRUE(install_cn_future.Get());
+
+  base::test::TestFuture<media::mojom::AvailabilityStatus> cn_installed_future;
+  on_device_speech_recognition()->Available(
+      {"cmn-Hans-CN"}, media::mojom::SpeechRecognitionQuality::kCommand,
+      cn_installed_future.GetCallback());
+  EXPECT_EQ(cn_installed_future.Get(),
+            media::mojom::AvailabilityStatus::kAvailable);
+
+  base::test::TestFuture<media::mojom::AvailabilityStatus>
+      tw_uninstalled_future;
+  on_device_speech_recognition()->Available(
+      {"cmn-Hant-TW"}, media::mojom::SpeechRecognitionQuality::kCommand,
+      tw_uninstalled_future.GetCallback());
+  EXPECT_EQ(tw_uninstalled_future.Get(),
+            media::mojom::AvailabilityStatus::
+                kDownloadableWithoutTransientUserActivation);
+}
+
 // Verify that passing in empty parameters work as expected.
 IN_PROC_BROWSER_TEST_F(OnDeviceSpeechRecognitionImplBrowserTest,
                        EmptyParameters) {

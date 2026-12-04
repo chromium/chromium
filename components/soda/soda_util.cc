@@ -4,10 +4,11 @@
 
 #include "components/soda/soda_util.h"
 
-#include <string>
+#include <algorithm>
+#include <optional>
+#include <string_view>
 
 #include "base/feature_list.h"
-#include "base/i18n/legacy_language_tag_helpers.h"
 #include "build/build_config.h"
 #include "components/soda/constants.h"
 #include "components/soda/soda_installer.h"
@@ -109,38 +110,24 @@ media::mojom::AvailabilityStatus GetSodaAvailabilityStatus(
     return media::mojom::AvailabilityStatus::kUnavailable;
   }
 
-  // Check whether the language supported.
-  bool is_language_supported = false;
-  speech::LanguageCode lang_code = speech::LanguageCode::kNone;
-  for (auto const& available_lang : soda_installer->GetAvailableLanguages()) {
-    if (base::i18n::GetLanguageSubtagUsingLanguageTag(available_lang) ==
-        base::i18n::GetLanguageSubtagUsingLanguageTag(language)) {
-      is_language_supported = true;
-      lang_code = speech::GetLanguageCode(available_lang);
-      break;
-    }
-  }
-
-  if (!is_language_supported) {
+  const std::optional<SodaLanguagePackComponentConfig> config =
+      GetLanguageComponentConfigMatchingLanguageSubtag(language);
+  if (!config || !std::ranges::contains(soda_installer->GetAvailableLanguages(),
+                                        config->language_name)) {
     return media::mojom::AvailabilityStatus::kUnavailable;
   }
 
-  if (soda_installer->IsSodaInstalled(lang_code)) {
+  if (soda_installer->IsSodaInstalled(config->language_code)) {
     return media::mojom::AvailabilityStatus::kAvailable;
   }
 
-  if (soda_installer->IsLanguageEnabled(language)) {
-    // By this point the language must be either be available but not yet
-    // installed or currently downloading.
-    if (soda_installer->IsSodaLanguageDownloading(
-            speech::GetLanguageCode(language))) {
-      return media::mojom::AvailabilityStatus::kDownloading;
-    }
-
-    return media::mojom::AvailabilityStatus::kDownloadable;
+  if (!soda_installer->IsLanguageEnabled(config->language_name)) {
+    return media::mojom::AvailabilityStatus::kUnavailable;
   }
 
-  return media::mojom::AvailabilityStatus::kUnavailable;
+  return soda_installer->IsSodaLanguageDownloading(config->language_code)
+             ? media::mojom::AvailabilityStatus::kDownloading
+             : media::mojom::AvailabilityStatus::kDownloadable;
 }
 
 }  // namespace speech

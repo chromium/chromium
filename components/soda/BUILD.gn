@@ -75,7 +75,6 @@ source_set("utils") {
     ":constants",
     ":soda",
     "//base",
-    "//base/i18n:language_tag",
     "//media",
     "//media/mojo/mojom",
     "//ui/base",
@@ -95,10 +94,15 @@ source_set("unit_tests") {
 
   deps = [
     ":constants",
+    ":soda",
+    ":test_support",
     ":utils",
     "//base",
     "//base/test:test_support",
     "//components/component_updater:component_updater_paths",
+    "//media",
+    "//media/mojo/mojom",
+    "//testing/gmock",
     "//testing/gtest",
   ]
 
@@ -106,13 +110,11 @@ source_set("unit_tests") {
     sources += [ "soda_installer_impl_chromeos_unittest.cc" ]
 
     deps += [
-      ":soda",
       "//ash/constants",
       "//chromeos/ash/components/dbus/dlcservice",
       "//components/live_caption:constants",
       "//components/prefs:test_support",
       "//content/test:test_support",
-      "//testing/gmock",
     ]
   }
 }
