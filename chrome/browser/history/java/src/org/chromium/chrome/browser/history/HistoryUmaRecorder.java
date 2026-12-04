@@ -170,6 +170,22 @@ public class HistoryUmaRecorder {
     }
 
     /**
+     * Record the user action of clicking the header of a visit's critical actions to open their
+     * Gemini conversation.
+     */
+    public void recordCriticalActionsGoToGeminiChat() {
+        recordUserAction("CriticalActionsGoToGeminiChat");
+    }
+
+    /**
+     * Record the user action of clicking the header of a visit's critical actions to open Gemini
+     * Apps Activity, when chat linkouts are disabled.
+     */
+    public void recordCriticalActionsReviewGeminiActivity() {
+        recordUserAction("CriticalActionsReviewGeminiActivity");
+    }
+
+    /**
      * Record the time period option the user selected in the time period filter.
      *
      * @param optionId The selected option, or {@link TimePeriodOptionId#ALL_TIME} if the filter was

@@ -8,9 +8,11 @@ found in the LICENSE file.
 <!-- "Gemini actions" panel shown below a history row when expanded. It's
      clickable so that taps on its background don't open the page like taps
      on the row. The panel itself isn't exposed to screen readers, but its
-     action rows are. -->
+     header and action rows are. -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/critical_actions_panel"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -21,16 +23,43 @@ found in the LICENSE file.
     android:paddingStart="@dimen/critical_actions_panel_padding_start"
     android:paddingBottom="@dimen/critical_actions_panel_padding_bottom">
 
-    <TextView
-        android:id="@+id/critical_actions_title"
+    <!-- Opens the item's Gemini conversation. The icon is only a visual cue:
+         the view binder makes the whole header clickable, with a ripple, and
+         sets its tooltip and accessibility click label. Where the header isn't
+         a linkout (i.e. in Page Info), it shows a plain title without the
+         icon. The icon is a separate view, not a compound drawable, so that
+         the binder can hide it independently of the title. -->
+    <LinearLayout
+        android:id="@+id/critical_actions_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="@dimen/min_touch_target_size"
+        android:orientation="horizontal"
         android:paddingStart="@dimen/critical_action_padding"
         android:paddingEnd="@dimen/critical_action_padding"
         android:paddingTop="@dimen/critical_actions_title_padding_top"
         android:paddingBottom="@dimen/critical_action_padding"
-        android:text="@string/history_critical_actions_title"
-        android:textAppearance="@style/TextAppearance.TextMedium.Secondary" />
+        android:screenReaderFocusable="true"
+        tools:ignore="UseCompoundDrawables">
+
+        <TextView
+            android:id="@+id/critical_actions_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/history_critical_actions_open_in_gemini"
+            android:textAppearance="@style/TextAppearance.TextMedium.Secondary" />
+
+        <ImageView
+            android:id="@+id/critical_actions_header_icon"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/critical_action_padding"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_open_in_new_20dp"
+            app:tint="@color/default_icon_color_secondary_tint_list" />
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/critical_actions_list"

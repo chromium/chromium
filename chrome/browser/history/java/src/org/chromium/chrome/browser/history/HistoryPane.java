@@ -158,8 +158,14 @@ public class HistoryPane extends PaneBase {
     }
 
     private void onHistoryItemOpened() {
-        assert mPaneHubController != null;
+        // May run asynchronously, e.g. once a Gemini conversation is opened, by which time the
+        // pane may no longer be focused or the Hub may be hidden.
+        if (mPaneHubController == null) return;
         mPaneHubController.selectTabAndHideHub(Tab.INVALID_TAB_ID);
+    }
+
+    void onHistoryItemOpenedForTesting() {
+        onHistoryItemOpened();
     }
 
     private void destroyManagerAndRemoveView() {

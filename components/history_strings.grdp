@@ -240,13 +240,13 @@
   <message name="IDS_HISTORY_SOURCE_FILTER_CHIP_ACTOR_GEMINI" desc="This string is found on a chip that filters the history results when the user selects it; it sits next to its opposite filter: 'You' (the user's browsing activity). It is at the top of the Chrome history page, where users can see their browsing history when Gemini performs tasks.">
     Gemini
   </message>
-  <message name="IDS_HISTORY_REVIEW_GEMINI_ACTIVITY" desc="Command in the history entry drop-down menu. Opens Gemini Apps Activity page.">
+  <message name="IDS_HISTORY_REVIEW_GEMINI_ACTIVITY" desc="Command in the history entry drop-down menu, and tooltip of the header of the list of a visit's key actions in the Android history UI. Opens Gemini Apps Activity page." formatter_data="android_java">
     Review Gemini activity
   </message>
-  <message name="IDS_HISTORY_GO_TO_GEMINI_CHAT" desc="Command in the history entry drop-down menu. Opens the Gemini conversation in split view.">
+  <message name="IDS_HISTORY_GO_TO_GEMINI_CHAT" desc="Command in the history entry drop-down menu, and tooltip of the header of the list of a visit's key actions in the Android history UI. Opens the Gemini conversation." formatter_data="android_java">
     Go to Gemini chat
   </message>
-  <message name="IDS_HISTORY_GO_TO_GEMINI_CHAT_ERROR" desc="Toast notification shown when opening Gemini chat fails.">
+  <message name="IDS_HISTORY_GO_TO_GEMINI_CHAT_ERROR" desc="Toast notification (a snackbar on Android) shown when opening Gemini chat fails." formatter_data="android_java">
     Couldn't open Gemini chat
   </message>
   <message name="IDS_HISTORY_OTHER_FORMS_OF_HISTORY_GMA_AND_GAA_CRITICAL_ACTIONS" desc="The notification at the bottom of the history page indicating that deleting Chrome browsing history will not delete other forms of history stored at Google My Activity and in Gemini History, shown when critical actions are enabled. 'Gemini History' is the name of a Gemini setting, formerly called 'Gemini Apps Activity'.">

@@ -67,12 +67,36 @@ class CriticalActionsProperties {
     static final WritableObjectPropertyKey<@Nullable CharSequence>
             EXPAND_ICON_CLICK_ACCESSIBILITY_LABEL = new WritableObjectPropertyKey<>();
 
+    /**
+     * Whether the panel's header is a linkout to the Gemini conversation in the current history UI.
+     * If not, i.e. in Page Info, it's a plain "Gemini actions" title.
+     */
+    static final WritableBooleanPropertyKey CHAT_LINKOUT_AVAILABLE =
+            new WritableBooleanPropertyKey();
+
+    /**
+     * Opens the Gemini conversation when the panel's header is clicked. Null while selecting, or if
+     * the header isn't a linkout.
+     */
+    static final WritableObjectPropertyKey<@Nullable Runnable> CHAT_CLICK_HANDLER =
+            new WritableObjectPropertyKey<>();
+
+    /**
+     * Tooltip of the panel's header, also announced as its click action ("Go to Gemini chat" or
+     * "Review Gemini activity"). Null when the header isn't clickable.
+     */
+    static final WritableObjectPropertyKey<@Nullable CharSequence> CHAT_CLICK_LABEL =
+            new WritableObjectPropertyKey<>();
+
     static final PropertyKey[] ALL_KEYS = {
         EXPAND_ICON_VISIBLE,
         EXPAND_ICON_CONTENT_DESCRIPTION,
         EXPANSION,
         EXPAND_ICON_CLICK_HANDLER,
         EXPAND_ICON_CLICK_ACCESSIBILITY_LABEL,
+        CHAT_LINKOUT_AVAILABLE,
+        CHAT_CLICK_HANDLER,
+        CHAT_CLICK_LABEL,
     };
 
     /** Localized label of an individual critical action row. */

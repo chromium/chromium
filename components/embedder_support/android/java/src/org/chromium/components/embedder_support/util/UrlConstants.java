@@ -104,6 +104,9 @@ public class UrlConstants {
 
     public static final String MY_ACTIVITY_HOME_URL = "https://myactivity.google.com/";
 
+    public static final String MY_ACTIVITY_GEMINI_APPS_URL =
+            "https://myactivity.google.com/product/gemini";
+
     public static final String GOOGLE_SEARCH_HISTORY_URL_IN_CBD =
             "https://myactivity.google.com/product/search?utm_source=chrome_cbd";
 

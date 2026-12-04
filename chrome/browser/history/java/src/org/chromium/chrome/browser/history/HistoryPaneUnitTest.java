@@ -10,6 +10,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import org.jni_zero.JniUniquePtr;
 import org.junit.Before;
@@ -30,6 +32,7 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.hub.LoadHint;
+import org.chromium.chrome.browser.hub.PaneHubController;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.incognito.IncognitoUtilsJni;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -99,6 +102,7 @@ public class HistoryPaneUnitTest {
     @Mock private ProfileProvider mProfileProvider;
     @Mock private Profile mProfile;
     @Mock private Tab mCurrentTab;
+    @Mock private PaneHubController mPaneHubController;
     @Mock private BrowsingHistoryBridge.Natives mBrowsingHistoryBridgeNatives;
     @Mock private PrefService mPrefService;
     @Mock private UserPrefs.Natives mUserPrefsNatives;
@@ -191,6 +195,23 @@ public class HistoryPaneUnitTest {
         mHistoryPane.notifyLoadHint(LoadHint.COLD);
         mHistoryPane.destroy();
         assertEquals(0, mHistoryPane.getRootView().getChildCount());
+    }
+
+    @Test
+    public void testHistoryItemOpened_HidesHub() {
+        mHistoryPane.setPaneHubController(mPaneHubController);
+        mHistoryPane.onHistoryItemOpenedForTesting();
+        verify(mPaneHubController).selectTabAndHideHub(Tab.INVALID_TAB_ID);
+    }
+
+    @Test
+    public void testHistoryItemOpened_AfterPaneHubControllerCleared() {
+        mHistoryPane.setPaneHubController(mPaneHubController);
+        // E.g. the pane lost focus, or the Hub was hidden, while a Gemini conversation was being
+        // opened.
+        mHistoryPane.setPaneHubController(null);
+        mHistoryPane.onHistoryItemOpenedForTesting();
+        verify(mPaneHubController, never()).selectTabAndHideHub(anyInt());
     }
 
     @Test

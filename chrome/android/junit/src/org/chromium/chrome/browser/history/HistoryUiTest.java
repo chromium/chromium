@@ -62,6 +62,8 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -104,6 +106,7 @@ import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.tabmodel.document.ChromeAsyncTabLauncher;
+import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.test.util.browser.signin.AccountManagerTestRule;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
@@ -114,6 +117,8 @@ import org.chromium.components.browser_ui.widget.selectable_list.SelectableItemV
 import org.chromium.components.browser_ui.widget.selectable_list.SelectableItemViewHolder;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectableListToolbar.NavigationButton;
 import org.chromium.components.critical_actions.ActionType;
+import org.chromium.components.critical_actions.OpenConversationResult;
+import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.favicon.LargeIconBridge;
 import org.chromium.components.favicon.LargeIconBridgeJni;
 import org.chromium.components.prefs.PrefChangeRegistrar;
@@ -197,6 +202,7 @@ public class HistoryUiTest {
 
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private SnackbarManager mSnackbarManager;
+    @Captor private ArgumentCaptor<Snackbar> mSnackbarCaptor;
     @Mock private BottomSheetController mBottomSheetController;
     @Mock private Supplier<ModalDialogManager> mModalDialogManagerSupplier;
     @Mock private Supplier<HistoryProvider> mHistoryProviderSupplier;
@@ -755,6 +761,68 @@ public class HistoryUiTest {
         Assert.assertFalse(toolRow.isClickable());
         Assert.assertNull(toolRow.getBackground());
         assertClickActionLabel(toolRow, /* expectedLabel= */ null);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CRITICAL_ACTION_HISTORY)
+    public void testCriticalActionsChatLinkout_EnabledSuccess() {
+        mHistoryProvider.addItem(createItemWithCriticalActions());
+        loadItems();
+        View header = expandCriticalActionsHeader(/* position= */ 4);
+        assertClickActionLabel(header, "Go to Gemini chat");
+        Assert.assertNotNull(header.getBackground());
+
+        header.performClick();
+
+        Assert.assertEquals(
+                1, mHistoryProvider.openCriticalActionConversationCallback.getCallCount());
+        Assert.assertEquals("id1", mHistoryProvider.getLastOpenedCriticalActionId());
+        Assert.assertTrue(
+                mUserActionTester
+                        .getActions()
+                        .contains("Android.HistoryPage.CriticalActionsGoToGeminiChat"));
+        // The standalone history activity is closed, so that Gemini is visible.
+        Assert.assertTrue(mActivity.isFinishing());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CRITICAL_ACTION_HISTORY)
+    public void testCriticalActionsChatLinkout_EnabledErrorShowsSnackbar() {
+        mHistoryProvider.setOpenConversationResult(OpenConversationResult.ERROR_INTERNAL);
+        mHistoryProvider.addItem(createItemWithCriticalActions());
+        loadItems();
+
+        expandCriticalActionsHeader(/* position= */ 4).performClick();
+
+        Assert.assertEquals(
+                1, mHistoryProvider.openCriticalActionConversationCallback.getCallCount());
+        Assert.assertFalse(mActivity.isFinishing());
+        verify(mSnackbarManager).showSnackbar(mSnackbarCaptor.capture());
+        Assert.assertEquals(
+                "Couldn't open Gemini chat", mSnackbarCaptor.getValue().getTextForTesting());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CRITICAL_ACTION_HISTORY + ":enable_chat_linkouts/false")
+    public void testCriticalActionsChatLinkout_DisabledOpensGeminiActivity() {
+        mHistoryProvider.addItem(createItemWithCriticalActions());
+        loadItems();
+        View header = expandCriticalActionsHeader(/* position= */ 4);
+        assertClickActionLabel(header, "Review Gemini activity");
+
+        header.performClick();
+
+        Assert.assertEquals(
+                0, mHistoryProvider.openCriticalActionConversationCallback.getCallCount());
+        Assert.assertTrue(
+                mUserActionTester
+                        .getActions()
+                        .contains("Android.HistoryPage.CriticalActionsReviewGeminiActivity"));
+        Intent intent = shadowOf(mActivity).getNextStartedActivity();
+        Assert.assertNotNull(intent);
+        Assert.assertEquals(Intent.ACTION_VIEW, intent.getAction());
+        Assert.assertEquals(UrlConstants.MY_ACTIVITY_GEMINI_APPS_URL, intent.getDataString());
+        Assert.assertTrue(intent.getBooleanExtra(Browser.EXTRA_CREATE_NEW_TAB, false));
     }
 
     private static void assertClickActionLabel(View view, @Nullable String expectedLabel) {
@@ -2039,6 +2107,13 @@ public class HistoryUiTest {
         ValueAnimator animator = getCriticalActionsAnimator(view);
         Assert.assertNotNull(animator);
         animator.end();
+    }
+
+    /** Expands the critical actions of the item at the given position and returns their header. */
+    private View expandCriticalActionsHeader(int position) {
+        View list = expandCriticalActions(position);
+        return ((View) list.getParent())
+                .findViewById(org.chromium.chrome.browser.history.R.id.critical_actions_header);
     }
 
     /** Expands the critical actions of the item at the given position and returns their list. */

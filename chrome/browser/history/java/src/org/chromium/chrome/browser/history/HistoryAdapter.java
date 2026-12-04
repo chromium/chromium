@@ -450,6 +450,9 @@ public class HistoryAdapter extends DateDividedAdapter implements BrowsingHistor
         long stableId = item.getStableId();
         coordinator.attachToHistoryItem(
                 actionItems,
+                mManager.canOpenCriticalActionsChat()
+                        ? () -> mManager.onCriticalActionsChatClicked(item)
+                        : null,
                 mExpandedCriticalActionItemIds.contains(stableId),
                 mIsSelectionActive,
                 expanded -> {

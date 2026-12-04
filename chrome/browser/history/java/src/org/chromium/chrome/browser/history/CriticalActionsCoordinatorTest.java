@@ -77,6 +77,7 @@ public class CriticalActionsCoordinatorTest {
         AtomicReference<Boolean> recordedExpanded = new AtomicReference<>();
         mCoordinator.attachToHistoryItem(
                 items("Filled a form", "Used a password"),
+                /* onChatClick= */ null,
                 /* expanded= */ false,
                 /* selectionActive= */ false,
                 recordedExpanded::set);
@@ -120,6 +121,7 @@ public class CriticalActionsCoordinatorTest {
         AtomicReference<Boolean> recordedExpanded = new AtomicReference<>();
         mCoordinator.attachToHistoryItem(
                 items("Filled a form"),
+                /* onChatClick= */ null,
                 /* expanded= */ false,
                 /* selectionActive= */ false,
                 recordedExpanded::set);
@@ -136,10 +138,54 @@ public class CriticalActionsCoordinatorTest {
     }
 
     @Test
+    public void testChatHeader() {
+        int[] chatClickCount = new int[1];
+        mCoordinator.attachToHistoryItem(
+                items("Filled a form"),
+                () -> chatClickCount[0]++,
+                /* expanded= */ true,
+                /* selectionActive= */ false,
+                /* onExpansionChanged= */ null);
+        View header = mPanelContainer.findViewById(R.id.critical_actions_header);
+        assertEquals(
+                "Open the history in Gemini",
+                ((TextView) header.findViewById(R.id.critical_actions_title)).getText().toString());
+        assertEquals("Go to Gemini chat", getClickActionLabel(header));
+        header.performClick();
+        assertEquals(1, chatClickCount[0]);
+
+        // The header no longer opens the conversation.
+        mCoordinator.destroy();
+        assertFalse(header.hasOnClickListeners());
+        assertNull(getClickActionLabel(header));
+    }
+
+    @Test
+    public void testChatHeader_NoLinkout() {
+        // E.g. in Page Info, the header is a plain title.
+        mCoordinator.attachToHistoryItem(
+                items("Filled a form"),
+                /* onChatClick= */ null,
+                /* expanded= */ true,
+                /* selectionActive= */ false,
+                /* onExpansionChanged= */ null);
+        View header = mPanelContainer.findViewById(R.id.critical_actions_header);
+        assertEquals(
+                "Gemini actions",
+                ((TextView) header.findViewById(R.id.critical_actions_title)).getText().toString());
+        assertEquals(
+                View.GONE, header.findViewById(R.id.critical_actions_header_icon).getVisibility());
+        assertFalse(header.isClickable());
+        assertNull(header.getBackground());
+        assertNull(getClickActionLabel(header));
+    }
+
+    @Test
     public void testReattachEndsAnimation() {
         List<CriticalActionItem> actions = items("Filled a form");
         mCoordinator.attachToHistoryItem(
                 actions,
+                /* onChatClick= */ null,
                 /* expanded= */ false,
                 /* selectionActive= */ false,
                 /* onExpansionChanged= */ null);
@@ -150,6 +196,7 @@ public class CriticalActionsCoordinatorTest {
         // Reattaching the row to an item without actions shows it collapsed right away.
         mCoordinator.attachToHistoryItem(
                 List.of(),
+                /* onChatClick= */ null,
                 /* expanded= */ false,
                 /* selectionActive= */ false,
                 /* onExpansionChanged= */ null);
@@ -159,6 +206,7 @@ public class CriticalActionsCoordinatorTest {
         // Reattaching it to an expanded item shows it expanded right away.
         mCoordinator.attachToHistoryItem(
                 actions,
+                /* onChatClick= */ null,
                 /* expanded= */ true,
                 /* selectionActive= */ false,
                 /* onExpansionChanged= */ null);
@@ -172,6 +220,7 @@ public class CriticalActionsCoordinatorTest {
         List<CriticalActionItem> actions = items("Filled a form");
         mCoordinator.attachToHistoryItem(
                 actions,
+                /* onChatClick= */ null,
                 /* expanded= */ false,
                 /* selectionActive= */ false,
                 /* onExpansionChanged= */ null);
@@ -181,6 +230,7 @@ public class CriticalActionsCoordinatorTest {
         // Reattaching the same item, now expanded, finishes expanding it right away.
         mCoordinator.attachToHistoryItem(
                 actions,
+                /* onChatClick= */ null,
                 /* expanded= */ true,
                 /* selectionActive= */ false,
                 /* onExpansionChanged= */ null);
@@ -194,6 +244,7 @@ public class CriticalActionsCoordinatorTest {
     public void testSelectionModeHidesExpandIcon() {
         mCoordinator.attachToHistoryItem(
                 items("Filled a form"),
+                /* onChatClick= */ null,
                 /* expanded= */ false,
                 /* selectionActive= */ false,
                 /* onExpansionChanged= */ null);
@@ -214,6 +265,7 @@ public class CriticalActionsCoordinatorTest {
     public void testFeatureDisabledDoesNotInflatePanel() {
         mCoordinator.attachToHistoryItem(
                 items("Filled a form"),
+                /* onChatClick= */ null,
                 /* expanded= */ true,
                 /* selectionActive= */ false,
                 /* onExpansionChanged= */ null);

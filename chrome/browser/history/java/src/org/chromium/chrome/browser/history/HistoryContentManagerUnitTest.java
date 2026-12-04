@@ -8,7 +8,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
@@ -38,11 +40,13 @@ import org.robolectric.ParameterizedRobolectricTestRunner.Parameters;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 
+import org.chromium.base.Callback;
 import org.chromium.base.FakeTimeTestRule;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.supplier.SupplierUtils;
 import org.chromium.base.test.BaseRobolectricTestRule;
 import org.chromium.base.test.util.Features;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.history.FilterSheetCoordinator.FilterItem;
@@ -53,12 +57,17 @@ import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.AsyncTabLauncher;
+import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.chrome.browser.tabmodel.TabModelSelectorSupplier;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
 import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
+import org.chromium.components.critical_actions.ActionType;
+import org.chromium.components.critical_actions.OpenConversationResult;
 import org.chromium.components.favicon.LargeIconBridgeJni;
 import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
@@ -120,6 +129,11 @@ public class HistoryContentManagerUnitTest {
     @Mock private HistoryProvider mHistoryProvider;
     @Mock private HistoryProvider mUnusedHistoryProvider;
     @Mock private AsyncTabLauncher mRegularAsyncTabLauncher;
+    @Mock private Runnable mOpenHistoryItemCallback;
+    @Mock private TabModelSelector mTabModelSelector;
+    @Mock private TabModel mRegularTabModel;
+    @Mock private Tab mIncognitoTab;
+    @Captor private ArgumentCaptor<Callback<Integer>> mOpenConversationCallbackCaptor;
     @Mock private AsyncTabLauncher mIncognitoAsyncTabLauncher;
     @Mock private HistoryUrlOpener mUrlOpener;
     @Mock private CriticalActionLinkoutLauncher mCriticalActionLinkoutLauncher;
@@ -195,7 +209,7 @@ public class HistoryContentManagerUnitTest {
                         false,
                         false,
                         /* shouldClusterByDomain= */ false,
-                        null,
+                        mOpenHistoryItemCallback,
                         mRegularAsyncTabLauncher,
                         mIncognitoAsyncTabLauncher,
                         mUrlOpener,
@@ -575,5 +589,157 @@ public class HistoryContentManagerUnitTest {
 
         mHistoryContentManager.onRecyclerViewScrolled(/* dy= */ 10);
         verify(mHistoryProvider, never()).retryPendingWebHistoryNow();
+    }
+
+    /** Sets up the window's tab models, with {@code mTab} as the regular model's current tab. */
+    private void setUpTabModels() {
+        TabModelSelectorSupplier.setInstanceForTesting(mTabModelSelector);
+        when(mTabModelSelector.getModel(false)).thenReturn(mRegularTabModel);
+        when(mRegularTabModel.index()).thenReturn(0);
+        when(mRegularTabModel.getTabAt(0)).thenReturn(mTab);
+    }
+
+    /** Clicks the chat header of an item and returns the callback passed to the provider. */
+    private Callback<Integer> clickChatHeader(@Nullable Tab expectedTab) {
+        mHistoryContentManager.onCriticalActionsChatClicked(createItemWithCriticalAction());
+        verify(mHistoryProvider)
+                .openCriticalActionConversation(
+                        eq("id1"), eq(expectedTab), mOpenConversationCallbackCaptor.capture());
+        return mOpenConversationCallbackCaptor.getValue();
+    }
+
+    @Test
+    @Features.EnableFeatures(ChromeFeatureList.CRITICAL_ACTION_HISTORY)
+    public void testCriticalActionsChatClicked_RegularTabIsPassed() {
+        setUpTabModels();
+        // The tab supplier isn't used, as the Hub binds it to the tab model selected when it
+        // first shows the History pane, so it may be stale.
+        when(mTabSupplier.get()).thenReturn(mIncognitoTab);
+
+        clickChatHeader(mTab);
+
+        verify(mUmaRecorder).recordCriticalActionsGoToGeminiChat();
+    }
+
+    @Test
+    @Features.EnableFeatures(ChromeFeatureList.CRITICAL_ACTION_HISTORY)
+    public void testCriticalActionsChatClicked_NoTabModelPassesNullTab() {
+        // E.g. in HistoryActivity, the conversation opens in the most recently active window.
+        clickChatHeader(/* expectedTab= */ null).onResult(OpenConversationResult.SUCCESS);
+
+        verify(mOpenHistoryItemCallback).run();
+    }
+
+    @Test
+    @Features.EnableFeatures(ChromeFeatureList.CRITICAL_ACTION_HISTORY)
+    public void testCriticalActionsChatClicked_SuccessHidesHistory() {
+        setUpTabModels();
+
+        // E.g. hides the Hub, so that Gemini is visible.
+        clickChatHeader(mTab).onResult(OpenConversationResult.SUCCESS);
+        verify(mOpenHistoryItemCallback).run();
+        verify(mSnackbarManager, never()).showSnackbar(any());
+        // The selected tab is left alone, e.g. if the user switched to another Hub pane during the
+        // lookup.
+        verify(mTabModelSelector, never()).selectModel(anyBoolean());
+        verify(mRegularTabModel, never()).setIndex(anyInt(), anyInt());
+    }
+
+    @Test
+    @Features.EnableFeatures(ChromeFeatureList.CRITICAL_ACTION_HISTORY)
+    public void testCriticalActionsChatClicked_ErrorShowsSnackbar() {
+        setUpTabModels();
+
+        clickChatHeader(mTab).onResult(OpenConversationResult.ERROR_INTERNAL);
+
+        verify(mSnackbarManager).showSnackbar(any());
+        verify(mOpenHistoryItemCallback, never()).run();
+    }
+
+    @Test
+    @Features.EnableFeatures(ChromeFeatureList.CRITICAL_ACTION_HISTORY)
+    public void testCriticalActionsChatClicked_TapsWhileOpeningAreIgnored() {
+        Callback<Integer> callback = clickChatHeader(/* expectedTab= */ null);
+
+        // E.g. a double tap.
+        mHistoryContentManager.onCriticalActionsChatClicked(createItemWithCriticalAction());
+        verify(mHistoryProvider).openCriticalActionConversation(any(), any(), any());
+        verify(mUmaRecorder).recordCriticalActionsGoToGeminiChat();
+
+        // Once the conversation is opened, or fails to, taps work again.
+        callback.onResult(OpenConversationResult.ERROR_INTERNAL);
+        mHistoryContentManager.onCriticalActionsChatClicked(createItemWithCriticalAction());
+        verify(mHistoryProvider, times(2)).openCriticalActionConversation(any(), any(), any());
+        verify(mUmaRecorder, times(2)).recordCriticalActionsGoToGeminiChat();
+    }
+
+    @Test
+    @Features.EnableFeatures(ChromeFeatureList.CRITICAL_ACTION_HISTORY)
+    public void testCriticalActionsChatClicked_ResultAfterDestroyIsIgnored() {
+        Callback<Integer> callback = clickChatHeader(/* expectedTab= */ null);
+
+        mHistoryContentManager.onDestroyed();
+        callback.onResult(OpenConversationResult.ERROR_INTERNAL);
+        callback.onResult(OpenConversationResult.SUCCESS);
+        verify(mSnackbarManager, never()).showSnackbar(any());
+        verify(mOpenHistoryItemCallback, never()).run();
+    }
+
+    @Test
+    @Features.EnableFeatures(ChromeFeatureList.CRITICAL_ACTION_HISTORY)
+    public void testCriticalActionsChatClicked_ResultWhileFinishingIsIgnored() {
+        Callback<Integer> callback = clickChatHeader(/* expectedTab= */ null);
+
+        // E.g. Back was pressed in HistoryActivity during the lookup.
+        mActivity.finish();
+        callback.onResult(OpenConversationResult.ERROR_INTERNAL);
+        verify(mSnackbarManager, never()).showSnackbar(any());
+    }
+
+    @Test
+    @Features.EnableFeatures(
+            ChromeFeatureList.CRITICAL_ACTION_HISTORY + ":enable_chat_linkouts/false")
+    public void testCriticalActionsChatClicked_ChatLinkoutsDisabledRecordsReviewGeminiActivity() {
+        mHistoryContentManager.onCriticalActionsChatClicked(createItemWithCriticalAction());
+
+        verify(mUmaRecorder).recordCriticalActionsReviewGeminiActivity();
+        verify(mUmaRecorder, never()).recordCriticalActionsGoToGeminiChat();
+        verify(mHistoryProvider, never()).openCriticalActionConversation(any(), any(), any());
+    }
+
+    @Test
+    public void testCanOpenCriticalActionsChat() {
+        assertTrue(mHistoryContentManager.canOpenCriticalActionsChat());
+    }
+
+    @Test
+    public void testCanOpenCriticalActionsChat_PageInfo() {
+        HistoryContentManager pageInfoManager =
+                HistoryContentManager.createForPageInfo(
+                        mActivity,
+                        mObserver,
+                        mProfile,
+                        "test.com",
+                        mTabSupplier,
+                        mUmaRecorder,
+                        mHistoryProvider,
+                        mRegularAsyncTabLauncher,
+                        mIncognitoAsyncTabLauncher,
+                        mCriticalActionLinkoutLauncherFactory);
+        assertFalse(pageInfoManager.canOpenCriticalActionsChat());
+    }
+
+    private static HistoryItem createItemWithCriticalAction() {
+        GURL url = new GURL("https://test.com");
+        return new HistoryItem(
+                url,
+                "test.com",
+                "Title",
+                /* appId= */ null,
+                /* mostRecentJavaTimestamp= */ 1000L,
+                Map.of(url, new long[] {1000L * 1000}),
+                /* blockedVisit= */ false,
+                /* isActorVisit= */ true,
+                List.of(new CriticalAction("id1", ActionType.FORM_FILL, "Filled a form", "")));
     }
 }

@@ -34,6 +34,7 @@ import java.util.List;
 @EnableFeatures(ChromeFeatureList.CRITICAL_ACTION_HISTORY)
 public class CriticalActionsMediatorTest {
     private static final Runnable ACTION_CLICK = () -> {};
+    private static final Runnable CHAT_CLICK = () -> {};
     private static final List<CriticalActionItem> ACTIONS =
             List.of(
                     new CriticalActionItem("Filled a form", "Go to Autofill", ACTION_CLICK),
@@ -56,7 +57,17 @@ public class CriticalActionsMediatorTest {
 
     private void attach(
             List<CriticalActionItem> actions, boolean expanded, boolean selectionActive) {
-        mMediator.attachToHistoryItem(actions, expanded, selectionActive, mExpansionChanges::add);
+        mMediator.attachToHistoryItem(
+                actions, CHAT_CLICK, expanded, selectionActive, mExpansionChanges::add);
+    }
+
+    private void assertChatClickEnabled(boolean enabled) {
+        assertEquals(
+                enabled ? CHAT_CLICK : null,
+                mModel.get(CriticalActionsProperties.CHAT_CLICK_HANDLER));
+        assertEquals(
+                enabled ? "Go to Gemini chat" : null,
+                mModel.get(CriticalActionsProperties.CHAT_CLICK_LABEL));
     }
 
     private void assertActionClicksEnabled(boolean enabled) {
@@ -79,6 +90,7 @@ public class CriticalActionsMediatorTest {
         assertSame(Expansion.COLLAPSED, mModel.get(CriticalActionsProperties.EXPANSION));
         assertNull(mModel.get(CriticalActionsProperties.EXPAND_ICON_CLICK_HANDLER));
         assertNull(mModel.get(CriticalActionsProperties.EXPAND_ICON_CLICK_ACCESSIBILITY_LABEL));
+        assertChatClickEnabled(false);
         assertEquals(0, mModelList.size());
     }
 
@@ -105,6 +117,35 @@ public class CriticalActionsMediatorTest {
                     mModelList.get(i).model.get(CriticalActionsProperties.LABEL));
         }
         assertActionClicksEnabled(true);
+        assertChatClickEnabled(true);
+        assertTrue(mModel.get(CriticalActionsProperties.CHAT_LINKOUT_AVAILABLE));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CRITICAL_ACTION_HISTORY + ":enable_chat_linkouts/false")
+    public void testAttach_ChatLinkoutsDisabled() {
+        mMediator =
+                new CriticalActionsMediator(
+                        ApplicationProvider.getApplicationContext(), mModel, mModelList);
+        attach(ACTIONS, /* expanded= */ false, /* selectionActive= */ false);
+
+        // The header opens Gemini Apps Activity instead.
+        assertEquals(CHAT_CLICK, mModel.get(CriticalActionsProperties.CHAT_CLICK_HANDLER));
+        assertEquals(
+                "Review Gemini activity", mModel.get(CriticalActionsProperties.CHAT_CLICK_LABEL));
+    }
+
+    @Test
+    public void testAttach_NoChatLinkout() {
+        mMediator.attachToHistoryItem(
+                ACTIONS,
+                /* onChatClick= */ null,
+                /* expanded= */ false,
+                /* selectionActive= */ false,
+                mExpansionChanges::add);
+
+        assertFalse(mModel.get(CriticalActionsProperties.CHAT_LINKOUT_AVAILABLE));
+        assertChatClickEnabled(false);
     }
 
     @Test
@@ -176,6 +217,7 @@ public class CriticalActionsMediatorTest {
         assertNull(mModel.get(CriticalActionsProperties.EXPAND_ICON_CLICK_ACCESSIBILITY_LABEL));
         // The action rows, and so their click handlers, are released.
         assertEquals(0, mModelList.size());
+        assertChatClickEnabled(false);
     }
 
     @Test
@@ -196,9 +238,12 @@ public class CriticalActionsMediatorTest {
         attach(ACTIONS, /* expanded= */ true, /* selectionActive= */ true);
         assertFalse(mModel.get(CriticalActionsProperties.EXPAND_ICON_VISIBLE));
         assertNull(mModel.get(CriticalActionsProperties.EXPAND_ICON_CLICK_ACCESSIBILITY_LABEL));
-        // The panel stays expanded while selecting items, but tapping its rows does nothing.
+        // The panel stays expanded while selecting items, but tapping it does nothing.
         assertSame(Expansion.EXPANDED, mModel.get(CriticalActionsProperties.EXPANSION));
         assertActionClicksEnabled(false);
+        assertChatClickEnabled(false);
+        // The header is still a linkout, so that its title doesn't change.
+        assertTrue(mModel.get(CriticalActionsProperties.CHAT_LINKOUT_AVAILABLE));
 
         mMediator.setSelectionActive(false);
         assertTrue(mModel.get(CriticalActionsProperties.EXPAND_ICON_VISIBLE));
@@ -206,11 +251,13 @@ public class CriticalActionsMediatorTest {
                 "Collapse section",
                 mModel.get(CriticalActionsProperties.EXPAND_ICON_CLICK_ACCESSIBILITY_LABEL));
         assertActionClicksEnabled(true);
+        assertChatClickEnabled(true);
 
         mMediator.setSelectionActive(true);
         assertFalse(mModel.get(CriticalActionsProperties.EXPAND_ICON_VISIBLE));
         assertNull(mModel.get(CriticalActionsProperties.EXPAND_ICON_CLICK_ACCESSIBILITY_LABEL));
         assertActionClicksEnabled(false);
+        assertChatClickEnabled(false);
     }
 
     @Test

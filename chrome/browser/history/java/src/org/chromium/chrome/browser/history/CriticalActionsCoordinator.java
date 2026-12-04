@@ -43,6 +43,8 @@ public class CriticalActionsCoordinator implements Destroyable {
             mPropertyModelChangeProcessor;
 
     private @Nullable ViewGroupAdapter mViewGroupAdapter;
+    private @Nullable PropertyModelChangeProcessor<PropertyModel, View, PropertyKey>
+            mHeaderChangeProcessor;
 
     /**
      * @param context Android {@link Context} for inflating views and resolving strings.
@@ -68,12 +70,16 @@ public class CriticalActionsCoordinator implements Destroyable {
      * Shows the critical actions of the history item now displayed in the row.
      *
      * @param actions The item's critical actions, or empty if none.
+     * @param onChatClick Opens the Gemini conversation of the item's critical actions when the
+     *     panel's header is clicked. Null if the header shouldn't be a linkout in this history UI,
+     *     in which case it's a plain title.
      * @param expanded Whether the panel is currently expanded for this item.
      * @param selectionActive Whether list selection mode is currently active.
      * @param onExpansionChanged Callback invoked when the user expands or collapses this item.
      */
     public void attachToHistoryItem(
             List<CriticalActionItem> actions,
+            @Nullable Runnable onChatClick,
             boolean expanded,
             boolean selectionActive,
             @Nullable Callback<Boolean> onExpansionChanged) {
@@ -82,7 +88,8 @@ public class CriticalActionsCoordinator implements Destroyable {
         }
         // Finish expanding or collapsing the previously attached item, as the row is being reused.
         mExpansionAnimator.endAnimation();
-        mMediator.attachToHistoryItem(actions, expanded, selectionActive, onExpansionChanged);
+        mMediator.attachToHistoryItem(
+                actions, onChatClick, expanded, selectionActive, onExpansionChanged);
     }
 
     /** Updates whether list selection mode is active. */
@@ -93,10 +100,14 @@ public class CriticalActionsCoordinator implements Destroyable {
     @Override
     public void destroy() {
         mExpansionAnimator.destroy();
-        // Clear the chevron's click handler and label, and remove the action rows, while the
-        // binders are still attached.
+        // Clear the chevron's and the header's click handlers and labels, and remove the action
+        // rows, while the binders are still attached.
         mMediator.destroy();
         mPropertyModelChangeProcessor.destroy();
+        if (mHeaderChangeProcessor != null) {
+            mHeaderChangeProcessor.destroy();
+            mHeaderChangeProcessor = null;
+        }
         if (mViewGroupAdapter != null) {
             mViewGroupAdapter.destroy();
             mViewGroupAdapter = null;
@@ -113,6 +124,11 @@ public class CriticalActionsCoordinator implements Destroyable {
                                 mPanelContainer,
                                 /* attachToRoot= */ false);
         mPanelContainer.addView(panel);
+        mHeaderChangeProcessor =
+                PropertyModelChangeProcessor.create(
+                        mModel,
+                        panel.findViewById(R.id.critical_actions_header),
+                        CriticalActionsViewBinder::bindChatHeader);
 
         ViewGroup listView = panel.findViewById(R.id.critical_actions_list);
         mViewGroupAdapter =

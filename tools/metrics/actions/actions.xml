@@ -3519,6 +3519,25 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="Android.AppHistoryPage.CriticalActionsGoToGeminiChat">
+  <owner>lukaszgniecki@google.com</owner>
+  <owner>polonium@google.com</owner>
+  <description>
+    User clicked the header of a visit's critical actions on the Android in-app
+    history page to open the visit's Gemini conversation.
+  </description>
+</action>
+
+<action name="Android.AppHistoryPage.CriticalActionsReviewGeminiActivity">
+  <owner>lukaszgniecki@google.com</owner>
+  <owner>polonium@google.com</owner>
+  <description>
+    User clicked the header of a visit's critical actions on the Android in-app
+    history page to open Gemini Apps Activity, shown when critical action chat
+    linkouts are disabled.
+  </description>
+</action>
+
 <action name="Android.AppHistoryPage.LoadMoreOnScroll">
   <owner>jinsukkim@chromium.org</owner>
   <description>
@@ -4083,6 +4102,25 @@ should be able to be added at any place in this file.
   <owner>twellington@chromium.org</owner>
   <description>
     User copied the URL for an item on the native Android history page.
+  </description>
+</action>
+
+<action name="Android.HistoryPage.CriticalActionsGoToGeminiChat">
+  <owner>lukaszgniecki@google.com</owner>
+  <owner>polonium@google.com</owner>
+  <description>
+    User clicked the header of a visit's critical actions on the Android history
+    page to open the visit's Gemini conversation.
+  </description>
+</action>
+
+<action name="Android.HistoryPage.CriticalActionsReviewGeminiActivity">
+  <owner>lukaszgniecki@google.com</owner>
+  <owner>polonium@google.com</owner>
+  <description>
+    User clicked the header of a visit's critical actions on the Android history
+    page to open Gemini Apps Activity, shown when critical action chat linkouts
+    are disabled.
   </description>
 </action>
 

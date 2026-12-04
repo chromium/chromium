@@ -14,6 +14,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.history.CriticalActionsProperties.Expansion;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -59,27 +60,59 @@ class CriticalActionsViewBinder {
         }
     }
 
+    /** Binds the row-level model to the header of the lazily inflated panel. */
+    static void bindChatHeader(PropertyModel model, View header, PropertyKey key) {
+        if (key == CriticalActionsProperties.CHAT_LINKOUT_AVAILABLE) {
+            boolean available = model.get(CriticalActionsProperties.CHAT_LINKOUT_AVAILABLE);
+            TextView title = header.findViewById(R.id.critical_actions_title);
+            title.setText(
+                    available
+                            ? R.string.history_critical_actions_open_in_gemini
+                            : R.string.history_critical_actions_title);
+            header.findViewById(R.id.critical_actions_header_icon)
+                    .setVisibility(available ? View.VISIBLE : View.GONE);
+        } else if (key == CriticalActionsProperties.CHAT_CLICK_HANDLER) {
+            bindClickHandler(header, model.get(CriticalActionsProperties.CHAT_CLICK_HANDLER));
+        } else if (key == CriticalActionsProperties.CHAT_CLICK_LABEL) {
+            // The header is a plain layout, so replacing its accessibility delegate is safe.
+            bindClickLabel(header, model.get(CriticalActionsProperties.CHAT_CLICK_LABEL));
+        }
+    }
+
     /** Binds an action's model to its row in the panel's list. */
     static void bindActionItem(PropertyModel model, TextView view, PropertyKey key) {
         if (key == CriticalActionsProperties.LABEL) {
             view.setText(model.get(CriticalActionsProperties.LABEL));
         } else if (key == CriticalActionsProperties.CLICK_HANDLER) {
-            Runnable handler = model.get(CriticalActionsProperties.CLICK_HANDLER);
-            view.setOnClickListener(handler == null ? null : v -> handler.run());
-            view.setClickable(handler != null);
-            view.setFocusable(handler != null);
-            // Only clickable rows have a ripple. Taps on other rows go to the panel, which would
-            // otherwise make them show its pressed state.
-            setSelectableBackground(view, handler != null);
+            bindClickHandler(view, model.get(CriticalActionsProperties.CLICK_HANDLER));
         } else if (key == CriticalActionsProperties.CLICK_LABEL) {
-            CharSequence label = model.get(CriticalActionsProperties.CLICK_LABEL);
-            // Fall back to the default click action rather than announcing an empty label.
-            if (TextUtils.isEmpty(label)) label = null;
-            view.setTooltipText(label);
             // The row is a plain TextView, so replacing its accessibility delegate is safe.
-            ViewCompat.replaceAccessibilityAction(
-                    view, AccessibilityActionCompat.ACTION_CLICK, label, null);
+            bindClickLabel(view, model.get(CriticalActionsProperties.CLICK_LABEL));
         }
+    }
+
+    /**
+     * Makes {@code view} run {@code handler} when clicked, or makes it non-clickable if null. Only
+     * clickable views have a ripple. Taps on other views go to the panel, which would otherwise
+     * make them show its pressed state.
+     */
+    private static void bindClickHandler(View view, @Nullable Runnable handler) {
+        view.setOnClickListener(handler == null ? null : v -> handler.run());
+        view.setClickable(handler != null);
+        view.setFocusable(handler != null);
+        setSelectableBackground(view, handler != null);
+    }
+
+    /**
+     * Sets the tooltip of {@code view}, also announced as its click action. Replaces the view's
+     * accessibility delegate, so it must only be used for views without one.
+     */
+    private static void bindClickLabel(View view, @Nullable CharSequence label) {
+        // Fall back to the default click action rather than announcing an empty label.
+        if (TextUtils.isEmpty(label)) label = null;
+        view.setTooltipText(label);
+        ViewCompat.replaceAccessibilityAction(
+                view, AccessibilityActionCompat.ACTION_CLICK, label, null);
     }
 
     private static void setSelectableBackground(View view, boolean selectable) {

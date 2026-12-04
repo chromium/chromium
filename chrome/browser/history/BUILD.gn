@@ -208,6 +208,7 @@ if (is_android) {
       "//components/feature_engagement/public:public_java",
       "//components/prefs/android:java",
       "//components/search_engines/android:java",
+      "//components/strings:components_strings_grd",
       "//components/user_prefs/android:java",
       "//content/public/android:content_java",
       "//third_party/androidx:androidx_annotation_annotation_java",

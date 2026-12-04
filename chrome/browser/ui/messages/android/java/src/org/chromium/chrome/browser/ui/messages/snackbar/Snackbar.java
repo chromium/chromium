@@ -157,6 +157,7 @@ public class Snackbar {
     public static final int UMA_ACTOR_EXTERNAL_TRIGGER = 98;
     // Obsolete; don't use: UMA_IN_APP_UPDATE_DISCOVERY = 99;
     public static final int UMA_IN_APP_UPDATE_RESTART = 100;
+    public static final int UMA_HISTORY_GEMINI_CHAT_ERROR = 101;
     // LINT.ThenChange(//tools/metrics/histograms/metadata/ui/enums.xml:SnackbarIdentifier)
 
     private final @Nullable SnackbarController mController;

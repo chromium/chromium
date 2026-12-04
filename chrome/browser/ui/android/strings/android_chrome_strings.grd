@@ -1394,8 +1394,11 @@ Your Google account may have other forms of browsing history like searches and a
           =1 {1 key browsing action}
           other {# key browsing actions}}
       </message>
-      <message name="IDS_HISTORY_CRITICAL_ACTIONS_TITLE" desc="Title of the list of key actions (e.g. filling a form or using a saved password) Gemini performed during a visit, shown when tapping the visit's history item." translateable="false">
+      <message name="IDS_HISTORY_CRITICAL_ACTIONS_TITLE" desc="Title of the list of key actions (e.g. filling a form or using a saved password) Gemini performed during a visit, shown below the visit's history item when it's expanded, where the title doesn't open the visit's conversation with Gemini (i.e. in Page Info)." translateable="false">
         Gemini actions
+      </message>
+      <message name="IDS_HISTORY_CRITICAL_ACTIONS_OPEN_IN_GEMINI" desc="Header of the list of key actions (e.g. filling a form or using a saved password) Gemini performed during a visit, shown below the visit's history item when it's expanded. Tapping it opens the visit's conversation with Gemini, or the user's Gemini activity." translateable="false">
+        Open the history in Gemini
       </message>
 
       <!-- Privacy Guide -->
