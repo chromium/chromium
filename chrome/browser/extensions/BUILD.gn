@@ -2481,6 +2481,7 @@ source_set("browser_tests") {
     "content_capabilities_browsertest.cc",
     "content_script_apitest.cc",
     "content_script_matching_browsertest.cc",
+    "content_script_reload_browsertest.cc",
     "content_security_policy_apitest.cc",
     "content_verifier_browsertest.cc",
     "content_verifier_hash_fetch_behavior_browsertest.cc",
