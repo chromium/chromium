@@ -6,9 +6,10 @@
 #include <array>
 #include <memory>
 
-#include "base/check.h"
 #include "base/bits.h"
+#include "base/check.h"
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notimplemented.h"
@@ -29,6 +30,7 @@
 #include "gpu/command_buffer/service/shared_image/shared_image_factory.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_format_service_utils.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
+#include "third_party/abseil-cpp/absl/container/inlined_vector.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 #include "third_party/skia/include/core/SkYUVAInfo.h"
 #include "third_party/skia/include/core/SkYUVAPixmaps.h"
@@ -46,14 +48,43 @@ namespace gles2 {
 
 namespace {
 
+// Arguments passed by pointer to ANGLE must be copied instead of passing
+// directly: GL assumes that the data pointed at doesn't change but the pointers
+// are in shmem shared with the renderer process (as denoted by the use of
+// volatile).
+//
+// This helper copies the volatile data to the stack/heap with support for two
+// different sizes to help with GL calls taking a count of array elements that
+// themselves can be multiple scalars.
+//
+// Example usage: auto v_copy = CopyVolatileData<4>(v, count);
+template <size_t CountPerArrayElement = 1, typename T>
+auto CopyVolatileData(const volatile T* v, GLsizei array_element_count = 1)
+    -> absl::InlinedVector<T, CountPerArrayElement> {
+  if (array_element_count <= 0) {
+    return {};
+  }
+
+  // This will have been already validated by the Handlers as the element comes
+  // from shmem so we'll never end up dying.
+  size_t total_count = base::CheckMul(static_cast<size_t>(array_element_count),
+                                      CountPerArrayElement)
+                           .ValueOrDie();
+
+  // SAFETY: The GL API requires that all the data pointers point to at least
+  // count * element size (for vector / matrix types) valid scalars and the
+  // Handlers are responsible to validate enough data is available to uphold
+  // that guarantee.
+  return {v, UNSAFE_BUFFERS(v + total_count)};
+}
+
 template <typename ClientType, typename ServiceType, typename GenFunction>
 error::Error GenHelper(GLsizei n,
                        const volatile ClientType* client_ids,
                        ClientServiceMap<ClientType, ServiceType>* id_map,
                        GenFunction gen_function) {
   DCHECK(n >= 0);
-  std::vector<ClientType> client_ids_copy(client_ids,
-                                          UNSAFE_TODO(client_ids + n));
+  auto client_ids_copy = CopyVolatileData(client_ids, n);
   for (GLsizei ii = 0; ii < n; ++ii) {
     if (id_map->HasClientID(client_ids_copy[ii])) {
       return error::kInvalidArguments;
@@ -322,8 +353,8 @@ bool ModifyAttachmentForEmulatedFramebuffer(GLenum* attachment) {
   }
 }
 
-bool ModifyAttachmentsForEmulatedFramebuffer(std::vector<GLenum>* attachments) {
-  for (GLenum& attachment : *attachments) {
+bool ModifyAttachmentsForEmulatedFramebuffer(base::span<GLenum> attachments) {
+  for (GLenum& attachment : attachments) {
     if (!ModifyAttachmentForEmulatedFramebuffer(&attachment)) {
       return false;
     }
@@ -670,8 +701,8 @@ error::Error GLES2DecoderPassthroughImpl::DoClearBufferfv(
     GLenum buffer,
     GLint drawbuffers,
     const volatile GLfloat* value) {
-  api()->glClearBufferfvFn(buffer, drawbuffers,
-                           const_cast<const GLfloat*>(value));
+  auto value_copy = CopyVolatileData<4>(value);
+  api()->glClearBufferfvFn(buffer, drawbuffers, value_copy.data());
   return error::kNoError;
 }
 
@@ -679,8 +710,8 @@ error::Error GLES2DecoderPassthroughImpl::DoClearBufferiv(
     GLenum buffer,
     GLint drawbuffers,
     const volatile GLint* value) {
-  api()->glClearBufferivFn(buffer, drawbuffers,
-                           const_cast<const GLint*>(value));
+  auto value_copy = CopyVolatileData<4>(value);
+  api()->glClearBufferivFn(buffer, drawbuffers, value_copy.data());
   return error::kNoError;
 }
 
@@ -688,8 +719,8 @@ error::Error GLES2DecoderPassthroughImpl::DoClearBufferuiv(
     GLenum buffer,
     GLint drawbuffers,
     const volatile GLuint* value) {
-  api()->glClearBufferuivFn(buffer, drawbuffers,
-                            const_cast<const GLuint*>(value));
+  auto value_copy = CopyVolatileData<4>(value);
+  api()->glClearBufferuivFn(buffer, drawbuffers, value_copy.data());
   return error::kNoError;
 }
 
@@ -2095,11 +2126,10 @@ error::Error GLES2DecoderPassthroughImpl::DoInvalidateFramebuffer(
     return error::kNoError;
   }
 
-  std::vector<GLenum> attachments_copy(attachments,
-                                       UNSAFE_TODO(attachments + count));
+  auto attachments_copy = CopyVolatileData(attachments, count);
   if (IsEmulatedFramebufferBound(target)) {
     // Update the attachment do the equivalent one in the emulated framebuffer
-    if (!ModifyAttachmentsForEmulatedFramebuffer(&attachments_copy)) {
+    if (!ModifyAttachmentsForEmulatedFramebuffer(attachments_copy)) {
       InsertError(GL_INVALID_OPERATION, "Invalid attachment.");
       return error::kNoError;
     }
@@ -2122,11 +2152,10 @@ error::Error GLES2DecoderPassthroughImpl::DoInvalidateSubFramebuffer(
     return error::kNoError;
   }
 
-  std::vector<GLenum> attachments_copy(attachments,
-                                       UNSAFE_TODO(attachments + count));
+  auto attachments_copy = CopyVolatileData(attachments, count);
   if (IsEmulatedFramebufferBound(target)) {
     // Update the attachment do the equivalent one in the emulated framebuffer
-    if (!ModifyAttachmentsForEmulatedFramebuffer(&attachments_copy)) {
+    if (!ModifyAttachmentsForEmulatedFramebuffer(attachments_copy)) {
       InsertError(GL_INVALID_OPERATION, "Invalid attachment.");
       return error::kNoError;
     }
@@ -3223,7 +3252,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniform1fv(
     GLint location,
     GLsizei count,
     const volatile GLfloat* v) {
-  api()->glUniform1fvFn(location, count, const_cast<const GLfloat*>(v));
+  auto v_copy = CopyVolatileData<1>(v, count);
+  api()->glUniform1fvFn(location, count, v_copy.data());
   return error::kNoError;
 }
 
@@ -3236,7 +3266,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniform1iv(
     GLint location,
     GLsizei count,
     const volatile GLint* v) {
-  api()->glUniform1ivFn(location, count, const_cast<const GLint*>(v));
+  auto v_copy = CopyVolatileData<1>(v, count);
+  api()->glUniform1ivFn(location, count, v_copy.data());
   return error::kNoError;
 }
 
@@ -3250,7 +3281,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniform1uiv(
     GLint location,
     GLsizei count,
     const volatile GLuint* v) {
-  api()->glUniform1uivFn(location, count, const_cast<const GLuint*>(v));
+  auto v_copy = CopyVolatileData<1>(v, count);
+  api()->glUniform1uivFn(location, count, v_copy.data());
   return error::kNoError;
 }
 
@@ -3265,7 +3297,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniform2fv(
     GLint location,
     GLsizei count,
     const volatile GLfloat* v) {
-  api()->glUniform2fvFn(location, count, const_cast<const GLfloat*>(v));
+  auto v_copy = CopyVolatileData<2>(v, count);
+  api()->glUniform2fvFn(location, count, v_copy.data());
   return error::kNoError;
 }
 
@@ -3280,7 +3313,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniform2iv(
     GLint location,
     GLsizei count,
     const volatile GLint* v) {
-  api()->glUniform2ivFn(location, count, const_cast<const GLint*>(v));
+  auto v_copy = CopyVolatileData<2>(v, count);
+  api()->glUniform2ivFn(location, count, v_copy.data());
   return error::kNoError;
 }
 
@@ -3295,7 +3329,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniform2uiv(
     GLint location,
     GLsizei count,
     const volatile GLuint* v) {
-  api()->glUniform2uivFn(location, count, const_cast<const GLuint*>(v));
+  auto v_copy = CopyVolatileData<2>(v, count);
+  api()->glUniform2uivFn(location, count, v_copy.data());
   return error::kNoError;
 }
 
@@ -3311,7 +3346,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniform3fv(
     GLint location,
     GLsizei count,
     const volatile GLfloat* v) {
-  api()->glUniform3fvFn(location, count, const_cast<const GLfloat*>(v));
+  auto v_copy = CopyVolatileData<3>(v, count);
+  api()->glUniform3fvFn(location, count, v_copy.data());
   return error::kNoError;
 }
 
@@ -3327,7 +3363,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniform3iv(
     GLint location,
     GLsizei count,
     const volatile GLint* v) {
-  api()->glUniform3ivFn(location, count, const_cast<const GLint*>(v));
+  auto v_copy = CopyVolatileData<3>(v, count);
+  api()->glUniform3ivFn(location, count, v_copy.data());
   return error::kNoError;
 }
 
@@ -3343,7 +3380,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniform3uiv(
     GLint location,
     GLsizei count,
     const volatile GLuint* v) {
-  api()->glUniform3uivFn(location, count, const_cast<const GLuint*>(v));
+  auto v_copy = CopyVolatileData<3>(v, count);
+  api()->glUniform3uivFn(location, count, v_copy.data());
   return error::kNoError;
 }
 
@@ -3360,7 +3398,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniform4fv(
     GLint location,
     GLsizei count,
     const volatile GLfloat* v) {
-  api()->glUniform4fvFn(location, count, const_cast<const GLfloat*>(v));
+  auto v_copy = CopyVolatileData<4>(v, count);
+  api()->glUniform4fvFn(location, count, v_copy.data());
   return error::kNoError;
 }
 
@@ -3377,7 +3416,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniform4iv(
     GLint location,
     GLsizei count,
     const volatile GLint* v) {
-  api()->glUniform4ivFn(location, count, const_cast<const GLint*>(v));
+  auto v_copy = CopyVolatileData<4>(v, count);
+  api()->glUniform4ivFn(location, count, v_copy.data());
   return error::kNoError;
 }
 
@@ -3394,7 +3434,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniform4uiv(
     GLint location,
     GLsizei count,
     const volatile GLuint* v) {
-  api()->glUniform4uivFn(location, count, const_cast<const GLuint*>(v));
+  auto v_copy = CopyVolatileData<4>(v, count);
+  api()->glUniform4uivFn(location, count, v_copy.data());
   return error::kNoError;
 }
 
@@ -3412,8 +3453,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniformMatrix2fv(
     GLsizei count,
     GLboolean transpose,
     const volatile GLfloat* value) {
-  api()->glUniformMatrix2fvFn(location, count, transpose,
-                              const_cast<const GLfloat*>(value));
+  auto value_copy = CopyVolatileData<4>(value, count);
+  api()->glUniformMatrix2fvFn(location, count, transpose, value_copy.data());
   return error::kNoError;
 }
 
@@ -3422,8 +3463,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniformMatrix2x3fv(
     GLsizei count,
     GLboolean transpose,
     const volatile GLfloat* value) {
-  api()->glUniformMatrix2x3fvFn(location, count, transpose,
-                                const_cast<const GLfloat*>(value));
+  auto value_copy = CopyVolatileData<6>(value, count);
+  api()->glUniformMatrix2x3fvFn(location, count, transpose, value_copy.data());
   return error::kNoError;
 }
 
@@ -3432,8 +3473,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniformMatrix2x4fv(
     GLsizei count,
     GLboolean transpose,
     const volatile GLfloat* value) {
-  api()->glUniformMatrix2x4fvFn(location, count, transpose,
-                                const_cast<const GLfloat*>(value));
+  auto value_copy = CopyVolatileData<8>(value, count);
+  api()->glUniformMatrix2x4fvFn(location, count, transpose, value_copy.data());
   return error::kNoError;
 }
 
@@ -3442,8 +3483,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniformMatrix3fv(
     GLsizei count,
     GLboolean transpose,
     const volatile GLfloat* value) {
-  api()->glUniformMatrix3fvFn(location, count, transpose,
-                              const_cast<const GLfloat*>(value));
+  auto value_copy = CopyVolatileData<9>(value, count);
+  api()->glUniformMatrix3fvFn(location, count, transpose, value_copy.data());
   return error::kNoError;
 }
 
@@ -3452,8 +3493,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniformMatrix3x2fv(
     GLsizei count,
     GLboolean transpose,
     const volatile GLfloat* value) {
-  api()->glUniformMatrix3x2fvFn(location, count, transpose,
-                                const_cast<const GLfloat*>(value));
+  auto value_copy = CopyVolatileData<6>(value, count);
+  api()->glUniformMatrix3x2fvFn(location, count, transpose, value_copy.data());
   return error::kNoError;
 }
 
@@ -3462,8 +3503,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniformMatrix3x4fv(
     GLsizei count,
     GLboolean transpose,
     const volatile GLfloat* value) {
-  api()->glUniformMatrix3x4fvFn(location, count, transpose,
-                                const_cast<const GLfloat*>(value));
+  auto value_copy = CopyVolatileData<12>(value, count);
+  api()->glUniformMatrix3x4fvFn(location, count, transpose, value_copy.data());
   return error::kNoError;
 }
 
@@ -3472,8 +3513,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniformMatrix4fv(
     GLsizei count,
     GLboolean transpose,
     const volatile GLfloat* value) {
-  api()->glUniformMatrix4fvFn(location, count, transpose,
-                              const_cast<const GLfloat*>(value));
+  auto value_copy = CopyVolatileData<16>(value, count);
+  api()->glUniformMatrix4fvFn(location, count, transpose, value_copy.data());
   return error::kNoError;
 }
 
@@ -3482,8 +3523,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniformMatrix4x2fv(
     GLsizei count,
     GLboolean transpose,
     const volatile GLfloat* value) {
-  api()->glUniformMatrix4x2fvFn(location, count, transpose,
-                                const_cast<const GLfloat*>(value));
+  auto value_copy = CopyVolatileData<8>(value, count);
+  api()->glUniformMatrix4x2fvFn(location, count, transpose, value_copy.data());
   return error::kNoError;
 }
 
@@ -3492,8 +3533,8 @@ error::Error GLES2DecoderPassthroughImpl::DoUniformMatrix4x3fv(
     GLsizei count,
     GLboolean transpose,
     const volatile GLfloat* value) {
-  api()->glUniformMatrix4x3fvFn(location, count, transpose,
-                                const_cast<const GLfloat*>(value));
+  auto value_copy = CopyVolatileData<12>(value, count);
+  api()->glUniformMatrix4x3fvFn(location, count, transpose, value_copy.data());
   return error::kNoError;
 }
 
@@ -3516,7 +3557,8 @@ error::Error GLES2DecoderPassthroughImpl::DoVertexAttrib1f(GLuint indx,
 error::Error GLES2DecoderPassthroughImpl::DoVertexAttrib1fv(
     GLuint indx,
     const volatile GLfloat* values) {
-  api()->glVertexAttrib1fvFn(indx, const_cast<const GLfloat*>(values));
+  auto values_copy = CopyVolatileData<1>(values);
+  api()->glVertexAttrib1fvFn(indx, values_copy.data());
   return error::kNoError;
 }
 
@@ -3530,7 +3572,8 @@ error::Error GLES2DecoderPassthroughImpl::DoVertexAttrib2f(GLuint indx,
 error::Error GLES2DecoderPassthroughImpl::DoVertexAttrib2fv(
     GLuint indx,
     const volatile GLfloat* values) {
-  api()->glVertexAttrib2fvFn(indx, const_cast<const GLfloat*>(values));
+  auto values_copy = CopyVolatileData<2>(values);
+  api()->glVertexAttrib2fvFn(indx, values_copy.data());
   return error::kNoError;
 }
 
@@ -3545,7 +3588,8 @@ error::Error GLES2DecoderPassthroughImpl::DoVertexAttrib3f(GLuint indx,
 error::Error GLES2DecoderPassthroughImpl::DoVertexAttrib3fv(
     GLuint indx,
     const volatile GLfloat* values) {
-  api()->glVertexAttrib3fvFn(indx, const_cast<const GLfloat*>(values));
+  auto values_copy = CopyVolatileData<3>(values);
+  api()->glVertexAttrib3fvFn(indx, values_copy.data());
   return error::kNoError;
 }
 
@@ -3561,7 +3605,8 @@ error::Error GLES2DecoderPassthroughImpl::DoVertexAttrib4f(GLuint indx,
 error::Error GLES2DecoderPassthroughImpl::DoVertexAttrib4fv(
     GLuint indx,
     const volatile GLfloat* values) {
-  api()->glVertexAttrib4fvFn(indx, const_cast<const GLfloat*>(values));
+  auto values_copy = CopyVolatileData<4>(values);
+  api()->glVertexAttrib4fvFn(indx, values_copy.data());
   return error::kNoError;
 }
 
@@ -3577,7 +3622,8 @@ error::Error GLES2DecoderPassthroughImpl::DoVertexAttribI4i(GLuint indx,
 error::Error GLES2DecoderPassthroughImpl::DoVertexAttribI4iv(
     GLuint indx,
     const volatile GLint* values) {
-  api()->glVertexAttribI4ivFn(indx, const_cast<const GLint*>(values));
+  auto values_copy = CopyVolatileData<4>(values);
+  api()->glVertexAttribI4ivFn(indx, values_copy.data());
   return error::kNoError;
 }
 
@@ -3593,7 +3639,8 @@ error::Error GLES2DecoderPassthroughImpl::DoVertexAttribI4ui(GLuint indx,
 error::Error GLES2DecoderPassthroughImpl::DoVertexAttribI4uiv(
     GLuint indx,
     const volatile GLuint* values) {
-  api()->glVertexAttribI4uivFn(indx, const_cast<const GLuint*>(values));
+  auto values_copy = CopyVolatileData<4>(values);
+  api()->glVertexAttribI4uivFn(indx, values_copy.data());
   return error::kNoError;
 }
 
@@ -4662,9 +4709,8 @@ error::Error GLES2DecoderPassthroughImpl::DoDiscardFramebufferEXT(
     InsertError(GL_INVALID_VALUE, "count cannot be negative.");
     return error::kNoError;
   }
-  std::vector<GLenum> attachments_copy(attachments,
-                                       UNSAFE_TODO(attachments + count));
 
+  auto attachments_copy = CopyVolatileData(attachments, count);
   if (feature_info_->gl_version_info().is_es3) {
     api()->glInvalidateFramebufferFn(target, count, attachments_copy.data());
   } else {
@@ -4733,7 +4779,8 @@ error::Error GLES2DecoderPassthroughImpl::DoDrawBuffersEXT(
     InsertError(GL_INVALID_VALUE, "count cannot be negative.");
     return error::kNoError;
   }
-  std::vector<GLenum> bufs_copy(bufs, UNSAFE_TODO(bufs + count));
+  auto bufs_copy = CopyVolatileData(bufs, count);
+
   api()->glDrawBuffersARBFn(count, bufs_copy.data());
   return error::kNoError;
 }
@@ -4791,7 +4838,7 @@ error::Error GLES2DecoderPassthroughImpl::DoWindowRectanglesEXT(
     GLenum mode,
     GLsizei n,
     const volatile GLint* box) {
-  std::vector<GLint> box_copy(box, UNSAFE_TODO(box + (n * 4)));
+  auto box_copy = CopyVolatileData<4>(box, n);
   api()->glWindowRectanglesEXTFn(mode, n, box_copy.data());
   return error::kNoError;
 }
@@ -5090,8 +5137,9 @@ GLES2DecoderPassthroughImpl::DoFramebufferPixelLocalClearValuefvANGLE(
     InsertError(GL_INVALID_OPERATION, kPLSDefaultFramebufferBound);
     return error::kNoError;
   }
-  api()->glFramebufferPixelLocalClearValuefvANGLEFn(
-      plane, const_cast<const GLfloat*>(value));
+
+  auto value_copy = CopyVolatileData<4>(value);
+  api()->glFramebufferPixelLocalClearValuefvANGLEFn(plane, value_copy.data());
   return error::kNoError;
 }
 
@@ -5103,8 +5151,9 @@ GLES2DecoderPassthroughImpl::DoFramebufferPixelLocalClearValueivANGLE(
     InsertError(GL_INVALID_OPERATION, kPLSDefaultFramebufferBound);
     return error::kNoError;
   }
-  api()->glFramebufferPixelLocalClearValueivANGLEFn(
-      plane, const_cast<const GLint*>(value));
+
+  auto value_copy = CopyVolatileData<4>(value);
+  api()->glFramebufferPixelLocalClearValueivANGLEFn(plane, value_copy.data());
   return error::kNoError;
 }
 
@@ -5116,8 +5165,9 @@ GLES2DecoderPassthroughImpl::DoFramebufferPixelLocalClearValueuivANGLE(
     InsertError(GL_INVALID_OPERATION, kPLSDefaultFramebufferBound);
     return error::kNoError;
   }
-  api()->glFramebufferPixelLocalClearValueuivANGLEFn(
-      plane, const_cast<const GLuint*>(value));
+
+  auto value_copy = CopyVolatileData<4>(value);
+  api()->glFramebufferPixelLocalClearValueuivANGLEFn(plane, value_copy.data());
   return error::kNoError;
 }
 
@@ -5138,9 +5188,9 @@ error::Error GLES2DecoderPassthroughImpl::DoBeginPixelLocalStorageANGLE(
                 "<n> must be <= GL_MAX_PIXEL_LOCAL_STORAGE_PLANES_ANGLE.");
     return error::kNoError;
   }
-  GLenum loadops_copy[kPassthroughMaxPLSPlanes];
-  std::copy(loadops, UNSAFE_TODO(loadops + n), loadops_copy);
-  api()->glBeginPixelLocalStorageANGLEFn(n, loadops_copy);
+
+  auto loadops_copy = CopyVolatileData(loadops, n);
+  api()->glBeginPixelLocalStorageANGLEFn(n, loadops_copy.data());
   has_activated_pixel_local_storage_ = true;
   return error::kNoError;
 }
@@ -5162,9 +5212,9 @@ error::Error GLES2DecoderPassthroughImpl::DoEndPixelLocalStorageANGLE(
                 "<n> must be <= GL_MAX_PIXEL_LOCAL_STORAGE_PLANES_ANGLE.");
     return error::kNoError;
   }
-  GLenum storeops_copy[kPassthroughMaxPLSPlanes];
-  std::copy(storeops, UNSAFE_TODO(storeops + n), storeops_copy);
-  api()->glEndPixelLocalStorageANGLEFn(n, storeops_copy);
+
+  auto storeops_copy = CopyVolatileData(storeops, n);
+  api()->glEndPixelLocalStorageANGLEFn(n, storeops_copy.data());
   return error::kNoError;
 }
 
