@@ -4,10 +4,13 @@
 
 #include "third_party/blink/renderer/core/dom/container_node.h"
 
+#include "testing/gtest/include/gtest/gtest-death-test.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/text.h"
 #include "third_party/blink/renderer/core/editing/testing/editing_test_base.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_regexp.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
@@ -135,6 +138,40 @@ TEST_F(ContainerNodeTest, CanFindOnlyTextNodesThatMatch) {
   ASSERT_EQ(nodes->length(), 2U);
   EXPECT_EQ(nodes->item(0), GetElementById("id_1")->firstChild());
   EXPECT_EQ(nodes->item(1), GetElementById("id_2")->firstChild());
+}
+
+TEST_F(ContainerNodeTest, CrashOnPseudoElementInTreeMutations) {
+  InsertStyleElement("#host::after { content: 'x'; }");
+  SetBodyContent("<div id='host'><span id='a'>a</span><b id='b'>b</b></div>");
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* host = GetElementById("host");
+  ASSERT_TRUE(host);
+
+  PseudoElement* after_pseudo = host->GetPseudoElement(kPseudoIdAfter);
+  ASSERT_TRUE(after_pseudo);
+  ASSERT_EQ(after_pseudo->parentNode(), host);
+
+  Element* div = GetDocument().CreateRawElement(html_names::kDivTag);
+  HeapVector<Member<Node>> nodes;
+  nodes.push_back(div);
+
+  EXPECT_DEATH_IF_SUPPORTED(
+      host->InsertBefore(div, after_pseudo, IGNORE_EXCEPTION_FOR_TESTING), "");
+  EXPECT_DEATH_IF_SUPPORTED(
+      host->InsertBefore(nodes, after_pseudo, IGNORE_EXCEPTION_FOR_TESTING),
+      "");
+  EXPECT_DEATH_IF_SUPPORTED(
+      host->ReplaceChild(div, after_pseudo, IGNORE_EXCEPTION_FOR_TESTING), "");
+  EXPECT_DEATH_IF_SUPPORTED(
+      host->ReplaceChild(nodes, after_pseudo, IGNORE_EXCEPTION_FOR_TESTING),
+      "");
+  EXPECT_DEATH_IF_SUPPORTED(
+      host->RemoveChild(after_pseudo, IGNORE_EXCEPTION_FOR_TESTING), "");
+  EXPECT_DEATH_IF_SUPPORTED(
+      host->AppendChild(after_pseudo, IGNORE_EXCEPTION_FOR_TESTING), "");
+  EXPECT_DEATH_IF_SUPPORTED(
+      after_pseudo->AppendChild(div, IGNORE_EXCEPTION_FOR_TESTING), "");
 }
 
 }  // namespace blink
