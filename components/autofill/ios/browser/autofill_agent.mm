@@ -30,6 +30,7 @@
 #import "base/metrics/field_trial.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/strings/string_number_conversions.h"
+#import "base/strings/string_util.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/time/time.h"
@@ -100,6 +101,7 @@ using autofill::FormHandlersJavaScriptFeature;
 using autofill::FormRendererId;
 using autofill::Section;
 using autofill::Suggestion;
+using autofill::SuggestionAcceptedFailureReason;
 using autofill::SuggestionType;
 using autofill::FieldPropertiesFlags::kAutofilledOnUserTrigger;
 using autofill::mojom::FieldActionType;
@@ -129,6 +131,14 @@ struct AutofillData {
 // standard announcements have already been started and thus would not interrupt
 // the enqueued utterance.
 constexpr base::TimeDelta kA11yAnnouncementQueueDelay = base::Seconds(1);
+
+// Returns true if a suggestion of `type` must come with a non-empty frame ID.
+// Payment suggestions do, so they cannot silently fall back to another frame;
+// other types are only validated when a frame ID is provided.
+bool RequiresNonEmptyFrameId(SuggestionType type) {
+  return autofill::GetFillingProductFromSuggestionType(type) ==
+         autofill::FillingProduct::kCreditCard;
+}
 
 const FormFieldData* FindFocusableField(const FormData& form,
                                         FieldRendererId field_id) {
@@ -384,38 +394,10 @@ bool HasGuid(const Suggestion::Payload& payload) {
             fieldRendererID:(FieldRendererId)fieldRendererID
                     frameID:(NSString*)frameID
           completionHandler:(SuggestionHandledCompletion)completion {
-  [[UIDevice currentDevice] playInputClick];
-  DCHECK(completion);
   // TODO(crbug.com/366247033): This double-checks the assumption that this
   // crash is caused by an unexpected suggestion type, and not a nil suggestion.
   // It can be removed once a root cause for the issue is known.
   CHECK(suggestion);
-
-  _suggestionHandledCompletion = [completion copy];
-
-  if (suggestion.acceptanceA11yAnnouncement != nil) {
-    // The announcement is done asyncronously with certain delay to make sure
-    // it is not interrupted by (almost) immediate standard announcements.
-    dispatch_after(
-        dispatch_time(DISPATCH_TIME_NOW,
-                      kA11yAnnouncementQueueDelay.InNanoseconds()),
-        dispatch_get_main_queue(), ^{
-          // Queueing flag allows to preserve standard announcements,
-          // they are conveyed first and then announce this message.
-          // This is a tradeoff as there is no control over the
-          // standard utterances (they are interrupting) and it is
-          // not desirable to interrupt them. Hence acceptance
-          // announcement is done after standard ones (which takes
-          // seconds).
-          NSAttributedString* message = [[NSAttributedString alloc]
-              initWithString:suggestion.acceptanceA11yAnnouncement
-                  attributes:@{
-                    UIAccessibilitySpeechAttributeQueueAnnouncement : @YES
-                  }];
-          UIAccessibilityPostNotification(
-              UIAccessibilityAnnouncementNotification, message);
-        });
-  }
 
   if (suggestion.type == SuggestionType::kAutocompleteEntry ||
       suggestion.type == SuggestionType::kAddressEntry ||
@@ -431,40 +413,112 @@ bool HasGuid(const Suggestion::Payload& payload) {
     // Pick the delegate and form/field IDs bound to the suggestion if
     // available. Otherwise, fall back to the last received ones (e.g. for
     // bottom sheet or manual fill).
+    const FormSuggestionMetadata metadata = suggestion.metadata;
     base::WeakPtr<autofill::AutofillSuggestionDelegate> delegate;
     FormGlobalId form_id;
     FieldGlobalId field_id;
-    if (suggestion.metadata.suggestion_delegate) {
-      delegate = suggestion.metadata.suggestion_delegate;
-      form_id = suggestion.metadata.form_id;
-      field_id = suggestion.metadata.field_id;
+    BOOL hasBoundMetadata = metadata.suggestion_delegate ||
+                            metadata.suggestion_delegate.WasInvalidated() ||
+                            metadata.field_id != FieldGlobalId() ||
+                            metadata.form_id != FormGlobalId() ||
+                            metadata.popup_suggestion_index.has_value();
+    if (hasBoundMetadata) {
+      delegate = metadata.suggestion_delegate;
+      form_id = metadata.form_id;
+      field_id = metadata.field_id;
     } else {
       delegate = _lastReceivedDelegate;
       form_id = _lastReceivedFormId;
       field_id = _lastReceivedFieldId;
     }
 
-    if (delegate) {
-      Suggestion autofill_suggestion(suggestion.type);
-      autofill_suggestion.main_text.value =
-          SysNSStringToUTF16(suggestion.value);
-      autofill_suggestion.field_by_field_filling_type_used =
-          suggestion.fieldByFieldFillingTypeUsed;
-      autofill_suggestion.payload =
-          base::FeatureList::IsEnabled(
-              autofill::features::kAutofillUseOriginalPayloadIos) ||
-                  HasGuid(suggestion.payload)
-              ? suggestion.payload
-              : Suggestion::Payload();
+    auto failClosed = [&completion](SuggestionAcceptedFailureReason reason) {
+      base::UmaHistogramEnumeration(
+          "Autofill.SuggestionAcceptedFailureReasonIOS", reason);
+      if (completion) {
+        completion();
+      }
+    };
 
-      CHECK_GE(index, 0);
-      const size_t suggestion_index =
-          suggestion.metadata.popup_suggestion_index.value_or(
-              static_cast<size_t>(index));
-      delegate->DidAcceptSuggestion(autofill_suggestion,
-                                    {.multi_index = {suggestion_index}},
-                                    form_id, field_id);
+    // Fail closed if the suggestion delegate has been destroyed or invalidated.
+    if (!delegate) {
+      failClosed(hasBoundMetadata
+                     ? SuggestionAcceptedFailureReason::kDeadDelegate
+                     : SuggestionAcceptedFailureReason::kNoFallbackState);
+      return;
     }
+
+    // Verify that the originating WebFrame owning `field_id` is still alive.
+    // This also catches FormForest-flattened forms where the main-frame
+    // `delegate` stays alive after a child iframe is removed or navigated.
+    web::WebFramesManager* framesManager =
+        _webState ? autofill::GetWebFramesManagerForAutofill(_webState)
+                  : nullptr;
+    if (!framesManager || !field_id.frame_token ||
+        !framesManager->GetFrameWithId(field_id.frame_token.ToString())) {
+      failClosed(SuggestionAcceptedFailureReason::kDeadFrame);
+      return;
+    }
+
+    // Verify that the caller-provided `frameID` matches `field_id.frame_token`
+    // (mandatory for payment suggestion types), preventing stale or overwritten
+    // `_lastReceived*` state from redirecting a fill to a different frame.
+    const std::string frameIDString =
+        frameID ? SysNSStringToUTF8(frameID) : std::string();
+    if (RequiresNonEmptyFrameId(suggestion.type) || !frameIDString.empty()) {
+      std::optional<base::UnguessableToken> expectedToken =
+          autofill::DeserializeJavaScriptFrameId(frameIDString);
+      if (!expectedToken ||
+          autofill::LocalFrameToken(*expectedToken) != field_id.frame_token) {
+        failClosed(SuggestionAcceptedFailureReason::kFrameMismatch);
+        return;
+      }
+    }
+
+    [[UIDevice currentDevice] playInputClick];
+    _suggestionHandledCompletion = [completion copy];
+
+    if (suggestion.acceptanceA11yAnnouncement != nil) {
+      // The announcement is done asyncronously with certain delay to make sure
+      // it is not interrupted by (almost) immediate standard announcements.
+      dispatch_after(
+          dispatch_time(DISPATCH_TIME_NOW,
+                        kA11yAnnouncementQueueDelay.InNanoseconds()),
+          dispatch_get_main_queue(), ^{
+            // Queueing flag allows to preserve standard announcements,
+            // they are conveyed first and then announce this message.
+            // This is a tradeoff as there is no control over the
+            // standard utterances (they are interrupting) and it is
+            // not desirable to interrupt them. Hence acceptance
+            // announcement is done after standard ones (which takes
+            // seconds).
+            NSAttributedString* message = [[NSAttributedString alloc]
+                initWithString:suggestion.acceptanceA11yAnnouncement
+                    attributes:@{
+                      UIAccessibilitySpeechAttributeQueueAnnouncement : @YES
+                    }];
+            UIAccessibilityPostNotification(
+                UIAccessibilityAnnouncementNotification, message);
+          });
+    }
+
+    Suggestion autofill_suggestion(suggestion.type);
+    autofill_suggestion.main_text.value = SysNSStringToUTF16(suggestion.value);
+    autofill_suggestion.field_by_field_filling_type_used =
+        suggestion.fieldByFieldFillingTypeUsed;
+    autofill_suggestion.payload =
+        base::FeatureList::IsEnabled(
+            autofill::features::kAutofillUseOriginalPayloadIos) ||
+                HasGuid(suggestion.payload)
+            ? suggestion.payload
+            : Suggestion::Payload();
+
+    CHECK_GE(index, 0);
+    const size_t suggestion_index =
+        metadata.popup_suggestion_index.value_or(static_cast<size_t>(index));
+    delegate->DidAcceptSuggestion(autofill_suggestion,
+                                  {.multi_index = {suggestion_index}}, form_id,
+                                  field_id);
     return;
   }
 
@@ -632,9 +686,7 @@ bool HasGuid(const Suggestion::Payload& payload) {
 }
 
 - (void)hideAutofillPopup {
-  _lastReceivedDelegate.reset();
-  _lastReceivedFormId = {};
-  _lastReceivedFieldId = {};
+  [self resetLastReceivedSuggestionState];
   [self onSuggestionsReady:@[]];
 }
 
@@ -682,6 +734,10 @@ bool HasGuid(const Suggestion::Payload& payload) {
     _webFramesManagerObserverBridge.reset();
     _webState = nullptr;
   }
+  [self resetLastReceivedSuggestionState];
+  _lastQueriedFieldID = {};
+  _mostRecentSuggestions = nil;
+  _pendingFormData.reset();
   // Do not wait for deallocation. Remove all observers here.
   _prefChangeRegistrar.RemoveAll();
 }
@@ -710,6 +766,32 @@ bool HasGuid(const Suggestion::Payload& payload) {
     return;
   }
   [self processFrame:webFrame inWebState:_webState];
+}
+
+- (void)webFramesManager:(web::WebFramesManager*)webFramesManager
+    frameBecameUnavailable:(const std::string&)frameId {
+  if (_pendingFormData.has_value() &&
+      base::EqualsCaseInsensitiveASCII(_pendingFormData->frameID, frameId)) {
+    _pendingFormData.reset();
+  }
+  std::optional<base::UnguessableToken> token =
+      autofill::DeserializeJavaScriptFrameId(frameId);
+  if (!token) {
+    return;
+  }
+  const autofill::LocalFrameToken frameToken(*token);
+  if (_lastReceivedFieldId.frame_token == frameToken ||
+      _lastReceivedFormId.frame_token == frameToken) {
+    [self resetLastReceivedSuggestionState];
+    _mostRecentSuggestions = @[];
+  }
+  if (_lastQueriedFieldID.frame_token == frameToken) {
+    _lastQueriedFieldID = {};
+    if (SuggestionsAvailableCompletion completion =
+            std::exchange(_suggestionsAvailableCompletion, nil)) {
+      completion(/*suggestionsAvailable=*/NO);
+    }
+  }
 }
 
 #pragma mark - FormActivityObserver
@@ -1205,9 +1287,7 @@ bool HasGuid(const Suggestion::Payload& payload) {
   driver->set_processed(true);
 
   if (frame->IsMainFrame()) {
-    _lastReceivedDelegate.reset();
-    _lastReceivedFormId = {};
-    _lastReceivedFieldId = {};
+    [self resetLastReceivedSuggestionState];
     _suggestionsAvailableCompletion = nil;
     _suggestionHandledCompletion = nil;
     _mostRecentSuggestions = nil;
@@ -1225,6 +1305,14 @@ bool HasGuid(const Suggestion::Payload& payload) {
 
   driver->ScanForms(/*immediately=*/base::FeatureList::IsEnabled(
       kAutofillThrottleDocumentFormScanForceFirstScanIos));
+}
+
+// Clears the fallback suggestion state cached from the last
+// `showAutofillPopup:` call.
+- (void)resetLastReceivedSuggestionState {
+  _lastReceivedDelegate.reset();
+  _lastReceivedFormId = {};
+  _lastReceivedFieldId = {};
 }
 
 // Records if the renderer was able to fill the Autofill-provided values in a

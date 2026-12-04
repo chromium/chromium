@@ -10220,6 +10220,19 @@ Called by update_autofill_enums.py. This is a manual comment.-->
   </summary>
 </histogram>
 
+<histogram name="Autofill.SuggestionAcceptedFailureReasonIOS"
+    enum="AutofillSuggestionAcceptedFailureReasonIos"
+    expires_after="2027-12-03">
+  <owner>yungyichen@google.com</owner>
+  <owner>bling-transactions@google.com</owner>
+  <owner>chrome-autofill-alerts@google.com</owner>
+  <summary>
+    Records the reason `AutofillAgent::didSelectSuggestion:` failed to forward
+    an accepted suggestion to `DidAcceptSuggestion` on iOS (dead delegate, dead
+    originating frame, caller frame ID mismatch, or missing fallback state).
+  </summary>
+</histogram>
+
 <histogram
     name="Autofill.SuggestionAcceptedIndex.DisplayedAtLeast{MinSuggestions}.{SuggestionType}"
     units="position" expires_after="2027-12-12">

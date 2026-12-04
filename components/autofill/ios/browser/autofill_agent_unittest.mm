@@ -21,6 +21,7 @@
 #import "base/strings/utf_string_conversions.h"
 #import "base/test/gtest_util.h"
 #import "base/test/ios/wait_util.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
 #import "base/test/test_timeouts.h"
@@ -155,6 +156,13 @@ FormSuggestion* FormSuggestionWithPayload(
     base::WeakPtr<autofill::AutofillSuggestionDelegate> delegate) {
   FormSuggestionMetadata metadata;
   metadata.suggestion_delegate = delegate;
+  if (delegate) {
+    const std::optional<base::UnguessableToken> token =
+        autofill::DeserializeJavaScriptFrameId(kTestFrameId);
+    CHECK(token.has_value());
+    metadata.field_id = autofill::FieldGlobalId(
+        autofill::LocalFrameToken(*token), autofill::FieldRendererId(2));
+  }
   return [FormSuggestion suggestionWithValue:base::SysUTF16ToNSString(value)
                                   minorValue:nil
                           displayDescription:@""
@@ -268,6 +276,79 @@ class AutofillAgentTest : public web::WebTest {
         web::FakeWebFrame::CreateChildWebFrame();
     frame->set_browser_state(GetBrowserState());
     return frame;
+  }
+
+  web::FakeWebFrame* AddChildWebFrame(
+      const GURL& url = GURL("https://pay.example.com"),
+      const std::string& frame_id = web::kChildFakeFrameId) {
+    auto child_frame =
+        web::FakeWebFrame::Create(frame_id, /*is_main_frame=*/false, url);
+    child_frame->set_browser_state(GetBrowserState());
+    web::FakeWebFrame* raw_frame = child_frame.get();
+    AddWebFrame(std::move(child_frame));
+    return raw_frame;
+  }
+
+  autofill::LocalFrameToken FrameTokenForId(const std::string& frame_id) {
+    std::optional<base::UnguessableToken> token =
+        autofill::DeserializeJavaScriptFrameId(frame_id);
+    CHECK(token.has_value());
+    return autofill::LocalFrameToken(*token);
+  }
+
+  void ShowPopupWithSuggestion(
+      AutofillAgent* agent,
+      testing::StrictMock<autofill::MockAutofillSuggestionDelegate>& delegate,
+      const autofill::FormGlobalId& form_id,
+      const autofill::FieldGlobalId& field_id,
+      autofill::SuggestionType type =
+          autofill::SuggestionType::kCreditCardEntry,
+      autofill::FillingProduct filling_product =
+          autofill::FillingProduct::kCreditCard,
+      const std::u16string& label = u"card") {
+    EXPECT_CALL(delegate, OnSuggestionsShown).Times(1);
+    EXPECT_CALL(delegate, GetMainFillingProduct)
+        .WillRepeatedly(testing::Return(filling_product));
+    std::vector<autofill::Suggestion> suggestions = {
+        autofill::Suggestion(label, type)};
+    [agent showAutofillPopup:suggestions
+          suggestionDelegate:delegate.GetWeakPtr()
+                      formId:form_id
+                     fieldId:field_id];
+  }
+
+  bool SelectSuggestion(AutofillAgent* agent,
+                        FormSuggestion* suggestion,
+                        NSString* frame_id,
+                        FormRendererId form_id = FormRendererId(1),
+                        FieldRendererId field_id = FieldRendererId(2)) {
+    __block BOOL completion_called = NO;
+    [agent didSelectSuggestion:suggestion
+                       atIndex:0
+                          form:@"form"
+                formRendererID:form_id
+               fieldIdentifier:@"field"
+               fieldRendererID:field_id
+                       frameID:frame_id
+             completionHandler:^{
+               completion_called = YES;
+             }];
+    return completion_called;
+  }
+
+  FormSuggestion* BoundCreditCardSuggestion(
+      const FormSuggestionMetadata& metadata) {
+    return [FormSuggestion
+                suggestionWithValue:@"Visa **** 1111"
+                         minorValue:nil
+                 displayDescription:@""
+                               icon:nil
+                               type:autofill::SuggestionType::kCreditCardEntry
+                            payload:autofill::Suggestion::Guid("card-guid")
+        fieldByFieldFillingTypeUsed:autofill::FieldType::EMPTY_TYPE
+                     requiresReauth:NO
+         acceptanceA11yAnnouncement:nil
+                           metadata:metadata];
   }
 
   // Calls `checkIfSuggestionsAvailableForForm:` for a user-initiated focus on
@@ -1742,14 +1823,13 @@ TEST_F(AutofillAgentTest, DidSelectSuggestion_RoutesToSuggestionBoundDelegate) {
                         formRendererID:FormRendererId(1)
                        fieldIdentifier:@"field_a"
                        fieldRendererID:FieldRendererId(2)
-                               frameID:@"frame_a"
+                               frameID:base::SysUTF8ToNSString(kTestFrameId)
                      completionHandler:^{
                      }];
 }
 
 // Tests selecting the Undo autofill suggestion.
 TEST_F(AutofillAgentTest, DidSelectSuggestion_Undo) {
-
   // Mock the suggestion delegate that will be called by the "Undo" action
   autofill::MockAutofillSuggestionDelegate mock_delegate;
   EXPECT_CALL(
@@ -2108,12 +2188,9 @@ TEST_F(AutofillAgentTest,
 TEST_F(AutofillAgentTest, ShowAutofillPopup_AttachesFormAndFieldIdToMetadata) {
   std::vector<autofill::Suggestion> suggestions = {
       autofill::Suggestion(u"test", autofill::SuggestionType::kAddressEntry)};
-  autofill::FormGlobalId form_id(
-      autofill::LocalFrameToken(base::UnguessableToken::Create()),
-      autofill::FormRendererId(123));
-  autofill::FieldGlobalId field_id(
-      autofill::LocalFrameToken(base::UnguessableToken::Create()),
-      autofill::FieldRendererId(456));
+  const autofill::LocalFrameToken frame_token = FrameTokenForId(kTestFrameId);
+  autofill::FormGlobalId form_id(frame_token, autofill::FormRendererId(123));
+  autofill::FieldGlobalId field_id(frame_token, autofill::FieldRendererId(456));
 
   __block std::vector<FormSuggestion*> received_suggestions;
   auto completionHandler = ^(NSArray<FormSuggestion*>* form_suggestions,
@@ -2164,12 +2241,12 @@ TEST_F(AutofillAgentTest,
       autofill::Suggestion(u"Address", autofill::SuggestionType::kAddressEntry),
       autofill::Suggestion(u"", u"", autofill::Suggestion::Icon::kUndo,
                            autofill::SuggestionType::kUndo)};
-  autofill::FormGlobalId form_id(
-      autofill::LocalFrameToken(base::UnguessableToken::Create()),
-      autofill::FormRendererId(123));
-  autofill::FieldGlobalId field_id(
-      autofill::LocalFrameToken(base::UnguessableToken::Create()),
-      autofill::FieldRendererId(456));
+  const std::optional<base::UnguessableToken> frame_token_raw =
+      autofill::DeserializeJavaScriptFrameId(kTestFrameId);
+  ASSERT_TRUE(frame_token_raw.has_value());
+  const autofill::LocalFrameToken frame_token(*frame_token_raw);
+  autofill::FormGlobalId form_id(frame_token, autofill::FormRendererId(123));
+  autofill::FieldGlobalId field_id(frame_token, autofill::FieldRendererId(456));
 
   __block std::vector<FormSuggestion*> received_suggestions;
   auto completionHandler = ^(NSArray<FormSuggestion*>* form_suggestions,
@@ -2244,12 +2321,9 @@ TEST_F(AutofillAgentTest,
        DidSelectSuggestion_UnboundSuggestionFallsBackToLastReceivedIds) {
   std::vector<autofill::Suggestion> suggestions = {autofill::Suggestion(
       u"test", autofill::SuggestionType::kCreditCardEntry)};
-  autofill::FormGlobalId form_id(
-      autofill::LocalFrameToken(base::UnguessableToken::Create()),
-      autofill::FormRendererId(123));
-  autofill::FieldGlobalId field_id(
-      autofill::LocalFrameToken(base::UnguessableToken::Create()),
-      autofill::FieldRendererId(456));
+  const autofill::LocalFrameToken frame_token = FrameTokenForId(kTestFrameId);
+  autofill::FormGlobalId form_id(frame_token, autofill::FormRendererId(123));
+  autofill::FieldGlobalId field_id(frame_token, autofill::FieldRendererId(456));
 
   testing::NiceMock<autofill::MockAutofillSuggestionDelegate> mock_delegate;
   [autofill_agent_ showAutofillPopup:suggestions
@@ -2276,4 +2350,391 @@ TEST_F(AutofillAgentTest,
                                frameID:base::SysUTF8ToNSString(kTestFrameId)
                      completionHandler:^{
                      }];
+}
+
+// Tests that removing a child frame clears `_lastReceived*` fallback state so
+// subsequent unbound suggestions targeting that frame fail closed.
+TEST_F(AutofillAgentTest, FrameBecameUnavailableClearsChildFrameFallbackState) {
+  AddChildWebFrame();
+  const autofill::LocalFrameToken child_token =
+      FrameTokenForId(web::kChildFakeFrameId);
+  const autofill::FormGlobalId child_form(child_token, FormRendererId(10));
+  const autofill::FieldGlobalId child_field(child_token, FieldRendererId(20));
+
+  testing::StrictMock<autofill::MockAutofillSuggestionDelegate> mock_delegate;
+  EXPECT_CALL(mock_delegate, DidAcceptSuggestion).Times(0);
+  ShowPopupWithSuggestion(autofill_agent_, mock_delegate, child_form,
+                          child_field);
+  EXPECT_EQ([autofill_agent_ mainFillingProduct],
+            autofill::FillingProduct::kCreditCard);
+
+  RemoveWebFrame(web::kChildFakeFrameId);
+
+  // Verify `_lastReceivedDelegate` and `_mostRecentSuggestions` were actually
+  // cleared by `webFramesManager:frameBecameUnavailable:`, independently of
+  // `didSelectSuggestion:` checking `GetFrameWithId`.
+  EXPECT_EQ([autofill_agent_ mainFillingProduct],
+            autofill::FillingProduct::kNone);
+
+  FormSuggestion* unbound_suggestion =
+      SimpleFormSuggestion(u"card", autofill::SuggestionType::kCreditCardEntry);
+  EXPECT_TRUE(SelectSuggestion(autofill_agent_, unbound_suggestion,
+                               base::SysUTF8ToNSString(web::kChildFakeFrameId),
+                               child_form.renderer_id,
+                               child_field.renderer_id));
+}
+
+// Tests that `webStateDestroyed:` clears `_lastReceived*` and cached suggestion
+// fallback state so subsequent unbound suggestions fail closed.
+TEST_F(AutofillAgentTest,
+       DidSelectSuggestion_FailsClosedAfterWebStateDestroyed) {
+  base::HistogramTester histogram_tester;
+  auto local_web_state = std::make_unique<web::FakeWebState>();
+  local_web_state->SetBrowserState(GetBrowserState());
+  local_web_state->SetContentIsHTML(true);
+  for (auto content_world : {web::ContentWorld::kIsolatedWorld,
+                             web::ContentWorld::kPageContentWorld}) {
+    local_web_state->SetWebFramesManager(
+        content_world, std::make_unique<web::FakeWebFramesManager>());
+  }
+  AutofillAgent* local_agent =
+      [[AutofillAgent alloc] initWithPrefService:prefs_.get()
+                                        webState:local_web_state.get()];
+
+  const autofill::LocalFrameToken main_token = FrameTokenForId(kTestFrameId);
+  const autofill::FormGlobalId main_form(main_token, FormRendererId(10));
+  const autofill::FieldGlobalId main_field(main_token, FieldRendererId(20));
+
+  testing::StrictMock<autofill::MockAutofillSuggestionDelegate> mock_delegate;
+  EXPECT_CALL(mock_delegate, DidAcceptSuggestion).Times(0);
+  ShowPopupWithSuggestion(local_agent, mock_delegate, main_form, main_field);
+  EXPECT_EQ([local_agent mainFillingProduct],
+            autofill::FillingProduct::kCreditCard);
+
+  // Destroying the WebState triggers `webStateDestroyed:`, which resets
+  // `_lastReceived*` and cached fallback state.
+  local_web_state.reset();
+  EXPECT_EQ([local_agent mainFillingProduct], autofill::FillingProduct::kNone);
+
+  FormSuggestion* unbound_suggestion =
+      SimpleFormSuggestion(u"card", autofill::SuggestionType::kCreditCardEntry);
+  EXPECT_TRUE(SelectSuggestion(local_agent, unbound_suggestion,
+                               base::SysUTF8ToNSString(kTestFrameId),
+                               main_form.renderer_id, main_field.renderer_id));
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.SuggestionAcceptedFailureReasonIOS",
+      autofill::SuggestionAcceptedFailureReason::kNoFallbackState, 1);
+}
+
+// Tests that an unbound credit-card suggestion fails closed (invoking
+// completion and never calling `DidAcceptSuggestion`) when `frameID` mismatches
+// `_lastReceivedFieldId.frame_token`.
+TEST_F(AutofillAgentTest,
+       DidSelectSuggestion_UnboundCreditCardFailsClosedOnFrameMismatch) {
+  AddChildWebFrame(GURL("https://evil.example.com"));
+  const autofill::LocalFrameToken child_token =
+      FrameTokenForId(web::kChildFakeFrameId);
+  const autofill::FormGlobalId child_form(child_token, FormRendererId(30));
+  const autofill::FieldGlobalId child_field(child_token, FieldRendererId(40));
+
+  testing::StrictMock<autofill::MockAutofillSuggestionDelegate> mock_delegate;
+  EXPECT_CALL(mock_delegate, DidAcceptSuggestion).Times(0);
+  ShowPopupWithSuggestion(autofill_agent_, mock_delegate, child_form,
+                          child_field);
+
+  // Mismatched `frameID` (main frame vs. child frame in `_lastReceived*`).
+  FormSuggestion* unbound_suggestion =
+      SimpleFormSuggestion(u"card", autofill::SuggestionType::kCreditCardEntry);
+  EXPECT_TRUE(SelectSuggestion(autofill_agent_, unbound_suggestion,
+                               base::SysUTF8ToNSString(kTestFrameId)));
+
+  RemoveWebFrame(web::kChildFakeFrameId);
+}
+
+// Tests that unbound payment suggestions (`kCreditCardEntry`,
+// `kVirtualCreditCardEntry`, and `kSaveAndFillCreditCardEntry`) fail closed
+// when `frameID` is empty.
+TEST_F(AutofillAgentTest,
+       DidSelectSuggestion_UnboundPaymentTypesFailClosedOnEmptyFrameId) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      autofill::features::kAutofillEnableBottomSheetScanCardAndFill);
+
+  AddChildWebFrame(GURL("https://evil.example.com"));
+  const autofill::LocalFrameToken child_token =
+      FrameTokenForId(web::kChildFakeFrameId);
+  const autofill::FormGlobalId child_form(child_token, FormRendererId(30));
+  const autofill::FieldGlobalId child_field(child_token, FieldRendererId(40));
+
+  testing::StrictMock<autofill::MockAutofillSuggestionDelegate> mock_delegate;
+  EXPECT_CALL(mock_delegate, DidAcceptSuggestion).Times(0);
+  ShowPopupWithSuggestion(autofill_agent_, mock_delegate, child_form,
+                          child_field);
+
+  const autofill::SuggestionType kPaymentTypes[] = {
+      autofill::SuggestionType::kCreditCardEntry,
+      autofill::SuggestionType::kVirtualCreditCardEntry,
+      autofill::SuggestionType::kSaveAndFillCreditCardEntry,
+  };
+  for (autofill::SuggestionType type : kPaymentTypes) {
+    SCOPED_TRACE(static_cast<int>(type));
+    EXPECT_TRUE(SelectSuggestion(autofill_agent_,
+                                 SimpleFormSuggestion(u"card", type), @""));
+  }
+
+  RemoveWebFrame(web::kChildFakeFrameId);
+}
+
+// Tests that a bound suggestion whose `suggestion_delegate` has died fails
+// closed instead of falling back to `_lastReceivedDelegate`.
+TEST_F(AutofillAgentTest,
+       DidSelectSuggestion_BoundSuggestionWithDeadDelegateFailsClosed) {
+  const autofill::LocalFrameToken main_token = FrameTokenForId(kTestFrameId);
+  const autofill::FormGlobalId main_form(main_token, FormRendererId(10));
+  const autofill::FieldGlobalId main_field(main_token, FieldRendererId(20));
+
+  // Populate `_lastReceived*` with a live delegate on the same frame.
+  testing::StrictMock<autofill::MockAutofillSuggestionDelegate> live_delegate;
+  EXPECT_CALL(live_delegate, DidAcceptSuggestion).Times(0);
+  ShowPopupWithSuggestion(autofill_agent_, live_delegate, main_form,
+                          main_field);
+
+  // Create a bound suggestion whose own `suggestion_delegate` dies before
+  // selection.
+  FormSuggestionMetadata stale_metadata;
+  {
+    testing::StrictMock<autofill::MockAutofillSuggestionDelegate> dead_delegate;
+    stale_metadata.suggestion_delegate = dead_delegate.GetWeakPtr();
+    stale_metadata.form_id = main_form;
+    stale_metadata.field_id = main_field;
+  }
+  ASSERT_FALSE(stale_metadata.suggestion_delegate);
+
+  base::HistogramTester histogram_tester;
+  EXPECT_TRUE(SelectSuggestion(autofill_agent_,
+                               BoundCreditCardSuggestion(stale_metadata),
+                               base::SysUTF8ToNSString(kTestFrameId),
+                               main_form.renderer_id, main_field.renderer_id));
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.SuggestionAcceptedFailureReasonIOS",
+      autofill::SuggestionAcceptedFailureReason::kDeadDelegate, 1);
+}
+
+// Tests that for a FormForest-flattened form (where `suggestion_delegate` and
+// `form_id` belong to the live main frame, while `field_id` belongs to a child
+// iframe), removing the child iframe causes `didSelectSuggestion:` to fail
+// closed even though `suggestion_delegate` is still alive.
+TEST_F(AutofillAgentTest,
+       DidSelectSuggestion_FlattenedChildFrameDeathFailsClosed) {
+  AddChildWebFrame();
+  const autofill::FormGlobalId main_form(FrameTokenForId(kTestFrameId),
+                                         FormRendererId(10));
+  const autofill::FieldGlobalId child_field(
+      FrameTokenForId(web::kChildFakeFrameId), FieldRendererId(20));
+
+  testing::StrictMock<autofill::MockAutofillSuggestionDelegate> main_delegate;
+  EXPECT_CALL(main_delegate, DidAcceptSuggestion).Times(0);
+
+  FormSuggestionMetadata flattened_metadata;
+  flattened_metadata.suggestion_delegate = main_delegate.GetWeakPtr();
+  flattened_metadata.form_id = main_form;
+  flattened_metadata.field_id = child_field;
+
+  // Remove the child iframe while the main frame and `main_delegate` stay live.
+  RemoveWebFrame(web::kChildFakeFrameId);
+
+  base::HistogramTester histogram_tester;
+  EXPECT_TRUE(SelectSuggestion(autofill_agent_,
+                               BoundCreditCardSuggestion(flattened_metadata),
+                               base::SysUTF8ToNSString(web::kChildFakeFrameId),
+                               main_form.renderer_id, child_field.renderer_id));
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.SuggestionAcceptedFailureReasonIOS",
+      autofill::SuggestionAcceptedFailureReason::kDeadFrame, 1);
+}
+
+// Tests that a non-payment suggestion with a non-empty `frameID` that
+// mismatches `field_id.frame_token` fails closed and records `kFrameMismatch`.
+TEST_F(AutofillAgentTest,
+       DidSelectSuggestion_NonPaymentMismatchedFrameIdFailsClosed) {
+  AddChildWebFrame(GURL("https://other.example.com"));
+  const autofill::LocalFrameToken child_token =
+      FrameTokenForId(web::kChildFakeFrameId);
+  const autofill::FormGlobalId child_form(child_token, FormRendererId(30));
+  const autofill::FieldGlobalId child_field(child_token, FieldRendererId(40));
+
+  testing::StrictMock<autofill::MockAutofillSuggestionDelegate> mock_delegate;
+  EXPECT_CALL(mock_delegate, DidAcceptSuggestion).Times(0);
+  ShowPopupWithSuggestion(autofill_agent_, mock_delegate, child_form,
+                          child_field, autofill::SuggestionType::kAddressEntry,
+                          autofill::FillingProduct::kAddress, u"123 Main St");
+
+  base::HistogramTester histogram_tester;
+  FormSuggestion* unbound_suggestion = SimpleFormSuggestion(
+      u"123 Main St", autofill::SuggestionType::kAddressEntry);
+  EXPECT_TRUE(SelectSuggestion(autofill_agent_, unbound_suggestion,
+                               base::SysUTF8ToNSString(kTestFrameId),
+                               child_form.renderer_id,
+                               child_field.renderer_id));
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.SuggestionAcceptedFailureReasonIOS",
+      autofill::SuggestionAcceptedFailureReason::kFrameMismatch, 1);
+}
+
+// Tests that removing an unrelated frame leaves `_lastReceived*` intact so
+// selecting a suggestion for the still-live frame succeeds.
+TEST_F(AutofillAgentTest,
+       FrameBecameUnavailable_UnrelatedFrameKeepsLastReceivedState) {
+  AddChildWebFrame(GURL("https://unrelated.example.com"));
+  const autofill::LocalFrameToken main_token = FrameTokenForId(kTestFrameId);
+  const autofill::FormGlobalId main_form(main_token, FormRendererId(10));
+  const autofill::FieldGlobalId main_field(main_token, FieldRendererId(20));
+
+  testing::StrictMock<autofill::MockAutofillSuggestionDelegate> mock_delegate;
+  EXPECT_CALL(mock_delegate, DidAcceptSuggestion(testing::_, testing::_,
+                                                 main_form, main_field))
+      .Times(1);
+  ShowPopupWithSuggestion(autofill_agent_, mock_delegate, main_form,
+                          main_field);
+
+  // Removing an unrelated child frame must not clear main-frame fallback state.
+  RemoveWebFrame(web::kChildFakeFrameId);
+
+  FormSuggestion* unbound_suggestion =
+      SimpleFormSuggestion(u"card", autofill::SuggestionType::kCreditCardEntry);
+  SelectSuggestion(autofill_agent_, unbound_suggestion,
+                   base::SysUTF8ToNSString(kTestFrameId), main_form.renderer_id,
+                   main_field.renderer_id);
+}
+
+// Tests that `frameBecameUnavailable:` clears `_pendingFormData` queued for
+// that frame while the WebState is hidden, so `WasShown()` does not attempt to
+// send fill data to the removed frame.
+TEST_F(AutofillAgentTest, FrameBecameUnavailable_ClearsPendingFormData) {
+  web::FakeWebFrame* raw_child_frame = AddChildWebFrame();
+
+  std::vector<autofill::FormFieldData::FillData> fill_data;
+  autofill::FormFieldData field;
+  field.set_form_control_type(autofill::FormControlType::kInputText);
+  field.set_name(u"number");
+  field.set_value(u"4242");
+  field.set_renderer_id(FieldRendererId(2));
+  fill_data.push_back(autofill::FormFieldData::FillData(field));
+
+  // WebState is hidden by default, so `fillData:inFrame:` queues
+  // `_pendingFormData` for `raw_child_frame`.
+  [autofill_agent_ fillData:fill_data
+                    inFrame:raw_child_frame
+             withActionType:autofill::mojom::FormActionType::kFill];
+
+  // Removing the child frame must clear `_pendingFormData` so a newly added
+  // frame with the same ID does not receive stale fill data on `WasShown`.
+  RemoveWebFrame(web::kChildFakeFrameId);
+  web::FakeWebFrame* raw_replacement_frame =
+      AddChildWebFrame(GURL("https://other.example.com"));
+
+  fake_web_state_.WasShown();
+
+  EXPECT_TRUE(raw_replacement_frame->GetLastJavaScriptCall().empty());
+}
+
+// Tests that `frameBecameUnavailable:` resets `_lastQueriedFieldID` and invokes
+// any pending `_suggestionsAvailableCompletion` with `NO` so callers do not
+// stall.
+TEST_F(AutofillAgentTest,
+       FrameBecameUnavailable_ResetsLastQueriedFieldAndCompletesPendingQuery) {
+  web::FakeWebFrame* raw_child_frame = AddChildWebFrame();
+
+  AutofillDriverIOS* child_driver = AutofillDriverIOS::FromWebStateAndWebFrame(
+      &fake_web_state_, raw_child_frame);
+  ASSERT_NE(nullptr, child_driver);
+
+  autofill::FormFieldData field;
+  field.set_form_control_type(autofill::FormControlType::kInputText);
+  field.set_name(u"card");
+  field.set_renderer_id(FieldRendererId(7));
+  field.set_is_focusable(true);
+  field.set_host_frame(child_driver->GetFrameToken());
+
+  autofill::FormData form;
+  form.set_host_frame(child_driver->GetFrameToken());
+  form.set_renderer_id(autofill::FormRendererId(3));
+  field.set_host_form_id(form.renderer_id());
+  form.set_fields({field});
+  child_driver->FormsSeen({form}, {});
+
+  const autofill::FieldGlobalId queried_field(child_driver->GetFrameToken(),
+                                              field.renderer_id());
+
+  __block BOOL completion_called = NO;
+  __block BOOL completion_success = YES;
+  [autofill_agent_
+      queryAutofillForForm:form
+           fieldIdentifier:field.renderer_id()
+                      type:autofill::FormActivityParams::ActivityType::kFocus
+                typedValue:@""
+                     frame:raw_child_frame->AsWeakPtr()
+                  webState:fake_web_state_.GetWeakPtr()
+         completionHandler:^(BOOL success) {
+           completion_called = YES;
+           completion_success = success;
+         }];
+
+  EXPECT_TRUE([autofill_agent_ isLastQueriedField:queried_field]);
+  EXPECT_FALSE(completion_called);
+
+  RemoveWebFrame(web::kChildFakeFrameId);
+
+  EXPECT_FALSE([autofill_agent_ isLastQueriedField:queried_field]);
+  EXPECT_TRUE(completion_called);
+  EXPECT_FALSE(completion_success);
+}
+
+// Tests that removing an unrelated frame leaves `_lastQueriedFieldID` intact
+// and does not complete the in-flight query.
+TEST_F(AutofillAgentTest,
+       FrameBecameUnavailable_UnrelatedFrameKeepsLastQueriedField) {
+  web::FakeWebFrame* raw_child_frame = AddChildWebFrame();
+  AddChildWebFrame(GURL("https://unrelated.example.com"),
+                   web::kChildFakeFrameId2);
+
+  AutofillDriverIOS* child_driver = AutofillDriverIOS::FromWebStateAndWebFrame(
+      &fake_web_state_, raw_child_frame);
+  ASSERT_NE(nullptr, child_driver);
+
+  autofill::FormFieldData field;
+  field.set_form_control_type(autofill::FormControlType::kInputText);
+  field.set_name(u"card");
+  field.set_renderer_id(FieldRendererId(7));
+  field.set_is_focusable(true);
+  field.set_host_frame(child_driver->GetFrameToken());
+
+  autofill::FormData form;
+  form.set_host_frame(child_driver->GetFrameToken());
+  form.set_renderer_id(autofill::FormRendererId(3));
+  field.set_host_form_id(form.renderer_id());
+  form.set_fields({field});
+  child_driver->FormsSeen({form}, {});
+
+  const autofill::FieldGlobalId queried_field(child_driver->GetFrameToken(),
+                                              field.renderer_id());
+
+  __block BOOL completion_called = NO;
+  [autofill_agent_
+      queryAutofillForForm:form
+           fieldIdentifier:field.renderer_id()
+                      type:autofill::FormActivityParams::ActivityType::kFocus
+                typedValue:@""
+                     frame:raw_child_frame->AsWeakPtr()
+                  webState:fake_web_state_.GetWeakPtr()
+         completionHandler:^(BOOL success) {
+           completion_called = YES;
+         }];
+
+  EXPECT_TRUE([autofill_agent_ isLastQueriedField:queried_field]);
+  EXPECT_FALSE(completion_called);
+
+  RemoveWebFrame(web::kChildFakeFrameId2);
+
+  EXPECT_TRUE([autofill_agent_ isLastQueriedField:queried_field]);
+  EXPECT_FALSE(completion_called);
 }

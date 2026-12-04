@@ -16,6 +16,28 @@ namespace web {
 class WebState;
 }
 
+namespace autofill {
+
+// Reasons `didSelectSuggestion:` fails closed instead of forwarding to
+// `DidAcceptSuggestion`.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(AutofillSuggestionAcceptedFailureReasonIos)
+enum class SuggestionAcceptedFailureReason {
+  // A bound suggestion's delegate was destroyed or invalidated.
+  kDeadDelegate = 0,
+  kDeadFrame = 1,
+  kFrameMismatch = 2,
+  // An unbound suggestion (e.g. from bottom sheet or manual fill) failed
+  // because its cached fallback state was already cleared (e.g. frame
+  // removed or WebState destroyed).
+  kNoFallbackState = 3,
+  kMaxValue = kNoFallbackState,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/autofill/enums.xml:AutofillSuggestionAcceptedFailureReasonIos)
+
+}  // namespace autofill
+
 // Delegate for AutofillAgent.
 @protocol AutofillAgentDelegate
 

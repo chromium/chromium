@@ -4659,6 +4659,17 @@ Called by update_autofill_enums.py.-->
   <int value="3" label="Expiration date did not match, masked server card"/>
 </enum>
 
+<!-- LINT.IfChange(AutofillSuggestionAcceptedFailureReasonIos) -->
+
+<enum name="AutofillSuggestionAcceptedFailureReasonIos">
+  <int value="0" label="Dead delegate"/>
+  <int value="1" label="Dead frame"/>
+  <int value="2" label="Frame mismatch"/>
+  <int value="3" label="No fallback state"/>
+</enum>
+
+<!-- LINT.ThenChange(/components/autofill/ios/browser/autofill_agent.h:AutofillSuggestionAcceptedFailureReasonIos) -->
+
 <!-- LINT.IfChange(AutofillSuggestionHidingReason) -->
 
 <enum name="AutofillSuggestionHidingReason">
