@@ -10,6 +10,10 @@ We have a
 Google engineers responsible for creating and landing CLs that update Rust
 crates.
 
+Most of the rotation's mechanical work is now done by a bot. See
+[`crate_update_rotation.md`](crate_update_rotation.md) for what the gardener
+needs to do each week.
+
 Google engineers can join the rotation by emailing
 [chrome-safe-coding@google.com](mailto:chrome-safe-coding@google.com).
 
