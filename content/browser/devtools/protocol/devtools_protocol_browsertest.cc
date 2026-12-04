@@ -8036,6 +8036,176 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, DetachWithCrashedHiddenTargets) {
   Detach();
 }
 
+// Regression test for crbug.com/575201348: Target.exposeDevToolsProtocol must
+// mark the target's RenderProcessHost as used so unrelated sites cannot be
+// co-scheduled into the window.cdp process at the renderer process limit.
+IN_PROC_BROWSER_TEST_F(SitePerProcessDevToolsProtocolTest,
+                       ExposeDevToolsProtocolMarksProcessUsed) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  // Navigate the initial shell away from about:blank onto a dedicated site so
+  // its process is locked to a.test and cdp_rph is the only unlocked candidate
+  // when SetMaxRendererProcessCount(1) is active below.
+  const GURL shell_url =
+      embedded_test_server()->GetURL("a.test", "/title1.html");
+  EXPECT_TRUE(NavigateToURL(shell(), shell_url));
+  RenderProcessHost* shell_rph =
+      shell()->web_contents()->GetPrimaryMainFrame()->GetProcess();
+  ASSERT_TRUE(shell_rph);
+  EXPECT_FALSE(shell_rph->IsUnused());
+
+  set_agent_host_can_close();
+  AttachToBrowserTarget();
+
+  base::DictValue create_params;
+  create_params.Set("url", "about:blank");
+  const base::DictValue* create_result =
+      SendCommandSync("Target.createTarget", std::move(create_params));
+  ASSERT_TRUE(create_result);
+  const std::string* target_id_ptr = create_result->FindString("targetId");
+  ASSERT_TRUE(target_id_ptr);
+  std::string cdp_target_id = *target_id_ptr;
+
+  scoped_refptr<DevToolsAgentHost> cdp_agent_host =
+      DevToolsAgentHost::GetForId(cdp_target_id);
+  ASSERT_TRUE(cdp_agent_host);
+  WebContents* cdp_web_contents = cdp_agent_host->GetWebContents();
+  ASSERT_TRUE(cdp_web_contents);
+  EXPECT_TRUE(WaitForLoadStop(cdp_web_contents));
+
+  RenderProcessHost* cdp_rph =
+      cdp_web_contents->GetPrimaryMainFrame()->GetProcess();
+  ASSERT_TRUE(cdp_rph);
+  EXPECT_NE(cdp_rph->GetID(), shell_rph->GetID());
+  EXPECT_TRUE(cdp_rph->IsUnused());
+
+  base::DictValue expose_params;
+  expose_params.Set("targetId", cdp_target_id);
+  expose_params.Set("bindingName", "cdp");
+  ASSERT_TRUE(SendCommandSync("Target.exposeDevToolsProtocol",
+                              std::move(expose_params)));
+
+  EXPECT_FALSE(cdp_rph->IsUnused());
+
+  RenderProcessHost::SetMaxRendererProcessCount(1);
+  base::ScopedClosureRunner restore_process_limit(base::BindOnce(
+      []() { RenderProcessHost::SetMaxRendererProcessCount(0); }));
+
+  const GURL site_url =
+      embedded_test_server()->GetURL("b.test", "/title1.html");
+  base::DictValue other_params;
+  other_params.Set("url", site_url.spec());
+  const base::DictValue* other_result =
+      SendCommandSync("Target.createTarget", std::move(other_params));
+  ASSERT_TRUE(other_result);
+  const std::string* other_target_id_ptr = other_result->FindString("targetId");
+  ASSERT_TRUE(other_target_id_ptr);
+
+  scoped_refptr<DevToolsAgentHost> other_agent_host =
+      DevToolsAgentHost::GetForId(*other_target_id_ptr);
+  ASSERT_TRUE(other_agent_host);
+  WebContents* other_web_contents = other_agent_host->GetWebContents();
+  ASSERT_TRUE(other_web_contents);
+  EXPECT_TRUE(WaitForLoadStop(other_web_contents));
+
+  RenderProcessHost* other_rph =
+      other_web_contents->GetPrimaryMainFrame()->GetProcess();
+  ASSERT_TRUE(other_rph);
+  EXPECT_NE(cdp_rph->GetID(), other_rph->GetID());
+  EXPECT_NE(shell_rph->GetID(), other_rph->GetID());
+
+  Detach();
+}
+
+// Regression test for crbug.com/575201348: BrowserToPageConnector must keep
+// marking the primary main frame's RenderProcessHost as used across process
+// swaps into a new siteless about:blank process, and allow subsequent
+// navigations to sites requiring a dedicated process.
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
+                       ExposeDevToolsProtocolMarksProcessUsedAfterProcessSwap) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  set_agent_host_can_close();
+  AttachToBrowserTarget();
+
+  base::DictValue create_params;
+  create_params.Set("url", "about:blank");
+  const base::DictValue* create_result =
+      SendCommandSync("Target.createTarget", std::move(create_params));
+  ASSERT_TRUE(create_result);
+  const std::string* target_id_ptr = create_result->FindString("targetId");
+  ASSERT_TRUE(target_id_ptr);
+  std::string cdp_target_id = *target_id_ptr;
+
+  scoped_refptr<DevToolsAgentHost> cdp_agent_host =
+      DevToolsAgentHost::GetForId(cdp_target_id);
+  ASSERT_TRUE(cdp_agent_host);
+  WebContents* cdp_web_contents = cdp_agent_host->GetWebContents();
+  ASSERT_TRUE(cdp_web_contents);
+  EXPECT_TRUE(WaitForLoadStop(cdp_web_contents));
+
+  base::DictValue expose_params;
+  expose_params.Set("targetId", cdp_target_id);
+  expose_params.Set("bindingName", "cdp");
+  ASSERT_TRUE(SendCommandSync("Target.exposeDevToolsProtocol",
+                              std::move(expose_params)));
+
+  RenderProcessHost* original_rph =
+      cdp_web_contents->GetPrimaryMainFrame()->GetProcess();
+  ASSERT_TRUE(original_rph);
+  ChildProcessId original_process_id = original_rph->GetID();
+  EXPECT_FALSE(original_rph->IsUnused());
+
+  // Navigate to an error page so the frame swaps into an error-page process
+  // that cannot host about:blank, then navigate back to siteless about:blank so
+  // a brand-new RenderProcessHost is spawned while BrowserToPageConnector is
+  // alive.
+  const GURL error_url = embedded_test_server()->GetURL("/close-socket");
+  EXPECT_FALSE(NavigateToURL(cdp_web_contents, error_url));
+  ChildProcessId error_process_id =
+      cdp_web_contents->GetPrimaryMainFrame()->GetProcess()->GetID();
+  EXPECT_NE(error_process_id, original_process_id);
+
+  EXPECT_TRUE(NavigateToURL(cdp_web_contents, GURL("about:blank")));
+  RenderProcessHost* new_rph =
+      cdp_web_contents->GetPrimaryMainFrame()->GetProcess();
+  ASSERT_TRUE(new_rph);
+  EXPECT_NE(new_rph->GetID(), original_process_id);
+  EXPECT_NE(new_rph->GetID(), error_process_id);
+  EXPECT_FALSE(new_rph->IsUnused());
+
+  // Kill the renderer process and recover back to siteless about:blank; the
+  // recovered process must also be marked used and retain the window.cdp
+  // binding.
+  base::ProcessId crashed_pid = new_rph->GetProcess().Pid();
+  ASSERT_NE(crashed_pid, base::kNullProcessId);
+  {
+    ScopedAllowRendererCrashes scoped_allow_renderer_crashes(new_rph);
+    RenderProcessHostWatcher watcher(
+        new_rph, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+    new_rph->Shutdown(RESULT_CODE_KILLED);
+    watcher.Wait();
+  }
+  ASSERT_FALSE(cdp_web_contents->GetPrimaryMainFrame()->IsRenderFrameLive());
+
+  EXPECT_TRUE(NavigateToURL(cdp_web_contents, GURL("about:blank")));
+  RenderProcessHost* recovered_rph =
+      cdp_web_contents->GetPrimaryMainFrame()->GetProcess();
+  ASSERT_TRUE(recovered_rph);
+  ASSERT_TRUE(cdp_web_contents->GetPrimaryMainFrame()->IsRenderFrameLive());
+  EXPECT_NE(recovered_rph->GetProcess().Pid(), crashed_pid);
+  EXPECT_FALSE(recovered_rph->IsUnused());
+  EXPECT_EQ("object", EvalJs(cdp_web_contents, "typeof window.cdp"));
+
+  // Navigating the exposed target to a site requiring a dedicated process must
+  // swap cleanly into a dedicated process and preserve the window.cdp binding.
+  const GURL site_url = embedded_test_server()->GetURL("/title1.html");
+  EXPECT_TRUE(NavigateToURL(cdp_web_contents, site_url));
+  EXPECT_FALSE(
+      cdp_web_contents->GetPrimaryMainFrame()->GetProcess()->IsUnused());
+  EXPECT_EQ("object", EvalJs(cdp_web_contents, "typeof window.cdp"));
+
+  Detach();
+}
+
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, PageGetSubApps) {
   NavigateToURLBlockUntilNavigationsComplete(shell(), GURL("about:blank"), 1);
   Attach();

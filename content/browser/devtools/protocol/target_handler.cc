@@ -36,7 +36,12 @@
 #include "content/public/browser/cors_origin_pattern_setter.h"
 #include "content/public/browser/devtools_agent_host_client.h"
 #include "content/public/browser/devtools_manager_delegate.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle.h"
+#include "content/public/browser/page.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/url_constants.h"
 #include "url/url_constants.h"
 
@@ -191,7 +196,7 @@ struct BrowserConnectorHostClientPermissions {
   bool allow_unsafe_operations = false;
 };
 
-class BrowserToPageConnector {
+class BrowserToPageConnector : public WebContentsObserver {
  public:
   class BrowserConnectorHostClient : public DevToolsAgentHostClient {
    public:
@@ -235,10 +240,22 @@ class BrowserToPageConnector {
       BrowserConnectorHostClientPermissions permissions,
       DevToolsAgentHostClient::PeerMetadata peer_metadata,
       std::unique_ptr<Target::Backend::ExposeDevToolsProtocolCallback> callback)
-      : binding_name_(binding_name),
+      : WebContentsObserver(page_host->GetWebContents()),
+        binding_name_(binding_name),
         page_host_(page_host),
         peer_metadata_(std::move(peer_metadata)),
         pending_callback_(std::move(callback)) {
+    // A siteless about:blank target granted a `window.cdp` bridge to a trusted
+    // browser-level DevTools session never reaches SiteInstanceImpl's
+    // SetIsUsed(), so its renderer process would otherwise stay IsUnused() and
+    // be eligible for reuse by unrelated sites at the process limit. Mark the
+    // target's process used now and re-apply across main-frame process swaps
+    // while this connector is alive.
+    // TODO(crbug.com/593054551): Track active BrowserToPageConnector hosts so
+    // RenderProcessHostImpl::MayReuseHost() also prevents cross-tab reuse when
+    // strict site isolation is not active.
+    MarkTargetProcessUsed();
+
     browser_host_ = BrowserDevToolsAgentHost::CreateForDiscovery();
     browser_host_client_ = std::make_unique<BrowserConnectorHostClient>(
         this, browser_host_.get(), permissions);
@@ -270,8 +287,33 @@ class BrowserToPageConnector {
     GetInstanceMap()[page_host_.get()].reset(this);
   }
 
+  ~BrowserToPageConnector() override = default;
+
   BrowserToPageConnector(const BrowserToPageConnector&) = delete;
   BrowserToPageConnector& operator=(const BrowserToPageConnector&) = delete;
+
+  // WebContentsObserver:
+  void ReadyToCommitNavigation(NavigationHandle* navigation_handle) override {
+    if (navigation_handle->IsInPrimaryMainFrame()) {
+      if (RenderFrameHost* rfh = navigation_handle->GetRenderFrameHost()) {
+        MarkProcessUsed(rfh->GetProcess());
+      }
+    }
+    MarkProcessUsed(page_host_->GetProcessHost());
+  }
+
+  void RenderFrameHostChanged(RenderFrameHost* old_host,
+                              RenderFrameHost* new_host) override {
+    if (new_host && new_host->IsInPrimaryMainFrame()) {
+      MarkProcessUsed(new_host->GetProcess());
+    }
+    MarkProcessUsed(page_host_->GetProcessHost());
+  }
+
+  void PrimaryPageChanged(Page& page) override {
+    MarkProcessUsed(page.GetMainDocument().GetProcess());
+    MarkProcessUsed(page_host_->GetProcessHost());
+  }
 
   using BrowserToPageConnectorMap =
       base::flat_map<DevToolsAgentHost*,
@@ -282,6 +324,21 @@ class BrowserToPageConnector {
   }
 
  private:
+  static void MarkProcessUsed(RenderProcessHost* process) {
+    if (process) {
+      process->SetIsUsed();
+    }
+  }
+
+  void MarkTargetProcessUsed() {
+    MarkProcessUsed(page_host_->GetProcessHost());
+    if (WebContents* contents = web_contents()) {
+      if (RenderFrameHost* main_frame = contents->GetPrimaryMainFrame()) {
+        MarkProcessUsed(main_frame->GetProcess());
+      }
+    }
+  }
+
   int SendProtocolMessageToPage(const char* method, base::Value params) {
     base::DictValue message_dict;
     int id = page_message_id_++;
