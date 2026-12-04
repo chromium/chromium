@@ -441,9 +441,6 @@ void IOSChromeMetricsServiceClient::RegisterUKMProviders() {
 
   ukm_service_->RegisterMetricsProvider(
       ukm::CreateFieldTrialsProviderForUkm(synthetic_trial_registry_.get()));
-
-  ukm_service_->RegisterMetricsProvider(
-      std::make_unique<metrics::EntropyStateProvider>(local_state));
   // LINT.ThenChange(/chrome/browser/metrics/chrome_metrics_service_client.cc:UkmProviders)
 }
 
