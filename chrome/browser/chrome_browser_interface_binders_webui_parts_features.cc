@@ -10,6 +10,7 @@
 #include "chrome/browser/glic/experimental_opt_in/glic_experimental_opt_in_ui.h"
 #include "chrome/browser/glic/host/glic_internals_ui.h"
 #include "chrome/browser/glic/host/glic_overlay_ui.h"
+#include "chrome/browser/glic/host/glic_ui.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/ttc/core/buildflags.h"
 #include "chrome/browser/ui/ui_features.h"
@@ -167,8 +168,15 @@ void PopulateChromeWebUIFrameBindersPartsFeatures(
   if (glic::GlicEnabling::IsProfileEligible(Profile::FromBrowserContext(
           render_frame_host->GetProcess()->GetBrowserContext()))) {
     // Register binders for all eligible profiles.
+
+    // For GlicUI, the WebUI page will check whether Glic is policy-enabled and
+    // restrict access if needed.
+    RegisterWebUIControllerInterfaceBinder<glic::mojom::PageHandlerFactory,
+                                           glic::GlicUI>(map);
     RegisterWebUIControllerInterfaceBinder<
         glic::mojom::GlicOverlayPageHandlerFactory, glic::GlicOverlayUI>(map);
+    RegisterWebUIControllerInterfaceBinder<
+        glic::mojom::GlicPreloadHandlerFactory, glic::GlicUI>(map);
     RegisterWebUIControllerInterfaceBinder<
         glic::mojom::ExperimentalOptInPageHandler,
         glic::GlicExperimentalOptInUI>(map);
@@ -185,7 +193,8 @@ void PopulateChromeWebUIFrameBindersPartsFeatures(
   if (glic::GlicEnabling::IsInternalsWebUIEnabled(Profile::FromBrowserContext(
           render_frame_host->GetProcess()->GetBrowserContext()))) {
     RegisterWebUIControllerInterfaceBinder<
-        glic::mojom::InternalsPageHandlerFactory, glic::GlicInternalsUI>(map);
+        glic::mojom::InternalsPageHandlerFactory, glic::GlicUI,
+        glic::GlicInternalsUI>(map);
   }
 #if !BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   if (base::FeatureList::IsEnabled(contextual_tasks::kContextualTasks)) {

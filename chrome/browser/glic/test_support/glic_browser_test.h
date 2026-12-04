@@ -1010,17 +1010,40 @@ class GlicBrowserTestMixin : public T {
     }
   }
 
+  bool IsNoWebviewEnabled() {
+    return GlicKeyedService::IsNoWebviewEnabled(T::GetProfile());
+  }
+
   [[nodiscard]] TestResult<> WaitForWebUiState(mojom::WebUiState state) {
-    if (state == mojom::WebUiState::kReady) {
-      return WaitForGlicClient();
+    if (IsNoWebviewEnabled()) {
+      if (state == mojom::WebUiState::kReady) {
+        return WaitForGlicClient();
+      } else {
+        return base::unexpected(
+            "WaitForWebUiState does not work with GlicNoWebview");
+      }
     }
-    return base::unexpected(
-        "WaitForWebUiState does not work with GlicNoWebview");
+    auto state_to_string = [](mojom::WebUiState state) -> std::string {
+      std::stringstream ss;
+      ss << state;
+      return ss.str();
+    };
+    return RunUntilEqual(
+        [&]() -> std::string {
+          GlicInstanceImpl* instance = GetOnlyGlicInstance();
+          if (!instance) {
+            return "no instance";
+          }
+          return state_to_string(instance->host().GetPrimaryWebUiState());
+        },
+        state_to_string(state));
   }
 
   [[nodiscard]] TestResult<> WaitForErrorPanelType(
       std::optional<mojom::ErrorPanelType> expected_type,
       GlicInstance* instance = nullptr) {
+    CHECK(IsNoWebviewEnabled())
+        << "WaitForErrorPanelType only works with GlicNoWebview";
     auto type_to_string =
         [](std::optional<mojom::ErrorPanelType> type) -> std::string {
       if (!type) {
@@ -1049,6 +1072,10 @@ class GlicBrowserTestMixin : public T {
   [[nodiscard]] TestResult<> WaitForOverlayErrorPanel(
       mojom::ErrorPanelType error_panel_type,
       GlicInstance* instance = nullptr) {
+    if (!IsNoWebviewEnabled()) {
+      return base::unexpected(
+          "kGlicNoWebview must be enabled to use WaitForOverlayErrorPanel()");
+    }
     RETURN_IF_ERROR(WaitForErrorPanelType(error_panel_type, instance));
     GlicInstanceImpl* target = GetInstanceImpl(instance);
     if (target) {
@@ -1066,6 +1093,9 @@ class GlicBrowserTestMixin : public T {
   [[nodiscard]] TestResult<> WaitForDisplayState(
       GlicNoWebviewContentsManager::DisplayState display_state,
       GlicInstance* instance = nullptr) {
+    if (!IsNoWebviewEnabled()) {
+      return WaitForWebUiState(mojom::WebUiState::kReady);
+    }
     auto to_string =
         [](GlicNoWebviewContentsManager::DisplayState state) -> std::string {
       std::stringstream ss;
@@ -1092,6 +1122,9 @@ class GlicBrowserTestMixin : public T {
   // guarantee the glic view is itself visible.
   [[nodiscard]] TestResult<> WaitUntilGuestIsShowing(
       GlicInstance* instance = nullptr) {
+    if (!IsNoWebviewEnabled()) {
+      return WaitForWebUiState(mojom::WebUiState::kReady);
+    }
     return WaitForDisplayState(
         GlicNoWebviewContentsManager::DisplayState::kShowingGuest, instance);
   }
@@ -1099,6 +1132,10 @@ class GlicBrowserTestMixin : public T {
   [[nodiscard]] TestResult<> WaitForGuestState(
       GlicNoWebviewContentsManager::GuestState guest_state,
       GlicInstance* instance = nullptr) {
+    if (!IsNoWebviewEnabled()) {
+      return base::unexpected(
+          "WaitForGuestState only works with GlicNoWebview");
+    }
     auto to_string =
         [](GlicNoWebviewContentsManager::GuestState state) -> std::string {
       switch (state) {

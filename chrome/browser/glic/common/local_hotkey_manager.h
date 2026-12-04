@@ -19,7 +19,10 @@
 #include "chrome/browser/glic/public/glic_close_options.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "ui/base/accelerators/accelerator.h"
-#include "ui/gfx/geometry/point.h"
+
+namespace gfx {
+class Point;
+}
 
 #if !BUILDFLAG(IS_ANDROID)
 namespace views {

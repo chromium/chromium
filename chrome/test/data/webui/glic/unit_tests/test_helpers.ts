@@ -2,7 +2,54 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import type {BrowserProxy, PageHandlerInterface, WebviewDelegate} from 'chrome://glic/glic.js';
+import {PageCallbackRouter, PreloadPageCallbackRouter} from 'chrome://glic/glic.js';
+import type {GuestPageType} from 'chrome://glic/glic.js';
+import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertEquals} from 'chrome://webui-test/chai_assert.js';
+
+/**
+ * Configures loadTimeData with default values for tests.
+ * @param overrides Optional overrides for specific test cases.
+ */
+export function configureLoadTimeData(overrides: Record<string, any> = {}) {
+  loadTimeData.resetForTesting(Object.assign(
+      {
+        glicGuestURL: 'https://cat.fun/',
+        devMode: false,
+        chromeVersion: '123.0.0.0',
+        chromeChannel: 'stable',
+        glicSsr: false,
+        onboardingCompleted: true,
+        onboardingArm: '',
+        glicHeaderRequestTypes: '',
+        zoomLabel: 'Zoom: $1',
+        loggingEnabled: false,
+        glicGuestAPISource: '',
+        enableStructuredYieldMetadata: false,
+        glicPopupWindowsEnabled: false,
+      },
+      overrides));
+}
+
+export class FakePageHandler implements Partial<PageHandlerInterface> {
+  webviewCommitted(_url: any) {}
+  onZoomLevelChange(_zoomFactor: number) {}
+  prepareForClient() {
+    return Promise.resolve({result: 0});
+  }
+}
+
+export class FakeBrowserProxy implements BrowserProxy {
+  pageHandler = new FakePageHandler() as unknown as PageHandlerInterface;
+  pageCallbackRouter = new PageCallbackRouter();
+  preloadPageCallbackRouter = new PreloadPageCallbackRouter();
+}
+
+export class FakeWebviewDelegate implements WebviewDelegate {
+  webviewPageCommit(_pageType?: GuestPageType, _isApiAllowed?: boolean) {}
+  webviewDeniedByAdmin() {}
+}
 
 export function assertDeepEquals(a: unknown, b: unknown): void {
   assertEquals(JSON.stringify(a), JSON.stringify(b));

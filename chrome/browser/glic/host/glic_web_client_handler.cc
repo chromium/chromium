@@ -37,6 +37,7 @@
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/glic_settings_util.h"
+#include "chrome/browser/glic/host/auth_controller.h"
 #include "chrome/browser/glic/host/context/glic_pin_candidate_provider.h"
 #include "chrome/browser/glic/host/context/glic_tab_data.h"
 #include "chrome/browser/glic/host/context/glic_tab_data_observer.h"
@@ -46,7 +47,9 @@
 #include "chrome/browser/glic/host/glic_annotation_manager.h"
 #include "chrome/browser/glic/host/glic_assistant_switcher.h"
 #include "chrome/browser/glic/host/glic_client_data_storage.h"
+#include "chrome/browser/glic/host/glic_cookie_synchronizer.h"
 #include "chrome/browser/glic/host/glic_drive_picker_types.h"
+#include "chrome/browser/glic/host/glic_page_handler.h"
 #include "chrome/browser/glic/host/glic_skills_manager.h"
 #include "chrome/browser/glic/host/glic_synthetic_trial_manager.h"
 #include "chrome/browser/glic/host/glic_web_client_access.h"
@@ -1570,7 +1573,12 @@ class GlicWebClientHandler
 
   void SyncCookies(SyncCookiesCallback callback) override {
     LogApiRequest(GlicHostApiRequestId::kRefreshSignInCookies);
-    std::move(callback).Run(true);
+    if (auto* auth_controller = glic_service_->GetAuthController()) {
+      auth_controller->ForceSyncCookies(GlicCookieSyncTrigger::kGlicClient,
+                                        std::move(callback));
+    } else {
+      std::move(callback).Run(true);
+    }
   }
 
   void ClientErrorDialogStateChanged(
@@ -1579,11 +1587,17 @@ class GlicWebClientHandler
     if (shown_dialog_type) {
       metric_reporter_.RecordEnumeration("Api.Client.ErrorDialogShown",
                                          *shown_dialog_type);
+      if (auto* auth_controller = glic_service_->GetAuthController()) {
+        auth_controller->OnClientError();
+      }
     }
   }
 
   void ReportClientTransientError(
       mojo_base::mojom::AbslStatusCode status_code) override {
+    if (auto* auth_controller = glic_service_->GetAuthController()) {
+      auth_controller->OnClientTransientError(status_code);
+    }
     metric_reporter_.RecordSparse("Api.Client.TransientError",
                                   static_cast<int>(status_code));
   }

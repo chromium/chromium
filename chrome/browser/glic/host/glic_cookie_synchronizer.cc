@@ -20,6 +20,7 @@
 #include "base/metrics/user_metrics.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
+#include "chrome/browser/glic/host/auth_controller.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -35,7 +36,6 @@
 #include "content/public/browser/storage_partition_config.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_auth_fetcher.h"
-#include "google_apis/gaia/gaia_auth_util.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "net/cookies/cookie_util.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
@@ -60,12 +60,6 @@ BASE_FEATURE_PARAM(base::TimeDelta,
 BASE_FEATURE(kGlicClearCookiesOnFirstSync, base::FEATURE_ENABLED_BY_DEFAULT);
 
 }  // namespace
-
-bool IsPrimaryAccountGoogleInternal(signin::IdentityManager& signin_manager) {
-  return gaia::IsGoogleInternalAccountEmail(gaia::CanonicalizeEmail(
-      signin_manager.GetPrimaryAccountInfo(signin::ConsentLevel::kSignin)
-          .email));
-}
 
 class GlicCookieSynchronizer::ClearCookiesTask {
  public:

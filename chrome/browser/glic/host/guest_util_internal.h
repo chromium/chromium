@@ -24,6 +24,9 @@ class WebContents;
 
 namespace glic {
 
+class GlicUI;
+class Host;
+
 struct BlockedGuestNavigation {
   mojom::GuestPageType page_type;
   // The last paired Workforce Auth Portal URL for `kSignInRequired`, the
@@ -66,6 +69,14 @@ base::CallbackListSubscription RegisterGlicSignInCompletedCallback(
 void StartGlicSignIn(Profile* profile,
                      content::WebContents* contents,
                      base::OnceClosure on_geic_sign_in_completed);
+
+// Returns the GlicUI for the given guest WebContents, or nullptr if not a Glic
+// guest.
+GlicUI* GetGlicUiForGuest(content::WebContents* guest_contents);
+
+// Returns the Glic Host for the given guest WebContents, or nullptr if not a
+// Glic guest.
+Host* GetGlicHostForGuest(content::WebContents* guest_contents);
 
 }  // namespace glic
 

@@ -22,6 +22,10 @@ class GlicWebUIBrowserTest : public WebUIMochaBrowserTest {
   glic::GlicTestEnvironment glic_test_env_;
 };
 
+IN_PROC_BROWSER_TEST_F(GlicWebUIBrowserTest, UnitTestWebview) {
+  RunTest("glic/unit_tests/webview_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(GlicWebUIBrowserTest, UnitTestObservable) {
   RunTest("glic/unit_tests/observable_test.js", "mocha.run()");
 }

@@ -15,8 +15,10 @@
 #include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
 #include "chrome/browser/glic/host/glic_web_client_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
+#include "chrome/browser/glic/host/glic_webui_contents_manager.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_provider_metrics.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_features.h"
@@ -268,8 +270,11 @@ GlicWebContentsWarmingPool::CreateContainer() {
   TRACE_EVENT("glic", "GlicWebContentsWarmingPool::CreateContainer");
   bool initially_hidden =
       base::FeatureList::IsEnabled(features::kGlicContentsInitiallyHidden);
-  return std::make_unique<GlicNoWebviewContentsManager>(profile_, enabling_,
-                                                        initially_hidden);
+  if (GlicKeyedService::IsNoWebviewEnabled(profile_)) {
+    return std::make_unique<GlicNoWebviewContentsManager>(profile_, enabling_,
+                                                          initially_hidden);
+  }
+  return std::make_unique<GlicWebUIContentsManager>(profile_, initially_hidden);
 }
 
 void GlicWebContentsWarmingPool::Clear(ClearReason reason) {

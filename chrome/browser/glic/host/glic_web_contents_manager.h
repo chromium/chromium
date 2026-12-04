@@ -68,6 +68,10 @@ class GlicWebContentsManager {
   virtual base::CallbackListSubscription RegisterNativeLoadingChangedCallback(
       NativeLoadingChangedCallback callback);
 
+  // Notifies the manager when `Host::IsShowingNativeLoading()` changes so it
+  // can synchronize `active_web_contents()` and guest mount state.
+  virtual void OnHostNativeLoadingChanged(bool is_showing);
+
   // Returns the WebUI WebContents owned by this manager (e.g. `chrome://glic`
   // in `<webview>` mode, or `chrome://glic/overlay` while allocated in
   // NoWebview mode), or nullptr if no WebUI WebContents currently exists.

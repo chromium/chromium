@@ -1189,12 +1189,16 @@ ApiRequestType variants; see go/geic-metrics-split. -->
     Records the amount of time a particular loading step took to complete.
     {LoadingStage}
   </summary>
+<!-- LINT.IfChange(LoadingStage) -->
+
   <token key="LoadingStage">
     <variant name="AWAITING_COOKIE_SYNC"/>
     <variant name="AWAITING_NOTIFY_PANEL_WILL_OPEN"/>
     <variant name="AWAITING_PROFILE_READY"/>
     <variant name="LOADING_WEB_CLIENT"/>
   </token>
+<!-- LINT.ThenChange(//chrome/browser/resources/glic/glic_app_controller.ts:LoadingStage) -->
+
 </histogram>
 
 <histogram name="Glic.Host.LoadingTimedOut" enum="LoadingStage"

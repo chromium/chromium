@@ -44,6 +44,7 @@
 #include "chrome/browser/glic/host/glic_client_data_storage.h"
 #include "chrome/browser/glic/host/glic_features.mojom.h"
 #include "chrome/browser/glic/host/glic_guest_observer.h"
+#include "chrome/browser/glic/host/glic_ui.h"
 #include "chrome/browser/glic/host/glic_web_client_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "chrome/browser/glic/host/guest_util_internal.h"
@@ -940,6 +941,23 @@ content::WebContents* GetGlicGuestWebContents(
     return web_contents;
   }
   return nullptr;
+}
+
+GlicUI* GetGlicUiForGuest(content::WebContents* guest_contents) {
+  if (!IsGlicGuest(guest_contents)) {
+    return nullptr;
+  }
+  content::WebContents* top =
+      guest_view::GuestViewBase::GetTopLevelWebContents(guest_contents);
+  if (!top) {
+    return nullptr;
+  }
+  return GlicUI::From(top);
+}
+
+Host* GetGlicHostForGuest(content::WebContents* guest_contents) {
+  auto* glic_ui = GetGlicUiForGuest(guest_contents);
+  return glic_ui ? glic_ui->host() : nullptr;
 }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
