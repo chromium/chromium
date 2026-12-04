@@ -10,6 +10,7 @@
 #include "base/task/current_thread.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/keyboard_accessory/android/password_accessory_controller.h"
 #include "chrome/browser/password_manager/android/password_generation_controller.h"
@@ -31,6 +32,9 @@
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/password_manager/content/browser/content_password_manager_driver.h"
 #include "components/password_manager/core/browser/password_form.h"
+#include "components/password_manager/core/browser/password_form_cache.h"
+#include "components/password_manager/core/browser/password_form_manager.h"
+#include "components/password_manager/core/browser/password_manager_interface.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
 #include "components/password_manager/core/browser/password_store/password_store_results_observer.h"
 #include "components/password_manager/core/browser/password_string.h"
@@ -72,8 +76,19 @@ class PasswordManagerAndroidBrowserTestBase : public AndroidBrowserTest {
 
   void SetUpOnMainThread() override {
     AndroidBrowserTest::SetUpOnMainThread();
+    // Turn off waiting for server predictions before filling to make filling
+    // behavior deterministic. Filling with server predictions is tested in
+    // PasswordFormManager unit tests.
+    password_manager::PasswordFormManager::
+        set_wait_for_server_predictions_for_filling(false);
     host_resolver()->AddRule("*", "127.0.0.1");
     ASSERT_TRUE(embedded_https_test_server().Start());
+  }
+
+  void TearDownOnMainThread() override {
+    password_manager::PasswordFormManager::
+        set_wait_for_server_predictions_for_filling(true);
+    AndroidBrowserTest::TearDownOnMainThread();
   }
 
   void NavigateToFile(const std::string& file_path) {
@@ -132,6 +147,22 @@ class PasswordManagerAndroidBrowserTestBase : public AndroidBrowserTest {
     }
   }
 
+  // Waits until the single expected PasswordFormManager has finished fetching
+  // credentials and propagated fill data to the renderer.
+  void WaitForPasswordFormFillData(
+      password_manager::ContentPasswordManagerDriver* driver) {
+    ASSERT_TRUE(driver);
+    const password_manager::PasswordFormCache* form_cache =
+        driver->GetPasswordManager()->GetPasswordFormCache();
+    ASSERT_TRUE(form_cache);
+    ASSERT_TRUE(base::test::RunUntil([form_cache]() {
+      const auto form_managers = form_cache->GetFormManagers();
+      return !form_managers.empty() && form_managers[0]->IsFetchCompleted() &&
+             form_managers[0]->GetParsedObservedForm() != nullptr;
+    }));
+    ASSERT_EQ(form_cache->GetFormManagers().size(), 1u);
+  }
+
  private:
   autofill::test::AutofillBrowserTestEnvironment environment_;
 };
@@ -166,12 +197,9 @@ IN_PROC_BROWSER_TEST_P(PasswordManagerAndroidBrowserTest,
       password_manager::ContentPasswordManagerDriver::GetForRenderFrameHost(
           GetActiveWebContents()->GetPrimaryMainFrame());
 
-  // There should be only one form with two fields in the test html.
-  ASSERT_EQ(static_cast<const password_manager::PasswordManager*>(
-                driver->GetPasswordManager())
-                ->form_managers()
-                .size(),
-            1u);
+  // Wait for credentials to be fetched and fill data to be sent to the
+  // renderer before attempting to fill a suggestion.
+  ASSERT_NO_FATAL_FAILURE(WaitForPasswordFormFillData(driver));
 
   PasswordsNavigationObserver observer(GetActiveWebContents());
   observer.SetPathToWaitFor("/password/done.html");
@@ -193,6 +221,7 @@ IN_PROC_BROWSER_TEST_P(PasswordManagerAndroidBrowserTest,
   driver->FillSuggestion(u"username", u"password",
                          completion_future.GetCallback());
   ASSERT_TRUE(completion_future.Wait());
+  ASSERT_TRUE(completion_future.Get());
 
   // TouchToFill tracking starts after filling the form.
   ChromePasswordManagerClient::FromWebContents(GetActiveWebContents())
@@ -213,9 +242,6 @@ IN_PROC_BROWSER_TEST_P(PasswordManagerAndroidBrowserTest,
 // field's name contains "password".
 IN_PROC_BROWSER_TEST_P(PasswordManagerAndroidBrowserTest,
                        TriggerPasswordGenerationOnTextField) {
-  password_manager::PasswordFormManager::
-      set_wait_for_server_predictions_for_filling(false);
-
   NavigateToFile("/password/sign_in_with_password_type_text.html");
 
   password_manager::ContentPasswordManagerDriver* driver =
