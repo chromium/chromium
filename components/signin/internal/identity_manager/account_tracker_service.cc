@@ -275,11 +275,11 @@ bool AccountTrackerService::IsTrackingAccount(const CoreAccountId& account_id) {
 void AccountTrackerService::StopTrackingAccount(
     const CoreAccountId& account_id) {
   DVLOG(1) << "StopTracking " << account_id;
-  if (accounts_.contains(account_id)) {
-    AccountInfo account_info = std::move(accounts_[account_id]);
-    RemoveFromPrefs(account_id.ToString());
-    RemoveAccountImageFromDisk(account_id.ToString());
-    accounts_.erase(account_id);
+  if (auto it = accounts_.find(account_id); it != accounts_.end()) {
+    AccountInfo account_info = std::move(it->second);
+    accounts_.erase(it);
+    RemoveFromPrefs(account_info.GetAccountId().ToString());
+    RemoveAccountImageFromDisk(account_info.GetAccountId().ToString());
 
     if (!account_info.GetGaiaId().empty()) {
       MaybeNotifyAccountRemoved(account_info);

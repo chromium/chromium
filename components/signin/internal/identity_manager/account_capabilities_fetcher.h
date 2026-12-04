@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "components/signin/public/identity_manager/account_capabilities.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "google_apis/gaia/core_account_id.h"
@@ -69,6 +70,7 @@ class AccountCapabilitiesFetcher {
       const std::optional<AccountCapabilities>& capabilities);
 
   // Helper for fetchers that implement a multi-phase fetch.
+  // `this` may be destroyed after calling these functions.
   void UpdateFetchedCapabilities(const AccountCapabilities& capabilities);
   void CompleteFetchAndMaybeDestroySelf();
 
@@ -82,6 +84,8 @@ class AccountCapabilitiesFetcher {
   const FetchPriority fetch_priority_;
   OnSomeCapabilitiesFetchedCallback on_some_capabilities_fetched_callback_;
   OnAllFetchesCompleteCallback on_all_fetches_complete_callback_;
+
+  base::WeakPtrFactory<AccountCapabilitiesFetcher> weak_ptr_factory_{this};
 };
 
 #endif  // COMPONENTS_SIGNIN_INTERNAL_IDENTITY_MANAGER_ACCOUNT_CAPABILITIES_FETCHER_H_

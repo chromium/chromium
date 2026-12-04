@@ -30,7 +30,14 @@ void AccountCapabilitiesFetcher::Start() {
 void AccountCapabilitiesFetcher::UpdateAndCompleteFetchAndMaybeDestroySelf(
     const std::optional<AccountCapabilities>& capabilities) {
   if (capabilities.has_value()) {
+    base::WeakPtr<AccountCapabilitiesFetcher> weak_this =
+        weak_ptr_factory_.GetWeakPtr();
     UpdateFetchedCapabilities(*capabilities);
+    // `UpdateFetchedCapabilities()` notifies observers, which may synchronously
+    // revoke the account's refresh token and destroy `this`.
+    if (!weak_this) {
+      return;
+    }
   }
   CompleteFetchAndMaybeDestroySelf();
 }
@@ -38,11 +45,14 @@ void AccountCapabilitiesFetcher::UpdateAndCompleteFetchAndMaybeDestroySelf(
 void AccountCapabilitiesFetcher::UpdateFetchedCapabilities(
     const AccountCapabilities& capabilities) {
   CHECK(on_some_capabilities_fetched_callback_);
-  on_some_capabilities_fetched_callback_.Run(account_info_.account_id,
-                                             capabilities);
+  // Copy `account_id` as `this` may be destroyed during the callback.
+  const CoreAccountId account_id = account_info_.account_id;
+  on_some_capabilities_fetched_callback_.Run(account_id, capabilities);
 }
 
 void AccountCapabilitiesFetcher::CompleteFetchAndMaybeDestroySelf() {
   CHECK(on_all_fetches_complete_callback_);
-  std::move(on_all_fetches_complete_callback_).Run(account_info_.account_id);
+  // Copy `account_id` as `this` may be destroyed during the callback.
+  const CoreAccountId account_id = account_info_.account_id;
+  std::move(on_all_fetches_complete_callback_).Run(account_id);
 }

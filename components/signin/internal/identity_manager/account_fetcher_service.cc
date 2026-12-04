@@ -390,7 +390,6 @@ void AccountFetcherService::OnAccountCapabilitiesFetchComplete(
     const CoreAccountId& account_id) {
   if (auto it = account_fetches_.find(account_id);
       it != account_fetches_.end()) {
-    // |account_id| is owned by the request. Cannot be used after this line.
     it->second.capabilities_request.reset();
   }
 }

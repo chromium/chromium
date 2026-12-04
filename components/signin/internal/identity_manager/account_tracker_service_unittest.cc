@@ -483,9 +483,13 @@ class AccountTrackerServiceTest : public testing::Test {
     // notified.
     EXPECT_TRUE(HasAccountInPrefs(*prefs(), expected_account_id));
 
-    account_tracker()->RemoveAccount(info.GetAccountId());
+    if (token_service()->RefreshTokenIsAvailable(info.GetAccountId())) {
+      token_service()->RevokeCredentials(info.GetAccountId());
+    } else {
+      account_tracker()->RemoveAccount(info.GetAccountId());
+    }
 
-    // `info` must remain valid after `RemoveAccount()` erases the entry from
+    // `info` must remain valid after removing the entry from
     // `AccountTrackerService`.
     EXPECT_EQ(info.GetAccountId(), expected_account_id);
     EXPECT_FALSE(info.GetGaiaId().empty());
