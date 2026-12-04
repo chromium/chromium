@@ -9,12 +9,17 @@
 #include <ostream>
 #include <utility>
 
+#include "base/functional/callback.h"
 #include "base/run_loop.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/strings/to_string.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/gmock_move_support.h"
+#include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/types/expected.h"
 #include "build/build_config.h"
@@ -37,6 +42,7 @@
 #include "chrome/browser/web_applications/web_app_utils.h"
 #include "chrome/browser/web_applications/web_contents/web_app_data_retriever.h"
 #include "components/services/app_service/public/cpp/icon_info.h"
+#include "components/webapps/browser/features.h"
 #include "components/webapps/browser/install_result_code.h"
 #include "components/webapps/browser/installable/installable_logging.h"
 #include "components/webapps/browser/installable/installable_manager.h"
@@ -44,6 +50,7 @@
 #include "components/webapps/common/web_page_metadata.mojom.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/web_contents_observer_test_utils.h"
 #include "net/http/http_status_code.h"
@@ -54,6 +61,7 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace apps {
 // Required for gmock matchers.
@@ -907,6 +915,283 @@ TEST_F(InstallFromSyncTest, FallbackWithEmptyParamsTitleUsesStartUrl) {
   EXPECT_EQ(future.Get<webapps::AppId>(), app_id);
   EXPECT_EQ(registrar().GetAppShortName(app_id), kWebAppStartUrl.spec());
 }
+
+// `PrepareForLoad()` runs twice on all platforms: once in
+// `WebAppCommandManager::StartCommand()` and once in `InstallFallback()`
+// (`FakeUrlLoader::LoadUrl()` does not call `PrepareForLoad()`).
+class InstallFromSyncFallbackPrepareForLoadTest : public WebAppTest {
+ public:
+  static constexpr int kIconSize = 96;
+  static constexpr int kTrustedIconSize = 128;
+  const GURL kWebAppStartUrl = GURL("https://example.com/path/index.html");
+  const webapps::ManifestId kWebAppManifestId =
+      webapps::ManifestId(GURL("https://example.com/path/index.html"));
+  const GURL kFallbackIconUrl =
+      GURL("https://example.com/path/fallback_icon.png");
+  const GURL kTrustedIconUrl =
+      GURL("https://example.com/path/trusted_icon.png");
+
+  void SetUp() override {
+    WebAppTest::SetUp();
+    test::AwaitStartWebAppProviderAndSubsystems(profile());
+  }
+
+  void TearDown() override {
+    provider()->Shutdown();
+    WebAppTest::TearDown();
+  }
+
+ protected:
+  WebAppProvider* provider() { return WebAppProvider::GetForTest(profile()); }
+  WebAppCommandManager& command_manager() {
+    return provider()->command_manager();
+  }
+  WebAppRegistrar& registrar() { return provider()->registrar_unsafe(); }
+
+  InstallFromSyncCommand::Params CreateParams(const GURL& start_url,
+                                              const webapps::ManifestId& id) {
+    return InstallFromSyncCommand::Params(
+        GenerateAppIdFromManifestId(id), id, start_url, "Fallback Title",
+        start_url.GetWithoutFilename(), /*theme_color=*/std::nullopt,
+        mojom::UserDisplayMode::kStandalone,
+        /*manifest_icons=*/{apps::IconInfo(kFallbackIconUrl, kIconSize)},
+        /*trusted_icons=*/{apps::IconInfo(kTrustedIconUrl, kTrustedIconSize)},
+        /*migrated_from_manifest_id=*/std::nullopt);
+  }
+};
+
+class InstallFromSyncFallbackThrottleDisabledTest
+    : public InstallFromSyncFallbackPrepareForLoadTest {
+ public:
+  InstallFromSyncFallbackThrottleDisabledTest() {
+    disable_throttle_.InitAndDisableFeature(
+        webapps::features::kWebAppSharedWebContentsNavigationThrottle);
+  }
+
+ private:
+  base::test::ScopedFeatureList disable_throttle_;
+};
+
+// Disable the persistent shared-WebContents navigation throttle so
+// `NavigationSimulator` can commit explicit `about:blank` pages inside
+// `PrepareForLoad()` callbacks.
+TEST_F(InstallFromSyncFallbackThrottleDisabledTest,
+       InstallFallbackFetchesIconsWhenPrepareForLoadSucceeds) {
+  base::HistogramTester histogram_tester;
+  const webapps::AppId app_id = GenerateAppIdFromManifestId(kWebAppManifestId);
+
+  auto& page_state =
+      fake_web_contents_manager().GetOrCreatePageState(kWebAppStartUrl);
+  page_state.url_load_result =
+      webapps::WebAppUrlLoaderResult::kRedirectedUrlLoaded;
+
+  bool fallback_icon_fetched = false;
+  auto& fallback_icon_state =
+      fake_web_contents_manager().GetOrCreateIconState(kFallbackIconUrl);
+  fallback_icon_state.bitmaps = {
+      gfx::test::CreateBitmap(kIconSize, SK_ColorBLUE)};
+  fallback_icon_state.on_icon_fetched =
+      base::BindLambdaForTesting([&]() { fallback_icon_fetched = true; });
+
+  bool trusted_icon_fetched = false;
+  auto& trusted_icon_state =
+      fake_web_contents_manager().GetOrCreateIconState(kTrustedIconUrl);
+  trusted_icon_state.bitmaps = {
+      gfx::test::CreateBitmap(kTrustedIconSize, SK_ColorYELLOW)};
+  trusted_icon_state.on_icon_fetched =
+      base::BindLambdaForTesting([&]() { trusted_icon_fetched = true; });
+
+  int prepare_for_load_calls = 0;
+  fake_web_contents_manager().SetPrepareForLoadCallback(
+      base::BindLambdaForTesting([&](content::WebContents* web_contents) {
+        ++prepare_for_load_calls;
+        if (prepare_for_load_calls == 2) {
+          content::NavigationSimulator::NavigateAndCommitFromBrowser(
+              web_contents, GURL(url::kAboutBlankURL));
+          EXPECT_EQ(web_contents->GetLastCommittedURL(),
+                    GURL(url::kAboutBlankURL));
+          EXPECT_TRUE(web_contents->GetPrimaryMainFrame()
+                          ->GetLastCommittedOrigin()
+                          .opaque());
+        }
+        return webapps::WebAppUrlLoaderResult::kUrlLoaded;
+      }));
+
+  base::test::TestFuture<const webapps::AppId&, webapps::InstallResultCode>
+      future;
+  command_manager().ScheduleCommand(std::make_unique<InstallFromSyncCommand>(
+      profile(), CreateParams(kWebAppStartUrl, kWebAppManifestId),
+      future.GetCallback()));
+
+  ASSERT_TRUE(future.Wait());
+  fake_web_contents_manager().SetPrepareForLoadCallback({});
+  EXPECT_EQ(prepare_for_load_calls, 2);
+  EXPECT_EQ(future.Get<webapps::AppId>(), app_id);
+  EXPECT_EQ(future.Get<webapps::InstallResultCode>(),
+            webapps::InstallResultCode::kSuccessNewInstall);
+  EXPECT_TRUE(fallback_icon_fetched);
+  EXPECT_TRUE(trusted_icon_fetched);
+  const WebApp* app = registrar().GetAppById(app_id);
+  ASSERT_TRUE(app);
+  EXPECT_FALSE(app->is_generated_icon());
+  histogram_tester.ExpectUniqueSample("WebApp.Icon.DownloadedResultOnSync",
+                                      IconsDownloadedResult::kCompleted, 1);
+}
+
+TEST_F(InstallFromSyncFallbackPrepareForLoadTest,
+       InstallFallbackAbortsWhenWebContentsDestroyedDuringPrepareForLoad) {
+  const webapps::AppId app_id = GenerateAppIdFromManifestId(kWebAppManifestId);
+
+  auto& page_state =
+      fake_web_contents_manager().GetOrCreatePageState(kWebAppStartUrl);
+  page_state.url_load_result =
+      webapps::WebAppUrlLoaderResult::kRedirectedUrlLoaded;
+
+  bool icon_fetched = false;
+  auto& fallback_icon_state =
+      fake_web_contents_manager().GetOrCreateIconState(kFallbackIconUrl);
+  fallback_icon_state.bitmaps = {
+      gfx::test::CreateBitmap(kIconSize, SK_ColorBLUE)};
+  fallback_icon_state.on_icon_fetched =
+      base::BindLambdaForTesting([&]() { icon_fetched = true; });
+  auto& trusted_icon_state =
+      fake_web_contents_manager().GetOrCreateIconState(kTrustedIconUrl);
+  trusted_icon_state.bitmaps = {
+      gfx::test::CreateBitmap(kTrustedIconSize, SK_ColorYELLOW)};
+  trusted_icon_state.on_icon_fetched =
+      base::BindLambdaForTesting([&]() { icon_fetched = true; });
+
+  int prepare_for_load_calls = 0;
+  fake_web_contents_manager().SetPrepareForLoadCallback(
+      base::BindLambdaForTesting([&](content::WebContents*) {
+        ++prepare_for_load_calls;
+        return prepare_for_load_calls == 1
+                   ? webapps::WebAppUrlLoaderResult::kUrlLoaded
+                   : webapps::WebAppUrlLoaderResult::
+                         kFailedWebContentsDestroyed;
+      }));
+
+  base::test::TestFuture<const webapps::AppId&, webapps::InstallResultCode>
+      future;
+  command_manager().ScheduleCommand(std::make_unique<InstallFromSyncCommand>(
+      profile(), CreateParams(kWebAppStartUrl, kWebAppManifestId),
+      future.GetCallback()));
+
+  ASSERT_TRUE(future.Wait());
+  fake_web_contents_manager().SetPrepareForLoadCallback({});
+  EXPECT_EQ(prepare_for_load_calls, 2);
+  EXPECT_EQ(future.Get<webapps::AppId>(), app_id);
+  EXPECT_EQ(future.Get<webapps::InstallResultCode>(),
+            webapps::InstallResultCode::kWebContentsDestroyed);
+  EXPECT_FALSE(icon_fetched);
+  EXPECT_FALSE(registrar().GetAppById(app_id));
+}
+
+TEST_F(InstallFromSyncFallbackPrepareForLoadTest,
+       InstallFallbackSkipsGetIconsWhenPrepareForLoadFails) {
+  const std::vector<webapps::WebAppUrlLoaderResult> failure_results = {
+      webapps::WebAppUrlLoaderResult::kFailedErrorPageLoaded,
+      webapps::WebAppUrlLoaderResult::kRedirectedUrlLoaded,
+  };
+
+  for (size_t i = 0; i < failure_results.size(); ++i) {
+    const webapps::WebAppUrlLoaderResult failure_result = failure_results[i];
+    SCOPED_TRACE(base::ToString(failure_result));
+    base::HistogramTester histogram_tester;
+    const GURL start_url("https://example.com/fallback_" +
+                         base::NumberToString(i) + ".html");
+    const webapps::ManifestId manifest_id(start_url);
+    const webapps::AppId app_id = GenerateAppIdFromManifestId(manifest_id);
+
+    auto& page_state =
+        fake_web_contents_manager().GetOrCreatePageState(start_url);
+    page_state.url_load_result =
+        webapps::WebAppUrlLoaderResult::kRedirectedUrlLoaded;
+
+    bool icon_fetched = false;
+    auto& fallback_icon_state =
+        fake_web_contents_manager().GetOrCreateIconState(kFallbackIconUrl);
+    fallback_icon_state.bitmaps = {
+        gfx::test::CreateBitmap(kIconSize, SK_ColorBLUE)};
+    fallback_icon_state.on_icon_fetched =
+        base::BindLambdaForTesting([&]() { icon_fetched = true; });
+    auto& trusted_icon_state =
+        fake_web_contents_manager().GetOrCreateIconState(kTrustedIconUrl);
+    trusted_icon_state.bitmaps = {
+        gfx::test::CreateBitmap(kTrustedIconSize, SK_ColorYELLOW)};
+    trusted_icon_state.on_icon_fetched =
+        base::BindLambdaForTesting([&]() { icon_fetched = true; });
+
+    int prepare_for_load_calls = 0;
+    fake_web_contents_manager().SetPrepareForLoadCallback(
+        base::BindLambdaForTesting([&](content::WebContents*) {
+          ++prepare_for_load_calls;
+          return prepare_for_load_calls == 1
+                     ? webapps::WebAppUrlLoaderResult::kUrlLoaded
+                     : failure_result;
+        }));
+
+    base::test::TestFuture<const webapps::AppId&, webapps::InstallResultCode>
+        future;
+    command_manager().ScheduleCommand(std::make_unique<InstallFromSyncCommand>(
+        profile(), CreateParams(start_url, manifest_id), future.GetCallback()));
+
+    ASSERT_TRUE(future.Wait());
+    fake_web_contents_manager().SetPrepareForLoadCallback({});
+    fallback_icon_state.on_icon_fetched.Reset();
+    trusted_icon_state.on_icon_fetched.Reset();
+
+    EXPECT_EQ(prepare_for_load_calls, 2);
+    EXPECT_EQ(future.Get<webapps::AppId>(), app_id);
+    EXPECT_EQ(future.Get<webapps::InstallResultCode>(),
+              webapps::InstallResultCode::kSuccessNewInstall);
+    EXPECT_FALSE(icon_fetched);
+    const WebApp* app = registrar().GetAppById(app_id);
+    ASSERT_TRUE(app);
+    EXPECT_TRUE(app->is_generated_icon());
+    histogram_tester.ExpectUniqueSample(
+        "WebApp.Icon.DownloadedResultOnSync",
+        IconsDownloadedResult::kPrimaryPageChanged, 1);
+  }
+}
+
+#if BUILDFLAG(IS_CHROMEOS)
+TEST_F(InstallFromSyncFallbackPrepareForLoadTest,
+       WebContentsDestroyedDuringUrlLoadDoesNotTriggerFallback) {
+  const webapps::AppId app_id = GenerateAppIdFromManifestId(kWebAppManifestId);
+
+  auto& page_state =
+      fake_web_contents_manager().GetOrCreatePageState(kWebAppStartUrl);
+  page_state.url_load_result =
+      webapps::WebAppUrlLoaderResult::kFailedWebContentsDestroyed;
+
+  int prepare_for_load_calls = 0;
+  fake_web_contents_manager().SetPrepareForLoadCallback(
+      base::BindLambdaForTesting([&](content::WebContents*) {
+        ++prepare_for_load_calls;
+        return webapps::WebAppUrlLoaderResult::kUrlLoaded;
+      }));
+
+  bool fallback_triggered = false;
+  base::test::TestFuture<const webapps::AppId&, webapps::InstallResultCode>
+      future;
+  auto command = std::make_unique<InstallFromSyncCommand>(
+      profile(), CreateParams(kWebAppStartUrl, kWebAppManifestId),
+      future.GetCallback());
+  command->SetFallbackTriggeredForTesting(base::BindLambdaForTesting(
+      [&](webapps::InstallResultCode) { fallback_triggered = true; }));
+  command_manager().ScheduleCommand(std::move(command));
+
+  ASSERT_TRUE(future.Wait());
+  fake_web_contents_manager().SetPrepareForLoadCallback({});
+  EXPECT_EQ(prepare_for_load_calls, 1);
+  EXPECT_FALSE(fallback_triggered);
+  EXPECT_EQ(future.Get<webapps::AppId>(), app_id);
+  EXPECT_EQ(future.Get<webapps::InstallResultCode>(),
+            webapps::InstallResultCode::kWebContentsDestroyed);
+  EXPECT_FALSE(registrar().GetAppById(app_id));
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace
 }  // namespace web_app

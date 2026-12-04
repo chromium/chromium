@@ -65,7 +65,6 @@
 #include "components/webapps/browser/web_contents/web_app_url_loader.h"
 #include "components/webapps/common/web_app_id.h"
 #include "components/webapps/common/web_page_metadata.mojom.h"
-#include "content/public/browser/web_contents.h"
 #include "content/public/test/navigation_simulator.h"
 #include "net/http/http_status_code.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -73,7 +72,6 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
-#include "url/url_constants.h"
 
 using base::BucketsAre;
 using testing::_;
@@ -1448,7 +1446,7 @@ TEST_F(ExternalAppResolutionCommandDeathTest,
       /*placeholder_app_id=*/std::nullopt, base::DoNothing()));
 }
 
-TEST_F(ExternalAppResolutionCommandThrottleDisabledTest,
+TEST_F(ExternalAppResolutionCommandTest,
        FallbackFetchesIconsWhenAboutBlankLoadedSafely) {
   const GURL kFallbackIconUrl("https://example.com/fallback_icon.png");
   ExternalInstallOptions install_options(
@@ -1462,21 +1460,11 @@ TEST_F(ExternalAppResolutionCommandThrottleDisabledTest,
       FakeWebContentsManager::CreateMetadataWithIconAndTitle(
           u"Fallback App", kFallbackIconUrl, 144);
 
-  auto& about_blank_state = fake_web_contents_manager().GetOrCreatePageState(
-      GURL(url::kAboutBlankURL));
-  about_blank_state.url_load_result =
-      webapps::WebAppUrlLoaderResult::kUrlLoaded;
-
-  fake_web_contents_manager().TrackLoadUrlCalls(base::BindLambdaForTesting(
-      [](content::NavigationController::LoadURLParams& load_url_params,
-         content::WebContents* web_contents,
-         webapps::WebAppUrlLoader::UrlComparison url_comparison) {
-        if (load_url_params.url == GURL(url::kAboutBlankURL)) {
-          content::NavigationSimulator::NavigateAndCommitFromBrowser(
-              web_contents, GURL(url::kAboutBlankURL));
-          EXPECT_EQ(GURL(url::kAboutBlankURL),
-                    web_contents->GetLastCommittedURL());
-        }
+  int prepare_for_load_calls = 0;
+  fake_web_contents_manager().SetPrepareForLoadCallback(
+      base::BindLambdaForTesting([&](content::WebContents*) {
+        ++prepare_for_load_calls;
+        return webapps::WebAppUrlLoaderResult::kUrlLoaded;
       }));
 
   bool icon_fetched = false;
@@ -1489,7 +1477,9 @@ TEST_F(ExternalAppResolutionCommandThrottleDisabledTest,
   auto result = InstallAndWait(
       install_options, std::make_unique<NoManifestFallbackDataRetriever>(
                            fake_web_contents_manager().CreateDataRetriever()));
+  fake_web_contents_manager().SetPrepareForLoadCallback(base::NullCallback());
 
+  EXPECT_EQ(prepare_for_load_calls, 2);
   EXPECT_EQ(result.code, webapps::InstallResultCode::kSuccessNewInstall);
   ASSERT_TRUE(result.app_id.has_value());
   EXPECT_TRUE(icon_fetched);
@@ -1508,7 +1498,8 @@ TEST_F(ExternalAppResolutionCommandTest,
 
   bool icon_fetched = false;
   for (size_t i = 0; i < failure_results.size(); ++i) {
-    SCOPED_TRACE(base::ToString(failure_results[i]));
+    const webapps::WebAppUrlLoaderResult failure_result = failure_results[i];
+    SCOPED_TRACE(base::ToString(failure_result));
     icon_fetched = false;
     const GURL install_url("https://example.com/fallback_" +
                            base::NumberToString(i) + ".html");
@@ -1523,9 +1514,14 @@ TEST_F(ExternalAppResolutionCommandTest,
         FakeWebContentsManager::CreateMetadataWithIconAndTitle(
             u"Fallback App", kFallbackIconUrl, 144);
 
-    auto& about_blank_state = fake_web_contents_manager().GetOrCreatePageState(
-        GURL(url::kAboutBlankURL));
-    about_blank_state.url_load_result = failure_results[i];
+    int prepare_for_load_calls = 0;
+    fake_web_contents_manager().SetPrepareForLoadCallback(
+        base::BindLambdaForTesting([&](content::WebContents*) {
+          ++prepare_for_load_calls;
+          return prepare_for_load_calls == 1
+                     ? webapps::WebAppUrlLoaderResult::kUrlLoaded
+                     : failure_result;
+        }));
 
     auto& icon_state =
         fake_web_contents_manager().GetOrCreateIconState(kFallbackIconUrl);
@@ -1537,8 +1533,10 @@ TEST_F(ExternalAppResolutionCommandTest,
         InstallAndWait(install_options,
                        std::make_unique<NoManifestFallbackDataRetriever>(
                            fake_web_contents_manager().CreateDataRetriever()));
+    fake_web_contents_manager().SetPrepareForLoadCallback(base::NullCallback());
     icon_state.on_icon_fetched = base::NullCallback();
 
+    EXPECT_EQ(prepare_for_load_calls, 2);
     EXPECT_EQ(result.code, webapps::InstallResultCode::kSuccessNewInstall);
     ASSERT_TRUE(result.app_id.has_value());
     EXPECT_FALSE(icon_fetched);
@@ -1562,10 +1560,15 @@ TEST_F(ExternalAppResolutionCommandTest,
       FakeWebContentsManager::CreateMetadataWithIconAndTitle(
           u"Fallback App", kFallbackIconUrl, 144);
 
-  auto& about_blank_state = fake_web_contents_manager().GetOrCreatePageState(
-      GURL(url::kAboutBlankURL));
-  about_blank_state.url_load_result =
-      webapps::WebAppUrlLoaderResult::kFailedWebContentsDestroyed;
+  int prepare_for_load_calls = 0;
+  fake_web_contents_manager().SetPrepareForLoadCallback(
+      base::BindLambdaForTesting([&](content::WebContents*) {
+        ++prepare_for_load_calls;
+        return prepare_for_load_calls == 1
+                   ? webapps::WebAppUrlLoaderResult::kUrlLoaded
+                   : webapps::WebAppUrlLoaderResult::
+                         kFailedWebContentsDestroyed;
+      }));
 
   bool icon_fetched = false;
   auto& icon_state =
@@ -1577,60 +1580,12 @@ TEST_F(ExternalAppResolutionCommandTest,
   auto result = InstallAndWait(
       install_options, std::make_unique<NoManifestFallbackDataRetriever>(
                            fake_web_contents_manager().CreateDataRetriever()));
+  fake_web_contents_manager().SetPrepareForLoadCallback(base::NullCallback());
 
+  EXPECT_EQ(prepare_for_load_calls, 2);
   EXPECT_EQ(result.code, webapps::InstallResultCode::kWebContentsDestroyed);
   EXPECT_FALSE(result.app_id.has_value());
   EXPECT_FALSE(icon_fetched);
-}
-
-TEST_F(ExternalAppResolutionCommandThrottleDisabledTest,
-       FallbackSkipsGetIconsWhenCrossOriginCommitted) {
-  const GURL kFallbackIconUrl("https://example.com/fallback_icon.png");
-  const GURL kVictimUrl("https://victim.example/landing.html");
-  ExternalInstallOptions install_options(
-      kWebAppUrl, mojom::UserDisplayMode::kBrowser,
-      ExternalInstallSource::kExternalPolicy);
-
-  auto& page_state =
-      fake_web_contents_manager().GetOrCreatePageState(kWebAppUrl);
-  page_state.url_load_result = webapps::WebAppUrlLoaderResult::kUrlLoaded;
-  page_state.opt_metadata =
-      FakeWebContentsManager::CreateMetadataWithIconAndTitle(
-          u"Fallback App", kFallbackIconUrl, 144);
-
-  auto& about_blank_state = fake_web_contents_manager().GetOrCreatePageState(
-      GURL(url::kAboutBlankURL));
-  about_blank_state.url_load_result =
-      webapps::WebAppUrlLoaderResult::kUrlLoaded;
-
-  fake_web_contents_manager().TrackLoadUrlCalls(base::BindLambdaForTesting(
-      [kVictimUrl](
-          content::NavigationController::LoadURLParams& load_url_params,
-          content::WebContents* web_contents,
-          webapps::WebAppUrlLoader::UrlComparison url_comparison) {
-        if (load_url_params.url == GURL(url::kAboutBlankURL)) {
-          content::NavigationSimulator::NavigateAndCommitFromBrowser(
-              web_contents, kVictimUrl);
-        }
-      }));
-
-  bool icon_fetched = false;
-  auto& icon_state =
-      fake_web_contents_manager().GetOrCreateIconState(kFallbackIconUrl);
-  icon_state.bitmaps = {CreateSquareIcon(144, SK_ColorRED)};
-  icon_state.on_icon_fetched =
-      base::BindLambdaForTesting([&]() { icon_fetched = true; });
-
-  auto result = InstallAndWait(
-      install_options, std::make_unique<NoManifestFallbackDataRetriever>(
-                           fake_web_contents_manager().CreateDataRetriever()));
-
-  EXPECT_EQ(result.code, webapps::InstallResultCode::kSuccessNewInstall);
-  ASSERT_TRUE(result.app_id.has_value());
-  EXPECT_FALSE(icon_fetched);
-  const WebApp* app = registrar().GetAppById(*result.app_id);
-  ASSERT_TRUE(app);
-  EXPECT_TRUE(app->is_generated_icon());
 }
 
 }  // namespace

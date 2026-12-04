@@ -206,6 +206,12 @@ void InstallFromSyncCommand::OnWebAppUrlLoadedGetWebAppInstallInfo(
     return;
   }
 
+  if (result == webapps::WebAppUrlLoaderResult::kFailedWebContentsDestroyed) {
+    ReportResultAndDestroy(params_.app_id,
+                           webapps::InstallResultCode::kWebContentsDestroyed);
+    return;
+  }
+
   if (result != webapps::WebAppUrlLoaderResult::kUrlLoaded) {
     InstallFallback(webapps::InstallResultCode::kInstallURLLoadFailed);
     return;
@@ -419,11 +425,41 @@ void InstallFromSyncCommand::InstallFallback(webapps::InstallResultCode code) {
     std::move(fallback_triggered_for_testing_).Run(code);
   }
 
-  // It is OK to skip downloading the page favicons as everything in is the URL
+  // Reset the shared `WebContents` to an opaque `about:blank` context before
+  // fetching fallback icons, so no previously loaded page origin remains
+  // active.
+  url_loader_->PrepareForLoad(
+      &lock_->shared_web_contents(),
+      base::BindOnce(&InstallFromSyncCommand::OnPreparedForFallbackIconDownload,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(icon_urls)));
+}
+
+void InstallFromSyncCommand::OnPreparedForFallbackIconDownload(
+    IconUrlSizeSet icon_urls,
+    webapps::WebAppUrlLoaderResult result) {
+  GetMutableDebugValue().Set("fallback_prepare_for_load_result",
+                             base::ToString(result));
+  if (result == webapps::WebAppUrlLoaderResult::kFailedWebContentsDestroyed) {
+    ReportResultAndDestroy(params_.app_id,
+                           webapps::InstallResultCode::kWebContentsDestroyed);
+    return;
+  }
+
+  content::WebContents& web_contents = lock_->shared_web_contents();
+  if (result != webapps::WebAppUrlLoaderResult::kUrlLoaded) {
+    GetMutableDebugValue().Set(
+        "fallback_committed_url",
+        web_contents.GetLastCommittedURL().possibly_invalid_spec());
+    OnIconsRetrievedForFallbackInfo(IconsDownloadedResult::kPrimaryPageChanged,
+                                    IconsMap{}, DownloadedIconsHttpResults{});
+    return;
+  }
+
+  // It is OK to skip downloading the page favicons as everything is in the URL
   // list.
   // TODO(dmurph): Also use favicons. https://crbug.com/40226606.
   data_retriever_->GetIcons(
-      &lock_->shared_web_contents(), std::move(icon_urls),
+      &web_contents, std::move(icon_urls),
       /*download_page_favicons=*/false,
       /*fail_all_if_any_fail=*/false,
       base::BindOnce(&InstallFromSyncCommand::OnIconsRetrievedForFallbackInfo,

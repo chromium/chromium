@@ -21,6 +21,7 @@
 #include "chrome/browser/web_applications/locks/shared_web_contents_with_app_lock.h"
 #include "chrome/browser/web_applications/mojom/user_display_mode.mojom.h"
 #include "chrome/browser/web_applications/web_app_constants.h"
+#include "chrome/browser/web_applications/web_app_icon_operations.h"
 #include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/browser/web_applications/web_app_install_params.h"
 #include "chrome/browser/web_applications/web_app_logging.h"
@@ -125,6 +126,9 @@ class InstallFromSyncCommand
                           webapps::InstallResultCode code);
 
   void InstallFallback(webapps::InstallResultCode error_code);
+
+  void OnPreparedForFallbackIconDownload(IconUrlSizeSet icon_urls,
+                                         webapps::WebAppUrlLoaderResult result);
 
   void ReportResultAndDestroy(const webapps::AppId& app_id,
                               webapps::InstallResultCode code);
