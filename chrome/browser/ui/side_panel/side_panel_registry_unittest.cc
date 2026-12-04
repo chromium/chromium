@@ -9,12 +9,14 @@
 
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/test/bind.h"
 #include "base/test/gtest_util.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/side_panel/mock_side_panel_ui.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_waiter.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
@@ -159,6 +161,22 @@ TEST_F(SidePanelRegistryTest, GetContentDuringDeregisterCloseCheckFails) {
       });
 
   EXPECT_CHECK_DEATH(registry_->Deregister(key_a));
+}
+
+TEST_F(SidePanelRegistryTest, DestroyingEntryDuringGetContentCheckFails) {
+  const SidePanelEntryKey key(SidePanelEntryId::kBookmarks);
+  ASSERT_TRUE(registry_->Register(std::make_unique<SidePanelEntry>(
+      key, base::BindLambdaForTesting([&](SidePanelEntryScope&) {
+        registry_->Deregister(key);
+        return SidePanelNativeView(std::make_unique<views::View>());
+      }),
+      /*default_content_width_callback=*/base::NullCallback())));
+
+  SidePanelEntryWaiter waiter;
+  SidePanelEntry* entry = registry_->GetEntryForKey(key);
+  EXPECT_CHECK_DEATH(waiter.WaitForEntry(
+      entry, base::BindOnce(
+                 [](SidePanelEntry*, std::optional<SidePanelNativeView>) {})));
 }
 
 }  // namespace

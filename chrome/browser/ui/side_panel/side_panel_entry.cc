@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "base/auto_reset.h"
 #include "base/functional/callback_helpers.h"
 #include "base/observer_list.h"
 #include "base/time/time.h"
@@ -63,7 +64,9 @@ SidePanelEntry::SidePanelEntry(
                      std::move(create_content_callback),
                      std::move(default_content_width_callback)) {}
 
-SidePanelEntry::~SidePanelEntry() = default;
+SidePanelEntry::~SidePanelEntry() {
+  CHECK(!creating_content_);
+}
 
 SidePanelNativeView SidePanelEntry::GetContent() {
   CHECK(scope_);
@@ -71,6 +74,7 @@ SidePanelNativeView SidePanelEntry::GetContent() {
     return std::move(content_view_);
   }
   entry_show_triggered_timestamp_ = base::TimeTicks::Now();
+  base::AutoReset<bool> creating_content(&creating_content_, true);
   return create_content_callback_.Run(*scope_);
 }
 

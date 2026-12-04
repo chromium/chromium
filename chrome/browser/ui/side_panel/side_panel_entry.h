@@ -205,6 +205,10 @@ class SidePanelEntry final : public ui::PropertyHandler {
   // preference is used instead (prefs::kSidePanelIdToWidth).
   int default_content_width_ = kSidePanelDefaultContentWidth;
 
+  // True while `create_content_callback_` is running; destroying the entry
+  // during content creation is disallowed.
+  bool creating_content_ = false;
+
   base::WeakPtrFactory<SidePanelEntry> weak_factory_{this};
 };
 
