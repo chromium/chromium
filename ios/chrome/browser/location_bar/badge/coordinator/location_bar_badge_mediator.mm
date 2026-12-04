@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/location_bar/badge/coordinator/location_bar_badge_mediator.h"
 
 #import "base/check.h"
+#import "base/check_op.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
 #import "base/strings/sys_string_conversions.h"
@@ -169,6 +170,9 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
   _promoStartTimer = nullptr;
   _promoEndTimer = nullptr;
   _currentBadgeConfig = nil;
+  // Dismiss any active Feature Engagement Tracker promo before clearing
+  // `_tracker`.
+  [self ensureFETFeatureIsDismissed];
   _tracker = nullptr;
   _prefService = nullptr;
   _geminiService = nullptr;
@@ -180,13 +184,13 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
 - (void)didChangeWebStateList:(WebStateList*)webStateList
                        change:(const WebStateListChange&)change
                        status:(const WebStateListStatus&)status {
-  DCHECK_EQ(_webStateList, webStateList);
+  CHECK_EQ(_webStateList, webStateList);
   // Return early if the active web state is the same as before the change.
   if (!status.active_web_state_change()) {
     return;
   }
 
-  if (IsLocationBarBadgeMigrationEnabled()) {
+  if (_infobarBadgeObservation) {
     // De-register observer bridge for the old WebState's InfobarBadgeTabHelper.
     _infobarBadgeObservation->Reset();
   }
@@ -199,6 +203,7 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
 
   // Return early if no new webstates are active.
   if (!status.new_active_web_state) {
+    [self hideCurrentBadge];
     if (_activeWebState) {
       _activeWebState->RemoveObserver(_webStateObserver.get());
       _activeWebState = nullptr;
@@ -206,7 +211,15 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
     return;
   }
 
+  if (_currentBadgeConfig) {
+    [self hideCurrentBadge];
+  }
   [self updateActiveWebState:status.new_active_web_state];
+}
+
+- (void)webStateListDestroyed:(WebStateList*)webStateList {
+  CHECK_EQ(_webStateList, webStateList);
+  [self disconnect];
 }
 
 #pragma mark - CRWWebStateObserver
@@ -223,10 +236,15 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
   }
 }
 
-- (void)webStateWasDestroyed:(web::WebState*)webState {
-  DCHECK_EQ(_activeWebState, webState);
+- (void)webStateDestroyed:(web::WebState*)webState {
+  CHECK_EQ(_activeWebState, webState);
   _activeWebState->RemoveObserver(_webStateObserver.get());
+  if (_infobarBadgeObservation) {
+    _infobarBadgeObservation->Reset();
+  }
   _activeWebState = nullptr;
+  [self resetTimersAndUIStateAnimated:NO];
+  [self hideCurrentBadge];
 }
 
 #pragma mark - InfobarBadgeTabHelperObserving
@@ -343,7 +361,7 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
 }
 
 - (void)badgeTapped:(LocationBarBadgeConfiguration*)badgeConfig {
-  if (_currentBadgeConfig && _currentBadgeConfig != badgeConfig) {
+  if (!badgeConfig || _currentBadgeConfig != badgeConfig) {
     return;
   }
 
@@ -352,6 +370,10 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
 
   switch (badgeConfig.badgeType) {
     case LocationBarBadgeType::kGeminiContextualCueChip: {
+      if (![self activeWebState]) {
+        [self hideCurrentBadge];
+        return;
+      }
       contextual_cueing::ContextualCueingTabHelper* tabHelper =
           [self activeContextualCueingTabHelper];
       NSString* prompt = tabHelper ? tabHelper->GetContextualCuePrompt() : nil;
@@ -368,6 +390,7 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
             feature_engagement::events::kIOSGeminiContextualCueChipUsed);
       }
 
+      _currentBadgeConfig = nil;
       // Ensure badge is hidden after the user interacts with it.
       if ([self.consumer isBadgeVisible]) {
         [self.consumer hideBadge];
@@ -609,7 +632,6 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
 - (void)resetTimersAndUIStateAnimated:(BOOL)animated {
   _promoStartTimer = nullptr;
   _promoEndTimer = nullptr;
-  _currentBadgeConfig = nil;
   [self dismissIPHAnimated:animated];
   [self cleanupAndTransitionToDefaultBadgeState];
 }
@@ -636,6 +658,7 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
   // observed, even though this mediator is only created for non-OTR browsers.
   // Just in case, make sure there actually is a ContextualPanelTabHelper.
   if (!contextualPanelTabHelper) {
+    [self hideCurrentBadge];
     return;
   }
   [self activeTabHasNewData:contextualPanelTabHelper->GetFirstCachedConfig()
@@ -651,6 +674,9 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
   // Update old active web state's visible time for ContextualPanelEntrypoint.
   ContextualPanelTabHelper* contextualPanelTabHelper =
       ContextualPanelTabHelper::FromWebState(webState);
+  if (!contextualPanelTabHelper) {
+    return;
+  }
   std::optional<ContextualPanelTabHelper::EntrypointMetricsData>& metricsData =
       contextualPanelTabHelper->GetMetricsData();
   if (metricsData && metricsData->appearance_time) {
@@ -660,9 +686,13 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
   }
 }
 
-// Checks FET (Feature Engagement Tracker) criteria for a given `badgeType`. By
-// default, returns YES as badges should show given no other criteria.
+// Checks Feature Engagement Tracker criteria for a given `badgeType`. Returns
+// `NO` when there is no active `WebState`; by default, returns `YES` as badges
+// should show given no other criteria.
 - (BOOL)shouldShowBadge:(LocationBarBadgeType)badgeType {
+  if (![self activeWebState]) {
+    return NO;
+  }
   switch (badgeType) {
     case LocationBarBadgeType::kGeminiContextualCueChip: {
       contextual_cueing::ContextualCueingTabHelper* tabHelper =
@@ -984,9 +1014,6 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
 }
 
 - (void)contextualPanelEntrypointBadgeTapped {
-  // Cancel any pending transition timers since user interacted with entrypoint.
-  [self resetTimersAndUIStateAnimated:YES];
-
   ContextualPanelTabHelper* contextualPanelTabHelper =
       [self activeContextualPanelTabHelper];
   if (!contextualPanelTabHelper) {
