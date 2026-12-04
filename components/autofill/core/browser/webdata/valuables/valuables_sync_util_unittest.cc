@@ -264,7 +264,8 @@ TEST(OfferSyncUtilTest, CreateSpecificsFromOfferData) {
       CreateSpecificsFromOfferData(offer, /*base_specifics=*/{});
 
   EXPECT_EQ(kId1, specifics.id());
-  EXPECT_EQ("https://safeway.com/offer-details", specifics.pass_view_url());
+  EXPECT_EQ("https://pay.google.com/gp/v/valuable/1",
+            specifics.pass_view_url());
   EXPECT_EQ("SAFEWAY50", specifics.offer().offer_code());
   EXPECT_EQ("50% off", specifics.offer().offer_short_title());
   EXPECT_EQ("Safeway", specifics.offer().issuer_name());

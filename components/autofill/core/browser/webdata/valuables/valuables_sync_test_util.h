@@ -30,7 +30,7 @@ sync_pb::AutofillValuableSpecifics TestLoyaltyCardSpecifics(
 struct TestOfferOptions {
   std::string offer_code = "SAFEWAY50";
   std::string description = "50% off your next purchase";
-  std::string pass_view_url = "https://safeway.com/offer-details";
+  std::string pass_view_url = "https://pay.google.com/gp/v/valuable/1";
   std::string offer_title_image_url = "https://image.com/logo.png";
   std::string offer_short_title = "50% off";
   int64_t expiration_time_unix_epoch_micros = 123456789;

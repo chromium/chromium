@@ -580,6 +580,27 @@ TEST_F(ValuableSyncBridgeTest, IsOfferEntityDataInvalid_OfferDetailsUrl) {
   missing_pass_view_url_specifics.clear_pass_view_url();
   EXPECT_FALSE(bridge().IsEntityDataValid(
       *CreateEntityDataFromSpecifics(missing_pass_view_url_specifics)));
+
+  // Offer details url that isn't a Google domain.
+  EXPECT_FALSE(bridge().IsEntityDataValid(
+      *CreateEntityDataFromSpecifics(TestOfferSpecifics(
+          kId1, {.pass_view_url = "https://illegal.site.com/"}))));
+
+  // Offer details url that isn't HTTPS.
+  EXPECT_FALSE(bridge().IsEntityDataValid(
+      *CreateEntityDataFromSpecifics(TestOfferSpecifics(
+          kId1, {.pass_view_url = "http://pay.google.com/gp/v/valuable/1"}))));
+}
+
+TEST_F(ValuableSyncBridgeTest, IsOfferEntityDataValid_WalletOfferDetailsUrls) {
+  base::test::ScopedFeatureList feature_list{
+      features::kAutofillEnableWalletDirectOffers};
+  for (const char* url : {"https://pay.google.com/gp/v/valuable/1",
+                          "https://wallet.google.com/wallet/passes/1"}) {
+    SCOPED_TRACE(url);
+    EXPECT_TRUE(bridge().IsEntityDataValid(*CreateEntityDataFromSpecifics(
+        TestOfferSpecifics(kId1, {.pass_view_url = url}))));
+  }
 }
 
 TEST_F(ValuableSyncBridgeTest, IsOfferEntityDataInvalid_IssuerDomains) {
@@ -702,7 +723,7 @@ TEST_F(ValuableSyncBridgeTest, MergeFullSyncData_Offers) {
   EXPECT_EQ(offers[1].GetOfferId(), "2");
   EXPECT_EQ(offers[0].GetPromoCode(), "SAFEWAY50");
   EXPECT_EQ(offers[0].GetOfferDetailsUrl(),
-            GURL("https://safeway.com/offer-details"));
+            GURL("https://pay.google.com/gp/v/valuable/1"));
   EXPECT_THAT(offers[0].GetMerchantOrigins(),
               ElementsAre(GURL("https://safeway.com/")));
   EXPECT_EQ(offers[0].GetDisplayStrings().value_prop_text,

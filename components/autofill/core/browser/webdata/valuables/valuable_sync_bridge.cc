@@ -126,6 +126,8 @@ bool AreAutofillLoyaltyCardSpecificsValid(
 
 // Tests if the valuable `specifics` are valid and can be converted into an
 // AutofillOfferData instance using `CreateOfferDataFromValuableSpecifics()`.
+// The offer details URL (`pass_view_url`) is opened from Chrome UI, so it must
+// be an HTTPS Google URL, like the Wallet management URL of loyalty cards.
 bool AreAutofillOfferSpecificsValid(
     const sync_pb::AutofillValuableSpecifics& specifics) {
   CHECK(specifics.has_offer());
@@ -139,7 +141,8 @@ bool AreAutofillOfferSpecificsValid(
   return !specifics.id().empty() && !offer.offer_code().empty() &&
          !offer.offer_short_title().empty() && !offer.issuer_name().empty() &&
          offer.expiration_time_unix_epoch_micros() > 0 &&
-         GURL(specifics.pass_view_url()).is_valid() && has_valid_issuer_domains;
+         IsValidWalletManagementUrl(GURL(specifics.pass_view_url())) &&
+         has_valid_issuer_domains;
 }
 
 // Tests whether the `EntityInstance` represented by the `specifics` meets the
