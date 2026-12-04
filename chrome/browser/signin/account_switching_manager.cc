@@ -20,6 +20,7 @@
 #include "base/numerics/clamped_math.h"
 #include "base/time/time.h"
 #include "base/values.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
 #include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/signin/signin_util.h"
@@ -27,6 +28,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/signin/signin_view_controller.h"
+#include "chrome/common/pref_names.h"
 #include "components/metrics/profile_metrics_service.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
@@ -42,6 +44,7 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/account_managed_status_finder.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/signin/public/identity_manager/tribool.h"
 #include "google_apis/gaia/core_account_id.h"
 
@@ -155,7 +158,8 @@ AccountSwitchingManager::AccountSwitchingManager(
     AccountPreviewDataService* account_preview_data_service,
     AccountReconcilor* account_reconcilor,
     metrics::ProfileMetricsService* profile_metrics_service,
-    ProfileBrowserCollection* browser_collection)
+    ProfileBrowserCollection* browser_collection,
+    Profile* profile)
     : prefs_(CHECK_DEREF(prefs)),
       local_state_(local_state),
       signin_client_(CHECK_DEREF(signin_client)),
@@ -163,7 +167,8 @@ AccountSwitchingManager::AccountSwitchingManager(
       account_preview_data_service_(account_preview_data_service),
       account_reconcilor_(CHECK_DEREF(account_reconcilor)),
       profile_metrics_service_(CHECK_DEREF(profile_metrics_service)),
-      browser_collection_(browser_collection) {
+      browser_collection_(browser_collection),
+      profile_(profile) {
   if (IsFeatureEnabled() && browser_collection_) {
     // Wait for the startup avatar greeting delay to finish, which assumes most
     // startup dependencies (refresh tokens loaded and a normal browser window
@@ -182,6 +187,7 @@ void AccountSwitchingManager::Shutdown() {
   weak_ptr_factory_.InvalidateWeakPtrs();
   startup_delay_timer_.Stop();
   browser_collection_ = nullptr;
+  profile_ = nullptr;
   active_promo_.reset();
   active_switch_.reset();
   close_promo_bubble_.RunAndReset();
@@ -263,6 +269,11 @@ void AccountSwitchingManager::OnPromoResult(
     case AccountSwitchingPromoResult::kNotDisplayedNoAvatarButton:
       break;
   }
+}
+
+void AccountSwitchingManager::SetNewProfileCreationCallbackForTesting(
+    NewProfileCreationCallback callback) {
+  new_profile_creation_callback_for_testing_ = std::move(callback);
 }
 
 void AccountSwitchingManager::CompleteSwitchForTesting(bool success) {
@@ -349,6 +360,8 @@ AccountSwitchingManager::GetEligibleAccountForSwitching() const {
 bool AccountSwitchingManager::IsAccountEligible(
     const AccountInfo& account_info) const {
   return !account_info.IsEmpty() && !account_info.GetEmail().empty() &&
+         signin::IsUsernameAllowedByPatternFromPrefs(local_state_,
+                                                     account_info.GetEmail()) &&
          identity_manager_->HasAccountWithRefreshToken(
              account_info.GetAccountId()) &&
          !identity_manager_->HasAccountWithRefreshTokenInPersistentErrorState(
@@ -439,7 +452,14 @@ bool AccountSwitchingManager::IsProfileEligibleForSwitching() const {
   if (!IsFeatureEnabled()) {
     return false;
   }
-  if (!prefs_->GetBoolean(prefs::kSigninAllowed)) {
+  if (!prefs_->GetBoolean(prefs::kSigninAllowed) ||
+      !signin_client_->AreSigninCookiesAllowed()) {
+    return false;
+  }
+  if (switches::kAccountPreviewSwitchingAccountDesktopArm.Get() ==
+          switches::AccountPreviewSwitchingAccountDesktopArm::kNewProfile &&
+      (!local_state_ ||
+       !local_state_->GetBoolean(prefs::kBrowserAddPersonEnabled))) {
     return false;
   }
   return !active_switch_.has_value() && !IsSwitchBackWindowActive();
@@ -460,12 +480,13 @@ bool AccountSwitchingManager::StartSwitching(AccountPair pair) {
 
   active_switch_ = std::move(pair);
 
+  const CoreAccountId target_account_id =
+      identity_manager_
+          ->FindExtendedAccountInfoByGaiaId(active_switch_->target_gaia_id)
+          .GetAccountId();
+
   switch (switches::kAccountPreviewSwitchingAccountDesktopArm.Get()) {
     case switches::AccountPreviewSwitchingAccountDesktopArm::kInProfileSwitch: {
-      const CoreAccountId target_account_id =
-          identity_manager_
-              ->FindExtendedAccountInfoByGaiaId(active_switch_->target_gaia_id)
-              .GetAccountId();
       const bool success =
           signin_util::SwitchPrimaryAccountWithinProfile(
               &prefs_.get(), local_state_, &signin_client_.get(),
@@ -478,11 +499,36 @@ bool AccountSwitchingManager::StartSwitching(AccountPair pair) {
       OnSwitchFinished(success);
       return success;
     }
-    case switches::AccountPreviewSwitchingAccountDesktopArm::kNewProfile:
-      // TODO(crbug.com/585132335): Execute async new-profile creation here,
-      // calling `OnSwitchFinished(success)` when creation completes or aborts.
+    case switches::AccountPreviewSwitchingAccountDesktopArm::kNewProfile: {
+      if (!new_profile_creation_callback_for_testing_ && !profile_) {
+        OnSwitchFinished(/*success=*/false);
+        return false;
+      }
+      CHECK(!target_account_id.empty());
+      AccountSwitchingProfileCreationCallback completion_callback =
+          base::BindOnce(&AccountSwitchingManager::OnNewProfileCreated,
+                         weak_ptr_factory_.GetWeakPtr());
+      if (new_profile_creation_callback_for_testing_) {
+        new_profile_creation_callback_for_testing_.Run(
+            target_account_id, std::move(completion_callback));
+      } else {
+        StartAccountSwitchingProfileCreation(profile_, target_account_id,
+                                             std::move(completion_callback));
+      }
       return true;
+    }
   }
+}
+
+void AccountSwitchingManager::OnNewProfileCreated(
+    AccountSwitchingProfileCreationResult result) {
+  // TODO(crbug.com/590788681, crbug.com/585132158): Show the post-creation
+  // confirmation UI when `result.new_browser` is non-null and reorder
+  // `result.new_profile` in the Profile Picker on success.
+  // Count the switch as completed once the new profile was created (even if
+  // `result.new_browser` is null, e.g. window closed mid-FRE) so cooldown and
+  // pair suppression still apply.
+  OnSwitchFinished(static_cast<bool>(result.new_profile));
 }
 
 void AccountSwitchingManager::OnSwitchFinished(bool success) {

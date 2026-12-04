@@ -66,7 +66,7 @@ AccountSwitchingManagerFactory::BuildServiceInstanceForBrowserContext(
       AccountPreviewDataServiceFactory::GetForProfile(profile),
       AccountReconcilorFactory::GetForProfile(profile),
       ProfileMetricsServiceFactory::GetForProfile(profile),
-      ProfileBrowserCollection::GetForProfile(profile));
+      ProfileBrowserCollection::GetForProfile(profile), profile);
 }
 
 bool AccountSwitchingManagerFactory::ServiceIsCreatedWithBrowserContext()

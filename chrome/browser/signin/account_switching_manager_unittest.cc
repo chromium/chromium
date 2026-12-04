@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
@@ -24,6 +25,8 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/content_settings/cookie_settings_factory.h"
 #include "chrome/browser/metrics/profile_metrics_service_factory.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
@@ -31,18 +34,24 @@
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/account_reconcilor_factory.h"
 #include "chrome/browser/signin/account_switching_manager_factory.h"
+#include "chrome/browser/signin/account_switching_profile_creator.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
+#include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/ui/browser_manager_service.h"
 #include "chrome/browser/ui/browser_manager_service_factory.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "chrome/test/user_education/mock_browser_user_education_interface.h"
+#include "components/content_settings/core/browser/cookie_settings.h"
+#include "components/content_settings/core/common/content_settings.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
@@ -66,6 +75,7 @@
 #include "components/sync/base/data_type.h"
 #include "components/sync/protocol/sync_enums.pb.h"
 #include "content/public/test/browser_task_environment.h"
+#include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -337,9 +347,11 @@ class AccountSwitchingManagerTest : public testing::Test {
     }
     feature_list.InitAndEnableFeatureWithParameters(
         switches::kEnableAccountPreviewSwitchingAccount, params);
+    manager_->SetNewProfileCreationCallbackForTesting(base::DoNothing());
   }
 
-  std::unique_ptr<AccountSwitchingManager> CreateStandaloneManager() {
+  std::unique_ptr<AccountSwitchingManager> CreateStandaloneManager(
+      Profile* profile = nullptr) {
     return std::make_unique<AccountSwitchingManager>(
         profile_->GetPrefs(), TestingBrowserProcess::GetGlobal()->local_state(),
         ChromeSigninClientFactory::GetForProfile(profile_),
@@ -347,7 +359,7 @@ class AccountSwitchingManagerTest : public testing::Test {
         AccountPreviewDataServiceFactory::GetForProfile(profile_),
         AccountReconcilorFactory::GetForProfile(profile_),
         ProfileMetricsServiceFactory::GetForProfile(profile_),
-        ProfileBrowserCollection::GetForProfile(profile_));
+        ProfileBrowserCollection::GetForProfile(profile_), profile);
   }
 
   void ShowAcceptAndCompleteSwitch(bool success) {
@@ -361,6 +373,30 @@ class AccountSwitchingManagerTest : public testing::Test {
     task_environment_.FastForwardBy(
         switches::kAccountPreviewSwitchingAccountStartupDelay.Get());
     FlushPostedTasks();
+  }
+
+  void ExpectIneligibleWhenSigninCookiesOrUsernamePatternDisallowed() {
+    EXPECT_TRUE(manager_->CanShowPromoForTesting());
+
+    // Disallowed sign-in cookies block eligibility.
+    CookieSettingsFactory::GetForProfile(profile_)->SetDefaultCookieSetting(
+        CONTENT_SETTING_BLOCK);
+    EXPECT_FALSE(manager_->CanShowPromoForTesting());
+    CookieSettingsFactory::GetForProfile(profile_)->SetDefaultCookieSetting(
+        CONTENT_SETTING_ALLOW);
+    EXPECT_TRUE(manager_->CanShowPromoForTesting());
+
+    // Username pattern excluding the candidate account blocks eligibility.
+    PrefService* local_state =
+        TestingBrowserProcess::GetGlobal()->local_state();
+    ASSERT_NE(local_state, nullptr);
+    base::ScopedClosureRunner clear_pattern(
+        base::BindLambdaForTesting([local_state]() {
+          local_state->ClearPref(prefs::kGoogleServicesUsernamePattern);
+        }));
+    local_state->SetString(prefs::kGoogleServicesUsernamePattern,
+                           primary_account_.GetEmail());
+    EXPECT_FALSE(manager_->CanShowPromoForTesting());
   }
 
   struct FeatureInitializer {
@@ -756,6 +792,8 @@ TEST_F(AccountSwitchingManagerTest,
   // pair.
   {
     auto standalone_manager = CreateStandaloneManager();
+    standalone_manager->SetNewProfileCreationCallbackForTesting(
+        base::DoNothing());
     ASSERT_TRUE(TriggerPromo(standalone_manager.get()));
     ASSERT_TRUE(standalone_manager->IsPromoActiveForTesting());
     ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
@@ -772,6 +810,8 @@ TEST_F(AccountSwitchingManagerTest,
   // the pair unsuppressed.
   {
     auto standalone_manager = CreateStandaloneManager();
+    standalone_manager->SetNewProfileCreationCallbackForTesting(
+        base::DoNothing());
     ASSERT_TRUE(TriggerPromo(standalone_manager.get()));
     ASSERT_TRUE(standalone_manager->IsPromoActiveForTesting());
     ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
@@ -1489,23 +1529,19 @@ TEST_F(AccountSwitchingManagerTest,
 }
 
 TEST_F(AccountSwitchingManagerTest,
+       IneligibleWhenSigninCookiesOrUsernamePatternDisallowed) {
+  ExpectIneligibleWhenSigninCookiesOrUsernamePatternDisallowed();
+}
+
+TEST_F(AccountSwitchingManagerTest,
        Arm1SwitchFailureCallsOnSwitchFinishedFalseWithoutWedging) {
   const SigninPrefs signin_prefs(*profile_->GetPrefs());
   IdentityManager* identity_manager = identity_test_env()->identity_manager();
 
-  // 1. Real `SwitchPrimaryAccountWithinProfile()` failure (username pattern
-  // restriction in `local_state`) maps non-`kSuccess` to
-  // `OnSwitchFinished(false)`.
+  // 1. Real `SwitchPrimaryAccountWithinProfile()` failure
+  // (`kForceSigninEnabled`) maps non-`kSuccess` to `OnSwitchFinished(false)`.
   {
-    PrefService* local_state =
-        TestingBrowserProcess::GetGlobal()->local_state();
-    ASSERT_NE(local_state, nullptr);
-    base::ScopedClosureRunner clear_pattern(
-        base::BindLambdaForTesting([local_state]() {
-          local_state->ClearPref(prefs::kGoogleServicesUsernamePattern);
-        }));
-    local_state->SetString(prefs::kGoogleServicesUsernamePattern,
-                           "primary@gmail.com");
+    signin_util::ScopedForceSigninSetterForTesting force_signin(true);
 
     base::HistogramTester histogram_tester;
     ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
@@ -1833,6 +1869,174 @@ TEST_F(AccountSwitchingManagerTest, StartupShutdownCancelsPendingEvaluation) {
   EXPECT_TRUE(manager_->HasCompletedStartupEvaluationForTesting());
   EnsureStartupEvaluationFlushed();
   EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+}
+
+class AccountSwitchingManagerNewProfileArmTest
+    : public AccountSwitchingManagerTest {
+ public:
+  AccountSwitchingManagerNewProfileArmTest() {
+    new_profile_arm_features_.InitAndEnableFeatureWithParameters(
+        switches::kEnableAccountPreviewSwitchingAccount,
+        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+          "new_profile"}});
+  }
+
+  void SetUp() override {
+    AccountSwitchingManagerTest::SetUp();
+    ON_CALL(mock_new_browser_, GetWeakPtr())
+        .WillByDefault(
+            testing::Return(mock_new_browser_weak_factory_.GetWeakPtr()));
+  }
+
+ protected:
+  testing::NiceMock<MockBrowserWindowInterface> mock_new_browser_;
+
+ private:
+  base::test::ScopedFeatureList new_profile_arm_features_;
+  base::WeakPtrFactory<BrowserWindowInterface> mock_new_browser_weak_factory_{
+      &mock_new_browser_};
+};
+
+TEST_F(AccountSwitchingManagerNewProfileArmTest,
+       NewProfileArmExecutesCallbackAndRecordsCompletionResult) {
+  AccountSwitchingProfileCreationCallback creation_callback;
+  CoreAccountId captured_account_id;
+  manager_->SetNewProfileCreationCallbackForTesting(base::BindLambdaForTesting(
+      [&](const CoreAccountId& target_account_id,
+          AccountSwitchingProfileCreationCallback callback) {
+        captured_account_id = target_account_id;
+        creation_callback = std::move(callback);
+      }));
+
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  EXPECT_EQ(captured_account_id, secondary_account_.GetAccountId());
+  ASSERT_TRUE(creation_callback);
+  EXPECT_TRUE(manager_->IsSwitchInProgressForTesting());
+  EXPECT_FALSE(manager_->CanShowPromoForTesting());
+
+  const SigninPrefs signin_prefs(*profile_->GetPrefs());
+  EXPECT_FALSE(signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
+      primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
+
+  // Completing with both `new_profile` and `new_browser` records completion.
+  std::move(creation_callback)
+      .Run(AccountSwitchingProfileCreationResult(
+          other_profile_->GetWeakPtr(), mock_new_browser_.GetWeakPtr()));
+  EXPECT_FALSE(manager_->IsSwitchInProgressForTesting());
+  EXPECT_TRUE(signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
+      primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
+  EXPECT_TRUE(signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
+      secondary_account_.GetGaiaId(), primary_account_.GetGaiaId()));
+  EXPECT_NE(profile_->GetPrefs()
+                ->GetDict(prefs::kAccountSwitchingPromoState)
+                .Find("last_switch_time"),
+            nullptr);
+  EXPECT_FALSE(manager_->CanShowPromoForTesting());
+}
+
+TEST_F(AccountSwitchingManagerNewProfileArmTest,
+       AbortedCreationDoesNotSuppressPairAndNullBrowserStillSuppresses) {
+  const SigninPrefs signin_prefs(*profile_->GetPrefs());
+  AccountSwitchingProfileCreationCallback creation_callback;
+  manager_->SetNewProfileCreationCallbackForTesting(base::BindLambdaForTesting(
+      [&](const CoreAccountId&,
+          AccountSwitchingProfileCreationCallback callback) {
+        creation_callback = std::move(callback);
+      }));
+
+  // 1. Creation fails with null `new_profile` and null `new_browser`.
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(creation_callback);
+  std::exchange(creation_callback, {})
+      .Run(AccountSwitchingProfileCreationResult());
+  EXPECT_FALSE(manager_->IsSwitchInProgressForTesting());
+  EXPECT_FALSE(signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
+      primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
+  EXPECT_EQ(profile_->GetPrefs()
+                ->GetDict(prefs::kAccountSwitchingPromoState)
+                .Find("last_switch_time"),
+            nullptr);
+  EXPECT_TRUE(manager_->CanShowPromoForTesting());
+
+  // 2. Null `Profile*` (without testing override) fails closed without wedging
+  // state.
+  auto standalone_manager = CreateStandaloneManager();
+  ASSERT_TRUE(TriggerPromo(standalone_manager.get()));
+  ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
+  EXPECT_FALSE(standalone_manager->IsSwitchInProgressForTesting());
+  EXPECT_FALSE(signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
+      primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
+  EXPECT_TRUE(standalone_manager->CanShowPromoForTesting());
+
+  // 3. Profile created, but `new_browser` is null (e.g. window closed mid-FRE):
+  // still records cooldown and pair suppression because the profile was created
+  // and the target account moved.
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(creation_callback);
+  std::exchange(creation_callback, {})
+      .Run(AccountSwitchingProfileCreationResult(other_profile_->GetWeakPtr(),
+                                                 nullptr));
+  EXPECT_FALSE(manager_->IsSwitchInProgressForTesting());
+  EXPECT_TRUE(signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
+      primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
+  EXPECT_NE(profile_->GetPrefs()
+                ->GetDict(prefs::kAccountSwitchingPromoState)
+                .Find("last_switch_time"),
+            nullptr);
+  EXPECT_FALSE(manager_->CanShowPromoForTesting());
+}
+
+TEST_F(AccountSwitchingManagerNewProfileArmTest,
+       IneligibleWhenProfileCreationDisabledByPref) {
+  EXPECT_TRUE(manager_->CanShowPromoForTesting());
+  TestingBrowserProcess::GetGlobal()->local_state()->SetBoolean(
+      prefs::kBrowserAddPersonEnabled, false);
+  EXPECT_FALSE(manager_->CanShowPromoForTesting());
+}
+
+TEST_F(AccountSwitchingManagerNewProfileArmTest,
+       IneligibleWhenSigninCookiesOrUsernamePatternDisallowed) {
+  ExpectIneligibleWhenSigninCookiesOrUsernamePatternDisallowed();
+}
+
+TEST_F(AccountSwitchingManagerNewProfileArmTest,
+       ShutdownDropsInFlightNewProfileCreationCallback) {
+  AccountSwitchingProfileCreationCallback late_callback;
+  auto standalone_manager = CreateStandaloneManager(profile_);
+  standalone_manager->SetNewProfileCreationCallbackForTesting(
+      base::BindLambdaForTesting(
+          [&](const CoreAccountId&,
+              AccountSwitchingProfileCreationCallback callback) {
+            late_callback = std::move(callback);
+          }));
+
+  ASSERT_TRUE(TriggerPromo(standalone_manager.get()));
+  ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(standalone_manager->IsSwitchInProgressForTesting());
+  ASSERT_TRUE(late_callback);
+
+  standalone_manager->Shutdown();
+  EXPECT_FALSE(standalone_manager->IsSwitchInProgressForTesting());
+
+  // Late completion after `Shutdown()` must be ignored safely.
+  std::move(late_callback)
+      .Run(AccountSwitchingProfileCreationResult(
+          other_profile_->GetWeakPtr(), mock_new_browser_.GetWeakPtr()));
+  EXPECT_FALSE(
+      SigninPrefs(*profile_->GetPrefs())
+          .IsAccountSwitchingPromoSuppressedBySwitch(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
+  EXPECT_EQ(profile_->GetPrefs()
+                ->GetDict(prefs::kAccountSwitchingPromoState)
+                .Find("last_switch_time"),
+            nullptr);
+
+  // `Shutdown()` also cleared `browser_collection_` and `profile_`, so
+  // triggering another promo after shutdown fails closed.
+  standalone_manager->SetNewProfileCreationCallbackForTesting(
+      base::NullCallback());
+  EXPECT_FALSE(TriggerPromo(standalone_manager.get()));
+  EXPECT_FALSE(standalone_manager->IsSwitchInProgressForTesting());
 }
 
 }  // namespace

@@ -13,6 +13,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
@@ -24,6 +25,10 @@
 #include "chrome/browser/signin/account_switching_manager.h"
 #include "chrome/browser/signin/account_switching_manager_factory.h"
 #include "chrome/browser/signin/signin_browser_test_base.h"
+#include "chrome/browser/sync/sync_service_factory.h"
+#include "chrome/browser/themes/theme_service.h"
+#include "chrome/browser/themes/theme_service_factory.h"
+#include "chrome/browser/themes/theme_syncable_service.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/signin/signin_view_controller.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
@@ -33,6 +38,7 @@
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
+#include "chrome/test/base/ui_test_utils.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/core/browser/test_account_preview_data_service.h"
@@ -45,12 +51,16 @@
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/sync/base/data_type.h"
+#include "components/sync/test/test_sync_service.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/test/browser_test.h"
 #include "google_apis/gaia/google_service_auth_error.h"
+#include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/mojom/themes.mojom.h"
 #include "ui/events/test/test_event.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/bubble/bubble_border.h"
@@ -291,6 +301,10 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleNewProfileArmBrowserTest,
 IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleNewProfileArmBrowserTest,
                        AcceptButtonStartsAsyncSwitchInManager) {
   SetUpEligibleAccounts();
+  // Keep new-profile creation pending so the test only verifies the async
+  // switch transition without spawning a real profile during teardown.
+  GetAccountSwitchingManager()->SetNewProfileCreationCallbackForTesting(
+      base::DoNothing());
 
   views::Widget* bubble_widget = ShowPromoViaManagerAndWaitForBubble();
   ASSERT_TRUE(bubble_widget);
@@ -682,6 +696,90 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
   avatar_accessor.Click();
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return ProfileMenuCoordinator::From(browser())->IsShowing(); }));
+}
+
+class AccountSwitchingBubbleNewProfileArmCreationBrowserTest
+    : public AccountSwitchingBubbleNewProfileArmBrowserTest {
+ public:
+  void OnWillCreateBrowserContextServices(
+      content::BrowserContext* context) override {
+    AccountSwitchingBubbleNewProfileArmBrowserTest::
+        OnWillCreateBrowserContextServices(context);
+    SyncServiceFactory::GetInstance()->SetTestingFactory(
+        context,
+        base::BindRepeating(
+            [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+              return std::make_unique<syncer::TestSyncService>();
+            }));
+  }
+
+  void SetUpOnMainThread() override {
+    AccountSwitchingBubbleNewProfileArmBrowserTest::SetUpOnMainThread();
+    identity_test_env()->SetAutomaticIssueOfAccessTokens(true);
+    test_url_loader_factory()->SetInterceptor(base::BindLambdaForTesting(
+        [factory = test_url_loader_factory()](
+            const network::ResourceRequest& request) {
+          const std::string path = request.url.GetPath();
+          if (path == "/GetCheckConnectionInfo") {
+            factory->AddResponse(request.url.spec(), "[]");
+          } else if (path == "/ListAccounts") {
+            factory->AddResponse(request.url.spec(), std::string());
+          } else if (path == "/oauth/multilogin") {
+            factory->AddResponse(request.url.spec(),
+                                 R"()]}'{"status":"OK","cookies":[]})");
+          }
+        }));
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleNewProfileArmCreationBrowserTest,
+                       AcceptButtonExecutesProfileCreationAndCompletesSwitch) {
+  SetUpEligibleAccounts();
+
+  views::Widget* bubble_widget = ShowPromoViaManagerAndWaitForBubble();
+  ASSERT_TRUE(bubble_widget);
+
+  ui::ElementContext context =
+      views::ElementTrackerViews::GetContextForWidget(bubble_widget);
+  auto* accept_button = views::AsViewClass<views::LabelButton>(
+      views::ElementTrackerViews::GetInstance()->GetUniqueView(
+          kAccountSwitchingBubbleAcceptButtonElementId, context));
+  ASSERT_TRUE(accept_button);
+
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+  views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+  views::test::ButtonTestApi(accept_button).NotifyClick(ui::test::TestEvent());
+  destroyed_waiter.Wait();
+
+  EXPECT_FALSE(GetAccountSwitchingManager()->IsPromoActiveForTesting());
+  EXPECT_TRUE(GetAccountSwitchingManager()->IsSwitchInProgressForTesting());
+
+  BrowserWindowInterface* new_browser = browser_created_observer.Wait();
+  ASSERT_TRUE(new_browser);
+  Profile* new_profile = new_browser->GetProfile();
+  ASSERT_NE(new_profile, GetProfile());
+
+  SigninViewController* new_controller =
+      SigninViewController::From(new_browser);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return new_controller->ShowsModalDialog(); }));
+  EXPECT_TRUE(GetAccountSwitchingManager()->IsSwitchInProgressForTesting());
+
+  ThemeService* new_theme_service =
+      ThemeServiceFactory::GetForProfile(new_profile);
+  new_theme_service->SetUserColorAndBrowserColorVariant(
+      SK_ColorGREEN, ui::mojom::BrowserColorVariant::kTonalSpot);
+  new_theme_service->GetThemeSyncableService()->NotifyOnSyncStartedForTesting(
+      ThemeSyncableService::ThemeSyncState::kApplied);
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !GetAccountSwitchingManager()->IsSwitchInProgressForTesting();
+  }));
+  EXPECT_TRUE(
+      SigninPrefs(*GetProfile()->GetPrefs())
+          .IsAccountSwitchingPromoSuppressedBySwitch(
+              primary_account_.GetGaiaId(), target_account_.GetGaiaId()));
+  EXPECT_FALSE(GetAccountSwitchingManager()->CanShowPromoForTesting());
 }
 
 }  // namespace
