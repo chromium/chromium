@@ -766,22 +766,32 @@ std::optional<uint32_t> ComputeColors(
   return it->first;
 }
 
+// Returns whether `bounds` covers enough of the page to be a full-page
+// background or sidebar template rather than an embedded figure.
+bool CoversMostOfPage(const gfx::RectF& bounds, const gfx::RectF& page_bounds) {
+  return bounds.height() >= page_bounds.height() * kMaxGraphicPageHeightRatio ||
+         bounds.size().GetArea() >=
+             page_bounds.size().GetArea() * kMaxGraphicPageAreaRatio;
+}
+
 std::vector<chrome_pdf::AccessibilityFormGraphicInfo> FilterGraphics(
     const std::vector<chrome_pdf::AccessibilityFormGraphicInfo>& graphics,
     const gfx::RectF& page_bounds) {
   CHECK(features::IsPdfAccessibilityHeuristicEnhancementsEnabled());
-  const float max_area =
-      page_bounds.size().GetArea() * kMaxGraphicPageAreaRatio;
-  const float max_height = page_bounds.height() * kMaxGraphicPageHeightRatio;
   std::vector<chrome_pdf::AccessibilityFormGraphicInfo> filtered_graphics;
   for (const auto& graphic : graphics) {
-    // Skip full-page background templates and tall header/footer forms.
-    if (graphic.bounds.height() < max_height &&
-        graphic.bounds.size().GetArea() < max_area) {
+    if (!CoversMostOfPage(graphic.bounds, page_bounds)) {
       filtered_graphics.push_back(graphic);
     }
   }
   return filtered_graphics;
+}
+
+// Returns whether `bounds` is too small to be a real image, such as a
+// scanline slice or a decorative spacer.
+bool IsSubMinDimensionImage(const gfx::RectF& bounds) {
+  return bounds.width() < kMinImageDimension ||
+         bounds.height() < kMinImageDimension;
 }
 
 std::vector<chrome_pdf::AccessibilityImageInfo> FilterImages(
@@ -791,9 +801,7 @@ std::vector<chrome_pdf::AccessibilityImageInfo> FilterImages(
   for (const auto& image : images) {
     // Keep images that have explicit alt text or meet the minimum dimensions,
     // skipping sub-5px scanline slices and decorative spacer artifacts.
-    if (!image.alt_text.empty() ||
-        (image.bounds.width() >= kMinImageDimension &&
-         image.bounds.height() >= kMinImageDimension)) {
+    if (!image.alt_text.empty() || !IsSubMinDimensionImage(image.bounds)) {
       filtered_images.push_back(image);
     }
   }
