@@ -60,6 +60,22 @@ extern NSString* const kChromeSupportOpenLinksParametersFromCapability;
 // actor credential sharing.
 extern NSString* const kChromeSupportsRemoteActorCredentialSharingCapability;
 
+// Capability declaring whether the current version of Chrome supports saving
+// new credentials in the remote actor credential sharing flow.
+extern NSString* const
+    kChromeSupportsRemoteActorCredentialSharingSaveNewCredentialCapability;
+
+// Capability declaring whether the current version of Chrome supports uploading
+// newly saved credentials to Passbox in the remote actor credential sharing
+// flow.
+extern NSString* const
+    kChromeSupportsRemoteActorCredentialSharingUploadNewCredentialCapability;
+
+// Capability declaring whether the current version of Chrome supports
+// pre-consented auto-sharing in the remote actor credential sharing flow.
+extern NSString* const
+    kChromeSupportsRemoteActorCredentialSharingAlreadyConsentedCapability;
+
 // Share default browser promo status capability.
 extern NSString* const kChromeSupportShareDefaultBrowserStatusCapability;
 

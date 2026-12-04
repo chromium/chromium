@@ -25,6 +25,15 @@ extern NSString* const kChromeSupportOpenLinksParametersFromCapability =
     @"SupportOpenLinksParametersFrom";
 extern NSString* const kChromeSupportsRemoteActorCredentialSharingCapability =
     @"SupportsRemoteActorCredentialSharing";
+extern NSString* const
+    kChromeSupportsRemoteActorCredentialSharingSaveNewCredentialCapability =
+        @"SupportsRemoteActorCredentialSharingSaveNewCredential";
+extern NSString* const
+    kChromeSupportsRemoteActorCredentialSharingUploadNewCredentialCapability =
+        @"SupportsRemoteActorCredentialSharingUploadNewCredential";
+extern NSString* const
+    kChromeSupportsRemoteActorCredentialSharingAlreadyConsentedCapability =
+        @"SupportsRemoteActorCredentialSharingAlreadyConsented";
 extern NSString* const kChromeSupportShareDefaultBrowserStatusCapability =
     @"SupportShareDefaultBrowserStatus";
 
