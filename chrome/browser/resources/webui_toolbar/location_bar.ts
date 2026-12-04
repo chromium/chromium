@@ -15,12 +15,12 @@ import {CrLitElement, nothing} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {PressHandler} from '/shared/toolbar_button.js';
 import type {OverflowMenuItem} from '/shared/toolbar_ui_api.mojom-webui.js';
-import {PageActionId} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
+import {FocusRequestTarget, PageActionId} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 import type {LocationBarState} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 
 import type {ToolbarAppElement} from './app.js';
-import {BrowserProxyImpl, createDefaultLocationBarState} from './browser_proxy.js';
-import type {BrowserProxy} from './browser_proxy.js';
+import {BrowserProxyImpl, createDefaultLocationBarState, INVALID_FOCUS_REQUEST_HANDLE} from './browser_proxy.js';
+import type {BrowserProxy, FocusRequestHandle} from './browser_proxy.js';
 import {getCss} from './location_bar.css.js';
 import {getHtml} from './location_bar.html.js';
 import type {PageActionIconsElement} from './page_action_icons.js';
@@ -112,6 +112,8 @@ export class LocationBarElement extends CrLitElement implements
   private focusState_: boolean = false;
   private contentRendered_: boolean = false;
   private onWindowFocus_ = () => this.updateFocusWithin_(/*forceNotify=*/ true);
+  private focusRequestHandle_: FocusRequestHandle =
+      INVALID_FOCUS_REQUEST_HANDLE;
 
   override connectedCallback() {
     super.connectedCallback();
@@ -123,11 +125,23 @@ export class LocationBarElement extends CrLitElement implements
     // dispatches window focus on regain. Re-check DOM focus then so a focus
     // move while unfocused is still reported.
     window.addEventListener('focus', this.onWindowFocus_);
+    this.focusRequestHandle_ = this.browserProxy_.addFocusRequestListener(
+        this.onFocusRequest_.bind(this));
   }
 
   override disconnectedCallback() {
     window.removeEventListener('focus', this.onWindowFocus_);
+    this.browserProxy_.removeFocusRequestListener(this.focusRequestHandle_);
+    this.focusRequestHandle_ = INVALID_FOCUS_REQUEST_HANDLE;
     super.disconnectedCallback();
+  }
+
+  // Handles focus requests for the permission request chip, e.g. from pane
+  // traversal.
+  private onFocusRequest_(target: FocusRequestTarget) {
+    if (target === FocusRequestTarget.kPermissionRequestChip) {
+      this.shadowRoot.querySelector('permission-dashboard')?.focusRequestChip();
+    }
   }
 
   override willUpdate(changedProperties: PropertyValues<this>): void {

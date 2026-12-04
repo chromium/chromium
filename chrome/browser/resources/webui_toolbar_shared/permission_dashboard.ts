@@ -6,6 +6,7 @@ import './permission_chip.js';
 
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
+import type {PermissionChipElement} from './permission_chip.js';
 import type {PermissionChipDelegate} from './permission_chip_delegate.js';
 import {getCss} from './permission_dashboard.css.js';
 import {getHtml} from './permission_dashboard.html.js';
@@ -38,6 +39,13 @@ export class PermissionDashboardElement extends CrLitElement {
   accessor delegate: PermissionChipDelegate|null = null;
   accessor dashboardState: PermissionDashboardState|null = null;
   accessor permissionBubblesKeyboardNavigable: boolean = false;
+
+  // Focuses the request chip. This is keyboard focus (e.g. from pane
+  // traversal), so it shows a focus ring.
+  focusRequestChip() {
+    this.shadowRoot.querySelector<PermissionChipElement>('#request-chip')
+        ?.focus({focusVisible: true});
+  }
 }
 
 declare global {

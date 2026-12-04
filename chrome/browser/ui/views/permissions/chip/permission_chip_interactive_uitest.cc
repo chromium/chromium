@@ -3,10 +3,13 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <string>
+#include <string_view>
 #include <variant>
 
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/time/time.h"
@@ -34,6 +37,8 @@
 #include "chrome/browser/ui/views/permissions/chip/permission_dashboard_view.h"
 #include "chrome/browser/ui/views/permissions/permission_prompt_chip.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+#include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
+#include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/interactive_test_utils.h"
@@ -54,7 +59,9 @@
 #include "components/permissions/test/permission_request_observer.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/accessibility_notification_waiter.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -67,6 +74,7 @@
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/toggle_button.h"
+#include "ui/views/controls/webview/webview.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/views_test_utils.h"
@@ -98,6 +106,13 @@ constexpr char kRequestNotifications[] = R"(
         });
       })
       )";
+
+// Evaluates to the request chip of the WebUI location bar.
+constexpr char kRequestChipJs[] =
+    "document.querySelector('toolbar-app').shadowRoot"
+    ".querySelector('#location-bar').shadowRoot"
+    ".querySelector('permission-dashboard').shadowRoot"
+    ".querySelector('#request-chip')";
 
 class ChipExpansionObserver : public PermissionChipInterface::Observer {
  public:
@@ -676,6 +691,18 @@ class QuietChipAutoPopupBubbleInteractiveTest
         std::make_unique<MockPermissionUiSelector>(decision));
   }
 
+  // Moves focus to the web contents and waits for it to settle, since focusing
+  // the web contents is asynchronous on some platforms (e.g. Mac). Otherwise
+  // focus may still be in the omnibox, from where F6 moves to the next pane.
+  void FocusWebContents() {
+    ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+    views::View* const contents_web_view =
+        BrowserView::GetBrowserViewForBrowser(browser())
+            ->GetActiveContentsWebView();
+    contents_web_view->RequestFocus();
+    ui_test_utils::WaitForViewFocus(browser(), contents_web_view, true);
+  }
+
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
@@ -1093,19 +1120,6 @@ class QuietChipViewsLocationBarInteractiveTest
     scoped_feature_list_.InitAndDisableFeature(features::kWebUILocationBar);
   }
 
- protected:
-  // Moves focus to the web contents and waits for it to settle, since focusing
-  // the web contents is asynchronous on some platforms (e.g. Mac). Otherwise
-  // focus may still be in the omnibox, from where F6 moves to the next pane.
-  void FocusWebContents() {
-    ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
-    views::View* const contents_web_view =
-        BrowserView::GetBrowserViewForBrowser(browser())
-            ->GetActiveContentsWebView();
-    contents_web_view->RequestFocus();
-    ui_test_utils::WaitForViewFocus(browser(), contents_web_view, true);
-  }
-
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
@@ -1206,6 +1220,95 @@ IN_PROC_BROWSER_TEST_F(QuietChipViewsLocationBarInteractiveTest,
   ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
   EXPECT_FALSE(
       dashboard->Contains(request_chip->GetFocusManager()->GetFocusedView()));
+}
+
+// Uses the WebUI location bar, whose permission chips aren't Views. Pane
+// traversal (F6) should still treat them like the Views location bar does.
+class QuietChipWebUILocationBarInteractiveTest
+    : public QuietChipAutoPopupBubbleInteractiveTest {
+ public:
+  QuietChipWebUILocationBarInteractiveTest() {
+    scoped_feature_list_.InitWithFeatures(
+        {features::kInitialWebUI, features::kWebUILocationBar,
+         features::kSkipIPCChannelPausingForNonGuests,
+         features::kWebUIInProcessResourceLoadingV2},
+        {});
+  }
+
+  void SetUpOnMainThread() override {
+    QuietChipAutoPopupBubbleInteractiveTest::SetUpOnMainThread();
+    WaitForInitialWebUIToolbar(browser());
+  }
+
+ protected:
+  BrowserView* GetBrowserView() {
+    return BrowserView::GetBrowserViewForBrowser(browser());
+  }
+
+  // Returns whether `script`, appended to the request chip, evaluates to true
+  // in the WebUI toolbar.
+  bool IsRequestChip(std::string_view script) {
+    content::WebContents* const toolbar_contents =
+        GetBrowserView()
+            ->toolbar()
+            ->GetWebUIToolbarViewForTesting()
+            ->GetWebViewForTesting()
+            ->GetWebContents();
+    return content::EvalJs(toolbar_contents,
+                           base::StrCat({kRequestChipJs, script})) == true;
+  }
+
+  bool IsRequestChipFocused() {
+    return IsRequestChip(
+        ".shadowRoot.activeElement?.id === 'chip' && document.hasFocus()");
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// When no prompt bubble is open, F6 (or the platform's equivalent) treats the
+// request chip as a pane right before the toolbar, in both directions.
+IN_PROC_BROWSER_TEST_F(QuietChipWebUILocationBarInteractiveTest,
+                       PaneTraversalFocusesRequestChip) {
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(browser(), GURL("https://example.com")));
+  SetCannedUiDecision(Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
+                                           Decision::ShowNoWarning()));
+  test_api_->AddSimpleRequest(GetActiveMainFrame(),
+                              permissions::RequestType::kNotifications);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return test_api_->manager()
+               ->current_request_prompt_disposition_for_testing() ==
+           permissions::PermissionPromptDisposition::
+               LOCATION_BAR_LEFT_QUIET_CHIP;
+  }));
+  ASSERT_FALSE(GetChipController()->IsBubbleShowing());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return IsRequestChip("?.hasAttribute('visible')"); }));
+
+  FocusWebContents();
+  ASSERT_FALSE(IsRequestChipFocused());
+
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
+  EXPECT_TRUE(base::test::RunUntil([&] { return IsRequestChipFocused(); }));
+
+  // The chip is a pane of its own, so F6 again moves focus to the toolbar.
+  // Which control in the toolbar gets focus depends on which ones are WebUI.
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return !IsRequestChipFocused() &&
+           GetBrowserView()->toolbar()->Contains(
+               GetBrowserView()->GetFocusManager()->GetFocusedView());
+  }));
+
+  // Shift+F6 moves focus back to the chip, and again wraps around to the last
+  // pane, the web contents.
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_PREVIOUS_PANE));
+  EXPECT_TRUE(base::test::RunUntil([&] { return IsRequestChipFocused(); }));
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_PREVIOUS_PANE));
+  ui_test_utils::WaitForViewFocus(
+      browser(), GetBrowserView()->GetActiveContentsWebView(), true);
 }
 
 class QuietChipFailFastInteractiveTest

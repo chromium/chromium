@@ -566,6 +566,7 @@ export class ReadonlyOmniboxElement extends CrLitElement {
         case FocusRequestTarget.kUnspecified:
         case FocusRequestTarget.kFirstFocusable:
         case FocusRequestTarget.kAppMenu:
+        case FocusRequestTarget.kPermissionRequestChip:
           // Not relevant here.
           return;
 

@@ -1096,4 +1096,7 @@ enum FocusRequestTarget {
 
   // Focus the app menu button.
   kAppMenu,
+
+  // Focus the permission request chip in the location bar.
+  kPermissionRequestChip,
 };

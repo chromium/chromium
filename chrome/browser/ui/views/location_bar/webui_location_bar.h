@@ -163,6 +163,22 @@ class WebUILocationBar : public LocationBar,
   void OnLhsChipDrag(toolbar_ui_api::mojom::LhsChipIdentifier identifier,
                      ui::mojom::DragEventSource source);
 
+  // Pane traversal (F6) treats the permission chips as a pane right before the
+  // toolbar, like `PermissionDashboardView` with the Views location bar. The
+  // chips aren't Views, so `BrowserView::GetAccessiblePanes()` can't list them.
+  //
+  // Returns whether a permission chip has focus.
+  // TODO(crbug.com/585053540): This only knows about focus that
+  // `FocusPermissionChip()` moved to a chip, and assumes it stays there until
+  // focus leaves the location bar or moves to the omnibox through the browser.
+  // Have the WebUI report chip focus changes instead.
+  bool IsPermissionChipFocused() const;
+  // Moves focus to the permission request chip. Like
+  // `views::WidgetDelegate::TryFocusPane()`, returns whether focus moved there,
+  // which it doesn't if the chip isn't visible or the toolbar can't take focus,
+  // e.g. in fullscreen.
+  bool FocusPermissionChip();
+
   WebUIContentSettingImageControl& content_setting_image_control() {
     return content_setting_image_control_;
   }
@@ -269,6 +285,11 @@ class WebUILocationBar : public LocationBar,
   void UpdateFocusWithin();
   void SetFocusWithin(bool focused);
 
+  // Returns whether a permission chip is visible, and so can take focus.
+  // TODO(crbug.com/585053540): Support the indicator chip too. For now this
+  // only covers the request chip.
+  bool HasFocusablePermissionChip() const;
+
   raw_ptr<BrowserWindowInterface> browser_ = nullptr;
   raw_ptr<LocationBarView::Delegate> delegate_ = nullptr;
   raw_ptr<WebUIToolbarControlDelegate> toolbar_delegate_ = nullptr;
@@ -317,6 +338,11 @@ class WebUILocationBar : public LocationBar,
   // (`dom_focus_within_` AND Views focus on the toolbar WebView, plus
   // synchronous focus requests in `PropagateFocusRequest()`).
   bool focus_within_ = false;
+
+  // Whether `FocusPermissionChip()` moved focus to a permission chip, and focus
+  // hasn't left the location bar or moved to the omnibox through the browser
+  // since. See `IsPermissionChipFocused()`.
+  bool permission_chip_focus_requested_ = false;
 
   bool restore_focus_on_window_reactivation_ = false;
 

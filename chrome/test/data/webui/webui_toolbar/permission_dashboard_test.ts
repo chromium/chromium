@@ -7,7 +7,7 @@ import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {PermissionAction, PermissionChipTheme, PermissionPromptStyle} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
-import type {PermissionChipState, PermissionDashboardElement, PermissionDashboardState} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import type {PermissionChipElement, PermissionChipState, PermissionDashboardElement, PermissionDashboardState} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 suite('PermissionDashboardTest', function() {
   let dashboard: PermissionDashboardElement;
@@ -195,4 +195,23 @@ suite('PermissionDashboardTest', function() {
         assertTrue(messageEl.clientWidth > 0);
         assertTrue(messageEl.scrollWidth > messageEl.clientWidth);
       });
+
+  // Pane traversal (F6) focuses the request chip with `focusRequestChip()`.
+  test('Focus request chip', async function() {
+    dashboard.dashboardState = {
+      indicatorChip: createChipState(true),
+      requestChip: createChipState(true),
+      isDividerVisible: true,
+    };
+    await microtasksFinished();
+
+    const request = dashboard.shadowRoot.querySelector<PermissionChipElement>(
+        '#request-chip');
+    assertTrue(!!request);
+
+    dashboard.focusRequestChip();
+    assertEquals(request, dashboard.shadowRoot.activeElement);
+    assertEquals(request.$.chip, request.shadowRoot.activeElement);
+    assertTrue(request.$.chip.matches(':focus-visible'));
+  });
 });

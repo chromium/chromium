@@ -194,6 +194,7 @@
 #include "chrome/browser/ui/views/interaction/browser_elements_views.h"
 #include "chrome/browser/ui/views/interaction/browser_elements_views_impl.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
+#include "chrome/browser/ui/views/location_bar/webui_location_bar.h"
 #include "chrome/browser/ui/views/new_tab_footer/footer_web_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_closer.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
@@ -229,6 +230,7 @@
 #include "chrome/browser/ui/views/toolbar/reload_control.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_glic_button_interface.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+#include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
 #include "chrome/browser/ui/views/translate/translate_bubble_controller.h"
 #include "chrome/browser/ui/views/translate/translate_bubble_view.h"
 #include "chrome/browser/ui/views/update_recommended_message_box.h"
@@ -4531,6 +4533,35 @@ bool BrowserView::RotatePaneFocusFromView(views::View* focused_view,
     // intuitive and confusing. Refactor this so that start of rotation is more
     // clear and not mangled up with wrapping.
     return enable_wrapping;
+  }
+
+  // With the WebUI location bar, the permission chips aren't Views, so
+  // GetAccessiblePanes() can't list them first like PermissionDashboardView.
+  // Rotate through them as an extra pane at index 0, before `panes`. If no chip
+  // can take focus, that pane is skipped like any other.
+  auto* const toolbar_webview =
+      BrowserElementsViews::From(browser_.get())
+          ->GetViewAs<WebUIToolbarWebView>(kWebUIToolbarElementIdentifier);
+  if (WebUILocationBar* const location_bar =
+          toolbar_webview ? toolbar_webview->GetLocationBar() : nullptr) {
+    std::vector<views::View*> panes;
+    GetAccessiblePanes(&panes);
+    std::optional<size_t> focused_pane_index;
+    if (location_bar->IsPermissionChipFocused()) {
+      // The chips are in the toolbar pane, so check them first.
+      focused_pane_index = 0;
+    } else if (const std::optional<size_t> index =
+                   views::WidgetDelegate::FindPaneContainingView(
+                       panes, focused_view)) {
+      focused_pane_index = *index + 1;
+    }
+    return views::WidgetDelegate::RotatePaneFocusFromIndex(
+        panes.size() + 1, focused_pane_index, forward, enable_wrapping,
+        [&](size_t index) {
+          return index == 0
+                     ? location_bar->FocusPermissionChip()
+                     : views::WidgetDelegate::TryFocusPane(panes[index - 1]);
+        });
   }
 
   return views::WidgetDelegate::RotatePaneFocusFromView(focused_view, forward,

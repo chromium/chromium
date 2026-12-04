@@ -55,6 +55,7 @@
 #include "chrome/browser/ui/views/permissions/chip/chip_controller.h"
 #include "chrome/browser/ui/views/permissions/chip/permission_chip_view.h"
 #include "chrome/browser/ui/views/permissions/chip/permission_dashboard_controller.h"
+#include "chrome/browser/ui/views/permissions/chip/webui_permission_chip.h"
 #include "chrome/browser/ui/views/permissions/chip/webui_permission_dashboard.h"
 #include "chrome/browser/ui/views/permissions/permission_prompt_factory.h"
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
@@ -252,6 +253,7 @@ void WebUILocationBar::PropagateApplyFocusRingToAimButton(bool force_focus) {
 
 void WebUILocationBar::PropagateFocusRequest(
     toolbar_ui_api::mojom::FocusRequestTarget target) {
+  permission_chip_focus_requested_ = false;
   // TODO(crbug.com/503784990): Handle immersive lock; this is tricky since
   // our focus request is async. Compare OmniboxViewViews::SetFocus.
   // `toolbar_delegate_` is null in some tests.
@@ -384,6 +386,9 @@ void WebUILocationBar::SetFocusWithin(bool focused) {
     return;
   }
   focus_within_ = focused;
+  if (!focused) {
+    permission_chip_focus_requested_ = false;
+  }
   OnOmniboxFocusChanged(focused);
   NotifyFocusChanged();
 }
@@ -1189,6 +1194,33 @@ void WebUILocationBar::OnLhsChipDrag(
   GetLocationBarWidget()->RunDragDropLoop(toolbar_delegate_->GetView(),
                                           std::move(data), widget_point,
                                           allowed_operations, source);
+}
+
+bool WebUILocationBar::IsPermissionChipFocused() const {
+  views::View* const web_view =
+      toolbar_delegate_ ? toolbar_delegate_->GetInternalWebView() : nullptr;
+  return permission_chip_focus_requested_ && web_view && web_view->HasFocus() &&
+         HasFocusablePermissionChip();
+}
+
+bool WebUILocationBar::FocusPermissionChip() {
+  if (!HasFocusablePermissionChip() || !toolbar_delegate_) {
+    return false;
+  }
+  toolbar_delegate_->OnFocusRequested(
+      toolbar_ui_api::mojom::FocusRequestTarget::kPermissionRequestChip);
+  // The WebView can't take focus if it isn't drawn, e.g. in fullscreen.
+  views::View* const web_view = toolbar_delegate_->GetInternalWebView();
+  if (!web_view || !web_view->HasFocus()) {
+    return false;
+  }
+  permission_chip_focus_requested_ = true;
+  return true;
+}
+
+bool WebUILocationBar::HasFocusablePermissionChip() const {
+  return permission_dashboard_->GetVisible() &&
+         permission_dashboard_->request_chip()->GetVisible();
 }
 
 void WebUILocationBar::AnnounceAlert(const std::u16string& announcement) {
