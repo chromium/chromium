@@ -496,7 +496,10 @@ if (!use_litert_tflite) {
       "src/tensorflow/lite/util.h",
     ]
 
+    # The shim headers need to access USE_LITERT_TFLITE before completely
+    # switching to use LiteRT.
     public_deps = [
+      ":buildflags",
       ":tflite_configuration_schema",
       ":tflite_schema",
       "//third_party/fp16",
