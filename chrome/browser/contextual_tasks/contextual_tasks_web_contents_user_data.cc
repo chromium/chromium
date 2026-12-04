@@ -331,6 +331,7 @@ struct ContextualTasksWebContentsUserData::PageSearchState
   bool has_aim_unsubmitted_input = false;
   std::string last_lens_crop_data_uri;
   bool context_library_is_active = false;
+  int32_t last_sent_context_library_tab_count = 0;
   bool tab_picker_is_active = false;
   bool is_zero_state = false;
   // Whether `is_zero_state` reflects a known state, i.e. the page has reported
@@ -825,6 +826,7 @@ void ContextualTasksWebContentsUserData::OnDocumentConnected(
   page_state.is_lens_crop_mounted = false;
   page_state.has_aim_unsubmitted_input = false;
   page_state.context_library_is_active = false;
+  page_state.last_sent_context_library_tab_count = 0;
   page_state.tab_picker_is_active = false;
   page_state.is_zero_state = false;
   page_state.has_known_page_state = false;
@@ -1005,9 +1007,12 @@ void ContextualTasksWebContentsUserData::OnHandshakeComplete() {
   if (ContextualTasksPanelController::IsWebContentsInPanel(&GetWebContents())) {
     UpdateImplicitTabContext();
   }
-  if (ShouldMountContextLibrary() && !page_state.context_library_is_active) {
+  const int32_t context_library_tab_count = GetContextLibraryTabCount();
+  if (ShouldMountContextLibrary(context_library_tab_count) &&
+      !page_state.context_library_is_active) {
     SendMountContextLibrary();
   }
+  UpdateContextLibraryState(context_library_tab_count);
   UpdateTabPickerVisibility();
   if (auto model = GetOrCreateInputStateModel()) {
     if (model->lens_crop().has_value() && !page_state.is_lens_crop_mounted) {
@@ -1074,7 +1079,9 @@ void ContextualTasksWebContentsUserData::UpdateContextLibraryInputState() {
   // Submitted and restored tabs are still shown by the context library, so
   // only unmount it once the session has no tabs left to show and Smart Tab
   // Sharing is inactive.
-  const bool should_mount = ShouldMountContextLibrary();
+  const int32_t context_library_tab_count = GetContextLibraryTabCount();
+  const bool should_mount =
+      ShouldMountContextLibrary(context_library_tab_count);
   auto& page_state = GetPrimaryPageSearchState();
   if (should_mount != page_state.context_library_is_active) {
     if (should_mount) {
@@ -1085,6 +1092,7 @@ void ContextualTasksWebContentsUserData::UpdateContextLibraryInputState() {
                             /*is_active=*/false);
     }
   }
+  UpdateContextLibraryState(context_library_tab_count);
   UpdateContextState();
   UpdateSuggestInputs();
   // Refresh tab picker visibility when session attachments change so
@@ -1092,6 +1100,18 @@ void ContextualTasksWebContentsUserData::UpdateContextLibraryInputState() {
   // tabs remain.
   UpdateTabPickerVisibility();
   MaybeFinishPendingSubmit();
+}
+
+void ContextualTasksWebContentsUserData::UpdateContextLibraryState(
+    int32_t tab_count) {
+  auto& page_state = GetPrimaryPageSearchState();
+  if (tab_count == page_state.last_sent_context_library_tab_count) {
+    return;
+  }
+  page_state.last_sent_context_library_tab_count = tab_count;
+  lens::ClientToSearchMessage message;
+  message.mutable_on_context_library_state_changed()->set_tab_count(tab_count);
+  PostSearchMessage(message);
 }
 
 bool ContextualTasksWebContentsUserData::CanShareTabsForCurrentPage() const {
@@ -1104,11 +1124,12 @@ bool ContextualTasksWebContentsUserData::CanShareTabsForCurrentPage() const {
   return !page_state || page_state->server_supports_tabs;
 }
 
-bool ContextualTasksWebContentsUserData::ShouldMountContextLibrary() {
+bool ContextualTasksWebContentsUserData::ShouldMountContextLibrary(
+    int32_t tab_count) {
   if (!CanShareTabsForCurrentPage()) {
     return false;
   }
-  return IsSmartTabSharingActive() || GetContextLibraryTabCount() > 0;
+  return IsSmartTabSharingActive() || tab_count > 0;
 }
 
 void ContextualTasksWebContentsUserData::OnTabContextUploadStarted(
@@ -1468,7 +1489,9 @@ void ContextualTasksWebContentsUserData::OnPageChanged(bool is_zero_state) {
   if (is_zero_state) {
     zero_state_callbacks_.Notify();
   }
-  if (!std::exchange(preserve_prestaged_context_, false) || !is_zero_state) {
+  const bool preserved_prestaged_context =
+      std::exchange(preserve_prestaged_context_, false) && is_zero_state;
+  if (!preserved_prestaged_context) {
     ClearInputPlateState();
   }
   auto& page_state = GetPrimaryPageSearchState();
@@ -1477,11 +1500,20 @@ void ContextualTasksWebContentsUserData::OnPageChanged(bool is_zero_state) {
   page_state.synced_thread_title.reset();
   page_state.synced_thread_id.reset();
   thread_title_callbacks_.Notify();
+  if (preserved_prestaged_context) {
+    // AIM resets its local tab count on page change, so clear the cached count
+    // to force `UpdateContextLibraryState()` below to re-send the preserved
+    // tab count even though the attached tabs did not change.
+    page_state.last_sent_context_library_tab_count = 0;
+  }
   if (page_state.is_handshake_complete) {
     page_state.handshake_complete_time = base::TimeTicks::Now();
     page_state.has_recorded_first_thread_context_library_update = false;
   }
   UpdateImplicitTabContext();
+  if (preserved_prestaged_context) {
+    UpdateContextLibraryState(GetContextLibraryTabCount());
+  }
 }
 
 void ContextualTasksWebContentsUserData::HandleUpdateThreadTitle(
@@ -1793,25 +1825,30 @@ void ContextualTasksWebContentsUserData::SetSmartTabSharingActive(bool active) {
                                browser_window_interface);
   }
 #endif
-  session_handle->OnSmartTabSharingToggled(active);
-  if (active) {
-    Profile* profile =
-        Profile::FromBrowserContext(GetWebContents().GetBrowserContext());
-    if (auto* context_service =
-            ContextualTasksContextServiceFactory::GetForProfile(profile)) {
-      context_service->EnsureObservingPageEmbeddingsService();
+  {
+    // Defer intermediate tab context updates until `ClearFiles()` flushes
+    // the final cleared state.
+    base::AutoReset<bool> defer_updates(&defer_tab_context_updates_, true);
+    session_handle->OnSmartTabSharingToggled(active);
+    if (active) {
+      Profile* profile =
+          Profile::FromBrowserContext(GetWebContents().GetBrowserContext());
+      if (auto* context_service =
+              ContextualTasksContextServiceFactory::GetForProfile(profile)) {
+        context_service->EnsureObservingPageEmbeddingsService();
+      }
     }
+    for (const auto& selected_tab : previous_selected_tabs) {
+      if (implicit_tab_ && selected_tab.context_token == implicit_tab_->token &&
+          selected_tab.url.is_valid()) {
+        dismissed_implicit_urls_.insert(selected_tab.url);
+      }
+      if (!selected_tab.pending_delayed_upload) {
+        session_handle->RemoveUploadedContextToken(selected_tab.context_token);
+      }
+    }
+    session_handle->SetRestoredTabs({});
   }
-  for (const auto& selected_tab : previous_selected_tabs) {
-    if (implicit_tab_ && selected_tab.context_token == implicit_tab_->token &&
-        selected_tab.url.is_valid()) {
-      dismissed_implicit_urls_.insert(selected_tab.url);
-    }
-    if (!selected_tab.pending_delayed_upload) {
-      session_handle->RemoveUploadedContextToken(selected_tab.context_token);
-    }
-  }
-  session_handle->SetRestoredTabs({});
   ClearFiles(/*should_block_auto_suggested_tabs=*/true);
 
   // Clear server-reported URL resources on the task so tab strip underlines
@@ -1974,12 +2011,10 @@ bool ContextualTasksWebContentsUserData::MaybeRefreshTabContextSubscription(
 
 void ContextualTasksWebContentsUserData::OnTabContextUpdated(
     const contextual_search::TabContextState& /*state*/) {
-  // `AddPendingDelayedTab()` notifies tab context subscribers synchronously
-  // before returning the generated token to `implicit_tab_`. Defer the update
-  // until `UpdateImplicitTabContext()` records `implicit_tab_` and calls
-  // `UpdateContextLibraryInputState()` so `UpdateContextState()` does not
-  // classify the auto-attached tab as explicit context.
-  if (is_adding_implicit_tab_) {
+  // Defer intermediate updates while adding an implicit tab (before
+  // `implicit_tab_` records its token) or performing multi-step session clears
+  // ahead of `ClearFiles()`.
+  if (defer_tab_context_updates_) {
     return;
   }
   UpdateContextLibraryInputState();
@@ -2669,6 +2704,9 @@ void ContextualTasksWebContentsUserData::ClearInputPlateState() {
   dismissed_implicit_urls_.clear();
   page_state.committed_url_resources.clear();
   if (auto* session_handle = GetOrCreateContextualSessionHandle()) {
+    // Defer intermediate tab context updates until `ClearFiles()` flushes
+    // the final cleared state.
+    base::AutoReset<bool> defer_updates(&defer_tab_context_updates_, true);
 #if !BUILDFLAG(IS_ANDROID)
     auto* browser_window_interface = GetBrowserWindowInterface();
     for (const auto& attached_tab :
@@ -2803,7 +2841,11 @@ void ContextualTasksWebContentsUserData::UpdateImplicitTabContext() {
                                  (existing_it->url != last_committed_url);
   RecordTabIdMapping(tab_handle.raw_value(), session_id.id());
   {
-    base::AutoReset<bool> adding_implicit_tab(&is_adding_implicit_tab_, true);
+    // Defer the synchronous `AddPendingDelayedTab()` notification until
+    // `implicit_tab_` stores the new token and
+    // `UpdateContextLibraryInputState()` runs below.
+    base::AutoReset<bool> adding_implicit_tab(&defer_tab_context_updates_,
+                                              true);
     implicit_tab_ = ImplicitTab{
         .token = session_handle->AddPendingDelayedTab(
             session_id.id(), last_committed_url, tab_title),

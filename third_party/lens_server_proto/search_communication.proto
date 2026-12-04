@@ -137,6 +137,15 @@ message ClientToSearchMessage {
     ToolbarButtonType toolbar_button_type = 1;
   }
 
+  // Reports the current state of the Chrome context library displayed next to
+  // the input plate '+' button (including both unsubmitted and persisted or
+  // restored tabs in the thread).
+  message OnContextLibraryStateChanged {
+    // Number of shared tabs currently displayed in the context library
+    // (0 when no tabs are displayed or Smart Tab Sharing is active).
+    int32 tab_count = 1;
+  }
+
   oneof event_message {
     // Initial handshake ping sent by an extension iframe upon mounting.
     HandshakePing handshake_ping = 1;
@@ -161,6 +170,9 @@ message ClientToSearchMessage {
     // Fired when an existing thread's side panel is reopened via a toolbar
     // button.
     OnReopenedViaToolbarButton on_reopened_via_toolbar_button = 7;
+
+    // Reports updates to the displayed Chrome context library state.
+    OnContextLibraryStateChanged on_context_library_state_changed = 8;
   }
 }
 

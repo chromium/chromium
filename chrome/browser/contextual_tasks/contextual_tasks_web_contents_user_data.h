@@ -418,6 +418,7 @@ class ContextualTasksWebContentsUserData
   void SendInjectChromeInput(InjectedInputType type, bool is_active);
   void SendMountContextLibrary();
   void UpdateContextLibraryInputState();
+  void UpdateContextLibraryState(int32_t tab_count);
   void SubscribeToInputStateModel(
       base::WeakPtr<contextual_search::InputStateModel> model);
   void OnInputStateChanged(const omnibox::InputState& state);
@@ -489,7 +490,7 @@ class ContextualTasksWebContentsUserData
   // Returns true if `CONTEXT_LIBRARY` should be mounted in the AIM input plate
   // (either because the session has tabs to show or Smart Tab Sharing is
   // active).
-  bool ShouldMountContextLibrary();
+  bool ShouldMountContextLibrary(int32_t tab_count);
   // Returns true if any open tab in the browser window is eligible to be shown
   // in the tab picker, or if the session already has tabs that the tab picker
   // lists so that they can be deselected.
@@ -508,7 +509,10 @@ class ContextualTasksWebContentsUserData
     tabs::TabHandle handle;
   };
   std::optional<ImplicitTab> implicit_tab_;
-  bool is_adding_implicit_tab_ = false;
+  // Suppresses synchronous `OnTabContextUpdated()` dispatches during
+  // multi-step tab context mutations so callers emit a single update once the
+  // mutation completes.
+  bool defer_tab_context_updates_ = false;
   base::flat_set<GURL> dismissed_implicit_urls_;
   bool preserve_prestaged_context_ = false;
   bool has_unsubmitted_query_ = false;
