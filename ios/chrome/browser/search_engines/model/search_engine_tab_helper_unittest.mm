@@ -90,6 +90,30 @@ class SearchEngineTabHelperTest : public PlatformTest {
 
   web::WebState* web_state() { return web_state_.get(); }
 
+  // Sets up `fake_web_state` with a committed navigation item and a
+  // `SearchEngineTabHelper`, and waits for the `TemplateURLService` to load.
+  void SetUpFakeWebState(web::FakeWebState* fake_web_state) {
+    fake_web_state->SetBrowserState(profile_.get());
+    auto navigation_manager = std::make_unique<web::FakeNavigationManager>();
+    navigation_manager->AddItem(GURL("https://chromium.test"),
+                                ui::PAGE_TRANSITION_TYPED);
+    navigation_manager->AddItem(server_.GetURL(kPonyHtmlFilePath),
+                                ui::PAGE_TRANSITION_LINK);
+    fake_web_state->SetNavigationManager(std::move(navigation_manager));
+    favicon::WebFaviconDriver::CreateForWebState(
+        fake_web_state,
+        ios::FaviconServiceFactory::GetForProfile(
+            profile_.get(), ServiceAccessType::IMPLICIT_ACCESS));
+    SearchEngineTabHelper::CreateForWebState(fake_web_state);
+
+    ASSERT_GT(
+        fake_web_state->GetNavigationManager()->GetLastCommittedItemIndex(), 0);
+    ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+      base::RunLoop().RunUntilIdle();
+      return template_url_service()->loaded();
+    }));
+  }
+
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   web::WebTaskEnvironment task_environment_{
       web::WebTaskEnvironment::MainThreadType::IO};
@@ -149,8 +173,9 @@ TEST_F(SearchEngineTabHelperTest, AddTemplateURLByOpenSearch) {
 // navigation.
 TEST_F(SearchEngineTabHelperTest, AddTemplateURLBySearchableURL) {
   GURL page_url("https://chromium.test");
-  GURL searchable_url(
-      "https://chromium.test/index.php?title=chrooome&search={searchTerms}");
+  // The searchable URL has the origin and the path of the <form> action.
+  GURL searchable_url(server_.GetURL(kPonyHtmlFilePath).spec() +
+                      "?title=chrooome&search={searchTerms}");
   // HTML of the search engine page, with a <form> navigates to pony.html as
   // search result page.
   NSString* html = [NSString
@@ -266,8 +291,9 @@ TEST_F(SearchEngineTabHelperIncognitoTest,
 TEST_F(SearchEngineTabHelperIncognitoTest,
        NotAddTemplateURLBySearchableURLUnderIncognito) {
   GURL page_url("https://chromium.test");
-  GURL searchable_url(
-      "https://chromium.test/index.php?title=chrooome&search={searchTerms}");
+  // The searchable URL has the origin and the path of the <form> action.
+  GURL searchable_url(server_.GetURL(kPonyHtmlFilePath).spec() +
+                      "?title=chrooome&search={searchTerms}");
   // HTML of the search engine page, with a <form> navigates to pony.html as
   // search result page.
   NSString* html = [NSString
@@ -305,8 +331,6 @@ TEST_F(SearchEngineTabHelperTest, AddTemplateURLByOSDDWithNullNavigationItem) {
 // navigation finishes without committing, and clears the stored searchable URL.
 TEST_F(SearchEngineTabHelperTest,
        NotAddTemplateURLBySearchableURLOnUncommittedNavigation) {
-  GURL page_url("https://chromium.test");
-  GURL second_page_url = server_.GetURL(kPonyHtmlFilePath);
   GURL searchable_url(
       "https://chromium.test/index.php?title=chrooome&search={searchTerms}");
 
@@ -315,31 +339,21 @@ TEST_F(SearchEngineTabHelperTest,
       template_url_service()->GetTemplateURLs();
 
   web::FakeWebState fake_web_state;
-  fake_web_state.SetBrowserState(profile_.get());
-  auto navigation_manager = std::make_unique<web::FakeNavigationManager>();
-  navigation_manager->AddItem(page_url, ui::PAGE_TRANSITION_TYPED);
-  navigation_manager->AddItem(second_page_url, ui::PAGE_TRANSITION_LINK);
-  fake_web_state.SetNavigationManager(std::move(navigation_manager));
-  favicon::WebFaviconDriver::CreateForWebState(
-      &fake_web_state, ios::FaviconServiceFactory::GetForProfile(
-                           profile_.get(), ServiceAccessType::IMPLICIT_ACCESS));
-  SearchEngineTabHelper::CreateForWebState(&fake_web_state);
-
-  ASSERT_GT(fake_web_state.GetNavigationManager()->GetLastCommittedItemIndex(),
-            0);
-  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
-    base::RunLoop().RunUntilIdle();
-    return template_url_service()->loaded();
-  }));
+  ASSERT_NO_FATAL_FAILURE(SetUpFakeWebState(&fake_web_state));
 
   SearchEngineTabHelper* tab_helper =
       SearchEngineTabHelper::FromWebState(&fake_web_state);
   tab_helper->SetSearchableUrl(searchable_url);
 
+  GURL form_navigation_url(
+      "https://chromium.test/index.php?title=chrooome&search=query");
   web::FakeNavigationContext uncommitted_context;
+  uncommitted_context.SetUrl(form_navigation_url);
+  uncommitted_context.SetPageTransition(ui::PAGE_TRANSITION_FORM_SUBMIT);
   uncommitted_context.SetHasCommitted(false);
   uncommitted_context.SetIsSameDocument(false);
   uncommitted_context.SetError(nil);
+  fake_web_state.OnNavigationStarted(&uncommitted_context);
   fake_web_state.OnNavigationFinished(&uncommitted_context);
 
   base::RunLoop().RunUntilIdle();
@@ -348,9 +362,12 @@ TEST_F(SearchEngineTabHelperTest,
   // Verify `searchable_url_` was cleared even though the navigation did not
   // commit.
   web::FakeNavigationContext committed_context;
+  committed_context.SetUrl(form_navigation_url);
+  committed_context.SetPageTransition(ui::PAGE_TRANSITION_FORM_SUBMIT);
   committed_context.SetHasCommitted(true);
   committed_context.SetIsSameDocument(false);
   committed_context.SetError(nil);
+  fake_web_state.OnNavigationStarted(&committed_context);
   fake_web_state.OnNavigationFinished(&committed_context);
 
   base::RunLoop().RunUntilIdle();
@@ -360,8 +377,143 @@ TEST_F(SearchEngineTabHelperTest,
   // non-same-document, error-free navigation finishes, a `TemplateURL` is
   // added.
   tab_helper->SetSearchableUrl(searchable_url);
+  fake_web_state.OnNavigationStarted(&committed_context);
   fake_web_state.OnNavigationFinished(&committed_context);
 
   base::RunLoop().RunUntilIdle();
   EXPECT_GT(template_url_service()->GetTemplateURLs().size(), old_urls.size());
+}
+
+// Tests that `SearchEngineTabHelper` only adds a `TemplateURL` when the
+// navigation that finishes is the submission of the <form> the searchable URL
+// was generated from.
+TEST_F(SearchEngineTabHelperTest,
+       NotAddTemplateURLBySearchableURLOnOtherNavigation) {
+  GURL searchable_url(
+      "https://chromium.test/index.php?title=chrooome&search={searchTerms}");
+  GURL form_navigation_url(
+      "https://chromium.test/index.php?title=chrooome&search=query");
+
+  // Record the original number of `TemplateURL`s in `TemplateURLService`.
+  // `TemplateURL`s are added synchronously when a navigation finishes.
+  const size_t old_urls_count =
+      template_url_service()->GetTemplateURLs().size();
+
+  web::FakeWebState fake_web_state;
+  ASSERT_NO_FATAL_FAILURE(SetUpFakeWebState(&fake_web_state));
+
+  SearchEngineTabHelper* tab_helper =
+      SearchEngineTabHelper::FromWebState(&fake_web_state);
+
+  struct TestCase {
+    const char* description;
+    GURL navigation_url;
+    ui::PageTransition page_transition;
+    bool is_post;
+  };
+  const TestCase test_cases[] = {
+      {"Not a form submission", form_navigation_url, ui::PAGE_TRANSITION_LINK,
+       false},
+      {"Form submission with the POST method", form_navigation_url,
+       ui::PAGE_TRANSITION_FORM_SUBMIT, true},
+      {"Form submission to another path",
+       GURL("https://chromium.test/other.php?search=query"),
+       ui::PAGE_TRANSITION_FORM_SUBMIT, false},
+      {"Form submission to another origin",
+       GURL("https://other.test/index.php?search=query"),
+       ui::PAGE_TRANSITION_FORM_SUBMIT, false},
+      {"Session history navigation to a form submission", form_navigation_url,
+       ui::PageTransitionFromInt(ui::PAGE_TRANSITION_FORM_SUBMIT |
+                                 ui::PAGE_TRANSITION_FORWARD_BACK),
+       false},
+  };
+  for (const TestCase& test_case : test_cases) {
+    SCOPED_TRACE(test_case.description);
+    tab_helper->SetSearchableUrl(searchable_url);
+
+    web::FakeNavigationContext context;
+    context.SetUrl(test_case.navigation_url);
+    context.SetPageTransition(test_case.page_transition);
+    context.SetIsPost(test_case.is_post);
+    context.SetHasCommitted(true);
+    fake_web_state.OnNavigationStarted(&context);
+    fake_web_state.OnNavigationFinished(&context);
+
+    EXPECT_EQ(old_urls_count, template_url_service()->GetTemplateURLs().size());
+  }
+
+  // The searchable URL is not used when another navigation finishes after the
+  // start of the <form> submission.
+  tab_helper->SetSearchableUrl(searchable_url);
+  web::FakeNavigationContext form_context;
+  form_context.SetUrl(form_navigation_url);
+  form_context.SetPageTransition(ui::PAGE_TRANSITION_FORM_SUBMIT);
+  form_context.SetHasCommitted(true);
+  fake_web_state.OnNavigationStarted(&form_context);
+  web::FakeNavigationContext other_context;
+  other_context.SetUrl(form_navigation_url);
+  other_context.SetHasCommitted(true);
+  fake_web_state.OnNavigationFinished(&other_context);
+
+  EXPECT_EQ(old_urls_count, template_url_service()->GetTemplateURLs().size());
+
+  // Positive control: the searchable URL is used when the <form> submission
+  // finishes, even if it was reported after the start of the navigation and
+  // the navigation was redirected.
+  web::FakeNavigationContext redirected_context;
+  redirected_context.SetUrl(form_navigation_url);
+  redirected_context.SetPageTransition(ui::PAGE_TRANSITION_FORM_SUBMIT);
+  redirected_context.SetHasCommitted(true);
+  fake_web_state.OnNavigationStarted(&redirected_context);
+  tab_helper->SetSearchableUrl(searchable_url);
+  redirected_context.SetUrl(GURL("https://other.test/results?search=query"));
+  fake_web_state.OnNavigationFinished(&redirected_context);
+
+  EXPECT_EQ(old_urls_count + 1,
+            template_url_service()->GetTemplateURLs().size());
+}
+
+// Tests that `SearchEngineTabHelper` keeps the searchable URL when a
+// same-document navigation or a navigation that does not commit finishes while
+// the submission of the <form> is in progress.
+TEST_F(SearchEngineTabHelperTest,
+       AddTemplateURLBySearchableURLAfterUnrelatedNavigations) {
+  GURL searchable_url(
+      "https://chromium.test/index.php?title=chrooome&search={searchTerms}");
+  GURL form_navigation_url(
+      "https://chromium.test/index.php?title=chrooome&search=query");
+
+  const size_t old_urls_count =
+      template_url_service()->GetTemplateURLs().size();
+
+  web::FakeWebState fake_web_state;
+  ASSERT_NO_FATAL_FAILURE(SetUpFakeWebState(&fake_web_state));
+  SearchEngineTabHelper* tab_helper =
+      SearchEngineTabHelper::FromWebState(&fake_web_state);
+
+  tab_helper->SetSearchableUrl(searchable_url);
+  web::FakeNavigationContext form_context;
+  form_context.SetUrl(form_navigation_url);
+  form_context.SetPageTransition(ui::PAGE_TRANSITION_FORM_SUBMIT);
+  form_context.SetHasCommitted(true);
+  fake_web_state.OnNavigationStarted(&form_context);
+
+  web::FakeNavigationContext same_document_context;
+  same_document_context.SetUrl(GURL("https://chromium.test/#fragment"));
+  same_document_context.SetHasCommitted(true);
+  same_document_context.SetIsSameDocument(true);
+  fake_web_state.OnNavigationStarted(&same_document_context);
+  fake_web_state.OnNavigationFinished(&same_document_context);
+
+  web::FakeNavigationContext uncommitted_context;
+  uncommitted_context.SetUrl(GURL("https://chromium.test/other"));
+  uncommitted_context.SetHasCommitted(false);
+  fake_web_state.OnNavigationFinished(&uncommitted_context);
+
+  EXPECT_EQ(old_urls_count, template_url_service()->GetTemplateURLs().size());
+
+  fake_web_state.OnNavigationFinished(&form_context);
+
+  EXPECT_EQ(old_urls_count + 1,
+            template_url_service()->GetTemplateURLs().size());
 }

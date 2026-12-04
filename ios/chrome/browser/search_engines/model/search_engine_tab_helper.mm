@@ -19,6 +19,7 @@
 #import "ipc/constants.mojom.h"
 #import "ui/base/page_transition_types.h"
 #import "url/gurl.h"
+#import "url/origin.h"
 
 namespace {
 
@@ -26,6 +27,27 @@ namespace {
 bool IsFormSubmit(const web::NavigationItem* item) {
   return item && ui::PageTransitionCoreTypeIs(item->GetTransitionType(),
                                               ui::PAGE_TRANSITION_FORM_SUBMIT);
+}
+
+// Returns true if `navigation_context` is a navigation started by the
+// submission of a <form> with the GET method. Navigations in the session
+// history to the result of such a submission are not included.
+bool IsGetFormSubmit(const web::NavigationContext* navigation_context) {
+  const ui::PageTransition transition = navigation_context->GetPageTransition();
+  return !navigation_context->IsPost() &&
+         ui::PageTransitionCoreTypeIs(transition,
+                                      ui::PAGE_TRANSITION_FORM_SUBMIT) &&
+         !(transition & ui::PAGE_TRANSITION_FORWARD_BACK);
+}
+
+// Returns true if `searchable_url` can be the result of the submission of a
+// <form> that navigates to `form_navigation_url`. The query is ignored because
+// it contains the values of the <form>.
+bool IsSearchableURLForFormNavigation(const GURL& searchable_url,
+                                      const GURL& form_navigation_url) {
+  return url::Origin::Create(searchable_url)
+             .IsSameOriginWith(form_navigation_url) &&
+         searchable_url.path() == form_navigation_url.path();
 }
 
 // Generates a keyword from `item`. This code is based on:
@@ -96,19 +118,44 @@ void SearchEngineTabHelper::OnFaviconUpdated(
   }
 }
 
+// Keeps track of the navigations started by the submission of a <form>.
+void SearchEngineTabHelper::DidStartNavigation(
+    web::WebState* web_state,
+    web::NavigationContext* navigation_context) {
+  if (IsGetFormSubmit(navigation_context)) {
+    form_navigation_id_ = navigation_context->GetNavigationId();
+    form_navigation_url_ = navigation_context->GetUrl();
+  }
+}
+
 // When the page is loaded, checks if `searchable_url_` has a value generated
 // from the <form> submission before the navigation. If true, and the navigation
-// committed successfully, adds a TemplateURL by `searchable_url_`.
-// `searchable_url_` will be set to empty in the end.
+// is the one of the <form> submission and committed successfully, adds a
+// TemplateURL by `searchable_url_`. `searchable_url_` is set to empty when the
+// navigation of the <form> submission finishes or when another document is
+// committed. Other navigations, like same-document navigations, can finish
+// while the <form> submission is in progress and keep `searchable_url_`.
 void SearchEngineTabHelper::DidFinishNavigation(
     web::WebState* web_state,
     web::NavigationContext* navigation_context) {
+  const bool is_form_navigation =
+      form_navigation_id_ == navigation_context->GetNavigationId();
   if (!searchable_url_.is_empty()) {
-    if (navigation_context->HasCommitted() && !navigation_context->GetError() &&
-        !navigation_context->IsSameDocument()) {
+    if (is_form_navigation && navigation_context->HasCommitted() &&
+        !navigation_context->GetError() &&
+        !navigation_context->IsSameDocument() &&
+        IsSearchableURLForFormNavigation(searchable_url_,
+                                         form_navigation_url_)) {
       AddTemplateURLBySearchableURL(searchable_url_);
     }
-    searchable_url_ = GURL();
+    if (is_form_navigation || (navigation_context->HasCommitted() &&
+                               !navigation_context->IsSameDocument())) {
+      searchable_url_ = GURL();
+    }
+  }
+  if (is_form_navigation) {
+    form_navigation_id_.reset();
+    form_navigation_url_ = GURL();
   }
 }
 

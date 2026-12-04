@@ -5,11 +5,16 @@
 #ifndef IOS_CHROME_BROWSER_SEARCH_ENGINES_MODEL_SEARCH_ENGINE_TAB_HELPER_H_
 #define IOS_CHROME_BROWSER_SEARCH_ENGINES_MODEL_SEARCH_ENGINE_TAB_HELPER_H_
 
+#include <stdint.h>
+
+#include <optional>
+
 #import "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "components/favicon/ios/web_favicon_driver.h"
 #include "ios/web/public/web_state_observer.h"
 #import "ios/web/public/web_state_user_data.h"
+#include "url/gurl.h"
 
 namespace web {
 class WebState;
@@ -58,6 +63,8 @@ class SearchEngineTabHelper
   void AddTemplateURLBySearchableURL(const GURL& searchable_url);
 
   // WebStateObserver implementation.
+  void DidStartNavigation(web::WebState* web_state,
+                          web::NavigationContext* navigation_context) override;
   void DidFinishNavigation(web::WebState* web_state,
                            web::NavigationContext* navigation_context) override;
   void WebStateDestroyed(web::WebState* web_state) override;
@@ -84,6 +91,12 @@ class SearchEngineTabHelper
   // successfully, this ivar will be used to add a new TemplateURL and then it
   // will be set to empty GURL again.
   GURL searchable_url_;
+
+  // The identifier and the initial URL of the latest navigation that was
+  // started by the submission of a <form> with the GET method. Used to check
+  // that `searchable_url_` is only used for the navigation of its <form>.
+  std::optional<int64_t> form_navigation_id_;
+  GURL form_navigation_url_;
 };
 
 #endif  // IOS_CHROME_BROWSER_SEARCH_ENGINES_MODEL_SEARCH_ENGINE_TAB_HELPER_H_
