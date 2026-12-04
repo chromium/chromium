@@ -23,6 +23,8 @@ const std::vector<mojom::HidReportDescriptionPtr>& ReportsForType(
   }
 }
 
+}  // namespace
+
 bool CollectionContainsReport(const mojom::HidCollectionInfo& collection,
                               uint8_t report_id,
                               HidReportType report_type) {
@@ -30,8 +32,6 @@ bool CollectionContainsReport(const mojom::HidCollectionInfo& collection,
                                report_id,
                                &mojom::HidReportDescription::report_id);
 }
-
-}  // namespace
 
 bool IsAlwaysProtected(const mojom::HidUsageAndPage& hid_usage_and_page,
                        HidReportType report_type) {

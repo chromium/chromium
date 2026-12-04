@@ -214,14 +214,24 @@ bool HidConnection::IsReportProtected(uint8_t report_id,
 
   // Some types of reports are always blocked regardless of
   // |allow_protected_reports_|.
-  auto* collection_info =
-      FindCollectionWithReport(device, report_id, report_type);
-  if (collection_info) {
-    if (base::FeatureList::IsEnabled(features::kWebHidRecursiveFiltering)) {
-      return HasReportInAlwaysProtectedCollection(*collection_info, report_id,
-                                                  report_type);
-    } else {
-      return IsAlwaysProtected(*collection_info->usage, report_type);
+  if (device.has_report_id == (report_id != 0)) {
+    bool has_matching_report = false;
+    for (const auto& collection_info : device.collections) {
+      if (!CollectionContainsReport(*collection_info, report_id, report_type)) {
+        continue;
+      }
+      has_matching_report = true;
+      if (base::FeatureList::IsEnabled(features::kWebHidRecursiveFiltering)) {
+        if (HasReportInAlwaysProtectedCollection(*collection_info, report_id,
+                                                 report_type)) {
+          return true;
+        }
+      } else if (IsAlwaysProtected(*collection_info->usage, report_type)) {
+        return true;
+      }
+    }
+    if (has_matching_report) {
+      return false;
     }
   }
 

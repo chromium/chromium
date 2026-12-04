@@ -250,23 +250,30 @@ void HidService::Create(
 
 namespace {
 
+bool HasReportInAnyAlwaysProtectedCollection(
+    const device::mojom::HidDeviceInfo& device,
+    uint8_t report_id,
+    device::HidReportType report_type) {
+  return std::ranges::any_of(
+      device.collections, [report_id, report_type](const auto& collection) {
+        return device::HasReportInAlwaysProtectedCollection(
+            *collection, report_id, report_type);
+      });
+}
+
 // Recursively filters reports from the collection tree. Returns true if the
 // collection is now empty (has no reports and no active children) and should
 // be pruned by its parent.
 bool FilterCollectionReports(
     device::mojom::HidCollectionInfo& collection,
     const device::mojom::HidCollectionInfo& original_top_level_collection,
-    const std::optional<std::vector<uint8_t>>& protected_input_report_ids,
-    const std::optional<std::vector<uint8_t>>& protected_output_report_ids,
-    const std::optional<std::vector<uint8_t>>& protected_feature_report_ids,
+    const device::mojom::HidDeviceInfo& original_device,
     bool is_fido_allowed) {
   // Recursively filter children first.
   std::vector<device::mojom::HidCollectionInfoPtr> children;
   for (auto& child : collection.children) {
-    if (!FilterCollectionReports(
-            *child, original_top_level_collection, protected_input_report_ids,
-            protected_output_report_ids, protected_feature_report_ids,
-            is_fido_allowed)) {
+    if (!FilterCollectionReports(*child, original_top_level_collection,
+                                 original_device, is_fido_allowed)) {
       children.push_back(std::move(child));
     }
   }
@@ -278,14 +285,12 @@ bool FilterCollectionReports(
     const bool is_fido = device::HasReportInCollectionWithUsagePage(
         original_top_level_collection, report->report_id,
         device::HidReportType::kInput, device::mojom::kPageFido);
-    const bool is_always_protected =
-        device::HasReportInAlwaysProtectedCollection(
-            original_top_level_collection, report->report_id,
-            device::HidReportType::kInput);
+    const bool is_always_protected = HasReportInAnyAlwaysProtectedCollection(
+        original_device, report->report_id, device::HidReportType::kInput);
     if ((is_fido && is_fido_allowed) ||
         (!is_always_protected &&
-         (!protected_input_report_ids.has_value() ||
-          !std::ranges::contains(*protected_input_report_ids,
+         (!original_device.protected_input_report_ids.has_value() ||
+          !std::ranges::contains(*original_device.protected_input_report_ids,
                                  report->report_id)))) {
       input_reports.push_back(std::move(report));
     }
@@ -298,14 +303,12 @@ bool FilterCollectionReports(
     const bool is_fido = device::HasReportInCollectionWithUsagePage(
         original_top_level_collection, report->report_id,
         device::HidReportType::kOutput, device::mojom::kPageFido);
-    const bool is_always_protected =
-        device::HasReportInAlwaysProtectedCollection(
-            original_top_level_collection, report->report_id,
-            device::HidReportType::kOutput);
+    const bool is_always_protected = HasReportInAnyAlwaysProtectedCollection(
+        original_device, report->report_id, device::HidReportType::kOutput);
     if ((is_fido && is_fido_allowed) ||
         (!is_always_protected &&
-         (!protected_output_report_ids.has_value() ||
-          !std::ranges::contains(*protected_output_report_ids,
+         (!original_device.protected_output_report_ids.has_value() ||
+          !std::ranges::contains(*original_device.protected_output_report_ids,
                                  report->report_id)))) {
       output_reports.push_back(std::move(report));
     }
@@ -318,14 +321,12 @@ bool FilterCollectionReports(
     const bool is_fido = device::HasReportInCollectionWithUsagePage(
         original_top_level_collection, report->report_id,
         device::HidReportType::kFeature, device::mojom::kPageFido);
-    const bool is_always_protected =
-        device::HasReportInAlwaysProtectedCollection(
-            original_top_level_collection, report->report_id,
-            device::HidReportType::kFeature);
+    const bool is_always_protected = HasReportInAnyAlwaysProtectedCollection(
+        original_device, report->report_id, device::HidReportType::kFeature);
     if ((is_fido && is_fido_allowed) ||
         (!is_always_protected &&
-         (!protected_feature_report_ids.has_value() ||
-          !std::ranges::contains(*protected_feature_report_ids,
+         (!original_device.protected_feature_report_ids.has_value() ||
+          !std::ranges::contains(*original_device.protected_feature_report_ids,
                                  report->report_id)))) {
       feature_reports.push_back(std::move(report));
     }
@@ -358,11 +359,9 @@ void HidService::RemoveProtectedReports(device::mojom::HidDeviceInfo& device,
     // Clone to preserve original state for queries.
     auto original_device = device.Clone();
     for (size_t i = 0; i < device.collections.size(); ++i) {
-      if (!FilterCollectionReports(
-              *device.collections[i], *original_device->collections[i],
-              original_device->protected_input_report_ids,
-              original_device->protected_output_report_ids,
-              original_device->protected_feature_report_ids, is_fido_allowed)) {
+      if (!FilterCollectionReports(*device.collections[i],
+                                   *original_device->collections[i],
+                                   *original_device, is_fido_allowed)) {
         collections.push_back(std::move(device.collections[i]));
       }
     }

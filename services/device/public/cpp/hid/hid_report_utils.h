@@ -27,6 +27,12 @@ const mojom::HidCollectionInfo* FindCollectionWithReport(
     uint8_t report_id,
     HidReportType report_type);
 
+// Returns true if `collection` contains a report with ID `report_id` of
+// `report_type`.
+bool CollectionContainsReport(const mojom::HidCollectionInfo& collection,
+                              uint8_t report_id,
+                              HidReportType report_type);
+
 // Returns true if `collection` or any of its nested application collections
 // contains a report with ID `report_id` of `report_type` and has a usage that
 // is always protected for that report type.

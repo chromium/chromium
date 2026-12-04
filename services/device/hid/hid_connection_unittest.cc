@@ -690,6 +690,150 @@ TEST_F(HidConnectionProtectedReportTest,
   EXPECT_TRUE(connection().closed());
 }
 
+TEST_F(HidConnectionProtectedReportTest,
+       SiblingCollectionsWithoutReportIdsProtected) {
+  constexpr uint8_t kTestReportId = 0;
+
+  // Simulate a device without report IDs where a vendor application collection
+  // precedes an always-protected keyboard collection.
+  auto vendor_collection = mojom::HidCollectionInfo::New();
+  vendor_collection->usage = mojom::HidUsageAndPage::New(1, mojom::kPageVendor);
+  vendor_collection->collection_type = mojom::kHIDCollectionTypeApplication;
+  auto vendor_report = mojom::HidReportDescription::New();
+  vendor_report->report_id = kTestReportId;
+  vendor_collection->input_reports.push_back(std::move(vendor_report));
+
+  auto keyboard_collection = mojom::HidCollectionInfo::New();
+  keyboard_collection->usage = mojom::HidUsageAndPage::New(
+      mojom::kGenericDesktopKeyboard, mojom::kPageGenericDesktop);
+  keyboard_collection->collection_type = mojom::kHIDCollectionTypeApplication;
+  auto keyboard_report = mojom::HidReportDescription::New();
+  keyboard_report->report_id = kTestReportId;
+  keyboard_collection->input_reports.push_back(std::move(keyboard_report));
+
+  auto device_info = CreateHidDeviceInfo(std::move(vendor_collection),
+                                         /*max_input_report_size=*/1,
+                                         /*max_output_report_size=*/0,
+                                         /*max_feature_report_size=*/0);
+  auto keyboard_device_info =
+      CreateHidDeviceInfo(std::move(keyboard_collection),
+                          /*max_input_report_size=*/1,
+                          /*max_output_report_size=*/0,
+                          /*max_feature_report_size=*/0);
+  device_info->AppendDeviceInfo(keyboard_device_info);
+  ASSERT_FALSE(device_info->has_report_id());
+  ASSERT_EQ(device_info->collections().size(), 2u);
+
+  CreateConnection(device_info);
+  SetConnectionClient();
+
+  // Simulate an input report on the device without report IDs.
+  // Although the vendor collection is first, the sibling keyboard collection
+  // causes all report 0 input reports to be protected and blocked from
+  // delivery.
+  auto buffer = base::MakeRefCounted<base::RefCountedBytes>(
+      std::vector<uint8_t>{kTestReportId});
+  connection().SimulateInputReport(buffer);
+  EXPECT_FALSE(HasNextInputReport());
+
+  connection().Close();
+  EXPECT_TRUE(connection().closed());
+}
+
+TEST_F(HidConnectionProtectedReportTest,
+       SiblingCollectionsWithoutReportIdsUnprotected) {
+  constexpr uint8_t kTestReportId = 0;
+
+  // Verify that an unprotected sibling pair still allows delivery.
+  auto vendor1 = mojom::HidCollectionInfo::New();
+  vendor1->usage = mojom::HidUsageAndPage::New(1, mojom::kPageVendor);
+  vendor1->collection_type = mojom::kHIDCollectionTypeApplication;
+  auto report1 = mojom::HidReportDescription::New();
+  report1->report_id = kTestReportId;
+  vendor1->input_reports.push_back(std::move(report1));
+
+  auto vendor2 = mojom::HidCollectionInfo::New();
+  vendor2->usage = mojom::HidUsageAndPage::New(2, mojom::kPageVendor);
+  vendor2->collection_type = mojom::kHIDCollectionTypeApplication;
+  auto report2 = mojom::HidReportDescription::New();
+  report2->report_id = kTestReportId;
+  vendor2->input_reports.push_back(std::move(report2));
+
+  auto dev = CreateHidDeviceInfo(std::move(vendor1),
+                                 /*max_input_report_size=*/1,
+                                 /*max_output_report_size=*/0,
+                                 /*max_feature_report_size=*/0);
+  dev->AppendDeviceInfo(CreateHidDeviceInfo(std::move(vendor2),
+                                            /*max_input_report_size=*/1,
+                                            /*max_output_report_size=*/0,
+                                            /*max_feature_report_size=*/0));
+  CreateConnection(dev);
+  SetConnectionClient();
+
+  auto buffer = base::MakeRefCounted<base::RefCountedBytes>(
+      std::vector<uint8_t>{kTestReportId});
+  connection().SimulateInputReport(buffer);
+  EXPECT_TRUE(HasNextInputReport());
+  auto [received_buffer, received_size] = TakeNextInputReport();
+  EXPECT_EQ(received_buffer, buffer);
+  connection().Close();
+  EXPECT_TRUE(connection().closed());
+}
+
+TEST_F(HidConnectionProtectedReportTest,
+       SiblingCollectionsWithSharedReportIdProtected) {
+  // Simulate a device with two top-level collections sharing report ID 1:
+  // TLC 1 is Vendor (Usage Page 0xFF00, Usage 0x01, Report ID 1) and TLC 2 is
+  // Generic Desktop / Keyboard (Report ID 1).
+  constexpr uint8_t kLeadingVendorDesc[] = {
+      0x06, 0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x85, 0x01, 0x09, 0x01, 0x15,
+      0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x01, 0x81, 0x02, 0xC0, 0x05,
+      0x01, 0x09, 0x06, 0xA1, 0x01, 0x85, 0x01, 0x05, 0x07, 0x19, 0xE0, 0x29,
+      0xE7, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x08, 0x81, 0x02, 0x95,
+      0x01, 0x75, 0x08, 0x81, 0x01, 0x95, 0x06, 0x75, 0x08, 0x15, 0x00, 0x25,
+      0x65, 0x05, 0x07, 0x19, 0x00, 0x29, 0x65, 0x81, 0x00, 0xC0,
+  };
+  auto leading_vendor_device = CreateHidDeviceInfo(kLeadingVendorDesc);
+  ASSERT_TRUE(leading_vendor_device);
+  ASSERT_TRUE(leading_vendor_device->has_report_id());
+  ASSERT_EQ(leading_vendor_device->collections().size(), 2u);
+  EXPECT_EQ(leading_vendor_device->collections()[0]->usage->usage_page,
+            mojom::kPageVendor);
+  EXPECT_EQ(leading_vendor_device->collections()[1]->usage->usage_page,
+            mojom::kPageGenericDesktop);
+  CreateConnection(leading_vendor_device);
+  SetConnectionClient();
+
+  auto buffer =
+      base::MakeRefCounted<base::RefCountedBytes>(std::vector<uint8_t>{1});
+  connection().SimulateInputReport(buffer);
+  EXPECT_FALSE(HasNextInputReport());
+  connection().Close();
+  EXPECT_TRUE(connection().closed());
+
+  // Verify the opposite declaration order (keyboard collection first, followed
+  // by a vendor collection sharing report ID 1) is also blocked.
+  constexpr uint8_t kTrailingVendorDesc[] = {
+      0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x85, 0x01, 0x05, 0x07, 0x19, 0xE0,
+      0x29, 0xE7, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x08, 0x81, 0x02,
+      0x95, 0x01, 0x75, 0x08, 0x81, 0x01, 0x95, 0x06, 0x75, 0x08, 0x15, 0x00,
+      0x25, 0x65, 0x05, 0x07, 0x19, 0x00, 0x29, 0x65, 0x81, 0x00, 0xC0, 0x06,
+      0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x85, 0x01, 0x09, 0x01, 0x15, 0x00,
+      0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x01, 0x81, 0x02, 0xC0,
+  };
+  auto trailing_vendor_device = CreateHidDeviceInfo(kTrailingVendorDesc);
+  ASSERT_TRUE(trailing_vendor_device);
+  ASSERT_TRUE(trailing_vendor_device->has_report_id());
+  ASSERT_EQ(trailing_vendor_device->collections().size(), 2u);
+  CreateConnection(trailing_vendor_device);
+  SetConnectionClient();
+
+  connection().SimulateInputReport(buffer);
+  EXPECT_FALSE(HasNextInputReport());
+  connection().Close();
+  EXPECT_TRUE(connection().closed());
+}
+
 TEST_F(HidConnectionProtectedReportTest, CollectionTypeAffectsProtection) {
   constexpr uint8_t kTestReportId = 1;
 
