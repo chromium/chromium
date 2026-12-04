@@ -135,7 +135,9 @@ class GlicWebClientManager : public PrimaryMainFrameNavigationTracker {
   void SetGuestMounted(bool mounted);
 
   // Called when a guest navigation is cancelled before it commits. `page_type`
-  // says why: kDisabledByAdmin, kSignInRequired, or kOriginBlocked.
+  // says why: kDisabledByAdmin, kSignInRequired (with the Workforce Auth Portal
+  // URL in `blocked_url`), or kOriginBlocked (with the blocked navigation's URL
+  // in `blocked_url`, when known).
   void OnGuestNavigationBlocked(int64_t navigation_id,
                                 mojom::GuestPageType page_type,
                                 const GURL& blocked_url = GURL());

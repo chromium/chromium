@@ -660,7 +660,7 @@ BlockedGuestNavigation ClassifyBlockedGuestNavigation(
     return {mojom::GuestPageType::kSignInRequired,
             std::move(workforce_auth_url)};
   }
-  return {mojom::GuestPageType::kOriginBlocked, GURL()};
+  return {mojom::GuestPageType::kOriginBlocked, navigation_handle.GetURL()};
 }
 
 base::CallbackListSubscription RegisterGlicSignInCompletedCallback(
@@ -772,6 +772,28 @@ bool IsAdminBlockedUrl(const GURL& url) {
     }
   }
   return false;
+}
+
+ClientLoadErrorReason GetGuestOriginBlockedReason(
+    const GURL& blocked_url,
+    content::BrowserContext* browser_context) {
+  if (!blocked_url.is_valid()) {
+    return ClientLoadErrorReason::kGuestOriginBlocked;
+  }
+  if (!blocked_url.SchemeIsHTTPOrHTTPS()) {
+    return ClientLoadErrorReason::kGuestOriginBlockedNonHttp;
+  }
+  const url::Origin blocked_origin = url::Origin::Create(blocked_url);
+  if (blocked_origin.IsSameOriginWith(GetGuestOrigin(browser_context))) {
+    return ClientLoadErrorReason::kGuestOriginBlockedGuestOrigin;
+  }
+  // `IsGoogleAssociatedDomainUrl()` does not cover the `.google` TLD (e.g.
+  // `*.cloud.google`, `gemini.google`).
+  if (google_util::IsGoogleAssociatedDomainUrl(blocked_url) ||
+      blocked_origin.DomainIs("google")) {
+    return ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain;
+  }
+  return ClientLoadErrorReason::kGuestOriginBlocked;
 }
 
 bool IsFrameAllowedGlicApi(content::RenderFrameHost& frame_host) {

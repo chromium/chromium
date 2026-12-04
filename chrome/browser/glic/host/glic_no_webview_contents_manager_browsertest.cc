@@ -626,6 +626,14 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
                            StructuredErrorReason::GUEST_HTTP_SERVER_ERROR,
                            StructuredErrorReason::GUEST_ORIGIN_BLOCKED));
 
+  // The blocked URL selects a more specific reason (see
+  // `GetGuestOriginBlockedReason()`).
+  manager->ClearErrorState();
+  manager->OnGuestNavigated(GURL("about:blank"), /*is_api_allowed=*/false,
+                            mojom::GuestPageType::kOriginBlocked,
+                            /*is_initial_commit=*/true);
+  EXPECT_EQ(manager->error_type(), mojom::ErrorPanelType::kError);
+
   manager->OnGuestNavigated(GURL("https://example.com/"),
                             /*is_api_allowed=*/false,
                             mojom::GuestPageType::kRegular,
@@ -641,6 +649,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
                            StructuredErrorReason::GUEST_HTTP_SERVER_ERROR,
                            StructuredErrorReason::GUEST_HTTP_SERVER_ERROR,
                            StructuredErrorReason::GUEST_ORIGIN_BLOCKED,
+                           StructuredErrorReason::GUEST_ORIGIN_BLOCKED_NON_HTTP,
                            StructuredErrorReason::GUEST_API_NOT_ALLOWED));
 }
 

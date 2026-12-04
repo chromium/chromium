@@ -88,6 +88,8 @@ ClientLoadErrorReason ToClientLoadErrorReason(
     case mojom::ClientLoadErrorReason::kWarmedTimeout:
       return ClientLoadErrorReason::kWarmedTimeout;
     case mojom::ClientLoadErrorReason::kGuestOriginBlocked:
+      // Target-specific kGuestOriginBlocked* values (28..30) are browser-only
+      // and reported only by GlicNoWebviewContentsManager.
       return ClientLoadErrorReason::kGuestOriginBlocked;
     case mojom::ClientLoadErrorReason::kGuestApiNotAllowed:
       return ClientLoadErrorReason::kGuestApiNotAllowed;

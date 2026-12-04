@@ -72,6 +72,12 @@ ToStructuredClientLoadErrorReason(ClientLoadErrorReason reason) {
       return Reason::CLIENT_LOAD_TIMEOUT_AFTER_ONLOAD;
     case ClientLoadErrorReason::kProviderSwitchNotice:
       return Reason::PROVIDER_SWITCH_NOTICE;
+    case ClientLoadErrorReason::kGuestOriginBlockedGuestOrigin:
+      return Reason::GUEST_ORIGIN_BLOCKED_GUEST_ORIGIN;
+    case ClientLoadErrorReason::kGuestOriginBlockedNonHttp:
+      return Reason::GUEST_ORIGIN_BLOCKED_NON_HTTP;
+    case ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain:
+      return Reason::GUEST_ORIGIN_BLOCKED_GOOGLE_DOMAIN;
   }
 }
 // LINT.ThenChange(//chrome/browser/glic/glic_enums.h:ClientLoadErrorReason)

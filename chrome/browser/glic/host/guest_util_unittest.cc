@@ -16,9 +16,12 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_features.mojom-features.h"
+#include "chrome/browser/glic/host/glic_webui.mojom.h"
+#include "chrome/browser/glic/host/guest_util_internal.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
@@ -42,8 +45,12 @@
 #include "components/skills/features.h"
 #include "components/skills/public/skills_prefs.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/mock_navigation_handle.h"
+#include "content/public/test/test_renderer_host.h"
+#include "content/public/test/web_contents_tester.h"
 #include "net/base/url_util.h"
 #include "pdf/buildflags.h"
 #include "services/network/test/test_url_loader_factory.h"
@@ -880,6 +887,72 @@ TEST_F(GuestUtilTest, IsOriginAllowedGlicApiWildcardMatching) {
       url::Origin::Create(GURL("http://dog.com/party")), &profile_));
 }
 
+TEST_F(GuestUtilTest, GetGuestOriginBlockedReason) {
+  ScopedBrowserLocale scoped_locale("en");
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{features::kGlicURLConfig,
+        {{features::kGlicGuestURL.name, "http://localhost:8000/glic"}}}},
+      {});
+
+  // Unknown blocked URL.
+  EXPECT_EQ(GetGuestOriginBlockedReason(GURL(), &profile_),
+            ClientLoadErrorReason::kGuestOriginBlocked);
+  EXPECT_EQ(GetGuestOriginBlockedReason(GURL("not a url"), &profile_),
+            ClientLoadErrorReason::kGuestOriginBlocked);
+
+  // Empty-document and other non-HTTP(S) schemes.
+  EXPECT_EQ(GetGuestOriginBlockedReason(GURL("about:blank"), &profile_),
+            ClientLoadErrorReason::kGuestOriginBlockedNonHttp);
+  EXPECT_EQ(GetGuestOriginBlockedReason(GURL("chrome://newtab/"), &profile_),
+            ClientLoadErrorReason::kGuestOriginBlockedNonHttp);
+  EXPECT_EQ(GetGuestOriginBlockedReason(GURL("data:text/html,hi"), &profile_),
+            ClientLoadErrorReason::kGuestOriginBlockedNonHttp);
+
+  // The configured guest origin itself (here an HTTP dev URL that the
+  // PrivilegedWebContents HTTPS guardrail rejects without --glic-dev).
+  EXPECT_EQ(GetGuestOriginBlockedReason(
+                GURL("http://localhost:8000/glic?hl=en"), &profile_),
+            ClientLoadErrorReason::kGuestOriginBlockedGuestOrigin);
+  EXPECT_EQ(GetGuestOriginBlockedReason(GURL("http://localhost:8000/other"),
+                                        &profile_),
+            ClientLoadErrorReason::kGuestOriginBlockedGuestOrigin);
+  // A different port is a different origin.
+  EXPECT_EQ(GetGuestOriginBlockedReason(GURL("http://localhost:8001/glic"),
+                                        &profile_),
+            ClientLoadErrorReason::kGuestOriginBlocked);
+
+  // Google-associated domains outside the guest allowlist.
+  EXPECT_EQ(
+      GetGuestOriginBlockedReason(
+          GURL("https://accounts.youtube.com/accounts/SetSID"), &profile_),
+      ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain);
+  EXPECT_EQ(GetGuestOriginBlockedReason(
+                GURL("https://support.google.com/gemini"), &profile_),
+            ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain);
+  EXPECT_EQ(GetGuestOriginBlockedReason(GURL("https://accounts.google.de/"),
+                                        &profile_),
+            ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain);
+  // The `.google` TLD.
+  EXPECT_EQ(GetGuestOriginBlockedReason(
+                GURL("https://discoveryengine.cloud.google/"), &profile_),
+            ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain);
+  EXPECT_EQ(
+      GetGuestOriginBlockedReason(GURL("https://gemini.google/"), &profile_),
+      ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain);
+  EXPECT_EQ(GetGuestOriginBlockedReason(GURL("https://notgoogle.example/"),
+                                        &profile_),
+            ClientLoadErrorReason::kGuestOriginBlocked);
+
+  // Everything else is a third-party origin.
+  EXPECT_EQ(
+      GetGuestOriginBlockedReason(GURL("https://evil.example.com/"), &profile_),
+      ClientLoadErrorReason::kGuestOriginBlocked);
+  EXPECT_EQ(GetGuestOriginBlockedReason(
+                GURL("https://login.microsoftonline.com/"), &profile_),
+            ClientLoadErrorReason::kGuestOriginBlocked);
+}
+
 TEST_F(GuestUtilTest, IsOriginAllowedGlicApiPortMatching) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeaturesAndParameters(
@@ -1243,6 +1316,65 @@ TEST_F(GuestUtilMultiInstanceTest,
   EXPECT_FALSE(IsOriginAllowedGlicApi(paired_auth_origin, profile));
 }
 
+// A blocked guest navigation is classified as `kSignInRequired` (with the
+// paired Workforce Auth Portal URL) when its redirect chain visited the
+// portal, and otherwise as `kOriginBlocked` with the blocked navigation's own
+// URL (which `GetGuestOriginBlockedReason()` then classifies further).
+TEST_F(GuestUtilMultiInstanceTest, ClassifyBlockedGuestNavigation) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(features::kGeic);
+  TestingProfile* profile = CreateTestingProfileWithGeicPolicyUrl(
+      "https://vertexaisearch.cloud.google/home/cid/abc123");
+  content::RenderViewHostTestEnabler rvh_enabler;
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(profile, nullptr);
+
+  const GURL side_panel_url("https://vertexaisearch.cloud.google/side-panel");
+  const GURL third_party_url("https://login.microsoftonline.com/common");
+  const GURL google_domain_url("https://accounts.youtube.com/accounts/SetSID");
+  const GURL workforce_auth_url("https://auth.cloud.google/signin?x=1");
+
+  // Direct redirect to an off-allowlist third-party origin.
+  {
+    content::MockNavigationHandle handle(web_contents.get());
+    handle.set_url(third_party_url);
+    handle.set_redirect_chain({side_panel_url, third_party_url});
+    BlockedGuestNavigation blocked = ClassifyBlockedGuestNavigation(handle);
+    EXPECT_EQ(blocked.page_type, mojom::GuestPageType::kOriginBlocked);
+    EXPECT_EQ(blocked.blocked_url, third_party_url);
+  }
+
+  // Direct redirect to a Google-associated domain outside the allowlist.
+  {
+    content::MockNavigationHandle handle(web_contents.get());
+    handle.set_url(google_domain_url);
+    handle.set_redirect_chain({side_panel_url, google_domain_url});
+    BlockedGuestNavigation blocked = ClassifyBlockedGuestNavigation(handle);
+    EXPECT_EQ(blocked.page_type, mojom::GuestPageType::kOriginBlocked);
+    EXPECT_EQ(blocked.blocked_url, google_domain_url);
+  }
+
+  // Non-HTTP(S) navigation (e.g. "Go back" from an interstitial).
+  {
+    content::MockNavigationHandle handle(web_contents.get());
+    handle.set_url(GURL("about:blank"));
+    handle.set_redirect_chain({GURL("about:blank")});
+    BlockedGuestNavigation blocked = ClassifyBlockedGuestNavigation(handle);
+    EXPECT_EQ(blocked.page_type, mojom::GuestPageType::kOriginBlocked);
+    EXPECT_EQ(blocked.blocked_url, GURL("about:blank"));
+  }
+
+  // Redirect to a third-party IdP via the paired Workforce Auth Portal.
+  {
+    content::MockNavigationHandle handle(web_contents.get());
+    handle.set_url(third_party_url);
+    handle.set_redirect_chain(
+        {side_panel_url, workforce_auth_url, third_party_url});
+    BlockedGuestNavigation blocked = ClassifyBlockedGuestNavigation(handle);
+    EXPECT_EQ(blocked.page_type, mojom::GuestPageType::kSignInRequired);
+    EXPECT_EQ(blocked.blocked_url, workforce_auth_url);
+  }
+}
 }  // namespace
 
 }  // namespace glic

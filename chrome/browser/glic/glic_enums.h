@@ -277,7 +277,8 @@ enum class ClientLoadErrorReason {
   // kGuestLoadFailed before M158.
 
   // The guest navigation was cancelled because its origin is not an allowed
-  // guest origin, e.g. a redirect to a host that is not on the list.
+  // guest origin, e.g. a redirect to a host that is not on the list. Before
+  // M160, also covered the kGuestOriginBlocked* values below.
   kGuestOriginBlocked = 13,
 
   // The guest navigation committed a regular page, but on an origin that is
@@ -340,7 +341,26 @@ enum class ClientLoadErrorReason {
   // notice telling them about it is shown instead of the client.
   kProviderSwitchNotice = 27,
 
-  kMaxValue = kProviderSwitchNotice,
+  // More specific blocked guest navigation targets in NoWebview mode (see
+  // kGuestOriginBlocked), reported as kGuestOriginBlocked before M160 (and in
+  // legacy webview mode). kGuestOriginBlocked itself now only covers blocked
+  // HTTP(S) navigations to third-party origins.
+
+  // The blocked navigation targeted the configured guest origin itself, which
+  // the PrivilegedWebContents policy rejected (for example a non-HTTPS guest
+  // URL without --glic-dev), so the client can never load.
+  kGuestOriginBlockedGuestOrigin = 28,
+
+  // The blocked navigation targeted a non-HTTP(S) URL such as about:blank or a
+  // chrome:// page (for example "Go back" from a security interstitial).
+  kGuestOriginBlockedNonHttp = 29,
+
+  // The blocked navigation targeted a Google-associated domain that is not an
+  // allowed guest origin (for example a sign-in redirect hop or a help link
+  // followed from an inline login page).
+  kGuestOriginBlockedGoogleDomain = 30,
+
+  kMaxValue = kGuestOriginBlockedGoogleDomain,
 };
 // LINT.ThenChange(//tools/metrics/structured/sync/structured.xml,//chrome/browser/glic/host/glic_page_handler.cc:ToClientLoadErrorReason,//chrome/browser/glic/service/metrics/glic_structured_metrics_conversions.cc:ToStructuredClientLoadErrorReason,//chrome/browser/glic/service/glic_invoke_handler.cc:ClientLoadErrorReasonToDiagnosticString)
 

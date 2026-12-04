@@ -181,6 +181,12 @@ std::string_view ClientLoadErrorReasonToDiagnosticString(
       return "CLIENT_LOAD_TIMEOUT_AFTER_ONLOAD";
     case ClientLoadErrorReason::kProviderSwitchNotice:
       return "PROVIDER_SWITCH_NOTICE";
+    case ClientLoadErrorReason::kGuestOriginBlockedGuestOrigin:
+      return "GUEST_ORIGIN_BLOCKED_GUEST_ORIGIN";
+    case ClientLoadErrorReason::kGuestOriginBlockedNonHttp:
+      return "GUEST_ORIGIN_BLOCKED_NON_HTTP";
+    case ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain:
+      return "GUEST_ORIGIN_BLOCKED_GOOGLE_DOMAIN";
   }
   NOTREACHED();
 }

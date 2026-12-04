@@ -19,6 +19,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/synchronization/lock.h"
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/host/host.h"
@@ -409,7 +410,7 @@ IN_PROC_BROWSER_TEST_F(GlicGeicGuestNavigationThrottleBrowserTest,
 // `/side-panel` to an arbitrary off-allowlist origin
 // (`https://evil.example.com`) without visiting the Workforce Auth Portal is
 // classified as `kOriginBlocked`
-// (`ErrorPanelType::kError`).
+// (`ErrorPanelType::kError`, `ClientLoadErrorReason::kGuestOriginBlocked`).
 IN_PROC_BROWSER_TEST_F(
     GlicGeicGuestNavigationThrottleBrowserTest,
     CancelsExternal3pIdpRedirectAfterWorkforceAuthPortalAsSignInRequired) {
@@ -451,6 +452,8 @@ IN_PROC_BROWSER_TEST_F(
       content::NavigationController::LoadURLParams(GURL(
           "https://vertexaisearch.cloud.google/side-panel?configId=test")));
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError, instance));
+  EXPECT_EQ(instance->host().client_load_error_reason(),
+            ClientLoadErrorReason::kGuestOriginBlocked);
 }
 
 // Verifies that if the paired Workforce Auth Portal redirects to a 1P login

@@ -4758,6 +4758,12 @@ TEST_F(GlicInstanceMetricsTest,
        StructuredReason::CLIENT_LOAD_TIMEOUT_BEFORE_ONLOAD},
       {ClientLoadErrorReason::kClientLoadTimeoutAfterOnload,
        StructuredReason::CLIENT_LOAD_TIMEOUT_AFTER_ONLOAD},
+      {ClientLoadErrorReason::kGuestOriginBlockedGuestOrigin,
+       StructuredReason::GUEST_ORIGIN_BLOCKED_GUEST_ORIGIN},
+      {ClientLoadErrorReason::kGuestOriginBlockedNonHttp,
+       StructuredReason::GUEST_ORIGIN_BLOCKED_NON_HTTP},
+      {ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain,
+       StructuredReason::GUEST_ORIGIN_BLOCKED_GOOGLE_DOMAIN},
   };
 
   constexpr uint64_t kInvocationId = 42;

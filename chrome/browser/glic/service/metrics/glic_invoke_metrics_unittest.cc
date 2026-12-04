@@ -298,6 +298,9 @@ TEST(GlicInvokeMetricsTest, InvokeTerminatedHasClientLoadErrorReason) {
       {ClientLoadErrorReason::kClientLoadTimeoutBeforeOnload, 25},
       {ClientLoadErrorReason::kClientLoadTimeoutAfterOnload, 26},
       {ClientLoadErrorReason::kProviderSwitchNotice, 27},
+      {ClientLoadErrorReason::kGuestOriginBlockedGuestOrigin, 28},
+      {ClientLoadErrorReason::kGuestOriginBlockedNonHttp, 29},
+      {ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain, 30},
   };
   static_assert(std::size(kCases) ==
                 static_cast<size_t>(ClientLoadErrorReason::kMaxValue) + 1);

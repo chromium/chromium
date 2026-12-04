@@ -1094,7 +1094,7 @@ void GlicNoWebviewContentsManager::OnGuestNavigated(
     case mojom::GuestPageType::kOriginBlocked:
       guest_state_.Set(GuestState::kLoading);
       SetErrorState(mojom::ErrorPanelType::kError,
-                    ClientLoadErrorReason::kGuestOriginBlocked);
+                    GetGuestOriginBlockedReason(url, profile_));
       break;
     case mojom::GuestPageType::kSignInRequired:
       guest_state_.Set(GuestState::kLoading);
