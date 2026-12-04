@@ -2239,6 +2239,7 @@ executable("mutter") {
     "-Wl,--wrap=meta_compositor_size_change_window",
     "-Wl,--wrap=meta_window_get_unit_cgroup",
     "-Wl,--wrap=meta_window_unit_cgroup_equal",
+    "-Wl,--wrap=meta_window_set_demands_attention",
   ]
 
   # TODO(crbug.com/396647882) remove this temporary measure to build with

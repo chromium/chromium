@@ -41,6 +41,7 @@ void __wrap_meta_compositor_size_change_window (MetaCompositor *compositor,
 GFile *__wrap_meta_window_get_unit_cgroup (MetaWindow *window);
 gboolean __wrap_meta_window_unit_cgroup_equal (MetaWindow *window1,
                                                MetaWindow *window2);
+void __wrap_meta_window_set_demands_attention (MetaWindow *window);
 
 /**
  * Suppresses the size-change window effect (used for maximize, fullscreen,
@@ -96,4 +97,23 @@ __wrap_meta_window_unit_cgroup_equal (MetaWindow *window1,
                                       MetaWindow *window2)
 {
   return FALSE;
+}
+
+/**
+ * Activates the window instead of only marking it as demanding attention.
+ *
+ * xdg_activation_v1 requests (and gtk_surface1.request_focus) are subject to
+ * focus-stealing prevention: they only activate the window if the token
+ * carries the serial of a recent user input event on the focused surface.
+ * Tests activate windows programmatically (e.g. BrowserWindow::Activate())
+ * without such input, so mutter calls meta_window_set_demands_attention()
+ * instead and the tests time out waiting for the activation.
+ *
+ * The calls from core/window.c are in the same translation unit as the
+ * wrapped function and therefore still set the hint as usual.
+ **/
+void
+__wrap_meta_window_set_demands_attention (MetaWindow *window)
+{
+  meta_window_activate_full (window, 0, META_CLIENT_TYPE_APPLICATION, NULL);
 }

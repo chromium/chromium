@@ -62,10 +62,6 @@
 #include "ui/views/view.h"
 #include "ui/views/widget/any_widget_observer.h"
 
-#if BUILDFLAG(IS_OZONE)
-#include "ui/ozone/public/ozone_platform.h"
-#endif
-
 namespace {
 using ::performance_manager::testing::ScopedSetAllPagesDiscardableForTesting;
 
@@ -598,12 +594,6 @@ IN_PROC_BROWSER_TEST_F(PerformanceInterventionInteractiveTest,
 
 IN_PROC_BROWSER_TEST_F(PerformanceInterventionInteractiveTest,
                        UiShowsOnlyOnActiveWindow) {
-#if BUILDFLAG(IS_OZONE)
-  // TODO(crbug.com/40863331): Linux Wayland doesn't support window activation
-  if (::ui::OzonePlatform::RunningOnWaylandForTest()) {
-    GTEST_SKIP() << "Linux Wayland doesn't support window activation";
-  }
-#endif
   // Create two browser windows with tabs and ensure the second browser window
   // is active
   BrowserWindowInterface* const first_browser = browser();
@@ -653,12 +643,6 @@ IN_PROC_BROWSER_TEST_F(PerformanceInterventionInteractiveTest,
 // shown on a non-active window.
 IN_PROC_BROWSER_TEST_F(PerformanceInterventionInteractiveTest,
                        NonactiveInterventionButtonHides) {
-#if BUILDFLAG(IS_OZONE)
-  // TODO(crbug.com/40863331): Linux Wayland doesn't support window activation
-  if (::ui::OzonePlatform::RunningOnWaylandForTest()) {
-    GTEST_SKIP() << "Linux Wayland doesn't support window activation";
-  }
-#endif
   BrowserWindowInterface* const first_browser = browser();
   ASSERT_TRUE(AddTabAtIndexToBrowser(first_browser, 0, GetURL("a.com"),
                                      ui::PageTransition::PAGE_TRANSITION_LINK));
