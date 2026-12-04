@@ -31,6 +31,7 @@ enum InspectorIssueCode {
   kPerformanceIssue,
   kEmailVerificationRequestIssue,
   kWebInstallIssue,
+  kWebMCPToolRejectionIssue,
 };
 
 // Information about a cookie that is affected by an issue.
@@ -280,6 +281,22 @@ struct WebInstallIssueDetails {
   WebInstallIssueReason reason;
 };
 
+// Represents the reason a set of WebMCP script tools was rejected. Should be
+// updated alongside WebMCPToolRejectionReason in
+// third_party/blink/public/devtools_protocol/domains/Audits.pdl.
+enum WebMCPToolRejectionReason {
+  kUnspecified,
+  kSecurity,
+  kThrottling,
+  kQuality,
+  kScanPending,
+};
+
+struct WebMCPToolRejectionIssueDetails {
+  WebMCPToolRejectionReason reason;
+  array<string> tool_names;
+};
+
 struct BounceTrackingIssueDetails {
   array<string> tracking_sites;
 };
@@ -381,6 +398,7 @@ struct InspectorIssueDetails {
   PerformanceIssueDetails? performance_issue_details;
   EmailVerificationRequestIssueDetails? email_verification_request_details;
   WebInstallIssueDetails? web_install_issue_details;
+  WebMCPToolRejectionIssueDetails? web_mcp_tool_rejection_issue_details;
   mojo_base.mojom.UnguessableToken? issue_id;
 };
 

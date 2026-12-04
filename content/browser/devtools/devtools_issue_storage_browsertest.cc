@@ -2,8 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "base/command_line.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/values.h"
 #include "content/browser/devtools/devtools_instrumentation.h"
 #include "content/browser/devtools/protocol/audits.h"
 #include "content/browser/devtools/protocol/devtools_protocol_test_support.h"
@@ -80,6 +85,20 @@ void ReportWebInstallIssue(RenderFrameHostImpl* rfh,
   rfh->ReportInspectorIssue(std::move(issue_info));
 }
 
+void ReportWebMCPToolRejectionIssue(
+    RenderFrameHostImpl* rfh,
+    blink::mojom::WebMCPToolRejectionReason reason,
+    std::vector<std::string> tool_names) {
+  auto details = blink::mojom::InspectorIssueDetails::New();
+  details->web_mcp_tool_rejection_issue_details =
+      blink::mojom::WebMCPToolRejectionIssueDetails::New(reason,
+                                                         std::move(tool_names));
+  auto issue_info = blink::mojom::InspectorIssueInfo::New(
+      blink::mojom::InspectorIssueCode::kWebMCPToolRejectionIssue,
+      std::move(details));
+  rfh->ReportInspectorIssue(std::move(issue_info));
+}
+
 }  // namespace
 
 IN_PROC_BROWSER_TEST_F(DevToolsIssueStorageBrowserTest,
@@ -124,6 +143,51 @@ IN_PROC_BROWSER_TEST_F(DevToolsIssueStorageBrowserTest,
   EXPECT_EQ(*notification.FindStringByDottedPath(
                 "issue.details.webInstallIssueDetails.reason"),
             protocol::Audits::WebInstallIssueReasonEnum::ManifestMissingId);
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsIssueStorageBrowserTest,
+                       DevToolsReceivesWebMCPToolRejectionIssueDetails) {
+  EXPECT_TRUE(NavigateToURL(shell(), GURL("about:blank")));
+  Attach();
+  SendCommandSync("Audits.enable");
+
+  const struct {
+    blink::mojom::WebMCPToolRejectionReason mojom_reason;
+    const char* protocol_reason;
+  } kTestCases[] = {
+      {blink::mojom::WebMCPToolRejectionReason::kUnspecified,
+       protocol::Audits::WebMCPToolRejectionReasonEnum::Unspecified},
+      {blink::mojom::WebMCPToolRejectionReason::kSecurity,
+       protocol::Audits::WebMCPToolRejectionReasonEnum::Security},
+      {blink::mojom::WebMCPToolRejectionReason::kThrottling,
+       protocol::Audits::WebMCPToolRejectionReasonEnum::Throttling},
+      {blink::mojom::WebMCPToolRejectionReason::kQuality,
+       protocol::Audits::WebMCPToolRejectionReasonEnum::Quality},
+      {blink::mojom::WebMCPToolRejectionReason::kScanPending,
+       protocol::Audits::WebMCPToolRejectionReasonEnum::ScanPending},
+  };
+
+  for (const auto& test_case : kTestCases) {
+    ReportWebMCPToolRejectionIssue(main_frame_host(), test_case.mojom_reason,
+                                   {"bookFlight", "cancelOrder"});
+
+    base::DictValue notification =
+        WaitForNotification("Audits.issueAdded", true);
+    EXPECT_EQ(
+        notification.FindStrByDottedPath("issue.code"),
+        protocol::Audits::InspectorIssueCodeEnum::WebMCPToolRejectionIssue);
+    EXPECT_EQ(notification.FindStrByDottedPath(
+                  "issue.details.webMCPToolRejectionIssueDetails.reason"),
+              test_case.protocol_reason);
+    EXPECT_EQ(notification.FindStrByDottedPath(
+                  "issue.details.webMCPToolRejectionIssueDetails.frameId"),
+              main_frame_host()->devtools_frame_token().ToString());
+    const base::ListValue* tool_names = notification.FindListByDottedPath(
+        "issue.details.webMCPToolRejectionIssueDetails.toolNames");
+    ASSERT_TRUE(tool_names);
+    EXPECT_EQ(*tool_names,
+              base::ListValue().Append("bookFlight").Append("cancelOrder"));
+  }
 }
 
 IN_PROC_BROWSER_TEST_F(DevToolsIssueStorageBrowserTest,

@@ -789,6 +789,26 @@ experimental domain Audits
       # The frame that triggered the issue.
       Page.FrameId frameId
 
+  # Represents the reason a set of WebMCP script tools was rejected.
+  type WebMCPToolRejectionReason extends string
+    enum
+      Unspecified
+      Security
+      Throttling
+      Quality
+      ScanPending
+
+  # Details for issues about WebMCP script tools that were rejected and not
+  # exposed to an agent.
+  type WebMCPToolRejectionIssueDetails extends object
+    properties
+      # Reason why the tool set was rejected.
+      WebMCPToolRejectionReason reason
+      # Names of the rejected tools.
+      array of string toolNames
+      # The frame that declared the rejected tools.
+      Page.FrameId frameId
+
   # A unique identifier for the type of issue. Each type may use one of the
   # optional fields in InspectorIssueDetails to convey more specific
   # information about the kind of issue.
@@ -827,6 +847,7 @@ experimental domain Audits
       LazyLoadImageIssue
       WebInstallIssue
       ViewportFitCoverMissingSafeAreaInsetTopIssue
+      WebMCPToolRejectionIssue
 
   # This struct holds a list of optional fields with additional information
   # specific to the kind of issue. When adding a new issue code, please also
@@ -865,6 +886,7 @@ experimental domain Audits
       optional LazyLoadImageIssueDetails lazyLoadImageIssueDetails
       optional WebInstallIssueDetails webInstallIssueDetails
       optional ViewportFitCoverMissingSafeAreaInsetTopIssueDetails viewportFitCoverMissingSafeAreaInsetTopIssueDetails
+      optional WebMCPToolRejectionIssueDetails webMCPToolRejectionIssueDetails
 
   # A unique id for a DevTools inspector issue. Allows other entities (e.g.
   # exceptions, CDP message, console messages, etc.) to reference an issue.

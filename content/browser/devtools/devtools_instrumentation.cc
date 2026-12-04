@@ -453,6 +453,47 @@ std::unique_ptr<protocol::Audits::InspectorIssue> BuildWebInstallIssue(
       .Build();
 }
 
+protocol::Audits::WebMCPToolRejectionReason WebMCPToolRejectionReasonToProtocol(
+    blink::mojom::WebMCPToolRejectionReason reason) {
+  namespace WebMCPToolRejectionReasonEnum =
+      protocol::Audits::WebMCPToolRejectionReasonEnum;
+  switch (reason) {
+    case blink::mojom::WebMCPToolRejectionReason::kUnspecified:
+      return WebMCPToolRejectionReasonEnum::Unspecified;
+    case blink::mojom::WebMCPToolRejectionReason::kSecurity:
+      return WebMCPToolRejectionReasonEnum::Security;
+    case blink::mojom::WebMCPToolRejectionReason::kThrottling:
+      return WebMCPToolRejectionReasonEnum::Throttling;
+    case blink::mojom::WebMCPToolRejectionReason::kQuality:
+      return WebMCPToolRejectionReasonEnum::Quality;
+    case blink::mojom::WebMCPToolRejectionReason::kScanPending:
+      return WebMCPToolRejectionReasonEnum::ScanPending;
+  }
+  NOTREACHED();
+}
+
+std::unique_ptr<protocol::Audits::InspectorIssue> BuildWebMCPToolRejectionIssue(
+    RenderFrameHostImpl* frame,
+    const blink::mojom::WebMCPToolRejectionIssueDetailsPtr& issue_details) {
+  auto web_mcp_tool_rejection_issue_details =
+      protocol::Audits::WebMCPToolRejectionIssueDetails::Create()
+          .SetReason(WebMCPToolRejectionReasonToProtocol(issue_details->reason))
+          .SetToolNames(std::make_unique<protocol::Array<protocol::String>>(
+              issue_details->tool_names))
+          .SetFrameId(frame->devtools_frame_token().ToString())
+          .Build();
+  auto protocol_issue_details =
+      protocol::Audits::InspectorIssueDetails::Create()
+          .SetWebMCPToolRejectionIssueDetails(
+              std::move(web_mcp_tool_rejection_issue_details))
+          .Build();
+  return protocol::Audits::InspectorIssue::Create()
+      .SetCode(
+          protocol::Audits::InspectorIssueCodeEnum::WebMCPToolRejectionIssue)
+      .SetDetails(std::move(protocol_issue_details))
+      .Build();
+}
+
 protocol::Audits::EmailVerificationRequestIssueReason
 EmailVerificationRequestResultToProtocol(
     blink::mojom::EmailVerificationRequestResult result) {
@@ -2713,6 +2754,10 @@ void BuildAndReportBrowserInitiatedIssue(
         info->details->email_verification_request_details);
   } else if (info->code == blink::mojom::InspectorIssueCode::kWebInstallIssue) {
     issue = BuildWebInstallIssue(info->details->web_install_issue_details);
+  } else if (info->code ==
+             blink::mojom::InspectorIssueCode::kWebMCPToolRejectionIssue) {
+    issue = BuildWebMCPToolRejectionIssue(
+        frame, info->details->web_mcp_tool_rejection_issue_details);
   } else if (info->code == blink::mojom::InspectorIssueCode::kGenericIssue) {
     issue = BuildGenericIssue(info->details->generic_issue_details);
   } else {
