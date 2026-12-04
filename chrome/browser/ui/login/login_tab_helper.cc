@@ -115,23 +115,27 @@ void LoginTabHelper::DidFinishNavigation(
   challenge_ = navigation_handle->GetAuthChallengeInfo().value();
   network_anonymization_key_ =
       navigation_handle->GetIsolationInfo().network_anonymization_key();
+  const GURL url = navigation_handle->GetURL();
+
+  base::WeakPtr<LoginTabHelper> weak_this = weak_ptr_factory_.GetWeakPtr();
+  login_handler_.reset();
+  if (!weak_this) {
+    return;
+  }
 
   login_handler_ = CreateLoginHandler(
-      navigation_handle->GetAuthChallengeInfo().value(),
-      navigation_handle->GetWebContents(),
-      base::BindOnce(
-          &LoginTabHelper::HandleCredentials,
-          // Since the LoginTabHelper owns the |login_handler_| that calls this
-          // callback, it's safe to use base::Unretained here; the
-          // |login_handler_| cannot outlive its owning LoginTabHelper.
-          base::Unretained(this)));
-  login_handler_->ShowLoginPrompt(navigation_handle->GetURL());
+      challenge_, web_contents(),
+      base::BindOnce(&LoginTabHelper::HandleCredentials, weak_this));
+  login_handler_->ShowLoginPrompt(url);
+  if (!weak_this) {
+    return;
+  }
 
   // If the challenge comes from a proxy, the URL should be hidden in the
   // omnibox to avoid origin confusion. Call DidChangeVisibleSecurityState() to
   // trigger the omnibox to update, picking up the result of ShouldDisplayURL().
   if (challenge_.is_proxy) {
-    navigation_handle->GetWebContents()->DidChangeVisibleSecurityState();
+    web_contents()->DidChangeVisibleSecurityState();
   }
 }
 
@@ -226,7 +230,11 @@ std::unique_ptr<LoginHandler> LoginTabHelper::CreateLoginHandler(
 
 void LoginTabHelper::HandleCredentials(
     const std::optional<net::AuthCredentials>& credentials) {
+  base::WeakPtr<LoginTabHelper> weak_this = weak_ptr_factory_.GetWeakPtr();
   login_handler_.reset();
+  if (!weak_this) {
+    return;
+  }
 
   if (credentials.has_value()) {
     content::StoragePartition* storage_partition =

@@ -2,9 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
 #include <string>
+#include <utility>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/ui/blocked_content/popunder_preventer.h"
 #include "chrome/browser/ui/dialogs/browser_dialogs.h"
@@ -28,7 +31,7 @@ namespace {
 
 // This class prompts the user for credentials and returns the result to
 // `auth_required_callback`.
-class LoginHandlerViews : public LoginHandler {
+class LoginHandlerViews final : public LoginHandler {
  public:
   LoginHandlerViews(
       const net::AuthChallengeInfo& auth_info,
@@ -66,13 +69,13 @@ class LoginHandlerViewsDialog : public views::DialogDelegate {
   // one of these methods is called, whichever comes first, each object must
   // release pointers to the other.
   LoginHandlerViewsDialog(LoginHandlerViews* handler,
-                          content::WebContents* web_contents,
                           const std::u16string& authority,
                           const std::u16string& explanation,
                           LoginHandler::LoginModelData* login_model_data);
   LoginHandlerViewsDialog(const LoginHandlerViewsDialog&) = delete;
   LoginHandlerViewsDialog& operator=(const LoginHandlerViewsDialog&) = delete;
 
+  void Show(content::WebContents* web_contents);
   void CloseDialog();
 
   // views::DialogDelegate:
@@ -103,6 +106,10 @@ LoginHandlerViews::LoginHandlerViews(
       popunder_preventer_(std::make_unique<PopunderPreventer>(web_contents)) {}
 
 LoginHandlerViews::~LoginHandlerViews() {
+  // Unregister and invalidate weak pointers before closing the dialog so
+  // re-entrant callbacks cannot observe this handler while it is being
+  // destroyed.
+  PrepareForDestruction();
   // LoginHandler cannot call CloseDialog because the subclass will already have
   // been destructed.
   CloseDialog();
@@ -127,25 +134,30 @@ bool LoginHandlerViews::BuildViewImpl(const std::u16string& authority,
   if (!manager || !manager->delegate()) {
     return false;
   }
-  dialog_ = new LoginHandlerViewsDialog(this, web_contents(), authority,
-                                        explanation, login_model_data);
-  return true;
+  base::WeakPtr<LoginHandler> weak_this = GetWeakPtr();
+  dialog_ = new LoginHandlerViewsDialog(this, authority, explanation,
+                                        login_model_data);
+  dialog_->Show(web_contents());
+  return weak_this && dialog_ != nullptr;
 }
 
 void LoginHandlerViews::CloseDialog() {
+  // Detach members before closing the dialog or destroying
+  // `popunder_preventer_`, as either may synchronously re-enter or destroy
+  // `this`. Moving `popunder_preventer_` first preserves teardown order (close
+  // dialog before restoring any popunder).
+  std::unique_ptr<PopunderPreventer> popunder_preventer =
+      std::move(popunder_preventer_);
   // The hosting widget may have been freed.
-  if (dialog_) {
-    dialog_->CloseDialog();
-    dialog_ = nullptr;
+  if (LoginHandlerViewsDialog* dialog = std::exchange(dialog_, nullptr)) {
+    dialog->CloseDialog();
   }
-  popunder_preventer_ = nullptr;
 }
 
 }  // namespace
 
 LoginHandlerViewsDialog::LoginHandlerViewsDialog(
     LoginHandlerViews* handler,
-    content::WebContents* web_contents,
     const std::u16string& authority,
     const std::u16string& explanation,
     LoginHandler::LoginModelData* login_model_data)
@@ -177,14 +189,28 @@ LoginHandlerViewsDialog::LoginHandlerViewsDialog(
   // browser window, so the view may be destroyed after the password manager.
   // The view listens for model destruction and unobserves accordingly.
   login_view_ = new LoginView(authority, explanation, login_model_data);
-  widget_ = constrained_window::ShowWebModalDialogViews(this, web_contents);
+}
+
+void LoginHandlerViewsDialog::Show(content::WebContents* web_contents) {
+  views::Widget* widget =
+      constrained_window::ShowWebModalDialogViews(this, web_contents);
+  if (!handler_) {
+    // The dialog was closed or the LoginHandler was destroyed while showing.
+    if (!widget->IsClosed()) {
+      widget->Close();
+    }
+    return;
+  }
+  if (!widget->IsClosed()) {
+    widget_ = widget;
+  }
 }
 
 void LoginHandlerViewsDialog::CloseDialog() {
   handler_ = nullptr;
   // The hosting widget may have been freed.
-  if (widget_) {
-    widget_->Close();
+  if (views::Widget* widget = std::exchange(widget_, nullptr)) {
+    widget->Close();
   }
 }
 

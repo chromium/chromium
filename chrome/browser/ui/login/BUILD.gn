@@ -99,6 +99,7 @@ if (!is_android) {
       "//net:test_support",
       "//services/network/public/cpp",
       "//services/network/public/mojom",
+      "//ui/base",
       "//url",
     ]
   }
@@ -109,6 +110,7 @@ source_set("unit_tests") {
   sources = [ "login_handler_unittest.cc" ]
   deps = [
     ":login",
+    "//base/test:test_support",
     "//chrome/test:test_support",
     "//chrome/test/base:chrome_render_view_host_test_harness",
     "//content/test:test_support",

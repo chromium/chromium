@@ -74,22 +74,12 @@ LoginHandler::LoginModelData::LoginModelData(
 }
 
 LoginHandler::~LoginHandler() {
-  auto& login_handlers = GetAllLoginHandlers();
-  for (auto it = login_handlers.begin(); it != login_handlers.end(); ++it) {
-    if (it->get() == this) {
-      login_handlers.erase(it);
-      break;
-    }
-  }
+  PrepareForDestruction();
 
   password_manager::HttpAuthManager* http_auth_manager =
       GetHttpAuthManagerForLogin();
   if (http_auth_manager) {
     http_auth_manager->OnPasswordFormDismissed();
-  }
-
-  if (!WasAuthHandled()) {
-    auth_required_callback_.Reset();
   }
 }
 
@@ -150,6 +140,11 @@ void LoginHandler::SetAuth(std::u16string_view username,
     }
   }
 
+  // Release `logger` before notifying other handlers or closing the dialog, as
+  // either may synchronously destroy `web_contents_` and its `LogManager`.
+  logger.reset();
+
+  base::WeakPtr<LoginHandler> weak_this = weak_factory_.GetWeakPtr();
   content::LoginDelegate::LoginAuthRequiredCallback callback =
       std::move(auth_required_callback_);
 
@@ -158,25 +153,39 @@ void LoginHandler::SetAuth(std::u16string_view username,
   // they were created avoids races where remaining dialogs in the same tab may
   // be briefly displayed to the user before they are removed.
   if (web_contents_) {
-    NotifyAuthSupplied(username, password);
+    NotifyAuthSupplied(credentials.username(), credentials.password());
+    if (!weak_this) {
+      return;
+    }
   }
   CloseContents();
+  if (!weak_this) {
+    return;
+  }
   std::move(callback).Run(std::move(credentials));
 }
 
 void LoginHandler::CancelAuth(bool notify_others) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M162);
   if (WasAuthHandled()) {
     return;
   }
 
+  base::WeakPtr<LoginHandler> weak_this = weak_factory_.GetWeakPtr();
   content::LoginDelegate::LoginAuthRequiredCallback callback =
       std::move(auth_required_callback_);
 
   if (notify_others) {
     NotifyAuthCancelled();
+    if (!weak_this) {
+      return;
+    }
   }
 
   CloseContents();
+  if (!weak_this) {
+    return;
+  }
   std::move(callback).Run(std::nullopt);
 }
 
@@ -199,54 +208,101 @@ void LoginHandler::NotifyAuthSupplied(std::u16string_view username,
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M162);
   CHECK(WasAuthHandled(), base::NotFatalUntil::M162);
 
-  // Intentionally make a copy to avoid issues with iterator invalidation.
-  LoginHandlerVector vec = GetAllLoginHandlers();
-  for (auto& weak_login_handler : vec) {
-    if (weak_login_handler && weak_login_handler.get() != this) {
-      weak_login_handler->OtherHandlerFinished(/*supplied=*/true, this,
-                                               username, password);
-    }
-  }
+  NotifyOtherHandlers(/*supplied=*/true, weak_factory_.GetWeakPtr(),
+                      web_contents_, auth_info_, username, password);
 }
 
 void LoginHandler::NotifyAuthCancelled() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M162);
   CHECK(WasAuthHandled(), base::NotFatalUntil::M162);
 
+  NotifyOtherHandlers(/*supplied=*/false, weak_factory_.GetWeakPtr(),
+                      web_contents_, auth_info_, /*username=*/{},
+                      /*password=*/{});
+}
+
+void LoginHandler::PrepareForDestruction() {
+  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M162);
+  std::erase_if(GetAllLoginHandlers(),
+                [this](const base::WeakPtr<LoginHandler>& handler) {
+                  return !handler || handler.get() == this;
+                });
+  weak_factory_.InvalidateWeakPtrs();
+  auth_required_callback_.Reset();
+}
+
+// static
+void LoginHandler::NotifyOtherHandlers(
+    bool supplied,
+    base::WeakPtr<LoginHandler> source_handler,
+    base::WeakPtr<content::WebContents> source_web_contents,
+    const net::AuthChallengeInfo& source_auth_info,
+    std::u16string_view username,
+    std::u16string_view password) {
+  if (!source_web_contents) {
+    return;
+  }
+  const LoginHandlerVector& all_handlers = GetAllLoginHandlers();
+  if (all_handlers.empty() ||
+      (all_handlers.size() == 1 &&
+       all_handlers.front().get() == source_handler.get())) {
+    return;
+  }
+
+  content::RenderFrameHost* source_main_frame =
+      source_web_contents->GetPrimaryMainFrame();
+  content::StoragePartition* source_partition =
+      source_main_frame ? source_main_frame->GetStoragePartition() : nullptr;
+  if (!source_partition) {
+    return;
+  }
+  content::BrowserContext* source_browser_context =
+      source_web_contents->GetBrowserContext();
+
+  // Snapshot source metadata, credentials, and the handler list onto the stack
+  // before notifying peers, since peer teardown may synchronously destroy
+  // `source_handler`, `source_web_contents`, or the view backing `username` and
+  // `password`. Keep notifying the remaining handlers even if that happens, so
+  // that matching prompts in other tabs are not left open.
+  // `source_browser_context` and `source_partition` are only compared by
+  // identity in OtherHandlerFinished() and are never dereferenced.
+  const net::AuthChallengeInfo auth_info_copy = source_auth_info;
+  const std::u16string username_copy(username);
+  const std::u16string password_copy(password);
   // Intentionally make a copy to avoid issues with iterator invalidation.
-  LoginHandlerVector vec = GetAllLoginHandlers();
+  LoginHandlerVector vec = all_handlers;
   for (auto& weak_login_handler : vec) {
-    if (weak_login_handler && weak_login_handler.get() != this) {
-      weak_login_handler->OtherHandlerFinished(/*supplied=*/false, this,
-                                               /*username=*/{},
-                                               /*password=*/{});
+    if (weak_login_handler &&
+        weak_login_handler.get() != source_handler.get()) {
+      weak_login_handler->OtherHandlerFinished(supplied, source_browser_context,
+                                               source_partition, auth_info_copy,
+                                               username_copy, password_copy);
     }
   }
 }
 
-void LoginHandler::OtherHandlerFinished(bool supplied,
-                                        LoginHandler* other_handler,
-                                        std::u16string_view username,
-                                        std::u16string_view password) {
+void LoginHandler::OtherHandlerFinished(
+    bool supplied,
+    content::BrowserContext* source_browser_context,
+    content::StoragePartition* source_partition,
+    const net::AuthChallengeInfo& source_auth_info,
+    std::u16string_view username,
+    std::u16string_view password) {
   // Break out early if we aren't interested in the notification.
-  if (!web_contents_ || WasAuthHandled()) {
+  if (!web_contents_ || !source_browser_context || !source_partition ||
+      WasAuthHandled()) {
     return;
   }
 
   // Only listen to notifications within a single BrowserContext.
-  if (other_handler->web_contents() &&
-      other_handler->web_contents()->GetBrowserContext() !=
-          web_contents_->GetBrowserContext()) {
+  if (source_browser_context != web_contents_->GetBrowserContext()) {
     return;
   }
-
-  // We should never dispatch to self.
-  CHECK(other_handler != this, base::NotFatalUntil::M162);
 
   // Only handle notification for the identical auth info. When comparing
   // AuthChallengeInfos, ignore path because the same credentials can be used
   // for different paths.
-  if (!auth_info().MatchesExceptPath(other_handler->auth_info())) {
+  if (!auth_info().MatchesExceptPath(source_auth_info)) {
     return;
   }
 
@@ -254,19 +310,14 @@ void LoginHandler::OtherHandlerFinished(bool supplied,
   // TODO(crbug.com/40202416): Getting the StoragePartition from the WebContents
   // is fine for now, but we'll need to plumb frame information to LoginHandler
   // as part of removing the multi-WebContents architecture.
-  content::StoragePartition* source_partition =
-      other_handler->web_contents() ? other_handler->web_contents()
-                                          ->GetPrimaryMainFrame()
-                                          ->GetStoragePartition()
-                                    : nullptr;
+  content::RenderFrameHost* main_frame = web_contents_->GetPrimaryMainFrame();
   content::StoragePartition* partition =
-      web_contents()->GetPrimaryMainFrame()->GetStoragePartition();
-  if (!source_partition || source_partition != partition) {
+      main_frame ? main_frame->GetStoragePartition() : nullptr;
+  if (source_partition != partition) {
     return;
   }
 
-  // Set or cancel the auth in this handler. Defer an event loop iteration to
-  // avoid potential reentrancy issues.
+  // Set or cancel the auth in this handler.
   if (supplied) {
     SetAuth(username, password);
   } else {

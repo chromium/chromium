@@ -27,6 +27,11 @@
 
 class GURL;
 
+namespace content {
+class BrowserContext;
+class StoragePartition;
+}  // namespace content
+
 // This is the base implementation for the OS-specific classes that prompt for
 // authentication information.
 class LoginHandler : public content::LoginDelegate {
@@ -64,12 +69,12 @@ class LoginHandler : public content::LoginDelegate {
   static std::vector<LoginHandler*> GetAllLoginHandlersForTest();
 
   // Resend the request with authentication credentials.
-  // This function can be called from either thread.
+  // Must be called on the UI thread.
   void SetAuth(std::u16string_view username, std::u16string_view password);
 
   // Display the error page without asking for credentials again. Setting
   // `notify_others` to `true` will close all other login handlers as well.
-  // This function can be called from either thread.
+  // Must be called on the UI thread.
   void CancelAuth(bool notify_others);
 
   // Who/where/what asked for the authentication.
@@ -92,18 +97,26 @@ class LoginHandler : public content::LoginDelegate {
                              const std::u16string& explanation,
                              LoginModelData* login_model_data) = 0;
 
-  // Closes the native dialog.
+  // Closes the native dialog. May synchronously destroy `this`.
   virtual void CloseDialog() = 0;
 
   // Notify observers that authentication is needed.
   virtual void NotifyAuthNeeded();
 
-  // Notify observers that authentication is supplied.
+  // Notify observers that authentication is supplied. May synchronously destroy
+  // `this`.
   virtual void NotifyAuthSupplied(std::u16string_view username,
                                   std::u16string_view password);
 
-  // Notify observers that authentication is cancelled.
+  // Notify observers that authentication is cancelled. May synchronously
+  // destroy `this`.
   virtual void NotifyAuthCancelled();
+
+  // Unregisters this handler from the global handler list, invalidates weak
+  // pointers, and resets any pending auth callback. Subclasses that close
+  // native UI in their destructors should call this first to avoid re-entrancy
+  // while partially destroyed.
+  void PrepareForDestruction();
 
   base::WeakPtr<LoginHandler> GetWeakPtr() {
     return weak_factory_.GetWeakPtr();
@@ -113,12 +126,26 @@ class LoginHandler : public content::LoginDelegate {
   FRIEND_TEST_ALL_PREFIXES(LoginHandlerTest, DialogStringsAndRealm);
   FRIEND_TEST_ALL_PREFIXES(LoginHandlerTest, MakeInputForPasswordManager);
 
+  // Notifies all other active handlers that a handler finished, snapshotting
+  // source state before iteration so traversal remains safe, and reaches every
+  // remaining handler, if `source_handler` or `source_web_contents` is
+  // synchronously destroyed.
+  static void NotifyOtherHandlers(
+      bool supplied,
+      base::WeakPtr<LoginHandler> source_handler,
+      base::WeakPtr<content::WebContents> source_web_contents,
+      const net::AuthChallengeInfo& source_auth_info,
+      std::u16string_view username,
+      std::u16string_view password);
+
   // When any handler finishes, called on every other handler. |username| and
   // |password| are only valid if |supplied| is true. If |supplied| is false
   // then the handler was cancelled. This gives |this| handler the opportunity
   // to dismiss itself if it was waiting for the same authentication.
   void OtherHandlerFinished(bool supplied,
-                            LoginHandler* other_handler,
+                            content::BrowserContext* source_browser_context,
+                            content::StoragePartition* source_partition,
+                            const net::AuthChallengeInfo& source_auth_info,
                             std::u16string_view username,
                             std::u16string_view password);
 
