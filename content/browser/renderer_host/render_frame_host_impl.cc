@@ -16855,6 +16855,11 @@ bool RenderFrameHostImpl::DidCommitNavigationInternal(
           static_cast<int>(frame_tree_node_->current_replication_state()
                                .insecure_request_policy));
       SCOPED_CRASH_KEY_BOOL("SameDocIRP", "is_main_frame", !GetParent());
+      SCOPED_CRASH_KEY_BOOL("SameDocIRP", "was_bfcache_restored",
+                            document_associated_data_->was_bfcache_restored());
+      SCOPED_CRASH_KEY_BOOL(
+          "SameDocIRP", "was_prerender_activated",
+          document_associated_data_->was_prerender_activated());
       SCOPED_CRASH_KEY_NUMBER("SameDocIRP", "lifecycle",
                               static_cast<int>(lifecycle_state()));
       SCOPED_CRASH_KEY_STRING256("SameDocIRP", "url", params->url.spec());
@@ -16882,6 +16887,11 @@ bool RenderFrameHostImpl::DidCommitNavigationInternal(
               base::span(frame_tree_node_->current_replication_state()
                              .insecure_navigations_set)));
       SCOPED_CRASH_KEY_BOOL("SameDocINS", "is_main_frame", !GetParent());
+      SCOPED_CRASH_KEY_BOOL("SameDocINS", "was_bfcache_restored",
+                            document_associated_data_->was_bfcache_restored());
+      SCOPED_CRASH_KEY_BOOL(
+          "SameDocINS", "was_prerender_activated",
+          document_associated_data_->was_prerender_activated());
       SCOPED_CRASH_KEY_NUMBER("SameDocINS", "lifecycle",
                               static_cast<int>(lifecycle_state()));
       SCOPED_CRASH_KEY_STRING256("SameDocINS", "url", params->url.spec());
@@ -20087,6 +20097,11 @@ void RenderFrameHostImpl::SetLifecycleState(LifecycleStateImpl new_state) {
   // If the RenderFrameHost is restored from BackForwardCache or is part of a
   // prerender activation, update states of all the children to kActive.
   if (new_state == LifecycleStateImpl::kActive) {
+    if (lifecycle_state_ == LifecycleStateImpl::kInBackForwardCache) {
+      document_associated_data_->set_was_restored_from_bfcache();
+    } else if (lifecycle_state_ == LifecycleStateImpl::kPrerendering) {
+      document_associated_data_->set_was_prerender_activated();
+    }
     if (lifecycle_state_ == LifecycleStateImpl::kPendingCommit ||
         lifecycle_state_ == LifecycleStateImpl::kSpeculative) {
       // Newly-created documents shouldn't have children, as child creation

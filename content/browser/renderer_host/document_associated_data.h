@@ -75,6 +75,14 @@ class CONTENT_EXPORT DocumentAssociatedData : public base::SupportsUserData {
   bool dom_content_loaded() const { return dom_content_loaded_; }
   void MarkDomContentLoaded() { dom_content_loaded_ = true; }
 
+  // Temporary activation history for the SameDocIRP/SameDocINS crash keys.
+  // TODO(crbug.com/40580002): Remove with the DumpWithoutCrashing diagnostics.
+  bool was_bfcache_restored() const { return was_bfcache_restored_; }
+  void set_was_restored_from_bfcache() { was_bfcache_restored_ = true; }
+
+  bool was_prerender_activated() const { return was_prerender_activated_; }
+  void set_was_prerender_activated() { was_prerender_activated_ = true; }
+
   // Indicates whether a discard request has been dispatched for the current
   // document. Note that marking a document as discarded must not clear
   // DocumentUserData or PageUserData, as the RenderFrameHostImpl and PageImpl
@@ -272,6 +280,9 @@ class CONTENT_EXPORT DocumentAssociatedData : public base::SupportsUserData {
   const blink::DocumentToken token_;
   std::unique_ptr<PageImpl> owned_page_;
   bool dom_content_loaded_ = false;
+  // Activation history survives same-document navigations and page activations.
+  bool was_bfcache_restored_ = false;
+  bool was_prerender_activated_ = false;
   bool is_discarded_ = false;
   std::optional<GURL> pending_did_finish_load_url_for_prerendering_;
   bool pending_did_stop_loading_for_prerendering_ = false;

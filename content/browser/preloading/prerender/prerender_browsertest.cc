@@ -12840,6 +12840,52 @@ class PrerenderBackForwardCacheBrowserTest : public PrerenderBrowserTest {
 };
 
 IN_PROC_BROWSER_TEST_F(PrerenderBackForwardCacheBrowserTest,
+                       DocumentActivationHistory) {
+  const GURL initial_url = GetUrl("/empty.html");
+  const GURL prerendering_url = GetUrl("/title1.html");
+  auto expect_history = [](RenderFrameHostImpl* rfh, bool was_bfcache_restored,
+                           bool was_prerender_activated) {
+    const auto& data = rfh->document_associated_data();
+    EXPECT_EQ(was_bfcache_restored, data.was_bfcache_restored());
+    EXPECT_EQ(was_prerender_activated, data.was_prerender_activated());
+  };
+
+  ASSERT_TRUE(NavigateToURL(shell(), initial_url));
+  RenderFrameHostImplWrapper initial_rfh(current_frame_host());
+  expect_history(initial_rfh.get(), false, false);
+
+  PrerenderHostId host_id = AddPrerender(prerendering_url);
+  RenderFrameHostImplWrapper prerender_rfh(
+      GetPrerenderedMainFrameHost(host_id));
+  expect_history(prerender_rfh.get(), false, false);
+
+  test::PrerenderHostObserver host_observer(*web_contents(), prerendering_url);
+  NavigatePrimaryPage(prerendering_url);
+  ASSERT_TRUE(host_observer.was_activated());
+  ASSERT_EQ(prerender_rfh.get(), current_frame_host());
+  expect_history(prerender_rfh.get(), false, true);
+  ASSERT_TRUE(initial_rfh->IsInBackForwardCache());
+  expect_history(initial_rfh.get(), false, false);
+
+  ASSERT_TRUE(HistoryGoBack(web_contents()));
+  ASSERT_EQ(initial_rfh.get(), current_frame_host());
+  expect_history(initial_rfh.get(), true, false);
+  ASSERT_TRUE(prerender_rfh->IsInBackForwardCache());
+  expect_history(prerender_rfh.get(), false, true);
+
+  ASSERT_TRUE(HistoryGoForward(web_contents()));
+  ASSERT_EQ(prerender_rfh.get(), current_frame_host());
+  expect_history(prerender_rfh.get(), true, true);
+
+  ASSERT_TRUE(
+      NavigateToURL(shell(), prerendering_url.Resolve("#same-document")));
+  expect_history(current_frame_host(), true, true);
+
+  ASSERT_TRUE(NavigateToURL(shell(), GetUrl("/title2.html")));
+  expect_history(current_frame_host(), false, false);
+}
+
+IN_PROC_BROWSER_TEST_F(PrerenderBackForwardCacheBrowserTest,
                        SessionStorageAfterBackNavigation) {
   const GURL initial_url = GetUrl("/prerender/session_storage.html");
   const GURL prerendering_url =
