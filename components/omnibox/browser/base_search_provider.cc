@@ -17,6 +17,7 @@
 #include "base/functional/bind.h"
 #include "base/i18n/case_conversion.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "components/google/core/common/google_util.h"
@@ -543,19 +544,42 @@ std::u16string BaseSearchProvider::GetFillIntoEdit(
 }
 
 void BaseSearchProvider::SetDeletionURL(const std::string& deletion_url,
+                                        const TemplateURL* template_url,
                                         AutocompleteMatch* match) {
-  if (deletion_url.empty())
+  if (deletion_url.empty()) {
     return;
+  }
 
   TemplateURLService* template_url_service = client_->GetTemplateURLService();
-  if (!template_url_service ||
-      !template_url_service->GetDefaultSearchProvider())
+  if (!template_url_service || !template_url) {
     return;
-  GURL url =
-      template_url_service->GetDefaultSearchProvider()->GenerateSearchURL(
-          template_url_service->search_terms_data());
-  url = url.DeprecatedGetOriginAsURL().Resolve(deletion_url);
-  if (url.is_valid()) {
+  }
+
+  const SearchTermsData& search_terms_data =
+      template_url_service->search_terms_data();
+  GURL search_url = template_url->GenerateSearchURL(search_terms_data);
+  GURL url = search_url.DeprecatedGetOriginAsURL().Resolve(deletion_url);
+  const bool is_same_origin_http = url.is_valid() &&
+                                   url.SchemeIsHTTPOrHTTPS() &&
+                                   url::IsSameOriginWith(url, search_url);
+
+  if (!search::TemplateURLIsGoogle(template_url, search_terms_data)) {
+    SuggestDeletionUrlThirdPartyStatus status =
+        SuggestDeletionUrlThirdPartyStatus::kInvalidOrNonHttp;
+    if (is_same_origin_http) {
+      status = SuggestDeletionUrlThirdPartyStatus::kSameOrigin;
+    } else if (url.is_valid() && url.SchemeIsHTTPOrHTTPS()) {
+      status = SuggestDeletionUrlThirdPartyStatus::kCrossOrigin;
+    }
+    base::UmaHistogramEnumeration("Omnibox.SuggestDeletionUrl.ThirdPartyStatus",
+                                  status);
+  }
+
+  const bool is_valid_deletion_url =
+      base::FeatureList::IsEnabled(omnibox::kOmniboxValidateDeletionUrl)
+          ? is_same_origin_http
+          : url.is_valid();
+  if (is_valid_deletion_url) {
     match->RecordAdditionalInfo(BaseSearchProvider::kDeletionUrlKey,
                                 url.spec());
     match->deletable = true;
@@ -587,7 +611,7 @@ void BaseSearchProvider::AddMatchToMap(
                              result.should_prefetch() ? kTrue : kFalse);
   match.RecordAdditionalInfo(kShouldPrerenderKey,
                              result.should_prerender() ? kTrue : kFalse);
-  SetDeletionURL(result.deletion_url(), &match);
+  SetDeletionURL(result.deletion_url(), template_url, &match);
   if (mark_as_deletable)
     match.deletable = true;
 

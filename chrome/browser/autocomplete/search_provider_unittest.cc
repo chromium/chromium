@@ -27,6 +27,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/to_string.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -535,7 +536,10 @@ void BaseSearchProviderTest::QueryForInputAndWaitForFetcherResponses(
 
   if (!default_fetcher_response.empty()) {
     test_url_loader_factory_.AddResponse(
-        base::StrCat({"https://defaultturl2/", base::EscapePath(text8)}),
+        default_t_url_->suggestions_url_ref().ReplaceSearchTerms(
+            TemplateURLRef::SearchTermsArgs(text),
+            TemplateURLServiceFactory::GetForProfile(profile_.get())
+                ->search_terms_data()),
         default_fetcher_response);
   }
   if (!keyword_fetcher_response.empty()) {
@@ -3845,8 +3849,56 @@ TEST_F(SearchProviderTest, XSSIGuardedJSONParsing_ValidResponses) {
 }
 
 // Test that deletion url gets set on an AutocompleteMatch when available for a
-// personalized query or a personalized URL.
+// personalized query or a personalized URL from Google.
 TEST_F(SearchProviderTest, ParseDeletionUrl) {
+  // Non-Google default search provider allows same-origin HTTP(S) deletion URLs
+  // and rejects cross-origin ones, emitting the third-party histogram.
+  {
+    base::HistogramTester histogram_tester;
+    QueryForInputAndWaitForFetcherResponses(
+        u"a", /*in_keyword_mode=*/false,
+        "[\"a\",[\"ab\", \"www.amazon.com\"],[],[],"
+        "{\"google:suggesttype\":[\"PERSONALIZED_QUERY\","
+        "\"PERSONALIZED_NAVIGATION\"],"
+        "\"google:suggestrelevance\":[2, 1],"
+        "\"google:suggestdetail\":[{\"du\":"
+        "\"/complete/deleteitems?delq=ab&client=chrome&deltok=xsrf124\"}, "
+        "{\"du\":"
+        "\"https://example.com/complete/deleteitems?delq=www.amazon.com\"}]}]",
+        std::string());
+    ASSERT_GE(provider_->matches().size(), 3U);
+    EXPECT_EQ(
+        "http://defaultturl/complete/deleteitems"
+        "?delq=ab&client=chrome&deltok=xsrf124",
+        provider_->matches()[1].GetAdditionalInfoForDebugging("deletion_url"));
+    EXPECT_TRUE(provider_->matches()[2]
+                    .GetAdditionalInfoForDebugging("deletion_url")
+                    .empty());
+    histogram_tester.ExpectBucketCount(
+        "Omnibox.SuggestDeletionUrl.ThirdPartyStatus",
+        BaseSearchProvider::SuggestDeletionUrlThirdPartyStatus::kSameOrigin, 1);
+    histogram_tester.ExpectBucketCount(
+        "Omnibox.SuggestDeletionUrl.ThirdPartyStatus",
+        BaseSearchProvider::SuggestDeletionUrlThirdPartyStatus::kCrossOrigin,
+        1);
+    histogram_tester.ExpectTotalCount(
+        "Omnibox.SuggestDeletionUrl.ThirdPartyStatus", 2);
+  }
+
+  // Configure Google as the default search provider.
+  TemplateURLData google_template_url_data;
+  google_template_url_data.SetShortName(u"g");
+  google_template_url_data.SetURL(
+      "https://www.google.com/search?q={searchTerms}");
+  google_template_url_data.suggestions_url =
+      "https://www.google.com/complete/{searchTerms}";
+
+  TemplateURLService* turl_model =
+      TemplateURLServiceFactory::GetForProfile(profile_.get());
+  default_t_url_ =
+      turl_model->Add(std::make_unique<TemplateURL>(google_template_url_data));
+  turl_model->SetUserSelectedDefaultSearchProvider(default_t_url_);
+
   struct Match {
     std::string_view contents;
     std::string_view deletion_url;
@@ -3856,9 +3908,9 @@ TEST_F(SearchProviderTest, ParseDeletionUrl) {
   static constexpr Match kEmptyMatch = {kNotApplicable, std::string_view(),
                                         std::nullopt};
   static constexpr auto url = std::to_array<const char*>({
-      "http://defaultturl/complete/deleteitems"
+      "https://www.google.com/complete/deleteitems"
       "?delq=ab&client=chrome&deltok=xsrf124",
-      "http://defaultturl/complete/deleteitems"
+      "https://www.google.com/complete/deleteitems"
       "?delq=www.amazon.com&client=chrome&deltok=xsrf123",
   });
 
@@ -3886,6 +3938,25 @@ TEST_F(SearchProviderTest, ParseDeletionUrl) {
           { "ac", "", omnibox::AutocompleteMatchType::kSearchSuggest },
           { "amazon.com", url[1],
              omnibox::AutocompleteMatchType::kNavsuggestPersonalized },
+          kEmptyMatch,
+        }),
+      },
+      // Cross-origin or non-HTTPS deletion URLs on a personalized query or
+      // navigation should be ignored.
+      { "a",
+        "[\"a\",[\"ab\",\"www.amazon.com\"],[],[],"
+        "{\"google:suggesttype\":[\"PERSONALIZED_QUERY\","
+         "\"PERSONALIZED_NAVIGATION\"],"
+        "\"google:suggestrelevance\":[2, 1],"
+        "\"google:suggestdetail\":[{\"du\":"
+        "\"http://127.0.0.1:8080/complete/deleteitems\"}, {\"du\":"
+        "\"https://example.com/complete/deleteitems\"}]}]",
+        std::to_array<Match>({
+          { "a", "", omnibox::AutocompleteMatchType::kSearchWhatYouTyped },
+          { "ab", "", omnibox::AutocompleteMatchType::kSearchSuggest },
+          { "amazon.com", "",
+             omnibox::AutocompleteMatchType::kNavsuggestPersonalized },
+          kEmptyMatch,
           kEmptyMatch,
         }),
       },
@@ -3925,6 +3996,7 @@ TEST_F(SearchProviderTest, ParseDeletionUrl) {
       // clang-format on
   };
 
+  base::HistogramTester google_histogram_tester;
   for (const auto& test_case : kCases) {
     QueryForInputAndWaitForFetcherResponses(ASCIIToUTF16(test_case.input_text),
                                             false, test_case.response_json,
@@ -3945,6 +4017,46 @@ TEST_F(SearchProviderTest, ParseDeletionUrl) {
                 matches[j].GetAdditionalInfoForDebugging("deletion_url"));
     }
   }
+
+  google_histogram_tester.ExpectTotalCount(
+      "Omnibox.SuggestDeletionUrl.ThirdPartyStatus", 0);
+
+  // Non-Google keyword providers resolve relative deletion URLs against their
+  // own search URL origin (even when the default search provider is Google),
+  // reject cross-origin ones, and emit the third-party histogram.
+  ClearAllResults();
+  base::HistogramTester keyword_histogram_tester;
+  QueryForInputAndWaitForFetcherResponses(
+      u"k a", /*in_keyword_mode=*/true, std::string(),
+      "[\"a\",[\"ab\",\"www.amazon.com\"],[],[],"
+      "{\"google:suggesttype\":[\"PERSONALIZED_QUERY\","
+      "\"PERSONALIZED_NAVIGATION\"],"
+      "\"google:suggestrelevance\":[2, 1],"
+      "\"google:suggestdetail\":[{\"du\":"
+      "\"/complete/deleteitems?delq=ab\"}, {\"du\":"
+      "\"http://127.0.0.1:8080/complete/deleteitems\"}]}]");
+  bool found_ab = false;
+  bool found_amazon = false;
+  for (const auto& match : provider_->matches()) {
+    if (match.contents == u"ab") {
+      found_ab = true;
+      EXPECT_EQ("http://keyword/complete/deleteitems?delq=ab",
+                match.GetAdditionalInfoForDebugging("deletion_url"));
+    } else if (match.contents == u"amazon.com") {
+      found_amazon = true;
+      EXPECT_TRUE(match.GetAdditionalInfoForDebugging("deletion_url").empty());
+    }
+  }
+  EXPECT_TRUE(found_ab);
+  EXPECT_TRUE(found_amazon);
+  keyword_histogram_tester.ExpectBucketCount(
+      "Omnibox.SuggestDeletionUrl.ThirdPartyStatus",
+      BaseSearchProvider::SuggestDeletionUrlThirdPartyStatus::kSameOrigin, 1);
+  keyword_histogram_tester.ExpectBucketCount(
+      "Omnibox.SuggestDeletionUrl.ThirdPartyStatus",
+      BaseSearchProvider::SuggestDeletionUrlThirdPartyStatus::kCrossOrigin, 1);
+  keyword_histogram_tester.ExpectTotalCount(
+      "Omnibox.SuggestDeletionUrl.ThirdPartyStatus", 2);
 }
 
 // Tests that all conditions must be met to send the current page URL in the

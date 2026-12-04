@@ -4570,6 +4570,24 @@ Keep consistent with active providers. Doesn't need to include every provider in
   </summary>
 </histogram>
 
+<histogram name="Omnibox.SuggestDeletionUrl.ThirdPartyStatus"
+    enum="SuggestDeletionUrlThirdPartyStatus" expires_after="2027-05-30">
+  <owner>ender@google.com</owner>
+  <owner>chrome-desktop-search@google.com</owner>
+  <summary>
+    Records the validation status (same-origin HTTP(S), cross-origin HTTP(S), or
+    invalid/non-HTTP(S)) of a suggestion deletion URL supplied by a third-party
+    (non-Google) search engine when resolved against the suggesting
+    TemplateURL's search URL origin.
+
+    Emitted whenever a search suggestion or navigation match with a non-empty
+    deletion URL is built (or rebuilt from cached suggestions) for a non-Google
+    TemplateURL, regardless of whether `OmniboxValidateDeletionUrl` is enabled.
+    Not emitted when the deletion URL is empty, when the TemplateURL or
+    TemplateURLService is unavailable, or for Google search engines.
+  </summary>
+</histogram>
+
 <histogram name="Omnibox.SuggestionShown.ClientSummarizedResultType"
     enum="ClientSummarizedResultType" expires_after="2027-05-23">
   <owner>khalidpeer@chromium.org</owner>

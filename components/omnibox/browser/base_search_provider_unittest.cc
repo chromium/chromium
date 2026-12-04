@@ -13,6 +13,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/omnibox/browser/actions/omnibox_action_in_suggest.h"
@@ -95,6 +96,7 @@ class TestBaseSearchProvider : public BaseSearchProvider {
   MOCK_METHOD2(Start,
                void(const AutocompleteInput& input, bool minimal_changes));
   using BaseSearchProvider::AddMatchToMap;
+  using BaseSearchProvider::kDeletionUrlKey;
 
   void AddMatch(const AutocompleteMatch& match) { matches_.push_back(match); }
 
@@ -988,4 +990,167 @@ TEST_F(BaseSearchProviderTest, EntityImageMustBeHostedBySearchEngine) {
       EXPECT_TRUE(match.image_dominant_color.empty());
     }
   }
+}
+
+TEST_F(BaseSearchProviderTest, DeletionUrlValidation) {
+  struct {
+    const char* search_url;
+    const char* suggestions_url;
+    const char* deletion_url;
+    const char* expected_deletion_url;
+    std::optional<BaseSearchProvider::SuggestDeletionUrlThirdPartyStatus>
+        expected_status;
+  } kCases[] = {
+      // Relative and same-origin HTTPS deletion URLs for Google are allowed and
+      // do not emit the third-party histogram.
+      {"https://www.google.com/search?q={searchTerms}",
+       "https://www.google.com/complete/search?q={searchTerms}",
+       "/complete/deleteitems?delq=test",
+       "https://www.google.com/complete/deleteitems?delq=test", std::nullopt},
+      {"https://www.google.com/search?q={searchTerms}",
+       "https://www.google.com/complete/search?q={searchTerms}",
+       "https://www.google.com/complete/deleteitems?delq=test",
+       "https://www.google.com/complete/deleteitems?delq=test", std::nullopt},
+      // Cross-origin, loopback, private-network, protocol-relative,
+      // scheme-downgraded, or non-HTTP(S) deletion URLs are rejected for
+      // Google without emitting the third-party histogram.
+      {"https://www.google.com/search?q={searchTerms}",
+       "https://www.google.com/complete/search?q={searchTerms}",
+       "http://127.0.0.1:8080/delete?q=test", "", std::nullopt},
+      {"https://www.google.com/search?q={searchTerms}",
+       "https://www.google.com/complete/search?q={searchTerms}",
+       "http://192.168.1.1/delete?q=test", "", std::nullopt},
+      {"https://www.google.com/search?q={searchTerms}",
+       "https://www.google.com/complete/search?q={searchTerms}",
+       "https://example.com/delete?q=test", "", std::nullopt},
+      {"https://www.google.com/search?q={searchTerms}",
+       "https://www.google.com/complete/search?q={searchTerms}",
+       "//127.0.0.1/delete?q=test", "", std::nullopt},
+      {"https://www.google.com/search?q={searchTerms}",
+       "https://www.google.com/complete/search?q={searchTerms}",
+       "http://www.google.com/complete/deleteitems?delq=test", "",
+       std::nullopt},
+      {"https://www.google.com/search?q={searchTerms}",
+       "https://www.google.com/complete/search?q={searchTerms}",
+       "blob:https://www.google.com/delete", "", std::nullopt},
+      // Non-Google search engines allow same-origin HTTP(S) deletion URLs and
+      // emit the third-party histogram.
+      {"https://example.com/search?q={searchTerms}",
+       "https://example.com/suggest?q={searchTerms}",
+       "/complete/deleteitems?delq=test",
+       "https://example.com/complete/deleteitems?delq=test",
+       BaseSearchProvider::SuggestDeletionUrlThirdPartyStatus::kSameOrigin},
+      {"https://example.com/search?q={searchTerms}",
+       "https://example.com/suggest?q={searchTerms}",
+       "https://example.com/complete/deleteitems?delq=test",
+       "https://example.com/complete/deleteitems?delq=test",
+       BaseSearchProvider::SuggestDeletionUrlThirdPartyStatus::kSameOrigin},
+      // Non-Google search engines reject cross-origin and invalid/non-HTTP(S)
+      // deletion URLs and emit the corresponding third-party histogram bucket.
+      {"https://example.com/search?q={searchTerms}",
+       "https://example.com/suggest?q={searchTerms}",
+       "https://other.com/delete?q=test", "",
+       BaseSearchProvider::SuggestDeletionUrlThirdPartyStatus::kCrossOrigin},
+      {"https://example.com/search?q={searchTerms}",
+       "https://example.com/suggest?q={searchTerms}",
+       "http://example.com/delete?q=test", "",
+       BaseSearchProvider::SuggestDeletionUrlThirdPartyStatus::kCrossOrigin},
+      {"https://example.com/search?q={searchTerms}",
+       "https://example.com/suggest?q={searchTerms}",
+       "blob:https://example.com/delete", "",
+       BaseSearchProvider::SuggestDeletionUrlThirdPartyStatus::
+           kInvalidOrNonHttp},
+      // Empty deletion URLs do not populate the match or emit histograms.
+      {"https://example.com/search?q={searchTerms}",
+       "https://example.com/suggest?q={searchTerms}", "", "", std::nullopt},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "search_url=" << test_case.search_url
+                 << " suggestions_url=" << test_case.suggestions_url
+                 << " deletion_url=" << test_case.deletion_url);
+
+    base::HistogramTester histogram_tester;
+    std::u16string query = u"weather";
+    SearchSuggestionParser::SuggestResult result(
+        query, omnibox::AutocompleteMatchType::kSearchSuggest,
+        omnibox::TYPE_QUERY,
+        /*subtypes=*/{}, query, /*match_contents_prefix=*/u"",
+        /*annotation=*/std::u16string(), test_case.deletion_url,
+        /*from_keyword=*/false,
+        /*navigational_intent=*/omnibox::NAV_INTENT_NONE,
+        /*relevance=*/1300, /*relevance_from_server=*/true,
+        /*should_prefetch=*/false, /*should_prerender=*/false,
+        /*input_text=*/query);
+
+    TemplateURLData data;
+    data.SetURL(test_case.search_url);
+    data.suggestions_url = test_case.suggestions_url;
+    auto turl = std::make_unique<TemplateURL>(data);
+
+    TestBaseSearchProvider::MatchMap map;
+    provider_->AddMatchToMap(
+        result, AutocompleteInput(), turl.get(),
+        client_->GetTemplateURLService()->search_terms_data(),
+        TemplateURLRef::NO_SUGGESTION_CHOSEN, /*mark_as_deletable=*/false,
+        /*in_keyword_mode=*/false, &map);
+    ASSERT_EQ(1U, map.size());
+    const AutocompleteMatch& match = map.begin()->second;
+
+    EXPECT_EQ(test_case.expected_deletion_url,
+              match.GetAdditionalInfoForDebugging(
+                  TestBaseSearchProvider::kDeletionUrlKey));
+    EXPECT_EQ(!std::string_view(test_case.expected_deletion_url).empty(),
+              match.deletable);
+
+    if (test_case.expected_status.has_value()) {
+      histogram_tester.ExpectUniqueSample(
+          "Omnibox.SuggestDeletionUrl.ThirdPartyStatus",
+          *test_case.expected_status, 1);
+    } else {
+      histogram_tester.ExpectTotalCount(
+          "Omnibox.SuggestDeletionUrl.ThirdPartyStatus", 0);
+    }
+  }
+}
+
+TEST_F(BaseSearchProviderTest, DeletionUrlValidationDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(omnibox::kOmniboxValidateDeletionUrl);
+
+  base::HistogramTester histogram_tester;
+  std::u16string query = u"weather";
+  SearchSuggestionParser::SuggestResult result(
+      query, omnibox::AutocompleteMatchType::kSearchSuggest,
+      omnibox::TYPE_QUERY,
+      /*subtypes=*/{}, query, /*match_contents_prefix=*/u"",
+      /*annotation=*/std::u16string(), "https://other.com/delete?q=test",
+      /*from_keyword=*/false,
+      /*navigational_intent=*/omnibox::NAV_INTENT_NONE,
+      /*relevance=*/1300, /*relevance_from_server=*/true,
+      /*should_prefetch=*/false, /*should_prerender=*/false,
+      /*input_text=*/query);
+
+  TemplateURLData data;
+  data.SetURL("https://example.com/search?q={searchTerms}");
+  data.suggestions_url = "https://example.com/suggest?q={searchTerms}";
+  auto turl = std::make_unique<TemplateURL>(data);
+
+  TestBaseSearchProvider::MatchMap map;
+  provider_->AddMatchToMap(
+      result, AutocompleteInput(), turl.get(),
+      client_->GetTemplateURLService()->search_terms_data(),
+      TemplateURLRef::NO_SUGGESTION_CHOSEN, /*mark_as_deletable=*/false,
+      /*in_keyword_mode=*/false, &map);
+  ASSERT_EQ(1U, map.size());
+  const AutocompleteMatch& match = map.begin()->second;
+
+  EXPECT_EQ("https://other.com/delete?q=test",
+            match.GetAdditionalInfoForDebugging(
+                TestBaseSearchProvider::kDeletionUrlKey));
+  EXPECT_TRUE(match.deletable);
+  histogram_tester.ExpectUniqueSample(
+      "Omnibox.SuggestDeletionUrl.ThirdPartyStatus",
+      BaseSearchProvider::SuggestDeletionUrlThirdPartyStatus::kCrossOrigin, 1);
 }
