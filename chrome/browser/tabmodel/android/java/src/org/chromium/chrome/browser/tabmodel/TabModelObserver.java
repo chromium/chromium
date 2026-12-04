@@ -295,6 +295,20 @@ public interface TabModelObserver {
      */
     default void onSplitTabRemoved(SplitTabId splitId, List<Tab> tabs) {}
 
+    /**
+     * Called when the visual data of a Split View in the {@link TabModel} changes.
+     *
+     * <p>Observers must not mutate Split Views in this method.
+     *
+     * @param splitId The {@link SplitTabId} of the Split View whose visual data changed.
+     * @param oldVisualData The {@link SplitTabVisualData} before the change.
+     * @param newVisualData The {@link SplitTabVisualData} after the change.
+     */
+    default void onSplitTabVisualsChanged(
+            SplitTabId splitId,
+            SplitTabVisualData oldVisualData,
+            SplitTabVisualData newVisualData) {}
+
     // Misc
 
     /**

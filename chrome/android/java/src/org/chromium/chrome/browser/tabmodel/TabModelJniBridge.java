@@ -13,6 +13,7 @@ import androidx.annotation.CallSuper;
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.CalledByNativeForTesting;
 import org.jni_zero.JniPtr;
 import org.jni_zero.JniType;
 import org.jni_zero.JniTypeToken;
@@ -843,6 +844,14 @@ public abstract class TabModelJniBridge implements TabModelInternal {
     @Override
     @CalledByNative
     public abstract void unsplit(@JniType("split_tabs::SplitTabId") SplitTabId splitTabId);
+
+    // TODO(crbug.com/585322789): Remove once TabListInterface::SetSplitTabVisualData() is added.
+    @CalledByNativeForTesting
+    private void setSplitTabVisualDataForTesting(
+            @JniType("split_tabs::SplitTabId") SplitTabId splitTabId,
+            @JniType("split_tabs::SplitTabVisualData") SplitTabVisualData visualData) {
+        setSplitTabVisualData(splitTabId, visualData);
+    }
 
     @CalledByNative
     private @JniType("std::optional<split_tabs::SplitTabVisualData>") @Nullable SplitTabVisualData

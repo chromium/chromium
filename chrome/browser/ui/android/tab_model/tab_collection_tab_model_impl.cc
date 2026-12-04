@@ -422,6 +422,34 @@ std::vector<TabAndroid*> TabCollectionTabModelImpl::Unsplit(
   return android_tabs;
 }
 
+std::optional<split_tabs::SplitTabVisualData>
+TabCollectionTabModelImpl::SetSplitTabVisualData(
+    const split_tabs::SplitTabId& split_id,
+    split_tabs::SplitTabVisualData visual_data) {
+  SplitTabCollection* split_collection =
+      tab_strip_collection_->GetSplitTabCollection(split_id);
+  CHECK(split_collection);
+
+  const double split_ratio = visual_data.split_ratio();
+
+  // Defense-in-depth for builds with Java assertions disabled (in
+  // assert-enabled builds, SplitTabVisualData's constructor asserts the same
+  // range). Negated range check also rejects NaN and infinities.
+  if (!(0.0 <= split_ratio && split_ratio <= 1.0)) {
+    return std::nullopt;
+  }
+
+  split_tabs::SplitTabVisualData* current_visual_data =
+      split_collection->data()->visual_data();
+  if (*current_visual_data == visual_data) {
+    return std::nullopt;
+  }
+
+  split_tabs::SplitTabVisualData old_visual_data = *current_visual_data;
+  *current_visual_data = std::move(visual_data);
+  return old_visual_data;
+}
+
 jni_zero::ScopedJavaLocalRef<JSplitTabData>
 TabCollectionTabModelImpl::GetSplitTabData(
     JNIEnv* env,

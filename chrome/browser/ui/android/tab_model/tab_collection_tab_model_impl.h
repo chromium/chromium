@@ -155,6 +155,18 @@ class TabCollectionTabModelImpl {
   // Returns an empty vector if `split_id` does not exist in this TabModel.
   std::vector<TabAndroid*> Unsplit(split_tabs::SplitTabId split_id);
 
+  // Updates the SplitTabVisualData for the Split View with `split_id`.
+  //
+  // `split_id`: Identifies the Split View to update; must exist in the model.
+  // `visual_data`: The new SplitTabVisualData; `split_ratio()` must be finite
+  //     and in [0.0, 1.0].
+  //
+  // Returns the previous SplitTabVisualData if `visual_data` is valid and
+  // changed, or std::nullopt otherwise.
+  std::optional<split_tabs::SplitTabVisualData> SetSplitTabVisualData(
+      const split_tabs::SplitTabId& split_id,
+      split_tabs::SplitTabVisualData visual_data);
+
   // Returns the Java SplitTabData for `split_id`, or nullptr if not found.
   jni_zero::ScopedJavaLocalRef<JSplitTabData> GetSplitTabData(
       JNIEnv* env,

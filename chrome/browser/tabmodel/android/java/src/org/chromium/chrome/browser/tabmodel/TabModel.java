@@ -733,6 +733,13 @@ public interface TabModel extends TabList {
     void unsplit(SplitTabId splitTabId);
 
     /**
+     * Updates the {@link SplitTabVisualData} for the Split View identified by {@code splitTabId}.
+     * {@code splitTabId} must exist in this {@link TabModel}. No-op if its visual data already
+     * equals {@code visualData}.
+     */
+    void setSplitTabVisualData(SplitTabId splitTabId, SplitTabVisualData visualData);
+
+    /**
      * Returns the {@link SplitTabData} for {@code splitTabId}, or {@code null} if {@code
      * splitTabId} does not exist in this {@link TabModel}.
      */

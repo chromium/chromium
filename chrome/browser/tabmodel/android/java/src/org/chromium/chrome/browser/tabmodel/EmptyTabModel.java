@@ -505,6 +505,9 @@ public class EmptyTabModel implements IncognitoTabModelInternal {
     public void unsplit(SplitTabId splitTabId) {}
 
     @Override
+    public void setSplitTabVisualData(SplitTabId splitTabId, SplitTabVisualData visualData) {}
+
+    @Override
     public @Nullable SplitTabData getSplitTabData(SplitTabId splitTabId) {
         return null;
     }

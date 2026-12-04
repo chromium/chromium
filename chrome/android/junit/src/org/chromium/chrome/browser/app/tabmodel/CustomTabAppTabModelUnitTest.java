@@ -560,10 +560,13 @@ public class CustomTabAppTabModelUnitTest {
         assertThrows(
                 UnsupportedOperationException.class,
                 () -> model.setTabGroupCollapsed(groupId, true, false));
-        assertThrows(UnsupportedOperationException.class, () -> model.unsplit(splitTabId));
         assertThrows(
                 UnsupportedOperationException.class,
                 () -> model.createSplit(singleTabList, splitVisualData));
+        assertThrows(UnsupportedOperationException.class, () -> model.unsplit(splitTabId));
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> model.setSplitTabVisualData(splitTabId, splitVisualData));
 
         model.destroy();
     }

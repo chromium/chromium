@@ -1791,6 +1791,29 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
     }
 
     @Override
+    public void setSplitTabVisualData(SplitTabId splitTabId, SplitTabVisualData visualData) {
+        assertOnUiThread();
+        if (mNativeTabCollectionTabModelImplPtr == null) return;
+
+        // Updating visual data does not add, remove, or reorder tabs in the flat tab list. Because
+        // mTabsList only caches the flat ordered List<Tab> (and PendingTabClosureManager only
+        // tracks that flat list), commitPendingClosures(), invalidateCache(), and
+        // mPendingTabClosureManager.resetState() are intentionally omitted here.
+        SplitTabVisualData oldVisualData =
+                TabCollectionTabModelImplJni.get()
+                        .setSplitTabVisualData(
+                                mNativeTabCollectionTabModelImplPtr, splitTabId, visualData);
+        if (oldVisualData == null) return;
+
+        for (TabModelObserver obs : mTabModelObservers) {
+            obs.onSplitTabVisualsChanged(splitTabId, oldVisualData, visualData);
+        }
+        // TODO(crbug.com/585323218): Persist updated split visual data in
+        // ModelTrackingOrchestrator via saveStructureSnapshot(), skipping intermediate updates
+        // during drag-resizing (only persist when a drag ends).
+    }
+
+    @Override
     public @Nullable SplitTabData getSplitTabData(SplitTabId splitTabId) {
         assertOnUiThread();
         return mNativeTabCollectionTabModelImplPtr == null
@@ -3260,6 +3283,12 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         List<Tab> unsplit(
                 JniPtr<NativeTabCollectionTabModelImpl> self,
                 @JniType("split_tabs::SplitTabId") SplitTabId splitTabId);
+
+        @JniType("std::optional<split_tabs::SplitTabVisualData>")
+        @Nullable SplitTabVisualData setSplitTabVisualData(
+                JniPtr<NativeTabCollectionTabModelImpl> self,
+                @JniType("split_tabs::SplitTabId") SplitTabId splitTabId,
+                @JniType("split_tabs::SplitTabVisualData") SplitTabVisualData visualData);
 
         @Nullable SplitTabData getSplitTabData(
                 JniPtr<NativeTabCollectionTabModelImpl> self,

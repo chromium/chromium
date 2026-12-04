@@ -5177,7 +5177,7 @@ public class TabCollectionTabModelImplTest {
 
     @Test
     @MediumTest
-    public void testCreateSplitAndUnsplit_IncognitoTabModel() {
+    public void testSplitView_IncognitoTabModel() {
         // Arrange:
         IncognitoNewTabPageStation incognitoPage =
                 mInitialPageStation.openNewIncognitoTabOrWindowFast();
@@ -5237,12 +5237,31 @@ public class TabCollectionTabModelImplTest {
         assertEquals(List.of(splitTabId), tab1Observer.mSplitTabIdChanges);
         assertEquals(List.of(splitTabId), tab2Observer.mSplitTabIdChanges);
 
+        // Act & Assert: setSplitTabVisualData
+        var updatedVisualData =
+                new SplitTabVisualData(SplitTabLayout.STACKED, visualData.getSplitRatio() + 0.1);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> incognitoModel.setSplitTabVisualData(splitTabId, updatedVisualData));
+        SplitTabData updatedSplitTabData =
+                ThreadUtils.runOnUiThreadBlocking(() -> incognitoModel.getSplitTabData(splitTabId));
+        assertNotNull(updatedSplitTabData);
+        assertEquals(updatedVisualData, updatedSplitTabData.visualData);
+        assertEquals(
+                List.of(
+                        new TestTabModelObserver.SplitTabAddedEvent(
+                                splitTabId, List.of(incognitoTab1, incognitoTab2), visualData),
+                        new TestTabModelObserver.SplitTabVisualsChangedEvent(
+                                splitTabId, visualData, updatedVisualData)),
+                modelObserver.mEvents);
+
         // Act & Assert: unsplit
         ThreadUtils.runOnUiThreadBlocking(() -> incognitoModel.unsplit(splitTabId));
         assertEquals(
                 List.of(
                         new TestTabModelObserver.SplitTabAddedEvent(
                                 splitTabId, List.of(incognitoTab1, incognitoTab2), visualData),
+                        new TestTabModelObserver.SplitTabVisualsChangedEvent(
+                                splitTabId, visualData, updatedVisualData),
                         new TestTabModelObserver.SplitTabRemovedEvent(
                                 splitTabId, List.of(incognitoTab1, incognitoTab2))),
                 modelObserver.mEvents);
@@ -5403,6 +5422,149 @@ public class TabCollectionTabModelImplTest {
         ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.unsplit(splitTabId));
 
         // Assert:
+        assertTrue(
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mRegularModel.isClosurePending(closedTab.getId())));
+        assertFalse(closedTab.isDestroyed());
+        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.cancelTabClosure(closedTab.getId()));
+        assertTabsInOrderAre(List.of(tab0, tab1, tab2, closedTab));
+    }
+
+    @Test
+    @MediumTest
+    public void testSetSplitTabVisualData_UpdateAndNotifyObservers() {
+        // Arrange:
+        Tab tab1 = createTab();
+        Tab tab2 = createTab();
+        var initialVisualData =
+                new SplitTabVisualData(
+                        SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
+        SplitTabId splitTabId =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mRegularModel.createSplit(List.of(tab1, tab2), initialVisualData));
+        assertNotNull(splitTabId);
+        var initialSplitTabData =
+                new SplitTabData(splitTabId, List.of(tab1, tab2), initialVisualData);
+        assertEquals(
+                initialSplitTabData,
+                ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.getSplitTabData(splitTabId)));
+
+        var modelObserver =
+                new TestTabModelObserver(
+                        /* onSplitTabRemovedCallback= */ null,
+                        /* onSplitTabVisualsChangedCallback= */ newVisualData -> {
+                            SplitTabData liveData = mRegularModel.getSplitTabData(splitTabId);
+                            assertNotNull(liveData);
+                            assertEquals(newVisualData, liveData.visualData);
+                        });
+        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.addObserver(modelObserver));
+        assertTrue(modelObserver.mEvents.isEmpty());
+
+        // Act & Assert: unchanged visual data is a no-op.
+        var unchangedVisualData =
+                new SplitTabVisualData(
+                        initialVisualData.getSplitLayout(), initialVisualData.getSplitRatio());
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mRegularModel.setSplitTabVisualData(splitTabId, unchangedVisualData));
+        assertEquals(
+                initialSplitTabData,
+                ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.getSplitTabData(splitTabId)));
+        assertTrue(modelObserver.mEvents.isEmpty());
+
+        // Act & Assert: layout-only update preserves ratio.
+        var layoutUpdatedVisualData =
+                new SplitTabVisualData(SplitTabLayout.STACKED, initialVisualData.getSplitRatio());
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mRegularModel.setSplitTabVisualData(splitTabId, layoutUpdatedVisualData));
+        assertEquals(
+                new SplitTabData(
+                        initialSplitTabData.splitId,
+                        initialSplitTabData.tabs,
+                        layoutUpdatedVisualData),
+                ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.getSplitTabData(splitTabId)));
+
+        // Act & Assert: ratio-only update preserves layout.
+        var ratioUpdatedVisualData =
+                new SplitTabVisualData(
+                        layoutUpdatedVisualData.getSplitLayout(),
+                        layoutUpdatedVisualData.getSplitRatio() + 0.1);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mRegularModel.setSplitTabVisualData(splitTabId, ratioUpdatedVisualData));
+        assertEquals(
+                new SplitTabData(
+                        initialSplitTabData.splitId,
+                        initialSplitTabData.tabs,
+                        ratioUpdatedVisualData),
+                ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.getSplitTabData(splitTabId)));
+
+        // Act & Assert: updating both layout and ratio notifies once atomically.
+        var layoutAndRatioUpdatedVisualData =
+                new SplitTabVisualData(SplitTabLayout.SIDE_BY_SIDE, 1.0);
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mRegularModel.setSplitTabVisualData(
+                                splitTabId, layoutAndRatioUpdatedVisualData));
+        assertEquals(
+                new SplitTabData(
+                        initialSplitTabData.splitId,
+                        initialSplitTabData.tabs,
+                        layoutAndRatioUpdatedVisualData),
+                ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.getSplitTabData(splitTabId)));
+        assertEquals(
+                List.of(
+                        new TestTabModelObserver.SplitTabVisualsChangedEvent(
+                                splitTabId, initialVisualData, layoutUpdatedVisualData),
+                        new TestTabModelObserver.SplitTabVisualsChangedEvent(
+                                splitTabId, layoutUpdatedVisualData, ratioUpdatedVisualData),
+                        new TestTabModelObserver.SplitTabVisualsChangedEvent(
+                                splitTabId,
+                                ratioUpdatedVisualData,
+                                layoutAndRatioUpdatedVisualData)),
+                modelObserver.mEvents);
+
+        // Cleanup:
+        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.removeObserver(modelObserver));
+    }
+
+    @Test
+    @MediumTest
+    public void testSetSplitTabVisualData_PreservePendingClosures() {
+        // Arrange:
+        Tab tab0 = getTabAt(/* index= */ 0);
+        Tab tab1 = createTab();
+        Tab tab2 = createTab();
+        Tab closedTab = createTab();
+        var initialVisualData =
+                new SplitTabVisualData(
+                        SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
+        SplitTabId splitTabId =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mRegularModel.createSplit(List.of(tab1, tab2), initialVisualData));
+        assertNotNull(splitTabId);
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mRegularModel
+                                .getTabRemover()
+                                .closeTabs(
+                                        TabClosureParams.closeTab(closedTab)
+                                                .allowUndo(true)
+                                                .build(),
+                                        /* allowDialog= */ false));
+        assertTrue(
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mRegularModel.isClosurePending(closedTab.getId())));
+
+        var updatedVisualData = new SplitTabVisualData(SplitTabLayout.STACKED, 0.3);
+
+        // Act:
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mRegularModel.setSplitTabVisualData(splitTabId, updatedVisualData));
+
+        // Assert:
+        SplitTabData splitTabData =
+                ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.getSplitTabData(splitTabId));
+        assertNotNull(splitTabData);
+        assertEquals(updatedVisualData, splitTabData.visualData);
         assertTrue(
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> mRegularModel.isClosurePending(closedTab.getId())));
@@ -5781,18 +5943,60 @@ public class TabCollectionTabModelImplTest {
             }
         }
 
+        private static final class SplitTabVisualsChangedEvent implements Event {
+            private final SplitTabId mSplitId;
+            private final SplitTabVisualData mOldVisualData;
+            private final SplitTabVisualData mNewVisualData;
+
+            SplitTabVisualsChangedEvent(
+                    SplitTabId splitId,
+                    SplitTabVisualData oldVisualData,
+                    SplitTabVisualData newVisualData) {
+                mSplitId = splitId;
+                mOldVisualData = oldVisualData;
+                mNewVisualData = newVisualData;
+            }
+
+            @Override
+            public boolean equals(@Nullable Object obj) {
+                return obj instanceof SplitTabVisualsChangedEvent other
+                        && Objects.equals(mSplitId, other.mSplitId)
+                        && Objects.equals(mOldVisualData, other.mOldVisualData)
+                        && Objects.equals(mNewVisualData, other.mNewVisualData);
+            }
+
+            @Override
+            public int hashCode() {
+                return Objects.hash(mSplitId, mOldVisualData, mNewVisualData);
+            }
+        }
+
         /** Recorded observer events in invocation order. */
         private final List<Event> mEvents = new ArrayList<>();
 
         /** Optional callback invoked during {@link #onSplitTabRemoved} to assert live state. */
         private final @Nullable Runnable mOnSplitTabRemovedCallback;
 
+        /**
+         * Optional callback invoked during {@link #onSplitTabVisualsChanged} to assert live state.
+         */
+        private final @Nullable Callback<SplitTabVisualData> mOnSplitTabVisualsChangedCallback;
+
         TestTabModelObserver() {
-            this(/* onSplitTabRemovedCallback= */ null);
+            this(
+                    /* onSplitTabRemovedCallback= */ null,
+                    /* onSplitTabVisualsChangedCallback= */ null);
         }
 
         TestTabModelObserver(@Nullable Runnable onSplitTabRemovedCallback) {
+            this(onSplitTabRemovedCallback, /* onSplitTabVisualsChangedCallback= */ null);
+        }
+
+        TestTabModelObserver(
+                @Nullable Runnable onSplitTabRemovedCallback,
+                @Nullable Callback<SplitTabVisualData> onSplitTabVisualsChangedCallback) {
             mOnSplitTabRemovedCallback = onSplitTabRemovedCallback;
+            mOnSplitTabVisualsChangedCallback = onSplitTabVisualsChangedCallback;
         }
 
         @Override
@@ -5811,6 +6015,17 @@ public class TabCollectionTabModelImplTest {
             mEvents.add(new SplitTabRemovedEvent(splitId, tabs));
             if (mOnSplitTabRemovedCallback != null) {
                 mOnSplitTabRemovedCallback.run();
+            }
+        }
+
+        @Override
+        public void onSplitTabVisualsChanged(
+                SplitTabId splitId,
+                SplitTabVisualData oldVisualData,
+                SplitTabVisualData newVisualData) {
+            mEvents.add(new SplitTabVisualsChangedEvent(splitId, oldVisualData, newVisualData));
+            if (mOnSplitTabVisualsChangedCallback != null) {
+                mOnSplitTabVisualsChangedCallback.onResult(newVisualData);
             }
         }
     }

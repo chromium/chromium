@@ -291,6 +291,16 @@ ActivityType TabModelJniBridge::GetActivityTypeForTesting() {
   return activity_type();
 }
 
+void TabModelJniBridge::SetSplitTabVisualDataForTesting(
+    const split_tabs::SplitTabId& split_id,
+    const split_tabs::SplitTabVisualData& visual_data) {
+  CHECK_IS_TEST();
+  JNIEnv* env = AttachCurrentThread();
+  ScopedJavaLocalRef<jobject> jobj = java_object_.get(env);
+  Java_TabModelJniBridge_setSplitTabVisualDataForTesting(  // IN-TEST
+      env, jobj, split_id, visual_data);
+}
+
 void TabModelJniBridge::AddTabListInterfaceObserver(
     TabListInterfaceObserver* observer) {
   // If a first observer is being added then instantiate an observer bridge.

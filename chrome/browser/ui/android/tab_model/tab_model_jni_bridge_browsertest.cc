@@ -246,6 +246,13 @@ class MockTabListInterfaceObserver : public TabListInterfaceObserver {
                split_tabs::SplitTabId split_id,
                const std::vector<tabs::TabInterface*>& tabs),
               (override));
+  MOCK_METHOD(void,
+              OnSplitTabVisualsChanged,
+              (TabListInterface & tab_list,
+               split_tabs::SplitTabId split_id,
+               const split_tabs::SplitTabVisualData& old_visual_data,
+               const split_tabs::SplitTabVisualData& new_visual_data),
+              (override));
 };
 
 IN_PROC_BROWSER_TEST_F(TabModelJniBridgeTest, ObserverOnTabAddedIndex) {
@@ -1047,6 +1054,49 @@ IN_PROC_BROWSER_TEST_F(TabModelJniBridgeTest,
 
   // Act:
   tab_list->CloseTab(tab_a->GetHandle());
+}
+
+IN_PROC_BROWSER_TEST_F(TabModelJniBridgeTest,
+                       ObserverOnSplitTabVisualsChanged) {
+  chrome::android::ScopedJavaDrivenFeatureForTesting enable_split_view(
+      chrome::android::kEnableAndroidSplitView, true);
+
+  // Arrange:
+  TabListInterface* tab_list = GetTabListInterface();
+  ASSERT_TRUE(tab_list);
+
+  tabs::TabInterface* tab_a = tab_list->GetTab(/*index=*/0);
+  tabs::TabInterface* tab_b =
+      tab_list->OpenTab(GURL("about:blank"), /*index=*/-1);
+  ASSERT_TRUE(tab_a);
+  ASSERT_TRUE(tab_b);
+
+  const split_tabs::SplitTabVisualData initial_visual_data(
+      split_tabs::SplitTabLayout::kSideBySide, /*split_ratio=*/0.4);
+  std::optional<split_tabs::SplitTabId> split_id = tab_list->CreateSplit(
+      {tab_a->GetHandle(), tab_b->GetHandle()}, initial_visual_data);
+  ASSERT_TRUE(split_id.has_value());
+
+  testing::StrictMock<MockTabListInterfaceObserver> observer;
+  base::ScopedObservation<TabListInterface, TabListInterfaceObserver>
+      observation(&observer);
+  observation.Observe(tab_list);
+
+  const split_tabs::SplitTabVisualData updated_visual_data(
+      split_tabs::SplitTabLayout::kStacked, /*split_ratio=*/0.7);
+  EXPECT_CALL(observer, OnSplitTabVisualsChanged(testing::Ref(*tab_list),
+                                                 *split_id, initial_visual_data,
+                                                 updated_visual_data))
+      .WillOnce([&] {
+        EXPECT_EQ(tab_list->GetSplitTabVisualData(*split_id),
+                  updated_visual_data);
+      });
+
+  // Act:
+  bridge()->SetSplitTabVisualDataForTesting(*split_id, updated_visual_data);
+
+  // Assert:
+  EXPECT_EQ(tab_list->GetSplitTabVisualData(*split_id), updated_visual_data);
 }
 
 }  // namespace

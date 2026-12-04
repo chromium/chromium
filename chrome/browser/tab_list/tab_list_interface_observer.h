@@ -119,8 +119,6 @@ class TabListInterfaceObserver : public base::CheckedObserver {
   // `split_id`: Identifies the Split View whose visual data changed.
   // `old_visual_data`: The visual data before the change.
   // `new_visual_data`: The visual data after the change.
-  //
-  // TODO(crbug.com/585322669): Support this notification on Android.
   virtual void OnSplitTabVisualsChanged(
       TabListInterface& tab_list,
       split_tabs::SplitTabId split_id,
