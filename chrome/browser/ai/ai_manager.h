@@ -287,6 +287,8 @@ class AIManager : public base::SupportsUserData::Data,
       UseCaseResolver resolver,
       std::optional<mojo_base::ProtoWrapper> wrapper);
 
+  class PrefillingSession;
+
   template <typename ContextBoundObjectType,
             typename ContextBoundObjectReceiverInterface,
             typename ClientRemoteInterface,
@@ -308,7 +310,7 @@ class AIManager : public base::SupportsUserData::Data,
       CreateOptionsPtrType options,
       optimization_guide::MultimodalMessage initial_request,
       mojo::Remote<ClientRemoteInterface> client_remote,
-      std::unique_ptr<optimization_guide::OnDeviceSession> session,
+      base::WeakPtr<PrefillingSession> prefilling_session,
       std::optional<optimization_guide::InputSizeInTokens> initial_input_size);
 
   template <typename ContextBoundObjectType,
@@ -318,7 +320,7 @@ class AIManager : public base::SupportsUserData::Data,
   void OnInitialInputSet(
       CreateOptionsPtrType options,
       mojo::Remote<ClientRemoteInterface> client_remote,
-      std::unique_ptr<optimization_guide::OnDeviceSession> session,
+      base::WeakPtr<PrefillingSession> prefilling_session,
       base::expected<size_t, optimization_guide::OnDeviceError> result);
 
   // May show user education UI when an on-device model session is created.
