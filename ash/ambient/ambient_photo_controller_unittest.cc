@@ -106,16 +106,6 @@ class AmbientPhotoControllerTest : public AmbientAshTestBase {
     return result;
   }
 
-  const ::ambient::PhotoCacheEntry* GetCacheEntryAtIndex(int cache_index,
-                                                         bool backup = false) {
-    const auto& files = backup ? GetBackupCachedFiles() : GetCachedFiles();
-    auto it = files.find(cache_index);
-    if (it == files.end())
-      return nullptr;
-    else
-      return &(it->second);
-  }
-
   void WriteCacheDataBlocking(int cache_index,
                               std::string image,
                               const std::string* details = nullptr,
