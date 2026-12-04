@@ -87,7 +87,7 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
 
   if (enable_quarantine_) {
     // Already enabled, explicitly purging an existing instance.
-    PurgeInternal(0);
+    PurgeAllInternal();
     PA_CHECK(slots_.empty());
     slots_.shrink_to_fit();
   }
@@ -96,8 +96,12 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
   enable_quarantine_ = config.enable_quarantine;
   zap_max_ = config.zap_max;
   leak_on_destruction_ = config.leak_on_destruction;
-  purge_headroom_percent_ = static_cast<uint8_t>(
-      std::min(config.purge_headroom_percent, kMaxPurgeHeadroomPercent));
+  if constexpr (kHasCapacityLimit) {
+    capacity_limit_.branch_capacity_in_bytes.store(
+        config.branch_capacity_in_bytes, std::memory_order_relaxed);
+    capacity_limit_.purge_headroom_percent = static_cast<uint8_t>(
+        std::min(config.purge_headroom_percent, kMaxPurgeHeadroomPercent));
+  }
   bool old_pause_in_between_tasks = pause_in_between_tasks_;
   bool old_exclude_non_ipc_tasks = exclude_non_ipc_tasks_;
   bool old_purge_control_enabled = enable_task_controlled_purge_ ||
@@ -142,8 +146,6 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
       }
     }
   }
-  branch_capacity_in_bytes_ = config.branch_capacity_in_bytes;
-  capacity_unlimited_ = config.capacity_unlimited;
 
   // This bucket index can be invalid if "Neutral" distribution is in use,
   // but value here is only for comparison and should be safe.
@@ -183,10 +185,12 @@ bool SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
       largest_bucket_index_ < size_details.bucket_index()) [[unlikely]] {
     return false;
   }
-  const size_t slot_size = size_details.slot_size();
-  const size_t capacity_in_bytes = GetCapacityInBytes();
-  if (capacity_in_bytes < slot_size) [[unlikely]] {
-    return false;
+  if constexpr (kHasCapacityLimit) {
+    const size_t slot_size = size_details.slot_size();
+    const size_t capacity_in_bytes = GetCapacityInBytes();
+    if (capacity_in_bytes < slot_size) [[unlikely]] {
+      return false;
+    }
   }
   return true;
 }
@@ -197,7 +201,7 @@ template <bool thread_bound,
 void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
     Purge() {
   ScopedGuardIfNeeded<kThreadBound> guard(lock_);
-  PurgeInternal(0);
+  PurgeAllInternal();
   slots_.shrink_to_fit();
   PA_DCHECK(slots_.capacity() == 0);
 }
@@ -251,39 +255,53 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
     Traits::AllocatorInterface::Zap(allocator_root_, unit, zap_max_);
   };
 
-  if (capacity_unlimited_) {
+  if constexpr (!kHasCapacityLimit) {
     ScopedGuardIfNeeded<kThreadBound> guard(lock_);
     slots_.emplace_back(unit);
     update_stats_and_zap();
     return;
+  } else {
+    const size_t capacity_in_bytes =
+        capacity_limit_.branch_capacity_in_bytes.load(
+            std::memory_order_relaxed);
+    if (capacity_in_bytes < slot_size) [[unlikely]] {
+      // Even if this branch dequarantines all entries held by it, this entry
+      // cannot fit within the capacity.
+      Traits::AllocatorInterface::Free(allocator_root_, unit);
+      root_->quarantine_miss_count_.fetch_add(1u, std::memory_order_relaxed);
+      return;
+    }
+
+    ScopedGuardIfNeeded<kThreadBound> guard(lock_);
+
+    // Dequarantine some entries as required.
+    size_t target_size_in_bytes = capacity_in_bytes - slot_size;
+    if (capacity_limit_.purge_headroom_percent &&
+        branch_size_in_bytes_ > target_size_in_bytes) {
+      // The branch is full: make room for subsequent entries as well, so that
+      // the next quarantined entries don't each need to dequarantine entries.
+      const size_t headroom_in_bytes =
+          capacity_in_bytes / 100 * capacity_limit_.purge_headroom_percent;
+      target_size_in_bytes -= std::min(target_size_in_bytes, headroom_in_bytes);
+    }
+    PurgeInternal</*kFullPurge=*/false>(target_size_in_bytes);
+
+    RandomlyInsertIntoList(unit);
+    update_stats_and_zap();
   }
+}
 
-  const size_t capacity_in_bytes =
-      branch_capacity_in_bytes_.load(std::memory_order_relaxed);
-  if (capacity_in_bytes < slot_size) [[unlikely]] {
-    // Even if this branch dequarantines all entries held by it, this entry
-    // cannot fit within the capacity.
-    Traits::AllocatorInterface::Free(allocator_root_, unit);
-    root_->quarantine_miss_count_.fetch_add(1u, std::memory_order_relaxed);
-    return;
-  }
-
-  ScopedGuardIfNeeded<kThreadBound> guard(lock_);
-
-  // Dequarantine some entries as required.
-  size_t target_size_in_bytes = capacity_in_bytes - slot_size;
-  if (purge_headroom_percent_ && branch_size_in_bytes_ > target_size_in_bytes) {
-    // The branch is full: make room for subsequent entries as well, so that
-    // the next quarantined entries don't each need to dequarantine entries.
-    const size_t headroom_in_bytes =
-        capacity_in_bytes / 100 * purge_headroom_percent_;
-    target_size_in_bytes -= std::min(target_size_in_bytes, headroom_in_bytes);
-  }
-  PurgeInternal(target_size_in_bytes);
-
-  // Put the entry onto the list and swap it with a randomly chosen slot so that
-  // the quarantine list remains shuffled. This is not uniformly random, but
-  // sufficiently random.
+template <bool thread_bound,
+          QuarantineTarget quarantine_target,
+          typename Traits>
+PA_ALWAYS_INLINE void
+SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
+    RandomlyInsertIntoList(const Traits::QuarantineUnit& unit)
+  requires kHasCapacityLimit
+{
+  // Put the entry onto the list and swap it with a randomly chosen slot so
+  // that the quarantine list remains shuffled. This is not uniformly random,
+  // but sufficiently random.
   //
   // The simpler formulation:
   //   slots_.push_back({
@@ -297,9 +315,9 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
   //    `slots_.size()` is only known at runtime.
   // 2. `std::swap(slots_[random_index], slots_.back())` copies
   //    `slots_[random_index]` to a temporary variable on the stack, and reads
-  //    `slots_.back()` back from memory (as a single 16-byte load) right after
-  //    `push_back()` wrote it (as two 8-byte stores), instead of reusing
-  //    `slot_start` and `bucket_index` from CPU registers:
+  //    `slots_.back()` back from memory (as a single 16-byte load) right
+  //    after `push_back()` wrote it (as two 8-byte stores), instead of
+  //    reusing `slot_start` and `bucket_index` from CPU registers:
   //      xorl    %edx, %edx
   //      divq    %rsi                   # %rdx = RandUint32() % slots_.size()
   //      shlq    $0x4, %rdx
@@ -336,42 +354,47 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
   QuarantineSlot& random_slot = slots_[random_index];
   slots_.back() = random_slot;
   random_slot = QuarantineSlot(unit);
-  update_stats_and_zap();
 }
 
 template <bool thread_bound,
           QuarantineTarget quarantine_target,
           typename Traits>
+void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
+    PurgeAllInternal() {
+  PurgeInternal</*kFullPurge=*/true>(0);
+}
+
+template <bool thread_bound,
+          QuarantineTarget quarantine_target,
+          typename Traits>
+template <bool kFullPurge>
 PA_ALWAYS_INLINE void
 SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
-    PurgeInternal(size_t target_size_in_bytes,
-                  [[maybe_unused]] bool for_destruction) {
+    PurgeInternal(size_t target_size_in_bytes) {
+  if constexpr (kFullPurge) {
+    PA_DCHECK(target_size_in_bytes == 0);
+  }
   if (g_no_purge.load(std::memory_order_relaxed)) {
     return;
   }
 
   // This is the common case when called from `Quarantine()` while the branch
   // is not full, or at the end of a task that didn't quarantine anything.
-  if (branch_size_in_bytes_ <= target_size_in_bytes) {
-    // A full purge (e.g. at the end of a task) is a good time to publish stats.
-    if (target_size_in_bytes == 0) {
+  if constexpr (kFullPurge) {
+    if (branch_size_in_bytes_ == 0) {
+      // A full purge (e.g. at the end of a task) is a good time to publish
+      // stats.
       PublishStats();
+      return;
     }
-    return;
+  } else {
+    if (branch_size_in_bytes_ <= target_size_in_bytes) {
+      return;
+    }
   }
 
   size_t freed_count = 0;
   size_t freed_size_in_bytes = 0;
-
-  // During a bulk full purge (`target_size_in_bytes == 0`, e.g. end-of-task),
-  // once `ThreadCache` buckets already hold at least half their limit, bypass
-  // `ThreadCache` insertion and batch-free the remaining cold slots directly
-  // through `BatchFreeQueue`. This avoids repeatedly overflowing buckets,
-  // walking freelists in `ClearBucket()`, and evicting warm cached slots, while
-  // keeping single-slot/small purges on the lock-free `ThreadCache` path.
-  const bool avoid_tcache_overflow =
-      kThreadBound && quarantine_target == QuarantineTarget::kMiracleObjects &&
-      target_size_in_bytes == 0 && slots_.size() >= Traits::kBatchFreeQueueSize;
 
   // Releasing a slot typically writes to its first bytes, which may have left
   // the CPU cache during the task. A full purge releases all slots, so it
@@ -381,11 +404,13 @@ SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
   auto dequarantine_loop =
       [&]<Traits::CacheFillPolicy fill_policy, typename QueueType>(
           QueueType& queue) PA_EXCLUSIVE_LOCKS_REQUIRED(lock_) {
-        while (target_size_in_bytes < branch_size_in_bytes_) {
+        const size_t final_target_size =
+            kFullPurge ? size_t{0} : target_size_in_bytes;
+        while (final_target_size < branch_size_in_bytes_) {
           PA_DCHECK(!slots_.empty());
 
-          // As quarantined entries are shuffled, picking last entry is
-          // equivalent to picking random entry.
+          // When capacity-limited, quarantined entries are shuffled so picking
+          // the last entry is equivalent to picking a random entry.
           typename Traits::QuarantineUnit unit(slots_.back());
 
           // Take the entry off the list before releasing it, so that anything
@@ -394,9 +419,11 @@ SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
           slots_.pop_back();
           // TODO(crbug.com/501144567): Refactor the code and use the
           // PA_PREFETCH_FOR_WRITE via AllocatorInterface.
-          if (target_size_in_bytes == 0 && slots_.size() >= kPrefetchDistance) {
-            PA_PREFETCH_FOR_WRITE(slots_[slots_.size() - kPrefetchDistance]
-                                      .slot_start.ToObject());
+          if constexpr (kFullPurge) {
+            if (slots_.size() >= kPrefetchDistance) {
+              PA_PREFETCH_FOR_WRITE(slots_[slots_.size() - kPrefetchDistance]
+                                        .slot_start.ToObject());
+            }
           }
           ++freed_count;
           PA_DCHECK(unit.slot_size() > 0);
@@ -421,9 +448,22 @@ SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
 
   typename Traits::template BatchFreeQueue<quarantine_target> queue(
       allocator_root_);
-  if (avoid_tcache_overflow) {
-    dequarantine_loop
-        .template operator()<Traits::CacheFillPolicy::kCapAtHalfLimit>(queue);
+  // During a bulk full purge (e.g. end-of-task), once `ThreadCache` buckets
+  // already hold at least half their limit, bypass `ThreadCache` insertion and
+  // batch-free the remaining cold slots directly through `BatchFreeQueue`. This
+  // avoids repeatedly overflowing buckets, walking freelists in
+  // `ClearBucket()`, and evicting warm cached slots, while keeping
+  // single-slot/small purges on the lock-free `ThreadCache` path.
+  if constexpr (kFullPurge && kThreadBound &&
+                quarantine_target == QuarantineTarget::kMiracleObjects) {
+    if (slots_.size() >= Traits::kBatchFreeQueueSize) {
+      dequarantine_loop
+          .template operator()<Traits::CacheFillPolicy::kCapAtHalfLimit>(queue);
+    } else {
+      dequarantine_loop
+          .template operator()<Traits::CacheFillPolicy::kClearOnOverflow>(
+              queue);
+    }
   } else {
     dequarantine_loop
         .template operator()<Traits::CacheFillPolicy::kClearOnOverflow>(queue);
@@ -431,7 +471,7 @@ SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
 
   unpublished_stats_.dequarantined_count += freed_count;
   unpublished_stats_.dequarantined_size_in_bytes += freed_size_in_bytes;
-  if (target_size_in_bytes == 0) {
+  if constexpr (kFullPurge) {
     PublishStats();
   }
 }

@@ -53,6 +53,7 @@
 #include "partition_alloc/bucket_lookup.h"
 #include "partition_alloc/buildflags.h"
 #include "partition_alloc/internal_allocator_forward.h"
+#include "partition_alloc/partition_alloc_base/compiler_specific.h"
 #include "partition_alloc/partition_alloc_base/component_export.h"
 #include "partition_alloc/partition_alloc_base/export_template.h"
 #include "partition_alloc/partition_alloc_base/rand_util.h"
@@ -89,7 +90,8 @@ class PA_SCOPED_LOCKABLE FakeScopedGuard {
 };
 
 struct SchedulerLoopQuarantineConfig {
-  // Capacity for a branch in bytes.
+  // Capacity for a branch in bytes (only used when `kHasCapacityLimit` is true,
+  // i.e., non-thread-bound branches).
   size_t branch_capacity_in_bytes = 0;
   // Leak quarantined allocations at exit.
   bool leak_on_destruction = false;
@@ -97,19 +99,18 @@ struct SchedulerLoopQuarantineConfig {
   bool enable_task_controlled_purge = false;
   bool pause_in_between_tasks = false;
   bool exclude_non_ipc_tasks = false;
-  bool capacity_unlimited = false;
   // Accepts allocations up to this bucket size. If the given number does not
   // match bucket size, it is rounded up to next bucket size.
   size_t max_quarantine_size = BucketIndexLookup::kMaxBucketSize;
   // Upper bound for the zapped region in bytes. If an object's usable size
   // exceeds this value, only the first `zap_max` bytes are zapped.
   size_t zap_max = BucketIndexLookup::kMaxBucketSize;
-  // When the branch is full, dequarantine enough entries to free up this
-  // percentage of the capacity (in addition to the space needed by the
+  // When a capacity-limited branch is full, dequarantine enough entries to free
+  // up this percentage of the capacity (in addition to the space needed by the
   // incoming entry), instead of just enough to fit the incoming entry. This
   // amortizes the cost of purging over multiple quarantined entries, at the
   // cost of a lower average quarantine occupancy. Clamped to
-  // `kMaxPurgeHeadroomPercent`.
+  // `kMaxPurgeHeadroomPercent`. Only used when `kHasCapacityLimit` is true.
   size_t purge_headroom_percent = 0;
   // For informational purposes only.
   char branch_name[32] = "";
@@ -165,6 +166,11 @@ template <bool thread_bound,
 class SchedulerLoopQuarantineBranch {
  public:
   static constexpr bool kThreadBound = thread_bound;
+  // Non-thread-bound branches (`Global` and `SanitizedObject`) do not have
+  // task-boundary purging, so they remain capacity-bounded. Thread-bound
+  // branches (`kThreadBound = true`) are always capacity-unlimited and purged
+  // at task boundaries.
+  static constexpr bool kHasCapacityLimit = !kThreadBound;
   using Root = SchedulerLoopQuarantineRoot<Traits>;
   static constexpr size_t kNumExclusions = Traits::kNumExclusions;
 
@@ -219,10 +225,12 @@ class SchedulerLoopQuarantineBranch {
   bool IsQuarantineTarget(internal::BucketSizeDetails size_details) const;
 
   size_t GetCapacityInBytes() const {
-    if (capacity_unlimited_) {
+    if constexpr (kHasCapacityLimit) {
+      return capacity_limit_.branch_capacity_in_bytes.load(
+          std::memory_order_relaxed);
+    } else {
       return std::numeric_limits<size_t>::max();
     }
-    return branch_capacity_in_bytes_.load(std::memory_order_relaxed);
   }
 
   void Quarantine(Traits::QuarantineUnit unit) PA_LOCKS_EXCLUDED(lock_);
@@ -319,7 +327,6 @@ class SchedulerLoopQuarantineBranch {
   static void DangerouslyDisablePurge();
 
   bool IsQuarantineEnabledForTesting() const { return enable_quarantine_; }
-  bool IsCapacityUnlimitedForTesting() const { return capacity_unlimited_; }
 
   class ScopedQuarantineExclusion {
     SchedulerLoopQuarantineBranch& branch_;
@@ -352,7 +359,7 @@ class SchedulerLoopQuarantineBranch {
     if (disallow_scanless_purge_ == 0) {
       // Now scanless purge is allowed. Purging at this timing is more
       // performance efficient.
-      PurgeInternal(0);
+      PurgeAllInternal();
     }
   }
 
@@ -375,13 +382,23 @@ class SchedulerLoopQuarantineBranch {
   static constexpr size_t kMaxFreeTimesPerPurge = 1024;
   using ToBeFreedArray = std::array<uintptr_t, kMaxFreeTimesPerPurge>;
 
+  // Inserts `unit` at a random position in `slots_` so the quarantine list
+  // remains shuffled.
+  PA_EXCLUDE_FROM_EXPLICIT_INSTANTIATION
+  PA_ALWAYS_INLINE void RandomlyInsertIntoList(
+      const Traits::QuarantineUnit& unit)
+    requires kHasCapacityLimit
+  PA_EXCLUSIVE_LOCKS_REQUIRED(lock_);
+
+  // Dequarantines all entries held by this branch.
+  void PurgeAllInternal() PA_EXCLUSIVE_LOCKS_REQUIRED(lock_);
+
   // Try to dequarantine entries to satisfy below:
-  //   root_.size_in_bytes_ <=  target_size_in_bytes
-  // It is possible that this branch cannot satisfy the
-  // request as it has control over only what it has. If you need to ensure the
-  // constraint, call `Purge()` for each branch in sequence, synchronously.
-  void PurgeInternal(size_t target_size_in_bytes,
-                     [[maybe_unused]] bool for_destruction = false)
+  //   branch_size_in_bytes_ <= target_size_in_bytes
+  // When `kFullPurge` is true, `target_size_in_bytes` must be 0 and all entries
+  // are dequarantined.
+  template <bool kFullPurge>
+  PA_ALWAYS_INLINE void PurgeInternal(size_t target_size_in_bytes)
       PA_EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   // Publishes `unpublished_stats_` to `root_`.
@@ -393,23 +410,25 @@ class SchedulerLoopQuarantineBranch {
   Root* root_;
   Lock lock_;
 
-  // Non-cryptographic random number generator.
-  // Thread-unsafe so guarded by `lock_`.
-  base::InsecureRandomGenerator random_ PA_GUARDED_BY(lock_);
+  struct EmptyRandom {};
+  // Non-cryptographic random number generator (only used when
+  // `kHasCapacityLimit` is true). Thread-unsafe so guarded by `lock_`.
+  PA_NO_UNIQUE_ADDRESS
+  std::conditional_t<kHasCapacityLimit,
+                     base::InsecureRandomGenerator,
+                     EmptyRandom>
+      random_ PA_GUARDED_BY(lock_);
 
   bool enable_quarantine_ = false;
   bool leak_on_destruction_ = false;
   bool enable_task_controlled_purge_ = false;
   bool pause_in_between_tasks_ = false;
   bool exclude_non_ipc_tasks_ = false;
-  bool capacity_unlimited_ = false;
 #if PA_BUILDFLAG(DCHECKS_ARE_ON)
   std::atomic_bool being_destructed_ = false;
 #endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
   int task_nesting_depth_ = 0;
   bool is_outermost_task_mojo_ipc_ = false;
-  // See `SchedulerLoopQuarantineConfig::purge_headroom_percent`.
-  uint8_t purge_headroom_percent_ = 0;
 
   uint16_t largest_bucket_index_ = BucketIndexLookup::kNumBuckets - 1;
   size_t zap_max_ = BucketIndexLookup::kMaxBucketSize;
@@ -422,8 +441,17 @@ class SchedulerLoopQuarantineBranch {
   std::vector<QuarantineSlot, InternalAllocator<QuarantineSlot>> slots_
       PA_GUARDED_BY(lock_);
   size_t branch_size_in_bytes_ PA_GUARDED_BY(lock_) = 0;
-  // Using `std::atomic` here so that other threads can update this value.
-  std::atomic_size_t branch_capacity_in_bytes_ = 0;
+
+  struct CapacityLimit {
+    // Using `std::atomic` here so that other threads can update this value.
+    std::atomic_size_t branch_capacity_in_bytes = 0;
+    // See `SchedulerLoopQuarantineConfig::purge_headroom_percent`.
+    uint8_t purge_headroom_percent = 0;
+  };
+  struct EmptyCapacityLimit {};
+  PA_NO_UNIQUE_ADDRESS
+  std::conditional_t<kHasCapacityLimit, CapacityLimit, EmptyCapacityLimit>
+      capacity_limit_;
 
   // TODO(http://crbug.com/329027914): Implement stack scanning, to be performed
   // when this value is non-zero.

@@ -8,8 +8,6 @@
 // Each scenario is measured with these configurations:
 // - `no_quarantine`: SLQ disabled (baseline).
 // - `browser_main`: SLQ configured like on the browser main thread on desktop.
-// - `browser_main_unlimited`: `browser_main` with an unlimited capacity.
-// - `browser_main_purge_headroom_10`: `browser_main` with a 10% purge headroom.
 // To reduce the impact of machine noise, configurations run alternately in the
 // same process, `kRounds` times each, and the median is reported.
 //
@@ -17,8 +15,7 @@
 // - FreeStorm: A task frees many objects (e.g. destroys a large `base::Value`
 //   tree). Reports the time per free, including the end-of-task purge.
 // - SteadyChurn: A long task repeatedly frees an object and allocates a new
-//   one, with a full quarantine (unless its capacity is unlimited). Reports the
-//   time per (free + alloc).
+//   one. Reports the time per (free + alloc).
 // Each scenario has two variants, which bound the work of destructors before
 // objects are freed: the default reads only the first cache line of each
 // object, the `_all_lines` variant reads all its cache lines. This matters
@@ -30,7 +27,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
-#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -61,23 +57,7 @@ constexpr SchedulerLoopQuarantineConfig BrowserMainConfig() {
   SchedulerLoopQuarantineConfig config;
   config.enable_quarantine = true;
   config.enable_task_controlled_purge = true;
-  config.branch_capacity_in_bytes = 512 * 1024;
-  return config;
-}
-
-// Candidate configuration with an unlimited capacity, which is only purged at
-// the end of each task (Finch group "browser_enabled_unlimited").
-constexpr SchedulerLoopQuarantineConfig BrowserMainUnlimitedConfig() {
-  SchedulerLoopQuarantineConfig config = BrowserMainConfig();
   config.pause_in_between_tasks = true;
-  config.capacity_unlimited = true;
-  config.branch_capacity_in_bytes = std::numeric_limits<size_t>::max();
-  return config;
-}
-
-constexpr SchedulerLoopQuarantineConfig BrowserMainPurgeHeadroomConfig() {
-  SchedulerLoopQuarantineConfig config = BrowserMainConfig();
-  config.purge_headroom_percent = 10;
   return config;
 }
 
@@ -86,11 +66,9 @@ struct Configuration {
   SchedulerLoopQuarantineConfig config;
 };
 
-constexpr std::array<Configuration, 4> kConfigurations = {{
+constexpr std::array<Configuration, 2> kConfigurations = {{
     {"no_quarantine", SchedulerLoopQuarantineConfig()},
     {"browser_main", BrowserMainConfig()},
-    {"browser_main_unlimited", BrowserMainUnlimitedConfig()},
-    {"browser_main_purge_headroom_10", BrowserMainPurgeHeadroomConfig()},
 }};
 
 constexpr int kRounds = 9;
@@ -373,7 +351,7 @@ double RunSteadyChurn(ObjectReads reads,
                       uint64_t seed) {
   // Power of 2, for a fast modulo.
   constexpr size_t kLiveObjects = 4096;
-  // Enough to fill a 512 KiB quarantine before measuring.
+  // Warm up the allocator and quarantine storage before measuring.
   constexpr size_t kWarmupIterations = 1 << 18;
   constexpr size_t kIterations = 1 << 20;
 

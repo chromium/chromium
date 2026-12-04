@@ -494,8 +494,6 @@ TEST(SchedulerLoopQuarantineTaskControlledPurgeTest, PurgeAfterTaskCompletion) {
   opts.scheduler_loop_quarantine_thread_local_config.enable_quarantine = true;
   opts.scheduler_loop_quarantine_thread_local_config
       .enable_task_controlled_purge = true;
-  opts.scheduler_loop_quarantine_thread_local_config.branch_capacity_in_bytes =
-      4096;
   partition_alloc::PartitionAllocatorForTesting allocator(opts);
   partition_alloc::PartitionRoot& root = *allocator.root();
 
@@ -539,8 +537,6 @@ TEST(SchedulerLoopQuarantineTaskControlledPurgeTest, PauseInBetweenTasks) {
   opts.scheduler_loop_quarantine_thread_local_config.enable_quarantine = true;
   opts.scheduler_loop_quarantine_thread_local_config.pause_in_between_tasks =
       true;
-  opts.scheduler_loop_quarantine_thread_local_config.branch_capacity_in_bytes =
-      4096;
   partition_alloc::PartitionAllocatorForTesting allocator(opts);
   partition_alloc::PartitionRoot& root = *allocator.root();
 
@@ -599,8 +595,6 @@ TEST(SchedulerLoopQuarantineTaskControlledPurgeTest,
   opts.scheduler_loop_quarantine_thread_local_config.enable_quarantine = true;
   opts.scheduler_loop_quarantine_thread_local_config.pause_in_between_tasks =
       true;
-  opts.scheduler_loop_quarantine_thread_local_config.branch_capacity_in_bytes =
-      4096;
   partition_alloc::PartitionAllocatorForTesting allocator(opts);
   partition_alloc::PartitionRoot& root = *allocator.root();
 
@@ -622,7 +616,6 @@ TEST(SchedulerLoopQuarantineTaskControlledPurgeTest,
         partition_alloc::internal::SchedulerLoopQuarantineConfig new_config;
         new_config.enable_quarantine = true;
         new_config.pause_in_between_tasks = true;
-        new_config.branch_capacity_in_bytes = 8192;
         root.ReconfigureSchedulerLoopQuarantineForCurrentThread(new_config);
 
         // Should still be active.
@@ -649,8 +642,6 @@ TEST(SchedulerLoopQuarantineTaskControlledPurgeTest,
   opts.scheduler_loop_quarantine_thread_local_config.enable_quarantine = true;
   opts.scheduler_loop_quarantine_thread_local_config.pause_in_between_tasks =
       true;
-  opts.scheduler_loop_quarantine_thread_local_config.branch_capacity_in_bytes =
-      4096;
   partition_alloc::PartitionAllocatorForTesting allocator(opts);
   partition_alloc::PartitionRoot& root = *allocator.root();
 
@@ -672,7 +663,6 @@ TEST(SchedulerLoopQuarantineTaskControlledPurgeTest,
         partition_alloc::internal::SchedulerLoopQuarantineConfig new_config;
         new_config.enable_quarantine = true;
         new_config.pause_in_between_tasks = false;
-        new_config.branch_capacity_in_bytes = 8192;
         root.ReconfigureSchedulerLoopQuarantineForCurrentThread(new_config);
 
         // Should still be active (0).
@@ -700,8 +690,6 @@ TEST(SchedulerLoopQuarantineTaskControlledPurgeTest,
   opts.scheduler_loop_quarantine_thread_local_config.enable_quarantine = true;
   opts.scheduler_loop_quarantine_thread_local_config.pause_in_between_tasks =
       false;
-  opts.scheduler_loop_quarantine_thread_local_config.branch_capacity_in_bytes =
-      4096;
   partition_alloc::PartitionAllocatorForTesting allocator(opts);
   partition_alloc::PartitionRoot& root = *allocator.root();
 
@@ -723,7 +711,6 @@ TEST(SchedulerLoopQuarantineTaskControlledPurgeTest,
         partition_alloc::internal::SchedulerLoopQuarantineConfig new_config;
         new_config.enable_quarantine = true;
         new_config.pause_in_between_tasks = true;
-        new_config.branch_capacity_in_bytes = 8192;
         root.ReconfigureSchedulerLoopQuarantineForCurrentThread(new_config);
 
         // Should still be active (0) during the task.
@@ -753,8 +740,6 @@ TEST(SchedulerLoopQuarantineTaskControlledPurgeTest,
       false;
   opts.scheduler_loop_quarantine_thread_local_config.exclude_non_ipc_tasks =
       true;
-  opts.scheduler_loop_quarantine_thread_local_config.branch_capacity_in_bytes =
-      4096;
   partition_alloc::PartitionAllocatorForTesting allocator(opts);
   partition_alloc::PartitionRoot& root = *allocator.root();
 
@@ -808,8 +793,6 @@ TEST(SchedulerLoopQuarantineTaskControlledPurgeTest,
       true;
   opts.scheduler_loop_quarantine_thread_local_config.exclude_non_ipc_tasks =
       true;
-  opts.scheduler_loop_quarantine_thread_local_config.branch_capacity_in_bytes =
-      4096;
   partition_alloc::PartitionAllocatorForTesting allocator(opts);
   partition_alloc::PartitionRoot& root = *allocator.root();
 
@@ -863,8 +846,6 @@ TEST(SchedulerLoopQuarantineTaskControlledPurgeTest,
       false;
   opts.scheduler_loop_quarantine_thread_local_config.exclude_non_ipc_tasks =
       false;
-  opts.scheduler_loop_quarantine_thread_local_config.branch_capacity_in_bytes =
-      4096;
   partition_alloc::PartitionAllocatorForTesting allocator(opts);
   partition_alloc::PartitionRoot& root = *allocator.root();
 
@@ -886,7 +867,6 @@ TEST(SchedulerLoopQuarantineTaskControlledPurgeTest,
         partition_alloc::internal::SchedulerLoopQuarantineConfig new_config;
         new_config.enable_quarantine = true;
         new_config.exclude_non_ipc_tasks = true;
-        new_config.branch_capacity_in_bytes = 8192;
         root.ReconfigureSchedulerLoopQuarantineForCurrentThread(new_config);
 
         // Should become paused immediately because this is a Non-IPC task.
@@ -915,8 +895,6 @@ TEST(SchedulerLoopQuarantineTaskControlledPurgeTest,
       false;
   opts.scheduler_loop_quarantine_thread_local_config.exclude_non_ipc_tasks =
       true;
-  opts.scheduler_loop_quarantine_thread_local_config.branch_capacity_in_bytes =
-      4096;
   partition_alloc::PartitionAllocatorForTesting allocator(opts);
   partition_alloc::PartitionRoot& root = *allocator.root();
 
@@ -938,7 +916,6 @@ TEST(SchedulerLoopQuarantineTaskControlledPurgeTest,
         partition_alloc::internal::SchedulerLoopQuarantineConfig new_config;
         new_config.enable_quarantine = true;
         new_config.exclude_non_ipc_tasks = false;
-        new_config.branch_capacity_in_bytes = 8192;
         root.ReconfigureSchedulerLoopQuarantineForCurrentThread(new_config);
 
         // Should become active immediately.
@@ -993,7 +970,6 @@ TEST(SchedulerLoopQuarantineTaskControlledPurgeTest, TracesPurgeAtTaskEnd) {
       config.enable_quarantine = true;
       config.enable_task_controlled_purge = true;
       config.pause_in_between_tasks = true;
-      config.capacity_unlimited = true;
       root_->ReconfigureSchedulerLoopQuarantineForCurrentThread(config);
 
       TaskAnnotator annotator;
@@ -1033,7 +1009,6 @@ TEST(SchedulerLoopQuarantineTaskControlledPurgeTest, TracesPurgeAtTaskEnd) {
       // trigger a purge slice at task end.
       partition_alloc::internal::SchedulerLoopQuarantineConfig threshold_config;
       threshold_config.enable_quarantine = true;
-      threshold_config.branch_capacity_in_bytes = 64 * 1024;
       root_->ReconfigureSchedulerLoopQuarantineForCurrentThread(
           threshold_config);
       void* standing_ptr = root_->Alloc(kObjectSize);

@@ -152,7 +152,6 @@ constinit const FeatureParam<std::string>
           },
           "browser": {
             "main": {
-              "branch-capacity-in-bytes": 2147483647,
               "enable-quarantine": true,
               "enable-task-controlled-purge": true,
               "leak-on-destruction": false,
