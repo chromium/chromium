@@ -412,6 +412,7 @@ ci.thin_tester(
                     # shares TabSwitcherBackPressHandlerManager with Hub.
                     "--gtest_filter=-org.chromium.chrome.browser.app.tab_activity_glue.TabletPhoneLayoutChangeTest.testTabSwitcherStateRetention_FlakeCheck",
                 ],
+                enable_rts_filtering = True,
                 swarming = targets.swarming(
                     shards = 40,
                 ),
