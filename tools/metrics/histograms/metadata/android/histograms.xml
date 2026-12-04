@@ -6832,9 +6832,10 @@ chromium-metrics-reviews@google.com.
     from showing. It is recorded once when the Tab Picker opens with selectable
     tabs from the Fusebox attachment flow. It records before the Feature
     Engagement check, so it may emit even if the IPH is not ultimately shown. It
-    is not emitted when the Tab Picker opens with no selectable tabs, when
-    opened from non-Fusebox surfaces (such as Glic), or in other TabListEditor
-    surfaces (such as Tab Switcher or Tab Grid Dialog).
+    is not emitted when the Tab Picker opens with no selectable tabs, when tabs
+    are already preselected, when opened from non-Fusebox surfaces (such as
+    Glic), or in other TabListEditor surfaces (such as Tab Switcher or Tab Grid
+    Dialog).
   </summary>
 </histogram>
 

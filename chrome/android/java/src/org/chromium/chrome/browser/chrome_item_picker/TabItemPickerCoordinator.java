@@ -375,20 +375,22 @@ public class TabItemPickerCoordinator {
                 tabs,
                 /* tabGroupSyncIds= */ Collections.emptyList(),
                 /* recyclerViewPosition= */ position);
-        if (mShouldShowSelectTabsIph && !tabs.isEmpty()) {
+        boolean hasPreselectedTabs = selectPreselectedTabs(controller, mTabModelSelector);
+        if (mShouldShowSelectTabsIph && !tabs.isEmpty() && !hasPreselectedTabs) {
             mTabListEditorCoordinator.maybeShowSelectTabsIph();
         }
-        selectPreselectedTabs(controller, mTabModelSelector);
     }
 
     /**
      * Preselects any tabs from {@link #mPreselectedTabIds} that are still present in {@code
      * tabModelSelector}, ignoring stale or closed tab IDs, and records them in {@link
      * #mInitialSelectedTabIds}.
+     *
+     * @return Whether at least one tab was preselected.
      */
-    private void selectPreselectedTabs(
+    private boolean selectPreselectedTabs(
             TabListEditorController controller, TabModelSelector tabModelSelector) {
-        if (mPreselectedTabIds.isEmpty()) return;
+        if (mPreselectedTabIds.isEmpty()) return false;
         for (Integer id : mPreselectedTabIds) {
             if (id == null) continue;
             Tab tab = tabModelSelector.getTabById(id);
@@ -397,6 +399,7 @@ public class TabItemPickerCoordinator {
             }
         }
         controller.selectTabs(new HashSet<>(mInitialSelectedTabIds));
+        return !mInitialSelectedTabIds.isEmpty();
     }
 
     private void notifyIphNewTabsSelected() {
