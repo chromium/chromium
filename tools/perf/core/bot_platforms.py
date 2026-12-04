@@ -712,6 +712,36 @@ def _browser_startup_crossbench(
   )
 
 
+# TODO(crbug.com/458578081): Remove once StartupOptimizationsStudy launches or
+# folds into default browser startup.
+@_register('browser_startup_optimization.crossbench')
+def _browser_startup_optimization_crossbench(
+  estimated_runtime: int = 60, flags: tuple[str, ...] = ()
+):
+  """Browser startup benchmark with StartupOptimizationsStudy flags enabled."""
+  # NOTE: Keep in sync with the Desktop StartupOptimizationsStudy Finch study.
+  # When updating this list, also update the matching
+  # browser_startup_optimization.crossbench entries in
+  # tools/perf/core/shard_maps/{linux-r350,mac-m1-pro,win-10}-perf_map.json;
+  # tools/perf/generate_perf_sharding.py validate enforces parity.
+  STARTUP_OPTIMIZATION_FEATURES = (
+    "DeferBackgroundTabLoadsWhileVisiblePageLoads,"
+    "GtkCacheNavButtonIcons,"
+    "GtkPrefetchNavButtonIcons,"
+    "InitialWebUIChromeOptimizations,"
+    "OptimizeVariationsIpc,"
+    "PrioritizeWebUINavigationURLLoader,"
+    "WebUISyncDataPipeWrite"
+  )
+  return CrossbenchConfig(
+    'browser_startup_optimization.crossbench',
+    'browser-startup',
+    estimated_runtime=estimated_runtime,
+    flags=(f'--enable-features={STARTUP_OPTIMIZATION_FEATURES}', *flags),
+    repeat=10,
+  )
+
+
 @_register('speedometer3.a11y.crossbench')
 def _speedometer3_a11y_crossbench(
   estimated_runtime: int = 60, flags: tuple[str, ...] = ()

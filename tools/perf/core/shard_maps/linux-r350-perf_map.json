@@ -80,6 +80,14 @@
                     "--detailed-metrics",
                     "--enable-field-trials=benchmarking"
                 ]
+            },
+            "browser_startup_optimization.crossbench": {
+                "crossbench_name": "browser-startup",
+                "arguments": [
+                    "--enable-features=DeferBackgroundTabLoadsWhileVisiblePageLoads,GtkCacheNavButtonIcons,GtkPrefetchNavButtonIcons,InitialWebUIChromeOptimizations,OptimizeVariationsIpc,PrioritizeWebUINavigationURLLoader,WebUISyncDataPipeWrite",
+                    "--enable-field-trials=benchmarking",
+                    "--repeat=10"
+                ]
             }
         }
     },
@@ -997,13 +1005,13 @@
         }
     },
     "extra_infos": {
-        "num_stories": 879,
-        "predicted_min_shard_time": 675.0,
-        "predicted_min_shard_index": 1,
+        "num_stories": 880,
+        "predicted_min_shard_time": 686.0,
+        "predicted_min_shard_index": 27,
         "predicted_max_shard_time": 793.0,
         "predicted_max_shard_index": 18,
         "shard #0": 721.0,
-        "shard #1": 675.0,
+        "shard #1": 735.0,
         "shard #2": 712.0,
         "shard #3": 714.0,
         "shard #4": 721.0,

@@ -1,0 +1,6 @@
+# TODO(crbug.com/458578081): Remove once StartupOptimizationsStudy launches or
+# folds into default browser startup.
+bot,repeat,shard,flags
+linux-r350-perf,,1,
+mac-m1-pro-perf,,1,
+win-10-perf,,1,
