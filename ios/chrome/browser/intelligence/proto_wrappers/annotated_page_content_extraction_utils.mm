@@ -100,6 +100,8 @@ constexpr char kPlaceholderKey[] = "placeholder";
 constexpr char kIsCheckedKey[] = "isChecked";
 constexpr char kIsRequiredKey[] = "isRequired";
 constexpr char kIsReadonlyKey[] = "isReadonly";
+constexpr char kHasDatalistKey[] = "hasDatalist";
+constexpr char kAriaAutocompleteKey[] = "ariaAutocomplete";
 constexpr char kRedactionDecisionKey[] = "redactionDecision";
 constexpr char kFormDataKey[] = "formData";
 constexpr char kFormNameKey[] = "formName";
@@ -586,6 +588,21 @@ void PopulateFormControlData(
 
   proto_form_control_data->set_is_readonly(
       form_control_data.FindBool(kIsReadonlyKey).value_or(false));
+
+  proto_form_control_data->set_has_datalist(
+      form_control_data.FindBool(kHasDatalistKey).value_or(false));
+
+  if (std::optional<int> aria_autocomplete =
+          ReadJsNumber(form_control_data, kAriaAutocompleteKey)) {
+    if (optimization_guide::proto::AriaAutocomplete_IsValid(
+            *aria_autocomplete) &&
+        *aria_autocomplete !=
+            optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED) {
+      proto_form_control_data->set_aria_autocomplete(
+          static_cast<optimization_guide::proto::AriaAutocomplete>(
+              *aria_autocomplete));
+    }
+  }
 
   if (std::optional<int> redaction_decision =
           ReadJsNumber(form_control_data, kRedactionDecisionKey)) {

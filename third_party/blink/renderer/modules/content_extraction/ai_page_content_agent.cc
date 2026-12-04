@@ -1918,6 +1918,36 @@ bool RoleSupportsAriaPlaceholder(ax::mojom::blink::Role role) {
   return ui::IsTextField(role) || ui::IsComboBox(role);
 }
 
+// aria-autocomplete is defined on text fields (non-native role="combobox" maps
+// to kComboBoxGrouping and is emitted as a container rather than a form
+// control in Blink).
+bool RoleSupportsAriaAutocomplete(ax::mojom::blink::Role role) {
+  return ui::IsTextField(role);
+}
+
+std::optional<mojom::blink::AIPageContentAriaAutocomplete> GetAriaAutocomplete(
+    const Element& element) {
+  const AtomicString& value =
+      AXObject::AriaAttribute(element, html_names::kAriaAutocompleteAttr);
+  if (value.empty()) {
+    return std::nullopt;
+  }
+  const StringView stripped = StringView(value).StripWhiteSpace();
+  if (EqualIgnoringAsciiCase(stripped, "none")) {
+    return mojom::blink::AIPageContentAriaAutocomplete::kNone;
+  }
+  if (EqualIgnoringAsciiCase(stripped, "inline")) {
+    return mojom::blink::AIPageContentAriaAutocomplete::kInline;
+  }
+  if (EqualIgnoringAsciiCase(stripped, "list")) {
+    return mojom::blink::AIPageContentAriaAutocomplete::kList;
+  }
+  if (EqualIgnoringAsciiCase(stripped, "both")) {
+    return mojom::blink::AIPageContentAriaAutocomplete::kBoth;
+  }
+  return std::nullopt;
+}
+
 // Maps ARIA roles to a FormControlType where the semantics are clear enough to
 // surface APC form control data.
 bool FormControlTypeForAriaRole(ax::mojom::blink::Role role,
@@ -2033,6 +2063,9 @@ bool ProcessAriaFormControlNode(
 
   if (has_aria_checked) {
     form_control_data.is_checked = aria_checked;
+  }
+  if (RoleSupportsAriaAutocomplete(aria_role)) {
+    form_control_data.aria_autocomplete = GetAriaAutocomplete(element);
   }
   return true;
 }
@@ -2165,10 +2198,16 @@ void ProcessFormControlNode(const HTMLFormControlElement& form_control_element,
                                       html_names::kAriaReadonlyAttr)) {
       form_control_data->is_readonly = true;
     }
+
+    if (text_control_element->IsTextControl()) {
+      form_control_data->aria_autocomplete =
+          GetAriaAutocomplete(form_control_element);
+    }
   }
   if (const auto* html_input_element =
           DynamicTo<HTMLInputElement>(form_control_element)) {
     form_control_data->is_checked = html_input_element->Checked();
+    form_control_data->has_datalist = html_input_element->DataList() != nullptr;
   }
   if (const auto* select_element =
           DynamicTo<HTMLSelectElement>(form_control_element);

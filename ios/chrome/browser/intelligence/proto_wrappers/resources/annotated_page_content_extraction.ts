@@ -6,7 +6,7 @@ import {HAS_BEEN_PASSWORD_SYMBOL} from '//components/autofill/ios/form_util/reso
 import {safeOwnerDocument} from '//components/autofill/ios/form_util/resources/unique_node_id.js';
 import {APC_NODE_DEPTH_COST, ApcCrashPhase, getRemoteFrameRemoteToken, NONCE_ATTR, setApcCrashPhase} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/common.js';
 import {getNodeId, getOrCreateNodeId} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/dom_node_ids.js';
-import {AxRole, FormControlType, PageContentAnchorRel, PageContentAnnotatedRole, PageContentAttributeType, PageContentClickabilityReason, PageContentCssPosition, PageContentInteractionDisabledReason, PageContentMediaType, PageContentRedactionDecision, PageContentTableRowType, PageContentTextSize} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/page_content_types.js';
+import {AxRole, FormControlType, PageContentAnchorRel, PageContentAnnotatedRole, PageContentAriaAutocomplete, PageContentAttributeType, PageContentClickabilityReason, PageContentCssPosition, PageContentInteractionDisabledReason, PageContentMediaType, PageContentRedactionDecision, PageContentTableRowType, PageContentTextSize} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/page_content_types.js';
 import type {PageContent, PageContentAttributes, PageContentFormControlData, PageContentFormData, PageContentFrameData, PageContentFrameInteractionInfo, PageContentGeometry, PageContentMediaData, PageContentNode, PageContentNodeInteractionInfo, PageContentPageInteractionInfo, PageContentScrollerInfo, PageContentTableData, Point, Rect} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/page_content_types.js';
 
 // TODO(crbug.com/504261632): Report metrics from here down to the native
@@ -1053,6 +1053,38 @@ function getActiveAriaRole(roleAttr: string): string|undefined {
   return undefined;
 }
 
+// FormControlTypes that support text entry and `aria-autocomplete`, matching
+// Blink's `TextControlElement::IsTextControl()`.
+const TEXT_CONTROL_TYPES = new Set<FormControlType>([
+  FormControlType.INPUT_TEXT,
+  FormControlType.INPUT_SEARCH,
+  FormControlType.INPUT_EMAIL,
+  FormControlType.INPUT_TELEPHONE,
+  FormControlType.INPUT_URL,
+  FormControlType.INPUT_PASSWORD,
+  FormControlType.INPUT_NUMBER,
+  FormControlType.TEXT_AREA,
+]);
+
+/**
+ * Parses an explicit `aria-autocomplete` token on `element`.
+ */
+function getAriaAutocomplete(element: Element): PageContentAriaAutocomplete|
+    undefined {
+  switch (normalizeAriaValue(safeGetAttribute(element, 'aria-autocomplete'))) {
+    case 'none':
+      return PageContentAriaAutocomplete.NONE;
+    case 'inline':
+      return PageContentAriaAutocomplete.INLINE;
+    case 'list':
+      return PageContentAriaAutocomplete.LIST;
+    case 'both':
+      return PageContentAriaAutocomplete.BOTH;
+    default:
+      return undefined;
+  }
+}
+
 /**
  * Extracts form control data for ARIA-based custom form controls.
 
@@ -1100,6 +1132,10 @@ function getAriaFormControlData(element: HTMLElement):
         safeGetAttribute(element, 'aria-placeholder');
     if (placeholder) {
       formControlData.placeholder = placeholder;
+    }
+    const ariaAutocomplete = getAriaAutocomplete(element);
+    if (ariaAutocomplete !== undefined) {
+      formControlData.ariaAutocomplete = ariaAutocomplete;
     }
   }
 
@@ -2737,11 +2773,22 @@ function getFormControlData(
     formControlData.isReadonly = true;
   }
 
-  // Checkbox and Radio.
+  // Checkbox/Radio and datalist.
   if (tagName === TAG_INPUT) {
     const inputElement = domNode as HTMLInputElement;
     if (inputElement.type === 'checkbox' || inputElement.type === 'radio') {
       formControlData.isChecked = inputElement.checked;
+    }
+    const listElement = inputElement.list;
+    formControlData.hasDatalist = Boolean(
+        listElement && getStandardTagName(listElement) === TAG_DATALIST);
+  }
+
+  // Explicit aria-autocomplete on text-entry controls (including <textarea>).
+  if (TEXT_CONTROL_TYPES.has(formControlType)) {
+    const ariaAutocomplete = getAriaAutocomplete(domNode as Element);
+    if (ariaAutocomplete !== undefined) {
+      formControlData.ariaAutocomplete = ariaAutocomplete;
     }
   }
 

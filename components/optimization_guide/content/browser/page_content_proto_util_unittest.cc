@@ -5,6 +5,7 @@
 #include "components/optimization_guide/content/browser/page_content_proto_util.h"
 
 #include <cstdint>
+#include <optional>
 #include <utility>
 
 #include "base/test/bind.h"
@@ -22,6 +23,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
+#include "third_party/blink/public/mojom/forms/form_control_type.mojom-shared.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
@@ -1637,6 +1639,69 @@ TEST_F(PageContentProtoUtilTest, ConvertFormControlData) {
   EXPECT_EQ(
       form_control_data_proto.redaction_decision(),
       optimization_guide::proto::REDACTION_DECISION_NO_REDACTION_NECESSARY);
+  EXPECT_TRUE(form_control_data_proto.has_has_datalist());
+  EXPECT_FALSE(form_control_data_proto.has_datalist());
+  EXPECT_FALSE(form_control_data_proto.has_aria_autocomplete());
+}
+
+TEST_F(PageContentProtoUtilTest, ConvertFormControlAutocompleteSignals) {
+  struct TestCase {
+    bool has_datalist;
+    std::optional<blink::mojom::AIPageContentAriaAutocomplete>
+        mojom_aria_autocomplete;
+    bool expected_has_aria_autocomplete;
+    optimization_guide::proto::AriaAutocomplete
+        expected_proto_aria_autocomplete;
+  };
+  static constexpr TestCase kTestCases[] = {
+      {true, std::nullopt, false,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+      {false, blink::mojom::AIPageContentAriaAutocomplete::kNone, true,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_NONE},
+      {false, blink::mojom::AIPageContentAriaAutocomplete::kInline, true,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_INLINE},
+      {true, blink::mojom::AIPageContentAriaAutocomplete::kList, true,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_LIST},
+      {false, blink::mojom::AIPageContentAriaAutocomplete::kBoth, true,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_BOTH},
+  };
+
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "has_datalist=" << test_case.has_datalist
+                 << " expected_aria_autocomplete="
+                 << test_case.expected_proto_aria_autocomplete);
+    auto root_content = CreatePageContent();
+    auto form_control_node = CreateContentNode(
+        blink::mojom::AIPageContentAttributeType::kFormControl);
+    form_control_node->content_attributes->form_control_data =
+        blink::mojom::AIPageContentFormControlData::New();
+    form_control_node->content_attributes->form_control_data
+        ->form_control_type = blink::mojom::FormControlType::kInputText;
+    form_control_node->content_attributes->form_control_data->has_datalist =
+        test_case.has_datalist;
+    form_control_node->content_attributes->form_control_data
+        ->aria_autocomplete = test_case.mojom_aria_autocomplete;
+    form_control_node->content_attributes->redaction_decision =
+        blink::mojom::AIPageContentRedactionDecision::kNoRedactionNecessary;
+    root_content->root_node->children_nodes.emplace_back(
+        std::move(form_control_node));
+
+    AIPageContentResult page_content;
+    EXPECT_TRUE(
+        ConvertAIPageContentToProto(root_content, page_content).has_value());
+    ASSERT_EQ(page_content.proto.root_node().children_nodes_size(), 1);
+    const auto& form_control_data_proto = page_content.proto.root_node()
+                                              .children_nodes(0)
+                                              .content_attributes()
+                                              .form_control_data();
+    EXPECT_TRUE(form_control_data_proto.has_has_datalist());
+    EXPECT_EQ(form_control_data_proto.has_datalist(), test_case.has_datalist);
+    EXPECT_EQ(form_control_data_proto.has_aria_autocomplete(),
+              test_case.expected_has_aria_autocomplete);
+    EXPECT_EQ(form_control_data_proto.aria_autocomplete(),
+              test_case.expected_proto_aria_autocomplete);
+  }
 }
 
 TEST_F(PageContentProtoUtilTest, ConvertRangeGroupFormControlData) {

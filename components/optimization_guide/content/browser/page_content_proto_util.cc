@@ -750,6 +750,21 @@ optimization_guide::proto::RedactionDecision ConvertRedactionDecision(
   NOTREACHED();
 }
 
+optimization_guide::proto::AriaAutocomplete ConvertAriaAutocomplete(
+    blink::mojom::AIPageContentAriaAutocomplete aria_autocomplete) {
+  switch (aria_autocomplete) {
+    case blink::mojom::AIPageContentAriaAutocomplete::kNone:
+      return optimization_guide::proto::ARIA_AUTOCOMPLETE_NONE;
+    case blink::mojom::AIPageContentAriaAutocomplete::kInline:
+      return optimization_guide::proto::ARIA_AUTOCOMPLETE_INLINE;
+    case blink::mojom::AIPageContentAriaAutocomplete::kList:
+      return optimization_guide::proto::ARIA_AUTOCOMPLETE_LIST;
+    case blink::mojom::AIPageContentAriaAutocomplete::kBoth:
+      return optimization_guide::proto::ARIA_AUTOCOMPLETE_BOTH;
+  }
+  NOTREACHED();
+}
+
 void ConvertFormControlData(
     const blink::mojom::AIPageContentFormControlData& mojom_form_control_data,
     const std::optional<AutofillFieldMetadata>& autofill_metadata,
@@ -761,6 +776,12 @@ void ConvertFormControlData(
   proto_form_control_data->set_is_checked(mojom_form_control_data.is_checked);
   proto_form_control_data->set_is_required(mojom_form_control_data.is_required);
   proto_form_control_data->set_is_readonly(mojom_form_control_data.is_readonly);
+  proto_form_control_data->set_has_datalist(
+      mojom_form_control_data.has_datalist);
+  if (mojom_form_control_data.aria_autocomplete) {
+    proto_form_control_data->set_aria_autocomplete(
+        ConvertAriaAutocomplete(*mojom_form_control_data.aria_autocomplete));
+  }
   if (mojom_form_control_data.field_name) {
     proto_form_control_data->set_field_name(
         *mojom_form_control_data.field_name);

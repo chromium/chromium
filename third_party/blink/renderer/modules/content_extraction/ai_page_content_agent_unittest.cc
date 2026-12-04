@@ -23,10 +23,12 @@
 #include "build/build_config.h"
 #include "mojo/public/cpp/base/big_buffer.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/frame/frame_ad_evidence.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom-blink.h"
+#include "third_party/blink/public/mojom/forms/form_control_type.mojom-blink.h"
 #include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_script_source.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
@@ -4483,6 +4485,134 @@ TEST_F(AIPageContentAgentTest, NativeReadOnlyTextInput) {
   ASSERT_TRUE(input);
   CheckFormControlNode(*input, mojom::blink::FormControlType::kInputText);
   EXPECT_TRUE(input->content_attributes->form_control_data->is_readonly);
+}
+
+TEST_F(AIPageContentAgentTest, ExplicitAutocompleteSignals) {
+  frame_test_helpers::LoadHTMLString(
+      helper_.LocalMainFrame(),
+      R"HTML(
+      <body>
+        <datalist id="fruits">
+          <option value="Apple"></option>
+        </datalist>
+        <div id="not-a-datalist"></div>
+        <input id="datalist-input" type="text" list="fruits">
+        <input id="missing-datalist" type="text" list="does-not-exist">
+        <input id="non-datalist-list" type="text" list="not-a-datalist">
+        <input id="password-datalist" type="password" list="fruits">
+        <input id="range-datalist" type="range" list="fruits"
+               aria-autocomplete="list">
+        <input id="number-autocomplete" type="number" aria-autocomplete="list">
+        <input id="aria-inline" type="text" aria-autocomplete="inline">
+        <input id="aria-list" type="text" aria-autocomplete=" LIST ">
+        <input id="aria-both" type="text" role="combobox" aria-autocomplete="Both">
+        <input id="aria-none" type="text" aria-autocomplete="none">
+        <input id="aria-invalid" type="text" aria-autocomplete="invalid">
+        <input id="aria-whitespace" type="text" aria-autocomplete="   ">
+        <input id="button-autocomplete" type="button" value="Click"
+               aria-autocomplete="list">
+        <textarea id="textarea-both" aria-autocomplete="both"></textarea>
+        <div id="aria-textbox" role="textbox" aria-autocomplete="list">Text</div>
+        <div id="aria-searchbox" role="searchbox"
+             aria-autocomplete="inline">Search</div>
+        <div id="aria-combobox" role="combobox"
+             aria-autocomplete="list">Combo</div>
+        <div id="aria-checkbox" role="checkbox"
+             aria-autocomplete="list">Check</div>
+        <input id="key-listener" type="text" onkeydown="return true;">
+      </body>
+      )HTML",
+      url_test_helpers::ToKURL("http://foobar.com"));
+
+  GetAIPageContentWithActionableElements();
+
+  using AriaAutocomplete = mojom::blink::AIPageContentAriaAutocomplete;
+
+  auto expect_form_control =
+      [&](const char* selector, mojom::blink::FormControlType expected_type,
+          bool expected_has_datalist,
+          std::optional<AriaAutocomplete> expected_aria_autocomplete) {
+        SCOPED_TRACE(selector);
+        const auto* node = FindNodeBySelector(selector);
+        ASSERT_TRUE(node);
+        ASSERT_TRUE(node->content_attributes->form_control_data);
+        CheckFormControlNode(*node, expected_type);
+        EXPECT_EQ(node->content_attributes->form_control_data->has_datalist,
+                  expected_has_datalist);
+        EXPECT_EQ(
+            node->content_attributes->form_control_data->aria_autocomplete,
+            expected_aria_autocomplete);
+      };
+
+  expect_form_control("#datalist-input",
+                      mojom::blink::FormControlType::kInputText,
+                      /*expected_has_datalist=*/true, std::nullopt);
+  expect_form_control("#missing-datalist",
+                      mojom::blink::FormControlType::kInputText,
+                      /*expected_has_datalist=*/false, std::nullopt);
+  expect_form_control("#non-datalist-list",
+                      mojom::blink::FormControlType::kInputText,
+                      /*expected_has_datalist=*/false, std::nullopt);
+  expect_form_control("#password-datalist",
+                      mojom::blink::FormControlType::kInputPassword,
+                      /*expected_has_datalist=*/false, std::nullopt);
+  expect_form_control("#range-datalist",
+                      mojom::blink::FormControlType::kInputRange,
+                      /*expected_has_datalist=*/true, std::nullopt);
+  expect_form_control("#number-autocomplete",
+                      mojom::blink::FormControlType::kInputNumber,
+                      /*expected_has_datalist=*/false, AriaAutocomplete::kList);
+  expect_form_control("#aria-inline", mojom::blink::FormControlType::kInputText,
+                      /*expected_has_datalist=*/false,
+                      AriaAutocomplete::kInline);
+  expect_form_control("#aria-list", mojom::blink::FormControlType::kInputText,
+                      /*expected_has_datalist=*/false, AriaAutocomplete::kList);
+  expect_form_control("#aria-both", mojom::blink::FormControlType::kInputText,
+                      /*expected_has_datalist=*/false, AriaAutocomplete::kBoth);
+  expect_form_control("#aria-none", mojom::blink::FormControlType::kInputText,
+                      /*expected_has_datalist=*/false, AriaAutocomplete::kNone);
+  expect_form_control("#aria-invalid",
+                      mojom::blink::FormControlType::kInputText,
+                      /*expected_has_datalist=*/false, std::nullopt);
+  expect_form_control("#aria-whitespace",
+                      mojom::blink::FormControlType::kInputText,
+                      /*expected_has_datalist=*/false, std::nullopt);
+  expect_form_control("#button-autocomplete",
+                      mojom::blink::FormControlType::kInputButton,
+                      /*expected_has_datalist=*/false, std::nullopt);
+  expect_form_control("#textarea-both",
+                      mojom::blink::FormControlType::kTextArea,
+                      /*expected_has_datalist=*/false, AriaAutocomplete::kBoth);
+  expect_form_control("#aria-textbox",
+                      mojom::blink::FormControlType::kInputText,
+                      /*expected_has_datalist=*/false, AriaAutocomplete::kList);
+  expect_form_control(
+      "#aria-searchbox", mojom::blink::FormControlType::kInputSearch,
+      /*expected_has_datalist=*/false, AriaAutocomplete::kInline);
+  // Non-native role="combobox" maps to kComboBoxGrouping and is emitted as a
+  // container rather than a form control in Blink.
+  const auto* aria_combobox = FindNodeBySelector("#aria-combobox");
+  ASSERT_TRUE(aria_combobox);
+  CheckContainerNode(*aria_combobox);
+  EXPECT_EQ(aria_combobox->content_attributes->aria_role,
+            ax::mojom::blink::Role::kComboBoxGrouping);
+  EXPECT_FALSE(aria_combobox->content_attributes->form_control_data);
+  expect_form_control("#aria-checkbox",
+                      mojom::blink::FormControlType::kInputCheckbox,
+                      /*expected_has_datalist=*/false, std::nullopt);
+
+  // Key-event listeners must remain distinct from explicit datalist/ARIA
+  // autocomplete metadata.
+  expect_form_control("#key-listener",
+                      mojom::blink::FormControlType::kInputText,
+                      /*expected_has_datalist=*/false, std::nullopt);
+  const auto* key_listener = FindNodeBySelector("#key-listener");
+  ASSERT_TRUE(key_listener);
+  ASSERT_TRUE(key_listener->content_attributes->node_interaction_info);
+  EXPECT_THAT(key_listener->content_attributes->node_interaction_info
+                  ->clickability_reasons,
+              testing::Contains(
+                  mojom::blink::AIPageContentClickabilityReason::kKeyEvents));
 }
 
 TEST_F(AIPageContentAgentTest, FrameDefaultLineHeightUsesCssPixels) {

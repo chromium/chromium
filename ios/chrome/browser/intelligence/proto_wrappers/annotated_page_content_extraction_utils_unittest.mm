@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/intelligence/proto_wrappers/annotated_page_content_extraction_utils.h"
 
 #import <limits>
+#import <utility>
 
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
@@ -2008,4 +2009,75 @@ TEST_F(AnnotatedPageContentExtractionUtilsTest,
       base::DoNothing());
   TranslateIframeNodeGeometries(/*apc=*/nullptr);
   EXPECT_TRUE(grafter.GetRemoteFrames().empty());
+}
+
+// Tests JSON-to-proto conversion for FormControlData's `hasDatalist` and
+// `ariaAutocomplete` fields, including valid enum values, UNSPECIFIED,
+// out-of-range ints, wrong JSON types, and missing fields.
+TEST_F(AnnotatedPageContentExtractionUtilsTest,
+       FormControlAutocompleteSignals) {
+  struct TestCase {
+    const char* name;
+    const char* form_control_json;
+    bool expected_has_datalist;
+    bool expected_has_aria_autocomplete;
+    optimization_guide::proto::AriaAutocomplete expected_aria_autocomplete;
+  };
+  static constexpr TestCase kTestCases[] = {
+      {"missing_fields", R"({})", false, false,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+      {"datalist_true", R"({"hasDatalist": true})", true, false,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+      {"datalist_wrong_type", R"({"hasDatalist": "true"})", false, false,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+      {"aria_none", R"({"ariaAutocomplete": 1})", false, true,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_NONE},
+      {"aria_inline", R"({"ariaAutocomplete": 2})", false, true,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_INLINE},
+      {"aria_list", R"({"hasDatalist": true, "ariaAutocomplete": 3})", true,
+       true, optimization_guide::proto::ARIA_AUTOCOMPLETE_LIST},
+      {"aria_both", R"({"ariaAutocomplete": 4})", false, true,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_BOTH},
+      {"aria_unspecified_zero", R"({"ariaAutocomplete": 0})", false, false,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+      {"aria_negative_out_of_range", R"({"ariaAutocomplete": -1})", false,
+       false, optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+      {"aria_high_out_of_range", R"({"ariaAutocomplete": 99})", false, false,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+      {"aria_wrong_type", R"({"ariaAutocomplete": "list"})", false, false,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+  };
+
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.name);
+    base::Value form_control_value =
+        base::test::ParseJson(test_case.form_control_json);
+    ASSERT_TRUE(form_control_value.is_dict());
+
+    base::DictValue content_attributes;
+    content_attributes.Set(
+        "attributeType",
+        static_cast<int>(
+            optimization_guide::proto::CONTENT_ATTRIBUTE_FORM_CONTROL));
+    content_attributes.Set("formControlData",
+                           std::move(form_control_value).TakeDict());
+
+    base::DictValue node_dict;
+    node_dict.Set("contentAttributes", std::move(content_attributes));
+
+    optimization_guide::proto::ContentNode destination_node;
+    FrameGrafter grafter;
+    PopulateAPCNodeFromContentTree(
+        node_dict, url::Origin::Create(GURL("https://example.com")), grafter,
+        /*context=*/nullptr, &destination_node, base::DoNothing());
+
+    ASSERT_TRUE(destination_node.content_attributes().has_form_control_data());
+    const auto& data =
+        destination_node.content_attributes().form_control_data();
+    EXPECT_TRUE(data.has_has_datalist());
+    EXPECT_EQ(data.has_datalist(), test_case.expected_has_datalist);
+    EXPECT_EQ(data.has_aria_autocomplete(),
+              test_case.expected_has_aria_autocomplete);
+    EXPECT_EQ(data.aria_autocomplete(), test_case.expected_aria_autocomplete);
+  }
 }

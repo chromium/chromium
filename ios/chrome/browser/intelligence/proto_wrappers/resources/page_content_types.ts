@@ -395,6 +395,15 @@ export enum PageContentRedactionDecision {
   REDACTED_CUSTOM_PASSWORD_JS = 7,
 }
 
+// The numbers are aligned with the AriaAutocomplete enum in
+// components/optimization_guide/proto/features/common_quality_data.proto.
+export enum PageContentAriaAutocomplete {
+  NONE = 1,
+  INLINE = 2,
+  LIST = 3,
+  BOTH = 4,
+}
+
 export interface PageContentFormControlData {
   formControlType: FormControlType;
   fieldName?: string;
@@ -404,6 +413,8 @@ export interface PageContentFormControlData {
   isChecked: boolean;
   isRequired: boolean;
   isReadonly?: boolean;
+  hasDatalist?: boolean;
+  ariaAutocomplete?: PageContentAriaAutocomplete;
   redactionDecision: PageContentRedactionDecision;
 }
 

@@ -575,6 +575,14 @@ enum AIPageContentRedactionDecision {
   kRedacted_CustomPassword_JS,
 };
 
+// Explicit `aria-autocomplete` attribute values for a form control.
+enum AIPageContentAriaAutocomplete {
+  kNone,
+  kInline,
+  kList,
+  kBoth,
+};
+
 struct AIPageContentFormControlData {
   // The type of control for this form field.
   FormControlType form_control_type;
@@ -600,6 +608,11 @@ struct AIPageContentFormControlData {
   // Whether the field is read-only.
   bool is_readonly;
 
+  // Whether an `<input>` is associated with a `<datalist>` element.
+  bool has_datalist;
+
+  // Explicit `aria-autocomplete` attribute value if specified on the control.
+  AIPageContentAriaAutocomplete? aria_autocomplete;
 };
 
 struct AIPageContentAttributes {

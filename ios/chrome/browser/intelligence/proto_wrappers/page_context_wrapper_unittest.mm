@@ -6,10 +6,12 @@
 
 #import <CoreGraphics/CoreGraphics.h>
 #import <UIKit/UIKit.h>
+#import <stddef.h>
 
 #import <array>
 #import <cmath>
 #import <limits>
+#import <string>
 #import <string_view>
 #import <vector>
 
@@ -1314,6 +1316,158 @@ TEST_P(PageContextWrapperTest, PopulatePageContextWithAriaCustomFormControls) {
     EXPECT_FALSE(data.is_required());
     EXPECT_TRUE(data.is_readonly());
     EXPECT_FALSE(ctrl.content_attributes().has_interaction_info());
+  }
+}
+
+// Tests that explicit datalist association and aria-autocomplete tokens are
+// extracted into FormControlData, including negative/filtering cases and
+// same-origin iframes.
+TEST_P(PageContextWrapperTest,
+       PopulatePageContext_ExplicitAutocompleteSignals) {
+  if (!IsRefactored()) {
+    GTEST_SKIP()
+        << "Rich Extraction not supported for the non-refactored APC wrapper";
+  }
+
+  auto page_structure = HtmlPage(
+      "",
+      RawHtml(
+          "<datalist id=\"fruits\"><option value=\"Apple\"></option>"
+          "</datalist>"
+          "<div id=\"not-a-datalist\"></div>"
+          "<input name=\"datalist\" type=\"text\" list=\"fruits\" "
+          "style=\"display:block;width:10px;height:10px;\">"
+          "<input name=\"missing_datalist\" type=\"text\" "
+          "list=\"does-not-exist\" "
+          "style=\"display:block;width:10px;height:10px;\">"
+          "<input name=\"non_datalist\" type=\"text\" list=\"not-a-datalist\" "
+          "style=\"display:block;width:10px;height:10px;\">"
+          "<input name=\"password_datalist\" type=\"password\" list=\"fruits\" "
+          "style=\"display:block;width:10px;height:10px;\">"
+          "<input name=\"inline\" type=\"text\" aria-autocomplete=\"inline\" "
+          "style=\"display:block;width:10px;height:10px;\">"
+          "<input name=\"none\" type=\"text\" aria-autocomplete=\"none\" "
+          "style=\"display:block;width:10px;height:10px;\">"
+          "<input name=\"invalid\" type=\"text\" "
+          "aria-autocomplete=\"invalid\" "
+          "style=\"display:block;width:10px;height:10px;\">"
+          "<input name=\"whitespace\" type=\"text\" "
+          "aria-autocomplete=\"   \" "
+          "style=\"display:block;width:10px;height:10px;\">"
+          "<input name=\"button\" type=\"button\" value=\"Click\" "
+          "aria-autocomplete=\"list\" "
+          "style=\"display:block;width:10px;height:10px;\">"
+          "<textarea name=\"textarea\" aria-autocomplete=\" BOTH \" "
+          "style=\"display:block;width:10px;height:10px;\"></textarea>"
+          "<span id=\"aria_textbox\" role=\"textbox\" "
+          "aria-autocomplete=\"list\" "
+          "style=\"display:block;width:10px;height:10px;\">Textbox</span>"
+          "<div id=\"aria_searchbox\" role=\"searchbox\" "
+          "aria-autocomplete=\"inline\" "
+          "style=\"display:block;width:10px;height:10px;\">Search</div>"
+          "<div id=\"aria_combobox\" role=\"combobox\" "
+          "aria-autocomplete=\"both\" "
+          "style=\"display:block;width:10px;height:10px;\">Combo</div>"
+          "<div id=\"aria_checkbox\" role=\"checkbox\" "
+          "aria-autocomplete=\"list\" "
+          "style=\"display:block;width:10px;height:10px;\">Check</div>"),
+      Iframe(
+          TestOrigin::kMain,
+          HtmlPage(
+              "Child",
+              RawHtml("<datalist id=\"iframe_fruits\"><option value=\"Apple\">"
+                      "</option></datalist>"
+                      "<input name=\"iframe_datalist\" type=\"text\" "
+                      "list=\"iframe_fruits\" "
+                      "style=\"display:block;width:10px;height:10px;\">")),
+          "datalist_iframe"));
+  std::string main_html = page_helper_->Build(page_structure);
+
+  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  PageContextWrapperConfig config =
+      PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build();
+
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      web_state(), config, ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+      });
+
+  ASSERT_TRUE(response.has_value());
+  ASSERT_TRUE(response.value()->has_annotated_page_content());
+
+  std::vector<optimization_guide::proto::ContentNode> form_controls;
+  auto collect =
+      [&](auto&& self,
+          const optimization_guide::proto::ContentNode& node) -> void {
+    if (node.content_attributes().attribute_type() ==
+        optimization_guide::proto::CONTENT_ATTRIBUTE_FORM_CONTROL) {
+      form_controls.push_back(node);
+    }
+    for (const auto& child : node.children_nodes()) {
+      self(self, child);
+    }
+  };
+  collect(collect, response.value()->annotated_page_content().root_node());
+
+  struct ExpectedControl {
+    std::string_view name;
+    optimization_guide::proto::FormControlType type;
+    bool has_datalist;
+    bool has_aria_autocomplete;
+    optimization_guide::proto::AriaAutocomplete aria_autocomplete;
+  };
+  static constexpr auto kExpected = std::to_array<ExpectedControl>({
+      {"datalist", optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_TEXT,
+       true, false, optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+      {"missing_datalist",
+       optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_TEXT, false, false,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+      {"non_datalist", optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_TEXT,
+       false, false, optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+      {"password_datalist",
+       optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_PASSWORD, false,
+       false, optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+      {"inline", optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_TEXT, false,
+       true, optimization_guide::proto::ARIA_AUTOCOMPLETE_INLINE},
+      {"none", optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_TEXT, false,
+       true, optimization_guide::proto::ARIA_AUTOCOMPLETE_NONE},
+      {"invalid", optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_TEXT,
+       false, false, optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+      {"whitespace", optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_TEXT,
+       false, false, optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+      {"button", optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_BUTTON,
+       false, false, optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+      {"textarea", optimization_guide::proto::FORM_CONTROL_TYPE_TEXT_AREA,
+       false, true, optimization_guide::proto::ARIA_AUTOCOMPLETE_BOTH},
+      {"", optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_TEXT, false, true,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_LIST},
+      {"", optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_SEARCH, false,
+       true, optimization_guide::proto::ARIA_AUTOCOMPLETE_INLINE},
+      {"", optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_TEXT, false, true,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_BOTH},
+      {"", optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_CHECKBOX, false,
+       false, optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+      {"iframe_datalist",
+       optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_TEXT, true, false,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+  });
+
+  ASSERT_EQ(form_controls.size(), kExpected.size());
+  for (size_t i = 0; i < kExpected.size(); ++i) {
+    const auto& expected = kExpected[i];
+    SCOPED_TRACE(testing::Message()
+                 << "index=" << i << " name=" << expected.name);
+    ASSERT_TRUE(form_controls[i].content_attributes().has_form_control_data());
+    const auto& data =
+        form_controls[i].content_attributes().form_control_data();
+    EXPECT_EQ(data.form_control_type(), expected.type);
+    EXPECT_EQ(data.field_name(), expected.name);
+    EXPECT_TRUE(data.has_has_datalist());
+    EXPECT_EQ(data.has_datalist(), expected.has_datalist);
+    EXPECT_EQ(data.has_aria_autocomplete(), expected.has_aria_autocomplete);
+    EXPECT_EQ(data.aria_autocomplete(), expected.aria_autocomplete);
   }
 }
 
