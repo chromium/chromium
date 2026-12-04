@@ -173,10 +173,24 @@ export class NtpComposeboxElement extends ComposeboxEmbedderMixin
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
     if (this.outsideClickEnabled_ && changedProperties.has('focused')) {
-      this.showDropdown = this.computeShowDropdown();
+      if (this.hasUpdated && changedProperties.get('focused') === true &&
+          !this.focused && !this.submitting) {
+        this.clearAutocompleteMatches();
+      } else {
+        this.showDropdown = this.computeShowDropdown();
+      }
     }
     this.shouldRemainFolded_ = this.computeShouldRemainFolded();
     this.hasContextRow_ = this.computeHasContextRow();
+  }
+
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
+    if (this.outsideClickEnabled_ &&
+        changedProperties.get('focused') === false && this.focused &&
+        !this.submitting && (this.showZps || this.input)) {
+      this.queryAutocomplete(/* clearMatches= */ false);
+    }
   }
 
   private computeShouldRemainFolded(): boolean {

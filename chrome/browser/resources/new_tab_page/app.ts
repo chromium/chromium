@@ -1163,23 +1163,24 @@ export class AppElement extends AppElementBase {
         this.shadowRoot.querySelector<NtpComposeboxElement>('#composebox');
     assert(composebox);
     if (this.composeboxOutsideClickEnabled_) {
-      if (this.shouldLeaveAimModeOnOutsideClick_(composebox)) {
-        composebox.resetToolsAndModels();
+      if (this.shouldCloseComposeboxOnOutsideClick_(composebox)) {
+        composebox.closeComposebox();
+      } else {
+        this.composeboxFocused_ = false;
       }
-      this.composeboxFocused_ = false;
     } else {
       composebox.closeComposebox();
     }
   }
 
-  // The composebox stays open on an outside click to keep its content. With
-  // no content, the user is done with it, so leave AI Mode as closing would.
-  // Skipped while submitting, since submitting empties the composebox and the
-  // submitted query may still need the model.
-  private shouldLeaveAimModeOnOutsideClick_(composebox: NtpComposeboxElement):
-      boolean {
+  // With dynamic AIM fulfillment, an empty composebox that will not fulfill in
+  // AI Mode closes on an outside click so the user returns to the regular
+  // searchbox and its ZPS. A composebox that will fulfill in AI Mode or has
+  // content stays open (unfocused) and clears its suggestions.
+  private shouldCloseComposeboxOnOutsideClick_(
+      composebox: NtpComposeboxElement): boolean {
     return composebox.dynamicAimFulfillmentEnabled &&
-        composebox.willFulfillInAim && !composebox.submitting &&
+        !composebox.willFulfillInAim && !composebox.submitting &&
         !composebox.hasContent();
   }
 
