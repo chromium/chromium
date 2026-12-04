@@ -7,12 +7,10 @@
 #import <UIKit/UIKit.h>
 
 #import "base/apple/foundation_util.h"
-#import "base/feature_list.h"
 #import "base/functional/bind.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/notreached.h"
 #import "base/task/sequenced_task_runner.h"
-#import "base/values.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "components/metrics/metrics_service.h"
@@ -33,7 +31,6 @@
 #import "ios/chrome/browser/first_run/live_activity/model/first_run_live_activity_service_factory.h"
 #import "ios/chrome/browser/first_run/live_activity/public/features.h"
 #import "ios/chrome/browser/first_run/model/first_run_metrics.h"
-#import "ios/chrome/browser/first_run/public/features.h"
 #import "ios/chrome/browser/first_run/public/first_run_screen_delegate.h"
 #import "ios/chrome/browser/first_run/public/first_run_util.h"
 #import "ios/chrome/browser/screen/ui_bundled/screen_provider.h"
@@ -41,11 +38,7 @@
 #import "ios/chrome/browser/search_engine_choice/coordinator/search_engine_choice_coordinator.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
-#import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
-#import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
-#import "ios/chrome/browser/shared/public/commands/new_tab_page_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/public/provider/chrome/browser/signin/choice_api.h"
 
@@ -197,9 +190,6 @@ class FirstRunCoordinatorMetricsHelper final {
     }
 
     WriteFirstRunSentinel();
-    // `-didFinishFirstRun` stops and deallocates `self`, so any post-First Run
-    // IPH fallback must run beforehand.
-    [self presentPostFirstRunIPHIfNeeded];
     [self.delegate didFinishFirstRun];
     return;
   }
@@ -302,43 +292,6 @@ class FirstRunCoordinatorMetricsHelper final {
   [self.baseViewController presentViewController:_navigationController
                                         animated:NO
                                       completion:completion];
-}
-
-// Presents the post-First Run IPH if the profile agent killswitch is disabled.
-- (void)presentPostFirstRunIPHIfNeeded {
-  if (first_run::IsPostFREIphInProfileAgentEnabled()) {
-    return;
-  }
-  if (self.browser == nullptr) {
-    // Speculative fix for some of the crashes in crbug.com/474279386. There
-    // is most likely an underlying issue somewhere in the cleanup logic,
-    // but null checking here should at least prevent some crashes.
-    return;
-  }
-  if (self.profile && self.profile->GetPrefs() &&
-      self.profile->GetPrefs()->GetBoolean(
-          prefs::kAppStoreGeminiPromoTriggered)) {
-    // If first run started due to app store external action, do not show
-    // any follow up IPH.
-    return;
-  }
-  PrefService* localState = GetApplicationContext()->GetLocalState();
-  if (localState &&
-      !localState->GetList(prefs::kFirstRunDeferredScreens).empty() &&
-      first_run::IsFREAblationEnabled() &&
-      first_run::GetFREAblationVariationType() ==
-          first_run::FREAblationVariationType::kSkipAllExceptSignInAndChoice) {
-    return;
-  }
-  if (IsBestOfAppLensAnimatedPromoEnabled()) {
-    // Present the Lens entrypoint IPH.
-    [HandlerForProtocol(self.browser->GetCommandDispatcher(),
-                        NewTabPageCommands) presentLensIconBubble];
-  } else {
-    // Present feed swipe IPH.
-    [HandlerForProtocol(self.browser->GetCommandDispatcher(),
-                        NewTabPageCommands) presentFeedSwipeFirstRunBubble];
-  }
 }
 
 // Stops the coordinator and optionally executes `_completion` after dismissal.

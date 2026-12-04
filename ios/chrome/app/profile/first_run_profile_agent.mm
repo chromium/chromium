@@ -272,9 +272,7 @@
       break;
     case kStepsCompleted:
       _postActionsCompleted = YES;
-      if (first_run::IsPostFREIphInProfileAgentEnabled()) {
-        [self maybePresentPostFREPromos];
-      }
+      [self maybePresentPostFREPromos];
       [self releaseUILocks];
       if (self.profileState.initStage >= ProfileInitStage::kFirstRun) {
         [self.profileState removeAgent:self];

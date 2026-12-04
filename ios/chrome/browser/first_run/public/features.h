@@ -83,10 +83,6 @@ BASE_DECLARE_FEATURE(kAnimatedDefaultBrowserPromoInFRE);
 // FRE sequence.
 BASE_DECLARE_FEATURE(kBestFeaturesScreenInFirstRun);
 
-// Feature flag (killswitch) to enable presenting post FRE IPH promos in
-// FirstRunProfileAgent instead of FirstRunCoordinator.
-BASE_DECLARE_FEATURE(kPostFREIphInProfileAgent);
-
 // Feature flag to enable the Android Switcher Default Browser Promo in the FRE.
 BASE_DECLARE_FEATURE(kAndroidSwitcherDefaultBrowserPromoInFRE);
 
@@ -144,10 +140,6 @@ bool IsAnimatedDefaultBrowserPromoInFREEnabled();
 // determines the layout of the Animated DBP.
 AnimatedDefaultBrowserPromoInFREExperimentType
 AnimatedDefaultBrowserPromoInFREExperimentTypeEnabled();
-
-// Returns whether post FRE IPH promos should be presented in
-// FirstRunProfileAgent instead of FirstRunCoordinator (killswitch).
-bool IsPostFREIphInProfileAgentEnabled();
 
 // Returns which variation of the `kAndroidSwitcherDefaultBrowserPromoInFRE`
 // feature is enabled or `kDisabled` if the feature is disabled.
