@@ -29,6 +29,8 @@ import org.chromium.base.task.PostTask;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
+import java.util.function.ObjIntConsumer;
+
 /**
  * Provides functionality related to installing auto-minted TWA for its C++ counterpart,
  * twa_installer.cc.
@@ -54,6 +56,7 @@ public class TwaInstaller {
     private static boolean sHasWebAppManagerForTesting;
     private static @Nullable WebAppManager sWebAppManagerForTesting;
     private static @Nullable InstallDelegateForTesting sInstallDelegateForTesting;
+    private static @Nullable ObjIntConsumer<@Nullable String> sInstallResultObserverForTesting;
 
     private final JniUniquePtr<NativeTwaInstaller> mNativeInstaller;
 
@@ -75,6 +78,18 @@ public class TwaInstaller {
     public static void setInstallDelegateForTesting(@Nullable InstallDelegateForTesting delegate) {
         sInstallDelegateForTesting = delegate;
         ResettersForTesting.register(() -> sInstallDelegateForTesting = null);
+    }
+
+    /**
+     * Registers an observer notified of {@code (packageName, resultCode)} from {@link
+     * WebAppManager#install} on Chrome's UI thread (via {@link
+     * PostTask#getUiUserVisibleExecutor()}). Not invoked when {@link #setInstallDelegateForTesting}
+     * intercepts installation.
+     */
+    public static void setInstallResultObserverForTesting(
+            @Nullable ObjIntConsumer<@Nullable String> observer) {
+        sInstallResultObserverForTesting = observer;
+        ResettersForTesting.register(() -> sInstallResultObserverForTesting = null);
     }
 
     @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
@@ -162,6 +177,10 @@ public class TwaInstaller {
                         default:
                             installFailedCallback.run();
                             break;
+                    }
+                    var observer = sInstallResultObserverForTesting;
+                    if (observer != null) {
+                        observer.accept(packageName, resultCode);
                     }
                 });
         return true;

@@ -73,7 +73,7 @@ and prepares E2E verification for manifest capabilities.
 
 - [x] **Prerequisite: Fix `AddToHomescreenCoordinator` TWA crashes**
 - [x] **Milestone \[1/N\]: Add auto-minted TWA E2E design and plan docs**
-- [ ] **Milestone \[2/N\]: Add Android 17 auto-minted TWA E2E tests**
+- [x] **Milestone \[2/N\]: Add Android 17 auto-minted TWA E2E tests**
 - [ ] **Milestone \[3/N\]: Add minted TWA launch and shortcut E2E tests**
 - [ ] **Milestone \[4/N\]: Add minted TWA file and share E2E tests**
 

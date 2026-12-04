@@ -6,6 +6,7 @@ package org.chromium.components.webapps;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
@@ -35,6 +36,8 @@ import org.chromium.base.Promise;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Feature;
 
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntConsumer;
 import java.util.function.ObjIntConsumer;
 
@@ -75,6 +78,14 @@ public class TwaInstallerTest {
     @Test
     @Feature({"Webapp"})
     public void testStart_InstallSuccess() {
+        AtomicReference<String> observedPackage = new AtomicReference<>();
+        AtomicInteger observedResult = new AtomicInteger(-1);
+        TwaInstaller.setInstallResultObserverForTesting(
+                (pkg, result) -> {
+                    observedPackage.set(pkg);
+                    observedResult.set(result);
+                });
+
         assertTrue(TwaInstaller.start(mNativeInstaller, APP_TITLE, MANIFEST_URL));
 
         verify(mWebAppManager)
@@ -86,6 +97,8 @@ public class TwaInstallerTest {
 
         mInstallCallbackCaptor.getValue().accept(PACKAGE_NAME, WebAppInstallRequest.RESULT_SUCCESS);
 
+        assertEquals(PACKAGE_NAME, observedPackage.get());
+        assertEquals(WebAppInstallRequest.RESULT_SUCCESS, observedResult.get());
         InOrder inOrder = inOrder(mNativeMock, mNativeInstaller);
         inOrder.verify(mNativeMock)
                 .onInstallEvent(mNativeInstaller, AddToHomescreenEvent.INSTALL_REQUEST_FINISHED);
@@ -95,6 +108,14 @@ public class TwaInstallerTest {
     @Test
     @Feature({"Webapp"})
     public void testStart_InstallCancelledByUser() {
+        AtomicReference<String> observedPackage = new AtomicReference<>();
+        AtomicInteger observedResult = new AtomicInteger(-1);
+        TwaInstaller.setInstallResultObserverForTesting(
+                (pkg, result) -> {
+                    observedPackage.set(pkg);
+                    observedResult.set(result);
+                });
+
         assertTrue(TwaInstaller.start(mNativeInstaller, APP_TITLE, MANIFEST_URL));
 
         verify(mWebAppManager)
@@ -104,8 +125,10 @@ public class TwaInstallerTest {
 
         mInstallCallbackCaptor
                 .getValue()
-                .accept(PACKAGE_NAME, WebAppInstallRequest.RESULT_CANCELLED_BY_USER);
+                .accept(null, WebAppInstallRequest.RESULT_CANCELLED_BY_USER);
 
+        assertNull(observedPackage.get());
+        assertEquals(WebAppInstallRequest.RESULT_CANCELLED_BY_USER, observedResult.get());
         InOrder inOrder = inOrder(mNativeMock, mNativeInstaller);
         inOrder.verify(mNativeMock)
                 .onInstallEvent(mNativeInstaller, AddToHomescreenEvent.UI_CANCELLED);

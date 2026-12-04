@@ -171,18 +171,22 @@ For more options and configuration details, see:
    ([`chrome/android/javatests/src/org/chromium/chrome/browser/webapps/`](../../../chrome/android/javatests/src/org/chromium/chrome/browser/webapps/)):
 
    - **What it can test**:
-     - **Browser install pipeline and standalone UI**: Browser-side
-       installability checks, install coordinator routing, handoff to the system
-       installer bridge (validating the manifest URL and title passed toward the
-       OS), and verified standalone TWA presentation after simulated install
-       completion.
+     - **Android 17+ real-OS installation and confirmation**: Tests verify real
+       OS `WebAppManager` installation and separate-UID APK generation.
+       In-process `UiDevice` calls confirm or cancel the OS dialog, and the
+       installed app launches into Chrome in standalone mode.
+     - **Hermetic installer pipeline and standalone UI**: On all SDK levels, a
+       test delegate intercepts the installer bridge. Tests verify coordinator
+       handoff and standalone TWA display without the OS module.
    - **What it cannot test**:
-     - **OS `WebAppManager` minting and install confirmation**: Real OS
-       `WebAppManager` APK generation, package installation, and interactive OS
-       install-confirmation UI.
-     - **Separate-package execution and security boundaries**: Launching an
-       OS-minted non-Chrome TWA package and UID (post-install launch shares the
-       same Chrome-originating TWA limitations as client-app TWA tests above).
+     - **Real-OS installation on Android 16 and earlier**: Android 16 and
+       earlier releases lack the WebApp Mainline module. Therefore, tests cannot
+       generate OS packages on those images.
+     - **Hermetic multi-UID boundaries**: In hermetic delegate mode, tests run
+       inside the Chrome package and UID. They do not cross OS UID boundaries.
+     - **Live Digital Asset Links**: Real-OS tests use a plain-HTTP loopback
+       server and an ephemeral OS key. Loopback runs on 127.0.0.1 therefore
+       require local DAL overrides instead of live HTTPS checks.
 
 4. **Install Prompts & Bottom Sheets**
    ([`chrome/android/javatests/src/org/chromium/chrome/browser/webapps/`](../../../chrome/android/javatests/src/org/chromium/chrome/browser/webapps/)):
