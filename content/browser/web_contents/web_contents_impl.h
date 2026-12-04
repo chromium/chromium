@@ -2118,6 +2118,11 @@ class CONTENT_EXPORT WebContentsImpl
   // `render_frame_host`.
   void ClosePopupWidgetsForFrame(RenderFrameHost* render_frame_host);
 
+  // Closes and destroys any pending or shown popup widgets that were created by
+  // a frame other than `focused_frame`.
+  void ClosePopupWidgetsNotCreatedByFrame(
+      const RenderFrameHostImpl& focused_frame);
+
   // Finds the new CreatedWindow by |main_frame_widget_route_id|, initializes
   // it for renderer-initiated creation, and returns it. Note that this can only
   // be called once as this call also removes it from the internal map.

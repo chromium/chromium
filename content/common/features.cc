@@ -595,6 +595,14 @@ BASE_FEATURE(kPointerLockRestoreScreenPosition,
 #endif
 );
 
+// When enabled, the browser only shows a popup widget (e.g. a <select> popup)
+// if the frame that created it is the focused frame, and closes popup widgets
+// when focus moves to a different frame. See https://crbug.com/573982579.
+// TODO(crbug.com/573982579): Remove this killswitch after it has been on
+// stable for a few milestones.
+BASE_FEATURE(kPopupWidgetRequiresFocusedCreator,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // If enabled, responses with an operative Cookie-Indices will not be used
 // if the relevant cookie values have changed.
 BASE_FEATURE(kPrefetchCookieIndices, base::FEATURE_DISABLED_BY_DEFAULT);
