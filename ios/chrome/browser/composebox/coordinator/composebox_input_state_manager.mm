@@ -570,8 +570,10 @@ omnibox::InputType InputTypeForItemType(ComposeboxInputItemType item_type) {
   state.activeTool = ComposeboxModeForToolMode(self.activeToolMode);
   state.defaultToolActive = self.activeToolMode == [self defaultToolMode];
   state.hasAttachments = self.items && !self.items.empty;
+  state.willFulfillInAIM = [self willFulfillInAIM];
 
   _cachedUIConfig.hasAttachments = state.hasAttachments;
+  _cachedUIConfig.willFulfillInAIM = state.willFulfillInAIM;
   _cachedUIConfig.defaultSearchEngineName = [self defaultSearchEngineName];
   state.uiConfig = _cachedUIConfig;
 
