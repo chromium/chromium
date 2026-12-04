@@ -112,6 +112,13 @@ public class AwDownloadHandlerTest extends AwParameterizedTest {
     /** Like {@link #saveTo(AwWebDownload, Uri)}, and completes {@code totalBytes} on success. */
     private static CompletableFuture<Integer> saveTo(
             AwWebDownload download, Uri destination, CompletableFuture<Long> totalBytes) {
+        return ThreadUtils.runOnUiThreadBlocking(
+                () -> saveToOnCurrentThread(download, destination, totalBytes));
+    }
+
+    /** Like {@link #saveTo(AwWebDownload, Uri, CompletableFuture)}, but on the current thread. */
+    private static CompletableFuture<Integer> saveToOnCurrentThread(
+            AwWebDownload download, Uri destination, CompletableFuture<Long> totalBytes) {
         CompletableFuture<Integer> result = new CompletableFuture<>();
         AwWebDownload.SaveCallback callback =
                 new AwWebDownload.SaveCallback() {
@@ -135,7 +142,7 @@ public class AwDownloadHandlerTest extends AwParameterizedTest {
                         }
                     }
                 };
-        ThreadUtils.runOnUiThreadBlocking(() -> download.saveTo(destination, callback));
+        download.saveTo(destination, callback);
         return result;
     }
 
@@ -357,6 +364,39 @@ public class AwDownloadHandlerTest extends AwParameterizedTest {
                     saveTo(download, Uri.fromFile(new File(mDownloadDir, "endless.bin")));
             cancel(download);
             Assert.assertEquals(AwWebDownloadResult.ERROR_CANCELLED, await(result));
+        }
+    }
+
+    @Test
+    @Feature({"AndroidWebView"})
+    @MediumTest
+    public void testSaveToOffUiThread() throws Exception {
+        try (TestWebServer server = TestWebServer.start()) {
+            AwWebDownload download = startDownload(serveAttachment(server, "off_ui.txt"));
+
+            // Tests run on the instrumentation thread, not on the UI thread.
+            File destination = new File(mDownloadDir, "off_ui.txt");
+            CompletableFuture<Long> totalBytes = new CompletableFuture<>();
+            Assert.assertEquals(
+                    AwWebDownloadResult.SUCCESS,
+                    await(saveToOnCurrentThread(download, Uri.fromFile(destination), totalBytes)));
+            Assert.assertEquals(CONTENT.length(), destination.length());
+            Assert.assertEquals(CONTENT.length(), (long) totalBytes.get());
+        }
+    }
+
+    @Test
+    @Feature({"AndroidWebView"})
+    @MediumTest
+    public void testCancelOffUiThread() throws Exception {
+        try (WebServer server = new WebServer(0, false)) {
+            CompletableFuture<Void> disconnected = serveEndlessDownload(server);
+            AwWebDownload download = startDownload(server.getResponseUrl("/endless.bin"));
+
+            // Tests run on the instrumentation thread, not on the UI thread.
+            download.cancel();
+            // WebView stops the transfer.
+            disconnected.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
         }
     }
 
