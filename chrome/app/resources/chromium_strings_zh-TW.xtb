@@ -419,6 +419,7 @@
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{與「搜尋」分享分頁}other{與「搜尋」分享 # 個分頁}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{系統管理員要求你重新啟動 Chromium，以套用更新。隔離視窗不會重新開啟。}other{系統管理員要求你重新啟動 Chromium，以套用更新。# 個隔離視窗不會重新開啟。}}</translation>
 <translation id="5596627076506792578">更多選項</translation>
+<translation id="5602727230429365683">你將錯過取得新功能和安全性修正的機會。如要更新 Chromium，請使用套件管理工具。</translation>
 <translation id="5608863008645990586">切換至由「<ph name="DOMAIN" />」管理的 Gemini Enterprise</translation>
 <translation id="5614149501995591823"><ph name="IMPORTANT_UPDATE" />已準備就緒。你可以立即重新啟動，也可以設定讓 Chromium 在下次螢幕保持開啟且閒置達 <ph name="IDLE_DURATION" />後再更新。</translation>
 <translation id="5623402015214259806">{0,plural, =0{有可用的 Chromium 更新}=1{有可用的 Chromium 更新}other{Chromium 更新已發布 # 天}}</translation>

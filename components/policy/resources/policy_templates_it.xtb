@@ -406,14 +406,6 @@ I pattern corrispondenti alle origini di questa policy non possono però contene
 <translation id="1272798957154751008">Attiva la migrazione dei dispositivi Chromad nella gestione del cloud</translation>
 <translation id="1274997165432133392">Cookie e altri dati dei siti</translation>
 <translation id="1277411517984768103">Consenti l'esecuzione di <ph name="BOREALIS_NAME" /> per un utente</translation>
-<translation id="1281420319219324116">Questa policy configura il certificato client gestito di cui viene fatto il provisioning quando l'opzione <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> è attivata.
-
-Il campo <ph name="COMMON_NAME_SOURCE_FIELD" /> specifica l'origine del Subject Common Name (CN) del certificato:
-- Se non è configurato o se è impostato su <ph name="DEVICE_ID_VALUE" />, il Subject Common Name del certificato viene impostato sull'ID dispositivo virtuale del browser gestito.
-
-- Se viene impostata su <ph name="COMPUTER_NAME_VALUE" />, il Subject Common Name del certificato corrisponde al nome host della macchina.
-
-Questa policy non ha effetto se <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> è disattivata o non è configurata.</translation>
 <translation id="1285819498003746288">L'API Event.path non sarà disponibile.</translation>
 <translation id="1290722184971934486">Se la policy viene impostata su <ph name="BLOCK_WINDOW_MANAGEMENT_POLICY_NAME" /> (valore 2), per impostazione predefinita viene automaticamente negata ai siti l'autorizzazione per la gestione delle finestre. Ciò limiterà la capacità dei siti di vedere le informazioni sulle schermate del dispositivo e di utilizzare quelle informazioni per aprire e posizionare finestre oppure per richiedere lo schermo intero su schermate specifiche.
 
@@ -1442,15 +1434,6 @@ Questo influisce sulle impostazioni di <ph name="MAX_CONNECTIONS_PER_PROXY_POLIC
 Invece di definire il limite massimo, il limite massimo è pari al doppio dei loro valori (anche se, in pratica, il valore previsto è piuttosto 1,2 volte superiore).
 
 Questa opzione è abilitata per impostazione predefinita per tutti i pool, ma questa policy consente di disabilitare la funzionalità specificamente per i pool di proxy.</translation>
-<translation id="1862891578460546154">Questa policy configura il certificato client gestito di cui viene fatto il provisioning quando l'opzione <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> è attivata.
-
-Il campo <ph name="COMMON_NAME_SOURCE_FIELD" /> specifica l'origine del Common Name (CN) del soggetto del certificato:
-
-- Se non è configurato o se è impostato su <ph name="PROFILE_ID_VALUE" />, il Common Name del soggetto del certificato corrisponde all'ID del profilo del browser.
-
-- Se viene impostato su <ph name="COMPUTER_NAME_VALUE" />, il Common Name del soggetto del certificato corrisponde al nome host della macchina quando l'utente ha dato il consenso alla condivisione degli indicatori del dispositivo o è associato al browser gestito; in caso contrario, viene utilizzato l'ID del profilo del browser (<ph name="PROFILE_ID_VALUE" />). Nota: l'impostazione di questa proprietà su <ph name="COMPUTER_NAME_VALUE" /> utilizza proprietà a livello di dispositivo in un certificato con ambito profilo; ciò comporta rischi per la privacy sui dispositivi non gestiti o condivisi, poiché il nome host della macchina verrà incluso nel certificato.
-
-Questa policy non ha effetto se <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> è disattivata o non è configurata.</translation>
 <translation id="1865417998205858223">Autorizzazioni chiave</translation>
 <translation id="1865867000796030567">Se la policy viene impostata su Attivata, il valore della chiave manifest <ph name="REQUIRED_PLATFORM_VERSION" /> dell'app kiosk con avvio automatico senza ritardo viene utilizzato come prefisso di versione di destinazione con aggiornamento automatico.
 
@@ -7510,28 +7493,6 @@ Consulta anche https://wiki.samba.org/index.php/Samba_4.6_Features_added/changed
 
       Questa policy è deprecata. Utilizza <ph name="PROMOTIONS_ENABLED_POLICY_NAME" />.</translation>
 <translation id="5556607617517096419">Borealis</translation>
-<translation id="5556933299171172140">Configurando questa policy, puoi specificare quali tipi di dati della Compilazione automatica bloccare per determinati pattern URL.
-
-La policy è strutturata come un elenco di dizionari. Ogni dizionario deve contenere:
-* "url_pattern": un pattern URL delle impostazioni dei contenuti per il frame principale (ad es. "https://[*.]example.com").
-* "blocked_types": un elenco di stringhe che rappresentano le categorie di dati della Compilazione automatica da bloccare.
-
-I valori supportati per "blocked_types" sono:
-* "contact_info": impedisce la compilazione e il salvataggio dei dati di contatto.
-* "payments": impedisce la compilazione e il salvataggio di carte di credito e metodi di pagamento.
-* "identity_docs": impedisce la compilazione e il salvataggio di documenti di identità (ad es. passaporto, patente di guida, documento di identità nazionale).
-* "travel": impedisce la compilazione e il salvataggio di informazioni di viaggio (ad es. prenotazioni di voli, immatricolazioni di veicoli).
-* "shopping": impedisce la compilazione e il salvataggio di informazioni sugli acquisti (ad es. ordini online, spedizioni).
-* "all": impedisce la compilazione e il salvataggio di tutti i tipi di dati della compilazione automatica.
-
-Se un tipo di dati è bloccato per un sito, su quel sito vengono disattivate sia la generazione di suggerimenti sia il prompt di salvataggio o importazione di nuovi dati di quel tipo.
-
-Se un URL corrisponde a più voci di pattern nell'elenco, i tipi bloccati di tutte le voci corrispondenti vengono combinati (unione tramite merge). I pattern URL non validi nell'elenco verranno ignorati.
-
-Se questa policy non viene configurata, nessun tipo di dati della Compilazione automatica verrà bloccato per dominio.
-
-Per informazioni dettagliate sui pattern URL validi, consulta la pagina:
-https://chromeenterprise.google/policies/url-patterns. È supportato il carattere jolly *, questo pattern corrisponde a qualsiasi URL, con qualsiasi schema, porta e percorso.</translation>
 <translation id="5557753512027261467">Mostra l'opzione <ph name="GOOGLE_DRIVE_NAME" />.</translation>
 <translation id="5558394213067608844">Attiva il controller DTC (Diagnostics and Telemetry Controller) wilco</translation>
 <translation id="5559079916187891399">Questa norma non influisce sulle app Android.</translation>
@@ -13415,13 +13376,6 @@ Consente di determinare se un utente può configurare il nome host del dispositi
       Se la policy è impostata su False, solo gli utenti presenti nella lista consentita <ph name="DEVICE_USER_ALLOWLIST_POLICY_NAME" /> potranno eseguire l'accesso.
 
       Se la policy è impostata su True o non viene configurata, tutti gli utenti potranno accedere.</translation>
-<translation id="963342674988073839">Questa policy è deprecata a partire dalla versione M156; usa <ph name="AUTOFILL_SETTINGS_POLICY_NAME" /> al suo posto.
-
-Per mantenere il comportamento attuale di disattivazione di <ph name="AUTOFILL_CREDIT_CARD_ENABLED_POLICY_NAME" />, configura <ph name="AUTOFILL_SETTINGS_POLICY_NAME" /> con "url_pattern" impostato su "*" e "blocked_types" impostato su ["payments"].
-
-Se la policy è impostata su True o se non viene configurata, gli utenti possono controllare i suggerimenti di compilazione automatica per le carte di credito nella UI.
-
-Se la policy è impostata su False, la compilazione automatica non fornisce mai suggerimenti, né compila i dati della carta di credito, né salva dati aggiuntivi della carta di credito che gli utenti potrebbero inviare durante la navigazione sul web.</translation>
 <translation id="963375545567956229">Questa policy è deprecata e non ha alcun effetto a partire dalla versione M145. La funzionalità Segnalazioni estese di Navigazione sicura è stata rimossa da <ph name="PRODUCT_NAME" />, pertanto <ph name="PRODUCT_NAME" /> non invia più questi report, indipendentemente da come è impostata questa policy, e l'impostazione corrispondente non viene più mostrata agli utenti.
 
       Per fare in modo che <ph name="PRODUCT_NAME" /> invii informazioni aggiuntive per contribuire a migliorare la Navigazione sicura, attiva la Protezione avanzata con la policy <ph name="SAFE_BROWSING_PROTECTION_LEVEL_POLICY_NAME" />.

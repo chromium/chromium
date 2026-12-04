@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Para asegurarte de poder usar sempre os contrasinais na túa Conta de Google, verifica a túa identidade</translation>
 <translation id="1187810343066461819">Borrar tamén os marcadores, o historial e outros datos deste coche</translation>
 <translation id="1191987227666124897">Solicitude de renuncia</translation>
+<translation id="119220636935771414">Pestanas inactivas, grupos doutros dispositivos</translation>
 <translation id="1193729455103054076">Queres usar un contrasinal seguro?</translation>
 <translation id="11947597112837849">enderezo de correo electrónico</translation>
 <translation id="1197267115302279827">Mover marcadores</translation>
@@ -115,6 +116,7 @@
 Se queres ver máis opcións de configuración que usen datos para mellorar a túa experiencia con Chrome, vai a <ph name="BEGIN_LINK2" />Servizos de Google<ph name="END_LINK2" />.</translation>
 <translation id="1407069428457324124">Tema escuro</translation>
 <translation id="1407135791313364759">Abrir todo</translation>
+<translation id="1408135466133328510">Zoom predeterminado, subtítulos</translation>
 <translation id="1409879593029778104">Impediuse a descarga de <ph name="FILE_NAME" /> porque o ficheiro xa existe.</translation>
 <translation id="1413446866325418126">Gardar datos na túa Conta de Google</translation>
 <translation id="1414919006379339073">Pechar ventá actual</translation>
@@ -177,6 +179,7 @@ Só poderán ler os teus datos encriptados as persoas que coñezan a túa frase 
 <translation id="1672586136351118594">Non mostrar outra vez</translation>
 <translation id="1683774088349393383">\u0020e pecharanse pasados <ph name="MONTHS_ARCHIVED" /> meses</translation>
 <translation id="1689333818294560261">Alcume</translation>
+<translation id="1692712537475336402">Datos de navegación, comprobación de seguranza</translation>
 <translation id="1696555181932908973">Podes probar outras maneiras de continuar en <ph name="SITE_ETLD_PLUS_ONE" />.</translation>
 <translation id="1702543251015153180">Queres cambiar a configuración do tema escuro?</translation>
 <translation id="1702907158640575240">Navegador xestionado</translation>
@@ -2085,6 +2088,7 @@ Para cambiar esta opción de configuración, <ph name="BEGIN_LINK" />elimina os 
 <translation id="8863714995118816041">Volvéronse conceder permisos a <ph name="SITE_NAME" /></translation>
 <translation id="8864055848767439877">Compartindo <ph name="TAB_NAME" /> con <ph name="APP_NAME" /></translation>
 <translation id="8865415417596392024">Datos de Chrome na túa conta</translation>
+<translation id="8866771569205959287">Idiomas preferidos, traducións</translation>
 <translation id="886968456388055613">Filtrar por usuario</translation>
 <translation id="8872506776304248286">Abrir na aplicación</translation>
 <translation id="8876112961028111440">Inicia sesión para poder acceder aos marcadores, contrasinais, información de autocompletado e moito máis en todos os teus dispositivos.</translation>
@@ -2159,6 +2163,7 @@ Para cambiar esta opción de configuración, <ph name="BEGIN_LINK" />elimina os 
 <translation id="9106148373857059373">Fluxo para gardar marcadores pechado</translation>
 <translation id="9108808586816295166">O DNS seguro pode non estar dispoñible continuamente</translation>
 <translation id="9112483451228487295">Elimina rapidamente os datos de navegación</translation>
+<translation id="9114157328827328761">Tema, páxina de inicio, atallo da barra de ferramentas</translation>
 <translation id="9124978074365039456">Compra, traduce e identifica o que vexas mediante a cámara e a galería de fotos</translation>
 <translation id="9130135798965366513">Para continuar, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> compartirá con este sitio os seguintes datos: <ph name="FIELDS_STRING" />. Consulta a <ph name="BEGIN_LINK1" />política de privacidade<ph name="END_LINK1" /> e as <ph name="BEGIN_LINK2" />condicións de servizo<ph name="END_LINK2" /> do sitio.</translation>
 <translation id="9133397713400217035">Explorar sen conexión</translation>

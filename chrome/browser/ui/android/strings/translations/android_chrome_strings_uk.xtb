@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Щоб завжди мати змогу використовувати паролі в обліковому записі Google, підтвердьте свою особу</translation>
 <translation id="1187810343066461819">Також видалити закладки, історію тощо з профілю цього автомобіля</translation>
 <translation id="1191987227666124897">Запит на відмову</translation>
+<translation id="119220636935771414">Неактивні вкладки, групи з інших пристроїв</translation>
 <translation id="1193729455103054076">Використати надійний пароль?</translation>
 <translation id="11947597112837849">електронна адреса</translation>
 <translation id="1197267115302279827">Перемістити закладки</translation>
@@ -115,6 +116,7 @@
 Щоб дізнатися про інші налаштування, які використовують дані для покращення роботи Chrome, перейдіть на <ph name="BEGIN_LINK2" />сторінку сервісів Google<ph name="END_LINK2" />.</translation>
 <translation id="1407069428457324124">Темна тема</translation>
 <translation id="1407135791313364759">Відкрити все</translation>
+<translation id="1408135466133328510">Масштаб за умовчанням, субтитри</translation>
 <translation id="1409879593029778104">Файл <ph name="FILE_NAME" /> не завантажено, оскільки він уже є.</translation>
 <translation id="1413446866325418126">Зберегти дані в обліковому записі Google</translation>
 <translation id="1414919006379339073">Закрити поточне вікно</translation>
@@ -177,6 +179,7 @@
 <translation id="1672586136351118594">Більше не показувати</translation>
 <translation id="1683774088349393383">\u0020й закрито через <ph name="MONTHS_ARCHIVED" /> міс.</translation>
 <translation id="1689333818294560261">Псевдонім</translation>
+<translation id="1692712537475336402">Дані вебперегляду, перевірка безпеки</translation>
 <translation id="1696555181932908973">Ви можете спробувати інші способи ввійти на сайті <ph name="SITE_ETLD_PLUS_ONE" />.</translation>
 <translation id="1702543251015153180">Змінити налаштування темної теми?</translation>
 <translation id="1702907158640575240">Керований веб-переглядач</translation>
@@ -2085,6 +2088,7 @@
 <translation id="8863714995118816041">Дозволи для вебсайту <ph name="SITE_NAME" /> відновлено</translation>
 <translation id="8864055848767439877">Додаток <ph name="APP_NAME" /> має доступ до вкладки <ph name="TAB_NAME" /></translation>
 <translation id="8865415417596392024">Дані Chrome у вашому обліковому записі</translation>
+<translation id="8866771569205959287">Бажані мови, переклади</translation>
 <translation id="886968456388055613">Фільтрувати за користувачем, який переглядав вебсторінки</translation>
 <translation id="8872506776304248286">Відкрити в додатку</translation>
 <translation id="8876112961028111440">Увійдіть в обліковий запис, щоб отримати доступ до своїх закладок, паролів, даних автозаповнення й іншої інформації на всіх пристроях.</translation>
@@ -2159,6 +2163,7 @@
 <translation id="9106148373857059373">Вікно зберігання закладки закрито</translation>
 <translation id="9108808586816295166">Безпечна система DNS може бути доступна не завжди</translation>
 <translation id="9112483451228487295">Швидко видалити дані перегляду</translation>
+<translation id="9114157328827328761">Тема, головна сторінка, кнопка панелі інструментів</translation>
 <translation id="9124978074365039456">Здійснюйте покупки, перекладайте тексти й визначайте об’єкти навколо за допомогою камери й фотогалереї</translation>
 <translation id="9130135798965366513">Щоб продовжити, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> надасть цьому сайту таку інформацію: <ph name="FIELDS_STRING" />. Перегляньте <ph name="BEGIN_LINK1" />політику конфіденційності<ph name="END_LINK1" /> й <ph name="BEGIN_LINK2" />умови використання<ph name="END_LINK2" /> цього сайту.</translation>
 <translation id="9133397713400217035">Перегляд у режимі офлайн</translation>

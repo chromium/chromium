@@ -140,6 +140,13 @@
 <translation id="1087187152710800704">預設拒絕將視窗管理權限授予所有網站</translation>
 <translation id="1087437665304381368">這項政策只能控管 <ph name="PRODUCT_OS_NAME" />開發人員模式。如要禁止他人存取 Android 開發人員選項，則必須設定 <ph name="DEVELOPER_TOOLS_DISABLED_POLICY_NAME" /> 政策。</translation>
 <translation id="1087707496788636333">Chrome Enterprise 政策清單的網址已變更！請將你的書籤更新為 <ph name="POLICY_DOCUMENTATION_URL" />。</translation>
+<translation id="1089035308341363573">這項政策已淘汰，請改用 <ph name="WINDOW_MANAGEMENT_ALLOWED_FOR_URLS_POLICY_NAME" />。如果已設定 <ph name="WINDOW_MANAGEMENT_ALLOWED_FOR_URLS_POLICY_NAME" />，系統會忽略這項政策。
+
+你可以設定網站網址模式清單，指定要自動授予視窗放置權限的網站。這會允許網站執行以下操作：查看裝置畫面相關資訊、使用該資訊開啟及放置視窗，或在特定畫面上要求進入全螢幕模式。
+
+如要進一步瞭解有效的網站網址模式，請參閱 https://chromeenterprise.google/policies/url-patterns。指定時可使用萬用字元 (<ph name="WILDCARD_VALUE" />)。這項政策只會根據來源進行比對，因此會忽略網址模式中的路徑。
+
+如果未針對網站設定這項政策，該網站就會套用 <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" /> 政策 (若未設定 <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" />，則套用已淘汰的 <ph name="DEFAULT_WINDOW_PLACEMENT_SETTING_POLICY_NAME" />)；若上述政策皆未設定，權限將遵循瀏覽器的預設值，並讓使用者針對個別網站選擇是否授予這項權限。</translation>
 <translation id="1089150222292592899">在 SAML IdP 頁面自動填入使用者名稱</translation>
 <translation id="1090430607214486535">機密</translation>
 <translation id="1091765729282771296">允許網站要求使用者授予 HID 裝置的存取權</translation>
@@ -384,15 +391,6 @@
 <translation id="1272798957154751008">允許將 Chromad 裝置遷移至雲端管理服務</translation>
 <translation id="1274997165432133392">Cookie 和其他網站資料</translation>
 <translation id="1277411517984768103">允許使用者執行 <ph name="BOREALIS_NAME" /></translation>
-<translation id="1281420319219324116">這項政策會設定啟用 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> 時佈建的受管理用戶端憑證。
-
-<ph name="COMMON_NAME_SOURCE_FIELD" /> 欄位會指定憑證主體通用名稱 (CN) 的來源：
-
-- 如果未設定或設為 <ph name="DEVICE_ID_VALUE" />，憑證的主體通用名稱會設為受管理瀏覽器的虛擬裝置 ID。
-
-- 如果設為 <ph name="COMPUTER_NAME_VALUE" />，憑證的主體通用名稱會設為機器的主機名稱。
-
-如果停用或未設定 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" />，這項政策就不會有任何作用。</translation>
 <translation id="1285819498003746288">Event.path API 將無法使用。</translation>
 <translation id="1290722184971934486">如果將這項政策設為 <ph name="BLOCK_WINDOW_MANAGEMENT_POLICY_NAME" /> (值 2)，系統預設會自動拒絕將視窗管理權限授予網站。這項政策會限制網站執行以下操作：查看裝置畫面相關資訊、使用該資訊開啟及放置視窗，或在特定畫面上要求進入全螢幕模式。
 
@@ -1351,15 +1349,6 @@ ChromeOS M184 將是最後一個支援 Chrome 應用程式的 ChromeOS 版本。
 上限值並非採用這些政策定義的數值，而是這些設定值的 2 倍 (不過實際預期值約為 1.2 倍)。
 
 所有集區預設都會啟用這項功能，但此政策允許單獨停用 Proxy 集區的隨機化機制。</translation>
-<translation id="1862891578460546154">這項政策會設定啟用 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> 時佈建的受管理用戶端憑證。
-
-<ph name="COMMON_NAME_SOURCE_FIELD" /> 欄位會指定憑證主體通用名稱 (CN) 的來源：
-
-- 如果未設定或設為 <ph name="PROFILE_ID_VALUE" />，憑證的主體通用名稱會設為瀏覽器設定檔 ID。
-
-- 如果設為 <ph name="COMPUTER_NAME_VALUE" />，當使用者已同意分享裝置訊號或隸屬於受管理瀏覽器時，憑證的主體通用名稱就會設為電腦的主機名稱；否則，系統會改用瀏覽器設定檔 ID (<ph name="PROFILE_ID_VALUE" />)。注意：將此屬性設為 <ph name="COMPUTER_NAME_VALUE" />，將會在設定檔層級的憑證中使用裝置層級屬性，由於憑證中會包含電腦主機名稱，這可能會對非受管或共用的裝置產生隱私影響。
-
-如果停用或未設定 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" />，這項政策就不會有任何作用。</translation>
 <translation id="1865417998205858223">金鑰權限</translation>
 <translation id="1865867000796030567">如果將這項政策設為啟用，系統會使用零延遲、自動啟動的資訊站應用程式 <ph name="REQUIRED_PLATFORM_VERSION" /> 資訊清單鍵值，做為自動更新的目標版本前置字元。
 
@@ -5669,6 +5658,7 @@ Protected Audience API 已淘汰，因此這項政策已在 <ph name="PRODUCT_NA
 <translation id="46321462262887935">將最上排按鍵設為功能鍵，但允許使用者變更</translation>
 <translation id="4635757219046879316">強制執行中度以上的 <ph name="YOUTUBE_PRODUCT_NAME" /> 嚴格篩選模式</translation>
 <translation id="4636354638176939375">停用受監管使用者的建立功能</translation>
+<translation id="4638220930074097125">針對系統網路要求自動選取用戶端憑證</translation>
 <translation id="46383668315040154">指定這部裝置固定使用的發布版本。
 
 只有將 <ph name="CHROME_OS_RELEASE_CHANNEL_DELEGATED_POLICY_NAME" /> 設為 False，<ph name="CHROME_OS_RELEASE_CHANNEL_POLICY_NAME" /> 設定才會生效。</translation>
@@ -5970,6 +5960,18 @@ POST 參數僅支援透過 <ph name="DEFAULT_SEARCH_PROVIDER_IMAGE_URL_POST_PARM
 <translation id="4804828344300125154">�在使用者登出時一律重新啟動。</translation>
 <translation id="4807950475297505572">移除近期登入次數最少的使用者，直到有足夠的可用空間</translation>
 <translation id="4808129082654355104">在裝置登入畫面時，優先採用特定的傳輸層安全標準 (TLS) 加密演算法</translation>
+<translation id="4809022804442831955">這項政策已在 <ph name="PRODUCT_NAME" /> 160 版淘汰，預計提供至 166 版，之後我們將停止支援這項政策及未分區的實作方式。
+
+這項政策可控管系統是否在擷取及瀏覽期間分割 Blob 網址。
+如果將這項政策設為啟用或不設定，系統將會分割 Blob 網址。
+如果將這項政策設為停用，系統就不會分割 Blob 網址。
+
+如須使用這項政策，請前往 <ph name="BUG_URL" /> 回報錯誤並說明用途。
+
+注意：在瀏覽器執行期間，只有新啟動的轉譯器程序會套用這項政策的變更。
+
+如要進一步瞭解第三方儲存空間分區，請參閱
+https://developers.google.com/privacy-sandbox/cookies/storage-partitioning。</translation>
 <translation id="4812270373673968774">如果將這項政策設為 Always，系統會自動隱藏 <ph name="PRODUCT_OS_NAME" />檔案櫃。如果將這項政策設為 Never，系統一律不會自動隱藏檔案櫃。
 
       如果設定這項政策，使用者將無法變更。如果未設定，使用者可自行決定是否要自動隱藏檔案櫃。</translation>
@@ -7228,26 +7230,6 @@ Microsoft SharePoint 和 OneDrive 資訊卡需要額外的管理員設定。想�
 
       這項政策已淘汰，請改用 <ph name="PROMOTIONS_ENABLED_POLICY_NAME" />。</translation>
 <translation id="5556607617517096419">Borealis</translation>
-<translation id="5556933299171172140">你可以透過這項政策，根據網址模式指定要封鎖的自動填入資料類型。
-
-這項政策採字典清單格式，每個字典都必須包含：
-* "url_pattern"：主要頁框的內容設定網址模式 (例如「https://[*.]example.com」)。
-* "blocked_types"：這個字串清單用於指定要禁止自動填入哪些類別的資料。
-
-"blocked_types" 支援的值如下：
-* "contact_info"：禁止填入及儲存聯絡資訊。
-* "payments"：禁止填入及儲存信用卡和付款方式。
-* "identity_docs"：禁止填入及儲存身分證件 (例如護照、駕照、國民身分證)。
-* "travel"：禁止填入及儲存旅遊資訊 (例如航班預訂、車輛登記)。
-* "shopping"：禁止填入及儲存購物資訊 (例如線上訂單、物流資訊)。
-* "all"：禁止填入及儲存所有類型的自動填入資料。
-
-如果禁止某個網站使用特定類型的資料，系統就不會在該網站提供建議，也不會提示使用者儲存或匯入該類型的新資料。如果網址符合清單中的多個模式項目，系統會合併所有相符項目中禁止自動填入的資料類別 (採聯集方式合併)。系統會忽略清單中的無效網址模式。
-
-如果未設定這項政策，系統就不會依網域禁止自動填入任何類型的資料。
-
-如要進一步瞭解有效的網址模式，請參閱：
-https://chromeenterprise.google/policies/url-patterns。系統支援萬用字元 *，這個模式可比對任何通訊協定、通訊埠及路徑的網址。</translation>
 <translation id="5557753512027261467">顯示 <ph name="GOOGLE_DRIVE_NAME" />選項。</translation>
 <translation id="5558394213067608844">啟用 wilco 診斷與遙測控制器</translation>
 <translation id="5559079916187891399">這項政策對 Android 應用程式沒有影響。</translation>
@@ -8972,6 +8954,11 @@ Origin-Agent-Cluster HTTP 標頭會控制文件要在 origin-keyed 代理程式�
 注意：在瀏覽器執行期間，只有新啟動的轉譯器程序會套用這項政策的變更。</translation>
 <translation id="6665670272107384733">設定使用者使用快速解鎖功能時需輸入密碼的頻率</translation>
 <translation id="6667586534922258705">在登入畫面和鎖定畫面上啟用密碼顯示按鈕</translation>
+<translation id="666806063660570600">將這項政策設為 1，即可允許所有網站設定 Cookie。如果設為 2，系統會禁止所有網站設定 Cookie。如果設為 4，系統會在工作階段期間保留 Cookie (請注意，在背景模式下，工作階段不一定會在最後一個視窗關閉時結束；詳情請參閱 <ph name="BACKGROUND_MODE_ENABLED_POLICY_NAME" />)。
+
+如果不設定這項政策，系統會允許 Cookie，且使用者可以變更這項設定。
+
+你可以透過 <ph name="COOKIES_ALLOWED_FOR_URLS_POLICY_NAME" />、<ph name="COOKIES_BLOCKED_FOR_URLS_POLICY_NAME" /> 和 <ph name="COOKIES_SESSION_ONLY_FOR_URLS_POLICY_NAME" />，為特定網址模式設定例外狀況。</translation>
 <translation id="6669244130218275293">選擇是否要在無痕模式下啟用 <ph name="PRIVACY_SANDBOX_NAME" /> 數位指紋採集防護功能。</translation>
 <translation id="6669691206059842248">設定每個擴充功能的額外 OAuth 重新導向網址</translation>
 <translation id="6669700740683748046">這項功能可讓系統在網址列中顯示完整網址。
@@ -9473,6 +9460,23 @@ Origin-Agent-Cluster HTTP 標頭會控制文件要在 origin-keyed 代理程式�
 如果將這項政策設為<ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_DISABLED" /> (值 0)，瀏覽器將無法要求用戶端憑證。如果先前啟用這項政策時已佈建設定檔的受管理用戶端憑證，系統將不會刪除憑證，但該憑證將無法用於 mTLS 連線，而且到期時不會更新。</translation>
 <translation id="7013484314513229844">啟用「連接 AC 電源時啟動」功能</translation>
 <translation id="7014427417852575165">註冊進階保護計畫的使用者將享有額外防護機制</translation>
+<translation id="7015932415645227254">你可以指定網址模式和憑證篩選器清單；如果伺服器或 Proxy 要求用戶端憑證，<ph name="PRODUCT_OS_NAME" /> 就會在系統網路要求期間 (例如在系統服務要求期間向 mTLS HTTPS Proxy 驗證)，根據這份清單自動選取裝置層級的用戶端憑證。在一般訪客工作階段和受其他網域管理的使用者工作階段中，系統不會執行這項政策。無論是否設定篩選器，系統僅會選取符合伺服器或 Proxy 憑證要求的裝置層級用戶端憑證。請避免使用廣泛的萬用字元模式 (例如 <ph name="WILDCARD_VALUE" />)，以免裝置用戶端憑證在公開或不受信任的網路上，洩漏給非預期的伺服器；請將模式限制為特定的信任主機，例如你的企業 Proxy。
+
+<ph name="FILTER_PLACEHOLDER" /> 字典的實際應用範例：
+
+* 如果將 <ph name="FILTER_PLACEHOLDER" /> 設為 <ph name="AUTO_SELECT_CERTIFICATE_FOR_URLS_FILTER_EXAMPLE" />，系統只會選取核發者為 CommonName <ph name="ISSUER_CN_PLACEHOLDER" /> 的用戶端憑證。
+
+* 如果 <ph name="FILTER_PLACEHOLDER" /> 包含 <ph name="ISSUER_STRING_VALUE" /> 和 <ph name="SUBJECT_STRING_VALUE" /> 區段，系統只會選取同時符合這兩個條件的用戶端憑證。
+
+      * 如果 <ph name="FILTER_PLACEHOLDER" /> 的 <ph name="SUBJECT_STRING_VALUE" /> 區段包含 <ph name="FILTER_STRING_ORGANIZATION" /> 值，憑證至少要有一個組織符合該值，系統才會選取。
+
+* 如果 <ph name="FILTER_PLACEHOLDER" /> 的 <ph name="SUBJECT_STRING_VALUE" /> 區段包含 <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> 值，憑證至少要有一個組織單位符合該值，系統才會選取。
+
+* 如果將 <ph name="FILTER_PLACEHOLDER" /> 設為 <ph name="EMPTY_DICTIONARY" />，則除了伺服器或 Proxy 的憑證要求之外，系統選取用戶端憑證時不會受到額外限制。
+
+如果不設定這項政策或設為空白清單，系統就不會針對系統網路要求自動選取用戶端憑證。
+
+如要進一步瞭解有效的網址模式，請參閱 https://chromeenterprise.google/policies/url-patterns/。</translation>
 <translation id="7016587686120059767">停用訪客模式</translation>
 <translation id="7019805045859631636">快</translation>
 <translation id="7021590945154530517">啟用裝置健康狀態監控功能</translation>
@@ -9542,6 +9546,13 @@ Origin-Agent-Cluster HTTP 標頭會控制文件要在 origin-keyed 代理程式�
 <ph name="MS_WIN_NAME" /> 執行個體必須加入 <ph name="MS_AD_NAME" /> 網域或 <ph name="MS_AAD_NAME" />，或者註冊 <ph name="CHROME_ENTERPRISE_CORE_NAME" />，才能使用這項政策。
 
 <ph name="MAC_OS_NAME" /> 執行個體必須透過行動裝置管理 (MDM) 軟體管理、透過 MCX 加入網域，或者註冊 <ph name="CHROME_ENTERPRISE_CORE_NAME" />，才能使用這項政策。</translation>
+<translation id="7054215949625146346">這項政策已淘汰，請改用 <ph name="WINDOW_MANAGEMENT_BLOCKED_FOR_URLS_POLICY_NAME" />。如果已設定 <ph name="WINDOW_MANAGEMENT_BLOCKED_FOR_URLS_POLICY_NAME" />，系統會忽略這項政策。
+
+你可以設定網站網址模式清單，指定要自動拒絕授予視窗放置權限的網站。這會限制網站執行以下操作：查看裝置畫面相關資訊、使用該資訊開啟及放置視窗，或在特定畫面上要求進入全螢幕模式。
+
+如要進一步瞭解有效的網站網址模式，請參閱 https://chromeenterprise.google/policies/url-patterns。指定時可使用萬用字元 (<ph name="WILDCARD_VALUE" />)。這項政策只會根據來源進行比對，因此會忽略網址模式中的路徑。
+
+如果未針對網站設定這項政策，該網站就會套用 <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" /> 政策 (若未設定 <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" />，則套用已淘汰的 <ph name="DEFAULT_WINDOW_PLACEMENT_SETTING_POLICY_NAME" />)；若上述政策皆未設定，權限將遵循瀏覽器的預設值，並讓使用者針對個別網站選擇是否授予這項權限。</translation>
 <translation id="7054840304131108563">停用轉譯器無障礙功能</translation>
 <translation id="7055022222176591388">禁止執行過期的 <ph name="FLASH_PLUGIN_NAME" /></translation>
 <translation id="7056040036973126753">系統可能會將網域可靠性資料傳送給 Google，實際情況取決於 Chrome 使用者指標 (UMA) 政策</translation>
@@ -11479,6 +11490,19 @@ Proxy 可讓瀏覽器將網址的部分雜湊傳送給 Google，而不必連結�
 <translation id="8339420913453596618">已停用雙重驗證</translation>
 <translation id="8341175887542205077">停用 Linux 虛擬機器備份與還原功能</translation>
 <translation id="8344454543174932833">第一次執行時從預設瀏覽器匯入書籤</translation>
+<translation id="8346800453980727307">控制系統是否會根據網址，為採用舊版技術的網頁製作報表。
+
+設定這項政策後，只要是前置字元符合許可清單項目的網址，就可用來產生報表並加以上傳。系統會忽略不符合的網址。
+如果這項政策設為空白清單或不設定，就不會產生任何報表。
+
+比對模式與「<ph name="URL_BLOCKLIST_POLICY_NAME" />」政策使用的格式類似，請參考以下頁面說明：https://support.google.com/chrome/a?p=url_blocklist_filter_format。以下是幾個例外狀況：
+ * 不支援萬用字元「*」。
+ * 忽略通訊協定、通訊埠和查詢。
+ * 許可清單最多可加入 1000 個網址。
+
+如果是 <ph name="PRODUCT_NAME" />，裝置必須使用 <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> 註冊，這項政策才會生效。
+
+如要進一步瞭解舊版技術，請前往 https://chromestatus.com/features。</translation>
 <translation id="8347993687936322631">請注意，這項政策已遭淘汰，並將在 <ph name="PRODUCT_OS_NAME" />第 85 版中移除。請改用 <ph name="POWER_MANAGEMENT_IDLE_SETTINGS_POLICY_NAME" />。
 
           這項政策會針對內容更具體的 <ph name="IDLE_ACTION_AC_POLICY_NAME" /> 和 <ph name="IDLE_ACTION_BATTERY_POLICY_NAME" /> 政策提供備用值。如果設定這項政策，但未設定內容更具體的相關政策，系統就會使用這項政策的值。
@@ -11878,6 +11902,17 @@ Proxy 可讓瀏覽器將網址的部分雜湊傳送給 Google，而不必連結�
 <translation id="8598252733604444967">允許執行管理員安裝的 Chrome 應用程式。</translation>
 <translation id="859937827887158048">不允許自動點對點下載更新</translation>
 <translation id="8600280933078435582">Linux 應用程式</translation>
+<translation id="8602170250942247815">這項政策可將 Cookie 範圍設定還原為舊版行為。
+
+這代表在特定通訊協定 (例如 HTTPS) 或通訊埠設定的 Cookie，可由其他通訊協定或通訊埠存取。
+
+如果將這項政策設為 1，Cookie 將不會受限於原始通訊協定和通訊埠。
+
+如果將這項政策設為 0 或不設定，Cookie 的行為將受限於原始來源範圍。
+
+這項設定僅適用於頂層網域 (例如 example.com)，不適用於子網域 (例如 sub.example.com)。
+
+這項政策將在日後移除。</translation>
 <translation id="8603454805657060638">你可以透過這項政策，讓系統管理員變更將裝置連結至座架時的 MAC (媒體存取權控管) 位址。將座架連結至部分裝置型號時，根據預設，裝置的指定座架 MAC 位址可協助在乙太網路上識別裝置。
 
       如果選取了「DeviceDockMacAddress」或不設定這項政策，系統會使用裝置的指定座架 MAC 位址。
@@ -12532,6 +12567,26 @@ Proxy 可讓瀏覽器將網址的部分雜湊傳送給 Google，而不必連結�
 <translation id="904090524252041302">這項政策控管是否允許無障礙引擎動態計算適用於 <ph name="PRODUCT_NAME" /> 無障礙功能樹狀結構的篩選器，從而提升效能。
 如果將這項政策設為啟用或未設定，無障礙引擎可以動態計算適用於 <ph name="PRODUCT_NAME" /> 無障礙功能樹狀結構的篩選器模式，藉此提升效能。
 如果將這項政策設為停用，無障礙引擎就無法動態計算適用於無障礙功能樹狀結構的篩選器模式。</translation>
+<translation id="9045831045345316780">如果將這項政策設為 0 (預設值)，就能存取 <ph name="CHROME_DEVTOOLS_NAME" />和 JavaScript 控制台，但無法用於因企業政策安裝的擴充功能。自 114 版起，受管理使用者也無法在瀏覽器內建的擴充功能中存取。如果設為 1，在所有情況下都能存取 <ph name="CHROME_DEVTOOLS_NAME" />和 JavaScript 控制台，包括在因企業政策安裝的擴充功能中使用。如果設為 2，就無法存取 <ph name="CHROME_DEVTOOLS_NAME" />，也無法檢查網站元素。
+
+這項設定也會一併停用開啟 <ph name="CHROME_DEVTOOLS_NAME" />或 JavaScript 控制台的鍵盤快速鍵、一般選單項目或內容選單項目。
+
+自 <ph name="PRODUCT_NAME" /> 99 版起，這項設定還可控制「查看網頁原始碼」功能的開啟方式。如果將這項政策設為「DeveloperToolsDisallowed」(值 2)，使用者就無法透過鍵盤快速鍵或內容選單存取原始碼檢視畫面。如要完全禁止查看原始碼，還必須將「view-source:*」加入 <ph name="URL_BLOCKLIST_POLICY_NAME" /> 政策。
+
+自 <ph name="PRODUCT_NAME" /> 119 版起，這項設定也會控管隔離網頁應用程式開發人員模式的使用權限。
+
+自 <ph name="PRODUCT_NAME" /> 128 版起，如果已設定 <ph name="EXTENSION_DEVELOPER_MODE_SETTINGS_POLICY_NAME" /> 政策，這項設定就不會控管擴充功能頁面的開發人員模式。
+
+這項政策會影響 <ph name="CHROME_DEVTOOLS_NAME" />、直接存取 Chrome 開發人員工具通訊協定 (CDP) 的行為 (例如使用 --remote-debugging-port 或 --remote-debugging-pipe 啟動)，以及透過 chrome.debugger API 存取 Chrome 開發人員工具通訊協定 (CDP) 的行為。這項政策和 <ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> 政策都會套用：<ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> 可控管能否啟動遠端偵錯，而這項政策會限制遠端偵錯執行時，能否檢查個別目標。
+
+<ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> 和 <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> 政策的優先順序高於這項政策。<ph name="CHROME_DEVTOOLS_NAME" />能否使用，取決於下列優先順序：
+
+1. 如果網址符合 <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> 政策中的模式，就允許使用 <ph name="CHROME_DEVTOOLS_NAME" />。
+2. 如果已設定 <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> 但未設定 <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" />，系統會封鎖不在許可清單中的網址。
+3. 如果網址符合 <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> 政策中的模式，系統將封鎖 <ph name="CHROME_DEVTOOLS_NAME" />。
+4. 如果這兩項政策均未設定，或是網址不符合任何清單，系統就會將這項政策 (<ph name="DEVELOPER_TOOLS_AVAILABILITY_POLICY_NAME" />) 做為備用機制。
+
+在 <ph name="IOS_NAME" /> 上，如果將這項政策設為 2，系統會停用「網頁檢閱器」設定，並禁止從連線的電腦檢查網頁。如果將這項政策設為 0 或 1，或是不設定，使用者就能在「內容設定」中控管「網頁檢閱器」設定 (預設為停用)。這項政策的變更會套用至變更生效後開啟的分頁；已開啟的網頁會維持目前的「網頁檢閱器」狀態，直到分頁重新開啟或瀏覽器重新啟動。</translation>
 <translation id="9046248916118130378">如果將這項政策設為啟用，<ph name="PRODUCT_NAME" /> 將可從 Google Meet 等 Google 服務收集 WebRTC 文字記錄，並上傳到 Google。這些記錄含有診斷資訊，可用於對 <ph name="PRODUCT_NAME" /> 中的音訊或視訊會議問題進行偵錯，例如說明傳入和傳出 WebRTC 串流的文字中繼資料、WebRTC 特定記錄項目和其他系統資訊。這些記錄不包含會議的任何音訊或視訊內容。
 如果將這項政策設為停用，系統就不會將這些記錄上傳到 Google，而是存放在使用者裝置本機上。
 如未設定這項政策，<ph name="PRODUCT_NAME" /> 預設將能收集並上傳這些記錄。</translation>
@@ -12796,13 +12851,6 @@ Proxy 可讓瀏覽器將網址的部分雜湊傳送給 Google，而不必連結�
       如果將這項政策設為 false，代表只有 <ph name="DEVICE_USER_ALLOWLIST_POLICY_NAME" /> 中的使用者才能登入。
 
       如果將這項政策設為 true 或不設定，則所有使用者都能登入。</translation>
-<translation id="963342674988073839">這項政策已在 M156 中淘汰，請改用 <ph name="AUTOFILL_SETTINGS_POLICY_NAME" />。
-
-如要維持目前停用 <ph name="AUTOFILL_CREDIT_CARD_ENABLED_POLICY_NAME" /> 的行為，請設定 <ph name="AUTOFILL_SETTINGS_POLICY_NAME" />，將「url_pattern」設為「*」，並將「blocked_types」設為 ["payments"]。
-
-如果將這項政策設為 True 或未設定，使用者就能在 UI 中開啟或關閉信用卡自動填入功能。
-
-如果設為 False，系統就完全不會提供信用卡資訊建議或自動填入這類內容，也不會儲存使用者在網頁上輸入的新信用卡資訊。</translation>
 <translation id="963375545567956229">這項政策已淘汰，從 M145 起不再有效。安全瀏覽延伸回報功能已從 <ph name="PRODUCT_NAME" /> 中移除，因此無論這項政策如何設定，<ph name="PRODUCT_NAME" /> 都不會再傳送這些報告，使用者也不會再看到對應的設定。
 
       如要讓 <ph name="PRODUCT_NAME" /> 傳送額外資訊，協助改善安全瀏覽功能，請改用 <ph name="SAFE_BROWSING_PROTECTION_LEVEL_POLICY_NAME" /> 政策啟用強化防護功能。

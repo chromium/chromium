@@ -734,6 +734,7 @@
 <translation id="1798726622311813209">ບັດເຄຣດິດ ແລະ ບັດເດບິດ</translation>
 <translation id="1802687198411089702">ໜ້ານີ້ບໍ່ຕອບສະໜອງ. ທ່ານສາມາດລໍຖ້າມັນ ຫຼື ອອກໄດ້.</translation>
 <translation id="1803287124763873748">ເຂົ້າສູ່ລະບົບຢູ່ໂທລະສັບບໍ?</translation>
+<translation id="1803357771926359311">ປະຫວັດການສົນທະນາ ຫຼື ການຕັ້ງຄ່າຂອງທ່ານອາດໄດ້ຮັບຜົນກະທົບ.</translation>
 <translation id="1803531841600994172">ພາສາທີ່ຈະແປເປັນ</translation>
 <translation id="1803703903842028149">ບັດເຄຣດິດ, ບັດເດບິດ ແລະ IBAN</translation>
 <translation id="180441032496361123">ຄລິກເພື່ອເປີດນຳໃຊ້ <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1404,7 +1405,6 @@
 <translation id="2523184218357549926">ສົ່ງ URL ຂອງໜ້າຕ່າງໆທີ່ທ່ານເຂົ້າເບິ່ງໃຫ້ Google</translation>
 <translation id="252513908494776481">ຖາມກ່ຽວກັບແຖບນີ້</translation>
 <translation id="2525746158911982776">ການອັບເດດບໍ່ສຳເລັດເນື່ອງຈາກລະບົບມີພື້ນທີ່ຈັດເກັບຂໍ້ມູນບໍ່ພຽງພໍ.</translation>
-<translation id="2525842906387880861">ທ່ານຈະບໍ່ເຫັນຄຳແນະນຳຢູ່ໜ້ານີ້ອີກ</translation>
 <translation id="2526346836766369775">ແຖບແຍກໃໝ່</translation>
 <translation id="2526590354069164005">ເດັສທັອບ</translation>
 <translation id="2526619973349913024">ກວດຫາອັບເດດ</translation>
@@ -1713,6 +1713,7 @@
 <translation id="2871029453856004998">ແອັບນີ້ອາດເປັນອັນຕະລາຍ ແລະ ຖືກບລັອກໂດຍ Google</translation>
 <translation id="2871733351037274014">ໂຫຼດໜ້າກ່ອນລ່ວງໜ້າ</translation>
 <translation id="2871813825302180988">ບັນ​ຊີ​ນີ້ຖືກ​ນໍາ​ໃຊ້​ຢູ່ໃນອຸ​ປະ​ກອນ​ນີ້ແລ້ວ​.</translation>
+<translation id="2872736500963950098">ອົງກອນຂອງທ່ານໄດ້ອັບເດດນະໂຍບາຍສຳລັບ Gemini Enterprise ໃນ Chrome</translation>
 <translation id="2874939134665556319">ເພງກ່ອນນີ້</translation>
 <translation id="2875698561019555027">(ໜ້າ​ຜິດ​ພາດ​ຂອງ Chrome)</translation>
 <translation id="2876369937070532032">ສົ່ງ URL ຂອງບາງໜ້າເວັບທີ່ທ່ານເຂົ້າເບິ່ງໃຫ້ Google, ເມື່ອຄວາມປອດໄພຂອງທ່ານມີຄວາມສ່ຽງ</translation>
@@ -3336,6 +3337,7 @@
 <translation id="4593021220803146968">ໄປຫາ <ph name="URL" /></translation>
 <translation id="4593962599442730215">ປ່ຽນຄ່າກຳນົດຂອງທ່ານ</translation>
 <translation id="4595560905247879544">ມີ​ແຕ່​ຜູ້​ຈັດ​ການ (<ph name="CUSTODIAN_NAME" />) ເທົ່າ​ນັ້ນ​ທີ່​ສາ​ມາດ​ດັດ​ແປງ​ແອັບ ແລະ ສ່ວນ​ຂະ​ຫຍາຍ​ໄດ້.</translation>
+<translation id="4595827772758283031">ປະຫວັດການສົນທະນາ ຫຼື ການຕັ້ງຄ່າຂອງທ່ານອາດໄດ້ຮັບຜົນກະທົບ</translation>
 <translation id="4598345735110653698">ຈັດການກະແຈຜ່ານ</translation>
 <translation id="4600978165652322776">ເກີດຂໍ້ຜິດພາດກ່ຽວກັບເຄືອຂ່າຍ. ກວດສອບການເຊື່ອມຕໍ່ອິນເຕີເນັດ ແລະ ການຕັ້ງຄ່າເຄືອຂ່າຍຂອງທ່ານ.</translation>
 <translation id="4601095002996233687">ການສະແກນແບບເຈາະເລິກສຳລັບການດາວໂຫຼດທີ່ໜ້າສົງໄສ.</translation>
@@ -3454,6 +3456,7 @@
 <translation id="4715631922189108923">ແກ້ໄຊຊື່ຜູ້ໃຊ້</translation>
 <translation id="47158868804223727">ຄລິກຊື່ກຸ່ມເພື່ອຂະຫຍາຍ ຫຼື ຫຍໍ້ມັນລົງ</translation>
 <translation id="471759229191973607">ປ່ຽນຮູບແບບສີສັນ</translation>
+<translation id="4721436080211542611">ອົງກອນຂອງທ່ານໄດ້ອັບເດດນະໂຍບາຍສຳລັບ Gemini Enterprise ໃນ Chrome ແລະ ກຳນົດໃຫ້ທ່ານຕ້ອງເລີ່ມເປີດໃຊ້ໂປຣແກຣມທ່ອງເວັບຂອງທ່ານໃໝ່ເພື່ອສືບຕໍ່.</translation>
 <translation id="4722332387043141878">ໂດຍປົກກະຕິແລ້ວ, ເວັບໄຊຈະໃຊ້ເຊັນເຊີກວດຈັບການເຄື່ອນໄຫວ ແລະ ແສງຂອງອຸປະກອນຂອງທ່ານເພື່ອດຳເນີນການຕາມຄຸນສົມບັດຕ່າງໆ ເຊັ່ນ: ເວີຊົວ ຣິອາລິຕີ ຫຼື ການຕິດຕາມການອອກກຳລັງກາຍ</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{ລຶບກຸ່ມ}other{ລຶບກຸ່ມ}}</translation>
 <translation id="4722735765955348426">ລະຫັດຜ່ານສຳລັບ <ph name="USERNAME" /></translation>
@@ -4118,7 +4121,6 @@
 <translation id="5459864179070366255">ສືບຕໍ່ເພື່ອຕິດຕໍ່</translation>
 <translation id="5460861858595506978">ແຮງ​ບັນ​ດານ​ໃຈ</translation>
 <translation id="5463275305984126951">ດັດຊະນີຂອງ <ph name="LOCATION" /></translation>
-<translation id="5463348003600590648">ປິດການນຳໃຊ້ຄຳແນະນຳ</translation>
 <translation id="5463625433003343978">ກຳລັງຊອກຫາອຸປະກອນ…</translation>
 <translation id="5463856536939868464">ເມນູທີ່ມີບຸກມາກສ໌ເຊື່ອງໄວ້</translation>
 <translation id="5465214111614807935">&amp;ໜ້າຈໍແຍກໃໝ່</translation>
@@ -4573,6 +4575,7 @@
 <translation id="5990386583461751448">ແປແລ້ວ</translation>
 <translation id="5991039386730545918">ລະບົບຈະໃຊ້ຮູບແບບສີສັນຂອງສີຂອງໜ້າທີ່ທ່ານເລືອກສະເພາະໃນລະຫວ່າງທີ່ຄອນທຣາສສູງຂອງລະບົບເປີດຢູ່ເທົ່ານັ້ນ</translation>
 <translation id="5992652489368666106">ບໍ່ມີຂອບ</translation>
+<translation id="599463189994396731">ໄຟລ໌ທີ່ທ່ານເປີດ ຫຼື ໄຟລ໌ທີ່ແບ່ງປັນກັບທ່ານຈະສະແດງຢູ່ບ່ອນນີ້</translation>
 <translation id="5996490984199062729">ຍັງບໍ່ໄດ້ຕັ້ງໂປຣໄຟລ໌ຂອງທ່ານ</translation>
 <translation id="5997337190805127100">ສຶກສາເພີ່ມເຕີມກ່ຽວກັບການເຂົ້າເຖິງເວັບໄຊ</translation>
 <translation id="5997562608469198702">ສະແດງລາຍລະອຽດສຳລັບ <ph name="MODEL_CATEGORY" /></translation>
@@ -6470,6 +6473,7 @@
 <translation id="8053390638574070785">​ໂຫຼດ​ຫນ້າ​ນີ້ຄືນອີກ</translation>
 <translation id="8054517699425078995">ໄຟລ໌ປະເພດນີ້ສາມາດເປັນອັນຕະລາຍຕໍ່ອຸປະກອນຂອງທ່ານໄດ້. ແນວໃດທ່ານກໍ່ຕ້ອງການເກັບ <ph name="FILE_NAME" /> ໄວ້ບໍ?</translation>
 <translation id="8054883179223321715">ມີໃຫ້ສຳລັບເວັບໄຊວິດີໂອສະເພາະ</translation>
+<translation id="8056380829138945153">ສະແດງ Google Lens ແລະ ໂໝດ AI</translation>
 <translation id="8058655154417507695">ປີໝົດອາຍຸ</translation>
 <translation id="8058859727260002063">ປ່ຽນເປັນ <ph name="USER_EMAIL" /> ແລ້ວ</translation>
 <translation id="8058986560951482265">ກະຕຸກ</translation>
@@ -7411,6 +7415,7 @@
 <translation id="9084064520949870008">ເປີດເປັນໜ້າ​ຕ່າງ</translation>
 <translation id="9084383457260170045">ເວັບແອັບທີ່ແຍກໄວ້ສາມາດຂໍຄວບຄຸມຕົວອ່ານບັດອັດສະລິຍະໄດ້</translation>
 <translation id="9085256200913095638">ສຳເນົາແຖບທີ່ເລືອກ</translation>
+<translation id="9087278630667466898">ບໍ່ມີໄຟລ໌ເທື່ອ</translation>
 <translation id="9088234649737575428"><ph name="PLUGIN_NAME" /> ຖືກບລັອກໄວ້ຕາມນະໂຍບາຍວິສາຫະກິດ</translation>
 <translation id="90885733430013283">WiFi SSID</translation>
 <translation id="9088578317174654338">ປິດຊີດລຸ່ມສຸດຂອງ Gemini ແລ້ວ.</translation>

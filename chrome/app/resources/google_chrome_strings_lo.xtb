@@ -33,6 +33,7 @@
 <translation id="1278833599417554002">ເລີ່ມເປີດໃຊ້ໃໝ່ເພື່ອອັບເດດ &amp;Chrome</translation>
 <translation id="1289911795790071537">ເປີດການຊອກຫາດ້ວຍ Chrome</translation>
 <translation id="1290883685122687410">ຂໍ້ຜິດພາດໃນການຕັ້ງຄ່າ: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">ເພື່ອໃຊ້ໂປຣໄຟລ໌ນີ້ກັບການຊອກຫາດ້ວຍ Chrome, ໃຫ້ເປີດ Chrome ແລ້ວເຂົ້າສູ່ລະບົບ</translation>
 <translation id="1330562121671411446">ກວດຫາພາສາ</translation>
 <translation id="1333654552732143316">ເລີ່ມ Chrome</translation>
 <translation id="1341711321000856656">ທ່ານສາມາດສະຫຼັບເພື່ອເບິ່ງລະຫັດຜ່ານຈາກໂປຣໄຟລ໌ Chrome ອື່ນໄດ້</translation>
@@ -229,6 +230,7 @@
 <translation id="3100998948628680988">ຕັ້ງຊື່ໂປຣໄຟລ໌ Chrome ຂອງທ່ານ</translation>
 <translation id="310459126943037700">ເຮັດໃຫ້ໜ້າວຽກສິ້ນສຸດບໍ່ສຳເລັດ.</translation>
 <translation id="3112458742631356345">Chrome ບລັອກການດາວໂຫຼດນີ້ ເນື່ອງຈາກໄຟລ໌ບໍ່ໄດ້ມີການດາວໂຫຼດໂດຍທົ່ວໄປ ແລະ ອາດເປັນອັນຕະລາຍ</translation>
+<translation id="3119234755690025886">ສະແດງທາງລັດເວັບໄຊ Chrome</translation>
 <translation id="3119573284443908657">Chrome ບລັອກການດາວໂຫຼດນີ້ເພາະວ່າໄຟລ໌ທີ່ເກັບໄວ້ໃນແຟ້ມມີໄຟລ໌ອື່ນໆທີ່ອາດຈະເຊື່ອງເມົາແວໄວ້</translation>
 <translation id="3124332159330678621">ປັບແຕ່ງ Chrome ເພື່ອໃຫ້ໂປຣແກຣມທ່ອງເວັບຂອງທ່ານມີຮູບລັກໃໝ່</translation>
 <translation id="3125851611828811913">ຊອກຫາ ແລະ ຖາມຄຳຖາມໄດ້ຈາກທຸກບ່ອນ, ເຖິງແມ່ນວ່າຈະຫຍໍ້ Chrome ຢູ່. ອະນຸຍາດໃຫ້ Chrome ເຮັດວຽກໃນພື້ນຫຼັງ.</translation>

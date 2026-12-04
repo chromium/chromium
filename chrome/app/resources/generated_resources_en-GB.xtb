@@ -791,6 +791,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1851551847729706116">Sharing <ph name="TAB_NAME" /> to this tab</translation>
 <translation id="1854180393107901205">Stop casting</translation>
 <translation id="1857044401921988155">When you click Save, this tab group will become a bookmark folder and will be removed from your groups on all devices</translation>
+<translation id="1858652634014471688">Currently, this extension can only access your data on this site when you click its icon</translation>
 <translation id="1859294693760125695">No longer interested</translation>
 <translation id="1859339856433307593">A password for this account is already saved to your <ph name="BRAND" /> (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">This folder is empty</translation>
@@ -1015,6 +1016,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="2114326799768592691">Reload &amp;Frame</translation>
 <translation id="2115808389282428160">Don't allow sites to access other apps and services on this device</translation>
 <translation id="2116619964159595185">Sites usually connect to Bluetooth devices for features like setting up or syncing a low-energy beacon, a health or fitness tracker, or a smart light bulb</translation>
+<translation id="2117418736479959999">Click on the extensions icon to manage your extensions</translation>
 <translation id="2118594521750010466">Fix now</translation>
 <translation id="2119602978828978573">Supported Live Caption languages</translation>
 <translation id="2120639962942052471">Blocked <ph name="PERMISSION" /></translation>
@@ -1399,7 +1401,6 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="2523184218357549926">Sends URLs of pages that you visit to Google</translation>
 <translation id="252513908494776481">Ask about this tab</translation>
 <translation id="2525746158911982776">The update failed because the system lacks sufficient storage space.</translation>
-<translation id="2525842906387880861">You won't see suggestions on this page again</translation>
 <translation id="2526346836766369775">New isolated &amp;tab</translation>
 <translation id="2526590354069164005">Desktop</translation>
 <translation id="2526619973349913024">Check for update</translation>
@@ -3628,6 +3629,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="490375751687810070">Vertical</translation>
 <translation id="4906679076183257864">Reset to Default</translation>
 <translation id="4907129260985716018">Choose when this extension can read and change your site data</translation>
+<translation id="4908893273698037926">Click 'Only when you click the extension' to see all permission options</translation>
 <translation id="4912643508233590958">Idle wake ups</translation>
 <translation id="4913209098186576320">This file may be dangerous<ph name="LINE_BREAK" />This check is taking longer than usual...</translation>
 <translation id="4915961947098019832">Allowed to show images</translation>
@@ -4101,7 +4103,6 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="5459864179070366255">Continue to install</translation>
 <translation id="5460861858595506978">Inspiration</translation>
 <translation id="5463275305984126951">Index of <ph name="LOCATION" /></translation>
-<translation id="5463348003600590648">Disable suggestions</translation>
 <translation id="5463625433003343978">Finding devices…</translation>
 <translation id="5463856536939868464">Menu containing hidden bookmarks</translation>
 <translation id="5465214111614807935">New &amp;Isolated Window</translation>
@@ -4240,6 +4241,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="5616571005307953937">Oldest</translation>
 <translation id="561698261642843490">Close Firefox</translation>
 <translation id="5616991717083739666">Pin group to bookmarks bar</translation>
+<translation id="5617102698820048861">Some extensions may require permanent access to work as expected. You can change this at any time.</translation>
 <translation id="561748693926762192">Sync your tab groups</translation>
 <translation id="5620163320393916465">No saved passwords</translation>
 <translation id="5620540760831960151">This list is affected by <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4895,6 +4897,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="6379228010899751161">Verify that it's you to make sure that you can always use the passwords in your account, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="6379827283296619736">No, continue to work in this profile</translation>
 <translation id="6380618366311601172">Gemini won't be able to complete tasks that require signing in on <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Manage data access for this extension</translation>
 <translation id="6383382161803538830">Reading mode isn’t available on this page</translation>
 <translation id="638418309848716977">Supported links</translation>
 <translation id="6384275966486438344">Change your search settings to: <ph name="SEARCH_HOST" /></translation>
@@ -6377,6 +6380,8 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="8000020256436988724">Toolbar</translation>
 <translation id="800117767980299235">Voice highlight</translation>
 <translation id="8001561107130904792">Page content sharing</translation>
+<translation id="8001891211663742263">Open the extensions menu</translation>
+<translation id="8001985815636144092">Choose how it accesses your data</translation>
 <translation id="8002597610026749658">Chrome can create captions for the languages shown here</translation>
 <translation id="8004092996156083991">If your passwords are compromised, we’ll let you know.</translation>
 <translation id="8004582292198964060">Browser</translation>
@@ -7163,6 +7168,7 @@ This can include information about installed software, files, your browser, the 
 <translation id="8845001906332463065">Get help</translation>
 <translation id="8846132060409673887">Read the manufacturer and model of this computer</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Control when <ph name="EXTENSION_NAME" /> can access your data</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> of <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">API function arguments</translation>
 <translation id="8853586775156634952">This card will be saved to this device only</translation>

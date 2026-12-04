@@ -793,6 +793,7 @@
 <translation id="1851551847729706116">ট্যাবের সাথে <ph name="TAB_NAME" /> শেয়ার করা হচ্ছে</translation>
 <translation id="1854180393107901205">কাস্ট করা বন্ধ করুন</translation>
 <translation id="1857044401921988155">আপনি 'সেভ করুন' বিকল্পে ক্লিক করলে, এই ট্যাব গ্রুপ একটি বুকমার্ক ফোল্ডারে পরিণত হবে এবং সব ডিভাইসের আপনার গ্রুপ থেকে সরিয়ে দেওয়া হবে</translation>
+<translation id="1858652634014471688">বর্তমানে, এই এক্সটেনশনটি শুধু তখনই এই সাইটে আপনার ডেটা অ্যাক্সেস করতে পারবে যখন আপনি এর আইকনে ক্লিক করবেন</translation>
 <translation id="1859294693760125695">আর আগ্রহী নই</translation>
 <translation id="1859339856433307593">এই অ্যাকাউন্টের জন্য পাসওয়ার্ড আপনার <ph name="BRAND" />-এ (<ph name="USER_EMAIL" />) আগে থেকেই সেভ করা আছে</translation>
 <translation id="1861262398884155592">ফোল্ডারটি খালি</translation>
@@ -1017,6 +1018,7 @@
 <translation id="2114326799768592691">রিলোড ও ফ্রেম করুন</translation>
 <translation id="2115808389282428160">এই ডিভাইসে অন্যান্য অ্যাপ ও পরিষেবা অ্যাক্সেস করার জন্য সাইটকে অনুমতি দেবেন না</translation>
 <translation id="2116619964159595185">সাইটগুলি সাধারণত লো-এনার্জি বিকন, স্বাস্থ্য বা ফিটনেস ট্র্যাকার অথবা স্মার্ট আলোর বাল্বের মতো ফিচার সেট আপ অথবা সিঙ্ক করতে ব্লুটুথ ডিভাইস কানেক্ট করে</translation>
+<translation id="2117418736479959999">আপনার এক্সটেনশন ম্যানেজ করতে এক্সটেনশন আইকনে ক্লিক করুন</translation>
 <translation id="2118594521750010466">এখনই সমাধান করুন</translation>
 <translation id="2119602978828978573">লাইভ ক্যাপশনের জন্য উপলভ্য ভাষা</translation>
 <translation id="2120639962942052471"><ph name="PERMISSION" /> ব্লক করা হয়েছে</translation>
@@ -1405,7 +1407,6 @@
 <translation id="2523184218357549926">আপনার দেখা পৃষ্ঠাগুলির ইউআরএল Google-এ পাঠায়</translation>
 <translation id="252513908494776481">এই ট্যাব সম্পর্কে জিজ্ঞাসা করুন</translation>
 <translation id="2525746158911982776">সিস্টেমে পর্যাপ্ত স্টোরেজ স্পেস না থাকার কারণে আপডেট করা যায়নি।</translation>
-<translation id="2525842906387880861">আপনি এই পৃষ্ঠাতে আর সাজেশন দেখতে পাবেন না</translation>
 <translation id="2526346836766369775">নতুন আইসোলেটেড &amp;ট্যাব</translation>
 <translation id="2526590354069164005">ডেস্কটপ</translation>
 <translation id="2526619973349913024">আপডেট চেক করুন</translation>
@@ -3645,6 +3646,7 @@
 <translation id="490375751687810070">উল্লম্ব</translation>
 <translation id="4906679076183257864">ডিফল্টে আবার সেট করুন</translation>
 <translation id="4907129260985716018">এই এক্সটেনশন কখন সাইট ডেটা পড়তে ও পরিবর্তন করতে পারবে সেটি বেছে নিন</translation>
+<translation id="4908893273698037926">সব অনুমতির বিকল্প দেখতে “শুধু আপনি এক্সটেনশনে ক্লিক করলে” বিকল্পে ক্লিক করুন</translation>
 <translation id="4912643508233590958">নিষ্ক্রিয়তা সময়ের সমাপ্তি</translation>
 <translation id="4913209098186576320">এই ফাইল বিপজ্জনক হতে পারে<ph name="LINE_BREAK" />এটি চেক করতে সাধারণের থেকে বেশি সময় লাগতে পারে...</translation>
 <translation id="4915961947098019832">ছবি দেখানোর অনুমতি দেওয়া হয়েছে</translation>
@@ -4119,7 +4121,6 @@
 <translation id="5459864179070366255">ইনস্টল করা চালিয়ে যান</translation>
 <translation id="5460861858595506978">অনুপ্রেরণা</translation>
 <translation id="5463275305984126951"><ph name="LOCATION" />-এর সূচী</translation>
-<translation id="5463348003600590648">সাজেশন বন্ধ করুন</translation>
 <translation id="5463625433003343978">ডিভাইস খোঁজা হচ্ছে...</translation>
 <translation id="5463856536939868464">গোপন বুকমার্কগুলি সমন্বিত মেনু</translation>
 <translation id="5465214111614807935">নতুন &amp;আইসোলেটেড উইন্ডো</translation>
@@ -4258,6 +4259,7 @@
 <translation id="5616571005307953937">সবচেয়ে পুরনো</translation>
 <translation id="561698261642843490">Firefox বন্ধ করুন</translation>
 <translation id="5616991717083739666">গ্রুপ বুকমার্ক বারে পিন করুন</translation>
+<translation id="5617102698820048861">প্রত্যাশিতভাবে কাজ করার জন্য কিছু এক্সটেনশনের স্থায়ী অ্যাক্সেসের প্রয়োজন হতে পারে। আপনি যেকোনও সময় এটি পরিবর্তন করতে পারেন।</translation>
 <translation id="561748693926762192">আপনার ট্যাব গ্রুপ সিঙ্ক করুন</translation>
 <translation id="5620163320393916465">কোনও পাসওয়ার্ড সেভ করা নেই</translation>
 <translation id="5620540760831960151">এই তালিকাতে <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4915,6 +4917,7 @@
 <translation id="6379228010899751161">আপনার অ্যাকাউন্ট, <ph name="ACCOUNT_EMAIL" />-এ আপনার পাসওয়ার্ড যেকোনও সময় যাতে ব্যবহার করতে পারেন তা নিশ্চিত করতে আপনার পরিচয় যাচাই করুন</translation>
 <translation id="6379827283296619736">না, এই প্রোফাইলে কাজ চালিয়ে যান</translation>
 <translation id="6380618366311601172">Gemini এমন টাস্ক সম্পূর্ণ করতে পারবে না যার জন্য <ph name="DOMAIN" />-এ সাইন-ইন করতে হবে।</translation>
+<translation id="6382325494528333354">এই এক্সটেনশনের জন্য ডেটা অ্যাক্সেস ম্যানেজ করুন</translation>
 <translation id="6383382161803538830">পড়ার মোড এই পৃষ্ঠায় উপলভ্য নেই</translation>
 <translation id="638418309848716977">কাজ করে এমন লিঙ্ক</translation>
 <translation id="6384275966486438344">আপনার সার্চের সেটিংস এ পরিবর্তন করুন: <ph name="SEARCH_HOST" /></translation>
@@ -6410,6 +6413,8 @@
 <translation id="8000020256436988724">সরজ্ঞামদণ্ড</translation>
 <translation id="800117767980299235">ভয়েস হাইলাইট</translation>
 <translation id="8001561107130904792">পৃষ্ঠার কন্টেন্ট শেয়ার করা</translation>
+<translation id="8001891211663742263">এক্সটেনশন মেনু খুলুন</translation>
+<translation id="8001985815636144092">এটি কীভাবে আপনার ডেটা অ্যাক্সেস করবে তা বেছে নিন</translation>
 <translation id="8002597610026749658">Chrome এখানে দেখানো ভাষার জন্য ক্যাপশন তৈরি করতে পারবে</translation>
 <translation id="8004092996156083991">আপনার পাসওয়ার্ড যদি চুরি হয়ে যায়, আমরা তা আপনাকে জানাব।</translation>
 <translation id="8004582292198964060">ব্রাউজার</translation>
@@ -7202,6 +7207,7 @@
 <translation id="8845001906332463065">সাহায্য পান</translation>
 <translation id="8846132060409673887">এই কম্পিউটারের প্রস্তুতকারক এবং মডেলটি পড়ুন</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838"><ph name="EXTENSION_NAME" /> কখন আপনার ডেটা অ্যাক্সেস করতে পারবে তা নিয়ন্ত্রণ করুন</translation>
 <translation id="8849262417389398097"><ph name="CHECKING" />টির মধ্যে <ph name="CHECKED" />টি</translation>
 <translation id="885246833287407341">এপিআই ফাংশন আর্গুমেন্ট</translation>
 <translation id="8853586775156634952">কার্ডটি শুধু এই ডিভাইসেই সেভ করা হবে</translation>

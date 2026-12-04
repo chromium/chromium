@@ -639,7 +639,7 @@ Google Chrome 無法復原您的設定。</translation>
 <translation id="7140653346177713799">{COUNT,plural, =0{Chrome 有可用的更新，重新啟動後即可套用。}=1{Chrome 有可用的更新，重新啟動後即可套用。您的無痕式視窗不會重新開啟。}other{Chrome 有可用的更新，重新啟動後即可套用。您的 # 個無痕式視窗不會重新開啟。}}</translation>
 <translation id="7161904924553537242">歡迎使用 Google Chrome</translation>
 <translation id="7193885263065350793">您的機構會在 Chrome 閒置 <ph name="TIMEOUT_DURATION" />後將其關閉。</translation>
-<translation id="7194833607346290233">取得更多 Chrome 儲存資訊</translation>
+<translation id="7194833607346290233">讓已儲存的 Chrome 資料發揮更大效益</translation>
 <translation id="7274402351400635015">你可以隨時使用 Chrome 開啟訊息、文件和其他應用程式中的連結，瀏覽器也會固定在工作列。</translation>
 <translation id="7285616922384953075">Chrome 由「<ph name="MANAGER" />」管理</translation>
 <translation id="7285990705317078173">在手機下載 Chrome，追蹤價格並在任何網站降價時接收通知</translation>
@@ -748,6 +748,7 @@ Google Chrome 無法復原您的設定。</translation>
 <translation id="8221491193165283816">您通常會封鎖通知。如要允許此網站向您傳送通知，請按這裡。</translation>
 <translation id="8227493674161801700">使用 Chrome Beta 版搜尋</translation>
 <translation id="8233224921566021881">Chrome 需要取用你的區域網絡，才能探索和使用附近的裝置</translation>
+<translation id="8244830263498179936">你將無法獲取新功能和安全修正項目。請使用套件管理員更新 Chrome。</translation>
 <translation id="8253851811470049684">你可以用 Chrome 開啟任何應用程式的連結，並將瀏覽器釘選在工作列方便隨時取用</translation>
 <translation id="8255190535488645436">Google Chrome 正在使用您的相機和麥克風。</translation>
 <translation id="8260086374035800939">建立新分頁時，如果 Chrome 版 Gemini 已開啟，側面板亦會保持開啟</translation>
@@ -790,7 +791,7 @@ Google Chrome 無法復原您的設定。</translation>
 <translation id="8533056045953418157">將 Google Chrome 設定為預設 PDF 檢視器</translation>
 <translation id="854593887324189900">使用「Google 智能鏡頭」搜尋此圖片</translation>
 <translation id="8555465886620020932">服務錯誤：<ph name="SERVICE_ERROR" />。</translation>
-<translation id="8563392812123748563">在所有裝置上登入同一個 Chrome 帳戶，就能存取更多資料，並接續上次的進度。</translation>
+<translation id="8563392812123748563">在所有裝置上使用同一帳戶登入 Chrome，可讓資料發揮更大效益和接續之前的進度。</translation>
 <translation id="8564408666201523086">大功告成！你現可透過側面板中的「Google 搜尋」，在瀏覽時輕鬆提問</translation>
 <translation id="856656450041460113">搜尋語言清單</translation>
 <translation id="8568499811906962479">你可固定「Google 搜尋」面板，以在瀏覽時提問</translation>
@@ -860,7 +861,7 @@ Google Chrome 無法復原您的設定。</translation>
 <translation id="911206726377975832">您要一併刪除瀏覽數據嗎？</translation>
 <translation id="9138603949443464873">如要套用變更，請重新啟動 Chrome</translation>
 <translation id="9148058034647219655">結束</translation>
-<translation id="9199638038421375114">你隨時可以透過這個選單管理 Chrome 帳戶。</translation>
+<translation id="9199638038421375114">你可隨時在 Chrome 透過此選單管理帳戶。</translation>
 <translation id="9210313013767007472"><ph name="USER_NAME_OR_EMAIL" />。Google 會員。</translation>
 <translation id="922152298093051471">自訂 Chrome</translation>
 <translation id="93760716455950538">重新啟動 ChromeOS Flex</translation>

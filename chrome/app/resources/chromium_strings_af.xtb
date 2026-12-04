@@ -119,6 +119,7 @@ Sommige kenmerke kan dalk nie beskikbaar wees nie en veranderings aan voorkeure 
 <translation id="2174917724755363426">Installering is nie afgehandel nie. Is jy seker jy wil kanselleer?</translation>
 <translation id="2185166961232948079">Chromium – Netwerkaanmelding – <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Opdateringkontroleringfout: <ph name="UPDATE_CHECK_ERROR" />.</translation>
+<translation id="2197044454642338662">Wanneer jy dieselfde rekening in Chromium op al jou toestelle gebruik, kan jy meer van jou data kry en aangaan waar jy opgehou het.</translation>
 <translation id="2199210295479376551">Verwyder rekening uit Chromium</translation>
 <translation id="2199625713624030299">Maak Search in Chrome toe</translation>
 <translation id="2209877494277346829">Isoleer Chromium van ander apps</translation>
@@ -357,6 +358,7 @@ Sommige kenmerke kan dalk nie beskikbaar wees nie en veranderings aan voorkeure 
 <translation id="4746050847053251315">Verlaat Chromium in elk geval?</translation>
 <translation id="4748217263233248895">'n Spesiale sekuriteitopdatering vir Chromium is sopas toegepas. Herbegin nou en ons sal jou oortjies teruglaai.</translation>
 <translation id="4771701986670315895">Jy het nie onlangs die webwerf besoek nie. Chromium het <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> en nog <ph name="COUNT" /> verwyder.</translation>
+<translation id="4780594963498128279">Kry meer van jou gestoorde Chromium-inligting</translation>
 <translation id="4786083865378785874">As Gemini in Chromium oop is, bly die kantpaneel oop wanneer nuwe oortjies geskep word</translation>
 <translation id="479167709087336770">Dit gebruik dieselfde speltoetser wat in Google-soektog gebruik word. Teks wat jy in die blaaier tik, word na Google toe gestuur. Jy kan altyd hierdie gedrag in instellings verander.</translation>
 <translation id="4814736265800133385">Gebruik Chromium sonder 'n rekening</translation>
@@ -422,6 +424,7 @@ Probeer om optimering toe te laat as hierdie bladsy nie werk soos verwag nie.</t
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{Deel oortjie met Search}other{Deel # oortjies met Search}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{Jou admin vereis dat jy Chromium herbegin om ’n opdatering toe te pas. Jou geïsoleerde venster sal nie weer oopmaak nie.}other{Jou admin vereis dat jy Chromium herbegin om ’n opdatering toe te pas. Jou # geïsoleerde vensters sal nie weer oopmaak nie.}}</translation>
 <translation id="5596627076506792578">Meer opsies</translation>
+<translation id="5602727230429365683">Jy mis nuwe kenmerke en sekuriteitoplossings. Gebruik jou pakketbestuurder om Chromium op te dateer.</translation>
 <translation id="5608863008645990586">Skakel oor na Gemini Enterprise wat deur <ph name="DOMAIN" /> bestuur word</translation>
 <translation id="5614149501995591823">’n <ph name="IMPORTANT_UPDATE" /> is gereed. Jy kan nou herbegin, of Chromium stel om op te dateer die volgende keer wanneer jou skerm aan en ongebruik bly vir <ph name="IDLE_DURATION" />.</translation>
 <translation id="5623402015214259806">{0,plural, =0{'n Chromium-opdatering is beskikbaar}=1{'n Chromium-opdatering is beskikbaar}other{'n Chromium-opdatering is al # dae lank beskikbaar}}</translation>
@@ -454,6 +457,7 @@ Probeer om optimering toe te laat as hierdie bladsy nie werk soos verwag nie.</t
 <translation id="5924017743176219022">Koppel tans aan die internet …</translation>
 <translation id="5941711191222866238">Maak kleiner</translation>
 <translation id="5953657885167112863">Maak Chromium joune</translation>
+<translation id="5959107183803051449">Jy kan altyd jou rekening in Chromium vanaf hierdie kieslys bestuur.</translation>
 <translation id="5960071705175224773">Jou instellings is deur ’n onbekende app verander</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{Jou organisasie maak Chromium outomaties toe nadat dit 1 minuut lank nie gebruik is nie.}other{Jou organisasie maak Chromium outomaties toe nadat dit # minute lank nie gebruik is nie.}}</translation>
 <translation id="5990360079535151574">Jy kan vanaf die “Kontekstuele Take”-knoppie op die nutsbalk Kontekstuele Take heropen om vrae te vra terwyl jy blaai</translation>

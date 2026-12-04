@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Google Hesabınızdaki şifreleri her zaman kullanabildiğinizden emin olmak için kimliğinizi doğrulayın</translation>
 <translation id="1187810343066461819">Bu arabadaki yer işaretleri, geçmiş ve diğer öğeleri de silin</translation>
 <translation id="1191987227666124897">Kapsam dışında kalma isteği</translation>
+<translation id="119220636935771414">Etkin olmayan sekmeler, diğer cihazlardaki gruplar</translation>
 <translation id="1193729455103054076">Güçlü şifre kullanılsın mı?</translation>
 <translation id="11947597112837849">e-posta adresi</translation>
 <translation id="1197267115302279827">Yer işaretlerini taşı</translation>
@@ -115,6 +116,7 @@
 Veri kullanarak Chrome deneyiminizi iyileştiren daha fazla ayar görmek için <ph name="BEGIN_LINK2" />Google Hizmetleri<ph name="END_LINK2" />'ne gidin.</translation>
 <translation id="1407069428457324124">Koyu tema</translation>
 <translation id="1407135791313364759">Tümünü aç</translation>
+<translation id="1408135466133328510">Varsayılan yakınlaştırma, altyazılar</translation>
 <translation id="1409879593029778104"><ph name="FILE_NAME" /> dosyası zaten var olduğu için indirme işlemi engellendi.</translation>
 <translation id="1413446866325418126">Verileri Google Hesabınıza kaydedin</translation>
 <translation id="1414919006379339073">Geçerli pencereyi kapat</translation>
@@ -177,6 +179,7 @@ Sadece parolanıza sahip olan kişiler şifrelenmiş verilerinizi okuyabilir. Pa
 <translation id="1672586136351118594">Bir daha gösterme</translation>
 <translation id="1683774088349393383">\u0020ve <ph name="MONTHS_ARCHIVED" /> ay sonra kapatılır</translation>
 <translation id="1689333818294560261">Takma ad</translation>
+<translation id="1692712537475336402">Tarama verileri, güvenlik kontrolü</translation>
 <translation id="1696555181932908973"><ph name="SITE_ETLD_PLUS_ONE" /> sitesine devam etmek için başka yöntemler deneyebilirsiniz.</translation>
 <translation id="1702543251015153180">Koyu tema ayarlarınız değiştirilsin mi?</translation>
 <translation id="1702907158640575240">Yönetilen tarayıcı</translation>
@@ -2085,6 +2088,7 @@ Bu ayarı değiştirmek için <ph name="BEGIN_LINK" />hesabınızdaki Chrome ver
 <translation id="8863714995118816041"><ph name="SITE_NAME" /> sitesine tekrar izin verildi</translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" />, <ph name="APP_NAME" /> ile paylaşılıyor</translation>
 <translation id="8865415417596392024">Hesabınızdaki Chrome verileri</translation>
+<translation id="8866771569205959287">Tercih edilen diller, çeviriler</translation>
 <translation id="886968456388055613">Göz atanlara göre filtreleyin</translation>
 <translation id="8872506776304248286">Uygulamada aç</translation>
 <translation id="8876112961028111440">Yer işaretlerinize, şifrelerinize, otomatik doldurma bilgilerinize ve daha fazlasına tüm cihazlarınızdan erişmek için oturum açın.</translation>
@@ -2159,6 +2163,7 @@ Bu ayarı değiştirmek için <ph name="BEGIN_LINK" />hesabınızdaki Chrome ver
 <translation id="9106148373857059373">Yer işareti kaydetme akışı kapatıldı</translation>
 <translation id="9108808586816295166">Güvenli DNS her zaman kullanılamayabilir</translation>
 <translation id="9112483451228487295">Tarama verilerini hızlıca silin</translation>
+<translation id="9114157328827328761">Tema, ana sayfa, araç çubuğu kısayolu</translation>
 <translation id="9124978074365039456">Gördüklerinizi satın almak, çevirmek ve tanımlamak için kameranızı ve fotoğraf galerinizi kullanın</translation>
 <translation id="9130135798965366513"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />, devam etmek için <ph name="FIELDS_STRING" /> bilgilerinizi bu siteyle paylaşacak. Bu sitenin <ph name="BEGIN_LINK1" />Gizlilik Politikası<ph name="END_LINK1" />'nı ve <ph name="BEGIN_LINK2" />Hizmet Şartları<ph name="END_LINK2" />'nı inceleyin.</translation>
 <translation id="9133397713400217035">Çevrimdışıyken Keşfet</translation>

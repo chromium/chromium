@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">‏عليك إثبات هويتك للتأكُّد من أنّه يمكنك استخدام كلمات المرور في حسابك على Google في أي وقت</translation>
 <translation id="1187810343066461819">حذف الإشارات المرجعية والسجلّ وغير ذلك من هذه السيارة أيضًا</translation>
 <translation id="1191987227666124897">طلب إيقاف استخدام البيانات</translation>
+<translation id="119220636935771414">علامات التبويب غير النشطة، مجموعات من أجهزة أخرى</translation>
 <translation id="1193729455103054076">ننصحك باستخدام كلمة مرور قوية</translation>
 <translation id="11947597112837849">عنوان البريد الإلكتروني</translation>
 <translation id="1197267115302279827">نقل الإشارات المرجعية</translation>
@@ -115,6 +116,7 @@
 وللوصول إلى الإعدادات الإضافية التي تستخدم البيانات لتحسين تجربة استخدام Chrome، انتقِل إلى <ph name="BEGIN_LINK2" />خدمات Google<ph name="END_LINK2" />.</translation>
 <translation id="1407069428457324124">المظهر الداكن</translation>
 <translation id="1407135791313364759">فتح الكل</translation>
+<translation id="1408135466133328510">المستوى التلقائي للتكبير/التصغير، الترجمة والشرح</translation>
 <translation id="1409879593029778104">مُنع تنزيل الملف <ph name="FILE_NAME" /> لأنه موجود بالفعل.</translation>
 <translation id="1413446866325418126">‏حفظ البيانات في حسابك على Google</translation>
 <translation id="1414919006379339073">إغلاق النافذة الحالية</translation>
@@ -177,6 +179,7 @@
 <translation id="1672586136351118594">عدم العرض مرة أخرى</translation>
 <translation id="1683774088349393383">‏\u0020وسيتم إغلاقها بعد <ph name="MONTHS_ARCHIVED" /> شهر</translation>
 <translation id="1689333818294560261">اللقب</translation>
+<translation id="1692712537475336402">بيانات التصفُّح، التحقّق من الأمان</translation>
 <translation id="1696555181932908973">يمكنك تجربة طرق أخرى للمتابعة على "<ph name="SITE_ETLD_PLUS_ONE" />".</translation>
 <translation id="1702543251015153180">هل تريد تغيير إعدادات المظهر الداكن؟</translation>
 <translation id="1702907158640575240">متصفّح مُدار</translation>
@@ -2090,6 +2093,7 @@
 <translation id="8863714995118816041">تم منح الأذونات مجددًا للموقع الإلكتروني <ph name="SITE_NAME" /></translation>
 <translation id="8864055848767439877">جارٍ مشاركة <ph name="TAB_NAME" /> مع <ph name="APP_NAME" />.</translation>
 <translation id="8865415417596392024">‏بيانات Chrome في حسابك</translation>
+<translation id="8866771569205959287">اللغات المفضّلة، الترجمات</translation>
 <translation id="886968456388055613">الفلترة حسب المستخدم الذي تصفّح</translation>
 <translation id="8872506776304248286">فتح في التطبيق</translation>
 <translation id="8876112961028111440">يُرجى تسجيل الدخول للوصول إلى الإشارات المرجعية وكلمات المرور ومعلومات "الملء التلقائي" والبيانات الأخرى على جميع أجهزتك.</translation>
@@ -2164,6 +2168,7 @@
 <translation id="9106148373857059373">تم إغلاق مسار حفظ الإشارات المرجعية.</translation>
 <translation id="9108808586816295166">قد لا يكون نظام أسماء النطاقات الآمن متاحًا طوال الوقت.</translation>
 <translation id="9112483451228487295">خطوات حذف بيانات التصفّح بسرعة</translation>
+<translation id="9114157328827328761">المظهر، الصفحة الرئيسية، اختصار شريط الأدوات</translation>
 <translation id="9124978074365039456">يمكنك التسوُّق وترجمة النصوص والتعرُّف على ما تراه باستخدام الكاميرا ومعرض الصور</translation>
 <translation id="9130135798965366513">للمتابعة، سيشارك <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> <ph name="FIELDS_STRING" /> مع هذا الموقع الإلكتروني. يُرجى الاطّلاع على <ph name="BEGIN_LINK1" />سياسة الخصوصية<ph name="END_LINK1" /> و<ph name="BEGIN_LINK2" />بنود الخدمة<ph name="END_LINK2" /> لهذا الموقع الإلكتروني.</translation>
 <translation id="9133397713400217035">الاطّلاع بلا اتصال بالإنترنت</translation>

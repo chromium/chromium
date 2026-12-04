@@ -785,6 +785,7 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1851551847729706116">Vahelehte <ph name="TAB_NAME" /> jagatakse selle vahelehega</translation>
 <translation id="1854180393107901205">Peata ülekandmine</translation>
 <translation id="1857044401921988155">Kui klõpsate nupul Salvesta, muutub see vahelehegrupp järjehoidjate kaustaks ja see eemaldatakse teie gruppidest kõigis seadmetes</translation>
+<translation id="1858652634014471688">Praegu pääseb see laiendus sellel saidil teie andmetele juurde ainult siis, kui klõpsate selle ikoonil.</translation>
 <translation id="1859294693760125695">Kas te ei ole enam huvitatud?</translation>
 <translation id="1859339856433307593">Selle konto parool on teenusesse <ph name="BRAND" /> (<ph name="USER_EMAIL" />) juba salvestatud</translation>
 <translation id="1861262398884155592">See kaust on tühi</translation>
@@ -1008,6 +1009,7 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2114326799768592691">Laadi &amp;raam uuesti</translation>
 <translation id="2115808389282428160">Ära luba saitidel selle seadme teistele rakendustele ja teenustele juurde pääseda</translation>
 <translation id="2116619964159595185">Saidid loovad Bluetooth-seadmetega ühenduse tavaliselt teatud funktsioonide jaoks, nagu väikese energiakuluga majaka, tervise- või treeningurakenduse või nutivalgusti pirni seadistamine või sünkroonimine</translation>
+<translation id="2117418736479959999">Laienduste haldamiseks klõpsake laienduste ikoonil.</translation>
 <translation id="2118594521750010466">Paranda kohe</translation>
 <translation id="2119602978828978573">Toetatavad reaalajas subtiitrite keeled</translation>
 <translation id="2120639962942052471">Blokeeriti <ph name="PERMISSION" /></translation>
@@ -1396,7 +1398,6 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2523184218357549926">Saadab Google'ile teie külastatud lehtede URL-id</translation>
 <translation id="252513908494776481">Küsige selle vahekaardi kohta</translation>
 <translation id="2525746158911982776">Värskendus ebaõnnestus, kuna süsteemis pole piisavalt salvestusruumi.</translation>
-<translation id="2525842906387880861">Te ei näe sellel lehel enam soovitusi.</translation>
 <translation id="2526346836766369775">Uus isoleeritud &amp;vaheleht</translation>
 <translation id="2526590354069164005">Töölaud</translation>
 <translation id="2526619973349913024">Otsi värskendusi</translation>
@@ -3636,6 +3637,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="490375751687810070">Vertikaalne</translation>
 <translation id="4906679076183257864">Lähtesta vaikeseadetele</translation>
 <translation id="4907129260985716018">Valige, millal see laiendus saab teie saidi andmeid lugeda ja muuta</translation>
+<translation id="4908893273698037926">Kõigi loavalikute nägemiseks klõpsake valikul „Ainult siis, kui klõpsate laiendusel“.</translation>
 <translation id="4912643508233590958">Jõuderežiimist äratamine</translation>
 <translation id="4913209098186576320">See fail võib olla ohtlik<ph name="LINE_BREAK" />See kontroll võtab tavapärasest kauem aega ...</translation>
 <translation id="4915961947098019832">Lubatud kuvada pilte</translation>
@@ -4110,7 +4112,6 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="5459864179070366255">Jätka installimisega</translation>
 <translation id="5460861858595506978">Inspiratsioon</translation>
 <translation id="5463275305984126951"><ph name="LOCATION" /> indeks</translation>
-<translation id="5463348003600590648">Keela soovitused</translation>
 <translation id="5463625433003343978">Seadmete otsimine …</translation>
 <translation id="5463856536939868464">Menüü sisaldab peidetud järjehoidjaid</translation>
 <translation id="5465214111614807935">Uus &amp;isoleeritud aken</translation>
@@ -4249,6 +4250,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="5616571005307953937">Vanimad</translation>
 <translation id="561698261642843490">Firefoxi sulgemine</translation>
 <translation id="5616991717083739666">Kinnitage grupp järjehoidjaribale</translation>
+<translation id="5617102698820048861">Mõni laiendus võib ootuspäraseks töötamiseks vajada püsivat juurdepääsu. Saate seda igal ajal muuta.</translation>
 <translation id="561748693926762192">Sünkroonige oma vahelehegrupid</translation>
 <translation id="5620163320393916465">Salvestatud paroole ei ole</translation>
 <translation id="5620540760831960151">Seda loendit mõjutavad reeglid <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />,
@@ -4905,6 +4907,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="6379228010899751161">Kinnitage oma isik, et oma kontol <ph name="ACCOUNT_EMAIL" /> olevaid paroole kasutada</translation>
 <translation id="6379827283296619736">Ei, jätkan selle profiili kasutamist töö jaoks</translation>
 <translation id="6380618366311601172">Gemini ei saa täita ülesandeid, mis nõuavad sisselogimist saidil <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Selle laienduse puhul andmetele juurdepääsu haldamine</translation>
 <translation id="6383382161803538830">Lugemisrežiim pole sellel lehel saadaval</translation>
 <translation id="638418309848716977">Toetatud lingid</translation>
 <translation id="6384275966486438344">Muutke oma otsinguseadeid: <ph name="SEARCH_HOST" /></translation>
@@ -6398,6 +6401,8 @@ Hoidke oma võtmefail kindlas kohas. Teil läheb seda oma laiendi uute versiooni
 <translation id="8000020256436988724">Tööriistariba</translation>
 <translation id="800117767980299235">Häälega esiletõst</translation>
 <translation id="8001561107130904792">Lehe sisu jagamine</translation>
+<translation id="8001891211663742263">Laienduste menüü avamine</translation>
+<translation id="8001985815636144092">Valige, kuidas see teie andmetele juurde pääseb</translation>
 <translation id="8002597610026749658">Chrome saab luua subtiitreid siin kuvatavates keeltes</translation>
 <translation id="8004092996156083991">Kui teie paroolid on ohustatud, anname teile sellest teada</translation>
 <translation id="8004582292198964060">Brauser</translation>
@@ -7190,6 +7195,7 @@ See võib hõlmata teavet installitud tarkvara, failide, teie brauseri, seadme o
 <translation id="8845001906332463065">Otsige abi</translation>
 <translation id="8846132060409673887">Arvuti tootja ja mudeli andmete lugemine</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Määrake, millal <ph name="EXTENSION_NAME" /> teie andmetele juurde pääseb</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" />/<ph name="CHECKING" /></translation>
 <translation id="885246833287407341">API funktsiooni argumendid</translation>
 <translation id="8853586775156634952">Kaart salvestatakse ainult sellesse seadmesse</translation>

@@ -1406,7 +1406,6 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2523184218357549926">Sender webadresser på de sider, du besøger, til Google</translation>
 <translation id="252513908494776481">Stil spørgsmål om denne fane</translation>
 <translation id="2525746158911982776">Opdateringen mislykkedes, fordi systemet ikke har tilstrækkelig lagerplads.</translation>
-<translation id="2525842906387880861">Du får ikke længere vist forslag på denne side</translation>
 <translation id="2526346836766369775">Ny isoleret &amp;fane</translation>
 <translation id="2526590354069164005">Skrivebord</translation>
 <translation id="2526619973349913024">Søg efter opdatering</translation>
@@ -4120,7 +4119,6 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="5459864179070366255">Fortsæt installation</translation>
 <translation id="5460861858595506978">Inspiration</translation>
 <translation id="5463275305984126951">Indeks over <ph name="LOCATION" /></translation>
-<translation id="5463348003600590648">Deaktiver forslag</translation>
 <translation id="5463625433003343978">Finder enheder...</translation>
 <translation id="5463856536939868464">Menu med skjulte bogmærker</translation>
 <translation id="5465214111614807935">Nyt &amp;isoleret vindue</translation>

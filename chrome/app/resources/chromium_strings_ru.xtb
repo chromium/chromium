@@ -606,7 +606,7 @@
 <translation id="7288567540154601580">Вкладки и расширения</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Chromium рекомендует удалить его}one{Chromium рекомендует удалить их}few{Chromium рекомендует удалить их}many{Chromium рекомендует удалить их}other{Chromium рекомендует удалить их}}</translation>
 <translation id="7296334833518879294">Чтобы делиться системным аудио, откройте настройки системы и разрешите Chromium записывать только системные звуки. Затем нужно будет перезапустить Chromium.</translation>
-<translation id="7299899569525778554">Поиск на компьютере</translation>
+<translation id="7299899569525778554">Поиск с компьютера</translation>
 <translation id="731795002583552498">Обновление Chromium…</translation>
 <translation id="7318036098707714271">Файл настроек поврежден или недействителен. Chromium не может восстановить ваши параметры.</translation>
 <translation id="7324051657739063017">Вы можете снова открыть контекстные задачи, чтобы задавать вопросы во время просмотра сайтов.</translation>

@@ -117,6 +117,7 @@
 <translation id="2174917724755363426">A instalação não foi concluída. Tem certeza de que quer cancelar?</translation>
 <translation id="2185166961232948079">Chromium - Login na rede - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Erro na verificação de atualização: <ph name="UPDATE_CHECK_ERROR" />.</translation>
+<translation id="2197044454642338662">Quando você usa a mesma conta do Chromium em todos os seus dispositivos, pode aproveitar mais seus dados e continuar de onde parou.</translation>
 <translation id="2199210295479376551">Remover conta do Chromium</translation>
 <translation id="2199625713624030299">Fechar a Pesquisa no Chrome</translation>
 <translation id="2209877494277346829">Isolar o Chromium de outros apps</translation>
@@ -353,6 +354,7 @@
 <translation id="4746050847053251315">Sair do Chromium mesmo assim?</translation>
 <translation id="4748217263233248895">Uma atualização de segurança especial para o Chromium acabou de ser aplicada. Reinicie agora, e suas guias serão restauradas.</translation>
 <translation id="4771701986670315895">Você não visitou os sites recentemente. O Chromium removeu <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> e outras <ph name="COUNT" />.</translation>
+<translation id="4780594963498128279">Aproveite melhor as informações salvas no Chromium</translation>
 <translation id="4786083865378785874">Se o Gemini no Chromium estiver aberto, o painel lateral ficará aberto ao criar novas guias</translation>
 <translation id="479167709087336770">Esta opção usa o mesmo corretor ortográfico usado na Pesquisa Google. O texto digitado no navegador é enviado para o Google. É possível alterar esse comportamento nas configurações a qualquer momento.</translation>
 <translation id="4814736265800133385">Usar o Chromium sem uma conta</translation>
@@ -418,6 +420,7 @@ Se esta página não funcionar como o esperado, ative a otimização.</translati
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{Compartilhar guia com a Pesquisa}one{Compartilhar # guia com a Pesquisa}other{Compartilhar # guias com a Pesquisa}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{O administrador exige que você reinicie o Chromium para que uma atualização seja feita. Sua janela isolada não será reaberta.}one{O administrador exige que você reinicie o Chromium para que uma atualização seja feita. # janela isolada não será reaberta.}other{O administrador exige que você reinicie o Chromium para que uma atualização seja feita. # janelas isoladas não serão reabertas.}}</translation>
 <translation id="5596627076506792578">Mais opções</translation>
+<translation id="5602727230429365683">Você está perdendo novos recursos e correções de segurança. Para atualizar o Chromium, use o gerenciador de pacotes.</translation>
 <translation id="5608863008645990586">Mudar para o Gemini Enterprise gerenciado por <ph name="DOMAIN" /></translation>
 <translation id="5614149501995591823">Uma <ph name="IMPORTANT_UPDATE" /> está pronta. Você pode reiniciar agora ou configurar o Chromium para atualizar na próxima vez que a tela ficar ligada e sem uso por <ph name="IDLE_DURATION" />.</translation>
 <translation id="5623402015214259806">{0,plural, =0{Uma atualização do Chromium está disponível}=1{Uma atualização do Chromium está disponível}one{Uma atualização do Chromium está disponível há # dia}other{Uma atualização do Chromium está disponível há # dias}}</translation>
@@ -450,6 +453,7 @@ Se esta página não funcionar como o esperado, ative a otimização.</translati
 <translation id="5924017743176219022">Conectando-se à Internet...</translation>
 <translation id="5941711191222866238">Minimizar</translation>
 <translation id="5953657885167112863">Deixe o Chromium do seu jeito</translation>
+<translation id="5959107183803051449">Você pode gerenciar sua conta no Chromium a qualquer momento usando este menu.</translation>
 <translation id="5960071705175224773">Suas configurações foram alteradas por um app desconhecido</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{A organização vai fechar o Chromium automaticamente se ele não for usado por 1 minuto.}one{A organização vai fechar o Chromium automaticamente se ele não for usado por # minuto.}other{A organização vai fechar o Chromium automaticamente se ele não for usado por # minutos.}}</translation>
 <translation id="5990360079535151574">O botão "Tarefas Contextuais" na barra de ferramentas reabre o painel para você fazer perguntas enquanto navega</translation>

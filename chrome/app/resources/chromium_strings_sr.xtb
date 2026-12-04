@@ -119,6 +119,7 @@
 <translation id="2174917724755363426">Инсталација није довршена. Желите стварно да је откажете?</translation>
 <translation id="2185166961232948079">Chromium – пријављивање на мрежу – <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Грешка са провером ажурирања: <ph name="UPDATE_CHECK_ERROR" />.</translation>
+<translation id="2197044454642338662">Када користите исти налог у Chromium-у на свим уређајима, можете да добијете више података и наставите тамо где сте стали.</translation>
 <translation id="2199210295479376551">Уклони налог из Chromium-а</translation>
 <translation id="2199625713624030299">Затвори Претрагу у Chrome-у</translation>
 <translation id="2209877494277346829">Изолуј Chromium од других апликација</translation>
@@ -357,6 +358,7 @@
 <translation id="4746050847053251315">Желите ли ипак да затворите Chromium?</translation>
 <translation id="4748217263233248895">Посебно безбедносно ажурирање за Chromium је управо примењено. Рестартујте га и вратићемо вам картице.</translation>
 <translation id="4771701986670315895">Нисте скоро посећивали сајт. Chromium је уклонио дозволе <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> и још <ph name="COUNT" />.</translation>
+<translation id="4780594963498128279">Приступајте већем броју сачуваних Chromium информација</translation>
 <translation id="4786083865378785874">Ако је Gemini у Chromium-у отворен, бочна табла остаје отворена када правите нове картице</translation>
 <translation id="479167709087336770">Користи исту проверу правописа као Google претрага. Текст који унесете у прегледач се шаље Google-у. То увек можете да промените у подешавањима.</translation>
 <translation id="4814736265800133385">Користите Chromium без налога</translation>
@@ -455,6 +457,7 @@
 <translation id="5924017743176219022">Повезујете се са интернетом…</translation>
 <translation id="5941711191222866238">Умањи</translation>
 <translation id="5953657885167112863">Прилагодите Chromium себи</translation>
+<translation id="5959107183803051449">Налогом у Chromium-у увек можете да управљате из овог менија.</translation>
 <translation id="5960071705175224773">Непозната апликација је променила подешавања</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{Организација аутоматски затвара Chromium када се не користи 1 минут.}one{Организација аутоматски затвара Chromium када се не користи # минут.}few{Организација аутоматски затвара Chromium када се не користи # минута.}other{Организација аутоматски затвара Chromium када се не користи # минута.}}</translation>
 <translation id="5990360079535151574">Помоћу дугмета Контекстуални задаци на траци с алаткама можете поново да отворите контекстуалне задатке да бисте постављали питања током прегледања</translation>

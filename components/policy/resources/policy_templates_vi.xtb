@@ -398,15 +398,6 @@ Tuy nhiên, các mẫu so khớp nguồn của chính sách này không được
 <translation id="1272798957154751008">Cho phép di chuyển các thiết bị Chromad sang chế độ quản lý qua đám mây</translation>
 <translation id="1274997165432133392">Cookie và các dữ liệu khác của trang web</translation>
 <translation id="1277411517984768103">Cho phép <ph name="BOREALIS_NAME" /> chạy đối với một người dùng</translation>
-<translation id="1281420319219324116">Chính sách này định cấu hình chứng chỉ máy khách được quản lý và được cấp khi <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> bật.
-
-Trường <ph name="COMMON_NAME_SOURCE_FIELD" /> chỉ định nguồn cho Tên chung (CN) của chủ thể chứng chỉ:
-
-– Nếu bạn không đặt hoặc đặt thành <ph name="DEVICE_ID_VALUE" />, Tên chung của chủ thể chứng chỉ sẽ được đặt thành mã nhận dạng thiết bị ảo của trình duyệt được quản lý.
-
-– Nếu bạn đặt thành <ph name="COMPUTER_NAME_VALUE" />, Tên chung của chủ thể chứng chỉ sẽ được đặt thành tên máy chủ của thiết bị.
-
-Chính sách này không có hiệu lực nếu bạn tắt hoặc không đặt <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" />.</translation>
 <translation id="1285819498003746288">Sẽ không cung cấp API Event.path.</translation>
 <translation id="1290722184971934486">Khi bạn đặt chính sách này thành <ph name="BLOCK_WINDOW_MANAGEMENT_POLICY_NAME" /> (giá trị 2), theo mặc định, hệ thống sẽ tự động từ chối cấp quyền quản lý cửa sổ cho các trang web. Việc này sẽ hạn chế khả năng các trang web xem được thông tin về màn hình của thiết bị và dùng thông tin đó để mở/đặt cửa sổ hoặc yêu cầu chế độ toàn màn hình trên một số màn hình cụ thể.
 
@@ -1426,15 +1417,6 @@ Tính năng này ảnh hưởng đến cài đặt trong <ph name="MAX_CONNECTIO
 Thay vì các chính sách đã nêu xác định giới hạn trên, thì giới hạn trên sẽ gấp 2 lần giá trị ban đầu (mặc dù trên thực tế, số lượng kết nối dự kiến chỉ tăng gấp 1,2 lần).
 
 Theo mặc định, tính năng ngẫu nhiên hoá được bật cho tất cả các nhóm. Tuy nhiên, chính sách này cho phép tắt tính năng ngẫu nhiên hoá đối với các nhóm máy chủ proxy cụ thể.</translation>
-<translation id="1862891578460546154">Chính sách này định cấu hình chứng chỉ máy khách được quản lý vốn được cấp khi <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> bật.
-
-Trường <ph name="COMMON_NAME_SOURCE_FIELD" /> chỉ định nguồn cho Tên chung (CN) của chủ thể chứng chỉ:
-
-– Nếu bạn không đặt hoặc đặt thành <ph name="PROFILE_ID_VALUE" />, Tên chung của chủ thể chứng chỉ sẽ được đặt thành mã nhận dạng hồ sơ của trình duyệt.
-
-– Nếu bạn đặt thành <ph name="COMPUTER_NAME_VALUE" />, Tên chung của chủ thể chứng chỉ sẽ được đặt thành tên máy chủ của thiết bị khi người dùng đồng ý chia sẻ tín hiệu thiết bị hoặc liên kết với trình duyệt được quản lý; nếu không, giá trị này sẽ quay về mã nhận dạng hồ sơ của trình duyệt (<ph name="PROFILE_ID_VALUE" />). Lưu ý: Khi bạn đặt thuộc tính này thành <ph name="COMPUTER_NAME_VALUE" />, một thuộc tính ở cấp thiết bị sẽ được dùng trong chứng chỉ có phạm vi hồ sơ. Điều này có ảnh hưởng đến quyền riêng tư trên các thiết bị không được quản lý hoặc thiết bị dùng chung vì tên máy chủ của thiết bị sẽ được đưa vào chứng chỉ.
-
-Chính sách này không có hiệu lực nếu bạn tắt hoặc không đặt <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" />.</translation>
 <translation id="1865417998205858223">Quyền khóa</translation>
 <translation id="1865867000796030567">Nếu bạn đặt chính sách này thành Enabled (Bật), thì giá trị của khoá tệp kê khai <ph name="REQUIRED_PLATFORM_VERSION" /> của ứng dụng kiosk tự động chạy với độ trễ bằng 0 sẽ được dùng làm tiền tố của phiên bản đích tự động cập nhật.
 
@@ -7533,28 +7515,6 @@ Ngoài ra, hãy xem https://wiki.samba.org/index.php/Samba_4.6_Features_added/ch
 
       Chính sách này không được dùng nữa, hãy chuyển sang sử dụng <ph name="PROMOTIONS_ENABLED_POLICY_NAME" />.</translation>
 <translation id="5556607617517096419">Borealis</translation>
-<translation id="5556933299171172140">Khi đặt chính sách này, bạn có thể chỉ định những loại dữ liệu Tự động điền nào sẽ bị chặn trên các mẫu URL cụ thể.
-
-Chính sách này được cấu trúc dưới dạng một danh sách các từ điển. Mỗi từ điển phải chứa:
-* "url_pattern": Mẫu URL của chế độ cài đặt nội dung cho khung chính (ví dụ: "https://[*.]example.com").
-* "blocked_types": Danh sách các chuỗi đại diện cho danh mục dữ liệu Tự động điền cần chặn.
-
-Các giá trị được hỗ trợ cho "blocked_types" là:
-* "contact_info": Chặn việc điền và lưu thông tin liên hệ.
-* "payments": Chặn việc điền và lưu thẻ tín dụng cũng như phương thức thanh toán.
-* "identity_docs": Chặn việc điền và lưu giấy tờ tuỳ thân (ví dụ: hộ chiếu, giấy phép lái xe, thẻ căn cước).
-* "travel": Chặn việc điền và lưu thông tin về việc đi lại (ví dụ: đặt vé máy bay, đăng ký xe).
-* "shopping": Chặn việc điền và lưu thông tin mua sắm (ví dụ: đơn đặt hàng trực tuyến, lô hàng).
-* "all": Chặn việc điền và lưu tất cả các loại dữ liệu Tự động điền.
-
-Nếu một loại dữ liệu bị chặn trên một trang web, thì cả tính năng tạo đề xuất và lời nhắc lưu/nhập dữ liệu mới thuộc loại đó đều bị tắt trên trang web đó.
-
-Nếu một URL khớp với nhiều mục mẫu trong danh sách, thì các loại dữ liệu bị chặn từ tất cả các mục trùng khớp sẽ được kết hợp (hợp nhất theo phép hợp). Các mẫu URL không hợp lệ trong danh sách sẽ bị bỏ qua.
-
-Nếu bạn không đặt chính sách này, thì không có loại dữ liệu Tự động điền nào bị chặn theo miền.
-
-Để biết thông tin chi tiết về các mẫu URL hợp lệ, vui lòng truy cập:
-https://chromeenterprise.google/policies/url-patterns. Hệ thống hỗ trợ ký tự đại diện *, mẫu này khớp với mọi URL, có giao thức, cổng và đường dẫn bất kỳ.</translation>
 <translation id="5557753512027261467">Hiển thị lựa chọn <ph name="GOOGLE_DRIVE_NAME" />.</translation>
 <translation id="5558394213067608844">Bật bộ điều khiển đo từ xa và chẩn đoán wilco</translation>
 <translation id="5559079916187891399">Chính sách này không ảnh hưởng đến các ứng dụng Android.</translation>
@@ -13463,13 +13423,6 @@ Xác định xem người dùng có được phép định cấu hình tên máy
       Nếu bạn đặt chính sách này thành tắt, thì chỉ những người dùng có tên trong <ph name="DEVICE_USER_ALLOWLIST_POLICY_NAME" /> mới có thể đăng nhập.
 
       Nếu bạn đặt chính sách này thành bật hoặc không đặt, thì tất cả người dùng sẽ có thể đăng nhập.</translation>
-<translation id="963342674988073839">Chính sách này không còn dùng trong phiên bản M156 nữa, vui lòng sử dụng <ph name="AUTOFILL_SETTINGS_POLICY_NAME" />.
-
-Để duy trì hành vi hiện tại là tắt <ph name="AUTOFILL_CREDIT_CARD_ENABLED_POLICY_NAME" />, hãy định cấu hình <ph name="AUTOFILL_SETTINGS_POLICY_NAME" /> với "url_pattern" được đặt thành "*" và "blocked_types" được đặt thành ["payments"].
-
-Nếu bạn đặt chính sách này thành True hoặc không đặt, thì người dùng có thể kiểm soát các nội dung đề xuất tự động điền cho thẻ tín dụng trong giao diện người dùng.
-
-Nếu bạn đặt chính sách này thành False, thì tính năng tự động điền sẽ không bao giờ gợi ý hoặc điền thông tin thẻ tín dụng hay lưu thông tin thẻ tín dụng bổ sung mà người dùng có thể gửi trong khi duyệt web.</translation>
 <translation id="963375545567956229">Chính sách này không được dùng nữa và không có hiệu lực kể từ M145. Tính năng Báo cáo mở rộng của Duyệt web an toàn đã bị xoá khỏi <ph name="PRODUCT_NAME" />, nên <ph name="PRODUCT_NAME" /> không gửi các báo cáo này nữa bất kể cách thiết lập chính sách này, đồng thời chế độ cài đặt tương ứng không hiển thị với người dùng nữa.
 
       Để <ph name="PRODUCT_NAME" /> gửi thêm thông tin giúp cải thiện tính năng Duyệt web an toàn, hãy bật chế độ Bảo vệ nâng cao thông qua chính sách <ph name="SAFE_BROWSING_PROTECTION_LEVEL_POLICY_NAME" />.

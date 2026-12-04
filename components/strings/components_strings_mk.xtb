@@ -1503,6 +1503,7 @@
 <translation id="3525435918300186947">Да се дозволи контролирање и репрограмирање на MIDI-уредите?</translation>
 <translation id="3527624163937328588">Отстрани го прилогот</translation>
 <translation id="3528171143076753409">Сертификатот на серверот не е доверлив.</translation>
+<translation id="3530523231174451299">Опфаќа податоци како промотивни кодови и картички за лојалност</translation>
 <translation id="3530944546672790857">{COUNT,plural, =0{Најмалку 1 ставка на синхронизираните уреди}=1{1 ставка (и повеќе на синхронизираните уреди)}one{# ставка (и повеќе на синхронизираните уреди)}other{# ставки (и повеќе на синхронизираните уреди)}}</translation>
 <translation id="3531366304259615706">Користи заклучување екран</translation>
 <translation id="3531780078352352885">Работни листови</translation>
@@ -2103,6 +2104,7 @@
 <translation id="447665707681730621"><ph name="BUBBLE_MESSAGE" />. <ph name="LEARN_MORE_TEXT" /></translation>
 <translation id="4477350412780666475">Следна песна</translation>
 <translation id="4480760608050410381">MP4‑видео</translation>
+<translation id="4487815908577379452">Пополнувај ги понудите и картичките за лојалност</translation>
 <translation id="4489023393592172404">Плик Kaku 4</translation>
 <translation id="4489977488133295402">Потврдете го вашиот идентитет за да се пополнуваат автоматски начините на плаќање</translation>
 <translation id="4490717597759821841">A7</translation>

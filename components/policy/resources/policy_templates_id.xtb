@@ -406,15 +406,6 @@ diinstal.</translation>
 <translation id="1272798957154751008">Mengaktifkan migrasi perangkat Chromad ke pengelolaan cloud</translation>
 <translation id="1274997165432133392">Cookie dan data situs lainnya</translation>
 <translation id="1277411517984768103">Izinkan <ph name="BOREALIS_NAME" /> dijalankan untuk pengguna</translation>
-<translation id="1281420319219324116">Kebijakan ini mengonfigurasi sertifikat klien terkelola yang disediakan saat <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> diaktifkan.
-
-Kolom <ph name="COMMON_NAME_SOURCE_FIELD" /> menentukan sumber Nama Umum (CN) Subjek sertifikat:
-
-- Jika kebijakan tidak disetel atau disetel ke <ph name="DEVICE_ID_VALUE" />, Nama Umum Subjek sertifikat akan disetel ke ID perangkat virtual browser terkelola.
-
-- Jika kebijakan disetel ke <ph name="COMPUTER_NAME_VALUE" />, Nama Umum Subjek sertifikat akan disetel ke nama host perangkat.
-
-Kebijakan ini tidak akan berpengaruh jika <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> dinonaktifkan atau tidak disetel.</translation>
 <translation id="1285819498003746288">Event.path API tidak akan tersedia.</translation>
 <translation id="1290722184971934486">Jika kebijakan ini disetel ke <ph name="BLOCK_WINDOW_MANAGEMENT_POLICY_NAME" /> (nilai 2), izin pengelolaan jendela untuk situs akan otomatis ditolak secara default. Hal ini akan membatasi kemampuan situs untuk melihat informasi tentang layar perangkat dan menggunakan informasi tersebut untuk membuka dan menempatkan jendela atau meminta mode layar penuh pada layar tertentu.
 
@@ -1464,15 +1455,6 @@ Hal ini memengaruhi setelan dari <ph name="MAX_CONNECTIONS_PER_PROXY_POLICY_NAME
 Alih-alih menjadi penentu batas atas, batas atas yang sebenarnya adalah 2x dari nilai tersebut (meskipun nilai yang diharapkan pada praktiknya berkisar di angka 1,2x).
 
 Fitur ini diaktifkan secara default untuk semua pool, tetapi kebijakan ini memungkinkan fitur tersebut dinonaktifkan khusus untuk pool proxy.</translation>
-<translation id="1862891578460546154">Kebijakan ini mengonfigurasi sertifikat klien terkelola yang disediakan saat <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> diaktifkan.
-
-Kolom <ph name="COMMON_NAME_SOURCE_FIELD" /> menentukan sumber Subject Common Name (CN) sertifikat:
-
-- Jika kebijakan tidak disetel atau disetel ke <ph name="PROFILE_ID_VALUE" />, Subject Common Name sertifikat akan disetel ke ID profil browser.
-
-- Jika disetel ke <ph name="COMPUTER_NAME_VALUE" />, Subject Common Name sertifikat akan disetel ke nama host mesin jika pengguna telah memberikan izin untuk membagikan sinyal perangkat atau berafiliasi dengan browser terkelola; jika tidak, Subject Common Name akan dialihkan kembali ke ID profil browser (<ph name="PROFILE_ID_VALUE" />). Catatan: Menyetel properti ini ke <ph name="COMPUTER_NAME_VALUE" /> akan menggunakan properti tingkat perangkat dalam sertifikat dengan cakupan profil. Hal ini berdampak pada privasi di perangkat bersama atau yang tidak dikelola karena nama host mesin akan dicantumkan dalam sertifikat tersebut.
-
-Kebijakan ini tidak akan berpengaruh jika <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_POLICY_NAME" /> dinonaktifkan atau tidak disetel.</translation>
 <translation id="1865417998205858223">Izin Kunci</translation>
 <translation id="1865867000796030567">Jika kebijakan disetel ke Aktif, nilai kunci manifes <ph name="REQUIRED_PLATFORM_VERSION" /> pada aplikasi kios yang diluncurkan otomatis tanpa penundaan akan digunakan sebagai prefiks versi target update otomatis.
 
@@ -7686,28 +7668,6 @@ Lihat juga https://wiki.samba.org/index.php/Samba_4.6_Features_added/changed#Ker
 
       Kebijakan ini tidak digunakan lagi - sebagai gantinya, gunakan <ph name="PROMOTIONS_ENABLED_POLICY_NAME" />.</translation>
 <translation id="5556607617517096419">Borealis</translation>
-<translation id="5556933299171172140">Jika kebijakan ini disetel, Anda dapat menentukan jenis data Isi Otomatis yang diblokir pada pola URL tertentu.
-
-Kebijakan ini disusun dalam bentuk daftar kamus. Setiap kamus harus berisi:
-* "url_pattern": Pola URL setelan konten untuk bingkai utama (mis., "https://[*.]example.com").
-* "blocked_types": Daftar string yang mewakili kategori data Isi Otomatis yang akan diblokir.
-
-Nilai yang didukung untuk "blocked_types" adalah:
-* "contact_info": Memblokir pengisian dan penyimpanan informasi kontak.
-* "payments": Memblokir pengisian dan penyimpanan kartu kredit serta metode pembayaran.
-* "identity_docs": Memblokir pengisian dan penyimpanan dokumen identitas (mis., paspor, surat izin mengemudi, kartu identitas nasional).
-* "travel": Memblokir pengisian dan penyimpanan informasi perjalanan (mis., reservasi penerbangan, pendaftaran kendaraan).
-* "shopping": Memblokir pengisian dan penyimpanan informasi belanja (mis., pesanan online, pengiriman).
-* "all": Memblokir pengisian dan penyimpanan semua jenis data Isi Otomatis.
-
-Jika jenis data diblokir untuk suatu situs, pembuatan saran maupun perintah untuk menyimpan/mengimpor data baru dari jenis tersebut akan dinonaktifkan di situs tersebut.
-
-Jika URL cocok dengan beberapa entri pola dalam daftar, jenis data yang diblokir dari semua entri yang cocok akan digabungkan (union-merged). Pola URL yang tidak valid dalam daftar akan diabaikan.
-
-Jika kebijakan ini tidak disetel, tidak ada jenis data Isi Otomatis yang diblokir berdasarkan domain.
-
-Untuk mengetahui informasi selengkapnya tentang pola URL yang valid, buka:
-https://chromeenterprise.google/policies/url-patterns. Karakter pengganti * didukung. Pola ini cocok dengan URL apa pun, dengan skema, port, dan jalur apa pun.</translation>
 <translation id="5557753512027261467">Tampilkan opsi <ph name="GOOGLE_DRIVE_NAME" />.</translation>
 <translation id="5558394213067608844">Aktifkan diagnostik dan pengontrol telemetri wilco</translation>
 <translation id="5559079916187891399">Kebijakan ini tidak memengaruhi aplikasi Android.</translation>
@@ -13759,13 +13719,6 @@ Menentukan apakah pengguna diizinkan mengonfigurasi nama host perangkat.
       Jika kebijakan ini disetel ke salah (false), hanya pengguna yang ada di <ph name="DEVICE_USER_ALLOWLIST_POLICY_NAME" /> yang dapat login.
 
       Jika kebijakan ini disetel ke benar (true) atau tidak dikonfigurasi, semua pengguna akan dapat login.</translation>
-<translation id="963342674988073839">Kebijakan ini tidak digunakan lagi di M156. Sebagai gantinya, gunakan <ph name="AUTOFILL_SETTINGS_POLICY_NAME" />.
-
-Untuk mempertahankan perilaku penonaktifan <ph name="AUTOFILL_CREDIT_CARD_ENABLED_POLICY_NAME" /> saat ini, konfigurasikan <ph name="AUTOFILL_SETTINGS_POLICY_NAME" /> dengan "url_pattern" yang diatur ke "*" dan "blocked_types" yang diatur ke ["payments"].
-
-Jika kebijakan disetel ke Benar (True) atau tidak disetel, pengguna akan dapat mengontrol saran isi otomatis untuk kartu kredit di UI.
-
-Jika kebijakan disetel ke Salah (False), isi otomatis tidak akan menyarankan atau mengisi informasi kartu kredit, juga tidak menyimpan informasi kartu kredit tambahan yang mungkin dikirimkan pengguna saat menjelajahi web.</translation>
 <translation id="963375545567956229">Kebijakan ini tidak digunakan lagi dan tidak akan berpengaruh mulai M145. Pelaporan Lengkap Safe Browsing telah dihapus dari <ph name="PRODUCT_NAME" />, sehingga <ph name="PRODUCT_NAME" /> tidak lagi mengirim laporan ini, terlepas dari cara kebijakan ini disetel, dan setelan terkait tidak lagi ditampilkan kepada pengguna.
 
       Agar <ph name="PRODUCT_NAME" /> mengirimkan informasi tambahan untuk membantu meningkatkan kualitas Safe Browsing, aktifkan Perlindungan yang Ditingkatkan dengan kebijakan <ph name="SAFE_BROWSING_PROTECTION_LEVEL_POLICY_NAME" />.
