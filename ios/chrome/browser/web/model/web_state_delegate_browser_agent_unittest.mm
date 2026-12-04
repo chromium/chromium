@@ -756,12 +756,17 @@ TEST_F(WebStateDelegateBrowserAgentTest,
       IOSPermissionRequestResolution::kPromptShown, 1);
 }
 
-// Tests that when kDomainLevelSitePermissions is disabled, configured content
-// settings are bypassed and the dialog is presented.
+// Tests that when kDomainLevelSitePermissions and kDenyPermissionsInBackground
+// are disabled, configured content settings are bypassed and the dialog is
+// presented.
 TEST_F(WebStateDelegateBrowserAgentTest,
        HandlePermissionsDecisionRequestFeatureDisabledFallsBackToDialog) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(kDomainLevelSitePermissions);
+  base::test::ScopedFeatureList killswitch_list;
+  feature_list.InitFromCommandLine(
+      /*enable_features=*/"",
+      /*disable_features=*/"DenyPermissionsInBackground,"
+                           "kDomainLevelSitePermissions");
   base::HistogramTester histogram_tester;
 
   web::FakeWebState* web_state = InsertFakeWebState(GURL(kURL1));

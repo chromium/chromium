@@ -6,6 +6,7 @@
 
 #import <optional>
 
+#import "base/feature_list.h"
 #import "base/functional/callback_helpers.h"
 #import "base/notimplemented.h"
 #import "base/notreached.h"
@@ -68,6 +69,11 @@
 #import "url/origin.h"
 
 namespace {
+// TODO(crbug.com/593116907): When kDomainLevelSitePermissions is launched,
+// remove this flag. Enables background-tab permission denial even when
+// `kDomainLevelSitePermissions` is disabled
+BASE_FEATURE(kDenyPermissionsInBackground, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Callback for HTTP authentication dialogs. This callback is a standalone
 // function rather than an instance method. This is to ensure that the callback
 // can be executed regardless of whether the browser agent has been destroyed.
@@ -491,7 +497,8 @@ void WebStateDelegateBrowserAgent::HandlePermissionsDecisionRequest(
     return;
   }
 
-  if (IsDomainLevelSitePermissionsEnabled()) {
+  if (base::FeatureList::IsEnabled(kDenyPermissionsInBackground) ||
+      IsDomainLevelSitePermissionsEnabled()) {
     if (!source->IsVisible()) {
       RecordPermissionRequestResolution(
           permissions, IOSPermissionRequestResolution::kDeniedInBackground);
