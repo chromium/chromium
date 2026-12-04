@@ -152,11 +152,13 @@
     </activity>  # DIFF-ANCHOR: 50c7105b
     <activity  # DIFF-ANCHOR: be2dce69
         android:name="org.chromium.chrome.browser.bookmarkswidget.BookmarkWidgetProxy"
+        android:configChanges="orientation|keyboardHidden|keyboard|screenSize|mcc|mnc|screenLayout|smallestScreenSize"
         android:excludeFromRecents="true"
         android:exported="false"
+        android:launchMode="singleTask"
         android:noHistory="true"
         android:taskAffinity=""
-        android:theme="@style/Theme.BrowserUI.NoDisplay">
+        android:theme="@style/Theme.BrowserUI.Translucent.NoTitleBar">
     </activity>  # DIFF-ANCHOR: be2dce69
     <activity  # DIFF-ANCHOR: 209b5ded
         android:name="org.chromium.chrome.browser.browserservices.ClearDataDialogActivity"

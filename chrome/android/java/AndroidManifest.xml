@@ -1059,9 +1059,14 @@ by a child template that "extends" this file.
         <service android:name="org.chromium.chrome.browser.bookmarkswidget.BookmarkWidgetService"
             android:permission="android.permission.BIND_REMOTEVIEWS"
             android:exported="false" />
+        <!-- Cold-start http(s) validation stays alive past onResume() to avoid background activity
+             launch blocks, which forbids Theme.BrowserUI.NoDisplay on API 23+. singleTask routes
+             rapid cold-start taps through onNewIntent() instead of stacking translucent proxies. -->
         <activity
             android:name="org.chromium.chrome.browser.bookmarkswidget.BookmarkWidgetProxy"
-            android:theme="@style/Theme.BrowserUI.NoDisplay"
+            android:theme="@style/Theme.BrowserUI.Translucent.NoTitleBar"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|mcc|mnc|screenLayout|smallestScreenSize"
             android:noHistory="true"
             android:excludeFromRecents="true"
             android:taskAffinity=""

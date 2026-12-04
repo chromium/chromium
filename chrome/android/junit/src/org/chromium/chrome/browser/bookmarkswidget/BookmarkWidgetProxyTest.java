@@ -10,7 +10,10 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -20,6 +23,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Looper;
+import android.view.WindowManager;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -27,15 +32,19 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
 
 import com.google.android.apps.chrome.appwidget.bookmarks.BookmarkThumbnailWidgetProvider;
 
 import org.chromium.base.IntentUtils;
+import org.chromium.base.library_loader.ProcessInitException;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
@@ -45,6 +54,7 @@ import org.chromium.chrome.browser.bookmarks.FakeBookmarkModel;
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.firstrun.FirstRunStatus;
+import org.chromium.chrome.browser.init.BrowserParts;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -53,6 +63,8 @@ import org.chromium.components.bookmarks.BookmarkType;
 import org.chromium.components.webapps.ShortcutSource;
 import org.chromium.url.GURL;
 
+import java.util.concurrent.TimeUnit;
+
 @RunWith(BaseRobolectricTestRunner.class)
 public class BookmarkWidgetProxyTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
@@ -60,6 +72,8 @@ public class BookmarkWidgetProxyTest {
     @Mock private Profile mProfile;
     @Mock private BookmarkModel mMockBookmarkModel;
     @Mock private ChromeBrowserInitializer mChromeBrowserInitializer;
+    @Captor private ArgumentCaptor<Runnable> mRunnableCaptor;
+    @Captor private ArgumentCaptor<BrowserParts> mBrowserPartsCaptor;
 
     private FakeBookmarkModel mBookmarkModel;
     private BookmarkId mHttpsBookmarkId;
@@ -624,42 +638,474 @@ public class BookmarkWidgetProxyTest {
     }
 
     @Test
-    public void testOnCreate_ColdStart_BrowserOrProfileNotInitialized_LaunchesUntrustedView() {
-        FirstRunStatus.setFirstRunFlowComplete(true);
+    public void testOnCreate_ColdStart_AsyncModelLoad_KeepsAliveAndLaunchesOnLoaded() {
+        setUpAsyncMockBookmarkModel();
+
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"));
+        intent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+
+        ActivityController<BookmarkWidgetProxy> controller =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
+        BookmarkWidgetProxy activity = controller.get();
+
+        assertFalse(
+                "Activity should stay alive while waiting for BookmarkModel to load.",
+                activity.isFinishing());
+        assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+        WindowManager.LayoutParams params = activity.getWindow().getAttributes();
+        assertTrue((params.flags & WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) != 0);
+        assertTrue((params.flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0);
+        assertEquals(0f, params.alpha, 0f);
+
+        verify(mMockBookmarkModel).finishLoadingBookmarkModel(mRunnableCaptor.capture());
+        mRunnableCaptor.getValue().run();
+
+        Intent nextIntent = Shadows.shadowOf(activity).getNextStartedActivity();
+        assertNotNull(nextIntent);
+        assertEquals(
+                ChromeLauncherActivity.class.getName(), nextIntent.getComponent().getClassName());
+        assertEquals(Uri.parse("https://www.google.com/"), nextIntent.getData());
+        assertTrue(IntentUtils.isTrustedIntentFromSelf(nextIntent));
+        assertTrue(activity.isFinishing());
+
+        // Timeout must be canceled after a verified launch.
+        Shadows.shadowOf(Looper.getMainLooper())
+                .idleFor(BookmarkWidgetProxy.LAUNCH_VALIDATION_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
+    public void testOnCreate_ColdStart_ModelLoadTimeout_LaunchesUntrustedView() {
+        setUpAsyncMockBookmarkModel();
+
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
         intent.putExtra(
                 IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
 
-        // Full browser initialization not finished.
-        when(mChromeBrowserInitializer.isFullBrowserInitialized()).thenReturn(false);
-        BookmarkWidgetProxy activity =
-                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
+        ActivityController<BookmarkWidgetProxy> controller =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
+        BookmarkWidgetProxy activity = controller.get();
+        assertFalse(activity.isFinishing());
+
+        verify(mMockBookmarkModel).finishLoadingBookmarkModel(mRunnableCaptor.capture());
+
+        Shadows.shadowOf(Looper.getMainLooper())
+                .idleFor(BookmarkWidgetProxy.LAUNCH_VALIDATION_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        assertTrue("Activity should finish after model load timeout.", activity.isFinishing());
         assertUntrustedViewLaunch(
                 Shadows.shadowOf(activity).getNextStartedActivity(), "https://www.google.com/");
+
+        // A late callback firing after timeout must be a no-op.
+        mRunnableCaptor.getValue().run();
+        verify(mMockBookmarkModel, never()).getBookmarkById(any());
+        assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
+    public void testOnCreate_ColdStart_DestroyedBeforeModelLoad_CancelsLaunch() {
+        setUpAsyncMockBookmarkModel();
+
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
+        intent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+
+        ActivityController<BookmarkWidgetProxy> controller =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
+        BookmarkWidgetProxy activity = controller.get();
+        assertFalse(activity.isFinishing());
+
+        verify(mMockBookmarkModel).finishLoadingBookmarkModel(mRunnableCaptor.capture());
+
+        controller.destroy();
+        mRunnableCaptor.getValue().run();
+        Shadows.shadowOf(Looper.getMainLooper())
+                .idleFor(BookmarkWidgetProxy.LAUNCH_VALIDATION_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+
+        verify(mMockBookmarkModel, never()).getBookmarkById(any());
+        assertNull(
+                "Late callback after onDestroy() must not start ChromeLauncherActivity.",
+                Shadows.shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
+    public void testOnCreate_ColdStart_StoppedBeforeModelLoad_CancelsLaunchAndFinishes() {
+        setUpAsyncMockBookmarkModel();
+
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
+        intent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+
+        ActivityController<BookmarkWidgetProxy> controller =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
+        BookmarkWidgetProxy activity = controller.get();
+        assertFalse(activity.isFinishing());
+
+        verify(mMockBookmarkModel).finishLoadingBookmarkModel(mRunnableCaptor.capture());
+
+        controller.pause().stop();
+        assertTrue(
+                "Activity should finish when stopped during async load.", activity.isFinishing());
+
+        mRunnableCaptor.getValue().run();
+        Shadows.shadowOf(Looper.getMainLooper())
+                .idleFor(BookmarkWidgetProxy.LAUNCH_VALIDATION_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+
+        verify(mMockBookmarkModel, never()).getBookmarkById(any());
+        assertNull(
+                "Late callback after onStop() must not start ChromeLauncherActivity.",
+                Shadows.shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
+    public void testOnNewIntent_CancelsPendingLaunchAndHandlesNewIntent() {
+        setUpAsyncMockBookmarkModel();
+
+        Intent firstIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
+        firstIntent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+
+        ActivityController<BookmarkWidgetProxy> controller =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, firstIntent).setup();
+        BookmarkWidgetProxy activity = controller.get();
+        assertFalse(activity.isFinishing());
+
+        verify(mMockBookmarkModel).finishLoadingBookmarkModel(mRunnableCaptor.capture());
+
+        Intent secondIntent =
+                new Intent(Intent.ACTION_VIEW, Uri.parse("chrome-native://bookmarks/"));
+        controller.newIntent(secondIntent);
+
+        Intent nextIntent = Shadows.shadowOf(activity).getNextStartedActivity();
+        assertNotNull(nextIntent);
+        assertEquals(Uri.parse("chrome-native://bookmarks/"), nextIntent.getData());
+        assertTrue(IntentUtils.isTrustedIntentFromSelf(nextIntent));
         assertTrue(activity.isFinishing());
 
-        // Browser initialized, but no profile yet.
-        when(mChromeBrowserInitializer.isFullBrowserInitialized()).thenReturn(true);
+        // The canceled callback and timeout from the first intent must be no-ops.
+        mRunnableCaptor.getValue().run();
+        Shadows.shadowOf(Looper.getMainLooper())
+                .idleFor(BookmarkWidgetProxy.LAUNCH_VALIDATION_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        verify(mMockBookmarkModel, never()).getBookmarkById(any());
+        assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
+    public void testOnNewIntent_AsyncToAsync_CancelsFirstAndArmsFullTimeoutForSecond() {
+        setUpAsyncMockBookmarkModel();
+        when(mMockBookmarkModel.getBookmarkById(mHttpBookmarkId))
+                .thenReturn(mBookmarkModel.getBookmarkById(mHttpBookmarkId));
+
+        Intent firstIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
+        firstIntent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+
+        ActivityController<BookmarkWidgetProxy> controller =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, firstIntent).setup();
+        BookmarkWidgetProxy activity = controller.get();
+        assertFalse(activity.isFinishing());
+
+        long firstElapsedMs = 3000L;
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(firstElapsedMs, TimeUnit.MILLISECONDS);
+        assertFalse(activity.isFinishing());
+
+        Intent secondIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("http://example.com/path"));
+        secondIntent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpBookmarkId.toString());
+        controller.newIntent(secondIntent);
+        assertFalse(activity.isFinishing());
+        assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+
+        verify(mMockBookmarkModel, times(2)).finishLoadingBookmarkModel(mRunnableCaptor.capture());
+        Runnable firstCallback = mRunnableCaptor.getAllValues().get(0);
+        Runnable secondCallback = mRunnableCaptor.getAllValues().get(1);
+
+        // The first late callback must be canceled.
+        firstCallback.run();
+        verify(mMockBookmarkModel, never()).getBookmarkById(any());
+        assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+        assertFalse(activity.isFinishing());
+
+        // Advancing to the first timeout deadline must not fire.
+        long remainingFirstTimeoutMs =
+                BookmarkWidgetProxy.LAUNCH_VALIDATION_TIMEOUT_MS - firstElapsedMs;
+        Shadows.shadowOf(Looper.getMainLooper())
+                .idleFor(remainingFirstTimeoutMs, TimeUnit.MILLISECONDS);
+        assertFalse("First timeout must be canceled after onNewIntent().", activity.isFinishing());
+        assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+
+        // Advancing through the rest of the second intent's full timeout fires the fallback for
+        // the second URL.
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(firstElapsedMs, TimeUnit.MILLISECONDS);
+        assertTrue(
+                "Activity should finish when second intent's timeout expires.",
+                activity.isFinishing());
+        assertUntrustedViewLaunch(
+                Shadows.shadowOf(activity).getNextStartedActivity(), "http://example.com/path");
+
+        // A late second callback firing after the second timeout must be a no-op.
+        secondCallback.run();
+        verify(mMockBookmarkModel, never()).getBookmarkById(any());
+        assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
+    public void testOnNewIntent_DuplicateTap_KeepsPendingLaunch() {
+        setUpAsyncMockBookmarkModel();
+
+        Intent firstIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
+        firstIntent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+
+        ActivityController<BookmarkWidgetProxy> controller =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, firstIntent).setup();
+        BookmarkWidgetProxy activity = controller.get();
+
+        long firstElapsedMs = 3000L;
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(firstElapsedMs, TimeUnit.MILLISECONDS);
+
+        Intent duplicateIntent =
+                new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
+        duplicateIntent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+        controller.newIntent(duplicateIntent);
+        assertFalse(activity.isFinishing());
+        assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+
+        // The duplicate tap must not restart the model load or cancel the first callback.
+        verify(mMockBookmarkModel).finishLoadingBookmarkModel(mRunnableCaptor.capture());
+        mRunnableCaptor.getValue().run();
+
+        Intent nextIntent = Shadows.shadowOf(activity).getNextStartedActivity();
+        assertNotNull(nextIntent);
+        assertEquals(Uri.parse("https://www.google.com/"), nextIntent.getData());
+        assertTrue(IntentUtils.isTrustedIntentFromSelf(nextIntent));
+        assertTrue(activity.isFinishing());
+
+        // The original timeout is canceled by the launch, so nothing else fires.
+        Shadows.shadowOf(Looper.getMainLooper())
+                .idleFor(BookmarkWidgetProxy.LAUNCH_VALIDATION_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        assertNull(
+                "Only one launch is expected for duplicate taps.",
+                Shadows.shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
+    public void testOnCreate_ColdStart_AsyncStartupSucceeds_LaunchesBookmark() {
         ProfileManager.resetForTesting();
-        activity = Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
+        FirstRunStatus.setFirstRunFlowComplete(true);
+
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"));
+        intent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+
+        ActivityController<BookmarkWidgetProxy> controller =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
+        BookmarkWidgetProxy activity = controller.get();
+
+        assertFalse(
+                "Activity should stay alive while waiting for async native startup.",
+                activity.isFinishing());
+        assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+        WindowManager.LayoutParams params = activity.getWindow().getAttributes();
+        assertTrue((params.flags & WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) != 0);
+        assertTrue((params.flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0);
+        assertEquals(0f, params.alpha, 0f);
+
+        BrowserParts parts = captureAsyncStartupParts();
+        assertTrue(parts.shouldStartGpuProcess());
+
+        ProfileManager.setLastUsedProfileForTesting(mProfile);
+        parts.finishNativeInitialization();
+
+        Intent nextIntent = Shadows.shadowOf(activity).getNextStartedActivity();
+        assertNotNull(nextIntent);
+        assertEquals(Uri.parse("https://www.google.com/"), nextIntent.getData());
+        assertTrue(IntentUtils.isTrustedIntentFromSelf(nextIntent));
+        assertTrue(activity.isFinishing());
+
+        // Timeout must be canceled after a verified launch.
+        Shadows.shadowOf(Looper.getMainLooper())
+                .idleFor(BookmarkWidgetProxy.LAUNCH_VALIDATION_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
+    public void
+            testOnCreate_ColdStart_ProfileInitializedBeforeFullBrowserInit_WaitsForAsyncStartup() {
+        when(mChromeBrowserInitializer.isFullBrowserInitialized()).thenReturn(false);
+        FirstRunStatus.setFirstRunFlowComplete(true);
+
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"));
+        intent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+
+        ActivityController<BookmarkWidgetProxy> controller =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
+        BookmarkWidgetProxy activity = controller.get();
+
+        assertFalse(
+                "Activity should wait for full browser init even after ProfileManager initializes.",
+                activity.isFinishing());
+        assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+
+        BrowserParts parts = captureAsyncStartupParts();
+
+        parts.finishNativeInitialization();
+
+        Intent nextIntent = Shadows.shadowOf(activity).getNextStartedActivity();
+        assertNotNull(nextIntent);
+        assertEquals(Uri.parse("https://www.google.com/"), nextIntent.getData());
+        assertTrue(IntentUtils.isTrustedIntentFromSelf(nextIntent));
+        assertTrue(activity.isFinishing());
+
+        Shadows.shadowOf(Looper.getMainLooper())
+                .idleFor(BookmarkWidgetProxy.LAUNCH_VALIDATION_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
+    public void testOnCreate_ColdStart_AsyncStartupAndModelLoadShareTimeout() {
+        ProfileManager.resetForTesting();
+        FirstRunStatus.setFirstRunFlowComplete(true);
+        setUpAsyncMockBookmarkModel();
+
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
+        intent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+
+        ActivityController<BookmarkWidgetProxy> controller =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
+        BookmarkWidgetProxy activity = controller.get();
+        assertFalse(activity.isFinishing());
+
+        BrowserParts parts = captureAsyncStartupParts();
+
+        long startupElapsedMs = 3000L;
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(startupElapsedMs, TimeUnit.MILLISECONDS);
+        assertFalse(activity.isFinishing());
+
+        ProfileManager.setLastUsedProfileForTesting(mProfile);
+        parts.finishNativeInitialization();
+        assertFalse(activity.isFinishing());
+
+        verify(mMockBookmarkModel).finishLoadingBookmarkModel(mRunnableCaptor.capture());
+
+        Shadows.shadowOf(Looper.getMainLooper())
+                .idleFor(
+                        BookmarkWidgetProxy.LAUNCH_VALIDATION_TIMEOUT_MS - startupElapsedMs,
+                        TimeUnit.MILLISECONDS);
+        assertTrue(
+                "Activity should finish when shared startup + model load timeout expires.",
+                activity.isFinishing());
+        assertUntrustedViewLaunch(
+                Shadows.shadowOf(activity).getNextStartedActivity(), "https://www.google.com/");
+
+        // A late model-loaded callback must be a no-op.
+        mRunnableCaptor.getValue().run();
+        verify(mMockBookmarkModel, never()).getBookmarkById(any());
+        assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
+    public void testOnCreate_ColdStart_AsyncStartupFailure_LaunchesUntrustedView() {
+        ProfileManager.resetForTesting();
+        FirstRunStatus.setFirstRunFlowComplete(true);
+
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
+        intent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+
+        ActivityController<BookmarkWidgetProxy> controller =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
+        BookmarkWidgetProxy activity = controller.get();
+        assertFalse(activity.isFinishing());
+
+        BrowserParts parts = captureAsyncStartupParts();
+
+        parts.onStartupFailure(/* failureCause= */ null);
+
         assertUntrustedViewLaunch(
                 Shadows.shadowOf(activity).getNextStartedActivity(), "https://www.google.com/");
         assertTrue(activity.isFinishing());
     }
 
     @Test
-    public void testOnCreate_ColdStart_BookmarkModelNotLoaded_LaunchesUntrustedView() {
-        when(mMockBookmarkModel.isBookmarkModelLoaded()).thenReturn(false);
-        BookmarkModel.setInstanceForTesting(mMockBookmarkModel);
+    public void testOnCreate_ColdStart_AsyncStartupTimeout_LaunchesUntrustedView() {
+        ProfileManager.resetForTesting();
+        FirstRunStatus.setFirstRunFlowComplete(true);
 
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
         intent.putExtra(
                 IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
 
-        BookmarkWidgetProxy activity =
-                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
+        ActivityController<BookmarkWidgetProxy> controller =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
+        BookmarkWidgetProxy activity = controller.get();
+        assertFalse(activity.isFinishing());
 
-        verify(mMockBookmarkModel, never()).getBookmarkById(any());
+        verify(mChromeBrowserInitializer)
+                .handlePreNativeStartupAndLoadLibraries(mBrowserPartsCaptor.capture());
+        BrowserParts parts = mBrowserPartsCaptor.getValue();
+
+        Shadows.shadowOf(Looper.getMainLooper())
+                .idleFor(BookmarkWidgetProxy.LAUNCH_VALIDATION_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        assertTrue("Activity should finish after async startup timeout.", activity.isFinishing());
+        assertUntrustedViewLaunch(
+                Shadows.shadowOf(activity).getNextStartedActivity(), "https://www.google.com/");
+
+        // A late native-init callback firing after timeout must be a no-op.
+        ProfileManager.setLastUsedProfileForTesting(mProfile);
+        parts.finishNativeInitialization();
+        assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
+    public void testOnCreate_ColdStart_DestroyedBeforeAsyncStartup_CancelsLaunch() {
+        ProfileManager.resetForTesting();
+        FirstRunStatus.setFirstRunFlowComplete(true);
+
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
+        intent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+
+        ActivityController<BookmarkWidgetProxy> controller =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
+        BookmarkWidgetProxy activity = controller.get();
+        assertFalse(activity.isFinishing());
+
+        verify(mChromeBrowserInitializer)
+                .handlePreNativeStartupAndLoadLibraries(mBrowserPartsCaptor.capture());
+        BrowserParts parts = mBrowserPartsCaptor.getValue();
+
+        controller.destroy();
+        ProfileManager.setLastUsedProfileForTesting(mProfile);
+        parts.finishNativeInitialization();
+        Shadows.shadowOf(Looper.getMainLooper())
+                .idleFor(BookmarkWidgetProxy.LAUNCH_VALIDATION_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+
+        assertNull(
+                "Late startup callback after onDestroy() must not start ChromeLauncherActivity.",
+                Shadows.shadowOf(activity).getNextStartedActivity());
+    }
+
+    @Test
+    public void
+            testOnCreate_ColdStart_ProfileStillUninitializedAfterStartup_LaunchesUntrustedView() {
+        ProfileManager.resetForTesting();
+        FirstRunStatus.setFirstRunFlowComplete(true);
+
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
+        intent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+
+        ActivityController<BookmarkWidgetProxy> controller =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
+        BookmarkWidgetProxy activity = controller.get();
+
+        BrowserParts parts = captureAsyncStartupParts();
+
+        parts.finishNativeInitialization();
         assertUntrustedViewLaunch(
                 Shadows.shadowOf(activity).getNextStartedActivity(), "https://www.google.com/");
         assertTrue(activity.isFinishing());
@@ -690,6 +1136,43 @@ public class BookmarkWidgetProxyTest {
                 "Pre-FRE fallback launch should not attach trusted intent extras.",
                 IntentUtils.isTrustedIntentFromSelf(nextIntent));
         assertTrue(activity.isFinishing());
+    }
+
+    @Test
+    public void testOnCreate_ColdStart_ProcessInitException_LaunchesUntrustedView() {
+        ProfileManager.resetForTesting();
+        FirstRunStatus.setFirstRunFlowComplete(true);
+        doThrow(new ProcessInitException(/* errorCode= */ 0))
+                .when(mChromeBrowserInitializer)
+                .handlePreNativeStartupAndLoadLibraries(any());
+
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
+        intent.putExtra(
+                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+
+        BookmarkWidgetProxy activity =
+                Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
+
+        verify(mChromeBrowserInitializer).handlePreNativeStartupAndLoadLibraries(any());
+        assertUntrustedViewLaunch(
+                Shadows.shadowOf(activity).getNextStartedActivity(), "https://www.google.com/");
+        assertTrue(activity.isFinishing());
+    }
+
+    private void setUpAsyncMockBookmarkModel() {
+        when(mMockBookmarkModel.finishLoadingBookmarkModel(any())).thenReturn(false);
+        when(mMockBookmarkModel.getBookmarkById(mHttpsBookmarkId))
+                .thenReturn(mBookmarkModel.getBookmarkById(mHttpsBookmarkId));
+        BookmarkModel.setInstanceForTesting(mMockBookmarkModel);
+    }
+
+    private BrowserParts captureAsyncStartupParts() {
+        verify(mChromeBrowserInitializer)
+                .handlePreNativeStartupAndLoadLibraries(mBrowserPartsCaptor.capture());
+        BrowserParts parts = mBrowserPartsCaptor.getValue();
+        verify(mChromeBrowserInitializer)
+                .handlePostNativeStartup(/* isAsync= */ eq(true), eq(parts));
+        return parts;
     }
 
     private static void assertUntrustedViewLaunch(@Nullable Intent nextIntent, String expectedUrl) {
