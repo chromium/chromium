@@ -617,6 +617,7 @@ source_set("unit_tests") {
     "tools/type_tool_request_unittest.cc",
     "tools/undo_close_tab_tool_unittest.cc",
     "transport/actor_keyed_service_adapter_unittest.cc",
+    "transport/actuation_task_ui_model_unittest.cc",
     "transport/chrome_actuation_transport_handler_factory_unittest.cc",
   ]
   deps = [

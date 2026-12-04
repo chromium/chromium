@@ -1,0 +1,290 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// Tests that server commands sent through the actuation transport show up in
+// the task UI model. Each test sends real `proto::ServerToBrowserPayload`s to
+// the handler that `ChromeActuationTransportHandlerFactory` creates, and checks
+// the `TaskView`s that `ActorKeyedService::GetActorTaskUiModel()` lists.
+
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
+#include "base/run_loop.h"
+#include "base/scoped_observation.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
+#include "chrome/browser/actor/transport/chrome_actuation_transport_handler_factory.h"
+#include "chrome/test/base/testing_browser_process.h"
+#include "chrome/test/base/testing_profile.h"
+#include "chrome/test/base/testing_profile_manager.h"
+#include "components/actor/core/task_id.h"
+#include "components/actor/transport/proto/actuation_transport.pb.h"
+#include "components/stream_transport/public/common.h"
+#include "components/stream_transport/public/transport_handler.h"
+#include "components/stream_transport/public/transport_session.h"
+#include "content/public/test/browser_task_environment.h"
+#include "testing/gtest/include/gtest/gtest.h"
+
+namespace actor {
+namespace {
+
+using Control = ActorTaskUiModel::Control;
+using Lifecycle = ActorTaskUiModel::Lifecycle;
+using TaskView = ActorTaskUiModel::TaskView;
+using UserRequest = ActorTaskUiModel::UserRequest;
+
+constexpr char kServerTaskId[] = "server-task-1";
+
+// Records the upstream messages that the handler sends to the server.
+class FakeTransportSession : public stream_transport::TransportSession {
+ public:
+  FakeTransportSession() = default;
+  ~FakeTransportSession() override = default;
+
+  // stream_transport::TransportSession:
+  std::string_view GetSessionId() const override { return "session"; }
+  base::expected<void, stream_transport::SendUpstreamMessageError>
+  SendUpstreamMessage(stream_transport::PayloadType payload_type,
+                      const google::protobuf::MessageLite& message) override {
+    EXPECT_EQ(payload_type, stream_transport::PayloadType::kActuation);
+    proto::BrowserToServerPayload upstream;
+    EXPECT_TRUE(upstream.ParseFromString(message.SerializeAsString()));
+    sent_messages_.push_back(std::move(upstream));
+    if (quit_when_sent_ && sent_messages_.size() >= wait_count_) {
+      std::move(quit_when_sent_).Run();
+    }
+    return {};
+  }
+  void OnWakeMessage(stream_transport::PayloadType payload_type,
+                     std::string_view serialized_payload) override {}
+  void Close() override {}
+
+  // Every message sent upstream, oldest first.
+  const std::vector<proto::BrowserToServerPayload>& sent_messages() const {
+    return sent_messages_;
+  }
+
+  // Returns once `count` messages have been sent upstream in total, running
+  // the current sequence's tasks until then.
+  void WaitForSentMessages(size_t count) {
+    if (sent_messages_.size() >= count) {
+      return;
+    }
+    base::RunLoop run_loop;
+    wait_count_ = count;
+    quit_when_sent_ = run_loop.QuitClosure();
+    run_loop.Run();
+  }
+
+ private:
+  std::vector<proto::BrowserToServerPayload> sent_messages_;
+  // Set while `WaitForSentMessages()` waits for `wait_count_` messages.
+  size_t wait_count_ = 0;
+  base::OnceClosure quit_when_sent_;
+};
+
+// Records the lifecycle of each `TaskView` the model reports, oldest first.
+class TaskViewRecorder : public ActorTaskUiModel::Observer {
+ public:
+  // ActorTaskUiModel::Observer:
+  void OnTaskUpdated(const TaskView& task) override {
+    lifecycles_.push_back(task.lifecycle);
+  }
+
+  const std::vector<Lifecycle>& lifecycles() const { return lifecycles_; }
+
+ private:
+  std::vector<Lifecycle> lifecycles_;
+};
+
+class ActuationTaskUiModelTest : public testing::Test {
+ public:
+  ActuationTaskUiModelTest()
+      : testing_profile_manager_(TestingBrowserProcess::GetGlobal()) {}
+  ~ActuationTaskUiModelTest() override = default;
+
+  void SetUp() override {
+    ASSERT_TRUE(testing_profile_manager_.SetUp());
+    profile_ = testing_profile_manager_.CreateTestingProfile("profile");
+    actor_keyed_service_ = ActorKeyedService::Get(profile_);
+    ASSERT_TRUE(actor_keyed_service_);
+    model_ = actor_keyed_service_->GetActorTaskUiModel();
+    ASSERT_TRUE(model_);
+    observation_.Observe(model_);
+    factory_ = std::make_unique<ChromeActuationTransportHandlerFactory>(
+        actor_keyed_service_);
+    handler_ = factory_->OnNewSession(&session_);
+    ASSERT_TRUE(handler_);
+  }
+
+  void TearDown() override {
+    // The handler stops its tasks, which the model reports. The model is owned
+    // by the service, requires observers to be gone at `Shutdown()`, and is
+    // destroyed there.
+    handler_.reset();
+    observation_.Reset();
+    model_ = nullptr;
+    actor_keyed_service_->Shutdown();
+    factory_.reset();
+    actor_keyed_service_ = nullptr;
+    profile_ = nullptr;
+  }
+
+ protected:
+  // Sends `payload` from the server and returns the handler's reply, waiting
+  // for it if the handler replies asynchronously, as it does for ResumeTask.
+  const proto::BrowserToServerPayload& SendFromServer(
+      proto::ServerToBrowserPayload payload) {
+    payload.set_task_id(kServerTaskId);
+    payload.set_request_id(
+        base::StrCat({"req_", base::NumberToString(++request_count_)}));
+    const size_t sent_before = session_.sent_messages().size();
+    handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                        payload.SerializeAsString());
+    session_.WaitForSentMessages(sent_before + 1);
+    EXPECT_EQ(session_.sent_messages().size(), sent_before + 1);
+    const proto::BrowserToServerPayload& reply =
+        session_.sent_messages().back();
+    EXPECT_EQ(reply.request_id(), payload.request_id());
+    return reply;
+  }
+
+  // Starts the server task and returns the actor task it created.
+  TaskId StartTask() {
+    proto::ServerToBrowserPayload payload;
+    payload.mutable_start_task()->set_task_title("Checkout");
+    const proto::BrowserToServerPayload& reply =
+        SendFromServer(std::move(payload));
+    EXPECT_EQ(reply.start_task().status(), proto::StartTaskResponse::STATUS_OK);
+    const auto active_tasks = actor_keyed_service_->GetActiveTasks();
+    EXPECT_EQ(active_tasks.size(), 1u);
+    return active_tasks.empty() ? TaskId() : active_tasks.begin()->first;
+  }
+
+  void PauseTask(proto::PauseTaskRequest::Reason reason) {
+    proto::ServerToBrowserPayload payload;
+    payload.mutable_pause_task()->set_reason(reason);
+    EXPECT_EQ(SendFromServer(std::move(payload)).pause_task().status(),
+              proto::PauseTaskResponse::STATUS_OK);
+  }
+
+  void ResumeTask() {
+    proto::ServerToBrowserPayload payload;
+    payload.mutable_resume_task();
+    EXPECT_EQ(SendFromServer(std::move(payload)).resume_task().status(),
+              proto::ResumeTaskResponse::STATUS_OK);
+  }
+
+  void StopTask(proto::StopTaskRequest::Reason reason) {
+    proto::ServerToBrowserPayload payload;
+    payload.mutable_stop_task()->set_reason(reason);
+    EXPECT_EQ(SendFromServer(std::move(payload)).stop_task().status(),
+              proto::StopTaskResponse::STATUS_OK);
+  }
+
+  // The only task the model lists.
+  TaskView GetOnlyTask() {
+    std::vector<TaskView> tasks = model_->GetTasks();
+    EXPECT_EQ(tasks.size(), 1u);
+    return tasks.empty() ? TaskView() : tasks.front();
+  }
+
+  content::BrowserTaskEnvironment task_environment_;
+  TestingProfileManager testing_profile_manager_;
+  raw_ptr<TestingProfile> profile_ = nullptr;
+  raw_ptr<ActorKeyedService> actor_keyed_service_ = nullptr;
+  raw_ptr<ActorTaskUiModel> model_ = nullptr;
+  TaskViewRecorder recorder_;
+  base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
+      observation_{&recorder_};
+  std::unique_ptr<ChromeActuationTransportHandlerFactory> factory_;
+  FakeTransportSession session_;
+  std::unique_ptr<stream_transport::TransportHandler> handler_;
+  int request_count_ = 0;
+};
+
+TEST_F(ActuationTaskUiModelTest, StartTaskListsStartingTask) {
+  const TaskId task_id = StartTask();
+
+  const TaskView task = GetOnlyTask();
+  EXPECT_EQ(task.actor_task_id, task_id);
+  EXPECT_EQ(task.lifecycle, Lifecycle::kStarting);
+  EXPECT_FALSE(task.user_request.has_value());
+  EXPECT_EQ(task.allowed_controls,
+            ActorTaskUiModel::Controls({Control::kStop}));
+}
+
+// The adapter treats every pause reason except USER_REQUESTED as a pause by the
+// actor, which hands the page to the user. A new task may move straight from
+// `kCreated` to `kPausedByActor`.
+TEST_F(ActuationTaskUiModelTest, PauseFromActorAsksUserToActOnPage) {
+  StartTask();
+
+  PauseTask(proto::PauseTaskRequest::YIELD_TO_USER);
+
+  const TaskView task = GetOnlyTask();
+  EXPECT_EQ(task.lifecycle, Lifecycle::kNeedsUser);
+  ASSERT_TRUE(task.user_request.has_value());
+  EXPECT_EQ(task.user_request->kind, UserRequest::Kind::kActOnPage);
+  EXPECT_TRUE(task.allowed_controls.Has(Control::kResume));
+}
+
+TEST_F(ActuationTaskUiModelTest, UserRequestedPauseIsPausedWithoutUserRequest) {
+  StartTask();
+
+  PauseTask(proto::PauseTaskRequest::USER_REQUESTED);
+
+  const TaskView task = GetOnlyTask();
+  EXPECT_EQ(task.lifecycle, Lifecycle::kPaused);
+  EXPECT_FALSE(task.user_request.has_value());
+}
+
+// The adapter resumes only a task under user control, so the task is paused
+// first.
+TEST_F(ActuationTaskUiModelTest, ResumeAfterPauseReturnsToRunning) {
+  StartTask();
+  PauseTask(proto::PauseTaskRequest::YIELD_TO_USER);
+
+  ResumeTask();
+
+  const TaskView task = GetOnlyTask();
+  EXPECT_EQ(task.lifecycle, Lifecycle::kRunning);
+  EXPECT_FALSE(task.user_request.has_value());
+}
+
+// Finished tasks stay listed, with no controls.
+TEST_F(ActuationTaskUiModelTest, UserCancelledStopKeepsCancelledTaskListed) {
+  const TaskId task_id = StartTask();
+
+  StopTask(proto::StopTaskRequest::USER_CANCELLED);
+
+  EXPECT_TRUE(actor_keyed_service_->GetActiveTasks().empty());
+  const TaskView task = GetOnlyTask();
+  EXPECT_EQ(task.actor_task_id, task_id);
+  EXPECT_EQ(task.lifecycle, Lifecycle::kCancelled);
+  EXPECT_TRUE(task.allowed_controls.empty());
+}
+
+TEST_F(ActuationTaskUiModelTest, ObserverSeesEachServerCommand) {
+  StartTask();
+  PauseTask(proto::PauseTaskRequest::YIELD_TO_USER);
+  ResumeTask();
+  StopTask(proto::StopTaskRequest::USER_CANCELLED);
+
+  EXPECT_EQ(
+      recorder_.lifecycles(),
+      std::vector<Lifecycle>({Lifecycle::kStarting, Lifecycle::kNeedsUser,
+                              Lifecycle::kRunning, Lifecycle::kCancelled}));
+}
+
+}  // namespace
+}  // namespace actor
