@@ -353,10 +353,19 @@ suite('ComposeboxAimButtonTest', () => {
     const button = element.$.button;
     const events = recordClicks(element);
 
-    element.disabled = true;
-    await element.updateComplete;
-    assertTrue(button.disabled);
-    assertEquals('0.38', getComputedStyle(element).opacity);
+    // The button keeps its color from its previous state when it becomes
+    // disabled.
+    for (const isActive of [false, true]) {
+      element.isActive = isActive;
+      element.disabled = false;
+      await element.updateComplete;
+      const enabledBackground = getComputedStyle(button).backgroundColor;
+      element.disabled = true;
+      await element.updateComplete;
+      assertTrue(button.disabled);
+      assertEquals('1', getComputedStyle(element).opacity);
+      assertEquals(enabledBackground, getComputedStyle(button).backgroundColor);
+    }
     button.click();
     dispatchKey(button, 'keydown', 'Enter');
     dispatchKey(button, 'keydown', ' ');
