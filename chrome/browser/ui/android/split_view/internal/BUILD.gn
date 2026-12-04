@@ -9,11 +9,17 @@ android_library("java") {
     ":*",
     "//chrome/android:chrome_all_java",
   ]
-  sources = [ "java/src/org/chromium/chrome/browser/ui/android/split_view/SplitViewController.java" ]
+  sources = [
+    "java/src/org/chromium/chrome/browser/ui/android/split_view/SplitViewController.java",
+    "java/src/org/chromium/chrome/browser/ui/android/split_view/SplitViewFactory.java",
+    "java/src/org/chromium/chrome/browser/ui/android/split_view/SplitViewWebContentsContextMenuCoordinatorImpl.java",
+  ]
   deps = [
     "//build/android:build_java",
     "//chrome/browser/tab:java",
     "//chrome/browser/tabmodel:java",
+    "//chrome/browser/ui/android/split_view:enabled_fn_java",
+    "//chrome/browser/ui/android/split_view:java",
     "//components/split_tabs:split_tabs_java",
     "//content/public/android:content_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
@@ -33,7 +39,10 @@ robolectric_library("junit") {
 
 android_library("javatests") {
   testonly = true
-  sources = [ "java/src/org/chromium/chrome/browser/ui/android/split_view/SplitViewControllerTest.java" ]
+  sources = [
+    "java/src/org/chromium/chrome/browser/ui/android/split_view/SplitViewControllerTest.java",
+    "java/src/org/chromium/chrome/browser/ui/android/split_view/SplitViewWebContentsContextMenuCoordinatorTest.java",
+  ]
   deps = [
     ":java",
     "//base:base_java",
@@ -42,6 +51,7 @@ android_library("javatests") {
     "//chrome/browser/flags:java",
     "//chrome/browser/tab:java",
     "//chrome/browser/tabmodel:java",
+    "//chrome/browser/ui/android/split_view:java",
     "//chrome/test/android:chrome_java_integration_test_support",
     "//chrome/test/android:chrome_java_transit",
     "//components/split_tabs:split_tabs_java",
