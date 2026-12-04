@@ -869,6 +869,8 @@ crbug.com/551573368 [ android android-pixel-10 ] deqp/functional/gles3/integerst
 crbug.com/446941342 [ android android-pixel-10 ] deqp/functional/gles3/shaderstruct.html [ Failure ]
 # New failures from OS upgrade.
 crbug.com/513192891 [ android android-pixel-10 ] conformance/rendering/out-of-bounds-array-buffers.html [ Failure ]
+crbug.com/592913533 [ android android-pixel-10 ] deqp/functional/gles3/shaderoperator/unary_operator_00.html [ Failure ]
+crbug.com/592913533 [ android android-pixel-10 ] deqp/functional/gles3/vertexarrayobject.html [ Failure ]
 
 ## Pixel 11 Pro XL ##
 
