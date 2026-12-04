@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
+
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
@@ -12,7 +14,11 @@
 #include "chrome/browser/download/download_core_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -23,8 +29,10 @@
 #include "components/safe_browsing/core/common/features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/interaction/element_identifier.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/interaction/interaction_sequence.h"
 
 namespace {
@@ -428,6 +436,111 @@ IN_PROC_BROWSER_TEST_F(DownloadsPageInteractiveUitestDangerous,
                   WaitForBypassWarningPrompt(),                      //
                   ClickBypassWarningPromptButton("#cancel-button"),  //
                   WaitForTopmostItemDanger(true, "red"));
+}
+
+IN_PROC_BROWSER_TEST_F(DownloadsPageInteractiveUitest,
+                       ClosingWithoutOpeningEmitsCujDismissalOnce) {
+  int closed_no_open_count = 0;
+  auto subscription =
+      ui::ElementTracker::GetElementTracker()->AddCustomEventCallback(
+          kDownloadsPageClosedNoOpenEventId, kBrowserViewElementId,
+          BrowserElements::From(browser())->GetContext(),
+          base::BindLambdaForTesting(
+              [&](ui::TrackedElement*) { ++closed_no_open_count; }));
+
+  // Keep an extra tab open so closing the chrome://downloads tab does not
+  // tear down the browser window before checking the event count.
+  chrome::AddTabAt(browser(), GURL("about:blank"), -1, /*foreground=*/false);
+
+  RunTestSequence(
+      OpenDownloadsPage(),  //
+      Do([&]() {
+        TabStripModel* tab_strip_model = browser()->GetTabStripModel();
+        tab_strip_model->CloseWebContentsAt(tab_strip_model->active_index(),
+                                            TabCloseTypes::CLOSE_USER_GESTURE);
+      }),
+      CheckResult([&]() { return closed_no_open_count; }, 1));
+}
+
+IN_PROC_BROWSER_TEST_F(DownloadsPageInteractiveUitest,
+                       OpeningFileSuppressesCujNoOpenEventOnNavigateAway) {
+  int file_opened_count = 0;
+  int closed_no_open_count = 0;
+  const ui::ElementContext context =
+      BrowserElements::From(browser())->GetContext();
+  auto opened_subscription =
+      ui::ElementTracker::GetElementTracker()->AddCustomEventCallback(
+          kDownloadedFileOpenedCustomEventId, kBrowserViewElementId, context,
+          base::BindLambdaForTesting(
+              [&](ui::TrackedElement*) { ++file_opened_count; }));
+  auto closed_subscription =
+      ui::ElementTracker::GetElementTracker()->AddCustomEventCallback(
+          kDownloadsPageClosedNoOpenEventId, kBrowserViewElementId, context,
+          base::BindLambdaForTesting(
+              [&](ui::TrackedElement*) { ++closed_no_open_count; }));
+
+  DEFINE_LOCAL_CUSTOM_ELEMENT_EVENT_TYPE(kFileLinkReadyEvent);
+  StateChange file_link_visible;
+  file_link_visible.type = StateChange::Type::kExistsAndConditionTrue;
+  file_link_visible.where = PathToTopmostItemElement("#fileLink");
+  file_link_visible.test_function =
+      "el => !el.hidden && el.getBoundingClientRect().width > 0 && "
+      "el.getBoundingClientRect().height > 0";
+  file_link_visible.event = kFileLinkReadyEvent;
+  std::unique_ptr<content::RenderFrameHostWrapper> downloads_rfh;
+
+  RunTestSequence(
+      OpenDownloadsPage(),                                         //
+      DownloadTestFile(),                                          //
+      WaitForDownloadItems(1),                                     //
+      WaitForStateChange(kDownloadsPageTabId, file_link_visible),  //
+      // Mouse click satisfies OpenFileRequiringGesture()'s user interaction
+      // check via #fileLink in chrome/browser/resources/downloads/item.html.ts.
+      MoveMouseTo(kDownloadsPageTabId, PathToTopmostItemElement("#fileLink")),
+      ClickMouse(),
+      If([&]() { return file_opened_count == 0; },
+         Then(WaitForEvent(kBrowserViewElementId,
+                           kDownloadedFileOpenedCustomEventId))),
+      CheckResult([&]() { return file_opened_count; }, 1),  //
+      Do([&]() {
+        downloads_rfh = std::make_unique<content::RenderFrameHostWrapper>(
+            browser()
+                ->tab_strip_model()
+                ->GetActiveWebContents()
+                ->GetPrimaryMainFrame());
+      }),
+      NavigateWebContents(kDownloadsPageTabId,
+                          GURL(chrome::kChromeUIVersionURL)),
+      // Wait until the old chrome://downloads frame, and with it the
+      // `DownloadsDOMHandler`, is destroyed so the check below is not vacuous.
+      Check([&]() { return downloads_rfh->WaitUntilRenderFrameDeleted(); }),
+      CheckResult([&]() { return closed_no_open_count; }, 0));
+}
+
+IN_PROC_BROWSER_TEST_F(DownloadsPageInteractiveUitest,
+                       NavigatingAwayWithoutOpeningEmitsCujDismissalOnce) {
+  int closed_no_open_count = 0;
+  auto subscription =
+      ui::ElementTracker::GetElementTracker()->AddCustomEventCallback(
+          kDownloadsPageClosedNoOpenEventId, kBrowserViewElementId,
+          BrowserElements::From(browser())->GetContext(),
+          base::BindLambdaForTesting(
+              [&](ui::TrackedElement*) { ++closed_no_open_count; }));
+  std::unique_ptr<content::RenderFrameHostWrapper> downloads_rfh;
+
+  RunTestSequence(
+      OpenDownloadsPage(),  //
+      Do([&]() {
+        downloads_rfh = std::make_unique<content::RenderFrameHostWrapper>(
+            browser()
+                ->tab_strip_model()
+                ->GetActiveWebContents()
+                ->GetPrimaryMainFrame());
+      }),
+      NavigateWebContents(kDownloadsPageTabId,
+                          GURL(chrome::kChromeUIVersionURL)),
+      Check([&]() { return downloads_rfh->WaitUntilRenderFrameDeleted(); }),
+      CheckResult([&]() { return closed_no_open_count; }, 1));
 }
 
 }  // namespace

@@ -21,6 +21,7 @@
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
+#include "ui/views/view_tracker.h"
 
 namespace content {
 class DownloadManager;
@@ -126,6 +127,13 @@ class DownloadsDOMHandler : public content::WebContentsObserver,
       download::DownloadItem* item,
       downloads::WarningSurveyType survey_type);
 
+  // Caches the host `BrowserView` of `web_contents` while it is still attached
+  // to a tab so `OnDownloadsPageDismissed()` can emit a Critical User Journey
+  // (CUJ) custom event. Only the first window is cached, matching the window
+  // where the CUJ session started. Takes `web_contents` as a parameter so the
+  // constructor does not call the virtual `GetWebUIWebContents()`.
+  void MaybeCacheCujBrowserView(content::WebContents* web_contents);
+
   // Called when the downloads page is dismissed by closing the tab, or
   // navigating the tab to another page.
   void OnDownloadsPageDismissed();
@@ -155,6 +163,9 @@ class DownloadsDOMHandler : public content::WebContentsObserver,
   bool render_process_gone_ = false;
 
   raw_ptr<content::WebUI> web_ui_;
+
+  views::ViewTracker cuj_browser_view_tracker_;
+  bool cuj_file_opened_ = false;
 
   mojo::Receiver<downloads::mojom::PageHandler> receiver_;
 

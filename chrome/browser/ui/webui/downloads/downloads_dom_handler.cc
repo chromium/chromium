@@ -36,6 +36,9 @@
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/safe_browsing/safe_browsing_service.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/webui/downloads/downloads.mojom.h"
 #include "chrome/browser/ui/webui/downloads/downloads_ui_platform_handlers.h"
 #include "chrome/common/chrome_switches.h"
@@ -47,6 +50,7 @@
 #include "components/history/core/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/core/common/features.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/download_manager.h"
 #include "content/public/browser/render_process_host.h"
@@ -60,6 +64,8 @@
 #include "net/base/filename_util.h"
 #include "net/base/isolation_info.h"
 #include "ui/base/l10n/time_format.h"
+#include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #include "chrome/browser/safe_browsing/download_protection/download_protection_util.h"
@@ -162,6 +168,9 @@ DownloadsDOMHandler::DownloadsDOMHandler(
   downloads::RegisterFileIconSource(
       Profile::FromBrowserContext(download_manager->GetBrowserContext()));
   CheckForRemovedFiles();
+  // Avoid calling the virtual `GetWebUIWebContents()` from the constructor,
+  // where it would not dispatch to test overrides.
+  MaybeCacheCujBrowserView(web_ui_ ? web_ui_->GetWebContents() : nullptr);
 }
 
 DownloadsDOMHandler::~DownloadsDOMHandler() {
@@ -183,6 +192,7 @@ void DownloadsDOMHandler::PrimaryMainFrameRenderProcessGone(
 
 void DownloadsDOMHandler::GetDownloads(
     const std::vector<std::string>& search_terms) {
+  MaybeCacheCujBrowserView(GetWebUIWebContents());
   CountDownloadsDOMEvents(DOWNLOADS_DOM_EVENT_GET_DOWNLOADS);
 
   bool terms_changed = list_tracker_.SetSearchTerms(search_terms);
@@ -194,6 +204,7 @@ void DownloadsDOMHandler::GetDownloads(
 }
 
 void DownloadsDOMHandler::OpenFileRequiringGesture(const std::string& id) {
+  MaybeCacheCujBrowserView(GetWebUIWebContents());
   if (!GetWebUIWebContents()->HasRecentInteraction()) {
     LOG(ERROR) << "OpenFileRequiringGesture received without recent "
                   "user interaction";
@@ -203,7 +214,11 @@ void DownloadsDOMHandler::OpenFileRequiringGesture(const std::string& id) {
   CountDownloadsDOMEvents(DOWNLOADS_DOM_EVENT_OPEN_FILE);
   download::DownloadItem* file = GetDownloadByStringId(id);
   if (file) {
-    downloads::NotifyDownloadOpened(GetWebUIWebContents());
+    cuj_file_opened_ = true;
+    if (cuj_browser_view_tracker_.view()) {
+      views::ElementTrackerViews::GetInstance()->NotifyCustomEvent(
+          kDownloadedFileOpenedCustomEventId, cuj_browser_view_tracker_.view());
+    }
     file->OpenDownload();
   }
 }
@@ -726,12 +741,45 @@ void DownloadsDOMHandler::MaybeTriggerDownloadWarningHatsSurvey(
       item, profile, survey_type, list_tracker_.NumDangerousItemsSent());
 }
 
+void DownloadsDOMHandler::MaybeCacheCujBrowserView(
+    content::WebContents* web_contents) {
+  // Pin to the first window that hosts the page. CUJ sessions listen only in
+  // the window where they started, so following a dragged tab to another
+  // window could never complete the journey. If that window closes, the
+  // tracker clears and the dismissal event is dropped along with the session.
+  if (cuj_browser_view_tracker_.view() || !web_contents) {
+    return;
+  }
+  auto* tab_interface = tabs::TabInterface::MaybeGetFromContents(web_contents);
+  if (!tab_interface) {
+    return;
+  }
+  // Null while a tab is detached during drag or reparenting.
+  BrowserWindowInterface* browser = tab_interface->GetBrowserWindowInterface();
+  if (!browser) {
+    return;
+  }
+  if (auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser)) {
+    cuj_browser_view_tracker_.SetView(browser_view);
+  }
+}
+
 void DownloadsDOMHandler::OnDownloadsPageDismissed() {
   // If the chrome://downloads page is closed as part of the browser shutting
   // down, do not run the HaTS survey because that would call into the network
   // stack and try to use objects that are already being torn down.
   if (browser_shutdown::HasShutdownStarted()) {
     return;
+  }
+
+  // Skip when the whole window is closing. Without the widget check, Windows
+  // would drop the event (the element is hidden synchronously) while other
+  // platforms would still emit it.
+  views::View* browser_view = cuj_browser_view_tracker_.view();
+  if (!cuj_file_opened_ && browser_view && browser_view->GetWidget() &&
+      !browser_view->GetWidget()->IsClosed()) {
+    views::ElementTrackerViews::GetInstance()->NotifyCustomEvent(
+        kDownloadsPageClosedNoOpenEventId, browser_view);
   }
 
   // There's no specific warning associated with navigating away from
