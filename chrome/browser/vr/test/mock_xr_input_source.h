@@ -38,6 +38,8 @@ class MockXRInputSource {
 
   void SetConnected(bool connected);
   void SetPose(const gfx::Transform& pose);
+  // The velocity that the runtime reports for the controller's poses.
+  void SetVelocity(device::mojom::XRVelocityPtr velocity);
   void SetHandedness(device::mojom::XRHandedness handedness);
   void SetGamepad(device::mojom::GamepadPtr gamepad);
   void ClearGamepad();

@@ -398,6 +398,9 @@ class XRSession final : public EventTarget,
   // types.
   std::optional<gfx::Transform> GetMojoFrom(
       device::mojom::blink::XRReferenceSpaceType space_type) const;
+  std::optional<XRVelocity> MojoViewerVelocity() const {
+    return mojo_viewer_velocity_;
+  }
 
   XRPlaneSet* GetDetectedPlanes() const;
 
@@ -687,6 +690,7 @@ class XRSession final : public EventTarget,
   Member<XRFrameRequestCallbackCollection> callback_collection_;
   // Viewer pose in mojo space.
   std::unique_ptr<gfx::Transform> mojo_from_viewer_;
+  std::optional<XRVelocity> mojo_viewer_velocity_;
 
   // Location of the floor in mojo space.
   std::optional<gfx::Transform> mojo_from_floor_;

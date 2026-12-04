@@ -49,6 +49,14 @@ bool XRGripSpace::IsStationary() const {
   return false;
 }
 
+std::optional<XRVelocity> XRGripSpace::MojoVelocity() const {
+  if (input_source_->TargetRayMode() !=
+      device::mojom::XRTargetRayMode::POINTING) {
+    return std::nullopt;
+  }
+  return input_source_->GripVelocity();
+}
+
 bool XRGripSpace::IsInputSpace() const {
   return true;
 }

@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_XR_XR_POSE_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_XR_XR_POSE_H_
 
+#include "third_party/blink/renderer/modules/xr/xr_velocity.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
@@ -19,12 +20,14 @@ class XRPose : public ScriptWrappable {
   DEFINE_WRAPPERTYPEINFO();
 
  public:
-  XRPose(const gfx::Transform&, bool emulated_position);
+  XRPose(const gfx::Transform&,
+         bool emulated_position,
+         const std::optional<XRVelocity>& velocity = std::nullopt);
   ~XRPose() override = default;
 
   XRRigidTransform* transform() const { return transform_.Get(); }
-  DOMPointReadOnly* linearVelocity() const { return nullptr; }
-  DOMPointReadOnly* angularVelocity() const { return nullptr; }
+  DOMPointReadOnly* linearVelocity() const { return linear_velocity_.Get(); }
+  DOMPointReadOnly* angularVelocity() const { return angular_velocity_.Get(); }
   bool emulatedPosition() const { return emulated_position_; }
 
   void Trace(Visitor*) const override;
@@ -34,6 +37,8 @@ class XRPose : public ScriptWrappable {
 
  private:
   bool emulated_position_;
+  Member<DOMPointReadOnly> linear_velocity_;
+  Member<DOMPointReadOnly> angular_velocity_;
 };
 
 }  // namespace blink

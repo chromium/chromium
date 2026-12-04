@@ -167,6 +167,13 @@ bool XRReferenceSpace::IsStationary() const {
   }
 }
 
+std::optional<XRVelocity> XRReferenceSpace::MojoVelocity() const {
+  if (type_ == ReferenceSpaceType::kViewer) {
+    return session()->MojoViewerVelocity();
+  }
+  return XRSpace::MojoVelocity();
+}
+
 bool XRReferenceSpace::IsInputSpace() const {
   return false;
 }

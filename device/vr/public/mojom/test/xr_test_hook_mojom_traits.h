@@ -142,6 +142,10 @@ struct StructTraits<device_test::mojom::ControllerFrameDataDataView,
   static bool is_valid(const device::ControllerFrameData& data) {
     return data.is_valid;
   }
+  static const device::mojom::XRVelocityPtr& velocity(
+      const device::ControllerFrameData& data) {
+    return data.velocity;
+  }
 
   static bool Read(device_test::mojom::ControllerFrameDataDataView data,
                    device::ControllerFrameData* out) {
@@ -155,6 +159,9 @@ struct StructTraits<device_test::mojom::ControllerFrameDataDataView,
       return false;
     }
     if (!data.ReadHandData(&out->hand_data)) {
+      return false;
+    }
+    if (!data.ReadVelocity(&out->velocity)) {
       return false;
     }
     out->is_valid = data.is_valid();

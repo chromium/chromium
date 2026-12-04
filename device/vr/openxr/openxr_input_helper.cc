@@ -158,7 +158,8 @@ std::vector<mojom::XRInputSourceStatePtr> OpenXRInputHelper::GetInputState(
     }
 
     state->mojo_from_input = controller->GetMojoFromGripTransform(
-        predicted_display_time, local_space_, &state->emulated_position);
+        predicted_display_time, local_space_, &state->emulated_position,
+        &state->grip_velocity);
     state->primary_input_pressed = primary_button.value().pressed;
     state->primary_input_clicked =
         controller_states_[i].primary_button_pressed &&

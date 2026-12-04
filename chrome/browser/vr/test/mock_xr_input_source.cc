@@ -73,6 +73,11 @@ void MockXRInputSource::SetPose(const gfx::Transform& pose) {
   data_.pose_data = pose;
 }
 
+void MockXRInputSource::SetVelocity(device::mojom::XRVelocityPtr velocity) {
+  base::AutoLock auto_lock(lock_);
+  data_.velocity = std::move(velocity);
+}
+
 void MockXRInputSource::SetHandedness(device::mojom::XRHandedness handedness) {
   base::AutoLock auto_lock(lock_);
   handedness_ = handedness;
@@ -210,6 +215,9 @@ device::ControllerFrameData MockXRInputSource::GetFrameData() const {
   }
   if (data_.hand_data) {
     copy.hand_data = data_.hand_data.Clone();
+  }
+  if (data_.velocity) {
+    copy.velocity = data_.velocity.Clone();
   }
   return copy;
 }

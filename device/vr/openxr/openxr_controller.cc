@@ -42,8 +42,9 @@ std::string GetTopLevelUserPath(OpenXrHandednessType type) {
 std::optional<gfx::Transform> GetOriginFromTarget(XrTime predicted_display_time,
                                                   XrSpace origin,
                                                   XrSpace target,
-                                                  bool* emulated_position) {
-  XrSpaceLocation location = {XR_TYPE_SPACE_LOCATION};
+                                                  bool* emulated_position,
+                                                  XrSpaceVelocity* velocity) {
+  XrSpaceLocation location = {XR_TYPE_SPACE_LOCATION, velocity};
   // emulated_position indicates when there is a fallback from a fully-tracked
   // (i.e. 6DOF) type case to some form of orientation-only type tracking
   // (i.e. 3DOF/IMU type sensors)
@@ -606,14 +607,21 @@ mojom::XRHandTrackingDataPtr OpenXrController::GetHandTrackingData() {
 std::optional<gfx::Transform> OpenXrController::GetMojoFromGripTransform(
     XrTime predicted_display_time,
     XrSpace local_space,
-    bool* emulated_position) const {
+    bool* emulated_position,
+    mojom::XRVelocityPtr* velocity) const {
   if (IsCurrentProfileFromHandTracker()) {
     *emulated_position = false;
     return hand_tracker_->controller()->GetBaseFromGripTransform();
   }
 
-  return GetOriginFromTarget(predicted_display_time, local_space,
-                             grip_pose_space_, emulated_position);
+  XrSpaceVelocity grip_velocity = {XR_TYPE_SPACE_VELOCITY};
+  std::optional<gfx::Transform> mojo_from_grip =
+      GetOriginFromTarget(predicted_display_time, local_space, grip_pose_space_,
+                          emulated_position, &grip_velocity);
+  if (mojo_from_grip) {
+    *velocity = ToMojomVelocity(grip_velocity);
+  }
+  return mojo_from_grip;
 }
 
 std::optional<gfx::Transform> OpenXrController::GetMojoFromJoint(
@@ -631,7 +639,8 @@ std::optional<gfx::Transform> OpenXrController::GetGripFromPointerTransform(
   }
   bool emulated_position;
   return GetOriginFromTarget(predicted_display_time, grip_pose_space_,
-                             pointer_pose_space_, &emulated_position);
+                             pointer_pose_space_, &emulated_position,
+                             /*velocity=*/nullptr);
 }
 
 XrResult OpenXrController::CreateActionsForButton(

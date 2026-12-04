@@ -184,6 +184,7 @@ void MockXRDeviceHookBase::WaitGetFrameData(
     if (head_pose_) {
       frame_data->head_pose = *head_pose_;
     }
+    frame_data->head_velocity = head_velocity_.Clone();
     frame_data->controllers.reserve(input_sources_.size());
     for (const auto& source : input_sources_) {
       frame_data->controllers.push_back(source->GetFrameData());
@@ -228,6 +229,12 @@ MockXRInputSource& MockXRDeviceHookBase::CreateMinimalGamepad(
 void MockXRDeviceHookBase::SetHeadPose(const gfx::Transform& pose) {
   base::AutoLock lock(lock_);
   head_pose_ = pose;
+}
+
+void MockXRDeviceHookBase::SetHeadVelocity(
+    device::mojom::XRVelocityPtr velocity) {
+  base::AutoLock lock(lock_);
+  head_velocity_ = std::move(velocity);
 }
 
 void MockXRDeviceHookBase::SimulateSessionLost() {

@@ -129,13 +129,28 @@ XRViewerPose* XRFrame::getViewerPose(XRReferenceSpace* reference_space,
 
   device::mojom::blink::XRReferenceSpaceType type = reference_space->GetType();
 
+  std::optional<XRVelocity> velocity;
+  std::optional<XRVelocity> viewer_velocity = session_->MojoViewerVelocity();
+  std::optional<XRVelocity> reference_space_velocity =
+      reference_space->MojoVelocity();
+  if (viewer_velocity && reference_space_velocity) {
+    velocity = RelativeXRVelocity(
+        session_
+            ->GetMojoFrom(device::mojom::blink::XRReferenceSpaceType::kViewer)
+            ->MapPoint(gfx::Point3F()),
+        *viewer_velocity,
+        native_from_mojo->GetCheckedInverse().MapPoint(gfx::Point3F()),
+        *reference_space_velocity, ref_space_from_mojo);
+  }
+
   // If the |reference_space| type is kViewer, we know that the pose is not
   // emulated. Otherwise, ask the session if the poses are emulated or not.
   return MakeGarbageCollected<XRViewerPose>(
       this, ref_space_from_mojo, *offset_space_from_viewer,
       (type == device::mojom::blink::XRReferenceSpaceType::kViewer)
           ? false
-          : session_->EmulatedPosition());
+          : session_->EmulatedPosition(),
+      velocity);
 }
 
 XRAnchorSet* XRFrame::trackedAnchors() const {
@@ -261,11 +276,19 @@ XRPose* XRFrame::getPose(XRSpace* space,
     return nullptr;
   }
 
+  // Spaces with the same native origin don't move relative to each other, so
+  // their relative velocities are zero if their velocities are known.
+  std::optional<XRVelocity> fixed_velocity;
+  if (space->MojoVelocity() && basespace->MojoVelocity()) {
+    fixed_velocity = XRVelocity();
+  }
+
   // If the addresses match, the pose between the spaces is definitely an
   // identity & we can skip the rest of the logic. The pose is not emulated.
   if (space == basespace) {
     DVLOG(3) << __func__ << ": addresses match, returning identity";
-    return MakeGarbageCollected<XRPose>(gfx::Transform{}, false);
+    return MakeGarbageCollected<XRPose>(gfx::Transform{}, false,
+                                        fixed_velocity);
   }
 
   // If the native origins match, the pose between the spaces is fixed and
@@ -278,7 +301,8 @@ XRPose* XRFrame::getPose(XRSpace* space,
     auto native_origin_from_space = space->NativeFromOffsetMatrix();
 
     return MakeGarbageCollected<XRPose>(
-        basespace_from_native_origin * native_origin_from_space, false);
+        basespace_from_native_origin * native_origin_from_space, false,
+        fixed_velocity);
   }
 
   return space->getPose(basespace);

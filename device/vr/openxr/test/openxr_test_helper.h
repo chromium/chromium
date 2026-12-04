@@ -125,6 +125,8 @@ class OpenXrTestHelper {
   uint32_t AttachedActionSetsSize() const;
   XrResult SyncActionData(XrActionSet action_set);
   void LocateSpace(XrSpace space, XrPosef* pose);
+  // Fills in the velocity that the test set for `space`, if any.
+  void LocateSpaceVelocity(XrSpace space, XrSpaceVelocity* velocity);
   std::string PathToString(XrPath path) const;
   bool UpdateData();
   bool UpdateViews(XrViewConfigurationType view_config_type,
@@ -374,6 +376,7 @@ class OpenXrTestHelper {
 
   std::vector<device::ControllerFrameData> controllers_;
   std::optional<gfx::Transform> presenting_pose_;
+  device::mojom::XRVelocityPtr head_velocity_;
 
   std::queue<XrEventDataBuffer> event_queue_;
 

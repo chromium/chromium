@@ -17,7 +17,8 @@ ControllerFrameData::ControllerFrameData(const ControllerFrameData& other)
       gamepad(other.gamepad ? other.gamepad.Clone() : nullptr),
       pose_data(other.pose_data),
       hand_data(other.hand_data ? other.hand_data.Clone() : nullptr),
-      is_valid(other.is_valid) {}
+      is_valid(other.is_valid),
+      velocity(other.velocity ? other.velocity.Clone() : nullptr) {}
 
 ControllerFrameData& ControllerFrameData::operator=(
     const ControllerFrameData& other) {
@@ -27,6 +28,7 @@ ControllerFrameData& ControllerFrameData::operator=(
     pose_data = other.pose_data;
     hand_data = other.hand_data ? other.hand_data.Clone() : nullptr;
     is_valid = other.is_valid;
+    velocity = other.velocity ? other.velocity.Clone() : nullptr;
   }
   return *this;
 }

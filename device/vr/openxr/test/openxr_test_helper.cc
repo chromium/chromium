@@ -222,6 +222,7 @@ void OpenXrTestHelper::Reset() {
   action_set_localized_names_.clear();
 
   presenting_pose_ = std::nullopt;
+  head_velocity_ = nullptr;
   for (auto& controller : controllers_) {
     controller = {};
   }
@@ -1976,6 +1977,40 @@ void OpenXrTestHelper::LocateSpace(XrSpace space, XrPosef* pose) {
   }
 }
 
+void OpenXrTestHelper::LocateSpaceVelocity(XrSpace space,
+                                           XrSpaceVelocity* velocity) {
+  device::mojom::XRVelocityPtr space_velocity;
+  if (reference_spaces_.count(space) == 1) {
+    if (reference_spaces_.at(space) == kViewReferenceSpacePath) {
+      base::AutoLock lock(lock_);
+      space_velocity = head_velocity_.Clone();
+    }
+  } else if (action_spaces_.count(space) == 1) {
+    const ActionProperties& action_properties =
+        actions_[action_spaces_.at(space)];
+    auto binding = action_properties.profile_binding_map.find(
+        GetPath(interaction_profile_));
+    if (binding != action_properties.profile_binding_map.end()) {
+      space_velocity = GetControllerDataFromPath(PathToString(binding->second))
+                           .velocity.Clone();
+    }
+  }
+
+  velocity->velocityFlags = 0;
+  if (space_velocity && space_velocity->linear) {
+    velocity->linearVelocity = {space_velocity->linear->x(),
+                                space_velocity->linear->y(),
+                                space_velocity->linear->z()};
+    velocity->velocityFlags |= XR_SPACE_VELOCITY_LINEAR_VALID_BIT;
+  }
+  if (space_velocity && space_velocity->angular) {
+    velocity->angularVelocity = {space_velocity->angular->x(),
+                                 space_velocity->angular->y(),
+                                 space_velocity->angular->z()};
+    velocity->velocityFlags |= XR_SPACE_VELOCITY_ANGULAR_VALID_BIT;
+  }
+}
+
 std::string OpenXrTestHelper::PathToString(XrPath path) const {
   return paths_[path - 1];
 }
@@ -1987,6 +2022,7 @@ bool OpenXrTestHelper::UpdateData() {
     if (test_hook->WaitGetFrameData(&frame_data) && frame_data) {
       base::AutoLock auto_lock(lock_);
       presenting_pose_ = std::move(frame_data->head_pose);
+      head_velocity_ = std::move(frame_data->head_velocity);
       controllers_ = std::move(frame_data->controllers);
     }
     return true;

@@ -42,11 +42,15 @@ struct ControllerFrameData {
   gfx.mojom.Transform? pose_data;
   device.mojom.XRHandTrackingData? hand_data;
   bool is_valid = false;
+  // The velocity that the runtime reports for the controller's poses.
+  device.mojom.XRVelocity? velocity;
 };
 
 struct XRTestFrameData {
   gfx.mojom.Transform? head_pose;
   array<ControllerFrameData> controllers;
+  // The velocity that the runtime reports for the head pose.
+  device.mojom.XRVelocity? head_velocity;
 };
 
 // Event type is used by test to simulate runtime events.

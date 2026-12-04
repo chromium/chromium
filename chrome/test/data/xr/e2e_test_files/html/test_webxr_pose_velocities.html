@@ -1,0 +1,52 @@
+<!doctype html>
+<!--
+Records the viewer and grip pose velocities of each immersive frame.
+-->
+<html>
+  <head>
+    <link rel="stylesheet" type="text/css" href="../resources/webxr_e2e.css">
+  </head>
+  <body>
+    <canvas id="webgl-canvas"></canvas>
+    <script src="../../../../../../third_party/blink/web_tests/resources/testharness.js"></script>
+    <script src="../resources/webxr_e2e.js"></script>
+    <script src="../resources/webxr_boilerplate.js"></script>
+    <script>
+      function toArray(point) {
+        return point ? [point.x, point.y, point.z] : null;
+      }
+
+      function velocityOf(pose) {
+        return pose ? {linear: toArray(pose.linearVelocity),
+                       angular: toArray(pose.angularVelocity)} : null;
+      }
+
+      // The velocities of the viewer pose and the first input source's grip
+      // pose in the latest frame, relative to the local space.
+      let viewerVelocity = null;
+      let gripVelocity = null;
+
+      onImmersiveXRFrameCallback = function(session, frame) {
+        const refSpace = sessionInfos[sessionTypes.IMMERSIVE].currentRefSpace;
+        viewerVelocity = velocityOf(frame.getViewerPose(refSpace));
+        const source = session.inputSources[0];
+        gripVelocity = source && source.gripSpace ?
+            velocityOf(frame.getPose(source.gripSpace, refSpace)) : null;
+      }
+
+      function vectorEquals(actual, expected) {
+        if (actual === null || expected === null) {
+          return actual === expected;
+        }
+        return actual.every((value, i) => Math.abs(value - expected[i]) < 1e-5);
+      }
+
+      // Whether `velocity` has the expected linear and angular velocities,
+      // where null means the pose has none.
+      function velocityEquals(velocity, linear, angular) {
+        return velocity !== null && vectorEquals(velocity.linear, linear) &&
+            vectorEquals(velocity.angular, angular);
+      }
+    </script>
+  </body>
+</html>

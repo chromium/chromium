@@ -12,6 +12,7 @@
 #include "device/vr/public/mojom/vr_service.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/idl_types.h"
 #include "third_party/blink/renderer/modules/gamepad/gamepad.h"
+#include "third_party/blink/renderer/modules/xr/xr_velocity.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/wtf/forward.h"
@@ -91,6 +92,7 @@ class XRInputSource : public ScriptWrappable, public Gamepad::Client {
   }
 
   std::optional<gfx::Transform> MojoFromInput() const;
+  std::optional<XRVelocity> GripVelocity() const { return grip_velocity_; }
 
   std::optional<gfx::Transform> InputFromPointer() const;
 
@@ -181,6 +183,7 @@ class XRInputSource : public ScriptWrappable, public Gamepad::Client {
   // Input device pose in mojo space. This is the grip pose for
   // tracked controllers, and the viewer pose for screen input.
   std::unique_ptr<gfx::Transform> mojo_from_input_;
+  std::optional<XRVelocity> grip_velocity_;
 
   // Pointer pose in input device space, this is the transform to apply to
   // mojo_from_input_ to get the pointer matrix. In most cases it should be

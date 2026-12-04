@@ -25,7 +25,8 @@ class XRViewerPose final : public XRPose {
   explicit XRViewerPose(XRFrame*,
                         const gfx::Transform& ref_space_from_mojo,
                         const gfx::Transform& ref_space_from_viewer,
-                        bool emulated_position);
+                        bool emulated_position,
+                        const std::optional<XRVelocity>& velocity);
   ~XRViewerPose() override = default;
 
   const FrozenArray<XRView>& views() const { return *views_.Get(); }

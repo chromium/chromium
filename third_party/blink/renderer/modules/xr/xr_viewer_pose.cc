@@ -15,8 +15,9 @@ namespace blink {
 XRViewerPose::XRViewerPose(XRFrame* frame,
                            const gfx::Transform& ref_space_from_mojo,
                            const gfx::Transform& ref_space_from_viewer,
-                           bool emulated_position)
-    : XRPose(ref_space_from_viewer, emulated_position) {
+                           bool emulated_position,
+                           const std::optional<XRVelocity>& velocity)
+    : XRPose(ref_space_from_viewer, emulated_position, velocity) {
   DVLOG(3) << __func__ << ": emulatedPosition()=" << emulatedPosition();
 
   const HeapVector<Member<XRViewData>>& view_data = frame->session()->views();

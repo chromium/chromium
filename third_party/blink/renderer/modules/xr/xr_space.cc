@@ -100,9 +100,30 @@ XRPose* XRSpace::getPose(const XRSpace* other_space) const {
   gfx::Transform other_offset_from_offset =
       other_offset_from_mojo * mojo_from_offset.value();
 
+  std::optional<XRVelocity> velocity;
+  std::optional<XRVelocity> mojo_velocity = MojoVelocity();
+  std::optional<XRVelocity> other_mojo_velocity = other_space->MojoVelocity();
+  if (mojo_velocity && other_mojo_velocity) {
+    const gfx::Point3F offset_origin =
+        mojo_from_offset->MapPoint(gfx::Point3F());
+    velocity = RelativeXRVelocity(
+        offset_origin,
+        mojo_velocity->At(offset_origin,
+                          MojoFromNative()->MapPoint(gfx::Point3F())),
+        other_from_mojo->GetCheckedInverse().MapPoint(gfx::Point3F()),
+        *other_mojo_velocity, other_offset_from_mojo);
+  }
+
   return MakeGarbageCollected<XRPose>(
       other_offset_from_offset,
-      EmulatedPosition() || other_space->EmulatedPosition());
+      EmulatedPosition() || other_space->EmulatedPosition(), velocity);
+}
+
+std::optional<XRVelocity> XRSpace::MojoVelocity() const {
+  if (IsStationary()) {
+    return XRVelocity();
+  }
+  return std::nullopt;
 }
 
 std::optional<gfx::Transform> XRSpace::OffsetFromViewer() const {

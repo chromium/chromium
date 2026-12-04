@@ -59,10 +59,13 @@ class OpenXrController {
 
   XrSpace GetInputSpace(mojom::XRInputSourceSpaceType space_type) const;
 
+  // Also sets `velocity` to the grip's velocity when the runtime reports one.
+  // Grips that come from hand tracking have none.
   std::optional<gfx::Transform> GetMojoFromGripTransform(
       XrTime predicted_display_time,
       XrSpace local_space,
-      bool* emulated_position) const;
+      bool* emulated_position,
+      mojom::XRVelocityPtr* velocity) const;
 
   std::optional<gfx::Transform> GetMojoFromJoint(XrHandJointEXT joint) const;
 

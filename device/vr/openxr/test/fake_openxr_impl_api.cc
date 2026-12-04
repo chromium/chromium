@@ -1197,6 +1197,14 @@ XrResult XRAPI_PTR xrLocateSpace(XrSpace space,
 
   location->locationFlags = OpenXrTestHelper::kValidTrackedPoseFlags;
 
+  if (location->next) {
+    auto* velocity = static_cast<XrSpaceVelocity*>(location->next);
+    RETURN_IF(velocity->type != XR_TYPE_SPACE_VELOCITY,
+              XR_ERROR_VALIDATION_FAILURE,
+              "xrLocateSpace only supports chaining XrSpaceVelocity for test");
+    GetTestHelper().LocateSpaceVelocity(space, velocity);
+  }
+
   return XR_SUCCESS;
 }
 

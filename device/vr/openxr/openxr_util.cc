@@ -148,6 +148,28 @@ bool IsFeatureSupportedForMode(device::mojom::XRSessionFeature feature,
   return true;
 }
 
+mojom::XRVelocityPtr ToMojomVelocity(const XrSpaceVelocity& velocity) {
+  const bool linear_valid =
+      velocity.velocityFlags & XR_SPACE_VELOCITY_LINEAR_VALID_BIT;
+  const bool angular_valid =
+      velocity.velocityFlags & XR_SPACE_VELOCITY_ANGULAR_VALID_BIT;
+  if (!linear_valid && !angular_valid) {
+    return nullptr;
+  }
+  auto mojo_velocity = mojom::XRVelocity::New();
+  if (linear_valid) {
+    mojo_velocity->linear =
+        gfx::Vector3dF(velocity.linearVelocity.x, velocity.linearVelocity.y,
+                       velocity.linearVelocity.z);
+  }
+  if (angular_valid) {
+    mojo_velocity->angular =
+        gfx::Vector3dF(velocity.angularVelocity.x, velocity.angularVelocity.y,
+                       velocity.angularVelocity.z);
+  }
+  return mojo_velocity;
+}
+
 mojom::XRSemanticLabel ToMojomSemanticLabel(
     XrSpatialPlaneSemanticLabelEXT label) {
   switch (label) {

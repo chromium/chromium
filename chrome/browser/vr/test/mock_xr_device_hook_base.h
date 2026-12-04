@@ -79,6 +79,8 @@ class MockXRDeviceHookBase : public device_test::mojom::XRTestHook {
 
   // Head pose:
   void SetHeadPose(const gfx::Transform& pose);
+  // The velocity that the runtime reports for the head pose.
+  void SetHeadVelocity(device::mojom::XRVelocityPtr velocity);
 
   // Event simulation:
   void SimulateSessionLost();
@@ -131,6 +133,7 @@ class MockXRDeviceHookBase : public device_test::mojom::XRTestHook {
   std::optional<gfx::Transform> head_pose_ GUARDED_BY(lock_);
   device::DeviceConfig config_ GUARDED_BY(lock_) = {
       .interpupillary_distance = 0.1f};
+  device::mojom::XRVelocityPtr head_velocity_ GUARDED_BY(lock_);
 
  private:
 #if BUILDFLAG(IS_ANDROID)

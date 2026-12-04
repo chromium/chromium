@@ -69,6 +69,30 @@ bool XRTargetRaySpace::IsStationary() const {
   return false;
 }
 
+std::optional<XRVelocity> XRTargetRaySpace::MojoVelocity() const {
+  // The pointer moves with the input space, see MojoFromNative().
+  std::optional<XRVelocity> input_velocity;
+  std::optional<gfx::Transform> mojo_from_input;
+  switch (input_source_->TargetRayMode()) {
+    case device::mojom::XRTargetRayMode::TAPPING:
+    case device::mojom::XRTargetRayMode::GAZING:
+      input_velocity = session()->MojoViewerVelocity();
+      mojo_from_input = session()->GetMojoFrom(
+          device::mojom::blink::XRReferenceSpaceType::kViewer);
+      break;
+    case device::mojom::XRTargetRayMode::POINTING:
+      input_velocity = input_source_->GripVelocity();
+      mojo_from_input = input_source_->MojoFromInput();
+      break;
+  }
+  std::optional<gfx::Transform> mojo_from_pointer = MojoFromNative();
+  if (!input_velocity || !mojo_from_input || !mojo_from_pointer) {
+    return std::nullopt;
+  }
+  return input_velocity->At(mojo_from_pointer->MapPoint(gfx::Point3F()),
+                            mojo_from_input->MapPoint(gfx::Point3F()));
+}
+
 bool XRTargetRaySpace::IsInputSpace() const {
   return true;
 }

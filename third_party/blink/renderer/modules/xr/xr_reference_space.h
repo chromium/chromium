@@ -38,6 +38,7 @@ class XRReferenceSpace : public XRSpace {
   std::optional<gfx::Transform> MojoFromNative() const override;
 
   bool IsStationary() const override;
+  std::optional<XRVelocity> MojoVelocity() const override;
 
   bool IsInputSpace() const override;
 

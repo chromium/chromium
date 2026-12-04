@@ -23,6 +23,7 @@ class XRGripSpace : public XRSpace {
       const override;
 
   bool IsStationary() const override;
+  std::optional<XRVelocity> MojoVelocity() const override;
 
   bool IsInputSpace() const override;
 

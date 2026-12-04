@@ -155,6 +155,8 @@ blink_modules_sources("xr") {
     "xr_transient_input_hit_test_source.h",
     "xr_utils.cc",
     "xr_utils.h",
+    "xr_velocity.cc",
+    "xr_velocity.h",
     "xr_view.cc",
     "xr_view.h",
     "xr_view_geometry.cc",

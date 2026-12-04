@@ -2079,6 +2079,11 @@ void XRSession::UpdatePresentationFrameState(
   mojo_from_viewer_ =
       frame_data ? getPoseMatrix(frame_data->render_info->mojo_from_viewer)
                  : nullptr;
+  mojo_viewer_velocity_ =
+      mojo_from_viewer_
+          ? XRVelocityFromMojo(
+                frame_data->render_info->mojo_from_viewer->velocity.get())
+          : std::nullopt;
 
 #if DCHECK_IS_ON()
   if (frame_data && mojo_from_floor_ != frame_data->mojo_from_floor) {

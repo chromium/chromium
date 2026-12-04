@@ -206,6 +206,9 @@ struct XRInputSourceState {
   // False when position is based on sensors tracking a 6DoF pose.
   bool emulated_position;
 
+  // Velocity of mojo_from_input, if it's a tracked controller's grip pose.
+  XRVelocity? grip_velocity;
+
   // True if the input source should be considered auxiliary, as opposed to
   // primary. See https://immersive-web.github.io/webxr/#auxiliary-input-source.
   // Auxiliary input sources do not cause the select events to fire.
@@ -270,6 +273,14 @@ struct VRFieldOfView {
   float right_degrees;
 };
 
+// Velocities of a pose in mojo space.
+struct XRVelocity {
+  // In meters per second.
+  gfx.mojom.Vector3dF? linear;
+  // In radians per second about each axis.
+  gfx.mojom.Vector3dF? angular;
+};
+
 // An entity's pose. Used by entities for which either position or orientation
 // may sometimes not be known. Also supports those poses where the position may
 // be emulated and this is worth telling consumers.
@@ -280,6 +291,9 @@ struct VRPose {
   // True when position is estimated by something like a neck or arm model.
   // False when position is based on sensors tracking a 6DoF pose.
   bool emulated_position;
+
+  // The pose's velocities, if the runtime reports them.
+  XRVelocity? velocity;
 };
 
 // An entity's pose. Used by entities for which both position and orientation is

@@ -14,7 +14,10 @@
 #include "chrome/browser/vr/test/multi_class_browser_test.h"
 #include "chrome/browser/vr/test/ui_utils.h"
 #include "chrome/browser/vr/test/webxr_vr_browser_test.h"
+#include "content/public/common/content_switches.h"
+#include "device/vr/public/mojom/vr_service.mojom.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/gfx/geometry/vector3d_f.h"
 #include "ui/gl/gl_switches.h"
 
 namespace vr {
@@ -218,6 +221,59 @@ WEBXR_VR_ALL_RUNTIMES_BROWSER_TEST_F(TestPresentationPoses) {
   // Tell JavaScript that it is done with the test.
   t->ExecuteStepAndWait("finishTest()");
   t->EndTest();
+}
+
+class WebXrVrOpenXrPoseMotionBrowserTest : public WebXrVrOpenXrBrowserTest {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    WebXrVrOpenXrBrowserTest::SetUpCommandLine(command_line);
+    command_line->AppendSwitchASCII(switches::kEnableBlinkFeatures,
+                                    "WebXRPoseMotionData");
+  }
+};
+
+device::mojom::XRVelocityPtr MakeVelocity(gfx::Vector3dF linear,
+                                          gfx::Vector3dF angular) {
+  auto velocity = device::mojom::XRVelocity::New();
+  velocity->linear = linear;
+  velocity->angular = angular;
+  return velocity;
+}
+
+// The viewer and grip poses report the velocities that the runtime reports,
+// and none while it reports none.
+IN_PROC_BROWSER_TEST_F(WebXrVrOpenXrPoseMotionBrowserTest, TestPoseVelocities) {
+  MockXRDeviceHookBase my_mock;
+  auto& controller =
+      my_mock.CreateInputSource(device::mojom::XRHandedness::RIGHT);
+
+  LoadFileAndAwaitInitialization("test_webxr_pose_velocities");
+  EnterSessionWithUserGestureOrFail();
+  PollJavaScriptBooleanOrFail("velocityEquals(viewerVelocity, null, null)",
+                              kPollTimeoutMedium);
+  PollJavaScriptBooleanOrFail("velocityEquals(gripVelocity, null, null)",
+                              kPollTimeoutMedium);
+
+  my_mock.SetHeadVelocity(MakeVelocity({1, 0, 0}, {0, 2, 0}));
+  controller.SetVelocity(MakeVelocity({0, 0, -3}, {4, 0, 0}));
+  PollJavaScriptBooleanOrFail(
+      "velocityEquals(viewerVelocity, [1, 0, 0], [0, 2, 0])",
+      kPollTimeoutMedium);
+  PollJavaScriptBooleanOrFail(
+      "velocityEquals(gripVelocity, [0, 0, -3], [4, 0, 0])",
+      kPollTimeoutMedium);
+
+  // Poses need both velocities, so a linear velocity alone isn't reported.
+  auto linear_only = device::mojom::XRVelocity::New();
+  linear_only->linear = gfx::Vector3dF(0, 5, 0);
+  my_mock.SetHeadVelocity(std::move(linear_only));
+  controller.SetVelocity(nullptr);
+  PollJavaScriptBooleanOrFail("velocityEquals(viewerVelocity, null, null)",
+                              kPollTimeoutMedium);
+  PollJavaScriptBooleanOrFail("velocityEquals(gripVelocity, null, null)",
+                              kPollTimeoutMedium);
+
+  AssertNoJavaScriptErrors();
 }
 
 }  // namespace vr

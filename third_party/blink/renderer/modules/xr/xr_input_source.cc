@@ -109,6 +109,8 @@ XRInputSource* XRInputSource::CreateOrUpdateFrom(
 
   if (updated_source->state_.is_visible) {
     updated_source->mojo_from_input_ = TryGetTransform(state->mojo_from_input);
+    updated_source->grip_velocity_ =
+        XRVelocityFromMojo(state->grip_velocity.get());
   }
 
   if (updated_source->state_.is_visible) {
@@ -144,6 +146,7 @@ XRInputSource::XRInputSource(const XRInputSource& other)
       profiles_(MakeGarbageCollected<FrozenArray<IDLString>>(
           other.profiles_->AsVector())),
       mojo_from_input_(TryGetTransform(other.mojo_from_input_.get())),
+      grip_velocity_(other.grip_velocity_),
       input_from_pointer_(TryGetTransform(other.input_from_pointer_.get())) {}
 
 V8XRHandedness XRInputSource::handedness() const {

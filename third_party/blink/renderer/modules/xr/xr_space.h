@@ -12,6 +12,7 @@
 #include "device/vr/public/mojom/vr_service.mojom-blink.h"
 #include "third_party/blink/renderer/core/dom/events/event_target.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_typed_array.h"
+#include "third_party/blink/renderer/modules/xr/xr_velocity.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/wtf/forward.h"
@@ -82,6 +83,10 @@ class XRSpace : public EventTarget {
   // space), anchor spaces, plane spaces. Examples of dynamic spaces are input
   // source spaces and XRReference space of type "viewer".
   virtual bool IsStationary() const = 0;
+
+  // Velocity of the native origin in mojo space, if known. Stationary spaces
+  // don't move in mojo space.
+  virtual std::optional<XRVelocity> MojoVelocity() const;
 
   // Returns true if the space is associated with an input source, and false
   // otherwise.

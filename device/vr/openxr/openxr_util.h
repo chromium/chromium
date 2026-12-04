@@ -83,6 +83,10 @@ mojom::XRSemanticLabel ToMojomSemanticLabel(
 mojom::XRSemanticLabel ToMojomSemanticLabel(
     XrSceneMeshSemanticLabelANDROID label);
 
+// Returns null if neither of `velocity`'s velocities is valid.
+DEVICE_VR_EXPORT mojom::XRVelocityPtr ToMojomVelocity(
+    const XrSpaceVelocity& velocity);
+
 bool IsConvexPolygon(
     const std::vector<mojom::XRPlanePointDataPtr>& polygon);
 

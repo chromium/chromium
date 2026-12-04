@@ -9,7 +9,7 @@
 
 #include "base/component_export.h"
 #include "device/gamepad/public/mojom/gamepad.mojom.h"
-#include "device/vr/public/mojom/vr_service.mojom-shared.h"
+#include "device/vr/public/mojom/vr_service.mojom.h"
 #include "device/vr/public/mojom/xr_hand_tracking_data.mojom.h"
 #include "ui/gfx/geometry/transform.h"
 
@@ -24,6 +24,7 @@ struct COMPONENT_EXPORT(VR_PUBLIC_TEST_TYPEMAPS) ControllerFrameData {
   std::optional<gfx::Transform> pose_data;
   device::mojom::XRHandTrackingDataPtr hand_data;
   bool is_valid = false;
+  device::mojom::XRVelocityPtr velocity;
 
   ControllerFrameData();
   ~ControllerFrameData();
