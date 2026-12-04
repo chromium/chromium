@@ -598,6 +598,9 @@ TEST_F(MimeHandlerStreamManagerTest, IsExtensionHostForUrl) {
   // A non-extension destination is rejected.
   EXPECT_FALSE(manager->IsExtensionHostForUrl(
       extension_host, GURL("https://example.test/index.html")));
+  EXPECT_FALSE(manager->IsExtensionFrameTreeNodeIdForUrl(
+      embedder_host, extension_host->GetFrameTreeNodeId(),
+      GURL("https://" + handler_id + "/index.html")));
 }
 
 // Only the extension host directly under the embedder is a secure-context
