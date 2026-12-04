@@ -29,3 +29,46 @@ source_set("pdf") {
     "//pdf:features",
   ]
 }
+
+source_set("edit_pdf_cuj_controller") {
+  sources = [
+    "edit_pdf_cuj_controller.cc",
+    "edit_pdf_cuj_controller.h",
+  ]
+  public_deps = [
+    "//base",
+    "//components/tabs:public",
+    "//content/public/browser",
+    "//ui/base/interaction",
+  ]
+  deps = [
+    "//chrome/browser/metrics/critical_user_journeys",
+    "//chrome/browser/metrics/critical_user_journeys:browser_utils",
+    "//chrome/browser/ui:browser_element_identifiers",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/tabs:tab_strip",
+  ]
+}
+
+source_set("browser_tests") {
+  testonly = true
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+  sources = [ "edit_pdf_cuj_controller_browsertest.cc" ]
+  deps = [
+    ":edit_pdf_cuj_controller",
+    "//base",
+    "//chrome/browser/resource_coordinator",
+    "//chrome/browser/resource_coordinator:mojo_bindings",
+    "//chrome/browser/ui:browser_element_identifiers",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/interaction",
+    "//chrome/browser/ui/tabs:tab_enums",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/test:test_support",
+    "//content/test:test_support",
+    "//testing/gmock",
+    "//ui/base",
+    "//ui/base/interaction",
+    "//url",
+  ]
+}

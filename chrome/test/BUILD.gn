@@ -1787,7 +1787,10 @@ if (!is_android) {
     }
 
     if (enable_pdf) {
-      deps += [ "../browser/pdf:browser_tests" ]
+      deps += [
+        "../browser/pdf:browser_tests",
+        "//chrome/browser/ui/pdf:browser_tests",
+      ]
     }
 
     if (enable_request_header_integrity) {
