@@ -17,7 +17,6 @@
 #include "chrome/browser/search_engines/ai_mode_button_service_factory.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/bookmarks/bookmark_stats.h"
-#include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/contextual_search/searchbox_context_data.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
@@ -42,7 +41,6 @@
 #include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_omnibox_client.h"
 #include "chrome/browser/ui/webui/metrics_reporter/metrics_reporter.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
-#include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/grit/new_tab_page_resources.h"
 #include "components/contextual_search/contextual_search_service.h"
@@ -188,14 +186,6 @@ WebuiOmniboxHandler::WebuiOmniboxHandler(
       contextual_search::kSearchContentSharingSettings,
       base::BindRepeating(&WebuiOmniboxHandler::OnContentSharingPolicyChanged,
                           base::Unretained(this)));
-
-  if (tabs::TabInterface* tab =
-          tabs::TabInterface::MaybeGetFromContents(web_contents)) {
-    tab_will_detach_subscription_ = tab->RegisterWillDetach(base::BindRepeating(
-        &WebuiOmniboxHandler::OnTabWillDetach, base::Unretained(this)));
-    tab_did_insert_subscription_ = tab->RegisterDidInsert(base::BindRepeating(
-        &WebuiOmniboxHandler::OnTabDidInsert, base::Unretained(this)));
-  }
 
   OnAimPopupEligibilityChanged();
   OnContentSharingPolicyChanged();
@@ -635,39 +625,6 @@ void WebuiOmniboxHandler::OnActiveTabChanged(TabListInterface& tab_list,
   web_contents_observer_.ScopedObserve(tab->GetContents());
   ContextualSearchboxHandler::OnActiveTabChanged(tab_list, tab);
   UpdateAimButtonVisibility();
-}
-
-void WebuiOmniboxHandler::OnTabWillDetach(
-    tabs::TabInterface* tab,
-    tabs::TabInterface::DetachReason reason) {
-  edit_model_observation_.Reset();
-  autocomplete_controller_observation_.Reset();
-  controller_ = nullptr;
-  UpdateTabListObservation(nullptr);
-}
-
-void WebuiOmniboxHandler::OnTabDidInsert(tabs::TabInterface* tab) {
-  if (auto* browser_window_interface = tab->GetBrowserWindowInterface()) {
-    // The window can be absent in unit tests that stub out the browser.
-    BrowserWindow* const browser_window =
-        BrowserWindow::FromBrowser(browser_window_interface);
-    if (auto* location_bar =
-            browser_window ? browser_window->GetLocationBar() : nullptr) {
-      if (auto* omnibox_controller = location_bar->GetOmniboxController()) {
-        edit_model_observation_.Reset();
-        autocomplete_controller_observation_.Reset();
-        controller_ = omnibox_controller;
-        autocomplete_controller_observation_.Observe(autocomplete_controller());
-        edit_model_observation_.Observe(omnibox_controller->edit_model());
-        if (auto* helper = OmniboxPopupWebContentsHelper::FromWebContents(
-                web_contents_.get())) {
-          helper->set_omnibox_controller(omnibox_controller);
-        }
-        UpdateTabListObservation(
-            TabListInterface::From(browser_window_interface));
-      }
-    }
-  }
 }
 
 void WebuiOmniboxHandler::UpdateAimButtonVisibility() {

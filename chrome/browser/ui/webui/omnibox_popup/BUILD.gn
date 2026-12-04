@@ -71,6 +71,7 @@ if (!is_android) {
       "//components/omnibox/common:features",
       "//components/search_engines",
       "//components/strings",
+      "//components/tabs:public",
       "//components/user_education/common",
       "//components/user_education/webui",
       "//content/public/browser",

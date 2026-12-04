@@ -42,6 +42,7 @@ class HelpBubbleHandler;
 
 class ComposeboxHandler;
 class ContextualSearchboxHandler;
+class OmniboxController;
 class OmniboxPopupAimHandler;
 class OmniboxPopupHandler;
 class OmniboxPopupUI;
@@ -222,6 +223,9 @@ class OmniboxPopupUI : public TopChromeWebUIController,
   // Makes the page's handlers drop the state of the window they are bound to.
   // Called by `DetachFromWindow()`.
   void OnDetachedFromWindow();
+  // For a popup hosted in a tab, rebinds the page's handlers when the tab
+  // leaves its window (`omnibox_controller` is null) or lands in another one.
+  void OnTabWindowChanged(OmniboxController* omnibox_controller);
 
   // The profile of the window showing the popup.
   raw_ptr<Profile> profile_;
@@ -250,6 +254,7 @@ class OmniboxPopupUI : public TopChromeWebUIController,
   mojo::Receiver<help_bubble::mojom::HelpBubbleHandlerFactory>
       help_bubble_handler_factory_receiver_{this};
   base::CallbackListSubscription lens_icon_shown_subscription_;
+  base::CallbackListSubscription tab_window_changed_subscription_;
 
   base::TimeTicks last_hidden_time_;
 
