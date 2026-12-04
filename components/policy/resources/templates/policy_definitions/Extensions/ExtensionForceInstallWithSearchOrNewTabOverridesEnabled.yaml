@@ -17,15 +17,15 @@ desc: |-
 
   If an affected extension is updated to no longer override these settings, <ph name="PRODUCT_NAME">$1<ex>Google Chrome</ex></ph> will automatically install it within 7 days.
 
-  This is a temporary policy and will be removed in a future release.
+  This policy was removed in M161. Starting that version, policy-installed extensions that override the default search engine or New Tab Page settings will be blocked and removed in low-trust environments.
 
 owners:
 - anunoy@chromium.org
 - file://extensions/OWNERS
 
 supported_on:
-- chrome.mac:157-
-- chrome.win:157-
+- chrome.mac:157-160
+- chrome.win:157-160
 
 features:
   dynamic_refresh: true
@@ -43,6 +43,8 @@ items:
   value: false
 
 default: false
+
+deprecated: true
 
 example_value: false
 

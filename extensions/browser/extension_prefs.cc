@@ -2363,9 +2363,6 @@ void ExtensionPrefs::RegisterProfilePrefs(
   registry->RegisterStringPref(pref_names::kInitialInstallProviderName,
                                /*default_value=*/std::string());
 
-  registry->RegisterBooleanPref(
-      pref_names::kExtensionForceInstallWithSearchOrNewTabOverridesEnabled,
-      /*default_value=*/false);
   registry->RegisterIntegerPref(
       pref_names::kIsolatedModeUserInstalledExtensionsSettings,
       std::to_underlying(

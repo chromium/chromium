@@ -134,13 +134,6 @@ inline constexpr char kPinnedExtensions[] = "extensions.pinned_extensions";
 inline constexpr char kExtensionInstallTypeBlocklist[] =
     "extensions.extension_install_type_blocklist";
 
-// Boolean pref indicating whether policy-installed extensions that override
-// default search or New Tab Page settings are allowed in low-trust
-// environments.
-inline constexpr char
-    kExtensionForceInstallWithSearchOrNewTabOverridesEnabled[] =
-        "extensions.force_install_with_search_or_new_tab_overrides_enabled";
-
 // Integer pref that specifies the behavior for user-installed extensions in
 // Enterprise Isolated Mode. Controlled by the
 // IsolatedModeUserInstalledExtensionsSettings policy. Values are defined by the

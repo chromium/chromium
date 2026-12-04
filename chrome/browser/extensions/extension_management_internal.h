@@ -182,10 +182,6 @@ struct GlobalSettings {
 
   UnpublishedAvailability unpublished_availability_setting =
       UnpublishedAvailability::kAllowUnpublished;
-
-  // Cached value of the
-  // ExtensionForceInstallWithSearchOrNewTabOverridesEnabled enterprise policy.
-  bool allow_low_trust_dse_ntp_overrides = false;
 };
 
 }  // namespace internal
