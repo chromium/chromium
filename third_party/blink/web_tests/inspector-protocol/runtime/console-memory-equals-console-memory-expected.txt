@@ -1,0 +1,16 @@
+Tests that console.memory returns fresh instance/samples.
+{
+    result : {
+        className : MemoryInfo
+        description : MemoryInfo
+        objectId : <string>
+        type : object
+    }
+}
+{
+    result : {
+        type : boolean
+        value : false
+    }
+}
+
