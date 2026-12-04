@@ -37492,6 +37492,15 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="Signin_Signin_FromGeminiMagicStackTip">
+  <owner>erahmaoui@google.com</owner>
+  <owner>bling-squid-squad@google.com</owner>
+  <description>
+    Recorded when the user starts sign-in after tapping the Gemini tip card in
+    the New Tab Page Magic Stack. iOS only.
+  </description>
+</action>
+
 <action name="Signin_Signin_FromGlicLaunchButton">
   <owner>harringtond@chromium.org</owner>
   <owner>chrome-signin-team@chromium.org</owner>

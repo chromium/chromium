@@ -1429,6 +1429,7 @@ chromium-metrics-reviews@google.com.
   <int value="116" label="Other device tabs menu (Desktop only)"/>
   <int value="117" label="Account switching promo"/>
   <int value="118" label="Profile menu switch account (Desktop only)"/>
+  <int value="119" label="Gemini Magic Stack tip (iOS only)"/>
 </enum>
 
 <enum name="SigninAccountReconcilorState">

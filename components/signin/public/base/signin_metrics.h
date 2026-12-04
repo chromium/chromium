@@ -394,10 +394,13 @@ enum class AccessPoint : int {
   // Triggered from the temporary account switching row in the Profile Menu.
   // Desktop only.
   kProfileMenuSwitchAccount = 118,
+  // Triggered when entering the Gemini flow from the Magic Stack Chrome Tip
+  // card. iOS only.
+  kGeminiMagicStackTip = 119,
   // Add values above this line with a corresponding label to the
   // "SigninAccessPoint" enum in
   // tools/metrics/histograms/metadata/signin/enums.xml.
-  kMaxValue = kProfileMenuSwitchAccount,  // This must be last.
+  kMaxValue = kGeminiMagicStackTip,  // This must be last.
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/signin/enums.xml)
 

@@ -295,6 +295,7 @@ void HistorySyncOptinService::OnPrimaryAccountChanged(
     case signin_metrics::AccessPoint::kOtherDeviceTabsMenu:
     case signin_metrics::AccessPoint::kAccountSwitchingPromo:
     case signin_metrics::AccessPoint::kProfileMenuSwitchAccount:
+    case signin_metrics::AccessPoint::kGeminiMagicStackTip:
       return;
   }
 

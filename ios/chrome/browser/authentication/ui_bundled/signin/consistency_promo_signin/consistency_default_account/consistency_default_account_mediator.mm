@@ -129,6 +129,7 @@ NSString* GetPromoLabelString(
     case signin_metrics::AccessPoint::kIosPageActionMenu:
     case signin_metrics::AccessPoint::kIosAppBar:
     case signin_metrics::AccessPoint::kIosGeminiButtonToolbar:
+    case signin_metrics::AccessPoint::kGeminiMagicStackTip:
       return l10n_util::GetNSString(IDS_IOS_SIGNIN_PROMO_GEMINI);
     case signin_metrics::AccessPoint::kSettings:
     case signin_metrics::AccessPoint::kSettingsYourSavedInfo:
