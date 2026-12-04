@@ -27,7 +27,9 @@ import org.chromium.android_webview.test.util.CommonResources;
 import org.chromium.android_webview.test.util.GraphicsTestUtils;
 import org.chromium.base.Log;
 import org.chromium.base.test.util.CallbackHelper;
+import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.Feature;
+import org.chromium.ui.base.DeviceFormFactor;
 
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -452,6 +454,7 @@ public class AndroidViewIntegrationTest extends AwParameterizedTest {
     @SmallTest
     @Feature({"AndroidWebView"})
     @SkipMutations(reason = "This test depends on AwSettings.setUseWideViewPort(false)")
+    @DisableIf.Device(DeviceFormFactor.AUTOMOTIVE) // crbug.com/592736426
     public void testReceivingSizeAfterLoadUpdatesLayout() throws Throwable {
         final TestAwContentsClient contentsClient = new TestAwContentsClient();
         mTestContainerView = createDetachedTestContainerViewOnMainSync(contentsClient);
