@@ -67,14 +67,15 @@ class SigninViewControllerDelegate {
   // displays the profile customization modal dialog. The returned object should
   // delete itself when the window it's managing is closed.
   // `style` selects the version of the page (see `ProfileCustomizationStyle`).
-  // For the profile creation styles, a profile switch IPH is shown after the
-  // user completes the profile customization.
-  // If |show_supervised_user_iph| is true, shows to supervised users the
+  // If `show_supervised_user_iph` is true, shows to supervised users the
   // Supervised User Profile IPH at the end of the profile customization.
+  // If `show_profile_switch_iph` is true, attempts to show the Profile Switch
+  // IPH at the end of the profile customization.
   static SigninViewControllerDelegate* CreateProfileCustomizationDelegate(
       BrowserWindowInterface* browser,
       ProfileCustomizationStyle style,
-      bool show_supervised_user_iph = false);
+      bool show_supervised_user_iph = false,
+      bool show_profile_switch_iph = false);
 
   // Returns a platform-specific SigninViewControllerDelegate instance that
   // displays the signout confirmation dialog. The returned object should delete

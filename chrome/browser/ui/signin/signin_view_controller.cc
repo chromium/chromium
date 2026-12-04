@@ -17,6 +17,7 @@
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/scoped_observation.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
@@ -599,11 +600,23 @@ bool SigninViewController::HasDiceSigninTabForExtensions(
 
 void SigninViewController::ShowModalInterceptFirstRunExperienceDialog(
     const CoreAccountId& account_id,
-    bool is_forced_intercept) {
+    signin_metrics::AccessPoint access_point,
+    const SigninInterceptFirstRunExperienceOptions& options,
+    base::OnceClosure on_close_callback) {
   CloseModalSignin();
+  base::OnceClosure modal_closed_callback = GetOnModalDialogClosedCallback();
+  if (on_close_callback) {
+    // Post `on_close_callback` asynchronously so it does not run synchronously
+    // inside `Show()` (when `raw_dialog->Show()` closes immediately) or midway
+    // through `CloseModalSignin()` before observers are notified and
+    // `CHECK(!dialog_)` runs.
+    modal_closed_callback = std::move(modal_closed_callback)
+                                .Then(base::BindPostTaskToCurrentDefault(
+                                    std::move(on_close_callback)));
+  }
   auto fre_dialog = std::make_unique<SigninInterceptFirstRunExperienceDialog>(
-      &browser_.get(), account_id, is_forced_intercept,
-      GetOnModalDialogClosedCallback());
+      &browser_.get(), account_id, access_point, options,
+      std::move(modal_closed_callback));
   SigninInterceptFirstRunExperienceDialog* raw_dialog = fre_dialog.get();
   // Casts pointer to a base class.
   dialog_ = std::move(fre_dialog);
@@ -707,12 +720,13 @@ void SigninViewController::MaybeShowChromeSigninDialogForExtensions(
 void SigninViewController::ShowModalProfileCustomizationDialog(
     ProfileCustomizationStyle style) {
   CloseModalSignin();
-  // The supervised user IPH is about newly signed-in or created profiles, and
-  // is not shown when editing an existing profile.
+  // The supervised user and profile switch IPHs are about newly signed-in or
+  // created profiles, and are not shown when editing an existing profile.
   dialog_ = std::make_unique<SigninModalDialogImpl>(
       SigninViewControllerDelegate::CreateProfileCustomizationDelegate(
           &browser_.get(), style,
-          /*show_supervised_user_iph=*/IsProfileCreationStyle(style)),
+          /*show_supervised_user_iph=*/IsProfileCreationStyle(style),
+          /*show_profile_switch_iph=*/IsProfileCreationStyle(style)),
       GetOnModalDialogClosedCallback());
 }
 

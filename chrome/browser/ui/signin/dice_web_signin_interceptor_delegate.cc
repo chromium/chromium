@@ -380,8 +380,10 @@ void DiceWebSigninInterceptorDelegate::ShowFirstRunExperienceInNewProfile(
   SigninViewController::From(browser)
       ->ShowModalInterceptFirstRunExperienceDialog(
           account_id,
-          interception_type ==
-              WebSigninInterceptor::SigninInterceptionType::kEnterpriseForced);
+          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience,
+          {.is_forced_intercept = interception_type ==
+                                  WebSigninInterceptor::SigninInterceptionType::
+                                      kEnterpriseForced});
 }
 
 void DiceWebSigninInterceptorDelegate::ShowSigninError(

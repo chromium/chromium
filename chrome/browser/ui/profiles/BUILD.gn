@@ -15,6 +15,10 @@ source_set("profiles") {
       "profile_view_utils.h",
     ]
 
+    if (enable_dice_support) {
+      sources += [ "signin_intercept_first_run_experience_options.h" ]
+    }
+
     if (is_chrome_branded) {
       sources += [ "//chrome/browser/internal/profiles/profile_view_avatar_decoration_specs_branded.h" ]
     } else {
@@ -111,6 +115,7 @@ source_set("impl") {
 
       deps += [
         "//chrome/browser/enterprise",
+        "//chrome/browser/search/background",
         "//chrome/browser/ui/views/profiles:profile_management_types",
         "//chrome/browser/ui/webui/signin",
 

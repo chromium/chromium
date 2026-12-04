@@ -10,9 +10,11 @@
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ui/profiles/profile_customization_synced_theme_waiter.h"
+#include "chrome/browser/ui/profiles/signin_intercept_first_run_experience_options.h"
 #include "chrome/browser/ui/signin/signin_modal_dialog.h"
 #include "chrome/browser/ui/signin/signin_view_controller_delegate.h"
 #include "chrome/browser/ui/webui/signin/profile_customization_handler.h"
+#include "components/signin/public/base/signin_metrics.h"
 #include "google_apis/gaia/core_account_id.h"
 
 class BrowserWindowInterface;
@@ -63,10 +65,11 @@ class SigninInterceptFirstRunExperienceDialog
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:SigninInterceptFREDialogEvent)
 
-  explicit SigninInterceptFirstRunExperienceDialog(
+  SigninInterceptFirstRunExperienceDialog(
       BrowserWindowInterface* browser,
       const CoreAccountId& account_id,
-      bool is_forced_intercept,
+      signin_metrics::AccessPoint access_point,
+      const SigninInterceptFirstRunExperienceOptions& options,
       base::OnceClosure on_close_callback);
   ~SigninInterceptFirstRunExperienceDialog() override;
 
@@ -94,7 +97,9 @@ class SigninInterceptFirstRunExperienceDialog
     kShowHistorySyncScreen,
     kWaitForSyncedTheme,
     kProfileCustomization,
-    kProfileSwitchIPHAndCloseModal,
+    // Final closing step. Optionally shows the Profile Switch IPH (when
+    // `options_.show_profile_switch_iph` is true) and closes the modal dialog.
+    kCloseModal,
   };
 
   // Moves the dialog from `expected_current_step` to `step`.
@@ -106,10 +111,12 @@ class SigninInterceptFirstRunExperienceDialog
 
   void DoWaitForSyncedTheme();
   void DoProfileCustomization();
-  void DoProfileSwitchIPHAndCloseModal();
+  void DoCloseModal();
 
+  void RecordDialogEvent(DialogEvent event) const;
   void SetDialogDelegate(SigninViewControllerDelegate* delegate);
   void PreloadProfileCustomizationUI();
+  void MaybeApplyDefaultProfileColor(ThemeService* theme_service);
   void OnSyncedThemeReady(
       ProfileCustomizationSyncedThemeWaiter::Outcome outcome);
   void ProfileCustomizationCloseOnCompletion(
@@ -117,7 +124,8 @@ class SigninInterceptFirstRunExperienceDialog
 
   const raw_ptr<BrowserWindowInterface> browser_;
   const CoreAccountId account_id_;
-  const bool is_forced_intercept_;
+  const signin_metrics::AccessPoint access_point_;
+  const SigninInterceptFirstRunExperienceOptions options_;
 
   Step current_step_ = Step::kStart;
 

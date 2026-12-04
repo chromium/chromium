@@ -6,8 +6,10 @@
 
 #include "base/command_line.h"
 #include "base/containers/enum_set.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
 #include "chrome/browser/feature_engagement/tracker_factory.h"
@@ -23,8 +25,10 @@
 #include "chrome/browser/themes/theme_syncable_service.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/profiles/signin_intercept_first_run_experience_options.h"
 #include "chrome/browser/ui/signin/signin_view_controller.h"
 #include "chrome/browser/ui/toolbar/avatar_toolbar_iph_controller.h"
+#include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/webui/signin/history_sync_optin/history_sync_optin_ui.h"
 #include "chrome/browser/ui/webui/signin/login_ui_test_utils.h"
 #include "chrome/browser/ui/webui/signin/profile_customization_handler.h"
@@ -39,6 +43,7 @@
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/policy_constants.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/signin_constants.h"
 #include "components/sync/test/test_sync_service.h"
 #include "components/user_education/common/feature_promo/feature_promo_controller.h"
@@ -47,6 +52,7 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/base/mojom/themes.mojom.h"
 #include "url/gurl.h"
 
 namespace {
@@ -293,7 +299,8 @@ IN_PROC_BROWSER_TEST_P(SigninInterceptFirstRunExperienceDialogBrowserTest,
                        ShowAndCloseDialog) {
   SignIn();
   controller()->ShowModalInterceptFirstRunExperienceDialog(
-      account_id(), /*is_forced_intercept=*/false);
+      account_id(),
+      signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
   EXPECT_TRUE(controller()->ShowsModalDialog());
   controller()->CloseModalSignin();
   EXPECT_FALSE(controller()->ShowsModalDialog());
@@ -307,7 +314,8 @@ IN_PROC_BROWSER_TEST_P(SigninInterceptFirstRunExperienceDialogBrowserTest,
   profile_customization_observer_->StartWatchingNewWebContents();
 
   controller()->ShowModalInterceptFirstRunExperienceDialog(
-      account_id(), /*is_forced_intercept=*/false);
+      account_id(),
+      signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
 
   ExpectAndApproveHistorySyncOptinDialog();
 
@@ -344,7 +352,8 @@ IN_PROC_BROWSER_TEST_P(SigninInterceptFirstRunExperienceDialogBrowserTest,
 
   // History sync screen is skipped.
   controller()->ShowModalInterceptFirstRunExperienceDialog(
-      account_id(), /*is_forced_intercept=*/false);
+      account_id(),
+      signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
   EXPECT_TRUE(controller()->ShowsModalDialog());
   theme_service()->GetThemeSyncableService()->NotifyOnSyncStartedForTesting(
       ThemeSyncableService::ThemeSyncState::kApplied);
@@ -374,7 +383,8 @@ IN_PROC_BROWSER_TEST_P(SigninInterceptFirstRunExperienceDialogBrowserTest,
   profile_customization_observer_->StartWatchingNewWebContents();
 
   controller()->ShowModalInterceptFirstRunExperienceDialog(
-      account_id(), /*is_forced_intercept=*/false);
+      account_id(),
+      signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
   EXPECT_TRUE(controller()->ShowsModalDialog());
 
   ExpectAndApproveHistorySyncOptinDialog();
@@ -411,7 +421,8 @@ IN_PROC_BROWSER_TEST_P(SigninInterceptFirstRunExperienceDialogBrowserTest,
   profile_customization_observer_->StartWatchingNewWebContents();
 
   controller()->ShowModalInterceptFirstRunExperienceDialog(
-      account_id(), /*is_forced_intercept=*/false);
+      account_id(),
+      signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
   EXPECT_TRUE(controller()->ShowsModalDialog());
 
   ExpectAndApproveHistorySyncOptinDialog();
@@ -455,7 +466,8 @@ IN_PROC_BROWSER_TEST_P(SigninInterceptFirstRunExperienceDialogBrowserTest,
   profile_customization_observer_->StartWatchingNewWebContents();
 
   controller()->ShowModalInterceptFirstRunExperienceDialog(
-      account_id(), /*is_forced_intercept=*/false);
+      account_id(),
+      signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
   EXPECT_TRUE(controller()->ShowsModalDialog());
 
   // Note: For this test case it does not matter whether we accept or reject
@@ -482,7 +494,8 @@ IN_PROC_BROWSER_TEST_P(SigninInterceptFirstRunExperienceDialogBrowserTest,
   profile_customization_observer_->StartWatchingNewWebContents();
 
   controller()->ShowModalInterceptFirstRunExperienceDialog(
-      account_id(), /*is_forced_intercept=*/false);
+      account_id(),
+      signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
   EXPECT_TRUE(controller()->ShowsModalDialog());
 
   history_sync_observer_->Wait();
@@ -533,7 +546,8 @@ IN_PROC_BROWSER_TEST_F(
   history_sync_observer_->StartWatchingNewWebContents();
 
   controller()->ShowModalInterceptFirstRunExperienceDialog(
-      account_id(), /*is_forced_intercept=*/false);
+      account_id(),
+      signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
   EXPECT_TRUE(controller()->ShowsModalDialog());
 
   ExpectAndApproveHistorySyncOptinDialog();
@@ -562,7 +576,8 @@ IN_PROC_BROWSER_TEST_F(
 
   // History sync opt-in is skipped.
   controller()->ShowModalInterceptFirstRunExperienceDialog(
-      account_id(), /*is_forced_intercept=*/false);
+      account_id(),
+      signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
   EXPECT_TRUE(controller()->ShowsModalDialog());
   theme_service()->GetThemeSyncableService()->NotifyOnSyncStartedForTesting(
       ThemeSyncableService::ThemeSyncState::kApplied);
@@ -592,7 +607,9 @@ IN_PROC_BROWSER_TEST_F(
   profile_customization_observer_->StartWatchingNewWebContents();
 
   controller()->ShowModalInterceptFirstRunExperienceDialog(
-      account_id(), /*is_forced_intercept=*/true);
+      account_id(),
+      signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience,
+      {.is_forced_intercept = true});
   EXPECT_TRUE(controller()->ShowsModalDialog());
 
   theme_service()->GetThemeSyncableService()->NotifyOnSyncStartedForTesting(
@@ -633,7 +650,8 @@ IN_PROC_BROWSER_TEST_F(
 
   // History sync opt-in is skipped.
   controller()->ShowModalInterceptFirstRunExperienceDialog(
-      account_id(), /*is_forced_intercept=*/false);
+      account_id(),
+      signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
   EXPECT_TRUE(controller()->ShowsModalDialog());
   theme_service()->GetThemeSyncableService()->NotifyOnSyncStartedForTesting(
       ThemeSyncableService::ThemeSyncState::kApplied);
@@ -671,7 +689,9 @@ IN_PROC_BROWSER_TEST_F(
 
   SignIn();
   controller()->ShowModalInterceptFirstRunExperienceDialog(
-      account_id(), /*is_forced_intercept=*/true);
+      account_id(),
+      signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience,
+      {.is_forced_intercept = true});
 
   theme_service()->GetThemeSyncableService()->NotifyOnSyncStartedForTesting(
       ThemeSyncableService::ThemeSyncState::kApplied);
@@ -682,6 +702,226 @@ IN_PROC_BROWSER_TEST_F(
   ExpectPrimaryAccountWithExactConsentLevel(signin::ConsentLevel::kSignin);
   EXPECT_TRUE(ProfileSwitchPromoHasBeenShown());
   ExpectRecordedEvents({DialogEvent::kStart});
+}
+
+// Skips profile customization and preserves the synced theme when
+// `skip_profile_customization_if_synced_theme` is enabled and a synced user
+// color is applied.
+IN_PROC_BROWSER_TEST_P(SigninInterceptFirstRunExperienceDialogBrowserTest,
+                       SkipCustomizationWhenSyncedThemeExists) {
+  SignIn();
+  history_sync_observer_->StartWatchingNewWebContents();
+
+  bool dialog_closed_when_callback_ran = false;
+  base::test::TestFuture<void> close_future;
+  SigninInterceptFirstRunExperienceOptions options;
+  options.skip_profile_customization_if_synced_theme = true;
+  options.default_profile_color = SK_ColorBLUE;
+  options.show_profile_switch_iph = false;
+
+  controller()->ShowModalInterceptFirstRunExperienceDialog(
+      account_id(), signin_metrics::AccessPoint::kAccountSwitchingPromo,
+      options, base::BindLambdaForTesting([&]() {
+        dialog_closed_when_callback_ran = !controller()->ShowsModalDialog();
+        close_future.SetValue();
+      }));
+  EXPECT_TRUE(controller()->ShowsModalDialog());
+
+  ExpectAndApproveHistorySyncOptinDialog();
+
+  theme_service()->SetUserColorAndBrowserColorVariant(
+      SK_ColorRED, ui::mojom::BrowserColorVariant::kTonalSpot);
+  theme_service()->GetThemeSyncableService()->NotifyOnSyncStartedForTesting(
+      ThemeSyncableService::ThemeSyncState::kApplied);
+
+  EXPECT_TRUE(close_future.Wait());
+  EXPECT_TRUE(dialog_closed_when_callback_ran);
+  EXPECT_FALSE(controller()->ShowsModalDialog());
+  EXPECT_EQ(theme_service()->GetUserColor(), SK_ColorRED);
+  auto* user_ed = BrowserUserEducationInterface::From(browser());
+  EXPECT_FALSE(user_ed->IsFeaturePromoActive(
+      feature_engagement::kIPHProfileSwitchFeature));
+  EXPECT_FALSE(user_ed->IsFeaturePromoQueued(
+      feature_engagement::kIPHProfileSwitchFeature));
+
+  // Non-intercept access points do not emit `Signin.Intercept.FRE.Event`.
+  ExpectRecordedEvents({});
+}
+
+// Applies `default_profile_color` and shows profile customization when
+// `skip_profile_customization_if_synced_theme` is enabled and the account has
+// no synced theme.
+IN_PROC_BROWSER_TEST_P(SigninInterceptFirstRunExperienceDialogBrowserTest,
+                       ShowCustomizationAndApplyDefaultColorWhenNoSyncedTheme) {
+  SignIn();
+  history_sync_observer_->StartWatchingNewWebContents();
+  profile_customization_observer_->StartWatchingNewWebContents();
+
+  bool dialog_closed_when_callback_ran = false;
+  base::test::TestFuture<void> close_future;
+  SigninInterceptFirstRunExperienceOptions options;
+  options.skip_profile_customization_if_synced_theme = true;
+  options.default_profile_color = SK_ColorBLUE;
+  options.show_profile_switch_iph = false;
+
+  controller()->ShowModalInterceptFirstRunExperienceDialog(
+      account_id(), signin_metrics::AccessPoint::kAccountSwitchingPromo,
+      options, base::BindLambdaForTesting([&]() {
+        dialog_closed_when_callback_ran = !controller()->ShowsModalDialog();
+        close_future.SetValue();
+      }));
+  EXPECT_TRUE(controller()->ShowsModalDialog());
+
+  ExpectAndApproveHistorySyncOptinDialog();
+
+  // No remote theme exists (`kFailed`), leaving the profile on the default
+  // theme until `default_profile_color` is applied.
+  theme_service()->GetThemeSyncableService()->NotifyOnSyncStartedForTesting(
+      ThemeSyncableService::ThemeSyncState::kFailed);
+
+  profile_customization_observer_->Wait();
+  EXPECT_EQ(
+      dialog()->GetModalDialogWebContentsForTesting()->GetLastCommittedURL(),
+      kProfileCustomizationUrl);
+  EXPECT_EQ(theme_service()->GetUserColor(), SK_ColorBLUE);
+  EXPECT_FALSE(close_future.IsReady());
+
+  SimulateProfileCustomizationDoneButtonClicked();
+  EXPECT_TRUE(close_future.Wait());
+  EXPECT_TRUE(dialog_closed_when_callback_ran);
+  EXPECT_FALSE(controller()->ShowsModalDialog());
+  auto* user_ed = BrowserUserEducationInterface::From(browser());
+  EXPECT_FALSE(user_ed->IsFeaturePromoActive(
+      feature_engagement::kIPHProfileSwitchFeature));
+  EXPECT_FALSE(user_ed->IsFeaturePromoQueued(
+      feature_engagement::kIPHProfileSwitchFeature));
+
+  ExpectRecordedEvents({});
+}
+
+// Skips both History Sync opt-in and Profile Customization when
+// `skip_history_sync_optin` and `skip_profile_customization_if_synced_theme`
+// are enabled and the account has a synced grayscale theme.
+IN_PROC_BROWSER_TEST_P(
+    SigninInterceptFirstRunExperienceDialogBrowserTest,
+    SkipHistorySyncOptinAndSkipCustomizationWhenSyncedThemeExists) {
+  SignIn();
+
+  bool dialog_closed_when_callback_ran = false;
+  base::test::TestFuture<void> close_future;
+  SigninInterceptFirstRunExperienceOptions options;
+  options.skip_history_sync_optin = true;
+  options.skip_profile_customization_if_synced_theme = true;
+  options.default_profile_color = SK_ColorBLUE;
+  options.show_profile_switch_iph = false;
+
+  controller()->ShowModalInterceptFirstRunExperienceDialog(
+      account_id(), signin_metrics::AccessPoint::kAccountSwitchingPromo,
+      options, base::BindLambdaForTesting([&]() {
+        dialog_closed_when_callback_ran = !controller()->ShowsModalDialog();
+        close_future.SetValue();
+      }));
+  EXPECT_TRUE(controller()->ShowsModalDialog());
+
+  theme_service()->SetIsGrayscale(true);
+  theme_service()->GetThemeSyncableService()->NotifyOnSyncStartedForTesting(
+      ThemeSyncableService::ThemeSyncState::kApplied);
+
+  // The dialog closes synchronously, while `on_close_callback` is posted
+  // asynchronously to avoid re-entrancy inside `CloseModalSignin()`/`Show()`.
+  EXPECT_FALSE(controller()->ShowsModalDialog());
+  EXPECT_FALSE(close_future.IsReady());
+  EXPECT_TRUE(close_future.Wait());
+  EXPECT_TRUE(dialog_closed_when_callback_ran);
+  EXPECT_TRUE(theme_service()->GetIsGrayscale());
+  EXPECT_EQ(theme_service()->GetUserColor(), std::nullopt);
+  auto* user_ed = BrowserUserEducationInterface::From(browser());
+  EXPECT_FALSE(user_ed->IsFeaturePromoActive(
+      feature_engagement::kIPHProfileSwitchFeature));
+  EXPECT_FALSE(user_ed->IsFeaturePromoQueued(
+      feature_engagement::kIPHProfileSwitchFeature));
+  ExpectRecordedEvents({});
+}
+
+// Skips History Sync opt-in and proceeds directly to Profile Customization when
+// `skip_history_sync_optin` is enabled and the account has no synced theme.
+IN_PROC_BROWSER_TEST_P(
+    SigninInterceptFirstRunExperienceDialogBrowserTest,
+    SkipHistorySyncOptinAndShowCustomizationWhenNoSyncedTheme) {
+  SignIn();
+  profile_customization_observer_->StartWatchingNewWebContents();
+
+  base::test::TestFuture<void> close_future;
+  SigninInterceptFirstRunExperienceOptions options;
+  options.skip_history_sync_optin = true;
+  options.skip_profile_customization_if_synced_theme = true;
+  options.default_profile_color = SK_ColorBLUE;
+  options.show_profile_switch_iph = false;
+
+  controller()->ShowModalInterceptFirstRunExperienceDialog(
+      account_id(), signin_metrics::AccessPoint::kAccountSwitchingPromo,
+      options, close_future.GetCallback());
+  EXPECT_TRUE(controller()->ShowsModalDialog());
+
+  theme_service()->GetThemeSyncableService()->NotifyOnSyncStartedForTesting(
+      ThemeSyncableService::ThemeSyncState::kFailed);
+
+  profile_customization_observer_->Wait();
+  EXPECT_EQ(
+      dialog()->GetModalDialogWebContentsForTesting()->GetLastCommittedURL(),
+      kProfileCustomizationUrl);
+  EXPECT_EQ(theme_service()->GetUserColor(), SK_ColorBLUE);
+
+  // Exercise the actual WebUI Done callback (and `show_profile_switch_iph`
+  // wiring on the `CreateProfileCustomizationDelegate()` path).
+  EXPECT_TRUE(
+      login_ui_test_utils::CompleteProfileCustomizationDialog(browser()));
+  EXPECT_TRUE(close_future.Wait());
+  EXPECT_FALSE(controller()->ShowsModalDialog());
+  auto* user_ed = BrowserUserEducationInterface::From(browser());
+  EXPECT_FALSE(user_ed->IsFeaturePromoActive(
+      feature_engagement::kIPHProfileSwitchFeature));
+  EXPECT_FALSE(user_ed->IsFeaturePromoQueued(
+      feature_engagement::kIPHProfileSwitchFeature));
+  ExpectRecordedEvents({});
+}
+
+// Keeps the synced custom theme instead of overwriting it with
+// `default_profile_color` when `skip_profile_customization_if_synced_theme` is
+// disabled.
+IN_PROC_BROWSER_TEST_P(
+    SigninInterceptFirstRunExperienceDialogBrowserTest,
+    ShowCustomizationWithoutOverwritingSyncedThemeWithDefaultColor) {
+  SignIn();
+  profile_customization_observer_->StartWatchingNewWebContents();
+
+  base::test::TestFuture<void> close_future;
+  SigninInterceptFirstRunExperienceOptions options;
+  options.skip_history_sync_optin = true;
+  options.skip_profile_customization_if_synced_theme = false;
+  options.default_profile_color = SK_ColorBLUE;
+  options.show_profile_switch_iph = false;
+
+  controller()->ShowModalInterceptFirstRunExperienceDialog(
+      account_id(), signin_metrics::AccessPoint::kAccountSwitchingPromo,
+      options, close_future.GetCallback());
+  EXPECT_TRUE(controller()->ShowsModalDialog());
+
+  theme_service()->SetUserColorAndBrowserColorVariant(
+      SK_ColorRED, ui::mojom::BrowserColorVariant::kTonalSpot);
+  theme_service()->GetThemeSyncableService()->NotifyOnSyncStartedForTesting(
+      ThemeSyncableService::ThemeSyncState::kApplied);
+
+  profile_customization_observer_->Wait();
+  EXPECT_EQ(
+      dialog()->GetModalDialogWebContentsForTesting()->GetLastCommittedURL(),
+      kProfileCustomizationUrl);
+  EXPECT_EQ(theme_service()->GetUserColor(), SK_ColorRED);
+
+  SimulateProfileCustomizationDoneButtonClicked();
+  EXPECT_TRUE(close_future.Wait());
+  EXPECT_FALSE(controller()->ShowsModalDialog());
+  ExpectRecordedEvents({});
 }
 
 INSTANTIATE_TEST_SUITE_P(All,
@@ -721,7 +961,8 @@ IN_PROC_BROWSER_TEST_P(
   history_sync_observer_->StartWatchingNewWebContents();
 
   controller()->ShowModalInterceptFirstRunExperienceDialog(
-      account_id(), /*is_forced_intercept=*/false);
+      account_id(),
+      signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
 
   EXPECT_TRUE(controller()->ShowsModalDialog());
   // Management handling requires the extended account info being available.

@@ -53,6 +53,7 @@ source_set("signin") {
     ]
     public_deps += [
       "//chrome/browser/signin",
+      "//chrome/browser/ui/profiles",
       "//chrome/browser/ui/views/location_bar",
     ]
   }

@@ -183,7 +183,8 @@ std::unique_ptr<views::WebView>
 SigninViewControllerDelegateViews::CreateProfileCustomizationWebView(
     BrowserWindowInterface* browser,
     ProfileCustomizationStyle style,
-    bool show_supervised_user_iph) {
+    bool show_supervised_user_iph,
+    bool show_profile_switch_iph) {
   GURL url = AppendProfileCustomizationQueryParams(
       GURL(chrome::kChromeUIProfileCustomizationURL), style);
   std::unique_ptr<views::WebView> web_view = CreateDialogWebView(
@@ -195,12 +196,9 @@ SigninViewControllerDelegateViews::CreateProfileCustomizationWebView(
                                        ->GetController()
                                        ->GetAs<ProfileCustomizationUI>();
   DCHECK(web_ui);
-  // The profile switch IPH is about newly signed-in or created profiles, and is
-  // not shown when editing an existing profile.
   web_ui->Initialize(
       base::BindOnce(&CloseModalSigninInBrowser, browser->GetWeakPtr(),
-                     /*show_profile_switch_iph=*/IsProfileCreationStyle(style),
-                     show_supervised_user_iph));
+                     show_profile_switch_iph, show_supervised_user_iph));
   return web_view;
 }
 
@@ -594,7 +592,8 @@ SigninViewControllerDelegate*
 SigninViewControllerDelegate::CreateProfileCustomizationDelegate(
     BrowserWindowInterface* browser,
     ProfileCustomizationStyle style,
-    bool show_supervised_user_iph) {
+    bool show_supervised_user_iph,
+    bool show_profile_switch_iph) {
   const bool delete_profile_on_cancel = [style] {
     switch (style) {
       case ProfileCustomizationStyle::kSignedOutProfileCreation:
@@ -607,7 +606,7 @@ SigninViewControllerDelegate::CreateProfileCustomizationDelegate(
   }();
   return new SigninViewControllerDelegateViews(
       SigninViewControllerDelegateViews::CreateProfileCustomizationWebView(
-          browser, style, show_supervised_user_iph),
+          browser, style, show_supervised_user_iph, show_profile_switch_iph),
       browser, ui::mojom::ModalType::kWindow, false, false,
       /*animate_on_resize=*/true, delete_profile_on_cancel);
 }
