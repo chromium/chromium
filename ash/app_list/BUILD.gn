@@ -173,6 +173,7 @@ source_set("app_list") {
     "//components/services/app_service",
     "//components/sync",
     "//components/vector_icons",
+    "//components/viz/common",
     "//extensions/common:common_constants",
     "//mojo/public/cpp/bindings",
     "//skia",

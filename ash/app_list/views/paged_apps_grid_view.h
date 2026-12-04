@@ -18,7 +18,6 @@
 #include "base/time/time.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/compositor/compositor_metrics_tracker.h"
-#include "ui/compositor/presentation_time_recorder.h"
 #include "ui/events/types/event_type.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/views/animation/animation_abort_handle.h"
@@ -30,6 +29,7 @@ class Vector2d;
 
 namespace ui {
 class Layer;
+class PresentationTimeRecorder;
 }  // namespace ui
 
 namespace ash {

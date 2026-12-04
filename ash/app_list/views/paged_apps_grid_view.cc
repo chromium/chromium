@@ -36,6 +36,7 @@
 #include "ui/compositor/animation_throughput_reporter.h"
 #include "ui/compositor/layer_textured.h"
 #include "ui/compositor/paint_recorder.h"
+#include "ui/compositor/presentation_time_recorder.h"
 #include "ui/events/event.h"
 #include "ui/events/types/event_type.h"
 #include "ui/gfx/canvas.h"
