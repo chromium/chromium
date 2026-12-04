@@ -895,7 +895,7 @@ TEST_F(ScrollAnchorTest, SerializeAnchorLimitsSelectorLength) {
     builder.Append("a");
   }
   builder.Append(" style='display:block; height:100px;'/>");
-  SetBodyInnerHTML(builder.ToString());
+  SetBodyInnerHTML(builder.ReleaseString());
 
   ScrollLayoutViewport(ScrollOffset(0, 150));
   SerializedAnchor serialized =

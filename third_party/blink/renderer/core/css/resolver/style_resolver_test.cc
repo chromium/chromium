@@ -1030,7 +1030,7 @@ TEST_F(StyleResolverTest, SingleAxisAdjustOverflow) {
     builder.Append("<div id='target' style='overflow-x: ");
     builder.Append(overflow_style);
     builder.Append("; overflow-y: scroll;'></div>");
-    SetBodyInnerHTML(builder.ToString());
+    SetBodyInnerHTML(builder.ReleaseString());
     const auto* style = StyleForId("target");
     EXPECT_EQ(expected_x, style->OverflowX());
     EXPECT_EQ(expected_y, style->OverflowY());

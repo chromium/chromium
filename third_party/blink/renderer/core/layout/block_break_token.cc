@@ -165,7 +165,7 @@ String BlockBreakToken::ToString(bool skip_node_info) const {
     string_builder.Append("px");
   }
 
-  return string_builder.ToString();
+  return string_builder.ReleaseString();
 }
 
 void BlockBreakToken::TraceAfterDispatch(Visitor* visitor) const {

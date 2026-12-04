@@ -196,7 +196,7 @@ class OrderedScopeTree : public GarbageCollected<OrderedScopeTree<T>> {
     for (ScopeType* child : scope->Children()) {
       builder.Append(ToString(child, depth + 1));
     }
-    return builder.ToString();
+    return builder.ReleaseString();
   }
 #endif
 

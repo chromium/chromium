@@ -3901,7 +3901,7 @@ String CSSMathExpressionContainerFeature::CustomCSSText() const {
     builder.Append(" of ");
     builder.Append(container_name_->CustomCSSText());
   }
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 const CalculationExpressionNode*
@@ -4012,7 +4012,7 @@ String CSSMathExpressionAnchorQuery::CustomCSSText() const {
     result.Append(fallback_->CustomCSSText());
   }
   result.Append(")");
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 bool CSSMathExpressionAnchorQuery::operator==(
@@ -5784,10 +5784,10 @@ String RandomCacheKey::CssText() const {
   if (IsFixed()) {
     result.Append("fixed ");
     result.Append(GetFixed()->CustomCSSText());
-    return result.ToString();
+    return result.ReleaseString();
   }
   result.Append(std::get<RandomName>(value_).CssText());
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 bool RandomCacheKey::operator==(const RandomCacheKey& other) const {
@@ -6108,7 +6108,7 @@ String CSSMathExpressionRandomFunction::CustomCSSText() const {
     result.Append(step_->CustomCSSText());
   }
   result.Append(')');
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 bool CSSMathExpressionRandomFunction::operator==(

@@ -2608,7 +2608,7 @@ String LayoutObject::DecoratedName() const {
 
   // If we don't have a style yet our "attributes" are meaningless.
   if (!style_) {
-    return name.ToString();
+    return name.ReleaseString();
   }
 
   Vector<const char*> attributes;
@@ -2660,7 +2660,7 @@ String LayoutObject::DecoratedName() const {
     name.Append(")");
   }
 
-  return name.ToString();
+  return name.ReleaseString();
 }
 
 String LayoutObject::ToString() const {
@@ -2671,7 +2671,7 @@ String LayoutObject::ToString() const {
     builder.Append(' ');
     builder.Append(node->ToString());
   }
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 String LayoutObject::DebugName() const {
@@ -2683,7 +2683,7 @@ String LayoutObject::DebugName() const {
     name.Append(' ');
     name.Append(node->DebugName());
   }
-  return name.ToString();
+  return name.ReleaseString();
 }
 
 DOMNodeId LayoutObject::OwnerNodeId(bool is_internal_content) const {

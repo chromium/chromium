@@ -36,7 +36,7 @@ void DumpRecursive(const FragmentedOofPath& path,
 String FragmentedOofPath::DumpTree() const {
   StringBuilder builder;
   DumpRecursive(*this, 0, &builder);
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 void FragmentedOofPath::ShowTree() const {

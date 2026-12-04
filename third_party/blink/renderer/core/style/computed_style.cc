@@ -1895,7 +1895,7 @@ String ApplyLegacyGeorgianUppercaseWorkaround(const String& text) {
       result.Append(character);
     }
   }
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 String ApplyFullwidthTransform(const String& text,

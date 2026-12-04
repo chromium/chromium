@@ -848,7 +848,7 @@ TEST(RuleSetTest, SelectorIndexLimit) {
   builder.Append("b,span {}");
 
   css_test_helpers::TestStyleSheet sheet;
-  sheet.AddCSSRules(builder.ToString());
+  sheet.AddCSSRules(builder.ReleaseString());
   const RuleSet& rule_set = sheet.GetRuleSet();
   base::span<const RuleData> rules = rule_set.TagRules(AtomicString("b"));
   ASSERT_EQ(1u, rules.size());

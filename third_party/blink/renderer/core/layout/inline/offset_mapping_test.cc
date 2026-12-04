@@ -111,7 +111,7 @@ class OffsetMappingTest : public RenderingTest {
       result.AppendRange(collapsed_indexes, ", ");
       result.Append('}');
     }
-    return result.ToString();
+    return result.ReleaseString();
   }
 
   HeapVector<OffsetMappingUnit> GetFirstLast(const std::string& caret_text) {
@@ -132,7 +132,7 @@ class OffsetMappingTest : public RenderingTest {
     html.Append("\">");
     html.Append(text);
     html.Append("</div>");
-    SetupHtml("t", html.ToString());
+    SetupHtml("t", html.ReleaseString());
     return GetCollapsedIndexes();
   }
 
@@ -141,7 +141,7 @@ class OffsetMappingTest : public RenderingTest {
     html.Append("<div id=t>");
     html.AppendRange(text, "<!---->");
     html.Append("</div>");
-    SetupHtml("t", html.ToString());
+    SetupHtml("t", html.ReleaseString());
     return GetCollapsedIndexes();
   }
 

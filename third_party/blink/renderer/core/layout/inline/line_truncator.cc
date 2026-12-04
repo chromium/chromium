@@ -74,7 +74,7 @@ String SuppressLineBreaks(const String& text) {
     builder.Append(uchar::kSpace);
   }
 
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 }  // namespace

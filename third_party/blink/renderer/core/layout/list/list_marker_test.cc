@@ -43,7 +43,7 @@ class ListMarkerTest : public RenderingTest {
     declaration.Append("}");
     Element* sheet =
         GetDocument().CreateElementForBinding(AtomicString("style"));
-    sheet->SetInnerHTMLWithoutTrustedTypes(declaration.ToString());
+    sheet->SetInnerHTMLWithoutTrustedTypes(declaration.ReleaseString());
     GetDocument().body()->appendChild(sheet);
   }
 };

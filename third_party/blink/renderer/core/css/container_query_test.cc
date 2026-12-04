@@ -1137,7 +1137,7 @@ TEST_F(ContainerQueryTest, AllAnimationAffectingPropertiesInConditional) {
     builder.Append("  <div id=target></div>");
     builder.Append("  <div></div>");
     builder.Append("</div>");
-    return builder.ToString();
+    return builder.ReleaseString();
   };
 
   for (CSSPropertyID id : animation_affecting) {

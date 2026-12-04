@@ -110,7 +110,7 @@ String InlineItemResult::ToString(const String& ifc_text_content,
   } else if (item->GetLayoutObject()) {
     builder.Append(item->GetLayoutObject()->ToString());
   }
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 TextFitBlockScale FindTextScaleInternal(const InlineItemResults& line_items,

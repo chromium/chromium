@@ -964,7 +964,7 @@ String FragmentItem::ToString() const {
       name.Append(" Invalid");
       break;
   }
-  return name.ToString();
+  return name.ReleaseString();
 }
 
 PhysicalRect FragmentItem::LocalVisualRectFor(

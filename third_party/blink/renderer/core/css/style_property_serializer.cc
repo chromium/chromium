@@ -3516,7 +3516,7 @@ String StylePropertySerializer::TextBoxValue() const {
   result.Append(trim_value->CssText());
   result.Append(uchar::kSpace);
   result.Append(edge_value->CssText());
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 String StylePropertySerializer::TextSpacingValue() const {
@@ -3552,7 +3552,7 @@ String StylePropertySerializer::TextSpacingValue() const {
   }
   // When all longhands are initial values, it should be `normal`.
   DCHECK(!result.empty());
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 String StylePropertySerializer::TextWrapValue() const {
@@ -3582,7 +3582,7 @@ String StylePropertySerializer::TextWrapValue() const {
   result.Append(PlatformEnumToCSSValueString(mode));
   result.Append(uchar::kSpace);
   result.Append(PlatformEnumToCSSValueString(style));
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 String StylePropertySerializer::WhiteSpaceValue() const {
@@ -3617,7 +3617,7 @@ String StylePropertySerializer::WhiteSpaceValue() const {
   // When all longhands are initial values, it should be `normal`, covered by
   // `IsValidWhiteSpace()` above.
   DCHECK(!result.empty());
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 String StylePropertySerializer::LineClampValue(

@@ -367,7 +367,7 @@ const String DOMMatrixReadOnly::toString(
     result.Append(kComma);
     result.Append(String::NumberToStringEcmaScript(f()));
     result.Append(")");
-    return result.ToString();
+    return result.ReleaseString();
   }
 
   if (!std::isfinite(m11()) || !std::isfinite(m12()) || !std::isfinite(m13()) ||
@@ -416,7 +416,7 @@ const String DOMMatrixReadOnly::toString(
   result.Append(String::NumberToStringEcmaScript(m44()));
   result.Append(")");
 
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 ScriptObject DOMMatrixReadOnly::toJSONForBinding(

@@ -211,7 +211,7 @@ String LayoutInputNode::DumpNodeTree(const LayoutInputNode* target) const {
   StringBuilder string_builder;
   string_builder.Append(".:: Layout input node tree ::.\n");
   AppendNodeToString(*this, target, &string_builder);
-  return string_builder.ToString();
+  return string_builder.ReleaseString();
 }
 
 String LayoutInputNode::DumpNodeTreeFromRoot() const {

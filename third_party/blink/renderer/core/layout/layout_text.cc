@@ -458,7 +458,7 @@ String LayoutText::PlainText() const {
             StringView(mapping->GetText(), unit.TextContentStart(),
                        unit.TextContentEnd() - unit.TextContentStart()));
       }
-      return result.ToString();
+      return result.ReleaseString();
     }
     // TODO(crbug.com/591099): Remove this branch when legacy layout is removed.
     return blink::PlainText(EphemeralRange::RangeOfContents(*GetNode()));
@@ -484,7 +484,7 @@ String LayoutText::PlainText() const {
                       .SimplifyWhiteSpace(kDoNotStripWhiteSpace);
     plain_text_builder.Append(text);
   }
-  return plain_text_builder.ToString();
+  return plain_text_builder.ReleaseString();
 }
 
 template <typename PhysicalRectCollector>
@@ -984,7 +984,7 @@ std::pair<String, TextOffsetMap> LayoutText::SecureText(const String& plain,
       offset_map.Append(offset, builder.length());
     }
   }
-  return std::make_pair(builder.ToString(), offset_map);
+  return std::make_pair(builder.ReleaseString(), offset_map);
 }
 
 void LayoutText::SetVariableLengthTransformResult(

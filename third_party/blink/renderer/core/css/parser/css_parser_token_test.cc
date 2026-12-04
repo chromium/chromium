@@ -45,7 +45,7 @@ static String RoundTripToken(String str) {
   CSSTokenizer tokenizer(str);
   StringBuilder sb;
   tokenizer.TokenizeSingle().Serialize(sb);
-  return sb.ToString();
+  return sb.ReleaseString();
 }
 
 TEST(CSSParserTokenTest, SerializeDoubles) {

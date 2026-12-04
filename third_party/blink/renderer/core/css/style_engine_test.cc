@@ -9073,7 +9073,7 @@ TEST_F(StyleEngineTest, StyleSheetCacheShortAndLongText) {
     sb.AppendNumber(i);
     sb.Append(" { margin: 10px; padding: 5px; color: blue; }\n");
   }
-  String long_text = sb.ToString();
+  String long_text = sb.ReleaseString();
   ASSERT_GE(long_text.length(), 1024u);
 
   EXPECT_EQ(nullptr, engine.FindStyleSheetContents(long_text, context));

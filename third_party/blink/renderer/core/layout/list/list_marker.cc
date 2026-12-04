@@ -151,7 +151,7 @@ void ListMarker::UpdateMarkerText(LayoutObject& marker) {
   StringBuilder marker_text_builder;
   marker_text_type_ =
       MarkerText(marker, &marker_text_builder, kWithPrefixSuffix);
-  text.SetContentString(marker_text_builder.ToString());
+  text.SetContentString(marker_text_builder.ReleaseString());
   DCHECK_NE(marker_text_type_, kNotText);
   DCHECK_NE(marker_text_type_, kUnresolved);
 }
@@ -219,14 +219,14 @@ String ListMarker::MarkerTextWithSuffix(const LayoutObject& marker) const {
   DCHECK_EQ(Get(&marker), this);
   StringBuilder text;
   MarkerText(marker, &text, kWithPrefixSuffix);
-  return text.ToString();
+  return text.ReleaseString();
 }
 
 String ListMarker::MarkerTextWithoutSuffix(const LayoutObject& marker) const {
   DCHECK_EQ(Get(&marker), this);
   StringBuilder text;
   MarkerText(marker, &text, kWithoutPrefixSuffix);
-  return text.ToString();
+  return text.ReleaseString();
 }
 
 String ListMarker::TextAlternative(const LayoutObject& marker) const {
@@ -255,7 +255,7 @@ String ListMarker::TextAlternative(const LayoutObject& marker) const {
   if (RuntimeEnabledFeatures::CSSAtRuleCounterStyleSpeakAsDescriptorEnabled()) {
     StringBuilder text;
     MarkerText(marker, &text, kAlternativeText);
-    return text.ToString();
+    return text.ReleaseString();
   }
 
   if (marker_text_type_ == kUnresolved) {

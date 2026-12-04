@@ -150,7 +150,7 @@ String StyleRecalcChange::ToString() const {
     }
   }
   builder.Append("}");
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 StyleRecalcChange::Flags StyleRecalcChange::FlagsForChildren(

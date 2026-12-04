@@ -23,7 +23,7 @@ String CSSNavigationRule::cssText() const {
   result.Append("@navigation ");
   navigation_rule_->GetNavigationQuery().GetRootExp()->SerializeTo(result);
   AppendCSSTextForItems(result);
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 void CSSNavigationRule::Reattach(StyleRuleBase* rule) {

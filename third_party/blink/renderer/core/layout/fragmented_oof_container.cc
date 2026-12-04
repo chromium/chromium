@@ -20,7 +20,7 @@ void FragmentedOofContainer::Trace(Visitor* visitor) const {
 String FragmentedOofContainer::DumpTree() const {
   StringBuilder builder;
   DumpRecursive(/*box=*/nullptr, 0, &builder);
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 void FragmentedOofContainer::ShowTree() const {

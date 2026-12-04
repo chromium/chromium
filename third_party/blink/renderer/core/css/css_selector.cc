@@ -1679,7 +1679,7 @@ String CSSSelector::SimpleSelectorTextForDebug() const {
   StringBuilder builder;
   // `scope_id` is ignored when `expand_pseudo_references` is false.
   SerializeSimpleSelector<!kExpandPseudoReferences>(builder, /*scope_id=*/0);
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 void CSSSelector::SetArgument(const AtomicString& value) {

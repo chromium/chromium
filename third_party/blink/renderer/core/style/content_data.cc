@@ -78,7 +78,7 @@ String ContentData::ConcatenateAltText(const ContentData& first_alt_data) {
       alt_text.Append(To<AltTextContentData>(content_data)->GetText());
     }
   }
-  return alt_text.ToString();
+  return alt_text.ReleaseString();
 }
 
 LayoutObject* ImageContentData::CreateLayoutObject(LayoutObject& owner) const {

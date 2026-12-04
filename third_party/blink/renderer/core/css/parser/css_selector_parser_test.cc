@@ -1563,7 +1563,7 @@ static String CreateReferenceSelectorForScopeContaining(String selector_text,
     }
     builder.Append(selector_text[i]);
   }
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 static HeapVector<CSSSelector> FlattenSelector(const CSSSelector* selector) {

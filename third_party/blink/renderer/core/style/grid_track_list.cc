@@ -35,7 +35,7 @@ String GridTrackRepeater::ToString() const {
       builder.Append("auto-fit]");
       break;
   }
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 bool GridTrackRepeater::operator==(const GridTrackRepeater& other) const {
@@ -174,7 +174,7 @@ String GridTrackList::ToString() const {
                         b.Append(repeater.ToString());
                       });
   builder.Append(" } ");
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 bool GridTrackList::HasAutoRepeater() const {

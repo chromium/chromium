@@ -228,7 +228,7 @@ String MakeLargeMultilineText() {
     }
     builder.Append("abcdefghijklmnopqrstuvwxyz0123456789");
   }
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 String WrapInDiv(const StringView& style, const StringView& content) {
@@ -238,7 +238,7 @@ String WrapInDiv(const StringView& style, const StringView& content) {
     html << " style='" << style << "'";
   }
   html << ">" << content << "</div>";
-  return html.ToString();
+  return html.ReleaseString();
 }
 }  // namespace
 

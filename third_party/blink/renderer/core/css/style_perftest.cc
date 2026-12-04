@@ -77,7 +77,7 @@ static String StripStyleTags(const String& html) {
     stripped_html.Append(html.subview(pos, style_start - pos));
     pos = style_end + 8;
   }
-  return stripped_html.ToString();
+  return stripped_html.ReleaseString();
 }
 
 static std::unique_ptr<DummyPageHolder> LoadDumpedPage(

@@ -1547,12 +1547,10 @@ String DisplayLockContext::RenderAffectingStateToString() const {
   for (int i = 0;
        i < static_cast<int>(RenderAffectingState::kNumRenderAffectingStates);
        ++i) {
-    builder.Append(RenderAffectingStateName(i));
-    builder.Append(": ");
-    builder.Append(render_affecting_state_[i] ? "true" : "false");
-    builder.Append("\n");
+    FormatTo(builder, "{}: {}", RenderAffectingStateName(i),
+             render_affecting_state_[i]);
   }
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 void DisplayLockContext::StashScrollOffsetIfAvailable() {

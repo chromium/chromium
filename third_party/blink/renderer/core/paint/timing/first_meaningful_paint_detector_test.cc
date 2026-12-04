@@ -33,7 +33,7 @@ class FirstMeaningfulPaintDetectorTest : public PaintTimingTestBase {
     for (int i = 0; i < new_elements; i++) {
       builder.Append("<span>a</span>");
     }
-    GetDocument().write(builder.ToString());
+    GetDocument().write(builder.ReleaseString());
     GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kTest);
     Detector().NotifyPaint();
   }

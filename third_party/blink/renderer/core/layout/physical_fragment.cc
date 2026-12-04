@@ -94,7 +94,7 @@ String StringForBoxType(const PhysicalFragment& fragment) {
     result.Append("children-inline");
   }
 
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 class FragmentTreeDumper {
@@ -694,7 +694,7 @@ String PhysicalFragment::DumpFragmentTree(
     string_builder.Append(".:: LayoutNG Physical Fragment Tree ::.\n");
   FragmentTreeDumper(&string_builder, flags, target)
       .Append(this, fragment_offset, indent);
-  return string_builder.ToString();
+  return string_builder.ReleaseString();
 }
 
 String PhysicalFragment::DumpFragmentTree(const LayoutObject& root,

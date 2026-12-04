@@ -184,7 +184,7 @@ DEFINE_TOKEN(BadUrl, (kBadUrlToken))
 String FromUChar32(UChar32 c) {
   StringBuilder input;
   input.Append(c);
-  return input.ToString();
+  return input.ReleaseString();
 }
 
 TEST(CSSTokenizerTest, SingleCharacterTokens) {
@@ -278,14 +278,14 @@ TEST(CSSTokenizerTest, Escapes) {
     long_escaped.Append("segment\\:");
     long_expected.Append("segment:");
   }
-  TEST_TOKENS(long_escaped.ToString(), Ident(long_expected.ToString()));
+  TEST_TOKENS(long_escaped.ToString(), Ident(long_expected.ReleaseString()));
   StringBuilder huge_escaped;
   StringBuilder huge_expected;
   for (int i = 0; i < 2000; ++i) {
     huge_escaped.Append("abcdefghijklmnop\\.");
     huge_expected.Append("abcdefghijklmnop.");
   }
-  TEST_TOKENS(huge_escaped.ToString(), Ident(huge_expected.ToString()));
+  TEST_TOKENS(huge_escaped.ToString(), Ident(huge_expected.ReleaseString()));
   // Many escaped names in one stream.
   {
     StringBuilder many;

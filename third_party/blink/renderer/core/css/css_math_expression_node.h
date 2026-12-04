@@ -1278,7 +1278,7 @@ class CORE_EXPORT RandomCacheKey : public GarbageCollected<RandomCacheKey> {
         }
         SerializeIdentifier(ua_ident, result);
       }
-      return result.ToString();
+      return result.ReleaseString();
     }
     // user specified dashed ident
     const AtomicString ident;

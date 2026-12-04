@@ -62,7 +62,7 @@ String HighlightTypeToString(HighlightLayerType type) {
     default:
       NOTREACHED();
   }
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 uint16_t HighlightLayerIndex(const HeapVector<HighlightLayer>& layers,
@@ -97,7 +97,7 @@ String HighlightLayer::ToString() const {
     result.Append(name);
     result.Append(")");
   }
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 enum PseudoId HighlightLayer::PseudoId() const {
@@ -163,31 +163,19 @@ bool HighlightRange::operator==(const HighlightRange& other) const {
 }
 
 String HighlightRange::ToString() const {
-  StringBuilder result{};
-  result.Append("[");
-  result.AppendNumber(from);
-  result.Append(",");
-  result.AppendNumber(to);
-  result.Append(")");
-  return result.ToString();
+  return Format("[{},{})", from, to);
 }
 
 String HighlightEdge::ToString() const {
   StringBuilder result{};
   if (edge_type == HighlightEdgeType::kStart) {
-    result.Append("<");
-    result.AppendNumber(Offset());
-    result.Append(" ");
+    FormatTo(result, "<{} ", Offset());
   }
-  result.AppendNumber(layer_index);
-  result.Append(":");
-  result.Append(HighlightTypeToString(layer_type));
+  FormatTo(result, "{}:{}", layer_index, HighlightTypeToString(layer_type));
   if (edge_type == HighlightEdgeType::kEnd) {
-    result.Append(" ");
-    result.AppendNumber(Offset());
-    result.Append(">");
+    FormatTo(result, " {}>", Offset());
   }
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 unsigned HighlightEdge::Offset() const {
@@ -233,13 +221,8 @@ HighlightDecoration::HighlightDecoration(HighlightLayerType type,
       highlight_override_color(override_color) {}
 
 String HighlightDecoration::ToString() const {
-  StringBuilder result{};
-  result.AppendNumber(layer_index);
-  result.Append(":");
-  result.Append(HighlightTypeToString(type));
-  result.Append(" ");
-  result.Append(range.ToString());
-  return result.ToString();
+  return Format("{}:{} {}", layer_index, HighlightTypeToString(type),
+                range.ToString());
 }
 
 bool HighlightDecoration::operator==(const HighlightDecoration& other) const {
@@ -248,13 +231,8 @@ bool HighlightDecoration::operator==(const HighlightDecoration& other) const {
 }
 
 String HighlightBackground::ToString() const {
-  StringBuilder result{};
-  result.AppendNumber(layer_index);
-  result.Append(":");
-  result.Append(HighlightTypeToString(type));
-  result.Append(" ");
-  result.Append(color.SerializeAsCSSColor());
-  return result.ToString();
+  return Format("{}:{} {}", layer_index, HighlightTypeToString(type),
+                color.SerializeAsCSSColor());
 }
 
 bool HighlightBackground::operator==(const HighlightBackground& other) const {
@@ -263,13 +241,8 @@ bool HighlightBackground::operator==(const HighlightBackground& other) const {
 }
 
 String HighlightTextShadow::ToString() const {
-  StringBuilder result{};
-  result.AppendNumber(layer_index);
-  result.Append(":");
-  result.Append(HighlightTypeToString(type));
-  result.Append(" ");
-  result.Append(current_color.SerializeAsCSSColor());
-  return result.ToString();
+  return Format("{}:{} {}", layer_index, HighlightTypeToString(type),
+                current_color.SerializeAsCSSColor());
 }
 
 bool HighlightTextShadow::operator==(const HighlightTextShadow& other) const {
@@ -344,7 +317,7 @@ String HighlightPart::ToString() const {
       result.Append(text_shadows[i].ToString());
     }
   }
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 bool HighlightPart::operator==(const HighlightPart& other) const {

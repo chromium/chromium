@@ -33,7 +33,7 @@ String ToString(InlineItemResults line, InlineNode node) {
     builder.Append(
         StringView(text, item_result.StartOffset(), item_result.Length()));
   }
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 class LineBreakerTest : public RenderingTest {
@@ -176,7 +176,7 @@ class LineBreakerTest : public RenderingTest {
             StringView(text, item_result.StartOffset(), item_result.Length()));
       }
     }
-    return builder.ToString();
+    return builder.ReleaseString();
   }
 
   Vector<LineBreaker::WhitespaceState> trailing_whitespaces_;

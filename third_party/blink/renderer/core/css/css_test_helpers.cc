@@ -165,8 +165,8 @@ void DeclareProperty(Document& document,
 
   builder.Append(" }");
 
-  auto* rule =
-      DynamicTo<StyleRuleProperty>(ParseRule(document, builder.ToString()));
+  auto* rule = DynamicTo<StyleRuleProperty>(
+      ParseRule(document, builder.ReleaseString()));
   if (!rule) {
     return;
   }
@@ -395,7 +395,7 @@ String ToString(const PseudoIdFlags& flags) {
 
   builder.Append("]");
 
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 }  // namespace css_test_helpers

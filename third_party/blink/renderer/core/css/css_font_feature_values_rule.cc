@@ -127,7 +127,7 @@ String CSSFontFeatureValuesRule::cssText() const {
                   font_feature_values_rule_->GetCharacterVariant());
   append_category("styleset", font_feature_values_rule_->GetStyleset());
   result.Append("}");
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 void CSSFontFeatureValuesRule::Reattach(StyleRuleBase* rule) {

@@ -306,7 +306,7 @@ String TableBorders::DumpEdges() {
     }
     edge_string.Append('\n');
   }
-  return edge_string.ToString();
+  return edge_string.ReleaseString();
 }
 
 void TableBorders::ShowEdges() {

@@ -138,7 +138,7 @@ String QuoteAndEscapeNonPrintables(const String& s) {
     }
   }
   result.Append('"');
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 StringBuilder& operator<<(StringBuilder& ts, const Color& c) {
@@ -640,7 +640,7 @@ static String NodePosition(Node* node) {
     }
   }
 
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 static void WriteSelection(StringBuilder& ts, const LayoutObject* o) {

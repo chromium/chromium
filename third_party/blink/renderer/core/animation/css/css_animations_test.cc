@@ -787,7 +787,7 @@ String GenerateTransitionHTMLFrom(const FlagData& data) {
   FormatTo(builder, "#test.after {{ {}:{}; }}", property, after);
   builder.Append("</style>");
   builder.Append("<div id=test class=before>Test</div>");
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 String GenerateCSSAnimationHTMLFrom(const FlagData& data) {
@@ -804,7 +804,7 @@ String GenerateCSSAnimationHTMLFrom(const FlagData& data) {
   builder.Append("#test.after { animation:anim 1s; }");
   builder.Append("</style>");
   builder.Append("<div id=test>Test</div>");
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 }  // namespace

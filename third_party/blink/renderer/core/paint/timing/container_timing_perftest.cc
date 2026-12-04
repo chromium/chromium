@@ -79,7 +79,7 @@ String GenerateNestedHTML(size_t container_depth, size_t non_container_depth) {
     }
     html.Append("</div>");  // ct_root
   }
-  return html.ToString();
+  return html.ReleaseString();
 }
 
 // A container timing root holding `image_count` <img> elements. Real <img>s,
@@ -92,7 +92,7 @@ String GenerateImagesHTML(size_t image_count) {
     FormatTo(html, "<img id='image_{}' style='width:10px;height:10px'>", i);
   }
   html.Append("</div>");
-  return html.ToString();
+  return html.ReleaseString();
 }
 
 // Per-image attribution: each lap paints a different image, where the depth

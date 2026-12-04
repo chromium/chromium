@@ -63,7 +63,7 @@ class SvgHitTestPerfTest : public RenderingTest {
 
     html.Append("</svg>");
 
-    SetBodyInnerHTML(html.ToString());
+    SetBodyInnerHTML(html.ReleaseString());
   }
 
   void RunTest(const std::string& story,

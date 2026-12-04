@@ -4,16 +4,12 @@
 
 #include "third_party/blink/renderer/core/layout/geometry/bfc_rect.h"
 
-#include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
 namespace blink {
 
 String BfcRect::ToString() const {
-  StringBuilder buidler;
-  buidler.Append(start_offset.ToString());
-  buidler.Append('+');
-  buidler.Append(end_offset.ToString());
-  return buidler.ToString();
+  return StrCat({start_offset.ToString(), "+", end_offset.ToString()});
 }
 
 std::ostream& operator<<(std::ostream& os, const BfcRect& value) {

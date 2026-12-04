@@ -346,7 +346,7 @@ static String ComputeUniqueSelector(const LayoutObject* anchor_object) {
     return String();
   }
 
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 static PhysicalRect GetVisibleRect(ScrollableArea* scroller) {
