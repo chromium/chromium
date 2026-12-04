@@ -3676,6 +3676,11 @@
       name: "ForceReduceMotion",
     },
     {
+      // Kill switch for early formdata/dialog blocking. crbug.com/574302196.
+      name: "FormSubmissionSandboxCheckBeforeFormData",
+      status: "stable",
+    },
+    {
       // Flag for rolling out the standardized behavior where fetch calls are
       // rejected with the reason provided to the abort controller, if one was
       // provided. See crbug.com/502133195

@@ -51,7 +51,12 @@
 #include "third_party/blink/public/web/web_testing_support.h"
 #include "third_party/blink/public/web/web_view.h"
 #include "third_party/blink/public/web/web_view_client.h"
+#include "third_party/blink/renderer/core/dom/dom_implementation.h"
+#include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
+#include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/editing/commands/typing_command.h"
+#include "third_party/blink/renderer/core/event_type_names.h"
+#include "third_party/blink/renderer/core/execution_context/security_context.h"
 #include "third_party/blink/renderer/core/exported/web_view_impl.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
@@ -67,16 +72,20 @@
 #include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
 #include "third_party/blink/renderer/core/html/forms/mock_file_chooser.h"
 #include "third_party/blink/renderer/core/html/forms/text_control_element.h"
+#include "third_party/blink/renderer/core/html/html_dialog_element.h"
+#include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/input_type_names.h"
 #include "third_party/blink/renderer/core/loader/empty_clients.h"
 #include "third_party/blink/renderer/core/loader/frame_load_request.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/page/scoped_page_pauser.h"
 #include "third_party/blink/renderer/core/script/classic_script.h"
+#include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/language.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 
 // To avoid conflicts with the CreateWindow macro from the Windows SDK...
@@ -188,11 +197,173 @@ class FormSubmissionTest : public PageTestBase {
  protected:
   void SetUp() override {
     chrome_client_ = MakeGarbageCollected<NewWindowUrlCapturingChromeClient>();
-    SetupPageWithClients(chrome_client_);
+    SetupPageWithClients(chrome_client_,
+                         MakeGarbageCollected<SingleChildLocalFrameClient>());
+  }
+
+  void SandboxForms() {
+    GetFrame().DomWindow()->GetSecurityContext().SetSandboxFlags(
+        network::mojom::blink::WebSandboxFlags::kForms);
   }
 
   Persistent<NewWindowUrlCapturingChromeClient> chrome_client_;
 };
+
+class FormSubmissionSandboxTest : public FormSubmissionTest,
+                                  public testing::WithParamInterface<bool> {};
+
+class RemoveNodeListener final : public NativeEventListener {
+ public:
+  explicit RemoveNodeListener(Node* node) : node_(node) {}
+
+  void Invoke(ExecutionContext*, Event*) override { node_->remove(); }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(node_);
+    NativeEventListener::Trace(visitor);
+  }
+
+ private:
+  Member<Node> node_;
+};
+
+class MoveNodeListener final : public NativeEventListener {
+ public:
+  MoveNodeListener(Node* node, Node* new_parent)
+      : node_(node), new_parent_(new_parent) {}
+
+  void Invoke(ExecutionContext*, Event*) override {
+    new_parent_->appendChild(node_);
+  }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(node_);
+    visitor->Trace(new_parent_);
+    NativeEventListener::Trace(visitor);
+  }
+
+ private:
+  Member<Node> node_;
+  Member<Node> new_parent_;
+};
+
+// form.submit() skips the submit event, but must still honor a sandbox without
+// allow-forms before creating the target window. crbug.com/574302196
+TEST_P(FormSubmissionSandboxTest, SandboxedSubmitDoesNotCreateWindow) {
+  ScopedFormSubmissionSandboxCheckBeforeFormDataForTest scoped_feature(
+      GetParam());
+  SetHtmlInnerHTML(
+      "<form id='form' method='POST' action='https://internal.test/' "
+      "target='_blank'>"
+      "<input id='input' name='foo' value='bar'>"
+      "</form>");
+  SandboxForms();
+  auto* form = To<HTMLFormElement>(GetElementById("form"));
+  auto* input = GetElementById("input");
+  form->addEventListener(event_type_names::kFormdata,
+                         MakeGarbageCollected<RemoveNodeListener>(input));
+
+  SubmitForm(*form);
+  // With the early check disabled, formdata runs before the target safety
+  // check.
+  EXPECT_EQ(GetParam(), input->isConnected());
+  EXPECT_TRUE(chrome_client_->GetLastUrl().IsEmpty());
+}
+
+TEST_P(FormSubmissionSandboxTest,
+       FormDataListenerAdoptingIntoSandboxDoesNotCreateWindow) {
+  ScopedFormSubmissionSandboxCheckBeforeFormDataForTest scoped_feature(
+      GetParam());
+  SetHtmlInnerHTML(
+      "<iframe id='iframe'></iframe>"
+      "<form id='form' action='https://internal.test/' target='_blank'>"
+      "<input name='foo' value='bar'>"
+      "</form>");
+  auto* iframe = To<HTMLIFrameElement>(GetElementById("iframe"));
+  Document* sandboxed_document = iframe->contentDocument();
+  ASSERT_TRUE(sandboxed_document);
+  ASSERT_TRUE(sandboxed_document->GetFrame());
+  sandboxed_document->domWindow()->GetSecurityContext().SetSandboxFlags(
+      network::mojom::blink::WebSandboxFlags::kForms);
+  auto* form = To<HTMLFormElement>(GetElementById("form"));
+  form->addEventListener(
+      event_type_names::kFormdata,
+      MakeGarbageCollected<MoveNodeListener>(form, sandboxed_document->body()));
+
+  SubmitForm(*form);
+  EXPECT_EQ(sandboxed_document, &form->GetDocument());
+  EXPECT_TRUE(form->isConnected());
+  EXPECT_TRUE(chrome_client_->GetLastUrl().IsEmpty());
+}
+
+TEST_P(FormSubmissionSandboxTest,
+       SandboxedDialogSubmissionRespectsFeatureFlag) {
+  ScopedFormSubmissionSandboxCheckBeforeFormDataForTest scoped_feature(
+      GetParam());
+  SetHtmlInnerHTML(
+      "<dialog id='dialog' open>"
+      "<form id='form' method='dialog'></form>"
+      "</dialog>");
+  SandboxForms();
+  auto* dialog = To<HTMLDialogElement>(GetElementById("dialog"));
+
+  SubmitForm(*To<HTMLFormElement>(GetElementById("form")));
+  EXPECT_EQ(GetParam(), dialog->IsOpen());
+}
+
+INSTANTIATE_TEST_SUITE_P(All, FormSubmissionSandboxTest, testing::Bool());
+
+TEST_F(FormSubmissionTest, FormDataListenerRemovingFormDoesNotCreateWindow) {
+  SetHtmlInnerHTML(
+      "<form id='form' action='https://internal.test/' target='_blank'>"
+      "<input name='foo' value='bar'>"
+      "</form>");
+  auto* form = To<HTMLFormElement>(GetElementById("form"));
+  form->addEventListener(event_type_names::kFormdata,
+                         MakeGarbageCollected<RemoveNodeListener>(form));
+
+  SubmitForm(*form);
+  EXPECT_FALSE(form->isConnected());
+  EXPECT_TRUE(chrome_client_->GetLastUrl().IsEmpty());
+}
+
+TEST_F(FormSubmissionTest, FormDataListenerDetachingFrameDoesNotCrash) {
+  SetHtmlInnerHTML("<iframe id='iframe'></iframe>");
+  auto* iframe = To<HTMLIFrameElement>(GetElementById("iframe"));
+  Document* child_document = iframe->contentDocument();
+  ASSERT_TRUE(child_document);
+  child_document->body()->SetInnerHTMLWithoutTrustedTypes(
+      "<form id='form' action='https://internal.test/' target='_blank'>"
+      "<input name='foo' value='bar'>"
+      "</form>");
+  auto* form =
+      To<HTMLFormElement>(child_document->getElementById(AtomicString("form")));
+  form->addEventListener(event_type_names::kFormdata,
+                         MakeGarbageCollected<RemoveNodeListener>(iframe));
+
+  SubmitForm(*form);
+  EXPECT_FALSE(child_document->GetFrame());
+  EXPECT_TRUE(chrome_client_->GetLastUrl().IsEmpty());
+}
+
+TEST_F(FormSubmissionTest, FormDataListenerMovingFormToOtherDocumentCancels) {
+  SetHtmlInnerHTML(
+      "<form id='form' action='https://internal.test/' target='_blank'>"
+      "<input name='foo' value='bar'>"
+      "</form>");
+  auto* form = To<HTMLFormElement>(GetElementById("form"));
+  Document* other_document =
+      GetDocument().implementation().createHTMLDocument();
+  ASSERT_FALSE(other_document->GetFrame());
+  form->addEventListener(
+      event_type_names::kFormdata,
+      MakeGarbageCollected<MoveNodeListener>(form, other_document->body()));
+
+  SubmitForm(*form);
+  EXPECT_EQ(other_document, &form->GetDocument());
+  EXPECT_TRUE(form->isConnected());
+  EXPECT_TRUE(chrome_client_->GetLastUrl().IsEmpty());
+}
 
 TEST_F(FormSubmissionTest, FormGetSubmissionNewFrameUrlTest) {
   SetHtmlInnerHTML(

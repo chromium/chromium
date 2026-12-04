@@ -321,6 +321,11 @@ FormSubmission* FormSubmission::Create(HTMLFormElement* form,
     return nullptr;
   }
 
+  // A 'formdata' handler may have adopted the form into a sandboxed document.
+  if (form->CheckAndReportErrorIfSubmissionBlockedBySandbox()) {
+    return nullptr;
+  }
+
   scoped_refptr<EncodedFormData> form_data;
   String boundary;
 
