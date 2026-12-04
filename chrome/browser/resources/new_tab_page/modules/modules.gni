@@ -39,7 +39,7 @@ modules_web_component_files =
     ] + authentication_web_component_files + calendar_web_component_files +
     file_suggestion_web_component_files + launchpad_web_component_files +
     most_relevant_tab_resumption_web_component_files +
-    tab_groups_web_component_files
+    tab_groups_web_component_files + widget_platform_web_component_files
 
 modules_css_files = [
                       "modules/info_dialog.css",

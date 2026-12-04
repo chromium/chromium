@@ -241,6 +241,11 @@ IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, ModulesV2) {
   RunTest("new_tab_page/modules/modules_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, WidgetPlatform) {
+  RunTest("new_tab_page/modules/widget_platform/widget_platform_test.js",
+          "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, ModuleHeaderV2) {
   RunTest("new_tab_page/modules/module_header_test.js", "mocha.run()");
 }

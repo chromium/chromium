@@ -5,6 +5,7 @@
 import 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
 import 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import './module_wrapper.js';
+import './widget_platform/widget_platform.js';
 
 import type {CrToastElement} from 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
 import {assert} from 'chrome://resources/js/assert.js';
@@ -62,7 +63,6 @@ declare global {
 
 export interface ModulesElement {
   $: {
-    container: HTMLElement,
     undoToast: CrToastElement,
     undoToastMessage: HTMLElement,
   };
@@ -116,6 +116,8 @@ export class ModulesElement extends ModulesElementBase {
 
   accessor modulesShownToUser: boolean = false;
   accessor containerWidth: number|null = null;
+  protected readonly widgetPlatformEnabled_: boolean =
+      loadTimeData.getBoolean('widgetPlatformEnabled');
   private waitToLoadModules_: boolean =
       loadTimeData.getBoolean('waitToLoadModules');
   accessor moduleInstances_: ModuleInstance[] = [];
@@ -145,7 +147,8 @@ export class ModulesElement extends ModulesElementBase {
   override connectedCallback() {
     super.connectedCallback();
 
-    if (!loadTimeData.getBoolean('enableThreadsRail')) {
+    if (!this.widgetPlatformEnabled_ &&
+        !loadTimeData.getBoolean('enableThreadsRail')) {
       const widths: Set<number> = new Set();
       for (let i = 0; i < SUPPORTED_MODULE_WIDTHS.length; i++) {
         const namedWidth = SUPPORTED_MODULE_WIDTHS[i]!;
@@ -256,6 +259,9 @@ export class ModulesElement extends ModulesElementBase {
 
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
+    if (this.widgetPlatformEnabled_) {
+      return;
+    }
     if (!loadTimeData.getBoolean('enableThreadsRail')) {
       this.availableWidth_ =
           this.computeAvailableWidth_(document.body.clientWidth);
@@ -485,7 +491,7 @@ export class ModulesElement extends ModulesElementBase {
                 !this.disabledModules_.ids.includes(instance.descriptor.id));
 
     this.modulesShownToUser = visibleModuleInstances.length !== 0;
-    if (visibleModuleInstances.length === 0) {
+    if (this.widgetPlatformEnabled_ || visibleModuleInstances.length === 0) {
       return;
     }
 
@@ -528,10 +534,18 @@ export class ModulesElement extends ModulesElementBase {
     }
   }
 
+  private getModuleWrapperFromEvent_(e: Event): ModuleWrapperElement {
+    const wrapper =
+        e.composedPath().find(
+            el => el instanceof HTMLElement &&
+                el.tagName === 'NTP-MODULE-WRAPPER') as ModuleWrapperElement |
+        undefined;
+    assert(wrapper);
+    return wrapper;
+  }
+
   protected onDisableModule_(e: DisableModuleEvent) {
-    const moduleWrapper =
-        (e.target! as HTMLElement).parentNode as ModuleWrapperElement;
-    assert(moduleWrapper);
+    const moduleWrapper = this.getModuleWrapperFromEvent_(e);
     const module = moduleWrapper.module;
     assert(module);
     const id = module.descriptor.id;
@@ -563,11 +577,11 @@ export class ModulesElement extends ModulesElementBase {
    *     message to show in the toast.
    */
   protected onDismissModuleInstance_(e: DismissModuleInstanceEvent) {
-    const wrapper =
-        ((e.target! as HTMLElement).parentNode as ModuleWrapperElement);
-    const index = Array.from(wrapper.parentNode!.children).indexOf(wrapper);
-    const module = this.moduleInstances_[index];
+    const wrapper = this.getModuleWrapperFromEvent_(e);
+    const module = wrapper.module;
     assert(module);
+    const index = this.moduleInstances_.indexOf(module);
+    assert(index !== -1);
     this.moduleInstances_ = this.moduleInstances_.toSpliced(index, 1);
 
     const restoreCallback = e.detail.restoreCallback;

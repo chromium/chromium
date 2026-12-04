@@ -1,0 +1,54 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #import=chrome://resources/cr_elements/cr_hidden_style_lit.css.js
+ * #import=chrome://resources/cr_elements/cr_shared_vars.css.js
+ * #include=cr-hidden-style-lit
+ * #css_wrapper_metadata_end */
+
+:host {
+  display: block;
+  margin-top: 8px;
+}
+
+#frame {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+#grid {
+  align-items: start;
+  display: grid;
+  gap: var(--ntp-grid-gap, 8px);
+  grid-auto-flow: row;
+  grid-template-columns:
+      repeat(var(--ntp-grid-cols, 3), var(--ntp-grid-column-width, 312px));
+  justify-content: center;
+  position: relative;
+}
+
+.grid-item {
+  background-color: var(--color-new-tab-page-module-background);
+  border-radius: var(--ntp-module-border-radius);
+  box-sizing: border-box;
+  display: block;
+  height: fit-content;
+  position: relative;
+  width: var(--ntp-grid-column-width, 312px);
+}
+
+.grid-item > ntp-module-wrapper {
+  width: 100%;
+}
+
+@media (forced-colors: active) {
+  .grid-item {
+    outline: var(--cr-border-hcm);
+  }
+}

@@ -7,4 +7,10 @@ widget_platform_ts_files = [
   "modules/widget_platform/onboarding_banner.ts",
 ]
 
-widget_platform_css_files = [ "modules/widget_platform/onboarding_banner.css" ]
+widget_platform_web_component_files =
+    [ "modules/widget_platform/widget_platform.ts" ]
+
+widget_platform_css_files = [
+  "modules/widget_platform/onboarding_banner.css",
+  "modules/widget_platform/widget_platform.css",
+]
