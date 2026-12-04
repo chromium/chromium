@@ -209,7 +209,8 @@ Node::InsertionNotificationRequest HTMLVideoElement::InsertedInto(
   if (RuntimeEnabledFeatures::LazyLoadVideoAndAudioEnabled() &&
       poster_deferred_for_lazy_load_ &&
       GetLazyMediaLoadState() == LazyMediaLoadState::kNone &&
-      !HasMediaSources() && GetDocument().GetFrame()) {
+      !HasMediaSources() && !GetWebMediaPlayer() && !HasMediaSource() &&
+      !LoadIsDeferred() && GetDocument().GetFrame()) {
     SetLazyMediaLoadState(LazyMediaLoadState::kDeferred);
     LazyMediaHelper::StartMonitoring(this);
   }
@@ -310,7 +311,9 @@ void HTMLVideoElement::UpdatePosterImageInternal() {
     // starting lazy load monitoring. Start monitoring here so the poster loads
     // when the element becomes visible. Also set the deferred state so
     // LoadDeferredMediaIfNeeded doesn't return early.
-    if (!HasMediaSources() && GetDocument().GetFrame()) {
+    if (GetLazyMediaLoadState() == LazyMediaLoadState::kNone &&
+        !HasMediaSources() && !GetWebMediaPlayer() && !HasMediaSource() &&
+        !LoadIsDeferred() && GetDocument().GetFrame()) {
       SetLazyMediaLoadState(LazyMediaLoadState::kDeferred);
       LazyMediaHelper::StartMonitoring(this);
     }
