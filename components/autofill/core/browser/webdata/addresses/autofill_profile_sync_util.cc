@@ -349,7 +349,7 @@ AutofillProfile CreateAutofillProfileFromValidSpecifics(
   std::u16string country_name_or_code =
       base::ASCIIToUTF16(specifics.address_home_country());
   std::string country_code =
-      CountryNames::GetInstance()->GetCountryCode(country_name_or_code);
+      CountryNames::GetInstance().GetCountryCode(country_name_or_code);
 
   AutofillProfile profile(specifics.guid(),
                           AutofillProfile::RecordType::kLocalOrSyncable,

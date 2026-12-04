@@ -5,7 +5,6 @@
 #include "components/autofill/core/browser/geo/country_names.h"
 
 #include <map>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -14,11 +13,9 @@
 #include "base/i18n/case_conversion.h"
 #include "base/i18n/icubridge/default_icu_locale.h"
 #include "base/i18n/language_tag.h"
-#include "base/i18n/rtl.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
-#include "base/synchronization/lock.h"
 #include "build/build_config.h"
 #include "components/autofill/core/browser/geo/country_data.h"
 #include "components/autofill/core/browser/geo/country_names_for_locale.h"
@@ -68,18 +65,16 @@ std::map<std::string, std::string> GetCommonNames() {
 }  // namespace
 
 // static
-CountryNames* CountryNames::GetInstance() {
+const CountryNames& CountryNames::GetInstance() {
   static base::NoDestructor<CountryNames> instance(
       base::i18n::GetDefaultIcuLocale());
-  return instance.get();
+  return *instance;
 }
 
 CountryNames::CountryNames(const base::i18n::LanguageTag& locale)
-    : application_locale_(locale),
-      country_names_for_default_locale_(kDefaultLocale),
+    : country_names_for_default_locale_(kDefaultLocale),
       country_names_for_application_locale_(locale),
-      common_names_(GetCommonNames()),
-      localized_country_names_cache_(10) {}
+      common_names_(GetCommonNames()) {}
 
 CountryNames::~CountryNames() = default;
 
@@ -106,35 +101,6 @@ const std::string& CountryNames::GetCountryCode(
 
   // Finally, check country names localized to US English, unless done already.
   return country_names_for_default_locale_.GetCountryCode(country);
-}
-
-const std::string& CountryNames::GetCountryCodeForLocalizedCountryName(
-    std::u16string_view country,
-    const base::i18n::LanguageTag& locale) {
-  // Do an unconditional lookup using the default and app_locale.
-  // Chances are that the name of the country matches the localized one.
-  const std::string& localized_result = GetCountryCode(country);
-  if (!localized_result.empty()) {
-    return localized_result;
-  }
-  // Terminate if the locale matches the default ones.
-  if (locale == application_locale_ || locale == kDefaultLocale) {
-    return localized_result;
-  }
-  // Acquire a lock for the localization cache.
-  base::AutoLock lock(localized_country_names_cache_lock_);
-
-  // Lookup the CountryName for the locale in the cache.
-  auto iter = localized_country_names_cache_.Get(locale);
-  if (iter != localized_country_names_cache_.end()) {
-    return iter->second.GetCountryCode(country);
-  }
-
-  // Put the country names for the locale into the cache.
-  auto it =
-      localized_country_names_cache_.Put(locale, CountryNamesForLocale(locale));
-  const CountryNamesForLocale& country_names_for_locale = it->second;
-  return country_names_for_locale.GetCountryCode(country);
 }
 
 }  // namespace autofill

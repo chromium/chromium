@@ -37,18 +37,12 @@ std::string CountryInfo::GetCountryCode() const {
   return country_code_;
 }
 
-bool CountryInfo::SetCountryFromCountryName(
-    std::u16string_view value,
-    const base::i18n::LanguageTag& app_locale) {
+bool CountryInfo::SetCountryFromCountryName(std::u16string_view value) {
   if (value.empty()) {
     return false;
   }
-  if (CountryNames* country_names = CountryNames::GetInstance()) {
-    country_code_ =
-        country_names->GetCountryCodeForLocalizedCountryName(value, app_locale);
-    return !country_code_.empty();
-  }
-  return false;
+  country_code_ = CountryNames::GetInstance().GetCountryCode(value);
+  return !country_code_.empty();
 }
 
 bool CountryInfo::SetCountryFromCountryCode(std::u16string_view value) {

@@ -18,7 +18,7 @@ constexpr base::i18n::LanguageTag kAppLocaleUS =
 // name.
 TEST(CountryInfoTest, SetNameReadName) {
   CountryInfo country;
-  country.SetCountryFromCountryName(u"Germany", kAppLocaleUS);
+  country.SetCountryFromCountryName(u"Germany");
   EXPECT_EQ(country.GetCountryName(kAppLocaleUS), u"Germany");
 }
 
@@ -26,7 +26,7 @@ TEST(CountryInfoTest, SetNameReadName) {
 // name.
 TEST(CountryInfoTest, SetNameReadCode) {
   CountryInfo country;
-  country.SetCountryFromCountryName(u"Germany", kAppLocaleUS);
+  country.SetCountryFromCountryName(u"Germany");
   EXPECT_EQ(country.GetCountryCode(), "DE");
 }
 

@@ -36,10 +36,9 @@ class CountryInfo {
   // Returns the stored country code, in the two-letter ISO-3166 format.
   std::string GetCountryCode() const;
 
-  // Returns true if `country_code_` is set according to `country_name` and
-  // `app_locale`, i.e. the write ioperation s successful, and false otherwise.
-  bool SetCountryFromCountryName(std::u16string_view country_name,
-                                 const base::i18n::LanguageTag& app_locale);
+  // Returns true if `country_code_` is set according to `country_name`, i.e.
+  // the write operation is successful, and false otherwise.
+  bool SetCountryFromCountryName(std::u16string_view country_name);
   // Returns true if `country_code_` is set according to `country_code`, i.e.
   // the write operation is successful, and false otherwise.
   bool SetCountryFromCountryCode(std::u16string_view country_code);

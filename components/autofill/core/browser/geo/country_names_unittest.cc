@@ -72,36 +72,6 @@ TEST(CountryNamesTest, GetCountryCode_EnUsFallback) {
   EXPECT_EQ(es_names.GetCountryCode(u"USA"), "US");
 }
 
-TEST(CountryNamesTest, GetCountryCodeForLocalizedCountryName) {
-  // Initialize with the default locale.
-  TestCountryNames names(base::i18n::GetKnownLanguageTag("en-US"));
-  constexpr base::i18n::LanguageTag kDe = base::i18n::GetKnownLanguageTag("de");
-  constexpr base::i18n::LanguageTag kNl = base::i18n::GetKnownLanguageTag("nl");
-  EXPECT_EQ(names.GetCountryCodeForLocalizedCountryName(u"Armenien", kDe),
-            "AM");
-  // Check that there is no cache by requesting the same result twice.
-  EXPECT_EQ(names.GetCountryCodeForLocalizedCountryName(u"Armenien", kDe),
-            "AM");
-  EXPECT_EQ(names.GetCountryCodeForLocalizedCountryName(u"Azerbeidzjan", kNl),
-            "AZ");
-}
-
-TEST(CountryNamesTest, GetCachedCountryCodeForLocalizedCountryName) {
-  // Initialize with the default locale.
-  TestCountryNames names(base::i18n::GetKnownLanguageTag("en-US"));
-  constexpr base::i18n::LanguageTag kDe = base::i18n::GetKnownLanguageTag("de");
-
-  // Verify that the entry is not cached.
-  EXPECT_FALSE(names.IsCountryNamesForLocaleCachedForTesting(kDe));
-
-  // Make a lookup of the entry that should result in a cache write.
-  EXPECT_EQ(names.GetCountryCodeForLocalizedCountryName(u"Armenien", kDe),
-            "AM");
-
-  // Verify that the entry is cached.
-  EXPECT_TRUE(names.IsCountryNamesForLocaleCachedForTesting(kDe));
-}
-
 TEST(CountryNamesTest, GetCountryCode_EmptyString) {
   TestCountryNames en_us_names(base::i18n::GetKnownLanguageTag("en-US"));
   EXPECT_EQ(en_us_names.GetCountryCode(u""), "");

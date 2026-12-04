@@ -642,7 +642,7 @@ static std::string JNI_PersonalDataManager_GetBasicCardIssuerNetwork(
 // the application locale, or an empty string.
 static std::string JNI_PersonalDataManager_ToCountryCode(
     const std::u16string& country_name) {
-  return CountryNames::GetInstance()->GetCountryCode(country_name);
+  return CountryNames::GetInstance().GetCountryCode(country_name);
 }
 
 static int64_t JNI_PersonalDataManager_Init(JNIEnv* env,

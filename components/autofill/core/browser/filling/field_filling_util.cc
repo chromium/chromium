@@ -298,7 +298,7 @@ std::optional<SelectOption> GetCountrySelectControlOption(
           GetSelectControlOption(value, field_options, failure_to_fill)) {
     return select_control_option;
   }
-  std::string country_code = CountryNames::GetInstance()->GetCountryCode(value);
+  std::string country_code = CountryNames::GetInstance().GetCountryCode(value);
   if (country_code.empty()) {
     if (failure_to_fill) {
       *failure_to_fill += "Cannot fill empty country code. ";
@@ -325,9 +325,9 @@ std::optional<SelectOption> GetCountrySelectControlOption(
   for (const SelectOption& option : field_options) {
     // Canonicalize each <option> value to a country code, and compare to the
     // target country code.
-    if (country_code == CountryNames::GetInstance()->GetCountryCode(
+    if (country_code == CountryNames::GetInstance().GetCountryCode(
                             strip_phone_country_code(option.value)) ||
-        country_code == CountryNames::GetInstance()->GetCountryCode(
+        country_code == CountryNames::GetInstance().GetCountryCode(
                             strip_phone_country_code(option.text))) {
       return option;
     }

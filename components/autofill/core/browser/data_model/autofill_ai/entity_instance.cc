@@ -363,9 +363,9 @@ void AttributeInstance::SetInfo(
       absl::Overload{
           [&](CountryInfo& country) {
             // We assume that the given `value` is either a valid country code
-            // or a valid country name localized to the provided `app_locale`.
+            // or a valid country name localized to the application locale.
             if (!country.SetCountryFromCountryCode(value) &&
-                !country.SetCountryFromCountryName(value, app_locale)) {
+                !country.SetCountryFromCountryName(value)) {
               // In case `value` turns out to be neither of the two options
               // mentioned above, we reset the country value to indicate
               // failure.

@@ -23,7 +23,6 @@
 #include "base/containers/span.h"
 #include "base/debug/alias.h"
 #include "base/debug/dump_without_crashing.h"
-#include "base/i18n/language_tag.h"
 #include "base/no_destructor.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
@@ -310,8 +309,7 @@ std::string CaptureTypeWithPatternOptional(
       type, base::StrCat(base::span(pattern_span_initializer_list)));
 }
 
-std::string ParseCountry(std::u16string_view value,
-                         const base::i18n::LanguageTag& app_locale) {
+std::string ParseCountry(std::u16string_view value) {
   if (value.empty()) {
     return std::string();
   }
@@ -333,11 +331,7 @@ std::string ParseCountry(std::u16string_view value,
   // a site incorrectly uses a full name (e.g., "Germany") in a code field
   // (the fallback) or just provides a name (e.g., autocomplete="country").
   // If there was no valid country name, returns an empty string.
-  if (CountryNames* country_names = CountryNames::GetInstance()) {
-    return country_names->GetCountryCodeForLocalizedCountryName(value,
-                                                                app_locale);
-  }
-  return std::string();
+  return CountryNames::GetInstance().GetCountryCode(value);
 }
 
 bool AreStringTokenEquivalent(std::u16string_view one,
