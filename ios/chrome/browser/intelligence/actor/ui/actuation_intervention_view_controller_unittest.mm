@@ -17,16 +17,19 @@
 @interface FakeActuationInterventionMutator
     : NSObject <ActuationInterventionMutator>
 @property(nonatomic, strong) ActuationInterventionAction* triggeredAction;
+@property(nonatomic, copy) NSString* submittedText;
+@property(nonatomic, strong) ActuationInterventionData* answeredIntervention;
 @end
 
 @implementation FakeActuationInterventionMutator
 - (void)didTriggerInterventionAction:(ActuationInterventionAction*)action {
-  _triggeredAction = action;
+  self.triggeredAction = action;
 }
 
 - (void)didSubmitText:(NSString*)text
       forIntervention:(ActuationInterventionData*)intervention {
-  // No-op.
+  self.submittedText = text;
+  self.answeredIntervention = intervention;
 }
 @end
 
@@ -148,6 +151,22 @@ TEST_F(ActuationInterventionViewControllerTest, TestFittingHeight) {
   [consumer() setIntervention:nil];
   EXPECT_EQ([view_controller_ fittingHeight], 0.0);
   EXPECT_EQ(fake_delegate_.heightChangeCount, 2u);
+}
+
+// Tests that the text submitted in an input intervention is routed to the
+// mutator along with that intervention.
+TEST_F(ActuationInterventionViewControllerTest, TestSubmittedTextIsRouted) {
+  ActuationInterventionData* intervention =
+      [ActuationInterventionData inputItem];
+  [consumer() setIntervention:intervention];
+
+  UITextField* text_field = FindViewById<UITextField>(
+      view_controller_.view, kActorInputPlateTextFieldAccessibilityIdentifier);
+  ASSERT_NE(text_field, nil);
+  text_field.text = @"typed_answer";
+  [text_field sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
+  EXPECT_NSEQ(fake_mutator_.submittedText, @"typed_answer");
+  EXPECT_EQ(fake_mutator_.answeredIntervention, intervention);
 }
 
 }  // namespace

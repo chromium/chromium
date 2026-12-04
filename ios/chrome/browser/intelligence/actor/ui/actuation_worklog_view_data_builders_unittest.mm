@@ -140,6 +140,17 @@ TEST_F(ActuationWorklogViewDataBuildersTest, TestHeaderContentShowsStatus) {
   }
 }
 
+// Tests that the clarification item shows the title above the question.
+TEST_F(ActuationWorklogViewDataBuildersTest, TestItemForClarification) {
+  ActuationWorklogItem* item =
+      ActuationWorklogItemForClarification(@"Help needed", @"Which size?");
+
+  EXPECT_EQ(item.style, ActuationWorklogItemStyle::kLabeledFreeform);
+  EXPECT_NSEQ(item.title, @"Help needed");
+  EXPECT_NSEQ(item.subtitle, @"Which size?");
+  EXPECT_TRUE(item.icon);
+}
+
 // Tests that the user response item quotes the response.
 TEST_F(ActuationWorklogViewDataBuildersTest, TestItemForUserResponse) {
   ActuationWorklogItem* item = ActuationWorklogItemForUserResponse(@"Allow");

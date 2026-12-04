@@ -9,6 +9,7 @@
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
 #import "ios/chrome/common/ui/util/chrome_button.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
+#import "ios/chrome/test/scoped_key_window.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
@@ -16,12 +17,18 @@
 @interface FakeActuationInterventionViewDelegate
     : NSObject <ActuationInterventionViewDelegate>
 @property(nonatomic, strong) ActuationInterventionAction* triggeredAction;
+@property(nonatomic, copy) NSString* submittedText;
 @end
 
 @implementation FakeActuationInterventionViewDelegate
 - (void)interventionView:(ActuationInterventionView*)view
         didTriggerAction:(ActuationInterventionAction*)action {
-  _triggeredAction = action;
+  self.triggeredAction = action;
+}
+
+- (void)interventionView:(ActuationInterventionView*)view
+           didSubmitText:(NSString*)text {
+  self.submittedText = text;
 }
 @end
 
@@ -71,6 +78,24 @@ class ActuationInterventionViewTest : public PlatformTest {
   ChromeButton* CardActionButton() {
     return FindViewById<ChromeButton>(
         view_, kActuationTaskCardActionButtonAccessibilityIdentifier);
+  }
+
+  // Returns the input plate inside `view_`.
+  UIView* InputPlate() {
+    return FindViewById(
+        view_, kActuationInterventionInputPlateAccessibilityIdentifier);
+  }
+
+  // Returns the text field of the input plate inside `view_`.
+  UITextField* InputPlateTextField() {
+    return FindViewById<UITextField>(
+        view_, kActorInputPlateTextFieldAccessibilityIdentifier);
+  }
+
+  // Returns the send button of the input plate inside `view_`.
+  UIButton* InputPlateSendButton() {
+    return FindViewById<UIButton>(
+        view_, kActorInputPlateSendButtonAccessibilityIdentifier);
   }
 
   ActuationInterventionView* view_ = nil;
@@ -197,18 +222,62 @@ TEST_F(ActuationInterventionViewTest, TestNilDataCollapsesView) {
   EXPECT_EQ([view_ systemLayoutSizeFittingSize:size].height, 0.0);
 }
 
-// Tests that passing an input intervention hides the view and collapses it to
-// zero height until input plate presentation is wired.
-TEST_F(ActuationInterventionViewTest, TestInputDataCollapsesView) {
-  [view_ configureWithData:[ActuationInterventionData
-                               rowItemWithActions:@[ Action(@"Done") ]]];
+// Tests that a text input intervention presents only the input plate, and
+// dispatches the text submitted in it.
+TEST_F(ActuationInterventionViewTest, TestTextInputLayout) {
+  [view_ configureWithData:[ActuationInterventionData inputItem]];
+
+  UIView* input_plate = InputPlate();
+  ASSERT_NE(input_plate, nil);
+  EXPECT_FALSE(input_plate.hidden);
+  EXPECT_TRUE(CardView().hidden);
+  EXPECT_TRUE(ButtonStack().hidden);
   EXPECT_FALSE(view_.hidden);
   CGSize size = UILayoutFittingCompressedSize;
   EXPECT_GT([view_ systemLayoutSizeFittingSize:size].height, 0.0);
 
+  UITextField* text_field = InputPlateTextField();
+  ASSERT_NE(text_field, nil);
+  text_field.text = @"typed_answer";
+  [text_field sendActionsForControlEvents:UIControlEventEditingChanged];
+  [InputPlateSendButton()
+      sendActionsForControlEvents:UIControlEventTouchUpInside];
+  EXPECT_NSEQ(delegate_.submittedText, @"typed_answer");
+}
+
+// Tests that replacing a focused text input intervention hides and unfocuses
+// its input plate.
+TEST_F(ActuationInterventionViewTest, TestTextInputFocus) {
+  ScopedKeyWindow scoped_key_window;
+  [scoped_key_window.Get() addSubview:view_];
+
   [view_ configureWithData:[ActuationInterventionData inputItem]];
-  EXPECT_TRUE(view_.hidden);
-  EXPECT_EQ([view_ systemLayoutSizeFittingSize:size].height, 0.0);
+  ASSERT_TRUE([InputPlate() becomeFirstResponder]);
+
+  [view_ configureWithData:[ActuationInterventionData
+                               rowItemWithActions:@[ Action(@"Done") ]]];
+  EXPECT_TRUE(InputPlate().hidden);
+  EXPECT_FALSE(InputPlate().isFirstResponder);
+}
+
+// Tests that a new text input intervention clears the typed text and keeps the
+// input plate focused.
+TEST_F(ActuationInterventionViewTest, TestTextInputClearedOnNewIntervention) {
+  ScopedKeyWindow scoped_key_window;
+  [scoped_key_window.Get() addSubview:view_];
+
+  [view_ configureWithData:[ActuationInterventionData inputItem]];
+  ASSERT_TRUE([InputPlate() becomeFirstResponder]);
+  UITextField* text_field = InputPlateTextField();
+  ASSERT_NE(text_field, nil);
+  text_field.text = @"stale_answer";
+  [text_field sendActionsForControlEvents:UIControlEventEditingChanged];
+
+  [view_ configureWithData:[ActuationInterventionData inputItem]];
+  EXPECT_NSEQ(text_field.text, @"");
+  EXPECT_FALSE(InputPlateSendButton().enabled);
+  EXPECT_TRUE(InputPlate().isFirstResponder);
+  EXPECT_NSEQ(delegate_.submittedText, nil);
 }
 
 }  // namespace

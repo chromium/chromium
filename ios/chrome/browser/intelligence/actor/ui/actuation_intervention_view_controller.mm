@@ -78,4 +78,9 @@
   [self.mutator didTriggerInterventionAction:action];
 }
 
+- (void)interventionView:(ActuationInterventionView*)view
+           didSubmitText:(NSString*)text {
+  [self.mutator didSubmitText:text forIntervention:_intervention];
+}
+
 @end

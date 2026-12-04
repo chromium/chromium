@@ -186,6 +186,16 @@ ActuationHeaderContentVariants* ActuationHeaderContentVariantsForTask(
                expandedContent:default_content];
 }
 
+ActuationWorklogItem* ActuationWorklogItemForClarification(NSString* title,
+                                                           NSString* question) {
+  CHECK(question.length);
+  return [ActuationWorklogItem
+      labeledFreeformItemWithTitle:title
+                              text:question
+                              icon:SymbolWithPointSize(SymbolExclamationMark,
+                                                       kIconSize)];
+}
+
 ActuationWorklogItem* ActuationWorklogItemForUserResponse(NSString* response) {
   CHECK(response.length);
   return [ActuationWorklogItem

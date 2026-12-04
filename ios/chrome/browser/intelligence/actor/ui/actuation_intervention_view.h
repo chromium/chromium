@@ -18,6 +18,11 @@
 - (void)interventionView:(ActuationInterventionView*)view
         didTriggerAction:(ActuationInterventionAction*)action;
 
+// Called when the user submits `text` in the input plate of an
+// `ActuationInterventionType::kInput` intervention.
+- (void)interventionView:(ActuationInterventionView*)view
+           didSubmitText:(NSString*)text;
+
 @end
 
 // Displays the bottom intervention for the actuation worklog based on
@@ -34,7 +39,8 @@
 - (instancetype)initWithFrame:(CGRect)frame NS_UNAVAILABLE;
 - (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 
-// Configures the view with a model data. Passing `nil` hides the view.
+// Configures the view with a model data. Passing `nil` hides the view. Clears
+// the input plate, and unfocuses it unless `data` is a `kInput` intervention.
 - (void)configureWithData:(ActuationInterventionData*)data;
 
 @end

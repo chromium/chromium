@@ -105,4 +105,15 @@ TEST_F(ActorInputPlateViewTest, ReturnKeySendsOnlyNonWhitespaceText) {
   EXPECT_NSEQ(delegate_.lastText, kTrimmedText);
 }
 
+// Tests that `clear` empties the text and disables send without notifying the
+// delegate.
+TEST_F(ActorInputPlateViewTest, ClearEmptiesTextWithoutNotifyingDelegate) {
+  Type(kSendableText);
+  [view_ clear];
+
+  EXPECT_NSEQ(view_.text, @"");
+  EXPECT_FALSE(SendButton().enabled);
+  EXPECT_EQ(delegate_.sendCount, 0);
+}
+
 }  // namespace

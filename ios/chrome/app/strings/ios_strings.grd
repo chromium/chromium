@@ -3583,6 +3583,9 @@ To continue from your computer, switch to <ph name="OTHER_EMAIL">$2<ex>john.doe@
       <message name="IDS_IOS_GEMINI_ACCORDION_EXPANDED" desc="Accessibility value spoken to signify that the focused accordion row is expanded. [iOS only].">
         Expanded
       </message>
+      <message name="IDS_IOS_GEMINI_ACTUATION_CLARIFICATION_TITLE" desc="Title of the worklog step shown above a question Gemini asks the user to continue the current task step. [iOS only]">
+        Gemini needs your help with this step
+      </message>
       <message name="IDS_IOS_GEMINI_CONFIRMATION_CARD_BUTTON" desc="Label of the button on the card Gemini shows in the chat before it starts a browsing task on the user's behalf. Tapping it also sends this exact text as the user's message to Gemini, so the translation must match the 'Start task' button of the Gemini web app exactly since the server only recognizes those translations. [iOS only]">
         Start task
       </message>

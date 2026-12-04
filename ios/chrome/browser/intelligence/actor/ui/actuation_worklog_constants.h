@@ -46,6 +46,11 @@ inline constexpr NSString* const
     kActuationInterventionButtonStackAccessibilityIdentifier =
         @"ActuationInterventionButtonStackAccessibilityIdentifier";
 
+// Accessibility identifier for the input plate of the intervention.
+inline constexpr NSString* const
+    kActuationInterventionInputPlateAccessibilityIdentifier =
+        @"ActuationInterventionInputPlateAccessibilityIdentifier";
+
 // Accessibility identifier for the text field of the actor input plate.
 inline constexpr NSString* const
     kActorInputPlateTextFieldAccessibilityIdentifier =

@@ -60,6 +60,13 @@ NSString* TrimmedText(NSString* text) {
   return _textField.text;
 }
 
+#pragma mark - Public
+
+- (void)clear {
+  _textField.text = nil;
+  [self updateSendButtonState];
+}
+
 #pragma mark - UIResponder
 
 - (BOOL)canBecomeFirstResponder {
@@ -149,10 +156,17 @@ NSString* TrimmedText(NSString* text) {
 // Configures internal layout constraints.
 - (void)setupConstraints {
   AddSquareConstraints(_sendButton, kSendButtonSize);
-  AddSameConstraintsWithInsets(
+  AddSameConstraintsToSidesWithInsets(
       _contentStack, self,
-      NSDirectionalEdgeInsetsMake(kSpacingSmall, kSpacingLarge, kSpacingSmall,
+      LayoutSides::kTop | LayoutSides::kLeading | LayoutSides::kTrailing,
+      NSDirectionalEdgeInsetsMake(kSpacingSmall, kSpacingLarge, 0,
                                   kSpacingSmall));
+  // Below required, so that the plate can collapse when hidden in a stack view.
+  NSLayoutConstraint* bottomConstraint =
+      [_contentStack.bottomAnchor constraintEqualToAnchor:self.bottomAnchor
+                                                 constant:-kSpacingSmall];
+  bottomConstraint.priority = UILayoutPriorityRequired - 1;
+  bottomConstraint.active = YES;
 }
 
 // Enables the send button only when there is sendable text.
@@ -166,8 +180,7 @@ NSString* TrimmedText(NSString* text) {
   if (text.length == 0) {
     return;
   }
-  _textField.text = nil;
-  [self updateSendButtonState];
+  [self clear];
   // Notify the delegate last, as it may release the plate.
   [self.delegate actorInputPlateView:self didSendText:text];
 }

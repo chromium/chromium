@@ -36,6 +36,11 @@ ActuationHeaderContentVariants* ActuationHeaderContentVariantsForTask(
     actor::ActorTaskState task_state,
     NSString* current_step);
 
+// Returns the item asking the user the non-empty `question`, introduced by the
+// provider's `title`. The style and icon of clarification items are owned here.
+ActuationWorklogItem* ActuationWorklogItemForClarification(NSString* title,
+                                                           NSString* question);
+
 // TODO(crbug.com/586900659): Call the user response builders below from the
 // user response flow.
 

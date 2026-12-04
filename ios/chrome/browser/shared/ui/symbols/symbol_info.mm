@@ -381,6 +381,8 @@ SymbolInfo InfoForSymbol(Symbol symbol) {
       return {@"exclamationmark.circle", SymbolType::kSystem};
     case SymbolErrorCircleFill:
       return {@"exclamationmark.circle.fill", SymbolType::kSystem};
+    case SymbolExclamationMark:
+      return {@"exclamationmark", SymbolType::kSystem};
     case SymbolExclamationMarkBubble:
       return {@"exclamationmark.bubble", SymbolType::kSystem};
     case SymbolExpand:

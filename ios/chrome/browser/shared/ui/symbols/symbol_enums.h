@@ -207,6 +207,7 @@ typedef NS_ENUM(NSInteger, Symbol) {
   SymbolEqual,
   SymbolErrorCircle,
   SymbolErrorCircleFill,
+  SymbolExclamationMark,
   SymbolExclamationMarkBubble,
   SymbolExpand,
   SymbolExternalLink,

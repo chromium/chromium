@@ -6,7 +6,6 @@
 
 #import <array>
 
-#import "base/notreached.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_intervention_view.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -23,6 +22,7 @@ constexpr std::array kLayouts = {
     ActuationInterventionType::kCard,
     ActuationInterventionType::kRow,
     ActuationInterventionType::kColumn,
+    ActuationInterventionType::kInput,
 };
 
 // Identifiers of the showcased intervention actions.
@@ -74,6 +74,11 @@ NSString* LastActionText(NSString* actionName) {
   return [NSString stringWithFormat:@"Last action: %@", actionName];
 }
 
+// Returns the text reporting `text` as the last submitted answer.
+NSString* LastSubmittedText(NSString* text) {
+  return [NSString stringWithFormat:@"Last answer: %@", text];
+}
+
 // Returns the layout picker title for `layout`.
 NSString* LayoutName(ActuationInterventionType layout) {
   switch (layout) {
@@ -84,7 +89,7 @@ NSString* LayoutName(ActuationInterventionType layout) {
     case ActuationInterventionType::kColumn:
       return @"Column";
     case ActuationInterventionType::kInput:
-      NOTREACHED();
+      return @"Input";
   }
 }
 
@@ -110,6 +115,7 @@ NSString* LayoutName(ActuationInterventionType layout) {
   // Caption + field containers, toggled based on the selected layout.
   UIStackView* _titleRow;
   UIStackView* _subtitleRow;
+  UIStackView* _primaryButtonRow;
   UIStackView* _secondaryButtonRow;
   UIStackView* _tertiaryButtonRow;
 }
@@ -149,6 +155,11 @@ NSString* LayoutName(ActuationInterventionType layout) {
 - (void)interventionView:(ActuationInterventionView*)view
         didTriggerAction:(ActuationInterventionAction*)action {
   _lastActionLabel.text = LastActionText(ActionName(action));
+}
+
+- (void)interventionView:(ActuationInterventionView*)view
+           didSubmitText:(NSString*)text {
+  _lastActionLabel.text = LastSubmittedText(text);
 }
 
 #pragma mark - Private
@@ -198,8 +209,9 @@ NSString* LayoutName(ActuationInterventionType layout) {
   [_mainStack addArrangedSubview:_subtitleRow];
 
   _primaryButtonField = TextField(kDefaultPrimaryButtonText);
-  [_mainStack addArrangedSubview:[self rowWithControl:_primaryButtonField
-                                               titled:@"Primary button"]];
+  _primaryButtonRow = [self rowWithControl:_primaryButtonField
+                                    titled:@"Primary button"];
+  [_mainStack addArrangedSubview:_primaryButtonRow];
 
   _secondaryButtonField = TextField(kDefaultSecondaryButtonText);
   _secondaryButtonField.placeholder = kOptionalButtonPlaceholder;
@@ -232,9 +244,11 @@ NSString* LayoutName(ActuationInterventionType layout) {
   ActuationInterventionType layout =
       kLayouts[static_cast<size_t>(_layoutSegment.selectedSegmentIndex)];
   BOOL isCard = layout == ActuationInterventionType::kCard;
+  BOOL isTextInput = layout == ActuationInterventionType::kInput;
   _titleRow.hidden = !isCard;
   _subtitleRow.hidden = !isCard;
-  _secondaryButtonRow.hidden = isCard;
+  _primaryButtonRow.hidden = isTextInput;
+  _secondaryButtonRow.hidden = isCard || isTextInput;
   _tertiaryButtonRow.hidden = layout != ActuationInterventionType::kColumn;
 
   [_interventionView configureWithData:[self interventionDataForLayout:layout]];
@@ -279,7 +293,7 @@ NSString* LayoutName(ActuationInterventionType layout) {
       return [ActuationInterventionData columnItemWithActions:actions];
     }
     case ActuationInterventionType::kInput:
-      NOTREACHED();
+      return [ActuationInterventionData inputItem];
   }
 }
 
