@@ -30,6 +30,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileAttributesStorage;
 import org.chromium.chrome.browser.profiles.ProfileAttributesStorage.ProfileSummary;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
@@ -643,7 +644,6 @@ public class AccountMenuMediator
      * Adds the "Other Chrome profiles" section with a header, then a row for each profile in {@link
      * ProfileAttributesStorage} other than the current one, showing its profile name.
      */
-    // TODO(crbug.com/546299633): Switch to the profile using its token when its row is tapped.
     private void addBrowseAsSection() {
         String currentProfileBaseName = mProfile.getBaseName();
         // Only called with AndroidMultiprofile enabled, in which case the storage is observed.
@@ -661,6 +661,10 @@ public class AccountMenuMediator
                             ItemType.PROFILE_ROW,
                             ProfileRowProperties.createModel(
                                     summary.getBaseName(),
+                                    v -> {
+                                        mDismissCallback.run();
+                                        openProfileInNewWindow(summary.getProfileToken());
+                                    },
                                     /* isSectionTop= */ profileRows.isEmpty(),
                                     /* isSectionBottom= */ false)));
         }
@@ -680,5 +684,31 @@ public class AccountMenuMediator
         String header = mContext.getString(R.string.profile_menu_profiles_list_title);
         mModelList.add(
                 new ListItem(ItemType.SECTION_HEADER, SectionHeaderProperties.createModel(header)));
+    }
+
+    /** Loads the profile identified by {@code profileToken} and opens it in a new window. */
+    private void openProfileInNewWindow(String profileToken) {
+        if (mCallbackController == null) {
+            return;
+        }
+        ProfileTokenUtils.resolveProfileToken(
+                profileToken,
+                mCallbackController.makeCancelable(
+                        profile -> {
+                            if (profile == null) {
+                                return;
+                            }
+                            Activity activity = mWindowAndroid.getActivity().get();
+                            if (activity == null) {
+                                return;
+                            }
+                            MultiInstanceOrchestratorFactory.getInstance()
+                                    .createNewWindow(
+                                            activity,
+                                            profile,
+                                            /* additionalIntentExtras= */ null,
+                                            /* startActivityOptions= */ null,
+                                            NewWindowAppSource.ACCOUNT_MENU);
+                        }));
     }
 }

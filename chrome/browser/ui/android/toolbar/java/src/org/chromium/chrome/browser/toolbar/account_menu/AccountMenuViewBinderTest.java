@@ -545,10 +545,16 @@ public class AccountMenuViewBinderTest {
                                         false);
         PropertyModel model =
                 ProfileRowProperties.createModel(
-                        "Profile 1", /* isSectionTop= */ true, /* isSectionBottom= */ true);
+                        "Profile 1",
+                        mClickListener,
+                        /* isSectionTop= */ true,
+                        /* isSectionBottom= */ true);
         PropertyModelChangeProcessor.create(model, rowView, AccountMenuViewBinder::bindProfileRow);
 
         assertEquals("Profile 1", rowView.getText().toString());
         assertNotNull(rowView.getCompoundDrawablesRelative()[0]);
+
+        rowView.performClick();
+        verify(mClickListener).onClick(rowView);
     }
 }

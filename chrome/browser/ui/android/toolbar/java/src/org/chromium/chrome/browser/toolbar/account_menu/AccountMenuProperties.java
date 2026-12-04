@@ -233,6 +233,10 @@ public class AccountMenuProperties {
         public static final WritableObjectPropertyKey<String> NAME =
                 new WritableObjectPropertyKey<>();
 
+        /** Click listener for the row. */
+        public static final WritableObjectPropertyKey<OnClickListener> CLICK_LISTENER =
+                new WritableObjectPropertyKey<>();
+
         /** Whether this row is at the top of a containment section. */
         public static final WritableBooleanPropertyKey IS_SECTION_TOP =
                 new WritableBooleanPropertyKey();
@@ -241,15 +245,21 @@ public class AccountMenuProperties {
         public static final WritableBooleanPropertyKey IS_SECTION_BOTTOM =
                 new WritableBooleanPropertyKey();
 
-        public static final PropertyKey[] ALL_KEYS = {NAME, IS_SECTION_TOP, IS_SECTION_BOTTOM};
+        public static final PropertyKey[] ALL_KEYS = {
+            NAME, CLICK_LISTENER, IS_SECTION_TOP, IS_SECTION_BOTTOM
+        };
 
         private ProfileRowProperties() {}
 
         /** Factory helper to create a PropertyModel. */
         public static PropertyModel createModel(
-                String name, boolean isSectionTop, boolean isSectionBottom) {
+                String name,
+                OnClickListener clickListener,
+                boolean isSectionTop,
+                boolean isSectionBottom) {
             return new PropertyModel.Builder(ALL_KEYS)
                     .with(NAME, name)
+                    .with(CLICK_LISTENER, clickListener)
                     .with(IS_SECTION_TOP, isSectionTop)
                     .with(IS_SECTION_BOTTOM, isSectionBottom)
                     .build();

@@ -280,6 +280,8 @@ public class AccountMenuViewBinder {
                             textView.getContext(), R.color.default_icon_color_tint_list));
             textView.setCompoundDrawablesRelativeWithIntrinsicBounds(
                     R.drawable.ic_account_circle_24dp, 0, 0, 0);
+        } else if (propertyKey == ProfileRowProperties.CLICK_LISTENER) {
+            textView.setOnClickListener(model.get(ProfileRowProperties.CLICK_LISTENER));
         } else if (propertyKey == ProfileRowProperties.IS_SECTION_TOP
                 || propertyKey == ProfileRowProperties.IS_SECTION_BOTTOM) {
             // Profile rows are only shown with AndroidMultiprofile, which assumes
