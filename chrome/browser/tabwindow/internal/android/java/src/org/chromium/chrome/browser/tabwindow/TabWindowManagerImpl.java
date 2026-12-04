@@ -553,17 +553,7 @@ public class TabWindowManagerImpl implements TabWindowManager {
 
     @Override
     public @Nullable Tab getTabById(@TabId int tabId) {
-        for (TabModelSelector selector : getAllTabModelSelectors()) {
-            @Nullable final Tab tab = getTabFromTabModelSelector(selector, tabId);
-            if (tab != null) return tab;
-        }
-
-        for (TabModelSelector selector : getCustomTabsTabModelSelectors()) {
-            @Nullable final Tab tab = getTabFromTabModelSelector(selector, tabId);
-            if (tab != null) return tab;
-        }
-
-        return getTabFromOtherSource(tabId);
+        return getTabByIdInternal(tabId);
     }
 
     @Override
@@ -690,7 +680,7 @@ public class TabWindowManagerImpl implements TabWindowManager {
                 "Tabs.TabStateCleanupAbortedByArchive", isPossiblyAnArchivedTab);
         return !isPossiblyAnArchivedTab
                 && !hasPendingWindowRecreationOrReload()
-                && getTabById(tabId) == null;
+                && getTabByIdInternal(tabId) == null;
     }
 
     @Override
@@ -700,7 +690,7 @@ public class TabWindowManagerImpl implements TabWindowManager {
                 "Tabs.TabThumbnailCleanupAbortedByArchive", isPossiblyAnArchivedTab);
         return !isPossiblyAnArchivedTab
                 && !hasPendingWindowRecreationOrReload()
-                && getTabById(tabId) == null;
+                && getTabByIdInternal(tabId) == null;
     }
 
     @Override
@@ -1050,6 +1040,25 @@ public class TabWindowManagerImpl implements TabWindowManager {
                 || !mArchivedTabModelSelector.isTabStateInitialized();
     }
 
+    @Nullable Tab getAsyncTabById(@TabId int tabId) {
+        AsyncTabParams asyncTabParams = mAsyncTabParamsManager.getAsyncTabParams().get(tabId);
+        return asyncTabParams != null ? asyncTabParams.getTabToReparent() : null;
+    }
+
+    private @Nullable Tab getTabByIdInternal(@TabId int tabId) {
+        for (TabModelSelector selector : getAllTabModelSelectors()) {
+            @Nullable final Tab tab = getTabFromTabModelSelector(selector, tabId);
+            if (tab != null) return tab;
+        }
+
+        for (TabModelSelector selector : getCustomTabsTabModelSelectors()) {
+            @Nullable final Tab tab = getTabFromTabModelSelector(selector, tabId);
+            if (tab != null) return tab;
+        }
+
+        return getTabFromOtherSource(tabId);
+    }
+
     private @Nullable Tab getTabFromTabModelSelector(
             @Nullable TabModelSelector selector, @TabId int tabId) {
         if (selector == null) return null;
@@ -1057,16 +1066,9 @@ public class TabWindowManagerImpl implements TabWindowManager {
     }
 
     private @Nullable Tab getTabFromOtherSource(@TabId int tabId) {
-        AsyncTabParams asyncTabParams = mAsyncTabParamsManager.getAsyncTabParams().get(tabId);
-        if (asyncTabParams != null) {
-            return asyncTabParams.getTabToReparent();
-        }
-
-        if (mArchivedTabModelSelector != null) {
-            return mArchivedTabModelSelector.getTabById(tabId);
-        }
-
-        return null;
+        Tab asyncTab = getAsyncTabById(tabId);
+        if (asyncTab != null) return asyncTab;
+        return getTabFromTabModelSelector(mArchivedTabModelSelector, tabId);
     }
 
     private @WindowId int getWindowIdForSelectorChecked(@Nullable TabModelSelector selector) {

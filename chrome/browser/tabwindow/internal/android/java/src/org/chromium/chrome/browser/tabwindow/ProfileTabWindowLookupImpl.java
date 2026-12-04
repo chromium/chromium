@@ -8,6 +8,8 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelType;
@@ -70,6 +72,37 @@ class ProfileTabWindowLookupImpl implements ProfileTabWindowLookup {
         }
 
         return TabWindowManager.INVALID_WINDOW_ID;
+    }
+
+    @Override
+    public @Nullable Tab getTabById(@TabId int tabId) {
+        if (mProfile.shutdownStarted()) return null;
+        for (TabModelSelector selector : mTabWindowManager.getAllTabModelSelectors()) {
+            Tab tab = getTabFromTabModelSelector(selector, tabId);
+            if (tab != null) return tab;
+        }
+        for (TabModelSelector selector : mTabWindowManager.getCustomTabsTabModelSelectors()) {
+            Tab tab = getTabFromTabModelSelector(selector, tabId);
+            if (tab != null) return tab;
+        }
+        Tab asyncTab = mTabWindowManager.getAsyncTabById(tabId);
+        if (asyncTab != null && mProfile.equals(asyncTab.getProfile())) {
+            return asyncTab;
+        }
+        return getTabFromTabModelSelector(mTabWindowManager.getArchivedTabModelSelector(), tabId);
+    }
+
+    @Override
+    public @Nullable Tab getTabById(@TabId int tabId, @WindowId int windowId) {
+        if (mProfile.shutdownStarted()) return null;
+        return getTabFromTabModelSelector(
+                mTabWindowManager.getTabModelSelectorById(windowId), tabId);
+    }
+
+    private @Nullable Tab getTabFromTabModelSelector(
+            @Nullable TabModelSelector selector, @TabId int tabId) {
+        TabModel tabModel = getMatchingTabModel(selector);
+        return tabModel != null ? tabModel.getTabById(tabId) : null;
     }
 
     private @Nullable TabModel getMatchingTabModel(@Nullable TabModelSelector selector) {

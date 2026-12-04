@@ -7,6 +7,8 @@ package org.chromium.chrome.browser.tabwindow;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelType;
 import org.chromium.components.tab_groups.TabGroupId;
@@ -68,4 +70,23 @@ public interface ProfileTabWindowLookup {
      */
     @WindowId
     int findWindowIdForTabGroup(TabGroupId tabGroupId, boolean includeClosingGroups);
+
+    /**
+     * Finds a {@link Tab} by ID for the bound profile across all tab sources (tabbed windows,
+     * custom tabs, async tab params, and archived tabs). Prefer {@link #getTabById(int, int)} when
+     * the window ID is known for a more efficient lookup.
+     *
+     * @param tabId The ID of the tab in question.
+     * @return Specified {@link Tab} or {@code null} if the {@link Tab} is not found.
+     */
+    @Nullable Tab getTabById(@TabId int tabId);
+
+    /**
+     * Finds a {@link Tab} by ID in the specified window for the bound profile.
+     *
+     * @param tabId The ID of the tab in question.
+     * @param windowId The ID of the window that holds the tab.
+     * @return Specified {@link Tab} or {@code null} if the {@link Tab} is not found.
+     */
+    @Nullable Tab getTabById(@TabId int tabId, @WindowId int windowId);
 }
