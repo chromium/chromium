@@ -1584,7 +1584,13 @@ GridLanesLayoutAlgorithm::PlaceGridLanesItemsForFragmentation(
     // `previously_consumed_block_size`.
   }
 
-  // TODO(almaher): Add logic for baseline accumulation.
+  // Track per-lane first and last baselines in this fragment for column
+  // grid-lanes, matching `StackingBaselineAccumulator` (min of first
+  // baselines, max of last baselines across lanes).
+  Vector<std::optional<LayoutUnit>> lane_first_baselines(
+      is_columns ? grid_lanes.size() : 0);
+  Vector<std::optional<LayoutUnit>> lane_last_baselines(
+      is_columns ? grid_lanes.size() : 0);
 
   const auto container_writing_direction =
       GetConstraintSpace().GetWritingDirection();
@@ -1874,7 +1880,23 @@ GridLanesLayoutAlgorithm::PlaceGridLanesItemsForFragmentation(
           container_builder_.PreviousBreakAfter();
     }
 
-    // TODO(almaher): Baseline accumulation logic should happen here.
+    // Accumulate per-lane first/last baselines in this fragment.
+    if (auto first_baseline = fragment.FirstBaseline()) {
+      const LayoutUnit baseline = item_offset.block_offset + *first_baseline;
+      for (wtf_size_t lane = lane_span.StartLine(); lane < lane_span.EndLine();
+           ++lane) {
+        if (!lane_first_baselines[lane]) {
+          lane_first_baselines[lane] = baseline;
+        }
+      }
+    }
+    if (auto last_baseline = fragment.LastBaseline()) {
+      const LayoutUnit baseline = item_offset.block_offset + *last_baseline;
+      for (wtf_size_t lane = lane_span.StartLine(); lane < lane_span.EndLine();
+           ++lane) {
+        lane_last_baselines[lane] = baseline;
+      }
+    }
 
     if (entry.is_last_item_in_lane) {
       if (!has_inflow_child_break_inside_lane[grid_lane_idx]) {
@@ -1903,7 +1925,37 @@ GridLanesLayoutAlgorithm::PlaceGridLanesItemsForFragmentation(
         !item_iterator.NextEntry().grid_lanes_item) {
       container_builder_.SetHasSeenAllChildren();
     }
-    // TODO(kschmi): Set first/last baseline on the container.
+    // Propagate break-after values across all lanes that processed items.
+    EBreakBetween final_break_after = EBreakBetween::kAuto;
+    for (wtf_size_t lane = 0; lane < grid_lanes.size(); ++lane) {
+      if (has_processed_item_in_lane[lane]) {
+        final_break_after = JoinFragmentainerBreakValues(
+            final_break_after, column_break_info[lane].break_after);
+      }
+    }
+    container_builder_.SetPreviousBreakAfter(final_break_after);
+
+    // Export container first/last baselines from per-lane baselines.
+    std::optional<LayoutUnit> first_baseline;
+    std::optional<LayoutUnit> last_baseline;
+    for (wtf_size_t lane = 0; lane < grid_lanes.size(); ++lane) {
+      if (lane_first_baselines[lane]) {
+        first_baseline = first_baseline ? std::min(*first_baseline,
+                                                   *lane_first_baselines[lane])
+                                        : lane_first_baselines[lane];
+      }
+      if (lane_last_baselines[lane]) {
+        last_baseline =
+            last_baseline ? std::max(*last_baseline, *lane_last_baselines[lane])
+                          : lane_last_baselines[lane];
+      }
+    }
+    if (first_baseline) {
+      container_builder_.SetFirstBaseline(*first_baseline);
+    }
+    if (last_baseline) {
+      container_builder_.SetLastBaseline(*last_baseline);
+    }
     *total_intrinsic_block_size =
         std::max(*total_intrinsic_block_size,
                  intrinsic_block_size_ + previously_consumed_block_size +
