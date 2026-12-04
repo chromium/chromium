@@ -249,16 +249,6 @@ class ReadAnythingAppModel {
   bool reset_draw_timer() const { return reset_draw_timer_; }
   void set_reset_draw_timer(bool value) { reset_draw_timer_ = value; }
 
-  const ui::AXNodeID& last_expanded_node_id() const {
-    return last_expanded_node_id_;
-  }
-  void set_last_expanded_node_id(const ui::AXNodeID& last_expanded_node_id) {
-    last_expanded_node_id_ = last_expanded_node_id;
-  }
-  void reset_last_expanded_node_id() {
-    set_last_expanded_node_id(ui::kInvalidAXNodeID);
-  }
-
   bool redraw_required() const { return redraw_required_; }
   void reset_redraw_required() { redraw_required_ = false; }
 
@@ -391,8 +381,6 @@ class ReadAnythingAppModel {
             distillation_state_ ==
                 read_anything::mojom::ReadAnythingDistillationState::
                     kDistillationWithContent);
-
-    return false;
   }
 
   bool readability_distillation_complete_for_current_tree() const {
@@ -804,8 +792,6 @@ class ReadAnythingAppModel {
   // if the web content's root AXTree has no distillable content.
   void AllowChildTreeForActiveTree(bool use_child_tree);
 
-  bool SelectionNodesContainedInDistilledContent() const;
-
   read_anything::mojom::ReadAnythingPresentationState web_ui_owner() const {
     return web_ui_owner_;
   }
@@ -978,7 +964,6 @@ class ReadAnythingAppModel {
   std::string base_language_code_ = "en";
 
   bool redraw_required_ = false;
-  ui::AXNodeID last_expanded_node_id_ = ui::kInvalidAXNodeID;
 
   // Cached set of fonts that support `base_language_code_`, updated whenever
   // that is changed.
@@ -1128,8 +1113,6 @@ class ReadAnythingAppModel {
 
   // List of observers of model state changes.
   base::ObserverList<ModelObserver, /*check_empty=*/true> observers_;
-
-  base::WeakPtrFactory<ReadAnythingAppModel> weak_ptr_factory_{this};
 };
 
 #endif  // CHROME_RENDERER_ACCESSIBILITY_READ_ANYTHING_READ_ANYTHING_APP_MODEL_H_

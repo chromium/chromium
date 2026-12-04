@@ -683,7 +683,6 @@ void ReadAnythingAppController::DistillNewTree() {
   // success or failures. Logging this via a timer reduces duplicate
   // distillation / failures being logged. While Reading Mode is hidden,
   // Distill() or OnReadingModeShown() starts the timer once it's shown.
-  distillations_completed_ = 0;
   distillation_attempts_ = 0;
   has_logged_distillation_status_ = false;
   distillation_status_logging_delay_timer_.Stop();
@@ -737,7 +736,6 @@ void ReadAnythingAppController::RecordScreen2xDistillationStatus() {
   }
 
   RecordDistillationStatus(distillation_status);
-  distillations_completed_ = 0;
 }
 
 void ReadAnythingAppController::RecordDistillationStatus(
@@ -992,8 +990,6 @@ void ReadAnythingAppController::OnAXTreeDistilled(
     if (!pdf_draw_debouncer_->IsRunning()) {
       model_.ComputeDisplayNodeIdsForDistilledTree();
     }
-
-    distillations_completed_++;
   }
 
   // If there's no distillable content on the active tree, allow child tree

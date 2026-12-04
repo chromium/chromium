@@ -3914,49 +3914,6 @@ TEST_F(ReadAnythingAppModelScreen2xTest,
 }
 
 TEST_F(ReadAnythingAppModelScreen2xTest,
-       SelectionNodesContainedInDistilledContent) {
-  // content_node_ids = {3, 4}.
-  // display_node_ids will be computed from this, and will include ancestors,
-  // so {1, 3, 4}.
-  ProcessDisplayNodes({3, 4});
-
-  // Selection is outside content/display nodes: {2}.
-  // This will populate selection_node_ids with {1, 2}.
-  ui::AXTreeUpdate update1;
-  test::SetUpdateTreeID(&update1, tree_id_);
-  update1.tree_data.sel_anchor_object_id = 2;
-  update1.tree_data.sel_focus_object_id = 2;
-  update1.tree_data.sel_anchor_offset = 0;
-  update1.tree_data.sel_focus_offset = 1;
-  update1.tree_data.sel_is_backward = false;
-  ApplyAccessibilityUpdates(tree_id_, {std::move(update1)});
-  model().PostProcessSelection();
-
-  // selection_node_ids_ is {1, 2}. content_node_ids_ is {3, 4}. The new method
-  // should return false.
-  EXPECT_FALSE(model().SelectionNodesContainedInDistilledContent());
-
-  // Now, let's test the true case with unsorted input IDs.
-  // content_node_ids = {4, 2, 1, 3}.
-  model().Reset({4, 2, 1, 3});
-
-  // Selection is {2}.
-  ui::AXTreeUpdate update2;
-  test::SetUpdateTreeID(&update2, tree_id_);
-  update2.tree_data.sel_anchor_object_id = 2;
-  update2.tree_data.sel_focus_object_id = 2;
-  update2.tree_data.sel_anchor_offset = 0;
-  update2.tree_data.sel_focus_offset = 1;
-  update2.tree_data.sel_is_backward = false;
-  ApplyAccessibilityUpdates(tree_id_, {std::move(update2)});
-  model().PostProcessSelection();
-
-  // selection_node_ids_ will be {1, 2}. content_node_ids_ is {1, 2, 3, 4}.
-  // The new method should return true.
-  EXPECT_TRUE(model().SelectionNodesContainedInDistilledContent());
-}
-
-TEST_F(ReadAnythingAppModelScreen2xTest,
        AccessibilityEventReceived_ChildTreeFound_RequiresDistillation) {
   // Create a parent tree and a child tree.
   ui::AXTreeID parent_tree_id = ui::AXTreeID::CreateNewAXTreeID();

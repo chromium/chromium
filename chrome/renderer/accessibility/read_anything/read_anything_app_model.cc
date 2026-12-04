@@ -1575,10 +1575,6 @@ void ReadAnythingAppModel::AllowChildTreeForActiveTree(bool use_child_tree) {
   child_tree_ids_.insert(child_ids.begin(), child_ids.end());
 }
 
-bool ReadAnythingAppModel::SelectionNodesContainedInDistilledContent() const {
-  return std::ranges::includes(content_node_ids_, selection_node_ids_);
-}
-
 bool ReadAnythingAppModel::ProcessAXTreeAnchors() {
   if (!should_extract_anchors_from_tree_for_readability_) {
     return false;

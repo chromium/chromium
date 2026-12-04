@@ -290,7 +290,6 @@ class ReadAnythingAppController
   bool IsTranslatePdfEnabled() const;
   bool IsReadAnythingReadAloudExperimentalPlaybackUiEnabled() const;
   bool IsReadabilityEnabled() const;
-  bool IsReadabilityWithLinksEnabled() const;
   bool IsPhraseHighlightingEnabled() const;
   void OnLetterSpacingChange(int value);
   void OnLineSpacingChange(int value);
@@ -539,13 +538,6 @@ class ReadAnythingAppController
   // tree ID changed.
   void MaybeLogAXTreeReady();
 
-  // Stores a screenshot of the page and triggers distillation to record protos.
-  // This function is not used in production and is behind the disabled
-  // `DataCollectionModeForScreen2x` flag.
-  // This function is expected to be called just once. There would be a mismatch
-  // between the training protos and the screenshot if it runs more than once.
-  void DistillAndScreenshot();
-
   // TODO(crbug.com/554114724): Remove `distiller_` once the
   // ReadAnythingDistiller refactoring is complete and enabled by default.
   std::unique_ptr<AXTreeDistiller> distiller_;
@@ -600,9 +592,6 @@ class ReadAnythingAppController
   // The time when the renderer constructor is first triggered.
   base::TimeTicks renderer_load_triggered_time_ms_;
 
-  // The time when the WebUI connects i.e. when onConnected is called.
-  base::TimeTicks web_ui_connected_time_ms_;
-
   // Whether the AXTree ready metric was recorded for the current active tree,
   // or won't be because the tree's readiness can't be timed (see
   // AccessibilityEventReceived() and OnActiveAXTreeIDChanged()). Initially
@@ -628,15 +617,11 @@ class ReadAnythingAppController
   // and failure occurs after kDistillationLoggingDelayMs.
   base::OneShotTimer distillation_status_logging_delay_timer_;
 
-  // The number of times distillation completes successfully after a page
-  // change. Used for logging.
-  int distillations_completed_;
-
   // The number of times distillation is attempted after a page
-  // change. distillation_attempts_ may be greater than
-  // distillations_completed_, especially on ad-heavy pages where distillation
-  // is re-triggered multiple times before completion. Used for logging.
-  int distillation_attempts_;
+  // change. distillation_attempts_ may be greater than the number of completed
+  // distillations, especially on ad-heavy pages where distillation is re-
+  // triggered multiple times before completion. Used for logging.
+  int distillation_attempts_ = 0;
 
   // Tracks whether the distillation status for the current active tree
   // navigation has already been recorded.
