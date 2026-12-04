@@ -24,4 +24,14 @@ BrowserHistogramEventController::~BrowserHistogramEventController() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 }
 
+void BrowserHistogramEventController::SetActive(bool active) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  active_ = active;
+}
+
+bool BrowserHistogramEventController::IsActive() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return active_;
+}
+
 }  // namespace enterprise_reporting

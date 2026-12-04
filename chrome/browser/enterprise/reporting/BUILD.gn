@@ -8,6 +8,7 @@ source_set("unit_tests") {
   testonly = true
 
   sources = [
+    "browser_histogram/browser_histogram_reporting_coordinator_unittest.cc",
     "browser_report_generator_unittest.cc",
     "legacy_tech/legacy_tech_report_generator_unittest.cc",
     "legacy_tech/legacy_tech_service_unittest.cc",
@@ -40,6 +41,7 @@ source_set("unit_tests") {
     "//components/profile_metrics",
     "//components/sync_preferences",
     "//components/sync_preferences:test_support",
+    "//content/test:test_support",
     "//testing/gtest",
   ]
 

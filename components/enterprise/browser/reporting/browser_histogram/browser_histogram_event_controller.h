@@ -32,10 +32,14 @@ class BrowserHistogramEventController {
 
   ~BrowserHistogramEventController();
 
+  void SetActive(bool active);
+  bool IsActive() const;
+
  private:
   SEQUENCE_CHECKER(sequence_checker_);
 
   std::vector<std::string> allowlist_;
+  bool active_ = false;
 };
 
 }  // namespace enterprise_reporting
