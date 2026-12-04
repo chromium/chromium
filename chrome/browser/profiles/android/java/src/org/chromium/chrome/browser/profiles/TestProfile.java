@@ -18,8 +18,6 @@ import java.util.Map;
  */
 @NullMarked
 public class TestProfile extends Profile {
-    private static final String DEFAULT_BASE_NAME = "Default";
-
     private final @Nullable TestProfile mOriginalProfile;
     private final Map<OtrProfileId, TestProfile> mOtrProfiles = new HashMap<>();
 
@@ -51,7 +49,7 @@ public class TestProfile extends Profile {
 
     /** Creates a regular (non-OTR) in-memory profile. */
     public static TestProfile createRegular() {
-        return createRegular(DEFAULT_BASE_NAME);
+        return createRegular(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
     }
 
     /**
@@ -128,7 +126,7 @@ public class TestProfile extends Profile {
 
     @Override
     public boolean isInitialProfile() {
-        return !isOffTheRecord() && DEFAULT_BASE_NAME.equals(getBaseName());
+        return !isOffTheRecord() && ProfileManager.DEFAULT_PROFILE_BASE_NAME.equals(getBaseName());
     }
 
     @Override

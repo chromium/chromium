@@ -20,7 +20,6 @@ import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
  */
 @NullMarked
 public final class ProfileSharedPreferences {
-    private static final String DEFAULT_PROFILE_DIR = "Default";
 
     /**
      * Returns the {@link SharedPreferencesManager} for a regular (non-OTR) {@link Profile}'s main
@@ -104,7 +103,7 @@ public final class ProfileSharedPreferences {
     }
 
     private static boolean usesLegacyFile(String profileDirName) {
-        return DEFAULT_PROFILE_DIR.equals(profileDirName)
+        return ProfileManager.DEFAULT_PROFILE_BASE_NAME.equals(profileDirName)
                 || !ChromeFeatureList.sAndroidMultiprofile.isEnabled();
     }
 

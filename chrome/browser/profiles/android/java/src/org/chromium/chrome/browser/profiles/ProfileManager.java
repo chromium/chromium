@@ -27,8 +27,9 @@ import java.util.List;
 /** Java interface to the C++ ProfileManager. */
 @NullMarked
 public class ProfileManager {
-    // Must stay in sync with chrome::kSystemProfileDir / kGuestProfileDir in
+    // Must stay in sync with chrome::kInitialProfile / kSystemProfileDir / kGuestProfileDir in
     // chrome/common/chrome_constants.h.
+    public static final String DEFAULT_PROFILE_BASE_NAME = "Default";
     private static final String SYSTEM_PROFILE_DIR = "System Profile";
     private static final String GUEST_PROFILE_DIR = "Guest Profile";
 
