@@ -94,6 +94,10 @@ BASE_DECLARE_FEATURE(kContextHubTabContextSyncStorage);
 // smart search.
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kSmartSearchTimeout);
 
+// The time-to-live (TTL) for Project Resume cards stored in the in-memory
+// cache.
+BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kProjectResumeCacheTtl);
+
 // Whether the fishfood feedback UI and export flow are enabled for Topics.
 BASE_DECLARE_FEATURE_PARAM(bool, kTopicsFishfoodFeedback);
 

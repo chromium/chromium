@@ -2560,6 +2560,7 @@ test("unit_tests") {
     "//chrome/browser/context_hub:unit_tests",
     "//chrome/browser/context_hub/auto_todos:unit_tests",
     "//chrome/browser/context_hub/memory_bank:unit_tests",
+    "//chrome/browser/context_hub/project_resume:unit_tests",
     "//chrome/browser/context_hub/storage:unit_tests",
     "//chrome/browser/context_hub/tab_group_store:unit_tests",
     "//chrome/browser/context_hub/topics:unit_tests",

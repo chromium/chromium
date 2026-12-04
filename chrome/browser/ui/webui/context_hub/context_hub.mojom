@@ -39,6 +39,12 @@ feature kMemoryBanksSearchPalette {
   const bool default_state = false;
 };
 
+// Enables Project Resume in Context Hub.
+feature kProjectResume {
+  const string name = "ProjectResume";
+  const bool default_state = false;
+};
+
 enum AutoTodoStatus {
   kActive,
   kCompleted,
