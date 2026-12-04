@@ -121,6 +121,24 @@ message AutoTodoItem {
 
   // Structured next-step actions for completing or continuing this Todo.
   repeated Action actions = 8;
+
+  // Deadline after which this Todo is past due or no longer relevant.
+  message Deadline {
+    oneof deadline {
+      // Timezone-independent calendar date, evaluated against the user's local
+      // calendar date at render time so date-only deadlines do not shift
+      // weekdays across time zones.
+      Date date = 1;
+
+      // Absolute UTC instant after which the Todo is past due or no longer
+      // relevant.
+      Timestamp time = 2;
+    }
+  }
+
+  // Optional deadline after which this Todo is past due or no longer relevant.
+  // Unset when no confident deadline was extracted from the user's activity.
+  Deadline deadline = 9;
 }
 
 message TaskStatusMutation {
