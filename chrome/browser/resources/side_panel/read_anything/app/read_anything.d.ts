@@ -172,9 +172,6 @@ declare namespace chrome {
 
     // The active presentation state of Reading mode.
     let activePresentationState: number;
-    let inHiddenPresentationState: number;
-    let inSidePanelPresentationState: number;
-    let inImmersiveOverlayPresentationState: number;
 
     // Returns the AXTree mapping segments for the distilled block at the given
     // index. A segment links a character range within the block to its AXnode.

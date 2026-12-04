@@ -19,9 +19,6 @@ export interface VisualBrowserProxy {
   onPresentationStateReceived: ChromeEvent<(presentationState: number) => void>;
   restoreSettingsFromPrefs: ChromeEvent<() => void>;
 
-  getInSidePanelPresentationState(): number;
-  getInImmersiveOverlayPresentationState(): number;
-  getInHiddenPresentationState(): number;
   getActivePresentationState(): number;
   isReadAnythingImprovedUiEnabled(): boolean;
   isReadAnythingReadAloudExperimentalPlaybackUiEnabled(): boolean;
@@ -97,18 +94,6 @@ export class VisualBrowserProxyImpl implements VisualBrowserProxy {
     chrome.readingMode.restoreSettingsFromPrefs = () => {
       this.restoreSettingsFromPrefs.forward();
     };
-  }
-
-  getInSidePanelPresentationState(): number {
-    return chrome.readingMode.inSidePanelPresentationState;
-  }
-
-  getInImmersiveOverlayPresentationState(): number {
-    return chrome.readingMode.inImmersiveOverlayPresentationState;
-  }
-
-  getInHiddenPresentationState(): number {
-    return chrome.readingMode.inHiddenPresentationState;
   }
 
   getActivePresentationState(): number {

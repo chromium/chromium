@@ -37,18 +37,6 @@ enum ErrorCode {
   [MinVersion=2] kNotReached = 6,
 };
 
-// Represents who owns the Reading Mode WebUI
-enum ReadAnythingPresentationState {
-    kUndefined = 0, // The WebUI doesn't exist yet.
-    kInactive = 1,  // The WebUI exists but is hosted by the
-                    // ReadAnythingController, not by a view.
-    kInSidePanel = 2, // The WebUI is hosted by the Side Panel. Does not mean
-                      // that it's necessarily showing yet in the Side Panel.
-    kInImmersiveOverlay = 3, // The WebUI is hosted by the ImmersiveOverlay.
-                             // Does not mean that it's necessarily showing yet
-                             // in the overlay.
-};
-
 // Represents the content returned by the distiller. Doesn't include a state for
 // pending distillation. During distillation, the ReadAnythingController will
 // keep the distillation_state_ in the previous state, and

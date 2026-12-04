@@ -247,9 +247,6 @@ class ReadAnythingAppController
   int UnexpectedUpdateContentStopSource() const;
   int MaxLineWidth() const;
   int WebUiOwner() const;
-  int InHiddenPresentationState() const;
-  int InSidePanelPresentationState() const;
-  int InImmersiveOverlayPresentationState() const;
   int DistillationTypeScreen2x() const;
   int DistillationTypeReadability() const;
   bool IsInSelectionMode() const;

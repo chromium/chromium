@@ -5,7 +5,7 @@
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
 import type {ReadAnythingLogger} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {LinkStatus, ReadAloudSettingsChange, ReadAnythingMathMlDistillationStatus, ReadAnythingSettingsAction, ReadAnythingSettingsChange, ReadAnythingVoiceType, SpeechControls, TimeFrom} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {LinkStatus, ReadAloudSettingsChange, ReadAnythingMathMlDistillationStatus, ReadAnythingPresentationState, ReadAnythingSettingsAction, ReadAnythingSettingsChange, ReadAnythingVoiceType, SpeechControls, TimeFrom} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertGT, assertLE, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 
 import {createSpeechSynthesisVoice, setupTestEnvironment} from './common.js';
@@ -312,7 +312,7 @@ suite('Logger', () => {
 
         visualBrowserProxy.pdf = false;
         visualBrowserProxy.activePresentationState =
-            visualBrowserProxy.inImmersiveOverlayPresentationState;
+            ReadAnythingPresentationState.kInImmersiveOverlay;
         logger.logSpeechPlaySession(startTime, null);
         let args = await metrics.whenCalled('recordSpeechPlaybackLength');
         assertEquals(
@@ -321,7 +321,7 @@ suite('Logger', () => {
 
         metrics.reset();
         visualBrowserProxy.activePresentationState =
-            visualBrowserProxy.inSidePanelPresentationState;
+            ReadAnythingPresentationState.kInSidePanel;
         logger.logSpeechPlaySession(startTime, null);
         args = await metrics.whenCalled('recordSpeechPlaybackLength');
         assertEquals(
@@ -338,7 +338,7 @@ suite('Logger', () => {
 
         metrics.reset();
         visualBrowserProxy.activePresentationState =
-            visualBrowserProxy.inImmersiveOverlayPresentationState;
+            ReadAnythingPresentationState.kInImmersiveOverlay;
         logger.logSpeechPlaySession(startTime, null);
         args = await metrics.whenCalled('recordSpeechPlaybackLength');
         assertEquals(

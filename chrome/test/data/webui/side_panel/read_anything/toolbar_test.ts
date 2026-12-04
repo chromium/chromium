@@ -7,7 +7,7 @@ import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js'
 import type {CrButtonElement} from '//resources/cr_elements/cr_button/cr_button.js';
 import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
-import {KEYBOARD_NAV_CLASS, MENU_SHOW_DELAY_MS, SettingsOption, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {KEYBOARD_NAV_CLASS, MENU_SHOW_DELAY_MS, ReadAnythingPresentationState, SettingsOption, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {ReadAnythingToolbarElement, SettingsMenuElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertFalse, assertNotEquals, assertStringContains, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome-untrusted://webui-test/keyboard_mock_interactions.js';
@@ -65,7 +65,7 @@ suite('Toolbar', () => {
     test('is reset after closing reading mode', async () => {
       toolbar.$.toolbarContainer.dispatchEvent(new FocusEvent('blur'));
       assertEquals(toolbar.$.toolbarContainer.tabIndex, -1);
-      toolbar.presentationState = visualBrowserProxy.inHiddenPresentationState;
+      toolbar.presentationState = ReadAnythingPresentationState.kInactive;
       await microtasksFinished();
       assertEquals(toolbar.$.toolbarContainer.tabIndex, 0);
     });
@@ -73,8 +73,7 @@ suite('Toolbar', () => {
     test('is reset after opening reading mode in side panel', async () => {
       toolbar.$.toolbarContainer.dispatchEvent(new FocusEvent('blur'));
       assertEquals(toolbar.$.toolbarContainer.tabIndex, -1);
-      toolbar.presentationState =
-          visualBrowserProxy.inSidePanelPresentationState;
+      toolbar.presentationState = ReadAnythingPresentationState.kInSidePanel;
       await microtasksFinished();
       assertEquals(toolbar.$.toolbarContainer.tabIndex, 0);
     });

@@ -4,7 +4,7 @@
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
 import type {AppElement, BlockSelectionHighlighter, ContentController, NodeStore, SpeechController, SpEmptyStateElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {AppStyleUpdater, BLOCK_HIGHLIGHT_SHOWN_CLASS, BLOCK_SELECTION_HIGHLIGHT_NAME, ContentType, ReadabilityImageClassifier, ReadAloudNode, ToolbarEvent, TranslationState} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {AppStyleUpdater, BLOCK_HIGHLIGHT_SHOWN_CLASS, BLOCK_SELECTION_HIGHLIGHT_NAME, ContentType, ReadabilityImageClassifier, ReadAloudNode, ReadAnythingPresentationState, ToolbarEvent, TranslationState} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertFalse, assertGT, assertStringContains, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {microtasksFinished, whenCheck} from 'chrome-untrusted://webui-test/test_util.js';
 
@@ -862,7 +862,7 @@ suite('AppContent', () => {
       setup(() => {
         scroller = app.$.containerScroller;
         visualBrowserProxy.onPresentationStateReceived.callListeners(
-            visualBrowserProxy.inImmersiveOverlayPresentationState);
+            ReadAnythingPresentationState.kInImmersiveOverlay);
       });
 
       test('mousemove toggles hover class', () => {
@@ -904,7 +904,7 @@ suite('AppContent', () => {
 
       test('mousemove does nothing if not in full page immersive mode', () => {
         visualBrowserProxy.onPresentationStateReceived.callListeners(
-            visualBrowserProxy.inSidePanelPresentationState);
+            ReadAnythingPresentationState.kInSidePanel);
         scroller.getBoundingClientRect = () => {
           return {
             left: 0,

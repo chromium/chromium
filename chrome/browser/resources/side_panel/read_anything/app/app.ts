@@ -41,6 +41,7 @@ import {getCurrentSpeechRate} from '../read_aloud/speech_presentation_rules.js';
 import {VoiceLanguageController} from '../read_aloud/voice_language_controller.js';
 import type {VoiceLanguageListener} from '../read_aloud/voice_language_controller.js';
 import {VoiceNotificationManager} from '../read_aloud/voice_notification_manager.js';
+import {ReadAnythingPresentationState} from '../read_anything_webui_enums.mojom-webui.js';
 import {getWordCount, isDistilledByReadability} from '../shared/common.js';
 import {isPlayPauseShortcut} from '../shared/keyboard_util.js';
 import {ReadAloudSettingsChange, ReadAnythingSettingsChange} from '../shared/metrics_browser_proxy.js';
@@ -211,7 +212,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
 
   isImmersiveMode(): boolean {
     return this.presentationState_ ===
-        this.visualBrowserProxy_.getInImmersiveOverlayPresentationState();
+        ReadAnythingPresentationState.kInImmersiveOverlay;
   }
 
   constructor() {
@@ -523,8 +524,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
   private onPresentationStateReceived_(presentationState: number) {
     this.presentationState_ = presentationState;
     this.logger_.setHidden(
-        presentationState ===
-        this.visualBrowserProxy_.getInHiddenPresentationState());
+        presentationState === ReadAnythingPresentationState.kInactive);
   }
 
   protected onLanguageMenuOpen_() {

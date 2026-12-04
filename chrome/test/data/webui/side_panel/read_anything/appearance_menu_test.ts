@@ -5,7 +5,7 @@
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
 import type {AppearanceMenuElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {Colors, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {Colors, ReadAnythingPresentationState, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
@@ -54,11 +54,11 @@ suite('AppearanceMenuElement', () => {
 
   test('presentation prop update changes selected items', async () => {
     appearanceMenu.presentationState =
-        visualBrowserProxy.getInImmersiveOverlayPresentationState();
+        ReadAnythingPresentationState.kInImmersiveOverlay;
     await microtasksFinished();
 
     assertEquals(
-        visualBrowserProxy.getInImmersiveOverlayPresentationState(),
+        ReadAnythingPresentationState.kInImmersiveOverlay,
         appearanceMenu.$.menu.menuGroups[0]!.selectedValue);
   });
 
@@ -70,7 +70,7 @@ suite('AppearanceMenuElement', () => {
     appearanceMenu.$.menu.dispatchEvent(
         new CustomEvent(ToolbarEvent.PRESENTATION_CHANGE, {
           detail: {
-            data: visualBrowserProxy.getInImmersiveOverlayPresentationState(),
+            data: ReadAnythingPresentationState.kInImmersiveOverlay,
           },
         }));
     await microtasksFinished();

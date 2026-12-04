@@ -54,6 +54,7 @@ import type {TextMenuElement} from '../menus/text_menu.js';
 import type {AudioBrowserProxy} from '../read_aloud/audio_browser_proxy.js';
 import {AudioBrowserProxyImpl} from '../read_aloud/audio_browser_proxy.js';
 import type {VoiceSelectionMenuElement} from '../read_aloud/voice_selection_menu.js';
+import {ReadAnythingPresentationState} from '../read_anything_webui_enums.mojom-webui.js';
 import {spinnerDebounceTimeout} from '../shared/common.js';
 import {getNewIndex, isHorizontalArrow} from '../shared/keyboard_util.js';
 import {ReadAnythingLogger, SpeechControls, TimeFrom} from '../shared/read_anything_logger.js';
@@ -195,13 +196,12 @@ export class ReadAnythingToolbarElement extends ReadAnythingToolbarElementBase {
   private isSetupComplete_: boolean = false;
 
   isReadingModeInactive(): boolean {
-    return this.presentationState ===
-        this.visualBrowserProxy_.getInHiddenPresentationState();
+    return this.presentationState === ReadAnythingPresentationState.kInactive;
   }
 
   isReadingModeInSidePanel(): boolean {
     return this.presentationState ===
-        this.visualBrowserProxy_.getInSidePanelPresentationState();
+        ReadAnythingPresentationState.kInSidePanel;
   }
 
   constructor() {

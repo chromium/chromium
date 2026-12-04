@@ -6,7 +6,7 @@ import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js'
 
 import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import type {AiPlaybackHeaderElement, AppElement, ContentController, LanguageToastElement, LineFocusController, SpeechController, VoiceLanguageController, VoiceNotificationManager} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {Colors, ContentType, HighlightGranularity, LineFocus, LineFocusMovement, LineFocusStyle, ReadAloudSettingsChange, ReadAnythingSettingsChange, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {Colors, ContentType, HighlightGranularity, LineFocus, LineFocusMovement, LineFocusStyle, ReadAloudSettingsChange, ReadAnythingPresentationState, ReadAnythingSettingsChange, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertArrayEquals, assertEquals, assertFalse, assertLT, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome-untrusted://webui-test/keyboard_mock_interactions.js';
 import {hasStyle, microtasksFinished, whenCheck} from 'chrome-untrusted://webui-test/test_util.js';
@@ -1200,8 +1200,7 @@ suite('AppReceivesToolbarChanges', () => {
     });
 
     test('presentation', async () => {
-      const immersiveState =
-          visualBrowserProxy.getInImmersiveOverlayPresentationState();
+      const immersiveState = ReadAnythingPresentationState.kInImmersiveOverlay;
       emitEvent(
           app, ToolbarEvent.PRESENTATION_CHANGE,
           {detail: {data: immersiveState}});

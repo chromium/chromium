@@ -11,11 +11,9 @@ import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
-import type {VisualBrowserProxy} from '../app/visual_browser_proxy.js';
-import {VisualBrowserProxyImpl} from '../app/visual_browser_proxy.js';
 import {ToolbarEvent} from '../content/read_anything_types.js';
 import type {ShowAtConfigPrefs} from '../content/read_anything_types.js';
-import {Colors} from '../read_anything_webui_enums.mojom-webui.js';
+import {Colors, ReadAnythingPresentationState} from '../read_anything_webui_enums.mojom-webui.js';
 
 import {getHtml} from './appearance_menu.html.js';
 import type {GroupedActionMenuElement} from './grouped_action_menu.js';
@@ -52,9 +50,6 @@ export class AppearanceMenuElement extends AppearanceMenuElementBase implements
   accessor theme: number = 0;
   accessor nonModal: boolean = false;
   accessor presentationState: number = 0;
-
-  private visualBrowserProxy_: VisualBrowserProxy =
-      VisualBrowserProxyImpl.getInstance();
 
   private colorOptions_: Array<MenuStateItem<number>> = [
     {
@@ -102,11 +97,11 @@ export class AppearanceMenuElement extends AppearanceMenuElementBase implements
   private viewOptions_: Array<MenuStateItem<number>> = [
     {
       title: loadTimeData.getString('sidePanelLabel'),
-      data: this.visualBrowserProxy_.getInSidePanelPresentationState(),
+      data: ReadAnythingPresentationState.kInSidePanel,
     },
     {
       title: loadTimeData.getString('fullPageLabel'),
-      data: this.visualBrowserProxy_.getInImmersiveOverlayPresentationState(),
+      data: ReadAnythingPresentationState.kInImmersiveOverlay,
     },
   ];
 

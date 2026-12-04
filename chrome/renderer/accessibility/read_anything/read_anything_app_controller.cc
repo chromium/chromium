@@ -1383,13 +1383,6 @@ gin::ObjectTemplateBuilder ReadAnythingAppController::GetObjectTemplateBuilder(
       .SetProperty<&ReadAnythingAppController::MaxLineWidth>("maxLineWidth")
       .SetProperty<&ReadAnythingAppController::WebUiOwner>(
           "activePresentationState")
-      .SetProperty<&ReadAnythingAppController::InHiddenPresentationState>(
-          "inHiddenPresentationState")
-      .SetProperty<&ReadAnythingAppController::InSidePanelPresentationState>(
-          "inSidePanelPresentationState")
-      .SetProperty<
-          &ReadAnythingAppController::InImmersiveOverlayPresentationState>(
-          "inImmersiveOverlayPresentationState")
       .SetProperty<&ReadAnythingAppController::SpeechRate>("speechRate")
       .SetProperty<&ReadAnythingAppController::IsGoogleDocs>("isGoogleDocs")
       .SetProperty<&ReadAnythingAppController::IsPdf>("isPdf")
@@ -1704,21 +1697,6 @@ int ReadAnythingAppController::MaxLineWidth() const {
 
 int ReadAnythingAppController::WebUiOwner() const {
   return std::to_underlying(model_.web_ui_owner());
-}
-
-int ReadAnythingAppController::InHiddenPresentationState() const {
-  return std::to_underlying(
-      read_anything::mojom::ReadAnythingPresentationState::kInactive);
-}
-
-int ReadAnythingAppController::InSidePanelPresentationState() const {
-  return std::to_underlying(
-      read_anything::mojom::ReadAnythingPresentationState::kInSidePanel);
-}
-
-int ReadAnythingAppController::InImmersiveOverlayPresentationState() const {
-  return std::to_underlying(
-      read_anything::mojom::ReadAnythingPresentationState::kInImmersiveOverlay);
 }
 
 int ReadAnythingAppController::DistillationTypeScreen2x() const {

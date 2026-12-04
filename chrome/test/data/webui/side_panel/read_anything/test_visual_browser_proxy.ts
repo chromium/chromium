@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {LineFocus} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {LineFocus, ReadAnythingPresentationState} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {OriginalPageMetrics, VisualBrowserProxy} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {FakeChromeEvent} from 'chrome-untrusted://webui-test/fake_chrome_event.js';
 import {TestBrowserProxy} from 'chrome-untrusted://webui-test/test_browser_proxy.js';
@@ -13,9 +13,6 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
   onPresentationStateReceived = new FakeChromeEvent();
   restoreSettingsFromPrefs = new FakeChromeEvent();
 
-  inSidePanelPresentationState: number = 1;
-  inImmersiveOverlayPresentationState: number = 2;
-  inHiddenPresentationState: number = 3;
   fontName: string = 'Poppins';
   supportedFonts: string[] = [];
   allFonts: string[] = ['Poppins', 'Sans-serif', 'Serif'];
@@ -30,7 +27,7 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
   lineFocusOn: boolean = false;
   lineFocusValue: number = LineFocus.kOff;
   lineFocusLastNonDisabledValue: number = LineFocus.kOff;
-  activePresentationState: number = 1;
+  activePresentationState: number = ReadAnythingPresentationState.kInSidePanel;
   pdf: boolean = false;
   originalPageMetrics: OriginalPageMetrics = {
     hasMathML: false,
@@ -49,9 +46,6 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
 
   constructor() {
     super([
-      'getInSidePanelPresentationState',
-      'getInImmersiveOverlayPresentationState',
-      'getInHiddenPresentationState',
       'isReadAnythingReadAloudExperimentalPlaybackUiEnabled',
       'getFontName',
       'getSupportedFonts',
@@ -94,16 +88,6 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
       'onLinksEnabledToggled',
       'onImagesEnabledToggled',
     ]);
-  }
-
-  getInSidePanelPresentationState(): number {
-    this.methodCalled('getInSidePanelPresentationState');
-    return this.inSidePanelPresentationState;
-  }
-
-  getInImmersiveOverlayPresentationState(): number {
-    this.methodCalled('getInImmersiveOverlayPresentationState');
-    return this.inImmersiveOverlayPresentationState;
   }
 
   getFontName(): string {
@@ -234,11 +218,6 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
   getKeyPointsRegex(): string {
     this.methodCalled('getKeyPointsRegex');
     return this.keyPointsRegex;
-  }
-
-  getInHiddenPresentationState(): number {
-    this.methodCalled('getInHiddenPresentationState');
-    return this.inHiddenPresentationState;
   }
 
   isReadAnythingReadAloudExperimentalPlaybackUiEnabled(): boolean {
