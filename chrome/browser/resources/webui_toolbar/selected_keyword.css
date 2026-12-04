@@ -165,3 +165,10 @@ icon-from-table {
     z-index: 1;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  #separator,
+  #chip-proper::before {
+    transition: none !important;
+  }
+}

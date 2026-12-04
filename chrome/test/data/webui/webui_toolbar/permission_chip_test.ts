@@ -395,4 +395,100 @@ suite('PermissionChipTest', function() {
         await chip.updateComplete;
         assertFalse(chip.classList.contains('help-anchor-highlight'));
       });
+
+  test('RespectsReducedMotion', async function() {
+    const prefersReducedMotion =
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    chip.setAttribute('visible', '');
+    chip.chipState = createBaseState();
+    // Await Lit microtasks rather than microtasksFinished() (setTimeout) so
+    // ensureTransitionEndEvent's fallback timer cannot fire before assertions.
+    while (!(await chip.updateComplete)) {
+    }
+
+    const chipEl = chip.$.chip;
+    const iconEl = chip.shadowRoot.querySelector<HTMLElement>('#icon')!;
+    const messageEl = chip.$.message;
+
+    const chipStyle = window.getComputedStyle(chipEl);
+    const chipBeforeStyle = window.getComputedStyle(chipEl, '::before');
+    const chipAfterStyle = window.getComputedStyle(chipEl, '::after');
+    const iconStyle = window.getComputedStyle(iconEl);
+    const messageStyle = window.getComputedStyle(messageEl);
+
+    if (prefersReducedMotion) {
+      assertEquals('none', chipStyle.transitionProperty);
+      assertEquals('0s', chipStyle.transitionDuration);
+      assertEquals('none', chipBeforeStyle.transitionProperty);
+      assertEquals('0s', chipBeforeStyle.transitionDuration);
+      assertEquals('none', chipAfterStyle.transitionProperty);
+      assertEquals('0s', chipAfterStyle.transitionDuration);
+      assertEquals('none', iconStyle.transitionProperty);
+      assertEquals('0s', iconStyle.transitionDuration);
+      assertEquals('none', messageStyle.transitionProperty);
+      assertEquals('0s', messageStyle.transitionDuration);
+      assertEquals(
+          1, toolbarUiHandler.getCallCount('onLhsChipExpandAnimationEnded'));
+    } else {
+      assertEquals('padding-inline-end, opacity', chipStyle.transitionProperty);
+      assertEquals('0.35s, 0.35s', chipStyle.transitionDuration);
+      assertEquals('opacity', chipBeforeStyle.transitionProperty);
+      assertEquals('0.25s', chipBeforeStyle.transitionDuration);
+      assertEquals('opacity', chipAfterStyle.transitionProperty);
+      assertEquals('0.3s', chipAfterStyle.transitionDuration);
+      assertEquals('margin-inline-end', iconStyle.transitionProperty);
+      assertEquals('0.35s', iconStyle.transitionDuration);
+      assertEquals('max-width', messageStyle.transitionProperty);
+      assertEquals('0.35s', messageStyle.transitionDuration);
+      assertEquals(
+          0, toolbarUiHandler.getCallCount('onLhsChipExpandAnimationEnded'));
+      messageEl.dispatchEvent(new TransitionEvent('transitionend'));
+      assertEquals(
+          1, toolbarUiHandler.getCallCount('onLhsChipExpandAnimationEnded'));
+    }
+    assertEquals(
+        LhsChipIdentifier.kPermissionRequest,
+        toolbarUiHandler.getArgs('onLhsChipExpandAnimationEnded')[0]);
+
+    chip.classList.add('help-anchor-highlight');
+    assertEquals(
+        prefersReducedMotion ? 'none' : 'pulse',
+        window.getComputedStyle(chipEl, '::before').animationName);
+    chip.classList.remove('help-anchor-highlight');
+
+    chip.chipState = {
+      ...createBaseState(),
+      isFullyCollapsed: true,
+      message: '',
+    };
+    while (!(await chip.updateComplete)) {
+    }
+
+    const collapsedChipStyle = window.getComputedStyle(chipEl);
+    const collapsedIconStyle = window.getComputedStyle(iconEl);
+    const collapsedMessageStyle = window.getComputedStyle(messageEl);
+    if (prefersReducedMotion) {
+      assertEquals('none', collapsedChipStyle.transitionProperty);
+      assertEquals('0s', collapsedChipStyle.transitionDuration);
+      assertEquals('none', collapsedIconStyle.transitionProperty);
+      assertEquals('0s', collapsedIconStyle.transitionDuration);
+      assertEquals('none', collapsedMessageStyle.transitionProperty);
+      assertEquals('0s', collapsedMessageStyle.transitionDuration);
+      assertEquals(
+          1, toolbarUiHandler.getCallCount('onLhsChipCollapseAnimationEnded'));
+    } else {
+      assertEquals('0.25s', collapsedChipStyle.transitionDuration);
+      assertEquals('0.25s', collapsedIconStyle.transitionDuration);
+      assertEquals('0.25s', collapsedMessageStyle.transitionDuration);
+      assertEquals(
+          0, toolbarUiHandler.getCallCount('onLhsChipCollapseAnimationEnded'));
+      messageEl.dispatchEvent(new TransitionEvent('transitionend'));
+      assertEquals(
+          1, toolbarUiHandler.getCallCount('onLhsChipCollapseAnimationEnded'));
+    }
+    assertEquals(
+        LhsChipIdentifier.kPermissionRequest,
+        toolbarUiHandler.getArgs('onLhsChipCollapseAnimationEnded')[0]);
+  });
 });

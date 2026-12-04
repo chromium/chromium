@@ -4,12 +4,14 @@
 
 import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
+import type {CrIconElement} from 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import {isMac} from 'chrome://resources/js/platform.js';
 import {DragEventSource} from 'chrome://resources/mojo/ui/base/dragdrop/mojom/drag_drop_types.mojom-webui.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {MockTimer} from 'chrome://webui-test/mock_timer.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {hasStyle, microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {BrowserProxyImpl, IconTable, IconType, LhsChipIdentifier, PointerProxyImpl, SecurityChipRole} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import {AnimationTracker, BrowserProxyImpl, IconTable, IconType, LhsChipIdentifier, PointerProxyImpl, SecurityChipRole} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {IconFromTableElement, LocationIconElement, PointerProxy} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import {TestToolbarUiHandler} from './test_toolbar_browser_proxy.js';
@@ -46,6 +48,7 @@ suite('LocationIconTest', function() {
   });
 
   teardown(function() {
+    AnimationTracker.resetForTesting();
     // Fake colors set by the IPH pulse test.
     const rootStyle = document.documentElement.style;
     rootStyle.removeProperty('--color-omnibox-icon-pressed');
@@ -618,6 +621,7 @@ suite('LocationIconTest', function() {
   });
 
   test('GlowUp animation', async function() {
+    AnimationTracker.showAnimations = true;
     IconTable.getInstance().applyUpdates([{
       handleId: 10n,
       iconUrlOrName: 'webui-toolbar:page_info_custom',
@@ -721,6 +725,7 @@ suite('LocationIconTest', function() {
   });
 
   test('Clear timer on disconnect', async function() {
+    AnimationTracker.showAnimations = true;
     IconTable.getInstance().applyUpdates([{
       handleId: 10n,
       iconUrlOrName: 'webui-toolbar:page_info_custom',
@@ -884,4 +889,148 @@ suite('LocationIconTest', function() {
             pressedGradient('rgba(0, 0, 0, 0)'),
             getPulseStyle().backgroundImage);
       });
+
+  test('RespectsReducedMotionAndAnimationTracker', async function() {
+    const prefersReducedMotion =
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    assertEquals(!prefersReducedMotion, AnimationTracker.showAnimations);
+
+    IconTable.getInstance().applyUpdates([{
+      handleId: 10n,
+      iconUrlOrName: 'webui-toolbar:page_info_custom',
+      iconType: IconType.kIconSet,
+      color: null,
+    }]);
+
+    const flushUpdates = async () => {
+      while (!(await locationIcon.updateComplete)) {
+      }
+    };
+
+    const mockTimer = new MockTimer();
+    mockTimer.install();
+    try {
+      locationIcon.glowUpEnabled = true;
+      locationIcon.state = {
+        icon: {handleId: 10n},
+        securityLevel: 2,  // kSecure
+        text: 'Secure',
+        tooltip: '',
+        isClickable: true,
+        isTextDangerous: false,
+        isVisible: true,
+        isContextMenuVisible: true,
+        accessibilityState:
+            {role: SecurityChipRole.kButton, label: '', description: ''},
+      };
+      await flushUpdates();
+
+      // `#text` relies on `toolbar-chip-button`'s `::slotted(*)`
+      // reduced-motion rule (`toolbar_chip_button.css`) to suppress its 150ms
+      // transition.
+      const textEl =
+          locationIcon.shadowRoot.querySelector<HTMLElement>('#text')!;
+      const textStyle = window.getComputedStyle(textEl);
+      if (prefersReducedMotion) {
+        assertEquals('none', textStyle.transitionProperty);
+        assertEquals('0s', textStyle.transitionDuration);
+        assertFalse(locationIcon.hasAttribute('glow-up-active'));
+        assertEquals(null, locationIcon.shadowRoot.querySelector('cr-icon'));
+        assertTrue(!!locationIcon.shadowRoot.querySelector('icon-from-table'));
+      } else {
+        assertEquals(
+            'width, opacity, margin-inline-start, padding-inline-end',
+            textStyle.transitionProperty);
+        assertEquals(
+            '0.15s, 0.15s, 0.15s, 0.15s', textStyle.transitionDuration);
+        assertTrue(locationIcon.hasAttribute('glow-up-active'));
+        const crIcon =
+            locationIcon.shadowRoot.querySelector<CrIconElement>('cr-icon');
+        assertTrue(!!crIcon);
+        assertEquals('webui-toolbar:info_glow_up_forward', crIcon.icon);
+      }
+
+      // Closing after disabling AnimationTracker clears any active glow-up
+      // immediately without playing a reverse animation.
+      AnimationTracker.showAnimations = false;
+      locationIcon.state = {
+        ...locationIcon.state,
+        isContextMenuVisible: false,
+      };
+      await flushUpdates();
+      assertFalse(locationIcon.hasAttribute('glow-up-active'));
+      assertEquals(null, locationIcon.shadowRoot.querySelector('cr-icon'));
+      assertTrue(!!locationIcon.shadowRoot.querySelector('icon-from-table'));
+
+      // Disabling animations via AnimationTracker suppresses SMIL glow-up on
+      // open.
+      locationIcon.state = {
+        ...locationIcon.state,
+        isContextMenuVisible: true,
+      };
+      await flushUpdates();
+      assertFalse(locationIcon.hasAttribute('glow-up-active'));
+      assertEquals(null, locationIcon.shadowRoot.querySelector('cr-icon'));
+      assertTrue(!!locationIcon.shadowRoot.querySelector('icon-from-table'));
+
+      // Re-enabling showAnimations while an un-animated menu is already open
+      // must neither trigger a mid-open glow-up on unrelated updates nor play a
+      // closing glow-up when that menu closes.
+      AnimationTracker.showAnimations = true;
+      locationIcon.trackedHighlighted = true;
+      locationIcon.state = {
+        ...locationIcon.state,
+        tooltip: 'Updated while open',
+      };
+      await flushUpdates();
+      assertFalse(locationIcon.hasAttribute('glow-up-active'));
+      assertEquals(null, locationIcon.shadowRoot.querySelector('cr-icon'));
+
+      locationIcon.trackedHighlighted = false;
+      locationIcon.state = {
+        ...locationIcon.state,
+        isContextMenuVisible: false,
+      };
+      await flushUpdates();
+      assertFalse(locationIcon.hasAttribute('glow-up-active'));
+      assertEquals(null, locationIcon.shadowRoot.querySelector('cr-icon'));
+
+      // Opening and closing with showAnimations = true plays both forward and
+      // reverse glow-up even when prefers-reduced-motion: reduce is active.
+      locationIcon.state = {
+        ...locationIcon.state,
+        isContextMenuVisible: true,
+      };
+      await flushUpdates();
+      assertTrue(locationIcon.hasAttribute('glow-up-active'));
+      let crIcon =
+          locationIcon.shadowRoot.querySelector<CrIconElement>('cr-icon');
+      assertTrue(!!crIcon);
+      assertEquals('webui-toolbar:info_glow_up_forward', crIcon.icon);
+
+      // Advance past the 150ms open timer so isAnimating_ clears while the
+      // menu remains open, isolating the closing glow-up path.
+      mockTimer.tick(150);
+      await flushUpdates();
+      assertTrue(locationIcon.hasAttribute('glow-up-active'));
+
+      locationIcon.state = {
+        ...locationIcon.state,
+        isContextMenuVisible: false,
+      };
+      await flushUpdates();
+      assertTrue(locationIcon.hasAttribute('glow-up-active'));
+      crIcon = locationIcon.shadowRoot.querySelector<CrIconElement>('cr-icon');
+      assertTrue(!!crIcon);
+      assertEquals('webui-toolbar:info_glow_up_reverse', crIcon.icon);
+
+      mockTimer.tick(150);
+      await flushUpdates();
+      assertFalse(locationIcon.hasAttribute('glow-up-active'));
+      assertEquals(null, locationIcon.shadowRoot.querySelector('cr-icon'));
+      assertTrue(!!locationIcon.shadowRoot.querySelector('icon-from-table'));
+    } finally {
+      mockTimer.uninstall();
+    }
+  });
 });

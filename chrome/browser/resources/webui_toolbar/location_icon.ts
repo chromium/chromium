@@ -14,6 +14,7 @@ import {TrackedElementManager} from '//resources/js/tracked_element/tracked_elem
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {DragEventSource} from '//resources/mojo/ui/base/dragdrop/mojom/drag_drop_types.mojom-webui.js';
+import {AnimationTracker} from '/shared/animation_tracker.js';
 import {IconTable} from '/shared/icon_table.js';
 import {TimerHelper} from '/shared/timer_helper.js';
 import {isMacContextClick} from '/shared/toolbar_button.js';
@@ -183,6 +184,11 @@ export class LocationIconElement extends LocationIconElementBase {
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
 
+    if (!this.glowUpActive && this.isAnimating_) {
+      this.animationTimer_.clearTimeout();
+      this.isAnimating_ = false;
+    }
+
     if (changedProperties.has('state')) {
       const oldState = changedProperties.get('state');
       const oldShowing = oldState ? oldState.isContextMenuVisible : false;
@@ -207,22 +213,32 @@ export class LocationIconElement extends LocationIconElementBase {
 
   private computeGlowUpActive_(changedProperties: PropertyValues<this>):
       boolean {
-    if (!this.glowUpEnabled || !this.isSecureIcon_ ||
+    // Glow-up icons use SVG SMIL animations, so CSS prefers-reduced-motion
+    // rules do not suppress them.
+    if (!this.glowUpEnabled || !AnimationTracker.showAnimations ||
+        !this.isSecureIcon_ ||
         this.state.securityLevel !== SecurityLevel.kSecure) {
       return false;
     }
 
-    const oldState = changedProperties.get('state');
-    const wasContextMenuVisible =
-        oldState ? oldState.isContextMenuVisible : false;
-    const isContextMenuClosing =
-        wasContextMenuVisible && !this.state.isContextMenuVisible;
-
-    return this.state.isContextMenuVisible || this.isAnimating_ ||
-        isContextMenuClosing;
+    const wasContextMenuVisible = changedProperties.has('state') ?
+        Boolean(changedProperties.get('state')?.isContextMenuVisible) :
+        this.state.isContextMenuVisible;
+    const isContextMenuOpening =
+        !wasContextMenuVisible && this.state.isContextMenuVisible;
+    // `this.glowUpActive` still holds the prior render's value in
+    // willUpdate(); only sustain or reverse a glow-up that started on open.
+    return isContextMenuOpening || this.isAnimating_ ||
+        (wasContextMenuVisible && this.glowUpActive);
   }
 
   private onContextMenuVisibleChanged_() {
+    this.animationTimer_.clearTimeout();
+    if (!this.glowUpActive) {
+      this.isAnimating_ = false;
+      return;
+    }
+
     this.isAnimating_ = true;
     this.requestUpdate();
 

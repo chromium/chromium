@@ -173,3 +173,13 @@ content-settings-icons {
       2 * var(--location-bar-page-info-icon-vertical-padding));
   flex-shrink: 0;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  :host {
+    transition: none !important;
+  }
+
+  #clear-all {
+    --cr-icon-button-transition: 0s;
+  }
+}

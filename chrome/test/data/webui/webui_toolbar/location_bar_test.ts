@@ -4,6 +4,7 @@
 
 import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
+import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {OmniboxTextColor, SecurityChipRole} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
@@ -361,5 +362,77 @@ suite('LocationBar', function() {
     locationBar.waitForState = true;
     await microtasksFinished();
     assertTrue(!!locationBar.shadowRoot.querySelector('readonly-omnibox'));
+  });
+
+  test('RespectsReducedMotion', async () => {
+    // Normally supplied at runtime by layout_constants.css.
+    document.documentElement.style.setProperty(
+        '--duration-selected-keyword-separator-fade-in', '160ms');
+    try {
+      const prefersReducedMotion =
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      locationBar.locationBarState = {
+        ...initialState,
+        locationBarFlags: {
+          ...initialState.locationBarFlags,
+          userInputInProgress: true,
+          isVirtualKeyboardVisible: true,
+        },
+        omniboxViewState: {
+          ...initialState.omniboxViewState,
+          textPieces: [{
+            text: 'search',
+            color: OmniboxTextColor.kOmniboxText,
+            strikethrough: false,
+          }],
+        },
+        selectedKeyword: {
+          shortName: 'Site',
+          fullName: 'Search Site',
+          icon: {handleId: 0n},
+        },
+      };
+      await microtasksFinished();
+
+      const selectedKeyword = locationBar.shadowRoot.querySelector<HTMLElement>(
+          'selected-keyword')!;
+      const clearAll =
+          locationBar.shadowRoot.querySelector<CrIconButtonElement>(
+              '#clear-all')!;
+      assertTrue(!!selectedKeyword);
+      assertTrue(!!clearAll);
+      const chipProper = selectedKeyword.shadowRoot!.querySelector<HTMLElement>(
+          '#chip-proper')!;
+      const separator =
+          selectedKeyword.shadowRoot!.querySelector<HTMLElement>('#separator')!;
+      const clearIcon = clearAll.shadowRoot.querySelector('cr-icon')!;
+
+      const locationBarStyle = window.getComputedStyle(locationBar);
+      const chipBeforeStyle = window.getComputedStyle(chipProper, '::before');
+      const separatorStyle = window.getComputedStyle(separator);
+      const clearIconStyle = window.getComputedStyle(clearIcon);
+
+      if (prefersReducedMotion) {
+        assertEquals('none', locationBarStyle.transitionProperty);
+        assertEquals('0s', locationBarStyle.transitionDuration);
+        assertEquals('none', chipBeforeStyle.transitionProperty);
+        assertEquals('0s', chipBeforeStyle.transitionDuration);
+        assertEquals('none', separatorStyle.transitionProperty);
+        assertEquals('0s', separatorStyle.transitionDuration);
+        assertEquals('0s, 0s', clearIconStyle.transitionDuration);
+      } else {
+        assertEquals('background-color', locationBarStyle.transitionProperty);
+        assertEquals('0.2s', locationBarStyle.transitionDuration);
+        assertEquals('opacity', chipBeforeStyle.transitionProperty);
+        assertEquals('0.25s', chipBeforeStyle.transitionDuration);
+        assertEquals('background-color', separatorStyle.transitionProperty);
+        assertEquals('0.16s', separatorStyle.transitionDuration);
+        assertEquals('0.15s, 0.15s', clearIconStyle.transitionDuration);
+      }
+    } finally {
+      document.documentElement.style.removeProperty(
+          '--duration-selected-keyword-separator-fade-in');
+    }
   });
 });
