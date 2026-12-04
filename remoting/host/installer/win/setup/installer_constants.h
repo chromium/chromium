@@ -20,9 +20,10 @@ inline constexpr wchar_t kOmahaAppId[] =
     L"{b210701e-ffc4-49e3-932b-370728c72662}";
 
 // Legacy WiX MSI UpgradeCode used to detect and migrate existing 32-bit MSI
-// installations.
+// installations. Windows Installer GUIDs require uppercase hex digits
+// (matching the compiled WiX MSI's `UpgradeCode`).
 inline constexpr wchar_t kLegacyMsiUpgradeCode[] =
-    L"{2b21f767-e157-4fa6-963c-55834c1433a6}";
+    L"{2B21F767-E157-4FA6-963C-55834C1433A6}";
 
 // Branding-dependent product strings and registry paths.
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
