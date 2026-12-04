@@ -103,8 +103,12 @@ public class WebApkInfoTest {
             @Override
             public int getAttributeResourceValue(
                     String namespace, String attribute, int defaultValue) {
-                // Remove the trailing '@'.
-                String attributeValue = getAttributeValue(namespace, attribute).substring(1);
+                String rawValue = getAttributeValue(namespace, attribute);
+                if (rawValue == null || !rawValue.startsWith("@")) {
+                    return defaultValue;
+                }
+                // Remove the leading '@'.
+                String attributeValue = rawValue.substring(1);
                 if (mStringIdMap.containsKey(attributeValue)) {
                     return mStringIdMap.get(attributeValue);
                 }
@@ -871,6 +875,128 @@ public class WebApkInfoTest {
         Assert.assertEquals("2345", item.iconHash);
         Assert.assertNotNull(item.icon);
         Assert.assertEquals(7, item.icon.resourceIdForTesting());
+    }
+
+    /**
+     * Test that shortcut items are properly parsed when {@code aapt2 --no-xml-namespaces} strips
+     * the {@code android:} XML namespace from attributes.
+     */
+    @Test
+    public void testShortcutItemsWithoutXmlNamespaces() {
+        Bundle bundle = new Bundle();
+        bundle.putString(WebApkMetaDataKeys.START_URL, START_URL);
+        WebApkTestHelper.registerWebApkWithMetaData(
+                WEBAPK_PACKAGE_NAME, bundle, /* shareTargetMetaData= */ null);
+
+        FakeResources res = new FakeResources();
+        res.addStringForTesting(
+                WebApkIntentDataProviderFactory.RESOURCE_SHORTCUTS,
+                WebApkIntentDataProviderFactory.RESOURCE_XML_TYPE,
+                WEBAPK_PACKAGE_NAME,
+                1,
+                null);
+        res.addStringForTesting(
+                "shortcut_1_short_name",
+                WebApkIntentDataProviderFactory.RESOURCE_STRING_TYPE,
+                WEBAPK_PACKAGE_NAME,
+                2,
+                "short name1");
+        res.addStringForTesting(
+                "shortcut_1_name",
+                WebApkIntentDataProviderFactory.RESOURCE_STRING_TYPE,
+                WEBAPK_PACKAGE_NAME,
+                3,
+                "name1");
+        res.addStringForTesting("shortcut_1_icon", "drawable", WEBAPK_PACKAGE_NAME, 6, null);
+        WebApkTestHelper.setResource(WEBAPK_PACKAGE_NAME, res);
+
+        String strippedNamespaceShortcut =
+                "<shortcuts>"
+                        + "  <shortcut"
+                        + "    shortcutId='shortcut_1'"
+                        + "    icon='@drawable/shortcut_1_icon'"
+                        + "    iconUrl='https://example.com/icon1.png'"
+                        + "    iconHash='1234'"
+                        + "    shortcutShortLabel='@string/shortcut_1_short_name'"
+                        + "    shortcutLongLabel='@string/shortcut_1_name'>"
+                        + "      <intent data='https://example.com/launch1' />"
+                        + "  </shortcut>"
+                        + "</shortcuts>";
+
+        res.setShortcutsXmlContent(strippedNamespaceShortcut);
+        Intent intent = WebApkTestHelper.createMinimalWebApkIntent(WEBAPK_PACKAGE_NAME, START_URL);
+        BrowserServicesIntentDataProvider provider = WebApkIntentDataProviderFactory.create(intent);
+        Assert.assertNotNull(provider);
+        Assert.assertNotNull(provider.getWebApkExtras());
+        Assert.assertEquals(1, provider.getWebApkExtras().shortcutItems.size());
+        WebApkExtras.ShortcutItem item = provider.getWebApkExtras().shortcutItems.get(0);
+        Assert.assertEquals("name1", item.name);
+        Assert.assertEquals("short name1", item.shortName);
+        Assert.assertEquals("https://example.com/launch1", item.launchUrl);
+        Assert.assertEquals("https://example.com/icon1.png", item.iconUrl);
+        Assert.assertEquals("1234", item.iconHash);
+        Assert.assertNotNull(item.icon);
+        Assert.assertEquals(6, item.icon.resourceIdForTesting());
+    }
+
+    /**
+     * Test that missing optional shortcut attributes ({@code iconUrl}, {@code iconHash}, and intent
+     * {@code data}) coalesce to empty strings instead of null.
+     */
+    @Test
+    public void testShortcutItemsMissingOptionalAttributesDefaultToEmpty() {
+        Bundle bundle = new Bundle();
+        bundle.putString(WebApkMetaDataKeys.START_URL, START_URL);
+        WebApkTestHelper.registerWebApkWithMetaData(
+                WEBAPK_PACKAGE_NAME, bundle, /* shareTargetMetaData= */ null);
+
+        FakeResources res = new FakeResources();
+        res.addStringForTesting(
+                WebApkIntentDataProviderFactory.RESOURCE_SHORTCUTS,
+                WebApkIntentDataProviderFactory.RESOURCE_XML_TYPE,
+                WEBAPK_PACKAGE_NAME,
+                1,
+                null);
+        res.addStringForTesting(
+                "shortcut_1_short_name",
+                WebApkIntentDataProviderFactory.RESOURCE_STRING_TYPE,
+                WEBAPK_PACKAGE_NAME,
+                2,
+                "short name1");
+        res.addStringForTesting(
+                "shortcut_1_name",
+                WebApkIntentDataProviderFactory.RESOURCE_STRING_TYPE,
+                WEBAPK_PACKAGE_NAME,
+                3,
+                "name1");
+        res.addStringForTesting("shortcut_1_icon", "drawable", WEBAPK_PACKAGE_NAME, 6, null);
+        WebApkTestHelper.setResource(WEBAPK_PACKAGE_NAME, res);
+
+        String missingOptionalAttributesShortcut =
+                "<shortcuts>"
+                        + "  <shortcut"
+                        + "    shortcutId='shortcut_1'"
+                        + "    icon='@drawable/shortcut_1_icon'"
+                        + "    shortcutShortLabel='@string/shortcut_1_short_name'"
+                        + "    shortcutLongLabel='@string/shortcut_1_name'>"
+                        + "      <intent />"
+                        + "  </shortcut>"
+                        + "</shortcuts>";
+
+        res.setShortcutsXmlContent(missingOptionalAttributesShortcut);
+        Intent intent = WebApkTestHelper.createMinimalWebApkIntent(WEBAPK_PACKAGE_NAME, START_URL);
+        BrowserServicesIntentDataProvider provider = WebApkIntentDataProviderFactory.create(intent);
+        Assert.assertNotNull(provider);
+        Assert.assertNotNull(provider.getWebApkExtras());
+        Assert.assertEquals(1, provider.getWebApkExtras().shortcutItems.size());
+        WebApkExtras.ShortcutItem item = provider.getWebApkExtras().shortcutItems.get(0);
+        Assert.assertEquals("name1", item.name);
+        Assert.assertEquals("short name1", item.shortName);
+        Assert.assertEquals("", item.launchUrl);
+        Assert.assertEquals("", item.iconUrl);
+        Assert.assertEquals("", item.iconHash);
+        Assert.assertNotNull(item.icon);
+        Assert.assertEquals(6, item.icon.resourceIdForTesting());
     }
 
     /** Test appKey is set to the WEB_MANIFEST_URL if APP_KEY is not specified. */

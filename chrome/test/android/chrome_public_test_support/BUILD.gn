@@ -7,7 +7,10 @@ import("//build/config/android/rules.gni")
 import("//extensions/buildflags/buildflags.gni")
 
 android_apk("chrome_public_test_support_apk") {
-  deps = [ "//chrome/test/android/test_trusted_web_activity:test_trusted_web_activity_java" ]
+  deps = [
+    "//chrome/test/android/test_cross_uid:test_cross_uid_java",
+    "//chrome/test/android/test_trusted_web_activity:test_trusted_web_activity_java",
+  ]
   if (enable_extensions_core) {
     deps += [ "//chrome/test/android/test_extension_native_messaging:test_extension_native_messaging_java" ]
   }

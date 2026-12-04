@@ -130,6 +130,9 @@ template("webapk_tmpl") {
       "${target_name}_generate_res_background_xml"
   _generated_res_background_dir =
       "${target_gen_dir}/${_generate_res_background_xml_target_name}/res"
+  _generate_res_shortcuts_xml_target_name =
+      "${target_name}_generate_res_shortcuts_xml"
+  _static_resources_target_name = "${target_name}_static_resources"
   _resources_target_name = "${target_name}_resources"
   _generated_icons_target_name = "${target_name}_generated_icons"
 
@@ -173,7 +176,24 @@ template("webapk_tmpl") {
     output_dir = "${target_gen_dir}/${_generated_icons_target_name}/res/mipmap-${icon_density}"
   }
 
-  android_resources(_resources_target_name) {
+  mustache_pass(_generate_res_shortcuts_xml_target_name) {
+    forward_variables_from(invoker,
+                           [
+                             "apk_package_name",
+                             "config_file",
+                             "delta_config_file",
+                           ])
+    inputs = [ "res/xml/shortcuts.xml" ]
+    output_dir =
+        "${target_gen_dir}/${_generate_res_shortcuts_xml_target_name}/res/xml"
+    extra_variables = [ "manifest_package=$apk_package_name" ]
+  }
+
+  # prepare_resources.py requires every file under res/ to appear in sources.
+  # Keep res/xml/shortcuts.xml in _static_resources and override it below via
+  # resource_overlay to avoid moving it to res_template/ (which triggers a
+  # shell APK version bump in PRESUBMIT.py).
+  android_resources(_static_resources_target_name) {
     sources = [
       "res/drawable-hdpi/ic_site_settings.png",
       "res/drawable-hdpi/last_resort_runtime_host_logo.png",
@@ -251,12 +271,19 @@ template("webapk_tmpl") {
       "res/values/dimens.xml",
       "res/xml/shortcuts.xml",
     ]
-    sources += get_target_outputs(":$_generate_res_background_xml_target_name")
+    deps = [ ":webapk_strings_grd" ]
+  }
+
+  android_resources(_resources_target_name) {
+    resource_overlay = true
+    sources = get_target_outputs(":$_generate_res_background_xml_target_name")
+    sources += get_target_outputs(":$_generate_res_shortcuts_xml_target_name")
     sources += get_target_outputs(":$_generated_icons_target_name")
     deps = [
       ":$_generate_res_background_xml_target_name",
+      ":$_generate_res_shortcuts_xml_target_name",
       ":$_generated_icons_target_name",
-      ":webapk_strings_grd",
+      ":$_static_resources_target_name",
     ]
   }
 

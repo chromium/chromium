@@ -65,7 +65,7 @@ Related tracks:
 
 ## 3. Progress
 
-- [ ] **Milestone 1 ([2/N]): Cross-UID WebAPK test plumbing, helper APK, and
+- [x] **Milestone 1 ([2/N]): Cross-UID WebAPK test plumbing, helper APK, and
   shortcut parser fallback**
 - [ ] **Milestone 2 ([3/N]): Cross-UID WebAPK CUJ tests, security boundary
   validation, testing guide update, and harness freshness audit**

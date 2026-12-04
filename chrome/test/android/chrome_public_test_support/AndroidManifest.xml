@@ -37,5 +37,24 @@ found in the LICENSE file.
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </service>
+
+        <provider
+            android:name="org.chromium.chrome.tests.support.TestCrossUidContentProvider"
+            android:authorities="org.chromium.chrome.tests.support.provider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <provider
+            android:name="org.chromium.chrome.tests.support.TestCrossUidContentProvider$ControlProvider"
+            android:authorities="org.chromium.chrome.tests.support.provider.control"
+            android:exported="true" />
+
+        <activity
+            android:name="org.chromium.chrome.tests.support.TestCrossUidLaunchActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:taskAffinity="org.chromium.chrome.tests.support.trampoline"
+            android:configChanges="orientation|keyboard|keyboardHidden|screenLayout|screenSize|smallestScreenSize|uiMode|density|fontScale|fontWeightAdjustment|grammaticalGender|layoutDirection|locale|mcc|mnc"
+            android:excludeFromRecents="true"
+            android:exported="true" />
     </application>
 </manifest>

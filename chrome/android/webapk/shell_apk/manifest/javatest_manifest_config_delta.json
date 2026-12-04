@@ -9,19 +9,33 @@
   "start_url": "https://pwa-directory.appspot.com/",
   "icon_urls_and_icon_murmur2_hashes": "https://pwa-directory.appspot.com/icon1.png 0 https://pwa-directory.appspot.com/icon2.png 0",
   "web_manifest_url": "https://pwa-directory.appspot.com/manifest.json",
+  "web_manifest_id": "https://pwa-directory.appspot.com/",
+  "app_key": "https://pwa-directory.appspot.com/manifest.json",
   "bound_webapk": {
-    "runtime_host": "org.chromium.chrome.tests"
+    "runtime_host": "org.chromium.chrome.tests",
+    "runtime_host_application_name": "Chromium"
   },
   "share_template": [{
     "index": "0",
-    "title": "Share Text and Images",
+    "title": "Share Text and Files",
     "action": "https://pwa-directory.appspot.com/echoall",
     "method": "POST",
-    "enctype": "application/x-www-form-urlencoded",
+    "enctype": "multipart/form-data",
     "param_title": "title",
     "param_text": "text",
     "param_url": "url",
-    "is_file_upload": false,
-    "is_file_upload_param_empty": true
-  }]
+    "is_file_upload": true,
+    "param_names": "[&quot;shared_file&quot;]",
+    "param_accepts": "[[&quot;text/*&quot;, &quot;image/*&quot;]]",
+    "mime_types": [
+      {"mime_type": "text/*"},
+      {"mime_type": "image/*"}
+    ]
+  }],
+  "shortcut_1": {
+    "icon_url": "https://pwa-directory.appspot.com/icon1.png",
+    "icon_hash": "0",
+    "target_class": "org.chromium.webapk.shell_apk.h2o.H2OTransparentLauncherActivity",
+    "launch_url": "https://pwa-directory.appspot.com/chrome/test/data/banners/manifest_test_page.html?shortcut=1"
+  }
 }
