@@ -1,0 +1,557 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/ttc/core/pointer_snapshot_cache.h"
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "base/functional/bind.h"
+#include "base/process/kill.h"
+#include "base/test/bind.h"
+#include "base/test/task_environment.h"
+#include "base/test/test_future.h"
+#include "base/time/time.h"
+#include "chrome/browser/actor/tools/get_pointer/pointer_snapshot.h"
+#include "chrome/browser/ttc/core/pointer_tracker.h"
+#include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "components/ttc/app/public/page_context_types.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/test/navigation_simulator.h"
+#include "content/public/test/web_contents_tester.h"
+#include "net/base/net_errors.h"
+#include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/geometry/point_f.h"
+#include "url/gurl.h"
+
+namespace ttc {
+namespace {
+
+actor::PointerSnapshot MakeSnapshot(std::string word, gfx::PointF point) {
+  actor::PointerSnapshot snapshot;
+  snapshot.word = std::move(word);
+  snapshot.point = point;
+  snapshot.viewport = gfx::Size(1000, 600);
+  snapshot.crop_region = gfx::Rect(0, 0, 200, 200);
+  snapshot.crop_jpeg = {0xFF, 0xD8, 0xFF, 0xD9};
+  return snapshot;
+}
+
+class PointerSnapshotCacheTest : public ChromeRenderViewHostTestHarness {
+ public:
+  PointerSnapshotCacheTest()
+      : ChromeRenderViewHostTestHarness(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+
+  void SetUp() override {
+    ChromeRenderViewHostTestHarness::SetUp();
+    NavigateAndCommit(GURL("https://example.com/page1"));
+    ResetCache(PointerSnapshotCache::Config{});
+  }
+
+  void TearDown() override {
+    cache_.reset();
+    ChromeRenderViewHostTestHarness::TearDown();
+  }
+
+  void ResetCache(const PointerSnapshotCache::Config& config) {
+    page_checks_.clear();
+    captures_.clear();
+    cache_ = PointerSnapshotCache::CreateForTesting(
+        tracker_, config,
+        base::BindRepeating(&PointerSnapshotCacheTest::OnPageCheck,
+                            base::Unretained(this)),
+        base::BindRepeating(&PointerSnapshotCacheTest::OnCapture,
+                            base::Unretained(this)),
+        base::BindRepeating(&PointerSnapshotCacheTest::OnCancelCaptures,
+                            base::Unretained(this)));
+    cache_->SetWebContents(web_contents());
+    cancel_count_ = 0;
+  }
+
+  struct PendingCapture {
+    std::string word;
+    gfx::PointF point;
+    actor::PointerSnapshotCapturer::SnapshotCallback callback;
+  };
+
+  void OnPageCheck(
+      const GURL& url,
+      base::OnceCallback<void(std::optional<PageRestrictionReason>)> callback) {
+    if (auto_allow_page_checks_) {
+      std::move(callback).Run(std::nullopt);
+      return;
+    }
+    page_checks_.push_back(std::move(callback));
+  }
+
+  void OnCapture(content::WebContents* contents,
+                 actor::PointerSnapshotTarget target,
+                 actor::PointerSnapshotCapturer::SnapshotCallback callback) {
+    captures_.push_back({.word = std::move(target.word),
+                         .point = target.point,
+                         .callback = std::move(callback)});
+  }
+
+  void OnCancelCaptures() { ++cancel_count_; }
+
+  void CompleteCapture(size_t index) {
+    ASSERT_LT(index, captures_.size());
+    PendingCapture& cap = captures_[index];
+    std::move(cap.callback).Run(MakeSnapshot(cap.word, cap.point));
+  }
+
+  std::vector<actor::PointerSnapshot> TakeSnapshotsSync() {
+    base::test::TestFuture<std::vector<actor::PointerSnapshot>> future;
+    cache_->TakeSnapshots(future.GetCallback());
+    EXPECT_TRUE(future.IsReady());
+    return future.Take();
+  }
+
+  PointerTracker tracker_;
+  std::unique_ptr<PointerSnapshotCache> cache_;
+  bool auto_allow_page_checks_ = true;
+  std::vector<base::OnceCallback<void(std::optional<PageRestrictionReason>)>>
+      page_checks_;
+  std::vector<PendingCapture> captures_;
+  // How many times the cache cancelled the capturer's captures.
+  int cancel_count_ = 0;
+};
+
+TEST_F(PointerSnapshotCacheTest, CapturesAtWordTimeAndReturnsInDetectionOrder) {
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  tracker_.RecordSample(t0, gfx::PointF(100, 120));
+  task_environment()->FastForwardBy(base::Seconds(1));
+  const base::TimeTicks t1 = base::TimeTicks::Now();
+  tracker_.RecordSample(t1, gfx::PointF(400, 320));
+
+  cache_->OnWordDetected(/*slot_id=*/1, "this", t0);
+  cache_->OnWordDetected(/*slot_id=*/2, "that", t1);
+  ASSERT_EQ(captures_.size(), 2u);
+  EXPECT_EQ(captures_[0].point, gfx::PointF(100, 120));
+  EXPECT_EQ(captures_[1].point, gfx::PointF(400, 320));
+
+  // Complete out of order: slot 2 finishes before slot 1.
+  CompleteCapture(1);
+  CompleteCapture(0);
+  EXPECT_EQ(cache_->snapshot_count_for_testing(), 2u);
+
+  std::vector<actor::PointerSnapshot> snapshots = TakeSnapshotsSync();
+  ASSERT_EQ(snapshots.size(), 2u);
+  EXPECT_EQ(snapshots[0].word, "this");
+  EXPECT_EQ(snapshots[0].point, gfx::PointF(100, 120));
+  EXPECT_EQ(snapshots[1].word, "that");
+  EXPECT_EQ(snapshots[1].point, gfx::PointF(400, 320));
+
+  // TakeSnapshots clears the cache.
+  EXPECT_TRUE(TakeSnapshotsSync().empty());
+}
+
+TEST_F(PointerSnapshotCacheTest, SkipsWhenPointerUnavailableOrPageRestricted) {
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  // No pointer samples recorded.
+  cache_->OnWordDetected(/*slot_id=*/1, "this", t0);
+  EXPECT_TRUE(captures_.empty());
+
+  tracker_.RecordSample(t0, gfx::PointF(50, 60));
+  auto_allow_page_checks_ = false;
+  cache_->OnWordDetected(/*slot_id=*/2, "this", t0);
+  ASSERT_EQ(page_checks_.size(), 1u);
+  std::move(page_checks_[0]).Run(PageRestrictionReason::kSafetyPolicy);
+  EXPECT_TRUE(captures_.empty());
+  EXPECT_EQ(cache_->pending_count_for_testing(), 0u);
+}
+
+TEST_F(PointerSnapshotCacheTest, RetractionDropsPendingAndCompleted) {
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  tracker_.RecordSample(t0, gfx::PointF(100, 100));
+
+  cache_->OnWordDetected(/*slot_id=*/1, "this", t0);
+  cache_->OnWordDetected(/*slot_id=*/2, "that", t0);
+  cache_->OnWordDetected(/*slot_id=*/3, "here", t0);
+  ASSERT_EQ(captures_.size(), 3u);
+
+  // Retract slot 1 before capture finishes; complete it afterwards.
+  cache_->OnWordRetracted(/*slot_id=*/1);
+  CompleteCapture(0);
+
+  // Complete slot 2, then retract it.
+  CompleteCapture(1);
+  cache_->OnWordRetracted(/*slot_id=*/2);
+
+  // Keep slot 3.
+  CompleteCapture(2);
+
+  std::vector<actor::PointerSnapshot> snapshots = TakeSnapshotsSync();
+  ASSERT_EQ(snapshots.size(), 1u);
+  EXPECT_EQ(snapshots[0].word, "here");
+}
+
+TEST_F(PointerSnapshotCacheTest, EnforcesMaxSnapshotsAndPendingCap) {
+  ResetCache({.max_snapshots = 2});
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  tracker_.RecordSample(t0, gfx::PointF(100, 100));
+
+  // Concurrent pending entries are capped at max_snapshots, dropping the oldest
+  // pending entry.
+  cache_->OnWordDetected(/*slot_id=*/10, "pending1", t0);
+  cache_->OnWordDetected(/*slot_id=*/11, "pending2", t0);
+  cache_->OnWordDetected(/*slot_id=*/12, "pending3", t0);
+  EXPECT_EQ(cache_->pending_count_for_testing(), 2u);
+  CompleteCapture(0);
+  CompleteCapture(1);
+  CompleteCapture(2);
+  std::vector<actor::PointerSnapshot> pending_result = TakeSnapshotsSync();
+  ASSERT_EQ(pending_result.size(), 2u);
+  EXPECT_EQ(pending_result[0].word, "pending2");
+  EXPECT_EQ(pending_result[1].word, "pending3");
+
+  captures_.clear();
+  cache_->OnWordDetected(/*slot_id=*/1, "this", t0);
+  CompleteCapture(0);
+  cache_->OnWordDetected(/*slot_id=*/2, "that", t0);
+  CompleteCapture(1);
+
+  // A failed capture does not evict existing completed snapshots.
+  cache_->OnWordDetected(/*slot_id=*/3, "failed", t0);
+  ASSERT_EQ(captures_.size(), 3u);
+  std::move(captures_[2].callback).Run(std::nullopt);
+  EXPECT_EQ(cache_->snapshot_count_for_testing(), 2u);
+  EXPECT_EQ(cache_->pending_count_for_testing(), 0u);
+
+  // A third completed snapshot evicts the oldest completed one ("this").
+  cache_->OnWordDetected(/*slot_id=*/4, "here", t0);
+  CompleteCapture(3);
+
+  std::vector<actor::PointerSnapshot> snapshots = TakeSnapshotsSync();
+  ASSERT_EQ(snapshots.size(), 2u);
+  EXPECT_EQ(snapshots[0].word, "that");
+  EXPECT_EQ(snapshots[1].word, "here");
+}
+
+TEST_F(PointerSnapshotCacheTest, ActivelyExpiresSnapshotsAfterMaxAge) {
+  ResetCache({.max_age = base::Seconds(20)});
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  tracker_.RecordSample(t0, gfx::PointF(100, 100));
+  cache_->OnWordDetected(/*slot_id=*/1, "old", t0);
+  CompleteCapture(0);
+
+  task_environment()->FastForwardBy(base::Seconds(15));
+  const base::TimeTicks t1 = base::TimeTicks::Now();
+  tracker_.RecordSample(t1, gfx::PointF(200, 200));
+  cache_->OnWordDetected(/*slot_id=*/2, "fresh", t1);
+  CompleteCapture(1);
+  EXPECT_EQ(cache_->snapshot_count_for_testing(), 2u);
+
+  // At t0 + 20s, the expiry timer actively purges slot 1 without waiting for
+  // TakeSnapshots() or another word.
+  task_environment()->FastForwardBy(base::Seconds(5));
+  EXPECT_EQ(cache_->snapshot_count_for_testing(), 1u);
+
+  std::vector<actor::PointerSnapshot> snapshots = TakeSnapshotsSync();
+  ASSERT_EQ(snapshots.size(), 1u);
+  EXPECT_EQ(snapshots[0].word, "fresh");
+}
+
+TEST_F(PointerSnapshotCacheTest, ClearsOnTurnEndNavigationAndTabChange) {
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  tracker_.RecordSample(t0, gfx::PointF(100, 100));
+
+  // Turn end drops completed and cancels in-flight.
+  cache_->OnWordDetected(/*slot_id=*/1, "this", t0);
+  CompleteCapture(0);
+  cache_->OnWordDetected(/*slot_id=*/2, "that", t0);
+  EXPECT_EQ(cancel_count_, 0);
+  cache_->OnTurnEnded();
+  EXPECT_EQ(cancel_count_, 1);
+  CompleteCapture(1);
+  EXPECT_TRUE(TakeSnapshotsSync().empty());
+
+  // Navigation clears completed and cancels in-flight.
+  cache_->OnWordDetected(/*slot_id=*/3, "this", t0);
+  CompleteCapture(2);
+  cache_->OnWordDetected(/*slot_id=*/4, "that", t0);
+  NavigateAndCommit(GURL("https://example.com/page2"));
+  CompleteCapture(3);
+  EXPECT_TRUE(TakeSnapshotsSync().empty());
+
+  // Switching WebContents clears completed and cancels in-flight.
+  cache_->OnWordDetected(/*slot_id=*/5, "this", t0);
+  CompleteCapture(4);
+  std::unique_ptr<content::WebContents> other_contents =
+      CreateTestWebContents();
+  cache_->SetWebContents(other_contents.get());
+  EXPECT_TRUE(TakeSnapshotsSync().empty());
+
+  // Destroying the observed WebContents clears snapshots.
+  content::WebContentsTester::For(other_contents.get())
+      ->NavigateAndCommit(GURL("https://example.com/page3"));
+  cache_->OnWordDetected(/*slot_id=*/6, "this", t0);
+  CompleteCapture(5);
+  EXPECT_EQ(cache_->snapshot_count_for_testing(), 1u);
+  other_contents.reset();
+  EXPECT_TRUE(TakeSnapshotsSync().empty());
+}
+
+TEST_F(PointerSnapshotCacheTest,
+       TakeSnapshotsWaitsForInFlightCaptureAndTimesOut) {
+  ResetCache({.capture_timeout = base::Seconds(3)});
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  tracker_.RecordSample(t0, gfx::PointF(100, 100));
+
+  // When a capture is in flight, TakeSnapshots waits for it and delivers both.
+  cache_->OnWordDetected(/*slot_id=*/1, "this", t0);
+  cache_->OnWordDetected(/*slot_id=*/2, "that", t0);
+  CompleteCapture(0);
+
+  base::test::TestFuture<std::vector<actor::PointerSnapshot>> waited;
+  cache_->TakeSnapshots(waited.GetCallback());
+  EXPECT_FALSE(waited.IsReady());
+
+  CompleteCapture(1);
+  ASSERT_TRUE(waited.IsReady());
+  std::vector<actor::PointerSnapshot> snapshots = waited.Take();
+  ASSERT_EQ(snapshots.size(), 2u);
+  EXPECT_EQ(snapshots[0].word, "this");
+  EXPECT_EQ(snapshots[1].word, "that");
+
+  // If a pending capture does not finish within capture_timeout, TakeSnapshots
+  // returns completed snapshots and cancels the still-pending capture.
+  captures_.clear();
+  cache_->OnWordDetected(/*slot_id=*/3, "done", t0);
+  cache_->OnWordDetected(/*slot_id=*/4, "slow", t0);
+  CompleteCapture(0);
+
+  base::test::TestFuture<std::vector<actor::PointerSnapshot>> timed_out;
+  cache_->TakeSnapshots(timed_out.GetCallback());
+  EXPECT_FALSE(timed_out.IsReady());
+
+  task_environment()->FastForwardBy(base::Seconds(3));
+  ASSERT_TRUE(timed_out.IsReady());
+  std::vector<actor::PointerSnapshot> partial = timed_out.Take();
+  ASSERT_EQ(partial.size(), 1u);
+  EXPECT_EQ(partial[0].word, "done");
+
+  // Slot 4 completing after timeout is discarded.
+  CompleteCapture(1);
+  EXPECT_TRUE(TakeSnapshotsSync().empty());
+
+  // Navigation while waiting flushes the callback with an empty vector.
+  captures_.clear();
+  cache_->OnWordDetected(/*slot_id=*/5, "nav", t0);
+  base::test::TestFuture<std::vector<actor::PointerSnapshot>> cleared;
+  cache_->TakeSnapshots(cleared.GetCallback());
+  EXPECT_FALSE(cleared.IsReady());
+  NavigateAndCommit(GURL("https://example.com/page2"));
+  ASSERT_TRUE(cleared.IsReady());
+  EXPECT_TRUE(cleared.Take().empty());
+}
+
+// A word that is detected while a TakeSnapshots() call waits is ignored, so
+// that it cannot extend the wait. It is not captured for a later call either.
+TEST_F(PointerSnapshotCacheTest, IgnoresWordDetectedWhileTakeIsWaiting) {
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  tracker_.RecordSample(t0, gfx::PointF(100, 100));
+
+  cache_->OnWordDetected(/*slot_id=*/1, "this", t0);
+  base::test::TestFuture<std::vector<actor::PointerSnapshot>> waited;
+  cache_->TakeSnapshots(waited.GetCallback());
+  EXPECT_FALSE(waited.IsReady());
+
+  cache_->OnWordDetected(/*slot_id=*/2, "that", t0);
+  EXPECT_EQ(captures_.size(), 1u);
+  EXPECT_EQ(cache_->pending_count_for_testing(), 1u);
+
+  CompleteCapture(0);
+  ASSERT_TRUE(waited.IsReady());
+  std::vector<actor::PointerSnapshot> snapshots = waited.Take();
+  ASSERT_EQ(snapshots.size(), 1u);
+  EXPECT_EQ(snapshots[0].word, "this");
+  EXPECT_TRUE(TakeSnapshotsSync().empty());
+}
+
+// Only the first of two waiting callers gets the snapshots.
+TEST_F(PointerSnapshotCacheTest, SecondWaitingCallerGetsNoSnapshots) {
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  tracker_.RecordSample(t0, gfx::PointF(100, 100));
+
+  cache_->OnWordDetected(/*slot_id=*/1, "this", t0);
+  base::test::TestFuture<std::vector<actor::PointerSnapshot>> first;
+  base::test::TestFuture<std::vector<actor::PointerSnapshot>> second;
+  cache_->TakeSnapshots(first.GetCallback());
+  cache_->TakeSnapshots(second.GetCallback());
+  EXPECT_FALSE(first.IsReady());
+  EXPECT_FALSE(second.IsReady());
+  EXPECT_EQ(cache_->waiting_take_count_for_testing(), 2u);
+
+  CompleteCapture(0);
+  ASSERT_TRUE(first.IsReady());
+  ASSERT_TRUE(second.IsReady());
+  EXPECT_EQ(first.Take().size(), 1u);
+  EXPECT_TRUE(second.Take().empty());
+}
+
+// The wait ends as soon as nothing is pending any more, however that comes
+// about, and the caller gets the snapshots that were completed by then.
+TEST_F(PointerSnapshotCacheTest, WaitingTakeEndsWhenNothingIsPending) {
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  tracker_.RecordSample(t0, gfx::PointF(100, 100));
+
+  // The last pending word is retracted. Its capture is cancelled.
+  cache_->OnWordDetected(/*slot_id=*/1, "done", t0);
+  CompleteCapture(0);
+  cache_->OnWordDetected(/*slot_id=*/2, "retracted", t0);
+  {
+    base::test::TestFuture<std::vector<actor::PointerSnapshot>> waited;
+    cache_->TakeSnapshots(waited.GetCallback());
+    EXPECT_FALSE(waited.IsReady());
+    const int cancel_count = cancel_count_;
+    cache_->OnWordRetracted(/*slot_id=*/2);
+    EXPECT_GT(cancel_count_, cancel_count);
+    ASSERT_TRUE(waited.IsReady());
+    std::vector<actor::PointerSnapshot> snapshots = waited.Take();
+    ASSERT_EQ(snapshots.size(), 1u);
+    EXPECT_EQ(snapshots[0].word, "done");
+  }
+
+  // The page check reports a restriction.
+  captures_.clear();
+  auto_allow_page_checks_ = false;
+  cache_->OnWordDetected(/*slot_id=*/3, "restricted", t0);
+  ASSERT_EQ(page_checks_.size(), 1u);
+  {
+    base::test::TestFuture<std::vector<actor::PointerSnapshot>> waited;
+    cache_->TakeSnapshots(waited.GetCallback());
+    EXPECT_FALSE(waited.IsReady());
+    std::move(page_checks_[0]).Run(PageRestrictionReason::kSafetyPolicy);
+    ASSERT_TRUE(waited.IsReady());
+    EXPECT_TRUE(waited.Take().empty());
+    EXPECT_TRUE(captures_.empty());
+  }
+  auto_allow_page_checks_ = true;
+
+  // The capture fails.
+  cache_->OnWordDetected(/*slot_id=*/4, "failed", t0);
+  ASSERT_EQ(captures_.size(), 1u);
+  {
+    base::test::TestFuture<std::vector<actor::PointerSnapshot>> waited;
+    cache_->TakeSnapshots(waited.GetCallback());
+    EXPECT_FALSE(waited.IsReady());
+    std::move(captures_[0].callback).Run(std::nullopt);
+    ASSERT_TRUE(waited.IsReady());
+    EXPECT_TRUE(waited.Take().empty());
+  }
+}
+
+// A pending word that gets too old ends the wait too.
+TEST_F(PointerSnapshotCacheTest, WaitingTakeEndsWhenLastPendingEntryExpires) {
+  ResetCache(
+      {.max_age = base::Seconds(2), .capture_timeout = base::Seconds(10)});
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  tracker_.RecordSample(t0, gfx::PointF(100, 100));
+
+  cache_->OnWordDetected(/*slot_id=*/1, "slow", t0);
+  base::test::TestFuture<std::vector<actor::PointerSnapshot>> waited;
+  cache_->TakeSnapshots(waited.GetCallback());
+  EXPECT_FALSE(waited.IsReady());
+
+  task_environment()->FastForwardBy(base::Seconds(2));
+  ASSERT_TRUE(waited.IsReady());
+  EXPECT_TRUE(waited.Take().empty());
+}
+
+// Clearing the cache answers a waiting caller at once, with nothing. When the
+// tab changes, the caller finds the cache attached to the new tab.
+TEST_F(PointerSnapshotCacheTest, ClearAnswersWaitingTakeSynchronously) {
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  tracker_.RecordSample(t0, gfx::PointF(100, 100));
+
+  cache_->OnWordDetected(/*slot_id=*/1, "this", t0);
+  base::test::TestFuture<std::vector<actor::PointerSnapshot>> cleared;
+  cache_->TakeSnapshots(cleared.GetCallback());
+  EXPECT_FALSE(cleared.IsReady());
+  cache_->OnTurnEnded();
+  ASSERT_TRUE(cleared.IsReady());
+  EXPECT_TRUE(cleared.Take().empty());
+
+  std::unique_ptr<content::WebContents> other_contents =
+      CreateTestWebContents();
+  cache_->OnWordDetected(/*slot_id=*/2, "that", t0);
+  bool answered = false;
+  cache_->TakeSnapshots(base::BindLambdaForTesting(
+      [&](std::vector<actor::PointerSnapshot> snapshots) {
+        answered = true;
+        EXPECT_TRUE(snapshots.empty());
+        EXPECT_EQ(cache_->web_contents(), other_contents.get());
+      }));
+  EXPECT_FALSE(answered);
+  cache_->SetWebContents(other_contents.get());
+  EXPECT_TRUE(answered);
+
+  // Stop observing `other_contents` before it is destroyed.
+  cache_->SetWebContents(web_contents());
+}
+
+// A waiting caller is not answered when the cache is destroyed.
+TEST_F(PointerSnapshotCacheTest, DestructionDropsWaitingTake) {
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  tracker_.RecordSample(t0, gfx::PointF(100, 100));
+
+  cache_->OnWordDetected(/*slot_id=*/1, "this", t0);
+  base::test::TestFuture<std::vector<actor::PointerSnapshot>> waited;
+  cache_->TakeSnapshots(waited.GetCallback());
+  cache_.reset();
+  EXPECT_FALSE(waited.IsReady());
+}
+
+TEST_F(PointerSnapshotCacheTest, IgnoresDuplicateSlotId) {
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  tracker_.RecordSample(t0, gfx::PointF(100, 100));
+
+  cache_->OnWordDetected(/*slot_id=*/1, "this", t0);
+  cache_->OnWordDetected(/*slot_id=*/1, "this", t0);
+  EXPECT_EQ(captures_.size(), 1u);
+  EXPECT_EQ(cache_->pending_count_for_testing(), 1u);
+}
+
+TEST_F(PointerSnapshotCacheTest, IgnoresWordsOnErrorPageOrCrashedTab) {
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  tracker_.RecordSample(t0, gfx::PointF(100, 100));
+  auto_allow_page_checks_ = false;
+
+  content::NavigationSimulator::NavigateAndFailFromBrowser(
+      web_contents(), GURL("https://example.com/error"), net::ERR_FAILED);
+  ASSERT_TRUE(web_contents()->GetPrimaryMainFrame()->IsErrorDocument());
+  cache_->OnWordDetected(/*slot_id=*/1, "this", t0);
+  EXPECT_TRUE(page_checks_.empty());
+  EXPECT_EQ(cache_->pending_count_for_testing(), 0u);
+
+  NavigateAndCommit(GURL("https://example.com/page2"));
+  content::WebContentsTester::For(web_contents())
+      ->SetIsCrashed(base::TERMINATION_STATUS_PROCESS_CRASHED, 0);
+  cache_->OnWordDetected(/*slot_id=*/2, "that", t0);
+  EXPECT_TRUE(page_checks_.empty());
+  EXPECT_EQ(cache_->pending_count_for_testing(), 0u);
+}
+
+TEST_F(PointerSnapshotCacheTest, NavigationDuringPageCheckSkipsCapture) {
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  tracker_.RecordSample(t0, gfx::PointF(100, 100));
+  auto_allow_page_checks_ = false;
+
+  cache_->OnWordDetected(/*slot_id=*/1, "this", t0);
+  ASSERT_EQ(page_checks_.size(), 1u);
+
+  NavigateAndCommit(GURL("https://example.com/page2"));
+  std::move(page_checks_[0]).Run(std::nullopt);
+  EXPECT_TRUE(captures_.empty());
+  EXPECT_EQ(cache_->pending_count_for_testing(), 0u);
+}
+
+}  // namespace
+}  // namespace ttc
