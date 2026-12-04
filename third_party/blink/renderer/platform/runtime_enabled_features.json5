@@ -3493,7 +3493,7 @@
       // characters match diacritic variants while explicit diacritics only
       // match that diacritic (https://crbug.com/40518349).
       name: "FindInPageAsymmetricDiacriticSearch",
-      status: "test",
+      status: "stable",
     },
     {
       name: "FirstLetterParagraphOffsets",
