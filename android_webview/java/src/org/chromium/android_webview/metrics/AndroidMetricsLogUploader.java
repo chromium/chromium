@@ -7,29 +7,18 @@ package org.chromium.android_webview.metrics;
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 
+import org.chromium.android_webview.common.PlatformServiceBridge;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.build.annotations.Nullable;
 
-/** Passes UMA logs from native to a java uploader. */
+import java.net.HttpURLConnection;
+
+/** Passes UMA logs from native to the platform logging mechanism. */
 @JNINamespace("metrics")
 @NullMarked
 public class AndroidMetricsLogUploader {
-    private static volatile @Nullable AndroidMetricsLogConsumer sConsumer;
-
-    /**
-     * Configures the consumer of logs data submitted via uploadLog, should be called once during
-     * start up.
-     *
-     * @param consumer The consumer of logs data submitted via uploadLog.
-     */
-    public static void setConsumer(AndroidMetricsLogConsumer consumer) {
-        sConsumer = consumer;
-    }
-
     @CalledByNative
     public static int uploadLog(byte[] data) {
-        final AndroidMetricsLogConsumer consumer = sConsumer;
-        assert consumer != null : "The consumer for android metrics logging was not set";
-        return consumer.log(data);
+        PlatformServiceBridge.getInstance().logMetrics(data);
+        return HttpURLConnection.HTTP_OK;
     }
 }

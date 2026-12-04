@@ -20,14 +20,11 @@ import java.util.concurrent.LinkedBlockingQueue;
  */
 public class MetricsTestPlatformServiceBridge extends PlatformServiceBridge {
     private final BlockingQueue<byte[]> mQueue;
-    private int mStatus;
     private boolean mDeferMetricsConsent;
     private @Nullable Callback<Boolean> mPendingMetricsConsentCallback;
 
     public MetricsTestPlatformServiceBridge() {
         mQueue = new LinkedBlockingQueue<>();
-        // Default the status code to success
-        mStatus = 0;
     }
 
     @Override
@@ -67,19 +64,6 @@ public class MetricsTestPlatformServiceBridge extends PlatformServiceBridge {
     @Override
     public void logMetrics(byte[] data) {
         mQueue.add(data);
-    }
-
-    @Override
-    public int logMetricsBlocking(byte[] data) {
-        logMetrics(data);
-        return mStatus;
-    }
-
-    /**
-     * This method can be used to set the status code to return from the {@link logMetricsBlocking}.
-     */
-    public void setLogMetricsBlockingStatus(int status) {
-        mStatus = status;
     }
 
     /** Gets the latest metrics log we've received. */

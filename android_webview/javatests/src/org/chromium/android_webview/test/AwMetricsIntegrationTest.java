@@ -28,7 +28,6 @@ import org.chromium.android_webview.AwBrowserProcess;
 import org.chromium.android_webview.AwContents;
 import org.chromium.android_webview.AwWindowCoverageTracker;
 import org.chromium.android_webview.common.PlatformServiceBridge;
-import org.chromium.android_webview.metrics.AndroidMetricsLogUploader;
 import org.chromium.android_webview.metrics.AwMetricsServiceClient;
 import org.chromium.android_webview.metrics.InstallerPackageType;
 import org.chromium.base.ApkInfo;
@@ -49,7 +48,6 @@ import org.chromium.components.metrics.SystemProfileProtos.SystemProfileProto;
 import org.chromium.content_public.common.ContentUrlConstants;
 import org.chromium.net.test.EmbeddedTestServer;
 
-import java.net.HttpURLConnection;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -108,16 +106,6 @@ public class AwMetricsIntegrationTest extends AwParameterizedTest {
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    // Explicitly send the data to PlatformServiceBridge and avoid sending the data
-                    // via MetricsUploadService to avoid unexpected failures due to service
-                    // connections, IPCs ... etc in tests as testing the service behaviour is
-                    // outside the scope of these integeration tests.
-                    AndroidMetricsLogUploader.setConsumer(
-                            data -> {
-                                PlatformServiceBridge.getInstance().logMetrics(data);
-                                return HttpURLConnection.HTTP_OK;
-                            });
-
                     // Need to configure the metrics delay first, because granting consent triggers
                     // MetricsService initialization.
                     // The first upload for each test case will be triggered with minimal latency,

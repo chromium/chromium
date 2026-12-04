@@ -1642,10 +1642,6 @@ public final class ProductionSupportedFlagList {
                 AwFeatures.WEBVIEW_UPDATE_DISPLAY_OBSERVER_ON_DISPLAY_CHANGES,
                 "Updates the DisplayAndroid observer when the display changes."),
         Flag.baseFeature(
-                AwFeatures.WEBVIEW_USE_METRICS_UPLOAD_SERVICE_ONLY_SDK_RUNTIME,
-                "Upload UMA metrics logs through MetricsUploadService not via GMS-core"
-                        + " directly when running within the SDK Runtime."),
-        Flag.baseFeature(
                 AwFeatures.WEBVIEW_USE_WVLES_FOR_LAYERED_STUDY,
                 "When enabled, WebView uses the nonembedded low entropy source for layered studies."
                         + " This requires 2 restarts of the WebView-based app to take effect."),

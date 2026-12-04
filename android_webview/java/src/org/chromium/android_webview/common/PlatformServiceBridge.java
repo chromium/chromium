@@ -89,28 +89,6 @@ public abstract class PlatformServiceBridge {
     public void logMetrics(byte[] data) {}
 
     /**
-     * Similar to {@link logMetrics}, logs a serialized UMA proto via a platform-specific mechanism
-     * but blocks until the operation finishes.
-     *
-     * @param data uncompressed, serialized UMA proto.
-     * @return Status code of the logging operation. The status codes are:
-     *     <ul>
-     *       <li>Success cache (went to the devices cache): -1
-     *       <li>Success: 0
-     *       <li>Internal error: 8
-     *       <li>Interrupted: 14
-     *       <li>Timeout: 15
-     *       <li>Cancelled: 16
-     *       <li>API not connected (probably means the API is not available on device): 17
-     *     </ul>
-     */
-    public int logMetricsBlocking(byte[] data) {
-        // TODO(crbug.com/40790308): remove this once downstream implementation lands.
-        logMetrics(data);
-        return 0;
-    }
-
-    /**
      * Checks if app recovery mitigations are currently required and initializes SafeMode if needed.
      * This should only be called from the ":webview_service" process. All other processes should
      * query SafeModeController to receive mitigation steps.

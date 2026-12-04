@@ -20,8 +20,8 @@ Chromium initialization in WebView follows a 3-tier hierarchy:
 3. **Domain Component Initialization**:
    Feature-specific startup logic lives in its owning domain class (e.g.,
    `VariationsSeedLoader`, `AwSupervisedUserUrlClassifier`,
-   `AwMetricsLogUploader`, `AwAccessibilityStateVisibilityManager`,
-   `AwMinidumpUploader`) rather than in `StartupTasks` or `AwBrowserProcess`.
+   `AwAccessibilityStateVisibilityManager`, `AwMinidumpUploader`) rather than in
+   `StartupTasks` or `AwBrowserProcess`.
 
 Supporting startup components:
 

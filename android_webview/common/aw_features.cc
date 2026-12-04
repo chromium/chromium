@@ -519,11 +519,6 @@ BASE_FEATURE(kWebViewUnreducedProductVersion, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kWebViewUpdateDisplayObserverOnDisplayChanges,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Use WebView's nonembedded MetricsUploadService to upload UMA metrics instead
-// of sending it directly to GMS-core when running within the SDK Runtime.
-BASE_FEATURE(kWebViewUseMetricsUploadServiceOnlySdkRuntime,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 // If enabled, all the layered studies in WebView will use WebView low entropy
 // source instead of the app's low entropy source.
 BASE_FEATURE(kWebViewUseWVLESForLayeredStudy, base::FEATURE_ENABLED_BY_DEFAULT);

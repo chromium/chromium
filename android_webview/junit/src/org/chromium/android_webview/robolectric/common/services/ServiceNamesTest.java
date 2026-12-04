@@ -14,7 +14,6 @@ import org.chromium.android_webview.services.CrashReceiverService;
 import org.chromium.android_webview.services.DeveloperModeContentProvider;
 import org.chromium.android_webview.services.DeveloperUiService;
 import org.chromium.android_webview.services.MetricsBridgeService;
-import org.chromium.android_webview.services.MetricsUploadService;
 import org.chromium.android_webview.services.VariationsSeedServer;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 
@@ -43,10 +42,6 @@ public class ServiceNamesTest {
                 "Incorrect class name constant",
                 ServiceNames.METRICS_BRIDGE_SERVICE,
                 MetricsBridgeService.class.getName());
-        Assert.assertEquals(
-                "Incorrect class name constant",
-                ServiceNames.METRICS_UPLOAD_SERVICE,
-                MetricsUploadService.class.getName());
         Assert.assertEquals(
                 "Incorrect class name constant",
                 ServiceNames.VARIATIONS_SEED_SERVER,

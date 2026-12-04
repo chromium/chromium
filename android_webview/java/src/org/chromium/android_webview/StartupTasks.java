@@ -18,7 +18,6 @@ import org.chromium.android_webview.common.WebViewCachedFlags;
 import org.chromium.android_webview.common.crash.AwCrashReporterClient;
 import org.chromium.android_webview.gfx.AwDrawFnImpl;
 import org.chromium.android_webview.metrics.AwCacheQuotaMetrics;
-import org.chromium.android_webview.metrics.AwMetricsLogUploader;
 import org.chromium.android_webview.metrics.TrackExitReasons;
 import org.chromium.android_webview.policy.AwPolicyProvider;
 import org.chromium.android_webview.safe_browsing.AwSafeBrowsingConfigHelper;
@@ -210,8 +209,6 @@ public final class StartupTasks {
      */
     public static void postBrowserProcessStartStepTwo(StartupController.Delegate delegate) {
         ThreadUtils.assertOnUiThread();
-
-        AwMetricsLogUploader.initializeUploader();
 
         int targetSdkVersion =
                 ContextUtils.getApplicationContext().getApplicationInfo().targetSdkVersion;
