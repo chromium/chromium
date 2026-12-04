@@ -8,6 +8,8 @@
 #include <concepts>
 #include <cstddef>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -112,6 +114,14 @@ template <tflite_tensor_conversions_internal::SupportedNumericTensorType T>
                                  TfLiteTensor* tensor) {
   return WriteToTensor<T>(base::span_from_ref(value), tensor);
 }
+
+// Replaces a string tensor's contents and shape with a one-element vector.
+[[nodiscard]] bool WriteStringToTensor(std::string_view data,
+                                       TfLiteTensor* tensor);
+
+// Returns the tensor's strings, or nullopt if its type or storage is invalid.
+[[nodiscard]] std::optional<std::vector<std::string>> StringVectorFromTensor(
+    const TfLiteTensor* tensor);
 
 }  // namespace optimization_guide
 

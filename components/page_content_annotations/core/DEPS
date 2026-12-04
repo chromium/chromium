@@ -23,6 +23,11 @@ include_rules = [
   "+sql",
   "+third_party/omnibox_proto",
   "+third_party/tensorflow_models/src",
-  "+third_party/tflite_support",
   "+ui/base",
 ]
+
+specific_include_rules = {
+  "page_visibility_model_executor_unittest\\.cc": [
+    "+third_party/tflite/src/tensorflow/lite/string_util.h",
+  ],
+}

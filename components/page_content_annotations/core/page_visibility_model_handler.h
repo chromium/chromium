@@ -6,6 +6,9 @@
 #define COMPONENTS_PAGE_CONTENT_ANNOTATIONS_CORE_PAGE_VISIBILITY_MODEL_HANDLER_H_
 
 #include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
@@ -14,7 +17,6 @@
 #include "components/page_content_annotations/core/page_content_annotation_job.h"
 #include "components/page_content_annotations/core/page_content_annotation_job_executor.h"
 #include "components/page_content_annotations/core/page_content_annotations_common.h"
-#include "third_party/tflite_support/src/tensorflow_lite_support/cc/task/core/category.h"
 
 namespace page_content_annotations {
 
@@ -22,7 +24,7 @@ namespace page_content_annotations {
 class PageVisibilityModelHandler
     : public PageContentAnnotationJobExecutor,
       public optimization_guide::ModelHandler<
-          std::vector<tflite::task::core::Category>,
+          std::vector<std::pair<std::string, float>>,
           const std::string&> {
  public:
   PageVisibilityModelHandler(
@@ -44,12 +46,12 @@ class PageVisibilityModelHandler
       base::OnceCallback<void(const BatchAnnotationResult&)> callback,
       AnnotationType annotation_type,
       const std::string& input,
-      const std::optional<std::vector<tflite::task::core::Category>>& output);
+      const std::optional<std::vector<std::pair<std::string, float>>>& output);
 
   // Extracts the visibility score from the output of the model, 0 is less
   // visible, 1 is more visible. Public for testing.
   std::optional<double> ExtractContentVisibilityFromModelOutput(
-      const std::vector<tflite::task::core::Category>& model_output) const;
+      const std::vector<std::pair<std::string, float>>& model_output) const;
 
  private:
   base::WeakPtrFactory<PageVisibilityModelHandler> weak_ptr_factory_{this};

@@ -22,7 +22,7 @@ PageVisibilityModelHandler::PageVisibilityModelHandler(
     optimization_guide::OptimizationGuideModelProvider* model_provider,
     scoped_refptr<base::SequencedTaskRunner> background_task_runner,
     const std::optional<optimization_guide::proto::Any>& model_metadata)
-    : ModelHandler<std::vector<tflite::task::core::Category>,
+    : ModelHandler<std::vector<std::pair<std::string, float>>,
                    const std::string&>(
           model_provider,
           background_task_runner,
@@ -51,7 +51,7 @@ void PageVisibilityModelHandler::PostprocessCategoriesToBatchAnnotationResult(
     base::OnceCallback<void(const BatchAnnotationResult&)> callback,
     AnnotationType annotation_type,
     const std::string& input,
-    const std::optional<std::vector<tflite::task::core::Category>>& output) {
+    const std::optional<std::vector<std::pair<std::string, float>>>& output) {
   DCHECK_EQ(annotation_type, AnnotationType::kContentVisibility);
 
   std::optional<double> visibility_score;
@@ -64,10 +64,10 @@ void PageVisibilityModelHandler::PostprocessCategoriesToBatchAnnotationResult(
 
 std::optional<double>
 PageVisibilityModelHandler::ExtractContentVisibilityFromModelOutput(
-    const std::vector<tflite::task::core::Category>& model_output) const {
+    const std::vector<std::pair<std::string, float>>& model_output) const {
   for (const auto& category : model_output) {
-    if (category.class_name == kNotSensitiveCategory) {
-      return category.score;
+    if (category.first == kNotSensitiveCategory) {
+      return category.second;
     }
   }
   return std::nullopt;

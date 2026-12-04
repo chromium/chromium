@@ -47,9 +47,9 @@ TEST_F(PageVisibilityModelHandlerTest, NotSensitiveNotFound) {
 
   std::optional<double> visibility_score =
       executor->ExtractContentVisibilityFromModelOutput(
-          std::vector<tflite::task::core::Category>{
-              {"BLAH-BLAH-BLAH", 0.3},
-              {"SENSITIVE", 0.7},
+          std::vector<std::pair<std::string, float>>{
+              {"BLAH-BLAH-BLAH", 0.3f},
+              {"SENSITIVE", 0.7f},
           });
 
   EXPECT_FALSE(visibility_score);
@@ -60,13 +60,13 @@ TEST_F(PageVisibilityModelHandlerTest, HasScore) {
 
   std::optional<double> visibility_score =
       executor->ExtractContentVisibilityFromModelOutput(
-          std::vector<tflite::task::core::Category>{
-              {"NOT-SENSITIVE", 0.9},
-              {"SENSITIVE", 0.1},
+          std::vector<std::pair<std::string, float>>{
+              {"NOT-SENSITIVE", 0.9f},
+              {"SENSITIVE", 0.1f},
           });
 
   ASSERT_TRUE(visibility_score);
-  EXPECT_EQ(*visibility_score, 0.9);
+  EXPECT_EQ(*visibility_score, 0.9f);
 }
 
 }  // namespace page_content_annotations

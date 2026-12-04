@@ -6,15 +6,24 @@
 
 #include <array>
 #include <cstdint>
+#include <limits>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/containers/span.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/tflite/src/tensorflow/lite/core/c/common.h"
+#include "third_party/tflite/src/tensorflow/lite/string_util.h"
 #include "third_party/tflite/src/tensorflow/lite/type_to_tflitetype.h"
 
 namespace optimization_guide {
 namespace {
+
+using testing::ElementsAre;
+using testing::IsEmpty;
+using testing::Optional;
 
 template <typename T, size_t N>
 TfLiteTensor MakeTensor(std::array<T, N>& storage) {
@@ -219,6 +228,109 @@ TEST(TensorConversionsTest, RejectsMismatchedOutputType) {
   std::array<int32_t, 2> storage = {2, 3};
   TfLiteTensor tensor = MakeTensor(storage);
   EXPECT_FALSE(VectorFromTensor<float>(&tensor).has_value());
+}
+
+class StringTensorConversionsTest : public testing::Test {
+ protected:
+  void SetUp() override { tensor_.type = kTfLiteString; }
+  void TearDown() override { TfLiteTensorFree(&tensor_); }
+  TfLiteTensor tensor_ = {};
+};
+
+TEST_F(StringTensorConversionsTest, ReadsStringsIncludingEmptyAndEmbeddedNull) {
+  const std::vector<std::string> input = {"hello", "", std::string("a\0b", 3)};
+  tflite::DynamicBuffer buffer;
+  for (const std::string& value : input) {
+    ASSERT_EQ(buffer.AddString(value.data(), value.size()), kTfLiteOk);
+  }
+  buffer.WriteToTensorAsVector(&tensor_);
+  EXPECT_EQ(StringVectorFromTensor(&tensor_), input);
+}
+
+TEST_F(StringTensorConversionsTest, ReadsEmptyStringList) {
+  tflite::DynamicBuffer buffer;
+  buffer.WriteToTensorAsVector(&tensor_);
+  EXPECT_THAT(StringVectorFromTensor(&tensor_), Optional(IsEmpty()));
+}
+
+TEST_F(StringTensorConversionsTest, CopiesScalarStringView) {
+  const std::string input("a\0b", 3);
+  ASSERT_TRUE(WriteStringToTensor(std::string_view(input), &tensor_));
+  ASSERT_NE(tensor_.dims, nullptr);
+  ASSERT_EQ(tensor_.dims->size, 1);
+  EXPECT_EQ(tensor_.dims->data[0], 1);
+  EXPECT_THAT(StringVectorFromTensor(&tensor_), Optional(ElementsAre(input)));
+}
+
+TEST_F(StringTensorConversionsTest, ReplacesExistingStringsAndShape) {
+  const std::string_view input = "old";
+  ASSERT_TRUE(WriteStringToTensor(input, &tensor_));
+  ASSERT_TRUE(WriteStringToTensor(std::string_view("new"), &tensor_));
+  ASSERT_NE(tensor_.dims, nullptr);
+  EXPECT_EQ(tensor_.dims->data[0], 1);
+  EXPECT_THAT(StringVectorFromTensor(&tensor_), Optional(ElementsAre("new")));
+}
+
+TEST_F(StringTensorConversionsTest, CopiesEmptyString) {
+  ASSERT_TRUE(WriteStringToTensor(std::string_view(), &tensor_));
+  EXPECT_THAT(StringVectorFromTensor(&tensor_), Optional(ElementsAre("")));
+}
+
+TEST(TensorConversionsTest, RejectsStringTypeMismatchWithoutMutation) {
+  std::array<int32_t, 1> storage = {7};
+  TfLiteTensor tensor = MakeTensor(storage);
+  EXPECT_FALSE(WriteStringToTensor(std::string_view("new"), &tensor));
+  EXPECT_FALSE(StringVectorFromTensor(&tensor).has_value());
+  EXPECT_EQ(storage[0], 7);
+  EXPECT_EQ(tensor.type, kTfLiteInt32);
+  EXPECT_EQ(tensor.dims, nullptr);
+}
+
+TEST(TensorConversionsTest, RejectsNullStringTensor) {
+  EXPECT_FALSE(WriteStringToTensor(std::string_view("new"), nullptr));
+  EXPECT_FALSE(StringVectorFromTensor(nullptr).has_value());
+}
+
+TEST_F(StringTensorConversionsTest, RejectsUnallocatedStringStorage) {
+  EXPECT_FALSE(StringVectorFromTensor(&tensor_).has_value());
+}
+
+TEST(TensorConversionsTest, ReadsUnalignedStringBuffer) {
+  alignas(int32_t) std::array<char, 13> storage = {};
+  const std::array<int32_t, 3> header = {1, 12, 12};
+  base::as_writable_byte_span(storage).subspan(1u).copy_from(
+      base::as_byte_span(header));
+  TfLiteTensor tensor = {};
+  tensor.type = kTfLiteString;
+  tensor.data.raw = base::span(storage).subspan(1u).data();
+  tensor.bytes = storage.size() - 1;
+  EXPECT_THAT(StringVectorFromTensor(&tensor), Optional(ElementsAre("")));
+}
+
+TEST(TensorConversionsTest, RejectsMalformedStringBuffer) {
+  struct TestCase {
+    std::string_view name;
+    std::vector<int32_t> buffer;
+  };
+  const TestCase cases[] = {
+      {"negative count", {-1, 8}},
+      {"count exceeds offset table", {std::numeric_limits<int32_t>::max(), 8}},
+      {"missing first offset", {1}},
+      {"last offset past end", {1, 12, 20, 0}},
+      {"first offset inside header", {1, 8, 16, 0}},
+      {"negative first offset", {1, -1, 16, 0}},
+      {"decreasing offsets", {2, 16, 12, 20, 0}},
+      {"first offset past header", {1, 16, 16, 0}},
+      {"trailing bytes after last offset", {1, 12, 12, 0}},
+  };
+  for (const auto& [name, buffer] : cases) {
+    SCOPED_TRACE(name);
+    TfLiteTensor tensor = {};
+    tensor.type = kTfLiteString;
+    tensor.data.raw_const = reinterpret_cast<const char*>(buffer.data());
+    tensor.bytes = buffer.size() * sizeof(int32_t);
+    EXPECT_FALSE(StringVectorFromTensor(&tensor).has_value());
+  }
 }
 
 }  // namespace

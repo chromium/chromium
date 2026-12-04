@@ -87,7 +87,6 @@ static_library("core") {
     "//components/database_utils",
     "//components/google/core/common",
     "//components/omnibox/common",
-    "//components/optimization_guide/core:features",
     "//components/optimization_guide/core/inference:tflite_tensor_conversions",
     "//components/passage_embeddings/core",
     "//services/metrics/public/cpp:metrics_cpp",
@@ -131,6 +130,7 @@ source_set("unit_tests") {
     "page_content_annotations_validator_unittest.cc",
     "page_content_cache_unittest.cc",
     "page_content_store_unittest.cc",
+    "page_visibility_model_executor_unittest.cc",
     "page_visibility_model_handler_unittest.cc",
   ]
 
@@ -145,6 +145,7 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//components/history/core/test",
     "//components/optimization_guide/core:test_support",
+    "//components/optimization_guide/core/inference:tflite_tensor_conversions",
     "//components/passage_embeddings/core:passage_embeddings_types",
     "//components/search_engines:test_support",
     "//sql:test_support",
@@ -152,7 +153,10 @@ source_set("unit_tests") {
     "//testing/gtest",
   ]
   if (is_ios) {
-    deps += [ "//components/test:page_content_annotations_test_bundle_data" ]
+    deps += [
+      "//components/test:optimization_guide_test_bundle_data",
+      "//components/test:page_content_annotations_test_bundle_data",
+    ]
   }
 }
 
