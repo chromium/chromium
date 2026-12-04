@@ -92,21 +92,6 @@ class ReadAnythingAppController
   static const int kMaxWordsConsumed = 25000;
   static const int kWordsConsumedBuckets = 100;
 
-  struct LinkData {
-    LinkData();
-    ~LinkData();
-    LinkData(const LinkData& other);
-    LinkData& operator=(const LinkData& other);
-    std::string html_id;
-    std::string name;
-    std::string target;
-    std::string text;
-    std::string textAfter;
-    std::string textBefore;
-    std::string title;
-    ui::AXNodeID id;
-  };
-
   ReadAnythingAppController(const ReadAnythingAppController&) = delete;
   ReadAnythingAppController& operator=(const ReadAnythingAppController&) =
       delete;
