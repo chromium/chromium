@@ -5,16 +5,16 @@
 #ifndef ASH_WM_OVERVIEW_OVERVIEW_WINDOW_OCCLUSION_CALCULATOR_H_
 #define ASH_WM_OVERVIEW_OVERVIEW_WINDOW_OCCLUSION_CALCULATOR_H_
 
-#include <optional>
+#include <memory>
 
 #include "ash/ash_export.h"
-#include "ash/wm/desks/desks_window_occlusion_calculator.h"
 #include "ash/wm/overview/overview_observer.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 
 namespace ash {
 
+class DesksWindowOcclusionCalculator;
 class OverviewController;
 
 // Owns the `DesksWindowOcclusionCalculator` used during overview mode sessions.
