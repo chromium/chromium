@@ -1276,4 +1276,37 @@ TEST_F(RenderAccessibilityImplAsyncActionsDisabledTest,
   EXPECT_FALSE(GetHandledAccUpdates().empty());
 }
 
+TEST_F(RenderAccessibilityImplTest,
+       GetImageDataOnUnincludedObjectDoesNotCrash) {
+  LoadHTMLAndRefreshAccessibilityTree(R"HTML(
+      <body>
+        <img id="presentational_img" role="presentation"
+             src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+        <img id="hidden_img" style="visibility: hidden"
+             src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+      </body>
+      )HTML");
+
+  WebDocument document = GetMainFrame()->GetDocument();
+  auto run_get_image_data = [&](const char* id) {
+    blink::WebElement element =
+        document.GetElementById(blink::WebString::FromUtf8(id));
+    ASSERT_FALSE(element.IsNull());
+    WebAXObject obj = WebAXObject::FromWebNode(element);
+    ASSERT_FALSE(obj.IsNull());
+    ASSERT_FALSE(obj.IsDetached());
+    ASSERT_FALSE(obj.IsIncludedInTree());
+
+    ui::AXActionData action;
+    action.action = ax::mojom::Action::kGetImageData;
+    action.target_node_id = obj.AxID();
+    action.target_rect = gfx::Rect(0, 0, 16, 16);
+    GetRenderAccessibilityImpl()->PerformAction(action);
+    SendPendingAccessibilityEvents();
+  };
+
+  ASSERT_NO_FATAL_FAILURE(run_get_image_data("presentational_img"));
+  ASSERT_NO_FATAL_FAILURE(run_get_image_data("hidden_img"));
+}
+
 }  // namespace content

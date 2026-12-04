@@ -652,6 +652,9 @@ void RenderAccessibilityImpl::OnGetImageData(const ui::AXActionTarget* target,
     return;
   }
   const WebAXObject& obj = blink_target->WebAXObject();
+  if (!obj.IsIncludedInTree()) {
+    return;
+  }
   obj.SetImageAsDataNodeId(max_size);
 
   const WebDocument& document = GetMainDocument();
