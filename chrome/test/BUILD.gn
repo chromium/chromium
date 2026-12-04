@@ -3396,6 +3396,7 @@ test("unit_tests") {
       "//chrome/browser/agents:unit_tests",
       "//chrome/browser/clipboard:unit_tests",
       "//chrome/browser/extensions:unit_tests",
+      "//chrome/browser/glic/browser_ui/tab_picker_modal:unit_tests",
       "//chrome/browser/ui/webui/extensions:unit_tests",
       "//chrome/common/extensions:unit_tests",
       "//chrome/renderer/extensions:unit_tests",

@@ -7,7 +7,10 @@ import("//extensions/buildflags/buildflags.gni")
 assert(enable_extensions_core)
 
 source_set("tab_picker_modal") {
-  sources = [ "glic_tab_picker_modal.h" ]
+  sources = [
+    "glic_sharing_manager_tab_picker_model.h",
+    "glic_tab_picker_modal.h",
+  ]
   public_deps = [
     "//base",
     "//chrome/browser/glic/browser_ui:modal",
@@ -16,11 +19,15 @@ source_set("tab_picker_modal") {
 }
 
 source_set("impl") {
-  sources = [ "glic_tab_picker_modal.cc" ]
+  sources = [
+    "glic_sharing_manager_tab_picker_model.cc",
+    "glic_tab_picker_modal.cc",
+  ]
   public_deps = [ ":tab_picker_modal" ]
   deps = [
     "//base",
     "//chrome/app:generated_resources",
+    "//chrome/browser/glic:public_types",
     "//chrome/browser/glic/tab_picker",
     "//chrome/common",
     "//components/url_formatter",
@@ -28,5 +35,19 @@ source_set("impl") {
     "//ui/base",
     "//ui/gfx/geometry",
     "//url",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "glic_sharing_manager_tab_picker_model_unittest.cc" ]
+  deps = [
+    ":impl",
+    "//base",
+    "//chrome/browser/glic:public_types",
+    "//components/tabs:public",
+    "//components/tabs:test_support",
+    "//testing/gmock",
+    "//testing/gtest",
   ]
 }

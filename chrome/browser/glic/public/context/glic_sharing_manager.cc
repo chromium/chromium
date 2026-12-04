@@ -57,4 +57,9 @@ bool GlicPinnedTabUsage::Unused() const {
   return times_conversation_turn_submitted_while_pinned == 0;
 }
 
+base::WeakPtr<GlicSharingManager>
+GlicSharingManagerInternal::GetSharingManagerWeakPtr() {
+  return GetWeakPtr();
+}
+
 }  // namespace glic

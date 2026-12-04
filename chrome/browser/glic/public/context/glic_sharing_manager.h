@@ -182,12 +182,21 @@ class GlicSharingManager {
   // Fetches the current list of pinned tabs.
   virtual std::vector<raw_ptr<tabs::TabInterface>> GetPinnedTabs() const = 0;
 
+  // Gets the limit on the number of pinned tabs.
+  virtual int32_t GetMaxPinnedTabs() const = 0;
+
   // Queries whether the given tab has been explicitly pinned.
   virtual bool IsTabPinned(tabs::TabHandle tab_handle) const = 0;
 
   // Queries whether the given tab is shared with Glic (i.e. is focused and
   // valid, or pinned).
   virtual bool IsTabShared(tabs::TabInterface* tab) const = 0;
+
+  // Returns a WeakPtr to this `GlicSharingManager` for callers that outlive
+  // or observe it through the public interface. Named distinctly from
+  // `GlicSharingManagerInternal::GetWeakPtr()` because `base::WeakPtr<Derived>`
+  // is not a covariant return type in C++.
+  virtual base::WeakPtr<GlicSharingManager> GetSharingManagerWeakPtr() = 0;
 };
 
 // Responsible for managing all shared context (focused tabs, explicitly-shared
@@ -281,9 +290,6 @@ class GlicSharingManagerInternal : public GlicSharingManager {
   // trigger.
   void UnpinAllTabs() { UnpinAllTabs(GlicUnpinTrigger::kUnknown); }
 
-  // Gets the limit on the number of pinned tabs.
-  virtual int32_t GetMaxPinnedTabs() const = 0;
-
   // Gets the current number of pinned tabs.
   virtual int32_t GetNumPinnedTabs() const = 0;
 
@@ -293,9 +299,11 @@ class GlicSharingManagerInternal : public GlicSharingManager {
   virtual int32_t SetMaxPinnedTabs(uint32_t max_pinned_tabs) = 0;
 
   // GlicSharingManager override.
+  int32_t GetMaxPinnedTabs() const override = 0;
   std::vector<raw_ptr<tabs::TabInterface>> GetPinnedTabs() const override = 0;
   bool IsTabPinned(tabs::TabHandle tab_handle) const override = 0;
   bool IsTabShared(tabs::TabInterface* tab) const override = 0;
+  base::WeakPtr<GlicSharingManager> GetSharingManagerWeakPtr() final;
 
   // Queries whether the given tab is focused.
   // Note: this signal should only be used by features that care about live mode
