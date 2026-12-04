@@ -18,6 +18,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_htmlcanvaselement_offscreencanvas.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_webgl_copy_element_image_config.h"
 #include "third_party/blink/renderer/bindings/modules/v8/webgl_any.h"
+#include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
@@ -28,6 +29,7 @@
 #include "third_party/blink/renderer/modules/webgl/webgl_active_info.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_buffer.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_context_attribute_helpers.h"
+#include "third_party/blink/renderer/modules/webgl/webgl_context_event.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_debug_renderer_info.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_framebuffer.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_object.h"
@@ -4634,6 +4636,46 @@ bool WebGLRenderingContextWebGPUBase::isContextLost() const {
   return IsLost();
 }
 
+// TODO(crbug.com/413078308): Complete context-loss handling:
+// - WEBGL_lose_context: synthesize GL_INVALID_OPERATION on duplicate
+//   loseContext.
+// - Lose enabled extensions and clear cached compressed texture formats.
+// - Reject pending WebXR makeXRCompatible() promises.
+// - Track active/evicted contexts.
+// - Wire up Dawn device-lost callbacks.
+void WebGLRenderingContextWebGPUBase::LoseContext(LostContextMode mode) {
+  if (IsLost()) {
+    return;
+  }
+
+  Destroy();
+  // Per WebGL 1.0 section 5.14.3, getError() returns CONTEXT_LOST_WEBGL once
+  // after loss and NO_ERROR thereafter, overriding any pre-loss errors.
+  errors_.push_back(GC3D_CONTEXT_LOST_WEBGL);
+
+  if (mode == kRealLostContext && Host()) {
+    Host()->NotifyGpuContextLost();
+    PrintGLErrorToConsole(
+        "WebGL: CONTEXT_LOST_WEBGL: loseContext: context lost");
+  }
+
+  // Defer dispatching `webglcontextlost` to a task per WebGL 1.0
+  // section 5.15.2.
+  GetContextTaskRunner()->PostTask(
+      FROM_HERE,
+      blink::BindOnce(
+          [](WebGLRenderingContextWebGPUBase* self) {
+            if (!self || !self->Host()) {
+              return;
+            }
+            // TODO(crbug.com/413078308): Check event->defaultPrevented() and
+            // implement context restoration (`webglcontextrestored`).
+            self->Host()->HostDispatchEvent(WebGLContextEvent::Create(
+                event_type_names::kWebglcontextlost, ""));
+          },
+          WrapWeakPersistent(this)));
+}
+
 scoped_refptr<StaticBitmapImage> WebGLRenderingContextWebGPUBase::GetImage() {
   NOTIMPLEMENTED();
   return nullptr;
@@ -5097,6 +5139,7 @@ void WebGLRenderingContextWebGPUBase::Destroy() {
     dawn_control_client_->Destroy();
     dawn_control_client_ = nullptr;
   }
+  errors_.clear();
 }
 
 bool WebGLRenderingContextWebGPUBase::ValidateFitsNonNegInt32(
@@ -5267,15 +5310,22 @@ bool WebGLRenderingContextWebGPUBase::CheckAndClearErrorCallbackState() {
 }
 
 void WebGLRenderingContextWebGPUBase::FlushErrors() {
+  if (IsLost()) {
+    return;
+  }
+
   GLenum error = GLFN(driver_, glGetError)();
   while (error != GL_NO_ERROR) {
     if (!errors_.Contains(error)) {
       errors_.push_back(error);
     }
 
-    // Check for context loss on out-of-memory errors
-    if (error == GL_OUT_OF_MEMORY || error == GL_CONTEXT_LOST) {
-      // TODO(6596816): Handle context loss and OOM
+    if (error == GL_CONTEXT_LOST) {
+      LoseContext(kRealLostContext);
+      return;
+    }
+    if (error == GL_OUT_OF_MEMORY) {
+      // TODO(crbug.com/413078308): Handle OOM.
       break;
     }
 
@@ -5286,6 +5336,9 @@ void WebGLRenderingContextWebGPUBase::FlushErrors() {
 void WebGLRenderingContextWebGPUBase::InsertGLError(GLenum error,
                                                     const char* function_name,
                                                     const char* description) {
+  if (IsLost()) {
+    return;
+  }
   if (!errors_.Contains(error)) {
     errors_.push_back(error);
   }

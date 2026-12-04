@@ -1285,6 +1285,7 @@ class MODULES_EXPORT WebGLRenderingContextWebGPUBase
   bool IsOpaque() const override;
   base::ByteSize AllocatedBufferSize() const override;
   bool isContextLost() const override;
+  void LoseContext(LostContextMode) override;
   scoped_refptr<StaticBitmapImage> GetImage() override;
   void SetHdrMetadata(const gfx::HDRMetadata& hdr_metadata) override;
 
