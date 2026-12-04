@@ -389,7 +389,8 @@ TEST_F(CrosUsbDetectorTest, NotificationShown) {
   base::RunLoop().RunUntilIdle();
 
   // Now should have 3 buttons when Bruschetta is enabled.
-  AddContainerToPrefs(profile(), bruschetta::GetBruschettaAlphaId(), {});
+  AddContainerToPrefs(*profile()->GetPrefs(),
+                      bruschetta::GetBruschettaAlphaId(), {});
   device_manager_.AddDevice(device);
   base::RunLoop().RunUntilIdle();
   notification = GetNotification(notification_id);

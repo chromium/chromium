@@ -346,12 +346,13 @@ void AddNewLxdContainerToPrefs(Profile* profile,
   properties.Set(guest_os::prefs::kContainerOsVersionKey,
                  static_cast<int>(ContainerOsVersion::kUnknown));
   properties.Set(guest_os::prefs::kContainerOsPrettyNameKey, "");
-  guest_os::AddContainerToPrefs(profile, container_id, std::move(properties));
+  guest_os::AddContainerToPrefs(*profile->GetPrefs(), container_id,
+                                std::move(properties));
 }
 
 void RemoveLxdContainerFromPrefs(Profile* profile,
                                  const guest_os::GuestId& container_id) {
-  guest_os::RemoveContainerFromPrefs(profile, container_id);
+  guest_os::RemoveContainerFromPrefs(*profile->GetPrefs(), container_id);
   guest_os::GuestOsRegistryServiceFactory::GetForProfile(profile)
       ->ClearApplicationList(guest_os::VmType::TERMINA, container_id.vm_name,
                              container_id.container_name);
@@ -362,7 +363,7 @@ void RemoveLxdContainerFromPrefs(Profile* profile,
 SkColor GetContainerBadgeColor(Profile* profile,
                                const guest_os::GuestId& container_id) {
   const base::Value* badge_color_value = GetContainerPrefValue(
-      profile, container_id, guest_os::prefs::kContainerColorKey);
+      *profile->GetPrefs(), container_id, guest_os::prefs::kContainerColorKey);
   if (badge_color_value) {
     return badge_color_value->GetIfInt().value_or(SK_ColorTRANSPARENT);
   } else {
@@ -373,7 +374,7 @@ SkColor GetContainerBadgeColor(Profile* profile,
 void SetContainerBadgeColor(Profile* profile,
                             const guest_os::GuestId& container_id,
                             SkColor badge_color) {
-  guest_os::UpdateContainerPref(profile, container_id,
+  guest_os::UpdateContainerPref(*profile->GetPrefs(), container_id,
                                 guest_os::prefs::kContainerColorKey,
                                 base::Value(static_cast<int>(badge_color)));
 
@@ -383,7 +384,7 @@ void SetContainerBadgeColor(Profile* profile,
 
 bool IsContainerVersionExpired(Profile* profile,
                                const guest_os::GuestId& container_id) {
-  auto* value = GetContainerPrefValue(profile, container_id,
+  auto* value = GetContainerPrefValue(*profile->GetPrefs(), container_id,
                                       guest_os::prefs::kContainerOsVersionKey);
   if (!value) {
     return false;
@@ -465,7 +466,7 @@ void RecordAppLaunchResultHistogram(CrostiniAppLaunchAppType type,
 
 bool ShouldStopVm(Profile* profile, const guest_os::GuestId& container_id) {
   for (const auto& container :
-       guest_os::GetContainers(profile, kCrostiniDefaultVmType)) {
+       guest_os::GetContainers(*profile->GetPrefs(), kCrostiniDefaultVmType)) {
     if (container.container_name != container_id.container_name &&
         container.vm_name == container_id.vm_name) {
       if (guest_os::GuestOsSessionTrackerFactory::GetForProfile(profile)

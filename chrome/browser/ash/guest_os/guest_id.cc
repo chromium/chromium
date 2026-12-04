@@ -16,7 +16,6 @@
 #include "base/strings/stringprintf.h"
 #include "chrome/browser/ash/guest_os/guest_os_pref_names.h"
 #include "chrome/browser/ash/guest_os/public/types.h"
-#include "chrome/browser/profiles/profile.h"
 #include "chromeos/ash/components/dbus/vm_applications/apps.pb.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
@@ -130,10 +129,10 @@ bool MatchContainerDict(const base::Value& dict, const GuestId& container_id) {
              container_id.container_name;
 }
 
-std::vector<GuestId> GetContainers(Profile* profile, VmType vm_type) {
+std::vector<GuestId> GetContainers(const PrefService& prefs, VmType vm_type) {
   std::vector<GuestId> result;
   const base::ListValue& container_list =
-      profile->GetPrefs()->GetList(prefs::kGuestOsContainers);
+      prefs.GetList(prefs::kGuestOsContainers);
   for (const auto& container : container_list) {
     guest_os::GuestId id(container);
     if (id.vm_type == vm_type) {
@@ -143,10 +142,10 @@ std::vector<GuestId> GetContainers(Profile* profile, VmType vm_type) {
   return result;
 }
 
-void AddContainerToPrefs(Profile* profile,
+void AddContainerToPrefs(PrefService& prefs,
                          const GuestId& container_id,
                          base::DictValue properties) {
-  ScopedListPrefUpdate updater(profile->GetPrefs(), prefs::kGuestOsContainers);
+  ScopedListPrefUpdate updater(&prefs, prefs::kGuestOsContainers);
   if (std::ranges::any_of(*updater, [&container_id](const auto& dict) {
         return MatchContainerDict(dict, container_id);
       })) {
@@ -162,9 +161,8 @@ void AddContainerToPrefs(Profile* profile,
   updater->Append(std::move(new_container));
 }
 
-void RemoveContainerFromPrefs(Profile* profile, const GuestId& container_id) {
-  auto* pref_service = profile->GetPrefs();
-  ScopedListPrefUpdate updater(pref_service, prefs::kGuestOsContainers);
+void RemoveContainerFromPrefs(PrefService& prefs, const GuestId& container_id) {
+  ScopedListPrefUpdate updater(&prefs, prefs::kGuestOsContainers);
   base::ListValue& update_list = updater.Get();
   auto it = std::ranges::find_if(update_list, [&](const auto& dict) {
     return MatchContainerDict(dict, container_id);
@@ -174,9 +172,8 @@ void RemoveContainerFromPrefs(Profile* profile, const GuestId& container_id) {
   }
 }
 
-void RemoveVmFromPrefs(Profile* profile, VmType vm_type) {
-  auto* pref_service = profile->GetPrefs();
-  ScopedListPrefUpdate updater(pref_service, prefs::kGuestOsContainers);
+void RemoveVmFromPrefs(PrefService& prefs, VmType vm_type) {
+  ScopedListPrefUpdate updater(&prefs, prefs::kGuestOsContainers);
   base::ListValue& update_list = updater.Get();
   auto it = std::ranges::find(update_list, vm_type, &VmTypeFromPref);
   if (it != update_list.end()) {
@@ -184,11 +181,10 @@ void RemoveVmFromPrefs(Profile* profile, VmType vm_type) {
   }
 }
 
-const base::Value* GetContainerPrefValue(Profile* profile,
+const base::Value* GetContainerPrefValue(const PrefService& prefs,
                                          const GuestId& container_id,
                                          const std::string& key) {
-  const base::ListValue& containers =
-      profile->GetPrefs()->GetList(prefs::kGuestOsContainers);
+  const base::ListValue& containers = prefs.GetList(prefs::kGuestOsContainers);
   for (const auto& dict : containers) {
     if (MatchContainerDict(dict, container_id)) {
       return dict.GetDict().Find(key);
@@ -197,11 +193,11 @@ const base::Value* GetContainerPrefValue(Profile* profile,
   return nullptr;
 }
 
-void UpdateContainerPref(Profile* profile,
+void UpdateContainerPref(PrefService& prefs,
                          const GuestId& container_id,
                          const std::string& key,
                          base::Value value) {
-  ScopedListPrefUpdate updater(profile->GetPrefs(), prefs::kGuestOsContainers);
+  ScopedListPrefUpdate updater(&prefs, prefs::kGuestOsContainers);
   auto it = std::ranges::find_if(*updater, [&](const auto& dict) {
     return MatchContainerDict(dict, container_id);
   });
@@ -214,10 +210,9 @@ void UpdateContainerPref(Profile* profile,
   }
 }
 
-std::optional<int> GetContainerVmType(Profile* profile,
+std::optional<int> GetContainerVmType(const PrefService& prefs,
                                       std::string_view vm_name) {
-  const base::ListValue& containers =
-      profile->GetPrefs()->GetList(prefs::kGuestOsContainers);
+  const base::ListValue& containers = prefs.GetList(prefs::kGuestOsContainers);
   for (const auto& dict : containers) {
     if (dict.GetDict().FindStr(prefs::kVmNameKey) == vm_name) {
       return dict.GetDict().FindInt(guest_os::prefs::kVmTypeKey);
@@ -226,11 +221,10 @@ std::optional<int> GetContainerVmType(Profile* profile,
   return {};
 }
 
-bool UpdateContainerVmType(Profile* profile,
+bool UpdateContainerVmType(PrefService& prefs,
                            int vm_type,
                            std::string_view container_vm_name) {
-  ScopedListPrefUpdate updater(profile->GetPrefs(),
-                               guest_os::prefs::kGuestOsContainers);
+  ScopedListPrefUpdate updater(&prefs, guest_os::prefs::kGuestOsContainers);
 
   auto it = std::ranges::find_if(*updater, [&](const auto& dict) {
     return dict.GetDict().FindStr(guest_os::prefs::kVmNameKey) ==
@@ -249,11 +243,11 @@ bool UpdateContainerVmType(Profile* profile,
   return false;
 }
 
-void MergeContainerPref(Profile* profile,
+void MergeContainerPref(PrefService& prefs,
                         const GuestId& container_id,
                         const std::string& key,
                         base::DictValue dict) {
-  ScopedListPrefUpdate updater(profile->GetPrefs(), prefs::kGuestOsContainers);
+  ScopedListPrefUpdate updater(&prefs, prefs::kGuestOsContainers);
   auto it = std::ranges::find_if(*updater, [&](const auto& dict) {
     return MatchContainerDict(dict, container_id);
   });

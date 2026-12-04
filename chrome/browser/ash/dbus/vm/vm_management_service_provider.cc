@@ -112,8 +112,8 @@ void VmManagementServiceProvider::GetCrostiniVmType(
 
   int vm_type = guest_os::VmType::UNKNOWN;
 
-  std::optional<int> vm_type_pref =
-      guest_os::GetContainerVmType(profile, crostini::kCrostiniDefaultVmName);
+  std::optional<int> vm_type_pref = guest_os::GetContainerVmType(
+      *profile->GetPrefs(), crostini::kCrostiniDefaultVmName);
   if (vm_type_pref.has_value()) {
     if (vm_type_pref >= vm_tools::apps::VmType_MIN &&
         vm_type_pref <= vm_tools::apps::VmType_MAX) {
@@ -178,7 +178,7 @@ void VmManagementServiceProvider::SetCrostiniVmType(
   }
 
   bool set_vm_type = guest_os::UpdateContainerVmType(
-      profile, vm_type, crostini::kCrostiniDefaultVmName);
+      *profile->GetPrefs(), vm_type, crostini::kCrostiniDefaultVmName);
 
   SendBoolResponse(method_call, std::move(response_sender), set_vm_type);
 }

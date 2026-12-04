@@ -13,7 +13,7 @@
 #include "base/values.h"
 #include "chrome/browser/ash/guest_os/public/types.h"
 
-class Profile;
+class PrefService;
 
 namespace guest_os {
 
@@ -42,38 +42,38 @@ std::ostream& operator<<(std::ostream& ostream, const GuestId& container_id);
 std::optional<GuestId> Deserialize(std::string_view guest_id_string);
 
 // Returns a list of all containers in prefs.
-std::vector<GuestId> GetContainers(Profile* profile, VmType vm_type);
+std::vector<GuestId> GetContainers(const PrefService& prefs, VmType vm_type);
 
 // Returns true if the container_id's vm_name and container_name matches entries
 // in the dict.
 bool MatchContainerDict(const base::Value& dict, const GuestId& container_id);
 
 // Add a new container to the kGuestOsContainers pref
-void AddContainerToPrefs(Profile* profile,
+void AddContainerToPrefs(PrefService& prefs,
                          const GuestId& container_id,
                          base::DictValue properties);
 
 // Remove a deleted container from the kGuestOsContainers pref.
-void RemoveContainerFromPrefs(Profile* profile, const GuestId& container_id);
+void RemoveContainerFromPrefs(PrefService& prefs, const GuestId& container_id);
 
 // Remove all containers for the specified |vm_type| from the kGuestOsContainers
 // pref.
-void RemoveVmFromPrefs(Profile* profile, VmType vm_type);
+void RemoveVmFromPrefs(PrefService& prefs, VmType vm_type);
 
 // Returns a pref value stored for a specific container.
-const base::Value* GetContainerPrefValue(Profile* profile,
+const base::Value* GetContainerPrefValue(const PrefService& prefs,
                                          const GuestId& container_id,
                                          const std::string& key);
 
 // Sets a pref value for a specific container.
-void UpdateContainerPref(Profile* profile,
+void UpdateContainerPref(PrefService& prefs,
                          const GuestId& container_id,
                          const std::string& key,
                          base::Value value);
 
 // Merges |dict| into the existing dict pref value for |key| a specific
 // container. Sets |dict| as the value for |key| otherwise.
-void MergeContainerPref(Profile* profile,
+void MergeContainerPref(PrefService& prefs,
                         const GuestId& container_id,
                         const std::string& key,
                         base::DictValue dict);
@@ -83,11 +83,11 @@ void MergeContainerPref(Profile* profile,
 VmType VmTypeFromPref(const base::Value& pref);
 
 // Look up vm_type for a container with the given vm_name.
-std::optional<int> GetContainerVmType(Profile* profile,
+std::optional<int> GetContainerVmType(const PrefService& prefs,
                                       std::string_view vm_name);
 
 // Updates the vm_type for a container with the given vm_name.
-bool UpdateContainerVmType(Profile* profile,
+bool UpdateContainerVmType(PrefService& prefs,
                            int vm_type,
                            std::string_view vm_name);
 

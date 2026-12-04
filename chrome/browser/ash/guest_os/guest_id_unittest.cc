@@ -77,7 +77,7 @@ TEST_F(GuestIdTest, GetContainers) {
   std::vector<GuestId> expected = {GuestId(VmType::TERMINA, "vm1", "c1"),
                                    GuestId(VmType::TERMINA, "vm2", "c2"),
                                    GuestId(VmType::TERMINA, "vm3", "")};
-  EXPECT_EQ(GetContainers(&profile_, VmType::TERMINA), expected);
+  EXPECT_EQ(GetContainers(*profile_.GetPrefs(), VmType::TERMINA), expected);
 }
 
 TEST_F(GuestIdTest, VmTypeFromPref) {
@@ -93,8 +93,8 @@ TEST_F(GuestIdTest, VmTypeFromPref) {
 TEST_F(GuestIdTest, RoundTripViaPrefs) {
   auto id = guest_os::GuestId(guest_os::VmType::PLUGIN_VM, "vm_name",
                               "container_name");
-  AddContainerToPrefs(&profile_, id, {});
-  auto list = GetContainers(&profile_, VmType::PLUGIN_VM);
+  AddContainerToPrefs(*profile_.GetPrefs(), id, {});
+  auto list = GetContainers(*profile_.GetPrefs(), VmType::PLUGIN_VM);
   ASSERT_EQ(list.size(), 1u);
   EXPECT_EQ(list[0], id);
 }
@@ -111,18 +111,20 @@ TEST_F(GuestIdTest, UpdateContainerVmType) {
   std::vector<GuestId> expected = {GuestId(VmType::TERMINA, "vm1", "c1"),
                                    GuestId(VmType::TERMINA, "vm2", "c2"),
                                    GuestId(VmType::TERMINA, "vm3", "")};
-  EXPECT_EQ(GetContainers(&profile_, VmType::TERMINA), expected);
+  EXPECT_EQ(GetContainers(*profile_.GetPrefs(), VmType::TERMINA), expected);
 
   bool updated = UpdateContainerVmType(
-      &profile_, static_cast<int>(VmType::BAGUETTE), "vm1");
+      *profile_.GetPrefs(), static_cast<int>(VmType::BAGUETTE), "vm1");
   std::vector<GuestId> expected_baguette = {
       GuestId(VmType::BAGUETTE, "vm1", "c1")};
   std::vector<GuestId> expected_termina = {
       GuestId(VmType::TERMINA, "vm2", "c2"),
       GuestId(VmType::TERMINA, "vm3", "")};
   EXPECT_TRUE(updated);
-  EXPECT_EQ(GetContainers(&profile_, VmType::TERMINA), expected_termina);
-  EXPECT_EQ(GetContainers(&profile_, VmType::BAGUETTE), expected_baguette);
+  EXPECT_EQ(GetContainers(*profile_.GetPrefs(), VmType::TERMINA),
+            expected_termina);
+  EXPECT_EQ(GetContainers(*profile_.GetPrefs(), VmType::BAGUETTE),
+            expected_baguette);
 }
 
 }  // namespace guest_os

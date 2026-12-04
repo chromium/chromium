@@ -71,8 +71,8 @@ BruschettaService::BruschettaService(PrefService* local_state, Profile* profile)
 
   bool bruschetta_installed = false;
   // Register all bruschetta instances that have already been installed.
-  for (auto& guest_id :
-       guest_os::GetContainers(profile, guest_os::VmType::BRUSCHETTA)) {
+  for (auto& guest_id : guest_os::GetContainers(*profile->GetPrefs(),
+                                                guest_os::VmType::BRUSCHETTA)) {
     RegisterWithTerminal(std::move(guest_id));
     bruschetta_installed = true;
   }
@@ -95,11 +95,11 @@ BruschettaService::~BruschettaService() {
 }
 
 void BruschettaService::OnPolicyChanged() {
-  for (auto guest_id :
-       guest_os::GetContainers(profile_, guest_os::VmType::BRUSCHETTA)) {
+  for (auto guest_id : guest_os::GetContainers(*profile_->GetPrefs(),
+                                               guest_os::VmType::BRUSCHETTA)) {
     std::string config_id;
     const base::Value* pref_value = GetContainerPrefValue(
-        profile_, guest_id, guest_os::prefs::kBruschettaConfigId);
+        *profile_->GetPrefs(), guest_id, guest_os::prefs::kBruschettaConfigId);
     if (pref_value) {
       config_id = pref_value->GetStr();
     } else {
@@ -234,7 +234,8 @@ void BruschettaService::RegisterInPrefs(const guest_os::GuestId& guest_id,
                                         const std::string& config_id) {
   base::DictValue properties;
   properties.Set(guest_os::prefs::kBruschettaConfigId, config_id);
-  guest_os::AddContainerToPrefs(profile_, guest_id, std::move(properties));
+  guest_os::AddContainerToPrefs(*profile_->GetPrefs(), guest_id,
+                                std::move(properties));
 
   RegisterWithTerminal(guest_id);
 
@@ -346,7 +347,7 @@ void BruschettaService::OnUninstallAllDlcs(
   profile_->GetPrefs()->SetBoolean(bruschetta::prefs::kBruschettaInstalled,
                                    false);
 
-  guest_os::RemoveContainerFromPrefs(profile_, guest_id);
+  guest_os::RemoveContainerFromPrefs(*profile_->GetPrefs(), guest_id);
   auto terminal_iter = terminal_providers_.find(guest_id.vm_name);
   if (terminal_iter != terminal_providers_.end()) {
     guest_os::GuestOsServiceFactory::GetForProfile(profile_)

@@ -251,7 +251,9 @@ bool CrostiniSection::ShouldShowBruschetta(Profile* profile) {
   const bool bru_installable =
       !bruschetta::GetInstallableConfigs(profile).empty();
   const bool bru_installed =
-      !guest_os::GetContainers(profile, guest_os::VmType::BRUSCHETTA).empty();
+      !guest_os::GetContainers(*profile->GetPrefs(),
+                               guest_os::VmType::BRUSCHETTA)
+           .empty();
   return bru_installable || bru_installed;
 }
 

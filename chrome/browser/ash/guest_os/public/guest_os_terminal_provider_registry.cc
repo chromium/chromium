@@ -8,6 +8,7 @@
 #include <memory>
 #include <vector>
 
+#include "base/check_deref.h"
 #include "base/strings/string_number_conversions.h"
 #include "chrome/browser/ash/guest_os/guest_id.h"
 #include "chrome/browser/ash/guest_os/guest_os_pref_names.h"
@@ -17,8 +18,8 @@
 namespace guest_os {
 
 GuestOsTerminalProviderRegistry::GuestOsTerminalProviderRegistry(
-    Profile* profile)
-    : profile_(profile) {}
+    PrefService* prefs)
+    : prefs_(CHECK_DEREF(prefs)) {}
 
 GuestOsTerminalProviderRegistry::~GuestOsTerminalProviderRegistry() = default;
 
@@ -88,12 +89,12 @@ void GuestOsTerminalProviderRegistry::SyncPrefs(
   // Note: We only unset for explicit unregistration, if e.g. policy changes
   // while Chrome isn't running the pref doesn't get updated. Per the above CL
   // this is an explicit ask so they're still listed in the terminal app.
-  AddContainerToPrefs(profile_, provider->GuestId(), {});
-  UpdateContainerPref(profile_, provider->GuestId(),
+  AddContainerToPrefs(*prefs_, provider->GuestId(), {});
+  UpdateContainerPref(*prefs_, provider->GuestId(),
                       prefs::kTerminalSupportedKey, base::Value(true));
-  UpdateContainerPref(profile_, provider->GuestId(), prefs::kTerminalLabel,
+  UpdateContainerPref(*prefs_, provider->GuestId(), prefs::kTerminalLabel,
                       base::Value(provider->Label()));
-  UpdateContainerPref(profile_, provider->GuestId(),
+  UpdateContainerPref(*prefs_, provider->GuestId(),
                       prefs::kTerminalPolicyDisabled,
                       base::Value(!provider->AllowedByPolicy()));
 }
@@ -115,7 +116,7 @@ GuestOsTerminalProviderRegistry::Unregister(Id id) {
   // Note: We only unset for explicit unregistration, if e.g. policy changes
   // while Chrome isn't running the pref doesn't get updated. Per the above CL
   // this is an explicit ask so they're still listed in the terminal app.
-  UpdateContainerPref(profile_, ret->GuestId(), prefs::kTerminalSupportedKey,
+  UpdateContainerPref(*prefs_, ret->GuestId(), prefs::kTerminalSupportedKey,
                       base::Value(false));
   return ret;
 }

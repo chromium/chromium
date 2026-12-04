@@ -10,6 +10,7 @@
 #include "chrome/browser/ash/bruschetta/bruschetta_service.h"
 #include "chrome/browser/ash/bruschetta/bruschetta_service_factory.h"
 #include "chrome/browser/ash/bruschetta/bruschetta_util.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/test/test_browser_dialog.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -77,7 +78,7 @@ IN_PROC_BROWSER_TEST_F(BruschettaUninstallerViewBrowserTest, UninstallFlow) {
 
   WaitForViewDestroyed();
 
-  EXPECT_TRUE(guest_os::GetContainers(browser()->GetProfile(),
+  EXPECT_TRUE(guest_os::GetContainers(*browser()->GetProfile()->GetPrefs(),
                                       guest_os::VmType::BRUSCHETTA)
                   .empty());
 }

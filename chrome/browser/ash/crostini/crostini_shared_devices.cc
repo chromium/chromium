@@ -28,8 +28,9 @@ CrostiniSharedDevices::~CrostiniSharedDevices() = default;
 
 bool CrostiniSharedDevices::IsVmDeviceShared(guest_os::GuestId container_id,
                                              const std::string& vm_device) {
-  const base::Value* shared_devices = GetContainerPrefValue(
-      profile_, container_id, guest_os::prefs::kContainerSharedVmDevicesKey);
+  const base::Value* shared_devices =
+      GetContainerPrefValue(*profile_->GetPrefs(), container_id,
+                            guest_os::prefs::kContainerSharedVmDevicesKey);
   if (!shared_devices || !shared_devices->is_dict()) {
     VLOG(2) << "No shared_devices dict for " << container_id;
     return false;
@@ -43,7 +44,8 @@ void CrostiniSharedDevices::SetVmDeviceShared(guest_os::GuestId container_id,
                                               bool shared,
                                               ResultCallback callback) {
   const base::Value* prev_shared_devices = guest_os::GetContainerPrefValue(
-      profile_, container_id, guest_os::prefs::kContainerSharedVmDevicesKey);
+      *profile_->GetPrefs(), container_id,
+      guest_os::prefs::kContainerSharedVmDevicesKey);
   base::DictValue shared_devices;
   if (prev_shared_devices && prev_shared_devices->is_dict()) {
     shared_devices = prev_shared_devices->GetDict().Clone();
@@ -56,7 +58,7 @@ void CrostiniSharedDevices::SetVmDeviceShared(guest_os::GuestId container_id,
                       std::move(callback));
   } else {
     VLOG(2) << "Not applying yet, container not running " << container_id;
-    guest_os::MergeContainerPref(profile_, container_id,
+    guest_os::MergeContainerPref(*profile_->GetPrefs(), container_id,
                                  guest_os::prefs::kContainerSharedVmDevicesKey,
                                  std::move(shared_devices));
     std::move(callback).Run(false);
@@ -115,7 +117,7 @@ void CrostiniSharedDevices::OnUpdateContainerDevices(
   if (success) {
     for (const auto& it : response->results()) {
       const base::Value* prev_shared_devices = guest_os::GetContainerPrefValue(
-          profile_, container_id,
+          *profile_->GetPrefs(), container_id,
           guest_os::prefs::kContainerSharedVmDevicesKey);
       const auto& vm_device = it.first;
       auto result = it.second;
@@ -144,7 +146,7 @@ void CrostiniSharedDevices::OnUpdateContainerDevices(
           break;
       }
     }
-    guest_os::MergeContainerPref(profile_, container_id,
+    guest_os::MergeContainerPref(*profile_->GetPrefs(), container_id,
                                  guest_os::prefs::kContainerSharedVmDevicesKey,
                                  std::move(next_shared_devices));
   }
@@ -154,7 +156,8 @@ void CrostiniSharedDevices::OnUpdateContainerDevices(
 void CrostiniSharedDevices::OnContainerStarted(
     const guest_os::GuestId& container_id) {
   const base::Value* prev_shared_devices = guest_os::GetContainerPrefValue(
-      profile_, container_id, guest_os::prefs::kContainerSharedVmDevicesKey);
+      *profile_->GetPrefs(), container_id,
+      guest_os::prefs::kContainerSharedVmDevicesKey);
   base::DictValue shared_devices;
   if (prev_shared_devices && prev_shared_devices->is_dict()) {
     shared_devices = prev_shared_devices->GetDict().Clone();

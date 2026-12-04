@@ -50,7 +50,7 @@ class CrostiniSectionTest : public testing::Test {
   void AddInstall() {
     const guest_os::GuestId guest_id(guest_os::VmType::BRUSCHETTA, "vm_name",
                                      "container_name");
-    AddContainerToPrefs(profile_, guest_id, /*properties=*/{});
+    AddContainerToPrefs(*profile_->GetPrefs(), guest_id, /*properties=*/{});
   }
 
   bool ShouldShowBruschetta() {

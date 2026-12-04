@@ -151,7 +151,7 @@ void BruschettaLauncher::StartVm() {
   }
 
   const std::string config_id(
-      GetContainerPrefValue(profile_, MakeBruschettaId(vm_name_),
+      GetContainerPrefValue(*profile_->GetPrefs(), MakeBruschettaId(vm_name_),
                             guest_os::prefs::kBruschettaConfigId)
           ->GetStr());
   RunningVmPolicy launch_policy;

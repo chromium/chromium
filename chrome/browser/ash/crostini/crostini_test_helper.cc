@@ -38,7 +38,7 @@ CrostiniTestHelper::CrostiniTestHelper(Profile* profile, bool enable_crostini)
   current_apps_.set_vm_name(kCrostiniDefaultVmName);
   current_apps_.set_container_name(kCrostiniDefaultContainerName);
 
-  guest_os::AddContainerToPrefs(profile, DefaultContainerId(), {});
+  guest_os::AddContainerToPrefs(*profile->GetPrefs(), DefaultContainerId(), {});
   SetContainerBadgeColor(profile, DefaultContainerId(),
                          kTestContainerBadgeColor);
 }

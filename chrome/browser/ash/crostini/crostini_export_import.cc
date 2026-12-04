@@ -242,7 +242,7 @@ void CrostiniExportImport::ImportContainer(
     base::FilePath path,
     CrostiniManager::CrostiniResultCallback callback) {
   std::vector<guest_os::GuestId> existing_containers =
-      guest_os::GetContainers(profile_, guest_os::VmType::TERMINA);
+      guest_os::GetContainers(*profile_->GetPrefs(), guest_os::VmType::TERMINA);
   if (!std::ranges::contains(existing_containers, container_id)) {
     LOG(ERROR) << "Attempting to import Crostini container backup into "
                   "non-existent container: "

@@ -529,7 +529,8 @@ TEST_F(CrostiniManagerTest, StopVmSuccess) {
 }
 
 TEST_F(CrostiniManagerTest, RegisterCreateOptions) {
-  guest_os::AddContainerToPrefs(profile_, crostini::DefaultContainerId(), {});
+  guest_os::AddContainerToPrefs(*profile_->GetPrefs(),
+                                crostini::DefaultContainerId(), {});
   CrostiniManager::RestartOptions options;
   options.container_username = "penguininadesert";
   options.disk_size_bytes = 9001;
@@ -541,7 +542,8 @@ TEST_F(CrostiniManagerTest, RegisterCreateOptions) {
 }
 
 TEST_F(CrostiniManagerTest, RegisterCreateOptions_FalseWhenExists) {
-  guest_os::AddContainerToPrefs(profile_, crostini::DefaultContainerId(), {});
+  guest_os::AddContainerToPrefs(*profile_->GetPrefs(),
+                                crostini::DefaultContainerId(), {});
   CrostiniManager::RestartOptions options;
   options.container_username = "penguininadesert";
   options.disk_size_bytes = 9001;
@@ -555,7 +557,8 @@ TEST_F(CrostiniManagerTest, RegisterCreateOptions_FalseWhenExists) {
 }
 
 TEST_F(CrostiniManagerTest, SetCreateOptionsUsed) {
-  guest_os::AddContainerToPrefs(profile_, crostini::DefaultContainerId(), {});
+  guest_os::AddContainerToPrefs(*profile_->GetPrefs(),
+                                crostini::DefaultContainerId(), {});
   CrostiniManager::RestartOptions options;
 
   options.container_username = "penguininadesert";
@@ -566,9 +569,9 @@ TEST_F(CrostiniManagerTest, SetCreateOptionsUsed) {
       crostini::DefaultContainerId(), options));
   crostini_manager()->SetCreateOptionsUsed(crostini::DefaultContainerId());
 
-  const base::Value* create_options =
-      guest_os::GetContainerPrefValue(profile_, crostini::DefaultContainerId(),
-                                      guest_os::prefs::kContainerCreateOptions);
+  const base::Value* create_options = guest_os::GetContainerPrefValue(
+      *profile_->GetPrefs(), crostini::DefaultContainerId(),
+      guest_os::prefs::kContainerCreateOptions);
   ASSERT_NE(create_options, nullptr);
 
   EXPECT_TRUE(
@@ -576,7 +579,8 @@ TEST_F(CrostiniManagerTest, SetCreateOptionsUsed) {
 }
 
 TEST_F(CrostiniManagerTest, FetchCreateOptions_MergesSharePaths) {
-  guest_os::AddContainerToPrefs(profile_, crostini::DefaultContainerId(), {});
+  guest_os::AddContainerToPrefs(*profile_->GetPrefs(),
+                                crostini::DefaultContainerId(), {});
   CrostiniManager::RestartOptions options;
   options.share_paths = {base::FilePath("ah"), base::FilePath("ah"),
                          base::FilePath("ah"), base::FilePath("ah")};
@@ -604,7 +608,8 @@ TEST_F(CrostiniManagerTest, FetchCreateOptions_MergesSharePaths) {
 }
 
 TEST_F(CrostiniManagerTest, FetchCreateOptions_FalseWhenUnused) {
-  guest_os::AddContainerToPrefs(profile_, crostini::DefaultContainerId(), {});
+  guest_os::AddContainerToPrefs(*profile_->GetPrefs(),
+                                crostini::DefaultContainerId(), {});
   CrostiniManager::RestartOptions options;
   options.container_username = "penguininadesert";
   options.disk_size_bytes = 9001;
@@ -624,7 +629,8 @@ TEST_F(CrostiniManagerTest, FetchCreateOptions_FalseWhenUnused) {
 }
 
 TEST_F(CrostiniManagerTest, FetchCreateOptions_TrueWhenUsed) {
-  guest_os::AddContainerToPrefs(profile_, crostini::DefaultContainerId(), {});
+  guest_os::AddContainerToPrefs(*profile_->GetPrefs(),
+                                crostini::DefaultContainerId(), {});
   CrostiniManager::RestartOptions options;
   options.container_username = "penguininadesert";
   options.disk_size_bytes = 9001;
@@ -1140,8 +1146,10 @@ TEST_F(CrostiniManagerRestartTest, RestartFinishesOnContainerCreatedError) {
 
   // This pref entry is currently retained for the default container id and
   // removed for other containers.
-  EXPECT_GE(guest_os::GetContainers(profile_, guest_os::VmType::TERMINA).size(),
-            1uL);
+  EXPECT_GE(
+      guest_os::GetContainers(*profile_->GetPrefs(), guest_os::VmType::TERMINA)
+          .size(),
+      1uL);
   EXPECT_GE(fake_concierge_client_->create_disk_image_call_count(), 1);
   EXPECT_GE(fake_concierge_client_->start_vm_call_count(), 1);
   ExpectRestarterUmaCount(1);
@@ -1152,8 +1160,10 @@ TEST_F(CrostiniManagerRestartTest,
   TestFuture<CrostiniResult> restart_future;
   RestartCrostini(container_id(), restart_future.GetCallback());
   EXPECT_EQ(restart_future.Get(), CrostiniResult::SUCCESS);
-  EXPECT_GE(guest_os::GetContainers(profile_, guest_os::VmType::TERMINA).size(),
-            1uL);
+  EXPECT_GE(
+      guest_os::GetContainers(*profile_->GetPrefs(), guest_os::VmType::TERMINA)
+          .size(),
+      1uL);
 
   TestFuture<CrostiniResult> stop_future;
   crostini_manager()->StopLxdContainer(container_id(),
@@ -1167,8 +1177,10 @@ TEST_F(CrostiniManagerRestartTest,
   EXPECT_EQ(failed_restart_future.Get(), CrostiniResult::UNKNOWN_ERROR);
 
   // Expect container wasn't removed from prefs.
-  EXPECT_GE(guest_os::GetContainers(profile_, guest_os::VmType::TERMINA).size(),
-            1uL);
+  EXPECT_GE(
+      guest_os::GetContainers(*profile_->GetPrefs(), guest_os::VmType::TERMINA)
+          .size(),
+      1uL);
 }
 
 TEST_F(CrostiniManagerRestartTest, TimeoutDuringContainerSetup) {

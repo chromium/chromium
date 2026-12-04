@@ -6,10 +6,10 @@
 #define CHROME_BROWSER_ASH_GUEST_OS_PUBLIC_GUEST_OS_TERMINAL_PROVIDER_REGISTRY_H_
 
 #include "base/containers/flat_map.h"
-#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "chrome/browser/ash/guest_os/guest_id.h"
 
-class Profile;
+class PrefService;
 
 namespace guest_os {
 
@@ -27,7 +27,8 @@ class GuestOsTerminalProviderRegistry {
   // Gets a list of `Id`s for all provider's in the registry.
   std::vector<Id> List();
 
-  explicit GuestOsTerminalProviderRegistry(Profile* profile);
+  // `prefs` must be non-null and must outlive this registry.
+  explicit GuestOsTerminalProviderRegistry(PrefService* prefs);
   ~GuestOsTerminalProviderRegistry();
   GuestOsTerminalProviderRegistry(const GuestOsTerminalProviderRegistry&) =
       delete;
@@ -64,7 +65,7 @@ class GuestOsTerminalProviderRegistry {
   std::unique_ptr<GuestOsTerminalProvider> Unregister(Id provider);
 
  private:
-  raw_ptr<Profile> profile_;
+  const raw_ref<PrefService> prefs_;
   Id next_id_ = 0;
   base::flat_map<Id, std::unique_ptr<GuestOsTerminalProvider>> providers_;
 };

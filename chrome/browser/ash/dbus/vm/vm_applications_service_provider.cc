@@ -341,7 +341,8 @@ void VmApplicationsServiceProvider::SelectFile(
 data_controls::Component VmApplicationsServiceProvider::DetermineDlpComponent(
     Profile* profile,
     const std::string& vm_name) {
-  std::optional<int> vm_type = guest_os::GetContainerVmType(profile, vm_name);
+  std::optional<int> vm_type =
+      guest_os::GetContainerVmType(*profile->GetPrefs(), vm_name);
 
   if (vm_type) {
     if (*vm_type < vm_tools::apps::VmType_MIN ||

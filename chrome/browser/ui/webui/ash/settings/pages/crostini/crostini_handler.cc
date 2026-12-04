@@ -697,9 +697,9 @@ void CrostiniHandler::HandleRequestContainerInfo(const base::ListValue& args) {
 
   // Realistically there should only be either a termina or baguette container.
   std::vector<guest_os::GuestId> containers =
-      guest_os::GetContainers(profile_, guest_os::VmType::TERMINA);
-  std::vector<guest_os::GuestId> baguette_containers =
-      guest_os::GetContainers(profile_, guest_os::VmType::BAGUETTE);
+      guest_os::GetContainers(*profile_->GetPrefs(), guest_os::VmType::TERMINA);
+  std::vector<guest_os::GuestId> baguette_containers = guest_os::GetContainers(
+      *profile_->GetPrefs(), guest_os::VmType::BAGUETTE);
   containers.insert(containers.end(), baguette_containers.begin(),
                     baguette_containers.end());
 

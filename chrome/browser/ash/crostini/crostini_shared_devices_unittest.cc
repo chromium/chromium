@@ -45,7 +45,7 @@ class CrostiniSharedDevicesTest : public testing::Test {
 
     update_container_devices_response_.set_status(
         UpdateContainerDevicesResponse::OK);
-    AddContainerToPrefs(profile(), container_id_, {});
+    AddContainerToPrefs(*profile()->GetPrefs(), container_id_, {});
   }
 
   void TearDown() override {

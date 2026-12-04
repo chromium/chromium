@@ -135,7 +135,7 @@ void SortInstallableConfigs(std::vector<InstallableConfig>* configs) {
 
 bool IsInstalled(Profile* profile, const guest_os::GuestId& guest_id) {
   const base::Value* value = guest_os::GetContainerPrefValue(
-      profile, guest_id, guest_os::prefs::kVmNameKey);
+      *profile->GetPrefs(), guest_id, guest_os::prefs::kVmNameKey);
   return value != nullptr;
 }
 
@@ -168,7 +168,7 @@ std::optional<const base::DictValue*> GetConfigForGuest(
     const guest_os::GuestId& guest_id,
     prefs::PolicyEnabledState enabled_level) {
   const auto* config_id_val = guest_os::GetContainerPrefValue(
-      profile, guest_id, guest_os::prefs::kBruschettaConfigId);
+      *profile->GetPrefs(), guest_id, guest_os::prefs::kBruschettaConfigId);
   if (!config_id_val) {
     return std::nullopt;
   }
