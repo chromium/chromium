@@ -344,7 +344,6 @@ pub use crate::decoder::{
     ScanlineDecodeSession, ScanlineReadStatus, ScanlineStatus
 };
 pub use crate::marker::Marker;
-pub use crate::scaled::ScaledJpegDecoder;
 pub use zune_core::options::JpegScale;
 mod bitstream;
 #[cfg(feature = "arith")]

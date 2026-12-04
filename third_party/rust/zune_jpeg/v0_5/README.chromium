@@ -31,9 +31,6 @@ Local Modifications:
   preceding stack so AVX2 row/IDCT paths (PR525/PR526) and malformed baseline
   Huffman recovery (PR518) are preserved alongside the AArch64 NEON pipeline,
   Huffman refill, and flat baseline MCU loop optimizations.
-- Patch 0011-ScaledJpegDecoder-compat.patch retains a thin ScaledJpegDecoder /
-  JpegDecoder::into_scaled forwarding wrapper over merged PR498's JpegDecoder
-  scaled API until Skia migrates to DecoderOptions::jpeg_set_scale.
 - Track upstream acceptance and release availability in:
   https://github.com/etemesi254/zune-image/issues/503
   Remove maintained patches only after verifying their complete behavior is

@@ -31,51 +31,7 @@ pub(crate) struct ScaledDecodeState {
     complete: bool
 }
 
-/// Temporary compatibility wrapper around [`JpegDecoder`]'s scaled output API
-/// for callers that have not yet migrated to
-/// [`zune_core::options::DecoderOptions::jpeg_set_scale`].
-pub struct ScaledJpegDecoder<T: ZByteReaderTrait> {
-    decoder: JpegDecoder<T>,
-    scale:   JpegScale
-}
-
-impl<T: ZByteReaderTrait> ScaledJpegDecoder<T> {
-    #[must_use]
-    pub fn dimensions(&self) -> (usize, usize) {
-        self.decoder.scaled_dimensions(self.scale).unwrap_or((0, 0))
-    }
-
-    #[must_use]
-    pub fn buffered_output_rows(&self) -> Option<usize> {
-        self.decoder.buffered_output_rows()
-    }
-
-    #[must_use]
-    pub fn output_buffer_size(&self) -> Option<usize> {
-        self.decoder.scaled_output_buffer_size(self.scale)
-    }
-
-    pub fn set_incremental_mode(&mut self, enabled: bool) {
-        self.decoder.set_incremental_mode(enabled);
-    }
-
-    pub fn decode_into(&mut self, output: &mut [u8]) -> Result<(), DecodeErrors> {
-        self.decoder.decode_scaled_into(self.scale, output)
-    }
-}
-
 impl<T: ZByteReaderTrait> JpegDecoder<T> {
-    /// Consume this decoder and return a reduced-output decoder at `scale`.
-    pub fn into_scaled(mut self, scale: JpegScale) -> Result<ScaledJpegDecoder<T>, DecodeErrors> {
-        self.decode_headers()?;
-        self.ensure_scaled_encoding()?;
-        if self.scaled_dimensions(scale).is_none() {
-            let _ = ScaledOutput::new(&self, scale)?;
-            return Err(Self::SCALED_OUTPUT_SIZE_ERROR);
-        }
-        Ok(ScaledJpegDecoder { decoder: self, scale })
-    }
-
     /// Reduced width and height, each rounded up from the coded dimensions.
     ///
     /// Returns `None` if headers or nonzero dimensions are unavailable at
