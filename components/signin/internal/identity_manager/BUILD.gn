@@ -63,6 +63,7 @@ source_set("identity_manager") {
   deps = [
     "//components/image_fetcher/core",
     "//components/metrics",
+    "//components/pref_registry",
     "//components/prefs",
     "//components/signin/public/identity_manager:tribool",
     "//components/signin/public/webdata",
@@ -178,6 +179,7 @@ source_set("unit_tests") {
     "//components/metrics",
     "//components/os_crypt/browser:key_provider_interface",
     "//components/os_crypt/browser:test_support",
+    "//components/pref_registry",
     "//components/prefs",
     "//components/prefs:test_support",
     "//components/signin/public/base",

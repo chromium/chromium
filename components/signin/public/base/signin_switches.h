@@ -188,6 +188,12 @@ COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE(kChromeOsUseConsentLevelSigninForNewUsers);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
+// Clears the prefs registered with
+// `user_prefs::PrefRegistrySyncable::CLEAR_ON_SIGNOUT` when the primary account
+// is removed or replaced. Enabled by default; kept as a kill switch.
+COMPONENT_EXPORT(SIGNIN_SWITCHES)
+BASE_DECLARE_FEATURE(kClearPrefsOnSignout);
+
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 // Feature flag to enable cross-device sign-in.
 COMPONENT_EXPORT(SIGNIN_SWITCHES)

@@ -16,13 +16,17 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/image_fetcher/core/fake_image_decoder.h"
 #include "components/metrics/profile_metrics_service.h"
+#include "components/pref_registry/pref_registry_syncable.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/prefs/testing_pref_service.h"
@@ -1556,3 +1560,217 @@ TEST_F(PrimaryAccountManagerTest, ExplicitSigninBookmarksPref_AlreadySyncing) {
       SigninPrefs(*prefs()).GetBookmarksExplicitBrowserSignin(gaia_id));
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
+namespace {
+constexpr char kClearOnSignoutPref[] = "test.clear_on_signout";
+constexpr char kKeptOnSignoutPref[] = "test.kept_on_signout";
+constexpr char kTestPrefValue[] = "value";
+}  // namespace
+
+class PrimaryAccountManagerClearPrefsOnSignoutTest
+    : public PrimaryAccountManagerTest {
+ public:
+  PrimaryAccountManagerClearPrefsOnSignoutTest() {
+    user_prefs_.registry()->RegisterStringPref(
+        kClearOnSignoutPref, std::string(),
+        user_prefs::PrefRegistrySyncable::CLEAR_ON_SIGNOUT);
+    user_prefs_.registry()->RegisterStringPref(kKeptOnSignoutPref,
+                                               std::string());
+  }
+
+  // Gives both test prefs a user-set value.
+  void SetTestPrefs() {
+    user_prefs_.SetString(kClearOnSignoutPref, kTestPrefValue);
+    user_prefs_.SetString(kKeptOnSignoutPref, kTestPrefValue);
+  }
+
+  void SignIn(const GaiaId& gaia_id,
+              const std::string& email,
+              ConsentLevel consent_level) {
+    CoreAccountId account_id = AddToAccountTracker(gaia_id, email);
+    manager_->SetPrimaryAccountInfo(
+        account_tracker()->GetAccountInfo(account_id).GetCoreAccountInfo(),
+        consent_level, AccessPoint::kSettings);
+  }
+
+  // PrimaryAccountManagerTest:
+  void OnPrimaryAccountChanged(
+      const signin::PrimaryAccountChangeEvent& event_details) override {
+    pref_value_in_last_notification_ =
+        user_prefs_.GetString(kClearOnSignoutPref);
+    PrimaryAccountManagerTest::OnPrimaryAccountChanged(event_details);
+  }
+
+ protected:
+  // The value of `kClearOnSignoutPref` when observers were last notified of a
+  // primary account change.
+  std::optional<std::string> pref_value_in_last_notification_;
+};
+
+TEST_F(PrimaryAccountManagerClearPrefsOnSignoutTest,
+       ClearsPrefsOnAccountChange) {
+  CreatePrimaryAccountManager();
+  SignIn(GaiaId("gaia_id_1"), "user1@gmail.com", ConsentLevel::kSignin);
+  SetTestPrefs();
+  pref_value_in_last_notification_.reset();
+
+  SignIn(GaiaId("gaia_id_2"), "user2@gmail.com", ConsentLevel::kSignin);
+
+  EXPECT_FALSE(user_prefs_.HasPrefPath(kClearOnSignoutPref));
+  EXPECT_EQ(user_prefs_.GetString(kKeptOnSignoutPref), kTestPrefValue);
+  // Observers of the change already see the cleared value.
+  EXPECT_THAT(pref_value_in_last_notification_,
+              testing::Optional(std::string()));
+}
+
+TEST_F(PrimaryAccountManagerClearPrefsOnSignoutTest,
+       ClearsPrefsWhenStoredAccountCannotBeRestored) {
+  CoreAccountId account_id = account_tracker()->PickAccountIdForAccount(
+      GaiaId("gaia_id"), "user@gmail.com");
+  ASSERT_TRUE(account_tracker()->GetAccountInfo(account_id).IsEmpty());
+  user_prefs_.SetString(prefs::kGoogleServicesAccountId, account_id.ToString());
+  user_prefs_.SetBoolean(prefs::kGoogleServicesConsentedToSync, false);
+  SetTestPrefs();
+
+  CreatePrimaryAccountManager();
+
+  ASSERT_FALSE(manager_->HasPrimaryAccount(ConsentLevel::kSignin));
+  EXPECT_FALSE(user_prefs_.HasPrefPath(kClearOnSignoutPref));
+  EXPECT_EQ(user_prefs_.GetString(kKeptOnSignoutPref), kTestPrefValue);
+}
+
+TEST_F(PrimaryAccountManagerClearPrefsOnSignoutTest,
+       ClearsPrefsWhenTokenServiceIsClearedAtStartup) {
+  CreatePrimaryAccountManager();
+  SignIn(GaiaId("gaia_id"), "user@gmail.com", ConsentLevel::kSignin);
+  SetTestPrefs();
+  ShutDownManager();
+  base::test::ScopedCommandLine command_line;
+  command_line.GetProcessCommandLine()->AppendSwitch(
+      switches::kClearTokenService);
+
+  CreatePrimaryAccountManager();
+
+  ASSERT_FALSE(manager_->HasPrimaryAccount(ConsentLevel::kSignin));
+  EXPECT_FALSE(user_prefs_.HasPrefPath(kClearOnSignoutPref));
+  EXPECT_EQ(user_prefs_.GetString(kKeptOnSignoutPref), kTestPrefValue);
+}
+
+TEST_F(PrimaryAccountManagerClearPrefsOnSignoutTest,
+       KeepsPrefsOnStartupWhileSignedOut) {
+  SetTestPrefs();
+
+  CreatePrimaryAccountManager();
+
+  ASSERT_FALSE(manager_->HasPrimaryAccount(ConsentLevel::kSignin));
+  EXPECT_EQ(user_prefs_.GetString(kClearOnSignoutPref), kTestPrefValue);
+}
+
+TEST_F(PrimaryAccountManagerClearPrefsOnSignoutTest,
+       KeepsPrefsOnStartupWhileSignedIn) {
+  CreatePrimaryAccountManager();
+  SignIn(GaiaId("gaia_id"), "user@gmail.com", ConsentLevel::kSignin);
+  SetTestPrefs();
+
+  ShutDownManager();
+  CreatePrimaryAccountManager();
+
+  ASSERT_TRUE(manager_->HasPrimaryAccount(ConsentLevel::kSignin));
+  EXPECT_EQ(user_prefs_.GetString(kClearOnSignoutPref), kTestPrefValue);
+}
+
+TEST_F(PrimaryAccountManagerClearPrefsOnSignoutTest, KeepsPrefsOnSignin) {
+  CreatePrimaryAccountManager();
+  SetTestPrefs();
+
+  SignIn(GaiaId("gaia_id"), "user@gmail.com", ConsentLevel::kSignin);
+
+  EXPECT_EQ(user_prefs_.GetString(kClearOnSignoutPref), kTestPrefValue);
+}
+
+TEST_F(PrimaryAccountManagerClearPrefsOnSignoutTest,
+       KeepsPrefsOnRevokeSyncConsent) {
+  CreatePrimaryAccountManager();
+  SignIn(GaiaId("gaia_id"), "user@gmail.com", ConsentLevel::kSync);
+  SetTestPrefs();
+
+  manager_->RevokeSyncConsent(ProfileSignout::kTest);
+
+  ASSERT_TRUE(manager_->HasPrimaryAccount(ConsentLevel::kSignin));
+  EXPECT_EQ(user_prefs_.GetString(kClearOnSignoutPref), kTestPrefValue);
+}
+
+TEST_F(PrimaryAccountManagerClearPrefsOnSignoutTest,
+       KeepsPrefsWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(switches::kClearPrefsOnSignout);
+  CreatePrimaryAccountManager();
+  SignIn(GaiaId("gaia_id_1"), "user1@gmail.com", ConsentLevel::kSignin);
+  SetTestPrefs();
+
+  SignIn(GaiaId("gaia_id_2"), "user2@gmail.com", ConsentLevel::kSignin);
+
+  EXPECT_EQ(user_prefs_.GetString(kClearOnSignoutPref), kTestPrefValue);
+}
+
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(PrimaryAccountManagerClearPrefsOnSignoutTest, ClearsPrefsOnSignout) {
+  CreatePrimaryAccountManager();
+  SignIn(GaiaId("gaia_id"), "user@gmail.com", ConsentLevel::kSignin);
+  SetTestPrefs();
+  pref_value_in_last_notification_.reset();
+
+  manager_->ClearPrimaryAccount(ProfileSignout::kTest);
+
+  EXPECT_FALSE(user_prefs_.HasPrefPath(kClearOnSignoutPref));
+  EXPECT_EQ(user_prefs_.GetString(kKeptOnSignoutPref), kTestPrefValue);
+  // Observers of the sign-out already see the cleared value.
+  EXPECT_THAT(pref_value_in_last_notification_,
+              testing::Optional(std::string()));
+}
+
+TEST_F(PrimaryAccountManagerClearPrefsOnSignoutTest,
+       PrefObserversSeeCompletedSignout) {
+  CreatePrimaryAccountManager();
+  CoreAccountId account_id =
+      AddToAccountTracker(GaiaId("gaia_id"), "user@gmail.com");
+  manager_->SetPrimaryAccountInfo(
+      account_tracker()->GetAccountInfo(account_id).GetCoreAccountInfo(),
+      ConsentLevel::kSignin, AccessPoint::kSettings);
+  token_service_->UpdateCredentials(account_id, "refresh_token");
+  SetTestPrefs();
+  std::optional<bool> signed_in_when_cleared;
+  std::optional<bool> had_refresh_token_when_cleared;
+  std::optional<bool> notifying_observers_when_cleared;
+  PrefChangeRegistrar registrar;
+  registrar.Init(&user_prefs_);
+  registrar.Add(kClearOnSignoutPref, base::BindLambdaForTesting([&] {
+                  signed_in_when_cleared =
+                      manager_->HasPrimaryAccount(ConsentLevel::kSignin);
+                  had_refresh_token_when_cleared =
+                      token_service_->RefreshTokenIsAvailable(account_id);
+                  notifying_observers_when_cleared =
+                      manager_->IsCallingPrimaryAccountObservers();
+                }));
+
+  manager_->ClearPrimaryAccount(ProfileSignout::kTest);
+
+  EXPECT_THAT(signed_in_when_cleared, testing::Optional(false));
+  EXPECT_THAT(had_refresh_token_when_cleared, testing::Optional(false));
+  // Pref observers can't change the primary account while it's being changed.
+  EXPECT_THAT(notifying_observers_when_cleared, testing::Optional(true));
+}
+
+TEST_F(PrimaryAccountManagerClearPrefsOnSignoutTest,
+       KeepsManagedValueOnSignout) {
+  CreatePrimaryAccountManager();
+  SignIn(GaiaId("gaia_id"), "user@gmail.com", ConsentLevel::kSignin);
+  SetTestPrefs();
+  user_prefs_.SetManagedPref(kClearOnSignoutPref, base::Value("managed"));
+
+  manager_->ClearPrimaryAccount(ProfileSignout::kTest);
+
+  EXPECT_FALSE(user_prefs_.GetUserPref(kClearOnSignoutPref));
+  EXPECT_EQ(user_prefs_.GetString(kClearOnSignoutPref), "managed");
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
