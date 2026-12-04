@@ -13,7 +13,8 @@
 
 <script>
 // Tests that getType() on a ClipboardItem obtained from clipboard.read()
-// rejects after clipboard.write() changes the clipboard content.
+// rejects after clipboard.write() or clipboard.writeText() changes the clipboard
+// content.
 // This verifies the browser detects stale clipboard data and prevents
 // reading data that no longer matches what was originally enumerated.
 
@@ -44,4 +45,60 @@ promise_test(async t => {
   // Step 4: getType() on the stale item should reject with InvalidStateError.
   await promise_rejects_dom(t, 'InvalidStateError', staleItem.getType('text/plain'));
 }, 'getType() rejects with InvalidStateError on stale ClipboardItem after clipboard.write()');
+
+promise_test(async t => {
+  await tryGrantReadPermission();
+  await tryGrantWritePermission();
+
+  // Step 1: Write initial text to the clipboard.
+  const text = 'identical text';
+  await waitForUserActivation();
+  await navigator.clipboard.writeText(text);
+
+  // Step 2: Read the clipboard to obtain a ClipboardItem.
+  await waitForUserActivation();
+  const clipboardItems = await navigator.clipboard.read();
+  assert_equals(clipboardItems.length, 1);
+  const staleItem = clipboardItems[0];
+  assert_true(staleItem.types.includes('text/plain'));
+
+  // Step 3: Write the identical text again. This still modifies the clipboard,
+  // even though its contents are unchanged.
+  await waitForUserActivation();
+  await navigator.clipboard.writeText(text);
+
+  // Step 4: getType() on the stale item should reject with InvalidStateError.
+  await promise_rejects_dom(t, 'InvalidStateError', staleItem.getType('text/plain'));
+}, 'getType() rejects with InvalidStateError on stale ClipboardItem after clipboard.writeText() with identical text');
+
+promise_test(async t => {
+  await tryGrantReadPermission();
+  await tryGrantWritePermission();
+
+  // Step 1: Write text/plain and text/html data to the clipboard.
+  const initialItem = new ClipboardItem({
+    'text/plain': new Blob(['initial text'], {type: 'text/plain'}),
+    'text/html': new Blob(['<p>initial html</p>'], {type: 'text/html'}),
+  });
+  await waitForUserActivation();
+  await navigator.clipboard.write([initialItem]);
+
+  // Step 2: Read the clipboard to obtain a ClipboardItem.
+  await waitForUserActivation();
+  const clipboardItems = await navigator.clipboard.read();
+  assert_equals(clipboardItems.length, 1);
+  const staleItem = clipboardItems[0];
+  assert_true(staleItem.types.includes('text/plain'));
+
+  // Step 3: Write only text/html data, removing text/plain from the clipboard.
+  const newItem = new ClipboardItem({
+    'text/html': new Blob(['<p>overwritten html</p>'], {type: 'text/html'}),
+  });
+  await waitForUserActivation();
+  await navigator.clipboard.write([newItem]);
+
+  // Step 4: getType() on the stale item should reject with InvalidStateError
+  // for the type that was removed.
+  await promise_rejects_dom(t, 'InvalidStateError', staleItem.getType('text/plain'));
+}, 'getType() rejects with InvalidStateError on stale ClipboardItem for a type removed by clipboard.write()');
 </script>
