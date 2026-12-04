@@ -5,9 +5,11 @@
 #include "chrome/browser/ui/webui/agents_flyout/agents_flyout_ui.h"
 
 #include <memory>
+#include <utility>
 
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/webui/agents_flyout/agents_flyout_page_handler.h"
 #include "chrome/browser/ui/webui/theme_source.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/agents_flyout_resources.h"
@@ -43,6 +45,12 @@ AgentsFlyoutUI::AgentsFlyoutUI(content::WebUI* web_ui)
 
   static constexpr webui::LocalizedString kStrings[] = {
       {"title", IDS_AGENTS_FLYOUT_TITLE},
+      {"newConversation", IDS_AGENTS_FLYOUT_NEW_CONVERSATION},
+      {"chatAboutTab", IDS_AGENTS_FLYOUT_CHAT_ABOUT_TAB},
+      {"statusOngoing", IDS_AGENTS_FLYOUT_STATUS_ONGOING},
+      {"statusNeedsHumanInput", IDS_AGENTS_FLYOUT_STATUS_NEEDS_HUMAN_INPUT},
+      {"statusFinished", IDS_AGENTS_FLYOUT_STATUS_FINISHED},
+      {"statusFailed", IDS_AGENTS_FLYOUT_STATUS_FAILED},
   };
   source->AddLocalizedStrings(kStrings);
 
@@ -53,5 +61,17 @@ AgentsFlyoutUI::AgentsFlyoutUI(content::WebUI* web_ui)
 }
 
 AgentsFlyoutUI::~AgentsFlyoutUI() = default;
+
+void AgentsFlyoutUI::BindInterface(
+    mojo::PendingReceiver<agents_flyout::mojom::PageHandlerFactory> receiver) {
+  page_factory_receiver_.reset();
+  page_factory_receiver_.Bind(std::move(receiver));
+}
+
+void AgentsFlyoutUI::CreatePageHandler(
+    mojo::PendingReceiver<agents_flyout::mojom::PageHandler> receiver) {
+  page_handler_ = std::make_unique<AgentsFlyoutPageHandler>(
+      std::move(receiver), *Profile::FromWebUI(web_ui()));
+}
 
 WEB_UI_CONTROLLER_TYPE_IMPL(AgentsFlyoutUI)

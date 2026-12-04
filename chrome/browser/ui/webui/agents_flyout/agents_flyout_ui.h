@@ -5,11 +5,16 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_AGENTS_FLYOUT_AGENTS_FLYOUT_UI_H_
 #define CHROME_BROWSER_UI_WEBUI_AGENTS_FLYOUT_AGENTS_FLYOUT_UI_H_
 
+#include <memory>
 #include <string_view>
 
+#include "chrome/browser/ui/webui/agents_flyout/agents_flyout.mojom.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_web_ui_controller.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_config.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 
+class AgentsFlyoutPageHandler;
 class AgentsFlyoutUI;
 
 class AgentsFlyoutUIConfig
@@ -24,7 +29,8 @@ class AgentsFlyoutUIConfig
 
 // WebUI controller for chrome://agents-flyout.top-chrome, the flyout shown for
 // an agent's toolbar entry point.
-class AgentsFlyoutUI : public TopChromeWebUIController {
+class AgentsFlyoutUI : public TopChromeWebUIController,
+                       public agents_flyout::mojom::PageHandlerFactory {
  public:
   explicit AgentsFlyoutUI(content::WebUI* web_ui);
   AgentsFlyoutUI(const AgentsFlyoutUI&) = delete;
@@ -33,7 +39,21 @@ class AgentsFlyoutUI : public TopChromeWebUIController {
 
   static constexpr std::string_view GetWebUIName() { return "AgentsFlyout"; }
 
+  // Instantiates the implementor of the mojom::PageHandlerFactory mojo
+  // interface passing the pending receiver that will be internally bound.
+  void BindInterface(
+      mojo::PendingReceiver<agents_flyout::mojom::PageHandlerFactory> receiver);
+
  private:
+  // agents_flyout::mojom::PageHandlerFactory:
+  void CreatePageHandler(
+      mojo::PendingReceiver<agents_flyout::mojom::PageHandler> receiver)
+      override;
+
+  std::unique_ptr<AgentsFlyoutPageHandler> page_handler_;
+  mojo::Receiver<agents_flyout::mojom::PageHandlerFactory>
+      page_factory_receiver_{this};
+
   WEB_UI_CONTROLLER_TYPE_DECL();
 };
 

@@ -9,11 +9,94 @@
 :host {
   color: var(--color-sys-on-surface);
   display: block;
-  padding: 16px;
+  font-size: 13px;
+  width: 320px;
 }
 
-#title {
-  font-size: 16px;
-  font-weight: 500;
+#header {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+}
+
+#header:not(:last-child) {
+  border-bottom: 1px solid var(--color-sys-divider);
+}
+
+#header cr-button {
+  flex: 1;
+}
+
+ul {
+  list-style: none;
   margin: 0;
+  padding: 8px 0;
+}
+
+#conversations + #shortcuts {
+  border-top: 1px solid var(--color-sys-divider);
+}
+
+.conversation {
+  align-items: flex-start;
+  display: flex;
+  gap: 12px;
+  padding: 8px 16px;
+}
+
+.status {
+  border: 2px solid var(--color-sys-on-surface-subtle);
+  border-radius: 50%;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  height: 14px;
+  margin-top: 2px;
+  width: 14px;
+}
+
+.status.ongoing {
+  border-color: var(--color-sys-primary);
+  border-inline-end-color: transparent;
+}
+
+.status.needs-human-input {
+  background: var(--color-sys-primary);
+  border-color: var(--color-sys-primary);
+}
+
+.status.failed {
+  border-color: var(--color-sys-error);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  font-weight: 500;
+}
+
+/* Agent-provided strings can be arbitrarily long, so truncate them to a
+ * single line. */
+.title,
+.subtitle,
+.shortcut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subtitle,
+.date {
+  color: var(--color-sys-on-surface-subtle);
+  font-size: 12px;
+}
+
+.date {
+  flex-shrink: 0;
+}
+
+.shortcut {
+  padding: 6px 16px;
 }

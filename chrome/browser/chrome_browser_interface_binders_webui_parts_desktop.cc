@@ -29,6 +29,8 @@
 #include "chrome/browser/ui/views/side_panel/tabs_from_other_devices/tabs_from_other_devices_side_panel_coordinator.h"
 #include "chrome/browser/ui/webui/access_code_cast/access_code_cast.mojom.h"
 #include "chrome/browser/ui/webui/access_code_cast/access_code_cast_ui.h"
+#include "chrome/browser/ui/webui/agents_flyout/agents_flyout.mojom.h"
+#include "chrome/browser/ui/webui/agents_flyout/agents_flyout_ui.h"
 #include "chrome/browser/ui/webui/app_service_internals/app_service_internals.mojom.h"
 #include "chrome/browser/ui/webui/app_service_internals/app_service_internals_ui.h"
 #include "chrome/browser/ui/webui/autofill_ml_internals/autofill_ml_internals_ui.h"
@@ -593,6 +595,11 @@ void PopulateChromeWebUIFrameInterfaceBrokersTrustedPartsDesktop(
 
   registry.ForWebUI<DrivePickerHostUI>()
       .Add<drive_picker_host::mojom::DrivePickerHostHandler>();
+
+  if (base::FeatureList::IsEnabled(features::kAgents)) {
+    registry.ForWebUI<AgentsFlyoutUI>()
+        .Add<agents_flyout::mojom::PageHandlerFactory>();
+  }
 
   registry
       .ForWebUI<settings::SettingsUI>()

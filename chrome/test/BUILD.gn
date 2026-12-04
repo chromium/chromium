@@ -3144,6 +3144,7 @@ test("unit_tests") {
       "//chrome/browser/ui/webui:favicon_source_unit_tests",
       "//chrome/browser/ui/webui:theme_source_unit_tests",
       "//chrome/browser/ui/webui/access_code_cast:unit_tests",
+      "//chrome/browser/ui/webui/agents_flyout:unit_tests",
       "//chrome/browser/ui/webui/ai_overlay_dialog:unit_tests",
       "//chrome/browser/ui/webui/app_management:unit_tests",
       "//chrome/browser/ui/webui/bookmarks:unit_tests",

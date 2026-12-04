@@ -2,18 +2,32 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//mojo/public/tools/bindings/mojom.gni")
+
 assert(!is_android)
+
+mojom("mojo_bindings") {
+  sources = [ "agents_flyout.mojom" ]
+  webui_module_path = "/"
+  public_deps = [ "//mojo/public/mojom/base" ]
+}
 
 source_set("agents_flyout") {
   public = [ "agents_flyout_ui.h" ]
   public_deps = [
+    ":mojo_bindings",
     "//chrome/browser/ui/webui/top_chrome",
     "//content/public/browser",
+    "//mojo/public/cpp/bindings",
   ]
 }
 
 source_set("impl") {
-  sources = [ "agents_flyout_ui.cc" ]
+  sources = [
+    "agents_flyout_page_handler.cc",
+    "agents_flyout_page_handler.h",
+    "agents_flyout_ui.cc",
+  ]
   public_deps = [ ":agents_flyout" ]
   deps = [
     "//chrome/browser/agents",
@@ -22,5 +36,22 @@ source_set("impl") {
     "//chrome/browser/ui/webui:theme_source",
     "//chrome/common",
     "//ui/webui",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "agents_flyout_page_handler_unittest.cc" ]
+  deps = [
+    ":impl",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/browser/agents",
+    "//chrome/common:chrome_features",
+    "//chrome/test:test_support",
+    "//content/test:test_support",
+    "//mojo/public/cpp/bindings",
+    "//testing/gtest",
+    "//url",
   ]
 }

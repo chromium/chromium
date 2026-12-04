@@ -1,0 +1,73 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/ui/webui/agents_flyout/agents_flyout_page_handler.h"
+
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "base/notreached.h"
+#include "base/strings/utf_string_conversions.h"
+#include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/profiles/profile.h"
+
+namespace {
+
+agents_flyout::mojom::ConversationStatus ToMojo(
+    agents::Agent::Conversation::Status status) {
+  using Status = agents::Agent::Conversation::Status;
+  using MojoStatus = agents_flyout::mojom::ConversationStatus;
+  switch (status) {
+    case Status::kOngoing:
+      return MojoStatus::kOngoing;
+    case Status::kNeedsHumanInput:
+      return MojoStatus::kNeedsHumanInput;
+    case Status::kFinished:
+      return MojoStatus::kFinished;
+    case Status::kFailed:
+      return MojoStatus::kFailed;
+  }
+  NOTREACHED();
+}
+
+agents_flyout::mojom::AgentPtr ToMojo(const agents::Agent& agent) {
+  auto mojo_agent = agents_flyout::mojom::Agent::New();
+  mojo_agent->extension_id = agent.extension_id;
+  for (const agents::Agent::Conversation& conversation : agent.conversations) {
+    mojo_agent->conversations.push_back(agents_flyout::mojom::Conversation::New(
+        conversation.date.is_null() || conversation.date.is_inf()
+            ? std::nullopt
+            : std::make_optional(conversation.date),
+        base::UTF16ToUTF8(conversation.title),
+        base::UTF16ToUTF8(conversation.subtitle), ToMojo(conversation.status)));
+  }
+  for (const agents::Agent::Shortcut& shortcut : agent.shortcuts) {
+    mojo_agent->shortcuts.push_back(
+        agents_flyout::mojom::Shortcut::New(base::UTF16ToUTF8(shortcut.title)));
+  }
+  return mojo_agent;
+}
+
+}  // namespace
+
+AgentsFlyoutPageHandler::AgentsFlyoutPageHandler(
+    mojo::PendingReceiver<agents_flyout::mojom::PageHandler> receiver,
+    Profile& profile)
+    : receiver_(this, std::move(receiver)), profile_(profile) {}
+
+AgentsFlyoutPageHandler::~AgentsFlyoutPageHandler() = default;
+
+void AgentsFlyoutPageHandler::GetAgents(GetAgentsCallback callback) {
+  std::vector<agents_flyout::mojom::AgentPtr> agents;
+  if (agents::AgentService* service =
+          agents::AgentServiceFactory::GetForProfile(&profile_.get())) {
+    for (const agents::Agent& agent : service->agents()) {
+      agents.push_back(ToMojo(agent));
+    }
+  }
+  std::move(callback).Run(std::move(agents));
+}
