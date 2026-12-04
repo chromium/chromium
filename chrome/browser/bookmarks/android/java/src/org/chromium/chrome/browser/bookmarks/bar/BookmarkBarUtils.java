@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.bookmarks.bar;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 
 import androidx.annotation.IntDef;
 
@@ -853,8 +854,34 @@ public class BookmarkBarUtils {
      *     manually.
      */
     public static boolean hasUserSetDevicePrefBookmarkBarVisibilityState() {
+        maybeMigrateDevicePrefShowBookmarksBar();
         return ContextUtils.getAppSharedPreferences()
                 .contains(BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE);
+    }
+
+    /**
+     * Migrates the legacy v1 boolean device preference to the v2 tri-state device preference once,
+     * preserving the v1 key in case the v2 feature is rolled back.
+     */
+    private static void maybeMigrateDevicePrefShowBookmarksBar() {
+        SharedPreferences prefs = ContextUtils.getAppSharedPreferences();
+        if (prefs.contains(BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE)
+                || !prefs.contains(BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR)) {
+            return;
+        }
+        boolean showBookmarkBar =
+                prefs.getBoolean(
+                        BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR, /* defValue= */ false);
+        @BookmarkBarVisibilityState
+        int migratedState =
+                showBookmarkBar
+                        ? BookmarkBarVisibilityState.ALWAYS_SHOW
+                        : BookmarkBarVisibilityState.ALWAYS_HIDE;
+        prefs.edit()
+                .putInt(
+                        BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE,
+                        migratedState)
+                .apply();
     }
 
     // ---------------------------------------------------------------------------------------------

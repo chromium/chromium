@@ -479,6 +479,48 @@ public class BookmarkBarUtilsTest {
                 BookmarkBarUtils.getDevicePrefBookmarkBarVisibilityState(mProfile));
     }
 
+    @Test
+    public void testBookmarkBarVisibilityState_DevicePrefs_MigratesLegacyEnabledToAlwaysShow() {
+        mOverrideContextRule.setIsDesktop(/* isDesktop= */ false);
+        ContextUtils.getAppSharedPreferences().edit().clear().apply();
+        BookmarkBarUtils.setDevicePrefShowBookmarksBar(
+                /* enabled= */ true, /* fromKeyboardShortcut= */ false);
+
+        assertTrue(BookmarkBarUtils.hasUserSetDevicePrefBookmarkBarVisibilityState());
+        assertEquals(
+                BookmarkBarVisibilityState.ALWAYS_SHOW,
+                BookmarkBarUtils.getDevicePrefBookmarkBarVisibilityState(mProfile));
+        assertTrue(BookmarkBarUtils.hasUserSetDevicePrefShowBookmarksBar());
+    }
+
+    @Test
+    public void testBookmarkBarVisibilityState_DevicePrefs_MigratesLegacyDisabledToAlwaysHide() {
+        mOverrideContextRule.setIsDesktop(/* isDesktop= */ false);
+        ContextUtils.getAppSharedPreferences().edit().clear().apply();
+        BookmarkBarUtils.setDevicePrefShowBookmarksBar(
+                /* enabled= */ false, /* fromKeyboardShortcut= */ false);
+
+        assertTrue(BookmarkBarUtils.hasUserSetDevicePrefBookmarkBarVisibilityState());
+        assertEquals(
+                BookmarkBarVisibilityState.ALWAYS_HIDE,
+                BookmarkBarUtils.getDevicePrefBookmarkBarVisibilityState(mProfile));
+    }
+
+    @Test
+    public void testBookmarkBarVisibilityState_DevicePrefs_DoesNotOverwriteExistingV2Pref() {
+        mOverrideContextRule.setIsDesktop(/* isDesktop= */ false);
+        ContextUtils.getAppSharedPreferences().edit().clear().apply();
+        BookmarkBarUtils.setDevicePrefShowBookmarksBar(
+                /* enabled= */ true, /* fromKeyboardShortcut= */ false);
+        BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP,
+                BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
+
+        assertEquals(
+                BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP,
+                BookmarkBarUtils.getDevicePrefBookmarkBarVisibilityState(mProfile));
+    }
+
     // ---------------------------------------------------------------------------------------------
     // Baseline Tests (null Profile, compatibility checks, histograms, etc.)
     // ---------------------------------------------------------------------------------------------
