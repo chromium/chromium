@@ -33,6 +33,10 @@
 #include "ui/accessibility/platform/ax_platform.h"
 #include "ui/base/l10n/l10n_util.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ui/ui_features.h"
+#endif
+
 namespace {
 constexpr base::FeatureState DISABLED = base::FEATURE_DISABLED_BY_DEFAULT;
 constexpr base::FeatureState ENABLED = base::FEATURE_ENABLED_BY_DEFAULT;
@@ -390,8 +394,15 @@ bool ShouldUseWebUIOmniboxFullHandler() {
 }
 
 bool ShouldHostUnboundedOmniboxInLocationBar() {
-  // TODO(crbug.com/584371333): WebUILocationBar doesn't host the omnibox in
-  // the location bar yet.
+#if !BUILDFLAG(IS_ANDROID)
+  // TODO(crbug.com/584371333): Host the omnibox in `WebUILocationBar` too.
+  // Until then it keeps using `OmniboxPopupFullPresenter`, so the page must not
+  // use the unbounded layout, unless enabled for development.
+  if (features::IsWebUILocationBarEnabled() &&
+      !kWebUIOmniboxFullPopupHostUnboundedInWebUILocationBar.Get()) {
+    return false;
+  }
+#endif
   // The page needs HTMLElement.showUnboundedElement() to pop its dropdown out
   // of the location bar. Without it the dropdown would be clipped.
   return internal::IsWebUIOmniboxFullPopupEnabled() &&
@@ -615,6 +626,10 @@ const base::FeatureParam<bool> kContextButtonShowSuggestionLabel{
 const base::FeatureParam<bool> kWebUIOmniboxFullPopupHostUnboundedInLocationBar{
     &internal::kWebUIOmniboxFullPopup, "Omnibox_HostUnboundedInLocationBar",
     false};
+const base::FeatureParam<bool>
+    kWebUIOmniboxFullPopupHostUnboundedInWebUILocationBar{
+        &internal::kWebUIOmniboxFullPopup,
+        "Omnibox_HostUnboundedInWebUILocationBar", false};
 const base::FeatureParam<bool> kWebUIOmniboxFullPopupMultiline{
     &internal::kWebUIOmniboxFullPopup, "Omnibox_Multiline", false};
 const base::FeatureParam<bool> kWebUIOmniboxFullPopupDogfoodFeedback{

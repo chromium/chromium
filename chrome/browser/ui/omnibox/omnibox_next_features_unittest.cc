@@ -16,6 +16,8 @@
 #include "chrome/browser/search_engines/ai_mode_button_service_factory.h"
 #include "chrome/browser/search_engines/template_url_service_factory_test_util.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
+#include "chrome/browser/ui/ui_features.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
@@ -27,6 +29,7 @@
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/test_ai_mode_button_service.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_task_environment.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -350,6 +353,38 @@ TEST(OmniboxNextHostUnboundedInLocationBarTest,
         {{"Omnibox_HostUnboundedInLocationBar", "true"}}}},
       {blink::features::kUnboundedElement});
   EXPECT_FALSE(ShouldHostUnboundedOmniboxInLocationBar());
+}
+
+// Only `LocationBarView` can host the full omnibox; with the WebUI location bar
+// the popup stays in `OmniboxPopupFullPresenter`.
+TEST(OmniboxNextHostUnboundedInLocationBarTest, DisabledWithWebUILocationBar) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      {{internal::kWebUIOmniboxFullPopup,
+        {{"Omnibox_HostUnboundedInLocationBar", "true"}}},
+       {blink::features::kUnboundedElement, {}},
+       {features::kInitialWebUI, {}},
+       {features::kWebUILocationBar, {}}},
+      {});
+  ASSERT_TRUE(features::IsWebUILocationBarEnabled());
+  EXPECT_FALSE(ShouldHostUnboundedOmniboxInLocationBar());
+  EXPECT_TRUE(ShouldDrawFullPopupShadowInWebUI());
+}
+
+// The WebUI location bar can be allowed for development.
+TEST(OmniboxNextHostUnboundedInLocationBarTest,
+     EnabledWithWebUILocationBarForDevelopment) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      {{internal::kWebUIOmniboxFullPopup,
+        {{"Omnibox_HostUnboundedInLocationBar", "true"},
+         {"Omnibox_HostUnboundedInWebUILocationBar", "true"}}},
+       {blink::features::kUnboundedElement, {}},
+       {features::kInitialWebUI, {}},
+       {features::kWebUILocationBar, {}}},
+      {});
+  ASSERT_TRUE(features::IsWebUILocationBarEnabled());
+  EXPECT_TRUE(ShouldHostUnboundedOmniboxInLocationBar());
 }
 
 class TestingAimEligibilityService : public ChromeAimEligibilityService {

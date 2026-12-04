@@ -173,6 +173,11 @@ extern const base::FeatureParam<bool> kContextButtonShowSuggestionLabel;
 // toolbar with the Unbounded Element API.
 extern const base::FeatureParam<bool>
     kWebUIOmniboxFullPopupHostUnboundedInLocationBar;
+// For development only: also use the unbounded omnibox with the WebUI location
+// bar, which doesn't host the omnibox yet (crbug.com/584371333). Has no effect
+// unless `kWebUIOmniboxFullPopupHostUnboundedInLocationBar` is enabled too.
+extern const base::FeatureParam<bool>
+    kWebUIOmniboxFullPopupHostUnboundedInWebUILocationBar;
 extern const base::FeatureParam<bool> kWebUIOmniboxFullPopupMultiline;
 // If enabled, the Full WebUI Omnibox shows a button in the input that opens a
 // form to file dogfood feedback.
@@ -192,7 +197,9 @@ bool IsWebUIOmniboxPopupEnabled();
 bool ShouldUseWebUIOmniboxFullHandler();
 
 // Returns true if `kWebUIOmniboxFullPopupHostUnboundedInLocationBar` is
-// enabled and Blink's `kUnboundedElement` feature is on.
+// enabled, Blink's `kUnboundedElement` feature is on, and the WebUI location
+// bar is off (only `LocationBarView` can host the omnibox), unless
+// `kWebUIOmniboxFullPopupHostUnboundedInWebUILocationBar` is enabled.
 bool ShouldHostUnboundedOmniboxInLocationBar();
 
 // Returns true if `kWebUIOmniboxDynamicAiModeButton` is enabled and its
