@@ -19,6 +19,10 @@ class ChromeEventStorage : public EventStorage<StructuredEventProto> {
  public:
   using Events = ::google::protobuf::RepeatedPtrField<StructuredEventProto>;
 
+  // Upper bound on events held in memory between uploads. Events beyond this
+  // limit are dropped so a misbehaving recorder cannot exhaust browser memory.
+  static constexpr int kMaxEvents = 10'000;
+
   ChromeEventStorage();
 
   ChromeEventStorage(const ChromeEventStorage&) = delete;

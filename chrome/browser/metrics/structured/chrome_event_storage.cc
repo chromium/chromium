@@ -14,6 +14,10 @@ ChromeEventStorage::ChromeEventStorage() = default;
 ChromeEventStorage::~ChromeEventStorage() = default;
 
 void ChromeEventStorage::AddEvent(StructuredEventProto event) {
+  if (events_.events_size() >= kMaxEvents) {
+    LogEventRecordingState(EventRecordingState::kLogSizeExceeded);
+    return;
+  }
   *events_.add_events() = std::move(event);
 }
 
