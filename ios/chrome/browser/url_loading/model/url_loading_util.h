@@ -19,6 +19,9 @@ class GURL;
 // true if `url` can be loaded in an incognito tab.
 bool IsURLAllowedInIncognito(const GURL& url);
 
+// Returns true if `url` is the chrome: browser crash debug URL.
+bool IsChromeBrowserCrashURL(const GURL& url);
+
 // Restores the closed tab identified by `session_id`, using `disposition`,
 // into `browser`.
 void RestoreTab(const SessionID session_id,

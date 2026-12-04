@@ -1136,3 +1136,34 @@ TEST_F(ContextMenuConfigurationProviderTest,
   copy_delegate.ResolvePendingCallback(true);
   EXPECT_EQ(0, other_image_fetch_helper->get_image_data_call_count());
 }
+
+// Tests that `URLToLoad` ignores the `chrome:` browser crash URL for link
+// previews while still populating normal web link URLs.
+TEST_F(ContextMenuConfigurationProviderTest,
+       URLToLoadIgnoresChromeBrowserCrashURL) {
+  web::ContextMenuParams crash_params;
+  crash_params.link_url = GURL("chrome://inducebrowsercrashforrealz/");
+  GetContextMenuForParams(crash_params);
+  EXPECT_EQ(GURL(), [configuration_provider_ URLToLoad]);
+
+  web::ContextMenuParams web_params;
+  web_params.link_url = GURL(kLinkUrl);
+  GetContextMenuForParams(web_params);
+  EXPECT_EQ(GURL(kLinkUrl), [configuration_provider_ URLToLoad]);
+}
+
+// Tests that the "Open Image" action is omitted for the `chrome:` browser
+// crash URL while still present for normal image URLs.
+TEST_F(ContextMenuConfigurationProviderTest,
+       OpenImageOmittedForChromeBrowserCrashURL) {
+  NSString* open_image_title =
+      l10n_util::GetNSString(IDS_IOS_CONTENT_CONTEXT_OPENIMAGE);
+
+  UIMenu* crash_menu = GetContextMenuForParams(
+      GetContextMenuParamsWithImageUrl("chrome://inducebrowsercrashforrealz/"));
+  EXPECT_EQ(nil, FindActionWithTitle(crash_menu, open_image_title));
+
+  UIMenu* image_menu =
+      GetContextMenuForParams(GetContextMenuParamsWithImageUrl(kImageUrl));
+  EXPECT_NE(nil, FindActionWithTitle(image_menu, open_image_title));
+}

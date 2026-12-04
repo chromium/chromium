@@ -55,6 +55,7 @@
 #import "ios/chrome/browser/tab_insertion/model/tab_insertion_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
+#import "ios/chrome/browser/url_loading/model/url_loading_util.h"
 #import "ios/chrome/browser/web/model/blocked_popup_tab_helper.h"
 #import "ios/chrome/browser/web/model/repost_form_tab_helper.h"
 #import "ios/chrome/browser/web/model/web_state_container_view_provider.h"
@@ -681,7 +682,7 @@ void WebStateDelegateBrowserAgent::ContextMenuWillCommitWithAnimator(
     web::WebState* source,
     id<UIContextMenuInteractionCommitAnimating> animator) {
   GURL url_to_load = [context_menu_provider_ URLToLoad];
-  if (!url_to_load.is_valid()) {
+  if (!url_to_load.is_valid() || IsChromeBrowserCrashURL(url_to_load)) {
     return;
   }
 

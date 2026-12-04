@@ -83,4 +83,28 @@ TEST_F(UrlLoadingUtilTest, CreateOmniboxUrlLoadParamsNonGoogleURL) {
   EXPECT_EQ(disposition, params.disposition);
 }
 
+// Tests that `IsChromeBrowserCrashURL` only matches URLs with the `chrome:`
+// scheme and the browser crash host.
+TEST_F(UrlLoadingUtilTest, IsChromeBrowserCrashURL) {
+  struct TestCase {
+    const char* url;
+    bool expected;
+  };
+  const TestCase kTestCases[] = {
+      {"chrome://inducebrowsercrashforrealz/", true},
+      {"chrome://inducebrowsercrashforrealz/?delay=1&leak=true", true},
+      {"http://inducebrowsercrashforrealz/", false},
+      {"https://inducebrowsercrashforrealz/", false},
+      {"file://inducebrowsercrashforrealz/", false},
+      {"about:inducebrowsercrashforrealz", false},
+      {"chrome://inducebrowsercrashforrealz.example.com/", false},
+      {"chrome://version/", false},
+  };
+
+  for (const TestCase& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.url);
+    EXPECT_EQ(test_case.expected, IsChromeBrowserCrashURL(GURL(test_case.url)));
+  }
+}
+
 }  // namespace

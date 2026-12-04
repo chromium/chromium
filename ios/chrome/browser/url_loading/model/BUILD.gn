@@ -117,6 +117,7 @@ source_set("unit_tests") {
     "//components/search_engines:test_support",
     "//components/variations",
     "//components/variations:test_support",
+    "//ios/chrome/browser/crash_report/model:model_internal",
     "//ios/chrome/browser/ntp/model",
     "//ios/chrome/browser/search_engines/model",
     "//ios/chrome/browser/search_engines/model:template_url_service_factory",

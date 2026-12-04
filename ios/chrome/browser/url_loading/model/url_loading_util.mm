@@ -25,6 +25,11 @@ bool IsURLAllowedInIncognito(const GURL& url) {
            url.GetHost() == kChromeUIHistoryHost);
 }
 
+bool IsChromeBrowserCrashURL(const GURL& url) {
+  return url.SchemeIs(kChromeUIScheme) &&
+         url.GetHost() == kChromeUIBrowserCrashHost;
+}
+
 void RestoreTab(const SessionID session_id,
                 ui::mojom::WindowOpenDisposition disposition,
                 Browser* browser) {

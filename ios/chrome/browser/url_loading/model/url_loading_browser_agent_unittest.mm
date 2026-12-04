@@ -9,13 +9,17 @@
 
 #import <memory>
 
+#import "base/functional/bind.h"
+#import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
+#import "base/scoped_observation.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/gtest_util.h"
 #import "components/search_engines/template_url.h"
 #import "components/search_engines/template_url_data.h"
 #import "components/search_engines/template_url_service.h"
 #import "components/search_engines/template_url_service_test_util.h"
+#import "ios/chrome/browser/crash_report/model/crash_reporter_url_observer.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper_delegate.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
@@ -30,6 +34,7 @@
 #import "ios/chrome/browser/url_loading/model/test_scene_url_loading_service.h"
 #import "ios/chrome/browser/url_loading/model/url_interceptor.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
+#import "ios/chrome/browser/url_loading/model/url_loading_observer.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
 #import "ios/chrome/browser/web_state_list/model/web_usage_enabler/web_usage_enabler_browser_agent.h"
 #import "ios/chrome/test/block_cleanup_test.h"
@@ -73,6 +78,28 @@ class TestInterceptor : public URLInterceptor {
 
   bool intercepted_ = false;
   bool should_succeed_ = true;
+};
+
+class TestUrlLoadingObserver : public UrlLoadingObserver {
+ public:
+  void TabFailedToLoadUrl(const GURL& url,
+                          ui::PageTransition transition_type,
+                          base::WeakPtr<web::WebState> web_state) override {
+    ++tab_failed_count_;
+  }
+
+  void TabDidLoadUrl(const GURL& url,
+                     ui::PageTransition transition_type,
+                     base::WeakPtr<web::WebState> web_state) override {
+    ++tab_did_load_count_;
+  }
+
+  int tab_failed_count() const { return tab_failed_count_; }
+  int tab_did_load_count() const { return tab_did_load_count_; }
+
+ private:
+  int tab_failed_count_ = 0;
+  int tab_did_load_count_ = 0;
 };
 
 class URLLoadingBrowserAgentTest : public BlockCleanupTest {
@@ -835,6 +862,91 @@ TEST_F(URLLoadingBrowserAgentTest, TestLoadURLForVoiceSearchQuery) {
   EXPECT_EQ(GURL("https://example.com/page"), loaded_direct_url);
   EXPECT_FALSE(
       net::GetValueForKeyInQuery(loaded_direct_url, "inm", &inm_value));
+}
+
+// Tests that non-`chrome:` URLs with the browser crash host (including
+// `http`, `https`, and `file` schemes and `delay`/`leak` query variants)
+// load normally in the current tab without invoking the crash handler.
+TEST_F(URLLoadingBrowserAgentTest, NonChromeSchemeCrashHostLoadsNormally) {
+  const char* const kNonChromeCrashHostURLs[] = {
+      "http://inducebrowsercrashforrealz/",
+      "http://inducebrowsercrashforrealz/?delay=1",
+      "http://inducebrowsercrashforrealz/?leak=true",
+      "https://inducebrowsercrashforrealz/",
+      "https://inducebrowsercrashforrealz/?delay=1",
+      "https://inducebrowsercrashforrealz/?leak=true",
+      "file://inducebrowsercrashforrealz/",
+      "file://inducebrowsercrashforrealz/?delay=1",
+      "file://inducebrowsercrashforrealz/?leak=true",
+  };
+
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  for (const char* url_spec : kNonChromeCrashHostURLs) {
+    SCOPED_TRACE(url_spec);
+
+    std::unique_ptr<web::FakeWebState> web_state = CreateFakeWebState();
+    web::FakeWebState* web_state_ptr = web_state.get();
+    web_state_list->InsertWebState(
+        std::move(web_state),
+        WebStateList::InsertionParams::Automatic().Activate());
+
+    TestUrlLoadingObserver observer;
+    base::ScopedObservation<UrlLoadingNotifierBrowserAgent, UrlLoadingObserver>
+        scoped_observation(&observer);
+    scoped_observation.Observe(
+        UrlLoadingNotifierBrowserAgent::FromBrowser(browser_.get()));
+
+    const GURL url(url_spec);
+    loader_->Load(UrlLoadParams::InCurrentTab(url));
+
+    web::FakeNavigationManager* navigation_manager =
+        static_cast<web::FakeNavigationManager*>(
+            web_state_ptr->GetNavigationManager());
+    EXPECT_TRUE(navigation_manager->LoadURLWithParamsWasCalled());
+    const std::optional<web::NavigationManager::WebLoadParams>& last_params =
+        navigation_manager->GetLastLoadURLWithParams();
+    ASSERT_TRUE(last_params.has_value());
+    EXPECT_EQ(url, last_params->url);
+    EXPECT_EQ(1, observer.tab_did_load_count());
+    EXPECT_EQ(0, observer.tab_failed_count());
+
+    CloseAllWebStates(*web_state_list, WebStateList::ClosingReason::kDefault);
+  }
+}
+
+// Tests that loading a `chrome://inducebrowsercrashforrealz/?crash=false`
+// URL in the current tab triggers the crash handler path and does not load
+// the URL in `NavigationManager`.
+TEST_F(URLLoadingBrowserAgentTest, ChromeSchemeCrashHostDoesNotLoadInTab) {
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  CrashReporterURLObserver* crash_observer =
+      CrashReporterURLObserver::GetSharedInstance();
+  crash_observer->ObserveWebStateList(web_state_list);
+  base::ScopedClosureRunner stop_observing(
+      base::BindOnce(&CrashReporterURLObserver::StopObservingWebStateList,
+                     base::Unretained(crash_observer), web_state_list));
+
+  std::unique_ptr<web::FakeWebState> web_state = CreateFakeWebState();
+  web::FakeWebState* web_state_ptr = web_state.get();
+  web_state_list->InsertWebState(
+      std::move(web_state),
+      WebStateList::InsertionParams::Automatic().Activate());
+
+  TestUrlLoadingObserver observer;
+  base::ScopedObservation<UrlLoadingNotifierBrowserAgent, UrlLoadingObserver>
+      scoped_observation(&observer);
+  scoped_observation.Observe(
+      UrlLoadingNotifierBrowserAgent::FromBrowser(browser_.get()));
+
+  const GURL url("chrome://inducebrowsercrashforrealz/?crash=false");
+  loader_->Load(UrlLoadParams::InCurrentTab(url));
+
+  web::FakeNavigationManager* navigation_manager =
+      static_cast<web::FakeNavigationManager*>(
+          web_state_ptr->GetNavigationManager());
+  EXPECT_FALSE(navigation_manager->LoadURLWithParamsWasCalled());
+  EXPECT_EQ(1, observer.tab_failed_count());
+  EXPECT_EQ(0, observer.tab_did_load_count());
 }
 
 }  // namespace
