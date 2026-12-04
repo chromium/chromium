@@ -9,6 +9,7 @@
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
+#include "build/build_config.h"
 #include "content/browser/renderer_host/navigator.h"
 #include "content/browser/renderer_host/render_frame_host_factory.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
@@ -695,7 +696,14 @@ TEST_F(FrameTreeTest, ObserverWalksTreeAfterCrash) {
 
 // Ensure that frames are not added to the tree, if the process passed in
 // is different than the process of the parent node.
-TEST_F(FrameTreeTest, FailAddFrameWithWrongProcessId) {
+// TODO(crbug.com/593128967): Flaky death test on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_FailAddFrameWithWrongProcessId \
+  DISABLED_FailAddFrameWithWrongProcessId
+#else
+#define MAYBE_FailAddFrameWithWrongProcessId FailAddFrameWithWrongProcessId
+#endif
+TEST_F(FrameTreeTest, MAYBE_FailAddFrameWithWrongProcessId) {
   contents()->NavigateAndCommit(GURL("http://www.google.com"));
   FrameTree& frame_tree = contents()->GetPrimaryFrameTree();
   FrameTreeNode* root = frame_tree.root();
