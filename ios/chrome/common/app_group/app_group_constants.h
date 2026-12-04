@@ -253,8 +253,10 @@ extern NSString* const kYoutubeBundleID;
 // all profiles. Empty if last operation was a sign-out.
 extern NSString* const kPrimaryAccount;
 
-// Key used to store all signed-in profiles' hashed GAIA IDs
-// (Base64-encoded SHA-256) in the common App Group NSUserDefaults.
+// Key used to store loaded, signed-in, policy-eligible profiles' hashed GAIA
+// IDs (Base64-encoded SHA-256) in the common App Group NSUserDefaults. Stored
+// as an empty array if no profiles are eligible. Read externally by the Gemini
+// iOS app before initiating remote actor credential sharing.
 extern NSString* const kChromeActiveGaiaIDHashesPreference;
 
 // Key used to store whether Chrome is likely the default browser.

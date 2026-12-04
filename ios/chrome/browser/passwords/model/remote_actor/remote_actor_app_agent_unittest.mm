@@ -6,27 +6,40 @@
 
 #import <Foundation/Foundation.h>
 
-#import "base/functional/bind.h"
+#import <initializer_list>
+#import <memory>
+#import <optional>
+#import <utility>
+
 #import "base/memory/raw_ptr.h"
+#import "base/observer_list.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/values.h"
+#import "components/policy/core/common/cloud/cloud_policy_constants.h"
+#import "components/policy/core/common/cloud/mock_cloud_policy_store.h"
+#import "components/policy/core/common/policy_service_impl.h"
+#import "components/policy/core/common/schema_registry.h"
+#import "components/policy/proto/device_management_backend.pb.h"
 #import "components/signin/public/base/gaia_id_hash.h"
 #import "components/signin/public/base/signin_metrics.h"
+#import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/app/application_delegate/app_init_stage.h"
 #import "ios/chrome/app/application_delegate/app_state.h"
+#import "ios/chrome/app/application_delegate/fake_startup_information.h"
+#import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
+#import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_policy_test_util.h"
+#import "ios/chrome/browser/policy/model/profile_policy_connector_mock.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
-#import "ios/chrome/browser/shared/model/profile/mutable_profile_attributes_storage_ios.h"
-#import "ios/chrome/browser/shared/model/profile/profile_attributes_ios.h"
-#import "ios/chrome/browser/shared/model/profile/profile_attributes_storage_ios.h"
+#import "ios/chrome/browser/shared/model/prefs/pref_names.h"
+#import "ios/chrome/browser/shared/model/profile/profile_manager_observer_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
-#import "ios/chrome/browser/signin/model/identity_manager_factory.h"
-#import "ios/chrome/browser/signin/model/signin_error_controller_factory.h"
-#import "ios/chrome/browser/signin/model/signin_profile_info_updater.h"
+#import "ios/chrome/browser/signin/model/signin_test_util.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/common/app_group/app_group_constants.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
@@ -35,38 +48,114 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 
+namespace {
+
+// Value of `prefs::kGeminiActOnWebSettings` disabling Act on Web (`0` =
+// enabled, `1` = disabled).
+constexpr int kGeminiActOnWebSettingsDisabled = 1;
+
+// `TestProfileManagerIOS` subclass that exposes `NotifyProfileUnloaded()` to
+// exercise `OnProfileUnloaded()` without tearing down the profile manager.
+class UnloadableTestProfileManagerIOS : public TestProfileManagerIOS {
+ public:
+  void AddObserver(ProfileManagerObserverIOS* observer) override {
+    tracked_observers_.AddObserver(observer);
+    TestProfileManagerIOS::AddObserver(observer);
+  }
+
+  void RemoveObserver(ProfileManagerObserverIOS* observer) override {
+    tracked_observers_.RemoveObserver(observer);
+    TestProfileManagerIOS::RemoveObserver(observer);
+  }
+
+  void NotifyProfileUnloaded(ProfileIOS* profile) {
+    tracked_observers_.Notify(&ProfileManagerObserverIOS::OnProfileUnloaded,
+                              this, profile);
+  }
+
+ private:
+  base::ObserverList<ProfileManagerObserverIOS, true> tracked_observers_;
+};
+
+// `PolicyServiceImpl` subclass exposing provider-update notifications for
+// testing cloud policy management changes.
+class FakePolicyService : public policy::PolicyServiceImpl {
+ public:
+  FakePolicyService() : policy::PolicyServiceImpl(/*providers=*/{}) {}
+
+  void AddProviderUpdateObserver(ProviderUpdateObserver* observer) override {
+    observers_.AddObserver(observer);
+  }
+
+  void RemoveProviderUpdateObserver(ProviderUpdateObserver* observer) override {
+    observers_.RemoveObserver(observer);
+  }
+
+  void NotifyProviderUpdatePropagated() {
+    observers_.Notify(&ProviderUpdateObserver::OnProviderUpdatePropagated,
+                      nullptr);
+  }
+
+  bool HasProviderUpdateObservers() const { return !observers_.empty(); }
+
+ private:
+  base::ObserverList<ProviderUpdateObserver, true> observers_;
+};
+
+}  // namespace
+
 class RemoteActorAppAgentTest : public PlatformTest {
  protected:
-  RemoteActorAppAgentTest() {
-    app_state_ = [[AppState alloc] initWithStartupInformation:nil];
+  void SetUp() override {
+    PlatformTest::SetUp();
+    [app_group::GetCommonGroupUserDefaults()
+        removeObjectForKey:app_group::kChromeActiveGaiaIDHashesPreference];
+    startup_information_ = [[FakeStartupInformation alloc] init];
+    app_state_ =
+        [[AppState alloc] initWithStartupInformation:startup_information_];
 
+    auto policy_service = std::make_unique<FakePolicyService>();
+    policy_service_ = policy_service.get();
+    TestProfileIOS::Builder builder = CreateProfileBuilder();
+    builder.SetPolicyConnector(std::make_unique<ProfilePolicyConnectorMock>(
+        std::move(policy_service), &schema_registry_, &policy_store_));
+    profile_ = profile_manager_.AddProfileWithBuilder(std::move(builder));
+    authentication_service_ =
+        AuthenticationServiceFactory::GetForProfile(profile_);
+  }
+
+  void TearDown() override {
+    if (agent_) {
+      [app_state_ removeAgent:agent_];
+      agent_ = nil;
+    }
+    app_state_ = nil;
+    startup_information_ = nil;
+    authentication_service_ = nullptr;
+    profile_ = nullptr;
+    policy_service_ = nullptr;
+    [app_group::GetCommonGroupUserDefaults()
+        removeObjectForKey:app_group::kChromeActiveGaiaIDHashesPreference];
+    PlatformTest::TearDown();
+  }
+
+  // Returns a profile builder with Sync and Authentication testing factories.
+  TestProfileIOS::Builder CreateProfileBuilder() {
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
                               SyncServiceFactory::GetDefaultFactory());
     builder.AddTestingFactory(
         AuthenticationServiceFactory::GetInstance(),
         AuthenticationServiceFactory::GetDefaultFactory());
-    profile_ = profile_manager_.AddProfileWithBuilder(std::move(builder));
-    authentication_service_ =
-        AuthenticationServiceFactory::GetForProfile(profile_);
-    signin_profile_info_updater_ = std::make_unique<SigninProfileInfoUpdater>(
-        IdentityManagerFactory::GetForProfile(profile_),
-        ios::SigninErrorControllerFactory::GetForProfile(profile_),
-        profile_->GetProfileName());
+    return builder;
   }
 
-  void TearDown() override {
-    [app_group::GetCommonGroupUserDefaults()
-        removeObjectForKey:app_group::kChromeActiveGaiaIDHashesPreference];
-    if (agent_) {
-      [app_state_ removeAgent:agent_];
-      agent_ = nil;
-    }
-    app_state_ = nil;
-    signin_profile_info_updater_.reset();
-    authentication_service_ = nullptr;
-    profile_ = nullptr;
-    PlatformTest::TearDown();
+  // Advances init to `kBrowserObjectsForBackgroundHandlers` and attaches the
+  // agent.
+  void StartAgent() {
+    AdvanceAppInitStageTo(AppInitStage::kBrowserObjectsForBackgroundHandlers);
+    agent_ = [[RemoteActorAppAgent alloc] init];
+    [app_state_ addAgent:agent_];
   }
 
   void AdvanceAppInitStageTo(AppInitStage target_stage) {
@@ -78,47 +167,74 @@ class RemoteActorAppAgentTest : public PlatformTest {
     }
   }
 
+  // Registers `identity` if needed and signs it into the personal profile.
   FakeSystemIdentity* AddAndSignInFakeIdentity(
       FakeSystemIdentity* identity = [FakeSystemIdentity fakeIdentity1]) {
-    FakeSystemIdentityManager::FromSystemIdentityManager(
-        GetApplicationContext()->GetSystemIdentityManager())
-        ->AddIdentity(identity);
+    FakeSystemIdentityManager* system_identity_manager =
+        FakeSystemIdentityManager::FromSystemIdentityManager(
+            GetApplicationContext()->GetSystemIdentityManager());
+    if (!system_identity_manager->ContainsIdentity(identity)) {
+      system_identity_manager->AddIdentity(identity);
+    }
     authentication_service_->SignIn(identity,
                                     signin_metrics::AccessPoint::kStartPage);
     return identity;
   }
 
-  void RegisterUnloadedProfileWithGaiaId(const std::string& profile_name,
-                                         const GaiaId& gaia_id) {
-    MutableProfileAttributesStorageIOS* storage =
-        static_cast<MutableProfileAttributesStorageIOS*>(
-            profile_manager_.GetProfileAttributesStorage());
-    storage->AddProfile(profile_name);
-    storage->UpdateAttributesForProfileWithName(
-        profile_name, base::BindOnce(
-                          [](GaiaId id, ProfileAttributesIOS& attr) {
-                            attr.SetAuthenticationInfo(id, "user@example.com");
-                          },
-                          gaia_id));
+  // Creates a managed work profile for `identity`, optionally setting
+  // `kGeminiSparkSettings` when `spark_policy` is provided, and signs it in.
+  TestProfileIOS* AddAndSignInManagedProfile(
+      FakeSystemIdentity* identity = [FakeSystemIdentity fakeManagedIdentity],
+      std::optional<gemini::SparkSettingsPolicy> spark_policy = std::nullopt) {
+    TestProfileIOS* managed_profile = AddManagedProfileWithBuilder(
+        profile_manager_, identity, CreateProfileBuilder());
+    if (spark_policy.has_value()) {
+      SetSparkPolicy(managed_profile, *spark_policy);
+    }
+    AuthenticationServiceFactory::GetForProfile(managed_profile)
+        ->SignIn(identity, signin_metrics::AccessPoint::kStartPage);
+    return managed_profile;
   }
 
-  NSString* ExpectedGaiaIDHash(const GaiaId& gaia_id) {
-    return base::SysUTF8ToNSString(
-        signin::GaiaIdHash::FromGaiaId(gaia_id).ToBase64());
+  void SetSparkPolicy(TestProfileIOS* profile,
+                      gemini::SparkSettingsPolicy policy) {
+    profile->GetTestingPrefService()->SetManagedPref(
+        prefs::kGeminiSparkSettings, base::Value(static_cast<int>(policy)));
   }
 
-  NSArray<NSString*>* StoredGaiaIDHashes() {
-    return [app_group::GetCommonGroupUserDefaults()
+  // Verifies `kChromeActiveGaiaIDHashesPreference` in shared App Group
+  // defaults: empty expects `@[]`, otherwise order-insensitive hash match.
+  void ExpectStoredGaiaIDHashes(
+      std::initializer_list<GaiaId> expected_gaia_ids) {
+    NSArray<NSString*>* stored_hashes = [app_group::GetCommonGroupUserDefaults()
         stringArrayForKey:app_group::kChromeActiveGaiaIDHashesPreference];
+    if (expected_gaia_ids.size() == 0) {
+      EXPECT_NSEQ(stored_hashes, @[]);
+      return;
+    }
+    ASSERT_NE(stored_hashes, nil);
+    EXPECT_EQ(stored_hashes.count, expected_gaia_ids.size());
+    NSMutableSet<NSString*>* expected_hashes =
+        [NSMutableSet setWithCapacity:expected_gaia_ids.size()];
+    for (const GaiaId& gaia_id : expected_gaia_ids) {
+      [expected_hashes
+          addObject:base::SysUTF8ToNSString(
+                        signin::GaiaIdHash::FromGaiaId(gaia_id).ToBase64())];
+    }
+    EXPECT_NSEQ([NSSet setWithArray:stored_hashes], expected_hashes);
   }
 
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
-  TestProfileManagerIOS profile_manager_;
+  policy::SchemaRegistry schema_registry_;
+  policy::MockCloudPolicyStore policy_store_{
+      policy::dm_protocol::GetChromeUserPolicyType()};
+  UnloadableTestProfileManagerIOS profile_manager_;
+  FakeStartupInformation* startup_information_;
   AppState* app_state_;
-  raw_ptr<ProfileIOS> profile_;
+  raw_ptr<FakePolicyService> policy_service_;
+  raw_ptr<TestProfileIOS> profile_;
   raw_ptr<AuthenticationService> authentication_service_;
-  std::unique_ptr<SigninProfileInfoUpdater> signin_profile_info_updater_;
   RemoteActorAppAgent* agent_;
 };
 
@@ -130,91 +246,161 @@ TEST_F(RemoteActorAppAgentTest, SyncsSignedInProfilesWhenBrowserObjectsReady) {
   AdvanceAppInitStageTo(AppInitStage::kBrowserBasic);
   agent_ = [[RemoteActorAppAgent alloc] init];
   [app_state_ addAgent:agent_];
-  EXPECT_EQ(nil, StoredGaiaIDHashes());
+  EXPECT_EQ([app_group::GetCommonGroupUserDefaults()
+                objectForKey:app_group::kChromeActiveGaiaIDHashesPreference],
+            nil);
 
   AdvanceAppInitStageTo(AppInitStage::kBrowserObjectsForBackgroundHandlers);
-  EXPECT_NSEQ(StoredGaiaIDHashes(), @[ ExpectedGaiaIDHash(identity.gaiaId) ]);
+  ExpectStoredGaiaIDHashes({identity.gaiaId});
 }
 
-// Tests that signing in and signing out updates the shared defaults.
+// Tests that stale hashes are cleared on startup and sign-in/sign-out updates
+// App Group defaults immediately.
 TEST_F(RemoteActorAppAgentTest, UpdatesGaiaIDHashOnSignInAndSignOut) {
   [app_group::GetCommonGroupUserDefaults()
       setObject:@[ @"stale_gaia_id_hash" ]
          forKey:app_group::kChromeActiveGaiaIDHashesPreference];
 
-  AdvanceAppInitStageTo(AppInitStage::kBrowserObjectsForBackgroundHandlers);
-  agent_ = [[RemoteActorAppAgent alloc] init];
-  [app_state_ addAgent:agent_];
-  EXPECT_EQ(nil, StoredGaiaIDHashes());
+  StartAgent();
+  ExpectStoredGaiaIDHashes({});
 
   FakeSystemIdentity* identity = AddAndSignInFakeIdentity();
-  EXPECT_NSEQ(StoredGaiaIDHashes(), @[ ExpectedGaiaIDHash(identity.gaiaId) ]);
+  ExpectStoredGaiaIDHashes({identity.gaiaId});
 
   authentication_service_->SignOut(signin_metrics::ProfileSignout::kTest);
-  EXPECT_EQ(nil, StoredGaiaIDHashes());
+  ExpectStoredGaiaIDHashes({});
 }
 
-// Tests that all signed-in profiles (including unloaded profiles) are
-// advertised without duplicates across multiple profiles.
-TEST_F(RemoteActorAppAgentTest, AdvertisesAllSignedInProfilesAcrossStorage) {
-  AdvanceAppInitStageTo(AppInitStage::kBrowserObjectsForBackgroundHandlers);
-  agent_ = [[RemoteActorAppAgent alloc] init];
-  [app_state_ addAgent:agent_];
+// Tests that all loaded policy-eligible profiles (e.g., iPad multi-window) are
+// advertised together and individually removed on sign-out, window unload, or
+// deletion.
+TEST_F(RemoteActorAppAgentTest,
+       AdvertisesLoadedEligibleProfilesAndPrunesOnSignOutUnloadAndDeletion) {
+  StartAgent();
 
-  FakeSystemIdentity* identity1 = AddAndSignInFakeIdentity();
-  GaiaId gaia_id_2("second-profile-gaia-id");
-  RegisterUnloadedProfileWithGaiaId("second_profile", gaia_id_2);
+  FakeSystemIdentity* personal_identity = AddAndSignInFakeIdentity();
+  FakeSystemIdentity* managed_identity =
+      [FakeSystemIdentity fakeManagedIdentity];
+  TestProfileIOS* managed_profile = AddAndSignInManagedProfile(
+      managed_identity, gemini::SparkSettingsPolicy::kAllowed);
 
-  NSSet<NSString*>* expected_both = [NSSet setWithArray:@[
-    ExpectedGaiaIDHash(identity1.gaiaId),
-    ExpectedGaiaIDHash(gaia_id_2),
-  ]];
-  EXPECT_EQ(StoredGaiaIDHashes().count, 2u);
-  EXPECT_NSEQ([NSSet setWithArray:StoredGaiaIDHashes()], expected_both);
+  ExpectStoredGaiaIDHashes({personal_identity.gaiaId, managed_identity.gaiaId});
 
-  // Signing out the second profile updates the list to only the first profile.
-  profile_manager_.GetProfileAttributesStorage()
-      ->UpdateAttributesForProfileWithName(
-          "second_profile", base::BindOnce([](ProfileAttributesIOS& attr) {
-            attr.SetAuthenticationInfo(GaiaId(), std::string_view());
-          }));
-  EXPECT_NSEQ(StoredGaiaIDHashes(), @[ ExpectedGaiaIDHash(identity1.gaiaId) ]);
+  authentication_service_->SignOut(signin_metrics::ProfileSignout::kTest);
+  ExpectStoredGaiaIDHashes({managed_identity.gaiaId});
+
+  // Closing one window while another profile remains loaded removes the
+  // unloaded profile's hash immediately.
+  AddAndSignInFakeIdentity(personal_identity);
+  ExpectStoredGaiaIDHashes({personal_identity.gaiaId, managed_identity.gaiaId});
+  profile_manager_.NotifyProfileUnloaded(profile_);
+  ExpectStoredGaiaIDHashes({managed_identity.gaiaId});
+
+  // Marking a loaded work profile for permanent deletion also removes its hash.
+  profile_manager_.MarkProfileForDeletion(managed_profile->GetProfileName());
+  ExpectStoredGaiaIDHashes({});
 }
 
-// Tests that deleting a profile removes its GAIA ID hash immediately while
-// preserving remaining signed-in profiles.
-TEST_F(RemoteActorAppAgentTest, RemovesHashWhenProfileMarkedForDeletion) {
-  FakeSystemIdentity* identity1 = AddAndSignInFakeIdentity();
-  GaiaId gaia_id_2("deleted-profile-gaia-id");
-  RegisterUnloadedProfileWithGaiaId("deleted_profile", gaia_id_2);
+// Tests that sequential profile unloads during multi-profile app termination
+// (`startupInformation.isTerminating == YES`) and `PrepareForDestruction()`
+// preserve persisted GAIA ID hashes even when the remaining profile is
+// policy-blocked.
+TEST_F(RemoteActorAppAgentTest, PreservesHashesOnMultiProfileTermination) {
+  FakeSystemIdentity* personal_identity = AddAndSignInFakeIdentity();
+  TestProfileIOS* blocked_work_profile = AddAndSignInManagedProfile();
 
-  AdvanceAppInitStageTo(AppInitStage::kBrowserObjectsForBackgroundHandlers);
-  agent_ = [[RemoteActorAppAgent alloc] init];
-  [app_state_ addAgent:agent_];
+  StartAgent();
+  ExpectStoredGaiaIDHashes({personal_identity.gaiaId});
 
-  NSSet<NSString*>* expected_both = [NSSet setWithArray:@[
-    ExpectedGaiaIDHash(identity1.gaiaId),
-    ExpectedGaiaIDHash(gaia_id_2),
-  ]];
-  EXPECT_EQ(StoredGaiaIDHashes().count, 2u);
-  EXPECT_NSEQ([NSSet setWithArray:StoredGaiaIDHashes()], expected_both);
+  // Simulate `MainController -applicationWillTerminate:` / `-stopChromeMain`
+  // unloading the personal profile first while the policy-blocked work profile
+  // is still loaded, then unloading the work profile and tearing down.
+  startup_information_.isTerminating = YES;
+  profile_manager_.NotifyProfileUnloaded(profile_);
+  ExpectStoredGaiaIDHashes({personal_identity.gaiaId});
 
-  profile_manager_.MarkProfileForDeletion("deleted_profile");
-  EXPECT_NSEQ(StoredGaiaIDHashes(), @[ ExpectedGaiaIDHash(identity1.gaiaId) ]);
-}
+  profile_manager_.NotifyProfileUnloaded(blocked_work_profile);
+  ExpectStoredGaiaIDHashes({personal_identity.gaiaId});
 
-// Tests that stored GAIA ID hashes persist when the profile manager is torn
-// down (simulating app termination).
-TEST_F(RemoteActorAppAgentTest, PreservesHashesOnShutdown) {
-  FakeSystemIdentity* identity = AddAndSignInFakeIdentity();
-  AdvanceAppInitStageTo(AppInitStage::kBrowserObjectsForBackgroundHandlers);
-  agent_ = [[RemoteActorAppAgent alloc] init];
-  [app_state_ addAgent:agent_];
-
-  NSArray<NSString*>* expected = @[ ExpectedGaiaIDHash(identity.gaiaId) ];
-  EXPECT_NSEQ(StoredGaiaIDHashes(), expected);
-
-  signin_profile_info_updater_.reset();
   profile_manager_.PrepareForDestruction();
-  EXPECT_NSEQ(StoredGaiaIDHashes(), expected);
+  ExpectStoredGaiaIDHashes({personal_identity.gaiaId});
+}
+
+// Tests that a profile blocked by enterprise policy is excluded and updates
+// dynamically as policy prefs change.
+TEST_F(RemoteActorAppAgentTest, ExcludesProfileBlockedByPolicy) {
+  FakeSystemIdentity* identity = AddAndSignInFakeIdentity();
+  SetSparkPolicy(profile_, gemini::SparkSettingsPolicy::kNotAllowed);
+
+  StartAgent();
+  ExpectStoredGaiaIDHashes({});
+
+  SetSparkPolicy(profile_, gemini::SparkSettingsPolicy::kAllowed);
+  ExpectStoredGaiaIDHashes({identity.gaiaId});
+
+  sync_preferences::TestingPrefServiceSyncable* prefs =
+      profile_->GetTestingPrefService();
+  prefs->SetManagedPref(prefs::kGeminiActOnWebSettings,
+                        base::Value(kGeminiActOnWebSettingsDisabled));
+  ExpectStoredGaiaIDHashes({});
+
+  prefs->RemoveManagedPref(prefs::kGeminiActOnWebSettings);
+  ExpectStoredGaiaIDHashes({identity.gaiaId});
+}
+
+// Tests that asynchronously resolving a primary account's hosted domain as
+// managed removes its GAIA ID hash without restarting the agent.
+TEST_F(RemoteActorAppAgentTest,
+       ExcludesProfileWhenExtendedAccountInfoResolvesAsManaged) {
+  FakeSystemIdentity* identity = AddAndSignInFakeIdentity();
+  StartAgent();
+  ExpectStoredGaiaIDHashes({identity.gaiaId});
+
+  SetPrimaryAccountHostedDomainForTesting(profile_, "example.com");
+
+  ExpectStoredGaiaIDHashes({});
+}
+
+// Tests that loading a work profile keeps it excluded by default until
+// `kGeminiSparkSettings` allows it, and removes its hash when disallowed.
+TEST_F(RemoteActorAppAgentTest, ExcludesWorkProfileUntilAllowedByPolicy) {
+  FakeSystemIdentity* personal_identity = AddAndSignInFakeIdentity();
+  StartAgent();
+  ExpectStoredGaiaIDHashes({personal_identity.gaiaId});
+
+  FakeSystemIdentity* managed_identity =
+      [FakeSystemIdentity fakeManagedIdentity];
+  TestProfileIOS* managed_profile =
+      AddAndSignInManagedProfile(managed_identity);
+  ExpectStoredGaiaIDHashes({personal_identity.gaiaId});
+
+  SetSparkPolicy(managed_profile, gemini::SparkSettingsPolicy::kAllowed);
+  ExpectStoredGaiaIDHashes({personal_identity.gaiaId, managed_identity.gaiaId});
+
+  SetSparkPolicy(managed_profile, gemini::SparkSettingsPolicy::kNotAllowed);
+  ExpectStoredGaiaIDHashes({personal_identity.gaiaId});
+}
+
+// Tests that stored GAIA ID hashes refresh when a profile's cloud policy
+// management state changes without pref updates, and that observation stops
+// cleanly on teardown.
+TEST_F(RemoteActorAppAgentTest,
+       RefreshesHashesWhenCloudPolicyManagementStateChanges) {
+  FakeSystemIdentity* identity = AddAndSignInFakeIdentity();
+  StartAgent();
+  ASSERT_TRUE(policy_service_->HasProviderUpdateObservers());
+  ExpectStoredGaiaIDHashes({identity.gaiaId});
+
+  auto policy_data = std::make_unique<enterprise_management::PolicyData>();
+  policy_data->set_managed_by("example.com");
+  policy_store_.set_policy_data_for_testing(std::move(policy_data));
+  policy_service_->NotifyProviderUpdatePropagated();
+  ExpectStoredGaiaIDHashes({});
+
+  policy_store_.set_policy_data_for_testing(nullptr);
+  policy_service_->NotifyProviderUpdatePropagated();
+  ExpectStoredGaiaIDHashes({identity.gaiaId});
+
+  profile_manager_.PrepareForDestruction();
+  EXPECT_FALSE(policy_service_->HasProviderUpdateObservers());
 }
