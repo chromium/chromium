@@ -6,6 +6,7 @@
 
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
+#include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -16,6 +17,7 @@
 #include "chrome/browser/ui/search/ntp_user_data_types.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/ntp_tiles/most_visited_sites.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
 #include "components/search_engines/template_url_data.h"
@@ -393,6 +395,54 @@ TEST_P(MostVisitedAutoRemovalTest,
       ->OnURLsAvailable(false, {{ntp_tiles::SectionType::PERSONALIZED, {}}});
 
   EXPECT_TRUE(profile_.GetPrefs()->GetBoolean(ntp_prefs::kNtpShortcutsVisible));
+}
+
+TEST_P(MostVisitedAutoRemovalTest,
+       UndoMostVisitedAutoRemovalHandlesSynchronousDestruction) {
+  profile_.GetPrefs()->SetBoolean(ntp_prefs::kNtpShortcutsVisible, false);
+
+  PrefChangeRegistrar registrar;
+  registrar.Init(profile_.GetPrefs());
+  registrar.Add(ntp_prefs::kNtpShortcutsVisible,
+                base::BindLambdaForTesting([this]() { handler_.reset(); }));
+
+  handler_->UndoMostVisitedAutoRemoval();
+
+  EXPECT_EQ(handler_, nullptr);
+  EXPECT_TRUE(profile_.GetPrefs()->GetBoolean(
+      ntp_prefs::kNtpShortcutsAutoRemovalDisabled));
+  EXPECT_TRUE(profile_.GetPrefs()->GetBoolean(ntp_prefs::kNtpShortcutsVisible));
+  histogram_tester_.ExpectUniqueSample(
+      "NewTabPage.CustomizeShortcutAction",
+      CustomizeShortcutAction::CUSTOMIZE_SHORTCUT_ACTION_AUTO_REMOVE_UNDO, 1);
+}
+
+TEST_P(MostVisitedAutoRemovalTest,
+       RemoveStaleShortcutsHandlesSynchronousDestruction) {
+  InitFeature(true);
+  profile_.GetPrefs()->SetBoolean(ntp_prefs::kNtpShortcutsVisible, true);
+  profile_.GetPrefs()->SetBoolean(ntp_prefs::kNtpShortcutsAutoRemovalDisabled,
+                                  false);
+  profile_.GetPrefs()->SetInteger(ntp_prefs::kNtpShortcutsStalenessCount, 5);
+
+  base::RunLoop run_loop;
+  PrefChangeRegistrar registrar;
+  registrar.Init(profile_.GetPrefs());
+  registrar.Add(ntp_prefs::kNtpShortcutsVisible,
+                base::BindLambdaForTesting([this]() { handler_.reset(); }));
+  registrar.Add(ntp_prefs::kNtpShortcutsAutoRemovalDisabled,
+                run_loop.QuitClosure());
+
+  EXPECT_CALL(page_, OnMostVisitedTilesAutoRemoval()).Times(0);
+  static_cast<ntp_tiles::MostVisitedSites::Observer*>(handler_.get())
+      ->OnURLsAvailable(false, {{ntp_tiles::SectionType::PERSONALIZED, {}}});
+  run_loop.Run();
+
+  EXPECT_EQ(handler_, nullptr);
+  EXPECT_FALSE(
+      profile_.GetPrefs()->GetBoolean(ntp_prefs::kNtpShortcutsVisible));
+  EXPECT_TRUE(profile_.GetPrefs()->GetBoolean(
+      ntp_prefs::kNtpShortcutsAutoRemovalDisabled));
 }
 
 }  // namespace

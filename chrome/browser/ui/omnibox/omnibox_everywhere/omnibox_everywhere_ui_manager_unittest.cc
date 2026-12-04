@@ -21,6 +21,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_path_override.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
@@ -48,6 +49,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "content/public/browser/context_menu_params.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/common/drop_data.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
@@ -2289,14 +2291,22 @@ TEST_F(OmniboxEverywhereUIManagerTest,
 
   ui_manager->ShowForProfile(&profile_, GetContext());
   views::Widget* original_widget = ui_manager->widget();
+  content::WebContents* original_web_contents = ui_manager->web_contents();
   ASSERT_TRUE(original_widget);
+  ASSERT_TRUE(original_web_contents);
   EXPECT_TRUE(original_widget->IsVisible());
 
-  // Changing the ephemeral model pref should rebuild the widget.
+  // Changing the ephemeral model pref should defer rebuilding the widget so
+  // the WebContents is not destroyed synchronously during pref notification.
   if (g_browser_process && g_browser_process->local_state()) {
     g_browser_process->local_state()->SetBoolean(
         omnibox_everywhere::prefs::kOmniboxEverywhereEphemeralModel, true);
   }
+  EXPECT_EQ(ui_manager->widget(), original_widget);
+  EXPECT_EQ(ui_manager->web_contents(), original_web_contents);
+
+  task_environment()->FastForwardBy(base::TimeDelta());
+
   views::Widget* rebuilt_widget = ui_manager->widget();
   ASSERT_TRUE(rebuilt_widget);
   EXPECT_TRUE(rebuilt_widget->IsVisible());
@@ -2314,18 +2324,23 @@ TEST_F(OmniboxEverywhereUIManagerTest,
   auto ui_manager = CreateUIManager();
 
   ui_manager->ShowForProfile(&profile_, GetContext());
-  ASSERT_TRUE(ui_manager->widget());
-  EXPECT_TRUE(ui_manager->widget()->IsVisible());
+  views::Widget* original_widget = ui_manager->widget();
+  ASSERT_TRUE(original_widget);
+  EXPECT_TRUE(original_widget->IsVisible());
 
   // Hide the widget.
   ui_manager->Close();
-  EXPECT_FALSE(ui_manager->widget()->IsVisible());
+  EXPECT_FALSE(original_widget->IsVisible());
 
-  // Changing the ephemeral pref while hidden should clean up the old widget.
+  // Changing the ephemeral pref while hidden should defer cleaning up the old
+  // widget until the current call stack unwinds.
   if (g_browser_process && g_browser_process->local_state()) {
     g_browser_process->local_state()->SetBoolean(
         omnibox_everywhere::prefs::kOmniboxEverywhereEphemeralModel, true);
   }
+  EXPECT_EQ(ui_manager->widget(), original_widget);
+
+  task_environment()->FastForwardBy(base::TimeDelta());
   EXPECT_FALSE(ui_manager->widget());
 
   // Showing again creates a new widget with the updated ephemeral settings.
