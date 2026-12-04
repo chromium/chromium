@@ -198,6 +198,14 @@ void av1_cost_tokens_from_cdf_4_batch_c(int *costs, int costs_stride, const uint
 void av1_cost_tokens_from_cdf_4_batch_avx2(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, int n);
 RTCD_EXTERN void (*av1_cost_tokens_from_cdf_4_batch)(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, int n);
 
+void av1_cost_tokens_from_cdf_batch_c(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, int nsyms, int n);
+void av1_cost_tokens_from_cdf_batch_avx2(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, int nsyms, int n);
+RTCD_EXTERN void (*av1_cost_tokens_from_cdf_batch)(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, int nsyms, int n);
+
+void av1_cost_tokens_from_cdf_inv_batch_c(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, const int *inv_map, int nsyms, int n);
+void av1_cost_tokens_from_cdf_inv_batch_avx2(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, const int *inv_map, int nsyms, int n);
+RTCD_EXTERN void (*av1_cost_tokens_from_cdf_inv_batch)(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, const int *inv_map, int nsyms, int n);
+
 void av1_dist_wtd_convolve_2d_c(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const InterpFilterParams *filter_params_x, const InterpFilterParams *filter_params_y, const int subpel_x_qn, const int subpel_y_qn, ConvolveParams *conv_params);
 void av1_dist_wtd_convolve_2d_ssse3(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const InterpFilterParams *filter_params_x, const InterpFilterParams *filter_params_y, const int subpel_x_qn, const int subpel_y_qn, ConvolveParams *conv_params);
 void av1_dist_wtd_convolve_2d_avx2(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const InterpFilterParams *filter_params_x, const InterpFilterParams *filter_params_y, const int subpel_x_qn, const int subpel_y_qn, ConvolveParams *conv_params);
@@ -326,6 +334,18 @@ RTCD_EXTERN void (*av1_get_horver_correlation_full)(const int16_t *diff, int str
 void av1_get_nz_map_contexts_c(const uint8_t *const levels, const int16_t *const scan, const int eob, const TX_SIZE tx_size, const TX_CLASS tx_class, int8_t *const coeff_contexts);
 void av1_get_nz_map_contexts_sse2(const uint8_t *const levels, const int16_t *const scan, const int eob, const TX_SIZE tx_size, const TX_CLASS tx_class, int8_t *const coeff_contexts);
 #define av1_get_nz_map_contexts av1_get_nz_map_contexts_sse2
+
+int av1_hadamard_satd_16x16_sub_c(const uint8_t *src, ptrdiff_t src_stride, const uint8_t *pred, ptrdiff_t pred_stride);
+#define av1_hadamard_satd_16x16_sub av1_hadamard_satd_16x16_sub_c
+
+int av1_hadamard_satd_32x32_sub_c(const uint8_t *src, ptrdiff_t src_stride, const uint8_t *pred, ptrdiff_t pred_stride);
+#define av1_hadamard_satd_32x32_sub av1_hadamard_satd_32x32_sub_c
+
+int av1_hadamard_satd_4x4_sub_c(const uint8_t *src, ptrdiff_t src_stride, const uint8_t *pred, ptrdiff_t pred_stride);
+#define av1_hadamard_satd_4x4_sub av1_hadamard_satd_4x4_sub_c
+
+int av1_hadamard_satd_8x8_sub_c(const uint8_t *src, ptrdiff_t src_stride, const uint8_t *pred, ptrdiff_t pred_stride);
+#define av1_hadamard_satd_8x8_sub av1_hadamard_satd_8x8_sub_c
 
 void av1_highbd_inv_txfm_add_c(const tran_low_t *input, uint8_t *dest, int stride, const TxfmParam *txfm_param);
 void av1_highbd_inv_txfm_add_sse4_1(const tran_low_t *input, uint8_t *dest, int stride, const TxfmParam *txfm_param);
@@ -481,6 +501,11 @@ void av1_round_shift_array_c(int32_t *arr, int size, int bit);
 void av1_round_shift_array_sse4_1(int32_t *arr, int size, int bit);
 RTCD_EXTERN void (*av1_round_shift_array)(int32_t *arr, int size, int bit);
 
+uint64_t av1_sub_sum_sse_lbd_c(const uint8_t *src, int src_stride, const uint8_t *dst, int dst_stride, int16_t *diff, int diff_stride, int width, int height, int *sum);
+uint64_t av1_sub_sum_sse_lbd_sse2(const uint8_t *src, int src_stride, const uint8_t *dst, int dst_stride, int16_t *diff, int diff_stride, int width, int height, int *sum);
+uint64_t av1_sub_sum_sse_lbd_avx2(const uint8_t *src, int src_stride, const uint8_t *dst, int dst_stride, int16_t *diff, int diff_stride, int width, int height, int *sum);
+RTCD_EXTERN uint64_t (*av1_sub_sum_sse_lbd)(const uint8_t *src, int src_stride, const uint8_t *dst, int dst_stride, int16_t *diff, int diff_stride, int width, int height, int *sum);
+
 void av1_txb_init_levels_c(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);
 void av1_txb_init_levels_sse4_1(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);
 void av1_txb_init_levels_avx2(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);
@@ -615,6 +640,10 @@ static void setup_rtcd_internal(void)
     if (flags & HAS_AVX2) av1_cost_tokens_from_cdf_2_batch = av1_cost_tokens_from_cdf_2_batch_avx2;
     av1_cost_tokens_from_cdf_4_batch = av1_cost_tokens_from_cdf_4_batch_c;
     if (flags & HAS_AVX2) av1_cost_tokens_from_cdf_4_batch = av1_cost_tokens_from_cdf_4_batch_avx2;
+    av1_cost_tokens_from_cdf_batch = av1_cost_tokens_from_cdf_batch_c;
+    if (flags & HAS_AVX2) av1_cost_tokens_from_cdf_batch = av1_cost_tokens_from_cdf_batch_avx2;
+    av1_cost_tokens_from_cdf_inv_batch = av1_cost_tokens_from_cdf_inv_batch_c;
+    if (flags & HAS_AVX2) av1_cost_tokens_from_cdf_inv_batch = av1_cost_tokens_from_cdf_inv_batch_avx2;
     av1_dist_wtd_convolve_2d = av1_dist_wtd_convolve_2d_c;
     if (flags & HAS_SSSE3) av1_dist_wtd_convolve_2d = av1_dist_wtd_convolve_2d_ssse3;
     if (flags & HAS_AVX2) av1_dist_wtd_convolve_2d = av1_dist_wtd_convolve_2d_avx2;
@@ -717,6 +746,8 @@ static void setup_rtcd_internal(void)
     if (flags & HAS_AVX2) av1_resize_vert_dir = av1_resize_vert_dir_avx2;
     av1_round_shift_array = av1_round_shift_array_c;
     if (flags & HAS_SSE4_1) av1_round_shift_array = av1_round_shift_array_sse4_1;
+    av1_sub_sum_sse_lbd = av1_sub_sum_sse_lbd_sse2;
+    if (flags & HAS_AVX2) av1_sub_sum_sse_lbd = av1_sub_sum_sse_lbd_avx2;
     av1_txb_init_levels = av1_txb_init_levels_c;
     if (flags & HAS_SSE4_1) av1_txb_init_levels = av1_txb_init_levels_sse4_1;
     if (flags & HAS_AVX2) av1_txb_init_levels = av1_txb_init_levels_avx2;

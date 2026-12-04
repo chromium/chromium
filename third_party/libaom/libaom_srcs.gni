@@ -189,6 +189,7 @@ aom_av1_encoder_intrin_avx2 = [
   "//third_party/libaom/source/libaom/av1/encoder/x86/encodetxb_avx2.c",
   "//third_party/libaom/source/libaom/av1/encoder/x86/rdopt_avx2.c",
   "//third_party/libaom/source/libaom/av1/encoder/x86/av1_k_means_avx2.c",
+  "//third_party/libaom/source/libaom/av1/encoder/x86/tx_search_avx2.c",
   "//third_party/libaom/source/libaom/av1/encoder/x86/ml_avx2.c",
 ]
 
@@ -217,6 +218,7 @@ aom_av1_encoder_intrin_sse2 = [
   "//third_party/libaom/source/libaom/av1/encoder/x86/intra_mode_search_sse2.c",
   "//third_party/libaom/source/libaom/av1/encoder/x86/model_rd_sse2.c",
   "//third_party/libaom/source/libaom/av1/encoder/x86/reconinter_enc_sse2.c",
+  "//third_party/libaom/source/libaom/av1/encoder/x86/tx_search_sse2.c",
   "//third_party/libaom/source/libaom/av1/encoder/x86/wedge_utils_sse2.c",
 ]
 
@@ -307,6 +309,7 @@ aom_av1_encoder_sources = [
   "//third_party/libaom/source/libaom/av1/encoder/interp_search.h",
   "//third_party/libaom/source/libaom/av1/encoder/intra_mode_search.c",
   "//third_party/libaom/source/libaom/av1/encoder/intra_mode_search.h",
+  "//third_party/libaom/source/libaom/av1/encoder/intra_mode_search_utils.c",
   "//third_party/libaom/source/libaom/av1/encoder/intra_mode_search_utils.h",
   "//third_party/libaom/source/libaom/av1/encoder/level.c",
   "//third_party/libaom/source/libaom/av1/encoder/level.h",

@@ -189,6 +189,12 @@ void av1_cost_tokens_from_cdf_2_batch_c(int *costs, int costs_stride, const uint
 void av1_cost_tokens_from_cdf_4_batch_c(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, int n);
 #define av1_cost_tokens_from_cdf_4_batch av1_cost_tokens_from_cdf_4_batch_c
 
+void av1_cost_tokens_from_cdf_batch_c(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, int nsyms, int n);
+#define av1_cost_tokens_from_cdf_batch av1_cost_tokens_from_cdf_batch_c
+
+void av1_cost_tokens_from_cdf_inv_batch_c(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, const int *inv_map, int nsyms, int n);
+#define av1_cost_tokens_from_cdf_inv_batch av1_cost_tokens_from_cdf_inv_batch_c
+
 void av1_dist_wtd_convolve_2d_c(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const InterpFilterParams *filter_params_x, const InterpFilterParams *filter_params_y, const int subpel_x_qn, const int subpel_y_qn, ConvolveParams *conv_params);
 void av1_dist_wtd_convolve_2d_neon(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const InterpFilterParams *filter_params_x, const InterpFilterParams *filter_params_y, const int subpel_x_qn, const int subpel_y_qn, ConvolveParams *conv_params);
 #define av1_dist_wtd_convolve_2d av1_dist_wtd_convolve_2d_neon
@@ -302,6 +308,22 @@ void av1_get_horver_correlation_full_neon(const int16_t *diff, int stride, int w
 void av1_get_nz_map_contexts_c(const uint8_t *const levels, const int16_t *const scan, const int eob, const TX_SIZE tx_size, const TX_CLASS tx_class, int8_t *const coeff_contexts);
 void av1_get_nz_map_contexts_neon(const uint8_t *const levels, const int16_t *const scan, const int eob, const TX_SIZE tx_size, const TX_CLASS tx_class, int8_t *const coeff_contexts);
 #define av1_get_nz_map_contexts av1_get_nz_map_contexts_neon
+
+int av1_hadamard_satd_16x16_sub_c(const uint8_t *src, ptrdiff_t src_stride, const uint8_t *pred, ptrdiff_t pred_stride);
+int av1_hadamard_satd_16x16_sub_neon(const uint8_t *src, ptrdiff_t src_stride, const uint8_t *pred, ptrdiff_t pred_stride);
+#define av1_hadamard_satd_16x16_sub av1_hadamard_satd_16x16_sub_neon
+
+int av1_hadamard_satd_32x32_sub_c(const uint8_t *src, ptrdiff_t src_stride, const uint8_t *pred, ptrdiff_t pred_stride);
+int av1_hadamard_satd_32x32_sub_neon(const uint8_t *src, ptrdiff_t src_stride, const uint8_t *pred, ptrdiff_t pred_stride);
+#define av1_hadamard_satd_32x32_sub av1_hadamard_satd_32x32_sub_neon
+
+int av1_hadamard_satd_4x4_sub_c(const uint8_t *src, ptrdiff_t src_stride, const uint8_t *pred, ptrdiff_t pred_stride);
+int av1_hadamard_satd_4x4_sub_neon(const uint8_t *src, ptrdiff_t src_stride, const uint8_t *pred, ptrdiff_t pred_stride);
+#define av1_hadamard_satd_4x4_sub av1_hadamard_satd_4x4_sub_neon
+
+int av1_hadamard_satd_8x8_sub_c(const uint8_t *src, ptrdiff_t src_stride, const uint8_t *pred, ptrdiff_t pred_stride);
+int av1_hadamard_satd_8x8_sub_neon(const uint8_t *src, ptrdiff_t src_stride, const uint8_t *pred, ptrdiff_t pred_stride);
+#define av1_hadamard_satd_8x8_sub av1_hadamard_satd_8x8_sub_neon
 
 void av1_highbd_inv_txfm_add_c(const tran_low_t *input, uint8_t *dest, int stride, const TxfmParam *txfm_param);
 void av1_highbd_inv_txfm_add_neon(const tran_low_t *input, uint8_t *dest, int stride, const TxfmParam *txfm_param);
@@ -458,6 +480,9 @@ bool av1_resize_vert_dir_c(uint8_t *intbuf, uint8_t *output, int out_stride, int
 void av1_round_shift_array_c(int32_t *arr, int size, int bit);
 void av1_round_shift_array_neon(int32_t *arr, int size, int bit);
 #define av1_round_shift_array av1_round_shift_array_neon
+
+uint64_t av1_sub_sum_sse_lbd_c(const uint8_t *src, int src_stride, const uint8_t *dst, int dst_stride, int16_t *diff, int diff_stride, int width, int height, int *sum);
+#define av1_sub_sum_sse_lbd av1_sub_sum_sse_lbd_c
 
 void av1_txb_init_levels_c(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);
 void av1_txb_init_levels_neon(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);

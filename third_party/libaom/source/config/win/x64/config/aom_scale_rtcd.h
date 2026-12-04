@@ -36,6 +36,9 @@ void aom_extend_frame_borders_plane_row_c(const struct yv12_buffer_config *ybf, 
 void aom_yv12_copy_frame_c(const struct yv12_buffer_config *src_bc, struct yv12_buffer_config *dst_bc, const int num_planes);
 #define aom_yv12_copy_frame aom_yv12_copy_frame_c
 
+void aom_yv12_copy_frame_planes_c(const struct yv12_buffer_config *src_bc, struct yv12_buffer_config *dst_bc, const int num_planes);
+#define aom_yv12_copy_frame_planes aom_yv12_copy_frame_planes_c
+
 void aom_yv12_copy_u_c(const struct yv12_buffer_config *src_bc, struct yv12_buffer_config *dst_bc, int use_crop);
 #define aom_yv12_copy_u aom_yv12_copy_u_c
 
