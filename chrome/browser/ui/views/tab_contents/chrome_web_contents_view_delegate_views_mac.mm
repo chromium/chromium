@@ -51,17 +51,17 @@ gfx::NativeWindow ChromeWebContentsViewDelegateViewsMac::GetNativeWindow() {
                  : gfx::NativeWindow();
 }
 
-NSObject<RenderWidgetHostViewMacDelegate>*
+content::OwnedRWHVMacDelegate
 ChromeWebContentsViewDelegateViewsMac::GetDelegateForHost(
     content::RenderWidgetHost* render_widget_host,
     bool is_popup) {
-  // We don't need a delegate for popups since they don't have
-  // overscroll.
+  // We don't need a delegate for popups since they don't have overscroll.
   if (is_popup) {
-    return nil;
+    return content::OwnedRWHVMacDelegate(nil);
   }
-  return [[ChromeRenderWidgetHostViewMacDelegate alloc]
-      initWithRenderWidgetHost:render_widget_host];
+  return content::OwnedRWHVMacDelegate(
+      [[ChromeRenderWidgetHostViewMacDelegate alloc]
+          initWithRenderWidgetHost:render_widget_host]);
 }
 
 content::WebDragDestDelegate*

@@ -472,7 +472,9 @@ RenderWidgetHostViewBase* WebContentsViewMac::CreateViewForWidget(
           : new RenderWidgetHostViewMac(render_widget_host);
   if (delegate()) {
     view->SetDelegate(
-        delegate()->GetDelegateForHost(render_widget_host, /*is_popup=*/false));
+        delegate()
+            ->GetDelegateForHost(render_widget_host, /*is_popup=*/false)
+            .Get());
   }
 
   // Add the RenderWidgetHostView to the ui::Layer hierarchy.
@@ -524,7 +526,9 @@ RenderWidgetHostViewBase* WebContentsViewMac::CreateViewForChildWidget(
 
   if (delegate()) {
     view->SetDelegate(
-        delegate()->GetDelegateForHost(render_widget_host, /*is_popup=*/true));
+        delegate()
+            ->GetDelegateForHost(render_widget_host, /*is_popup=*/true)
+            .Get());
   }
   return view;
 }

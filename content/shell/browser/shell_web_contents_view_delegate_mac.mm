@@ -264,11 +264,11 @@ void ShellWebContentsViewDelegate::ActionPerformed(int tag) {
   }
 }
 
-NSObject<RenderWidgetHostViewMacDelegate>*
-ShellWebContentsViewDelegate::GetDelegateForHost(
+OwnedRWHVMacDelegate ShellWebContentsViewDelegate::GetDelegateForHost(
     content::RenderWidgetHost* render_widget_host,
     bool is_popup) {
-  return [[ShellRenderWidgetHostViewMacDelegate alloc] init];
+  return OwnedRWHVMacDelegate(
+      [[ShellRenderWidgetHostViewMacDelegate alloc] init]);
 }
 
 }  // namespace content

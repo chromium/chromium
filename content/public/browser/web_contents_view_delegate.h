@@ -7,22 +7,19 @@
 
 #include "build/build_config.h"
 
-#if defined(__OBJC__)
-#if BUILDFLAG(IS_MAC)
-#import <Cocoa/Cocoa.h>
-#endif
+#if BUILDFLAG(IS_MAC) && defined(__OBJC__)
+#import <Foundation/Foundation.h>
 #endif
 
+#include <memory>
 #include <optional>
 
 #include "base/functional/callback_forward.h"
 #include "content/common/content_export.h"
 #include "ui/gfx/native_ui_types.h"
 
-#if defined(__OBJC__)
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) && defined(__OBJC__)
 @protocol RenderWidgetHostViewMacDelegate;
-#endif
 #endif
 
 namespace content {
@@ -32,6 +29,29 @@ class RenderWidgetHost;
 class WebDragDestDelegate;
 struct ContextMenuParams;
 struct DropData;
+
+#if BUILDFLAG(IS_MAC)
+// Holds a `RenderWidgetHostViewMacDelegate` so it can be passed across pure C++
+// interfaces without double-declaration.
+class CONTENT_EXPORT OwnedRWHVMacDelegate {
+ public:
+  OwnedRWHVMacDelegate(const OwnedRWHVMacDelegate&) = delete;
+  OwnedRWHVMacDelegate& operator=(const OwnedRWHVMacDelegate&) = delete;
+  OwnedRWHVMacDelegate(OwnedRWHVMacDelegate&&);
+  OwnedRWHVMacDelegate& operator=(OwnedRWHVMacDelegate&&);
+  ~OwnedRWHVMacDelegate();
+
+#if defined(__OBJC__)
+  explicit OwnedRWHVMacDelegate(
+      NSObject<RenderWidgetHostViewMacDelegate>* delegate);
+  NSObject<RenderWidgetHostViewMacDelegate>* Get() const;
+#endif  // defined(__OBJC__)
+
+ private:
+  struct ObjCStorage;
+  std::unique_ptr<ObjCStorage> objc_storage_;
+};
+#endif  // BUILDFLAG(IS_MAC)
 
 // This interface allows a client to extend the functionality of the
 // WebContentsView implementation.
@@ -87,17 +107,12 @@ class CONTENT_EXPORT WebContentsViewDelegate {
   // Advance focus to the view that follows or precedes the WebContents.
   virtual bool TakeFocus(bool reverse);
 
-  // Returns a newly-created, autoreleased delegate for the
-  // RenderWidgetHostViewMac, to handle events on the responder chain.
-#if defined(__OBJC__)
 #if BUILDFLAG(IS_MAC)
-  virtual NSObject<RenderWidgetHostViewMacDelegate>* GetDelegateForHost(
+  // Returns a newly-created delegate for the RenderWidgetHostViewMac, to handle
+  // events on the responder chain.
+  virtual OwnedRWHVMacDelegate GetDelegateForHost(
       RenderWidgetHost* render_widget_host,
       bool is_popup);
-#endif
-#else
-  virtual void* GetDelegateForHost(RenderWidgetHost* render_widget_host,
-                                   bool is_popup);
 #endif
 
   // Performs the actions needed for a drop and then calls the completion

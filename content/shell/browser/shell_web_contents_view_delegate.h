@@ -38,7 +38,7 @@ class ShellWebContentsViewDelegate : public WebContentsViewDelegate {
 
 #if BUILDFLAG(IS_MAC)
   void ActionPerformed(int id);
-  NSObject<RenderWidgetHostViewMacDelegate>* GetDelegateForHost(
+  OwnedRWHVMacDelegate GetDelegateForHost(
       content::RenderWidgetHost* render_widget_host,
       bool is_popup) override;
 #endif

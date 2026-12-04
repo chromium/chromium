@@ -58,12 +58,6 @@ bool WebContentsViewDelegate::TakeFocus(bool reverse) {
   return false;
 }
 
-void* WebContentsViewDelegate::GetDelegateForHost(
-    RenderWidgetHost* render_widget_host,
-    bool is_popup) {
-  return nullptr;
-}
-
 void WebContentsViewDelegate::OnPerformingDrop(
     const DropData& drop_data,
     DropCompletionCallback callback) {
