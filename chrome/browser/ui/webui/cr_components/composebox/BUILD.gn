@@ -59,6 +59,7 @@ if (!is_android) {
       "//components/contextual_search:test_support",
       "//components/contextual_tasks/public",
       "//components/omnibox/browser:mojo_bindings",
+      "//components/omnibox/common:features",
       "//content/public/browser",
       "//content/test:test_support",
       "//testing/gmock",

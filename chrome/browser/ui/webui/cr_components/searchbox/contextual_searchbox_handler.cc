@@ -2260,9 +2260,11 @@ void ContextualSearchboxHandler::ComputeAndOpenQueryUrl(
     search_url_request_info->aim_entry_point = aim_entry_point;
     search_url_request_info->is_voice_search = is_voice_search;
 
-    // Do not keep tabs in composebox's 'future context to use' since this searchbox handler
-    // will be destroyed when this query is submitted and AIM/cobrowsing opens via
-    // `CreateSearchUrl`. Tabs are passed to cobrowse composebox through web contents instead.
+    // Do not keep tabs in composebox's 'future context to use' since this
+    // searchbox handler will be destroyed when this query is submitted and
+    // AIM/cobrowsing opens via `CreateSearchUrl`. Tabs are passed to cobrowse
+    // composebox through web contents instead.
+    auto weak_this = weak_ptr_factory_.GetWeakPtr();
     contextual_session_handle->CreateSearchUrl(
         std::move(search_url_request_info),
         base::BindOnce(
@@ -2272,7 +2274,10 @@ void ContextualSearchboxHandler::ComputeAndOpenQueryUrl(
                 self->ProcessContextAndOpenUrl(url, disposition);
               }
             },
-            weak_ptr_factory_.GetWeakPtr(), disposition));
+            weak_this, disposition));
+    if (!weak_this) {
+      return;
+    }
   }
 
   ClearFiles(/*should_block_auto_suggested_tabs=*/false,
@@ -2569,7 +2574,11 @@ void ContextualSearchboxHandler::ProcessContextAndOpenUrl(
       std::move(new_contextual_session_handle),
       std::move(new_input_state_model), std::move(selected_tab_ids));
 
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
   OpenUrl(url, disposition, std::move(navigation_handle_callback));
+  if (!weak_this) {
+    return;
+  }
   if (base::FeatureList::IsEnabled(omnibox::kContextManagementInComposebox)) {
     ClearFiles(/*should_block_auto_suggested_tabs=*/false,
                /*query_submitted=*/true);
