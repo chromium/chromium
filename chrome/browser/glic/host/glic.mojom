@@ -1526,6 +1526,11 @@ interface WebClientHandler {
   // Processes the counter-abuse verdict from the server.
   ProcessCounterAbuseVerdict(int32 tab_id, CounterAbuseVerdict? verdict);
 
+  // Notifies the host that one or more WebMCP script tool sets declared by page
+  // documents were withheld for a query, along with the coarse rejection
+  // reason. Documents without a `tab_id` are currently ignored.
+  ReportScriptToolRejections(array<ScriptToolRejection> rejections);
+
   // Called when the opt-in CTA is shown.
   OnOptinImpression();
 

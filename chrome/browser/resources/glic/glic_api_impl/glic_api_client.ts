@@ -133,6 +133,7 @@ import {                                     //
   pinCandidateToClient,                      //
   pinTabsOptionsToMojo,                      //
   replaceProperties,                         //
+  scriptToolRejectionsFromClient,            //
   sendTabToSelfDeviceToClient,               //
   sendTabToSelfRequestFromClient,            //
   tabContextOptionsFromClient,               //
@@ -766,8 +767,15 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
     this.handler.processCounterAbuseVerdict(idFromClient(tabId), mojoVerdict);
   }
 
-  reportScriptToolRejections(_rejections: ScriptToolRejection[]): void {
-    // TODO(b/567266220): Forward rejections to WebClientHandler.
+  reportScriptToolRejections(rejections: ScriptToolRejection[]): void {
+    if (!Array.isArray(rejections)) {
+      return;
+    }
+    const converted = scriptToolRejectionsFromClient(rejections);
+    if (converted.length === 0) {
+      return;
+    }
+    this.handler.reportScriptToolRejections(converted);
   }
 
   async closePanel(): Promise<void> {

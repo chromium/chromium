@@ -232,6 +232,8 @@ std::string_view ToString(GlicHostApiRequestId request_id) {
       return "SubscribeToActionFirstSuggestions";
     case GlicHostApiRequestId::kSendTabToSelf:
       return "SendTabToSelf";
+    case GlicHostApiRequestId::kReportScriptToolRejections:
+      return "ReportScriptToolRejections";
   }
   return "";
 }

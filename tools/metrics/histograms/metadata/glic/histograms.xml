@@ -96,6 +96,7 @@ chromium-metrics-reviews@google.com.
   <variant name="RecordSkillsWebClientEvent"/>
   <variant name="RefreshSignInCookies"/>
   <variant name="RegisterConversation"/>
+  <variant name="ReportScriptToolRejections"/>
   <variant name="ResizeWindow"/>
   <variant name="ResumeActorTask"/>
   <variant name="ScrollTo"/>

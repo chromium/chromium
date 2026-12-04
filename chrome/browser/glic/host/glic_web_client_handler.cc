@@ -50,6 +50,7 @@
 #include "chrome/browser/glic/host/glic_cookie_synchronizer.h"
 #include "chrome/browser/glic/host/glic_drive_picker_types.h"
 #include "chrome/browser/glic/host/glic_page_handler.h"
+#include "chrome/browser/glic/host/glic_script_tool_rejection_handler.h"
 #include "chrome/browser/glic/host/glic_skills_manager.h"
 #include "chrome/browser/glic/host/glic_synthetic_trial_manager.h"
 #include "chrome/browser/glic/host/glic_web_client_access.h"
@@ -1702,6 +1703,12 @@ class GlicWebClientHandler
         ui_manager->DisplayBlockingPage(resource);
       }
     }
+  }
+
+  void ReportScriptToolRejections(
+      std::vector<mojom::ScriptToolRejectionPtr> rejections) override {
+    LogApiRequest(GlicHostApiRequestId::kReportScriptToolRejections);
+    glic::ReportScriptToolRejections(*profile_, rejections);
   }
 
   void OnOptinImpression() override {

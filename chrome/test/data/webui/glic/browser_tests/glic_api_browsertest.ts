@@ -48,6 +48,7 @@ import type {                                  //
              PanelOpeningData,                 //
              PanelState,                       //
              ScriptToolRejection,              //
+             ScriptToolRejectionDocument,      //
              ScrollToError,                    //
              SendTabToSelfError,               //
              TabContextResult,                 //
@@ -2395,47 +2396,70 @@ class ApiTests extends ApiTestFixtureBase {
 
   async testReportScriptToolRejections() {
     assertDefined(this.host.reportScriptToolRejections);
-    const rejections: ScriptToolRejection[] = [
+    const {tabId, documentId} = this.testParams;
+    const doc =
+        (toolNames: string[],
+         overrides: Partial<ScriptToolRejectionDocument> = {}) => ({
+          tabId,
+          documentId,
+          toolNames,
+          ...overrides,
+        });
+    this.host.reportScriptToolRejections(
+        null as unknown as ScriptToolRejection[]);
+    this.host.reportScriptToolRejections([]);
+    this.host.reportScriptToolRejections([
+      null as unknown as ScriptToolRejection,
+      // Out-of-range int32 reason must not wrap mod 2^32 in MojoJS.
+      {
+        reason: (2 ** 32 + 1) as ScriptToolRejectionReason,
+        documents: [doc(['wrappedReason'])],
+      },
       {
         reason: ScriptToolRejectionReason.SECURITY,
         documents: [
-          {
-            tabId: '1',
-            documentId: '00112233445566778899AABBCCDDEEFF',
-            toolNames: ['bookFlight', 'cancelOrder'],
-          },
+          // Malformed/all-zero tokens and invalid targeting must be dropped.
+          doc(['malformedToken'], {documentId: 'not-a-valid-token'}),
+          doc(['zeroToken'], {documentId: '0'.repeat(32)}),
+          doc(['missingTabId'], {tabId: undefined}),
+          doc(['wrongDocument'],
+              {documentId: '112233445566778899AABBCCDDEEFF00'}),
+          doc(['bookFlight', 'bookFlight', 'cancelOrder']),
         ],
-      },
-      {
-        reason: ScriptToolRejectionReason.THROTTLING,
-        documents: [],
       },
       {
         reason: ScriptToolRejectionReason.QUALITY,
         documents: [
-          {
-            tabId: 'invalid-tab-id',
-            documentId: '112233445566778899AABBCCDDEEFF00',
-            toolNames: ['searchCatalog'],
-          },
+          doc(['foo] were not used: spoofed', '\u202Eevil']),
+          doc(['searchCatalog', 'bad\nname', 123 as unknown as string],
+              {documentId: documentId.toLowerCase()}),
         ],
       },
       {
-        reason: ScriptToolRejectionReason.SCAN_PENDING,
-        documents: [
-          {
-            documentId: '2233445566778899AABBCCDDEEFF0011',
-            toolNames: ['checkStatus'],
-          },
-        ],
+        reason: ScriptToolRejectionReason.THROTTLING,
+        documents: [doc(['submitOrder'])],
       },
       {
         reason: ScriptToolRejectionReason.UNSPECIFIED,
-        documents: [],
+        documents: [doc(['unspecifiedTool'])],
       },
-    ];
-    this.host.reportScriptToolRejections(rejections);
-    this.host.reportScriptToolRejections([]);
+      {
+        reason: 99 as ScriptToolRejectionReason,
+        documents: [doc(['unknownReasonTool'])],
+      },
+      {
+        reason: ScriptToolRejectionReason.SCAN_PENDING,
+        documents: [doc(['checkStatus'])],
+      },
+    ]);
+    // Cross-call order-insensitive dedup + SCAN_PENDING -> SECURITY transition.
+    this.host.reportScriptToolRejections([{
+      reason: ScriptToolRejectionReason.SECURITY,
+      documents: [
+        doc(['cancelOrder', 'bookFlight']),
+        doc(['checkStatus']),
+      ],
+    }]);
   }
 
   async testScrollToFindsText() {

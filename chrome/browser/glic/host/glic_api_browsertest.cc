@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/command_line.h"
 #include "base/containers/linear_find.h"
@@ -136,6 +137,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/memory_coordinator_browsertest_util.h"
+#include "content/public/test/test_devtools_protocol_client.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "google_apis/gaia/gaia_auth_util.h"
 #include "mojo/public/cpp/base/big_buffer.h"
@@ -4078,8 +4080,76 @@ IN_PROC_BROWSER_TEST_P(
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testReportScriptToolRejections) {
+  class ScopedAuditsClient : public content::TestDevToolsProtocolClient {
+   public:
+    explicit ScopedAuditsClient(content::WebContents* contents) {
+      AttachToWebContents(contents);
+      SendCommandSync("Audits.enable");
+    }
+    ~ScopedAuditsClient() override { DetachProtocolClient(); }
+
+    bool HasWebMCPRejectionIssue() const {
+      return HasExistingNotificationMatching([](const base::DictValue& n) {
+        return n.FindStr("method") == "Audits.issueAdded" &&
+               n.FindStrByDottedPath("params.issue.code") ==
+                   "WebMCPToolRejectionIssue";
+      });
+    }
+  };
+
+  glic::GlicHistogramTester histogram_tester;
+
   ASSERT_OK(OpenGlicForActiveTab());
-  ExecuteJsTest();
+  content::WebContents* active_contents =
+      GetTabListInterface()->GetActiveTab()->GetContents();
+  content::RenderFrameHost* active_rfh = active_contents->GetPrimaryMainFrame();
+  std::optional<std::string> document_id =
+      optimization_guide::DocumentIdentifierUserData::GetDocumentIdentifier(
+          active_rfh->GetGlobalFrameToken());
+  ASSERT_TRUE(document_id.has_value());
+  const std::string active_frame_id =
+      active_rfh->GetDevToolsFrameToken().ToString();
+
+  ScopedAuditsClient devtools_client(active_contents);
+
+  base::DictValue params;
+  params.Set("tabId", base::NumberToString(GetTabId(active_contents)));
+  params.Set("documentId", *document_id);
+
+  ExecuteJsTest({.params = base::Value(std::move(params))});
+
+  auto is_webmcp_rejection_issue = [](const base::DictValue& notification) {
+    return notification.FindStrByDottedPath("issue.code") ==
+           "WebMCPToolRejectionIssue";
+  };
+  auto expect_issue = [&](std::string_view expected_reason,
+                          base::ListValue expected_tool_names) {
+    base::DictValue notification = devtools_client.WaitForMatchingNotification(
+        "Audits.issueAdded", base::BindRepeating(is_webmcp_rejection_issue));
+    EXPECT_EQ(notification.FindStrByDottedPath(
+                  "issue.details.webMCPToolRejectionIssueDetails.reason"),
+              expected_reason);
+    EXPECT_EQ(notification.FindStrByDottedPath(
+                  "issue.details.webMCPToolRejectionIssueDetails.frameId"),
+              active_frame_id);
+    const base::ListValue* tool_names = notification.FindListByDottedPath(
+        "issue.details.webMCPToolRejectionIssueDetails.toolNames");
+    ASSERT_TRUE(tool_names);
+    EXPECT_EQ(*tool_names, expected_tool_names);
+  };
+
+  expect_issue("Security",
+               base::ListValue().Append("bookFlight").Append("cancelOrder"));
+  expect_issue("Quality", base::ListValue().Append("searchCatalog"));
+  expect_issue("Throttling", base::ListValue().Append("submitOrder"));
+  expect_issue("Unspecified", base::ListValue().Append("unspecifiedTool"));
+  expect_issue("Unspecified", base::ListValue().Append("unknownReasonTool"));
+  expect_issue("ScanPending", base::ListValue().Append("checkStatus"));
+  expect_issue("Security", base::ListValue().Append("checkStatus"));
+  histogram_tester.ExpectBucketCount(
+      "Glic.Api.RequestCounts.ReportScriptToolRejections",
+      mojom::GlicRequestEvent::kRequestReceived, 2);
+  EXPECT_FALSE(devtools_client.HasWebMCPRejectionIssue());
 }
 
 // TODO(harringtond): Flaky on windows.

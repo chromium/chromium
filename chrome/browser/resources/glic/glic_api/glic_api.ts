@@ -1486,7 +1486,7 @@ export declare interface GlicBrowserHost {
   /**
    * Notifies the host that one or more WebMCP script tool sets declared by page
    * documents were withheld for a query, along with the coarse rejection
-   * reason.
+   * reason. Documents without a tabId are currently ignored.
    */
   reportScriptToolRejections?(rejections: ScriptToolRejection[]): void;
 
