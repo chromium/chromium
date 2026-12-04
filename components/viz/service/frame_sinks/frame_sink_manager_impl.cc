@@ -495,8 +495,11 @@ void FrameSinkManagerImpl::RegisterFrameSinkHierarchy(
   FrameSinkSourceMapping& mapping = frame_sink_source_map_[child_frame_sink_id];
   mapping.parent.emplace_back(parent_frame_sink_id);
 
-  // Now the hierarchy has been updated, update throttling.
-  UpdateThrottling();
+  // Now the hierarchy has been updated, update throttling if any
+  // hierarchy-dependent throttling or capture rule is active.
+  if (HasThrottlingState()) {
+    UpdateThrottling();
+  }
 
   for (auto& observer : observer_list_) {
     observer.OnRegisteredFrameSinkHierarchy(parent_frame_sink_id,
@@ -558,8 +561,11 @@ void FrameSinkManagerImpl::UnregisterFrameSinkHierarchy(
                                               child_frame_sink_id);
   }
 
-  // Now the hierarchy has been updated, update throttling.
-  UpdateThrottling();
+  // Now the hierarchy has been updated, update throttling if any
+  // hierarchy-dependent throttling or capture rule is active.
+  if (HasThrottlingState()) {
+    UpdateThrottling();
+  }
 
   // Delete the FrameSinkSourceMapping for |parent_frame_sink_id| if empty.
   if (mapping.children.empty() && mapping.parent.empty() && !mapping.source) {
@@ -1387,6 +1393,10 @@ void FrameSinkManagerImpl::UpdateThrottling() {
   }
 
   ApplyThrottlingRules(frame_sink_ids_to_throttle_, captured_frame_sink_ids_);
+}
+
+bool FrameSinkManagerImpl::HasThrottlingState() const {
+  return ThrottleIntervalHasEffect() || !captured_frame_sink_ids_.empty();
 }
 
 bool FrameSinkManagerImpl::ThrottleIntervalHasEffect() const {

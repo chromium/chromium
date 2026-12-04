@@ -560,6 +560,12 @@ class VIZ_SERVICE_EXPORT FrameSinkManagerImpl
   void ApplyThrottlingRules(const base::flat_set<FrameSinkId>& throttled_roots,
                             const base::flat_set<FrameSinkId>& captured_roots);
 
+  // Returns true if a hierarchy change can affect throttling: a per-frame-sink
+  // throttle has effect, or a frame sink is being captured. Global-only
+  // throttling is already applied to every frame sink independently of
+  // hierarchy.
+  bool HasThrottlingState() const;
+
   // Check to see if |throttle_interval_| has any effect. It has none if there
   // are no frame sinks to apply it to, or if |global_throttle_interval_| is
   // longer, because the longer interval wins.

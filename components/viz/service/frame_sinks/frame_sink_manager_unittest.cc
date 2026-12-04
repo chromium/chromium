@@ -1101,6 +1101,35 @@ TEST_F(FrameSinkManagerTest, ThrottleUponHierarchyChange) {
                                          client_b->frame_sink_id());
 }
 
+// A frame sink that joins or leaves a captured hierarchy picks up or drops the
+// capture exemption, even when no throttle is requested.
+TEST_F(FrameSinkManagerTest, CaptureExemptionUponHierarchyChange) {
+  // root -> A, with B on its own.
+  auto root = CreateCompositorFrameSinkSupport(kFrameSinkIdRoot);
+  auto client_a = CreateCompositorFrameSinkSupport(kFrameSinkIdA);
+  auto client_b = CreateCompositorFrameSinkSupport(kFrameSinkIdB);
+  manager_->RegisterFrameSinkHierarchy(kFrameSinkIdRoot, kFrameSinkIdA);
+
+  CapturableFrameSink* capturable_frame_sink =
+      FindCapturableFrameSink(kFrameSinkIdA);
+  capturable_frame_sink->OnClientCaptureStarted();
+  VerifyAllowThrottling(false, {kFrameSinkIdA});
+  VerifyAllowThrottling(true, {kFrameSinkIdRoot, kFrameSinkIdB});
+
+  manager_->RegisterFrameSinkHierarchy(kFrameSinkIdA, kFrameSinkIdB);
+  VerifyAllowThrottling(false, {kFrameSinkIdA, kFrameSinkIdB});
+  VerifyAllowThrottling(true, {kFrameSinkIdRoot});
+
+  manager_->UnregisterFrameSinkHierarchy(kFrameSinkIdA, kFrameSinkIdB);
+  VerifyAllowThrottling(false, {kFrameSinkIdA});
+  VerifyAllowThrottling(true, {kFrameSinkIdRoot, kFrameSinkIdB});
+
+  capturable_frame_sink->OnClientCaptureStopped();
+  VerifyAllowThrottling(true, {kFrameSinkIdRoot, kFrameSinkIdA, kFrameSinkIdB});
+
+  manager_->UnregisterFrameSinkHierarchy(kFrameSinkIdRoot, kFrameSinkIdA);
+}
+
 TEST_F(FrameSinkManagerTest, EvictRootSurfaceId) {
   manager_->RegisterFrameSinkId(kFrameSinkIdRoot, true /* report_activation */);
 
