@@ -6,7 +6,7 @@
 #define ASH_WM_WINDOW_POSITIONING_UTILS_H_
 
 #include "ash/ash_export.h"
-#include "ash/display/screen_orientation_controller.h"
+#include "chromeos/ui/base/display_util.h"
 
 namespace aura {
 class Window;
