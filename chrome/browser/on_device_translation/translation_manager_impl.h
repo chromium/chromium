@@ -17,9 +17,9 @@
 #include "base/types/expected.h"
 #include "base/types/pass_key.h"
 #include "components/component_updater/component_updater_service.h"
-#include "components/on_device_translation/public/mojom/translator.mojom.h"
 #include "components/on_device_translation/service_controller.h"
 #include "components/on_device_translation/service_controller_manager.h"
+#include "components/on_device_translation/translator.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_download_progress_manager.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/render_frame_host.h"
@@ -45,7 +45,8 @@ class ServiceControllerManager;
 // is owned by a SupportsUserData (DocumentAssociatedData for frames,
 // DedicatedWorkerHost, SharedWorkerHost and ServiceWorkerHost).
 class TranslationManagerImpl : public base::SupportsUserData::Data,
-                               public blink::mojom::TranslationManager {
+                               public blink::mojom::TranslationManager,
+                               public Translator::Delegate {
  public:
   TranslationManagerImpl(
       base::PassKey<TranslationManagerImpl>,
@@ -149,9 +150,21 @@ class TranslationManagerImpl : public base::SupportsUserData::Data,
       const std::string& target_language,
       std::unique_ptr<optimization_guide::OnDeviceModelDownloadProgressManager>
           model_download_progress_manager,
-      base::expected<mojo::PendingRemote<mojom::OnDeviceTranslator>,
-                     OnDeviceTranslationController::CreateTranslatorError>
+      base::expected<void, OnDeviceTranslationController::CreateTranslatorError>
           result);
+
+  // `Translator::Delegate` implementation.
+  bool CanTranslate() override;
+  void Translate(
+      const std::string& source_lang,
+      const std::string& target_lang,
+      const std::string& input,
+      OnDeviceTranslationController::TranslateCallback callback) override;
+  void SplitSentences(
+      const std::string& source_lang,
+      const std::string& target_lang,
+      const std::string& input,
+      OnDeviceTranslationController::SplitSentencesCallback callback) override;
 
   // `blink::mojom::TranslationManager` implementation.
   void CreateTranslator(

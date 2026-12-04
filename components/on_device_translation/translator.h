@@ -10,12 +10,13 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
-#include "base/functional/callback.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/types/expected.h"
 #include "components/on_device_translation/input_budget.h"
-#include "components/on_device_translation/public/mojom/translator.mojom.h"
+#include "components/on_device_translation/service_controller.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/bindings/remote_set.h"
@@ -28,15 +29,31 @@ namespace on_device_translation {
 // exposes the `Translate()` method to do translation.
 class Translator : public blink::mojom::Translator {
  public:
+  // Host interface for policy checks and routing calls to the translation
+  // service. Must outlive the `Translator`.
+  class Delegate {
+   public:
+    virtual ~Delegate() = default;
+
+    virtual bool CanTranslate() = 0;
+    virtual void Translate(
+        const std::string& source_lang,
+        const std::string& target_lang,
+        const std::string& input,
+        OnDeviceTranslationController::TranslateCallback callback) = 0;
+    virtual void SplitSentences(
+        const std::string& source_lang,
+        const std::string& target_lang,
+        const std::string& input,
+        OnDeviceTranslationController::SplitSentencesCallback callback) = 0;
+  };
+
   // `input_budget` is shared by the translators of an origin, and limits the
   // input that waits for the translation service. Null means no limit.
-  Translator(
-      const base::RepeatingCallback<bool()>& can_translate_callback,
-      const std::string& source_lang,
-      const std::string& target_lang,
-      mojo::PendingRemote<on_device_translation::mojom::OnDeviceTranslator>
-          remote,
-      scoped_refptr<InputBudget> input_budget);
+  Translator(Delegate& delegate,
+             const std::string& source_lang,
+             const std::string& target_lang,
+             scoped_refptr<InputBudget> input_budget);
 
   Translator(const Translator&) = delete;
   Translator& operator=(const Translator&) = delete;
@@ -53,23 +70,23 @@ class Translator : public blink::mojom::Translator {
           pending_responder) override;
 
  private:
-  using ServiceRemote =
-      base::RefCountedData<mojo::Remote<mojom::OnDeviceTranslator>>;
-
-  // Holds the service pipe and input budget reservation while a translation
-  // call waits for the service to reply.
-  struct InFlightCall;
+  // Holds the input budget reservation while a translation call waits for the
+  // service to reply.
+  using InFlightCall = base::RefCountedData<InputBudget::Reservation>;
 
   // Callback for on_device_translation chunks requested by TranslateStreaming.
-  void TranslateStreamingCallback(scoped_refptr<InFlightCall> call,
-                                  mojo::RemoteSetElementId responder_id,
-                                  int total_translations,
-                                  const std::optional<std::string>& output);
+  void TranslateStreamingCallback(
+      scoped_refptr<InFlightCall> call,
+      mojo::RemoteSetElementId responder_id,
+      int total_translations,
+      base::expected<std::string, OnDeviceTranslationController::TranslateError>
+          result);
   // Callback for `SplitSentences` that invokes `Translate` on each sentence.
   void SplitSentencesCallback(
       mojo::Remote<blink::mojom::ModelStreamingResponder> responder,
       scoped_refptr<InFlightCall> call,
-      const std::vector<std::string>& sentences);
+      base::expected<std::vector<std::string>,
+                     OnDeviceTranslationController::TranslateError> result);
   // Reserves the size of `input` in `input_budget_`, then sends it to the
   // service. The call can wait in the browser for the budget.
   void ReserveInputAndSend(
@@ -94,10 +111,9 @@ class Translator : public blink::mojom::Translator {
       const std::string& input,
       mojo::Remote<blink::mojom::ModelStreamingResponder>& responder);
 
-  base::RepeatingCallback<bool()> can_translate_callback_;
+  const raw_ref<Delegate> delegate_;
   const std::string source_lang_;
   const std::string target_lang_;
-  scoped_refptr<ServiceRemote> service_;
   mojo::RemoteSet<blink::mojom::ModelStreamingResponder> responder_set_;
   // The number of remaining Translate callbacks expected for each responder.
   base::flat_map<mojo::RemoteSetElementId, int> pending_translations_;

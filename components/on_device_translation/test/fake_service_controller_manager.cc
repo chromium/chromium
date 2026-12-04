@@ -18,14 +18,6 @@ FakeServiceControllerManager::FakeServiceControllerManager(
       local_state_(local_state) {}
 
 FakeServiceControllerManager::~FakeServiceControllerManager() = default;
-void FakeServiceControllerManager::CreateTranslator(
-    const url::Origin& origin,
-    const std::string& source_lang,
-    const std::string& target_lang,
-    OnDeviceTranslationController::CreateTranslatorCallback callback) {
-  service_controllers_.at(origin)->CreateTranslator(source_lang, target_lang,
-                                                    std::move(callback));
-}
 
 void FakeServiceControllerManager::CanTranslate(
     const url::Origin& origin,

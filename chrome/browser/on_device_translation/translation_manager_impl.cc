@@ -16,6 +16,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/trace_event/trace_event.h"
+#include "base/types/expected.h"
 #include "build/build_config.h"
 #include "chrome/browser/on_device_translation/service_controller_manager_factory.h"
 #include "components/component_updater/component_updater_service.h"
@@ -427,8 +428,7 @@ void TranslationManagerImpl::CreateTranslatorImpl(
     const std::string& target_language,
     std::unique_ptr<optimization_guide::OnDeviceModelDownloadProgressManager>
         model_download_progress_manager,
-    base::expected<mojo::PendingRemote<mojom::OnDeviceTranslator>,
-                   OnDeviceTranslationController::CreateTranslatorError>
+    base::expected<void, OnDeviceTranslationController::CreateTranslatorError>
         result) {
   TranslationManagerCreateTranslatorClient* client =
       pending_clients_.Get(client_id);
@@ -446,16 +446,11 @@ void TranslationManagerImpl::CreateTranslatorImpl(
     return;
   }
   mojo::PendingRemote<::blink::mojom::Translator> blink_remote;
+  // Safe because `translators_` is owned by `this` and destroyed before
+  // `TranslationManagerImpl` and its `Translator::Delegate` subobject.
   translators_.Add(
-      std::make_unique<Translator>(
-          base::BindRepeating(
-              [](base::WeakPtr<content::BrowserContext> browser_context) {
-                return browser_context &&
-                       IsTranslatorAllowed(browser_context.get());
-              },
-              browser_context_),
-          source_language, target_language, std::move(result.value()),
-          GetServiceManager().GetInputBudget(origin_)),
+      std::make_unique<Translator>(*this, source_language, target_language,
+                                   GetServiceManager().GetInputBudget(origin_)),
       blink_remote.InitWithNewPipeAndPassReceiver());
   const int max_input_size = kTranslationAPIMaxInputSizeBytes.Get();
   const std::optional<uint64_t> input_quota =
@@ -476,6 +471,38 @@ void TranslationManagerImpl::CreateTranslatorImpl(
   if (!HasInitializedTranslator(source_language, target_language)) {
     SetInitializedTranslation(source_language, target_language);
   }
+}
+
+bool TranslationManagerImpl::CanTranslate() {
+  return browser_context_ && IsTranslatorAllowed(browser_context_.get());
+}
+
+void TranslationManagerImpl::Translate(
+    const std::string& source_lang,
+    const std::string& target_lang,
+    const std::string& input,
+    OnDeviceTranslationController::TranslateCallback callback) {
+  if (!browser_context_) {
+    std::move(callback).Run(base::unexpected(
+        OnDeviceTranslationController::TranslateError::kServiceCrashed));
+    return;
+  }
+  GetServiceManager().Translate(origin_, source_lang, target_lang, input,
+                                std::move(callback));
+}
+
+void TranslationManagerImpl::SplitSentences(
+    const std::string& source_lang,
+    const std::string& target_lang,
+    const std::string& input,
+    OnDeviceTranslationController::SplitSentencesCallback callback) {
+  if (!browser_context_) {
+    std::move(callback).Run(base::unexpected(
+        OnDeviceTranslationController::TranslateError::kServiceCrashed));
+    return;
+  }
+  GetServiceManager().SplitSentences(origin_, source_lang, target_lang, input,
+                                     std::move(callback));
 }
 
 void TranslationManagerImpl::CreateTranslator(
@@ -555,7 +582,7 @@ void TranslationManagerImpl::CreateTranslator(
     }
   }
 
-  GetServiceManager().CreateTranslator(
+  GetServiceManager().PrepareTranslator(
       origin_, source_language, target_language,
       base::BindOnce(&TranslationManagerImpl::CreateTranslatorImpl,
                      weak_ptr_factory_.GetWeakPtr(), client_id,

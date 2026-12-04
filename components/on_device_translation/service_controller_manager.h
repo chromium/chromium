@@ -47,14 +47,6 @@ class ServiceControllerManager : public KeyedService {
   ServiceControllerManager(const ServiceControllerManager&) = delete;
   ServiceControllerManager& operator=(const ServiceControllerManager&) = delete;
 
-  // Creates a translator class that implements `mojom::Translator` for the
-  // given language pair.
-  virtual void CreateTranslator(
-      const url::Origin& origin,
-      const std::string& source_lang,
-      const std::string& target_lang,
-      OnDeviceTranslationController::CreateTranslatorCallback callback);
-
   // Prepares the service and caches a controller-owned translator pipe for
   // `(source_lang, target_lang)` without handing out a pipe to the caller.
   virtual void PrepareTranslator(

@@ -17,7 +17,6 @@
 
 #include <limits>
 #include <memory>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -28,8 +27,6 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
-#include "base/memory/ref_counted.h"
-#include "base/memory/scoped_refptr.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
@@ -55,7 +52,6 @@
 #include "components/on_device_translation/installer.h"
 #include "components/on_device_translation/public/language_pack.h"
 #include "components/on_device_translation/service/test/test_util.h"
-#include "components/on_device_translation/service_controller.h"
 #include "components/on_device_translation/service_controller_manager.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
@@ -525,17 +521,17 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
             "en to es: hello");
 }
 
-// Tests that a new translator works after the translation service crashes.
+// Tests that an existing translator transparently restarts the service after
+// the translation service crashes.
 IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
                        ServiceCrashWhileTranslating) {
   // "CAUSE_CRASH" makes the mock library crash the service process.
   EXPECT_THAT(CreateAndTranslate("en", "es", "CAUSE_CRASH"),
               EvalJsResult::ErrorIs(
                   HasSubstr("UnknownError: Other generic failures occurred.")));
-  EXPECT_THAT(content::EvalJs(GetWebContents(),
-                              "window._translator.translate('hello')"),
-              EvalJsResult::ErrorIs(
-                  HasSubstr("UnknownError: Other generic failures occurred.")));
+  EXPECT_EQ(content::EvalJs(GetWebContents(),
+                            "window._translator.translate('hello')"),
+            "en to es: hello");
 
   EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
 }
@@ -1035,14 +1031,28 @@ class OnDeviceTranslationServiceLimitBrowserTest
 IN_PROC_BROWSER_TEST_F(OnDeviceTranslationServiceLimitBrowserTest,
                        ExceedServiceCountLimit) {
   ASSERT_EQ(GetTranslationAPIMaxServiceCount(), 2u);
-  installer().InstallLanguagePackNow(LanguagePackKey::kEn_Es);
+  installer().set_language_pack_behavior(LanguagePackBehavior::kWait);
 
+  // Start pending downloads sequentially so each iframe consumes its own
+  // transient user activation before the next iframe grants one. Wait for the
+  // frame-tree activation consume IPC as well as the install request so a
+  // late consume IPC cannot clear the next iframe's activation.
   content::RenderFrameHost* frame0 = AddIframe(0);
-  content::RenderFrameHost* frame1 = AddIframe(1);
-  EXPECT_EQ(CreateAndTranslate("en", "es", "hello", frame0), "en to es: hello");
-  EXPECT_EQ(CreateAndTranslate("en", "es", "hello", frame1), "en to es: hello");
+  StartCreate("en", "es", frame0);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return installer().requested_language_packs().size() == 1u &&
+           !frame0->HasTransientUserActivation();
+  }));
 
-  // A third origin can't get a service while the others have translators.
+  content::RenderFrameHost* frame1 = AddIframe(1);
+  StartCreate("en", "ja", frame1);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return installer().requested_language_packs().size() == 2u &&
+           !frame1->HasTransientUserActivation();
+  }));
+
+  // While both service slots are busy waiting on downloads, a third origin
+  // cannot get a service.
   content::RenderFrameHost* frame2 = AddIframe(2);
   std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
       ObserveConsole("The translation service count exceeded the limitation.");
@@ -1051,34 +1061,30 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationServiceLimitBrowserTest,
               EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
   EXPECT_TRUE(console_observer->Wait());
 
-  // Once frame 0's translator disconnects, origin 0's controller enters its
-  // idle window while the service process keeps running. Wait for that
-  // disconnect to reach the browser so `HasRoomFor()` allows frame 2 to
-  // reclaim origin 0's warm idle service.
-  RemoveIframe(0);
-  ASSERT_TRUE(base::test::RunUntil([&] {
-    auto can_result = base::MakeRefCounted<base::RefCountedData<
-        std::optional<OnDeviceTranslationController::CanTranslateResult>>>();
-    GetServiceControllerManager()->CanTranslate(
-        GetIframeOrigin(2), "en", "es",
-        base::BindOnce(
-            [](scoped_refptr<base::RefCountedData<std::optional<
-                   OnDeviceTranslationController::CanTranslateResult>>> out,
-               OnDeviceTranslationController::CanTranslateResult result) {
-              out->data = result;
-            },
-            can_result));
-    // `FixedPathLibrarySource::Load()` and `CanTranslateImpl()` run
-    // synchronously once `kEn_Es` is installed.
-    CHECK(can_result->data.has_value());
-    return can_result->data ==
-           OnDeviceTranslationController::CanTranslateResult::kReadily;
-  }));
+  // Finish the pending downloads and translate in both iframes so both
+  // services start running and then become idle.
+  installer().InstallLanguagePackNow(LanguagePackKey::kEn_Es);
+  installer().InstallLanguagePackNow(LanguagePackKey::kEn_Ja);
+  EXPECT_EQ(content::EvalJs(frame0,
+                            "window._createPromise.then(t => {"
+                            "  window._translator = t;"
+                            "  return t.translate('hello');"
+                            "})"),
+            "en to es: hello");
+  EXPECT_EQ(content::EvalJs(frame1,
+                            "window._createPromise.then(t => {"
+                            "  window._translator = t;"
+                            "  return t.translate('hello');"
+                            "})"),
+            "en to ja: hello");
 
-  // `availability()` reports available while keeping origin 0's warm idle
-  // service running; `create()` then evicts origin 0's controller on demand.
+  // Both services are warm and idle (10m timeout). `availability()` reports
+  // available while keeping origin 0's service running; `create()` then evicts
+  // the least-recently-used idle service (origin 0) on demand.
   EXPECT_TRUE(
       GetServiceControllerManager()->IsServiceRunning(GetIframeOrigin(0)));
+  EXPECT_TRUE(
+      GetServiceControllerManager()->IsServiceRunning(GetIframeOrigin(1)));
   EXPECT_EQ(GetAvailability("en", "es", frame2), "available");
   EXPECT_TRUE(
       GetServiceControllerManager()->IsServiceRunning(GetIframeOrigin(0)));
@@ -1089,9 +1095,19 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationServiceLimitBrowserTest,
       GetServiceControllerManager()->IsServiceRunning(GetIframeOrigin(1)));
   EXPECT_TRUE(
       GetServiceControllerManager()->IsServiceRunning(GetIframeOrigin(2)));
+
+  // Origin 0's existing JS translator restarts its service transparently,
+  // evicting the now-LRU idle service (origin 1).
+  EXPECT_EQ(content::EvalJs(frame0, "window._translator.translate('again')"),
+            "en to es: again");
+  EXPECT_TRUE(
+      GetServiceControllerManager()->IsServiceRunning(GetIframeOrigin(0)));
+  EXPECT_FALSE(
+      GetServiceControllerManager()->IsServiceRunning(GetIframeOrigin(1)));
 }
 
-// Tests that a service stops after its idle timeout once it has no translator.
+// Tests that a service stops after its idle timeout even while a JS translator
+// remains alive, and transparently restarts on the next translation.
 class OnDeviceTranslationServiceIdleTimeoutBrowserTest
     : public OnDeviceTranslationPlatformBrowserTest {
  public:
@@ -1102,19 +1118,22 @@ class OnDeviceTranslationServiceIdleTimeoutBrowserTest
 };
 
 IN_PROC_BROWSER_TEST_F(OnDeviceTranslationServiceIdleTimeoutBrowserTest,
-                       ServiceEndsWithoutTranslator) {
+                       ServiceEndsWhenIdle) {
   EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
-  ASSERT_TRUE(GetServiceControllerManager()->IsServiceRunning(GetTestOrigin()));
 
-  ASSERT_TRUE(
-      content::ExecJs(GetWebContents(), "window._translator.destroy();"));
+  // The service shuts down once idle even though `window._translator` is still
+  // alive.
   ASSERT_TRUE(base::test::RunUntil([&] {
     return !GetServiceControllerManager()->IsServiceRunning(GetTestOrigin());
   }));
 
-  // The next translator starts a new service.
-  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
-  EXPECT_TRUE(GetServiceControllerManager()->IsServiceRunning(GetTestOrigin()));
+  // Calling `translate()` on the existing translator restarts the service.
+  EXPECT_EQ(content::EvalJs(GetWebContents(),
+                            "window._translator.translate('world')"),
+            "en to es: world");
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !GetServiceControllerManager()->IsServiceRunning(GetTestOrigin());
+  }));
 }
 
 // Tests that the service unloads the model of an idle translator, and loads it

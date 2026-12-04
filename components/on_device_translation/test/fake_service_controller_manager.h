@@ -24,13 +24,6 @@ class FakeServiceControllerManager : public ServiceControllerManager {
   FakeServiceControllerManager(const FakeServiceControllerManager&) = delete;
   FakeServiceControllerManager& operator=(const FakeServiceControllerManager&) =
       delete;
-  // Creates a translator class that implements `mojom::Translator` for the
-  // given language pair.
-  void CreateTranslator(const url::Origin& origin,
-                        const std::string& source_lang,
-                        const std::string& target_lang,
-                        OnDeviceTranslationController::CreateTranslatorCallback
-                            callback) override;
 
   // Checks if the translate service can do translation from `source_lang` to
   // `target_lang`.

@@ -26,8 +26,9 @@ extern const base::FeatureParam<std::string>
 inline constexpr size_t kTranslationAPILibraryVersionStringSize = 14;
 
 // The duration that the OnDeviceTranslation service stays warm after its last
-// translator closes before it is terminated (unless memory pressure ends it
-// earlier). Zero terminates the service immediately once no translators remain.
+// translator call or external translator ends before it is terminated (unless
+// memory pressure ends it earlier). Zero terminates the service immediately
+// once idle.
 extern const base::FeatureParam<base::TimeDelta>
     kTranslationAPIServiceIdleTimeout;
 

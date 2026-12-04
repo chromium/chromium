@@ -10,17 +10,17 @@
 #include <utility>
 #include <vector>
 
-#include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_split.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "components/on_device_translation/input_budget.h"
-#include "components/on_device_translation/public/mojom/translator.mojom.h"
-#include "components/on_device_translation/test/fake_translator.h"
+#include "components/on_device_translation/service_controller.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -78,6 +78,50 @@ class TestResponder : public blink::mojom::ModelStreamingResponder {
   blink::mojom::QuotaErrorInfoPtr quota_error_info_;
 };
 
+class FakeTranslatorDelegate : public Translator::Delegate {
+ public:
+  FakeTranslatorDelegate() = default;
+  ~FakeTranslatorDelegate() override = default;
+
+  bool CanTranslate() override { return true; }
+
+  void Translate(
+      const std::string& /*source_lang*/,
+      const std::string& /*target_lang*/,
+      const std::string& input,
+      OnDeviceTranslationController::TranslateCallback callback) override {
+    ++call_count_;
+    if (next_result_.has_value()) {
+      std::move(callback).Run(*next_result_);
+      return;
+    }
+    std::move(callback).Run("Translated: " + input);
+  }
+
+  void SplitSentences(
+      const std::string& /*source_lang*/,
+      const std::string& /*target_lang*/,
+      const std::string& input,
+      OnDeviceTranslationController::SplitSentencesCallback callback) override {
+    std::move(callback).Run(base::SplitString(
+        input, ".?!", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY));
+  }
+
+  void set_next_result(
+      base::expected<std::string, OnDeviceTranslationController::TranslateError>
+          result) {
+    next_result_ = std::move(result);
+  }
+
+  int call_count() const { return call_count_; }
+
+ private:
+  int call_count_ = 0;
+  std::optional<
+      base::expected<std::string, OnDeviceTranslationController::TranslateError>>
+      next_result_;
+};
+
 class TranslatorTest : public testing::Test {
  protected:
   void SetMaxInputSize(int max_input_size) {
@@ -88,15 +132,12 @@ class TranslatorTest : public testing::Test {
   }
 
   void CreateTranslator() {
-    mojo::PendingRemote<mojom::OnDeviceTranslator> remote;
-    fake_translator_.emplace(remote.InitWithNewPipeAndPassReceiver());
-    translator_.emplace(base::BindRepeating([] { return true; }), "en", "es",
-                        std::move(remote), /*input_budget=*/nullptr);
+    translator_.emplace(delegate_, "en", "es", /*input_budget=*/nullptr);
   }
 
   base::test::ScopedFeatureList feature_list_;
   base::test::SingleThreadTaskEnvironment task_environment_;
-  std::optional<FakeTranslator> fake_translator_;
+  FakeTranslatorDelegate delegate_;
   std::optional<Translator> translator_;
 };
 
@@ -148,27 +189,73 @@ TEST_F(TranslatorTest, NoLimitWhenTurnedOff) {
   EXPECT_FALSE(responder.error());
 }
 
-// A translation service that holds each call until the test answers it.
-class HoldingTranslator : public mojom::OnDeviceTranslator {
+TEST_F(TranslatorTest, RecoversAfterServiceLimitAndServiceCrash) {
+  using TranslateError = OnDeviceTranslationController::TranslateError;
+  CreateTranslator();
+
+  // Exceeding the service count fails one call without poisoning the
+  // translator, so the next call succeeds once a slot frees up.
+  delegate_.set_next_result(
+      base::unexpected(TranslateError::kExceedsServiceCountLimitation));
+  TestResponder limited;
+  translator_->Translate("a", limited.BindNewPipeAndPassRemote());
+  limited.WaitForResult();
+  EXPECT_EQ(limited.error(),
+            ModelStreamingResponseStatus::kErrorGenericFailure);
+  EXPECT_EQ(delegate_.call_count(), 1);
+
+  delegate_.set_next_result("ok");
+  TestResponder recovered;
+  translator_->Translate("b", recovered.BindNewPipeAndPassRemote());
+  recovered.WaitForResult();
+  EXPECT_FALSE(recovered.error());
+  EXPECT_EQ(recovered.output(), "ok");
+  EXPECT_EQ(delegate_.call_count(), 2);
+
+  // A service crash also fails only the in-flight call; the next call still
+  // reaches the delegate so the service can restart transparently.
+  delegate_.set_next_result(base::unexpected(TranslateError::kServiceCrashed));
+  TestResponder crashed;
+  translator_->Translate("c", crashed.BindNewPipeAndPassRemote());
+  crashed.WaitForResult();
+  EXPECT_EQ(crashed.error(),
+            ModelStreamingResponseStatus::kErrorGenericFailure);
+  EXPECT_EQ(delegate_.call_count(), 3);
+
+  delegate_.set_next_result("restarted");
+  TestResponder after_crash;
+  translator_->Translate("d", after_crash.BindNewPipeAndPassRemote());
+  after_crash.WaitForResult();
+  EXPECT_FALSE(after_crash.error());
+  EXPECT_EQ(after_crash.output(), "restarted");
+  EXPECT_EQ(delegate_.call_count(), 4);
+}
+
+// A fake translation backend that holds each call until the test answers it.
+class HoldingTranslator : public Translator::Delegate {
  public:
-  explicit HoldingTranslator(
-      mojo::PendingReceiver<mojom::OnDeviceTranslator> receiver)
-      : receiver_(this, std::move(receiver)) {}
-  // Closes the pipe before the held callbacks go away.
+  HoldingTranslator() = default;
   ~HoldingTranslator() override { Disconnect(); }
 
-  // mojom::OnDeviceTranslator:
-  void Translate(const std::string& input,
-                 TranslateCallback callback) override {
+  bool CanTranslate() override { return true; }
+
+  void Translate(
+      const std::string& /*source_lang*/,
+      const std::string& /*target_lang*/,
+      const std::string& input,
+      OnDeviceTranslationController::TranslateCallback callback) override {
     translate_callbacks_.push_back(std::move(callback));
   }
-  void SplitSentences(const std::string& input,
-                      SplitSentencesCallback callback) override {
+  void SplitSentences(
+      const std::string& /*source_lang*/,
+      const std::string& /*target_lang*/,
+      const std::string& input,
+      OnDeviceTranslationController::SplitSentencesCallback callback) override {
     if (!sentences_.empty()) {
       std::move(callback).Run(sentences_);
       return;
     }
-    std::move(callback).Run({input});
+    std::move(callback).Run(std::vector<std::string>{input});
   }
 
   void set_sentences(std::vector<std::string> sentences) {
@@ -180,20 +267,18 @@ class HoldingTranslator : public mojom::OnDeviceTranslator {
   // Answers the oldest call.
   void AnswerOne() {
     ASSERT_FALSE(translate_callbacks_.empty());
-    TranslateCallback callback = std::move(translate_callbacks_.front());
+    OnDeviceTranslationController::TranslateCallback callback =
+        std::move(translate_callbacks_.front());
     translate_callbacks_.erase(translate_callbacks_.begin());
     std::move(callback).Run("done");
   }
 
-  void Disconnect() {
-    receiver_.reset();
-    translate_callbacks_.clear();
-  }
+  void Disconnect() { translate_callbacks_.clear(); }
 
  private:
-  mojo::Receiver<mojom::OnDeviceTranslator> receiver_;
   std::vector<std::string> sentences_;
-  std::vector<TranslateCallback> translate_callbacks_;
+  std::vector<OnDeviceTranslationController::TranslateCallback>
+      translate_callbacks_;
 };
 
 class TranslatorInputBudgetTest : public testing::Test {
@@ -206,12 +291,10 @@ class TranslatorInputBudgetTest : public testing::Test {
 
   // Creates a translator that shares `budget_`, with its own service.
   void AddTranslator() {
-    mojo::PendingRemote<mojom::OnDeviceTranslator> remote;
-    services_.push_back(std::make_unique<HoldingTranslator>(
-        remote.InitWithNewPipeAndPassReceiver()));
+    auto* service =
+        services_.emplace_back(std::make_unique<HoldingTranslator>()).get();
     translators_.push_back(
-        std::make_unique<Translator>(base::BindRepeating([] { return true; }),
-                                     "en", "es", std::move(remote), budget_));
+        std::make_unique<Translator>(*service, "en", "es", budget_));
   }
 
   base::test::SingleThreadTaskEnvironment task_environment_;

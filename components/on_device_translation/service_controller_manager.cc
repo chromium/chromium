@@ -80,24 +80,6 @@ ServiceControllerManager::GetOrCreateController(const url::Origin& origin) {
   return it_inserted->second.get();
 }
 
-// Creates a translator class that implements `mojom::Translator` for the
-// given language pair.
-void ServiceControllerManager::CreateTranslator(
-    const url::Origin& origin,
-    const std::string& source_lang,
-    const std::string& target_lang,
-    OnDeviceTranslationController::CreateTranslatorCallback callback) {
-  OnDeviceTranslationServiceController* controller =
-      GetOrCreateController(origin);
-  if (controller == nullptr) {
-    std::move(callback).Run(
-        base::unexpected(OnDeviceTranslationController::CreateTranslatorError::
-                             kExceedsServiceCountLimitation));
-    return;
-  }
-  controller->CreateTranslator(source_lang, target_lang, std::move(callback));
-}
-
 void ServiceControllerManager::PrepareTranslator(
     const url::Origin& origin,
     const std::string& source_lang,

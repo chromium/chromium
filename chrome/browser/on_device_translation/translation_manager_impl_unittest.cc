@@ -67,12 +67,13 @@ class FakeServiceControllerManager : public ServiceControllerManager {
                 })) {}
   ~FakeServiceControllerManager() override = default;
 
-  void CreateTranslator(const url::Origin& origin,
-                        const std::string& source_lang,
-                        const std::string& target_lang,
-                        OnDeviceTranslationController::CreateTranslatorCallback
-                            callback) override {
-    ++create_translator_call_count_;
+  void PrepareTranslator(
+      const url::Origin& origin,
+      const std::string& source_lang,
+      const std::string& target_lang,
+      OnDeviceTranslationController::PrepareTranslatorCallback callback)
+      override {
+    ++prepare_translator_call_count_;
     pending_callback_future_.SetValue(std::move(callback));
   }
 
@@ -89,21 +90,21 @@ class FakeServiceControllerManager : public ServiceControllerManager {
     can_translate_result_ = result;
   }
 
-  OnDeviceTranslationController::CreateTranslatorCallback
+  OnDeviceTranslationController::PrepareTranslatorCallback
   TakePendingCallback() {
     return pending_callback_future_.Take();
   }
 
-  int create_translator_call_count() const {
-    return create_translator_call_count_;
+  int prepare_translator_call_count() const {
+    return prepare_translator_call_count_;
   }
 
  private:
-  int create_translator_call_count_ = 0;
+  int prepare_translator_call_count_ = 0;
   OnDeviceTranslationController::CanTranslateResult can_translate_result_ =
       OnDeviceTranslationController::CanTranslateResult::kReadily;
   base::test::TestFuture<
-      OnDeviceTranslationController::CreateTranslatorCallback>
+      OnDeviceTranslationController::PrepareTranslatorCallback>
       pending_callback_future_;
 };
 
@@ -247,7 +248,7 @@ TEST_F(TranslationManagerImplTest, RecordsCreateTranslatorError) {
     TestCreateTranslatorClient client;
     manager_remote_->CreateTranslator(client.BindNewPipeAndPassRemote(),
                                       MakeCreateOptions("en", "ja"));
-    OnDeviceTranslationController::CreateTranslatorCallback callback =
+    OnDeviceTranslationController::PrepareTranslatorCallback callback =
         controller_manager_->TakePendingCallback();
     std::move(callback).Run(base::unexpected(controller_error));
 
@@ -266,7 +267,7 @@ TEST_F(TranslationManagerImplTest, DoesNotRecordErrorWhenClientDisconnects) {
   TestCreateTranslatorClient client;
   manager_remote_->CreateTranslator(client.BindNewPipeAndPassRemote(),
                                     MakeCreateOptions("en", "ja"));
-  OnDeviceTranslationController::CreateTranslatorCallback callback =
+  OnDeviceTranslationController::PrepareTranslatorCallback callback =
       controller_manager_->TakePendingCallback();
 
   client.ResetReceiver();
@@ -287,7 +288,7 @@ TEST_F(TranslationManagerImplTest,
   TestCreateTranslatorClient client;
   manager_remote_->CreateTranslator(client.BindNewPipeAndPassRemote(),
                                     MakeCreateOptions("en", "ja"));
-  OnDeviceTranslationController::CreateTranslatorCallback callback =
+  OnDeviceTranslationController::PrepareTranslatorCallback callback =
       controller_manager_->TakePendingCallback();
 
   callback.Reset();
@@ -298,7 +299,7 @@ TEST_F(TranslationManagerImplTest,
 
 // Synchronous checks in `TranslationManagerImpl::CreateTranslator()` (such as
 // the `TranslatorAPIAllowed` policy check) reject before calling
-// `ServiceControllerManager::CreateTranslator()`, so `CreateTranslatorImpl()`
+// `ServiceControllerManager::PrepareTranslator()`, so `CreateTranslatorImpl()`
 // never runs to record the histogram.
 TEST_F(TranslationManagerImplTest, DoesNotRecordErrorOnEarlyPolicyRejection) {
   base::HistogramTester histogram_tester;
@@ -311,7 +312,7 @@ TEST_F(TranslationManagerImplTest, DoesNotRecordErrorOnEarlyPolicyRejection) {
   ASSERT_TRUE(result->is_error());
   EXPECT_EQ(result->get_error(),
             blink::mojom::CreateTranslatorError::kDisallowedByPolicy);
-  EXPECT_EQ(controller_manager_->create_translator_call_count(), 0);
+  EXPECT_EQ(controller_manager_->prepare_translator_call_count(), 0);
   histogram_tester.ExpectTotalCount(kCreateTranslatorErrorHistogram, 0);
 }
 
@@ -336,7 +337,7 @@ TEST_F(TranslationManagerImplTest,
           blink::mojom::TranslatorLanguageCode::New("en"),
           download_observer.BindNewPipeAndPassRemote()));
 
-  OnDeviceTranslationController::CreateTranslatorCallback callback =
+  OnDeviceTranslationController::PrepareTranslatorCallback callback =
       controller_manager_->TakePendingCallback();
   std::move(callback).Run(
       base::unexpected(OnDeviceTranslationController::CreateTranslatorError::

@@ -44,7 +44,7 @@ const base::FeatureParam<base::TimeDelta> kTranslationAPIServiceIdleTimeout{
     // model load, which is most of the time of `create()` on Android.
     base::Seconds(20)
 #else
-    base::TimeDelta()
+    base::Minutes(1)
 #endif  // BUILDFLAG(IS_ANDROID)
 };
 

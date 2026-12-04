@@ -1084,9 +1084,9 @@ class ServiceControllerManagerTest : public testing::Test {
   }
 
   void TearDown() override {
-    external_translators_.clear();
     manager_.reset();
     services_.clear();
+    busy_translates_.clear();
     fake_installer_.reset();
   }
 
@@ -1098,18 +1098,26 @@ class ServiceControllerManagerTest : public testing::Test {
     manager_->SetInstallerForTesting(fake_installer_.get());
   }
 
-  // Returns whether `CreateTranslator()` succeeds for `origin`.
-  bool CreateTranslator(const url::Origin& origin) {
-    base::test::TestFuture<base::expected<
-        mojo::PendingRemote<mojom::OnDeviceTranslator>, CreateTranslatorError>>
-        future;
-    manager_->CreateTranslator(origin, "en", "es", future.GetCallback());
-    auto result = future.Take();
-    if (!result.has_value()) {
-      return false;
-    }
-    external_translators_.push_back(std::move(*result));
-    return true;
+  // Returns whether `PrepareTranslator()` succeeds for `origin`.
+  bool PrepareTranslator(const url::Origin& origin) {
+    base::test::TestFuture<base::expected<void, CreateTranslatorError>> future;
+    manager_->PrepareTranslator(origin, "en", "es", future.GetCallback());
+    return future.Get().has_value();
+  }
+
+  // Starts a service for `origin` and holds one `Translate()` call in flight so
+  // the controller stays busy until the service answers or disconnects.
+  base::test::TestFuture<base::expected<std::string, TranslateError>>*
+  StartBusyTranslate(const url::Origin& origin) {
+    EXPECT_TRUE(PrepareTranslator(origin));
+    services_.back()->set_hold_translate(true);
+    auto& future = busy_translates_.emplace_back(
+        std::make_unique<base::test::TestFuture<
+            base::expected<std::string, TranslateError>>>());
+    manager_->Translate(origin, "en", "es", "busy", future->GetCallback());
+    task_environment_.RunUntilIdle();
+    EXPECT_FALSE(future->IsReady());
+    return future.get();
   }
 
   OnDeviceTranslationController::CanTranslateResult CanTranslate(
@@ -1134,8 +1142,9 @@ class ServiceControllerManagerTest : public testing::Test {
   std::unique_ptr<FakeOnDeviceTranslationInstaller> fake_installer_;
   std::vector<std::unique_ptr<FakeOnDeviceTranslationService>> services_;
   std::unique_ptr<ServiceControllerManager> manager_;
-  std::vector<mojo::PendingRemote<mojom::OnDeviceTranslator>>
-      external_translators_;
+  std::vector<std::unique_ptr<
+      base::test::TestFuture<base::expected<std::string, TranslateError>>>>
+      busy_translates_;
   // The result of `CreateTranslator()` in the services launched next.
   mojom::CreateTranslatorResult create_translator_result_ =
       mojom::CreateTranslatorResult::kSuccess;
@@ -1158,10 +1167,9 @@ TEST_F(ServiceControllerManagerTest,
        DestroyingControllerRejectsPendingRequest) {
   const auto origin = url::Origin::Create(GURL("https://a.test"));
   fake_installer_->set_install_language_packs_automatically(false);
-  base::test::TestFuture<base::expected<
-      mojo::PendingRemote<mojom::OnDeviceTranslator>, CreateTranslatorError>>
+  base::test::TestFuture<base::expected<void, CreateTranslatorError>>
       pending_future;
-  manager_->CreateTranslator(origin, "en", "ja", pending_future.GetCallback());
+  manager_->PrepareTranslator(origin, "en", "ja", pending_future.GetCallback());
   task_environment_.RunUntilIdle();
   ASSERT_FALSE(pending_future.IsReady());
 
@@ -1175,9 +1183,9 @@ TEST_F(ServiceControllerManagerTest, RefusesNewOriginWhenAllServicesRun) {
   const auto origin_a = url::Origin::Create(GURL("https://a.test"));
   const auto origin_b = url::Origin::Create(GURL("https://b.test"));
   const auto origin_c = url::Origin::Create(GURL("https://c.test"));
-  EXPECT_TRUE(CreateTranslator(origin_a));
-  EXPECT_TRUE(CreateTranslator(origin_b));
-  EXPECT_FALSE(CreateTranslator(origin_c));
+  StartBusyTranslate(origin_a);
+  StartBusyTranslate(origin_b);
+  EXPECT_FALSE(PrepareTranslator(origin_c));
   EXPECT_TRUE(manager_->IsServiceRunning(origin_a));
   EXPECT_TRUE(manager_->IsServiceRunning(origin_b));
 }
@@ -1188,8 +1196,8 @@ TEST_F(ServiceControllerManagerTest, ReplacesControllerWithoutService) {
   const auto origin_a = url::Origin::Create(GURL("https://a.test"));
   const auto origin_b = url::Origin::Create(GURL("https://b.test"));
   const auto origin_c = url::Origin::Create(GURL("https://c.test"));
-  EXPECT_TRUE(CreateTranslator(origin_a));
-  EXPECT_TRUE(CreateTranslator(origin_b));
+  StartBusyTranslate(origin_a);
+  EXPECT_TRUE(PrepareTranslator(origin_b));
 
   // The service of `origin_b` ends, for example after its idle timeout. The
   // least recently used controller, the one of `origin_a`, still runs.
@@ -1197,7 +1205,7 @@ TEST_F(ServiceControllerManagerTest, ReplacesControllerWithoutService) {
   ASSERT_FALSE(manager_->IsServiceRunning(origin_b));
   ASSERT_TRUE(manager_->IsServiceRunning(origin_a));
 
-  EXPECT_TRUE(CreateTranslator(origin_c));
+  EXPECT_TRUE(PrepareTranslator(origin_c));
   EXPECT_TRUE(manager_->IsServiceRunning(origin_a));
   EXPECT_TRUE(manager_->IsServiceRunning(origin_c));
 }
@@ -1211,16 +1219,16 @@ TEST_F(ServiceControllerManagerTest,
   const auto origin_a = url::Origin::Create(GURL("https://a.test"));
   const auto origin_b = url::Origin::Create(GURL("https://b.test"));
   const auto origin_c = url::Origin::Create(GURL("https://c.test"));
-  EXPECT_TRUE(CreateTranslator(origin_a));
+  StartBusyTranslate(origin_a);
 
   create_translator_result_ =
       mojom::CreateTranslatorResult::kErrorFailedToCreateTranslator;
-  EXPECT_FALSE(CreateTranslator(origin_b));
+  EXPECT_FALSE(PrepareTranslator(origin_b));
   task_environment_.RunUntilIdle();
   ASSERT_TRUE(manager_->IsServiceRunning(origin_b));
 
   create_translator_result_ = mojom::CreateTranslatorResult::kSuccess;
-  EXPECT_TRUE(CreateTranslator(origin_c));
+  EXPECT_TRUE(PrepareTranslator(origin_c));
   EXPECT_TRUE(manager_->IsServiceRunning(origin_a));
   EXPECT_FALSE(manager_->IsServiceRunning(origin_b));
   EXPECT_TRUE(manager_->IsServiceRunning(origin_c));
@@ -1233,17 +1241,17 @@ TEST_F(ServiceControllerManagerTest, CanTranslateKeepsIdleService) {
   const auto origin_a = url::Origin::Create(GURL("https://a.test"));
   const auto origin_b = url::Origin::Create(GURL("https://b.test"));
   const auto origin_c = url::Origin::Create(GURL("https://c.test"));
-  EXPECT_TRUE(CreateTranslator(origin_a));
-  EXPECT_TRUE(CreateTranslator(origin_b));
+  StartBusyTranslate(origin_a);
+  auto* busy_b = StartBusyTranslate(origin_b);
 
   EXPECT_EQ(CanTranslate(origin_c),
             OnDeviceTranslationController::CanTranslateResult::
                 kNoExceedsServiceCountLimitation);
 
-  // Drop the translator on origin_b so its service becomes idle while staying
-  // warm in memory.
-  services_.at(1)->ClearTranslators();
-  task_environment_.RunUntilIdle();
+  // Finish the active call on `origin_b` so its service becomes idle while
+  // staying warm in memory.
+  services_.at(1)->AnswerPendingTranslate("en->es:busy");
+  ASSERT_TRUE(busy_b->Wait());
   ASSERT_TRUE(manager_->IsServiceRunning(origin_a));
   ASSERT_TRUE(manager_->IsServiceRunning(origin_b));
 
@@ -1252,8 +1260,9 @@ TEST_F(ServiceControllerManagerTest, CanTranslateKeepsIdleService) {
   EXPECT_TRUE(manager_->IsServiceRunning(origin_a));
   EXPECT_TRUE(manager_->IsServiceRunning(origin_b));
 
-  // A subsequent CreateTranslator call from origin_c still reclaims origin_b.
-  EXPECT_TRUE(CreateTranslator(origin_c));
+  // A subsequent `PrepareTranslator()` call from `origin_c` still reclaims
+  // `origin_b`.
+  EXPECT_TRUE(PrepareTranslator(origin_c));
   EXPECT_TRUE(manager_->IsServiceRunning(origin_a));
   EXPECT_FALSE(manager_->IsServiceRunning(origin_b));
   EXPECT_TRUE(manager_->IsServiceRunning(origin_c));
@@ -1265,19 +1274,18 @@ TEST_F(ServiceControllerManagerTest, KeepsControllerWithPendingRequest) {
   const auto origin_a = url::Origin::Create(GURL("https://a.test"));
   const auto origin_b = url::Origin::Create(GURL("https://b.test"));
   const auto origin_c = url::Origin::Create(GURL("https://c.test"));
-  EXPECT_TRUE(CreateTranslator(origin_a));
+  StartBusyTranslate(origin_a);
 
   // The en-ja language pack isn't installed, so the request waits.
   fake_installer_->set_install_language_packs_automatically(false);
-  base::test::TestFuture<base::expected<
-      mojo::PendingRemote<mojom::OnDeviceTranslator>, CreateTranslatorError>>
+  base::test::TestFuture<base::expected<void, CreateTranslatorError>>
       pending_future;
-  manager_->CreateTranslator(origin_b, "en", "ja",
-                             pending_future.GetCallback());
+  manager_->PrepareTranslator(origin_b, "en", "ja",
+                              pending_future.GetCallback());
   ASSERT_FALSE(pending_future.IsReady());
   ASSERT_FALSE(manager_->IsServiceRunning(origin_b));
 
-  EXPECT_FALSE(CreateTranslator(origin_c));
+  EXPECT_FALSE(PrepareTranslator(origin_c));
   EXPECT_FALSE(pending_future.IsReady());
 
   // The request still completes once the language pack is installed.
@@ -1302,8 +1310,8 @@ TEST_F(ServiceControllerManagerTest,
   const auto origin_a = url::Origin::Create(GURL("https://a.test"));
   const auto origin_b = url::Origin::Create(GURL("https://b.test"));
   const auto origin_c = url::Origin::Create(GURL("https://c.test"));
-  EXPECT_TRUE(CreateTranslator(origin_a));
-  EXPECT_TRUE(CreateTranslator(origin_b));
+  StartBusyTranslate(origin_a);
+  StartBusyTranslate(origin_b);
 
   memory_consumer_registry_.NotifyUpdateMemoryLimitAndRelease(
       base::MemoryLimit::CriticalPressureThreshold());
@@ -1311,7 +1319,7 @@ TEST_F(ServiceControllerManagerTest,
   EXPECT_EQ(CanTranslate(origin_c),
             OnDeviceTranslationController::CanTranslateResult::
                 kNoExceedsServiceCountLimitation);
-  EXPECT_FALSE(CreateTranslator(origin_c));
+  EXPECT_FALSE(PrepareTranslator(origin_c));
   EXPECT_TRUE(manager_->IsServiceRunning(origin_a));
   EXPECT_TRUE(manager_->IsServiceRunning(origin_b));
 }
