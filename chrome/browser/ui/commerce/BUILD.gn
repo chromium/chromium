@@ -108,6 +108,7 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//chrome/browser/ui/call_to_action",
     "//chrome/browser/ui/side_panel:side_panel_views_dependent",
+    "//chrome/browser/ui/side_panel:test_support",
     "//chrome/browser/ui/toasts",
     "//chrome/browser/ui/views/commerce",
     "//chrome/browser/ui/views/page_action:test_support",

@@ -406,21 +406,19 @@ void CommerceUiTabHelper::MakeShoppingInsightsSidePanelAvailable() {
 }
 
 void CommerceUiTabHelper::MakeShoppingInsightsSidePanelUnavailable() {
-  SidePanelEntry* const entry = side_panel_registry_->GetEntryForKey(
-      SidePanelEntryKey(SidePanelEntry::Id::kShoppingInsights));
-
-  if (!entry) {
+  const SidePanelEntryKey key(SidePanelEntry::Id::kShoppingInsights);
+  if (!side_panel_registry_->GetEntryForKey(key)) {
     return;
   }
 
   auto* side_panel_ui = GetSidePanelUI();
-  if (side_panel_ui && side_panel_ui->IsSidePanelEntryShowing(entry->key())) {
+  if (side_panel_ui && side_panel_ui->IsSidePanelEntryShowing(key)) {
     side_panel_ui->Close();
     base::RecordAction(base::UserMetricsAction(
         "Commerce.PriceInsights.NavigationClosedSidePanel"));
   }
 
-  side_panel_registry_->Deregister(entry->key());
+  side_panel_registry_->Deregister(key);
 }
 
 std::unique_ptr<views::View> CommerceUiTabHelper::CreateShoppingInsightsWebView(
