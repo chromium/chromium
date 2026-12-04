@@ -5,23 +5,22 @@
 #include "ash/login/ui/auth_icon_view.h"
 
 #include "ash/login/ui/horizontal_image_sequence_animation_decoder.h"
-#include "ash/style/color_util.h"
-#include "chromeos/constants/chromeos_features.h"
+#include "base/functional/bind.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
 #include "ui/color/color_id.h"
+#include "ui/color/color_provider.h"
+#include "ui/color/color_variant.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/layer_animation_sequence.h"
 #include "ui/compositor/layer_animator.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/paint_throbber.h"
-#include "ui/gfx/paint_vector_icon.h"
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/lottie/animation.h"
-#include "ui/views/border.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/view_class_properties.h"
 
@@ -103,35 +102,23 @@ AuthIconView::AuthIconView() {
 
 AuthIconView::~AuthIconView() = default;
 
-void AuthIconView::AddedToWidget() {
-  RasterizeIcon();
-}
-
-void AuthIconView::OnThemeChanged() {
-  views::View::OnThemeChanged();
-  RasterizeIcon();
-}
-
 void AuthIconView::SetIcon(const gfx::VectorIcon& icon, Status status) {
-  icon_image_model_ =
-      ui::ImageModel::FromVectorIcon(icon, GetColorId(status), kAuthIconSizeDp);
-  if (GetColorProvider()) {
-    icon_->SetImage(icon_image_model_.Rasterize(GetColorProvider()));
-  }
+  icon_->SetImageModel(ui::ImageModel::FromVectorIcon(icon, GetColorId(status),
+                                                      kAuthIconSizeDp));
   icon_->SetVisible(true);
   lottie_animation_view_->SetVisible(false);
 }
 
-void AuthIconView::RasterizeIcon() {
-  if (!icon_image_model_.IsEmpty()) {
-    icon_->SetImage(icon_image_model_.Rasterize(GetColorProvider()));
-  }
-}
-
-void AuthIconView::SetCircleImage(int size, SkColor color) {
-  gfx::ImageSkia circle_icon =
-      gfx::CanvasImageSource::MakeImageSkia<CircleImageSource>(size, color);
-  icon_->SetImage(circle_icon);
+void AuthIconView::SetCircleImage(int size, ui::ColorVariant color) {
+  icon_->SetImageModel(ui::ImageModel::FromImageGenerator(
+      base::BindRepeating(
+          [](int size, ui::ColorVariant color,
+             const ui::ColorProvider* color_provider) {
+            return gfx::CanvasImageSource::MakeImageSkia<CircleImageSource>(
+                size, color.ResolveToSkColor(color_provider));
+          },
+          size, color),
+      gfx::Size(size, size)));
 }
 
 void AuthIconView::SetAnimation(int animation_resource_id,

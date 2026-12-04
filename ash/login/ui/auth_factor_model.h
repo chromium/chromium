@@ -97,9 +97,6 @@ class ASH_EXPORT AuthFactorModel {
   // Set the visibility of the associated icon.
   void SetVisible(bool visible);
 
-  // Should be called when the parent View's theme changes.
-  void OnThemeChanged();
-
   // Should be called when the auth factor's icon is tapped or clicked.
   void HandleTapOrClick();
 
@@ -148,7 +145,8 @@ class ASH_EXPORT AuthFactorModel {
 
  private:
   // Update |icon| to represent the current state of the auth factor. Called by
-  // RefreshUI, so implementations do not need to call this method directly.
+  // Init and RefreshUI, so implementations do not need to call this method
+  // directly.
   virtual void UpdateIcon(AuthIconView* icon) = 0;
 
   // This will be called after the latest error has been shown to the user to

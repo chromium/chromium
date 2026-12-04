@@ -19,17 +19,12 @@ void AuthFactorModel::Init(AuthIconView* icon,
   DCHECK(!icon_) << "Init should only be called once.";
   icon_ = icon;
   update_state_callback_ = update_state_callback;
+  UpdateIcon(icon_);
 }
 
 void AuthFactorModel::SetVisible(bool visible) {
   DCHECK(icon_);
   icon_->SetVisible(visible);
-}
-
-void AuthFactorModel::OnThemeChanged() {
-  if (icon_) {
-    UpdateIcon(icon_);
-  }
 }
 
 void AuthFactorModel::HandleTapOrClick() {

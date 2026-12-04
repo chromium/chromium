@@ -12,7 +12,8 @@
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "ui/base/metadata/metadata_header_macros.h"
-#include "ui/base/models/image_model.h"
+#include "ui/color/color_id.h"
+#include "ui/color/color_variant.h"
 #include "ui/gfx/image/canvas_image_source.h"
 #include "ui/views/controls/animated_image_view.h"
 #include "ui/views/view.h"
@@ -46,11 +47,9 @@ class ASH_EXPORT AuthIconView : public views::View {
 
   // Show a static icon.
   void SetIcon(const gfx::VectorIcon& icon, Status status = Status::kPrimary);
-  // Rasterize the icon.
-  void RasterizeIcon();
 
   // Show a circle icon.
-  void SetCircleImage(int size, SkColor color);
+  void SetCircleImage(int size, ui::ColorVariant color);
 
   // Show a sequence of animation frames. |animation_resource_id| should refer
   // to an image with the frames of the animation layed out horizontally.
@@ -86,8 +85,6 @@ class ASH_EXPORT AuthIconView : public views::View {
   }
 
   // views::View:
-  void AddedToWidget() override;
-  void OnThemeChanged() override;
   void OnPaint(gfx::Canvas* canvas) override;
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override;
@@ -113,7 +110,6 @@ class ASH_EXPORT AuthIconView : public views::View {
 
   raw_ptr<AnimatedRoundedImageView> icon_;
   raw_ptr<views::AnimatedImageView> lottie_animation_view_;
-  ui::ImageModel icon_image_model_;
 
   // Time when the progress animation was enabled.
   base::TimeTicks progress_animation_start_time_;

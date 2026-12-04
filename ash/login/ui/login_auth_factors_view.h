@@ -69,7 +69,6 @@ class ASH_EXPORT LoginAuthFactorsView : public views::View {
   // views::View:
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override;
-  void OnThemeChanged() override;
 
   // Should be called when the visibility of PIN authentication changes.
   // Used to determine whether strings should mention that PIN can be used as an

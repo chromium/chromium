@@ -14,22 +14,16 @@
 #include "ash/resources/vector_icons/vector_icons.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/style/ash_color_id.h"
-#include "ash/style/dark_light_mode_controller_impl.h"
 #include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/time/time.h"
-#include "chromeos/constants/chromeos_features.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
-#include "ui/base/models/image_model.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
-#include "ui/color/color_id.h"
+#include "ui/color/color_provider.h"
 #include "ui/compositor/layer.h"
-#include "ui/compositor/layer_animation_sequence.h"
-#include "ui/compositor/layer_animator.h"
-#include "ui/gfx/paint_vector_icon.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/border.h"
 #include "ui/views/controls/highlight_path_generator.h"
@@ -250,6 +244,8 @@ LoginAuthFactorsView::LoginAuthFactorsView(
 
   arrow_nudge_animation_ =
       arrow_icon_container_->AddChildView(std::make_unique<AuthIconView>());
+  arrow_nudge_animation_->SetCircleImage(kArrowButtonSizeDp / 2,
+                                         kColorAshHairlineBorderColor);
   arrow_nudge_animation_->set_on_tap_or_click_callback(base::BindRepeating(
       &LoginAuthFactorsView::RelayArrowButtonPressed, base::Unretained(this)));
 
@@ -503,19 +499,6 @@ gfx::Size LoginAuthFactorsView::CalculatePreferredSize(
   gfx::Size size = views::View::CalculatePreferredSize(content_available_size);
   size.set_width(kAuthFactorsViewWidthDp);
   return size;
-}
-
-// views::View:
-void LoginAuthFactorsView::OnThemeChanged() {
-  views::View::OnThemeChanged();
-
-  for (const auto& factor : auth_factors_) {
-    factor->OnThemeChanged();
-  }
-
-  arrow_nudge_animation_->SetCircleImage(
-      kArrowButtonSizeDp / 2,
-      GetColorProvider()->GetColor(kColorAshHairlineBorderColor));
 }
 
 void LoginAuthFactorsView::FireAlert() {
