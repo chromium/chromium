@@ -102,13 +102,49 @@ XdgSession::XdgSession(struct xx_session_v1* session,
 
 XdgSession::~XdgSession() {
   observers_.Notify(&Observer::OnSessionDestroying);
+  if (restore_session_) {
+    restore_session_->Remove();
+  }
+}
+
+void XdgSession::SetRestoreSession(
+    std::unique_ptr<XdgSession> restore_session) {
+  CHECK_EQ(state_, State::kCreated);
+  CHECK(restore_session);
+  CHECK_EQ(restore_session->state_, State::kRestored);
+  restore_session_ = std::move(restore_session);
+}
+
+void XdgSession::ClearRestoreSession() {
+  restore_session_.reset();
+}
+
+void XdgSession::Remove() {
+  if (state_ == State::kInert) {
+    return;
+  }
+  state_ = State::kInert;
+  if (session_) {
+    xdg_session_v1_remove(session_.release());
+  } else if (xx_session_) {
+    xx_session_v1_remove(xx_session_.release());
+  }
+  manager_->connection_->Flush();
 }
 
 std::unique_ptr<XdgToplevelSession> XdgSession::TrackToplevel(
     WaylandToplevelWindow* toplevel,
     int32_t toplevel_id,
     Action action) {
+  if (action == Action::kRestore && restore_session_) {
+    return restore_session_->TrackToplevel(toplevel, toplevel_id, action);
+  }
   if (state_ == State::kInert) {
+    return nullptr;
+  }
+  // A freshly created session with no prior restored session has no saved
+  // toplevel state to restore.
+  if (action == Action::kRestore && state_ == State::kCreated) {
     return nullptr;
   }
 
@@ -116,23 +152,32 @@ std::unique_ptr<XdgToplevelSession> XdgSession::TrackToplevel(
   auto* xdg_toplevel = toplevel->xdg_toplevel()->wl_object();
 
   CHECK_NE(state_, State::kPending);
+  if (!names_in_use_.insert(toplevel_id).second) {
+    return nullptr;
+  }
   auto id = base::NumberToString(toplevel_id);
+  const bool is_restored = action == Action::kRestore;
   if (session_) {
-    auto* request = action == Action::kRestore ? xdg_session_v1_restore_toplevel
-                                               : xdg_session_v1_add_toplevel;
+    auto* request = is_restored ? xdg_session_v1_restore_toplevel
+                                : xdg_session_v1_add_toplevel;
     return std::make_unique<XdgToplevelSession>(
         wl::Object<xdg_toplevel_session_v1>(
-            request(session_.get(), xdg_toplevel, id.c_str())));
+            request(session_.get(), xdg_toplevel, id.c_str())),
+        is_restored);
   }
-  auto* request = action == Action::kRestore ? xx_session_v1_restore_toplevel
-                                             : xx_session_v1_add_toplevel;
+  auto* request =
+      is_restored ? xx_session_v1_restore_toplevel : xx_session_v1_add_toplevel;
   return std::make_unique<XdgToplevelSession>(
       wl::Object<xx_toplevel_session_v1>(
-          request(xx_session_.get(), xdg_toplevel, id.c_str())));
+          request(xx_session_.get(), xdg_toplevel, id.c_str())),
+      is_restored);
 }
 
 void XdgSession::RemoveToplevel(int32_t toplevel_id) {
   CHECK_NE(state_, State::kPending);
+  if (!names_in_use_.contains(toplevel_id)) {
+    return;
+  }
   WaylandConnection* const connection = manager_->connection_.get();
   auto windows = connection->window_manager()->GetAllWindows();
   auto found_it = std::ranges::find_if(
@@ -198,6 +243,20 @@ void XdgSession::RemoveToplevel(int32_t toplevel_id) {
 void XdgSession::RemoveToplevel(
     std::unique_ptr<XdgToplevelSession> toplevel_session,
     int32_t toplevel_id) {
+  if (toplevel_session && toplevel_session->is_restored() &&
+      state_ == State::kCreated) {
+    if (restore_session_) {
+      restore_session_->RemoveToplevel(std::move(toplevel_session),
+                                       toplevel_id);
+    }
+    return;
+  }
+  if (state_ == State::kInert) {
+    return;
+  }
+  if (session_ || toplevel_session) {
+    names_in_use_.erase(toplevel_id);
+  }
   if (session_) {
     xdg_session_v1_remove_toplevel(session_.get(),
                                    base::NumberToString(toplevel_id).c_str());
@@ -262,12 +321,14 @@ void XdgSession::OnReplaced(void* data, T* session) {
 }
 
 XdgToplevelSession::XdgToplevelSession(
-    wl::Object<xdg_toplevel_session_v1> session)
-    : toplevel_session_(std::move(session)) {}
+    wl::Object<xdg_toplevel_session_v1> session,
+    bool is_restored)
+    : toplevel_session_(std::move(session)), is_restored_(is_restored) {}
 
 XdgToplevelSession::XdgToplevelSession(
-    wl::Object<xx_toplevel_session_v1> session)
-    : xx_toplevel_session_(std::move(session)) {}
+    wl::Object<xx_toplevel_session_v1> session,
+    bool is_restored)
+    : xx_toplevel_session_(std::move(session)), is_restored_(is_restored) {}
 
 XdgToplevelSession::~XdgToplevelSession() = default;
 

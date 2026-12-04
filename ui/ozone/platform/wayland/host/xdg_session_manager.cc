@@ -84,17 +84,12 @@ XdgSessionManager::~XdgSessionManager() = default;
 std::optional<std::string> XdgSessionManager::CreateSession() {
   auto session = GetSessionObject({}, /*recover=*/false);
   EnsureReady(*session);
-
-  if (!session) {
-    PLOG(ERROR) << "Failed to create a XDG Session";
+  if (session->state() != XdgSession::State::kCreated) {
     return std::nullopt;
   }
-  EnsureReady(*session);
-  auto result = session->state() == XdgSession::State::kCreated
-                    ? std::optional<std::string>(session->id())
-                    : std::nullopt;
+  auto id = session->id();
   sessions_.push_back(std::move(session));
-  return result;
+  return id;
 }
 
 std::optional<std::string> XdgSessionManager::RestoreSession(
@@ -109,15 +104,32 @@ std::optional<std::string> XdgSessionManager::RestoreSession(
       session_id, reason == PlatformSessionManager::RestoreReason::kPostCrash);
   EnsureReady(*session);
 
-  // If, for some reason, the provided compositor fails to retrieve the session
-  // data corresponding to `session_id`, it will treat `session_id` as null
-  // and will tentatively create a new session, thus the condition below.
-  auto result = (session->state() == XdgSession::State::kRestored ||
-                 session->state() == XdgSession::State::kCreated)
-                    ? std::optional<std::string>(session->id())
-                    : std::nullopt;
-  sessions_.push_back(std::move(session));
-  return result;
+  // If the compositor did not have `session_id`, it created a fresh empty
+  // session instead; use it directly.
+  if (session->state() == XdgSession::State::kCreated) {
+    auto id = session->id();
+    sessions_.push_back(std::move(session));
+    return id;
+  }
+  if (session->state() != XdgSession::State::kRestored) {
+    return std::nullopt;
+  }
+
+  // Create a fresh empty session for adding windows in this browser launch,
+  // while keeping the restored session for restore_toplevel requests. This
+  // avoids name_in_use protocol errors if Local State rolled back and
+  // SessionIdGenerator reuses a window ID already persisted in the old session.
+  auto fresh_session = GetSessionObject({}, /*recover=*/false);
+  EnsureReady(*fresh_session);
+  if (fresh_session->state() != XdgSession::State::kCreated) {
+    return std::nullopt;
+  }
+  if (session->state() == XdgSession::State::kRestored) {
+    fresh_session->SetRestoreSession(std::move(session));
+  }
+  auto id = fresh_session->id();
+  sessions_.push_back(std::move(fresh_session));
+  return id;
 }
 
 void XdgSessionManager::RemoveWindow(const std::string& session_id,
@@ -130,11 +142,22 @@ void XdgSessionManager::RemoveWindow(const std::string& session_id,
 }
 
 XdgSession* XdgSessionManager::GetSession(const std::string& session_id) const {
-  auto it = std::ranges::find(sessions_, session_id, &XdgSession::id);
+  auto it = std::ranges::find_if(
+      sessions_, [&session_id](const std::unique_ptr<XdgSession>& session) {
+        return session->id() == session_id ||
+               (session->restore_session() &&
+                session->restore_session()->id() == session_id);
+      });
   return it != sessions_.end() ? it->get() : nullptr;
 }
 
 void XdgSessionManager::DestroySession(XdgSession* session) {
+  for (auto& existing : sessions_) {
+    if (existing->restore_session() == session) {
+      existing->ClearRestoreSession();
+      return;
+    }
+  }
   auto [begin, end] = std::ranges::remove(sessions_, session,
                                           &std::unique_ptr<XdgSession>::get);
   sessions_.erase(begin, end);

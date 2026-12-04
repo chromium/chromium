@@ -308,6 +308,9 @@ class WaylandToplevelWindow : public WaylandWindow,
   // session.
   std::unique_ptr<XdgToplevelSession> toplevel_session_;
 
+  // Whether UpdateSessionStateIfNeeded has run for this window.
+  bool session_state_updated_ = false;
+
   std::unique_ptr<XdgToplevel> xdg_toplevel_;
 
   // True if it's maximized before requesting the window state change from the

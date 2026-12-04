@@ -118,7 +118,7 @@ bool WaylandToplevelWindow::CreateXdgToplevel() {
   // must be done now, before the first wl_surface commit. The remaining
   // handling steps are done when the first xdg_surface.configure comes in
   // (see HandleToplevelConfigure and UpdateSessionStateIfNeeded).
-  if (IsRestoredFromSession()) {
+  if (IsRestoredFromSession() && !session_state_updated_) {
     toplevel_session_ = session_->TrackToplevel(
         this, session_data_->restore_id.value(), XdgSession::Action::kRestore);
   }
@@ -1650,11 +1650,13 @@ void WaylandToplevelWindow::UpdateSessionStateIfNeeded() {
   if (!session_) {
     return;
   }
-  // If we're handling the first configure sequence and a `toplevel_session_`
-  // was instantiated at window creation (see CreateXdgToplevel), it must be
-  // removed now, so the requested `new_id` can be associated to this window.
-  // Note that IsConfigured returns true only after the first ack_configure.
-  if (!xdg_toplevel_->IsConfigured()) {
+  // On the first xdg_toplevel.configure, a `toplevel_session_` instantiated at
+  // window creation (see CreateXdgToplevel) must be removed, so the requested
+  // `new_id` can be associated to this window. Compositors may send more
+  // configures before the first ack_configure, and a hidden window shown again
+  // keeps its name in the session, so do this only once per window.
+  if (!session_state_updated_) {
+    session_state_updated_ = true;
     const auto& session_data = session_data_.value();
     if (toplevel_session_) {
       CHECK(session_data.restore_id.has_value());

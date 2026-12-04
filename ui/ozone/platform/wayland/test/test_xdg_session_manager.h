@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "base/memory/raw_ptr.h"
 #include "ui/ozone/platform/wayland/test/global_object.h"
 
 namespace wl {
@@ -25,9 +26,16 @@ class TestXdgSessionManager : public GlobalObject {
   ~TestXdgSessionManager() override;
 
   std::vector<std::string>& requests() { return requests_; }
+  std::vector<std::string>& session_requests() { return session_requests_; }
+  wl_resource* last_created_session() const { return last_created_session_; }
+  void set_last_created_session(wl_resource* resource) {
+    last_created_session_ = resource;
+  }
 
  private:
   std::vector<std::string> requests_;
+  std::vector<std::string> session_requests_;
+  raw_ptr<wl_resource> last_created_session_ = nullptr;
 };
 
 }  // namespace wl
