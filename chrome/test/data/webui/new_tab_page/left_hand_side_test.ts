@@ -8,9 +8,8 @@ import 'chrome://new-tab-page/lazy_load.js';
 
 import type {IframeElement} from 'chrome://new-tab-page/lazy_load.js';
 import {LhsClientAction} from 'chrome://new-tab-page/lazy_load.js';
-import type {LeftHandSideElement, LhsBrandmarkElement} from 'chrome://new-tab-page/new_tab_page.js';
+import type {LeftHandSideElement, LhsBrandmarkElement, LhsExpandedHeaderElement} from 'chrome://new-tab-page/new_tab_page.js';
 import {COLOR_PROVIDER_CHANGED, ColorChangeUpdater, NtpLhsMessageType, ThreadsRailAction, ThreadsRailExpandedAction, TooltipPosition, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
-import type {CrTooltipElement} from 'chrome://resources/cr_elements/cr_tooltip/cr_tooltip.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNear, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -62,6 +61,14 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertTrue(!!element);
     assertTrue(!!element.shadowRoot);
     return element.shadowRoot;
+  }
+
+  function getGhostLoaderHeader(): LhsExpandedHeaderElement {
+    const header =
+        getGhostLoaderShadowRoot().querySelector<LhsExpandedHeaderElement>(
+            'ntp-lhs-expanded-header');
+    assertTrue(!!header);
+    return header;
   }
 
   function getExpandedIframeWindow(): Window {
@@ -829,17 +836,14 @@ suite('NewTabPageLeftHandSideTest', () => {
         for (const placeholder of placeholders) {
           assertEquals('true', placeholder.getAttribute('aria-hidden'));
         }
-        const closeButton =
-            ghostLoaderShadowRoot.querySelector<HTMLElement>('#closeButton');
-        assertTrue(!!closeButton);
+        const header = getGhostLoaderHeader();
+        assertFalse(!!header.closest('[aria-hidden]'));
+        const closeButton = header.$.closeButton;
         assertFalse(!!closeButton.closest('[aria-hidden]'));
         assertEquals(
             loadTimeData.getString('aimThreadsCloseSidebarLabel'),
             closeButton.getAttribute('aria-label'));
-        const closeTooltip =
-            ghostLoaderShadowRoot.querySelector<CrTooltipElement>(
-                '#closeTooltip');
-        assertTrue(!!closeTooltip);
+        const closeTooltip = header.$.closeTooltip;
         assertEquals('closeButton', closeTooltip.for);
         assertEquals(TooltipPosition.RIGHT, closeTooltip.position);
         assertEquals(
@@ -873,13 +877,9 @@ suite('NewTabPageLeftHandSideTest', () => {
 
     const ghostLoader = getGhostLoader();
     assertTrue(!!ghostLoader);
-    const closeButton =
-        getGhostLoaderShadowRoot().querySelector<HTMLElement>('#closeButton');
-    assertTrue(!!closeButton);
-    const closeTooltip =
-        getGhostLoaderShadowRoot().querySelector<CrTooltipElement>(
-            '#closeTooltip');
-    assertTrue(!!closeTooltip);
+    const header = getGhostLoaderHeader();
+    const closeButton = header.$.closeButton;
+    const closeTooltip = header.$.closeTooltip;
     assertEquals(TooltipPosition.LEFT, closeTooltip.position);
 
     closeTooltip.show();
@@ -907,10 +907,7 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertTrue(isGhostLoaderVisible());
         assertTrue(folded.inert);
         assertEquals('auto', getComputedStyle(ghostLoader).pointerEvents);
-        const closeButton =
-            getGhostLoaderShadowRoot().querySelector<HTMLElement>(
-                '#closeButton');
-        assertTrue(!!closeButton);
+        const closeButton = getGhostLoaderHeader().$.closeButton;
 
         closeButton.click();
         await microtasksFinished();
@@ -1923,10 +1920,10 @@ suite('NewTabPageLeftHandSideTest', () => {
         keydown(expandButton, 'Enter');
         await microtasksFinished();
 
-        const closeButton =
-            getGhostLoaderShadowRoot().querySelector<HTMLElement>(
-                '#closeButton')!;
-        assertEquals(closeButton, getGhostLoaderShadowRoot().activeElement);
+        const header = getGhostLoaderHeader();
+        const closeButton = header.$.closeButton;
+        assertEquals(header, getGhostLoaderShadowRoot().activeElement);
+        assertEquals(closeButton, header.shadowRoot.activeElement);
         keydown(closeButton, 'Enter');
         await microtasksFinished();
         assertEquals(folded, leftHandSide.shadowRoot.activeElement);

@@ -208,10 +208,13 @@ IN_PROC_BROWSER_TEST_F(NewTabPageTest, LhsBrandmark) {
   RunTest("new_tab_page/lhs_brandmark_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(NewTabPageTest, LhsExpandedHeader) {
+  RunTest("new_tab_page/lhs_expanded_header_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(NewTabPageTest, PresetChip) {
   RunTest("new_tab_page/preset_chip/preset_chip_test.js", "mocha.run()");
 }
-
 using NewTabPageNtpPromoTest = NewTabPageBrowserTest;
 
 IN_PROC_BROWSER_TEST_F(NewTabPageNtpPromoTest, IndividualPromosTest) {
