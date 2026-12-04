@@ -3,8 +3,9 @@ id: 2026-11-12-android-webapk-cuj-e2e
 title: 'Plan: Cross-UID WebAPK CUJ & Security E2E'
 project: components/webapps
 author: dmurph@chromium.org
-status: in-progress
+status: completed
 date: '2026-11-12'
+completion_date: '2026-11-13'
 design_doc: ../designs/2026-11-12-android-webapk-cuj-e2e-design.md
 bug: b:578656916
 ---
@@ -67,7 +68,7 @@ Related tracks:
 
 - [x] **Milestone 1 ([2/N]): Cross-UID WebAPK test plumbing, helper APK, and
   shortcut parser fallback**
-- [ ] **Milestone 2 ([3/N]): Cross-UID WebAPK CUJ tests, security boundary
+- [x] **Milestone 2 ([3/N]): Cross-UID WebAPK CUJ tests, security boundary
   validation, testing guide update, and harness freshness audit**
 
 ## 4. Surprises & Discoveries
@@ -205,4 +206,8 @@ Related tracks:
 
 ## 8. Outcomes & Retrospective
 
-The team completes this section after Milestone 2.
+Milestone 1 and Milestone 2 deliver three-UID WebAPK CUJ and security tests in
+`chrome_public_test_apk`. All tests pass on Android phone and desktop targets.
+`WebApkIntegrationTest` still calls
+`WebApkValidator.setDisableValidationForTesting(true)` because test APKs use
+local debug keys.

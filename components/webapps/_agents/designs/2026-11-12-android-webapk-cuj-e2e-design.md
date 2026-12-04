@@ -3,8 +3,9 @@ id: 2026-11-12-android-webapk-cuj-e2e
 title: 'Design: Cross-UID WebAPK CUJ & Security E2E'
 project: components/webapps
 author: dmurph@chromium.org
-status: draft
+status: implemented
 date: '2026-11-12'
+completion_date: '2026-11-13'
 bug: b:578656916
 ---
 
@@ -188,9 +189,10 @@ lookups. Test helpers interact through standard Android `Intent` extras and
 - **Launch Dispatch and Verification:** Bound WebAPK launches
   (`ACTION_START_WEBAPP`) enter `WebappLauncherActivity`. Do not conflate
   `WebappLauncherActivity` with `LaunchIntentDispatcher`, which handles CCT and
-  TWAs. `WebappLauncherActivity` strips spoofed `EXTRA_VERIFIED_SHARE_DATA` and
-  calls `WebAppLaunchHandler.copyShareDataPermissionsForWebApk` to check the
-  read permission of UID B via `ComponentCaller` or `webApkUid`. It then stashes
+  TWAs. `WebappLauncherActivity` strips spoofed
+  `EXTRA_VERIFIED_SHARE_DATA_TOKEN` extras and calls
+  `WebAppLaunchHandler.copyShareDataPermissionsForWebApk` to check the read
+  permission of UID B via `ComponentCaller` or `webApkUid`. It then stashes
   verified `ShareData`.
 - **URI Verification and Navigation Semantics:** Chrome strips unauthorized and
   invalid URIs from `ShareData.uris`. This includes ungranted URIs,
@@ -331,5 +333,13 @@ local debug keys.
 
 ## 10. Implementation Retrospective
 
-_(When `status` becomes `"implemented"`, record key architectural lessons and
-differences from the initial design here.)_
+Three-UID tests in `WebApkIntegrationTest` verify real Binder URI grants and
+shortcut XML attribute parsing without mocked JNI. Because test APKs use local
+debug keys, `WebApkIntegrationTest` still calls
+`WebApkValidator.setDisableValidationForTesting(true)`. `prepare_resources.py`
+requires all files under `res/` to appear in `sources`. Therefore,
+`_static_resources` keeps `res/xml/shortcuts.xml` while `_resources` overrides
+it with `mustache_pass` output via `resource_overlay = true`. This keeps the
+file out of `res_template/` and avoids a shell APK version bump under
+`chrome/android/webapk/PRESUBMIT.py`. Foreground translucent trampolines satisfy
+Android 14+ background launch rules across phone and desktop window modes.
