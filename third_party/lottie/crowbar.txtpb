@@ -1,0 +1,15 @@
+upstream {
+  commit: "cf1342af04325dce9053690f5f496ca8ccdb745e"
+  artifacts {
+    git {
+      repository: "https://github.com/airbnb/lottie-web"
+      commit: "cf1342af04325dce9053690f5f496ca8ccdb745e"
+    }
+  }
+}
+stages {
+  input {
+    patch { copybara {} }
+  }
+  publish { git {} }
+}

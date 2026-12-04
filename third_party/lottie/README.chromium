@@ -18,8 +18,8 @@ The library imported here is the lottie-web library which is a javascript file
 that can run animations on the web.
 
 Local Modifications:
-src/ holds two unmodified upstream files, LICENSE.md and
-build/player/lottie_light_canvas.js. The second is the canvas player without
+src/ holds the unmodified upstream files that copy.bara.sky lists.
+src/build/player/lottie_light_canvas.js is the canvas player without
 expressions.
 
 lottie_worker_shim.js lets that player run in a dedicated worker. It gives the
@@ -38,3 +38,10 @@ LICENSE holds the notices of the code that upstream bundles in the player.
 Generating Minified Version:
 Minified version automatically generated at build time via the
 //third_party/lottie:minify target.
+
+Update instructions:
+Update commit hashes in crowbar.txtpb, then run from this directory:
+crowbar build --no-dry-run ./
+copy.bara.sky lists every file it imports. If the new upstream version adds a
+file Chromium needs, add it there and to the minify inputs in BUILD.gn.
+Check the notices in LICENSE against the new player.

@@ -1,0 +1,8 @@
+load("//crowbar", "crowbar_workflow")
+
+crowbar_workflow(
+    origin_files = [
+        "LICENSE.md",
+        "build/player/lottie_light_canvas.js",
+    ],
+)
