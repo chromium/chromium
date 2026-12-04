@@ -95,6 +95,7 @@ source_set("unit_tests") {
   sources = [
     "local_files_migration_manager_unittest.cc",
     "odfs_file_deleter_unittest.cc",
+    "policy_utils_unittest.cc",
     "signin_notification_helper_unittest.cc",
     "skyvault_capture_upload_notification_unittest.cc",
     "skyvault_rename_handler_unittest.cc",
@@ -102,6 +103,8 @@ source_set("unit_tests") {
 
   deps = [
     ":skyvault",
+    "//ash/constants",
+    "//base",
     "//base/test:test_support",
     "//chrome/browser/ash/file_manager",
     "//chrome/browser/ash/login/test:user_session_test_environment_delegate",
@@ -118,6 +121,8 @@ source_set("unit_tests") {
     "//chromeos/ash/components/system",
     "//components/account_id",
     "//components/download/public/common:test_support",
+    "//components/prefs",
+    "//components/prefs:test_support",
     "//components/session_manager/test:test_support",
     "//components/user_manager",
     "//content/test:test_support",
@@ -143,7 +148,6 @@ source_set("browser_tests") {
     "migration_coordinator_browsertest.cc",
     "migration_notification_manager_browsertest.cc",
     "odfs_skyvault_uploader_browsertest.cc",
-    "policy_utils_browsertest.cc",
   ]
 
   deps = [
