@@ -516,12 +516,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 - (void)disconnect {
   if (_actorService) {
     _actorService->RemoveTaskLifecycleObserver(self);
-    auto tasks = std::exchange(_taskToWebStateIDMap, {});
-    for (const auto& [taskID, _] : tasks) {
-      [self stopTaskWithID:taskID
-                    reason:actor::ActorTaskStoppedReason::kShutdown
-                 onStopped:base::OnceClosure()];
-    }
+    [self stopAllTasksWithReason:actor::ActorTaskStoppedReason::kShutdown];
     _actorService = nullptr;
   }
   _webStateList = nullptr;
@@ -544,14 +539,28 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
                                      completion {
   web::WebState* activeWebState =
       _webStateList ? _webStateList->GetActiveWebState() : nullptr;
-  // TODO(crbug.com/579485200): Reset `_lastPromptedWebStateID` on new chat or
-  // conversation switch.
   _lastPromptedWebStateID = activeWebState
                                 ? activeWebState->GetUniqueIdentifier()
                                 : web::WebStateID();
   // TODO(crbug.com/567037227): Answer pending clarification requests.
   // TODO(crbug.com/567036739): Stop paused tasks before sending.
   completion([[GeminiChatMessageResponse alloc] initWithShouldConsume:NO]);
+}
+
+// Tasks are scoped to the conversation that created them: the previous
+// conversation must neither keep acting on its tab nor create a task on the tab
+// it remembered once the user moved on to a new chat.
+// TODO(crbug.com/579485200): Also do this on conversation switch, e.g. if
+// returning from Gemini Live can change the conversation. This needs a
+// dedicated signal: `didFinishLoadingConversationWithID:error:` also reports
+// reloads of the conversation the tasks belong to.
+- (void)didStartNewChat {
+  [self stopAllTasksWithReason:actor::ActorTaskStoppedReason::
+                                   kUserStartedNewChat];
+  // TODO(crbug.com/567036810): This only rejects task creations from the
+  // previous conversation until the next chat message. Match the conversation
+  // ID of the task creation request to reject the ones arriving after it.
+  _lastPromptedWebStateID = web::WebStateID();
 }
 
 #pragma mark - GeminiActuationDelegate
@@ -904,6 +913,20 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   _actorService->SetNavigationConfirmationCallback(taskID, {});
   [self forgetTask:taskID];
   _actorService->StopTask(taskID, reason, std::move(onStopped));
+}
+
+// Stops every task created by this handler with `reason`. The tasks are
+// forgotten right away, so their follow-up requests are rejected; in-flight
+// requests are answered with `kTaskWentAway` once the enqueued stops run.
+- (void)stopAllTasksWithReason:(actor::ActorTaskStoppedReason)reason {
+  if (!_actorService) {
+    return;
+  }
+  // `stopTaskWithID:reason:onStopped:` erases from the map.
+  auto tasks = std::exchange(_taskToWebStateIDMap, {});
+  for (const auto& [taskID, _] : tasks) {
+    [self stopTaskWithID:taskID reason:reason onStopped:base::OnceClosure()];
+  }
 }
 
 // Stops the task and invokes `completionBlock`.

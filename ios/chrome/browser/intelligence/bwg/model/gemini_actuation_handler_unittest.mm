@@ -1415,6 +1415,173 @@ TEST_F(GeminiActuationHandlerTest, ExternalStop_Idle_FollowUp) {
             future.Get().resultCode);
 }
 
+// Tests that starting a new chat stops the task of the previous conversation
+// and rejects its follow-up requests with `kTaskWentAway`.
+TEST_F(GeminiActuationHandlerTest, NewChat_StopsTask) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+  ASSERT_TRUE(actor_service_->GetActiveTaskState().has_value());
+
+  [handler didStartNewChat];
+
+  // The task is forgotten right away, so the follow-up is rejected without
+  // waiting for the posted stop. The answer itself is always posted.
+  GeminiActuationRequest* request =
+      [[GeminiActuationRequest alloc] initWithActionProtos:@[]
+                                                taskUpdate:@"Action"
+                                               yieldAction:nil];
+  base::test::TestFuture<GeminiActuationResponse*> future;
+  [handler dispatchActuationRequest:request
+                          forTaskID:task_id
+                    completionBlock:GetCompletionBlock(future)];
+  ASSERT_NE(nil, future.Get());
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway,
+            future.Get().resultCode);
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !actor_service_->GetActiveTaskState().has_value(); }));
+}
+
+// Tests that starting a new chat ends in-flight requests of the previous
+// conversation with `kTaskWentAway`.
+TEST_F(GeminiActuationHandlerTest, NewChat_CancelsInFlightRequest) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+
+  optimization_guide::proto::Action action;
+  action.mutable_create_tab();
+  NSData* data = SerializeProtoToNSData(action);
+  GeminiActuationRequest* request =
+      [[GeminiActuationRequest alloc] initWithActionProtos:@[ data ]
+                                                taskUpdate:@"Action"
+                                               yieldAction:nil];
+  base::test::TestFuture<GeminiActuationResponse*> future;
+  [handler dispatchActuationRequest:request
+                          forTaskID:task_id
+                    completionBlock:GetCompletionBlock(future)];
+
+  [handler didStartNewChat];
+
+  GeminiActuationResponse* response = future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway, response.resultCode);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !actor_service_->GetActiveTaskState().has_value(); }));
+}
+
+// Tests that starting a new chat stops a task paused by the user, answering
+// its held request with `kTaskWentAway`.
+TEST_F(GeminiActuationHandlerTest, NewChat_StopsPausedTask) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+  base::test::TestFuture<GeminiActuationResponse*> future;
+  FakeActorTaskInterventionDelegate* delegate = DispatchConfirmationRequest(
+      handler, task_id, kConfirmationMessage, future);
+  ASSERT_TRUE(delegate.hasPendingUserIntervention);
+  actor_service_->PauseTask(task_id);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return actor_service_->GetActiveTaskState() ==
+           actor::ActorTaskState::kPausedByUser;
+  }));
+  ASSERT_FALSE(future.IsReady());
+
+  [handler didStartNewChat];
+
+  GeminiActuationResponse* response = future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway, response.resultCode);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !actor_service_->GetActiveTaskState().has_value(); }));
+}
+
+// Tests that the tab remembered for the previous conversation is forgotten on
+// new chat: no task is created until a chat message is sent in the new chat.
+TEST_F(GeminiActuationHandlerTest, NewChat_ForgetsRememberedTab) {
+  GeminiActuationHandler* handler = CreateHandler();
+  SendChatMessage(handler);
+
+  [handler didStartNewChat];
+
+  actor::ActorTaskId stale_task_id =
+      [handler createTaskWithTitle:kTestTaskTitle];
+  EXPECT_TRUE(stale_task_id.is_null());
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+
+  actor::ActorTaskId task_id = CreateTask(handler);
+  EXPECT_FALSE(task_id.is_null());
+}
+
+// Tests that starting a new chat stops every task of the previous
+// conversation.
+TEST_F(GeminiActuationHandlerTest, NewChat_StopsAllTasks) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId first_task_id = CreateTask(handler);
+  actor::ActorTaskId second_task_id = CreateTask(handler);
+  ASSERT_FALSE(first_task_id.is_null());
+  ASSERT_FALSE(second_task_id.is_null());
+  ASSERT_NE(first_task_id, second_task_id);
+
+  [handler didStartNewChat];
+
+  GeminiActuationRequest* request =
+      [[GeminiActuationRequest alloc] initWithActionProtos:@[]
+                                                taskUpdate:@"Action"
+                                               yieldAction:nil];
+  for (actor::ActorTaskId task_id : {first_task_id, second_task_id}) {
+    base::test::TestFuture<GeminiActuationResponse*> future;
+    [handler dispatchActuationRequest:request
+                            forTaskID:task_id
+                      completionBlock:GetCompletionBlock(future)];
+    ASSERT_NE(nil, future.Get());
+    EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway,
+              future.Get().resultCode);
+  }
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !actor_service_->GetActiveTaskState().has_value(); }));
+}
+
+// Tests that a task created in the new chat is not affected by the stop of the
+// previous conversation's task.
+TEST_F(GeminiActuationHandlerTest, NewChat_KeepsTaskOfNewChat) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId old_task_id = CreateTask(handler);
+  ASSERT_FALSE(old_task_id.is_null());
+
+  // Keep a request in flight on the old task: its `kTaskWentAway` reply tells
+  // when the stop enqueued by the new chat ran.
+  optimization_guide::proto::Action action;
+  action.mutable_create_tab();
+  GeminiActuationRequest* old_request = [[GeminiActuationRequest alloc]
+      initWithActionProtos:@[ SerializeProtoToNSData(action) ]
+                taskUpdate:@"Action"
+               yieldAction:nil];
+  base::test::TestFuture<GeminiActuationResponse*> old_future;
+  [handler dispatchActuationRequest:old_request
+                          forTaskID:old_task_id
+                    completionBlock:GetCompletionBlock(old_future)];
+
+  [handler didStartNewChat];
+  actor::ActorTaskId new_task_id = CreateTask(handler);
+  ASSERT_FALSE(new_task_id.is_null());
+
+  ASSERT_NE(nil, old_future.Get());
+  ASSERT_EQ(actor::mojom::ActionResultCode::kTaskWentAway,
+            old_future.Get().resultCode);
+
+  EXPECT_TRUE(actor_service_->GetActiveTaskState().has_value());
+  GeminiActuationRequest* request =
+      [[GeminiActuationRequest alloc] initWithActionProtos:@[]
+                                                taskUpdate:@"Action"
+                                               yieldAction:nil];
+  base::test::TestFuture<GeminiActuationResponse*> future;
+  [handler dispatchActuationRequest:request
+                          forTaskID:new_task_id
+                    completionBlock:GetCompletionBlock(future)];
+  ASSERT_NE(nil, future.Get());
+  EXPECT_NE(actor::mojom::ActionResultCode::kTaskWentAway,
+            future.Get().resultCode);
+}
+
 // Tests that an act sent while another one runs is rejected, without dropping
 // the first one.
 TEST_F(GeminiActuationHandlerTest, ConcurrentActions_Rejected) {

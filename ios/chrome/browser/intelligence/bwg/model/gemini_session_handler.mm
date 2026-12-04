@@ -405,6 +405,7 @@ IOSGeminiSessionCancellationReason HistogramEnumFromGeminiCancelType(
   _lastPromptHadPageContext = NO;
   _lastProcessingStatus = ios::provider::GeminiClientMode::kUnknown;
 
+  [self.chatMessageHandler didStartNewChat];
   [self.geminiViewStateDelegate didTapNewChatButton];
 }
 

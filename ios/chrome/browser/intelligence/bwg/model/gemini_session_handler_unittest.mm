@@ -539,6 +539,20 @@ TEST_F(GeminiSessionHandlerTest, TestNewChatButtonNotifiesViewStateDelegate) {
   [mock_delegate verify];
 }
 
+// Tests that `didTapNewChatButtonWithSessionID:conversationID:` notifies the
+// chat message handler that a new chat started.
+TEST_F(GeminiSessionHandlerTest, TestNewChatButtonNotifiesChatMessageHandler) {
+  id mock_handler = OCMStrictProtocolMock(@protocol(GeminiChatMessageHandler));
+  session_handler_.chatMessageHandler = mock_handler;
+
+  OCMExpect([mock_handler didStartNewChat]);
+
+  [session_handler_ didTapNewChatButtonWithSessionID:@"session_123"
+                                      conversationID:@"conv_123"];
+
+  EXPECT_OCMOCK_VERIFY(mock_handler);
+}
+
 // Tests that responseCancelledWithReason notifies geminiViewStateDelegate.
 TEST_F(GeminiSessionHandlerTest,
        TestResponseCancelledNotifiesViewStateDelegate) {

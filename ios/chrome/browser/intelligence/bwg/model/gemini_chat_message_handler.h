@@ -22,6 +22,11 @@
                       completion:(void (^)(GeminiChatMessageResponse* response))
                                      completion;
 
+// Called when the user starts a new chat. Implementers must drop any state
+// tied to the previous conversation, so that it cannot carry over into the new
+// one.
+- (void)didStartNewChat;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_INTELLIGENCE_BWG_MODEL_GEMINI_CHAT_MESSAGE_HANDLER_H_
