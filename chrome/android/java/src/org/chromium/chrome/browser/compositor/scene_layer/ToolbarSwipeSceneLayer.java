@@ -4,12 +4,17 @@
 
 package org.chromium.chrome.browser.compositor.scene_layer;
 
+import static org.chromium.build.NullUtil.assumeNonNull;
+
 import android.content.Context;
 
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniPtr;
+import org.jni_zero.JniRawPtr;
 import org.jni_zero.JniType;
+import org.jni_zero.JniTypeToken;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -23,12 +28,21 @@ import org.chromium.chrome.browser.tab_ui.TabContentManager;
 @NullMarked
 @JNINamespace("android")
 public class ToolbarSwipeSceneLayer extends SceneLayer {
+    @JniType("::android::ToolbarSwipeSceneLayer")
+    interface NativeToolbarSwipeSceneLayer extends JniTypeToken {}
+
     private final Context mContext;
-    private long mNativePtr;
+
+    /**
+     * Typed, non-owning alias of the native object. The native object is owned by {@link
+     * SceneLayer} and freed in {@link SceneLayer#destroy()}; this handle must be released first.
+     */
+    private @Nullable JniRawPtr<NativeToolbarSwipeSceneLayer> mNativePtr;
 
     public ToolbarSwipeSceneLayer(Context context, TabContentManager tabContentManager) {
         mContext = context;
-        ToolbarSwipeSceneLayerJni.get().setTabContentManager(mNativePtr, tabContentManager);
+        ToolbarSwipeSceneLayerJni.get()
+                .setTabContentManager(assumeNonNull(mNativePtr), tabContentManager);
     }
 
     public void update(@Nullable LayoutTab tab, boolean isLeftTab, int backgroundColor) {
@@ -36,7 +50,7 @@ public class ToolbarSwipeSceneLayer extends SceneLayer {
 
         ToolbarSwipeSceneLayerJni.get()
                 .updateLayer(
-                        mNativePtr,
+                        assumeNonNull(mNativePtr),
                         tab != null ? tab.get(LayoutTab.TAB_ID) : Tab.INVALID_TAB_ID,
                         isLeftTab,
                         tab != null ? tab.get(LayoutTab.CAN_USE_LIVE_TEXTURE) : false,
@@ -47,29 +61,32 @@ public class ToolbarSwipeSceneLayer extends SceneLayer {
 
     @Override
     protected void initializeNative() {
-        if (mNativePtr == 0) {
+        if (mNativePtr == null) {
             mNativePtr = ToolbarSwipeSceneLayerJni.get().init(this);
         }
-        assert mNativePtr != 0;
+        assert mNativePtr != null;
     }
 
     @Override
     public void destroy() {
+        if (mNativePtr != null) {
+            mNativePtr.release();
+            mNativePtr = null;
+        }
         super.destroy();
-        mNativePtr = 0;
     }
 
     @NativeMethods
     @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     public interface Natives {
-        long init(ToolbarSwipeSceneLayer self);
+        JniRawPtr<NativeToolbarSwipeSceneLayer> init(ToolbarSwipeSceneLayer self);
 
         void setTabContentManager(
-                long nativeToolbarSwipeSceneLayer,
+                JniPtr<NativeToolbarSwipeSceneLayer> self,
                 @JniType("android::TabContentManager*") TabContentManager tabContentManager);
 
         void updateLayer(
-                long nativeToolbarSwipeSceneLayer,
+                JniPtr<NativeToolbarSwipeSceneLayer> self,
                 int id,
                 boolean leftTab,
                 boolean canUseLiveLayer,

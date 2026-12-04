@@ -36,6 +36,7 @@ import android.widget.FrameLayout;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
+import org.jni_zero.JniRawPtr;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -192,7 +193,7 @@ public class NewTabAnimationLayoutUnitTest {
                         invocation -> {
                             mSceneLayer = (SceneLayer) invocation.getArguments()[0];
                             mSceneLayer.setNativePtr(FAKE_NATIVE_ADDRESS_1);
-                            return FAKE_NATIVE_ADDRESS_1;
+                            return JniRawPtr.createForTesting(FAKE_NATIVE_ADDRESS_1);
                         })
                 .when(mStaticTabSceneLayerJni)
                 .init(any(), eq(true));

@@ -4,13 +4,20 @@
 
 package org.chromium.chrome.browser.compositor.scene_layer;
 
+import static org.chromium.build.NullUtil.assumeNonNull;
+
 import androidx.annotation.ColorInt;
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniPtr;
+import org.jni_zero.JniRawPtr;
+import org.jni_zero.JniType;
+import org.jni_zero.JniTypeToken;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.layouts.scene_layer.SceneLayer;
 
 /**
@@ -19,37 +26,48 @@ import org.chromium.chrome.browser.layouts.scene_layer.SceneLayer;
 @JNINamespace("android")
 @NullMarked
 public class SolidColorSceneLayer extends SceneLayer {
-    // NOTE: If you use SceneLayer's native pointer here, the JNI generator will try to
-    // downcast using reinterpret_cast<>. We keep a separate pointer to avoid it.
-    private long mNativePtr;
+    @JniType("::android::SolidColorSceneLayer")
+    @VisibleForTesting
+    public interface NativeSolidColorSceneLayer extends JniTypeToken {}
+
+    /**
+     * Typed, non-owning alias of the native object. The native object is owned by {@link
+     * SceneLayer} and freed in {@link SceneLayer#destroy()}; this handle must be released first.
+     */
+    private @Nullable JniRawPtr<NativeSolidColorSceneLayer> mNativePtr;
 
     /**
      * Set a background color for the scene layer.
+     *
      * @param backgroundColor The {@link ColorInt} for the color to set.
      */
     public void setBackgroundColor(@ColorInt int backgroundColor) {
-        SolidColorSceneLayerJni.get().setBackgroundColor(mNativePtr, backgroundColor);
+        SolidColorSceneLayerJni.get()
+                .setBackgroundColor(assumeNonNull(mNativePtr), backgroundColor);
     }
 
     @Override
     protected void initializeNative() {
-        if (mNativePtr == 0) {
+        if (mNativePtr == null) {
             mNativePtr = SolidColorSceneLayerJni.get().init(this);
         }
-        assert mNativePtr != 0;
+        assert mNativePtr != null;
     }
 
     @Override
     public void destroy() {
+        if (mNativePtr != null) {
+            mNativePtr.release();
+            mNativePtr = null;
+        }
         super.destroy();
-        mNativePtr = 0;
     }
 
     @NativeMethods
     @VisibleForTesting
     public interface Natives {
-        long init(SolidColorSceneLayer self);
+        JniRawPtr<NativeSolidColorSceneLayer> init(SolidColorSceneLayer self);
 
-        void setBackgroundColor(long nativeSolidColorSceneLayer, int backgroundColor);
+        void setBackgroundColor(JniPtr<NativeSolidColorSceneLayer> self, int backgroundColor);
     }
 }

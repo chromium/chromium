@@ -42,6 +42,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.FrameLayout.LayoutParams;
 
+import org.jni_zero.JniRawPtr;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -165,6 +166,7 @@ public class HubLayoutUnitTest {
     @Captor private ArgumentCaptor<HubLayoutAnimationListener> mAnimationListenerCaptor;
     private SceneLayer mStaticSceneLayer;
     private SceneLayer mColorSceneLayer;
+    private JniRawPtr<SolidColorSceneLayer.NativeSolidColorSceneLayer> mColorSceneLayerPtr;
 
     private UserActionTester mActionTester;
 
@@ -217,7 +219,7 @@ public class HubLayoutUnitTest {
                         invocation -> {
                             mStaticSceneLayer = (SceneLayer) invocation.getArguments()[0];
                             mStaticSceneLayer.setNativePtr(FAKE_NATIVE_ADDRESS_1);
-                            return FAKE_NATIVE_ADDRESS_1;
+                            return JniRawPtr.createForTesting(FAKE_NATIVE_ADDRESS_1);
                         })
                 .when(mStaticTabSceneLayerJni)
                 .init(any(), eq(true));
@@ -225,7 +227,8 @@ public class HubLayoutUnitTest {
                         invocation -> {
                             mColorSceneLayer = (SceneLayer) invocation.getArguments()[0];
                             mColorSceneLayer.setNativePtr(FAKE_NATIVE_ADDRESS_2);
-                            return FAKE_NATIVE_ADDRESS_2;
+                            mColorSceneLayerPtr = JniRawPtr.createForTesting(FAKE_NATIVE_ADDRESS_2);
+                            return mColorSceneLayerPtr;
                         })
                 .when(mSolidColorSceneLayerJni)
                 .init(any());
@@ -403,7 +406,7 @@ public class HubLayoutUnitTest {
         verify(mTabContentManager).cacheTabThumbnailWithCallback(any(), anyBoolean(), any());
         verify(mPaneManager).focusPane(PaneId.TAB_SWITCHER);
 
-        verify(mSolidColorSceneLayerJni).setBackgroundColor(FAKE_NATIVE_ADDRESS_2, DEFAULT_COLOR);
+        verify(mSolidColorSceneLayerJni).setBackgroundColor(mColorSceneLayerPtr, DEFAULT_COLOR);
     }
 
     @Test
@@ -416,7 +419,7 @@ public class HubLayoutUnitTest {
         verify(mTabContentManager).cacheTabThumbnailWithCallback(any(), anyBoolean(), any());
         verify(mPaneManager).focusPane(PaneId.TAB_GROUPS);
 
-        verify(mSolidColorSceneLayerJni).setBackgroundColor(FAKE_NATIVE_ADDRESS_2, DEFAULT_COLOR);
+        verify(mSolidColorSceneLayerJni).setBackgroundColor(mColorSceneLayerPtr, DEFAULT_COLOR);
     }
 
     @Test
@@ -427,7 +430,7 @@ public class HubLayoutUnitTest {
         verify(mTabContentManager).cacheTabThumbnailWithCallback(any(), anyBoolean(), any());
         verify(mPaneManager).focusPane(PaneId.INCOGNITO_TAB_SWITCHER);
 
-        verify(mSolidColorSceneLayerJni).setBackgroundColor(FAKE_NATIVE_ADDRESS_2, INCOGNITO_COLOR);
+        verify(mSolidColorSceneLayerJni).setBackgroundColor(mColorSceneLayerPtr, INCOGNITO_COLOR);
     }
 
     @Test
@@ -801,6 +804,7 @@ public class HubLayoutUnitTest {
     }
 
     private void setUpHubLayoutForAnimatingSupplierTests() {
+        mHubLayout.destroy();
         LazyOneshotSupplier<HubManager> hubManagerSupplier =
                 LazyOneshotSupplier.fromValue(mHubManager);
         LazyOneshotSupplier<ViewGroup> rootViewSupplier =
@@ -1022,6 +1026,7 @@ public class HubLayoutUnitTest {
     }
 
     private void setUpHubLayoutForXr(boolean isXrFullSpaceMode) {
+        mHubLayout.destroy();
         LazyOneshotSupplier<HubManager> hubManagerSupplier =
                 LazyOneshotSupplier.fromValue(mHubManager);
         LazyOneshotSupplier<ViewGroup> rootViewSupplier =

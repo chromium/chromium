@@ -732,6 +732,11 @@ public class LayoutManagerTest implements MockTabModelDelegate {
     public void tearDown() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
+                    if (mManager != null) {
+                        mManager.destroy();
+                        mManager = null;
+                        mManagerPhone = null;
+                    }
                     if (mTabContentManager != null) {
                         mTabContentManager.destroy();
                         mTabContentManager = null;

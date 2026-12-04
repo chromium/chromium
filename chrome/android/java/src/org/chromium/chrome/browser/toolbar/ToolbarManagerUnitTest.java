@@ -33,6 +33,7 @@ import android.view.ViewStub;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import org.jni_zero.JniRawPtr;
 import org.jni_zero.JniUniquePtr;
 import org.junit.After;
 import org.junit.Before;
@@ -397,7 +398,7 @@ public class ToolbarManagerUnitTest {
                         invocation -> {
                             mTopToolbarSceneLayerInstance = invocation.getArgument(0);
                             mTopToolbarSceneLayerInstance.setNativePtr(1L);
-                            return 1L;
+                            return JniRawPtr.createForTesting(1L);
                         });
         doAnswer(
                         invocation -> {

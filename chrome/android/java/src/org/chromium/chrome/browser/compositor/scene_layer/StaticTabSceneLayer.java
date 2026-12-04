@@ -7,7 +7,10 @@ package org.chromium.chrome.browser.compositor.scene_layer;
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniPtr;
+import org.jni_zero.JniRawPtr;
 import org.jni_zero.JniType;
+import org.jni_zero.JniTypeToken;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -24,6 +27,9 @@ import org.chromium.ui.modelutil.PropertyModel;
 @NullMarked
 @JNINamespace("android")
 public class StaticTabSceneLayer extends SceneLayer {
+    @JniType("::android::StaticTabSceneLayer")
+    interface NativeStaticTabSceneLayer extends JniTypeToken {}
+
     /**
      * ViewBinder for the StaticTabSceneLayer.
      *
@@ -37,9 +43,11 @@ public class StaticTabSceneLayer extends SceneLayer {
         view.update(model);
     }
 
-    // NOTE: If you use SceneLayer's native pointer here, the JNI generator will try to
-    // downcast using reinterpret_cast<>. We keep a separate pointer to avoid it.
-    private long mNativePtr;
+    /**
+     * Typed, non-owning alias of the native object. The native object is owned by {@link
+     * SceneLayer} and freed in {@link SceneLayer#destroy()}; this handle must be released first.
+     */
+    private final JniRawPtr<NativeStaticTabSceneLayer> mNativePtr;
 
     /**
      * Creates a {@link StaticTabSceneLayer}.
@@ -51,7 +59,7 @@ public class StaticTabSceneLayer extends SceneLayer {
      */
     public StaticTabSceneLayer(boolean canUseThumbnail) {
         mNativePtr = StaticTabSceneLayerJni.get().init(this, canUseThumbnail);
-        assert mNativePtr != 0;
+        assert mNativePtr != null;
     }
 
     /**
@@ -60,10 +68,6 @@ public class StaticTabSceneLayer extends SceneLayer {
      * @param model The {@link PropertyModel} to use.
      */
     public void update(PropertyModel model) {
-        if (model == null) {
-            return;
-        }
-
         float x =
                 model.get(LayoutTab.CONTENT_OFFSET_X)
                         + model.get(LayoutTab.RENDER_X) * LayoutTab.sDpToPx;
@@ -102,17 +106,18 @@ public class StaticTabSceneLayer extends SceneLayer {
 
     @Override
     public void destroy() {
+        mNativePtr.release();
         super.destroy();
-        mNativePtr = 0;
     }
 
     @NativeMethods
     @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     public interface Natives {
-        long init(StaticTabSceneLayer self, boolean canUseThumbnail);
+        JniRawPtr<NativeStaticTabSceneLayer> init(
+                StaticTabSceneLayer self, boolean canUseThumbnail);
 
         void updateTabLayer(
-                long nativeStaticTabSceneLayer,
+                JniPtr<NativeStaticTabSceneLayer> self,
                 int id,
                 boolean canUseLiveLayer,
                 int backgroundColor,
@@ -121,7 +126,7 @@ public class StaticTabSceneLayer extends SceneLayer {
                 @Nullable OffsetTag contentLayerOffsetToken);
 
         void setTabContentManager(
-                long nativeStaticTabSceneLayer,
+                JniPtr<NativeStaticTabSceneLayer> self,
                 @JniType("android::TabContentManager*") TabContentManager tabContentManager);
     }
 }

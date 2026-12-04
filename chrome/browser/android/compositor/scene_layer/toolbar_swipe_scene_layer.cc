@@ -6,6 +6,7 @@
 
 #include "chrome/browser/android/compositor/layer/content_layer.h"
 #include "chrome/browser/android/compositor/tab_content_manager.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/size.h"
 
@@ -68,11 +69,10 @@ SkColor ToolbarSwipeSceneLayer::GetBackgroundColor() {
   return background_color_;
 }
 
-static int64_t JNI_ToolbarSwipeSceneLayer_Init(JNIEnv* env,
-                                               const JavaRef<jobject>& jobj) {
+static jni_zero::JniRawPtr<ToolbarSwipeSceneLayer>
+JNI_ToolbarSwipeSceneLayer_Init(JNIEnv* env, const JavaRef<jobject>& jobj) {
   // This will automatically bind to the Java object and pass ownership there.
-  ToolbarSwipeSceneLayer* scene_layer = new ToolbarSwipeSceneLayer(env, jobj);
-  return reinterpret_cast<intptr_t>(scene_layer);
+  return jni_zero::MakeRaw(new ToolbarSwipeSceneLayer(env, jobj));
 }
 
 }  // namespace android

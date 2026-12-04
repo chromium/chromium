@@ -28,6 +28,7 @@ import android.content.res.Resources;
 import android.graphics.Color;
 import android.util.DisplayMetrics;
 
+import org.jni_zero.JniRawPtr;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -694,7 +695,7 @@ public class StaticLayoutUnitTest {
                         invocation -> {
                             capturedLayer[0] = (SceneLayer) invocation.getArguments()[0];
                             capturedLayer[0].setNativePtr(1L);
-                            return 1L;
+                            return JniRawPtr.createForTesting(1L);
                         })
                 .when(staticTabSceneLayerJni)
                 .init(any(), eq(false));

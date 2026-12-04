@@ -4,6 +4,8 @@
 
 #include "chrome/browser/android/compositor/scene_layer/solid_color_scene_layer.h"
 
+#include "third_party/jni_zero/jni_zero.h"
+
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/SolidColorSceneLayer_jni.h"
 
@@ -28,12 +30,11 @@ void SolidColorSceneLayer::SetBackgroundColor(int32_t background_color) {
   background_color_ = static_cast<SkColor>(background_color);
 }
 
-static int64_t JNI_SolidColorSceneLayer_Init(
+static jni_zero::JniRawPtr<SolidColorSceneLayer> JNI_SolidColorSceneLayer_Init(
     JNIEnv* env,
     const base::android::JavaRef<jobject>& jobj) {
   // This binds to the Java jobject and gives it ownership.
-  SolidColorSceneLayer* scene_layer = new SolidColorSceneLayer(env, jobj);
-  return reinterpret_cast<intptr_t>(scene_layer);
+  return jni_zero::MakeRaw(new SolidColorSceneLayer(env, jobj));
 }
 
 }  // namespace android

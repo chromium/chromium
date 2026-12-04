@@ -4,8 +4,13 @@
 
 package org.chromium.chrome.browser.toolbar.top;
 
+import static org.chromium.build.NullUtil.assumeNonNull;
+
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniPtr;
+import org.jni_zero.JniRawPtr;
 import org.jni_zero.JniType;
+import org.jni_zero.JniTypeToken;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -24,8 +29,14 @@ import java.util.function.Supplier;
 @JNINamespace("android")
 @NullMarked
 public class TopToolbarSceneLayer extends SceneOverlayLayer {
-    /** Pointer to native TopToolbarSceneLayer. */
-    private long mNativePtr;
+    @JniType("::android::TopToolbarSceneLayer")
+    interface NativeTopToolbarSceneLayer extends JniTypeToken {}
+
+    /**
+     * Typed, non-owning alias of the native object. The native object is owned by {@link
+     * SceneLayer} and freed in {@link SceneLayer#destroy()}; this handle must be released first.
+     */
+    private @Nullable JniRawPtr<NativeTopToolbarSceneLayer> mNativePtr;
 
     /** A means of accessing a {@link ResourceManager} for textures. */
     private final Supplier<? extends @Nullable ResourceManager> mResourceManagerSupplier;
@@ -71,7 +82,7 @@ public class TopToolbarSceneLayer extends SceneOverlayLayer {
             mToolbarLayerDirty = false;
             TopToolbarSceneLayerJni.get()
                     .updateToolbarLayer(
-                            mNativePtr,
+                            assumeNonNull(mNativePtr),
                             resourceManager,
                             model.get(TopToolbarOverlayProperties.RESOURCE_ID),
                             model.get(TopToolbarOverlayProperties.TOOLBAR_BACKGROUND_COLOR),
@@ -93,7 +104,7 @@ public class TopToolbarSceneLayer extends SceneOverlayLayer {
 
             TopToolbarSceneLayerJni.get()
                     .updateProgressBar(
-                            mNativePtr,
+                            assumeNonNull(mNativePtr),
                             progressInfo.progressBarRect.left,
                             progressInfo.progressBarRect.top,
                             progressInfo.progressBarRect.width(),
@@ -115,33 +126,36 @@ public class TopToolbarSceneLayer extends SceneOverlayLayer {
 
     @Override
     public void setContentTree(SceneLayer contentTree) {
-        TopToolbarSceneLayerJni.get().setContentTree(mNativePtr, contentTree);
+        TopToolbarSceneLayerJni.get().setContentTree(assumeNonNull(mNativePtr), contentTree);
     }
 
     @Override
     protected void initializeNative() {
-        if (mNativePtr == 0) {
+        if (mNativePtr == null) {
             mNativePtr = TopToolbarSceneLayerJni.get().init(this);
         }
-        assert mNativePtr != 0;
+        assert mNativePtr != null;
     }
 
     @Override
     public void destroy() {
+        if (mNativePtr != null) {
+            mNativePtr.release();
+            mNativePtr = null;
+        }
         super.destroy();
-        mNativePtr = 0;
     }
 
     @NativeMethods
     public interface Natives {
-        long init(TopToolbarSceneLayer self);
+        JniRawPtr<NativeTopToolbarSceneLayer> init(TopToolbarSceneLayer self);
 
         void setContentTree(
-                long nativeTopToolbarSceneLayer,
+                JniPtr<NativeTopToolbarSceneLayer> self,
                 @JniType("android::SceneLayer*") SceneLayer contentTree);
 
         void updateToolbarLayer(
-                long nativeTopToolbarSceneLayer,
+                JniPtr<NativeTopToolbarSceneLayer> self,
                 ResourceManager resourceManager,
                 int resourceId,
                 int toolbarBackgroundColor,
@@ -156,7 +170,7 @@ public class TopToolbarSceneLayer extends SceneOverlayLayer {
                 @Nullable OffsetTag offsetTag);
 
         void updateProgressBar(
-                long nativeTopToolbarSceneLayer,
+                JniPtr<NativeTopToolbarSceneLayer> self,
                 int progressBarX,
                 int progressBarY,
                 int progressBarWidth,

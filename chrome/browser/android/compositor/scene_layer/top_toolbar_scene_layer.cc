@@ -10,6 +10,7 @@
 #include "cc/slim/solid_color_layer.h"
 #include "chrome/browser/android/compositor/layer/toolbar_layer.h"
 #include "components/viz/common/quads/offset_tag.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/resources/resource_manager_impl.h"
 #include "ui/gfx/android/java_bitmap.h"
 
@@ -122,12 +123,11 @@ bool TopToolbarSceneLayer::ShouldShowBackground() {
   return should_show_background_;
 }
 
-static int64_t JNI_TopToolbarSceneLayer_Init(JNIEnv* env,
-                                             const JavaRef<jobject>& jobj) {
+static jni_zero::JniRawPtr<TopToolbarSceneLayer> JNI_TopToolbarSceneLayer_Init(
+    JNIEnv* env,
+    const JavaRef<jobject>& jobj) {
   // This will automatically bind to the Java object and pass ownership there.
-  TopToolbarSceneLayer* toolbar_scene_layer =
-      new TopToolbarSceneLayer(env, jobj);
-  return reinterpret_cast<intptr_t>(toolbar_scene_layer);
+  return jni_zero::MakeRaw(new TopToolbarSceneLayer(env, jobj));
 }
 
 }  // namespace android

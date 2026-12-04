@@ -19,6 +19,8 @@ import android.widget.FrameLayout;
 
 import androidx.test.core.app.ApplicationProvider;
 
+import org.jni_zero.JniRawPtr;
+import org.jni_zero.JniTypeToken;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -103,11 +105,11 @@ public class ToolbarSwipeLayoutUnitTest {
         mToolbarSwipeLayout.setTabContentManager(mTabContentManager);
     }
 
-    private long registerNativeLayer(SceneLayer layer) {
+    private <T extends JniTypeToken> JniRawPtr<T> registerNativeLayer(SceneLayer layer) {
         long ptr = mNextNativePtr++;
         layer.setNativePtr(ptr);
         mNativeSceneLayers.put(ptr, layer);
-        return ptr;
+        return JniRawPtr.createForTesting(ptr);
     }
 
     @Test

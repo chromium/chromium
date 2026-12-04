@@ -18,6 +18,7 @@ import static org.mockito.Mockito.when;
 import android.content.Context;
 import android.graphics.Color;
 
+import org.jni_zero.JniRawPtr;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -98,7 +99,7 @@ public class TopToolbarSceneLayerTest {
                         invocation -> {
                             mSceneLayer = invocation.getArgument(0);
                             mSceneLayer.setNativePtr(1L);
-                            return 1L;
+                            return JniRawPtr.createForTesting(1L);
                         });
         doAnswer(
                         invocation -> {
@@ -240,7 +241,7 @@ public class TopToolbarSceneLayerTest {
     private void verifyUpdateToolbarLayerCount(int expectedCount) {
         verify(mTopToolbarSceneLayerNatives, times(expectedCount))
                 .updateToolbarLayer(
-                        anyLong(),
+                        any(),
                         any(),
                         anyInt(),
                         anyInt(),
@@ -258,7 +259,7 @@ public class TopToolbarSceneLayerTest {
     private void verifyUpdateProgressBarCount(int expectedCount) {
         verify(mTopToolbarSceneLayerNatives, times(expectedCount))
                 .updateProgressBar(
-                        anyLong(),
+                        any(),
                         anyInt(),
                         anyInt(),
                         anyInt(),
