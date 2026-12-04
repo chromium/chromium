@@ -643,7 +643,7 @@ CSSNumericValue* ViewTimeline::getCurrentTime(const String& rangeName) {
 }
 
 Element* ViewTimeline::subject() const {
-  return Sanitize(SubjectInternal());
+  return SanitizeForExposure(SubjectInternal());
 }
 
 Element* ViewTimeline::SubjectInternal() const {

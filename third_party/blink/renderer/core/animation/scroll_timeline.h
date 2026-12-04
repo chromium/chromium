@@ -113,6 +113,11 @@ class CORE_EXPORT ScrollTimeline : public ScrollSnapshotTimeline {
   static Element* Sanitize(Element* element);
 
  protected:
+  // Sanitizes `element` for web exposure, returning `host_` when `element` is
+  // `reference_element_` and originated inside a UA shadow tree or
+  // pseudo-element so later detachment cannot expose internal nodes.
+  Element* SanitizeForExposure(Element* element) const;
+
   // Scroll offsets corresponding to 0% and 100% progress. By default, these
   // correspond to the scroll range of the container.
   virtual void CalculateOffsets(PaintLayerScrollableArea* scrollable_area,
@@ -149,6 +154,11 @@ class CORE_EXPORT ScrollTimeline : public ScrollSnapshotTimeline {
 
   ReferenceType reference_type_;
   Member<Element> reference_element_;
+  // Non-null only when `reference_element_` was inside a UA shadow tree or was
+  // a pseudo-element at construction time. Stores the outermost web-exposed
+  // host/originating element so detaching `reference_element_` cannot later
+  // leak orphaned UA shadow DOM nodes.
+  Member<Element> host_;
   ScrollAxis axis_;
   Member<const TreeScope> tree_scope_;
 };

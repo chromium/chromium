@@ -78,7 +78,12 @@ ScrollTimeline::ScrollTimeline(Document* document,
       reference_type_(reference_type),
       reference_element_(reference),
       axis_(axis),
-      tree_scope_(tree_scope) {}
+      tree_scope_(tree_scope) {
+  Element* sanitized = Sanitize(reference);
+  if (sanitized != reference) {
+    host_ = sanitized;
+  }
+}
 
 Element* ScrollTimeline::RetainingElement() const {
   return reference_element_.Get();
@@ -184,7 +189,14 @@ void ScrollTimeline::CalculateOffsets(PaintLayerScrollableArea* scrollable_area,
 }
 
 Element* ScrollTimeline::source() const {
-  return Sanitize(ComputeSource());
+  return SanitizeForExposure(ComputeSource());
+}
+
+Element* ScrollTimeline::SanitizeForExposure(Element* element) const {
+  if (element && element == reference_element_ && host_) {
+    return Sanitize(host_.Get());
+  }
+  return Sanitize(element);
 }
 
 /* static */
@@ -323,6 +335,7 @@ Node* ScrollTimeline::ComputeResolvedSource() const {
 
 void ScrollTimeline::Trace(Visitor* visitor) const {
   visitor->Trace(reference_element_);
+  visitor->Trace(host_);
   visitor->Trace(tree_scope_);
   ScrollSnapshotTimeline::Trace(visitor);
 }
