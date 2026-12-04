@@ -123,6 +123,7 @@ public class AccountMenuMediatorTest {
     // Any tier: the tier is an opaque value from the server, and the tests mock its names for any
     // tier.
     private static final int AI_SUBSCRIPTION_TIER = 1;
+    private static final String FIRST_PROFILE_NAME = "Person 1";
 
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -132,6 +133,7 @@ public class AccountMenuMediatorTest {
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private @Nullable Profile mProfile;
     @Mock private Profile mIncognitoProfile;
+    @Mock private Profile mNewProfile;
     @Mock private TabCreator mIncognitoTabCreator;
     @Mock private TabCreator mRegularTabCreator;
     @Mock private TabModelSelector mTabModelSelector;
@@ -902,16 +904,71 @@ public class AccountMenuMediatorTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
-    public void testAddProfileItem_flagEnabled_createsProfileOnClick() {
+    public void testAddProfileItem_flagEnabled_createsProfileAndOpensWindowOnClick() {
         // TODO(crbug.com/565217896): Use TestProfiles instead of mocking ProfileManager natives
         // once they exist.
-        doReturn(List.of(mProfile)).when(mProfileManagerNatives).getLoadedProfiles();
+        doReturn(new WeakReference<>(mActivity)).when(mWindowAndroid).getActivity();
 
         int addProfileIndex = findMenuItemIndex(R.string.account_menu_add_chrome_profile);
         clickMenuItem(addProfileIndex);
 
         verify(mDismissCallback).run();
-        verify(mProfileManagerNatives).createMultiProfileAsync(eq("Profile 1"), any());
+        verify(mProfileManagerNatives)
+                .createMultiProfileAsync(eq(FIRST_PROFILE_NAME), mProfileCallbackCaptor.capture());
+        mProfileCallbackCaptor.getValue().onResult(mNewProfile);
+        verify(mOrchestrator)
+                .createNewWindow(
+                        eq(mActivity),
+                        eq(mNewProfile),
+                        isNull(),
+                        isNull(),
+                        eq(NewWindowAppSource.ACCOUNT_MENU));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testAddProfileItem_creationFails_doesNotOpenWindow() {
+        doReturn(new WeakReference<>(mActivity)).when(mWindowAndroid).getActivity();
+
+        int addProfileIndex = findMenuItemIndex(R.string.account_menu_add_chrome_profile);
+        clickMenuItem(addProfileIndex);
+
+        verify(mDismissCallback).run();
+        verify(mProfileManagerNatives)
+                .createMultiProfileAsync(eq(FIRST_PROFILE_NAME), mProfileCallbackCaptor.capture());
+        mProfileCallbackCaptor.getValue().onResult(null);
+        verify(mOrchestrator, never()).createNewWindow(any(), any(), any(), any(), anyInt());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testAddProfileItem_nullActivity_doesNotOpenWindow() {
+        doReturn(new WeakReference<Activity>(null)).when(mWindowAndroid).getActivity();
+
+        int addProfileIndex = findMenuItemIndex(R.string.account_menu_add_chrome_profile);
+        clickMenuItem(addProfileIndex);
+
+        verify(mDismissCallback).run();
+        verify(mProfileManagerNatives)
+                .createMultiProfileAsync(eq(FIRST_PROFILE_NAME), mProfileCallbackCaptor.capture());
+        mProfileCallbackCaptor.getValue().onResult(mNewProfile);
+        verify(mOrchestrator, never()).createNewWindow(any(), any(), any(), any(), anyInt());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testAddProfileItem_destroyedBeforeCreationCompletes_doesNotOpenWindow() {
+        doReturn(new WeakReference<>(mActivity)).when(mWindowAndroid).getActivity();
+
+        int addProfileIndex = findMenuItemIndex(R.string.account_menu_add_chrome_profile);
+        clickMenuItem(addProfileIndex);
+
+        verify(mDismissCallback).run();
+        verify(mProfileManagerNatives)
+                .createMultiProfileAsync(eq(FIRST_PROFILE_NAME), mProfileCallbackCaptor.capture());
+        mMediator.destroy();
+        mProfileCallbackCaptor.getValue().onResult(mNewProfile);
+        verify(mOrchestrator, never()).createNewWindow(any(), any(), any(), any(), anyInt());
     }
 
     @Test

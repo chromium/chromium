@@ -17,7 +17,6 @@ import androidx.annotation.IntDef;
 import androidx.annotation.Px;
 
 import org.chromium.base.CallbackController;
-import org.chromium.base.CallbackUtils;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -625,19 +624,22 @@ public class AccountMenuMediator
                         v -> {
                             // TODO(crbug.com/581216152): Record metrics for the "Add" item.
                             mDismissCallback.run();
-                            // TODO(crbug.com/589720782): Use ChooseNameForNewProfile() once it is
-                            // exposed to Java.
-                            createAndOpenNewProfile(
-                                    "Profile " + ProfileManager.getLoadedProfiles().size());
+                            createAndOpenNewProfile();
                         },
                         /* isSectionTop= */ true,
                         /* isSectionBottom= */ true));
     }
 
-    private void createAndOpenNewProfile(String name) {
-        // TODO(crbug.com/546299633): Open the created profile in a new window once
-        // MultiInstanceOrchestrator supports opening a specific profile.
-        ProfileManager.createMultiProfileAsync(name, CallbackUtils.emptyCallback());
+    /** Creates a new profile and opens it in a new window. */
+    private void createAndOpenNewProfile() {
+        if (mCallbackController == null) {
+            return;
+        }
+        // Only called with AndroidMultiprofile enabled, in which case the storage is observed.
+        String name = assumeNonNull(mObservedProfileAttributesStorage).chooseNameForNewProfile();
+        assert !name.isEmpty();
+        ProfileManager.createMultiProfileAsync(
+                name, mCallbackController.makeCancelable(this::openWindowForProfile));
     }
 
     /**
@@ -692,23 +694,24 @@ public class AccountMenuMediator
             return;
         }
         ProfileTokenUtils.resolveProfileToken(
-                profileToken,
-                mCallbackController.makeCancelable(
-                        profile -> {
-                            if (profile == null) {
-                                return;
-                            }
-                            Activity activity = mWindowAndroid.getActivity().get();
-                            if (activity == null) {
-                                return;
-                            }
-                            MultiInstanceOrchestratorFactory.getInstance()
-                                    .createNewWindow(
-                                            activity,
-                                            profile,
-                                            /* additionalIntentExtras= */ null,
-                                            /* startActivityOptions= */ null,
-                                            NewWindowAppSource.ACCOUNT_MENU);
-                        }));
+                profileToken, mCallbackController.makeCancelable(this::openWindowForProfile));
+    }
+
+    /** Opens {@code profile} in a new window if it and the host activity are available. */
+    private void openWindowForProfile(@Nullable Profile profile) {
+        if (profile == null) {
+            return;
+        }
+        Activity activity = mWindowAndroid.getActivity().get();
+        if (activity == null) {
+            return;
+        }
+        MultiInstanceOrchestratorFactory.getInstance()
+                .createNewWindow(
+                        activity,
+                        profile,
+                        /* additionalIntentExtras= */ null,
+                        /* startActivityOptions= */ null,
+                        NewWindowAppSource.ACCOUNT_MENU);
     }
 }

@@ -31,9 +31,15 @@ public class FakeProfileAttributesStorage extends ProfileAttributesStorage {
     }
 
     private List<FakeProfileData> mProfiles = List.of();
+    private int mNextProfileIndex = 1;
 
     /** Must be called on the UI thread. */
     public FakeProfileAttributesStorage() {}
+
+    @Override
+    public String chooseNameForNewProfile() {
+        return "Person " + mNextProfileIndex++;
+    }
 
     @Override
     List<ProfileAttributesEntry> getAllProfilesAttributes() {
