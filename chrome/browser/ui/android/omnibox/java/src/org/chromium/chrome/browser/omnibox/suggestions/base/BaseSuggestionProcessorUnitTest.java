@@ -398,7 +398,8 @@ public class BaseSuggestionProcessorUnitTest {
         assertEquals(expectedDescription, action.accessibilityDescription);
         var layerDrawable = (LayerDrawable) action.icon.drawable;
         assertEquals(
-                R.drawable.btn_close, shadowOf(layerDrawable.getDrawable(0)).getCreatedFromResId());
+                R.drawable.material_ic_close_24dp,
+                shadowOf(layerDrawable.getDrawable(0)).getCreatedFromResId());
         assertEquals(Gravity.CENTER, layerDrawable.getLayerGravity(0));
 
         var monitor = new UserActionTester();
@@ -421,7 +422,8 @@ public class BaseSuggestionProcessorUnitTest {
         assertEquals(expectedDescription, action.accessibilityDescription);
         var layerDrawable = (LayerDrawable) action.icon.drawable;
         assertEquals(
-                R.drawable.btn_close, shadowOf(layerDrawable.getDrawable(0)).getCreatedFromResId());
+                R.drawable.material_ic_close_24dp,
+                shadowOf(layerDrawable.getDrawable(0)).getCreatedFromResId());
         assertEquals(Gravity.CENTER, layerDrawable.getLayerGravity(0));
 
         UserActionTester monitor = new UserActionTester();

@@ -54,7 +54,7 @@ found in the LICENSE file.
         android:visibility="gone"
         android:contentDescription="@string/accessibility_omnibox_reset_mode"
         android:drawableStart="@drawable/search_spark_black_24dp"
-        android:drawableEnd="@drawable/btn_close"
+        android:drawableEnd="@drawable/material_ic_close_24dp"
         android:drawablePadding="8dp"
         android:singleLine="true"
         android:text="@string/ai_mode_entrypoint_label"

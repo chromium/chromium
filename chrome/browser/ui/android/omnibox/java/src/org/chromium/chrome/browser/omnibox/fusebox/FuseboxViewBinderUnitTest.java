@@ -652,7 +652,10 @@ public class FuseboxViewBinderUnitTest {
         mModel.set(FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID, IconResourceIds.BANANA);
         assertStartDrawable(R.drawable.create_image_24dp);
         assertNull(mViewHolder.requestType.getCompoundDrawablesRelative()[1]);
-        assertNotNull(mViewHolder.requestType.getCompoundDrawablesRelative()[2]);
+        Drawable endDrawable = mViewHolder.requestType.getCompoundDrawablesRelative()[2];
+        assertNotNull(endDrawable);
+        assertEquals(
+                R.drawable.material_ic_close_24dp, shadowOf(endDrawable).getCreatedFromResId());
         assertNull(mViewHolder.requestType.getCompoundDrawablesRelative()[3]);
 
         mModel.set(FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID, IconResourceIds.IMAGE_CREATE);

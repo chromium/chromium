@@ -756,7 +756,8 @@ class FuseboxViewBinder {
         @DrawableRes int startIconRes = FuseboxIconUtils.getResIdForIconId(iconId);
         Drawable startDrawable =
                 startIconRes != Resources.ID_NULL ? context.getDrawable(startIconRes) : null;
-        Drawable endDrawable = assumeNonNull(context.getDrawable(R.drawable.btn_close)).mutate();
+        Drawable endDrawable =
+                assumeNonNull(context.getDrawable(R.drawable.material_ic_close_24dp)).mutate();
         if (startDrawable != null && !FuseboxIconUtils.isMultiColor(iconId)) {
             startDrawable.mutate().setTint(colorOnSurface);
         }

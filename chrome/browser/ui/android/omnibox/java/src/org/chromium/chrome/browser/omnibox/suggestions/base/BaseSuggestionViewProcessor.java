@@ -261,7 +261,8 @@ public abstract class BaseSuggestionViewProcessor implements SuggestionProcessor
             int sizePx =
                     mUiContext.resourceProvider.getDimen(
                             R.dimen.omnibox_suggestion_remove_button_icon_size);
-            Drawable baseIcon = mUiContext.resourceProvider.getDrawable(R.drawable.btn_close);
+            Drawable baseIcon =
+                    mUiContext.resourceProvider.getDrawable(R.drawable.material_ic_close_24dp);
             LayerDrawable drawable = new LayerDrawable(new Drawable[] {baseIcon});
             drawable.setLayerGravity(0, Gravity.CENTER);
             drawable.setLayerWidth(0, sizePx);
