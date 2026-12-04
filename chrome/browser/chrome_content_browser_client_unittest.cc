@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "ash/webui/camera_app_ui/url_constants.h"
@@ -47,11 +48,13 @@
 #include "chrome/browser/captive_portal/captive_portal_service_factory.h"
 #include "chrome/browser/content_settings/cookie_settings_factory.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+#include "chrome/browser/content_settings/page_specific_content_settings_delegate.h"
 #include "chrome/browser/devtools/features.h"
 #include "chrome/browser/enterprise/net/enterprise_proxy_error_service_factory.h"
 #include "chrome/browser/enterprise/net/enterprise_proxy_service_factory.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/media/prefs/capture_device_ranking.h"
+#include "chrome/browser/media/webrtc/media_device_salt_service_factory.h"
 #include "chrome/browser/search/search.h"
 #include "chrome/browser/shell_integration.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
@@ -75,6 +78,7 @@
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/browsing_data/content/browsing_data_helper.h"
 #include "components/captive_portal/core/buildflags.h"
+#include "components/content_settings/browser/page_specific_content_settings.h"
 #include "components/content_settings/core/browser/cookie_settings.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/pref_names.h"
@@ -90,6 +94,7 @@
 #include "components/file_access/test/mock_scoped_file_access_delegate.h"
 #include "components/grit/components_resources.h"
 #include "components/guest_view/buildflags/buildflags.h"
+#include "components/media_device_salt/media_device_salt_service.h"
 #include "components/network_session_configurator/common/network_switches.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/policy/core/common/schema.h"
@@ -111,6 +116,7 @@
 #include "content/public/browser/commit_deferring_condition.h"
 #include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/generated_code_cache_settings.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/prefetch_service_delegate.h"
@@ -134,6 +140,7 @@
 #include "content/public/test/mock_navigation_throttle_registry.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/navigation_simulator.h"
+#include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_web_contents_factory.h"
 #include "content/public/test/test_web_ui.h"
 #include "content/public/test/web_contents_tester.h"
@@ -273,7 +280,6 @@
 #include "chrome/common/extensions/extension_constants.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "content/public/browser/storage_partition_config.h"
-#include "content/public/test/test_renderer_host.h"
 #include "extensions/browser/mime_handler/mime_handler_stream_delegate.h"
 #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
 #include "extensions/browser/mime_handler/mime_handler_test_helpers.h"
@@ -285,7 +291,6 @@
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
-#include "content/public/test/test_renderer_host.h"
 #include "extensions/browser/extension_config_map.h"
 #include "extensions/browser/extension_config_map_factory.h"
 #include "extensions/browser/extension_registry.h"
@@ -297,7 +302,6 @@
 
 #if BUILDFLAG(ENABLE_PDF)
 #include "content/public/test/mock_navigation_handle.h"
-#include "content/public/test/test_renderer_host.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
 
 using ::content::BrowsingDataFilterBuilder;
@@ -2648,6 +2652,192 @@ TEST_F(ChromeContentBrowserClientTest,
   blink::RendererPreferences user_prefs;
   client.UpdateRendererPreferencesForWorker(profile(), &user_prefs);
   EXPECT_TRUE(user_prefs.enable_do_not_track);
+}
+
+namespace {
+
+class DetachFrameOnSiteDataAccessedObserver
+    : public content_settings::PageSpecificContentSettings::SiteDataObserver {
+ public:
+  DetachFrameOnSiteDataAccessedObserver(
+      content::WebContents* web_contents,
+      content::RenderFrameHost* frame,
+      base::OnceClosure on_detached = base::OnceClosure())
+      : SiteDataObserver(web_contents),
+        frame_(frame),
+        on_detached_(std::move(on_detached)) {}
+
+  void OnSiteDataAccessed(
+      const content_settings::AccessDetails& access_details) override {
+    if (frame_) {
+      content::RenderFrameHost* frame = std::exchange(frame_, nullptr);
+      content::RenderFrameHostTester::For(frame)->Detach();
+      detached_ = true;
+      if (on_detached_) {
+        std::move(on_detached_).Run();
+      }
+    }
+  }
+
+  void OnStatefulBounceDetected() override {}
+
+  bool detached() const { return detached_; }
+
+ private:
+  raw_ptr<content::RenderFrameHost> frame_;
+  base::OnceClosure on_detached_;
+  bool detached_ = false;
+};
+
+}  // namespace
+
+// Regression test for crbug.com/592700902: GetMediaDeviceIDSalt() must not
+// dereference `rfh` (or a `storage_key` referencing `rfh`) after
+// BrowsingDataAccessed() notifications, which may synchronously destroy `rfh`.
+TEST_F(ChromeContentBrowserClientTest,
+       GetMediaDeviceIDSaltSurvivesRfhDestruction) {
+  content::TestWebContentsFactory web_contents_factory;
+  content::WebContents* web_contents =
+      web_contents_factory.CreateWebContents(profile());
+  content_settings::PageSpecificContentSettings::CreateForWebContents(
+      web_contents,
+      std::make_unique<PageSpecificContentSettingsDelegate>(web_contents));
+
+  const GURL url("https://example.com/");
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents, url);
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(web_contents->GetPrimaryMainFrame())
+          ->AppendChild("subframe");
+  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      url, subframe);
+  ASSERT_TRUE(subframe);
+
+  const content::GlobalRenderFrameHostId subframe_id = subframe->GetGlobalId();
+  const blink::StorageKey subframe_storage_key = subframe->GetStorageKey();
+  DetachFrameOnSiteDataAccessedObserver observer(web_contents, subframe);
+  ChromeContentBrowserClient client;
+  base::test::TestFuture<bool, const std::string&> future;
+  client.GetMediaDeviceIDSalt(subframe, net::SiteForCookies::FromUrl(url),
+                              subframe->GetStorageKey(), future.GetCallback());
+  EXPECT_TRUE(observer.detached());
+  EXPECT_EQ(nullptr, content::RenderFrameHost::FromID(subframe_id));
+  EXPECT_TRUE(future.Get<0>());
+  EXPECT_FALSE(future.Get<1>().empty());
+  EXPECT_NE(profile()->UniqueId(), future.Get<1>());
+
+  // Verify the persistent salt matches what MediaDeviceSaltService returns for
+  // the subframe's storage key.
+  auto* salt_service =
+      MediaDeviceSaltServiceFactory::GetForBrowserContext(profile());
+  ASSERT_TRUE(salt_service);
+  base::test::TestFuture<const std::string&> expected_salt_future;
+  salt_service->GetSalt(subframe_storage_key,
+                        expected_salt_future.GetCallback());
+  EXPECT_EQ(expected_salt_future.Get(), future.Get<1>());
+}
+
+TEST_F(ChromeContentBrowserClientTest,
+       GetMediaDeviceIDSaltSurvivesRfhDestructionWhenCookiesBlocked) {
+  const GURL url("https://example.com/");
+  CookieSettingsFactory::GetForProfile(profile())->SetCookieSetting(
+      url, CONTENT_SETTING_BLOCK);
+
+  content::TestWebContentsFactory web_contents_factory;
+  content::WebContents* web_contents =
+      web_contents_factory.CreateWebContents(profile());
+  content_settings::PageSpecificContentSettings::CreateForWebContents(
+      web_contents,
+      std::make_unique<PageSpecificContentSettingsDelegate>(web_contents));
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents, url);
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(web_contents->GetPrimaryMainFrame())
+          ->AppendChild("subframe");
+  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      url, subframe);
+  ASSERT_TRUE(subframe);
+
+  const content::GlobalRenderFrameHostId subframe_id = subframe->GetGlobalId();
+  DetachFrameOnSiteDataAccessedObserver observer(web_contents, subframe);
+  ChromeContentBrowserClient client;
+  base::test::TestFuture<bool, const std::string&> future;
+  client.GetMediaDeviceIDSalt(subframe, net::SiteForCookies::FromUrl(url),
+                              subframe->GetStorageKey(), future.GetCallback());
+  EXPECT_TRUE(observer.detached());
+  EXPECT_EQ(nullptr, content::RenderFrameHost::FromID(subframe_id));
+  EXPECT_FALSE(future.Get<0>());
+  EXPECT_EQ(profile()->UniqueId(), future.Get<1>());
+}
+
+TEST_F(ChromeContentBrowserClientTest,
+       GetMediaDeviceIDSaltSurvivesRfhDestructionInOtrProfile) {
+  Profile* otr_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  ASSERT_TRUE(otr_profile);
+  ASSERT_EQ(nullptr,
+            MediaDeviceSaltServiceFactory::GetForBrowserContext(otr_profile));
+
+  content::TestWebContentsFactory web_contents_factory;
+  content::WebContents* web_contents =
+      web_contents_factory.CreateWebContents(otr_profile);
+  content_settings::PageSpecificContentSettings::CreateForWebContents(
+      web_contents,
+      std::make_unique<PageSpecificContentSettingsDelegate>(web_contents));
+
+  const GURL url("https://example.com/");
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents, url);
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(web_contents->GetPrimaryMainFrame())
+          ->AppendChild("subframe");
+  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      url, subframe);
+  ASSERT_TRUE(subframe);
+
+  const content::GlobalRenderFrameHostId subframe_id = subframe->GetGlobalId();
+  DetachFrameOnSiteDataAccessedObserver observer(web_contents, subframe);
+  ChromeContentBrowserClient client;
+  base::test::TestFuture<bool, const std::string&> future;
+  client.GetMediaDeviceIDSalt(subframe, net::SiteForCookies::FromUrl(url),
+                              subframe->GetStorageKey(), future.GetCallback());
+  EXPECT_TRUE(observer.detached());
+  EXPECT_EQ(nullptr, content::RenderFrameHost::FromID(subframe_id));
+  EXPECT_TRUE(future.Get<0>());
+  EXPECT_EQ(otr_profile->UniqueId(), future.Get<1>());
+}
+
+TEST_F(ChromeContentBrowserClientTest,
+       GetMediaDeviceIDSaltSurvivesRfhDestructionWhenShutdownStarts) {
+  TestingProfile local_profile;
+  content::TestWebContentsFactory web_contents_factory;
+  content::WebContents* web_contents =
+      web_contents_factory.CreateWebContents(&local_profile);
+  content_settings::PageSpecificContentSettings::CreateForWebContents(
+      web_contents,
+      std::make_unique<PageSpecificContentSettingsDelegate>(web_contents));
+
+  const GURL url("https://example.com/");
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents, url);
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(web_contents->GetPrimaryMainFrame())
+          ->AppendChild("subframe");
+  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      url, subframe);
+  ASSERT_TRUE(subframe);
+
+  const content::GlobalRenderFrameHostId subframe_id = subframe->GetGlobalId();
+  DetachFrameOnSiteDataAccessedObserver observer(
+      web_contents, subframe,
+      base::BindOnce(&content::BrowserContext::NotifyWillBeDestroyed,
+                     base::Unretained(&local_profile)));
+  ChromeContentBrowserClient client;
+  base::test::TestFuture<bool, const std::string&> future;
+  client.GetMediaDeviceIDSalt(subframe, net::SiteForCookies::FromUrl(url),
+                              subframe->GetStorageKey(), future.GetCallback());
+  EXPECT_TRUE(observer.detached());
+  EXPECT_EQ(nullptr, content::RenderFrameHost::FromID(subframe_id));
+  EXPECT_TRUE(local_profile.ShutdownStarted());
+  EXPECT_FALSE(future.Get<0>());
+  EXPECT_EQ(local_profile.UniqueId(), future.Get<1>());
 }
 
 class WillComputeSiteForNavigationTest : public ChromeContentBrowserClientTest {
