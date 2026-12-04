@@ -724,4 +724,9 @@ void TestWebContents::
   }
 }
 
+base::OnceClosure
+TestWebContents::TakeDeferredGetRenderWidgetHostAtPointCallback() {
+  return std::move(deferred_get_render_widget_host_at_point_callback_);
+}
+
 }  // namespace content

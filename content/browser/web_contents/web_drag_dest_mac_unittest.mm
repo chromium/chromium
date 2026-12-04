@@ -685,6 +685,164 @@ TEST_F(WebDragDestTest, MultipleUpdatesRaceCondition) {
   run_loop.Run();
 }
 
+// Custom delegate to track drag enter/leave events
+class DragEventTrackingDelegate : public content::WebDragDestDelegate {
+ public:
+  DragEventTrackingDelegate() = default;
+  ~DragEventTrackingDelegate() override = default;
+
+  // WebDragDestDelegate implementation
+  void DragInitialize(content::WebContents* contents) override {
+    initialize_count_++;
+  }
+  void OnDragEnter() override { enter_count_++; }
+  void OnDragOver() override { over_count_++; }
+  void OnDragLeave() override { leave_count_++; }
+  void OnDrop() override { drop_count_++; }
+
+  int initialize_count() const { return initialize_count_; }
+  int enter_count() const { return enter_count_; }
+  int over_count() const { return over_count_; }
+  int leave_count() const { return leave_count_; }
+  int drop_count() const { return drop_count_; }
+
+  void reset() {
+    initialize_count_ = 0;
+    enter_count_ = 0;
+    over_count_ = 0;
+    leave_count_ = 0;
+    drop_count_ = 0;
+  }
+
+ private:
+  int initialize_count_ = 0;
+  int enter_count_ = 0;
+  int over_count_ = 0;
+  int leave_count_ = 0;
+  int drop_count_ = 0;
+};
+
+// Update A starts a hit test, then update B arrives before A finishes.
+// B replaces the pending DraggingInfo with its own drag details.
+// Ignore A's late callback so it cannot send dragover to A's target
+// using B's DraggingInfo. Only B's callback should send dragover.
+// See crbug.com/471280085.
+TEST_F(WebDragDestTest, SupersededDragUpdateCallbackIsIgnored) {
+  // Establish an active destination drag before delaying update callbacks.
+  content::DropData drop_data;
+  drop_data.text = u"test text";
+  [drag_dest_ setDropData:drop_data];
+
+  auto* test_contents = static_cast<content::TestWebContents*>(contents());
+  test_contents->SetDeferGetRenderWidgetHostAtPoint(false);
+
+  remote_cocoa::mojom::DraggingInfo info;
+  info.location_in_view = gfx::PointF(10, 10);
+  info.location_in_screen = gfx::PointF(100, 100);
+  info.operation_mask = NSDragOperationCopy;
+  [drag_dest_ draggingEntered:&info];
+  base::RunLoop().RunUntilIdle();
+  ASSERT_NE(nullptr, [drag_dest_ currentDropData]);
+
+  // Defer update A and retain its callback so B cannot overwrite it.
+  test_contents->SetDeferGetRenderWidgetHostAtPoint(true);
+  info.location_in_view = gfx::PointF(20, 20);
+  EXPECT_EQ(NSDragOperationCopy, [drag_dest_ draggingUpdated:&info]);
+  auto superseded_callback =
+      test_contents->TakeDeferredGetRenderWidgetHostAtPointCallback();
+  ASSERT_TRUE(superseded_callback);
+
+  // Issue newer update B while A's callback is still pending.
+  info.location_in_view = gfx::PointF(30, 30);
+  EXPECT_EQ(NSDragOperationCopy, [drag_dest_ draggingUpdated:&info]);
+
+  // Observe dragover dispatches independently of whether drag data exists.
+  DragEventTrackingDelegate delegate;
+  [drag_dest_ setDragDelegate:&delegate];
+
+  // Deliver stale A while B remains pending.
+  std::move(superseded_callback).Run();
+  base::RunLoop().RunUntilIdle();
+  // Core assertion: stale A must not dispatch dragover using B's drag info.
+  EXPECT_EQ(0, delegate.over_count());
+  EXPECT_NE(nullptr, [drag_dest_ currentDropData]);
+
+  // Positive control: the latest callback B must still dispatch one dragover.
+  test_contents->TriggerGetRenderWidgetHostAtPointAsynchronouslyCallback();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(1, delegate.over_count());
+  EXPECT_NE(nullptr, [drag_dest_ currentDropData]);
+
+  [drag_dest_ setDragDelegate:nullptr];
+  [drag_dest_ draggingExited];
+  base::RunLoop run_loop;
+  [drag_dest_ endDrag:run_loop.QuitClosure()];
+  run_loop.Run();
+}
+
+// Updates A and B start hit tests, then the drag exits before either finishes.
+// Exit clears the pending DraggingInfo and active drag data.
+// Deliver both late callbacks: neither should dispatch dragover or restore
+// the cleared drag data.
+// Keep A's callback so the test checks both A and B, not just B.
+TEST_F(WebDragDestTest, SupersededDragUpdateCallbacksAfterExitAreIgnored) {
+  // Establish an active destination drag before delaying update callbacks.
+  content::DropData drop_data;
+  drop_data.text = u"test text";
+  [drag_dest_ setDropData:drop_data];
+
+  auto* test_contents = static_cast<content::TestWebContents*>(contents());
+  test_contents->SetDeferGetRenderWidgetHostAtPoint(false);
+
+  remote_cocoa::mojom::DraggingInfo info;
+  info.location_in_view = gfx::PointF(10, 10);
+  info.location_in_screen = gfx::PointF(100, 100);
+  info.operation_mask = NSDragOperationCopy;
+  [drag_dest_ draggingEntered:&info];
+  base::RunLoop().RunUntilIdle();
+  ASSERT_NE(nullptr, [drag_dest_ currentDropData]);
+
+  // Defer update A and retain its callback so B cannot overwrite it.
+  test_contents->SetDeferGetRenderWidgetHostAtPoint(true);
+  info.location_in_view = gfx::PointF(20, 20);
+  EXPECT_EQ(NSDragOperationCopy, [drag_dest_ draggingUpdated:&info]);
+  auto superseded_callback =
+      test_contents->TakeDeferredGetRenderWidgetHostAtPointCallback();
+  ASSERT_TRUE(superseded_callback);
+
+  // Issue newer update B while A's callback is still pending.
+  info.location_in_view = gfx::PointF(30, 30);
+  EXPECT_EQ(NSDragOperationCopy, [drag_dest_ draggingUpdated:&info]);
+
+  // Keep observing dragover notifications after destination state is cleared.
+  DragEventTrackingDelegate delegate;
+  [drag_dest_ setDragDelegate:&delegate];
+
+  // Exit before either callback arrives, clearing the drag's pending state.
+  [drag_dest_ draggingExited];
+  EXPECT_EQ(nullptr, [drag_dest_ currentDropData]);
+  EXPECT_EQ(0, delegate.over_count());
+
+  // Deliver stale A after exit.
+  std::move(superseded_callback).Run();
+  base::RunLoop().RunUntilIdle();
+  // Core assertion: A must not dispatch dragover after exit.
+  EXPECT_EQ(0, delegate.over_count());
+  EXPECT_EQ(nullptr, [drag_dest_ currentDropData]);
+
+  // Deliver latest B after exit; it is now invalid too.
+  test_contents->TriggerGetRenderWidgetHostAtPointAsynchronouslyCallback();
+  base::RunLoop().RunUntilIdle();
+  // Core assertion: B must not dispatch dragover after exit either.
+  EXPECT_EQ(0, delegate.over_count());
+  EXPECT_EQ(nullptr, [drag_dest_ currentDropData]);
+
+  [drag_dest_ setDragDelegate:nullptr];
+  base::RunLoop run_loop;
+  [drag_dest_ endDrag:run_loop.QuitClosure()];
+  run_loop.Run();
+}
+
 // Test race condition where a new drag starts while previous drag's async
 // callback is still pending
 TEST_F(WebDragDestTest, NewDragDuringPendingCallbackRaceCondition) {
@@ -748,43 +906,6 @@ TEST_F(WebDragDestTest, NewDragDuringPendingCallbackRaceCondition) {
   [drag_dest_ endDrag:run_loop2.QuitClosure()];
   run_loop2.Run();
 }
-
-// Custom delegate to track drag enter/leave events
-class DragEventTrackingDelegate : public content::WebDragDestDelegate {
- public:
-  DragEventTrackingDelegate() = default;
-  ~DragEventTrackingDelegate() override = default;
-
-  // WebDragDestDelegate implementation
-  void DragInitialize(content::WebContents* contents) override {
-    initialize_count_++;
-  }
-  void OnDragEnter() override { enter_count_++; }
-  void OnDragOver() override { over_count_++; }
-  void OnDragLeave() override { leave_count_++; }
-  void OnDrop() override { drop_count_++; }
-
-  int initialize_count() const { return initialize_count_; }
-  int enter_count() const { return enter_count_; }
-  int over_count() const { return over_count_; }
-  int leave_count() const { return leave_count_; }
-  int drop_count() const { return drop_count_; }
-
-  void reset() {
-    initialize_count_ = 0;
-    enter_count_ = 0;
-    over_count_ = 0;
-    leave_count_ = 0;
-    drop_count_ = 0;
-  }
-
- private:
-  int initialize_count_ = 0;
-  int enter_count_ = 0;
-  int over_count_ = 0;
-  int leave_count_ = 0;
-  int drop_count_ = 0;
-};
 
 // Test that verifies dragEnter is called on new RWH and dragLeave on old RWH
 // when target changes during drop operation.

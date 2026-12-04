@@ -231,6 +231,10 @@ class TestWebContents : public WebContentsImpl, public WebContentsTester {
   }
   void TriggerGetRenderWidgetHostAtPointAsynchronouslyCallback();
 
+  // Takes the pending hit-test task so a test can run it after issuing another
+  // request. Existing deferral behavior is unchanged unless explicitly taken.
+  base::OnceClosure TakeDeferredGetRenderWidgetHostAtPointCallback();
+
  protected:
   // The deprecated WebContentsTester still needs to subclass this.
   explicit TestWebContents(BrowserContext* browser_context);
