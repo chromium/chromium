@@ -1847,6 +1847,19 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="GPU.RasterDecoder.BeginRasterWriteAccessSuccess"
+    enum="BooleanSuccess" expires_after="2027-06-03">
+  <owner>mjzhang@chromium.org</owner>
+  <owner>vasilyt@chromium.org</owner>
+  <owner>chrome-gpu-metric-alerts@chromium.org</owner>
+  <summary>
+    Records whether acquiring a scoped write access to the destination
+    SharedImage via BeginScopedWriteAccess() succeeds in
+    RasterDecoderImpl::DoBeginRasterCHROMIUM(). Recorded on every
+    BeginRasterCHROMIUM command that reaches BeginScopedWriteAccess().
+  </summary>
+</histogram>
+
 <histogram name="GPU.RasterDecoder.TimeToFlush" units="microseconds"
     expires_after="2024-04-28">
   <owner>vasilyt@chromium.org</owner>

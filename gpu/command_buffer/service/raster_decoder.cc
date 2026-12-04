@@ -31,7 +31,7 @@
 #include "base/memory/ref_counted.h"
 #include "base/memory/safety_checks.h"
 #include "base/memory/weak_ptr.h"
-#include "base/metrics/histogram_functions.h"
+#include "base/metrics/histogram_macros.h"
 #include "base/notimplemented.h"
 #include "base/numerics/checked_math.h"
 #include "base/strings/string_view_util.h"
@@ -2761,6 +2761,8 @@ void RasterDecoderImpl::DoBeginRasterCHROMIUM(GLfloat r,
   scoped_shared_image_write_ = shared_image_->BeginScopedWriteAccess(
       final_msaa_count, surface_props, &begin_semaphores, &end_semaphores_,
       SharedImageRepresentation::AllowUnclearedAccess::kYes);
+  UMA_HISTOGRAM_BOOLEAN("GPU.RasterDecoder.BeginRasterWriteAccessSuccess",
+                        scoped_shared_image_write_ != nullptr);
   if (!scoped_shared_image_write_) {
     LOCAL_SET_GL_ERROR(GL_INVALID_OPERATION, "glBeginRasterCHROMIUM",
                        "failed to create surface");
