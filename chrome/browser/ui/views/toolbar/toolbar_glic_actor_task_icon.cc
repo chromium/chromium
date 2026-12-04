@@ -69,6 +69,10 @@ void ToolbarGlicActorTaskIcon::SetPressedState(bool is_pressed) {
   GlicActorTaskIcon<ToolbarButton>::SetPressedState(is_pressed);
 }
 
+bool ToolbarGlicActorTaskIcon::CanShowActivityListBubble() const {
+  return IsVisible();
+}
+
 void ToolbarGlicActorTaskIcon::GetBubbleAnchorAsync(
     base::OnceCallback<void(views::BubbleAnchor)> callback) {
   std::move(callback).Run(views::BubbleAnchor(this));

@@ -152,6 +152,10 @@ void WebUIGlicActorTaskIconControl::SetPressedState(bool is_pressed) {
   UpdateState();
 }
 
+bool WebUIGlicActorTaskIconControl::CanShowActivityListBubble() const {
+  return ShouldShow();
+}
+
 void WebUIGlicActorTaskIconControl::GetBubbleAnchorAsync(
     base::OnceCallback<void(views::BubbleAnchor)> callback) {
   CancelPendingBubbleAnchorRequest();

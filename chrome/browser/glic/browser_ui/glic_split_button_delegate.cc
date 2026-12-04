@@ -42,6 +42,13 @@ void GlicSplitButtonDelegate::SetGlicSecondaryButtonPressedState(bool pressed) {
 void GlicSplitButtonDelegate::UpdateGlicSplitButtonUi(
     const GlicSplitButtonUiState& state) {}
 void GlicSplitButtonDelegate::ShowActivityListBubble() {}
+void GlicSplitButtonDelegate::UpdateActivityListBubble() {
+  if (!IsActivityListBubbleShowing()) {
+    return;
+  }
+  CloseActivityListBubble();
+  ShowActivityListBubble();
+}
 void GlicSplitButtonDelegate::CloseActivityListBubble() {}
 bool GlicSplitButtonDelegate::IsActivityListBubbleShowing() {
   return false;

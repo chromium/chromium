@@ -14,6 +14,7 @@
 #include "chrome/browser/glic/browser_ui/activity_list_bubble/glic_activity_row_view_model.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/views/bubble/bubble_anchor.h"
+#include "ui/views/view_tracker.h"
 #include "ui/views/widget/widget_observer.h"
 
 namespace views {
@@ -36,6 +37,10 @@ class GlicActivityListBubble : public views::WidgetObserver {
   ~GlicActivityListBubble() override;
 
   void Show(views::BubbleAnchor anchor);
+  // Updates the displayed rows in-place without closing and recreating the
+  // bubble widget. Returns true if the bubble remains showing, or false if the
+  // bubble was not showing or closed because `row_models` is empty.
+  bool UpdateRows(std::vector<GlicActivityRowViewModel> row_models);
   void Close();
   bool IsShowing() const;
 
@@ -46,11 +51,13 @@ class GlicActivityListBubble : public views::WidgetObserver {
 
  private:
   std::unique_ptr<views::View> CreateContentsView();
+  void PopulateContentsView(views::View* contents_view);
 
   std::vector<GlicActivityRowViewModel> row_models_;
   base::RepeatingClosure on_destroyed_;
   base::ScopedObservation<views::Widget, views::WidgetObserver>
       widget_observation_{this};
+  views::ViewTracker contents_view_tracker_;
   raw_ptr<views::Widget> widget_ = nullptr;
 };
 

@@ -1049,6 +1049,20 @@ void ToolbarView::ShowActivityListBubbleAt(views::BubbleAnchor anchor) {
   }
 }
 
+void ToolbarView::UpdateActivityListBubble() {
+  if (!glic_secondary_button_ || !IsActivityListBubbleShowing()) {
+    return;
+  }
+  if (!glic_secondary_button_->CanShowActivityListBubble()) {
+    CloseActivityListBubble();
+    return;
+  }
+  if (auto* controller =
+          glic::GlicActivityListBubbleController::From(browser_)) {
+    activity_list_bubble_->UpdateRows(controller->CreateRowViewModels());
+  }
+}
+
 void ToolbarView::CloseActivityListBubble() {
   // Drops a request that is still waiting for its anchor, so the bubble does
   // not open after it was closed.

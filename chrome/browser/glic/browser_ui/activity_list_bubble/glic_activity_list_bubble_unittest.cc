@@ -691,4 +691,65 @@ TEST_F(GlicActivityListBubbleTest, RowButtonHeightStableOnHover) {
   }
 }
 
+TEST_F(GlicActivityListBubbleTest, UpdateRowsInPlaceWithoutRecreatingWidget) {
+  GlicActivityRowViewModel row1;
+  row1.task_id = actor::TaskId(1);
+  row1.icon = GlicActivityIcon::kAutoBrowse;
+  row1.title = u"Book tickets";
+  row1.subtitle = u"Working on your task...";
+  row1.has_tab = true;
+  row1.is_enabled = true;
+
+  bool destroyed = false;
+  bubble_ = std::make_unique<GlicActivityListBubble>(
+      std::vector<GlicActivityRowViewModel>{row1},
+      base::BindLambdaForTesting([&]() { destroyed = true; }));
+  bubble_->Show(views::BubbleAnchor(anchor_widget_->GetContentsView()));
+  views::Widget* widget = bubble_->widget();
+  ASSERT_TRUE(widget);
+  ASSERT_TRUE(bubble_->IsShowing());
+
+  views::View* content_view = GetContentViewInGlicActivityListBubble(widget);
+  ASSERT_TRUE(content_view);
+  ASSERT_EQ(1u, content_view->children().size());
+  views::View* initial_row_view = content_view->children().front();
+
+  // Identical display state is a no-op: widget and row views remain intact.
+  EXPECT_TRUE(bubble_->UpdateRows({row1}));
+  EXPECT_FALSE(destroyed);
+  EXPECT_EQ(widget, bubble_->widget());
+  EXPECT_TRUE(bubble_->IsShowing());
+  ASSERT_EQ(1u, content_view->children().size());
+  EXPECT_EQ(initial_row_view, content_view->children().front());
+
+  // Changing display state updates children in-place on the same widget.
+  row1.subtitle = u"Check task";
+  row1.needs_review = true;
+  row1.is_highlighted = true;
+  GlicActivityRowViewModel row2;
+  row2.conversation_id = "conv-2";
+  row2.icon = GlicActivityIcon::kChatSpark;
+  row2.title = u"Trip Planner";
+  row2.has_tab = true;
+  row2.is_enabled = true;
+
+  EXPECT_TRUE(bubble_->UpdateRows({row1, row2}));
+  EXPECT_FALSE(destroyed);
+  EXPECT_EQ(widget, bubble_->widget());
+  EXPECT_TRUE(bubble_->IsShowing());
+  ASSERT_EQ(2u, content_view->children().size());
+  EXPECT_EQ(u"Check task", static_cast<GlicActivityListBubbleRowButton*>(
+                               content_view->children()[0])
+                               ->GetSubtitleText());
+  EXPECT_EQ(u"Trip Planner", static_cast<GlicActivityListBubbleRowButton*>(
+                                 content_view->children()[1])
+                                 ->GetTitleText());
+
+  // Updating with no rows closes the bubble.
+  views::test::WidgetDestroyedWaiter waiter(widget);
+  EXPECT_FALSE(bubble_->UpdateRows({}));
+  waiter.Wait();
+  EXPECT_TRUE(destroyed);
+  EXPECT_FALSE(bubble_->IsShowing());
+}
 }  // namespace glic

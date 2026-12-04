@@ -473,14 +473,35 @@ void GlicActivityListBubbleController::ShowBubbleImpl(
 
   if (is_activity_hub) {
     if (CreateRowViewModels().empty()) {
+      if (delegate->IsActivityListBubbleShowing()) {
+        CloseBubble();
+      }
       return;
     }
   } else {
     const auto& task_id_to_state = manager->actor_task_list_bubble_rows();
     // Do not show bubble if there are no rows to show.
     if (task_id_to_state.empty()) {
+      if (delegate->IsActivityListBubbleShowing()) {
+        CloseBubble();
+      }
       return;
     }
+  }
+
+  if (delegate->IsActivityListBubbleShowing()) {
+    // Close any bubble on the inactive delegate, but refresh the open bubble
+    // in-place so repeated activity updates do not hide and reshow the widget.
+    split_button_controller_->CallOnBoth(base::BindRepeating(
+        [](GlicActivityListBubbleControllerDelegate* active_delegate,
+           glic::GlicSplitButtonDelegate& other_delegate) {
+          if (&other_delegate != active_delegate) {
+            other_delegate.CloseActivityListBubble();
+          }
+        },
+        delegate));
+    delegate->UpdateActivityListBubble();
+    return;
   }
 
   // Close any existing bubble widget to avoid stacking multiple bubble windows.

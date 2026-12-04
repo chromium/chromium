@@ -298,6 +298,16 @@ void TabStripActionContainer::ShowActivityListBubble() {
   }
 }
 
+void TabStripActionContainer::UpdateActivityListBubble() {
+  if (!glic_secondary_button_ || !IsActivityListBubbleShowing()) {
+    return;
+  }
+  if (auto* controller = glic::GlicActivityListBubbleController::From(
+          browser_window_interface_)) {
+    activity_list_bubble_->UpdateRows(controller->CreateRowViewModels());
+  }
+}
+
 void TabStripActionContainer::CloseActivityListBubble() {
   if (activity_list_bubble_) {
     activity_list_bubble_->Close();

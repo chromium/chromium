@@ -120,6 +120,15 @@ class TestGlicSplitButtonDelegate : public glic::GlicSplitButtonDelegate {
     }
   }
 
+  void UpdateActivityListBubble() override {
+    if (!IsActivityListBubbleShowing()) {
+      return;
+    }
+    if (controller_) {
+      bubble_->UpdateRows(controller_->CreateRowViewModels());
+    }
+  }
+
   void CloseActivityListBubble() override {
     if (bubble_) {
       bubble_->Close();
@@ -770,14 +779,18 @@ TEST_F(GlicActivityListBubbleControllerActivityHubTest,
       1u, GetContentViewInActorTaskListBubble(first_widget)->children().size());
 
   // 4. When the bubble is already showing, a passive nudge (e.g., from a new
-  // conversation response) refreshes the open bubble with the updated rows.
-  views::test::WidgetDestroyedWaiter waiter(first_widget);
+  // conversation response) refreshes the open bubble in-place without closing
+  // and recreating the widget.
+  int destroyed_count = 0;
+  auto destroyed_sub = controller_->RegisterBubbleDestroyedCallback(
+      base::BindLambdaForTesting([&]() { destroyed_count++; }));
   activity_manager->OnConversationActivityStateChanged(
       "conv_2", {.state = GlicActivityState::kCompleted,
                  .title = "Chat 2",
                  .preview_snippet = "Response ready"});
-  waiter.Wait();
   ASSERT_TRUE(controller_->IsBubbleShowing());
+  EXPECT_EQ(0, destroyed_count);
+  EXPECT_EQ(first_widget, test_delegate_->bubble_widget());
   EXPECT_EQ(2u,
             GetContentViewInActorTaskListBubble(test_delegate_->bubble_widget())
                 ->children()

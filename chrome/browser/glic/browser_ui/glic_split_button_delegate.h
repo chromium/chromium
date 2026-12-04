@@ -76,6 +76,7 @@ class GlicSplitButtonDelegate
 
   // GlicActivityListBubbleControllerDelegate:
   void ShowActivityListBubble() override;
+  void UpdateActivityListBubble() override;
   void CloseActivityListBubble() override;
   bool IsActivityListBubbleShowing() override;
 

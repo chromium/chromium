@@ -18,6 +18,12 @@ class GlicActivityListBubbleControllerDelegate {
   // showing, which may be after this method returns.
   virtual void ShowActivityListBubble() = 0;
 
+  // Updates an already-showing activity list bubble's rows in-place without
+  // closing and recreating the bubble widget, or closes it if the anchor can no
+  // longer host it or no rows remain. Does nothing if the bubble is not
+  // showing.
+  virtual void UpdateActivityListBubble() = 0;
+
   // Hide the activity list bubble.
   virtual void CloseActivityListBubble() = 0;
 

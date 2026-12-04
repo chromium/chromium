@@ -60,6 +60,7 @@ class WebUIGlicActorTaskIconControl final
   void SetIsShowingNudge(bool is_showing) override;
   bool GetIsShowingNudge() const override;
   void SetPressedState(bool is_pressed) override;
+  bool CanShowActivityListBubble() const override;
   // Waits for the actor task icon's TrackedElement when the bubble is
   // requested in the same step that shows the icon, before the WebUI has
   // reported the element's bounds.

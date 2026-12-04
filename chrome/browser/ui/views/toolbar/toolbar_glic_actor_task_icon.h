@@ -32,6 +32,7 @@ class ToolbarGlicActorTaskIcon : public GlicActorTaskIcon<ToolbarButton>,
   void ShowNudgeLabel(const std::u16string& nudge_label) override;
   void SetTaskIconToDefault() override;
   void SetPressedState(bool is_pressed) override;
+  bool CanShowActivityListBubble() const override;
   void GetBubbleAnchorAsync(
       base::OnceCallback<void(views::BubbleAnchor)> callback) override;
 

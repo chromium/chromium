@@ -29,6 +29,9 @@ class ToolbarGlicActorTaskIconInterface {
   virtual void SetTaskIconToDefault() = 0;
   // Sets whether the icon is pressed, i.e. while the task list bubble is open.
   virtual void SetPressedState(bool is_pressed) = 0;
+  // Returns whether the icon can currently host/anchor the activity list
+  // bubble (e.g., false when the icon is hidden or disabled).
+  virtual bool CanShowActivityListBubble() const = 0;
   // Runs `callback` with the anchor for the actor task list bubble. Runs
   // synchronously if the anchor is available, otherwise once it becomes
   // available. `callback` never runs with a null anchor. An implementation

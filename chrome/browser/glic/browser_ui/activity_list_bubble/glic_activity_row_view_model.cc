@@ -6,6 +6,17 @@
 
 namespace glic {
 
+GlicActivityRowViewModelData::GlicActivityRowViewModelData() = default;
+GlicActivityRowViewModelData::GlicActivityRowViewModelData(
+    const GlicActivityRowViewModelData&) = default;
+GlicActivityRowViewModelData::GlicActivityRowViewModelData(
+    GlicActivityRowViewModelData&&) = default;
+GlicActivityRowViewModelData& GlicActivityRowViewModelData::operator=(
+    const GlicActivityRowViewModelData&) = default;
+GlicActivityRowViewModelData& GlicActivityRowViewModelData::operator=(
+    GlicActivityRowViewModelData&&) = default;
+GlicActivityRowViewModelData::~GlicActivityRowViewModelData() = default;
+
 GlicActivityRowViewModel::GlicActivityRowViewModel() = default;
 
 GlicActivityRowViewModel::GlicActivityRowViewModel(

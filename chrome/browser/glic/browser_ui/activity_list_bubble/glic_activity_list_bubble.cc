@@ -4,7 +4,10 @@
 
 #include "chrome/browser/glic/browser_ui/activity_list_bubble/glic_activity_list_bubble.h"
 
+#include <algorithm>
 #include <memory>
+#include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -17,6 +20,7 @@
 #include "ui/views/bubble/bubble_dialog_model_host.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/scroll_view.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/layout/flex_layout_view.h"
 #include "ui/views/layout/layout_provider.h"
 #include "ui/views/metadata/view_factory.h"
@@ -101,13 +105,90 @@ void GlicActivityListBubble::Show(views::BubbleAnchor anchor) {
     return;
   }
 
+  contents_view_tracker_.SetView(contents);
+
   // Bubble can always show activated as it will only show in the active window.
   widget_->Show();
   widget_observation_.Reset();
   widget_observation_.Observe(widget_);
 }
 
+bool GlicActivityListBubble::UpdateRows(
+    std::vector<GlicActivityRowViewModel> row_models) {
+  views::View* contents_view = contents_view_tracker_.view();
+  if (!IsShowing() || !contents_view) {
+    return false;
+  }
+  if (row_models.empty()) {
+    Close();
+    return false;
+  }
+  if (std::ranges::equal(row_models_, row_models,
+                         &GlicActivityRowViewModel::HasSameDisplayState)) {
+    return true;
+  }
+
+  bool had_focus = false;
+  std::optional<actor::TaskId> focused_task_id;
+  std::optional<std::string> focused_conversation_id;
+  if (views::FocusManager* focus_manager = widget_->GetFocusManager()) {
+    if (views::View* focused_view = focus_manager->GetFocusedView();
+        focused_view && contents_view->Contains(focused_view)) {
+      had_focus = true;
+      const auto& children = contents_view->children();
+      for (size_t i = 0; i < children.size() && i < row_models_.size(); ++i) {
+        if (children[i]->Contains(focused_view)) {
+          focused_task_id = row_models_[i].task_id;
+          focused_conversation_id = row_models_[i].conversation_id;
+          break;
+        }
+      }
+    }
+  }
+
+  row_models_ = std::move(row_models);
+  contents_view->RemoveAllChildViews();
+  PopulateContentsView(contents_view);
+
+  views::View* first_enabled_row = nullptr;
+  views::View* matching_focused_row = nullptr;
+  const auto& children = contents_view->children();
+  for (size_t i = 0; i < children.size() && i < row_models_.size(); ++i) {
+    views::View* row = children[i];
+    if (!row->GetEnabled()) {
+      continue;
+    }
+    if (!first_enabled_row) {
+      first_enabled_row = row;
+    }
+    if (had_focus && !matching_focused_row &&
+        ((focused_task_id.has_value() &&
+          row_models_[i].task_id == focused_task_id) ||
+         (focused_conversation_id.has_value() &&
+          row_models_[i].conversation_id == focused_conversation_id))) {
+      matching_focused_row = row;
+    }
+  }
+
+  contents_view->InvalidateLayout();
+  if (auto* bubble_delegate =
+          widget_->widget_delegate()
+              ? widget_->widget_delegate()->AsBubbleDialogDelegate()
+              : nullptr) {
+    bubble_delegate->SizeToContents();
+  }
+
+  if (had_focus) {
+    if (views::View* row_to_focus =
+            matching_focused_row ? matching_focused_row : first_enabled_row) {
+      row_to_focus->RequestFocus();
+    }
+  }
+  return true;
+}
+
 void GlicActivityListBubble::Close() {
+  contents_view_tracker_.SetView(nullptr);
   if (widget_) {
     widget_->Close();
     widget_ = nullptr;
@@ -120,6 +201,7 @@ bool GlicActivityListBubble::IsShowing() const {
 
 void GlicActivityListBubble::OnWidgetDestroyed(views::Widget* widget) {
   widget_observation_.Reset();
+  contents_view_tracker_.SetView(nullptr);
   widget_ = nullptr;
   if (on_destroyed_) {
     on_destroyed_.Run();
@@ -133,12 +215,16 @@ std::unique_ptr<views::View> GlicActivityListBubble::CreateContentsView() {
           .SetProperty(views::kElementIdentifierKey, kActorTaskListBubbleView)
           .Build();
 
+  PopulateContentsView(contents_view.get());
+  return contents_view;
+}
+
+void GlicActivityListBubble::PopulateContentsView(views::View* contents_view) {
   // Create rows in order of priority.
   for (const auto& model : row_models_) {
     contents_view->AddChildView(
         std::make_unique<GlicActivityListBubbleRowButton>(model));
   }
-  return contents_view;
 }
 
 }  // namespace glic

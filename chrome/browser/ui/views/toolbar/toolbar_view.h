@@ -279,6 +279,10 @@ class ToolbarView : public views::AccessiblePaneView,
   void UpdateGlicSplitButtonUi(
       const glic::GlicSplitButtonUiState& state) override;
   void ShowActivityListBubble() override;
+  // Updates the currently showing activity list bubble in place, or closes it
+  // if the anchor icon can no longer host it or no rows remain. Does nothing
+  // when the bubble is not showing.
+  void UpdateActivityListBubble() override;
   void CloseActivityListBubble() override;
   bool IsActivityListBubbleShowing() override;
 

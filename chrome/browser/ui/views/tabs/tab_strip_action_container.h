@@ -75,6 +75,7 @@ class TabStripActionContainer : public views::View,
   void UpdateGlicSplitButtonUi(
       const glic::GlicSplitButtonUiState& state) override;
   void ShowActivityListBubble() override;
+  void UpdateActivityListBubble() override;
   void CloseActivityListBubble() override;
   bool IsActivityListBubbleShowing() override;
 
