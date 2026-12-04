@@ -824,6 +824,11 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
 TEST_F(
     RemoteActorCredentialBottomSheetMediatorTest,
     TestStartWithNewCredentialSavesToAccountStoreAndSharesWithoutConfirmationDelay) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      {password_manager::features::
+           kRemoteActorCredentialSharingSaveNewCredential,
+       password_manager::features::
+           kRemoteActorCredentialSharingUploadNewCredential});
   [mediator_ disconnect];
   mediator_ = CreateMediatorWithSignedInSyncingUser(
       &sharing_service_, std::make_pair(kProvidedUsername, kProvidedPassword));
@@ -853,6 +858,11 @@ TEST_F(
 // `PasswordManagerClient` is null (e.g., no active `WebState`).
 TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
        TestStartWithNewCredentialWithoutPasswordManagerClientSucceeds) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      {password_manager::features::
+           kRemoteActorCredentialSharingSaveNewCredential,
+       password_manager::features::
+           kRemoteActorCredentialSharingUploadNewCredential});
   [mediator_ disconnect];
   mediator_ = CreateMediatorWithSignedInSyncingUser(
       &sharing_service_, std::make_pair(kProvidedUsername, kProvidedPassword),
@@ -869,6 +879,11 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
 // `kNoSyncOrAccountStorage` when account storage is inactive.
 TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
        TestStartWithNewCredentialNoSyncOrAccountStorageFails) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      {password_manager::features::
+           kRemoteActorCredentialSharingSaveNewCredential,
+       password_manager::features::
+           kRemoteActorCredentialSharingUploadNewCredential});
   sync_service_.GetUserSettings()->SetSelectedTypes(/*sync_everything=*/false,
                                                     {});
   [mediator_ disconnect];
@@ -896,6 +911,11 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
 // empty password fails with `kOtherError` without saving or sharing.
 TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
        TestStartWithNewCredentialEmptyPasswordFails) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      {password_manager::features::
+           kRemoteActorCredentialSharingSaveNewCredential,
+       password_manager::features::
+           kRemoteActorCredentialSharingUploadNewCredential});
   [mediator_ disconnect];
   mediator_ = CreateMediatorWithSignedInSyncingUser(
       &sharing_service_, std::make_pair(kProvidedUsername, ""));
@@ -922,6 +942,11 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
 // by enterprise policy.
 TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
        TestStartWithNewCredentialBlockedByEnterprisePolicyFails) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      {password_manager::features::
+           kRemoteActorCredentialSharingSaveNewCredential,
+       password_manager::features::
+           kRemoteActorCredentialSharingUploadNewCredential});
   pref_service_.SetManagedPref(
       password_manager::prefs::kCredentialsEnableService, base::Value(false));
   [mediator_ disconnect];
@@ -950,6 +975,11 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
 // realm and username already exists.
 TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
        TestStartWithNewCredentialExistingCredentialFailsWithOtherError) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      {password_manager::features::
+           kRemoteActorCredentialSharingSaveNewCredential,
+       password_manager::features::
+           kRemoteActorCredentialSharingUploadNewCredential});
   base::test::TestFuture<void> added_future;
   account_store_->AddLogin(password_manager::FromPasswordForm(*CreateTestForm(
                                kProvidedUsername16, u"existing_pass")),
@@ -989,6 +1019,11 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
 // the provided credential to GPM.
 TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
        TestStartWithNewCredentialSharingFailedDoesNotSaveToStore) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      {password_manager::features::
+           kRemoteActorCredentialSharingSaveNewCredential,
+       password_manager::features::
+           kRemoteActorCredentialSharingUploadNewCredential});
   [mediator_ disconnect];
   mediator_ = CreateMediatorWithSignedInSyncingUser(
       &sharing_service_, std::make_pair(kProvidedUsername, kProvidedPassword));
@@ -1016,6 +1051,11 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
 // delegate again.
 TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
        TestDidCancelDuringNewCredentialShareInFlightReportsCancellation) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      {password_manager::features::
+           kRemoteActorCredentialSharingSaveNewCredential,
+       password_manager::features::
+           kRemoteActorCredentialSharingUploadNewCredential});
   [mediator_ disconnect];
   mediator_ = CreateMediatorWithSignedInSyncingUser(
       &sharing_service_, std::make_pair(kProvidedUsername, kProvidedPassword));
@@ -1039,6 +1079,11 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
 // nor notifies the delegate.
 TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
        TestDisconnectDuringNewCredentialShareInFlightCancelsSave) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      {password_manager::features::
+           kRemoteActorCredentialSharingSaveNewCredential,
+       password_manager::features::
+           kRemoteActorCredentialSharingUploadNewCredential});
   [mediator_ disconnect];
   mediator_ = CreateMediatorWithSignedInSyncingUser(
       &sharing_service_, std::make_pair(kProvidedUsername, kProvidedPassword));
@@ -1059,10 +1104,11 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
 // `SharePassword()`.
 TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
        TestStartWithNewCredentialUploadFlagDisabledSavesWithoutSharing) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(
-      password_manager::features::
-          kRemoteActorCredentialSharingUploadNewCredential);
+  base::test::ScopedFeatureList scoped_feature_list(
+      {password_manager::features::
+           kRemoteActorCredentialSharingSaveNewCredential},
+      {password_manager::features::
+           kRemoteActorCredentialSharingUploadNewCredential});
   [mediator_ disconnect];
   mediator_ = CreateMediatorWithSignedInSyncingUser(
       &sharing_service_, std::make_pair(kProvidedUsername, kProvidedPassword));

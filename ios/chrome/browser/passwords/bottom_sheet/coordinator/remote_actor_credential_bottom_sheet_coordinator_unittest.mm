@@ -304,6 +304,11 @@ TEST_F(RemoteActorCredentialBottomSheetCoordinatorTest,
 // `kSuccess`.
 TEST_F(RemoteActorCredentialBottomSheetCoordinatorTest,
        SkipsBottomSheetAndSharesDirectlyWhenNewCredentialOptionsProvided) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      {password_manager::features::
+           kRemoteActorCredentialSharingSaveNewCredential,
+       password_manager::features::
+           kRemoteActorCredentialSharingUploadNewCredential});
   remote_actor::proto::RemoteActorPasswordUploadRequest request = MakeRequest();
   request.mutable_new_credential_options()->set_username(kProvidedUsername);
   request.mutable_new_credential_options()->set_password(kProvidedPassword);
@@ -436,10 +441,11 @@ TEST_F(RemoteActorCredentialBottomSheetCoordinatorTest,
 // `SharePassword`.
 TEST_F(RemoteActorCredentialBottomSheetCoordinatorTest,
        SavesWithoutSharingWhenUploadNewCredentialFlagDisabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(
-      password_manager::features::
-          kRemoteActorCredentialSharingUploadNewCredential);
+  base::test::ScopedFeatureList scoped_feature_list(
+      {password_manager::features::
+           kRemoteActorCredentialSharingSaveNewCredential},
+      {password_manager::features::
+           kRemoteActorCredentialSharingUploadNewCredential});
 
   remote_actor::proto::RemoteActorPasswordUploadRequest request = MakeRequest();
   request.mutable_new_credential_options()->set_username(kProvidedUsername);

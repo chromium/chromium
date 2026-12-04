@@ -154,6 +154,9 @@ class RemoteActorCredentialSavingControllerTest : public testing::Test {
     task_environment_.RunUntilIdle();
   }
 
+  base::test::ScopedFeatureList feature_list_{
+      {features::kRemoteActorCredentialSharingSaveNewCredential,
+       features::kRemoteActorCredentialSharingUploadNewCredential}};
   base::test::TaskEnvironment task_environment_;
   TestingPrefServiceSimple pref_service_;
   signin::IdentityTestEnvironment identity_test_env_;

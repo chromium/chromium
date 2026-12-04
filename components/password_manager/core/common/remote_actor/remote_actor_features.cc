@@ -26,21 +26,21 @@ BASE_FEATURE(kRemoteActorCredentialSharingSearch,
 #endif
 );
 
-// Kill switch for pre-consented remote actor credential sharing. Enabled by
-// default; when disabled, `user_has_already_consented` is ignored and normal
+// Gates pre-consented remote actor credential sharing. Disabled by default;
+// when disabled, `user_has_already_consented` is ignored and normal
 // confirmation and device reauthentication behavior is preserved.
 BASE_FEATURE(kRemoteActorCredentialSharingAlreadyConsented,
-             base::FEATURE_ENABLED_BY_DEFAULT);
+             base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Kill switch gating the remote actor add-password flow. Enabled by default;
-// when disabled, incoming add-password requests are rejected.
+// Gates the remote actor add-password flow. Disabled by default; when disabled,
+// incoming add-password requests are rejected.
 BASE_FEATURE(kRemoteActorCredentialSharingSaveNewCredential,
-             base::FEATURE_ENABLED_BY_DEFAULT);
+             base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Kill switch gating the Passbox upload step of the remote actor add-password
-// flow. Enabled by default.
+// Gates the Passbox upload step of the remote actor add-password flow. Disabled
+// by default.
 BASE_FEATURE(kRemoteActorCredentialSharingUploadNewCredential,
-             base::FEATURE_ENABLED_BY_DEFAULT);
+             base::FEATURE_DISABLED_BY_DEFAULT);
 
 // When enabled, requires transient/popup user activation for
 // `chrome.requestAgentAuthentication()` in both the renderer and browser
