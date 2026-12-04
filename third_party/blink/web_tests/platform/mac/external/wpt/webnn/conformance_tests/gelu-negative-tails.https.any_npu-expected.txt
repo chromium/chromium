@@ -1,0 +1,15 @@
+This is a testharness.js-based test.
+[FAIL] [required] gelu float32 negative tails vector runtime
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] gelu float32 negative tails vector constant
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] gelu float32 negative tails -5 runtime
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] gelu float32 negative tails -5 constant
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] gelu float32 negative tails -10 runtime
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] gelu float32 negative tails -10 constant
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+Harness: the test ran to completion.
+

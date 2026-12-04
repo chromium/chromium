@@ -1,0 +1,9 @@
+This is a testharness.js-based test.
+[FAIL] [required] matmul float32 four constant weight branches
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] matmul float32 four constant weight branches one reshaped
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] matmul float32 four constant weight branches permuted outputs
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+Harness: the test ran to completion.
+

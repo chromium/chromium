@@ -1,0 +1,15 @@
+This is a testharness.js-based test.
+[FAIL] [required] gelu float32 negative tails vector runtime
+  assert_less_than_equal: assert_array_approx_equals_ulp: test gelu float32 actual -0.000001043081283569336 should be close enough to expected -0.000001433257807548216 by ULP distance: expected a number less than or equal to 18n but got 3432029n
+[FAIL] [required] gelu float32 negative tails vector constant
+  assert_less_than_equal: assert_array_approx_equals_ulp: test gelu float32 actual -0.000001043081283569336 should be close enough to expected -0.000001433257807548216 by ULP distance: expected a number less than or equal to 18n but got 3432029n
+[FAIL] [required] gelu float32 negative tails -5 runtime
+  assert_less_than_equal: assert_array_approx_equals_ulp: test gelu float32 actual -0.000001043081283569336 should be close enough to expected -0.000001433257807548216 by ULP distance: expected a number less than or equal to 18n but got 3432029n
+[FAIL] [required] gelu float32 negative tails -5 constant
+  assert_less_than_equal: assert_array_approx_equals_ulp: test gelu float32 actual -0.000001043081283569336 should be close enough to expected -0.000001433257807548216 by ULP distance: expected a number less than or equal to 18n but got 3432029n
+[FAIL] [required] gelu float32 negative tails -10 runtime
+  assert_less_than_equal: assert_array_approx_equals_ulp: test gelu float32 actual 0 should be close enough to expected -7.619852977043458e-23 by ULP distance: expected a number less than or equal to 18n but got 448281755n
+[FAIL] [required] gelu float32 negative tails -10 constant
+  assert_less_than_equal: assert_array_approx_equals_ulp: test gelu float32 actual 0 should be close enough to expected -7.619852977043458e-23 by ULP distance: expected a number less than or equal to 18n but got 448281755n
+Harness: the test ran to completion.
+

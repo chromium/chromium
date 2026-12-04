@@ -52,3 +52,13 @@ if (params.has('base_url')) {
   element.href = params.get('base_url');
   document.head.appendChild(element);
 }
+
+// Insert the import map given in the import_map parameter, if any, before the
+// <script> element being tested.
+if (params.has('import_map')) {
+  const importMap = document.createElement('script');
+  importMap.type = 'importmap';
+  importMap.nonce = 'forinlinescript';
+  importMap.textContent = params.get('import_map');
+  document.head.appendChild(importMap);
+}

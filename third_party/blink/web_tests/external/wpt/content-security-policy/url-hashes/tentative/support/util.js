@@ -114,11 +114,12 @@ function with_nonce(policy, ...sources) {
 // way instead. It's requested with an absolute URL string, and its url hash is
 // added to the policy like the nonce, rather than the nonce allowing it, so
 // that the imported script doesn't inherit the nonce. By default, the blocked
-// script is then the imported one.
+// script is then the imported one. An |import_map| is added to the document
+// before the <script> element.
 function url_string_test({name, csp, script_url, expected, frame = "iframe",
                           blocked_url, base_url,
                           ignored_violation_directive = "", script_type = "",
-                          imported_with}) {
+                          imported_with, import_map}) {
   promise_test(async t => {
     let full_policy = with_nonce(await csp);
     let requested_url = script_url;
@@ -135,6 +136,9 @@ function url_string_test({name, csp, script_url, expected, frame = "iframe",
                      ignored_violation_directive]];
     if (base_url) {
       params.push(["base_url", base_url]);
+    }
+    if (import_map) {
+      params.push(["import_map", JSON.stringify(import_map)]);
     }
 
     const result = await load_frame(t, get_support_url(test_type, frame,

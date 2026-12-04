@@ -14,9 +14,8 @@
 //
 // Unlike other URL strings, module specifiers which aren't absolute URLs must
 // start with "/", "./" or "../", and are resolved against the URL of the
-// importing module. Bare specifiers, which import maps resolve, aren't tested,
-// as it's still open whether the specifier or the URL it's mapped to should be
-// matched.
+// importing module. Bare specifiers, mapped by import maps, are tested in
+// import-maps.https.window.js.
 
 const { ORIGIN } = get_host_info();
 // The path of the support directory, ending with "/".
