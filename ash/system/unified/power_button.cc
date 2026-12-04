@@ -4,6 +4,7 @@
 
 #include "ash/system/unified/power_button.h"
 
+#include <memory>
 #include <utility>
 
 #include "ash/constants/quick_settings_catalogs.h"
@@ -34,10 +35,7 @@
 #include "ui/base/models/menu_separator_types.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
-#include "ui/color/color_id.h"
-#include "ui/color/color_provider.h"
 #include "ui/compositor/layer.h"
-#include "ui/compositor/layer_solid_color.h"
 #include "ui/events/event.h"
 #include "ui/gfx/font_list.h"
 #include "ui/gfx/geometry/insets.h"
@@ -45,6 +43,7 @@
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/background.h"
 #include "ui/views/context_menu_controller.h"
 #include "ui/views/controls/focus_ring.h"
 #include "ui/views/controls/highlight_path_generator.h"
@@ -395,13 +394,7 @@ PowerButton::PowerButton(UnifiedSystemTrayController* tray_controller)
   SetID(VIEW_ID_QS_POWER_BUTTON);
   SetLayoutManager(std::make_unique<views::FillLayout>());
 
-  // Inits the `background_view_`'s layer. This view is `SetPaintToLayer` so it
-  // can be set the customized rounded corner.
-  background_view_->SetPaintToLayer(ui::LAYER_SOLID_COLOR);
-  background_view_->layer()->SetName("PowerButton:Background");
-  auto* background_layer = background_view_->layer();
-  background_layer->SetRoundedCornerRadius(kAllRoundedCorners);
-  background_layer->SetIsFastRoundedCorner(true);
+  UpdateBackground();
 
   set_context_menu_controller(context_menu_.get());
 
@@ -431,20 +424,8 @@ views::MenuItemView* PowerButton::GetMenuViewForTesting() {
   return context_menu_->root_menu_item_view_;
 }
 
-void PowerButton::OnThemeChanged() {
-  views::View::OnThemeChanged();
-
-  SkColor inactive_color =
-      GetColorProvider()->GetColor(cros_tokens::kCrosSysSystemOnBase);
-  SkColor active_color =
-      GetColorProvider()->GetColor(cros_tokens::kCrosSysSystemPrimaryContainer);
-  background_view_->layer()->AsSolidColor()->SetColor(
-      SkColor4f::FromColor(IsMenuShowing() ? active_color : inactive_color));
-}
-
 void PowerButton::UpdateView() {
-  UpdateRoundedCorners();
-  OnThemeChanged();
+  UpdateBackground();
   views::FocusRing* focus_ring = views::FocusRing::Get(button_content_);
   if (button_content_->HasFocus() && focus_ring) {
     // Updating the focus ring path, make sure the focus ring gets updated to
@@ -455,14 +436,21 @@ void PowerButton::UpdateView() {
   button_content_->UpdateIconColor(/*is_active*/ IsMenuShowing());
 }
 
-void PowerButton::UpdateRoundedCorners() {
+void PowerButton::UpdateBackground() {
+  const bool is_active = IsMenuShowing();
   gfx::RoundedCornersF corners = kAllRoundedCorners;
-  if (IsMenuShowing()) {
+  if (is_active) {
     corners = base::i18n::IsRTL() ? kTopRightNonRoundedCorners
                                   : kTopLeftNonRoundedCorners;
   }
 
-  background_view_->layer()->SetRoundedCornerRadius(corners);
+  std::unique_ptr<views::Background> background =
+      views::CreateLayerBasedRoundedBackground(
+          is_active ? cros_tokens::kCrosSysSystemPrimaryContainer
+                    : cros_tokens::kCrosSysSystemOnBase,
+          corners);
+  background->SetInternalName("PowerButton:Background");
+  background_view_->SetBackground(std::move(background));
 }
 
 void PowerButton::OnButtonActivated(const ui::Event& event) {

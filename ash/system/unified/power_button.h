@@ -75,15 +75,13 @@ class ASH_EXPORT PowerButton : public views::View {
   // executing the commands.
   class MenuController;
 
-  // views::View:
-  void OnThemeChanged() override;
-
   // Updates the shape (rounded corner radii) and color of this view. Also
   // re-paints the focus ring.
   void UpdateView();
 
-  // Updates the rounded corner radii based on the current `PowerButton` state.
-  void UpdateRoundedCorners();
+  // Updates the background color and rounded corner radii based on the current
+  // `PowerButton` state.
+  void UpdateBackground();
 
   // Shows the context menu by `MenuController`. This method passed in to the
   // `Button` view as the `OnPressedCallback`.
