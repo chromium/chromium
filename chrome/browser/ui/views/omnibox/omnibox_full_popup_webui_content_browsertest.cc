@@ -114,3 +114,19 @@ IN_PROC_BROWSER_TEST_F(OmniboxFullPopupWebUIContentBrowserTest,
 
   EXPECT_FALSE(HasPendingContextMenuRequest());
 }
+
+// A pending request belongs to this window, so the popup can't move to another
+// window until the request is dropped.
+IN_PROC_BROWSER_TEST_F(OmniboxFullPopupWebUIContentBrowserTest,
+                       PendingRequestKeepsPopupInWindow) {
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return content()->CanReleaseContentsWrapper(); }));
+
+  RequestContextMenu();
+
+  EXPECT_FALSE(content()->CanReleaseContentsWrapper());
+
+  content()->CancelPendingContextMenuRequest();
+
+  EXPECT_TRUE(content()->CanReleaseContentsWrapper());
+}
