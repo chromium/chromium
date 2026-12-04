@@ -30,7 +30,7 @@ struct PageActionState {
 
   bool operator==(const PageActionState& other) const;
 
-  actions::ActionId action_id;
+  actions::ActionId action_id = 0;
   bool showing = false;
   bool chip_showing = false;
   bool anchored_message_showing = false;
@@ -43,6 +43,8 @@ struct PageActionState {
 
 // PageActionObserver observes for events on a tab's page action.
 // It is scoped to a specific action_id, provided in the constructor.
+// Subclasses must not destroy themselves or call RegisterAsPageActionObserver()
+// synchronously from within any OnPageAction* callback.
 class PageActionObserver {
  public:
   explicit PageActionObserver(actions::ActionId action_id);
@@ -70,6 +72,8 @@ class PageActionObserver {
   virtual void OnPageActionAnchoredMessageHidden(
       const page_actions::PageActionState& page_action) {}
 
+  // Returns the most recently observed state for the page action. Must be
+  // called after `RegisterAsPageActionObserver()`.
   const PageActionState& GetCurrentPageActionState() const;
 
   // Begins observation of the page action for the given controller.

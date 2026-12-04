@@ -4,9 +4,16 @@
 
 #include "chrome/browser/ui/page_action/page_action_observer.h"
 
+#include <memory>
 #include <optional>
 #include <string>
+#include <tuple>
+#include <utility>
 
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/test/bind.h"
+#include "base/test/gtest_util.h"
 #include "chrome/browser/ui/page_action/page_action_controller.h"
 #include "chrome/browser/ui/page_action/page_action_model.h"
 #include "chrome/browser/ui/page_action/page_action_model_observer.h"
@@ -378,6 +385,146 @@ TEST_F(PageActionObserverTest, PageActionInitialStateHidden) {
   // Further change notifications shouldn't trigger the event anymore.
   EXPECT_CALL(observer(), OnPageActionIconShown(_)).Times(0);
   model.NotifyChanged();
+}
+
+// Plain PageActionObserver subclass used instead of MockPageActionObserver so
+// callbacks can safely destroy the observer without triggering UAF inside
+// GoogleMock's own invocation machinery.
+class CallbackPageActionObserver : public PageActionObserver {
+ public:
+  explicit CallbackPageActionObserver(
+      base::OnceClosure on_icon_shown,
+      base::OnceClosure on_chip_shown = base::DoNothing(),
+      base::OnceClosure on_anchored_message_shown = base::DoNothing(),
+      actions::ActionId action_id = kTestPageActionId)
+      : PageActionObserver(action_id),
+        on_icon_shown_(std::move(on_icon_shown)),
+        on_chip_shown_(std::move(on_chip_shown)),
+        on_anchored_message_shown_(std::move(on_anchored_message_shown)) {}
+  ~CallbackPageActionObserver() override = default;
+
+  void OnPageActionIconShown(const PageActionState&) override {
+    if (on_icon_shown_) {
+      auto callback = std::move(on_icon_shown_);
+      std::move(callback).Run();
+    }
+  }
+
+  void OnPageActionChipShown(const PageActionState&) override {
+    if (on_chip_shown_) {
+      auto callback = std::move(on_chip_shown_);
+      std::move(callback).Run();
+    }
+  }
+
+  void OnPageActionAnchoredMessageShown(const PageActionState&) override {
+    if (on_anchored_message_shown_) {
+      auto callback = std::move(on_anchored_message_shown_);
+      std::move(callback).Run();
+    }
+  }
+
+ private:
+  base::OnceClosure on_icon_shown_;
+  base::OnceClosure on_chip_shown_;
+  base::OnceClosure on_anchored_message_shown_;
+};
+
+// Verifies that destroying the observer inside OnPageActionIconShown hits a
+// CHECK instead of causing a UAF.
+TEST_F(PageActionObserverTest, SelfDeletionInOnPageActionIconShown) {
+  NotifierPageActionModel& model = factory().Get(kTestPageActionId);
+  ON_CALL(model, GetVisible()).WillByDefault(Return(false));
+  ON_CALL(model, IsChipShowing()).WillByDefault(Return(false));
+
+  std::unique_ptr<CallbackPageActionObserver> local_observer;
+  local_observer = std::make_unique<CallbackPageActionObserver>(
+      base::BindLambdaForTesting([&]() { local_observer.reset(); }));
+  local_observer->RegisterAsPageActionObserver(controller());
+
+  ON_CALL(model, GetVisible()).WillByDefault(Return(true));
+  ON_CALL(model, IsChipShowing()).WillByDefault(Return(true));
+  EXPECT_CHECK_DEATH(model.NotifyChanged());
+}
+
+// Verifies that destroying the observer inside OnPageActionChipShown hits a
+// CHECK instead of causing a UAF.
+TEST_F(PageActionObserverTest, SelfDeletionInOnPageActionChipShown) {
+  NotifierPageActionModel& model = factory().Get(kTestPageActionId);
+  ON_CALL(model, GetVisible()).WillByDefault(Return(true));
+  ON_CALL(model, IsChipShowing()).WillByDefault(Return(false));
+  ON_CALL(model, ShouldShowAnchoredMessage()).WillByDefault(Return(false));
+
+  std::unique_ptr<CallbackPageActionObserver> local_observer;
+  local_observer = std::make_unique<CallbackPageActionObserver>(
+      base::DoNothing(),
+      base::BindLambdaForTesting([&]() { local_observer.reset(); }));
+  local_observer->RegisterAsPageActionObserver(controller());
+
+  ON_CALL(model, IsChipShowing()).WillByDefault(Return(true));
+  ON_CALL(model, ShouldShowAnchoredMessage()).WillByDefault(Return(true));
+  EXPECT_CHECK_DEATH(model.NotifyChanged());
+}
+
+// Verifies that destroying the observer inside OnPageActionAnchoredMessageShown
+// hits a CHECK instead of causing a UAF.
+TEST_F(PageActionObserverTest, SelfDeletionInOnPageActionAnchoredMessageShown) {
+  NotifierPageActionModel& model = factory().Get(kTestPageActionId);
+  ON_CALL(model, GetVisible()).WillByDefault(Return(true));
+  ON_CALL(model, ShouldShowAnchoredMessage()).WillByDefault(Return(false));
+
+  std::unique_ptr<CallbackPageActionObserver> local_observer;
+  local_observer = std::make_unique<CallbackPageActionObserver>(
+      base::DoNothing(), base::DoNothing(),
+      base::BindLambdaForTesting([&]() { local_observer.reset(); }));
+  local_observer->RegisterAsPageActionObserver(controller());
+
+  ON_CALL(model, ShouldShowAnchoredMessage()).WillByDefault(Return(true));
+  EXPECT_CHECK_DEATH(model.NotifyChanged());
+}
+
+// Verifies that calling RegisterAsPageActionObserver() inside
+// OnPageActionIconShown hits a CHECK instead of causing a UAF on the replaced
+// PageActionObserverImpl.
+TEST_F(PageActionObserverTest, ReRegistrationInOnPageActionIconShown) {
+  NotifierPageActionModel& model = factory().Get(kTestPageActionId);
+  ON_CALL(model, GetVisible()).WillByDefault(Return(false));
+  ON_CALL(model, IsChipShowing()).WillByDefault(Return(false));
+
+  std::unique_ptr<CallbackPageActionObserver> local_observer;
+  local_observer = std::make_unique<CallbackPageActionObserver>(
+      base::BindLambdaForTesting([&]() {
+        local_observer->RegisterAsPageActionObserver(controller());
+      }));
+  local_observer->RegisterAsPageActionObserver(controller());
+
+  ON_CALL(model, GetVisible()).WillByDefault(Return(true));
+  ON_CALL(model, IsChipShowing()).WillByDefault(Return(true));
+  EXPECT_CHECK_DEATH(model.NotifyChanged());
+}
+
+// Verifies that calling GetCurrentPageActionState() before
+// RegisterAsPageActionObserver() hits a CHECK instead of dereferencing null.
+TEST_F(PageActionObserverTest, GetCurrentPageActionStateBeforeRegistration) {
+  MockPageActionObserver unregistered_observer;
+  EXPECT_CHECK_DEATH(std::ignore =
+                         unregistered_observer.GetCurrentPageActionState());
+}
+
+// Verifies that PageActionState::action_id is default-initialized even when
+// RegisterAsPageActionObserver() returns early for an unknown ActionId.
+TEST_F(PageActionObserverTest, UnregisteredActionHasInitializedState) {
+  constexpr actions::ActionId kUnknownActionId = 9999;
+  CallbackPageActionObserver unknown_observer(
+      base::DoNothing(), base::DoNothing(), base::DoNothing(),
+      kUnknownActionId);
+  unknown_observer.RegisterAsPageActionObserver(controller());
+
+  const PageActionState& state = unknown_observer.GetCurrentPageActionState();
+  EXPECT_EQ(state.action_id, 0);
+  EXPECT_FALSE(state.showing);
+  EXPECT_FALSE(state.chip_showing);
+  EXPECT_FALSE(state.anchored_message_showing);
 }
 
 }  // namespace

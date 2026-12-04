@@ -8,6 +8,9 @@
 #include <optional>
 #include <string>
 
+#include "base/check.h"
+#include "base/memory/safe_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ui/page_action/page_action_controller.h"
 #include "chrome/browser/ui/page_action/page_action_model.h"
@@ -72,6 +75,8 @@ class PageActionObserverImpl : PageActionModelObserver {
 
   const actions::ActionId action_id_;
   PageActionState page_action_;
+
+  base::WeakPtrFactory<PageActionObserverImpl> weak_factory_{this};
 };
 
 PageActionObserverImpl::PageActionObserverImpl(PageActionObserver& base,
@@ -91,29 +96,34 @@ void PageActionObserverImpl::RegisterAsPageActionObserver(
 
 void PageActionObserverImpl::OnPageActionModelChanged(
     const PageActionModelInterface& model) {
-  PageActionState new_page_action_state = ModelToState(action_id_, model);
+  const PageActionState new_page_action_state = ModelToState(action_id_, model);
+  const base::SafeRef<PageActionObserverImpl> safe_this =
+      weak_factory_.GetSafeRef();
 
-  if (new_page_action_state.showing && !page_action_.showing) {
-    base_->OnPageActionIconShown(new_page_action_state);
-  } else if (!new_page_action_state.showing && page_action_.showing) {
-    base_->OnPageActionIconHidden(new_page_action_state);
+  if (new_page_action_state.showing && !safe_this->page_action_.showing) {
+    safe_this->base_->OnPageActionIconShown(new_page_action_state);
+  } else if (!new_page_action_state.showing &&
+             safe_this->page_action_.showing) {
+    safe_this->base_->OnPageActionIconHidden(new_page_action_state);
   }
 
-  if (new_page_action_state.chip_showing && !page_action_.chip_showing) {
-    base_->OnPageActionChipShown(new_page_action_state);
-  } else if (!new_page_action_state.chip_showing && page_action_.chip_showing) {
-    base_->OnPageActionChipHidden(new_page_action_state);
+  if (new_page_action_state.chip_showing &&
+      !safe_this->page_action_.chip_showing) {
+    safe_this->base_->OnPageActionChipShown(new_page_action_state);
+  } else if (!new_page_action_state.chip_showing &&
+             safe_this->page_action_.chip_showing) {
+    safe_this->base_->OnPageActionChipHidden(new_page_action_state);
   }
 
   if (new_page_action_state.anchored_message_showing &&
-      !page_action_.anchored_message_showing) {
-    base_->OnPageActionAnchoredMessageShown(new_page_action_state);
+      !safe_this->page_action_.anchored_message_showing) {
+    safe_this->base_->OnPageActionAnchoredMessageShown(new_page_action_state);
   } else if (!new_page_action_state.anchored_message_showing &&
-             page_action_.anchored_message_showing) {
-    base_->OnPageActionAnchoredMessageHidden(new_page_action_state);
+             safe_this->page_action_.anchored_message_showing) {
+    safe_this->base_->OnPageActionAnchoredMessageHidden(new_page_action_state);
   }
 
-  page_action_ = new_page_action_state;
+  safe_this->page_action_ = new_page_action_state;
 }
 
 void PageActionObserverImpl::OnPageActionModelWillBeDeleted(
@@ -133,6 +143,7 @@ void PageActionObserver::RegisterAsPageActionObserver(
 }
 
 const PageActionState& PageActionObserver::GetCurrentPageActionState() const {
+  CHECK(observer_impl_);
   return observer_impl_->page_action();
 }
 
