@@ -11,6 +11,12 @@
 #include "third_party/blink/renderer/platform/wtf/casting.h"
 #include "third_party/blink/renderer/platform/wtf/hash_set.h"
 
+namespace cc {
+class PaintFilter;
+class PaintOpBuffer;
+class PaintShader;
+}  // namespace cc
+
 namespace blink {
 
 // MemoryManagedPaintCanvas overrides the potentially memory intensive image
@@ -40,6 +46,8 @@ class PLATFORM_EXPORT MemoryManagedPaintCanvas final
                      const SkSamplingOptions&,
                      const cc::PaintFlags* flags,
                      SkCanvas::SrcRectConstraint constraint) override;
+  void drawPicture(cc::PaintRecord record) override;
+  void drawPicture(cc::PaintRecord record, bool local_ctm) override;
 
   bool IsCachingImage(const cc::PaintImage::ContentId content_id) const;
   size_t ImageBytesUsed() const { return image_bytes_used_; }
@@ -52,6 +60,9 @@ class PLATFORM_EXPORT MemoryManagedPaintCanvas final
                            const MemoryManagedPaintCanvas& parent);
 
   void UpdateMemoryUsage(const cc::PaintImage& image);
+  void UpdateMemoryUsage(const cc::PaintShader* shader);
+  void UpdateMemoryUsage(const cc::PaintFilter* filter);
+  void UpdateMemoryUsage(const cc::PaintOpBuffer& buffer);
 
   HashSet<cc::PaintImage::ContentId,
           IntWithZeroKeyHashTraits<cc::PaintImage::ContentId>>
