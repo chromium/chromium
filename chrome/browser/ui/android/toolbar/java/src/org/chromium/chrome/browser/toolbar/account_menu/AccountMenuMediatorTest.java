@@ -900,7 +900,7 @@ public class AccountMenuMediatorTest {
         // once they exist.
         doReturn(List.of(mProfile)).when(mProfileManagerNatives).getLoadedProfiles();
 
-        int addProfileIndex = findMenuItemIndex(R.string.account_menu_add_profile);
+        int addProfileIndex = findMenuItemIndex(R.string.account_menu_add_chrome_profile);
         clickMenuItem(addProfileIndex);
 
         verify(mDismissCallback).run();

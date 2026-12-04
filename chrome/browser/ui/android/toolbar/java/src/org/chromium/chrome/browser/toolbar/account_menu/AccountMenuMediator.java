@@ -613,12 +613,12 @@ public class AccountMenuMediator
         RecordHistogram.recordEnumeratedHistogram("Signin.AccountMenu.Event", event, Event.COUNT);
     }
 
-    /** Returns the "Add" item that creates a new profile. */
+    /** Returns the "Add Chrome profile" item that creates a new profile. */
     private ListItem createAddProfileItem() {
         return new ListItem(
                 ItemType.MENU_ITEM,
                 MenuItemProperties.createModel(
-                        R.string.account_menu_add_profile,
+                        R.string.account_menu_add_chrome_profile,
                         R.drawable.ic_add_24dp,
                         v -> {
                             // TODO(crbug.com/581216152): Record metrics for the "Add" item.
