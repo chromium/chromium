@@ -109,16 +109,9 @@ const base::FeatureParam<size_t> kTranslationAPIMinPhysicalMemoryMB{
 };
 
 int GetTranslationAPIMaxInstalledLanguagePacks() {
-  int default_value = 0;
-#if BUILDFLAG(IS_ANDROID)
-  if (!base::android::device_info::is_desktop()) {
-    // Each unpacked language pack uses about 80 MiB on disk.
-    default_value = 3;
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
   return base::GetFieldTrialParamByFeatureAsInt(
       blink::features::kTranslationAPI,
-      "TranslationAPIMaxInstalledLanguagePacks", default_value);
+      "TranslationAPIMaxInstalledLanguagePacks", 0);
 }
 
 BASE_FEATURE(kTranslationAPIBlockDownloadsOnMeteredNetwork,

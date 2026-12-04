@@ -93,7 +93,7 @@ TEST(OnDeviceTranslationFeaturesTest, AndroidMobileAndDesktopDefaults) {
 
   base::android::device_info::set_is_desktop_for_testing(false);
   EXPECT_EQ(GetTranslationAPIMaxServiceCount(), 2u);
-  EXPECT_EQ(GetTranslationAPIMaxInstalledLanguagePacks(), 3);
+  EXPECT_EQ(GetTranslationAPIMaxInstalledLanguagePacks(), 0);
 
   base::android::device_info::set_is_desktop_for_testing(true);
   EXPECT_EQ(GetTranslationAPIMaxServiceCount(), 10u);

@@ -65,8 +65,8 @@ extern const base::FeatureParam<size_t> kTranslationAPIMinPhysicalMemoryMB;
 // The maximum number of language packs that may be installed or registered at
 // once. A request that needs more missing packs fails before starting any
 // download. 0 or less disables the cap. Controlled by the
-// `TranslationAPIMaxInstalledLanguagePacks` Finch parameter (defaults to 3 on
-// mobile Android and 0 on Desktop Android and desktop platforms).
+// `TranslationAPIMaxInstalledLanguagePacks` Finch parameter (defaults to 0 on
+// all platforms).
 int GetTranslationAPIMaxInstalledLanguagePacks();
 
 // Blocks TranslateKit library and language pack downloads and updates on
