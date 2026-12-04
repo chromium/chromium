@@ -37,6 +37,10 @@ suite('AppearancePageIndex', function() {
   });
 
   test('Routing', async function() {
+    assertTrue(!!index.$.viewManager.querySelector(
+        'settings-appearance-page#parent[slot=view]'));
+    assertFalse(!!index.$.viewManager.querySelector(
+        'settings-appearance-page-v2#parent[slot=view]'));
     assertEquals(routes.BASIC, Router.getInstance().getCurrentRoute());
     assertActiveView(index, 'parent');
 
@@ -82,11 +86,19 @@ suite('AppearancePageIndexSettingsRefresh2026', function() {
   });
 
   test('Routing', async function() {
+    assertFalse(!!index.$.viewManager.querySelector(
+        'settings-appearance-page#parent[slot=view]'));
+    assertTrue(!!index.$.viewManager.querySelector(
+        'settings-appearance-page-v2#parent[slot=view]'));
     assertFalse(!!index.shadowRoot.querySelector('#fonts'));
     assertEquals(routes.BASIC, Router.getInstance().getCurrentRoute());
     assertActiveView(index, 'parent');
 
     Router.getInstance().navigateTo(routes.FONTS);
+    await microtasksFinished();
+    assertActiveView(index, 'parent');
+
+    Router.getInstance().navigateTo(routes.APPEARANCE);
     await microtasksFinished();
     assertActiveView(index, 'parent');
   });

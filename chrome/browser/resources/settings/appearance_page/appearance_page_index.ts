@@ -4,6 +4,7 @@
 
 import 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
 import './appearance_page.js';
+import './appearance_page_v2.js';
 
 import type {CrViewManagerElement} from 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';

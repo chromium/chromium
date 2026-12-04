@@ -61,10 +61,11 @@ export {SettingsAiLoggingInfoBulletElement} from './ai_page/ai_logging_info_bull
 export {SettingsAiPageElement} from './ai_page/ai_page.js';
 export {SettingsAiPageIndexElement} from './ai_page/ai_page_index.js';
 export {ChromeSuggestionsSettingsValue, GlicAssistantSelection, ModelExecutionEnterprisePolicyValue} from './ai_page/constants.js';
-export {AppearanceBrowserProxyImpl} from './appearance_page/appearance_browser_proxy.js';
+export {AppearanceBrowserProxyImpl, SystemTheme} from './appearance_page/appearance_browser_proxy.js';
 export type {AppearanceBrowserProxy} from './appearance_page/appearance_browser_proxy.js';
-export {SettingsAppearancePageElement, SystemTheme} from './appearance_page/appearance_page.js';
+export {SettingsAppearancePageElement} from './appearance_page/appearance_page.js';
 export {SettingsAppearancePageIndexElement} from './appearance_page/appearance_page_index.js';
+export {SettingsAppearancePageV2Element} from './appearance_page/appearance_page_v2.js';
 export {HomeUrlInputElement} from './appearance_page/home_url_input.js';
 export {SettingsAutofillAiEntriesListElement} from './autofill_page/autofill_ai_entries_list.js';
 export {SettingsAutofillPageElement} from './autofill_page/autofill_page.js';

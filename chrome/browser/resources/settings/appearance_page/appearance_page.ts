@@ -41,7 +41,7 @@ import {Router} from '../router.js';
 import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
 
 import type {AppearanceBrowserProxy} from './appearance_browser_proxy.js';
-import {AppearanceBrowserProxyImpl} from './appearance_browser_proxy.js';
+import {AppearanceBrowserProxyImpl, SystemTheme} from './appearance_browser_proxy.js';
 import {getCss} from './appearance_page.css.js';
 import {getHtml} from './appearance_page.html.js';
 
@@ -80,17 +80,6 @@ export interface SettingsAppearancePageElement {
     defaultFontSize: SettingsDropdownMenuElement,
     zoomLevel: HTMLSelectElement,
   };
-}
-
-// This must be kept in sync with the SystemTheme enum in
-// ui/color/system_theme.h.
-export enum SystemTheme {
-  // Either classic or web theme.
-  DEFAULT = 0,
-  // <if expr="is_linux">
-  GTK = 1,
-  QT = 2,
-  // </if>
 }
 
 function normalizePageVisibility(

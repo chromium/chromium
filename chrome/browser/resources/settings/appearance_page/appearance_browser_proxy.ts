@@ -8,6 +8,17 @@ import {sendWithPromise} from 'chrome://resources/js/cr.js';
 import {loadTimeData} from '../i18n_setup.js';
 // clang-format on
 
+// This must be kept in sync with the SystemTheme enum in
+// ui/color/system_theme.h.
+export enum SystemTheme {
+  // Either classic or web theme.
+  DEFAULT = 0,
+  // <if expr="is_linux">
+  GTK = 1,
+  QT = 2,
+  // </if>
+}
+
 export interface AppearanceBrowserProxy {
   getDefaultZoom(): Promise<number>;
   getThemeInfo(themeId: string): Promise<chrome.management.ExtensionInfo>;
