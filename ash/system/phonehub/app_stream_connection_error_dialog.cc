@@ -25,7 +25,6 @@
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
 #include "ui/color/color_id.h"
-#include "ui/color/color_provider.h"
 #include "ui/compositor/layer.h"
 #include "ui/events/event.h"
 #include "ui/gfx/geometry/point.h"
@@ -97,6 +96,8 @@ class ConnectionErrorDialogDelegateView : public views::WidgetDelegateView {
     view_decoration_ = std::make_unique<views::ViewDecoration>(this);
     view_decoration_->SetRoundedCornerRadius(kDialogRoundedCornerRadius);
     view_decoration_->SetShadow(kDialogShadowElevation);
+    view_decoration_->SetHighlightBorder(ui::kColorCrosSystemHighlight,
+                                         ui::kColorCrosSystemHighlightBorder1);
 
     SetLayoutManager(std::make_unique<views::BoxLayout>(
         views::BoxLayout::Orientation::kVertical, kDialogContentInsets));
@@ -226,14 +227,6 @@ class ConnectionErrorDialogDelegateView : public views::WidgetDelegateView {
       const ConnectionErrorDialogDelegateView&) = delete;
 
   ~ConnectionErrorDialogDelegateView() override = default;
-
-  void OnThemeChanged() override {
-    views::WidgetDelegateView::OnThemeChanged();
-    const ui::ColorProvider* color_provider = GetColorProvider();
-    view_decoration_->SetHighlightBorder(
-        color_provider->GetColor(ui::kColorCrosSystemHighlight),
-        color_provider->GetColor(ui::kColorCrosSystemHighlightBorder1));
-  }
 
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override {
