@@ -28,6 +28,7 @@
 
 #include "base/feature_list.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/dom/attr.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/node.h"
@@ -169,6 +170,7 @@ void TreeScopeAdopter::MoveShadowTreeToNewDocument(
     Document& new_document,
     bool is_document_unmodified_and_uninteracted) const {
   DCHECK_NE(old_document, new_document);
+  old_document.GetStyleEngine().ShadowRootRemovedFromDocument(&shadow_root);
   if (old_document.TemplateDocumentHost() != &new_document &&
       new_document.TemplateDocumentHost() != &old_document) {
     // If this is not a move from a document to a <template> within it or vice

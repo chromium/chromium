@@ -306,6 +306,7 @@ StyleEngine::~StyleEngine() = default;
 
 StyleSheetCollection& StyleEngine::EnsureStyleSheetCollectionFor(
     TreeScope& tree_scope) {
+  CHECK_EQ(tree_scope.GetDocument(), GetDocument());
   if (tree_scope == document_) {
     return GetDocumentStyleSheetCollection();
   }
@@ -455,7 +456,8 @@ void StyleEngine::RemovePendingBlockingSheet(Node& style_sheet_candidate_node,
 }
 
 void StyleEngine::SetNeedsActiveStyleUpdate(TreeScope& tree_scope) {
-  DCHECK(tree_scope.RootNode().isConnected());
+  CHECK(tree_scope.RootNode().isConnected());
+  CHECK_EQ(tree_scope.GetDocument(), GetDocument());
   if (GetDocument().IsActive()) {
     MarkTreeScopeDirty(tree_scope);
   }
@@ -526,10 +528,10 @@ void StyleEngine::AdoptedStyleSheetAdded(TreeScope& tree_scope,
 
 void StyleEngine::AdoptedStyleSheetRemoved(TreeScope& tree_scope,
                                            CSSStyleSheet* sheet) {
+  sheet->RemovedReferenceFromTreeScope(tree_scope);
   if (GetDocument().IsDetached()) {
     return;
   }
-  sheet->RemovedReferenceFromTreeScope(tree_scope);
   if (!tree_scope.RootNode().isConnected()) {
     return;
   }
