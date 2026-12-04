@@ -311,10 +311,6 @@ BASE_DECLARE_FEATURE(kMacDeferInputContextUntilFirstPaint);
 // applications section.
 BASE_DECLARE_FEATURE(kPageSpecificDataDialogRelatedInstalledAppsSection);
 
-// Gates the optimization to cache LocationBarView in
-// LensOverlayHomeworkPageActionController.
-BASE_DECLARE_FEATURE(kLensOverlayHomeworkPageActionFocusOptimization);
-
 // Enables the anchored message bubble to close when deactivated (e.g. when
 // losing focus).
 BASE_DECLARE_FEATURE(kPageActionAnchoredMessageEasyDismiss);
@@ -324,10 +320,6 @@ BASE_DECLARE_FEATURE(kPageActionAnchoredMessageEasyDismiss);
 // message arrives while the tab is inactive, the message is downgraded to a
 // suggestion chip.
 BASE_DECLARE_FEATURE(kPageActionAnchoredMessageActiveTabOnly);
-
-// Gates the optimization for AI Mode page action to reduce mouse pressed
-// latency.
-BASE_DECLARE_FEATURE(kAiModePageActionOptimization);
 
 // Gates skipping unchanged-visibility omnibox suppression notifications on
 // location bar focus changes, to reduce mouse pressed latency.

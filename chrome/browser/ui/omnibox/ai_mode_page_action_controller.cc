@@ -5,7 +5,6 @@
 #include "chrome/browser/ui/omnibox/ai_mode_page_action_controller.h"
 
 #include "base/check.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
@@ -29,7 +28,6 @@
 #include "chrome/browser/ui/page_action/page_action_icon_type.h"
 #include "chrome/browser/ui/page_action/page_action_observer.h"
 #include "chrome/browser/ui/search/omnibox_utils.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "components/favicon/core/favicon_service.h"
 #include "components/favicon_base/favicon_types.h"
 #include "components/keyed_service/core/service_access_type.h"
@@ -317,8 +315,7 @@ void AiModePageActionController::UpdatePageActionUi(bool is_visible) {
 
   ImageCacheKey key{config->id, GURL(config->favicon_url).spec()};
 
-  if (base::FeatureList::IsEnabled(features::kAiModePageActionOptimization) &&
-      cached_image_model_.has_value() && cached_image_key_ == key) {
+  if (cached_image_model_.has_value() && cached_image_key_ == key) {
     ShowAndOverrideImage(*cached_image_model_, key,
                          config->id == SearchEngineType::SEARCH_ENGINE_GOOGLE
                              ? IconSource::kVectorIcon
@@ -377,10 +374,8 @@ void AiModePageActionController::ShowAndOverrideImage(
     const ImageCacheKey& key,
     IconSource source) {
   base::UmaHistogramEnumeration(kIconSourceHistogram, source);
-  if (base::FeatureList::IsEnabled(features::kAiModePageActionOptimization)) {
-    cached_image_model_ = image_model;
-    cached_image_key_ = key;
-  }
+  cached_image_model_ = image_model;
+  cached_image_key_ = key;
   if (page_actions::PageActionController* page_action_controller =
           GetPageActionController(*bwi_)) {
     page_action_controller->OverrideImage(kActionAiMode, image_model);
