@@ -4,6 +4,7 @@
 
 #include "chrome/browser/metrics/process_memory_metrics_emitter.h"
 
+#include <algorithm>
 #include <set>
 
 #include "base/barrier_closure.h"
@@ -12,6 +13,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/process/process_handle.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/single_thread_task_runner.h"
@@ -856,25 +858,31 @@ IN_PROC_BROWSER_TEST_F(ProcessMemoryMetricsEmitterTest,
 #define MAYBE_RendererBuildId DISABLED_RendererBuildId
 #endif
 IN_PROC_BROWSER_TEST_F(ProcessMemoryMetricsEmitterTest, MAYBE_RendererBuildId) {
-  for (content::RenderProcessHost::iterator rph_iter =
-           content::RenderProcessHost::AllHostsIterator();
-       !rph_iter.IsAtEnd(); rph_iter.Advance()) {
-    const base::Process& process = rph_iter.GetCurrentValue()->GetProcess();
+  auto has_module_debugid = [](base::ProcessHandle handle) {
     // The main module's path might be a relative one, e.g. browser_tests.
     // To match with the memory maps, need to convert it to absolute path,
     // which may hit ScopedBlockingCall.
     base::ScopedAllowBlockingForTesting allow_blocking;
-    auto maps = memory_instrumentation::OSMetrics::GetProcessMemoryMaps(
-        process.Handle());
-    bool found = false;
-    for (const memory_instrumentation::mojom::VmRegionPtr& region : maps) {
-      if (region->module_debugid.empty())
-        continue;
-      found = true;
-      break;
-    }
-    EXPECT_TRUE(found);
+    auto maps = memory_instrumentation::OSMetrics::GetProcessMemoryMaps(handle);
+    return std::ranges::any_of(
+        maps, [](const memory_instrumentation::mojom::VmRegionPtr& region) {
+          return !region->module_debugid.empty();
+        });
+  };
+
+#if BUILDFLAG(IS_WIN)
+  // On Windows, OSMetrics::GetProcessMemoryMaps() only supports the current
+  // process (see crbug.com/590505182). In production, each child process dumps
+  // its own memory maps via ClientProcessImpl::PerformOSMemoryDump().
+  EXPECT_TRUE(has_module_debugid(base::kNullProcessHandle));
+#else
+  for (content::RenderProcessHost::iterator rph_iter =
+           content::RenderProcessHost::AllHostsIterator();
+       !rph_iter.IsAtEnd(); rph_iter.Advance()) {
+    const base::Process& process = rph_iter.GetCurrentValue()->GetProcess();
+    EXPECT_TRUE(has_module_debugid(process.Handle()));
   }
+#endif
 }
 
 #if BUILDFLAG(IS_WIN)
