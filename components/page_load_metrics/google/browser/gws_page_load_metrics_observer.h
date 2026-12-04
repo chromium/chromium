@@ -241,8 +241,10 @@ class GWSPageLoadMetricsObserver
 
   void RecordAIOHistograms();
 
-  std::optional<PerformanceMarkTimingHistogramInfo> GetMarkNameToTimingInfo(
-      std::string_view mark_name) const;
+  // Returns the PerformanceMarkTimingHistogramInfo for the given mark name, or
+  // a nullptr if the mark name is not found.
+  static const PerformanceMarkTimingHistogramInfo* GetMarkNameToTimingInfo(
+      std::string_view mark_name);
   base::TimeDelta AdjustPerformanceMarkTiming(
       const page_load_metrics::mojom::CustomUserTimingMarkPtr& mark);
 

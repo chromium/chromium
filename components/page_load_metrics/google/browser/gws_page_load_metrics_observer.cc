@@ -5,16 +5,15 @@
 #include "components/page_load_metrics/google/browser/gws_page_load_metrics_observer.h"
 
 #include <string>
-#include <unordered_map>
+#include <string_view>
 #include <vector>
 
-#include "base/containers/fixed_flat_set.h"
-#include "base/containers/flat_map.h"
+#include "base/containers/fixed_flat_map.h"
+#include "base/containers/map_util.h"
 #include "base/debug/crash_logging.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
-#include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
@@ -1122,8 +1121,8 @@ void GWSPageLoadMetricsObserver::OnCustomUserTimingMarkObserved(
   for (const auto& mark : timings) {
     // TODO(crbug.com/436345871): Update the logic to align with the server
     // behavior.
-    const auto mark_timing_info = GetMarkNameToTimingInfo(mark->mark_name);
-    if (mark_timing_info.has_value()) {
+    if (const PerformanceMarkTimingHistogramInfo* mark_timing_info =
+            GetMarkNameToTimingInfo(mark->mark_name)) {
       record_histogram(mark_timing_info->histogram_name,
                        AdjustPerformanceMarkTiming(mark));
       if (mark_timing_info->timing_member) {
@@ -1136,47 +1135,42 @@ void GWSPageLoadMetricsObserver::OnCustomUserTimingMarkObserved(
   }
 }
 
-std::optional<GWSPageLoadMetricsObserver::PerformanceMarkTimingHistogramInfo>
+// static
+const GWSPageLoadMetricsObserver::PerformanceMarkTimingHistogramInfo*
 GWSPageLoadMetricsObserver::GetMarkNameToTimingInfo(
-    std::string_view mark_name) const {
-  static const base::NoDestructor<
-      base::flat_map<std::string_view, PerformanceMarkTimingHistogramInfo>>
-      mark_timing_info({
-          {internal::kGwsAFTStartMarkName,
-           {internal::kHistogramGWSAFTStart,
-            &GWSPageLoadMetricsObserver::aft_start_time_}},
-          {internal::kGwsAFTEndMarkName,
-           {internal::kHistogramGWSAFTEnd,
-            &GWSPageLoadMetricsObserver::aft_end_time_}},
-          {internal::kGwsHeadChunkStartMarkName,
-           {internal::kHistogramGWSHeadChunkStart,
-            &GWSPageLoadMetricsObserver::head_chunk_start_time_}},
-          {internal::kGwsHeadChunkEndMarkName,
-           {internal::kHistogramGWSHeadChunkEnd,
-            &GWSPageLoadMetricsObserver::head_chunk_end_time_}},
-          {internal::kGwsBodyChunkStartMarkName,
-           {internal::kHistogramGWSBodyChunkStart,
-            &GWSPageLoadMetricsObserver::body_chunk_start_time_}},
-          {internal::kGwsBodyChunkEndMarkName,
-           {internal::kHistogramGWSBodyChunkEnd, std::nullopt}},
-          {internal::kGwsSGLMarkName,
-           {internal::kHistogramGWSSGL,
-            &GWSPageLoadMetricsObserver::sgl_time_}},
-          {internal::kGwsAIOAsyncStartMarkName,
-           {internal::kHistogramAIOAsyncStart,
-            &GWSPageLoadMetricsObserver::aio_async_start_time_}},
-          {internal::kGwsAIOInitialContentTimeMarkName,
-           {internal::kHistogramAIOInitialContentTime,
-            &GWSPageLoadMetricsObserver::aio_initial_content_time_}},
-          {internal::kGwsAIOViewportEndTimeMarkName,
-           {internal::kHistogramAIOViewportEndTime,
-            &GWSPageLoadMetricsObserver::aio_viewport_end_time_}},
-      });
-  auto it = mark_timing_info->find(mark_name);
-  if (it != mark_timing_info->end()) {
-    return it->second;
-  }
-  return std::nullopt;
+    std::string_view mark_name) {
+  static constexpr auto kMarkTimingInfo = base::MakeFixedFlatMap<
+      std::string_view, PerformanceMarkTimingHistogramInfo>({
+      {internal::kGwsAFTStartMarkName,
+       {internal::kHistogramGWSAFTStart,
+        &GWSPageLoadMetricsObserver::aft_start_time_}},
+      {internal::kGwsAFTEndMarkName,
+       {internal::kHistogramGWSAFTEnd,
+        &GWSPageLoadMetricsObserver::aft_end_time_}},
+      {internal::kGwsHeadChunkStartMarkName,
+       {internal::kHistogramGWSHeadChunkStart,
+        &GWSPageLoadMetricsObserver::head_chunk_start_time_}},
+      {internal::kGwsHeadChunkEndMarkName,
+       {internal::kHistogramGWSHeadChunkEnd,
+        &GWSPageLoadMetricsObserver::head_chunk_end_time_}},
+      {internal::kGwsBodyChunkStartMarkName,
+       {internal::kHistogramGWSBodyChunkStart,
+        &GWSPageLoadMetricsObserver::body_chunk_start_time_}},
+      {internal::kGwsBodyChunkEndMarkName,
+       {internal::kHistogramGWSBodyChunkEnd, std::nullopt}},
+      {internal::kGwsSGLMarkName,
+       {internal::kHistogramGWSSGL, &GWSPageLoadMetricsObserver::sgl_time_}},
+      {internal::kGwsAIOAsyncStartMarkName,
+       {internal::kHistogramAIOAsyncStart,
+        &GWSPageLoadMetricsObserver::aio_async_start_time_}},
+      {internal::kGwsAIOInitialContentTimeMarkName,
+       {internal::kHistogramAIOInitialContentTime,
+        &GWSPageLoadMetricsObserver::aio_initial_content_time_}},
+      {internal::kGwsAIOViewportEndTimeMarkName,
+       {internal::kHistogramAIOViewportEndTime,
+        &GWSPageLoadMetricsObserver::aio_viewport_end_time_}},
+  });
+  return base::FindOrNull(kMarkTimingInfo, mark_name);
 }
 
 base::TimeDelta GWSPageLoadMetricsObserver::AdjustPerformanceMarkTiming(
