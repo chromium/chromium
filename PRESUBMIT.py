@@ -3121,6 +3121,10 @@ _KNOWN_ROBOTS = (
         '%s@chromeos-bot.iam.gserviceaccount.com' % s
         for s in ('chromeos-ci-prod',)
     )
+    | set(
+        '%s@chops-crowbar.iam.gserviceaccount.com' % s
+        for s in ('chromium-roller',)
+    )
 )
 
 _INVALID_GRD_FILE_LINE = [
