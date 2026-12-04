@@ -6,10 +6,12 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/files/file_enumerator.h"
@@ -37,6 +39,10 @@
 #include "chromeos/ash/components/system/fake_statistics_provider.h"
 #include "chromeos/ash/components/system/statistics_provider.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#include "chrome/browser/support_tool/updater_data_collector.h"
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 
 using testing::IsSupersetOf;
 using testing::Pair;
@@ -532,6 +538,63 @@ TEST_F(SupportToolHandlerTest, ExportOverwritesExistingRegularZip) {
       zip_contents,
       IsSupersetOf({Pair("test_data_collector_1", kTestDataToWriteOnFile)}));
 }
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+TEST_F(SupportToolHandlerTest, ExportWithUpdaterDataCollector) {
+  base::FilePath user_dir = GetPathForOutput().AppendASCII("updater_user");
+  base::FilePath system_dir = GetPathForOutput().AppendASCII("updater_system");
+  ASSERT_TRUE(base::CreateDirectory(user_dir));
+  ASSERT_TRUE(base::CreateDirectory(system_dir));
+  ASSERT_TRUE(
+      base::WriteFile(user_dir.AppendASCII("updater.log"),
+                      "log with IP 192.168.0.1 and URL http://example.com"));
+  ASSERT_TRUE(base::WriteFile(user_dir.AppendASCII("prefs.json"),
+                              "{\"email\":\"test@example.com\"}"));
+  ASSERT_TRUE(
+      base::WriteFile(system_dir.AppendASCII("updater.log"), "system log"));
+
+  base::FilePath output_dir = GetPathForOutput().AppendASCII("export_out");
+  ASSERT_TRUE(base::CreateDirectory(output_dir));
+
+  SupportToolHandler handler;
+  handler.AddDataCollector(
+      std::make_unique<UpdaterDataCollector>(user_dir, system_dir));
+
+  base::test::TestFuture<PIIMap, std::set<SupportToolError>> collect_future;
+  handler.CollectSupportData(
+      collect_future.GetCallback<const PIIMap&, std::set<SupportToolError>>());
+  EXPECT_FALSE(collect_future.Get<0>().empty());
+  EXPECT_TRUE(collect_future.Get<1>().empty());
+
+  base::test::TestFuture<base::FilePath, std::set<SupportToolError>>
+      export_future;
+  handler.ExportCollectedData(/*pii_types_to_keep=*/{},
+                              output_dir.AppendASCII("support_packet"),
+                              export_future.GetCallback());
+  base::FilePath exported_path = export_future.Get<0>();
+  ASSERT_FALSE(exported_path.empty());
+  EXPECT_TRUE(export_future.Get<1>().empty());
+
+  zip::ZipReader reader;
+  ASSERT_TRUE(reader.Open(exported_path));
+  std::map<std::string, std::string> files_by_rel_path;
+  while (const zip::ZipReader::Entry* const entry = reader.Next()) {
+    if (entry->is_directory) {
+      continue;
+    }
+    std::string contents;
+    ASSERT_TRUE(reader.ExtractCurrentEntryToString(10 * 1024, &contents));
+    files_by_rel_path[entry->path.NormalizePathSeparatorsTo('/')
+                          .AsUTF8Unsafe()] = std::move(contents);
+  }
+  EXPECT_EQ(files_by_rel_path["updater/user/updater.log"],
+            "log with IP (192.168.0.0/16: 1) and URL (URL: 1)");
+  EXPECT_EQ(files_by_rel_path["updater/user/prefs.json"],
+            "{\"email\":\"test@example.com\"}");
+  EXPECT_EQ(files_by_rel_path["updater/system/updater.log"], "system log");
+  EXPECT_TRUE(files_by_rel_path.contains("metadata.txt"));
+}
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 
 TEST_F(SupportToolHandlerTest, ExportStagesNextToTargetPath) {
   base::FilePath output_dir = GetPathForOutput().AppendASCII("user_downloads");

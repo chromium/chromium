@@ -4,26 +4,29 @@
 
 #include "chrome/browser/support_tool/updater_data_collector.h"
 
-#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <initializer_list>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
-#include "base/barrier_callback.h"
-#include "base/files/file_enumerator.h"
+#include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/files/scoped_file.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/sequence_checker.h"
-#include "base/task/bind_post_task.h"
+#include "base/strings/strcat.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/types/expected.h"
+#include "build/build_config.h"
 #include "chrome/browser/support_tool/data_collector.h"
 #include "chrome/browser/support_tool/data_collector_utils.h"
 #include "chrome/updater/updater_scope.h"
@@ -35,120 +38,64 @@ namespace {
 constexpr auto kUpdaterScopes = {updater::UpdaterScope::kSystem,
                                  updater::UpdaterScope::kUser};
 
+// Cap per-file reads to avoid unbounded memory use.
+constexpr size_t kMaxUpdaterFileSize = 64 * 1024 * 1024;
+
 constexpr std::string_view GetScopeName(updater::UpdaterScope scope) {
   return scope == updater::UpdaterScope::kSystem ? "system" : "user";
-}
-
-base::expected<PIIMap, SupportToolError> MergeCollectAndDetectResults(
-    std::vector<base::expected<PIIMap, SupportToolError>> results) {
-  PIIMap pii;
-  for (const auto& result : results) {
-    if (!result.has_value()) {
-      return base::unexpected(result.error());
-    }
-    MergePIIMaps(pii, *result);
-  }
-  return pii;
-}
-
-std::optional<SupportToolError> GetFirstError(
-    const std::vector<std::optional<SupportToolError>>& results) {
-  const auto it = std::ranges::find_if(
-      results, [](const std::optional<SupportToolError> error) {
-        return error.has_value();
-      });
-  return it == results.end() ? std::nullopt : *it;
 }
 
 // Returns whether a file captured by this collector can be redacted. JSON files
 // are not redacted as they must remain machine-readable (e.g. to be able to be
 // loaded by tools such as chrome://updater).
-bool isRedactable(const base::FilePath& filename) {
+bool IsRedactable(const base::FilePath& filename) {
   return !filename.AsUTF8Unsafe().contains(".json");
 }
 
-// Copies a file from the updater's install directory to the provided temporary
-// directory and detects PII in its content. Callback is posted on the calling
-// sequence with the result of PII detection.
-void CollectAndDetectFile(
-    base::OnceCallback<void(base::expected<PIIMap, SupportToolError>)> callback,
-    const base::FilePath& install_dir,
-    const base::FilePath& filename,
-    const base::FilePath& temp_path_for_scope,
-    scoped_refptr<base::SequencedTaskRunner> task_runner_for_redaction_tool,
-    scoped_refptr<redaction::RedactionToolContainer> redaction_tool_container) {
-  const base::FilePath src_path = install_dir.Append(filename);
-  if (!base::PathExists(src_path)) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(std::move(callback), PIIMap()));
-    return;
-  }
-  const base::FilePath dest_path =
-      temp_path_for_scope.Append(src_path.BaseName());
-  if (!base::CopyFile(src_path, dest_path)) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(
-            std::move(callback),
-            base::unexpected(SupportToolError(
-                SupportToolErrorCode::kDataCollectorError,
-                base::StrCat({"Failed to copy ", src_path.AsUTF8Unsafe(),
-                              " to ", dest_path.AsUTF8Unsafe()})))));
-    return;
-  }
-
-  std::string contents;
-  if (!base::ReadFileToString(dest_path, &contents)) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(
-            std::move(callback),
-            base::unexpected(SupportToolError(
-                SupportToolErrorCode::kDataCollectorError,
-                base::StrCat({"Failed to read ", dest_path.AsUTF8Unsafe()})))));
-    return;
-  }
-
-  task_runner_for_redaction_tool->PostTaskAndReplyWithResult(
-      FROM_HERE,
-      base::BindOnce(
-          [](scoped_refptr<redaction::RedactionToolContainer>
-                 redaction_tool_container,
-             const std::string& contents, const base::FilePath& filename) {
-            return isRedactable(filename)
-                       ? redaction_tool_container->Get()->Detect(contents)
-                       : PIIMap{};
-          },
-          redaction_tool_container, std::move(contents), filename),
-      std::move(callback));
+SupportToolError MakeError(std::string_view prefix,
+                           const base::FilePath& path) {
+  return SupportToolError(SupportToolErrorCode::kDataCollectorError,
+                          base::StrCat({prefix, path.AsUTF8Unsafe()}));
 }
 
-// Copies all of the data from an updater's installation directory which should
-// be included in the resulting archive to a temporary directory and detects PII
-// in the contents. Callback is posted on the calling sequence once all files
-// have been copied and completed PII detection; the resulting PIIMap contains
-// the merged entries from all files.
-void CollectAndDetectForScope(
-    base::OnceCallback<void(base::expected<PIIMap, SupportToolError>)> callback,
-    const base::FilePath& install_dir,
-    updater::UpdaterScope scope,
-    const base::FilePath& temp_root,
-    scoped_refptr<base::SequencedTaskRunner> task_runner_for_redaction_tool,
-    scoped_refptr<redaction::RedactionToolContainer> redaction_tool_container) {
-  base::FilePath temp_path_for_scope =
-      temp_root.AppendASCII(GetScopeName(scope));
-  if (!base::CreateDirectory(temp_path_for_scope)) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(
-            std::move(callback),
-            base::unexpected(SupportToolError(
-                SupportToolErrorCode::kDataCollectorError,
-                base::StrCat({"Failed to create temporary directory ",
-                              temp_path_for_scope.AsUTF8Unsafe()})))));
-    return;
+// Returns std::nullopt if `src_path` does not exist.
+base::expected<std::optional<std::string>, SupportToolError>
+ReadSingleUpdaterFile(const base::FilePath& src_path) {
+  if (base::IsLink(src_path)) {
+    return base::unexpected(MakeError("Failed to open ", src_path));
   }
+  constexpr uint32_t kOpenFlags = base::File::FLAG_OPEN | base::File::FLAG_READ
+#if BUILDFLAG(IS_WIN)
+                                  | base::File::FLAG_WIN_SHARE_DELETE
+#elif BUILDFLAG(IS_POSIX)
+                                  | base::File::FLAG_NO_FOLLOW
+#endif
+      ;
+  base::File file(src_path, kOpenFlags);
+  if (!file.IsValid()) {
+    if (file.error_details() == base::File::FILE_ERROR_NOT_FOUND) {
+      return std::nullopt;
+    }
+    return base::unexpected(MakeError("Failed to open ", src_path));
+  }
+  base::File::Info info;
+  if (!file.GetInfo(&info) || info.is_directory) {
+    return base::unexpected(MakeError("Failed to read ", src_path));
+  }
+  base::ScopedFILE stream(base::FileToFILE(std::move(file), "rb"));
+  std::string contents;
+  if (!stream || !base::ReadStreamToStringWithMaxSize(
+                     stream.get(), kMaxUpdaterFileSize, &contents)) {
+    return base::unexpected(MakeError("Failed to read ", src_path));
+  }
+  return contents;
+}
 
+// Reads all files of interest from the updater install directories into a map
+// keyed by their path relative to the exported `updater` directory.
+base::expected<UpdaterDataCollector::CollectedFiles, SupportToolError>
+ReadInstallFiles(const base::FilePath& system_install_dir,
+                 const base::FilePath& user_install_dir) {
   static constexpr std::initializer_list<base::FilePath::StringViewType>
       kFileNames = {
           FILE_PATH_LITERAL("updater.log"),
@@ -157,174 +104,80 @@ void CollectAndDetectForScope(
           FILE_PATH_LITERAL("updater_history.jsonl.old"),
           FILE_PATH_LITERAL("prefs.json"),
       };
-  base::RepeatingCallback<void(base::expected<PIIMap, SupportToolError>)>
-      on_collect_file_complete =
-          base::BarrierCallback<base::expected<PIIMap, SupportToolError>>(
-              kFileNames.size(), base::BindOnce(&MergeCollectAndDetectResults)
-                                     .Then(std::move(callback)));
-  for (const base::FilePath::StringViewType& filename : kFileNames) {
-    CollectAndDetectFile(on_collect_file_complete, install_dir,
-                         base::FilePath(filename), temp_path_for_scope,
-                         task_runner_for_redaction_tool,
-                         redaction_tool_container);
+
+  UpdaterDataCollector::CollectedFiles result;
+  for (updater::UpdaterScope scope : kUpdaterScopes) {
+    const base::FilePath& install_dir = scope == updater::UpdaterScope::kSystem
+                                            ? system_install_dir
+                                            : user_install_dir;
+    if (base::IsLink(install_dir.StripTrailingSeparators())) {
+      return base::unexpected(MakeError("Failed to open ", install_dir));
+    }
+    const base::FilePath scope_subdir =
+        base::FilePath().AppendASCII(GetScopeName(scope));
+    for (const base::FilePath::StringViewType filename : kFileNames) {
+      base::expected<std::optional<std::string>, SupportToolError> contents =
+          ReadSingleUpdaterFile(install_dir.Append(filename));
+      if (!contents.has_value()) {
+        return base::unexpected(std::move(contents).error());
+      }
+      if (contents->has_value()) {
+        result.emplace(scope_subdir.Append(filename), std::move(**contents));
+      }
+    }
   }
+  return result;
 }
 
-// Reads all of the data staged in a temporary directory, redacts PII, and
-// writes the resulting content to the provided output directory for an updater
-// scope.
-void ExportAndRedactForScope(
-    redaction::PIITypeSet pii_types_to_keep,
-    const base::FilePath& target_directory,
-    scoped_refptr<base::SequencedTaskRunner> task_runner_for_redaction_tool,
+std::pair<UpdaterDataCollector::CollectedFiles, PIIMap> DetectPIIInFiles(
     scoped_refptr<redaction::RedactionToolContainer> redaction_tool_container,
-    DataCollectorDoneCallback on_exported_callback,
-    const base::FilePath& temp_root,
-    updater::UpdaterScope scope) {
-  base::FilePath temp_path_for_scope =
-      temp_root.AppendASCII(GetScopeName(scope));
-  base::FilePath out_path_for_scope =
-      target_directory.AppendASCII(GetScopeName(scope));
-  if (!base::CreateDirectory(out_path_for_scope)) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(std::move(on_exported_callback),
-                       SupportToolError(
-                           SupportToolErrorCode::kDataCollectorError,
-                           base::StrCat({"Failed to create directory ",
-                                         out_path_for_scope.AsUTF8Unsafe()}))));
-    return;
-  }
-
-  std::vector<base::FilePath> paths;
-  base::FileEnumerator(temp_path_for_scope, /*recursive=*/false,
-                       base::FileEnumerator::FILES)
-      .ForEach([&paths](const base::FilePath& path) { paths.push_back(path); });
-
-  base::RepeatingCallback<void(std::optional<SupportToolError>)>
-      barrier_callback = base::BarrierCallback<std::optional<SupportToolError>>(
-          paths.size(),
-          base::BindOnce(&GetFirstError).Then(std::move(on_exported_callback)));
-  for (const base::FilePath& path : paths) {
-    std::string contents;
-    if (!base::ReadFileToString(path, &contents)) {
-      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE,
-          base::BindOnce(
-              barrier_callback,
-              SupportToolError(SupportToolErrorCode::kDataCollectorError,
-                               "Failed to read file")));
-      return;
+    UpdaterDataCollector::CollectedFiles files) {
+  redaction::RedactionTool* redaction_tool = redaction_tool_container->Get();
+  PIIMap detected_pii;
+  for (const auto& [path, contents] : files) {
+    if (IsRedactable(path.BaseName())) {
+      MergePIIMaps(detected_pii, redaction_tool->Detect(contents));
     }
-    base::FilePath dest_path = out_path_for_scope.Append(path.BaseName());
-    task_runner_for_redaction_tool->PostTaskAndReplyWithResult(
-        FROM_HERE,
-        base::BindOnce(
-            [](redaction::PIITypeSet pii_types_to_keep,
-               scoped_refptr<redaction::RedactionToolContainer>
-                   redaction_tool_container,
-               const std::string& contents, const base::FilePath& path) {
-              return isRedactable(path.BaseName())
-                         ? redaction_tool_container->Get()
-                               ->RedactAndKeepSelected(contents,
-                                                       pii_types_to_keep)
-                         : contents;
-            },
-            pii_types_to_keep, redaction_tool_container, contents, path),
-        base::BindOnce(
-            [](const base::FilePath& dest_path,
-               const std::string& redacted_contents)
-                -> std::optional<SupportToolError> {
-              if (!base::WriteFile(dest_path, redacted_contents)) {
-                return SupportToolError(
-                    SupportToolErrorCode::kDataCollectorError,
-                    base::StrCat(
-                        {"Failed to write to ", dest_path.AsUTF8Unsafe()}));
-              }
-              return std::nullopt;
-            },
-            dest_path)
-            .Then(barrier_callback));
   }
+  return {std::move(files), std::move(detected_pii)};
 }
 
-void CollectDataAndDetectPIIImpl(
-    DataCollectorDoneCallback on_data_collected_callback,
-    base::OnceCallback<void(const base::FilePath&)> set_temp_dir_callback,
-    base::OnceCallback<void(DataCollectorDoneCallback,
-                            base::expected<PIIMap, SupportToolError>)>
-        on_pii_detected,
-    base::FilePath temp_dir,
-    const base::FilePath& system_install_dir,
-    const base::FilePath& user_install_dir,
-    scoped_refptr<base::SequencedTaskRunner> task_runner_for_redaction_tool,
-    scoped_refptr<redaction::RedactionToolContainer> redaction_tool_container) {
-  if (temp_dir.empty()) {
-    if (!base::CreateNewTempDirectory(
-            FILE_PATH_LITERAL("updater_data_collector"), &temp_dir)) {
-      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE,
-          base::BindOnce(
-              std::move(on_data_collected_callback),
-              SupportToolError(SupportToolErrorCode::kDataCollectorError,
-                               "Failed to create temporary directory")));
-      return;
-    }
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(std::move(set_temp_dir_callback), temp_dir));
-  }
-  base::RepeatingCallback<void(base::expected<PIIMap, SupportToolError>)>
-      on_collect_for_scope_complete =
-          base::BarrierCallback<base::expected<PIIMap, SupportToolError>>(
-              kUpdaterScopes.size(),
-              base::BindOnce(&MergeCollectAndDetectResults)
-                  .Then(base::BindOnce(std::move(on_pii_detected),
-                                       std::move(on_data_collected_callback))));
-  for (updater::UpdaterScope scope : kUpdaterScopes) {
-    CollectAndDetectForScope(on_collect_for_scope_complete,
-                             scope == updater::UpdaterScope::kSystem
-                                 ? system_install_dir
-                                 : user_install_dir,
-                             scope, temp_dir, task_runner_for_redaction_tool,
-                             redaction_tool_container);
-  }
-}
-
-void ExportCollectedDataWithPIIImpl(
-    DataCollectorDoneCallback on_exported_callback,
-    const base::FilePath& temp_dir,
+UpdaterDataCollector::CollectedFiles RedactFiles(
+    scoped_refptr<redaction::RedactionToolContainer> redaction_tool_container,
     redaction::PIITypeSet pii_types_to_keep,
+    UpdaterDataCollector::CollectedFiles files) {
+  redaction::RedactionTool* redaction_tool = redaction_tool_container->Get();
+  for (auto& [path, contents] : files) {
+    if (IsRedactable(path.BaseName())) {
+      contents =
+          redaction_tool->RedactAndKeepSelected(contents, pii_types_to_keep);
+    }
+  }
+  return files;
+}
+
+std::optional<SupportToolError> WriteOutputFiles(
     base::FilePath target_directory,
-    scoped_refptr<base::SequencedTaskRunner> task_runner_for_redaction_tool,
-    scoped_refptr<redaction::RedactionToolContainer> redaction_tool_container) {
-  if (!base::PathExists(temp_dir)) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(std::move(on_exported_callback),
-                                  SupportToolError(
-                                      SupportToolErrorCode::kDataCollectorError,
-                                      "Missing temporary directory")));
-    return;
-  }
-
-  target_directory = target_directory.AppendASCII("updater");
-  if (!base::CreateDirectory(target_directory)) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(std::move(on_exported_callback),
-                                  SupportToolError(
-                                      SupportToolErrorCode::kDataCollectorError,
-                                      "Failed to create directory ")));
-    return;
-  }
-
-  base::RepeatingCallback<void(std::optional<SupportToolError>)>
-      barrier_callback = base::BarrierCallback<std::optional<SupportToolError>>(
-          kUpdaterScopes.size(),
-          base::BindOnce(&GetFirstError).Then(std::move(on_exported_callback)));
+    UpdaterDataCollector::CollectedFiles files) {
+  const base::FilePath updater_subdir(FILE_PATH_LITERAL("updater"));
   for (updater::UpdaterScope scope : kUpdaterScopes) {
-    ExportAndRedactForScope(
-        pii_types_to_keep, target_directory, task_runner_for_redaction_tool,
-        redaction_tool_container, barrier_callback, temp_dir, scope);
+    const base::FilePath scope_subdir =
+        updater_subdir.AppendASCII(GetScopeName(scope));
+    if (!support_tool::CreateSubdirectoryNoFollow(target_directory,
+                                                  scope_subdir)) {
+      return MakeError("Failed to create directory ",
+                       target_directory.Append(scope_subdir));
+    }
   }
+  for (const auto& [path, contents] : files) {
+    const base::FilePath relative_path = updater_subdir.Append(path);
+    if (!support_tool::WriteNewFileUnderDirectory(target_directory,
+                                                  relative_path, contents)) {
+      return MakeError("Failed to write to ",
+                       target_directory.Append(relative_path));
+    }
+  }
+  return std::nullopt;
 }
 
 }  // namespace
@@ -334,12 +187,8 @@ UpdaterDataCollector::UpdaterDataCollector(
     std::optional<base::FilePath> system_install_dir)
     : user_install_dir_(user_install_dir),
       system_install_dir_(system_install_dir) {}
-UpdaterDataCollector::~UpdaterDataCollector() {
-  if (!temp_dir_.empty()) {
-    io_sequence_->PostTask(FROM_HERE,
-                           base::GetDeletePathRecursivelyCallback(temp_dir_));
-  }
-}
+
+UpdaterDataCollector::~UpdaterDataCollector() = default;
 
 std::string UpdaterDataCollector::GetName() const {
   return "Updater Data Collector";
@@ -354,36 +203,69 @@ const PIIMap& UpdaterDataCollector::GetDetectedPII() {
   return pii_map_;
 }
 
+// Collect pipeline: ThreadPool (read files) -> redaction runner (detect PII) ->
+// caller sequence (store results).
 void UpdaterDataCollector::CollectDataAndDetectPII(
     DataCollectorDoneCallback on_data_collected_callback,
     scoped_refptr<base::SequencedTaskRunner> task_runner_for_redaction_tool,
     scoped_refptr<redaction::RedactionToolContainer> redaction_tool_container) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  collected_files_.reset();
+  pii_map_.clear();
+
   if (!system_install_dir_ || !user_install_dir_) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(
+            &UpdaterDataCollector::RunDoneCallback,
+            weak_ptr_factory_.GetWeakPtr(),
             std::move(on_data_collected_callback),
             SupportToolError(SupportToolErrorCode::kDataCollectorError,
                              "Failed to determine updater install directory")));
     return;
   }
 
-  io_sequence_->PostTask(
-      FROM_HERE,
-      base::BindOnce(&CollectDataAndDetectPIIImpl,
-                     base::BindPostTaskToCurrentDefault(
-                         std::move(on_data_collected_callback)),
-                     base::BindPostTaskToCurrentDefault(
-                         base::BindOnce(&UpdaterDataCollector::SetTempDir,
-                                        weak_ptr_factory_.GetWeakPtr())),
-                     base::BindPostTaskToCurrentDefault(
-                         base::BindOnce(&UpdaterDataCollector::OnPIIDetected,
-                                        weak_ptr_factory_.GetWeakPtr())),
-                     temp_dir_, *system_install_dir_, *user_install_dir_,
-                     task_runner_for_redaction_tool, redaction_tool_container));
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock()},
+      base::BindOnce(&ReadInstallFiles, *system_install_dir_,
+                     *user_install_dir_),
+      base::BindOnce(&UpdaterDataCollector::OnFilesRead,
+                     weak_ptr_factory_.GetWeakPtr(),
+                     std::move(on_data_collected_callback),
+                     std::move(task_runner_for_redaction_tool),
+                     std::move(redaction_tool_container)));
 }
 
+void UpdaterDataCollector::OnFilesRead(
+    DataCollectorDoneCallback on_data_collected_callback,
+    scoped_refptr<base::SequencedTaskRunner> task_runner_for_redaction_tool,
+    scoped_refptr<redaction::RedactionToolContainer> redaction_tool_container,
+    base::expected<CollectedFiles, SupportToolError> result) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!result.has_value()) {
+    std::move(on_data_collected_callback).Run(result.error());
+    return;
+  }
+  task_runner_for_redaction_tool->PostTaskAndReplyWithResult(
+      FROM_HERE,
+      base::BindOnce(&DetectPIIInFiles, std::move(redaction_tool_container),
+                     std::move(*result)),
+      base::BindOnce(&UpdaterDataCollector::OnPIIDetected,
+                     weak_ptr_factory_.GetWeakPtr(),
+                     std::move(on_data_collected_callback)));
+}
+
+void UpdaterDataCollector::OnPIIDetected(
+    DataCollectorDoneCallback callback,
+    std::pair<CollectedFiles, PIIMap> result) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  collected_files_ = std::move(result.first);
+  pii_map_ = std::move(result.second);
+  std::move(callback).Run(std::nullopt);
+}
+
+// Export pipeline: redaction runner (redact PII) -> ThreadPool (write files) ->
+// caller sequence (notify).
 void UpdaterDataCollector::ExportCollectedDataWithPII(
     redaction::PIITypeSet pii_types_to_keep,
     base::FilePath target_directory,
@@ -392,29 +274,46 @@ void UpdaterDataCollector::ExportCollectedDataWithPII(
     DataCollectorDoneCallback on_exported_callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  io_sequence_->PostTask(
-      FROM_HERE,
-      base::BindOnce(
-          &ExportCollectedDataWithPIIImpl,
-          base::BindPostTaskToCurrentDefault(std::move(on_exported_callback)),
-          temp_dir_, pii_types_to_keep, target_directory,
-          task_runner_for_redaction_tool, redaction_tool_container));
-}
-
-void UpdaterDataCollector::SetTempDir(const base::FilePath& temp_dir) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  temp_dir_ = temp_dir;
-}
-
-void UpdaterDataCollector::OnPIIDetected(
-    DataCollectorDoneCallback callback,
-    base::expected<PIIMap, SupportToolError> pii_map) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (pii_map.has_value()) {
-    pii_map_ = *std::move(pii_map);
-    std::move(callback).Run(std::nullopt);
-  } else {
-    pii_map_.clear();
-    std::move(callback).Run(pii_map.error());
+  if (!collected_files_.has_value()) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            &UpdaterDataCollector::RunDoneCallback,
+            weak_ptr_factory_.GetWeakPtr(), std::move(on_exported_callback),
+            SupportToolError(SupportToolErrorCode::kDataCollectorError,
+                             "No collected updater data to export")));
+    return;
   }
+
+  CollectedFiles files = std::move(*collected_files_);
+  collected_files_.reset();
+
+  task_runner_for_redaction_tool->PostTaskAndReplyWithResult(
+      FROM_HERE,
+      base::BindOnce(&RedactFiles, std::move(redaction_tool_container),
+                     std::move(pii_types_to_keep), std::move(files)),
+      base::BindOnce(
+          &UpdaterDataCollector::OnPIIRedacted, weak_ptr_factory_.GetWeakPtr(),
+          std::move(target_directory), std::move(on_exported_callback)));
+}
+
+void UpdaterDataCollector::OnPIIRedacted(
+    base::FilePath target_directory,
+    DataCollectorDoneCallback on_exported_callback,
+    CollectedFiles redacted_files) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock()},
+      base::BindOnce(&WriteOutputFiles, std::move(target_directory),
+                     std::move(redacted_files)),
+      base::BindOnce(&UpdaterDataCollector::RunDoneCallback,
+                     weak_ptr_factory_.GetWeakPtr(),
+                     std::move(on_exported_callback)));
+}
+
+void UpdaterDataCollector::RunDoneCallback(
+    DataCollectorDoneCallback callback,
+    std::optional<SupportToolError> error) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  std::move(callback).Run(std::move(error));
 }

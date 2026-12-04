@@ -4,17 +4,22 @@
 
 #include "chrome/browser/support_tool/updater_data_collector.h"
 
+#include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "build/build_config.h"
 #include "chrome/updater/updater_scope.h"
 #include "components/feedback/redaction_tool/pii_types.h"
 #include "components/feedback/redaction_tool/redaction_tool.h"
@@ -108,6 +113,29 @@ class UpdaterDataCollectorTest : public ::testing::Test {
     }
   }
 
+  base::FilePath CreateOutputDir(std::string_view name = "exported_logs") {
+    base::FilePath output_dir = temp_dir_.GetPath().AppendASCII(name);
+    EXPECT_TRUE(base::CreateDirectory(output_dir));
+    return output_dir;
+  }
+
+  std::optional<SupportToolError> Collect(UpdaterDataCollector& collector) {
+    base::test::TestFuture<std::optional<SupportToolError>> future;
+    collector.CollectDataAndDetectPII(future.GetCallback(),
+                                      task_runner_for_redaction_tool_,
+                                      redaction_tool_container_);
+    return future.Take();
+  }
+
+  std::optional<SupportToolError> Export(UpdaterDataCollector& collector,
+                                         const base::FilePath& output_dir) {
+    base::test::TestFuture<std::optional<SupportToolError>> future;
+    collector.ExportCollectedDataWithPII(
+        /*pii_types_to_keep=*/{}, output_dir, task_runner_for_redaction_tool_,
+        redaction_tool_container_, future.GetCallback());
+    return future.Take();
+  }
+
  protected:
   base::test::TaskEnvironment task_environment_;
   base::ScopedTempDir temp_dir_;
@@ -119,55 +147,34 @@ class UpdaterDataCollectorTest : public ::testing::Test {
 };
 
 TEST_F(UpdaterDataCollectorTest, CollectAndExportData) {
-  base::FilePath user_dir =
-      CreateFakeUpdaterInstall(updater::UpdaterScope::kUser);
-  base::FilePath system_dir =
-      CreateFakeUpdaterInstall(updater::UpdaterScope::kSystem);
+  UpdaterDataCollector collector(
+      CreateFakeUpdaterInstall(updater::UpdaterScope::kUser),
+      CreateFakeUpdaterInstall(updater::UpdaterScope::kSystem));
 
-  UpdaterDataCollector collector(user_dir, system_dir);
-
-  base::test::TestFuture<std::optional<SupportToolError>> collect_future;
-  collector.CollectDataAndDetectPII(collect_future.GetCallback(),
-                                    task_runner_for_redaction_tool_,
-                                    redaction_tool_container_);
-  ASSERT_EQ(collect_future.Get(), std::nullopt);
-
+  ASSERT_EQ(Collect(collector), std::nullopt);
   EXPECT_THAT(collector.GetDetectedPII(),
               UnorderedElementsAre(Key(redaction::PIIType::kIPAddress),
                                    Key(redaction::PIIType::kURL)));
 
-  base::test::TestFuture<std::optional<SupportToolError>> export_future;
-  base::FilePath output_dir = temp_dir_.GetPath().AppendASCII("exported_logs");
-  collector.ExportCollectedDataWithPII(
-      /*pii_types_to_keep=*/{}, output_dir, task_runner_for_redaction_tool_,
-      redaction_tool_container_, export_future.GetCallback());
-  ASSERT_EQ(export_future.Get(), std::nullopt);
+  base::FilePath output_dir = CreateOutputDir();
+  ASSERT_EQ(Export(collector, output_dir), std::nullopt);
 
   VerifyExportedData(output_dir, updater::UpdaterScope::kUser);
   VerifyExportedData(output_dir, updater::UpdaterScope::kSystem);
 }
 
 TEST_F(UpdaterDataCollectorTest, EmptyDirectories) {
-  base::FilePath user_dir = CreateFakeUpdaterInstall(
-      updater::UpdaterScope::kUser, /*create_files=*/false);
-  base::FilePath system_dir = CreateFakeUpdaterInstall(
-      updater::UpdaterScope::kSystem, /*create_files=*/false);
+  UpdaterDataCollector collector(
+      CreateFakeUpdaterInstall(updater::UpdaterScope::kUser,
+                               /*create_files=*/false),
+      CreateFakeUpdaterInstall(updater::UpdaterScope::kSystem,
+                               /*create_files=*/false));
 
-  UpdaterDataCollector collector(user_dir, system_dir);
-
-  base::test::TestFuture<std::optional<SupportToolError>> collect_future;
-  collector.CollectDataAndDetectPII(collect_future.GetCallback(),
-                                    task_runner_for_redaction_tool_,
-                                    redaction_tool_container_);
-  ASSERT_EQ(collect_future.Get(), std::nullopt);
+  ASSERT_EQ(Collect(collector), std::nullopt);
   EXPECT_THAT(collector.GetDetectedPII(), IsEmpty());
 
-  base::test::TestFuture<std::optional<SupportToolError>> export_future;
-  base::FilePath output_dir = temp_dir_.GetPath().AppendASCII("exported_logs");
-  collector.ExportCollectedDataWithPII(
-      /*pii_types_to_keep=*/{}, output_dir, task_runner_for_redaction_tool_,
-      redaction_tool_container_, export_future.GetCallback());
-  ASSERT_EQ(export_future.Get(), std::nullopt);
+  base::FilePath output_dir = CreateOutputDir();
+  ASSERT_EQ(Export(collector, output_dir), std::nullopt);
 
   VerifyExportedData(output_dir, updater::UpdaterScope::kUser,
                      /*expect_files=*/false);
@@ -176,25 +183,15 @@ TEST_F(UpdaterDataCollectorTest, EmptyDirectories) {
 }
 
 TEST_F(UpdaterDataCollectorTest, MissingDirectories) {
-  base::FilePath user_dir = temp_dir_.GetPath().AppendASCII("NonExistentUser");
-  base::FilePath system_dir =
-      temp_dir_.GetPath().AppendASCII("NonExistentSystem");
+  UpdaterDataCollector collector(
+      temp_dir_.GetPath().AppendASCII("NonExistentUser"),
+      temp_dir_.GetPath().AppendASCII("NonExistentSystem"));
 
-  UpdaterDataCollector collector(user_dir, system_dir);
-
-  base::test::TestFuture<std::optional<SupportToolError>> collect_future;
-  collector.CollectDataAndDetectPII(collect_future.GetCallback(),
-                                    task_runner_for_redaction_tool_,
-                                    redaction_tool_container_);
-  ASSERT_EQ(collect_future.Get(), std::nullopt);
+  ASSERT_EQ(Collect(collector), std::nullopt);
   EXPECT_THAT(collector.GetDetectedPII(), IsEmpty());
 
-  base::test::TestFuture<std::optional<SupportToolError>> export_future;
-  base::FilePath output_dir = temp_dir_.GetPath().AppendASCII("exported_logs");
-  collector.ExportCollectedDataWithPII(
-      /*pii_types_to_keep=*/{}, output_dir, task_runner_for_redaction_tool_,
-      redaction_tool_container_, export_future.GetCallback());
-  ASSERT_EQ(export_future.Get(), std::nullopt);
+  base::FilePath output_dir = CreateOutputDir();
+  ASSERT_EQ(Export(collector, output_dir), std::nullopt);
 
   VerifyExportedData(output_dir, updater::UpdaterScope::kUser,
                      /*expect_files=*/false);
@@ -217,22 +214,13 @@ TEST_F(UpdaterDataCollectorTest, SubsetOfFiles) {
 
   UpdaterDataCollector collector(user_dir, system_dir);
 
-  base::test::TestFuture<std::optional<SupportToolError>> collect_future;
-  collector.CollectDataAndDetectPII(collect_future.GetCallback(),
-                                    task_runner_for_redaction_tool_,
-                                    redaction_tool_container_);
-  ASSERT_EQ(collect_future.Get(), std::nullopt);
-
+  ASSERT_EQ(Collect(collector), std::nullopt);
   EXPECT_THAT(collector.GetDetectedPII(),
               UnorderedElementsAre(Key(redaction::PIIType::kIPAddress),
                                    Key(redaction::PIIType::kURL)));
 
-  base::test::TestFuture<std::optional<SupportToolError>> export_future;
-  base::FilePath output_dir = temp_dir_.GetPath().AppendASCII("exported_logs");
-  collector.ExportCollectedDataWithPII(
-      /*pii_types_to_keep=*/{}, output_dir, task_runner_for_redaction_tool_,
-      redaction_tool_container_, export_future.GetCallback());
-  ASSERT_EQ(export_future.Get(), std::nullopt);
+  base::FilePath output_dir = CreateOutputDir();
+  ASSERT_EQ(Export(collector, output_dir), std::nullopt);
 
   // Check user dir
   base::FilePath output_user_dir =
@@ -246,3 +234,92 @@ TEST_F(UpdaterDataCollectorTest, SubsetOfFiles) {
   EXPECT_FALSE(base::PathExists(output_system_dir.AppendASCII("updater.log")));
   EXPECT_TRUE(base::PathExists(output_system_dir.AppendASCII("prefs.json")));
 }
+
+TEST_F(UpdaterDataCollectorTest, ExportBeforeCollectReturnsError) {
+  UpdaterDataCollector collector(
+      CreateFakeUpdaterInstall(updater::UpdaterScope::kUser),
+      CreateFakeUpdaterInstall(updater::UpdaterScope::kSystem));
+
+  base::FilePath output_dir = temp_dir_.GetPath().AppendASCII("exported_logs");
+  std::optional<SupportToolError> error = Export(collector, output_dir);
+  ASSERT_TRUE(error.has_value());
+  EXPECT_EQ(error->error_code, SupportToolErrorCode::kDataCollectorError);
+  EXPECT_FALSE(base::PathExists(output_dir));
+}
+
+TEST_F(UpdaterDataCollectorTest, ExportTwiceReturnsError) {
+  UpdaterDataCollector collector(
+      CreateFakeUpdaterInstall(updater::UpdaterScope::kUser),
+      CreateFakeUpdaterInstall(updater::UpdaterScope::kSystem));
+
+  ASSERT_EQ(Collect(collector), std::nullopt);
+  ASSERT_EQ(Export(collector, CreateOutputDir("exported_first")), std::nullopt);
+
+  std::optional<SupportToolError> error =
+      Export(collector, CreateOutputDir("exported_second"));
+  ASSERT_TRUE(error.has_value());
+  EXPECT_EQ(error->error_code, SupportToolErrorCode::kDataCollectorError);
+}
+
+TEST_F(UpdaterDataCollectorTest, DestructionDuringExportSuppressesCallback) {
+  auto collector = std::make_unique<UpdaterDataCollector>(
+      CreateFakeUpdaterInstall(updater::UpdaterScope::kUser),
+      CreateFakeUpdaterInstall(updater::UpdaterScope::kSystem));
+
+  ASSERT_EQ(Collect(*collector), std::nullopt);
+
+  base::test::TestFuture<std::optional<SupportToolError>> export_future;
+  collector->ExportCollectedDataWithPII(
+      /*pii_types_to_keep=*/{}, CreateOutputDir("exported_destroyed"),
+      task_runner_for_redaction_tool_, redaction_tool_container_,
+      export_future.GetCallback());
+  collector.reset();
+
+  base::test::TestFuture<void> redaction_fence;
+  task_runner_for_redaction_tool_->PostTaskAndReply(
+      FROM_HERE, base::DoNothing(), redaction_fence.GetCallback());
+  ASSERT_TRUE(redaction_fence.Wait());
+  EXPECT_FALSE(export_future.IsReady());
+}
+
+TEST_F(UpdaterDataCollectorTest, NullInstallDirReturnsError) {
+  UpdaterDataCollector collector(/*user_install_dir=*/std::nullopt,
+                                 /*system_install_dir=*/std::nullopt);
+
+  std::optional<SupportToolError> error = Collect(collector);
+  ASSERT_TRUE(error.has_value());
+  EXPECT_EQ(error->error_code, SupportToolErrorCode::kDataCollectorError);
+}
+
+TEST_F(UpdaterDataCollectorTest, CollectRefusesDirectorySourceFile) {
+  base::FilePath user_dir = CreateFakeUpdaterInstall(
+      updater::UpdaterScope::kUser, /*create_files=*/false);
+  base::FilePath system_dir = CreateFakeUpdaterInstall(
+      updater::UpdaterScope::kSystem, /*create_files=*/false);
+  ASSERT_TRUE(base::CreateDirectory(user_dir.AppendASCII("prefs.json")));
+
+  UpdaterDataCollector collector(user_dir, system_dir);
+  std::optional<SupportToolError> error = Collect(collector);
+  ASSERT_TRUE(error.has_value());
+  EXPECT_EQ(error->error_code, SupportToolErrorCode::kDataCollectorError);
+}
+
+#if BUILDFLAG(IS_POSIX)
+TEST_F(UpdaterDataCollectorTest, CollectRefusesSymlinkSourceFile) {
+  base::FilePath user_dir = CreateFakeUpdaterInstall(
+      updater::UpdaterScope::kUser, /*create_files=*/false);
+  base::FilePath system_dir = CreateFakeUpdaterInstall(
+      updater::UpdaterScope::kSystem, /*create_files=*/false);
+
+  base::FilePath target_file = temp_dir_.GetPath().AppendASCII("target.txt");
+  ASSERT_TRUE(base::WriteFile(target_file, "data"));
+  ASSERT_TRUE(base::CreateSymbolicLink(target_file,
+                                       user_dir.AppendASCII("prefs.json")));
+
+  UpdaterDataCollector collector(user_dir, system_dir);
+  std::optional<SupportToolError> error = Collect(collector);
+  ASSERT_TRUE(error.has_value());
+  EXPECT_EQ(error->error_code, SupportToolErrorCode::kDataCollectorError);
+  EXPECT_TRUE(Export(collector, CreateOutputDir("out")).has_value());
+}
+#endif  // BUILDFLAG(IS_POSIX)

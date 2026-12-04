@@ -5,16 +5,16 @@
 #ifndef CHROME_BROWSER_SUPPORT_TOOL_UPDATER_DATA_COLLECTOR_H_
 #define CHROME_BROWSER_SUPPORT_TOOL_UPDATER_DATA_COLLECTOR_H_
 
+#include <map>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/files/file_path.h"
-#include "base/files/scoped_temp_dir.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
-#include "base/task/thread_pool.h"
 #include "base/types/expected.h"
 #include "chrome/browser/support_tool/data_collector.h"
 #include "chrome/updater/updater_scope.h"
@@ -23,11 +23,11 @@
 #include "components/feedback/redaction_tool/redaction_tool.h"
 
 // UpdaterDataCollector gathers logs, history, and preferences from the Chrome
-// Updater for both system and user scopes. Files collected from the updater may
-// be large (on the order of MiB). The implementation avoids loading all files
-// into memory at once.
+// Updater for both system and user scopes.
 class UpdaterDataCollector final : public DataCollector {
  public:
+  using CollectedFiles = std::map<base::FilePath, std::string>;
+
   // Initializes a collector which operates on the provided per-user and
   // per-system installation directories. These are primarily configurable to
   // facilitate testing. Directories need not exist on the filesystem, however
@@ -46,19 +46,17 @@ class UpdaterDataCollector final : public DataCollector {
 
   const PIIMap& GetDetectedPII() override;
 
-  // Copies data from the updater's install directory to a temporary directory.
-  // PII detection is performed on these temporary copies. Snapshotting avoids
-  // TOCTOU errors in PII detection, as the updater's files can change
-  // concurrently.
+  // Reads data from the updater's install directories into memory and detects
+  // PII in the contents.
   void CollectDataAndDetectPII(
       DataCollectorDoneCallback on_data_collected_callback,
       scoped_refptr<base::SequencedTaskRunner> task_runner_for_redaction_tool,
       scoped_refptr<redaction::RedactionToolContainer> redaction_tool_container)
       override;
 
-  // Reads the temporary copies made by CollectDataAndDetectPII and performs
-  // redaction. Fails with a SupportToolError if called before
-  // CollectDataAndDetectPII.
+  // Redacts the in-memory copies made by CollectDataAndDetectPII and exports
+  // them to `target_directory`. Fails with a SupportToolError if called before
+  // CollectDataAndDetectPII succeeds or if data has already been exported.
   void ExportCollectedDataWithPII(
       redaction::PIITypeSet pii_types_to_keep,
       base::FilePath target_directory,
@@ -67,18 +65,24 @@ class UpdaterDataCollector final : public DataCollector {
       DataCollectorDoneCallback on_exported_callback) override;
 
  private:
-  void SetTempDir(const base::FilePath& temp_dir);
+  void OnFilesRead(
+      DataCollectorDoneCallback on_data_collected_callback,
+      scoped_refptr<base::SequencedTaskRunner> task_runner_for_redaction_tool,
+      scoped_refptr<redaction::RedactionToolContainer> redaction_tool_container,
+      base::expected<CollectedFiles, SupportToolError> result);
   void OnPIIDetected(DataCollectorDoneCallback callback,
-                     base::expected<PIIMap, SupportToolError> pii_map);
+                     std::pair<CollectedFiles, PIIMap> result);
+  void OnPIIRedacted(base::FilePath target_directory,
+                     DataCollectorDoneCallback on_exported_callback,
+                     CollectedFiles redacted_files);
+  void RunDoneCallback(DataCollectorDoneCallback callback,
+                       std::optional<SupportToolError> error);
 
   SEQUENCE_CHECKER(sequence_checker_);
-  const scoped_refptr<base::SequencedTaskRunner> io_sequence_ =
-      base::ThreadPool::CreateSequencedTaskRunner({base::MayBlock()});
   const std::optional<base::FilePath> user_install_dir_;
   const std::optional<base::FilePath> system_install_dir_;
-  // ScopedTempDir is intentionally not used as the directory must be created
-  // and deleted on a sequence which allows blocking.
-  base::FilePath temp_dir_;
+  // Collected files keyed by path relative to the exported `updater` directory.
+  std::optional<CollectedFiles> collected_files_;
   PIIMap pii_map_;
   base::WeakPtrFactory<UpdaterDataCollector> weak_ptr_factory_{this};
 };
