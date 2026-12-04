@@ -76,9 +76,9 @@ export class SettingsOnDeviceAiPageEntryElement extends
   };
   protected accessor expanded_: boolean = false;
 
-  // Lets settings-focus-list-container move focus to this entry when the
-  // focused entry is deleted. `delegatesFocus` is not used, because it would
-  // also move focus to the delete button whenever the row is clicked.
+  // Lets settings-on-device-ai-page move focus to this entry when a focused
+  // entry is deleted. `delegatesFocus` is not used, because it would also move
+  // focus to the delete button whenever the row is clicked.
   override focus() {
     this.$.expand.focus();
   }

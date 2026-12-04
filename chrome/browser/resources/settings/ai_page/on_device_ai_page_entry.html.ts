@@ -34,7 +34,8 @@ export function getHtml(this: SettingsOnDeviceAiPageEntryElement) {
             'onDeviceAiModelDeleteA11yLabel', this.capability.categoryTitle)}">
     </cr-icon-button>
   ` : html`
-    <cr-icon id="statusIcon" icon="${this.getStatusIcon_()}" aria-hidden="true">
+    <cr-icon id="statusIcon" icon="${this.getStatusIcon_()}" role="img"
+        aria-label="${this.getMetadataText_()}">
     </cr-icon>
   `}
 </div>

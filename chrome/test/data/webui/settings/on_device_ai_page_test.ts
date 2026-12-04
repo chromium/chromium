@@ -39,12 +39,16 @@ suite('OnDeviceAiPage', function() {
     return page.shadowRoot.querySelectorAll('settings-on-device-ai-page-entry');
   }
 
-  function clickDeleteButton(index: number) {
+  function getDeleteButton(index: number): HTMLElement {
     const deleteButton =
         getModelEntries()[index]!.shadowRoot.querySelector<HTMLElement>(
             '#delete');
     assertTrue(!!deleteButton);
-    deleteButton.click();
+    return deleteButton;
+  }
+
+  function clickDeleteButton(index: number) {
+    getDeleteButton(index).click();
   }
 
   async function search(searchTerm: string) {
@@ -336,6 +340,111 @@ suite('OnDeviceAiPage', function() {
     assertEquals(0, getModelEntries().length);
     assertTrue(isVisible(page.shadowRoot.querySelector('#noModels')));
   });
+
+  test('deleting focused model moves focus to next model', async function() {
+    const createThirdModel = () => createGemmaCapability({
+      id: 3,
+      category: OnDeviceModelCategory.PROOFREADING,
+      categoryTitle: 'Proofreading',
+    });
+    testBrowserProxy.reset();
+    testBrowserProxy.setGetOnDeviceAiCapabilitiesResponse([
+      createGemmaCapability({id: 1}),
+      createAsrCapability({id: 2}),
+      createThirdModel(),
+    ]);
+    await createPage();
+
+    testBrowserProxy.setDeleteOnDeviceAiCapabilityResponse([
+      createGemmaCapability({id: 1, status: OnDeviceModelStatus.DOWNLOADABLE}),
+      createAsrCapability({id: 2}),
+      createThirdModel(),
+    ]);
+    const deleteButton = getDeleteButton(0);
+    deleteButton.focus();
+    deleteButton.click();
+    await testBrowserProxy.whenCalled('deleteOnDeviceAiCapability');
+    await microtasksFinished();
+
+    assertEquals(getModelEntries()[0], page.shadowRoot.activeElement);
+  });
+
+  test(
+      'deleting focused last model moves focus to previous model',
+      async function() {
+        testBrowserProxy.reset();
+        testBrowserProxy.setGetOnDeviceAiCapabilitiesResponse(
+            [createGemmaCapability(), createAsrCapability()]);
+        await createPage();
+
+        testBrowserProxy.setDeleteOnDeviceAiCapabilityResponse([
+          createGemmaCapability(),
+          {...createAsrCapability(), status: OnDeviceModelStatus.DOWNLOADABLE},
+        ]);
+        const deleteButton = getDeleteButton(1);
+        deleteButton.focus();
+        deleteButton.click();
+        await testBrowserProxy.whenCalled('deleteOnDeviceAiCapability');
+        await microtasksFinished();
+
+        assertEquals(getModelEntries()[0], page.shadowRoot.activeElement);
+      });
+
+  test('deleting focused only model moves focus to toggle', async function() {
+    testBrowserProxy.reset();
+    testBrowserProxy.setGetOnDeviceAiCapabilitiesResponse(
+        [createGemmaCapability()]);
+    await createPage();
+
+    testBrowserProxy.setDeleteOnDeviceAiCapabilityResponse([
+      {...createGemmaCapability(), status: OnDeviceModelStatus.DOWNLOADABLE},
+    ]);
+    const deleteButton = getDeleteButton(0);
+    deleteButton.focus();
+    deleteButton.click();
+    await testBrowserProxy.whenCalled('deleteOnDeviceAiCapability');
+    await microtasksFinished();
+
+    assertEquals(page.$.onDeviceAiToggle, page.shadowRoot.activeElement);
+  });
+
+  test('deleting unfocused model does not steal focus', async function() {
+    testBrowserProxy.reset();
+    testBrowserProxy.setGetOnDeviceAiCapabilitiesResponse(
+        [createGemmaCapability(), createAsrCapability()]);
+    await createPage();
+
+    testBrowserProxy.setDeleteOnDeviceAiCapabilityResponse([
+      {...createGemmaCapability(), status: OnDeviceModelStatus.DOWNLOADABLE},
+      createAsrCapability(),
+    ]);
+    page.$.onDeviceAiToggle.focus();
+    clickDeleteButton(0);
+    await testBrowserProxy.whenCalled('deleteOnDeviceAiCapability');
+    await microtasksFinished();
+
+    assertEquals(page.$.onDeviceAiToggle, page.shadowRoot.activeElement);
+  });
+
+  test(
+      'deleting focused model keeps focus when row remains in list',
+      async function() {
+        testBrowserProxy.reset();
+        testBrowserProxy.setGetOnDeviceAiCapabilitiesResponse(
+            [createGemmaCapability(), createAsrCapability()]);
+        await createPage();
+
+        testBrowserProxy.setDeleteOnDeviceAiCapabilityResponse(
+            [createGemmaCapability(), createAsrCapability()]);
+        const deleteButton = getDeleteButton(0);
+        deleteButton.focus();
+        deleteButton.click();
+        await testBrowserProxy.whenCalled('deleteOnDeviceAiCapability');
+        await microtasksFinished();
+
+        assertEquals(
+            deleteButton, getModelEntries()[0]!.shadowRoot.activeElement);
+      });
 
   test('deleting model shows removed toast', async function() {
     testBrowserProxy.reset();
