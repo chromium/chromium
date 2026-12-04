@@ -81,6 +81,9 @@
 #endif
 #include "base/strings/escape.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/default_browser/default_browser_controller.h"
+#include "chrome/browser/default_browser/default_browser_manager.h"
+#include "chrome/browser/default_browser/default_browser_setter.h"
 #include "chrome/browser/devtools/devtools_policy_dialog.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/feedback/show_feedback_page.h"
@@ -91,7 +94,6 @@
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/profiles/profile_window.h"
 #include "chrome/browser/profiles/profiles_state.h"
-#include "chrome/browser/shell_integration.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/skills/skills_service_factory.h"
@@ -4439,12 +4441,17 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
           base::BindRepeating(
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
-                base::MakeRefCounted<shell_integration::DefaultBrowserWorker>()
-                    ->StartSetAsDefault(base::DoNothing());
                 chrome::startup::default_prompt::UpdatePrefsForDismissedPrompt(
                     bwi->GetProfile());
                 DefaultBrowserPromptManager::GetInstance()->CloseAllPrompts(
                     DefaultBrowserPromptManager::CloseReason::kAccept);
+                default_browser::DefaultBrowserController(
+                    CHECK_DEREF(default_browser::DefaultBrowserManager::From(
+                        g_browser_process)),
+                    default_browser::DefaultBrowserSetterType::
+                        kShellIntegration,
+                    default_browser::DefaultBrowserEntrypointType::kAppMenu)
+                    .OnAccepted(base::DoNothing());
               },
               bwi))
           .SetActionId(kActionSetBrowserAsDefault)

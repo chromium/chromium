@@ -92,6 +92,7 @@ chromium-metrics-reviews@google.com.
 <!-- LINT.IfChange(DefaultBrowserEntrypointType) -->
 
 <variants name="DefaultBrowserEntrypointType">
+  <variant name="AppMenu" summary="the app menu item"/>
   <variant name="BubbleDialog"
       summary="the bubble dialog anchored to app menu button"/>
   <variant name="ChangeDetectedNotification"

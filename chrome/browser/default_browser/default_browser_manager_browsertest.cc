@@ -10,6 +10,7 @@
 
 #include "base/functional/bind.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
@@ -22,6 +23,7 @@
 #include "chrome/browser/default_browser/test_support/fake_shell_delegate.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/notifications/notification_display_service_tester.h"
+#include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
@@ -31,6 +33,7 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "ui/actions/actions.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
 
@@ -513,6 +516,22 @@ IN_PROC_BROWSER_TEST_F(DefaultBrowserManagerBrowserTest, OnAcceptedShowsToast) {
   EXPECT_TRUE(toast_controller->IsShowingToast());
   EXPECT_EQ(toast_controller->GetCurrentToastId(),
             ToastId::kDefaultBrowserUpdateSuccess);
+}
+
+IN_PROC_BROWSER_TEST_F(DefaultBrowserManagerBrowserTest,
+                       AppMenuItemRunsShellIntegration) {
+  base::HistogramTester histogram_tester;
+
+  actions::ActionItem* action = actions::ActionManager::Get().FindAction(
+      kActionSetBrowserAsDefault, /*scope=*/nullptr);
+  ASSERT_TRUE(action);
+  action->InvokeAction();
+
+  histogram_tester.ExpectUniqueSample(
+      "DefaultBrowser.AppMenu.ShellIntegration.Interaction",
+      DefaultBrowserInteractionType::kAccepted, 1);
+  histogram_tester.ExpectUniqueSample(
+      "DefaultBrowser.AppMenu.ShellIntegration.OutcomeV2", true, 1);
 }
 
 }  // namespace default_browser

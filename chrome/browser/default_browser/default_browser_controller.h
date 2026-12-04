@@ -39,7 +39,9 @@ enum class DefaultBrowserEntrypointType {
   kStickyModalDialogWithSettingsIllustration = 6,
   // Sticky modal dialog without settings illustration.
   kStickyModalDialogWithoutSettingsIllustration = 7,
-  kMaxValue = kStickyModalDialogWithoutSettingsIllustration,
+  // "Set as default" item in the app menu.
+  kAppMenu = 8,
+  kMaxValue = kAppMenu,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ui/histograms.xml:DefaultBrowserEntrypointType)
 

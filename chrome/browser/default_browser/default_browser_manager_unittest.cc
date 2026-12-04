@@ -354,7 +354,8 @@ TEST_F(DefaultBrowserManagerTest, ControllerLaunchesHatsSurveyOnlyOnFailure) {
         DefaultBrowserEntrypointType::
             kStickyModalDialogWithSettingsIllustration,
         DefaultBrowserEntrypointType::
-            kStickyModalDialogWithoutSettingsIllustration}) {
+            kStickyModalDialogWithoutSettingsIllustration,
+        DefaultBrowserEntrypointType::kAppMenu}) {
     EXPECT_CALL(
         mock_hats_service,
         LaunchSurvey(testing::Eq(kHatsSurveyTriggerDefaultBrowser), testing::_,
