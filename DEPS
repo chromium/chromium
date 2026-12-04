@@ -3596,7 +3596,7 @@ deps = {
 
   'src/chrome/app/theme/google_chrome': {
       'url': Var('chrome_git') + '/chrome/theme/google_chrome.git' + '@' +
-        '4177c9ae404f02c3de9e917f164a08b753546e7d',
+        'bb6c969d243daa681adeb8ca9b0a694e27c0135a',
       'condition': 'checkout_src_internal',
   },
 
