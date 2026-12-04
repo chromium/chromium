@@ -24,6 +24,11 @@ std::optional<AvailableMemoryMonitor::MemorySample> CreateSample(
     ,
     uint64_t avail_commit_bytes = 0,
     uint64_t total_commit_bytes = 0
+#elif BUILDFLAG(IS_ANDROID)
+    ,
+    uint64_t avail_swap_bytes = 0,
+    uint64_t total_swap_bytes = 0,
+    uint64_t file_cache_bytes = 0
 #endif
 ) {
   AvailableMemoryMonitor::MemorySample sample;
@@ -33,6 +38,10 @@ std::optional<AvailableMemoryMonitor::MemorySample> CreateSample(
 #if BUILDFLAG(IS_WIN)
   sample.available_commit_bytes = base::ByteSize(avail_commit_bytes);
   sample.total_commit_bytes = base::ByteSize(total_commit_bytes);
+#elif BUILDFLAG(IS_ANDROID)
+  sample.available_swap_bytes = base::ByteSize(avail_swap_bytes);
+  sample.total_swap_bytes = base::ByteSize(total_swap_bytes);
+  sample.file_cache_bytes = base::ByteSize(file_cache_bytes);
 #endif
 
   return sample;
@@ -229,5 +238,35 @@ TEST_F(AvailableMemoryMonitorTest, WindowsCommitBytesPlumbing) {
 }
 
 #endif  // BUILDFLAG(IS_WIN)
+
+#if BUILDFLAG(IS_ANDROID)
+
+TEST_F(AvailableMemoryMonitorTest, AndroidMemoryFieldsPlumbing) {
+  TestAvailableMemoryMonitor monitor;
+  // Create a mock sample with 100 physical, 200 available swap, 300 total
+  // swap, and 400 file cache bytes.
+  monitor.SetFakeSample(CreateSample(100, 200, 300, 400));
+
+  TestObserver observer;
+  monitor.AddObserver(&observer);
+
+  // Force a check to simulate the timer firing.
+  monitor.OnMemoryCheckTimer();
+
+  // Verify the cache holds the correct Android-specific memory fields.
+  ASSERT_TRUE(monitor.GetLastSample().has_value());
+  EXPECT_EQ(monitor.GetLastSample()->available_swap_bytes, base::ByteSize(200));
+  EXPECT_EQ(monitor.GetLastSample()->total_swap_bytes, base::ByteSize(300));
+  EXPECT_EQ(monitor.GetLastSample()->file_cache_bytes, base::ByteSize(400));
+
+  // Verify the observer payload received the correct Android-specific fields.
+  ASSERT_EQ(observer.sample_count(), 1);
+  ASSERT_TRUE(observer.last_sample().has_value());
+  EXPECT_EQ(observer.last_sample()->available_swap_bytes, base::ByteSize(200));
+  EXPECT_EQ(observer.last_sample()->total_swap_bytes, base::ByteSize(300));
+  EXPECT_EQ(observer.last_sample()->file_cache_bytes, base::ByteSize(400));
+}
+
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace base

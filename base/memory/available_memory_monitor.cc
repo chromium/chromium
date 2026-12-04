@@ -103,6 +103,12 @@ AvailableMemoryMonitor::ComputeAvailableMemory() {
   sample.total_commit_bytes = info.swap_total;
 #endif
 
+#if BUILDFLAG(IS_ANDROID)
+  sample.available_swap_bytes = info.swap_free;
+  sample.total_swap_bytes = info.swap_total;
+  sample.file_cache_bytes = info.active_file + info.inactive_file;
+#endif
+
   sample.timestamp = base::TimeTicks::Now();
   return sample;
 }

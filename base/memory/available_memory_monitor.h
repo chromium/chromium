@@ -60,6 +60,16 @@ class BASE_EXPORT AvailableMemoryMonitor {
     // whichever is smaller (ullTotalPageFile).
     base::ByteSize total_commit_bytes;
 #endif
+
+#if BUILDFLAG(IS_ANDROID)
+    // Free and total swap space reported by /proc/meminfo (SwapFree/SwapTotal).
+    base::ByteSize available_swap_bytes;
+    base::ByteSize total_swap_bytes;
+
+    // File-backed page cache reported by /proc/meminfo
+    // (Active(file) + Inactive(file)).
+    base::ByteSize file_cache_bytes;
+#endif
   };
 
 #if BUILDFLAG(IS_WIN)
