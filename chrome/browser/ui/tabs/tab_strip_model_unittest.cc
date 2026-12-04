@@ -2961,6 +2961,7 @@ TEST_F(TabStripModelTest, NewBackgroundTabWithoutGroupPreservesFocus) {
 }
 
 TEST_F(TabStripModelTest, NewForegroundTabWithoutGroupUnsetsFocus) {
+  base::HistogramTester histogram_tester;
   PrepareTabs(tabstrip(), 4);
   tab_groups::TabGroupId group_id = tabstrip()->AddToNewGroup({1, 2});
   tabstrip()->EnterFocusMode(group_id);
@@ -2974,6 +2975,34 @@ TEST_F(TabStripModelTest, NewForegroundTabWithoutGroupUnsetsFocus) {
   // unsets focus mode.
   EXPECT_EQ(std::nullopt, tabstrip()->GetTabGroupForTab(4));
   EXPECT_EQ(std::nullopt, tabstrip()->GetFocusedGroup());
+  histogram_tester.ExpectUniqueSample(
+      "TabGroups.Focus.ExitReason",
+      TabGroupFocusExitReason::kTabOutsideGroupActivated, 1);
+}
+
+TEST_F(TabStripModelTest,
+       InsertActiveDetachedSplitOutsideFocusedGroupUnsetsFocus) {
+  base::HistogramTester histogram_tester;
+  PrepareTabs(tabstrip(), 4);
+  tabstrip()->ActivateTabAt(0);
+  split_tabs::SplitTabId split_id = tabstrip()->AddToNewSplit(
+      {1}, split_tabs::SplitTabVisualData(),
+      split_tabs::SplitTabCreatedSource::kToolbarButton);
+  std::unique_ptr<DetachedTabCollection> detached_split =
+      tabstrip()->DetachSplitTabForInsertion(split_id);
+
+  tab_groups::TabGroupId group_id = tabstrip()->AddToNewGroup({0, 1});
+  tabstrip()->EnterFocusMode(group_id);
+  ASSERT_EQ(group_id, tabstrip()->GetFocusedGroup());
+
+  // Reinsert the active split outside the focused group.
+  tabstrip()->InsertDetachedSplitTabAt(std::move(detached_split), 0,
+                                       /*pinned=*/false);
+
+  EXPECT_EQ(std::nullopt, tabstrip()->GetFocusedGroup());
+  histogram_tester.ExpectUniqueSample(
+      "TabGroups.Focus.ExitReason",
+      TabGroupFocusExitReason::kTabOutsideGroupActivated, 1);
 }
 
 TEST_F(TabStripModelTest, DeletingTabOutsideFocusedGroupPreservesFocus) {
@@ -3509,8 +3538,7 @@ TEST_F(TabStripModelTest, MovingEphemeralGroupToAnotherWindowRemovesIt) {
   EXPECT_EQ(std::nullopt, tabstrip()->GetFocusedGroup());
   EXPECT_FALSE(tabstrip()->group_model()->ContainsTabGroup(ephemeral_group));
   histogram_tester.ExpectUniqueSample(
-      "TabGroups.Focus.ExitReason",
-      TabGroupFocusExitReason::kActiveTabGroupOperation, 1);
+      "TabGroups.Focus.ExitReason", TabGroupFocusExitReason::kGroupDetached, 1);
 }
 
 TEST_F(TabStripModelTest, EnterFocusModeWithIndices_CreatesEphemeralGroup) {

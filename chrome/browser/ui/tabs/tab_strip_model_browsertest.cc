@@ -19,6 +19,7 @@
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
 #include "chrome/browser/policy/policy_test_utils.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -28,6 +29,8 @@
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_test_utils.h"
+#include "chrome/browser/ui/toasts/api/toast_id.h"
+#include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/unload_controller.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -48,6 +51,7 @@
 #include "components/webapps/common/web_app_id.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "ui/base/ui_base_features.h"
 #include "url/gurl.h"
 
@@ -577,4 +581,235 @@ IN_PROC_BROWSER_TEST_F(TabStripModelBrowserTest, TestMostRecentlyUsedGroup) {
 
   tab_strip_model->RemoveFromGroup({2});
   EXPECT_FALSE(tab_group_model->GetMostRecentTabGroupId());
+}
+
+class TabStripModelFocusBrowserTest : public TabStripModelBrowserTest {
+ public:
+  TabStripModelFocusBrowserTest() {
+    focus_feature_list_.InitAndEnableFeature(features::kTabGroupsFocusing);
+  }
+
+ private:
+  base::test::ScopedFeatureList focus_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(TabStripModelFocusBrowserTest,
+                       RestoreClosedUngroupedTabExitsFocusAndShowsToast) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL test_url = embedded_test_server()->GetURL("/title1.html");
+
+  TabStripModel* const tab_strip_model = browser()->tab_strip_model();
+  // Create a grouped tab and an ungrouped tab with a navigable URL so
+  // TabRestoreService records it on close.
+  chrome::AddTabAt(browser(), test_url, /*index=*/1, /*foreground=*/true);
+  ASSERT_TRUE(
+      content::WaitForLoadStop(tab_strip_model->GetActiveWebContents()));
+  ASSERT_EQ(2, tab_strip_model->count());
+
+  const tab_groups::TabGroupId group_id = tab_strip_model->AddToNewGroup({0});
+
+  // Close the ungrouped tab (creating a historical entry for RestoreTab).
+  tab_strip_model->CloseWebContentsAt(
+      1, TabCloseTypes::CLOSE_CREATE_HISTORICAL_TAB);
+  ASSERT_EQ(1, tab_strip_model->count());
+
+  // Enter focus mode on the group.
+  tab_strip_model->EnterFocusMode(group_id);
+  ASSERT_EQ(group_id, tab_strip_model->GetFocusedGroup());
+
+  base::HistogramTester histogram_tester;
+  chrome::RestoreTab(browser());
+
+  EXPECT_EQ(2, tab_strip_model->count());
+  EXPECT_EQ(std::nullopt, tab_strip_model->GetFocusedGroup());
+  histogram_tester.ExpectUniqueSample(
+      "TabGroups.Focus.ExitReason",
+      TabGroupFocusExitReason::kTabOutsideGroupActivated, 1);
+
+  ToastController* const toast_controller = ToastController::From(browser());
+  ASSERT_NE(nullptr, toast_controller);
+  EXPECT_EQ(ToastId::kTabGroupFocusExited,
+            toast_controller->GetCurrentToastId());
+}
+
+IN_PROC_BROWSER_TEST_F(TabStripModelFocusBrowserTest,
+                       UnpinActivePinnedTabExitsFocusAndShowsToast) {
+  TabStripModel* const tab_strip_model = browser()->tab_strip_model();
+  chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), /*index=*/1,
+                   /*foreground=*/false);
+  ASSERT_EQ(2, tab_strip_model->count());
+
+  tab_strip_model->SetTabPinned(0, true);
+  const tab_groups::TabGroupId group_id = tab_strip_model->AddToNewGroup({1});
+  tab_strip_model->EnterFocusMode(group_id);
+  ASSERT_EQ(group_id, tab_strip_model->GetFocusedGroup());
+
+  tab_strip_model->ActivateTabAt(0);
+  ASSERT_EQ(0, tab_strip_model->active_index());
+
+  base::HistogramTester histogram_tester;
+  tab_strip_model->SetTabPinned(0, false);
+
+  EXPECT_EQ(std::nullopt, tab_strip_model->GetFocusedGroup());
+  histogram_tester.ExpectUniqueSample("TabGroups.Focus.ExitReason",
+                                      TabGroupFocusExitReason::kUnpinActiveTab,
+                                      1);
+
+  ToastController* const toast_controller = ToastController::From(browser());
+  ASSERT_NE(nullptr, toast_controller);
+  EXPECT_EQ(ToastId::kTabGroupFocusExited,
+            toast_controller->GetCurrentToastId());
+}
+
+IN_PROC_BROWSER_TEST_F(TabStripModelFocusBrowserTest,
+                       RemoveActiveTabFromFocusedGroupExitsFocusAndShowsToast) {
+  TabStripModel* const tab_strip_model = browser()->tab_strip_model();
+  chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), /*index=*/1,
+                   /*foreground=*/false);
+  ASSERT_EQ(2, tab_strip_model->count());
+
+  const tab_groups::TabGroupId group_id =
+      tab_strip_model->AddToNewGroup({0, 1});
+  tab_strip_model->EnterFocusMode(group_id);
+  ASSERT_EQ(group_id, tab_strip_model->GetFocusedGroup());
+
+  tab_strip_model->ActivateTabAt(0);
+  ASSERT_EQ(0, tab_strip_model->active_index());
+
+  base::HistogramTester histogram_tester;
+  tab_strip_model->RemoveFromGroup({0});
+
+  EXPECT_EQ(std::nullopt, tab_strip_model->GetFocusedGroup());
+  histogram_tester.ExpectUniqueSample(
+      "TabGroups.Focus.ExitReason",
+      TabGroupFocusExitReason::kActiveTabGroupOperation, 1);
+
+  ToastController* const toast_controller = ToastController::From(browser());
+  ASSERT_NE(nullptr, toast_controller);
+  EXPECT_EQ(ToastId::kTabGroupFocusExited,
+            toast_controller->GetCurrentToastId());
+}
+
+IN_PROC_BROWSER_TEST_F(TabStripModelFocusBrowserTest,
+                       MoveActiveTabToExistingGroupExitsFocusAndShowsToast) {
+  TabStripModel* const tab_strip_model = browser()->tab_strip_model();
+  chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), /*index=*/1,
+                   /*foreground=*/false);
+  chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), /*index=*/2,
+                   /*foreground=*/false);
+  ASSERT_EQ(3, tab_strip_model->count());
+
+  const tab_groups::TabGroupId focused_group =
+      tab_strip_model->AddToNewGroup({0, 1});
+  const tab_groups::TabGroupId other_group =
+      tab_strip_model->AddToNewGroup({2});
+  tab_strip_model->EnterFocusMode(focused_group);
+  ASSERT_EQ(focused_group, tab_strip_model->GetFocusedGroup());
+
+  tab_strip_model->ActivateTabAt(0);
+  ASSERT_EQ(0, tab_strip_model->active_index());
+
+  base::HistogramTester histogram_tester;
+  tab_strip_model->AddToExistingGroup({0}, other_group);
+
+  EXPECT_EQ(std::nullopt, tab_strip_model->GetFocusedGroup());
+  histogram_tester.ExpectUniqueSample(
+      "TabGroups.Focus.ExitReason",
+      TabGroupFocusExitReason::kActiveTabGroupOperation, 1);
+
+  ToastController* const toast_controller = ToastController::From(browser());
+  ASSERT_NE(nullptr, toast_controller);
+  EXPECT_EQ(ToastId::kTabGroupFocusExited,
+            toast_controller->GetCurrentToastId());
+}
+
+IN_PROC_BROWSER_TEST_F(TabStripModelFocusBrowserTest,
+                       UngroupEntireFocusedGroupExitsFocusWithoutToast) {
+  TabStripModel* const tab_strip_model = browser()->tab_strip_model();
+  chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), /*index=*/1,
+                   /*foreground=*/false);
+  ASSERT_EQ(2, tab_strip_model->count());
+
+  const tab_groups::TabGroupId group_id =
+      tab_strip_model->AddToNewGroup({0, 1});
+  tab_strip_model->EnterFocusMode(group_id);
+  ASSERT_EQ(group_id, tab_strip_model->GetFocusedGroup());
+
+  base::HistogramTester histogram_tester;
+  tab_strip_model->RemoveFromGroup({0, 1});
+
+  EXPECT_EQ(std::nullopt, tab_strip_model->GetFocusedGroup());
+  histogram_tester.ExpectUniqueSample("TabGroups.Focus.ExitReason",
+                                      TabGroupFocusExitReason::kGroupUngrouped,
+                                      1);
+
+  ToastController* const toast_controller = ToastController::From(browser());
+  ASSERT_NE(nullptr, toast_controller);
+  EXPECT_EQ(std::nullopt, toast_controller->GetCurrentToastId());
+}
+
+IN_PROC_BROWSER_TEST_F(TabStripModelFocusBrowserTest,
+                       InsertDetachedTabGroupExitsFocusAndShowsToast) {
+  TabStripModel* const tab_strip_model = browser()->tab_strip_model();
+  chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), /*index=*/1,
+                   /*foreground=*/false);
+  ASSERT_EQ(2, tab_strip_model->count());
+
+  const tab_groups::TabGroupId group_to_detach =
+      tab_strip_model->AddToNewGroup({1});
+  std::unique_ptr<DetachedTabCollection> detached_group =
+      tab_strip_model->DetachTabGroupForInsertion(group_to_detach);
+
+  const tab_groups::TabGroupId focused_group =
+      tab_strip_model->AddToNewGroup({0});
+  tab_strip_model->EnterFocusMode(focused_group);
+  ASSERT_EQ(focused_group, tab_strip_model->GetFocusedGroup());
+
+  base::HistogramTester histogram_tester;
+  tab_strip_model->InsertDetachedTabGroupAt(std::move(detached_group), 1);
+
+  EXPECT_EQ(std::nullopt, tab_strip_model->GetFocusedGroup());
+  histogram_tester.ExpectUniqueSample(
+      "TabGroups.Focus.ExitReason",
+      TabGroupFocusExitReason::kGroupHeaderDraggedIn, 1);
+
+  ToastController* const toast_controller = ToastController::From(browser());
+  ASSERT_NE(nullptr, toast_controller);
+  EXPECT_EQ(ToastId::kTabGroupFocusExited,
+            toast_controller->GetCurrentToastId());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    TabStripModelFocusBrowserTest,
+    MoveAllTabsOfFocusedGroupToExistingGroupExitsWithoutToast) {
+  TabStripModel* const tab_strip_model = browser()->tab_strip_model();
+  chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), /*index=*/1,
+                   /*foreground=*/false);
+  chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), /*index=*/2,
+                   /*foreground=*/false);
+  ASSERT_EQ(3, tab_strip_model->count());
+
+  const tab_groups::TabGroupId focused_group =
+      tab_strip_model->AddToNewGroup({0, 1});
+  const tab_groups::TabGroupId other_group =
+      tab_strip_model->AddToNewGroup({2});
+  tab_strip_model->EnterFocusMode(focused_group);
+  ASSERT_EQ(focused_group, tab_strip_model->GetFocusedGroup());
+
+  // Activate the first tab in the focused group so per-tab notifications would
+  // visit the active tab before the group becomes empty if not handled upfront.
+  tab_strip_model->ActivateTabAt(0);
+  ASSERT_EQ(0, tab_strip_model->active_index());
+
+  base::HistogramTester histogram_tester;
+  tab_strip_model->AddToExistingGroup({0, 1}, other_group);
+
+  EXPECT_EQ(std::nullopt, tab_strip_model->GetFocusedGroup());
+  histogram_tester.ExpectUniqueSample(
+      "TabGroups.Focus.ExitReason",
+      TabGroupFocusExitReason::kLastTabRemovedFromGroup, 1);
+
+  ToastController* const toast_controller = ToastController::From(browser());
+  ASSERT_NE(nullptr, toast_controller);
+  EXPECT_EQ(std::nullopt, toast_controller->GetCurrentToastId());
 }

@@ -16,11 +16,14 @@ namespace tab_groups {
 // saved tab groups in the browser.
 struct TabGroupActionContextDesktop : public TabGroupActionContext {
   TabGroupActionContextDesktop(BrowserWindowInterface* browser,
-                               OpeningSource opening_source);
+                               OpeningSource opening_source,
+                               bool focus_on_open = false);
   ~TabGroupActionContextDesktop() override = default;
 
   raw_ptr<BrowserWindowInterface> browser;
   OpeningSource opening_source;
+  // True when the caller is immediately focusing the opened group.
+  bool focus_on_open = false;
 };
 
 }  // namespace tab_groups

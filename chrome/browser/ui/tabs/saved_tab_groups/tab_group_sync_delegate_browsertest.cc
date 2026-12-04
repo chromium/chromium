@@ -9,6 +9,7 @@
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/uuid.h"
@@ -28,6 +29,8 @@
 #include "chrome/browser/ui/tabs/tab_group_deletion_dialog_controller.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/toasts/api/toast_id.h"
+#include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/bookmarks/saved_tab_groups/saved_tab_group_bar.h"
 #include "chrome/common/channel_info.h"
@@ -1247,6 +1250,76 @@ IN_PROC_BROWSER_TEST_F(TabGroupSyncDelegateBrowserTestWithFocusing,
   EXPECT_EQ(1, browser()->tab_strip_model()->count());
   EXPECT_EQ(std::nullopt, browser()->tab_strip_model()->GetTabGroupForTab(0));
   EXPECT_EQ(std::nullopt, browser()->tab_strip_model()->GetFocusedGroup());
+}
+
+IN_PROC_BROWSER_TEST_F(TabGroupSyncDelegateBrowserTestWithFocusing,
+                       OpenClosedSavedGroupExitsFocusAndShowsToast) {
+  TabStripModel* const tab_strip_model = browser()->tab_strip_model();
+  const LocalTabGroupID focused_local_id = tab_strip_model->AddToNewGroup({0});
+  WaitUntilCallbackReceived();
+
+  // Add a closed saved group (no local group id).
+  SavedTabGroup closed_group(u"Closed Group", TabGroupColorId::kBlue, {},
+                             std::nullopt);
+  closed_group.AddTabLocally(SavedTabGroupTab(GURL("about:blank"), u"Tab",
+                                              closed_group.saved_guid(),
+                                              /*position=*/0));
+  const base::Uuid closed_group_guid = closed_group.saved_guid();
+  service_->AddGroup(std::move(closed_group));
+
+  tab_strip_model->EnterFocusMode(focused_local_id);
+  ASSERT_EQ(focused_local_id, tab_strip_model->GetFocusedGroup());
+
+  base::HistogramTester histogram_tester;
+  std::optional<LocalTabGroupID> opened_group_id = service_->OpenTabGroup(
+      closed_group_guid, std::make_unique<TabGroupActionContextDesktop>(
+                             browser(), OpeningSource::kOpenedFromRevisitUi));
+
+  EXPECT_TRUE(opened_group_id.has_value());
+  EXPECT_EQ(std::nullopt, tab_strip_model->GetFocusedGroup());
+  histogram_tester.ExpectUniqueSample(
+      "TabGroups.Focus.ExitReason",
+      TabGroupFocusExitReason::kTabOutsideGroupActivated, 1);
+
+  ToastController* const toast_controller = ToastController::From(browser());
+  ASSERT_NE(nullptr, toast_controller);
+  EXPECT_EQ(ToastId::kTabGroupFocusExited,
+            toast_controller->GetCurrentToastId());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    TabGroupSyncDelegateBrowserTestWithFocusing,
+    FocusClosedSavedGroupWhileAnotherGroupFocusedDoesNotShowToast) {
+  TabStripModel* const tab_strip_model = browser()->tab_strip_model();
+  const LocalTabGroupID focused_local_id = tab_strip_model->AddToNewGroup({0});
+  WaitUntilCallbackReceived();
+
+  SavedTabGroup closed_group(u"Closed Group", TabGroupColorId::kBlue, {},
+                             std::nullopt);
+  closed_group.AddTabLocally(SavedTabGroupTab(GURL("about:blank"), u"Tab",
+                                              closed_group.saved_guid(),
+                                              /*position=*/0));
+  const base::Uuid closed_group_guid = closed_group.saved_guid();
+  service_->AddGroup(std::move(closed_group));
+
+  tab_strip_model->EnterFocusMode(focused_local_id);
+  ASSERT_EQ(focused_local_id, tab_strip_model->GetFocusedGroup());
+
+  base::HistogramTester histogram_tester;
+  std::optional<LocalTabGroupID> opened_group_id = service_->OpenTabGroup(
+      closed_group_guid, std::make_unique<TabGroupActionContextDesktop>(
+                             browser(), OpeningSource::kOpenedFromRevisitUi,
+                             /*focus_on_open=*/true));
+  ASSERT_TRUE(opened_group_id.has_value());
+  tab_strip_model->EnterFocusMode(*opened_group_id);
+
+  EXPECT_EQ(*opened_group_id, tab_strip_model->GetFocusedGroup());
+  histogram_tester.ExpectUniqueSample(
+      "TabGroups.Focus.ExitReason", TabGroupFocusExitReason::kGroupCreated, 1);
+
+  ToastController* const toast_controller = ToastController::From(browser());
+  ASSERT_NE(nullptr, toast_controller);
+  EXPECT_EQ(std::nullopt, toast_controller->GetCurrentToastId());
 }
 
 }  // namespace

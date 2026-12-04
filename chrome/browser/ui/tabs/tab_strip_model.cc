@@ -308,10 +308,11 @@ bool CanLockEphemeralGroupOnExit(
     case TabGroupFocusExitReason::kGroupHeaderDraggedIn:
     case TabGroupFocusExitReason::kActiveTabGroupOperation:
     case TabGroupFocusExitReason::kGroupCreated:
+    case TabGroupFocusExitReason::kGroupDetached:
+    case TabGroupFocusExitReason::kLastTabRemovedFromGroup:
       return false;
     case TabGroupFocusExitReason::kEditorBubble:
     case TabGroupFocusExitReason::kUnpinActiveTab:
-    case TabGroupFocusExitReason::kTabOutsideGroupClosed:
     case TabGroupFocusExitReason::kTabContextMenu:
     case TabGroupFocusExitReason::kBookmarksBarContextMenu:
     case TabGroupFocusExitReason::kAppMenu:
@@ -320,6 +321,34 @@ bool CanLockEphemeralGroupOnExit(
     case TabGroupFocusExitReason::kTabOutsideGroupActivated:
       return true;
   }
+}
+
+// Whether exiting focus mode for `reason` should show the focus-exited toast.
+bool ShouldShowFocusExitToast(std::optional<TabGroupFocusExitReason> reason) {
+  if (!reason.has_value()) {
+    return false;
+  }
+  switch (*reason) {
+    case TabGroupFocusExitReason::kTabOutsideGroupActivated:
+    case TabGroupFocusExitReason::kUnpinActiveTab:
+    case TabGroupFocusExitReason::kActiveTabGroupOperation:
+    case TabGroupFocusExitReason::kGroupHeaderDraggedIn:
+      return true;
+    case TabGroupFocusExitReason::kEditorBubble:
+    case TabGroupFocusExitReason::kGroupClosed:
+    case TabGroupFocusExitReason::kGroupUngrouped:
+    case TabGroupFocusExitReason::kLastTabClosed:
+    case TabGroupFocusExitReason::kTabContextMenu:
+    case TabGroupFocusExitReason::kBookmarksBarContextMenu:
+    case TabGroupFocusExitReason::kGroupCreated:
+    case TabGroupFocusExitReason::kAppMenu:
+    case TabGroupFocusExitReason::kOrganizerPanel:
+    case TabGroupFocusExitReason::kHeaderUnfocusButton:
+    case TabGroupFocusExitReason::kGroupDetached:
+    case TabGroupFocusExitReason::kLastTabRemovedFromGroup:
+      return false;
+  }
+  NOTREACHED();
 }
 
 ui::CustomElementEventType GetFocusCujEntryEvent(
@@ -365,7 +394,8 @@ ui::CustomElementEventType GetFocusCujExitEvent(
     case TabGroupFocusExitReason::kActiveTabGroupOperation:
     case TabGroupFocusExitReason::kGroupHeaderDraggedIn:
     case TabGroupFocusExitReason::kGroupCreated:
-    case TabGroupFocusExitReason::kTabOutsideGroupClosed:
+    case TabGroupFocusExitReason::kGroupDetached:
+    case TabGroupFocusExitReason::kLastTabRemovedFromGroup:
       return kFocusModeExitedInvoluntarilyEventId;
   }
 }
@@ -687,7 +717,7 @@ TabStripModel::DetachTabsAndCollectionsForInsertion(
   if (std::optional<tab_groups::TabGroupId> focused_group = GetFocusedGroup();
       focused_group.has_value() && IsEphemeralTabGroup(*focused_group) &&
       std::ranges::contains(groups_to_move, *focused_group)) {
-    ExitFocusModeImpl(TabGroupFocusExitReason::kActiveTabGroupOperation);
+    ExitFocusModeImpl(TabGroupFocusExitReason::kGroupDetached);
     std::erase(groups_to_move, *focused_group);
   }
 
@@ -783,7 +813,7 @@ TabStripModel::DetachTabGroupForInsertion(
   // clears `selection_model_.focused_group_` and would cause a subsequent
   // ExitFocusMode() call to early-return without recording the exit reason.
   if (selection_model_.focused_group() == group_id) {
-    ExitFocusModeImpl(TabGroupFocusExitReason::kActiveTabGroupOperation);
+    ExitFocusModeImpl(TabGroupFocusExitReason::kGroupDetached);
   }
 
   std::unique_ptr<tabs::TabCollection> detached_collection =
@@ -861,7 +891,7 @@ gfx::Range TabStripModel::InsertDetachedSplitTabAt(
   const std::optional<tab_groups::TabGroupId> focused_group = GetFocusedGroup();
   if (split->active_index_.has_value() && focused_group.has_value() &&
       group_id != focused_group && !pinned) {
-    ExitFocusModeImpl(TabGroupFocusExitReason::kActiveTabGroupOperation);
+    ExitFocusModeImpl(TabGroupFocusExitReason::kTabOutsideGroupActivated);
   }
 
   std::unique_ptr<tabs::SplitTabCollection> split_collection_unique_ptr =
@@ -2708,7 +2738,7 @@ void TabStripModel::ExitFocusModeImpl(
   const TabGroup* const old_group =
       group_model_->GetTabGroup(old_focused_group.value());
   bool toast_shown = false;
-  if (reason == TabGroupFocusExitReason::kTabOutsideGroupActivated) {
+  if (ShouldShowFocusExitToast(reason)) {
     if (ToastController* const toast_controller =
             ToastController::From(browser)) {
       ToastParams params(ToastId::kTabGroupFocusExited);
@@ -5709,7 +5739,7 @@ void TabStripModel::InsertTabAtIndexImpl(
   // visible.
   const std::optional<tab_groups::TabGroupId> focused_group = GetFocusedGroup();
   if (active && focused_group.has_value() && group != focused_group && !pin) {
-    ExitFocusModeImpl(TabGroupFocusExitReason::kActiveTabGroupOperation);
+    ExitFocusModeImpl(TabGroupFocusExitReason::kTabOutsideGroupActivated);
   }
 
   contents_data_->AddTabRecursive(tabs::ScopedTab(tab_model.release()), index,
@@ -5954,7 +5984,7 @@ void TabStripModel::TabGroupStateChanged(
         ExitFocusModeImpl(
             GetIndexOfTab(tab) == kNoTab
                 ? TabGroupFocusExitReason::kLastTabClosed
-                : TabGroupFocusExitReason::kActiveTabGroupOperation);
+                : TabGroupFocusExitReason::kLastTabRemovedFromGroup);
       }
       NotifyTabGroupClosed(initial_group.value());
       group_model_->RemoveTabGroup(initial_group.value(),
@@ -6311,6 +6341,8 @@ void TabStripModel::MoveTabsWithNotifications(
 
   CompleteModelUpdateTransaction();
 
+  tabs::TabInterface* moved_active_tab = nullptr;
+  bool active_tab_initial_pinned = false;
   for (const auto& notification : notifications) {
     const int final_index = GetIndexOfTab(notification.tab);
     tabs::TabInterface* tab = GetTabAtIndex(final_index);
@@ -6335,7 +6367,14 @@ void TabStripModel::MoveTabsWithNotifications(
       }
     }
 
-    MaybeUpdateFocusModeForMovedTab(tab, notification.initial_pinned,
+    if (tab == selection_model_.active_tab()) {
+      moved_active_tab = tab;
+      active_tab_initial_pinned = notification.initial_pinned;
+    }
+  }
+
+  if (moved_active_tab) {
+    MaybeUpdateFocusModeForMovedTab(moved_active_tab, active_tab_initial_pinned,
                                     initial_focused_group);
   }
 }

@@ -210,7 +210,8 @@ std::optional<ResolvedLocalTabGroup> ResolveOpenLocalTabGroup(
 std::optional<ResolvedLocalTabGroup> ResolveOrOpenLocalTabGroup(
     const tab_groups::EitherGroupID& group_id,
     BrowserWindowInterface* browser,
-    tab_groups::TabGroupSyncService* tab_group_service) {
+    tab_groups::TabGroupSyncService* tab_group_service,
+    bool focus_on_open = false) {
   if (std::optional<ResolvedLocalTabGroup> resolved =
           ResolveOpenLocalTabGroup(group_id, tab_group_service)) {
     return resolved;
@@ -229,7 +230,7 @@ std::optional<ResolvedLocalTabGroup> ResolveOrOpenLocalTabGroup(
   std::optional<tab_groups::LocalTabGroupID> opened_id =
       tab_groups::SavedTabGroupUtils::OpenSavedTabGroup(
           browser, *uuid, tab_groups::OpeningSource::kOpenedFromRevisitUi,
-          tab_group_service);
+          tab_group_service, focus_on_open);
   if (!opened_id.has_value()) {
     return std::nullopt;
   }
@@ -578,7 +579,8 @@ std::optional<tab_groups::LocalTabGroupID>
 SavedTabGroupUtils::OpenSavedTabGroup(BrowserWindowInterface* browser,
                                       const base::Uuid& saved_group_guid,
                                       OpeningSource opening_source,
-                                      TabGroupSyncService* tab_group_service) {
+                                      TabGroupSyncService* tab_group_service,
+                                      bool focus_on_open) {
   if (!tab_group_service) {
     if (!browser) {
       return std::nullopt;
@@ -593,7 +595,7 @@ SavedTabGroupUtils::OpenSavedTabGroup(BrowserWindowInterface* browser,
   std::optional<LocalTabGroupID> opened_group_id =
       tab_group_service->OpenTabGroup(
           saved_group_guid, std::make_unique<TabGroupActionContextDesktop>(
-                                browser, opening_source));
+                                browser, opening_source, focus_on_open));
 
   return opened_group_id;
 }
@@ -1008,7 +1010,8 @@ void SavedTabGroupUtils::PerformTabGroupMenuAction(
     }
     case TabGroupMenuAction::Type::FOCUS_OR_UNFOCUS_GROUP: {
       std::optional<ResolvedLocalTabGroup> resolved =
-          ResolveOrOpenLocalTabGroup(group_id, browser, tab_group_service);
+          ResolveOrOpenLocalTabGroup(group_id, browser, tab_group_service,
+                                     /*focus_on_open=*/true);
       if (!resolved) {
         break;
       }

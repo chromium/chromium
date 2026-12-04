@@ -11,6 +11,9 @@ namespace tab_groups {
 
 TabGroupActionContextDesktop::TabGroupActionContextDesktop(
     BrowserWindowInterface* browser,
-    OpeningSource opening_source)
-    : browser(browser), opening_source(opening_source) {}
+    OpeningSource opening_source,
+    bool focus_on_open)
+    : browser(browser),
+      opening_source(opening_source),
+      focus_on_open(focus_on_open) {}
 }  // namespace tab_groups

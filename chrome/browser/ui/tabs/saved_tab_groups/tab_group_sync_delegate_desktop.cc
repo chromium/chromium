@@ -182,7 +182,9 @@ TabGroupSyncDelegateDesktop::HandleOpenTabGroupRequest(
   if (base::FeatureList::IsEnabled(features::kTabGroupsFocusing) &&
       browser->GetTabStripModel()->GetFocusedGroup().has_value()) {
     browser->GetTabStripModel()->ExitFocusMode(
-        TabGroupFocusExitReason::kGroupCreated);
+        desktop_context->focus_on_open
+            ? TabGroupFocusExitReason::kGroupCreated
+            : TabGroupFocusExitReason::kTabOutsideGroupActivated);
   }
 
   // Open the tabs in the saved group.

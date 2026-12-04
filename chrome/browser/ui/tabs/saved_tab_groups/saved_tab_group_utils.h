@@ -77,13 +77,14 @@ class SavedTabGroupUtils {
   static void ToggleGroupPinState(BrowserWindowInterface* browser,
                                   const base::Uuid& saved_group_guid);
 
-  // Opens a saved tab group and optionally focuses it if the appropriate
-  // feature is enabled.
+  // Opens a saved tab group in `browser`. Set `focus_on_open` to true if the
+  // caller will immediately focus the opened group, suppressing the exit toast.
   static std::optional<tab_groups::LocalTabGroupID> OpenSavedTabGroup(
       BrowserWindowInterface* browser,
       const base::Uuid& saved_group_guid,
       OpeningSource opening_source,
-      TabGroupSyncService* tab_group_service = nullptr);
+      TabGroupSyncService* tab_group_service = nullptr,
+      bool focus_on_open = false);
 
   // Helper method to show the deletion dialog, if its needed. It either
   // runs the callback if the dialog is not shown or it shows the dialog

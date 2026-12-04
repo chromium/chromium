@@ -576,6 +576,7 @@ TEST_F(NonGroupFocusDissolutionTest,
 
 TEST_F(NonGroupFocusDissolutionTest,
        InsertingTabOutsideEphemeralGroupRemovesIt) {
+  base::HistogramTester histogram_tester;
   const tab_groups::TabGroupId ephemeral_group =
       StartNonGroupFocus(/*tab_count=*/2, /*focused_tab_count=*/2);
 
@@ -587,6 +588,9 @@ TEST_F(NonGroupFocusDissolutionTest,
   EXPECT_EQ(tab_strip_model()->GetTabGroupForTab(0), std::nullopt);
   EXPECT_EQ(tab_strip_model()->GetTabGroupForTab(1), std::nullopt);
   EXPECT_EQ(tab_strip_model()->GetTabGroupForTab(2), std::nullopt);
+  histogram_tester.ExpectUniqueSample(
+      "TabGroups.Focus.ExitReason",
+      TabGroupFocusExitReason::kTabOutsideGroupActivated, 1);
 }
 
 TEST_F(NonGroupFocusDissolutionTest, UngroupingFocusedEphemeralGroupRemovesIt) {
