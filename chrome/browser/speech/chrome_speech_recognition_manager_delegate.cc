@@ -40,6 +40,13 @@
 #include "ash/accessibility/accessibility_controller.h"
 #endif
 
+#if BUILDFLAG(IS_ANDROID)
+#include <algorithm>
+#include <cmath>
+
+#include "chrome/browser/speech/speech_audio_level_observer.h"
+#endif  // BUILDFLAG(IS_ANDROID)
+
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/services/speech/buildflags/buildflags.h"
 #if BUILDFLAG(ENABLE_SPEECH_SERVICE)
@@ -63,27 +70,97 @@ using content::WebContents;
 
 namespace speech {
 
-ChromeSpeechRecognitionManagerDelegate
-::ChromeSpeechRecognitionManagerDelegate() {
+#if BUILDFLAG(IS_ANDROID)
+namespace {
+
+// Minimum interval between sustained non-zero audio level updates posted from
+// the IO thread to the UI thread (~30 Hz). Speech onset and silence transitions
+// bypass this interval so visualizers respond without added latency.
+constexpr base::TimeDelta kAudioLevelUpdateInterval = base::Milliseconds(33);
+
+// Android's SpeechLevelCalculator initializes its internal noise estimate at a
+// quiet studio floor (75 / 32768 PCM) and adapts upward with a ~20s time
+// constant, so steady room/fan hum often reports well above `noise_volume`.
+// Track a per-session ambient baseline on `volume` and require a speech margin
+// above it before emitting non-zero visualizer motion.
+constexpr float kSpeechSnrMargin = 0.12f;
+constexpr float kMinSpeechAudioLevel = 0.08f;
+constexpr float kMaxInitialNoiseBaseline = 0.55f;
+constexpr float kNoiseDecreaseSmoothing = 0.2f;
+constexpr float kAmbientNoiseIncreaseSmoothing = 0.08f;
+constexpr float kActiveNoiseIncreaseSmoothing = 0.002f;
+
+void NotifyAudioLevelOnUI(content::GlobalRenderFrameHostId global_id,
+                          float level) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M162);
+  content::RenderFrameHost* rfh = content::RenderFrameHost::FromID(global_id);
+  if (!rfh) {
+    return;
+  }
+  content::WebContents* web_contents =
+      content::WebContents::FromRenderFrameHost(rfh);
+  if (!web_contents) {
+    return;
+  }
+  if (auto* observer =
+          SpeechAudioLevelObserver::FromWebContents(web_contents)) {
+    observer->NotifySpeechAudioLevelChanged(level);
+  }
 }
 
-ChromeSpeechRecognitionManagerDelegate ::
+}  // namespace
+#endif  // BUILDFLAG(IS_ANDROID)
+
+ChromeSpeechRecognitionManagerDelegate::
+    ChromeSpeechRecognitionManagerDelegate() = default;
+
+ChromeSpeechRecognitionManagerDelegate::
     ~ChromeSpeechRecognitionManagerDelegate() = default;
 
-void ChromeSpeechRecognitionManagerDelegate::OnRecognitionStart(
-    int session_id) {
+#if BUILDFLAG(IS_ANDROID)
+// static
+float ChromeSpeechRecognitionManagerDelegate::NormalizeSpeechAudioLevel(
+    float volume,
+    float noise_volume) {
+  if (std::isnan(volume) || std::isnan(noise_volume)) {
+    return 0.0f;
+  }
+  const float clamped_volume = std::clamp(volume, 0.0f, 1.0f);
+  const float clamped_noise = std::clamp(noise_volume, 0.0f, 1.0f);
+  if (clamped_noise >= 1.0f || clamped_volume <= clamped_noise) {
+    return 0.0f;
+  }
+  return std::clamp((clamped_volume - clamped_noise) / (1.0f - clamped_noise),
+                    0.0f, 1.0f);
 }
+#endif  // BUILDFLAG(IS_ANDROID)
 
-void ChromeSpeechRecognitionManagerDelegate::OnAudioStart(int session_id) {
-}
+void ChromeSpeechRecognitionManagerDelegate::OnRecognitionStart(
+    int session_id) {}
+
+void ChromeSpeechRecognitionManagerDelegate::OnAudioStart(int session_id) {}
 
 void ChromeSpeechRecognitionManagerDelegate::OnSoundStart(int session_id) {
+#if BUILDFLAG(IS_ANDROID)
+  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M162);
+  audio_level_states_[session_id].is_capturing_sound = true;
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 void ChromeSpeechRecognitionManagerDelegate::OnSoundEnd(int session_id) {
+#if BUILDFLAG(IS_ANDROID)
+  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M162);
+  auto it = audio_level_states_.find(session_id);
+  if (it != audio_level_states_.end()) {
+    it->second.is_capturing_sound = false;
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 void ChromeSpeechRecognitionManagerDelegate::OnAudioEnd(int session_id) {
+#if BUILDFLAG(IS_ANDROID)
+  ResetAudioLevelState(session_id, /*erase_session=*/false);
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 void ChromeSpeechRecognitionManagerDelegate::OnRecognitionResults(
@@ -95,11 +172,110 @@ void ChromeSpeechRecognitionManagerDelegate::OnRecognitionError(
     const media::mojom::SpeechRecognitionError& error) {}
 
 void ChromeSpeechRecognitionManagerDelegate::OnAudioLevelsChange(
-    int session_id, float volume, float noise_volume) {
+    int session_id,
+    float volume,
+    float noise_volume) {
+#if BUILDFLAG(IS_ANDROID)
+  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M162);
+  if (std::isnan(volume) || std::isnan(noise_volume)) {
+    return;
+  }
+
+  const float clamped_volume = std::clamp(volume, 0.0f, 1.0f);
+  const float clamped_noise = std::clamp(noise_volume, 0.0f, 1.0f);
+  SessionAudioLevelState& state = audio_level_states_[session_id];
+
+  if (state.noise_baseline < 0.0f) {
+    state.noise_baseline =
+        state.is_capturing_sound
+            ? clamped_noise
+            : std::max(clamped_noise,
+                       std::min(clamped_volume, kMaxInitialNoiseBaseline));
+  } else if (clamped_volume <= state.noise_baseline) {
+    state.noise_baseline +=
+        (clamped_volume - state.noise_baseline) * kNoiseDecreaseSmoothing;
+  } else {
+    const bool likely_ambient_drift =
+        !state.is_capturing_sound &&
+        (clamped_volume - state.noise_baseline) < kSpeechSnrMargin;
+    const float up_smoothing = likely_ambient_drift
+                                   ? kAmbientNoiseIncreaseSmoothing
+                                   : kActiveNoiseIncreaseSmoothing;
+    state.noise_baseline +=
+        (clamped_volume - state.noise_baseline) * up_smoothing;
+  }
+  state.noise_baseline = std::max(state.noise_baseline, clamped_noise);
+
+  const float effective_noise =
+      std::clamp(state.noise_baseline + kSpeechSnrMargin, 0.0f, 1.0f);
+  float level = NormalizeSpeechAudioLevel(clamped_volume, effective_noise);
+  if (level < kMinSpeechAudioLevel) {
+    level = 0.0f;
+  }
+
+  const base::TimeTicks now = base::TimeTicks::Now();
+  if (state.last_notified_level >= 0.0f) {
+    if (level == 0.0f && state.last_notified_level == 0.0f) {
+      return;
+    }
+    if (level > 0.0f && state.last_notified_level > 0.0f &&
+        now - state.last_update_time < kAudioLevelUpdateInterval) {
+      return;
+    }
+  }
+
+  state.last_notified_level = level;
+  state.last_update_time = now;
+  ForwardAudioLevelToUI(session_id, level);
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 void ChromeSpeechRecognitionManagerDelegate::OnRecognitionEnd(int session_id) {
+#if BUILDFLAG(IS_ANDROID)
+  ResetAudioLevelState(session_id, /*erase_session=*/true);
+#endif  // BUILDFLAG(IS_ANDROID)
 }
+
+#if BUILDFLAG(IS_ANDROID)
+void ChromeSpeechRecognitionManagerDelegate::ForwardAudioLevelToUI(
+    int session_id,
+    float level) {
+  auto* manager = SpeechRecognitionManager::GetInstance();
+  if (!manager) {
+    return;
+  }
+  const content::SpeechRecognitionSessionContext& context =
+      manager->GetSessionContext(session_id);
+  content::GlobalRenderFrameHostId global_id =
+      context.embedder_global_id.child_id ? context.embedder_global_id
+                                          : context.global_id;
+  if (!global_id.child_id) {
+    return;
+  }
+  content::GetUIThreadTaskRunner({})->PostTask(
+      FROM_HERE, base::BindOnce(&NotifyAudioLevelOnUI, global_id, level));
+}
+
+void ChromeSpeechRecognitionManagerDelegate::ResetAudioLevelState(
+    int session_id,
+    bool erase_session) {
+  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M162);
+  auto it = audio_level_states_.find(session_id);
+  if (it == audio_level_states_.end()) {
+    return;
+  }
+  it->second.is_capturing_sound = false;
+  it->second.noise_baseline = -1.0f;
+  if (it->second.last_notified_level > 0.0f) {
+    it->second.last_notified_level = 0.0f;
+    it->second.last_update_time = base::TimeTicks();
+    ForwardAudioLevelToUI(session_id, 0.0f);
+  }
+  if (erase_session) {
+    audio_level_states_.erase(it);
+  }
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 void ChromeSpeechRecognitionManagerDelegate::CheckRecognitionIsAllowed(
     int session_id,
@@ -237,7 +413,8 @@ void ChromeSpeechRecognitionManagerDelegate::CheckRenderFrameType(
                            ->Contains(global_id.child_id);
       }
 #endif
-      // Allow if it's a valid extension; otherwise deny (frame destroyed/invalid).
+      // Allow if it's a valid extension; otherwise deny (frame
+      // destroyed/invalid).
       allowed = is_extension;
       if (allowed) {
         check_permission = true;

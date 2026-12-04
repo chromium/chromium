@@ -8,6 +8,11 @@
 #include <string>
 
 #include "base/containers/flat_map.h"
+#include "build/build_config.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/time/time.h"
+#endif
 #include "content/public/browser/speech_recognition_event_listener.h"
 #include "content/public/browser/speech_recognition_manager_delegate.h"
 #include "content/public/browser/speech_recognition_session_config.h"
@@ -38,6 +43,13 @@ class ChromeSpeechRecognitionManagerDelegate
       const ChromeSpeechRecognitionManagerDelegate&) = delete;
 
   ~ChromeSpeechRecognitionManagerDelegate() override;
+
+#if BUILDFLAG(IS_ANDROID)
+  // Maps `volume` and `noise_volume` (each in [0.0, 1.0]) to a
+  // speech-above-noise level in [0.0, 1.0], mapping levels at or below
+  // `noise_volume` to 0.0.
+  static float NormalizeSpeechAudioLevel(float volume, float noise_volume);
+#endif  // BUILDFLAG(IS_ANDROID)
 
  protected:
   // SpeechRecognitionEventListener methods.
@@ -74,12 +86,31 @@ class ChromeSpeechRecognitionManagerDelegate
       const content::GlobalRenderFrameHostId& render_frame_host_id) override;
 #endif  // !BUILDFLAG(IS_ANDROID)
 
+#if BUILDFLAG(IS_ANDROID)
+  virtual void ForwardAudioLevelToUI(int session_id, float level);
+#endif  // BUILDFLAG(IS_ANDROID)
+
  private:
   // Checks for mojom::ViewType::kTabContents host in the UI thread and notifies
   // back the result in the IO thread through |callback|.
   static void CheckRenderFrameType(
       base::OnceCallback<void(bool ask_user, bool is_allowed)> callback,
       content::GlobalRenderFrameHostId global_id);
+
+#if BUILDFLAG(IS_ANDROID)
+  struct SessionAudioLevelState {
+    float noise_baseline = -1.0f;
+    float last_notified_level = -1.0f;
+    base::TimeTicks last_update_time;
+    bool is_capturing_sound = false;
+  };
+
+  void ResetAudioLevelState(int session_id, bool erase_session);
+
+  // Keyed by speech recognition `session_id`; accessed exclusively on the IO
+  // thread.
+  base::flat_map<int, SessionAudioLevelState> audio_level_states_;
+#endif  // BUILDFLAG(IS_ANDROID)
 };
 
 }  // namespace speech
