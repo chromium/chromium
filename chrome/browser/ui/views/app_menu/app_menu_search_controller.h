@@ -14,6 +14,7 @@
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/views/app_menu/app_menu_search_item.h"
+#include "ui/base/class_property.h"
 #include "ui/base/models/image_model.h"
 #include "ui/gfx/range/range.h"
 
@@ -26,6 +27,19 @@ class ActionItem;
 class BaseAction;
 }  // namespace actions
 
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(WrenchMenuSearchResultCategory)
+enum class WrenchMenuSearchResultCategory {
+  kAction = 0,
+  kBookmark = 1,
+  kTabGroup = 2,
+  kRecentTab = 3,
+  kSettingsFallback = 4,
+  kMaxValue = kSettingsFallback,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/ui/enums.xml)
+
 // Controller class responsible for managing the search lifecycle in the
 // ChroMenu. Handles extracting searchable items from the app menu hierarchy,
 // querying FuzzyFinder, and constructing an ephemeral ActionItem results tree
@@ -34,6 +48,16 @@ class BaseAction;
 // query is cleared, it shows the main menu again.
 class AppMenuSearchController {
  public:
+  // Attached to clickable search result rows so ActionAppMenu can record the
+  // selected result's category and 0-based display position across sections.
+  struct SearchResultMetadata {
+    WrenchMenuSearchResultCategory category;
+    int position = 0;
+  };
+
+  static const ui::ClassProperty<SearchResultMetadata*>* const
+      kSearchResultMetadataKey;
+
   // Implemented by the app menu that shows the search results.
   class Delegate {
    public:
@@ -216,5 +240,7 @@ class AppMenuSearchController {
 
   base::CallbackListSubscription query_changed_subscription_;
 };
+
+DECLARE_UI_CLASS_PROPERTY_TYPE(AppMenuSearchController::SearchResultMetadata*)
 
 #endif  // CHROME_BROWSER_UI_VIEWS_APP_MENU_APP_MENU_SEARCH_CONTROLLER_H_

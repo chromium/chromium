@@ -59,6 +59,7 @@
 #include "chrome/browser/ui/side_panel/side_panel_action_callback.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/tabs/features.h"
+#include "chrome/browser/ui/tabs/recent_tabs_builder.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_metrics.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/ui_features.h"
@@ -74,6 +75,7 @@
 #include "chrome/browser/ui/views/app_menu/app_menu_footer_view.h"
 #include "chrome/browser/ui/views/app_menu/app_menu_minor_text_view.h"
 #include "chrome/browser/ui/views/app_menu/app_menu_search_bar_view.h"
+#include "chrome/browser/ui/views/app_menu/app_menu_search_controller.h"
 #include "chrome/browser/ui/views/app_menu/app_menu_zoom_view.h"
 #include "chrome/browser/ui/views/app_menu/recent_tabs_dynamic_menu.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
@@ -7162,6 +7164,133 @@ TEST_F(ActionAppMenuWithSearchTest,
       "WrenchMenu.Search.QueryLength.Words.NoResults", 2, 1);
   histogram_tester.ExpectTotalCount(
       "WrenchMenu.Search.QueryLength.Chars.Selected", 0);
+}
+
+TEST_F(ActionAppMenuWithSearchTest,
+       SearchResultSelectionRecordsCategoryAndPositionAcrossSections) {
+  actions::ActionItem* print_action = actions::ActionManager::Get().FindAction(
+      kActionPrint, browser_actions_->root_action_item());
+  ASSERT_NE(print_action, nullptr);
+  print_action->SetText(u"Target Action");
+
+  base::MockCallback<base::RepeatingClosure> on_menu_closed;
+  ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
+
+  actions::BaseAction* bookmarks =
+      FindBaseAction(root_action_, kActionBookmarksSubmenu);
+  ASSERT_NE(bookmarks, nullptr);
+  bookmarks->AddChild(
+      actions::ActionItem::Builder().SetText(u"Target Bookmark").Build());
+
+  actions::BaseAction* tab_groups =
+      FindBaseAction(root_action_, kActionSavedTabGroupsSubmenu);
+  ASSERT_NE(tab_groups, nullptr);
+  tab_groups->AddChild(
+      actions::ActionItem::Builder().SetText(u"Target Tab Group").Build());
+
+  RecentTabsDynamicMenu recent_tabs_menu(&mock_window_interface_,
+                                         &mock_drag_and_drop_host_);
+  actions::BaseAction* recent_tabs =
+      FindBaseAction(root_action_, kActionRecentTabsSubmenu);
+  ASSERT_NE(recent_tabs, nullptr);
+  RecentTabItem tab(RecentTabItem::Type::kTab, u"Target Recent Tab");
+  tab.set_url(GURL("https://example.com/1"));
+  tab.set_is_local(true);
+  recent_tabs_menu.CreateRecentTabsActionForTesting(recent_tabs, {tab});
+
+  menu.RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
+  ASSERT_TRUE(menu.IsShowing());
+
+  AppMenuSearchBarView* search_bar = menu.search_bar_for_testing();
+  ASSERT_NE(search_bar, nullptr);
+  search_bar->SetText(u"Target");
+
+  const views::View* const search_bar_row = search_bar->parent();
+  const std::u16string settings_search_title =
+      l10n_util::GetStringFUTF16(IDS_APP_MENU_SEARCH_IN_SETTINGS, u"Target");
+  std::vector<views::MenuItemView*> clickable_results;
+  for (views::MenuItemView* item :
+       menu.root_menu_item_for_testing()->GetSubmenu()->GetMenuItems()) {
+    if (item != search_bar_row &&
+        item->GetType() != views::MenuItemView::Type::kTitle &&
+        item->title() != settings_search_title) {
+      clickable_results.push_back(item);
+    }
+  }
+  ASSERT_EQ(clickable_results.size(), 4u);
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(mock_action_invoked_, Call(kActionPrint, _, _));
+  for (views::MenuItemView* item : clickable_results) {
+    menu.ExecuteCommand(item->GetCommand(), ui::EF_NONE);
+  }
+
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(
+          "WrenchMenu.Search.SelectedResultCategory"),
+      testing::ElementsAre(
+          base::Bucket(
+              static_cast<int>(WrenchMenuSearchResultCategory::kAction), 1),
+          base::Bucket(
+              static_cast<int>(WrenchMenuSearchResultCategory::kBookmark), 1),
+          base::Bucket(
+              static_cast<int>(WrenchMenuSearchResultCategory::kTabGroup), 1),
+          base::Bucket(
+              static_cast<int>(WrenchMenuSearchResultCategory::kRecentTab),
+              1)));
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "WrenchMenu.Search.SelectedResultPosition"),
+              testing::ElementsAre(base::Bucket(0, 1), base::Bucket(1, 1),
+                                   base::Bucket(2, 1), base::Bucket(3, 1)));
+
+  EXPECT_CALL(on_menu_closed, Run()).Times(1);
+  menu.CloseMenu();
+}
+
+TEST_F(ActionAppMenuWithSearchTest,
+       PinnedNotificationAndNormalMenuDoNotRecordSearchSelectionMetrics) {
+  actions::ActionItem* global_error_action =
+      actions::ActionManager::Get().FindAction(
+          kActionGlobalError, browser_actions_->root_action_item());
+  ASSERT_NE(global_error_action, nullptr);
+  global_error_action->SetVisible(true);
+  global_error_action->SetText(u"Extension error");
+
+  base::MockCallback<base::RepeatingClosure> on_menu_closed;
+  ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
+  menu.RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
+  ASSERT_TRUE(menu.IsShowing());
+
+  base::HistogramTester histogram_tester;
+
+  // Normal menu row click before searching does not record selection metrics.
+  EXPECT_CALL(mock_action_invoked_, Call(kActionPrint, _, _));
+  menu.ExecuteCommand(kActionPrint, ui::EF_NONE);
+  histogram_tester.ExpectTotalCount("WrenchMenu.Search.SelectedResultCategory",
+                                    0);
+  histogram_tester.ExpectTotalCount("WrenchMenu.Search.SelectedResultPosition",
+                                    0);
+
+  // Pinned notification click while search results are visible does not record
+  // selection metrics or settle the query as selected.
+  ASSERT_NE(menu.search_bar_for_testing(), nullptr);
+  menu.search_bar_for_testing()->SetText(u"Print");
+
+  views::MenuItemView* notification_item =
+      menu.root_menu_item_for_testing()->GetMenuItemByID(kActionGlobalError);
+  ASSERT_NE(notification_item, nullptr);
+  EXPECT_CALL(mock_action_invoked_, Call(kActionGlobalError, _, _));
+  menu.ExecuteCommand(notification_item->GetCommand(), ui::EF_NONE);
+
+  histogram_tester.ExpectTotalCount("WrenchMenu.Search.SelectedResultCategory",
+                                    0);
+  histogram_tester.ExpectTotalCount("WrenchMenu.Search.SelectedResultPosition",
+                                    0);
+  histogram_tester.ExpectTotalCount(
+      "WrenchMenu.Search.QueryLength.Chars.Selected", 0);
+
+  EXPECT_CALL(on_menu_closed, Run()).Times(1);
+  menu.CloseMenu();
 }
 
 }  // namespace
