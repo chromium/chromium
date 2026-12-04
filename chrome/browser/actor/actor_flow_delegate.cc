@@ -5,6 +5,8 @@
 #include "chrome/browser/actor/actor_flow_delegate.h"
 
 #include "base/memory/weak_ptr.h"
+#include "components/actor/core/task_id.h"
+#include "components/tabs/public/tab_interface.h"
 
 namespace actor {
 
@@ -15,6 +17,9 @@ ActorFlowDelegate::~ActorFlowDelegate() = default;
 ActorTaskUiOptions ActorFlowDelegate::GetUiOptions() const {
   return {};
 }
+
+void ActorFlowDelegate::OnTabAddedToTask(TaskId task_id,
+                                         tabs::TabHandle tab_handle) {}
 
 DisabledUiActorFlowDelegate::DisabledUiActorFlowDelegate() = default;
 

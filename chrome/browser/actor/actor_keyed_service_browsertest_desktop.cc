@@ -4,17 +4,22 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 
+#include "base/location.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/repeating_test_future.h"
 #include "base/test/test_future.h"
+#include "chrome/browser/actor/actor_flow_delegate.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_keyed_service_browsertest.h"
 #include "chrome/browser/actor/actor_metrics.h"
 #include "chrome/browser/actor/actor_surface_registry.h"
 #include "chrome/browser/actor/actor_tab_data.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/actor_task_options.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/headless_web_contents_manager.h"
 #include "chrome/browser/actor/ui/event_dispatcher.h"
@@ -27,6 +32,7 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/actor/core/actor_surface.h"
 #include "components/actor/core/actor_surface_handle.h"
+#include "components/actor/core/task_id.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/tabs/public/tab_interface.h"
@@ -203,7 +209,7 @@ class ActorKeyedServicePromotionTaskBrowserTest
     : public ActorKeyedServiceBrowserTest {
  protected:
   // Creates a task that uses a new headless surface, and returns the task.
-  ActorTask* CreateTaskOnHeadlessSurface() {
+  ActorTask* CreateTaskOnHeadlessSurface(ActorTaskOptions options = {}) {
     headless_.emplace(actor_keyed_service()->CreateHeadlessActorSurface());
     handle_ = headless_->actor_surface_handle();
     auto ui = std::make_unique<testing::NiceMock<ui::MockUiEventDispatcher>>();
@@ -215,7 +221,8 @@ class ActorKeyedServicePromotionTaskBrowserTest
         });
     ActorTask* task = actor_keyed_service()->GetTask(
         actor_keyed_service()->CreateTaskForTesting(
-            std::move(ui), TestTaskSourceInfo(), NoEnterprisePolicyChecker()));
+            std::move(ui), TestTaskSourceInfo(), NoEnterprisePolicyChecker(),
+            std::move(options)));
     base::test::TestFuture<mojom::ActionResultPtr> added;
     task->AddActorSurface(handle_, /*stop_task_on_detach=*/true,
                           added.GetCallback());
@@ -442,6 +449,50 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
   EXPECT_EQ(popup->GetTabStripModel()->count(), tab_count);
   ASSERT_TRUE(handle.Get());
   EXPECT_TRUE(handle.Get()->IsTab());
+}
+
+class TestTabAddedActorFlowDelegate final : public ActorFlowDelegate {
+ public:
+  void OnTabAddedToTask(TaskId task_id, tabs::TabHandle tab_handle) override {
+    added_tabs_.GetCallback().Run(task_id, tab_handle);
+  }
+
+  base::WeakPtr<ActorFlowDelegate> GetWeakPtr() override {
+    return weak_ptr_factory_.GetWeakPtr();
+  }
+
+  base::test::RepeatingTestFuture<TaskId, tabs::TabHandle>& added_tabs() {
+    return added_tabs_;
+  }
+
+ private:
+  base::test::RepeatingTestFuture<TaskId, tabs::TabHandle> added_tabs_;
+  base::WeakPtrFactory<TestTabAddedActorFlowDelegate> weak_ptr_factory_{this};
+};
+
+IN_PROC_BROWSER_TEST_F(ActorKeyedServicePromotionTaskBrowserTest,
+                       PromoteHeadlessActorSurfaceNotifiesFlowDelegate) {
+  TestTabAddedActorFlowDelegate flow_delegate;
+  ActorTaskOptions options;
+  options.flow_delegate = flow_delegate.GetWeakPtr();
+  ActorTask* task = CreateTaskOnHeadlessSurface(std::move(options));
+  ASSERT_TRUE(task);
+  {
+    base::RunLoop flush_loop;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, flush_loop.QuitClosure());
+    flush_loop.Run();
+  }
+  EXPECT_TRUE(flow_delegate.added_tabs().IsEmpty());
+
+  tabs::TabInterface* tab = actor_keyed_service()->PromoteHeadlessActorSurface(
+      *headless_, *browser());
+  ASSERT_TRUE(tab);
+
+  auto [notified_task_id, notified_tab_handle] =
+      flow_delegate.added_tabs().Take();
+  EXPECT_EQ(notified_task_id, task->id());
+  EXPECT_EQ(notified_tab_handle, tab->GetHandle());
 }
 
 }  // namespace

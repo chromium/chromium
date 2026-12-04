@@ -6,6 +6,8 @@
 #define CHROME_BROWSER_ACTOR_ACTOR_FLOW_DELEGATE_H_
 
 #include "base/memory/weak_ptr.h"
+#include "components/actor/core/task_id.h"
+#include "components/tabs/public/tab_interface.h"
 
 namespace actor {
 
@@ -15,7 +17,8 @@ struct ActorTaskUiOptions {
   bool show_browser_ui = true;
 };
 
-// Decides which browser UI a task shows. Shows browser UI by default.
+// Handles flow-specific browser UI behavior for a task. Shows browser UI by
+// default.
 class ActorFlowDelegate {
  public:
   ActorFlowDelegate();
@@ -25,6 +28,10 @@ class ActorFlowDelegate {
 
   // Returns which UI to show for a task. Read once when the task is created.
   virtual ActorTaskUiOptions GetUiOptions() const;
+
+  // Called asynchronously after a tab is added to the task or a headless
+  // surface is promoted to a tab.
+  virtual void OnTabAddedToTask(TaskId task_id, tabs::TabHandle tab_handle);
 
   // Returns a weak pointer to this delegate. Implementations vend it from a
   // WeakPtrFactory declared as their last member.

@@ -12,6 +12,8 @@
 #include "base/command_line.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/to_string.h"
 #include "base/test/bind.h"
@@ -39,6 +41,7 @@
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/actor_switches.h"
 #include "components/actor/core/journal_details_builder.h"
+#include "components/actor/core/task_id.h"
 #include "components/actor/core/task_source_info.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
@@ -46,6 +49,7 @@
 #include "components/origin_gating/core/origin_gating_checker.h"
 #include "components/origin_gating/core/task_policy_config_slot.h"
 #include "components/tabs/public/mock_tab_interface.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -95,9 +99,13 @@ class ActorKeyedServiceTest : public testing::Test {
     return ui_state_manager_.get();
   }
 
-  std::unique_ptr<tabs::MockTabInterface> CreateMockTab() {
+  std::unique_ptr<tabs::MockTabInterface> CreateMockTab(
+      content::WebContents* contents = nullptr) {
     auto mock_tab = std::make_unique<tabs::MockTabInterface>();
     ON_CALL(*mock_tab, GetProfile).WillByDefault(testing::Return(profile()));
+    if (contents) {
+      ON_CALL(*mock_tab, GetContents).WillByDefault(testing::Return(contents));
+    }
     ActorKeyedService::Get(profile())->GetSurfaceRegistry().OnTabCreated(
         *mock_tab);
     return mock_tab;
@@ -973,6 +981,245 @@ TEST_F(ActorKeyedServiceTest, CreateTaskShowsBrowserUi) {
                                              NoEnterprisePolicyChecker());
 
   EXPECT_TRUE(actor_service->GetTask(task_id)->ui_options().show_browser_ui);
+}
+
+class RecordingActorFlowDelegate final : public ActorFlowDelegate {
+ public:
+  explicit RecordingActorFlowDelegate(
+      base::RepeatingCallback<void(TaskId, tabs::TabHandle)> on_tab_added = {})
+      : on_tab_added_(std::move(on_tab_added)) {}
+
+  void OnTabAddedToTask(TaskId task_id, tabs::TabHandle tab_handle) override {
+    added_tabs_.emplace_back(task_id, tab_handle);
+    if (on_tab_added_) {
+      on_tab_added_.Run(task_id, tab_handle);
+    }
+  }
+
+  base::WeakPtr<ActorFlowDelegate> GetWeakPtr() override {
+    return weak_ptr_factory_.GetWeakPtr();
+  }
+
+  const std::vector<std::pair<TaskId, tabs::TabHandle>>& added_tabs() const {
+    return added_tabs_;
+  }
+
+ private:
+  base::RepeatingCallback<void(TaskId, tabs::TabHandle)> on_tab_added_;
+  std::vector<std::pair<TaskId, tabs::TabHandle>> added_tabs_;
+  base::WeakPtrFactory<RecordingActorFlowDelegate> weak_ptr_factory_{this};
+};
+
+TEST_F(ActorKeyedServiceTest, FlowDelegateNotifiedWhenTabAddedOnce) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+
+  RecordingActorFlowDelegate flow_delegate;
+  ActorTaskOptions options;
+  options.flow_delegate = flow_delegate.GetWeakPtr();
+  TaskId task_id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), ui_state_manager(),
+      std::move(options));
+  ActorTask* task = actor_service->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab();
+  const tabs::TabHandle tab_handle = mock_tab->GetHandle();
+
+  base::test::TestFuture<mojom::ActionResultPtr> first_add;
+  task->AddTab(tab_handle, /*stop_task_on_detach=*/true,
+               first_add.GetCallback());
+  EXPECT_TRUE(IsOk(*first_add.Get()));
+  RunTasksUntilIdle();
+
+  EXPECT_THAT(flow_delegate.added_tabs(),
+              testing::ElementsAre(std::pair(task_id, tab_handle)));
+
+  base::test::TestFuture<mojom::ActionResultPtr> duplicate_add;
+  task->AddTab(tab_handle, /*stop_task_on_detach=*/true,
+               duplicate_add.GetCallback());
+  EXPECT_TRUE(IsOk(*duplicate_add.Get()));
+  RunTasksUntilIdle();
+
+  EXPECT_THAT(flow_delegate.added_tabs(),
+              testing::ElementsAre(std::pair(task_id, tab_handle)));
+}
+
+TEST_F(ActorKeyedServiceTest, FlowDelegateNotNotifiedForHeadlessSurface) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+
+  RecordingActorFlowDelegate flow_delegate;
+  ActorTaskOptions options;
+  options.flow_delegate = flow_delegate.GetWeakPtr();
+  TaskId task_id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), ui_state_manager(),
+      std::move(options));
+  ActorTask* task = actor_service->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  ScopedHeadlessActorSurface headless =
+      actor_service->CreateHeadlessActorSurface();
+  base::test::TestFuture<mojom::ActionResultPtr> added;
+  task->AddActorSurface(headless.actor_surface_handle(),
+                        /*stop_task_on_detach=*/true, added.GetCallback());
+  EXPECT_TRUE(IsOk(*added.Get()));
+  RunTasksUntilIdle();
+
+  EXPECT_TRUE(flow_delegate.added_tabs().empty());
+}
+
+TEST_F(ActorKeyedServiceTest,
+       DestroyedFlowDelegateBeforePostedCallbackIsIgnored) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+
+  auto flow_delegate = std::make_unique<RecordingActorFlowDelegate>();
+  ActorTaskOptions options;
+  options.flow_delegate = flow_delegate->GetWeakPtr();
+  TaskId task_id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), ui_state_manager(),
+      std::move(options));
+  ActorTask* task = actor_service->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab();
+  base::test::TestFuture<mojom::ActionResultPtr> added;
+  task->AddTab(mock_tab->GetHandle(), /*stop_task_on_detach=*/true,
+               added.GetCallback());
+  flow_delegate.reset();
+
+  EXPECT_TRUE(IsOk(*added.Get()));
+  RunTasksUntilIdle();
+}
+
+TEST_F(ActorKeyedServiceTest,
+       FlowDelegateNotifiedAsynchronouslyAfterInitialTabTaskRegistered) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+
+  bool saw_registered_task = false;
+  RecordingActorFlowDelegate flow_delegate(
+      base::BindLambdaForTesting([&](TaskId notified_task_id, tabs::TabHandle) {
+        saw_registered_task =
+            actor_service->GetTask(notified_task_id) != nullptr;
+      }));
+  std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab();
+  const tabs::TabHandle tab_handle = mock_tab->GetHandle();
+  ActorTaskOptions options;
+  options.webui_task_options = webui::mojom::TaskOptions::New();
+  options.webui_task_options->actuation_tab_id =
+      ActorSurfaceHandle::From(tab_handle).raw_value();
+  options.flow_delegate = flow_delegate.GetWeakPtr();
+
+  TaskId task_id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), ui_state_manager(),
+      std::move(options));
+  EXPECT_TRUE(flow_delegate.added_tabs().empty());
+
+  RunTasksUntilIdle();
+  EXPECT_TRUE(saw_registered_task);
+  EXPECT_THAT(flow_delegate.added_tabs(),
+              testing::ElementsAre(std::pair(task_id, tab_handle)));
+}
+
+TEST_F(ActorKeyedServiceTest,
+       FlowDelegateNotNotifiedWhenTaskStoppedBeforeCallbackRuns) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+
+  RecordingActorFlowDelegate flow_delegate;
+  ActorTaskOptions options;
+  options.flow_delegate = flow_delegate.GetWeakPtr();
+  TaskId task_id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), ui_state_manager(),
+      std::move(options));
+  ActorTask* task = actor_service->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab();
+  task->AddTab(mock_tab->GetHandle(), /*stop_task_on_detach=*/true,
+               base::DoNothing());
+  actor_service->StopTask(task_id, ActorTask::StoppedReason::kStoppedByUser);
+
+  RunTasksUntilIdle();
+  EXPECT_TRUE(flow_delegate.added_tabs().empty());
+}
+
+TEST_F(ActorKeyedServiceTest,
+       FlowDelegateNotNotifiedWhenTabRemovedBeforeCallbackRuns) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+
+  RecordingActorFlowDelegate flow_delegate;
+  ActorTaskOptions options;
+  options.flow_delegate = flow_delegate.GetWeakPtr();
+  TaskId task_id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), ui_state_manager(),
+      std::move(options));
+  ActorTask* task = actor_service->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab();
+  const tabs::TabHandle tab_handle = mock_tab->GetHandle();
+  task->AddTab(tab_handle, /*stop_task_on_detach=*/true, base::DoNothing());
+  task->RemoveTab(tab_handle);
+
+  RunTasksUntilIdle();
+  EXPECT_TRUE(flow_delegate.added_tabs().empty());
+}
+
+TEST_F(ActorKeyedServiceTest,
+       FlowDelegateNotNotifiedWhenTabClosedBeforeCallbackRuns) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+
+  RecordingActorFlowDelegate flow_delegate;
+  ActorTaskOptions options;
+  options.flow_delegate = flow_delegate.GetWeakPtr();
+  TaskId task_id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), ui_state_manager(),
+      std::move(options));
+  ActorTask* task = actor_service->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab();
+  task->AddTab(mock_tab->GetHandle(), /*stop_task_on_detach=*/false,
+               base::DoNothing());
+  mock_tab.reset();
+
+  RunTasksUntilIdle();
+  EXPECT_TRUE(flow_delegate.added_tabs().empty());
+}
+
+TEST_F(ActorKeyedServiceTest,
+       FlowDelegateNotNotifiedWhenSurfaceDemotedBeforeCallbackRuns) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+
+  RecordingActorFlowDelegate flow_delegate;
+  ActorTaskOptions options;
+  options.flow_delegate = flow_delegate.GetWeakPtr();
+  TaskId task_id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), ui_state_manager(),
+      std::move(options));
+  ActorTask* task = actor_service->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  ScopedHeadlessActorSurface headless =
+      actor_service->CreateHeadlessActorSurface();
+  ActorSurface* surface =
+      actor_service->GetSurfaceRegistry().Get(headless.actor_surface_handle());
+  ASSERT_TRUE(surface);
+  std::unique_ptr<tabs::MockTabInterface> mock_tab =
+      CreateMockTab(surface->GetWebContents());
+  task->AddTab(mock_tab->GetHandle(), /*stop_task_on_detach=*/false,
+               base::DoNothing());
+  actor_service->GetSurfaceRegistry().OnSurfaceWillBeDemoted(
+      headless.actor_surface_handle());
+
+  RunTasksUntilIdle();
+  EXPECT_TRUE(flow_delegate.added_tabs().empty());
 }
 
 }  // namespace

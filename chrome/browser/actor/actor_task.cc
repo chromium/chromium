@@ -11,6 +11,8 @@
 #include "base/barrier_callback.h"
 #include "base/containers/map_util.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/no_destructor.h"
 #include "base/state_transitions.h"
 #include "base/strings/to_string.h"
@@ -210,6 +212,7 @@ ActorTask::ActorTask(base::PassKey<ActorKeyedService, ActorTask>,
       retain_tabs_after_act_(options.retain_tabs_after_act),
       policy_checker_(*policy_checker),
       delegate_(options.delegate),
+      flow_delegate_(options.flow_delegate),
       ui_weak_ptr_factory_(ui_event_dispatcher_.get()) {
   CHECK(policy_checker);
   CHECK(!id_.is_null());
@@ -864,6 +867,25 @@ void ActorTask::NotifyUiOfAddedTab(tabs::TabHandle tab_handle,
                                 ui::UiEventDispatcher::AddTab{
                                     .task_id = id_, .handle = tab_handle},
                                 std::move(callback)));
+  if (flow_delegate_) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&ActorTask::NotifyFlowDelegateOfAddedTab,
+                                  weak_ptr_factory_.GetWeakPtr(), tab_handle));
+  }
+}
+
+void ActorTask::NotifyFlowDelegateOfAddedTab(tabs::TabHandle tab_handle) {
+  if (!flow_delegate_ || IsCompleted() || !tab_handle.Get()) {
+    return;
+  }
+  ActorSurfaceHandle actor_surface_handle =
+      ActorSurfaceHandle::From(tab_handle);
+  ActorSurface* actor_surface = actor_surface_handle.Get();
+  if (!actor_surface || !actor_surface->IsTab() ||
+      !HasActorSurface(actor_surface_handle)) {
+    return;
+  }
+  flow_delegate_->OnTabAddedToTask(id_, tab_handle);
 }
 
 // TODO(crbug.com/450524344): Add a test for this. Note that at this point the

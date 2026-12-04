@@ -445,6 +445,10 @@ class ActorTask : public base::SupportsUserData {
   // the UI is done.
   void NotifyUiOfAddedTab(tabs::TabHandle tab_handle, AddTabCallback callback);
 
+  // Notifies the flow delegate that `tab_handle` was added if the task and tab
+  // are still live.
+  void NotifyFlowDelegateOfAddedTab(tabs::TabHandle tab_handle);
+
   // Transitions the tab from being actor controlled back to user being able to
   // interact with in.
   void DidTabExitActorControl(ActorSurfaceHandle actor_surface_handle);
@@ -611,6 +615,9 @@ class ActorTask : public base::SupportsUserData {
 
   // Delegate for task-related events.
   base::WeakPtr<ActorTaskDelegate> delegate_;
+
+  // Delegate for flow-specific UI behavior.
+  const base::WeakPtr<ActorFlowDelegate> flow_delegate_;
 
   base::WeakPtr<ActorNavigationThrottle::Delegate> navigation_delegate_;
 
