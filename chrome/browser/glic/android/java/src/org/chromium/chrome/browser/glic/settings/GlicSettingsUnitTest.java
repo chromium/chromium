@@ -84,7 +84,11 @@ import org.chromium.ui.base.TestActivity;
     ChromeFeatureList.ANDROID_BOTTOM_BAR,
     ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL
 })
-@EnableFeatures({ChromeFeatureList.ACTOR_LOGIN_PERMISSIONS_UI, ChromeFeatureList.GLIC_VOICE})
+@EnableFeatures({
+    ChromeFeatureList.ACTOR_LOGIN_PERMISSIONS_UI,
+    ChromeFeatureList.GLIC_VOICE,
+    ChromeFeatureList.GLIC_CAMERA_SETTING
+})
 public class GlicSettingsUnitTest {
     private static final String BOTTOM_BAR_WITH_GLIC_TOGGLE =
             ChromeFeatureList.ANDROID_BOTTOM_BAR
@@ -383,6 +387,30 @@ public class GlicSettingsUnitTest {
     }
 
     @Test
+    public void testCameraPermissionInitialState_Enabled() {
+        doTestInitialState(GlicPrefNames.GLIC_CAMERA_ENABLED, GlicSettings.PERMISSION_CAMERA, true);
+    }
+
+    @Test
+    public void testCameraPermissionInitialState_Disabled() {
+        doTestInitialState(
+                GlicPrefNames.GLIC_CAMERA_ENABLED, GlicSettings.PERMISSION_CAMERA, false);
+    }
+
+    @Test
+    public void testCameraPermissionToggle() {
+        doTestToggle(GlicPrefNames.GLIC_CAMERA_ENABLED, GlicSettings.PERMISSION_CAMERA);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.GLIC_CAMERA_SETTING)
+    public void testCameraPermissionHidden_CameraSettingDisabled() {
+        GlicSettings fragment = launchFragment();
+        Preference cameraPref = fragment.findPreference(GlicSettings.PERMISSION_CAMERA);
+        assertFalse("Preference permissions_camera should be hidden", cameraPref.isVisible());
+    }
+
+    @Test
     public void testMicrophonePermissionVisible_VoiceEnabled() {
         GlicSettings fragment = launchFragment();
         Preference microphonePref = fragment.findPreference(GlicSettings.PERMISSION_MICROPHONE);
@@ -437,6 +465,23 @@ public class GlicSettingsUnitTest {
         verify(mSearchIndexDataMock, never())
                 .removeEntryForKey(
                         GlicSettings.class.getName(), GlicSettings.PERMISSION_MICROPHONE);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.GLIC_CAMERA_SETTING)
+    public void testSearchIndex_CameraToggleHidden_RemovesEntry() {
+        GlicSettings.SEARCH_INDEX_DATA_PROVIDER.updateDynamicPreferences(
+                RuntimeEnvironment.getApplication(), mSearchIndexDataMock, mProfileMock);
+        verify(mSearchIndexDataMock)
+                .removeEntryForKey(GlicSettings.class.getName(), GlicSettings.PERMISSION_CAMERA);
+    }
+
+    @Test
+    public void testSearchIndex_CameraToggleShown_KeepsEntry() {
+        GlicSettings.SEARCH_INDEX_DATA_PROVIDER.updateDynamicPreferences(
+                RuntimeEnvironment.getApplication(), mSearchIndexDataMock, mProfileMock);
+        verify(mSearchIndexDataMock, never())
+                .removeEntryForKey(GlicSettings.class.getName(), GlicSettings.PERMISSION_CAMERA);
     }
 
     @Test
@@ -1213,6 +1258,7 @@ public class GlicSettingsUnitTest {
         when(mGlicEnablingJniMock.isDisabledByPolicy(mProfileMock)).thenReturn(true);
         when(mPrefServiceMock.getBoolean(GlicPrefNames.GLIC_GEOLOCATION_ENABLED)).thenReturn(true);
         when(mPrefServiceMock.getBoolean(GlicPrefNames.GLIC_MICROPHONE_ENABLED)).thenReturn(true);
+        when(mPrefServiceMock.getBoolean(GlicPrefNames.GLIC_CAMERA_ENABLED)).thenReturn(true);
         when(mPrefServiceMock.getBoolean(GlicPrefNames.GLIC_DEFAULT_TAB_CONTEXT_ENABLED))
                 .thenReturn(true);
         when(mGlicKeyedServiceMock.getUserEnabledActuationOnWeb()).thenReturn(true);
@@ -1228,6 +1274,10 @@ public class GlicSettingsUnitTest {
                 fragment.findPreference(GlicSettings.PERMISSION_MICROPHONE);
         assertFalse(microphonePref.isEnabled());
         assertFalse(microphonePref.isChecked());
+
+        ChromeSwitchPreference cameraPref = fragment.findPreference(GlicSettings.PERMISSION_CAMERA);
+        assertFalse(cameraPref.isEnabled());
+        assertFalse(cameraPref.isChecked());
 
         ChromeSwitchPreference tabAccessPref =
                 fragment.findPreference("glic_permissions_default_tab_access");

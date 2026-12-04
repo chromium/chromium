@@ -78,6 +78,12 @@ found in the LICENSE file.
         android:summary="@string/settings_glic_permissions_microphone_toggle_sublabel_data_protected_android"
         android:defaultValue="false" />
 
+    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
+        android:key="permissions_camera"
+        android:title="@string/settings_glic_permissions_camera_toggle"
+        android:summary="@string/settings_glic_permissions_camera_toggle_sublabel"
+        android:defaultValue="false" />
+
     <org.chromium.components.browser_ui.settings.ChromeExpandableSwitchPreference
         android:key="glic_permissions_default_tab_access"
         android:title="@string/settings_glic_permissions_default_tab_access_toggle"

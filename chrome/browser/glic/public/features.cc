@@ -335,6 +335,8 @@ const base::FeatureParam<bool> kGlicShakeTriggerShouldCount{
 
 BASE_FEATURE(kGlicAndroidTablet, base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kGlicCameraSetting, base::FEATURE_DISABLED_BY_DEFAULT);
+
 BASE_FEATURE(kGlicVoice, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kGlicWebActuationDisclosureCountryVariant,

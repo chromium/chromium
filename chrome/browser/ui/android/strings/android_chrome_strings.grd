@@ -8266,6 +8266,12 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
       <message name="IDS_GLIC_MIC_DISABLED_SNACKBAR" desc="Snackbar message shown when the microphone is disabled and unable to prompt user for permission.">
         Enable mic to use voice
       </message>
+      <message name="IDS_SETTINGS_GLIC_PERMISSIONS_CAMERA_TOGGLE" desc="Title of the setting in Gemini in Chrome settings that lets Gemini use the device camera, for example to take a photo to share in a chat. [CHAR_LIMIT=32]">
+        Camera
+      </message>
+      <message name="IDS_SETTINGS_GLIC_PERMISSIONS_CAMERA_TOGGLE_SUBLABEL" desc="Sublabel under the Camera setting in Gemini in Chrome settings, explaining that it lets the user take photos with the device camera and share them with Gemini, that those photos are saved in Gemini History if it is on, and that the user's data is not used to improve the model.">
+        Use your camera to take and share photos with Gemini. When you take photos with Gemini, the photos are stored in Gemini History (if it’s on). Your data is not used to improve generative AI models.
+      </message>
       <message name="IDS_GLIC_MIC_PERMISSION_DIALOG_TITLE" desc="Title for dialog asking user for microphone permission for Gemini.">
         Gemini wants to use your microphone
       </message>

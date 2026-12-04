@@ -146,6 +146,9 @@ inline constexpr char kGlicPinnedToTabstrip[] = "glic.pinned_to_tabstrip";
 inline constexpr char kGlicGeolocationEnabled[] = "glic.geolocation_enabled";
 // Boolean pref that enables or disables microphone access for Glic.
 inline constexpr char kGlicMicrophoneEnabled[] = "glic.microphone_enabled";
+// Boolean pref that enables or disables camera capture (e.g. the camera option
+// in the "+" menu) for Glic. Currently only enforced on Android.
+inline constexpr char kGlicCameraEnabled[] = "glic.camera_enabled";
 // Boolean pref that enables or disables tab context for Glic.
 inline constexpr char kGlicTabContextEnabled[] = "glic.tab_context_enabled";
 // Boolean pref that enables or disables tab context for Glic by default when a

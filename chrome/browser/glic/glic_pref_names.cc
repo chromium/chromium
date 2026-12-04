@@ -71,6 +71,7 @@ GlicActuationOnWebPolicyState GetGlicActuationOnWebPolicyState() {
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(kGlicPinnedToTabstrip, true);
   registry->RegisterBooleanPref(kGlicMicrophoneEnabled, false);
+  registry->RegisterBooleanPref(kGlicCameraEnabled, false);
   registry->RegisterBooleanPref(kGlicGeolocationEnabled, false);
   registry->RegisterBooleanPref(kGlicTabContextEnabled, false);
   registry->RegisterBooleanPref(kGlicDefaultTabContextEnabled, true);

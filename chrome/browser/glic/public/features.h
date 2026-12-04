@@ -243,6 +243,10 @@ extern const base::FeatureParam<bool> kGlicShakeTriggerShouldCount;
 
 BASE_DECLARE_FEATURE(kGlicAndroidTablet);
 
+// Enables the camera permission toggle in Glic settings on Android. When off,
+// the camera setting is hidden and not enforced.
+BASE_DECLARE_FEATURE(kGlicCameraSetting);
+
 // Enables voice input for Gemini in Chrome, including the microphone permission
 // toggle in Glic settings.
 BASE_DECLARE_FEATURE(kGlicVoice);

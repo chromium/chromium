@@ -81,6 +81,7 @@ public class GlicSettings extends ChromeBaseSettingsFragment {
 
     @VisibleForTesting static final String PERMISSION_LOCATION = "permissions_location";
     @VisibleForTesting static final String PERMISSION_MICROPHONE = "permissions_microphone";
+    @VisibleForTesting static final String PERMISSION_CAMERA = "permissions_camera";
     private static final String PERMISSION_DEFAULT_TAB_ACCESS =
             "glic_permissions_default_tab_access";
     private static final String PERMISSION_AUTO_BROWSE = "glic_permissions_auto_browse";
@@ -343,6 +344,18 @@ public class GlicSettings extends ChromeBaseSettingsFragment {
             }
         }
 
+        if (ChromeFeatureList.isEnabled(ChromeFeatureList.GLIC_CAMERA_SETTING)) {
+            setupSwitchPreference(
+                    PERMISSION_CAMERA,
+                    GlicPrefNames.GLIC_CAMERA_ENABLED,
+                    /* extraListener= */ null);
+        } else {
+            Preference cameraPref = findPreference(PERMISSION_CAMERA);
+            if (cameraPref != null) {
+                cameraPref.setVisible(false);
+            }
+        }
+
         ChromeExpandableSwitchPreference tabAccessPref =
                 setupSwitchPreference(
                         PERMISSION_DEFAULT_TAB_ACCESS,
@@ -460,6 +473,7 @@ public class GlicSettings extends ChromeBaseSettingsFragment {
                 PREFERENCE_BOTTOM_BAR_BUTTON_TOGGLE,
                 PERMISSION_LOCATION,
                 PERMISSION_MICROPHONE,
+                PERMISSION_CAMERA,
                 PREF_KEY_GLIC_PERMISSIONS_ACTIVITY,
                 PREF_KEY_GLIC_EXTENSIONS,
                 PREF_LAUNCHER_ENABLED,
@@ -668,6 +682,7 @@ public class GlicSettings extends ChromeBaseSettingsFragment {
             mPrefChangeRegistrar.removeObserver(GlicPrefNames.GLIC_PINNED_TO_TABSTRIP);
             mPrefChangeRegistrar.removeObserver(GlicPrefNames.GLIC_GEOLOCATION_ENABLED);
             mPrefChangeRegistrar.removeObserver(GlicPrefNames.GLIC_MICROPHONE_ENABLED);
+            mPrefChangeRegistrar.removeObserver(GlicPrefNames.GLIC_CAMERA_ENABLED);
             mPrefChangeRegistrar.removeObserver(GlicPrefNames.GLIC_DEFAULT_TAB_CONTEXT_ENABLED);
             mPrefChangeRegistrar.destroy();
             mPrefChangeRegistrar = null;
@@ -1012,6 +1027,9 @@ public class GlicSettings extends ChromeBaseSettingsFragment {
                     }
                     if (!ChromeFeatureList.isEnabled(ChromeFeatureList.GLIC_VOICE)) {
                         indexData.removeEntryForKey(prefFrag, PERMISSION_MICROPHONE);
+                    }
+                    if (!ChromeFeatureList.isEnabled(ChromeFeatureList.GLIC_CAMERA_SETTING)) {
+                        indexData.removeEntryForKey(prefFrag, PERMISSION_CAMERA);
                     }
                     boolean shouldShowWebActuation =
                             GlicEnabling.shouldShowWebActuationToggle(profile);
