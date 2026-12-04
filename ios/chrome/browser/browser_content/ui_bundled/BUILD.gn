@@ -34,6 +34,7 @@ source_set("ui_bundled") {
     "//ios/chrome/browser/partial_translate/ui_bundled",
     "//ios/chrome/browser/reader_mode/coordinator",
     "//ios/chrome/browser/reader_mode/model",
+    "//ios/chrome/browser/reader_mode/ui",
     "//ios/chrome/browser/search_engines/model:template_url_service_factory",
     "//ios/chrome/browser/search_with/ui_bundled",
     "//ios/chrome/browser/shared/coordinator/alert",

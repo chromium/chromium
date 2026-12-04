@@ -178,8 +178,9 @@ TEST_F(BrowserContentCoordinatorTest,
   [coordinator stop];
 }
 
-// Tests that stopping `BrowserContentCoordinator` stops its child Reader Mode
-// coordinators so deallocating `BrowserContentCoordinator` does not crash.
+// Tests that stopping `BrowserContentCoordinator` stops its child
+// `ReaderModeCoordinator` and clears the blur overlay so deallocating
+// `BrowserContentCoordinator` does not crash.
 TEST_F(BrowserContentCoordinatorTest, StopStopsReaderMode) {
   @autoreleasepool {
     BrowserContentCoordinator* coordinator = CreateAndStartCoordinator();
@@ -198,4 +199,30 @@ TEST_F(BrowserContentCoordinatorTest, StopStopsReaderMode) {
     EXPECT_FALSE([dispatcher
         dispatchingForProtocol:@protocol(ReaderModeOptionsCommands)]);
   }
+}
+
+// Tests that calling `showReaderModeBlurOverlay:` while already shown invokes
+// the completion block immediately without replacing the view controller.
+TEST_F(BrowserContentCoordinatorTest,
+       ShowReaderModeBlurOverlayWhenAlreadyShownRunsCompletion) {
+  BrowserContentCoordinator* coordinator = CreateAndStartCoordinator();
+  BrowserContentViewController* content_view_controller =
+      coordinator.viewController;
+
+  [coordinator showReaderModeBlurOverlay:nil];
+  UIViewController* blur_view_controller =
+      content_view_controller.readerModeBlurOverlayViewController;
+  ASSERT_TRUE(blur_view_controller);
+
+  __block bool completion_called = false;
+  [coordinator showReaderModeBlurOverlay:^{
+    completion_called = true;
+  }];
+  EXPECT_TRUE(completion_called);
+  EXPECT_EQ(content_view_controller.readerModeBlurOverlayViewController,
+            blur_view_controller);
+
+  [coordinator hideReaderModeBlurOverlay];
+  EXPECT_FALSE(content_view_controller.readerModeBlurOverlayViewController);
+  [coordinator stop];
 }

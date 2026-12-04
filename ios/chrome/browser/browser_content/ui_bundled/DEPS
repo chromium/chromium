@@ -15,6 +15,7 @@ include_rules = [
   "+ios/chrome/browser/partial_translate/ui_bundled",
   "+ios/chrome/browser/reader_mode/coordinator",
   "+ios/chrome/browser/reader_mode/model",
+  "+ios/chrome/browser/reader_mode/ui/reader_mode_blur_overlay_view_controller.h",
   "+ios/chrome/browser/search_engines/model/template_url_service_factory.h",
   "+ios/chrome/browser/search_with/ui_bundled",
   "+ios/chrome/browser/signin/model/authentication_service_factory.h",

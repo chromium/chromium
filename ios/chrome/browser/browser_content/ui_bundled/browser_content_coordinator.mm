@@ -26,11 +26,11 @@
 #import "ios/chrome/browser/overlays/model/public/overlay_presenter.h"
 #import "ios/chrome/browser/overlays/ui_bundled/overlay_container_coordinator.h"
 #import "ios/chrome/browser/partial_translate/ui_bundled/partial_translate_mediator.h"
-#import "ios/chrome/browser/reader_mode/coordinator/reader_mode_blur_overlay_coordinator.h"
 #import "ios/chrome/browser/reader_mode/coordinator/reader_mode_coordinator.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_browser_agent.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_browser_agent_delegate.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_tab_helper.h"
+#import "ios/chrome/browser/reader_mode/ui/reader_mode_blur_overlay_view_controller.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/search_with/ui_bundled/search_with_mediator.h"
 #import "ios/chrome/browser/shared/coordinator/alert/alert_coordinator.h"
@@ -85,8 +85,8 @@
   BrowserEditMenuHandler* _browserEditMenuHandler;
   // Coordinator to display a web page in Reader Mode UI.
   ReaderModeCoordinator* _readerModeCoordinator;
-  // Coordinator for the Reader Mode blur overlay.
-  ReaderModeBlurOverlayCoordinator* _readerModeBlurOverlayCoordinator;
+  // View controller displaying the Reader Mode blur overlay.
+  ReaderModeBlurOverlayViewController* _readerModeBlurOverlayViewController;
 }
 
 #pragma mark - ChromeCoordinator
@@ -242,25 +242,22 @@
 }
 
 - (void)showReaderModeBlurOverlay:(ProceduralBlock)completion {
-  if (_readerModeBlurOverlayCoordinator) {
+  if (_readerModeBlurOverlayViewController) {
     if (completion) {
       completion();
     }
     return;
   }
-  _readerModeBlurOverlayCoordinator = [[ReaderModeBlurOverlayCoordinator alloc]
-      initWithBaseViewController:nil
-                         browser:self.browser];
-  [_readerModeBlurOverlayCoordinator start];
+  _readerModeBlurOverlayViewController =
+      [[ReaderModeBlurOverlayViewController alloc] init];
   self.viewController.readerModeBlurOverlayViewController =
-      _readerModeBlurOverlayCoordinator.viewController;
-  [_readerModeBlurOverlayCoordinator animateInWithCompletion:completion];
+      _readerModeBlurOverlayViewController;
+  [_readerModeBlurOverlayViewController animateInWithCompletion:completion];
 }
 
 - (void)hideReaderModeBlurOverlay {
   self.viewController.readerModeBlurOverlayViewController = nil;
-  [_readerModeBlurOverlayCoordinator stop];
-  _readerModeBlurOverlayCoordinator = nil;
+  _readerModeBlurOverlayViewController = nil;
 }
 
 #pragma mark - ReaderModeBrowserAgentDelegate
