@@ -8370,7 +8370,7 @@ TEST_P(PartitionAllocTest, ZeroTagLoadsOnAllocFreeQuarantineAndRealloc) {
   EXPECT_EQ(0u, tagging::GetTagLoadCountForTesting());
 }
 #endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_USE_DEATH_TESTS()
 // Verifies that `Free()` checks the caller's pointer tag against tag RAM before
 // `STG` overwrites the slot's tag — both on system-page-aligned slots (whose
 // `InSlotMetadata` lives in the untagged out-of-line `InSlotMetadataTable`) and
@@ -8442,7 +8442,7 @@ TEST_P(PartitionAllocDeathTest, FreeChecksCallerTagOnReallocatedSlot) {
   }
   ChangeMemoryTaggingModeForCurrentThread(original_mode);
 }
-#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_USE_DEATH_TESTS()
 }  // namespace partition_alloc::internal
 
 #endif  // !PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR)
