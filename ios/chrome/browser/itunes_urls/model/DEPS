@@ -1,5 +1,6 @@
 include_rules = [
   # keep-sorted start
+  "+ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h",
   "+ios/chrome/browser/overlays/model/public",
   # keep-sorted end
 ]

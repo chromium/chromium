@@ -26,6 +26,7 @@
 #import "base/strings/string_util.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/sequenced_task_runner.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_callback_manager.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_modality.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request.h"
@@ -137,10 +138,12 @@ void ITunesUrlsHandlerTabHelper::ShouldAllowRequest(
   web::WebStatePolicyDecider::PolicyDecision policy_decision =
       web::WebStatePolicyDecider::PolicyDecision::Allow();
 
-  // Don't handle navigations when the WebState is not visible, so background
-  // tabs can load the web page instead of presenting StoreKit or an overlay
-  // over the active tab.
-  if (web_state()->IsVisible() && CanHandleUrl(request_url)) {
+  // Don't handle navigations when the `WebState` is not visible or is actively
+  // controlled by the actor, so background and actor-controlled tabs can load
+  // the web page instead of presenting StoreKit or an overlay.
+  if (web_state()->IsVisible() &&
+      !ActorTabHelper::IsActorControlled(web_state()) &&
+      CanHandleUrl(request_url)) {
     policy_decision = web::WebStatePolicyDecider::PolicyDecision::Cancel();
     if (!is_prompt_active_) {
       if (web_state()->GetBrowserState()->IsOffTheRecord()) {

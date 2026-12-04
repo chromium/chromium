@@ -16,6 +16,8 @@
 #import "components/signin/public/identity_manager/identity_test_utils.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/browser/download/model/external_app_util.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/mini_map/model/mini_map_service_factory.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
@@ -47,6 +49,13 @@ NSString* const kMapsLink = @"https://maps.google.com/maps/foo";
 // A valid query parameter to mark URL valid for
 // MiniMapTabHelperTestMiniMapControllerFactory.
 NSString* const kValidQuery = @"valid=true";
+
+// A valid Google Maps link handled by `MiniMapTabHelper` and its expected
+// campaign-decorated URL.
+NSString* const kValidGoogleMapsLink =
+    @"https://www.google.com/maps/foo?valid=true";
+NSString* const kExpectedDecoratedGoogleMapsLink =
+    @"https://www.google.com/maps/foo?valid=true&utm_campaign=as-npt-bling";
 
 // A webstate that records its last open url.
 class TestFakeWebState : public web::FakeWebState {
@@ -618,6 +627,57 @@ TEST_F(MiniMapTabHelperTest, WebStateDestroyedInPolicyCallback) {
   }
 }
 
+// Tests that Google Maps navigations are not intercepted while the tab is
+// actively controlled by the actor (neither presenting the native preview sheet
+// nor rewriting the URL in the opt-out arm), and resume normal interception
+// once paused or inactive.
+TEST_F(MiniMapTabHelperTest, DoesNotInterceptWhileActorControlled) {
+  ActorTabHelper::CreateForWebState(&web_state_);
+  ActorTabHelper* actor_tab_helper = ActorTabHelper::FromWebState(&web_state_);
+  ASSERT_NE(nullptr, actor_tab_helper);
+
+  actor_tab_helper->SetControlState(actor::ActorControlState::kActorControlled);
+
+  // Treatment arm: allowed in-browser without presenting the native preview.
+  EXPECT_TRUE(TestShouldAllowRequest(kGoogleSRPPage, kValidGoogleMapsLink,
+                                     /*feature_enabled=*/true,
+                                     /*google_maps_installed=*/false,
+                                     ui::PageTransition::PAGE_TRANSITION_LINK));
+  EXPECT_OCMOCK_VERIFY(mini_map_commands_handler_);
+  EXPECT_EQ(nullptr, web_state_.last_open_url_params());
+
+  // Opt-out arm: allowed in-browser without cancelling and reopening with a
+  // campaign token.
+  EXPECT_TRUE(TestShouldAllowRequest(kGoogleSRPPage, kValidGoogleMapsLink,
+                                     /*feature_enabled=*/false,
+                                     /*google_maps_installed=*/false,
+                                     ui::PageTransition::PAGE_TRANSITION_LINK));
+  EXPECT_OCMOCK_VERIFY(mini_map_commands_handler_);
+  EXPECT_EQ(nullptr, web_state_.last_open_url_params());
+
+  // Pausing (user takeover) restores normal interception.
+  actor_tab_helper->SetControlState(actor::ActorControlState::kUserControlled);
+  OCMExpect([mini_map_commands_handler_
+      presentMiniMapNativePreviewForURL:
+          [NSURL URLWithString:kExpectedDecoratedGoogleMapsLink]]);
+  EXPECT_FALSE(TestShouldAllowRequest(
+      kGoogleSRPPage, kValidGoogleMapsLink, /*feature_enabled=*/true,
+      /*google_maps_installed=*/false,
+      ui::PageTransition::PAGE_TRANSITION_LINK));
+  EXPECT_OCMOCK_VERIFY(mini_map_commands_handler_);
+
+  // Stopping the actor restores normal interception.
+  actor_tab_helper->SetControlState(actor::ActorControlState::kInactive);
+  OCMExpect([mini_map_commands_handler_
+      presentMiniMapNativePreviewForURL:
+          [NSURL URLWithString:kExpectedDecoratedGoogleMapsLink]]);
+  EXPECT_FALSE(TestShouldAllowRequest(
+      kGoogleSRPPage, kValidGoogleMapsLink, /*feature_enabled=*/true,
+      /*google_maps_installed=*/false,
+      ui::PageTransition::PAGE_TRANSITION_LINK));
+  EXPECT_OCMOCK_VERIFY(mini_map_commands_handler_);
+}
+
 #pragma mark - MiniMapTabHelperBypassEnabledTest
 
 // Fixture with the Native Preview bypass experiment enabled. The flag is
@@ -650,5 +710,31 @@ TEST_F(MiniMapTabHelperBypassEnabledTest,
 
   // Interception is active, so standard web navigation is blocked.
   EXPECT_FALSE(res);
+  EXPECT_OCMOCK_VERIFY(mini_map_commands_handler_);
+}
+
+// Tests that when Google Maps is installed and the bypass flag is enabled,
+// navigations are not intercepted to launch Google Maps while the tab is
+// actively controlled by the actor, and resume bypass once user-controlled.
+TEST_F(MiniMapTabHelperBypassEnabledTest, DoesNotBypassWhileActorControlled) {
+  ActorTabHelper::CreateForWebState(&web_state_);
+  ActorTabHelper* actor_tab_helper = ActorTabHelper::FromWebState(&web_state_);
+  ASSERT_NE(nullptr, actor_tab_helper);
+
+  actor_tab_helper->SetControlState(actor::ActorControlState::kActorControlled);
+  EXPECT_TRUE(TestShouldAllowRequest(kGoogleSRPPage, kValidGoogleMapsLink,
+                                     /*feature_enabled=*/true,
+                                     /*google_maps_installed=*/true,
+                                     ui::PageTransition::PAGE_TRANSITION_LINK));
+  EXPECT_OCMOCK_VERIFY(mini_map_commands_handler_);
+
+  actor_tab_helper->SetControlState(actor::ActorControlState::kUserControlled);
+  OCMExpect([mini_map_commands_handler_
+      presentMiniMapNativePreviewForURL:
+          [NSURL URLWithString:kExpectedDecoratedGoogleMapsLink]]);
+  EXPECT_FALSE(TestShouldAllowRequest(
+      kGoogleSRPPage, kValidGoogleMapsLink, /*feature_enabled=*/true,
+      /*google_maps_installed=*/true,
+      ui::PageTransition::PAGE_TRANSITION_LINK));
   EXPECT_OCMOCK_VERIFY(mini_map_commands_handler_);
 }

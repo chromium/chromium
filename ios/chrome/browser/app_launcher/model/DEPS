@@ -1,6 +1,7 @@
 include_rules = [
   # keep-sorted start
   "+components/policy/core/browser",
+  "+ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h",
   "+ios/chrome/browser/mailto_handler/model",
   "+ios/chrome/browser/overlays/model/public",
   "+ios/chrome/browser/policy_url_blocking/model",

@@ -15,6 +15,7 @@
 #import "ios/chrome/browser/app_launcher/model/app_launcher_abuse_detector.h"
 #import "ios/chrome/browser/app_launcher/model/app_launcher_tab_helper_browser_presentation_provider.h"
 #import "ios/chrome/browser/app_launcher/model/app_launcher_tab_helper_delegate.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/policy_url_blocking/model/policy_url_blocking_service_factory.h"
 #import "ios/chrome/browser/policy_url_blocking/model/policy_url_blocking_util.h"
 #import "ios/chrome/browser/reading_list/model/reading_list_model_factory.h"
@@ -124,12 +125,14 @@ void AppLauncherTabHelper::RequestToLaunchApp(const GURL& url,
                                               bool link_transition,
                                               bool is_user_initiated,
                                               bool user_tapped_recently) {
-  // Don't open external application if chrome is not active, or if the
-  // web_state is not visible.
+  // Don't open external application if Chrome is not active, if the `WebState`
+  // is not visible, if `browser_presentation_provider_` is missing or the
+  // browser is presenting UI, or if the tab is controlled by the actor.
   if ([[UIApplication sharedApplication] applicationState] !=
           UIApplicationStateActive ||
       !web_state_->IsVisible() || !browser_presentation_provider_ ||
-      [browser_presentation_provider_ isBrowserPresentingUI]) {
+      [browser_presentation_provider_ isBrowserPresentingUI] ||
+      ActorTabHelper::IsActorControlled(web_state())) {
     return;
   }
 
@@ -346,6 +349,12 @@ AppLauncherTabHelper::GetPolicyDecisionAndOptionalAppLaunchRequest(
                 policy_url_blocking_util::CreateBlockedUrlError(
                     blocklist_state.policy_source)),
             kNoAppLaunchRequest};
+  }
+
+  // Suppress external app launches and confirmation prompts while the tab is
+  // controlled by the actor so actuation stays inside Chrome.
+  if (ActorTabHelper::IsActorControlled(web_state())) {
+    return {PolicyDecision::Cancel(), kNoAppLaunchRequest};
   }
 
   // Disallow navigations to call or messaging URLs (tel:, telprompt:,

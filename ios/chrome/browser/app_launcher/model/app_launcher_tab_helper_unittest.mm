@@ -14,6 +14,7 @@
 #import "base/memory/raw_ptr.h"
 #import "base/memory/scoped_refptr.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
 #import "base/time/default_clock.h"
@@ -24,6 +25,8 @@
 #import "ios/chrome/browser/app_launcher/model/app_launcher_tab_helper_browser_presentation_provider.h"
 #import "ios/chrome/browser/app_launcher/model/app_launcher_tab_helper_delegate.h"
 #import "ios/chrome/browser/app_launcher/model/fake_app_launcher_abuse_detector.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/policy/model/enterprise_policy_test_helper.h"
 #import "ios/chrome/browser/policy_url_blocking/model/policy_url_blocking_service_factory.h"
 #import "ios/chrome/browser/reading_list/model/reading_list_model_factory.h"
@@ -196,6 +199,28 @@ class AppLauncherTabHelperTest : public PlatformTest {
   void TearDown() override {
     application_state_swizzler_.reset();
     PlatformTest::TearDown();
+  }
+
+  // Runs `ShouldAllowRequest()` on `tab_helper_` and returns the resulting
+  // `PolicyDecision`.
+  [[nodiscard]] web::WebStatePolicyDecider::PolicyDecision
+  GetShouldAllowRequestPolicyDecision(
+      NSString* url_string,
+      bool target_frame_is_main,
+      bool target_frame_is_cross_origin,
+      bool target_window_is_cross_origin,
+      bool is_user_initiated,
+      bool user_tapped_recently,
+      ui::PageTransition transition_type =
+          ui::PageTransition::PAGE_TRANSITION_LINK) {
+    NSURL* url = [NSURL URLWithString:url_string];
+    const web::WebStatePolicyDecider::RequestInfo request_info(
+        transition_type, target_frame_is_main, target_frame_is_cross_origin,
+        target_window_is_cross_origin, is_user_initiated, user_tapped_recently);
+    base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision> future;
+    tab_helper_->ShouldAllowRequest([NSURLRequest requestWithURL:url],
+                                    request_info, future.GetCallback());
+    return future.Get();
   }
 
   [[nodiscard]] bool TestShouldAllowRequest(
@@ -1082,6 +1107,40 @@ TEST_F(BlockedUrlPolicyAppLauncherTabHelperTest, AllowedUrl) {
   EXPECT_EQ(GURL("valid://1234"), delegate_.GetLastLaunchedAppUrl());
 }
 
+// Tests that enterprise-blocklisted custom-scheme URLs still display the
+// blocked-URL error while the tab is controlled by the actor, without launching
+// external apps.
+TEST_F(BlockedUrlPolicyAppLauncherTabHelperTest,
+       BlockedUrlStillDisplaysErrorWhileActorControlled) {
+  constexpr char kBlockedAppUrl[] =
+      "itms-apps://itunes.apple.com/us/app/appname/id123";
+  // Wait for the async policy update and `URLBlocklistManager` rebuild so the
+  // `itms-apps://*` rule configured in `SetUp()` is active.
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return policy_blocklist_service_->GetURLBlocklistState(
+               GURL(kBlockedAppUrl)) ==
+           policy::URLBlocklist::URLBlocklistState::URL_IN_BLOCKLIST;
+  }));
+
+  ActorTabHelper::CreateForWebState(&web_state_);
+  ActorTabHelper* actor_tab_helper = ActorTabHelper::FromWebState(&web_state_);
+  ASSERT_NE(nullptr, actor_tab_helper);
+  actor_tab_helper->SetControlState(actor::ActorControlState::kActorControlled);
+
+  const web::WebStatePolicyDecider::PolicyDecision decision =
+      GetShouldAllowRequestPolicyDecision(
+          base::SysUTF8ToNSString(kBlockedAppUrl),
+          /*target_frame_is_main=*/true,
+          /*target_frame_is_cross_origin=*/false,
+          /*target_window_is_cross_origin=*/false,
+          /*is_user_initiated=*/true,
+          /*user_tapped_recently=*/true);
+  EXPECT_TRUE(decision.ShouldCancelNavigation());
+  EXPECT_TRUE(decision.ShouldDisplayError());
+  EXPECT_EQ(0U, delegate_.GetAppLaunchCount());
+  EXPECT_EQ(0U, delegate_.GetAlertShownCount());
+}
+
 // Test fixture for incognito AppLauncherTabHelper class.
 class IncognitoAppLauncherTabHelperTest : public AppLauncherTabHelperTest {
  protected:
@@ -1119,4 +1178,77 @@ TEST_F(IncognitoAppLauncherTabHelperTest, AppLaunchFails) {
                                       /*user_tapped_recently=*/true));
   EXPECT_EQ(2U, delegate_.GetAlertShownCount());
   EXPECT_EQ(0U, delegate_.GetAppLaunchCount());
+}
+
+// Tests that custom-scheme app URLs are silently cancelled without launching
+// external apps or showing confirmation alerts while the tab is controlled by
+// the actor, and resume normal behavior once paused or inactive.
+TEST_F(AppLauncherTabHelperTest, SuppressAppLaunchWhileActorControlled) {
+  ActorTabHelper::CreateForWebState(&web_state_);
+  ActorTabHelper* actor_tab_helper = ActorTabHelper::FromWebState(&web_state_);
+  ASSERT_NE(nullptr, actor_tab_helper);
+
+  actor_tab_helper->SetControlState(actor::ActorControlState::kActorControlled);
+
+  // Regular HTTP(S) navigations are still allowed while actor-controlled.
+  EXPECT_TRUE(TestShouldAllowRequest(@"https://www.linkedin.com/in/example",
+                                     /*target_frame_is_main=*/true,
+                                     /*target_frame_is_cross_origin=*/false,
+                                     /*target_window_is_cross_origin=*/false,
+                                     /*is_user_initiated=*/false,
+                                     /*user_tapped_recently=*/false));
+
+  // User-initiated and non-user-initiated custom-scheme requests should cancel
+  // silently without displaying an error, launching the app, or showing an
+  // alert.
+  const web::WebStatePolicyDecider::PolicyDecision decision =
+      GetShouldAllowRequestPolicyDecision(
+          @"valid://1234",
+          /*target_frame_is_main=*/true,
+          /*target_frame_is_cross_origin=*/false,
+          /*target_window_is_cross_origin=*/false,
+          /*is_user_initiated=*/true,
+          /*user_tapped_recently=*/true);
+  EXPECT_TRUE(decision.ShouldCancelNavigation());
+  EXPECT_FALSE(decision.ShouldDisplayError());
+
+  EXPECT_FALSE(TestShouldAllowRequest(@"valid://1234",
+                                      /*target_frame_is_main=*/true,
+                                      /*target_frame_is_cross_origin=*/false,
+                                      /*target_window_is_cross_origin=*/false,
+                                      /*is_user_initiated=*/false,
+                                      /*user_tapped_recently=*/false));
+  EXPECT_EQ(0U, delegate_.GetAppLaunchCount());
+  EXPECT_EQ(0U, delegate_.GetAlertShownCount());
+
+  // Direct `RequestToLaunchApp()` calls are also suppressed while controlled.
+  tab_helper_->RequestToLaunchApp(GURL("valid://1234"),
+                                  GURL("https://chromium.org"),
+                                  /*link_transition=*/true,
+                                  /*is_user_initiated=*/true,
+                                  /*user_tapped_recently=*/true);
+  EXPECT_EQ(0U, delegate_.GetAppLaunchCount());
+  EXPECT_EQ(0U, delegate_.GetAlertShownCount());
+
+  // Pausing (user takeover) restores normal app launching.
+  actor_tab_helper->SetControlState(actor::ActorControlState::kUserControlled);
+  EXPECT_FALSE(TestShouldAllowRequest(@"valid://1234",
+                                      /*target_frame_is_main=*/true,
+                                      /*target_frame_is_cross_origin=*/false,
+                                      /*target_window_is_cross_origin=*/false,
+                                      /*is_user_initiated=*/true,
+                                      /*user_tapped_recently=*/true));
+  EXPECT_EQ(1U, delegate_.GetAppLaunchCount());
+  EXPECT_EQ(GURL("valid://1234"), delegate_.GetLastLaunchedAppUrl());
+
+  // Returning to inactive also permits normal app launching.
+  actor_tab_helper->SetControlState(actor::ActorControlState::kInactive);
+  EXPECT_FALSE(TestShouldAllowRequest(@"valid://5678",
+                                      /*target_frame_is_main=*/true,
+                                      /*target_frame_is_cross_origin=*/false,
+                                      /*target_window_is_cross_origin=*/false,
+                                      /*is_user_initiated=*/true,
+                                      /*user_tapped_recently=*/true));
+  EXPECT_EQ(2U, delegate_.GetAppLaunchCount());
+  EXPECT_EQ(GURL("valid://5678"), delegate_.GetLastLaunchedAppUrl());
 }

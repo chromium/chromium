@@ -10,6 +10,7 @@
 #import "base/strings/string_util.h"
 #import "base/task/sequenced_task_runner.h"
 #import "components/google/core/common/google_util.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/mini_map/model/mini_map_service.h"
 #import "ios/chrome/browser/mini_map/model/mini_map_service_factory.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
@@ -54,7 +55,11 @@ void MiniMapTabHelper::WebStateDestroyed(web::WebState* web_state) {
 void MiniMapTabHelper::ShouldAllowRequest(NSURLRequest* request,
                                           RequestInfo request_info,
                                           PolicyDecisionCallback callback) {
-  if (!request_info.target_frame_is_main || !mini_map_service_) {
+  // Don't intercept subframe navigations, requests when `mini_map_service_` is
+  // unavailable, or navigations while the tab is actively controlled by the
+  // actor (to avoid presenting native preview UI or launching Google Maps).
+  if (!request_info.target_frame_is_main || !mini_map_service_ ||
+      ActorTabHelper::IsActorControlled(web_state())) {
     std::move(callback).Run(PolicyDecision::Allow());
     return;
   }

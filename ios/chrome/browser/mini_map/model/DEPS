@@ -1,6 +1,9 @@
 include_rules = [
+  # keep-sorted start
   "+ios/chrome/browser/download/model",
+  "+ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h",
   "+ios/chrome/browser/profile/model",
   "+ios/chrome/browser/search_engines/model",
   "+ios/chrome/browser/signin/model",
+  # keep-sorted end
 ]

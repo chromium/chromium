@@ -9,6 +9,8 @@
 
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/test_future.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_callback_manager.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_modality.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request.h"
@@ -440,4 +442,36 @@ TEST_F(ITunesUrlsHandlerTabHelperTest, MatchingUrlsLaunchesStoreKit) {
       /*main_frame=*/true));
   expected_params = @{product_id : @"243", af_tkn : @"12345"};
   EXPECT_NSEQ(expected_params, fake_handler_.productParams);
+}
+
+// Tests that iTunes URLs do not launch StoreKit or queue an overlay prompt
+// while the tab is actively controlled by the actor, and resume normal handling
+// once paused or inactive.
+TEST_F(ITunesUrlsHandlerTabHelperTest, DoesNotHandleUrlWhileActorControlled) {
+  ActorTabHelper::CreateForWebState(&web_state_);
+  ActorTabHelper* actor_tab_helper = ActorTabHelper::FromWebState(&web_state_);
+  ASSERT_NE(nullptr, actor_tab_helper);
+
+  NSString* const kAppStoreUrl =
+      @"https://apps.apple.com/us/app/linkedin/id288429040";
+
+  actor_tab_helper->SetControlState(actor::ActorControlState::kActorControlled);
+  EXPECT_FALSE(VerifyStoreKitLaunched(kAppStoreUrl, /*main_frame=*/true));
+
+  // Verify the off-the-record confirmation overlay is also suppressed while
+  // actor-controlled.
+  web_state_.SetBrowserState(profile_->GetOffTheRecordProfile());
+  EXPECT_FALSE(VerifyStoreKitLaunched(kAppStoreUrl, /*main_frame=*/true));
+  OverlayRequestQueue* queue = GetOverlayQueue();
+  ASSERT_TRUE(queue);
+  EXPECT_EQ(0U, queue->size());
+
+  // Restore regular profile and verify pausing (user takeover) and stopping
+  // restore normal StoreKit handling.
+  web_state_.SetBrowserState(profile_->GetOriginalProfile());
+  actor_tab_helper->SetControlState(actor::ActorControlState::kUserControlled);
+  EXPECT_TRUE(VerifyStoreKitLaunched(kAppStoreUrl, /*main_frame=*/true));
+
+  actor_tab_helper->SetControlState(actor::ActorControlState::kInactive);
+  EXPECT_TRUE(VerifyStoreKitLaunched(kAppStoreUrl, /*main_frame=*/true));
 }

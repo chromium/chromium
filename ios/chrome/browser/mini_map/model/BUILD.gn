@@ -14,6 +14,7 @@ source_set("model") {
   deps = [
     "//components/google/core/common",
     "//ios/chrome/browser/download/model",
+    "//ios/chrome/browser/intelligence/actor/model:tab_helper",
     "//ios/chrome/browser/search_engines/model",
     "//ios/chrome/browser/shared/model/prefs:pref_names",
     "//ios/chrome/browser/shared/model/profile",
@@ -45,6 +46,8 @@ source_set("unit_tests") {
     "//components/signin/public/identity_manager:test_support",
     "//components/sync_preferences:test_support",
     "//ios/chrome/browser/download/model",
+    "//ios/chrome/browser/intelligence/actor/model:tab_helper",
+    "//ios/chrome/browser/intelligence/actor/public:actor_control_state",
     "//ios/chrome/browser/search_engines/model:template_url_service_factory",
     "//ios/chrome/browser/shared/model/prefs:pref_names",
     "//ios/chrome/browser/shared/model/profile/test",
