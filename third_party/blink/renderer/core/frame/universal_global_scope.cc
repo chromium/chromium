@@ -9,12 +9,9 @@
 #include "third_party/blink/renderer/bindings/core/v8/serialization/post_message_helper.h"
 #include "third_party/blink/renderer/bindings/core/v8/serialization/unpacked_serialized_script_value.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_script_runner.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_void_function.h"
-#include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/messaging/message_port.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
-#include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/base64.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_utf8_adaptor.h"
 
@@ -59,12 +56,6 @@ String UniversalGlobalScope::atob(const String& encoded_string,
   }
 
   return String(out);
-}
-
-void UniversalGlobalScope::queueMicrotask(V8VoidFunction* callback) {
-  GetExecutionContext()->GetAgent()->event_loop()->EnqueueMicrotask(
-      BindOnce(&V8VoidFunction::InvokeAndReportException,
-               WrapPersistent(callback), nullptr));
 }
 
 ScriptValue UniversalGlobalScope::structuredClone(

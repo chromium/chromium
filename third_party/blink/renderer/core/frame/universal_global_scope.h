@@ -13,7 +13,6 @@
 namespace blink {
 
 class ExceptionState;
-class V8VoidFunction;
 class StructuredSerializeOptions;
 class ScriptState;
 class ScriptValue;
@@ -23,8 +22,6 @@ class CORE_EXPORT UniversalGlobalScope
  public:
   String btoa(const String& string_to_encode, ExceptionState&);
   String atob(const String& encoded_string, ExceptionState&);
-
-  void queueMicrotask(V8VoidFunction*);
 
   ScriptValue structuredClone(ScriptState*,
                               const ScriptValue& message,
