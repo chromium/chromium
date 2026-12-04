@@ -22,7 +22,7 @@ import {TestToolbarBrowserProxy} from './test_contextual_tasks_browser_proxy.js'
 
 // clang-format off
 // <if expr="not is_android">
-import {LhsChipIdentifier} from 'chrome://contextual-tasks/toolbar_ui_api_data_model.mojom-webui.js';
+import {LhsChipIdentifier, PermissionChipTheme} from 'chrome://contextual-tasks/toolbar_ui_api_data_model.mojom-webui.js';
 
 import {createFakePermissionChip as createFakeChip} from './test_contextual_tasks_browser_proxy.js';
 import type {TestContextualTasksToolbarUiService} from './test_contextual_tasks_browser_proxy.js';
@@ -1404,6 +1404,140 @@ suite('TopToolbarTest', () => {
           const chipToTitleGap = titleEl.getBoundingClientRect().left -
               requestChip.getBoundingClientRect().right;
           assertEquals(12, Math.round(chipToTitleGap));
+        });
+
+    test(
+        'applies contrasting chip pill styles and keeps action buttons in' +
+            ' bounds when expanded chip overflows narrow toolbar',
+        async () => {
+          topToolbar.style.width = '220px';
+          topToolbar.title = 'Sample thread title';
+          topToolbar.isAimEligible = true;
+          topToolbar.isAiPage = false;
+          await microtasksFinished();
+
+          const topRow =
+              topToolbar.shadowRoot.querySelector<HTMLElement>('#top-row')!;
+          const dashboard =
+              topRow.querySelector<HTMLElement>('permission-dashboard')!;
+
+          // Show both a blocked activity indicator chip and a request chip with
+          // divider cutout.
+          topToolbar.permissionDashboardState = {
+            indicatorChip: createFakeChip({
+              isVisible: true,
+              isFullyCollapsed: true,
+              iconName: 'webui-toolbar-shared:videocam_off',
+              theme: PermissionChipTheme.kBlockedActivityIndicator,
+            }),
+            requestChip: createFakeChip({
+              isVisible: true,
+              isFullyCollapsed: true,
+              iconName: 'webui-toolbar-shared:mic',
+              theme: PermissionChipTheme.kNormalVisibility,
+            }),
+            isDividerVisible: true,
+          };
+          await microtasksFinished();
+
+          assertEquals(
+              '',
+              getComputedStyle(dashboard)
+                  .getPropertyValue('--chip-box-shadow')
+                  .trim());
+          assertTrue(!!dashboard.shadowRoot);
+          const indicatorChip = dashboard.shadowRoot.querySelector<HTMLElement>(
+              '#indicator-chip')!;
+          const requestChip =
+              dashboard.shadowRoot.querySelector<HTMLElement>('#request-chip')!;
+          assertTrue(requestChip.hasAttribute('has-divider'));
+
+          const innerIndicatorButton =
+              indicatorChip.shadowRoot!.querySelector<HTMLElement>('#chip')!;
+          const innerRequestButton =
+              requestChip.shadowRoot!.querySelector<HTMLElement>('#chip')!;
+          const testChipBgColor = 'rgb(18, 52, 86)';
+          document.body.style.setProperty(
+              '--color-sys-omnibox-container', testChipBgColor);
+          try {
+            if (window.matchMedia('(prefers-color-scheme: light)').matches) {
+              assertEquals(
+                  testChipBgColor,
+                  getComputedStyle(innerIndicatorButton).backgroundColor);
+              assertEquals(
+                  testChipBgColor,
+                  getComputedStyle(innerRequestButton).backgroundColor);
+            } else {
+              assertEquals(
+                  '',
+                  getComputedStyle(dashboard)
+                      .getPropertyValue('--color-omnibox-chip-background')
+                      .trim());
+            }
+          } finally {
+            document.body.style.removeProperty('--color-sys-omnibox-container');
+          }
+
+          // Expand request chip with a long label that exceeds the 220px
+          // toolbar width and verify the chip pill shrinks and ellipsizes
+          // cleanly while keeping overflow and close buttons in bounds.
+          toolbarUiService.resetResolver('onChipExpandAnimationEnded');
+          topToolbar.permissionDashboardState = {
+            indicatorChip: createFakeChip({
+              isVisible: true,
+              isFullyCollapsed: true,
+              iconName: 'webui-toolbar-shared:videocam_off',
+              theme: PermissionChipTheme.kBlockedActivityIndicator,
+            }),
+            requestChip: createFakeChip({
+              isVisible: true,
+              isFullyCollapsed: false,
+              iconName: 'webui-toolbar-shared:mic',
+              theme: PermissionChipTheme.kNormalVisibility,
+              message:
+                  'Very long permission request label that exceeds toolbar width',
+            }),
+            isDividerVisible: true,
+          };
+          await toolbarUiService.whenCalled('onChipExpandAnimationEnded');
+          await microtasksFinished();
+
+          const messageEl =
+              requestChip.shadowRoot!.querySelector<HTMLElement>('#message')!;
+          innerRequestButton.style.transition = 'none';
+          messageEl.style.transition = 'none';
+          const actionButtons =
+              topRow.querySelector<HTMLElement>('.top-toolbar-action-buttons')!;
+          const overflowButton =
+              topToolbar.shadowRoot.querySelector<HTMLElement>(
+                  '#overflowMenuButton')!;
+          assertFalse(overflowButton.hidden);
+          const topRowRight = topRow.getBoundingClientRect().right;
+          const dashboardRight = dashboard.getBoundingClientRect().right;
+          const innerButtonRight =
+              innerRequestButton.getBoundingClientRect().right;
+          const messageRight = messageEl.getBoundingClientRect().right;
+          const actionButtonsLeft = actionButtons.getBoundingClientRect().left;
+          const overflowLeft = overflowButton.getBoundingClientRect().left;
+          const overflowRight = overflowButton.getBoundingClientRect().right;
+          const closeLeft =
+              topToolbar.$.closeButton.getBoundingClientRect().left;
+          const closeRight =
+              topToolbar.$.closeButton.getBoundingClientRect().right;
+          assertEquals(
+              24, Math.round(indicatorChip.getBoundingClientRect().width));
+          assertTrue(innerButtonRight <= dashboardRight + 1);
+          assertTrue(messageRight < innerButtonRight);
+          assertTrue(messageEl.clientWidth > 0);
+          assertTrue(messageEl.scrollWidth > messageEl.clientWidth);
+          assertEquals(12, Math.round(actionButtonsLeft - dashboardRight));
+          assertTrue(overflowButton.getBoundingClientRect().width > 0);
+          assertTrue(
+              topToolbar.$.closeButton.getBoundingClientRect().width > 0);
+          assertTrue(dashboardRight <= actionButtonsLeft + 1);
+          assertTrue(dashboardRight <= overflowLeft + 1);
+          assertTrue(overflowRight <= closeLeft + 1);
+          assertTrue(closeRight <= topRowRight + 1);
         });
   });
   // </if>

@@ -13,10 +13,13 @@
 
 :host {
   display: inline-flex;
-  /* Prevent parent flex containers from squishing the chip. The chip's minimum
-   * size should be min(intrinsic width, animated max-width). */
-  flex-shrink: 0;
+  /* Allow parent flex containers that opt into shrinking (such as narrow side
+   * panel toolbars) to compress expanded chips so #message ellipsizes inside
+   * the pill. Containers like <location-bar> keep flex-shrink: 0 on
+   * <permission-dashboard>, preserving full intrinsic width there. */
+  flex-shrink: 1;
   interpolate-size: allow-keywords;
+  min-width: 0;
 
   /* The distance the divider spans. In C++: kLocationBarChipPadding + 2px. */
   --divider-overlap: calc(var(--location-bar-chip-padding) + 2px);
@@ -24,6 +27,12 @@
   /* Matches the C++ expand/collapse duration in ChipController. */
   --chip-expand-duration: 350ms;
   --chip-collapse-duration: 250ms;
+}
+
+:host([visible]) {
+  min-width: calc(
+      var(--location-bar-chip-icon-size) +
+      var(--location-bar-chip-padding) * 2);
 }
 
 #chip {
@@ -147,6 +156,7 @@
 #message {
   display: inline-block;
   interpolate-size: allow-keywords;
+  min-width: 0;
   /* text-box: trim-both removes half-leading to properly center the text with
    * the icon due to how CSS lays out text with font-metric leading. Trimming
    * the box down to cap height and baseline causes glyph ascenders and
@@ -193,6 +203,12 @@
    * request_chip_ has a left margin of -6px. This places the request chip
    * exactly 2px inside the indicator chip. */
   margin-inline-start: -2px;
+}
+
+:host([visible][has-divider]) {
+  min-width: calc(
+      var(--location-bar-chip-icon-size) +
+      var(--location-bar-chip-padding) * 2 + var(--divider-overlap));
 }
 
 :host([has-divider]) #chip {
