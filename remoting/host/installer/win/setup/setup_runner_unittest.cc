@@ -9,13 +9,17 @@
 #include <optional>
 #include <string>
 
+#include "base/base_paths_win.h"
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/process/process_info.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/file_path_reparse_point_win.h"
+#include "base/test/scoped_path_override.h"
 #include "base/test/test_reg_util_win.h"
 #include "base/unguessable_token.h"
 #include "base/win/scoped_handle.h"
@@ -102,9 +106,17 @@ class FakeServiceManager : public ServiceManager {
 class SetupRunnerTest : public testing::Test {
  protected:
   void SetUp() override {
+    if (!base::IsCurrentProcessElevated()) {
+      GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+    }
     ASSERT_NO_FATAL_FAILURE(
         registry_override_manager_.OverrideRegistry(HKEY_LOCAL_MACHINE));
     ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
+    // The configuration directory must be below `%ProgramData%`, so redirect
+    // it to the temporary directory.
+    program_data_override_.emplace(base::DIR_COMMON_APP_DATA,
+                                   temp_dir_.GetPath(), /*is_absolute=*/true,
+                                   /*create=*/false);
     config_.source_dir = temp_dir_.GetPath().Append(L"source");
     config_.install_dir = temp_dir_.GetPath().Append(L"install");
     config_.host_config_path =
@@ -139,6 +151,7 @@ class SetupRunnerTest : public testing::Test {
 
   registry_util::RegistryOverrideManager registry_override_manager_;
   base::ScopedTempDir temp_dir_;
+  std::optional<base::ScopedPathOverride> program_data_override_;
   SetupConfig config_;
   FakeServiceManager fake_service_manager_;
 };
@@ -160,6 +173,7 @@ TEST_F(SetupRunnerTest, InstallWhenHostIdleRunsFullInstallPipeline) {
   EXPECT_TRUE(fake_service_manager_.install_called());
   EXPECT_TRUE(fake_service_manager_.start_called());
   EXPECT_TRUE(base::PathExists(config_.install_dir.Append(kHostBinaryName)));
+  EXPECT_TRUE(base::DirectoryExists(config_.host_config_path.DirName()));
 }
 
 TEST_F(SetupRunnerTest, DefaultNoSwitchRunsInstallPipeline) {
@@ -169,6 +183,7 @@ TEST_F(SetupRunnerTest, DefaultNoSwitchRunsInstallPipeline) {
   EXPECT_TRUE(fake_service_manager_.install_called());
   EXPECT_TRUE(fake_service_manager_.start_called());
   EXPECT_TRUE(base::PathExists(config_.install_dir.Append(kHostBinaryName)));
+  EXPECT_TRUE(base::DirectoryExists(config_.host_config_path.DirName()));
 }
 
 TEST_F(SetupRunnerTest, UpdateWhenSessionActiveRunsUpdatePendingPipeline) {
@@ -193,6 +208,7 @@ TEST_F(SetupRunnerTest, UpdateWhenSessionActiveRunsUpdatePendingPipeline) {
   EXPECT_EQ(::WaitForSingleObject(update_pending_event.Get(), 0),
             static_cast<DWORD>(WAIT_OBJECT_0));
   EXPECT_TRUE(base::PathExists(config_.install_dir.Append(kHostBinaryName)));
+  EXPECT_TRUE(base::DirectoryExists(config_.host_config_path.DirName()));
 }
 
 TEST_F(SetupRunnerTest, InstallFailureRollsBackAndReturnsInstallFailed) {
@@ -205,6 +221,62 @@ TEST_F(SetupRunnerTest, InstallFailureRollsBackAndReturnsInstallFailed) {
             SetupExitCode::kInstallFailed);
   EXPECT_TRUE(fake_service_manager_.uninstall_called());
   EXPECT_FALSE(base::PathExists(config_.install_dir.Append(kHostBinaryName)));
+  EXPECT_FALSE(base::DirectoryExists(config_.host_config_path.DirName()));
+}
+
+TEST_F(SetupRunnerTest, InstallFailsWhenConfigDirectoryIsReparsePoint) {
+  base::ScopedTempDir target_dir;
+  ASSERT_TRUE(target_dir.CreateUniqueTempDir());
+
+  base::FilePath config_dir = config_.host_config_path.DirName();
+  ASSERT_TRUE(base::CreateDirectory(config_dir));
+  std::optional<base::test::FilePathReparsePoint> reparse_point =
+      base::test::FilePathReparsePoint::Create(config_dir,
+                                               target_dir.GetPath());
+  ASSERT_TRUE(reparse_point.has_value());
+
+  base::CommandLine cmd_line(base::CommandLine::NO_PROGRAM);
+  cmd_line.AppendSwitch(kInstallSwitch);
+
+  EXPECT_EQ(RunSetupWithConfig(cmd_line, config_),
+            SetupExitCode::kInstallFailed);
+  EXPECT_FALSE(fake_service_manager_.install_called());
+  EXPECT_FALSE(fake_service_manager_.start_called());
+  EXPECT_FALSE(base::DirectoryExists(config_.install_dir));
+}
+
+TEST_F(SetupRunnerTest,
+       UpdateWhenSessionActiveFailsWhenConfigDirectoryIsReparsePoint) {
+  base::win::ScopedHandle session_event(
+      ::CreateEventW(nullptr, /*bManualReset=*/TRUE, /*bInitialState=*/TRUE,
+                     config_.session_active_event_name.c_str()));
+  ASSERT_TRUE(session_event.is_valid());
+
+  base::win::ScopedHandle update_pending_event(
+      ::CreateEventW(nullptr, /*bManualReset=*/TRUE, /*bInitialState=*/FALSE,
+                     config_.update_pending_event_name.c_str()));
+  ASSERT_TRUE(update_pending_event.is_valid());
+
+  fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
+
+  base::ScopedTempDir target_dir;
+  ASSERT_TRUE(target_dir.CreateUniqueTempDir());
+  base::FilePath config_dir = config_.host_config_path.DirName();
+  ASSERT_TRUE(base::CreateDirectory(config_dir));
+  std::optional<base::test::FilePathReparsePoint> reparse_point =
+      base::test::FilePathReparsePoint::Create(config_dir,
+                                               target_dir.GetPath());
+  ASSERT_TRUE(reparse_point.has_value());
+
+  base::CommandLine cmd_line(base::CommandLine::NO_PROGRAM);
+  cmd_line.AppendSwitch(kInstallSwitch);
+
+  EXPECT_EQ(RunSetupWithConfig(cmd_line, config_),
+            SetupExitCode::kInstallFailed);
+  EXPECT_FALSE(fake_service_manager_.stop_called());
+  EXPECT_EQ(::WaitForSingleObject(update_pending_event.Get(), 0),
+            static_cast<DWORD>(WAIT_TIMEOUT));
+  EXPECT_FALSE(base::DirectoryExists(config_.install_dir));
 }
 
 TEST_F(SetupRunnerTest, UninstallRemovesFilesAndService) {

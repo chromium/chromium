@@ -5,13 +5,14 @@
 #ifndef REMOTING_HOST_INSTALLER_WIN_SETUP_FILE_WORK_ITEMS_H_
 #define REMOTING_HOST_INSTALLER_WIN_SETUP_FILE_WORK_ITEMS_H_
 
-// Chrome Remote Desktop product-specific payload file `WorkItem`s for the
-// Windows host installer.
+// Chrome Remote Desktop product-specific filesystem `WorkItem`s for the Windows
+// host installer.
 //
 // What belongs here:
-// - `DeployFilesWorkItem` and `DeleteFilesWorkItem`, which deploy and remove
-//   the CRD payload file set (`kPayloadFiles`) using the generic file
-//   primitives in `file_util.{h,cc}`.
+// - Transactional `WorkItem` implementations that manage CRD-specific
+//   directories and payload files (such as securing the host configuration
+//   directory or deploying and removing the CRD payload file set) using the
+//   generic file primitives in `file_util.{h,cc}`.
 //
 // What does NOT belong here:
 // - Generic, product-agnostic file operation primitives or test injection
@@ -27,6 +28,28 @@
 #include "remoting/host/installer/win/setup/installer_constants.h"
 
 namespace remoting::installer {
+
+// A WorkItem that creates (if missing) and hardens the host configuration
+// directory in `%ProgramData%` (as well as any intermediate parent directories
+// below `%ProgramData%`, such as `%ProgramData%\Google`), rejecting reparse
+// points below `%ProgramData%`, setting Owner/Group to Built-in Administrators
+// with a protected DACL, tightening permissive DACLs on existing admin/system
+// files, and removing any untrusted pre-planted entries. On rollback, removes
+// any newly created directories in reverse creation order if still empty.
+class SecureConfigDirWorkItem : public WorkItem {
+ public:
+  explicit SecureConfigDirWorkItem(const base::FilePath& config_dir);
+  SecureConfigDirWorkItem(const SecureConfigDirWorkItem&) = delete;
+  SecureConfigDirWorkItem& operator=(const SecureConfigDirWorkItem&) = delete;
+  ~SecureConfigDirWorkItem() override;
+
+ private:
+  bool DoImpl() override;
+  void RollbackImpl() override;
+
+  base::FilePath config_dir_;
+  std::vector<base::FilePath> created_dirs_;
+};
 
 // A WorkItem that deploys payload files from `source_dir` into `install_dir`.
 // If destination files are in use, they are staged with staged renaming (.old)

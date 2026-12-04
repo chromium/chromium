@@ -21,9 +21,30 @@
 #include "base/files/file_util.h"
 #include "base/logging.h"
 #include "base/threading/scoped_blocking_call.h"
+#include "remoting/host/installer/win/setup/config_dir_security.h"
 #include "remoting/host/installer/win/setup/file_util.h"
 
 namespace remoting::installer {
+
+SecureConfigDirWorkItem::SecureConfigDirWorkItem(
+    const base::FilePath& config_dir)
+    : config_dir_(config_dir) {}
+
+SecureConfigDirWorkItem::~SecureConfigDirWorkItem() = default;
+
+bool SecureConfigDirWorkItem::DoImpl() {
+  return SecureConfigDirectory(config_dir_, &created_dirs_);
+}
+
+void SecureConfigDirWorkItem::RollbackImpl() {
+  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                base::BlockingType::MAY_BLOCK);
+
+  for (const auto& dir : base::Reversed(created_dirs_)) {
+    ::RemoveDirectoryW(dir.value().c_str());
+  }
+  created_dirs_.clear();
+}
 
 DeployFilesWorkItem::DeployFilesWorkItem(
     const base::FilePath& source_dir,

@@ -6,17 +6,28 @@
 
 #include <windows.h>
 
+#include <aclapi.h>
+
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "base/base_paths_win.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/process/process_info.h"
+#include "base/test/file_path_reparse_point_win.h"
+#include "base/test/scoped_path_override.h"
+#include "base/test/test_reg_util_win.h"
+#include "base/win/scoped_handle.h"
+#include "base/win/scoped_localalloc.h"
 #include "remoting/host/installer/win/setup/file_util.h"
 #include "remoting/host/installer/win/setup/installer_constants.h"
+#include "remoting/host/win/security_descriptor.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace remoting::installer {
@@ -35,12 +46,41 @@ inline constexpr auto kSingleCorePayload = std::to_array<const wchar_t*>({
     kTestBinary2,
 });
 
+void ExpectAdminOwnedAndProtectedDacl(const base::FilePath& path) {
+  PSID owner_sid = nullptr;
+  PACL dacl = nullptr;
+  PSECURITY_DESCRIPTOR raw_sd = nullptr;
+  ASSERT_EQ(
+      ::GetNamedSecurityInfoW(
+          path.value().c_str(), SE_FILE_OBJECT,
+          OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION, &owner_sid,
+          /*ppsidGroup=*/nullptr, &dacl, /*ppSacl=*/nullptr, &raw_sd),
+      static_cast<DWORD>(ERROR_SUCCESS));
+  base::win::ScopedLocalAlloc scoped_sd = base::win::TakeLocalAlloc(raw_sd);
+  ASSERT_NE(owner_sid, nullptr);
+  ASSERT_NE(dacl, nullptr);
+  EXPECT_TRUE(::IsWellKnownSid(owner_sid, WinBuiltinAdministratorsSid));
+
+  SECURITY_DESCRIPTOR_CONTROL control = 0;
+  DWORD revision = 0;
+  ASSERT_TRUE(
+      ::GetSecurityDescriptorControl(scoped_sd.get(), &control, &revision));
+  EXPECT_NE(control & SE_DACL_PROTECTED, 0);
+}
+
 }  // namespace
 
 class FileWorkItemsTest : public testing::Test {
  protected:
   void SetUp() override {
+    ASSERT_NO_FATAL_FAILURE(
+        registry_override_manager_.OverrideRegistry(HKEY_LOCAL_MACHINE));
     ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
+    // `SecureConfigDirWorkItem` only accepts directories below
+    // `%ProgramData%`, so redirect it to the temporary directory.
+    program_data_override_.emplace(base::DIR_COMMON_APP_DATA,
+                                   temp_dir_.GetPath(), /*is_absolute=*/true,
+                                   /*create=*/false);
     source_dir_ = temp_dir_.GetPath().Append(L"source");
     install_dir_ = temp_dir_.GetPath().Append(L"install");
 
@@ -66,7 +106,9 @@ class FileWorkItemsTest : public testing::Test {
     SetMoveFileExCallbackForTesting(MoveFileExCallback());
   }
 
+  registry_util::RegistryOverrideManager registry_override_manager_;
   base::ScopedTempDir temp_dir_;
+  std::optional<base::ScopedPathOverride> program_data_override_;
   base::FilePath source_dir_;
   base::FilePath install_dir_;
   std::vector<base::FilePath> reboot_deleted_files_;
@@ -313,6 +355,93 @@ TEST_F(FileWorkItemsTest,
   EXPECT_TRUE(base::PathExists(installed_file));
 
   locked_file.Close();
+}
+
+// Note: Windows CQ bots (`win-rel`) execute Swarming tasks with UAC disabled
+// (`EnableLUA=0`), so `base::IsCurrentProcessElevated()` is true on CQ.
+TEST_F(FileWorkItemsTest,
+       SecureConfigDirWorkItem_CreatesDirectoriesAndRollsBackInReverseOrder) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  base::FilePath fake_program_data =
+      temp_dir_.GetPath().Append(L"fake_program_data");
+  ASSERT_TRUE(base::CreateDirectory(fake_program_data));
+  base::ScopedPathOverride program_data_override(
+      base::DIR_COMMON_APP_DATA, fake_program_data, /*is_absolute=*/true,
+      /*create=*/false);
+
+  base::FilePath vendor_dir = fake_program_data.Append(L"Google");
+  base::FilePath crd_config_dir = vendor_dir.Append(L"Chrome Remote Desktop");
+  SecureConfigDirWorkItem item(crd_config_dir);
+
+  ASSERT_TRUE(item.Do());
+  EXPECT_TRUE(base::DirectoryExists(vendor_dir));
+  EXPECT_TRUE(base::DirectoryExists(crd_config_dir));
+  ASSERT_NO_FATAL_FAILURE(ExpectAdminOwnedAndProtectedDacl(vendor_dir));
+  ASSERT_NO_FATAL_FAILURE(ExpectAdminOwnedAndProtectedDacl(crd_config_dir));
+
+  item.Rollback();
+  EXPECT_FALSE(base::DirectoryExists(crd_config_dir));
+  EXPECT_FALSE(base::DirectoryExists(vendor_dir));
+}
+
+TEST_F(FileWorkItemsTest,
+       SecureConfigDirWorkItem_RollbackPreservesPreExistingDirectory) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  // A pre-existing configuration directory containing a `BA`-owned config file.
+  // `SecureConfigDirectory()` replaces unrecorded pre-existing directories
+  // while preserving trusted files, and omits replaced pre-existing directories
+  // from `out_created_dirs`, so `Rollback()` must leave both `config_dir` and
+  // `trusted_file` intact.
+  base::FilePath config_dir = temp_dir_.GetPath().Append(L"precreated_config");
+  ScopedSd config_dir_sd =
+      ConvertSddlToSd("O:BAG:BAD:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)");
+  ASSERT_TRUE(config_dir_sd);
+  SECURITY_ATTRIBUTES config_dir_sa = {sizeof(config_dir_sa),
+                                       config_dir_sd.get(), FALSE};
+  ASSERT_TRUE(::CreateDirectoryW(config_dir.value().c_str(), &config_dir_sa));
+
+  base::FilePath trusted_file = config_dir.Append(L"host_unprivileged.json");
+  ScopedSd trusted_sd = ConvertSddlToSd("O:BAG:BAD:(A;;GA;;;BA)(A;;GA;;;SY)");
+  ASSERT_TRUE(trusted_sd);
+  SECURITY_ATTRIBUTES trusted_sa = {sizeof(trusted_sa), trusted_sd.get(),
+                                    FALSE};
+  {
+    base::win::ScopedHandle h(
+        ::CreateFileW(trusted_file.value().c_str(), GENERIC_WRITE, 0,
+                      &trusted_sa, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr));
+    ASSERT_TRUE(h.is_valid());
+  }
+
+  SecureConfigDirWorkItem item(config_dir);
+  ASSERT_TRUE(item.Do());
+  EXPECT_TRUE(base::PathExists(trusted_file));
+
+  item.Rollback();
+  EXPECT_TRUE(base::DirectoryExists(config_dir));
+  EXPECT_TRUE(base::PathExists(trusted_file));
+}
+
+TEST_F(FileWorkItemsTest,
+       SecureConfigDirWorkItem_FailsWhenConfigDirIsReparsePoint) {
+  base::ScopedTempDir target_dir;
+  ASSERT_TRUE(target_dir.CreateUniqueTempDir());
+
+  base::FilePath junction_dir = temp_dir_.GetPath().Append(L"junction_config");
+  ASSERT_TRUE(base::CreateDirectory(junction_dir));
+
+  std::optional<base::test::FilePathReparsePoint> reparse_point =
+      base::test::FilePathReparsePoint::Create(junction_dir,
+                                               target_dir.GetPath());
+  ASSERT_TRUE(reparse_point.has_value());
+
+  SecureConfigDirWorkItem item(junction_dir);
+  EXPECT_FALSE(item.Do());
 }
 
 }  // namespace remoting::installer

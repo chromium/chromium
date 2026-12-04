@@ -10,12 +10,15 @@
 #include <optional>
 #include <string>
 
+#include "base/base_paths_win.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/process/process_info.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/scoped_path_override.h"
 #include "base/test/test_reg_util_win.h"
 #include "base/unguessable_token.h"
 #include "base/win/scoped_handle.h"
@@ -104,9 +107,17 @@ class FakeServiceManager : public ServiceManager {
 class SetupWorkItemsTest : public testing::Test {
  protected:
   void SetUp() override {
+    if (!base::IsCurrentProcessElevated()) {
+      GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+    }
     ASSERT_NO_FATAL_FAILURE(
         registry_override_manager_.OverrideRegistry(HKEY_LOCAL_MACHINE));
     ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
+    // The configuration directory must be below `%ProgramData%`, so redirect
+    // it to the temporary directory.
+    program_data_override_.emplace(base::DIR_COMMON_APP_DATA,
+                                   temp_dir_.GetPath(), /*is_absolute=*/true,
+                                   /*create=*/false);
     source_dir_ = temp_dir_.GetPath().Append(L"source");
     install_dir_ = temp_dir_.GetPath().Append(L"install");
     config_dir_ = temp_dir_.GetPath().Append(L"config");
@@ -138,6 +149,7 @@ class SetupWorkItemsTest : public testing::Test {
 
   registry_util::RegistryOverrideManager registry_override_manager_;
   base::ScopedTempDir temp_dir_;
+  std::optional<base::ScopedPathOverride> program_data_override_;
   base::FilePath source_dir_;
   base::FilePath install_dir_;
   base::FilePath config_dir_;
