@@ -8,6 +8,9 @@
 
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/metrics/user_metrics.h"
+#include "base/metrics/user_metrics_action.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -174,6 +177,47 @@ void ReportPrintSettingsStats(const base::DictValue& print_settings,
 void ReportUserActionHistogram(UserActionBuckets event) {
   // Use macro because this histogram is called multiple times in succession.
   UMA_HISTOGRAM_ENUMERATION("PrintPreview.UserAction", event);
+
+  switch (event) {
+    case UserActionBuckets::kPrintToPrinter:
+      base::RecordAction(
+          base::UserMetricsAction("PrintPreview.PrintToPrinter"));
+      return;
+    case UserActionBuckets::kPrintToPdf:
+      base::RecordAction(base::UserMetricsAction("PrintPreview.PrintToPdf"));
+      return;
+    case UserActionBuckets::kCancel:
+      base::RecordAction(base::UserMetricsAction("PrintPreview.Cancel"));
+      return;
+    case UserActionBuckets::kFallbackToAdvancedSettingsDialog:
+      base::RecordAction(
+          base::UserMetricsAction("PrintPreview.SystemDialogOpened"));
+      return;
+    case UserActionBuckets::kPreviewFailed:
+      base::RecordAction(base::UserMetricsAction("PrintPreview.PreviewFailed"));
+      return;
+    case UserActionBuckets::kPreviewStarted:
+      base::RecordAction(
+          base::UserMetricsAction("PrintPreview.PreviewStarted"));
+      return;
+    case UserActionBuckets::kInitiatorClosed:
+      base::RecordAction(
+          base::UserMetricsAction("PrintPreview.InitiatorClosed"));
+      return;
+    case UserActionBuckets::kPrintWithExtension:
+      base::RecordAction(
+          base::UserMetricsAction("PrintPreview.PrintWithExtension"));
+      return;
+    case UserActionBuckets::kOpenInMacPreview:
+      base::RecordAction(
+          base::UserMetricsAction("PrintPreview.OpenInMacPreview"));
+      return;
+    case UserActionBuckets::kPrintToGoogleDriveCros:
+      base::RecordAction(
+          base::UserMetricsAction("PrintPreview.PrintToGoogleDriveCros"));
+      return;
+  }
+  NOTREACHED();
 }
 
 void RecordGetPrintersTimeHistogram(mojom::PrinterType printer_type,

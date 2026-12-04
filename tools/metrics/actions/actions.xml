@@ -31290,6 +31290,98 @@ should be able to be added at any place in this file.
   <description>Please enter the description of this user action.</description>
 </action>
 
+<action name="PrintPreview.Cancel">
+  <owner>sbirch@google.com</owner>
+  <owner>thestig@chromium.org</owner>
+  <description>
+    Recorded when the user cancels or closes the Print Preview dialog without
+    printing. Mirrors PrintPreview.UserAction kCancel.
+  </description>
+</action>
+
+<action name="PrintPreview.InitiatorClosed" not_user_triggered="true">
+  <owner>sbirch@google.com</owner>
+  <owner>thestig@chromium.org</owner>
+  <description>
+    Recorded when the initiator tab is closed while Print Preview is open.
+    Mirrors PrintPreview.UserAction kInitiatorClosed.
+  </description>
+</action>
+
+<action name="PrintPreview.OpenInMacPreview">
+  <owner>sbirch@google.com</owner>
+  <owner>thestig@chromium.org</owner>
+  <description>
+    Recorded on macOS when the user chooses to open the document in the macOS
+    Preview app from Print Preview. Mirrors PrintPreview.UserAction
+    kOpenInMacPreview.
+  </description>
+</action>
+
+<action name="PrintPreview.PreviewFailed" not_user_triggered="true">
+  <owner>sbirch@google.com</owner>
+  <owner>thestig@chromium.org</owner>
+  <description>
+    Recorded once per Print Preview session when preview generation fails.
+    Mirrors PrintPreview.UserAction kPreviewFailed.
+  </description>
+</action>
+
+<action name="PrintPreview.PreviewStarted">
+  <owner>sbirch@google.com</owner>
+  <owner>thestig@chromium.org</owner>
+  <description>
+    Recorded when the Print Preview dialog opens and initializes its handler.
+    Mirrors PrintPreview.UserAction kPreviewStarted.
+  </description>
+</action>
+
+<action name="PrintPreview.PrintToGoogleDriveCros">
+  <owner>sbirch@google.com</owner>
+  <owner>thestig@chromium.org</owner>
+  <description>
+    Recorded on ChromeOS when the user commits a print job to Save to Google
+    Drive from Print Preview. Mirrors PrintPreview.UserAction
+    kPrintToGoogleDriveCros.
+  </description>
+</action>
+
+<action name="PrintPreview.PrintToPdf">
+  <owner>sbirch@google.com</owner>
+  <owner>thestig@chromium.org</owner>
+  <description>
+    Recorded when the user commits a Save as PDF job from Print Preview. Mirrors
+    PrintPreview.UserAction kPrintToPdf.
+  </description>
+</action>
+
+<action name="PrintPreview.PrintToPrinter">
+  <owner>sbirch@google.com</owner>
+  <owner>thestig@chromium.org</owner>
+  <description>
+    Recorded when the user commits a print job to a local printer from Print
+    Preview. Mirrors PrintPreview.UserAction kPrintToPrinter.
+  </description>
+</action>
+
+<action name="PrintPreview.PrintWithExtension">
+  <owner>sbirch@google.com</owner>
+  <owner>thestig@chromium.org</owner>
+  <description>
+    Recorded when the user commits a print job to an extension printer from
+    Print Preview. Mirrors PrintPreview.UserAction kPrintWithExtension.
+  </description>
+</action>
+
+<action name="PrintPreview.SystemDialogOpened">
+  <owner>sbirch@google.com</owner>
+  <owner>thestig@chromium.org</owner>
+  <description>
+    Recorded when the user opens the OS system print dialog from Print Preview.
+    Mirrors PrintPreview.UserAction kFallbackToAdvancedSettingsDialog.
+  </description>
+</action>
+
 <action name="PrintView_PrintDialog">
   <owner>Please list the metric's owners. Add more owner tags as needed.</owner>
   <description>Please enter the description of this user action.</description>
