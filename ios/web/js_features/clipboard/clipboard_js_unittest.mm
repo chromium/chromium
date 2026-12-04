@@ -9,6 +9,7 @@
 #import <string_view>
 
 #import "base/apple/foundation_util.h"
+#import "base/ios/ios_util.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/values.h"
@@ -248,13 +249,17 @@ TEST_P(ClipboardJsOperationTest, TestWriteAndAllow) {
 }
 
 // Tests that a single readText request can be successfully fulfilled.
-// TODO(crbug.com/559140540): Re-enable this test on device.
-#if TARGET_OS_SIMULATOR
-#define MAYBE_TestReadTextAndAllow TestReadTextAndAllow
-#else
-#define MAYBE_TestReadTextAndAllow DISABLED_TestReadTextAndAllow
-#endif
-TEST_P(ClipboardJsOperationTest, MAYBE_TestReadTextAndAllow) {
+// Skipped on iOS 26.6.x due to a WebKit regression where `evaluateJavaScript:`
+// does not record UIProcess transient user activation for clipboard reads:
+// https://github.com/WebKit/WebKit/commit/c6e788e4464624d8daf7fff185da705537d714d3
+// Fixed in iOS 27; this test can be fully re-enabled once all of the test
+// device fleet is on iOS 27+.
+TEST_P(ClipboardJsOperationTest, TestReadTextAndAllow) {
+  if (base::ios::IsRunningOnOrLater(26, 6, 0) &&
+      !base::ios::IsRunningOnIOS27OrLater()) {
+    GTEST_SKIP() << "Skipping on iOS 26.6.x due to WebKit regression.";
+  }
+
   // First, write text to the clipboard to ensure there's something to read.
   WriteText(/*text=*/"test");
   ASSERT_NO_FATAL_FAILURE(
@@ -271,13 +276,17 @@ TEST_P(ClipboardJsOperationTest, MAYBE_TestReadTextAndAllow) {
 }
 
 // Tests that a single read request can be successfully fulfilled.
-// TODO(crbug.com/559140540): Re-enable this test on device.
-#if TARGET_OS_SIMULATOR
-#define MAYBE_TestReadAndAllow TestReadAndAllow
-#else
-#define MAYBE_TestReadAndAllow DISABLED_TestReadAndAllow
-#endif
-TEST_P(ClipboardJsOperationTest, MAYBE_TestReadAndAllow) {
+// Skipped on iOS 26.6.x due to a WebKit regression where `evaluateJavaScript:`
+// does not record UIProcess transient user activation for clipboard reads:
+// https://github.com/WebKit/WebKit/commit/c6e788e4464624d8daf7fff185da705537d714d3
+// Fixed in iOS 27; this test can be fully re-enabled once all of the test
+// device fleet is on iOS 27+.
+TEST_P(ClipboardJsOperationTest, TestReadAndAllow) {
+  if (base::ios::IsRunningOnOrLater(26, 6, 0) &&
+      !base::ios::IsRunningOnIOS27OrLater()) {
+    GTEST_SKIP() << "Skipping on iOS 26.6.x due to WebKit regression.";
+  }
+
   // First, write text to the clipboard to ensure there's something to read.
   WriteText(/*text=*/"test");
   ASSERT_NO_FATAL_FAILURE(
