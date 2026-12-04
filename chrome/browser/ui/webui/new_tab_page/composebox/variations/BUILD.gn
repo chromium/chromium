@@ -15,6 +15,7 @@ source_set("variations") {
     "//chrome/browser/profiles:profile",
     "//chrome/browser/search_engines",
     "//components/contextual_search:public",
+    "//components/lens:features",
     "//components/omnibox/browser",
     "//components/omnibox/common",
     "//components/variations/service",
@@ -35,6 +36,7 @@ source_set("unit_tests") {
     "//chrome/browser/autocomplete:aim_eligibility_service",
     "//chrome/browser/search_engines",
     "//chrome/test:test_support",
+    "//components/lens:features",
     "//components/omnibox/browser:test_support",
     "//content/test:test_support",
   ]

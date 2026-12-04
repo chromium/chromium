@@ -304,6 +304,7 @@ if (!is_android) {
       "//components/contextual_tasks/public:query_contextualizer",
       "//components/contextual_tasks/public:test_support",
       "//components/infobars/content",
+      "//components/lens:features",
       "//components/omnibox/browser",
       "//components/omnibox/browser:location_bar",
       "//components/omnibox/browser:test_support",
