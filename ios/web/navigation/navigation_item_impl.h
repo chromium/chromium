@@ -27,7 +27,7 @@ class NavigationItemStorage;
 enum class NavigationInitiationType;
 
 // Implementation of NavigationItem.
-class NavigationItemImpl : public web::NavigationItem {
+class NavigationItemImpl final : public web::NavigationItem {
  public:
   // Creates a default NavigationItemImpl.
   NavigationItemImpl();

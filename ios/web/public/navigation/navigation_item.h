@@ -57,7 +57,8 @@ class NavigationItem : public base::SupportsUserData {
 
   // The actual URL of the page. For some about pages, this may be a scary
   // data: URL or something like that. Use GetVirtualURL() below for showing to
-  // the user.
+  // the user. `SetURL()` sanitizes `javascript:` URLs to `about:blank` so a
+  // `NavigationItem` never stores a `javascript:` URL.
   virtual void SetURL(const GURL& url) = 0;
   virtual const GURL& GetURL() const = 0;
 
@@ -72,6 +73,8 @@ class NavigationItem : public base::SupportsUserData {
   //
   // GetVirtualURL() will return the URL to display to the user in all cases, so
   // if there is no overridden display URL, it will return the actual one.
+  // `SetVirtualURL()` never stores a `javascript:` URL: passing one clears any
+  // virtual URL override so `GetVirtualURL()` falls back to `GetURL()`.
   virtual void SetVirtualURL(const GURL& url) = 0;
   virtual const GURL& GetVirtualURL() const = 0;
 

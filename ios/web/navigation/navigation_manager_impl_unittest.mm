@@ -3468,4 +3468,62 @@ TEST_F(NavigationManagerSerialisationTest,
   EXPECT_EQ(view_source_app_specific_url, restored_item_0->GetURL());
 }
 
+// Tests that restoring a session sanitizes `javascript:` URLs and virtual URLs
+// and only unwraps `view-source:` for valid non-app-specific `http:`/`https:`.
+TEST_F(NavigationManagerSerialisationTest,
+       RestoreSanitizesJavaScriptAndOnlyUnwrapsHttpOrHttpsViewSource) {
+  const GURL view_source_js_url("view-source:javascript:alert(1)");
+  const GURL view_source_data_url("view-source:data:text/html,hi");
+  const GURL view_source_https_url("view-source:https://example.com/path");
+
+  proto::NavigationStorage storage;
+  storage.add_items()->set_url("javascript:alert(1)");
+  proto::NavigationItemStorage* item_with_js_virtual = storage.add_items();
+  item_with_js_virtual->set_url("https://example.com/");
+  item_with_js_virtual->set_virtual_url("javascript:alert(2)");
+  storage.add_items()->set_url(view_source_js_url.spec());
+  storage.add_items()->set_url(view_source_data_url.spec());
+  storage.add_items()->set_url(view_source_https_url.spec());
+  storage.add_items()->set_url("http://www.1.com/");
+  storage.set_last_committed_item_index(5);
+
+  std::unique_ptr<web::WebStateImpl> web_state =
+      CreateWebStateImpl(web::WebState::CreateParams(GetBrowserState()));
+  std::ignore = web_state->GetView();
+
+  NavigationManagerImpl& navigation_manager =
+      web_state->GetNavigationManagerImpl();
+
+  navigation_manager.RestoreFromProto(storage);
+
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForActionTimeout, ^{
+    return navigation_manager.GetItemCount() == 6;
+  }));
+
+  NavigationItem* js_item = navigation_manager.GetItemAtIndex(0);
+  ASSERT_TRUE(js_item);
+  EXPECT_EQ(GURL(url::kAboutBlankURL), js_item->GetURL());
+  EXPECT_EQ(GURL(url::kAboutBlankURL), js_item->GetVirtualURL());
+
+  NavigationItem* virtual_js_item = navigation_manager.GetItemAtIndex(1);
+  ASSERT_TRUE(virtual_js_item);
+  EXPECT_EQ(GURL("https://example.com/"), virtual_js_item->GetURL());
+  EXPECT_EQ(GURL("https://example.com/"), virtual_js_item->GetVirtualURL());
+
+  NavigationItem* view_source_js_item = navigation_manager.GetItemAtIndex(2);
+  ASSERT_TRUE(view_source_js_item);
+  EXPECT_EQ(view_source_js_url, view_source_js_item->GetURL());
+  EXPECT_EQ(view_source_js_url, view_source_js_item->GetVirtualURL());
+
+  NavigationItem* view_source_data_item = navigation_manager.GetItemAtIndex(3);
+  ASSERT_TRUE(view_source_data_item);
+  EXPECT_EQ(view_source_data_url, view_source_data_item->GetURL());
+  EXPECT_EQ(view_source_data_url, view_source_data_item->GetVirtualURL());
+
+  NavigationItem* view_source_https_item = navigation_manager.GetItemAtIndex(4);
+  ASSERT_TRUE(view_source_https_item);
+  EXPECT_EQ(GURL("https://example.com/path"), view_source_https_item->GetURL());
+  EXPECT_EQ(view_source_https_url, view_source_https_item->GetVirtualURL());
+}
+
 }  // namespace web

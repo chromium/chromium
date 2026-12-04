@@ -22,6 +22,7 @@
 #import "ios/web/public/web_client.h"
 #import "ui/base/page_transition_types.h"
 #import "ui/gfx/text_elider.h"
+#import "url/url_constants.h"
 
 namespace web {
 namespace {
@@ -75,11 +76,14 @@ NavigationItemImpl::NavigationItemImpl(
     internal_scroll_to_text_fragment_ =
         storage.internal_scroll_to_text_fragment();
   }
-  // While the virtual URL is persisted, the original request URL and the
-  // non-virtual URL needs to be set upon NavigationItem creation. Since
-  // GetVirtualURL() returns `url_` for the non-overridden case, this will
-  // also update the virtual URL reported by this object.
-  url_ = original_request_url_ = GURL(storage.url());
+
+  // URLs are restored through `SetURL()` and `SetVirtualURL()` so they are
+  // sanitized the same way as URLs set after construction. While the virtual
+  // URL is persisted, the original request URL and the non-virtual URL need to
+  // be set upon creation; `original_request_url_` records the persisted URL
+  // before any fallback to the virtual URL below.
+  SetURL(GURL(storage.url()));
+  original_request_url_ = url_;
 
   if (!storage.security_scoped_file_resource().empty()) {
     const std::string& bytes = storage.security_scoped_file_resource();
@@ -87,17 +91,15 @@ NavigationItemImpl::NavigationItemImpl(
                                                     length:bytes.size()];
   }
 
-  // Restore the `virtual_url`. In case the `url` is invalid, it should be set
-  // to the the value saved for `virtual_url` (we never store `virtual_url` if
-  // equal to `url`, so restore to `url` only in that case).
+  // Restore the `virtual_url`. An item persisted without a valid `url` is
+  // restored from its `virtual_url` instead (`virtual_url` is never persisted
+  // when equal to `url`).
   const GURL virtual_url(storage.virtual_url());
   if (virtual_url.is_valid()) {
     if (!url_.is_valid()) {
-      url_ = virtual_url;
+      SetURL(virtual_url);
     } else {
-      if (virtual_url != url_) {
-        virtual_url_ = virtual_url;
-      }
+      SetVirtualURL(virtual_url);
     }
   }
 }
@@ -150,7 +152,11 @@ const GURL& NavigationItemImpl::GetOriginalRequestURL() const {
 }
 
 void NavigationItemImpl::SetURL(const GURL& url) {
-  url_ = url;
+  if (url.SchemeIs(url::kJavaScriptScheme)) {
+    url_ = GURL(url::kAboutBlankURL);
+  } else {
+    url_ = url;
+  }
   cached_display_title_.clear();
 }
 
@@ -167,7 +173,16 @@ const web::Referrer& NavigationItemImpl::GetReferrer() const {
 }
 
 void NavigationItemImpl::SetVirtualURL(const GURL& url) {
-  virtual_url_ = (url == url_) ? GURL() : url;
+  if (url.SchemeIs(url::kJavaScriptScheme)) {
+    virtual_url_ = GURL();
+  } else if (url == url_) {
+    // An empty `virtual_url_` means "no override": `GetVirtualURL()` falls
+    // back to `url_`, so storing a copy of `url_` would be redundant and would
+    // go stale if `url_` later changes.
+    virtual_url_ = GURL();
+  } else {
+    virtual_url_ = url;
+  }
   cached_display_title_.clear();
 }
 

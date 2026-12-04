@@ -14,6 +14,7 @@
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
+#import "url/url_constants.h"
 
 namespace web {
 namespace {
@@ -160,6 +161,27 @@ TEST_F(NavigationItemTest, VirtualURLTest) {
   item_->SetVirtualURL(new_virtual_url);
   EXPECT_EQ(new_virtual_url, item_->GetVirtualURL());
   EXPECT_EQ(original_url, item_->GetURL());
+}
+
+// Tests that `SetURL` sanitizes `javascript:` URLs to `about:blank`.
+TEST_F(NavigationItemTest, SetURLSanitizesJavaScriptScheme) {
+  item_->SetURL(GURL("javascript:alert(1)"));
+  EXPECT_EQ(GURL(url::kAboutBlankURL), item_->GetURL());
+  EXPECT_EQ(GURL(url::kAboutBlankURL), item_->GetVirtualURL());
+}
+
+// Tests that `SetVirtualURL` never stores a `javascript:` URL and clears any
+// previously set virtual URL override.
+TEST_F(NavigationItemTest, SetVirtualURLRejectsJavaScriptScheme) {
+  item_->SetURL(GURL(kItemURLString));
+  item_->SetVirtualURL(GURL("javascript:alert(1)"));
+  EXPECT_EQ(GURL(kItemURLString), item_->GetVirtualURL());
+
+  item_->SetVirtualURL(GURL("https://virtual.test/"));
+  ASSERT_EQ(GURL("https://virtual.test/"), item_->GetVirtualURL());
+
+  item_->SetVirtualURL(GURL("javascript:alert(2)"));
+  EXPECT_EQ(GURL(kItemURLString), item_->GetVirtualURL());
 }
 
 // Tests the getter and setter for the text fragment.
@@ -391,6 +413,52 @@ TEST_F(NavigationItemTest, DecodeBlobScheme) {
   NavigationItemImpl navigation_item(storage);
   EXPECT_EQ(GURL(storage.url()), navigation_item.GetURL());
   EXPECT_EQ(GURL(storage.virtual_url()), navigation_item.GetVirtualURL());
+}
+
+// Tests that decoding a `javascript:` URL with no virtual URL sanitizes the
+// URL to `about:blank`.
+TEST_F(NavigationItemTest, DecodeJavaScriptSchemeURL) {
+  web::proto::NavigationItemStorage storage;
+  storage.set_url("javascript:alert(1)");
+
+  NavigationItemImpl navigation_item(storage);
+  EXPECT_EQ(GURL(url::kAboutBlankURL), navigation_item.GetURL());
+  EXPECT_EQ(GURL(url::kAboutBlankURL), navigation_item.GetVirtualURL());
+}
+
+// Tests that decoding a `javascript:` URL alongside a valid virtual URL
+// sanitizes the URL to `about:blank` and keeps the virtual URL.
+TEST_F(NavigationItemTest, DecodeJavaScriptSchemeURLWithVirtualURL) {
+  web::proto::NavigationItemStorage storage;
+  storage.set_url("javascript:alert(1)");
+  storage.set_virtual_url("https://example.com/");
+
+  NavigationItemImpl navigation_item(storage);
+  EXPECT_EQ(GURL(url::kAboutBlankURL), navigation_item.GetURL());
+  EXPECT_EQ(GURL("https://example.com/"), navigation_item.GetVirtualURL());
+}
+
+// Tests that decoding a `javascript:` virtual URL alongside a valid URL drops
+// the virtual URL so `GetVirtualURL()` falls back to the URL.
+TEST_F(NavigationItemTest, DecodeJavaScriptSchemeVirtualURL) {
+  web::proto::NavigationItemStorage storage;
+  storage.set_url("https://example.com/");
+  storage.set_virtual_url("javascript:alert(1)");
+
+  NavigationItemImpl navigation_item(storage);
+  EXPECT_EQ(GURL("https://example.com/"), navigation_item.GetURL());
+  EXPECT_EQ(GURL("https://example.com/"), navigation_item.GetVirtualURL());
+}
+
+// Tests that decoding a `javascript:` virtual URL with no URL falls back to the
+// virtual URL and sanitizes it to `about:blank`.
+TEST_F(NavigationItemTest, DecodeJavaScriptSchemeVirtualURLWithoutURL) {
+  web::proto::NavigationItemStorage storage;
+  storage.set_virtual_url("javascript:alert(1)");
+
+  NavigationItemImpl navigation_item(storage);
+  EXPECT_EQ(GURL(url::kAboutBlankURL), navigation_item.GetURL());
+  EXPECT_EQ(GURL(url::kAboutBlankURL), navigation_item.GetVirtualURL());
 }
 
 }  // namespace
