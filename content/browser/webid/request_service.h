@@ -164,6 +164,7 @@ class CONTENT_EXPORT RequestService
       blink::mojom::TokenErrorPtr error,
       bool is_auto_selected);
 
+  bool IsFrameInNeverCompositedWebContents() const;
   bool SetupIdentityRegistryFromPopup();
   IdentityRegistry* GetIdentityRegistry();
   void SetRequiresUserMediation(bool requires_user_mediation,

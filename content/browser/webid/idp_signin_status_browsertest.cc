@@ -42,6 +42,17 @@ class IdpSigninStatusBrowserTest : public ContentBrowserTest {
            *delegate->GetIdpSigninStatus(origin);
   }
 
+  std::unique_ptr<WebContents> CreateNeverCompositedWebContents() {
+    WebContents::CreateParams create_params(
+        shell()->web_contents()->GetBrowserContext());
+    create_params.initially_hidden = true;
+    create_params.is_never_composited = true;
+    std::unique_ptr<WebContents> web_contents =
+        WebContents::Create(create_params);
+    EXPECT_TRUE(web_contents->IsNeverComposited());
+    return web_contents;
+  }
+
   using InterceptorCallback =
       base::RepeatingCallback<bool(URLLoaderInterceptor::RequestParams*)>;
 
@@ -220,6 +231,106 @@ IN_PROC_BROWSER_TEST_F(IdpSigninStatusBrowserTest, CrossOriginIframe) {
 
   // The IdP sign-in status should NOT be set because it's a cross-origin
   // iframe.
+  EXPECT_FALSE(IsIdpSignedIn(idp_origin));
+}
+
+IN_PROC_BROWSER_TEST_F(IdpSigninStatusBrowserTest,
+                       NeverCompositedTopLevelNavigation) {
+  GURL idp_url("https://idp.test/index.html");
+  url::Origin idp_origin = url::Origin::Create(idp_url);
+
+  auto interceptor = CreateIdpSigninInterceptor(idp_url);
+  std::unique_ptr<WebContents> never_composited_web_contents =
+      CreateNeverCompositedWebContents();
+
+  EXPECT_TRUE(NavigateToURL(never_composited_web_contents.get(), idp_url));
+  EXPECT_FALSE(IsIdpSignedIn(idp_origin));
+}
+
+IN_PROC_BROWSER_TEST_F(IdpSigninStatusBrowserTest,
+                       NeverCompositedSameOriginIframe) {
+  GURL rp_url("https://rp.test/index.html");
+  GURL idp_url("https://rp.test/iframe.html");
+  url::Origin idp_origin = url::Origin::Create(idp_url);
+
+  auto interceptor = CreateIdpSigninInterceptor(
+      idp_url, rp_url,
+      base::BindRepeating([](URLLoaderInterceptor::RequestParams* params) {
+        URLLoaderInterceptor::WriteResponse(
+            "HTTP/1.1 200 OK\nContent-Type: text/html\n\n",
+            "<html><body>"
+            "<iframe src='https://rp.test/iframe.html'></iframe>"
+            "</body></html>",
+            params->client.get());
+        return true;
+      }));
+  std::unique_ptr<WebContents> never_composited_web_contents =
+      CreateNeverCompositedWebContents();
+
+  EXPECT_TRUE(NavigateToURL(never_composited_web_contents.get(), rp_url));
+  EXPECT_FALSE(IsIdpSignedIn(idp_origin));
+}
+
+IN_PROC_BROWSER_TEST_F(IdpSigninStatusBrowserTest,
+                       NeverCompositedSameOriginSubresource) {
+  GURL page_url("https://idp.test/index.html");
+  GURL subresource_url("https://idp.test/set-login");
+  url::Origin idp_origin = url::Origin::Create(page_url);
+
+  auto interceptor = CreateIdpSigninInterceptor(
+      subresource_url, page_url,
+      base::BindRepeating([](URLLoaderInterceptor::RequestParams* params) {
+        URLLoaderInterceptor::WriteResponse(
+            "HTTP/1.1 200 OK\nContent-Type: text/html\n\n",
+            "<html><body>IDP</body></html>", params->client.get());
+        return true;
+      }));
+  std::unique_ptr<WebContents> never_composited_web_contents =
+      CreateNeverCompositedWebContents();
+
+  ASSERT_TRUE(NavigateToURL(never_composited_web_contents.get(), page_url));
+  ASSERT_FALSE(IsIdpSignedIn(idp_origin));
+
+  EXPECT_EQ(200, EvalJs(never_composited_web_contents.get(), R"(
+    (async () => {
+      // Use POST so the fetch goes through the main-thread `URLLoader` instead
+      // of `BackgroundURLLoader`, keeping `SetIdpSigninStatus()` ordered before
+      // the `FederatedRequestService` round-trip barrier below.
+      const response = await fetch('/set-login', {method: 'POST'});
+      await response.text();
+      // Round-trip on `FederatedRequestService` so the fire-and-forget
+      // `SetIdpSigninStatus()` IPC from the fetch is handled before we check.
+      await IdentityProvider.resolve('token').catch(() => {});
+      return response.status;
+    })()
+  )"));
+  EXPECT_FALSE(IsIdpSignedIn(idp_origin));
+}
+
+IN_PROC_BROWSER_TEST_F(IdpSigninStatusBrowserTest,
+                       NeverCompositedNavigatorLoginSetStatus) {
+  GURL page_url("https://idp.test/index.html");
+  url::Origin idp_origin = url::Origin::Create(page_url);
+
+  URLLoaderInterceptor interceptor(base::BindRepeating(
+      [](const GURL& page_url, URLLoaderInterceptor::RequestParams* params) {
+        if (params->url_request.url == page_url) {
+          URLLoaderInterceptor::WriteResponse(
+              "HTTP/1.1 200 OK\nContent-Type: text/html\n\n",
+              "<html><body>IDP</body></html>", params->client.get());
+          return true;
+        }
+        return false;
+      },
+      page_url));
+  std::unique_ptr<WebContents> never_composited_web_contents =
+      CreateNeverCompositedWebContents();
+
+  ASSERT_TRUE(NavigateToURL(never_composited_web_contents.get(), page_url));
+  ASSERT_FALSE(IsIdpSignedIn(idp_origin));
+
+  EXPECT_TRUE(ExecJs(never_composited_web_contents.get(),
+                     "navigator.login.setStatus('logged-in')"));
   EXPECT_FALSE(IsIdpSignedIn(idp_origin));
 }
 

@@ -251,6 +251,12 @@ bool RequestService::InitiateTokenRequest(
     const GURL& intercepted_url,
     RequestTokenCallback callback) {
   CHECK_EQ(idp_get_params.size(), 1u);
+  if (IsFrameInNeverCompositedWebContents()) {
+    std::move(callback).Run(blink::mojom::RequestTokenStatus::kError,
+                            std::nullopt, std::nullopt, /*error=*/nullptr,
+                            /*is_auto_selected=*/false);
+    return false;
+  }
   scoped_refptr<Request> req = Request::Build(
       &render_frame_host(), permission_delegate_, std::move(idp_get_params[0]),
       requirement, navigation_handle, intercepted_url,
@@ -449,6 +455,14 @@ void RequestService::RegisterIdP(const GURL& idp,
     return;
   }
 
+  // No status describes this case exactly. Never-composited contents never
+  // receive user input, so report the no-activation status rather than adding
+  // a new one.
+  if (IsFrameInNeverCompositedWebContents()) {
+    std::move(callback).Run(RegisterIdpStatus::kErrorNoTransientActivation);
+    return;
+  }
+
   if (!registration_network_manager_) {
     registration_network_manager_ = CreateNetworkManager();
   }
@@ -488,6 +502,10 @@ void RequestService::UnregisterIdP(const GURL& idp,
     std::move(callback).Run(false);
     return;
   }
+  if (IsFrameInNeverCompositedWebContents()) {
+    std::move(callback).Run(false);
+    return;
+  }
   permission_delegate_->UnregisterIdP(idp);
   std::move(callback).Run(true);
 }
@@ -502,6 +520,10 @@ void RequestService::CloseModalDialogView() {
   }
 }
 void RequestService::PreventSilentAccess(PreventSilentAccessCallback callback) {
+  if (IsFrameInNeverCompositedWebContents()) {
+    std::move(callback).Run();
+    return;
+  }
   SetRequiresUserMediation(true, std::move(callback));
 }
 
@@ -515,6 +537,11 @@ void RequestService::SetRequiresUserMediation(bool requires_user_mediation,
   } else {
     std::move(callback).Run();
   }
+}
+
+bool RequestService::IsFrameInNeverCompositedWebContents() const {
+  return IsInNeverCompositedWebContents(
+      WebContents::FromRenderFrameHost(&render_frame_host()));
 }
 
 bool RequestService::SetupIdentityRegistryFromPopup() {
@@ -565,6 +592,13 @@ void RequestService::RequestUserInfo(
         "FedCM should not be allowed in nested frame trees.");
     return;
   }
+
+  if (IsFrameInNeverCompositedWebContents()) {
+    std::move(callback).Run(blink::mojom::RequestUserInfoResult::NewStatus(
+        blink::mojom::RequestUserInfoStatus::kError));
+    return;
+  }
+
   // FedCmMetrics class is currently not used for UserInfo API. If we log UKM
   // metrics later on, we should call CreateFedCmMetrics() here.
 
@@ -618,6 +652,11 @@ void RequestService::Disconnect(
           network::mojom::PermissionsPolicyFeature::kIdentityCredentialsGet)) {
     receivers_.ReportBadMessage(
         "identity-credentials-get permissions policy not enabled");
+    return;
+  }
+
+  if (IsFrameInNeverCompositedWebContents()) {
+    std::move(callback).Run(blink::mojom::DisconnectStatus::kError);
     return;
   }
 
@@ -757,7 +796,8 @@ void RequestService::SetIdpSigninStatus(
     SetIdpSigninStatusCallback callback) {
   auto scoped_closure = base::ScopedClosureRunner(std::move(callback));
 
-  if (render_frame_host().IsNestedWithinFencedFrame()) {
+  if (render_frame_host().IsNestedWithinFencedFrame() ||
+      IsFrameInNeverCompositedWebContents()) {
     return;
   }
   // We only allow setting the IDP signin status when the subresource is loaded

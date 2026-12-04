@@ -10,6 +10,7 @@
 #include "components/url_formatter/elide_url.h"
 #include "components/url_formatter/url_formatter.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
+#include "content/browser/web_contents/web_contents_impl.h"
 #include "content/browser/webid/flags.h"
 #include "content/browser/webid/metrics.h"
 #include "content/browser/webid/request_page_data.h"
@@ -61,6 +62,13 @@ bool IsSameOriginWithAncestors(const url::Origin& origin,
   return true;
 }
 
+bool IsInNeverCompositedWebContents(WebContents* web_contents) {
+  // Check the outermost contents so inner contents (e.g. guest views) attached
+  // to a never-composited contents are covered too.
+  return web_contents &&
+         web_contents->GetOutermostWebContents()->IsNeverComposited();
+}
+
 void SetIdpSigninStatus(base::WeakPtr<BrowserContext> context,
                         network::mojom::RequestDestination destination,
                         FrameTreeNodeId frame_tree_node_id,
@@ -87,6 +95,12 @@ void SetIdpSigninStatus(base::WeakPtr<BrowserContext> context,
     if (!frame_tree_node) {
       return;
     }
+  }
+
+  if (frame_tree_node &&
+      IsInNeverCompositedWebContents(
+          WebContentsImpl::FromFrameTreeNode(frame_tree_node))) {
+    return;
   }
 
   if (destination != network::mojom::RequestDestination::kDocument) {

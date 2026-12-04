@@ -30,6 +30,7 @@ class FederatedIdentityPermissionContextDelegate;
 enum class IdpSigninStatus;
 class NavigationHandle;
 class RenderFrameHost;
+class WebContents;
 
 namespace webid {
 
@@ -45,6 +46,10 @@ bool IsSameSiteWithAncestors(const url::Origin& origin,
 
 bool IsSameOriginWithAncestors(const url::Origin& origin,
                                RenderFrameHost* render_frame_host);
+
+// Returns true if `web_contents` or any outer `WebContents` containing it is
+// never composited.
+bool IsInNeverCompositedWebContents(WebContents* web_contents);
 
 void SetIdpSigninStatus(base::WeakPtr<BrowserContext> context,
                         network::mojom::RequestDestination destination,

@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
@@ -21,6 +22,8 @@
 #include "content/browser/webid/test/mock_idp_network_request_manager.h"
 #include "content/browser/webid/test/mock_modal_dialog_view_delegate.h"
 #include "content/browser/webid/test/mock_permission_delegate.h"
+#include "content/public/browser/site_instance.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/test/test_render_view_host.h"
@@ -91,6 +94,78 @@ class TestIdpNetworkRequestManager : public MockIdpNetworkRequestManager {
   }
 };
 
+// The never-composited guards in `RequestService` reject requests before any
+// permission check or fetch runs. The permissive delegate and fake network
+// manager below (and the `OnSetRequiresUserMediation()` default in
+// `SwitchToNeverCompositedWebContents()`) only matter when a guard is missing:
+// they let the request complete so the `NeverComposited*` tests fail on their
+// expectations instead of hanging on a pending fetch or callback.
+class NeverCompositedTestApiPermissionDelegate
+    : public TestApiPermissionDelegate {
+ public:
+  bool ShouldCompleteRequestImmediately() const override { return true; }
+  bool HasThirdPartyCookiesAccess(
+      RenderFrameHost& host,
+      const GURL& provider_url,
+      const url::Origin& embedder_origin) const override {
+    return true;
+  }
+};
+
+class NeverCompositedTestNetworkManager
+    : public NiceMock<MockIdpNetworkRequestManager> {
+ public:
+  void FetchWellKnown(const GURL& provider,
+                      FetchWellKnownCallback callback) override {
+    IdpNetworkRequestManager::WellKnown well_known;
+    well_known.provider_urls = {provider};
+    FetchStatus fetch_status = {ParseStatus::kSuccess, 200};
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(std::move(callback), fetch_status, well_known));
+  }
+
+  void FetchConfig(const GURL& provider,
+                   int idp_brand_icon_ideal_size,
+                   int idp_brand_icon_minimum_size,
+                   FetchConfigCallback callback) override {
+    IdpNetworkRequestManager::Endpoints endpoints;
+    endpoints.token = GURL("https://idp.example/token");
+    endpoints.accounts = GURL("https://idp.example/accounts");
+    endpoints.disconnect = GURL("https://idp.example/disconnect");
+
+    IdentityProviderMetadata idp_metadata;
+    idp_metadata.config_url = provider;
+    idp_metadata.idp_login_url = GURL("https://idp.example/login");
+    idp_metadata.types = {"idp-type"};
+    FetchStatus fetch_status = {ParseStatus::kSuccess, 200};
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), fetch_status, endpoints,
+                                  idp_metadata));
+  }
+
+  bool SendAccountsRequest(const url::Origin& idp_origin,
+                           const GURL& accounts_url,
+                           AccountsRequestCallback callback) override {
+    FetchStatus fetch_status = {ParseStatus::kHttpNotFoundError, 404};
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(std::move(callback), fetch_status,
+                       IdpNetworkRequestManager::AccountsResponse()));
+    return true;
+  }
+
+  void SendDisconnectRequest(const GURL& disconnect_url,
+                             const std::string& account_hint,
+                             const std::string& client_id,
+                             DisconnectCallback callback) override {
+    FetchStatus fetch_status = {ParseStatus::kSuccess, 200};
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(std::move(callback), fetch_status, account_hint));
+  }
+};
+
 }  // namespace
 
 class RequestRegistryTest : public RenderViewHostImplTestHarness {
@@ -149,6 +224,63 @@ class RequestRegistryTest : public RenderViewHostImplTestHarness {
     RenderViewHostImplTestHarness::TearDown();
   }
 
+  void ConfigureServiceForNeverCompositedTest(RequestService* service) {
+    service->SetDelegatesForTesting(
+        never_composited_api_permission_delegate_.get(),
+        mock_auto_reauthn_permission_delegate_.get(),
+        mock_permission_delegate_.get(), mock_identity_registry_.get());
+    service->SetDialogControllerForTests(
+        std::make_unique<NiceMock<MockIdentityRequestDialogController>>());
+    service->SetNetworkManagerForTests(
+        std::make_unique<NeverCompositedTestNetworkManager>());
+  }
+
+  RequestService* SwitchToNeverCompositedWebContents() {
+    request_handler_ = nullptr;
+    mock_identity_registry_ = nullptr;
+    request_service_remote_.reset();
+
+    never_composited_api_permission_delegate_ =
+        std::make_unique<NeverCompositedTestApiPermissionDelegate>();
+    ON_CALL(*mock_permission_delegate_, OnSetRequiresUserMediation(_, _))
+        .WillByDefault(::testing::WithArg<1>(
+            [](base::OnceClosure callback) { std::move(callback).Run(); }));
+
+    scoped_refptr<SiteInstance> site_instance =
+        SiteInstance::Create(browser_context());
+    site_instance->GetOrCreateProcessForTesting()->Init();
+    WebContents::CreateParams params(browser_context(),
+                                     std::move(site_instance));
+    params.initially_hidden = true;
+    params.is_never_composited = true;
+    SetContents(base::WrapUnique(TestWebContents::Create(params)));
+    EXPECT_TRUE(web_contents()->IsNeverComposited());
+
+    std::unique_ptr<NavigationSimulator> simulator =
+        NavigationSimulator::CreateRendererInitiated(GURL(kIdpUrl),
+                                                     main_test_rfh());
+    network::ParsedPermissionsPolicy policy(1);
+    policy[0].feature =
+        network::mojom::PermissionsPolicyFeature::kIdentityCredentialsGet;
+    policy[0].matches_all_origins = true;
+    simulator->SetPermissionsPolicyHeader(std::move(policy));
+    simulator->Commit();
+
+    auto mock_identity_registry =
+        std::make_unique<NiceMock<MockIdentityRegistry>>(
+            web_contents(), /*delegate=*/nullptr, GURL(kIdpUrl));
+    mock_identity_registry_ = mock_identity_registry->GetWeakPtr();
+    web_contents()->SetUserData(IdentityRegistry::UserDataKey(),
+                                std::move(mock_identity_registry));
+
+    auto* service =
+        RequestService::GetOrCreateForCurrentDocument(main_test_rfh());
+    ConfigureServiceForNeverCompositedTest(service);
+    service->BindFederatedRequestService(
+        request_service_remote_.BindNewPipeAndPassReceiver());
+    return service;
+  }
+
  protected:
   base::test::ScopedFeatureList feature_list_;
 
@@ -156,6 +288,8 @@ class RequestRegistryTest : public RenderViewHostImplTestHarness {
   base::WeakPtr<RequestHandler> request_handler_;
 
   std::unique_ptr<TestApiPermissionDelegate> test_api_permission_delegate_;
+  std::unique_ptr<NeverCompositedTestApiPermissionDelegate>
+      never_composited_api_permission_delegate_;
   std::unique_ptr<StrictMock<MockPermissionDelegate>> mock_permission_delegate_;
   std::unique_ptr<NiceMock<MockAutoReauthnPermissionDelegate>>
       mock_auto_reauthn_permission_delegate_;
@@ -545,6 +679,278 @@ TEST_F(RequestRegistryTest, StartTokenRequestFromIdpRegistrationNonEmptyUrl) {
 
   EXPECT_EQ("config_url must be empty for registered providers.",
             bad_message_observer.WaitForBadMessage());
+}
+
+TEST_F(RequestRegistryTest, NeverCompositedRejectsSetIdpSigninStatus) {
+  SwitchToNeverCompositedWebContents();
+  url::Origin origin = url::Origin::Create(GURL(kIdpUrl));
+
+  EXPECT_CALL(*mock_permission_delegate_, SetIdpSigninStatus(_, _, _)).Times(0);
+
+  base::RunLoop loop;
+  request_service_remote_->SetIdpSigninStatus(
+      origin, blink::mojom::IdpSigninStatus::kSignedIn, std::nullopt,
+      base::BindLambdaForTesting([&loop]() { loop.Quit(); }));
+  loop.Run();
+}
+
+TEST_F(RequestRegistryTest, NeverCompositedRejectsStartTokenRequest) {
+  SwitchToNeverCompositedWebContents();
+
+  std::vector<blink::mojom::IdentityProviderGetParametersPtr> idp_get_params;
+  auto get_params = blink::mojom::IdentityProviderGetParameters::New();
+  get_params->mode = blink::mojom::RpMode::kPassive;
+  auto provider = blink::mojom::IdentityProviderRequestOptions::New();
+  provider->config = blink::mojom::IdentityProviderConfig::New();
+  provider->config->config_url = GURL(kIdpUrl);
+  provider->config->client_id = "client_id";
+  get_params->providers.push_back(std::move(provider));
+  idp_get_params.push_back(std::move(get_params));
+
+  EXPECT_CALL(*mock_permission_delegate_, SetIdpSigninStatus(_, _, _)).Times(0);
+
+  mojo::Remote<blink::mojom::FederatedRequest> request_remote;
+  base::RunLoop loop;
+  request_service_remote_->StartTokenRequest(
+      std::move(idp_get_params), MediationRequirement::kOptional,
+      request_remote.BindNewPipeAndPassReceiver(),
+      base::BindLambdaForTesting(
+          [&loop](blink::mojom::FederatedRequestService::StartTokenRequestResult
+                      result) {
+            EXPECT_FALSE(result.has_value());
+            EXPECT_EQ(blink::mojom::RequestTokenStatus::kError,
+                      result.error()->status);
+            loop.Quit();
+          }));
+  loop.Run();
+}
+
+TEST_F(RequestRegistryTest,
+       NeverCompositedRejectsStartTokenRequestFromNavigation) {
+  RequestService* service = SwitchToNeverCompositedWebContents();
+
+  std::vector<blink::mojom::IdentityProviderGetParametersPtr> idp_get_params;
+  auto get_params = blink::mojom::IdentityProviderGetParameters::New();
+  get_params->mode = blink::mojom::RpMode::kPassive;
+  auto provider = blink::mojom::IdentityProviderRequestOptions::New();
+  provider->config = blink::mojom::IdentityProviderConfig::New();
+  provider->config->config_url = GURL(kIdpUrl);
+  provider->config->client_id = "client_id";
+  get_params->providers.push_back(std::move(provider));
+  idp_get_params.push_back(std::move(get_params));
+
+  EXPECT_CALL(*mock_permission_delegate_, SetIdpSigninStatus(_, _, _)).Times(0);
+
+  // The never-composited guard runs `callback` synchronously before returning.
+  bool callback_ran = false;
+  bool started = service->StartTokenRequestFromNavigation(
+      std::move(idp_get_params), MediationRequirement::kOptional,
+      /*navigation_handle=*/nullptr, GURL(),
+      base::BindLambdaForTesting(
+          [&callback_ran](blink::mojom::RequestTokenStatus status,
+                          const std::optional<GURL>& selected_idp_config_url,
+                          std::optional<base::Value> token,
+                          blink::mojom::TokenErrorPtr error,
+                          bool is_auto_selected) {
+            EXPECT_EQ(blink::mojom::RequestTokenStatus::kError, status);
+            callback_ran = true;
+          }));
+  EXPECT_FALSE(started);
+  EXPECT_TRUE(callback_ran);
+}
+
+TEST_F(RequestRegistryTest, NeverCompositedRejectsRequestUserInfo) {
+  SwitchToNeverCompositedWebContents();
+
+  network::ParsedPermissionsPolicy frame_policy(1);
+  frame_policy[0].feature =
+      network::mojom::PermissionsPolicyFeature::kIdentityCredentialsGet;
+  frame_policy[0].matches_all_origins = true;
+  frame_policy[0].matches_opaque_src = false;
+  TestRenderFrameHost* child_rfh =
+      static_cast<TestRenderFrameHost*>(web_contents()->GetPrimaryMainFrame())
+          ->AppendChildWithPolicy("child_frame", frame_policy);
+
+  std::unique_ptr<NavigationSimulator> simulator =
+      NavigationSimulator::CreateRendererInitiated(GURL(kIdpUrl), child_rfh);
+  simulator->Commit();
+  child_rfh =
+      static_cast<TestRenderFrameHost*>(simulator->GetFinalRenderFrameHost());
+
+  mojo::Remote<blink::mojom::FederatedRequestService>
+      child_request_service_remote;
+  auto* child_service =
+      RequestService::GetOrCreateForCurrentDocument(child_rfh);
+  ConfigureServiceForNeverCompositedTest(child_service);
+  child_service->BindFederatedRequestService(
+      child_request_service_remote.BindNewPipeAndPassReceiver());
+
+  auto provider = blink::mojom::IdentityProviderConfig::New();
+  provider->config_url = GURL(kIdpUrl);
+  provider->client_id = "client_id";
+
+  EXPECT_CALL(*mock_permission_delegate_, SetIdpSigninStatus(_, _, _)).Times(0);
+
+  base::RunLoop loop;
+  child_request_service_remote->RequestUserInfo(
+      std::move(provider),
+      base::BindLambdaForTesting(
+          [&loop](blink::mojom::RequestUserInfoResultPtr result) {
+            EXPECT_TRUE(result->is_status());
+            EXPECT_EQ(blink::mojom::RequestUserInfoStatus::kError,
+                      result->get_status());
+            loop.Quit();
+          }));
+  loop.Run();
+}
+
+TEST_F(RequestRegistryTest, NeverCompositedRejectsRegisterIdP) {
+  // Enable the feature before the test renderer process starts.
+  feature_list_.InitAndEnableFeature(features::kFedCmIdPRegistration);
+  SwitchToNeverCompositedWebContents();
+
+  EXPECT_CALL(*mock_permission_delegate_, RegisterIdP(_)).Times(0);
+
+  base::RunLoop loop;
+  request_service_remote_->RegisterIdP(
+      GURL(kIdpUrl),
+      base::BindLambdaForTesting([&loop](RegisterIdpStatus result) {
+        EXPECT_EQ(RegisterIdpStatus::kErrorNoTransientActivation, result);
+        loop.Quit();
+      }));
+  loop.Run();
+}
+
+TEST_F(RequestRegistryTest, NeverCompositedRejectsUnregisterIdP) {
+  // Enable the feature before the test renderer process starts.
+  feature_list_.InitAndEnableFeature(features::kFedCmIdPRegistration);
+  SwitchToNeverCompositedWebContents();
+
+  EXPECT_CALL(*mock_permission_delegate_, UnregisterIdP(_)).Times(0);
+
+  base::RunLoop loop;
+  request_service_remote_->UnregisterIdP(
+      GURL(kIdpUrl), base::BindLambdaForTesting([&loop](bool result) {
+        EXPECT_FALSE(result);
+        loop.Quit();
+      }));
+  loop.Run();
+}
+
+TEST_F(RequestRegistryTest, NeverCompositedRejectsPreventSilentAccess) {
+  SwitchToNeverCompositedWebContents();
+
+  EXPECT_CALL(*mock_auto_reauthn_permission_delegate_,
+              SetRequiresUserMediation(_, _))
+      .Times(0);
+  EXPECT_CALL(*mock_permission_delegate_, OnSetRequiresUserMediation(_, _))
+      .Times(0);
+
+  base::RunLoop loop;
+  request_service_remote_->PreventSilentAccess(
+      base::BindLambdaForTesting([&loop]() { loop.Quit(); }));
+  loop.Run();
+}
+
+TEST_F(RequestRegistryTest, NeverCompositedRejectsDisconnect) {
+  SwitchToNeverCompositedWebContents();
+
+  auto options = blink::mojom::IdentityCredentialDisconnectOptions::New();
+  options->config = blink::mojom::IdentityProviderConfig::New();
+  options->config->config_url = GURL(kIdpUrl);
+  options->config->client_id = "client_id";
+  options->account_hint = "account_id";
+
+  EXPECT_CALL(*mock_permission_delegate_, RevokeSharingPermission(_, _, _, _))
+      .Times(0);
+
+  base::RunLoop loop;
+  request_service_remote_->Disconnect(
+      std::move(options),
+      base::BindLambdaForTesting(
+          [&loop](blink::mojom::DisconnectStatus status) {
+            EXPECT_EQ(blink::mojom::DisconnectStatus::kError, status);
+            loop.Quit();
+          }));
+  loop.Run();
+}
+
+TEST_F(RequestRegistryTest,
+       NeverCompositedOuterWebContentsRejectsInnerWebContents) {
+  SwitchToNeverCompositedWebContents();
+
+  TestRenderFrameHost* child_rfh = main_test_rfh()->AppendChild("child");
+
+  scoped_refptr<SiteInstance> inner_site_instance =
+      SiteInstance::Create(browser_context());
+  inner_site_instance->GetOrCreateProcessForTesting()->Init();
+  WebContents::CreateParams inner_params(browser_context(),
+                                         std::move(inner_site_instance));
+  std::unique_ptr<TestWebContents> inner_contents =
+      base::WrapUnique(TestWebContents::Create(inner_params));
+  TestWebContents* inner_contents_ptr = inner_contents.get();
+  ASSERT_FALSE(inner_contents_ptr->IsNeverComposited());
+
+  contents()->AttachInnerWebContents(std::move(inner_contents), child_rfh,
+                                     /*is_full_page=*/false);
+  ASSERT_EQ(web_contents(), inner_contents_ptr->GetOutermostWebContents());
+
+  std::unique_ptr<NavigationSimulator> simulator =
+      NavigationSimulator::CreateRendererInitiated(
+          GURL(kIdpUrl), inner_contents_ptr->GetPrimaryMainFrame());
+  network::ParsedPermissionsPolicy policy(1);
+  policy[0].feature =
+      network::mojom::PermissionsPolicyFeature::kIdentityCredentialsGet;
+  policy[0].matches_all_origins = true;
+  simulator->SetPermissionsPolicyHeader(std::move(policy));
+  simulator->Commit();
+
+  mojo::Remote<blink::mojom::FederatedRequestService>
+      inner_request_service_remote;
+  auto* inner_service = RequestService::GetOrCreateForCurrentDocument(
+      inner_contents_ptr->GetPrimaryMainFrame());
+  ConfigureServiceForNeverCompositedTest(inner_service);
+  inner_service->BindFederatedRequestService(
+      inner_request_service_remote.BindNewPipeAndPassReceiver());
+
+  EXPECT_CALL(*mock_permission_delegate_, SetIdpSigninStatus(_, _, _)).Times(0);
+
+  {
+    url::Origin origin = url::Origin::Create(GURL(kIdpUrl));
+    base::RunLoop loop;
+    inner_request_service_remote->SetIdpSigninStatus(
+        origin, blink::mojom::IdpSigninStatus::kSignedIn, std::nullopt,
+        base::BindLambdaForTesting([&loop]() { loop.Quit(); }));
+    loop.Run();
+  }
+
+  {
+    std::vector<blink::mojom::IdentityProviderGetParametersPtr> idp_get_params;
+    auto get_params = blink::mojom::IdentityProviderGetParameters::New();
+    get_params->mode = blink::mojom::RpMode::kPassive;
+    auto provider = blink::mojom::IdentityProviderRequestOptions::New();
+    provider->config = blink::mojom::IdentityProviderConfig::New();
+    provider->config->config_url = GURL(kIdpUrl);
+    provider->config->client_id = "client_id";
+    get_params->providers.push_back(std::move(provider));
+    idp_get_params.push_back(std::move(get_params));
+
+    mojo::Remote<blink::mojom::FederatedRequest> request_remote;
+    base::RunLoop loop;
+    inner_request_service_remote->StartTokenRequest(
+        std::move(idp_get_params), MediationRequirement::kOptional,
+        request_remote.BindNewPipeAndPassReceiver(),
+        base::BindLambdaForTesting(
+            [&loop](
+                blink::mojom::FederatedRequestService::StartTokenRequestResult
+                    result) {
+              EXPECT_FALSE(result.has_value());
+              EXPECT_EQ(blink::mojom::RequestTokenStatus::kError,
+                        result.error()->status);
+              loop.Quit();
+            }));
+    loop.Run();
+  }
 }
 
 }  // namespace content::webid
