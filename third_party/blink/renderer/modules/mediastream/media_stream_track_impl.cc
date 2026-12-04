@@ -28,6 +28,7 @@
 #include <memory>
 
 #include "base/check_op.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "build/build_config.h"
 #include "media/base/media_switches.h"
@@ -67,6 +68,7 @@
 #include "third_party/blink/renderer/modules/mediastream/webaudio_media_stream_audio_sink.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_audio_processor_options.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_audio_source.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_audio_track.h"
@@ -75,6 +77,7 @@
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread.h"
 #include "third_party/blink/renderer/platform/webrtc/peer_connection_remote_audio_source.h"
+#include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 
@@ -419,10 +422,19 @@ void MediaStreamTrackImpl::setReadyState(
         StrCat({__func__, "({ready_state=", readyState().AsCStr(), "})"}));
 
     // Observers may dispatch events which create and add new Observers;
-    // take a snapshot so as to safely iterate.
-    HeapVector<Member<MediaStreamTrack::Observer>> observers(observers_);
-    for (auto observer : observers) {
-      observer->TrackChangedState();
+    // take a snapshot so as to safely iterate. Wrap observers in weak
+    // persistents and store callbacks off-heap because setReadyState() may be
+    // called during pre-finalization when Oilpan heap allocations are
+    // disallowed, and skip observers collected during earlier callbacks.
+    Vector<base::OnceClosure> observer_callbacks;
+    observer_callbacks.ReserveInitialCapacity(observers_.size());
+    for (const auto& observer : observers_) {
+      observer_callbacks.push_back(
+          BindOnce(&MediaStreamTrack::Observer::TrackChangedState,
+                   WrapWeakPersistent(observer.Get())));
+    }
+    for (auto& observer_callback : observer_callbacks) {
+      std::move(observer_callback).Run();
     }
   }
 }

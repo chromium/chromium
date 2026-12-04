@@ -5,8 +5,10 @@
 #include "third_party/blink/renderer/modules/mediastream/media_stream_track_impl.h"
 
 #include <tuple>
+#include <utility>
 
 #include "base/feature_list.h"
+#include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/gmock_callback_support.h"
@@ -43,6 +45,7 @@
 #include "third_party/blink/renderer/modules/mediastream/speech_recognition_media_stream_audio_sink.h"
 #include "third_party/blink/renderer/modules/peerconnection/mock_peer_connection_dependency_factory.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_audio_source.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_audio_track.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_component_impl.h"
@@ -52,6 +55,7 @@
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/webrtc/peer_connection_remote_audio_source.h"
+#include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/webrtc/api/media_stream_interface.h"
 #include "third_party/webrtc/rtc_base/ref_counted_object.h"
 
@@ -71,11 +75,20 @@ constexpr float kMinFrameRate = 0.0f;
 class TestObserver : public GarbageCollected<TestObserver>,
                      public MediaStreamTrack::Observer {
  public:
-  void TrackChangedState() override { observation_count_++; }
+  explicit TestObserver(base::RepeatingClosure on_state_changed = {})
+      : on_state_changed_(std::move(on_state_changed)) {}
+
+  void TrackChangedState() override {
+    observation_count_++;
+    if (on_state_changed_) {
+      on_state_changed_.Run();
+    }
+  }
   int ObservationCount() const { return observation_count_; }
 
  private:
   int observation_count_ = 0;
+  base::RepeatingClosure on_state_changed_;
 };
 
 std::unique_ptr<MockMediaStreamVideoSource> MakeMockMediaStreamVideoSource() {
@@ -1059,6 +1072,90 @@ TEST_F(MediaStreamTrackImplTest, StopVideoTrackWhenEndedEventTriggersGC) {
   // stopped, which happens on a separate task.
   test::RunPendingTasks();
   EXPECT_TRUE(callback_called);
+}
+
+TEST_F(MediaStreamTrackImplTest,
+       NotifyObserversDuringComponentPreFinalization) {
+  V8TestingScope v8_scope;
+
+  Persistent<MediaStreamComponent> component = MakeMockAudioComponent();
+  MediaStreamAudioSource* source =
+      MediaStreamAudioSource::From(component->Source());
+  ASSERT_TRUE(source);
+  EXPECT_TRUE(source->ConnectToInitializedTrack(component.Get()));
+
+  MediaStreamComponent* other_component =
+      MakeGarbageCollected<MediaStreamComponentImpl>(
+          component->Source(),
+          std::make_unique<MediaStreamAudioTrack>(/*is_local_track=*/true));
+  Persistent<MediaStreamTrackImpl> other_track =
+      MakeGarbageCollected<MediaStreamTrackImpl>(v8_scope.GetExecutionContext(),
+                                                 other_component);
+  Persistent<TestObserver> live_observer = MakeGarbageCollected<TestObserver>();
+  other_track->AddObserver(live_observer.Get());
+
+  int dead_observer_calls = 0;
+  WeakPersistent<TestObserver> weak_dead_observer;
+  {
+    auto* dead_observer = MakeGarbageCollected<TestObserver>(BindRepeating(
+        [](int* count) { ++(*count); }, Unretained(&dead_observer_calls)));
+    other_track->AddObserver(dead_observer);
+    weak_dead_observer = dead_observer;
+  }
+
+  // Dropping the last connected component stops the source during Oilpan
+  // pre-finalization, when Oilpan heap allocations are disallowed.
+  component.Clear();
+  WebHeap::CollectAllGarbageForTesting();
+
+  EXPECT_FALSE(weak_dead_observer);
+  EXPECT_EQ(dead_observer_calls, 0);
+  EXPECT_EQ(live_observer->ObservationCount(), 1);
+  EXPECT_EQ(other_track->GetReadyState(), MediaStreamSource::kReadyStateEnded);
+}
+
+TEST_F(MediaStreamTrackImplTest,
+       ObserverCollectedDuringStateChangeIsNotNotified) {
+  V8TestingScope v8_scope;
+
+  Persistent<MediaStreamComponent> component = MakeMockAudioComponent();
+  MediaStreamAudioSource* source =
+      MediaStreamAudioSource::From(component->Source());
+  ASSERT_TRUE(source);
+  EXPECT_TRUE(source->ConnectToInitializedTrack(component.Get()));
+
+  Persistent<MediaStreamTrackImpl> track =
+      MakeGarbageCollected<MediaStreamTrackImpl>(v8_scope.GetExecutionContext(),
+                                                 component.Get());
+
+  int total_calls = 0;
+  Persistent<TestObserver> observer1;
+  Persistent<TestObserver> observer2;
+  observer1 = MakeGarbageCollected<TestObserver>(BindRepeating(
+      [](int* calls, Persistent<TestObserver>* other) {
+        ++(*calls);
+        other->Clear();
+        WebHeap::CollectAllGarbageForTesting();
+      },
+      Unretained(&total_calls), Unretained(&observer2)));
+  observer2 = MakeGarbageCollected<TestObserver>(BindRepeating(
+      [](int* calls, Persistent<TestObserver>* other) {
+        ++(*calls);
+        other->Clear();
+        WebHeap::CollectAllGarbageForTesting();
+      },
+      Unretained(&total_calls), Unretained(&observer1)));
+  WeakPersistent<TestObserver> weak_observer1 = observer1.Get();
+  WeakPersistent<TestObserver> weak_observer2 = observer2.Get();
+
+  track->AddObserver(observer1.Get());
+  track->AddObserver(observer2.Get());
+
+  component->Source()->SetReadyState(MediaStreamSource::kReadyStateMuted);
+
+  EXPECT_EQ(total_calls, 1);
+  EXPECT_NE(static_cast<bool>(weak_observer1),
+            static_cast<bool>(weak_observer2));
 }
 
 }  // namespace blink
