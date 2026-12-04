@@ -5,16 +5,29 @@
       "linux",
       "mac",
       "chromeos",
+      "android",
       "fuchsia"
     ],
     "simple_policy_pref_mapping_test": {
       "pref_name": "profile.managed_default_content_settings.file_system_write_guard",
       "default_value": 0,
       "values_to_test": [
-        0,
-        1,
-        2
+        2,
+        3
       ]
-    }
+    },
+    "policy_pref_mapping_tests": [
+      {
+        "note": "Invalid value 1 (CONTENT_SETTING_ALLOW) is rejected by strict schema validation.",
+        "policies": {
+          "DefaultFileSystemWriteGuardSetting": 1
+        },
+        "prefs": {
+          "profile.managed_default_content_settings.file_system_write_guard": {
+            "default_value": 0
+          }
+        }
+      }
+    ]
   }
 ]
