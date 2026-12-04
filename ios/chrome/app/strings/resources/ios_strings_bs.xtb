@@ -150,7 +150,7 @@
 <translation id="1408847409015257906">Dodirnite "Privatnost i sigurnost".</translation>
 <translation id="1411386976162024013">Vizuelno pretraživanje putem Objektiva</translation>
 <translation id="1414315029670184034">Nemoj dozvoliti web lokacijama korištenje kamere</translation>
-<translation id="141484693809490782">Web-lokacija <ph name="WEBSITE" /> želi preuzeti datoteku i otvoriti je u Walletu.</translation>
+<translation id="141484693809490782">Web lokacija <ph name="WEBSITE" /> želi preuzeti fajl i otvoriti ga u Novčaniku.</translation>
 <translation id="1426410128494586442">Da</translation>
 <translation id="1430915738399379752">Štampaj</translation>
 <translation id="1433478348197382180">Način rada za čitanje</translation>
@@ -2595,7 +2595,7 @@ Možete ponovo pokrenuti bilo kada.</translation>
 <translation id="8909459547399237818">Odaberite Upravitelj lozinki, a zatim dodirnite Dodajte vidžet</translation>
 <translation id="891282356902782456">Lozinka je sačuvana samo na ovom uređaju. Da je koristite na drugim uređajima, sačuvajte je na svom Google računu, <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Zatvori sve</translation>
-<translation id="8917404568798356367">Web-lokacija <ph name="WEBSITE" /> želi preuzeti datoteku i dodati je u vaš kalendar.</translation>
+<translation id="8917404568798356367">Web lokacija <ph name="WEBSITE" /> želi preuzeti fajl i dodati ga u kalendar.</translation>
 <translation id="892185197271200809">Svako će odmah izgubiti pristup grupi kartica "<ph name="GROUP_NAME" />", a ona će se izbrisati sa svih uređaja</translation>
 <translation id="8923178205567790913">Lozinke</translation>
 <translation id="8926498511977337209">Pregledajte u anonimnom načinu rada</translation>

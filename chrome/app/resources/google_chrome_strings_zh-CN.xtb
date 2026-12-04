@@ -637,7 +637,7 @@
 <translation id="7285990705317078173">在手机上下载 Chrome，即可跟踪价格并在有网站降价时收到提醒</translation>
 <translation id="7288567540154601580">标签页和扩展程序</translation>
 <translation id="7290997427370476749">点击工具栏上的“Google 搜索面板”按钮，即可重新打开 Google 搜索面板，以便在浏览时随时提问</translation>
-<translation id="7299899569525778554">从桌面搜索</translation>
+<translation id="7299899569525778554">桌面快捷搜索</translation>
 <translation id="7302361266603927550">部分 Chrome 数据尚未保存到您的 Google 账号。建议等待几分钟，然后再尝试退出账号。如果现在就退出账号，这些数据将被删除。</translation>
 <translation id="7306401458628386911">即刻开启浏览之旅：Chrome 现在可以在 Windows 启动时启动。</translation>
 <translation id="7352651011704765696">出了点问题</translation>
@@ -741,6 +741,7 @@
 <translation id="8221491193165283816">您通常会屏蔽通知。要允许此网站向您发送通知，请点击此处。</translation>
 <translation id="8227493674161801700">使用 Chrome Beta 版搜索</translation>
 <translation id="8233224921566021881">Chrome 需要访问您的本地网络，才能发现和使用附近的设备</translation>
+<translation id="8244830263498179936">您将错过新功能和安全修复。如需更新 Chrome，请使用软件包管理系统。</translation>
 <translation id="8253851811470049684">在任意应用内通过 Chrome 打开链接，并让浏览器始终显示在任务栏中</translation>
 <translation id="8255190535488645436">Google Chrome 正在使用您的摄像头和麦克风。</translation>
 <translation id="8260086374035800939">如果 Chrome 中的 Gemini 已打开，则在创建新标签页时，侧边栏会保持打开状态</translation>

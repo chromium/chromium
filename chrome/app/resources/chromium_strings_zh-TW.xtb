@@ -117,6 +117,7 @@
 <translation id="2174917724755363426">安裝作業尚未完成，確定要取消安裝嗎？</translation>
 <translation id="2185166961232948079">Chromium - 網路登入 - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">更新檢查錯誤：<ph name="UPDATE_CHECK_ERROR" />。</translation>
+<translation id="2197044454642338662">在所有裝置上登入同一個 Chromium 帳戶，就能存取更多資料，並接續上次的進度。</translation>
 <translation id="2199210295479376551">從 Chromium 中移除帳戶</translation>
 <translation id="2199625713624030299">關閉「在 Chrome 中搜尋」</translation>
 <translation id="2209877494277346829">將 Chromium 與其他應用程式隔離</translation>
@@ -355,6 +356,7 @@
 <translation id="4746050847053251315">確定要關閉 Chromium 嗎？</translation>
 <translation id="4748217263233248895">Chromium 剛才套用了特殊的安全性更新。請立即重新啟動，系統會恢復你原先開啟的分頁。</translation>
 <translation id="4771701986670315895">由於近期並未造訪，Chromium 已移除<ph name="PERMISSION_1" />、<ph name="PERMISSION_2" />和另外 <ph name="COUNT" /> 項權限。</translation>
+<translation id="4780594963498128279">取得更多 Chromium 儲存資訊</translation>
 <translation id="4786083865378785874">建立新分頁時，如果 Chromium 內建 Gemini 已開啟，側邊面板也會保持開啟狀態</translation>
 <translation id="479167709087336770">這會使用與 Google 搜尋相同的拼字檢查工具。系統會將你在瀏覽器中輸入的文字傳送給 Google。你隨時可以在設定中變更這項行為。</translation>
 <translation id="4814736265800133385">不登入帳戶使用 Chromium</translation>
@@ -418,6 +420,7 @@
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{與「搜尋」分享分頁}other{與「搜尋」分享 # 個分頁}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{系統管理員要求你重新啟動 Chromium，以套用更新。隔離視窗不會重新開啟。}other{系統管理員要求你重新啟動 Chromium，以套用更新。# 個隔離視窗不會重新開啟。}}</translation>
 <translation id="5596627076506792578">更多選項</translation>
+<translation id="5602727230429365683">你將錯過取得新功能和安全性修正的機會。如要更新 Chromium，請使用套件管理工具。</translation>
 <translation id="5608863008645990586">切換至由「<ph name="DOMAIN" />」管理的 Gemini Enterprise</translation>
 <translation id="5614149501995591823"><ph name="IMPORTANT_UPDATE" />已準備就緒。你可以立即重新啟動，也可以設定讓 Chromium 在下次螢幕保持開啟且閒置達 <ph name="IDLE_DURATION" />後再更新。</translation>
 <translation id="5623402015214259806">{0,plural, =0{有可用的 Chromium 更新}=1{有可用的 Chromium 更新}other{Chromium 更新已發布 # 天}}</translation>
@@ -450,6 +453,7 @@
 <translation id="5924017743176219022">正在連線至網際網路...</translation>
 <translation id="5941711191222866238">最小化</translation>
 <translation id="5953657885167112863">打造專屬 Chromium</translation>
+<translation id="5959107183803051449">你隨時可以透過這個選單管理 Chromium 帳戶。</translation>
 <translation id="5960071705175224773">你的設定遭到不明應用程式變更</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{根據貴機構規定，Chromium 閒置 1 分鐘就會自動關閉。}other{根據貴機構規定，Chromium 閒置 # 分鐘就會自動關閉。}}</translation>
 <translation id="5990360079535151574">你可以透過工具列上的「關聯工作」按鈕，重新開啟「關聯工作」，在瀏覽時提問</translation>

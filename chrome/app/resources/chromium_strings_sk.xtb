@@ -422,6 +422,7 @@ Ak stránka nefunguje podľa očakávaní, skúste optimalizáciu povoliť.</tra
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{Zdieľať kartu s Vyhľadávaním}few{Zdieľať # karty s Vyhľadávaním}many{Share # Tabs with Search}other{Zdieľať # kariet s Vyhľadávaním}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{Správca požaduje, aby ste na použitie aktualizácie znova spustili Chromium. Izolované okno sa znova neotvorí.}few{Správca požaduje, aby ste na použitie aktualizácie znova spustili Chromium. Vaše # izolované okná sa znova neotvoria.}many{Your administrator requires that you relaunch Chromium to apply an update. Your # Isolated windows won't reopen.}other{Správca požaduje, aby ste na použitie aktualizácie znova spustili Chromium. Vašich # izolovaných okien sa znova neotvorí.}}</translation>
 <translation id="5596627076506792578">Ďalšie možnosti</translation>
+<translation id="5602727230429365683">Prichádzate o nové funkcie a bezpečnostné opravy. Ak chcete aktualizovať Chromium, použite správcu balíčkov.</translation>
 <translation id="5608863008645990586">Prepnúť na Gemini Enterprise spravovaný doménou <ph name="DOMAIN" /></translation>
 <translation id="5614149501995591823"><ph name="IMPORTANT_UPDATE" /> je pripravená. Prehliadač Chromium môžete teraz znova spustiť alebo nastaviť, aby sa aktualizoval, keď bude obrazovka nabudúce zapnutá a nepoužívaná <ph name="IDLE_DURATION" />.</translation>
 <translation id="5623402015214259806">{0,plural, =0{Je k dispozícii aktualizácia prehliadača Chromium}=1{Je k dispozícii aktualizácia prehliadača Chromium}few{Aktualizácia prehliadača Chromium je k dispozícii už # dni}many{Aktualizácia prehliadača Chromium je k dispozícii už # dňa}other{Aktualizácia prehliadača Chromium je k dispozícii už # dní}}</translation>
@@ -607,7 +608,7 @@ Nové záložky sa nebudú môcť ukladať do vášho účtu, kým niektoré neo
 <translation id="7288567540154601580">Karty a rozšírenia</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Chromium odporúča, aby ste ho odstránili}few{Chromium odporúča, aby ste ich odstránili}many{Chromium recommends that you remove them}other{Chromium odporúča, aby ste ich odstránili}}</translation>
 <translation id="7296334833518879294">Ak chcete zdieľať zvuk systému, otvorte nastavenia systému a povoľte pre Chromium možnosť Iba zvukové nahrávky systému. Potom budete musieť Chromium reštartovať.</translation>
-<translation id="7299899569525778554">Vyhľadávanie v počítači</translation>
+<translation id="7299899569525778554">Vyhľadávanie z pracovnej plochy</translation>
 <translation id="731795002583552498">Chromium sa aktualizuje</translation>
 <translation id="7318036098707714271">Súbor predvolieb je poškodený alebo neplatný. 
 

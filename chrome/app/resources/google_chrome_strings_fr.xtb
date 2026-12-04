@@ -639,6 +639,7 @@ Google Chrome ne peut pas récupérer vos paramètres.</translation>
 <translation id="7140653346177713799">{COUNT,plural, =0{Une nouvelle mise à jour de Chrome est disponible. Elle sera installée dès que vous relancerez le navigateur.}=1{Une nouvelle mise à jour de Chrome est disponible. Elle sera installée dès que vous relancerez le navigateur. Sachez que la fenêtre de navigation privée ne sera pas rouverte.}one{Une nouvelle mise à jour de Chrome est disponible. Elle sera installée dès que vous relancerez le navigateur. Sachez que la fenêtre de navigation privée (#) ne sera pas rouverte.}other{Une nouvelle mise à jour de Chrome est disponible. Elle sera installée dès que vous relancerez le navigateur. Sachez que les # fenêtres de navigation privée ne seront pas rouvertes.}}</translation>
 <translation id="7161904924553537242">Bienvenue dans Google Chrome</translation>
 <translation id="7193885263065350793">Votre organisation ferme Chrome lorsqu'il n'est pas utilisé pendant <ph name="TIMEOUT_DURATION" />.</translation>
+<translation id="7194833607346290233">Accédez à plus d'informations enregistrées dans Chrome</translation>
 <translation id="7274402351400635015">Vous pouvez utiliser Chrome chaque fois que vous cliquez sur des liens dans des messages, des documents et d'autres applis. Il sera aussi épinglé à votre barre des tâches.</translation>
 <translation id="7285616922384953075"><ph name="MANAGER" /> gère Chrome</translation>
 <translation id="7285990705317078173">Téléchargez Chrome sur votre téléphone pour suivre les prix et recevoir des alertes en cas de baisse de prix sur un site</translation>
@@ -748,6 +749,7 @@ Google Chrome ne peut pas récupérer vos paramètres.</translation>
 <translation id="8221491193165283816">Les notifications sont bloquées par défaut. Pour autoriser ce site à vous envoyer des notifications, cliquez ici.</translation>
 <translation id="8227493674161801700">Rechercher avec Chrome Beta</translation>
 <translation id="8233224921566021881">Chrome a besoin d'accéder à votre réseau local pour détecter et utiliser les appareils à proximité</translation>
+<translation id="8244830263498179936">Vous passez à côté de nouvelles fonctionnalités et de correctifs de sécurité. Pour mettre à jour Chrome, utilisez votre gestionnaire de paquets.</translation>
 <translation id="8253851811470049684">Ouvrez les liens dans Chrome depuis n'importe quelle appli et gardez le navigateur à portée de main dans la barre des tâches</translation>
 <translation id="8255190535488645436">Votre webcam et votre micro sont en cours d'utilisation dans Google Chrome.</translation>
 <translation id="8260086374035800939">Si Gemini dans Chrome est ouvert, le panneau latéral reste ouvert lorsque vous créez des onglets</translation>
@@ -790,6 +792,7 @@ Vous ne pourrez pas enregistrer de nouveaux favoris dans votre compte tant que v
 <translation id="8533056045953418157">Définir Google Chrome comme visionneuse de PDF par défaut</translation>
 <translation id="854593887324189900">Rechercher cette image avec Google Lens</translation>
 <translation id="8555465886620020932">Erreur du service : <ph name="SERVICE_ERROR" />.</translation>
+<translation id="8563392812123748563">Utiliser le même compte dans Chrome sur tous vos appareils vous permet d'accéder à plus de données et de reprendre là où vous en étiez.</translation>
 <translation id="8564408666201523086">Bravo ! Avec la Recherche Google dans le panneau latéral, vous pouvez désormais facilement poser des questions tout en naviguant</translation>
 <translation id="856656450041460113">Rechercher dans la liste des langues</translation>
 <translation id="8568499811906962479">Vous pouvez épingler le panneau de la Recherche Google pour poser des questions pendant que vous naviguez</translation>
@@ -859,6 +862,7 @@ Vous ne pourrez pas enregistrer de nouveaux favoris dans votre compte tant que v
 <translation id="911206726377975832">Supprimer également vos données de navigation ?</translation>
 <translation id="9138603949443464873">Pour appliquer vos modifications, relancez Chrome</translation>
 <translation id="9148058034647219655">Quitter</translation>
+<translation id="9199638038421375114">Vous pouvez toujours gérer votre compte dans Chrome depuis ce menu.</translation>
 <translation id="9210313013767007472"><ph name="USER_NAME_OR_EMAIL" />. Abonnement Google.</translation>
 <translation id="922152298093051471">Personnaliser Chrome</translation>
 <translation id="93760716455950538">Redémarrer ChromeOS Flex</translation>

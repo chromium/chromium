@@ -119,6 +119,7 @@ Disa funksione mund të mos ofrohen dhe ndryshimet në preferenca nuk do të ruh
 <translation id="2174917724755363426">Instalimi nuk përfundoi. E konfirmon që dëshiron ta anulosh?</translation>
 <translation id="2185166961232948079">Chromium - identifikimi në rrjet - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Gabim në kontrollin e përditësimeve: <ph name="UPDATE_CHECK_ERROR" />.</translation>
+<translation id="2197044454642338662">Kur përdor të njëjtën llogari në Chromium në të gjitha pajisjet e tua, mund të marrësh më shumë nga të dhënat e tua dhe të vazhdosh aty ku e ke lënë.</translation>
 <translation id="2199210295479376551">Hiqe llogarinë nga Chromium</translation>
 <translation id="2199625713624030299">Mbyll "Kërko" në Chrome</translation>
 <translation id="2209877494277346829">Izolo Chromium nga aplikacionet e tjera</translation>
@@ -357,6 +358,7 @@ Disa funksione mund të mos ofrohen dhe ndryshimet në preferenca nuk do të ruh
 <translation id="4746050847053251315">Dëshiron ta mbyllësh Chromium gjithsesi?</translation>
 <translation id="4748217263233248895">Sapo është zbatuar një përditësim special i sigurisë për Chromium. Rinise tani dhe do të restaurojmë skedat e tua.</translation>
 <translation id="4771701986670315895">Nuk ke vizituar së fundi. Chromium ka hequr lejen "<ph name="PERMISSION_1" />", "<ph name="PERMISSION_2" />" dhe <ph name="COUNT" /> më shumë.</translation>
+<translation id="4780594963498128279">Merr më shumë nga informacionet e tua të ruajtura në Chromium</translation>
 <translation id="4786083865378785874">Nëse Gemini në Chromium është i hapur, paneli anësor qëndron i hapur kur krijohen skeda të reja</translation>
 <translation id="479167709087336770">Kjo përdor të njëjtin kontrollues drejtshkrimor që përdoret në kërkimin e Google. Teksti që shkruan në shfletues dërgohet te Google. Mund ta ndryshosh këtë sjellje gjithmonë te cilësimet.</translation>
 <translation id="4814736265800133385">Përdor Chromium pa pasur llogari</translation>
@@ -422,6 +424,7 @@ Nëse kjo faqe nuk funksionon siç pritet, provo të lejosh optimizimin.</transl
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{Ndaj skedën me "Kërko"}other{Ndaj # skeda me "Kërko"}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{Administratori yt kërkon që të nisësh sërish Chromium për të zbatuar këtë përditësim. "Dritarja jote e izoluar" nuk do të rihapet.}other{Administratori yt kërkon që të nisësh sërish Chromium për të zbatuar këtë përditësim. # "Dritaret e tua të izoluara" nuk do të rihapen.}}</translation>
 <translation id="5596627076506792578">Më shumë opsione</translation>
+<translation id="5602727230429365683">Po i humb veçoritë e reja dhe rregullimet e sigurisë. Për të përditësuar Chromium, përdor menaxherin e paketave.</translation>
 <translation id="5608863008645990586">Kalo te Gemini Enterprise që menaxhohet nga <ph name="DOMAIN" /></translation>
 <translation id="5614149501995591823">Një <ph name="IMPORTANT_UPDATE" /> është gati. Mund ta nisësh sërish tani ose caktoje Chromium që të përditësohet herën tjetër kur ekrani të mbetet i ndezur dhe i papërdorur për <ph name="IDLE_DURATION" />.</translation>
 <translation id="5623402015214259806">{0,plural, =0{Ofrohet një përditësim i Chromium}=1{Ofrohet një përditësim i Chromium}other{Një përditësim i Chromium ofrohet prej # ditësh}}</translation>
@@ -454,6 +457,7 @@ Nëse kjo faqe nuk funksionon siç pritet, provo të lejosh optimizimin.</transl
 <translation id="5924017743176219022">Po lidhet me internetin...</translation>
 <translation id="5941711191222866238">Minimizo</translation>
 <translation id="5953657885167112863">Personalizo Chromium sipas dëshirës</translation>
+<translation id="5959107183803051449">Mund ta menaxhosh gjithmonë llogarinë tënde në Chromium nga kjo meny.</translation>
 <translation id="5960071705175224773">Cilësimet e tua u ndryshuan nga një aplikacion i panjohur</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{Organizata jote e mbyll automatikisht Chromium kur ai nuk përdoret për 1 minutë.}other{Organizata jote e mbyll automatikisht Chromium kur ai nuk përdoret për # minuta.}}</translation>
 <translation id="5990360079535151574">Nga butoni "Detyrat kontekstuale" në shiritin e veglave, mund t'i rihapësh "Detyrat kontekstuale" për të bërë pyetje ndërkohë që shfleton</translation>

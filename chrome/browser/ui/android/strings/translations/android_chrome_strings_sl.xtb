@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Če želite zagotoviti, da boste lahko v računu Google vedno uporabljali gesla, potrdite, da ste to vi</translation>
 <translation id="1187810343066461819">Prav tako izbriši zaznamke, zgodovino in drugo iz tega avtomobila</translation>
 <translation id="1191987227666124897">Zahteva za onemogočanje</translation>
+<translation id="119220636935771414">Neaktivni zavihki, skupine iz drugih naprav</translation>
 <translation id="1193729455103054076">Želite uporabiti močno geslo?</translation>
 <translation id="11947597112837849">e-poštni naslov</translation>
 <translation id="1197267115302279827">Premakni zavihke</translation>
@@ -115,6 +116,7 @@
 Če želite več nastavitev, ki uporabljajo podatke za izboljšanje izkušnje v Chromu, odprite <ph name="BEGIN_LINK2" />Googlove storitve<ph name="END_LINK2" />.</translation>
 <translation id="1407069428457324124">Temna tema</translation>
 <translation id="1407135791313364759">Odpri vse</translation>
+<translation id="1408135466133328510">Privzeta povečava, podnapisi</translation>
 <translation id="1409879593029778104">Prenos datoteke <ph name="FILE_NAME" /> je bil preprečen, ker datoteka že obstaja.</translation>
 <translation id="1413446866325418126">Shranjevanje podatkov v račun Google</translation>
 <translation id="1414919006379339073">Zapiranje trenutnega okna</translation>
@@ -177,6 +179,7 @@ Vaše šifrirane podatke lahko bere samo oseba, ki ima vaše geslo. Geslo ni pos
 <translation id="1672586136351118594">Tega ne prikaži več</translation>
 <translation id="1683774088349393383">\u0020in zaprti po toliko mesecih: <ph name="MONTHS_ARCHIVED" /></translation>
 <translation id="1689333818294560261">Vzdevek</translation>
+<translation id="1692712537475336402">Podatki brskanja, varnostno preverjanje</translation>
 <translation id="1696555181932908973">Na <ph name="SITE_ETLD_PLUS_ONE" /> lahko poskusite nadaljevati na druge načine.</translation>
 <translation id="1702543251015153180">Želite spremeniti nastavitve temne teme?</translation>
 <translation id="1702907158640575240">Upravljan brskalnik</translation>
@@ -2084,6 +2087,7 @@ Nekatera spletna mesta se lahko na primer na zahtevo odzovejo tako, da prikažej
 <translation id="8863714995118816041">Dovoljenja so znova omogočena za <ph name="SITE_NAME" /></translation>
 <translation id="8864055848767439877">Deljenje zavihka <ph name="TAB_NAME" /> z aplikacijo <ph name="APP_NAME" /></translation>
 <translation id="8865415417596392024">Podatki v Chromu v računu</translation>
+<translation id="8866771569205959287">Prednostni jeziki, prevodi</translation>
 <translation id="886968456388055613">Filtriranje glede na to, kdo je brskal</translation>
 <translation id="8872506776304248286">Odpri v aplikaciji</translation>
 <translation id="8876112961028111440">Prijavite se, da boste imeli v vseh svojih napravah na voljo zaznamke, gesla, podatke za samodejno izpolnjevanje in drugo.</translation>
@@ -2158,6 +2162,7 @@ Nekatera spletna mesta se lahko na primer na zahtevo odzovejo tako, da prikažej
 <translation id="9106148373857059373">Postopek shranjevanja zaznamka je zaprt</translation>
 <translation id="9108808586816295166">Varni DNS morda ni na voljo ves čas</translation>
 <translation id="9112483451228487295">Hitro izbrišite podatke brskanja</translation>
+<translation id="9114157328827328761">Tema, domača stran, bližnjica do orodne vrstice</translation>
 <translation id="9124978074365039456">Uporabite fotoaparat in fotogalerijo, da boste lahko nakupovali, prevajali in prepoznavali, kaj je prikazano</translation>
 <translation id="9130135798965366513">Če želite nadaljevati, bo ponudnik <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> delil vaše podatke – <ph name="FIELDS_STRING" /> – s tem spletnim mestom. Oglejte si <ph name="BEGIN_LINK1" />pravilnik o zasebnosti<ph name="END_LINK1" /> in <ph name="BEGIN_LINK2" />pogoje storitve<ph name="END_LINK2" /> tega spletnega mesta.</translation>
 <translation id="9133397713400217035">Raziščite vsebino brez povezave</translation>

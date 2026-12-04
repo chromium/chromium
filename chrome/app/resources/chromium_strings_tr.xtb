@@ -117,6 +117,7 @@
 <translation id="2174917724755363426">Yükleme işlemi tamamlanmadı. İptal etmek istediğinizden emin misiniz?</translation>
 <translation id="2185166961232948079">Chromium - Ağda Oturum Açın - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Güncelleme denetimi hatası: <ph name="UPDATE_CHECK_ERROR" />.</translation>
+<translation id="2197044454642338662">Tüm cihazlarınızda Chromium'da aynı hesabı kullandığınızda daha fazla verinize erişebilir ve kaldığınız yerden devam edebilirsiniz.</translation>
 <translation id="2199210295479376551">Hesabı Chromium'dan kaldır</translation>
 <translation id="2199625713624030299">Chrome'da Arama'yı kapat</translation>
 <translation id="2209877494277346829">Chromium'u diğer uygulamalardan ayır</translation>
@@ -353,6 +354,7 @@
 <translation id="4746050847053251315">Yine de Chromium'dan çıkılsın mı?</translation>
 <translation id="4748217263233248895">Chromium için özel bir güvenlik güncellemesi uygulandı. Uygulamayı hemen yeniden başlatın; açık sekmeleriniz geri yüklenir.</translation>
 <translation id="4771701986670315895">Son zamanlarda ziyaret etmediniz. Chromium; <ph name="PERMISSION_1" /> ve <ph name="PERMISSION_2" /> izni ile birlikte <ph name="COUNT" /> izni daha kaldırdı.</translation>
+<translation id="4780594963498128279">Kayıtlı Chromium bilgilerinizin daha fazlasına erişin</translation>
 <translation id="4786083865378785874">Chromium'da Gemini açıksa yeni sekme oluştururken yan panel açık kalır.</translation>
 <translation id="479167709087336770">Bu işlev, Google Arama'da kullanılan yazım denetiminin aynısını kullanır. Tarayıcıda yazdığınız metin Google'a gönderilir. Bu davranışı istediğiniz zaman ayarlardan değiştirebilirsiniz.</translation>
 <translation id="4814736265800133385">Chromium'u hesap olmadan kullan</translation>
@@ -418,6 +420,7 @@ Bu sayfa beklendiği gibi çalışmıyorsa optimizasyona izin vermeyi deneyin.</
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{Sekmeyi Arama ile paylaş}other{# sekmeyi Arama ile paylaş}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{Yöneticiniz bir güncellemeyi uygulamak için Chromium'u yeniden başlatmanızı gerektiriyor. Yalıtılmış pencereniz yeniden açılmayacak.}other{Yöneticiniz bir güncellemeyi uygulamak için Chromium'u yeniden başlatmanızı gerektiriyor. # yalıtılmış pencereniz yeniden açılmayacak.}}</translation>
 <translation id="5596627076506792578">Diğer seçenekler</translation>
+<translation id="5602727230429365683">Yeni özelliklerden ve güvenlik düzeltmelerinden yararlanamıyorsunuz. Chromium'u güncellemek için paket yöneticinizi kullanın.</translation>
 <translation id="5608863008645990586"><ph name="DOMAIN" /> tarafından yönetilen Gemini Enterprise'a geçin</translation>
 <translation id="5614149501995591823"><ph name="IMPORTANT_UPDATE" /> hazır. Şimdi yeniden başlatabilir veya Chromium'u, ekranınızın açık kaldığı ve <ph name="IDLE_DURATION" /> boyunca kullanılmadığı bir sonraki seferde güncellenecek şekilde ayarlayabilirsiniz.</translation>
 <translation id="5623402015214259806">{0,plural, =0{Bir Chromium güncellemesi var}=1{Bir Chromium güncellemesi var}other{# gün önce kullanıma sunulmuş bir Chromium güncellemesi var}}</translation>
@@ -450,6 +453,7 @@ Bu sayfa beklendiği gibi çalışmıyorsa optimizasyona izin vermeyi deneyin.</
 <translation id="5924017743176219022">İnternete bağlanılıyor...</translation>
 <translation id="5941711191222866238">Küçült</translation>
 <translation id="5953657885167112863">Chromium'u Kendinize Uyarlayın</translation>
+<translation id="5959107183803051449">Chromium'daki hesabınızı dilediğiniz zaman bu menüden yönetebilirsiniz.</translation>
 <translation id="5960071705175224773">Ayarlarınız bilinmeyen bir uygulama tarafından değiştirildi</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{Kuruluşunuz, 1 dakika kullanılmadığında Chromium'u otomatik olarak kapatır.}other{Kuruluşunuz, # dakika kullanılmadığında Chromium'u otomatik olarak kapatır.}}</translation>
 <translation id="5990360079535151574">Araç çubuğundaki "Bağlamsal Görevler" düğmesini kullanarak Bağlamsal Görevler'i yeniden açabilir ve gezinirken soru sorabilirsiniz</translation>

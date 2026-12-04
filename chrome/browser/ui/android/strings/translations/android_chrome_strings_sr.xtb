@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Да бисте били сигурни да увек можете да користите лозинке на Google налогу, потврдите свој идентитет</translation>
 <translation id="1187810343066461819">Избриши и обележиваче, историју и друго из овог аутомобила</translation>
 <translation id="1191987227666124897">Захтев за онемогућавање</translation>
+<translation id="119220636935771414">Неактивне картице, групе са других уређаја</translation>
 <translation id="1193729455103054076">Желите да користите јаку лозинку?</translation>
 <translation id="11947597112837849">имејл адресу</translation>
 <translation id="1197267115302279827">Премести обележиваче</translation>
@@ -115,6 +116,7 @@
 Још подешавања која користе податке за побољшање доживљаја Chrome-а потражите у <ph name="BEGIN_LINK2" />Google услугама<ph name="END_LINK2" />.</translation>
 <translation id="1407069428457324124">Тамна тема</translation>
 <translation id="1407135791313364759">Отвори све</translation>
+<translation id="1408135466133328510">Подразумевани зум, титл</translation>
 <translation id="1409879593029778104">Преузимање датотеке <ph name="FILE_NAME" /> је спречено јер она већ постоји.</translation>
 <translation id="1413446866325418126">Сачувајте податке на Google налогу</translation>
 <translation id="1414919006379339073">Затвори прозор у коме се тренутно ради</translation>
@@ -177,6 +179,7 @@
 <translation id="1672586136351118594">Не приказуј поново</translation>
 <translation id="1683774088349393383">\u0020и затварају се после пар месеци (<ph name="MONTHS_ARCHIVED" />)</translation>
 <translation id="1689333818294560261">Надимак</translation>
+<translation id="1692712537475336402">Подаци прегледања, провера безбедности</translation>
 <translation id="1696555181932908973">Можете да пробате друге начине да бисте наставили на <ph name="SITE_ETLD_PLUS_ONE" />.</translation>
 <translation id="1702543251015153180">Желите да промените подешавања тамне теме?</translation>
 <translation id="1702907158640575240">Управљани прегледач</translation>
@@ -2085,6 +2088,7 @@ Google налог можда има друге облике историје п�
 <translation id="8863714995118816041">Дозволе су поново омогућене за <ph name="SITE_NAME" /></translation>
 <translation id="8864055848767439877">Картица <ph name="TAB_NAME" /> се дели са апликацијом <ph name="APP_NAME" /></translation>
 <translation id="8865415417596392024">Chrome подаци на налогу</translation>
+<translation id="8866771569205959287">Жељени језици, преводи</translation>
 <translation id="886968456388055613">Филтрирајте према томе ко је прегледао</translation>
 <translation id="8872506776304248286">Отвори у апликацији</translation>
 <translation id="8876112961028111440">Пријавите се да бисте приступали обележивачима, лозинкама, подацима за аутоматско попуњавање и другом садржају на свим уређајима.</translation>
@@ -2159,6 +2163,7 @@ Google налог можда има друге облике историје п�
 <translation id="9106148373857059373">Ток чувања обележивача је затворен</translation>
 <translation id="9108808586816295166">Безбедни DNS можда неће увек бити доступан</translation>
 <translation id="9112483451228487295">Брзо бришите податке прегледања</translation>
+<translation id="9114157328827328761">Тема, почетна страница, пречица на траци с алаткама</translation>
 <translation id="9124978074365039456">Купујте, преводите и идентификујте оно што видите помоћу камере и фото-галеријe</translation>
 <translation id="9130135798965366513">Да бисте наставили, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> ће делити <ph name="FIELDS_STRING" /> са овим сајтом. Погледајте <ph name="BEGIN_LINK1" />политику приватности<ph name="END_LINK1" /> и <ph name="BEGIN_LINK2" />услове коришћења услуге<ph name="END_LINK2" /> за овај сајт.</translation>
 <translation id="9133397713400217035">Истражујте офлајн</translation>

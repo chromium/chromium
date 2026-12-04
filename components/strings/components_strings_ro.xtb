@@ -1503,6 +1503,7 @@ Pentru a ascunde opțiunile de plată mai târziu, accesează <ph name="BEGIN_LI
 <translation id="3525435918300186947">Controlezi și reprogramezi dispozitivele MIDI?</translation>
 <translation id="3527624163937328588">Elimină atașamentul</translation>
 <translation id="3528171143076753409">Certificatul serverului nu este de încredere.</translation>
+<translation id="3530523231174451299">Include informații precum coduri promoționale și carduri de fidelitate</translation>
 <translation id="3530944546672790857">{COUNT,plural, =0{Cel puțin 1 element pe dispozitivele sincronizate}=1{1 element (și mai multe pe dispozitivele sincronizate)}few{# elemente (și mai multe pe dispozitivele sincronizate)}other{# de elemente (și mai multe pe dispozitivele sincronizate)}}</translation>
 <translation id="3531366304259615706">Folosește blocarea ecranului</translation>
 <translation id="3531780078352352885">Foile sarcinii</translation>
@@ -2103,6 +2104,7 @@ Pentru a ascunde opțiunile de plată mai târziu, accesează <ph name="BEGIN_LI
 <translation id="447665707681730621"><ph name="BUBBLE_MESSAGE" />. <ph name="LEARN_MORE_TEXT" /></translation>
 <translation id="4477350412780666475">Melodia următoare</translation>
 <translation id="4480760608050410381">Videoclip MP4</translation>
+<translation id="4487815908577379452">Completează ofertele și cardurile de fidelitate</translation>
 <translation id="4489023393592172404">Plic Kaku 4</translation>
 <translation id="4489977488133295402">Confirmă-ți identitatea pentru a completa automat metodele de plată</translation>
 <translation id="4490717597759821841">A7</translation>
@@ -4582,6 +4584,7 @@ Detalii suplimentare:
 <translation id="8663226718884576429">Rezumatul comenzii, <ph name="TOTAL_LABEL" />, Mai multe detalii</translation>
 <translation id="8663909737634214500">Disc optic</translation>
 <translation id="8664326323360157684">Șterge datele de navigare...</translation>
+<translation id="8671317591140346153">Toată navigarea</translation>
 <translation id="8671519637524426245">Valoarea <ph name="SECURE_DNS_SALT" /> nu respectă cerințele de dimensiune.</translation>
 <translation id="867224526087042813">Semnătura</translation>
 <translation id="8675446170353411473">Fișierele se încarcă în <ph name="CLOUD_PROVIDER" /></translation>

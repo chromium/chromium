@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Selleks, et saaksite oma Google'i kontol alati kasutada paroole, kinnitage oma isik</translation>
 <translation id="1187810343066461819">Kustuta sellest autost ka järjehoidjad, ajalugu ja muu</translation>
 <translation id="1191987227666124897">Loobumistaotlus</translation>
+<translation id="119220636935771414">Mitteaktiivsed vahelehed, muude seadmete grupid</translation>
 <translation id="1193729455103054076">Kas kasutada tugevat parooli?</translation>
 <translation id="11947597112837849">e-posti aadress</translation>
 <translation id="1197267115302279827">Teisalda järjehoidjad</translation>
@@ -115,6 +116,7 @@
 Kui soovite näha veel seadeid, mis kasutavad andmeid teie Chrome'i kasutuskogemuse parandamiseks, avage <ph name="BEGIN_LINK2" />Google'i teenused<ph name="END_LINK2" />.</translation>
 <translation id="1407069428457324124">Tume teema</translation>
 <translation id="1407135791313364759">Ava kõik</translation>
+<translation id="1408135466133328510">Vaikesuum, subtiitrid</translation>
 <translation id="1409879593029778104">Faili <ph name="FILE_NAME" /> ei laaditud alla, kuna fail on juba olemas.</translation>
 <translation id="1413446866325418126">Salvestage andmed oma Google'i kontole</translation>
 <translation id="1414919006379339073">Sulgege aktiivne aken</translation>
@@ -177,6 +179,7 @@ Teie krüpteeritud andmeid saab lugeda ainult isik, kes teab teie parooli. Paroo
 <translation id="1672586136351118594">Ära kuva uuesti</translation>
 <translation id="1683774088349393383">\u0020ja suleti pärast <ph name="MONTHS_ARCHIVED" /> kuud</translation>
 <translation id="1689333818294560261">Hüüdnimi</translation>
+<translation id="1692712537475336402">Sirvimisandmed, ohutuskontroll</translation>
 <translation id="1696555181932908973">Võite proovida teenuses <ph name="SITE_ETLD_PLUS_ONE" /> jätkamiseks teisi võimalusi.</translation>
 <translation id="1702543251015153180">Kas muuta tumeda teema seadeid?</translation>
 <translation id="1702907158640575240">Hallatud brauser</translation>
@@ -2085,6 +2088,7 @@ Selle seade muutmiseks <ph name="BEGIN_LINK" />kustutage oma kontol Chrome'i and
 <translation id="8863714995118816041">Veebisaidile <ph name="SITE_NAME" /> on uuesti load antud</translation>
 <translation id="8864055848767439877">Vahelehe <ph name="TAB_NAME" /> jagamine rakenduses <ph name="APP_NAME" /></translation>
 <translation id="8865415417596392024">Chrome'i andmed teie kontol</translation>
+<translation id="8866771569205959287">Eelistatud keeled, tõlked</translation>
 <translation id="886968456388055613">Filtreeri sirvija järgi</translation>
 <translation id="8872506776304248286">Ava rakenduses</translation>
 <translation id="8876112961028111440">Logige sisse, et saada kõigis oma seadmetes juurdepääs oma järjehoidjatele, paroolidele, automaatselt täidetavale teabele ja muule.</translation>
@@ -2159,6 +2163,7 @@ Selle seade muutmiseks <ph name="BEGIN_LINK" />kustutage oma kontol Chrome'i and
 <translation id="9106148373857059373">Järjehoidja salvestamise voog on suletud</translation>
 <translation id="9108808586816295166">Turvaline DNS ei pruugi alati saadaval olla</translation>
 <translation id="9112483451228487295">Sirvimisandmete kiire kustutamine</translation>
+<translation id="9114157328827328761">Teema, avaleht, tööriistariba otsetee</translation>
 <translation id="9124978074365039456">Ostke, tõlkige ja tuvastage, mida näete, kasutades oma kaamerat ja fotogaleriid</translation>
 <translation id="9130135798965366513">Jätkamiseks jagab <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> selle saidiga teie andmeid (<ph name="FIELDS_STRING" />). Vaadake selle saidi <ph name="BEGIN_LINK1" />privaatsuseeskirju<ph name="END_LINK1" /> ja <ph name="BEGIN_LINK2" />teenusetingimusi<ph name="END_LINK2" />.</translation>
 <translation id="9133397713400217035">Uurige võrguühenduseta</translation>

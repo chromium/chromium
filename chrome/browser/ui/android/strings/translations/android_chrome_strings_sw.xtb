@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Ili uhakikishe kuwa unaweza kutumia manenosiri katika Akaunti yako ya Google kila wakati, thibitisha kuwa ni wewe</translation>
 <translation id="1187810343066461819">Futa pia alamisho, historia na zaidi kwenye gari hili</translation>
 <translation id="1191987227666124897">Ombi la kujiondoa</translation>
+<translation id="119220636935771414">Vichupo visivyotumika, vikundi kutoka kwenye vifaa vingine</translation>
 <translation id="1193729455103054076">Ungependa kutumia nenosiri thabiti?</translation>
 <translation id="11947597112837849">anwani ya barua pepe</translation>
 <translation id="1197267115302279827">Sogeza alamisho</translation>
@@ -115,6 +116,7 @@
 Kwa mipangilio zaidi inayotumia data ili kuboresha hali yako ya utumiaji wa Chrome, nenda kwenye <ph name="BEGIN_LINK2" />Huduma za Google<ph name="END_LINK2" />.</translation>
 <translation id="1407069428457324124">Mandhari meusi</translation>
 <translation id="1407135791313364759">Fungua zote</translation>
+<translation id="1408135466133328510">Ukuzaji chaguomsingi, manukuu</translation>
 <translation id="1409879593029778104">Kipakuliwa cha <ph name="FILE_NAME" /> kimezuiwa kwa sababu faili tayari ipo.</translation>
 <translation id="1413446866325418126">Hifadhi data kwenye Akaunti yako ya Google</translation>
 <translation id="1414919006379339073">Funga dirisha la sasa</translation>
@@ -177,6 +179,7 @@ Mtu aliye na kauli yako ya siri pekee ndiye anaweza kusoma data yako iliyosimbwa
 <translation id="1672586136351118594">Usionyeshe tena</translation>
 <translation id="1683774088349393383">na hufungwa baada ya miezi <ph name="MONTHS_ARCHIVED" /></translation>
 <translation id="1689333818294560261">Jina la kuwakilisha</translation>
+<translation id="1692712537475336402">Data ya kuvinjari, ukaguzi wa usalama</translation>
 <translation id="1696555181932908973">Unaweza kujaribu njia nyingine ili uendelee kwenye <ph name="SITE_ETLD_PLUS_ONE" />.</translation>
 <translation id="1702543251015153180">Ungependa kubadilisha mipangilio yako ya mandhari meusi?</translation>
 <translation id="1702907158640575240">Kivinjari kinachodhibitiwa</translation>
@@ -2085,6 +2088,7 @@ Ili ubadilishe mipangilio hii, <ph name="BEGIN_LINK" />futa data ya Chrome kweny
 <translation id="8863714995118816041">Umeipatia tena ruhusa tovuti ya <ph name="SITE_NAME" /></translation>
 <translation id="8864055848767439877">Inashiriki <ph name="TAB_NAME" /> kwenye <ph name="APP_NAME" /></translation>
 <translation id="8865415417596392024">Data ya Chrome kwenye akaunti yako</translation>
+<translation id="8866771569205959287">Lugha unazopendelea, tafsiri</translation>
 <translation id="886968456388055613">Chuja kulingana na aliyevinjari</translation>
 <translation id="8872506776304248286">Fungua katika programu</translation>
 <translation id="8876112961028111440">Ingia katika akaunti ili upate alamisho, manenosiri, maelezo yako ya Kujaza kiotomatiki na zaidi kwenye vifaa vyako vyote.</translation>
@@ -2159,6 +2163,7 @@ Ili ubadilishe mipangilio hii, <ph name="BEGIN_LINK" />futa data ya Chrome kweny
 <translation id="9106148373857059373">Utaratibu wa kuhifadhi alamisho umefungwa</translation>
 <translation id="9108808586816295166">Huenda DNS Salama isipatikane kila wakati</translation>
 <translation id="9112483451228487295">Kufuta data ya kuvinjari kwa haraka</translation>
+<translation id="9114157328827328761">Mandhari, ukurasa wa kwanza, njia ya mkato ya upau wa vidhibiti</translation>
 <translation id="9124978074365039456">Nunua, tafsiri na utambue unachokiona ukitumia kamera na matunzio yako ya picha</translation>
 <translation id="9130135798965366513">Ili uendelee, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> itatuma <ph name="FIELDS_STRING" /> kwenye tovuti hii. Angalia <ph name="BEGIN_LINK1" />sera ya faragha<ph name="END_LINK1" /> pamoja na <ph name="BEGIN_LINK2" />sheria na masharti<ph name="END_LINK2" /> ya tovuti hii.</translation>
 <translation id="9133397713400217035">Pitia Ukiwa Nje ya Mtandao</translation>

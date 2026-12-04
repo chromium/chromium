@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Kad užtikrintumėte, jog visada galėsite naudoti slaptažodžius „Google“ paskyroje, patvirtinkite savo tapatybę</translation>
 <translation id="1187810343066461819">Taip pat ištrinti žymes, istoriją ir kt. iš šio automobilio</translation>
 <translation id="1191987227666124897">Atsisakymo užklausa</translation>
+<translation id="119220636935771414">Neaktyvūs skirtukai, grupės iš kitų įrenginių</translation>
 <translation id="1193729455103054076">Naudoti sudėtingą slaptažodį?</translation>
 <translation id="11947597112837849">el. pašto adresą</translation>
 <translation id="1197267115302279827">Perkelti žymes</translation>
@@ -115,6 +116,7 @@
 Jei reikia daugiau nustatymų, pagal kuriuos duomenys naudojami „Chrome“ funkcijoms tobulinti, eikite į <ph name="BEGIN_LINK2" />„Google“ paslaugas<ph name="END_LINK2" />.</translation>
 <translation id="1407069428457324124">Tamsioji tema</translation>
 <translation id="1407135791313364759">Atidaryti viską</translation>
+<translation id="1408135466133328510">Numatytasis mastelis, subtitrai</translation>
 <translation id="1409879593029778104">Neleidžiama atsisiųsti „<ph name="FILE_NAME" />“, nes failas jau yra.</translation>
 <translation id="1413446866325418126">Duomenų išsaugojimas „Google“ paskyroje</translation>
 <translation id="1414919006379339073">Uždaryti dabartinį langą</translation>
@@ -177,6 +179,7 @@ Tik jūsų slaptafrazę turintis asmuo galės perskaityti šifruotus duomenis. S
 <translation id="1672586136351118594">Daugiau neberodyti</translation>
 <translation id="1683774088349393383">\u0020ir uždaryta po <ph name="MONTHS_ARCHIVED" /> mėn.</translation>
 <translation id="1689333818294560261">Slapyvardis</translation>
+<translation id="1692712537475336402">Naršymo duomenys, saugos patikra</translation>
 <translation id="1696555181932908973">Galite išbandyti kitus būdus tęsti veiklą <ph name="SITE_ETLD_PLUS_ONE" />.</translation>
 <translation id="1702543251015153180">Pakeisti tamsiosios temos nustatymus?</translation>
 <translation id="1702907158640575240">Tvarkoma naršyklė</translation>
@@ -2085,6 +2088,7 @@ Jei norite pakeisti šį nustatymą, <ph name="BEGIN_LINK" />ištrinkite „Chro
 <translation id="8863714995118816041">Svetainei <ph name="SITE_NAME" /> vėl suteikti leidimai</translation>
 <translation id="8864055848767439877">Bendrinamas skirtukas „<ph name="TAB_NAME" />“ su „<ph name="APP_NAME" />“</translation>
 <translation id="8865415417596392024">„Chrome“ duomenys jūsų paskyroje</translation>
+<translation id="8866771569205959287">Pageidaujamos kalbos, vertimai</translation>
 <translation id="886968456388055613">Filtruoti pagal tai, kas naršė</translation>
 <translation id="8872506776304248286">Atidaryti programoje</translation>
 <translation id="8876112961028111440">Prisijunkite, kad visuose įrenginiuose gautumėte žymes, slaptažodžius, automatinio pildymo informaciją ir kt.</translation>
@@ -2159,6 +2163,7 @@ Jei norite pakeisti šį nustatymą, <ph name="BEGIN_LINK" />ištrinkite „Chro
 <translation id="9106148373857059373">Žymių išsaugojimo srautas uždarytas</translation>
 <translation id="9108808586816295166">Saugi DNS gali būti pasiekiama ne visą laiką</translation>
 <translation id="9112483451228487295">Greitai ištrinkite naršymo duomenis</translation>
+<translation id="9114157328827328761">Tema, pagrindinis puslapis, įrankių juostos šaukinys</translation>
 <translation id="9124978074365039456">Pirkite, verskite ir nustatykite, ką matote, naudodami fotoaparatą ir nuotraukų galeriją</translation>
 <translation id="9130135798965366513">Kad būtų galima tęsti, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> bendrins jūsų <ph name="FIELDS_STRING" /> su šia svetaine. Žr. šios svetainės <ph name="BEGIN_LINK1" />privatumo politiką<ph name="END_LINK1" /> ir <ph name="BEGIN_LINK2" />paslaugų teikimo sąlygas<ph name="END_LINK2" />.</translation>
 <translation id="9133397713400217035">Naršyti neprisijungus</translation>

@@ -212,6 +212,7 @@
 <translation id="1203247227716551969">ยืนยันบัญชี</translation>
 <translation id="1203942045716040624">ผู้ปฏิบัติงานที่แชร์: <ph name="SCRIPT_URL" /></translation>
 <translation id="1206832039833782423">รหัสความปลอดภัยอยู่ที่ด้านหลังบัตร</translation>
+<translation id="1207569719181453240">ใช้บัญชีที่แนะนำ</translation>
 <translation id="1208339823324516598">{GROUP_COUNT,plural, =1{ลบกลุ่ม}other{ลบกลุ่ม}}</translation>
 <translation id="1210376751550516429">เลือกอุปกรณ์เอาต์พุตเสียง</translation>
 <translation id="1211769675100312947">ทางลัดที่คุณเป็นผู้คัดสรร</translation>
@@ -1027,6 +1028,7 @@
 <translation id="2135420518376202233">ชื่ออุปกรณ์บลูทูธ</translation>
 <translation id="21354425047973905">ซ่อน PIN</translation>
 <translation id="2135787500304447609">&amp;ทำต่อ</translation>
+<translation id="2135817401849813046">สร้างโปรไฟล์ไหม</translation>
 <translation id="2136476978468204130">พาสเฟรสที่คุณป้อนไม่ถูกต้อง</translation>
 <translation id="2137871148058020508">ความช่วยเหลือในผลิตภัณฑ์: คำแปล PDF จะปรากฏในแผงด้านข้างของโหมดการอ่าน</translation>
 <translation id="2142328300403846845">เปิดลิงก์ในฐานะ</translation>
@@ -1161,6 +1163,7 @@
 <translation id="2271452184061378400">กลุ่มแท็บจะบันทึกไว้ที่นี่</translation>
 <translation id="2271986192355138465">ดูวิธีติดตั้งเว็บแอป</translation>
 <translation id="2275352532065325930">ตำแหน่งการค้นหาแท็บ</translation>
+<translation id="2276192166848926921">เปลี่ยนบัญชีไหม</translation>
 <translation id="227763434929139750">ไม่อนุญาตให้เว็บไซต์ใช้เซ็นเซอร์จับการเคลื่อนไหวหรือแสง</translation>
 <translation id="2278193750452754829">ส่วนขยายที่อนุญาตในเว็บไซต์นี้ เลือกเพื่อเปิดเมนู</translation>
 <translation id="2278562042389100163">เปิดหน้าต่างเบราว์เซอร์</translation>
@@ -1222,6 +1225,7 @@
 <translation id="2343160676229467122">ไม่อนุญาตให้ใช้ส่วนขยายใน <ph name="SITE_NAME" /></translation>
 <translation id="2343390523044483367">อุทยานแห่งชาติเทือกเขาร็อกกี</translation>
 <translation id="234559068082989648">แอป Chrome เวอร์ชันเก่าจะเปิดใช้งานไม่ได้แล้วหลังจากเดือนธันวาคม 2022 โปรดแจ้งให้ผู้ดูแลระบบทำการอัปเดตเป็นเวอร์ชันใหม่หรือนำแอปนี้ออก</translation>
+<translation id="2346930159146218161">ในคอมพิวเตอร์เครื่องนี้</translation>
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> - ขอสิทธิ์ กด Ctrl + ไปข้างหน้าเพื่อตอบกลับ</translation>
 <translation id="2349610121459545414">อนุญาตให้เว็บไซต์นี้เข้าถึงตำแหน่งของคุณต่อไป</translation>
 <translation id="2350133097354918058">โหลดซ้ำแล้ว</translation>
@@ -1748,6 +1752,7 @@
 <translation id="2920346489891435227">เปิดลิงก์ในมุมมองด้านขวา</translation>
 <translation id="2920852127376356161">ไม่อนุญาตให้จัดการโปรโตคอล</translation>
 <translation id="292371311537977079">การตั้งค่า Chrome</translation>
+<translation id="2924766244879918241">สร้างโปรไฟล์แล้ว</translation>
 <translation id="2926085873880284723">คืนค่าทางลัดเริ่มต้น</translation>
 <translation id="2926708162326352948">อัปเดตธีมเป็นรูปภาพที่อัปโหลดแล้ว</translation>
 <translation id="2928030851119977280">บันทึกการตั้งค่าที่เลือกแล้ว การตั้งค่าจะมีผลเมื่อคุณลงชื่อเข้าใช้บริการอื่นๆ ของ Google</translation>
@@ -1878,6 +1883,7 @@
 <translation id="3048742847101793553">องค์กรบล็อกไฟล์นี้เนื่องจากสแกนไม่สำเร็จ</translation>
 <translation id="3048917188684939573">บันทึกการแคสต์และอุปกรณ์</translation>
 <translation id="3049356453907822148">เพิ่มทักษะใหม่</translation>
+<translation id="3049518648433463756">มีอยู่แล้ว</translation>
 <translation id="3053273573829329829">เปิดใช้ PIN ของผู้ใช้</translation>
 <translation id="3057938290530993634">แตะค้างไว้เพื่อปักหมุดเว็บไซต์ที่เข้าชมบ่อยที่สุดเพื่อให้เข้าถึงได้ง่ายในครั้งถัดไป</translation>
 <translation id="3058498974290601450">คุณเปิดการซิงค์ได้ทุกเมื่อในการตั้งค่า</translation>
@@ -2522,6 +2528,7 @@
 <translation id="3721119614952978349">คุณและ Google</translation>
 <translation id="3721178866505920080">ข้อมูลเพิ่มเติมเกี่ยวกับการโหลดล่วงหน้าที่เพิ่มขึ้น</translation>
 <translation id="3722624153992426516">ได้รับคำสั่ง <ph name="IMPORT_CERTIFICATE__INSTRUCTION_NAME" /> รายการแล้ว</translation>
+<translation id="3722965255780629153">เปลี่ยนบัญชีแล้ว</translation>
 <translation id="3726334084188857295"><ph name="SITE_ETLD_PLUS_ONE" /> • <ph name="LAST_USED" /></translation>
 <translation id="3726965532284929944">QT</translation>
 <translation id="3727187387656390258">ตรวจสอบป๊อปอัป</translation>
@@ -3085,6 +3092,7 @@
 <translation id="4330963457501417204">ขยายแท็บที่ยุบโดยการวางเมาส์เหนือแท็บ</translation>
 <translation id="4334768748331667190">คุณจะไม่เห็น <ph name="MODULE_NAME" /> อีก</translation>
 <translation id="4335835283689002019">Google Safe Browsing ปิดอยู่</translation>
+<translation id="4336342431188283719">ใช้บัญชีที่แนะนำ</translation>
 <translation id="4336967529148557673">คุณต้องลงชื่อเข้าใช้ก่อน Chromium จึงจะทำงานนี้ให้เสร็จได้</translation>
 <translation id="433776600277609450">เพิ่มตัวกรอง</translation>
 <translation id="4339203724549370495">ถอนการติดตั้งแอป</translation>
@@ -3120,6 +3128,7 @@
 <translation id="4370759810292068807">ฟีเจอร์เหล่านี้ใช้ AI ซึ่งกำลังพัฒนาอยู่ในขั้นต้นและอาจไม่ได้ทำงานถูกต้องเสมอไป</translation>
 <translation id="4373973310429385827">ประภาคาร</translation>
 <translation id="4375035964737468845">เปิดไฟล์ที่ดาวน์โหลดมา</translation>
+<translation id="4375713324844644827">ใน<ph name="DEVICE" /></translation>
 <translation id="4376226992615520204">ตำแหน่งปิดอยู่</translation>
 <translation id="4377363674125277448">มีปัญหาเกี่ยวกับใบรับรองของเซิร์ฟเวอร์</translation>
 <translation id="4378154925671717803">โทรศัพท์</translation>
@@ -3417,6 +3426,7 @@
 <translation id="4699473989647132421">แนวชายฝั่ง</translation>
 <translation id="4700734033170984447">สรุปหน้านี้ด้วย Gemini</translation>
 <translation id="4705082603944362042">{MIN_PIN_LENGTH,plural, =1{ป้อน PIN ใหม่ PIN ต้องยาวอย่างน้อย 1 อักขระ โดยอนุญาตให้ใช้ตัวอักษร ตัวเลข และอักขระอื่นๆ ได้}other{ป้อน PIN ใหม่ PIN ต้องยาวอย่างน้อย # อักขระ โดยอนุญาตให้ใช้ตัวอักษร ตัวเลข และอักขระอื่นๆ ได้}}</translation>
+<translation id="4705416609012354006">ใช้ <ph name="USER_EMAIL_ADDRESS" /> ในหน้าต่างโปรไฟล์ใหม่ แท็บปัจจุบันจะยังคงเปิดอยู่</translation>
 <translation id="4707337002099455863">ตลอดเวลาในทุกเว็บไซต์</translation>
 <translation id="4708849949179781599">ออกจาก <ph name="PRODUCT_NAME" /></translation>
 <translation id="4708892882822652439">อนุญาตเสียงของแท็บด้วย</translation>
@@ -4844,6 +4854,7 @@
 <translation id="6334414747317381822">คุณจะเห็นทักษะที่นี่</translation>
 <translation id="6336496072159969591">คลิกไอคอนนี้แล้วบันทึกลงในคอมพิวเตอร์</translation>
 <translation id="6337543438445391085">ข้อมูลส่วนบุคคลบางอย่างอาจยังรวมอยู่ในข้อมูลดังกล่าว โปรดอย่าลืมตรวจสอบไฟล์ที่ส่งออก</translation>
+<translation id="633872643108308775">เปลี่ยนบัญชีแล้ว</translation>
 <translation id="6339668969738228384">สร้างโปรไฟล์ใหม่สำหรับ <ph name="USER_EMAIL_ADDRESS" /></translation>
 <translation id="6341850831632289108">ตรวจหาตำแหน่งทางกายภาพของคุณ</translation>
 <translation id="6342069812937806050">เมื่อสักครู่</translation>
@@ -5022,6 +5033,7 @@
 <translation id="6540488083026747005">คุณอนุญาตคุกกี้ของบุคคลที่สามสำหรับเว็บไซต์นี้</translation>
 <translation id="6541638731489116978">เว็บไซต์นี้ถูกบล็อกไม่ให้เข้าถึงเซ็นเซอร์ตรวจจับการเคลื่อนไหว</translation>
 <translation id="6542417422899025860">นำข้อมูลส่วนบุคคลส่วนใหญ่ออกโดยอัตโนมัติ</translation>
+<translation id="6543442716664192638">สร้างโปรไฟล์ไหม</translation>
 <translation id="654871471440386944">เปิดการเรียกดูด้วยแป้นพิมพ์ใช่ไหม</translation>
 <translation id="6549689063733911810">ล่าสุด</translation>
 <translation id="6550675742724504774">ตัวเลือก</translation>
@@ -5174,6 +5186,7 @@
 <translation id="6694634756612002311">จัดการการแชร์</translation>
 <translation id="6697172646384837537">เลือกปลายทางที่ต้องการนำเข้ารหัสผ่าน</translation>
 <translation id="6698810901424468597">อ่านและเปลี่ยนแปลงข้อมูลของคุณใน <ph name="WEBSITE_1" /> และ <ph name="WEBSITE_2" /></translation>
+<translation id="6698843902793742388">สลับระหว่างโปรไฟล์ได้ทุกเมื่อ</translation>
 <translation id="6700480081846086223">แคสต์ <ph name="HOST_NAME" /></translation>
 <translation id="670121579181704262">&amp;การซิงค์เปิดอยู่</translation>
 <translation id="6701535245008341853">ไม่สามารถโหลดโปรไฟล์</translation>
@@ -5613,6 +5626,7 @@
 <translation id="7165263843655074092">คุณกำลังได้รับการรักษาความปลอดภัยแบบมาตรฐานในอุปกรณ์นี้</translation>
 <translation id="7166017546802325772">ไม่มีการอัปเดตสำหรับกลุ่มนี้</translation>
 <translation id="7167486101654761064">เปิดไฟล์ประเภทนี้เ&amp;สมอ</translation>
+<translation id="7167492035723448423">เปลี่ยนกลับเป็น <ph name="USER_EMAIL" /></translation>
 <translation id="7168109975831002660">ขนาดแบบอักษรขั้นต่ำ</translation>
 <translation id="7171000599584840888">เพิ่มโปรไฟล์...</translation>
 <translation id="7172470549472604877">{NUM_TABS,plural, =1{เพิ่มแท็บไปยังกลุ่มใหม่}other{เพิ่มแท็บไปยังกลุ่มใหม่}}</translation>
@@ -5683,11 +5697,13 @@
 <translation id="7227458944009118910">แอปที่ระบุไว้ด้านล่างจัดการลิงก์โปรโตคอลได้เช่นกัน ส่วนแอปอื่นๆ อาจจะขอสิทธิ์</translation>
 <translation id="7232962679391151113">{BOOKMARK_COUNT,plural, =1{ระบบบันทึกบุ๊กมาร์ก 1 รายการและรายการอื่นๆ ไว้ในอุปกรณ์นี้เท่านั้น หากต้องการใช้งานในอุปกรณ์อื่น ให้บันทึกไว้ในบัญชี Google}other{ระบบบันทึกบุ๊กมาร์ก {BOOKMARK_COUNT} รายการและรายการอื่นๆ ไว้ในอุปกรณ์นี้เท่านั้น หากต้องการใช้งานในอุปกรณ์อื่น ให้บันทึกไว้ในบัญชี Google}}</translation>
 <translation id="723343421145275488">ค้นหาภาพด้วย <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
+<translation id="7234562059184754703">เปลี่ยนเป็น <ph name="USER_EMAIL_ADDRESS" /> ในหน้าต่างนี้ แท็บปัจจุบันจะยังคงเปิดอยู่</translation>
 <translation id="7235716375204803342">กำลังดึงข้อมูลกิจกรรม...</translation>
 <translation id="7235737137505019098">คีย์ความปลอดภัยมีพื้นที่ไม่เพียงพอสำหรับบัญชีเพิ่มเติม</translation>
 <translation id="7235873936132740888">เว็บไซต์จะจัดการงานพิเศษต่างๆ ได้เมื่อคุณคลิกลิงก์บางประเภท เช่น สร้างข้อความใหม่ในโปรแกรมรับส่งอีเมลหรือเพิ่มกิจกรรมใหม่ลงในปฏิทินออนไลน์</translation>
 <translation id="7237454422623102448">การตั้งค่าระบบ</translation>
 <translation id="7237820815228048635">สำหรับ <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /></translation>
+<translation id="7238677216545503547">คุณอาจต้องรีเฟรชหน้าเว็บสำหรับแอป Google บางแอป เช่น Gmail หรือ YouTube</translation>
 <translation id="7239401402533584029">ช่วยคุณเขียนอะไรก็ได้บนเว็บด้วยแรงบันดาลใจเชิงสร้างสรรค์หรือการปรับแต่งเพิ่มเติมเล็กน้อย</translation>
 <translation id="7241763419756062043">เลือกคุณภาพในการค้นหาและการท่องเว็บ</translation>
 <translation id="7243092385765551741">ลบพาสคีย์ไหม</translation>
@@ -6314,6 +6330,7 @@
 <translation id="7946243258100028201"><ph name="ORIGIN" /> จะดูและทำสำเนาไฟล์ของตัวเองใน <ph name="FOLDERNAME" /> ได้จนกว่าคุณจะปิดทุกแท็บของเว็บไซต์นี้</translation>
 <translation id="7946586320617670168">ต้นทางต้องปลอดภัย</translation>
 <translation id="794676567536738329">ยืนยันการอนุญาต</translation>
+<translation id="7947179918742716848">สร้างโปรไฟล์สำหรับ <ph name="USER_EMAIL" /> แล้ว คุณกลับไปที่โปรไฟล์อื่นได้ในเมนูนี้</translation>
 <translation id="7947962633355574091">คัด&amp;ลอกที่อยู่วิดีโอ</translation>
 <translation id="7947964080535614577">โดยปกติแล้วเว็บไซต์จะแสดงโฆษณาเพื่อให้จัดเตรียมเนื้อหาหรือให้บริการได้โดยไม่คิดค่าใช้จ่าย แต่บางเว็บไซต์นั้นเป็นที่ทราบว่าแสดงโฆษณาที่รบกวนหรือทำให้เข้าใจผิด</translation>
 <translation id="7949038991703929816">โหลดประวัติไม่สำเร็จ ตรวจสอบว่าไฟล์มีบันทึกโปรแกรมอัปเดตที่ถูกต้อง</translation>
@@ -6433,6 +6450,7 @@
 <translation id="8054517699425078995">ไฟล์ประเภทนี้อาจเป็นอันตรายต่ออุปกรณ์ของคุณ คุณยังต้องการเก็บไฟล์ <ph name="FILE_NAME" /> ไว้ไหม</translation>
 <translation id="8054883179223321715">พร้อมใช้งานสำหรับเว็บไซต์วิดีโอบางเว็บไซต์</translation>
 <translation id="8058655154417507695">ปีที่หมดอายุ</translation>
+<translation id="8058859727260002063">เปลี่ยนเป็น <ph name="USER_EMAIL" /> แล้ว</translation>
 <translation id="8058986560951482265">กระตุก</translation>
 <translation id="8059417245945632445">&amp;ตรวจสอบอุปกรณ์</translation>
 <translation id="8061091456562007989">เปลี่ยนกลับ</translation>
@@ -6530,6 +6548,7 @@
 <translation id="8174047975335711832">ข้อมูลอุปกรณ์</translation>
 <translation id="8176332201990304395">สีชมพูและสีขาว</translation>
 <translation id="8177318697334260664">{NUM_TABS,plural, =1{ย้ายแท็บไปที่หน้าต่างใหม่}other{ย้ายแท็บไปที่หน้าต่างใหม่}}</translation>
+<translation id="8177438555390725227">สร้างโปรไฟล์แล้ว</translation>
 <translation id="8178657161962192959">คุณเปิดเมื่อวานนี้</translation>
 <translation id="8180785270975217276">เปิดโหมดประหยัดพลังงานแล้ว</translation>
 <translation id="8181132988581553950">Gemini จะเข้าถึงเว็บไซต์เดียวกับคุณ รวมถึงเว็บไซต์ที่คุณลงชื่อเข้าใช้ โดยจะแชร์ข้อมูลที่จำเป็นกับบุคคลที่สาม ซึ่งอาจรวมถึงข้อมูลส่วนบุคคลที่คุณอาจมองว่ามีความละเอียดอ่อน</translation>
@@ -6762,6 +6781,7 @@
 <translation id="8434837876193928924">รายละเอียดกลุ่มแท็บ</translation>
 <translation id="8435951291982398331">{NUM_TABS,plural, =1{แก้ไขแท็บนี้}other{แก้ไขแท็บเหล่านี้}}</translation>
 <translation id="8436800506934625875">สร้าง PIN การกู้คืนที่เป็นตัวอักษรและตัวเลขคละกันสำหรับเครื่องมือจัดการรหัสผ่านบน Google</translation>
+<translation id="8437114898564982762">คุณลงชื่อเข้าใช้แอป Google อื่นๆ ในคอมพิวเตอร์เครื่องนี้ด้วย <ph name="USER_EMAIL" /></translation>
 <translation id="8438518537545182071">ตอนนี้ตัวเลือกของผู้ปกครองจะทำให้คุณท่องโลกออนไลน์ได้อย่างปลอดภัยยิ่งขึ้น</translation>
 <translation id="8438566539970814960">ปรับปรุงการค้นหาและการท่องเว็บให้ดียิ่งขึ้น</translation>
 <translation id="8439351243086395033">ส่งและรับข้อความจากอุปกรณ์บลูทูธโดยใช้พลังงานต่ำ</translation>
@@ -7038,6 +7058,7 @@
 <translation id="8715480913140015283">แท็บพื้นหลังกำลังใช้กล้อง</translation>
 <translation id="8716050156658570300">เว็บไซต์ขอใช้เซ็นเซอร์ตรวจจับการเคลื่อนไหวและเซ็นเซอร์แสงได้</translation>
 <translation id="8717864919010420084">คัดลอกลิงก์</translation>
+<translation id="871802252366489669">เปลี่ยนกลับเป็น <ph name="USER_EMAIL" /></translation>
 <translation id="8719472795285728850">กำลังฟังกิจกรรมส่วนขยาย...</translation>
 <translation id="8721093493695533465">การดำเนินการนี้จะลบข้อมูลซึ่งจัดเก็บโดยเว็บไซต์ที่แสดงและแอปที่ติดตั้งไว้รวมทั้งสิ้น <ph name="TOTAL_USAGE" /></translation>
 <translation id="8724859055372736596">&amp;แสดงในโฟลเดอร์</translation>
@@ -7427,6 +7448,7 @@
 <translation id="9148126808321036104">ลงชื่อเข้าใช้อีกครั้ง</translation>
 <translation id="9148963623915467028">เว็บไซต์นี้เข้าถึงตำแหน่งของคุณได้</translation>
 <translation id="9149350223856106714">ถาม Google เกี่ยวกับหน้านี้</translation>
+<translation id="9149838591339335235">เปลี่ยนบัญชีไหม</translation>
 <translation id="9149866541089851383">แก้ไข...</translation>
 <translation id="9150045010208374699">ใช้กล้องถ่ายรูปของคุณ</translation>
 <translation id="9154194610265714752">อัปเดตแล้ว</translation>

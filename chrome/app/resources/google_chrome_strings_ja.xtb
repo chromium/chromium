@@ -629,6 +629,7 @@
 <translation id="7140653346177713799">{COUNT,plural, =0{Chrome の新しいアップデートを利用できます。再起動するとすぐにアップデートが適用されます。}=1{Chrome の新しいアップデートを利用できます。再起動するとすぐにアップデートが適用されます。シークレット ウィンドウは、再起動後は自動的には開きません。}other{Chrome の新しいアップデートを利用できます。再起動するとすぐにアップデートが適用されます。現在開いている # 個のシークレット ウィンドウは、再起動後は自動的には開きません。}}</translation>
 <translation id="7161904924553537242">Google Chrome へようこそ</translation>
 <translation id="7193885263065350793"><ph name="TIMEOUT_DURATION" /> 使用しなかったため、Chrome は組織によって終了されます。</translation>
+<translation id="7194833607346290233">Chrome に保存した情報をさらに活用</translation>
 <translation id="7274402351400635015">メッセージ、ドキュメント、他のアプリのリンクをクリックしたときに、常に Chrome で開くことができます。タスクバーにも固定されます。</translation>
 <translation id="7285616922384953075">Chrome は <ph name="MANAGER" /> によって管理されています</translation>
 <translation id="7285990705317078173">スマートフォンに Chrome をダウンロードして、価格をトラッキングしたり、サイトで値下げがあった際に通知を受け取ったりできます</translation>
@@ -781,6 +782,7 @@
 <translation id="8533056045953418157">Google Chrome を既定の PDF ビューアとして設定する</translation>
 <translation id="854593887324189900">Google レンズでこの画像を検索</translation>
 <translation id="8555465886620020932">サービスエラー: <ph name="SERVICE_ERROR" />。</translation>
+<translation id="8563392812123748563">すべてのデバイスの Chrome で同じアカウントを使用すると、より多くのデータにアクセスし、前回の続きから作業を再開できます。</translation>
 <translation id="8564408666201523086">完了しました。ブラウジング中にサイドパネルの Google 検索で簡単に質問できるようになりました</translation>
 <translation id="856656450041460113">言語リストを検索</translation>
 <translation id="8568499811906962479">Google 検索パネルを固定して、ブラウジング中に質問できます</translation>
@@ -850,6 +852,7 @@
 <translation id="911206726377975832">閲覧データも削除しますか？</translation>
 <translation id="9138603949443464873">変更を適用するには Chrome を再起動してください</translation>
 <translation id="9148058034647219655">終了</translation>
+<translation id="9199638038421375114">Chrome のアカウントは、このメニューからいつでも管理できます。</translation>
 <translation id="9210313013767007472"><ph name="USER_NAME_OR_EMAIL" />。Google メンバーシップ。</translation>
 <translation id="922152298093051471">Chrome をカスタマイズ</translation>
 <translation id="93760716455950538">ChromeOS Flex を再起動</translation>

@@ -70,6 +70,7 @@
 <translation id="1792680680989393197">Sie können sie jederzeit entfernen. Chromium kann sie automatisch wieder herunterladen, wenn eine Website oder eine Funktion sie benötigt.</translation>
 <translation id="1793486931176048546">Klicke in der Windows-Benachrichtigung auf <ph name="BEGIN_BOLD" />Ja<ph name="END_BOLD" />, um Chromium für den Schnellzugriff an die Taskleiste anzupinnen.</translation>
 <translation id="1808667845054772817">Chromium neu installieren</translation>
+<translation id="1814482312667514397">Mit der Chromium App auf deinem Smartphone die besten Sicherheitsfunktionen von Chromium unterwegs nutzen</translation>
 <translation id="1820835682567584003">Chromium versucht, <ph name="AUTHENTICATION_PURPOSE" /></translation>
 <translation id="1828328511398219809"><ph name="EXISTING_USER" /> ist bereits angemeldet. Wenn du deine Browsingaktivitäten getrennt halten möchtest, melde dich mit <ph name="USER_EMAIL_ADDRESS" /> in deinem eigenen Profil in Chromium an. Du kannst dann auch auf deine Erweiterungen und weitere Daten von <ph name="DEVICE" /> zugreifen.</translation>
 <translation id="183031085822326697">Wenn du Chromium das nächste Mal auf deinem Gerät (<ph name="DEVICE_TYPE" />) öffnest, wirst du aufgefordert, den Google Passwortmanager zu verwenden.</translation>
@@ -116,6 +117,7 @@
 <translation id="2174917724755363426">Die Installation wurde nicht abgeschlossen. Möchtest du den Vorgang wirklich abbrechen?</translation>
 <translation id="2185166961232948079">Chromium – Netzwerkanmeldung – <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Fehler bei der Prüfung auf Updates: <ph name="UPDATE_CHECK_ERROR" />.</translation>
+<translation id="2197044454642338662">Wenn du auf allen deinen Geräten dasselbe Konto in Chromium verwendest, kannst du auf mehr deiner Daten zugreifen und dort weitermachen, wo du aufgehört hast.</translation>
 <translation id="2199210295479376551">Konto aus Chromium entfernen</translation>
 <translation id="2199625713624030299">Google Suche in Chrome schließen</translation>
 <translation id="2209877494277346829">Chromium von anderen Apps isolieren</translation>
@@ -136,6 +138,7 @@
 <translation id="2398377054246527950">{NUM_DEVICES,plural, =0{Auf 1 HID-Gerät wurde von mindestens einer Chromium-Erweiterung zugegriffen}=1{Auf 1 HID-Gerät wird von mindestens einer Chromium-Erweiterung zugegriffen}other{Auf # HID-Geräte wird von mindestens einer Chromium-Erweiterung zugegriffen}}</translation>
 <translation id="2401032172288869980">Chromium benötigt die Kamera- und Mikrofonberechtigungen für diese Website</translation>
 <translation id="2403703063067034158">Fehler beim Starten: Derzeit wird eine andere Einrichtung ausgeführt. Bitte versuche es später noch einmal.</translation>
+<translation id="241044568699443215">Mit der Chromium App auf deinem <ph name="DEVICE_TYPE" /> die Sicherheitsfunktionen von Chromium unterwegs nutzen</translation>
 <translation id="2418322681019544463">So kannst du über jede App Links in Chromium öffnen und den Browser über die Taskleiste aufrufen</translation>
 <translation id="2425157128016763890">Klicke auf den Button „Zusammenfassen“, um dieses Dokument mit Gemini in Chromium zu teilen und eine schnelle Übersicht zu erhalten sowie weiterführende Fragen zu stellen</translation>
 <translation id="2440750600860946460">Die <ph name="BEGIN_LINK" />Tools von Chromium<ph name="END_LINK" /> helfen dir, sicher zu surfen und deine Daten zu schützen</translation>
@@ -353,6 +356,7 @@
 <translation id="4746050847053251315">Chromium trotzdem beenden?</translation>
 <translation id="4748217263233248895">Da soeben ein kritisches Sicherheitsupdate für Chromium installiert wurde, solltest du jetzt einen Neustart durchführen. Deine Tabs werden dann automatisch wiederhergestellt.</translation>
 <translation id="4771701986670315895">Du hast diese Website in letzter Zeit nicht besucht. Chromium hat „<ph name="PERMISSION_1" />“, „<ph name="PERMISSION_2" />“ und <ph name="COUNT" /> weitere Berechtigungen entfernt.</translation>
+<translation id="4780594963498128279">Mehr von deinen gespeicherten Chromium-Informationen abrufen</translation>
 <translation id="4786083865378785874">Wenn Gemini in Chromium geöffnet ist, bleibt die Seitenleiste beim Erstellen neuer Tabs geöffnet</translation>
 <translation id="479167709087336770">Es wird dieselbe Rechtschreibprüfung wie in der Google Suche verwendet. Der in den Browser eingegebene Text wird an Google gesendet. Du kannst dies jederzeit in den Einstellungen ändern.</translation>
 <translation id="4814736265800133385">Chromium ohne Konto verwenden</translation>
@@ -418,6 +422,7 @@ Wenn diese Seite nicht wie erwartet funktioniert, kannst du versuchen, die Optim
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{Tab mit der Google Suche teilen}other{# Tabs mit der Google Suche teilen}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{Laut deinem Administrator musst du Chromium neu starten, um ein Update durchzuführen. Dein isoliertes Fenster wird nicht wieder geöffnet.}other{Laut deinem Administrator musst du Chromium neu starten, um ein Update durchzuführen. # isolierte Fenster werden nicht wieder geöffnet.}}</translation>
 <translation id="5596627076506792578">Weitere Optionen</translation>
+<translation id="5602727230429365683">Dir entgehen neue Funktionen und Sicherheitsupdates. Aktualisiere Chromium mit dem Paketmanager.</translation>
 <translation id="5608863008645990586">Zu Gemini Enterprise wechseln (von <ph name="DOMAIN" /> verwaltet)</translation>
 <translation id="5614149501995591823">Ein <ph name="IMPORTANT_UPDATE" /> ist bereit. Du kannst Chromium jetzt neu starten oder festlegen, dass Chromium das nächste Mal aktualisiert wird, wenn dein Bildschirm eingeschaltet ist und <ph name="IDLE_DURATION" /> lang nicht verwendet wird.</translation>
 <translation id="5623402015214259806">{0,plural, =0{Ein Chromium-Update ist verfügbar}=1{Ein Chromium-Update ist verfügbar}other{Ein Chromium-Update ist seit # Tagen verfügbar}}</translation>
@@ -450,6 +455,7 @@ Wenn diese Seite nicht wie erwartet funktioniert, kannst du versuchen, die Optim
 <translation id="5924017743176219022">Internetverbindung wird hergestellt…</translation>
 <translation id="5941711191222866238">Minimieren</translation>
 <translation id="5953657885167112863">Chromium personalisieren</translation>
+<translation id="5959107183803051449">Du kannst dein Konto in Chromium jederzeit über dieses Menü verwalten.</translation>
 <translation id="5960071705175224773">Deine Einstellungen wurden von einer unbekannten App geändert</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{Deine Organisation hat festgelegt, dass Chromium automatisch geschlossen wird, wenn der Browser eine Minute lang nicht verwendet wird.}other{Deine Organisation hat festgelegt, dass Chromium automatisch geschlossen wird, wenn der Browser # Minuten lang nicht verwendet wird.}}</translation>
 <translation id="5990360079535151574">Über den Button „Kontextbezogene Aufgaben“ in der Symbolleiste kannst du kontextbezogene Aufgaben wieder öffnen, um beim Surfen Fragen zu stellen</translation>
@@ -603,7 +609,7 @@ Du kannst erst neue Lesezeichen in deinem Konto speichern, wenn du einige gelös
 <translation id="7288567540154601580">Tabs und Erweiterungen</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Chromium empfiehlt, sie zu entfernen}other{Chromium empfiehlt, sie zu entfernen}}</translation>
 <translation id="7296334833518879294">Wenn du Systemaudio teilen möchtest, öffne die Systemeinstellungen und aktiviere die Option „Nur Systemaudio aufzeichnen“ für Chromium. Du musst Chromium dann neu starten.</translation>
-<translation id="7299899569525778554">Vom Desktop aus suchen</translation>
+<translation id="7299899569525778554">Suche über den Desktop</translation>
 <translation id="731795002583552498">Chromium wird aktualisiert</translation>
 <translation id="7318036098707714271">Deine Einstellungsdatei ist beschädigt oder ungültig.
 
@@ -764,6 +770,7 @@ Chromium kann deine Einstellungen nicht wiederherstellen.</translation>
 <translation id="8907580949721785412">Chromium möchte Passwörter anzeigen. Gib dein Windows-Passwort ein, um dies zuzulassen.</translation>
 <translation id="8910309838319708610">Fertig! Mit dem KI-Modus der Google Suche kannst du jetzt beim Surfen ganz einfach Fragen stellen.</translation>
 <translation id="8932992523185907506">Chromium ist nicht mehr dein Standardbrowser. Chromium als Standardbrowser verwenden?</translation>
+<translation id="8940844567350264767">Mit Chromium profitierst du unterwegs von den besten Sicherheitsfunktionen von Chromium</translation>
 <translation id="8941642502866065432">Chromium kann nicht aktualisiert werden</translation>
 <translation id="8944232836376404813">Durch diese Aktion werden:
           <ph name="LINE_BREAKS" />

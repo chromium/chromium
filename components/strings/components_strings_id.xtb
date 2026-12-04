@@ -1503,6 +1503,7 @@ Untuk menyembunyikan opsi bayar nanti, buka <ph name="BEGIN_LINK" />setelan pemb
 <translation id="3525435918300186947">Kontrol &amp; program ulang perangkat MIDI?</translation>
 <translation id="3527624163937328588">Hapus lampiran</translation>
 <translation id="3528171143076753409">Sertifikat server tidak dipercaya.</translation>
+<translation id="3530523231174451299">Termasuk informasi seperti kode promo dan kartu loyalitas</translation>
 <translation id="3530944546672790857">{COUNT,plural, =0{Minimal 1 item pada perangkat yang disinkronkan}=1{1 item (dan beberapa di perangkat yang disinkronkan)}other{# item (dan beberapa di perangkat yang disinkronkan)}}</translation>
 <translation id="3531366304259615706">Gunakan kunci layar</translation>
 <translation id="3531780078352352885">Lembar tugas</translation>
@@ -2103,6 +2104,7 @@ Untuk menyembunyikan opsi bayar nanti, buka <ph name="BEGIN_LINK" />setelan pemb
 <translation id="447665707681730621"><ph name="BUBBLE_MESSAGE" />. <ph name="LEARN_MORE_TEXT" /></translation>
 <translation id="4477350412780666475">Lagu Berikutnya</translation>
 <translation id="4480760608050410381">Video MP4</translation>
+<translation id="4487815908577379452">Isi penawaran dan kartu loyalitas</translation>
 <translation id="4489023393592172404">Envelope Kaku 4</translation>
 <translation id="4489977488133295402">Verifikasi diri Anda untuk mengisi otomatis metode pembayaran</translation>
 <translation id="4490717597759821841">A7</translation>

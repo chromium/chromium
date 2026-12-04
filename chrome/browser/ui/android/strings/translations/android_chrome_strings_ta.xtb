@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">உங்கள் Google கணக்கில் உள்ள கடவுச்சொற்களை எப்போதும் பயன்படுத்த இது நீங்கள்தான் என்பதை உறுதிப்படுத்தவும்</translation>
 <translation id="1187810343066461819">இந்தக் காரில் இருந்து புக்மார்க்குகள், பதிவுகள் மற்றும் பலவற்றையும் நீக்கு</translation>
 <translation id="1191987227666124897">ஒப்புதல் நீக்கக் கோரிக்கை</translation>
+<translation id="119220636935771414">செயலில் இல்லாத பக்கங்கள், பிற சாதனக் குழுக்கள்</translation>
 <translation id="1193729455103054076">வலிமையான கடவுச்சொல்லைப் பயன்படுத்தவா?</translation>
 <translation id="11947597112837849">மின்னஞ்சல் முகவரி</translation>
 <translation id="1197267115302279827">புத்தகக்குறிகளை நகர்த்து</translation>
@@ -115,6 +116,7 @@
 தரவைப் பயன்படுத்தி உங்கள் Chrome அனுபவத்தை மேம்படுத்தக்கூடிய கூடுதல் அமைப்புகளைப் பார்க்க, <ph name="BEGIN_LINK2" />Google சேவைகள்<ph name="END_LINK2" /> என்பதற்குச் செல்லவும்.</translation>
 <translation id="1407069428457324124">டார்க் தீம்</translation>
 <translation id="1407135791313364759">எல்லாவற்றையும் திற</translation>
+<translation id="1408135466133328510">இயல்பு அளவு மாற்றம், சப்டைட்டில்கள்</translation>
 <translation id="1409879593029778104">ஃபைல் ஏற்கனவே இருப்பதால் <ph name="FILE_NAME" /> இன் பதிவிறக்கம் தடுக்கப்பட்டது.</translation>
 <translation id="1413446866325418126">உங்கள் Google கணக்கில் தரவைச் சேமியுங்கள்</translation>
 <translation id="1414919006379339073">தற்போதைய சாளரத்தை மூடுக</translation>
@@ -177,6 +179,7 @@
 <translation id="1672586136351118594">மீண்டும் காட்டாதே</translation>
 <translation id="1683774088349393383">\u0020<ph name="MONTHS_ARCHIVED" /> மாதங்களுக்குப் பிறகு நீக்கப்படும்</translation>
 <translation id="1689333818294560261">புனைப்பெயர்</translation>
+<translation id="1692712537475336402">பிரவுசிங் தரவு, பாதுகாப்புச் சரிபார்ப்பு</translation>
 <translation id="1696555181932908973"><ph name="SITE_ETLD_PLUS_ONE" />ல் தொடர நீங்கள் பிற வழிகளை முயலலாம்.</translation>
 <translation id="1702543251015153180">டார்க் தீம் அமைப்புகளை மாற்ற வேண்டுமா?</translation>
 <translation id="1702907158640575240">நிர்வகிக்கப்பட்ட உலாவி</translation>
@@ -2085,6 +2088,7 @@
 <translation id="8863714995118816041">அறிவிப்புகள் அனுப்ப <ph name="SITE_NAME" /> மீண்டும் அனுமதிக்கப்பட்டது</translation>
 <translation id="8864055848767439877"><ph name="APP_NAME" /> ஆப்ஸுடன் <ph name="TAB_NAME" /> தாவலைப் பகிர்கிறது</translation>
 <translation id="8865415417596392024">உங்கள் கணக்கில் உள்ள Chrome தரவு</translation>
+<translation id="8866771569205959287">விருப்பமான மொழிகள், மொழிபெயர்ப்புகள்</translation>
 <translation id="886968456388055613">பிரவுசிங் செய்தவர்களின்படி ஃபில்டர் செய்யுங்கள்</translation>
 <translation id="8872506776304248286">பயன்பாட்டில் திற</translation>
 <translation id="8876112961028111440">புக்மார்க்குகள், கடவுச்சொற்கள், தானியங்கு நிரப்பல் தகவல்கள் மற்றும் பலவற்றை உங்கள் சாதனங்கள் அனைத்திலும் பெற உள்நுழையுங்கள்.</translation>
@@ -2159,6 +2163,7 @@
 <translation id="9106148373857059373">புக்மார்க் சேமிப்புச் செயல்முறை மூடப்பட்டது</translation>
 <translation id="9108808586816295166">பாதுகாப்பான DNS எப்போதும் கிடைக்காமல் போகலாம்</translation>
 <translation id="9112483451228487295">பிரவுசிங் தரவை விரைவாக நீக்குதல்</translation>
+<translation id="9114157328827328761">தீம், முகப்புப் பக்கம், கருவிப்பட்டி ஷார்ட்கட்</translation>
 <translation id="9124978074365039456">நீங்கள் பார்ப்பவற்றை உங்கள் கேமரா மற்றும் புகைப்பட கேலரியைப் பயன்படுத்தி ஷாப்பிங் செய்யலாம் மொழிபெயர்க்கலாம் அடையாளம் காணலாம்</translation>
 <translation id="9130135798965366513">தொடர, <ph name="FIELDS_STRING" /> ஐ இந்தத் தளத்துடன் <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> பகிரும். இந்தத் தளத்தின் <ph name="BEGIN_LINK1" />தனியுரிமைக் கொள்கை<ph name="END_LINK1" />, <ph name="BEGIN_LINK2" />சேவை விதிமுறைகள்<ph name="END_LINK2" /> ஆகியவற்றைப் பார்க்கவும்.</translation>
 <translation id="9133397713400217035">ஆஃப்லைனில் கண்டறியுங்கள்</translation>

@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">โปรดยืนยันว่าเป็นคุณเพื่อให้ใช้รหัสผ่านในบัญชี Google ได้เสมอ</translation>
 <translation id="1187810343066461819">ลบบุ๊กมาร์ก ประวัติการเข้าชม และอื่นๆ จากรถคันนี้ด้วย</translation>
 <translation id="1191987227666124897">คำขอเลือกไม่ใช้</translation>
+<translation id="119220636935771414">แท็บที่ไม่ได้ใช้งาน กลุ่มจากอุปกรณ์อื่นๆ</translation>
 <translation id="1193729455103054076">หากต้องการใช้รหัสผ่านที่รัดกุม</translation>
 <translation id="11947597112837849">อีเมล</translation>
 <translation id="1197267115302279827">ย้ายบุ๊กมาร์ก</translation>
@@ -115,6 +116,7 @@
 หากต้องการการตั้งค่าเพิ่มเติมที่ใช้ข้อมูลเพื่อปรับปรุงประสบการณ์การใช้งาน Chrome ให้ไปที่<ph name="BEGIN_LINK2" />บริการของ Google<ph name="END_LINK2" /></translation>
 <translation id="1407069428457324124">ธีมมืด</translation>
 <translation id="1407135791313364759">เปิดทั้งหมด</translation>
+<translation id="1408135466133328510">การซูมเริ่มต้น คำบรรยายแทนเสียง</translation>
 <translation id="1409879593029778104">ระบบป้องกันการดาวน์โหลด <ph name="FILE_NAME" /> เพราะมีไฟล์นี้อยู่แล้ว</translation>
 <translation id="1413446866325418126">บันทึกข้อมูลไว้ในบัญชี Google</translation>
 <translation id="1414919006379339073">ปิดหน้าต่างปัจจุบัน</translation>
@@ -177,6 +179,7 @@
 <translation id="1672586136351118594">ไม่ต้องแสดงอีก</translation>
 <translation id="1683774088349393383">\u0020และปิดหลังจากผ่านไป <ph name="MONTHS_ARCHIVED" /> เดือน</translation>
 <translation id="1689333818294560261">ชื่อเล่น</translation>
+<translation id="1692712537475336402">ข้อมูลการท่องเว็บ การตรวจสอบความปลอดภัย</translation>
 <translation id="1696555181932908973">คุณลองดำเนินการต่อใน <ph name="SITE_ETLD_PLUS_ONE" /> ด้วยวิธีอื่นๆ ได้</translation>
 <translation id="1702543251015153180">เปลี่ยนการตั้งค่าธีมมืดไหม</translation>
 <translation id="1702907158640575240">เบราว์เซอร์ที่มีการจัดการ</translation>
@@ -2085,6 +2088,7 @@
 <translation id="8863714995118816041">อนุญาตสิทธิ์อีกครั้งแล้วสำหรับ <ph name="SITE_NAME" /></translation>
 <translation id="8864055848767439877">กำลังแชร์ <ph name="TAB_NAME" /> กับ <ph name="APP_NAME" /></translation>
 <translation id="8865415417596392024">ข้อมูล Chrome ในบัญชี</translation>
+<translation id="8866771569205959287">ภาษาที่ต้องการ คำแปล</translation>
 <translation id="886968456388055613">กรองตามผู้ที่เรียกดู</translation>
 <translation id="8872506776304248286">เปิดในแอป</translation>
 <translation id="8876112961028111440">ลงชื่อเข้าใช้เพื่อรับบุ๊กมาร์ก รหัสผ่าน ข้อมูลการป้อนข้อความอัตโนมัติ และอื่นๆ ในอุปกรณ์ทุกเครื่อง</translation>
@@ -2159,6 +2163,7 @@
 <translation id="9106148373857059373">ขั้นตอนการบันทึกบุ๊กมาร์กปิดอยู่</translation>
 <translation id="9108808586816295166">DNS ที่ปลอดภัยอาจไม่พร้อมใช้งานในบางครั้ง</translation>
 <translation id="9112483451228487295">ลบข้อมูลการท่องเว็บอย่างรวดเร็ว</translation>
+<translation id="9114157328827328761">ธีม หน้าแรก ทางลัดแถบเครื่องมือ</translation>
 <translation id="9124978074365039456">เลือกซื้อ แปล และระบุสิ่งที่คุณเห็นโดยใช้กล้องและแกลเลอรีรูปภาพ</translation>
 <translation id="9130135798965366513">หากต้องการดำเนินการต่อ <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> จะแชร์<ph name="FIELDS_STRING" />ของคุณกับเว็บไซต์นี้ ดู<ph name="BEGIN_LINK1" />นโยบายความเป็นส่วนตัว<ph name="END_LINK1" />และ<ph name="BEGIN_LINK2" />ข้อกำหนดในการให้บริการ<ph name="END_LINK2" />ของเว็บไซต์นี้</translation>
 <translation id="9133397713400217035">สำรวจแบบออฟไลน์</translation>

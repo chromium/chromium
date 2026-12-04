@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Staðfestu að þetta sért þú til að ganga úr skugga um að geta alltaf notað aðgangsorðin á Google-reikningnum þínum</translation>
 <translation id="1187810343066461819">Eyða líka bókamerkjum, ferli og fleira úr þessum bíl</translation>
 <translation id="1191987227666124897">Beiðni um afþökkun</translation>
+<translation id="119220636935771414">Óvirkir flipar, hópar úr öðrum tækjum</translation>
 <translation id="1193729455103054076">Nota traust aðgangsorð?</translation>
 <translation id="11947597112837849">netfangi</translation>
 <translation id="1197267115302279827">Færa bókamerki</translation>
@@ -115,6 +116,7 @@
 Til að skoða fleiri stillingar sem nota gögn til að bæta Chrome-upplifunina þína skaltu fara í <ph name="BEGIN_LINK2" />Google-þjónustur<ph name="END_LINK2" />.</translation>
 <translation id="1407069428457324124">Dökkt þema</translation>
 <translation id="1407135791313364759">Opna alla</translation>
+<translation id="1408135466133328510">Sjálfgefinn aðdráttur, skjátextar</translation>
 <translation id="1409879593029778104">Komið í veg fyrir niðurhal á <ph name="FILE_NAME" /> því að skráin er nú þegar til.</translation>
 <translation id="1413446866325418126">Vistaðu gögn á Google-reikningnum þínum</translation>
 <translation id="1414919006379339073">Loka núverandi glugga</translation>
@@ -177,6 +179,7 @@ Aðeins einstaklingar sem eru með aðgangsorðið þitt geta lesið dulkóðuð
 <translation id="1672586136351118594">Ekki sýna þetta aftur</translation>
 <translation id="1683774088349393383">\u0020og lokað eftir <ph name="MONTHS_ARCHIVED" /> mánuði</translation>
 <translation id="1689333818294560261">Gælunafn</translation>
+<translation id="1692712537475336402">Vefskoðunargögn, öryggisathugun</translation>
 <translation id="1696555181932908973">Þú getur prófað aðrar leiðir til að halda áfram í <ph name="SITE_ETLD_PLUS_ONE" />.</translation>
 <translation id="1702543251015153180">Breyta stillingum dökka þemans?</translation>
 <translation id="1702907158640575240">Stýrður vafri</translation>
@@ -2085,6 +2088,7 @@ Til að breyta þessari stillingu skaltu <ph name="BEGIN_LINK" />eyða Chrome-g�
 <translation id="8863714995118816041">Heimildir leyfðar aftur fyrir <ph name="SITE_NAME" /></translation>
 <translation id="8864055848767439877">Deilir <ph name="TAB_NAME" /> í <ph name="APP_NAME" /></translation>
 <translation id="8865415417596392024">Chrome-gögn á reikningnum þínum</translation>
+<translation id="8866771569205959287">Kjörtungumál, þýðingar</translation>
 <translation id="886968456388055613">Sía eftir því hver skoðaði</translation>
 <translation id="8872506776304248286">Opna í forriti</translation>
 <translation id="8876112961028111440">Skráðu þig inn til að fá bókamerkin þín, aðgangsorð, upplýsingar um sjálfvirka útfyllingu og fleira í öllum tækjunum þínum.</translation>
@@ -2159,6 +2163,7 @@ Til að breyta þessari stillingu skaltu <ph name="BEGIN_LINK" />eyða Chrome-g�
 <translation id="9106148373857059373">Vistun bókamerkja lokað</translation>
 <translation id="9108808586816295166">Ekki er víst að hægt sé að nota örugg DNS alltaf</translation>
 <translation id="9112483451228487295">Eyddu vefskoðunargögnum á fljótlegan hátt</translation>
+<translation id="9114157328827328761">Þema, heimasíða, flýtileið á tækjastiku</translation>
 <translation id="9124978074365039456">Notaðu myndavélina og myndasafnið þitt til að versla, þýða og bera kennsl á það sem þú sérð</translation>
 <translation id="9130135798965366513"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> mun deila <ph name="FIELDS_STRING" /> með þessu vefsvæði til að geta haldið áfram. Sjá <ph name="BEGIN_LINK1" />persónuverndarstefnu<ph name="END_LINK1" /> og <ph name="BEGIN_LINK2" />þjónustuskilmála<ph name="END_LINK2" /> vefsvæðisins.</translation>
 <translation id="9133397713400217035">Skoða ónettengt</translation>

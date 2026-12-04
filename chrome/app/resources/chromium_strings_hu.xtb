@@ -118,6 +118,7 @@
 <translation id="2174917724755363426">A telepítés még nem fejeződött be. Biztosan megszakítja a műveletet?</translation>
 <translation id="2185166961232948079">Chromium – Hálózati bejelentkezés – <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Frissítés-ellenőrzési hiba: <ph name="UPDATE_CHECK_ERROR" />.</translation>
+<translation id="2197044454642338662">Ha az összes eszközén ugyanazt a fiókot használja a Chromiumban, több adathoz férhet hozzá, és ott folytathatja, ahol abbahagyta.</translation>
 <translation id="2199210295479376551">Fiók eltávolítása a Chromiumból</translation>
 <translation id="2199625713624030299">A Keresés a Chrome-ban bezárása</translation>
 <translation id="2209877494277346829">A Chromium elkülönítése más alkalmazásoktól</translation>
@@ -356,6 +357,7 @@
 <translation id="4746050847053251315">Biztosan kilép a Chromiumból?</translation>
 <translation id="4748217263233248895">A rendszer egy speciális biztonsági frissítést alkalmazott a Chromiumon. Indítsa újra a számítógépet, a lapokat majd mi visszaállítjuk.</translation>
 <translation id="4771701986670315895">Nem látogatta meg mostanában. A Chromium eltávolította a következőket: <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> és további <ph name="COUNT" />.</translation>
+<translation id="4780594963498128279">Hozzáférés több mentett Chromium-adathoz</translation>
 <translation id="4786083865378785874">Ha a Gemini a Chromiumban szolgáltatás meg van nyitva, az oldalsó panel megnyitva marad új lapok létrehozásakor</translation>
 <translation id="479167709087336770">A szolgáltatás ugyanazt a helyesírás-ellenőrzést használja, mint a Google Kereső. A begépelt szöveget a böngésző elküldi a Google-nak. A beállítások között ezt bármikor módosíthatja.</translation>
 <translation id="4814736265800133385">Chromium használata fiók nélkül</translation>
@@ -421,6 +423,7 @@ Ha ez az oldal nem a várt módon működik, próbálkozzon az optimalizálás e
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{Lap megosztása a Keresővel}other{# lap megosztása a Keresővel}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{A rendszergazda előírta, hogy újra kell indítania a Chromiumot a frissítés alkalmazásához. Az izolált ablak nem fog újra megnyílni.}other{A rendszergazda előírta, hogy újra kell indítania a Chromiumot a frissítés alkalmazásához. A(z) # izolált ablak nem fog újra megnyílni.}}</translation>
 <translation id="5596627076506792578">További lehetőségek</translation>
+<translation id="5602727230429365683">Lemarad az új funkciókról és biztonsági javításokról. A Chromium frissítéséhez használja csomagkezelőjét.</translation>
 <translation id="5608863008645990586">Váltás a(z) <ph name="DOMAIN" /> által kezelt Gemini Enterprise szolgáltatásra</translation>
 <translation id="5614149501995591823">Egy <ph name="IMPORTANT_UPDATE" /> készen áll. Most is újraindíthatja a Chromiumot, vagy beállíthatja, hogy akkor frissüljön, amikor a képernyő legközelebb bekapcsolva marad, és Ön nem használja <ph name="IDLE_DURATION" /> időtartamon át.</translation>
 <translation id="5623402015214259806">{0,plural, =0{Rendelkezésre áll egy Chromium-frissítés}=1{Rendelkezésre áll egy Chromium-frissítés}other{# napja rendelkezésre áll egy Chromium-frissítés}}</translation>
@@ -453,6 +456,7 @@ Ha ez az oldal nem a várt módon működik, próbálkozzon az optimalizálás e
 <translation id="5924017743176219022">Kapcsolódás az internethez…</translation>
 <translation id="5941711191222866238">Kis méret</translation>
 <translation id="5953657885167112863">Tegye személyessé a Chromiumot</translation>
+<translation id="5959107183803051449">Ebben a menüben bármikor kezelheti a Chromiumban használt fiókját.</translation>
 <translation id="5960071705175224773">A beállításokat egy ismeretlen alkalmazás módosította</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{Szervezete automatikusan bezárja a Chromiumot, ha 1 percig nincs használatban.}other{Szervezete automatikusan bezárja a Chromiumot, ha # percig nincs használatban.}}</translation>
 <translation id="5990360079535151574">Az eszköztár „Kontextuális feladatok” gombjával újra megnyithatja a Kontextuális feladatok panelt, hogy böngészés közben tehessen fel kérdéseket.</translation>

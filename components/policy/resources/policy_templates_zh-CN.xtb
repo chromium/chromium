@@ -139,6 +139,13 @@
 <translation id="1087187152710800704">默认情况下拒绝向所有网站授予窗口管理权限</translation>
 <translation id="1087437665304381368">此政策仅用于控制 <ph name="PRODUCT_OS_NAME" />开发者模式。如果您想阻止对 Android 开发者选项的访问，则需设置 <ph name="DEVELOPER_TOOLS_DISABLED_POLICY_NAME" /> 政策。</translation>
 <translation id="1087707496788636333">Chrome 企业版政策列表迁址了！请更新您的书签以改用 <ph name="POLICY_DOCUMENTATION_URL" />。</translation>
+<translation id="1089035308341363573">此政策已弃用，请改用 <ph name="WINDOW_MANAGEMENT_ALLOWED_FOR_URLS_POLICY_NAME" />。如果设置了 <ph name="WINDOW_MANAGEMENT_ALLOWED_FOR_URLS_POLICY_NAME" />，系统会忽略此政策。
+
+此政策允许您设置一个网站网址格式列表，从而指定系统自动向哪些网站授予“窗口放置”权限。获得此权限的网站可以执行以下操作：查看设备屏幕的相关信息，使用该信息打开并放置窗口，或请求在特定屏幕上进入全屏模式。
+
+如需详细了解有效的网站网址格式，请访问 https://chromeenterprise.google/policies/url-patterns。允许使用通配符 <ph name="WILDCARD_VALUE" />。此政策只能根据源进行匹配，因此网址格式中的任何路径都会被忽略。
+
+如果未针对某个网站设置此政策，且已设置 <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" /> 政策（如果未设置 <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" />，则为已弃用的 <ph name="DEFAULT_WINDOW_PLACEMENT_SETTING_POLICY_NAME" />），系统便会将相应政策应用于该网站；否则，该权限将遵循浏览器的默认设置，并允许用户按网站选择此权限。</translation>
 <translation id="1089150222292592899">在 SAML IdP 页面上自动填充用户名</translation>
 <translation id="1090430607214486535">敏感</translation>
 <translation id="1091765729282771296">允许网站请求用户授予对 HID 设备的访问权限</translation>
@@ -496,6 +503,15 @@
 <translation id="1386369130542976774">指定 ChromeOS 设备每周哪些时段无法使用</translation>
 <translation id="138847842893090358">报告操作系统更新状态</translation>
 <translation id="1389138080311956934">尽可能节省内存。</translation>
+<translation id="1389862042962362405">防止手动删除 <ph name="YOUTUBE_PRODUCT_NAME" /> Cookie。
+
+此政策旨在防止用户从网站设置页面手动清除 <ph name="YOUTUBE_PRODUCT_NAME" /> Cookie 后，访问未经授权的 <ph name="YOUTUBE_PRODUCT_NAME" />。
+
+如果启用此政策，系统会阻止用户手动删除 <ph name="YOUTUBE_PRODUCT_NAME" /> Cookie。
+
+如果停用此政策或不设置任何值，系统会允许用户正常删除 <ph name="YOUTUBE_PRODUCT_NAME" /> Cookie。
+
+注意：此政策仅能阻止从网站设置界面中手动删除，而不会阻止通过 <ph name="CLEAR_BROWSING_DATA_ON_EXIT_LIST_POLICY_NAME" /> 或 <ph name="BROWSING_DATA_LIFETIME_POLICY_NAME" /> 政策自动删除。无论此政策如何设置，用户仍可通过“清除浏览数据”对话框清除所有 Cookie。</translation>
 <translation id="1390529781843037070">如果此政策已启用或未设置，用户便可通过 <ph name="PRODUCT_NAME" /> 的打印对话框使用 <ph name="CLOUD_PRINT_NAME" />进行打印<ph name="PRODUCT_NAME" /> 可以将文档提交到 <ph name="CLOUD_PRINT_NAME" />进行打印。这不会妨碍用户在网站上提交打印任务。
 
       如果此政策已停用，用户将无法通过 <ph name="PRODUCT_NAME" /> 的打印对话框使用 <ph name="CLOUD_PRINT_NAME" />进行打印。
@@ -3697,6 +3713,13 @@ ClearCrossSiteCrossBrowsingContextGroupWindowName 变体可控制是否为顶层
 
       配置的网站将自动在其他浏览器（而非 <ph name="PRODUCT_NAME" />）中打开。</translation>
 <translation id="3252724033247471310">允许这些来源使用同源标签页截取功能</translation>
+<translation id="3253165262360868986">允许设置网址格式清单，指定 Gemini 应用集成功能无法直接对哪些网站的网页执行操作。
+
+如果网址既不匹配许可清单也不匹配屏蔽清单，系统会使用 <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />。
+
+如果某个网址同时匹配许可清单和屏蔽清单，则由最具体的过滤条件决定是允许还是屏蔽该网址。如果两个清单中匹配的过滤条件同等具体，则以许可清单为准。
+
+如需详细了解有效网址格式，请访问 https://support.google.com/chrome/a?p=url_blocklist_filter_format。</translation>
 <translation id="325374928725737694">如果此政策已停用，则自助服务终端 Web 应用无法离线运行。只有在设备处于离线状态时，启动的自助服务终端会话才会显示网络提示。这可确保设备在成功启动应用之前处于在线状态。
 
 如果应用已设置为自动启动，且 <ph name="PROMPT_POLICY_NAME" /> (<ph name="PROMPT_POLICY_URL" />) 已停用，则此网络提示可能不会显示。
@@ -4549,6 +4572,8 @@ SwiftShader 曾用于在没有 GPU 加速的系统（例如无头系统或虚拟
 
 在 <ph name="MAC_OS_NAME" /> 上，此政策仅适用于通过 MDM 进行管理的实例、已通过 MCX 加入网域的实例或已在 <ph name="CHROME_ENTERPRISE_CORE_NAME" />中注册的实例。</translation>
 <translation id="3845318141474759319">允许使用生成式 AI 壁纸，但不改进 AI 模型</translation>
+<translation id="3847544623017056918">在任何非移动网络上预测网络操作。
+          （自版本 50 起弃用，对于除 <ph name="IOS_NAME" /> 以外的平台，自版本 52 起已移除。在 <ph name="IOS_NAME" /> 上，如果此政策的值设为 1，则系统仅会在连接到 Wi-Fi 时预加载网页；在版本 52 之后的其他平台上，此政策的值会被视为 0，即在连接到任何网络时都会预测网络操作。）</translation>
 <translation id="3848302969721895938">停用 ServiceWorkerAutoPreload</translation>
 <translation id="3849923496599301707">强制允许在自助服务终端模式下运行 Chrome 应用</translation>
 <translation id="3851443303439635700">控制嵌套阈值，以指定何时开始将 JavaScript setTimeout() 函数强制设为下限值</translation>
@@ -5736,6 +5761,7 @@ SwiftShader 曾用于在没有 GPU 加速的系统（例如无头系统或虚拟
 <translation id="46321462262887935">将顶行中的按键用作功能键，但允许用户更改此设置</translation>
 <translation id="4635757219046879316">至少强制启用 <ph name="YOUTUBE_PRODUCT_NAME" />“中等”受限模式</translation>
 <translation id="4636354638176939375">禁止创建受监督用户</translation>
+<translation id="4638220930074097125">自动为系统网络请求选择客户端证书</translation>
 <translation id="46383668315040154">指定该设备应锁定到的发布渠道。
 
 仅当 <ph name="CHROME_OS_RELEASE_CHANNEL_DELEGATED_POLICY_NAME" /> 设为 False 时，设置 <ph name="CHROME_OS_RELEASE_CHANNEL_POLICY_NAME" /> 才会产生影响。</translation>
@@ -6037,6 +6063,17 @@ SwiftShader 曾用于在没有 GPU 加速的系统（例如无头系统或虚拟
 <translation id="4804828344300125154">在用户退出后一律重新启动。</translation>
 <translation id="4807950475297505572">删除最近使用最少的用户，直到有足够的可用空间</translation>
 <translation id="4808129082654355104">对于设备登录界面，优先使用特定的 TLS 加密算法</translation>
+<translation id="4809022804442831955">此政策在<ph name="PRODUCT_NAME" /> 160 版中已弃用，计划持续提供至 166 版，之后将移除对该政策及未分区实现的支持。
+
+此政策用于控制在提取和导航期间是否对 Blob 网址进行分区。
+如果此政策已启用或未设置，Blob 网址将被分区。
+如果此政策已停用，则 Blob 网址不会分区。
+
+如果您必须使用此政策，请在 <ph name="BUG_URL" /> 上提交 bug，说明使用情形。
+
+注意：在浏览器运行期间，只有新启动的渲染进程才会反映对此政策的更改。
+
+如需详细了解第三方存储分区，请访问 https://developers.google.com/privacy-sandbox/cookies/storage-partitioning。</translation>
 <translation id="4812270373673968774">将此政策设为“始终”会自动隐藏 <ph name="PRODUCT_OS_NAME" />工具栏。将此政策设为“永不”可确保工具栏一律不会自动隐藏。
 
       如果您设置了此政策，用户便无法更改它。如果您不设置此政策，用户可以决定是否让工具栏自动隐藏。</translation>
@@ -8011,6 +8048,11 @@ IP 地址空间覆盖有两种形式：
 <translation id="602318745029752898">允许在“随选朗读”功能中使用增强型网络文字转语音的语音</translation>
 <translation id="6026722971789064331">控制 File System API 在写入方面的使用</translation>
 <translation id="602728333950205286">默认搜索服务提供商的即搜即得网址</translation>
+<translation id="6029494776986262071">此政策旨在控制 <ph name="PRODUCT_NAME" /> 中的网络预测功能。它可控制 DNS 预提取、TCP 和 SSL 预连接以及网页预渲染。
+
+      如果您设置了此政策，用户便无法更改相关设置。如果您未设置此政策，系统会开启网络预测功能，但用户可以更改此设置。
+
+      在 <ph name="IOS_NAME" /> 上，此政策可控制 <ph name="PRODUCT_NAME" /> 中的网页预加载行为，如果将其设为 1，则仅在连接到 Wi-Fi 时预加载网页。如果您未设置此政策，系统会默认仅在连接到 Wi-Fi 时预加载网页，但用户可以更改此设置。</translation>
 <translation id="603410445099326293">在使用 POST 的建议网址中所需的参数</translation>
 <translation id="6034341625190551415">控制公用自助终端和自助服务终端账号类型。</translation>
 <translation id="6035597431797865964">允许受管理访客会话保留显示属性</translation>
@@ -9094,6 +9136,11 @@ Related Website Set 中的所有网站都必须是采用 HTTPS 协议的可注�
 注意：在浏览器运行期间，只有新启动的渲染程序进程才会反映对此政策的更改。</translation>
 <translation id="6665670272107384733">指定用户必须按什么样的频率输入密码才能使用快速解锁功能</translation>
 <translation id="6667586534922258705">在登录屏幕和锁定的屏幕上显示“显示密码”按钮</translation>
+<translation id="666806063660570600">如果此政策设为 1，系统会允许所有网站设置 Cookie。如果此政策设为 2，系统会禁止所有网站设置 Cookie。如果此政策设为 4，系统会在会话期间保留 Cookie（请注意，在后台模式下，关闭最后一个窗口时会话可能不会结束；请参阅 <ph name="BACKGROUND_MODE_ENABLED_POLICY_NAME" />）。
+
+如果此政策未设置，系统会允许使用 Cookie，且用户可以更改此设置。
+
+您可以使用 <ph name="COOKIES_ALLOWED_FOR_URLS_POLICY_NAME" />、<ph name="COOKIES_BLOCKED_FOR_URLS_POLICY_NAME" /> 和 <ph name="COOKIES_SESSION_ONLY_FOR_URLS_POLICY_NAME" /> 为特定网址格式配置例外情况。</translation>
 <translation id="6669244130218275293">选择是否在无痕模式下启用 <ph name="PRIVACY_SANDBOX_NAME" /> 数字“指纹”收集保护功能。</translation>
 <translation id="6669691206059842248">为每个扩展程序配置额外的 OAuth 重定向网址</translation>
 <translation id="6669700740683748046">此功能可让系统在地址栏中显示完整网址。
@@ -9607,6 +9654,25 @@ Related Website Set 中的所有网站都必须是采用 HTTPS 协议的可注�
 如果此政策设为 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_DISABLED" />（值为 0），浏览器将无法请求客户端证书。如果个人资料的受管客户端证书在之前启用这项政策时已完成配置，该证书不会被删除，但将不适用于 mTLS 连接，也不会在过期后更新。</translation>
 <translation id="7013484314513229844">启用“接入交流电时启动”功能</translation>
 <translation id="7014427417852575165">注册“高级保护计划”的用户将获享额外的保护功能</translation>
+<translation id="7015932415645227254">此政策允许您指定一系列网址格式和证书过滤条件。当服务器或代理请求客户端证书时，<ph name="PRODUCT_OS_NAME" />会根据这些设置，在系统发起网络请求（例如在系统服务请求期间向 mTLS HTTPS 代理进行身份验证）时，自动选择设备级的客户端证书。
+
+在消费者访客会话和非关联用户会话期间，此政策不会生效。无论配置的过滤条件如何，系统仅会选择与服务器或代理的证书请求相匹配的设备级客户端证书。请避免使用 <ph name="WILDCARD_VALUE" /> 等宽泛的通配符格式，以免将设备客户端证书暴露给公共网络或不受信任网络上的非预期服务器；请将格式限制为特定的受信任主机（例如您的企业代理）。
+
+<ph name="FILTER_PLACEHOLDER" /> 字典的用法示例：
+
+* 如果 <ph name="FILTER_PLACEHOLDER" /> 设为 <ph name="AUTO_SELECT_CERTIFICATE_FOR_URLS_FILTER_EXAMPLE" />，系统仅会选择由 CommonName 为 <ph name="ISSUER_CN_PLACEHOLDER" /> 的证书颁发机构颁发的客户端证书。
+
+* 如果 <ph name="FILTER_PLACEHOLDER" /> 既包含 <ph name="ISSUER_STRING_VALUE" /> 部分也包含 <ph name="SUBJECT_STRING_VALUE" /> 部分，系统仅会选择同时满足这两个条件的客户端证书。
+
+* 如果 <ph name="FILTER_PLACEHOLDER" /> 包含值为 <ph name="FILTER_STRING_ORGANIZATION" /> 的 <ph name="SUBJECT_STRING_VALUE" /> 部分，则证书需要包含至少一个与指定值匹配的组织，才会被选中。
+
+* 如果 <ph name="FILTER_PLACEHOLDER" /> 包含值为 <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> 的 <ph name="SUBJECT_STRING_VALUE" /> 部分，则证书需要包含至少一个与指定值匹配的组织部门，才会被选中。
+
+* 如果 <ph name="FILTER_PLACEHOLDER" /> 设为 <ph name="EMPTY_DICTIONARY" />，除了服务器或代理的证书请求外，系统不会对客户端证书的选择施加额外限制。
+
+如果未设置此政策或将其设置为空列表，则不会为系统网络请求自动选择任何客户端证书。
+
+如需详细了解有效的网址格式，请访问 https://chromeenterprise.google/policies/url-patterns/。</translation>
 <translation id="7016587686120059767">停用访客模式</translation>
 <translation id="7019805045859631636">快</translation>
 <translation id="7021590945154530517">启用设备运行状况监测</translation>
@@ -9674,6 +9740,13 @@ Related Website Set 中的所有网站都必须是采用 HTTPS 协议的可注�
 请注意，此政策仅适用于受管浏览器，对使用非受管浏览器的受管用户没有影响。在 <ph name="MS_WIN_NAME" /> 上，此政策仅适用于已加入 <ph name="MS_AD_NAME" /> 网域的实例、已加入 <ph name="MS_AAD_NAME" /> 的实例或已在 <ph name="CHROME_ENTERPRISE_CORE_NAME" />中注册的实例。
 
 在 <ph name="MAC_OS_NAME" /> 上，此政策仅适用于通过 MDM 进行管理的实例、已通过 MCX 加入网域的实例或已在 <ph name="CHROME_ENTERPRISE_CORE_NAME" />中注册的实例。</translation>
+<translation id="7054215949625146346">此政策已弃用，请改用 <ph name="WINDOW_MANAGEMENT_BLOCKED_FOR_URLS_POLICY_NAME" />。如果已设置 <ph name="WINDOW_MANAGEMENT_BLOCKED_FOR_URLS_POLICY_NAME" />，则会忽略此政策。
+
+此政策允许您设置一个网站网址格式列表，从而指定系统自动拒绝向哪些网站授予“窗口放置”权限。这会限制网站执行以下操作：查看设备屏幕的相关信息，使用该信息打开并放置窗口，或请求在特定屏幕上进入全屏模式。
+
+如需详细了解有效的网站网址格式，请访问 https://chromeenterprise.google/policies/url-patterns。允许使用通配符 <ph name="WILDCARD_VALUE" />。此政策只能根据源进行匹配，因此网址格式中的任何路径都会被忽略。
+
+如果未针对某个网站设置此政策，且已设置 <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" /> 政策（如果未设置 <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" />，则为已弃用的 <ph name="DEFAULT_WINDOW_PLACEMENT_SETTING_POLICY_NAME" />），系统便会将相应政策应用于该网站；否则，该权限将遵循浏览器的默认设置，并允许用户按网站选择此权限。</translation>
 <translation id="7054840304131108563">停用渲染程序无障碍功能</translation>
 <translation id="7055022222176591388">禁止使用已过时的 <ph name="FLASH_PLUGIN_NAME" /></translation>
 <translation id="7056040036973126753">系统可能会根据 Chrome 用户指标 (UMA) 政策将网域可靠性数据发送给 Google</translation>
@@ -11643,6 +11716,19 @@ Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置
 <translation id="8339420913453596618">已停用第二重因素</translation>
 <translation id="8341175887542205077">停用 Linux 虚拟机备份和恢复</translation>
 <translation id="8344454543174932833">首次运行时，从默认浏览器导入书签</translation>
+<translation id="8346800453980727307">控制是否让系统根据网址来报告使用旧版技术的网页。
+
+如果此政策已设置，系统会使用前缀与许可清单条目相匹配的网址生成报告并上传。不匹配的网址会被忽略。
+如果未设置此政策或将其设为空列表，系统将不会生成任何报告。
+
+匹配的网址格式类似于“<ph name="URL_BLOCKLIST_POLICY_NAME" />”政策中设置的网址格式，详见 https://support.google.com/chrome/a?p=url_blocklist_filter_format。下面列出了一些例外情况：
+ * 不支持通配符“*”。
+ * 架构、端口和查询会被忽略。
+ * 许可清单中最多只能添加 1,000 个网址。
+
+对于 <ph name="PRODUCT_NAME" />，仅当已使用 <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> 注册相应设备后，此政策才有效。
+
+如需详细了解旧版技术，请访问 https://chromestatus.com/features。</translation>
 <translation id="8347993687936322631">请注意，此政策已被弃用，并将在 <ph name="PRODUCT_OS_NAME" />版本 85 中移除。请改用 <ph name="POWER_MANAGEMENT_IDLE_SETTINGS_POLICY_NAME" />。
 
           此政策可为更具体的 <ph name="IDLE_ACTION_AC_POLICY_NAME" /> 和 <ph name="IDLE_ACTION_BATTERY_POLICY_NAME" /> 政策提供后备值。如果您设置了此政策，但未分别设置更具体的政策，系统就会使用此值。
@@ -11755,6 +11841,13 @@ Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置
 
       如果此政策未设置，系统会应用默认时间间隔（15 分钟）。</translation>
 <translation id="8420426128163801949">允许用户开启或关闭蓝牙</translation>
+<translation id="8420679458381299852">允许设置网址格式清单，指定 Gemini 应用集成功能可以直接对哪些网站的网页执行操作。
+
+如果网址既不匹配许可清单也不匹配屏蔽清单，系统会使用 <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />。
+
+如果某个网址同时匹配许可清单和屏蔽清单，则由最具体的过滤条件决定是允许还是屏蔽该网址。如果两个清单中匹配的过滤条件同等具体，则以许可清单为准。
+
+如需详细了解有效网址格式，请访问 https://support.google.com/chrome/a?p=url_blocklist_filter_format。</translation>
 <translation id="8421202694245456861">配置“<ph name="CLASS_TOOLS_NAME" />”的字幕功能</translation>
 <translation id="8422658829373743789">控制针对已停用的表单控件分派事件的新行为</translation>
 <translation id="8423237137411858515">本地文件保持只读模式</translation>
@@ -12037,6 +12130,17 @@ Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置
 <translation id="8598252733604444967">允许运行管理员安装的 Chrome 应用。</translation>
 <translation id="859937827887158048">不允许点对点下载自动更新</translation>
 <translation id="8600280933078435582">Linux 应用</translation>
+<translation id="8602170250942247815">此政策允许还原为旧版 Cookie 范围行为。
+
+这意味着，在特定协议（例如 HTTPS）或端口上设置的 Cookie 可以从另一个协议或端口访问。
+
+如果此政策设为 1，Cookie 将不会绑定到其原始方案和端口。
+
+如果此政策设为 0 或未设置，Cookie 将遵循源绑定范围的行为。
+
+此配置仅适用于顶级域名（例如 example.com），不适用于子网域（例如 sub.example.com）。
+
+日后我们会移除此政策。</translation>
 <translation id="8603454805657060638">通过设置此政策，管理员可以在将设备连接到基座时更改 MAC（媒体访问控制）地址。当某些型号的设备连接到基座时，系统会默认使用设备的指定基座 MAC 地址在以太网上标识相应设备。
 
       如果您选择了“DeviceDockMacAddress”或未设置此政策，系统将使用设备的指定基座 MAC 地址。
@@ -12700,6 +12804,26 @@ Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置
 <translation id="904090524252041302">此政策用于控制是否允许无障碍功能引擎为 <ph name="PRODUCT_NAME" /> 中的无障碍功能树动态地计算过滤模式以提高性能。
 如果此政策已启用或未设置，系统会允许无障碍功能引擎为 <ph name="PRODUCT_NAME" /> 中的无障碍功能树动态地计算过滤模式，这可能有助于提高性能。
 如果此政策已停用，系统会禁止无障碍引擎为无障碍功能树动态地计算过滤模式。</translation>
+<translation id="9045831045345316780">如果此政策设为 0（默认值），您可以访问 <ph name="CHROME_DEVTOOLS_NAME" />和 JavaScript 控制台，但无法在由企业政策安装的扩展程序中访问它们；自 114 版起，若是受管理的用户，也无法在浏览器内置的扩展程序中访问它们。如果此政策设为 1，无论在什么情境下（包括在由企业政策安装的扩展程序中），您都可以访问 <ph name="CHROME_DEVTOOLS_NAME" />和 JavaScript 控制台。如果此政策设为 2，您既无法访问 <ph name="CHROME_DEVTOOLS_NAME" />，也无法检查网站元素。
+
+此设置还会关闭用于打开 <ph name="CHROME_DEVTOOLS_NAME" />或 JavaScript 控制台的键盘快捷键及菜单/上下文菜单条目。
+
+自 <ph name="PRODUCT_NAME" /> 99 版起，此设置还可控制“查看网页源代码”功能的入口点。如果此政策设为“DeveloperToolsDisallowed”（值为 2），用户将无法通过键盘快捷键或上下文菜单查看源代码。如需完全阻止查看源代码，您还必须将“view-source:*”添加到 <ph name="URL_BLOCKLIST_POLICY_NAME" /> 政策中。
+
+自 <ph name="PRODUCT_NAME" /> 119 版起，此设置还可控制是否可以对独立式 Web 应用 (IWA) 启用和使用开发者模式。
+
+自 <ph name="PRODUCT_NAME" /> 128 版起，如果设置了 <ph name="EXTENSION_DEVELOPER_MODE_SETTINGS_POLICY_NAME" /> 政策，此设置将不会控制扩展程序页面上的开发者模式。
+
+此政策会影响 <ph name="CHROME_DEVTOOLS_NAME" />、Chrome DevTools Protocol (CDP) 直接访问权限（例如，使用 --remote-debugging-port 或 --remote-debugging-pipe 启动时）以及通过 chrome.debugger API 获得的 Chrome DevTools Protocol (CDP) 访问权限。此政策和 <ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> 政策均适用：<ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> 用于控制是否可以启动远程调试，而此政策则用于限制在远程调试运行期间是否可以检查单个目标。
+
+<ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> 和 <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> 政策优先于此政策。<ph name="CHROME_DEVTOOLS_NAME" />的可用性按以下优先顺序确定：
+
+1.如果网址与 <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> 政策中的格式匹配，则允许使用 <ph name="CHROME_DEVTOOLS_NAME" />。
+2.如果已设置 <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" />，但未设置 <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" />，则所有不在许可清单上的网址都会被屏蔽。
+3.如果网址与 <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> 政策中的格式匹配，则 <ph name="CHROME_DEVTOOLS_NAME" />会被屏蔽。
+4.如果这两项政策均未设置，或者网址与这两个列表都不匹配，则此政策 (<ph name="DEVELOPER_TOOLS_AVAILABILITY_POLICY_NAME" />) 将用作备用机制。
+
+在<ph name="IOS_NAME" />上，如果此政策设为 2，系统会停用网页检查器设置，并禁止从已连接的计算机检查网页。如果此政策设为 0 或 1，或者未设置，用户将可以控制“内容设置”中的“网页检查器”设置（默认处于停用状态）。此政策的变更适用于变更生效后打开的标签页；对于已打开的网页，其网页检查器状态将保持不变，直至标签页被重新打开或浏览器重启。</translation>
 <translation id="9046248916118130378">如果此政策设为启用，<ph name="PRODUCT_NAME" /> 便可从 Google Meet 等 Google 服务收集 WebRTC 文本日志，并将其上传到 Google。这些日志包含诊断信息，例如描述传入和传出 WebRTC 流的文本元数据、特定于 WebRTC 的日志条目，以及其他系统信息。在调试 <ph name="PRODUCT_NAME" /> 中的语音会议或视频会议问题时，这些信息非常有用。这些日志不包含会议的任何音频或视频内容。
 如果此政策设为停用，系统将不会向 Google 上传此类日志。不过，日志仍会存储在用户设备本地，而且存储的日志会越来越多。如果此政策未设置，<ph name="PRODUCT_NAME" /> 将默认能够收集和上传这些日志。</translation>
 <translation id="9050853837490399534">此政策用于控制相应设备是否应该更新至 Quick Fix Build。

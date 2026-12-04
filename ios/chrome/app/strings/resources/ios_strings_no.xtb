@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Trykk på «Personvern og sikkerhet».</translation>
 <translation id="1411386976162024013">Visuelt søk med Lens</translation>
 <translation id="1414315029670184034">Ikke la nettsteder bruke kameraet</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> vil laste ned en fil og åpne den i Wallet.</translation>
 <translation id="1426410128494586442">Ja</translation>
 <translation id="1430915738399379752">Skriv ut</translation>
 <translation id="1433478348197382180">Lesemodus</translation>
@@ -2594,6 +2595,7 @@ Du kan starte på nytt når som helst.</translation>
 <translation id="8909459547399237818">Velg Passordlagring, og trykk på Legg til modul</translation>
 <translation id="891282356902782456">Dette passordet er bare lagret på denne enheten. For å bruke det på andre enheter må du lagre det i Google-kontoen din, <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Lukk alle</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> vil laste ned en fil og legge den til i kalenderen din.</translation>
 <translation id="892185197271200809">Alle mister umiddelbart tilgangen til fanegruppen «<ph name="GROUP_NAME" />», og den blir slettet fra alle enheter</translation>
 <translation id="8923178205567790913">Passord</translation>
 <translation id="8926498511977337209">Surf i inkognito</translation>

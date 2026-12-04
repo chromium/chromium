@@ -1503,6 +1503,7 @@ Per amagar les opcions de Paga més tard, ves a la <ph name="BEGIN_LINK" />confi
 <translation id="3525435918300186947">Vols controlar i reprogramar els dispositius MIDI?</translation>
 <translation id="3527624163937328588">Suprimeix el fitxer adjunt</translation>
 <translation id="3528171143076753409">El certificat del servidor no és de confiança.</translation>
+<translation id="3530523231174451299">Inclou informació com ara codis promocionals i targetes de fidelització</translation>
 <translation id="3530944546672790857">{COUNT,plural, =0{Almenys 1 element als dispositius sincronitzats}=1{1 element (i altres elements als dispositius sincronitzats)}other{# elements (i altres elements als dispositius sincronitzats)}}</translation>
 <translation id="3531366304259615706">Utilitza el bloqueig de pantalla</translation>
 <translation id="3531780078352352885">Fulls de treball</translation>
@@ -2103,6 +2104,7 @@ Per amagar les opcions de Paga més tard, ves a la <ph name="BEGIN_LINK" />confi
 <translation id="447665707681730621"><ph name="BUBBLE_MESSAGE" />. <ph name="LEARN_MORE_TEXT" />.</translation>
 <translation id="4477350412780666475">Pista següent</translation>
 <translation id="4480760608050410381">Vídeo MP4</translation>
+<translation id="4487815908577379452">Emplena les ofertes i les targetes de fidelització</translation>
 <translation id="4489023393592172404">Sobre Kaku 4</translation>
 <translation id="4489977488133295402">Verifica la teva identitat per emplenar automàticament les formes de pagament</translation>
 <translation id="4490717597759821841">A7</translation>

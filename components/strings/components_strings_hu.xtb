@@ -1501,6 +1501,7 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="3525435918300186947">Szeretné vezérelni és átprogramozni a MIDI-eszközöket?</translation>
 <translation id="3527624163937328588">Melléklet eltávolítása</translation>
 <translation id="3528171143076753409">A szervezet tanúsítványa nem megbízható.</translation>
+<translation id="3530523231174451299">Olyan információkat tartalmaz, mint a promóciós kódok és a hűségkártyák</translation>
 <translation id="3530944546672790857">{COUNT,plural, =0{Legalább 1 elem van a szinkronizált eszközökön}=1{1 elem (és még több a szinkronizált eszközökön)}other{# elem (és még több a szinkronizált eszközökön)}}</translation>
 <translation id="3531366304259615706">Képernyőzár használata</translation>
 <translation id="3531780078352352885">Munkalapok</translation>
@@ -2100,6 +2101,7 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="447665707681730621"><ph name="BUBBLE_MESSAGE" />. <ph name="LEARN_MORE_TEXT" /></translation>
 <translation id="4477350412780666475">Következő szám</translation>
 <translation id="4480760608050410381">MP4-videó</translation>
+<translation id="4487815908577379452">Ajánlatok és hűségkártyák kitöltése</translation>
 <translation id="4489023393592172404">Kaku 4 boríték</translation>
 <translation id="4489977488133295402">A fizetési módok automatikus kitöltéséhez igazolja személyazonosságát</translation>
 <translation id="4490717597759821841">A7</translation>
@@ -4579,6 +4581,7 @@ További részletek:
 <translation id="8663226718884576429">Rendelés-összefoglaló, <ph name="TOTAL_LABEL" />, További részletek</translation>
 <translation id="8663909737634214500">Optikai lemez</translation>
 <translation id="8664326323360157684">Böngészési adatok törlése…</translation>
+<translation id="8671317591140346153">Minden böngészési tevékenység</translation>
 <translation id="8671519637524426245">A(z) <ph name="SECURE_DNS_SALT" /> értéke nem felel meg a méretre vonatkozó követelményeknek.</translation>
 <translation id="867224526087042813">Aláírás</translation>
 <translation id="8675446170353411473">Fájljai feltöltése folyamtban ide: <ph name="CLOUD_PROVIDER" /></translation>

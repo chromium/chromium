@@ -120,6 +120,7 @@
 <translation id="2174917724755363426">A instalación non finalizou. Seguro que queres cancelala?</translation>
 <translation id="2185166961232948079">Chromium (inicio de sesión de rede, <ph name="PAGE_TITLE" />)</translation>
 <translation id="2190166659037789668">Produciuse un erro durante a comprobación de actualizacións: <ph name="UPDATE_CHECK_ERROR" />.</translation>
+<translation id="2197044454642338662">Se usas a mesma conta con Chromium en todos os teus dispositivos, podes aproveitar ao máximo os teus datos e retomar a actividade onde a deixases.</translation>
 <translation id="2199210295479376551">Quitar conta de Chromium</translation>
 <translation id="2199625713624030299">Pechar Busca en Chrome</translation>
 <translation id="2209877494277346829">Illar Chromium doutras aplicacións</translation>
@@ -358,6 +359,7 @@
 <translation id="4746050847053251315">Queres saír de Chromium de todas formas?</translation>
 <translation id="4748217263233248895">Acábase de aplicar unha actualización de seguranza especial para Chromium. Reinicia agora e restauraremos as túas pestanas.</translation>
 <translation id="4771701986670315895">Levas un tempo sen entrar. Chromium quitou os seguintes permisos: <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> e <ph name="COUNT" /> máis.</translation>
+<translation id="4780594963498128279">Accede a máis información gardada en Chromium</translation>
 <translation id="4786083865378785874">Se Gemini está aberto en Chromium, o panel lateral permanecerá aberto cando crees pestanas novas</translation>
 <translation id="479167709087336770">Esta función utiliza o mesmo corrector ortográfico que o usado na busca de Google. O texto que escribas no navegador enviarase a Google. Podes cambiar esta opción na configuración cando queiras.</translation>
 <translation id="4814736265800133385">Utilizar Chromium sen ningunha conta</translation>
@@ -423,6 +425,7 @@ Proba a permitila se esta páxina non funciona como debería.</translation>
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{Compartir pestana coa Busca}other{Compartir # pestanas coa Busca}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{A persoa que che administra a conta esixe que reinicies Chromium para aplicar unha actualización. Non se volverá abrir a ventá illada.}other{A persoa que che administra a conta esixe que reinicies Chromium para aplicar unha actualización. Non se volverán abrir # ventás illadas.}}</translation>
 <translation id="5596627076506792578">Máis opcións</translation>
+<translation id="5602727230429365683">Estás deixando pasar novas funcións e correccións de seguranza. Para actualizar Chromium, usa o xestor de paquetes.</translation>
 <translation id="5608863008645990586">Cambiar a Gemini Enterprise, que xestiona <ph name="DOMAIN" /></translation>
 <translation id="5614149501995591823">Hai unha <ph name="IMPORTANT_UPDATE" /> dispoñible. Podes reiniciar Chromium agora ou configuralo para que se actualice a próxima vez que a pantalla permaneza acendida e sen usar durante <ph name="IDLE_DURATION" />.</translation>
 <translation id="5623402015214259806">{0,plural, =0{Hai unha actualización de Chromium dispoñible}=1{Hai unha actualización de Chromium dispoñible}other{Hai unha actualización de Chromium que leva dispoñible # días}}</translation>
@@ -455,6 +458,7 @@ Proba a permitila se esta páxina non funciona como debería.</translation>
 <translation id="5924017743176219022">Conectando a Internet…</translation>
 <translation id="5941711191222866238">Minimizar</translation>
 <translation id="5953657885167112863">Configura Chromium ao teu gusto</translation>
+<translation id="5959107183803051449">Podes xestionar a túa conta en Chromium desde este menú en calquera momento.</translation>
 <translation id="5960071705175224773">Unha aplicación descoñecida cambiou a túa configuración</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{A túa organización pechará Chromium automaticamente cando leve 1 minuto sen usarse.}other{A túa organización pechará Chromium automaticamente cando leve # minutos sen usarse.}}</translation>
 <translation id="5990360079535151574">Usa o botón Tarefas contextuais da barra de ferramentas para volver abrir esta función e facer preguntas mentres navegas</translation>

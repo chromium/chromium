@@ -1499,6 +1499,7 @@
 <translation id="3525435918300186947">MIDI சாதனங்களைக் கட்டுப்படுத்தி மீண்டும் புரோகிராம் செய்ய வேண்டுமா?</translation>
 <translation id="3527624163937328588">இணைப்பை அகற்றும்</translation>
 <translation id="3528171143076753409">சேவையகச் சான்றிதழ் நம்பப்படவில்லை.</translation>
+<translation id="3530523231174451299">புரோமோ குறியீடுகள், லாயல்டி கார்டுகள் போன்ற தகவல்கள் அடங்கும்</translation>
 <translation id="3530944546672790857">{COUNT,plural, =0{ஒத்திசைத்த சாதனங்களில் குறைந்தது 1 உருப்படி உள்ளது}=1{1 உருப்படி (ஒத்திசைத்த சாதனங்களில் இதற்கு மேல் உள்ளன)}other{# உருப்படிகள் (ஒத்திசைத்த சாதனங்களில் இதற்கு மேல் உள்ளன)}}</translation>
 <translation id="3531366304259615706">திரைப் பூட்டைப் பயன்படுத்து</translation>
 <translation id="3531780078352352885">பணித் தாள்கள்</translation>
@@ -2099,6 +2100,7 @@
 <translation id="447665707681730621"><ph name="BUBBLE_MESSAGE" />. <ph name="LEARN_MORE_TEXT" /></translation>
 <translation id="4477350412780666475">அடுத்த டிராக்</translation>
 <translation id="4480760608050410381">MP4 வீடியோ</translation>
+<translation id="4487815908577379452">ஆஃபர்கள் மற்றும் லாயல்டி கார்டுகளை நிரப்பு</translation>
 <translation id="4489023393592172404">என்வெலப் காகு 4</translation>
 <translation id="4489977488133295402">பேமெண்ட் முறைகளைத் தானாக நிரப்ப இது நீங்கள்தான் என்பதை உறுதிசெய்யுங்கள்</translation>
 <translation id="4490717597759821841">A7</translation>

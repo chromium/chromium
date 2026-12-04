@@ -117,6 +117,7 @@
 <translation id="2174917724755363426">การติดตั้งไม่สมบูรณ์ คุณแน่ใจไหมว่าต้องการยกเลิก</translation>
 <translation id="2185166961232948079">Chromium - หน้าลงชื่อเข้าใช้ของเครือข่าย - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">ข้อผิดพลาดในการตรวจสอบการอัปเดต: <ph name="UPDATE_CHECK_ERROR" /></translation>
+<translation id="2197044454642338662">เมื่อใช้บัญชีเดียวกันใน Chromium บนอุปกรณ์ทุกเครื่อง คุณจะเข้าถึงข้อมูลได้มากขึ้นและดำเนินการต่อจากที่ค้างไว้ได้</translation>
 <translation id="2199210295479376551">นำบัญชีออกจาก Chromium</translation>
 <translation id="2199625713624030299">ปิด Search ใน Chrome</translation>
 <translation id="2209877494277346829">แยก Chromium ออกจากแอปอื่นๆ</translation>
@@ -355,6 +356,7 @@
 <translation id="4746050847053251315">ปิด Chromium ใช่ไหม</translation>
 <translation id="4748217263233248895">ระบบเพิ่งนำการอัปเดตความปลอดภัยพิเศษไปใช้กับ Chromium รีสตาร์ทเลย แล้วเราจะคืนค่าแท็บให้คุณ</translation>
 <translation id="4771701986670315895">คุณไม่ได้เข้าชมเมื่อเร็วๆ นี้ Chromium นำสิทธิ์เข้าถึง<ph name="PERMISSION_1" /> <ph name="PERMISSION_2" /> และอีก <ph name="COUNT" /> รายการออกแล้ว</translation>
+<translation id="4780594963498128279">รับข้อมูล Chromium ที่บันทึกไว้เพิ่มเติม</translation>
 <translation id="4786083865378785874">หาก Gemini ใน Chromium เปิดอยู่ แผงด้านข้างจะเปิดอยู่เมื่อสร้างแท็บใหม่</translation>
 <translation id="479167709087336770">การดำเนินการนี้จะใช้โปรแกรมตรวจตัวสะกดแบบเดียวกับใน Google Search ข้อความที่คุณพิมพ์ในเบราว์เซอร์จะส่งไปยัง Google คุณปรับเปลี่ยนลักษณะการทำงานนี้ได้ทุกเมื่อในการตั้งค่า</translation>
 <translation id="4814736265800133385">ใช้ Chromium โดยไม่มีบัญชี</translation>
@@ -420,6 +422,7 @@
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{แชร์แท็บกับ Search}other{แชร์ # แท็บกับ Search}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{ผู้ดูแลระบบต้องการให้คุณเปิด Chromium ขึ้นมาใหม่เพื่อใช้การอัปเดต หน้าต่างแยกจะไม่เปิดขึ้นมาใหม่}other{ผู้ดูแลระบบต้องการให้คุณเปิด Chromium ขึ้นมาใหม่เพื่อใช้การอัปเดต หน้าต่างแยก # หน้าต่างจะไม่เปิดขึ้นมาใหม่}}</translation>
 <translation id="5596627076506792578">ตัวเลือกเพิ่มเติม</translation>
+<translation id="5602727230429365683">คุณกำลังพลาดฟีเจอร์ใหม่และการแก้ไขด้านความปลอดภัย หากต้องการอัปเดต Chromium ให้ใช้เครื่องมือจัดการแพ็กเกจ</translation>
 <translation id="5608863008645990586">เปลี่ยนมาใช้ Gemini Enterprise ที่จัดการโดย <ph name="DOMAIN" /></translation>
 <translation id="5614149501995591823"><ph name="IMPORTANT_UPDATE" /> พร้อมแล้ว คุณจะเปิดอีกครั้งตอนนี้ หรือตั้งค่าให้ Chromium อัปเดตในครั้งถัดไปที่หน้าจอเปิดอยู่และไม่มีการใช้งานเป็นเวลา <ph name="IDLE_DURATION" /> ก็ได้</translation>
 <translation id="5623402015214259806">{0,plural, =0{มีอัปเดต Chromium พร้อมให้ใช้งาน}=1{มีอัปเดต Chromium พร้อมให้ใช้งาน}other{อัปเดต Chromium พร้อมให้ใช้งานมาแล้ว # วัน}}</translation>
@@ -452,6 +455,7 @@
 <translation id="5924017743176219022">กำลังเชื่อมต่ออินเทอร์เน็ต...</translation>
 <translation id="5941711191222866238">ย่อเล็กสุด</translation>
 <translation id="5953657885167112863">ปรับเปลี่ยน Chromium ในแบบของคุณ</translation>
+<translation id="5959107183803051449">คุณจัดการบัญชีใน Chromium ได้ทุกเมื่อจากเมนูนี้</translation>
 <translation id="5960071705175224773">แอปที่ไม่รู้จักเปลี่ยนการตั้งค่าของคุณ</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{องค์กรจะปิด Chromium โดยอัตโนมัติเมื่อไม่มีการใช้งานเป็นเวลา 1 นาที}other{องค์กรจะปิด Chromium โดยอัตโนมัติเมื่อไม่มีการใช้งานเป็นเวลา # นาที}}</translation>
 <translation id="5990360079535151574">คุณเปิดงานตามบริบทอีกครั้งเพื่อถามคำถามขณะท่องเว็บได้จากปุ่ม "งานตามบริบท" ในแถบเครื่องมือ</translation>

@@ -139,6 +139,13 @@ Pour en savoir plus sur les formats d'URL valides, veuillez consulter https://ch
 <translation id="1087187152710800704">Refuse par défaut l'autorisation de gestion des fenêtres sur tous les sites</translation>
 <translation id="1087437665304381368">Cette règle permet de ne contrôler que le mode développeur <ph name="PRODUCT_OS_NAME" />. Si vous voulez bloquer l'accès aux options pour les développeurs Android, vous devez définir la règle <ph name="DEVELOPER_TOOLS_DISABLED_POLICY_NAME" />.</translation>
 <translation id="1087707496788636333">La liste des règles Chrome Enterprise a changé d'adresse ! Pensez à mettre à jour vos favoris. Le lien correct est le suivant : <ph name="POLICY_DOCUMENTATION_URL" />.</translation>
+<translation id="1089035308341363573">Cette règle est obsolète. Utilisez <ph name="WINDOW_MANAGEMENT_ALLOWED_FOR_URLS_POLICY_NAME" /> à la place. Si <ph name="WINDOW_MANAGEMENT_ALLOWED_FOR_URLS_POLICY_NAME" /> est configurée, cette règle est ignorée.
+
+Permet de lister les formats d'URL des sites qui accordent automatiquement l'autorisation de positionnement des fenêtres. Cela étend la capacité des sites à voir les informations concernant les écrans de l'appareil, ainsi qu'à utiliser ces informations pour ouvrir et positionner des fenêtres, ou demander le passage en plein écran sur certains écrans.
+
+Pour en savoir plus sur les formats d'URL de site valides, veuillez consulter https://chromeenterprise.google/policies/url-patterns. Les caractères génériques (<ph name="WILDCARD_VALUE" />) sont autorisés. Cette règle ne tient compte que de l'origine. Ainsi, tout chemin d'accès dans le format d'URL est ignoré.
+
+Si cette règle n'est pas configurée pour un site, alors la règle <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" /> (ou la règle obsolète <ph name="DEFAULT_WINDOW_PLACEMENT_SETTING_POLICY_NAME" />, si <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" /> n'est pas configurée) s'applique au site (si elle est configurée). Sinon, les paramètres par défaut du navigateur s'appliquent, et les utilisateurs peuvent définir l'autorisation pour chaque site.</translation>
 <translation id="1089150222292592899">Saisir automatiquement le nom d'utilisateur sur la page de l'IdP SAML</translation>
 <translation id="1090430607214486535">Sensible</translation>
 <translation id="1091765729282771296">Autoriser les sites à demander aux utilisateurs d'accorder l'accès à un appareil HID</translation>
@@ -497,6 +504,15 @@ Si elle est définie sur "PromptInTab", lorsque l'authentification de l'utilisat
 <translation id="1386369130542976774">Spécifie des intervalles hebdomadaires pendant lesquels les appareils ChromeOS ne peuvent pas être utilisés</translation>
 <translation id="138847842893090358">Indiquer l'état de la mise à jour du système</translation>
 <translation id="1389138080311956934">Économies de mémoire maximales.</translation>
+<translation id="1389862042962362405">Empêche la suppression manuelle des cookies <ph name="YOUTUBE_PRODUCT_NAME" />.
+
+Cette règle vise à empêcher les utilisateurs d'accéder à <ph name="YOUTUBE_PRODUCT_NAME" /> alors qu'ils n'y sont pas autorisés, après avoir supprimé manuellement les cookies <ph name="YOUTUBE_PRODUCT_NAME" /> à partir de la page des paramètres du site.
+
+Si cette règle est activée, les cookies <ph name="YOUTUBE_PRODUCT_NAME" /> ne peuvent pas être supprimés manuellement.
+
+Si cette règle est désactivée ou qu'elle n'est pas configurée, les cookies <ph name="YOUTUBE_PRODUCT_NAME" /> peuvent être supprimés normalement.
+
+Remarque : Cette règle empêche uniquement la suppression manuelle depuis l'UI des paramètres du site. Elle n'empêche pas la suppression automatique par les règles <ph name="CLEAR_BROWSING_DATA_ON_EXIT_LIST_POLICY_NAME" /> ou <ph name="BROWSING_DATA_LIFETIME_POLICY_NAME" />. Les utilisateurs peuvent toujours effacer tous leurs cookies via la boîte de dialogue "Effacer les données de navigation", indépendamment de cette règle.</translation>
 <translation id="1390529781843037070">Si vous activez cette règle, ou si vous ne la configurez pas, les utilisateurs peuvent imprimer sur <ph name="CLOUD_PRINT_NAME" /> à partir de la boîte de dialogue d'impression de <ph name="PRODUCT_NAME" />. <ph name="PRODUCT_NAME" /> peut envoyer des documents à <ph name="CLOUD_PRINT_NAME" /> pour impression. Cela n'empêche pas les utilisateurs d'envoyer des tâches d'impression sur des sites Web.
 
       Si vous désactivez cette règle, les utilisateurs ne peuvent pas imprimer sur <ph name="CLOUD_PRINT_NAME" /> à partir de la boîte de dialogue d'impression de <ph name="PRODUCT_NAME" />.
@@ -3712,6 +3728,13 @@ Cette règle est spécifique à <ph name="PRODUCT_NAME" /> et n'affecte pas <ph 
 
       Les sites Web configurés s'ouvrent automatiquement dans un navigateur autre que <ph name="PRODUCT_NAME" />.</translation>
 <translation id="3252724033247471310">Autoriser la capture d'onglet de même origine selon ces origines</translation>
+<translation id="3253165262360868986">Permet de définir une liste de formats d'URL indiquant les sites sur lesquels les intégrations de l'appli Gemini ne peuvent pas agir directement sur les pages Web.
+
+Les URL qui ne correspondent ni à la liste d'autorisation, ni à la liste de blocage utilisent <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />.
+
+Si une URL correspond à la fois à la liste d'autorisation et à la liste de blocage, le filtre le plus spécifique détermine si elle est autorisée ou bloquée. Si des filtres d'une précision équivalente correspondent dans les deux listes, la liste d'autorisation prévaut.
+
+Pour en savoir plus sur les formats d'URL valides, veuillez consulter https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
 <translation id="325374928725737694">Si la règle est désactivée, l'appli Web kiosque ne peut pas fonctionner hors connexion. Une invite réseau n'est affichée au démarrage d'une session Kiosque que si l'appareil est hors connexion. Cela permet de s'assurer que l'appareil est en ligne avant le lancement de l'appli avec succès.
 
 Il se peut que cette invite réseau ne s'affiche pas si une appli est configurée pour se lancer automatiquement et que <ph name="PROMPT_POLICY_NAME" /> (<ph name="PROMPT_POLICY_URL" />) est désactivé.
@@ -4581,6 +4604,7 @@ Sous <ph name="MS_WIN_NAME" />, cette règle n'est disponible que sur les instan
 
 Sous <ph name="MAC_OS_NAME" />, cette règle n'est disponible que sur les instances gérées via MDM, associées à un domaine via MCX ou qui bénéficient de <ph name="CHROME_ENTERPRISE_CORE_NAME" />.</translation>
 <translation id="3845318141474759319">Autoriser le fond d'écran par IA générative sans améliorer les modèles d'IA</translation>
+<translation id="3847544623017056918">Prédire les actions réseau sur tout réseau non cellulaire (obsolète dans la version 50, supprimé dans la version 52 sur les plates-formes autres que <ph name="IOS_NAME" />. Sur <ph name="IOS_NAME" />, définir la valeur sur "1" limite le préchargement des pages Web aux connexions Wi-Fi. Sur les autres plates-formes après la version 52, la valeur est traitée comme si définie sur "0" (prédire les actions réseau sur n'importe quelle connexion réseau).</translation>
 <translation id="3848302969721895938">Désactiver ServiceWorkerAutoPreload</translation>
 <translation id="3849923496599301707">Forcer l'autorisation des applis Chrome en mode Kiosque</translation>
 <translation id="3851443303439635700">Contrôlez le seuil d'imbrication avant que la fonction JavaScript setTimeout() commence à être limitée</translation>
@@ -5791,6 +5815,7 @@ Ancien comportement : dans "beforeunload", appeler event.preventDefault() ne d�
 <translation id="46321462262887935">Considérer les touches supérieures comme des touches de fonction, mais autoriser l'utilisateur à modifier ce paramètre</translation>
 <translation id="4635757219046879316">Appliquer au moins le mode restreint modéré sur <ph name="YOUTUBE_PRODUCT_NAME" /></translation>
 <translation id="4636354638176939375">Désactiver la création d'utilisateurs supervisés</translation>
+<translation id="4638220930074097125">Sélectionner automatiquement des certificats client pour les requêtes réseau du système</translation>
 <translation id="46383668315040154">Indique la version sur laquelle cet appareil devrait être verrouillé.
 
 La configuration de la règle <ph name="CHROME_OS_RELEASE_CHANNEL_POLICY_NAME" /> n'est effective que si la règle <ph name="CHROME_OS_RELEASE_CHANNEL_DELEGATED_POLICY_NAME" /> est définie sur "False".</translation>
@@ -6092,6 +6117,17 @@ Pour en savoir plus, veuillez consulter l'article du centre d'aide https://suppo
 <translation id="4804828344300125154">Redémarrer à chaque déconnexion de l'utilisateur.</translation>
 <translation id="4807950475297505572">Les comptes utilisateurs utilisés le moins récemment sont supprimés jusqu'à ce que l'espace libre soit suffisant.</translation>
 <translation id="4808129082654355104">Privilégier des algorithmes de chiffrement spécifiques pour TLS pour l'écran de connexion de l'appareil</translation>
+<translation id="4809022804442831955">Cette règle est obsolète depuis la version 160 de <ph name="PRODUCT_NAME" /> et sera disponible jusqu'à la version 166, après quoi la règle et l'implémentation non partitionnée ne seront plus prises en charge.
+
+Cette règle détermine si les URL blob sont partitionnées lors de l'extraction et de la navigation.
+Si cette règle est activée ou n'est pas configurée, les URL blob sont partitionnées.
+Si elle est désactivée, les URL blob ne sont pas partitionnées.
+
+Si vous devez utiliser cette règle, veuillez signaler un bug sur <ph name="BUG_URL" /> en expliquant votre cas d'utilisation.
+
+REMARQUE : Seuls les nouveaux processus de rendu refléteront les modifications apportées à cette règle lorsque le navigateur sera en cours d'exécution.
+
+Pour en savoir plus sur le partitionnement du stockage tiers, consultez https://developers.google.com/privacy-sandbox/cookies/storage-partitioning.</translation>
 <translation id="4812270373673968774">Si cette règle est définie sur "Always", l'étagère <ph name="PRODUCT_OS_NAME" /> est masquée automatiquement. Si cette règle est définie sur "Never", l'étagère n'est jamais masquée automatiquement.
 
       Si vous configurez cette règle, les utilisateurs ne peuvent pas la modifier. Si cette règle n'est pas configurée, les utilisateurs choisissent si l'étagère doit être masquée automatiquement ou non.</translation>
@@ -8094,6 +8130,11 @@ Cette règle a été abandonnée dans la version M124.</translation>
 <translation id="602318745029752898">Autoriser la synthèse vocale améliorée via le réseau pour Sélectionner pour écouter</translation>
 <translation id="6026722971789064331">Contrôler l'utilisation de l'API File System pour l'accès en écriture</translation>
 <translation id="602728333950205286">URL de recherche instantanée du moteur de recherche par défaut</translation>
+<translation id="6029494776986262071">Cette règle permet de contrôler la prédiction réseau dans <ph name="PRODUCT_NAME" />. Elle contrôle le préchargement des DNS, ainsi que la préconnexion et le prérendu TCP et SSL des pages Web.
+
+      Si vous configurez cette règle, les utilisateurs ne peuvent pas la modifier. Si cette règle n'est pas configurée, la prédiction réseau est activée. Toutefois, les utilisateurs peuvent modifier ce paramètre.
+
+      Sous <ph name="IOS_NAME" />, cette règle contrôle le préchargement des pages Web dans <ph name="PRODUCT_NAME" />. Si elle est définie sur "1", le préchargement des pages Web est limité aux connexions Wi-Fi. Si cette règle n'est pas configurée, le préchargement des pages Web est défini par défaut sur "Wi-Fi uniquement", et l'utilisateur peut modifier ce paramètre.</translation>
 <translation id="603410445099326293">Paramètres pour l'URL de suggestion utilisant POST</translation>
 <translation id="6034341625190551415">Contrôle les types de comptes kiosque et les sessions publiques.</translation>
 <translation id="6035597431797865964">Autoriser la session Invité gérée à conserver les propriétés d'affichage</translation>
@@ -9173,6 +9214,11 @@ Pour en savoir plus sur cette fonctionnalité, consultez https://github.com/expl
 REMARQUE : Seuls les nouveaux processus du moteur de rendu refléteront les modifications apportées à cette règle lorsque le navigateur sera en cours d'exécution.</translation>
 <translation id="6665670272107384733">Définir la fréquence à laquelle l'utilisateur doit saisir le mot de passe pour utiliser le déverrouillage rapide</translation>
 <translation id="6667586534922258705">Activer le bouton permettant d'afficher le mot de passe sur l'écran de connexion et de verrouillage</translation>
+<translation id="666806063660570600">Si cette règle est définie sur "1", tous les sites peuvent définir des cookies. Si cette règle est définie sur "2", aucun site n'est autorisé à définir des cookies. Si cette règle est définie sur "4", les cookies sont conservés pendant la durée de la session. Remarque : En mode arrière-plan, la session ne se termine pas forcément lorsque la dernière fenêtre se ferme (pour en savoir plus, consultez <ph name="BACKGROUND_MODE_ENABLED_POLICY_NAME" />).
+
+Si cette règle n'est pas configurée, les cookies sont autorisés, et les utilisateurs peuvent modifier ce paramètre.
+
+Vous pouvez configurer des exceptions pour des formats d'URL spécifiques avec <ph name="COOKIES_ALLOWED_FOR_URLS_POLICY_NAME" />, <ph name="COOKIES_BLOCKED_FOR_URLS_POLICY_NAME" /> et <ph name="COOKIES_SESSION_ONLY_FOR_URLS_POLICY_NAME" />.</translation>
 <translation id="6669244130218275293">Activer ou non la fonctionnalité de protection contre le fingerprinting de la <ph name="PRIVACY_SANDBOX_NAME" /> en mode navigation privée.</translation>
 <translation id="6669691206059842248">Configurer des URL de redirection OAuth supplémentaires par extension</translation>
 <translation id="6669700740683748046">Permet d'afficher ou non l'URL complète dans la barre d'adresse.
@@ -9691,6 +9737,25 @@ Pour en savoir plus sur les formats d'URL valides, consultez https://chromeenter
 Si cette règle est définie sur <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_USER_DISABLED" /> (valeur 0), le navigateur ne peut pas demander le certificat client. Si le certificat client géré d'un profil a déjà été provisionné en raison de l'activation de cette règle auparavant, il ne sera pas supprimé. Toutefois, il ne sera pas disponible pour les connexions mTLS ni renouvelé quand il arrivera à expiration.</translation>
 <translation id="7013484314513229844">Activer le démarrage sur secteur</translation>
 <translation id="7014427417852575165">Les utilisateurs inscrits au Programme Protection Avancée bénéficieront de protections supplémentaires</translation>
+<translation id="7015932415645227254">Vous permet de spécifier une liste de formats d'URL et de filtres de certificats pour lesquels <ph name="PRODUCT_OS_NAME" /> sélectionne automatiquement un certificat client à l'échelle de l'appareil lors des requêtes réseau du système (par exemple, lors de l'authentification auprès d'un proxy HTTPS mTLS pendant les requêtes de service système), si le serveur ou le proxy demande un certificat client.
+
+Cette règle est supprimée pendant les sessions Invité grand public et les sessions utilisateur non affilié. Indépendamment du filtre configuré, seuls les certificats client à l'échelle de l'appareil correspondant à la demande de certificat du serveur ou du proxy sont sélectionnés. Évitez d'utiliser des schémas contenant des caractères génériques trop vagues tels que <ph name="WILDCARD_VALUE" />, qui pourraient exposer les certificats client de l'appareil à des serveurs non prévus sur des réseaux publics ou non approuvés. Limitez les schémas à des hôtes de confiance spécifiques, tels que le proxy de votre entreprise.
+
+Exemples pour l'utilisation du dictionnaire <ph name="FILTER_PLACEHOLDER" /> :
+
+* Lorsque le filtre <ph name="FILTER_PLACEHOLDER" /> est défini sur <ph name="AUTO_SELECT_CERTIFICATE_FOR_URLS_FILTER_EXAMPLE" />, seuls les certificats client émis par un certificat dont la valeur CommonName est <ph name="ISSUER_CN_PLACEHOLDER" /> sont sélectionnés.
+
+* Lorsque le filtre <ph name="FILTER_PLACEHOLDER" /> contient à la fois une section <ph name="ISSUER_STRING_VALUE" /> et une section <ph name="SUBJECT_STRING_VALUE" />, le certificat client doit remplir les deux conditions pour être sélectionné.
+
+* Lorsque le filtre <ph name="FILTER_PLACEHOLDER" /> contient une section <ph name="SUBJECT_STRING_VALUE" /> avec la valeur <ph name="FILTER_STRING_ORGANIZATION" />, le certificat doit contenir au moins une organisation correspondant à la valeur spécifiée pour être sélectionné.
+
+* Lorsque le filtre <ph name="FILTER_PLACEHOLDER" /> contient une section <ph name="SUBJECT_STRING_VALUE" /> avec la valeur <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" />, le certificat doit contenir au moins une unité organisationnelle correspondant à la valeur spécifiée pour être sélectionné.
+
+* Lorsque le filtre <ph name="FILTER_PLACEHOLDER" /> est défini sur <ph name="EMPTY_DICTIONARY" />, la sélection de certificats client ne fait pas l'objet de restrictions supplémentaires au-delà de la demande de certificat du serveur ou du proxy.
+
+Si cette règle n'est pas configurée ou si elle est définie sur une liste vide, aucun certificat client n'est automatiquement sélectionné pour les requêtes réseau du système.
+
+Pour en savoir plus sur les formats d'URL valides, veuillez consulter https://chromeenterprise.google/policies/url-patterns/.</translation>
 <translation id="7016587686120059767">Désactiver le mode Invité</translation>
 <translation id="7019805045859631636">Rapide</translation>
 <translation id="7021590945154530517">Activer le contrôle de l'état de l'appareil</translation>
@@ -9760,6 +9825,13 @@ Notez que cette règle ne s'applique qu'aux navigateurs gérés. Elle n'aura don
 Sous <ph name="MS_WIN_NAME" />, cette règle n'est disponible que sur les instances associées à un domaine <ph name="MS_AD_NAME" />, à <ph name="MS_AAD_NAME" /> ou qui bénéficient de la <ph name="CHROME_ENTERPRISE_CORE_NAME" />.
 
 Sous <ph name="MAC_OS_NAME" />, cette règle n'est disponible que sur les instances gérées via MDM, associées à un domaine via MCX ou qui bénéficient de <ph name="CHROME_ENTERPRISE_CORE_NAME" />.</translation>
+<translation id="7054215949625146346">Cette règle est obsolète. Utilisez <ph name="WINDOW_MANAGEMENT_BLOCKED_FOR_URLS_POLICY_NAME" /> à la place. Si <ph name="WINDOW_MANAGEMENT_BLOCKED_FOR_URLS_POLICY_NAME" /> est définie, cette règle est ignorée.
+
+Permet de lister les formats d'URL des sites qui refusent automatiquement l'autorisation de positionnement des fenêtres. Cela limite la capacité des sites à voir les informations concernant les écrans de l'appareil, ainsi qu'à utiliser ces informations pour ouvrir et positionner des fenêtres, ou demander le passage en plein écran sur certains écrans.
+
+Pour en savoir plus sur les formats d'URL de site valides, veuillez consulter https://chromeenterprise.google/policies/url-patterns. Les caractères génériques (<ph name="WILDCARD_VALUE" />) sont autorisés. Cette règle ne tient compte que de l'origine. Ainsi, tout chemin d'accès dans le format d'URL est ignoré.
+
+Si cette règle n'est pas configurée pour un site, alors la règle <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" /> (ou la règle obsolète <ph name="DEFAULT_WINDOW_PLACEMENT_SETTING_POLICY_NAME" />, si <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" /> n'est pas configurée) s'applique au site (si elle est configurée). Sinon, les paramètres par défaut du navigateur s'appliquent, et les utilisateurs peuvent définir l'autorisation pour chaque site.</translation>
 <translation id="7054840304131108563">Désactiver les fonctionnalités d'accessibilité du moteur de rendu</translation>
 <translation id="7055022222176591388">Interdire le plug-in obsolète <ph name="FLASH_PLUGIN_NAME" /></translation>
 <translation id="7056040036973126753">Les données sur la fiabilité du domaine peuvent être envoyées à Google, en fonction des règles sur les métriques utilisateur de Chrome (UMA, User Metrics Analysis)</translation>
@@ -11755,6 +11827,19 @@ Si cette règle n'est pas configurée, la commande par le visage est désactivé
 <translation id="8339420913453596618">Deuxième facteur désactivé</translation>
 <translation id="8341175887542205077">Désactiver la sauvegarde et la restauration des machines virtuelles Linux</translation>
 <translation id="8344454543174932833">Importer les favoris du navigateur par défaut à la première exécution</translation>
+<translation id="8346800453980727307">Permet de définir si une page qui utilise d'anciennes technologies fera l'objet d'un rapport en fonction de son URL.
+
+Lorsque cette règle est configurée, les URL dont le préfixe correspond à une entrée de la liste d'autorisation sont utilisées pour générer un rapport et l'importer. Les URL dont le préfixe ne correspond à aucune entrée de la liste sont ignorées.
+Si cette règle n'est pas configurée ou qu'aucun préfixe ne correspond, aucun rapport n'est généré.
+
+Les formats correspondant dans la liste sont semblables à ceux de la règle <ph name="URL_BLOCKLIST_POLICY_NAME" /> décrite sur https://support.google.com/chrome/a?p=url_blocklist_filter_format. À quelques exceptions près :
+ * Le caractère générique "*" n'est pas accepté.
+ * Les schémas, ports et requêtes sont ignorés.
+ * La liste d'autorisation est limitée à 1 000 URL.
+
+Concernant <ph name="PRODUCT_NAME" />, cette règle n'est appliquée que si la machine est enregistrée avec <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" />.
+
+Pour en savoir plus sur les anciennes technologies, consultez https://chromestatus.com/features.</translation>
 <translation id="8347993687936322631">Cette règle étant obsolète, elle sera supprimée dans la version 85 de <ph name="PRODUCT_OS_NAME" />. (Veuillez utiliser la règle <ph name="POWER_MANAGEMENT_IDLE_SETTINGS_POLICY_NAME" />.)
 
           Cette règle fournit une valeur de secours pour les règles <ph name="IDLE_ACTION_AC_POLICY_NAME" /> et <ph name="IDLE_ACTION_BATTERY_POLICY_NAME" />, qui sont plus spécifiques. Si cette règle est configurée, sa valeur est utilisée si la règle correspondante plus spécifique ne l'est pas.
@@ -11867,6 +11952,13 @@ Si cette règle n'est pas configurée, la valeur globale par défaut est utilis�
 
       Si la règle n'est pas configurée, la fréquence par défaut (15 minutes) est appliquée.</translation>
 <translation id="8420426128163801949">Autoriser les utilisateurs à activer ou désactiver le Bluetooth</translation>
+<translation id="8420679458381299852">Permet de définir une liste de formats d'URL indiquant les sites sur lesquels les intégrations de l'appli Gemini peuvent agir directement sur les pages Web.
+
+Les URL qui ne correspondent ni à la liste d'autorisation, ni à la liste de blocage utilisent <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />.
+
+Si une URL correspond à la fois à la liste d'autorisation et à la liste de blocage, le filtre le plus spécifique détermine si elle est autorisée ou bloquée. Si des filtres d'une précision équivalente correspondent dans les deux listes, la liste d'autorisation prévaut.
+
+Pour en savoir plus sur les formats d'URL valides, veuillez consulter https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
 <translation id="8421202694245456861">Configurer la fonctionnalité de <ph name="CLASS_TOOLS_NAME" /> permettant d'activer les sous-titres</translation>
 <translation id="8422658829373743789">Contrôler le nouveau comportement d'envoi des événements sur les commandes de formulaire désactivées</translation>
 <translation id="8423237137411858515">Conserver les fichiers locaux en mode lecture seule</translation>
@@ -12149,6 +12241,17 @@ Si cette règle n'est pas configurée, les utilisateurs ne peuvent pas jouer à 
 <translation id="8598252733604444967">Autoriser l'exécution des Applications Chrome installées par l'administrateur.</translation>
 <translation id="859937827887158048">Ne pas autoriser le téléchargement automatique de mises à jour peer-to-peer</translation>
 <translation id="8600280933078435582">Applis Linux</translation>
+<translation id="8602170250942247815">Cette règle permet de rétablir l'ancien comportement du champ d'application des cookies.
+
+Cela signifie que les cookies définis sur un protocole ou un port spécifique (par exemple, HTTPS) sont accessibles depuis un autre protocole ou port.
+
+Si la règle est définie sur "1", les cookies ne seront pas liés à leur schéma et port d'origine.
+
+Si elle est définie sur "0" ou n'est pas configurée, les cookies se comportent avec un champ d'application lié à l'origine.
+
+Cette configuration ne s'appliquera qu'aux domaines de premier niveau (comme example.com) et non aux sous-domaines (comme sub.example.com).
+
+Cette règle sera supprimée prochainement.</translation>
 <translation id="8603454805657060638">Cette règle permet à l'administrateur de modifier l'adresse MAC (Media Access Control, contrôle d'accès au support) lors de la connexion d'un appareil à la station d'accueil. Lorsqu'une station d'accueil est connectée à certains modèles d'appareils, l'adresse MAC de la station d'accueil définie pour l'appareil est utilisée, par défaut, pour identifier l'appareil sur Ethernet.
 
       Si l'option "DeviceDockMacAddress" est sélectionnée ou que la règle n'est pas configurée, l'adresse MAC de la station d'accueil définie pour l'appareil est utilisée.
@@ -12814,6 +12917,26 @@ Cette règle est une solution temporaire et sera supprimée dans M176.</translat
 <translation id="904090524252041302">Règle permettant de décider si le moteur d'accessibilité est autorisé à calculer dynamiquement un filtre pour l'arborescence d'accessibilité dans <ph name="PRODUCT_NAME" /> afin d'améliorer les performances.
 Si cette règle est activée ou n'est pas configurée, le moteur d'accessibilité est autorisé à calculer dynamiquement des modes de filtrage pour l'arborescence d'accessibilité dans <ph name="PRODUCT_NAME" />, ce qui peut améliorer les performances.
 Si cette règle est désactivée, le moteur d'accessibilité n'est pas autorisé à calculer dynamiquement des modes de filtrage pour l'arborescence d'accessibilité.</translation>
+<translation id="9045831045345316780">Si cette règle est définie sur 0 (valeur par défaut), vous pouvez accéder aux <ph name="CHROME_DEVTOOLS_NAME" /> et à la Console JavaScript, sauf dans le cas d'extensions intégrées au navigateur (à partir de la version 114 et s'il s'agit d'un utilisateur géré) ou d'extensions installées conformément à une règle Enterprise. Si cette règle est définie sur "1", vous pouvez accéder aux <ph name="CHROME_DEVTOOLS_NAME" /> et à la Console JavaScript dans tous les cas, y compris si des extensions ont été installées conformément à une règle Enterprise. Si cette règle est définie sur "2", vous ne pouvez pas accéder aux <ph name="CHROME_DEVTOOLS_NAME" /> ni examiner des éléments de sites Web.
+
+En outre, les raccourcis clavier, ainsi que les options de menu ou de menu contextuel permettant d'ouvrir les <ph name="CHROME_DEVTOOLS_NAME" /> ou la Console JavaScript sont désactivés.
+
+Depuis la version 99 de <ph name="PRODUCT_NAME" />, ce paramètre contrôle également les points d'entrée de la fonctionnalité "Afficher le code source de la page". Si cette règle est définie sur "DeveloperToolsDisallowed" (valeur 2), les utilisateurs ne peuvent pas accéder à l'affichage du code source via le raccourci clavier ou le menu contextuel. Pour empêcher complètement l'affichage du code source, vous devez également ajouter "view-source:*" à la règle <ph name="URL_BLOCKLIST_POLICY_NAME" />.
+
+Depuis la version 119 de <ph name="PRODUCT_NAME" />, ce paramètre contrôle également si le mode développeur peut être activé et utilisé pour les applications Web isolées.
+
+Depuis la version 128 de <ph name="PRODUCT_NAME" />, ce paramètre ne contrôle plus le mode développeur sur la page des extensions si la règle <ph name="EXTENSION_DEVELOPER_MODE_SETTINGS_POLICY_NAME" /> est configurée.
+
+Cette règle affecte les <ph name="CHROME_DEVTOOLS_NAME" />, l'accès direct au protocole Chrome DevTools (par exemple, lorsque Chrome est lancé avec --remote-debugging-port ou --remote-debugging-pipe) ainsi que l'accès à ce protocole via les API chrome.debugger. Cette règle et la règle <ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> s'appliquent toutes les deux : <ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> détermine si le débogage à distance peut démarrer, tandis que cette règle limite l'examen de cibles individuelles même lorsque le débogage à distance est en cours d'exécution.
+
+Les règles <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> et <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> prévalent sur cette règle. La disponibilité des <ph name="CHROME_DEVTOOLS_NAME" /> est déterminée selon l'ordre de priorité suivant :
+
+1. Si une URL correspond à un format dans la règle <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" />, les <ph name="CHROME_DEVTOOLS_NAME" /> sont autorisés.
+2. Si la règle <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> est configurée et que la règle <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> ne l'est pas, toute URL ne figurant pas dans la liste d'autorisation est bloquée.
+3. Si une URL correspond à un format dans la règle <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" />, les <ph name="CHROME_DEVTOOLS_NAME" /> sont bloqués.
+4. Si aucune règle n'est configurée ou si une URL n'a de correspondance dans aucune des deux listes, la règle <ph name="DEVELOPER_TOOLS_AVAILABILITY_POLICY_NAME" /> est utilisée comme règle de remplacement.
+
+Sur <ph name="IOS_NAME" />, si cette règle est définie sur "2", le paramètre "Inspecteur Web" est désactivé et l'inspection des pages Web à partir d'un ordinateur connecté est impossible. Si cette règle est définie sur "0" ou "1", ou si elle n'est pas configurée, les utilisateurs peuvent contrôler le paramètre "Inspecteur Web" dans les paramètres de contenu (désactivé par défaut). Toute modification apportée à cette règle s'applique aux onglets ouverts après l'entrée en vigueur de la modification. Les pages Web déjà ouvertes conservent l'état inspecteur Web actuel jusqu'à ce que l'onglet soit rouvert ou que le navigateur redémarre.</translation>
 <translation id="9046248916118130378">Si cette règle est activée, <ph name="PRODUCT_NAME" /> peut collecter les journaux texte WebRTC à partir des services Google tels que Google Meet, et les importer sur Google. Ces journaux contiennent des informations de diagnostic permettant de déboguer des problèmes liés aux réunions audio ou visioconférences dans <ph name="PRODUCT_NAME" />, telles que des métadonnées de texte décrivant des flux WebRTC entrants et sortants, des entrées de journal spécifiques à WebRTC et d'autres informations système. Ces journaux n'incluent aucun contenu audio ni vidéo de réunions ou visioconférences.
 Si cette règle est désactivée, ces journaux ne sont pas importés sur Google, mais ils sont toujours rassemblés localement sur l'appareil de l'utilisateur.
 Si cette règle n'est pas configurée, <ph name="PRODUCT_NAME" /> peut, par défaut, collecter et importer ces journaux.</translation>

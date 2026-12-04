@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Потвърдете, че това сте вие, така че винаги да можете да използвате паролите в профила си в Google</translation>
 <translation id="1187810343066461819">Изтриване и на отметките, историята и др. от този автомобил</translation>
 <translation id="1191987227666124897">Заявка за отказ</translation>
+<translation id="119220636935771414">Неактивни раздели, групи от други устройства</translation>
 <translation id="1193729455103054076">Да се използва ли надеждна парола?</translation>
 <translation id="11947597112837849">имейл адрес</translation>
 <translation id="1197267115302279827">Преместване на отметки</translation>
@@ -115,6 +116,7 @@
 За още настройки, които използват данни с цел подобряване на практическата ви работа с Chrome, отворете <ph name="BEGIN_LINK2" />услугите на Google<ph name="END_LINK2" />.</translation>
 <translation id="1407069428457324124">Тъмна тема</translation>
 <translation id="1407135791313364759">Отваряне на всички</translation>
+<translation id="1408135466133328510">Стандартна промяна на мащаба, надписи</translation>
 <translation id="1409879593029778104">Изтеглянето на „<ph name="FILE_NAME" />“ е предотвратено, защото файлът вече съществува.</translation>
 <translation id="1413446866325418126">Запазване на данни в профила ви в Google</translation>
 <translation id="1414919006379339073">Затваряне на текущия прозорец</translation>
@@ -177,6 +179,7 @@
 <translation id="1672586136351118594">Да не се показва отново</translation>
 <translation id="1683774088349393383">и се затварят след <ph name="MONTHS_ARCHIVED" /> месеца</translation>
 <translation id="1689333818294560261">Псевдоним</translation>
+<translation id="1692712537475336402">Данни за сърфирането, проверка на безопасността</translation>
 <translation id="1696555181932908973">Можете да изпробвате други начини за продължаване към <ph name="SITE_ETLD_PLUS_ONE" />.</translation>
 <translation id="1702543251015153180">Да се променят ли настройките ви за тъмната тема?</translation>
 <translation id="1702907158640575240">Управляван браузър</translation>
@@ -2085,6 +2088,7 @@
 <translation id="8863714995118816041">Разрешенията за <ph name="SITE_NAME" /> са предоставени отново</translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" /> се споделя с(ъс) <ph name="APP_NAME" /></translation>
 <translation id="8865415417596392024">Данни в Chrome в профила ви</translation>
+<translation id="8866771569205959287">Предпочитани езици, преводи</translation>
 <translation id="886968456388055613">Филтриране по потребител, който е сърфирал</translation>
 <translation id="8872506776304248286">Отваряне в прилож.</translation>
 <translation id="8876112961028111440">Влезте в профила си, за да получите достъп до отметките, паролите, информацията си за автоматично попълване и др. на всичките си устройства.</translation>
@@ -2159,6 +2163,7 @@
 <translation id="9106148373857059373">Потокът за запазване на отметка бе затворен</translation>
 <translation id="9108808586816295166">Сигурният DNS може да не е налице по всяко време</translation>
 <translation id="9112483451228487295">Бързо изтриване на данните за сърфирането</translation>
+<translation id="9114157328827328761">Тема, начална страница, пряк път в лентата с инструменти</translation>
 <translation id="9124978074365039456">Пазарувайте, превеждайте и идентифицирайте това, което виждате във визьора на камерата и фотогалерията си</translation>
 <translation id="9130135798965366513">За да продължите, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> ще сподели с този сайт вашите <ph name="FIELDS_STRING" />. Вижте <ph name="BEGIN_LINK1" />декларацията за поверителност<ph name="END_LINK1" /> и <ph name="BEGIN_LINK2" />общите условия<ph name="END_LINK2" /> на сайта.</translation>
 <translation id="9133397713400217035">Разглеждане в офлайн режим</translation>

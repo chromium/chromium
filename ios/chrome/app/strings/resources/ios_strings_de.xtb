@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Tippe auf „Datenschutz und Sicherheit“.</translation>
 <translation id="1411386976162024013">Visuelle Suche mit Lens</translation>
 <translation id="1414315029670184034">Websites dürfen nicht meine Kamera verwenden</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> möchte eine Datei herunterladen und in Wallet öffnen.</translation>
 <translation id="1426410128494586442">Ja</translation>
 <translation id="1430915738399379752">Drucken</translation>
 <translation id="1433478348197382180">Lesemodus</translation>
@@ -2594,6 +2595,7 @@ Du kannst „Level Up“ jederzeit wieder aktivieren.</translation>
 <translation id="8909459547399237818">Wähle „Passwortmanager“ aus und tippe dann auf „Widget hinzufügen“</translation>
 <translation id="891282356902782456">Dieses Passwort wird nur auf diesem Gerät gespeichert. Wenn du es auf deinen anderen Geräten verwenden möchtest, speichere es in deinem Google-Konto <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Alle schließen</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> möchte eine Datei herunterladen und zu deinem Kalender hinzufügen.</translation>
 <translation id="892185197271200809">Alle Nutzer mit Zugriff auf die Tabgruppe „<ph name="GROUP_NAME" />“ verlieren dann sofort den Zugriff auf diese und die Tabgruppe wird von allen Geräten gelöscht</translation>
 <translation id="8923178205567790913">Passwörter</translation>
 <translation id="8926498511977337209">Im Inkognitomodus surfen</translation>

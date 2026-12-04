@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Per assegurar-te que puguis fer servir sempre les contrasenyes del teu Compte de Google, verifica la teva identitat</translation>
 <translation id="1187810343066461819">Suprimeix també les adreces d'interès, l'historial i altres dades d'aquest cotxe</translation>
 <translation id="1191987227666124897">Sol·licitud de desactivació</translation>
+<translation id="119220636935771414">Pestanyes inactives, grups d'altres dispositius</translation>
 <translation id="1193729455103054076">Vols utilitzar una contrasenya segura?</translation>
 <translation id="11947597112837849">adreça electrònica</translation>
 <translation id="1197267115302279827">Mou les adreces d'interès</translation>
@@ -115,6 +116,7 @@
 Per veure més opcions de configuració que utilitzin dades per millorar la teva experiència de Chrome, ves a <ph name="BEGIN_LINK2" />Serveis de Google<ph name="END_LINK2" />.</translation>
 <translation id="1407069428457324124">Tema fosc</translation>
 <translation id="1407135791313364759">Obre-les totes</translation>
+<translation id="1408135466133328510">Zoom predeterminat, subtítols</translation>
 <translation id="1409879593029778104">No s'ha baixat el fitxer <ph name="FILE_NAME" /> perquè ja existeix.</translation>
 <translation id="1413446866325418126">Desa les dades al teu Compte de Google</translation>
 <translation id="1414919006379339073">Tanca la finestra actual</translation>
@@ -177,6 +179,7 @@ Només les persones que sàpiguen la teva frase de contrasenya podran llegir les
 <translation id="1672586136351118594">No m'ho tornis a mostrar</translation>
 <translation id="1683774088349393383">\u0020i es tancaran després de <ph name="MONTHS_ARCHIVED" /> mesos</translation>
 <translation id="1689333818294560261">Àlies</translation>
+<translation id="1692712537475336402">Dades de navegació, comprovació de seguretat</translation>
 <translation id="1696555181932908973">Pots provar altres maneres de continuar a <ph name="SITE_ETLD_PLUS_ONE" />.</translation>
 <translation id="1702543251015153180">Vols canviar la configuració del tema fosc?</translation>
 <translation id="1702907158640575240">Navegador gestionat</translation>
@@ -2085,6 +2088,7 @@ Per canviar aquesta opció de configuració, <ph name="BEGIN_LINK" />suprimeix l
 <translation id="8863714995118816041">S'han tornat a concedir els permisos per a <ph name="SITE_NAME" /></translation>
 <translation id="8864055848767439877">S'està compartint <ph name="TAB_NAME" /> amb <ph name="APP_NAME" /></translation>
 <translation id="8865415417596392024">Dades de Chrome al teu compte</translation>
+<translation id="8866771569205959287">Idiomes preferits, traduccions</translation>
 <translation id="886968456388055613">Filtra per qui ha navegat</translation>
 <translation id="8872506776304248286">Obre a l'aplicació</translation>
 <translation id="8876112961028111440">Inicia la sessió per obtenir les teves adreces d'interès, contrasenyes, informació d'Emplenament automàtic i més en tots els teus dispositius.</translation>
@@ -2159,6 +2163,7 @@ Per canviar aquesta opció de configuració, <ph name="BEGIN_LINK" />suprimeix l
 <translation id="9106148373857059373">Flux per desar l'adreça d'interès tancat</translation>
 <translation id="9108808586816295166">És possible que el DNS segur no estigui disponible en tot moment</translation>
 <translation id="9112483451228487295">Suprimeix les dades de navegació</translation>
+<translation id="9114157328827328761">Tema, pàgina d'inici, drecera de la barra d'eines</translation>
 <translation id="9124978074365039456">Compra, tradueix i identifica el que veus utilitzant la càmera i la galeria de fotos</translation>
 <translation id="9130135798965366513">Per continuar, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> compartirà la teva informació (<ph name="FIELDS_STRING" />) amb aquest lloc web. Consulta la <ph name="BEGIN_LINK1" />política de privadesa<ph name="END_LINK1" /> i les <ph name="BEGIN_LINK2" />condicions del servei<ph name="END_LINK2" /> d'aquest lloc web.</translation>
 <translation id="9133397713400217035">Explora sense connexió</translation>

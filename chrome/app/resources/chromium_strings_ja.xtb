@@ -117,6 +117,7 @@
 <translation id="2174917724755363426">インストールは完了していません。キャンセルしてもよろしいですか？</translation>
 <translation id="2185166961232948079">Chromium - ネットワークにログイン - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">更新確認エラー: <ph name="UPDATE_CHECK_ERROR" />。</translation>
+<translation id="2197044454642338662">すべてのデバイスの Chromium で同じアカウントを使用すると、より多くのデータにアクセスし、前回の続きから作業を再開できます。</translation>
 <translation id="2199210295479376551">Chromium からアカウントを削除</translation>
 <translation id="2199625713624030299">「Chrome で検索」を閉じる</translation>
 <translation id="2209877494277346829">Chromium を他のアプリから分離する</translation>
@@ -355,6 +356,7 @@
 <translation id="4746050847053251315">今すぐ Chromium を終了しますか？</translation>
 <translation id="4748217263233248895">Chromium の特別なセキュリティ アップデートが適用されました。今すぐ再起動してください。タブは復元されます。</translation>
 <translation id="4771701986670315895">最近アクセスしていないため、Chromium で <ph name="PERMISSION_1" />、<ph name="PERMISSION_2" />、他 <ph name="COUNT" /> 件の権限を削除しました。</translation>
+<translation id="4780594963498128279">Chromium に保存した情報をさらに活用</translation>
 <translation id="4786083865378785874">Gemini in Chromium が開いている場合、新しく開いたタブでもサイドパネルが表示されます。</translation>
 <translation id="479167709087336770">Google 検索と同じスペルチェックが使用されます。ブラウザに入力したテキストは Google に送信されます。この動作はいつでも設定で変更できます。</translation>
 <translation id="4814736265800133385">アカウントなしで Chromium を使用する</translation>
@@ -451,6 +453,7 @@
 <translation id="5924017743176219022">インターネットに接続しています…</translation>
 <translation id="5941711191222866238">最小化</translation>
 <translation id="5953657885167112863">Chromium を自分好みに</translation>
+<translation id="5959107183803051449">Chromium のアカウントは、このメニューからいつでも管理できます。</translation>
 <translation id="5960071705175224773">不明なアプリによって設定が変更されました</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{1 分間使用しなかった場合、組織は Chromium を自動的に終了します。}other{# 分間使用しなかった場合、組織は Chromium を自動的に終了します。}}</translation>
 <translation id="5990360079535151574">ツールバーの [コンテキスト タスク] ボタンからコンテキスト タスクを再度開いて、ブラウジング中に質問できます</translation>

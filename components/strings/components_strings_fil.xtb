@@ -1503,6 +1503,7 @@ Para i-hide ang mga opsyon sa pay later, pumunta sa <ph name="BEGIN_LINK" />mga 
 <translation id="3525435918300186947">Kontrolin at i-reprogram ang mga MIDI device?</translation>
 <translation id="3527624163937328588">Alisin ang attachment</translation>
 <translation id="3528171143076753409">Hindi pinagkakatiwalaan ang certificate ng server.</translation>
+<translation id="3530523231174451299">May impormasyong tulad ng mga promo code at loyalty card</translation>
 <translation id="3530944546672790857">{COUNT,plural, =0{Hindi bababa sa 1 item sa mga naka-sync na device}=1{1 item (at higit pa sa mga naka-sync na device)}one{# item (at higit pa sa mga naka-sync na device)}other{# na item (at higit pa sa mga naka-sync na device)}}</translation>
 <translation id="3531366304259615706">Gumamit ng lock ng screen</translation>
 <translation id="3531780078352352885">Mga sheet ng trabaho</translation>
@@ -2103,6 +2104,7 @@ Para i-hide ang mga opsyon sa pay later, pumunta sa <ph name="BEGIN_LINK" />mga 
 <translation id="447665707681730621"><ph name="BUBBLE_MESSAGE" />. <ph name="LEARN_MORE_TEXT" /></translation>
 <translation id="4477350412780666475">Susunod na Track</translation>
 <translation id="4480760608050410381">MP4 na Video</translation>
+<translation id="4487815908577379452">Punan ang mga alok at loyalty card</translation>
 <translation id="4489023393592172404">Envelope Kaku 4</translation>
 <translation id="4489977488133295402">I-verify na ikaw ito para i-autofill ang mga paraan ng pagbabayad</translation>
 <translation id="4490717597759821841">A7</translation>
@@ -4581,6 +4583,7 @@ Mga karagdagang detalye:
 <translation id="8663226718884576429">Buod ng Order, <ph name="TOTAL_LABEL" />, Higit pang Detalye</translation>
 <translation id="8663909737634214500">Optical Disc</translation>
 <translation id="8664326323360157684">I-delete ang data mula sa pag-browse...</translation>
+<translation id="8671317591140346153">Lahat ng pag-browse</translation>
 <translation id="8671519637524426245">Hindi natutugunan ng value ng <ph name="SECURE_DNS_SALT" /> ang mga requirement sa laki.</translation>
 <translation id="867224526087042813">Lagda</translation>
 <translation id="8675446170353411473">Ina-upload ang iyong mga file sa <ph name="CLOUD_PROVIDER" /></translation>

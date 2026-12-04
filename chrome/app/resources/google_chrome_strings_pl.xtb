@@ -631,6 +631,7 @@ Jeśli ta strona nie działa zgodnie z oczekiwaniami, spróbuj zezwolić na opt
 <translation id="7140653346177713799">{COUNT,plural, =0{Dostępna jest aktualizacja Chrome, która zostanie zastosowana natychmiast po ponownym uruchomieniu aplikacji.}=1{Dostępna jest aktualizacja Chrome, która zostanie zastosowana natychmiast po ponownym uruchomieniu aplikacji. Okno incognito nie otworzy się ponownie.}few{Dostępna jest aktualizacja Chrome, która zostanie zastosowana natychmiast po ponownym uruchomieniu aplikacji. # okna incognito nie otworzą się ponownie.}many{Dostępna jest aktualizacja Chrome, która zostanie zastosowana natychmiast po ponownym uruchomieniu aplikacji. # okien incognito nie otworzy się ponownie.}other{Dostępna jest aktualizacja Chrome, która zostanie zastosowana natychmiast po ponownym uruchomieniu aplikacji. # okna incognito nie otworzy się ponownie.}}</translation>
 <translation id="7161904924553537242">Witamy w Google Chrome</translation>
 <translation id="7193885263065350793">Twoja organizacja zamyka przeglądarkę Chrome, jeśli przez <ph name="TIMEOUT_DURATION" /> nie jest ona używana.</translation>
+<translation id="7194833607346290233">Dostęp do większej ilości danych zapisanych w Chrome</translation>
 <translation id="7274402351400635015">Możesz używać Chrome za każdym razem, gdy klikniesz link w wiadomościach, dokumentach i innych aplikacjach Przeglądarka zostanie też przypięta do paska zadań.</translation>
 <translation id="7285616922384953075">Przeglądarką Chrome zarządza <ph name="MANAGER" /></translation>
 <translation id="7285990705317078173">Pobierz Chrome na telefon, aby śledzić ceny i otrzymywać alerty, gdy w którejś z witryn cena spadnie</translation>
@@ -783,6 +784,7 @@ Dopóki nie usuniesz niektórych zakładek, nie będzie można zapisywać nowych
 <translation id="8533056045953418157">Ustaw Google Chrome jako domyślną przeglądarkę plików PDF</translation>
 <translation id="854593887324189900">Wyszukaj ten obraz za pomocą Obiektywu Google</translation>
 <translation id="8555465886620020932">Błąd usługi: <ph name="SERVICE_ERROR" /></translation>
+<translation id="8563392812123748563">Gdy używasz tego samego konta w Chrome na wszystkich urządzeniach, możesz uzyskać dostęp do większej ilości swoich danych i kontynuować przeglądanie tam, gdzie zostało przerwane.</translation>
 <translation id="8564408666201523086">Gotowe! Teraz możesz łatwo zadawać pytania podczas przeglądania dzięki wyszukiwarce Google w panelu bocznym</translation>
 <translation id="856656450041460113">Przeszukaj listę języków</translation>
 <translation id="8568499811906962479">Możesz przypiąć panel wyszukiwarki Google, aby zadawać pytania podczas przeglądania</translation>
@@ -852,6 +854,7 @@ Dopóki nie usuniesz niektórych zakładek, nie będzie można zapisywać nowych
 <translation id="911206726377975832">Czy usunąć także dane przeglądania?</translation>
 <translation id="9138603949443464873">Aby zastosować zmiany, uruchom ponownie Chrome</translation>
 <translation id="9148058034647219655">Zakończ</translation>
+<translation id="9199638038421375114">Zawsze możesz zarządzać swoim kontem w Chrome z poziomu tego menu.</translation>
 <translation id="9210313013767007472"><ph name="USER_NAME_OR_EMAIL" />. Subskrypcja Google.</translation>
 <translation id="922152298093051471">Dostosuj Chrome</translation>
 <translation id="93760716455950538">Uruchom ChromeOS Flex ponownie</translation>

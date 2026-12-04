@@ -118,6 +118,7 @@
 <translation id="2174917724755363426">Instalarea nu este finalizată. Sigur anulezi?</translation>
 <translation id="2185166961232948079">Chromium – conectare la rețea – <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Eroare de verificare a actualizării: <ph name="UPDATE_CHECK_ERROR" />.</translation>
+<translation id="2197044454642338662">Când folosești același cont în Chromium pe toate dispozitivele, poți să accesezi mai multe date și să reiei activitatea de unde ai rămas.</translation>
 <translation id="2199210295479376551">Elimină contul din Chromium</translation>
 <translation id="2199625713624030299">Închide Căutarea în Chrome</translation>
 <translation id="2209877494277346829">Izolează Chromium de alte aplicații</translation>
@@ -356,6 +357,7 @@
 <translation id="4746050847053251315">Ieși din Chromium oricum?</translation>
 <translation id="4748217263233248895">Tocmai a fost aplicată o actualizare de securitate specială pentru Chromium. Repornește acum, iar filele vor fi restabilite.</translation>
 <translation id="4771701986670315895">Nu ai accesat recent site-ul. Chromium a eliminat <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> și încă <ph name="COUNT" />.</translation>
+<translation id="4780594963498128279">Accesează mai multe informații Chromium salvate</translation>
 <translation id="4786083865378785874">Dacă Gemini în Chromium este deschis, panoul lateral rămâne deschis când creezi file noi</translation>
 <translation id="479167709087336770">Folosește același verificator ortografic folosit în Căutarea Google. Textul pe care îl introduci în browser este trimis la Google. Poți schimba acest comportament în setări.</translation>
 <translation id="4814736265800133385">Folosește Chromium fără un cont</translation>
@@ -421,6 +423,7 @@ Dacă această pagină nu funcționează conform așteptărilor, încearcă să 
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{Permite accesul la filă pentru Căutare}few{Permite accesul la # file pentru Căutare}other{Permite accesul la # de file pentru Căutare}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{Administratorul solicită să relansezi Chromium pentru a aplica o actualizare. Fereastra izolată nu se va mai deschide.}few{Administratorul solicită să relansezi Chromium pentru a aplica o actualizare. Cele # ferestre izolate nu se vor mai deschide.}other{Administratorul solicită să relansezi Chromium pentru a aplica o actualizare. Cele # de ferestre izolate nu se vor mai deschide.}}</translation>
 <translation id="5596627076506792578">Mai multe opțiuni</translation>
+<translation id="5602727230429365683">Ratezi funcții noi și remedieri de securitate. Pentru a actualiza Chromium, folosește managerul de pachete.</translation>
 <translation id="5608863008645990586">Comută la Gemini Enterprise gestionat de <ph name="DOMAIN" /></translation>
 <translation id="5614149501995591823">O actualizare <ph name="IMPORTANT_UPDATE" /> este gata. Poți să relansezi acum sau să setezi Chromium să se actualizeze data viitoare când ecranul rămâne aprins și nefolosit timp de <ph name="IDLE_DURATION" />.</translation>
 <translation id="5623402015214259806">{0,plural, =0{Este disponibilă o actualizare Chromium}=1{Este disponibilă o actualizare Chromium}few{O actualizare Chromium este disponibilă de # zile}other{O actualizare Chromium este disponibilă de # de zile}}</translation>
@@ -453,6 +456,7 @@ Dacă această pagină nu funcționează conform așteptărilor, încearcă să 
 <translation id="5924017743176219022">Se conectează la internet…</translation>
 <translation id="5941711191222866238">Minimizează</translation>
 <translation id="5953657885167112863">Personalizează Chromium</translation>
+<translation id="5959107183803051449">Poți gestiona oricând contul în Chromium din acest meniu.</translation>
 <translation id="5960071705175224773">Setările au fost modificate de o aplicație necunoscută</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{Organizația ta închide automat Chromium dacă nu este folosit timp de un minut.}few{Organizația ta închide automat Chromium dacă nu este folosit timp de # minute.}other{Organizația ta închide automat Chromium dacă nu este folosit timp de # de minute.}}</translation>
 <translation id="5990360079535151574">Folosind butonul Activități contextuale din bara de instrumente, poți să redeschizi Activitățile contextuale pentru a pune întrebări în timp ce navighezi</translation>

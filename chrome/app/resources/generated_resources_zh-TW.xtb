@@ -212,6 +212,7 @@
 <translation id="1203247227716551969">驗證帳戶</translation>
 <translation id="1203942045716040624">共享 Worker：<ph name="SCRIPT_URL" /></translation>
 <translation id="1206832039833782423">安全碼位於卡片背面</translation>
+<translation id="1207569719181453240">使用建議帳戶</translation>
 <translation id="1208339823324516598">{GROUP_COUNT,plural, =1{刪除群組}other{刪除群組}}</translation>
 <translation id="1210376751550516429">選擇音訊輸出裝置</translation>
 <translation id="1211769675100312947">自訂專屬捷徑</translation>
@@ -1027,6 +1028,7 @@
 <translation id="2135420518376202233">藍牙裝置名稱</translation>
 <translation id="21354425047973905">隱藏 PIN 碼</translation>
 <translation id="2135787500304447609">繼續(&amp;R)</translation>
+<translation id="2135817401849813046">要建立設定檔嗎？</translation>
 <translation id="2136476978468204130">你輸入的通關密語不正確</translation>
 <translation id="2137871148058020508">產品內說明：PDF 翻譯內容會顯示在閱讀模式側邊面板</translation>
 <translation id="2142328300403846845">以其他身分開啟連結</translation>
@@ -1161,6 +1163,7 @@
 <translation id="2271452184061378400">你的分頁群組會儲存在這裡</translation>
 <translation id="2271986192355138465">瞭解如何安裝網頁應用程式</translation>
 <translation id="2275352532065325930">分頁搜尋功能的位置</translation>
+<translation id="2276192166848926921">要變更帳戶嗎？</translation>
 <translation id="227763434929139750">禁止網站使用動作或光源感應器</translation>
 <translation id="2278193750452754829">允許在這個網站執行擴充功能。選取即可開啟選單</translation>
 <translation id="2278562042389100163">開啟瀏覽器視窗</translation>
@@ -1222,6 +1225,7 @@
 <translation id="2343160676229467122">不允許在 <ph name="SITE_NAME" /> 上使用擴充功能</translation>
 <translation id="2343390523044483367">洛磯山國家公園</translation>
 <translation id="234559068082989648">2022 年 12 月之後，舊版 Chrome 應用程式將無法開啟。請與系統管理員聯絡以更新至新版本，或移除這個應用程式。</translation>
+<translation id="2346930159146218161">在這部電腦</translation>
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> - 已要求權限，按下 Ctrl + Forward 鍵即可回覆</translation>
 <translation id="2349610121459545414">繼續允許這個網站存取你的位置資訊</translation>
 <translation id="2350133097354918058">已重新載入</translation>
@@ -1748,6 +1752,7 @@
 <translation id="2920346489891435227">在右側畫面開啟連結</translation>
 <translation id="2920852127376356161">不得處理通訊協定</translation>
 <translation id="292371311537977079">Chrome 設定</translation>
+<translation id="2924766244879918241">已建立設定檔</translation>
 <translation id="2926085873880284723">還原預設捷徑</translation>
 <translation id="2926708162326352948">主題已更新為上傳的圖片</translation>
 <translation id="2928030851119977280">系統已儲存你的選擇，並在你登入其他 Google 服務時套用這項設定。</translation>
@@ -1878,6 +1883,7 @@
 <translation id="3048742847101793553">這個檔案掃描失敗，因此遭到貴機構封鎖。</translation>
 <translation id="3048917188684939573">投放與裝置記錄</translation>
 <translation id="3049356453907822148">新增技能</translation>
+<translation id="3049518648433463756">現有帳戶</translation>
 <translation id="3053273573829329829">啟用使用者 PIN 碼</translation>
 <translation id="3057938290530993634">按住即可釘選最常造訪的網站，方便下次存取</translation>
 <translation id="3058498974290601450">你隨時可以在設定中開啟同步功能</translation>
@@ -2522,6 +2528,7 @@
 <translation id="3721119614952978349">你與 Google</translation>
 <translation id="3721178866505920080">進一步瞭解如何開啟延伸預先載入模式</translation>
 <translation id="3722624153992426516">已收到<ph name="IMPORT_CERTIFICATE__INSTRUCTION_NAME" />的操作說明</translation>
+<translation id="3722965255780629153">帳戶已變更</translation>
 <translation id="3726334084188857295"><ph name="SITE_ETLD_PLUS_ONE" /> • <ph name="LAST_USED" /></translation>
 <translation id="3726965532284929944">QT</translation>
 <translation id="3727187387656390258">檢查彈出式視窗</translation>
@@ -3084,6 +3091,7 @@
 <translation id="4330963457501417204">將游標懸停在收合的分頁上，即可自動展開</translation>
 <translation id="4334768748331667190">之後不會再顯示<ph name="MODULE_NAME" /></translation>
 <translation id="4335835283689002019">安全瀏覽功能已關閉</translation>
+<translation id="4336342431188283719">使用建議帳戶</translation>
 <translation id="4336967529148557673">必須先登入帳戶，Chromium 才能完成這項工作</translation>
 <translation id="433776600277609450">新增篩選條件</translation>
 <translation id="4339203724549370495">解除安裝應用程式</translation>
@@ -3119,6 +3127,7 @@
 <translation id="4370759810292068807">這些功能採用 AI 技術，目前處於早期開發階段，因此提供的內容不一定符合需求</translation>
 <translation id="4373973310429385827">燈塔</translation>
 <translation id="4375035964737468845">開啟已下載的檔案。</translation>
+<translation id="4375713324844644827">在<ph name="DEVICE" /></translation>
 <translation id="4376226992615520204">已關閉定位功能</translation>
 <translation id="4377363674125277448">伺服器憑證有問題。</translation>
 <translation id="4378154925671717803">電話</translation>
@@ -3413,6 +3422,7 @@
 <translation id="4699473989647132421">海岸線</translation>
 <translation id="4700734033170984447">使用 Gemini 歸納本頁摘要</translation>
 <translation id="4705082603944362042">{MIN_PIN_LENGTH,plural, =1{請輸入新的 PIN 碼。PIN 碼長度至少須為一個字元，可包含字母、數字及其他字元。}other{請輸入新的 PIN 碼。PIN 碼長度至少須為 # 個字元，可包含字母、數字及其他字元。}}</translation>
+<translation id="4705416609012354006">在新設定檔視窗使用 <ph name="USER_EMAIL_ADDRESS" />。目前的分頁會保持開啟。</translation>
 <translation id="4707337002099455863">一律在所有網站上執行</translation>
 <translation id="4708849949179781599">離開 <ph name="PRODUCT_NAME" /></translation>
 <translation id="4708892882822652439">一併允許分頁音訊</translation>
@@ -4840,6 +4850,7 @@
 <translation id="6334414747317381822">這裡會顯示你的技能</translation>
 <translation id="6336496072159969591">按一下這個圖示，然後儲存到電腦</translation>
 <translation id="6337543438445391085">資料仍可能會包含部分個人資訊，請務必檢查匯出的檔案。</translation>
+<translation id="633872643108308775">帳戶已變更</translation>
 <translation id="6339668969738228384">為 <ph name="USER_EMAIL_ADDRESS" /> 建立新的個人資料</translation>
 <translation id="6341850831632289108">偵測你的實際位置</translation>
 <translation id="6342069812937806050">剛剛</translation>
@@ -5018,6 +5029,7 @@
 <translation id="6540488083026747005">你已允許這個網站使用第三方 Cookie</translation>
 <translation id="6541638731489116978">這個網站無法存取你的動作感應器。</translation>
 <translation id="6542417422899025860">自動移除大部分的個人資訊</translation>
+<translation id="6543442716664192638">要建立設定檔嗎？</translation>
 <translation id="654871471440386944">要開啟鍵盤瀏覽功能嗎？</translation>
 <translation id="6549689063733911810">近期</translation>
 <translation id="6550675742724504774">選項</translation>
@@ -5170,6 +5182,7 @@
 <translation id="6694634756612002311">管理共用設定</translation>
 <translation id="6697172646384837537">選取密碼匯入位置</translation>
 <translation id="6698810901424468597">讀取及變更你在<ph name="WEBSITE_1" />和<ph name="WEBSITE_2" />上的資料</translation>
+<translation id="6698843902793742388">隨時切換設定檔</translation>
 <translation id="6700480081846086223">投放 <ph name="HOST_NAME" /></translation>
 <translation id="670121579181704262">同步功能已開啟(&amp;S)</translation>
 <translation id="6701535245008341853">無法取得設定檔。</translation>
@@ -5609,6 +5622,7 @@
 <translation id="7165263843655074092">這部裝置即將啟用標準安全防護機制</translation>
 <translation id="7166017546802325772">這個群組沒有任何更新</translation>
 <translation id="7167486101654761064">一律開啟這類檔案(&amp;A)</translation>
+<translation id="7167492035723448423">改回 <ph name="USER_EMAIL" /></translation>
 <translation id="7168109975831002660">最小字體</translation>
 <translation id="7171000599584840888">新增設定檔...</translation>
 <translation id="7172470549472604877">{NUM_TABS,plural, =1{將分頁加入新群組}other{將分頁加入新群組}}</translation>
@@ -5679,11 +5693,13 @@
 <translation id="7227458944009118910">下列應用程式也可以處理通訊協定連結。其他應用程式則會要求授權。</translation>
 <translation id="7232962679391151113">{BOOKMARK_COUNT,plural, =1{這 1 個書籤和其他項目只會儲存在這部裝置。如要在其他裝置上使用，請儲存到 Google 帳戶。}other{這 {BOOKMARK_COUNT} 個書籤和其他項目只會儲存在這部裝置。如要在其他裝置上使用，請儲存到 Google 帳戶。}}</translation>
 <translation id="723343421145275488">使用 <ph name="VISUAL_SEARCH_PROVIDER" />搜尋圖片</translation>
+<translation id="7234562059184754703">在這個視窗切換至 <ph name="USER_EMAIL_ADDRESS" />。目前的分頁會保持開啟。</translation>
 <translation id="7235716375204803342">正在擷取活動...</translation>
 <translation id="7235737137505019098">安全金鑰的空間不足，無法建立帳戶。</translation>
 <translation id="7235873936132740888">網站可以在你點選特定類型的連結時處理特殊工作，例如在你的電子郵件用戶端建立新郵件，或在線上日曆中新增活動</translation>
 <translation id="7237454422623102448">系統設定</translation>
 <translation id="7237820815228048635">適用於 <ph name="EXAMPLE_DOMAIN_1" />、<ph name="EXAMPLE_DOMAIN_2" /></translation>
+<translation id="7238677216545503547">你可能需要重新整理部分 Google 應用程式的頁面，例如 Gmail 或 YouTube。</translation>
 <translation id="7239401402533584029">協助你撰寫任何網路內容，並稍加潤飾或提供創意靈感</translation>
 <translation id="7241763419756062043">選擇你的搜尋和瀏覽品質</translation>
 <translation id="7243092385765551741">要刪除密碼金鑰嗎？</translation>
@@ -6310,6 +6326,7 @@
 <translation id="7946243258100028201">在你關閉這個網站的所有分頁前，<ph name="ORIGIN" /> 都可以查看「<ph name="FOLDERNAME" />」中的檔案，並自行建立副本</translation>
 <translation id="7946586320617670168">來源必須是安全來源</translation>
 <translation id="794676567536738329">確認權限</translation>
+<translation id="7947179918742716848">已為 <ph name="USER_EMAIL" /> 建立設定檔。你可以在這個選單切換回其他設定檔。</translation>
 <translation id="7947962633355574091">複製影片位址(&amp;O)</translation>
 <translation id="7947964080535614577">為了提供免付費的內容或服務，網站通常會放送廣告。不過，某些網站會放送干擾性或誤導性的廣告。</translation>
 <translation id="7949038991703929816">記錄無法載入，請確認檔案內含有效的更新工具記錄。</translation>
@@ -6429,6 +6446,7 @@
 <translation id="8054517699425078995">這種類型的檔案可能會損害你的裝置，你要保留 <ph name="FILE_NAME" /> 嗎？</translation>
 <translation id="8054883179223321715">適用於特定影片網站</translation>
 <translation id="8058655154417507695">到期年份</translation>
+<translation id="8058859727260002063">已變更為 <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">畫面不穩定</translation>
 <translation id="8059417245945632445">檢查裝置 (&amp;I)</translation>
 <translation id="8061091456562007989">還原設定</translation>
@@ -6526,6 +6544,7 @@
 <translation id="8174047975335711832">裝置資訊</translation>
 <translation id="8176332201990304395">粉紅色與白色</translation>
 <translation id="8177318697334260664">{NUM_TABS,plural, =1{將分頁移到新視窗}other{將分頁移到新視窗}}</translation>
+<translation id="8177438555390725227">設定檔已建立</translation>
 <translation id="8178657161962192959">你昨天開啟過</translation>
 <translation id="8180785270975217276">節能模式已開啟</translation>
 <translation id="8181132988581553950">Gemini 可存取你瀏覽的所有網站 (包括你已登入的網站)，並會與第三方分享必要資訊，其中可能包含敏感的個人資訊。</translation>
@@ -6758,6 +6777,7 @@
 <translation id="8434837876193928924">分頁群組詳細資料</translation>
 <translation id="8435951291982398331">{NUM_TABS,plural, =1{修正這個分頁}other{修正這些分頁}}</translation>
 <translation id="8436800506934625875">設定 Google 密碼管理工具的英數字元備援 PIN 碼</translation>
+<translation id="8437114898564982762">你已在這部電腦以 <ph name="USER_EMAIL" /> 的身分登入其他 Google 應用程式</translation>
 <translation id="8438518537545182071">家長監護設定現在會進一步守護你的上網安全</translation>
 <translation id="8438566539970814960">改善搜尋和瀏覽體驗</translation>
 <translation id="8439351243086395033">使用低功耗與藍牙裝置互傳訊息。</translation>
@@ -7034,6 +7054,7 @@
 <translation id="8715480913140015283">背景分頁正在使用你的攝影機</translation>
 <translation id="8716050156658570300">網站可以要求使用動作感應器和光度感應器</translation>
 <translation id="8717864919010420084">複製連結</translation>
+<translation id="871802252366489669">改回 <ph name="USER_EMAIL" /></translation>
 <translation id="8719472795285728850">正在監聽擴充功能活動...</translation>
 <translation id="8721093493695533465">這會刪除目前顯示網站所儲存的資料 (共 <ph name="TOTAL_USAGE" />)，以及所安裝的應用程式</translation>
 <translation id="8724859055372736596">在資料夾中顯示(&amp;S)</translation>
@@ -7423,6 +7444,7 @@
 <translation id="9148126808321036104">重新登入</translation>
 <translation id="9148963623915467028">這個網站可以存取你的位置資訊。</translation>
 <translation id="9149350223856106714">問問 Google 關於本頁的內容</translation>
+<translation id="9149838591339335235">要變更帳戶嗎？</translation>
 <translation id="9149866541089851383">編輯...</translation>
 <translation id="9150045010208374699">使用你的相機</translation>
 <translation id="9154194610265714752">已更新</translation>

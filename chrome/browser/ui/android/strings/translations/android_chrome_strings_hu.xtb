@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Annak érdekében, hogy mindig használhassa a Google-fiókjában lévő jelszavakat, igazolja személyazonosságát</translation>
 <translation id="1187810343066461819">A könyvjelzők, előzmények és egyebek is törlődjenek erről az autóról</translation>
 <translation id="1191987227666124897">Leiratkozási kérelem</translation>
+<translation id="119220636935771414">Inaktív lapok, más eszközökről származó csoportok</translation>
 <translation id="1193729455103054076">Erős jelszót kíván használni?</translation>
 <translation id="11947597112837849">e-mail-cím</translation>
 <translation id="1197267115302279827">Könyvjelzők áthelyezése</translation>
@@ -115,6 +116,7 @@
 Az adatokat a Chrome-élmény javítására használó további beállításokért keresse fel a <ph name="BEGIN_LINK2" />Google-szolgáltatások<ph name="END_LINK2" /> oldalát.</translation>
 <translation id="1407069428457324124">Sötét téma</translation>
 <translation id="1407135791313364759">Összes megnyitása</translation>
+<translation id="1408135466133328510">Alapértelmezett nagyítás, feliratok</translation>
 <translation id="1409879593029778104">A következő fájl letöltését a böngésző megakadályozta, mert a fájl már létezik: <ph name="FILE_NAME" />.</translation>
 <translation id="1413446866325418126">Adatok mentése a Google-fiókjába</translation>
 <translation id="1414919006379339073">Jelenlegi ablak bezárása</translation>
@@ -177,6 +179,7 @@ Csak az Ön összetett jelszava ismeretében tudja bárki is megtekinteni a titk
 <translation id="1672586136351118594">Ne jelenjen meg többé</translation>
 <translation id="1683774088349393383">\u0020és <ph name="MONTHS_ARCHIVED" /> hónap múlva bezáródnak</translation>
 <translation id="1689333818294560261">Egyedi név</translation>
+<translation id="1692712537475336402">Böngészési adatok, biztonsági ellenőrzés</translation>
 <translation id="1696555181932908973">Más módon is próbálkozhat a(z) <ph name="SITE_ETLD_PLUS_ONE" /> webhelyen való folytatással.</translation>
 <translation id="1702543251015153180">Módosítja a sötét téma beállításait?</translation>
 <translation id="1702907158640575240">Felügyelt böngésző</translation>
@@ -2085,6 +2088,7 @@ A beállítás módosításához <ph name="BEGIN_LINK" />törölje a fiókjában
 <translation id="8863714995118816041">Újból megadta az engedélyeket a következő számára: <ph name="SITE_NAME" /></translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" /> megosztása a következővel: <ph name="APP_NAME" /></translation>
 <translation id="8865415417596392024">A fiókjában található Chrome-adatok</translation>
+<translation id="8866771569205959287">Előnyben részesített nyelvek, fordítások</translation>
 <translation id="886968456388055613">Szűrés a böngésző személye szerint</translation>
 <translation id="8872506776304248286">Megnyitás alkalmazásban</translation>
 <translation id="8876112961028111440">Jelentkezzen be, hogy minden eszközén hozzáférhessen a könyvjelzőihez, jelszavaihoz, az automatikus kitöltési adatokhoz és egyebekhez.</translation>
@@ -2159,6 +2163,7 @@ A beállítás módosításához <ph name="BEGIN_LINK" />törölje a fiókjában
 <translation id="9106148373857059373">A könyvjelzőmentési folyamat lezárult</translation>
 <translation id="9108808586816295166">Előfordulhat, hogy a biztonságos DNS nem mindig áll rendelkezésre</translation>
 <translation id="9112483451228487295">Böngészési adatok gyors törlése</translation>
+<translation id="9114157328827328761">Téma, kezdőlap, eszköztár gyorsparancsa</translation>
 <translation id="9124978074365039456">Vásárlás, fordítás és a látott dolgok azonosítása a kamera és a fotógaléria segítségével</translation>
 <translation id="9130135798965366513">A folytatáshoz a(z) <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> megosztja a következőket ezzel a webhellyel: <ph name="FIELDS_STRING" />. Tekintse át a webhely <ph name="BEGIN_LINK1" />adatvédelmi irányelveit<ph name="END_LINK1" /> és <ph name="BEGIN_LINK2" />általános szerződési feltételeit<ph name="END_LINK2" />.</translation>
 <translation id="9133397713400217035">Offline felfedezés</translation>

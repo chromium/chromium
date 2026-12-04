@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">మీరు మీ Google ఖాతాలోని పాస్‌వర్డ్‌లను ఎల్లప్పుడూ ఉపయోగించగలరని నిర్ధారించుకోవడానికి, ఇది మీరేనని వెరిఫై చేయండి</translation>
 <translation id="1187810343066461819">ఈ కారు నుండి బుక్‌మార్క్‌లు, హిస్టరీ, మరిన్నింటిని కూడా తొలగించండి</translation>
 <translation id="1191987227666124897">సమ్మతి నిలిపివేత రిక్వెస్ట్</translation>
+<translation id="119220636935771414">ఇన్‌యాక్టివ్ ట్యాబ్‌లు, ఇతర డివైజ్‌ల గ్రూప్‌లు</translation>
 <translation id="1193729455103054076">శక్తివంతమైన పాస్‌వర్డ్‌ను ఉపయోగించాలా?</translation>
 <translation id="11947597112837849">ఈమెయిల్ అడ్రస్</translation>
 <translation id="1197267115302279827">బుక్‌మార్క్‌లను తరలించు</translation>
@@ -115,6 +116,7 @@
 మీ Chrome ఎక్స్‌పీరియన్స్‌ను మెరుగుపరచడానికి డేటాను ఉపయోగించే మరిన్ని సెట్టింగ్‌ల కోసం <ph name="BEGIN_LINK2" />Google సర్వీస్‌ల<ph name="END_LINK2" />కు వెళ్లండి.</translation>
 <translation id="1407069428457324124">ముదురు రూపం</translation>
 <translation id="1407135791313364759">అన్నీ తెరువు</translation>
+<translation id="1408135466133328510">ఆటోమేటిక్ జూమ్ సెట్టింగ్, క్యాప్షన్‌లు</translation>
 <translation id="1409879593029778104">ఫైల్ ఇప్పటికే ఉన్నందున <ph name="FILE_NAME" /> డౌన్‌లోడ్ నిరోధించబడింది.</translation>
 <translation id="1413446866325418126">మీ Google ఖాతాలో డేటాను సేవ్ చేయండి</translation>
 <translation id="1414919006379339073">ప్రస్తుత విండోను మూసివేయండి</translation>
@@ -177,6 +179,7 @@
 <translation id="1672586136351118594">మళ్లీ చూపవద్దు</translation>
 <translation id="1683774088349393383">\u0020,<ph name="MONTHS_ARCHIVED" /> నెలల తర్వాత మూసివేయబడతాయి</translation>
 <translation id="1689333818294560261">మారుపేరు</translation>
+<translation id="1692712537475336402">బ్రౌజింగ్ డేటా, సేఫ్టీ చెక్</translation>
 <translation id="1696555181932908973">మీరు <ph name="SITE_ETLD_PLUS_ONE" />లో కొనసాగించడానికి ఇతర మార్గాలను ట్రై చేయవచ్చు.</translation>
 <translation id="1702543251015153180">మీ డార్క్ థీమ్‌ సెట్టింగ్‌లను మార్చాలనుకుంటున్నారా?</translation>
 <translation id="1702907158640575240">మేనేజ్ చేయబడుతున్న బ్రౌజర్</translation>
@@ -2083,6 +2086,7 @@
 <translation id="8863714995118816041"><ph name="SITE_NAME" />‌కు అనుమతులు మళ్లీ మంజూరు చేయబడ్డాయి</translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" />ను <ph name="APP_NAME" />కు షేర్ చేస్తోంది</translation>
 <translation id="8865415417596392024">మీ ఖాతాలోని Chrome డేటా</translation>
+<translation id="8866771569205959287">ప్రాధాన్య భాషలు, అనువాదాలు</translation>
 <translation id="886968456388055613">బ్రౌజ్ చేసిన వారి ఆధారంగా ఫిల్టర్ చేయండి</translation>
 <translation id="8872506776304248286">యాప్‌లో తెరువు</translation>
 <translation id="8876112961028111440">మీ డివైజ్‌లన్నింటిలో మీ బుక్‌మార్క్‌లు, పాస్‌వర్డ్‌లు, ఆటోఫిల్ సమాచారం, ఇంకా మరిన్నింటిని పొందడానికి సైన్-ఇన్ చేయండి.</translation>
@@ -2157,6 +2161,7 @@
 <translation id="9106148373857059373">బుక్‌మార్క్‌ను సేవ్ చేయడానికి సంబంధించిన దశల ఫోల్డర్‌ల ఫుల్-స్క్రీన్‌ మూసివేయబడింది</translation>
 <translation id="9108808586816295166">సురక్షితమైన DNS ఎల్లవేళలా అందుబాటులో ఉండకపోవచ్చు</translation>
 <translation id="9112483451228487295">బ్రౌజింగ్ డేటాను త్వరగా తొలగించు</translation>
+<translation id="9114157328827328761">థీమ్, హోమ్‌పేజీ, టూల్‌బార్ షార్ట్‌కట్</translation>
 <translation id="9124978074365039456">మీ కెమెరా, ఫోటో గ్యాలరీని ఉపయోగించి షాపింగ్ చేయండి, అనువదించండి, మీకు కనిపించిన వాటిని గుర్తించండి</translation>
 <translation id="9130135798965366513">కొనసాగించడానికి, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> ఈ సైట్‌తో మీ <ph name="FIELDS_STRING" />‌ను షేర్ చేస్తుంది. ఈ సైట్ <ph name="BEGIN_LINK1" />గోప్యతా పాలసీ<ph name="END_LINK1" />, <ph name="BEGIN_LINK2" />సర్వీస్ నియమాలను<ph name="END_LINK2" /> చూడండి.</translation>
 <translation id="9133397713400217035">ఆఫ్‌లైన్‌లో అన్వేషించండి</translation>

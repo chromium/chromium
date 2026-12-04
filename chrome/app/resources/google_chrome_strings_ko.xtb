@@ -639,6 +639,7 @@ Chrome에서 설정을 복구할 수 없습니다.</translation>
 <translation id="7140653346177713799">{COUNT,plural, =0{새 Chrome 업데이트가 있습니다. Chrome을 다시 실행하면 업데이트가 바로 적용됩니다.}=1{새 Chrome 업데이트가 있습니다. Chrome을 다시 실행하면 업데이트가 바로 적용됩니다. 시크릿 창이 다시 열리지 않습니다.}other{새 Chrome 업데이트가 있습니다. Chrome을 다시 실행하면 업데이트가 바로 적용됩니다. 시크릿 창 #개가 다시 열리지 않습니다.}}</translation>
 <translation id="7161904924553537242">신개념 브라우저 - Chrome</translation>
 <translation id="7193885263065350793"><ph name="TIMEOUT_DURATION" /> 동안 사용하지 않으면 조직에서 Chrome을 종료합니다.</translation>
+<translation id="7194833607346290233">저장된 Chrome 정보 더 많이 사용하기</translation>
 <translation id="7274402351400635015">메시지, 문서, 기타 앱에서 링크를 클릭하여 언제든지 Chrome을 사용할 수 있습니다. 작업 표시줄에도 고정됩니다.</translation>
 <translation id="7285616922384953075"><ph name="MANAGER" />에서 Chrome을 관리합니다.</translation>
 <translation id="7285990705317078173">휴대전화에 Chrome을 다운로드하여 가격을 추적하고, 사이트에서 가격이 인하되면 알림을 받으세요.</translation>
@@ -748,6 +749,7 @@ Chrome에서 설정을 복구할 수 없습니다.</translation>
 <translation id="8221491193165283816">기본적으로 알림을 차단하는 중입니다. 이 사이트의 알림을 허용하려면 여기를 클릭하세요.</translation>
 <translation id="8227493674161801700">Chrome 베타로 검색</translation>
 <translation id="8233224921566021881">근처 기기를 검색하고 사용하려면 Chrome에서 로컬 네트워크에 액세스해야 합니다.</translation>
+<translation id="8244830263498179936">새로운 기능과 보안 수정사항을 이용하지 못하고 있습니다. Chrome을 업데이트하려면 패키지 관리자를 사용하세요.</translation>
 <translation id="8253851811470049684">모든 앱에서 Chrome으로 링크를 열고 작업 표시줄에서 브라우저에 액세스할 수 있도록 유지합니다</translation>
 <translation id="8255190535488645436">Chrome에서 카메라와 마이크를 사용 중입니다.</translation>
 <translation id="8260086374035800939">Chrome의 Gemini가 열려 있는 경우 새 탭을 만들 때 측면 패널이 열린 상태로 유지됩니다</translation>
@@ -790,6 +792,7 @@ Chrome에서 설정을 복구할 수 없습니다.</translation>
 <translation id="8533056045953418157">Google Chrome을 기본 PDF 뷰어로 설정</translation>
 <translation id="854593887324189900">Google 렌즈로 이 이미지 검색</translation>
 <translation id="8555465886620020932">서비스 오류(<ph name="SERVICE_ERROR" />)가 발생했습니다.</translation>
+<translation id="8563392812123748563">모든 기기의 Chrome에서 동일한 계정을 사용하면 더 많은 데이터를 가져올 수 있고 중단한 부분부터 다시 시작할 수 있습니다.</translation>
 <translation id="8564408666201523086">완료되었습니다. 이제 측면 패널에서 Google 검색을 사용해 탐색 중에도 쉽게 질문할 수 있습니다.</translation>
 <translation id="856656450041460113">언어 목록 검색</translation>
 <translation id="8568499811906962479">Google 검색 패널을 고정하여 탐색 중에 질문할 수 있습니다.</translation>
@@ -859,6 +862,7 @@ Chrome에서 설정을 복구할 수 없습니다.</translation>
 <translation id="911206726377975832">인터넷 사용 기록도 삭제하시겠습니까?</translation>
 <translation id="9138603949443464873">변경사항을 적용하려면 Chrome을 다시 실행하세요.</translation>
 <translation id="9148058034647219655">나가기</translation>
+<translation id="9199638038421375114">언제든지 이 메뉴에서 Chrome의 계정을 관리할 수 있습니다.</translation>
 <translation id="9210313013767007472"><ph name="USER_NAME_OR_EMAIL" />. Google 멤버십 보유.</translation>
 <translation id="922152298093051471">Chrome 맞춤설정</translation>
 <translation id="93760716455950538">ChromeOS Flex 다시 시작</translation>

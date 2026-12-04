@@ -640,6 +640,7 @@ Google Chrome ne more obnoviti vaših nastavitev.</translation>
 <translation id="7140653346177713799">{COUNT,plural, =0{Na voljo je nova posodobitev za Chrome, ki bo nameščena, takoj ko ga znova zaženete.}=1{Na voljo je nova posodobitev za Chrome, ki bo nameščena, takoj ko ga znova zaženete. Anonimno okno se ne bo znova odprlo.}one{Na voljo je nova posodobitev za Chrome, ki bo nameščena, takoj ko ga znova zaženete. # anonimno okno se ne bo znova odprlo.}two{Na voljo je nova posodobitev za Chrome, ki bo nameščena, takoj ko ga znova zaženete. # anonimni okni se ne bosta znova odprli.}few{Na voljo je nova posodobitev za Chrome, ki bo nameščena, takoj ko ga znova zaženete. # anonimna okna se ne bodo znova odprla.}other{Na voljo je nova posodobitev za Chrome, ki bo nameščena, takoj ko ga znova zaženete. # anonimnih oken se ne bo znova odprlo.}}</translation>
 <translation id="7161904924553537242">Dobrodošli v brskalniku Google Chrome</translation>
 <translation id="7193885263065350793">Vaša organizacija zapre Chrome, če se ne uporablja <ph name="TIMEOUT_DURATION" />.</translation>
+<translation id="7194833607346290233">Pridobite več shranjenih podatkov v Chromu</translation>
 <translation id="7274402351400635015">Chrome lahko uporabljate ob vsakem kliku povezav v sporočilih, dokumentih in drugih aplikacijah. Pripet bo tudi v opravilno vrstico.</translation>
 <translation id="7285616922384953075"><ph name="MANAGER" /> upravlja Chrome</translation>
 <translation id="7285990705317078173">Prenesite Chrome v telefon, če želite spremljati cene in prejemati opozorila, ko se cena zniža na katerem koli spletnem mestu</translation>
@@ -749,6 +750,7 @@ Google Chrome ne more obnoviti vaših nastavitev.</translation>
 <translation id="8221491193165283816">Obvestila običajno blokirate. Če želite dovoliti, da vas to spletno mesto obvešča, kliknite tukaj.</translation>
 <translation id="8227493674161801700">Iskanje z različico Chrome Beta</translation>
 <translation id="8233224921566021881">Chrome potrebuje dostop do lokalnega omrežja, da lahko odkrije in uporablja naprave v bližini</translation>
+<translation id="8244830263498179936">Nimate novih funkcij in varnostnih popravkov. Chrome posodobite z upraviteljem paketov.</translation>
 <translation id="8253851811470049684">Povezave iz poljubne aplikacije odprite v Chromu in poskrbite, da bo brskalnik dostopen v opravilni vrstici</translation>
 <translation id="8255190535488645436">Google Chrome uporablja vašo kamero in mikrofon.</translation>
 <translation id="8260086374035800939">Če je Gemini v Chromu odprt, stransko podokno ostane odprto pri ustvarjanju novih zavihkov</translation>
@@ -791,6 +793,7 @@ Novih zaznamkov ni mogoče shraniti v račun, dokler nekaterih ne izbrišete. Č
 <translation id="8533056045953418157">Nastavite Google Chrome kot privzeti pregledovalnik PDF-jev</translation>
 <translation id="854593887324189900">Iščite to sliko z Googlom Lens</translation>
 <translation id="8555465886620020932">Napaka storitve: <ph name="SERVICE_ERROR" />.</translation>
+<translation id="8563392812123748563">Če v Chromu v vseh napravah uporabljate isti račun, lahko dostopate do več podatkov in nadaljujete, kjer ste končali.</translation>
 <translation id="8564408666201523086">Uspelo je. Z Iskanjem Google v stranskem podoknu lahko med brskanjem preprosto postavljate vprašanja</translation>
 <translation id="856656450041460113">Iskanje po seznamu jezikov</translation>
 <translation id="8568499811906962479">Podokno Iskanja Google lahko pripnete in med brskanjem postavljate vprašanja</translation>
@@ -860,6 +863,7 @@ Novih zaznamkov ni mogoče shraniti v račun, dokler nekaterih ne izbrišete. Č
 <translation id="911206726377975832">Ali želite izbrisati tudi podatke brskanja?</translation>
 <translation id="9138603949443464873">Če želite uporabiti spremembe, znova zaženite Chrome</translation>
 <translation id="9148058034647219655">Zapri</translation>
+<translation id="9199638038421375114">Račun v Chromu lahko kadar koli upravljate v tem meniju.</translation>
 <translation id="9210313013767007472"><ph name="USER_NAME_OR_EMAIL" />. Googlova naročnina.</translation>
 <translation id="922152298093051471">Prilagajanje Chroma</translation>
 <translation id="93760716455950538">Znova zaženite ChromeOS Flex</translation>

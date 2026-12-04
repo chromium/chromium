@@ -118,6 +118,7 @@
 <translation id="2174917724755363426">Instalação não concluída. Quer mesmo cancelar?</translation>
 <translation id="2185166961232948079">Chromium – Início de sessão na rede – <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Erro na verificação de atualizações: <ph name="UPDATE_CHECK_ERROR" />.</translation>
+<translation id="2197044454642338662">Quando usa a mesma conta no Chromium em todos os seus dispositivos, pode obter mais dos seus dados e retomar a partir do ponto onde ficou.</translation>
 <translation id="2199210295479376551">Remover conta do Chromium</translation>
 <translation id="2199625713624030299">Fechar Pesquisa no Chrome</translation>
 <translation id="2209877494277346829">Isolar o Chromium de outras apps</translation>
@@ -356,6 +357,7 @@
 <translation id="4746050847053251315">Quer fechar o Chromium mesmo assim?</translation>
 <translation id="4748217263233248895">Acabou de ser instalada uma atualização de segurança especial para o Chromium. Reinicie agora e iremos restaurar os seus separadores.</translation>
 <translation id="4771701986670315895">Não visitou o site recentemente. O Chromium removeu <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> e mais <ph name="COUNT" />.</translation>
+<translation id="4780594963498128279">Obtenha mais das suas informações guardadas do Chromium</translation>
 <translation id="4786083865378785874">Se o Gemini no Chromium estiver aberto, o painel lateral permanece aberto quando cria novos separadores</translation>
 <translation id="479167709087336770">Utiliza o mesmo corretor ortográfico utilizado na Pesquisa Google. O texto que introduzir no navegador é enviado à Google. Pode alterar este comportamento nas definições.</translation>
 <translation id="4814736265800133385">Usar o Chromium sem uma conta</translation>
@@ -421,6 +423,7 @@ Se esta página não estiver a funcionar conforme esperado, experimente permitir
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{Partilhar separador com a Pesquisa}other{Partilhar # separadores com a Pesquisa}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{O seu administrador precisa que reinicie o Chromium para aplicar uma atualização. A janela isolada não vai ser reaberta.}other{O seu administrador precisa que reinicie o Chromium para aplicar uma atualização. As suas # janelas isoladas não vão ser reabertas.}}</translation>
 <translation id="5596627076506792578">Mais opções</translation>
+<translation id="5602727230429365683">Está a perder novas funcionalidades e correções de segurança. Para atualizar o Chromium, use o gestor de pacotes.</translation>
 <translation id="5608863008645990586">Mude para o Gemini Enterprise gerido por <ph name="DOMAIN" /></translation>
 <translation id="5614149501995591823">Está disponível uma <ph name="IMPORTANT_UPDATE" />. Pode reiniciar agora ou definir o Chromium para ser atualizado na próxima vez que o ecrã permanecer ligado e não for usado durante <ph name="IDLE_DURATION" />.</translation>
 <translation id="5623402015214259806">{0,plural, =0{Está disponível uma atualização do Chromium}=1{Está disponível uma atualização do Chromium}other{Está disponível uma atualização do Chromium há # dias}}</translation>
@@ -453,6 +456,7 @@ Se esta página não estiver a funcionar conforme esperado, experimente permitir
 <translation id="5924017743176219022">A ligar à Internet…</translation>
 <translation id="5941711191222866238">Minimizar</translation>
 <translation id="5953657885167112863">Personalize o Chromium</translation>
+<translation id="5959107183803051449">Pode sempre gerir a sua conta no Chromium a partir deste menu.</translation>
 <translation id="5960071705175224773">As suas definições foram alteradas por uma app desconhecida</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{A sua organização fecha automaticamente o Chromium quando não é usado durante 1 minuto.}other{A sua organização fecha automaticamente o Chromium quando não é usado durante # minutos.}}</translation>
 <translation id="5990360079535151574">A partir do botão do botão "Tarefas contextuais" na barra de ferramentas, pode reabrir as Tarefas contextuais para fazer perguntas enquanto navega.</translation>

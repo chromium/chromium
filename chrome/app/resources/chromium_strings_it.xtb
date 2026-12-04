@@ -117,6 +117,7 @@
 <translation id="2174917724755363426">Installazione non completata. Vuoi annullarla?</translation>
 <translation id="2185166961232948079">Chromium - Accesso rete - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Errore controllo aggiornamenti: <ph name="UPDATE_CHECK_ERROR" />.</translation>
+<translation id="2197044454642338662">Se usi lo stesso account in Chromium su tutti i tuoi dispositivi, puoi recuperare più dati e riprendere da dove avevi interrotto.</translation>
 <translation id="2199210295479376551">Rimuovi account da Chromium</translation>
 <translation id="2199625713624030299">Chiudi Ricerca in Chrome</translation>
 <translation id="2209877494277346829">Isola Chromium da altre app</translation>
@@ -355,6 +356,7 @@
 <translation id="4746050847053251315">Vuoi chiudere comunque Chromium?</translation>
 <translation id="4748217263233248895">È stato appena applicato un aggiornamento di sicurezza speciale per Chromium. Riavvia ora e le schede verranno ripristinate.</translation>
 <translation id="4771701986670315895">Non hai visitato il sito di recente. Chromium ha rimosso <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> e altre <ph name="COUNT" /> autorizzazioni.</translation>
+<translation id="4780594963498128279">Recupera più informazioni salvate in Chromium</translation>
 <translation id="4786083865378785874">Se Gemini in Chromium è aperto, il riquadro laterale rimane aperto quando crei nuove schede</translation>
 <translation id="479167709087336770">Viene usato lo stesso controllo ortografico utilizzato nella Ricerca Google. Il testo che digiti nel browser viene inviato a Google. Puoi modificare questo comportamento in qualsiasi momento nelle impostazioni.</translation>
 <translation id="4814736265800133385">Utilizza Chromium senza un account</translation>
@@ -420,6 +422,7 @@ Se questa pagina non funziona come previsto, prova a consentire l'ottimizzazione
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{Condividi scheda con la Ricerca}other{Condividi # schede con la Ricerca}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{L'amministratore richiede il riavvio di Chromium per applicare un aggiornamento. La finestra isolata non verrà riaperta.}other{L'amministratore richiede il riavvio di Chromium per applicare un aggiornamento. # finestre isolate non verranno riaperte.}}</translation>
 <translation id="5596627076506792578">Altre opzioni</translation>
+<translation id="5602727230429365683">Ti stai perdendo nuove funzionalità e correzioni di sicurezza. Per aggiornare Chromium, utilizza il gestore di pacchetti.</translation>
 <translation id="5608863008645990586">Passa a Gemini Enterprise gestito da <ph name="DOMAIN" /></translation>
 <translation id="5614149501995591823">È disponibile un <ph name="IMPORTANT_UPDATE" />. Puoi riavviare ora o impostare Chromium in modo che si aggiorni la prossima volta che lo schermo rimane acceso e inutilizzato per <ph name="IDLE_DURATION" />.</translation>
 <translation id="5623402015214259806">{0,plural, =0{È disponibile un aggiornamento di Chromium}=1{È disponibile un aggiornamento di Chromium}other{È disponibile un aggiornamento di Chromium da # giorni}}</translation>
@@ -452,6 +455,7 @@ Se questa pagina non funziona come previsto, prova a consentire l'ottimizzazione
 <translation id="5924017743176219022">Connessione a Internet in corso…</translation>
 <translation id="5941711191222866238">Riduci a icona</translation>
 <translation id="5953657885167112863">Rendi Chromium personale</translation>
+<translation id="5959107183803051449">Puoi sempre gestire il tuo account in Chromium da questo menu.</translation>
 <translation id="5960071705175224773">Le tue impostazioni sono state modificate da un'app sconosciuta</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{La tua organizzazione chiude automaticamente Chromium quando non viene utilizzato per 1 minuto.}other{La tua organizzazione chiude automaticamente Chromium quando non viene utilizzato per # minuti.}}</translation>
 <translation id="5990360079535151574">Dal pulsante "Attività contestuali" sulla barra degli strumenti, puoi riaprire Attività contestuali per fare domande mentre navighi</translation>

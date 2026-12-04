@@ -212,6 +212,7 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1203247227716551969">Verifica a túa conta</translation>
 <translation id="1203942045716040624">Traballador compartido: <ph name="SCRIPT_URL" /></translation>
 <translation id="1206832039833782423">O código de seguranza está na parte traseira da túa tarxeta</translation>
+<translation id="1207569719181453240">Usar recomendación</translation>
 <translation id="1208339823324516598">{GROUP_COUNT,plural, =1{Eliminar grupo}other{Eliminar grupos}}</translation>
 <translation id="1210376751550516429">Escolle un dispositivo de saída de audio</translation>
 <translation id="1211769675100312947">Ti seleccionas os atallos</translation>
@@ -1027,6 +1028,7 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="2135420518376202233">Nomes de dispositivos Bluetooth</translation>
 <translation id="21354425047973905">Ocultar PIN</translation>
 <translation id="2135787500304447609">Continua&amp;r</translation>
+<translation id="2135817401849813046">Queres crear un perfil?</translation>
 <translation id="2136476978468204130">A frase de acceso introducida é incorrecta</translation>
 <translation id="2137871148058020508">Axuda integrada no produto: as traducións de PDF aparecen no panel lateral do modo de lectura</translation>
 <translation id="2142328300403846845">Abrir ligazón como</translation>
@@ -1161,6 +1163,7 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="2271452184061378400">Os teus grupos de pestanas gárdanse aquí</translation>
 <translation id="2271986192355138465">Máis información sobre como instalar aplicacións web</translation>
 <translation id="2275352532065325930">Posición de Busca de pestanas</translation>
+<translation id="2276192166848926921">Queres cambiar de conta?</translation>
 <translation id="227763434929139750">Non permitir que os sitios usen sensores de movemento nin de luz</translation>
 <translation id="2278193750452754829">As extensións non están permitidas neste sitio. Selecciona para abrir o menú</translation>
 <translation id="2278562042389100163">Abrir ventá do navegador</translation>
@@ -1222,6 +1225,7 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="2343160676229467122">Non se permiten as extensións en <ph name="SITE_NAME" /></translation>
 <translation id="2343390523044483367">Parque Nacional das Montañas Rochosas</translation>
 <translation id="234559068082989648">As versións antigas das aplicacións de Chrome non se abrirán despois de decembro de 2022. Ponte en contacto co teu administrador para actualizar esta aplicación a unha versión nova ou quitala.</translation>
+<translation id="2346930159146218161">Neste ordenador</translation>
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" />: permiso solicitado; preme Control + tecla de avance para responder</translation>
 <translation id="2349610121459545414">Continuar permitindo que este sitio acceda á túa localización</translation>
 <translation id="2350133097354918058">Volveuse cargar a extensión</translation>
@@ -1748,6 +1752,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="2920346489891435227">Abrir ligazón na vista dereita</translation>
 <translation id="2920852127376356161">Permiso denegado para xestionar protocolos</translation>
 <translation id="292371311537977079">Configuración de Chrome</translation>
+<translation id="2924766244879918241">Perfil creado</translation>
 <translation id="2926085873880284723">Restablecer atallos predeterminados</translation>
 <translation id="2926708162326352948">Actualizouse o tema coa imaxe cargada</translation>
 <translation id="2928030851119977280">Gardouse a opción. Aplicarase cando inicies sesión noutros servizos de Google.</translation>
@@ -1878,6 +1883,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="3048742847101793553">A túa organización bloqueou este ficheiro porque se produciu un erro durante a análise.</translation>
 <translation id="3048917188684939573">Rexistros de emisión e do dispositivo</translation>
 <translation id="3049356453907822148">Engadir unha nova habilidade</translation>
+<translation id="3049518648433463756">Existente</translation>
 <translation id="3053273573829329829">Activar PIN de usuario</translation>
 <translation id="3057938290530993634">Mantén premidos os sitios web que máis visitas para fixalos e acceder facilmente a eles a próxima vez</translation>
 <translation id="3058498974290601450">Podes activar a sincronización en calquera momento na configuración</translation>
@@ -2524,6 +2530,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="3721119614952978349">Ti e Google</translation>
 <translation id="3721178866505920080">Máis información sobre a activación da precarga ampliada</translation>
 <translation id="3722624153992426516">Recibiuse a instrución <ph name="IMPORT_CERTIFICATE__INSTRUCTION_NAME" /></translation>
+<translation id="3722965255780629153">Cambiouse de conta</translation>
 <translation id="3726334084188857295"><ph name="SITE_ETLD_PLUS_ONE" /> • <ph name="LAST_USED" /></translation>
 <translation id="3726965532284929944">QT</translation>
 <translation id="3727187387656390258">Inspeccionar ventá emerxente</translation>
@@ -3087,6 +3094,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="4330963457501417204">Despregar pestanas contraídas ao pasar por enriba delas</translation>
 <translation id="4334768748331667190">Deixarás de ver <ph name="MODULE_NAME" /></translation>
 <translation id="4335835283689002019">A navegación segura está desactivada</translation>
+<translation id="4336342431188283719">Usar recomendación</translation>
 <translation id="4336967529148557673">Cómpre que inicies sesión para que Chromium poida rematar esta tarefa</translation>
 <translation id="433776600277609450">Engadir filtro</translation>
 <translation id="4339203724549370495">Desinstalar aplicación</translation>
@@ -3122,6 +3130,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="4370759810292068807">Estas funcións usan IA e están nas primeiras etapas de programación, polo que non sempre acertan</translation>
 <translation id="4373973310429385827">Faro</translation>
 <translation id="4375035964737468845">Abrir ficheiros descargados</translation>
+<translation id="4375713324844644827">En <ph name="DEVICE" /></translation>
 <translation id="4376226992615520204">A localización está desactivada</translation>
 <translation id="4377363674125277448">Produciuse un problema co certificado do servidor.</translation>
 <translation id="4378154925671717803">Teléfono</translation>
@@ -3419,6 +3428,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="4699473989647132421">Costa</translation>
 <translation id="4700734033170984447">Resumir esta páxina con Gemini</translation>
 <translation id="4705082603944362042">{MIN_PIN_LENGTH,plural, =1{Escribe o teu novo PIN. Debe ter como mínimo un carácter, que pode ser unha letra, un número ou un carácter doutro tipo.}other{Escribe o teu novo PIN. Debe ter como mínimo de # caracteres, que poden ser letras, números ou caracteres doutro tipo.}}</translation>
+<translation id="4705416609012354006">Usa <ph name="USER_EMAIL_ADDRESS" /> nunha ventá de perfil nova. As pestanas que teñas abertas seguirán así.</translation>
 <translation id="4707337002099455863">Sempre en todos os sitios</translation>
 <translation id="4708849949179781599">Pechar <ph name="PRODUCT_NAME" /></translation>
 <translation id="4708892882822652439">Permitir tamén o audio da pestana</translation>
@@ -4848,6 +4858,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="6334414747317381822">Aquí atoparás as túas habilidades</translation>
 <translation id="6336496072159969591">Fai clic nesta icona e gárdaa no ordenador</translation>
 <translation id="6337543438445391085">Aínda así, pode que algunha información persoal se inclúa nos datos. Asegúrate de revisar os ficheiros exportados.</translation>
+<translation id="633872643108308775">Cambiouse de conta</translation>
 <translation id="6339668969738228384">Crea un novo perfil para <ph name="USER_EMAIL_ADDRESS" /></translation>
 <translation id="6341850831632289108">Detectar a túa localización física</translation>
 <translation id="6342069812937806050">Agora mesmo</translation>
@@ -5026,6 +5037,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="6540488083026747005">Permitiches o uso de cookies de terceiros neste sitio</translation>
 <translation id="6541638731489116978">Bloqueouse o acceso deste sitio aos teus sensores de movemento.</translation>
 <translation id="6542417422899025860">Quitar automaticamente a maior parte da información persoal</translation>
+<translation id="6543442716664192638">Queres crear un perfil?</translation>
 <translation id="654871471440386944">Queres activar a navegación por cursor de texto?</translation>
 <translation id="6549689063733911810">Recente</translation>
 <translation id="6550675742724504774">Opcións</translation>
@@ -5178,6 +5190,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="6694634756612002311">Xestionar uso compartido</translation>
 <translation id="6697172646384837537">Seleccionar onde queres importar os contrasinais</translation>
 <translation id="6698810901424468597">Ler e cambiar os teus datos en <ph name="WEBSITE_1" /> e <ph name="WEBSITE_2" /></translation>
+<translation id="6698843902793742388">Cambiar de perfil cando queiras</translation>
 <translation id="6700480081846086223">Emitir <ph name="HOST_NAME" /></translation>
 <translation id="670121579181704262">&amp;Sincronización activada</translation>
 <translation id="6701535245008341853">Non se puido obter o perfil.</translation>
@@ -5616,6 +5629,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="7165263843655074092">Contas con protección de seguranza estándar neste dispositivo</translation>
 <translation id="7166017546802325772">Non hai ningunha novidade neste grupo</translation>
 <translation id="7167486101654761064">&amp;Abrir sempre ficheiros deste tipo</translation>
+<translation id="7167492035723448423">Volver cambiar a <ph name="USER_EMAIL" /></translation>
 <translation id="7168109975831002660">Tamaño mínimo do tipo de letra</translation>
 <translation id="7171000599584840888">Engadir perfil…</translation>
 <translation id="7172470549472604877">{NUM_TABS,plural, =1{Engadir pestana ao grupo novo}other{Engadir pestanas ao grupo novo}}</translation>
@@ -5686,11 +5700,13 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="7227458944009118910">As aplicacións que se enumeran a continuación tamén poden xestionar as ligazóns do protocolo. As demais aplicacións solicitarán permiso.</translation>
 <translation id="7232962679391151113">{BOOKMARK_COUNT,plural, =1{Hai 1 marcador e outros elementos gardados só neste dispositivo. Para usalos noutros dispositivos, gárdaos na túa Conta de Google.}other{Hai {BOOKMARK_COUNT} marcadores e outros elementos gardados só neste dispositivo. Para usalos noutros dispositivos, gárdaos na túa Conta de Google.}}</translation>
 <translation id="723343421145275488">Buscar imaxes con <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
+<translation id="7234562059184754703">Cambia a <ph name="USER_EMAIL_ADDRESS" /> nesta ventá. As pestanas que teñas abertas seguirán así.</translation>
 <translation id="7235716375204803342">Obtendo actividades…</translation>
 <translation id="7235737137505019098">A túa chave de seguranza non ten suficiente espazo para máis contas.</translation>
 <translation id="7235873936132740888">Os sitios poden realizar tarefas especiais (por exemplo, crear unha mensaxe nova no teu cliente de correo electrónico ou engadir eventos novos ao teu calendario en liña) cando fas clic en certos tipos de ligazóns</translation>
 <translation id="7237454422623102448">Configuración do sistema</translation>
 <translation id="7237820815228048635">Para <ph name="EXAMPLE_DOMAIN_1" /> e <ph name="EXAMPLE_DOMAIN_2" /></translation>
+<translation id="7238677216545503547">Pode que teñas que actualizar as páxinas dalgunhas aplicacións de Google, como Gmail ou YouTube.</translation>
 <translation id="7239401402533584029">Axudarache a escribir calquera cousa na Web cun pouco máis de creatividade ou esmero</translation>
 <translation id="7241763419756062043">Escolle a calidade de navegación e de busca</translation>
 <translation id="7243092385765551741">Queres eliminar a clave de acceso?</translation>
@@ -6317,6 +6333,7 @@ Pode tratarse de información sobre o software instalado, os ficheiros, o navega
 <translation id="7946243258100028201"><ph name="ORIGIN" /> poderá ver e facer as súas propias copias dos ficheiros de <ph name="FOLDERNAME" /> ata que peches todas as pestanas deste sitio</translation>
 <translation id="7946586320617670168">A orixe debe ser segura</translation>
 <translation id="794676567536738329">Confirmar permisos</translation>
+<translation id="7947179918742716848">Creouse o perfil de <ph name="USER_EMAIL" />. Podes volver ao outro desde este menú.</translation>
 <translation id="7947962633355574091">C&amp;opiar enderezo de vídeo</translation>
 <translation id="7947964080535614577">Os sitios adoitan mostrar anuncios para poder ofrecer contido ou servizos sen custo económico. Non obstante, algúns conteñen anuncios enganosos ou intrusivos.</translation>
 <translation id="7949038991703929816">Produciuse un erro ao cargar o historial. Comproba que os ficheiros conteñan rexistros de actualizador válidos.</translation>
@@ -6436,6 +6453,7 @@ Mantén o ficheiro de clave nun lugar seguro, xa que o precisarás para crear no
 <translation id="8054517699425078995">Este tipo de ficheiro pode danar o teu dispositivo. Queres manter <ph name="FILE_NAME" /> igualmente?</translation>
 <translation id="8054883179223321715">Dispoñible para determinados sitios de vídeos</translation>
 <translation id="8058655154417507695">Ano de caducidade</translation>
+<translation id="8058859727260002063">Cambiouse o nome a <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">Entrecortado</translation>
 <translation id="8059417245945632445">&amp;Inspeccionar dispositivos</translation>
 <translation id="8061091456562007989">Desfacer cambio</translation>
@@ -6533,6 +6551,7 @@ Mantén o ficheiro de clave nun lugar seguro, xa que o precisarás para crear no
 <translation id="8174047975335711832">Información do dispositivo</translation>
 <translation id="8176332201990304395">Rosa e branco</translation>
 <translation id="8177318697334260664">{NUM_TABS,plural, =1{Mover pestana a unha ventá nova}other{Mover pestanas a unha ventá nova}}</translation>
+<translation id="8177438555390725227">Perfil creado</translation>
 <translation id="8178657161962192959">Abríchelo onte</translation>
 <translation id="8180785270975217276">Aforro de enerxía está activado</translation>
 <translation id="8181132988581553950">Gemini terá acceso aos mesmos sitios ca ti (por exemplo, a aqueles nos que teñas a sesión iniciada). Tamén compartirá os datos necesarios con terceiros, incluso información persoal que talvez consideres confidencial.</translation>
@@ -6765,6 +6784,7 @@ Mantén o ficheiro de clave nun lugar seguro, xa que o precisarás para crear no
 <translation id="8434837876193928924">Detalles do grupo de pestanas</translation>
 <translation id="8435951291982398331">{NUM_TABS,plural, =1{Corrixir esta pestana}other{Corrixir estas pestanas}}</translation>
 <translation id="8436800506934625875">Crear un PIN de recuperación alfanumérico para o xestor de contrasinais de Google</translation>
+<translation id="8437114898564982762">Tes a sesión iniciada noutras aplicacións de Google neste ordenador como <ph name="USER_EMAIL" /></translation>
 <translation id="8438518537545182071">Grazas ás eleccións dos teus pais, contarás con máis protección en liña</translation>
 <translation id="8438566539970814960">Mellorar as buscas e a navegación</translation>
 <translation id="8439351243086395033">Enviar e recibir mensaxes de dispositivos Bluetooth de baixo consumo.</translation>
@@ -7041,6 +7061,7 @@ Mantén o ficheiro de clave nun lugar seguro, xa que o precisarás para crear no
 <translation id="8715480913140015283">Hai unha pestana en segundo plano que está utilizando a cámara</translation>
 <translation id="8716050156658570300">Os sitios poden pedir permiso para usar os sensores de movemento e de luz</translation>
 <translation id="8717864919010420084">Copiar ligazón</translation>
+<translation id="871802252366489669">Volver cambiar a <ph name="USER_EMAIL" /></translation>
 <translation id="8719472795285728850">Escoitando actividades das extensións…</translation>
 <translation id="8721093493695533465">Esta acción eliminará <ph name="TOTAL_USAGE" /> de datos almacenados polos sitios que se mostran e as aplicacións instaladas</translation>
 <translation id="8724859055372736596">Mo&amp;strar no cartafol</translation>
@@ -7430,6 +7451,7 @@ Consulta máis información sobre os datos que recompila Google e por que o fai 
 <translation id="9148126808321036104">Iniciar sesión de novo</translation>
 <translation id="9148963623915467028">Este sitio pode acceder á túa localización.</translation>
 <translation id="9149350223856106714">Preguntarlle a Google acerca desta páxina</translation>
+<translation id="9149838591339335235">Queres cambiar de conta?</translation>
 <translation id="9149866541089851383">Editar...</translation>
 <translation id="9150045010208374699">Utilizar a túa cámara</translation>
 <translation id="9154194610265714752">Actualizado</translation>

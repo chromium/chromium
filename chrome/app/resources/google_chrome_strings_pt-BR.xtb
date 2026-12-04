@@ -632,12 +632,13 @@ Se esta página não funcionar como o esperado, ative a otimização.</translati
 <translation id="7140653346177713799">{COUNT,plural, =0{Uma nova atualização está disponível para o Chrome e será feita assim que você reiniciá-lo.}=1{Uma nova atualização está disponível para o Chrome e será feita assim que você reiniciá-lo. Sua janela anônima não será aberta novamente.}one{Uma nova atualização está disponível para o Chrome e será feita assim que você reiniciá-lo. Sua janela anônima não será aberta novamente.}other{Uma nova atualização está disponível para o Chrome e será feita assim que você reiniciá-lo. Suas # janelas anônimas não serão abertas novamente.}}</translation>
 <translation id="7161904924553537242">Que bom te ver no Google Chrome!</translation>
 <translation id="7193885263065350793">Sua organização vai fechar o Chrome se ele não for usado por <ph name="TIMEOUT_DURATION" />.</translation>
+<translation id="7194833607346290233">Aproveite melhor as informações salvas no Chrome</translation>
 <translation id="7274402351400635015">Você pode usar o Chrome sempre que clicar em links contidos em mensagens, documentos e outros apps. Ele também será fixado na barra de tarefas.</translation>
 <translation id="7285616922384953075"><ph name="MANAGER" /> gerencia o Chrome</translation>
 <translation id="7285990705317078173">Baixe o Chrome no seu celular para monitorar preços e receber alertas quando houver uma redução em algum site</translation>
 <translation id="7288567540154601580">Guias e extensões</translation>
 <translation id="7290997427370476749">O botão "Painel da Pesquisa Google" na barra de ferramentas reabre essa função para você fazer perguntas enquanto navega</translation>
-<translation id="7299899569525778554">Pesquisar no computador</translation>
+<translation id="7299899569525778554">Pesquisa no computador</translation>
 <translation id="7302361266603927550">Alguns dos seus dados do Chrome ainda não foram salvos na sua Conta do Google. Aguarde alguns minutos antes de sair. Se você sair agora, esses dados serão excluídos.</translation>
 <translation id="7306401458628386911">Comece a navegar instantaneamente: o Chrome agora pode ser iniciado com o Windows.</translation>
 <translation id="7352651011704765696">Algo deu errado</translation>
@@ -741,6 +742,7 @@ Se esta página não funcionar como o esperado, ative a otimização.</translati
 <translation id="8221491193165283816">Você geralmente bloqueia notificações. Para permitir que esse site envie notificações, clique aqui.</translation>
 <translation id="8227493674161801700">Pesquisa com o Chrome Beta</translation>
 <translation id="8233224921566021881">O Chrome precisa de acesso à sua rede local para encontrar e usar dispositivos por perto</translation>
+<translation id="8244830263498179936">Você está perdendo novos recursos e correções de segurança. Para atualizar o Chrome, use o gerenciador de pacotes.</translation>
 <translation id="8253851811470049684">Clicar em links de qualquer app vai abri-los no Chrome, e você poderá acessar o navegador com mais rapidez na barra de tarefas.</translation>
 <translation id="8255190535488645436">O Google Chrome está usando sua câmera e seu microfone.</translation>
 <translation id="8260086374035800939">Se o Gemini no Chrome estiver aberto, o painel lateral ficará aberto ao criar novas guias</translation>
@@ -783,6 +785,7 @@ Exclua alguns dos favoritos da sua conta para poder salvar novos. Se você sair 
 <translation id="8533056045953418157">Defina o Google Chrome como seu leitor de PDF padrão</translation>
 <translation id="854593887324189900">Pesquisar Esta Imagem com o Google Lens</translation>
 <translation id="8555465886620020932">Erro de serviço: <ph name="SERVICE_ERROR" />.</translation>
+<translation id="8563392812123748563">Quando você usa a mesma conta do Chrome em todos os seus dispositivos, pode aproveitar mais seus dados e continuar de onde parou.</translation>
 <translation id="8564408666201523086">Pronto! Agora você pode fazer perguntas com facilidade enquanto navega com a Pesquisa Google no painel lateral</translation>
 <translation id="856656450041460113">Pesquisar na lista de idiomas</translation>
 <translation id="8568499811906962479">Você pode fixar o painel da Pesquisa Google para fazer perguntas enquanto navega</translation>
@@ -852,6 +855,7 @@ Exclua alguns dos favoritos da sua conta para poder salvar novos. Se você sair 
 <translation id="911206726377975832">Excluir também dados de navegação?</translation>
 <translation id="9138603949443464873">Para que as alterações sejam aplicadas, reinicie o Chrome</translation>
 <translation id="9148058034647219655">Sair</translation>
+<translation id="9199638038421375114">Você pode gerenciar sua conta no Chrome a qualquer momento usando este menu.</translation>
 <translation id="9210313013767007472"><ph name="USER_NAME_OR_EMAIL" />. Assinatura do Google.</translation>
 <translation id="922152298093051471">Personalizar o Chrome</translation>
 <translation id="93760716455950538">Reiniciar o ChromeOS Flex</translation>

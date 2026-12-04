@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Tryck på Integritet och säkerhet.</translation>
 <translation id="1411386976162024013">Visuell sökning med Lens</translation>
 <translation id="1414315029670184034">Tillåt inte att webbplatser använder kameran</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> vill ladda ned en fil och öppna den i Wallet.</translation>
 <translation id="1426410128494586442">Ja</translation>
 <translation id="1430915738399379752">Skriv ut</translation>
 <translation id="1433478348197382180">Läsläge</translation>
@@ -2594,6 +2595,7 @@ Du kan starta om när som helst.</translation>
 <translation id="8909459547399237818">Välj Lösenordshantering och tryck på Lägg till widget</translation>
 <translation id="891282356902782456">Lösenordet sparas endast på den här enheten. Om du vill använda det på dina andra enheter sparar du det i Google-kontot <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Stäng alla</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> vill ladda ned en fil och lägga till den i din kalender.</translation>
 <translation id="892185197271200809">Alla förlorar omedelbart åtkomst till flikgruppen <ph name="GROUP_NAME" /> och den raderas från alla enheter</translation>
 <translation id="8923178205567790913">Lösenord</translation>
 <translation id="8926498511977337209">Surfa i inkognitoläge</translation>

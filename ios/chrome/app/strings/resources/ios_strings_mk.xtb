@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Допрете „Приватност и безбедност“.</translation>
 <translation id="1411386976162024013">Визуелно пребарување на Lens</translation>
 <translation id="1414315029670184034">Не им дозволувај на сајтовите да ја користат камерата</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> сака да преземе датотека и да ја отвори во вашата Wallet.</translation>
 <translation id="1426410128494586442">Да</translation>
 <translation id="1430915738399379752">Печати</translation>
 <translation id="1433478348197382180">Режим на читање</translation>
@@ -2594,6 +2595,7 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="8909459547399237818">Изберете Password Manager, па допрете „Додај виџет“</translation>
 <translation id="891282356902782456">Лозинкава ќе се зачува само на овој уред. За да ја користите на другите ваши уреди, зачувајте ја на вашата сметка на Google, <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Затвори ги сите</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> сака да преземе датотека и да ја додаде во вашиот календар.</translation>
 <translation id="892185197271200809">Сите веднаш ќе го изгубат пристапот до групата картички „<ph name="GROUP_NAME" />“, а групата картички ќе се избрише од сите уреди</translation>
 <translation id="8923178205567790913">Лозинки</translation>
 <translation id="8926498511977337209">Прелистувајте во „Инкогнито“</translation>

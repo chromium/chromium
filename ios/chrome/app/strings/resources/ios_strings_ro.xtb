@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Atinge Confidențialitate și securitate.</translation>
 <translation id="1411386976162024013">Căutare vizuală cu Lens</translation>
 <translation id="1414315029670184034">Nu permite site-urilor să utilizeze camera</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> dorește să descarce un fișier și să-l deschidă în Portofel.</translation>
 <translation id="1426410128494586442">Da</translation>
 <translation id="1430915738399379752">Printează</translation>
 <translation id="1433478348197382180">Modul de lectură</translation>
@@ -2594,6 +2595,7 @@ Poți reporni oricând.</translation>
 <translation id="8909459547399237818">Selectează Managerul de parole, apoi atinge Adaugă un widget</translation>
 <translation id="891282356902782456">Parola se salvează numai pe acest dispozitiv. Pentru a o folosi pe celelalte dispozitive, salveaz-o în Contul tău Google, <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Închide-le pe toate</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> dorește să descarce un fișier și să-l adauge în calendar.</translation>
 <translation id="892185197271200809">Toți utilizatorii vor pierde imediat accesul la grupul de file <ph name="GROUP_NAME" /> și acesta va fi șters de pe toate dispozitivele</translation>
 <translation id="8923178205567790913">Parole</translation>
 <translation id="8926498511977337209">Navighează în modul incognito</translation>

@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">За да се погрижите секогаш да може да ги користите лозинките во вашата сметка на Google, потврдете го вашиот идентитет</translation>
 <translation id="1187810343066461819">Избришете ги и обележувачите, историјата и друго од автомобилов</translation>
 <translation id="1191987227666124897">Барање за откажување</translation>
+<translation id="119220636935771414">Неактивни картички, групи од други уреди</translation>
 <translation id="1193729455103054076">Да се користи силна лозинка?</translation>
 <translation id="11947597112837849">адреса на е-пошта</translation>
 <translation id="1197267115302279827">Премести обележувачи</translation>
@@ -115,6 +116,7 @@
 За повеќе поставки што ги користат податоците за подобрување на вашето доживување на Chrome, одете на <ph name="BEGIN_LINK2" />Услуги на Google<ph name="END_LINK2" />.</translation>
 <translation id="1407069428457324124">Темна тема</translation>
 <translation id="1407135791313364759">Отвори ги сите</translation>
+<translation id="1408135466133328510">Стандардно зумирање, титлови</translation>
 <translation id="1409879593029778104">Преземањето на <ph name="FILE_NAME" /> е спречено затоа што датотеката веќе постои.</translation>
 <translation id="1413446866325418126">Зачувувајте податоци во вашата сметка на Google</translation>
 <translation id="1414919006379339073">Затворете го тековниот прозорец</translation>
@@ -177,6 +179,7 @@
 <translation id="1672586136351118594">Не прикажувај повторно</translation>
 <translation id="1683774088349393383">\u0020и се затвораат по <ph name="MONTHS_ARCHIVED" /> месеци</translation>
 <translation id="1689333818294560261">Прекар</translation>
+<translation id="1692712537475336402">Податоци од прелистување, безбедносна проверка</translation>
 <translation id="1696555181932908973">Може да испробате други начини да продолжите на <ph name="SITE_ETLD_PLUS_ONE" />.</translation>
 <translation id="1702543251015153180">Дали сакате да ги промените поставките за темната тема?</translation>
 <translation id="1702907158640575240">Надгледуван прелистувач</translation>
@@ -2085,6 +2088,7 @@
 <translation id="8863714995118816041">Дозволите за <ph name="SITE_NAME" /> се дозволени повторно</translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" /> се споделува на <ph name="APP_NAME" /></translation>
 <translation id="8865415417596392024">Податоци од Chrome во вашата сметка</translation>
+<translation id="8866771569205959287">Претпочитани јазици, преводи</translation>
 <translation id="886968456388055613">Филтрирајте според тоа кој прелистувал</translation>
 <translation id="8872506776304248286">Отвори во апликација</translation>
 <translation id="8876112961028111440">Најавете се за да ги добиете обележувачите, лозинките, податоците за „Автоматско пополнување“ и друго на сите ваши уреди.</translation>
@@ -2159,6 +2163,7 @@
 <translation id="9106148373857059373">Текот за зачувување обележувач е затворен</translation>
 <translation id="9108808586816295166">Безбедниот DNS можеби не е достапен во секое време</translation>
 <translation id="9112483451228487295">Брзо избришете ги податоците од прелистување</translation>
+<translation id="9114157328827328761">Тема, почетна страница, кратенка за алатникот</translation>
 <translation id="9124978074365039456">Купувајте, преведувајте и идентификувајте ги работите што ги гледате со камерата и фотогалеријата</translation>
 <translation id="9130135798965366513">За да продолжите, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> ќе ги сподели вашето <ph name="FIELDS_STRING" /> со сајтов. Погледнете ги <ph name="BEGIN_LINK1" />Политиката за приватност<ph name="END_LINK1" /> и <ph name="BEGIN_LINK2" />Условите за користење<ph name="END_LINK2" /> на сајтов.</translation>
 <translation id="9133397713400217035">Истражете офлајн</translation>
