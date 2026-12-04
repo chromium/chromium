@@ -4,13 +4,17 @@
 
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_coordinator.h"
 
+#import <optional>
+
 #import "base/functional/callback_helpers.h"
 #import "base/memory/weak_ptr.h"
+#import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/collaboration/public/collaboration_flow_entry_point.h"
 #import "components/collaboration/public/collaboration_flow_type.h"
 #import "components/collaboration/public/collaboration_service.h"
 #import "components/prefs/pref_service.h"
+#import "components/saved_tab_groups/public/saved_tab_group.h"
 #import "components/saved_tab_groups/public/tab_group_sync_service.h"
 #import "ios/chrome/browser/collaboration/model/collaboration_service_factory.h"
 #import "ios/chrome/browser/collaboration/model/ios_collaboration_controller_delegate.h"
@@ -32,6 +36,8 @@
 #import "ios/chrome/browser/shared/public/commands/tab_groups_commands.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/disabled_grid_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_container_view_controller.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_action_commands.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_item.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_mediator.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_mediator_delegate.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_view_controller.h"
@@ -53,7 +59,8 @@ constexpr CGFloat kFacePileAvatarSize = 24;
 
 }  // namespace
 
-@interface TabGroupsPanelCoordinator () <TabGroupsPanelMediatorDelegate>
+@interface TabGroupsPanelCoordinator () <TabGroupsPanelActionCommands,
+                                         TabGroupsPanelMediatorDelegate>
 
 // Callback invoked upon confirming leaving or deleting a shared group.
 @property(nonatomic, copy) void (^leaveOrDeleteCompletion)
@@ -146,6 +153,7 @@ constexpr CGFloat kFacePileAvatarSize = 24;
   _mediator.consumer = _gridViewController;
   _mediator.delegate = self;
   _gridViewController.mutator = _mediator;
+  _gridViewController.tabGroupsPanelActionHandler = self;
   _gridViewController.itemDataSource = _mediator;
 }
 
@@ -185,6 +193,27 @@ constexpr CGFloat kFacePileAvatarSize = 24;
   [_gridViewController dismissModals];
 }
 
+#pragma mark - TabGroupsPanelActionCommands
+
+- (void)requestTabGroupAction:(TabGroupActionType)actionType
+                         item:(TabGroupsPanelItem*)item
+                   sourceView:(UIView*)sourceView {
+  switch (actionType) {
+    case TabGroupActionType::kDeleteTabGroup:
+      [self showDeleteGroupConfirmationWithSyncID:item.savedTabGroupID
+                                       sourceView:sourceView];
+      break;
+    case TabGroupActionType::kLeaveSharedTabGroup:
+    case TabGroupActionType::kDeleteSharedTabGroup:
+      [self startLeaveOrDeleteSharedGroupWithSyncID:item.savedTabGroupID
+                                          forAction:actionType
+                                         sourceView:sourceView];
+      break;
+    case TabGroupActionType::kUngroupTabGroup:
+      NOTREACHED();
+  }
+}
+
 #pragma mark - TabGroupsPanelMediatorDelegate
 
 - (void)tabGroupsPanelMediator:(TabGroupsPanelMediator*)tabGroupsPanelMediator
@@ -194,80 +223,6 @@ constexpr CGFloat kFacePileAvatarSize = 24;
   tabGroupSyncService->OpenTabGroup(
       syncID,
       std::make_unique<tab_groups::IOSTabGroupActionContext>(self.browser));
-}
-
-- (void)tabGroupsPanelMediator:(TabGroupsPanelMediator*)tabGroupsPanelMediator
-    showDeleteGroupConfirmationWithSyncID:(const base::Uuid)syncID
-                               sourceView:(UIView*)sourceView {
-  _tabGroupConfirmationCoordinator = [[TabGroupConfirmationCoordinator alloc]
-      initWithBaseViewController:self.baseViewController
-                         browser:self.browser
-                      actionType:TabGroupActionType::kDeleteTabGroup
-                      sourceView:sourceView];
-  __weak TabGroupsPanelCoordinator* weakSelf = self;
-  _tabGroupConfirmationCoordinator.primaryAction = ^{
-    [weakSelf deleteSyncedTabGroup:syncID];
-  };
-
-  [_tabGroupConfirmationCoordinator start];
-}
-
-- (void)tabGroupsPanelMediator:(TabGroupsPanelMediator*)tabGroupsPanelMediator
-    startLeaveOrDeleteSharedGroupWithSyncID:(const base::Uuid)syncID
-                                 groupTitle:(NSString*)groupTitle
-                                  forAction:(TabGroupActionType)actionType
-                                 sourceView:(UIView*)sourceView {
-  __weak __typeof(self) weakSelf = self;
-  base::OnceCallback<void(ResultCallback)> completionCallback =
-      base::BindOnce(^(ResultCallback resultCallback) {
-        TabGroupsPanelCoordinator* strongSelf = weakSelf;
-        if (!strongSelf) {
-          std::move(resultCallback)
-              .Run(CollaborationControllerDelegate::Outcome::kCancel);
-          return;
-        }
-        auto completionBlock = base::CallbackToBlock(std::move(resultCallback));
-        strongSelf.leaveOrDeleteCompletion =
-            ^(CollaborationControllerDelegate::Outcome outcome) {
-              completionBlock(outcome);
-            };
-
-        switch (actionType) {
-          case TabGroupActionType::kLeaveSharedTabGroup:
-          case TabGroupActionType::kDeleteSharedTabGroup:
-            [strongSelf
-                showLeaveOrDeleteSharedGroupConfirmationWithActionType:
-                    actionType
-                                                            groupTitle:
-                                                                groupTitle
-                                                            sourceView:
-                                                                sourceView];
-            break;
-          case TabGroupActionType::kUngroupTabGroup:
-          case TabGroupActionType::kDeleteTabGroup:
-            NOTREACHED();
-        }
-      });
-
-  Browser* browser = self.browser;
-  collaboration::CollaborationService* collaborationService =
-      collaboration::CollaborationServiceFactory::GetForProfile(
-          browser->GetProfile());
-  if (!collaborationService) {
-    return;
-  }
-
-  std::unique_ptr<IOSCollaborationControllerDelegate> delegate =
-      std::make_unique<IOSCollaborationControllerDelegate>(
-          browser,
-          CreateControllerDelegateParamsFromProfile(
-              self.profile, self.baseViewController, FlowType::kLeaveOrDelete));
-  delegate->SetLeaveOrDeleteConfirmationCallback(std::move(completionCallback));
-
-  collaboration::CollaborationServiceLeaveOrDeleteEntryPoint entryPoint =
-      collaboration::CollaborationServiceLeaveOrDeleteEntryPoint::kUnknown;
-  collaborationService->StartLeaveOrDeleteFlow(std::move(delegate), syncID,
-                                               entryPoint);
 }
 
 - (id<FacePileProviding>)facePileProviderForGroupID:
@@ -290,6 +245,76 @@ constexpr CGFloat kFacePileAvatarSize = 24;
 }
 
 #pragma mark - Private
+
+// Displays a confirmation dialog anchored to `sourceView` to confirm that the
+// group with `syncID` is going to be deleted.
+- (void)showDeleteGroupConfirmationWithSyncID:(base::Uuid)syncID
+                                   sourceView:(UIView*)sourceView {
+  _tabGroupConfirmationCoordinator = [[TabGroupConfirmationCoordinator alloc]
+      initWithBaseViewController:self.baseViewController
+                         browser:self.browser
+                      actionType:TabGroupActionType::kDeleteTabGroup
+                      sourceView:sourceView];
+  __weak TabGroupsPanelCoordinator* weakSelf = self;
+  _tabGroupConfirmationCoordinator.primaryAction = ^{
+    [weakSelf deleteSyncedTabGroup:syncID];
+  };
+
+  [_tabGroupConfirmationCoordinator start];
+}
+
+// Starts the `CollaborationService` flow to leave or delete the shared group
+// with `syncID`, confirming it with a dialog anchored to `sourceView`.
+- (void)startLeaveOrDeleteSharedGroupWithSyncID:(base::Uuid)syncID
+                                      forAction:(TabGroupActionType)actionType
+                                     sourceView:(UIView*)sourceView {
+  tab_groups::TabGroupSyncService* tabGroupSyncService =
+      tab_groups::TabGroupSyncServiceFactory::GetForProfile(self.profile);
+  std::optional<tab_groups::SavedTabGroup> group =
+      tabGroupSyncService->GetGroup(syncID);
+  if (!group) {
+    return;
+  }
+  NSString* groupTitle = base::SysUTF16ToNSString(group->title());
+
+  __weak __typeof(self) weakSelf = self;
+  base::OnceCallback<void(ResultCallback)> completionCallback =
+      base::BindOnce(^(ResultCallback resultCallback) {
+        TabGroupsPanelCoordinator* strongSelf = weakSelf;
+        if (!strongSelf) {
+          std::move(resultCallback)
+              .Run(CollaborationControllerDelegate::Outcome::kCancel);
+          return;
+        }
+        strongSelf.leaveOrDeleteCompletion =
+            base::CallbackToBlock(std::move(resultCallback));
+
+        [strongSelf
+            showLeaveOrDeleteSharedGroupConfirmationWithActionType:actionType
+                                                        groupTitle:groupTitle
+                                                        sourceView:sourceView];
+      });
+
+  Browser* browser = self.browser;
+  collaboration::CollaborationService* collaborationService =
+      collaboration::CollaborationServiceFactory::GetForProfile(
+          browser->GetProfile());
+  if (!collaborationService) {
+    return;
+  }
+
+  std::unique_ptr<IOSCollaborationControllerDelegate> delegate =
+      std::make_unique<IOSCollaborationControllerDelegate>(
+          browser,
+          CreateControllerDelegateParamsFromProfile(
+              self.profile, self.baseViewController, FlowType::kLeaveOrDelete));
+  delegate->SetLeaveOrDeleteConfirmationCallback(std::move(completionCallback));
+
+  collaboration::CollaborationServiceLeaveOrDeleteEntryPoint entryPoint =
+      collaboration::CollaborationServiceLeaveOrDeleteEntryPoint::kUnknown;
+  collaborationService->StartLeaveOrDeleteFlow(std::move(delegate), syncID,
+                                               entryPoint);
+}
 
 // Displays a confirmation dialog anchoring to `sourceView` on iPad or at the
 // bottom on iPhone to confirm that the shared group is going to be leaved or

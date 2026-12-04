@@ -135,18 +135,6 @@ NSString* SummaryFromMessages(const std::vector<PersistentMessage>& messages) {
            openGroupWithSyncID:(const base::Uuid&)syncID {
 }
 
-- (void)tabGroupsPanelMediator:(TabGroupsPanelMediator*)tabGroupsPanelMediator
-    showDeleteGroupConfirmationWithSyncID:(const base::Uuid)syncID
-                               sourceView:(UIView*)sourceView {
-}
-
-- (void)tabGroupsPanelMediator:(TabGroupsPanelMediator*)tabGroupsPanelMediator
-    startLeaveOrDeleteSharedGroupWithSyncID:(const base::Uuid)syncID
-                                 groupTitle:(NSString*)groupTitle
-                                  forAction:(TabGroupActionType)actionType
-                                 sourceView:(UIView*)sourceView {
-}
-
 - (id<FacePileProviding>)facePileProviderForGroupID:
     (const std::string&)groupID {
   return [[FakeFacePileProvider alloc] init];

@@ -151,6 +151,7 @@ source_set("tab_groups_ui") {
     "tab_group_presentation_commands.h",
     "tab_group_view_controller.h",
     "tab_group_view_controller.mm",
+    "tab_groups_panel_action_commands.h",
     "tab_groups_panel_cell.h",
     "tab_groups_panel_cell.mm",
     "tab_groups_panel_consumer.h",
@@ -313,6 +314,7 @@ source_set("unit_tests") {
     "tab_groups_panel_coordinator_unittest.mm",
     "tab_groups_panel_item_unittest.mm",
     "tab_groups_panel_mediator_unittest.mm",
+    "tab_groups_panel_view_controller_unittest.mm",
   ]
   deps = [
     ":tab_group_consumer",

@@ -4,10 +4,14 @@
 
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_coordinator.h"
 
+#import "components/collaboration/test_support/mock_collaboration_service.h"
 #import "components/policy/core/common/policy_pref_names.h"
 #import "components/prefs/testing_pref_service.h"
+#import "components/saved_tab_groups/public/saved_tab_group.h"
 #import "components/saved_tab_groups/test_support/mock_tab_group_sync_service.h"
+#import "components/saved_tab_groups/test_support/saved_tab_group_test_utils.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
+#import "ios/chrome/browser/collaboration/model/collaboration_service_factory.h"
 #import "ios/chrome/browser/data_sharing/model/data_sharing_service_factory.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_service_factory.h"
@@ -23,10 +27,14 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/disabled_grid_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_container_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_toolbars_mutator.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_action_commands.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_item.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_mediator.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_mediator_delegate.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_toolbars_main_tab_grid_delegate.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_action_type.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_confirmation_coordinator.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/platform_test.h"
@@ -104,6 +112,11 @@ class TabGroupsPanelCoordinatorTest : public PlatformTest {
                 ::testing::NiceMock<tab_groups::MockTabGroupSyncService>>));
     builder.AddTestingFactory(ShareKitServiceFactory::GetInstance(),
                               base::BindOnce(&BuildTestShareKitService));
+    builder.AddTestingFactory(
+        collaboration::CollaborationServiceFactory::GetInstance(),
+        base::BindOnce(
+            &std::make_unique<
+                ::testing::NiceMock<collaboration::MockCollaborationService>>));
     profile_ = std::move(builder).Build();
     browser_ = std::make_unique<TestBrowser>(profile_.get());
 
@@ -237,4 +250,98 @@ TEST_F(TabGroupsPanelCoordinatorTest, FacePileCoordinatorCaching) {
   id<FacePileProviding> provider3 =
       [delegate facePileProviderForGroupID:group_id_2];
   EXPECT_NE(provider1, provider3);
+}
+
+// Tests that requesting to leave or delete a shared group looks the group up,
+// and neither starts the leave or delete flow nor presents anything if it no
+// longer exists.
+TEST_F(TabGroupsPanelCoordinatorTest,
+       SharedGroupActionDoesNothingForMissingGroup) {
+  [coordinator_ start];
+
+  tab_groups::MockTabGroupSyncService* tab_group_sync_service =
+      static_cast<tab_groups::MockTabGroupSyncService*>(
+          tab_groups::TabGroupSyncServiceFactory::GetForProfile(
+              profile_.get()));
+  collaboration::MockCollaborationService* collaboration_service =
+      static_cast<collaboration::MockCollaborationService*>(
+          collaboration::CollaborationServiceFactory::GetForProfile(
+              profile_.get()));
+  const base::Uuid sync_id = base::Uuid::GenerateRandomV4();
+  EXPECT_CALL(*tab_group_sync_service,
+              GetGroup(::testing::Matcher<const base::Uuid&>(sync_id)))
+      .Times(2)
+      .WillRepeatedly(::testing::Return(std::nullopt));
+  EXPECT_CALL(*collaboration_service,
+              StartLeaveOrDeleteFlow(::testing::_, ::testing::_, ::testing::_))
+      .Times(0);
+
+  id<TabGroupsPanelActionCommands> handler =
+      (id<TabGroupsPanelActionCommands>)coordinator_;
+  UIView* source_view = [[UIView alloc] init];
+  TabGroupsPanelItem* item = [[TabGroupsPanelItem alloc]
+      initWithSavedTabGroupID:sync_id
+                 sharingState:tab_groups::SharingState::kShared];
+  [handler requestTabGroupAction:TabGroupActionType::kLeaveSharedTabGroup
+                            item:item
+                      sourceView:source_view];
+
+  item = [[TabGroupsPanelItem alloc]
+      initWithSavedTabGroupID:sync_id
+                 sharingState:tab_groups::SharingState::kSharedAndOwned];
+  [handler requestTabGroupAction:TabGroupActionType::kDeleteSharedTabGroup
+                            item:item
+                      sourceView:source_view];
+
+  EXPECT_EQ(nil, base_view_controller_.presentedViewController);
+}
+
+// Tests that the primary action of the delete confirmation, run after the
+// request returned, deletes the requested group.
+TEST_F(TabGroupsPanelCoordinatorTest, DeleteConfirmationDeletesGroup) {
+  [coordinator_ start];
+
+  id confirmation_class_mock =
+      OCMClassMock([TabGroupConfirmationCoordinator class]);
+  TabGroupConfirmationCoordinator* confirmation_mock = confirmation_class_mock;
+  OCMStub([confirmation_class_mock alloc]).andReturn(confirmation_class_mock);
+  OCMStub([[confirmation_class_mock ignoringNonObjectArgs]
+              initWithBaseViewController:base_view_controller_
+                                 browser:browser_.get()
+                              actionType:TabGroupActionType::kDeleteTabGroup
+                              sourceView:[OCMArg any]])
+      .andReturn(confirmation_class_mock);
+  __block TabGroupActionBlock primary_action = nil;
+  OCMExpect([confirmation_mock
+      setPrimaryAction:[OCMArg checkWithBlock:^BOOL(id action) {
+        primary_action = action;
+        return YES;
+      }]]);
+  OCMExpect([confirmation_mock start]);
+
+  tab_groups::SavedTabGroup group = tab_groups::test::CreateTestSavedTabGroup();
+  const base::Uuid sync_id = group.saved_guid();
+  TabGroupsPanelItem* item = [[TabGroupsPanelItem alloc]
+      initWithSavedTabGroupID:sync_id
+                 sharingState:tab_groups::SharingState::kNotShared];
+  [(id<TabGroupsPanelActionCommands>)coordinator_
+      requestTabGroupAction:TabGroupActionType::kDeleteTabGroup
+                       item:item
+                 sourceView:[[UIView alloc] init]];
+  item = nil;
+  EXPECT_OCMOCK_VERIFY(confirmation_class_mock);
+  ASSERT_NE(nil, primary_action);
+
+  tab_groups::MockTabGroupSyncService* tab_group_sync_service =
+      static_cast<tab_groups::MockTabGroupSyncService*>(
+          tab_groups::TabGroupSyncServiceFactory::GetForProfile(
+              profile_.get()));
+  EXPECT_CALL(*tab_group_sync_service,
+              GetGroup(::testing::Matcher<const base::Uuid&>(sync_id)))
+      .WillOnce(::testing::Return(group));
+  EXPECT_CALL(*tab_group_sync_service,
+              RemoveGroup(::testing::Matcher<const base::Uuid&>(sync_id)));
+  primary_action();
+
+  [confirmation_class_mock stopMocking];
 }

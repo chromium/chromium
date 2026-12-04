@@ -44,7 +44,6 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_mediator_delegate.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_toolbars_configuration.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_toolbars_grid_delegate.h"
-#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_action_type.h"
 #import "ios/chrome/common/ui/favicon/favicon_attributes.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util_mac.h"
@@ -420,47 +419,6 @@ NSString* CreationText(base::Time creation_date) {
 - (void)selectTabGroupsPanelItem:(TabGroupsPanelItem*)item {
   [self.delegate tabGroupsPanelMediator:self
                     openGroupWithSyncID:item.savedTabGroupID];
-}
-
-- (void)deleteTabGroupsPanelItem:(TabGroupsPanelItem*)item
-                      sourceView:(UIView*)sourceView {
-  [self.delegate tabGroupsPanelMediator:self
-      showDeleteGroupConfirmationWithSyncID:item.savedTabGroupID
-                                 sourceView:sourceView];
-}
-
-- (void)leaveSharedTabGroupsPanelItem:(TabGroupsPanelItem*)item
-                           sourceView:(UIView*)sourceView {
-  std::optional<tab_groups::SavedTabGroup> group =
-      _tabGroupSyncService->GetGroup(item.savedTabGroupID);
-  if (!group) {
-    return;
-  }
-
-  [self.delegate tabGroupsPanelMediator:self
-      startLeaveOrDeleteSharedGroupWithSyncID:item.savedTabGroupID
-                                   groupTitle:base::SysUTF16ToNSString(
-                                                  group->title())
-                                    forAction:TabGroupActionType::
-                                                  kLeaveSharedTabGroup
-                                   sourceView:sourceView];
-}
-
-- (void)deleteSharedTabGroupsPanelItem:(TabGroupsPanelItem*)item
-                            sourceView:(UIView*)sourceView {
-  std::optional<tab_groups::SavedTabGroup> group =
-      _tabGroupSyncService->GetGroup(item.savedTabGroupID);
-  if (!group) {
-    return;
-  }
-
-  [self.delegate tabGroupsPanelMediator:self
-      startLeaveOrDeleteSharedGroupWithSyncID:item.savedTabGroupID
-                                   groupTitle:base::SysUTF16ToNSString(
-                                                  group->title())
-                                    forAction:TabGroupActionType::
-                                                  kDeleteSharedTabGroup
-                                   sourceView:sourceView];
 }
 
 - (void)updateAppWithOutOfDateMessageItem:(TabGroupsPanelItem*)item {
