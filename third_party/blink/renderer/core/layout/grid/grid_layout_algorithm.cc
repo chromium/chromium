@@ -1714,20 +1714,26 @@ struct ResultAndOffsets {
 
  public:
   ResultAndOffsets(const LayoutResult* result,
+                   wtf_size_t grid_item_index,
                    LogicalOffset offset,
                    const BoxStrut& margins,
-                   std::optional<PhysicalBoxStrut> relative_insets)
+                   std::optional<PhysicalBoxStrut> relative_insets,
+                   LayoutUnit row_offset_adjustment)
       : result(result),
+        grid_item_index(grid_item_index),
         offset(offset),
         margins(margins),
-        relative_insets(relative_insets) {}
+        relative_insets(relative_insets),
+        row_offset_adjustment(row_offset_adjustment) {}
 
   void Trace(Visitor* visitor) const { visitor->Trace(result); }
 
   const Member<const LayoutResult> result;
+  const wtf_size_t grid_item_index;
   const LogicalOffset offset;
   const BoxStrut margins;
   const std::optional<PhysicalBoxStrut> relative_insets;
+  const LayoutUnit row_offset_adjustment;
 };
 
 void GridLayoutAlgorithm::PlaceGridItemsForFragmentation(
@@ -1817,11 +1823,13 @@ void GridLayoutAlgorithm::PlaceGridItemsForFragmentation(
 
     auto* next_subgrid_subtree = layout_subtree.FirstChild();
     auto child_break_token_it = base::span(child_break_tokens).begin();
-    auto placement_data_it = base::span(*grid_items_placement_data).begin();
+    wtf_size_t grid_item_index = 0;
 
     for (const auto& grid_item : grid_items) {
       // Grab the offsets and break-token (if present) for this child.
-      auto& item_placement_data = *(placement_data_it++);
+      const wtf_size_t current_grid_item_index = grid_item_index++;
+      auto& item_placement_data =
+          (*grid_items_placement_data)[current_grid_item_index];
       const BlockBreakToken* break_token = nullptr;
       for (; child_break_token_it != child_break_tokens.end();
            ++child_break_token_it) {
@@ -1839,6 +1847,33 @@ void GridLayoutAlgorithm::PlaceGridItemsForFragmentation(
           break;
         }
       }
+      GridLayoutSubtree* subgrid_layout_subtree = nullptr;
+      if (grid_item.IsSubgrid()) {
+        DCHECK(next_subgrid_subtree);
+        subgrid_layout_subtree = next_subgrid_subtree;
+        next_subgrid_subtree = next_subgrid_subtree->NextSibling();
+      }
+
+      // Skip items that already finished layout in an earlier fragmentainer.
+      if (item_placement_data.is_layout_complete) {
+        DCHECK(!break_token);
+        continue;
+      }
+
+      const auto item_row_set_index = grid_item.SetIndices(kForRows).begin;
+      const LayoutUnit row_offset =
+          layout_data.Rows().GetSetOffset(item_row_set_index) +
+          (*row_offset_adjustments)[item_row_set_index] +
+          *cumulative_gap_offset_adjustment - *offset_in_stitched_container;
+      LayoutUnit row_offset_adjustment;
+      if (!IsBreakInside(break_token) && IsBreakInside(GetBreakToken()) &&
+          row_offset < LayoutUnit()) {
+        // A prior fragmentainer may have expanded past this item's row (e.g.
+        // due to monolithic overflow or row-gap suppression). Since this item
+        // hasn't started layout yet, shift it to the block-start of this
+        // fragmentainer.
+        row_offset_adjustment = -row_offset;
+      }
 
       LayoutUnit child_block_offset;
       if (IsBreakInside(break_token)) {
@@ -1850,7 +1885,8 @@ void GridLayoutAlgorithm::PlaceGridItemsForFragmentation(
         // the current fragment.
         child_block_offset = item_placement_data.offset.block_offset -
                              *offset_in_stitched_container +
-                             cloned_block_start_decoration;
+                             cloned_block_start_decoration +
+                             row_offset_adjustment;
       }
       LayoutUnit fragmentainer_block_offset =
           FragmentainerOffsetForChildren() + child_block_offset;
@@ -1877,13 +1913,6 @@ void GridLayoutAlgorithm::PlaceGridItemsForFragmentation(
                                   break_token->ConsumedBlockSize());
       }
 
-      GridLayoutSubtree* subgrid_layout_subtree = nullptr;
-      if (grid_item.IsSubgrid()) {
-        DCHECK(next_subgrid_subtree);
-        subgrid_layout_subtree = next_subgrid_subtree;
-        next_subgrid_subtree = next_subgrid_subtree->NextSibling();
-      }
-
       LogicalRect grid_area;
       const auto child_space = CreateConstraintSpaceForLayout(
           SubgriddedItemData(grid_item, &layout_data, container_writing_mode),
@@ -1891,24 +1920,21 @@ void GridLayoutAlgorithm::PlaceGridItemsForFragmentation(
           min_block_size_should_encompass_intrinsic_size, child_block_offset);
 
       // Make the grid area relative to this fragment.
-      const auto item_row_set_index = grid_item.SetIndices(kForRows).begin;
-      grid_area.offset.block_offset +=
-          (*row_offset_adjustments)[item_row_set_index] +
-          *cumulative_gap_offset_adjustment - *offset_in_stitched_container;
+      grid_area.offset.block_offset = row_offset + row_offset_adjustment;
       FragmentationLayoutInput fragmentation =
           GetFragmentationLayoutInputForChild(grid_item.node, break_token);
 
       // Check to see if this child should be placed within this fragmentainer.
-      // We base this calculation on the grid-area rather than the offset.
-      // The row can either be:
-      //  - Below, we'll handle it within a subsequent fragment.
-      //  - Above, we've handled it already in a previous fragment.
+      // We base this calculation on the grid-area rather than the offset: if
+      // the row falls below this fragmentainer, we'll handle it within a
+      // subsequent fragment.
       //
-      // NOTE: Basing this calculation of the row position has the effect that
+      // NOTE: Basing this calculation on the row position has the effect that
       // a child with a negative margin will be placed in the fragmentainer
       // with its row, but placed above the block-start edge of the
       // fragmentainer.
-      if (fragmentainer_space != kIndefiniteSize &&
+      if (!IsBreakInside(break_token) &&
+          fragmentainer_space != kIndefiniteSize &&
           grid_area.offset.block_offset >= fragmentainer_space) {
         if (constraint_space.IsInsideBalancedColumns() &&
             !constraint_space.IsInitialColumnBalancingPass()) {
@@ -1922,27 +1948,16 @@ void GridLayoutAlgorithm::PlaceGridItemsForFragmentation(
         }
         has_subsequent_children = true;
         continue;
-      } else if (grid_area.offset.block_offset < LayoutUnit() && !break_token &&
-                 IsBreakInside(GetBreakToken())) {
-        // We know this child was handled in a previous fragment because the
-        // row falls above this fragmentainer (so we would have tried to start
-        // it in a previous fragment), the child has no incoming break token (so
-        // is not being continued into this fragment), and the grid is currently
-        // *mid*-fragmentation (so we know there actually *is* a previous
-        // fragment).
-        //
-        // TODO: What if the item has a break_token but hasn't broken inside
-        // yet? (e.g. break before).
-        continue;
       }
 
       auto* result = grid_item.node.Layout(child_space, fragmentation);
       DCHECK_EQ(result->Status(), LayoutResult::kSuccess);
       result_and_offsets.emplace_back(
-          result,
+          result, current_grid_item_index,
           LogicalOffset(item_placement_data.offset.inline_offset,
                         child_block_offset),
-          item_placement_data.margins, item_placement_data.relative_insets);
+          item_placement_data.margins, item_placement_data.relative_insets,
+          row_offset_adjustment);
 
       const LogicalBoxFragment fragment(
           container_writing_direction,
@@ -1958,6 +1973,7 @@ void GridLayoutAlgorithm::PlaceGridItemsForFragmentation(
       // next fragmentainer. If it doesn't we, need to take the current
       // breakpoint (even if it is undesirable).
       const bool row_has_container_separation =
+          !IsBreakInside(break_token) &&
           grid_area.offset.block_offset > LayoutUnit();
 
       if (row_has_container_separation &&
@@ -2330,6 +2346,14 @@ void GridLayoutAlgorithm::PlaceGridItemsForFragmentation(
 
   // Add all the results into the builder.
   for (auto& result_and_offset : result_and_offsets) {
+    auto& item_placement_data =
+        (*grid_items_placement_data)[result_and_offset.grid_item_index];
+    if (result_and_offset.result->GetPhysicalFragment().GetBreakToken()) {
+      item_placement_data.offset.block_offset +=
+          result_and_offset.row_offset_adjustment;
+    } else {
+      item_placement_data.is_layout_complete = true;
+    }
     container_builder_.AddResult(
         *result_and_offset.result, result_and_offset.offset,
         result_and_offset.margins, result_and_offset.relative_insets);

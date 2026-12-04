@@ -40,6 +40,8 @@ struct GridItemPlacementData {
   // relative positioning normally when the result is added.
   std::optional<PhysicalBoxStrut> relative_insets;
   bool has_descendant_that_depends_on_percentage_block_size;
+  // Whether this item completed layout in an earlier fragmentainer.
+  bool is_layout_complete = false;
 };
 
 struct GridBreakTokenData final : BreakTokenAlgorithmData {
