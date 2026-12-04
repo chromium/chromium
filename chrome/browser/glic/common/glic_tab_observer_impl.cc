@@ -78,7 +78,8 @@ void GlicTabObserverImpl::OnTabStripModelChanged(
       TabCreationType type = DetermineTabCreationType(new_tab);
       tabs::TabInterface* opener =
           tab_strip_model->GetOpenerOfTabAt(content.index);
-      callback_.Run(TabCreationEvent{new_tab, selection.old_tab, opener, type});
+      callback_.Run(TabCreationEvent{new_tab, selection.old_state.active_tab(),
+                                     opener, type});
     }
     return;
   }
@@ -90,7 +91,8 @@ void GlicTabObserverImpl::OnTabStripModelChanged(
   }
 
   if (selection.active_tab_changed()) {
-    callback_.Run(TabActivationEvent{selection.new_tab, selection.old_tab});
+    callback_.Run(TabActivationEvent{selection.new_state.active_tab(),
+                                     selection.old_state.active_tab()});
   }
 
   if (change.type() == TabStripModelChange::kRemoved ||

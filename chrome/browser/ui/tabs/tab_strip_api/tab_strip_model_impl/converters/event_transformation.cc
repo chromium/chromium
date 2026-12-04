@@ -171,11 +171,11 @@ std::vector<Event> ToEvent(const TabStripSelectionChange& selection,
   std::set<tabs::TabHandle> affected_tabs;
 
   if (selection.active_tab_changed()) {
-    if (selection.old_tab) {
-      affected_tabs.insert(selection.old_tab->GetHandle());
+    if (selection.old_state.active_tab_handle() != tabs::TabHandle::Null()) {
+      affected_tabs.insert(selection.old_state.active_tab_handle());
     }
-    if (selection.new_tab) {
-      affected_tabs.insert(selection.new_tab->GetHandle());
+    if (selection.new_state.active_tab_handle() != tabs::TabHandle::Null()) {
+      affected_tabs.insert(selection.new_state.active_tab_handle());
     }
   }
 
@@ -207,9 +207,8 @@ std::vector<Event> ToEvent(const TabStripSelectionChange& selection,
 
     bool active_changed =
         selection.active_tab_changed() &&
-        ((selection.old_tab &&
-          selection.old_tab->GetHandle() == affected_tab) ||
-         (selection.new_tab && selection.new_tab->GetHandle() == affected_tab));
+        (selection.old_state.active_tab_handle() == affected_tab ||
+         selection.new_state.active_tab_handle() == affected_tab);
 
     bool selection_changed = false;
     if (selection.selection_changed()) {

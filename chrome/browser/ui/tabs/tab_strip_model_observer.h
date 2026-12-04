@@ -222,8 +222,8 @@ struct TabStripSelectionChange {
   TabStripSelectionChange& operator=(const TabStripSelectionChange& other);
 
   // Fill TabStripSelectionChange with given `state` and `model`. Note that
-  // `new_state`, `new_tab`, and `new_model` will be filled too so that
-  // selection_changed() and active_tab_changed() won't return true.
+  // `new_state` and `new_model` will be filled too so that selection_changed()
+  // and active_tab_changed() won't return true.
   TabStripSelectionChange(const tabs::TabStripModelSelectionState& state,
                           const ui::ListSelectionModel& model);
 
@@ -235,9 +235,6 @@ struct TabStripSelectionChange {
 
   tabs::TabStripModelSelectionState old_state;
   tabs::TabStripModelSelectionState new_state;
-
-  raw_ptr<tabs::TabInterface> old_tab = nullptr;
-  raw_ptr<tabs::TabInterface> new_tab = nullptr;
 
   ui::ListSelectionModel old_model;
   ui::ListSelectionModel new_model;

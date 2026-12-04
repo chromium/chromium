@@ -101,12 +101,6 @@ struct ObservedSelectionChange {
 
   explicit ObservedSelectionChange(
       const TabStripSelectionChange& selection_change) {
-    EXPECT_EQ(selection_change.old_state.active_tab_handle(),
-              selection_change.old_tab ? selection_change.old_tab->GetHandle()
-                                       : tabs::TabHandle::Null());
-    EXPECT_EQ(selection_change.new_state.active_tab_handle(),
-              selection_change.new_tab ? selection_change.new_tab->GetHandle()
-                                       : tabs::TabHandle::Null());
     old_tab = selection_change.old_state.active_tab_handle();
     new_tab = selection_change.new_state.active_tab_handle();
     old_state = selection_change.old_state;

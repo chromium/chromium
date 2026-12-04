@@ -73,7 +73,7 @@ void CommentsSidePanelCoordinator::OnTabStripModelChanged(
     return;
   }
 
-  UpdateVisuals(selection.new_tab);
+  UpdateVisuals(selection.new_state.active_tab());
 }
 
 void CommentsSidePanelCoordinator::TabGroupedStateChanged(

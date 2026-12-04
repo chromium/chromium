@@ -84,8 +84,9 @@ void IOSPromoTriggerService::OnTabStripModelChanged(
     const TabStripSelectionChange& selection) {
   if (MobilePromoOnDesktopTypeEnabled(
           MobilePromoOnDesktopPromoType::kTabGroups)) {
-    if (selection.active_tab_changed() && selection.new_tab &&
-        selection.new_tab->GetGroup().has_value()) {
+    tabs::TabInterface* const new_tab = selection.new_state.active_tab();
+    if (selection.active_tab_changed() && new_tab &&
+        new_tab->GetGroup().has_value()) {
       // Trigger the Tab Groups promo if a user consults a tab within a group.
       NotifyPromoShouldBeShown(desktop_to_mobile_promos::PromoType::kTabGroups);
     }

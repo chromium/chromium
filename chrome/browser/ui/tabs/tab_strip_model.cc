@@ -945,7 +945,7 @@ void TabStripModel::OnChange(const TabStripModelChange& change,
     observer.OnTabStripModelChanged(this, change, selection);
   }
 
-  if (selection.active_tab_changed() && selection.new_tab) {
+  if (selection.active_tab_changed() && selection.new_state.active_tab()) {
     GetActiveTabModel()->DidEnterForeground(base::PassKey<TabStripModel>());
   }
 }
@@ -4866,7 +4866,6 @@ void TabStripModel::UpdateNewSelectionState(
     TabStripSelectionChange& selection,
     const tabs::TabStripModelSelectionState& new_selection_state) const {
   selection.new_state = new_selection_state.AsDetached();
-  selection.new_tab = selection.new_state.active_tab();
   selection.new_model = new_selection_state.GetListSelectionModel();
 }
 
@@ -6498,8 +6497,8 @@ void TabStripModel::OnActiveTabChanged(
     return;
   }
 
-  const tabs::TabInterface* const old_tab = selection.old_tab;
-  const tabs::TabInterface* const new_tab = selection.new_tab;
+  const tabs::TabInterface* const old_tab = selection.old_state.active_tab();
+  const tabs::TabInterface* const new_tab = selection.new_state.active_tab();
   const tabs::TabInterface* old_opener = nullptr;
   int reason = selection.reason;
 

@@ -93,12 +93,12 @@ void BreadcrumbManagerBrowserAgent::OnTabStripModelChanged(
     }
     case TabStripModelChange::kSelectionOnly: {
       if (selection.active_tab_changed()) {
+        tabs::TabInterface* const old_tab = selection.old_state.active_tab();
+        tabs::TabInterface* const new_tab = selection.new_state.active_tab();
         std::optional<int> old_tab_id =
-            selection.old_tab ? std::make_optional(GetTabId(selection.old_tab))
-                              : std::nullopt;
+            old_tab ? std::make_optional(GetTabId(old_tab)) : std::nullopt;
         std::optional<int> new_tab_id =
-            selection.new_tab ? std::make_optional(GetTabId(selection.new_tab))
-                              : std::nullopt;
+            new_tab ? std::make_optional(GetTabId(new_tab)) : std::nullopt;
         LogActiveTabChanged(old_tab_id, new_tab_id,
                             selection.new_model.active());
       }

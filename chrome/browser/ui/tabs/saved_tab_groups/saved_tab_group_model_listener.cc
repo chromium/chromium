@@ -201,12 +201,13 @@ void SavedTabGroupModelListener::OnTabStripModelChanged(
     }
     case TabStripModelChange::kSelectionOnly: {
       if (selection.active_tab_changed()) {
-        CHECK(selection.new_tab)
+        tabs::TabInterface* const new_tab = selection.new_state.active_tab();
+        CHECK(new_tab)
             << "Selection change detected but no new tab was selected.";
         service_->OnTabSelected(
-            /*group_id=*/selection.new_tab->GetGroup(),
-            /*tab_id=*/selection.new_tab->GetHandle().raw_value(),
-            /*title=*/selection.new_tab->GetContents()->GetTitle());
+            /*group_id=*/new_tab->GetGroup(),
+            /*tab_id=*/selection.new_state.active_tab_handle().raw_value(),
+            /*title=*/new_tab->GetContents()->GetTitle());
       }
       return;
     }

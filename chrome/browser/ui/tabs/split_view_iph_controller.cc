@@ -64,7 +64,7 @@ void SplitViewIphController::OnTabStripModelChanged(
   }
 
   if (selection.active_tab_changed()) {
-    tabs::TabInterface* const active_tab = selection.new_tab;
+    tabs::TabInterface* const active_tab = selection.new_state.active_tab();
     if (!active_tab) {
       return;
     }

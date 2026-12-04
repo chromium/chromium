@@ -142,8 +142,6 @@ TabStripSelectionChange::TabStripSelectionChange(
     const ui::ListSelectionModel& selection_model)
     : old_state(state.AsDetached()),
       new_state(old_state),
-      old_tab(old_state.active_tab()),
-      new_tab(old_tab),
       old_model(selection_model),
       new_model(selection_model) {}
 
