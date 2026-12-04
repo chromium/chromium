@@ -577,6 +577,11 @@ inline constexpr char kVoiceTypingHotkey[] = "browser.voice_typing_hotkey";
 inline constexpr char kVoiceTypingPressAndHoldHotkey[] =
     "browser.voice_typing_press_and_hold_hotkey";
 
+// Boolean pref indicating whether Dictation should use the on-device speech
+// recognition model.
+inline constexpr char kVoiceTypingOnDeviceEnabled[] =
+    "browser.voice_typing_on_device_enabled";
+
 // Comma separated list of domain names (e.g. "google.com,school.edu").
 // When this pref is set, the user will be able to access Google Apps
 // only using an account that belongs to one of the domains from this pref.

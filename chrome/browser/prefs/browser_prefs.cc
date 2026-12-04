@@ -2297,6 +2297,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
   // official Dictation shortcuts are finalized.
   registry->RegisterStringPref(prefs::kVoiceTypingPressAndHoldHotkey,
                                "Ctrl+Shift+Alt+D");
+  registry->RegisterBooleanPref(prefs::kVoiceTypingOnDeviceEnabled, false);
 
 #if !BUILDFLAG(IS_ANDROID)
   indigo::prefs::RegisterProfilePrefs(registry);

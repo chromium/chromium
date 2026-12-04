@@ -10,10 +10,13 @@
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/speech/on_device_speech_recognition_util.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/web_ui.h"
+#include "media/mojo/mojom/speech_recognizer.mojom-shared.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/accelerators/command.h"
 
@@ -41,6 +44,14 @@ void DictationHandler::RegisterMessages() {
       base::BindRepeating(
           &DictationHandler::HandleSetDictationPressAndHoldShortcut,
           base::Unretained(this)));
+  web_ui()->RegisterMessageCallback(
+      "getOnDeviceModelSupported",
+      base::BindRepeating(&DictationHandler::HandleGetOnDeviceModelSupported,
+                          base::Unretained(this)));
+}
+
+void DictationHandler::OnJavascriptDisallowed() {
+  weak_ptr_factory_.InvalidateWeakPtrs();
 }
 
 void DictationHandler::HandleGetDictationShortcut(const base::ListValue& args) {
@@ -59,6 +70,27 @@ void DictationHandler::HandleGetDictationPressAndHoldShortcut(
 void DictationHandler::HandleSetDictationPressAndHoldShortcut(
     const base::ListValue& args) {
   HandleSetShortcutForPref(args, prefs::kVoiceTypingPressAndHoldHotkey);
+}
+
+void DictationHandler::HandleGetOnDeviceModelSupported(
+    const base::ListValue& args) {
+  CHECK_EQ(1U, args.size());
+  const std::string& callback_id = args[0].GetString();
+  AllowJavascript();
+
+  speech::GetOnDeviceSpeechRecognitionAvailabilityStatusAsync(
+      Profile::FromWebUI(web_ui()), g_browser_process->GetApplicationLocale(),
+      media::mojom::SpeechRecognitionQuality::kDictation,
+      base::BindOnce(&DictationHandler::OnGetOnDeviceModelSupported,
+                     weak_ptr_factory_.GetWeakPtr(), callback_id));
+}
+
+void DictationHandler::OnGetOnDeviceModelSupported(
+    const std::string& callback_id,
+    media::mojom::AvailabilityStatus status) {
+  ResolveJavascriptCallback(
+      base::Value(callback_id),
+      base::Value(status != media::mojom::AvailabilityStatus::kUnavailable));
 }
 
 void DictationHandler::HandleGetShortcutForPref(const base::ListValue& args,

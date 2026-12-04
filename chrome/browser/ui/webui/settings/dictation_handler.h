@@ -5,15 +5,18 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_SETTINGS_DICTATION_HANDLER_H_
 #define CHROME_BROWSER_UI_WEBUI_SETTINGS_DICTATION_HANDLER_H_
 
+#include <string>
 #include <string_view>
 
+#include "base/memory/weak_ptr.h"
 #include "base/values.h"
 #include "chrome/browser/ui/webui/settings/settings_page_ui_handler.h"
+#include "media/mojo/mojom/speech_recognizer.mojom-shared.h"
 
 namespace settings {
 
 // WebUI message handler for Dictation settings.
-// Handles requests to set and validate the Dictation shortcut hotkey.
+// Handles shortcut hotkey configuration and on-device model support checks.
 class DictationHandler : public SettingsPageUIHandler {
  public:
   DictationHandler();
@@ -24,17 +27,22 @@ class DictationHandler : public SettingsPageUIHandler {
   // SettingsPageUIHandler implementation.
   void RegisterMessages() override;
   void OnJavascriptAllowed() override {}
-  void OnJavascriptDisallowed() override {}
+  void OnJavascriptDisallowed() override;
 
  private:
   void HandleGetDictationShortcut(const base::ListValue& args);
   void HandleSetDictationShortcut(const base::ListValue& args);
   void HandleGetDictationPressAndHoldShortcut(const base::ListValue& args);
   void HandleSetDictationPressAndHoldShortcut(const base::ListValue& args);
+  void HandleGetOnDeviceModelSupported(const base::ListValue& args);
+  void OnGetOnDeviceModelSupported(const std::string& callback_id,
+                                   media::mojom::AvailabilityStatus status);
   void HandleGetShortcutForPref(const base::ListValue& args,
                                 std::string_view pref_name);
   void HandleSetShortcutForPref(const base::ListValue& args,
                                 std::string_view pref_name);
+
+  base::WeakPtrFactory<DictationHandler> weak_ptr_factory_{this};
 };
 
 }  // namespace settings

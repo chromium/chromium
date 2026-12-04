@@ -72,6 +72,10 @@ extern const base::FeatureParam<base::TimeDelta>
 extern const base::FeatureParam<base::TimeDelta>
     kDictationSharedHotkeyPressAndHoldThreshold;
 
+// Enables the "Use on-device model" setting toggle in
+// chrome://settings/ai/dictation.
+BASE_DECLARE_FEATURE(kDictationOnDeviceSetting);
+
 }  // namespace dictation
 
 #endif  // CHROME_BROWSER_DICTATION_FEATURES_H_

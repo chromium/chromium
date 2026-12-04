@@ -1408,6 +1408,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
   (*s_allowlist)[prefs::kVoiceTypingHotkey] = settings_api::PrefType::kString;
   (*s_allowlist)[prefs::kVoiceTypingPressAndHoldHotkey] =
       settings_api::PrefType::kString;
+  (*s_allowlist)[prefs::kVoiceTypingOnDeviceEnabled] =
+      settings_api::PrefType::kBoolean;
 
   return *s_allowlist;
 }

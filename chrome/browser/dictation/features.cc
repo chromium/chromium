@@ -50,4 +50,6 @@ const base::FeatureParam<base::TimeDelta>
                                                 "shared_hotkey_hold_threshold",
                                                 base::Milliseconds(500)};
 
+BASE_FEATURE(kDictationOnDeviceSetting, base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace dictation
