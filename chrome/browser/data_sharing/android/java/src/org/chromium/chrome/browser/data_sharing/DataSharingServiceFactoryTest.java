@@ -20,7 +20,6 @@ import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.components.data_sharing.DataSharingService;
@@ -54,7 +53,7 @@ public class DataSharingServiceFactoryTest {
                 () -> {
                     DataSharingService dataSharingService =
                             DataSharingServiceFactory.getForProfile(
-                                    ProfileManager.getLastUsedRegularProfile());
+                                    mActivityTestRule.getProfile(/* incognito= */ false));
                     Assert.assertTrue(dataSharingService.isEmptyService());
                 });
     }
@@ -79,7 +78,7 @@ public class DataSharingServiceFactoryTest {
                     public void run() {
                         DataSharingService dataSharingService =
                                 DataSharingServiceFactory.getForProfile(
-                                        ProfileManager.getLastUsedRegularProfile());
+                                        mActivityTestRule.getProfile(/* incognito= */ false));
                         Assert.assertFalse(dataSharingService.isEmptyService());
 
                         // TODO(ssid): Add tests with SDK delegate once available.
@@ -161,7 +160,7 @@ public class DataSharingServiceFactoryTest {
                     public void run() {
                         DataSharingService dataSharingService =
                                 DataSharingServiceFactory.getForProfile(
-                                        ProfileManager.getLastUsedRegularProfile());
+                                        mActivityTestRule.getProfile(/* incognito= */ false));
                         Assert.assertTrue(dataSharingService.isEmptyService());
                     }
                 });
