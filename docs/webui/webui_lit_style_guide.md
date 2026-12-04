@@ -356,10 +356,9 @@ ${this.items.map(item => html`...`)}
 ### Formatting
 
 A [Lit template formatter](../../ui/webui/resources/tools/lit_template_formatter/README.md)
-is currently being rolled out on an opt-in basis to format `.html.ts` template
-files via `git cl format`. Developers can either opt in for their folders (by
-adding a `.style.lit_template_formatter` file to the folder) or run the
-formatter manually on individual `.html.ts` files:
+runs automatically by default to format `.html.ts` template files via
+`git cl format`. Developers can also run the formatter manually on individual
+`.html.ts` files:
 
 ```bash
 ./third_party/node/linux/node-linux-x64/bin/node \

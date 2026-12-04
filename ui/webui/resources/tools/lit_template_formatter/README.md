@@ -7,10 +7,9 @@ This tool is designed to format these template files such that the HTML
 template strings comply with the Chromium HTML style guide, while the surrounding
 TypeScript is formatted by clang-format.
 
-The tool is currently in beta, and is *not* run automatically via `git cl format`.
-It is checked in to allow further development and to enable developers to run
-the tool manually as desired to reduce time spent doing tedious HTML template
-formatting.
+This tool runs automatically by default on `.html.ts` files via
+`git cl format` and presubmit (`CheckPatchFormatted`). Developers can also run
+the tool manually as needed.
 
 ## Known limitations
 
@@ -73,7 +72,17 @@ automatically wrapped with wrapped lines indented +4 from the first line.
 with `clang-format` and then places the formatted HTML template string back
 into the formatted file.
 
-## Disabling Formatting for Selected Blocks
+## Disabling Formatting
+
+### Directory or Invocation Opt-Out
+
+To opt a directory out of automatic `.html.ts` formatting in `git cl format`,
+place a `.style.lit_template_formatter` file containing `DisableFormat: true`
+in that directory (or an ancestor directory). You can also pass
+`--no-lit-template-formatter` to `git cl format` to skip formatting `.html.ts`
+files for a single invocation.
+
+### Selected HTML Blocks
 
 Developers can opt out of automated structural formatting for specific sections
 by wrapping target blocks inside lit-template-format-off/on comments:
