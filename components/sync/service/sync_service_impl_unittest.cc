@@ -800,6 +800,11 @@ TEST_F(SyncServiceImplTest,
 TEST_F(
     SyncServiceImplTest,
     AddressesSyncShouldBeDisabledForNewlySigninUsersWithAlreadyCustomPassphraseSet) {
+#if BUILDFLAG(IS_CHROMEOS)
+  base::test::ScopedFeatureList scoped_feature_list{
+      syncer::kSyncEnableContactInfoDataTypeForCustomPassphraseUsers};
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
   // Sign-in.
   SignInWithoutSyncConsent();
   // Registering CONTACT_INFO which includes addresses.
