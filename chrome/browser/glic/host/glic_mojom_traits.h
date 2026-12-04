@@ -158,6 +158,10 @@ struct StructTraits<glic::mojom::DriveFileSelectionDataView,
       const glic::GlicDriveFileSelection& input) {
     return input.resource_key;
   }
+  static std::optional<double> video_duration_sec(
+      const glic::GlicDriveFileSelection& input) {
+    return input.video_duration_sec;
+  }
 
   static bool Read(glic::mojom::DriveFileSelectionDataView data,
                    glic::GlicDriveFileSelection* out);

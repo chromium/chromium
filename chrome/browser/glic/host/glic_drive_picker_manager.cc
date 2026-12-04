@@ -391,6 +391,7 @@ void GlicDrivePickerManager::OnSelection(
     selection.mime_type = std::move(sanitized->mime_type);
     selection.size_bytes = sanitized->size_bytes;
     selection.resource_key = std::move(sanitized->resource_key);
+    selection.video_duration_sec = sanitized->video_duration_sec;
     result.push_back(std::move(selection));
   }
 

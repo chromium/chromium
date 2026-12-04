@@ -26,6 +26,8 @@ struct DriveFile {
   // The URL of the thumbnail of the file, only populated if the file is an
   // image.
   url.mojom.Url? thumbnail_url;
+  // The duration of a video file in seconds, when reported by Drive.
+  double? video_duration_sec;
 };
 
 // Error states for the Drive Picker flow.

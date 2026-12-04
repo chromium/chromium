@@ -15,6 +15,7 @@ suite('DrivePickerSanitizerTest', function() {
     RESOURCE_KEY: 'resourceKey',
     THUMBNAIL_URL: 'thumbnailUrl',
     ICON_URL: 'iconUrl',
+    DURATION: 'duration',
   };
   const allowedTypes = new Set(['document', 'file', 'photo', 'video']);
 
@@ -280,6 +281,44 @@ suite('DrivePickerSanitizerTest', function() {
         doc as Record<string, unknown>, pickerKeys, null, allowedTypes);
 
     assertEquals(null, sanitized.resourceKey);
+  });
+
+  test('SanitizesVideoDurationSec', function() {
+    const validDoc = {
+      id: 'valid-video',
+      mimeType: 'video/mp4',
+      name: 'clip.mp4',
+      type: 'video',
+      sizeBytes: 1024,
+      duration: 3660.5,
+    };
+    assertEquals(
+        3660.5,
+        DrivePickerSanitizer
+            .sanitizeDocument(
+                validDoc as Record<string, unknown>, pickerKeys, null,
+                allowedTypes)
+            .videoDurationSec);
+
+    const zeroDoc = {...validDoc, duration: 0};
+    assertEquals(
+        0,
+        DrivePickerSanitizer
+            .sanitizeDocument(
+                zeroDoc as Record<string, unknown>, pickerKeys, null,
+                allowedTypes)
+            .videoDurationSec);
+
+    for (const invalid of [-1, Number.NaN, Number.POSITIVE_INFINITY, '60']) {
+      const invalidDoc = {...validDoc, duration: invalid};
+      assertEquals(
+          null,
+          DrivePickerSanitizer
+              .sanitizeDocument(
+                  invalidDoc as Record<string, unknown>, pickerKeys, null,
+                  allowedTypes)
+              .videoDurationSec);
+    }
   });
 
   test('SanitizeThumbnailUrlHelper_ValidUrls', function() {

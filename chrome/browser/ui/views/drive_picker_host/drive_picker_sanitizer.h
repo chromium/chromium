@@ -26,6 +26,7 @@ struct SanitizedDriveFileData {
   std::optional<std::string> resource_key;
   std::optional<GURL> thumbnail_url;
   std::optional<GURL> icon_url;
+  std::optional<double> video_duration_sec;
 };
 
 /**

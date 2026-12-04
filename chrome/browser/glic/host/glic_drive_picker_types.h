@@ -40,6 +40,7 @@ struct GlicDriveFileSelection {
   std::string mime_type;
   uint64_t size_bytes = 0;
   std::optional<std::string> resource_key;
+  std::optional<double> video_duration_sec;
 };
 
 }  // namespace glic

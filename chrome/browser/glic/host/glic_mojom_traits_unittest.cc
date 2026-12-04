@@ -22,6 +22,7 @@ TEST(GlicMojomTraitsTest, DriveFileSelectionRoundTrip) {
   input.mime_type = "application/pdf";
   input.size_bytes = 4096;
   input.resource_key = "rk-1";
+  input.video_duration_sec = 3660.5;
 
   GlicDriveFileSelection output;
   ASSERT_TRUE(mojo::test::SerializeAndDeserialize<mojom::DriveFileSelection>(
@@ -38,10 +39,12 @@ TEST(GlicMojomTraitsTest, DriveFileSelectionWithoutResourceKey) {
 
   GlicDriveFileSelection output;
   output.resource_key = "stale";
+  output.video_duration_sec = 12.5;
   ASSERT_TRUE(mojo::test::SerializeAndDeserialize<mojom::DriveFileSelection>(
       input, output));
   EXPECT_EQ(output, input);
   EXPECT_EQ(output.resource_key, std::nullopt);
+  EXPECT_EQ(output.video_duration_sec, std::nullopt);
 }
 
 TEST(GlicMojomTraitsTest, DrivePickerResultErrorReasonRoundTrip) {

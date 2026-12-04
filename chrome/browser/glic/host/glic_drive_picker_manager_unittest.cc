@@ -90,7 +90,8 @@ DriveFilePtr MakeValidDriveFile(
     const std::string& name = "Report.pdf",
     const std::string& mime_type = "application/pdf",
     uint64_t size_bytes = 1024,
-    std::optional<std::string> resource_key = std::nullopt) {
+    std::optional<std::string> resource_key = std::nullopt,
+    std::optional<double> video_duration_sec = std::nullopt) {
   auto file = DriveFile::New();
   file->id = id;
   file->name = name;
@@ -98,6 +99,7 @@ DriveFilePtr MakeValidDriveFile(
   file->type = "document";
   file->size_bytes = size_bytes;
   file->resource_key = std::move(resource_key);
+  file->video_duration_sec = video_duration_sec;
   return file;
 }
 
@@ -422,8 +424,8 @@ TEST_F(GlicDrivePickerManagerTest, SelectionSuccessReturnsSanitizedFiles) {
   OpenPicker(base::UnguessableToken::Create(), future);
 
   std::vector<DriveFilePtr> files;
-  files.push_back(
-      MakeValidDriveFile("file_1", "Spec.pdf", "application/pdf", 2048, "rk1"));
+  files.push_back(MakeValidDriveFile("file_1", "Spec.pdf", "application/pdf",
+                                     2048, "rk1", 3660.5));
   files.push_back(MakeValidDriveFile("file_2", "Doc",
                                      "application/vnd.google-apps.document", 0,
                                      std::nullopt));
@@ -437,9 +439,11 @@ TEST_F(GlicDrivePickerManagerTest, SelectionSuccessReturnsSanitizedFiles) {
   EXPECT_EQ((*result)[0].mime_type, "application/pdf");
   EXPECT_EQ((*result)[0].size_bytes, 2048u);
   EXPECT_EQ((*result)[0].resource_key, "rk1");
+  EXPECT_EQ((*result)[0].video_duration_sec, 3660.5);
   EXPECT_EQ((*result)[1].id, "file_2");
   EXPECT_EQ((*result)[1].size_bytes, 0u);
   EXPECT_EQ((*result)[1].resource_key, std::nullopt);
+  EXPECT_EQ((*result)[1].video_duration_sec, std::nullopt);
   EXPECT_FALSE(manager_->IsPickerActiveForTesting());
   ExpectOutcome(GlicDrivePickerOutcome::kFilesPicked);
 }

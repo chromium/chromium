@@ -43,6 +43,7 @@ bool StructTraits<glic::mojom::DriveFileSelectionDataView,
     return false;
   }
   out->size_bytes = data.size_bytes();
+  out->video_duration_sec = data.video_duration_sec();
   return true;
 }
 
