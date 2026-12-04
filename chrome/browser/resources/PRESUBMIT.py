@@ -12,30 +12,6 @@ ACTION_XML_PATH = '../../../tools/metrics/actions/actions.xml'
 PRESUBMIT_VERSION = '2.0.0'
 
 
-def CheckIconNames(input_api, output_api):
-  import sys
-
-  old_sys_path = sys.path[:]
-  try:
-    sys.path.append(
-      input_api.os_path.join(
-        input_api.PresubmitLocalPath(),
-        '..',
-        '..',
-        '..',
-        'tools',
-        'resources',
-        'icon_checker',
-      )
-    )
-    import icon_checker
-
-    affected_icons = icon_checker.ExtractIconsFromHtml(input_api)
-    return icon_checker.CheckIcons(input_api, output_api, affected_icons)
-  finally:
-    sys.path = old_sys_path
-
-
 def InternalCheckUserActionUpdate(input_api, output_api, action_xml_path):
   """Checks if any new user action has been added."""
   if any(
@@ -127,96 +103,38 @@ def IsBoolean(new_content_lines, metric_name, input_api):
   )
 
 
-def CheckHtml(input_api, output_api):
-  return input_api.canned_checks.CheckLongLines(
-    input_api, output_api, 80, lambda x: x.LocalPath().endswith('.html')
-  )
+def CheckWebUI(input_api, output_api):
+  import sys
 
-
-def CheckSvgsOptimized(input_api, output_api):
-  results = []
+  old_sys_path = sys.path[:]
   try:
-    import sys
-
-    old_sys_path = sys.path[:]
     cwd = input_api.PresubmitLocalPath()
-    sys.path += [input_api.os_path.join(cwd, '..', '..', '..', 'tools')]
-    from resources import svgo_presubmit
-
-    results += svgo_presubmit.CheckOptimized(input_api, output_api)
-  finally:
-    sys.path = old_sys_path
-  return results
-
-
-def _ImportWebDevStyle(input_api):
-  try:
-    import sys
-
-    old_sys_path = sys.path[:]
-    cwd = input_api.PresubmitLocalPath()
-    sys.path += [input_api.os_path.join(cwd, '..', '..', '..', 'tools')]
+    sys.path.append(input_api.os_path.join(cwd, '..', '..', '..', 'tools'))
     from web_dev_style import presubmit_support
+
+    return presubmit_support.CheckWebUI(
+      input_api,
+      output_api,
+      js_excluded_paths=[
+        'chrome/browser/resources/chromeos/',
+        # TODO(crbug.com/403113291): Migrate incognito_navigation_blocked_page
+        # to TypeScript and remove exception.
+        (
+          'chrome/browser/resources/enterprise/'
+          'incognito_navigation_blocked_page/'
+        ),
+        'chrome/browser/resources/gaia_auth_host/',
+        'chrome/browser/resources/hangout_services/',
+        'chrome/browser/resources/inspect/',
+        'chrome/browser/resources/net_internals/',
+        'chrome/browser/resources/network_speech_synthesis/',
+        'chrome/browser/resources/new_tab_page_incognito_guest/',
+        'chrome/browser/resources/reading_mode_gdocs_helper/',
+      ],
+      polymer_excluded_paths=[
+        'chrome/browser/resources/ash/',
+        'chrome/browser/resources/chromeos/',
+      ],
+    )
   finally:
     sys.path = old_sys_path
-  return presubmit_support
-
-
-def CheckWebDevStyle(input_api, output_api):
-  presubmit_support = _ImportWebDevStyle(input_api)
-  return presubmit_support.CheckStyle(input_api, output_api)
-
-
-def CheckNoNewJs(input_api, output_api):
-  EXCLUDED_PATHS = [
-    'chrome/browser/resources/bluetooth_internals/',
-    'chrome/browser/resources/chromeos/',
-    'chrome/browser/resources/device_log/',
-    # TODO(crbug.com/403113291): Migrate incognito_navigation_blocked_page to
-    # TypeScript and remove exception.
-    'chrome/browser/resources/enterprise/incognito_navigation_blocked_page/',
-    'chrome/browser/resources/gaia_auth_host/',
-    'chrome/browser/resources/hangout_services/',
-    'chrome/browser/resources/inspect/',
-    'chrome/browser/resources/net_internals/',
-    'chrome/browser/resources/network_speech_synthesis/',
-    'chrome/browser/resources/new_tab_page_incognito_guest/',
-    'chrome/browser/resources/reading_mode_gdocs_helper/',
-  ]
-
-  normalized_excluded_paths = []
-  for path in EXCLUDED_PATHS:
-    normalized_excluded_paths.append(input_api.os_path.normpath(path))
-
-  def excluded_path(f):
-    for path in normalized_excluded_paths:
-      if f.LocalPath().startswith(path) or '.eslintrc.js' in f.LocalPath():
-        return True
-    return False
-
-  presubmit_support = _ImportWebDevStyle(input_api)
-  return presubmit_support.DisallowNewJsFiles(
-    input_api, output_api, lambda f: not excluded_path(f)
-  )
-
-
-def CheckNoNewPolymer(input_api, output_api):
-  EXCLUDED_PATHS = [
-    'chrome/browser/resources/ash/',
-    'chrome/browser/resources/chromeos/',
-  ]
-
-  normalized_excluded_paths = []
-  for path in EXCLUDED_PATHS:
-    normalized_excluded_paths.append(input_api.os_path.normpath(path))
-
-  def excluded_path(f):
-    for path in normalized_excluded_paths:
-      if f.LocalPath().startswith(path):
-        return True
-    return False
-
-  presubmit_support = _ImportWebDevStyle(input_api)
-  return presubmit_support.DisallowNewPolymerElements(
-    input_api, output_api, lambda f: not excluded_path(f)
-  )

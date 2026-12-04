@@ -4,18 +4,6 @@
 
 PRESUBMIT_VERSION = '2.0.0'
 
-def CheckIconNames(input_api, output_api):
-  import sys
-  old_sys_path = sys.path[:]
-  try:
-    sys.path.append(
-        input_api.os_path.join(input_api.PresubmitLocalPath(), '..', '..', '..',
-                               'tools', 'resources', 'icon_checker'))
-    import icon_checker
-    affected_icons = icon_checker.ExtractIconsFromHtml(input_api)
-    return icon_checker.CheckIcons(input_api, output_api, affected_icons)
-  finally:
-    sys.path = old_sys_path
 
 def CheckForTranslations(input_api, output_api):
   shared_keywords = ['i18n(']
@@ -43,91 +31,53 @@ def CheckForTranslations(input_api, output_api):
 
     for lnum, line in f.ChangedContents():
       if any(line for keyword in keywords if keyword in line):
-        errors.append("%s:%d\n%s" % (f.LocalPath(), lnum, line))
+        errors.append('%s:%d\n%s' % (f.LocalPath(), lnum, line))
 
   if not errors:
     return []
 
-  return [output_api.PresubmitError("\n".join(errors) + """
+  return [
+    output_api.PresubmitError(
+      '\n'.join(errors)
+      + """
 
 Don't embed translations directly in shared UI code. Instead, inject your
 translation from the place using the shared code. For an example: see
-<cr-dialog>#closeText (http://bit.ly/2eLEsqh).""")]
+<cr-dialog>#closeText (http://bit.ly/2eLEsqh)."""
+    )
+  ]
 
 
-def CheckSvgsOptimized(input_api, output_api):
-  results = []
+def CheckWebUI(input_api, output_api):
+  import sys
+
+  old_sys_path = sys.path[:]
   try:
-    import sys
-    old_sys_path = sys.path[:]
     cwd = input_api.PresubmitLocalPath()
-    sys.path += [input_api.os_path.join(cwd, '..', '..', '..', 'tools')]
-    from resources import svgo_presubmit
-    results += svgo_presubmit.CheckOptimized(input_api, output_api)
-  finally:
-    sys.path = old_sys_path
-  return results
-
-
-def CheckWebDevStyle(input_api, output_api):
-  results = []
-  try:
-    import sys
-    old_sys_path = sys.path[:]
-    cwd = input_api.PresubmitLocalPath()
-    sys.path += [input_api.os_path.join(cwd, '..', '..', '..', 'tools')]
+    sys.path.append(input_api.os_path.join(cwd, '..', '..', '..', 'tools'))
     from web_dev_style import presubmit_support
-    results += presubmit_support.CheckStyle(input_api, output_api)
+
+    return presubmit_support.CheckWebUI(
+      input_api,
+      output_api,
+      # Ignore legacy files from the js/ subfolder along with tools/.
+      js_excluded_paths=[
+        'ui/webui/resources/js/ios/',
+        'ui/webui/resources/js/load_time_data_deprecated.js',
+        'ui/webui/resources/tools/',
+      ],
+      # These files are needed for testing Polymer specific ESLint rules in
+      # ui/webui/resources/tools/eslint/webui_eslint_plugin.ts.
+      polymer_excluded_paths=[
+        (
+          'ui/webui/resources/tools/tests/eslint_ts/'
+          'with_webui_plugin_polymer_property_class_member_violations.ts'
+        ),
+        (
+          'ui/webui/resources/tools/tests/eslint_ts/'
+          'with_webui_plugin_polymer_violations.ts'
+        ),
+      ],
+    )
   finally:
     sys.path = old_sys_path
-  return results
-
-def CheckNoDisallowedJS(input_api, output_api):
-  # Ignore legacy files from the js/ subfolder along with tools/.
-  EXCLUDE_PATH_PREFIXES = [
-    'ui/webui/resources/js/ios/',
-    'ui/webui/resources/js/load_time_data_deprecated.js',
-    'ui/webui/resources/tools/',
-  ]
-
-  normalized_excluded_prefixes = []
-  for path in EXCLUDE_PATH_PREFIXES:
-    normalized_excluded_prefixes.append(input_api.os_path.normpath(path))
-
-  # Also exempt any externs or eslint files, which must be in JS.
-  EXCLUDE_PATH_SUFFIXES = [
-    '_externs.js',
-  ]
-
-  def allow_js(f):
-    path = f.LocalPath()
-    for prefix in normalized_excluded_prefixes:
-      if path.startswith(prefix):
-        return True
-    for suffix in EXCLUDE_PATH_SUFFIXES:
-      if path.endswith(suffix):
-        return True
-    return False
-
-  from web_dev_style import presubmit_support
-  return presubmit_support.DisallowNewJsFiles(input_api, output_api,
-                                              lambda f: not allow_js(f))
-
-
-def CheckNoNewPolymer(input_api, output_api):
-  IGNORE_FILES = [
-    # These files are needed for testing Polymer specific ESLint rules in
-    # ui/webui/resources/tools/webui_eslint_plugin.js.
-    'ui/webui/resources/tools/tests/eslint_ts/'
-    'with_webui_plugin_polymer_property_class_member_violations.ts',
-    'ui/webui/resources/tools/tests/eslint_ts/'
-    'with_webui_plugin_polymer_violations.ts',
-  ]
-
-  def ignore_filter(affected_file):
-    return affected_file.LocalPath().replace("\\", "/") not in IGNORE_FILES
-
-  from web_dev_style import presubmit_support
-  return presubmit_support.DisallowNewPolymerElements(
-      input_api, output_api, file_filter=ignore_filter)
-

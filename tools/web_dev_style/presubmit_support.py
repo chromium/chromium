@@ -58,3 +58,65 @@ def DisallowNewPolymerElements(
   return added_polymer_imports_check.AddedPolymerImportsCheck(
     input_api, output_api, file_filter=file_filter
   )
+
+
+def CheckWebUI(
+  input_api,
+  output_api,
+  *,
+  js_excluded_paths=(),
+  polymer_excluded_paths=(),
+  check_svgs=True,
+  check_style=True,
+):
+  """Runs the standard suite of Chromium WebUI presubmit checks."""
+  import os
+  import sys
+
+  results = []
+  tools_dir = os.path.normpath(os.path.join(os.path.dirname(__file__), '..'))
+
+  results += input_api.canned_checks.CheckLongLines(
+    input_api, output_api, 80, lambda x: x.LocalPath().endswith('.html')
+  )
+
+  old_sys_path = sys.path[:]
+  try:
+    sys.path.append(os.path.join(tools_dir, 'resources', 'icon_checker'))
+    import icon_checker
+
+    affected_icons = icon_checker.ExtractIconsFromHtml(input_api)
+    results += icon_checker.CheckIcons(input_api, output_api, affected_icons)
+  finally:
+    sys.path = old_sys_path
+
+  if check_svgs:
+    old_sys_path = sys.path[:]
+    try:
+      sys.path.append(tools_dir)
+      from resources import svgo_presubmit
+
+      results += svgo_presubmit.CheckOptimized(input_api, output_api)
+    finally:
+      sys.path = old_sys_path
+
+  if check_style:
+    results += CheckStyle(input_api, output_api)
+
+  def js_excluded(f):
+    path = f.UnixLocalPath()
+    return any(path.startswith(p) for p in js_excluded_paths)
+
+  results += DisallowNewJsFiles(
+    input_api, output_api, lambda f: not js_excluded(f)
+  )
+
+  def polymer_excluded(f):
+    path = f.UnixLocalPath()
+    return any(path.startswith(p) for p in polymer_excluded_paths)
+
+  results += DisallowNewPolymerElements(
+    input_api, output_api, lambda f: not polymer_excluded(f)
+  )
+
+  return results
