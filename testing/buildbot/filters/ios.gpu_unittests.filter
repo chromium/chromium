@@ -2,6 +2,8 @@
 # feature was disabled.
 -GpuChannelExitForContextLostTest.CreateFailsDuringLostContextShutdown_1
 -GpuChannelExitForContextLostTest.CreateFailsDuringLostContextShutdown_2
+-GpuChannelTest.AddReferenceFailsWhenSharedContextLost
+-GpuChannelTest.AddReferenceMakesSharedContextCurrent
 -GpuChannelTest.CreateLowPriorityCommandBuffer
 -GpuChannelTest.CreateOffscreenCommandBuffer
 -GpuChannelTest.CreateSharedImageWithNullBufferRejected
