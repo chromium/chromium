@@ -1552,8 +1552,9 @@ void BrowserProcessImpl::CreateNetworkQualityObserver() {
 void BrowserProcessImpl::OnKeepAliveRestartStateChanged(bool can_restart) {}
 
 void BrowserProcessImpl::CreateProfileManager() {
-  CHECK(!created_profile_manager_ && !profile_manager_,
-        base::NotFatalUntil::M162);
+  // TODO(crbug.com/592176425): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!created_profile_manager_ && !profile_manager_);
   created_profile_manager_ = true;
 
   base::FilePath user_data_dir;
