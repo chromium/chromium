@@ -134,6 +134,8 @@ chromium-metrics-reviews@google.com.
   <int value="71" label="Contextual tasks citation not found"/>
   <int value="72" label="TTC safety blocked error"/>
   <int value="73" label="Indigo Web &amp; App Activity off"/>
+  <int value="74"
+      label="Enterprise network request monitored disclaimer toast"/>
 </enum>
 
 <!-- LINT.ThenChange(/chrome/browser/ui/toasts/api/toast_id.h:ToastId) -->

@@ -27,6 +27,9 @@
   <message name="IDS_ENTERPRISE_COPY_MONITORED_TOAST_BODY" desc="Text displayed on a toast notification when a user copies content that is monitored or kept within managed Chrome by organization policy.">
     Your organization monitors copying
   </message>
+  <message name="IDS_ENTERPRISE_NETWORK_REQUEST_MONITORED_TOAST_BODY" desc="Text displayed on a toast notification on the first page in a browser session that can trigger network traffic monitoring by organization policy.">
+    Your organization monitors network traffic
+  </message>
 
   <!-- Data Controls dialog strings -->
   <message name="IDS_DATA_CONTROLS_CLIPBOARD_PASTE_BLOCK_TITLE" desc="Text displayed at the top of a dialog telling the user their clipboard paste (ctrl-v) has been blocked by their admin.">

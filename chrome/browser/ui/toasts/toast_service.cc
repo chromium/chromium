@@ -760,6 +760,12 @@ void ToastService::RegisterToasts() {
           vector_icons::kDomainIcon,
           IDS_DEEP_SCANNING_DIALOG_UPLOAD_FAIL_CLOSED_MESSAGE)
           .Build());
+  toast_registry_->RegisterToast(
+      ToastId::kEnterpriseNetworkRequestMonitoringDisclaimer,
+      ToastSpecification::Builder(
+          vector_icons::kDomainIcon,
+          IDS_ENTERPRISE_NETWORK_REQUEST_MONITORED_TOAST_BODY)
+          .Build());
 #endif
   if (base::FeatureList::IsEnabled(dictation::kDictation)) {
     toast_registry_->RegisterToast(
