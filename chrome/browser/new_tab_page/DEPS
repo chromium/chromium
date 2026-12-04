@@ -91,4 +91,8 @@ specific_include_rules = {
   ".*_unittest\\.cc": test_rules,
   ".*_browsertest\\.cc": test_rules,
   ".*_interactive_uitest\\.cc": test_rules,
+  "chrome_colors_service_browsertest\\.cc": [
+    "+chrome/browser/chrome_browser_main.h",
+    "+chrome/browser/chrome_browser_main_extra_parts.h",
+  ],
 }

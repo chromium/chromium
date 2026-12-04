@@ -4,9 +4,13 @@
 
 #include "chrome/browser/new_tab_page/chrome_colors/chrome_colors_service.h"
 
+#include <memory>
+
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "chrome/browser/chrome_browser_main.h"
+#include "chrome/browser/chrome_browser_main_extra_parts.h"
 #include "chrome/browser/new_tab_page/chrome_colors/chrome_colors_factory.h"
 #include "chrome/browser/new_tab_page/chrome_colors/chrome_colors_util.h"
 #include "chrome/browser/new_tab_page/chrome_colors/generated_colors_info.h"
@@ -22,9 +26,27 @@
 #include "ui/base/mojom/themes.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 
+namespace {
+
+class ChromeColorsFactoryRegistration : public ChromeBrowserMainExtraParts {
+ public:
+  void PreProfileInit() override {
+    // Register this test-only factory after its dependencies are initialized.
+    chrome_colors::ChromeColorsFactory::GetInstance();
+  }
+};
+
+}  // namespace
+
 class TestChromeColorsService : public InProcessBrowserTest {
  protected:
   TestChromeColorsService() = default;
+
+  void CreatedBrowserMainParts(content::BrowserMainParts* parts) override {
+    InProcessBrowserTest::CreatedBrowserMainParts(parts);
+    static_cast<ChromeBrowserMainParts*>(parts)->AddParts(
+        std::make_unique<ChromeColorsFactoryRegistration>());
+  }
 
   void SetUpOnMainThread() override {
     InProcessBrowserTest::SetUpOnMainThread();
