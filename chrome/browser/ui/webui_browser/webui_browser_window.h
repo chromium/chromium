@@ -9,6 +9,7 @@
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/bookmarks/bookmark_bar.h"
 #include "chrome/browser/ui/bookmarks/bookmark_bar_controller.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -227,8 +228,6 @@ class WebUIBrowserWindow : public BrowserWindow,
   BrowserWindowInterface* browser() { return browser_.get(); }
   views::Widget* widget() { return widget_.get(); }
 
-  void PaintAsActiveChangedForTesting() { PaintAsActiveChanged(); }
-
   gfx::Rect GetContentsBoundsInScreen() const;
 
  protected:
@@ -272,10 +271,12 @@ class WebUIBrowserWindow : public BrowserWindow,
       const;
 
   // Called when the widget's ShouldPaintAsActive() state changes.
-  // Unlike OnWidgetActivationChanged(), this correctly handles child widget
-  // activation (e.g., modal dialogs) by not marking the browser inactive
-  // when a child widget takes focus.
   void PaintAsActiveChanged();
+
+  // Called when the widget's IsTreeActive() state changes. Accounts for child
+  // widget focus (e.g., modal dialogs) without treating platform paint-only
+  // hints as logical browser activation.
+  void TreeActiveChanged();
 
   void EnsureActiveTabHasNonZeroSize();
 
@@ -306,14 +307,14 @@ class WebUIBrowserWindow : public BrowserWindow,
   std::unique_ptr<ui::ScopedUnownedUserData<ExtensionsContainer>>
       scoped_extensions_container_user_data_;
 
-  // Subscription for paint-as-active changes on the widget. Used to call
-  // DidBecomeActive/DidBecomeInactive at the right time, accounting for child
-  // widget focus (e.g., modal dialogs keeping the parent "active").
   base::CallbackListSubscription paint_as_active_subscription_;
+  base::CallbackListSubscription tree_active_subscription_;
 
   base::CallbackListSubscription theme_changed_subscription_;
 
   base::CallbackListSubscription zoom_changed_subscription_;
+
+  base::WeakPtrFactory<WebUIBrowserWindow> weak_ptr_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_WEBUI_BROWSER_WEBUI_BROWSER_WINDOW_H_

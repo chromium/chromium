@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ui/views/frame/browser_view.h"
 
+#include <memory>
+#include <utility>
+
 #include "base/functional/callback_helpers.h"
 #include "base/strings/string_util.h"
 #include "base/test/run_until.h"
@@ -14,6 +17,7 @@
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_context.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
@@ -72,6 +76,8 @@
 #include "ui/views/test/ax_event_counter.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/test/widget_activation_waiter.h"
+#include "ui/views/widget/native_widget_delegate.h"
+#include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
 #include "url/url_constants.h"
 
@@ -1001,6 +1007,83 @@ IN_PROC_BROWSER_TEST_F(BrowserViewTest, CutCopyPasteFocusedViewRouting) {
   browser_view()->RemoveChildViewT(test_web_view);
 }
 #endif  // !BUILDFLAG(IS_MAC)
+
+// Regression test for crbug.com/360625341: compositors such as Niri keep
+// xdg_toplevel::activated (the paint-as-active hint) set on unfocused
+// workspaces while moving keyboard activation across windows. That paint hint
+// must not keep BrowserActiveStateManager active or prevent
+// GetLastActiveBrowserWindowInterfaceWithAnyProfile() from updating when
+// switching back to a window whose paint-as-active hint stayed set.
+IN_PROC_BROWSER_TEST_F(BrowserViewTest,
+                       PaintAsActiveHintDoesNotKeepBrowserActive) {
+  BrowserWindowInterface* browser1 = browser();
+  BrowserWindowInterface* browser2 = CreateBrowser(browser()->GetProfile());
+
+  views::Widget* widget1 =
+      BrowserView::GetBrowserViewForBrowser(browser1)->GetWidget();
+  views::Widget* widget2 =
+      BrowserView::GetBrowserViewForBrowser(browser2)->GetWidget();
+  views::internal::NativeWidgetDelegate* delegate1 = widget1;
+  views::internal::NativeWidgetDelegate* delegate2 = widget2;
+
+  // Prime native activation so browser1 starts deterministically active and
+  // browser2 starts inactive regardless of async window-manager activation.
+  delegate2->OnNativeWidgetActivationChanged(/*active=*/true);
+  delegate2->OnNativeWidgetActivationChanged(/*active=*/false);
+  delegate1->OnNativeWidgetActivationChanged(/*active=*/true);
+
+  // Both windows keep the compositor paint-as-active hint set across
+  // workspaces. DesktopWindowTreeHostPlatform holds a paint-as-active lock
+  // while the hint is set.
+  auto paint_lock1 = widget1->LockPaintAsActive();
+  auto paint_lock2 = widget2->LockPaintAsActive();
+
+  // Focus moves to browser2 on workspace 2 while browser1 remains painted as
+  // active on workspace 1.
+  delegate1->OnNativeWidgetActivationChanged(/*active=*/false);
+  delegate2->OnNativeWidgetActivationChanged(/*active=*/true);
+  EXPECT_TRUE(widget1->ShouldPaintAsActive());
+  EXPECT_FALSE(browser1->IsActive());
+  EXPECT_TRUE(browser2->IsActive());
+  EXPECT_EQ(browser2, GetLastActiveBrowserWindowInterfaceWithAnyProfile());
+
+  // Focus moves back to browser1 on workspace 1 while both keep the paint hint.
+  delegate2->OnNativeWidgetActivationChanged(/*active=*/false);
+  delegate1->OnNativeWidgetActivationChanged(/*active=*/true);
+  EXPECT_TRUE(widget2->ShouldPaintAsActive());
+  EXPECT_TRUE(browser1->IsActive());
+  EXPECT_FALSE(browser2->IsActive());
+  EXPECT_EQ(browser1, GetLastActiveBrowserWindowInterfaceWithAnyProfile());
+
+  // Focus leaves all Chrome windows (for example, switching to an empty
+  // workspace or overlay launcher): browser1 becomes inactive while staying the
+  // last active browser.
+  delegate1->OnNativeWidgetActivationChanged(/*active=*/false);
+  EXPECT_TRUE(widget1->ShouldPaintAsActive());
+  EXPECT_FALSE(browser1->IsActive());
+  EXPECT_EQ(browser1, GetLastActiveBrowserWindowInterfaceWithAnyProfile());
+
+  // Child widget activation (such as a bubble or dialog) still keeps the
+  // parent browser logically active.
+  auto child_delegate = std::make_unique<views::WidgetDelegate>();
+  auto child_widget = std::make_unique<views::Widget>();
+  views::Widget::InitParams params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_POPUP);
+  params.delegate = child_delegate.get();
+  params.parent = widget1->GetNativeView();
+  child_widget->Init(std::move(params));
+  child_widget->ShowInactive();
+
+  views::internal::NativeWidgetDelegate* child_native_delegate =
+      child_widget.get();
+  child_native_delegate->OnNativeWidgetActivationChanged(/*active=*/true);
+  EXPECT_TRUE(browser1->IsActive());
+
+  child_native_delegate->OnNativeWidgetActivationChanged(/*active=*/false);
+  EXPECT_FALSE(browser1->IsActive());
+  child_widget.reset();
+}
 
 #if BUILDFLAG(IS_CHROMEOS)
 // TODO(crbug.com/438540029): Rename this test suite to "TrustedPinned" to

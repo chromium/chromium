@@ -169,6 +169,7 @@ class VIEWS_EXPORT Widget : public internal::NativeWidgetDelegate,
   using Widgets = std::set<raw_ptr<Widget, DanglingUntriaged>>;
   using ShapeRects = std::vector<gfx::Rect>;
   using PaintAsActiveCallbackList = base::RepeatingClosureList;
+  using TreeActiveCallbackList = base::RepeatingClosureList;
 
   enum class ClosedReason;
   using ClosedCallback = base::OnceCallback<void(ClosedReason)>;
@@ -982,6 +983,12 @@ class VIEWS_EXPORT Widget : public internal::NativeWidgetDelegate,
   // Returns whether the Widget is the currently active window.
   virtual bool IsActive() const;
 
+  // Returns whether the Widget or any other widget in its widget tree is
+  // currently active. Unlike ShouldPaintAsActive(), this reflects actual
+  // platform activation in the widget tree and is not affected by
+  // LockPaintAsActive().
+  bool IsTreeActive() const;
+
   // Returns true if views style follows the widget activation state. The
   // default implementation simply calls CanActivate().
   virtual bool ShouldViewsStyleFollowWidgetActivation() const;
@@ -1363,6 +1370,10 @@ class VIEWS_EXPORT Widget : public internal::NativeWidgetDelegate,
   base::CallbackListSubscription RegisterPaintAsActiveChangedCallback(
       PaintAsActiveCallbackList::CallbackType callback);
 
+  // Registers `callback` to be called whenever IsTreeActive() changes.
+  base::CallbackListSubscription RegisterTreeActiveChangedCallback(
+      TreeActiveCallbackList::CallbackType callback);
+
   // Prevents the widget from being rendered as inactive during the lifetime of
   // the returned lock. Multiple locks can exist with disjoint lifetimes. The
   // returned lock can safely outlive the associated widget.
@@ -1616,12 +1627,15 @@ class VIEWS_EXPORT Widget : public internal::NativeWidgetDelegate,
   };
 
   class PaintAsActiveLockImpl;
+  class TreeActiveLock;
+  class TreeActiveLockImpl;
   class ParentThemeObserver;
   class ScopedCallStackLock;
 
   friend class ButtonTest;
   friend class ComboboxTest;
   friend class PaintAsActiveLockImpl;
+  friend class TreeActiveLockImpl;
   friend class TextfieldTest;
   friend class ui_devtools::BubbleLocking;
   friend void DisableActivationChangeHandlingForTests();
@@ -1652,6 +1666,12 @@ class VIEWS_EXPORT Widget : public internal::NativeWidgetDelegate,
   // The actual heavy-lifting for setting a widget's parent is handled at the
   // NativeWidget layer. This just updates some book-keeping.
   void HandleNativeWidgetReparented(Widget* parent);
+
+  // Internal lock and notification helpers for IsTreeActive().
+  std::unique_ptr<TreeActiveLock> LockTreeActive();
+  void UnlockTreeActive();
+  void OnParentIsTreeActiveChanged();
+  void NotifyTreeActiveChanged();
 
   // Returns the bounds and "show" state from the delegate. Returns true if
   // the delegate wants to use a specified bounds.
@@ -1780,6 +1800,19 @@ class VIEWS_EXPORT Widget : public internal::NativeWidgetDelegate,
 
   // Subscription to parent's ShouldPaintAsActive() change.
   base::CallbackListSubscription parent_paint_as_active_subscription_;
+
+  // Count of tree-active locks on this widget from active child widgets.
+  size_t tree_active_refcount_ = 0;
+
+  // Callbacks to notify when IsTreeActive() changes.
+  TreeActiveCallbackList tree_active_callbacks_;
+
+  // Lock on the parent widget when this widget is active or has active
+  // children.
+  std::unique_ptr<TreeActiveLock> parent_tree_active_lock_;
+
+  // Subscription to parent's IsTreeActive() change.
+  base::CallbackListSubscription parent_tree_active_subscription_;
 
   // Set to true if the widget is in the process of closing.
   bool widget_closed_ = false;

@@ -297,8 +297,10 @@ class BrowserWindowInterface : public content::PageNavigator {
   GetWebContentsModalDialogHostForTab(tabs::TabInterface* tab_interface) = 0;
 
   // Whether the window is active.
-  // The definition of "active" aligns with the window being painted as active
-  // instead of the top level widget having focus.
+  // The window is considered active when its top level widget or any of its
+  // child widgets has activation (see views::Widget::IsTreeActive()). This is
+  // not affected by the window being painted as active.
+  // TODO(crbug.com/485961161): Expose focused vs tree-active state separately.
   // Note that on platforms other than Windows, this might not reflect the
   // actual OS level window activation status, as Chrome internally marks any
   // browser window as "active" as soon as it starts the (asynchronous) process

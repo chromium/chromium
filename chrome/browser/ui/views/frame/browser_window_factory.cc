@@ -54,7 +54,7 @@ BrowserWindow::CreateBrowserWindow(BrowserWindowInterface* browser,
   view = new BrowserView(browser);
 #endif
   auto browser_widget = std::make_unique<BrowserWidget>(view);
-  view->set_browser_widget(std::move(browser_widget));
+  view->SetBrowserWidget(std::move(browser_widget));
   if (in_tab_dragging) {
     view->browser_widget()->SetTabDragKind(TabDragKind::kAllTabs);
   }

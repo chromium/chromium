@@ -954,6 +954,16 @@ BrowserView::~BrowserView() {
   RemoveAllChildViews();
 }
 
+void BrowserView::SetBrowserWidget(std::unique_ptr<BrowserWidget> widget) {
+  browser_widget_ = std::move(widget);
+  paint_as_active_subscription_ =
+      browser_widget_->RegisterPaintAsActiveChangedCallback(base::BindRepeating(
+          &BrowserView::PaintAsActiveChanged, weak_ptr_factory_.GetWeakPtr()));
+  tree_active_subscription_ =
+      browser_widget_->RegisterTreeActiveChangedCallback(base::BindRepeating(
+          &BrowserView::TreeActiveChanged, weak_ptr_factory_.GetWeakPtr()));
+}
+
 // static
 BrowserWindow* BrowserWindow::FindBrowserWindowWithWebContents(
     content::WebContents* web_contents) {
@@ -6121,27 +6131,33 @@ const WebAppFrameToolbarView* BrowserView::web_app_frame_toolbar() const {
 }
 
 void BrowserView::PaintAsActiveChanged() {
+  if (browser_->IsDeleteScheduled()) {
+    return;
+  }
+
+  if (web_app_frame_toolbar()) {
+    web_app_frame_toolbar()->SetPaintAsActive(
+        browser_widget_->ShouldPaintAsActive());
+  }
+  FrameColorsChanged();
+}
+
+void BrowserView::TreeActiveChanged() {
   // Do not propagate Browser active state changes if the Browser has already
   // been scheduled for destruction.
   if (browser_->IsDeleteScheduled()) {
     return;
   }
 
-  const bool is_active = browser_widget_->ShouldPaintAsActive();
-
-  // TODO: Unify semantics of "active" between the BrowserList and
-  // BrowserWindowInterface clients. The latter is more accurate definition
-  // where the top level window or any of its child widgets can have focus.
-  if (is_active) {
+  // TODO(crbug.com/592773288): Avoid a synchronous DidBecomeInactive() /
+  // DidBecomeActive() bounce on focus handoff between BrowserWidget and a
+  // child widget (e.g. in-root Aura bubbles and
+  // OmniboxPopupFullPresenter::KeepBrowserPaintingAsActiveAcrossHandoff()).
+  if (browser_widget_->IsTreeActive()) {
     BrowserActiveStateManager::From(browser_)->DidBecomeActive();
   } else {
     BrowserActiveStateManager::From(browser_)->DidBecomeInactive();
   }
-
-  if (web_app_frame_toolbar()) {
-    web_app_frame_toolbar()->SetPaintAsActive(is_active);
-  }
-  FrameColorsChanged();
 }
 
 void BrowserView::FrameColorsChanged() {

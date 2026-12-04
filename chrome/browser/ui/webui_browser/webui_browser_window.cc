@@ -6,6 +6,7 @@
 
 #include "base/check.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/notimplemented.h"
 #include "chrome/browser/app_mode/app_mode_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -201,9 +202,12 @@ WebUIBrowserWindow::WebUIBrowserWindow(BrowserWindowInterface* browser)
   // widget.
   ui_web_contents->SetColorProviderSource(this);
 
-  paint_as_active_subscription_ =
-      widget_->RegisterPaintAsActiveChangedCallback(base::BindRepeating(
-          &WebUIBrowserWindow::PaintAsActiveChanged, base::Unretained(this)));
+  paint_as_active_subscription_ = widget_->RegisterPaintAsActiveChangedCallback(
+      base::BindRepeating(&WebUIBrowserWindow::PaintAsActiveChanged,
+                          weak_ptr_factory_.GetWeakPtr()));
+  tree_active_subscription_ = widget_->RegisterTreeActiveChangedCallback(
+      base::BindRepeating(&WebUIBrowserWindow::TreeActiveChanged,
+                          weak_ptr_factory_.GetWeakPtr()));
 
   if (auto* theme_observer = BrowserWindowThemeObserver::From(browser_.get())) {
     theme_changed_subscription_ =
@@ -304,25 +308,37 @@ void WebUIBrowserWindow::Show() {
 
   widget_->Show();
 
-  // Give our main web contents the focus so that accelerators work.
+  // Give the main web contents focus so that accelerators work.
   // This must happen after Show() since focusing triggers widget activation,
-  // which calls PaintAsActiveChanged() -> Browser::DidBecomeActive(). The
-  // Browser must be fully constructed by that point.
+  // which calls TreeActiveChanged() ->
+  // BrowserActiveStateManager::DidBecomeActive(). The Browser must be fully
+  // constructed by that point.
   web_view_->GetWebContents()->SetInitialFocus();
 
   EnsureActiveTabHasNonZeroSize();
 }
 
-// The code about Browser's activation state is copied from
-// BrowserView::PaintAsActiveChanged().
 void WebUIBrowserWindow::PaintAsActiveChanged() {
-  if (widget_->ShouldPaintAsActive()) {
+  if (browser_->IsDeleteScheduled()) {
+    return;
+  }
+
+  if (webui_browser::mojom::Page* page = GetWebUIBrowserUI()->page()) {
+    page->OnPaintAsActiveChanged(widget_->ShouldPaintAsActive());
+  }
+}
+
+void WebUIBrowserWindow::TreeActiveChanged() {
+  // Do not propagate Browser active state changes if the Browser has already
+  // been scheduled for destruction.
+  if (browser_->IsDeleteScheduled()) {
+    return;
+  }
+
+  if (widget_->IsTreeActive()) {
     BrowserActiveStateManager::From(browser_)->DidBecomeActive();
   } else {
     BrowserActiveStateManager::From(browser_)->DidBecomeInactive();
-  }
-  if (webui_browser::mojom::Page* page = GetWebUIBrowserUI()->page()) {
-    page->OnPaintAsActiveChanged(widget_->ShouldPaintAsActive());
   }
 }
 

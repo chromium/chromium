@@ -797,10 +797,12 @@ TEST_F(DesktopWindowTreeHostPlatformTest, OnPaintAsActiveChanged) {
   delegate->OnActivationChanged(false);
   EXPECT_FALSE(widget->ShouldPaintAsActive());
 
-  // Signal flips on: frame paints as active despite input being elsewhere.
+  // Signal flips on: frame paints as active despite input being elsewhere,
+  // without making the widget tree active.
   delegate->OnPaintAsActiveChanged(true);
   EXPECT_FALSE(widget->IsActive());
   EXPECT_TRUE(widget->ShouldPaintAsActive());
+  EXPECT_FALSE(widget->IsTreeActive());
 
   // Redundant true is idempotent.
   delegate->OnPaintAsActiveChanged(true);
