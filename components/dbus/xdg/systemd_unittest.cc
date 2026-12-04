@@ -236,14 +236,10 @@ TEST_F(SetSystemdScopeUnitNameForXdgPortalTest, StartTransientUnitSuccess) {
         std::move(callback).Run(response.get());
       });
 
-  std::optional<SystemdUnitStatus> status;
-
-  internal::SetSystemdScopeUnitNameForXdgPortal(
-      bus.get(), proc_dir(),
-      base::BindLambdaForTesting(
-          [&](SystemdUnitStatus result) { status = result; }));
-
-  EXPECT_EQ(status, SystemdUnitStatus::kUnitStarted);
+  base::test::TestFuture<SystemdUnitStatus> future;
+  internal::SetSystemdScopeUnitNameForXdgPortal(bus.get(), proc_dir(),
+                                                future.GetCallback());
+  EXPECT_EQ(future.Get(), SystemdUnitStatus::kUnitStarted);
 }
 
 TEST_F(SetSystemdScopeUnitNameForXdgPortalTest, StartTransientUnitFailure) {
@@ -280,14 +276,10 @@ TEST_F(SetSystemdScopeUnitNameForXdgPortalTest, StartTransientUnitFailure) {
         std::move(callback).Run(nullptr);
       });
 
-  std::optional<SystemdUnitStatus> status;
-
-  internal::SetSystemdScopeUnitNameForXdgPortal(
-      bus.get(), proc_dir(),
-      base::BindLambdaForTesting(
-          [&](SystemdUnitStatus result) { status = result; }));
-
-  EXPECT_EQ(status, SystemdUnitStatus::kFailedToStart);
+  base::test::TestFuture<SystemdUnitStatus> future;
+  internal::SetSystemdScopeUnitNameForXdgPortal(bus.get(), proc_dir(),
+                                                future.GetCallback());
+  EXPECT_EQ(future.Get(), SystemdUnitStatus::kFailedToStart);
 }
 
 TEST_F(SetSystemdScopeUnitNameForXdgPortalTest,
@@ -338,14 +330,10 @@ TEST_F(SetSystemdScopeUnitNameForXdgPortalTest,
         std::move(callback).Run(nullptr);
       });
 
-  std::optional<SystemdUnitStatus> status;
-
-  internal::SetSystemdScopeUnitNameForXdgPortal(
-      bus.get(), proc_dir(),
-      base::BindLambdaForTesting(
-          [&](SystemdUnitStatus result) { status = result; }));
-
-  EXPECT_EQ(status, SystemdUnitStatus::kFailedToStart);
+  base::test::TestFuture<SystemdUnitStatus> future;
+  internal::SetSystemdScopeUnitNameForXdgPortal(bus.get(), proc_dir(),
+                                                future.GetCallback());
+  EXPECT_EQ(future.Get(), SystemdUnitStatus::kFailedToStart);
 }
 
 TEST_F(SetSystemdScopeUnitNameForXdgPortalTest,
@@ -418,14 +406,10 @@ TEST_F(SetSystemdScopeUnitNameForXdgPortalTest,
         std::move(callback).Run(response.get());
       });
 
-  std::optional<SystemdUnitStatus> status;
-
-  internal::SetSystemdScopeUnitNameForXdgPortal(
-      bus.get(), proc_dir(),
-      base::BindLambdaForTesting(
-          [&](SystemdUnitStatus result) { status = result; }));
-
-  EXPECT_EQ(status, SystemdUnitStatus::kFailedToStart);
+  base::test::TestFuture<SystemdUnitStatus> future;
+  internal::SetSystemdScopeUnitNameForXdgPortal(bus.get(), proc_dir(),
+                                                future.GetCallback());
+  EXPECT_EQ(future.Get(), SystemdUnitStatus::kFailedToStart);
 }
 
 TEST_F(SetSystemdScopeUnitNameForXdgPortalTest, UnitNameConstruction) {
@@ -528,14 +512,10 @@ TEST_F(SetSystemdScopeUnitNameForXdgPortalTest, UnitNameConstruction) {
         std::move(callback).Run(response.get());
       });
 
-  std::optional<SystemdUnitStatus> status;
-
-  internal::SetSystemdScopeUnitNameForXdgPortal(
-      bus.get(), proc_dir(),
-      base::BindLambdaForTesting(
-          [&](SystemdUnitStatus result) { status = result; }));
-
-  EXPECT_EQ(status, SystemdUnitStatus::kUnitStarted);
+  base::test::TestFuture<SystemdUnitStatus> future;
+  internal::SetSystemdScopeUnitNameForXdgPortal(bus.get(), proc_dir(),
+                                                future.GetCallback());
+  EXPECT_EQ(future.Get(), SystemdUnitStatus::kUnitStarted);
 }
 
 // Sets up `bus` so that NameHasOwner, StartTransientUnit, GetUnit and GetAll
@@ -773,6 +753,301 @@ TEST(SystemdGetDescendantsTest, GetDescendantsOutsideCgroup) {
   EXPECT_TRUE(internal::GetDescendantsOutsideCgroup(proc, 20).empty());
   // Missing root.
   EXPECT_TRUE(internal::GetDescendantsOutsideCgroup(proc, 30).empty());
+}
+
+TEST(SystemdDedicatedUnitTest, GetDedicatedSystemdUnitType) {
+  using internal::DedicatedSystemdUnitType;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath& proc = temp_dir.GetPath();
+
+  constexpr char kInitScope[] =
+      "0::/user.slice/user-1000.slice/user@1000.service/init.scope\n";
+  constexpr char kGnomeShell[] =
+      "0::/user.slice/user-1000.slice/user@1000.service/session.slice/"
+      "org.gnome.Shell@wayland.service\n";
+  constexpr char kLauncherScope[] =
+      "0::/user.slice/user-1000.slice/user@1000.service/app-graphical.slice/"
+      "app-gnome-google\\x2dchrome-100.scope\n";
+  constexpr char kTerminalScope[] =
+      "0::/user.slice/user-1000.slice/user@1000.service/app.slice/"
+      "vte-spawn-1.scope\n";
+  constexpr char kUserService[] =
+      "0::/user.slice/user-1000.slice/user@1000.service/app.slice/"
+      "chromium.service\n";
+  constexpr char kUserServiceSub1[] =
+      "0::/user.slice/user-1000.slice/user@1000.service/app.slice/"
+      "chromium.service/sub1\n";
+  constexpr char kUserServiceSub2[] =
+      "0::/user.slice/user-1000.slice/user@1000.service/app.slice/"
+      "chromium.service/sub2\n";
+  constexpr char kLoginSessionScope[] =
+      "0::/user.slice/user-1000.slice/session-2.scope\n";
+
+  WriteFakeProcess(proc, 10, kInitPid, kInitScope);
+  WriteFakeProcess(proc, 20, 10, kGnomeShell);
+  WriteFakeProcess(proc, 30, 20, kLauncherScope);
+  WriteFakeProcess(proc, 40, 20, kTerminalScope);
+  WriteFakeProcess(proc, 41, 40, kTerminalScope);
+  WriteFakeProcess(proc, 42, 10, kTerminalScope);
+  WriteFakeProcess(proc, 50, 10, kUserService);
+  WriteFakeProcess(proc, 51, 10, kUserServiceSub1);
+  WriteFakeProcess(proc, 52, 51, kUserServiceSub2);
+  WriteFakeProcess(proc, 60, 20, kLoginSessionScope);
+
+  // Dedicated scope started by a launcher (e.g. GNOME Shell or systemd-run).
+  EXPECT_EQ(internal::GetDedicatedSystemdUnitType(proc, 30, 20),
+            DedicatedSystemdUnitType::kScope);
+  // Dedicated service started by the user service manager.
+  EXPECT_EQ(internal::GetDedicatedSystemdUnitType(proc, 50, 10),
+            DedicatedSystemdUnitType::kService);
+  // Delegated service sub-cgroup started by the user service manager.
+  EXPECT_EQ(internal::GetDedicatedSystemdUnitType(proc, 51, 10),
+            DedicatedSystemdUnitType::kService);
+  // Inherited scope (same cgroup as parent, e.g. shell in a terminal).
+  EXPECT_EQ(internal::GetDedicatedSystemdUnitType(proc, 41, 40),
+            DedicatedSystemdUnitType::kNone);
+  // Inherited service (same unit, different sub-cgroup).
+  EXPECT_EQ(internal::GetDedicatedSystemdUnitType(proc, 52, 51),
+            DedicatedSystemdUnitType::kNone);
+  // Orphaned scope reparented to init.scope.
+  EXPECT_EQ(internal::GetDedicatedSystemdUnitType(proc, 42, 10),
+            DedicatedSystemdUnitType::kNone);
+  // Non-user scope (login session) and init.scope itself.
+  EXPECT_EQ(internal::GetDedicatedSystemdUnitType(proc, 60, 20),
+            DedicatedSystemdUnitType::kNone);
+  EXPECT_EQ(internal::GetDedicatedSystemdUnitType(proc, 10, kInitPid),
+            DedicatedSystemdUnitType::kNone);
+}
+
+TEST_F(SetSystemdScopeUnitNameForXdgPortalTest,
+       InheritsLauncherUnitProperties) {
+  const pid_t browser = getpid();
+  const pid_t parent = getppid();
+  WriteFakeProcess(
+      proc_dir(), parent, kInitPid,
+      "0::/user.slice/user-1000.slice/user@1000.service/session.slice/"
+      "org.gnome.Shell@wayland.service\n");
+  WriteFakeProcess(
+      proc_dir(), browser, parent,
+      "0::/user.slice/user-1000.slice/user@1000.service/app-graphical.slice/"
+      "app-gnome-chrome-1.scope\n");
+
+  constexpr char kLauncherUnitPath[] = "/fake/launcher/unit";
+
+  auto bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
+  auto mock_dbus_proxy = base::MakeRefCounted<dbus::MockObjectProxy>(
+      bus.get(), DBUS_SERVICE_DBUS, dbus::ObjectPath(DBUS_PATH_DBUS));
+  EXPECT_CALL(
+      *bus, GetObjectProxy(DBUS_SERVICE_DBUS, dbus::ObjectPath(DBUS_PATH_DBUS)))
+      .WillRepeatedly(Return(mock_dbus_proxy.get()));
+  EXPECT_CALL(*mock_dbus_proxy, CallMethod(_, _, _))
+      .WillOnce([](dbus::MethodCall* method_call, int timeout_ms,
+                   dbus::ObjectProxy::ResponseCallback callback) {
+        auto response = dbus::Response::CreateEmpty();
+        dbus::MessageWriter writer(response.get());
+        writer.AppendBool(true);
+        std::move(callback).Run(response.get());
+      });
+
+  auto mock_systemd_proxy = base::MakeRefCounted<dbus::MockObjectProxy>(
+      bus.get(), kServiceNameSystemd, dbus::ObjectPath(kObjectPathSystemd));
+  EXPECT_CALL(*bus, GetObjectProxy(kServiceNameSystemd,
+                                   dbus::ObjectPath(kObjectPathSystemd)))
+      .WillRepeatedly(Return(mock_systemd_proxy.get()));
+
+  auto mock_launcher_unit_proxy = base::MakeRefCounted<dbus::MockObjectProxy>(
+      bus.get(), kServiceNameSystemd, dbus::ObjectPath(kLauncherUnitPath));
+  EXPECT_CALL(*bus, GetObjectProxy(kServiceNameSystemd,
+                                   dbus::ObjectPath(kLauncherUnitPath)))
+      .WillOnce(Return(mock_launcher_unit_proxy.get()));
+
+  auto mock_new_unit_proxy = base::MakeRefCounted<dbus::MockObjectProxy>(
+      bus.get(), kServiceNameSystemd, dbus::ObjectPath(kFakeUnitPath));
+  EXPECT_CALL(*bus, GetObjectProxy(kServiceNameSystemd,
+                                   dbus::ObjectPath(kFakeUnitPath)))
+      .WillOnce(Return(mock_new_unit_proxy.get()));
+
+  EXPECT_CALL(*mock_launcher_unit_proxy, CallMethod(_, _, _))
+      .Times(3)
+      .WillRepeatedly([](dbus::MethodCall* method_call, int timeout_ms,
+                         dbus::ObjectProxy::ResponseCallback callback) {
+        EXPECT_EQ(method_call->GetInterface(), dbus::kPropertiesInterface);
+        EXPECT_EQ(method_call->GetMember(), dbus::kPropertiesGet);
+        dbus::MessageReader reader(method_call);
+        std::string iface;
+        std::string prop;
+        EXPECT_TRUE(reader.PopString(&iface));
+        EXPECT_TRUE(reader.PopString(&prop));
+
+        auto response = dbus::Response::CreateEmpty();
+        dbus::MessageWriter writer(response.get());
+        if (prop == kSystemdSliceProp) {
+          EXPECT_EQ(iface, kInterfaceSystemdScope);
+          writer.AppendVariantOfString("app-graphical.slice");
+        } else if (prop == kSystemdPartOfProp) {
+          EXPECT_EQ(iface, kInterfaceSystemdUnit);
+          dbus::MessageWriter variant_writer(nullptr);
+          writer.OpenVariant("as", &variant_writer);
+          variant_writer.AppendArrayOfStrings({"graphical-session.target"});
+          writer.CloseContainer(&variant_writer);
+        } else if (prop == kSystemdBindsToProp) {
+          EXPECT_EQ(iface, kInterfaceSystemdUnit);
+          dbus::MessageWriter variant_writer(nullptr);
+          writer.OpenVariant("as", &variant_writer);
+          variant_writer.AppendArrayOfStrings({"wayland-session.target"});
+          writer.CloseContainer(&variant_writer);
+        } else {
+          ADD_FAILURE() << "Unexpected property " << prop;
+        }
+        std::move(callback).Run(response.get());
+      });
+
+  std::string actual_slice;
+  std::vector<std::string> actual_part_of;
+  std::vector<std::string> actual_binds_to;
+
+  EXPECT_CALL(*mock_systemd_proxy, CallMethod(_, _, _))
+      .WillOnce([&](dbus::MethodCall* method_call, int timeout_ms,
+                    dbus::ObjectProxy::ResponseCallback callback) {
+        EXPECT_EQ(method_call->GetMember(), kMethodGetUnitByPID);
+        dbus::MessageReader reader(method_call);
+        uint32_t queried_pid = 0;
+        EXPECT_TRUE(reader.PopUint32(&queried_pid));
+        EXPECT_EQ(queried_pid, static_cast<uint32_t>(browser));
+
+        auto response = dbus::Response::CreateEmpty();
+        dbus::MessageWriter writer(response.get());
+        writer.AppendObjectPath(dbus::ObjectPath(kLauncherUnitPath));
+        std::move(callback).Run(response.get());
+      })
+      .WillOnce([&](dbus::MethodCall* method_call, int timeout_ms,
+                    dbus::ObjectProxy::ResponseCallback callback) {
+        EXPECT_EQ(method_call->GetMember(), kMethodStartTransientUnit);
+        dbus::MessageReader reader(method_call);
+        std::string unit_name;
+        std::string mode;
+        EXPECT_TRUE(reader.PopString(&unit_name));
+        EXPECT_TRUE(reader.PopString(&mode));
+        dbus::MessageReader array_reader(nullptr);
+        EXPECT_TRUE(reader.PopArray(&array_reader));
+        while (array_reader.HasMoreData()) {
+          dbus::MessageReader struct_reader(nullptr);
+          EXPECT_TRUE(array_reader.PopStruct(&struct_reader));
+          std::string key;
+          EXPECT_TRUE(struct_reader.PopString(&key));
+          if (key == kSystemdSliceProp) {
+            EXPECT_TRUE(struct_reader.PopVariantOfString(&actual_slice));
+          } else if (key == kSystemdPartOfProp) {
+            dbus::MessageReader variant_reader(nullptr);
+            EXPECT_TRUE(struct_reader.PopVariant(&variant_reader));
+            EXPECT_TRUE(variant_reader.PopArrayOfStrings(&actual_part_of));
+          } else if (key == kSystemdBindsToProp) {
+            dbus::MessageReader variant_reader(nullptr);
+            EXPECT_TRUE(struct_reader.PopVariant(&variant_reader));
+            EXPECT_TRUE(variant_reader.PopArrayOfStrings(&actual_binds_to));
+          }
+        }
+        auto response = dbus::Response::CreateEmpty();
+        std::move(callback).Run(response.get());
+      })
+      .WillOnce([](dbus::MethodCall* method_call, int timeout_ms,
+                   dbus::ObjectProxy::ResponseCallback callback) {
+        EXPECT_EQ(method_call->GetMember(), kMethodGetUnit);
+        auto response = dbus::Response::CreateEmpty();
+        dbus::MessageWriter writer(response.get());
+        writer.AppendObjectPath(dbus::ObjectPath(kFakeUnitPath));
+        std::move(callback).Run(response.get());
+      });
+
+  EXPECT_CALL(*mock_new_unit_proxy, CallMethod(_, _, _))
+      .WillOnce([](dbus::MethodCall* method_call, int timeout_ms,
+                   dbus::ObjectProxy::ResponseCallback callback) {
+        auto response = CreateActiveStateGetAllResponse(kSystemdStateActive);
+        std::move(callback).Run(response.get());
+      });
+
+  base::test::TestFuture<SystemdUnitStatus> future;
+  internal::SetSystemdScopeUnitNameForXdgPortal(bus.get(), proc_dir(),
+                                                future.GetCallback());
+  EXPECT_EQ(future.Get(), SystemdUnitStatus::kUnitStarted);
+  EXPECT_EQ(actual_slice, "app-graphical.slice");
+  EXPECT_THAT(actual_part_of, ElementsAre("graphical-session.target"));
+  EXPECT_THAT(actual_binds_to, ElementsAre("wayland-session.target"));
+}
+
+TEST_F(SetSystemdScopeUnitNameForXdgPortalTest,
+       FallsBackWhenGetUnitByPidFails) {
+  const pid_t browser = getpid();
+  const pid_t parent = getppid();
+  WriteFakeProcess(
+      proc_dir(), parent, kInitPid,
+      "0::/user.slice/user-1000.slice/user@1000.service/init.scope\n");
+  WriteFakeProcess(
+      proc_dir(), browser, parent,
+      "0::/user.slice/user-1000.slice/user@1000.service/custom.slice/"
+      "chromium.service\n");
+
+  auto bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
+  auto mock_dbus_proxy = base::MakeRefCounted<dbus::MockObjectProxy>(
+      bus.get(), DBUS_SERVICE_DBUS, dbus::ObjectPath(DBUS_PATH_DBUS));
+  EXPECT_CALL(
+      *bus, GetObjectProxy(DBUS_SERVICE_DBUS, dbus::ObjectPath(DBUS_PATH_DBUS)))
+      .WillRepeatedly(Return(mock_dbus_proxy.get()));
+  EXPECT_CALL(*mock_dbus_proxy, CallMethod(_, _, _))
+      .WillOnce([](dbus::MethodCall* method_call, int timeout_ms,
+                   dbus::ObjectProxy::ResponseCallback callback) {
+        auto response = dbus::Response::CreateEmpty();
+        dbus::MessageWriter writer(response.get());
+        writer.AppendBool(true);
+        std::move(callback).Run(response.get());
+      });
+
+  auto mock_systemd_proxy = base::MakeRefCounted<dbus::MockObjectProxy>(
+      bus.get(), kServiceNameSystemd, dbus::ObjectPath(kObjectPathSystemd));
+  EXPECT_CALL(*bus, GetObjectProxy(kServiceNameSystemd,
+                                   dbus::ObjectPath(kObjectPathSystemd)))
+      .WillRepeatedly(Return(mock_systemd_proxy.get()));
+
+  auto mock_new_unit_proxy = base::MakeRefCounted<dbus::MockObjectProxy>(
+      bus.get(), kServiceNameSystemd, dbus::ObjectPath(kFakeUnitPath));
+  EXPECT_CALL(*bus, GetObjectProxy(kServiceNameSystemd,
+                                   dbus::ObjectPath(kFakeUnitPath)))
+      .WillOnce(Return(mock_new_unit_proxy.get()));
+
+  EXPECT_CALL(*mock_systemd_proxy, CallMethod(_, _, _))
+      .WillOnce([](dbus::MethodCall* method_call, int timeout_ms,
+                   dbus::ObjectProxy::ResponseCallback callback) {
+        EXPECT_EQ(method_call->GetMember(), kMethodGetUnitByPID);
+        // Simulate GetUnitByPID failing; scope creation should still proceed.
+        std::move(callback).Run(nullptr);
+      })
+      .WillOnce([](dbus::MethodCall* method_call, int timeout_ms,
+                   dbus::ObjectProxy::ResponseCallback callback) {
+        EXPECT_EQ(method_call->GetMember(), kMethodStartTransientUnit);
+        auto response = dbus::Response::CreateEmpty();
+        std::move(callback).Run(response.get());
+      })
+      .WillOnce([](dbus::MethodCall* method_call, int timeout_ms,
+                   dbus::ObjectProxy::ResponseCallback callback) {
+        EXPECT_EQ(method_call->GetMember(), kMethodGetUnit);
+        auto response = dbus::Response::CreateEmpty();
+        dbus::MessageWriter writer(response.get());
+        writer.AppendObjectPath(dbus::ObjectPath(kFakeUnitPath));
+        std::move(callback).Run(response.get());
+      });
+
+  EXPECT_CALL(*mock_new_unit_proxy, CallMethod(_, _, _))
+      .WillOnce([](dbus::MethodCall* method_call, int timeout_ms,
+                   dbus::ObjectProxy::ResponseCallback callback) {
+        auto response = CreateActiveStateGetAllResponse(kSystemdStateActive);
+        std::move(callback).Run(response.get());
+      });
+
+  base::test::TestFuture<SystemdUnitStatus> future;
+  internal::SetSystemdScopeUnitNameForXdgPortal(bus.get(), proc_dir(),
+                                                future.GetCallback());
+  EXPECT_EQ(future.Get(), SystemdUnitStatus::kUnitStarted);
 }
 
 TEST(SystemdEscapeTest, EscapeSystemdUnitName) {

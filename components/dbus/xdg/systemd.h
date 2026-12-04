@@ -32,6 +32,22 @@ std::string EscapeSystemdUnitName(std::string_view name);
 std::vector<pid_t> GetDescendantsOutsideCgroup(const base::FilePath& proc_dir,
                                                pid_t root);
 
+enum class DedicatedSystemdUnitType {
+  kNone,
+  kScope,
+  kService,
+};
+
+// Returns the type of user systemd unit (`kScope` or `kService`) if `pid` with
+// parent `ppid` runs in a unit started specifically for it (e.g. by
+// `systemd-run`, a desktop app launcher, or a .service file), rather than in a
+// unit inherited from its parent (e.g. a terminal's scope). Returns `kNone`
+// otherwise. `proc_dir` is the procfs root (normally "/proc").
+DedicatedSystemdUnitType GetDedicatedSystemdUnitType(
+    const base::FilePath& proc_dir,
+    pid_t pid,
+    pid_t ppid);
+
 enum class SystemdUnitStatus {
   kUnitStarted,
   kUnitNotNecessary,

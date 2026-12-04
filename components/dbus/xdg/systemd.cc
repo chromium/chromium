@@ -18,6 +18,7 @@
 
 #include "base/barrier_callback.h"
 #include "base/containers/circular_deque.h"
+#include "base/containers/extend.h"
 #include "base/environment.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -28,6 +29,7 @@
 #include "base/process/process_iterator.h"
 #include "base/sequence_checker.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/thread_pool.h"
@@ -49,7 +51,10 @@ namespace dbus_xdg {
 template <typename T>
 using Dict = std::vector<std::tuple<std::string, T>>;
 using VarDict = Dict<dbus_utils::Variant>;
+using InheritedProperty =
+    std::optional<std::tuple<std::string, dbus_utils::Variant>>;
 
+using internal::DedicatedSystemdUnitType;
 using internal::SystemdUnitCallback;
 using internal::SystemdUnitStatus;
 using SystemdUnitCallbacks = std::vector<SystemdUnitCallback>;
@@ -279,21 +284,11 @@ void OnUnitActive(scoped_refptr<dbus::Bus> bus,
   std::move(callback).Run(status);
 }
 
-void OnNameHasOwnerResponse(scoped_refptr<dbus::Bus> bus,
-                            base::FilePath proc_dir,
-                            SystemdUnitCallback callback,
-                            std::optional<bool> name_has_owner) {
-  if (!name_has_owner.value_or(false)) {
-    std::move(callback).Run(SystemdUnitStatus::kNoSystemdService);
-    return;
-  }
-
-  pid_t pid = getpid();
-  if (pid <= 1) {
-    std::move(callback).Run(SystemdUnitStatus::kInvalidPid);
-    return;
-  }
-
+void StartScopeUnit(scoped_refptr<dbus::Bus> bus,
+                    base::FilePath proc_dir,
+                    pid_t pid,
+                    SystemdUnitCallback callback,
+                    VarDict inherited_properties) {
   std::string app_name =
       version_info::nix::GetAppName(*base::Environment::Create());
 
@@ -320,6 +315,7 @@ void OnNameHasOwnerResponse(scoped_refptr<dbus::Bus> bus,
                           dbus_utils::Variant::Wrap<"au">(std::move(pids)));
   // AttachProcessesToUnit() requires a delegated unit.
   properties.emplace_back("Delegate", dbus_utils::Variant::Wrap<"b">(true));
+  base::Extend(properties, std::move(inherited_properties));
   dbus_utils::WriteValue(writer, properties);
   // No auxiliary units.
   dbus_utils::WriteValue(writer, Dict<VarDict>());
@@ -328,6 +324,195 @@ void OnNameHasOwnerResponse(scoped_refptr<dbus::Bus> bus,
       base::BindOnce(&OnStartTransientUnitResponse, bus, unit_name,
                      base::BindOnce(&OnUnitActive, bus, std::move(proc_dir),
                                     unit_name, std::move(callback))));
+}
+
+InheritedProperty ParseStringProperty(std::string property_name,
+                                      dbus::Response* response) {
+  if (!response) {
+    return std::nullopt;
+  }
+  dbus::MessageReader reader(response);
+  std::string value;
+  if (!reader.PopVariantOfString(&value) || value.empty()) {
+    return std::nullopt;
+  }
+  return std::make_tuple(std::move(property_name),
+                         dbus_utils::Variant::Wrap<"s">(std::move(value)));
+}
+
+InheritedProperty ParseStringArrayProperty(std::string property_name,
+                                           dbus::Response* response) {
+  if (!response) {
+    return std::nullopt;
+  }
+  dbus::MessageReader reader(response);
+  dbus::MessageReader variant_reader(nullptr);
+  std::vector<std::string> values;
+  if (!reader.PopVariant(&variant_reader) ||
+      !variant_reader.PopArrayOfStrings(&values) || values.empty()) {
+    return std::nullopt;
+  }
+  return std::make_tuple(std::move(property_name),
+                         dbus_utils::Variant::Wrap<"as">(std::move(values)));
+}
+
+void OnInheritedPropertiesRead(scoped_refptr<dbus::Bus> bus,
+                               base::FilePath proc_dir,
+                               pid_t pid,
+                               dbus::ObjectPath launcher_unit_path,
+                               SystemdUnitCallback callback,
+                               std::vector<InheritedProperty> results) {
+  bus->RemoveObjectProxy(kServiceNameSystemd, launcher_unit_path,
+                         base::DoNothing());
+  VarDict inherited_properties;
+  for (auto& prop : results) {
+    if (prop.has_value()) {
+      inherited_properties.push_back(std::move(*prop));
+    }
+  }
+  StartScopeUnit(std::move(bus), std::move(proc_dir), pid, std::move(callback),
+                 std::move(inherited_properties));
+}
+
+void GetUnitProperty(
+    dbus::ObjectProxy* unit_proxy,
+    const char* interface_name,
+    const char* property_name,
+    base::OnceCallback<InheritedProperty(dbus::Response*)> parser,
+    base::RepeatingCallback<void(InheritedProperty)> barrier) {
+  dbus::MethodCall method_call(dbus::kPropertiesInterface,
+                               dbus::kPropertiesGet);
+  dbus::MessageWriter writer(&method_call);
+  writer.AppendString(interface_name);
+  writer.AppendString(property_name);
+  unit_proxy->CallMethod(&method_call, dbus::ObjectProxy::TIMEOUT_USE_DEFAULT,
+                         std::move(parser).Then(std::move(barrier)));
+}
+
+void OnGetLauncherUnitPath(scoped_refptr<dbus::Bus> bus,
+                           base::FilePath proc_dir,
+                           pid_t pid,
+                           DedicatedSystemdUnitType unit_type,
+                           SystemdUnitCallback callback,
+                           dbus::Response* response) {
+  dbus::ObjectPath launcher_unit_path;
+  if (!response) {
+    StartScopeUnit(std::move(bus), std::move(proc_dir), pid,
+                   std::move(callback), {});
+    return;
+  }
+  dbus::MessageReader reader(response);
+  if (!reader.PopObjectPath(&launcher_unit_path) ||
+      !launcher_unit_path.IsValid()) {
+    StartScopeUnit(std::move(bus), std::move(proc_dir), pid,
+                   std::move(callback), {});
+    return;
+  }
+
+  // Inherit Slice, PartOf, and BindsTo from the launcher's unit so the new
+  // app scope stays in the launcher's slice (preserving resource limits) and
+  // tears down with the graphical session.
+  dbus::ObjectProxy* unit_proxy =
+      bus->GetObjectProxy(kServiceNameSystemd, launcher_unit_path);
+  auto barrier = base::BarrierCallback<InheritedProperty>(
+      3, base::BindOnce(&OnInheritedPropertiesRead, std::move(bus),
+                        std::move(proc_dir), pid, launcher_unit_path,
+                        std::move(callback)));
+
+  const char* slice_interface = unit_type == DedicatedSystemdUnitType::kScope
+                                    ? kInterfaceSystemdScope
+                                    : kInterfaceSystemdService;
+  GetUnitProperty(unit_proxy, slice_interface, kSystemdSliceProp,
+                  base::BindOnce(&ParseStringProperty, kSystemdSliceProp),
+                  barrier);
+  GetUnitProperty(unit_proxy, kInterfaceSystemdUnit, kSystemdPartOfProp,
+                  base::BindOnce(&ParseStringArrayProperty, kSystemdPartOfProp),
+                  barrier);
+  GetUnitProperty(
+      unit_proxy, kInterfaceSystemdUnit, kSystemdBindsToProp,
+      base::BindOnce(&ParseStringArrayProperty, kSystemdBindsToProp), barrier);
+}
+
+void OnDedicatedUnitTypeChecked(scoped_refptr<dbus::Bus> bus,
+                                base::FilePath proc_dir,
+                                pid_t pid,
+                                SystemdUnitCallback callback,
+                                DedicatedSystemdUnitType unit_type) {
+  if (unit_type == DedicatedSystemdUnitType::kNone) {
+    StartScopeUnit(std::move(bus), std::move(proc_dir), pid,
+                   std::move(callback), {});
+    return;
+  }
+
+  dbus::ObjectProxy* systemd = bus->GetObjectProxy(
+      kServiceNameSystemd, dbus::ObjectPath(kObjectPathSystemd));
+  dbus::MethodCall method_call(kInterfaceSystemdManager, kMethodGetUnitByPID);
+  dbus::MessageWriter writer(&method_call);
+  writer.AppendUint32(static_cast<uint32_t>(pid));
+  systemd->CallMethod(
+      &method_call, dbus::ObjectProxy::TIMEOUT_USE_DEFAULT,
+      base::BindOnce(&OnGetLauncherUnitPath, std::move(bus),
+                     std::move(proc_dir), pid, unit_type, std::move(callback)));
+}
+
+void OnNameHasOwnerResponse(scoped_refptr<dbus::Bus> bus,
+                            base::FilePath proc_dir,
+                            SystemdUnitCallback callback,
+                            std::optional<bool> name_has_owner) {
+  if (!name_has_owner.value_or(false)) {
+    std::move(callback).Run(SystemdUnitStatus::kNoSystemdService);
+    return;
+  }
+
+  pid_t pid = getpid();
+  if (pid <= 1) {
+    std::move(callback).Run(SystemdUnitStatus::kInvalidPid);
+    return;
+  }
+
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE,
+      {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
+       base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
+      base::BindOnce(&internal::GetDedicatedSystemdUnitType, proc_dir, pid,
+                     getppid()),
+      base::BindOnce(&OnDedicatedUnitTypeChecked, std::move(bus), proc_dir, pid,
+                     std::move(callback)));
+}
+
+// Extracts the user-manager unit cgroup prefix and its type from a cgroup v2
+// path (ignoring `init.scope` and non-user units like login session scopes).
+std::pair<std::string_view, DedicatedSystemdUnitType> GetUserSystemdUnit(
+    std::string_view cgroup) {
+  const size_t user_pos = cgroup.find("/user@");
+  if (user_pos == std::string_view::npos) {
+    return {{}, DedicatedSystemdUnitType::kNone};
+  }
+  const size_t after_user = cgroup.find('/', user_pos + 1);
+  if (after_user == std::string_view::npos) {
+    return {{}, DedicatedSystemdUnitType::kNone};
+  }
+
+  size_t pos = after_user + 1;
+  while (pos < cgroup.size()) {
+    const size_t slash = cgroup.find('/', pos);
+    const size_t end = slash == std::string_view::npos ? cgroup.size() : slash;
+    const std::string_view comp = cgroup.substr(pos, end - pos);
+    if (comp == "init.scope") {
+      return {{}, DedicatedSystemdUnitType::kNone};
+    }
+    if (comp.ends_with(".scope")) {
+      return {cgroup.substr(0, end), DedicatedSystemdUnitType::kScope};
+    }
+    if (comp.ends_with(".service")) {
+      return {cgroup.substr(0, end), DedicatedSystemdUnitType::kService};
+    }
+    if (slash == std::string_view::npos) {
+      break;
+    }
+    pos = slash + 1;
+  }
+  return {{}, DedicatedSystemdUnitType::kNone};
 }
 
 }  // namespace
@@ -397,6 +582,57 @@ std::vector<pid_t> GetDescendantsOutsideCgroup(const base::FilePath& proc_dir,
     }
   }
   return result;
+}
+
+DedicatedSystemdUnitType GetDedicatedSystemdUnitType(
+    const base::FilePath& proc_dir,
+    pid_t pid,
+    pid_t ppid) {
+  // Returns the cgroup v2 path of `p`, or an empty string.
+  auto get_cgroup = [&proc_dir](pid_t p) -> std::string {
+    std::string contents;
+    if (!base::ReadFileToString(
+            proc_dir.Append(base::NumberToString(p)).Append("cgroup"),
+            &contents)) {
+      return "";
+    }
+    for (std::string_view line :
+         base::SplitStringPiece(contents, "\n", base::TRIM_WHITESPACE,
+                                base::SPLIT_WANT_NONEMPTY)) {
+      if (line.starts_with("0::")) {
+        return std::string(line.substr(3));
+      }
+    }
+    return "";
+  };
+
+  const std::string cgroup = get_cgroup(pid);
+  const auto [unit_cgroup, unit_type] = GetUserSystemdUnit(cgroup);
+  if (unit_type == DedicatedSystemdUnitType::kNone) {
+    return DedicatedSystemdUnitType::kNone;
+  }
+
+  // A process spawned by another process in the same unit (e.g. by a shell in
+  // a terminal's scope) inherited the unit rather than getting its own.
+  const std::string parent_cgroup = get_cgroup(ppid);
+  if (parent_cgroup.empty()) {
+    return DedicatedSystemdUnitType::kNone;
+  }
+  const auto [parent_unit_cgroup, parent_unit_type] =
+      GetUserSystemdUnit(parent_cgroup);
+  if (parent_unit_cgroup == unit_cgroup) {
+    return DedicatedSystemdUnitType::kNone;
+  }
+
+  // A process in a scope whose parent is the service manager was orphaned and
+  // reparented, so it may have inherited the scope from its original parent.
+  // Services, however, are spawned by the service manager directly.
+  if (unit_type == DedicatedSystemdUnitType::kScope &&
+      parent_cgroup.ends_with("/init.scope")) {
+    return DedicatedSystemdUnitType::kNone;
+  }
+
+  return unit_type;
 }
 
 void SetSystemdScopeUnitNameForXdgPortal(dbus::Bus* bus,
