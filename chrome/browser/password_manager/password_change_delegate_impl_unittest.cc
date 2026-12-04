@@ -17,6 +17,7 @@
 #include "chrome/browser/password_manager/chrome_password_manager_client.h"
 #include "chrome/browser/password_manager/password_change/features.h"
 #include "chrome/browser/password_manager/password_change/login_state_checker.h"
+#include "chrome/browser/password_manager/password_change/mock_password_change_actuator.h"
 #include "chrome/browser/password_manager/password_change/model_quality_logs_uploader.h"
 #include "chrome/browser/password_manager/password_change/password_change_actuator.h"
 #include "chrome/browser/ui/passwords/password_change_ui_controller.h"
@@ -99,33 +100,6 @@ class FakePasswordManagerClient
 
  private:
   GURL url_ = GURL("example.com");
-};
-
-class MockPasswordChangeActuator : public PasswordChangeActuator {
- public:
-  MockPasswordChangeActuator() = default;
-  ~MockPasswordChangeActuator() override = default;
-
-  MOCK_METHOD(void, Start, (), (override));
-  MOCK_METHOD(void, Cancel, (), (override));
-  MOCK_METHOD(content::WebContents*,
-              GetExecutorWebContents,
-              (),
-              (const, override));
-  MOCK_METHOD(void, OpenPasswordChangeTab, (content::WebContents*), (override));
-  MOCK_METHOD(NewPasswordResult,
-              GetOrGenerateNewPassword,
-              (password_manager::PasswordFormManager*),
-              (override));
-  MOCK_METHOD(void, AddObserver, (Observer*), (override));
-  MOCK_METHOD(void, RemoveObserver, (Observer*), (override));
-
-  base::WeakPtr<MockPasswordChangeActuator> GetWeakPtr() {
-    return weak_ptr_factory_.GetWeakPtr();
-  }
-
- private:
-  base::WeakPtrFactory<MockPasswordChangeActuator> weak_ptr_factory_{this};
 };
 
 // Owns a `PasswordFormManager` observing an empty form.
@@ -375,8 +349,8 @@ TEST_P(PasswordChangeDelegateImplTest, ProvidesOldPassword) {
   CreateDelegate();
 
   EXPECT_THAT(delegate()->GetOldPassword(),
-              base::test::ValueIs(password_manager::PasswordString(
-                  std::u16string(kPassword))));
+              base::test::ValueIs(
+                  password_manager::PasswordString(std::u16string(kPassword))));
 }
 
 TEST_P(PasswordChangeDelegateImplTest, OldPasswordFailsWithoutActuator) {

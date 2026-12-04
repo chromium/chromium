@@ -9,6 +9,7 @@
 
 #include "base/memory/weak_ptr.h"
 #include "base/test/mock_callback.h"
+#include "chrome/browser/password_manager/password_change/mock_password_change_actuator.h"
 #include "chrome/browser/password_manager/password_change/password_change_actuator.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/password_manager/core/browser/password_form.h"
@@ -29,33 +30,6 @@ using ActuatorState = PasswordChangeActuator::State;
 using ::testing::NiceMock;
 using ::testing::Return;
 using ::testing::StrictMock;
-
-class MockPasswordChangeActuator : public PasswordChangeActuator {
- public:
-  MockPasswordChangeActuator() = default;
-  ~MockPasswordChangeActuator() override = default;
-
-  MOCK_METHOD(void, Start, (), (override));
-  MOCK_METHOD(void, Cancel, (), (override));
-  MOCK_METHOD(content::WebContents*,
-              GetExecutorWebContents,
-              (),
-              (const, override));
-  MOCK_METHOD(void, OpenPasswordChangeTab, (content::WebContents*), (override));
-  MOCK_METHOD(NewPasswordResult,
-              GetOrGenerateNewPassword,
-              (password_manager::PasswordFormManager*),
-              (override));
-  MOCK_METHOD(void, AddObserver, (Observer*), (override));
-  MOCK_METHOD(void, RemoveObserver, (Observer*), (override));
-
-  base::WeakPtr<MockPasswordChangeActuator> GetWeakPtr() {
-    return weak_ptr_factory_.GetWeakPtr();
-  }
-
- private:
-  base::WeakPtrFactory<MockPasswordChangeActuator> weak_ptr_factory_{this};
-};
 
 password_manager::StoredCredential CreateTestCredential() {
   GURL url("https://example.com/password");

@@ -341,6 +341,13 @@ source_set("test_support") {
     "//testing/gmock",
   ]
 
+  if (!is_android) {
+    sources += [
+      "password_change/mock_password_change_actuator.cc",
+      "password_change/mock_password_change_actuator.h",
+    ]
+  }
+
   if (toolkit_views) {
     sources += [
       "password_manager_uitest_util.cc",
