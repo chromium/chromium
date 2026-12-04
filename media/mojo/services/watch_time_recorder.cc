@@ -331,6 +331,18 @@ void WatchTimeRecorder::UpdateUnderflowCount(int32_t total_count) {
 void WatchTimeRecorder::UpdateUnderflowDuration(
     int32_t total_completed_count,
     base::TimeDelta total_duration) {
+  if (total_duration.is_negative() || total_duration.is_inf()) {
+    CHECK(mojo::IsInMessageDispatch());
+    mojo::ReportBadMessage(
+        "Underflow duration must be non-negative and finite.");
+    return;
+  }
+  if (total_duration < underflow_duration_) {
+    CHECK(mojo::IsInMessageDispatch());
+    mojo::ReportBadMessage(
+        "Underflow duration must not decrease before finalization.");
+    return;
+  }
   completed_underflow_count_ = total_completed_count;
   underflow_duration_ = total_duration;
 }
