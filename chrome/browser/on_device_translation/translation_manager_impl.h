@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_ON_DEVICE_TRANSLATION_TRANSLATION_MANAGER_IMPL_H_
 #define CHROME_BROWSER_ON_DEVICE_TRANSLATION_TRANSLATION_MANAGER_IMPL_H_
 
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -17,6 +18,7 @@
 #include "base/types/expected.h"
 #include "base/types/pass_key.h"
 #include "components/component_updater/component_updater_service.h"
+#include "components/on_device_translation/installer.h"
 #include "components/on_device_translation/service_controller.h"
 #include "components/on_device_translation/service_controller_manager.h"
 #include "components/on_device_translation/translator.h"
@@ -121,6 +123,12 @@ class TranslationManagerImpl : public base::SupportsUserData::Data,
   bool HasInitializedTranslator(const std::string& source_language,
                                 const std::string& target_language);
 
+  // Returns whether installed packs for this language pair should be masked
+  // from this origin (neither previously initialized nor English /
+  // Accept-Language).
+  bool ShouldMaskReadilyResult(const std::string& source_language,
+                               const std::string& target_language);
+
   // Set the stored website setting value to the given dictionary of translation
   // language pairs.
   void SetTranslatorInitializedContentSetting(
@@ -142,6 +150,23 @@ class TranslationManagerImpl : public base::SupportsUserData::Data,
       blink::mojom::CreateTranslatorError error);
 
   void RemovePendingClient(mojo::RemoteSetElementId client_id);
+
+  void OnCreateTranslatorDownloadEligibilityChecked(
+      mojo::RemoteSetElementId client_id,
+      base::ScopedClosureRunner cleanup_pending_client,
+      std::string source_language,
+      std::string target_language,
+      mojo::PendingRemote<on_device_model::mojom::DownloadObserver>
+          observer_remote,
+      std::optional<InstallError> error);
+
+  void StartCreateTranslator(
+      mojo::RemoteSetElementId client_id,
+      base::ScopedClosureRunner cleanup_pending_client,
+      std::string source_language,
+      std::string target_language,
+      mojo::PendingRemote<on_device_model::mojom::DownloadObserver>
+          observer_remote);
 
   void CreateTranslatorImpl(
       mojo::RemoteSetElementId client_id,

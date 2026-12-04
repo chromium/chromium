@@ -30,6 +30,7 @@
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/language/core/browser/pref_names.h"
 #include "components/on_device_translation/installer.h"
+#include "components/on_device_translation/public/language_pack.h"
 #include "components/on_device_translation/public/pref_names.h"
 #include "components/on_device_translation/service/service_launcher.h"
 #include "components/on_device_translation/service_controller.h"
@@ -381,6 +382,75 @@ TEST_F(TranslationManagerImplTest, MaskedReadilyResultReportsDownloadBlocker) {
 
     profile_.GetPrefs()->SetString(language::prefs::kAcceptLanguages, "en,fr");
     EXPECT_EQ(check_available("en", "fr"), BlinkResult::kReadily);
+  }
+}
+
+TEST_F(TranslationManagerImplTest,
+       MaskedCreateTranslatorRejectsWhenDownloadBlocked) {
+  using BlinkError = blink::mojom::CreateTranslatorError;
+  FakeOnDeviceTranslationInstaller fake_installer(base::FilePath{});
+  fake_installer.InstallLanguagePackNow(LanguagePackKey::kEn_Fr);
+
+  EXPECT_CALL(component_updater_, AddObserver).Times(0);
+
+  for (const auto& [install_error, expected_error] :
+       std::to_array<std::pair<InstallError, BlinkError>>({
+           {InstallError::kNotEnoughDiskSpace, BlinkError::kNotEnoughDiskSpace},
+           {InstallError::kDataSaverEnabled, BlinkError::kDataSaverEnabled},
+           {InstallError::kMeteredConnectionBlocked,
+            BlinkError::kMeteredConnectionBlocked},
+       })) {
+    base::HistogramTester histogram_tester;
+    fake_installer.set_download_eligibility_error(install_error);
+    profile_.GetPrefs()->SetString(language::prefs::kAcceptLanguages, "en");
+
+    TestCreateTranslatorClient client;
+    TestDownloadObserver download_observer;
+    manager_remote_->CreateTranslator(
+        client.BindNewPipeAndPassRemote(),
+        blink::mojom::TranslatorCreateOptions::New(
+            blink::mojom::TranslatorLanguageCode::New("en"),
+            blink::mojom::TranslatorLanguageCode::New("fr"),
+            download_observer.BindNewPipeAndPassRemote()));
+    blink::mojom::CreateTranslatorResultPtr result = client.TakeResult();
+    ASSERT_TRUE(result->is_error());
+    EXPECT_EQ(result->get_error(), expected_error);
+    EXPECT_EQ(controller_manager_->prepare_translator_call_count(), 0);
+    EXPECT_EQ(download_observer.progress_update_count(), 0);
+    histogram_tester.ExpectUniqueSample(kCreateTranslatorErrorHistogram,
+                                        expected_error, 1);
+  }
+
+  // Unmasked (Accept-Language) installed pairs bypass the blocker check and
+  // reach the controller manager.
+  profile_.GetPrefs()->SetString(language::prefs::kAcceptLanguages, "en,fr");
+  {
+    TestCreateTranslatorClient client;
+    manager_remote_->CreateTranslator(client.BindNewPipeAndPassRemote(),
+                                      MakeCreateOptions("en", "fr"));
+    OnDeviceTranslationController::PrepareTranslatorCallback callback =
+        controller_manager_->TakePendingCallback();
+    EXPECT_EQ(controller_manager_->prepare_translator_call_count(), 1);
+    std::move(callback).Run(
+        base::unexpected(OnDeviceTranslationController::CreateTranslatorError::
+                             kFailedToCreateTranslator));
+    EXPECT_TRUE(client.TakeResult()->is_error());
+  }
+
+  // Missing pairs bypass the masked-installed check so `InstallLanguagePack()`
+  // runs and records `FreeDiskSpaceAtInstall` and `CreateTranslatorError`.
+  profile_.GetPrefs()->SetString(language::prefs::kAcceptLanguages, "en");
+  {
+    TestCreateTranslatorClient client;
+    manager_remote_->CreateTranslator(client.BindNewPipeAndPassRemote(),
+                                      MakeCreateOptions("en", "es"));
+    OnDeviceTranslationController::PrepareTranslatorCallback callback =
+        controller_manager_->TakePendingCallback();
+    EXPECT_EQ(controller_manager_->prepare_translator_call_count(), 2);
+    std::move(callback).Run(
+        base::unexpected(OnDeviceTranslationController::CreateTranslatorError::
+                             kNotEnoughDiskSpace));
+    EXPECT_TRUE(client.TakeResult()->is_error());
   }
 }
 

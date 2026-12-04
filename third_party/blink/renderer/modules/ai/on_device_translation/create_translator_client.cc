@@ -261,8 +261,10 @@ void CreateTranslatorClient::OnGotAvailability(
         AvailabilityAction::kRequireUserActivationOrRejectUnavailable) {
       // Reject with `NotSupportedError` so installed masked pairs and missing
       // pairs fail identically without a user gesture. With user activation,
-      // proceed to `CreateTranslator` so installed masked pairs open from disk
-      // and missing pairs record `CreateTranslatorError` in the browser.
+      // proceed to `CreateTranslator` so the browser enforces download blockers
+      // for both missing and masked installed pairs and records
+      // `CreateTranslatorError` (plus `FreeDiskSpaceAtInstall` for missing
+      // packs).
       RejectUnavailable(context, GetResolver(), result);
     } else {
       GetResolver()->RejectWithDOMException(
