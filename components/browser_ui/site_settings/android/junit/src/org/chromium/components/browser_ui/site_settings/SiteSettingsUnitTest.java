@@ -5,8 +5,10 @@
 package org.chromium.components.browser_ui.site_settings;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
@@ -29,6 +31,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
 import org.chromium.components.browser_ui.site_settings.SiteSettingsCategory.Type;
 import org.chromium.components.content_settings.ContentSetting;
+import org.chromium.components.content_settings.ContentSettingSource;
 import org.chromium.components.content_settings.ContentSettingsType;
 import org.chromium.components.content_settings.ProviderType;
 import org.chromium.components.permissions.PermissionsAndroidFeatureList;
@@ -169,5 +172,27 @@ public class SiteSettingsUnitTest {
         assertNotNull(preference.mClickListener);
         preference.mClickListener.onClick(null);
         verify(detailsListener).onStorageAccessWebsiteDetailsRequested(preference);
+    }
+
+    @Test
+    public void testFileEditingCategoryIsManaged() {
+        BrowserContextHandle browserContextHandle = mock(BrowserContextHandle.class);
+        WebsitePreferenceBridge.Natives bridgeMock = mock(WebsitePreferenceBridge.Natives.class);
+        WebsitePreferenceBridgeJni.setInstanceForTesting(bridgeMock);
+
+        SiteSettingsCategory category =
+                SiteSettingsCategory.createFromType(browserContextHandle, Type.FILE_EDITING);
+
+        doReturn(ContentSettingSource.POLICY)
+                .when(bridgeMock)
+                .getDefaultContentSettingProviderSource(
+                        browserContextHandle, ContentSettingsType.FILE_SYSTEM_WRITE_GUARD);
+        assertTrue(category.isManaged());
+
+        doReturn(ContentSettingSource.USER)
+                .when(bridgeMock)
+                .getDefaultContentSettingProviderSource(
+                        browserContextHandle, ContentSettingsType.FILE_SYSTEM_WRITE_GUARD);
+        assertFalse(category.isManaged());
     }
 }
