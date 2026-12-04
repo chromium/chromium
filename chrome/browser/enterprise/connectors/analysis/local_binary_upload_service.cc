@@ -7,7 +7,9 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <vector>
 
+#include "base/containers/to_vector.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/syslog_logging.h"
@@ -375,8 +377,20 @@ void LocalBinaryUploadService::OnFileSystemSignals(
 
     // Re-start all active requests.  If for some reason the request cannot be
     // re-started, break and the LBUS will try again later.
-    for (auto& value : active_requests_) {
-      if (!ProcessRequest(value.first)) {
+    //
+    // ProcessRequest() may complete a request synchronously (for example when
+    // the request's data is already cached and represents a failure) which
+    // erases it from `active_requests_`.  It may also re-enter this method for
+    // a different agent config.  Iterate over a snapshot of the ids rather
+    // than the map itself so that mutations are safe, and skip any request
+    // that is no longer active by the time it is reached.
+    const std::vector<BinaryUploadRequest::Id> ids = base::ToVector(
+        active_requests_, [](const auto& value) { return value.first; });
+    for (BinaryUploadRequest::Id id : ids) {
+      if (!active_requests_.contains(id)) {
+        continue;
+      }
+      if (!ProcessRequest(id)) {
         break;
       }
     }
@@ -634,6 +648,9 @@ bool LocalBinaryUploadService::ProcessRequest(BinaryUploadRequest::Id id) {
   info.request->GetRequestData(
       base::BindOnce(&LocalBinaryUploadService::DoLocalContentAnalysis,
                      factory_.GetWeakPtr(), id));
+  // `GetRequestData()` may run its callback synchronously, which can finish
+  // the request and erase it from `active_requests_`.  `info` must not be
+  // used past this point.
   return true;
 }
 

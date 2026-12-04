@@ -190,8 +190,12 @@ class LocalBinaryUploadService : public BinaryUploadService {
   void ProcessNextPendingRequest();
 
   // Starts the request given by `id` that is already on the active
-  // list.  If this function returns true the active request list is still
-  // valid.  Otherwise the active request list has been cleared.
+  // list.  Returns false if an error talking to the agent caused all active
+  // requests to be moved off the active list (see
+  // RetryActiveRequestsSoonOrFailAllRequests()).  Returns true otherwise;
+  // note that even then `id` may no longer be on the active list because the
+  // request can complete synchronously.  Callers must not hold iterators into
+  // `active_requests_` across this call.
   bool ProcessRequest(BinaryUploadRequest::Id id);
 
   // Finish the request given by `id` and inform caller of the the resulting

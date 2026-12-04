@@ -5,6 +5,7 @@
 #include "chrome/browser/enterprise/connectors/analysis/local_binary_upload_service.h"
 
 #include <array>
+#include <vector>
 
 #include "base/barrier_closure.h"
 #include "base/containers/span.h"
@@ -773,6 +774,101 @@ TEST_F(LocalBinaryUploadServiceTest, VerifyAgent_MissingSystemSignalService) {
   EXPECT_EQ(enterprise_connectors::ScanRequestUploadResult::kSuccess, result);
   EXPECT_EQ(0u, lbus.GetActiveRequestCountForTesting());
   EXPECT_EQ(0u, lbus.GetPendingRequestCountForTesting());
+}
+
+// Regression test for b/590449520.  Requests that are waiting for agent
+// verification are re-started from OnFileSystemSignals().  If a request fails
+// synchronously from GetRequestData() it is finished and erased from the
+// active list while that list is being iterated, which used to be a
+// use-after-free.
+TEST_F(LocalBinaryUploadServiceTest,
+       VerifyAgent_RequestFailsSynchronouslyDuringVerification) {
+  content_analysis::sdk::Client::Config config{"local_system_path", false};
+  FakeLocalBinaryUploadService lbus(&profile_, /*auto_verify=*/false);
+  lbus.SetFileSystemSignals(true, "Foo");
+
+  // Queue up several requests while agent verification is in flight.  Each
+  // request reports a failure synchronously from GetRequestData().
+  constexpr size_t kCount = LocalBinaryUploadService::kMaxActiveCount;
+  std::array<enterprise_connectors::ScanRequestUploadResult, kCount> results;
+  std::array<ContentAnalysisResponse, kCount> responses;
+  auto barrier_closure = CreateQuitBarrier(kCount);
+  constexpr std::array<const char*, 1> kSubjectNames = {"Foo"};
+  for (size_t i = 0; i < kCount; ++i) {
+    auto request = MakeRequest(
+        config,
+        base::span<enterprise_connectors::ScanRequestUploadResult>(results)
+            .subspan(i)
+            .data(),
+        base::span<ContentAnalysisResponse>(responses).subspan(i).data(),
+        barrier_closure, kSubjectNames);
+    ON_CALL(*request, GetRequestData(_))
+        .WillByDefault([](BinaryUploadRequest::DataCallback callback) {
+          std::move(callback).Run(
+              enterprise_connectors::ScanRequestUploadResult::kUnknown,
+              BinaryUploadRequest::Data());
+        });
+    lbus.MaybeUploadForDeepScanning(std::move(request));
+  }
+
+  EXPECT_EQ(kCount, lbus.GetActiveRequestCountForTesting());
+  EXPECT_EQ(0u, lbus.GetPendingRequestCountForTesting());
+
+  task_environment_.RunUntilQuit();
+
+  EXPECT_EQ(0u, lbus.GetActiveRequestCountForTesting());
+  EXPECT_EQ(0u, lbus.GetPendingRequestCountForTesting());
+  for (auto result : results) {
+    EXPECT_EQ(enterprise_connectors::ScanRequestUploadResult::kUnknown, result);
+  }
+}
+
+// Requests that complete synchronously with a failure while being re-started
+// from OnFileSystemSignals() must not prevent the remaining active requests
+// from being processed.
+TEST_F(LocalBinaryUploadServiceTest, VerifyAgent_MixedSyncFailureAndSuccess) {
+  content_analysis::sdk::Client::Config config{"local_system_path", false};
+  FakeLocalBinaryUploadService lbus(&profile_, /*auto_verify=*/false);
+  lbus.SetFileSystemSignals(true, "Foo");
+
+  constexpr size_t kCount = 3;
+  std::array<enterprise_connectors::ScanRequestUploadResult, kCount> results;
+  std::array<ContentAnalysisResponse, kCount> responses;
+  auto barrier_closure = CreateQuitBarrier(kCount);
+  constexpr std::array<const char*, 1> kSubjectNames = {"Foo"};
+  for (size_t i = 0; i < kCount; ++i) {
+    auto request = MakeRequest(
+        config,
+        base::span<enterprise_connectors::ScanRequestUploadResult>(results)
+            .subspan(i)
+            .data(),
+        base::span<ContentAnalysisResponse>(responses).subspan(i).data(),
+        barrier_closure, kSubjectNames);
+    // Requests 0 and 2 fail synchronously; request 1 succeeds.
+    if (i != 1) {
+      ON_CALL(*request, GetRequestData(_))
+          .WillByDefault([](BinaryUploadRequest::DataCallback callback) {
+            std::move(callback).Run(
+                enterprise_connectors::ScanRequestUploadResult::kUploadFailure,
+                BinaryUploadRequest::Data());
+          });
+    }
+    lbus.MaybeUploadForDeepScanning(std::move(request));
+  }
+
+  EXPECT_EQ(kCount, lbus.GetActiveRequestCountForTesting());
+  EXPECT_EQ(0u, lbus.GetPendingRequestCountForTesting());
+
+  task_environment_.RunUntilQuit();
+
+  EXPECT_EQ(0u, lbus.GetActiveRequestCountForTesting());
+  EXPECT_EQ(0u, lbus.GetPendingRequestCountForTesting());
+  EXPECT_EQ(enterprise_connectors::ScanRequestUploadResult::kUploadFailure,
+            results[0]);
+  EXPECT_EQ(enterprise_connectors::ScanRequestUploadResult::kSuccess,
+            results[1]);
+  EXPECT_EQ(enterprise_connectors::ScanRequestUploadResult::kUploadFailure,
+            results[2]);
 }
 
 }  // namespace enterprise_connectors
