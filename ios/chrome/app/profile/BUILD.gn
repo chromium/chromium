@@ -41,6 +41,7 @@ source_set("profile_controller") {
     ":actor_profile_agent",
     ":application_storage_metrics",
     ":certificate_policy_profile_agent",
+    ":deferred_first_run_profile_agent",
     ":features",
     ":first_run_profile_agent",
     ":identity_confirmation_profile_agent",
@@ -90,6 +91,7 @@ source_set("profile_controller") {
     "//ios/chrome/browser/sessions/model:session_restoration_service_factory",
     "//ios/chrome/browser/share_kit/model:factory",
     "//ios/chrome/browser/shared/coordinator/scene:scene_state_header",
+    "//ios/chrome/browser/shared/model/application_context",
     "//ios/chrome/browser/shared/model/browser",
     "//ios/chrome/browser/shared/model/prefs:pref_names",
     "//ios/chrome/browser/shared/model/profile",
@@ -175,6 +177,23 @@ source_set("certificate_policy_profile_agent") {
     "//ios/web/public",
     "//ios/web/public/security",
     "//ios/web/public/session",
+  ]
+}
+
+source_set("deferred_first_run_profile_agent") {
+  sources = [
+    "deferred_first_run_profile_agent.h",
+    "deferred_first_run_profile_agent.mm",
+  ]
+  deps = [
+    ":profile",
+    "//base",
+    "//components/prefs",
+    "//ios/chrome/browser/promos_manager/model",
+    "//ios/chrome/browser/promos_manager/model:constants",
+    "//ios/chrome/browser/promos_manager/model:factory",
+    "//ios/chrome/browser/shared/model/application_context",
+    "//ios/chrome/browser/shared/model/prefs:pref_names",
   ]
 }
 
@@ -412,6 +431,7 @@ source_set("unit_tests") {
   sources = [
     "actor_profile_agent_unittest.mm",
     "certificate_policy_profile_agent_unittest.mm",
+    "deferred_first_run_profile_agent_unittest.mm",
     "first_run_profile_agent_unittest.mm",
     "observing_profile_agent_unittest.mm",
     "post_restore_profile_agent_unittest.mm",
@@ -423,6 +443,7 @@ source_set("unit_tests") {
   deps = [
     ":actor_profile_agent",
     ":certificate_policy_profile_agent",
+    ":deferred_first_run_profile_agent",
     ":first_run_profile_agent",
     ":post_restore_profile_agent",
     ":profile",

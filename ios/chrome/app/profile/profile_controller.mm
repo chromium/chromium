@@ -44,6 +44,7 @@
 #import "ios/chrome/app/profile/actor_profile_agent.h"
 #import "ios/chrome/app/profile/application_storage_metrics.h"
 #import "ios/chrome/app/profile/certificate_policy_profile_agent.h"
+#import "ios/chrome/app/profile/deferred_first_run_profile_agent.h"
 #import "ios/chrome/app/profile/features.h"
 #import "ios/chrome/app/profile/first_run_profile_agent.h"
 #import "ios/chrome/app/profile/identity_confirmation_profile_agent.h"
@@ -82,6 +83,7 @@
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state_animator.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state_observer.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
@@ -586,7 +588,6 @@ void RemoveSessionsFromSessionsToDiscard(const SessionIds& session_ids,
   translate::TranslateMetricsLoggerImpl::LogApplicationStartMetrics(
       ChromeIOSTranslateClient::CreateTranslatePrefs(prefs));
 
-
   // Force desktop mode when racoon is enabled.
   if (ios::provider::IsRaccoonEnabled()) {
     if (!prefs->GetBoolean(prefs::kUserAgentWasChanged)) {
@@ -613,7 +614,6 @@ void RemoveSessionsFromSessionsToDiscard(const SessionIds& session_ids,
   [_state addAgent:[[SearchEngineChoiceProfileAgent alloc] init]];
   [_state addAgent:[[SessionMetricsProfileAgent alloc] init]];
 
-
   [_state addAgent:[[SyncedSetUpProfileAgent alloc] init]];
 
   if (IsIOSBackendPromoServiceIntegrationEnabled()) {
@@ -624,6 +624,15 @@ void RemoveSessionsFromSessionsToDiscard(const SessionIds& session_ids,
 
   if (IsLevelUpEnabled()) {
     [_state addAgent:[[LevelUpPromoProfileAgent alloc] init]];
+  }
+
+  // Check `kFirstRunDeferredScreens` before `IsFREAblationEnabled()` to avoid
+  // activating the trial for users without deferred screens.
+  PrefService* localState = GetApplicationContext()->GetLocalState();
+  if (localState &&
+      !localState->GetList(prefs::kFirstRunDeferredScreens).empty() &&
+      first_run::IsFREAblationEnabled()) {
+    [_state addAgent:[[DeferredFirstRunProfileAgent alloc] init]];
   }
 
   if (base::FeatureList::IsEnabled(
