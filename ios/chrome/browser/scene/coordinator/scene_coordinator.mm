@@ -82,6 +82,7 @@
 #import "ios/chrome/browser/safari_data_import/coordinator/safari_data_import_main_coordinator.h"
 #import "ios/chrome/browser/safari_data_import/model/features.h"
 #import "ios/chrome/browser/safari_data_import/public/safari_data_import_entry_point.h"
+#import "ios/chrome/browser/safari_data_import/public/safari_data_import_ui_handler.h"
 #import "ios/chrome/browser/scene/coordinator/scene_mediator.h"
 #import "ios/chrome/browser/scene/coordinator/signin_modal_host.h"
 #import "ios/chrome/browser/scene/coordinator/signin_modal_host_delegate.h"
@@ -202,7 +203,34 @@ inline LayoutStateScenePassKey PassKey() {
 // The Browser for the current interface.
 @property(nonatomic, readonly) Browser* currentBrowser;
 
+// Displays the Safari Data Import, from a `baseViewController`.
+- (void)
+    displaySafariDataImportFromEntryPoint:(SafariDataImportEntryPoint)entryPoint
+                            withUIHandler:
+                                (id<SafariDataImportUIHandler>)UIHandler
+                       baseViewController:(UIViewController*)baseViewController;
+
 @end
+
+namespace {
+
+// Displays Safari Data Import after presented views finish closing, or notifies
+// `ui_handler` if `coordinator` was deallocated while closing.
+void DisplaySafariDataImportAfterClosingViews(
+    SceneCoordinator* coordinator,
+    SafariDataImportEntryPoint entry_point,
+    id<SafariDataImportUIHandler> ui_handler) {
+  if (!coordinator) {
+    [ui_handler safariDataImportDidDismiss];
+    return;
+  }
+  [coordinator
+      displaySafariDataImportFromEntryPoint:entry_point
+                              withUIHandler:ui_handler
+                         baseViewController:coordinator.activeViewController];
+}
+
+}  // namespace
 
 @implementation SceneCoordinator {
   id<TabOpening> _tabOpener;
@@ -1115,25 +1143,29 @@ inline LayoutStateScenePassKey PassKey() {
             (SafariDataImportEntryPoint)entryPoint
                                 withUIHandler:
                                     (id<SafariDataImportUIHandler>)UIHandler {
-  // If presented over settings, the base view controller is the top presented
-  // view controller. Otherwise, it is the active view controller.
-  BOOL presentOverSettings = _settingsNavigationController &&
-                             entryPoint == SafariDataImportEntryPoint::kSetting;
-  UIViewController* baseViewController = presentOverSettings
-                                             ? _settingsNavigationController
-                                             : self.activeViewController;
+  // If Settings is open for the Settings entry point, present over it.
+  // Otherwise, close presented views and present from the active view
+  // controller.
+  if (_settingsNavigationController &&
+      entryPoint == SafariDataImportEntryPoint::kSetting) {
+    [self displaySafariDataImportFromEntryPoint:entryPoint
+                                  withUIHandler:UIHandler
+                             baseViewController:_settingsNavigationController];
+    return;
+  }
+
+  if (![self canDisplaySafariDataImportFromViewController:
+                 self.activeViewController]) {
+    [self notifySafariDataImportSkippedForUIHandler:UIHandler];
+    return;
+  }
 
   __weak __typeof(self) weakSelf = self;
-  auto startImport = ^{
-    [weakSelf displaySafariDataImportFromEntryPoint:entryPoint
-                                      withUIHandler:UIHandler
-                                 baseViewController:baseViewController];
-  };
-  if (presentOverSettings) {
-    startImport();
-  } else {
-    [self closePresentedViews:YES completion:startImport];
-  }
+  [self closePresentedViews:YES
+                 completion:^{
+                   DisplaySafariDataImportAfterClosingViews(
+                       weakSelf, entryPoint, UIHandler);
+                 }];
 }
 
 - (void)showAppStorePage {
@@ -2122,8 +2154,13 @@ inline LayoutStateScenePassKey PassKey() {
 
 // Stops the Safari Data Import coordinator.
 - (void)stopSafariDataImportCoordinator {
-  [_safariDataImportCoordinator stop];
+  // Clear `delegate` and `_safariDataImportCoordinator` before stopping because
+  // `-stop` can synchronously invoke `[UIHandler safariDataImportDidDismiss]`
+  // and re-enter `SceneCoordinator`.
+  SafariDataImportMainCoordinator* coordinator = _safariDataImportCoordinator;
+  coordinator.delegate = nil;
   _safariDataImportCoordinator = nil;
+  [coordinator stop];
 }
 
 // Stops all child coordinators then calls `completion`. `completion` is called
@@ -2454,18 +2491,59 @@ inline LayoutStateScenePassKey PassKey() {
                                         completion:nil];
 }
 
-// Displays the Safari Data Import, from a `baseViewController`.
+// Returns whether the Safari Data Import UI can currently be displayed from
+// `baseViewController` on this scene.
+- (BOOL)canDisplaySafariDataImportFromViewController:
+    (UIViewController*)baseViewController {
+  if (_safariDataImportCoordinator || !_regularBrowser || !baseViewController ||
+      baseViewController.beingDismissed) {
+    return NO;
+  }
+  if (baseViewController == _settingsNavigationController &&
+      _dismissingSettings) {
+    return NO;
+  }
+  SceneState* sceneState = self.sceneState;
+  if (sceneState.activationLevel == SceneActivationLevelDisconnected ||
+      sceneState.uiBlocked) {
+    return NO;
+  }
+  // Check `currentUIBlocker` in addition to `uiBlocked`, which can be stale NO
+  // on inactive scenes. Same-scene stacking (such as FRE) is permitted when
+  // `currentUIBlocker == sceneState`.
+  id<UIBlockerTarget> currentUIBlocker =
+      sceneState.profileState.currentUIBlocker;
+  if (currentUIBlocker && currentUIBlocker != sceneState) {
+    return NO;
+  }
+  Browser* currentBrowser = self.currentBrowser;
+  if (!currentBrowser) {
+    return NO;
+  }
+  return ShouldShowSafariDataImportEntryPoint(
+      currentBrowser->GetProfile()->GetPrefs());
+}
+
+// Notifies `UIHandler` that Safari Data Import was dismissed unless `UIHandler`
+// belongs to the active coordinator.
+- (void)notifySafariDataImportSkippedForUIHandler:
+    (id<SafariDataImportUIHandler>)UIHandler {
+  if (UIHandler != _safariDataImportCoordinator.UIHandler) {
+    [UIHandler safariDataImportDidDismiss];
+  }
+}
+
 - (void)displaySafariDataImportFromEntryPoint:
             (SafariDataImportEntryPoint)entryPoint
                                 withUIHandler:
                                     (id<SafariDataImportUIHandler>)UIHandler
                            baseViewController:
                                (UIViewController*)baseViewController {
-  if (_safariDataImportCoordinator) {
+  if (baseViewController.presentedViewController ||
+      ![self canDisplaySafariDataImportFromViewController:baseViewController]) {
+    [self notifySafariDataImportSkippedForUIHandler:UIHandler];
     return;
   }
-  CHECK(ShouldShowSafariDataImportEntryPoint(
-      self.currentBrowser->GetProfile()->GetPrefs()));
 
   _safariDataImportCoordinator = [[SafariDataImportMainCoordinator alloc]
           initFromEntryPoint:entryPoint
