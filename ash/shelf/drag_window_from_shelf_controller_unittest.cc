@@ -17,6 +17,7 @@
 #include "ash/root_window_controller.h"
 #include "ash/shelf/drag_window_from_shelf_controller_test_api.h"
 #include "ash/shelf/shelf.h"
+#include "ash/shelf/shelf_layout_manager.h"
 #include "ash/shelf/shelf_metrics.h"
 #include "ash/shelf/window_scale_animation.h"
 #include "ash/shell.h"
