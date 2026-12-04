@@ -65,6 +65,10 @@ TEST_F(ContextualCueingServiceV2Test, NotEnoughTimeSinceLastCue) {
 }
 
 TEST_F(ContextualCueingServiceV2Test, TooManyCuesForOriginOverTime) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kContextualCueingV2, {{"ContextualCueingV2MinTimeBetweenNudges", "10m"}});
+
   GURL url("https://example.com");
 
   for (int i = 0; i < kCueCapCountPerOrigin.Get(); ++i) {
@@ -83,6 +87,10 @@ TEST_F(ContextualCueingServiceV2Test, TooManyCuesForOriginOverTime) {
 }
 
 TEST_F(ContextualCueingServiceV2Test, TooManyCuesForUserOverTime) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kContextualCueingV2, {{"ContextualCueingV2MinTimeBetweenNudges", "10m"}});
+
   std::vector<GURL> urls = {GURL("https://foo.com"), GURL("https://bar.com"),
                             GURL("https://baz.com"), GURL("https://qux.com")};
 
@@ -124,6 +132,10 @@ TEST_F(ContextualCueingServiceV2Test, NotEnoughTimeSinceLastDismissal) {
 }
 
 TEST_F(ContextualCueingServiceV2Test, NotEnoughTimeSinceLastClick) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kContextualCueingV2, {{"ContextualCueingV2MinTimeBetweenNudges", "10m"}});
+
   GURL url("https://example.com");
 
   EXPECT_EQ(service()->CanShowCue(url), ContextualCueingDecision::kSuccess);
@@ -141,7 +153,7 @@ TEST_F(ContextualCueingServiceV2Test, NotEnoughTimeSinceLastClick) {
   EXPECT_EQ(service()->CanShowCue(url),
             ContextualCueingDecision::kNotEnoughTimeSinceLastClick);
 
-  // Fast forward past the click backoff time (default is 1 hour).
+  // Fast forward past the click backoff time (default is 4 hours).
   task_environment_.FastForwardBy(kClickBackoffTime.Get() + base::Minutes(1));
 
   EXPECT_EQ(service()->CanShowCue(url), ContextualCueingDecision::kSuccess);

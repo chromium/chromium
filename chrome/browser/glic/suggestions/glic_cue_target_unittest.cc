@@ -68,6 +68,7 @@ class GlicCueTargetTest : public ChromeRenderViewHostTestHarness {
               {"ContextualCueingV2ShoppingClassifierThreshold", "0.6"},
               {"ContextualCueingV2DiscardShoppingPdfs",
                discard_shopping_pdfs ? "true" : "false"}}},
+            {features::kGlicContextualCuesHandleEdu, {}},
         },
         {});
   }
@@ -465,7 +466,8 @@ class GlicCueTargetAsyncTest : public ChromeRenderViewHostTestHarness {
         {{contextual_cueing::kContextualCueingV2,
           {{"ContextualCueingV2EduClassifierThreshold", "0.7"},
            {"ContextualCueingV2ShoppingClassifierThreshold", "0.6"},
-           {"ContextualCueingV2MultiSourceAnnotationTimeout", "3s"}}}},
+           {"ContextualCueingV2MultiSourceAnnotationTimeout", "3s"}}},
+         {features::kGlicContextualCuesHandleEdu, {}}},
         {});
   }
 
