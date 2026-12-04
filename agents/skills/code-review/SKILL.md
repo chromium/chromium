@@ -84,7 +84,9 @@ addition to normal reviewing procedure, follow these principles:
 
 ## 4. Describe the Change and Suggest Comments
 
-Summarize the goal and contents of the change for the caller. When relevant,
+Summarize the goal and contents of the change for the caller. Use sub-bullets
+with one distinct point per sub-bullet when summarizing changes or listing
+multiple findings, instead of long comma-chained sentences. When relevant,
 include this architectural context:
 
 - Describe the architecture of the change and the related code area. Mermaid
@@ -92,10 +94,14 @@ include this architectural context:
 - If parent or child changes exist, describe how this change fits into that
   chain.
 
-Present all suggested code review comments clearly to the caller. For
-readability, lead each comment with the request, finding, or thesis. Then follow
-with the reasoning, such as the goal or invariant that it comes from. Finally,
-do one more check of potential alternatives.
+Present all suggested code review comments clearly to the caller:
+
+- Lead each comment with the request, finding, or thesis, followed by the
+  reasoning (such as the goal or invariant it comes from).
+- Keep each suggested comment brief and plain-English (a few short sentences).
+  State the problem or desired outcome clearly enough for the author to fix
+  without writing dense implementation essays or heavy inline code formatting.
+- Do one more check of potential alternatives before finalizing comments.
 
 ## 5. (Optional) Suggest Issue Updates
 
