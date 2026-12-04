@@ -32,6 +32,7 @@
 #include "remoting/host/client_session_events.h"
 #include "remoting/host/crash_process.h"
 #include "remoting/host/desktop_session_connector.h"
+#include "remoting/host/host_window.h"
 #include "remoting/host/ipc_action_executor.h"
 #include "remoting/host/ipc_audio_capturer.h"
 #include "remoting/host/ipc_audio_injector.h"
@@ -219,6 +220,11 @@ std::string DesktopSessionProxy::GetCapabilities() const {
   if (AudioInjector::IsSupported()) {
     result += " ";
     result += protocol::kMicrophoneRemotingCapability;
+  }
+
+  if (HostWindow::IsCaptureExclusionSupported()) {
+    result += " ";
+    result += protocol::kPrivacyOverlayCapability;
   }
 
   return result;

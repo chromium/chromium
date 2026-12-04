@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 
@@ -39,6 +40,17 @@ class HostWindow {
   // screen capture, and reveals a disconnect button on local input.
   static std::unique_ptr<HostWindow> CreatePrivacyOverlay(
       std::unique_ptr<LocalInputMonitor> local_input_monitor);
+
+  // Returns true if the host OS/environment supports excluding a host-owned
+  // window from the desktop capture stream: Windows 10 version 2004
+  // (build 19041) or later (`WDA_EXCLUDEFROMCAPTURE`), or macOS 14.0 or later
+  // (`ScreenCaptureKit`). Returns false on other platforms.
+  static bool IsCaptureExclusionSupported();
+
+  // Overrides the result of `IsCaptureExclusionSupported()` until the returned
+  // object is destroyed.
+  [[nodiscard]] static base::ScopedClosureRunner
+  SetCaptureExclusionSupportedForTesting(bool supported);
 
   // Starts the UI state machine. |client_session_control| will be used to
   // notify the caller about the local user's actions.

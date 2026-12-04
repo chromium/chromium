@@ -50,6 +50,7 @@
 #include "remoting/host/fake_keyboard_layout_monitor.h"
 #include "remoting/host/fake_mouse_cursor_monitor.h"
 #include "remoting/host/host_mock_objects.h"
+#include "remoting/host/host_window.h"
 #include "remoting/host/mojom/desktop_session.mojom.h"
 #include "remoting/proto/audio.pb.h"
 #include "remoting/proto/event.pb.h"
@@ -731,6 +732,57 @@ TEST_F(IpcDesktopEnvironmentTest, TouchEventsCapabilities) {
   std::string capabilities = desktop_environment_->GetCapabilities();
   ASSERT_EQ(HasCapability(capabilities, protocol::kTouchEventsCapability),
             InputInjector::SupportsTouchEvents());
+
+  // Start the input injector and screen capturer.
+  input_injector_->Start(std::move(clipboard_stub));
+
+  // Run the message loop until the desktop is attached.
+  setup_run_loop_->Run();
+
+  // Stop the test.
+  DeleteDesktopEnvironment();
+}
+
+// Check the privacy overlay capability reflects static host support regardless
+// of session policy (including curtained sessions).
+TEST_F(IpcDesktopEnvironmentTest, PrivacyOverlayCapability) {
+  EXPECT_EQ(HasCapability(desktop_environment_->GetCapabilities(),
+                          protocol::kPrivacyOverlayCapability),
+            HostWindow::IsCaptureExclusionSupported());
+  {
+    auto supported = HostWindow::SetCaptureExclusionSupportedForTesting(true);
+    EXPECT_TRUE(HasCapability(desktop_environment_->GetCapabilities(),
+                              protocol::kPrivacyOverlayCapability));
+  }
+  {
+    auto unsupported =
+        HostWindow::SetCaptureExclusionSupportedForTesting(false);
+    EXPECT_FALSE(HasCapability(desktop_environment_->GetCapabilities(),
+                               protocol::kPrivacyOverlayCapability));
+  }
+
+  // Advertised even for curtained sessions since it is an environment
+  // capability rather than session state.
+  {
+    DesktopEnvironmentOptions curtained_options;
+    curtained_options.set_enable_curtaining(true);
+    base::test::TestFuture<std::unique_ptr<DesktopEnvironment>>
+        curtained_environment_future;
+    desktop_environment_factory_->Create(
+        client_session_control_factory_.GetWeakPtr(),
+        client_session_events_factory_.GetWeakPtr(), curtained_options,
+        curtained_environment_future.GetCallback());
+    std::unique_ptr<DesktopEnvironment> curtained_environment =
+        curtained_environment_future.Take();
+    ASSERT_TRUE(curtained_environment);
+
+    auto supported = HostWindow::SetCaptureExclusionSupportedForTesting(true);
+    EXPECT_TRUE(HasCapability(curtained_environment->GetCapabilities(),
+                              protocol::kPrivacyOverlayCapability));
+  }
+
+  auto clipboard_stub = std::make_unique<protocol::MockClipboardStub>();
+  EXPECT_CALL(*clipboard_stub, InjectClipboardEvent(_)).Times(0);
 
   // Start the input injector and screen capturer.
   input_injector_->Start(std::move(clipboard_stub));

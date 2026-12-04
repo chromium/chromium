@@ -60,6 +60,16 @@ inline constexpr char kAgentIntegrationCapability[] = "agentIntegration";
 // Host supports security key forwarding via a WebRTC data channel.
 inline constexpr char kSecurityKeyV2Capability[] = "securityKeyV2";
 
+// Host OS/environment supports excluding host-owned windows from the desktop
+// capture stream, allowing it to show the privacy overlay when requested via
+// the `Enable-Privacy-Overlay-Alpha` session option. This indicates static host
+// support rather than current session state or policy (for example, it is still
+// advertised on login screens or when curtain mode is enabled). The client /
+// website may still choose not to use the privacy overlay when advertised (for
+// instance, when the remote user wants the local user to see the screen for a
+// demo or paired work).
+inline constexpr char kPrivacyOverlayCapability[] = "privacyOverlay_alpha";
+
 }  // namespace remoting::protocol
 
 #endif  // REMOTING_PROTOCOL_CAPABILITY_NAMES_H_

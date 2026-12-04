@@ -940,6 +940,7 @@ source_set("unit_tests") {
     "host_experiment_session_plugin_unittest.cc",
     "host_power_save_blocker_unittest.cc",
     "host_window_proxy_unittest.cc",
+    "host_window_unittest.cc",
     "input_monitor/local_input_monitor_unittest.cc",
     "it2me/it2me_confirmation_dialog_proxy_unittest.cc",
     "it2me/it2me_host_unittest.cc",
@@ -1001,6 +1002,7 @@ source_set("unit_tests") {
     ":platform_interfaces",
     ":resources",
     ":test_support",
+    "//base/test:test_support",
     "//build:branding_buildflags",
     "//components/named_mojo_ipc_server",
     "//components/named_mojo_ipc_server:test_support",
@@ -1048,6 +1050,7 @@ source_set("unit_tests") {
     sources += [
       "chromoting_host_services_client_unittest.cc",
       "chromoting_host_services_server_unittest.cc",
+      "me2me_desktop_environment_unittest.cc",
     ]
 
     deps += [
@@ -1099,7 +1102,6 @@ source_set("unit_tests") {
     ]
     data = [ "$root_out_dir/remoting/resources/en.lproj/locale.pak" ]
     deps += [
-      "//base/test:test_support",
       "//remoting/host/mac:unit_tests",
       "//ui/events:dom_keycode_converter",
     ]
