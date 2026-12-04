@@ -204,17 +204,17 @@ GeminiActuationResponse* MakeObservedInterruptResponse(
       serializedActionsResult:SerializeProtoToNSData(actions_result)];
 }
 
-// Returns the response for an answered interrupt.
-GeminiActuationResponse* MakeInterruptTaskResponse(
+// Returns the response for an answered confirmation interrupt.
+GeminiActuationResponse* MakeConfirmationResponse(
     const actor::InterruptTaskResult& result) {
   switch (result.reply.response()) {
     case actor::InterruptResponse::kConfirmed:
       return MakeObservedInterruptResponse(kConfirmationUserResponse,
                                            result.observation.get());
     case actor::InterruptResponse::kAnswered:
-      return MakeObservedInterruptResponse(
-          base::SysUTF8ToNSString(result.reply.answer()),
-          result.observation.get());
+      // Only a `ClarificationInterrupt` is answered, and none is sent yet.
+      // TODO(crbug.com/567036896): Return the answer as the user response.
+      NOTREACHED();
     case actor::InterruptResponse::kPausedAndResumed:
       return MakeObservedInterruptResponse(/*userResponse=*/nil,
                                            result.observation.get());
@@ -293,13 +293,13 @@ GeminiActuationResponse* MakePerformActionsResponse(
       serializedActionsResult:SerializeProtoToNSData(actionsResult)];
 }
 
-// Returns the response for the `result` of an interrupt.
-GeminiActuationResponse* MakeInterruptTaskResultResponse(
+// Returns the response for the `result` of a confirmation interrupt.
+GeminiActuationResponse* MakeConfirmationResultResponse(
     const actor::InterventionResult<actor::InterruptTaskResult>& result) {
   if (!result.has_value()) {
     return MakeErrorResponse(result.error());
   }
-  return MakeInterruptTaskResponse(result.value());
+  return MakeConfirmationResponse(result.value());
 }
 
 // Injects the current tab and window ID into the given action depending on its
@@ -641,12 +641,10 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
                                 completionBlock:completionBlock];
         break;
       case GeminiYieldReason::kClarification:
-        [self handleClarificationYieldWithTaskID:taskID
-                                     yieldAction:yieldAction
-                                 completionBlock:completionBlock];
-        break;
       case GeminiYieldReason::kUserTakeover:
       case GeminiYieldReason::kUnknownReason:
+        // TODO(crbug.com/567097523): Interrupt and prompt the user for
+        // clarification once `ActorTask` supports it.
         // TODO(crbug.com/567096140): Interrupt and hand control to the user
         // once `ActorTask` supports takeover.
         // TODO(crbug.com/567040651): Interrupt the task until the user resumes
@@ -865,43 +863,6 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     return;
   }
 
-  actor::ConfirmationInterrupt confirmation;
-  confirmation.title = kConfirmationTitle;
-  confirmation.subtitle = base::SysNSStringToUTF8(yieldAction.messageToUser);
-  confirmation.button_text = kConfirmationButtonText;
-  [self interruptTaskWithID:taskID
-                    request:std::move(confirmation)
-            completionBlock:completionBlock];
-}
-
-// Asks the user `yieldAction.messageToUser` and answers with their typed
-// answer.
-// TODO(crbug.com/567097523): Offer `yieldAction.suggestedResponses`.
-- (void)handleClarificationYieldWithTaskID:(actor::ActorTaskId)taskID
-                               yieldAction:(GeminiYieldAction*)yieldAction
-                           completionBlock:(void (^)(GeminiActuationResponse*))
-                                               completionBlock {
-  CHECK(yieldAction);
-  // A missing `messageToUser` is considered malformed for an intervention.
-  if (yieldAction.messageToUser.length == 0) {
-    completionBlock([[GeminiActuationResponse alloc]
-        initWithResultCode:actor::mojom::ActionResultCode::kArgumentsInvalid
-              errorMessage:"Clarification yield has no message."]);
-    return;
-  }
-
-  actor::ClarificationInterrupt clarification;
-  clarification.message = base::SysNSStringToUTF8(yieldAction.messageToUser);
-  [self interruptTaskWithID:taskID
-                    request:std::move(clarification)
-            completionBlock:completionBlock];
-}
-
-// Interrupts `taskID` with `request` and answers with the user's reply.
-- (void)interruptTaskWithID:(actor::ActorTaskId)taskID
-                    request:(actor::InterruptRequest)request
-            completionBlock:
-                (void (^)(GeminiActuationResponse*))completionBlock {
   web::WebStateID webStateID = [self webStateIDForTaskID:taskID];
   if (!webStateID.valid() ||
       !_actorService->GetWebStateForID(webStateID, taskID)) {
@@ -911,15 +872,19 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     return;
   }
 
+  actor::ConfirmationInterrupt confirmation;
+  confirmation.title = kConfirmationTitle;
+  confirmation.subtitle = base::SysNSStringToUTF8(yieldAction.messageToUser);
+  confirmation.button_text = kConfirmationButtonText;
   // TODO(crbug.com/568339898): Reject requests sent while the previous reply's
   // tab observation runs, once `ActorTask` owns observations.
   __weak GeminiActuationHandler* weakSelf = self;
   _actorService->InterruptTask(
-      taskID, std::move(request),
+      taskID, std::move(confirmation),
       base::BindOnce(
           ^(actor::InterventionResult<actor::InterruptTaskResult> result) {
             AnswerRequest(weakSelf, taskID, completionBlock,
-                          MakeInterruptTaskResultResponse(result));
+                          MakeConfirmationResultResponse(result));
           }));
 }
 

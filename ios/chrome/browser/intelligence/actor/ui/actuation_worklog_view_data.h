@@ -176,8 +176,6 @@ enum class InterventionActionIdentifier : NSInteger {
   kAllow,
   // "Manually enter" or "Manual sign in" action.
   kManuallyEnter,
-  // "Answer" action, revealing the text input of a clarification.
-  kAnswer,
 };
 
 // View data object describing an action of an `ActuationInterventionData`.

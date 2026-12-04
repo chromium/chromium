@@ -393,24 +393,14 @@ constexpr NSDirectionalEdgeInsets kWorklogContainerInsets =
   _interventionHeightConstraint =
       [interventionView.heightAnchor constraintEqualToConstant:0];
   // Optional, so that the intervention slides below the worklog and is clipped
-  // when the sheet is too short for both. Lower than
-  // `interventionKeyboardConstraint` so the keyboard pushes it up.
+  // when the sheet is too short for both.
   NSLayoutConstraint* interventionBottomConstraint = [self.view.bottomAnchor
       constraintEqualToAnchor:interventionView.bottomAnchor
                      constant:kWorklogContainerInsets.bottom];
-  interventionBottomConstraint.priority = UILayoutPriorityRequired - 2;
-  // Lifts the intervention above the keyboard, without overlapping the worklog.
-  // Ignoring the bottom safe area makes this a no-op without a keyboard.
-  self.view.keyboardLayoutGuide.usesBottomSafeArea = NO;
-  NSLayoutConstraint* interventionKeyboardConstraint =
-      [self.view.keyboardLayoutGuide.topAnchor
-          constraintGreaterThanOrEqualToAnchor:interventionView.bottomAnchor
-                                      constant:kWorklogContainerInsets.bottom];
-  interventionKeyboardConstraint.priority = UILayoutPriorityRequired - 1;
+  interventionBottomConstraint.priority = UILayoutPriorityRequired - 1;
   [NSLayoutConstraint activateConstraints:@[
     _interventionHeightConstraint,
     interventionBottomConstraint,
-    interventionKeyboardConstraint,
     // Never overlaps the worklog.
     [interventionView.topAnchor
         constraintGreaterThanOrEqualToAnchor:worklogView.bottomAnchor],

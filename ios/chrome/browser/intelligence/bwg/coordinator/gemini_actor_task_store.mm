@@ -449,14 +449,7 @@ ActuationWorklogItem* CardItemForSuggestion(ActorFormSuggestion* suggestion) {
   CHECK(!_clarificationCompletion, base::NotFatalUntil::M165);
   [self appendQuestion:message];
   _clarificationCompletion = callback;
-  // TODO(crbug.com/567036896): Use a dedicated string for the button.
-  ActuationInterventionAction* answerAction =
-      [[ActuationInterventionAction alloc]
-          initWithIdentifier:InterventionActionIdentifier::kAnswer
-                       title:l10n_util::GetNSString(
-                                 IDS_IOS_ACTOR_INPUT_PLATE_PLACEHOLDER)];
-  _intervention =
-      [ActuationInterventionData rowItemWithActions:@[ answerAction ]];
+  _intervention = [ActuationInterventionData inputItem];
   [self publishState];
 }
 
@@ -465,13 +458,6 @@ ActuationWorklogItem* CardItemForSuggestion(ActorFormSuggestion* suggestion) {
 - (void)resolveInterventionWithAction:(ActuationInterventionAction*)action {
   if (!_intervention || !action ||
       [_intervention.actions indexOfObjectIdenticalTo:action] == NSNotFound) {
-    return;
-  }
-  // Reveals the input for the answer, keeping the clarification pending.
-  if (action.identifier == InterventionActionIdentifier::kAnswer) {
-    CHECK(_clarificationCompletion);
-    _intervention = [ActuationInterventionData inputItem];
-    [self publishState];
     return;
   }
   ActorSuggestionSelectionCallback suggestionsCompletion =
@@ -503,15 +489,12 @@ ActuationWorklogItem* CardItemForSuggestion(ActorFormSuggestion* suggestion) {
                   withReply:(NSString*)reply {
   // Ignore text typed for an ended or non-input intervention.
   if (!intervention || _intervention != intervention ||
-      intervention.type != ActuationInterventionType::kInput ||
       !_clarificationCompletion) {
     return;
   }
   CHECK_GT(reply.length, 0u);
   NSString* answer = [reply copy];
   ActorClarificationCallback clarificationCompletion = _clarificationCompletion;
-  [self appendItem:ActuationWorklogItemForUserResponse(answer)
-          toolType:std::nullopt];
   [self discardIntervention];
   [self publishState];
   // Called last, as it may synchronously resume the task.
@@ -666,15 +649,11 @@ ActuationWorklogItem* CardItemForSuggestion(ActorFormSuggestion* suggestion) {
 // entry, e.g. when the question is asked again after a pause.
 - (void)appendQuestion:(NSString*)question {
   ActuationWorklogItem* lastItem = _entries.lastObject.item;
-  if (lastItem &&
-      lastItem.style == ActuationWorklogItemStyle::kLabeledFreeform &&
-      [lastItem.subtitle isEqualToString:question]) {
+  if (lastItem && lastItem.style == ActuationWorklogItemStyle::kFreeform &&
+      [lastItem.title isEqualToString:question]) {
     return;
   }
-  [self appendItem:ActuationWorklogItemForClarification(
-                       l10n_util::GetNSString(
-                           IDS_IOS_GEMINI_ACTUATION_CLARIFICATION_TITLE),
-                       question)
+  [self appendItem:[ActuationWorklogItem freeformItemWithText:question]
           toolType:std::nullopt];
 }
 
