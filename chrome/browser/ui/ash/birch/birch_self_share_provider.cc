@@ -19,19 +19,6 @@
 
 namespace ash {
 
-namespace {
-
-// The time before a `SendTabToSelfEntry` should be excluded from the
-// `BirchModel`. This is the same expiration time for a device in
-// `GetTargetDeviceInfoSortedList` for `SendTabToSelfBridge`.
-constexpr base::TimeDelta kEntryExpiration = base::Days(10);
-
-bool IsEntryExpired(base::Time shared_time) {
-  return base::Time::Now() - shared_time > kEntryExpiration;
-}
-
-}  // namespace
-
 BirchSelfShareProvider::BirchSelfShareProvider(
     Profile* profile,
     send_tab_to_self::SendTabToSelfSyncService* sync_service)
@@ -89,11 +76,11 @@ void BirchSelfShareProvider::RequestBirchDataFetch() {
 
   items_.clear();
 
+  const base::Time now = base::Time::Now();
   for (std::string guid : new_guids) {
     const send_tab_to_self::SendTabToSelfEntry* entry =
         model->GetEntryByGUID(guid);
-    if (entry && !entry->IsOpened() &&
-        !IsEntryExpired(entry->GetSharedTime())) {
+    if (entry && !entry->IsOpened() && !entry->IsExpired(now)) {
       const std::string entry_guid = entry->GetGUID();
       const std::string device_cache_guid =
           entry->GetTargetDeviceSyncCacheGuid();

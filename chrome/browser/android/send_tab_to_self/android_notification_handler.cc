@@ -206,8 +206,8 @@ void AndroidNotificationHandler::ShowNotification(
     const SendTabToSelfEntry& entry) {
   JNIEnv* env = AttachCurrentThread();
 
-  // Set the expiration to 10 days from when the notification is displayed.
-  base::Time expiration_time = entry.GetSharedTime() + base::Days(10);
+  // Set the notification expiration to match the entry expiry duration.
+  base::Time expiration_time = entry.GetSharedTime() + kExpiryTime;
 
   ScopedJavaLocalRef<jclass> send_tab_to_self_notification_receiver_class =
       Java_SendTabToSelfNotificationReceiver_getSendTabToSelfNotificationReciever(
