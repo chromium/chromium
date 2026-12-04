@@ -29,11 +29,9 @@ class BluetoothDevice : public api::BluetoothDevice {
   std::string GetName() const override;
   std::string GetMacAddress() const override;
 
-  std::optional<base::TimeTicks> GetLastDiscoveredTime() const {
+  std::optional<base::TimeTicks> GetLastDiscoveredTime() {
     return last_discovered_time_;
   }
-
-  void ClearLastDiscoveredTime() { last_discovered_time_.reset(); }
 
   void UpdateDevice(bluetooth::mojom::DeviceInfoPtr device_info,
                     std::optional<base::TimeTicks> last_discovered_time);

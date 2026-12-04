@@ -55,32 +55,29 @@ class BluetoothClassicMediumTest : public testing::Test {
     bluetooth_classic_medium_ =
         std::make_unique<BluetoothClassicMedium>(remote_adapter_);
 
-    discovery_callback_ = CreateDiscoveryCallback();
+    discovery_callback_ = {
+        .device_discovered_cb =
+            [this](api::BluetoothDevice& device) {
+              last_device_discovered_ = &device;
+              std::move(on_device_discovered_callback_).Run();
+            },
+        .device_name_changed_cb =
+            [this](api::BluetoothDevice& device) {
+              last_device_name_changed_ = &device;
+              std::move(on_device_name_changed_callback_).Run();
+            },
+        .device_lost_cb =
+            [this](api::BluetoothDevice& device) {
+              DCHECK_EQ(expected_last_device_lost_, &device);
+              std::move(on_device_lost_callback_).Run();
+            }};
   }
 
  protected:
-  BluetoothClassicMedium::DiscoveryCallback CreateDiscoveryCallback() {
-    return {.device_discovered_cb =
-                [this](api::BluetoothDevice& device) {
-                  last_device_discovered_ = &device;
-                  std::move(on_device_discovered_callback_).Run();
-                },
-            .device_name_changed_cb =
-                [this](api::BluetoothDevice& device) {
-                  last_device_name_changed_ = &device;
-                  std::move(on_device_name_changed_callback_).Run();
-                },
-            .device_lost_cb =
-                [this](api::BluetoothDevice& device) {
-                  EXPECT_EQ(expected_last_device_lost_, &device);
-                  std::move(on_device_lost_callback_).Run();
-                }};
-  }
-
   void StartDiscovery() {
     EXPECT_FALSE(fake_adapter_->IsDiscoverySessionActive());
-    EXPECT_TRUE(
-        bluetooth_classic_medium_->StartDiscovery(CreateDiscoveryCallback()));
+    EXPECT_TRUE(bluetooth_classic_medium_->StartDiscovery(
+        std::move(discovery_callback_)));
     EXPECT_TRUE(fake_adapter_->IsDiscoverySessionActive());
   }
 
@@ -368,152 +365,6 @@ TEST_F(BluetoothClassicMediumTest, TestListenForService_Success) {
 
   EXPECT_TRUE(bluetooth_classic_medium_->ListenForService(
       kNearbySharingServiceName, nearby_sharing_service_uuid_.value()));
-}
-
-TEST_F(BluetoothClassicMediumTest,
-       TestDiscovery_GetRemoteDevice_SurvivesStaleDeviceRemoval) {
-  StartDiscovery();
-
-  // Obtain a placeholder via GetRemoteDevice() (e.g., from a BLE advertisement
-  // embedding a BT Classic MAC address).
-  api::BluetoothDevice* remote_device =
-      bluetooth_classic_medium_->GetRemoteDevice(kDeviceAddress1);
-  ASSERT_TRUE(remote_device);
-  EXPECT_EQ(kDeviceAddress1, remote_device->GetMacAddress());
-
-  // When the device is later observed over BT Classic, device_discovered_cb
-  // should fire with the same stable pointer.
-  NotifyDeviceAdded(kDeviceAddress1, kDeviceName1);
-  EXPECT_EQ(remote_device, last_device_discovered_.get());
-  EXPECT_EQ(kDeviceName1, remote_device->GetName());
-
-  bool device_lost_called = false;
-  expected_last_device_lost_ = remote_device;
-  on_device_lost_callback_ =
-      base::BindOnce([](bool* called) { *called = true; }, &device_lost_called);
-
-  // Advance past the stale timeout so RemoveStaleBluetoothDevices() fires
-  // device_lost_cb without freeing the BluetoothDevice.
-  task_environment_.FastForwardBy(1.5 * kStaleDeviceTimeout);
-  EXPECT_TRUE(device_lost_called);
-
-  // Dereferencing the previously vended pointer must remain safe (no UAF).
-  EXPECT_EQ(kDeviceAddress1, remote_device->GetMacAddress());
-  EXPECT_EQ(kDeviceName1, remote_device->GetName());
-
-  // Re-discovering the device fires device_discovered_cb again with the same
-  // stable pointer.
-  last_device_discovered_ = nullptr;
-  NotifyDeviceAdded(kDeviceAddress1, kDeviceName2);
-  EXPECT_EQ(remote_device, last_device_discovered_.get());
-  EXPECT_EQ(kDeviceName2, remote_device->GetName());
-
-  StopDiscovery();
-}
-
-TEST_F(BluetoothClassicMediumTest,
-       TestDiscovery_GetRemoteDevice_SurvivesDeviceRemoved) {
-  StartDiscovery();
-
-  api::BluetoothDevice* remote_device =
-      bluetooth_classic_medium_->GetRemoteDevice(kDeviceAddress1);
-  ASSERT_TRUE(remote_device);
-
-  NotifyDeviceAdded(kDeviceAddress1, kDeviceName1);
-  EXPECT_EQ(remote_device, last_device_discovered_.get());
-
-  expected_last_device_lost_ = remote_device;
-  NotifyDeviceRemoved(kDeviceAddress1, kDeviceName1);
-
-  // Dereferencing the previously vended pointer must remain safe (no UAF).
-  EXPECT_EQ(kDeviceAddress1, remote_device->GetMacAddress());
-  EXPECT_EQ(kDeviceName1, remote_device->GetName());
-
-  // A duplicate DeviceRemoved without re-discovery must not fire
-  // device_lost_cb again. The subsequent NotifyDeviceAdded() runs over the same
-  // ordered Mojo observer pipe, ensuring DeviceRemoved is processed first.
-  on_device_lost_callback_ = base::BindOnce([]() { FAIL(); });
-  fake_adapter_->NotifyDeviceRemoved(
-      CreateDeviceInfo(kDeviceAddress1, kDeviceName1));
-
-  // Re-discovering the device fires device_discovered_cb again with the same
-  // stable pointer.
-  last_device_discovered_ = nullptr;
-  NotifyDeviceAdded(kDeviceAddress1, kDeviceName2);
-  EXPECT_EQ(remote_device, last_device_discovered_.get());
-  EXPECT_EQ(kDeviceName2, remote_device->GetName());
-
-  StopDiscovery();
-}
-
-TEST_F(BluetoothClassicMediumTest,
-       TestDiscovery_GetRemoteDevice_PlaceholderNotLostOnDeviceRemoved) {
-  StartDiscovery();
-
-  api::BluetoothDevice* remote_device =
-      bluetooth_classic_medium_->GetRemoteDevice(kDeviceAddress1);
-  ASSERT_TRUE(remote_device);
-
-  on_device_lost_callback_ = base::BindOnce([]() { FAIL(); });
-  fake_adapter_->NotifyDeviceRemoved(
-      CreateDeviceInfo(kDeviceAddress1, kDeviceName1));
-
-  // Flush the ordered Mojo observer pipe with an unrelated device discovery so
-  // DeviceRemoved() above is guaranteed to have executed.
-  NotifyDeviceAdded(kDeviceAddress2, kDeviceName2);
-
-  EXPECT_EQ(kDeviceAddress1, remote_device->GetMacAddress());
-
-  StopDiscovery();
-}
-
-TEST_F(BluetoothClassicMediumTest,
-       TestDiscovery_RestartDiscoveryPreservesDevicePointers) {
-  StartDiscovery();
-  NotifyDeviceAdded(kDeviceAddress1, kDeviceName1);
-  api::BluetoothDevice* first_session_device = last_device_discovered_.get();
-  ASSERT_TRUE(first_session_device);
-  StopDiscovery();
-
-  // Restarting discovery must not free previously vended BluetoothDevice
-  // instances, and re-observing the device must fire device_discovered_cb with
-  // the same stable pointer.
-  StartDiscovery();
-  EXPECT_EQ(kDeviceAddress1, first_session_device->GetMacAddress());
-  EXPECT_EQ(kDeviceName1, first_session_device->GetName());
-
-  last_device_discovered_ = nullptr;
-  NotifyDeviceAdded(kDeviceAddress1, kDeviceName2);
-  EXPECT_EQ(first_session_device, last_device_discovered_.get());
-  EXPECT_EQ(kDeviceName2, first_session_device->GetName());
-
-  StopDiscovery();
-}
-
-TEST_F(BluetoothClassicMediumTest,
-       TestConnectToService_RemoteDeviceSurvivesRestartDiscovery) {
-  StartDiscovery();
-  NotifyDeviceAdded(kDeviceAddress1, kDeviceName1);
-  StopDiscovery();
-
-  fake_adapter_->AllowConnectionForAddressAndUuidPair(
-      kDeviceAddress1, nearby_sharing_service_uuid_);
-
-  auto cancellation_flag = std::make_unique<CancellationFlag>();
-  auto bluetooth_socket = bluetooth_classic_medium_->ConnectToService(
-      *last_device_discovered_, nearby_sharing_service_uuid_.value(),
-      cancellation_flag.get());
-  ASSERT_TRUE(bluetooth_socket);
-
-  // Restarting discovery while a socket is connected must not invalidate the
-  // socket's remote device reference.
-  StartDiscovery();
-  EXPECT_EQ(kDeviceAddress1,
-            bluetooth_socket->GetRemoteDevice()->GetMacAddress());
-  EXPECT_EQ(kDeviceName1, bluetooth_socket->GetRemoteDevice()->GetName());
-
-  EXPECT_TRUE(bluetooth_socket->Close().Ok());
-  StopDiscovery();
 }
 
 TEST_F(BluetoothClassicMediumTest, TestListenForService_Failure) {
