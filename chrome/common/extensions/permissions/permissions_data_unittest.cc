@@ -12,6 +12,7 @@
 
 #include "base/command_line.h"
 #include "base/memory/ref_counted.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -58,6 +59,15 @@ namespace {
 const char kAllHostsPermission[] = "*://*/*";
 
 const char kChromeUntrustedURL[] = "chrome-untrusted://test/index.html";
+
+constexpr char kPdfPath[] = "doc.pdf";
+constexpr char kPdfUrl[] = "https://example.com/doc.pdf";
+constexpr char kPdfHostPattern[] = "https://example.com/*";
+constexpr char kBlobPdfUrl[] =
+    "blob:https://example.com/6b2fe5a7-9b05-4bb7-9a58-3bd6a1e6e1a4";
+constexpr char kFilePdfUrl[] = "file:///home/u/doc.pdf";
+constexpr char kOpaqueBlobUrl[] =
+    "blob:null/2f9d4c1b-6a7e-4e0f-8b3d-5c1a9e7f0d24";
 
 GURL GetFaviconURL(const char* path) {
   GURL::Replacements replace_path;
@@ -1951,6 +1961,174 @@ TEST_F(CaptureVisiblePageTest, PageCapture_UserBlockedURLs) {
   // An arbitrary URL can be captured.
   EXPECT_TRUE(CanCapture(page_capture(), GURL("https://allowed.com/"),
                          extensions::CaptureRequirement::kPageCapture));
+}
+
+class CanReceiveMimeHandlerResponseTest : public testing::Test {
+ public:
+  bool CanReceive(const Extension& extension, const GURL& url) {
+    return extension.permissions_data()->CanReceiveMimeHandlerResponse(url);
+  }
+
+  // An extension with no host permissions that stands in for a MIME handler.
+  const Extension& handler() { return *handler_; }
+
+ private:
+  void SetUp() override { ClearHostRestrictions(); }
+
+  void TearDown() override { ClearHostRestrictions(); }
+
+  const scoped_refptr<const Extension> handler_ =
+      ExtensionBuilder("handler").Build();
+};
+
+TEST_F(CanReceiveMimeHandlerResponseTest, RefusesRestrictedUrls) {
+  static constexpr char kOtherExtensionId[] =
+      "aaaaccccaaaaccccaaaaccccaaaacccc";
+  const GURL other_extension_url =
+      Extension::GetBaseURLFromExtensionId(kOtherExtensionId);
+  const GURL urls[] = {
+      Extension::GetResourceURL(other_extension_url, kPdfPath),
+      GURL(base::StrCat(
+          {"filesystem:", other_extension_url.spec(), "temporary/", kPdfPath})),
+      GURL(chrome::kChromeUISettingsURL),
+      GURL(kChromeUntrustedURL),
+      GURL("blob:chrome-untrusted://file-manager/"
+           "0c3e7a1d-35a4-4ad1-9a3f-1d2b8f0c6e55"),
+      GURL("externalfile:drivefs-0123456789abcdef/root/doc.pdf"),
+      GURL("isolated-app://"
+           "aerugqztij5biqquuk3mfwpsaibuegaqcitgfchwuosuofdjabzqaaic/doc.pdf"),
+      ExtensionsClient::Get()->GetNewWebstoreBaseURL(),
+      GURL(kOpaqueBlobUrl),
+      GURL(),
+  };
+
+  for (const GURL& url : urls) {
+    SCOPED_TRACE(url);
+    EXPECT_FALSE(CanReceive(handler(), url));
+  }
+}
+
+TEST_F(CanReceiveMimeHandlerResponseTest, AllowsUrlsWithoutHostPermissions) {
+  const GURL urls[] = {
+      GURL(kPdfUrl),
+      GURL(kBlobPdfUrl),
+      GURL("data:application/pdf;base64,JVBERi0xLjQK"),
+      GURL(kFilePdfUrl),
+  };
+
+  for (const GURL& url : urls) {
+    SCOPED_TRACE(url);
+    EXPECT_TRUE(CanReceive(handler(), url));
+  }
+}
+
+TEST_F(CanReceiveMimeHandlerResponseTest, RefusesPolicyBlockedHosts) {
+  handler().permissions_data()->SetPolicyHostRestrictions(
+      URLPatternSet({URLPattern(URLPattern::SCHEME_ALL, kPdfHostPattern),
+                     URLPattern(URLPattern::SCHEME_ALL, "file:///*")}),
+      URLPatternSet());
+
+  const GURL urls[] = {GURL(kPdfUrl), GURL(kBlobPdfUrl), GURL(kFilePdfUrl)};
+  for (const GURL& url : urls) {
+    SCOPED_TRACE(url);
+    EXPECT_FALSE(CanReceive(handler(), url));
+  }
+}
+
+TEST_F(CanReceiveMimeHandlerResponseTest,
+       PolicyBlockWithPathCoversOnlyThatPath) {
+  // Enterprise policy turns "https://example.com/private" into this pattern.
+  handler().permissions_data()->SetPolicyHostRestrictions(
+      URLPatternSet({URLPattern(URLPattern::SCHEME_ALL,
+                                "https://example.com/private/*")}),
+      URLPatternSet());
+
+  EXPECT_FALSE(
+      CanReceive(handler(), GURL("https://example.com/private/doc.pdf")));
+  EXPECT_TRUE(CanReceive(handler(), GURL(kPdfUrl)));
+}
+
+TEST_F(CanReceiveMimeHandlerResponseTest,
+       AllowsPolicyAllowedHostOfBlockedSite) {
+  handler().permissions_data()->SetPolicyHostRestrictions(
+      URLPatternSet(
+          {URLPattern(URLPattern::SCHEME_ALL, "https://*.example.com/*")}),
+      URLPatternSet({URLPattern(URLPattern::SCHEME_ALL,
+                                "https://allowed.example.com/*")}));
+
+  EXPECT_FALSE(CanReceive(handler(), GURL(kPdfUrl)));
+  EXPECT_TRUE(
+      CanReceive(handler(), GURL("https://allowed.example.com/doc.pdf")));
+}
+
+TEST_F(CanReceiveMimeHandlerResponseTest, AllowsOwnUrlBlockedByPolicy) {
+  // A web host spelled like the extension id is not the extension's own.
+  const GURL web_url_with_id_host(
+      base::StrCat({"https://", handler().id(), "/", kPdfPath}));
+  URLPatternSet blocked_hosts(
+      {URLPattern(URLPattern::SCHEME_ALL, kPdfHostPattern)});
+  blocked_hosts.AddOrigin(URLPattern::SCHEME_ALL, handler().url());
+  blocked_hosts.AddOrigin(URLPattern::SCHEME_ALL, web_url_with_id_host);
+  handler().permissions_data()->SetPolicyHostRestrictions(blocked_hosts,
+                                                          URLPatternSet());
+
+  EXPECT_FALSE(CanReceive(handler(), GURL(kPdfUrl)));
+  EXPECT_FALSE(CanReceive(handler(), web_url_with_id_host));
+  EXPECT_TRUE(CanReceive(handler(), handler().GetResourceURL(kPdfPath)));
+}
+
+TEST_F(CanReceiveMimeHandlerResponseTest, OnlyComponentIgnoresPolicyBlock) {
+  const scoped_refptr<const Extension> component =
+      ExtensionBuilder("component")
+          .SetLocation(ManifestLocation::kComponent)
+          .Build();
+  const scoped_refptr<const Extension> external_component =
+      ExtensionBuilder("external component")
+          .SetLocation(ManifestLocation::kExternalComponent)
+          .Build();
+  const URLPatternSet blocked_hosts(
+      {URLPattern(URLPattern::SCHEME_ALL, kPdfHostPattern)});
+  component->permissions_data()->SetPolicyHostRestrictions(blocked_hosts,
+                                                           URLPatternSet());
+  external_component->permissions_data()->SetPolicyHostRestrictions(
+      blocked_hosts, URLPatternSet());
+
+  EXPECT_TRUE(CanReceive(*component, GURL(kPdfUrl)));
+  EXPECT_FALSE(CanReceive(*external_component, GURL(kPdfUrl)));
+}
+
+TEST_F(CanReceiveMimeHandlerResponseTest,
+       ComponentRefusesUrlsWithoutValidOrigin) {
+  const scoped_refptr<const Extension> component =
+      ExtensionBuilder("component")
+          .SetLocation(ManifestLocation::kComponent)
+          .Build();
+
+  // A component extension skips the restricted URL check, so these URLs fail
+  // only because no valid URL is left to check.
+  EXPECT_TRUE(CanReceive(*component, GURL(chrome::kChromeUISettingsURL)));
+  const GURL urls[] = {GURL(kOpaqueBlobUrl), GURL()};
+  for (const GURL& url : urls) {
+    SCOPED_TRACE(url);
+    EXPECT_FALSE(CanReceive(*component, url));
+  }
+}
+
+TEST_F(CanReceiveMimeHandlerResponseTest, RefusesUserBlockedHosts) {
+  // User host restrictions apply only with this feature.
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      extensions_features::kExtensionsMenuAccessControl);
+  constexpr int kContextId = 8;
+  PermissionsData::SetUserHostRestrictions(
+      kContextId,
+      URLPatternSet({URLPattern(URLPattern::SCHEME_ALL, kPdfHostPattern)}),
+      URLPatternSet());
+  handler().permissions_data()->SetContextId(kContextId);
+
+  EXPECT_FALSE(CanReceive(handler(), GURL(kPdfUrl)));
+  EXPECT_FALSE(CanReceive(handler(), GURL(kBlobPdfUrl)));
+  EXPECT_TRUE(CanReceive(handler(), GURL("https://other.com/doc.pdf")));
 }
 
 }  // namespace extensions

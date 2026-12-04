@@ -249,6 +249,19 @@ class PermissionsData {
                              std::string* error,
                              CaptureRequirement capture_requirement) const;
 
+  // Returns true if the associated extension, acting as a MIME handler, may
+  // receive content loaded from `url`. Host permissions are not needed. The
+  // extension's own resources always pass, even when a block covers them.
+  // Otherwise returns false on the blocks that `GetPageAccess()` checks before
+  // host permissions: a restricted URL, an enterprise policy block unless the
+  // extension's location is `kComponent`, and a user block (see
+  // `IsUrlBlockedByUser()`). A blob: or filesystem: URL counts as its inner
+  // origin. Any other URL counts as itself. If no valid URL is left, for
+  // example for an opaque inner origin, returns false before any other check.
+  // A file: URL passes without the file access setting, so that a file the
+  // user opens reaches its handler (crbug.com/573256368).
+  bool CanReceiveMimeHandlerResponse(const GURL& url) const;
+
   const TabPermissionsMap& tab_specific_permissions() const {
     DCHECK(!thread_checker_ || thread_checker_->CalledOnValidThread());
     return tab_specific_permissions_;
@@ -336,6 +349,11 @@ class PermissionsData {
   // Check if a specific URL is blocked by policy from extension use at runtime.
   // You must acquire the runtime_lock_ before calling.
   bool IsPolicyBlockedHostUnsafe(const GURL& url) const;
+
+  // Like `IsPolicyBlockedHostUnsafe()`, but false for an extension whose
+  // location is `kComponent`. You must acquire the runtime_lock_ before
+  // calling.
+  bool IsPolicyBlockedUnlessComponentUnsafe(const GURL& url) const;
 
   // The associated extension's id.
   ExtensionId extension_id_;

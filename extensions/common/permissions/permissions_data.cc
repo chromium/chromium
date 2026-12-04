@@ -91,6 +91,16 @@ class AutoLockOnValidThread {
   base::AutoLock auto_lock_;
 };
 
+// Returns the URL that MIME handler checks match against `url`. A blob: or
+// filesystem: URL gives its inner origin's URL, since its content comes from
+// that origin, or an invalid URL when that origin is opaque. Any other URL is
+// returned unchanged, so that a policy pattern with a path still applies.
+GURL GetUrlForMimeHandlerChecks(const GURL& url) {
+  return url.SchemeIsBlob() || url.SchemeIsFileSystem()
+             ? url::Origin::Create(url).GetURL()
+             : url;
+}
+
 }  // namespace
 
 PermissionsData::PermissionsData(
@@ -514,8 +524,7 @@ bool PermissionsData::CanCaptureVisiblePage(
     // blocked host in a different page and then capture that, but it's better
     // than nothing (and policy hosts can set their x-frame options
     // accordingly).
-    if (location_ != mojom::ManifestLocation::kComponent &&
-        IsPolicyBlockedHostUnsafe(origin_url)) {
+    if (IsPolicyBlockedUnlessComponentUnsafe(origin_url)) {
       if (error)
         *error = extension_misc::kPolicyBlockedScripting;
       return false;
@@ -633,6 +642,26 @@ bool PermissionsData::CanCaptureVisiblePage(
   return false;
 }
 
+bool PermissionsData::CanReceiveMimeHandlerResponse(const GURL& url) const {
+  const GURL checked_url = GetUrlForMimeHandlerChecks(url);
+  if (!checked_url.is_valid()) {
+    return false;
+  }
+
+  base::AutoLock auto_lock(runtime_lock_);
+  if (checked_url.SchemeIs(kExtensionScheme) &&
+      checked_url.GetHost() == extension_id_) {
+    return true;
+  }
+  if (IsRestrictedUrl(checked_url, /*error=*/nullptr)) {
+    return false;
+  }
+  if (IsPolicyBlockedUnlessComponentUnsafe(checked_url)) {
+    return false;
+  }
+  return !IsUrlBlockedByUser(checked_url);
+}
+
 const PermissionSet* PermissionsData::GetTabSpecificPermissions(
     int tab_id) const {
   runtime_lock_.AssertAcquired();
@@ -655,6 +684,13 @@ bool PermissionsData::IsPolicyBlockedHostUnsafe(const GURL& url) const {
 
   return policy_blocked_hosts_unsafe_.MatchesURL(url) &&
          !policy_allowed_hosts_unsafe_.MatchesURL(url);
+}
+
+bool PermissionsData::IsPolicyBlockedUnlessComponentUnsafe(
+    const GURL& url) const {
+  runtime_lock_.AssertAcquired();
+  return location_ != mojom::ManifestLocation::kComponent &&
+         IsPolicyBlockedHostUnsafe(url);
 }
 
 bool PermissionsData::IsUrlBlockedByUser(const GURL& document_url) const {
@@ -689,8 +725,7 @@ PermissionsData::PageAccess PermissionsData::CanRunOnPage(
     PatternMatchMode match_mode,
     std::string* error) const {
   runtime_lock_.AssertAcquired();
-  if (location_ != mojom::ManifestLocation::kComponent &&
-      IsPolicyBlockedHostUnsafe(document_url)) {
+  if (IsPolicyBlockedUnlessComponentUnsafe(document_url)) {
     if (error)
       *error = extension_misc::kPolicyBlockedScripting;
     return PageAccess::kDenied;
