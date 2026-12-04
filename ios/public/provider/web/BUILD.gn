@@ -5,12 +5,17 @@
 group("web") {
   deps = [
     ":cobalt",
+    ":sustained_page",
     ":zoom",
   ]
 }
 
 source_set("cobalt") {
   sources = [ "cobalt_api.h" ]
+}
+
+source_set("sustained_page") {
+  sources = [ "sustained_page_api.h" ]
 }
 
 source_set("zoom") {
