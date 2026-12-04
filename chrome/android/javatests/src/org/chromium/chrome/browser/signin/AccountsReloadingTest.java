@@ -16,7 +16,6 @@ import org.junit.runner.RunWith;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
@@ -82,7 +81,7 @@ public class AccountsReloadingTest {
         mActivityTestRule.startOnBlankPage();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    var profile = ProfileManager.getLastUsedRegularProfile();
+                    var profile = mActivityTestRule.getProfile(false);
                     mIdentityManager = IdentityServicesProvider.get().getIdentityManager(profile);
                     mIdentityManager.addObserver(mObserver);
                 });
