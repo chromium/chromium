@@ -19,6 +19,7 @@ build_webui("resources") {
     "browser_proxy.ts",
     "state.ts",
     "ttc_internals.ts",
+    "util.ts",
   ]
 
   mojo_files_deps = [ "//chrome/browser/ttc/debug:mojo_bindings_ts__generator" ]

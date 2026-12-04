@@ -2,16 +2,21 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <string_view>
+
 #include "base/functional/bind.h"
+#include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ttc/core/features.h"
+#include "chrome/browser/ttc/debug/ttc_debug_session.h"
 #include "chrome/browser/ttc/debug/ttc_debug_tools_service.h"
 #include "chrome/browser/ttc/debug/ttc_internals_ui.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/prefs/pref_service.h"
+#include "components/ttc/app/public/debug_sink.h"
 #include "components/webui/chrome_urls/pref_names.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -22,6 +27,27 @@
 
 namespace ttc {
 namespace {
+
+// Waits until the JS expression `condition` is true on the page. There is no
+// time limit here: the test launcher's timeout catches real hangs.
+[[nodiscard]] testing::AssertionResult WaitForJsCondition(
+    content::WebContents* contents,
+    std::string_view condition) {
+  const content::EvalJsResult result = content::EvalJs(
+      contents, base::StrCat({"(async () => {\n"
+                              "  while (!(",
+                              condition,
+                              ")) {\n"
+                              "    await new Promise(r => setTimeout(r, 50));\n"
+                              "  }\n"
+                              "  return true;\n"
+                              "})()"}));
+  if (result == true) {
+    return testing::AssertionSuccess();
+  }
+  return testing::AssertionFailure()
+         << "Waiting for `" << condition << "` failed: " << result;
+}
 
 class TtcInternalsBrowserTestBase : public PlatformBrowserTest {
  protected:
@@ -39,7 +65,7 @@ class TtcInternalsBrowserTestBase : public PlatformBrowserTest {
   // e.g. Chrome's page for disabled internal debugging pages.
   bool ShowsTtcInternals() {
     return content::EvalJs(web_contents(),
-                           "!!document.getElementById('empty-state')")
+                           "!!document.getElementById('transport-chip')")
         .ExtractBool();
   }
 };
@@ -67,16 +93,56 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, ShowsEmptyStateWithoutSession) {
       }));
   ASSERT_TRUE(content::NavigateToURL(web_contents(), GURL(kTtcInternalsURL)));
   EXPECT_TRUE(ShowsTtcInternals());
-  EXPECT_EQ(content::EvalJs(web_contents(), R"((() => {
+  ASSERT_TRUE(WaitForJsCondition(
+      web_contents(),
+      "document.getElementById('transport-chip').textContent === "
+      "'No session'"));
+  EXPECT_EQ(content::EvalJs(web_contents(), R"((async () => {
+    // Let the first render frame run.
+    await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
     // `hidden` must actually hide, whatever the element's display style.
     const shown = id => {
       const node = document.getElementById(id);
       return !node.hidden && node.getClientRects().length > 0;
     };
-    return [document.title, shown('empty-state')].join(',');
+    return [document.title, shown('empty-state'),
+            shown('copy-session-id')].join(',');
   })())"),
-            "TTC internals,true");
+            "TTC internals,true,false");
   EXPECT_TRUE(console.messages().empty()) << console.GetMessageAt(0u);
+}
+
+// A session that starts after the page opened replaces what the page shows.
+IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, FollowsNewSessions) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GURL(kTtcInternalsURL)));
+  TtcDebugToolsService* service = TtcDebugToolsService::Get(profile());
+  TtcDebugSession* first = service->BeginSession(/*journal=*/nullptr);
+  first->OnServerFrame(
+      DebugSink::SessionStatus{.server_session_id = "srv-first"});
+  ASSERT_TRUE(WaitForJsCondition(
+      web_contents(),
+      "document.getElementById('session-id').textContent.includes("
+      "'srv-first')"));
+  EXPECT_EQ(content::EvalJs(web_contents(),
+                            "[document.getElementById('empty-state').hidden, "
+                            "document.getElementById('copy-session-id').hidden]"
+                            ".join()"),
+            "true,false");
+
+  // Ending it and starting another reaches the page through OnSessionChanged().
+  service->EndSession(first);
+  TtcDebugSession* second = service->BeginSession(/*journal=*/nullptr);
+  second->OnServerFrame(
+      DebugSink::SessionStatus{.server_session_id = "srv-second"});
+  ASSERT_TRUE(WaitForJsCondition(
+      web_contents(),
+      "document.getElementById('session-id').textContent.includes("
+      "'srv-second')"));
+  EXPECT_EQ(
+      content::EvalJs(web_contents(),
+                      "document.getElementById('session-id').textContent"),
+      "server session srv-second");
+  service->EndSession(second);
 }
 
 class TtcInternalsDisabledDebugPagesBrowserTest

@@ -83,8 +83,43 @@ button:hover {
   background: var(--idle-bg);
 }
 
+.mono {
+  font-family: 'Roboto Mono', monospace;
+}
+
+.chip {
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 18px;
+  padding: 3px 10px;
+}
+
+.chip.ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.chip.warning {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.chip.error {
+  background: var(--err-bg);
+  color: var(--err);
+}
+
+.chip.idle {
+  background: var(--idle-bg);
+  color: var(--idle);
+}
+
 .empty {
   color: var(--idle);
   margin-top: 16px;
+}
+
+#session-id {
+  overflow-wrap: anywhere;
 }
 

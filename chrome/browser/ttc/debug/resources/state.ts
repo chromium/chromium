@@ -7,6 +7,7 @@
 import type {Snapshot, TimelineEvent} from './ttc_debug.mojom-webui.js';
 
 interface PageState {
+  connected: boolean;
   // Whether a RequestState() reply is pending. Updates are ignored meanwhile,
   // because the reply includes them.
   awaitingState: boolean;
@@ -15,7 +16,12 @@ interface PageState {
 }
 
 export const state: PageState = {
+  connected: false,
   awaitingState: false,
   snapshot: null,
   events: [],
 };
+
+export function hasSession(): boolean {
+  return !!state.snapshot && state.snapshot.hasSession;
+}
