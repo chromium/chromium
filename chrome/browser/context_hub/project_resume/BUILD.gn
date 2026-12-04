@@ -12,6 +12,8 @@ source_set("impl") {
   sources = [
     "in_memory_project_resume_store.cc",
     "in_memory_project_resume_store.h",
+    "project_card_sanitizer.cc",
+    "project_card_sanitizer.h",
   ]
 
   public_deps = [
@@ -22,12 +24,17 @@ source_set("impl") {
   deps = [
     "//chrome/browser/context_hub:features",
     "//components/personal_context/proto:personal_context_proto",
+    "//third_party/protobuf:protobuf_lite",
+    "//url",
   ]
 }
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "in_memory_project_resume_store_unittest.cc" ]
+  sources = [
+    "in_memory_project_resume_store_unittest.cc",
+    "project_card_sanitizer_unittest.cc",
+  ]
 
   deps = [
     ":impl",
@@ -39,5 +46,6 @@ source_set("unit_tests") {
     "//components/personal_context/proto:personal_context_proto",
     "//testing/gmock",
     "//testing/gtest",
+    "//url",
   ]
 }
