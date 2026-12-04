@@ -1089,6 +1089,25 @@
             ]
         }
     ],
+    "AndroidSwitcherDefaultBrowserPromoInFRE": [
+        {
+            "platforms": [
+                "ios"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_SegmentationSignal_GoogleEcosystem_20261202",
+                    "params": {
+                        "android-switcher-default-browser-promo-in-fre-arm": "google-ecosystem",
+                        "android-switcher-default-browser-promo-in-fre-param": "segmentation-signal"
+                    },
+                    "enable_features": [
+                        "AndroidSwitcherDefaultBrowserPromoInFRE"
+                    ]
+                }
+            ]
+        }
+    ],
     "AndroidTabDeclutterIPH": [
         {
             "platforms": [
