@@ -1946,7 +1946,7 @@ def main():
       target_triple = target_arch
       if target_arch == 'arm':
         target_triple = 'armv7'
-      api_level = '21'
+      api_level = '23'
       if target_arch == 'riscv64':
         api_level = '37'
       target_triple += '-linux-android' + api_level

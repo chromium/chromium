@@ -597,8 +597,11 @@ def main():
 
   # Check that all non-glob wanted files exist on disk.
   want = replace_version(want, RELEASE_VERSION)
+  expected_files = want | replace_version(
+    android_runtime_packages or set(), RELEASE_VERSION
+  )
   found_all_wanted_files = True
-  for w in want:
+  for w in sorted(expected_files):
     if '*' in w:
       continue
     if os.path.exists(os.path.join(LLVM_RELEASE_DIR, w)):
