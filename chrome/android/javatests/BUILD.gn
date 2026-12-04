@@ -198,6 +198,7 @@ android_library("chrome_test_java_helper") {
     "//chrome/browser/ui/android/desktop_windowing:java",
     "//chrome/browser/ui/android/device_lock:java",
     "//chrome/browser/ui/android/device_lock:java_resources",
+    "//chrome/browser/ui/android/dragdrop:java",
     "//chrome/browser/ui/android/edge_to_edge:java",
     "//chrome/browser/ui/android/edge_to_edge/internal:java",
     "//chrome/browser/ui/android/ephemeraltab:java",

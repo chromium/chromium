@@ -44,6 +44,7 @@ include_rules = [
   "+chrome/browser/ui/android/bars_common",
   "+chrome/browser/ui/android/bottombar",
   "+chrome/browser/ui/android/desktop_windowing",
+  "+chrome/browser/ui/android/dragdrop",
   "+chrome/browser/ui/android/edge_to_edge",
   "+chrome/browser/ui/android/favicon",
   "+chrome/browser/ui/android/layouts",
@@ -90,10 +91,6 @@ specific_include_rules = {
   ],
   "TabDragHandlerBase.*\\.java": [
     "+chrome/android/java/src/org/chromium/chrome/browser/dragdrop/ChromeDragDropUtils.java",
-    "+chrome/android/java/src/org/chromium/chrome/browser/dragdrop/ChromeDropDataAndroid.java",
-    "+chrome/android/java/src/org/chromium/chrome/browser/dragdrop/ChromeMultiTabDropDataAndroid.java",
-    "+chrome/android/java/src/org/chromium/chrome/browser/dragdrop/ChromeTabDropDataAndroid.java",
-    "+chrome/android/java/src/org/chromium/chrome/browser/dragdrop/ChromeTabGroupDropDataAndroid.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/multiwindow/MultiWindowUtils.java",
   ],
   "TabGridContextMenuCoordinator\\.java": [
@@ -153,9 +150,6 @@ specific_include_rules = {
     "+chrome/android/java/src/org/chromium/chrome/browser/searchwidget/SearchBoxDataProvider.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/searchwidget/SearchUiCoordinator.java",
   ],
-  "TabSwitcherDragHandler.*\\.java": [
-    "+chrome/android/java/src/org/chromium/chrome/browser/dragdrop/ChromeDropDataAndroid.java",
-  ],
   "TabSwitcherMessageManager.*\\.java": [
     "+chrome/android/java/src/org/chromium/chrome/browser/app/tabmodel/ArchivedTabModelOrchestrator.java",
   ],
@@ -171,10 +165,6 @@ specific_include_rules = {
   "TabVerticalViewBinder\\.java": [
     "+chrome/android/java/src/org/chromium/chrome/browser/tab/TabUtils.java",
   ],
-  "VerticalExternalViewDragDropReorderStrategy.*\\.java": [
-    "+chrome/android/java/src/org/chromium/chrome/browser/dragdrop/ChromeTabDropDataAndroid.java",
-    "+chrome/android/java/src/org/chromium/chrome/browser/dragdrop/ChromeTabGroupDropDataAndroid.java",
-  ],
   "VerticalTabCollapseButtonContextMenuCoordinator\\.java": [
     "+chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/TabStripContextMenuCoordinator.java",
   ],
@@ -186,9 +176,6 @@ specific_include_rules = {
     "+chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/reorder/StripDragShadowView.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/dragdrop/ChromeDragAndDropBrowserDelegate.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/dragdrop/ChromeDragDropUtils.java",
-    "+chrome/android/java/src/org/chromium/chrome/browser/dragdrop/ChromeMultiTabDropDataAndroid.java",
-    "+chrome/android/java/src/org/chromium/chrome/browser/dragdrop/ChromeTabDropDataAndroid.java",
-    "+chrome/android/java/src/org/chromium/chrome/browser/dragdrop/ChromeTabGroupDropDataAndroid.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/tab/TabFavicon.java",
   ],
 
@@ -257,9 +244,6 @@ specific_include_rules = {
   "TabSearchOverlayTest\\.java": [
     "+chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java",
     "+chrome/browser/history/java",
-  ],
-  "TabSwitcherDragHandlerUnitTest\\.java": [
-    "+chrome/android/java/src/org/chromium/chrome/browser/dragdrop/ChromeTabDropDataAndroid.java",
   ],
   "TabSwitcherLayoutPTTest\\.java": [
     "+chrome/android/java/src/org/chromium/chrome/browser/compositor/layouts/LayoutManagerChrome.java",
