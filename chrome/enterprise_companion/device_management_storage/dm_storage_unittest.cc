@@ -15,6 +15,11 @@
 #include "components/policy/proto/device_management_backend.pb.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
+#if BUILDFLAG(IS_LINUX)
+#include "base/base64url.h"
+#include "crypto/obsolete/sha1.h"
+#endif  // BUILDFLAG(IS_LINUX)
+
 #if BUILDFLAG(IS_WIN)
 #include "base/test/test_reg_util_win.h"
 #include "base/win/registry.h"
@@ -70,6 +75,17 @@ TEST(DMStorage, LoadDeviceID) {
   EXPECT_FALSE(storage->GetDeviceID().empty());
 }
 #endif  // BUILDFLAG(IS_MAC)
+
+#if BUILDFLAG(IS_LINUX)
+TEST(DMStorage, Sha1ForDeviceId) {
+  // Same machine ID and client ID as `BrowserDMTokenStorageLinuxTest`, since
+  // the companion and the browser must report the same device ID.
+  EXPECT_EQ(
+      base::Base64UrlEncode(Sha1ForDeviceId("a1254c624234b270985170c3549725f1"),
+                            base::Base64UrlEncodePolicy::OMIT_PADDING),
+      "JXduKRDItaY72B6vHikFl9U95m8");
+}
+#endif  // BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(IS_WIN)
 TEST(DMStorage, LoadEnrollmentToken) {

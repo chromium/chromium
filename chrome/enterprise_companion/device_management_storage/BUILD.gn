@@ -49,4 +49,8 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
   ]
+
+  if (is_linux) {
+    deps += [ "//crypto" ]
+  }
 }
