@@ -145,19 +145,15 @@ std::unique_ptr<KeyedService> BuildVolumeManager(
 
 class CopyOrMoveIOTaskWithScansTest
     : public testing::TestWithParam<std::tuple<OperationType,
-                                               /*new_policy_ux*/ bool,
-                                               /*new_file_transfer_ux*/ bool>> {
+                                               /*new_policy_ux*/ bool>> {
  public:
   static std::string ParamToString(
       const ::testing::TestParamInfo<ParamType>& info) {
-    auto [operation_type, new_policy_ux, new_file_transfer_ux] = info.param;
+    auto [operation_type, new_policy_ux] = info.param;
     std::string name;
     name += operation_type == OperationType::kCopy ? "Copy" : "Move";
     if (new_policy_ux) {
       name += "PolicyUX";
-    }
-    if (new_file_transfer_ux) {
-      name += "ConnectorsUX";
     }
     return name;
   }
@@ -166,7 +162,6 @@ class CopyOrMoveIOTaskWithScansTest
   OperationType GetOperationType() { return std::get<0>(GetParam()); }
 
   bool UseNewPolicyUI() { return std::get<1>(GetParam()); }
-  bool UseNewConnectorsUI() { return std::get<2>(GetParam()); }
 
   void SetUp() override {
     // FilesPolicyNotificationManager requires a User for `profile_`.
@@ -192,14 +187,6 @@ class CopyOrMoveIOTaskWithScansTest
       enabled_features.push_back(ash::features::kNewFilesPolicyUX);
     } else {
       disabled_features.push_back(ash::features::kNewFilesPolicyUX);
-    }
-
-    if (UseNewConnectorsUI()) {
-      enabled_features.push_back(
-          ash::features::kFileTransferEnterpriseConnectorUI);
-    } else {
-      disabled_features.push_back(
-          ash::features::kFileTransferEnterpriseConnectorUI);
     }
 
     scoped_feature_list_.InitWithFeatures(enabled_features, disabled_features);
@@ -248,20 +235,18 @@ class CopyOrMoveIOTaskWithScansTest
             base::BindRepeating(&CopyOrMoveIOTaskWithScansTest::SetupMock,
                                 base::Unretained(this))));
 
-    if (UseNewConnectorsUI() || UseNewPolicyUI()) {
-      // Set FilesPolicyNotificationManager.
-      policy::FilesPolicyNotificationManagerFactory::GetInstance()
-          ->SetTestingFactory(
-              profile_.get(),
-              base::BindRepeating(&CopyOrMoveIOTaskWithScansTest::
-                                      SetFilesPolicyNotificationManager,
-                                  base::Unretained(this)));
-      // Initialize the FPNM, s.t., it exists before starting the test. This is
-      // needed to set expectations.
-      ASSERT_TRUE(
-          policy::FilesPolicyNotificationManagerFactory::GetForBrowserContext(
-              profile_.get()));
-    }
+    // Set FilesPolicyNotificationManager.
+    policy::FilesPolicyNotificationManagerFactory::GetInstance()
+        ->SetTestingFactory(
+            profile_.get(),
+            base::BindRepeating(&CopyOrMoveIOTaskWithScansTest::
+                                    SetFilesPolicyNotificationManager,
+                                base::Unretained(this)));
+    // Initialize the FPNM, s.t., it exists before starting the test. This is
+    // needed to set expectations.
+    ASSERT_TRUE(
+        policy::FilesPolicyNotificationManagerFactory::GetForBrowserContext(
+            profile_.get()));
   }
 
   std::unique_ptr<KeyedService> SetFilesPolicyNotificationManager(
@@ -291,15 +276,12 @@ class CopyOrMoveIOTaskWithScansTest
           .WillOnce(
               [](base::OnceClosure callback) { std::move(callback).Run(); });
 
-      if (UseNewConnectorsUI()) {
-        if (warned_files_.count(source_url) != 0) {
-          EXPECT_CALL(*delegate, GetWarnedFiles())
-              .WillOnce(
-                  Return(std::vector<storage::FileSystemURL>{source_url}));
-        } else {
-          EXPECT_CALL(*delegate, GetWarnedFiles())
-              .WillOnce(Return(std::vector<storage::FileSystemURL>{}));
-        }
+      if (warned_files_.count(source_url) != 0) {
+        EXPECT_CALL(*delegate, GetWarnedFiles())
+            .WillOnce(Return(std::vector<storage::FileSystemURL>{source_url}));
+      } else {
+        EXPECT_CALL(*delegate, GetWarnedFiles())
+            .WillOnce(Return(std::vector<storage::FileSystemURL>{}));
       }
 
       if (iter->second.has_value()) {
@@ -316,21 +298,19 @@ class CopyOrMoveIOTaskWithScansTest
           .WillOnce(
               [](base::OnceClosure callback) { std::move(callback).Run(); });
 
-      // Setup warned files call if the new UI is used.
-      if (UseNewConnectorsUI()) {
-        std::vector<storage::FileSystemURL> warned_files;
-        for (auto&& warned_file : warned_files_) {
-          // Note: We're using IsParent here, so this doesn't support recursive
-          // scanning!
-          // If the current directory is a parent of the expectation, set an
-          // expectation.
-          if (iter->IsParent(warned_file)) {
-            warned_files.push_back(warned_file);
-          }
+      // Setup warned files call.
+      std::vector<storage::FileSystemURL> warned_files;
+      for (auto&& warned_file : warned_files_) {
+        // Note: We're using IsParent here, so this doesn't support recursive
+        // scanning!
+        // If the current directory is a parent of the expectation, set an
+        // expectation.
+        if (iter->IsParent(warned_file)) {
+          warned_files.push_back(warned_file);
         }
-
-        EXPECT_CALL(*delegate, GetWarnedFiles()).WillOnce(Return(warned_files));
       }
+
+      EXPECT_CALL(*delegate, GetWarnedFiles()).WillOnce(Return(warned_files));
 
       for (auto&& scanning_expectation : scanning_expectations_) {
         // Note: We're using IsParent here, so this doesn't support recursive
@@ -736,25 +716,12 @@ class CopyOrMoveIOTaskWithScansTest
   policy::WarningWithJustificationCallback warning_callback_;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    CopyOrMove,
-    CopyOrMoveIOTaskWithScansTest,
-    testing::Combine(testing::Values(OperationType::kCopy,
-                                     OperationType::kMove),
-                     /*new_policy_ux*/ testing::Bool(),
-                     /*new_file_transfer_ux*/ testing::Bool()),
-    &CopyOrMoveIOTaskWithScansTest::ParamToString);
-
-using CopyOrMoveIOTaskWithScansWarnTest = CopyOrMoveIOTaskWithScansTest;
-
-INSTANTIATE_TEST_SUITE_P(
-    CopyOrMove,
-    CopyOrMoveIOTaskWithScansWarnTest,
-    testing::Combine(testing::Values(OperationType::kCopy,
-                                     OperationType::kMove),
-                     /*new_policy_ux*/ testing::Bool(),
-                     /*new_file_transfer_ux*/ testing::Values(true)),
-    &CopyOrMoveIOTaskWithScansTest::ParamToString);
+INSTANTIATE_TEST_SUITE_P(CopyOrMove,
+                         CopyOrMoveIOTaskWithScansTest,
+                         testing::Combine(testing::Values(OperationType::kCopy,
+                                                          OperationType::kMove),
+                                          /*new_policy_ux*/ testing::Bool()),
+                         &CopyOrMoveIOTaskWithScansTest::ParamToString);
 
 TEST_P(CopyOrMoveIOTaskWithScansTest, BlockSingleFileUsingResultBlocked) {
   // Create file.
@@ -781,12 +748,12 @@ TEST_P(CopyOrMoveIOTaskWithScansTest, BlockSingleFileUsingResultBlocked) {
       complete_callback, {file}, dest, {base::File::FILE_ERROR_SECURITY},
       run_loop.QuitClosure(), /*maybe_total_num_files=*/std::nullopt,
       /*maybe_policy_errors=*/
-      {UseNewPolicyUI() && UseNewConnectorsUI()
+      {UseNewPolicyUI()
            ? std::make_optional(PolicyError(
                  PolicyErrorType::kEnterpriseConnectors, 1, "file.txt"))
            : std::nullopt});
 
-  if (UseNewPolicyUI() && UseNewConnectorsUI()) {
+  if (UseNewPolicyUI()) {
     ExpectFPNMBlockedFiles({file}, policy::FilesPolicyDialog::BlockReason::
                                        kEnterpriseConnectorsSensitiveData);
   }
@@ -825,12 +792,12 @@ TEST_P(CopyOrMoveIOTaskWithScansTest, BlockSingleFileUsingResultUnknown) {
       complete_callback, {file}, dest, {base::File::FILE_ERROR_SECURITY},
       run_loop.QuitClosure(), /*maybe_total_num_files=*/std::nullopt,
       /*maybe_policy_errors=*/
-      {UseNewPolicyUI() && UseNewConnectorsUI()
+      {UseNewPolicyUI()
            ? std::make_optional(PolicyError(
                  PolicyErrorType::kEnterpriseConnectors, 1, "file.txt"))
            : std::nullopt});
 
-  if (UseNewPolicyUI() && UseNewConnectorsUI()) {
+  if (UseNewPolicyUI()) {
     ExpectFPNMBlockedFiles({file}, policy::FilesPolicyDialog::BlockReason::
                                        kEnterpriseConnectorsUnknownScanResult);
   }
@@ -846,7 +813,7 @@ TEST_P(CopyOrMoveIOTaskWithScansTest, BlockSingleFileUsingResultUnknown) {
   VerifyFileWasNotTransferred(file);
 }
 
-TEST_P(CopyOrMoveIOTaskWithScansWarnTest, WarnSingleFileProceed) {
+TEST_P(CopyOrMoveIOTaskWithScansTest, WarnSingleFileProceed) {
   // Create file.
   auto file = SetupFile(/*on_enabled_fs=*/true, "file.txt");
   auto dest = GetDestinationFileSystemURL("");
@@ -885,7 +852,7 @@ TEST_P(CopyOrMoveIOTaskWithScansWarnTest, WarnSingleFileProceed) {
   VerifyFileWasTransferred(file);
 }
 
-TEST_P(CopyOrMoveIOTaskWithScansWarnTest, WarnSingleFileCancel) {
+TEST_P(CopyOrMoveIOTaskWithScansTest, WarnSingleFileCancel) {
   // Create file.
   auto file = SetupFile(/*on_enabled_fs=*/true, "file.txt");
   auto dest = GetDestinationFileSystemURL("");
@@ -1020,12 +987,12 @@ TEST_P(CopyOrMoveIOTaskWithScansTest, FilesOnDisabledAndEnabledFileSystems) {
       {base::File::FILE_ERROR_SECURITY, base::File::FILE_OK},
       run_loop.QuitClosure(), /*maybe_total_num_files=*/std::nullopt,
       /*maybe_policy_errors=*/
-      {UseNewPolicyUI() && UseNewConnectorsUI()
+      {UseNewPolicyUI()
            ? std::make_optional(PolicyError(
                  PolicyErrorType::kEnterpriseConnectors, 1, "file1.txt"))
            : std::nullopt});
 
-  if (UseNewPolicyUI() && UseNewConnectorsUI()) {
+  if (UseNewPolicyUI()) {
     ExpectFPNMBlockedFiles({enabled_file},
                            policy::FilesPolicyDialog::BlockReason::
                                kEnterpriseConnectorsSensitiveData);
@@ -1089,7 +1056,7 @@ TEST_P(CopyOrMoveIOTaskWithScansTest, DirectoryTransferBlockAll) {
                             : base::File::FILE_ERROR_NOT_EMPTY;
 
   std::vector<std::optional<PolicyError>> maybe_policy_errors;
-  if (UseNewPolicyUI() && UseNewConnectorsUI()) {
+  if (UseNewPolicyUI()) {
     // Depending on the order of the execution, `file_name` can be different.
     maybe_policy_errors.push_back(
         PolicyError(PolicyErrorType::kEnterpriseConnectors, 2, "file0.txt"));
@@ -1105,7 +1072,7 @@ TEST_P(CopyOrMoveIOTaskWithScansTest, DirectoryTransferBlockAll) {
                                /*maybe_policy_errors=*/
                                maybe_policy_errors);
 
-  if (UseNewPolicyUI() && UseNewConnectorsUI()) {
+  if (UseNewPolicyUI()) {
     ExpectFPNMBlockedFiles({file0}, policy::FilesPolicyDialog::BlockReason::
                                         kEnterpriseConnectorsSensitiveData);
     ExpectFPNMBlockedFiles(
@@ -1173,12 +1140,12 @@ TEST_P(CopyOrMoveIOTaskWithScansTest, DirectoryTransferBlockOne) {
       run_loop.QuitClosure(),
       /*maybe_total_num_files=*/2,
       /*maybe_policy_errors=*/
-      {UseNewPolicyUI() && UseNewConnectorsUI()
+      {UseNewPolicyUI()
            ? std::make_optional(PolicyError(
                  PolicyErrorType::kEnterpriseConnectors, 1, "file0.txt"))
            : std::nullopt});
 
-  if (UseNewPolicyUI() && UseNewConnectorsUI()) {
+  if (UseNewPolicyUI()) {
     ExpectFPNMBlockedFiles({file0}, policy::FilesPolicyDialog::BlockReason::
                                         kEnterpriseConnectorsSensitiveData);
   }
@@ -1198,11 +1165,8 @@ TEST_P(CopyOrMoveIOTaskWithScansTest, DirectoryTransferBlockOne) {
   VerifyFileWasTransferred(file1);
 }
 
-TEST_P(CopyOrMoveIOTaskWithScansWarnTest,
+TEST_P(CopyOrMoveIOTaskWithScansTest,
        DirectoryTransferBlockSomeWarnSomeProceed) {
-  // This test can only work for UseNewConnectorsUI() == true.
-  ASSERT_TRUE(UseNewConnectorsUI());
-
   // Create directory.
   FileInfo directory{"", GetSourceFileSystemURLForEnabledVolume("folder"),
                      GetDestinationFileSystemURL("folder")};
@@ -1355,7 +1319,7 @@ TEST_P(CopyOrMoveIOTaskWithScansWarnTest,
   VerifyFileWasTransferred(warned_file_1);
 }
 
-TEST_P(CopyOrMoveIOTaskWithScansWarnTest,
+TEST_P(CopyOrMoveIOTaskWithScansTest,
        DirectoryTransferBlockSomeWarnSomeCancel) {
   // Create directory.
   FileInfo directory{"", GetSourceFileSystemURLForEnabledVolume("folder"),

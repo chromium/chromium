@@ -1620,9 +1620,6 @@ BASE_FEATURE(kDataLeakPreventionFilesRestriction,
 BASE_FEATURE(kFileTransferEnterpriseConnector,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-BASE_FEATURE(kFileTransferEnterpriseConnectorUI,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Enables or disables the Happiness Tracking System for the General survey.
 BASE_FEATURE(kHappinessTrackingSystem, base::FEATURE_DISABLED_BY_DEFAULT);
 

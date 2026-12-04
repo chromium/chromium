@@ -120,11 +120,6 @@ TestCase& TestCase::EnableFileTransferConnector() {
   return *this;
 }
 
-TestCase& TestCase::EnableFileTransferConnectorNewUX() {
-  options.enable_file_transfer_connector_new_ux = true;
-  return *this;
-}
-
 TestCase& TestCase::FileTransferConnectorReportOnlyMode() {
   options.file_transfer_connector_report_only = true;
   return *this;

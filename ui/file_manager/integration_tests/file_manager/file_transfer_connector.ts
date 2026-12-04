@@ -741,10 +741,6 @@ async function verifyAfterPasteBlocking(
   // Issue the responses, s.t., the transfer can continue.
   await sendTestMessage({name: 'issueFileTransferResponses'});
 
-  const usesNewFileTransferConnectorUI =
-      await sendTestMessage({name: 'usesNewFileTransferConnectorUI'}) ===
-      'true';
-
   const expectedNumberOfWarnedFilesByConnectors = Number(await sendTestMessage(
       {name: 'getExpectedNumberOfWarnedFilesByConnectors'}));
 
@@ -754,8 +750,7 @@ async function verifyAfterPasteBlocking(
 
   const directoryTree = await DirectoryTreePageObject.create(appId);
 
-  if (usesNewFileTransferConnectorUI &&
-      expectedNumberOfWarnedFilesByConnectors > 0) {
+  if (expectedNumberOfWarnedFilesByConnectors > 0) {
     // Check that the warning appears in the feedback panel.
     await remoteCall.waitForFeedbackPanelItem(
         appId,
@@ -842,10 +837,11 @@ async function verifyAfterPasteBlocking(
       appId, expectedSourceEntries, transferInfo.source.breadcrumbsPath);
 
   // Check that the error appears in the feedback panel.
+  const usesNewFilesPolicyUX =
+      await sendTestMessage({name: 'usesNewFilesPolicyUX'}) === 'true';
   const expectedNumberOfBlockedFilesByConnectors = Number(await sendTestMessage(
       {name: 'getExpectedNumberOfBlockedFilesByConnectors'}));
-  if (usesNewFileTransferConnectorUI &&
-      expectedNumberOfBlockedFilesByConnectors > 1) {
+  if (usesNewFilesPolicyUX && expectedNumberOfBlockedFilesByConnectors > 1) {
     // There should be a review button if there are at least two errors.
     await remoteCall.waitForFeedbackPanelItem(
         appId, new RegExp(`^${expectedFinalMsg}$`),
@@ -856,7 +852,7 @@ async function verifyAfterPasteBlocking(
       name: 'verifyFileTransferErrorDialogAndDismiss',
       app_id: appId,
     });
-  } else if (usesNewFileTransferConnectorUI) {
+  } else if (usesNewFilesPolicyUX) {
     // For a single file error, this should show an error reason as secondary
     // text.
     await remoteCall.waitForFeedbackPanelItem(

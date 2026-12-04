@@ -2289,14 +2289,6 @@ void FileManagerBrowserTestBase::SetUpCommandLine(
         ash::features::kFileTransferEnterpriseConnector);
   }
 
-  if (options.enable_file_transfer_connector_new_ux) {
-    enabled_features.push_back(
-        ash::features::kFileTransferEnterpriseConnectorUI);
-  } else {
-    disabled_features.push_back(
-        ash::features::kFileTransferEnterpriseConnectorUI);
-  }
-
   if (options.enable_local_image_search) {
     enabled_features.push_back(ash::features::kFilesLocalImageSearch);
     enabled_features.push_back(

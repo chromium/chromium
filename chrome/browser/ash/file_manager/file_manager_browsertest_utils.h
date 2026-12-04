@@ -80,8 +80,6 @@ struct TestCase {
 
   TestCase& EnableFileTransferConnector();
 
-  TestCase& EnableFileTransferConnectorNewUX();
-
   TestCase& FileTransferConnectorReportOnlyMode();
 
   TestCase& BypassRequiresJustification();

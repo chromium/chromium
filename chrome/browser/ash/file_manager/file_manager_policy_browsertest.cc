@@ -595,8 +595,8 @@ class FileTransferConnectorFilesAppBrowserTestBase {
       *output = base::ToString(options.file_transfer_connector_report_only);
       return true;
     }
-    if (name == "usesNewFileTransferConnectorUI") {
-      *output = base::ToString(options.enable_file_transfer_connector_new_ux);
+    if (name == "usesNewFilesPolicyUX") {
+      *output = base::ToString(options.enable_files_policy_new_ux);
       return true;
     }
     if (name == "getExpectedNumberOfBlockedFilesByConnectors") {
@@ -1332,13 +1332,11 @@ WRAPPED_INSTANTIATE_TEST_SUITE_P(
 #define FILE_TRANSFER_TEST_CASE(name) \
   file_manager::test::TestCase(name).EnableFileTransferConnector()
 
-// Enable both new policy UX and file transfer connector new UX, as the latter
-// requires the former.
+// Enable the new policy UX for the file transfer connector.
 #define FILE_TRANSFER_TEST_CASE_NEW_UX(name) \
   file_manager::test::TestCase(name)         \
       .EnableFileTransferConnector()         \
-      .EnableFilesPolicyNewUX()              \
-      .EnableFileTransferConnectorNewUX()
+      .EnableFilesPolicyNewUX()
 
 WRAPPED_INSTANTIATE_TEST_SUITE_P(
     FileTransferConnector, /* file_transfer_connector.ts */

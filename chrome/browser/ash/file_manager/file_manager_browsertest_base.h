@@ -159,9 +159,6 @@ class FileManagerBrowserTestBase
     // Whether test should enable the file transfer connector.
     bool enable_file_transfer_connector = false;
 
-    // Whether test should enable the new UX for the file transfer connector.
-    bool enable_file_transfer_connector_new_ux = false;
-
     // Whether test should use report-only mode for the file transfer connector.
     bool file_transfer_connector_report_only = false;
 

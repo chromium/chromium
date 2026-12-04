@@ -120,7 +120,6 @@ void StartReportOnlyScanning(
 
 // Notify FilesPolicyNotificationManager of files that were blocked by
 // enterprise connectors to show proper blocked dialog.
-// This is not done if the new UI for enterprise connectors is disabled.
 void MaybeSendConnectorsBlockedFilesNotification(
     Profile* profile,
     std::map<policy::FilesPolicyDialog::BlockReason,
@@ -130,11 +129,6 @@ void MaybeSendConnectorsBlockedFilesNotification(
   if (dialog_info_map.empty()) {
     return;
   }
-
-  // Blocked files are only added if kFileTransferEnterpriseConnectorUI is
-  // enabled.
-  CHECK(base::FeatureList::IsEnabled(
-      ash::features::kFileTransferEnterpriseConnectorUI));
 
   auto* files_policy_manager =
       policy::FilesPolicyNotificationManagerFactory::GetForBrowserContext(
@@ -395,12 +389,6 @@ void CopyOrMoveIOTaskPolicyImpl::ScanningCompleted() {
 }
 
 bool CopyOrMoveIOTaskPolicyImpl::MaybeShowConnectorsWarning() {
-  bool connectors_new_ui_enabled = base::FeatureList::IsEnabled(
-      ash::features::kFileTransferEnterpriseConnectorUI);
-  if (!connectors_new_ui_enabled) {
-    return false;
-  }
-
   std::vector<base::FilePath> warning_files_paths;
   for (const auto& delegate : file_transfer_analysis_delegates_) {
     if (!delegate) {
@@ -507,13 +495,9 @@ void CopyOrMoveIOTaskPolicyImpl::IsTransferAllowed(
   }
   CHECK(result.IsUnknown() || result.IsBlocked(), base::NotFatalUntil::M161);
 
-  if (base::FeatureList::IsEnabled(
-          ash::features::kFileTransferEnterpriseConnectorUI)) {
-    auto& paths = connectors_blocked_files_
-        [policy::files_dialog_utils::GetEnterpriseConnectorsBlockReason(
-            result)];
-    paths.push_back(source_url.path());
-  }
+  auto& paths = connectors_blocked_files_
+      [policy::files_dialog_utils::GetEnterpriseConnectorsBlockReason(result)];
+  paths.push_back(source_url.path());
 
   std::move(callback).Run(base::File::FILE_ERROR_SECURITY);
 }
