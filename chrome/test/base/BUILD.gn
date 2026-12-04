@@ -350,20 +350,20 @@ source_set("testing_profile") {
   }
 }
 
-# Full implementation of the testing_profile cluster. Carries the ash and
-# extensions deps that only the .cc files need.
+# Full implementation of the testing_profile cluster (except
+# testing_profile_manager.cc, which lives in :testing_browser_process_impl
+# because it calls TestingBrowserProcess::SetProfileManager(), keeping this
+# target link-complete standalone; its header remains in :testing_profile).
+# Carries the ash and extensions deps that only the .cc files need.
 source_set("testing_profile_impl") {
   testonly = true
   sources = [
     "fake_profile_manager.cc",
     "testing_profile.cc",
     "testing_profile_key.cc",
-    "testing_profile_manager.cc",
   ]
   public_deps = [ ":testing_profile" ]
   deps = [
-    ":testing_browser_process",
-    "//chrome/browser:browser_features",
     "//chrome/browser:chrome_content_browser_client",
     "//chrome/browser/autocomplete",
     "//chrome/browser/autofill",
@@ -378,7 +378,6 @@ source_set("testing_profile_impl") {
     "//chrome/browser/prefs",
     "//chrome/browser/prefs:util",
     "//chrome/browser/profiles:misc",
-    "//chrome/browser/profiles:profile_util",
     "//chrome/browser/profiles:profiles_extra_parts",
     "//chrome/browser/reading_list",
     "//chrome/browser/search_engines",
@@ -422,18 +421,14 @@ source_set("testing_profile_impl") {
   }
   if (is_chromeos) {
     deps += [
-      "//ash/constants",
       "//chrome/browser/ash/arc/session:service_launcher",
       "//chrome/browser/ash/login/users:test_support",
       "//chrome/browser/ash/net",
-      "//chrome/browser/ash/profiles",
       "//chrome/browser/ash/settings:test_support",
       "//chrome/browser/ash/system_web_apps",
       "//chrome/browser/ash/system_web_apps/test_support",
       "//chromeos/ash/components/account_manager",
-      "//chromeos/ash/components/browser_context_helper",
       "//chromeos/ash/components/settings",
-      "//components/user_manager:test_support",
     ]
   }
 }
@@ -467,6 +462,7 @@ source_set("testing_browser_process_impl") {
     "testing_browser_process.cc",
     "testing_browser_process_death_test_mixin.cc",
     "testing_browser_process_platform_part.cc",
+    "testing_profile_manager.cc",
   ]
   public_deps = [
     ":testing_browser_process",
@@ -484,6 +480,7 @@ source_set("testing_browser_process_impl") {
   ]
 
   deps = [
+    "//chrome/browser:browser_features",
     "//chrome/browser:browser_process_impl",
     "//chrome/browser:global_features",
     "//chrome/browser/download",
@@ -496,10 +493,12 @@ source_set("testing_browser_process_impl") {
     "//chrome/browser/policy",
     "//chrome/browser/prefs",
     "//chrome/browser/profiles:profile_manager",
+    "//chrome/browser/profiles:profile_util",
     "//chrome/browser/resource_coordinator",
     "//chrome/browser/safe_browsing",
     "//chrome/browser/serial",
     "//chrome/browser/status_icons",
+    "//chrome/common",
     "//components/application_locale_storage",
     "//components/component_updater",
     "//components/embedder_support/origin_trials",
@@ -511,8 +510,11 @@ source_set("testing_browser_process_impl") {
     "//components/prefs:test_support",
     "//components/subresource_filter/content/browser",
     "//components/supervised_user/core/browser:device_parental_controls",
+    "//components/supervised_user/core/common",
+    "//components/sync_preferences",
     "//services/device/public/cpp/geolocation:buildflags",
     "//services/network:test_support",
+    "//testing/gtest",
   ]
   if (!is_chromeos) {
     deps += [ "//components/activity_reporter" ]
@@ -551,8 +553,13 @@ source_set("testing_browser_process_impl") {
   }
   if (is_chromeos) {
     deps += [
+      "//ash/constants",
       "//chrome/browser/ash/policy/core",
+      "//chrome/browser/ash/profiles",
       "//chrome/browser/media_galleries",
+      "//chromeos/ash/components/browser_context_helper",
+      "//components/account_id",
+      "//components/user_manager:test_support",
     ]
   }
   if (enable_chrome_notifications) {
