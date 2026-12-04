@@ -117,11 +117,6 @@ class UserEducationStorageService : public UserEducationTimeProvider {
                                 const NtpPromoData& data) = 0;
   virtual void ResetNtpPromoData(const NtpPromoIdentifier& id) = 0;
 
-  // Gets or sets global NTP promo preferences.
-  virtual NtpPromoPreferences ReadNtpPromoPreferences() = 0;
-  virtual void SaveNtpPromoPreferences(const NtpPromoPreferences& data) = 0;
-  virtual void ResetNtpPromoPreferences() = 0;
-
  protected:
   friend UserEducationInternalsPageHandlerImpl;
 

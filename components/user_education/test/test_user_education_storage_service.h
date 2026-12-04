@@ -47,9 +47,6 @@ class TestUserEducationStorageService : public UserEducationStorageService {
   void SaveNtpPromoData(const NtpPromoIdentifier& id,
                         const NtpPromoData& data) override;
   void ResetNtpPromoData(const NtpPromoIdentifier& id) override;
-  NtpPromoPreferences ReadNtpPromoPreferences() override;
-  void SaveNtpPromoPreferences(const NtpPromoPreferences& data) override;
-  void ResetNtpPromoPreferences() override;
 
  private:
   std::map<const base::Feature*, FeaturePromoData> promo_data_;
@@ -58,7 +55,6 @@ class TestUserEducationStorageService : public UserEducationStorageService {
   std::map<const base::Feature*, NewBadgeData> new_badge_data_;
   ProductMessagingData product_messaging_data_;
   KeyedNtpPromoDataMap ntp_promo_data_;
-  NtpPromoPreferences ntp_promo_prefs_;
 };
 
 }  // namespace user_education::test

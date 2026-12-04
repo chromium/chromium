@@ -189,21 +189,6 @@ struct NtpPromoData {
 
 using KeyedNtpPromoDataMap = std::map<std::string, NtpPromoData>;
 
-// Data pertaining to the NTP promo system as a whole.
-struct NtpPromoPreferences {
-  NtpPromoPreferences();
-  NtpPromoPreferences(const NtpPromoPreferences&);
-  NtpPromoPreferences(NtpPromoPreferences&&) noexcept;
-  NtpPromoPreferences& operator=(const NtpPromoPreferences&);
-  NtpPromoPreferences& operator=(NtpPromoPreferences&&) noexcept;
-  ~NtpPromoPreferences();
-
-  bool operator<=>(const NtpPromoPreferences& other) const = default;
-
-  // Whether all promos are disabled.
-  bool disabled = false;
-};
-
 }  // namespace user_education
 
 #endif  // COMPONENTS_USER_EDUCATION_COMMON_USER_EDUCATION_DATA_H_

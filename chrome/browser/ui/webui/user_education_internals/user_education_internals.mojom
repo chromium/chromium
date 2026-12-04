@@ -161,9 +161,6 @@ interface UserEducationInternalsPageHandler {
   // Returns an error message if the operation fails; empty string on success.
   ClearNtpPromoData(string id) => (string error_message);
 
-  // Clears all NTP promo preferences.
-  ClearNtpPromoPreferences() => (string error_message);
-
   // Launches What's New page with for the staging environment.
   LaunchWhatsNewStaging();
 

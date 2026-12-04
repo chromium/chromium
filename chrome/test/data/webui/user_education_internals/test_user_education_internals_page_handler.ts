@@ -47,7 +47,6 @@ export class TestUserEducationInternalsPageHandler extends TestBrowserProxy
       'clearWhatsNewModuleData',
       'clearWhatsNewEditionData',
       'clearNtpPromoData',
-      'clearNtpPromoPreferences',
       'launchWhatsNewStaging',
       'updateWhatsNewVersionOverride',
     ]);
@@ -172,11 +171,6 @@ export class TestUserEducationInternalsPageHandler extends TestBrowserProxy
 
   clearNtpPromoData(id: string) {
     this.methodCalled('clearNtpPromoData', id);
-    return Promise.resolve({errorMessage: ''});
-  }
-
-  clearNtpPromoPreferences() {
-    this.methodCalled('clearNtpPromoPreferences');
     return Promise.resolve({errorMessage: ''});
   }
 

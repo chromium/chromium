@@ -609,20 +609,6 @@ export class UserEducationInternalsElement extends
     });
   }
 
-  protected onClearNtpPromoPreferencesClick_() {
-    this.handler_.clearNtpPromoPreferences().then(({errorMessage}) => {
-      this.featurePromoErrorMessage_ = errorMessage;
-      if (errorMessage !== '') {
-        this.$.errorMessageToast.show();
-      } else {
-        this.handler_.getNtpPromoPreferences().then(({ntpPromoPreferences}) => {
-          this.ntpPromoPreferences_ = ntpPromoPreferences;
-          this.requestUpdate();
-        });
-      }
-    });
-  }
-
   protected promoFilter_(promo: FeaturePromoDemoPageInfo) {
     return this.filter === '' ||
         promo.displayTitle.toLowerCase().includes(this.filter) ||

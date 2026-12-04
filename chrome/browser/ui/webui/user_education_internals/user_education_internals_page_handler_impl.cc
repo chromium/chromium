@@ -1031,37 +1031,19 @@ void UserEducationInternalsPageHandlerImpl::GetNtpPromoPreferences(
     GetNtpPromoPreferencesCallback callback) {
   std::vector<FeaturePromoDemoPageDataPtr> data;
 
-  auto* const storage_service = GetStorageService(profile_);
-  if (storage_service) {
-    const auto preferences = storage_service->ReadNtpPromoPreferences();
-
-    const auto mode = user_education::features::GetNtpBrowserPromoType();
-    std::string state;
-    switch (mode) {
-      case user_education::features::NtpBrowserPromoType::kNone:
-        state = "Disabled";
-        break;
-      case user_education::features::NtpBrowserPromoType::kSimple:
-        state = "Simple (single promo)";
-        break;
-    }
-    data.emplace_back(FormatDemoPageData("NTP promo mode", state));
-    data.emplace_back(
-        FormatDemoPageData("NTP promos disabled?", preferences.disabled));
+  const auto mode = user_education::features::GetNtpBrowserPromoType();
+  std::string state;
+  switch (mode) {
+    case user_education::features::NtpBrowserPromoType::kNone:
+      state = "Disabled";
+      break;
+    case user_education::features::NtpBrowserPromoType::kSimple:
+      state = "Simple (single promo)";
+      break;
   }
+  data.emplace_back(FormatDemoPageData("NTP promo mode", state));
 
   return std::move(callback).Run(std::move(data));
-}
-
-void UserEducationInternalsPageHandlerImpl::ClearNtpPromoPreferences(
-    ClearNtpPromoPreferencesCallback callback) {
-  auto* const storage_service = GetStorageService(profile_);
-  if (!storage_service) {
-    std::move(callback).Run(std::string("No storage service."));
-    return;
-  }
-  storage_service->ResetNtpPromoPreferences();
-  std::move(callback).Run(std::string());
 }
 
 // static

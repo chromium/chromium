@@ -134,7 +134,7 @@ bool NtpPromoController::HasShowablePromo(
 // See the full explanation of how this system works at the top of this file.
 std::optional<NtpShowablePromo> NtpPromoController::GenerateShowablePromo(
     const user_education::UserEducationContextPtr& context) {
-  if (!context || !context->IsValid() || ArePromosBlocked()) {
+  if (!context || !context->IsValid()) {
     return std::nullopt;
   }
 
@@ -274,12 +274,6 @@ void NtpPromoController::OnPromoClicked(
   LogPromoClicked(id);
 }
 
-void NtpPromoController::SetAllPromosDisabled(bool disabled) {
-  NtpPromoPreferences prefs = storage_service_->ReadNtpPromoPreferences();
-  prefs.disabled = disabled;
-  storage_service_->SaveNtpPromoPreferences(prefs);
-}
-
 void NtpPromoController::OnPromoDismissed(const NtpPromoIdentifier& id) {
   if (!registry_->GetNtpPromoSpecification(id)) {
     return;
@@ -303,11 +297,6 @@ NtpPromoIdentifier NtpPromoController::GetMostRecentTopSpotPromo() {
     }
   }
   return most_recent_id;
-}
-
-bool NtpPromoController::ArePromosBlocked() const {
-  NtpPromoPreferences prefs = storage_service_->ReadNtpPromoPreferences();
-  return prefs.disabled;
 }
 
 // See the full explanation of how this system works at the top of this file.

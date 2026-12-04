@@ -105,17 +105,4 @@ void TestUserEducationStorageService::ResetNtpPromoData(
   ntp_promo_data_.erase(id);
 }
 
-NtpPromoPreferences TestUserEducationStorageService::ReadNtpPromoPreferences() {
-  return ntp_promo_prefs_;
-}
-
-void TestUserEducationStorageService::SaveNtpPromoPreferences(
-    const NtpPromoPreferences& data) {
-  ntp_promo_prefs_ = data;
-}
-
-void TestUserEducationStorageService::ResetNtpPromoPreferences() {
-  ntp_promo_prefs_ = NtpPromoPreferences();
-}
-
 }  // namespace user_education::test

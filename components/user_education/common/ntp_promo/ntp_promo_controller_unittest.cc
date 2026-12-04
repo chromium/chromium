@@ -406,38 +406,6 @@ TEST_F(NtpPromoControllerTest, InvalidContextBlocksPromo) {
   EXPECT_FALSE(controller().GenerateShowablePromo(context_ptr()).has_value());
 }
 
-TEST_F(NtpPromoControllerTest, SetAllPromosDisabled) {
-  CreateController();
-  controller().SetAllPromosDisabled(true);
-  const auto prefs = storage_service_.ReadNtpPromoPreferences();
-  EXPECT_TRUE(prefs.disabled);
-}
-
-TEST_F(NtpPromoControllerTest, SetAllPromosDisabledUndisabled) {
-  CreateController();
-  controller().SetAllPromosDisabled(true);
-  controller().SetAllPromosDisabled(false);
-  EXPECT_FALSE(storage_service_.ReadNtpPromoPreferences().disabled);
-}
-
-TEST_F(NtpPromoControllerTest, DisableBlocksPromos) {
-  CreateController();
-  RegisterPromo(kPromoId, kEligible);
-  controller().SetAllPromosDisabled(true);
-  EXPECT_FALSE(controller().HasShowablePromo(context_ptr()));
-  const auto showable = controller().GenerateShowablePromo(context_ptr());
-  EXPECT_FALSE(showable.has_value());
-}
-
-TEST_F(NtpPromoControllerTest, UndisableRestoresPromos) {
-  CreateController();
-  RegisterPromo(kPromoId, kEligible);
-  controller().SetAllPromosDisabled(true);
-  controller().SetAllPromosDisabled(false);
-  EXPECT_TRUE(controller().HasShowablePromo(context_ptr()));
-  EXPECT_TRUE(ShowsPromo(kPromoId));
-}
-
 TEST_F(NtpPromoControllerTest, SuppessedSinglePromo) {
   RegisterPromo(kPromoId, kEligible);
   RegisterPromo(kPromo2Id, kEligible);

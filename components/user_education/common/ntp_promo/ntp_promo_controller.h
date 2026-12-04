@@ -75,14 +75,14 @@ class NtpPromoController {
                      UserEducationStorageService& storage_service,
                      const NtpPromoControllerParams& params);
 
-  // Determines if there is a showable promo. This may return false if
-  // promos are disabled, or if there are no eligible promos to show.
+  // Determines if there is a showable promo. This returns false if there are
+  // no eligible promos to show.
   virtual bool HasShowablePromo(
       const user_education::UserEducationContextPtr& context);
 
   // Provides a showable promo, intended to be displayed by the NTP.
-  // May update prefs as a side effect. If promos are disabled, or
-  // there are no eligible promos, an empty struct is returned.
+  // May update prefs as a side effect. If there are no eligible promos,
+  // an empty optional is returned.
   virtual std::optional<NtpShowablePromo> GenerateShowablePromo(
       const user_education::UserEducationContextPtr& context);
 
@@ -97,17 +97,10 @@ class NtpPromoController {
   // Called when the user explicitly dismisses/hides a promo.
   virtual void OnPromoDismissed(const NtpPromoIdentifier& id);
 
-  // Sets or resets the disabled state. Disable, when set, will last
-  // indefinitely.
-  virtual void SetAllPromosDisabled(bool disable);
-
  private:
   // Checks which promo ID (if any) was most recently shown in the top spot.
   // Returns an empty string if there is no recorded top-spot promo.
   NtpPromoIdentifier GetMostRecentTopSpotPromo();
-
-  // Returns whether promos are disabled for any reason.
-  bool ArePromosBlocked() const;
 
   // Decides whether a specific promo should could be shown or not, independent
   // of any other promo.

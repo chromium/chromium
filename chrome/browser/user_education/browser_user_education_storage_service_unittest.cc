@@ -455,24 +455,3 @@ TEST_F(BrowserUserEducationStorageServiceTest, NtpPromoDataReset) {
   EXPECT_FALSE(service().ReadNtpPromoData(kNtpPromoId).has_value());
   EXPECT_TRUE(service().ReadNtpPromoData(kNtpPromo2Id).has_value());
 }
-
-TEST_F(BrowserUserEducationStorageServiceTest, NtpPromoPreferences) {
-  user_education::NtpPromoPreferences prefs;
-  prefs.disabled = true;
-  service().SaveNtpPromoPreferences(prefs);
-  EXPECT_EQ(prefs, service().ReadNtpPromoPreferences());
-}
-
-TEST_F(BrowserUserEducationStorageServiceTest, NtpPromoPreferencesNotPresent) {
-  user_education::NtpPromoPreferences prefs;
-  EXPECT_EQ(prefs, service().ReadNtpPromoPreferences());
-}
-
-TEST_F(BrowserUserEducationStorageServiceTest, NtpPromoPreferencesReset) {
-  user_education::NtpPromoPreferences prefs;
-  prefs.disabled = true;
-  service().SaveNtpPromoPreferences(prefs);
-  service().ResetNtpPromoPreferences();
-  prefs = user_education::NtpPromoPreferences();
-  EXPECT_EQ(prefs, service().ReadNtpPromoPreferences());
-}

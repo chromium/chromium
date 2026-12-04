@@ -104,14 +104,4 @@ NtpPromoData& NtpPromoData::operator=(const NtpPromoData&) = default;
 NtpPromoData& NtpPromoData::operator=(NtpPromoData&&) noexcept = default;
 NtpPromoData::~NtpPromoData() = default;
 
-NtpPromoPreferences::NtpPromoPreferences() = default;
-NtpPromoPreferences::NtpPromoPreferences(const NtpPromoPreferences&) = default;
-NtpPromoPreferences::NtpPromoPreferences(NtpPromoPreferences&&) noexcept =
-    default;
-NtpPromoPreferences& NtpPromoPreferences::operator=(
-    const NtpPromoPreferences&) = default;
-NtpPromoPreferences& NtpPromoPreferences::operator=(
-    NtpPromoPreferences&&) noexcept = default;
-NtpPromoPreferences::~NtpPromoPreferences() = default;
-
 }  // namespace user_education

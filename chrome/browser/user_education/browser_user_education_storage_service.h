@@ -84,10 +84,6 @@ class BrowserUserEducationStorageService
   void SaveNtpPromoData(const user_education::NtpPromoIdentifier& id,
                         const user_education::NtpPromoData& data) override;
   void ResetNtpPromoData(const user_education::NtpPromoIdentifier& id) override;
-  user_education::NtpPromoPreferences ReadNtpPromoPreferences() override;
-  void SaveNtpPromoPreferences(
-      const user_education::NtpPromoPreferences& data) override;
-  void ResetNtpPromoPreferences() override;
 
   // RecentSessionDataStorageService:
   RecentSessionData ReadRecentSessionData() const override;

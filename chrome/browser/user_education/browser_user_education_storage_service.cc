@@ -102,9 +102,6 @@ constexpr char kKeyedNtpPromoTermCount[] = "term_count";
 constexpr char kKeyedNtpPromoTermStartTime[] = "term_start_time";
 constexpr char kKeyedNtpPromoDismissed[] = "dismissed";
 
-// NTP promo general preferences.
-constexpr char kNtpPromoPrefDisabled[] = "in_product_help.ntp_promos.disabled";
-
 // Tries to read keyed promo data from a `base::Value`. Returns null on failure;
 // on old or missing/corrupt data, writes in sensible default values.
 std::optional<user_education::KeyedFeaturePromoDataMap::value_type> ReadKeyData(
@@ -192,7 +189,6 @@ void BrowserUserEducationStorageService::RegisterProfilePrefs(
   registry->RegisterListPref(kRecentSessionStartTimesPath);
   registry->RegisterTimePref(kRecentSessionEnabledTimePath, base::Time());
   registry->RegisterDictionaryPref(kKeyedNtpPromosPath);
-  registry->RegisterBooleanPref(kNtpPromoPrefDisabled, false);
 }
 
 // static
@@ -512,22 +508,6 @@ void BrowserUserEducationStorageService::ResetNtpPromoData(
     const user_education::NtpPromoIdentifier& id) {
   ScopedDictPrefUpdate update(profile_->GetPrefs(), kKeyedNtpPromosPath);
   update->Remove(id);
-}
-
-user_education::NtpPromoPreferences
-BrowserUserEducationStorageService::ReadNtpPromoPreferences() {
-  user_education::NtpPromoPreferences data;
-  data.disabled = profile_->GetPrefs()->GetBoolean(kNtpPromoPrefDisabled);
-  return data;
-}
-
-void BrowserUserEducationStorageService::SaveNtpPromoPreferences(
-    const user_education::NtpPromoPreferences& data) {
-  profile_->GetPrefs()->SetBoolean(kNtpPromoPrefDisabled, data.disabled);
-}
-
-void BrowserUserEducationStorageService::ResetNtpPromoPreferences() {
-  profile_->GetPrefs()->ClearPref(kNtpPromoPrefDisabled);
 }
 
 RecentSessionData BrowserUserEducationStorageService::ReadRecentSessionData()

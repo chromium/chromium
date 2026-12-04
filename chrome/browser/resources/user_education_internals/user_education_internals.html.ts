@@ -139,15 +139,6 @@ export function getHtml(this: UserEducationInternalsElement) {
                   <b>${item.name}</b> ${item.value}
                 </p>
               `)}
-              <p>
-                Clicking the button below will reset all NTP promo preferences
-                not tied to feature flags. These changes may not be reflected on
-                NTP tabs that are already open.
-              </p>
-              <cr-button id="clearNtpPromoPreferences"
-                  @click="${this.onClearNtpPromoPreferencesClick_}">
-                Clear All
-              </cr-button>
             </div>
           </div>
           ${this.ntpPromos_.map(item => html`
