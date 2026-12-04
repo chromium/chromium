@@ -448,15 +448,19 @@ TEST(LaunchpadTypesMojomTraitsTest, TasksGenerationMetadataRoundTrip) {
   EXPECT_TRUE(completed_output.has_error);
 }
 
-TEST(LaunchpadTypesMojomTraitsTest, RejectsNullLastGenerationTime) {
-  launchpad::TasksGenerationMetadata input;
-  input.is_generating = false;
-  input.last_generation_time = base::Time();
-  input.has_error = false;
+TEST(LaunchpadTypesMojomTraitsTest, RejectsInvalidLastGenerationTime) {
+  for (base::Time bad_time :
+       {base::Time(), base::Time() - base::Microseconds(1), base::Time::Min(),
+        base::Time::Max()}) {
+    launchpad::TasksGenerationMetadata input;
+    input.is_generating = false;
+    input.last_generation_time = bad_time;
+    input.has_error = false;
 
-  launchpad::TasksGenerationMetadata output;
-  EXPECT_FALSE(mojo::test::SerializeAndDeserialize<
-               launchpad::mojom::TasksGenerationMetadata>(input, output));
+    launchpad::TasksGenerationMetadata output;
+    EXPECT_FALSE(mojo::test::SerializeAndDeserialize<
+                 launchpad::mojom::TasksGenerationMetadata>(input, output));
+  }
 }
 
 }  // namespace

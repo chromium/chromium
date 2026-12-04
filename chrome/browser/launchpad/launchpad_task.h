@@ -90,8 +90,8 @@ struct LaunchpadTask {
 // Generation state and status metadata tracked by `LaunchpadService`.
 struct TasksGenerationMetadata {
   bool is_generating = false;
-  // TODO(crbug.com/590316128): Populate this from a server-side value instead
-  // of tracking the generation time client-side.
+  // Server-reported timestamp of when the returned tasks were last freshly
+  // generated, or `std::nullopt` if unavailable.
   std::optional<base::Time> last_generation_time;
   bool has_error = false;
 };

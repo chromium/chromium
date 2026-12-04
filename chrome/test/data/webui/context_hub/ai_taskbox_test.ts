@@ -374,8 +374,9 @@ suite('AiTaskboxLaunchpad', () => {
         assertEquals(
             'No To-dos yet.', $('.placeholder-text')!.textContent.trim());
 
-        // After an explicit generation returning no active tasks, both the
-        // timestamp and "You're all caught up!" state update together.
+        // After an explicit generation returning no active tasks with a server
+        // generation timestamp, both the timestamp and "You're all caught up!"
+        // state update together.
         const generateResolver = new PromiseResolver<{success: boolean}>();
         handler.setResultFor('generateTasks', generateResolver.promise);
         $<CrIconButtonElement>('#refreshButton')!.click();
@@ -1033,6 +1034,103 @@ suite('AiTaskboxLaunchpad', () => {
         assertDeepEquals(
             ['Observer Task'], activeItems().map(el => el.heading));
       });
+
+  test(
+      'does not fabricate last updated time when server omits ' +
+          'lastGenerationTime',
+      async () => {
+        const generateResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', generateResolver.promise);
+
+        await createTaskbox();
+        const refreshButton = $<CrIconButtonElement>('#refreshButton')!;
+        refreshButton.click();
+        await microtasksFinished();
+        assertTrue(refreshButton.disabled);
+
+        // Even if `generateTasks()` succeeds without an observer timestamp, the
+        // UI must not fabricate a client-side `new Date()` timestamp.
+        callbackRemote.onTasksChanged([
+          createLaunchpadTask({
+            id: 'no-timestamp-1',
+            title: 'Task Without Timestamp',
+            score: 0.9,
+          }),
+        ]);
+        await callbackRemote.$.flushForTesting();
+        generateResolver.resolve({success: true});
+        await microtasksFinished();
+
+        assertFalse(refreshButton.disabled);
+        assertEquals(
+            'Click the refresh icon to generate',
+            $('.last-updated-text')!.textContent.trim());
+        assertDeepEquals(
+            ['Task Without Timestamp'], activeItems().map(el => el.heading));
+
+        // When an observer update arrives with `lastGenerationTime: null`, the
+        // status remains unset.
+        callbackRemote.onTasksGenerationStateChanged(
+            createMetadata({lastGenerationTime: null}));
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+
+        assertEquals(
+            'Click the refresh icon to generate',
+            $('.last-updated-text')!.textContent.trim());
+      });
+
+  test(
+      'clears existing last updated time and placeholder when server omits ' +
+          'lastGenerationTime',
+      async () => {
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [],
+          metadata: createMetadata({
+            lastGenerationTime: createNowMojoTime(-5 * 60 * 1000),
+          }),
+        }));
+
+        await createTaskbox();
+        assertEquals(
+            'Last updated 5 minutes ago',
+            $('.last-updated-text')!.textContent.trim());
+        assertEquals(
+            'You\'re all caught up!',
+            $('.placeholder-text')!.textContent.trim());
+
+        callbackRemote.onTasksGenerationStateChanged(
+            createMetadata({lastGenerationTime: null}));
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+
+        assertEquals(
+            'Click the refresh icon to generate',
+            $('.last-updated-text')!.textContent.trim());
+        assertEquals(
+            'No To-dos yet.', $('.placeholder-text')!.textContent.trim());
+      });
+
+  test('treats invalid lastGenerationTime values as absent', async () => {
+    for (const invalidTime
+             of [{internalValue: 0n},
+                 {internalValue: -1n},
+                 {internalValue: 9223372036854775807n},
+    ]) {
+      document.body.innerHTML = window.trustedTypes!.emptyHTML;
+      handler.setResultFor('getTasks', Promise.resolve({
+        tasks: [],
+        metadata: createMetadata({lastGenerationTime: invalidTime}),
+      }));
+
+      await createTaskbox();
+      assertEquals(
+          'Click the refresh icon to generate',
+          $('.last-updated-text')!.textContent.trim());
+      assertEquals(
+          'No To-dos yet.', $('.placeholder-text')!.textContent.trim());
+    }
+  });
 
   test('renders header count with plural and singular to-do text', async () => {
     handler.setResultFor('getTasks', Promise.resolve({

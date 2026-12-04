@@ -85,7 +85,7 @@ export function getHtml(this: AiTaskboxElement) {
               </p>
             </div>
           ` : html`
-            ${this.hasGeneratedGmail_ ? html`
+            ${this.lastGmailGenerationTime_ !== null ? html`
               <div class="placeholder-card">
                 <p class="placeholder-text">You're all caught up!</p>
               </div>

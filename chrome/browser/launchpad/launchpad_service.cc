@@ -72,6 +72,22 @@ base::Time ProtoTimestampToTime(
          base::Nanoseconds(timestamp.nanos());
 }
 
+std::optional<base::Time> ExtractLastGenerationTime(
+    const personal_context::proto::AutoTodosResponse& response) {
+  if (!response.has_last_generation_time()) {
+    return std::nullopt;
+  }
+  const base::Time timestamp =
+      ProtoTimestampToTime(response.last_generation_time());
+  // Reject null and pre-Windows-epoch timestamps, which
+  // `TasksGenerationMetadata` Mojom traits reject and WebUI time conversion
+  // treats as absent.
+  if (timestamp <= base::Time()) {
+    return std::nullopt;
+  }
+  return timestamp;
+}
+
 LaunchpadTask::Status ToLaunchpadTaskStatus(
     personal_context::proto::AutoTodoItem::Status status) {
   switch (status) {
@@ -298,7 +314,7 @@ void LaunchpadService::OnTasksFetched(
   personal_context::proto::AutoTodosResponse response;
   if (!result.response.has_value() ||
       !response.ParseFromString(result.response->value())) {
-    CompleteTaskGeneration(std::nullopt);
+    CompleteTaskGeneration(std::nullopt, std::nullopt);
     return;
   }
 
@@ -306,27 +322,32 @@ void LaunchpadService::OnTasksFetched(
   // trigger.
   tasks_store_.Clear(base::DoNothing());
 
+  std::optional<base::Time> last_generation_time =
+      ExtractLastGenerationTime(response);
   std::vector<LaunchpadTask> tasks =
       base::ToVector(response.todos(), &ToLaunchpadTask);
 
   tasks_store_.AddAllTasks(tasks, base::DoNothing());
-  tasks_store_.GetAllTasks(base::BindOnce(
-      &LaunchpadService::OnGeneratedTasksStored, weak_factory_.GetWeakPtr()));
+  tasks_store_.GetAllTasks(
+      base::BindOnce(&LaunchpadService::OnGeneratedTasksStored,
+                     weak_factory_.GetWeakPtr(), last_generation_time));
 }
 
 void LaunchpadService::OnGeneratedTasksStored(
+    std::optional<base::Time> last_generation_time,
     std::vector<LaunchpadTask> stored_tasks) {
-  CompleteTaskGeneration(std::move(stored_tasks));
+  CompleteTaskGeneration(std::move(stored_tasks), last_generation_time);
 }
 
 void LaunchpadService::CompleteTaskGeneration(
-    std::optional<std::vector<LaunchpadTask>> result) {
+    std::optional<std::vector<LaunchpadTask>> result,
+    std::optional<base::Time> last_generation_time) {
   std::vector<GenerateTasksCallback> callbacks =
       std::exchange(pending_generate_callbacks_, {});
   if (generation_metadata_.is_generating) {
     generation_metadata_.is_generating = false;
     if (result.has_value()) {
-      generation_metadata_.last_generation_time = base::Time::Now();
+      generation_metadata_.last_generation_time = last_generation_time;
       observers_.Notify(&Observer::OnTasksChanged, *result);
     } else {
       generation_metadata_.has_error = true;

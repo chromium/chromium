@@ -15,6 +15,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
+#include "base/time/time.h"
 #include "chrome/browser/launchpad/launchpad_task.h"
 #include "chrome/browser/launchpad/tasks_store.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -66,8 +67,8 @@ class LaunchpadService : public KeyedService {
   // Returns true if a task generation request is currently in flight.
   bool IsGeneratingTasks() const;
 
-  // Returns the current generation state, last success timestamp, and error
-  // status for Launchpad tasks.
+  // Returns the current generation state, last server generation timestamp, and
+  // error status for Launchpad tasks.
   const TasksGenerationMetadata& GetGenerationMetadata() const;
 
   // Retrieves all tasks currently stored in `tasks_store_`.
@@ -92,11 +93,13 @@ class LaunchpadService : public KeyedService {
   void OnTasksFetched(personal_context::FetchContextResult result);
 
   // Completes `GenerateTasks()` after newly generated tasks are stored.
-  void OnGeneratedTasksStored(std::vector<LaunchpadTask> stored_tasks);
+  void OnGeneratedTasksStored(std::optional<base::Time> last_generation_time,
+                              std::vector<LaunchpadTask> stored_tasks);
 
   // Clears generation state, notifies observers, and resolves pending
   // `GenerateTasks()` callbacks with `result`.
-  void CompleteTaskGeneration(std::optional<std::vector<LaunchpadTask>> result);
+  void CompleteTaskGeneration(std::optional<std::vector<LaunchpadTask>> result,
+                              std::optional<base::Time> last_generation_time);
 
   const raw_ref<Profile> profile_;
   const raw_ref<personal_context::PersonalContextService>
@@ -104,8 +107,8 @@ class LaunchpadService : public KeyedService {
 
   TasksStore tasks_store_;
 
-  // Tracks whether a generation request is in flight, the last completion
-  // timestamp, and whether the last attempt failed.
+  // Tracks whether a generation request is in flight, the last server
+  // generation timestamp, and whether the last attempt failed.
   TasksGenerationMetadata generation_metadata_;
 
   // Callbacks waiting on the currently in-flight `GenerateTasks()` request.

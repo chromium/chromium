@@ -109,7 +109,9 @@ struct LaunchpadTask {
 struct TasksGenerationMetadata {
   // Whether a Launchpad task generation request is currently in flight.
   bool is_generating;
-  // Timestamp of the last successful generation, or null if none yet.
+  // Server-reported timestamp of when the returned tasks were last freshly
+  // generated. Null if before `base::Time()`, after `base::Time::Max()`, or if
+  // unavailable.
   mojo_base.mojom.Time? last_generation_time;
   // Whether the last generation attempt failed.
   bool has_error;

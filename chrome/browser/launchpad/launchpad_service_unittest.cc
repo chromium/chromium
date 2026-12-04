@@ -59,7 +59,6 @@ using ::testing::ElementsAre;
 using ::testing::Field;
 using ::testing::FieldsAre;
 using ::testing::IsEmpty;
-using ::testing::Not;
 using ::testing::SizeIs;
 using ::testing::VariantWith;
 
@@ -634,9 +633,15 @@ TEST_F(LaunchpadServiceRunTaskTest, RunTaskForProfile_FailsWhenProfileNull) {
 
 TEST_F(LaunchpadServiceTest, GenerateTasks_NotifiesObserversOnSuccess) {
   personal_context::proto::AutoTodosResponse expected_response;
+  expected_response.mutable_last_generation_time()->set_seconds(1700000123);
+  expected_response.mutable_last_generation_time()->set_nanos(250000000);
   auto* todo = expected_response.add_todos();
   todo->set_id("task_1");
   todo->set_title("Test Todo");
+
+  const base::Time expected_generation_time = base::Time::UnixEpoch() +
+                                              base::Seconds(1700000123) +
+                                              base::Nanoseconds(250000000);
 
   personal_context::proto::Any any_response;
   expected_response.SerializeToString(any_response.mutable_value());
@@ -668,7 +673,7 @@ TEST_F(LaunchpadServiceTest, GenerateTasks_NotifiesObserversOnSuccess) {
                 OnTasksGenerationStateChanged(
                     AllOf(Field(&TasksGenerationMetadata::is_generating, false),
                           Field(&TasksGenerationMetadata::last_generation_time,
-                                Not(std::nullopt)),
+                                expected_generation_time),
                           Field(&TasksGenerationMetadata::has_error, false))));
   }
 
@@ -677,13 +682,16 @@ TEST_F(LaunchpadServiceTest, GenerateTasks_NotifiesObserversOnSuccess) {
   service_.GenerateTasks(future.GetCallback());
   ASSERT_TRUE(future.Get().has_value());
   EXPECT_FALSE(service_.GetGenerationMetadata().is_generating);
-  EXPECT_TRUE(
-      service_.GetGenerationMetadata().last_generation_time.has_value());
+  EXPECT_EQ(service_.GetGenerationMetadata().last_generation_time,
+            expected_generation_time);
   EXPECT_FALSE(service_.GetGenerationMetadata().has_error);
 }
 
 TEST_F(LaunchpadServiceTest, GenerateTasks_NotifiesObserversOnEmptySuccess) {
   personal_context::proto::AutoTodosResponse expected_response;
+  expected_response.mutable_last_generation_time()->set_seconds(1700000456);
+  const base::Time expected_generation_time =
+      base::Time::UnixEpoch() + base::Seconds(1700000456);
   personal_context::proto::Any any_response;
   expected_response.SerializeToString(any_response.mutable_value());
 
@@ -708,7 +716,7 @@ TEST_F(LaunchpadServiceTest, GenerateTasks_NotifiesObserversOnEmptySuccess) {
                 OnTasksGenerationStateChanged(
                     AllOf(Field(&TasksGenerationMetadata::is_generating, false),
                           Field(&TasksGenerationMetadata::last_generation_time,
-                                Not(std::nullopt)),
+                                expected_generation_time),
                           Field(&TasksGenerationMetadata::has_error, false))));
   }
 
@@ -717,6 +725,138 @@ TEST_F(LaunchpadServiceTest, GenerateTasks_NotifiesObserversOnEmptySuccess) {
   service_.GenerateTasks(future.GetCallback());
   ASSERT_TRUE(future.Get().has_value());
   EXPECT_TRUE(future.Get()->empty());
+  EXPECT_EQ(service_.GetGenerationMetadata().last_generation_time,
+            expected_generation_time);
+}
+
+TEST_F(LaunchpadServiceTest,
+       GenerateTasks_ClearsLastGenerationTimeWhenOmittedOrInvalid) {
+  personal_context::proto::AutoTodosResponse valid_response;
+  valid_response.add_todos()->set_id("task_1");
+  valid_response.mutable_last_generation_time()->set_seconds(1700000100);
+  const base::Time initial_time =
+      base::Time::UnixEpoch() + base::Seconds(1700000100);
+
+  personal_context::proto::AutoTodosResponse omitted_response;
+  omitted_response.add_todos()->set_id("task_2");
+
+  personal_context::proto::AutoTodosResponse zero_response;
+  zero_response.mutable_last_generation_time()->set_seconds(0);
+  zero_response.mutable_last_generation_time()->set_nanos(0);
+
+  personal_context::proto::AutoTodosResponse invalid_nanos_response;
+  invalid_nanos_response.mutable_last_generation_time()->set_seconds(
+      1700000200);
+  invalid_nanos_response.mutable_last_generation_time()->set_nanos(-1);
+
+  personal_context::proto::AutoTodosResponse windows_epoch_response;
+  windows_epoch_response.mutable_last_generation_time()->set_seconds(
+      -11644473600);
+  windows_epoch_response.mutable_last_generation_time()->set_nanos(0);
+
+  personal_context::proto::AutoTodosResponse pre_windows_epoch_response;
+  pre_windows_epoch_response.mutable_last_generation_time()->set_seconds(
+      -11644473601);
+  pre_windows_epoch_response.mutable_last_generation_time()->set_nanos(0);
+
+  const std::pair<const char*, personal_context::proto::AutoTodosResponse>
+      kClearingCases[] = {
+          {"omitted", omitted_response},
+          {"zero", zero_response},
+          {"invalid_nanos", invalid_nanos_response},
+          {"windows_epoch", windows_epoch_response},
+          {"pre_windows_epoch", pre_windows_epoch_response},
+      };
+
+  auto serialize = [](const personal_context::proto::AutoTodosResponse& resp) {
+    personal_context::proto::Any any;
+    resp.SerializeToString(any.mutable_value());
+    return any;
+  };
+
+  auto run_generate = [&]() {
+    base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+        future;
+    service_.GenerateTasks(future.GetCallback());
+    ASSERT_TRUE(future.Get().has_value());
+  };
+
+  for (const auto& [name, clearing_response] : kClearingCases) {
+    SCOPED_TRACE(name);
+    EXPECT_CALL(
+        mock_personal_context_service_,
+        FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                     _, _, _))
+        .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+            base::ok(serialize(valid_response)))))
+        .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+            base::ok(serialize(clearing_response)))));
+
+    // Seed a valid timestamp before each case so clearing is proven
+    // independently.
+    run_generate();
+    ASSERT_EQ(service_.GetGenerationMetadata().last_generation_time,
+              initial_time);
+
+    run_generate();
+    EXPECT_EQ(service_.GetGenerationMetadata().last_generation_time,
+              std::nullopt);
+  }
+}
+
+TEST_F(LaunchpadServiceTest,
+       GenerateTasks_ErrorPreservesPreviousLastGenerationTime) {
+  personal_context::proto::AutoTodosResponse initial_response;
+  initial_response.add_todos()->set_id("task_1");
+  initial_response.mutable_last_generation_time()->set_seconds(1700000300);
+  const base::Time initial_time =
+      base::Time::UnixEpoch() + base::Seconds(1700000300);
+  personal_context::proto::Any initial_any;
+  initial_response.SerializeToString(initial_any.mutable_value());
+
+  personal_context::ContextMemoryError expected_error =
+      personal_context::ContextMemoryError::FromExecutionError(
+          personal_context::ContextMemoryError::ExecutionError::
+              kGenericFailure);
+
+  personal_context::proto::Any corrupted_any;
+  corrupted_any.set_value("corrupted proto data");
+
+  EXPECT_CALL(
+      mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+          base::ok(std::move(initial_any)))))
+      .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+          base::unexpected(expected_error))))
+      .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+          base::ok(std::move(corrupted_any)))));
+
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      initial_future;
+  service_.GenerateTasks(initial_future.GetCallback());
+  ASSERT_TRUE(initial_future.Get().has_value());
+  EXPECT_EQ(service_.GetGenerationMetadata().last_generation_time,
+            initial_time);
+
+  // Fetch errors preserve the prior generation timestamp.
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      error_future;
+  service_.GenerateTasks(error_future.GetCallback());
+  EXPECT_FALSE(error_future.Get().has_value());
+  EXPECT_TRUE(service_.GetGenerationMetadata().has_error);
+  EXPECT_EQ(service_.GetGenerationMetadata().last_generation_time,
+            initial_time);
+
+  // Parse errors also preserve the prior generation timestamp.
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      parse_error_future;
+  service_.GenerateTasks(parse_error_future.GetCallback());
+  EXPECT_FALSE(parse_error_future.Get().has_value());
+  EXPECT_TRUE(service_.GetGenerationMetadata().has_error);
+  EXPECT_EQ(service_.GetGenerationMetadata().last_generation_time,
+            initial_time);
 }
 
 TEST_F(LaunchpadServiceTest, GenerateTasks_NotifiesObserversOnError) {
@@ -793,16 +933,19 @@ TEST_F(LaunchpadServiceTest,
 
   testing::Mock::VerifyAndClearExpectations(&observer);
 
+  const base::Time expected_generation_time =
+      base::Time::UnixEpoch() + base::Seconds(1700000700);
   EXPECT_CALL(observer, OnTasksChanged(SizeIs(1)));
   EXPECT_CALL(observer,
               OnTasksGenerationStateChanged(
                   AllOf(Field(&TasksGenerationMetadata::is_generating, false),
                         Field(&TasksGenerationMetadata::last_generation_time,
-                              Not(std::nullopt)),
+                              expected_generation_time),
                         Field(&TasksGenerationMetadata::has_error, false))));
 
   personal_context::proto::AutoTodosResponse response;
   response.add_todos()->set_id("task_1");
+  response.mutable_last_generation_time()->set_seconds(1700000700);
   personal_context::proto::Any any_response;
   response.SerializeToString(any_response.mutable_value());
   std::move(saved_callback)
@@ -868,16 +1011,19 @@ TEST_F(LaunchpadServiceTest,
 
   testing::Mock::VerifyAndClearExpectations(&observer);
 
+  const base::Time second_generation_time =
+      base::Time::UnixEpoch() + base::Seconds(1700000800);
   EXPECT_CALL(observer, OnTasksChanged(SizeIs(1)));
   EXPECT_CALL(observer,
               OnTasksGenerationStateChanged(
                   AllOf(Field(&TasksGenerationMetadata::is_generating, false),
                         Field(&TasksGenerationMetadata::last_generation_time,
-                              Not(std::nullopt)),
+                              second_generation_time),
                         Field(&TasksGenerationMetadata::has_error, false))));
 
   personal_context::proto::AutoTodosResponse second_response;
   second_response.add_todos()->set_id("task_2");
+  second_response.mutable_last_generation_time()->set_seconds(1700000800);
   personal_context::proto::Any second_any;
   second_response.SerializeToString(second_any.mutable_value());
   std::move(second_callback)
@@ -949,16 +1095,19 @@ TEST_F(LaunchpadServiceTest, GenerateTasks_StartsRetryFromErrorCallback) {
 
   testing::Mock::VerifyAndClearExpectations(&observer);
 
+  const base::Time second_generation_time =
+      base::Time::UnixEpoch() + base::Seconds(1700000800);
   EXPECT_CALL(observer, OnTasksChanged(SizeIs(1)));
   EXPECT_CALL(observer,
               OnTasksGenerationStateChanged(
                   AllOf(Field(&TasksGenerationMetadata::is_generating, false),
                         Field(&TasksGenerationMetadata::last_generation_time,
-                              Not(std::nullopt)),
+                              second_generation_time),
                         Field(&TasksGenerationMetadata::has_error, false))));
 
   personal_context::proto::AutoTodosResponse second_response;
   second_response.add_todos()->set_id("task_2");
+  second_response.mutable_last_generation_time()->set_seconds(1700000800);
   personal_context::proto::Any second_any;
   second_response.SerializeToString(second_any.mutable_value());
   std::move(second_callback)

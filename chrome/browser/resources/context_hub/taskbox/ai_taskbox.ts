@@ -28,7 +28,8 @@ function convertMojoTimeToDate(mojoTime: Time|null): Date|null {
     return null;
   }
   const unixEpochUs = mojoTime.internalValue - 11644473600000000n;
-  return new Date(Number(unixEpochUs / 1000n));
+  const date = new Date(Number(unixEpochUs / 1000n));
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 function compareTasks(a: LaunchpadTask, b: LaunchpadTask): number {
@@ -61,7 +62,6 @@ export class AiTaskboxElement extends CrLitElement {
       dismissedTodos: {type: Array},
       isGeneratingGmailTodos_: {type: Boolean},
       hasGmailGenerationError_: {type: Boolean},
-      hasGeneratedGmail_: {type: Boolean},
       isCompletedExpanded_: {type: Boolean},
       isDismissedExpanded_: {type: Boolean},
       lastGmailGenerationTime_: {type: Object},
@@ -77,7 +77,6 @@ export class AiTaskboxElement extends CrLitElement {
 
   protected accessor isGeneratingGmailTodos_: boolean = false;
   protected accessor hasGmailGenerationError_: boolean = false;
-  protected accessor hasGeneratedGmail_: boolean = false;
   protected accessor isCompletedExpanded_: boolean = false;
   protected accessor isDismissedExpanded_: boolean = false;
   protected accessor lastGmailGenerationTime_: Date|null = null;
@@ -144,7 +143,6 @@ export class AiTaskboxElement extends CrLitElement {
     }
     this.lastGmailGenerationTime_ =
         convertMojoTimeToDate(metadata.lastGenerationTime);
-    this.hasGeneratedGmail_ = this.lastGmailGenerationTime_ !== null;
     this.syncLaunchpadGeneratingState_();
   }
 
@@ -262,10 +260,6 @@ export class AiTaskboxElement extends CrLitElement {
       }
       if (this.shouldApplyGenerateTasksReply_()) {
         this.remoteLaunchpadHasError_ = !success;
-        if (success) {
-          this.hasGeneratedGmail_ = true;
-          this.lastGmailGenerationTime_ = new Date();
-        }
       }
     } catch (e) {
       if (!this.isConnected || generateEpoch !== this.launchpadGenerateEpoch_) {

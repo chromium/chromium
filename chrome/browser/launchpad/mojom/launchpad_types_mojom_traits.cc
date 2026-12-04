@@ -10,6 +10,7 @@
 
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
+#include "base/time/time.h"
 #include "mojo/public/cpp/base/time_mojom_traits.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "url/mojom/url_gurl_mojom_traits.h"
@@ -225,7 +226,8 @@ bool StructTraits<launchpad::mojom::TasksGenerationMetadataDataView,
     return false;
   }
   if (out->last_generation_time.has_value() &&
-      out->last_generation_time->is_null()) {
+      (*out->last_generation_time <= base::Time() ||
+       out->last_generation_time->is_max())) {
     return false;
   }
   out->is_generating = data.is_generating();

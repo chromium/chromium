@@ -248,6 +248,11 @@ TEST_F(LaunchpadPageHandlerTest, GenerateAndGetTasks_MapsFieldsCorrectly) {
   EXPECT_FALSE(initial_metadata.has_error);
 
   personal_context::proto::AutoTodosResponse response;
+  response.mutable_last_generation_time()->set_seconds(1700000500);
+  response.mutable_last_generation_time()->set_nanos(500000000);
+  const base::Time expected_generation_time = base::Time::UnixEpoch() +
+                                              base::Seconds(1700000500) +
+                                              base::Nanoseconds(500000000);
   auto* todo = response.add_todos();
   todo->set_id("task_1");
   todo->set_title("Pay utility bill");
@@ -320,7 +325,7 @@ TEST_F(LaunchpadPageHandlerTest, GenerateAndGetTasks_MapsFieldsCorrectly) {
   EXPECT_TRUE(pushed_metadata[0].is_generating);
   EXPECT_FALSE(pushed_metadata[0].has_error);
   EXPECT_FALSE(pushed_metadata[1].is_generating);
-  EXPECT_TRUE(pushed_metadata[1].last_generation_time.has_value());
+  EXPECT_EQ(expected_generation_time, pushed_metadata[1].last_generation_time);
   EXPECT_FALSE(pushed_metadata[1].has_error);
   ASSERT_EQ(1u, pushed_tasks.size());
 
@@ -370,7 +375,7 @@ TEST_F(LaunchpadPageHandlerTest, GenerateAndGetTasks_MapsFieldsCorrectly) {
   const launchpad::TasksGenerationMetadata& final_metadata =
       get_future.Get<1>();
   EXPECT_FALSE(final_metadata.is_generating);
-  EXPECT_TRUE(final_metadata.last_generation_time.has_value());
+  EXPECT_EQ(expected_generation_time, final_metadata.last_generation_time);
   EXPECT_FALSE(final_metadata.has_error);
 }
 
@@ -413,6 +418,9 @@ TEST_F(LaunchpadPageHandlerTest,
   EXPECT_TRUE(get_future.Get<1>().is_generating);
 
   personal_context::proto::AutoTodosResponse empty_response;
+  empty_response.mutable_last_generation_time()->set_seconds(1700000600);
+  const base::Time expected_generation_time =
+      base::Time::UnixEpoch() + base::Seconds(1700000600);
   std::move(pending_fetch_callback)
       .Run(personal_context::FetchContextResult(
           base::ok(SerializeAutoTodosResponse(empty_response))));
@@ -421,7 +429,7 @@ TEST_F(LaunchpadPageHandlerTest,
 
   ASSERT_EQ(2u, pushed_metadata.size());
   EXPECT_FALSE(pushed_metadata[1].is_generating);
-  EXPECT_TRUE(pushed_metadata[1].last_generation_time.has_value());
+  EXPECT_EQ(expected_generation_time, pushed_metadata[1].last_generation_time);
   EXPECT_FALSE(pushed_metadata[1].has_error);
 }
 
@@ -498,6 +506,11 @@ TEST_F(LaunchpadPageHandlerTest, GenerateTasks_ConcurrentCallsCoalesce) {
   ASSERT_TRUE(pending_fetch_callback);
 
   personal_context::proto::AutoTodosResponse response;
+  response.mutable_last_generation_time()->set_seconds(1700000500);
+  response.mutable_last_generation_time()->set_nanos(500000000);
+  const base::Time expected_generation_time = base::Time::UnixEpoch() +
+                                              base::Seconds(1700000500) +
+                                              base::Nanoseconds(500000000);
   auto* todo = response.add_todos();
   todo->set_id("task_coalesced");
   todo->set_title("Coalesced task");
@@ -512,7 +525,45 @@ TEST_F(LaunchpadPageHandlerTest, GenerateTasks_ConcurrentCallsCoalesce) {
   ASSERT_EQ(2u, pushed_metadata.size());
   EXPECT_TRUE(pushed_metadata[0].is_generating);
   EXPECT_FALSE(pushed_metadata[1].is_generating);
+  EXPECT_EQ(expected_generation_time, pushed_metadata[1].last_generation_time);
   EXPECT_FALSE(pushed_metadata[1].has_error);
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       GenerateTasks_OmittedServerTimestampPropagatesNullopt) {
+  personal_context::proto::AutoTodosResponse response;
+  auto* todo = response.add_todos();
+  todo->set_id("task_no_timestamp");
+  todo->set_title("Task without timestamp");
+
+  EXPECT_CALL(
+      *mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+          base::ok(SerializeAutoTodosResponse(response)))));
+
+  std::vector<launchpad::TasksGenerationMetadata> pushed_metadata;
+  EXPECT_CALL(mock_page_, OnTasksGenerationStateChanged(_))
+      .Times(2)
+      .WillRepeatedly([&](const launchpad::TasksGenerationMetadata& metadata) {
+        pushed_metadata.push_back(metadata);
+      });
+  EXPECT_CALL(mock_page_, OnTasksChanged(_)).Times(1);
+
+  GenerateTasksFuture generate_future;
+  remote_->GenerateTasks(generate_future.GetCallback());
+  EXPECT_TRUE(generate_future.Get());
+  mock_page_.Flush();
+
+  ASSERT_EQ(2u, pushed_metadata.size());
+  EXPECT_FALSE(pushed_metadata[1].is_generating);
+  EXPECT_FALSE(pushed_metadata[1].last_generation_time.has_value());
+  EXPECT_FALSE(pushed_metadata[1].has_error);
+
+  GetTasksFuture get_future;
+  remote_->GetTasks(get_future.GetCallback());
+  EXPECT_FALSE(get_future.Get<1>().last_generation_time.has_value());
 }
 
 TEST_F(LaunchpadPageHandlerTest, NullServiceHandledGracefully) {
