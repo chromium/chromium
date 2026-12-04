@@ -204,6 +204,8 @@ class ChromeFileSystemAccessPermissionContext
     // hidden dot-entries (`.*`) directly under the home directory. On ChromeOS,
     // `profile_path` is used as the home directory instead.
     base::FilePath home_path_;
+    // Unnormalized `base::DIR_HOME` for pre-symlink dot-entry checks.
+    base::FilePath raw_home_path_;
   };
 
   struct BlockPath {

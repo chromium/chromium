@@ -8,18 +8,21 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
 
 #include "base/auto_reset.h"
 #include "base/base_paths.h"
+#include "base/check_op.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/function_ref.h"
 #include "base/json/values_util.h"
+#include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -124,6 +127,10 @@
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE) && BUILDFLAG(ENABLE_GUEST_VIEW)
 #include "extensions/browser/guest_view/web_view/web_view_guest.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE) && BUILDFLAG(ENABLE_GUEST_VIEW)
+
+#if BUILDFLAG(IS_WIN)
+#include <windows.h>
+#endif
 
 namespace {
 
@@ -432,26 +439,133 @@ base::FilePath MaybeStripMacDataVolumePrefix(const base::FilePath& path) {
 }
 #endif
 
-// A wrapper around `base::NormalizeFilePath` that returns its result instead of
-// using an out parameter.
-base::FilePath NormalizeFilePath(const base::FilePath& path) {
+enum class NetworkPathProbeResult {
+  kNormalize,
+  kSkipInitialNormalize,
+  kUnreachable,
+};
+
+// Probes Windows UNC paths before normalization so unreachable hosts return
+// early without blocking, while missing leaves under reachable shares skip the
+// initial `NormalizeFilePath` attempt and walk up to the share root.
+#if BUILDFLAG(IS_WIN)
+NetworkPathProbeResult ProbeNetworkPath(const base::FilePath& absolute_path) {
+  if (absolute_path.IsNetwork() &&
+      ::GetFileAttributesW(absolute_path.value().c_str()) ==
+          INVALID_FILE_ATTRIBUTES) {
+    const DWORD error = ::GetLastError();
+    return (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND)
+               ? NetworkPathProbeResult::kSkipInitialNormalize
+               : NetworkPathProbeResult::kUnreachable;
+  }
+  return NetworkPathProbeResult::kNormalize;
+}
+#else
+NetworkPathProbeResult ProbeNetworkPath(const base::FilePath&) {
+  return NetworkPathProbeResult::kNormalize;
+}
+#endif
+
+// Follows one symlink hop at `ancestor` without lexically collapsing `..`, so
+// `x/..` still traverses through any symlink `x` during subsequent
+// normalization. Returns `std::nullopt` if the link cannot be followed
+// (including loops or Windows reparse points), signaling callers to fail
+// closed.
+#if BUILDFLAG(IS_POSIX)
+std::optional<base::FilePath> FollowUnresolvedLink(
+    const base::FilePath& ancestor,
+    size_t& symlink_depth) {
+  constexpr size_t kMaxSymlinkDepth = 40;
+  base::FilePath resolved_parent;
+  if (!base::NormalizeFilePath(ancestor.DirName(), &resolved_parent)) {
+    return std::nullopt;
+  }
+  base::FilePath link_target;
+  if (!base::ReadSymbolicLink(resolved_parent.Append(ancestor.BaseName()),
+                              &link_target) ||
+      ++symlink_depth > kMaxSymlinkDepth || link_target.empty()) {
+    return std::nullopt;
+  }
+  if (!link_target.IsAbsolute()) {
+    link_target = resolved_parent.Append(link_target);
+  }
+  return link_target.StripTrailingSeparators();
+}
+#else
+std::optional<base::FilePath> FollowUnresolvedLink(const base::FilePath&,
+                                                   size_t&) {
+  return std::nullopt;
+}
+#endif
+
+bool HasReachedWalkRoot(const base::FilePath& ancestor,
+                        const base::FilePath& parent) {
+  if (parent == ancestor) {
+    return true;
+  }
+#if BUILDFLAG(IS_WIN)
+  // Do not walk above the `\\server\share` root of a UNC path.
+  if (ancestor.IsNetwork() && parent.GetComponents().size() < 3) {
+    return true;
+  }
+#endif
+  return false;
+}
+
+// Normalizes `path` by resolving symbolic links, walking up to the deepest
+// existing ancestor (expanding dangling symlinks on POSIX) for non-existent
+// paths. Returns `std::nullopt` on unresolvable `..` or links that cannot be
+// followed so callers fail closed, and skips unreachable Windows UNC hosts.
+std::optional<base::FilePath> NormalizeFilePath(const base::FilePath& path) {
   base::FilePath absolute_path = path;
   if (!absolute_path.IsAbsolute()) {
     absolute_path = base::MakeAbsoluteFilePath(absolute_path);
   }
-
   if (absolute_path.empty()) {
     return absolute_path;
   }
 
+  const NetworkPathProbeResult probe_result = ProbeNetworkPath(absolute_path);
+  if (probe_result == NetworkPathProbeResult::kUnreachable) {
+    return absolute_path;
+  }
+  bool try_normalize = probe_result == NetworkPathProbeResult::kNormalize;
+
   // TODO(crbug.com/368130513O): On Windows, this call will fail if the target
   // file path is greater than MAX_PATH. We should decide how to handle this
   // scenario.
-  // If the path is invalid, the `base::NormalizeFilePath` will also return
-  // false, so we return the empty path.
+  base::FilePath ancestor = absolute_path.StripTrailingSeparators();
   base::FilePath normalized_path;
-  if (!base::NormalizeFilePath(absolute_path, &normalized_path)) {
-    return absolute_path;
+  std::vector<base::FilePath> missing_components;
+  size_t symlink_depth = 0;
+  while (!std::exchange(try_normalize, true) ||
+         !base::NormalizeFilePath(ancestor, &normalized_path)) {
+    if (base::IsLink(ancestor)) {
+      std::optional<base::FilePath> link_target =
+          FollowUnresolvedLink(ancestor, symlink_depth);
+      if (!link_target.has_value()) {
+        return std::nullopt;
+      }
+      ancestor = std::move(*link_target);
+      continue;
+    }
+
+    base::FilePath parent = ancestor.DirName();
+    base::FilePath component = ancestor.BaseName();
+    if (component.ReferencesParent()) {
+      return std::nullopt;
+    }
+    if (HasReachedWalkRoot(ancestor, parent)) {
+      return absolute_path;
+    }
+    if (component.value() != base::FilePath::kCurrentDirectory) {
+      missing_components.push_back(std::move(component));
+    }
+    ancestor = std::move(parent);
+  }
+
+  for (const base::FilePath& part : std::views::reverse(missing_components)) {
+    normalized_path = normalized_path.Append(part);
   }
   CHECK_EQ(path.empty(), normalized_path.empty());
   return normalized_path;
@@ -461,12 +575,15 @@ base::FilePath NormalizeFilePath(const base::FilePath& path) {
 // symbolic links and canonicalizes the path when `should_normalize_file_path`
 // is true. On macOS, additionally strips the "/System/Volumes/Data" firmlink
 // prefix so paths on the Data volume map onto the root "/" blocklist namespace.
-base::FilePath NormalizeFilePathForBlocklist(const base::FilePath& path,
-                                             bool should_normalize_file_path) {
-  base::FilePath normalized_path =
+std::optional<base::FilePath> NormalizeFilePathForBlocklist(
+    const base::FilePath& path,
+    bool should_normalize_file_path) {
+  std::optional<base::FilePath> normalized_path =
       should_normalize_file_path ? NormalizeFilePath(path) : path;
 #if BUILDFLAG(IS_MAC)
-  normalized_path = MaybeStripMacDataVolumePrefix(normalized_path);
+  if (normalized_path.has_value()) {
+    normalized_path = MaybeStripMacDataVolumePrefix(*normalized_path);
+  }
 #endif
   return normalized_path;
 }
@@ -735,9 +852,12 @@ GenerateBlockPaths(bool should_normalize_file_path) {
     }
 
     base::FilePath normalized_path =
-        NormalizeFilePathForBlocklist(path, should_normalize_file_path);
+        NormalizeFilePathForBlocklist(path, should_normalize_file_path)
+            .value_or(path);
     if (blocked_path.base_path_key == base::DIR_HOME && !blocked_path.path) {
       block_path_rules->home_path_ = normalized_path;
+      block_path_rules->raw_home_path_ =
+          NormalizeFilePathForBlocklist(path, false).value();
     }
     block_path_rules->block_path_rules_.emplace_back(std::move(normalized_path),
                                                      blocked_path.block_type);
@@ -920,6 +1040,45 @@ bool ShouldBlockAccessToGitPath(const base::FilePath& git_dir,
   return true;
 }
 
+template <typename Callback>
+bool ForEachSuffixRuleMatch(
+    const std::vector<
+        ChromeFileSystemAccessPermissionContext::RawBlockPathRule>&
+        suffix_rules,
+    const std::vector<base::FilePath::StringType>& path_components,
+    Callback&& on_match) {
+  for (const auto& rule : suffix_rules) {
+    base::FilePath rule_path(rule.path);
+    std::vector<base::FilePath::StringType> rule_components =
+        rule_path.GetComponents();
+    if (rule_components.empty()) {
+      continue;
+    }
+
+    auto it = path_components.begin();
+    while (true) {
+      it = std::search(it, path_components.end(), rule_components.begin(),
+                       rule_components.end(),
+                       base::FilePath::CompareEqualIgnoreCase);
+      if (it == path_components.end()) {
+        break;
+      }
+
+      base::FilePath current_path = base::FilePath(path_components[0]);
+      for (auto path_it = path_components.begin() + 1;
+           path_it != it + rule_components.size(); ++path_it) {
+        current_path = current_path.Append(*path_it);
+      }
+
+      if (on_match(current_path, rule.type)) {
+        return true;
+      }
+      ++it;
+    }
+  }
+  return false;
+}
+
 // Checks if `path` should be blocked by the `rules`.
 // The BlockType of the nearest ancestor of a path to check is what
 // ultimately determines if a path is blocked or not. If a blocked path is a
@@ -941,18 +1100,38 @@ bool ShouldBlockAccessToPath(
   // confident it won't be triggered.
   DCHECK(path.IsAbsolute());
 
-  path = NormalizeFilePathForBlocklist(path, should_normalize_file_path);
+  const base::FilePath raw_path =
+      should_normalize_file_path
+          ? NormalizeFilePathForBlocklist(path, false).value()
+          : base::FilePath();
+#if BUILDFLAG(IS_CHROMEOS)
+  const base::FilePath raw_profile_path =
+      should_normalize_file_path
+          ? NormalizeFilePathForBlocklist(profile_path, false).value()
+          : base::FilePath();
+#endif
+  std::optional<base::FilePath> normalized_path =
+      NormalizeFilePathForBlocklist(path, should_normalize_file_path);
+  if (!normalized_path.has_value()) {
+    return true;
+  }
+  path = std::move(*normalized_path);
   profile_path =
-      NormalizeFilePathForBlocklist(profile_path, should_normalize_file_path);
+      NormalizeFilePathForBlocklist(profile_path, should_normalize_file_path)
+          .value_or(profile_path);
   for (auto& rule : extra_rules) {
     rule.path =
-        NormalizeFilePathForBlocklist(rule.path, should_normalize_file_path);
+        NormalizeFilePathForBlocklist(rule.path, should_normalize_file_path)
+            .value_or(rule.path);
   }
+  const bool check_raw_path = should_normalize_file_path && raw_path != path;
 
 #if BUILDFLAG(IS_WIN)
   // On Windows, local UNC paths are rejected, as UNC path can be written in a
   // way that can bypass the blocklist.
-  if (MaybeIsLocalUNCPath(path) && !IsAllowedWslHomePath(path)) {
+  if ((MaybeIsLocalUNCPath(path) && !IsAllowedWslHomePath(path)) ||
+      (check_raw_path && MaybeIsLocalUNCPath(raw_path) &&
+       !IsAllowedWslHomePath(raw_path))) {
     return true;
   }
 #endif
@@ -1025,6 +1204,30 @@ bool ShouldBlockAccessToPath(
                                BlockType::kBlockAllChildren)) {
       return true;
     }
+    if (check_raw_path) {
+      const std::vector<base::FilePath::StringType> raw_path_components =
+          raw_path.GetComponents();
+      base::FilePath raw_blocked_dot_path =
+          GetBlockedHomeDotPath(raw_path_components, home_dir);
+#if BUILDFLAG(IS_CHROMEOS)
+      const base::FilePath& raw_home_dir = raw_profile_path;
+#else
+      const base::FilePath& raw_home_dir = block_path_rules.raw_home_path_;
+#endif
+      if (raw_blocked_dot_path.empty() && raw_home_dir != home_dir) {
+        raw_blocked_dot_path =
+            GetBlockedHomeDotPath(raw_path_components, raw_home_dir);
+      }
+      if (!raw_blocked_dot_path.empty() &&
+          !(nearest_ancestor_block_type == BlockType::kDontBlockChildren &&
+            !nearest_ancestor.empty() &&
+            IsParentIgnoreCase(raw_blocked_dot_path.GetComponents(),
+                               nearest_ancestor_components) &&
+            IsParentIgnoreCase(nearest_ancestor_components,
+                               raw_path_components))) {
+        return true;
+      }
+    }
   }
 
   // Checks if the path components contain the components of the suffix rule.
@@ -1033,35 +1236,35 @@ bool ShouldBlockAccessToPath(
   // using case-insensitive comparison and constructs a `current_path` from the
   // root up to the end of the matched subrange (e.g., `/foo/bar/.git/hooks`).
   // This path is then evaluated against the regular block rules.
-  for (const auto& rule : block_path_rules.suffix_block_path_rules_) {
-    base::FilePath rule_path(rule.path);
-    std::vector<base::FilePath::StringType> rule_components =
-        rule_path.GetComponents();
-    if (rule_components.empty()) {
-      continue;
-    }
-
-    auto it = path_components.begin();
-    while (true) {
-      it = std::search(it, path_components.end(), rule_components.begin(),
-                       rule_components.end(),
-                       base::FilePath::CompareEqualIgnoreCase);
-      if (it == path_components.end()) {
-        break;
-      }
-
-      base::FilePath current_path = base::FilePath(path_components[0]);
-      for (auto path_it = path_components.begin() + 1;
-           path_it != it + rule_components.size(); ++path_it) {
-        current_path = current_path.Append(*path_it);
-      }
-
-      if (should_block_with_rule(current_path, rule.type)) {
-        return true;
-      }
-
-      ++it;
-    }
+  if (ForEachSuffixRuleMatch(block_path_rules.suffix_block_path_rules_,
+                             path_components, should_block_with_rule)) {
+    return true;
+  }
+  if (check_raw_path &&
+      ForEachSuffixRuleMatch(
+          block_path_rules.suffix_block_path_rules_, raw_path.GetComponents(),
+          [&](const base::FilePath& current_path, BlockType block_type) {
+            if (block_type == BlockType::kBlockWrite &&
+                access_trigger != AccessTrigger::kSave &&
+                access_trigger != AccessTrigger::kProgrammaticWrite) {
+              return false;
+            }
+            if (block_type == BlockType::kBlockWrite &&
+                base::FilePath::CompareEqualIgnoreCase(
+                    current_path.BaseName().value(),
+                    FILE_PATH_LITERAL(".git"))) {
+              return ShouldBlockAccessToGitPath(current_path, raw_path,
+                                                handle_type);
+            }
+            return block_type == BlockType::kBlockAllChildren ||
+                   block_type == BlockType::kBlockWrite ||
+                   (block_type == BlockType::kBlockNestedDirectories &&
+                    (handle_type != HandleType::kFile ||
+                     current_path == raw_path)) ||
+                   (block_type == BlockType::kDontBlockChildren &&
+                    current_path == raw_path);
+          })) {
+    return true;
   }
 
   // The path we're checking is not in a potentially blocked directory, or the

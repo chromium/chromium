@@ -2795,6 +2795,16 @@ TEST_F(ChromeFileSystemAccessPermissionContextSymbolicLinkCheckTest,
                 permission_context(), PathInfo(symlink), HandleType::kDirectory,
                 AccessTrigger::kOpen),
             SensitiveDirectoryResult::kAbort);
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(),
+                PathInfo(symlink.AppendASCII("nonexistent.txt")),
+                HandleType::kFile, AccessTrigger::kSave),
+            SensitiveDirectoryResult::kAbort);
+  EXPECT_EQ(
+      ConfirmSensitiveEntryAccessSync(
+          permission_context(), PathInfo(target.AppendASCII("nonexistent.txt")),
+          HandleType::kFile, AccessTrigger::kSave),
+      SensitiveDirectoryResult::kAbort);
 }
 #endif  // BUILDFLAG(IS_WIN)
 
@@ -2831,6 +2841,168 @@ TEST_F(ChromeFileSystemAccessPermissionContextSymbolicLinkCheckTest,
             SensitiveDirectoryResult::kAbort);
 }
 #endif  // BUILDFLAG(IS_MAC)
+
+TEST_F(ChromeFileSystemAccessPermissionContextSymbolicLinkCheckTest,
+       ConfirmSensitiveEntryAccess_ResolveAncestorAndPreSymlinkPaths) {
+  const base::FilePath root = temp_dir_.GetPath();
+  const base::FilePath blocked_dir = root.AppendASCII("blocked_target");
+  const base::FilePath allowed_dir = root.AppendASCII("allowed_target");
+  const base::FilePath desktop_dir = root.AppendASCII("Desktop");
+  const base::FilePath link_dir = root.AppendASCII("link_dir");
+  const base::FilePath allowed_link = root.AppendASCII("allowed_link");
+  const base::FilePath dotfiles_claude = root.AppendASCII("dotfiles/claude");
+  const base::FilePath desktop_claude = desktop_dir.AppendASCII("claude");
+  const base::FilePath shared_hooks = root.AppendASCII("shared-hooks");
+  const base::FilePath repo_git = root.AppendASCII("repo/.git");
+  for (const auto& dir :
+       {blocked_dir, allowed_dir, desktop_dir, dotfiles_claude, desktop_claude,
+        shared_hooks, repo_git}) {
+    ASSERT_TRUE(base::CreateDirectory(dir));
+  }
+
+  base::ScopedPathOverride app_override(base::DIR_EXE, blocked_dir, true, true);
+  base::ScopedPathOverride desktop_override(base::DIR_USER_DESKTOP, desktop_dir,
+                                            true, true);
+  ScopedHomeDirOverride home_override = OverrideHomeDir(root);
+  ResetBlockPath();
+
+  CreateSymbolicLinkResult result =
+      CreateSymbolicLinkForTesting(blocked_dir, link_dir);
+  if (result == CreateSymbolicLinkResult::kUnsupported) {
+    GTEST_SKIP();
+  }
+  ASSERT_EQ(result, CreateSymbolicLinkResult::kSucceeded);
+  const base::FilePath home_claude = root.AppendASCII(".claude");
+  const base::FilePath home_claude_desktop =
+      root.AppendASCII(".claude_desktop");
+  const base::FilePath git_hooks = repo_git.AppendASCII("hooks");
+  ASSERT_EQ(CreateSymbolicLinkForTesting(allowed_dir, allowed_link),
+            CreateSymbolicLinkResult::kSucceeded);
+  ASSERT_EQ(CreateSymbolicLinkForTesting(dotfiles_claude, home_claude),
+            CreateSymbolicLinkResult::kSucceeded);
+  ASSERT_EQ(CreateSymbolicLinkForTesting(desktop_claude, home_claude_desktop),
+            CreateSymbolicLinkResult::kSucceeded);
+  ASSERT_EQ(CreateSymbolicLinkForTesting(shared_hooks, git_hooks),
+            CreateSymbolicLinkResult::kSucceeded);
+
+  const struct {
+    base::FilePath path;
+    HandleType handle_type;
+    AccessTrigger trigger;
+    SensitiveDirectoryResult expected;
+  } test_cases[] = {
+      {link_dir.AppendASCII("new_file.txt"), HandleType::kFile,
+       AccessTrigger::kProgrammaticWrite, SensitiveDirectoryResult::kAbort},
+      {link_dir.AppendASCII("new_subdir/nested.txt"), HandleType::kFile,
+       AccessTrigger::kSave, SensitiveDirectoryResult::kAbort},
+      {link_dir.AppendASCII("new_subdir").AsEndingWithSeparator(),
+       HandleType::kDirectory, AccessTrigger::kSave,
+       SensitiveDirectoryResult::kAbort},
+      {allowed_link.AppendASCII("new_subdir/nested.txt"), HandleType::kFile,
+       AccessTrigger::kSave, SensitiveDirectoryResult::kAllowed},
+      {allowed_link.AppendASCII("missing/../other.txt"), HandleType::kFile,
+       AccessTrigger::kSave, SensitiveDirectoryResult::kAbort},
+      {desktop_dir.AppendASCII("new_file.txt"), HandleType::kFile,
+       AccessTrigger::kSave, SensitiveDirectoryResult::kAllowed},
+      {root.AppendASCII(".ssh/new_key"), HandleType::kFile,
+       AccessTrigger::kSave, SensitiveDirectoryResult::kAbort},
+      {home_claude.AppendASCII("settings.json"), HandleType::kFile,
+       AccessTrigger::kOpen, SensitiveDirectoryResult::kAbort},
+      {home_claude_desktop.AppendASCII("settings.json"), HandleType::kFile,
+       AccessTrigger::kOpen, SensitiveDirectoryResult::kAbort},
+      {git_hooks.AppendASCII("pre-commit"), HandleType::kFile,
+       AccessTrigger::kSave, SensitiveDirectoryResult::kAbort},
+      {git_hooks.AppendASCII("pre-commit"), HandleType::kFile,
+       AccessTrigger::kOpen, SensitiveDirectoryResult::kAllowed},
+  };
+  for (const auto& tc : test_cases) {
+    SCOPED_TRACE(tc.path.value());
+    EXPECT_EQ(
+        ConfirmSensitiveEntryAccessSync(permission_context(), PathInfo(tc.path),
+                                        tc.handle_type, tc.trigger),
+        tc.expected);
+  }
+
+#if BUILDFLAG(IS_POSIX)
+  const base::FilePath dangling_blocked = root.AppendASCII("dangling_blocked");
+  const base::FilePath dangling_allowed = root.AppendASCII("dangling_allowed");
+  const base::FilePath loop_a = root.AppendASCII("loop_a");
+  const base::FilePath loop_b = root.AppendASCII("loop_b");
+  const base::FilePath home_sub = root.AppendASCII("sub");
+  const base::FilePath sub_link = allowed_dir.AppendASCII("sub_link");
+  ASSERT_TRUE(base::CreateDirectory(home_sub));
+  ASSERT_TRUE(base::CreateSymbolicLink(
+      blocked_dir.AppendASCII("nonexistent_subdir"), dangling_blocked));
+  ASSERT_TRUE(base::CreateSymbolicLink(allowed_dir.AppendASCII("missing"),
+                                       dangling_allowed));
+  ASSERT_TRUE(base::CreateSymbolicLink(loop_b, loop_a));
+  ASSERT_TRUE(base::CreateSymbolicLink(loop_a, loop_b));
+  ASSERT_TRUE(base::CreateSymbolicLink(home_sub, sub_link));
+  ASSERT_TRUE(base::CreateSymbolicLink(
+      base::FilePath(FILE_PATH_LITERAL("../.ssh/missing")),
+      home_sub.AppendASCII("rel_dangling")));
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(),
+                PathInfo(dangling_blocked.AppendASCII("file.txt")),
+                HandleType::kFile, AccessTrigger::kSave),
+            SensitiveDirectoryResult::kAbort);
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(),
+                PathInfo(dangling_allowed.AppendASCII("file.txt")),
+                HandleType::kFile, AccessTrigger::kSave),
+            SensitiveDirectoryResult::kAllowed);
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(), PathInfo(loop_a.AppendASCII("new.txt")),
+                HandleType::kFile, AccessTrigger::kOpen),
+            SensitiveDirectoryResult::kAbort);
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(),
+                PathInfo(sub_link.AppendASCII("rel_dangling/id_rsa")),
+                HandleType::kFile, AccessTrigger::kSave),
+            SensitiveDirectoryResult::kAbort);
+
+  const base::FilePath blocked_sub = blocked_dir.AppendASCII("sub");
+  const base::FilePath allowed_sub = allowed_dir.AppendASCII("sub");
+  ASSERT_TRUE(base::CreateDirectory(blocked_sub));
+  ASSERT_TRUE(base::CreateDirectory(allowed_sub));
+  ASSERT_TRUE(
+      base::CreateSymbolicLink(blocked_sub, allowed_dir.AppendASCII("x_blk")));
+  ASSERT_TRUE(
+      base::CreateSymbolicLink(allowed_sub, allowed_dir.AppendASCII("x_ok")));
+  const base::FilePath dangling_parent_blocked =
+      allowed_dir.AppendASCII("out_blk");
+  const base::FilePath dangling_parent_allowed =
+      allowed_dir.AppendASCII("out_ok");
+  ASSERT_TRUE(base::CreateSymbolicLink(
+      base::FilePath(FILE_PATH_LITERAL("x_blk/../new")),
+      dangling_parent_blocked));
+  ASSERT_TRUE(
+      base::CreateSymbolicLink(base::FilePath(FILE_PATH_LITERAL("x_ok/../new")),
+                               dangling_parent_allowed));
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(), PathInfo(dangling_parent_blocked),
+                HandleType::kFile, AccessTrigger::kSave),
+            SensitiveDirectoryResult::kAbort);
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(), PathInfo(dangling_parent_allowed),
+                HandleType::kFile, AccessTrigger::kSave),
+            SensitiveDirectoryResult::kAllowed);
+
+  const base::FilePath real_home = root.AppendASCII("real_home");
+  const base::FilePath home_link = root.AppendASCII("home_link");
+  ASSERT_TRUE(base::CreateDirectory(real_home));
+  ASSERT_TRUE(base::CreateSymbolicLink(real_home, home_link));
+  ASSERT_TRUE(
+      base::CreateSymbolicLink(allowed_dir, real_home.AppendASCII(".claude")));
+  ScopedHomeDirOverride symlink_home_override = OverrideHomeDir(home_link);
+  ResetBlockPath();
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(),
+                PathInfo(home_link.AppendASCII(".claude/settings.json")),
+                HandleType::kFile, AccessTrigger::kOpen),
+            SensitiveDirectoryResult::kAbort);
+#endif  // BUILDFLAG(IS_POSIX)
+}
 
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        ConfirmSensitiveEntryAccess_DangerousFile) {
