@@ -10,6 +10,7 @@
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/style/typography.h"
 #include "base/functional/bind.h"
+#include "ui/aura/client/aura_constants.h"
 #include "ui/aura/window.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -19,6 +20,7 @@
 #include "ui/compositor/layer.h"
 #include "ui/events/event.h"
 #include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/strings/grit/ui_strings.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
@@ -30,6 +32,8 @@
 #include "ui/views/layout/flex_layout_view.h"
 #include "ui/views/layout/layout_types.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/widget/widget.h"
+#include "ui/wm/core/shadow_types.h"
 #include "ui/wm/core/window_util.h"
 
 namespace ash {
@@ -211,15 +215,15 @@ END_METADATA
 //------------------------------------------------------------------------------
 // SystemDialogDelegateView:
 SystemDialogDelegateView::SystemDialogDelegateView() {
-  // Set border, background, and decoration.
+  // Paint to a translucent layer so the dialog renders properly even when
+  // hosted in a `LAYER_NOT_DRAWN` or opaque widget.
+  SetPaintToLayer();
+  layer()->SetFillsBoundsOpaquely(false);
+
+  // Set border and background.
   SetBorder(views::CreateEmptyBorder(kBorderInsets));
   SetBackground(views::CreateRoundedRectBackground(kBackgroundColorId,
                                                    kRoundedCornerRadius));
-
-  decoration_ = SystemDecoration::CreateForView(
-      this, SystemDecoration::ShadowType::kElevation12,
-      SystemDecoration::HighlightBorderMode::kHighlightBorder);
-  decoration_->SetRoundedCorners(gfx::RoundedCornersF(kRoundedCornerRadius));
 
   // Use flex layout.
   SetLayoutManager(std::make_unique<views::FlexLayout>())
@@ -389,6 +393,12 @@ gfx::Size SystemDialogDelegateView::GetMaximumSize() const {
 }
 
 void SystemDialogDelegateView::OnWidgetInitialized() {
+  aura::Window* window = GetWidget()->GetNativeWindow();
+  wm::SetShadowElevation(window, wm::kShadowElevationInactiveWindow);
+  window->SetProperty(aura::client::kWindowRoundedCornersKey,
+                      gfx::RoundedCornersF(kRoundedCornerRadius));
+  window->SetProperty(wm::kWindowHighlightBorderKey,
+                      wm::HighlightBorderType::kInside);
   UpdateDialogSize();
 }
 

@@ -12,7 +12,6 @@
 #include "ash/style/blurred_background_shield.h"
 #include "ash/style/radio_button_group.h"
 #include "ash/style/style_util.h"
-#include "ash/style/system_decoration.h"
 #include "ash/style/typography.h"
 #include "ash/wm/work_area_insets.h"
 #include "base/functional/bind.h"
@@ -45,6 +44,7 @@
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "ui/wm/core/coordinate_conversion.h"
+#include "ui/wm/core/shadow_types.h"
 
 namespace ash {
 
@@ -178,11 +178,6 @@ class Combobox::ComboboxMenuView : public views::View {
     background_shield_ = std::make_unique<BlurredBackgroundShield>(
         this, kMenuBackgroundColorId, StyleUtil::kBackgroundBlurSigma,
         kMenuRoundedCorners);
-    // The drop shadow is provided by the menu widget (`ShadowType::kDrop`).
-    highlight_border_ = SystemDecoration::CreateForView(
-        this, SystemDecoration::ShadowType::kNone,
-        SystemDecoration::HighlightBorderMode::kHighlightBorder);
-    highlight_border_->SetRoundedCorners(kMenuRoundedCorners);
 
     SetLayoutManager(std::make_unique<views::FillLayout>());
 
@@ -254,7 +249,6 @@ class Combobox::ComboboxMenuView : public views::View {
  private:
   const base::WeakPtr<Combobox> combobox_;
   std::unique_ptr<BlurredBackgroundShield> background_shield_;
-  std::unique_ptr<SystemDecoration> highlight_border_;
 
   // Owned by this.
   raw_ptr<ComboboxMenuOptionGroup> menu_item_group_;
@@ -592,6 +586,8 @@ void Combobox::ShowDropDownMenu() {
   params.shadow_type = views::Widget::InitParams::ShadowType::kDrop;
   params.shadow_elevation = kMenuShadowElevation;
   params.rounded_corners = kMenuRoundedCorners;
+  params.init_properties_container.SetProperty(
+      wm::kWindowHighlightBorderKey, wm::HighlightBorderType::kInside);
 
   aura::Window* root_window = widget->GetNativeWindow()->GetRootWindow();
   params.parent = root_window->GetChildById(kShellWindowId_MenuContainer);

@@ -21,11 +21,14 @@
 #include "base/strings/string_number_conversions.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/platform/ax_platform_node.h"
+#include "ui/aura/window.h"
 #include "ui/base/interaction/expect_call_in_scope.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/base/ui_base_types.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
+#include "ui/compositor/layer.h"
 #include "ui/compositor/test/draw_waiter_for_test.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/layout/fill_layout.h"
@@ -34,6 +37,8 @@
 #include "ui/views/view_test_api.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
+#include "ui/wm/core/decoration_controller.h"
+#include "ui/wm/core/shadow_types.h"
 
 namespace ash {
 
@@ -357,6 +362,32 @@ TEST_F(SystemDialogDelegateViewTest, CloseCallback) {
   system_dialog_delegate_view->SetCancelCallback(cancel_callback.Get());
   system_dialog_delegate_view->SetCloseCallback(close_callback.Get());
   EXPECT_CALL_IN_SCOPE(close_callback, Run, dialog_widget.reset());
+}
+
+TEST_F(SystemDialogDelegateViewTest, LayerAndDecorations) {
+  std::unique_ptr<views::Widget> dialog_widget =
+      CreateSystemDialogWidget(ui::mojom::ModalType::kNone,
+                               /*parent_window=*/Shell::GetPrimaryRootWindow());
+  auto* dialog_view =
+      static_cast<SystemDialogDelegateView*>(dialog_widget->GetContentsView());
+  ASSERT_TRUE(dialog_view->layer());
+  EXPECT_EQ(ui::LAYER_TEXTURED, dialog_view->layer()->type());
+  EXPECT_FALSE(dialog_view->layer()->fills_bounds_opaquely());
+
+  aura::Window* window = dialog_widget->GetNativeWindow();
+  EXPECT_EQ(wm::HighlightBorderType::kInside,
+            window->GetProperty(wm::kWindowHighlightBorderKey));
+  EXPECT_TRUE(
+      Shell::Get()->decoration_controller()->IsHighlightBorderVisibleForWindow(
+          window));
+  EXPECT_EQ(wm::kShadowElevationInactiveWindow,
+            window->GetProperty(wm::kShadowElevationKey));
+  auto* shadow = wm::DecorationController::GetShadowForWindow(window);
+  ASSERT_TRUE(shadow);
+  EXPECT_EQ(wm::kShadowElevationInactiveWindow, shadow->elevation());
+  auto* decoration = wm::DecorationController::GetDecorationForWindow(window);
+  ASSERT_TRUE(decoration);
+  EXPECT_EQ(gfx::RoundedCornersF(20), decoration->rounded_corners());
 }
 
 class SystemDialogSizeTest
