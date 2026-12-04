@@ -326,6 +326,7 @@ IN_PROC_BROWSER_TEST_F(DlpFilesControllerAshBrowserTest,
   const GURL* caller = select_file_dialog_factory.GetLastDialog()->caller();
   ASSERT_TRUE(caller);
   EXPECT_EQ(*caller, GURL(kExampleUrl));
+  select_file_dialog_factory.GetLastDialog()->CallFileSelectionCanceled();
 }
 
 IN_PROC_BROWSER_TEST_F(DlpFilesControllerAshBrowserTest,
@@ -352,6 +353,7 @@ IN_PROC_BROWSER_TEST_F(DlpFilesControllerAshBrowserTest,
   const GURL* caller = select_file_dialog_factory.GetLastDialog()->caller();
   ASSERT_TRUE(caller);
   EXPECT_EQ(*caller, GURL(kExampleUrl));
+  select_file_dialog_factory.GetLastDialog()->CallFileSelectionCanceled();
 }
 
 }  // namespace policy
