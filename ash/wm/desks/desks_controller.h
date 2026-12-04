@@ -7,11 +7,11 @@
 
 #include <memory>
 #include <queue>
+#include <string>
 #include <vector>
 
 #include "ash/ash_export.h"
 #include "ash/public/cpp/autotest_desks_api.h"
-#include "ash/public/cpp/desk_template.h"
 #include "ash/public/cpp/session/session_observer.h"
 #include "ash/wm/desks/desks_histogram_enums.h"
 #include "ash/wm/desks/root_window_desk_switch_animator.h"
@@ -63,6 +63,7 @@ class Desk;
 class DeskAnimationBase;
 class DeskBarController;
 class DeskTemplate;
+enum class DeskTemplateType;
 
 // Defines a controller for creating, destroying and managing virtual desks and
 // their windows.

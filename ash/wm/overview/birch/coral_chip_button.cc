@@ -8,6 +8,7 @@
 
 #include "ash/birch/birch_coral_item.h"
 #include "ash/birch/birch_coral_provider.h"
+#include "ash/public/cpp/desk_template.h"
 #include "ash/shell.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/style/icon_button.h"
