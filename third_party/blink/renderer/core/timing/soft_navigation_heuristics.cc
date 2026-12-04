@@ -39,6 +39,7 @@
 #include "third_party/blink/renderer/core/timing/soft_navigation_context.h"
 #include "third_party/blink/renderer/core/timing/soft_navigation_paint_attribution_tracker.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/scheduler/public/task_attribution_info.h"
 #include "third_party/blink/renderer/platform/scheduler/public/task_attribution_tracker.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
@@ -519,11 +520,34 @@ OptionalPaintTimingCallback SoftNavigationHeuristics::OnPaintFinished(
     }
   }
 
+  // Notify each `SoftNavigationContext` of its contentful paints. If
+  // EvaluateLcpCandidatesAtPaintTime is enabled, return a callback to invoke
+  // the returned callbacks when presentation time is resolved
+  // (`OnFramePresented` is used when the feature is disabled).
+  Vector<PaintTimingCallback> context_callbacks;
   for (auto& [context, records] : records_per_context) {
-    context->OnPaintFinished(records->image_records, records->text_records);
+    if (OptionalPaintTimingCallback callback = context->OnPaintFinished(
+            records->image_records, records->text_records)) {
+      context_callbacks.push_back(std::move(*callback));
+    }
   }
 
-  return std::nullopt;
+  if (context_callbacks.empty()) {
+    return std::nullopt;
+  }
+
+  CHECK(RuntimeEnabledFeatures::EvaluateLcpCandidatesAtPaintTimeEnabled());
+
+  return blink::BindOnce(
+      [](Vector<PaintTimingCallback> context_callbacks,
+         const base::TimeTicks& presentation_timestamp,
+         const DOMPaintTimingInfo& paint_timing_info, uint64_t navigation_id) {
+        for (auto& callback : context_callbacks) {
+          std::move(callback).Run(presentation_timestamp, paint_timing_info,
+                                  navigation_id);
+        }
+      },
+      std::move(context_callbacks));
 }
 
 void SoftNavigationHeuristics::OnInputOrScroll() {

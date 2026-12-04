@@ -29,6 +29,7 @@
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/scheduler/public/task_attribution_info.h"
 #include "third_party/blink/renderer/platform/scheduler/public/task_attribution_tracker.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 
 namespace blink {
@@ -120,9 +121,11 @@ class SoftNavigationHeuristicsTest : public testing::Test {
 
     heuristics->SetContextForTest(context, node);
     TextRecord* record = CreateTextRecordForTest(node, 1000, 1000);
-    heuristics->OnPaintFinished({}, {record});
-    heuristics->OnFramePresented({}, {record}, base::TimeTicks::Now(),
-                                 DOMPaintTimingInfo(), /*navigation_id=*/1);
+    OptionalPaintTimingCallback callback =
+        heuristics->OnPaintFinished({}, {record});
+    ASSERT_TRUE(callback);
+    std::move(*callback).Run(base::TimeTicks::Now(), DOMPaintTimingInfo(),
+                             /*navigation_id=*/1);
   }
 
  private:
@@ -312,9 +315,11 @@ TEST_F(SoftNavigationHeuristicsTest, SoftNavigationEmittedOnlyOnce) {
   {
     heuristics->SetContextForTest(context, node1);
     TextRecord* record = CreateTextRecordForTest(node1, 100, 100);
-    heuristics->OnPaintFinished({}, {record});
-    heuristics->OnFramePresented({}, {record}, base::TimeTicks::Now(),
-                                 DOMPaintTimingInfo(), /*navigation_id=*/1);
+    OptionalPaintTimingCallback callback =
+        heuristics->OnPaintFinished({}, {record});
+    ASSERT_TRUE(callback);
+    std::move(*callback).Run(base::TimeTicks::Now(), DOMPaintTimingInfo(),
+                             /*navigation_id=*/1);
     EXPECT_TRUE(context->SatisfiesSoftNavPaintCriteria(1));
     EXPECT_TRUE(context->HasFirstContentfulPaint());
     EXPECT_EQ(heuristics->SoftNavigationCount(), 1u);
@@ -338,13 +343,88 @@ TEST_F(SoftNavigationHeuristicsTest, SoftNavigationEmittedOnlyOnce) {
   {
     heuristics->SetContextForTest(context, node2);
     TextRecord* record = CreateTextRecordForTest(node2, 100, 200);
-    heuristics->OnPaintFinished({}, {record});
-    heuristics->OnFramePresented({}, {record}, base::TimeTicks::Now(),
-                                 DOMPaintTimingInfo(), /*navigation_id=*/1);
+
+    OptionalPaintTimingCallback callback =
+        heuristics->OnPaintFinished({}, {record});
+    ASSERT_TRUE(callback);
+    std::move(*callback).Run(base::TimeTicks::Now(), DOMPaintTimingInfo(),
+                             /*navigation_id=*/1);
+
     EXPECT_TRUE(context->SatisfiesSoftNavPaintCriteria(1));
     // Should still just have one single soft-nav because a single context
     // with a single Interaction should only emit once, even if it e.g.
     // navigates twice (i.e. client-side redirects).
+    EXPECT_EQ(heuristics->SoftNavigationCount(), 1u);
+  }
+}
+
+TEST_F(SoftNavigationHeuristicsTest,
+       SoftNavigationEmittedOnlyOnce_EvaluateAtPresentationTime) {
+  ScopedEvaluateLcpCandidatesAtPaintTimeForTest enabled(false);
+  auto* heuristics = CreateSoftNavigationHeuristicsForTest();
+  EXPECT_EQ(heuristics->SoftNavigationCount(), 0u);
+
+  auto* tracker = scheduler::TaskAttributionTracker::From(
+      GetScriptStateForTest()->GetIsolate());
+  ASSERT_TRUE(tracker);
+
+  auto* node1 = CreateNodeForTest();
+  auto* node2 = CreateNodeForTest();
+
+  scheduler::TaskAttributionInfo* task_state = nullptr;
+  SoftNavigationContext* context = nullptr;
+
+  // Simulate a click.
+  {
+    auto event_scope =
+        CreateTaskScopeForEvent(heuristics, event_type_names::kClick);
+    task_state = tracker->CurrentTaskState();
+    ASSERT_TRUE(task_state);
+    context = task_state->GetSoftNavigationContext();
+    ASSERT_TRUE(context);
+
+    heuristics->SameDocumentNavigationCommitted(
+        KURL("http://foo.com/"), KURL("http://foo.com/#foo"),
+        WebFrameLoadType::kStandard,
+        /*same_document_metrics_token=*/base::UnguessableToken::Create(),
+        context->GetInteractionIdInfo());
+    heuristics->ModifiedDOM(node1);
+    EXPECT_TRUE(context->SatisfiesSoftNavNonPaintCriteria());
+  }
+
+  // Simulate a paint in a separate task.
+  {
+    heuristics->SetContextForTest(context, node1);
+    TextRecord* record = CreateTextRecordForTest(node1, 100, 100);
+    EXPECT_FALSE(heuristics->OnPaintFinished({}, {record}));
+    heuristics->OnFramePresented({}, {record}, base::TimeTicks::Now(),
+                                 DOMPaintTimingInfo(), /*navigation_id=*/1);
+    EXPECT_TRUE(context->SatisfiesSoftNavPaintCriteria(1));
+    EXPECT_TRUE(context->HasFirstContentfulPaint());
+    EXPECT_EQ(heuristics->SoftNavigationCount(), 1u);
+  }
+
+  // Simulate another task for the same context, which does a second soft-nav.
+  {
+    std::optional<TaskScope> task_scope =
+        tracker->SetCurrentTaskStateIfTopLevel(task_state,
+                                               TaskScopeType::kCallback);
+    heuristics->SameDocumentNavigationCommitted(
+        KURL("http://foo.com/"), KURL("http://foo.com/#bar"),
+        WebFrameLoadType::kStandard,
+        /*same_document_metrics_token=*/base::UnguessableToken::Create(),
+        context->GetInteractionIdInfo());
+    heuristics->ModifiedDOM(node2);
+  }
+
+  // And another paint.
+  {
+    heuristics->SetContextForTest(context, node2);
+    TextRecord* record = CreateTextRecordForTest(node2, 100, 200);
+    EXPECT_FALSE(heuristics->OnPaintFinished({}, {record}));
+    heuristics->OnFramePresented({}, {record}, base::TimeTicks::Now(),
+                                 DOMPaintTimingInfo(), /*navigation_id=*/1);
+    EXPECT_TRUE(context->SatisfiesSoftNavPaintCriteria(1));
     EXPECT_EQ(heuristics->SoftNavigationCount(), 1u);
   }
 }

@@ -27,6 +27,7 @@
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/traced_value.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 
@@ -142,17 +143,27 @@ bool SoftNavigationContext::SatisfiesSoftNavPaintCriteria(
   return painted_area_ >= required_paint_area;
 }
 
-void SoftNavigationContext::OnPaintFinished(
+OptionalPaintTimingCallback SoftNavigationContext::OnPaintFinished(
     const HeapVector<Member<ImageRecord>>& image_records,
     const HeapVector<Member<TextRecord>>& text_records) {
   CHECK(!HasBeenShutdown());
   CHECK(IsRecordingLargestContentfulPaint());
   CHECK(!image_records.empty() || !text_records.empty());
 
+  // Process `image_records` and `text_records`, updating the total painted area
+  // and computing the per-frame image and text LCP candidate.
+  const bool evaluate_at_paint_time =
+      RuntimeEnabledFeatures::EvaluateLcpCandidatesAtPaintTimeEnabled();
+  auto* candidates =
+      evaluate_at_paint_time
+          ? MakeGarbageCollected<
+                LargestContentfulPaintCalculator::LcpCandidates>()
+          : nullptr;
   uint64_t new_painted_area =
-      UpdatePaintedAreaOnPaintFinished(image_records, text_records);
+      UpdatePaintedAreaAndComputeLcpCandidatesOnPaintFinished(
+          image_records, text_records, candidates);
   if (new_painted_area == 0) {
-    return;
+    return std::nullopt;
   }
 
   TraceOnPaintFinished(new_painted_area);
@@ -169,11 +180,17 @@ void SoftNavigationContext::OnPaintFinished(
   // entry since this might cause the navigation ID to change, if the paint
   // causes the soft navigation criteria to be met.
   heuristics->OnPaintedAreaChanged(this);
+
+  return evaluate_at_paint_time
+             ? MaybeUpdateInteractionContentfulPaint(candidates)
+             : std::nullopt;
 }
 
-uint64_t SoftNavigationContext::UpdatePaintedAreaOnPaintFinished(
+uint64_t
+SoftNavigationContext::UpdatePaintedAreaAndComputeLcpCandidatesOnPaintFinished(
     const HeapVector<Member<ImageRecord>>& image_records,
-    const HeapVector<Member<TextRecord>>& text_records) {
+    const HeapVector<Member<TextRecord>>& text_records,
+    LargestContentfulPaintCalculator::LcpCandidates* candidates) {
   uint64_t previous_painted_area = painted_area_;
 
   WebVitalsHudHelper hud_helper(
@@ -184,8 +201,12 @@ uint64_t SoftNavigationContext::UpdatePaintedAreaOnPaintFinished(
       return;
     }
     hud_helper.AddWebVitalsDebugRect(*record);
-    record->SetSoftNavigationContext(this);
     AddPaintedArea(record, previous_painted_area);
+    if (candidates) {
+      candidates->MaybeUpdateCandidate(record);
+    } else {
+      record->SetSoftNavigationContext(this);
+    }
   };
   for (const auto& record : image_records) {
     process_record(record.Get());
@@ -215,6 +236,7 @@ void SoftNavigationContext::OnFramePresented(
     const base::TimeTicks& presentation_timestamp,
     const DOMPaintTimingInfo& paint_timing_info,
     uint64_t navigation_id) {
+  CHECK(!RuntimeEnabledFeatures::EvaluateLcpCandidatesAtPaintTimeEnabled());
   // This should not be called after we've been shut down.
   CHECK(!HasBeenShutdown());
   // TODO(crbug.com/454082773): Input should not invalidate pending presentation

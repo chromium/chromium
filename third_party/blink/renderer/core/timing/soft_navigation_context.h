@@ -132,8 +132,9 @@ class CORE_EXPORT SoftNavigationContext
 
   // Called by `SoftNavigationHeuristics` when paint finishes for the current
   // frame, with the image and text records that were painted for this context.
-  void OnPaintFinished(const HeapVector<Member<ImageRecord>>& image_records,
-                       const HeapVector<Member<TextRecord>>& text_records);
+  OptionalPaintTimingCallback OnPaintFinished(
+      const HeapVector<Member<ImageRecord>>& image_records,
+      const HeapVector<Member<TextRecord>>& text_records);
   void OnInputOrScroll();
 
   bool SatisfiesSoftNavNonPaintCriteria() const;
@@ -198,11 +199,12 @@ class CORE_EXPORT SoftNavigationContext
   void TraceOnPaintFinished(uint64_t new_painted_area);
 
   // Process the image and text records painted in a given animation frame.
-  // Updates the `painted_area_` for (LCP) eligible records and returns the new
-  // painted area added in this frame.
-  uint64_t UpdatePaintedAreaOnPaintFinished(
+  // Updates the `painted_area_` and given `LcpCandidates` (if non-null) for
+  // (LCP) eligible records. Returns the new painted area added in this frame.
+  uint64_t UpdatePaintedAreaAndComputeLcpCandidatesOnPaintFinished(
       const HeapVector<Member<ImageRecord>>&,
-      const HeapVector<Member<TextRecord>>&);
+      const HeapVector<Member<TextRecord>>&,
+      LargestContentfulPaintCalculator::LcpCandidates*);
 
   static uint64_t last_context_id_;
 

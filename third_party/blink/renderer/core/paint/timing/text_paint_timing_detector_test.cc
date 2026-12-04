@@ -268,8 +268,10 @@ TEST_F(TextPaintTimingDetectorTest,
 
   GetElementById("parent")->RemoveChild(GetElementById("remove"));
   SimulatePresentationTime();
-  EXPECT_EQ(LcpCandidateCount(), 0u);
-  EXPECT_EQ(LcpDetailsForReporting().text_paint_size, 0u);
+  ASSERT_EQ(LcpCandidateCount(), 1u);
+  EXPECT_EQ(CurrentLcpCandidate()->element(), nullptr);
+  EXPECT_EQ(CurrentLcpCandidate()->id(), "remove");
+  EXPECT_GT(LcpDetailsForReporting().text_paint_size, 0u);
 }
 
 TEST_F(TextPaintTimingDetectorTest, LargestTextPaint_LargestText) {

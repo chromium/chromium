@@ -26,6 +26,7 @@
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/traced_value.h"
 #include "third_party/blink/renderer/platform/loader/fetch/media_timing.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 
 namespace blink {
@@ -130,6 +131,13 @@ OptionalPaintTimingCallback LargestContentfulPaintManager::OnPaintFinished(
   WebVitalsHudHelper hud_helper(
       cc::WebVitalMetricType::kNavigationContentfulPaint, frame->View());
 
+  const bool evaluate_at_paint_time =
+      RuntimeEnabledFeatures::EvaluateLcpCandidatesAtPaintTimeEnabled();
+  auto* candidates =
+      evaluate_at_paint_time
+          ? MakeGarbageCollected<
+                LargestContentfulPaintCalculator::LcpCandidates>()
+          : nullptr;
   for (const auto& record : image_records) {
     contains_full_viewport_image_ |=
         record->GetEffectiveVisualSizeResult().is_viewport_covered;
@@ -137,7 +145,10 @@ OptionalPaintTimingCallback LargestContentfulPaintManager::OnPaintFinished(
       continue;
     }
     hud_helper.AddWebVitalsDebugRect(*record);
-    if (largest_contentful_paint_calculator_->IsNewLargestCandidate(*record)) {
+    if (evaluate_at_paint_time) {
+      candidates->MaybeUpdateCandidate(record.Get());
+    } else if (largest_contentful_paint_calculator_->IsNewLargestCandidate(
+                   *record)) {
       record->SetIsNeededForLargestContentfulPaint(true);
     }
   }
@@ -148,11 +159,16 @@ OptionalPaintTimingCallback LargestContentfulPaintManager::OnPaintFinished(
       continue;
     }
     hud_helper.AddWebVitalsDebugRect(*record);
-    if (largest_contentful_paint_calculator_->IsNewLargestCandidate(*record)) {
+    if (evaluate_at_paint_time) {
+      candidates->MaybeUpdateCandidate(record.Get());
+    } else if (largest_contentful_paint_calculator_->IsNewLargestCandidate(
+                   *record)) {
       record->SetIsNeededForLargestContentfulPaint(true);
     }
   }
-  return std::nullopt;
+
+  return evaluate_at_paint_time ? MaybeUpdateLargestContentfulPaint(candidates)
+                                : std::nullopt;
 }
 
 void LargestContentfulPaintManager::OnFramePresented(
@@ -161,7 +177,8 @@ void LargestContentfulPaintManager::OnFramePresented(
     const base::TimeTicks& presentation_timestamp,
     const DOMPaintTimingInfo& paint_timing_info,
     uint64_t navigation_id) {
-  if (!IsRecordingLcp()) {
+  if (RuntimeEnabledFeatures::EvaluateLcpCandidatesAtPaintTimeEnabled() ||
+      !IsRecordingLcp()) {
     return;
   }
 

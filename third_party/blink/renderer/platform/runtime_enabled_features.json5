@@ -3087,6 +3087,13 @@
       name: "EntropyIgnoredForFirstVideoFrameLCP",
       status: "experimental",
     },
+    // When enabled, LCP and ICP candidates and performance entries are
+    // evaluated and created at paint time rather than presentation time. See
+    // crbug.com/454082773.
+    {
+      name: "EvaluateLcpCandidatesAtPaintTime",
+      status: "experimental",
+    },
     {
       // `event.pseudoTarget` property to represent pseudo-elements in events. Returns `CSSPseudoElement` or null.
       name: "EventPseudoTargetProperty",

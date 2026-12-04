@@ -511,8 +511,10 @@ TEST_P(ImagePaintTimingDetectorTest,
 
   SimulatePresentationTime();
 
-  EXPECT_EQ(LcpCandidateCount(), 0u);
-  EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 0u);
+  ASSERT_EQ(LcpCandidateCount(), 1u);
+  EXPECT_EQ(CurrentLcpCandidate()->element(), nullptr);
+  EXPECT_EQ(CurrentLcpCandidate()->id(), "target");
+  EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 25u);
 }
 
 TEST_P(ImagePaintTimingDetectorTest,

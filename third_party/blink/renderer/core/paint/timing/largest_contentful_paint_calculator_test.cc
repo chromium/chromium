@@ -29,6 +29,7 @@
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_parameters.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_response.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/skia/include/core/SkImage.h"
@@ -670,25 +671,105 @@ TEST_F(LargestContentfulPaintCalculatorTest,
   EXPECT_EQ(LcpCandidateCount(), 0u);
 
   // Replace the image content and run GC before presentation feedback arrives.
-  // `content` is still held strongly by the `ImageRecord` queued for LCP until
-  // presentation time, so the candidate is emitted cleanly.
-  // TODO(crbug.com/454082773): Move `EXPECT_FALSE(content)` back here once LCP
-  // candidates are evaluated at paint time.
+  // Because LCP candidates are evaluated at paint time, `content` can be
+  // collected while the pending entry is still emitted at presentation time.
   SetImageContent("target", 10, 10, 100);
   test::RunPendingTasks();
   ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_FALSE(content);
 
   SimulatePresentationTime();
 
   EXPECT_EQ(LcpCandidateCount(), 1u);
   EXPECT_EQ(CurrentLcpCandidate()->size(), 15000u);
   EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 15000u);
-
-  // Ensure the replaced `ImageResourceContent` is collected after presentation
-  // completes.
-  ThreadState::Current()->CollectAllGarbageForTesting();
-  EXPECT_FALSE(content);
   trace_analyzer::Stop();
 }
 
+TEST_F(LargestContentfulPaintCalculatorTest, InputBetweenPaintAndPresentation) {
+  SetMainFrameBodyContent(R"HTML(
+    <!DOCTYPE html>
+    <img id='small'/>
+    <img id='target'/>
+  )HTML");
+  SetImageContent("small", 3, 3, 18);
+  SimulateRenderingAndPresentationTime();
+  EXPECT_EQ(LcpCandidateCount(), 1u);
+  EXPECT_EQ(CurrentLcpCandidate()->element(), GetElementById("small"));
+  EXPECT_EQ(CurrentLcpCandidate()->size(), 9u);
+  EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 9u);
+
+  SetImageContent("target", 100, 150, 1500);
+  SimulateRendering();
+  EXPECT_EQ(LcpCandidateCount(), 1u);
+
+  // Input arriving after paint but before the frame's presentation time should
+  // prevent the candidate from being emitted or overwriting the previous
+  // metrics candidate.
+  SimulateKeyDown();
+  SimulatePresentationTime();
+
+  EXPECT_EQ(LcpCandidateCount(), 1u);
+  EXPECT_EQ(CurrentLcpCandidate()->element(), GetElementById("small"));
+  EXPECT_EQ(CurrentLcpCandidate()->size(), 9u);
+  EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 9u);
+  trace_analyzer::Stop();
+}
+
+TEST_F(LargestContentfulPaintCalculatorTest,
+       NodeRemovedAndGCdBetweenPaintAndPresentation) {
+  SetMainFrameBodyContent(R"HTML(
+    <!DOCTYPE html>
+    <img id='target'/>
+  )HTML");
+  SetImageContent("target", 100, 150, 1500);
+  SimulateRendering();
+  EXPECT_EQ(LcpCandidateCount(), 0u);
+
+  GetElementById("target")->remove();
+  ThreadState::Current()->CollectAllGarbageForTesting();
+
+  SimulatePresentationTime();
+
+  auto analyzer = trace_analyzer::Stop();
+  trace_analyzer::TraceEventVector events;
+  using trace_analyzer::Query;
+  Query q = Query::EventNameIs(kLCPCandidate);
+  analyzer->FindEvents(q, &events);
+  EXPECT_EQ(1u, events.size());
+
+  ASSERT_EQ(LcpCandidateCount(), 1u);
+  EXPECT_EQ(CurrentLcpCandidate()->element(), nullptr);
+  EXPECT_EQ(CurrentLcpCandidate()->id(), "target");
+  EXPECT_EQ(CurrentLcpCandidate()->size(), 15000u);
+  EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 15000u);
+}
+
+TEST_F(
+    LargestContentfulPaintCalculatorTest,
+    NodeRemovedAndGCdBetweenPaintAndPresentation_EvaluateAtPresentationTime) {
+  ScopedEvaluateLcpCandidatesAtPaintTimeForTest enabled(false);
+  SetMainFrameBodyContent(R"HTML(
+    <!DOCTYPE html>
+    <img id='target'/>
+  )HTML");
+  SetImageContent("target", 100, 150, 1500);
+  SimulateRendering();
+  EXPECT_EQ(LcpCandidateCount(), 0u);
+
+  GetElementById("target")->remove();
+  ThreadState::Current()->CollectAllGarbageForTesting();
+
+  SimulatePresentationTime();
+
+  auto analyzer = trace_analyzer::Stop();
+  trace_analyzer::TraceEventVector events;
+  using trace_analyzer::Query;
+  Query q = Query::EventNameIs(kLCPCandidate);
+  analyzer->FindEvents(q, &events);
+  EXPECT_EQ(0u, events.size());
+
+  EXPECT_EQ(LcpCandidateCount(), 0u);
+  EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 0u);
+}
 }  // namespace blink

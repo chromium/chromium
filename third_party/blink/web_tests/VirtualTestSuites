@@ -2056,6 +2056,26 @@
     "expires": "Jun 1, 2027"
   },
   {
+    "prefix": "lcp-evaluate-candidates-at-paint-time-disabled",
+    "platforms": [
+      "Linux",
+      "Mac",
+      "Win"
+    ],
+    "bases": [
+      "external/wpt/largest-contentful-paint",
+      "external/wpt/soft-navigation-heuristics"
+    ],
+    "args": [
+      "--disable-blink-features=EvaluateLcpCandidatesAtPaintTime"
+    ],
+    "expires": "Apr 1, 2027",
+    "owners": [
+      "shaseley@chromium.org",
+      "mmocny@chromium.org"
+    ]
+  },
+  {
     "prefix": "lcp-script-observer",
     "platforms": [
       "Linux",
