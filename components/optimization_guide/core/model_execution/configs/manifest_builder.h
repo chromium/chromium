@@ -24,6 +24,10 @@ inline constexpr char kWriterUseCase[] = "writer";
 proto::OnDemandComponent OnDemandComponent(const std::string& public_key,
                                            const std::string& target_version);
 
+proto::OnDemandComponent OnDemandComponent(const std::string& public_key,
+                                           const std::string& target_version,
+                                           proto::ModelId model_id);
+
 proto::FileReference FileReference(const std::string& asset_id,
                                    const std::string& relative_path);
 

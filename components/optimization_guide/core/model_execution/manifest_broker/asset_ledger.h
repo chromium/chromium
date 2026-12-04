@@ -73,6 +73,7 @@ class AssetLedger {
     }
 
     std::string asset_id() const { return asset_id_; }
+    OnDeviceBaseModel base_model() const { return base_model_; }
     std::string requested_version() const { return requested_version_; }
     ModelInstallState install_state() const { return install_state_; }
     ComponentState state() const { return state_; }
@@ -88,8 +89,10 @@ class AssetLedger {
     mojom::BrokerAssetInfoPtr ToBrokerAssetInfo(
         const proto::OnDemandComponent* target) const;
 
-    // Sets the ID used in the current manifest for this asset.
+    // Sets the ID and base model enum used in the current manifest for this
+    // asset.
     void SetAssetId(const std::string& asset_id);
+    void SetBaseModel(OnDeviceBaseModel base_model);
 
     // ComponentState transitions methods:
     // Resets the context after the component was uninstalled (or unregistered by
@@ -108,6 +111,7 @@ class AssetLedger {
    private:
     // Persistent state (saved to prefs)
     std::string asset_id_;  // Associated asset ID from manifest.
+    OnDeviceBaseModel base_model_ = OnDeviceBaseModel::kUnknown;
     std::string requested_version_;
     ModelInstallState install_state_ = ModelInstallState::kNeverInstalled;
 

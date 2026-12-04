@@ -17,6 +17,15 @@ proto::OnDemandComponent OnDemandComponent(const std::string& public_key,
   return component;
 }
 
+proto::OnDemandComponent OnDemandComponent(const std::string& public_key,
+                                           const std::string& target_version,
+                                           proto::ModelId model_id) {
+  proto::OnDemandComponent component =
+      OnDemandComponent(public_key, target_version);
+  component.set_model_id(model_id);
+  return component;
+}
+
 proto::FileReference FileReference(const std::string& asset_id,
                                    const std::string& relative_path) {
   proto::FileReference file_ref;

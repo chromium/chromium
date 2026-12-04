@@ -237,7 +237,7 @@ class ManifestAssetManager : public UsageTracker::Observer,
 
   bool IsEvictionEnabled() const;
 
-  void RecordRegistrationMode(const std::string& asset_id,
+  void RecordRegistrationMode(const ComponentContext& context,
                               RegistrationMode mode) const;
   void RecordEvictableAssetsCount() const;
   Manifest::UninstallReason RecordUninstallReason(

@@ -35,6 +35,7 @@
 #include "components/optimization_guide/core/model_execution/on_device_model_download_progress_manager.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_names.h"
 #include "components/optimization_guide/core/model_execution/on_device_prefs.h"
+#include "components/optimization_guide/proto/manifest.pb.h"
 #include "components/optimization_guide/public/mojom/model_broker_debug.mojom.h"
 #include "components/prefs/pref_service.h"
 #include "components/update_client/crx_update_item.h"
@@ -185,6 +186,56 @@ ClassifyUpdateAttemptOutcome(update_client::ComponentState state,
   }
 }
 
+// LINT.IfChange(OnDeviceBaseModelEnum)
+OnDeviceBaseModel ConvertProtoToBaseModel(proto::ModelId model_id) {
+  switch (model_id) {
+    case proto::MODEL_ID_V3_NANO_CPU:
+      return OnDeviceBaseModel::kV3NanoCpu;
+    case proto::MODEL_ID_V3_NANO_GPU:
+      return OnDeviceBaseModel::kV3NanoGpu;
+    case proto::MODEL_ID_GEMMA_4:
+      return OnDeviceBaseModel::kGemma4;
+    case proto::MODEL_ID_GEMMA_4_4B:
+      return OnDeviceBaseModel::kGemma4_4B;
+    case proto::MODEL_ID_GEMMA_4_12B:
+      return OnDeviceBaseModel::kGemma4_12B;
+    case proto::MODEL_ID_CLASSIFIER:
+      return OnDeviceBaseModel::kClassifier;
+    case proto::MODEL_ID_LANGUAGE_DETECTION:
+      return OnDeviceBaseModel::kLanguageDetection;
+    case proto::MODEL_ID_PROOFREADER_SMALL_EXPERT:
+      return OnDeviceBaseModel::kProofreaderSmallExpert;
+    case proto::MODEL_ID_SPEECH_RECOGNITION_SMALL_EXPERT:
+      return OnDeviceBaseModel::kSpeechRecognitionSmallExpert;
+    case proto::MODEL_ID_SPEECH_RECOGNITION_POLISHER:
+      return OnDeviceBaseModel::kSpeechRecognitionPolisher;
+    case proto::MODEL_ID_SUMMARIZER_SMALL_EXPERT:
+      return OnDeviceBaseModel::kSummarizerSmallExpert;
+    case proto::MODEL_ID_LAYA_EN_WINT8:
+      return OnDeviceBaseModel::kLayaEnWint8;
+    case proto::MODEL_ID_LAYA_ML_WINT8:
+      return OnDeviceBaseModel::kLayaMlWint8;
+    case proto::MODEL_ID_UNSPECIFIED:
+    default:
+      return OnDeviceBaseModel::kUnknown;
+  }
+}
+// LINT.ThenChange(//components/optimization_guide/proto/manifest.proto:OnDeviceBaseModelEnum)
+
+// Resolves the OnDeviceBaseModel for a manifest component, preferring the
+// explicit `component.model_id()` field and falling back to `asset_id` for
+// legacy manifests.
+// TODO(crbug.com/582309438): Remove once a new manifest is synced; callers
+// should use `ConvertProtoToBaseModel` directly.
+OnDeviceBaseModel GetBaseModelForComponent(
+    const std::string& asset_id,
+    const proto::OnDemandComponent& component) {
+  if (component.model_id() != proto::MODEL_ID_UNSPECIFIED) {
+    return ConvertProtoToBaseModel(component.model_id());
+  }
+  return ConvertComponentKeyToEnum(asset_id);
+}
+
 }  // namespace
 
 ManifestAssetManager::ManifestAssetManager(
@@ -237,16 +288,17 @@ ManifestAssetManager::~ManifestAssetManager() {
       /*user_visible=*/false);
 }
 
-void ManifestAssetManager::RecordRegistrationMode(const std::string& asset_id,
-                                                  RegistrationMode mode) const {
+void ManifestAssetManager::RecordRegistrationMode(
+    const ComponentContext& context,
+    RegistrationMode mode) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!IsBaseModelAsset(factory_->manifest(), asset_id)) {
+  if (!IsBaseModelAsset(factory_->manifest(), context.asset_id())) {
     return;
   }
   base::UmaHistogramEnumeration(
       base::StrCat({"OptimizationGuide.ModelExecution."
                     "OnDeviceModelRegistrationMode.",
-                    ConvertComponentKeyToUmaModelName(asset_id)}),
+                    ConvertBaseModelToUmaModelName(context.base_model())}),
       mode);
 }
 
@@ -268,7 +320,7 @@ void ManifestAssetManager::OnAssetUpdateEvent(
     return;
   }
   std::string model_name =
-      ConvertComponentKeyToUmaModelName(context->asset_id());
+      ConvertBaseModelToUmaModelName(context->base_model());
   base::UmaHistogramEnumeration(
       base::StrCat({"OptimizationGuide.ModelExecution."
                     "OnDeviceModelUpdateAttemptOutcome.",
@@ -394,13 +446,17 @@ void ManifestAssetManager::UpdateSolutionFactory(
        factory_->manifest().GetAssets().on_demand_components()) {
     ComponentContext& context =
         *ledger_.GetOrCreateContext(component.public_key());
-    if (context.asset_id() != asset_id &&
+    OnDeviceBaseModel base_model =
+        GetBaseModelForComponent(asset_id, component);
+    if ((context.asset_id() != asset_id ||
+         context.base_model() != base_model) &&
         (context.NeedsCleanup() ||
          context.install_state() !=
              OnDeviceModelControl::ModelInstallState::kNeverInstalled)) {
       keys_to_save.push_back(component.public_key());
     }
     context.SetAssetId(asset_id);
+    context.SetBaseModel(base_model);
   }
   if (!keys_to_save.empty()) {
     ledger_.SaveContexts(keys_to_save);
@@ -447,7 +503,7 @@ void ManifestAssetManager::InstallCapability(OnDeviceBaseModel base_model) {
   }
   for (const auto& [asset_id, component] :
        factory_->manifest().GetAssets().on_demand_components()) {
-    if (ConvertComponentKeyToEnum(asset_id) != base_model ||
+    if (GetBaseModelForComponent(asset_id, component) != base_model ||
         ComputeModelStatus(ledger_.GetContext(component.public_key()),
                            component) !=
             OnDeviceModelControl::ModelStatus::kDownloadable) {
@@ -469,7 +525,7 @@ void ManifestAssetManager::UninstallCapability(OnDeviceBaseModel base_model) {
   bool any_uninstalled = false;
   for (const auto& [asset_id, component] :
        factory_->manifest().GetAssets().on_demand_components()) {
-    if (ConvertComponentKeyToEnum(asset_id) != base_model ||
+    if (GetBaseModelForComponent(asset_id, component) != base_model ||
         ComputeModelStatus(ledger_.GetContext(component.public_key()),
                            component) !=
             OnDeviceModelControl::ModelStatus::kReady) {
@@ -544,7 +600,7 @@ void ManifestAssetManager::MaybeRecordDemandedInstallStagingFreeDiskSpace(
   // (e.g. classifier, adaptations) downloads do not dilute staging-space
   // metrics.
   if (!IsBaseModelAsset(factory_->manifest(), context.asset_id()) ||
-      GetOnDeviceModelCategory(ConvertComponentKeyToEnum(context.asset_id())) !=
+      GetOnDeviceModelCategory(context.base_model()) !=
           OnDeviceModelCategory::kGeneralPurpose) {
     return;
   }
@@ -666,7 +722,7 @@ Manifest::UninstallReason ManifestAssetManager::RecordUninstallReason(
   }
   base::UmaHistogramEnumeration(
       "OptimizationGuide.ModelExecution.OnDeviceModelUninstallReason." +
-          ConvertComponentKeyToUmaModelName(context.asset_id()),
+          ConvertBaseModelToUmaModelName(context.base_model()),
       log_reason);
   return log_reason;
 }
@@ -764,15 +820,13 @@ void ManifestAssetManager::UpdateRegistrations() {
     if (context.state() == ComponentState::kRegistered) {
       if (ShouldRequestForegroundDownload(context)) {
         context.SetOnDemandDownloading();
-        RecordRegistrationMode(context.asset_id(),
-                               RegistrationMode::kForegroundOnDemand);
+        RecordRegistrationMode(context, RegistrationMode::kForegroundOnDemand);
         // This doesn't change a persistent state, so it's okay to not save.
         delegate_->RequestUpdate(public_key,
                                  /*is_background=*/false);
       } else if (!context.passive_registration_logged()) {
         context.set_passive_registration_logged();
-        RecordRegistrationMode(context.asset_id(),
-                               RegistrationMode::kPassiveBackground);
+        RecordRegistrationMode(context, RegistrationMode::kPassiveBackground);
       }
       continue;
     }
@@ -810,8 +864,7 @@ void ManifestAssetManager::OnAssetUninstalled(const std::string& public_key) {
   if (component) {
     UpdateRegistrations();
   }
-  const OnDeviceBaseModel model_enum =
-      ConvertComponentKeyToEnum(context->asset_id());
+  const OnDeviceBaseModel model_enum = context->base_model();
   if (was_installed && model_enum != OnDeviceBaseModel::kUnknown) {
     model_observers_->Notify(
         &OnDeviceModelControl::Observer::OnModelUninstalled, model_enum);
@@ -838,7 +891,7 @@ void ManifestAssetManager::InstallerRegistered(const std::string& public_key,
   base::UmaHistogramBoolean(
       "OptimizationGuide.ModelExecution."
       "OnDeviceModelInstalledAtRegistrationTime." +
-          ConvertComponentKeyToUmaModelName(context->asset_id()),
+          ConvertBaseModelToUmaModelName(context->base_model()),
       is_already_installed);
 
   const proto::OnDemandComponent* component =
@@ -880,7 +933,7 @@ void ManifestAssetManager::OnAssetReady(const std::string& public_key,
     ledger_.SaveContexts({public_key});
   }
 
-  OnDeviceBaseModel model_enum = ConvertComponentKeyToEnum(context->asset_id());
+  OnDeviceBaseModel model_enum = context->base_model();
   base::UmaHistogramEnumeration(
       "OptimizationGuide.OnDeviceModel.InstalledModel", model_enum);
   if (is_new_installation) {
@@ -910,7 +963,7 @@ void ManifestAssetManager::OnUpdateRequestComplete(
   base::UmaHistogramEnumeration(
       base::StrCat({"OptimizationGuide.ModelExecution."
                     "OnDeviceModelOnDemandUpdateResult.",
-                    ConvertComponentKeyToUmaModelName(context->asset_id())}),
+                    ConvertBaseModelToUmaModelName(context->base_model())}),
       error);
 }
 
@@ -1008,13 +1061,14 @@ ManifestAssetManager::GetBaseModels() const {
 
   for (const auto& [_, recipe] : manifest.GetRecipes().base_models()) {
     const Manifest::AssetId& asset_id = recipe.weights_file().asset_id();
-    OnDeviceBaseModel base_model = ConvertComponentKeyToEnum(asset_id);
-    if (base_model == OnDeviceBaseModel::kUnknown ||
-        models_by_base_model.contains(base_model)) {
-      continue;
-    }
     const proto::OnDemandComponent* component = manifest.GetAssetById(asset_id);
     if (!component) {
+      continue;
+    }
+    OnDeviceBaseModel base_model =
+        GetBaseModelForComponent(asset_id, *component);
+    if (base_model == OnDeviceBaseModel::kUnknown ||
+        models_by_base_model.contains(base_model)) {
       continue;
     }
     const ComponentContext* context =
@@ -1025,13 +1079,14 @@ ManifestAssetManager::GetBaseModels() const {
         status == OnDeviceModelControl::ModelStatus::kReady
             ? *context->install_dir()
             : base::FilePath();
-    models_by_base_model.emplace(
-        base_model, std::make_pair(
-                        OnDeviceModelControl::ModelInfo{
-                            .base_model = base_model,
-                            .status = status,
-                        },
-                        std::move(install_dir)));
+    models_by_base_model.emplace(base_model,
+                                 std::make_pair(
+                                     OnDeviceModelControl::ModelInfo{
+                                         .base_model = base_model,
+                                         .status = status,
+                                         .size_bytes = 0,
+                                     },
+                                     std::move(install_dir)));
   }
 
   std::vector<std::pair<OnDeviceModelControl::ModelInfo, base::FilePath>>

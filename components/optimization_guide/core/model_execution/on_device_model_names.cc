@@ -15,6 +15,10 @@ std::string ConvertBaseModelToUmaModelName(OnDeviceBaseModel base_model) {
       return "V3NanoGpu";
     case OnDeviceBaseModel::kGemma4:
       return "Gemma4";
+    case OnDeviceBaseModel::kGemma4_4B:
+      return "Gemma4_4B";
+    case OnDeviceBaseModel::kGemma4_12B:
+      return "Gemma4_12B";
     case OnDeviceBaseModel::kClassifier:
       return "Classifier";
     case OnDeviceBaseModel::kLanguageDetection:
@@ -23,6 +27,8 @@ std::string ConvertBaseModelToUmaModelName(OnDeviceBaseModel base_model) {
       return "ProofreaderSmallExpert";
     case OnDeviceBaseModel::kSpeechRecognitionSmallExpert:
       return "SpeechRecognitionSmallExpert";
+    case OnDeviceBaseModel::kSpeechRecognitionPolisher:
+      return "SpeechRecognitionPolisher";
     case OnDeviceBaseModel::kSummarizerSmallExpert:
       return "SummarizerSmallExpert";
     case OnDeviceBaseModel::kLayaEnWint8:
@@ -35,6 +41,35 @@ std::string ConvertBaseModelToUmaModelName(OnDeviceBaseModel base_model) {
 }
 // LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/histograms.xml:OnDeviceBaseModelName)
 
+// LINT.IfChange(OnDeviceBaseModelEnum)
+std::optional<OnDeviceBaseModel> ConvertIntToBaseModel(int value) {
+  switch (value) {
+    case static_cast<int>(OnDeviceBaseModel::kUnknown):
+    case static_cast<int>(OnDeviceBaseModel::kV3NanoCpu):
+    case static_cast<int>(OnDeviceBaseModel::kV3NanoGpu):
+    case static_cast<int>(OnDeviceBaseModel::kGemma4):
+    case static_cast<int>(OnDeviceBaseModel::kGemma4_4B):
+    case static_cast<int>(OnDeviceBaseModel::kGemma4_12B):
+    case static_cast<int>(OnDeviceBaseModel::kClassifier):
+    case static_cast<int>(OnDeviceBaseModel::kLanguageDetection):
+    case static_cast<int>(OnDeviceBaseModel::kProofreaderSmallExpert):
+    case static_cast<int>(OnDeviceBaseModel::kSpeechRecognitionSmallExpert):
+    case static_cast<int>(OnDeviceBaseModel::kSpeechRecognitionPolisher):
+    case static_cast<int>(OnDeviceBaseModel::kSummarizerSmallExpert):
+    case static_cast<int>(OnDeviceBaseModel::kLayaEnWint8):
+    case static_cast<int>(OnDeviceBaseModel::kLayaMlWint8):
+      return static_cast<OnDeviceBaseModel>(value);
+    default:
+      return std::nullopt;
+  }
+}
+// LINT.ThenChange(//components/optimization_guide/core/model_execution/on_device_model_names.h:OnDeviceBaseModelEnum)
+
+// TODO(crbug.com/582309438): Remove hardcoded lookup once a new manifest
+// populating `OnDemandComponent::model_id` is synced,
+// `GetBaseModelFromVersions()` in `model_broker_client.cc` reads
+// `OnDeviceBaseModel` directly from `mojom::ModelSolutionConfig`, and
+// pre-existing ledger entries without `model_id` no longer need a fallback.
 OnDeviceBaseModel ConvertComponentKeyToEnum(const std::string& key) {
   if (key == "nano_v3_gpu_component") {
     return OnDeviceBaseModel::kV3NanoGpu;
@@ -61,10 +96,8 @@ OnDeviceBaseModel ConvertComponentKeyToEnum(const std::string& key) {
   }
 }
 
-std::string ConvertComponentKeyToUmaModelName(const std::string& key) {
-  return ConvertBaseModelToUmaModelName(ConvertComponentKeyToEnum(key));
-}
-
+// TODO(crbug.com/582309438): Remove once a new manifest populating
+// `OnDemandComponent::ui_metadata` is synced.
 std::optional<OnDeviceModelCategory> GetOnDeviceModelCategory(
     OnDeviceBaseModel base_model) {
   switch (base_model) {
@@ -79,8 +112,11 @@ std::optional<OnDeviceModelCategory> GetOnDeviceModelCategory(
     case OnDeviceBaseModel::kSpeechRecognitionSmallExpert:
       return OnDeviceModelCategory::kLiveTranscription;
     case OnDeviceBaseModel::kUnknown:
+    case OnDeviceBaseModel::kGemma4_4B:
+    case OnDeviceBaseModel::kGemma4_12B:
     case OnDeviceBaseModel::kClassifier:
     case OnDeviceBaseModel::kLanguageDetection:
+    case OnDeviceBaseModel::kSpeechRecognitionPolisher:
     case OnDeviceBaseModel::kLayaEnWint8:
     case OnDeviceBaseModel::kLayaMlWint8:
       return std::nullopt;

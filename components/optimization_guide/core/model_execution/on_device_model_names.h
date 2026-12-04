@@ -33,29 +33,35 @@ enum class OnDeviceBaseModel {
   kSummarizerSmallExpert = 12,
   kLayaEnWint8 = 13,
   kLayaMlWint8 = 14,
-  kMaxValue = kLayaMlWint8,
+  kGemma4_4B = 15,
+  kGemma4_12B = 16,
+  kSpeechRecognitionPolisher = 17,
+  kMaxValue = kSpeechRecognitionPolisher,
 };
-// LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/enums.xml:OnDeviceBaseModelEnum)
+// LINT.ThenChange(
+//     //tools/metrics/histograms/metadata/optimization/enums.xml:OnDeviceBaseModelEnum,
+//     //components/optimization_guide/proto/manifest.proto:OnDeviceBaseModelEnum,
+//     //components/optimization_guide/core/model_execution/on_device_model_names.cc:OnDeviceBaseModelEnum,
+//     //components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager.cc:OnDeviceBaseModelEnum
+// )
 
 // Converts an OnDeviceBaseModel enum to the UMA BaseModel variant name.
 // These must remain in sync with BaseModel variants in
 // tools/metrics/histograms/metadata/optimization/histograms.xml.
-// TODO(crbug.com/582309438): Move model metadata (including logging/UMA enums
-// and names) into the manifest as explicit data.
 std::string ConvertBaseModelToUmaModelName(OnDeviceBaseModel base_model);
 
-// Converts a component key string (from manifest) to the OnDeviceBaseModel
-// enum.
-// TODO(crbug.com/582309438): Move model metadata into the manifest
-// as explicit data.
-OnDeviceBaseModel ConvertComponentKeyToEnum(const std::string& key);
+// Converts an integer to OnDeviceBaseModel if it matches a valid enumerator,
+// or std::nullopt otherwise (including reserved values 1..4).
+std::optional<OnDeviceBaseModel> ConvertIntToBaseModel(int value);
 
-// Converts a component key to the UMA BaseModel variant name.
-// These must remain in sync with BaseModel variants in
-// tools/metrics/histograms/metadata/optimization/histograms.xml.
-// TODO(crbug.com/582309438): Move model metadata (including
-// logging/UMA enums and names) into the manifest as explicit data.
-std::string ConvertComponentKeyToUmaModelName(const std::string& key);
+// Converts a component key string (from manifest) to the OnDeviceBaseModel
+// enum. Used as a fallback when `OnDemandComponent::model_id` is not set.
+// TODO(crbug.com/582309438): Remove once all manifests populate
+// `OnDemandComponent::model_id`, `GetBaseModelFromVersions()` in
+// `model_broker_client.cc` is migrated to receive `OnDeviceBaseModel` via
+// `mojom::ModelSolutionConfig`, and pre-existing ledger entries without
+// `model_id` no longer need to be recognized.
+OnDeviceBaseModel ConvertComponentKeyToEnum(const std::string& key);
 
 // User-visible grouping of base models. Models that are not mapped to a
 // category return std::nullopt and are hidden from user-facing surfaces until
@@ -70,11 +76,10 @@ enum class OnDeviceModelCategory {
 };
 // LINT.ThenChange(//chrome/browser/resources/settings/ai_page/on_device_ai_browser_proxy.ts:OnDeviceModelCategory)
 
-// Returns the user-visible category for `base_model`, or std::nullopt if the
-// model should be hidden from user-facing surfaces (e.g. unapproved Dev Trial
-// models, shared safety/language-detection models).
-// TODO(crbug.com/582309438): Move model category metadata into the
-// manifest as explicit data.
+// Returns the hardcoded user-visible category for `base_model`, or
+// std::nullopt if the model should be hidden from user-facing surfaces.
+// TODO(crbug.com/582309438): Move model UI categories into the manifest as
+// explicit data.
 std::optional<OnDeviceModelCategory> GetOnDeviceModelCategory(
     OnDeviceBaseModel base_model);
 

@@ -20,12 +20,42 @@ option features.field_presence = IMPLICIT;
 // should only define a single object with a given name, even across different
 // types of objects.
 
+// Identifies a model component for UMA histograms and `OnDeviceModelControl`.
+// Values match InstalledModel in
+// tools/metrics/histograms/metadata/optimization/enums.xml.
+// LINT.IfChange(OnDeviceBaseModelEnum)
+enum ModelId {
+  MODEL_ID_UNSPECIFIED = 0;
+  reserved 1 to 4;
+  MODEL_ID_V3_NANO_CPU = 5;
+  MODEL_ID_V3_NANO_GPU = 6;
+  MODEL_ID_GEMMA_4 = 7;
+  MODEL_ID_CLASSIFIER = 8;
+  MODEL_ID_LANGUAGE_DETECTION = 9;
+  MODEL_ID_PROOFREADER_SMALL_EXPERT = 10;
+  MODEL_ID_SPEECH_RECOGNITION_SMALL_EXPERT = 11;
+  MODEL_ID_SUMMARIZER_SMALL_EXPERT = 12;
+  MODEL_ID_LAYA_EN_WINT8 = 13;
+  MODEL_ID_LAYA_ML_WINT8 = 14;
+  MODEL_ID_GEMMA_4_4B = 15;
+  MODEL_ID_GEMMA_4_12B = 16;
+  MODEL_ID_SPEECH_RECOGNITION_POLISHER = 17;
+}
+// LINT.ThenChange(
+//     //components/optimization_guide/core/model_execution/on_device_model_names.h:OnDeviceBaseModelEnum,
+//     //components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager.cc:OnDeviceBaseModelEnum
+// )
+
 // An asset that can be requested from components updater.
 message OnDemandComponent {
   // The public key of the component.
   string public_key = 1;
   // The target version of the component.
   string target_version = 2;
+  // Identity of the component for UMA histograms and `OnDeviceModelControl`.
+  // If unset, download and execution still work, but UMA logs under `Unknown`
+  // and the component is ignored by `OnDeviceModelControl`.
+  ModelId model_id = 3;
 }
 
 // Defines the set of additional assets the client can request as needed.

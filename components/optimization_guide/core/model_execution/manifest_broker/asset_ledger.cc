@@ -28,6 +28,8 @@ namespace {
 
 // Keys for the ledger dictionary.
 constexpr char kAssetIdKey[] = "asset_id";
+// Stores `proto::ModelId` integer values (matching `OnDeviceBaseModel`).
+constexpr char kModelIdKey[] = "model_id";
 constexpr char kRequestedVersionKey[] = "requested_version";
 constexpr char kInstallStateKey[] = "install_state";
 
@@ -101,6 +103,10 @@ mojom::BrokerAssetInfoPtr AssetLedger::ComponentContext::ToBrokerAssetInfo(
 
 void AssetLedger::ComponentContext::SetAssetId(const std::string& asset_id) {
   asset_id_ = asset_id;
+}
+
+void AssetLedger::ComponentContext::SetBaseModel(OnDeviceBaseModel base_model) {
+  base_model_ = base_model;
 }
 
 bool AssetLedger::ComponentContext::SetUninstallComplete() {
@@ -193,6 +199,21 @@ AssetLedger::ComponentContext AssetLedger::ComponentContext::FromValue(
   if (const std::string* id = value.FindString(kAssetIdKey)) {
     context.asset_id_ = *id;
   }
+  std::optional<int> model_id_int = value.FindInt(kModelIdKey);
+  std::optional<OnDeviceBaseModel> base_model =
+      model_id_int ? ConvertIntToBaseModel(*model_id_int) : std::nullopt;
+  if (base_model.has_value() && *base_model != OnDeviceBaseModel::kUnknown) {
+    context.base_model_ = *base_model;
+  } else {
+    // Fallback for persisted ledger entries written before `kModelIdKey` was
+    // stored. Active entries are backfilled on next registration/uninstall, but
+    // already-uninstalled/retired entries are never rewritten on disk; only
+    // `GetModelInstallState()` (used by the on-device AI page action, shipping
+    // alongside this change) reads those entries directly from prefs.
+    // TODO(crbug.com/582309438): Remove once pre-existing ledger entries
+    // without `kModelIdKey` no longer need to be recognized.
+    context.base_model_ = ConvertComponentKeyToEnum(context.asset_id_);
+  }
   if (const std::string* v = value.FindString(kRequestedVersionKey)) {
     context.requested_version_ = *v;
   }
@@ -214,6 +235,9 @@ AssetLedger::ComponentContext AssetLedger::ComponentContext::FromValue(
 base::DictValue AssetLedger::ComponentContext::ToValue() const {
   base::DictValue dict;
   dict.Set(kAssetIdKey, asset_id_);
+  if (base_model_ != OnDeviceBaseModel::kUnknown) {
+    dict.Set(kModelIdKey, static_cast<int>(base_model_));
+  }
   dict.Set(kRequestedVersionKey, requested_version_);
   dict.Set(kInstallStateKey, static_cast<int>(install_state_));
   return dict;
@@ -298,7 +322,7 @@ AssetLedger::ModelInstallState AssetLedger::GetModelInstallState(
       continue;
     }
     ComponentContext context = ComponentContext::FromValue(*dict);
-    if (ConvertComponentKeyToEnum(context.asset_id()) != model) {
+    if (context.base_model() != model) {
       continue;
     }
     if (context.install_state() == ModelInstallState::kInstalled) {

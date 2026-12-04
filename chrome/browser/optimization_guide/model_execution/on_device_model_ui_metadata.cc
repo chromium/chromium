@@ -130,8 +130,11 @@ std::u16string GetBaseModelDisplayName(OnDeviceBaseModel base_model) {
     case OnDeviceBaseModel::kSpeechRecognitionSmallExpert:
       return u"Gemma 500M";
     case OnDeviceBaseModel::kUnknown:
+    case OnDeviceBaseModel::kGemma4_4B:
+    case OnDeviceBaseModel::kGemma4_12B:
     case OnDeviceBaseModel::kClassifier:
     case OnDeviceBaseModel::kLanguageDetection:
+    case OnDeviceBaseModel::kSpeechRecognitionPolisher:
     case OnDeviceBaseModel::kLayaEnWint8:
     case OnDeviceBaseModel::kLayaMlWint8:
       return std::u16string();

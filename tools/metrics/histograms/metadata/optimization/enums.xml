@@ -141,6 +141,9 @@ chromium-metrics-reviews@google.com.
   <int value="12" label="SummarizerSmallExpert"/>
   <int value="13" label="LayaEnWint8"/>
   <int value="14" label="LayaMlWint8"/>
+  <int value="15" label="Gemma4_4B"/>
+  <int value="16" label="Gemma4_12B"/>
+  <int value="17" label="SpeechRecognitionPolisher"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/optimization_guide/core/model_execution/on_device_model_names.h:OnDeviceBaseModelEnum) -->

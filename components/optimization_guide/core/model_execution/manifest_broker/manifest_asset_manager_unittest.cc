@@ -2034,6 +2034,115 @@ TEST_F(ManifestAssetManagerTest,
   EXPECT_GT(models[0].size_bytes, 0u);
 }
 
+TEST_F(ManifestAssetManagerTest, ReadsManifestModelId) {
+  DummyAsset explicit_asset =
+      DummyAsset::For("proofreader").WithAssetId("custom_proofreader_asset");
+  DummyAsset future_enum_asset =
+      DummyAsset::For("prompt_api").WithAssetId("nano_v3_gpu_component");
+
+  MakeAssetInstallable(explicit_asset);
+  MakeAssetInstallable(future_enum_asset);
+
+  ManifestBuilder builder;
+  builder.Add(
+      explicit_asset.asset_id,
+      OnDemandComponent(explicit_asset.public_key, explicit_asset.version,
+                        proto::MODEL_ID_PROOFREADER_SMALL_EXPERT));
+  // An unrecognized future open-enum model_id must resolve to kUnknown rather
+  // than falling back to legacy asset_id string matching.
+  builder.Add(
+      future_enum_asset.asset_id,
+      OnDemandComponent(future_enum_asset.public_key, future_enum_asset.version,
+                        static_cast<proto::ModelId>(999)));
+
+  builder.Add(
+      "explicit_recipe",
+      BaseModelRecipe(
+          FileReference(explicit_asset.asset_id, "weights.bin"),
+          BaseModelRecipeArgs(
+              proto::BaseModelRecipe::BACKEND_TYPE_GPU,
+              proto::BaseModelRecipe::PERFORMANCE_HINT_FASTEST_INFERENCE, {},
+              100)));
+  builder.Add("future_enum_recipe",
+              BaseModelRecipe(
+                  FileReference(future_enum_asset.asset_id, "weights.bin"),
+                  BaseModelRecipeArgs(
+                      proto::BaseModelRecipe::BACKEND_TYPE_GPU,
+                      proto::BaseModelRecipe::PERFORMANCE_HINT_HIGHEST_QUALITY,
+                      {}, 100)));
+
+  builder.Add("explicit_solution",
+              SolutionRecipe("explicit_recipe",
+                             FileReference("manifest", "config.pb")));
+  builder.Add("future_enum_solution",
+              SolutionRecipe("future_enum_recipe",
+                             FileReference("manifest", "config.pb")));
+
+  builder.Add(DeviceUseCase{DeviceCategory::kGpuHighTier, "proofreader"},
+              "explicit_solution");
+  builder.Add(DeviceUseCase{DeviceCategory::kGpuHighTier, "prompt_api"},
+              "future_enum_solution");
+
+  auto manifest_component =
+      std::make_unique<ManifestComponentDirectory>(builder.Build());
+  manifest_component->Add("config.pb", proto::SolutionConfig());
+  component_state_.UpdateManifest(std::move(manifest_component));
+
+  usage_tracker_.RaisePriority("proofreader",
+                               UsageTracker::Priority::kUserBlocking);
+  usage_tracker_.RaisePriority("prompt_api",
+                               UsageTracker::Priority::kUserBlocking);
+
+  base::HistogramTester histogram_tester;
+  Startup();
+  EXPECT_TRUE(
+      component_state_.WaitForRegistration(explicit_asset.ToInstallTarget()));
+  EXPECT_TRUE(component_state_.WaitForRegistration(
+      future_enum_asset.ToInstallTarget()));
+
+  base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
+  manifest_broker_state_->GetModels(future.GetCallback());
+  EXPECT_THAT(future.Take(),
+              testing::ElementsAre(testing::AllOf(
+                  testing::Field(&OnDeviceModelControl::ModelInfo::base_model,
+                                 OnDeviceBaseModel::kProofreaderSmallExpert),
+                  testing::Field(&OnDeviceModelControl::ModelInfo::status,
+                                 OnDeviceModelControl::ModelStatus::kReady))));
+
+  histogram_tester.ExpectBucketCount(
+      "OptimizationGuide.OnDeviceModel.InstalledModel",
+      OnDeviceBaseModel::kProofreaderSmallExpert, 1);
+  histogram_tester.ExpectBucketCount(
+      "OptimizationGuide.OnDeviceModel.InstalledModel",
+      OnDeviceBaseModel::kUnknown, 1);
+  histogram_tester.ExpectBucketCount(
+      "OptimizationGuide.OnDeviceModel.InstalledModel",
+      OnDeviceBaseModel::kV3NanoGpu, 0);
+
+  // Update attempt telemetry uses the manifest `model_id` rather than the
+  // arbitrary `asset_id`.
+  component_state_.SendUpdateEvent(explicit_asset.public_key,
+                                   update_client::ComponentState::kUpToDate);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.OnDeviceModelUpdateAttemptOutcome."
+      "ProofreaderSmallExpert",
+      ManifestAssetManager::UpdateAttemptOutcome::kUpToDate, 1);
+
+  // Uninstalling and reinstalling work via manifest `model_id`.
+  manifest_broker_state_->UninstallCapability(
+      OnDeviceBaseModel::kProofreaderSmallExpert);
+  EXPECT_TRUE(component_state_.WaitForUninstall(explicit_asset.public_key));
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.OnDeviceModelUninstallReason."
+      "ProofreaderSmallExpert",
+      Manifest::UninstallReason::kUserRequested, 1);
+
+  manifest_broker_state_->InstallCapability(
+      OnDeviceBaseModel::kProofreaderSmallExpert);
+  EXPECT_TRUE(
+      component_state_.WaitForRegistration(explicit_asset.ToInstallTarget()));
+}
+
 class TestModelControlObserver : public OnDeviceModelControl::Observer {
  public:
   // OnDeviceModelControl::Observer:
@@ -2185,6 +2294,11 @@ TEST_F(ManifestAssetManagerTest, ModelInstallStateFromExistingPrefs) {
                base::DictValue()
                    .Set("asset_id", "gemma4_component")
                    .Set("requested_version", "uninstalling"))
+          .Set("reserved_key",
+               base::DictValue()
+                   .Set("asset_id", "proofreader_small_expert_model_component")
+                   .Set("model_id", 1)
+                   .Set("requested_version", "1.0"))
           .Set("adapt_key", base::DictValue()
                                 .Set("asset_id", "compose_adaptation_component")
                                 .Set("requested_version", "1.0")));
@@ -2201,6 +2315,10 @@ TEST_F(ManifestAssetManagerTest, ModelInstallStateFromExistingPrefs) {
   EXPECT_EQ(ModelInstallState::kNeverInstalled,
             ManifestAssetManager::GetModelInstallState(
                 prefs, OnDeviceBaseModel::kGemma4));
+  // Reserved proto enum values (1..4) are ignored and fall back to `asset_id`.
+  EXPECT_EQ(ModelInstallState::kInstalled,
+            ManifestAssetManager::GetModelInstallState(
+                prefs, OnDeviceBaseModel::kProofreaderSmallExpert));
   EXPECT_EQ(ModelInstallState::kNeverInstalled,
             ManifestAssetManager::GetModelInstallState(
                 prefs, OnDeviceBaseModel::kUnknown));
@@ -2594,7 +2712,8 @@ TEST_P(ManifestAssetManagerDemandedInstallStagingSpaceTest,
   const std::string registration_histogram =
       base::StrCat({"OptimizationGuide.ModelExecution."
                     "OnDeviceModelInstalledAtRegistrationTime.",
-                    ConvertComponentKeyToUmaModelName(asset.asset_id)});
+                    ConvertBaseModelToUmaModelName(
+                        ConvertComponentKeyToEnum(asset.asset_id))});
   if (test_case.expect_recorded) {
     ASSERT_TRUE(base::test::RunUntil([&]() {
       return histogram_tester.GetBucketCount(

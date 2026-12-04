@@ -31,6 +31,10 @@ namespace optimization_guide {
 
 namespace {
 
+// TODO(crbug.com/582309438): Pass `OnDeviceBaseModel` directly on
+// `mojom::ModelSolutionConfig` from `ManifestSolutionFactory` instead of
+// string-matching `base_model_name` via `ConvertComponentKeyToEnum()`, keeping
+// `model_versions`'s `base_model_name` unchanged for MQLS telemetry.
 OnDeviceBaseModel GetBaseModelFromVersions(
     const proto::OnDeviceModelVersions& versions) {
   return ConvertComponentKeyToEnum(versions.on_device_model_service_version()
