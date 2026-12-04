@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/new_tab_page/modules/v2/launchpad/launchpad_page_handler.h"
+#include "chrome/browser/ui/webui/launchpad/launchpad_page_handler.h"
 
 #include <algorithm>
 #include <memory>
@@ -189,7 +189,7 @@ void LaunchpadPageHandler::OpenUrlsInTabGroup(
   // `OpenURL` may shift previously opened tabs (e.g., in Split View) and
   // `AddToNewGroup` may move tabs past an existing group. Use
   // `PAGE_TRANSITION_AUTO_BOOKMARK` so opened tabs append cleanly rather than
-  // inheriting the active NTP tab's group or split contiguity.
+  // inheriting the active tab's group or split contiguity.
   std::vector<base::WeakPtr<content::WebContents>> opened_contents;
   opened_contents.reserve(web_urls.size());
   for (const GURL& url : web_urls) {

@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_NEW_TAB_PAGE_MODULES_V2_LAUNCHPAD_LAUNCHPAD_PAGE_HANDLER_H_
-#define CHROME_BROWSER_NEW_TAB_PAGE_MODULES_V2_LAUNCHPAD_LAUNCHPAD_PAGE_HANDLER_H_
+#ifndef CHROME_BROWSER_UI_WEBUI_LAUNCHPAD_LAUNCHPAD_PAGE_HANDLER_H_
+#define CHROME_BROWSER_UI_WEBUI_LAUNCHPAD_LAUNCHPAD_PAGE_HANDLER_H_
 
 #include <memory>
 #include <string>
@@ -23,10 +23,10 @@ namespace content {
 class WebContents;
 }  // namespace content
 
-// Browser-side Mojo handler for the NTP Launchpad widget. Wraps
-// `launchpad::LaunchpadService` to serve tasks and generation metadata, push
-// `launchpad::mojom::Page` observer updates, invoke AutoBrowse task actuation,
-// and handle safe tab-group opening.
+// Browser-side Mojo handler shared by trusted Launchpad WebUIs (e.g., NTP
+// Launchpad widget and Context Hub). Wraps `launchpad::LaunchpadService` to
+// serve tasks and generation metadata, push `launchpad::mojom::Page` observer
+// updates, invoke AutoBrowse task actuation, and handle safe tab-group opening.
 class LaunchpadPageHandler : public launchpad::mojom::PageHandler {
  public:
   LaunchpadPageHandler(
@@ -56,4 +56,4 @@ class LaunchpadPageHandler : public launchpad::mojom::PageHandler {
   std::unique_ptr<ServiceObserver> service_observer_;
 };
 
-#endif  // CHROME_BROWSER_NEW_TAB_PAGE_MODULES_V2_LAUNCHPAD_LAUNCHPAD_PAGE_HANDLER_H_
+#endif  // CHROME_BROWSER_UI_WEBUI_LAUNCHPAD_LAUNCHPAD_PAGE_HANDLER_H_

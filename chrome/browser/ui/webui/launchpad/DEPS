@@ -1,0 +1,5 @@
+specific_include_rules = {
+  "launchpad_page_handler_unittest\\.cc": [
+    "+components/personal_context/proto",
+  ],
+}
