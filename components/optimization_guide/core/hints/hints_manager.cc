@@ -1743,24 +1743,33 @@ void HintsManager::OnReadyToInvokeRegisteredCallbacks(
     return;
   }
 
-  for (auto& opt_type_and_callbacks : callbacks_it->second) {
-    proto::OptimizationType opt_type = opt_type_and_callbacks.first;
-
-    for (auto& callback : opt_type_and_callbacks.second) {
-      OptimizationMetadata metadata;
-      OptimizationTypeDecision type_decision =
-          CanApplyOptimization(navigation_url, opt_type, &metadata);
-      OptimizationGuideDecision decision =
-          GetOptimizationGuideDecisionFromOptimizationTypeDecision(
-              type_decision);
-      base::UmaHistogramEnumeration(
-          base::StrCat({"OptimizationGuide.ApplyDecision.",
-                        GetStringNameForOptimizationType(opt_type)}),
-          type_decision);
-      std::move(callback).Run(decision, metadata);
+  // Evaluate decisions and gather bound callbacks before erasing the entry and
+  // invoking them, so callbacks see a consistent decision snapshot and cannot
+  // invalidate `registered_callbacks_` iterators.
+  std::vector<base::OnceClosure> closures;
+  for (auto& [opt_type, callbacks] : callbacks_it->second) {
+    if (callbacks.empty()) {
+      continue;
+    }
+    OptimizationMetadata metadata;
+    OptimizationTypeDecision type_decision =
+        CanApplyOptimization(navigation_url, opt_type, &metadata);
+    OptimizationGuideDecision decision =
+        GetOptimizationGuideDecisionFromOptimizationTypeDecision(type_decision);
+    const std::string histogram_name =
+        base::StrCat({"OptimizationGuide.ApplyDecision.",
+                      GetStringNameForOptimizationType(opt_type)});
+    for (auto& callback : callbacks) {
+      base::UmaHistogramEnumeration(histogram_name, type_decision);
+      closures.push_back(
+          base::BindOnce(std::move(callback), decision, metadata));
     }
   }
   registered_callbacks_.erase(callbacks_it);
+
+  for (auto& closure : closures) {
+    std::move(closure).Run();
+  }
 }
 
 bool HintsManager::HasOptimizationTypeToFetchFor() {

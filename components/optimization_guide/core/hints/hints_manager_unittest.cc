@@ -15,6 +15,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/to_string.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
@@ -3053,6 +3054,135 @@ TEST_F(HintsManagerFetchingTest,
   hints_manager()->OnNavigationFinish({url_with_url_keyed_hint()});
 
   RunUntilIdle();
+}
+
+TEST_F(HintsManagerFetchingTest, CanApplyOptimizationAsyncReentrancy) {
+  base::CommandLine::ForCurrentProcess()->AppendSwitch(
+      kDisableCheckingUserPermissionsForTestingSwitch);
+  hints_manager()->RegisterOptimizationTypes({
+      proto::RESOURCE_LOADING,
+      proto::PERFORMANCE_HINTS,
+      proto::COMPRESS_PUBLIC_IMAGES,
+      proto::LOADING_PREDICTOR,
+  });
+  InitializeWithDefaultConfig("1.0.0.0");
+
+  const GURL url("https://m.example.com/");
+  const GURL other_url_before("https://a.example.com/");
+  const GURL other_url_after("https://z.example.com/");
+
+  int initial_count = 0;
+  int other_before_count = 0;
+  int reentrant_same_url_count = 0;
+  int reentrant_other_url_count = 0;
+
+  hints_manager()->CanApplyOptimizationAsync(
+      other_url_before, proto::COMPRESS_PUBLIC_IMAGES,
+      base::BindLambdaForTesting([&](OptimizationGuideDecision decision,
+                                     const OptimizationMetadata& metadata) {
+        EXPECT_EQ(OptimizationGuideDecision::kFalse, decision);
+        ++other_before_count;
+      }));
+
+  // PERFORMANCE_HINTS (6) runs before COMPRESS_PUBLIC_IMAGES (8), so mutating
+  // `registered_callbacks_` in this callback executes while both the inner
+  // callback vector and outer optimization-type map still have pending entries.
+  hints_manager()->CanApplyOptimizationAsync(
+      url, proto::PERFORMANCE_HINTS,
+      base::BindLambdaForTesting([&](OptimizationGuideDecision decision,
+                                     const OptimizationMetadata& metadata) {
+        EXPECT_EQ(OptimizationGuideDecision::kFalse, decision);
+        ++initial_count;
+
+        hints_manager()->OnNavigationFinish({other_url_before, url});
+        for (proto::OptimizationType type :
+             {proto::RESOURCE_LOADING, proto::PERFORMANCE_HINTS,
+              proto::LOADING_PREDICTOR}) {
+          hints_manager()->CanApplyOptimizationAsync(
+              url, type,
+              base::BindLambdaForTesting(
+                  [&](OptimizationGuideDecision new_decision,
+                      const OptimizationMetadata& new_metadata) {
+                    EXPECT_EQ(OptimizationGuideDecision::kFalse, new_decision);
+                    ++reentrant_same_url_count;
+                  }));
+        }
+        hints_manager()->CanApplyOptimizationAsync(
+            other_url_after, proto::COMPRESS_PUBLIC_IMAGES,
+            base::BindLambdaForTesting(
+                [&](OptimizationGuideDecision new_decision,
+                    const OptimizationMetadata& new_metadata) {
+                  EXPECT_EQ(OptimizationGuideDecision::kFalse, new_decision);
+                  ++reentrant_other_url_count;
+                }));
+      }));
+
+  hints_manager()->CanApplyOptimizationAsync(
+      url, proto::PERFORMANCE_HINTS,
+      base::BindLambdaForTesting([&](OptimizationGuideDecision decision,
+                                     const OptimizationMetadata& metadata) {
+        EXPECT_EQ(OptimizationGuideDecision::kFalse, decision);
+        ++initial_count;
+      }));
+
+  hints_manager()->CanApplyOptimizationAsync(
+      url, proto::COMPRESS_PUBLIC_IMAGES,
+      base::BindLambdaForTesting([&](OptimizationGuideDecision decision,
+                                     const OptimizationMetadata& metadata) {
+        EXPECT_EQ(OptimizationGuideDecision::kFalse, decision);
+        ++initial_count;
+      }));
+
+  hints_manager()->OnNavigationFinish({url});
+
+  EXPECT_EQ(3, initial_count);
+  EXPECT_EQ(1, other_before_count);
+  EXPECT_EQ(0, reentrant_same_url_count);
+  EXPECT_EQ(0, reentrant_other_url_count);
+
+  hints_manager()->OnNavigationFinish({url, other_url_after});
+
+  EXPECT_EQ(3, initial_count);
+  EXPECT_EQ(1, other_before_count);
+  EXPECT_EQ(3, reentrant_same_url_count);
+  EXPECT_EQ(1, reentrant_other_url_count);
+}
+
+TEST_F(
+    HintsManagerFetchingTest,
+    CanApplyOptimizationAsyncCallbackMutatesHintsDoesNotAffectRemainingCallbacks) {
+  base::CommandLine::ForCurrentProcess()->AppendSwitch(
+      kDisableCheckingUserPermissionsForTestingSwitch);
+  hints_manager()->RegisterOptimizationTypes(
+      {proto::PERFORMANCE_HINTS, proto::COMPRESS_PUBLIC_IMAGES});
+  InitializeWithDefaultConfig("1.0.0.0");
+
+  const GURL url("https://example.com/");
+  int first_cb_count = 0;
+  int second_cb_count = 0;
+
+  hints_manager()->CanApplyOptimizationAsync(
+      url, proto::PERFORMANCE_HINTS,
+      base::BindLambdaForTesting([&](OptimizationGuideDecision decision,
+                                     const OptimizationMetadata& metadata) {
+        EXPECT_EQ(OptimizationGuideDecision::kTrue, decision);
+        ++first_cb_count;
+        hints_manager()->ClearFetchedHints();
+      }));
+
+  hints_manager()->CanApplyOptimizationAsync(
+      url, proto::COMPRESS_PUBLIC_IMAGES,
+      base::BindLambdaForTesting([&](OptimizationGuideDecision decision,
+                                     const OptimizationMetadata& metadata) {
+        EXPECT_EQ(OptimizationGuideDecision::kTrue, decision);
+        ++second_cb_count;
+      }));
+
+  hints_manager()->AddHintWithMultipleOptimizationsForTesting(
+      url, {proto::PERFORMANCE_HINTS, proto::COMPRESS_PUBLIC_IMAGES});
+
+  EXPECT_EQ(1, first_cb_count);
+  EXPECT_EQ(1, second_cb_count);
 }
 
 TEST_F(HintsManagerFetchingTest, NewOptTypeRegisteredClearsHintCache) {
