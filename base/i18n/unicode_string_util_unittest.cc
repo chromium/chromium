@@ -16,6 +16,7 @@
 #include "base/i18n/unicodestring.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
+#include "base/third_party/icu/icu_utf.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/icu/source/common/unicode/normalizer2.h"
 #include "third_party/icu/source/common/unicode/uchar.h"
@@ -484,5 +485,77 @@ TEST(UnicodeStringUtilTest, TruncateUTF16ToCodeUnitSize_EmbeddedNul) {
   EXPECT_EQ(TruncateUTF16ToCodeUnitSize(kWithNul, 4),
             base::MakeStringViewWithNulChars(u"a\0\U0001F600"));
 }
+
+TEST(UnicodeStringUtilTest, IsUnicodeDefaultIgnorableCodePoint) {
+  // Default ignorable code points, in the BMP and above it.
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0x00AD));  // SOFT HYPHEN
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0x034F));  // CGJ
+  // HANGUL CHOSEONG FILLER
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0x115F));
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0x180B));  // MONGOLIAN FVS1
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0x200B));  // ZERO WIDTH SPACE
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0x200C));  // ZWNJ
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0x200D));  // ZWJ
+  // LEFT-TO-RIGHT MARK
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0x200E));
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0x2060));  // WORD JOINER
+  // Unassigned, reserved
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0x2065));
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0x3164));  // HANGUL FILLER
+  // VARIATION SELECTOR-16
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0xFE0F));
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0xFEFF));  // ZWNBSP (BOM)
+  // HALFWIDTH HANGUL FILLER
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0xFFA0));
+  // SHORTHAND FORMAT LETTER OVERLAP and MUSICAL SYMBOL BEGIN BEAM.
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0x1BCA0));
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0x1D173));
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0xE0001));  // LANGUAGE TAG
+  // VARIATION SELECTOR-17
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0xE0100));
+  // Unassigned, reserved
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(0xE0FFF));
+
+  // Code points that are not default ignorable, including format characters
+  // (Cf) that are visible, such as U+0600 and U+FFF9.
+  EXPECT_FALSE(IsUnicodeDefaultIgnorableCodePoint(U'a'));
+  EXPECT_FALSE(IsUnicodeDefaultIgnorableCodePoint(U' '));
+  EXPECT_FALSE(IsUnicodeDefaultIgnorableCodePoint(0x00A0));  // NO-BREAK SPACE
+  // COMBINING GRAVE ACCENT
+  EXPECT_FALSE(IsUnicodeDefaultIgnorableCodePoint(0x0300));
+  // ARABIC NUMBER SIGN
+  EXPECT_FALSE(IsUnicodeDefaultIgnorableCodePoint(0x0600));
+  // IDEOGRAPHIC SPACE
+  EXPECT_FALSE(IsUnicodeDefaultIgnorableCodePoint(0x3000));
+  // INTERLINEAR ANNOTATION ANCHOR.
+  EXPECT_FALSE(IsUnicodeDefaultIgnorableCodePoint(0xFFF9));
+  EXPECT_FALSE(IsUnicodeDefaultIgnorableCodePoint(0x10FFFF));  // Noncharacter
+
+  // Surrogates and values that are not code points.
+  EXPECT_FALSE(IsUnicodeDefaultIgnorableCodePoint(0xD800));
+  EXPECT_FALSE(IsUnicodeDefaultIgnorableCodePoint(0xDFFF));
+  EXPECT_FALSE(IsUnicodeDefaultIgnorableCodePoint(0x110000));
+  EXPECT_FALSE(IsUnicodeDefaultIgnorableCodePoint(0xFFFFFFFF));
+
+  // Any type wider than eight bits that converts to char32_t is accepted.
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(u'\u200B'));
+  EXPECT_FALSE(IsUnicodeDefaultIgnorableCodePoint(u'a'));
+  EXPECT_FALSE(IsUnicodeDefaultIgnorableCodePoint(u' '));
+  // NO-BREAK SPACE
+  EXPECT_FALSE(IsUnicodeDefaultIgnorableCodePoint(u'\u00A0'));
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(U'\U000E0001'));
+  EXPECT_TRUE(IsUnicodeDefaultIgnorableCodePoint(base_icu::UChar32{0xE0001}));
+  EXPECT_FALSE(IsUnicodeDefaultIgnorableCodePoint(base_icu::UChar32{-1}));
+}
+
+template <typename T>
+concept CanCheckUnicodeDefaultIgnorable =
+    requires(T c) { IsUnicodeDefaultIgnorableCodePoint(c); };
+static_assert(CanCheckUnicodeDefaultIgnorable<char16_t>);
+static_assert(CanCheckUnicodeDefaultIgnorable<char32_t>);
+static_assert(CanCheckUnicodeDefaultIgnorable<base_icu::UChar32>);
+static_assert(!CanCheckUnicodeDefaultIgnorable<char>);
+static_assert(!CanCheckUnicodeDefaultIgnorable<unsigned char>);
+static_assert(!CanCheckUnicodeDefaultIgnorable<std::u16string_view>);
 
 }  // namespace base::i18n
