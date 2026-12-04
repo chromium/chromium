@@ -1883,6 +1883,7 @@ TEST_F(TranslateManagerTest, DoTranslatePagePDF) {
   // Expect that OnPdfTranslationRequested is called on the mock client.
   EXPECT_CALL(mock_translate_client_, OnPdfTranslationRequested()).Times(1);
 
+  base::HistogramTester histogram_tester;
   // Calling TranslatePage should trigger the script request.
   translate_manager_->GetLanguageState()->LanguageDetermined("fr", true);
   translate_manager_->TranslatePage("fr", "en", false);
@@ -1901,6 +1902,10 @@ TEST_F(TranslateManagerTest, DoTranslatePagePDF) {
             expected_source);
   EXPECT_EQ(translate_manager_->GetLanguageState()->pending_target_language(),
             expected_target);
+  histogram_tester.ExpectUniqueSample("Translate.PDF.SourceLanguage",
+                                      base::HashMetricName("fr"), 1);
+  histogram_tester.ExpectUniqueSample("Translate.PDF.TargetLanguage",
+                                      base::HashMetricName("en"), 1);
 }
 
 TEST_F(TranslateManagerTest, DoTranslatePagePDF_ReadingModeOpen) {
@@ -1940,6 +1945,7 @@ TEST_F(TranslateManagerTest, DoTranslatePagePDF_ReadingModeOpen) {
   // closing Reading Mode reverts the translation.
   EXPECT_CALL(mock_translate_client_, OnPdfTranslationRequested()).Times(1);
 
+  base::HistogramTester histogram_tester;
   translate_manager_->GetLanguageState()->LanguageDetermined("fr", true);
   translate_manager_->TranslatePage("fr", "en", false);
 
@@ -1949,6 +1955,10 @@ TEST_F(TranslateManagerTest, DoTranslatePagePDF_ReadingModeOpen) {
   EXPECT_FALSE(translate_manager_->GetLanguageState()
                    ->pending_source_language()
                    .has_value());
+  histogram_tester.ExpectUniqueSample("Translate.PDF.SourceLanguage",
+                                      base::HashMetricName("fr"), 1);
+  histogram_tester.ExpectUniqueSample("Translate.PDF.TargetLanguage",
+                                      base::HashMetricName("en"), 1);
 }
 
 TEST_F(TranslateManagerTest, RevertTranslationTriggersRevertPdfTranslation) {

@@ -547,26 +547,23 @@ void TranslateManager::DoTranslatePage(std::string_view translate_script,
     return;
   }
 
+  const LanguageTag parsed_source =
+      base::i18n::GetLanguageTagFromString(source_lang)
+          .value_or(base::i18n::GetKnownLanguageTag("und"));
+  const LanguageTag parsed_target =
+      base::i18n::GetLanguageTagFromString(target_lang)
+          .value_or(base::i18n::GetKnownLanguageTag("und"));
+  TranslateBrowserMetrics::ReportPdfSourceLanguage(parsed_source.tag_string());
+  TranslateBrowserMetrics::ReportPdfTargetLanguage(parsed_target.tag_string());
+
   if (translate_client_->IsReadingModeOpen()) {
     // Reading Mode already shows the PDF's content, so translate it directly.
     translate_driver_->TranslatePage(page_seq_no_, translate_script,
                                      source_lang, target_lang);
   } else {
     // The PDF is translated once Reading Mode is open and shows its content.
-    std::optional<LanguageTag> parsed_source =
-        base::i18n::GetLanguageTagFromString(source_lang)
-            .value_or(base::i18n::GetKnownLanguageTag("und"));
-    std::optional<LanguageTag> parsed_target =
-        base::i18n::GetLanguageTagFromString(target_lang)
-            .value_or(base::i18n::GetKnownLanguageTag("und"));
-
-    TranslateBrowserMetrics::ReportPdfSourceLanguage(
-        parsed_source->tag_string());
-    TranslateBrowserMetrics::ReportPdfTargetLanguage(
-        parsed_target->tag_string());
-
-    language_state_.SetPendingTranslationLanguages(*parsed_source,
-                                                   *parsed_target);
+    language_state_.SetPendingTranslationLanguages(parsed_source,
+                                                   parsed_target);
   }
   // Notify the client in both cases. See
   // TranslateClient::OnPdfTranslationRequested().
