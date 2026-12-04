@@ -95,7 +95,7 @@ enum IconType {
   kImageCreate = 18,
   kPromptSuggestion = 19,
 };
-// LINT.ThenChange(//tools/metrics/histograms/metadata/new_tab_page/enums.xml:ActionChipIconType)
+// LINT.ThenChange(//third_party/omnibox_proto/suggest_template_info.proto:IconType, //tools/metrics/histograms/metadata/new_tab_page/enums.xml:ActionChipIconType)
 
 // Where to display the secondary text relative to the primary text.
 // Maps to SuggestTemplateInfo.SecondaryTextPlacement in
