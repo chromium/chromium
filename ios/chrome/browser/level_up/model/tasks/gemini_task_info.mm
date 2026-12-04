@@ -54,6 +54,7 @@ class GeminiTaskTabHelper : public web::WebStateUserData<GeminiTaskTabHelper>,
   }
 
   void WebStateDestroyed(web::WebState* web_state) override {
+    web_state->RemoveObserver(this);
     web_state_ = nullptr;
   }
 

@@ -24,6 +24,8 @@
 #import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/url_loading/model/fake_url_loading_browser_agent.h"
+#import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -483,6 +485,48 @@ TEST_F(LevelUpServiceTest, TestGeminiTaskOmittedWhenPageActionMenuDisabled) {
   LevelUpService service_without_gemini(profile_->GetPrefs());
   EXPECT_EQ(nullptr, service_without_gemini.GetTaskInfo(TaskType::kGemini));
   EXPECT_FALSE(service_without_gemini.GetTasks().contains(TaskType::kGemini));
+}
+
+// Tests that closing all WebStates before `PageLoaded` fires does not crash
+// when `GeminiTaskTabHelper` is destroyed during `WebState` teardown.
+TEST_F(LevelUpServiceTest,
+       GeminiTaskTabHelperDestroyedBeforePageLoadDoesNotCrash) {
+  auto browser = std::make_unique<TestBrowser>(profile_.get());
+  UrlLoadingNotifierBrowserAgent::CreateForBrowser(browser.get());
+  FakeUrlLoadingBrowserAgent::InjectForBrowser(browser.get());
+  browser->GetWebStateList()->InsertWebState(
+      std::make_unique<web::FakeWebState>(),
+      WebStateList::InsertionParams::Automatic().Activate());
+
+  const TaskInfo* task_info = service_->GetTaskInfo(TaskType::kGemini);
+  ASSERT_NE(task_info, nullptr);
+  task_info->GetNavigationAction().Run(/*dispatcher=*/nil, browser.get());
+
+  CloseAllWebStates(*browser->GetWebStateList(),
+                    WebStateList::ClosingReason::kDefault);
+  EXPECT_TRUE(browser->GetWebStateList()->empty());
+}
+
+// Tests that closing all WebStates before `PageLoaded` fires does not crash
+// when `LensWebsiteSearchTaskTabHelper` is destroyed during `WebState`
+// teardown.
+TEST_F(LevelUpServiceTest,
+       LensWebsiteSearchTaskTabHelperDestroyedBeforePageLoadDoesNotCrash) {
+  auto browser = std::make_unique<TestBrowser>(profile_.get());
+  UrlLoadingNotifierBrowserAgent::CreateForBrowser(browser.get());
+  FakeUrlLoadingBrowserAgent::InjectForBrowser(browser.get());
+  browser->GetWebStateList()->InsertWebState(
+      std::make_unique<web::FakeWebState>(),
+      WebStateList::InsertionParams::Automatic().Activate());
+
+  const TaskInfo* task_info =
+      service_->GetTaskInfo(TaskType::kLensWebsiteSearch);
+  ASSERT_NE(task_info, nullptr);
+  task_info->GetNavigationAction().Run(/*dispatcher=*/nil, browser.get());
+
+  CloseAllWebStates(*browser->GetWebStateList(),
+                    WebStateList::ClosingReason::kDefault);
+  EXPECT_TRUE(browser->GetWebStateList()->empty());
 }
 
 }  // namespace
