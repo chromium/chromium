@@ -24,6 +24,10 @@
 
 namespace remoting {
 
+// Default production Crashpad upload endpoint.
+inline constexpr char kDefaultCrashpadUploadUrl[] =
+    "https://clients2.google.com/cr/report";
+
 // Maximum length (excluding trailing NUL) of a Crashpad upload URL override,
 // matching base::win::RegKey::ReadValue's 1024-wchar limit on Windows.
 inline constexpr size_t kMaxCrashpadUploadUrlChars = 1023;

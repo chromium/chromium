@@ -32,6 +32,8 @@ if (is_linux || is_win) {
     ]
     if (is_linux) {
       sources += [
+        "crashpad_config_posix.cc",
+        "crashpad_config_posix.h",
         "crashpad_linux.cc",
         "crashpad_linux.h",
       ]

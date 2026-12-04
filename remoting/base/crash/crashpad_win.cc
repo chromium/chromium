@@ -46,8 +46,6 @@ namespace {
 
 constexpr wchar_t kChromotingCrashpadHandler[] =
     L"remoting_crashpad_handler.exe";
-constexpr char kDefaultCrashpadUploadUrl[] =
-    "https://clients2.google.com/cr/report";
 
 int __cdecl OnWindowProcedureException(EXCEPTION_POINTERS* exinfo) {
   crashpad::CrashpadClient::DumpAndCrash(exinfo);

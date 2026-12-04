@@ -5,28 +5,19 @@
 #ifndef REMOTING_BASE_CRASH_CRASHPAD_LINUX_H_
 #define REMOTING_BASE_CRASH_CRASHPAD_LINUX_H_
 
-#include <stddef.h>
 #include <sys/types.h>
-
-#include <optional>
-#include <string>
 
 #include "base/files/file_path.h"
 #include "base/files/scoped_file.h"
+#include "remoting/base/crash/crashpad_config_posix.h"
 
 namespace remoting {
 
 inline constexpr char kCrashpadConfigFileName[] = "crashpad.json";
-inline constexpr char kCrashpadUploadUrlKey[] = "upload_url";
-inline constexpr char kCrashpadDisableRateLimitKey[] = "disable_rate_limit";
-inline constexpr size_t kMaxCrashpadConfigBytes = 16 * 1024;
 
 class CrashpadLinux {
  public:
-  struct Config {
-    std::optional<std::string> upload_url;
-    bool disable_rate_limit = false;
-  };
+  using Config = CrashpadConfig;
 
   CrashpadLinux() = delete;
   CrashpadLinux(const CrashpadLinux&) = delete;
@@ -59,8 +50,6 @@ class CrashpadLinux {
   // files are logged and ignored.
   static Config ReadConfig();
 
-  static Config ReadConfigFileForTesting(const base::FilePath& path,
-                                         uid_t expected_owner_uid);
   // Overrides the config path returned by `GetConfigFilePath()` and relaxes
   // the trusted config owner in `ReadConfig()` from UID 0 to `geteuid()`. Pass
   // an empty path to clear the override.
