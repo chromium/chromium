@@ -11,12 +11,14 @@
 #include "components/viz/common/surfaces/tracked_element_rects.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/web/web_plugin.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_scroll_container.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_scroll_into_view_options.h"
 #include "third_party/blink/renderer/core/css/css_selector.h"
 #include "third_party/blink/renderer/core/css/css_style_declaration.h"
 #include "third_party/blink/renderer/core/dom/column_pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/dom_implementation.h"
 #include "third_party/blink/renderer/core/dom/dom_token_list.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
@@ -29,6 +31,7 @@
 #include "third_party/blink/renderer/core/editing/testing/editing_test_base.h"
 #include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/exported/web_plugin_container_impl.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
@@ -43,11 +46,13 @@
 #include "third_party/blink/renderer/core/style/computed_style_base_constants.h"
 #include "third_party/blink/renderer/core/style/computed_style_constants.h"
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "ui/accessibility/ax_enums.mojom-blink.h"
+#include "v8/include/v8-local-handle.h"
 
 namespace blink {
 
@@ -2001,6 +2006,88 @@ TEST_F(ElementTest, ShadowRootAdoptedStyleSheetsUseCounter) {
       "</div></body>");
   EXPECT_TRUE(
       GetDocument().IsUseCounted(WebFeature::kShadowRootAdoptedStyleSheets));
+}
+
+TEST_F(ElementTest, ShadowRootAdoptedStyleSheetsNotResolvedForSVGUse) {
+  ScopedShadowRootAdoptedStyleSheetForTest scoped_feature(true);
+
+  LocalFrame* const frame = &GetFrame();
+  v8::Isolate* const isolate = ToIsolate(frame);
+  v8::HandleScope handle_scope(isolate);
+  DOMWrapperWorld& main_world = DOMWrapperWorld::MainWorld(isolate);
+  ASSERT_TRUE(ToV8ContextMaybeEmpty(frame, main_world).IsEmpty());
+
+  // Parse the clonable declarative shadow host in a frameless document so the
+  // active frame's main-world context remains uninitialized.
+  Document* inert_doc = GetDocument().implementation().createHTMLDocument();
+  ASSERT_TRUE(inert_doc);
+  ASSERT_TRUE(inert_doc->body());
+  inert_doc->body()->SetHTMLUnsafeWithoutTrustedTypes(
+      "<div id='host'>"
+      "<template shadowrootmode='open' shadowrootclonable "
+      "shadowrootadoptedstylesheets='data:text/css,span{color:rgb(0, 128, 0)}'>"
+      "<span>sample</span>"
+      "</template>"
+      "</div>");
+  Element* host = inert_doc->getElementById(AtomicString("host"));
+  ASSERT_TRUE(host);
+  ASSERT_TRUE(host->GetShadowRoot());
+  ASSERT_FALSE(host->GetShadowRoot()->HasAdoptedStyleSheets());
+  ASSERT_EQ(AtomicString("data:text/css,span{color:rgb(0, 128, 0)}"),
+            host->GetShadowRoot()->AdoptedStylesheetsAttributeValue());
+
+  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(
+      "<svg>"
+      "<g id='target'><rect width='10' height='10'/></g>"
+      "<use id='use_el' href='#target'></use>"
+      "</svg>");
+  Element* target = GetElementById("target");
+  ASSERT_TRUE(target);
+  Node* adopted_node = GetDocument().adoptNode(host, ASSERT_NO_EXCEPTION);
+  ASSERT_EQ(adopted_node, host);
+  target->AppendChild(host);
+  ASSERT_TRUE(ToV8ContextMaybeEmpty(frame, main_world).IsEmpty());
+
+  // Building the <use> shadow tree during style and layout runs under
+  // ScriptForbiddenScope and must not initialize the main-world V8 context.
+  UpdateAllLifecyclePhasesForTest();
+  Element* use_el = GetElementById("use_el");
+  ASSERT_TRUE(use_el);
+  ASSERT_TRUE(use_el->GetShadowRoot());
+  EXPECT_TRUE(use_el->GetShadowRoot()->HasChildren());
+  EXPECT_TRUE(ToV8ContextMaybeEmpty(frame, main_world).IsEmpty());
+
+  EXPECT_FALSE(use_el->GetShadowRoot()->getElementById(AtomicString("host")));
+}
+
+TEST_F(ElementTest, ShadowRootAdoptedStyleSheetsAfterV8MemoryPurge) {
+  ScopedShadowRootAdoptedStyleSheetForTest scoped_feature(true);
+
+  auto purged_holder = std::make_unique<DummyPageHolder>(gfx::Size(800, 600));
+  Document& purged_doc = purged_holder->GetDocument();
+  purged_doc.documentElement()->SetHTMLUnsafeWithoutTrustedTypes(
+      "<body><div id='purged_host'>"
+      "<template shadowrootmode='open' shadowrootclonable "
+      "shadowrootadoptedstylesheets='data:text/css,span{color:rgb(0, 128, 0)}'>"
+      "<span>sample</span>"
+      "</template>"
+      "</div></body>");
+  Element* purged_host = purged_doc.getElementById(AtomicString("purged_host"));
+  ASSERT_TRUE(purged_host);
+  purged_holder->GetFrame().ForciblyPurgeV8Memory();
+  ASSERT_TRUE(purged_doc.domWindow());
+  ASSERT_TRUE(purged_doc.domWindow()->GetFrame());
+  ASSERT_TRUE(purged_doc.IsActive());
+  ASSERT_FALSE(ToScriptStateForMainWorld(purged_doc.domWindow()->GetFrame()));
+
+  auto* purged_clone =
+      DynamicTo<Element>(purged_host->cloneNode(/*deep=*/true));
+  ASSERT_TRUE(purged_clone);
+  ASSERT_TRUE(purged_clone->GetShadowRoot());
+  EXPECT_FALSE(purged_clone->GetShadowRoot()->HasAdoptedStyleSheets());
+
+  EXPECT_EQ(AtomicString("data:text/css,span{color:rgb(0, 128, 0)}"),
+            purged_clone->GetShadowRoot()->AdoptedStylesheetsAttributeValue());
 }
 
 TEST_F(ElementTest, AttributeChangedWithInvalidationsIncrementsDOMTreeVersion) {

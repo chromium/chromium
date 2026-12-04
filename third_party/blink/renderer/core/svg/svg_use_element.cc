@@ -32,7 +32,9 @@
 #include "third_party/blink/renderer/core/dom/events/event.h"
 #include "third_party/blink/renderer/core/dom/id_target_observer.h"
 #include "third_party/blink/renderer/core/dom/increment_load_event_delay_count.h"
+#include "third_party/blink/renderer/core/dom/invalidate_node_list_caches_scope.h"
 #include "third_party/blink/renderer/core/dom/node_cloning_data.h"
+#include "third_party/blink/renderer/core/dom/node_traversal.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/dom/xml_document.h"
 #include "third_party/blink/renderer/core/frame/deprecation/deprecation.h"
@@ -431,67 +433,35 @@ String SVGUseElement::title() const {
   return String();
 }
 
-static void PostProcessInstanceTree(SVGElement& target_root,
-                                    SVGElement& instance_root) {
-  DCHECK(!instance_root.isConnected());
-  // We checked this before creating the cloned subtree.
-  DCHECK(!IsDisallowedElement(instance_root));
-  // Associate the roots.
-  instance_root.SetCorrespondingElement(&target_root);
-
-  // The subtrees defined by |target_root| and |instance_root| should be
-  // isomorphic at this point, so we can walk both trees simultaneously to be
-  // able to create the corresponding element mapping.
-  //
-  // We don't walk the target tree element-by-element, and clone each element,
-  // but instead use cloneNode(deep=true). This is an optimization for the
-  // common case where <use> doesn't contain disallowed elements
-  // (ie. <foreignObject>).  Though if there are disallowed elements in the
-  // subtree, we have to remove them. For instance: <use> on <g> containing
-  // <foreignObject> (indirect case).
-  // We do that at the same time as the association back to the corresponding
-  // element is performed to avoid having instance elements in a half-way
-  // inconsistent state.
-  Element* target_element = ElementTraversal::FirstWithin(target_root);
-  Element* instance_element = ElementTraversal::FirstWithin(instance_root);
-  while (target_element) {
-    DCHECK(instance_element);
-    DCHECK(!IsA<SVGElement>(*instance_element) ||
-           !To<SVGElement>(*instance_element).CorrespondingElement());
-    if (IsDisallowedElement(*target_element)) {
-      Element* instance_next = ElementTraversal::NextSkippingChildren(
-          *instance_element, &instance_root);
-      // The subtree is not in the document so this won't generate events that
-      // could mutate the tree.
-      instance_element->parentNode()->RemoveChild(instance_element);
-
-      // Since the target subtree isn't mutated, it can just be traversed in
-      // the normal way (without saving next traversal target).
-      target_element =
-          ElementTraversal::NextSkippingChildren(*target_element, &target_root);
-      instance_element = instance_next;
-    } else {
-      // Set up the corresponding element association.
-      if (auto* svg_instance_element =
-              DynamicTo<SVGElement>(instance_element)) {
-        svg_instance_element->SetCorrespondingElement(
-            To<SVGElement>(target_element));
-      }
-      target_element = ElementTraversal::Next(*target_element, &target_root);
-      instance_element =
-          ElementTraversal::Next(*instance_element, &instance_root);
+static void CloneInstanceTreeChildren(ContainerNode& target,
+                                      ContainerNode& instance) {
+  NodeCloningData data;
+  for (Node& child : NodeTraversal::ChildrenOf(target)) {
+    auto* element = DynamicTo<Element>(child);
+    // Cloning a disallowed HTML subtree could resolve adopted stylesheets or
+    // initialize a script context while style/layout forbids script execution.
+    if (element && IsDisallowedElement(*element)) {
+      continue;
+    }
+    Node* clone = child.Clone(instance.GetDocument(), data, &instance,
+                              /*fallback_registry=*/nullptr);
+    if (auto* svg_element = DynamicTo<SVGElement>(element)) {
+      auto& svg_instance = To<SVGElement>(*clone);
+      svg_instance.SetCorrespondingElement(svg_element);
+      CloneInstanceTreeChildren(*svg_element, svg_instance);
     }
   }
-  DCHECK(!instance_element);
 }
 
 SVGElement* SVGUseElement::CreateInstanceTree(SVGElement& target_root) const {
-  NodeCloningData data{CloneOption::kIncludeDescendants};
-  SVGElement* instance_root = &To<SVGElement>(target_root.CloneWithChildren(
-      data, /*document*/ nullptr, /*append_to*/ nullptr,
-      /*registry*/ nullptr, /*fallback_registry*/ nullptr));
+  InvalidateNodeListCachesScope deferred_invalidation_scope(
+      target_root.GetDocument());
+  NodeCloningData data;
+  auto* instance_root = &To<SVGElement>(
+      target_root.CloneWithoutChildren(data, /*registry=*/nullptr));
+  instance_root->SetCorrespondingElement(&target_root);
+  CloneInstanceTreeChildren(target_root, *instance_root);
   TransferUseWidthAndHeightIfNeeded(*this, *instance_root, target_root);
-  PostProcessInstanceTree(target_root, *instance_root);
   return instance_root;
 }
 

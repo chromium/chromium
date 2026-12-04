@@ -28,6 +28,7 @@
 
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/renderer/bindings/core/v8/module_request.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_css_style_sheet.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_css_style_sheet_init.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_observable_array_css_style_sheet.h"
@@ -68,6 +69,8 @@
 #include "third_party/blink/renderer/core/trustedtypes/trusted_types_names.h"
 #include "third_party/blink/renderer/core/trustedtypes/trusted_types_util.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/size_assertions.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
@@ -421,21 +424,36 @@ HeapVector<Member<CSSStyleSheet>> ShadowRoot::ResolveAdoptedStyleSheets(
   CHECK(RuntimeEnabledFeatures::ShadowRootAdoptedStyleSheetEnabled(
       GetDocument().GetExecutionContext()));
 
-  // Early exit if `domWindow` isn't available. This won't work in contexts such
-  // as `Document.parseHTMLUnsafe`. This is probably fine, as adopted
-  // stylesheets are cleared when moving between documents (so it wouldn't be
-  // able to render the adopted styles anyways). Also,
-  // `Document.parseHTMLUnsafe` cannot execute scripts, so this isn't a
-  // limitation compared to the imperative version.
+  // Early exit if the document is inactive. This won't work in contexts such as
+  // `Document.parseHTMLUnsafe`.
+  // This is probably fine, as adopted stylesheets are cleared when moving
+  // between documents (so it wouldn't be able to render the adopted styles
+  // anyways). Also, `Document.parseHTMLUnsafe` cannot execute scripts, so this
+  // isn't a limitation compared to the imperative version.
   // TODO(448174611): confirm this behavior is correct with the WHATWG.
+  if (!GetDocument().IsActive()) {
+    return {};
+  }
   LocalDOMWindow* window = GetDocument().domWindow();
-  if (!window) {
+  CHECK(window && window->GetFrame());
+
+  // Resolving adopted stylesheets accesses the main-world ScriptState, which
+  // can initialize the WindowProxy. SVG <use> skips disallowed subtrees before
+  // cloning, so it must not resolve adopted stylesheets during style/layout.
+  CHECK(!ScriptForbiddenScope::IsScriptForbidden());
+  CHECK(!ScriptForbiddenScope::WillBeScriptForbidden());
+
+  ScriptState* script_state = ToScriptStateForMainWorld(window->GetFrame());
+  // Context initialization callbacks may synchronously detach the frame,
+  // replace the document, or adopt the shadow host into another document.
+  if (!script_state || !GetDocument().IsActive() ||
+      window->document() != &GetDocument()) {
     return {};
   }
 
-  Modulator* modulator =
-      Modulator::From(ToScriptStateForMainWorld(window->GetFrame()));
-  v8::Isolate* isolate = modulator->GetScriptState()->GetIsolate();
+  Modulator* modulator = Modulator::From(script_state);
+  CHECK(modulator);
+  v8::Isolate* isolate = script_state->GetIsolate();
   CHECK(isolate);
 
   // Several operations below require a HandleScope.

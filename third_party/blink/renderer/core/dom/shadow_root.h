@@ -94,6 +94,10 @@ class CORE_EXPORT ShadowRoot final : public DocumentFragment,
   bool clonable() const { return clonable_; }
   void setClonable(bool clonable) { clonable_ = clonable; }
 
+  // Stores `value` for serialization/cloning and, when `value` is non-empty,
+  // the document is active with an available main-world ScriptState, resolves
+  // and appends matching CSS module stylesheets. Requires script execution to
+  // be allowed in active documents.
   void ProcessAdoptedStylesheetAttribute(AtomicString value);
 
   const AtomicString& AdoptedStylesheetsAttributeValue() const {
