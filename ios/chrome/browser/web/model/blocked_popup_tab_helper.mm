@@ -11,6 +11,8 @@
 
 #import "base/apple/bundle_locations.h"
 #import "base/apple/foundation_util.h"
+#import "base/check.h"
+#import "base/check_op.h"
 #import "base/i18n/number_formatting.h"
 #import "base/memory/raw_ptr.h"
 #import "components/content_settings/core/browser/host_content_settings_map.h"
@@ -22,7 +24,9 @@
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/navigation/referrer.h"
+#import "ios/web/public/web_state.h"
 #import "net/base/apple/url_conversions.h"
 #import "ui/base/l10n/l10n_util.h"
 #import "ui/base/models/image_model.h"
@@ -130,7 +134,10 @@ class BlockPopupInfoBarDelegate : public ConfirmInfoBarDelegate {
 }  // namespace
 
 BlockedPopupTabHelper::BlockedPopupTabHelper(web::WebState* web_state)
-    : web_state_(web_state), infobar_(nullptr) {}
+    : web_state_(web_state), infobar_(nullptr) {
+  CHECK(web_state_);
+  web_state_observation_.Observe(web_state_);
+}
 
 BlockedPopupTabHelper::~BlockedPopupTabHelper() = default;
 
@@ -163,6 +170,30 @@ void BlockedPopupTabHelper::OnManagerWillBeDestroyed(
   DCHECK(scoped_observation_.IsObservingSource(infobar_manager));
   infobar_ = nullptr;
   scoped_observation_.Reset();
+}
+
+void BlockedPopupTabHelper::DidFinishNavigation(
+    web::WebState* web_state,
+    web::NavigationContext* navigation_context) {
+  CHECK_EQ(web_state_, web_state);
+  if (!navigation_context->HasCommitted() ||
+      navigation_context->IsSameDocument()) {
+    return;
+  }
+
+  // Removing the infobar clears `popups_` via `OnInfoBarRemoved()`, but
+  // `popups_` can also be non-empty without an infobar (e.g. if there was no
+  // `InfoBarManager` to show it), so clear it explicitly too.
+  if (infobar_) {
+    infobar_->RemoveSelf();
+  }
+  popups_.clear();
+}
+
+void BlockedPopupTabHelper::WebStateDestroyed(web::WebState* web_state) {
+  CHECK_EQ(web_state_, web_state);
+  web_state_observation_.Reset();
+  web_state_ = nullptr;
 }
 
 void BlockedPopupTabHelper::ShowInfoBar() {

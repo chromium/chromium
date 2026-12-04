@@ -11,6 +11,7 @@
 #import "base/scoped_observation.h"
 #import "components/infobars/core/infobar_manager.h"
 #import "ios/web/public/navigation/referrer.h"
+#import "ios/web/public/web_state_observer.h"
 #import "ios/web/public/web_state_user_data.h"
 #import "url/gurl.h"
 
@@ -21,13 +22,17 @@ class InfoBar;
 }  // namespace infobars
 
 namespace web {
+class NavigationContext;
 class WebState;
 }  // namespace web
 
 // Handles blocked popups. Will display an infobar informing the user and
-// allowing the user to add an exception and navigate to the site.
+// allowing the user to add an exception and navigate to the site. Blocked
+// popups are cleared when a cross-document navigation commits, since they
+// belong to the document that requested them.
 class BlockedPopupTabHelper
     : public infobars::InfoBarManager::Observer,
+      public web::WebStateObserver,
       public web::WebStateUserData<BlockedPopupTabHelper> {
  public:
   explicit BlockedPopupTabHelper(web::WebState* web_state);
@@ -52,6 +57,11 @@ class BlockedPopupTabHelper
   void OnInfoBarRemoved(infobars::InfoBar* infobar, bool animate) override;
   void OnManagerWillBeDestroyed(
       infobars::InfoBarManager* infobar_manager) override;
+
+  // web::WebStateObserver implementation.
+  void DidFinishNavigation(web::WebState* web_state,
+                           web::NavigationContext* navigation_context) override;
+  void WebStateDestroyed(web::WebState* web_state) override;
 
   // Encapsulates information about popup.
   struct Popup {
@@ -95,6 +105,9 @@ class BlockedPopupTabHelper
   base::ScopedObservation<infobars::InfoBarManager,
                           infobars::InfoBarManager::Observer>
       scoped_observation_{this};
+  // Observes `web_state_` to clear blocked popups on navigation.
+  base::ScopedObservation<web::WebState, web::WebStateObserver>
+      web_state_observation_{this};
 };
 
 #endif  // IOS_CHROME_BROWSER_WEB_MODEL_BLOCKED_POPUP_TAB_HELPER_H_

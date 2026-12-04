@@ -20,6 +20,9 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/navigation/referrer.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
+#import "ios/web/public/test/fakes/fake_navigation_manager.h"
+#import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/fakes/fake_web_state_delegate.h"
 #import "ios/web/public/test/navigation_test_util.h"
 #import "ios/web/public/test/web_state_test_util.h"
@@ -46,8 +49,10 @@ class BlockedPopupTabHelperTest : public PlatformTest {
     web_state_->SetKeepRenderProcessAlive(true);
     web_state_->SetDelegate(&web_state_delegate_);
 
-    BlockedPopupTabHelper::CreateForWebState(web_state());
+    // Match the production attach order, so that `InfoBarManagerImpl` observes
+    // navigations before `BlockedPopupTabHelper`.
     InfoBarManagerImpl::CreateForWebState(web_state());
+    BlockedPopupTabHelper::CreateForWebState(web_state());
   }
 
   // Returns true if InfoBarManager is being observed.
@@ -66,6 +71,33 @@ class BlockedPopupTabHelperTest : public PlatformTest {
   }
 
   web::WebState* web_state() { return web_state_.get(); }
+
+  // Returns a `FakeWebState` with an empty `FakeNavigationManager` and a
+  // `BlockedPopupTabHelper`, plus an `InfoBarManagerImpl` if
+  // `with_infobar_manager` is true.
+  std::unique_ptr<web::FakeWebState> CreateFakeWebState(
+      bool with_infobar_manager) {
+    auto fake_web_state = std::make_unique<web::FakeWebState>();
+    fake_web_state->SetBrowserState(profile_.get());
+    fake_web_state->SetNavigationManager(
+        std::make_unique<web::FakeNavigationManager>());
+    if (with_infobar_manager) {
+      InfoBarManagerImpl::CreateForWebState(fake_web_state.get());
+    }
+    BlockedPopupTabHelper::CreateForWebState(fake_web_state.get());
+    return fake_web_state;
+  }
+
+  // Notifies the observers of `fake_web_state` that a navigation finished.
+  void FinishNavigation(web::FakeWebState* fake_web_state,
+                        bool has_committed,
+                        bool is_same_document) {
+    web::FakeNavigationContext context;
+    context.SetWebState(fake_web_state);
+    context.SetHasCommitted(has_committed);
+    context.SetIsSameDocument(is_same_document);
+    fake_web_state->OnNavigationFinished(&context);
+  }
 
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
@@ -178,6 +210,55 @@ TEST_F(BlockedPopupTabHelperTest, ExpirePopupBlockedDuringPendingNavigation) {
   EXPECT_EQ(0U, GetInfobarManager()->infobars().size());
   EXPECT_EQ(0U, GetBlockedPopupTabHelper()->GetBlockedPopupCount());
   EXPECT_FALSE(IsObservingSources());
+}
+
+// Tests that blocked popups and their infobar are cleared when a
+// cross-document navigation commits, even if the infobar does not expire.
+TEST_F(BlockedPopupTabHelperTest, ClearBlockedPopupsOnCommittedNavigation) {
+  // With no committed item, `InfoBarManagerImpl` never expires infobars, so
+  // only `BlockedPopupTabHelper`'s own `WebStateObserver` can clear them.
+  std::unique_ptr<web::FakeWebState> fake_web_state =
+      CreateFakeWebState(/*with_infobar_manager=*/true);
+  BlockedPopupTabHelper* helper =
+      BlockedPopupTabHelper::FromWebState(fake_web_state.get());
+  infobars::InfoBarManager* infobar_manager =
+      InfoBarManagerImpl::FromWebState(fake_web_state.get());
+
+  helper->HandlePopup(GURL("https://target-url"), web::Referrer());
+  ASSERT_EQ(1U, helper->GetBlockedPopupCount());
+  ASSERT_EQ(1U, infobar_manager->infobars().size());
+
+  FinishNavigation(fake_web_state.get(), /*has_committed=*/false,
+                   /*is_same_document=*/false);
+  EXPECT_EQ(1U, helper->GetBlockedPopupCount());
+  EXPECT_EQ(1U, infobar_manager->infobars().size());
+
+  FinishNavigation(fake_web_state.get(), /*has_committed=*/true,
+                   /*is_same_document=*/true);
+  EXPECT_EQ(1U, helper->GetBlockedPopupCount());
+  EXPECT_EQ(1U, infobar_manager->infobars().size());
+
+  FinishNavigation(fake_web_state.get(), /*has_committed=*/true,
+                   /*is_same_document=*/false);
+  EXPECT_EQ(0U, helper->GetBlockedPopupCount());
+  EXPECT_EQ(0U, infobar_manager->infobars().size());
+}
+
+// Tests that blocked popups are cleared when a cross-document navigation
+// commits even if no infobar could be shown for them.
+TEST_F(BlockedPopupTabHelperTest,
+       ClearBlockedPopupsWithoutInfoBarOnCommittedNavigation) {
+  std::unique_ptr<web::FakeWebState> fake_web_state =
+      CreateFakeWebState(/*with_infobar_manager=*/false);
+  BlockedPopupTabHelper* helper =
+      BlockedPopupTabHelper::FromWebState(fake_web_state.get());
+
+  helper->HandlePopup(GURL("https://target-url"), web::Referrer());
+  ASSERT_EQ(1U, helper->GetBlockedPopupCount());
+
+  FinishNavigation(fake_web_state.get(), /*has_committed=*/true,
+                   /*is_same_document=*/false);
+  EXPECT_EQ(0U, helper->GetBlockedPopupCount());
 }
 
 // Tests that an infobar is added to the infobar manager when
