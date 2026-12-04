@@ -1467,6 +1467,10 @@ void ContextualTasksUIBase::GetInitialState(GetInitialStateCallback callback) {
     return;
   }
 
+  if (toolbar_ui_observers_.empty()) {
+    controller->CompletePendingCollapseAnimations();
+  }
+
   auto initial_state = contextual_tasks_toolbar::mojom::InitialState::New();
   mojo::PendingRemote<
       contextual_tasks_toolbar::mojom::ContextualTasksToolbarUIObserver>

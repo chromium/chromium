@@ -383,4 +383,21 @@ void ContextualTasksPermissionController::OnChipCollapseAnimationEnded(
 #endif
 }
 
+void ContextualTasksPermissionController::CompletePendingCollapseAnimations() {
+#if !BUILDFLAG(IS_ANDROID)
+  // `WebUIPermissionChip::OnCollapseAnimationEnded()` is a no-op unless the
+  // chip has `is_animating_ && should_collapse_`, so calling it unconditionally
+  // here only settles in-progress collapse animations and leaves idle or
+  // expanding chips untouched.
+  if (WebUIPermissionChip* request_chip = GetChip(
+          toolbar_ui_api::mojom::LhsChipIdentifier::kPermissionRequest)) {
+    request_chip->OnCollapseAnimationEnded();
+  }
+  if (WebUIPermissionChip* indicator_chip = GetChip(
+          toolbar_ui_api::mojom::LhsChipIdentifier::kPermissionIndicator)) {
+    indicator_chip->OnCollapseAnimationEnded();
+  }
+#endif
+}
+
 }  // namespace contextual_tasks
