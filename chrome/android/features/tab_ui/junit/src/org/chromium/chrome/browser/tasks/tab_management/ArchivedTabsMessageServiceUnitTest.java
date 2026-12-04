@@ -30,7 +30,6 @@ import android.widget.FrameLayout;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -144,9 +143,11 @@ public class ArchivedTabsMessageServiceUnitTest {
         mActivityScenarioRule.getScenario().onActivity(activity -> mActivity = activity);
         mRootView = new FrameLayout(mActivity);
 
+        TabArchiveSettings.setInstanceForTesting(mTabArchiveSettings);
+        ArchivedTabModelOrchestrator.setInstanceForTesting(mArchivedTabModelOrchestrator);
+
         doReturn(TIME_DELTA_DAYS).when(mTabArchiveSettings).getArchiveTimeDeltaDays();
         doReturn(mTabCountSupplier).when(mTabArchiveSettings).getArchivedTabCountSupplier();
-        doReturn(mTabArchiveSettings).when(mArchivedTabModelOrchestrator).getTabArchiveSettings();
         doReturn(mTabCountSupplier).when(mArchivedTabModelOrchestrator).getTabCountSupplier();
         mTabListCoordinatorSupplier.set(mTabListCoordinator);
 
@@ -156,6 +157,7 @@ public class ArchivedTabsMessageServiceUnitTest {
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mProfile.isNativeInitialized()).thenReturn(true);
         when(mProfile.shutdownStarted()).thenReturn(false);
+        when(mProfile.isOffTheRecord()).thenReturn(false);
         when(mArchivedTabModelOrchestrator.getProfile()).thenReturn(mProfile);
         when(mArchivedTabModelOrchestrator.getTabArchiver()).thenReturn(mTabArchiver);
         when(mArchivedTabModelOrchestrator.isTabModelInitialized()).thenReturn(true);
@@ -165,17 +167,12 @@ public class ArchivedTabsMessageServiceUnitTest {
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[0]);
     }
 
-    @After
-    public void tearDown() {
-        ArchivedTabModelOrchestrator.setInstanceForTesting(null);
-    }
-
     private void createArchivedTabsMessageService() {
         mLayoutStateProviderSupplier.set(mLayoutStateProvider);
         mArchivedTabsMessageService =
                 new ArchivedTabsMessageService(
                         mActivity,
-                        mArchivedTabModelOrchestrator,
+                        mProfile,
                         mBrowserControlsStateProvider,
                         mTabContentManager,
                         mRootView,
@@ -378,6 +375,7 @@ public class ArchivedTabsMessageServiceUnitTest {
     public void testOnDropListener_orchestratorDestroyed_resurrects() {
         OnDropOnArchivalMessageCardEventListener onDropObserver =
                 createServiceAndCaptureOnDropListener();
+        mArchivedTabsMessageService.getCustomCardModelForTesting().get(CLICK_HANDLER).run();
 
         when(mArchivedTabModelOrchestrator.isDestroyed()).thenReturn(true);
 
@@ -397,6 +395,7 @@ public class ArchivedTabsMessageServiceUnitTest {
 
         onDropObserver.onDropTab(TAB_ID);
 
+        verify(mArchivedTabsDialogCoordinator).destroy();
         verify(newOrchestrator)
                 .maybeCreateAndInitTabModels(eq(mTabContentManager), any(CipherFactory.class));
         verify(newOrchestrator).acquireLease(LeaseReason.DRAG_TO_ARCHIVE);
@@ -468,10 +467,10 @@ public class ArchivedTabsMessageServiceUnitTest {
     @Test
     public void testOpenArchivedTabsDialog_orchestratorDestroyed_resurrects() {
         createArchivedTabsMessageService();
-        Profile profile = mock(Profile.class);
-        when(profile.isNativeInitialized()).thenReturn(true);
-        when(profile.shutdownStarted()).thenReturn(false);
-        when(mArchivedTabModelOrchestrator.getProfile()).thenReturn(profile);
+        PropertyModel model = mArchivedTabsMessageService.getCustomCardModelForTesting();
+        model.get(CLICK_HANDLER).run();
+        verify(mArchivedTabsDialogCoordinator).show(mOnTabSelectingListener);
+
         when(mArchivedTabModelOrchestrator.isDestroyed()).thenReturn(true);
 
         ArchivedTabModelOrchestrator newOrchestrator = mock(ArchivedTabModelOrchestrator.class);
@@ -491,34 +490,39 @@ public class ArchivedTabsMessageServiceUnitTest {
                 .maybeCreateAndInitTabModels(eq(mTabContentManager), any(CipherFactory.class));
         ArchivedTabModelOrchestrator.setInstanceForTesting(newOrchestrator);
 
-        try {
-            PropertyModel model = mArchivedTabsMessageService.getCustomCardModelForTesting();
-            model.get(CLICK_HANDLER).run();
+        model.get(CLICK_HANDLER).run();
 
-            verify(newOrchestrator)
-                    .maybeCreateAndInitTabModels(eq(mTabContentManager), any(CipherFactory.class));
-            verify(mArchivedTabsDialogCoordinator).destroy();
-            verify(newDialogCoordinator).show(mOnTabSelectingListener);
-        } finally {
-            ArchivedTabModelOrchestrator.setInstanceForTesting(null);
-        }
+        verify(newOrchestrator)
+                .maybeCreateAndInitTabModels(eq(mTabContentManager), any(CipherFactory.class));
+        verify(mArchivedTabsDialogCoordinator).destroy();
+        verify(newDialogCoordinator).show(mOnTabSelectingListener);
     }
 
     @Test
     public void testOpenArchivedTabsDialog_invalidProfile_doesNotOpen() {
         createArchivedTabsMessageService();
-        Profile profile = mock(Profile.class);
-        when(mArchivedTabModelOrchestrator.getProfile()).thenReturn(profile);
-        when(profile.isNativeInitialized()).thenReturn(true);
-        when(profile.shutdownStarted()).thenReturn(true);
+        when(mProfile.isNativeInitialized()).thenReturn(true);
+        when(mProfile.shutdownStarted()).thenReturn(true);
 
         PropertyModel model = mArchivedTabsMessageService.getCustomCardModelForTesting();
         model.get(CLICK_HANDLER).run();
         verify(mArchivedTabsDialogCoordinator, never()).show(any());
 
-        when(profile.isNativeInitialized()).thenReturn(false);
-        when(profile.shutdownStarted()).thenReturn(false);
+        when(mProfile.isNativeInitialized()).thenReturn(false);
+        when(mProfile.shutdownStarted()).thenReturn(false);
         model.get(CLICK_HANDLER).run();
         verify(mArchivedTabsDialogCoordinator, never()).show(any());
+
+        when(mProfile.isNativeInitialized()).thenReturn(true);
+        when(mProfile.isOffTheRecord()).thenReturn(true);
+        model.get(CLICK_HANDLER).run();
+        verify(mArchivedTabsDialogCoordinator, never()).show(any());
+    }
+
+    @Test
+    public void testConstructorDoesNotInstantiateOrchestrator() {
+        ArchivedTabModelOrchestrator.setInstanceForTesting(null);
+        createArchivedTabsMessageService();
+        assertFalse(ArchivedTabModelOrchestrator.isInstantiatedForProfile(mProfile));
     }
 }

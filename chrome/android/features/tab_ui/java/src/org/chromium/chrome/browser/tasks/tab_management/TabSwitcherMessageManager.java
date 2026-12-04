@@ -24,7 +24,6 @@ import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
@@ -328,7 +327,7 @@ public class TabSwitcherMessageManager {
         mArchivedTabsMessageService =
                 new ArchivedTabsMessageService(
                         mActivity,
-                        ArchivedTabModelOrchestrator.getForProfile(mProfile),
+                        mProfile,
                         mBrowserControlsStateProvider,
                         mTabContentManager,
                         mRootView,

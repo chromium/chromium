@@ -18,7 +18,6 @@ import android.widget.FrameLayout;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -38,7 +37,6 @@ import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Features.EnableFeatures;
-import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.bookmarks.TabBookmarker;
@@ -133,7 +131,6 @@ public class TabSwitcherPaneCoordinatorFactoryUnitTest {
     @Mock private Supplier<PaneManager> mPaneManagerSupplier;
     @Mock private Supplier<TabGroupUiActionHandler> mTabGroupUiActionHandlerSupplier;
     @Mock private Supplier<LayoutStateProvider> mLayoutStateProviderSupplier;
-    @Mock private ArchivedTabModelOrchestrator mArchivedTabModelOrchestrator;
     @Mock private TabArchiveSettings mTabArchiveSettings;
     @Mock private TabWindowManager mTabWindowManager;
 
@@ -169,8 +166,7 @@ public class TabSwitcherPaneCoordinatorFactoryUnitTest {
         DataSharingServiceFactory.setForTesting(new TestDataSharingService());
         CollaborationServiceFactory.setForTesting(mCollaborationService);
         TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
-        ArchivedTabModelOrchestrator.setInstanceForTesting(mArchivedTabModelOrchestrator);
-        when(mArchivedTabModelOrchestrator.getTabArchiveSettings()).thenReturn(mTabArchiveSettings);
+        TabArchiveSettings.setInstanceForTesting(mTabArchiveSettings);
         when(mTabArchiveSettings.getArchivedTabCountSupplier())
                 .thenReturn(mArchivedTabCountSupplier);
         when(mCollaborationService.getServiceStatus())
@@ -201,11 +197,6 @@ public class TabSwitcherPaneCoordinatorFactoryUnitTest {
 
         mActivityScenarioRule.getScenario().onActivity(this::onActivityReady);
         BookmarkModel.setInstanceForTesting(mBookmarkModel);
-    }
-
-    @After
-    public void tearDown() {
-        ArchivedTabModelOrchestrator.setInstanceForTesting(null);
     }
 
     private void onActivityReady(Activity activity) {

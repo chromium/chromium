@@ -110,6 +110,7 @@ public class ArchivedTabsMessageService
             };
 
     private final Activity mActivity;
+    private final Profile mProfile;
     private final BrowserControlsStateProvider mBrowserControlsStateProvider;
     private final TabContentManager mTabContentManager;
     private final ViewGroup mRootView;
@@ -140,7 +141,7 @@ public class ArchivedTabsMessageService
 
     private final TabArchiveSettings mTabArchiveSettings;
     private final PropertyModel mModel;
-    private ArchivedTabModelOrchestrator mArchivedTabModelOrchestrator;
+    private @Nullable ArchivedTabModelOrchestrator mArchivedTabModelOrchestrator;
     private @Nullable ArchivedTabsDialogCoordinator mArchivedTabsDialogCoordinator;
     private boolean mMessageSentToQueue;
     private OnTabSelectingListener mOnTabSelectingListener;
@@ -148,7 +149,7 @@ public class ArchivedTabsMessageService
 
     ArchivedTabsMessageService(
             Activity activity,
-            ArchivedTabModelOrchestrator archivedTabModelOrchestrator,
+            Profile profile,
             BrowserControlsStateProvider browserControlStateProvider,
             TabContentManager tabContentManager,
             ViewGroup rootView,
@@ -172,7 +173,7 @@ public class ArchivedTabsMessageService
                 R.layout.archived_tabs_message_card_view,
                 ArchivedTabsCardViewBinder::bind);
         mActivity = activity;
-        mArchivedTabModelOrchestrator = archivedTabModelOrchestrator;
+        mProfile = profile;
         mBrowserControlsStateProvider = browserControlStateProvider;
         mTabContentManager = tabContentManager;
         mRootView = rootView;
@@ -205,7 +206,7 @@ public class ArchivedTabsMessageService
         // of the 2-step IPH.
         mShowTwoStepIph = TabArchiveSettings.getIphShownThisSession();
 
-        mTabArchiveSettings = mArchivedTabModelOrchestrator.getTabArchiveSettings();
+        mTabArchiveSettings = TabArchiveSettings.getInstance();
         mTabArchiveSettings.addObserver(mTabArchiveSettingsObserver);
         mTabCountSupplier = mTabArchiveSettings.getArchivedTabCountSupplier();
         mTabCountSupplier.addSyncObserverAndPostIfNonNull(mTabCountObserver);
@@ -217,9 +218,7 @@ public class ArchivedTabsMessageService
             mTabArchiveSettings.removeObserver(mTabArchiveSettingsObserver);
         }
 
-        if (mArchivedTabsDialogCoordinator != null) {
-            mArchivedTabsDialogCoordinator.destroy();
-        }
+        maybeDestroyArchivedTabsDialog();
 
         mTabListCoordinatorSupplier.removeObserver(mTabListCoordinatorObserver);
         TabListCoordinator tabListCoordinator = mTabListCoordinatorSupplier.get();
@@ -292,20 +291,23 @@ public class ArchivedTabsMessageService
         mMessageSentToQueue = false;
     }
 
-    private boolean ensureOrchestratorInitialized() {
-        Profile profile = mArchivedTabModelOrchestrator.getProfile();
-        if (profile == null || !profile.isNativeInitialized() || profile.shutdownStarted()) {
-            return false;
+    private @Nullable ArchivedTabModelOrchestrator ensureOrchestratorInitialized() {
+        if (!mProfile.isNativeInitialized()
+                || mProfile.shutdownStarted()
+                || mProfile.isOffTheRecord()) {
+            return null;
         }
-        if (mArchivedTabModelOrchestrator.isDestroyed()) {
-            mArchivedTabModelOrchestrator = ArchivedTabModelOrchestrator.getForProfile(profile);
+        if (mArchivedTabModelOrchestrator != null && mArchivedTabModelOrchestrator.isDestroyed()) {
             maybeDestroyArchivedTabsDialog();
         }
-        if (!mArchivedTabModelOrchestrator.isTabModelInitialized()) {
-            mArchivedTabModelOrchestrator.maybeCreateAndInitTabModels(
-                    mTabContentManager, new CipherFactory());
+        ArchivedTabModelOrchestrator orchestrator =
+                mArchivedTabModelOrchestrator != null
+                        ? mArchivedTabModelOrchestrator
+                        : ArchivedTabModelOrchestrator.getForProfile(mProfile);
+        if (!orchestrator.isTabModelInitialized()) {
+            orchestrator.maybeCreateAndInitTabModels(mTabContentManager, new CipherFactory());
         }
-        return true;
+        return orchestrator;
     }
 
     @Contract("null -> false")
@@ -324,10 +326,10 @@ public class ArchivedTabsMessageService
         if (!isTabEligibleForArchive(tab)) {
             return;
         }
-        if (!ensureOrchestratorInitialized()) {
+        ArchivedTabModelOrchestrator orchestrator = ensureOrchestratorInitialized();
+        if (orchestrator == null) {
             return;
         }
-        final ArchivedTabModelOrchestrator orchestrator = mArchivedTabModelOrchestrator;
         Destroyable lease = orchestrator.acquireLease(LeaseReason.DRAG_TO_ARCHIVE);
         orchestrator.runOnTabStateInitialized(
                 () -> archiveDroppedTabWhenInitialized(orchestrator, tabModel, tabId, lease));
@@ -356,11 +358,13 @@ public class ArchivedTabsMessageService
     }
 
     private void openArchivedTabsDialog() {
-        if (!ensureOrchestratorInitialized()) {
+        ArchivedTabModelOrchestrator orchestrator = ensureOrchestratorInitialized();
+        if (orchestrator == null) {
             return;
         }
+        mArchivedTabModelOrchestrator = orchestrator;
         if (mArchivedTabsDialogCoordinator == null) {
-            createArchivedTabsDialogCoordinator();
+            createArchivedTabsDialogCoordinator(orchestrator);
         }
         mTracker.notifyEvent("android_tab_declutter_button_clicked");
         mArchivedTabsDialogCoordinator.show(mOnTabSelectingListener);
@@ -368,11 +372,11 @@ public class ArchivedTabsMessageService
     }
 
     @EnsuresNonNull("mArchivedTabsDialogCoordinator")
-    private void createArchivedTabsDialogCoordinator() {
+    private void createArchivedTabsDialogCoordinator(ArchivedTabModelOrchestrator orchestrator) {
         mArchivedTabsDialogCoordinator =
                 new ArchivedTabsDialogCoordinator(
                         mActivity,
-                        mArchivedTabModelOrchestrator,
+                        orchestrator,
                         mBrowserControlsStateProvider,
                         mTabContentManager,
                         mRootView,
@@ -399,6 +403,7 @@ public class ArchivedTabsMessageService
     }
 
     private void maybeDestroyArchivedTabsDialog() {
+        mArchivedTabModelOrchestrator = null;
         if (mArchivedTabsDialogCoordinator == null) return;
         mArchivedTabsDialogCoordinator.destroy();
         mArchivedTabsDialogCoordinator = null;

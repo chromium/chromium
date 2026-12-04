@@ -142,9 +142,6 @@ specific_include_rules = {
     "+chrome/android/java/src/org/chromium/chrome/browser/searchwidget/SearchBoxDataProvider.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/searchwidget/SearchUiCoordinator.java",
   ],
-  "TabSwitcherMessageManager.*\\.java": [
-    "+chrome/android/java/src/org/chromium/chrome/browser/app/tabmodel/ArchivedTabModelOrchestrator.java",
-  ],
   "TabSwitcherPane(Base|UnitTest)?\\.java": [
     "+chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java",
   ],
@@ -249,9 +246,6 @@ specific_include_rules = {
   ],
   "TabSwitcherMultiWindowTest\\.java": [
     "+chrome/android/javatests/src/org/chromium/chrome/browser/multiwindow/MultiWindowTestHelper.java",
-  ],
-  "TabSwitcherPaneCoordinatorFactoryUnitTest\\.java": [
-    "+chrome/android/java/src/org/chromium/chrome/browser/app/tabmodel/ArchivedTabModelOrchestrator.java",
   ],
   "TabSwitcherPaneCoordinatorUnitTest\\.java": [
     "+components/visited_url_ranking/public/url_grouping",

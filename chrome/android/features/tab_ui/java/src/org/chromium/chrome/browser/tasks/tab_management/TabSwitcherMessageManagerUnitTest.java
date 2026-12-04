@@ -38,7 +38,6 @@ import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
-import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.device_reauth.ReauthenticatorBridge;
@@ -113,7 +112,6 @@ public class TabSwitcherMessageManagerUnitTest {
     @Mock private TabGroupSyncService mTabGroupSyncService;
     @Mock private Supplier<PaneManager> mPaneManagerSupplier;
     @Mock private Supplier<TabGroupUiActionHandler> mTabGroupUiActionHandlerSupplier;
-    @Mock private ArchivedTabModelOrchestrator mArchivedTabModelOrchestrator;
     @Mock private TabArchiveSettings mTabArchiveSettings;
     @Mock private Supplier<LayoutStateProvider> mLayoutStateProviderSupplier;
     @Mock private TabWindowManager mTabWindowManager;
@@ -140,7 +138,7 @@ public class TabSwitcherMessageManagerUnitTest {
 
         TrackerFactory.setTrackerForTests(mTracker);
         TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
-        ArchivedTabModelOrchestrator.setInstanceForTesting(mArchivedTabModelOrchestrator);
+        TabArchiveSettings.setInstanceForTesting(mTabArchiveSettings);
 
         mTab1 = MockTab.createAndInitialize(TAB1_ID, mProfile);
         mTab2 = MockTab.createAndInitialize(TAB2_ID, mProfile);
@@ -155,7 +153,6 @@ public class TabSwitcherMessageManagerUnitTest {
 
         mCurrentTabModelSupplier.set(mTabModel);
         when(mTabArchiveSettings.getArchivedTabCountSupplier()).thenReturn(mTabCountSupplier);
-        when(mArchivedTabModelOrchestrator.getTabArchiveSettings()).thenReturn(mTabArchiveSettings);
 
         ReauthenticatorBridge.setInstanceForTesting(mReauthenticatorBridge);
         mActivityScenarioRule.getScenario().onActivity(this::onActivityReady);
@@ -203,7 +200,6 @@ public class TabSwitcherMessageManagerUnitTest {
         AppHeaderUtils.setAppInDesktopWindowForTesting(false);
         mMessageManager.removeObserver(mMessageUpdateObserver);
         mMessageManager.destroy();
-        ArchivedTabModelOrchestrator.setInstanceForTesting(null);
         assertFalse(mCurrentTabModelSupplier.hasObservers());
     }
 
