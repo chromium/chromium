@@ -27,6 +27,7 @@
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/sync/sync_ui_util.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/hats/trust_safety_sentiment_service.h"
 #include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
@@ -78,14 +79,13 @@ void NotifyBrowserViewCustomEvent(tabs::TabInterface* tab,
   if (!tab) {
     return;
   }
-  ui::ElementContext context =
-      BrowserElements::From(tab->GetBrowserWindowInterface())->GetContext();
-  ui::TrackedElement* const browser_element =
-      ui::ElementTracker::GetElementTracker()->GetUniqueElement(
-          kBrowserViewElementId, context);
-  CHECK(browser_element);
-  ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(browser_element,
-                                                                event_type);
+  BrowserWindowInterface* const bwi = tab->GetBrowserWindowInterface();
+  if (!bwi) {
+    return;
+  }
+  if (auto* const browser_elements = BrowserElements::From(bwi)) {
+    browser_elements->NotifyEvent(kBrowserViewElementId, event_type);
+  }
 }
 
 }  // namespace
@@ -347,6 +347,10 @@ void ClearBrowsingDataHandler::HandleInitialize(const base::ListValue& args) {
   auto initial_period = static_cast<browsing_data::TimePeriod>(
       prefs->GetInteger(browsing_data::prefs::kDeleteTimePeriod));
   RestartCounters(initial_period);
+
+  NotifyBrowserViewCustomEvent(
+      tabs::TabInterface::MaybeGetFromContents(web_ui()->GetWebContents()),
+      browsing_data_important_sites_util::kShowClearBrowsingDataDialogEventId);
 
   ResolveJavascriptCallback(callback_id, base::Value() /* Promise<void> */);
 }

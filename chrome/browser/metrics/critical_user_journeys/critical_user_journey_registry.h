@@ -46,10 +46,12 @@ enum class PrintPreviewJourneySteps {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/critical_user_journeys/enums.xml:PrintPreviewJourneySteps)
 
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
 // LINT.IfChange(ClearBrowsingHistoryJourneySteps)
 enum class ClearBrowsingHistoryJourneySteps {
-  kOpenClearBrowsingDataDialogViaAccelerator = 1,
-  kActivateAppMenuButton = 2,
+  // kOpenClearBrowsingDataDialogViaAccelerator = 1,  // Obsolete.
+  // kActivateAppMenuButton = 2,                      // Obsolete.
   kShowClearBrowsingDataSettingsDialog = 3,
   kClearBrowsingDataHistoryEvent = 4,
   kDismissClearBrowsingDataDialog = 5,

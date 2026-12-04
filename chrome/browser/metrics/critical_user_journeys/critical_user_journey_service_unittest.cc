@@ -15,6 +15,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "chrome/browser/browsing_data/browsing_data_important_sites_util.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_service_factory.h"
@@ -345,7 +346,8 @@ class CriticalUserJourneyProductionJourneysTest : public testing::Test {
 
  protected:
   base::test::ScopedFeatureList feature_list_;
-  content::BrowserTaskEnvironment task_environment_;
+  content::BrowserTaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   TestingProfile profile_;
 };
 
@@ -1358,6 +1360,79 @@ TEST_F(FocusModeCriticalUserJourneyTest,
         1);
     testing::Mock::VerifyAndClearExpectations(mock_hats());
   }
+}
+
+TEST_F(CriticalUserJourneyProductionJourneysTest,
+       ClearBrowsingHistoryJourneyStartsOnDialogOpenNotAppMenu) {
+  ASSERT_TRUE(CriticalUserJourneyServiceFactory::GetForProfile(&profile_));
+
+  base::HistogramTester histograms;
+  constexpr char kStepReached[] =
+      "CriticalUserJourney.ClearBrowsingHistoryJourney.StepReached";
+  constexpr char kResult[] =
+      "CriticalUserJourney.ClearBrowsingHistoryJourney.Result";
+
+  // Activating the App Menu button without opening Delete Browsing Data must
+  // not start or abort the journey.
+  ui::test::TestElement app_menu(kToolbarAppMenuButtonElementId, kTestContext);
+  app_menu.Show();
+  app_menu.Activate();
+  app_menu.Hide();
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  histograms.ExpectTotalCount(kStepReached, 0);
+  histograms.ExpectTotalCount(kResult, 0);
+
+  ui::test::TestElement browser_view(kBrowserViewElementId, kTestContext);
+  browser_view.Show();
+  auto fire_event = [&](ui::CustomElementEventType event) {
+    ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(&browser_view,
+                                                                  event);
+    task_environment_.FastForwardBy(base::Milliseconds(1));
+  };
+
+  // Opening the dialog and deleting history completes the journey.
+  fire_event(
+      browsing_data_important_sites_util::kShowClearBrowsingDataDialogEventId);
+  fire_event(
+      browsing_data_important_sites_util::kClearBrowsingDataHistoryEventId);
+
+  // Dismissing the dialog after the 2s dwell threshold exits as abandoned.
+  fire_event(
+      browsing_data_important_sites_util::kShowClearBrowsingDataDialogEventId);
+  task_environment_.FastForwardBy(base::Seconds(3));
+  fire_event(browsing_data_important_sites_util::
+                 kDismissClearBrowsingDataDialogEventId);
+
+  // Dismissing before 2s records below-dwell abandonment.
+  fire_event(
+      browsing_data_important_sites_util::kShowClearBrowsingDataDialogEventId);
+  fire_event(browsing_data_important_sites_util::
+                 kDismissClearBrowsingDataDialogEventId);
+
+  histograms.ExpectBucketCount(kStepReached, 1, 0);
+  histograms.ExpectBucketCount(kStepReached, 2, 0);
+  histograms.ExpectBucketCount(
+      kStepReached,
+      static_cast<int>(ClearBrowsingHistoryJourneySteps::
+                           kShowClearBrowsingDataSettingsDialog),
+      3);
+  histograms.ExpectBucketCount(
+      kStepReached,
+      static_cast<int>(
+          ClearBrowsingHistoryJourneySteps::kClearBrowsingDataHistoryEvent),
+      1);
+  histograms.ExpectBucketCount(
+      kStepReached,
+      static_cast<int>(
+          ClearBrowsingHistoryJourneySteps::kDismissClearBrowsingDataDialog),
+      1);
+  histograms.ExpectBucketCount(
+      kResult, CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+  histograms.ExpectBucketCount(
+      kResult, CriticalUserJourneySession::JourneyResult::kAbandoned, 1);
+  histograms.ExpectBucketCount(
+      kResult, CriticalUserJourneySession::JourneyResult::kAbandonedBelowDwell,
+      1);
 }
 
 }  // namespace metrics

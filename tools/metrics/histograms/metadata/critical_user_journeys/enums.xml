@@ -27,8 +27,9 @@ This file defines enums used in Critical User Journey histograms.
 <!-- LINT.IfChange(ClearBrowsingHistoryJourneySteps) -->
 
 <enum name="ClearBrowsingHistoryJourneySteps">
-  <int value="1" label="Open clear browsing data dialog via accelerator"/>
-  <int value="2" label="Activate app menu toolbar button"/>
+  <int value="1"
+      label="(obsolete) Open clear browsing data dialog via accelerator"/>
+  <int value="2" label="(obsolete) Activate app menu toolbar button"/>
   <int value="3" label="Show clear browsing data settings dialog"/>
   <int value="4" label="Clear browsing data history event"/>
   <int value="5" label="Dismiss clear browsing data settings dialog"/>

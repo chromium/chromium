@@ -298,4 +298,24 @@ IN_PROC_BROWSER_TEST_F(ClearBrowsingDataHandlerBrowserTest,
   EXPECT_TRUE(dismiss_event_fired);
 }
 
+IN_PROC_BROWSER_TEST_F(ClearBrowsingDataHandlerBrowserTest,
+                       HandleInitialize_FiresShowDialogEvent) {
+  ui::ElementContext context = BrowserElements::From(browser())->GetContext();
+  int show_event_count = 0;
+  auto subscription =
+      ui::ElementTracker::GetElementTracker()->AddCustomEventCallback(
+          browsing_data_important_sites_util::
+              kShowClearBrowsingDataDialogEventId,
+          kBrowserViewElementId, context,
+          base::BindRepeating(
+              [](int* count, ui::TrackedElement*) { ++(*count); },
+              &show_event_count));
+
+  base::ListValue args;
+  args.Append("fooCallback");
+  test_web_ui_.HandleReceivedMessage("initializeClearBrowsingData", args);
+
+  EXPECT_EQ(show_event_count, 1);
+}
+
 }  // namespace settings

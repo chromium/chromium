@@ -15,8 +15,6 @@ class BrowsingDataFilterBuilder;
 
 namespace browsing_data_important_sites_util {
 
-DECLARE_CUSTOM_ELEMENT_EVENT_TYPE(
-    kOpenClearBrowsingDataDialogViaAcceleratorEventId);
 DECLARE_CUSTOM_ELEMENT_EVENT_TYPE(kClearBrowsingDataHistoryEventId);
 DECLARE_CUSTOM_ELEMENT_EVENT_TYPE(kShowClearBrowsingDataDialogEventId);
 DECLARE_CUSTOM_ELEMENT_EVENT_TYPE(kDismissClearBrowsingDataDialogEventId);

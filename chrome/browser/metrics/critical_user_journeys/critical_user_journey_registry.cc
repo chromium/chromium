@@ -108,15 +108,6 @@ void CriticalUserJourneyRegistry::AddJourneys() {
 
   AddJourney(
       CriticalUserJourney::Builder(&kClearBrowsingHistoryJourney)
-          .AddAnyOf(
-              {Branch(browsing_data_important_sites_util::
-                          kOpenClearBrowsingDataDialogViaAcceleratorEventId,
-                      ClearBrowsingHistoryJourneySteps::
-                          kOpenClearBrowsingDataDialogViaAccelerator),
-               Branch(
-                   kToolbarAppMenuButtonElementId,
-                   ui::InteractionSequence::StepType::kActivated,
-                   ClearBrowsingHistoryJourneySteps::kActivateAppMenuButton)})
           .AddStep(browsing_data_important_sites_util::
                        kShowClearBrowsingDataDialogEventId,
                    ui::InteractionSequence::StepType::kCustomEvent,

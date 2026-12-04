@@ -15,6 +15,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/path_service.h"
 #include "base/strings/strcat.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -48,6 +49,7 @@
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/incognito_clear_browsing_data_dialog_coordinator.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
 #include "chrome/browser/ui/views/qrcode_generator/qrcode_generator_bubble.h"
@@ -74,6 +76,7 @@
 #include "content/public/test/download_test_observer.h"
 #include "printing/buildflags/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "ui/actions/actions.h"
 
 #if BUILDFLAG(ENABLE_PRINT_PREVIEW)
 #include "chrome/browser/browser_process.h"
@@ -578,7 +581,7 @@ IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
            0;
   }));
 
-  histograms.ExpectBucketCount(step_reached, 2, 1);  // App Menu Clicked
+  histograms.ExpectBucketCount(step_reached, 2, 0);
   histograms.ExpectBucketCount(step_reached, 3,
                                1);  // Clear browsing dialog shown
   histograms.ExpectBucketCount(step_reached, 4,
@@ -629,7 +632,7 @@ IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
            0;
   }));
 
-  histograms.ExpectBucketCount(step_reached, 1, 1);  // App Menu Clicked
+  histograms.ExpectBucketCount(step_reached, 1, 0);
   histograms.ExpectBucketCount(step_reached, 3,
                                1);  // Clear browsing dialog shown
   histograms.ExpectBucketCount(step_reached, 4,
@@ -1236,6 +1239,146 @@ IN_PROC_BROWSER_TEST_F(FocusModeCriticalUserJourneyInteractiveTest,
                   WaitForHide(kUnfocusTabGroupButtonElementId));
   VerifyCompletedViaUnfocusButton(histograms,
                                   FocusModeJourneySteps::kEnteredSingleTab);
+}
+
+IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
+                       AppMenuAloneDoesNotStartClearBrowsingHistoryJourney) {
+  base::HistogramTester histograms;
+
+  const std::string step_reached = base::StrCat(
+      {GetMetricJourneyPrefix(kClearBrowsingHistoryJourney), ".StepReached"});
+  const std::string result = base::StrCat(
+      {GetMetricJourneyPrefix(kClearBrowsingHistoryJourney), ".Result"});
+
+  RunTestSequence(PressButton(kToolbarAppMenuButtonElementId),
+                  WaitForShow(AppMenuModel::kClearBrowsingDataMenuItem),
+                  SendKeyPress(kBrowserViewElementId, ui::VKEY_ESCAPE),
+                  WaitForHide(AppMenuModel::kClearBrowsingDataMenuItem));
+
+  histograms.ExpectTotalCount(step_reached, 0);
+  histograms.ExpectTotalCount(result, 0);
+}
+
+IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
+                       ClearBrowsingHistoryViaSettingsPrivacyPage) {
+  base::HistogramTester histograms;
+
+  const std::string step_reached = base::StrCat(
+      {GetMetricJourneyPrefix(kClearBrowsingHistoryJourney), ".StepReached"});
+  const std::string result = base::StrCat(
+      {GetMetricJourneyPrefix(kClearBrowsingHistoryJourney), ".Result"});
+
+  const WebContentsInteractionTestUtil::DeepQuery kClearBrowsingDataRow = {
+      "settings-ui", "settings-main", "settings-privacy-page-index",
+      "settings-privacy-page", "#clearBrowsingData"};
+  const WebContentsInteractionTestUtil::DeepQuery kDeleteBrowsingHistoryButton =
+      {"settings-ui",
+       "settings-main",
+       "settings-privacy-page-index",
+       "settings-privacy-page",
+       "settings-clear-browsing-data-dialog",
+       "#deleteButton"};
+
+  RunTestSequence(
+      InstrumentTab(kFirstTabElementId),
+      NavigateWebContents(kFirstTabElementId,
+                          chrome::GetSettingsUrl(chrome::kPrivacySubPage)),
+      ClickElement(kFirstTabElementId, kClearBrowsingDataRow),
+      ClickElement(kFirstTabElementId, kDeleteBrowsingHistoryButton),
+      WaitForEvent(kBrowserViewElementId,
+                   browsing_data_important_sites_util::
+                       kClearBrowsingDataHistoryEventId));
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return histograms.GetBucketCount(
+               result, CriticalUserJourneySession::JourneyResult::kCompleted) >
+           0;
+  }));
+
+  histograms.ExpectBucketCount(step_reached, 3, 1);
+  histograms.ExpectBucketCount(step_reached, 4, 1);
+  histograms.ExpectUniqueSample(
+      result, CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
+                       ClearBrowsingHistoryCancelDismissesJourney) {
+  base::HistogramTester histograms;
+
+  const std::string step_reached = base::StrCat(
+      {GetMetricJourneyPrefix(kClearBrowsingHistoryJourney), ".StepReached"});
+  const std::string result = base::StrCat(
+      {GetMetricJourneyPrefix(kClearBrowsingHistoryJourney), ".Result"});
+
+  const WebContentsInteractionTestUtil::DeepQuery kCancelButton = {
+      "settings-ui",
+      "settings-main",
+      "settings-privacy-page-index",
+      "settings-privacy-page",
+      "settings-clear-browsing-data-dialog",
+      "#cancelButton"};
+
+  RunTestSequence(InstrumentTab(kFirstTabElementId),
+                  NavigateWebContents(
+                      kFirstTabElementId,
+                      chrome::GetSettingsUrl(chrome::kClearBrowserDataSubPage)),
+                  ClickElement(kFirstTabElementId, kCancelButton));
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !histograms.GetAllSamples(result).empty(); }));
+
+  histograms.ExpectBucketCount(step_reached, 3, 1);
+  histograms.ExpectBucketCount(step_reached, 4, 0);
+  const int abandoned = histograms.GetBucketCount(
+      result, CriticalUserJourneySession::JourneyResult::kAbandoned);
+  const int abandoned_below_dwell = histograms.GetBucketCount(
+      result, CriticalUserJourneySession::JourneyResult::kAbandonedBelowDwell);
+  EXPECT_EQ(abandoned + abandoned_below_dwell, 1);
+  histograms.ExpectTotalCount(result, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
+                       ClearBrowsingHistoryInIncognitoDoesNotStartJourney) {
+  base::HistogramTester histograms;
+
+  const std::string step_reached = base::StrCat(
+      {GetMetricJourneyPrefix(kClearBrowsingHistoryJourney), ".StepReached"});
+  const std::string result = base::StrCat(
+      {GetMetricJourneyPrefix(kClearBrowsingHistoryJourney), ".Result"});
+
+  BrowserWindowInterface* const incognito_browser = CreateIncognitoBrowser();
+  auto* const coordinator =
+      IncognitoClearBrowsingDataDialogCoordinator::From(incognito_browser);
+  ASSERT_TRUE(coordinator);
+
+  int show_event_count = 0;
+  auto show_event_subscription =
+      ui::ElementTracker::GetElementTracker()
+          ->AddCustomEventInAnyContextCallback(
+              browsing_data_important_sites_util::
+                  kShowClearBrowsingDataDialogEventId,
+              base::BindLambdaForTesting(
+                  [&](ui::TrackedElement*) { ++show_event_count; }));
+
+  // Invoking Clear Browsing Data in Incognito shows the native Incognito
+  // bubble rather than the Settings WebUI dialog and must not emit the
+  // dialog-shown event or start the regular profile's journey.
+  auto* const browser_actions = BrowserActions::From(incognito_browser);
+  ASSERT_TRUE(browser_actions);
+  auto* const action_item = actions::ActionManager::Get().FindAction(
+      kActionClearBrowsingData, browser_actions->root_action_item());
+  ASSERT_TRUE(action_item);
+  action_item->InvokeAction();
+
+  ASSERT_TRUE(base::test::RunUntil([&]() { return coordinator->IsShowing(); }));
+
+  EXPECT_EQ(show_event_count, 0);
+  histograms.ExpectTotalCount(step_reached, 0);
+  histograms.ExpectTotalCount(result, 0);
+
+  CloseBrowserSynchronously(incognito_browser);
+  histograms.ExpectTotalCount(step_reached, 0);
+  histograms.ExpectTotalCount(result, 0);
 }
 
 }  // namespace metrics
