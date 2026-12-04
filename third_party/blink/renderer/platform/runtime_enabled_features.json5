@@ -5048,6 +5048,11 @@
       status: "stable",
     },
     {
+      // https://crbug.com/591079666
+      name: "OffsetMappingSkipPseudoElement",
+      status: "stable",
+    },
+    {
       // Kill switch for a fix to offset-path transform invalidation for
       // https://crbug.com/463409688.
       name: "OffsetPathTransformUpdateFix",
