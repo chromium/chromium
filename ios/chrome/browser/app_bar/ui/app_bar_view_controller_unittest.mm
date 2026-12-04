@@ -193,6 +193,17 @@ TEST_F(AppBarViewControllerThreeButtonTest,
   EXPECT_EQ(bottomConstraint.constant, 0.0);
 }
 
+// Tests that the initial angle update defers layout to the next layout pass,
+// while subsequent angle changes lay out synchronously.
+TEST_F(AppBarViewControllerTest, TestInitialAngleUpdateDefersLayout) {
+  [view_controller_ updateForAngle:0];
+  EXPECT_TRUE(view_controller_.view.layer.needsLayout);
+
+  [view_controller_.view layoutIfNeeded];
+  [view_controller_ updateForAngle:M_PI_2];
+  EXPECT_FALSE(view_controller_.view.layer.needsLayout);
+}
+
 // Tests that rotation updates the height constraint dynamically.
 TEST_F(AppBarViewControllerTest, TestRotationUpdatesHeightConstraint) {
   [view_controller_ updateForAngle:0];

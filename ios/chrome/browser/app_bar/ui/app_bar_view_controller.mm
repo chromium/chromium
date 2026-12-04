@@ -381,6 +381,7 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
   if (_angle == angle) {
     return;
   }
+  BOOL isInitialAngle = (_angle == CGFLOAT_MAX);
   _angle = angle;
 
   _isRotated = (angle != 0);
@@ -448,7 +449,14 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
   }
 
   [self.view setNeedsLayout];
-  [self.view layoutIfNeeded];
+  // The initial angle is applied when the App Bar is first attached to the
+  // window during cold start, where a synchronous (potentially window-wide)
+  // layout is costly and has nothing to animate, so it is deferred to the next
+  // layout pass. Later angle changes (e.g. rotation) lay out immediately so the
+  // constraint changes animate with the transition.
+  if (!isInitialAngle) {
+    [self.view layoutIfNeeded];
+  }
 }
 
 - (void)updateCornerRadius:(CGFloat)cornerRadius {
