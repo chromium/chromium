@@ -61,7 +61,9 @@
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
+#include "third_party/blink/renderer/platform/loader/fetch/loader_freeze_mode.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
+#include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher_properties.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
@@ -693,22 +695,22 @@ class WebSharedWorkerMixedContentUseCounterTest : public testing::Test {
   }
 
   template <typename Func>
-  void RunOnWorkerThread(Func&& func) {
+  void RunOnWorkerThread(Func&& func,
+                         TaskType task_type = TaskType::kInternalDefault) {
     base::RunLoop run_loop;
     base::OnceClosure quit_closure = run_loop.QuitClosure();
     SharedWorkerThread* worker_thread =
         static_cast<WebSharedWorkerImpl*>(worker_.get())
             ->GetWorkerThreadForTesting();
     ASSERT_TRUE(worker_thread);
-    worker_thread->GetTaskRunner(TaskType::kInternalDefault)
-        ->PostTask(
-            FROM_HERE, base::BindLambdaForTesting([&]() {
-              base::ScopedClosureRunner quit_runner(std::move(quit_closure));
-              auto* global_scope =
-                  To<SharedWorkerGlobalScope>(worker_thread->GlobalScope());
-              ASSERT_TRUE(global_scope);
-              func(*global_scope);
-            }));
+    worker_thread->GetTaskRunner(task_type)->PostTask(
+        FROM_HERE, base::BindLambdaForTesting([&]() {
+          base::ScopedClosureRunner quit_runner(std::move(quit_closure));
+          auto* global_scope =
+              To<SharedWorkerGlobalScope>(worker_thread->GlobalScope());
+          ASSERT_TRUE(global_scope);
+          func(*global_scope);
+        }));
     run_loop.Run();
   }
 
@@ -804,6 +806,36 @@ TEST_F(WebSharedWorkerMixedContentUseCounterTest,
   test::RunPendingTasks();
   host_.FlushForTesting();
   EXPECT_FALSE(host_.HasUsedFeature(WebFeature::kMixedContentInSharedWorker));
+}
+
+TEST_F(WebSharedWorkerMixedContentUseCounterTest,
+       FreezeUsesStrictLoaderFreezeModeAndResumeRestoresExecution) {
+  StartWorker(KURL("https://example.com/worker.js"),
+              KURL("https://example.com/"),
+              /*is_constructor_secure_context=*/true);
+
+  worker_->Freeze();
+
+  // TaskType::kInternalTest runs inside the worker's nested freeze loop.
+  RunOnWorkerThread(
+      [](SharedWorkerGlobalScope& global_scope) {
+        EXPECT_TRUE(global_scope.IsContextFrozenOrPaused());
+        EXPECT_FALSE(global_scope.is_in_back_forward_cache());
+        EXPECT_EQ(LoaderFreezeMode::kStrict,
+                  global_scope.GetLoaderFreezeMode());
+        EXPECT_EQ(LoaderFreezeMode::kStrict,
+                  global_scope.Fetcher()->GetProperties().FreezeMode());
+      },
+      TaskType::kInternalTest);
+
+  worker_->Resume();
+  RunOnWorkerThread([](SharedWorkerGlobalScope& global_scope) {
+    EXPECT_FALSE(global_scope.IsContextFrozenOrPaused());
+    EXPECT_FALSE(global_scope.is_in_back_forward_cache());
+    EXPECT_EQ(LoaderFreezeMode::kNone, global_scope.GetLoaderFreezeMode());
+    EXPECT_EQ(LoaderFreezeMode::kNone,
+              global_scope.Fetcher()->GetProperties().FreezeMode());
+  });
 }
 
 class SharedWorkerEarlyAbortTest : public PageTestBase {
