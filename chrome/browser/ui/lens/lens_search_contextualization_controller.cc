@@ -208,15 +208,11 @@ void LensSearchContextualizationController::GetPageContextualization(
   is_page_context_eligible_ = true;
 
 #if BUILDFLAG(ENABLE_PDF)
-  // The overlay controller needs to check if the PDF helper exists before
-  // calling MaybeGetPdfBytes or else the `callback` will have been moved but
-  // not called.
-  pdf::PDFDocumentHelper* pdf_helper =
-      pdf::PDFDocumentHelper::MaybeGetForFullPagePdf(
-          *lens_search_controller_->GetTabInterface()->GetContents());
-  if (pdf_helper) {
-    // Fetch the PDF bytes then run the callback.
-    MaybeGetPdfBytes(pdf_helper, std::move(callback));
+  // If the page is a full-page PDF, branch to the PDF contextualization path
+  // rather than extracting HTML/APC.
+  if (pdf::PDFDocumentHelper::MaybeGetForFullPagePdf(
+          *lens_search_controller_->GetTabInterface()->GetContents())) {
+    MaybeGetPdfBytes(std::move(callback));
     return;
   }
 #endif  // BUILDFLAG(ENABLE_PDF)
@@ -746,15 +742,52 @@ void LensSearchContextualizationController::OnPageContextEligibilityFetched(
 
 #if BUILDFLAG(ENABLE_PDF)
 void LensSearchContextualizationController::MaybeGetPdfBytes(
-    pdf::PDFDocumentHelper* pdf_helper,
     PageContentRetrievedCallback callback) {
   if (!lens_search_controller_->IsCurrentTabSameOrigin()) {
     std::move(callback).Run(/*page_contents=*/{}, lens::MimeType::kUnknown,
                             std::nullopt);
     return;
   }
+  // Check page context eligibility before fetching PDF bytes to avoid
+  // extracting protected PDF data from the renderer.
+  const auto& tab_url = lens_search_controller_->GetTabInterface()
+                            ->GetContents()
+                            ->GetLastCommittedURL();
+  IsPageContextEligible(tab_url, /*frame_metadata=*/{},
+                        base::BindOnce(&LensSearchContextualizationController::
+                                           OnPdfPageContextEligibilityFetched,
+                                       in_flight_weak_ptr_factory_.GetWeakPtr(),
+                                       std::move(callback)));
+}
+
+void LensSearchContextualizationController::OnPdfPageContextEligibilityFetched(
+    PageContentRetrievedCallback callback,
+    bool is_page_context_eligible) {
+  if (!lens_search_controller_->IsCurrentTabSameOrigin()) {
+    std::move(callback).Run(/*page_contents=*/{}, lens::MimeType::kUnknown,
+                            std::nullopt);
+    return;
+  }
+
+  if (!is_page_context_eligible) {
+    is_page_context_eligible_ = false;
+    lens_search_controller_->lens_overlay_side_panel_coordinator()
+        ->SetShowProtectedErrorPage(true);
+    std::move(callback).Run(/*page_contents=*/{}, lens::MimeType::kUnknown,
+                            std::nullopt);
+    return;
+  }
+
+  pdf::PDFDocumentHelper* pdf_helper =
+      pdf::PDFDocumentHelper::MaybeGetForFullPagePdf(
+          *lens_search_controller_->GetTabInterface()->GetContents());
+  if (!pdf_helper) {
+    std::move(callback).Run(/*page_contents=*/{}, lens::MimeType::kUnknown,
+                            std::nullopt);
+    return;
+  }
+
   // Try and fetch the PDF bytes if enabled.
-  CHECK(pdf_helper);
   pdf_helper->GetPdfBytes(
       /*size_limit=*/lens::features::GetLensOverlayFileUploadLimitBytes(),
       base::BindOnce(&LensSearchContextualizationController::OnPdfBytesReceived,
@@ -1029,33 +1062,6 @@ void LensSearchContextualizationController::CreatePageContextEligibilityAPI() {
   optimization_guide::PageContextEligibility::GetAsync(base::BindOnce(
       &LensSearchContextualizationController::OnPageContextEligibilityAPILoaded,
       weak_ptr_factory_.GetWeakPtr()));
-}
-
-void LensSearchContextualizationController::CheckPageContextEligibilityOnly() {
-  if (!IsProtectedPageFeatureEnabled()) {
-    // GetCurrentPageContextEligibility() will return true in this case, so no
-    // further work is needed.
-    return;
-  }
-
-  if (!lens_search_controller_->IsCurrentTabSameOrigin()) {
-    return;
-  }
-
-  const auto& tab_url = lens_search_controller_->GetTabInterface()
-                            ->GetContents()
-                            ->GetLastCommittedURL();
-  IsPageContextEligible(
-      tab_url, /*frame_metadata=*/{},
-      base::BindOnce(
-          [](base::WeakPtr<LensSearchContextualizationController> controller,
-             bool is_eligible) {
-            if (controller &&
-                controller->lens_search_controller_->IsCurrentTabSameOrigin()) {
-              controller->is_page_context_eligible_ = is_eligible;
-            }
-          },
-          in_flight_weak_ptr_factory_.GetWeakPtr()));
 }
 
 bool LensSearchContextualizationController::GetCurrentPageContextEligibility() {

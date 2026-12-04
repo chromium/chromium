@@ -192,10 +192,6 @@ class LensSearchContextualizationController
   // Returns whether the protected page feature is enabled.
   bool IsProtectedPageFeatureEnabled();
 
-  // Evaluates page context eligibility for region-only flows without
-  // extracting page contents or taking screenshots.
-  void CheckPageContextEligibilityOnly();
-
   // Override these methods to be able to track calls made to the page context
   // eligibility API.
   virtual void CreatePageContextEligibilityAPI();
@@ -303,8 +299,11 @@ class LensSearchContextualizationController
 #if BUILDFLAG(ENABLE_PDF)
   // Gets the PDF bytes from the IPC call to the PDF renderer if the PDF
   // feature is enabled. Otherwise run the callback with no bytes.
-  void MaybeGetPdfBytes(pdf::PDFDocumentHelper* pdf_helper,
-                        PageContentRetrievedCallback callback);
+  void MaybeGetPdfBytes(PageContentRetrievedCallback callback);
+
+  // Callback for when the page context eligibility is fetched for a PDF.
+  void OnPdfPageContextEligibilityFetched(PageContentRetrievedCallback callback,
+                                          bool is_page_context_eligible);
 
   // Receives the PDF bytes from the IPC call to the PDF renderer and stores
   // them in initialization data. `pdf_page_count` is passed to the partial PDF
