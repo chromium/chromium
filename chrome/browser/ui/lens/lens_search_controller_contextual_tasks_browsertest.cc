@@ -1265,16 +1265,9 @@ class ContextualTasksLensInteractionWebUiComposeboxBrowserTest
   }
 };
 
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_SubsequentRegionSelectionFromComposeboxAddsVisualSelection \
-  DISABLED_SubsequentRegionSelectionFromComposeboxAddsVisualSelection
-#else
-#define MAYBE_SubsequentRegionSelectionFromComposeboxAddsVisualSelection \
-  SubsequentRegionSelectionFromComposeboxAddsVisualSelection
-#endif
 IN_PROC_BROWSER_TEST_F(
     ContextualTasksLensInteractionWebUiComposeboxBrowserTest,
-    MAYBE_SubsequentRegionSelectionFromComposeboxAddsVisualSelection) {
+    SubsequentRegionSelectionFromComposeboxAddsVisualSelection) {
   // Wait for the page to be painted to prevent flakiness when screenshotting.
   WaitForPaint();
 
