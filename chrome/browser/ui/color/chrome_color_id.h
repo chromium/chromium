@@ -571,6 +571,7 @@
   E_CPONLY(kColorOmniboxSecurityChipText) \
   E_CPONLY(kColorOmniboxSelectionBackground) \
   E_CPONLY(kColorOmniboxSelectionForeground) \
+  E_CPONLY(kColorOmniboxSuperGIconBackground) \
   E_CPONLY(kColorOmniboxText) \
   E_CPONLY(kColorOmniboxTextDimmed) \
   /* Organizer Panel colors. */ \

@@ -321,9 +321,12 @@ void LocationIconView::UpdateIcon() {
     // with them.
     views::InkDrop::Get(this)->SetMode(views::InkDropHost::InkDropMode::OFF);
 
-    // Handle custom theme backgrounds specifically for the Super G icon.
-    if (is_super_g && GetWidget() && GetWidget()->GetCustomTheme()) {
-      SetBackgroundColor(SK_ColorWHITE);
+    // The Super G icon has its own background color (white under a custom
+    // theme), unless the delegate overrides the background color.
+    if (is_super_g && GetColorProvider()) {
+      SetBackgroundColor(GetColorProvider()->GetColor(
+          delegate_->GetLocationIconBackgroundColorOverride().value_or(
+              kColorOmniboxSuperGIconBackground)));
     }
   } else {
     views::InkDrop::Get(this)->SetMode(views::InkDropHost::InkDropMode::ON);

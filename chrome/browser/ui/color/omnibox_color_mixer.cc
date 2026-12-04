@@ -492,6 +492,12 @@ void AddOmniboxColorMixer(ui::ColorProvider* provider,
       ui::SetAlpha(kColorOmniboxIconForegroundTonal, gfx::kGoogleGreyAlpha500),
       kColorOmniboxIconBackgroundTonal);
 
+  // The Google Super G logo gets a white background under a custom theme, so
+  // that it stays legible on any theme color.
+  mixer[kColorOmniboxSuperGIconBackground] =
+      key.custom_theme ? ui::ColorTransform(SK_ColorWHITE)
+                       : ui::ColorTransform(kColorOmniboxIconBackground);
+
   // PageInfo text colors.
   mixer[kColorPageInfoForeground] = {ui::kColorSysOnSurface};
   mixer[kColorPageInfoSubtitleForeground] = {ui::kColorSysOnSurfaceSubtle};

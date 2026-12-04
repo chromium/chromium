@@ -188,6 +188,59 @@ suite('LocationIconTest', function() {
     assertFalse(locationIcon.hasAttribute('is-dangerous'));
   });
 
+  test('Super G background', async function() {
+    locationIcon.style.setProperty(
+        '--color-omnibox-icon-background', 'rgb(0, 0, 255)');
+    locationIcon.style.setProperty(
+        '--color-omnibox-super-g-icon-background', 'rgb(255, 255, 255)');
+    const superG20Handle = 20n;
+    const superG16Handle = 21n;
+    IconTable.getInstance().applyUpdates([
+      {
+        handleId: superG20Handle,
+        iconUrlOrName: 'chrome://theme/IDR_GOOGLE_G_GRADIENT_20',
+        iconType: IconType.kFullColorUrl,
+        color: null,
+      },
+      {
+        handleId: superG16Handle,
+        iconUrlOrName: 'chrome://theme/IDR_GOOGLE_G_GRADIENT_16_ALT',
+        iconType: IconType.kFullColorUrl,
+        color: null,
+      },
+    ]);
+
+    locationIcon.state = {
+      icon: {handleId: 0n},
+      securityLevel: 0,
+      text: '',
+      tooltip: '',
+      isClickable: false,
+      isTextDangerous: false,
+      isVisible: true,
+      isContextMenuVisible: false,
+      accessibilityState: {
+        role: SecurityChipRole.kImage,
+        label: '',
+        description: '',
+      },
+    };
+    await microtasksFinished();
+
+    const background = locationIcon.$.button.$.background;
+    assertFalse(locationIcon.hasAttribute('is-super-g'));
+    assertTrue(hasStyle(background, 'background-color', 'rgb(0, 0, 255)'));
+
+    for (const handleId of [superG20Handle, superG16Handle]) {
+      locationIcon.state = {...locationIcon.state, icon: {handleId}};
+      await microtasksFinished();
+
+      assertTrue(locationIcon.hasAttribute('is-super-g'));
+      assertTrue(
+          hasStyle(background, 'background-color', 'rgb(255, 255, 255)'));
+    }
+  });
+
   test('Unclickable state', async function() {
     locationIcon.state = {
       icon: {handleId: 0n},

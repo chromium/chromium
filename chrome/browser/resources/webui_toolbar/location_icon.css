@@ -87,6 +87,12 @@
       var(--color-omnibox-security-chip-ink-drop-ripple, transparent);
 }
 
+/* Mirrors native LocationIconView::UpdateIcon(). The color is white under a
+ * custom theme. */
+:host([is-super-g]) #button {
+  --toolbar-chip-bg-color: var(--color-omnibox-super-g-icon-background);
+}
+
 /* Note: these rules intentionally override toolbar-chip-button's defaults for
  * slotted content (e.g. flex-shrink: 0), so that the label can shrink. */
 #text {

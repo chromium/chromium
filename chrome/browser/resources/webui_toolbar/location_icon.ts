@@ -49,6 +49,13 @@ const initialState: SecurityChipState = {
   isContextMenuVisible: false,
 };
 
+// URLs of the Google Super G logo, as sent by the IconTable for the known
+// resource images in known_resource_images.cc (Chrome-branded builds only).
+const SUPER_G_ICON_URLS: ReadonlySet<string> = new Set([
+  'chrome://theme/IDR_GOOGLE_G_GRADIENT_16_ALT',
+  'chrome://theme/IDR_GOOGLE_G_GRADIENT_20',
+]);
+
 const LocationIconElementBase = ToolbarActionMixin(CrLitElement, initialState);
 
 export class LocationIconElement extends LocationIconElementBase {
@@ -85,6 +92,11 @@ export class LocationIconElement extends LocationIconElementBase {
         reflect: true,
         attribute: 'is-text-dangerous',
       },
+      isSuperG: {
+        type: Boolean,
+        reflect: true,
+        attribute: 'is-super-g',
+      },
       glowUpEnabled: {type: Boolean},
       glowUpActive: {
         type: Boolean,
@@ -109,6 +121,10 @@ export class LocationIconElement extends LocationIconElementBase {
   // True specifically when the text is exactly "Dangerous" (e.g. Malware).
   // This is a higher alert state than just isDangerous.
   accessor isTextDangerous: boolean = false;
+
+  // True when the icon is the Google Super G logo, which has its own
+  // background color.
+  accessor isSuperG: boolean = false;
 
   accessor glowUpEnabled: boolean = loadTimeData.getBoolean('enableGlowUp');
   accessor glowUpActive: boolean = false;
@@ -148,6 +164,7 @@ export class LocationIconElement extends LocationIconElementBase {
       const iconInfo = IconTable.getInstance().getIconInfo(this.state.icon);
       this.isSecureIcon_ =
           iconInfo?.urlOrName === 'webui-toolbar:page_info_custom';
+      this.isSuperG = SUPER_G_ICON_URLS.has(iconInfo?.urlOrName ?? '');
 
       if (this.state.text) {
         // Intentionally do not clear displayText when state.text becomes empty.
