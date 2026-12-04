@@ -5465,8 +5465,9 @@ bool Element::SkipStyleRecalcForContainer(
 
   // This needs to be cleared to satisfy the DCHECKed invariants in
   // Element::RebuildLayoutTree(). ChildNeedsStyleRecalc() is flipped back on
-  // before resuming the style recalc when the container is laid out. The stored
-  // child_change contains the correct flags to resume recalc of child nodes.
+  // when resuming the skipped style recalc in Element::RecalcStyle(). The
+  // stored child_change contains the correct flags to resume recalc of child
+  // nodes.
   ClearChildNeedsStyleRecalc();
   return true;
 }
@@ -5572,6 +5573,10 @@ void Element::RecalcStyle(const StyleRecalcChange change,
       GetDocument().GetStyleEngine().DecrementSkippedContainerRecalc();
       child_change = cq_data->ClearAndReturnRecalcChangeForChildren().Combine(
           child_change);
+      // Mark ChildNeedsStyleRecalc() to make sure we traverse children even if
+      // the child_change itself does not say so. ChildNeedsStyleRecalc() was
+      // cleared when skipping.
+      SetChildNeedsStyleRecalc();
     }
   }
 
