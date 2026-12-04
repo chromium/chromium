@@ -5,8 +5,13 @@
 #ifndef IOS_CHROME_BROWSER_ENTERPRISE_CLIENT_CERTIFICATES_PROFILE_CONTEXT_DELEGATE_IOS_H_
 #define IOS_CHROME_BROWSER_ENTERPRISE_CLIENT_CERTIFICATES_PROFILE_CONTEXT_DELEGATE_IOS_H_
 
-#import "base/memory/raw_ptr.h"
-#import "components/enterprise/client_certificates/core/context_delegate.h"
+#import "components/enterprise/client_certificates/core/profile_context_delegate_base.h"
+
+class PrefService;
+
+namespace device_signals {
+class UserPermissionService;
+}  // namespace device_signals
 
 namespace enterprise {
 class ProfileIdService;
@@ -14,23 +19,21 @@ class ProfileIdService;
 
 namespace client_certificates {
 
-class ProfileContextDelegateIOS : public ContextDelegate {
+class ProfileContextDelegateIOS : public ProfileContextDelegateBase {
  public:
-  explicit ProfileContextDelegateIOS(
-      enterprise::ProfileIdService* profile_id_service);
+  // `profile_prefs` and `profile_id_service` must be non-null and outlive
+  // `this`. `user_permission_service` may be null in tests; when null,
+  // `computer_name` is not used and `GetExpectedCommonName()` falls back to
+  // the profile ID.
+  ProfileContextDelegateIOS(
+      PrefService* profile_prefs,
+      enterprise::ProfileIdService* profile_id_service,
+      device_signals::UserPermissionService* user_permission_service);
   ~ProfileContextDelegateIOS() override;
 
   // ContextDelegate:
   void OnClientCertificateDeleted(
       scoped_refptr<net::X509Certificate> certificate) override;
-  std::string GetExpectedCommonName() const override;
-  std::string GetIdentityName() override;
-  std::string GetTemporaryIdentityName() override;
-  std::string GetPolicyPref() override;
-  std::string GetLoggingContext() override;
-
- private:
-  const raw_ptr<enterprise::ProfileIdService> profile_id_service_;
 };
 
 }  // namespace client_certificates

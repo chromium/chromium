@@ -56,6 +56,26 @@ source_set("management_delegate") {
   ]
 }
 
+source_set("profile_context_delegate") {
+  configs += [ "//components/enterprise:extra_warnings" ]
+
+  public = [ "profile_context_delegate_base.h" ]
+
+  sources = [ "profile_context_delegate_base.cc" ]
+
+  public_deps = [
+    ":core",
+    "//base",
+  ]
+
+  deps = [
+    "//components/device_signals/core/browser",
+    "//components/enterprise/browser/identifiers",
+    "//components/policy/core/common",
+    "//components/prefs",
+  ]
+}
+
 source_set("core") {
   configs += [ "//components/enterprise:extra_warnings" ]
 
