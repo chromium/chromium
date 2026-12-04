@@ -54,8 +54,7 @@ class DisplayCutoutClientImplTest : public SimTest {
     session_state_ = std::make_unique<InspectorSessionState>(
         mojom::blink::DevToolsSessionState::New());
     audits_agent_->Init(frame->GetProbeSink(), dispatcher_.get(),
-                        session_state_.get(), V8SessionHolder(),
-                        ClientIsTrusted(true));
+                        session_state_.get(), V8SessionHolder());
     audits_agent_->enable();
   }
 
