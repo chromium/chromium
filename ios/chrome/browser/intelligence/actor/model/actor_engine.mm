@@ -45,6 +45,10 @@ namespace actor {
 
 namespace {
 
+constexpr origin_gating::GateableEventSet kRequestsAndPageActions = {
+    origin_gating::GateableEvent::kNavigationRequest,
+    origin_gating::GateableEvent::kPageAction};
+
 // Returns whether the Optimization Hints component has finished loading.
 bool IsOptimizationHintsComponentLoaded() {
   return optimization_guide::OptimizationHintsComponentUpdateListener::
@@ -386,6 +390,26 @@ ActorEngine::CreateOriginGatingConfig() {
   return origin_gating::OriginGatingConfiguration(
       /*predicates=*/
       {
+          origin_gating::PredicateConfiguration(
+              /*predicate=*/origin_gating::DecisionSource::kAllowHttpLocalhost,
+              /*applicable_events=*/
+              {origin_gating::GateableEvent::kNavigationRequest}),
+          origin_gating::PredicateConfiguration(
+              /*predicate=*/origin_gating::DecisionSource::kAllowAboutBlank,
+              kRequestsAndPageActions),
+          origin_gating::PredicateConfiguration(
+              /*predicate=*/origin_gating::DecisionSource::kRequireHttpsOrHttp,
+              /*applicable_events=*/
+              {origin_gating::GateableEvent::kNavigationRequest}),
+          origin_gating::PredicateConfiguration(
+              /*predicate=*/origin_gating::DecisionSource::
+                  kRequireHttpsOrLocalhost,
+              /*applicable_events=*/
+              {origin_gating::GateableEvent::kPageAction}),
+          origin_gating::PredicateConfiguration(
+              /*predicate=*/origin_gating::DecisionSource::
+                  kForbidNonLocalhostIpAddress,
+              kRequestsAndPageActions),
           origin_gating::PredicateConfiguration(
               /*predicate=*/origin_gating::DecisionSource::kEnterprisePolicy,
               /*events=*/

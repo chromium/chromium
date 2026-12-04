@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/intelligence/actor/model/actor_engine.h"
 
+#import <string_view>
+
 #import "base/files/scoped_temp_dir.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
@@ -1122,6 +1124,20 @@ class ActorEngineOriginGatingTest : public ActorEngineTest {
             .navigation_manager = navigation_manager_ptr};
   }
 
+  // Evaluates `event` on `checker` and returns the resulting `GatingDecision`.
+  origin_gating::GatingDecision ComputeDecision(
+      origin_gating::OriginGatingChecker* checker,
+      origin_gating::GateableEvent event) {
+    base::test::TestFuture<
+        std::unique_ptr<origin_gating::GatingDecisionContext>,
+        origin_gating::GatingDecision>
+        future;
+    checker->ComputeGatingDecision(
+        std::make_unique<origin_gating::GatingDecisionContext>(),
+        std::move(event), future.GetCallback());
+    return future.Get<1>();
+  }
+
   // Bound to `profile_`; must be destroyed before `profile_` (and reset in
   // `TearDown()` before `ActorEngineTest::TearDown()`).
   std::unique_ptr<TestBrowser> test_browser_;
@@ -2147,6 +2163,281 @@ TEST_F(ActorEngineOriginGatingTest,
   EXPECT_FALSE(results[0].tool_result.IsOk());
   EXPECT_EQ(mojom::ActionResultCode::kUrlBlocked,
             results[0].tool_result.code());
+}
+
+// Tests that `about:blank` is allowed for navigation requests and page actions
+// via `DecisionSource::kAllowAboutBlank` before scheme checks run.
+TEST_F(ActorEngineOriginGatingTest,
+       AboutBlankAllowedForRequestsAndPageActions) {
+  const origin_gating::GatingDecision request_decision = ComputeDecision(
+      checker_,
+      origin_gating::GateableEvent(origin_gating::NavigationRequestEvent{
+          .source = GURL(kSourceUrl), .destination = GURL("about:blank")}));
+  EXPECT_TRUE(request_decision.is_allowed);
+  EXPECT_EQ(request_decision.attribution,
+            origin_gating::DecisionSource::kAllowAboutBlank);
+
+  const origin_gating::GatingDecision action_decision = ComputeDecision(
+      checker_, origin_gating::GateableEvent(origin_gating::PageActionEvent{
+                    .destination = GURL("about:blank"),
+                    .tool = origin_gating::ClientTool(ToolType::kClick)}));
+  EXPECT_TRUE(action_decision.is_allowed);
+  EXPECT_EQ(action_decision.attribution,
+            origin_gating::DecisionSource::kAllowAboutBlank);
+}
+
+// Tests that HTTP navigation requests fail open (to allow HTTPS upgrades) while
+// non-HTTP(S) schemes are blocked by `DecisionSource::kRequireHttpsOrHttp`.
+TEST_F(ActorEngineOriginGatingTest, NavigationRequestRequiresHttpsOrHttp) {
+  const origin_gating::GatingDecision http_decision = ComputeDecision(
+      checker_,
+      origin_gating::GateableEvent(origin_gating::NavigationRequestEvent{
+          .source = GURL(kSourceUrl),
+          .destination = GURL("http://example.com/page")}));
+  EXPECT_TRUE(http_decision.is_allowed);
+  EXPECT_EQ(http_decision.attribution,
+            origin_gating::DecisionSource::kNoVerdict);
+
+  for (const std::string_view blocked_url :
+       {"file:///etc/passwd", "chrome://settings", "javascript:alert(1)"}) {
+    SCOPED_TRACE(blocked_url);
+    const origin_gating::GatingDecision decision = ComputeDecision(
+        checker_,
+        origin_gating::GateableEvent(origin_gating::NavigationRequestEvent{
+            .source = GURL(kSourceUrl), .destination = GURL(blocked_url)}));
+    EXPECT_FALSE(decision.is_allowed);
+    EXPECT_EQ(decision.attribution,
+              origin_gating::DecisionSource::kRequireHttpsOrHttp);
+  }
+
+  base::test::TestFuture<ToolExecutionResult> future;
+  engine_->IsAcceptableNavigationDestination(GURL("file:///etc/passwd"),
+                                             future.GetCallback());
+  ToolExecutionResult result = future.Get();
+  EXPECT_FALSE(result.IsOk());
+  EXPECT_EQ(result.code(),
+            mojom::ActionResultCode::kTriggeredNavigationBlocked);
+}
+
+// Tests that page actions on non-localhost HTTP URLs are blocked by
+// `DecisionSource::kRequireHttpsOrLocalhost` and fail `Act()` with
+// `kUrlBlocked`.
+TEST_F(ActorEngineOriginGatingTest, PageActionRequiresHttpsOrLocalhost) {
+  const origin_gating::GatingDecision decision = ComputeDecision(
+      checker_, origin_gating::GateableEvent(origin_gating::PageActionEvent{
+                    .destination = GURL("http://example.com/page"),
+                    .tool = origin_gating::ClientTool(ToolType::kClick)}));
+  EXPECT_FALSE(decision.is_allowed);
+  EXPECT_EQ(decision.attribution,
+            origin_gating::DecisionSource::kRequireHttpsOrLocalhost);
+
+  ControlledTab tab = AddControlledTab(GURL("http://example.com/page"));
+  optimization_guide::proto::Action action;
+  action.mutable_activate_tab()->set_tab_id(tab.tab_id);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(action));
+  base::test::TestFuture<std::vector<ActionResult>> future;
+  task_->Act(std::move(actions), "Acting", future.GetCallback());
+
+  const std::vector<ActionResult>& results = future.Get();
+  ASSERT_EQ(1u, results.size());
+  EXPECT_FALSE(results[0].tool_result.IsOk());
+  EXPECT_EQ(results[0].tool_result.code(),
+            mojom::ActionResultCode::kUrlBlocked);
+}
+
+// Tests that non-localhost IP address destinations are blocked for both
+// navigation requests and page actions by
+// `DecisionSource::kForbidNonLocalhostIpAddress`.
+TEST_F(ActorEngineOriginGatingTest, ForbidsNonLocalhostIpAddress) {
+  for (const std::string_view ip_url :
+       {"https://1.2.3.4/page", "https://[2001:db8::1]/page"}) {
+    SCOPED_TRACE(ip_url);
+
+    const origin_gating::GatingDecision request_decision = ComputeDecision(
+        checker_,
+        origin_gating::GateableEvent(origin_gating::NavigationRequestEvent{
+            .source = GURL(kSourceUrl), .destination = GURL(ip_url)}));
+    EXPECT_FALSE(request_decision.is_allowed);
+    EXPECT_EQ(request_decision.attribution,
+              origin_gating::DecisionSource::kForbidNonLocalhostIpAddress);
+
+    const origin_gating::GatingDecision action_decision = ComputeDecision(
+        checker_, origin_gating::GateableEvent(origin_gating::PageActionEvent{
+                      .destination = GURL(ip_url),
+                      .tool = origin_gating::ClientTool(ToolType::kClick)}));
+    EXPECT_FALSE(action_decision.is_allowed);
+    EXPECT_EQ(action_decision.attribution,
+              origin_gating::DecisionSource::kForbidNonLocalhostIpAddress);
+  }
+}
+
+// Tests that localhost navigation requests are allowed via
+// `DecisionSource::kAllowHttpLocalhost`.
+TEST_F(ActorEngineOriginGatingTest, LocalhostNavigationRequestAllowed) {
+  for (const std::string_view localhost_url :
+       {"http://localhost:8080/page", "http://127.0.0.1:8080/page",
+        "http://[::1]:8080/page", "http://foo.localhost:8080/page"}) {
+    SCOPED_TRACE(localhost_url);
+    const origin_gating::GatingDecision decision = ComputeDecision(
+        checker_,
+        origin_gating::GateableEvent(origin_gating::NavigationRequestEvent{
+            .source = GURL(kSourceUrl), .destination = GURL(localhost_url)}));
+    EXPECT_TRUE(decision.is_allowed);
+    EXPECT_EQ(decision.attribution,
+              origin_gating::DecisionSource::kAllowHttpLocalhost);
+  }
+}
+
+// Tests that a page action on localhost prompts the user and fails with
+// `kUrlBlocked` when declined.
+TEST_F(ActorEngineOriginGatingTest,
+       Act_LocalhostPageAction_DeclinedFailsWithUrlBlocked) {
+  FakeActorTaskInterventionDelegate* intervention_delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  intervention_delegate.autoConfirmInterventions = NO;
+  task_->SetInterventionDelegate(intervention_delegate);
+
+  ControlledTab tab = AddControlledTab(GURL("http://localhost:8080/page"));
+
+  optimization_guide::proto::Action action;
+  action.mutable_activate_tab()->set_tab_id(tab.tab_id);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(action));
+  base::test::TestFuture<std::vector<ActionResult>> future;
+  task_->Act(std::move(actions), "Acting", future.GetCallback());
+
+  ASSERT_TRUE(base::test::RunUntil([intervention_delegate]() {
+    return intervention_delegate.hasPendingNavigationConfirmation;
+  }));
+  EXPECT_TRUE(intervention_delegate.requestNavigationConfirmationCalled);
+  [intervention_delegate runNavigationConfirmationCompletion:NO];
+
+  const std::vector<ActionResult>& results = future.Get();
+  ASSERT_EQ(1u, results.size());
+  EXPECT_FALSE(results[0].tool_result.IsOk());
+  EXPECT_EQ(results[0].tool_result.code(),
+            mojom::ActionResultCode::kUrlBlocked);
+}
+
+// Tests that approving a localhost page action prompt succeeds and caches the
+// origin under `DecisionSource::kCacheWithUserConfirmation`.
+TEST_F(ActorEngineOriginGatingTest,
+       Act_LocalhostPageAction_ApprovedCachesOriginWithUserConfirmation) {
+  FakeActorTaskInterventionDelegate* intervention_delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  intervention_delegate.autoConfirmInterventions = YES;
+  task_->SetInterventionDelegate(intervention_delegate);
+
+  ControlledTab tab = AddControlledTab(GURL("http://localhost:8080/page"));
+
+  optimization_guide::proto::Action action;
+  action.mutable_activate_tab()->set_tab_id(tab.tab_id);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(action));
+  base::test::TestFuture<std::vector<ActionResult>> future;
+  task_->Act(std::move(actions), "Acting", future.GetCallback());
+
+  const std::vector<ActionResult>& results = future.Get();
+  ASSERT_EQ(1u, results.size());
+  EXPECT_TRUE(results[0].tool_result.IsOk());
+  EXPECT_TRUE(intervention_delegate.requestNavigationConfirmationCalled);
+
+  origin_gating::OriginGatingChecker* task_checker =
+      task_->engine().GetOriginGatingChecker();
+  ASSERT_NE(task_checker, nullptr);
+
+  const origin_gating::GatingDecision cached_decision = ComputeDecision(
+      task_checker, origin_gating::GateableEvent(origin_gating::PageActionEvent{
+                        .destination = GURL("http://localhost:8080/other"),
+                        .tool = origin_gating::ClientTool(ToolType::kClick)}));
+  EXPECT_TRUE(cached_decision.is_allowed);
+  EXPECT_EQ(cached_decision.attribution,
+            origin_gating::DecisionSource::kCacheWithUserConfirmation);
+}
+
+// Tests that navigating to localhost still prompts the user despite
+// `GrantAssociatedOrigins()`, and caches under `kCacheWithUserConfirmation`
+// when approved.
+TEST_F(ActorEngineOriginGatingTest,
+       Act_LocalhostNavigateAction_ApprovedCachesOriginWithUserConfirmation) {
+  FakeActorTaskInterventionDelegate* intervention_delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  intervention_delegate.autoConfirmInterventions = YES;
+  task_->SetInterventionDelegate(intervention_delegate);
+
+  ControlledTab tab = AddControlledTab(GURL(kSourceUrl));
+  tab.navigation_manager->set_simulated_response_url(
+      GURL("http://localhost:8080/page"));
+
+  optimization_guide::proto::Action action;
+  action.mutable_navigate()->set_url("http://localhost:8080/page");
+  action.mutable_navigate()->set_tab_id(tab.tab_id);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(action));
+  base::test::TestFuture<std::vector<ActionResult>> future;
+  task_->Act(std::move(actions), "Navigating", future.GetCallback());
+
+  const std::vector<ActionResult>& results = future.Get();
+  ASSERT_EQ(1u, results.size());
+  EXPECT_TRUE(results[0].tool_result.IsOk());
+  EXPECT_TRUE(intervention_delegate.requestNavigationConfirmationCalled);
+
+  origin_gating::OriginGatingChecker* task_checker =
+      task_->engine().GetOriginGatingChecker();
+  ASSERT_NE(task_checker, nullptr);
+
+  const origin_gating::GatingDecision cached_decision = ComputeDecision(
+      task_checker,
+      origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+          .source = GURL(kSourceUrl),
+          .destination = GURL("http://localhost:8080/other")}));
+  EXPECT_TRUE(cached_decision.is_allowed);
+  EXPECT_EQ(cached_decision.attribution,
+            origin_gating::DecisionSource::kCacheWithUserConfirmation);
+}
+
+// Tests that declining the user prompt for a localhost navigation cancels the
+// navigation and fails with `kTriggeredNavigationBlocked`.
+TEST_F(
+    ActorEngineOriginGatingTest,
+    Act_LocalhostNavigateAction_DeclinedFailsWithTriggeredNavigationBlocked) {
+  FakeActorTaskInterventionDelegate* intervention_delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  intervention_delegate.autoConfirmInterventions = NO;
+  task_->SetInterventionDelegate(intervention_delegate);
+
+  ControlledTab tab = AddControlledTab(GURL(kSourceUrl));
+  tab.navigation_manager->set_simulated_response_url(
+      GURL("http://localhost:8080/page"));
+
+  optimization_guide::proto::Action action;
+  action.mutable_navigate()->set_url("http://localhost:8080/page");
+  action.mutable_navigate()->set_tab_id(tab.tab_id);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(action));
+  base::test::TestFuture<std::vector<ActionResult>> future;
+  task_->Act(std::move(actions), "Navigating", future.GetCallback());
+
+  ASSERT_TRUE(base::test::RunUntil([intervention_delegate]() {
+    return intervention_delegate.hasPendingNavigationConfirmation;
+  }));
+  EXPECT_TRUE(intervention_delegate.requestNavigationConfirmationCalled);
+  [intervention_delegate runNavigationConfirmationCompletion:NO];
+
+  const std::vector<ActionResult>& results = future.Get();
+  ASSERT_EQ(1u, results.size());
+  EXPECT_FALSE(results[0].tool_result.IsOk());
+  EXPECT_EQ(results[0].tool_result.code(),
+            mojom::ActionResultCode::kTriggeredNavigationBlocked);
+  ASSERT_TRUE(tab.navigation_manager->last_response_decision().has_value());
+  EXPECT_TRUE(tab.navigation_manager->last_response_decision()
+                  ->ShouldCancelNavigation());
 }
 
 // Test fixture wiring a stub `OptimizationGuideService` through
