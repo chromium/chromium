@@ -14,7 +14,6 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
-#include "content/public/test/no_renderer_crashes_assertion.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
 #include "extensions/browser/disable_reason.h"
@@ -231,12 +230,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionUnloadBrowserTest, CrashedTabs) {
   content::WebContents* active_tab = GetActiveWebContents();
   EXPECT_EQ(page_url, active_tab->GetLastCommittedURL());
 
-  {
-    content::ScopedAllowRendererCrashes allow_renderer_crashes(
-        active_tab->GetPrimaryMainFrame()->GetProcess());
-    // Ignore the return value for navigation, since it will crash.
-    (void)NavigateToURL(active_tab, GURL("chrome://crash"));
-  }
+  content::CrashTab(active_tab);
 
   // There should still be two open tabs, but the active one is crashed.
   EXPECT_EQ(2, tab_list->GetTabCount());
