@@ -367,7 +367,10 @@ test("gl_tests") {
     # Simply loading the Vulkan driver leaks crbug.com/1134681
     # CFI error in third_party/vulkan_memory_allocator crbug.com/1139916
     if (enable_vulkan && !is_lsan && !is_cfi) {
-      sources += [ "command_buffer/service/shared_image/external_vk_image_backing_factory_unittest.cc" ]
+      sources += [
+        "command_buffer/service/shared_image/external_vk_image_backing_factory_unittest.cc",
+        "command_buffer/service/shared_image/wrapped_sk_image_backing_vulkan_unittest.cc",
+      ]
     }
   }
 
