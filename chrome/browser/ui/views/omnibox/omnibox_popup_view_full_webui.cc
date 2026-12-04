@@ -106,6 +106,7 @@ void OmniboxPopupViewFullWebUI::AcceptDraftForBlur(
 void OmniboxPopupViewFullWebUI::BlurOmnibox(
     OmniboxController& controller,
     bool is_window_active,
+    bool should_keep_popup_open,
     base::FunctionRef<void()> move_focus) {
   OmniboxEditModel* edit_model = controller.edit_model();
   AcceptDraftForBlur(*edit_model);
@@ -126,11 +127,12 @@ void OmniboxPopupViewFullWebUI::BlurOmnibox(
   move_focus();
   edit_model->OnKillFocus();
 
-  // Close the popup unless the user has an uncommitted draft. Keyword mode
-  // counts as a draft even if the user text is empty.
+  // Close the popup unless the host keeps it open or the user has an
+  // uncommitted draft. Keyword mode counts as a draft even if the user text is
+  // empty.
   // NOTE: Query values directly from edit model, as they are not guaranteed to
   // remain consistent after calling `Revert()` or `OnKillFocus()`.
-  if (!edit_model->HasDraft()) {
+  if (!should_keep_popup_open && !edit_model->HasDraft()) {
     if (controller.popup_state_manager()->popup_state() ==
         OmniboxPopupState::kFull) {
       controller.popup_state_manager()->SetPopupState(OmniboxPopupState::kNone);
@@ -514,8 +516,9 @@ void OmniboxPopupViewFullWebUI::OnTabChanged(content::WebContents* contents) {
 }
 
 void OmniboxPopupViewFullWebUI::ReshowPopup() {
-  // Only a draft reopens the popup, as only a draft keeps it open when the
-  // omnibox is blurred (see `BlurOmnibox()`).
+  // Only a draft reopens the popup. Without one, a blurred omnibox needs no
+  // popup: `should_keep_popup_open` only avoids closing one that is open
+  // (see `BlurOmnibox()`).
   if (controller()->popup_state_manager()->popup_state() !=
           OmniboxPopupState::kNone ||
       !IsPopupHandlerReady() || !controller()->edit_model()->HasDraft()) {

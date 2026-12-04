@@ -841,6 +841,26 @@ void OmniboxPopupFullPresenter::BlurForWindowDeactivation() {
 #endif  // BUILDFLAG(IS_MAC)
 }
 
+bool OmniboxPopupFullPresenter::ShouldKeepPopupOpenForInactiveWindow() {
+#if BUILDFLAG(IS_MAC)
+  views::Widget* browser_widget = GetBrowserWidget();
+  if (!browser_widget || !browser_widget->IsFullscreen() ||
+      had_focus_before_modal_dialog_.has_value() || IsBrowserOrPopupActive()) {
+    return false;
+  }
+  // A widget that the browser window owns, such as a bubble, holds activation
+  // without the user having left the browser window, so the popup closes for
+  // it, as with the Views omnibox. `Widget::ShouldPaintAsActive()` can't tell:
+  // in immersive fullscreen such a widget's parent is the toolbar overlay, so
+  // the browser window doesn't paint as active for it.
+  return std::ranges::none_of(
+      views::Widget::GetAllOwnedWidgets(browser_widget->GetNativeView()),
+      &views::Widget::IsActive);
+#else
+  return false;
+#endif  // BUILDFLAG(IS_MAC)
+}
+
 void OmniboxPopupFullPresenter::AppMenuClosed() {
   // The menu command runs before this is called, and may have activated
   // another window (e.g. "New window"). If so, blur as if the user left the
@@ -875,7 +895,8 @@ void OmniboxPopupFullPresenter::AppMenuClosed() {
 void OmniboxPopupFullPresenter::OnImmersiveRevealEnded() {
   if (IsImmersiveToolbarHidden() && !controller()->edit_model()->has_focus() &&
       controller()->popup_state_manager()->popup_state() ==
-          OmniboxPopupState::kFull) {
+          OmniboxPopupState::kFull &&
+      !ShouldKeepPopupOpenForInactiveWindow()) {
     controller()->popup_state_manager()->SetPopupState(
         OmniboxPopupState::kNone);
   }
@@ -1124,8 +1145,10 @@ void OmniboxPopupFullPresenter::DeactivatePopupAndKillFocus(
   pending_focus_task_.Cancel();
   refocus_on_activation_ = false;
   ResetPermissionPromptShowingState();
+  const bool should_keep_popup_open = ShouldKeepPopupOpenForInactiveWindow();
   OmniboxPopupViewFullWebUI::BlurOmnibox(
-      *controller(), /*is_window_active=*/IsBrowserOrPopupActive(), [&] {
+      *controller(), /*is_window_active=*/IsBrowserOrPopupActive(),
+      should_keep_popup_open, [&] {
         if (auto* focus_manager = GetBrowserFocusManager()) {
           views::View* restore_view =
               delegate().GetLocationBarFocusRestoreView();
@@ -1157,7 +1180,7 @@ void OmniboxPopupFullPresenter::DeactivatePopupAndKillFocus(
 
 #if BUILDFLAG(IS_MAC)
   // The toolbar may have hidden before the blur finished.
-  if (IsImmersiveToolbarHidden() &&
+  if (!should_keep_popup_open && IsImmersiveToolbarHidden() &&
       controller()->popup_state_manager()->popup_state() ==
           OmniboxPopupState::kFull) {
     controller()->popup_state_manager()->SetPopupState(

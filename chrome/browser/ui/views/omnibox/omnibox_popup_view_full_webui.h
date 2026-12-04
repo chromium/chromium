@@ -103,13 +103,15 @@ class OmniboxPopupViewFullWebUI : public OmniboxPopupViewWebUI,
   // `OmniboxEditModel::RevertUneditedText()`) unless `is_window_active` is
   // false, runs `move_focus` (the host's own focus change, e.g. clearing views
   // focus or focusing the page), blurs the edit model, and closes the popup
-  // unless the edit model holds a draft. `is_window_active` is false when the
-  // omnibox is blurred because the browser window was deactivated, so that
-  // switching to another window and back doesn't change the omnibox. Static so
-  // a host can still run the rest of the sequence while the popup view is
-  // tearing down.
+  // unless the edit model holds a draft (user text or keyword mode) or
+  // `should_keep_popup_open` is true, which leaves it open, unfocused, as for a
+  // draft. `is_window_active` is false when the omnibox is blurred because the
+  // browser window was deactivated, so that switching to another window and
+  // back doesn't change the omnibox. Static so a host can still run the rest of
+  // the sequence while the popup view is tearing down.
   static void BlurOmnibox(OmniboxController& controller,
                           bool is_window_active,
+                          bool should_keep_popup_open,
                           base::FunctionRef<void()> move_focus);
 
   const OmniboxPopupHandler* popup_handler_for_testing() {
