@@ -110,9 +110,6 @@ class CanvasResourceDispatcherTest
 
   CanvasResourceDispatcher* dispatcher() { return dispatcher_.get(); }
   void DestroyDispatcher() { dispatcher_.reset(); }
-  uint64_t CurrentBeginFrameAckSequenceNumber() const {
-    return dispatcher_->current_begin_frame_ack_.frame_id.sequence_number;
-  }
   MockCanvasResourceDispatcherClient& MockClient() { return *client_; }
 
   test::TaskEnvironment& TaskEnvironment() { return task_environment_; }
