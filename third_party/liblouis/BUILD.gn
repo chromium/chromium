@@ -10,11 +10,11 @@ action("build_liblouis_wasm") {
   script = "wasm/build_wasm.py"
   sources = [
     "cvox-common.cti",
-    "overrides/liblouis/config.h",
-    "overrides/liblouis/liblouis.h",
+    "src/configure.ac",
     "src/liblouis/commonTranslationFunctions.c",
     "src/liblouis/compileTranslationTable.c",
     "src/liblouis/internal.h",
+    "src/liblouis/liblouis.h.in",
     "src/liblouis/logging.c",
     "src/liblouis/lou_backTranslateString.c",
     "src/liblouis/lou_translateString.c",

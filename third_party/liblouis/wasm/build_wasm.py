@@ -10,6 +10,7 @@ Uses Chromium's in-tree Clang with target wasm32-unknown-unknown and wasm-ld.
 import argparse
 import glob
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -24,6 +25,42 @@ def get_default_tools(src_root):
   clang = os.path.join(llvm_bin, f'clang{ext}')
   wasm_ld = os.path.join(llvm_bin, f'wasm-ld{ext}')
   return clang, wasm_ld
+
+
+def read_upstream_version(configure_ac):
+  """Returns the version that upstream's configure.ac declares in AC_INIT."""
+  with open(configure_ac, encoding='utf-8') as f:
+    match = re.search(r'AC_INIT\(\[[^\]]*\],\s*\[([^\]]+)\]', f.read())
+  if not match:
+    sys.exit(f'Error: Could not find the version in {configure_ac}')
+  return match.group(1)
+
+
+def generate_headers(liblouis_h_in, configure_ac, out_dir):
+  """Generates the headers that upstream's configure step produces.
+
+  liblouis.h is generated from upstream's liblouis.h.in, and config.h defines
+  only what the sources need, so both stay in sync with src/ on every roll.
+  """
+  with open(liblouis_h_in, encoding='utf-8') as f:
+    header = f.read()
+  # widechar must match the 16-bit JavaScript strings in liblouis_wrapper.js.
+  header = header.replace('@WIDECHAR_TYPE@', 'unsigned short int')
+  unhandled = sorted(set(re.findall(r'@[A-Z][A-Z0-9_]*@', header)))
+  if unhandled:
+    sys.exit(
+        f'Error: Unhandled substitutions in {liblouis_h_in}: '
+        f'{", ".join(unhandled)}'
+    )
+
+  os.makedirs(out_dir, exist_ok=True)
+  with open(os.path.join(out_dir, 'liblouis.h'), 'w', encoding='utf-8') as f:
+    f.write(header)
+  with open(os.path.join(out_dir, 'config.h'), 'w', encoding='utf-8') as f:
+    f.write('#define TABLESDIR ""\n')
+    f.write(
+        f'#define PACKAGE_VERSION "{read_upstream_version(configure_ac)}"\n'
+    )
 
 
 def pack_tables(tables_dir, extra_files, out_file):
@@ -89,7 +126,8 @@ def main():
     sys.exit(f'Error: Could not locate in-tree clang ({clang}) or wasm-ld ({wasm_ld})')
 
   c_src_dir = os.path.join(liblouis_dir, 'src', 'liblouis')
-  overrides_dir = os.path.join(liblouis_dir, 'overrides', 'liblouis')
+  liblouis_h_in = os.path.join(c_src_dir, 'liblouis.h.in')
+  configure_ac = os.path.join(liblouis_dir, 'src', 'configure.ac')
   include_dir = os.path.join(wasm_dir, 'include')
   tables_dir = os.path.join(liblouis_dir, 'src', 'tables')
   cvox_common = os.path.join(liblouis_dir, 'cvox-common.cti')
@@ -105,27 +143,30 @@ def main():
       os.path.join(wasm_dir, 'shim.c'),
   ]
 
-  compile_flags = [
-      '--target=wasm32-unknown-unknown',
-      '-nostdlib',
-      '-fno-builtin',
-      '-O2',
-      '-DHAVE_CONFIG_H',
-      # TODO(crbug.com/538004267): Drop once src/ rolls past upstream c4246aefe0.
-      '-Wno-int-conversion',
-      f'-isystem{include_dir}',
-      f'-I{wasm_dir}',
-      f'-I{overrides_dir}',
-      f'-I{c_src_dir}',
-      '-DSIZEOF_INT=4',
-      '-DSIZEOF_VOID_P=4',
-  ]
-
   os.makedirs(args.output_dir, exist_ok=True)
   out_wasm = os.path.join(args.output_dir, 'liblouis_wasm.wasm')
   out_data = os.path.join(args.output_dir, 'liblouis_wasm.data')
 
   with tempfile.TemporaryDirectory() as tmp_dir:
+    generated_dir = os.path.join(tmp_dir, 'include')
+    generate_headers(liblouis_h_in, configure_ac, generated_dir)
+
+    compile_flags = [
+        '--target=wasm32-unknown-unknown',
+        '-nostdlib',
+        '-fno-builtin',
+        '-O2',
+        '-DHAVE_CONFIG_H',
+        # TODO(crbug.com/538004267): Drop once src/ rolls past upstream c4246aefe0.
+        '-Wno-int-conversion',
+        f'-isystem{include_dir}',
+        f'-I{wasm_dir}',
+        f'-I{generated_dir}',
+        f'-I{c_src_dir}',
+        '-DSIZEOF_INT=4',
+        '-DSIZEOF_VOID_P=4',
+    ]
+
     obj_files = []
     for c_file in c_files:
       obj = os.path.join(tmp_dir, os.path.basename(c_file) + '.o')
@@ -162,7 +203,7 @@ def main():
     import action_helpers
 
     cwd = os.getcwd()
-    all_inputs = c_files + table_paths
+    all_inputs = c_files + [liblouis_h_in, configure_ac] + table_paths
     rel_inputs = [os.path.relpath(p, cwd) for p in all_inputs]
     action_helpers.write_depfile(
         args.depfile, os.path.relpath(out_data, cwd), rel_inputs
