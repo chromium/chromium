@@ -2184,8 +2184,8 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
         }
 
         @TabDestroyStatus int status = destroyTabModels();
-        // After destroyTabModels(): the models skip tabs that are still parked, and detaching a
-        // parked tab from a live model would leave its pending-closure state inconsistent.
+        // After destroyTabModels(): the models skip tabs that are still parked, avoiding
+        // unnecessary per-tab detachment from models that are already being destroyed.
         destroyOrphanedReparentingTabs();
         if (status == TabDestroyStatus.SLOW_SHUTDOWN) {
             GracefulShutdownServiceImpl.maybeStartGracefulShutdown(

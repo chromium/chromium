@@ -643,6 +643,36 @@ public class PendingTabClosureManagerTest {
     }
 
     @Test
+    public void testNotifyTabRemoved_PreservesOtherPendingClosures() {
+        // Arrange: Simulate adding three tabs (tab0, tab1, tab2), then closing tab1 with undo
+        // enabled so it leaves mTabModel while remaining tracked as a pending closure.
+        var tab0 = new MockTab(0, mProfile);
+        var tab1 = new MockTab(1, mProfile);
+        var tab2 = new MockTab(2, mProfile);
+        mTabModel.setTabs(new Tab[] {tab0, tab1, tab2});
+        mPendingTabClosureManager.notifyTabAdded(tab0, 0);
+        mPendingTabClosureManager.notifyTabAdded(tab1, 1);
+        mPendingTabClosureManager.notifyTabAdded(tab2, 2);
+        mTabModel.setTabs(new Tab[] {tab0, tab2});
+        mPendingTabClosureManager.addTabClosureEvent(
+                Collections.singletonList(tab1),
+                /* undoCallback= */ null,
+                TabClosingSource.GRID_TAB_SWITCHER);
+
+        // Act: Simulate removing tab0 without a pending closure (e.g., detaching it for
+        // reparenting).
+        mTabModel.setTabs(new Tab[] {tab2});
+        mPendingTabClosureManager.notifyTabRemoved(tab0);
+
+        // Assert:
+        checkRewoundState(
+                mPendingTabClosureManager, new Tab[] {tab1, tab2}, /* ignoreClosing= */ true);
+        Assert.assertTrue(mPendingTabClosureManager.hasPendingClosures());
+        Assert.assertFalse(mPendingTabClosureManager.isClosurePending(tab0.getId()));
+        Assert.assertTrue(mPendingTabClosureManager.isClosurePending(tab1.getId()));
+    }
+
+    @Test
     public void testIsClosurePending_ShortCircuitsWhenNoPendingClosures() {
         FakeTabModel spyTabModel = spy(new FakeTabModel());
         PendingTabClosureManager manager = new PendingTabClosureManager(spyTabModel, mDelegate);

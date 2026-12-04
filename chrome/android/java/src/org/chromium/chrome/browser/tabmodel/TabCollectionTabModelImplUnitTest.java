@@ -1144,6 +1144,38 @@ public class TabCollectionTabModelImplUnitTest {
     }
 
     @Test
+    public void testDetachTabForReparenting_UpdatesPendingTabClosureManager() {
+        // Arrange:
+        TabCollectionTabModelImpl tabModel = createStandardModel(mProfile, /* supportUndo= */ true);
+        when(mOrderController.determineInsertionIndex(anyInt(), anyInt(), any()))
+                .thenAnswer(invocation -> invocation.getArgument(1));
+
+        MockTab tab1 = createMockTab(1, mProfile);
+        MockTab tab2 = createMockTab(2, mProfile);
+        tabModel.addTab(tab1, 0, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_FOREGROUND);
+        tabModel.addTab(tab2, 1, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_FOREGROUND);
+
+        // With undo enabled, getComprehensiveModel() returns PendingTabClosureManager's rewound
+        // tab list, so asserting on it verifies that the manager stays in sync.
+        TabList tabList = tabModel.getComprehensiveModel();
+        assertEquals(2, tabModel.getCount());
+        assertEquals(2, tabList.getCount());
+        assertEquals(tab1, tabList.getTabAt(0));
+        assertEquals(tab2, tabList.getTabAt(1));
+
+        // Act:
+        tabModel.detachTabForReparenting(tab1);
+
+        // Assert:
+        assertEquals(1, tabModel.getCount());
+        assertEquals(1, tabList.getCount());
+        assertEquals(tab2, tabList.getTabAt(0));
+
+        // Cleanup:
+        tabModel.destroy();
+    }
+
+    @Test
     public void testSetTabsMultiSelected_Add() {
         addTabsAndResetObserver(/* count= */ 4);
 

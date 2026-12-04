@@ -1026,9 +1026,9 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         // preserve Split View state across reparenting.
         detachTabInternal(tab, DetachReason.INSERT_INTO_OTHER_WINDOW);
         invalidateCache();
-
-        // TODO(crbug.com/592908096): Update mPendingTabClosureManager so mRewoundList does not
-        // retain the detached tab and trip hasPendingClosures() asserts on commitPendingClosures().
+        if (supportsPendingClosures()) {
+            mPendingTabClosureManager.notifyTabRemoved(tab);
+        }
 
         // If the `tab` to detach was the active tab, clear it from foreground tab(s); otherwise,
         // detaching `tab` may still have unsplit the active tab's Split View (if `tab` was its

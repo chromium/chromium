@@ -354,6 +354,22 @@ public class PendingTabClosureManager {
     }
 
     /**
+     * Notifies the manager that a tab was removed from the model without a pending closure (e.g.
+     * detached for reparenting), so the rewound list stays in sync.
+     *
+     * @param tab The tab that was removed.
+     */
+    public void notifyTabRemoved(Tab tab) {
+        mThreadChecker.assertOnValidThread();
+        assert !mIsCommittingAllTabClosures
+                : "Modifying mTabClosureEvents while committing all tab closures.";
+        assert !isTabInClosureEvents(tab) : "Cannot remove a tab with a pending closure event.";
+
+        boolean removed = mRewoundList.removeTab(tab);
+        assert removed : "Removed tab was not present in the rewound list.";
+    }
+
+    /**
      * Creates a new closure event when pending tabs are closed.
      *
      * @param tabs The list of {@link Tab} that are closing.
@@ -505,6 +521,15 @@ public class PendingTabClosureManager {
 
         TabClosureEvent event = mTabClosureEvents.get(mTabClosureEvents.size() - 1);
         return event.getTimestamp();
+    }
+
+    private boolean isTabInClosureEvents(Tab tab) {
+        for (TabClosureEvent event : mTabClosureEvents) {
+            if (event.getList().contains(tab)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void commitClosuresInternal(TabClosureEvent event) {

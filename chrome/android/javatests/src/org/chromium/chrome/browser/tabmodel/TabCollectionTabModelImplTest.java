@@ -5588,48 +5588,33 @@ public class TabCollectionTabModelImplTest {
     @Test
     @MediumTest
     public void testForegroundTabsSupplier_DetachTabForReparenting() {
-        // Arrange: use the incognito model (no PendingTabClosureManager) because
-        // detachTabForReparenting() currently leaves PendingTabClosureManager out of sync
-        // (crbug.com/592908096).
-        IncognitoNewTabPageStation incognitoPage0 =
-                mInitialPageStation.openNewIncognitoTabOrWindowFast();
-        Tab tab0 = incognitoPage0.getTab();
-        IncognitoNewTabPageStation incognitoPage1 = incognitoPage0.openNewIncognitoTabFast();
-        Tab tab1 = incognitoPage1.getTab();
-        IncognitoNewTabPageStation incognitoPage2 = incognitoPage1.openNewIncognitoTabFast();
-        Tab tab2 = incognitoPage2.getTab();
-        TabModelInternal incognitoModel =
-                (TabModelInternal)
-                        ThreadUtils.runOnUiThreadBlocking(
-                                () ->
-                                        incognitoPage2
-                                                .getTabModelSelector()
-                                                .getModel(/* incognito= */ true));
+        // Arrange:
+        Tab tab0 = getCurrentTab();
+        Tab tab1 = createTab();
+        Tab tab2 = createTab();
         var visualData =
                 new SplitTabVisualData(
                         SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    assertNotNull(incognitoModel.createSplit(List.of(tab1, tab2), visualData));
-                    incognitoModel.setIndex(
-                            incognitoModel.indexOf(tab1), TabSelectionType.FROM_USER);
+                    assertNotNull(mRegularModel.createSplit(List.of(tab1, tab2), visualData));
+                    mRegularModel.setIndex(mRegularModel.indexOf(tab1), TabSelectionType.FROM_USER);
                 });
 
         // Act & Assert: detaching the inactive split partner updates foreground tabs to [tab1].
-        ThreadUtils.runOnUiThreadBlocking(() -> incognitoModel.detachTabForReparenting(tab2));
-        assertEquals(tab1, incognitoModel.getCurrentTabSupplier().get());
-        assertEquals(List.of(tab1), incognitoModel.getForegroundTabsSupplier().get());
+        ThreadUtils.runOnUiThreadBlocking(() -> mCollectionModel.detachTabForReparenting(tab2));
+        assertEquals(tab1, getCurrentTab());
+        assertEquals(List.of(tab1), mRegularModel.getForegroundTabsSupplier().get());
 
         // Act & Assert: detaching the active tab clears currentTab and foreground tabs.
-        ThreadUtils.runOnUiThreadBlocking(() -> incognitoModel.detachTabForReparenting(tab1));
-        assertNull(incognitoModel.getCurrentTabSupplier().get());
-        assertTrue(incognitoModel.getForegroundTabsSupplier().get().isEmpty());
+        ThreadUtils.runOnUiThreadBlocking(() -> mCollectionModel.detachTabForReparenting(tab1));
+        assertNull(getCurrentTab());
+        assertTrue(mRegularModel.getForegroundTabsSupplier().get().isEmpty());
 
         // Cleanup:
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    incognitoModel.setIndex(
-                            incognitoModel.indexOf(tab0), TabSelectionType.FROM_USER);
+                    mRegularModel.setIndex(mRegularModel.indexOf(tab0), TabSelectionType.FROM_USER);
                     tab1.destroy();
                     tab2.destroy();
                 });
