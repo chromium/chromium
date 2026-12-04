@@ -1286,4 +1286,7 @@ BASE_FEATURE(kRejectNonLeafEcdsaP256ForKnownRoots,
 BASE_FEATURE(kWebSocketExtensionParserInRust,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kCookieIgnoreMaxAgeWithLeadingPlus,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace net::features

@@ -82,9 +82,12 @@ bool ParseCookieLifetime(const net::ParsedCookie& cookie,
   // 'Max-Age' is processed first because according to:
   // http://tools.ietf.org/html/rfc6265#section-5.3 'Max-Age' attribute
   // overrides 'Expires' attribute.
-  if (cookie.MaxAge().has_value() &&
-      base::StringToInt64(cookie.MaxAge().value(), seconds_till_expiry)) {
-    return true;
+  if (cookie.MaxAge().has_value()) {
+    if (std::optional<base::TimeDelta> max_age =
+            net::cookie_util::ParseCookieMaxAge(cookie.MaxAge().value())) {
+      *seconds_till_expiry = max_age->InSeconds();
+      return true;
+    }
   }
 
   Time parsed_expiry_time;

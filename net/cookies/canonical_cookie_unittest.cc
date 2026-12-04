@@ -14,6 +14,7 @@
 #include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/rand_util.h"
+#include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -1152,14 +1153,18 @@ TEST(CanonicalCookieTest, CreateWithMaxAge) {
   EXPECT_EQ(base::Seconds(60) + creation_time, cookie->ExpiryDate());
   EXPECT_TRUE(cookie->IsCanonical());
 
-  // Max-age with non-integer should be ignored.
-  cookie =
-      CanonicalCookie::CreateForTesting(url, "A=1; max-age=abcd", creation_time,
-                                        CookieSourceType::kOther, server_time);
-  EXPECT_TRUE(cookie.get());
-  EXPECT_FALSE(cookie->IsPersistent());
-  EXPECT_FALSE(cookie->IsExpired(creation_time));
-  EXPECT_TRUE(cookie->IsCanonical());
+  // Max-age with non-integer or symbol-prefixed values should be ignored.
+  for (const char* invalid_max_age :
+       {"abcd", "$60", "#60", "~60", "--60", "++60", "0x10"}) {
+    SCOPED_TRACE(invalid_max_age);
+    cookie = CanonicalCookie::CreateForTesting(
+        url, base::StrCat({"A=1; max-age=", invalid_max_age}), creation_time,
+        CookieSourceType::kOther, server_time);
+    ASSERT_TRUE(cookie.get());
+    EXPECT_FALSE(cookie->IsPersistent());
+    EXPECT_FALSE(cookie->IsExpired(creation_time));
+    EXPECT_TRUE(cookie->IsCanonical());
+  }
 
   // Overflow max-age should be clipped.
   cookie = CanonicalCookie::CreateForTesting(
@@ -1188,6 +1193,108 @@ TEST(CanonicalCookieTest, CreateWithMaxAge) {
   EXPECT_TRUE(cookie->IsExpired(creation_time));
   EXPECT_EQ(base::Time::Min(), cookie->ExpiryDate());
   EXPECT_TRUE(cookie->IsCanonical());
+}
+
+TEST(CanonicalCookieTest, CreateWithMaxAgeLeadingPlus) {
+  GURL url("http://www.example.com/test/foo.html");
+  base::Time creation_time = base::Time::Now();
+  std::optional<base::Time> server_time = std::nullopt;
+
+  // By default, Max-Age values with a leading '+' are ignored per RFC 6265bis
+  // section 5.6.2.
+  {
+    base::HistogramTester histogram_tester;
+
+    std::unique_ptr<CanonicalCookie> cookie = CanonicalCookie::CreateForTesting(
+        url, "A=1; max-age=+60", creation_time, CookieSourceType::kOther,
+        server_time);
+    ASSERT_TRUE(cookie.get());
+    EXPECT_FALSE(cookie->IsPersistent());
+    EXPECT_FALSE(cookie->IsExpired(creation_time));
+    EXPECT_TRUE(cookie->IsCanonical());
+    histogram_tester.ExpectBucketCount("Cookie.Parse.MaxAgeHasLeadingPlus",
+                                       true, 1);
+    histogram_tester.ExpectBucketCount("Cookie.Parse.MaxAgeHasLeadingPlus",
+                                       false, 0);
+
+    cookie = CanonicalCookie::CreateForTesting(
+        url, "A=1; max-age=+0", creation_time, CookieSourceType::kOther,
+        server_time);
+    ASSERT_TRUE(cookie.get());
+    EXPECT_FALSE(cookie->IsPersistent());
+    EXPECT_FALSE(cookie->IsExpired(creation_time));
+    EXPECT_TRUE(cookie->IsCanonical());
+    histogram_tester.ExpectBucketCount("Cookie.Parse.MaxAgeHasLeadingPlus",
+                                       true, 2);
+    histogram_tester.ExpectBucketCount("Cookie.Parse.MaxAgeHasLeadingPlus",
+                                       false, 0);
+
+    // Overflowing Max-Age with a leading '+' should also be ignored rather than
+    // clipped.
+    cookie = CanonicalCookie::CreateForTesting(
+        url,
+        "A=1; "
+        "max-age=+"
+        "9999999999999999999999999999999999999999999"
+        "999999999999999999999999999999999999999999",
+        creation_time, CookieSourceType::kOther, server_time);
+    ASSERT_TRUE(cookie.get());
+    EXPECT_FALSE(cookie->IsPersistent());
+    EXPECT_FALSE(cookie->IsExpired(creation_time));
+    EXPECT_TRUE(cookie->IsCanonical());
+    histogram_tester.ExpectBucketCount("Cookie.Parse.MaxAgeHasLeadingPlus",
+                                       true, 3);
+    histogram_tester.ExpectBucketCount("Cookie.Parse.MaxAgeHasLeadingPlus",
+                                       false, 0);
+
+    // Invalid Max-Age with leading '+' should fall back to Expires if present.
+    cookie = CanonicalCookie::CreateForTesting(
+        url, "A=1; expires=01-Jan-1970, 00:00:00 GMT; max-age=+60",
+        creation_time, CookieSourceType::kOther, server_time);
+    ASSERT_TRUE(cookie.get());
+    EXPECT_TRUE(cookie->IsPersistent());
+    EXPECT_TRUE(cookie->IsExpired(creation_time));
+    EXPECT_TRUE(cookie->IsCanonical());
+    histogram_tester.ExpectBucketCount("Cookie.Parse.MaxAgeHasLeadingPlus",
+                                       true, 4);
+    histogram_tester.ExpectBucketCount("Cookie.Parse.MaxAgeHasLeadingPlus",
+                                       false, 0);
+
+    // Valid Max-Age without leading '+' records false.
+    cookie = CanonicalCookie::CreateForTesting(
+        url, "A=1; max-age=60", creation_time, CookieSourceType::kOther,
+        server_time);
+    ASSERT_TRUE(cookie.get());
+    EXPECT_TRUE(cookie->IsPersistent());
+    EXPECT_EQ(base::Seconds(60) + creation_time, cookie->ExpiryDate());
+    histogram_tester.ExpectBucketCount("Cookie.Parse.MaxAgeHasLeadingPlus",
+                                       true, 4);
+    histogram_tester.ExpectBucketCount("Cookie.Parse.MaxAgeHasLeadingPlus",
+                                       false, 1);
+  }
+
+  // When the killswitch is disabled, leading '+' is accepted as before.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(
+        features::kCookieIgnoreMaxAgeWithLeadingPlus);
+
+    std::unique_ptr<CanonicalCookie> cookie = CanonicalCookie::CreateForTesting(
+        url, "A=1; max-age=+60", creation_time, CookieSourceType::kOther,
+        server_time);
+    ASSERT_TRUE(cookie.get());
+    EXPECT_TRUE(cookie->IsPersistent());
+    EXPECT_FALSE(cookie->IsExpired(creation_time));
+    EXPECT_EQ(base::Seconds(60) + creation_time, cookie->ExpiryDate());
+
+    cookie = CanonicalCookie::CreateForTesting(
+        url, "A=1; max-age=+0", creation_time, CookieSourceType::kOther,
+        server_time);
+    ASSERT_TRUE(cookie.get());
+    EXPECT_TRUE(cookie->IsPersistent());
+    EXPECT_TRUE(cookie->IsExpired(creation_time));
+    EXPECT_EQ(base::Time::Min(), cookie->ExpiryDate());
+  }
 }
 
 TEST(CanonicalCookieTest, CreateWithExpires) {

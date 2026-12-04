@@ -390,6 +390,50 @@ TEST(CookieUtilTest, GetCookieDomainWithString_UnknownRegistry) {
             "bar");
 }
 
+TEST(CookieUtilTest, ParseCookieMaxAge) {
+  // Valid integer values.
+  EXPECT_EQ(cookie_util::ParseCookieMaxAge("0"), base::Seconds(0));
+  EXPECT_EQ(cookie_util::ParseCookieMaxAge("60"), base::Seconds(60));
+  EXPECT_EQ(cookie_util::ParseCookieMaxAge("-1"), base::Seconds(-1));
+  EXPECT_EQ(cookie_util::ParseCookieMaxAge("-20"), base::Seconds(-20));
+  EXPECT_EQ(cookie_util::ParseCookieMaxAge("9223372036854775807"),
+            base::TimeDelta::Max());
+  EXPECT_EQ(cookie_util::ParseCookieMaxAge("-9223372036854775808"),
+            base::TimeDelta::Min());
+
+  // Overflow and underflow saturate to TimeDelta::Max() / Min().
+  EXPECT_EQ(cookie_util::ParseCookieMaxAge("999999999999999999999999999999"),
+            base::TimeDelta::Max());
+  EXPECT_EQ(cookie_util::ParseCookieMaxAge("-999999999999999999999999999999"),
+            base::TimeDelta::Min());
+
+  // Invalid, non-integer, whitespace-padded, or symbol-prefixed values.
+  for (const char* invalid :
+       {"", "-", "+", "abcd", " 60", "60 ", "60a", "50,399", "2.63", "$60",
+        "#60", "~60", "--60", "++60", "0x10"}) {
+    EXPECT_EQ(cookie_util::ParseCookieMaxAge(invalid), std::nullopt) << invalid;
+  }
+
+  // Leading '+' is rejected by default per RFC 6265bis section 5.6.2.
+  EXPECT_EQ(cookie_util::ParseCookieMaxAge("+0"), std::nullopt);
+  EXPECT_EQ(cookie_util::ParseCookieMaxAge("+60"), std::nullopt);
+  EXPECT_EQ(cookie_util::ParseCookieMaxAge("+999999999999999999999999999999"),
+            std::nullopt);
+
+  // Leading '+' is accepted when the killswitch is disabled.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(
+        features::kCookieIgnoreMaxAgeWithLeadingPlus);
+
+    EXPECT_EQ(cookie_util::ParseCookieMaxAge("+0"), base::Seconds(0));
+    EXPECT_EQ(cookie_util::ParseCookieMaxAge("+60"), base::Seconds(60));
+    EXPECT_EQ(cookie_util::ParseCookieMaxAge("+999999999999999999999999999999"),
+              base::TimeDelta::Max());
+    EXPECT_EQ(cookie_util::ParseCookieMaxAge("+"), std::nullopt);
+  }
+}
+
 TEST(CookieUtilTest, TestCookieDateParsing) {
   const struct {
     const char* str;

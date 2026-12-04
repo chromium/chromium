@@ -44,7 +44,6 @@
 
 #include "net/cookies/canonical_cookie.h"
 
-#include <limits>
 #include <optional>
 #include <string_view>
 #include <tuple>
@@ -62,7 +61,6 @@
 #include "base/metrics/histogram_macros.h"
 #include "base/rand_util.h"
 #include "base/strings/strcat.h"
-#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "net/base/features.h"
@@ -236,28 +234,20 @@ Time CanonicalCookie::ParseExpiration(const ParsedCookie& pc,
                                       Time server_time) {
   // First, try the Max-Age attribute.
   if (pc.MaxAge().has_value()) {
-    int64_t max_age = 0;
-    // Use the output if StringToInt64 returns true ("perfect" conversion). This
-    // case excludes overflow/underflow, leading/trailing whitespace, non-number
-    // strings, and empty string. (ParsedCookie trims whitespace.)
-    if (base::StringToInt64(pc.MaxAge().value(), &max_age)) {
+    std::string_view max_age_str = pc.MaxAge().value();
+    UMA_HISTOGRAM_BOOLEAN("Cookie.Parse.MaxAgeHasLeadingPlus",
+                          max_age_str.starts_with('+'));
+    if (std::optional<base::TimeDelta> max_age =
+            cookie_util::ParseCookieMaxAge(max_age_str)) {
       // RFC 6265bis algorithm for parsing Max-Age:
       // "If delta-seconds is less than or equal to zero (0), let expiry-
       // time be the earliest representable date and time. ... "
-      if (max_age <= 0)
+      if (!max_age->is_positive()) {
         return Time::Min();
+      }
       // "... Otherwise, let the expiry-time be the current date and time plus
       // delta-seconds seconds."
-      return current + base::Seconds(max_age);
-    } else {
-      // If the conversion wasn't perfect, but the best-effort conversion
-      // resulted in an overflow/underflow, use the min/max representable time.
-      // (This is alluded to in the spec, which says the user agent MAY clip an
-      // Expires attribute to a saturated time. We'll do the same for Max-Age.)
-      if (max_age == std::numeric_limits<int64_t>::min())
-        return Time::Min();
-      if (max_age == std::numeric_limits<int64_t>::max())
-        return Time::Max();
+      return current + *max_age;
     }
   }
 

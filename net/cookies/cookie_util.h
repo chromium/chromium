@@ -116,6 +116,12 @@ NET_EXPORT bool DomainIsHostOnly(std::string_view domain_string);
 // representation of a cookie domain to the RFC's notion of a cookie's domain.
 NET_EXPORT std::string CookieDomainAsHost(std::string_view cookie_domain);
 
+// Parses a cookie Max-Age attribute value per RFC 6265bis section 5.6.2.
+// Returns std::nullopt if the value is invalid and should be ignored. On
+// overflow/underflow, returns base::TimeDelta::Max()/Min().
+NET_EXPORT std::optional<base::TimeDelta> ParseCookieMaxAge(
+    std::string_view max_age_string);
+
 // Parses the string with the cookie expiration time (very forgivingly).
 // Returns the "null" time on failure.
 //

@@ -1277,6 +1277,12 @@ NET_EXPORT BASE_DECLARE_FEATURE(kRejectNonLeafEcdsaP256ForKnownRoots);
 // Controls whether `ParseWebSocketExtensions()` uses the Rust implementation.
 NET_EXPORT BASE_DECLARE_FEATURE(kWebSocketExtensionParserInRust);
 
+// If enabled, cookie Max-Age attribute values with a leading '+' are ignored
+// per RFC 6265bis section 5.6.2 instead of being parsed as a positive integer.
+// TODO(crbug.com/583535430): Remove the `base::Feature` once it has been
+// verified safe.
+NET_EXPORT BASE_DECLARE_FEATURE(kCookieIgnoreMaxAgeWithLeadingPlus);
+
 }  // namespace net::features
 
 #endif  // NET_BASE_FEATURES_H_

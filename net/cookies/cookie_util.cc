@@ -7,6 +7,7 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -507,6 +508,35 @@ std::optional<std::string> GetCookieDomainWithString(
   }
 
   return cookie_domain;
+}
+
+std::optional<base::TimeDelta> ParseCookieMaxAge(
+    std::string_view max_age_string) {
+  // RFC 6265bis section 5.6.2 requires ignoring Max-Age values whose first
+  // character is neither a DIGIT nor a '-' followed by a DIGIT.
+  // base::StringToInt64 accepts a leading '+', so explicitly exclude it.
+  if (max_age_string.starts_with('+') &&
+      base::FeatureList::IsEnabled(
+          features::kCookieIgnoreMaxAgeWithLeadingPlus)) {
+    return std::nullopt;
+  }
+
+  int64_t max_age = 0;
+  if (base::StringToInt64(max_age_string, &max_age)) {
+    return base::Seconds(max_age);
+  }
+
+  // If the conversion wasn't perfect, but the best-effort conversion resulted
+  // in an overflow/underflow, return the saturated value. (This is alluded to
+  // in the spec, which says the user agent MAY clip an Expires attribute to a
+  // saturated time. We'll do the same for Max-Age.)
+  if (max_age == std::numeric_limits<int64_t>::min()) {
+    return base::TimeDelta::Min();
+  }
+  if (max_age == std::numeric_limits<int64_t>::max()) {
+    return base::TimeDelta::Max();
+  }
+  return std::nullopt;
 }
 
 // Parse a cookie expiration time.  We try to be lenient, but we need to

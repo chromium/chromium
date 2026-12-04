@@ -543,6 +543,17 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
+<histogram name="Cookie.Parse.MaxAgeHasLeadingPlus" enum="Boolean"
+    expires_after="2027-06-01">
+  <owner>dylancutler@google.com</owner>
+  <owner>src/net/cookies/OWNERS</owner>
+  <summary>
+    Whether a cookie's Max-Age attribute value starts with a leading '+' sign
+    (which violates RFC 6265bis section 5.6.2). Recorded whenever a cookie with
+    a Max-Age attribute has its expiration parsed.
+  </summary>
+</histogram>
+
 <histogram name="Cookie.PartitionCount" units="partitions"
     expires_after="2027-04-11">
   <owner>dylancutler@google.com</owner>
