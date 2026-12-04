@@ -132,6 +132,7 @@ class MockSearchboxPage : public searchbox::mojom::Page {
               OnPermissionPromptChanged,
               (bool, const gfx::Size&),
               (override));
+  MOCK_METHOD(void, OnSpeechAudioLevelChanged, (float), (override));
   MOCK_METHOD(void,
               SetRestoredTabIds,
               (const std::vector<int32_t>& ids),

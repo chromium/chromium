@@ -1327,6 +1327,9 @@ SearchboxHandler::SearchboxHandler(
   if (web_contents_) {
     PermissionPromptObserver::CreateForWebContents(web_contents_);
     PermissionPromptObserver::FromWebContents(web_contents_)->AddObserver(this);
+    speech::SpeechAudioLevelObserver::CreateForWebContents(web_contents_);
+    speech::SpeechAudioLevelObserver::FromWebContents(web_contents_)
+        ->AddObserver(this);
   }
 
   if (profile_ && profile_->GetPrefs()) {
@@ -1351,6 +1354,10 @@ SearchboxHandler::~SearchboxHandler() {
     if (auto* observer =
             PermissionPromptObserver::FromWebContents(web_contents_)) {
       observer->RemoveObserver(this);
+    }
+    if (auto* speech_observer =
+            speech::SpeechAudioLevelObserver::FromWebContents(web_contents_)) {
+      speech_observer->RemoveObserver(this);
     }
   }
   template_url_service_observation_.Reset();
@@ -2156,6 +2163,12 @@ void SearchboxHandler::OnPermissionPromptChanged(bool is_showing,
   if (omnibox_delegate_) {
     omnibox_delegate_->OnEmbeddedPermissionDialogChanged(is_showing,
                                                          size_with_buffer);
+  }
+}
+
+void SearchboxHandler::OnSpeechAudioLevelChanged(float level) {
+  if (page_) {
+    page_->OnSpeechAudioLevelChanged(level);
   }
 }
 
