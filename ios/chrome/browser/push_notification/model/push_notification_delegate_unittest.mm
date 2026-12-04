@@ -4,18 +4,24 @@
 
 #import "ios/chrome/browser/push_notification/model/push_notification_delegate.h"
 
+#import <optional>
+#import <utility>
+
+#import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
 #import "base/run_loop.h"
+#import "base/strings/sys_string_conversions.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/scoped_run_loop_timeout.h"
 #import "components/affiliations/core/browser/fake_affiliation_service.h"
 #import "ios/chrome/app/application_delegate/app_state.h"
-#import "ios/chrome/app/application_delegate/app_state_observer.h"
 #import "ios/chrome/app/change_profile_commands.h"
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/app/test/fake_change_profile_commands.h"
 #import "ios/chrome/browser/affiliations/model/ios_chrome_affiliation_service_factory.h"
 #import "ios/chrome/browser/passwords/model/ios_chrome_password_check_manager_factory.h"
+#import "ios/chrome/browser/push_notification/model/constants.h"
 #import "ios/chrome/browser/push_notification/model/push_notification_client_id.h"
 #import "ios/chrome/browser/push_notification/model/push_notification_client_manager.h"
 #import "ios/chrome/browser/push_notification/model/push_notification_profile_service.h"
@@ -25,21 +31,71 @@
 #import "ios/chrome/browser/shared/coordinator/scene/test/fake_scene_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
+#import "ios/chrome/browser/shared/model/browser/browser_provider_interface.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_attributes_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/scene_commands.h"
+#import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/testing/scoped_block_swizzler.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 using base::test::ScopedRunLoopTimeout;
 
-@interface PushNotificationDelegate (Testing) <AppStateObserver>
+namespace {
+
+constexpr char kLifecycleEventsHistogram[] =
+    "IOS.PushNotification.LifecyleEvents";
+constexpr char kIncomingNotificationProcessingTimeHistogram[] =
+    "IOS.PushNotification.IncomingNotificationProcessingTime";
+constexpr char kClientManagerAccessFailureHistogram[] =
+    "IOS.PushNotification.ClientManagerAccessFailure";
+
+}  // namespace
+
+// Fake handler for `-[SettingsCommands
+// showNotificationsSettingsAndHighlightClient:]`, since OCMock cannot box
+// by-value `std::optional` arguments.
+@interface FakeNotificationSettingsHandler : NSObject
+
+// Whether `-showNotificationsSettingsAndHighlightClient:` has been invoked.
+@property(nonatomic, readonly, getter=isCalled) BOOL called;
+
+// The client ID passed to the most recent
+// `-showNotificationsSettingsAndHighlightClient:` call.
+@property(nonatomic, readonly) std::optional<PushNotificationClientId>
+    highlightedClient;
+
+// Records the invocation and `clientID`.
+- (void)showNotificationsSettingsAndHighlightClient:
+    (std::optional<PushNotificationClientId>)clientID;
+
+@end
+
+@implementation FakeNotificationSettingsHandler
+
+- (instancetype)init {
+  if ((self = [super init])) {
+    // Initialize to a non-empty sentinel so tests asserting `std::nullopt`
+    // verify the property was overwritten by the call.
+    _highlightedClient = PushNotificationClientId::kTips;
+  }
+  return self;
+}
+
+- (void)showNotificationsSettingsAndHighlightClient:
+    (std::optional<PushNotificationClientId>)clientID {
+  _called = YES;
+  _highlightedClient = clientID;
+}
+
 @end
 
 // Test fixture for PushNotificationDelegate.
@@ -65,23 +121,29 @@ class PushNotificationDelegateTest : public PlatformTest {
     delegate_ = [[PushNotificationDelegate alloc]
               initWithAppState:app_state_
         userNotificationCenter:user_notification_center_];
-    [delegate_ appState:app_state_ sceneConnected:scene_state_];
+    [app_state_ sceneStateConnected:scene_state_];
   }
 
   void TearDown() override {
     // Flush pending tasks before tearing down the scene and local state.
     task_environment_.RunUntilIdle();
+    [app_state_ sceneStateDisconnected:scene_state_];
     [scene_state_ shutdown];
     profile_state_.profile = nullptr;
   }
 
-  // Returns a mock UNNotification object with the given `identifier`.
-
-  id MockNotification(NSString* identifier) {
-    UNNotificationRequest* request = [UNNotificationRequest
-        requestWithIdentifier:identifier
-                      content:[[UNNotificationContent alloc] init]
-                      trigger:nil];
+  // Returns a mock `UNNotification` object with the given `identifier` and
+  // optional `user_info`.
+  id MockNotification(NSString* identifier, NSDictionary* user_info = nil) {
+    UNMutableNotificationContent* content =
+        [[UNMutableNotificationContent alloc] init];
+    if (user_info) {
+      content.userInfo = user_info;
+    }
+    UNNotificationRequest* request =
+        [UNNotificationRequest requestWithIdentifier:identifier
+                                             content:content
+                                             trigger:nil];
     id mock_notification = OCMClassMock([UNNotification class]);
     OCMStub([mock_notification request]).andReturn(request);
     return mock_notification;
@@ -184,6 +246,32 @@ class PushNotificationDelegateTest : public PlatformTest {
     TestPushNotificationClient* test_client = client.get();
     client_manager->AddPushNotificationClient(std::move(client));
     return test_client;
+  }
+
+  // Registers `scene_handler`, `settings_handler`, and `fake_settings_handler`
+  // on `scene_state_`'s main browser `CommandDispatcher`. Callers must retain
+  // all three handlers because `CommandDispatcher` stores weak references.
+  void RegisterNotificationSettingsHandlers(
+      id<SceneCommands> scene_handler,
+      id<SettingsCommands> settings_handler,
+      FakeNotificationSettingsHandler* fake_settings_handler) {
+    CommandDispatcher* dispatcher = scene_state_.browserProviderInterface
+                                        .mainBrowser->GetCommandDispatcher();
+    [dispatcher startDispatchingToTarget:scene_handler
+                             forProtocol:@protocol(SceneCommands)];
+    // `CommandDispatcher` requires full protocol coverage and rejects duplicate
+    // selector registration, so register the protocol mock first, unregister
+    // the single selector with a `std::optional` argument, and route it to the
+    // fake.
+    [dispatcher startDispatchingToTarget:settings_handler
+                             forProtocol:@protocol(SettingsCommands)];
+    [dispatcher stopDispatchingForSelector:
+                    @selector(showNotificationsSettingsAndHighlightClient:)];
+    [dispatcher
+        startDispatchingToTarget:fake_settings_handler
+                     forSelector:
+                         @selector(
+                             showNotificationsSettingsAndHighlightClient:)];
   }
 
   web::WebTaskEnvironment task_environment_;
@@ -415,4 +503,178 @@ TEST_F(PushNotificationDelegateTest,
   scene_state_.activationLevel = SceneActivationLevelForegroundActive;
   WaitForMainQueueDispatch();
   EXPECT_TRUE(test_client->IsBrowserReady());
+}
+
+// Tests that incoming remote notifications are ignored with NoData before
+// browser objects for background handlers are initialized, and processed once
+// that init stage is reached.
+TEST_F(PushNotificationDelegateTest,
+       IncomingRemoteNotificationIgnoredBeforeBrowserObjectsInitialized) {
+  TestPushNotificationClient* test_client = RegisterTestClient();
+  test_client->SetBackgroundFetchResult(UIBackgroundFetchResultNewData);
+
+  NSDictionary* user_info = @{
+    kOriginatingProfileNameKey :
+        base::SysUTF8ToNSString(profile_->GetProfileName()),
+    kSerializedChimePayloadKey :
+        @{kChimeNotificationClientIdKey : @"chime:content_push_notify"},
+  };
+
+  base::HistogramTester histogram_tester;
+  while (app_state_.initStage <
+         AppInitStage::kBrowserObjectsForBackgroundHandlers) {
+    __block bool completion_called = false;
+    __block UIBackgroundFetchResult fetch_result =
+        UIBackgroundFetchResultFailed;
+    [delegate_ applicationWillProcessIncomingRemoteNotification:user_info
+                                         fetchCompletionHandler:^(
+                                             UIBackgroundFetchResult result) {
+                                           completion_called = true;
+                                           fetch_result = result;
+                                         }];
+    EXPECT_TRUE(completion_called);
+    EXPECT_EQ(fetch_result, UIBackgroundFetchResultNoData);
+
+    // A nil completion handler should also be safely ignored.
+    [delegate_ applicationWillProcessIncomingRemoteNotification:user_info
+                                         fetchCompletionHandler:nil];
+
+    [app_state_ queueTransitionToNextInitStage];
+  }
+
+  histogram_tester.ExpectTotalCount(kLifecycleEventsHistogram, 0);
+  histogram_tester.ExpectTotalCount(
+      kIncomingNotificationProcessingTimeHistogram, 0);
+
+  ASSERT_EQ(app_state_.initStage,
+            AppInitStage::kBrowserObjectsForBackgroundHandlers);
+  __block bool completion_called = false;
+  __block UIBackgroundFetchResult fetch_result = UIBackgroundFetchResultNoData;
+  [delegate_ applicationWillProcessIncomingRemoteNotification:user_info
+                                       fetchCompletionHandler:^(
+                                           UIBackgroundFetchResult result) {
+                                         completion_called = true;
+                                         fetch_result = result;
+                                       }];
+  EXPECT_TRUE(completion_called);
+  EXPECT_EQ(fetch_result, UIBackgroundFetchResultNewData);
+  histogram_tester.ExpectTotalCount(kLifecycleEventsHistogram, 1);
+  histogram_tester.ExpectTotalCount(
+      kIncomingNotificationProcessingTimeHistogram, 1);
+}
+
+// Tests that `openSettingsForNotification:` defers profile lookup until the app
+// is foreground active so it does not access `ApplicationContext` or
+// `ProfileManager` during early startup.
+TEST_F(PushNotificationDelegateTest,
+       OpenSettingsForNotificationDefersProfileLookupUntilForeground) {
+  UNNotification* notification =
+      MockNotification(@"identifier", @{kOriginatingGaiaIDKey : @"12345"});
+
+  base::HistogramTester histogram_tester;
+  [delegate_ userNotificationCenter:user_notification_center_
+        openSettingsForNotification:notification];
+
+  // Profile lookup must not have run before foregrounding.
+  histogram_tester.ExpectTotalCount(kClientManagerAccessFailureHistogram, 0);
+
+  // Populate the Gaia ID mapping and transition the app to foreground active.
+  profile_manager_.GetProfileAttributesStorage()
+      ->UpdateAttributesForProfileWithName(
+          profile_->GetProfileName(),
+          base::BindOnce([](ProfileAttributesIOS& attributes) {
+            attributes.SetAttachedGaiaIds({GaiaId("12345")});
+          }));
+
+  FakeChangeProfileCommands* fake_handler =
+      [[FakeChangeProfileCommands alloc] init];
+  [app_state_.appCommandDispatcher
+      startDispatchingToTarget:fake_handler
+                   forProtocol:@protocol(ChangeProfileCommands)];
+
+  ActivateForegroundScene();
+  WaitForMainQueueDispatch();
+
+  const ChangeProfileParams expected_params{
+      profile_->GetProfileName(), scene_state_,
+      ChangeProfileReason::kHandlePushNotification};
+  EXPECT_EQ(fake_handler.lastChangeProfileParams, expected_params);
+  EXPECT_TRUE(fake_handler.hasContinuation);
+  histogram_tester.ExpectTotalCount(kClientManagerAccessFailureHistogram, 0);
+
+  [fake_handler shutdown];
+}
+
+// Tests that `openSettingsForNotification:nil` skips profile lookup and opens
+// notification settings without highlighting a client once foreground active.
+TEST_F(PushNotificationDelegateTest,
+       OpenSettingsForNilNotificationSkipsProfileLookup) {
+  id mock_scene_handler = OCMStrictProtocolMock(@protocol(SceneCommands));
+  OCMExpect([mock_scene_handler
+      prepareToPresentModalWithSnackbarDismissal:YES
+                                      completion:[OCMArg invokeBlock]]);
+  id mock_settings_handler = OCMStrictProtocolMock(@protocol(SettingsCommands));
+  FakeNotificationSettingsHandler* fake_settings_handler =
+      [[FakeNotificationSettingsHandler alloc] init];
+  RegisterNotificationSettingsHandlers(
+      mock_scene_handler, mock_settings_handler, fake_settings_handler);
+
+  base::HistogramTester histogram_tester;
+  [delegate_ userNotificationCenter:user_notification_center_
+        openSettingsForNotification:nil];
+  EXPECT_FALSE(fake_settings_handler.called);
+  histogram_tester.ExpectTotalCount(kClientManagerAccessFailureHistogram, 0);
+
+  ActivateForegroundScene();
+  WaitForMainQueueDispatch();
+
+  EXPECT_TRUE(fake_settings_handler.called);
+  EXPECT_FALSE(fake_settings_handler.highlightedClient.has_value());
+  histogram_tester.ExpectTotalCount(kClientManagerAccessFailureHistogram, 0);
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
+  EXPECT_OCMOCK_VERIFY(mock_settings_handler);
+}
+
+// Tests that `openSettingsForNotification:` with a non-nil notification whose
+// originating profile cannot be resolved defers lookup until foreground active
+// and falls through to open settings highlighting the matching client.
+TEST_F(PushNotificationDelegateTest,
+       OpenSettingsForUnresolvedProfileNotificationHighlightsClient) {
+  RegisterTestClient();
+
+  id mock_scene_handler = OCMStrictProtocolMock(@protocol(SceneCommands));
+  OCMExpect([mock_scene_handler
+      prepareToPresentModalWithSnackbarDismissal:YES
+                                      completion:[OCMArg invokeBlock]]);
+  id mock_settings_handler = OCMStrictProtocolMock(@protocol(SettingsCommands));
+  FakeNotificationSettingsHandler* fake_settings_handler =
+      [[FakeNotificationSettingsHandler alloc] init];
+  RegisterNotificationSettingsHandlers(
+      mock_scene_handler, mock_settings_handler, fake_settings_handler);
+
+  UNNotification* notification = MockNotification(
+      @"identifier", @{
+        kSerializedChimePayloadKey :
+            @{kChimeNotificationClientIdKey : @"chime:content_push_notify"},
+      });
+
+  base::HistogramTester histogram_tester;
+  [delegate_ userNotificationCenter:user_notification_center_
+        openSettingsForNotification:notification];
+  EXPECT_FALSE(fake_settings_handler.called);
+  histogram_tester.ExpectTotalCount(kClientManagerAccessFailureHistogram, 0);
+
+  ActivateForegroundScene();
+  WaitForMainQueueDispatch();
+
+  EXPECT_TRUE(fake_settings_handler.called);
+  EXPECT_EQ(fake_settings_handler.highlightedClient,
+            PushNotificationClientId::kContent);
+  histogram_tester.ExpectUniqueSample(
+      kClientManagerAccessFailureHistogram,
+      PushNotificationClientManagerFailurePoint::
+          kGetProfileNameMissingOrEmptyGaiaID,
+      1);
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
+  EXPECT_OCMOCK_VERIFY(mock_settings_handler);
 }

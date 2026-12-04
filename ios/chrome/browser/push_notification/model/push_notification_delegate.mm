@@ -7,10 +7,12 @@
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
 #import "base/check_is_test.h"
+#import "base/check_op.h"
 #import "base/files/file_path.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
+#import "base/not_fatal_until.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/time/time.h"
 #import "base/timer/timer.h"
@@ -587,19 +589,8 @@ bool IsSceneReady(SceneState* scene_state) {
 - (void)userNotificationCenter:(UNUserNotificationCenter*)center
     openSettingsForNotification:(UNNotification*)notification {
   __weak __typeof(self) weakSelf = self;
-  std::string profileName =
-      GetProfileNameFromUserInfo(notification.request.content.userInfo);
-  if (!profileName.empty()) {
-    [self executeWhenForeground:^{
-      [weakSelf openSettingsForNotification:notification
-                                profileName:profileName];
-    }];
-    return;
-  }
   [self executeWhenForeground:^{
-    [weakSelf openSettingsForNotification:notification
-                                    scene:weakSelf.foregroundActiveScene
-                               completion:base::DoNothing()];
+    [weakSelf handleOpenSettingsForNotification:notification];
   }];
 }
 
@@ -609,6 +600,20 @@ bool IsSceneReady(SceneState* scene_state) {
                                   fetchCompletionHandler:
                                       (void (^)(UIBackgroundFetchResult result))
                                           completionHandler {
+  // `ApplicationContext` is created during
+  // `AppInitStage::kBrowserObjectsForBackgroundHandlers`, leaving a window
+  // before `startChromeMain` finishes. Complete immediately with `NoData`
+  // rather than queueing, since early startup (e.g. safe mode) may never
+  // advance and iOS expects prompt completion.
+  if (_appState.initStage <
+          AppInitStage::kBrowserObjectsForBackgroundHandlers ||
+      !GetApplicationContext()) {
+    if (completionHandler) {
+      completionHandler(UIBackgroundFetchResultNoData);
+    }
+    return;
+  }
+
   [self recordLifeCycleEvent:PushNotificationLifecycleEvent::
                                  kNotificationReception];
 
@@ -1133,11 +1138,38 @@ bool IsSceneReady(SceneState* scene_state) {
             continuation:CreateNotificationInteractionContinuation(response)];
 }
 
-// Shows the app's notification settings, switching to the given `profileName`
-// profile if needed.
-- (void)openSettingsForNotification:(UNNotification*)notification
-                        profileName:(std::string_view)profileName {
+// Opens notification settings once the app has a foreground active scene,
+// switching to `notification`'s originating profile if one can be resolved.
+// `notification` may be `nil`, in which case settings are opened on the
+// current foreground active scene without switching profiles.
+- (void)handleOpenSettingsForNotification:(UNNotification*)notification {
   SceneState* sceneState = self.foregroundActiveScene;
+  if (!sceneState) {
+    return;
+  }
+  CHECK(GetApplicationContext());
+
+  if (notification) {
+    std::string profileName =
+        GetProfileNameFromUserInfo(notification.request.content.userInfo);
+    if (!profileName.empty()) {
+      [self openSettingsForNotification:notification
+                            profileName:profileName
+                                  scene:sceneState];
+      return;
+    }
+  }
+
+  [self openSettingsForNotification:notification
+                              scene:sceneState
+                         completion:base::DoNothing()];
+}
+
+// Shows the app's notification settings in `sceneState`, switching to the given
+// `profileName` profile if needed.
+- (void)openSettingsForNotification:(UNNotification*)notification
+                        profileName:(std::string_view)profileName
+                              scene:(SceneState*)sceneState {
   CHECK(sceneState);
   id<ChangeProfileCommands> handler =
       HandlerForProtocol(_appState.appCommandDispatcher, ChangeProfileCommands);
