@@ -15,6 +15,7 @@
 #include "chromeos/constants/chromeos_features.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
 #include "ui/views/layout/flex_layout_types.h"
+#include "ui/views/test/views_test_utils.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/widget/widget.h"
@@ -99,6 +100,10 @@ class NetworkFeatureTilePixelTest : public AshTestBase {
 
     network_state_handler()->SetTetherTechnologyState(
         NetworkStateHandler::TechnologyState::TECHNOLOGY_ENABLED);
+
+    // Ensure `feature_tile_` has been laid out before pixel tests read its
+    // screen bounds.
+    views::test::RunScheduledLayout(widget_.get());
   }
 
   void TearDown() override {
@@ -135,6 +140,7 @@ class NetworkFeatureTilePixelTest : public AshTestBase {
     ethernet_path_ = ConfigureService(
         base::StringPrintf(kServicePatternEthernet, kNetworkGuidEthernet));
     base::RunLoop().RunUntilIdle();
+    views::test::RunScheduledLayout(widget_.get());
   }
 
   void SetupWiFi(const std::string& security) {
@@ -143,6 +149,7 @@ class NetworkFeatureTilePixelTest : public AshTestBase {
         kServicePatternWiFi, kNetworkGuidWifi, security.c_str()));
 
     base::RunLoop().RunUntilIdle();
+    views::test::RunScheduledLayout(widget_.get());
   }
 
   void SetupCellular() {
@@ -150,6 +157,7 @@ class NetworkFeatureTilePixelTest : public AshTestBase {
     cellular_path_ = ConfigureService(base::StringPrintf(
         kServicePatternCellular, kNetworkGuidCellular, kStubCellularDevice));
     base::RunLoop().RunUntilIdle();
+    views::test::RunScheduledLayout(widget_.get());
   }
 
  private:
@@ -170,6 +178,7 @@ class NetworkFeatureTilePixelTest : public AshTestBase {
 TEST_F(NetworkFeatureTilePixelTest, NoNetworks) {
   auto* tile_view = feature_tile();
   ASSERT_TRUE(tile_view);
+  ASSERT_FALSE(tile_view->GetBoundsInScreen().IsEmpty());
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "check_tile_view",
       /*revision_number=*/4, tile_view));
@@ -182,6 +191,7 @@ TEST_F(NetworkFeatureTilePixelTest, Ethernet) {
   SetupEthernet();
   auto* tile_view = feature_tile();
   ASSERT_TRUE(tile_view);
+  ASSERT_FALSE(tile_view->GetBoundsInScreen().IsEmpty());
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "check_tile_view",
       /*revision_number=*/4, tile_view));
@@ -194,6 +204,7 @@ TEST_F(NetworkFeatureTilePixelTest, Wifi) {
   SetupWiFi("None");
   auto* tile_view = feature_tile();
   ASSERT_TRUE(tile_view);
+  ASSERT_FALSE(tile_view->GetBoundsInScreen().IsEmpty());
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "check_tile_view",
       /*revision_number=*/3, tile_view));
@@ -206,6 +217,7 @@ TEST_F(NetworkFeatureTilePixelTest, WifiSecurity) {
   SetupWiFi("wep");
   auto* tile_view = feature_tile();
   ASSERT_TRUE(tile_view);
+  ASSERT_FALSE(tile_view->GetBoundsInScreen().IsEmpty());
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "check_tile_view",
       /*revision_number=*/2, tile_view));
@@ -218,6 +230,7 @@ TEST_F(NetworkFeatureTilePixelTest, Cellular) {
   SetupCellular();
   auto* tile_view = feature_tile();
   ASSERT_TRUE(tile_view);
+  ASSERT_FALSE(tile_view->GetBoundsInScreen().IsEmpty());
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "check_tile_view",
       /*revision_number=*/3, tile_view));
