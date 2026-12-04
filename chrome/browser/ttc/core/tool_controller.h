@@ -138,6 +138,7 @@ class ToolController {
                  ToolResponseCallback callback);
   void TranslatePage(const base::DictValue& arguments,
                      ToolResponseCallback callback);
+  void UndoCloseTab(ToolResponseCallback callback);
 
   // Runs the tool request returned by `create_action` against the contents
   // tracked by the session (see

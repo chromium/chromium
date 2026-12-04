@@ -52,6 +52,7 @@
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/translate_page_tool_request.h"
 #include "chrome/browser/actor/tools/type_tool_request.h"
+#include "chrome/browser/actor/tools/undo_close_tab_tool_request.h"
 #include "chrome/browser/actor/tools/window_management_tool_request.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/lookalikes/lookalike_test_helper.h"
@@ -437,6 +438,49 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, CloseCurrentTab) {
 
   EXPECT_EQ(tab_list()->GetTabCount(), 1);
   EXPECT_EQ(tab_list()->GetActiveTab()->GetHandle(), first_tab);
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       CloseCurrentTabThenUndoCloseTab) {
+  const GURL original_url =
+      embedded_https_test_server().GetURL("example.com", "/title1.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), original_url));
+  tabs::TabHandle original_tab = active_tab()->GetHandle();
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  const GURL closed_url =
+      embedded_https_test_server().GetURL("example.com", "/title2.html");
+  ASSERT_NO_FATAL_FAILURE(OpenForegroundTab(closed_url));
+  ASSERT_EQ(tab_list()->GetTabCount(), 2);
+
+  {
+    base::test::TestFuture<ToolResponse> close_future;
+    ToolRequest close_request;
+    close_request.name =
+        std::string(actor::CloseTabToolRequest::kModelFacingName);
+    ProcessToolCall(session_controller, std::move(close_request),
+                    close_future.GetCallback());
+    ASSERT_TRUE(close_future.Take().Ok());
+    ASSERT_EQ(tab_list()->GetTabCount(), 1);
+  }
+
+  base::test::TestFuture<ToolResponse> undo_future;
+  ToolRequest undo_request;
+  undo_request.name =
+      std::string(actor::UndoCloseTabToolRequest::kModelFacingName);
+  ProcessToolCall(session_controller, std::move(undo_request),
+                  undo_future.GetCallback());
+  ASSERT_TRUE(undo_future.Take().Ok());
+  ASSERT_TRUE(content::WaitForLoadStop(web_contents()));
+
+  EXPECT_EQ(tab_list()->GetTabCount(), 2);
+  EXPECT_NE(tab_list()->GetActiveTab()->GetHandle(), original_tab);
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), closed_url);
+  ASSERT_NE(original_tab.Get(), nullptr);
+  EXPECT_EQ(original_tab.Get()->GetContents()->GetLastCommittedURL(),
+            original_url);
 }
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -2872,6 +2916,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
       actor::ToolId::kCloseGeminiPanel,
       actor::ToolId::kSiteBasedSearch,
       actor::ToolId::kGetScreenshot,
+      actor::ToolId::kUndoCloseTab,
   };
   actor::ToolIdSet expected_tool_ids = kExpectedToolIds;
   if (window_tools_supported) {

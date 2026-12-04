@@ -52,6 +52,7 @@
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/translate_page_tool_request.h"
 #include "chrome/browser/actor/tools/type_tool_request.h"
+#include "chrome/browser/actor/tools/undo_close_tab_tool_request.h"
 #include "chrome/browser/actor/tools/window_management_tool_request.h"
 #include "chrome/browser/glic/public/glic_passkeys.h"
 #include "chrome/browser/lookalikes/lookalike_url_service.h"
@@ -413,6 +414,9 @@ void ToolController::RunToolCall(const ToolRequest& tool_request,
           return;
         }
         break;
+      case actor::ToolId::kUndoCloseTab:
+        UndoCloseTab(std::move(callback));
+        return;
       default:
         break;
     }
@@ -469,6 +473,7 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
       actor::ToolId::kOpenUrl,          actor::ToolId::kEnterFullscreen,
       actor::ToolId::kExitFullscreen,   actor::ToolId::kOpenKnownPage,
       actor::ToolId::kSiteBasedSearch,  actor::ToolId::kGetScreenshot,
+      actor::ToolId::kUndoCloseTab,
   };
 
   actor::ToolIdSet supported_tool_ids = kSupportedToolIds;
@@ -1255,6 +1260,11 @@ void ToolController::TranslatePage(const base::DictValue& arguments,
             actor_surface_handle, *target_language);
       },
       std::move(callback));
+}
+
+void ToolController::UndoCloseTab(ToolResponseCallback callback) {
+  PerformAction(std::make_unique<actor::UndoCloseTabToolRequest>(),
+                std::move(callback));
 }
 
 void ToolController::PerformActionOnTrackedContents(
