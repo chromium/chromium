@@ -9,6 +9,8 @@
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_controller.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
 #import "ios/chrome/browser/intelligence/bwg/ui/gemini_container_mutator.h"
+#import "ios/chrome/browser/intelligence/ui/intelligence_header_item.h"
+#import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -18,6 +20,7 @@
 @property(nonatomic, assign) BOOL keyboardDidShowCalled;
 @property(nonatomic, assign) CGFloat actuationHeight;
 @property(nonatomic, assign) BOOL keyboardDidHideCalled;
+@property(nonatomic, assign) BOOL actuationInterventionRequested;
 @end
 
 @implementation FakeGeminiContainerMutator
@@ -32,6 +35,10 @@
 
 - (void)containerDidChangeActuationHeight:(CGFloat)height {
   self.actuationHeight = height;
+}
+
+- (void)containerDidRequestActuationIntervention {
+  self.actuationInterventionRequested = YES;
 }
 @end
 
@@ -495,6 +502,47 @@ TEST_F(GeminiContainerViewControllerTest,
   [container.view setNeedsLayout];
   [container.view layoutIfNeeded];
   EXPECT_EQ(intervention_view_controller.measurementCount, measurement_count);
+
+  [container.view removeFromSuperview];
+}
+
+// Tests that tapping the worklog header's view button asks the mutator to
+// reveal the intervention.
+TEST_F(GeminiContainerViewControllerTest,
+       TestHeaderViewButtonRequestsIntervention) {
+  ActuationWorklogViewController* worklog_view_controller =
+      [[ActuationWorklogViewController alloc] init];
+  GeminiContainerViewController* container =
+      [[GeminiContainerViewController alloc]
+          initWithWorklogViewController:worklog_view_controller
+             interventionViewController:[[ActuationInterventionViewController
+                                            alloc] init]];
+  container.mutator = mutator_;
+  [scoped_key_window_.Get() addSubview:container.view];
+  IntelligenceHeaderItem* view_item = [IntelligenceHeaderItem
+      callToActionWithIdentifier:kActuationHeaderViewItemIdentifier
+                           title:@"View"
+         accessibilityIdentifier:
+             kActuationHeaderViewButtonAccessibilityIdentifier];
+  ActuationHeaderContent* content =
+      [[ActuationHeaderContent alloc] initWithTitle:@"Task Title"
+                                           subtitle:nil
+                                        primaryItem:nil
+                                     secondaryItems:@[ view_item ]];
+  [worklog_view_controller
+      setHeaderContentVariants:[[ActuationHeaderContentVariants alloc]
+                                   initWithMinimizedContent:content
+                                             compactContent:content
+                                            expandedContent:content]];
+  [container setActuationActive:YES];
+  [container setWorklogDisplayMode:ActuationWorklogDisplayModeMinimized];
+
+  UIButton* view_button = chrome_test_util::FindViewById<UIButton>(
+      container.view, kActuationHeaderViewButtonAccessibilityIdentifier);
+  ASSERT_NE(view_button, nil);
+  [view_button
+      sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
+  EXPECT_TRUE(mutator_.actuationInterventionRequested);
 
   [container.view removeFromSuperview];
 }

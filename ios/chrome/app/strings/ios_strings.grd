@@ -362,6 +362,9 @@
       <message name="IDS_IOS_ACTOR_HEADER_TASK_STOPPED" desc="Title of the minimized actuation header when the user stopped the task. The task title is displayed below it. [iOS only]">
         Task stopped
       </message>
+      <message name="IDS_IOS_ACTOR_HEADER_VIEW_BUTTON" desc="Label of the button in the minimized actuation header, shown next to 'Input needed' when the actor is waiting for input or confirmation from the user. Tapping it expands the panel to show what the actor needs. This text is a verb. [iOS only] [CHAR_LIMIT=15]">
+        View
+      </message>
       <message name="IDS_IOS_ACTOR_INPUT_PLATE_PLACEHOLDER" desc="Placeholder shown in the empty text field where the user types an answer to the actor while it performs a task for them. [iOS only]">
         Answer
       </message>

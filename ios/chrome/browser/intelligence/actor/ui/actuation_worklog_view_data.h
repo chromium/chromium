@@ -252,11 +252,21 @@ enum class InterventionActionIdentifier : NSInteger {
 // Primary button of the header, if any.
 @property(nonatomic, strong, readonly) IntelligenceHeaderItem* primaryItem;
 
+// Buttons displayed before `primaryItem`, in display order, if any.
+@property(nonatomic, copy, readonly)
+    NSArray<IntelligenceHeaderItem*>* secondaryItems;
+
 // Designated initializer.
 - (instancetype)initWithTitle:(NSString*)title
                      subtitle:(NSString*)subtitle
                   primaryItem:(IntelligenceHeaderItem*)primaryItem
+               secondaryItems:(NSArray<IntelligenceHeaderItem*>*)secondaryItems
     NS_DESIGNATED_INITIALIZER;
+
+// Convenience initializer without `secondaryItems`.
+- (instancetype)initWithTitle:(NSString*)title
+                     subtitle:(NSString*)subtitle
+                  primaryItem:(IntelligenceHeaderItem*)primaryItem;
 
 - (instancetype)init NS_UNAVAILABLE;
 

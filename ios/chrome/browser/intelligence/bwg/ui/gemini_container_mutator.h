@@ -21,6 +21,9 @@
 // Called when the dynamic actuation height changes.
 - (void)containerDidChangeActuationHeight:(CGFloat)height;
 
+// Called when the user asks to see the pending actuation intervention.
+- (void)containerDidRequestActuationIntervention;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_INTELLIGENCE_BWG_UI_GEMINI_CONTAINER_MUTATOR_H_

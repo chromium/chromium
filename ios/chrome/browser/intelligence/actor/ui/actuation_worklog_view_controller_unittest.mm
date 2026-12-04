@@ -31,6 +31,22 @@
 }
 @end
 
+@interface FakeActuationWorklogViewControllerDelegate
+    : NSObject <ActuationWorklogViewControllerDelegate>
+@property(nonatomic, assign) BOOL interventionRequested;
+@end
+
+@implementation FakeActuationWorklogViewControllerDelegate
+- (void)worklogViewControllerDidChangeHeight:
+    (ActuationWorklogViewController*)viewController {
+}
+
+- (void)worklogViewControllerDidRequestIntervention:
+    (ActuationWorklogViewController*)viewController {
+  _interventionRequested = YES;
+}
+@end
+
 namespace {
 
 using chrome_test_util::FindViewById;
@@ -65,6 +81,8 @@ class ActuationWorklogViewControllerTest : public PlatformTest {
     view_controller_ = [[ActuationWorklogViewController alloc] init];
     fake_mutator_ = [[FakeActuationWorklogMutator alloc] init];
     view_controller_.mutator = fake_mutator_;
+    fake_delegate_ = [[FakeActuationWorklogViewControllerDelegate alloc] init];
+    view_controller_.delegate = fake_delegate_;
     [view_controller_ loadViewIfNeeded];
   }
 
@@ -74,6 +92,8 @@ class ActuationWorklogViewControllerTest : public PlatformTest {
   ActuationWorklogViewController* view_controller_;
   // Held strongly since `mutator` is a weak property.
   FakeActuationWorklogMutator* fake_mutator_;
+  // Held strongly since `delegate` is a weak property.
+  FakeActuationWorklogViewControllerDelegate* fake_delegate_;
 };
 
 // Tests that switching display modes updates subview visibility.
@@ -264,6 +284,43 @@ TEST_F(ActuationWorklogViewControllerTest, TestHeaderPrimaryItem) {
   EXPECT_NE(FindViewById(view_controller_.view,
                          kActuationHeaderCloseButtonAccessibilityIdentifier),
             nil);
+}
+
+// Tests that the header displays the secondary items of the current display
+// mode, and routes taps on the view button to the delegate.
+TEST_F(ActuationWorklogViewControllerTest,
+       TestViewButtonShownWhenMinimizedAndNotifiesDelegate) {
+  IntelligenceHeaderItem* view_item = [IntelligenceHeaderItem
+      callToActionWithIdentifier:kActuationHeaderViewItemIdentifier
+                           title:@"View"
+         accessibilityIdentifier:
+             kActuationHeaderViewButtonAccessibilityIdentifier];
+  ActuationHeaderContent* minimized =
+      [[ActuationHeaderContent alloc] initWithTitle:@"Task Title"
+                                           subtitle:nil
+                                        primaryItem:nil
+                                     secondaryItems:@[ view_item ]];
+  ActuationHeaderContent* compact =
+      [[ActuationHeaderContent alloc] initWithTitle:@"Task Title"
+                                           subtitle:nil
+                                        primaryItem:nil];
+  [consumer() setHeaderContentVariants:[[ActuationHeaderContentVariants alloc]
+                                           initWithMinimizedContent:minimized
+                                                     compactContent:compact
+                                                    expandedContent:compact]];
+  EXPECT_EQ(FindViewById(view_controller_.view,
+                         kActuationHeaderViewButtonAccessibilityIdentifier),
+            nil);
+
+  view_controller_.displayMode = ActuationWorklogDisplayModeMinimized;
+  UIButton* view_button = FindViewById<UIButton>(
+      view_controller_.view, kActuationHeaderViewButtonAccessibilityIdentifier);
+  ASSERT_NE(view_button, nil);
+  [view_button
+      sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
+  EXPECT_TRUE(fake_delegate_.interventionRequested);
+  EXPECT_FALSE(fake_mutator_.pauseActuationCalled);
+  EXPECT_FALSE(fake_mutator_.stopActuationCalled);
 }
 
 // Tests that the compact worklog displays the trailing item of an ongoing

@@ -1117,6 +1117,14 @@ class GeminiContainerMediatorTabHelperObserver
   }
 }
 
+- (void)containerDidRequestActuationIntervention {
+  if (!_stateManager.currentUIState.actuating) {
+    return;
+  }
+  // The medium detent fits the compact worklog and the intervention.
+  [self.containerHandler animateAssistantContainerToDetent:kMedium];
+}
+
 #pragma mark - TabGridStateObserving
 
 - (void)willEnterTabGrid {

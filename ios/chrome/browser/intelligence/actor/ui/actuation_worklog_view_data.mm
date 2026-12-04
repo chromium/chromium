@@ -260,14 +260,26 @@ constexpr NSUInteger kMaxColumnActionCount = 3;
 
 - (instancetype)initWithTitle:(NSString*)title
                      subtitle:(NSString*)subtitle
-                  primaryItem:(IntelligenceHeaderItem*)primaryItem {
+                  primaryItem:(IntelligenceHeaderItem*)primaryItem
+               secondaryItems:
+                   (NSArray<IntelligenceHeaderItem*>*)secondaryItems {
   self = [super init];
   if (self) {
     _title = [title copy];
     _subtitle = [subtitle copy];
     _primaryItem = primaryItem;
+    _secondaryItems = [secondaryItems copy];
   }
   return self;
+}
+
+- (instancetype)initWithTitle:(NSString*)title
+                     subtitle:(NSString*)subtitle
+                  primaryItem:(IntelligenceHeaderItem*)primaryItem {
+  return [self initWithTitle:title
+                    subtitle:subtitle
+                 primaryItem:primaryItem
+              secondaryItems:nil];
 }
 
 @end

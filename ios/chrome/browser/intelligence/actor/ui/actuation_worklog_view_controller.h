@@ -22,6 +22,11 @@
 - (void)worklogViewControllerDidChangeHeight:
     (ActuationWorklogViewController*)viewController;
 
+// Called when the user asks to see the pending intervention, which isn't
+// displayed in `ActuationWorklogDisplayModeMinimized`.
+- (void)worklogViewControllerDidRequestIntervention:
+    (ActuationWorklogViewController*)viewController;
+
 @end
 
 // View controller displaying the actuation header and, in compact mode, the

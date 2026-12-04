@@ -140,6 +140,44 @@ TEST_F(ActuationWorklogViewDataBuildersTest, TestHeaderContentShowsStatus) {
   }
 }
 
+// Tests that only the minimized header of a task waiting on the user shows the
+// button revealing the intervention.
+TEST_F(ActuationWorklogViewDataBuildersTest,
+       TestViewButtonOnlyInMinimizedWaitingOnUser) {
+  ActuationHeaderContentVariants* waiting_variants =
+      ActuationHeaderContentVariantsForTask(kTaskTitle, kWaitingOnUser,
+                                            kCurrentStep);
+  ActuationHeaderContent* minimized = [waiting_variants
+      contentForDisplayMode:ActuationWorklogDisplayModeMinimized];
+  ASSERT_EQ(minimized.secondaryItems.count, 1u);
+  IntelligenceHeaderItem* view_item = minimized.secondaryItems.firstObject;
+  EXPECT_NSEQ(view_item.identifier, kActuationHeaderViewItemIdentifier);
+  EXPECT_NSEQ(view_item.accessibilityIdentifier,
+              kActuationHeaderViewButtonAccessibilityIdentifier);
+  EXPECT_EQ(view_item.style, IntelligenceHeaderItemStyle::kCallToAction);
+  EXPECT_NSEQ(view_item.title,
+              l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_VIEW_BUTTON));
+  for (ActuationWorklogDisplayMode mode :
+       {ActuationWorklogDisplayModeCompact,
+        ActuationWorklogDisplayModeExpanded}) {
+    SCOPED_TRACE(mode);
+    EXPECT_EQ(
+        [waiting_variants contentForDisplayMode:mode].secondaryItems.count, 0u);
+  }
+
+  for (actor::ActorTaskState state :
+       {kInit, kActing, kReflecting, kPausedByActor, kPausedByUser, kCancelled,
+        kFinished, kFailed}) {
+    SCOPED_TRACE(static_cast<int>(state));
+    ActuationHeaderContentVariants* variants =
+        ActuationHeaderContentVariantsForTask(kTaskTitle, state, kCurrentStep);
+    EXPECT_EQ(
+        [variants contentForDisplayMode:ActuationWorklogDisplayModeMinimized]
+            .secondaryItems.count,
+        0u);
+  }
+}
+
 // Tests that the clarification item shows the title above the question.
 TEST_F(ActuationWorklogViewDataBuildersTest, TestItemForClarification) {
   ActuationWorklogItem* item =

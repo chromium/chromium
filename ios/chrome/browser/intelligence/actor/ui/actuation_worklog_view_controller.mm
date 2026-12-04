@@ -218,7 +218,7 @@ IntelligenceHeaderDensity HeaderDensityForDisplayMode(
                   density:HeaderDensityForDisplayMode(mode)
               primaryItem:content ? content.primaryItem
                                   : ActuationHeaderCloseItem()
-           secondaryItems:nil];
+           secondaryItems:content.secondaryItems];
 }
 
 // Updates visibility of the subviews for `_displayMode`. The view's own
@@ -275,6 +275,12 @@ IntelligenceHeaderDensity HeaderDensityForDisplayMode(
   }
   if ([identifier isEqualToString:kActuationHeaderCloseItemIdentifier]) {
     [self.mutator stopActuation];
+    return;
+  }
+  // Revealing the intervention resizes the sheet, which the host owns.
+  // TODO(crbug.com/583897274): Remove once the host owns the header.
+  if ([identifier isEqualToString:kActuationHeaderViewItemIdentifier]) {
+    [self.delegate worklogViewControllerDidRequestIntervention:self];
     return;
   }
   NOTREACHED();

@@ -163,6 +163,11 @@ constexpr NSDirectionalEdgeInsets kWorklogContainerInsets =
   [self reportActuationHeight];
 }
 
+- (void)worklogViewControllerDidRequestIntervention:
+    (ActuationWorklogViewController*)viewController {
+  [self.mutator containerDidRequestActuationIntervention];
+}
+
 #pragma mark - ActuationInterventionViewControllerDelegate
 
 - (void)interventionViewControllerDidChangeHeight:

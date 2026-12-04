@@ -1460,6 +1460,47 @@ TEST_F(GeminiContainerMediatorTest, TestActuationLifecycle) {
   EXPECT_FALSE(consumer.isActuationActive);
 }
 
+// Tests that requesting the actuation intervention is ignored when not
+// actuating.
+TEST_F(GeminiContainerMediatorTest,
+       TestRequestActuationInterventionIgnoredWhenNotActuating) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
+  // Held strongly since `consumer` is a weak property.
+  FakeGeminiContainerConsumer* consumer =
+      [[FakeGeminiContainerConsumer alloc] init];
+  mediator_.consumer = consumer;
+
+  OCMReject([mock_container_handler_
+      animateAssistantContainerToDetent:AssistantContainerDetent::kMedium]);
+  [mediator_ containerDidRequestActuationIntervention];
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+}
+
+// Tests that requesting the actuation intervention while actuating in the
+// minimized detent expands the sheet to the medium detent.
+TEST_F(GeminiContainerMediatorTest,
+       TestRequestActuationInterventionExpandsMinimizedToMedium) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
+  AppendActiveWebState();
+  FakeGeminiContainerConsumer* consumer =
+      [[FakeGeminiContainerConsumer alloc] init];
+  mediator_.consumer = consumer;
+  [mediator_ didPresentContainer];
+  [mediator_ setActuationActive:YES];
+  [mediator_ assistantContainer:nil
+                didChangeDetent:AssistantContainerDetent::kMinimized];
+  ASSERT_EQ(ActuationWorklogDisplayModeMinimized, consumer.worklogDisplayMode);
+
+  OCMExpect([mock_container_handler_
+      animateAssistantContainerToDetent:AssistantContainerDetent::kMedium]);
+  [mediator_ containerDidRequestActuationIntervention];
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+}
+
 // Tests that a Gemini actuation task start/stop is forwarded to the delegate,
 // with actuation active while the delegate is notified of both transitions.
 TEST_F(GeminiContainerMediatorTest, TestGeminiActuationTaskNotifiesDelegate) {
