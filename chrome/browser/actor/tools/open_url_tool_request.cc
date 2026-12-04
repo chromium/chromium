@@ -14,6 +14,7 @@
 #include "base/notreached.h"
 #include "chrome/browser/actor/composite_tool_dispatcher.h"
 #include "chrome/browser/actor/execution_engine_dispatcher.h"
+#include "chrome/browser/actor/tools/dry_run_tool_request_adapter.h"
 #include "chrome/browser/actor/tools/navigate_tool_request.h"
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/registry/tool_definition_builder.h"
@@ -65,6 +66,26 @@ class OpenUrlDispatcher : public CompositeToolDispatcher {
             [](OpenUrlDispatcher* self, ToolDelegate&) -> StepResult {
               if (!self->open_in_new_tab_) {
                 return SkipStep();
+              }
+
+              // Validate the destination URL and source surface before
+              // creating a tab so blocked URLs do not leave behind a blank
+              // tab.
+              return std::make_unique<DryRunToolRequestAdapter>(
+                  std::make_unique<NavigateToolRequest>(
+                      self->actor_surface_handle_, self->url_),
+                  "OpenUrlValidate");
+            },
+            base::Unretained(this)),
+        base::BindOnce(
+            [](OpenUrlDispatcher* self, ToolDelegate&,
+               const ToolResultWithLatencyInfo* prev_result) -> StepResult {
+              if (!self->open_in_new_tab_) {
+                return SkipStep();
+              }
+              CHECK(prev_result);
+              if (!prev_result->tool_result.Ok()) {
+                return self->GetMergedResult();
               }
 
               BrowserWindowInterface* browser = self->GetBrowser();

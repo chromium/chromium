@@ -1841,6 +1841,12 @@ void ExecutionEngine::PostDelegateToolValidation(
     return;
   }
   SetState(State::kUiPreInvoke);
+  if (GetInProgressToolRequest().SkipsSideEffects()) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&ExecutionEngine::FinishedUiPreInvoke,
+                                  GetActSequenceWeakPtr(), MakeOkResult()));
+    return;
+  }
   GetUiEventDispatcher().OnPreTool(
       GetInProgressToolRequest(),
       base::BindOnce(&ExecutionEngine::FinishedUiPreInvoke,
@@ -1943,9 +1949,11 @@ void ExecutionEngine::FinishToolInvokeWithDialogs(
     return;
   }
 
-  ActorCriticalActionLogger::MaybeLogAction(*task_, &GetProfile(),
-                                            current_action, *result,
-                                            pre_invoke_navigation_id_);
+  if (!current_action.SkipsSideEffects()) {
+    ActorCriticalActionLogger::MaybeLogAction(*task_, &GetProfile(),
+                                              current_action, *result,
+                                              pre_invoke_navigation_id_);
+  }
   pre_invoke_navigation_id_ = 0;
 
   // TODO(bokan): If tool completion is deferred due to interruption (e.g.
@@ -1965,21 +1973,23 @@ void ExecutionEngine::FinishToolInvokeWithDialogs(
       base::FeatureList::IsEnabled(kActorStabilizeOncePerBundle) &&
       current_action.AsPageToolRequest() &&
       tool_controller_->HasPendingObservation();
-  RecordToolTimings(
-      current_action.Name(), end_time - current_request_start_time_,
-      deferred_page_stabilization
-          ? std::nullopt
-          : std::make_optional(end_time - *result->execution_end_time));
+  if (!current_action.SkipsSideEffects()) {
+    RecordToolTimings(
+        current_action.Name(), end_time - current_request_start_time_,
+        deferred_page_stabilization
+            ? std::nullopt
+            : std::make_optional(end_time - *result->execution_end_time));
 
-  if (ActorSurfaceHandle actor_surface_handle =
-          GetInProgressToolRequest().GetActorSurfaceForValidation();
-      !actor_surface_handle.is_null()) {
-    observation_strategy_.VoteForScreenshot(
-        actor_surface_handle,
-        static_cast<ScreenshotPolicy>(result->screenshot_policy));
-    observation_strategy_.VoteForPageContentExtraction(
-        actor_surface_handle,
-        static_cast<PageContentExtractionPolicy>(result->page_content_policy));
+    if (ActorSurfaceHandle actor_surface_handle =
+            GetInProgressToolRequest().GetActorSurfaceForValidation();
+        !actor_surface_handle.is_null()) {
+      observation_strategy_.VoteForScreenshot(
+          actor_surface_handle,
+          static_cast<ScreenshotPolicy>(result->screenshot_policy));
+      observation_strategy_.VoteForPageContentExtraction(
+          actor_surface_handle, static_cast<PageContentExtractionPolicy>(
+                                    result->page_content_policy));
+    }
   }
 
   ToolResultWithLatencyInfo execute_result(
@@ -1987,6 +1997,13 @@ void ExecutionEngine::FinishToolInvokeWithDialogs(
       current_action.Name(), std::move(javascript_dialogs));
 
   SetState(State::kUiPostInvoke);
+  if (current_action.SkipsSideEffects()) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&ExecutionEngine::FinishedUiPostInvoke,
+                                  GetActSequenceWeakPtr(),
+                                  std::move(execute_result), MakeOkResult()));
+    return;
+  }
   GetUiEventDispatcher().OnPostTool(
       GetInProgressToolRequest(),
       base::BindOnce(&ExecutionEngine::FinishedUiPostInvoke,
@@ -2363,6 +2380,12 @@ ExecutionEngine::GetActionSequenceDelegate() {
 void ExecutionEngine::OnActionTargetFrameResolved(
     RenderFrameHost& target_frame) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // A dry run resolves its target frame during validation but never acts on
+  // it, so it must not unstage the file picker interceptor or be counted in
+  // the target frame metrics.
+  if (GetInProgressToolRequest().SkipsSideEffects()) {
+    return;
+  }
   if (WebContents* web_contents =
           WebContents::FromRenderFrameHost(&target_frame)) {
     if (FilePickerInterceptor* interceptor =

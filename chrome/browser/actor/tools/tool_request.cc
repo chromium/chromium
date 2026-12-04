@@ -60,6 +60,10 @@ std::string ToolRequest::JournalEvent() const {
   return std::string(Name());
 }
 
+bool ToolRequest::SkipsSideEffects() const {
+  return false;
+}
+
 // Defaults to true because most tools interact with a WebContents.
 // Override to return false if the tool does not use a WebContents,
 // or can run on a crashed tab.

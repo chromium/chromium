@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "base/files/scoped_temp_dir.h"
+#include "base/no_destructor.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -35,9 +36,11 @@
 #include "chrome/browser/actor/javascript_dialog_interceptor.h"
 #include "chrome/browser/actor/site_policy.h"
 #include "chrome/browser/actor/tools/click_tool_request.h"
+#include "chrome/browser/actor/tools/dry_run_tool_request_adapter.h"
 #include "chrome/browser/actor/tools/execute_js_tool_request.h"
 #include "chrome/browser/actor/tools/fake_tool_request.h"
 #include "chrome/browser/actor/tools/history_tool_request.h"
+#include "chrome/browser/actor/tools/one_time_token/attempt_otp_filling_tool_request.h"
 #include "chrome/browser/actor/tools/script_tool_request.h"
 #include "chrome/browser/actor/tools/select_tool_request.h"
 #include "chrome/browser/actor/tools/tool_controller.h"
@@ -47,6 +50,7 @@
 #include "chrome/browser/actor/tools/wait_tool.h"
 #include "chrome/browser/actor/ui/event_dispatcher.h"
 #include "chrome/browser/actor/ui/test_support/mock_event_dispatcher.h"
+#include "chrome/browser/critical_actions/critical_action_factory.h"
 #include "chrome/browser/optimization_guide/mock_optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/preloading/preloading_prefs.h"
@@ -62,8 +66,13 @@
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/actor_switches.h"
 #include "components/actor/core/shared_types.h"
+#include "components/actor/core/task_source_info.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/autofill/core/browser/integrators/actor/actor_form_filling_types.h"
+#include "components/critical_actions/core/browser/critical_action_service.h"
+#include "components/critical_actions/core/browser/critical_action_types.h"
+#include "components/critical_actions/core/browser/features.h"
+#include "components/history/core/browser/history_types.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/optimization_guide/core/filters/optimization_hints_component_update_listener.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
@@ -378,7 +387,7 @@ class ExecutionEngineTest : public ChromeRenderViewHostTestHarness {
     options.delegate = mock_actor_task_delegate_.GetWeakPtr();
     task_ = ActorTask::CreateForTesting(
         *ActorKeyedService::Get(profile()), TaskId(1),
-        std::move(ui_event_dispatcher), TestTaskSourceInfo(),
+        std::move(ui_event_dispatcher), GetTaskSourceInfo(),
         &no_enterprise_checker_, options);
 
     ON_CALL(*mock_ui_event_dispatcher_, OnPreTool)
@@ -436,6 +445,10 @@ class ExecutionEngineTest : public ChromeRenderViewHostTestHarness {
   }
 
  protected:
+  virtual const TaskSourceInfo& GetTaskSourceInfo() const {
+    return TestTaskSourceInfo();
+  }
+
   // Note: action must be generated from a callback because this method
   // navigates the render frame and the generated action must include a
   // document identifier token which is only available after the navigation.
@@ -1543,6 +1556,182 @@ TEST_F(ExecutionEngineTest, MAYBE_LatencyInfoAndActionDurationHistogram) {
             simulated_duration);
   histograms_.ExpectTimeBucketCount(kActorFakeToolDurationHistogram,
                                     simulated_duration, 1);
+}
+
+// A FakeToolRequest that can opt out of side effects and report a custom name.
+class SkipsSideEffectsFakeToolRequest : public FakeToolRequest {
+ public:
+  explicit SkipsSideEffectsFakeToolRequest(
+      bool skips_side_effects,
+      std::string name = "FakeTool",
+      ActorSurfaceHandle actor_surface_handle = ActorSurfaceHandle::Null())
+      : FakeToolRequest(ToolResult::FromDeprecatedActionResult(MakeOkResult()),
+                        base::OnceClosure(),
+                        actor_surface_handle),
+        skips_side_effects_(skips_side_effects),
+        name_(std::move(name)) {}
+
+  std::string_view Name() const override { return name_; }
+  bool SkipsSideEffects() const override { return skips_side_effects_; }
+
+ private:
+  const bool skips_side_effects_;
+  const std::string name_;
+};
+
+// TODO(crbug.com/480230075): Crashing on Android.
+#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
+#define MAYBE_SkipsSideEffectsSkipsMetricsAndUiEvents \
+  DISABLED_SkipsSideEffectsSkipsMetricsAndUiEvents
+#else
+#define MAYBE_SkipsSideEffectsSkipsMetricsAndUiEvents \
+  SkipsSideEffectsSkipsMetricsAndUiEvents
+#endif
+TEST_F(ExecutionEngineTest, MAYBE_SkipsSideEffectsSkipsMetricsAndUiEvents) {
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/"));
+
+  EXPECT_CALL(*mock_ui_event_dispatcher_, OnPreTool).Times(0);
+  EXPECT_CALL(*mock_ui_event_dispatcher_, OnPostTool).Times(0);
+
+  std::unique_ptr<ToolRequest> action =
+      std::make_unique<SkipsSideEffectsFakeToolRequest>(
+          /*skips_side_effects=*/true);
+
+  ActResultFuture result;
+  task_->Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+
+  histograms_.ExpectTotalCount(kActorFakeToolDurationHistogram, 0);
+  histograms_.ExpectTotalCount("Actor.Tools.PageStabilization.FakeTool", 0);
+}
+
+// TODO(crbug.com/480230075): Crashing on Android.
+#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
+#define MAYBE_SkipsSideEffectsSkipsTargetFrameResolvedHandling \
+  DISABLED_SkipsSideEffectsSkipsTargetFrameResolvedHandling
+#else
+#define MAYBE_SkipsSideEffectsSkipsTargetFrameResolvedHandling \
+  SkipsSideEffectsSkipsTargetFrameResolvedHandling
+#endif
+TEST_F(ExecutionEngineTest,
+       MAYBE_SkipsSideEffectsSkipsTargetFrameResolvedHandling) {
+  base::test::ScopedFeatureList subframe_gating_dry_run(
+      kGlicActorSubframeGatingDryRun);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/"));
+  fake_chrome_render_frame_.OverrideBinder(main_rfh());
+
+  {
+    std::unique_ptr<ToolRequest> dry_run =
+        std::make_unique<DryRunToolRequestAdapter>(
+            MakeClickCallback(kFakeContentNodeId).Run(), "DryRunClick");
+    ActResultFuture result;
+    task_->Act(ToRequestList(std::move(dry_run)), result.GetCallback());
+    ExpectOkResult(result);
+  }
+  histograms_.ExpectTotalCount("Actor.OriginGating.TargetFrameType", 0);
+
+  {
+    ActResultFuture result;
+    task_->Act(ToRequestList(MakeClickCallback(kFakeContentNodeId).Run()),
+               result.GetCallback());
+    ExpectOkResult(result);
+  }
+  histograms_.ExpectUniqueSample("Actor.OriginGating.TargetFrameType",
+                                 PageActionTargetFrameType::kMainFrame, 1);
+}
+
+class ExecutionEngineCriticalActionTest : public ExecutionEngineTest {
+ public:
+  ExecutionEngineCriticalActionTest() {
+    critical_action_feature_list_.InitAndEnableFeature(
+        critical_actions::features::kCriticalActionHistory);
+  }
+
+ protected:
+  const TaskSourceInfo& GetTaskSourceInfo() const override {
+    // Critical actions are only logged for tasks created by Glic.
+    static base::NoDestructor<TaskSourceInfo> glic_source_info(
+        TaskSourceInfo::Client::kGlic, "conversation");
+    return *glic_source_info;
+  }
+
+  // Resolves actions logged against `navigation_id` to a history visit.
+  void FlushPendingActions(int64_t navigation_id) {
+    critical_actions::CriticalActionService* critical_service =
+        critical_actions::CriticalActionFactory::GetForProfile(profile());
+    ASSERT_TRUE(critical_service);
+    history::URLRow url_row;
+    history::VisitRow visit_row;
+    visit_row.visit_id = 42;
+    history::VisitedURLInfo visited_info(
+        url_row, visit_row, history::VisitResponseCodeCategory::kNot404,
+        navigation_id);
+    critical_service->OnURLVisitedWithNavigationId(nullptr, visited_info);
+  }
+
+  std::vector<critical_actions::CriticalActionEntry> GetLoggedActions() {
+    critical_actions::CriticalActionService* critical_service =
+        critical_actions::CriticalActionFactory::GetForProfile(profile());
+    if (!critical_service) {
+      return {};
+    }
+    base::test::TestFuture<std::vector<critical_actions::CriticalActionEntry>>
+        future;
+    critical_service->GetCriticalActions(
+        critical_actions::CriticalActionQueryOptions(), future.GetCallback());
+    return future.Get();
+  }
+
+ private:
+  base::test::ScopedFeatureList critical_action_feature_list_;
+};
+
+// TODO(crbug.com/480230075): Crashing on Android.
+#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
+#define MAYBE_SkipsSideEffectsSkipsCriticalActionLogging \
+  DISABLED_SkipsSideEffectsSkipsCriticalActionLogging
+#else
+#define MAYBE_SkipsSideEffectsSkipsCriticalActionLogging \
+  SkipsSideEffectsSkipsCriticalActionLogging
+#endif
+TEST_F(ExecutionEngineCriticalActionTest,
+       MAYBE_SkipsSideEffectsSkipsCriticalActionLogging) {
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/"));
+  const ActorSurfaceHandle surface =
+      ActorSurfaceHandle::From(GetTab()->GetHandle());
+  const int64_t navigation_id = main_rfh()->GetNavigationId();
+
+  {
+    // CriticalActionLogging is determined by tool name, use one that opts-in
+    // to CriticalActionLogging.
+    std::unique_ptr<ToolRequest> action =
+        std::make_unique<SkipsSideEffectsFakeToolRequest>(
+            /*skips_side_effects=*/true, AttemptOtpFillingToolRequest::kName,
+            surface);
+    ActResultFuture result;
+    task_->Act(ToRequestList(std::move(action)), result.GetCallback());
+    ExpectOkResult(result);
+  }
+  FlushPendingActions(navigation_id);
+  EXPECT_TRUE(GetLoggedActions().empty());
+
+  {
+    std::unique_ptr<ToolRequest> action =
+        std::make_unique<SkipsSideEffectsFakeToolRequest>(
+            /*skips_side_effects=*/false, AttemptOtpFillingToolRequest::kName,
+            surface);
+    ActResultFuture result;
+    task_->Act(ToRequestList(std::move(action)), result.GetCallback());
+    ExpectOkResult(result);
+  }
+  std::vector<critical_actions::CriticalActionEntry> logged_actions =
+      GetLoggedActions();
+  ASSERT_EQ(logged_actions.size(), 1u);
+  EXPECT_EQ(logged_actions[0].action_type,
+            critical_actions::ActionType::kCredentialsOtp);
 }
 
 // TODO(crbug.com/480230075): Crashing on Android.

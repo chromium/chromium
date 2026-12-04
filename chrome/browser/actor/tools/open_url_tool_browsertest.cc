@@ -5,10 +5,12 @@
 #include <memory>
 #include <string>
 
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/tab_observation_strategy.h"
 #include "chrome/browser/actor/tools/open_url_tool_request.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
@@ -113,11 +115,21 @@ IN_PROC_BROWSER_TEST_P(ActorOpenUrlToolBrowserTest, OpenUrl) {
   const int initial_tab_count = tab_list()->GetTabCount();
   tabs::TabInterface* source_tab = active_tab();
 
+  base::HistogramTester histograms;
   std::unique_ptr<ToolRequest> action =
       MakeOpenUrlRequest(*source_tab, url_target);
   ActResultFuture result;
   actor_task().Act(ToRequestList(action), result.GetCallback());
   ExpectOkResult(result);
+
+  histograms.ExpectTotalCount("Actor.Tools.ExecutionDuration.OpenUrlValidate",
+                              0);
+  const ActorSurfaceHandle source_surface =
+      ActorSurfaceHandle::From(source_tab->GetHandle());
+  EXPECT_EQ(result.GetStrategy().GetScreenshotPolicy(source_surface),
+            ScreenshotPolicy::kRequested);
+  EXPECT_EQ(result.GetStrategy().GetPageContentExtractionPolicy(source_surface),
+            PageContentExtractionPolicy::kRequested);
 
   tabs::TabInterface* navigated_tab =
       GetNavigatedTab(source_tab, url_start, initial_tab_count);
@@ -179,9 +191,7 @@ IN_PROC_BROWSER_TEST_P(ActorOpenUrlToolBrowserTest, NavigationFails) {
 }
 
 // An invalid URL is rejected without navigating or creating a tab.
-// TODO(crbug.com/555808355): Re-enable once this is fixed in the downstream CL
-// by preflighting the navigate tool.
-IN_PROC_BROWSER_TEST_P(ActorOpenUrlToolBrowserTest, DISABLED_InvalidUrl) {
+IN_PROC_BROWSER_TEST_P(ActorOpenUrlToolBrowserTest, InvalidUrl) {
   const GURL url_start = embedded_https_test_server().GetURL(
       "example.com", "/actor/blank.html?start");
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
@@ -191,7 +201,7 @@ IN_PROC_BROWSER_TEST_P(ActorOpenUrlToolBrowserTest, DISABLED_InvalidUrl) {
       MakeOpenUrlRequest(*active_tab(), GURL("not a url"));
   ActResultFuture result;
   actor_task().Act(ToRequestList(action), result.GetCallback());
-  ExpectErrorResult(result, mojom::ActionResultCode::kArgumentsInvalid);
+  ExpectErrorResult(result, mojom::ActionResultCode::kNavigateInvalidUrl);
 
   EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
   EXPECT_EQ(web_contents()->GetLastCommittedURL(), url_start);
@@ -215,10 +225,7 @@ INSTANTIATE_TEST_SUITE_P(All,
 
 // Without navigation gating, a blocked destination fails validation without
 // navigating or creating a tab.
-// TODO(crbug.com/555808355): Re-enable once this is fixed in the downstream CL
-// by preflighting the navigate tool.
-IN_PROC_BROWSER_TEST_P(ActorOpenUrlToolNoGatingBrowserTest,
-                       DISABLED_BlockedUrl) {
+IN_PROC_BROWSER_TEST_P(ActorOpenUrlToolNoGatingBrowserTest, BlockedUrl) {
   const GURL url_start =
       embedded_https_test_server().GetURL("/actor/blank.html?start");
   const GURL url_target = embedded_https_test_server().GetURL(

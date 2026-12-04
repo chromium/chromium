@@ -87,6 +87,11 @@ class ToolRequest {
   // ToolRequest is added.
   virtual std::string_view Name() const = 0;
 
+  // Returns true if this tool request should skip side effects such as
+  // recording UMA metrics, observation policy voting, and dispatching UI
+  // events.
+  virtual bool SkipsSideEffects() const;
+
   // Used by ConvertToVariantFn to convert a polymorphic ToolRequest object into
   // the proper ToolRequestVariant type.
   virtual void Apply(ToolRequestVisitorFunctor&) const = 0;
