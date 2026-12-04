@@ -74,7 +74,7 @@ String ImageInputType::ResultForDialogSubmit() const {
   result.AppendNumber(click_location_.x());
   result.Append(',');
   result.AppendNumber(click_location_.y());
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 bool ImageInputType::SupportsValidation() const {

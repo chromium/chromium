@@ -294,14 +294,15 @@ static void AddMarker(Document* document,
   }
 
   if (type == DocumentMarker::kSpelling) {
-    document->Markers().AddSpellingMarker(range_to_mark, description.ToString(),
+    document->Markers().AddSpellingMarker(range_to_mark,
+                                          description.ReleaseString(),
                                           should_hide_suggestion_menu);
     return;
   }
 
   DCHECK_EQ(type, DocumentMarker::kGrammar);
-  document->Markers().AddGrammarMarker(range_to_mark, description.ToString(),
-                                       should_hide_suggestion_menu);
+  document->Markers().AddGrammarMarker(
+      range_to_mark, description.ReleaseString(), should_hide_suggestion_menu);
 }
 
 void SpellChecker::MarkAndReplaceFor(

@@ -104,7 +104,7 @@ class Parser final {
     if (!anchor_offset && !focus_offset) {
       return;
     }
-    node->setData(builder.ToString());
+    node->setData(builder.ReleaseString());
     if (node->length() == 0) {
       // Remove |node| if it contains only selection markers.
       ContainerNode* const parent_node = node->parentNode();

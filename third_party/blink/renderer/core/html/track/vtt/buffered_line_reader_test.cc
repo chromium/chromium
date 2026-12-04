@@ -185,7 +185,7 @@ String MakeTestData(base::span<const char*> lines,
     builder.Append(lines[i]);
     builder.Append(LineBreakString(breaks[i]));
   }
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 constexpr auto kBlockSizes = std::to_array<wtf_size_t>(

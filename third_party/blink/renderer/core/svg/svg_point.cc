@@ -49,7 +49,7 @@ String SVGPoint::ValueAsString() const {
   builder.AppendNumber(X());
   builder.Append(' ');
   builder.AppendNumber(Y());
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 bool SVGPoint::Add(const SVGPropertyBase* other, const SVGElement*) {

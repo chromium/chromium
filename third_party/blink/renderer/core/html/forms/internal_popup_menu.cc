@@ -132,7 +132,7 @@ const String SerializeColorScheme(const ComputedStyle& style) {
   }
   if (!first_added)
     return String("normal");
-  return buffer.ToString();
+  return buffer.ReleaseString();
 }
 
 ScrollbarPart ScrollbarPartFromPseudoId(PseudoId id) {

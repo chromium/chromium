@@ -301,7 +301,7 @@ String TextControlElement::StrippedPlaceholder() const {
     }
     stripped.Append(character);
   }
-  return stripped.ToString();
+  return stripped.ReleaseString();
 }
 
 bool TextControlElement::PlaceholderShouldBeVisible() const {
@@ -497,7 +497,7 @@ void TextControlElement::setRangeText(const String& replacement,
   // programmatic edit.
   {
     ScopedSkipValueAutoDiff skip_value_auto_diff(*this);
-    SetValue(text.ToString(), TextFieldEventBehavior::kDispatchNoEvent,
+    SetValue(text.ReleaseString(), TextFieldEventBehavior::kDispatchNoEvent,
              TextControlSetValueSelection::kDoNotSet);
     if (RuntimeEnabledFeatures::OpaqueRangeEnabled(GetExecutionContext())) {
       CommitProgrammaticOpaqueRangeEdit(original_text, start, end);

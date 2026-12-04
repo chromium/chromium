@@ -435,7 +435,7 @@ String SVGPreserveAspectRatio::ValueAsString() const {
       break;
   }
   builder.Append(meet_or_slice_string);
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 bool SVGPreserveAspectRatio::Add(const SVGPropertyBase* other,

@@ -518,7 +518,7 @@ void HTMLAnchorElementBase::HandleClick(MouseEvent& event) {
   url.Append(StripLeadingAndTrailingHtmlSpaces(
       FastGetAttribute(html_names::kHrefAttr)));
   AppendServerMapMousePosition(url, &event);
-  KURL completed_url = GetDocument().CompleteURL(url.ToString());
+  KURL completed_url = GetDocument().CompleteURL(url.ReleaseString());
 
   // Schedule the ping before the frame load. Prerender in Chrome may kill the
   // renderer as soon as the navigation is sent out.

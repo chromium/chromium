@@ -92,7 +92,7 @@ String URLToImageMarkup(const KURL& url, const String& title) {
     builder.Append("\"");
   }
   builder.Append("/>");
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 String PNGToImageMarkup(base::span<const uint8_t> png_data) {
@@ -103,7 +103,7 @@ String PNGToImageMarkup(base::span<const uint8_t> png_data) {
   markup.Append("<img src=\"data:image/png;base64,");
   markup.Append(Base64Encode(png_data));
   markup.Append("\" alt=\"\"/>");
-  return markup.ToString();
+  return markup.ReleaseString();
 }
 
 }  // namespace blink

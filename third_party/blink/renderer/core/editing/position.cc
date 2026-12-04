@@ -646,13 +646,8 @@ Position ToPositionInDomTree(const PositionInFlatTree& position) {
 template <typename Strategy>
 String PositionTemplate<Strategy>::ToAnchorTypeAndOffsetString() const {
   switch (AnchorType()) {
-    case PositionAnchorType::kOffsetInAnchor: {
-      StringBuilder builder;
-      builder.Append("offsetInAnchor[");
-      builder.AppendNumber(offset_);
-      builder.Append("]");
-      return builder.ToString();
-    }
+    case PositionAnchorType::kOffsetInAnchor:
+      return Format("offsetInAnchor[{}]", offset_);
     case PositionAnchorType::kAfterChildren:
       return "afterChildren";
     case PositionAnchorType::kBeforeAnchor:

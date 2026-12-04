@@ -134,7 +134,7 @@ static String ImageTitle(const String& filename, const gfx::Size& size) {
   result.Append(static_cast<UChar>(0xD7));  // U+00D7 (multiplication sign)
   result.AppendNumber(size.height());
   result.Append(')');
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 void ImageDocumentParser::AppendBytes(base::span<const uint8_t> data) {

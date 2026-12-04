@@ -2538,7 +2538,7 @@ void ReplaceSelectionCommand::NormalizeNbspInInsertedContent(
 
     if (changed) {
       changed_text_nodes.push_back(text_node);
-      replacement_texts.push_back(builder.ToString());
+      replacement_texts.push_back(builder.ReleaseString());
     }
   }
 

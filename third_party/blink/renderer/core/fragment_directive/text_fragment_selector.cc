@@ -141,7 +141,7 @@ String TextFragmentSelector::ToString() const {
     selector.Append(EscapeSelectorSpecialCharacters(suffix_));
   }
 
-  return selector.ToString();
+  return selector.ReleaseString();
 }
 
 }  // namespace blink

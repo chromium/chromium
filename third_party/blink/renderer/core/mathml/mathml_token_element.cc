@@ -71,7 +71,7 @@ MathMLTokenElement::TokenContent MathMLTokenElement::ParseTokenContent() {
       text_content.Append(character_data->data());
   }
   // Parse the token content.
-  token_content.characters = text_content.ToString();
+  token_content.characters = text_content.ReleaseString();
   token_content.characters.Ensure16Bit();
   token_content.code_point = TokenCodePoint(token_content.characters);
   return token_content;

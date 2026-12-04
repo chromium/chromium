@@ -708,7 +708,7 @@ String HTMLTextAreaElement::defaultValue() const {
       value.Append(text_node->data());
   }
 
-  return value.ToString();
+  return value.ReleaseString();
 }
 
 void HTMLTextAreaElement::setDefaultValue(const String& default_value) {

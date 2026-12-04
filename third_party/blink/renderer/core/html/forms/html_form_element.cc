@@ -829,7 +829,7 @@ void HTMLFormElement::PrepareForSubmission(const Event* event,
 
         executing_tool->CallDoneCallback(base::unexpected(
             ScriptToolError(ScriptToolErrorCode::kToolInvocationFailed,
-                            error_message.ToString())));
+                            error_message.ReleaseString())));
       }
     } else {
       frame->Client()->DispatchWillSendSubmitEvent(this);

@@ -79,7 +79,7 @@ class HTMLPermissionElementFuzzer
           <geolocation id="target"></geolocation>
         </div>
     )");
-    main_resource.Complete(html.ToString());
+    main_resource.Complete(html.ReleaseString());
 
     // Run lifecycle to ensure layout and paint are up to date.
     Compositor().BeginFrame();

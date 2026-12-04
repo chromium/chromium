@@ -144,7 +144,8 @@ void StyledMarkupAccumulator::AppendTextWithInlineStyle(
       result_.Append(buffer);
     } else {
       result_.Append(ConvertHtmlTextToInterchangeFormat(
-          buffer.ToString(), text, is_at_selection_start, is_at_selection_end));
+          buffer.ReleaseString(), text, is_at_selection_start,
+          is_at_selection_end));
     }
   }
   if (inline_style && !skip_interchange_and_style) {
@@ -216,7 +217,7 @@ void StyledMarkupAccumulator::WrapWithStyleNode(CSSPropertyValueSet* style) {
   MarkupFormatter::AppendAttributeValue(
       style->AsText(), GetSerializationType(*document_), open_tag);
   open_tag.Append("\">");
-  reversed_preceding_markup_.push_back(open_tag.ToString());
+  reversed_preceding_markup_.push_back(open_tag.ReleaseString());
 
   result_.Append("</div>");
 }
@@ -233,7 +234,7 @@ String StyledMarkupAccumulator::TakeResults() {
 
   // We remove '\0' characters because they are not visibly rendered to the
   // user.
-  return result.ToString().Replace(0, "");
+  return result.ReleaseString().Replace(0, "");
 }
 
 String StyledMarkupAccumulator::RenderedText(Text& text_node) {

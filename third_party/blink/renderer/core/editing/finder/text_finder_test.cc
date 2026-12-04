@@ -596,7 +596,7 @@ TEST_F(TextFinderTest, ScopeWithTimeouts) {
     }
   }
 
-  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(text.ToString());
+  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(text.ReleaseString());
   GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kTest);
 
   int identifier = 0;

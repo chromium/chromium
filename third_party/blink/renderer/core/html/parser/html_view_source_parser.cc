@@ -148,7 +148,7 @@ String HTMLViewSourceParser::SourceForToken(const HTMLToken& token) {
     current_source_.Advance();
   }
 
-  cached_source_for_token_ = source.ToString();
+  cached_source_for_token_ = source.ReleaseString();
   return cached_source_for_token_;
 }
 

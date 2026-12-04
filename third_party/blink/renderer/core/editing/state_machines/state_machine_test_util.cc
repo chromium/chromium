@@ -55,7 +55,7 @@ String ProcessSequence(StateMachine* machine,
     switch (state) {
       case TextSegmentationMachineState::kInvalid:
       case TextSegmentationMachineState::kFinished:
-        return out.ToString();
+        return out.ReleaseString();
       case TextSegmentationMachineState::kNeedMoreCodeUnit:
         continue;
       case TextSegmentationMachineState::kNeedFollowingCodeUnit:
@@ -68,7 +68,7 @@ String ProcessSequence(StateMachine* machine,
     out.Append(MachineStateToChar(state));
   }
   if (state == TextSegmentationMachineState::kFinished)
-    return out.ToString();
+    return out.ReleaseString();
 
   Vector<UChar> following_code_units = CodePointsToCodeUnits(following);
   for (const auto& code_unit : following_code_units) {
@@ -77,14 +77,14 @@ String ProcessSequence(StateMachine* machine,
     switch (state) {
       case TextSegmentationMachineState::kInvalid:
       case TextSegmentationMachineState::kFinished:
-        return out.ToString();
+        return out.ReleaseString();
       case TextSegmentationMachineState::kNeedMoreCodeUnit:
         continue;
       case TextSegmentationMachineState::kNeedFollowingCodeUnit:
         break;
     }
   }
-  return out.ToString();
+  return out.ReleaseString();
 }
 }  // namespace
 

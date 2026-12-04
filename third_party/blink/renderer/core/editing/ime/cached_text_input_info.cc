@@ -176,7 +176,7 @@ void CachedTextInputInfo::EnsureCached(const ContainerNode& container) const {
   }
 
   if (!builder.empty())
-    text_ = builder.ToString();
+    text_ = builder.ReleaseString();
 }
 
 PlainTextRange CachedTextInputInfo::GetComposition(

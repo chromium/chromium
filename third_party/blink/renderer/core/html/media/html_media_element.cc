@@ -270,10 +270,7 @@ String BuildElementErrorMessage(const String& error) {
   // collection and aggregation of UA-specific-error codes from
   // MediaError.message by web apps. WebMediaPlayer::GetErrorMessage() should
   // similarly conform to this format.
-  StringBuilder builder;
-  builder.Append(String::FromLiteral<"MEDIA_ELEMENT_ERROR: ">());
-  builder.Append(error);
-  return builder.ToString();
+  return StrCat({"MEDIA_ELEMENT_ERROR: ", error});
 }
 
 class [[nodiscard]] AudioSourceProviderClientLockScope {

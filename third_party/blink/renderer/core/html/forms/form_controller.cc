@@ -307,7 +307,7 @@ String FormSignature(const HTMLFormElement& form) {
     builder.Append(action_url.GetString());
 
   RecordFormStructure(form, builder);
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 const AtomicString& FormKeyGenerator::FormKey(const ListedElement& control) {

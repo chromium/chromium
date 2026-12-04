@@ -530,7 +530,7 @@ DocumentFragment* CreateFragmentFromMarkupWithContext(
   tagged_markup.Append(markup.DeprecatedSubstring(fragment_end));
 
   DocumentFragment* tagged_fragment = CreateFragmentFromMarkup(
-      document, tagged_markup.ToString(), base_url, parser_content_policy);
+      document, tagged_markup.ReleaseString(), base_url, parser_content_policy);
 
   Comment* node_before_context = nullptr;
   Comment* node_after_context = nullptr;
@@ -619,12 +619,12 @@ static void FillContainerFromString(ContainerNode* paragraph,
 
     // there is a tab after every entry, except the last entry
     // (if the last character is a tab, the list gets an extra empty entry)
-    if (i + 1 != num_entries)
+    if (i + 1 != num_entries) {
       tab_text.Append('\t');
-    else if (!tab_text.empty())
+    } else if (!tab_text.empty()) {
       paragraph->AppendChild(
-          CreateTabSpanElement(document, tab_text.ToString()));
-
+          CreateTabSpanElement(document, tab_text.ReleaseString()));
+    }
     first = false;
   }
 }

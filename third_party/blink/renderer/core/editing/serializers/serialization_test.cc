@@ -54,7 +54,7 @@ class SerializationTest : public EditingTestBase {
     UChar32 math_char = blink::unicode::ItalicMathVariant(ascii);
     StringBuilder builder;
     builder.Append(math_char);
-    return builder.ToString();
+    return builder.ReleaseString();
   }
 
   String StrictlyProcessedMarkup(const String& html) {

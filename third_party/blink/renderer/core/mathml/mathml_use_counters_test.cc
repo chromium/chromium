@@ -41,7 +41,7 @@ class MathMLUseCountersTest : public SimTest {
     source.Append(
         "</script>"
         "</body>");
-    LoadPage(source.ToString());
+    LoadPage(source.ReleaseString());
   }
 };
 

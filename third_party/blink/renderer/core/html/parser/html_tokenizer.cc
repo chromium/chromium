@@ -2112,7 +2112,7 @@ String HTMLTokenizer::BufferedCharacters() const {
   characters.Append('<');
   characters.Append('/');
   characters.Append(temporary_buffer_);
-  return characters.ToString();
+  return characters.ReleaseString();
 }
 
 void HTMLTokenizer::UpdateStateFor(const HTMLToken& token) {

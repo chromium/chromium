@@ -564,7 +564,7 @@ String HTMLOptionElement::CollectOptionInnerText() const {
     else
       node = NodeTraversal::Next(*node, this);
   }
-  return text.ToString();
+  return text.ReleaseString();
 }
 
 HTMLElement* HTMLOptionElement::formForBinding() const {

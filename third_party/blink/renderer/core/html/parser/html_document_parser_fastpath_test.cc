@@ -124,7 +124,7 @@ TEST(HTMLDocumentParserFastpathTest, MaximumHTMLParserDOMTreeDepth) {
   for (unsigned i = 0; i < depth - 1; ++i) {
     string_builder.Append("</div>");
   }
-  div->SetInnerHTMLWithoutTrustedTypes(string_builder.ToString());
+  div->SetInnerHTMLWithoutTrustedTypes(string_builder.ReleaseString());
 
   // Because kMaximumHTMLParserDOMTreeDepth was encountered, the deepest
   // node should have siblings.

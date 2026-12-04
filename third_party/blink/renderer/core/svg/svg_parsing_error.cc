@@ -119,7 +119,7 @@ String SVGParsingError::Format(const String& tag_name,
   builder.Append(message.first);
   AppendValue(builder, *this, value);
   builder.Append(message.second);
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 }  // namespace blink

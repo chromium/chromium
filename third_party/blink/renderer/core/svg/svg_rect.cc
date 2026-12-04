@@ -79,7 +79,7 @@ String SVGRect::ValueAsString() const {
   builder.AppendNumber(Width());
   builder.Append(' ');
   builder.AppendNumber(Height());
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 bool SVGRect::Add(const SVGPropertyBase* other, const SVGElement*) {

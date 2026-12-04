@@ -121,7 +121,7 @@ String ConvertHtmlTextToInterchangeFormat(
     i += consumed;
   }
 
-  return s.ToString();
+  return s.ReleaseString();
 }
 
 }  // namespace blink

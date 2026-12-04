@@ -795,7 +795,7 @@ void EditContext::DeleteCurrentSelection() {
   StringBuilder stringBuilder;
   stringBuilder.Append(StringView(text_, 0, OrderedSelectionStart()));
   stringBuilder.Append(StringView(text_, OrderedSelectionEnd()));
-  text_ = stringBuilder.ToString();
+  text_ = stringBuilder.ReleaseString();
 
   if (RuntimeEnabledFeatures::
           EditContextSelectionUpdateBeforeTextUpdateEventEnabled()) {

@@ -1033,7 +1033,7 @@ String StringWithRebalancedWhitespace(const StringView& string,
 
   DCHECK_EQ(rebalanced_string.length(), length);
 
-  return rebalanced_string.ToString();
+  return rebalanced_string.ReleaseString();
 }
 
 String RepeatString(const String& string, wtf_size_t count) {
@@ -1042,7 +1042,7 @@ String RepeatString(const String& string, wtf_size_t count) {
   for (wtf_size_t counter = 0; counter < count; ++counter) {
     builder.Append(string);
   }
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 template <typename Strategy>

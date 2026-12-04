@@ -292,7 +292,7 @@ void HTMLCanvasAccessibilityManager::UpdateAnnotation() {
       }
       builder.Append(run.text);
     }
-    new_annotation = builder.ToString();
+    new_annotation = builder.ReleaseString();
   }
 
   // Only mark the canvas element dirty when the synthesized annotation changes

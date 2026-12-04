@@ -64,7 +64,7 @@ String HTMLTitleElement::text() const {
       result.Append(text_node->data());
   }
 
-  return result.ToString();
+  return result.ReleaseString();
 }
 
 void HTMLTitleElement::setText(const String& value) {

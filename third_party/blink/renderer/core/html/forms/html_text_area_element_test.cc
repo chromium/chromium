@@ -288,7 +288,7 @@ TEST_F(HTMLTextAreaElementTest, SanitizeUserInputValue) {
   EXPECT_EQ("", HTMLTextAreaElement::SanitizeUserInputValue("\n", 0));
   StringBuilder builder;
   builder.Append(kLeadSurrogate);
-  String lead_surrogate = builder.ToString();
+  String lead_surrogate = builder.ReleaseString();
   EXPECT_EQ("", HTMLTextAreaElement::SanitizeUserInputValue(lead_surrogate, 0));
 
   EXPECT_EQ("", HTMLTextAreaElement::SanitizeUserInputValue("", 1));

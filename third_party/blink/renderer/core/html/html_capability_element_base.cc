@@ -1095,14 +1095,9 @@ String HTMLCapabilityElementBase::GetActivationErrorMessage() const {
     }
     StringBuilder builder;
     builder.Append("The permission element is disabled due to: ");
-    for (wtf_size_t i = 0; i < reasons.size(); ++i) {
-      if (i > 0) {
-        builder.Append(", ");
-      }
-      builder.Append(reasons[i]);
-    }
+    builder.AppendRange(reasons, ", ");
     builder.Append(".");
-    error_message = builder.ToString();
+    error_message = builder.ReleaseString();
   }
 
   return error_message;

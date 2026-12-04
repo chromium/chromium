@@ -30,7 +30,7 @@ void NodeAnnotationSelector::Trace(Visitor* visitor) const {
 String NodeAnnotationSelector::Serialize() const {
   StringBuilder builder;
   builder.AppendNumber(node_id_);
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 void NodeAnnotationSelector::FindRange(Range& search_range,

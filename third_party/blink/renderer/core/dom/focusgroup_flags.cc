@@ -382,7 +382,7 @@ FocusgroupData ParseFocusgroup(const Element* element,
     builder.Append(". Valid tokens are: ");
     builder.Append(ValidTokenListString(context));
     builder.Append('.');
-    Warn(builder.ToString());
+    Warn(builder.ReleaseString());
   }
 
   // Set the memory flag before the branch between grid and linear focusgroups.
@@ -579,7 +579,7 @@ String FocusgroupDataToStringForTesting(const FocusgroupData& data) {
   // Handle "no behavior" first.
   if (data.behavior == FocusgroupBehavior::kNoBehavior) {
     builder.Append("No behavior");
-    return builder.ToString();
+    return builder.ReleaseString();
   }
 
   for (const auto& behavior_mapping : kBehaviorMap) {
@@ -591,7 +591,7 @@ String FocusgroupDataToStringForTesting(const FocusgroupData& data) {
 
   builder.Append(':');
   builder.Append(FocusgroupFlagsToStringForTesting(data.flags));
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 String FocusgroupFlagsToStringForTesting(FocusgroupFlags flags) {
@@ -608,7 +608,7 @@ String FocusgroupFlagsToStringForTesting(FocusgroupFlags flags) {
     }
   }
   builder.Append(')');
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 bool IsActualFocusgroup(const FocusgroupData& data) {

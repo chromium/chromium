@@ -157,11 +157,12 @@ bool VTTTokenizer::NextToken(VTTToken& token) {
           // We don't want to advance input or perform a state transition - just
           // return a (new) token.  (On the next call to nextToken we will see
           // '<' again, but take the other branch in this if instead.)
-          return EmitToken(token, VTTToken::StringToken(result.ToString()));
+          return EmitToken(token,
+                           VTTToken::StringToken(result.ReleaseString()));
         }
       } else if (cc == kVTTEndOfFileMarker) {
-        return AdvanceAndEmitToken(input_, token,
-                                   VTTToken::StringToken(result.ToString()));
+        return AdvanceAndEmitToken(
+            input_, token, VTTToken::StringToken(result.ReleaseString()));
       } else {
         result.Append(cc);
         WEBVTT_ADVANCE_TO(kDataState);
@@ -190,7 +191,7 @@ bool VTTTokenizer::NextToken(VTTToken& token) {
       } else if (cc == '>' || cc == kVTTEndOfFileMarker) {
         DCHECK(result.empty());
         return AdvanceAndEmitToken(input_, token,
-                                   VTTToken::StartTag(result.ToString()));
+                                   VTTToken::StartTag(result.ReleaseString()));
       } else {
         result.Append(cc);
         WEBVTT_ADVANCE_TO(kStartTagState);
@@ -205,7 +206,7 @@ bool VTTTokenizer::NextToken(VTTToken& token) {
         WEBVTT_ADVANCE_TO(kStartTagClassState);
       } else if (cc == '>' || cc == kVTTEndOfFileMarker) {
         return AdvanceAndEmitToken(input_, token,
-                                   VTTToken::StartTag(result.ToString()));
+                                   VTTToken::StartTag(result.ReleaseString()));
       } else {
         result.Append(cc);
         WEBVTT_ADVANCE_TO(kStartTagState);
@@ -227,7 +228,8 @@ bool VTTTokenizer::NextToken(VTTToken& token) {
         buffer.Clear();
         return AdvanceAndEmitToken(
             input_, token,
-            VTTToken::StartTag(result.ToString(), classes.ToAtomicString()));
+            VTTToken::StartTag(result.ReleaseString(),
+                               classes.ToAtomicString()));
       } else {
         buffer.Append(cc);
         WEBVTT_ADVANCE_TO(kStartTagClassState);
@@ -242,7 +244,7 @@ bool VTTTokenizer::NextToken(VTTToken& token) {
       if (cc == '>' || cc == kVTTEndOfFileMarker) {
         return AdvanceAndEmitToken(
             input_, token,
-            VTTToken::StartTag(result.ToString(), classes.ToAtomicString(),
+            VTTToken::StartTag(result.ReleaseString(), classes.ToAtomicString(),
                                buffer.ToAtomicString()));
       }
       buffer.Append(cc);
@@ -259,7 +261,7 @@ bool VTTTokenizer::NextToken(VTTToken& token) {
     WEBVTT_BEGIN_STATE(kEndTagState) {
       if (cc == '>' || cc == kVTTEndOfFileMarker) {
         return AdvanceAndEmitToken(input_, token,
-                                   VTTToken::EndTag(result.ToString()));
+                                   VTTToken::EndTag(result.ReleaseString()));
       }
       result.Append(cc);
       WEBVTT_ADVANCE_TO(kEndTagState);
@@ -268,8 +270,8 @@ bool VTTTokenizer::NextToken(VTTToken& token) {
 
     WEBVTT_BEGIN_STATE(kTimestampTagState) {
       if (cc == '>' || cc == kVTTEndOfFileMarker) {
-        return AdvanceAndEmitToken(input_, token,
-                                   VTTToken::TimestampTag(result.ToString()));
+        return AdvanceAndEmitToken(
+            input_, token, VTTToken::TimestampTag(result.ReleaseString()));
       }
       result.Append(cc);
       WEBVTT_ADVANCE_TO(kTimestampTagState);

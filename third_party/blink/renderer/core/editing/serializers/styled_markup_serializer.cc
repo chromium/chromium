@@ -616,7 +616,7 @@ void StyledMarkupTraverser<Strategy>::WrapWithNode(ContainerNode& node,
   StringBuilder markup;
   if (auto* document = DynamicTo<Document>(node)) {
     MarkupFormatter::AppendXmlDeclaration(*document, markup);
-    accumulator_->PushMarkup(markup.ToString());
+    accumulator_->PushMarkup(markup.ReleaseString());
     return;
   }
   auto* element = DynamicTo<Element>(node);
@@ -626,7 +626,7 @@ void StyledMarkupTraverser<Strategy>::WrapWithNode(ContainerNode& node,
     accumulator_->AppendElementWithInlineStyle(*element, style, markup);
   else
     accumulator_->AppendElement(*element, markup);
-  accumulator_->PushMarkup(markup.ToString());
+  accumulator_->PushMarkup(markup.ReleaseString());
   accumulator_->AppendEndTag(*element);
 }
 

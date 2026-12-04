@@ -1125,7 +1125,7 @@ static String CreatePlainText(const EphemeralRangeTemplate<Strategy>& range,
   if (builder.empty())
     return g_empty_string;
 
-  return builder.ToString();
+  return builder.ReleaseString();
 }
 
 String PlainText(const EphemeralRange& range,
