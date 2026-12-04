@@ -51,7 +51,9 @@ PresentationReceiverWindowController::CreateFromOriginalProfile(
 }
 
 PresentationReceiverWindowController::~PresentationReceiverWindowController() {
-  CHECK(!web_contents_, base::NotFatalUntil::M162);
+  // TODO(crbug.com/591642460): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!web_contents_);
   CHECK(!window_, base::NotFatalUntil::M162);
 
   if (otr_profile_) {
