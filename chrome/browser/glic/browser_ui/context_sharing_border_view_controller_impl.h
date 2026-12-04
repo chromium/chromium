@@ -5,10 +5,7 @@
 #ifndef CHROME_BROWSER_GLIC_BROWSER_UI_CONTEXT_SHARING_BORDER_VIEW_CONTROLLER_IMPL_H_
 #define CHROME_BROWSER_GLIC_BROWSER_UI_CONTEXT_SHARING_BORDER_VIEW_CONTROLLER_IMPL_H_
 
-#include <list>
 #include <optional>
-#include <string>
-#include <vector>
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
@@ -19,7 +16,6 @@
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
-#include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "components/tabs/public/tab_interface.h"
 #include "ui/views/view_observer.h"
 
@@ -84,17 +80,9 @@ class ContextSharingBorderViewControllerImpl
 
   void UpdateBorderView(UpdateBorderReason reason);
 
-  bool IsAnyGlicPanelShowing() const;
-
   bool IsTabInCurrentView(const content::WebContents* tab) const;
 
   bool ShouldShowBorderAnimation();
-
-  std::string UpdateReasonToString(UpdateBorderReason reason);
-
-  void AddReasonForDebugging(UpdateBorderReason reason);
-
-  std::string UpdateReasonsToString() const;
 
   // Back pointer to the owner. Set after Initialize(). Guaranteed to outlive
   // `this`.
@@ -121,9 +109,6 @@ class ContextSharingBorderViewControllerImpl
 
   // Subscription to the actor border controller for glow updates.
   base::CallbackListSubscription actor_border_view_controller_subscription_;
-
-  static constexpr size_t kNumReasonsToKeep = 10u;
-  std::list<std::string> border_update_reasons_;
 
   // Stores the last mutating reason for a border update, so the state can be
   // restored when the actor glow is disabled.

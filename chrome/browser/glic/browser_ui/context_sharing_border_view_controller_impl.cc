@@ -4,16 +4,15 @@
 
 #include "chrome/browser/glic/browser_ui/context_sharing_border_view_controller_impl.h"
 
-#include "base/debug/crash_logging.h"
 #include "chrome/browser/actor/ui/actor_border_view_controller.h"
 #include "chrome/browser/glic/browser_ui/context_sharing_border_view.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
-#include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
+#include "chrome/common/chrome_features.h"
 
 namespace glic {
 
@@ -168,17 +167,6 @@ void ContextSharingBorderViewControllerImpl::MaybeRunBorderViewUpdate(
 
 void ContextSharingBorderViewControllerImpl::UpdateBorderView(
     UpdateBorderReason reason) {
-  AddReasonForDebugging(reason);
-  auto reasons_string = UpdateReasonsToString();
-  SCOPED_CRASH_KEY_STRING1024("crbug-398319435", "update_reasons",
-                              reasons_string);
-  SCOPED_CRASH_KEY_BOOL("crbug-398319435", "access_indicator",
-                        context_access_indicator_enabled_);
-  SCOPED_CRASH_KEY_BOOL("crbug-398319435", "glic_focused_contents",
-                        !!glic_focused_contents_in_current_view_);
-  SCOPED_CRASH_KEY_BOOL("crbug-398319435", "is_glic_window_showing",
-                        IsAnyGlicPanelShowing());
-
   switch (reason) {
     case UpdateBorderReason::kContextAccessIndicatorOn: {
       // Off to On. Throw away everything we have and start the animation from
@@ -215,10 +203,6 @@ void ContextSharingBorderViewControllerImpl::UpdateBorderView(
   }
 }
 
-bool ContextSharingBorderViewControllerImpl::IsAnyGlicPanelShowing() const {
-  return glic_service_->instance_coordinator().IsAnyPanelShowing();
-}
-
 bool ContextSharingBorderViewControllerImpl::IsTabInCurrentView(
     const content::WebContents* tab) const {
   return tab && contents_web_view_->web_contents() == tab;
@@ -235,40 +219,6 @@ bool ContextSharingBorderViewControllerImpl::ShouldShowBorderAnimation() {
   }
 
   return true;
-}
-
-std::string ContextSharingBorderViewControllerImpl::UpdateReasonToString(
-    UpdateBorderReason reason) {
-  switch (reason) {
-    case UpdateBorderReason::kContextAccessIndicatorOn:
-      return "IndicatorOn";
-    case UpdateBorderReason::kContextAccessIndicatorOff:
-      return "IndicatorOff";
-    case UpdateBorderReason::kFocusedTabChanged_NoFocusChange:
-      return "TabFocusChange";
-    case UpdateBorderReason::kFocusedTabChanged_GainFocus:
-      return "WindowGainFocus";
-    case UpdateBorderReason::kFocusedTabChanged_LostFocus:
-      return "WindowLostFocus";
-  }
-  NOTREACHED();
-}
-
-void ContextSharingBorderViewControllerImpl::AddReasonForDebugging(
-    UpdateBorderReason reason) {
-  border_update_reasons_.push_back(UpdateReasonToString(reason));
-  if (border_update_reasons_.size() > kNumReasonsToKeep) {
-    border_update_reasons_.pop_front();
-  }
-}
-
-std::string ContextSharingBorderViewControllerImpl::UpdateReasonsToString()
-    const {
-  std::ostringstream oss;
-  for (const auto& r : border_update_reasons_) {
-    oss << r << ",";
-  }
-  return oss.str();
 }
 
 }  // namespace glic
