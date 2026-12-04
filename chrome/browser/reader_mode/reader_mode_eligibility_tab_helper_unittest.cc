@@ -126,6 +126,14 @@ class ReaderModeEligibilityTabHelperTest
     navigation->Commit();
   }
 
+  // Binds `local_frame_` on the already committed main frame, so scripts run
+  // there return `script_result`.
+  void BindScriptResultOnMainFrame(base::Value script_result) {
+    local_frame_ =
+        std::make_unique<FakeEligibilityLocalFrame>(std::move(script_result));
+    local_frame_->Bind(main_rfh());
+  }
+
   std::optional<web_distiller::DistillabilityResult> GetLatestResult() {
     return web_distiller::GetLatestResult(web_contents());
   }
@@ -348,6 +356,12 @@ TEST_F(ReaderModeEligibilityTabHelperTest,
                                                            web_contents());
   navigation->Fail(net::ERR_INTERNET_DISCONNECTED);
   navigation->CommitErrorPage();
+  ASSERT_TRUE(main_rfh()->IsErrorDocument());
+  // Answer the eligibility script with "eligible", so a missing error page
+  // check reports the page as distillable.
+  BindScriptResultOnMainFrame(base::Value(true));
+
+  tab_helper_->DOMContentLoaded(main_rfh());
   task_environment()->FastForwardBy(kStartDelay);
 
   EXPECT_FALSE(GetLatestResult().has_value());
@@ -362,7 +376,9 @@ TEST_F(ReaderModeEligibilityTabHelperTest,
       switches::kDistillerHeuristics, switches::distiller_heuristics::kNone);
   CreateTabHelper(/*optimization_guide=*/nullptr);
 
-  CommitPage(GURL(kArticleUrl));
+  // Answer the eligibility script with "eligible", so falling through to the
+  // decider reports the page as distillable.
+  CommitArticlePageWithScriptResult(base::Value(true));
   task_environment()->FastForwardBy(kStartDelay);
 
   EXPECT_FALSE(GetLatestResult().has_value());
