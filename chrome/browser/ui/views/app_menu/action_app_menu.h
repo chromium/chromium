@@ -29,6 +29,7 @@
 #include "ui/views/controls/menu/menu_delegate.h"
 
 class ActionAppMenuManager;
+class AppMenuContextMenuDelegate;
 class AppMenuFocusController;
 class AppMenuSearchBarView;
 class BrowserWindowInterface;
@@ -100,6 +101,10 @@ class ActionAppMenu : public views::MenuDelegate,
       views::MenuItemView* menu,
       DropPosition position,
       const ui::DropTargetEvent& event) override;
+  bool ShowContextMenu(views::MenuItemView* source,
+                       int id,
+                       const gfx::Point& p,
+                       ui::mojom::MenuSourceType source_type) override;
   bool CanDrag(views::MenuItemView* menu) override;
   void WriteDragData(views::MenuItemView* sender,
                      ui::OSExchangeData* data) override;
@@ -136,6 +141,8 @@ class ActionAppMenu : public views::MenuDelegate,
                ui::mojom::MenuSourceType source_type);
   actions::BaseAction* GetActionForMenuItem(views::MenuItemView* menu) const;
   views::MenuItemView* GetMenuItemForAction(actions::BaseAction* action) const;
+  AppMenuContextMenuDelegate* GetContextMenuDelegate(
+      actions::BaseAction* action);
   AppMenuDragAndDropDelegate* GetDragAndDropDelegate(
       actions::BaseAction* action) const;
   void RemoveSubmenuActionsFromMap(views::MenuItemView* parent_menu_item);

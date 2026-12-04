@@ -21,6 +21,7 @@
 #include "ui/color/color_id.h"
 #include "ui/gfx/range/range.h"
 
+class AppMenuContextMenuDelegate;
 class AppMenuDragAndDropDelegate;
 
 // Defines action item display types, class properties, and factory functions
@@ -93,6 +94,8 @@ class AppMenuActionItem {
       kNewBadgeFeatureKey;
   static const ui::ClassProperty<bool>* const kIsAlertedKey;
   static const ui::ClassProperty<int>* const kActionParamKey;
+  static const ui::ClassProperty<AppMenuContextMenuDelegate*>* const
+      kContextMenuDelegateKey;
   static const ui::ClassProperty<AppMenuDragAndDropDelegate*>* const
       kDragAndDropDelegateKey;
 
@@ -120,6 +123,7 @@ class AppMenuActionItem {
 
 DECLARE_UI_CLASS_PROPERTY_TYPE(AppMenuActionItem::DisplayType)
 DECLARE_UI_CLASS_PROPERTY_TYPE(AppMenuActionItem::ItemHeight)
+DECLARE_UI_CLASS_PROPERTY_TYPE(AppMenuContextMenuDelegate*)
 DECLARE_UI_CLASS_PROPERTY_TYPE(AppMenuDragAndDropDelegate*)
 DECLARE_UI_CLASS_PROPERTY_TYPE(const base::Feature*)
 DECLARE_UI_CLASS_PROPERTY_TYPE(std::vector<gfx::Range>*)

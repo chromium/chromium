@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "chrome/browser/ui/views/app_menu/app_menu_context_menu_delegate.h"
 #include "chrome/browser/ui/views/app_menu/app_menu_drag_and_drop_delegate.h"
 #include "ui/actions/action_id.h"
 #include "ui/actions/actions.h"
@@ -21,6 +22,7 @@
 
 DEFINE_UI_CLASS_PROPERTY_TYPE(AppMenuActionItem::DisplayType)
 DEFINE_UI_CLASS_PROPERTY_TYPE(AppMenuActionItem::ItemHeight)
+DEFINE_UI_CLASS_PROPERTY_TYPE(AppMenuContextMenuDelegate*)
 DEFINE_UI_CLASS_PROPERTY_TYPE(AppMenuDragAndDropDelegate*)
 DEFINE_UI_CLASS_PROPERTY_TYPE(const base::Feature*)
 DEFINE_UI_CLASS_PROPERTY_TYPE(std::vector<gfx::Range>*)
@@ -53,6 +55,9 @@ DEFINE_UI_CLASS_PROPERTY_KEY(const base::Feature*,
                              nullptr)
 DEFINE_UI_CLASS_PROPERTY_KEY(bool, kAppMenuIsAlertedInternal, false)
 DEFINE_UI_CLASS_PROPERTY_KEY(int, kAppMenuActionParamInternal, -1)
+DEFINE_UI_CLASS_PROPERTY_KEY(AppMenuContextMenuDelegate*,
+                             kAppMenuContextMenuDelegateInternal,
+                             nullptr)
 DEFINE_UI_CLASS_PROPERTY_KEY(AppMenuDragAndDropDelegate*,
                              kAppMenuDragAndDropDelegateInternal,
                              nullptr)
@@ -122,6 +127,10 @@ const ui::ClassProperty<bool>* const AppMenuActionItem::kIsAlertedKey =
 
 const ui::ClassProperty<int>* const AppMenuActionItem::kActionParamKey =
     kAppMenuActionParamInternal;
+
+const ui::ClassProperty<AppMenuContextMenuDelegate*>* const
+    AppMenuActionItem::kContextMenuDelegateKey =
+        kAppMenuContextMenuDelegateInternal;
 
 const ui::ClassProperty<AppMenuDragAndDropDelegate*>* const
     AppMenuActionItem::kDragAndDropDelegateKey =

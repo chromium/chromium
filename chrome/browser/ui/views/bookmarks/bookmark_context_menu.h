@@ -25,8 +25,7 @@ class BookmarkContextMenuObserver : public base::CheckedObserver {
  public:
   // Invoked before the specified items are removed from the bookmark model.
   virtual void WillRemoveBookmarks(
-      const std::vector<raw_ptr<const bookmarks::BookmarkNode,
-                                DanglingUntriaged>>& bookmarks) = 0;
+      const BookmarkContextMenuController::Selection& bookmarks) = 0;
 
   // Invoked after the items have been removed from the model.
   virtual void DidRemoveBookmarks() = 0;
@@ -47,8 +46,7 @@ class BookmarkContextMenu : public BookmarkContextMenuControllerDelegate,
                       BrowserWindowInterface* browser,
                       Profile* profile,
                       BookmarkLaunchLocation opened_from,
-                      const std::vector<raw_ptr<const bookmarks::BookmarkNode,
-                                                DanglingUntriaged>>& selection,
+                      const BookmarkContextMenuController::Selection& selection,
                       bool close_on_remove,
                       bool can_paste);
 
@@ -85,8 +83,7 @@ class BookmarkContextMenu : public BookmarkContextMenuControllerDelegate,
   void CloseMenu() override;
   void WillExecuteCommand(
       int command_id,
-      const std::vector<raw_ptr<const bookmarks::BookmarkNode,
-                                DanglingUntriaged>>& bookmarks) override;
+      const BookmarkContextMenuController::Selection& bookmarks) override;
   void DidExecuteCommand(int command_id) override;
 
   void UpdateSubMenuState();

@@ -49,6 +49,9 @@ class BookmarkContextMenuController
     : public bookmarks::BaseBookmarkModelObserver,
       public ui::SimpleMenuModel::Delegate {
  public:
+  using Selection =
+      std::vector<raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>;
+
   // Creates the bookmark context menu.
   // `browser` is used to open the bookmark manager and is null in tests.
   // `profile` is used for opening urls as well as enabling 'open incognito'.
@@ -56,15 +59,13 @@ class BookmarkContextMenuController
   // `selection` is the nodes the context menu operates on and must be not
   // empty. The parent for newly created nodes is `selection[0]` if `selection`
   // has one element and it is a folder, otherwise it is `selection[0]->parent`.
-  BookmarkContextMenuController(
-      gfx::NativeWindow parent_window,
-      BookmarkContextMenuControllerDelegate* delegate,
-      BrowserWindowInterface* browser,
-      Profile* profile,
-      BookmarkLaunchLocation opened_from,
-      const std::vector<
-          raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>& selection,
-      bool can_paste);
+  BookmarkContextMenuController(gfx::NativeWindow parent_window,
+                                BookmarkContextMenuControllerDelegate* delegate,
+                                BrowserWindowInterface* browser,
+                                Profile* profile,
+                                BookmarkLaunchLocation opened_from,
+                                const Selection& selection,
+                                bool can_paste);
 
   BookmarkContextMenuController(const BookmarkContextMenuController&) = delete;
   BookmarkContextMenuController& operator=(
@@ -80,8 +81,7 @@ class BookmarkContextMenuController
   // one element and it is a folder, `selection[0]` is returned, otherwise
   // `selection[0]->parent` is returned.
   static std::unique_ptr<BookmarkParentFolder> GetParentForNewNodes(
-      const std::vector<raw_ptr<const bookmarks::BookmarkNode,
-                                DanglingUntriaged>>& selection);
+      const Selection& selection);
 
   // ui::SimpleMenuModel::Delegate implementation:
   bool IsCommandIdChecked(int command_id) const override;
@@ -140,8 +140,7 @@ class BookmarkContextMenuController
   const raw_ptr<BrowserWindowInterface> browser_;
   raw_ptr<Profile> profile_;
   const BookmarkLaunchLocation opened_from_;
-  std::vector<raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>
-      selection_;
+  Selection selection_;
   const raw_ptr<BookmarkMergedSurfaceService> bookmark_service_;
   std::unique_ptr<ui::SimpleMenuModel> menu_model_;
   std::unique_ptr<ui::SimpleMenuModel> submenu_model_;
@@ -156,7 +155,6 @@ class BookmarkContextMenuController
 // It can be represented by two nodes (local and account) of the same permanent
 // type.
 bool IsSelectionPermanentBookmarkFolder(
-    const std::vector<
-        raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>& selection);
+    const BookmarkContextMenuController::Selection& selection);
 
 #endif  // CHROME_BROWSER_UI_BOOKMARKS_BOOKMARK_CONTEXT_MENU_CONTROLLER_H_

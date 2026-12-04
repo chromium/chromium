@@ -5,9 +5,11 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_APP_MENU_BOOKMARKS_DYNAMIC_MENU_H_
 #define CHROME_BROWSER_UI_VIEWS_APP_MENU_BOOKMARKS_DYNAMIC_MENU_H_
 
+#include <memory>
 #include <optional>
 #include <set>
 #include <variant>
+#include <vector>
 
 #include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
@@ -17,9 +19,12 @@
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service_observer.h"
 #include "chrome/browser/bookmarks/bookmark_parent_folder.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/views/app_menu/app_menu_context_menu_delegate.h"
 #include "chrome/browser/ui/views/app_menu/app_menu_drag_and_drop_delegate.h"
+#include "chrome/browser/ui/views/bookmarks/bookmark_context_menu.h"
 #include "components/bookmarks/browser/bookmark_node_data.h"
 #include "ui/actions/actions.h"
+#include "ui/base/mojom/menu_source_type.mojom-forward.h"
 
 class GURL;
 
@@ -27,7 +32,17 @@ namespace bookmarks {
 class BookmarkNode;
 }
 
-class BookmarksDynamicMenu : public AppMenuDragAndDropDelegate,
+namespace gfx {
+class Point;
+}
+
+namespace views {
+class Widget;
+}
+
+class BookmarksDynamicMenu : public AppMenuContextMenuDelegate,
+                             public AppMenuDragAndDropDelegate,
+                             public BookmarkContextMenuObserver,
                              public BookmarkMergedSurfaceServiceObserver {
  public:
   class BookmarkFolderOrURL {
@@ -45,6 +60,8 @@ class BookmarksDynamicMenu : public AppMenuDragAndDropDelegate,
     const BookmarkParentFolder* GetIfBookmarkFolder() const;
     const bookmarks::BookmarkNode* GetIfBookmarkURL() const;
     const bookmarks::BookmarkNode* GetIfNonPermanentNode() const;
+    std::vector<const bookmarks::BookmarkNode*> GetUnderlyingNodes(
+        const BookmarkMergedSurfaceService* service) const;
 
    private:
     static std::variant<BookmarkParentFolder,
@@ -68,6 +85,12 @@ class BookmarksDynamicMenu : public AppMenuDragAndDropDelegate,
 
   static const GURL* GetBookmarkUrl(const actions::BaseAction* action);
 
+  // AppMenuContextMenuDelegate:
+  bool ShowContextMenu(actions::BaseAction* action,
+                       views::Widget* parent_widget,
+                       const gfx::Point& p,
+                       ui::mojom::MenuSourceType source_type) override;
+
   // AppMenuDragAndDropDelegate:
   bool GetDropFormats(actions::BaseAction* action,
                       int* formats,
@@ -87,6 +110,12 @@ class BookmarksDynamicMenu : public AppMenuDragAndDropDelegate,
   void WriteDragData(actions::BaseAction* action,
                      ui::OSExchangeData* data) override;
   int GetDragOperations(actions::BaseAction* action) override;
+
+  // BookmarkContextMenuObserver:
+  void WillRemoveBookmarks(
+      const BookmarkContextMenuController::Selection& bookmarks) override;
+  void DidRemoveBookmarks() override;
+  void OnContextMenuClosed() override;
 
   // BookmarkMergedSurfaceServiceObserver:
   void BookmarkMergedSurfaceServiceLoaded() override;
@@ -141,10 +170,20 @@ class BookmarksDynamicMenu : public AppMenuDragAndDropDelegate,
       actions::BaseAction* action,
       views::MenuDelegate::DropPosition* position) const;
 
+  void RunContextMenuAt(base::WeakPtr<views::Widget> parent_widget,
+                        std::vector<int64_t> node_ids,
+                        const gfx::Point& p,
+                        ui::mojom::MenuSourceType source_type,
+                        bool close_on_remove,
+                        bool can_paste);
+
   raw_ptr<BrowserWindowInterface> browser_window_interface_;
   raw_ptr<Host> host_;
   base::WeakPtr<actions::ActionItem> dynamic_section_;
   bookmarks::BookmarkNodeData drop_data_;
+  std::unique_ptr<BookmarkContextMenu> context_menu_;
+  base::ScopedObservation<BookmarkContextMenu, BookmarkContextMenuObserver>
+      bookmark_context_menu_observation_{this};
   base::ScopedObservation<BookmarkMergedSurfaceService,
                           BookmarkMergedSurfaceServiceObserver>
       bookmark_service_observation_{this};
