@@ -3984,6 +3984,7 @@ Called by update_net_trust_anchors.py.-->
   <int value="12" label="The client and server ticket age were too far apart."/>
   <int value="13"
       label="QUIC parameters differ between this connection and the original."/>
+  <int value="14" label="The local ALPS settings did not match the session."/>
 </enum>
 
 <enum name="SSLKeyLogFileAction">
