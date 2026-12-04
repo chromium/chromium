@@ -9,8 +9,10 @@
 #include "base/callback_list.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/types/to_address.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
@@ -40,7 +42,26 @@ class DefaultBrowserVisualGuidedSetter::ExecutionRunner
       : profile_(profile), on_complete_(std::move(on_complete)) {}
 
   // Destroying the runner ends the run without reporting.
-  ~ExecutionRunner() override = default;
+  ~ExecutionRunner() override {
+    // Nothing drives the guide tab once this runner is gone (e.g. a newer
+    // setter run replaced it), so close the tab if it's still open.
+    if (content::WebContents* contents = web_contents()) {
+      Observe(nullptr);
+      tab_detach_subscription_ = {};
+      // Close it after the caller returns, since the accept that replaced this
+      // run may come from UI inside the tab.
+      if (auto* tab = tabs::TabInterface::MaybeGetFromContents(contents)) {
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindOnce(
+                           [](base::WeakPtr<tabs::TabInterface> tab) {
+                             if (tab && tab->GetBrowserWindowInterface()) {
+                               tab->Close();
+                             }
+                           },
+                           tab->GetWeakPtr()));
+      }
+    }
+  }
 
   void Run(const ExecuteParams& params) {
     GURL url = GetDefaultBrowserVisualGuideURL();

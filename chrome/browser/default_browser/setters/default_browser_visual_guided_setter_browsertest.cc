@@ -13,6 +13,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/browser_process.h"
@@ -443,6 +444,25 @@ IN_PROC_BROWSER_TEST_F(DefaultBrowserVisualGuidedSetterDiscardBrowserTest,
   EXPECT_TRUE(guide->WasDiscarded());
   tab_strip->CloseWebContents(guide, TabCloseTypes::CLOSE_USER_GESTURE);
   EXPECT_EQ(completion_count, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(DefaultBrowserVisualGuidedSetterBrowserTest,
+                       DestroyingSetterClosesGuideTab) {
+  auto setter = std::make_unique<DefaultBrowserVisualGuidedSetter>(
+      *browser()->GetProfile());
+  int initial_tab_count = browser()->tab_strip_model()->count();
+
+  base::test::TestFuture<DefaultBrowserState> future;
+  setter->Execute(future.GetCallback(), /*params*/ {});
+  EXPECT_EQ(browser()->tab_strip_model()->count(), initial_tab_count + 1);
+
+  setter.reset();
+  EXPECT_FALSE(future.IsReady());
+  // The tab closes after the caller returns.
+  EXPECT_EQ(browser()->tab_strip_model()->count(), initial_tab_count + 1);
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return browser()->tab_strip_model()->count() == initial_tab_count;
+  }));
 }
 
 }  // namespace default_browser
