@@ -138,6 +138,10 @@ size_t g_min_pdf_text_length_for_omnibox = 1100;
 constexpr float kMaxNonAlphaFraction = 0.33;
 
 bool IsMostlyAlphaChars(const std::u16string& text) {
+  if (text.empty()) {
+    return false;
+  }
+
   size_t non_alpha_chars =
       std::ranges::count_if(text, [](char16_t c) {
         // Check specifically for certain non-alphabetic characters rather than
@@ -151,27 +155,35 @@ bool IsMostlyAlphaChars(const std::u16string& text) {
          kMaxNonAlphaFraction;
 }
 
+ReadAnythingOmniboxChipDecision EvaluatePdfPageText(
+    const std::u16string& text) {
+  // Show the omnibox on PDFs above a certain length, with a high percentage of
+  // alphabetic characters. In this case, it is likely going to distill well in
+  // Reading mode.
+  if (text.size() <= g_min_pdf_text_length_for_omnibox) {
+    return ReadAnythingOmniboxChipDecision::kHideShortPdf;
+  }
+  if (!IsMostlyAlphaChars(text)) {
+    return ReadAnythingOmniboxChipDecision::kHideLowAlphabeticPdf;
+  }
+  return ReadAnythingOmniboxChipDecision::kShowPdf;
+}
+
+pdf::PDFDocumentHelper* GetPdfDocumentHelper(
+    const content::WeakDocumentPtr& pdf_document) {
+  content::RenderFrameHost* rfh = pdf_document.AsRenderFrameHostIfValid();
+  return rfh ? pdf::PDFDocumentHelper::GetForCurrentDocument(rfh) : nullptr;
+}
+
 void OnPdfTextReceived(base::OnceCallback<void(bool)> result_callback,
                        const std::u16string& text) {
   if (result_callback.IsCancelled()) {
     return;
   }
 
-  // Show the omnibox on PDFs above a certain length, with a high percentage of
-  // alphabetic characters. In this case, it is likely going to distill well in
-  // Reading mode.
-  bool long_enough = text.size() > g_min_pdf_text_length_for_omnibox;
-  bool should_show = long_enough && IsMostlyAlphaChars(text);
-  std::move(result_callback).Run(should_show);
-
-  ReadAnythingOmniboxChipDecision decision;
-  if (should_show) {
-    decision = ReadAnythingOmniboxChipDecision::kShowPdf;
-  } else if (!long_enough) {
-    decision = ReadAnythingOmniboxChipDecision::kHideShortPdf;
-  } else {
-    decision = ReadAnythingOmniboxChipDecision::kHideLowAlphabeticPdf;
-  }
+  ReadAnythingOmniboxChipDecision decision = EvaluatePdfPageText(text);
+  std::move(result_callback)
+      .Run(decision == ReadAnythingOmniboxChipDecision::kShowPdf);
   LogDecision(decision);
 }
 
@@ -181,9 +193,7 @@ void OnPdfDocumentLoadComplete(content::WeakDocumentPtr pdf_document,
     return;
   }
 
-  content::RenderFrameHost* rfh = pdf_document.AsRenderFrameHostIfValid();
-  pdf::PDFDocumentHelper* pdf_helper =
-      rfh ? pdf::PDFDocumentHelper::GetForCurrentDocument(rfh) : nullptr;
+  pdf::PDFDocumentHelper* pdf_helper = GetPdfDocumentHelper(pdf_document);
   if (!pdf_helper) {
     std::move(result_callback).Run(false);
     return;
