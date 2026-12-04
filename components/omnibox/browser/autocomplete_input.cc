@@ -47,6 +47,14 @@ namespace {
 // Hardcode constant to avoid any dependencies on content/.
 const char kViewSourceScheme[] = "view-source";
 
+// Pattern matching javascript: scheme queries that are unlikely to be code.
+constexpr char kJavaScriptPattern[] = "(?i)javascript:([^;=().\"]*)";
+
+bool IsLikelyNonCodeJavaScriptQuery(std::u16string_view text) {
+  static constexpr re2::LazyRE2 javascript_pattern = {kJavaScriptPattern};
+  return RE2::FullMatch(base::UTF16ToUTF8(text), *javascript_pattern);
+}
+
 void AdjustCursorPositionIfNecessary(size_t num_leading_chars_removed,
                                      size_t* cursor_position) {
   if (*cursor_position == std::u16string::npos)
@@ -307,7 +315,7 @@ metrics::OmniboxInputType AutocompleteInput::Parse(
   // be code as UNKNOWN, rather than script to execute (URL).
   if (base::EqualsCaseInsensitiveASCII(parsed_scheme_utf8,
                                        url::kJavaScriptScheme) &&
-      RE2::FullMatch(base::UTF16ToUTF8(text), "(?i)javascript:([^;=().\"]*)")) {
+      IsLikelyNonCodeJavaScriptQuery(text)) {
     return metrics::OmniboxInputType::UNKNOWN;
   }
 
