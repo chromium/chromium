@@ -46,6 +46,7 @@ void ConversationImpl::Start() {
 void ConversationImpl::Stop() {
   audio_controller_observation_.Reset();
   hotl_audio_sink_.Reset();
+  audio_capture_tap_.Reset();
 
   audio_controller_->StopCapture();
   audio_controller_->StopPlayback();
@@ -93,6 +94,11 @@ void ConversationImpl::SetHotlAudioSink(HotlAudioSinkCallback sink) {
   }
 }
 
+void ConversationImpl::SetAudioCaptureTap(AudioCaptureTapCallback tap) {
+  CHECK(!tap || !audio_capture_tap_);
+  audio_capture_tap_ = std::move(tap);
+}
+
 SessionJournal& ConversationImpl::GetJournal() {
   return session_controller_->GetJournal();
 }
@@ -114,6 +120,13 @@ void ConversationImpl::OnCapturedAudio(base::span<const int16_t> pcm_data,
   audio_logger_.OnCapturedAudio(base::as_bytes(pcm_data), params,
                                 speaker_tracker_.speaker());
   backend_->SendAudioChunk(pcm_data);
+
+  if (audio_capture_tap_) {
+    // Copy locally in case the tap unregisters itself synchronously or stops
+    // the conversation. Keep this last so no members are touched afterward.
+    AudioCaptureTapCallback tap = audio_capture_tap_;
+    tap.Run(pcm_data, params);
+  }
 }
 
 void ConversationImpl::OnCaptureStarted() {

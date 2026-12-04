@@ -59,6 +59,7 @@ class ConversationImpl : public Conversation,
   void OnPageContextInvalidated() override;
   void SetMicMuted(bool muted) override;
   void SetHotlAudioSink(HotlAudioSinkCallback sink) override;
+  void SetAudioCaptureTap(AudioCaptureTapCallback tap) override;
   SessionJournal& GetJournal() override;
 
   // AudioController::Observer implementation:
@@ -115,6 +116,7 @@ class ConversationImpl : public Conversation,
   std::unique_ptr<PlaybackStatusReporter> playback_status_reporter_;
 
   HotlAudioSinkCallback hotl_audio_sink_;
+  AudioCaptureTapCallback audio_capture_tap_;
 
   base::ScopedObservation<AudioController, AudioController::Observer>
       audio_controller_observation_{this};

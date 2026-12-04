@@ -11,6 +11,7 @@
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
@@ -257,6 +258,11 @@ class ConversationImplTest : public testing::Test {
   media::MockAudioManager audio_manager_{
       std::make_unique<media::TestAudioThread>()};
   std::unique_ptr<ConversationImpl> conversation_;
+  const media::AudioParameters params_{
+      media::AudioParameters::AUDIO_PCM_LOW_LATENCY,
+      media::ChannelLayoutConfig::Mono(), /*sample_rate=*/16000,
+      /*frames_per_buffer=*/1600};
+  const std::vector<int16_t> samples_ = std::vector<int16_t>(1600, 8192);
 };
 
 TEST_F(ConversationImplTest, ConstructorInitializesComponents) {
@@ -720,14 +726,7 @@ TEST_F(ConversationImplTest, BackendInitializedIgnoredWhenSessionFinished) {
   EXPECT_EQ(session_controller_.session_id(), std::nullopt);
 }
 
-class ConversationImplHotlTest : public ConversationImplTest {
- protected:
-  const media::AudioParameters params_{
-      media::AudioParameters::AUDIO_PCM_LOW_LATENCY,
-      media::ChannelLayoutConfig::Mono(), /*sample_rate=*/16000,
-      /*frames_per_buffer=*/1600};
-  const std::vector<int16_t> samples_ = std::vector<int16_t>(1600, 8192);
-};
+class ConversationImplHotlTest : public ConversationImplTest {};
 
 TEST_F(ConversationImplHotlTest, SinkReceivesCapturedAudioInsteadOfBackend) {
   ConversationImpl& conversation = CreateConversation();
@@ -935,6 +934,84 @@ TEST_F(ConversationImplHotlTest,
                                       /*generation_id=*/103);
   conversation.OnAudioOutput(chunk, /*sequence_number=*/1);
   EXPECT_TRUE(audio_controller().is_playing());
+}
+
+TEST_F(ConversationImplHotlTest, AudioCaptureTapCopiesAudioAndYieldsToHotl) {
+  ConversationImpl& conversation = CreateConversation();
+  conversation.Start();
+
+  int tap_calls = 0;
+  std::vector<int16_t> tapped_samples;
+  conversation.SetAudioCaptureTap(
+      base::BindLambdaForTesting([&](base::span<const int16_t> pcm_data,
+                                     const media::AudioParameters& params) {
+        ++tap_calls;
+        tapped_samples.assign(pcm_data.begin(), pcm_data.end());
+        EXPECT_EQ(params.sample_rate(), params_.sample_rate());
+      }));
+
+  // Both the tap and the backend receive captured audio.
+  EXPECT_CALL(backend(), SendAudioChunk(testing::ElementsAreArray(samples_)))
+      .Times(1);
+  conversation.OnCapturedAudio(samples_, params_, 0.2f);
+  EXPECT_EQ(tap_calls, 1);
+  EXPECT_EQ(tapped_samples, samples_);
+  testing::Mock::VerifyAndClearExpectations(&backend());
+
+  // While a HOTL sink is active, neither the tap nor the backend receives it.
+  int hotl_calls = 0;
+  conversation.SetHotlAudioSink(base::BindLambdaForTesting(
+      [&](base::span<const int16_t>, const media::AudioParameters&) {
+        ++hotl_calls;
+      }));
+  EXPECT_CALL(backend(), SendAudioChunk).Times(0);
+  conversation.OnCapturedAudio(samples_, params_, 0.2f);
+  EXPECT_EQ(hotl_calls, 1);
+  EXPECT_EQ(tap_calls, 1);
+  testing::Mock::VerifyAndClearExpectations(&backend());
+
+  // Clearing the HOTL sink resumes delivery to both the tap and the backend.
+  conversation.SetHotlAudioSink(base::NullCallback());
+  EXPECT_CALL(backend(), SendAudioChunk(testing::ElementsAreArray(samples_)))
+      .Times(1);
+  conversation.OnCapturedAudio(samples_, params_, 0.2f);
+  EXPECT_EQ(tap_calls, 2);
+  testing::Mock::VerifyAndClearExpectations(&backend());
+
+  // Clearing the tap stops tap delivery while keeping backend delivery.
+  conversation.SetAudioCaptureTap(base::NullCallback());
+  EXPECT_CALL(backend(), SendAudioChunk(testing::ElementsAreArray(samples_)))
+      .Times(1);
+  conversation.OnCapturedAudio(samples_, params_, 0.2f);
+  EXPECT_EQ(tap_calls, 2);
+}
+
+TEST_F(ConversationImplTest, AudioCaptureTapReentrantUnregisterAndStop) {
+  ConversationImpl& conversation = CreateConversation();
+  conversation.Start();
+
+  int tap_calls = 0;
+  conversation.SetAudioCaptureTap(base::BindLambdaForTesting(
+      [&](base::span<const int16_t>, const media::AudioParameters&) {
+        ++tap_calls;
+        conversation.SetAudioCaptureTap(base::NullCallback());
+      }));
+  EXPECT_CALL(backend(), SendAudioChunk(testing::ElementsAreArray(samples_)))
+      .Times(2);
+  conversation.OnCapturedAudio(samples_, params_, 0.2f);
+  conversation.OnCapturedAudio(samples_, params_, 0.2f);
+  EXPECT_EQ(tap_calls, 1);
+
+  // Stop() destroys any active tap callback.
+  bool tap_destroyed = false;
+  conversation.SetAudioCaptureTap(base::BindRepeating(
+      [](base::ScopedClosureRunner&, base::span<const int16_t>,
+         const media::AudioParameters&) {},
+      base::OwnedRef(base::ScopedClosureRunner(base::BindOnce(
+          [](bool* destroyed) { *destroyed = true; }, &tap_destroyed)))));
+  EXPECT_FALSE(tap_destroyed);
+  conversation.Stop();
+  EXPECT_TRUE(tap_destroyed);
 }
 
 }  // namespace ttc

@@ -39,6 +39,7 @@ class MockConversation : public Conversation {
   MOCK_METHOD(void, OnPageContextInvalidated, (), (override));
   MOCK_METHOD(void, SetMicMuted, (bool), (override));
   MOCK_METHOD(void, SetHotlAudioSink, (HotlAudioSinkCallback), (override));
+  MOCK_METHOD(void, SetAudioCaptureTap, (AudioCaptureTapCallback), (override));
   MOCK_METHOD(SessionJournal&, GetJournal, (), (override));
 };
 

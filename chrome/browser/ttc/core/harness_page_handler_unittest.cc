@@ -54,6 +54,7 @@ class FakeConversation : public Conversation {
   void OnPageContextInvalidated() override {}
   void SetMicMuted(bool muted) override {}
   void SetHotlAudioSink(HotlAudioSinkCallback sink) override {}
+  void SetAudioCaptureTap(AudioCaptureTapCallback tap) override {}
   SessionJournal& GetJournal() override {
     return session_controller_->GetJournal();
   }
