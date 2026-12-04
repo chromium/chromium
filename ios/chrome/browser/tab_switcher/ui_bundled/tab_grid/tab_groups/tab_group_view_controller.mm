@@ -28,6 +28,7 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/tab_group_grid_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_paging.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_action_commands.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_gradient_view.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_mutator.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_presentation_commands.h"
@@ -861,10 +862,10 @@ UIButton* TopToolbarButton(Symbol symbol,
 - (void)ungroup {
   // Shows the confirmation to ungroup the current group (keep the tab) and
   // close the view. Do nothing when a user cancels the action.
-  [_tabGroupsHandler
-      showTabGroupConfirmationForAction:TabGroupActionType::kUngroupTabGroup
-                                  group:_tabGroup
-                             sourceView:_menuButton];
+  [self.tabGroupActionHandler
+      requestTabGroupAction:TabGroupActionType::kUngroupTabGroup
+                      group:_tabGroup
+                 sourceView:_menuButton];
 }
 
 // Closes the tabs and deletes the current group and closes the view.
@@ -877,10 +878,10 @@ UIButton* TopToolbarButton(Symbol symbol,
 - (void)deleteGroup {
   // Shows the confirmation to delete the tabs, delete the current group and
   // close the view. Do nothing when a user cancels the action.
-  [_tabGroupsHandler
-      showTabGroupConfirmationForAction:TabGroupActionType::kDeleteTabGroup
-                                  group:_tabGroup
-                             sourceView:_menuButton];
+  [self.tabGroupActionHandler
+      requestTabGroupAction:TabGroupActionType::kDeleteTabGroup
+                      group:_tabGroup
+                 sourceView:_menuButton];
 }
 
 // Deletes the shared group and closes the view.
@@ -888,10 +889,10 @@ UIButton* TopToolbarButton(Symbol symbol,
   CHECK(_gridViewController.shared);
   CHECK_EQ(_sharingState, SharingState::kSharedAndOwned);
 
-  [_tabGroupsHandler
-      startLeaveOrDeleteSharedGroup:_tabGroup
-                          forAction:TabGroupActionType::kDeleteSharedTabGroup
-                         sourceView:_menuButton];
+  [self.tabGroupActionHandler
+      requestTabGroupAction:TabGroupActionType::kDeleteSharedTabGroup
+                      group:_tabGroup
+                 sourceView:_menuButton];
 }
 
 // Leaves the shared group and closes the view.
@@ -899,10 +900,10 @@ UIButton* TopToolbarButton(Symbol symbol,
   CHECK(_gridViewController.shared);
   CHECK_EQ(_sharingState, SharingState::kShared);
 
-  [_tabGroupsHandler
-      startLeaveOrDeleteSharedGroup:_tabGroup
-                          forAction:TabGroupActionType::kLeaveSharedTabGroup
-                         sourceView:_menuButton];
+  [self.tabGroupActionHandler
+      requestTabGroupAction:TabGroupActionType::kLeaveSharedTabGroup
+                      group:_tabGroup
+                 sourceView:_menuButton];
 }
 
 // Called when the size class changed.

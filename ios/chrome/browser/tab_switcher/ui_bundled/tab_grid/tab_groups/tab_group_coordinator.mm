@@ -458,6 +458,7 @@ constexpr CGFloat kFacePileAvatarSize = 26;
   _viewController.layoutState = self.sceneState.layoutState;
   _viewController.gridViewController.delegate = self;
   _viewController.presentationHandler = self;
+  _viewController.tabGroupActionHandler = self.tabGroupActionHandler;
 }
 
 // Called when the tab group is presented, to show the user education

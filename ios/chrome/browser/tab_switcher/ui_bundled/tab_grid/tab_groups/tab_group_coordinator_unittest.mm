@@ -25,6 +25,7 @@
 #import "ios/chrome/browser/snapshots/model/snapshot_source_tab_helper.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_mode_holder.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_action_commands.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_view_controller.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -192,6 +193,18 @@ TEST_F(TabGroupCoordinatorWithSharedTabGroupsTest, Started) {
 
   EXPECT_NE(coordinator_, nil);
   EXPECT_NE(coordinator_.viewController, nil);
+}
+
+// Checks that the group action handler is forwarded to the view controller.
+TEST_F(TabGroupCoordinatorTest, ForwardsGroupActionHandler) {
+  id<TabGroupActionCommands> tab_group_action_handler =
+      OCMProtocolMock(@protocol(TabGroupActionCommands));
+  coordinator_.tabGroupActionHandler = tab_group_action_handler;
+
+  [coordinator_ start];
+
+  EXPECT_EQ(tab_group_action_handler,
+            coordinator_.viewController.tabGroupActionHandler);
 }
 
 }  // namespace

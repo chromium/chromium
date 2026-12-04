@@ -10,7 +10,6 @@
 #import "base/memory/weak_ptr.h"
 
 class TabGroup;
-enum class TabGroupActionType;
 namespace web {
 class WebStateID;
 }  // namespace web
@@ -38,19 +37,6 @@ class WebStateID;
 
 // Show the current active tab.
 - (void)showActiveTab;
-
-// Displays a confirmation dialog anchoring to `sourceView` on iPad or at the
-// bottom on iPhone to confirm that selected `group` is going to take an
-// `actionType`.
-- (void)showTabGroupConfirmationForAction:(TabGroupActionType)actionType
-                                    group:
-                                        (base::WeakPtr<const TabGroup>)tabGroup
-                               sourceView:(UIView*)sourceView;
-
-// Starts the leave or delete shared group flow.
-- (void)startLeaveOrDeleteSharedGroup:(base::WeakPtr<const TabGroup>)group
-                            forAction:(TabGroupActionType)actionType
-                           sourceView:(UIView*)sourceView;
 
 // Displays a snackbar after closing tab groups locally.
 - (void)showTabGridTabGroupSnackbarAfterClosingGroups:(int)numberOfClosedGroups;

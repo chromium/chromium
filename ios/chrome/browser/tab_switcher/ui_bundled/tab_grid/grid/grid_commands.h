@@ -63,28 +63,8 @@ class WebStateID;
 // `itemID`. Pinned items are also kept.
 - (void)closeTabsExceptID:(web::WebStateID)itemID;
 
-// Tells the receiver to delete the `group`. `sourceView` is the view that the
-// delete action originated from.
-- (void)deleteTabGroup:(base::WeakPtr<const TabGroup>)group
-            sourceView:(UIView*)sourceView;
-
-// Tells the receiver to leave the shared group. `sourceView` is the view that
-// the leave action originated from.
-- (void)leaveSharedTabGroup:(base::WeakPtr<const TabGroup>)group
-                 sourceView:(UIView*)sourceView;
-
-// Tells the receiver to delete the shared group. `sourceView` is the view that
-// the leave action originated from.
-- (void)deleteSharedTabGroup:(base::WeakPtr<const TabGroup>)group
-                  sourceView:(UIView*)sourceView;
-
 // Tells the receiver to close the `group`.
 - (void)closeTabGroup:(base::WeakPtr<const TabGroup>)group;
-
-// Tells the receiver to ungroup the `group`. `sourceView` is the view that the
-// ungroup action originated from.
-- (void)ungroupTabGroup:(base::WeakPtr<const TabGroup>)group
-             sourceView:(UIView*)sourceView;
 
 // Tells the receiver to pin or unpin the tab with identifier `itemID`.
 - (void)setPinState:(BOOL)pinState forItemWithID:(web::WebStateID)itemID;

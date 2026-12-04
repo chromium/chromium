@@ -14,6 +14,7 @@
 @class SceneLayoutState;
 @class TabGroupGridViewController;
 class TabGroup;
+@protocol TabGroupActionCommands;
 @protocol TabGroupsCommands;
 @protocol TabGroupMutator;
 @protocol TabGroupPresentationCommands;
@@ -28,6 +29,9 @@ class TabGroup;
 
 // Handler for actions within the view controller.
 @property(nonatomic, weak) id<TabGroupPresentationCommands> presentationHandler;
+
+// Handler for the actions on the displayed tab group.
+@property(nonatomic, weak) id<TabGroupActionCommands> tabGroupActionHandler;
 
 // The layout state.
 @property(nonatomic, weak) SceneLayoutState* layoutState;

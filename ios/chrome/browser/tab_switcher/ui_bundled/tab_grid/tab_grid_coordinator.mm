@@ -137,6 +137,7 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_top_toolbar.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/tab_grid_transition_handler.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/tab_grid_transition_layout_providing.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_action_type.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_utils.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
@@ -1672,17 +1673,26 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
 
 - (void)deleteTabGroup:(base::WeakPtr<const TabGroup>)group
             sourceView:(UIView*)sourceView {
-  [self.regularTabsMediator deleteTabGroup:group sourceView:sourceView];
+  [_regularGridCoordinator
+      requestTabGroupAction:TabGroupActionType::kDeleteTabGroup
+                      group:group
+                 sourceView:sourceView];
 }
 
 - (void)leaveSharedTabGroup:(base::WeakPtr<const TabGroup>)group
                  sourceView:(UIView*)sourceView {
-  [self.regularTabsMediator leaveSharedTabGroup:group sourceView:sourceView];
+  [_regularGridCoordinator
+      requestTabGroupAction:TabGroupActionType::kLeaveSharedTabGroup
+                      group:group
+                 sourceView:sourceView];
 }
 
 - (void)deleteSharedTabGroup:(base::WeakPtr<const TabGroup>)group
                   sourceView:(UIView*)sourceView {
-  [self.regularTabsMediator deleteSharedTabGroup:group sourceView:sourceView];
+  [_regularGridCoordinator
+      requestTabGroupAction:TabGroupActionType::kDeleteSharedTabGroup
+                      group:group
+                 sourceView:sourceView];
 }
 
 - (void)closeTabGroup:(base::WeakPtr<const TabGroup>)group
@@ -1698,12 +1708,11 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
 - (void)ungroupTabGroup:(base::WeakPtr<const TabGroup>)group
               incognito:(BOOL)incognito
              sourceView:(UIView*)sourceView {
-  if (incognito) {
-    [self.incognitoTabsMediator ungroupTabGroup:group sourceView:sourceView];
-    return;
-  }
-
-  [self.regularTabsMediator ungroupTabGroup:group sourceView:sourceView];
+  BaseGridCoordinator* gridCoordinator =
+      incognito ? _incognitoGridCoordinator : _regularGridCoordinator;
+  [gridCoordinator requestTabGroupAction:TabGroupActionType::kUngroupTabGroup
+                                   group:group
+                              sourceView:sourceView];
 }
 
 - (void)manageTabGroup:(base::WeakPtr<const TabGroup>)group {

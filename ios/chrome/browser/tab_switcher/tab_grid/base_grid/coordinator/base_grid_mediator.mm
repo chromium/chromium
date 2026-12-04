@@ -82,7 +82,6 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_mode_holder.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_mode_observing.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_toolbars_configuration.h"
-#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_action_type.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_item.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_snapshot_and_favicon_configurator.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_utils.h"
@@ -1240,40 +1239,8 @@ web::WebState* WebStateWithSnapshotID(WebStateList& web_state_list,
   }
 }
 
-- (void)deleteTabGroup:(base::WeakPtr<const TabGroup>)group
-            sourceView:(UIView*)sourceView {
-  [self.tabGroupsHandler
-      showTabGroupConfirmationForAction:TabGroupActionType::kDeleteTabGroup
-                                  group:group
-                             sourceView:sourceView];
-}
-
-- (void)leaveSharedTabGroup:(base::WeakPtr<const TabGroup>)group
-                 sourceView:(UIView*)sourceView {
-  [self.tabGroupsHandler
-      startLeaveOrDeleteSharedGroup:group
-                          forAction:TabGroupActionType::kLeaveSharedTabGroup
-                         sourceView:sourceView];
-}
-
-- (void)deleteSharedTabGroup:(base::WeakPtr<const TabGroup>)group
-                  sourceView:(UIView*)sourceView {
-  [self.tabGroupsHandler
-      startLeaveOrDeleteSharedGroup:group
-                          forAction:TabGroupActionType::kDeleteSharedTabGroup
-                         sourceView:sourceView];
-}
-
 - (void)closeTabGroup:(base::WeakPtr<const TabGroup>)group {
   [self closeTabGroup:group.get() andDeleteGroup:NO];
-}
-
-- (void)ungroupTabGroup:(base::WeakPtr<const TabGroup>)group
-             sourceView:(UIView*)sourceView {
-  [self.tabGroupsHandler
-      showTabGroupConfirmationForAction:TabGroupActionType::kUngroupTabGroup
-                                  group:group
-                             sourceView:sourceView];
 }
 
 - (void)closeAllItems {

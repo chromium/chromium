@@ -415,27 +415,7 @@ web::WebState* WebStateWithSnapshotID(WebStateList& web_state_list,
   NOTREACHED();
 }
 
-- (void)deleteTabGroup:(base::WeakPtr<const TabGroup>)group
-            sourceView:(UIView*)sourceView {
-  NOTREACHED();
-}
-
 - (void)closeTabGroup:(base::WeakPtr<const TabGroup>)group {
-  NOTREACHED();
-}
-
-- (void)ungroupTabGroup:(base::WeakPtr<const TabGroup>)group
-             sourceView:(UIView*)sourceView {
-  NOTREACHED();
-}
-
-- (void)leaveSharedTabGroup:(base::WeakPtr<const TabGroup>)group
-                 sourceView:(UIView*)sourceView {
-  NOTREACHED();
-}
-
-- (void)deleteSharedTabGroup:(base::WeakPtr<const TabGroup>)group
-                  sourceView:(UIView*)sourceView {
   NOTREACHED();
 }
 
