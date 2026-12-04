@@ -15,4 +15,7 @@ blink_core_sources_fullscreen = [
   "scoped_allow_fullscreen.h",
 ]
 
-blink_core_tests_fullscreen = [ "scoped_allow_fullscreen_test.cc" ]
+blink_core_tests_fullscreen = [
+  "fullscreen_test.cc",
+  "scoped_allow_fullscreen_test.cc",
+]
