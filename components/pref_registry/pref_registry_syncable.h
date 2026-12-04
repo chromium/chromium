@@ -33,13 +33,13 @@ namespace user_prefs {
 class COMPONENT_EXPORT(COMPONENTS_PREF_REGISTRY) PrefRegistrySyncable
     : public PrefRegistrySimple {
  public:
-  // Enum of flags used when registering preferences to determine if it should
-  // be synced or not. These flags are mutually exclusive, only one of them
-  // should ever be specified.
+  // Enum of flags used when registering preferences. The sync flags determine
+  // if the pref should be synced or not. They are mutually exclusive, only one
+  // of them should ever be specified.
   //
   // Note: These must NOT overlap with PrefRegistry::PrefRegistrationFlags.
   //
-  // Note: If adding a new pref with these flags, add the same to the syncable
+  // Note: If adding a new pref with a sync flag, add the same to the syncable
   // prefs database as well. Refer to components/sync_preferences/README.md for
   // more details about syncable prefs, and chrome/browser/prefs/README.md for
   // details about prefs in general.
@@ -62,6 +62,13 @@ class COMPONENT_EXPORT(COMPONENTS_PREF_REGISTRY) PrefRegistrySyncable
     SYNCABLE_OS_PREF = 1 << 2,
     SYNCABLE_OS_PRIORITY_PREF = 1 << 3,
 #endif
+
+    // The pref is cleared, which resets it to its default value, when the
+    // primary account is removed or replaced. Use it only for profile prefs
+    // whose value belongs to the signed-in account and isn't needed by the
+    // feature's own sign-out handling. Don't use it for dictionaries keyed by
+    // account, and don't combine it with sync flags.
+    CLEAR_ON_SIGNOUT = 1 << 4,
   };
 
   using SyncableRegistrationCallback =

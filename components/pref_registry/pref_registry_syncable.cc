@@ -6,6 +6,7 @@
 
 #include <string_view>
 
+#include "base/check.h"
 #include "base/files/file_path.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/values.h"
@@ -44,6 +45,11 @@ void PrefRegistrySyncable::OnPrefRegistered(std::string_view path,
   DCHECK(!(flags & PrefRegistrySyncable::SYNCABLE_OS_PREF) ||
          !(flags & PrefRegistrySyncable::SYNCABLE_OS_PRIORITY_PREF));
 #endif
+  // Sync already keeps the account's values of synced prefs in its own store,
+  // and clearing a synced pref while sync is running would also remove the
+  // account's copy.
+  CHECK(!(flags & CLEAR_ON_SIGNOUT) || !(flags & kSyncablePrefFlags))
+      << path << ": CLEAR_ON_SIGNOUT can't be combined with sync flags.";
 
   if (flags & kSyncablePrefFlags) {
     if (callback_)

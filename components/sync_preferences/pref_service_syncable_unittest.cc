@@ -13,6 +13,7 @@
 #include "base/json/json_string_value_serializer.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -336,6 +337,35 @@ TEST_F(PrefServiceSyncableTest, ForkForIncognitoSharesRegisteredPrefTypes) {
             forked_registry->GetRegisteredPrefType(kInt64PrefName));
   EXPECT_EQ(PrefRegistry::RegisteredPrefType::kTime,
             forked_registry->GetRegisteredPrefType(kTimePrefName));
+}
+
+TEST_F(PrefServiceSyncableTest, ClearOnSignoutPrefIsNotSynced) {
+  constexpr char kClearOnSignoutPrefName[] = "clear_on_signout_pref_name";
+  prefs_.registry()->RegisterStringPref(kClearOnSignoutPrefName, std::string(),
+                                        PrefRegistrySyncable::CLEAR_ON_SIGNOUT);
+
+  const PrefService::Preference* pref =
+      prefs_.FindPreference(kClearOnSignoutPrefName);
+  ASSERT_THAT(pref, NotNull());
+  EXPECT_TRUE(pref->registration_flags() &
+              PrefRegistrySyncable::CLEAR_ON_SIGNOUT);
+  EXPECT_FALSE(IsRegistered(kClearOnSignoutPrefName));
+}
+
+using PrefServiceSyncableDeathTest = PrefServiceSyncableTest;
+
+TEST_F(PrefServiceSyncableDeathTest,
+       ClearOnSignoutCannotBeCombinedWithSyncFlags) {
+  EXPECT_CHECK_DEATH_WITH(prefs_.registry()->RegisterStringPref(
+                              kBrowserPrefName, std::string(),
+                              PrefRegistrySyncable::SYNCABLE_PREF |
+                                  PrefRegistrySyncable::CLEAR_ON_SIGNOUT),
+                          "CLEAR_ON_SIGNOUT can't be combined with sync flags");
+  EXPECT_CHECK_DEATH_WITH(prefs_.registry()->RegisterStringPref(
+                              kBrowserPriorityPrefName, std::string(),
+                              PrefRegistrySyncable::SYNCABLE_PRIORITY_PREF |
+                                  PrefRegistrySyncable::CLEAR_ON_SIGNOUT),
+                          "CLEAR_ON_SIGNOUT can't be combined with sync flags");
 }
 
 TEST_F(PrefServiceSyncableTest, CreatePrefSyncData) {

@@ -33,6 +33,9 @@ namespace {
 using base::i18n::GetKnownLanguageTag;
 const char kPrefName[] = "pref.name";
 
+// A registration flag bit that `PrefRegistry` leaves to its subclasses.
+constexpr uint32_t kTestRegistrationFlag = 1 << 4;
+
 }  // namespace
 
 TEST(PrefServiceTest, NoObserverFire) {
@@ -117,6 +120,64 @@ TEST(PrefServiceTest, HasPrefPath) {
   // Set a value and make sure we have a path.
   prefs.SetString(path, "blah");
   EXPECT_TRUE(prefs.HasPrefPath(path));
+}
+
+TEST(PrefServiceTest, ClearPrefsWithRegistrationFlag) {
+  TestingPrefServiceSimple prefs;
+  prefs.registry()->RegisterStringPref("flagged", "default",
+                                       kTestRegistrationFlag);
+  prefs.registry()->RegisterStringPref(
+      "flagged_lossy", "default",
+      kTestRegistrationFlag | PrefRegistry::LOSSY_PREF);
+  prefs.registry()->RegisterStringPref("lossy", "default",
+                                       PrefRegistry::LOSSY_PREF);
+  prefs.registry()->RegisterStringPref("unflagged", "default");
+  for (const char* path : {"flagged", "flagged_lossy", "lossy", "unflagged"}) {
+    prefs.SetString(path, "value");
+  }
+
+  prefs.ClearPrefsWithRegistrationFlag(kTestRegistrationFlag);
+
+  EXPECT_FALSE(prefs.HasPrefPath("flagged"));
+  EXPECT_FALSE(prefs.HasPrefPath("flagged_lossy"));
+  EXPECT_EQ(prefs.GetString("lossy"), "value");
+  EXPECT_EQ(prefs.GetString("unflagged"), "value");
+}
+
+TEST(PrefServiceTest, ClearPrefsWithRegistrationFlagKeepsManagedValue) {
+  TestingPrefServiceSimple prefs;
+  prefs.registry()->RegisterStringPref(kPrefName, "default",
+                                       kTestRegistrationFlag);
+  prefs.SetString(kPrefName, "value");
+  prefs.SetManagedPref(kPrefName, base::Value("managed"));
+
+  prefs.ClearPrefsWithRegistrationFlag(kTestRegistrationFlag);
+
+  EXPECT_FALSE(prefs.GetUserPref(kPrefName));
+  EXPECT_EQ(prefs.GetString(kPrefName), "managed");
+}
+
+TEST(PrefServiceTest, ClearPrefsWithRegistrationFlagNotifiesObservers) {
+  TestingPrefServiceSimple prefs;
+  prefs.registry()->RegisterStringPref(kPrefName, "default",
+                                       kTestRegistrationFlag);
+  prefs.SetString(kPrefName, "value");
+  MockPrefChangeCallback obs(&prefs);
+  PrefChangeRegistrar registrar;
+  registrar.Init(&prefs);
+  registrar.Add(kPrefName, obs.GetCallback());
+
+  const base::Value expected_value("default");
+  obs.Expect(kPrefName, &expected_value);
+  prefs.ClearPrefsWithRegistrationFlag(kTestRegistrationFlag);
+  Mock::VerifyAndClearExpectations(&obs);
+}
+
+TEST(PrefServiceDeathTest, ClearPrefsWithRegistrationFlagRequiresOneBit) {
+  TestingPrefServiceSimple prefs;
+  EXPECT_CHECK_DEATH(prefs.ClearPrefsWithRegistrationFlag(0));
+  EXPECT_CHECK_DEATH(prefs.ClearPrefsWithRegistrationFlag(
+      kTestRegistrationFlag | PrefRegistry::LOSSY_PREF));
 }
 
 TEST(PrefServiceTest, Observers) {

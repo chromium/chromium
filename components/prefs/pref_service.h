@@ -263,6 +263,12 @@ class COMPONENTS_PREFS_EXPORT PrefService {
   // Removes user prefs that start with |prefix|.
   void ClearPrefsWithPrefixSilently(std::string_view prefix);
 
+  // Clears every registered pref whose registration flags include `flag`, as
+  // `ClearPref()` does for a single pref: the user-set value is removed, and
+  // observers of the prefs whose value changes are notified. `flag` must have
+  // exactly one bit set.
+  void ClearPrefsWithRegistrationFlag(uint32_t flag);
+
   // If the path is valid (i.e., registered), update the pref value in the user
   // prefs.
   //

@@ -5,11 +5,14 @@
 #include "components/prefs/pref_service.h"
 
 #include <algorithm>
+#include <bit>
 #include <map>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
+#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/debug/alias.h"
@@ -354,6 +357,22 @@ void PrefService::ClearPref(std::string_view path) {
 void PrefService::ClearPrefsWithPrefixSilently(std::string_view prefix) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   user_pref_store_->RemoveValuesByPrefixSilently(prefix);
+}
+
+void PrefService::ClearPrefsWithRegistrationFlag(uint32_t flag) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(std::has_single_bit(flag));
+  // The paths are collected first because `ClearPref()` runs observers, which
+  // could register prefs and invalidate the iteration over the registry.
+  std::vector<std::string> paths;
+  for (const auto& [pref_name, _] : *pref_registry_) {
+    if (pref_registry_->GetRegistrationFlags(pref_name) & flag) {
+      paths.push_back(pref_name);
+    }
+  }
+  for (const std::string& path : paths) {
+    ClearPref(path);
+  }
 }
 
 void PrefService::OnStoreDeletionFromDisk() {
