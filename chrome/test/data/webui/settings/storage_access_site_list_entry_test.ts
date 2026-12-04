@@ -9,7 +9,7 @@ import 'chrome://settings/lazy_load.js';
 import type {CrExpandButtonElement, StorageAccessSiteException, StorageAccessSiteListEntryElement, StorageAccessStaticSiteListEntry} from 'chrome://settings/lazy_load.js';
 import {ContentSetting, ContentSettingsTypes, SiteSettingsBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
 import {loadTimeData} from 'chrome://settings/settings.js';
-import {assertDeepEquals, assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestSiteSettingsBrowserProxy} from './test_site_settings_browser_proxy.js';
@@ -265,4 +265,94 @@ suite('StorageAccessSiteListEntry', function() {
         };
         assertDeepEquals(expectedModel, staticRow.model);
       });
+
+  test('collapses when reassigned to a different origin', async function() {
+    await setUpEntry(storageAccessException);
+
+    const expandButton =
+        testElement.shadowRoot.querySelector<CrExpandButtonElement>(
+            '#expandButton');
+    assertTrue(!!expandButton);
+    assertFalse(expandButton.expanded);
+    assertEquals(
+        0,
+        testElement.shadowRoot
+            .querySelectorAll('storage-access-static-site-list-entry')
+            .length);
+
+    expandButton.click();
+    await microtasksFinished();
+    assertTrue(expandButton.expanded);
+    assertEquals(
+        storageAccessException.exceptions.length,
+        testElement.shadowRoot
+            .querySelectorAll('storage-access-static-site-list-entry')
+            .length);
+
+    const otherException =
+        createStorageAccessSiteException('https://other.com', {
+          setting: ContentSetting.BLOCK,
+          closeDescription: 'other closed description',
+          openDescription: 'other open description',
+          exceptions: [
+            createStorageAccessEmbeddingException(
+                'https://bar.com', {description: 'other embedding'}),
+          ],
+        });
+    await setUpEntry(otherException);
+
+    const updatedExpandButton =
+        testElement.shadowRoot.querySelector<CrExpandButtonElement>(
+            '#expandButton');
+    assertTrue(!!updatedExpandButton);
+    assertFalse(updatedExpandButton.expanded);
+    assertEquals(
+        0,
+        testElement.shadowRoot
+            .querySelectorAll('storage-access-static-site-list-entry')
+            .length);
+    const secondLine =
+        testElement.shadowRoot.querySelector('#displayName .second-line');
+    assertTrue(!!secondLine);
+    assertEquals(
+        otherException.closeDescription, secondLine.textContent.trim());
+  });
+
+  test('preserves expanded state when same origin updates', async function() {
+    await setUpEntry(storageAccessException);
+
+    const expandButton =
+        testElement.shadowRoot.querySelector<CrExpandButtonElement>(
+            '#expandButton');
+    assertTrue(!!expandButton);
+    assertFalse(expandButton.expanded);
+
+    expandButton.click();
+    await microtasksFinished();
+    assertTrue(expandButton.expanded);
+    assertEquals(
+        2,
+        testElement.shadowRoot
+            .querySelectorAll('storage-access-static-site-list-entry')
+            .length);
+
+    const updatedSameOrigin = createStorageAccessSiteException(origin, {
+      setting: ContentSetting.BLOCK,
+      closeDescription: 'open description',
+      openDescription: 'close description',
+      exceptions: [storageAccessException.exceptions[0]!],
+    });
+    await setUpEntry(updatedSameOrigin);
+
+    const updatedExpandButton =
+        testElement.shadowRoot.querySelector<CrExpandButtonElement>(
+            '#expandButton');
+    assertTrue(!!updatedExpandButton);
+    assertTrue(updatedExpandButton.expanded);
+    assertEquals(
+        1,
+        testElement.shadowRoot
+            .querySelectorAll('storage-access-static-site-list-entry')
+            .length);
+  });
 });

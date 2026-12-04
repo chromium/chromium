@@ -64,6 +64,20 @@ export class StorageAccessSiteListEntryElement extends
   };
   protected accessor expanded_: boolean = false;
 
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+
+    if (changedProperties.has('model')) {
+      const oldModel = changedProperties.get('model');
+      if (this.shouldBeStatic_() ||
+          (oldModel &&
+           (oldModel.origin !== this.model.origin ||
+            oldModel.setting !== this.model.setting))) {
+        this.expanded_ = false;
+      }
+    }
+  }
+
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
 
