@@ -31,17 +31,16 @@ import org.chromium.base.IntentUtils;
 import org.chromium.base.Log;
 import org.chromium.base.PackageManagerUtils;
 import org.chromium.base.ResettersForTesting;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.crash.ChromePureJavaExceptionReporter;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.browser_ui.share.ShareParams;
 import org.chromium.components.browser_ui.share.ShareParams.TargetChosenCallback;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.WindowAndroid;
 
 import java.util.ArrayList;
@@ -160,22 +159,23 @@ public class ShareHelper extends org.chromium.components.browser_ui.share.ShareH
                 PackageManager.MATCH_DEFAULT_ONLY | PackageManager.GET_RESOLVED_FILTER);
     }
 
-    /** Gets the {@link ComponentName} of the app that was used to last share. */
-    public static @Nullable ComponentName getLastShareComponentName() {
-        SharedPreferencesManager preferencesManager = ChromeSharedPreferences.getInstance();
-        String name =
-                preferencesManager.readString(
-                        ChromePreferenceKeys.SHARING_LAST_SHARED_COMPONENT_NAME, null);
-        if (name == null) {
+    /**
+     * Gets the {@link ComponentName} of the app that was used to last share.
+     *
+     * @param profile The profile the last shared component was saved to.
+     */
+    public static @Nullable ComponentName getLastShareComponentName(Profile profile) {
+        String name = UserPrefs.get(profile).getString(Pref.SHARING_LAST_SHARED_COMPONENT_NAME);
+        if (TextUtils.isEmpty(name)) {
             return null;
         }
         return ComponentName.unflattenFromString(name);
     }
 
     /** Convenience method to retrieve the most recent app that support sharing text. */
-    public static Pair<@Nullable Drawable, @Nullable CharSequence>
-            getShareableIconAndNameForText() {
-        return getShareableIconAndName(getShareTextAppCompatibilityIntent());
+    public static Pair<@Nullable Drawable, @Nullable CharSequence> getShareableIconAndNameForText(
+            Profile profile) {
+        return getShareableIconAndName(profile, getShareTextAppCompatibilityIntent());
     }
 
     /**
@@ -183,22 +183,24 @@ public class ShareHelper extends org.chromium.components.browser_ui.share.ShareH
      * fileContentType}.
      */
     public static Pair<@Nullable Drawable, @Nullable CharSequence>
-            getShareableIconAndNameForFileContentType(String fileContentType) {
-        return getShareableIconAndName(getShareFileAppCompatibilityIntent(fileContentType));
+            getShareableIconAndNameForFileContentType(Profile profile, String fileContentType) {
+        return getShareableIconAndName(
+                profile, getShareFileAppCompatibilityIntent(fileContentType));
     }
 
     /**
      * Get the icon and name of the most recently shared app by certain app.
      *
+     * @param profile The profile the last shared component was saved to.
      * @param shareIntent Intent used to get list of apps support sharing.
      * @return The Image and the String of the recently shared Icon.
      */
     private static Pair<@Nullable Drawable, @Nullable CharSequence> getShareableIconAndName(
-            Intent shareIntent) {
+            Profile profile, Intent shareIntent) {
         Drawable directShareIcon = null;
         CharSequence directShareTitle = null;
 
-        final ComponentName component = getLastShareComponentName();
+        final ComponentName component = getLastShareComponentName(profile);
         boolean isComponentValid = false;
         if (component != null) {
             shareIntent.setPackage(component.getPackageName());
@@ -232,14 +234,15 @@ public class ShareHelper extends org.chromium.components.browser_ui.share.ShareH
     /**
      * Share directly with the last used share target, and record its share source.
      *
+     * @param profile The profile the last shared component was saved to.
      * @param params The container holding the share parameters.
      */
-    static void shareWithLastUsedComponent(ShareParams params) {
+    static void shareWithLastUsedComponent(Profile profile, ShareParams params) {
         if (sShareWithLastUsedComponentHookForTesting != null) {
             sShareWithLastUsedComponentHookForTesting.run();
             return;
         }
-        ComponentName component = getLastShareComponentName();
+        ComponentName component = getLastShareComponentName(profile);
         if (component == null) return;
         assert params.getCallback() == null;
         recordShareSource(ShareSourceAndroid.DIRECT_SHARE);
@@ -251,18 +254,18 @@ public class ShareHelper extends org.chromium.components.browser_ui.share.ShareH
      *
      * <p>This method is public since it is used in tests to avoid creating share dialog.
      *
+     * @param profile The profile to save the component to. Nothing is saved if null.
      * @param component The {@link ComponentName} of the app selected for sharing.
      */
     @VisibleForTesting
     public static void setLastShareComponentName(
             @Nullable Profile profile, ComponentName component) {
-        ChromeSharedPreferences.getInstance()
-                .writeString(
-                        ChromePreferenceKeys.SHARING_LAST_SHARED_COMPONENT_NAME,
-                        component.flattenToString());
-        if (profile != null) {
-            ShareHistoryBridge.addShareEntry(profile, component.flattenToString());
-        }
+        if (profile == null) return;
+        // Off-the-record prefs are an in-memory overlay on the original profile's prefs, so sharing
+        // in incognito doesn't change the original profile's value.
+        UserPrefs.get(profile)
+                .setString(Pref.SHARING_LAST_SHARED_COMPONENT_NAME, component.flattenToString());
+        ShareHistoryBridge.addShareEntry(profile, component.flattenToString());
     }
 
     private static void sendChooserIntent(

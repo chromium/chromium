@@ -62,6 +62,12 @@ inline constexpr char kCrossDeviceImportFinishedAllSettings[] =
 inline constexpr char kCrossDeviceImportFinishedNonNtpSettings[] =
     "cross_device_import.finished_non_ntp_settings";
 
+// String containing the flattened ComponentName of the app that was last used
+// to share from Chrome. Empty if no app has been used yet. Migrated from the
+// Android SharedPreferences key "Chrome.Sharing.LastSharedComponentName".
+inline constexpr char kSharingLastSharedComponentName[] =
+    "last_shared_component_name";
+
 }  // namespace prefs
 
 #endif  // CHROME_BROWSER_ANDROID_PREFERENCES_PREF_NAMES_H_

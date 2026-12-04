@@ -48,11 +48,12 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.Matchers;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.components.browser_ui.share.ShareHelper.TargetChosenReceiver;
 import org.chromium.components.browser_ui.share.ShareParams;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.base.IntentRequestTracker;
 import org.chromium.ui.base.WindowAndroid;
@@ -81,6 +82,8 @@ public class ShareHelperUnitTest {
     private Activity mActivity;
     private Uri mImageUri;
     @Mock private Profile mProfile;
+    @Mock private ShareHistoryBridge.Natives mShareHistoryBridgeJni;
+    private TestProfile mRegularProfile;
 
     @Before
     public void setup() {
@@ -94,14 +97,15 @@ public class ShareHelperUnitTest {
                         /* occlusionTrackingAllowed= */ true);
         mWindowDestroyRef.set(mWindow);
         mImageUri = Uri.parse(IMAGE_URI);
+        mRegularProfile = TestProfile.createRegular();
+        ShareHistoryBridgeJni.setInstanceForTesting(mShareHistoryBridgeJni);
+        UserPrefs.setPrefServiceForTesting(PrefService.createForTesting());
     }
 
     @After
     public void tearDown() {
         RobolectricUtil.runAllBackgroundAndUi();
         RobolectricUtil.runAllBackgroundAndUi();
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.SHARING_LAST_SHARED_COMPONENT_NAME);
         mWindowDestroyRef.destroy();
         mActivity.finish();
     }
@@ -113,7 +117,7 @@ public class ShareHelperUnitTest {
                         .setBypassFixingWebDistillerUrl(true)
                         .setSingleImageUri(mImageUri)
                         .build();
-        ShareHelper.shareWithSystemShareSheetUi(params, null, true);
+        ShareHelper.shareWithSystemShareSheetUi(params, mRegularProfile, true);
 
         Intent nextIntent = Shadows.shadowOf(mActivity).peekNextStartedActivity();
         assertNotNull("Shared intent is null.", nextIntent);
@@ -164,7 +168,7 @@ public class ShareHelperUnitTest {
                 new ShareParams.Builder(mWindow, "title", JUnitTestGURLs.EXAMPLE_URL.getSpec())
                         .setBypassFixingWebDistillerUrl(true)
                         .build();
-        ShareHelper.shareWithSystemShareSheetUi(params, null, true);
+        ShareHelper.shareWithSystemShareSheetUi(params, mRegularProfile, true);
 
         Intent nextIntent = Shadows.shadowOf(mActivity).peekNextStartedActivity();
         assertNotNull("Shared intent is null.", nextIntent);
@@ -215,12 +219,12 @@ public class ShareHelperUnitTest {
     @Test
     public void shareDirectlyAndSaveLastUsed() {
         // Set a last shared component and verify direct share overwrite such.
-        ShareHelper.setLastShareComponentName(null, TEST_COMPONENT_NAME_1);
+        ShareHelper.setLastShareComponentName(mRegularProfile, TEST_COMPONENT_NAME_1);
         ShareParams params =
                 new ShareParams.Builder(mWindow, "title", JUnitTestGURLs.EXAMPLE_URL.getSpec())
                         .setBypassFixingWebDistillerUrl(true)
                         .build();
-        ShareHelper.shareDirectly(params, TEST_COMPONENT_NAME_2, null, true);
+        ShareHelper.shareDirectly(params, TEST_COMPONENT_NAME_2, mRegularProfile, true);
 
         Intent nextIntent = Shadows.shadowOf(mActivity).peekNextStartedActivity();
         assertNotNull("Shared intent is null.", nextIntent);
@@ -239,8 +243,8 @@ public class ShareHelperUnitTest {
 
     @Test
     public void shareWithLastSharedComponent() {
-        ShareHelper.setLastShareComponentName(null, TEST_COMPONENT_NAME_1);
-        ShareHelper.shareWithLastUsedComponent(emptyShareParams());
+        ShareHelper.setLastShareComponentName(mRegularProfile, TEST_COMPONENT_NAME_1);
+        ShareHelper.shareWithLastUsedComponent(mRegularProfile, emptyShareParams());
 
         Intent nextIntent = Shadows.shadowOf(mActivity).peekNextStartedActivity();
         assertNotNull("Shared intent is null.", nextIntent);
@@ -254,7 +258,7 @@ public class ShareHelperUnitTest {
     @Test
     public void doNotShareWhenWindowDestroying() {
         mWindowDestroyRef.destroy();
-        ShareHelper.shareWithSystemShareSheetUi(emptyShareParams(), null, true);
+        ShareHelper.shareWithSystemShareSheetUi(emptyShareParams(), mRegularProfile, true);
 
         Intent nextIntent = Shadows.shadowOf(mActivity).peekNextStartedActivity();
         assertNull("Shared intent is sending during window destoy.", nextIntent);
@@ -262,7 +266,7 @@ public class ShareHelperUnitTest {
 
     @Test
     public void doNotTrustIntentWithoutTrustedExtra() throws CanceledException {
-        ShareHelper.shareWithSystemShareSheetUi(emptyShareParams(), null, true);
+        ShareHelper.shareWithSystemShareSheetUi(emptyShareParams(), mRegularProfile, true);
 
         Intent nextIntent = Shadows.shadowOf(mActivity).peekNextStartedActivity();
         assertNotNull("Shared intent is null.", nextIntent);
@@ -328,7 +332,7 @@ public class ShareHelperUnitTest {
                         .setPreviewImageUri(mImageUri)
                         .setBypassFixingWebDistillerUrl(true)
                         .build();
-        ShareHelper.shareWithSystemShareSheetUi(params, null, true);
+        ShareHelper.shareWithSystemShareSheetUi(params, mRegularProfile, true);
 
         Intent nextIntent = Shadows.shadowOf(mActivity).peekNextStartedActivity();
         assertNotNull("Shared intent is null.", nextIntent);
@@ -352,7 +356,7 @@ public class ShareHelperUnitTest {
                         .setFileContentType("image/png")
                         .setBypassFixingWebDistillerUrl(true)
                         .build();
-        ShareHelper.shareWithSystemShareSheetUi(params, null, true);
+        ShareHelper.shareWithSystemShareSheetUi(params, mRegularProfile, true);
 
         Intent nextIntent = Shadows.shadowOf(mActivity).peekNextStartedActivity();
         assertNotNull("Shared intent is null.", nextIntent);
@@ -408,7 +412,7 @@ public class ShareHelperUnitTest {
     private void assertLastComponentNameRecorded(ComponentName name) {
         assertThat(
                 "Last shared component name not match.",
-                ShareHelper.getLastShareComponentName(),
+                ShareHelper.getLastShareComponentName(mRegularProfile),
                 Matchers.is(name));
     }
 
@@ -424,7 +428,7 @@ public class ShareHelperUnitTest {
                         /* occlusionTrackingAllowed= */ true);
 
         ShareParams params = new ShareParams.Builder(window, "", "").build();
-        ShareHelper.shareWithSystemShareSheetUi(params, null, true);
+        ShareHelper.shareWithSystemShareSheetUi(params, mRegularProfile, true);
 
         Intent chooserIntent = Shadows.shadowOf(activity).getNextStartedActivity();
         assertNotNull("Chooser intent should have been started", chooserIntent);

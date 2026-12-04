@@ -49,6 +49,8 @@ constexpr MigratedPref kMigratedPrefs[] = {
      prefs::kCrossDeviceImportFinishedNonNtpSettings, kBoolean},
     {"Chrome.CrossDeviceImport.FinishedBottomOmnibox",
      prefs::kCrossDeviceImportFinishedNonNtpSettings, kBoolean},
+    {"Chrome.Sharing.LastSharedComponentName",
+     prefs::kSharingLastSharedComponentName, kString},
 };
 
 class BrowserPrefsAndroidTest : public testing::Test {

@@ -374,7 +374,7 @@ public class ShareDelegateImpl implements ShareDelegate {
                 MonotonicObservableSupplier<ModalDialogManager> modalDialogManagerSupplier,
                 SnackbarManager snackbarManager) {
             if (chromeShareExtras.shareDirectly()) {
-                ShareHelper.shareWithLastUsedComponent(params);
+                ShareHelper.shareWithLastUsedComponent(profile, params);
                 return;
             }
             String histogramName =

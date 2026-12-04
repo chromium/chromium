@@ -48,6 +48,8 @@ import org.chromium.chrome.browser.tab.TabContextMenuItemDelegate;
 import org.chromium.chrome.browser.ui.signin.ForcedSigninStatusProvider;
 import org.chromium.components.embedder_support.contextmenu.ContextMenuNativeDelegate;
 import org.chromium.components.embedder_support.contextmenu.ContextMenuParams;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.listmenu.MenuModelBridge;
@@ -90,6 +92,7 @@ public class ChromeContextMenuPopulatorUnitTest {
         ForcedSigninStatusProvider.setInstanceForTesting(mForcedSigninStatusProvider);
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(false);
         ProfileJni.setInstanceForTesting(mProfileNatives);
+        UserPrefs.setPrefServiceForTesting(PrefService.createForTesting());
         when(mProfileNatives.fromWebContents(mWebContents)).thenReturn(mProfile);
         GlicKeyedServiceFactory.setForTesting(mGlicKeyedService);
         GlicMetricsJni.setInstanceForTesting(mGlicMetricsJni);

@@ -822,9 +822,6 @@ public final class ChromePreferenceKeys {
     public static final String SETTINGS_RECENT_SEARCH_ENTRIES =
             "Chrome.Settings.RecentSearchEntries";
 
-    public static final String SHARING_LAST_SHARED_COMPONENT_NAME =
-            "Chrome.Sharing.LastSharedComponentName";
-
     /** Stores whether opened tabs can be shared with OS. */
     public static final String SHARING_TABS_WITH_OS = "Chrome.Tab.ShareTabsWithOs";
 
@@ -1166,7 +1163,8 @@ public final class ChromePreferenceKeys {
                 SETUP_LIST_COMPLETED_KEY_PREFIX.pattern(),
                 SETTINGS_RECENT_SEARCH_ENTRIES,
                 SETTINGS_SAFETY_CHECK_LAST_RUN_TIMESTAMP,
-                SHARING_LAST_SHARED_COMPONENT_NAME,
+                // Migrated 11/2026 to prefs::kSharingLastSharedComponentName.
+                "Chrome.Sharing.LastSharedComponentName",
                 SHARING_TABS_WITH_OS,
                 SHOW_HOME_BUTTON_POLICY_STATE,
                 SYNC_PROMO_SHOW_COUNT.pattern(),

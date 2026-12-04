@@ -4,6 +4,8 @@
 
 #include "chrome/browser/android/preferences/browser_prefs_android.h"
 
+#include <string>
+
 #include "chrome/browser/android/preferences/clipboard_android.h"
 #include "chrome/browser/android/preferences/pref_names.h"
 #include "chrome/browser/android/preferences/shared_preferences_migrator_android.h"
@@ -37,6 +39,8 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
                                 true);
   registry->RegisterBooleanPref(prefs::kCrossDeviceImportFinishedNonNtpSettings,
                                 false);
+  registry->RegisterStringPref(prefs::kSharingLastSharedComponentName,
+                               std::string());
 }
 
 void MigrateSharedPreferencesToProfilePrefs(
@@ -85,6 +89,11 @@ void MigrateSharedPreferencesToProfilePrefs(
   migrator.Migrate("Chrome.CrossDeviceImport.FinishedBottomOmnibox",
                    prefs::kCrossDeviceImportFinishedNonNtpSettings,
                    shared_preferences::SharedPreferenceType::kBoolean);
+
+  // Added 11/2026.
+  migrator.Migrate("Chrome.Sharing.LastSharedComponentName",
+                   prefs::kSharingLastSharedComponentName,
+                   shared_preferences::SharedPreferenceType::kString);
 }
 
 }  // namespace android

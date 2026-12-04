@@ -1166,8 +1166,11 @@ public abstract class AppMenuPropertiesDelegateImpl implements AppMenuProperties
      * @return The share list item.
      */
     protected ListItem buildShareListItem(boolean showIcon) {
+        Profile profile = mTabModelSelector.getCurrentModel().getProfile();
         Pair<@Nullable Drawable, @Nullable CharSequence> directShare =
-                ShareHelper.getShareableIconAndNameForText();
+                profile != null
+                        ? ShareHelper.getShareableIconAndNameForText(profile)
+                        : Pair.create(null, null);
         if (directShare.first != null) {
             CharSequence directShareTitle = directShare.second;
             if (directShareTitle != null) {

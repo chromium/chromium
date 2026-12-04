@@ -19,6 +19,7 @@ import static org.chromium.ui.listmenu.ListMenuItemProperties.TITLE;
 import android.app.Activity;
 import android.app.ActivityOptions;
 import android.app.PendingIntent;
+import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
@@ -1389,16 +1390,16 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
                             ? ContextMenuImageFormat.PNG
                             : ContextMenuImageFormat.ORIGINAL,
                     (Uri uri) -> {
-                        assert ShareHelper.getLastShareComponentName() != null;
+                        Profile profile = getProfile();
+                        if (profile == null) return;
+                        ComponentName lastShareComponent =
+                                ShareHelper.getLastShareComponentName(profile);
+                        assert lastShareComponent != null;
                         ShareParams params =
                                 new ShareParams.Builder(getWindow(), mParams.getTitleText(), "")
                                         .setSingleImageUri(uri)
                                         .build();
-                        ShareHelper.shareDirectly(
-                                params,
-                                ShareHelper.getLastShareComponentName(),
-                                getProfile(),
-                                false);
+                        ShareHelper.shareDirectly(params, lastShareComponent, profile, false);
                     });
         } else if (itemId == R.id.contextmenu_open_in_browser_id) {
             recordContextMenuSelection(ContextMenuUma.Action.OPEN_IN_BROWSER);
@@ -1888,7 +1889,7 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
             @Item int item, @Item int iconButtonItem, boolean enabled) {
         final boolean isLink = (item == Item.SHARE_LINK || item == Item.SHARE_PAGE);
         final Pair<@Nullable Drawable, @Nullable CharSequence> shareInfo =
-                enabled ? createRecentShareAppInfo(isLink) : Pair.create(null, null);
+                enabled ? createRecentShareAppInfo(getProfile(), isLink) : Pair.create(null, null);
         final PropertyModel model =
                 new PropertyModel.Builder(ContextMenuItemWithIconButtonProperties.ALL_KEYS)
                         .with(MENU_ITEM_ID, ChromeContextMenuItem.getMenuId(item))
@@ -1917,15 +1918,16 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
     /**
      * Return the icon and name of the most recently shared app by certain app.
      *
+     * @param profile The profile the last shared app was saved to.
      * @param isLink Whether the item is SHARE_LINK.
      */
     private static Pair<@Nullable Drawable, @Nullable CharSequence> createRecentShareAppInfo(
-            boolean isLink) {
+            Profile profile, boolean isLink) {
         return isLink
-                ? ShareHelper.getShareableIconAndNameForText()
+                ? ShareHelper.getShareableIconAndNameForText(profile)
                 // Use jpeg as a generic image type to be shared. Most apps accepting jpeg
                 // should also accept other image types.
-                : ShareHelper.getShareableIconAndNameForFileContentType("image/jpeg");
+                : ShareHelper.getShareableIconAndNameForFileContentType(profile, "image/jpeg");
     }
 
     private String getTitleOrGuessIfNotPresent() {
