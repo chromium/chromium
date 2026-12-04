@@ -340,6 +340,7 @@ source_set("enterprise") {
   if (enterprise_cloud_content_analysis || is_android) {
     public += [
       "connectors/analysis/content_analysis_delegate.h",
+      "connectors/analysis/content_analysis_dialog_delegate_base.h",
       "connectors/analysis/files_request_handler.h",
     ]
   }
@@ -763,6 +764,7 @@ source_set("impl") {
   if (enterprise_cloud_content_analysis || is_android) {
     sources += [
       "connectors/analysis/content_analysis_delegate.cc",
+      "connectors/analysis/content_analysis_dialog_delegate_base.cc",
       "connectors/analysis/files_request_handler.cc",
     ]
     deps += [ "//components/enterprise/connectors/core:cloud_content_scanning" ]

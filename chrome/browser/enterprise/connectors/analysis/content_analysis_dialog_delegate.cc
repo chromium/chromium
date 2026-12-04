@@ -5,19 +5,20 @@
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_dialog_delegate.h"
 
 #include <string>
+#include <utility>
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/notreached.h"
-#include "base/task/single_thread_task_runner.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/theme_resources.h"
 #include "components/constrained_window/constrained_window_views.h"
 #include "components/enterprise/connectors/core/common.h"
-#include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/color_utils.h"
@@ -41,7 +42,6 @@ constexpr gfx::Insets kSideImageInsets(8);
 constexpr int kLineHeight = 20;
 constexpr int kSideImageSize = 24;
 constexpr int kPaddingBeforeBypassJustification = 16;
-constexpr size_t kMaxBypassJustificationLength = 280;
 constexpr int kMessageAndIconRowLeadingPadding = 32;
 constexpr int kMessageAndIconRowTrailingPadding = 48;
 constexpr int kSideIconBetweenChildSpacing = 16;
@@ -55,12 +55,12 @@ ContentAnalysisDialogDelegate::ContentAnalysisDialogDelegate(
     DeepScanAccessPoint access_point,
     int files_count,
     FinalContentAnalysisResult final_result)
-    : final_result_(final_result),
-      delegate_base_(delegate),
-      web_contents_getter_(web_contents_getter),
-      is_cloud_(is_cloud),
-      access_point_(access_point),
-      files_count_(files_count) {
+    : ContentAnalysisDialogDelegateBase(delegate,
+                                        std::move(web_contents_getter),
+                                        is_cloud,
+                                        access_point,
+                                        files_count,
+                                        final_result) {
   set_fixed_width(views::LayoutProvider::Get()->GetDistanceMetric(
       views::DISTANCE_MODAL_DIALOG_PREFERRED_WIDTH));
 
@@ -104,10 +104,10 @@ views::View* ContentAnalysisDialogDelegate::GetContentsView() {
     // looks fine.  When not doing a cloud-based analysis set the top padding
     // to make things look nice.
     contents_view_->SetInsideBorderInsets(
-        gfx::Insets::TLBR(is_cloud_ ? 0 : 24, 0, 10, 0));
+        gfx::Insets::TLBR(is_cloud() ? 0 : 24, 0, 10, 0));
 
     // Add the top image for cloud-based analysis.
-    if (is_cloud_) {
+    if (is_cloud()) {
       image_ = contents_view_->AddChildView(
           std::make_unique<ContentAnalysisTopImageView>(this));
     }
@@ -161,7 +161,7 @@ views::View* ContentAnalysisDialogDelegate::GetContentsView() {
 int ContentAnalysisDialogDelegate::GetTopImageId() const {
   if (color_utils::IsDark(contents_view_->GetColorProvider()->GetColor(
           ui::kColorDialogBackground))) {
-    switch (dialog_state_) {
+    switch (dialog_state()) {
       case State::PENDING:
         return IDR_UPLOAD_SCANNING_DARK;
       case State::SUCCESS:
@@ -173,7 +173,7 @@ int ContentAnalysisDialogDelegate::GetTopImageId() const {
         return IDR_UPLOAD_WARNING_DARK;
     }
   } else {
-    switch (dialog_state_) {
+    switch (dialog_state()) {
       case State::PENDING:
         return IDR_UPLOAD_SCANNING;
       case State::SUCCESS:
@@ -190,7 +190,7 @@ int ContentAnalysisDialogDelegate::GetTopImageId() const {
 ui::ColorId ContentAnalysisDialogDelegate::GetSideImageLogoColor() const {
   CHECK(contents_view_, base::NotFatalUntil::M161);
 
-  switch (dialog_state_) {
+  switch (dialog_state()) {
     case State::PENDING:
       // In the dialog's pending state, the side image is just an enterprise
       // logo surrounded by a throbber, so we use the throbber color for it.
@@ -210,7 +210,7 @@ ui::ColorId ContentAnalysisDialogDelegate::GetSideImageBackgroundColor() const {
   CHECK(is_result(), base::NotFatalUntil::M161);
   CHECK(contents_view_, base::NotFatalUntil::M161);
 
-  switch (dialog_state_) {
+  switch (dialog_state()) {
     case State::PENDING:
       NOTREACHED();
     case State::SUCCESS:
@@ -231,14 +231,11 @@ void ContentAnalysisDialogDelegate::ContentsChanged(
     views::Textfield* sender,
     const std::u16string& new_contents) {
   if (bypass_justification_text_length_) {
-    bypass_justification_text_length_->SetText(l10n_util::GetStringFUTF16(
-        IDS_DEEP_SCANNING_DIALOG_BYPASS_JUSTIFICATION_TEXT_LIMIT_LABEL,
-        base::NumberToString16(new_contents.size()),
-        base::NumberToString16(kMaxBypassJustificationLength)));
+    bypass_justification_text_length_->SetText(
+        GetBypassJustificationLengthLabel(new_contents.size()));
   }
 
-  if (new_contents.size() == 0 ||
-      new_contents.size() > kMaxBypassJustificationLength) {
+  if (!IsBypassJustificationLengthValid(new_contents.size())) {
     DialogDelegate::SetButtonEnabled(ui::mojom::DialogButton::kOk, false);
     if (bypass_justification_text_length_) {
       bypass_justification_text_length_->SetEnabledColor(
@@ -251,32 +248,6 @@ void ContentAnalysisDialogDelegate::ContentsChanged(
       bypass_justification_text_length_->SetEnabledColor(
           justification_text_label_->GetEnabledColor());
     }
-  }
-}
-
-void ContentAnalysisDialogDelegate::UpdateStateFromFinalResult(
-    FinalContentAnalysisResult final_result) {
-  final_result_ = final_result;
-  switch (final_result_) {
-    case FinalContentAnalysisResult::ENCRYPTED_FILES:
-    case FinalContentAnalysisResult::LARGE_FILES:
-    case FinalContentAnalysisResult::FAIL_CLOSED:
-    case FinalContentAnalysisResult::FAILURE:
-    case FinalContentAnalysisResult::CANCELLED:
-      dialog_state_ = State::FAILURE;
-      break;
-    // KEPT_IN_MANAGED_CHROME uses toasts and does not use dialogs.
-    // No dialogue is shown to the user.
-    case FinalContentAnalysisResult::KEPT_IN_MANAGED_CHROME:
-    case FinalContentAnalysisResult::SUCCESS:
-      dialog_state_ = State::SUCCESS;
-      break;
-    case FinalContentAnalysisResult::WARNING:
-      dialog_state_ = State::WARNING;
-      break;
-    case FinalContentAnalysisResult::FORCE_SAVE_TO_CLOUD:
-      dialog_state_ = State::FORCE_SAVE_TO_CLOUD;
-      break;
   }
 }
 
@@ -313,12 +284,12 @@ void ContentAnalysisDialogDelegate::Shutdown() {
   bypass_justification_text_length_ = nullptr;
   contents_layout_ = nullptr;
   bounds_animator_.reset();
-  delegate_base_ = nullptr;
+  ContentAnalysisDialogDelegateBase::Shutdown();
 }
 
 std::optional<std::u16string>
 ContentAnalysisDialogDelegate::GetJustification() {
-  if (delegate_base_->BypassRequiresJustification() && bypass_justification_) {
+  if (delegate_base()->BypassRequiresJustification() && bypass_justification_) {
     return std::u16string(bypass_justification_->GetText());
   }
   return std::nullopt;
@@ -340,7 +311,7 @@ void ContentAnalysisDialogDelegate::SetupButtons() {
         ui::mojom::DialogButton::kOk,
         l10n_util::GetStringUTF16(IDS_DEEP_SCANNING_DIALOG_PROCEED_BUTTON));
 
-    if (delegate_base_->BypassRequiresJustification()) {
+    if (delegate_base()->BypassRequiresJustification()) {
       DialogDelegate::SetButtonEnabled(ui::mojom::DialogButton::kOk, false);
     }
   } else if (is_failure() || is_pending()) {
@@ -372,174 +343,6 @@ void ContentAnalysisDialogDelegate::SetupButtons() {
     DialogDelegate::SetButtons(
         static_cast<int>(ui::mojom::DialogButton::kNone));
   }
-}
-
-std::u16string ContentAnalysisDialogDelegate::GetCancelButtonText() const {
-  auto overriden_text = delegate_base_->OverrideCancelButtonText();
-  if (overriden_text) {
-    return overriden_text.value();
-  }
-
-  int text_id;
-  switch (dialog_state_) {
-    case State::SUCCESS:
-      NOTREACHED();
-    case State::PENDING:
-      text_id = IDS_DEEP_SCANNING_DIALOG_CANCEL_UPLOAD_BUTTON;
-      break;
-    case State::FORCE_SAVE_TO_CLOUD:
-    case State::FAILURE:
-      text_id = IDS_CLOSE;
-      break;
-    case State::WARNING:
-      text_id = IDS_DEEP_SCANNING_DIALOG_CANCEL_WARNING_BUTTON;
-      break;
-  }
-  return l10n_util::GetStringUTF16(text_id);
-}
-
-std::u16string ContentAnalysisDialogDelegate::GetDialogMessage() const {
-  switch (dialog_state_) {
-    case State::PENDING:
-      return GetPendingMessage();
-    case State::FORCE_SAVE_TO_CLOUD:
-      return GetForceSaveToCloudMessage();
-    case State::FAILURE:
-      return GetFailureMessage();
-    case State::SUCCESS:
-      return GetSuccessMessage();
-    case State::WARNING:
-      return GetWarningMessage();
-  }
-}
-
-std::u16string ContentAnalysisDialogDelegate::GetPendingMessage() const {
-  CHECK(is_pending(), base::NotFatalUntil::M161);
-  if (is_print_scan()) {
-    return l10n_util::GetStringUTF16(
-        IDS_DEEP_SCANNING_DIALOG_PRINT_PENDING_MESSAGE);
-  }
-
-  return l10n_util::GetPluralStringFUTF16(
-      IDS_DEEP_SCANNING_DIALOG_UPLOAD_PENDING_MESSAGE, files_count_);
-}
-
-std::u16string ContentAnalysisDialogDelegate::GetForceSaveToCloudMessage()
-    const {
-  CHECK(is_force_save_to_cloud(), base::NotFatalUntil::M161);
-
-  if (has_custom_message()) {
-    return GetCustomMessage();
-  }
-
-  std::u16string filename =
-      delegate_base_->GetFilename().has_value()
-          ? delegate_base_->GetFilename().value()
-          : l10n_util::GetStringUTF16(
-                IDS_DEEP_SCANNING_DIALOG_SAVE_TO_CLOUD_FILENAME_PLACEHOLDER);
-  return l10n_util::GetStringFUTF16(
-      IDS_DEEP_SCANNING_DIALOG_SAVE_TO_CLOUD_STORAGE_MESSAGE, filename);
-}
-
-std::u16string ContentAnalysisDialogDelegate::GetFailureMessage() const {
-  CHECK(is_failure(), base::NotFatalUntil::M161);
-
-  // If the admin has specified a custom message for this failure, it takes
-  // precedence over the generic ones.
-  if (has_custom_message()) {
-    return GetCustomMessage();
-  }
-
-  if (final_result_ == FinalContentAnalysisResult::FAIL_CLOSED) {
-    DVLOG(1) << __func__ << ": display fail-closed message.";
-    return l10n_util::GetStringUTF16(
-        IDS_DEEP_SCANNING_DIALOG_UPLOAD_FAIL_CLOSED_MESSAGE);
-  }
-
-  if (final_result_ == FinalContentAnalysisResult::LARGE_FILES) {
-    if (is_print_scan()) {
-      return l10n_util::GetStringUTF16(
-          IDS_DEEP_SCANNING_DIALOG_LARGE_PRINT_FAILURE_MESSAGE);
-    }
-    return l10n_util::GetPluralStringFUTF16(
-        IDS_DEEP_SCANNING_DIALOG_LARGE_FILE_FAILURE_MESSAGE, files_count_);
-  }
-
-  if (final_result_ == FinalContentAnalysisResult::ENCRYPTED_FILES) {
-    return l10n_util::GetPluralStringFUTF16(
-        IDS_DEEP_SCANNING_DIALOG_ENCRYPTED_FILE_FAILURE_MESSAGE, files_count_);
-  }
-
-  if (is_print_scan()) {
-    return l10n_util::GetStringUTF16(
-        IDS_DEEP_SCANNING_DIALOG_PRINT_WARNING_MESSAGE);
-  }
-
-  return l10n_util::GetPluralStringFUTF16(
-      IDS_DEEP_SCANNING_DIALOG_UPLOAD_FAILURE_MESSAGE, files_count_);
-}
-
-std::u16string ContentAnalysisDialogDelegate::GetWarningMessage() const {
-  CHECK(is_warning(), base::NotFatalUntil::M161);
-
-  // If the admin has specified a custom message for this warning, it takes
-  // precedence over the generic one.
-  if (has_custom_message()) {
-    return GetCustomMessage();
-  }
-
-  if (is_print_scan()) {
-    return l10n_util::GetStringUTF16(
-        IDS_DEEP_SCANNING_DIALOG_PRINT_WARNING_MESSAGE);
-  }
-
-  return l10n_util::GetPluralStringFUTF16(
-      IDS_DEEP_SCANNING_DIALOG_UPLOAD_WARNING_MESSAGE, files_count_);
-}
-
-std::u16string ContentAnalysisDialogDelegate::GetSuccessMessage() const {
-  CHECK(is_success(), base::NotFatalUntil::M161);
-  if (is_print_scan()) {
-    return l10n_util::GetStringUTF16(
-        IDS_DEEP_SCANNING_DIALOG_PRINT_SUCCESS_MESSAGE);
-  }
-  return l10n_util::GetPluralStringFUTF16(
-      IDS_DEEP_SCANNING_DIALOG_SUCCESS_MESSAGE, files_count_);
-}
-
-std::u16string ContentAnalysisDialogDelegate::GetCustomMessage() const {
-  CHECK(is_warning() || is_failure() || is_force_save_to_cloud(),
-        base::NotFatalUntil::M161);
-  CHECK(has_custom_message(), base::NotFatalUntil::M161);
-  return *(delegate_base_->GetCustomMessage());
-}
-
-bool ContentAnalysisDialogDelegate::is_print_scan() const {
-  return access_point_ == DeepScanAccessPoint::PRINT;
-}
-
-bool ContentAnalysisDialogDelegate::has_custom_message() const {
-  return delegate_base_->GetCustomMessage().has_value();
-}
-
-bool ContentAnalysisDialogDelegate::has_learn_more_url() const {
-  return delegate_base_->GetCustomLearnMoreUrl().has_value();
-}
-
-bool ContentAnalysisDialogDelegate::has_custom_message_ranges() const {
-  return delegate_base_->GetCustomRuleMessageRanges().has_value();
-}
-
-bool ContentAnalysisDialogDelegate::bypass_requires_justification() const {
-  return delegate_base_->BypassRequiresJustification();
-}
-
-bool ContentAnalysisDialogDelegate::is_cloud() const {
-  return is_cloud_;
-}
-
-FinalContentAnalysisResult ContentAnalysisDialogDelegate::final_result() const {
-  return final_result_;
 }
 
 base::WeakPtr<ContentAnalysisDialogDelegate>
@@ -664,7 +467,7 @@ void ContentAnalysisDialogDelegate::AddLinksToDialogMessage() {
   }
 
   std::vector<std::pair<gfx::Range, GURL>> ranges =
-      *(delegate_base_->GetCustomRuleMessageRanges());
+      *(delegate_base()->GetCustomRuleMessageRanges());
   for (const auto& range : ranges) {
     if (!range.second.is_valid()) {
       continue;
@@ -683,7 +486,7 @@ void ContentAnalysisDialogDelegate::AddLinksToDialogMessage() {
                       ui::PAGE_TRANSITION_LINK),
                   /*navigation_handle_callback=*/{});
             },
-            web_contents_getter_.Run()->GetWeakPtr(), range.second)));
+            web_contents_getter().Run()->GetWeakPtr(), range.second)));
   }
 }
 
@@ -762,7 +565,7 @@ void ContentAnalysisDialogDelegate::AddJustificationTextLabelToDialog() {
   justification_text_label_ =
       contents_layout_->AddChildView(std::make_unique<views::Label>());
   justification_text_label_->SetText(
-      delegate_base_->GetBypassJustificationLabel());
+      delegate_base()->GetBypassJustificationLabel());
   justification_text_label_->SetBorder(views::CreateEmptyBorder(
       gfx::Insets::TLBR(kPaddingBeforeBypassJustification, 0, 0, 0)));
   justification_text_label_->SetLineHeight(kLineHeight);
@@ -819,10 +622,8 @@ void ContentAnalysisDialogDelegate::AddJustificationTextLengthToDialog() {
   bypass_justification_text_length_ =
       contents_layout_->AddChildView(std::make_unique<views::Label>());
   bypass_justification_text_length_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
-  bypass_justification_text_length_->SetText(l10n_util::GetStringFUTF16(
-      IDS_DEEP_SCANNING_DIALOG_BYPASS_JUSTIFICATION_TEXT_LIMIT_LABEL,
-      base::NumberToString16(0),
-      base::NumberToString16(kMaxBypassJustificationLength)));
+  bypass_justification_text_length_->SetText(
+      GetBypassJustificationLengthLabel(0));
 
   // Set the color to red initially because a 0 length message is invalid. Skip
   // this if the color provider is unavailable.
@@ -835,13 +636,7 @@ void ContentAnalysisDialogDelegate::AddJustificationTextLengthToDialog() {
 
 void ContentAnalysisDialogDelegate::LearnMoreLinkClickedCallback(
     const ui::Event& event) {
-  CHECK(has_learn_more_url(), base::NotFatalUntil::M161);
-  web_contents_getter_.Run()->OpenURL(
-      content::OpenURLParams::CreateBrowserInitiated(
-          (*delegate_base_->GetCustomLearnMoreUrl()),
-          ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-          ui::PAGE_TRANSITION_LINK),
-      /*navigation_handle_callback=*/{});
+  OpenLearnMoreUrl();
 }
 
 std::unique_ptr<views::View> ContentAnalysisDialogDelegate::CreateSideIcon() {
