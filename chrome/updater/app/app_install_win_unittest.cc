@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/strings/strcat.h"
@@ -570,6 +571,157 @@ TEST(AppInstallWinMakeOsNotSupportedCompletionInfoTest, ReportsOsNotSupported) {
             CompletionCodes::COMPLETION_CODE_ERROR);
   EXPECT_EQ(info.apps_info[0].error_code, GOOPDATE_E_OS_NOT_SUPPORTED);
   EXPECT_EQ(GetInstallExitCode(info), GOOPDATE_E_OS_NOT_SUPPORTED);
+}
+
+TEST(AppInstallWinMakeUpdateStateForResultTest, SuccessAppInstalled) {
+  const UpdateService::UpdateState update_state = MakeUpdateStateForResult(
+      "test1", UpdateService::Result::kSuccess, /*is_offline_install=*/false,
+      /*initial_version=*/{},
+      /*installed_version=*/base::Version("1.0.0.0"));
+  EXPECT_EQ(update_state.app_id, "test1");
+  EXPECT_EQ(update_state.state, UpdateService::UpdateState::State::kUpdated);
+  EXPECT_EQ(update_state.error_category, UpdateService::ErrorCategory::kNone);
+  EXPECT_EQ(update_state.error_code,
+            std::to_underlying(UpdateService::Result::kSuccess));
+  EXPECT_EQ(GetInstallExitCode(HandleInstallResult(
+                update_state, /*is_app_installed=*/false, /*lang=*/{})),
+            kErrorOk);
+}
+
+TEST(AppInstallWinMakeUpdateStateForResultTest, SuccessAppNotInstalled) {
+  const UpdateService::UpdateState update_state = MakeUpdateStateForResult(
+      "test1", UpdateService::Result::kSuccess, /*is_offline_install=*/false,
+      /*initial_version=*/{},
+      /*installed_version=*/{});
+  EXPECT_EQ(update_state.app_id, "test1");
+  EXPECT_EQ(update_state.state,
+            UpdateService::UpdateState::State::kUpdateError);
+  EXPECT_EQ(update_state.error_category,
+            UpdateService::ErrorCategory::kUnknown);
+  EXPECT_EQ(update_state.error_code,
+            std::to_underlying(UpdateService::Result::kSuccess));
+  EXPECT_EQ(GetInstallExitCode(HandleInstallResult(
+                update_state, /*is_app_installed=*/false, /*lang=*/{})),
+            kErrorNoErrorCode);
+}
+
+TEST(AppInstallWinMakeUpdateStateForResultTest, SuccessAppNullVersion) {
+  const UpdateService::UpdateState update_state = MakeUpdateStateForResult(
+      "test1", UpdateService::Result::kSuccess, /*is_offline_install=*/false,
+      /*initial_version=*/{},
+      /*installed_version=*/base::Version(kNullVersion));
+  EXPECT_EQ(update_state.state,
+            UpdateService::UpdateState::State::kUpdateError);
+  EXPECT_EQ(update_state.error_category,
+            UpdateService::ErrorCategory::kUnknown);
+  EXPECT_EQ(update_state.error_code,
+            std::to_underlying(UpdateService::Result::kSuccess));
+  EXPECT_EQ(GetInstallExitCode(HandleInstallResult(
+                update_state, /*is_app_installed=*/false, /*lang=*/{})),
+            kErrorNoErrorCode);
+}
+
+TEST(AppInstallWinMakeUpdateStateForResultTest, SuccessAppUpgraded) {
+  const UpdateService::UpdateState update_state = MakeUpdateStateForResult(
+      "test1", UpdateService::Result::kSuccess, /*is_offline_install=*/false,
+      /*initial_version=*/base::Version("1.0.0.0"),
+      /*installed_version=*/base::Version("2.0.0.0"));
+  EXPECT_EQ(update_state.state, UpdateService::UpdateState::State::kUpdated);
+  EXPECT_EQ(update_state.error_category, UpdateService::ErrorCategory::kNone);
+  EXPECT_EQ(update_state.error_code,
+            std::to_underlying(UpdateService::Result::kSuccess));
+  EXPECT_EQ(GetInstallExitCode(HandleInstallResult(
+                update_state, /*is_app_installed=*/false, /*lang=*/{})),
+            kErrorOk);
+}
+
+// A pre-existing version does not prove that this install succeeded.
+TEST(AppInstallWinMakeUpdateStateForResultTest, SuccessAppUnchanged) {
+  const UpdateService::UpdateState update_state = MakeUpdateStateForResult(
+      "test1", UpdateService::Result::kSuccess, /*is_offline_install=*/false,
+      /*initial_version=*/base::Version("1.0.0.0"),
+      /*installed_version=*/base::Version("1.0.0.0"));
+  EXPECT_EQ(update_state.state,
+            UpdateService::UpdateState::State::kUpdateError);
+  EXPECT_EQ(update_state.error_category,
+            UpdateService::ErrorCategory::kUnknown);
+  EXPECT_EQ(update_state.error_code,
+            std::to_underlying(UpdateService::Result::kSuccess));
+  EXPECT_EQ(GetInstallExitCode(HandleInstallResult(
+                update_state, /*is_app_installed=*/false, /*lang=*/{})),
+            kErrorNoErrorCode);
+}
+
+// A lower version does not prove that this install succeeded.
+TEST(AppInstallWinMakeUpdateStateForResultTest, SuccessAppDowngraded) {
+  const UpdateService::UpdateState update_state = MakeUpdateStateForResult(
+      "test1", UpdateService::Result::kSuccess, /*is_offline_install=*/false,
+      /*initial_version=*/base::Version("2.0.0.0"),
+      /*installed_version=*/base::Version("1.0.0.0"));
+  EXPECT_EQ(update_state.state,
+            UpdateService::UpdateState::State::kUpdateError);
+  EXPECT_EQ(update_state.error_category,
+            UpdateService::ErrorCategory::kUnknown);
+  EXPECT_EQ(update_state.error_code,
+            std::to_underlying(UpdateService::Result::kSuccess));
+  EXPECT_EQ(GetInstallExitCode(HandleInstallResult(
+                update_state, /*is_app_installed=*/false, /*lang=*/{})),
+            kErrorNoErrorCode);
+}
+
+// An offline install reports `kSuccess` only if the installer succeeded, so it
+// succeeds even if the version didn't change.
+TEST(AppInstallWinMakeUpdateStateForResultTest, SuccessOfflineAppUnchanged) {
+  const UpdateService::UpdateState update_state = MakeUpdateStateForResult(
+      "test1", UpdateService::Result::kSuccess, /*is_offline_install=*/true,
+      /*initial_version=*/base::Version("1.0.0.0"),
+      /*installed_version=*/base::Version("1.0.0.0"));
+  EXPECT_EQ(update_state.state, UpdateService::UpdateState::State::kUpdated);
+  EXPECT_EQ(update_state.error_category, UpdateService::ErrorCategory::kNone);
+  EXPECT_EQ(update_state.error_code,
+            std::to_underlying(UpdateService::Result::kSuccess));
+  EXPECT_EQ(GetInstallExitCode(HandleInstallResult(
+                update_state, /*is_app_installed=*/false, /*lang=*/{})),
+            kErrorOk);
+}
+
+TEST(AppInstallWinMakeUpdateStateForResultTest, UpdateCheckFailed) {
+  const UpdateService::UpdateState update_state = MakeUpdateStateForResult(
+      "test1", UpdateService::Result::kUpdateCheckFailed,
+      /*is_offline_install=*/false,
+      /*initial_version=*/{}, /*installed_version=*/{});
+  EXPECT_EQ(update_state.state,
+            UpdateService::UpdateState::State::kUpdateError);
+  EXPECT_EQ(update_state.error_category,
+            UpdateService::ErrorCategory::kUpdateCheck);
+  EXPECT_EQ(update_state.error_code,
+            std::to_underlying(UpdateService::Result::kUpdateCheckFailed));
+}
+
+TEST(AppInstallWinMakeUpdateStateForResultTest, InstallFailed) {
+  const UpdateService::UpdateState update_state = MakeUpdateStateForResult(
+      "test1", UpdateService::Result::kInstallFailed,
+      /*is_offline_install=*/false, /*initial_version=*/{},
+      /*installed_version=*/{});
+  EXPECT_EQ(update_state.state,
+            UpdateService::UpdateState::State::kUpdateError);
+  EXPECT_EQ(update_state.error_category,
+            UpdateService::ErrorCategory::kInstall);
+  EXPECT_EQ(update_state.error_code,
+            std::to_underlying(UpdateService::Result::kInstallFailed));
+}
+
+TEST(AppInstallWinMakeUpdateStateForResultTest, ServiceFailed) {
+  const UpdateService::UpdateState update_state = MakeUpdateStateForResult(
+      "test1", UpdateService::Result::kServiceFailed,
+      /*is_offline_install=*/false, /*initial_version=*/{},
+      /*installed_version=*/{});
+  EXPECT_EQ(update_state.state,
+            UpdateService::UpdateState::State::kUpdateError);
+  EXPECT_EQ(update_state.error_category,
+            UpdateService::ErrorCategory::kService);
+  EXPECT_EQ(update_state.error_code,
+            std::to_underlying(UpdateService::Result::kServiceFailed));
 }
 
 namespace {

@@ -111,6 +111,20 @@ class AppInstallProgressForwarder : public AppInstallProgress {
 [[nodiscard]] int GetInstallExitCode(
     base::optional_ref<const ObserverCompletionInfo> info);
 
+// Returns the state of an install of `app_id` that completed with `result`
+// before the update service reported a final state. `initial_version` and
+// `installed_version` are the app's versions before and after the install (an
+// invalid version or `kNullVersion` means not installed). For `kSuccess`,
+// returns `kUpdated` if `is_offline_install`, if the app wasn't installed and
+// now is, or if its version increased, else `kUpdateError` with error code 0.
+// For other results, returns `kUpdateError` with `result` as the error code.
+[[nodiscard]] UpdateService::UpdateState MakeUpdateStateForResult(
+    const std::string& app_id,
+    UpdateService::Result result,
+    bool is_offline_install,
+    const base::Version& initial_version,
+    const base::Version& installed_version);
+
 }  // namespace updater
 
 #endif  // CHROME_UPDATER_APP_APP_INSTALL_WIN_INTERNAL_H_
