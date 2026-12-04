@@ -91,6 +91,7 @@ source_set("actor") {
     "tools/wait_tool_request.h",
     "tools/window_management_tool_request.h",
     "transport/actor_keyed_service_adapter.h",
+    "transport/browser_actuator_actor_flow_delegate.h",
     "transport/chrome_actuation_transport_handler_factory.h",
   ]
   public_deps = [
@@ -306,6 +307,7 @@ source_set("impl") {
     "tools/window_management_tool.h",
     "tools/window_management_tool_request.cc",
     "transport/actor_keyed_service_adapter.cc",
+    "transport/browser_actuator_actor_flow_delegate.cc",
   ]
   deps = [
     ":actor",
