@@ -14,6 +14,7 @@
 #include "base/test/gtest_util.h"
 #include "base/test/run_until.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "components/autofill/core/browser/test_utils/entity_data_test_util.h"
 #include "components/autofill/core/browser/webdata/personal_context/personal_context_entity_metadata_sync_bridge.h"
@@ -27,6 +28,7 @@
 namespace autofill {
 namespace {
 
+using test::GetVehicleEntityInstance;
 using testing::NiceMock;
 using testing::Return;
 using testing::ReturnRef;
@@ -133,6 +135,71 @@ TEST_F(PersonalContextEntityMetadataManagerTest,
   EXPECT_FALSE(manager().IsSuppressed(passport));
 }
 
+// Tests that `UndoInSessionSuppressedEntity()` completes cleanly when an
+// observer destroys the object owning the `EntityId` reference during the
+// first suppression-change notification.
+TEST_F(PersonalContextEntityMetadataManagerTest,
+       UndoInSessionSuppressedEntity_EntityIdDestroyedByObserver) {
+  auto vehicle = std::make_unique<EntityInstance>(
+      GetVehicleEntityInstance({.plate = u"PLATE123", .number = u"VIN123"}));
+  EntityInstance vehicle_copy = *vehicle;
+  ASSERT_TRUE(manager().SuppressEntity(vehicle_copy));
+  ASSERT_TRUE(manager().IsSuppressed(vehicle_copy));
+
+  MockPersonalContextEntityMetadataManagerObserver observer;
+  base::ScopedObservation<PersonalContextEntityMetadataManager,
+                          PersonalContextEntityMetadataManager::Observer>
+      observation{&observer};
+  observation.Observe(&manager());
+  EXPECT_CALL(observer, OnEntitySuppressionsChanged())
+      .WillOnce([&]() { vehicle.reset(); })
+      .WillOnce(Return());
+
+  EXPECT_TRUE(manager().UndoInSessionSuppressedEntity(vehicle->guid()));
+  EXPECT_EQ(vehicle, nullptr);
+  EXPECT_FALSE(manager().IsSuppressed(vehicle_copy));
+  EXPECT_FALSE(manager().UndoInSessionSuppressedEntity(vehicle_copy.guid()));
+}
+
+// Tests that `UndoInSessionSuppressedEntity()` still unsuppresses all merge
+// constraints when an observer mutates in-session suppression state during
+// notification.
+TEST_F(PersonalContextEntityMetadataManagerTest,
+       UndoInSessionSuppressedEntity_ReentrantMutationDuringNotification) {
+  // Vehicle satisfies two merge constraints: [Plate number] and [VIN].
+  EntityInstance vehicle =
+      GetVehicleEntityInstance({.plate = u"PLATE123", .number = u"VIN123"});
+  EntityInstance vehicle_matching_plate = GetVehicleEntityInstance(
+      {.plate = u"PLATE123", .number = u"Different VIN"});
+  EntityInstance vehicle_matching_vin = GetVehicleEntityInstance(
+      {.plate = u"Different Plate", .number = u"VIN123"});
+  ASSERT_TRUE(manager().SuppressEntity(vehicle));
+
+  // Record a confirmation at a later timestamp so `ClearEntries()` targeting
+  // that timestamp prunes in-session suppression entries without firing an
+  // extra suppression-change notification.
+  task_environment().FastForwardBy(base::Hours(1));
+  const base::Time confirmation_time = base::Time::Now();
+  ASSERT_TRUE(manager().ConfirmEntity(CreateMaskedPersonalContextPassport()));
+
+  MockPersonalContextEntityMetadataManagerObserver observer;
+  base::ScopedObservation<PersonalContextEntityMetadataManager,
+                          PersonalContextEntityMetadataManager::Observer>
+      observation{&observer};
+  observation.Observe(&manager());
+  EXPECT_CALL(observer, OnEntitySuppressionsChanged())
+      .WillOnce([&]() {
+        EXPECT_FALSE(manager().UndoInSessionSuppressedEntity(vehicle.guid()));
+        EXPECT_TRUE(
+            manager().ClearEntries(confirmation_time, confirmation_time));
+      })
+      .WillOnce(Return());
+
+  EXPECT_TRUE(manager().UndoInSessionSuppressedEntity(vehicle.guid()));
+  EXPECT_FALSE(manager().IsSuppressed(vehicle_matching_plate));
+  EXPECT_FALSE(manager().IsSuppressed(vehicle_matching_vin));
+}
+
 // Tests that entities matching satisfied merge constraints are recognized as
 // suppressed.
 TEST_F(PersonalContextEntityMetadataManagerTest,
@@ -180,10 +247,10 @@ TEST_F(PersonalContextEntityMetadataManagerTest, MaskedEntitySuppression) {
 // match, since suppression hashes don't cover attribute types.
 TEST_F(PersonalContextEntityMetadataManagerTest,
        SuppressesDifferentAttributeTypesWithSameValue) {
-  EntityInstance vehicle1 = test::GetVehicleEntityInstance(
-      test::VehicleOptions{.plate = u"12345", .number = nullptr});
-  EntityInstance vehicle2 = test::GetVehicleEntityInstance(
-      test::VehicleOptions{.plate = nullptr, .number = u"12345"});
+  EntityInstance vehicle1 =
+      GetVehicleEntityInstance({.plate = u"12345", .number = nullptr});
+  EntityInstance vehicle2 =
+      GetVehicleEntityInstance({.plate = nullptr, .number = u"12345"});
 
   ASSERT_TRUE(manager().SuppressEntity(vehicle1));
 
@@ -196,20 +263,11 @@ TEST_F(PersonalContextEntityMetadataManagerTest,
        SuppressedIfAnyConstraintMatches) {
   // Vehicle has two separate merge constraints: [Plate number] and [VIN].
   EntityInstance vehicle_to_suppress =
-      test::GetVehicleEntityInstance(test::VehicleOptions{
-          .plate = u"PLATE123",
-          .number = u"VIN123",
-      });
-  EntityInstance vehicle_matching_plate =
-      test::GetVehicleEntityInstance(test::VehicleOptions{
-          .plate = u"PLATE123",
-          .number = u"Different VIN",
-      });
-  EntityInstance vehicle_matching_vin =
-      test::GetVehicleEntityInstance(test::VehicleOptions{
-          .plate = u"Different Plate",
-          .number = u"VIN123",
-      });
+      GetVehicleEntityInstance({.plate = u"PLATE123", .number = u"VIN123"});
+  EntityInstance vehicle_matching_plate = GetVehicleEntityInstance(
+      {.plate = u"PLATE123", .number = u"Different VIN"});
+  EntityInstance vehicle_matching_vin = GetVehicleEntityInstance(
+      {.plate = u"Different Plate", .number = u"VIN123"});
 
   ASSERT_TRUE(manager().SuppressEntity(vehicle_to_suppress));
 
@@ -290,7 +348,7 @@ TEST_F(PersonalContextEntityMetadataManagerTest, GetSyncControllerDelegate) {
 // entities and notifies observers.
 TEST_F(PersonalContextEntityMetadataManagerTest, ClearEntries) {
   EntityInstance passport = test::GetPassportEntityInstance();
-  EntityInstance vehicle = test::GetVehicleEntityInstance();
+  EntityInstance vehicle = GetVehicleEntityInstance();
   ASSERT_TRUE(manager().SuppressEntity(passport));
   ASSERT_TRUE(manager().SuppressEntity(vehicle));
 
@@ -308,7 +366,7 @@ TEST_F(PersonalContextEntityMetadataManagerTest, ClearEntries) {
 // [delete_begin, delete_end].
 TEST_F(PersonalContextEntityMetadataManagerTest, ClearEntries_TimeRange) {
   EntityInstance passport = test::GetPassportEntityInstance();
-  EntityInstance vehicle = test::GetVehicleEntityInstance();
+  EntityInstance vehicle = GetVehicleEntityInstance();
   ASSERT_TRUE(manager().SuppressEntity(passport));
 
   task_environment().FastForwardBy(base::Hours(2));
@@ -362,7 +420,7 @@ TEST_F(PersonalContextEntityMetadataManagerTest, CountEntriesCreatedBetween) {
   // The vehicle satisfies two merge constraints (plate number and VIN), so
   // suppressing it records two entries.
   task_environment().FastForwardBy(base::Hours(2));
-  ASSERT_TRUE(manager().SuppressEntity(test::GetVehicleEntityInstance()));
+  ASSERT_TRUE(manager().SuppressEntity(GetVehicleEntityInstance()));
   EXPECT_EQ(
       manager().CountEntriesCreatedBetween(base::Time(), base::Time::Max()),
       3u);
@@ -467,9 +525,8 @@ TEST_F(PersonalContextEntityMetadataManagerTest,
   EntityInstance masked_wallet_passport = test::MaskEntityInstance(
       test::GetPassportEntityInstance(test::PassportEntityOptions{
           .record_type = EntityInstance::RecordType::kServerWallet}));
-  EntityInstance non_masked_personal_context_vehicle =
-      test::GetVehicleEntityInstance(test::VehicleOptions{
-          .record_type = EntityInstance::RecordType::kPersonalContext});
+  EntityInstance non_masked_personal_context_vehicle = GetVehicleEntityInstance(
+      {.record_type = EntityInstance::RecordType::kPersonalContext});
 
   EXPECT_CHECK_DEATH(
       manager().ConfirmEntity(unmasked_personal_context_passport));

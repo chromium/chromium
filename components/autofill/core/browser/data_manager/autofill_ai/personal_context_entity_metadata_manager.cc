@@ -11,7 +11,6 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
-#include "base/containers/map_util.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "components/autofill/core/browser/webdata/personal_context/personal_context_entity_metadata_sync_util.h"
 
@@ -58,18 +57,18 @@ bool PersonalContextEntityMetadataManager::UndoInSessionSuppressedEntity(
   if (!sync_bridge_->IsLoaded()) {
     return false;
   }
-  const std::vector<EntitySuppressionEntry>* entries =
-      base::FindOrNull(suppressed_entries_by_entity_id_, entity_id);
-  if (!entries) {
+  auto it = suppressed_entries_by_entity_id_.find(entity_id);
+  if (it == suppressed_entries_by_entity_id_.end()) {
     return false;
   }
+  std::vector<EntitySuppressionEntry> entries = std::move(it->second);
+  suppressed_entries_by_entity_id_.erase(it);
   bool modified = false;
-  for (const EntitySuppressionEntry& entry : *entries) {
+  for (const EntitySuppressionEntry& entry : entries) {
     if (sync_bridge_->Unsuppress(entry)) {
       modified = true;
     }
   }
-  suppressed_entries_by_entity_id_.erase(entity_id);
   return modified;
 }
 
