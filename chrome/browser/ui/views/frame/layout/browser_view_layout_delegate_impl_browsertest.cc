@@ -22,7 +22,6 @@
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
 #include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
@@ -86,10 +85,7 @@ class BrowserViewLayoutDelegateImplBrowsertest
   BrowserViewLayoutDelegateImplBrowsertest() {
     // TODO(crbug.com/586952228): Update pixel test baselines for
     // TabStripUnification.
-    scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{},
-        /*disabled_features=*/{::features::kWebAppInstallDialog,
-                               tabs::kTabStripUnification});
+    scoped_feature_list_.InitAndDisableFeature(tabs::kTabStripUnification);
   }
   ~BrowserViewLayoutDelegateImplBrowsertest() override = default;
 
