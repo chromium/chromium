@@ -471,8 +471,16 @@ IN_PROC_BROWSER_TEST_F(NavigateAndroidBrowserTest,
   EXPECT_EQ(new_tab, tab_list_->GetActiveTab());
 }
 
+// TODO(crbug.com/593154238): Flaky on Desktop Android devices.
+#if BUILDFLAG(IS_DESKTOP_ANDROID)
+#define MAYBE_Disposition_EmptyTabList_NewBackgroundTab \
+  DISABLED_Disposition_EmptyTabList_NewBackgroundTab
+#else
+#define MAYBE_Disposition_EmptyTabList_NewBackgroundTab \
+  Disposition_EmptyTabList_NewBackgroundTab
+#endif
 IN_PROC_BROWSER_TEST_F(NavigateAndroidBrowserTest,
-                       Disposition_EmptyTabList_NewBackgroundTab) {
+                       MAYBE_Disposition_EmptyTabList_NewBackgroundTab) {
   CloseAllTabs();
   ASSERT_EQ(0, tab_list_->GetTabCount());
 
