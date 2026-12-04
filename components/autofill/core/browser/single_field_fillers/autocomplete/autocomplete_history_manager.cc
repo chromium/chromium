@@ -43,10 +43,12 @@
 #include "components/autofill/core/browser/webdata/autocomplete/autocomplete_entry.h"
 #include "components/autofill/core/browser/webdata/autocomplete/autocomplete_table_label_sensitive.h"
 #include "components/autofill/core/browser/webdata/autofill_webdata_service.h"
+#include "components/autofill/core/common/autocomplete_parsing_util.h"
 #include "components/autofill/core/common/autofill_clock.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/autofill/core/common/autofill_regexes.h"
+#include "components/autofill/core/common/autofill_util.h"
 #include "components/autofill/core/common/credit_card_number_validation.h"
 #include "components/autofill/core/common/dense_set.h"
 #include "components/autofill/core/common/form_data.h"
@@ -293,29 +295,37 @@ bool IsHtmlFieldTypeSaveable(HtmlFieldType field_type) {
   NOTREACHED();
 }
 
-// Checks both the live `field.parsed_autocomplete()` and the cached
+// Checks the live `field.autocomplete_attribute()` and the cached
 // `autofill_field->html_type()`:
-// - `field.parsed_autocomplete()` covers uncached form submissions (`form` is
-//   null) and dynamically injected fields (`autofill_field` is null).
+// - `field.autocomplete_attribute()` covers uncached form submissions (`form`
+//   is null), dynamically injected fields (`autofill_field` is null) and
+//   malformed attributes (by tokenizing and checking for sensitive parts).
 // - `autofill_field->html_type()` covers cached fields whose `autocomplete`
 //   attribute was dynamically removed by JavaScript before submission
 //   (`FormStructure::UpdateFormData()` preserves the previously seen
 //   `html_type()` when the new attribute is empty).
 bool IsHtmlFieldTypeSaveable(const FormFieldData& field,
                              const AutofillField* autofill_field) {
-  // Autofill does not parse password-related autocomplete attributes into
-  // `HtmlFieldType` (they map to `HtmlFieldType::kUnrecognized`), so check for
-  // them directly on the attribute string (case-insensitively).
-  const std::string lowercase_autocomplete =
-      base::ToLowerASCII(field.autocomplete_attribute());
-  if (lowercase_autocomplete.contains("current-password") ||
-      lowercase_autocomplete.contains("new-password")) {
+  if (autofill_field && !IsHtmlFieldTypeSaveable(autofill_field->html_type())) {
     return false;
   }
-  return (!field.parsed_autocomplete() ||
-          IsHtmlFieldTypeSaveable(field.parsed_autocomplete()->field_type)) &&
-         (!autofill_field ||
-          IsHtmlFieldTypeSaveable(autofill_field->html_type()));
+
+  // Tokenizing to prevent Autocomplete from saving on fields with a malformed
+  // `autocomplete` attribute containing sensitive tokens, like
+  // `trash one-time-code trash`.
+  auto is_token_saveable = [](const std::string& token) {
+    // Autofill does not parse password-related autocomplete attributes into
+    // `HtmlFieldType` (they map to `HtmlFieldType::kUnrecognized`), so check
+    // for them directly on the lowercased attribute token.
+    if (token == "current-password" || token == "new-password") {
+      return false;
+    }
+    return IsHtmlFieldTypeSaveable(
+        FieldTypeFromAutocompleteAttributeValue(token));
+  };
+  return std::ranges::all_of(
+      LowercaseAndTokenizeAttributeString(field.autocomplete_attribute()),
+      is_token_saveable);
 }
 
 // Collects all policy data categories associated with `field` and

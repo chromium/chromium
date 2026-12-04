@@ -4,6 +4,7 @@
 
 #include "components/autofill/core/browser/single_field_fillers/autocomplete/autocomplete_history_manager.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -55,6 +56,7 @@ using ::autofill::test::CreateTestFormField;
 using ::base::test::RunOnceCallback;
 using ::testing::_;
 using ::testing::AllOf;
+using ::testing::Each;
 using ::testing::ElementsAre;
 using ::testing::Eq;
 using ::testing::Field;
@@ -1827,6 +1829,68 @@ TEST_F(AutocompleteHistoryManagerTest,
 
   autocomplete_manager_->OnWillSubmitFormWithFields(form.fields(),
                                                     &form_structure);
+}
+
+// Tests that values from malformed HTML `autocomplete` attributes containing a
+// sensitive token are not saved into autocomplete history.
+TEST_F(AutocompleteHistoryManagerTest,
+       AutocompleteAttributeBasedFiltering_MalformedSensitiveTokens) {
+  FormData form = test::GetFormData(
+      {.fields = {{.name = u"f0",
+                   .value = u"pass123",
+                   .autocomplete_attribute = "current-password bogus"},
+                  {.name = u"f1",
+                   .value = u"newpass123",
+                   .autocomplete_attribute = "bogus NEW-PASSWORD"},
+                  {.name = u"f2",
+                   .value = u"123456",
+                   .autocomplete_attribute = "one-time-code bogus"},
+                  {.name = u"f3",
+                   .value = u"731",
+                   .autocomplete_attribute = "bogus Cc-CsC"},
+                  {.name = u"f4",
+                   .value = u"1234",
+                   .autocomplete_attribute = "cc-number bogus"},
+                  {.name = u"f5",
+                   .value = u"9876",
+                   .autocomplete_attribute = "bogus IBAN bogus"},
+                  {.name = u"f6",
+                   .value = u"PROMO2026",
+                   .autocomplete_attribute = "bogus promo-code"},
+                  {.name = u"f7",
+                   .value = u"John",
+                   .autocomplete_attribute = "bogus given-name"}}});
+
+  ASSERT_THAT(form.fields(), Each(Property(&FormFieldData::parsed_autocomplete,
+                                           std::nullopt)));
+  EXPECT_CALL(
+      *web_data_service_,
+      AddFormFields(ElementsAre(Property(&FormFieldData::value, u"John"))));
+
+  autocomplete_manager_->OnWillSubmitFormWithFields(form.fields(),
+                                                    /*form=*/nullptr);
+}
+
+// Tests that values from non-sensitive HTML `autocomplete` attributes
+// containing a sensitive token name only as a substring (such as "iban" inside
+// "citibank") are saved into autocomplete history.
+TEST_F(AutocompleteHistoryManagerTest,
+       AutocompleteAttributeBasedFiltering_SensitiveSubstringInOtherToken) {
+  FormData form = test::GetFormData(
+      {.fields = {{.name = u"f0",
+                   .value = u"bank_val",
+                   .autocomplete_attribute = "citibank"},
+                  {.name = u"f1",
+                   .value = u"John",
+                   .autocomplete_attribute = "section-citibank given-name"}}});
+
+  EXPECT_CALL(
+      *web_data_service_,
+      AddFormFields(ElementsAre(Property(&FormFieldData::value, u"bank_val"),
+                                Property(&FormFieldData::value, u"John"))));
+
+  autocomplete_manager_->OnWillSubmitFormWithFields(form.fields(),
+                                                    /*form=*/nullptr);
 }
 
 // Tests that fields with predicted password or sensitive types are not saved
