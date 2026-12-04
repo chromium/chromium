@@ -2144,6 +2144,44 @@ TEST_F(NativeWidgetMacTest, ReappliesCursorWhenChildWindowBecomesKeyInCapture) {
   parent->CloseNow();
 }
 
+// Attaching a child window resets its level. The window of a widget gets its
+// level back, since that level was set on purpose. Other windows don't: AppKit
+// attaches the highlight of a looked-up word and then the definition popover,
+// and the highlight, which is created at a high level, has to end up behind
+// the popover.
+TEST_F(NativeWidgetMacTest, AddChildWindowRestoresLevelOfWidgetWindowsOnly) {
+  Widget* parent = CreateTopLevelPlatformWidget();
+  parent->Show();
+  NSWindow* parent_window = parent->GetNativeWindow().GetNativeNSWindow();
+
+  // Stands in for AppKit's _NSTextFinderOverlayWindow.
+  NSWindow* appkit_window =
+      [[NSWindow alloc] initWithContentRect:NSMakeRect(20, 20, 100, 100)
+                                  styleMask:NSWindowStyleMaskBorderless
+                                    backing:NSBackingStoreBuffered
+                                      defer:NO];
+  appkit_window.releasedWhenClosed = NO;
+  appkit_window.level = NSPopUpMenuWindowLevel;
+  [parent_window addChildWindow:appkit_window ordered:NSWindowAbove];
+  EXPECT_EQ(parent_window.level, appkit_window.level);
+
+  NativeWidgetMacNSWindow* widget_window = [[NativeWidgetMacNSWindow alloc]
+      initWithContentRect:ui::kWindowSizeDeterminedLater
+                styleMask:NSWindowStyleMaskBorderless
+                  backing:NSBackingStoreBuffered
+                    defer:NO];
+  widget_window.releasedWhenClosed = NO;
+  widget_window.level = NSPopUpMenuWindowLevel;
+  [parent_window addChildWindow:widget_window ordered:NSWindowAbove];
+  EXPECT_EQ(NSPopUpMenuWindowLevel, widget_window.level);
+
+  [parent_window removeChildWindow:appkit_window];
+  [parent_window removeChildWindow:widget_window];
+  [appkit_window close];
+  [widget_window close];
+  parent->CloseNow();
+}
+
 // Tests that the cursor is applied again in capture when a window that isn't a
 // NativeWidgetMacNSWindow sits between the widget and the window that becomes
 // key. In immersive fullscreen, AppKit's NSToolbarFullScreenWindow sits between

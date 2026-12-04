@@ -322,10 +322,18 @@ struct NSEdgeAndCornerThicknesses {
 
 - (void)addChildWindow:(NSWindow*)childWin ordered:(NSWindowOrderingMode)place {
   // Attaching a window to be a child window resets the window level, so
-  // restore the window level afterwards.
-  NSInteger level = childWin.level;
+  // restore the window level afterwards, see
+  // NativeWidgetNSWindowBridge::SetWindowLevel().
+  // Only do this for our children: Some AppKit child windows,
+  // such as the "show word definition" popover rely on the level
+  // reset.
+  const BOOL restoreLevel =
+      [childWin isKindOfClass:[NativeWidgetMacNSWindow class]];
+  const NSInteger level = childWin.level;
   [super addChildWindow:childWin ordered:place];
-  childWin.level = level;
+  if (restoreLevel) {
+    childWin.level = level;
+  }
   if (self.childWindowAddedHandler) {
     self.childWindowAddedHandler(childWin);
   }
