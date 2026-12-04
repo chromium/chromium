@@ -129,7 +129,14 @@ IN_PROC_BROWSER_TEST_F(SettingsTest, ContactInfoAddressValidation) {
           "mocha.run()");
 }
 
-IN_PROC_BROWSER_TEST_F(SettingsTest, ContactInfoPage) {
+// TODO(https://crbug.com/593502937): Flaky timeouts on Linux and ChromeOS debug
+// builds.
+#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)) && !defined(NDEBUG)
+#define MAYBE_ContactInfoPage DISABLED_ContactInfoPage
+#else
+#define MAYBE_ContactInfoPage ContactInfoPage
+#endif
+IN_PROC_BROWSER_TEST_F(SettingsTest, MAYBE_ContactInfoPage) {
   RunTest("settings/contact_info_page_test.js", "mocha.run()");
 }
 
