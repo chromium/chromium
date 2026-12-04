@@ -1618,6 +1618,65 @@ TEST_F(WebuiOmniboxHandlerTest, SetPopupSelection_IgnoresOutOfBounds) {
   EXPECT_EQ(1U, omnibox_controller_->edit_model()->GetPopupSelection().line);
 }
 
+// Verifies that the WebUI moving its selection off the matches, e.g. to the
+// "+" button, clears the inline autocompletion in the edit model, so that
+// blurring doesn't accept it, but keeps keyword mode.
+TEST_F(WebuiOmniboxHandlerTest,
+       SetPopupSelection_NoMatchClearsInlineAutocompletionAndKeepsKeyword) {
+  auto provider = base::MakeRefCounted<FakeAutocompleteProvider>(
+      AutocompleteProvider::Type::kSearch);
+  AutocompleteMatch match(provider.get(), 1000, false,
+                          omnibox::AutocompleteMatchType::kUrlWhatYouTyped);
+  match.destination_url = GURL("https://example.com");
+  auto fake_autocomplete_controller =
+      std::make_unique<FakeAutocompleteController>(&task_environment_);
+  fake_autocomplete_controller->providers_.push_back(provider);
+  fake_autocomplete_controller->internal_result_.AppendMatches({match});
+  fake_autocomplete_controller->published_result_.AppendMatches({match});
+  handler_->autocomplete_controller_observation_.Reset();
+  handler_->SetAutocompleteControllerForTesting(
+      std::move(fake_autocomplete_controller));
+
+  OmniboxEditModel* edit_model = omnibox_controller_->edit_model();
+  edit_model->SetUserText(u"exa");
+  edit_model->OnPopupDataChanged(std::u16string(), /*is_temporary_text=*/false,
+                                 u"mple.com", u"keyword", std::u16string(),
+                                 KeywordState::kKeyword, std::u16string(), {});
+  ASSERT_TRUE(edit_model->is_keyword_selected());
+
+  auto selection = searchbox::mojom::OmniboxPopupSelection::New();
+  selection->line = static_cast<uint8_t>(OmniboxPopupSelection::kNoMatch);
+  selection->state = searchbox::mojom::SelectionLineState::kNormal;
+  selection->action_index = 0;
+  handler_->SetPopupSelection(std::move(selection));
+
+  EXPECT_TRUE(edit_model->is_keyword_selected());
+  edit_model->AcceptInlineAutocompletionAsUserText();
+  EXPECT_EQ(u"exa", edit_model->user_text());
+}
+
+// Verifies that the WebUI resetting its selection because the results have no
+// matches (e.g. after a window move stops autocomplete) keeps the inline
+// autocompletion, which the WebUI keeps showing.
+TEST_F(WebuiOmniboxHandlerTest,
+       SetPopupSelection_NoMatchWithoutResultsKeepsInlineAutocompletion) {
+  OmniboxEditModel* edit_model = omnibox_controller_->edit_model();
+  edit_model->SetUserText(u"exa");
+  edit_model->OnPopupDataChanged(std::u16string(), /*is_temporary_text=*/false,
+                                 u"mple.com", std::u16string(),
+                                 std::u16string(), KeywordState::kNone,
+                                 std::u16string(), {});
+
+  auto selection = searchbox::mojom::OmniboxPopupSelection::New();
+  selection->line = static_cast<uint8_t>(OmniboxPopupSelection::kNoMatch);
+  selection->state = searchbox::mojom::SelectionLineState::kNormal;
+  selection->action_index = 0;
+  handler_->SetPopupSelection(std::move(selection));
+
+  edit_model->AcceptInlineAutocompletionAsUserText();
+  EXPECT_EQ(u"example.com", edit_model->user_text());
+}
+
 TEST_F(WebuiOmniboxHandlerTest, OnActiveTabChanged_SavesAndRestoresState) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(omnibox::internal::kWebUIOmniboxFullPopup);

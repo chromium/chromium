@@ -88,16 +88,27 @@ void OmniboxPopupViewFullWebUI::UpdatePopupAppearance() {
 }
 
 // static
+void OmniboxPopupViewFullWebUI::AcceptDraftForBlur(
+    OmniboxEditModel& edit_model) {
+  // Blurring closes the dropdown, so keep the selected match as the user's
+  // draft.
+  if (edit_model.user_input_in_progress() && edit_model.has_temporary_text()) {
+    edit_model.AcceptTemporaryTextAsUserText();
+  }
+  // Keep the inline autocompletion as part of the draft. The WebUI and
+  // the native view are re-synced from `user_text()` (e.g. when focus is
+  // restored on window reactivation, or the popup closes), which would
+  // otherwise drop it.
+  edit_model.AcceptInlineAutocompletionAsUserText();
+}
+
+// static
 void OmniboxPopupViewFullWebUI::BlurOmnibox(
     OmniboxController& controller,
+    bool is_window_active,
     base::FunctionRef<void()> move_focus) {
   OmniboxEditModel* edit_model = controller.edit_model();
-  // Blurring closes the dropdown, so keep the selected match as the user's
-  // draft, as `OmniboxController::OnResultChanged()` does in Views.
-  if (edit_model->user_input_in_progress() &&
-      edit_model->has_temporary_text()) {
-    edit_model->AcceptTemporaryTextAsUserText();
-  }
+  AcceptDraftForBlur(*edit_model);
 
   // Blur the popup view before reverting, so that it saves the selection the
   // user had, like `OmniboxViewViews::OnBlur()`.
@@ -105,7 +116,12 @@ void OmniboxPopupViewFullWebUI::BlurOmnibox(
     popup_view->OnBlur();
   }
 
-  edit_model->RevertUneditedText();
+  // Only revert unedited text when focus moves within the window, so that
+  // switching to another window and back doesn't change the omnibox (e.g. a
+  // typed prefix of the page's URL that was inline autocompleted to it).
+  if (is_window_active) {
+    edit_model->RevertUneditedText();
+  }
 
   move_focus();
   edit_model->OnKillFocus();

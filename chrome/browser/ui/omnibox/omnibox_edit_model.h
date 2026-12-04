@@ -385,6 +385,14 @@ class OmniboxEditModel {
   // Accepts the current temporary text as the user text.
   void AcceptTemporaryTextAsUserText();
 
+  // Appends the current inline autocompletion, if any, to the user text, so
+  // that it's kept as part of the draft. Used by the Full WebUI omnibox on
+  // blur, whose text lives in the edit model rather than in a native textfield
+  // that keeps showing the autocompletion like `OmniboxViewViews` does.
+  // TODO(b/529782249): Remove this if the Full WebUI omnibox no longer relies
+  // on the edit model.
+  void AcceptInlineAutocompletionAsUserText();
+
   // Clears the current keyword.
   void ClearKeyword();
 
@@ -555,6 +563,15 @@ class OmniboxEditModel {
                          bool reset_to_default = false,
                          bool force_update_ui = false,
                          bool native_update = true);
+
+  // Selects no match, e.g. when the Full WebUI omnibox moves its selection off
+  // the matches to a button like "+", which also shows the typed text without
+  // the temporary text or inline autocompletion. Unlike selecting
+  // `OmniboxPopupSelection::kNoMatch` with `SetPopupSelection()`, this keeps
+  // keyword mode, and works without results.
+  // TODO(b/529782249): Remove this if the Full WebUI omnibox no longer relies
+  // on the edit model.
+  void ClearPopupSelection();
 
   // Returns true if popup selection is on the initial line, which is usually
   // the default match (except in the no-default-match case).

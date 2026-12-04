@@ -348,6 +348,66 @@ TEST_F(OmniboxEditModelTest, AcceptAdditionalTextDoesNothing) {
   EXPECT_EQ(u"123", model()->user_text());
 }
 
+// Verifies that `AcceptInlineAutocompletionAsUserText()` appends the inline
+// autocompletion to the user text, and does nothing without one.
+TEST_F(OmniboxEditModelTest, AcceptInlineAutocompletionAsUserText) {
+  model()->SetUserText(u"he");
+  model()->AcceptInlineAutocompletionAsUserText();
+  EXPECT_EQ(u"he", model()->user_text());
+
+  model()->OnPopupDataChanged(std::u16string(),
+                              /*is_temporary_text=*/false, u"llo",
+                              std::u16string(), std::u16string(),
+                              KeywordState::kNone, std::u16string(), {});
+  EXPECT_EQ(u"he", model()->user_text());
+  EXPECT_EQ(u"llo", view()->inline_autocompletion());
+
+  model()->AcceptInlineAutocompletionAsUserText();
+  EXPECT_EQ(u"hello", model()->user_text());
+  EXPECT_TRUE(model()->user_input_in_progress());
+  EXPECT_EQ(u"hello", view()->GetText());
+  EXPECT_EQ(std::u16string(), view()->inline_autocompletion());
+
+  // The autocompletion was accepted, so accepting again changes nothing.
+  model()->AcceptInlineAutocompletionAsUserText();
+  EXPECT_EQ(u"hello", model()->user_text());
+}
+
+// Verifies that `ClearPopupSelection()` drops the inline autocompletion, e.g.
+// when the Full WebUI omnibox selects the "+" button, so that blurring doesn't
+// accept it as the user's draft.
+TEST_F(OmniboxEditModelTest, ClearPopupSelectionClearsInlineAutocompletion) {
+  model()->SetUserText(u"he");
+  model()->OnPopupDataChanged(std::u16string(),
+                              /*is_temporary_text=*/false, u"llo",
+                              std::u16string(), std::u16string(),
+                              KeywordState::kNone, std::u16string(), {});
+  ASSERT_EQ(u"hello", view()->GetText());
+
+  model()->ClearPopupSelection();
+  EXPECT_EQ(u"he", view()->GetText());
+  EXPECT_EQ(std::u16string(), view()->inline_autocompletion());
+  EXPECT_EQ(OmniboxPopupSelection::kNoMatch, model()->GetPopupSelection().line);
+
+  model()->AcceptInlineAutocompletionAsUserText();
+  EXPECT_EQ(u"he", model()->user_text());
+}
+
+// Verifies that `ClearPopupSelection()` keeps keyword mode.
+TEST_F(OmniboxEditModelTest, ClearPopupSelectionKeepsKeywordMode) {
+  model()->SetUserText(u"he");
+  model()->OnPopupDataChanged(std::u16string(),
+                              /*is_temporary_text=*/false, u"llo", u"keyword",
+                              std::u16string(), KeywordState::kKeyword,
+                              std::u16string(), {});
+  ASSERT_TRUE(model()->is_keyword_selected());
+
+  model()->ClearPopupSelection();
+  EXPECT_TRUE(model()->is_keyword_selected());
+  EXPECT_EQ(u"keyword", model()->keyword());
+  EXPECT_EQ(std::u16string(), view()->inline_autocompletion());
+}
+
 TEST_F(OmniboxEditModelTest, RespectUnelisionInZeroSuggest) {
   location_bar_model()->set_url(GURL("https://www.example.com/"));
   location_bar_model()->set_url_for_display(u"example.com");

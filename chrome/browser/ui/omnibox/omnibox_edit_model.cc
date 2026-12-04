@@ -1153,6 +1153,40 @@ void OmniboxEditModel::AcceptTemporaryTextAsUserText() {
   }
 }
 
+void OmniboxEditModel::AcceptInlineAutocompletionAsUserText() {
+  if (!user_input_in_progress_ || has_temporary_text_ ||
+      inline_autocompletion_.empty()) {
+    return;
+  }
+  InternalSetUserText(user_text_ + inline_autocompletion_);
+  // Update the view to the accepted text and collapse the selection to the end.
+  if (view_) {
+    view_->SetWindowTextAndCaretPos(user_text_, user_text_.length(),
+                                    /*update_popup=*/false,
+                                    /*notify_text_changed=*/false);
+  }
+  controller_->client()->OnInputStateChanged();
+}
+
+void OmniboxEditModel::ClearPopupSelection() {
+  const OmniboxPopupSelection no_match(
+      OmniboxPopupSelection::kNoMatch,
+      OmniboxPopupSelection::LineState::kNormal);
+  if (popup_selection_ == no_match && !has_temporary_text_ &&
+      inline_autocompletion_.empty()) {
+    return;
+  }
+  popup_selection_ = no_match;
+  has_temporary_text_ = false;
+  // Pass the current keyword state, so keyword mode is kept.
+  OnPopupDataChanged(/*temporary_text=*/std::u16string(),
+                     /*is_temporary_text=*/false,
+                     /*inline_autocompletion=*/std::u16string(), keyword_,
+                     keyword_placeholder_, keyword_state_,
+                     /*additional_text=*/std::u16string(),
+                     /*new_match=*/AutocompleteMatch());
+}
+
 void OmniboxEditModel::ClearKeyword() {
   if (!is_keyword_selected() || !view_) {
     return;

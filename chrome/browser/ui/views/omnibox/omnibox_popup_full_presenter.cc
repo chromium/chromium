@@ -1124,8 +1124,9 @@ void OmniboxPopupFullPresenter::DeactivatePopupAndKillFocus(
   pending_focus_task_.Cancel();
   refocus_on_activation_ = false;
   ResetPermissionPromptShowingState();
-  OmniboxPopupViewFullWebUI::BlurOmnibox(*controller(), [&] {
-    if (auto* focus_manager = GetBrowserFocusManager()) {
+  OmniboxPopupViewFullWebUI::BlurOmnibox(
+      *controller(), /*is_window_active=*/IsBrowserOrPopupActive(), [&] {
+        if (auto* focus_manager = GetBrowserFocusManager()) {
           views::View* restore_view =
               delegate().GetLocationBarFocusRestoreView();
           views::View* stored_view = focus_manager->GetStoredFocusView();

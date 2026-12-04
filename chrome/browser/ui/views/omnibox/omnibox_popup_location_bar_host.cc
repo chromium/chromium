@@ -159,9 +159,10 @@ void OmniboxPopupLocationBarHost::OnViewBlurred(views::View* observed_view) {
   if (observed_view != content_ || IsViewsFocusInOmnibox()) {
     return;
   }
-  OmniboxPopupViewFullWebUI::BlurOmnibox(*controller_, [] {});
-  if (views::Widget* widget = location_bar_view_->GetWidget();
-      widget && !widget->IsActive()) {
+  views::Widget* widget = location_bar_view_->GetWidget();
+  const bool is_window_active = widget && widget->IsActive();
+  OmniboxPopupViewFullWebUI::BlurOmnibox(*controller_, is_window_active, [] {});
+  if (widget && !is_window_active) {
     // `FocusManager::StoreFocusedView()` stores `content_` after `Blur()`
     // returns. Replace it with `LocationBarView` (the Full WebUI focus proxy),
     // whose `OnFocus()` refocuses the omnibox on reactivation, and which

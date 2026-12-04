@@ -1800,6 +1800,16 @@ void SearchboxHandler::SetPopupSelection(
     if (popup_selection.IsNonMatchSelection() ||
         popup_selection.IsControlPresentOnMatch(result)) {
       edit_model()->SetPopupSelection(popup_selection, false, false, false);
+    } else if (!result.empty() &&
+               popup_selection.line == OmniboxPopupSelection::kNoMatch &&
+               popup_selection.state ==
+                   OmniboxPopupSelection::LineState::kNormal) {
+      // The WebUI moved its selection off the matches (e.g. to the "+" button)
+      // and shows only the typed text, so drop the temporary text and inline
+      // autocompletion too, or blurring would keep them as the draft. Empty
+      // results also reset the WebUI's selection but keep the inline
+      // autocompletion, hence `!result.empty()`.
+      edit_model()->ClearPopupSelection();
     }
   }
 }

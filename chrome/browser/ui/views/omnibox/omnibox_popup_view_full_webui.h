@@ -89,16 +89,27 @@ class OmniboxPopupViewFullWebUI : public OmniboxPopupViewWebUI,
   // messy.
   bool is_focused() const { return focused_; }
 
-  // The Full popup's blur sequence: accepts any temporary text while user
-  // input is in progress as the user's draft, tells the WebUI it lost focus
+  // Keeps the text the user sees as their draft before the omnibox is blurred
+  // or closed: accepts any temporary text and inline autocompletion while user
+  // input is in progress as the user text. Otherwise the WebUI and the native
+  // view, which are re-synced from `OmniboxEditModel::user_text()` (e.g. when
+  // the omnibox is refocused), would drop them.
+  static void AcceptDraftForBlur(OmniboxEditModel& edit_model);
+
+  // The Full popup's blur sequence: keeps the user's draft (see
+  // `AcceptDraftForBlur()`), tells the WebUI it lost focus
   // (`edit_model->popup_view()->OnBlur()`, when the popup view is still
   // registered), which saves its selection, reverts unedited text (see
-  // `OmniboxEditModel::RevertUneditedText()`), runs `move_focus` (the host's
-  // own focus change, e.g. clearing views focus or focusing the page), blurs
-  // the edit model, and closes the popup unless the edit model holds a draft.
-  // Static so a host can still run the rest of the sequence while the popup
-  // view is tearing down.
+  // `OmniboxEditModel::RevertUneditedText()`) unless `is_window_active` is
+  // false, runs `move_focus` (the host's own focus change, e.g. clearing views
+  // focus or focusing the page), blurs the edit model, and closes the popup
+  // unless the edit model holds a draft. `is_window_active` is false when the
+  // omnibox is blurred because the browser window was deactivated, so that
+  // switching to another window and back doesn't change the omnibox. Static so
+  // a host can still run the rest of the sequence while the popup view is
+  // tearing down.
   static void BlurOmnibox(OmniboxController& controller,
+                          bool is_window_active,
                           base::FunctionRef<void()> move_focus);
 
   const OmniboxPopupHandler* popup_handler_for_testing() {
