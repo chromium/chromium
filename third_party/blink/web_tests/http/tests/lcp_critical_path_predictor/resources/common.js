@@ -31,12 +31,6 @@ export async function setupLCPTest(params = {}) {
       return bytes;
     };
 
-    const lcp_locator_protos =
-        Array.isArray(params) ? params : params.lcp_locator_protos || [];
-    for (let proto of lcp_locator_protos) {
-      hint.lcpElementLocators.push(await getLCPBytes(proto));
-    }
-
     const lcp_locator_protos_all = params.lcp_locator_protos_all || [];
     for (let proto of lcp_locator_protos_all) {
       hint.lcpElementLocatorsAll.push(await getLCPBytes(proto));
