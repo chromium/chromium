@@ -22911,6 +22911,21 @@
             ]
         }
     ],
+    "WebViewRelaxDataDirLocking": [
+        {
+            "platforms": [
+                "android_webview"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_20261204",
+                    "enable_features": [
+                        "WebViewRelaxDataDirLocking"
+                    ]
+                }
+            ]
+        }
+    ],
     "WebViewRemoveInstantAppSupport": [
         {
             "platforms": [
