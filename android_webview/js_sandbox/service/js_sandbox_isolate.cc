@@ -1157,11 +1157,13 @@ static void JNI_JsSandboxIsolate_InitializeEnvironment() {
 
   // FeatureList should be initialized before PartitionAlloc is reconfigured.
   // All features keep their default state except for memory tagging.
-  // Memory tagging is kept OFF to maintain the same behavior as WebView.
+  // Enable kKillPartitionAllocMemoryTagging so PartitionAlloc skips all MTE
+  // detection and process-wide mallopt() calls, matching WebView behavior
+  // (disabling kPartitionAllocMemoryTagging alone still runs MTE setup).
   base::FeatureList::InitInstance(
       /*enable_features=*/"", /*disable_features=*/"",
-      {{std::cref(base::features::kPartitionAllocMemoryTagging),
-        base::FeatureList::OVERRIDE_DISABLE_FEATURE}});
+      {{std::cref(base::features::kKillPartitionAllocMemoryTagging),
+        base::FeatureList::OVERRIDE_ENABLE_FEATURE}});
   // There is some special handling for known process types. Since this is not
   // a process type known to the callee, it triggers the default configuration
   // which is reasonable for this process. BackupRefPtr is enabled nevertheless.
