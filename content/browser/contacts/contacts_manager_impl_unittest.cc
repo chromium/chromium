@@ -4,10 +4,14 @@
 
 #include "content/browser/contacts/contacts_manager_impl.h"
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/mock_callback.h"
 #include "base/test/test_future.h"
+#include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/browser/web_contents/web_contents_impl.h"
+#include "content/public/browser/web_contents_delegate.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/test/test_render_frame_host.h"
@@ -38,6 +42,30 @@ class MockContactsProvider : public ContactsProvider {
               (override));
 };
 
+class FullscreenDelegate : public WebContentsDelegate {
+ public:
+  explicit FullscreenDelegate(
+      base::OnceCallback<void(WebContents*)> on_exit = {})
+      : on_exit_(std::move(on_exit)) {}
+
+  bool IsFullscreenForTabOrPending(const WebContents* web_contents) override {
+    return is_fullscreen_;
+  }
+  void ExitFullscreenModeForTab(WebContents* web_contents) override {
+    is_fullscreen_ = false;
+    exit_called_ = true;
+    if (on_exit_) {
+      std::move(on_exit_).Run(web_contents);
+    }
+  }
+
+  bool is_fullscreen_ = true;
+  bool exit_called_ = false;
+
+ private:
+  base::OnceCallback<void(WebContents*)> on_exit_;
+};
+
 }  // namespace
 
 class ContactsManagerImplTest : public RenderViewHostImplTestHarness {
@@ -54,6 +82,11 @@ class ContactsManagerImplTest : public RenderViewHostImplTestHarness {
   void TearDown() override {
     contacts_manager_impl_ = nullptr;
     RenderViewHostImplTestHarness::TearDown();
+  }
+
+  void DestroyContents() {
+    contacts_manager_impl_ = nullptr;
+    DeleteContents();
   }
 
   void InitService(std::unique_ptr<ContactsProvider> provider) {
@@ -231,6 +264,159 @@ TEST_F(ContactsManagerImplTest, SelectBFCachedFrame) {
                    future.GetCallback());
 
   EXPECT_EQ(future.Get(), std::nullopt);
+}
+
+TEST_F(ContactsManagerImplTest, SelectHiddenWebContents) {
+  static_cast<TestRenderFrameHost*>(main_rfh())->SimulateUserActivation();
+  web_contents()->WasHidden();
+  ASSERT_EQ(web_contents()->GetVisibility(), Visibility::HIDDEN);
+
+  auto mock_provider = std::make_unique<MockContactsProvider>();
+  MockContactsProvider* mock_provider_ptr = mock_provider.get();
+  EXPECT_CALL(*mock_provider_ptr, Select).Times(0);
+
+  InitService(std::move(mock_provider));
+
+  base::test::TestFuture<
+      std::optional<std::vector<blink::mojom::ContactInfoPtr>>>
+      future;
+  remote()->Select(/*multiple=*/false, /*include_names=*/true,
+                   /*include_emails=*/false, /*include_tel=*/false,
+                   /*include_addresses=*/false, /*include_icons=*/false,
+                   future.GetCallback());
+
+  EXPECT_EQ(future.Get(), std::nullopt);
+  EXPECT_TRUE(main_rfh()->HasTransientUserActivation());
+}
+
+TEST_F(ContactsManagerImplTest, SelectWithPendingCrossDocumentNavigation) {
+  static_cast<TestRenderFrameHost*>(main_rfh())->SimulateUserActivation();
+
+  auto mock_provider = std::make_unique<MockContactsProvider>();
+  MockContactsProvider* mock_provider_ptr = mock_provider.get();
+  EXPECT_CALL(*mock_provider_ptr, Select).Times(0);
+
+  InitService(std::move(mock_provider));
+
+  // Start a cross-document navigation without committing it yet.
+  auto navigation = NavigationSimulator::CreateRendererInitiated(
+      GURL("https://other.example"), main_rfh());
+  navigation->Start();
+
+  base::test::TestFuture<
+      std::optional<std::vector<blink::mojom::ContactInfoPtr>>>
+      future;
+  remote()->Select(/*multiple=*/false, /*include_names=*/true,
+                   /*include_emails=*/false, /*include_tel=*/false,
+                   /*include_addresses=*/false, /*include_icons=*/false,
+                   future.GetCallback());
+
+  EXPECT_EQ(future.Get(), std::nullopt);
+  EXPECT_TRUE(main_rfh()->HasTransientUserActivation());
+}
+
+TEST_F(ContactsManagerImplTest, SelectDropsAndBlocksFullscreenWhilePending) {
+  FullscreenDelegate delegate;
+  web_contents()->SetDelegate(&delegate);
+  static_cast<TestRenderFrameHost*>(main_rfh())->SimulateUserActivation();
+
+  auto* web_contents_impl = static_cast<WebContentsImpl*>(web_contents());
+  auto* main_rfh_impl = static_cast<RenderFrameHostImpl*>(main_rfh());
+  ASSERT_TRUE(web_contents_impl->CanEnterFullscreenMode(main_rfh_impl));
+
+  ContactsProvider::ContactsSelectedCallback pending_callback;
+  auto mock_provider = std::make_unique<MockContactsProvider>();
+  MockContactsProvider* mock_provider_ptr = mock_provider.get();
+  EXPECT_CALL(*mock_provider_ptr, Select)
+      .WillOnce([&](bool, bool, bool, bool, bool, bool,
+                    ContactsProvider::ContactsSelectedCallback callback) {
+        pending_callback = std::move(callback);
+      });
+
+  InitService(std::move(mock_provider));
+
+  base::test::TestFuture<
+      std::optional<std::vector<blink::mojom::ContactInfoPtr>>>
+      future;
+  remote()->Select(/*multiple=*/false, /*include_names=*/true,
+                   /*include_emails=*/false, /*include_tel=*/false,
+                   /*include_addresses=*/false, /*include_icons=*/false,
+                   future.GetCallback());
+  remote().FlushForTesting();
+
+  EXPECT_TRUE(delegate.exit_called_);
+  EXPECT_FALSE(delegate.is_fullscreen_);
+  ASSERT_TRUE(pending_callback);
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_FALSE(web_contents_impl->CanEnterFullscreenMode(main_rfh_impl));
+
+  std::move(pending_callback)
+      .Run(std::vector<blink::mojom::ContactInfoPtr>{},
+           /*percentage_shared=*/0, ContactsPickerProperties());
+
+  ASSERT_TRUE(future.Get().has_value());
+  EXPECT_TRUE(web_contents_impl->CanEnterFullscreenMode(main_rfh_impl));
+  web_contents()->SetDelegate(nullptr);
+}
+
+TEST_F(ContactsManagerImplTest, SelectAbortedIfHiddenWhileDroppingFullscreen) {
+  FullscreenDelegate delegate(
+      base::BindOnce([](WebContents* contents) { contents->WasHidden(); }));
+  web_contents()->SetDelegate(&delegate);
+  static_cast<TestRenderFrameHost*>(main_rfh())->SimulateUserActivation();
+
+  auto* web_contents_impl = static_cast<WebContentsImpl*>(web_contents());
+  auto* main_rfh_impl = static_cast<RenderFrameHostImpl*>(main_rfh());
+
+  auto mock_provider = std::make_unique<MockContactsProvider>();
+  MockContactsProvider* mock_provider_ptr = mock_provider.get();
+  EXPECT_CALL(*mock_provider_ptr, Select).Times(0);
+
+  InitService(std::move(mock_provider));
+
+  base::test::TestFuture<
+      std::optional<std::vector<blink::mojom::ContactInfoPtr>>>
+      future;
+  remote()->Select(/*multiple=*/false, /*include_names=*/true,
+                   /*include_emails=*/false, /*include_tel=*/false,
+                   /*include_addresses=*/false, /*include_icons=*/false,
+                   future.GetCallback());
+
+  EXPECT_EQ(future.Get(), std::nullopt);
+  EXPECT_TRUE(delegate.exit_called_);
+  EXPECT_TRUE(web_contents_impl->CanEnterFullscreenMode(main_rfh_impl));
+  web_contents()->SetDelegate(nullptr);
+}
+
+TEST_F(ContactsManagerImplTest,
+       SelectAbortedIfDestroyedWhileDroppingFullscreen) {
+  FullscreenDelegate delegate(
+      base::BindOnce([](ContactsManagerImplTest* test,
+                        WebContents*) { test->DestroyContents(); },
+                     base::Unretained(this)));
+  web_contents()->SetDelegate(&delegate);
+  static_cast<TestRenderFrameHost*>(main_rfh())->SimulateUserActivation();
+
+  auto mock_provider = std::make_unique<MockContactsProvider>();
+  MockContactsProvider* mock_provider_ptr = mock_provider.get();
+  EXPECT_CALL(*mock_provider_ptr, Select).Times(0);
+
+  InitService(std::move(mock_provider));
+
+  base::test::TestFuture<void> disconnect_future;
+  remote().set_disconnect_handler(disconnect_future.GetCallback());
+
+  base::test::TestFuture<
+      std::optional<std::vector<blink::mojom::ContactInfoPtr>>>
+      future;
+  remote()->Select(/*multiple=*/false, /*include_names=*/true,
+                   /*include_emails=*/false, /*include_tel=*/false,
+                   /*include_addresses=*/false, /*include_icons=*/false,
+                   future.GetCallback());
+
+  EXPECT_TRUE(disconnect_future.Wait());
+  EXPECT_TRUE(delegate.exit_called_);
+  EXPECT_FALSE(future.IsReady());
 }
 
 TEST_F(ContactsManagerImplTest, SelectSubframe) {

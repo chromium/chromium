@@ -5,6 +5,7 @@
 #ifndef CONTENT_BROWSER_CONTACTS_CONTACTS_MANAGER_IMPL_H_
 #define CONTENT_BROWSER_CONTACTS_CONTACTS_MANAGER_IMPL_H_
 
+#include "base/memory/weak_ptr.h"
 #include "content/browser/contacts/contacts_provider.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/document_service.h"
@@ -50,6 +51,8 @@ class CONTENT_EXPORT ContactsManagerImpl
 
   // The source id to use when reporting back UKM statistics.
   ukm::SourceId source_id_ = ukm::kInvalidSourceId;
+
+  base::WeakPtrFactory<ContactsManagerImpl> weak_factory_{this};
 };
 
 }  // namespace content
