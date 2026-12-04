@@ -16,6 +16,7 @@
 #include "base/functional/callback.h"
 #include "base/run_loop.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace search_provider_logos {
@@ -418,5 +419,79 @@ TEST_F(LogoCacheTest, RetrieveCorruptLogo) {
   EXPECT_FALSE(base::PathExists(cache_->GetMetadataPath()));
   EXPECT_FALSE(base::PathExists(cache_->GetLogoPath()));
 }
+
+#if BUILDFLAG(IS_POSIX)
+TEST_F(LogoCacheTest, SymlinkedCacheFilesDoNotLeakOrOverwriteTargets) {
+  base::ScopedTempDir external_dir;
+  ASSERT_TRUE(external_dir.CreateUniqueTempDir());
+
+  std::unique_ptr<EncodedLogo> logo = GetExampleLogo();
+  LogoCache(external_dir.GetPath()).SetCachedLogo(logo.get());
+
+  base::FilePath cache_dir =
+      cache_parent_dir_.GetPath().Append(FILE_PATH_LITERAL("cache"));
+  base::FilePath existing_target =
+      external_dir.GetPath().Append(FILE_PATH_LITERAL("existing_target"));
+  ASSERT_TRUE(base::WriteFile(existing_target, "original"));
+
+  for (const auto* file_name :
+       {FILE_PATH_LITERAL("logo"), FILE_PATH_LITERAL("dark_logo"),
+        FILE_PATH_LITERAL("metadata")}) {
+    InitCache();
+    cache_->SetCachedLogo(logo.get());
+    base::FilePath cache_file = cache_dir.Append(file_name);
+    base::FilePath external_file = external_dir.GetPath().Append(file_name);
+
+    // Reading through a symlink clears cached state without touching target.
+    ASSERT_TRUE(base::DeleteFile(cache_file));
+    ASSERT_TRUE(base::CreateSymbolicLink(external_file, cache_file));
+    SimulateRestart();
+    ExpectLogo(nullptr);
+    ExpectMetadata(nullptr);
+    EXPECT_TRUE(base::PathExists(external_file));
+
+    // Writing over a symlink replaces it without modifying target.
+    ASSERT_TRUE(base::DeleteFile(cache_file));
+    ASSERT_TRUE(base::CreateSymbolicLink(existing_target, cache_file));
+    cache_->SetCachedLogo(logo.get());
+    std::string target_contents;
+    ASSERT_TRUE(base::ReadFileToString(existing_target, &target_contents));
+    EXPECT_EQ("original", target_contents);
+
+    ASSERT_TRUE(base::DeleteFile(cache_file));
+    ASSERT_TRUE(base::CreateSymbolicLink(existing_target, cache_file));
+    cache_->UpdateCachedLogoMetadata(logo->metadata);
+    ASSERT_TRUE(base::ReadFileToString(existing_target, &target_contents));
+    EXPECT_EQ("original", target_contents);
+  }
+}
+
+TEST_F(LogoCacheTest, RejectsSymlinkedCacheDirectory) {
+  base::ScopedTempDir external_dir;
+  ASSERT_TRUE(external_dir.CreateUniqueTempDir());
+
+  std::unique_ptr<EncodedLogo> logo = GetExampleLogo();
+  LogoCache(external_dir.GetPath()).SetCachedLogo(logo.get());
+  base::FilePath external_logo =
+      external_dir.GetPath().Append(FILE_PATH_LITERAL("logo"));
+  std::string original_logo;
+  ASSERT_TRUE(base::ReadFileToString(external_logo, &original_logo));
+
+  base::FilePath cache_dir =
+      cache_parent_dir_.GetPath().Append(FILE_PATH_LITERAL("cache"));
+  ASSERT_TRUE(base::CreateSymbolicLink(external_dir.GetPath(), cache_dir));
+
+  InitCache();
+  ExpectMetadata(nullptr);
+  ExpectLogo(nullptr);
+
+  std::unique_ptr<EncodedLogo> logo2 = GetExampleLogo2();
+  cache_->SetCachedLogo(logo2.get());
+  cache_->SetCachedLogo(nullptr);
+  std::string current_logo;
+  ASSERT_TRUE(base::ReadFileToString(external_logo, &current_logo));
+  EXPECT_EQ(original_logo, current_logo);
+}
+#endif  // BUILDFLAG(IS_POSIX)
 
 }  // namespace search_provider_logos
