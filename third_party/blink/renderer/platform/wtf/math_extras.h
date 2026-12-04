@@ -321,6 +321,15 @@ constexpr size_t LowestCommonMultiple(size_t a, size_t b) {
   return a && b ? a / GreatestCommonDivisor(a, b) * b : 0;
 }
 
+// Compares two floating-point values for equality while distinguishing +0.0
+// and -0.0.
+inline bool EqualsPreservingZeroSign(float a, float b) {
+  return a == b && std::signbit(a) == std::signbit(b);
+}
+inline bool EqualsPreservingZeroSign(double a, double b) {
+  return a == b && std::signbit(a) == std::signbit(b);
+}
+
 }  // namespace blink
 
 #endif  // THIRD_PARTY_BLINK_RENDERER_PLATFORM_WTF_MATH_EXTRAS_H_
