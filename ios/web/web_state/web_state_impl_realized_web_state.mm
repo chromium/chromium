@@ -47,6 +47,7 @@
 #import "ios/web/web_state/policy_decision_state_tracker.h"
 #import "ios/web/web_state/ui/crw_web_controller.h"
 #import "ios/web/web_state/ui/crw_web_view_navigation_proxy.h"
+#import "ios/web/webui/mojo_facade.h"
 #import "ios/web/webui/web_ui_ios_controller_factory_registry.h"
 #import "ios/web/webui/web_ui_ios_impl.h"
 #import "net/base/url_util.h"
@@ -68,6 +69,31 @@ WKPermissionDecision ConvertToWKPermissionDecision(
       return WKPermissionDecisionDeny;
   }
 }
+
+class WebStateImpl::RealizedWebState::MainFrameMojoCapability {
+ public:
+  explicit MainFrameMojoCapability(WebState* web_state);
+
+  MainFrameMojoCapability(const MainFrameMojoCapability&) = delete;
+  MainFrameMojoCapability& operator=(const MainFrameMojoCapability&) = delete;
+
+  ~MainFrameMojoCapability();
+
+  WebState::InterfaceBinder* interface_binder() { return &interface_binder_; }
+
+ private:
+  // `interface_binder_` must be declared before `mojo_facade_` so it outlives
+  // `mojo_facade_` during teardown.
+  WebState::InterfaceBinder interface_binder_;
+  MojoFacade mojo_facade_;
+};
+
+WebStateImpl::RealizedWebState::MainFrameMojoCapability::
+    MainFrameMojoCapability(WebState* web_state)
+    : interface_binder_(web_state), mojo_facade_(web_state) {}
+
+WebStateImpl::RealizedWebState::MainFrameMojoCapability::
+    ~MainFrameMojoCapability() = default;
 
 class WebStateImpl::RealizedWebState::PendingSession {
  public:
@@ -119,7 +145,6 @@ WebStateImpl::RealizedWebState::RealizedWebState(WebStateImpl* owner,
                                                  base::Time creation_time,
                                                  WebStateID unique_identifier)
     : owner_(owner),
-      interface_binder_(owner),
       creation_time_(creation_time),
       user_agent_type_(UserAgentType::AUTOMATIC),
       unique_identifier_(unique_identifier) {
@@ -228,9 +253,10 @@ void WebStateImpl::RealizedWebState::SerializeToProto(
 void WebStateImpl::RealizedWebState::TearDown() {
   [web_controller_ close];
 
-  // WebUI depends on web state so it must be destroyed first in case any WebUI
-  // implementations depends on accessing web state during destruction.
-  ClearWebUI();
+  // Destroy any active WebUI and revoke the main-frame Mojo capability before
+  // notifying `WebStateDestroyed` observers, since WebUI implementations and
+  // `MojoFacade` depend on accessing `WebState` during destruction.
+  RevokeMainFrameMojoCapability();
 
   for (auto& observer : observers()) {
     observer.WebStateDestroyed(owner_);
@@ -273,6 +299,26 @@ void WebStateImpl::RealizedWebState::SetSessionCertificatePolicyCache(
 void WebStateImpl::RealizedWebState::SetWebViewNavigationProxyForTesting(
     id<CRWWebViewNavigationProxy> web_view) {
   web_view_for_testing_ = web_view;
+}
+
+void WebStateImpl::RealizedWebState::GrantMainFrameMojoCapability() {
+  // Tear down any active WebUI and prior capability before constructing the
+  // replacement so controller destructors still see their binder and observer
+  // lifecycles do not overlap.
+  RevokeMainFrameMojoCapability();
+  mojo_capability_ = std::make_unique<MainFrameMojoCapability>(owner_);
+}
+
+void WebStateImpl::RealizedWebState::RevokeMainFrameMojoCapability() {
+  // Destroy any active `web_ui_` before revoking `mojo_capability_` so the
+  // controller destructor still sees a valid `InterfaceBinder` when removing
+  // Mojo interfaces.
+  web_ui_.reset();
+  mojo_capability_.reset();
+}
+
+bool WebStateImpl::RealizedWebState::HasMainFrameMojoCapability() const {
+  return !!mojo_capability_;
 }
 
 #pragma mark - WebStateImpl implementation
@@ -427,17 +473,31 @@ void WebStateImpl::RealizedWebState::OnFaviconUrlUpdated(
 
 void WebStateImpl::RealizedWebState::CreateWebUI(const GURL& url) {
   if (HasWebUI()) {
-    if (web_ui_->GetController()->GetHost() == url.GetHost()) {
-      // Don't recreate webUI for the same host.
+    WebUIIOSController* controller = web_ui_->GetController();
+    if (controller && controller->GetHost() == url.GetHost() &&
+        HasMainFrameMojoCapability()) {
+      // Don't recreate WebUI for the same host.
       return;
     }
     ClearWebUI();
   }
+
+  // Stash any active standalone capability while attempting to construct a
+  // WebUI so a non-WebUI or unknown URL does not revoke it.
+  std::unique_ptr<MainFrameMojoCapability> previous_capability =
+      std::move(mojo_capability_);
+  mojo_capability_ = std::make_unique<MainFrameMojoCapability>(owner_);
   web_ui_ = CreateWebUIIOS(url);
+  if (!web_ui_) {
+    mojo_capability_ = std::move(previous_capability);
+  }
 }
 
 void WebStateImpl::RealizedWebState::ClearWebUI() {
-  web_ui_.reset();
+  if (!web_ui_) {
+    return;
+  }
+  RevokeMainFrameMojoCapability();
 }
 
 bool WebStateImpl::RealizedWebState::HasWebUI() const {
@@ -911,7 +971,7 @@ void WebStateImpl::RealizedWebState::DidChangeVisibleSecurityState() {
 
 WebState::InterfaceBinder*
 WebStateImpl::RealizedWebState::GetInterfaceBinderForMainFrame() {
-  return &interface_binder_;
+  return mojo_capability_ ? mojo_capability_->interface_binder() : nullptr;
 }
 
 bool WebStateImpl::RealizedWebState::HasOpener() const {
@@ -1144,13 +1204,12 @@ std::unique_ptr<WebUIIOS> WebStateImpl::RealizedWebState::CreateWebUIIOS(
     return nullptr;
   }
   std::unique_ptr<WebUIIOS> web_ui = std::make_unique<WebUIIOSImpl>(owner_);
-  auto controller = factory->CreateWebUIIOSControllerForURL(web_ui.get(), url);
+  std::unique_ptr<WebUIIOSController> controller =
+      factory->CreateWebUIIOSControllerForURL(web_ui.get(), url);
   if (!controller) {
     return nullptr;
   }
-
   web_ui->SetController(std::move(controller));
-
   return web_ui;
 }
 

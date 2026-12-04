@@ -886,7 +886,10 @@ void WebStateImpl::DidChangeVisibleSecurityState() {
 
 WebState::InterfaceBinder* WebStateImpl::GetInterfaceBinderForMainFrame() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return RealizedState()->GetInterfaceBinderForMainFrame();
+  if (pimpl_) [[likely]] {
+    return pimpl_->GetInterfaceBinderForMainFrame();
+  }
+  return nullptr;
 }
 
 bool WebStateImpl::HasOpener() const {

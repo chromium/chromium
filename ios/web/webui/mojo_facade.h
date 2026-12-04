@@ -66,6 +66,8 @@ class MojoFacade : public web::WebStateObserver,
 
   // Connects to specified Mojo interface. Returns MojoResult as a number
   // (MOJO_RESULT_OK on success, MOJO_RESULT_INVALID_ARGUMENT on failure).
+  // Returns MOJO_RESULT_FAILED_PRECONDITION if no main-frame `InterfaceBinder`
+  // is active.
   // `args` is a dictionary with the following keys:
   //   - "interfaceName" (a string representing an interface name);
   //   - "requestHandle" (a number representing MojoHandle of the interface

@@ -62,10 +62,6 @@ MojoFacade::MojoFacade(WebState* web_state) : web_state_(web_state) {
       web_state_->GetPageWorldWebFramesManager()->GetMainWebFrame();
   if (main_frame) {
     main_frame_ = main_frame->AsWeakPtr();
-    if (!web_state_->IsLoading() && web_state_->GetInterfaceBinderForMainFrame()
-                                        ->HasRegisteredInterfaces()) {
-      AwaitNextMessage();
-    }
   }
 }
 
@@ -250,7 +246,13 @@ base::Value MojoFacade::HandleMojoBindInterface(const base::DictValue& args) {
     return base::Value(static_cast<int>(MOJO_RESULT_INVALID_ARGUMENT));
   }
 
-  web_state_->GetInterfaceBinderForMainFrame()->BindInterface(
+  WebState::InterfaceBinder* interface_binder =
+      web_state_->GetInterfaceBinderForMainFrame();
+  if (!interface_binder) {
+    return base::Value(static_cast<int>(MOJO_RESULT_FAILED_PRECONDITION));
+  }
+
+  interface_binder->BindInterface(
       mojo::GenericPendingReceiver(*interface_name, std::move(pipe)));
   return base::Value(static_cast<int>(MOJO_RESULT_OK));
 }
@@ -504,9 +506,14 @@ void MojoFacade::PageLoaded(WebState* web_state,
                             PageLoadCompletionStatus load_completion_status) {
   DCHECK_CURRENTLY_ON(WebThread::UI);
   DCHECK_EQ(web_state_, web_state);
-  if (load_completion_status == PageLoadCompletionStatus::SUCCESS &&
-      GetMainWebFrame() &&
-      web_state_->GetInterfaceBinderForMainFrame()->HasRegisteredInterfaces()) {
+  if (load_completion_status != PageLoadCompletionStatus::SUCCESS ||
+      !GetMainWebFrame()) {
+    return;
+  }
+
+  WebState::InterfaceBinder* interface_binder =
+      web_state_->GetInterfaceBinderForMainFrame();
+  if (interface_binder && interface_binder->HasRegisteredInterfaces()) {
     AwaitNextMessage();
   }
 }

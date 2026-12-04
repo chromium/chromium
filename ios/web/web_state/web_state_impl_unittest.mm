@@ -42,6 +42,10 @@
 #import "ios/web/public/ui/java_script_dialog_presenter.h"
 #import "ios/web/public/web_state_delegate.h"
 #import "ios/web/public/web_state_observer.h"
+#import "ios/web/public/webui/web_ui_ios.h"
+#import "ios/web/public/webui/web_ui_ios_controller.h"
+#import "ios/web/public/webui/web_ui_ios_controller_factory.h"
+#import "ios/web/test/test_url_constants.h"
 #import "ios/web/test/web_test_with_web_state_impl.h"
 #import "ios/web/web_state/ui/crw_web_controller.h"
 #import "ios/web/web_state/web_state_policy_decider_test_util.h"
@@ -1364,6 +1368,136 @@ TEST_F(WebStateImplTest, RequestPermissionsInsecureOrigin) {
 
   EXPECT_EQ(result_decision, WKPermissionDecisionDeny);
   EXPECT_FALSE(delegate.last_requested_permissions());
+}
+
+namespace {
+
+// Test WebUI controller that registers a Mojo interface in its constructor and
+// removes it in its destructor.
+class TestInterfaceBinderWebUIController : public WebUIIOSController {
+ public:
+  TestInterfaceBinderWebUIController(WebUIIOS* web_ui, const std::string& host)
+      : WebUIIOSController(web_ui, host) {
+    WebState::InterfaceBinder* binder =
+        web_ui->GetWebState()->GetInterfaceBinderForMainFrame();
+    EXPECT_NE(nullptr, binder);
+    if (binder) {
+      binder->AddInterface("TestInterface", base::DoNothing());
+    }
+  }
+
+  ~TestInterfaceBinderWebUIController() override {
+    WebState::InterfaceBinder* binder =
+        web_ui()->GetWebState()->GetInterfaceBinderForMainFrame();
+    EXPECT_NE(nullptr, binder);
+    if (binder) {
+      binder->RemoveInterface("TestInterface");
+    }
+  }
+};
+
+// Test WebUI controller factory for `InterfaceBinder` lifetime tests.
+// Automatically registers itself on construction and deregisters on
+// destruction.
+class TestInterfaceBinderWebUIFactory : public WebUIIOSControllerFactory {
+ public:
+  TestInterfaceBinderWebUIFactory() {
+    WebUIIOSControllerFactory::RegisterFactory(this);
+  }
+
+  TestInterfaceBinderWebUIFactory(const TestInterfaceBinderWebUIFactory&) =
+      delete;
+  TestInterfaceBinderWebUIFactory& operator=(
+      const TestInterfaceBinderWebUIFactory&) = delete;
+
+  ~TestInterfaceBinderWebUIFactory() override {
+    WebUIIOSControllerFactory::DeregisterFactory(this);
+  }
+
+  std::unique_ptr<WebUIIOSController> CreateWebUIIOSControllerForURL(
+      WebUIIOS* web_ui,
+      const GURL& url) const override {
+    if (!url.SchemeIs(kTestWebUIScheme) || url.GetHost() == "unknown") {
+      return nullptr;
+    }
+    return std::make_unique<TestInterfaceBinderWebUIController>(web_ui,
+                                                                url.GetHost());
+  }
+
+  NSInteger GetErrorCodeForWebUIURL(const GURL& url) const override {
+    return (url.SchemeIs(kTestWebUIScheme) && url.GetHost() != "unknown")
+               ? 0
+               : NSURLErrorUnsupportedURL;
+  }
+};
+
+}  // namespace
+
+// Tests that `GetInterfaceBinderForMainFrame()` returns `nullptr` on unrealized
+// and regular-web `WebState`s without forcing realization, and scopes the
+// binder lifetime to the active WebUI instance.
+TEST_F(WebStateImplTest, InterfaceBinderScopedToWebUILifetime) {
+  // Unrealized `WebState` returns `nullptr` without forcing realization.
+  proto::WebStateStorage storage;
+  proto::WebStateMetadataStorage metadata;
+  std::unique_ptr<WebStateImpl> unrealized_web_state = CreateWebStateImpl(
+      GetBrowserState(), WebStateID::NewUnique(), metadata,
+      base::ReturnValueOnce(std::make_optional(std::move(storage))),
+      base::ReturnValueOnce<NSData*>(nil));
+  ASSERT_FALSE(unrealized_web_state->IsRealized());
+  EXPECT_EQ(nullptr, unrealized_web_state->GetInterfaceBinderForMainFrame());
+  EXPECT_FALSE(unrealized_web_state->IsRealized());
+
+  // Regular realized `WebState` returns `nullptr` when no WebUI is active.
+  std::unique_ptr<WebStateImpl> web_state =
+      CreateWebStateImpl(WebState::CreateParams(GetBrowserState()));
+  EXPECT_EQ(nullptr, web_state->GetInterfaceBinderForMainFrame());
+
+  TestInterfaceBinderWebUIFactory factory;
+
+  // Unknown host returns null controller and leaves binder `nullptr`.
+  web_state->CreateWebUI(GURL("testwebui://unknown/"));
+  EXPECT_FALSE(web_state->HasWebUI());
+  EXPECT_EQ(nullptr, web_state->GetInterfaceBinderForMainFrame());
+
+  // Valid host creates WebUI and registers an interface on its binder. Add a
+  // second interface that is never explicitly removed to verify teardown clears
+  // all bindings.
+  web_state->CreateWebUI(GURL("testwebui://host1/"));
+  ASSERT_TRUE(web_state->HasWebUI());
+  WebState::InterfaceBinder* binder1 =
+      web_state->GetInterfaceBinderForMainFrame();
+  ASSERT_NE(nullptr, binder1);
+  EXPECT_TRUE(binder1->HasRegisteredInterfaces());
+  binder1->AddInterface("LeakedInterface", base::DoNothing());
+
+  // Clearing WebUI runs the controller destructor (which calls
+  // `RemoveInterface()` without null dereference) and destroys the binder.
+  web_state->ClearWebUI();
+  EXPECT_FALSE(web_state->HasWebUI());
+  EXPECT_EQ(nullptr, web_state->GetInterfaceBinderForMainFrame());
+
+  // Re-creating WebUI gets a fresh binder with no leaked bindings from `host1`.
+  web_state->CreateWebUI(GURL("testwebui://host2/"));
+  ASSERT_TRUE(web_state->HasWebUI());
+  WebState::InterfaceBinder* binder2 =
+      web_state->GetInterfaceBinderForMainFrame();
+  ASSERT_NE(nullptr, binder2);
+  EXPECT_TRUE(binder2->HasRegisteredInterfaces());
+
+  // Removing `host2`'s interface leaves `HasRegisteredInterfaces()` false,
+  // confirming `"LeakedInterface"` did not survive from `host1`.
+  binder2->RemoveInterface("TestInterface");
+  EXPECT_FALSE(binder2->HasRegisteredInterfaces());
+
+  web_state->ClearWebUI();
+  EXPECT_EQ(nullptr, web_state->GetInterfaceBinderForMainFrame());
+
+  // Creating a WebUI and destroying the `WebState` directly also tears down
+  // cleanly while the controller calls `RemoveInterface()` in its destructor.
+  web_state->CreateWebUI(GURL("testwebui://host3/"));
+  ASSERT_NE(nullptr, web_state->GetInterfaceBinderForMainFrame());
+  web_state.reset();
 }
 
 }  // namespace web

@@ -16,10 +16,10 @@
 #import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
 #import "ios/web/public/web_client.h"
+#import "ios/web/public/web_state.h"
 #import "ios/web/public/webui/web_ui_ios_controller.h"
 #import "ios/web/public/webui/web_ui_ios_controller_factory.h"
 #import "ios/web/public/webui/web_ui_ios_message_handler.h"
-#import "ios/web/webui/mojo_facade.h"
 #import "ios/web/webui/url_data_manager_ios_backend.h"
 
 using web::WebUIIOSController;
@@ -42,13 +42,9 @@ std::u16string WebUIIOS::GetJavascriptCall(
   return base::ASCIIToUTF16(function_name) + u'(' + parameters + u");";
 }
 
-WebUIIOSImpl::WebUIIOSImpl(WebState* web_state)
-    : mojo_facade_(std::make_unique<MojoFacade>(web_state)),
-      web_state_(web_state) {}
+WebUIIOSImpl::WebUIIOSImpl(WebState* web_state) : web_state_(web_state) {}
 
-WebUIIOSImpl::~WebUIIOSImpl() {
-  controller_.reset();
-}
+WebUIIOSImpl::~WebUIIOSImpl() = default;
 
 // WebUIIOSImpl, public:
 // ----------------------------------------------------------

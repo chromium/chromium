@@ -12,12 +12,9 @@
 
 #import "base/memory/raw_ptr.h"
 #include "base/values.h"
-#import "ios/web/public/web_state.h"
 #include "ios/web/public/webui/web_ui_ios.h"
 
 namespace web {
-
-class MojoFacade;
 
 class WebUIIOSImpl : public web::WebUIIOS {
  public:
@@ -51,16 +48,17 @@ class WebUIIOSImpl : public web::WebUIIOS {
   // Executes JavaScript asynchronously on the page.
   void ExecuteJavascript(const std::u16string& javascript);
 
+  // `web_state_` must be declared before `handlers_` and `controller_` so it
+  // outlives those members during teardown (e.g., when controllers or handlers
+  // access `GetWebState()` in their destructors).
+
+  // Non-owning pointer to the WebState this WebUIIOS is associated with.
+  raw_ptr<WebState> web_state_;
+
   // A map of message name -> message handling callback.
   using MessageCallbackMap =
       std::map<std::string, MessageCallback, std::less<>>;
   MessageCallbackMap message_callbacks_;
-
-  // `MojoFacade` object for a WebState presenting a WebUI page.
-  std::unique_ptr<MojoFacade> mojo_facade_;
-
-  // Non-owning pointer to the WebState this WebUIIOS is associated with.
-  raw_ptr<WebState> web_state_;
 
   // A list of WebUIIOSMessageHandlers owned by this WebUIIOS implementation.
   std::vector<std::unique_ptr<WebUIIOSMessageHandler>> handlers_;

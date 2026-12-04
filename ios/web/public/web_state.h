@@ -476,6 +476,9 @@ class WebState : public base::SupportsUserData {
   //      the security state (e.g. a non-secure form element is edited).
   virtual void DidChangeVisibleSecurityState() = 0;
 
+  // Returns the `InterfaceBinder` for the main frame when a main-frame Mojo
+  // capability is active (for example, while a WebUI is active), or `nullptr`
+  // otherwise. Does not force realization on an unrealized `WebState`.
   virtual InterfaceBinder* GetInterfaceBinderForMainFrame();
 
   // Whether this WebState was created with an opener.

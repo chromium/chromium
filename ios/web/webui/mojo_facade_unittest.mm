@@ -44,11 +44,16 @@ id GetObject(const std::string& json) {
 
 class FakeWebStateWithInterfaceBinder : public FakeWebState {
  public:
+  void set_has_interface_binder(bool has_interface_binder) {
+    has_interface_binder_ = has_interface_binder;
+  }
+
   InterfaceBinder* GetInterfaceBinderForMainFrame() override {
-    return &interface_binder_;
+    return has_interface_binder_ ? &interface_binder_ : nullptr;
   }
 
  private:
+  bool has_interface_binder_ = true;
   InterfaceBinder interface_binder_{this};
 };
 
@@ -73,6 +78,11 @@ class MojoFacadeTest : public WebTest {
   FakeWebFrame* main_frame() { return main_frame_; }
   MojoFacade* facade() { return facade_.get(); }
   FakeWebStateWithInterfaceBinder& web_state() { return web_state_; }
+
+  void RecreateFacade() {
+    facade_.reset();
+    facade_ = std::make_unique<MojoFacade>(&web_state_);
+  }
 
   std::string HandleMessage(const base::DictValue& message) {
     base::test::TestFuture<int, std::string> future;
@@ -405,6 +415,38 @@ TEST_F(MojoFacadeTest, SameDocumentNavigationPreservesPipesAndWatchers) {
   WriteMessage(handle1, "QUJDRA==");  // "ABCD" in base-64
 
   CloseHandle(handle0);
+  CloseHandle(handle1);
+}
+
+// Tests that `MojoFacade` handles a `nullptr` `InterfaceBinder` safely in
+// `PageLoaded()` and `HandleMojoBindInterface()`.
+TEST_F(MojoFacadeTest, NullInterfaceBinderHandledSafely) {
+  web_state().set_has_interface_binder(false);
+  RecreateFacade();
+  EXPECT_TRUE(main_frame()->GetLastJavaScriptCall().empty());
+
+  // `PageLoaded()` must not crash or poll when binder is `nullptr`.
+  web_state().OnPageLoaded(PageLoadCompletionStatus::SUCCESS);
+  EXPECT_TRUE(main_frame()->GetLastJavaScriptCall().empty());
+
+  // Create a message pipe and attempt `Mojo.bindInterface` with a `nullptr`
+  // binder.
+  uint32_t handle0 = 0;
+  uint32_t handle1 = 0;
+  CreateMessagePipe(&handle0, &handle1);
+
+  base::DictValue bind;
+  bind.Set("name", "Mojo.bindInterface");
+  base::DictValue bind_args;
+  bind_args.Set("interfaceName", "FakeInterface");
+  bind_args.Set("requestHandle", static_cast<int>(handle0));
+  bind.Set("args", std::move(bind_args));
+
+  std::string response = HandleMessage(bind);
+  unsigned result = 0u;
+  EXPECT_TRUE(base::StringToUint(response, &result));
+  EXPECT_EQ(static_cast<unsigned>(MOJO_RESULT_FAILED_PRECONDITION), result);
+
   CloseHandle(handle1);
 }
 

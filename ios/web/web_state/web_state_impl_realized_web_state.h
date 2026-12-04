@@ -109,6 +109,17 @@ class WebStateImpl::RealizedWebState final : public NavigationManagerDelegate {
   void SetWebViewNavigationProxyForTesting(
       id<CRWWebViewNavigationProxy> web_view);
 
+  // Grants a main-frame Mojo capability (`InterfaceBinder` and `MojoFacade`),
+  // clearing any active WebUI and replacing any existing grant.
+  void GrantMainFrameMojoCapability();
+
+  // Revokes any active main-frame Mojo capability, destroying any active WebUI
+  // first so its controller destructor still sees a valid `InterfaceBinder`.
+  void RevokeMainFrameMojoCapability();
+
+  // Returns true if a main-frame Mojo capability is currently active.
+  bool HasMainFrameMojoCapability() const;
+
   // WebStateImpl:
   CRWWebController* GetWebController();
   void SetWebController(CRWWebController* web_controller);
@@ -256,11 +267,15 @@ class WebStateImpl::RealizedWebState final : public NavigationManagerDelegate {
   GURL GetCurrentURL() const override;
 
  private:
+  // Owns the active main-frame Mojo `InterfaceBinder` and `MojoFacade` while a
+  // main-frame Mojo capability is granted for this WebState.
+  class MainFrameMojoCapability;
+
   // Class storing metadata needed while the navigation history restoration
   // is in progress. The instance is deleted when the restoration completes.
   class PendingSession;
 
-  // Creates a WebUIIOS object for `url` that is owned by the called. Returns
+  // Creates a WebUIIOS object for `url` that is owned by the caller. Returns
   // nullptr if `url` does not correspond to a WebUI page.
   std::unique_ptr<WebUIIOS> CreateWebUIIOS(const GURL& url);
 
@@ -285,10 +300,6 @@ class WebStateImpl::RealizedWebState final : public NavigationManagerDelegate {
   // Owner. Never null. Owns this object.
   const raw_ptr<WebStateImpl> owner_;
 
-  // The InterfaceBinder exposed by WebStateImpl. Used to handle Mojo
-  // interface requests from the main frame.
-  InterfaceBinder interface_binder_;
-
   // Delegate, not owned by this object.
   raw_ptr<WebStateDelegate> delegate_ = nullptr;
 
@@ -304,6 +315,12 @@ class WebStateImpl::RealizedWebState final : public NavigationManagerDelegate {
   // The SessionCertificatePolicyCacheImpl that stores the certificate policy
   // information for this WebStateImpl.
   std::unique_ptr<SessionCertificatePolicyCacheImpl> certificate_policy_cache_;
+
+  // Active main-frame Mojo capability (`InterfaceBinder` and `MojoFacade`)
+  // when granted for the current page, or nullptr otherwise. Declared before
+  // `web_ui_` so it outlives `web_ui_` during teardown (controllers may remove
+  // Mojo interfaces in their destructors).
+  std::unique_ptr<MainFrameMojoCapability> mojo_capability_;
 
   // `WebUIIOS` object for the current page if it is a WebUI page that
   // uses the web-based WebUI framework, or nullptr otherwise.
