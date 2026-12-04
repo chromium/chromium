@@ -6,18 +6,23 @@
 
 #include "chrome/browser/download/bubble/download_bubble_ui_controller.h"
 #include "chrome/browser/download/download_item_model.h"
+#include "chrome/browser/download/offline_item_model.h"
+#include "chrome/browser/download/offline_item_model_manager_factory.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/browser/ui/views/download/bubble/download_bubble_navigation_handler.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "chrome/test/views/chrome_views_test_base.h"
+#include "components/download/public/common/download_danger_type.h"
 #include "components/download/public/common/mock_download_item.h"
+#include "components/offline_items_collection/core/offline_item.h"
 #include "components/vector_icons/vector_icons.h"
 #include "content/public/browser/download_item_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/accelerators/accelerator.h"
+#include "ui/base/clipboard/clipboard_format_type.h"
 #include "ui/base/clipboard/test/clipboard_test_util.h"
 #include "ui/base/clipboard/test/test_clipboard.h"
 #include "ui/base/ui_base_features.h"
@@ -38,6 +43,40 @@ using ::testing::ReturnRef;
 using ::testing::ReturnRefOfCopy;
 
 constexpr int kTimeSinceDownloadCompletedUpdateSeconds = 60;
+
+ui::Accelerator GetCopyAccelerator() {
+#if BUILDFLAG(IS_MAC)
+  constexpr int kModifiers = ui::EF_COMMAND_DOWN;
+#else
+  constexpr int kModifiers = ui::EF_CONTROL_DOWN;
+#endif
+  return ui::Accelerator(ui::VKEY_C, kModifiers);
+}
+
+base::FilePath GetAbsoluteTestFilePath() {
+#if BUILDFLAG(IS_WIN)
+  return base::FilePath(FILE_PATH_LITERAL("C:\\test.exe"));
+#else
+  return base::FilePath(FILE_PATH_LITERAL("/test.exe"));
+#endif
+}
+
+class ScopedTestClipboard {
+ public:
+  ScopedTestClipboard()
+      : clipboard_(ui::TestClipboard::CreateForCurrentThread()) {}
+  ScopedTestClipboard(const ScopedTestClipboard&) = delete;
+  ScopedTestClipboard& operator=(const ScopedTestClipboard&) = delete;
+  ~ScopedTestClipboard() {
+    clipboard_ = nullptr;
+    ui::Clipboard::DestroyClipboardForCurrentThread();
+  }
+
+  ui::TestClipboard* get() const { return clipboard_; }
+
+ private:
+  raw_ptr<ui::TestClipboard> clipboard_ = nullptr;
+};
 
 class MockDownloadBubbleNavigationHandler
     : public DownloadBubbleNavigationHandler {
@@ -127,32 +166,121 @@ class DownloadBubbleRowViewTest : public ChromeViewsTestBase {
 };
 
 TEST_F(DownloadBubbleRowViewTest, CopyAcceleratorCopiesFile) {
-#if BUILDFLAG(IS_WIN)
-  base::FilePath target_path(FILE_PATH_LITERAL("\\test.exe"));
-#else
-  base::FilePath target_path(FILE_PATH_LITERAL("/test.exe"));
-#endif
+  const base::FilePath target_path = GetAbsoluteTestFilePath();
   ON_CALL(*download_item(), GetState())
       .WillByDefault(Return(download::DownloadItem::COMPLETE));
   ON_CALL(*download_item(), GetTargetFilePath())
       .WillByDefault(ReturnRefOfCopy(target_path));
 
-  ui::TestClipboard* clipboard = ui::TestClipboard::CreateForCurrentThread();
+  ScopedTestClipboard clipboard;
 
-#if BUILDFLAG(IS_MAC)
-  int modifiers = ui::EF_COMMAND_DOWN;
-#else
-  int modifiers = ui::EF_CONTROL_DOWN;
-#endif
-  ui::Accelerator accelerator(ui::VKEY_C, modifiers);
-
-  row_view()->AcceleratorPressed(accelerator);
+  EXPECT_TRUE(row_view()->AcceleratorPressed(GetCopyAccelerator()));
   std::vector<ui::FileInfo> filenames = ui::clipboard_test_util::ReadFilenames(
-      clipboard, ui::ClipboardBuffer::kCopyPaste, nullptr);
+      clipboard.get(), ui::ClipboardBuffer::kCopyPaste, nullptr);
   ASSERT_EQ(filenames.size(), 1u);
   EXPECT_EQ(filenames[0].path, target_path);
+}
 
-  clipboard->DestroyClipboardForCurrentThread();
+TEST_F(DownloadBubbleRowViewTest,
+       CopyAcceleratorIgnoresOfflineItemWithEmptyPath) {
+  offline_items_collection::OfflineItem offline_item;
+  offline_item.id =
+      offline_items_collection::ContentId("background_fetch", "id");
+  offline_item.state = offline_items_collection::OfflineItemState::COMPLETE;
+  offline_item.title = "Invoice.pdf";
+
+  const int bubble_width = ChromeLayoutProvider::Get()->GetDistanceMetric(
+      views::DISTANCE_BUBBLE_PREFERRED_WIDTH);
+  DownloadBubbleRowViewInfo offline_info(OfflineItemModel::Wrap(
+      OfflineItemModelManagerFactory::GetForBrowserContext(profile_),
+      offline_item,
+      std::make_unique<DownloadUIModel::BubbleStatusTextBuilder>()));
+  DownloadBubbleRowView offline_row_view(
+      offline_info, bubble_controller_->GetWeakPtr(),
+      navigation_handler_->GetWeakPtr(), nullptr, bubble_width);
+
+  ScopedTestClipboard clipboard;
+
+  EXPECT_FALSE(offline_row_view.AcceleratorPressed(GetCopyAccelerator()));
+  EXPECT_FALSE(ui::clipboard_test_util::IsFormatAvailable(
+      clipboard.get(), ui::ClipboardFormatType::FilenamesType(),
+      ui::ClipboardBuffer::kCopyPaste, nullptr));
+  EXPECT_TRUE(ui::clipboard_test_util::ReadFilenames(
+                  clipboard.get(), ui::ClipboardBuffer::kCopyPaste, nullptr)
+                  .empty());
+}
+
+TEST_F(DownloadBubbleRowViewTest,
+       CopyAcceleratorIgnoresOfflineItemWithAbsolutePath) {
+  offline_items_collection::OfflineItem offline_item;
+  offline_item.id =
+      offline_items_collection::ContentId("background_fetch", "id_with_path");
+  offline_item.state = offline_items_collection::OfflineItemState::COMPLETE;
+  offline_item.title = "Invoice.pdf";
+  offline_item.file_path = GetAbsoluteTestFilePath();
+
+  const int bubble_width = ChromeLayoutProvider::Get()->GetDistanceMetric(
+      views::DISTANCE_BUBBLE_PREFERRED_WIDTH);
+  DownloadBubbleRowViewInfo offline_info(OfflineItemModel::Wrap(
+      OfflineItemModelManagerFactory::GetForBrowserContext(profile_),
+      offline_item,
+      std::make_unique<DownloadUIModel::BubbleStatusTextBuilder>()));
+  DownloadBubbleRowView offline_row_view(
+      offline_info, bubble_controller_->GetWeakPtr(),
+      navigation_handler_->GetWeakPtr(), nullptr, bubble_width);
+
+  ScopedTestClipboard clipboard;
+
+  EXPECT_FALSE(offline_row_view.AcceleratorPressed(GetCopyAccelerator()));
+  EXPECT_FALSE(ui::clipboard_test_util::IsFormatAvailable(
+      clipboard.get(), ui::ClipboardFormatType::FilenamesType(),
+      ui::ClipboardBuffer::kCopyPaste, nullptr));
+}
+
+TEST_F(DownloadBubbleRowViewTest, CopyAcceleratorIgnoresEmptyTargetPath) {
+  ON_CALL(*download_item(), GetState())
+      .WillByDefault(Return(download::DownloadItem::COMPLETE));
+  ON_CALL(*download_item(), GetTargetFilePath())
+      .WillByDefault(ReturnRefOfCopy(base::FilePath()));
+
+  ScopedTestClipboard clipboard;
+
+  EXPECT_FALSE(row_view()->AcceleratorPressed(GetCopyAccelerator()));
+  EXPECT_FALSE(ui::clipboard_test_util::IsFormatAvailable(
+      clipboard.get(), ui::ClipboardFormatType::FilenamesType(),
+      ui::ClipboardBuffer::kCopyPaste, nullptr));
+}
+
+TEST_F(DownloadBubbleRowViewTest, CopyAcceleratorIgnoresRelativeTargetPath) {
+  ON_CALL(*download_item(), GetState())
+      .WillByDefault(Return(download::DownloadItem::COMPLETE));
+  ON_CALL(*download_item(), GetTargetFilePath())
+      .WillByDefault(
+          ReturnRefOfCopy(base::FilePath(FILE_PATH_LITERAL("test.exe"))));
+
+  ScopedTestClipboard clipboard;
+
+  EXPECT_FALSE(row_view()->AcceleratorPressed(GetCopyAccelerator()));
+  EXPECT_FALSE(ui::clipboard_test_util::IsFormatAvailable(
+      clipboard.get(), ui::ClipboardFormatType::FilenamesType(),
+      ui::ClipboardBuffer::kCopyPaste, nullptr));
+}
+
+TEST_F(DownloadBubbleRowViewTest, CopyAcceleratorIgnoresDangerousDownload) {
+  ON_CALL(*download_item(), GetState())
+      .WillByDefault(Return(download::DownloadItem::COMPLETE));
+  ON_CALL(*download_item(), GetTargetFilePath())
+      .WillByDefault(ReturnRefOfCopy(GetAbsoluteTestFilePath()));
+  ON_CALL(*download_item(), GetDangerType())
+      .WillByDefault(Return(download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE));
+  ON_CALL(*download_item(), IsDangerous()).WillByDefault(Return(true));
+
+  ScopedTestClipboard clipboard;
+
+  EXPECT_FALSE(row_view()->AcceleratorPressed(GetCopyAccelerator()));
+  EXPECT_FALSE(ui::clipboard_test_util::IsFormatAvailable(
+      clipboard.get(), ui::ClipboardFormatType::FilenamesType(),
+      ui::ClipboardBuffer::kCopyPaste, nullptr));
 }
 
 TEST_F(DownloadBubbleRowViewTest, UpdateTimeFromCompletedDownload) {

@@ -942,7 +942,16 @@ void DownloadBubbleRowView::UpdateStatusText() {
 
 bool DownloadBubbleRowView::AcceleratorPressed(
     const ui::Accelerator& accelerator) {
-  if (info_->model()->GetState() != download::DownloadItem::COMPLETE) {
+  if (info_->mode() != download::DownloadItemMode::kNormal ||
+      info_->model()->GetState() != download::DownloadItem::COMPLETE ||
+      !info_->model()->GetDownloadItem()) {
+    return false;
+  }
+
+  // `IsAbsolute()` is also false for empty paths, preventing
+  // `FileInfosToURIList()` from serializing an empty path as `file:///`.
+  const base::FilePath target_path = info_->model()->GetTargetFilePath();
+  if (!target_path.IsAbsolute()) {
     return false;
   }
 
@@ -962,8 +971,7 @@ bool DownloadBubbleRowView::AcceleratorPressed(
 
   ui::ScopedClipboardWriter scw(ui::ClipboardBuffer::kCopyPaste);
   std::string uri_list = ui::FileInfosToURIList(
-      {ui::FileInfo(info_->model()->GetTargetFilePath(),
-                    info_->model()->GetFileNameToReportUser())});
+      {ui::FileInfo(target_path, info_->model()->GetFileNameToReportUser())});
   scw.WriteFilenames(uri_list);
   return true;
 }
