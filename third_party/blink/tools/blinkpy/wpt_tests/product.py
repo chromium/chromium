@@ -282,8 +282,6 @@ class ChromeAndroidBase(Product):
                 'stable',
                 '--adb',
                 self.adb_binary,
-                '--package',
-                'TrichromeChromeGoogle6432',
             ]
         )
         try:
