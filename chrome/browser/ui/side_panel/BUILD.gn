@@ -143,6 +143,7 @@ source_set("unit_tests") {
     sources += [
       "side_panel_metrics_unittest.cc",
       "side_panel_prefs_unittest.cc",
+      "side_panel_registry_unittest.cc",
     ]
     deps += [
       ":side_panel_views_dependent",
@@ -150,6 +151,7 @@ source_set("unit_tests") {
       "//chrome/common:constants",
       "//components/prefs",
       "//components/sync_preferences:test_support",
+      "//ui/views",
     ]
   }
 }

@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <variant>
 
-#include "base/auto_reset.h"
 #include "base/containers/unique_ptr_adapters.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -66,14 +65,17 @@ SidePanelEntry* SidePanelRegistry::GetEntryForKey(
 }
 
 void SidePanelRegistry::ResetActiveEntry() {
-  active_entry_.reset();
+  active_entry_ = nullptr;
 }
 
 void SidePanelRegistry::ClearCachedEntryViews(bool include_active_entry) {
-  for (auto const& entry : entries_) {
-    if (include_active_entry || !active_entry_.has_value() ||
-        entry.get() != active_entry_.value()) {
-      entry.get()->ClearCachedView();
+  // Extract views before destroying them so re-entrant calls during teardown
+  // cannot invalidate iteration over `entries_`.
+  std::vector<SidePanelNativeView> views_to_destroy;
+  views_to_destroy.reserve(entries_.size());
+  for (const auto& entry : entries_) {
+    if (include_active_entry || entry.get() != active_entry_.get()) {
+      views_to_destroy.push_back(std::move(entry->CachedView()));
     }
   }
 }
@@ -91,24 +93,22 @@ bool SidePanelRegistry::Register(std::unique_ptr<SidePanelEntry> entry) {
   return true;
 }
 
-bool SidePanelRegistry::Deregister(const SidePanelEntry::Key& key) {
+bool SidePanelRegistry::Deregister(SidePanelEntry::Key key) {
   auto* entry = GetEntryForKey(key);
 
   // An observer can trigger this to be called while a deregister for the key
   // is ongoing. An example is an observer listening to `OnSidePanelDidClose()`
   // since a sidepanel can be closed during the deregistering process.
-  if (!entry || (deregistering_entry_key_.has_value() &&
-                 deregistering_entry_key_.value() == key)) {
+  if (!entry || std::ranges::contains(deregistering_entry_keys_, key)) {
     return false;
   }
 
-  base::AutoReset<std::optional<SidePanelEntryKey>> deregistering_entry_key(
-      &deregistering_entry_key_, key);
+  deregistering_entry_keys_.push_back(key);
 
   entry->RemoveObserver(this);
   entry->set_scope(nullptr);
-  if (active_entry_.has_value() && entry == active_entry_.value()) {
-    active_entry_.reset();
+  if (active_entry_ == entry) {
+    active_entry_ = nullptr;
   }
 
   const bool for_tab = get_scope_type() == SidePanelEntryScope::ScopeType::kTab;
@@ -135,11 +135,19 @@ bool SidePanelRegistry::Deregister(const SidePanelEntry::Key& key) {
     }
   }
 
+  // Extract before destroying so the entry is detached from `entries_` before
+  // its destructor runs and `active_entry_` cannot dangle during teardown.
+  std::unique_ptr<SidePanelEntry> removed_entry;
   auto it = std::find_if(entries_.begin(), entries_.end(),
                          base::MatchesUniquePtr(entry));
   if (it != entries_.end()) {
+    removed_entry = std::move(*it);
     entries_.erase(it);
   }
+  if (removed_entry && active_entry_ == removed_entry.get()) {
+    active_entry_ = nullptr;
+  }
+  std::erase(deregistering_entry_keys_, key);
   return true;
 }
 
@@ -148,7 +156,8 @@ void SidePanelRegistry::SetActiveEntry(SidePanelEntry* entry) {
 }
 
 std::optional<SidePanelEntry*> SidePanelRegistry::GetActiveEntry() {
-  return active_entry_;
+  return active_entry_ ? std::optional<SidePanelEntry*>(active_entry_.get())
+                       : std::nullopt;
 }
 
 void SidePanelRegistry::OnEntryShown(SidePanelEntry* entry) {
