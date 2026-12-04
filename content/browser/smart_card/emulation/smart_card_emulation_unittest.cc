@@ -116,7 +116,11 @@ class MockSmartCardEmulationManager : public SmartCardEmulationManager {
                device::mojom::SmartCardTransaction::EndTransactionCallback),
               (override));
 
-  MOCK_METHOD(void, OnReleaseContext, (uint32_t), (override));
+  MOCK_METHOD(void,
+              OnReleaseContext,
+              (uint32_t,
+               base::OnceCallback<void(device::mojom::SmartCardResultPtr)>),
+              (override));
 
   base::WeakPtr<MockSmartCardEmulationManager> GetWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
@@ -193,7 +197,7 @@ class EmulatedSmartCardContextTest
   }
 
   void ExpectContextRelease() {
-    EXPECT_CALL(*manager(), OnReleaseContext(context_id)).Times(1);
+    EXPECT_CALL(*manager(), OnReleaseContext(context_id, _)).Times(1);
   }
 
  protected:

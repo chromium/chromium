@@ -480,17 +480,10 @@ SmartCardEmulationHandler::CompleteEstablishContext(
   ASSIGN_OR_RETURN(auto req,
                    TakePendingRequest<PendingCreateContext>(request_id));
 
-  auto context_impl = std::make_unique<EmulatedSmartCardContext>(
-      weak_ptr_factory_.GetWeakPtr(), context_id);
-
-  mojo::PendingRemote<device::mojom::SmartCardContext> remote;
-
-  mojo::MakeSelfOwnedReceiver(std::move(context_impl),
-                              remote.InitWithNewPipeAndPassReceiver());
-
   std::move(req.callback())
       .Run(device::mojom::SmartCardCreateContextResult::NewContext(
-          std::move(remote)));
+          EmulatedSmartCardContext::Create(weak_ptr_factory_.GetWeakPtr(),
+                                           context_id)));
   return base::ok();
 }
 
@@ -588,7 +581,11 @@ SmartCardEmulationHandler::CompletePlainResult(const std::string& request_id) {
 base::expected<void, std::string>
 SmartCardEmulationHandler::CompleteReleaseContext(
     const std::string& request_id) {
-  RETURN_IF_ERROR(TakePendingRequest<PendingReleaseContext>(request_id));
+  ASSIGN_OR_RETURN(auto req,
+                   TakePendingRequest<PendingReleaseContext>(request_id));
+  std::move(req.callback())
+      .Run(device::mojom::SmartCardResult::NewSuccess(
+          device::mojom::SmartCardSuccess::kOk));
   return base::ok();
 }
 
@@ -867,9 +864,11 @@ void SmartCardEmulationHandler::OnEndTransaction(
                                      ToProtocolDisposition(disposition));
 }
 
-void SmartCardEmulationHandler::OnReleaseContext(uint32_t context_id) {
+void SmartCardEmulationHandler::OnReleaseContext(
+    uint32_t context_id,
+    base::OnceCallback<void(device::mojom::SmartCardResultPtr)> callback) {
   std::string request_id = GenerateRequestId();
-  AddPendingRequest(request_id, PendingReleaseContext());
+  AddPendingRequest(request_id, PendingReleaseContext(std::move(callback)));
   frontend_->ReleaseContextRequested(request_id, context_id);
 }
 

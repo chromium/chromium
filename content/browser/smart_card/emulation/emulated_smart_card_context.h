@@ -6,6 +6,7 @@
 #define CONTENT_BROWSER_SMART_CARD_EMULATION_EMULATED_SMART_CARD_CONTEXT_H_
 
 #include "base/memory/weak_ptr.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "services/device/public/mojom/smart_card.mojom.h"
 
 namespace content {
@@ -18,6 +19,11 @@ class SmartCardEmulationManager;
 // and forwards them to the SmartCardEmulationManager.
 class EmulatedSmartCardContext : public device::mojom::SmartCardContext {
  public:
+  // Creates a context that is owned by the pipe of the returned remote.
+  static mojo::PendingRemote<device::mojom::SmartCardContext> Create(
+      base::WeakPtr<SmartCardEmulationManager> manager,
+      uint32_t id);
+
   EmulatedSmartCardContext(base::WeakPtr<SmartCardEmulationManager> manager,
                            uint32_t id);
 

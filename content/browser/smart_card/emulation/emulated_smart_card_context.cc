@@ -4,7 +4,12 @@
 
 #include "content/browser/smart_card/emulation/emulated_smart_card_context.h"
 
+#include <memory>
+#include <utility>
+
+#include "base/functional/callback_helpers.h"
 #include "content/browser/smart_card/emulation/smart_card_emulation_manager.h"
+#include "mojo/public/cpp/bindings/self_owned_receiver.h"
 
 namespace content {
 
@@ -19,6 +24,19 @@ using device::mojom::SmartCardSuccess;
 
 }  // namespace
 
+// static
+mojo::PendingRemote<device::mojom::SmartCardContext>
+EmulatedSmartCardContext::Create(
+    base::WeakPtr<SmartCardEmulationManager> manager,
+    uint32_t id) {
+  auto context_impl =
+      std::make_unique<EmulatedSmartCardContext>(std::move(manager), id);
+  mojo::PendingRemote<device::mojom::SmartCardContext> remote;
+  mojo::MakeSelfOwnedReceiver(std::move(context_impl),
+                              remote.InitWithNewPipeAndPassReceiver());
+  return remote;
+}
+
 EmulatedSmartCardContext::EmulatedSmartCardContext(
     base::WeakPtr<SmartCardEmulationManager> manager,
     uint32_t id)
@@ -26,7 +44,7 @@ EmulatedSmartCardContext::EmulatedSmartCardContext(
 
 EmulatedSmartCardContext::~EmulatedSmartCardContext() {
   if (manager_) {
-    manager_->OnReleaseContext(id_);
+    manager_->OnReleaseContext(id_, base::DoNothing());
   }
 }
 
