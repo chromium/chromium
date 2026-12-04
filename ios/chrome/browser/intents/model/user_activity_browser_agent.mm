@@ -238,12 +238,8 @@ BOOL UserActivityBrowserAgent::ContinueUserActivity(
 
     if ([intent.url isKindOfClass:[NSURL class]]) {
       // Old intent version where `url` is of type NSURL rather than an array.
-      GURL webpage_GURL(
-          net::GURLWithNSURL(base::apple::ObjCCastStrict<NSURL>(intent.url)));
-      if (!webpage_GURL.is_valid()) {
-        return NO;
-      }
-      urls.push_back(webpage_GURL);
+      urls = CreateGURLVectorFromIntentURLs(
+          @[ base::apple::ObjCCastStrict<NSURL>(intent.url) ]);
     } else if ([intent.url isKindOfClass:[NSArray class]] &&
                intent.url.count > 0) {
       urls = CreateGURLVectorFromIntentURLs(intent.url);
