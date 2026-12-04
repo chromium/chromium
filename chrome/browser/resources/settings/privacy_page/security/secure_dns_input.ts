@@ -99,11 +99,13 @@ export class SecureDnsInputElement extends CrLitElement {
     const valid = await this.browserProxy_.isValidConfig(valueToValidate);
     const successfulProbe =
         valid && (await this.browserProxy_.probeConfig(valueToValidate));
+    if (valueToValidate !== this.value) {
+      return;
+    }
     // If there was an invalid template or no template can successfully
     // answer a probe query, show an error as long as the input field value
-    // hasn't changed and is non-empty.
-    if (valueToValidate === this.value && this.value !== '' &&
-        !successfulProbe) {
+    // is non-empty.
+    if (this.value !== '' && !successfulProbe) {
       this.errorText_ = loadTimeData.getString(
           valid ? 'secureDnsCustomConnectionError' :
                   'secureDnsCustomFormatError');

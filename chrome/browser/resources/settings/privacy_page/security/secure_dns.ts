@@ -349,7 +349,8 @@ export class SettingsSecureDnsElement extends SettingsSecureDnsElementBase {
    */
   protected onSecureDnsInputValueUpdate_(
       event: CustomEvent<{text: string, isValid: boolean}>) {
-    if (event.detail.isValid) {
+    if (event.detail.isValid && this.$.secureDnsToggle.checked &&
+        this.$.resolverSelect.value === SecureDnsResolverType.CUSTOM) {
       this.updateDnsPrefs_(SecureDnsMode.SECURE, event.detail.text);
     }
   }

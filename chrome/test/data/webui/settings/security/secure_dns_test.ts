@@ -11,6 +11,7 @@
 import 'chrome://settings/lazy_load.js';
 
 import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import type {CrCollapseElement, SecureDnsInputElement, SettingsSecureDnsElement, SettingsToggleButtonElement} from 'chrome://settings/lazy_load.js';
 import {SecureDnsResolverType} from 'chrome://settings/lazy_load.js';
 import type {ResolverOption} from 'chrome://settings/settings.js';
@@ -110,6 +111,36 @@ suite('SettingsSecureDnsInput', function() {
     await microtasksFinished();
     assertFalse(testElement.$.input.invalid);
     assertEquals(invalidEntry, testElement.value);
+  });
+
+  test('SecureDnsInputIgnoresStaleValidation', async function() {
+    testBrowserProxy.setIsValidConfigResult(validSuccessEntry, true);
+    const probeResolver = new PromiseResolver<boolean>();
+    const probeCalled = new PromiseResolver<string>();
+    testBrowserProxy.probeConfig = (entry: string) => {
+      probeCalled.resolve(entry);
+      return probeResolver.promise;
+    };
+
+    const emittedUpdates: Array<{isValid: boolean, text: string}> = [];
+    testElement.addEventListener('value-update', (event: Event) => {
+      emittedUpdates.push(
+          (event as CustomEvent<{isValid: boolean, text: string}>).detail);
+    });
+
+    testElement.value = validSuccessEntry;
+    const validatePromise = testElement.validate();
+    assertEquals(validSuccessEntry, await probeCalled.promise);
+    assertEquals(0, emittedUpdates.length);
+
+    // Edit the value while the earlier probe is still pending.
+    testElement.value = validFailEntry;
+    probeResolver.resolve(true);
+    await validatePromise;
+    await microtasksFinished();
+
+    assertEquals(0, emittedUpdates.length);
+    assertFalse(testElement.$.input.invalid);
   });
 });
 
@@ -313,5 +344,101 @@ suite('SettingsSecureDns', function() {
     assertFalse(
         secureDnsToggle.shadowRoot.querySelector('cr-policy-pref-indicator')!
             .shadowRoot.querySelector('cr-tooltip-icon')!.hidden);
+  });
+
+  test('StaleCustomProbeDoesNotOverrideToggleOff', async function() {
+    const customEntry = 'https://example.server/dns-query';
+    webUIListenerCallback('secure-dns-setting-changed', {
+      mode: SecureDnsMode.SECURE,
+      config: 'https://initial.server/dns-query',
+      managementMode: SecureDnsUiManagementMode.NO_OVERRIDE,
+      showOptions: true,
+    });
+    await microtasksFinished();
+    assertTrue(secureDnsToggle.checked);
+    assertEquals(
+        SecureDnsResolverType.CUSTOM, testElement.$.resolverSelect.value);
+
+    testBrowserProxy.setIsValidConfigResult(customEntry, true);
+    const probeResolver = new PromiseResolver<boolean>();
+    const probeCalled = new PromiseResolver<string>();
+    testBrowserProxy.probeConfig = (entry: string) => {
+      probeCalled.resolve(entry);
+      return probeResolver.promise;
+    };
+
+    testElement.$.secureDnsInput.value = customEntry;
+    const validatePromise = testElement.$.secureDnsInput.validate();
+    assertEquals(customEntry, await probeCalled.promise);
+
+    // Turn Secure DNS off before the pending probe finishes.
+    secureDnsToggle.click();
+    await microtasksFinished();
+    assertFalse(secureDnsToggle.checked);
+    assertEquals(
+        SecureDnsMode.OFF,
+        PrefService.getInstance().getPref('dns_over_https.mode').value);
+    assertEquals(
+        '',
+        PrefService.getInstance().getPref('dns_over_https.templates').value);
+
+    probeResolver.resolve(true);
+    await validatePromise;
+    await microtasksFinished();
+
+    assertEquals(
+        SecureDnsMode.OFF,
+        PrefService.getInstance().getPref('dns_over_https.mode').value);
+    assertEquals(
+        '',
+        PrefService.getInstance().getPref('dns_over_https.templates').value);
+  });
+
+  test('StaleCustomProbeDoesNotOverrideAutomatic', async function() {
+    const customEntry = 'https://example.server/dns-query';
+    webUIListenerCallback('secure-dns-setting-changed', {
+      mode: SecureDnsMode.SECURE,
+      config: 'https://initial.server/dns-query',
+      managementMode: SecureDnsUiManagementMode.NO_OVERRIDE,
+      showOptions: true,
+    });
+    await microtasksFinished();
+    assertTrue(secureDnsToggle.checked);
+    assertEquals(
+        SecureDnsResolverType.CUSTOM, testElement.$.resolverSelect.value);
+
+    testBrowserProxy.setIsValidConfigResult(customEntry, true);
+    const probeResolver = new PromiseResolver<boolean>();
+    const probeCalled = new PromiseResolver<string>();
+    testBrowserProxy.probeConfig = (entry: string) => {
+      probeCalled.resolve(entry);
+      return probeResolver.promise;
+    };
+
+    testElement.$.secureDnsInput.value = customEntry;
+    const validatePromise = testElement.$.secureDnsInput.validate();
+    assertEquals(customEntry, await probeCalled.promise);
+
+    // Switch back to Automatic before the pending probe finishes.
+    testElement.$.resolverSelect.value = SecureDnsResolverType.AUTOMATIC;
+    testElement.$.resolverSelect.dispatchEvent(new Event('change'));
+    await microtasksFinished();
+    assertEquals(
+        SecureDnsMode.AUTOMATIC,
+        PrefService.getInstance().getPref('dns_over_https.mode').value);
+    assertEquals(
+        '',
+        PrefService.getInstance().getPref('dns_over_https.templates').value);
+
+    probeResolver.resolve(true);
+    await validatePromise;
+    await microtasksFinished();
+
+    assertEquals(
+        SecureDnsMode.AUTOMATIC,
+        PrefService.getInstance().getPref('dns_over_https.mode').value);
+    assertEquals(
+        '',
+        PrefService.getInstance().getPref('dns_over_https.templates').value);
   });
 });
