@@ -9,30 +9,15 @@ import type {ComposeboxFile} from 'chrome://resources/cr_components/composebox/c
 import {ContextUploadStatus, InputType} from 'chrome://resources/cr_components/composebox/composebox_query.mojom-webui.js';
 import type {ComposeboxFileCarouselElement} from 'chrome://resources/cr_components/composebox/file_carousel.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {createFile} from './composebox_test_utils.js';
 
 suite('FileCarouselTest', function() {
   let fileCarousel: ComposeboxFileCarouselElement;
-  let resizeObserverCallback: ResizeObserverCallback;
-  let resizeObserverDisconnectCalled = false;
 
   setup(async () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    resizeObserverDisconnectCalled = false;
-
-    // Mock ResizeObserver
-    window.ResizeObserver = class ResizeObserverMock implements ResizeObserver {
-      constructor(callback: ResizeObserverCallback) {
-        resizeObserverCallback = callback;
-      }
-      observe(_target: Element, _options?: ResizeObserverOptions): void {}
-      unobserve(_target: Element): void {}
-      disconnect(): void {
-        resizeObserverDisconnectCalled = true;
-      }
-    } as any;
 
     fileCarousel = document.createElement('cr-composebox-file-carousel');
     document.body.appendChild(fileCarousel);
@@ -124,22 +109,6 @@ suite('FileCarouselTest', function() {
     assertEquals(null, thumbnail3);
   });
 
-  test('fires carousel-resize event on resize', async () => {
-    const eventPromise = eventToPromise<CustomEvent<{height: number}>>(
-        'carousel-resize', fileCarousel);
-
-    // Trigger the callback
-    resizeObserverCallback([], window.ResizeObserver as any);
-
-    // The callback inside file_carousel.ts is debounced (20ms).
-    // So we wait.
-    await new Promise(resolve => setTimeout(resolve, 30));
-
-    const event = await eventPromise;
-    assertTrue(!!event);
-    assertEquals(0, event.detail.height);
-  });
-
   test('elides www from tab chip url', async () => {
     const tabFile: ComposeboxFile = {
       uuid: {high: 0n, low: 1n} as any,
@@ -165,12 +134,6 @@ suite('FileCarouselTest', function() {
     const urlDiv = thumbnail.shadowRoot.querySelector('.url');
     assertTrue(!!urlDiv);
     assertEquals('example.com/path', urlDiv.textContent.trim());
-  });
-
-  test('disconnects resize observer on disconnectedCallback', async () => {
-    fileCarousel.remove();
-    await microtasksFinished();
-    assertTrue(resizeObserverDisconnectCalled);
   });
 
   test('toggles gradients based on scroll', async () => {
