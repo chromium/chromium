@@ -52,6 +52,10 @@ TipIdentifier TipIdentifierForOutputLabel(std::string_view label) {
     return TipIdentifier::kNTPCustomization;
   }
 
+  if (label == kGeminiEphemeralModule) {
+    return TipIdentifier::kGemini;
+  }
+
   return TipIdentifier::kUnknown;
 }
 
@@ -78,6 +82,8 @@ std::optional<std::string_view> OutputLabelForTipIdentifier(
       return kTipsNotificationsEphemeralModule;
     case TipIdentifier::kNTPCustomization:
       return kNTPCustomizationEphemeralModule;
+    case TipIdentifier::kGemini:
+      return kGeminiEphemeralModule;
     case TipIdentifier::kUnknown:
       return std::nullopt;
   }

@@ -28135,6 +28135,7 @@ Called by update_net_error_codes.py.-->
   <int value="8" label="NTPTheme"/>
   <int value="9" label="TipsNotifications"/>
   <int value="10" label="NTPCustomization"/>
+  <int value="11" label="Gemini"/>
 </enum>
 
 <!-- LINT.ThenChange(/components/segmentation_platform/embedder/home_modules/tips_manager/constants.h:TipIdentifier) -->

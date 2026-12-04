@@ -97,6 +97,10 @@ void AddCardForTip(TipIdentifier tip,
       }
       break;
     }
+    case TipIdentifier::kGemini: {
+      // TODO(crbug.com/590071937): Add `GeminiEphemeralModule` card.
+      break;
+    }
   }
 }
 

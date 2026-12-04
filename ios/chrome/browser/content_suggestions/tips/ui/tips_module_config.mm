@@ -72,6 +72,9 @@ NSString* const kTipsNotificationsAccessibilityID =
 NSString* const kNTPCustomizationAccessibilityID =
     @"kNTPCustomizationAccessibilityID";
 
+// Accessibility ID for the Gemini tip.
+NSString* const kGeminiAccessibilityID = @"kGeminiAccessibilityID";
+
 // Constants for the default badge shape configuration (circle).
 const CGFloat kDefaultBadgeSize = 20;
 
@@ -119,6 +122,9 @@ Symbol SymbolForTip(TipIdentifier tip) {
         return SymbolMoon;
       }
       return SymbolSwitch2;
+    case TipIdentifier::kGemini:
+      // TODO(crbug.com/590071937): Replace with the Gemini tip icon/symbol.
+      return SymbolListBulletClipboard;
   }
 }
 
@@ -223,6 +229,9 @@ std::optional<Symbol> GetBadgeSymbolConfigForTip(TipIdentifier tip,
       return GetNSString(IDS_IOS_MAGIC_STACK_TIP_NTP_THEME_TITLE);
     case TipIdentifier::kTipsNotifications:
       return GetNSString(IDS_IOS_MAGIC_STACK_TIP_TIPS_NOTIFICATION_TITLE);
+    case TipIdentifier::kGemini:
+      // TODO(crbug.com/590071937): Replace with the Gemini tip title string.
+      return @"";
   }
 }
 
@@ -252,6 +261,10 @@ std::optional<Symbol> GetBadgeSymbolConfigForTip(TipIdentifier tip,
       return GetNSString(IDS_IOS_MAGIC_STACK_TIP_TIPS_NOTIFICATION_DESCIPTION);
     case TipIdentifier::kNTPCustomization:
       return GetNSString(IDS_IOS_MAGIC_STACK_TIP_NTP_CUSTOMIZATION_DESCRIPTION);
+    case TipIdentifier::kGemini:
+      // TODO(crbug.com/590071937): Replace with the Gemini tip description
+      // string.
+      return @"";
   }
 }
 
@@ -283,6 +296,8 @@ std::optional<Symbol> GetBadgeSymbolConfigForTip(TipIdentifier tip,
       return kTipsNotificationsAccessibilityID;
     case TipIdentifier::kNTPCustomization:
       return kNTPCustomizationAccessibilityID;
+    case TipIdentifier::kGemini:
+      return kGeminiAccessibilityID;
   }
 }
 

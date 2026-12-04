@@ -50,6 +50,11 @@ inline constexpr char kNotOptInTipsNotifications[] =
 inline constexpr char kTipsOptInPromptNotReceivedRecently[] =
     "tips_opt_in_prompt_not_received_recently";
 inline constexpr char kNeverCustomizeNTP[] = "never_customize_ntp";
+inline constexpr char kGeminiLocationEligible[] = "gemini_location_eligible";
+inline constexpr char kGeminiAccountAndPolicyEligible[] =
+    "gemini_account_and_policy_eligible";
+inline constexpr char kGeminiNotUsedRecently[] = "gemini_not_used_recently";
+inline constexpr char kAIModeNotUsedRecently[] = "ai_mode_not_used_recently";
 
 // Input Context keys for emphemeral android modules.
 const char kIsUserSignedIn[] = "is_user_signed_in";
@@ -113,6 +118,7 @@ inline constexpr char kTipsNotificationsEphemeralModule[] =
     "tips_notifications_ephemeral_module";
 inline constexpr char kNTPCustomizationEphemeralModule[] =
     "ntp_customization_ephemeral_module";
+inline constexpr char kGeminiEphemeralModule[] = "gemini_ephemeral_module";
 
 // Variation labels for emphemeral IOS modules.
 // Lens variation labels

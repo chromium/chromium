@@ -31,6 +31,8 @@ std::string NameForTipIdentifier(TipIdentifier tip) {
       return "TipsNotifications";
     case TipIdentifier::kNTPCustomization:
       return "NTPCustomization";
+    case TipIdentifier::kGemini:
+      return "Gemini";
   }
 }
 // LINT.ThenChange(/components/segmentation_platform/embedder/home_modules/tips_manager/constants.h:TipIdentifier)
@@ -59,6 +61,8 @@ TipIdentifier TipIdentifierForName(std::string_view name) {
     return TipIdentifier::kTipsNotifications;
   } else if (name == "NTPCustomization") {
     return TipIdentifier::kNTPCustomization;
+  } else if (name == "Gemini") {
+    return TipIdentifier::kGemini;
   } else {
     return TipIdentifier::kUnknown;  // Default to unknown if not found.
   }

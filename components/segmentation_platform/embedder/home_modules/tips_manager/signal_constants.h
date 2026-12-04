@@ -58,6 +58,12 @@ inline constexpr char kTipsNotificationOptInPromptReceived[] =
 // User customized their NTP.
 inline constexpr char kNTPCustomized[] = "NTPCustomized";
 
+// User has used Gemini in Chrome (Helios).
+inline constexpr char kGeminiUsed[] = "GeminiUsed";
+
+// User has used AI Mode (AIM).
+inline constexpr char kAIModeUsed[] = "AIModeUsed";
+
 // LINT.ThenChange(//components/segmentation_platform/embedder/home_modules/tips_manager/signal_constants.h:signal_registrations)
 
 // LINT.IfChange(signal_registrations)
@@ -73,6 +79,8 @@ inline constexpr auto kProfileSignalNames =
         signals::kUsedPasswordAutofill,
         signals::kNTPBackgroundSelected,
         signals::kNTPCustomized,
+        signals::kGeminiUsed,
+        signals::kAIModeUsed,
     });
 
 // Tips signals related to the device or application itself. These

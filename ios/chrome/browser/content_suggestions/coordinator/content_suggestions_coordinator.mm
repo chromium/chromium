@@ -918,6 +918,10 @@ using segmentation_platform::TipIdentifier;
                                                        scrollToBottom:YES];
       break;
     }
+    case TipIdentifier::kGemini: {
+      // TODO(crbug.com/590071937): Route tap to the Gemini entry flow.
+      break;
+    }
   }
 }
 

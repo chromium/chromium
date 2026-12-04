@@ -42,7 +42,9 @@ enum class TipIdentifier {
   kTipsNotifications = 9,
   // Tip promoting NTP customization.
   kNTPCustomization = 10,
-  kMaxValue = kNTPCustomization,
+  // Tip promoting Gemini in Chrome.
+  kGemini = 11,
+  kMaxValue = kGemini,
 };
 // LINT.ThenChange(/components/segmentation_platform/embedder/home_modules/tips_manager/constants.cc:NameForTipIdentifier)
 

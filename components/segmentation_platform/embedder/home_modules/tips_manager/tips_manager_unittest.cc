@@ -249,6 +249,61 @@ TEST_F(TipsManagerTest, WasSignalFiredWithinReturnsFalseForUnfiredSignal) {
                                      base::Minutes(1)));  // Within 1 minute
 }
 
+// Tests that `NotifySignal()` and `WasSignalFiredWithin()` record `kGeminiUsed`
+// and `kAIModeUsed` as profile-scoped signals.
+TEST_F(TipsManagerTest, GeminiAndAIModeSignalsAreProfileScoped) {
+  CreateTipsManager();
+
+  EXPECT_FALSE(manager_->WasSignalFiredWithin(
+      tips_manager::signals::kGeminiUsed, base::Days(30)));
+  EXPECT_FALSE(manager_->WasSignalFiredWithin(
+      tips_manager::signals::kAIModeUsed, base::Days(30)));
+
+  EXPECT_TRUE(manager_->NotifySignal(tips_manager::signals::kGeminiUsed));
+  EXPECT_TRUE(manager_->NotifySignal(tips_manager::signals::kAIModeUsed));
+
+  EXPECT_TRUE(SignalHasExpectedCount(tips_manager::signals::kGeminiUsed, 1,
+                                     &profile_pref_service_));
+  EXPECT_FALSE(SignalHasExpectedCount(tips_manager::signals::kGeminiUsed, 1,
+                                      &local_pref_service_));
+  EXPECT_TRUE(SignalHasExpectedCount(tips_manager::signals::kAIModeUsed, 1,
+                                     &profile_pref_service_));
+  EXPECT_FALSE(SignalHasExpectedCount(tips_manager::signals::kAIModeUsed, 1,
+                                      &local_pref_service_));
+
+  EXPECT_TRUE(manager_->WasSignalFiredWithin(tips_manager::signals::kGeminiUsed,
+                                             base::Days(30)));
+  EXPECT_TRUE(manager_->WasSignalFiredWithin(tips_manager::signals::kAIModeUsed,
+                                             base::Days(30)));
+
+  // Move both signals past the 30-day recency window and verify they expire.
+  ScopedDictPrefUpdate update(&profile_pref_service_, kTipsSignalHistory);
+  base::DictValue* gemini_history =
+      update->FindDict(tips_manager::signals::kGeminiUsed);
+  ASSERT_TRUE(gemini_history);
+  gemini_history->Set(kLastObservedTime,
+                      base::TimeToValue(base::Time::Now() - base::Days(31)));
+  base::DictValue* ai_mode_history =
+      update->FindDict(tips_manager::signals::kAIModeUsed);
+  ASSERT_TRUE(ai_mode_history);
+  ai_mode_history->Set(kLastObservedTime,
+                       base::TimeToValue(base::Time::Now() - base::Days(31)));
+
+  EXPECT_FALSE(manager_->WasSignalFiredWithin(
+      tips_manager::signals::kGeminiUsed, base::Days(30)));
+  EXPECT_FALSE(manager_->WasSignalFiredWithin(
+      tips_manager::signals::kAIModeUsed, base::Days(30)));
+}
+
+// Tests that `NameForTipIdentifier()` and `TipIdentifierForName()` round-trip
+// `TipIdentifier::kGemini`.
+TEST_F(TipsManagerTest, GeminiTipIdentifierNameRoundTrip) {
+  EXPECT_EQ("Gemini", NameForTipIdentifier(TipIdentifier::kGemini));
+  EXPECT_EQ(TipIdentifier::kGemini, TipIdentifierForName("Gemini"));
+  EXPECT_EQ(TipIdentifier::kGemini,
+            TipIdentifierForName(NameForTipIdentifier(TipIdentifier::kGemini)));
+}
+
 }  // namespace
 
 }  // namespace segmentation_platform
