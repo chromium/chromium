@@ -11,3 +11,13 @@ include_rules = [
   "+ios/chrome/browser/share_kit/model",
   # keep-sorted end
 ]
+
+specific_include_rules = {
+  "tab_strip_context_menu_helper_unittest\\.mm": [
+    "+components/collaboration/test_support",
+    "+components/keyed_service/core/keyed_service.h",
+    "+components/saved_tab_groups/public",
+    "+components/saved_tab_groups/test_support",
+    "+components/sync/base/collaboration_id.h",
+  ],
+}

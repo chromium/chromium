@@ -12,8 +12,6 @@
 #import "base/memory/weak_ptr.h"
 
 class TabGroup;
-enum class TabGroupActionType;
-@class TabGroupItem;
 @class TabStripLastTabDraggedAlertCommand;
 @class TabSwitcherItem;
 
@@ -49,12 +47,6 @@ class WebStateID;
                                       tabID:(web::WebStateID)itemID
                                     closing:(BOOL)closing;
 
-// Displays a confirmation dialog anchoring to `sourceView` to confirm that
-// selected `groupItem` is going to take an `actionType`.
-- (void)showTabGroupConfirmationForAction:(TabGroupActionType)actionType
-                                groupItem:(TabGroupItem*)tabGroupItem
-                               sourceView:(UIView*)sourceView;
-
 // Displays a snackbar after closing tab groups locally.
 - (void)showTabStripTabGroupSnackbarAfterClosingGroups:
     (int)numberOfClosedGroups;
@@ -67,11 +59,6 @@ class WebStateID;
 
 // Shows the recent activity for the shared group.
 - (void)showRecentActivityForTabGroup:(base::WeakPtr<const TabGroup>)tabGroup;
-
-// Starts the leave or delete shared group flow.
-- (void)startLeaveOrDeleteSharedGroupItem:(TabGroupItem*)tabGroupItem
-                                forAction:(TabGroupActionType)actionType
-                               sourceView:(UIView*)sourceView;
 
 @end
 

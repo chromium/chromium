@@ -54,7 +54,6 @@
 #import "ios/chrome/browser/tab_switcher/tab_strip/ui/tab_strip_tab_item.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_collection_drag_drop_metrics.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_sync_service_observer_bridge.h"
-#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_action_type.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_item.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_snapshot_and_favicon_configurator.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_utils.h"
@@ -973,25 +972,6 @@ NSMutableArray<TabStripItemIdentifier*>* CreateItemIdentifiers(
   }
   base::RecordAction(base::UserMetricsAction("MobileTabStripNewTabInGroup"));
   [self insertAndActivateNewWebStateInGroup:tabGroupItem.tabGroup];
-}
-
-- (void)ungroupGroup:(TabGroupItem*)tabGroupItem
-          sourceView:(UIView*)sourceView {
-  // Show the confirmation dialog only when the tab group sync feature is
-  // enabled.
-  [_tabStripHandler
-      showTabGroupConfirmationForAction:TabGroupActionType::kUngroupTabGroup
-                              groupItem:tabGroupItem
-                             sourceView:sourceView];
-}
-
-- (void)deleteGroup:(TabGroupItem*)tabGroupItem sourceView:(UIView*)sourceView {
-  // Show the confirmation dialog only when the tab group sync feature is
-  // enabled.
-  [_tabStripHandler
-      showTabGroupConfirmationForAction:TabGroupActionType::kDeleteTabGroup
-                              groupItem:tabGroupItem
-                             sourceView:sourceView];
 }
 
 - (void)closeGroup:(TabGroupItem*)tabGroupItem {

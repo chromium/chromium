@@ -7,6 +7,7 @@ source_set("context_menu") {
     "tab_strip_context_menu_helper.h",
     "tab_strip_context_menu_helper.mm",
     "tab_strip_context_menu_provider.h",
+    "tab_strip_group_action_commands.h",
   ]
   deps = [
     "//base",
@@ -30,5 +31,38 @@ source_set("context_menu") {
     "//ios/chrome/browser/tab_switcher/ui_bundled:items",
     "//ios/chrome/browser/tab_switcher/ui_bundled:tab_group_confirmation",
     "//url",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "tab_strip_context_menu_helper_unittest.mm" ]
+  deps = [
+    ":context_menu",
+    "//base",
+    "//components/collaboration:test_support",
+    "//components/data_sharing/public",
+    "//components/keyed_service/core",
+    "//components/saved_tab_groups/public",
+    "//components/saved_tab_groups/test_support",
+    "//components/sync/base",
+    "//components/tab_groups",
+    "//ios/chrome/app/strings",
+    "//ios/chrome/browser/collaboration/model",
+    "//ios/chrome/browser/menu/public",
+    "//ios/chrome/browser/saved_tab_groups/model",
+    "//ios/chrome/browser/shared/model/browser",
+    "//ios/chrome/browser/shared/model/browser/test:test_support",
+    "//ios/chrome/browser/shared/model/profile/test",
+    "//ios/chrome/browser/shared/model/web_state_list",
+    "//ios/chrome/browser/shared/model/web_state_list/test:test_support",
+    "//ios/chrome/browser/tab_switcher/ui_bundled:items",
+    "//ios/chrome/browser/tab_switcher/ui_bundled:tab_group_confirmation",
+    "//ios/chrome/test:test_support",
+    "//ios/web/public/test",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//third_party/ocmock",
+    "//ui/base",
   ]
 }

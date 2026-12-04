@@ -48,6 +48,7 @@
 #import "ios/chrome/browser/tab_switcher/tab_strip/coordinator/tab_strip_mediator.h"
 #import "ios/chrome/browser/tab_switcher/tab_strip/coordinator/tab_strip_mediator_delegate.h"
 #import "ios/chrome/browser/tab_switcher/tab_strip/ui/context_menu/tab_strip_context_menu_helper.h"
+#import "ios/chrome/browser/tab_switcher/tab_strip/ui/context_menu/tab_strip_group_action_commands.h"
 #import "ios/chrome/browser/tab_switcher/tab_strip/ui/swift.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/create_or_edit_tab_group_coordinator_delegate.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/create_tab_group_coordinator.h"
@@ -76,6 +77,7 @@ constexpr CGFloat kFacePileAvatarSize = 16;
 
 @interface TabStripCoordinator () <CreateOrEditTabGroupCoordinatorDelegate,
                                    TabStripCommands,
+                                   TabStripGroupActionCommands,
                                    TabStripMediatorDelegate>
 
 // Mediator for updating the TabStrip when the WebStateList changes.
@@ -165,6 +167,7 @@ constexpr CGFloat kFacePileAvatarSize = 16;
   self.contextMenuHelper.mutator = self.mediator;
   self.contextMenuHelper.handler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), TabStripCommands);
+  self.contextMenuHelper.tabStripGroupActionHandler = self;
   self.mediator.delegate = self;
 
   self.tabStripViewController.mutator = self.mediator;
@@ -317,29 +320,6 @@ constexpr CGFloat kFacePileAvatarSize = 16;
   [lastTabAlertHandler showLastTabInSharedGroupAlert:command];
 }
 
-- (void)showTabGroupConfirmationForAction:(TabGroupActionType)actionType
-                                groupItem:(TabGroupItem*)tabGroupItem
-                               sourceView:(UIView*)sourceView {
-  _tabGroupConfirmationCoordinator = [[TabGroupConfirmationCoordinator alloc]
-      initWithBaseViewController:self.baseViewController
-                         browser:self.browser
-                      actionType:actionType
-                      sourceView:sourceView];
-
-  __weak TabStripCoordinator* weakSelf = self;
-  _tabGroupConfirmationCoordinator.primaryAction = ^{
-    [weakSelf takeActionForActionType:actionType tabGroupItem:tabGroupItem];
-  };
-  _tabGroupConfirmationCoordinator.dismissAction = ^{
-    [weakSelf clearLeaveOrDeleteCompletion];
-  };
-  _tabGroupConfirmationCoordinator.tabGroupName = tabGroupItem.title;
-
-  [_tabGroupConfirmationCoordinator start];
-  self.tabStripViewController.tabGroupConfirmationHandler =
-      _tabGroupConfirmationCoordinator;
-}
-
 - (void)showTabStripTabGroupSnackbarAfterClosingGroups:
     (int)numberOfClosedGroups {
   if (self.profile->IsOffTheRecord()) {
@@ -391,50 +371,25 @@ constexpr CGFloat kFacePileAvatarSize = 16;
   [tabGroupsHandler showRecentActivityForGroup:tabGroup];
 }
 
-- (void)startLeaveOrDeleteSharedGroupItem:(TabGroupItem*)tabGroupItem
-                                forAction:(TabGroupActionType)actionType
-                               sourceView:(UIView*)sourceView {
-  __weak __typeof(self) weakSelf = self;
-  base::OnceCallback<void(ResultCallback)> completionCallback =
-      base::BindOnce(^(ResultCallback resultCallback) {
-        TabStripCoordinator* strongSelf = weakSelf;
-        if (!strongSelf) {
-          std::move(resultCallback)
-              .Run(CollaborationControllerDelegate::Outcome::kCancel);
-          return;
-        }
-        auto completionBlock = base::CallbackToBlock(std::move(resultCallback));
-        strongSelf.leaveOrDeleteCompletion =
-            ^(CollaborationControllerDelegate::Outcome outcome) {
-              completionBlock(outcome);
-            };
+#pragma mark - TabStripGroupActionCommands
 
-        [strongSelf showTabGroupConfirmationForAction:actionType
-                                            groupItem:tabGroupItem
-                                           sourceView:sourceView];
-      });
-
-  Browser* browser = self.browser;
-  collaboration::CollaborationService* collaborationService =
-      collaboration::CollaborationServiceFactory::GetForProfile(
-          browser->GetProfile());
-
-  const TabGroup* tabGroup = tabGroupItem.tabGroup;
-  if (!tabGroup || !collaborationService) {
-    return;
+- (void)requestTabGroupAction:(TabGroupActionType)actionType
+                    groupItem:(TabGroupItem*)tabGroupItem
+                   sourceView:(UIView*)sourceView {
+  switch (actionType) {
+    case TabGroupActionType::kUngroupTabGroup:
+    case TabGroupActionType::kDeleteTabGroup:
+      [self showTabGroupConfirmationForAction:actionType
+                                    groupItem:tabGroupItem
+                                   sourceView:sourceView];
+      break;
+    case TabGroupActionType::kLeaveSharedTabGroup:
+    case TabGroupActionType::kDeleteSharedTabGroup:
+      [self startLeaveOrDeleteSharedGroupItem:tabGroupItem
+                                    forAction:actionType
+                                   sourceView:sourceView];
+      break;
   }
-
-  std::unique_ptr<IOSCollaborationControllerDelegate> delegate =
-      std::make_unique<IOSCollaborationControllerDelegate>(
-          browser,
-          CreateControllerDelegateParamsFromProfile(
-              self.profile, self.baseViewController, FlowType::kLeaveOrDelete));
-  delegate->SetLeaveOrDeleteConfirmationCallback(std::move(completionCallback));
-
-  collaboration::CollaborationServiceLeaveOrDeleteEntryPoint entryPoint =
-      collaboration::CollaborationServiceLeaveOrDeleteEntryPoint::kUnknown;
-  collaborationService->StartLeaveOrDeleteFlow(
-      std::move(delegate), tabGroup->tab_group_id(), entryPoint);
 }
 
 #pragma mark - CreateOrEditTabGroupCoordinatorDelegate
@@ -481,6 +436,76 @@ constexpr CGFloat kFacePileAvatarSize = 16;
 }
 
 #pragma mark - Private
+
+// Displays a confirmation dialog anchored to `sourceView` to confirm that the
+// group of `tabGroupItem` is going to take an `actionType`.
+- (void)showTabGroupConfirmationForAction:(TabGroupActionType)actionType
+                                groupItem:(TabGroupItem*)tabGroupItem
+                               sourceView:(UIView*)sourceView {
+  _tabGroupConfirmationCoordinator = [[TabGroupConfirmationCoordinator alloc]
+      initWithBaseViewController:self.baseViewController
+                         browser:self.browser
+                      actionType:actionType
+                      sourceView:sourceView];
+
+  __weak TabStripCoordinator* weakSelf = self;
+  _tabGroupConfirmationCoordinator.primaryAction = ^{
+    [weakSelf takeActionForActionType:actionType tabGroupItem:tabGroupItem];
+  };
+  _tabGroupConfirmationCoordinator.dismissAction = ^{
+    [weakSelf clearLeaveOrDeleteCompletion];
+  };
+  _tabGroupConfirmationCoordinator.tabGroupName = tabGroupItem.title;
+
+  [_tabGroupConfirmationCoordinator start];
+  self.tabStripViewController.tabGroupConfirmationHandler =
+      _tabGroupConfirmationCoordinator;
+}
+
+// Starts the `CollaborationService` flow to leave or delete the shared group
+// of `tabGroupItem`.
+- (void)startLeaveOrDeleteSharedGroupItem:(TabGroupItem*)tabGroupItem
+                                forAction:(TabGroupActionType)actionType
+                               sourceView:(UIView*)sourceView {
+  __weak __typeof(self) weakSelf = self;
+  base::OnceCallback<void(ResultCallback)> completionCallback =
+      base::BindOnce(^(ResultCallback resultCallback) {
+        TabStripCoordinator* strongSelf = weakSelf;
+        if (!strongSelf) {
+          std::move(resultCallback)
+              .Run(CollaborationControllerDelegate::Outcome::kCancel);
+          return;
+        }
+        strongSelf.leaveOrDeleteCompletion =
+            base::CallbackToBlock(std::move(resultCallback));
+
+        [strongSelf showTabGroupConfirmationForAction:actionType
+                                            groupItem:tabGroupItem
+                                           sourceView:sourceView];
+      });
+
+  Browser* browser = self.browser;
+  collaboration::CollaborationService* collaborationService =
+      collaboration::CollaborationServiceFactory::GetForProfile(
+          browser->GetProfile());
+
+  const TabGroup* tabGroup = tabGroupItem.tabGroup;
+  if (!tabGroup || !collaborationService) {
+    return;
+  }
+
+  std::unique_ptr<IOSCollaborationControllerDelegate> delegate =
+      std::make_unique<IOSCollaborationControllerDelegate>(
+          browser,
+          CreateControllerDelegateParamsFromProfile(
+              self.profile, self.baseViewController, FlowType::kLeaveOrDelete));
+  delegate->SetLeaveOrDeleteConfirmationCallback(std::move(completionCallback));
+
+  collaboration::CollaborationServiceLeaveOrDeleteEntryPoint entryPoint =
+      collaboration::CollaborationServiceLeaveOrDeleteEntryPoint::kUnknown;
+  collaborationService->StartLeaveOrDeleteFlow(
+      std::move(delegate), tabGroup->tab_group_id(), entryPoint);
+}
 
 // Cancels the move of `tabID` by moving it back to its `originBrowser` and
 // `originIndex` and recreates a new group based on its original group's

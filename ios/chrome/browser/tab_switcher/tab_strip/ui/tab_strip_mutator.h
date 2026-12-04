@@ -51,15 +51,6 @@ class TabGroup;
 - (void)addNewTabInGroup:(TabGroupItem*)tabGroupItem
     NS_SWIFT_NAME(addNewTabInGroup(_:));
 
-/// Tells the receiver to ungroup the tabs in the group associated with
-/// `tabGroupItem`. `sourceView` is the view that the delete action originated
-/// from.
-- (void)ungroupGroup:(TabGroupItem*)tabGroupItem sourceView:(UIView*)sourceView;
-
-/// Tells the receiver to delete the group associated with `tabGroupItem`.
-/// `sourceView` is the view that the delete action originated from.
-- (void)deleteGroup:(TabGroupItem*)tabGroupItem sourceView:(UIView*)sourceView;
-
 /// Tells the receiver to close the group associated with `tabGroupItem`.
 - (void)closeGroup:(TabGroupItem*)tabGroupItem;
 

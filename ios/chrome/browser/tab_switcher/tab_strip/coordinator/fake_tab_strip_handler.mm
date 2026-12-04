@@ -36,11 +36,6 @@
                                     closing:(BOOL)closing {
 }
 
-- (void)showTabGroupConfirmationForAction:(TabGroupActionType)actionType
-                                groupItem:(TabGroupItem*)tabGroupItem
-                               sourceView:(UIView*)sourceView {
-}
-
 - (void)showTabStripTabGroupSnackbarAfterClosingGroups:
     (int)numberOfClosedGroups {
 }
@@ -52,11 +47,6 @@
 }
 
 - (void)showRecentActivityForTabGroup:(base::WeakPtr<const TabGroup>)tabGroup {
-}
-
-- (void)startLeaveOrDeleteSharedGroupItem:(TabGroupItem*)tabGroupItem
-                                forAction:(TabGroupActionType)actionType
-                               sourceView:(UIView*)sourceView {
 }
 
 @end
