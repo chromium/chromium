@@ -179,15 +179,16 @@ public class BookmarkSaveFlowTest {
     public void testBookmarkSaveFlow_improvedBookmarks_accountBookmarksEnabled()
             throws IOException {
         CriteriaHelper.pollUiThread(() -> mBookmarkModel.getAccountMobileFolderId() != null);
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    BookmarkId id = addBookmark("Test bookmark", new GURL("http://a.com"));
-                    mBookmarkSaveFlowCoordinator.show(id);
-                    return null;
-                });
-        mRenderTestRule.render(
-                mBookmarkSaveFlowCoordinator.getViewForTesting(),
-                "bookmark_save_flow_improved_account");
+        View view =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            BookmarkId id = addBookmark("Test bookmark", new GURL("http://a.com"));
+                            mBookmarkSaveFlowCoordinator.show(id);
+                            return mBookmarkSaveFlowCoordinator
+                                    .getViewForTesting()
+                                    .findViewById(R.id.container);
+                        });
+        mRenderTestRule.render(view, "bookmark_save_flow_improved_account");
     }
 
     @Test
@@ -209,19 +210,20 @@ public class BookmarkSaveFlowTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testBookmarkSaveFlow_BookmarkMoved() throws IOException {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    BookmarkId id = addBookmark("Test bookmark", new GURL("http://a.com"));
-                    mBookmarkSaveFlowCoordinator.show(
-                            id,
-                            /* fromExplicitTrackUi= */ false,
-                            /* wasBookmarkMoved= */ true,
-                            /* isNewBookmark= */ false);
-                    return null;
-                });
-        mRenderTestRule.render(
-                mBookmarkSaveFlowCoordinator.getViewForTesting(),
-                "bookmark_save_flow_bookmark_moved");
+        View view =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            BookmarkId id = addBookmark("Test bookmark", new GURL("http://a.com"));
+                            mBookmarkSaveFlowCoordinator.show(
+                                    id,
+                                    /* fromExplicitTrackUi= */ false,
+                                    /* wasBookmarkMoved= */ true,
+                                    /* isNewBookmark= */ false);
+                            return mBookmarkSaveFlowCoordinator
+                                    .getViewForTesting()
+                                    .findViewById(R.id.container);
+                        });
+        mRenderTestRule.render(view, "bookmark_save_flow_bookmark_moved");
     }
 
     @Test
@@ -295,9 +297,13 @@ public class BookmarkSaveFlowTest {
                     return toggle.isChecked();
                 });
 
-        mRenderTestRule.render(
-                mBookmarkSaveFlowCoordinator.getViewForTesting(),
-                "bookmark_save_flow_shopping_list_item_from_heuristic");
+        View view =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                mBookmarkSaveFlowCoordinator
+                                        .getViewForTesting()
+                                        .findViewById(R.id.container));
+        mRenderTestRule.render(view, "bookmark_save_flow_shopping_list_item_from_heuristic");
     }
 
     @Test
