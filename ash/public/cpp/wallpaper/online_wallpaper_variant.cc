@@ -4,12 +4,14 @@
 
 #include "ash/public/cpp/wallpaper/online_wallpaper_variant.h"
 
+#include "base/check.h"
+
 namespace ash {
 
 OnlineWallpaperVariant::OnlineWallpaperVariant(
     uint64_t in_asset_id,
     const GURL& in_raw_url,
-    backdrop::Image::ImageType in_type)
+    backdrop::Image_ImageType in_type)
     : asset_id(in_asset_id), raw_url(in_raw_url), type(in_type) {
   DCHECK(!raw_url.is_empty());
 }

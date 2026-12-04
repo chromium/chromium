@@ -8,6 +8,7 @@
 
 #include "ash/public/cpp/wallpaper/online_wallpaper_variant.h"
 #include "ash/wallpaper/wallpaper_constants.h"
+#include "ash/webui/personalization_app/proto/backdrop_wallpaper.pb.h"
 #include "base/containers/linear_find.h"
 
 namespace ash {

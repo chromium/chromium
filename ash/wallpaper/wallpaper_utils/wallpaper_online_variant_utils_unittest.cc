@@ -8,6 +8,7 @@
 
 #include "ash/public/cpp/schedule_enums.h"
 #include "ash/public/cpp/wallpaper/online_wallpaper_variant.h"
+#include "ash/webui/personalization_app/proto/backdrop_wallpaper.pb.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
