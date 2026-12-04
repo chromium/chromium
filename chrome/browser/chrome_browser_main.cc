@@ -218,6 +218,7 @@
 #include "components/headless/select_file_dialog/headless_select_file_dialog.h"
 #include "ui/base/pointer/touch_ui_controller.h"
 #include "ui/gfx/switches.h"
+#include "ui/shell_dialogs/select_file_dialog_factory.h"
 #endif
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
@@ -257,7 +258,6 @@
 #include "chrome/browser/win/browser_util.h"
 #include "chrome/browser/win/chrome_select_file_dialog_factory.h"
 #include "chrome/browser/win/parental_controls.h"
-#include "ui/shell_dialogs/select_file_dialog.h"
 
 #if BUILDFLAG(USE_BROWSER_SPELLCHECKER)
 #include "chrome/browser/spellchecker/spellcheck_factory.h"
@@ -1859,17 +1859,17 @@ int ChromeBrowserMainParts::PreMainMessageLoopRunImpl() {
     return ChromeBrowserMainPartsWin::HandleIconsCommands(
         *base::CommandLine::ForCurrentProcess());
   }
-
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<ChromeSelectFileDialogFactory>());
 #endif
 
-  // In headless mode provide alternate SelectFileDialog factory overriding
-  // any platform specific SelectFileDialog implementation that may have been
-  // set.
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
   if (headless::IsHeadlessMode()) {
-    headless::HeadlessSelectFileDialogFactory::SetUp();
+    select_file_dialog_factory_ =
+        std::make_unique<headless::HeadlessSelectFileDialogFactory>();
+#if BUILDFLAG(IS_WIN)
+  } else {
+    select_file_dialog_factory_ =
+        std::make_unique<ChromeSelectFileDialogFactory>();
+#endif
   }
 #endif
 

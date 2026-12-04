@@ -4,8 +4,27 @@
 
 #include "ui/shell_dialogs/select_file_dialog_factory.h"
 
-namespace ui {
+#include "base/check.h"
 
-SelectFileDialogFactory::~SelectFileDialogFactory() {}
+namespace ui {
+namespace {
+SelectFileDialogFactory* g_default_factory = nullptr;
+}  // namespace
+
+SelectFileDialogFactory::~SelectFileDialogFactory() {
+  if (g_default_factory == this) {
+    g_default_factory = nullptr;
+  }
+}
+
+void SelectFileDialogFactory::RegisterAsDefault() {
+  CHECK(!g_default_factory);
+  g_default_factory = this;
+}
+
+// static
+SelectFileDialogFactory* SelectFileDialogFactory::GetDefault() {
+  return g_default_factory;
+}
 
 }  // namespace ui

@@ -22,6 +22,7 @@ using SelectFileDialogCallback =
 class COMPONENT_EXPORT(HEADLESS) HeadlessSelectFileDialogFactory
     : public ui::SelectFileDialogFactory {
  public:
+  HeadlessSelectFileDialogFactory();
   HeadlessSelectFileDialogFactory(const HeadlessSelectFileDialogFactory&) =
       delete;
   HeadlessSelectFileDialogFactory& operator=(
@@ -29,11 +30,8 @@ class COMPONENT_EXPORT(HEADLESS) HeadlessSelectFileDialogFactory
 
   ~HeadlessSelectFileDialogFactory() override;
 
-  // Creates the factory and sets it into ui::SelectFileDialog.
-  static void SetUp();
-
   // Registers a one time callback that would be called when the next Select
-  // File Dialog comes up. This can only be called after SetUp().
+  // File Dialog comes up. This requires an installed headless factory.
   static void SetSelectFileDialogOnceCallbackForTests(
       SelectFileDialogCallback callback);
 
@@ -44,8 +42,6 @@ class COMPONENT_EXPORT(HEADLESS) HeadlessSelectFileDialogFactory
   ui::SelectFileDialog* Create(
       ui::SelectFileDialog::Listener* listener,
       std::unique_ptr<ui::SelectFilePolicy> policy) override;
-
-  HeadlessSelectFileDialogFactory();
 
   static HeadlessSelectFileDialogFactory* instance_;
   SelectFileDialogCallback callback_;

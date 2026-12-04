@@ -423,8 +423,8 @@ void ChromeBrowserMainExtraPartsAsh::PreProfileInit() {
   chrome_shelf_controller_initializer_ =
       std::make_unique<internal::ChromeShelfControllerInitializer>();
 
-  ui::SelectFileDialog::SetFactory(
-      std::make_unique<SelectFileDialogExtensionFactory>());
+  select_file_dialog_factory_ =
+      std::make_unique<SelectFileDialogExtensionFactory>();
 
   exo_parts_ = ExoParts::CreateIfNecessary();
   if (exo_parts_) {

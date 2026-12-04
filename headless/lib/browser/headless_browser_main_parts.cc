@@ -30,7 +30,8 @@ int HeadlessBrowserMainParts::PreMainMessageLoopRun() {
       std::make_unique<HeadlessScreenOrientationDelegate>();
   browser_->PreMainMessageLoopRun();
   MaybeStartLocalDevToolsHttpHandler();
-  HeadlessSelectFileDialogFactory::SetUp();
+  select_file_dialog_factory_ =
+      std::make_unique<HeadlessSelectFileDialogFactory>();
   return content::RESULT_CODE_NORMAL_EXIT;
 }
 

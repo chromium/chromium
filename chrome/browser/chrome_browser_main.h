@@ -55,6 +55,12 @@ class ChromeTaskManagerClient;
 class PlatformAuthPolicyObserver;
 #endif
 
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+namespace ui {
+class SelectFileDialogFactory;
+}  // namespace ui
+#endif
+
 class ChromeBrowserMainParts : public content::BrowserMainParts {
  public:
   static std::unique_ptr<content::BrowserMainParts> Create(
@@ -219,6 +225,10 @@ class ChromeBrowserMainParts : public content::BrowserMainParts {
   // Android's first run is done in Java instead of native. Chrome OS does not
   // use master preferences.
   std::unique_ptr<first_run::MasterPrefs> master_prefs_;
+#endif
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+  std::unique_ptr<ui::SelectFileDialogFactory> select_file_dialog_factory_;
 #endif
 
   base::FilePath user_data_dir_;

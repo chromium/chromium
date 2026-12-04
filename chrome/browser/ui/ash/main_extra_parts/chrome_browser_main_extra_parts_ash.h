@@ -65,6 +65,7 @@ namespace ui {
 class HeatmapPalmDetector;
 }
 
+class SelectFileDialogExtensionFactory;
 class AccessibilityControllerClient;
 class AppAccessNotifier;
 class AppListClientImpl;
@@ -169,6 +170,7 @@ class ChromeBrowserMainExtraPartsAsh : public ChromeBrowserMainExtraParts {
   std::unique_ptr<SystemTrayClientImpl> system_tray_client_;
   std::unique_ptr<TabClusterUIClient> tab_cluster_ui_client_;
   std::unique_ptr<TabletModePageBehavior> tablet_mode_page_behavior_;
+  std::unique_ptr<SelectFileDialogExtensionFactory> select_file_dialog_factory_;
   std::unique_ptr<VpnListForwarder> vpn_list_forwarder_;
   std::unique_ptr<WallpaperControllerClientImpl> wallpaper_controller_client_;
   std::unique_ptr<ProjectorClientImpl> projector_client_;

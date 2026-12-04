@@ -139,7 +139,9 @@ void ExecuteSelectFileImpl(
                                    std::move(on_select_file_executed_callback));
 }
 
-ChromeSelectFileDialogFactory::ChromeSelectFileDialogFactory() = default;
+ChromeSelectFileDialogFactory::ChromeSelectFileDialogFactory() {
+  RegisterAsDefault();
+}
 
 ChromeSelectFileDialogFactory::~ChromeSelectFileDialogFactory() = default;
 

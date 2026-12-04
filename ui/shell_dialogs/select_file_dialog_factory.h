@@ -24,6 +24,15 @@ class SHELL_DIALOGS_EXPORT SelectFileDialogFactory {
   virtual SelectFileDialog* Create(
       ui::SelectFileDialog::Listener* listener,
       std::unique_ptr<ui::SelectFilePolicy> policy) = 0;
+
+ protected:
+  // Installs this factory as the browser default until it is destroyed.
+  // Scoped test overrides take precedence over the default.
+  void RegisterAsDefault();
+
+ private:
+  friend class SelectFileDialog;
+  static SelectFileDialogFactory* GetDefault();
 };
 
 }  // namespace ui

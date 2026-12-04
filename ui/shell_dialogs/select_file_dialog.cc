@@ -28,7 +28,9 @@
 
 namespace {
 
-// Optional dialog factory.
+ui::ScopedSetSelectFileDialogFactory* g_test_override = nullptr;
+
+// Factory installed by the legacy SetFactory() API.
 std::unique_ptr<ui::SelectFileDialogFactory>& GetDialogFactory() {
   static base::NoDestructor<std::unique_ptr<ui::SelectFileDialogFactory>>
       factory;
@@ -90,18 +92,21 @@ void SelectFileDialog::SetFactory(
 
 ScopedSetSelectFileDialogFactory::ScopedSetSelectFileDialogFactory(
     std::unique_ptr<SelectFileDialogFactory> factory)
-    : previous_factory_(std::exchange(GetDialogFactory(), std::move(factory))) {
-}
+    : factory_(std::move(factory)), override_(&g_test_override, this) {}
 
-ScopedSetSelectFileDialogFactory::~ScopedSetSelectFileDialogFactory() {
-  GetDialogFactory() = std::move(previous_factory_);
-}
+ScopedSetSelectFileDialogFactory::~ScopedSetSelectFileDialogFactory() = default;
 
 // static
 scoped_refptr<SelectFileDialog> SelectFileDialog::Create(
     Listener* listener,
     std::unique_ptr<ui::SelectFilePolicy> policy) {
-  if (const auto& factory = GetDialogFactory()) {
+  SelectFileDialogFactory* factory = SelectFileDialogFactory::GetDefault();
+  if (g_test_override) {
+    factory = g_test_override->factory_.get();
+  } else if (GetDialogFactory()) {
+    factory = GetDialogFactory().get();
+  }
+  if (factory) {
     return factory->Create(listener, std::move(policy));
   }
   return CreateSelectFileDialog(listener, std::move(policy));

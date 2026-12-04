@@ -138,6 +138,8 @@ class TrackingSelectFileDialogFactory : public ui::SelectFileDialogFactory {
   TrackingSelectFileDialogFactory(int id, int* last_called_id)
       : id_(id), last_called_id_(last_called_id) {}
 
+  using ui::SelectFileDialogFactory::RegisterAsDefault;
+
   ui::SelectFileDialog* Create(
       ui::SelectFileDialog::Listener* listener,
       std::unique_ptr<ui::SelectFilePolicy> policy) override {
@@ -153,6 +155,27 @@ class TrackingSelectFileDialogFactory : public ui::SelectFileDialogFactory {
 };
 
 }  // namespace
+
+TEST(ShellDialogs, TestOverrideSurvivesDefaultFactoryTeardown) {
+  int last_called_id = 0;
+  TrackingSelectFileDialogFactory replacement(3, &last_called_id);
+  {
+    auto original =
+        std::make_unique<TrackingSelectFileDialogFactory>(1, &last_called_id);
+    original->RegisterAsDefault();
+    ui::SelectFileDialog::Create(nullptr, nullptr);
+    EXPECT_EQ(last_called_id, 1);
+
+    ui::ScopedSetSelectFileDialogFactory override(
+        std::make_unique<TrackingSelectFileDialogFactory>(2, &last_called_id));
+    original.reset();
+    replacement.RegisterAsDefault();
+    ui::SelectFileDialog::Create(nullptr, nullptr);
+    EXPECT_EQ(last_called_id, 2);
+  }
+  ui::SelectFileDialog::Create(nullptr, nullptr);
+  EXPECT_EQ(last_called_id, 3);
+}
 
 TEST(ShellDialogs, ScopedSetSelectFileDialogFactory) {
   int last_called_id = 0;

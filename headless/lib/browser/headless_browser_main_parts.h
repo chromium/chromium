@@ -17,6 +17,7 @@ namespace headless {
 
 class HeadlessBrowserImpl;
 class HeadlessScreenOrientationDelegate;
+class HeadlessSelectFileDialogFactory;
 
 class HEADLESS_EXPORT HeadlessBrowserMainParts
     : public content::BrowserMainParts {
@@ -44,6 +45,8 @@ class HEADLESS_EXPORT HeadlessBrowserMainParts
 
   std::unique_ptr<HeadlessScreenOrientationDelegate>
       screen_orientation_delegate_;
+
+  std::unique_ptr<HeadlessSelectFileDialogFactory> select_file_dialog_factory_;
 
   bool devtools_http_handler_started_ = false;
 };

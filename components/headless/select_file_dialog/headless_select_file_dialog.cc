@@ -4,7 +4,8 @@
 
 #include "components/headless/select_file_dialog/headless_select_file_dialog.h"
 
-#include "base/memory/ptr_util.h"
+#include <utility>
+
 #include "ui/gfx/native_ui_types.h"
 
 namespace headless {
@@ -63,13 +64,6 @@ class HeadlessSelectFileDialog : public ui::SelectFileDialog {
 // HeadlessSelectFileDialogFactory creates cancelable SelectFileDialog's
 
 // static
-void HeadlessSelectFileDialogFactory::SetUp() {
-  ui::SelectFileDialog::SetFactory(
-      // Private constructor.
-      base::WrapUnique(new HeadlessSelectFileDialogFactory()));
-}
-
-// static
 void HeadlessSelectFileDialogFactory::SetSelectFileDialogOnceCallbackForTests(
     SelectFileDialogCallback callback) {
   DCHECK(instance_);
@@ -85,6 +79,7 @@ ui::SelectFileDialog* HeadlessSelectFileDialogFactory::Create(
 
 HeadlessSelectFileDialogFactory::HeadlessSelectFileDialogFactory() {
   DCHECK(!instance_);
+  RegisterAsDefault();
   instance_ = this;
 }
 
