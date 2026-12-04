@@ -45,8 +45,9 @@ void VariationsRequestSchedulerMobile::OnAppEnterForeground() {
   // Verify we haven't just attempted a fetch (which has not completed). This
   // is mainly used to verify we don't trigger a second fetch for the
   // OnAppEnterForeground right after startup.
-  if (!ShouldFetchSeed(last_request_time_))
+  if (!ShouldFetchSeed(last_request_time_)) {
     return;
+  }
 
   // Since Start() launches a one-off execution, we can reuse it here. Also
   // note that since Start() verifies that the seed needs to be refreshed, we
@@ -57,12 +58,15 @@ void VariationsRequestSchedulerMobile::OnAppEnterForeground() {
 }
 
 bool VariationsRequestSchedulerMobile::ShouldFetchSeed(
-    base::Time last_fetch_time) {
+    base::Time last_fetch_time) const {
   if (base::CommandLine::ForCurrentProcess()->HasSwitch(
           switches::kDisableVariationsSeedFetchThrottling)) {
     return true;
   }
-  return base::Time::Now() > (last_fetch_time + GetFetchPeriod());
+  const base::Time now = base::Time::Now();
+  // Also fetch if the clock jumped backward since `last_fetch_time` so a
+  // future timestamp cannot permanently starve seed fetches.
+  return now < last_fetch_time || now > (last_fetch_time + GetFetchPeriod());
 }
 
 // static

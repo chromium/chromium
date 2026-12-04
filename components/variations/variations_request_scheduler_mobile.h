@@ -46,12 +46,14 @@ class COMPONENT_EXPORT(VARIATIONS) VariationsRequestSchedulerMobile
                            OnAppEnterForegroundRun);
   FRIEND_TEST_ALL_PREFIXES(VariationsRequestSchedulerMobileTest,
                            OnAppEnterForegroundOnStartup);
+  FRIEND_TEST_ALL_PREFIXES(VariationsRequestSchedulerMobileTest,
+                           OnAppEnterForegroundAfterBackwardClockJump);
 
   // Determines whether we should fetch a seed depending on how much time has
-  // passed since the last seed fetch. If the
-  // |kDisableVariationsSeedFetchThrottling| command line switch is present,
-  // this always returns true.
-  bool ShouldFetchSeed(base::Time last_fetch_time);
+  // passed since `last_fetch_time`. Also returns true if the wall clock jumped
+  // backward (`now < last_fetch_time`). If
+  // `kDisableVariationsSeedFetchThrottling` is set, this always returns true.
+  bool ShouldFetchSeed(base::Time last_fetch_time) const;
 
   // The local state instance that provides the last fetch time.
   raw_ptr<PrefService> local_state_;
@@ -59,7 +61,10 @@ class COMPONENT_EXPORT(VARIATIONS) VariationsRequestSchedulerMobile
   // Timer used for triggering a delayed fetch for ScheduleFetch().
   base::OneShotTimer schedule_fetch_timer_;
 
-  // The time the last seed request was initiated.
+  // The wall-clock time the last seed request was initiated. Uses `base::Time`
+  // rather than `base::TimeTicks` because `base::TimeTicks` pauses while the
+  // device is suspended on Android, which would delay foreground fetches after
+  // overnight sleep; backward clock jumps are handled by `ShouldFetchSeed()`.
   base::Time last_request_time_;
 };
 

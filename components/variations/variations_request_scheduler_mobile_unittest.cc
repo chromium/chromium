@@ -6,6 +6,7 @@
 
 #include "base/functional/bind.h"
 #include "base/test/task_environment.h"
+#include "base/time/time_override.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/variations/pref_names.h"
@@ -18,6 +19,11 @@ namespace {
 // Simple method used to verify a Callback has been triggered.
 void Increment(int* n) {
   (*n)++;
+}
+
+base::Time g_mock_now;
+base::Time GetMockNow() {
+  return g_mock_now;
 }
 
 }  // namespace
@@ -140,6 +146,58 @@ TEST(VariationsRequestSchedulerMobileTest, OnAppEnterForegroundOnStartup) {
   EXPECT_TRUE(scheduler.schedule_fetch_timer_.IsRunning());
   scheduler.schedule_fetch_timer_.FireNow();
   // This time it should execute the task.
+  EXPECT_EQ(2, executed);
+}
+
+TEST(VariationsRequestSchedulerMobileTest, StartRunWhenLastFetchTimeInFuture) {
+  TestingPrefServiceSimple prefs;
+  // Simulate a backward clock jump leaving the stored fetch time in the future.
+  base::Time future = base::Time::Now() + base::Days(30);
+  prefs.registry()->RegisterTimePref(prefs::kVariationsLastFetchTime, future);
+  int executed = 0;
+  const base::RepeatingClosure task =
+      base::BindRepeating(&Increment, &executed);
+  VariationsRequestSchedulerMobile scheduler(task, &prefs);
+  scheduler.Start();
+  EXPECT_EQ(1, executed);
+}
+
+TEST(VariationsRequestSchedulerMobileTest,
+     OnAppEnterForegroundAfterBackwardClockJump) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+
+  g_mock_now = base::Time::Now();
+  base::subtle::ScopedTimeClockOverrides time_override(
+      &GetMockNow, /*time_ticks_override=*/nullptr,
+      /*thread_ticks_override=*/nullptr);
+
+  TestingPrefServiceSimple prefs;
+  prefs.registry()->RegisterTimePref(prefs::kVariationsLastFetchTime,
+                                     g_mock_now - base::Hours(24));
+  int executed = 0;
+  const base::RepeatingClosure task =
+      base::BindRepeating(&Increment, &executed);
+  VariationsRequestSchedulerMobile scheduler(task, &prefs);
+
+  // Initial Start() runs and records `last_request_time_` at `g_mock_now`.
+  scheduler.Start();
+  EXPECT_EQ(1, executed);
+  // Simulate the fetch completing and saving the timestamp.
+  prefs.SetTime(prefs::kVariationsLastFetchTime, g_mock_now);
+
+  // Immediate foregrounding with no clock jump is throttled.
+  scheduler.OnAppEnterForeground();
+  EXPECT_FALSE(scheduler.schedule_fetch_timer_.IsRunning());
+  EXPECT_EQ(1, executed);
+
+  // Simulate an in-process backward wall-clock jump (e.g., NTP correction
+  // after a future clock). Both `last_request_time_` and
+  // `kVariationsLastFetchTime` are now in the future relative to `now`, so
+  // foregrounding should schedule and run a new fetch instead of starving.
+  g_mock_now -= base::Hours(2);
+  scheduler.OnAppEnterForeground();
+  EXPECT_TRUE(scheduler.schedule_fetch_timer_.IsRunning());
+  scheduler.schedule_fetch_timer_.FireNow();
   EXPECT_EQ(2, executed);
 }
 
