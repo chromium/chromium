@@ -4,25 +4,47 @@
 
 #include "third_party/blink/renderer/modules/compute_pressure/pressure_observer.h"
 
+#include <memory>
+
 #include "base/run_loop.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/compute_pressure/web_pressure_manager.mojom-blink.h"
+#include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/renderer/bindings/core/v8/native_value_traits.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_evaluation_result.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_function.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_microtasks_scope.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_pressure_observer.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_pressure_observer_options.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_pressure_record.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_pressure_state.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/inspector/main_thread_debugger.h"
+#include "third_party/blink/renderer/core/inspector/v8_inspector_string.h"
+#include "third_party/blink/renderer/core/inspector/v8_session_holder.h"
+#include "third_party/blink/renderer/core/script/classic_script.h"
+#include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/modules/compute_pressure/pressure_observer_test_utils.h"
 #include "third_party/blink/renderer/modules/compute_pressure/pressure_record.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
+#include "v8/include/v8-inspector.h"
 #include "v8/include/v8.h"
 
 using device::mojom::blink::PressureState;
@@ -118,6 +140,95 @@ void WaitForPromiseFulfillment(ScriptState* script_state,
   script_state->GetContext()->GetMicrotaskQueue()->PerformCheckpoint(
       script_state->GetIsolate());
   run_loop.Run();
+}
+
+class NoOpInspectorChannel final : public v8_inspector::V8Inspector::Channel {
+ public:
+  void sendResponse(int, std::unique_ptr<v8_inspector::StringBuffer>) override {
+  }
+  void sendNotification(std::unique_ptr<v8_inspector::StringBuffer>) override {}
+  void flushProtocolNotifications() override {}
+};
+
+// Connects an in-process V8InspectorSession with pause-on-uncaught enabled so
+// Error.prepareStackTrace runs synchronously when DOMException is constructed
+// for a handler-less rejected promise.
+class ScopedPauseOnExceptionsSession final {
+  STACK_ALLOCATED();
+
+ public:
+  ScopedPauseOnExceptionsSession(v8::Isolate* isolate, LocalFrame& frame)
+      : isolate_(isolate) {
+    MainThreadDebugger* debugger = MainThreadDebugger::Instance(isolate_);
+    session_ = V8SessionHolder(debugger->GetV8Inspector()->connectShared(
+        debugger->ContextGroupId(&frame), &channel_, v8_inspector::StringView(),
+        v8_inspector::V8Inspector::kFullyTrusted,
+        v8_inspector::V8Inspector::kNotWaitingForDebugger));
+    session_->dispatchProtocolMessage(
+        ToV8InspectorStringView(R"({"id":1,"method":"Debugger.enable"})"));
+    session_->dispatchProtocolMessage(ToV8InspectorStringView(
+        R"({"id":2,"method":"Debugger.setPauseOnExceptions","params":{"state":"uncaught"}})"));
+  }
+
+  ScopedPauseOnExceptionsSession(const ScopedPauseOnExceptionsSession&) =
+      delete;
+  ScopedPauseOnExceptionsSession& operator=(
+      const ScopedPauseOnExceptionsSession&) = delete;
+
+  ~ScopedPauseOnExceptionsSession() {
+    session_->stop();
+    session_.reset();
+    MainThreadDebugger* debugger = MainThreadDebugger::Instance(isolate_);
+    if (debugger && debugger->IsPaused()) {
+      static_cast<v8_inspector::V8InspectorClient*>(debugger)
+          ->quitMessageLoopOnPause();
+    }
+  }
+
+ private:
+  v8::Isolate* isolate_;
+  NoOpInspectorChannel channel_;
+  V8SessionHolder session_;
+};
+
+v8::Local<v8::Value> EvalClassicScript(ScriptState* script_state,
+                                       const char* source) {
+  ScriptEvaluationResult result =
+      ClassicScript::CreateUnspecifiedScript(String(source))
+          ->RunScriptOnScriptStateAndReturnValue(script_state);
+  EXPECT_EQ(result.GetResultType(),
+            ScriptEvaluationResult::ResultType::kSuccess);
+  return result.GetSuccessValueOrEmpty();
+}
+
+v8::Local<v8::Value> EvalGlobalProperty(ScriptState* script_state,
+                                        const char* property_name) {
+  v8::Local<v8::Context> context = script_state->GetContext();
+  return context->Global()
+      ->Get(context, V8String(script_state->GetIsolate(), property_name))
+      .ToLocalChecked();
+}
+
+bool GetGlobalBool(ScriptState* script_state, const char* property_name) {
+  return EvalGlobalProperty(script_state, property_name)
+      ->BooleanValue(script_state->GetIsolate());
+}
+
+int GetGlobalInt(ScriptState* script_state, const char* property_name) {
+  return EvalGlobalProperty(script_state, property_name)
+      ->Int32Value(script_state->GetContext())
+      .FromJust();
+}
+
+void SetGlobalInt(ScriptState* script_state,
+                  const char* property_name,
+                  int value) {
+  v8::Local<v8::Context> context = script_state->GetContext();
+  ASSERT_TRUE(context->Global()
+                  ->Set(context,
+                        V8String(script_state->GetIsolate(), property_name),
+                        v8::Integer::New(script_state->GetIsolate(), value))
+                  .FromJust());
 }
 
 }  // namespace
@@ -366,6 +477,285 @@ TEST(PressureObserverTest, PressureObserverUnobserveBeforePenaltyEnd) {
   // The number of seconds here together with the previous FastForwardBy() call
   // needs to exceed the chosen penalty time.
   task_environment.FastForwardBy(kPenaltyDuration);
+}
+
+TEST(PressureObserverTest, DisconnectDuringUncaughtRejection) {
+  test::TaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+
+  {
+    FakePressureService pressure_service;
+    ComputePressureTestingContext scope(&pressure_service,
+                                        KURL("https://example.com/"));
+    ScopedPauseOnExceptionsSession debugger_session(scope.GetIsolate(),
+                                                    scope.GetFrame());
+
+    // Exceed 16 entries so HeapHashSet grows to a 64-bucket backing and
+    // exercises backing re-allocation/freeing during re-entrant disconnect().
+    constexpr int kPendingObserveCount = 17;
+    SetGlobalInt(scope.GetScriptState(), "pendingCount", kPendingObserveCount);
+
+    EvalClassicScript(scope.GetScriptState(), R"JS(
+      globalThis.reentered = false;
+      globalThis.recordsDuringReentry = -1;
+      globalThis.abortRejections = 0;
+      globalThis.pendingPromises = [];
+      globalThis.obs = new PressureObserver(() => {});
+    )JS");
+
+    task_environment.FastForwardBy(kDelayTime);
+
+    EvalClassicScript(scope.GetScriptState(), R"JS(
+      for (let i = 0; i < globalThis.pendingCount; ++i) {
+        globalThis.pendingPromises.push(globalThis.obs.observe('cpu'));
+      }
+    )JS");
+
+    PressureObserver* observer = V8PressureObserver::ToWrappable(
+        scope.GetIsolate(), EvalGlobalProperty(scope.GetScriptState(), "obs"));
+    ASSERT_NE(observer, nullptr);
+    observer->OnUpdate(scope.DomWindow(), V8PressureSource::Enum::kCpu,
+                       V8PressureState::Enum::kCritical, 100.0);
+
+    EvalClassicScript(scope.GetScriptState(), R"JS(
+      Error.prepareStackTrace = () => {
+        if (!globalThis.reentered) {
+          globalThis.reentered = true;
+          globalThis.recordsDuringReentry =
+              globalThis.obs.takeRecords().length;
+          globalThis.obs.disconnect();
+        }
+        return '';
+      };
+
+      globalThis.obs.disconnect();
+      Error.prepareStackTrace = undefined;
+      for (const p of globalThis.pendingPromises) {
+        p.catch(e => {
+          if (e && e.name === 'AbortError') {
+            globalThis.abortRejections++;
+          }
+        });
+      }
+    )JS");
+
+    scope.PerformMicrotaskCheckpoint();
+
+    EXPECT_TRUE(GetGlobalBool(scope.GetScriptState(), "reentered"));
+    EXPECT_EQ(0, GetGlobalInt(scope.GetScriptState(), "recordsDuringReentry"));
+    EXPECT_EQ(kPendingObserveCount,
+              GetGlobalInt(scope.GetScriptState(), "abortRejections"));
+  }
+
+  ThreadState::Current()->CollectAllGarbageForTesting(
+      cppgc::EmbedderStackState::kNoHeapPointers);
+}
+
+TEST(PressureObserverTest, UnobserveAndReobserveDuringUncaughtRejection) {
+  test::TaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+
+  {
+    FakePressureService pressure_service;
+    ComputePressureTestingContext scope(&pressure_service,
+                                        KURL("https://example.com/"));
+    ScopedPauseOnExceptionsSession debugger_session(scope.GetIsolate(),
+                                                    scope.GetFrame());
+
+    constexpr int kPendingObserveCount = 4;
+    SetGlobalInt(scope.GetScriptState(), "pendingCount", kPendingObserveCount);
+
+    EvalClassicScript(scope.GetScriptState(), R"JS(
+      globalThis.reentered = false;
+      globalThis.recordsDuringReentry = -1;
+      globalThis.reobserveResolved = false;
+      globalThis.reobserveRejected = false;
+      globalThis.abortRejections = 0;
+      globalThis.pendingPromises = [];
+      globalThis.obs = new PressureObserver(() => {});
+    )JS");
+
+    task_environment.FastForwardBy(kDelayTime);
+
+    EvalClassicScript(scope.GetScriptState(), R"JS(
+      for (let i = 0; i < globalThis.pendingCount; ++i) {
+        globalThis.pendingPromises.push(globalThis.obs.observe('cpu'));
+      }
+    )JS");
+
+    PressureObserver* observer = V8PressureObserver::ToWrappable(
+        scope.GetIsolate(), EvalGlobalProperty(scope.GetScriptState(), "obs"));
+    ASSERT_NE(observer, nullptr);
+    observer->OnUpdate(scope.DomWindow(), V8PressureSource::Enum::kCpu,
+                       V8PressureState::Enum::kCritical, 100.0);
+
+    EvalClassicScript(scope.GetScriptState(), R"JS(
+      Error.prepareStackTrace = () => {
+        if (!globalThis.reentered) {
+          globalThis.reentered = true;
+          globalThis.recordsDuringReentry =
+              globalThis.obs.takeRecords().length;
+          globalThis.obs.unobserve('cpu');
+          globalThis.obs.observe('cpu').then(
+              () => { globalThis.reobserveResolved = true; },
+              () => { globalThis.reobserveRejected = true; });
+        }
+        return '';
+      };
+
+      globalThis.obs.unobserve('cpu');
+      Error.prepareStackTrace = undefined;
+      for (const p of globalThis.pendingPromises) {
+        p.catch(e => {
+          if (e && e.name === 'AbortError') {
+            globalThis.abortRejections++;
+          }
+        });
+      }
+    )JS");
+
+    scope.PerformMicrotaskCheckpoint();
+
+    EXPECT_TRUE(GetGlobalBool(scope.GetScriptState(), "reentered"));
+    EXPECT_EQ(0, GetGlobalInt(scope.GetScriptState(), "recordsDuringReentry"));
+    EXPECT_EQ(kPendingObserveCount,
+              GetGlobalInt(scope.GetScriptState(), "abortRejections"));
+    EXPECT_FALSE(GetGlobalBool(scope.GetScriptState(), "reobserveResolved"));
+    EXPECT_FALSE(GetGlobalBool(scope.GetScriptState(), "reobserveRejected"));
+
+    task_environment.FastForwardBy(base::Milliseconds(0));
+    scope.PerformMicrotaskCheckpoint();
+
+    EXPECT_TRUE(GetGlobalBool(scope.GetScriptState(), "reobserveResolved"));
+    EXPECT_FALSE(GetGlobalBool(scope.GetScriptState(), "reobserveRejected"));
+    EvalClassicScript(scope.GetScriptState(), "globalThis.obs.disconnect();");
+  }
+
+  ThreadState::Current()->CollectAllGarbageForTesting(
+      cppgc::EmbedderStackState::kNoHeapPointers);
+}
+
+TEST(PressureObserverTest, DetachContextDuringUncaughtRejection) {
+  test::TaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+
+  {
+    FakePressureService pressure_service;
+    ComputePressureTestingContext scope(&pressure_service,
+                                        KURL("https://example.com/"));
+
+    auto child_holder = DummyPageHolder::CreateAndCommitNavigation(
+        KURL("https://example.com/subframe.html"));
+    child_holder->GetFrame().GetSettings()->SetScriptEnabled(true);
+    child_holder->GetFrame()
+        .DomWindow()
+        ->GetBrowserInterfaceBroker()
+        .SetBinderForTesting(mojom::blink::WebPressureManager::Name_,
+                             BindRepeating(&FakePressureService::BindRequest,
+                                           Unretained(&pressure_service)));
+    Persistent<ScriptState> child_script_state =
+        ToScriptStateForMainWorld(&child_holder->GetFrame());
+    ASSERT_TRUE(child_script_state->ContextIsValid());
+
+    ScopedPauseOnExceptionsSession debugger_session(scope.GetIsolate(),
+                                                    child_holder->GetFrame());
+
+    constexpr int kPendingObserveCount = 5;
+    bool reentered = false;
+    {
+      V8DoNotRunMicrotasksScope child_microtasks_scope(child_script_state);
+      ScriptState::Scope child_scope(child_script_state);
+      SetGlobalInt(child_script_state, "pendingCount", kPendingObserveCount);
+      auto* detach_fn = MakeGarbageCollected<ClosureRunnerCallable>(BindOnce(
+          [](std::unique_ptr<DummyPageHolder>* holder, bool* flag) {
+            *flag = true;
+            (*holder)
+                ->GetFrame()
+                .DomWindow()
+                ->GetBrowserInterfaceBroker()
+                .SetBinderForTesting(mojom::blink::WebPressureManager::Name_,
+                                     {});
+            holder->reset();
+          },
+          Unretained(&child_holder), Unretained(&reentered)));
+      v8::Local<v8::Context> child_context = child_script_state->GetContext();
+      ASSERT_TRUE(child_context->Global()
+                      ->Set(child_context,
+                            V8String(scope.GetIsolate(), "detachContextNow"),
+                            detach_fn->ToV8Function(child_script_state))
+                      .FromJust());
+      EvalClassicScript(child_script_state, R"JS(
+        const obs = new PressureObserver(() => {});
+        for (let i = 0; i < globalThis.pendingCount; ++i) {
+          obs.observe('cpu');
+        }
+        Error.prepareStackTrace = () => {
+          if (globalThis.detachContextNow) {
+            const fn = globalThis.detachContextNow;
+            globalThis.detachContextNow = null;
+            fn();
+          }
+          return '';
+        };
+        obs.disconnect();
+      )JS");
+    }
+
+    EXPECT_TRUE(reentered);
+    EXPECT_FALSE(child_script_state->ContextIsValid());
+  }
+
+  ThreadState::Current()->CollectAllGarbageForTesting(
+      cppgc::EmbedderStackState::kNoHeapPointers);
+}
+
+TEST(PressureObserverTest, TerminateExecutionDuringPendingRejection) {
+  test::TaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+
+  {
+    FakePressureService pressure_service;
+    ComputePressureTestingContext scope(&pressure_service,
+                                        KURL("https://example.com/"));
+
+    constexpr int kPendingObserveCount = 4;
+    SetGlobalInt(scope.GetScriptState(), "pendingCount", kPendingObserveCount);
+
+    EvalClassicScript(scope.GetScriptState(), R"JS(
+      globalThis.obs = new PressureObserver(() => {});
+      for (let i = 0; i < globalThis.pendingCount; ++i) {
+        globalThis.obs.observe('cpu');
+      }
+    )JS");
+
+    PressureObserver* observer = V8PressureObserver::ToWrappable(
+        scope.GetIsolate(), EvalGlobalProperty(scope.GetScriptState(), "obs"));
+    ASSERT_NE(observer, nullptr);
+
+    v8::Isolate* isolate = scope.GetIsolate();
+    v8::TryCatch outer_try_catch(isolate);
+    v8::Local<v8::Function> noop =
+        EvalClassicScript(scope.GetScriptState(), "(function() {})")
+            .As<v8::Function>();
+    isolate->TerminateExecution();
+    // Execute a JS frame so V8 hits the termination interrupt and transitions
+    // IsExecutionTerminating() to true before disconnect() settles resolvers.
+    EXPECT_TRUE(noop->Call(scope.GetScriptState()->GetContext(),
+                           v8::Undefined(isolate), 0, nullptr)
+                    .IsEmpty());
+    ASSERT_TRUE(isolate->IsExecutionTerminating());
+
+    observer->disconnect();
+
+    EXPECT_TRUE(isolate->IsExecutionTerminating());
+    EXPECT_TRUE(outer_try_catch.HasTerminated());
+    isolate->CancelTerminateExecution();
+    outer_try_catch.Reset();
+    scope.PerformMicrotaskCheckpoint();
+  }
+
+  ThreadState::Current()->CollectAllGarbageForTesting(
+      cppgc::EmbedderStackState::kNoHeapPointers);
 }
 
 }  // namespace blink

@@ -32,6 +32,8 @@ void FakePressureService::AddClient(
     device::mojom::blink::PressureSource source,
     mojo::PendingAssociatedRemote<mojom::blink::WebPressureClient> client,
     AddClientCallback callback) {
+  // Reset any prior remote to support re-observing after unobserve().
+  client_remote_.reset();
   client_remote_.Bind(std::move(client));
 
   std::move(callback).Run(
@@ -49,7 +51,13 @@ void FakePressureService::OnConnectionError() {
 }
 
 ComputePressureTestingContext::ComputePressureTestingContext(
-    FakePressureService* mock_pressure_service) {
+    FakePressureService* mock_pressure_service)
+    : ComputePressureTestingContext(mock_pressure_service, KURL()) {}
+
+ComputePressureTestingContext::ComputePressureTestingContext(
+    FakePressureService* mock_pressure_service,
+    const KURL& url)
+    : testing_scope_(url) {
   DomWindow()->GetBrowserInterfaceBroker().SetBinderForTesting(
       mojom::blink::WebPressureManager::Name_,
       BindRepeating(&FakePressureService::BindRequest,
@@ -68,12 +76,24 @@ LocalDOMWindow* ComputePressureTestingContext::DomWindow() {
   return testing_scope_.GetFrame().DomWindow();
 }
 
+LocalFrame& ComputePressureTestingContext::GetFrame() {
+  return testing_scope_.GetFrame();
+}
+
 ScriptState* ComputePressureTestingContext::GetScriptState() {
   return testing_scope_.GetScriptState();
 }
 
+v8::Isolate* ComputePressureTestingContext::GetIsolate() {
+  return testing_scope_.GetIsolate();
+}
+
 ExceptionState& ComputePressureTestingContext::GetExceptionState() {
   return testing_scope_.GetExceptionState();
+}
+
+void ComputePressureTestingContext::PerformMicrotaskCheckpoint() {
+  testing_scope_.PerformMicrotaskCheckpoint();
 }
 
 }  // namespace blink

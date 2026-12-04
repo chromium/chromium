@@ -12,11 +12,13 @@
 #include "third_party/blink/public/mojom/compute_pressure/web_pressure_manager.mojom-blink.h"
 #include "third_party/blink/public/mojom/compute_pressure/web_pressure_update.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
 
 namespace blink {
 
 class ExceptionState;
 class LocalDOMWindow;
+class LocalFrame;
 class ScriptState;
 
 class FakePressureService final : public mojom::blink::WebPressureManager {
@@ -49,14 +51,19 @@ class ComputePressureTestingContext final {
  public:
   explicit ComputePressureTestingContext(
       FakePressureService* mock_pressure_service);
+  ComputePressureTestingContext(FakePressureService* mock_pressure_service,
+                                const KURL& url);
 
   ~ComputePressureTestingContext();
 
+  LocalDOMWindow* DomWindow();
+  LocalFrame& GetFrame();
   ScriptState* GetScriptState();
+  v8::Isolate* GetIsolate();
   ExceptionState& GetExceptionState();
+  void PerformMicrotaskCheckpoint();
 
  private:
-  LocalDOMWindow* DomWindow();
   V8TestingScope testing_scope_;
 };
 
