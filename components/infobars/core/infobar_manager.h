@@ -13,6 +13,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
+#include "base/observer_list_types.h"
 #include "base/supports_user_data.h"
 #include "components/infobars/core/infobar_delegate.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
@@ -29,9 +30,9 @@ class InfoBar;
 class InfoBarManager : public base::SupportsUserData {
  public:
   // Observer class for infobar events.
-  class Observer {
+  class Observer : public base::CheckedObserver {
    public:
-    virtual ~Observer();
+    ~Observer() override;
 
     virtual void OnInfoBarAdded(InfoBar* infobar);
     virtual void OnInfoBarRemoved(InfoBar* infobar, bool animate);
@@ -150,8 +151,8 @@ class InfoBarManager : public base::SupportsUserData {
   // `AddInfoBar()`, `RemoveInfoBar()`, or `ReplaceInfoBar()`.
   base::ObserverList<Observer,
                      /*check_empty=*/true,
-                     base::ObserverListReentrancyPolicy::kAllowReentrancy>::
-      Unchecked observer_list_;
+                     base::ObserverListReentrancyPolicy::kAllowReentrancy>
+      observer_list_;
 };
 
 }  // namespace infobars
