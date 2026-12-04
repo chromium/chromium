@@ -4,15 +4,123 @@
 
 #include "third_party/blink/renderer/modules/ai/exception_helpers.h"
 
+#include "base/functional/callback_helpers.h"
+#include "base/notreached.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/ai/ai_common.mojom-blink.h"
+#include "third_party/blink/public/mojom/ai/ai_manager.mojom-blink-test-utils.h"
+#include "third_party/blink/public/mojom/ai/ai_manager.mojom-blink.h"
 #include "third_party/blink/public/mojom/ai/model_streaming_responder.mojom-blink.h"
+#include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
+#include "third_party/blink/renderer/bindings/core/v8/idl_types.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_promise_tester.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_dom_exception.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_create_options.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_proofreader_create_options.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_semantic_embedder_create_options.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/core/inspector/console_message.h"
+#include "third_party/blink/renderer/core/inspector/console_message_storage.h"
+#include "third_party/blink/renderer/core/page/page.h"
+#include "third_party/blink/renderer/modules/ai/language_model.h"
+#include "third_party/blink/renderer/modules/ai/proofreader.h"
+#include "third_party/blink/renderer/modules/ai/semantic_embedder.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
+#include "third_party/blink/renderer/platform/wtf/functional.h"
 
 namespace blink {
 namespace {
+
+class MockUnavailableAIManager final
+    : public mojom::blink::AIManagerInterceptorForTesting {
+ public:
+  explicit MockUnavailableAIManager(
+      mojom::blink::ModelAvailabilityCheckResult result)
+      : result_(result) {}
+  ~MockUnavailableAIManager() override = default;
+
+  // All AIManager methods called by these tests are overridden below, so
+  // nothing is forwarded.
+  mojom::blink::AIManager* GetForwardingInterface() override { NOTREACHED(); }
+
+  void Bind(mojo::ScopedMessagePipeHandle handle) {
+    receiver_.reset();
+    receiver_.Bind(
+        mojo::PendingReceiver<mojom::blink::AIManager>(std::move(handle)));
+  }
+
+  void CanCreateLanguageModel(
+      mojom::blink::AILanguageModelCreateOptionsPtr options,
+      CanCreateLanguageModelCallback callback) override {
+    std::move(callback).Run(result_);
+  }
+
+  void CanCreateProofreader(mojom::blink::AIProofreaderCreateOptionsPtr options,
+                            CanCreateProofreaderCallback callback) override {
+    std::move(callback).Run(result_);
+  }
+
+  void CanCreateSemanticEmbedder(
+      mojom::blink::AISemanticEmbedderCreateOptionsPtr options,
+      CanCreateSemanticEmbedderCallback callback) override {
+    std::move(callback).Run(result_);
+  }
+
+ private:
+  mojom::blink::ModelAvailabilityCheckResult result_;
+  mojo::Receiver<mojom::blink::AIManager> receiver_{this};
+};
+
+Vector<String> GetConsoleWarnings(V8TestingScope& scope) {
+  Vector<String> warnings;
+  const auto& storage = scope.GetPage().GetConsoleMessageStorage();
+  for (wtf_size_t i = 0; i < storage.size(); ++i) {
+    if (storage.at(i)->GetLevel() ==
+        mojom::blink::ConsoleMessageLevel::kWarning) {
+      warnings.push_back(storage.at(i)->Message());
+    }
+  }
+  return warnings;
+}
+
+void ExpectGenericModelNotAvailableRejection(
+    V8TestingScope& scope,
+    ScriptPromiseTester& tester,
+    mojom::blink::ModelAvailabilityCheckResult result) {
+  ASSERT_TRUE(tester.IsRejected());
+  auto* dom_exception =
+      V8DOMException::ToWrappable(scope.GetIsolate(), tester.Value().V8Value());
+  ASSERT_TRUE(dom_exception);
+  EXPECT_EQ(dom_exception->name(), "NotSupportedError");
+  EXPECT_EQ(dom_exception->message(), kExceptionMessageModelNotAvailable);
+
+  Vector<String> warnings = GetConsoleWarnings(scope);
+  ASSERT_EQ(warnings.size(), 1u);
+  EXPECT_EQ(warnings[0],
+            ConvertModelAvailabilityCheckResultToDebugString(result));
+}
+
+[[nodiscard]] base::ScopedClosureRunner BindMockAIManager(
+    V8TestingScope& scope,
+    MockUnavailableAIManager& mock_ai_manager) {
+  const BrowserInterfaceBrokerProxy& broker =
+      scope.GetExecutionContext()->GetBrowserInterfaceBroker();
+  broker.SetBinderForTesting(mojom::blink::AIManager::Name_,
+                             BindRepeating(&MockUnavailableAIManager::Bind,
+                                           Unretained(&mock_ai_manager)));
+  return base::ScopedClosureRunner(BindOnce(
+      [](const BrowserInterfaceBrokerProxy* broker) {
+        broker->SetBinderForTesting(mojom::blink::AIManager::Name_, {});
+      },
+      Unretained(&broker)));
+}
 
 TEST(ConvertModelStreamingResponseErrorToDOMException,
      InputTooLargeIncludesTokenCounts) {
@@ -28,6 +136,86 @@ TEST(ConvertModelStreamingResponseErrorToDOMException,
       "The input (5000 tokens) exceeds the model's context window quota (4096 "
       "tokens).",
       exception->message());
+}
+
+TEST(ExceptionHelpersTest, RejectPromiseWithModelNotAvailableLogsDebugWarning) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+
+  const auto kResult = mojom::blink::ModelAvailabilityCheckResult::
+      kUnavailableInsufficientDiskSpaceForCaches;
+  auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
+      scope.GetScriptState());
+  ScriptPromiseTester tester(scope.GetScriptState(), resolver->Promise());
+
+  RejectPromiseWithModelNotAvailable(resolver, kResult);
+  tester.WaitUntilSettled();
+
+  ExpectGenericModelNotAvailableRejection(scope, tester, kResult);
+}
+
+TEST(ExceptionHelpersTest,
+     WritingAssistanceCreateRejectsWithGenericModelNotAvailable) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  const auto kResult = mojom::blink::ModelAvailabilityCheckResult::
+      kUnavailableInsufficientDiskSpaceForCaches;
+  MockUnavailableAIManager mock_ai_manager(kResult);
+  base::ScopedClosureRunner unbind = BindMockAIManager(scope, mock_ai_manager);
+
+  DummyExceptionStateForTesting exception_state;
+  auto promise =
+      Proofreader::create(scope.GetScriptState(),
+                          ProofreaderCreateOptions::Create(), exception_state);
+  ASSERT_FALSE(exception_state.HadException());
+
+  ScriptPromiseTester tester(scope.GetScriptState(), promise);
+  tester.WaitUntilSettled();
+
+  ExpectGenericModelNotAvailableRejection(scope, tester, kResult);
+}
+
+TEST(ExceptionHelpersTest,
+     LanguageModelCreateRejectsWithGenericModelNotAvailable) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  const auto kResult =
+      mojom::blink::ModelAvailabilityCheckResult::kUnavailableGpuBlocked;
+  MockUnavailableAIManager mock_ai_manager(kResult);
+  base::ScopedClosureRunner unbind = BindMockAIManager(scope, mock_ai_manager);
+
+  DummyExceptionStateForTesting exception_state;
+  auto promise = LanguageModel::create(scope.GetScriptState(),
+                                       LanguageModelCreateOptions::Create(),
+                                       exception_state);
+  ASSERT_FALSE(exception_state.HadException());
+
+  ScriptPromiseTester tester(scope.GetScriptState(), promise);
+  tester.WaitUntilSettled();
+
+  ExpectGenericModelNotAvailableRejection(scope, tester, kResult);
+}
+
+TEST(ExceptionHelpersTest,
+     SemanticEmbedderCreateRejectsWithGenericModelNotAvailable) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  const auto kResult = mojom::blink::ModelAvailabilityCheckResult::
+      kUnavailableUnsupportedEmbeddingSpace;
+  MockUnavailableAIManager mock_ai_manager(kResult);
+  base::ScopedClosureRunner unbind = BindMockAIManager(scope, mock_ai_manager);
+
+  DummyExceptionStateForTesting exception_state;
+  auto* options = SemanticEmbedderCreateOptions::Create();
+  options->setEmbeddingSpace("embeddinggemma-300m");
+  auto promise = SemanticEmbedder::create(scope.GetScriptState(), options,
+                                          exception_state);
+  ASSERT_FALSE(exception_state.HadException());
+
+  ScriptPromiseTester tester(scope.GetScriptState(), promise);
+  tester.WaitUntilSettled();
+
+  ExpectGenericModelNotAvailableRejection(scope, tester, kResult);
 }
 
 }  // namespace

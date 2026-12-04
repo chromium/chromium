@@ -31,6 +31,10 @@
 #include "third_party/blink/renderer/core/dom/abort_controller.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/core/inspector/console_message.h"
+#include "third_party/blink/renderer/core/inspector/console_message_storage.h"
+#include "third_party/blink/renderer/core/page/page.h"
+#include "third_party/blink/renderer/modules/ai/exception_helpers.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
@@ -745,8 +749,7 @@ class MockAIManager : public mojom::blink::AIManagerInterceptorForTesting {
       mojom::blink::AIDecisionModelCreateOptionsPtr options,
       CanCreateDecisionModelCallback callback) override {
     last_can_create_options_ = std::move(options);
-    std::move(callback).Run(
-        mojom::blink::ModelAvailabilityCheckResult::kAvailable);
+    std::move(callback).Run(availability_result_);
   }
 
   void CreateDecisionModel(
@@ -764,10 +767,19 @@ class MockAIManager : public mojom::blink::AIManagerInterceptorForTesting {
         ->OnSessionCreated(std::move(pending_remote));
   }
 
+  void set_availability_result(
+      mojom::blink::ModelAvailabilityCheckResult result) {
+    availability_result_ = result;
+  }
+
   mojom::blink::AIDecisionModelCreateOptionsPtr last_can_create_options_;
   mojom::blink::AIDecisionModelCreateOptionsPtr last_create_options_;
   std::unique_ptr<MockAIDecisionModel> mock_decision_model_;
   mojo::Receiver<mojom::blink::AIManager> receiver_{this};
+
+ private:
+  mojom::blink::ModelAvailabilityCheckResult availability_result_ =
+      mojom::blink::ModelAvailabilityCheckResult::kAvailable;
 };
 
 }  // namespace
@@ -810,6 +822,50 @@ TEST_F(DecisionModelTest, BackendOptionPassedToMojo) {
     ASSERT_TRUE(mock_ai_manager.last_create_options_->backend.has_value());
     EXPECT_EQ(mock_ai_manager.last_create_options_->backend.value(), expected);
   }
+
+  scope.GetExecutionContext()->GetBrowserInterfaceBroker().SetBinderForTesting(
+      mojom::blink::AIManager::Name_, {});
+}
+
+TEST_F(DecisionModelTest, CreateUnavailableRejectsWithGenericMessage) {
+  V8TestingScope scope;
+  const auto kResult = mojom::blink::ModelAvailabilityCheckResult::
+      kUnavailableInsufficientDiskSpaceForCaches;
+  MockAIManager mock_ai_manager;
+  mock_ai_manager.set_availability_result(kResult);
+  scope.GetExecutionContext()->GetBrowserInterfaceBroker().SetBinderForTesting(
+      mojom::blink::AIManager::Name_,
+      blink::BindRepeating(&MockAIManager::Bind,
+                           blink::Unretained(&mock_ai_manager)));
+
+  auto* question = DecisionModelQuestion::Create();
+  question->setId("urgent");
+  question->setPrompt("Is it urgent?");
+  question->setType(V8DecisionModelQuestionType::Enum::kBoolean);
+
+  DummyExceptionStateForTesting exception_state;
+  auto* options = DecisionModelCreateOptions::Create();
+  options->setQuestions({question});
+  auto promise =
+      DecisionModel::create(scope.GetScriptState(), options, exception_state);
+  ASSERT_FALSE(exception_state.HadException());
+
+  ScriptPromiseTester tester(scope.GetScriptState(), promise);
+  tester.WaitUntilSettled();
+  ASSERT_TRUE(tester.IsRejected());
+
+  auto* dom_exception =
+      V8DOMException::ToWrappable(scope.GetIsolate(), tester.Value().V8Value());
+  ASSERT_TRUE(dom_exception);
+  EXPECT_EQ(dom_exception->name(), "NotSupportedError");
+  EXPECT_EQ(dom_exception->message(), kExceptionMessageModelNotAvailable);
+
+  const auto& storage = scope.GetPage().GetConsoleMessageStorage();
+  ASSERT_EQ(storage.size(), 1u);
+  EXPECT_EQ(storage.at(0)->GetLevel(),
+            mojom::blink::ConsoleMessageLevel::kWarning);
+  EXPECT_EQ(storage.at(0)->Message(),
+            ConvertModelAvailabilityCheckResultToDebugString(kResult));
 
   scope.GetExecutionContext()->GetBrowserInterfaceBroker().SetBinderForTesting(
       mojom::blink::AIManager::Name_, {});

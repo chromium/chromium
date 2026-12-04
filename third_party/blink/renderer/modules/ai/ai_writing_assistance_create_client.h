@@ -145,9 +145,7 @@ class AIWritingAssistanceCreateClient
 
     auto availability = ConvertModelAvailabilityCheckResult(result);
     if (availability == Availability::kUnavailable) {
-      this->GetResolver()->RejectWithDOMException(
-          DOMExceptionCode::kNotSupportedError,
-          ConvertModelAvailabilityCheckResultToDebugString(result));
+      RejectPromiseWithModelNotAvailable(this->GetResolver(), result);
       return;
     }
 

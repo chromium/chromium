@@ -171,9 +171,7 @@ class CreateSemanticEmbedderClient
     }
     auto availability = ConvertModelAvailabilityCheckResult(result);
     if (availability == Availability::kUnavailable) {
-      GetResolver()->RejectWithDOMException(
-          DOMExceptionCode::kNotSupportedError,
-          ConvertModelAvailabilityCheckResultToDebugString(result));
+      RejectPromiseWithModelNotAvailable(GetResolver(), result);
       Cleanup();
       return;
     }

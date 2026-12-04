@@ -32,6 +32,7 @@ extern const char kExceptionMessageIncompatiblePreferenceOptions[];
 extern const char kExceptionMessageInvalidResponseJsonSchema[];
 extern const char kExceptionMessagePermissionPolicy[];
 extern const char kExceptionMessageUserActivationRequired[];
+MODULES_EXPORT extern const char kExceptionMessageModelNotAvailable[];
 
 void ThrowInvalidContextException(ExceptionState& exception_state);
 void ThrowDocumentNotActiveException(ExceptionState& exception_state);
@@ -40,6 +41,9 @@ void ThrowAbortedException(ExceptionState& exception_state);
 
 MODULES_EXPORT void RejectPromiseWithInternalError(
     ScriptPromiseResolverBase* resolver);
+MODULES_EXPORT void RejectPromiseWithModelNotAvailable(
+    ScriptPromiseResolverBase* resolver,
+    mojom::blink::ModelAvailabilityCheckResult result);
 
 DOMException* CreateInternalErrorException();
 DOMException* CreateSessionDestroyedException();
@@ -48,7 +52,7 @@ MODULES_EXPORT DOMException* ConvertModelStreamingResponseErrorToDOMException(
     ModelStreamingResponseStatus error,
     mojom::blink::QuotaErrorInfoPtr quota_error_info);
 
-String ConvertModelAvailabilityCheckResultToDebugString(
+MODULES_EXPORT String ConvertModelAvailabilityCheckResultToDebugString(
     mojom::blink::ModelAvailabilityCheckResult result);
 
 // Throw the reason of the AbortSignal if it's aborted. If the reason is empty,

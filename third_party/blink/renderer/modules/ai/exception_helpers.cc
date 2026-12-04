@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/modules/ai/exception_helpers.h"
 
+#include "base/check.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/notreached.h"
 #include "third_party/blink/public/mojom/ai/ai_common.mojom-blink.h"
@@ -14,6 +15,7 @@
 #include "third_party/blink/renderer/core/dom/quota_exceeded_error.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
@@ -100,6 +102,7 @@ const char kExceptionMessagePermissionPolicy[] =
 const char kExceptionMessageUserActivationRequired[] =
     "Requires a user gesture when availability is \"downloading\" or "
     "\"downloadable\".";
+const char kExceptionMessageModelNotAvailable[] = "The model is not available.";
 
 void ThrowInvalidContextException(ExceptionState& exception_state) {
   exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
@@ -125,6 +128,20 @@ void RejectPromiseWithInternalError(ScriptPromiseResolverBase* resolver) {
   if (resolver) {
     resolver->Reject(CreateInternalErrorException());
   }
+}
+
+void RejectPromiseWithModelNotAvailable(
+    ScriptPromiseResolverBase* resolver,
+    mojom::blink::ModelAvailabilityCheckResult result) {
+  CHECK(resolver);
+  if (ExecutionContext* execution_context = resolver->GetExecutionContext()) {
+    execution_context->AddConsoleMessage(
+        mojom::blink::ConsoleMessageSource::kJavaScript,
+        mojom::blink::ConsoleMessageLevel::kWarning,
+        ConvertModelAvailabilityCheckResultToDebugString(result));
+  }
+  resolver->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
+                                   kExceptionMessageModelNotAvailable);
 }
 
 DOMException* CreateInternalErrorException() {
