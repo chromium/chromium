@@ -4,23 +4,38 @@
 
 #include "chrome/browser/preloading/prefetch/zero_suggest_prefetch/zero_suggest_prefetch_tab_helper.h"
 
+#include "base/functional/bind.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/search/omnibox_utils.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/base_search_provider.h"
 #include "components/omnibox/common/omnibox_features.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
 
 ZeroSuggestPrefetchTabHelper::ZeroSuggestPrefetchTabHelper(
-    content::WebContents* web_contents)
-    : content::WebContentsObserver(web_contents) {}
+    tabs::TabInterface& tab)
+    : content::WebContentsObserver(tab.GetContents()),
+      tab_(tab),
+      will_discard_contents_subscription_(
+          tab.RegisterWillDiscardContents(base::BindRepeating(
+              &ZeroSuggestPrefetchTabHelper::WillDiscardContents,
+              base::Unretained(this)))) {}
 
 ZeroSuggestPrefetchTabHelper::~ZeroSuggestPrefetchTabHelper() = default;
+
+void ZeroSuggestPrefetchTabHelper::WillDiscardContents(
+    tabs::TabInterface* tab,
+    content::WebContents* old_contents,
+    content::WebContents* new_contents) {
+  Observe(new_contents);
+  active_tab_changed_subscription_ = {};
+  tab_inserted_subscription_ = {};
+  tab_will_detach_subscription_ = {};
+}
 
 void ZeroSuggestPrefetchTabHelper::DidFinishLoad(
     content::RenderFrameHost* render_frame_host,
@@ -29,30 +44,53 @@ void ZeroSuggestPrefetchTabHelper::DidFinishLoad(
     return;
   }
 
-  // Make sure to observe the TabStripModel, if not already, in order to get
+  // Make sure to observe active tab changes, if not already, in order to get
   // notified when a New Tab Page is switched to.
   // Note that this is done here, i.e., after the New Tab Page is navigated to,
   // as opposed to the tab helper constructor which would have allowed us to get
   // notified when a new tab is opened in the foreground in the same
-  // TabStripModelObserver callback. We are however not interested to start
+  // active-tab-change callback. We are however not interested to start
   // prefetching that early since the AutocompleteController machinery gets
   // started and stopped multiple times since a new tab is opened and until the
   // New Tab Page is navigated to; invalidating prefetch requests prematurely.
-  auto* browser = GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
-      web_contents());
-  if (browser && !TabStripModelObserver::IsObservingAny(this)) {
-    browser->GetTabStripModel()->AddObserver(this);
-  }
+  SubscribeToActiveTabChanges();
 
   StartPrefetch();
 }
 
-void ZeroSuggestPrefetchTabHelper::OnTabStripModelChanged(
-    TabStripModel* tab_strip_model,
-    const TabStripModelChange& change,
-    const TabStripSelectionChange& selection) {
-  if (!selection.active_tab_changed() ||
-      web_contents() != selection.new_contents) {
+void ZeroSuggestPrefetchTabHelper::SubscribeToActiveTabChanges() {
+  if (!tab_inserted_subscription_) {
+    tab_inserted_subscription_ = tab_->RegisterDidInsert(base::BindRepeating(
+        &ZeroSuggestPrefetchTabHelper::OnTabInserted, base::Unretained(this)));
+    tab_will_detach_subscription_ = tab_->RegisterWillDetach(
+        base::BindRepeating(&ZeroSuggestPrefetchTabHelper::OnTabWillDetach,
+                            base::Unretained(this)));
+  }
+  if (!active_tab_changed_subscription_) {
+    active_tab_changed_subscription_ =
+        tab_->GetBrowserWindowInterface()->RegisterActiveTabDidChange(
+            base::BindRepeating(
+                &ZeroSuggestPrefetchTabHelper::OnActiveTabChanged,
+                base::Unretained(this)));
+  }
+}
+
+void ZeroSuggestPrefetchTabHelper::OnTabInserted(tabs::TabInterface* tab) {
+  active_tab_changed_subscription_ =
+      tab->GetBrowserWindowInterface()->RegisterActiveTabDidChange(
+          base::BindRepeating(&ZeroSuggestPrefetchTabHelper::OnActiveTabChanged,
+                              base::Unretained(this)));
+}
+
+void ZeroSuggestPrefetchTabHelper::OnTabWillDetach(
+    tabs::TabInterface* tab,
+    tabs::TabInterface::DetachReason reason) {
+  active_tab_changed_subscription_ = {};
+}
+
+void ZeroSuggestPrefetchTabHelper::OnActiveTabChanged(
+    BrowserWindowInterface* browser) {
+  if (browser->GetActiveTabInterface() != &*tab_) {
     return;
   }
 

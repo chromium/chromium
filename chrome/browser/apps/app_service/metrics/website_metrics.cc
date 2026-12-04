@@ -25,6 +25,7 @@
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "components/history/core/browser/history_types.h"
 #include "components/prefs/pref_service.h"
+#include "components/tabs/public/tab_interface.h"
 #include "components/webapps/browser/banners/installable_web_app_check_result.h"
 #include "components/webapps/browser/banners/web_app_banner_data.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
@@ -270,7 +271,17 @@ void WebsiteMetrics::OnTabStripModelChanged(
   }
 
   if (selection.active_tab_changed()) {
-    OnActiveTabChanged(window, selection.old_contents, selection.new_contents);
+    content::WebContents* const old_contents =
+        change.type() == TabStripModelChange::kReplaced
+            ? change.GetReplace()->old_contents.get()
+            : (selection.old_state.active_tab()
+                   ? selection.old_state.active_tab()->GetContents()
+                   : nullptr);
+    content::WebContents* const new_contents =
+        selection.new_state.active_tab()
+            ? selection.new_state.active_tab()->GetContents()
+            : nullptr;
+    OnActiveTabChanged(window, old_contents, new_contents);
   }
 }
 

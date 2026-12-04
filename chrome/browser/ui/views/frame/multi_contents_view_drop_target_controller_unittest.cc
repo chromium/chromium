@@ -23,6 +23,7 @@
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/tab_groups/tab_group_id.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/common/drop_data.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -471,8 +472,7 @@ TEST_P(MultiContentsViewDropTargetControllerParamTest,
   TabStripModel tab_strip_model(&delegate, nullptr);
 
   TabStripSelectionChange selection;
-  selection.old_contents = reinterpret_cast<content::WebContents*>(1);
-  selection.new_contents = reinterpret_cast<content::WebContents*>(2);
+  selection.new_state.SetActiveTab(tabs::TabHandle(1));
 
   controller().OnTabStripModelChanged(
       &tab_strip_model,

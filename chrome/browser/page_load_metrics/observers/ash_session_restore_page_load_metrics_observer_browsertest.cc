@@ -26,6 +26,7 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/page_load_metrics/browser/page_load_metrics_test_waiter.h"
 #include "components/prefs/pref_service.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -97,8 +98,9 @@ class FirstInputDelayBarrier : public BrowserCollectionObserver,
       TabStripModel* tab_strip_model,
       const TabStripModelChange& change,
       const TabStripSelectionChange& selection) override {
-    if (selection.new_contents) {
-      ObserveWebContents(selection.new_contents);
+    tabs::TabInterface* const new_tab = selection.new_state.active_tab();
+    if (new_tab && new_tab->GetContents()) {
+      ObserveWebContents(new_tab->GetContents());
     }
   }
 

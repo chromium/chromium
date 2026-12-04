@@ -889,7 +889,7 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
       GetUserDataFactory().CreateInstance<FormInteractionTabHelper>(tab, tab);
 
   zero_suggest_prefetch_tab_helper_ =
-      std::make_unique<ZeroSuggestPrefetchTabHelper>(tab.GetContents());
+      std::make_unique<ZeroSuggestPrefetchTabHelper>(tab);
 
   prewarm_tab_helper_ = PrewarmTabHelper::MaybeCreate(tab, tab.GetContents());
 
@@ -1660,9 +1660,6 @@ void TabFeatures::WillDiscardContents(tabs::TabInterface* tab,
                 *tab, &webapps::AppBannerManagerDesktop::Create, *tab,
                 new_contents);
   }
-
-  zero_suggest_prefetch_tab_helper_ =
-      std::make_unique<ZeroSuggestPrefetchTabHelper>(new_contents);
 
   prewarm_tab_helper_ = PrewarmTabHelper::MaybeCreate(*tab, new_contents);
 

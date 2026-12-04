@@ -40,6 +40,7 @@
 #include "chrome/browser/ui/webui/context_hub/context_hub.mojom-shared.h"
 #include "components/page_content_annotations/content/page_context_fetcher.h"
 #include "components/page_content_annotations/content/page_context_fetcher_options.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/browser_accessibility_state.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -419,8 +420,10 @@ void SkillRecordingService::OnTabStripModelChanged(
     return;
   }
 
-  ObserveWebContents(selection.new_contents);
-  if (selection.old_tab != selection.new_tab) {
+  tabs::TabInterface* const new_tab = selection.new_state.active_tab();
+  ObserveWebContents(new_tab ? new_tab->GetContents() : nullptr);
+  if (selection.old_state.active_tab_handle() !=
+      selection.new_state.active_tab_handle()) {
     MaybeCaptureTabSwitch();
   }
 }

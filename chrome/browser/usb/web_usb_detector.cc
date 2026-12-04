@@ -125,7 +125,9 @@ class WebUsbNotificationDelegate : public TabStripModelObserver,
     if (tab_strip_model->empty() || !selection.active_tab_changed())
       return;
 
-    if (base::StartsWith(selection.new_contents->GetVisibleURL().spec(),
+    tabs::TabInterface* const new_tab = selection.new_state.active_tab();
+    if (new_tab && new_tab->GetContents() &&
+        base::StartsWith(new_tab->GetContents()->GetVisibleURL().spec(),
                          landing_page_.spec(),
                          base::CompareCase::INSENSITIVE_ASCII)) {
       // If the disposition is not already set, go ahead and set it.

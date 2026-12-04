@@ -27,6 +27,7 @@
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/split_tab_data.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/web_contents.h"
@@ -310,7 +311,8 @@ void TabLifecycleUnitSource::OnTabStripModelChanged(
     case TabStripModelChange::kInserted: {
       for (const auto& contents : change.GetInsert()->contents) {
         OnTabInserted(tab_strip_model, contents.contents,
-                      selection.new_contents == contents.contents);
+                      selection.new_state.active_tab_handle() ==
+                          contents.tab->GetHandle());
       }
       break;
     }

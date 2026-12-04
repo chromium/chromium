@@ -600,7 +600,6 @@ std::unique_ptr<content::WebContents> TabStripModel::DiscardWebContents(
   // too. We do this as nearly all observers need to treat a replacement of the
   // selected contents as the selection changing.
   if (active_index() == index) {
-    selection.new_contents = raw_new_contents;
     selection.reason = TabStripModelObserver::CHANGE_REASON_REPLACED;
   }
 
@@ -4867,10 +4866,7 @@ void TabStripModel::UpdateNewSelectionState(
     TabStripSelectionChange& selection,
     const tabs::TabStripModelSelectionState& new_selection_state) const {
   selection.new_state = new_selection_state.AsDetached();
-  tabs::TabInterface* new_active_tab = selection.new_state.active_tab();
-  selection.new_tab = new_active_tab;
-  selection.new_contents =
-      new_active_tab ? new_active_tab->GetContents() : nullptr;
+  selection.new_tab = selection.new_state.active_tab();
   selection.new_model = new_selection_state.GetListSelectionModel();
 }
 
@@ -5031,7 +5027,7 @@ TabStripSelectionChange TabStripModel::SetSelection(
 
   // This is done after notifying TabDeactivated() because caller can assume
   // that TabStripModel::active_index() would return the index for
-  // |selection.old_contents|.
+  // `selection.old_state.active_tab()`.
   selection_model_ = new_model;
   selection_model_.SetModel(base::PassKey<TabStripModel>(), this);
   if (exited_focus) {
@@ -5043,11 +5039,17 @@ TabStripSelectionChange TabStripModel::SetSelection(
   if (!triggered_by_other_operation &&
       (selection.active_tab_changed() || selection.selection_changed())) {
     if (selection.active_tab_changed()) {
+      tabs::TabInterface* const old_tab = selection.old_state.active_tab();
+      tabs::TabInterface* const new_tab = selection.new_state.active_tab();
+      WebContents* const old_contents =
+          old_tab ? old_tab->GetContents() : nullptr;
+      WebContents* const new_contents =
+          new_tab ? new_tab->GetContents() : nullptr;
       if (selection_model_.focused_group().has_value()) {
         if (IndexOfFirstNonPinnedTab() > 0) {
           had_pinned_tabs_in_focus_session_ = true;
         }
-        if (selection.new_tab && selection.new_tab->IsPinned()) {
+        if (new_tab && new_tab->IsPinned()) {
           focus_mode_pinned_tab_activations_++;
         }
       }
@@ -5055,33 +5057,31 @@ TabStripSelectionChange TabStripModel::SetSelection(
       // Start measuring the tab switch compositing time. This must be the first
       // thing in this block so that the start time is saved before any changes
       // that might affect compositing.
-      if (selection.new_contents) {
+      if (new_contents) {
         // Don't record the time if the old and new tabs are in the same split.
-        CHECK(selection.new_tab);
-        const auto new_split_id = selection.new_tab->GetSplit();
-        const auto old_split_id =
-            selection.old_tab ? selection.old_tab->GetSplit() : std::nullopt;
+        CHECK(new_tab);
+        const auto new_split_id = new_tab->GetSplit();
+        const auto old_split_id = old_tab ? old_tab->GetSplit() : std::nullopt;
         if (!new_split_id || !old_split_id || new_split_id != old_split_id) {
           const content::RenderWidgetHostView* view =
-              selection.new_contents->GetRenderWidgetHostView();
-          selection.new_contents->SetTabSwitchStartTime(
+              new_contents->GetRenderWidgetHostView();
+          new_contents->SetTabSwitchStartTime(
               base::TimeTicks::Now(),
               resource_coordinator::ResourceCoordinatorTabHelper::IsLoaded(
-                  selection.new_contents),
+                  new_contents),
               view && view->HasSavedCompositorFrame(),
               resource_coordinator::ResourceCoordinatorTabHelper::IsFrozen(
-                  selection.new_contents));
+                  new_contents));
         }
       }
 
       if (base::FeatureList::IsEnabled(media::kEnableTabMuting)) {
         // Show the in-product help dialog pointing users to the tab mute button
         // if the user backgrounds an audible tab.
-        if (selection.old_contents &&
-            selection.old_contents->IsCurrentlyAudible()) {
+        if (old_contents && old_contents->IsCurrentlyAudible()) {
           if (auto* const user_ed =
                   BrowserUserEducationInterface::MaybeGetForWebContentsInTab(
-                      selection.old_contents)) {
+                      old_contents)) {
             user_ed->MaybeShowFeaturePromo(
                 feature_engagement::kIPHTabAudioMutingFeature);
           }

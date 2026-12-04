@@ -144,8 +144,6 @@ TabStripSelectionChange::TabStripSelectionChange(
       new_state(old_state),
       old_tab(old_state.active_tab()),
       new_tab(old_tab),
-      old_contents(old_tab ? old_tab->GetContents() : nullptr),
-      new_contents(old_contents),
       old_model(selection_model),
       new_model(selection_model) {}
 
@@ -156,6 +154,14 @@ TabStripSelectionChange::TabStripSelectionChange(
 
 TabStripSelectionChange& TabStripSelectionChange::operator=(
     const TabStripSelectionChange& other) = default;
+
+bool TabStripSelectionChange::active_tab_changed() const {
+  // In addition to active-tab switches, treat active-tab WebContents
+  // replacement (tab discarding) as an active-tab change so observers update
+  // their WebContents observations.
+  return old_state.active_tab_handle() != new_state.active_tab_handle() ||
+         (reason & TabStripModelObserver::CHANGE_REASON_REPLACED) != 0;
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // TabGroupChange

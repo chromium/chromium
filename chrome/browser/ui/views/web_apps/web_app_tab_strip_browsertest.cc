@@ -200,8 +200,9 @@ class ActiveTabWaiter : public TabStripModelObserver {
       TabStripModel* tab_strip_model,
       const TabStripModelChange& change,
       const TabStripSelectionChange& selection) override {
-    if (selection.active_tab_changed() &&
-        selection.new_contents == &expected_contents_.get()) {
+    tabs::TabInterface* const new_tab = selection.new_state.active_tab();
+    if (selection.active_tab_changed() && new_tab &&
+        new_tab->GetContents() == &expected_contents_.get()) {
       activated_ = true;
       run_loop_.Quit();
     }

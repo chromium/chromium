@@ -222,18 +222,12 @@ struct TabStripSelectionChange {
   TabStripSelectionChange& operator=(const TabStripSelectionChange& other);
 
   // Fill TabStripSelectionChange with given `state` and `model`. Note that
-  // `new_state`, `new_tab`, `new_contents`, and `new_model` will be filled too
-  // so that selection_changed() and active_tab_changed() won't return true.
+  // `new_state`, `new_tab`, and `new_model` will be filled too so that
+  // selection_changed() and active_tab_changed() won't return true.
   TabStripSelectionChange(const tabs::TabStripModelSelectionState& state,
                           const ui::ListSelectionModel& model);
 
-  bool active_tab_changed() const {
-    // This could be `old_tab != new_tab`, except for tab discarding, where
-    // it's the same tab with different contents. Some observers want to
-    // treat tab discarding as a selection change, e.g. to update their
-    // observations.
-    return old_contents != new_contents;
-  }
+  bool active_tab_changed() const;
 
   bool selection_changed() const {
     return selected_tabs_were_removed || old_model != new_model;
@@ -244,9 +238,6 @@ struct TabStripSelectionChange {
 
   raw_ptr<tabs::TabInterface> old_tab = nullptr;
   raw_ptr<tabs::TabInterface> new_tab = nullptr;
-
-  raw_ptr<content::WebContents> old_contents = nullptr;
-  raw_ptr<content::WebContents> new_contents = nullptr;
 
   ui::ListSelectionModel old_model;
   ui::ListSelectionModel new_model;

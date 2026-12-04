@@ -34,6 +34,7 @@
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
+#include "components/tabs/public/tab_interface.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace performance_manager {
@@ -161,11 +162,21 @@ class ActiveTabObserver : public TabStripModelObserver,
       const TabStripSelectionChange& selection) override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     if (selection.active_tab_changed() && !tab_strip_model->empty()) {
-      if (selection.old_contents) {
-        PageLiveStateDecorator::SetIsActiveTab(selection.old_contents, false);
+      content::WebContents* const old_contents =
+          change.type() == TabStripModelChange::kReplaced
+              ? change.GetReplace()->old_contents.get()
+              : (selection.old_state.active_tab()
+                     ? selection.old_state.active_tab()->GetContents()
+                     : nullptr);
+      content::WebContents* const new_contents =
+          selection.new_state.active_tab()
+              ? selection.new_state.active_tab()->GetContents()
+              : nullptr;
+      if (old_contents) {
+        PageLiveStateDecorator::SetIsActiveTab(old_contents, false);
       }
-      if (selection.new_contents) {
-        PageLiveStateDecorator::SetIsActiveTab(selection.new_contents, true);
+      if (new_contents) {
+        PageLiveStateDecorator::SetIsActiveTab(new_contents, true);
       }
     }
 

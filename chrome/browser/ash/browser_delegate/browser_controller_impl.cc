@@ -570,11 +570,20 @@ void BrowserControllerImpl::OnTabStripModelChanged(
   }
 
   if (selection.active_tab_changed() && !tab_strip_model->empty()) {
+    content::WebContents* const old_contents =
+        change.type() == TabStripModelChange::kReplaced
+            ? change.GetReplace()->old_contents.get()
+            : (selection.old_state.active_tab()
+                   ? selection.old_state.active_tab()->GetContents()
+                   : nullptr);
+    content::WebContents* const new_contents =
+        selection.new_state.active_tab()
+            ? selection.new_state.active_tab()->GetContents()
+            : nullptr;
     const bool selection_only =
         change.type() == TabStripModelChange::kSelectionOnly;
     for (auto& observer : tab_observers_) {
-      observer.OnActiveWebContentsChanged(browser, selection.old_contents,
-                                          selection.new_contents,
+      observer.OnActiveWebContentsChanged(browser, old_contents, new_contents,
                                           selection_only);
     }
   }
