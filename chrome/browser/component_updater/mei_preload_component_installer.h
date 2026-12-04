@@ -14,11 +14,18 @@
 
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
+#include "base/sequence_checker.h"
+#include "base/thread_annotations.h"
 #include "base/values.h"
 #include "components/component_updater/component_installer.h"
 
+class MediaEngagementPreloadedList;
+
 namespace base {
 class FilePath;
+class SequencedTaskRunner;
 }  // namespace base
 
 namespace component_updater {
@@ -28,7 +35,8 @@ class ComponentUpdateService;
 class MediaEngagementPreloadComponentInstallerPolicy
     : public ComponentInstallerPolicy {
  public:
-  explicit MediaEngagementPreloadComponentInstallerPolicy(
+  MediaEngagementPreloadComponentInstallerPolicy(
+      base::WeakPtr<MediaEngagementPreloadedList> preloaded_list,
       base::OnceClosure on_load_closure);
   MediaEngagementPreloadComponentInstallerPolicy(
       const MediaEngagementPreloadComponentInstallerPolicy&) = delete;
@@ -56,8 +64,18 @@ class MediaEngagementPreloadComponentInstallerPolicy
 
   static base::FilePath GetInstalledPath(const base::FilePath& base);
 
-  // Called when the data is loaded into the preloaded list.
-  base::OnceClosure on_load_closure_;
+  // The preloaded list to populate when component data is ready.
+  const base::WeakPtr<MediaEngagementPreloadedList> preloaded_list_;
+
+  // Called when the data is loaded into the preloaded list. Must be safe to
+  // destroy on any sequence because ComponentInstaller is RefCountedThreadSafe.
+  base::OnceClosure on_load_closure_ GUARDED_BY_CONTEXT(sequence_checker_);
+
+  // Sequenced runner used to read and parse component updates off the calling
+  // sequence in installation order.
+  const scoped_refptr<base::SequencedTaskRunner> loading_task_runner_;
+
+  SEQUENCE_CHECKER(sequence_checker_);
 };
 
 // Call once during startup to make the component update service aware of

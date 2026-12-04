@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -15,8 +16,11 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/ref_counted.h"
+#include "base/memory/weak_ptr.h"
 #include "base/path_service.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/values.h"
@@ -38,9 +42,16 @@ constexpr uint8_t kMeiPreloadPublicKeySHA256[32] = {
 
 constexpr char kMediaEngagementPreloadManifestName[] = "MEI Preload";
 
-void LoadPreloadedDataFromDisk(const base::FilePath& pb_path) {
-  DCHECK(!pb_path.empty());
-  MediaEngagementPreloadedList::GetInstance()->LoadFromFile(pb_path);
+void OnPreloadedDataLoaded(
+    base::WeakPtr<MediaEngagementPreloadedList> preloaded_list,
+    base::OnceClosure on_load_closure,
+    std::optional<std::vector<uint8_t>> dafsa) {
+  if (preloaded_list && dafsa.has_value()) {
+    preloaded_list->LoadFromData(std::move(*dafsa));
+  }
+  if (on_load_closure) {
+    std::move(on_load_closure).Run();
+  }
 }
 
 }  // namespace
@@ -49,9 +60,18 @@ namespace component_updater {
 
 MediaEngagementPreloadComponentInstallerPolicy::
     MediaEngagementPreloadComponentInstallerPolicy(
+        base::WeakPtr<MediaEngagementPreloadedList> preloaded_list,
         base::OnceClosure on_load_closure)
-    : on_load_closure_(std::move(on_load_closure)) {}
+    : preloaded_list_(std::move(preloaded_list)),
+      on_load_closure_(std::move(on_load_closure)),
+      loading_task_runner_(base::ThreadPool::CreateSequencedTaskRunner(
+          {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
+           base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN})) {
+  CHECK(preloaded_list_);
+}
 
+// Note: ComponentInstaller is RefCountedThreadSafe, so the policy may be
+// destroyed on a background worker sequence rather than the UI sequence.
 MediaEngagementPreloadComponentInstallerPolicy::
     ~MediaEngagementPreloadComponentInstallerPolicy() = default;
 
@@ -83,18 +103,16 @@ void MediaEngagementPreloadComponentInstallerPolicy::ComponentReady(
     const base::Version& version,
     const base::FilePath& install_dir,
     base::DictValue manifest) {
-  static constexpr base::TaskTraits kTaskTraits = {
-      base::MayBlock(), base::TaskPriority::BEST_EFFORT,
-      base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN};
-  base::OnceClosure task =
-      base::BindOnce(&LoadPreloadedDataFromDisk, GetInstalledPath(install_dir));
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(!install_dir.empty());
 
-  if (!on_load_closure_) {
-    base::ThreadPool::PostTask(FROM_HERE, kTaskTraits, std::move(task));
-  } else {
-    base::ThreadPool::PostTaskAndReply(FROM_HERE, kTaskTraits, std::move(task),
-                                       std::move(on_load_closure_));
-  }
+  const base::FilePath pb_path = GetInstalledPath(install_dir);
+
+  loading_task_runner_->PostTaskAndReplyWithResult(
+      FROM_HERE,
+      base::BindOnce(&MediaEngagementPreloadedList::ParseFromFile, pb_path),
+      base::BindOnce(&OnPreloadedDataLoaded, preloaded_list_,
+                     std::move(on_load_closure_)));
 }
 
 // Called during startup and installation before ComponentReady().
@@ -102,7 +120,7 @@ bool MediaEngagementPreloadComponentInstallerPolicy::VerifyInstallation(
     const base::DictValue& manifest,
     const base::FilePath& install_dir) const {
   // No need to actually validate the proto here, since we'll do the checking
-  // in LoadFromFile().
+  // in ParseFromFile().
   return base::PathExists(GetInstalledPath(install_dir));
 }
 
@@ -133,6 +151,7 @@ void RegisterMediaEngagementPreloadComponent(ComponentUpdateService* cus,
 
   auto installer = base::MakeRefCounted<ComponentInstaller>(
       std::make_unique<MediaEngagementPreloadComponentInstallerPolicy>(
+          MediaEngagementPreloadedList::GetInstance()->GetWeakPtr(),
           std::move(on_load)));
   installer->Register(cus, base::OnceClosure());
 }

@@ -6,11 +6,13 @@
 
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/files/file_util.h"
+#include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/path_service.h"
 #include "base/strings/string_number_conversions.h"
@@ -24,6 +26,26 @@
 MediaEngagementPreloadedList* MediaEngagementPreloadedList::GetInstance() {
   static base::NoDestructor<MediaEngagementPreloadedList> instance;
   return instance.get();
+}
+
+// static
+std::optional<std::vector<uint8_t>> MediaEngagementPreloadedList::ParseFromFile(
+    const base::FilePath& path) {
+  if (!base::PathExists(path)) {
+    return std::nullopt;
+  }
+
+  std::string file_data;
+  if (!base::ReadFileToString(path, &file_data)) {
+    return std::nullopt;
+  }
+
+  chrome_browser_media::PreloadedData message;
+  if (!message.ParseFromString(file_data)) {
+    return std::nullopt;
+  }
+
+  return base::ToVector(base::as_byte_span(message.dafsa()));
 }
 
 MediaEngagementPreloadedList::MediaEngagementPreloadedList() {
@@ -45,30 +67,28 @@ bool MediaEngagementPreloadedList::empty() const {
   return dafsa_.empty();
 }
 
+base::WeakPtr<MediaEngagementPreloadedList>
+MediaEngagementPreloadedList::GetWeakPtr() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return weak_ptr_factory_.GetWeakPtr();
+}
+
 bool MediaEngagementPreloadedList::LoadFromFile(const base::FilePath& path) {
-  DETACH_FROM_SEQUENCE(sequence_checker_);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  // Check the file exists.
-  if (!base::PathExists(path)) {
+  std::optional<std::vector<uint8_t>> dafsa = ParseFromFile(path);
+  if (!dafsa.has_value()) {
     return false;
   }
 
-  // Read the file to a string.
-  std::string file_data;
-  if (!base::ReadFileToString(path, &file_data)) {
-    return false;
-  }
-
-  // Load the preloaded list into a proto message.
-  chrome_browser_media::PreloadedData message;
-  if (!message.ParseFromString(file_data)) {
-    return false;
-  }
-
-  // Copy data from the protobuf message.
-  dafsa_ = base::ToVector(base::as_byte_span(message.dafsa()));
-  is_loaded_ = true;
+  LoadFromData(std::move(*dafsa));
   return true;
+}
+
+void MediaEngagementPreloadedList::LoadFromData(std::vector<uint8_t> dafsa) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  dafsa_ = std::move(dafsa);
+  is_loaded_ = true;
 }
 
 bool MediaEngagementPreloadedList::CheckOriginIsPresent(
@@ -122,6 +142,7 @@ bool MediaEngagementPreloadedList::CheckOriginIsPresent(
 MediaEngagementPreloadedList::DafsaResult
 MediaEngagementPreloadedList::CheckStringIsPresent(
     const std::string& input) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return net::LookupStringInFixedSet(dafsa_, input)
       .transform([](int result) {
         return static_cast<MediaEngagementPreloadedList::DafsaResult>(result);

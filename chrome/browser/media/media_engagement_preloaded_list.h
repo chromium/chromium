@@ -5,10 +5,14 @@
 #ifndef CHROME_BROWSER_MEDIA_MEDIA_ENGAGEMENT_PRELOADED_LIST_H_
 #define CHROME_BROWSER_MEDIA_MEDIA_ENGAGEMENT_PRELOADED_LIST_H_
 
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
+#include "base/thread_annotations.h"
 
 namespace base {
 class FilePath;
@@ -22,6 +26,11 @@ class MediaEngagementPreloadedList {
  public:
   static MediaEngagementPreloadedList* GetInstance();
 
+  // Reads and parses the preloaded DAFSA data from `path`. Safe to call on any
+  // sequence (performs blocking file I/O). Returns `std::nullopt` on failure.
+  static std::optional<std::vector<uint8_t>> ParseFromFile(
+      const base::FilePath& path);
+
   MediaEngagementPreloadedList();
 
   MediaEngagementPreloadedList(const MediaEngagementPreloadedList&) = delete;
@@ -30,8 +39,11 @@ class MediaEngagementPreloadedList {
 
   ~MediaEngagementPreloadedList();
 
-  // Load the contents from |path|.
+  // Load the contents from `path` on the owning sequence.
   bool LoadFromFile(const base::FilePath& path);
+
+  // Replaces the preloaded DAFSA data with `dafsa` on the owning sequence.
+  void LoadFromData(std::vector<uint8_t> dafsa);
 
   // Checks whether |origin| has a high global engagement and is present in the
   // preloaded list.
@@ -42,6 +54,8 @@ class MediaEngagementPreloadedList {
 
   // Check whether the list we have loaded is empty.
   bool empty() const;
+
+  base::WeakPtr<MediaEngagementPreloadedList> GetWeakPtr();
 
  protected:
   friend class MediaEngagementPreloadedListTest;
@@ -62,12 +76,14 @@ class MediaEngagementPreloadedList {
 
  private:
   // The preloaded data in dafsa format.
-  std::vector<unsigned char> dafsa_;
+  std::vector<uint8_t> dafsa_ GUARDED_BY_CONTEXT(sequence_checker_);
 
   // If a list has been successfully loaded.
-  bool is_loaded_ = false;
+  bool is_loaded_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
 
   SEQUENCE_CHECKER(sequence_checker_);
+
+  base::WeakPtrFactory<MediaEngagementPreloadedList> weak_ptr_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_MEDIA_MEDIA_ENGAGEMENT_PRELOADED_LIST_H_
