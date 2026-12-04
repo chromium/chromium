@@ -151,6 +151,12 @@ interface PageHandler {
   // Discards the call if `sequence_number` is stale.
   OnPaste(string text, gfx.mojom.Range selection, uint32 sequence_number);
 
+  // Notifies the browser that the user accepted the default match's additional
+  // text, replacing the input's text with `text` (its `fill_into_edit`) and
+  // putting the caret at its end, without rerunning autocomplete.
+  // Discards the call if `sequence_number` is stale.
+  OnAcceptAdditionalText(string text, uint32 sequence_number);
+
   // Notifies the browser that the user has cut or copied text from the Omnibox.
   // Discards the call if `sequence_number` is stale.
   OnCutOrCopy(uint32 sequence_number,

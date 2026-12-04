@@ -1348,17 +1348,21 @@ bool OmniboxEditModel::AcceptAdditionalText() {
     return false;
   }
 
-  // Stop running autocompletion to avoid updating the matches.
-  controller_->StopAutocomplete(/*clear_result=*/false);
   // Replace the omnibox text with the `fill_into_edit`. That's similar to the
   // `additional_text`, but it's unelided and consistent with arrowing through
   // matches.
   const std::u16string text = current_match_.fill_into_edit;
-  InternalSetUserText(text);
+  SetUserTextKeepingMatches(text);
   view_->SetWindowTextAndCaretPos(text, text.size(), /*update_popup=*/false,
                                   /*notify_text_changed=*/true);
-  // Don't rerun autocompletion, so the matches don't change.
   return true;
+}
+
+void OmniboxEditModel::SetUserTextKeepingMatches(const std::u16string& text) {
+  // Stop running autocompletion to avoid updating the matches, and don't rerun
+  // it, so the matches don't change.
+  controller_->StopAutocomplete(/*clear_result=*/false);
+  InternalSetUserText(text);
 }
 
 void OmniboxEditModel::OnSetFocus(bool control_down) {

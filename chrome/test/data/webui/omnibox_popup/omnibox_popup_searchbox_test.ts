@@ -5471,6 +5471,245 @@ suite('OmniboxPopupSearchboxTest', function() {
            `end of the input's text area at ${textAreaRight}px`);
  });
 
+ // When the default match is rich autocompleted, ensure the input row shows its
+ // URL as additional text.
+ const kAdditionalTextUrl = 'abc.com/123';
+ async function showResultsWithAdditionalText({
+   inlineAutocompletion = '',
+   additionalText = ' - ' + kAdditionalTextUrl,
+   fillIntoEdit = kAdditionalTextUrl,
+ } = {}): Promise<HTMLInputElement|HTMLTextAreaElement> {
+   const inputEl = searchbox.getInputElement().inputElement;
+   inputEl.value = '123';
+   searchbox.lastQueriedInput = '123';
+   searchbox.activeQueryId = 0;
+   testProxy.page.autocompleteResultChanged(createAutocompleteResult({
+     queryId: 0,
+     input: '123',
+     matches: [
+       createSearchMatch({
+         allowedToBeDefaultMatch: true,
+         isSearchType: false,
+         destinationUrl: 'https://' + kAdditionalTextUrl,
+         fillIntoEdit,
+         inlineAutocompletion,
+         additionalText,
+       }),
+       createSearchMatch({fillIntoEdit: '123'}),
+     ],
+   }));
+   await microtasksFinished();
+   assertTrue(searchbox.dropdownIsVisible);
+   testProxy.handler.reset();
+   return inputEl;
+ }
+
+ // ArrowRight and End accept the URL shown as additional text as user input, so
+ // that the user can edit it.
+ test('ArrowRightAndEndAcceptAdditionalText', async () => {
+   for (const key of ['ArrowRight', 'End']) {
+     const inputEl = await showResultsWithAdditionalText();
+     const result = searchbox.result;
+     assertEquals(0, searchbox.matchIndex);
+     inputEl.setSelectionRange(3, 3);
+     handler.reset();
+
+     const e = dispatchKeydown({key});
+     await microtasksFinished();
+     assertTrue(e.defaultPrevented);
+     assertEquals(kAdditionalTextUrl, inputEl.value);
+     assertEquals(kAdditionalTextUrl.length, inputEl.selectionStart);
+     assertEquals(kAdditionalTextUrl.length, inputEl.selectionEnd);
+     const lastInput = searchbox.getInputElement().lastInput();
+     assertEquals(kAdditionalTextUrl, lastInput.text);
+     assertEquals('', lastInput.inline);
+     assertEquals(null, $$(searchbox.$.input, '#additionalText'));
+
+     // The browser is told, so that it updates its text, e.g. for tab switches.
+     assertEquals(1, handler.getCallCount('onAcceptAdditionalText'));
+     assertEquals(
+         kAdditionalTextUrl, handler.getArgs('onAcceptAdditionalText')[0][0]);
+
+     // Like accepting inline autocompletion, it doesn't rerun autocomplete:
+     // the dropdown keeps its matches, with the default match selected.
+     assertEquals(0, testProxy.handler.getCallCount('queryAutocomplete'));
+     assertTrue(searchbox.dropdownIsVisible);
+     assertEquals(result, searchbox.result);
+     assertEquals(0, searchbox.matchIndex);
+
+     // It's a single edit, which undo reverts to the typed text.
+     dispatchKeydown({key: 'z', ctrlKey: !isMac, metaKey: isMac});
+     await microtasksFinished();
+     assertEquals('123', inputEl.value);
+   }
+ });
+
+ test('DoesNotAcceptAdditionalTextUnlessKeyWouldDoNothing', async () => {
+   async function assertNotAccepted(
+       key: string, init: KeyboardEventInit = {},
+       selection: [number, number] = [3, 3]) {
+     const inputEl = await showResultsWithAdditionalText();
+     inputEl.setSelectionRange(...selection);
+     handler.reset();
+     const e = dispatchKeydown({key, ...init});
+     await microtasksFinished();
+     assertFalse(e.defaultPrevented, key);
+     assertEquals('123', inputEl.value, key);
+     assertEquals(0, testProxy.handler.getCallCount('queryAutocomplete'), key);
+     assertEquals(0, handler.getCallCount('onAcceptAdditionalText'), key);
+     assertTrue(!!$$(searchbox.$.input, '#additionalText'), key);
+   }
+
+   for (const key of ['ArrowRight', 'End']) {
+     // The caret isn't at the end.
+     await assertNotAccepted(key, {}, [2, 2]);
+     // Text is selected.
+     await assertNotAccepted(key, {}, [1, 3]);
+     // With modifiers, e.g. Shift to select text.
+     for (const modifier
+              of [{shiftKey: true}, {ctrlKey: true}, {altKey: true},
+                  {metaKey: true}]) {
+       await assertNotAccepted(key, modifier);
+     }
+     // While composing text with an IME.
+     await assertNotAccepted(key, {isComposing: true});
+   }
+ });
+
+ test('DoesNotAcceptAdditionalTextUnlessShownAlone', async () => {
+   for (const key of ['ArrowRight', 'End']) {
+     // With inline autocompletion, which the key accepts instead.
+     let inputEl =
+         await showResultsWithAdditionalText({inlineAutocompletion: ' title'});
+     assertEquals('123 title', inputEl.value);
+     inputEl.setSelectionRange(9, 9);
+     let e = dispatchKeydown({key});
+     await microtasksFinished();
+     assertFalse(e.defaultPrevented);
+     assertEquals('123 title', inputEl.value);
+     assertEquals(0, testProxy.handler.getCallCount('queryAutocomplete'));
+
+     // Without additional text.
+     inputEl = await showResultsWithAdditionalText({additionalText: ''});
+     inputEl.setSelectionRange(3, 3);
+     e = dispatchKeydown({key});
+     await microtasksFinished();
+     assertFalse(e.defaultPrevented);
+     assertEquals('123', inputEl.value);
+     assertEquals(0, testProxy.handler.getCallCount('queryAutocomplete'));
+
+     // Without a `fillIntoEdit` to accept.
+     inputEl = await showResultsWithAdditionalText({fillIntoEdit: ''});
+     inputEl.setSelectionRange(3, 3);
+     e = dispatchKeydown({key});
+     await microtasksFinished();
+     assertFalse(e.defaultPrevented);
+     assertEquals('123', inputEl.value);
+     assertEquals(0, testProxy.handler.getCallCount('queryAutocomplete'));
+   }
+ });
+
+ // Keys pressed on other controls in the input row, e.g. the AIM button, are
+ // for those controls, even though the input's caret is at the end of its text.
+ test('DoesNotAcceptAdditionalTextFromOtherControls', async () => {
+   testProxy.page.setAimButtonVisible(true);
+   await microtasksFinished();
+   for (const key of ['ArrowRight', 'End']) {
+     const inputEl = await showResultsWithAdditionalText();
+     inputEl.setSelectionRange(3, 3);
+     const composeButton = searchbox.$.composeButton;
+     composeButton.focus();
+     assertEquals(composeButton, searchbox.shadowRoot.activeElement);
+
+     const e = new KeyboardEvent(
+         'keydown', {key, bubbles: true, cancelable: true, composed: true});
+     composeButton.dispatchEvent(e);
+     await microtasksFinished();
+     assertFalse(e.defaultPrevented, key);
+     assertEquals('123', inputEl.value, key);
+     assertTrue(!!$$(searchbox.$.input, '#additionalText'), key);
+   }
+ });
+
+ // Undo restores the caret the user accepted the additional text from, even if
+ // the edit history last recorded a different selection.
+ test('UndoAfterAcceptingAdditionalTextRestoresCaret', async () => {
+   const inputEl = searchbox.$.input.inputElement;
+   async function paste(text: string) {
+     const dataTransfer = new DataTransfer();
+     dataTransfer.setData('text/plain', text);
+     searchbox.$.input.dispatchEvent(new ClipboardEvent(
+         'paste', {clipboardData: dataTransfer, cancelable: true}));
+     await microtasksFinished();
+   }
+   // Type '123' such that the edit history's last selection is the caret
+   // after '12', rather than at the end.
+   await paste('3');
+   inputEl.setSelectionRange(0, 0);
+   await paste('12');
+   assertEquals('123', inputEl.value);
+   assertEquals(2, inputEl.selectionStart);
+
+   await showResultsWithAdditionalText();
+   inputEl.setSelectionRange(3, 3);
+   assertTrue(dispatchKeydown({key: 'ArrowRight'}).defaultPrevented);
+   await microtasksFinished();
+   assertEquals(kAdditionalTextUrl, inputEl.value);
+
+   dispatchKeydown({key: 'z', ctrlKey: !isMac, metaKey: isMac});
+   await microtasksFinished();
+   assertEquals('123', inputEl.value);
+   assertEquals(3, inputEl.selectionStart);
+   assertEquals(3, inputEl.selectionEnd);
+ });
+
+ // Accepting inline autocompletion, e.g. with ArrowRight, doesn't change the
+ // default match, so its additional text stays, and a second ArrowRight
+ // accepts the URL it shows.
+ test('AcceptingInlineAutocompletionKeepsAdditionalText', async () => {
+   searchbox.$.input.focus();
+   const inputEl =
+       await showResultsWithAdditionalText({inlineAutocompletion: ' title'});
+   assertEquals('123 title', inputEl.value);
+
+   // Collapse the selection to the end, like ArrowRight's default action.
+   inputEl.setSelectionRange(9, 9);
+   document.dispatchEvent(new Event('selectionchange'));
+   await microtasksFinished();
+   assertEquals('123 title', inputEl.value);
+   const lastInput = searchbox.getInputElement().lastInput();
+   assertEquals('123 title', lastInput.text);
+   assertEquals('', lastInput.inline);
+   const additionalText = $$(searchbox.$.input, '#additionalText');
+   assertTrue(!!additionalText);
+   assertEquals(' - ' + kAdditionalTextUrl, additionalText.textContent);
+
+   const e = dispatchKeydown({key: 'ArrowRight'});
+   await microtasksFinished();
+   assertTrue(e.defaultPrevented);
+   assertEquals(kAdditionalTextUrl, inputEl.value);
+   assertEquals(null, $$(searchbox.$.input, '#additionalText'));
+   assertEquals(0, testProxy.handler.getCallCount('queryAutocomplete'));
+   assertTrue(searchbox.dropdownIsVisible);
+ });
+
+ // The default match stays selected after accepting the URL it shows as
+ // additional text, so Enter opens it.
+ test('EnterAfterAcceptingAdditionalTextOpensDefaultMatch', async () => {
+   const inputEl = await showResultsWithAdditionalText();
+   inputEl.setSelectionRange(3, 3);
+   assertTrue(dispatchKeydown({key: 'End'}).defaultPrevented);
+   await microtasksFinished();
+   assertEquals(kAdditionalTextUrl, inputEl.value);
+
+   const enter = dispatchKeydown({key: 'Enter'});
+   const [, line, url] =
+       await testProxy.handler.whenCalled('openAutocompleteMatch');
+   assertTrue(enter.defaultPrevented);
+   assertEquals(0, line);
+   assertEquals('https://' + kAdditionalTextUrl, url);
+ });
+
  suite('ContextEntrypoint', () => {
    test('CurrentTabChipShown', async () => {
      loadTimeData.overrideValues({
