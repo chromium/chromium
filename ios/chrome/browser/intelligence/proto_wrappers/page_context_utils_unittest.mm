@@ -4,8 +4,14 @@
 
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_utils.h"
 
+#import <memory>
+
 #import "base/strings/string_number_conversions.h"
 #import "base/unguessable_token.h"
+#import "components/safe_browsing/core/common/threat_enums.h"
+#import "components/safe_browsing/ios/browser/safe_browsing_url_allow_list.h"
+#import "ios/web/public/navigation/navigation_item.h"
+#import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "testing/platform_test.h"
 #import "url/gurl.h"
@@ -14,6 +20,10 @@
 class PageContextUtilsTest : public PlatformTest {
  protected:
   web::FakeWebState* web_state() { return &web_state_; }
+
+  // Outlives `web_state_`, whose fake navigation manager may reference it.
+  std::unique_ptr<web::NavigationItem> navigation_item_ =
+      web::NavigationItem::Create();
 
  private:
   web::FakeWebState web_state_;
@@ -123,4 +133,24 @@ TEST_F(PageContextUtilsTest, TestDeserializeRemoteFrameTokenInvalid) {
   std::optional<autofill::RemoteFrameToken> token =
       DeserializeFrameIdAsRemoteFrameToken(invalid_id);
   EXPECT_FALSE(token.has_value());
+}
+
+// Tests that `IsWebStateSecurityLevelDangerous` returns true only for realized
+// WebStates whose visible page is flagged by Safe Browsing.
+TEST_F(PageContextUtilsTest, TestIsWebStateSecurityLevelDangerous) {
+  const GURL url("https://www.example.com");
+  navigation_item_->SetVirtualURL(url);
+  auto navigation_manager = std::make_unique<web::FakeNavigationManager>();
+  navigation_manager->SetVisibleItem(navigation_item_.get());
+  web_state()->SetNavigationManager(std::move(navigation_manager));
+  SafeBrowsingUrlAllowList::CreateForWebState(web_state());
+  EXPECT_FALSE(IsWebStateSecurityLevelDangerous(web_state()));
+
+  SafeBrowsingUrlAllowList::FromWebState(web_state())
+      ->AddPendingUnsafeNavigationDecision(
+          url, safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_MALWARE);
+  EXPECT_TRUE(IsWebStateSecurityLevelDangerous(web_state()));
+
+  web_state()->SetIsRealized(false);
+  EXPECT_FALSE(IsWebStateSecurityLevelDangerous(web_state()));
 }

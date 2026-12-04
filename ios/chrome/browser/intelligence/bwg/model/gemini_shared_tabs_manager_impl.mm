@@ -17,6 +17,7 @@
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_tab_helper.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_utils.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
+#import "ios/chrome/browser/intelligence/proto_wrappers/page_context_utils.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_utils.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
@@ -229,10 +230,14 @@ void GeminiSharedTabsManagerImpl::OnTabPickerSelectionChanged(
     }
   }
 
-  // Queue newly selected inactive tabs for page context fetch.
+  // Queue newly selected inactive tabs for page context fetch, and refetch
+  // `kBlocked` ones in case they are no longer blocked.
   for (web::WebStateID selected_tab : selected_tabs) {
+    GeminiPageContext* context = GetSharedPageContext(selected_tab);
     if (selected_tab != active_web_state_id &&
-        !GetSharedPageContext(selected_tab)) {
+        (!context ||
+         context.geminiPageContextComputationState ==
+             ios::provider::GeminiPageContextComputationState::kBlocked)) {
       tabs_to_fetch.push_back(selected_tab);
     }
   }
@@ -386,6 +391,14 @@ void GeminiSharedTabsManagerImpl::UpdateSharedTabContexts(
       continue;
     }
 
+    // Dangerous tabs are stored as `kBlocked` and not fetched to avoid sending
+    // their URL and title to Gemini.
+    if (IsWebStateSecurityLevelDangerous(web_state)) {
+      SetSharedPageContext(
+          tab_to_fetch, gemini::CreateBlockedPageContextForWebState(web_state));
+      continue;
+    }
+
     GeminiPageContext* partial_context = CreatePartialPageContext(web_state);
     CHECK(partial_context);
 
@@ -429,7 +442,7 @@ GeminiPageContext* GeminiSharedTabsManagerImpl::CreatePartialPageContext(
   GeminiPageContext* context = gemini::CreatePartialPageContextForWebState(
       web_state, /*is_eligible=*/true);
   context.modelQualityClientID =
-      GeminiTabHelper::ModelQualityClientIDForWebState(web_state);
+      gemini::ModelQualityClientIDForWebState(web_state);
   return context;
 }
 
@@ -509,6 +522,21 @@ void GeminiSharedTabsManagerImpl::OnFullPageContextAvailableForSharedTab(
   // available.
   if (!existing_context) {
     return;
+  }
+
+  // Re-check the security level because the tab may have become dangerous
+  // after its page context was extracted or cached.
+  if (full_page_context.geminiPageContextComputationState ==
+      ios::provider::GeminiPageContextComputationState::kSuccess) {
+    web::WebState* web_state =
+        web_state_list_
+            ? GetWebState(web_state_list_,
+                          WebStateSearchCriteria{.identifier = web_state_id})
+            : nullptr;
+    if (IsWebStateSecurityLevelDangerous(web_state)) {
+      full_page_context =
+          gemini::CreateBlockedPageContextForWebState(web_state);
+    }
   }
 
   full_page_context.geminiPageContextAttachmentState =

@@ -10,6 +10,7 @@
 #import <optional>
 #import <set>
 #import <utility>
+#import <vector>
 
 #import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
@@ -22,6 +23,8 @@
 #import "components/keyed_service/core/service_access_type.h"
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #import "components/prefs/pref_service.h"
+#import "components/safe_browsing/core/common/threat_enums.h"
+#import "components/safe_browsing/ios/browser/safe_browsing_url_allow_list.h"
 #import "ios/chrome/browser/favicon/model/favicon_service_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_page_context.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_tab_helper.h"
@@ -40,6 +43,7 @@
 #import "ios/chrome/browser/web/model/web_view_proxy/web_view_proxy_tab_helper.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
+#import "ios/web/public/navigation/navigation_item.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -52,6 +56,13 @@ namespace ios::provider {
 int GetUpdateActivePageContextCallCount();
 void ResetGemini();
 }  // namespace ios::provider
+
+namespace {
+
+// URL shown by inactive web states inserted by tests.
+constexpr char kSharedTabURL[] = "https://shared-tab.test/";
+
+}  // namespace
 
 // Test fixture for `GeminiSharedTabsManagerImpl`.
 class GeminiSharedTabsManagerImplTest : public PlatformTest {
@@ -162,11 +173,59 @@ class GeminiSharedTabsManagerImplTest : public PlatformTest {
     shared_tabs_manager_->UpdateLocalTabAttachmentState(tab_id, new_state);
   }
 
+  // Attaches the active tab to the shared tabs and returns its ID.
+  web::WebStateID AttachActiveTab() {
+    web::WebStateID active_id = web_state_->GetUniqueIdentifier();
+    GeminiPageContext* active_context = [[GeminiPageContext alloc] init];
+    active_context.geminiPageContextAttachmentState =
+        ios::provider::GeminiPageContextAttachmentState::kAttached;
+    SetRawAttachedTab(active_id, active_context);
+    return active_id;
+  }
+
+  // Inserts an inactive web state showing an extractable HTML page into the
+  // browser and returns it.
+  web::FakeWebState* InsertInactiveWebState() {
+    auto web_state = std::make_unique<web::FakeWebState>();
+    web::FakeWebState* web_state_ptr = web_state.get();
+    web_state->SetBrowserState(personal_profile_);
+    web_state->SetCurrentURL(GURL(kSharedTabURL));
+    web_state->SetContentsMimeType("text/html");
+    // Keeps `GeminiTabHelper` from starting a live extraction, which
+    // `FakeWebState` cannot support.
+    web_state->SetLoading(true);
+    GeminiTabHelper::CreateForWebState(web_state_ptr);
+    WebViewProxyTabHelper::CreateForWebState(web_state_ptr);
+    browser_->GetWebStateList()->InsertWebState(
+        std::move(web_state),
+        WebStateList::InsertionParams::Automatic().Activate(false));
+    return web_state_ptr;
+  }
+
+  // Makes `web_state`'s visible page appear as flagged by Safe Browsing, as if
+  // an interstitial is pending a user decision.
+  void FlagWebStateBySafeBrowsing(web::FakeWebState* web_state) {
+    const GURL dangerous_url(kSharedTabURL);
+    std::unique_ptr<web::NavigationItem> item = web::NavigationItem::Create();
+    item->SetVirtualURL(dangerous_url);
+    auto navigation_manager = std::make_unique<web::FakeNavigationManager>();
+    navigation_manager->SetVisibleItem(item.get());
+    web_state->SetNavigationManager(std::move(navigation_manager));
+    navigation_items_.push_back(std::move(item));
+
+    SafeBrowsingUrlAllowList::CreateForWebState(web_state);
+    SafeBrowsingUrlAllowList::FromWebState(web_state)
+        ->AddPendingUnsafeNavigationDecision(
+            dangerous_url,
+            safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_MALWARE);
+  }
+
   base::test::ScopedFeatureList feature_list_;
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   TestProfileManagerIOS profile_manager_;
   raw_ptr<TestProfileIOS> personal_profile_ = nullptr;
+  std::vector<std::unique_ptr<web::NavigationItem>> navigation_items_;
   std::unique_ptr<TestBrowser> browser_;
   raw_ptr<web::FakeWebState> web_state_ = nullptr;
   bool is_floaty_invoked_ = false;
@@ -711,4 +770,65 @@ TEST_F(GeminiSharedTabsManagerImplTest, TestUpdateSharedTabsForActiveWebState) {
   EXPECT_EQ(0u, GetInactiveSharedTabsCount());
   EXPECT_EQ(0u, SharedTabsCount());
   EXPECT_TRUE(GetRawSharedTabs().empty());
+}
+
+// Tests that a newly shared inactive tab flagged by Safe Browsing is stored as
+// `kBlocked` without its URL, while a safe tab gets a `kPending` partial
+// context carrying its URL.
+TEST_F(GeminiSharedTabsManagerImplTest, TestDangerousSharedTabIsBlocked) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({kGeminiMultiTabContext, kPageActionMenu}, {});
+  web::WebStateID active_id = AttachActiveTab();
+  web::WebStateID safe_id = InsertInactiveWebState()->GetUniqueIdentifier();
+  web::FakeWebState* dangerous_web_state = InsertInactiveWebState();
+  FlagWebStateBySafeBrowsing(dangerous_web_state);
+  web::WebStateID dangerous_id = dangerous_web_state->GetUniqueIdentifier();
+
+  shared_tabs_manager_->OnTabPickerSelectionChanged(
+      {active_id, safe_id, dangerous_id});
+
+  GeminiPageContext* safe_context = GetRawAttachedTabContext(safe_id);
+  ASSERT_TRUE(safe_context);
+  EXPECT_EQ(ios::provider::GeminiPageContextComputationState::kPending,
+            safe_context.geminiPageContextComputationState);
+  EXPECT_TRUE(safe_context.uniquePageContext);
+
+  GeminiPageContext* dangerous_context = GetRawAttachedTabContext(dangerous_id);
+  ASSERT_TRUE(dangerous_context);
+  EXPECT_EQ(ios::provider::GeminiPageContextComputationState::kBlocked,
+            dangerous_context.geminiPageContextComputationState);
+  EXPECT_FALSE(dangerous_context.uniquePageContext);
+
+  // Once the tab is no longer dangerous, re-selecting it refetches it.
+  SafeBrowsingUrlAllowList::FromWebState(dangerous_web_state)
+      ->RemovePendingUnsafeNavigationDecisions(GURL(kSharedTabURL));
+  shared_tabs_manager_->OnTabPickerSelectionChanged(
+      {active_id, safe_id, dangerous_id});
+  EXPECT_EQ(
+      ios::provider::GeminiPageContextComputationState::kPending,
+      GetRawAttachedTabContext(dangerous_id).geminiPageContextComputationState);
+}
+
+// Tests that a cached page context is replaced with `kBlocked` if the shared
+// tab became dangerous while the cache lookup was in flight.
+TEST_F(GeminiSharedTabsManagerImplTest,
+       TestSharedTabDangerousDuringCacheLookupIsBlocked) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({kGeminiMultiTabContext, kPageActionMenu}, {});
+  web::WebStateID active_id = AttachActiveTab();
+  web::FakeWebState* other_web_state = InsertInactiveWebState();
+  web::WebStateID other_id = other_web_state->GetUniqueIdentifier();
+
+  shared_tabs_manager_->OnTabPickerSelectionChanged({active_id, other_id});
+  FlagWebStateBySafeBrowsing(other_web_state);
+  PersistTabContextBrowserAgent::PageContextMap cache_map;
+  cache_map[base::NumberToString(other_id.identifier())] =
+      std::make_unique<optimization_guide::proto::PageContext>();
+  TriggerPersistTabContextLookupComplete(std::move(cache_map));
+
+  GeminiPageContext* other_context = GetRawAttachedTabContext(other_id);
+  ASSERT_TRUE(other_context);
+  EXPECT_EQ(ios::provider::GeminiPageContextComputationState::kBlocked,
+            other_context.geminiPageContextComputationState);
+  EXPECT_FALSE(other_context.uniquePageContext);
 }

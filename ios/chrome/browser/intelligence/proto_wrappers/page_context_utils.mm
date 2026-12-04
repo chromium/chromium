@@ -5,6 +5,8 @@
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_utils.h"
 
 #import "components/autofill/ios/browser/autofill_util.h"
+#import "components/security_state/core/security_state.h"
+#import "components/security_state/ios/security_state_utils.h"
 #import "ios/web/public/content_type_util.h"
 #import "ios/web/public/web_state.h"
 #import "url/gurl.h"
@@ -23,6 +25,13 @@ bool CanExtractPageContextForWebState(web::WebState* web_state,
                       (web::IsContentTypePdf(mime_type) && pdf_enabled);
 
   return url.SchemeIsHTTPOrHTTPS() && mime_type_ok;
+}
+
+bool IsWebStateSecurityLevelDangerous(web::WebState* web_state) {
+  return web_state && web_state->IsRealized() &&
+         web_state->GetNavigationManager() &&
+         security_state::GetSecurityLevelForWebState(web_state) ==
+             security_state::SecurityLevel::DANGEROUS;
 }
 
 std::optional<autofill::LocalFrameToken> DeserializeFrameIdAsLocalFrameToken(

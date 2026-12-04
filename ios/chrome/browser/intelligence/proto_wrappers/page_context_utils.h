@@ -26,6 +26,11 @@ class WebState;
 bool CanExtractPageContextForWebState(web::WebState* web_state,
                                       bool pdf_enabled);
 
+// Returns true if the page currently shown in `web_state` has a `DANGEROUS`
+// security level (e.g. flagged by Safe Browsing). Unrealized WebStates return
+// false since they cannot hold Safe Browsing decisions.
+bool IsWebStateSecurityLevelDangerous(web::WebState* web_state);
+
 // Deserializes a string frame ID into a LocalFrameToken.
 std::optional<autofill::LocalFrameToken> DeserializeFrameIdAsLocalFrameToken(
     const std::string& serialized_id);

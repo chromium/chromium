@@ -1695,6 +1695,41 @@ TEST_P(PageContextWrapperTest, PopulatePageContext_UnsafePageBlocked) {
             PageContextWrapperError::kPageUnsafeError);
 }
 
+// Tests that the wrapper blocks a page that becomes unsafe after extraction has
+// started.
+TEST_P(PageContextWrapperTest, PopulatePageContext_PageBecomesUnsafe) {
+  page_helper_->StartAllServers();
+  GURL dangerous_url = test_server_.GetURL("/dangerous.html");
+  web::test::LoadHtml(@"<html><body>Safe content</body></html>", dangerous_url,
+                      web_state());
+  SafeBrowsingUrlAllowList::CreateForWebState(web_state());
+
+  PageContextWrapperConfig config =
+      PageContextWrapperConfigBuilder()
+          .SetUseRefactoredExtractor(IsRefactored())
+          .Build();
+
+  base::test::TestFuture<PageContextWrapperCallbackResponse> future;
+  PageContextWrapper* wrapper =
+      [[PageContextWrapper alloc] initWithWebState:web_state()
+                                            config:config
+                                completionCallback:future.GetCallback()];
+  [wrapper setShouldGetAnnotatedPageContent:YES];
+  [wrapper populatePageContextFieldsAsync];
+
+  // The pre-extraction check has passed; mark the page unsafe mid-extraction.
+  SafeBrowsingUrlAllowList::FromWebState(web_state())
+      ->AddPendingUnsafeNavigationDecision(
+          dangerous_url,
+          safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_MALWARE);
+
+  PageContextWrapperCallbackResponse captured_response = future.Take();
+
+  ASSERT_FALSE(captured_response.has_value());
+  EXPECT_EQ(captured_response.error(),
+            PageContextWrapperError::kPageUnsafeError);
+}
+
 // Tests that the wrapper correctly handles an unextractable page due to MIME
 // type (zip).
 TEST_P(PageContextWrapperTest, PopulatePageContext_NotExtractable_Zip) {
