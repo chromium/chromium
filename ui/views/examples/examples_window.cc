@@ -24,11 +24,16 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/ui_base_paths.h"
 #include "ui/color/color_id.h"
+#include "ui/display/display.h"
+#include "ui/display/screen.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/views/background.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/tabbed_pane/tabbed_pane.h"
 #include "ui/views/controls/tabbed_pane/tabbed_pane_listener.h"
 #include "ui/views/examples/create_examples.h"
+#include "ui/views/examples/examples_window_internal.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/fill_layout.h"
@@ -135,13 +140,10 @@ class ExamplesWindowContentsView : public View, public TabbedPaneListener {
   // View:
   gfx::Size CalculatePreferredSize(
       const SizeBounds& /*available_size*/) const override {
-    gfx::Size size(800, 300);
-    for (size_t i = 0; i < tabbed_pane_->GetTabCount(); ++i) {
-      size.set_height(
-          std::max(size.height(),
-                   tabbed_pane_->GetTabContents(i)->GetHeightForWidth(800)));
-    }
-    return size;
+    // The initial window size is computed in ShowExamplesWindow() from the
+    // display size; the preferred size is only used as a fallback when no
+    // display is available.
+    return internal::kMinimumInitialSize;
   }
   gfx::Size GetMinimumSize() const override { return gfx::Size(50, 50); }
 
@@ -201,9 +203,30 @@ Widget* GetExamplesWidget() {
              : nullptr;
 }
 
+namespace internal {
+
+gfx::Size GetInitialWindowSize(const gfx::Rect& work_area) {
+  gfx::Size size;
+  // Maintain a 4:3 width:height ratio. Calculate initial height as 60% of
+  // work area for landscape screen orientation or width as 60% of work
+  // area for portrait.
+  if (work_area.width() > work_area.height()) {
+    size.set_height(work_area.height() * 6 / 10);
+    size.set_width(size.height() * 4 / 3);
+  } else {
+    size.set_width(work_area.width() * 6 / 10);
+    size.set_height(size.width() * 3 / 4);
+  }
+  size.SetToMax(kMinimumInitialSize);
+  return size;
+}
+
+}  // namespace internal
+
 void ShowExamplesWindow(base::OnceClosure on_close,
                         ExampleVector examples,
-                        gfx::NativeWindow window_context) {
+                        gfx::NativeWindow window_context,
+                        bool under_test) {
   if (ExamplesWindowContents::instance()) {
     ExamplesWindowContents::instance()->GetWidget()->Activate();
   } else {
@@ -215,6 +238,19 @@ void ShowExamplesWindow(base::OnceClosure on_close,
         new ExamplesWindowContents(std::move(on_close), std::move(examples));
     params.context = window_context;
     params.name = kExamplesWidgetName;
+    // display::Screen::Get() can be null in minimal environments. In that case
+    // `params.bounds` stays empty and the widget is centered at the preferred
+    // size of its contents (see Widget::SetInitialBounds()).
+    if (display::Screen* screen = display::Screen::Get()) {
+      const display::Display display =
+          window_context ? screen->GetDisplayNearestWindow(window_context)
+                         : screen->GetPrimaryDisplay();
+      gfx::Rect bounds = display.work_area();
+      bounds.ClampToCenteredSize(under_test
+                                     ? internal::kMinimumInitialSize
+                                     : internal::GetInitialWindowSize(bounds));
+      params.bounds = bounds;
+    }
     widget->Init(std::move(params));
     widget->Show();
   }

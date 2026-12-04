@@ -28,10 +28,14 @@ VIEWS_EXAMPLES_EXPORT Widget* GetExamplesWidget();
 // Shows a window with the views examples in it. |extra_examples| contains any
 // additional examples to add. |window_context| is used to determine where the
 // window should be created (see |Widget::InitParams::context| for details).
+// The initial window size depends on the size of the display, unless
+// `under_test` is true, in which case a fixed size is used so that screenshots
+// are deterministic.
 VIEWS_EXAMPLES_EXPORT void ShowExamplesWindow(
     base::OnceClosure on_close,
     ExampleVector examples = CreateExamples(),
-    gfx::NativeWindow window_context = gfx::NativeWindow());
+    gfx::NativeWindow window_context = gfx::NativeWindow(),
+    bool under_test = false);
 
 // Prints `status` in the status area, at the bottom of the window.
 VIEWS_EXAMPLES_EXPORT void PrintStatus(std::string_view status);

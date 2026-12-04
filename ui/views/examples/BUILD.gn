@@ -63,6 +63,7 @@ component("views_examples_lib") {
     "examples_color_mixer.h",
     "examples_window.cc",
     "examples_window.h",
+    "examples_window_internal.h",
     "fade_animation.cc",
     "fade_animation.h",
     "flex_layout_example.cc",
@@ -139,6 +140,7 @@ component("views_examples_lib") {
     "//ui/actions",
     "//ui/base",
     "//ui/color",
+    "//ui/display",
     "//ui/events",
     "//ui/gfx",
     "//ui/gfx/geometry",
@@ -494,6 +496,7 @@ test("views_examples_unittests") {
   sources = [
     "examples_unittest.cc",
     "examples_unittest_main.cc",
+    "examples_window_unittest.cc",
   ]
 
   deps = [
