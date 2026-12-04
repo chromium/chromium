@@ -6,14 +6,18 @@
 
 #import <memory>
 #import <utility>
+#import <vector>
 
 #import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
 #import "base/values.h"
+#import "components/feature_engagement/public/event_constants.h"
+#import "components/feature_engagement/test/mock_tracker.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/app/profile/profile_init_stage.h"
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/app/profile/profile_state_test_utils.h"
+#import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/promos_manager/model/constants.h"
 #import "ios/chrome/browser/promos_manager/model/mock_promos_manager.h"
 #import "ios/chrome/browser/promos_manager/model/promos_manager_factory.h"
@@ -23,6 +27,9 @@
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "ios/chrome/browser/signin/model/authentication_service_factory.h"
+#import "ios/chrome/browser/sync/model/sync_service_factory.h"
+#import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gmock/include/gmock/gmock.h"
@@ -40,10 +47,22 @@ class DeferredFirstRunProfileAgentTest : public PlatformTest {
     builder.AddTestingFactory(
         PromosManagerFactory::GetInstance(),
         base::BindOnce(&std::make_unique<NiceMock<MockPromosManager>>));
+    builder.AddTestingFactory(
+        AuthenticationServiceFactory::GetInstance(),
+        AuthenticationServiceFactory::GetDefaultFactory());
+    builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
+                              base::BindOnce(&CreateTestSyncService));
+    builder.AddTestingFactory(
+        feature_engagement::TrackerFactory::GetInstance(),
+        base::BindOnce(&std::make_unique<
+                       NiceMock<feature_engagement::test::MockTracker>>));
     profile_ = std::move(builder).Build();
 
     promos_manager_ = static_cast<NiceMock<MockPromosManager>*>(
         PromosManagerFactory::GetForProfile(profile_.get()));
+    mock_tracker_ =
+        static_cast<NiceMock<feature_engagement::test::MockTracker>*>(
+            feature_engagement::TrackerFactory::GetForProfile(profile_.get()));
 
     profile_state_ = [[ProfileState alloc] initWithAppState:nil];
     profile_state_.profile = profile_.get();
@@ -58,6 +77,7 @@ class DeferredFirstRunProfileAgentTest : public PlatformTest {
     profile_state_.profile = nullptr;
     profile_agent_ = nil;
     profile_state_ = nil;
+    mock_tracker_ = nullptr;
     promos_manager_ = nullptr;
     profile_.reset();
     PlatformTest::TearDown();
@@ -70,10 +90,14 @@ class DeferredFirstRunProfileAgentTest : public PlatformTest {
     [profile_state_ sceneStateConnected:scene_state_];
   }
 
-  // Persists a single deferred screen into Local State.
-  void SetDeferredScreens() {
+  // Persists `screens` as the deferred screens in Local State. Tests that
+  // expect the promo to stay registered use `ScreenType::kBestFeatures`,
+  // which is always eligible and is never pruned.
+  void SetDeferredScreens(const std::vector<ScreenType>& screens) {
     base::ListValue deferred_screens;
-    deferred_screens.Append(static_cast<int>(ScreenType::kHistorySync));
+    for (ScreenType screen : screens) {
+      deferred_screens.Append(static_cast<int>(screen));
+    }
     GetApplicationContext()->GetLocalState()->SetList(
         prefs::kFirstRunDeferredScreens, std::move(deferred_screens));
   }
@@ -88,6 +112,8 @@ class DeferredFirstRunProfileAgentTest : public PlatformTest {
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
   raw_ptr<NiceMock<MockPromosManager>> promos_manager_ = nullptr;
+  raw_ptr<NiceMock<feature_engagement::test::MockTracker>> mock_tracker_ =
+      nullptr;
   ProfileState* profile_state_ = nil;
   DeferredFirstRunProfileAgent* profile_agent_ = nil;
   FakeSceneState* scene_state_ = nil;
@@ -96,7 +122,7 @@ class DeferredFirstRunProfileAgentTest : public PlatformTest {
 // Tests that reaching `kFinal` registers the DeferredFirstRun promo when
 // deferred screens exist in Local State.
 TEST_F(DeferredFirstRunProfileAgentTest, RegistersPromoAtFinalStage) {
-  SetDeferredScreens();
+  SetDeferredScreens({ScreenType::kBestFeatures});
 
   EXPECT_CALL(*promos_manager_, RegisterPromoForSingleDisplay(
                                     promos_manager::Promo::DeferredFirstRun))
@@ -120,12 +146,38 @@ TEST_F(DeferredFirstRunProfileAgentTest,
   SetProfileStateInitStage(profile_state_, ProfileInitStage::kFinal);
 }
 
+// Tests that reaching `kFinal` removes deferred screens that are no longer
+// eligible (`kHistorySync` while signed out), and that emptying the list
+// completes the deferred First Run, deregisters the promo and removes the
+// agent.
+TEST_F(DeferredFirstRunProfileAgentTest,
+       PrunesIneligibleScreensAndDeregistersPromoAtFinalStage) {
+  SetDeferredScreens({ScreenType::kHistorySync});
+
+  EXPECT_CALL(
+      *mock_tracker_,
+      NotifyEvent(feature_engagement::events::kIOSDeferredFirstRunComplete))
+      .Times(1);
+  EXPECT_CALL(*promos_manager_, RegisterPromoForSingleDisplay(_)).Times(0);
+  EXPECT_CALL(*promos_manager_,
+              DeregisterPromo(promos_manager::Promo::DeferredFirstRun))
+      .Times(1);
+
+  SetProfileStateInitStage(profile_state_, ProfileInitStage::kFinal);
+
+  EXPECT_TRUE(GetApplicationContext()
+                  ->GetLocalState()
+                  ->GetList(prefs::kFirstRunDeferredScreens)
+                  .empty());
+  EXPECT_FALSE([profile_state_.connectedAgents containsObject:profile_agent_]);
+}
+
 // Tests that after cold start completes (`kFinal`), every time a scene becomes
 // foreground active, the DeferredFirstRun promo is registered when deferred
 // screens exist in Local State.
 TEST_F(DeferredFirstRunProfileAgentTest,
        RegistersPromoWhenSceneBecomesActiveAtFinalStage) {
-  SetDeferredScreens();
+  SetDeferredScreens({ScreenType::kBestFeatures});
   ConnectSceneWithActivationLevel(SceneActivationLevelBackground);
   SetProfileStateInitStage(profile_state_, ProfileInitStage::kFinal);
 
@@ -142,7 +194,7 @@ TEST_F(DeferredFirstRunProfileAgentTest,
 // screens have been cleared from Local State.
 TEST_F(DeferredFirstRunProfileAgentTest,
        DeregistersPromoWhenSceneBecomesActiveAfterClearingScreens) {
-  SetDeferredScreens();
+  SetDeferredScreens({ScreenType::kBestFeatures});
   ConnectSceneWithActivationLevel(SceneActivationLevelForegroundActive);
   SetProfileStateInitStage(profile_state_, ProfileInitStage::kFinal);
 
@@ -161,7 +213,7 @@ TEST_F(DeferredFirstRunProfileAgentTest,
 // register or deregister the promo.
 TEST_F(DeferredFirstRunProfileAgentTest,
        DoesNotUpdatePromoWhenSceneBecomesActiveBeforeFinalStage) {
-  SetDeferredScreens();
+  SetDeferredScreens({ScreenType::kBestFeatures});
   ConnectSceneWithActivationLevel(SceneActivationLevelBackground);
   SetProfileStateInitStage(profile_state_, ProfileInitStage::kNormalUI);
 

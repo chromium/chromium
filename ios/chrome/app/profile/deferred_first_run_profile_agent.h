@@ -9,8 +9,9 @@
 
 #import "ios/chrome/app/profile/observing_profile_agent.h"
 
-// A ProfileIOSAgent that registers/deregisters the DeferredFirstRun promo with
-// the PromosManager.
+// A `ProfileStateAgent` that removes the deferred First Run screens that are no
+// longer eligible, then registers the `DeferredFirstRun` promo with the
+// `PromosManager` if any remain, or deregisters it and removes itself.
 @interface DeferredFirstRunProfileAgent : ObservingProfileAgent
 
 @end

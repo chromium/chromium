@@ -20,6 +20,8 @@
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/test/mock_tracker.h"
 #import "components/prefs/pref_service.h"
+#import "ios/chrome/browser/default_browser/model/utils.h"
+#import "ios/chrome/browser/default_browser/model/utils_test_support.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/first_run/model/first_run_metrics.h"
 #import "ios/chrome/browser/first_run/public/features.h"
@@ -32,6 +34,7 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
@@ -54,8 +57,11 @@ class DeferredFirstRunCoordinatorTest : public PlatformTest {
   void SetUp() override {
     PlatformTest::SetUp();
     [UIView setAnimationsEnabled:NO];
-    scoped_feature_list_.InitAndEnableFeature(
-        first_run::kBestFeaturesScreenInFirstRun);
+    ClearDefaultBrowserPromoData();
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        {{first_run::kBestFeaturesScreenInFirstRun, {}},
+         {kBestOfAppFRE, {{"variant", "2"}}}},
+        {});
 
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
@@ -95,6 +101,7 @@ class DeferredFirstRunCoordinatorTest : public PlatformTest {
     browser_.reset();
     mock_tracker_ = nullptr;
     profile_ = nullptr;
+    ClearDefaultBrowserPromoData();
     [UIView setAnimationsEnabled:YES];
     PlatformTest::TearDown();
   }
@@ -327,11 +334,10 @@ TEST_F(DeferredFirstRunCoordinatorTest,
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
 }
 
-// Tests that when the only deferred screen (`kHistorySync`) auto-skips
-// synchronously during `-start` because the user is signed out, the pref entry
-// is removed, `kIOSDeferredFirstRunComplete` is notified once, and the
-// coordinator tears down cleanly without presenting an empty navigation
-// controller.
+// Tests that when the only deferred screen (`kHistorySync`) is no longer
+// eligible because the user is signed out, `-start` removes it before
+// presenting, notifies `kIOSDeferredFirstRunComplete` once, and the coordinator
+// tears down cleanly without presenting an empty navigation controller.
 TEST_F(DeferredFirstRunCoordinatorTest,
        FinishesSynchronouslyWhenHistorySyncSkipsWhileSignedOut) {
   SetDeferredScreens({ScreenType::kHistorySync});
@@ -462,6 +468,51 @@ TEST_F(DeferredFirstRunCoordinatorTest,
 
   [first_screen_vc.delegate didTapPrimaryActionButton];
   EXPECT_THAT(GetDeferredScreens(), ::testing::IsEmpty());
+  EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
+}
+
+// Tests that `-start` prunes screens that became ineligible before presentation
+// (such as `kHistorySync` while signed out and `kDefaultBrowserPromo` when
+// Chrome is likely already the default browser), presents only remaining
+// eligible screens, and notifies `kIOSDeferredFirstRunComplete` once.
+TEST_F(DeferredFirstRunCoordinatorTest,
+       PrunesIneligibleScreensOnStartBeforePresenting) {
+  LogOpenHTTPURLFromExternalURL();
+  SetDeferredScreens({ScreenType::kHistorySync,
+                      ScreenType::kDefaultBrowserPromo,
+                      ScreenType::kBestFeatures});
+  CreateCoordinator();
+
+  EXPECT_CALL(
+      *mock_tracker_,
+      NotifyEvent(feature_engagement::events::kIOSDeferredFirstRunComplete))
+      .Times(1);
+  [coordinator_ start];
+  testing::Mock::VerifyAndClearExpectations(mock_tracker_);
+
+  // Both `kHistorySync` and `kDefaultBrowserPromo` were pruned up front, and
+  // `kBestFeatures` was popped for presentation, leaving the pref empty.
+  EXPECT_THAT(GetDeferredScreens(), ::testing::IsEmpty());
+  histogram_tester_.ExpectTotalCount("Signin.HistorySyncOptIn.Skipped", 0);
+
+  UINavigationController* presented_nav_controller =
+      base::apple::ObjCCast<UINavigationController>(
+          base_view_controller_.presentedViewController);
+  ASSERT_NE(presented_nav_controller, nil);
+  PromoStyleViewController* first_screen_vc =
+      base::apple::ObjCCastStrict<PromoStyleViewController>(
+          presented_nav_controller.topViewController);
+  ASSERT_NE(first_screen_vc, nil);
+
+  OCMExpect([mock_promos_ui_handler_ promoWasDismissed]);
+  OCMExpect([mock_promos_manager_handler_ hideDeferredFirstRunPromo])
+      .andDo(^(NSInvocation* invocation) {
+        [coordinator_ stop];
+        coordinator_ = nil;
+      });
+
+  [first_screen_vc.delegate didTapPrimaryActionButton];
   EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
 }

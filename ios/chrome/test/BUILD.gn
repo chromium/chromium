@@ -411,6 +411,7 @@ test("ios_chrome_unittests") {
     "//ios/chrome/browser/first_run/live_activity/coordinator:unit_tests",
     "//ios/chrome/browser/first_run/live_activity/model:unit_tests",
     "//ios/chrome/browser/first_run/live_activity/public:unit_tests",
+    "//ios/chrome/browser/first_run/model:unit_tests",
     "//ios/chrome/browser/first_run/tos/coordinator:unit_tests",
     "//ios/chrome/browser/flags:unit_tests",
     "//ios/chrome/browser/fullscreen/coordinator:unit_tests",

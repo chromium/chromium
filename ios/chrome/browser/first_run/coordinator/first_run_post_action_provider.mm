@@ -7,9 +7,8 @@
 #import <utility>
 #import <vector>
 
-#import "base/values.h"
 #import "components/prefs/pref_service.h"
-#import "ios/chrome/browser/first_run/public/features.h"
+#import "ios/chrome/browser/first_run/model/deferred_first_run_util.h"
 #import "ios/chrome/browser/safari_data_import/model/features.h"
 #import "ios/chrome/browser/screen/ui_bundled/screen_provider+protected.h"
 #import "ios/chrome/browser/screen/ui_bundled/screen_type.h"
@@ -36,11 +35,7 @@
     return [super initWithScreens:{ScreenType::kStepsCompleted}];
   }
 
-  if (localState &&
-      !localState->GetList(prefs::kFirstRunDeferredScreens).empty() &&
-      first_run::IsFREAblationEnabled() &&
-      first_run::GetFREAblationVariationType() ==
-          first_run::FREAblationVariationType::kSkipAllExceptSignInAndChoice) {
+  if (ShouldSkipPostFirstRunActionsForFREAblation(localState)) {
     return [super initWithScreens:{ScreenType::kStepsCompleted}];
   }
 

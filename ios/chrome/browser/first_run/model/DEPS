@@ -1,0 +1,6 @@
+specific_include_rules = {
+  "deferred_first_run_util\\.mm": [
+    "+ios/chrome/browser/authentication/history_sync/model/history_sync_utils.h",
+    "+ios/chrome/browser/screen/ui_bundled/screen_type.h",
+  ],
+}

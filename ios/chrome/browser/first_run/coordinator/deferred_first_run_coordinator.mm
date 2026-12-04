@@ -6,16 +6,10 @@
 
 #import <UIKit/UIKit.h>
 
-#import <optional>
-
 #import "base/check.h"
+#import "base/check_deref.h"
 #import "base/check_op.h"
 #import "base/notreached.h"
-#import "base/values.h"
-#import "components/feature_engagement/public/event_constants.h"
-#import "components/feature_engagement/public/tracker.h"
-#import "components/prefs/pref_service.h"
-#import "components/prefs/scoped_user_pref_update.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "ios/chrome/browser/authentication/history_sync/coordinator/history_sync_coordinator.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_context_style.h"
@@ -24,60 +18,17 @@
 #import "ios/chrome/browser/first_run/best_features/coordinator/best_features_screen_coordinator.h"
 #import "ios/chrome/browser/first_run/default_browser/coordinator/default_browser_screen_coordinator.h"
 #import "ios/chrome/browser/first_run/interactive_lens/coordinator/interactive_lens_promo_coordinator.h"
+#import "ios/chrome/browser/first_run/model/deferred_first_run_util.h"
 #import "ios/chrome/browser/first_run/public/first_run_screen_delegate.h"
 #import "ios/chrome/browser/promos_manager/coordinator/promos_manager_ui_handler.h"
 #import "ios/chrome/browser/screen/ui_bundled/screen_type.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
-#import "ios/chrome/browser/shared/model/prefs/pref_names.h"
+#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
-
-namespace {
-
-// Converts a persisted integer `raw_value` from
-// `prefs::kFirstRunDeferredScreens` into its corresponding deferrable
-// `ScreenType`, or `std::nullopt` if invalid.
-std::optional<ScreenType> DeferredScreenTypeFromInt(int raw_value) {
-  switch (raw_value) {
-    case static_cast<int>(ScreenType::kHistorySync):
-      return ScreenType::kHistorySync;
-    case static_cast<int>(ScreenType::kDefaultBrowserPromo):
-      return ScreenType::kDefaultBrowserPromo;
-    case static_cast<int>(ScreenType::kBestFeatures):
-      return ScreenType::kBestFeatures;
-    case static_cast<int>(ScreenType::kLensInteractivePromo):
-      return ScreenType::kLensInteractivePromo;
-    case static_cast<int>(ScreenType::kLensAnimatedPromo):
-      return ScreenType::kLensAnimatedPromo;
-    default:
-      return std::nullopt;
-  }
-}
-
-// Pops and returns the next valid deferrable `ScreenType` from
-// `prefs::kFirstRunDeferredScreens` in `local_state`, or returns
-// `ScreenType::kStepsCompleted` when none remain. Invalid entries are removed
-// from the pref, so it is empty exactly when no valid screen remains.
-ScreenType PopNextDeferredScreen(PrefService* local_state) {
-  if (!local_state ||
-      local_state->GetList(prefs::kFirstRunDeferredScreens).empty()) {
-    return ScreenType::kStepsCompleted;
-  }
-  ScopedListPrefUpdate update(local_state, prefs::kFirstRunDeferredScreens);
-  base::ListValue& list = update.Get();
-  list.EraseIf([](const base::Value& entry) {
-    return !entry.is_int() || !DeferredScreenTypeFromInt(entry.GetInt());
-  });
-  if (list.empty()) {
-    return ScreenType::kStepsCompleted;
-  }
-  const ScreenType type = *DeferredScreenTypeFromInt(list.front().GetInt());
-  list.erase(list.begin());
-  return type;
-}
-
-}  // namespace
+#import "ios/chrome/browser/signin/model/authentication_service_factory.h"
+#import "ios/chrome/browser/sync/model/sync_service_factory.h"
 
 @interface DeferredFirstRunCoordinator () <
     FirstRunScreenDelegate,
@@ -119,6 +70,16 @@ ScreenType PopNextDeferredScreen(PrefService* local_state) {
       [[UINavigationController alloc] initWithNavigationBarClass:nil
                                                     toolbarClass:nil];
   _navigationController.modalPresentationStyle = UIModalPresentationFormSheet;
+
+  // Eligibility may have changed since the promo was registered, so the
+  // deferred screens that are no longer eligible are removed before presenting.
+  ProfileIOS* profile = self.profile;
+  RemoveIneligibleDeferredFirstRunScreens(
+      CHECK_DEREF(GetApplicationContext()->GetLocalState()),
+      CHECK_DEREF(profile->GetPrefs()),
+      CHECK_DEREF(SyncServiceFactory::GetForProfile(profile)),
+      CHECK_DEREF(AuthenticationServiceFactory::GetForProfile(profile)),
+      CHECK_DEREF(feature_engagement::TrackerFactory::GetForProfile(profile)));
 
   // Populate the initial screen before presenting `_navigationController` to
   // avoid flashing an empty sheet. Child coordinators (e.g.,
@@ -190,25 +151,16 @@ ScreenType PopNextDeferredScreen(PrefService* local_state) {
 // Pops the next deferred screen from `LocalState` and presents it, or finishes
 // the flow on `ScreenType::kStepsCompleted`.
 - (void)presentNextScreen {
-  PrefService* localState = GetApplicationContext()->GetLocalState();
-  CHECK(localState);
-  ScreenType type = PopNextDeferredScreen(localState);
+  ScreenType type = PopNextDeferredFirstRunScreen(
+      CHECK_DEREF(GetApplicationContext()->GetLocalState()),
+      CHECK_DEREF(
+          feature_engagement::TrackerFactory::GetForProfile(self.profile)));
   if (type == ScreenType::kStepsCompleted) {
     [self finishDeferredFirstRun];
     return;
   }
   [_navigationController setNavigationBarHidden:YES animated:NO];
   _childCoordinator = [self createChildCoordinatorWithScreenType:type];
-  // Notifies before `-start`: a child coordinator can skip itself
-  // synchronously during `-start`, which finishes the flow and stops and
-  // releases `self`, so `self.profile` must not be accessed afterwards.
-  if (localState->GetList(prefs::kFirstRunDeferredScreens).empty()) {
-    feature_engagement::Tracker* tracker =
-        feature_engagement::TrackerFactory::GetForProfile(self.profile);
-    CHECK(tracker);
-    tracker->NotifyEvent(
-        feature_engagement::events::kIOSDeferredFirstRunComplete);
-  }
   [_childCoordinator start];
 }
 

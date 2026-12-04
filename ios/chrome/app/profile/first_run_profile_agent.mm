@@ -9,7 +9,6 @@
 #import "base/check.h"
 #import "base/check_op.h"
 #import "base/notreached.h"
-#import "base/values.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/app/application_delegate/app_state.h"
@@ -19,6 +18,7 @@
 #import "ios/chrome/browser/device_orientation/ui_bundled/scoped_force_portrait_orientation.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/first_run/coordinator/first_run_post_action_provider.h"
+#import "ios/chrome/browser/first_run/model/deferred_first_run_util.h"
 #import "ios/chrome/browser/first_run/public/features.h"
 #import "ios/chrome/browser/safari_data_import/public/safari_data_import_entry_point.h"
 #import "ios/chrome/browser/safari_data_import/public/safari_data_import_ui_handler.h"
@@ -177,12 +177,8 @@
     return;
   }
 
-  PrefService* localState = GetApplicationContext()->GetLocalState();
-  if (localState &&
-      !localState->GetList(prefs::kFirstRunDeferredScreens).empty() &&
-      first_run::IsFREAblationEnabled() &&
-      first_run::GetFREAblationVariationType() ==
-          first_run::FREAblationVariationType::kSkipAllExceptSignInAndChoice) {
+  if (ShouldSkipPostFirstRunActionsForFREAblation(
+          GetApplicationContext()->GetLocalState())) {
     return;
   }
 
