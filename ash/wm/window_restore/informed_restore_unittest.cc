@@ -7,6 +7,7 @@
 
 #include "ash/constants/ash_pref_names.h"
 #include "ash/display/screen_orientation_controller_test_api.h"
+#include "ash/display/window_tree_host_manager.h"
 #include "ash/public/cpp/overview_test_api.h"
 #include "ash/public/cpp/test/in_process_data_decoder.h"
 #include "ash/public/cpp/test/test_saved_desk_delegate.h"
@@ -52,6 +53,7 @@
 #include "components/services/app_service/public/cpp/app_registry_cache_wrapper.h"
 #include "ui/base/models/image_model.h"
 #include "ui/display/display_switches.h"
+#include "ui/display/manager/display_manager.h"
 #include "ui/display/test/display_manager_test_api.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"

@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "ash/display/cros_display_config.h"
-#include "ash/display/display_configuration_controller.h"
+#include "ash/display/window_tree_host_manager.h"
 #include "ash/shell.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"

@@ -8,7 +8,6 @@
 #include <memory>
 
 #include "ash/ash_export.h"
-#include "ash/display/window_tree_host_manager.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "ui/display/display.h"
@@ -24,6 +23,7 @@ namespace ash {
 
 class DisplayAnimator;
 class ScreenRotationAnimator;
+class WindowTreeHostManager;
 
 // This class controls Display related configuration. Specifically it:
 // * Handles animated transitions where appropriate.

@@ -68,7 +68,7 @@ specific_include_rules = {
     "+ash/shell.h",
   ],
   "oobe_display_chooser_unittest\\.cc": [
-    "+ash/display/display_configuration_controller.h",
+    "+ash/display/window_tree_host_manager.h",
     "+ash/shell.h",
   ],
 }
