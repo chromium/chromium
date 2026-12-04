@@ -185,6 +185,9 @@ source_set("browser_tests") {
     "//testing/gmock",
     "//testing/gtest",
   ]
+  if (is_win || is_mac || is_linux) {
+    sources += [ "chrome_app_deprecation_browsertest.cc" ]
+  }
   if (is_chromeos) {
     sources += [
       "api/arc_apps_private/arc_apps_private_apitest.cc",
