@@ -1393,11 +1393,20 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
         [_THIRD_PARTY_EXCEPT_BLINK],  # Don't warn in third_party folders.
     ),
     BanRule(
-        pattern=r'/std::views::(?!(?:reverse|zip|as_rvalue)\b)\w+|std::views(?!\s*::)',
+        pattern=(
+            r'/std::views::(?!(?:reverse|transform|enumerate|'
+            r'zip|zip_transform|adjacent|pairwise|adjacent_transform|'
+            r'pairwise_transform|elements|keys|values|as_rvalue|common|'
+            r'empty|single|iota|repeat)'
+            r'\b)\w+|std::views(?!\s*::)'
+        ),
         explanation=(
-            'Use of std::views is banned in Chrome (except std::views::reverse, '
-            'std::views::zip, and std::views::as_rvalue). If you need this '
-            'functionality, please contact cxx@chromium.org.',
+            'Use of std::views is banned in Chrome, except for the stateless '
+            'adaptors reverse, transform, enumerate, zip, '
+            'zip_transform, adjacent, pairwise, adjacent_transform, '
+            'pairwise_transform, elements, keys, values, as_rvalue and common, '
+            'and the stateless factories empty, single, iota and repeat. '
+            'If you need this functionality, please contact cxx@chromium.org.',
         ),
         treat_as_error=True,
         excluded_paths=[
@@ -1577,14 +1586,47 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
                 # Views
                 'subrange',
                 'subrange_kind',
+                # Range factories
+                'empty_view',
+                'single_view',
+                'iota_view',
+                'repeat_view',
+                'views::empty',
+                'views::single',
+                'views::iota',
+                'views::repeat',
+                # Banned: Other range factories (istream)
+                # Range adaptors
                 'reverse_view',
+                'transform_view',
+                'enumerate_view',
                 'zip_view',
+                'zip_transform_view',
+                'adjacent_view',
+                'adjacent_transform_view',
+                'elements_view',
+                'keys_view',
+                'values_view',
                 'as_rvalue_view',
+                'common_view',
                 'views::reverse',
+                'views::transform',
+                'views::enumerate',
                 'views::zip',
+                'views::zip_transform',
+                'views::adjacent',
+                'views::pairwise',
+                'views::adjacent_transform',
+                'views::pairwise_transform',
+                'views::elements',
+                'views::keys',
+                'views::values',
                 'views::as_rvalue',
-                # Banned: Range factories
-                # Banned: Range adaptors
+                'views::common',
+                # Banned: Other range adaptors
+                # TODO(crbug.com/493534962): Allow `take` and `drop` once
+                # libc++ hardens them against negative counts:
+                # https://github.com/llvm/llvm-project/pull/234068
                 # Incidentally listed on
                 # https://en.cppreference.com/w/cpp/header/ranges:
                 'enable_borrowed_range',
@@ -1745,9 +1787,12 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
         )
         + r')\b)\w+',
         explanation=(
-            'Use of range views and associated helpers is banned in Chrome '
-            '(except reverse_view, zip_view, as_rvalue_view, and views:: '
-            'helpers reverse, zip, as_rvalue). If you need this '
+            'Use of range views and associated helpers is banned in Chrome, '
+            'except for the stateless adaptors (reverse, transform, '
+            'enumerate, zip, zip_transform, adjacent, pairwise, '
+            'adjacent_transform, pairwise_transform, elements, keys, values, '
+            'as_rvalue, common), the stateless factories (empty, single, '
+            'iota, repeat) and their *_view types. If you need this '
             'functionality, please contact cxx@chromium.org.',
         ),
         treat_as_error=True,

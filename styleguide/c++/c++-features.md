@@ -893,14 +893,16 @@ candidate to switch to.
 ### Range factories and range adaptors <sup>[banned]</sup>
 
 ```c++
-// Prints 1, 2, 3, 4, 5, 6.
-for (auto i : std::ranges::iota_view(1, 7)) {
-  std::cout << i << '\n';
+constexpr int kArr[] = {6, 2, 8, 4, 4, 2};
+// Banned: `filter` is a stateful adaptor.
+for (int n : std::views::filter(kArr, [](int n) { return n > 5; })) {
+  std::cout << n << '\n';
 }
 
-constexpr int kArr[] = {6, 2, 8, 4, 4, 2};
-constexpr auto plus_one = std::views::transform([](int n){ return n + 1; });
-static_assert(std::ranges::equal(kArr | plus_one, {7, 3, 9, 5, 5, 3}));
+// Allowed: `enumerate` is a stateless adaptor.
+for (auto [i, n] : std::views::enumerate(kArr)) {
+  std::cout << i << ": " << n << '\n';
+}
 ```
 
 **Description:** Lightweight objects that represent iterable sequences.
@@ -913,14 +915,53 @@ pipelines.
 **Notes:**
 *** promo
 Banned in Chrome due to questions about the design, impact on build time, and
-runtime performance. Note that `std::views::reverse`, `std::views::zip`, and
-`std::views::as_rvalue` (along with their `std::ranges::*_view` types) are
-explicitly allowed exceptions. Because `std::ranges::views` is an alias for
-`std::views`, the exact same exceptions apply when using the
-`std::ranges::views::` namespace.
+runtime performance. The following stateless range adaptors and range
+factories are explicitly allowed exceptions, along with their
+`std::ranges::*_view` types. This includes the ones added in C++23:
+
+- Adaptors: `std::views::reverse`, `transform`, `enumerate`, `zip`,
+  `zip_transform`, `adjacent`/`pairwise`,
+  `adjacent_transform`/`pairwise_transform`, `elements`/`keys`/`values`,
+  `as_rvalue` and `common`. `pairwise` and `pairwise_transform` have no view
+  types of their own. They produce `std::ranges::adjacent_view<V, 2>` and
+  `std::ranges::adjacent_transform_view<V, F, 2>`.
+- Factories: `std::views::empty`, `single`, `iota` and `repeat`.
+
+Stateful adaptors (e.g. `filter`, `take_while`, `drop_while`, `chunk_by`,
+`split`, `join`) remain banned. So do `stride` (it doesn't vectorize),
+`counted` (it creates an unchecked `std::span`, use `base::span` instead) and
+`istream`. Because `std::ranges::views` is an alias for `std::views`, the exact
+same exceptions apply when using the `std::ranges::views::` namespace.
+
+`take` and `drop` are stateless, but banned for now: hardened libc++ doesn't
+catch every invalid count. For example, `drop(r, n)` with a negative `n` on a
+`std::string_view` returns a view that starts before the string. Use
+`base::span::first()`, `subspan()` and similar bounds-checked APIs instead.
+They can be allowed once
+[libc++ checks the count](https://github.com/llvm/llvm-project/pull/234068).
+
+When using the allowed views:
+
+- Use function call syntax. Pipe chaining remains banned, see below.
+- Views are easiest to reason about when they are consumed where they are
+  created, e.g. in a range-based for loop or as an argument to an algorithm. A
+  view that is stored or returned must not outlive the range it refers to.
+- Views in widely included headers can cost compile time, since their templates
+  may be instantiated in every file that includes the header.
+- Prefer shallow compositions. Iterator size and code size can grow with each
+  level of nesting, especially for windowing views such as `pairwise`.
+- `enumerate` yields a `ptrdiff_t` index. Comparing it with unsigned values or
+  narrowing it causes warnings, some of them only in 32-bit builds.
+- `repeat(value, n)` requires `n >= 0` and `iota(a, b)` requires `a <= b`.
+  Hardened libc++ crashes if these don't hold, where an index loop would have
+  run zero times.
+- Don't index a view with `operator[]`. Unlike `base::span` and the standard
+  containers, it isn't bounds checked, even in hardened libc++
+  ([LWG 4577](https://cplusplus.github.io/LWG/issue4577)).
 
 [Discussion thread](https://groups.google.com/a/chromium.org/g/cxx/c/ZnIbkfJ0Glw),
-[allowed thread](https://groups.google.com/a/chromium.org/g/cxx/c/rfMV-DxJ4Cg)
+[allowed thread](https://groups.google.com/a/chromium.org/g/cxx/c/rfMV-DxJ4Cg),
+[stateless views thread](https://groups.google.com/a/chromium.org/g/cxx/c/hMQ7225-CIo)
 ***
 
 ### std::ranges::operator| <sup>[banned]</sup>
@@ -939,10 +980,10 @@ static_assert(std::ranges::equal(kArr | plus_one, {7, 3, 9, 5, 5, 3}));
 **Notes:**
 *** promo
 Banned in Chromium since range factories and adapters are banned. Explicitly
-enforced by the Chromium style clang-plugin. Note that `std::views::reverse`,
-`std::views::zip`, and `std::views::as_rvalue` (along with their
-`std::ranges::*_view` types) are explicitly allowed exceptions. However, pipe
-chaining remains banned even for allowed adaptors; because `std::ranges::views`
+enforced by the Chromium style clang-plugin. Note that the stateless range
+adaptors and factories listed above (along with their `std::ranges::*_view`
+types) are explicitly allowed exceptions. However, pipe chaining remains banned
+even for allowed adaptors; because `std::ranges::views`
 is an alias for `std::views`, the exact same exceptions and pipe-chaining
 prohibitions apply when using the `std::ranges::views::` namespace
 (function call syntax must be used).
@@ -965,8 +1006,9 @@ class MyView : public std::ranges::view_interface<MyView> { ... };
 
 **Notes:**
 *** promo
-Banned in Chrome since range factories and adapters are banned, and this would
-primarily allow authors to create similar functionality.
+Banned in Chrome since range factories and adaptors remain banned outside the
+stateless exceptions listed above, and this would primarily allow authors to
+create custom views.
 
 [Discussion thread](https://groups.google.com/a/chromium.org/g/cxx/c/ZnIbkfJ0Glw)
 ***
