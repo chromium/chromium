@@ -13,6 +13,7 @@
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/path_service.h"
+#include "base/run_loop.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
@@ -75,7 +76,10 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/models/image_model.h"
 #include "ui/message_center/public/cpp/notification.h"
+#include "ui/message_center/public/cpp/notification_types.h"
+#include "ui/message_center/public/cpp/notifier_id.h"
 #include "ui/strings/grit/ui_strings.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -980,6 +984,53 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_NE(active_web_contents, original_web_contents);
   EXPECT_EQ(active_web_contents->GetVisibleURL(),
             GURL(kTestNotificationOrigin));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    PlatformNotificationServiceBrowserTest,
+    OrphanedNonPersistentNotificationWithInvalidOriginDoesNotOpenTab) {
+  Profile* profile = browser()->GetProfile();
+
+  NotificationDisplayServiceImpl* display_service =
+      NotificationDisplayServiceImpl::GetForProfile(profile);
+  ASSERT_TRUE(display_service);
+
+  NotificationHandler* handler = display_service->GetNotificationHandler(
+      NotificationHandler::Type::WEB_NON_PERSISTENT);
+  ASSERT_TRUE(handler);
+
+  ASSERT_EQ(browser()->GetTabStripModel()->count(), 1);
+  content::WebContents* original_web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+
+  for (const GURL& invalid_origin :
+       {GURL(), GURL("http://"), GURL("chrome://settings/"),
+        GURL("https://a.test/path"), GURL("data:text/html,hi"),
+        GURL("file:///")}) {
+    SCOPED_TRACE(invalid_origin.possibly_invalid_spec());
+
+    message_center::Notification notification(
+        message_center::NOTIFICATION_TYPE_SIMPLE, kTestNotificationId,
+        /*title=*/std::u16string(), /*message=*/std::u16string(),
+        /*icon=*/ui::ImageModel(), /*display_source=*/std::u16string(),
+        invalid_origin, message_center::NotifierId(),
+        message_center::RichNotificationData(),
+        /*delegate=*/nullptr);
+    display_service->Display(NotificationHandler::Type::WEB_NON_PERSISTENT,
+                             notification, /*metadata=*/nullptr);
+    ASSERT_TRUE(display_service_tester_->GetNotification(kTestNotificationId));
+
+    base::RunLoop run_loop;
+    handler->OnClick(profile, invalid_origin, kTestNotificationId,
+                     /*action_index=*/std::nullopt, /*reply=*/std::nullopt,
+                     run_loop.QuitClosure());
+    run_loop.Run();
+
+    EXPECT_EQ(browser()->GetTabStripModel()->count(), 1);
+    EXPECT_EQ(browser()->GetTabStripModel()->GetActiveWebContents(),
+              original_web_contents);
+    EXPECT_FALSE(display_service_tester_->GetNotification(kTestNotificationId));
+  }
 }
 
 class PlatformNotificationServiceOrphanedClickTest

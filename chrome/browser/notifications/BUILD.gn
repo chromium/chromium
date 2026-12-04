@@ -272,6 +272,7 @@ source_set("impl") {
       "//chrome/browser/web_applications",
       "//chrome/browser/web_applications/proto",
       "//components/actor/core",
+      "//components/webapps/isolated_web_apps:scheme",
     ]
 
     if (!is_chromeos) {
@@ -486,6 +487,7 @@ source_set("unit_tests") {
   if (!is_android) {
     sources += [
       "muted_notification_handler_unittest.cc",
+      "non_persistent_notification_handler_unittest.cc",
       "screen_capture_notification_blocker_unittest.cc",
     ]
     deps += [
