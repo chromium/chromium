@@ -23,7 +23,6 @@
 #include "base/test/task_environment.h"
 #include "base/threading/thread.h"
 #include "base/values.h"
-#include "build/build_config.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/extensions/extension_features_unittest.h"
 #include "extensions/buildflags/buildflags.h"
@@ -1179,64 +1178,5 @@ TEST(ExtensionAPITest, DNRRuleConditionKeysConsistent) {
   // consistent.
   EXPECT_EQ(rule_condition_dict_keys, rule_condition_keys_enum_values);
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-// Tests that inputMethodPrivate.getSurroundingText is restricted to privileged
-// extensions with the inputMethodPrivate permission and is unavailable to
-// settings WebUI contexts that otherwise have inputMethodPrivate access.
-TEST(ExtensionAPITest, InputMethodPrivateGetSurroundingTextAvailability) {
-  std::unique_ptr<ExtensionAPI> extension_api(
-      ExtensionAPI::CreateWithDefaultConfiguration());
-
-  scoped_refptr<const Extension> permitted_ext =
-      ExtensionBuilder("Permitted IME")
-          .SetLocation(mojom::ManifestLocation::kComponent)
-          .AddAPIPermission("inputMethodPrivate")
-          .Build();
-  scoped_refptr<const Extension> unpermitted_ext =
-      ExtensionBuilder("Unpermitted")
-          .SetLocation(mojom::ManifestLocation::kComponent)
-          .Build();
-
-  struct {
-    raw_ptr<const Extension> ext;
-    mojom::ContextType context;
-    const char* url;
-    bool expected_other_method;
-    bool expected_get_surrounding_text;
-  } const kCases[] = {
-      {permitted_ext.get(), mojom::ContextType::kPrivilegedExtension, "", true,
-       true},
-      {unpermitted_ext.get(), mojom::ContextType::kPrivilegedExtension, "",
-       false, false},
-      {permitted_ext.get(), mojom::ContextType::kContentScript, "", false,
-       false},
-      {nullptr, mojom::ContextType::kWebUi, "chrome://settings/", true, false},
-      {nullptr, mojom::ContextType::kWebUi, "chrome://os-settings/", true,
-       false},
-      {nullptr, mojom::ContextType::kWebPage, "https://example.com/", false,
-       false},
-  };
-
-  for (const auto& tc : kCases) {
-    EXPECT_EQ(tc.expected_other_method,
-              extension_api
-                  ->IsAvailable("inputMethodPrivate.getCurrentInputMethod",
-                                tc.ext, tc.context, GURL(tc.url),
-                                CheckAliasStatus::NOT_ALLOWED,
-                                kUnspecifiedContextId, TestContextData())
-                  .is_available())
-        << "context=" << static_cast<int>(tc.context) << " url=" << tc.url;
-    EXPECT_EQ(tc.expected_get_surrounding_text,
-              extension_api
-                  ->IsAvailable("inputMethodPrivate.getSurroundingText", tc.ext,
-                                tc.context, GURL(tc.url),
-                                CheckAliasStatus::NOT_ALLOWED,
-                                kUnspecifiedContextId, TestContextData())
-                  .is_available())
-        << "context=" << static_cast<int>(tc.context) << " url=" << tc.url;
-  }
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace extensions

@@ -139,8 +139,7 @@
   },
   "inputMethodPrivate": [{
     "dependencies": ["permission:inputMethodPrivate"],
-    "contexts": ["privileged_extension"],
-    "default_parent": true
+    "contexts": ["privileged_extension"]
   }, {
     "channel": "stable",
     "contexts": ["webui"],
@@ -151,10 +150,6 @@
       "chrome://settings/*"
     ]
   }],
-  "inputMethodPrivate.getSurroundingText": {
-    "dependencies": ["permission:inputMethodPrivate"],
-    "contexts": ["privileged_extension"]
-  },
   "login": [{
     "dependencies": ["behavior:imprivata_extension", "permission:login"],
     "contexts": ["privileged_extension"],

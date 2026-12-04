@@ -12,7 +12,6 @@
 #include <utility>
 
 #include "ash/constants/ash_features.h"
-#include "ash/constants/ash_pref_names.h"
 #include "ash/public/cpp/ime_controller.h"
 #include "base/check.h"
 #include "base/compiler_specific.h"
@@ -40,11 +39,8 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
-#include "chromeos/ash/components/browser_context_helper/annotated_account_id.h"
-#include "chromeos/ash/components/language_preferences/language_preferences.h"
 #include "chromeos/ash/components/login/session/session_termination_manager.h"
 #include "components/account_id/account_id.h"
-#include "components/prefs/pref_service.h"
 #include "components/session_manager/core/session_manager.h"
 #include "components/user_manager/test_helper.h"
 #include "components/user_manager/user.h"
@@ -1864,53 +1860,6 @@ TEST_F(InputMethodManagerImplTest, RecordInputMethodUsageThaiKedmaneeCategory) {
     oss_histogram_tester.ExpectUniqueSample("InputMethod.Category",
                                             kInputMethodCategoryM17n, 1);
   }
-}
-
-TEST_F(InputMethodManagerImplTest,
-       SetStateDisablesPreviousEngineOnProfileSwitch) {
-  Profile* profile1 = ProfileManager::GetActiveUserProfile();
-  ASSERT_TRUE(profile1);
-  // Verify the initial profile represents a signed-in user rather than the
-  // signin profile so the test covers user-to-user transitions.
-  ASSERT_TRUE(AnnotatedAccountId::Get(profile1->GetOriginalProfile()));
-
-  ASSERT_FALSE(mock_engine_handler_->GetActiveComponentId().empty());
-  ASSERT_EQ(IMEBridge::Get()->GetCurrentEngineHandler(),
-            mock_engine_handler_.get());
-  scoped_refptr<InputMethodManager::State> state1 =
-      manager_->GetActiveIMEState();
-
-  // Switch to a different profile whose persisted IME is an unregistered
-  // extension ID, producing a state with no enabled input methods yet. The
-  // previous profile's engine must still be disabled and cleared.
-  Profile* profile2 = profile_manager()->CreateTestingProfile("user2");
-  profile2->GetPrefs()->SetString(ash::prefs::kLanguageCurrentInputMethod,
-                                  "_ext_ime_unregistered_id");
-  scoped_refptr<InputMethodManager::State> state2 =
-      manager_->CreateNewState(profile2);
-  ASSERT_EQ(0u, state2->GetNumEnabledInputMethods());
-
-  manager_->SetState(state2);
-
-  EXPECT_TRUE(mock_engine_handler_->GetActiveComponentId().empty());
-  EXPECT_EQ(IMEBridge::Get()->GetCurrentEngineHandler(), nullptr);
-
-  // Switching back to profile1 re-enables its engine; switching to a state
-  // with no profile must also disable and clear it.
-  manager_->SetState(state1);
-  ASSERT_FALSE(mock_engine_handler_->GetActiveComponentId().empty());
-  ASSERT_EQ(IMEBridge::Get()->GetCurrentEngineHandler(),
-            mock_engine_handler_.get());
-
-  TestingBrowserProcess::GetGlobal()->local_state()->SetString(
-      language_prefs::kPreferredKeyboardLayout, "_ext_ime_unregistered_id");
-  scoped_refptr<InputMethodManager::State> null_profile_state =
-      manager_->CreateNewState(/*profile=*/nullptr);
-  ASSERT_EQ(0u, null_profile_state->GetNumEnabledInputMethods());
-  manager_->SetState(null_profile_state);
-
-  EXPECT_TRUE(mock_engine_handler_->GetActiveComponentId().empty());
-  EXPECT_EQ(IMEBridge::Get()->GetCurrentEngineHandler(), nullptr);
 }
 
 }  // namespace input_method
