@@ -436,6 +436,90 @@ TEST(LanguageTagMatcherTest, ChineseVariantsAndExtensions) {
   }
 }
 
+TEST(LanguageTagMatcherTest, ChineseLatin) {
+  // The fallback chain for "zh-Latn" is ["und"], so it does not fall back to
+  // "zh" or to any regional Chinese locale.
+  {
+    LanguageTagMatcher matcher =
+        LanguageTagMatcher::Create({LanguageTagOrDie("zh")});
+    EXPECT_THAT(matcher.Match(LanguageTagOrDie("zh-Latn")), Eq(std::nullopt));
+    EXPECT_THAT(matcher.Match(LanguageTagOrDie("zh-Latn-pinyin")),
+                Eq(std::nullopt));
+  }
+
+  {
+    LanguageTagMatcher matcher = LanguageTagMatcher::Create(
+        {LanguageTagOrDie("zh-CN"), LanguageTagOrDie("zh-TW")});
+    EXPECT_THAT(matcher.Match(LanguageTagOrDie("zh-Latn")), Eq(std::nullopt));
+  }
+
+  // "zh-Latn" only matches when it is supported, and "zh" does not match it.
+  {
+    LanguageTagMatcher matcher =
+        LanguageTagMatcher::Create({LanguageTagOrDie("zh-Latn")});
+    EXPECT_THAT(matcher.Match(LanguageTagOrDie("zh-Latn")),
+                Optional(LanguageTagOrDie("zh-Latn")));
+    EXPECT_THAT(matcher.Match(LanguageTagOrDie("zh")), Eq(std::nullopt));
+  }
+
+  // "zh-Latn" does not fall back to "zh" or "en".
+  {
+    LanguageTagMatcher matcher = LanguageTagMatcher::Create(
+        {LanguageTagOrDie("zh"), LanguageTagOrDie("en")});
+    EXPECT_THAT(matcher.Match(LanguageTagOrDie("zh-Latn")), Eq(std::nullopt));
+  }
+}
+
+TEST(LanguageTagMatcherTest, HindiLatin) {
+  // CLDR defines "en-IN" as the parent locale of "hi-Latn", so the fallback
+  // chain for "hi-Latn" is ["en-IN", "en-001", "en"] and it does not fall back
+  // to "hi".
+  {
+    LanguageTagMatcher matcher =
+        LanguageTagMatcher::Create({LanguageTagOrDie("hi")});
+    EXPECT_THAT(matcher.Match(LanguageTagOrDie("hi-Latn")), Eq(std::nullopt));
+  }
+
+  // "hi-Latn" -> "en".
+  {
+    LanguageTagMatcher matcher = LanguageTagMatcher::Create(
+        {LanguageTagOrDie("hi"), LanguageTagOrDie("en")});
+    EXPECT_THAT(matcher.Match(LanguageTagOrDie("hi-Latn")),
+                Optional(LanguageTagOrDie("en")));
+  }
+
+  {
+    LanguageTagMatcher matcher = LanguageTagMatcher::Create(
+        {LanguageTagOrDie("hi"), LanguageTagOrDie("en-IN")});
+    EXPECT_THAT(matcher.Match(LanguageTagOrDie("hi-Latn")),
+                Optional(LanguageTagOrDie("en-IN")));
+  }
+
+  // "hi-Latn" -> "en-001" -> "en-GB".
+  {
+    LanguageTagMatcher matcher = LanguageTagMatcher::Create(
+        {LanguageTagOrDie("en-US"), LanguageTagOrDie("en-GB")});
+    EXPECT_THAT(matcher.Match(LanguageTagOrDie("hi-Latn")),
+                Optional(LanguageTagOrDie("en-GB")));
+  }
+
+  // "hi-Latn" -> "en" -> "en-US".
+  {
+    LanguageTagMatcher matcher =
+        LanguageTagMatcher::Create({LanguageTagOrDie("en-US")});
+    EXPECT_THAT(matcher.Match(LanguageTagOrDie("hi-Latn")),
+                Optional(LanguageTagOrDie("en-US")));
+  }
+
+  // An exact match is preferred.
+  {
+    LanguageTagMatcher matcher = LanguageTagMatcher::Create(
+        {LanguageTagOrDie("hi-Latn"), LanguageTagOrDie("en-IN")});
+    EXPECT_THAT(matcher.Match(LanguageTagOrDie("hi-Latn")),
+                Optional(LanguageTagOrDie("hi-Latn")));
+  }
+}
+
 TEST(LanguageTagMatcherTest, DefaultMatch) {
   std::vector<LanguageTag> supported = {GetKnownLanguageTag("en-GB")};
   LanguageTagMatcherWithDefault matcher = LanguageTagMatcherWithDefault::Create(
