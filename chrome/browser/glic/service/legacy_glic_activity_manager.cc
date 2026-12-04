@@ -197,12 +197,24 @@ void LegacyGlicActivityManager::UpdateTaskListBubble(actor::TaskId task_id) {
                         is_active_universal_cart_task ||
                         IsActivePasswordChangeTask(state.value(), feature_mode);
 
-  // Delay showing notifications/adding to active task list for Universal Cart
-  // tasks until a tab has been associated with the task.
-  if (is_active_universal_cart_task) {
+  // Delay showing notifications/adding to the legacy task list for Universal
+  // Cart tasks until a tab has been associated with the task. Likewise, ignore
+  // kWaitingOnUser without an associated tab (e.g., a first-turn interruption
+  // from kCreated before any tab is actuated), since the legacy bubble would
+  // render it as "Tab closed" and clicking the row would be a no-op.
+  if (is_active_universal_cart_task ||
+      state.value() == ActorTask::State::kWaitingOnUser) {
     auto task_tab = manager->GetLastActedOnTab(task_id);
     bool has_tab = task_tab && *task_tab;
     if (!has_tab) {
+      if (state.value() == ActorTask::State::kWaitingOnUser) {
+        actor_task_list_bubble_rows_.erase(task_id);
+#if !BUILDFLAG(IS_ANDROID)
+        if (feature_mode == glic::mojom::FeatureMode::kExperimentalTriggering) {
+          GlicActorTaskNotificationHandler::Close(profile_, task_id);
+        }
+#endif
+      }
       return;
     }
   }

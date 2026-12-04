@@ -3842,10 +3842,6 @@ IN_PROC_BROWSER_TEST_P(GlicApiActorTest, testDialogResponseCallOrder) {
   actor::ActorTask* task = actor_service->GetTask(task_created.Get());
   ASSERT_TRUE(task);
 
-  // TODO(bokan): This shouldn't be necessary but the task is kCreated state
-  // from which we cannot interrupt.
-  task->SetState(actor::ActorTask::State::kReflecting);
-
   task->Interrupt();
   ASSERT_EQ(task->GetState(), actor::ActorTask::State::kWaitingOnUser);
 

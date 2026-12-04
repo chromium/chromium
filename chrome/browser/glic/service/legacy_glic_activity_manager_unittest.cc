@@ -654,6 +654,34 @@ TEST_F(LegacyGlicActivityManagerTest,
   manager()->UpdateTaskIconComponents(task_id);
 }
 
+TEST_F(LegacyGlicActivityManagerTest,
+       TablessWaitingOnUserTask_IsIgnoredInLegacyBubbleAndNudge) {
+  TaskId task_id = actor_service()->CreateTaskForTesting();
+
+  // Simulate a prior kCreated update adding the task to the bubble map before
+  // a first-turn interruption arrives without any associated tab.
+  manager()->UpdateTaskIconComponents(task_id);
+  ASSERT_TRUE(manager()->actor_task_list_bubble_rows().contains(task_id));
+
+  EXPECT_CALL(mock_bubble_subscriber_, OnStateChanged(testing::_)).Times(0);
+  EXPECT_CALL(
+      mock_nudge_subscriber_,
+      OnStateChanged(
+          /*show_bubble=*/false,
+          ActorTaskNudgeState{.text = ActorTaskNudgeState::Text::kDefault}))
+      .Times(1);
+
+  actor_service()->GetTask(task_id)->Interrupt(
+      /*retain_user_control=*/false,
+      actor::ActorTask::InterruptReason::kWaitingUserConfirmation);
+  manager()->UpdateTaskIconComponents(task_id);
+
+  EXPECT_FALSE(manager()->actor_task_list_bubble_rows().contains(task_id));
+  EXPECT_EQ(manager()->GetCurrentActorTaskNudgeState().text,
+            ActorTaskNudgeState::Text::kDefault);
+  EXPECT_EQ(manager()->GetNumActorTasksNeedProcessing(), 0u);
+}
+
 TEST_F(LegacyGlicActivityManagerTest, ShowsStartNotificationOnFirstActing) {
   TaskId task_id =
       actor_service()->CreateExperimentalTriggeringTaskForTesting();

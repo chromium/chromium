@@ -292,8 +292,8 @@ void ActorTask::SetState(State new_state) {
   static const base::NoDestructor<base::StateTransitions<State>>
       allowed_transitions(base::StateTransitions<State>(
           {{kCreated,
-            {kActing, kReflecting, kPausedByActor, kPausedByUser, kCancelled,
-             kFinished, kFailed}},
+            {kActing, kReflecting, kPausedByActor, kPausedByUser,
+             kWaitingOnUser, kCancelled, kFinished, kFailed}},
            {kActing,
             {kReflecting, kPausedByActor, kPausedByUser, kCancelled, kFinished,
              kWaitingOnUser, kFailed}},
@@ -604,7 +604,7 @@ void ActorTask::Resume() {
 
 void ActorTask::Interrupt(bool retain_user_control,
                           InterruptReason interrupt_reason) {
-  if (GetState() != State::kReflecting && GetState() != State::kActing) {
+  if (!IsStateActorControlledAndNotWaiting(GetState())) {
     return;
   }
   // TODO(crbug.com/484367299): Implement a proper actor task state for

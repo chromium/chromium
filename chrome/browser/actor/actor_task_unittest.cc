@@ -805,15 +805,34 @@ TEST_F(ActorTaskTest, ResumeEdgeCases) {
 }
 
 TEST_F(ActorTaskTest, InterruptEdgeCases) {
-  // Interrupt when not active (e.g., Created is not Acting/Reflecting) has no
-  // effect.
-  ExpectState(ActorTask::State::kCreated);
-  task_->Interrupt();
-  ExpectState(ActorTask::State::kCreated);
-
   // Uninterrupt when not waiting has no effect.
+  ExpectState(ActorTask::State::kCreated);
   task_->Uninterrupt(ActorTask::State::kActing);
   ExpectState(ActorTask::State::kCreated);
+
+  // Interrupting from kCreated (e.g., a first-turn elicitation before any
+  // actions run) transitions to kWaitingOnUser and can be uninterrupted.
+  ExpectStateChangeNotification(ActorTask::State::kWaitingOnUser);
+  task_->Interrupt(/*retain_user_control=*/false,
+                   ActorTask::InterruptReason::kWaitingUserConfirmation);
+  ExpectState(ActorTask::State::kWaitingOnUser);
+
+  ExpectStateChangeNotification(ActorTask::State::kReflecting);
+  task_->Uninterrupt(ActorTask::State::kReflecting);
+  ExpectState(ActorTask::State::kReflecting);
+
+  // Interrupt when paused or stopped has no effect.
+  ExpectStateChangeNotification(ActorTask::State::kPausedByUser);
+  task_->Pause(/*from_actor=*/false);
+  ExpectState(ActorTask::State::kPausedByUser);
+  task_->Interrupt();
+  ExpectState(ActorTask::State::kPausedByUser);
+
+  ExpectStopNotification(ActorTask::State::kFinished);
+  task_->Stop(ActorTask::StoppedReason::kTaskComplete);
+  ExpectState(ActorTask::State::kFinished);
+  task_->Interrupt();
+  ExpectState(ActorTask::State::kFinished);
 }
 
 TEST_F(ActorTaskTest, MultipleActions) {
