@@ -62,6 +62,11 @@ function main() {
   const proxy = BrowserProxy.getInstance();
   proxy.callbackRouter.onState.addListener(onState);
   proxy.callbackRouter.onUpdate.addListener(onUpdate);
+  proxy.callbackRouter.onSessionChanged.addListener(() => {
+    // If a request is already pending, its reply comes after this message, so
+    // it has the new session.
+    requestState();
+  });
 
   requestState();
 }

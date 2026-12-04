@@ -39,6 +39,8 @@ TtcDebugPageHandler::TtcDebugPageHandler(
   // Unretained is safe: subscriptions are destroyed with this object.
   update_subscription_ = service.AddUpdateCallback(base::BindRepeating(
       &TtcDebugPageHandler::OnDebugUpdate, base::Unretained(this)));
+  session_subscription_ = service.AddSessionChangedCallback(base::BindRepeating(
+      &TtcDebugPageHandler::OnSessionChanged, base::Unretained(this)));
 }
 
 TtcDebugPageHandler::~TtcDebugPageHandler() = default;
@@ -84,6 +86,10 @@ void TtcDebugPageHandler::RequestState() {
 void TtcDebugPageHandler::OnDebugUpdate(const TtcDebugSession::Update& update) {
   page_->OnUpdate(ToMojo(update.snapshot), update.first_event_index,
                   ToMojoArray(update.new_events));
+}
+
+void TtcDebugPageHandler::OnSessionChanged() {
+  page_->OnSessionChanged();
 }
 
 }  // namespace ttc

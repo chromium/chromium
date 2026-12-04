@@ -44,11 +44,13 @@ class TtcDebugPageHandler : public ttc_debug::mojom::PageHandler {
   TtcDebugSession* GetSession();
   // Sends the page an update of the service's current session.
   void OnDebugUpdate(const TtcDebugSession::Update& update);
+  void OnSessionChanged();
 
   base::WeakPtr<TtcDebugToolsService> service_;
   mojo::Remote<ttc_debug::mojom::Page> page_;
   mojo::Receiver<ttc_debug::mojom::PageHandler> receiver_;
   base::CallbackListSubscription update_subscription_;
+  base::CallbackListSubscription session_subscription_;
 };
 
 }  // namespace ttc

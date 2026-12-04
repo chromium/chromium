@@ -41,6 +41,10 @@ struct State {
 
 // Implemented by the page.
 interface Page {
+  // A new TTC session started recording, or the recorded one ended. The page
+  // should call RequestState() again; updates that arrive before OnState() are
+  // covered by it.
+  OnSessionChanged();
   // Full state, in reply to RequestState(). Sent on this pipe so that it is
   // ordered with OnUpdate().
   OnState(State state);

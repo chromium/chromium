@@ -41,6 +41,7 @@ class FakePage : public ttc_debug::mojom::Page {
   void Flush() { receiver_.FlushForTesting(); }
 
   // ttc_debug::mojom::Page:
+  void OnSessionChanged() override { ++session_changes; }
   void OnState(ttc_debug::mojom::StatePtr state) override {
     states.push_back(std::move(state));
   }
@@ -51,6 +52,7 @@ class FakePage : public ttc_debug::mojom::Page {
     updates.push_back({first_event_index, new_events.size()});
   }
 
+  int session_changes = 0;
   std::vector<ttc_debug::mojom::StatePtr> states;
   std::vector<UpdateRecord> updates;
 
@@ -195,6 +197,29 @@ TEST_F(TtcDebugPageHandlerTest, RequestStateAfterShutdown) {
   ASSERT_TRUE(state);
   ASSERT_TRUE(state->snapshot);
   EXPECT_FALSE(state->snapshot->has_session);
+}
+
+TEST_F(TtcDebugPageHandlerTest, ObservesNewSessions) {
+  CreateHandler();
+  TtcDebugSession* session = service_.BeginSession(/*journal=*/nullptr);
+  page_.Flush();
+  EXPECT_EQ(page_.session_changes, 1);
+
+  session->OnError("boom");
+  FlushUpdates();
+  ASSERT_FALSE(page_.updates.empty());
+  EXPECT_GT(
+      page_.updates.back().first_event_index + page_.updates.back().new_events,
+      0u);
+
+  // Ending the session is announced too, and the record stays available.
+  service_.EndSession(session);
+  page_.Flush();
+  EXPECT_EQ(page_.session_changes, 2);
+  ttc_debug::mojom::StatePtr state = RequestState();
+  ASSERT_TRUE(state);
+  EXPECT_TRUE(state->snapshot->has_session);
+  EXPECT_TRUE(state->snapshot->ended);
 }
 
 }  // namespace
