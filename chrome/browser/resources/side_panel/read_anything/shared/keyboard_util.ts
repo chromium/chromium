@@ -64,9 +64,10 @@ export function isLineFocusShortcut(e: KeyboardEvent): boolean {
       (e.key?.toLowerCase() === 'l' || e.code === 'KeyL');
 }
 
-// TODO(crbug.com/590149401): Ignore key repeat here too.
+// Ignores held-down keys, so holding K doesn't keep toggling read aloud
+// play/pause.
 export function isPlayPauseShortcut(e: KeyboardEvent): boolean {
-  return e.key?.toLowerCase() === 'k' && hasNoModifiers(e);
+  return !e.repeat && e.key?.toLowerCase() === 'k' && hasNoModifiers(e);
 }
 
 export function isActivationKey(key: string): boolean {

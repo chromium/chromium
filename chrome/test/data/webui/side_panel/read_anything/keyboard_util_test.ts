@@ -180,6 +180,12 @@ suite('Keyboard utils', () => {
     assertFalse(isPlayPauseShortcut(
         new KeyboardEvent('keydown', {key: 'k', shiftKey: true})));
 
+    // Key repeat should fail
+    assertFalse(isPlayPauseShortcut(
+        new KeyboardEvent('keydown', {key: 'k', repeat: true})));
+    assertFalse(isPlayPauseShortcut(
+        new KeyboardEvent('keydown', {key: 'K', repeat: true})));
+
     // Other keys should fail
     assertFalse(isPlayPauseShortcut(new KeyboardEvent('keydown', {key: 'l'})));
     assertFalse(isPlayPauseShortcut(new KeyboardEvent('keydown', {key: 'a'})));

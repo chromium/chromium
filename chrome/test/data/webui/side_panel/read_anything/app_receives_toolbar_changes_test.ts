@@ -759,9 +759,11 @@ suite('AppReceivesToolbarChanges', () => {
 
     suite('on keyboard k pressed', () => {
       let kPress: KeyboardEvent;
+      let repeatedKPress: KeyboardEvent;
 
       setup(() => {
         kPress = new KeyboardEvent('keydown', {key: 'k'});
+        repeatedKPress = new KeyboardEvent('keydown', {key: 'k', repeat: true});
       });
 
       test('first press plays', async () => {
@@ -781,6 +783,23 @@ suite('AppReceivesToolbarChanges', () => {
         assertEquals(
             audioBrowserProxy.keyboardShortcutStopSource,
             await metrics.whenCalled('recordSpeechStopSource'));
+      });
+
+      test('repeated press does not play', async () => {
+        document.dispatchEvent(repeatedKPress);
+        await microtasksFinished();
+
+        assertFalse(speechController.isSpeechActive());
+        assertEquals(0, metrics.getCallCount('recordSpeechStopSource'));
+      });
+
+      test('repeated press does not pause', async () => {
+        document.dispatchEvent(kPress);
+        document.dispatchEvent(repeatedKPress);
+        await microtasksFinished();
+
+        assertTrue(speechController.isSpeechActive());
+        assertEquals(0, metrics.getCallCount('recordSpeechStopSource'));
       });
 
       test('other key presses do not play', async () => {
