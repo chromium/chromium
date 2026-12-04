@@ -15,7 +15,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import static org.chromium.base.ThreadUtils.runOnUiThreadBlocking;
-import static org.chromium.base.test.transit.ViewFinder.waitForView;
 import static org.chromium.chrome.test.util.ChromeTabUtils.getTabCountOnUiThread;
 
 import android.content.pm.ActivityInfo;
@@ -72,10 +71,10 @@ import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
+import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.tabmodel.TabClosingCondition;
-import org.chromium.chrome.test.util.BottomBarTestUtils;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.javascript_dialogs.JavascriptTabModalDialog;
 import org.chromium.content_public.browser.WebContents;
@@ -232,7 +231,7 @@ public class TabsTest {
     @Feature({"Android-TabSwitcher"})
     @Restriction(DeviceFormFactor.PHONE)
     public void testOpenAndCloseNewTabButton() {
-        mActivityTestRule.loadUrl(getUrl(TEST_FILE_PATH));
+        WebPageStation page = mActivityTestRule.startOnTestServerUrl(TEST_FILE_PATH);
         Tab tab0 =
                 runOnUiThreadBlocking(
                         () -> {
@@ -244,20 +243,7 @@ public class TabsTest {
                         () -> {
                             return mActivityTestRule.getActivity().getCurrentTabModel().getCount();
                         });
-        View tabSwitcherBtn =
-                BottomBarTestUtils.findViewById(
-                        mActivityTestRule.getActivity(), R.id.tab_switcher_button);
-        waitForView(Matchers.is(tabSwitcherBtn)).click();
-        LayoutTestUtils.waitForHubLayout(mActivityTestRule.getActivity());
-
-        int newTabButtonId =
-                BottomBarTestUtils.isBottomBarVisible(mActivityTestRule.getActivity())
-                        ? R.id.new_tab_button
-                        : R.id.toolbar_action_button;
-        View newTabBtn =
-                BottomBarTestUtils.findViewById(mActivityTestRule.getActivity(), newTabButtonId);
-        waitForView(Matchers.is(newTabBtn)).click();
-        LayoutTestUtils.waitForBrowsingLayout(mActivityTestRule.getActivity());
+        RegularNewTabPageStation ntp = page.openRegularTabSwitcher().openNewTab();
 
         int currentTabCount =
                 runOnUiThreadBlocking(
@@ -274,9 +260,7 @@ public class TabsTest {
                     Criteria.checkThat(title, Matchers.startsWith(expectedTitle));
                 });
 
-        ChromeTabbedActivity activity = mActivityTestRule.getActivity();
-        ChromeTriggers.closeCurrentTabTo(activity)
-                .waitFor(new TabClosingCondition(activity::getCurrentTabModel));
+        ntp.closeCurrentTabFast(WebPageStation.newBuilder());
         currentTabCount =
                 runOnUiThreadBlocking(
                         () -> {

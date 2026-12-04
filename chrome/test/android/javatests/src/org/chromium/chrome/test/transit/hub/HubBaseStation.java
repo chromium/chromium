@@ -38,7 +38,6 @@ public abstract class HubBaseStation
     public final ViewElement<View> paneHostElement;
     public final ViewElement<View> paneFrameElement;
     public ViewElement<View> viewHolderElement;
-    public final ViewElement<View> menuButtonElement;
     public final ViewElement<TabLayout> paneSwitcherElement;
     public final @Nullable ViewElement<View> regularTabsButtonElement;
     public final @Nullable ViewElement<View> incognitoTabsButtonElement;
@@ -47,10 +46,7 @@ public abstract class HubBaseStation
     protected final boolean mRegularTabsExist;
 
     public HubBaseStation(
-            boolean isIncognito,
-            boolean regularTabsExist,
-            boolean incognitoTabsExist,
-            boolean hasMenuButton) {
+            boolean isIncognito, boolean regularTabsExist, boolean incognitoTabsExist) {
         super(ChromeTabbedActivity.class, isIncognito);
         mRegularTabsExist = regularTabsExist;
         mIncognitoTabsExist = incognitoTabsExist;
@@ -59,10 +55,6 @@ public abstract class HubBaseStation
         paneHostElement = declareView(withId(R.id.hub_pane_host));
         paneFrameElement = declareView(paneHostElement.descendant(withId(R.id.pane_frame)));
         viewHolderElement = declareView(withId(R.id.tab_switcher_view_holder));
-        menuButtonElement =
-                hasMenuButton
-                        ? declareView(toolbarElement.descendant(withId(R.id.menu_button)))
-                        : null;
 
         mIsStandaloneIncognitoWindow = IncognitoUtils.shouldOpenIncognitoAsWindow() && isIncognito;
         paneSwitcherElement =

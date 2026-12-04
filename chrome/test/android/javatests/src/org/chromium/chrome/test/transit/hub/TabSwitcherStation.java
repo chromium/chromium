@@ -17,6 +17,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import static org.chromium.base.ThreadUtils.runOnUiThreadBlocking;
+import static org.chromium.base.test.transit.ViewElement.unscopedOption;
 import static org.chromium.chrome.test.util.ChromeTabUtils.getTabCountOnUiThread;
 
 import android.view.View;
@@ -38,6 +39,7 @@ import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tasks.tab_management.TabGridView;
+import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils;
 import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.SoftKeyboardFacility;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
@@ -71,16 +73,39 @@ public abstract class TabSwitcherStation extends HubBaseStation {
     public ViewElement<RecyclerView> recyclerViewElement;
     public ViewElement<View> searchElement;
     public ViewElement<View> newTabButtonElement;
+    public ViewElement<View> menuButtonElement;
 
     public TabSwitcherStation(
             boolean isIncognito, boolean regularTabsExist, boolean incognitoTabsExist) {
-        super(isIncognito, regularTabsExist, incognitoTabsExist, /* hasMenuButton= */ true);
+        super(isIncognito, regularTabsExist, incognitoTabsExist);
 
-        newTabButtonElement =
-                declareView(toolbarElement.descendant(withId(R.id.toolbar_action_button)));
         declareElementFactory(
                 mActivityElement,
                 delayedElements -> {
+                    // Unscoped because the bottom bar moves back to the page when leaving the Hub.
+                    if (isBottomBarShowing()) {
+                        newTabButtonElement =
+                                delayedElements.declareView(
+                                        withId(R.id.new_tab_button), unscopedOption());
+                        delayedElements.declareNoView(
+                                toolbarElement.descendant(withId(R.id.toolbar_action_button)));
+                    } else {
+                        newTabButtonElement =
+                                delayedElements.declareView(
+                                        toolbarElement.descendant(
+                                                withId(R.id.toolbar_action_button)));
+                    }
+                    if (isBottomBarShowing() && BottomBarConfigUtils.shouldIncludeAppMenuButton()) {
+                        menuButtonElement =
+                                delayedElements.declareView(
+                                        allOf(withId(R.id.menu_button), isDisplayed()),
+                                        unscopedOption());
+                    } else {
+                        menuButtonElement =
+                                delayedElements.declareView(
+                                        toolbarElement.descendant(withId(R.id.menu_button)));
+                    }
+
                     // Scope to the Hub toolbar: the NTP's fakebox uses the same R.id.search_box,
                     // so an unscoped matcher also matches the page behind the Hub. That makes the
                     // declareNoView() exit condition below impossible to fulfill when leaving the
@@ -287,6 +312,12 @@ public abstract class TabSwitcherStation extends HubBaseStation {
         searchElement.clickTo().arriveAt(searchStation, softKeyboard);
         softKeyboard.close();
         return searchStation;
+    }
+
+    /** Whether the bottom bar is shown in the Hub. */
+    public boolean isBottomBarShowing() {
+        return BottomBarConfigUtils.isBottomBarEnabled(mActivityElement.value())
+                && BottomBarConfigUtils.shouldShowOnGts();
     }
 
     private boolean shouldHubSearchBoxBeVisible() {

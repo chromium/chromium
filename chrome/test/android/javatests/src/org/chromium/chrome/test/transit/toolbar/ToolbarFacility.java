@@ -10,6 +10,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.hamcrest.CoreMatchers.allOf;
 
 import android.view.View;
+import android.widget.ImageView;
 
 import org.chromium.base.test.transit.Facility;
 import org.chromium.base.test.transit.OptionalViewElement;
@@ -27,7 +28,7 @@ import org.chromium.chrome.test.transit.page.CtaPageStation;
 @NullMarked
 public class ToolbarFacility extends Facility<CtaPageStation> {
     public final ViewElement<ToolbarControlContainer> toolbarElement;
-    public final ViewElement<View> tabSwitcherButtonElement;
+    public final ViewElement<ImageView> tabSwitcherButtonElement;
     public final ViewElement<View> menuButtonElement;
     public final OptionalViewElement<View> homeButtonElement;
     public final OptionalViewElement<View> optionalToolbarMicButtonElement;
@@ -49,7 +50,7 @@ public class ToolbarFacility extends Facility<CtaPageStation> {
         // bottom bar.
         tabSwitcherButtonElement =
                 declareView(
-                        View.class,
+                        ImageView.class,
                         allOf(withId(R.id.tab_switcher_button), isDisplayed()),
                         ViewElement.unscopedOption());
 

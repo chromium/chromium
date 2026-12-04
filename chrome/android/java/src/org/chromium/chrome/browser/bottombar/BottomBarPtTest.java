@@ -28,6 +28,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
 import org.chromium.chrome.test.transit.page.RegularWebPageAppMenuFacility;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -82,5 +83,15 @@ public class BottomBarPtTest {
                 menuTopY >= toolbarBottomY + minTopMarginPx);
 
         menu.closeProgrammatically();
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR + ":show_bottom_bar_on_gts/true")
+    public void testOpenNewTabFromHubWithBottomBar() {
+        RegularTabSwitcherStation tabSwitcher =
+                mActivityTestRule.startOnBlankPage().openRegularTabSwitcher();
+        assertTrue(tabSwitcher.isBottomBarShowing());
+        tabSwitcher.openNewTab();
     }
 }
