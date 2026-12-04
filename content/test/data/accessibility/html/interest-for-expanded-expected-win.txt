@@ -1,20 +1,23 @@
 ROLE_SYSTEM_DOCUMENT READONLY FOCUSABLE
 ++ROLE_SYSTEM_TOOLTIP READONLY ispopup:manual
 ++++ROLE_SYSTEM_PUSHBUTTON name='Rich open' FOCUSABLE
+++++ROLE_SYSTEM_PUSHBUTTON name='Interest inside rich hint' FOCUSABLE has-interest-for:true
 ++ROLE_SYSTEM_GROUPING ispopup:manual
 ++++ROLE_SYSTEM_STATICTEXT name='Pop open'
 ++IA2_ROLE_SECTION
 ++++ROLE_SYSTEM_STATICTEXT name='Not a popover'
 ++ROLE_SYSTEM_PUSHBUTTON name='Interest expanded' EXPANDED FOCUSABLE has-interest-for:true details-from:interest-for
 ++ROLE_SYSTEM_PUSHBUTTON name='Interest collapsed' COLLAPSED FOCUSABLE has-interest-for:true
-++ROLE_SYSTEM_PUSHBUTTON name='Popovertarget collapsed' COLLAPSED FOCUSABLE has-interest-for:true
-++ROLE_SYSTEM_PUSHBUTTON name='Popovertarget expanded' EXPANDED FOCUSABLE has-interest-for:true details-from:popover-target
-++ROLE_SYSTEM_PUSHBUTTON name='Commandfor toggle collapsed' COLLAPSED FOCUSABLE has-interest-for:true
-++ROLE_SYSTEM_PUSHBUTTON name='Commandfor show expanded' EXPANDED FOCUSABLE has-interest-for:true details-from:command-for
-++ROLE_SYSTEM_PUSHBUTTON name='Commandfor hide expanded' EXPANDED FOCUSABLE has-interest-for:true details-from:command-for
+++ROLE_SYSTEM_PUSHBUTTON name='Popovertarget with open interest' EXPANDED FOCUSABLE has-interest-for:true details-from:interest-for
+++ROLE_SYSTEM_PUSHBUTTON name='Popovertarget with closed interest' COLLAPSED FOCUSABLE has-interest-for:true
+++ROLE_SYSTEM_PUSHBUTTON name='Commandfor toggle with open interest' EXPANDED FOCUSABLE has-interest-for:true details-from:interest-for
+++ROLE_SYSTEM_PUSHBUTTON name='Commandfor show with closed interest' COLLAPSED FOCUSABLE has-interest-for:true
+++ROLE_SYSTEM_PUSHBUTTON name='Commandfor hide with closed interest' COLLAPSED FOCUSABLE has-interest-for:true
 ++ROLE_SYSTEM_GROUPING ispopup:manual
-++++ROLE_SYSTEM_PUSHBUTTON name='Popovertarget inside popover' FOCUSABLE has-interest-for:true
-++++ROLE_SYSTEM_PUSHBUTTON name='Commandfor inside popover' FOCUSABLE has-interest-for:true
+++++ROLE_SYSTEM_PUSHBUTTON name='Popovertarget inside popover' EXPANDED FOCUSABLE has-interest-for:true details-from:interest-for
+++++ROLE_SYSTEM_PUSHBUTTON name='Commandfor inside popover' EXPANDED FOCUSABLE has-interest-for:true details-from:interest-for
+++ROLE_SYSTEM_PUSHBUTTON name='Button with aria-expanded false' COLLAPSED FOCUSABLE has-interest-for:true details-from:interest-for
+++ROLE_SYSTEM_PUSHBUTTON name='Button with aria-expanded true' EXPANDED FOCUSABLE has-interest-for:true
 ++ROLE_SYSTEM_PUSHBUTTON name='Commandfor dialog interest expanded' EXPANDED FOCUSABLE has-interest-for:true details-from:interest-for
 ++ROLE_SYSTEM_PUSHBUTTON name='Non-popover target interest expanded' EXPANDED FOCUSABLE has-interest-for:true details-from:interest-for
 ++ROLE_SYSTEM_LINK name='Link open' FOCUSABLE has-interest-for:true details-from:interest-for

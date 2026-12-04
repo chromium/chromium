@@ -3603,10 +3603,26 @@ AccessibilityExpanded AXNodeObject::IsExpanded() const {
   }
 
   // An author-provided aria-expanded value takes precedence over the implicit
-  // expanded state of popover, command, submenu, and interest invokers below.
+  // expanded state of interest, command, popover, and submenu invokers below.
   bool expanded = false;
   if (AriaBooleanAttribute(html_names::kAriaExpandedAttr, &expanded)) {
     return expanded ? kExpandedExpanded : kExpandedCollapsed;
+  }
+
+  // An interest invoker is expanded while its rich hint is open. This takes
+  // precedence over commandfor and popovertarget (combining them is an
+  // authoring error). As with popovertarget, this is not exposed when the
+  // invoker is inside the popover, nor on links, whose activation navigates
+  // rather than expanding anything. See
+  // https://open-ui.org/components/interest-invokers.explainer/#rich-hints-aka-hovercards-or-other
+  if (AXObject* rich_hint = GetRichHintTargetPopover()) {
+    if (!element->IsLink() && !IsLink()) {
+      auto* popover = To<HTMLElement>(rich_hint->GetElement());
+      if (!element->IsDescendantOrShadowDescendantOf(popover)) {
+        return popover->popoverOpen() ? kExpandedExpanded : kExpandedCollapsed;
+      }
+    }
+    return kExpandedUndefined;
   }
 
   // For commandFor triggers, aria-expanded may be set depending on the command
@@ -3641,22 +3657,6 @@ AccessibilityExpanded AXNodeObject::IsExpanded() const {
   if (auto* menuitem = DynamicTo<HTMLMenuItemElement>(element)) {
     if (HTMLMenuListElement* submenu = menuitem->GetInvokedSubmenu()) {
       return submenu->popoverOpen() ? kExpandedExpanded : kExpandedCollapsed;
-    }
-  }
-
-  // An interest invoker is expanded while its rich hint is open. As with
-  // popovertarget, this is not exposed when the invoker is inside the popover.
-  // It is also not exposed on popover invokers, even when inside their popover,
-  // since they only expose the state of the popover they invoke. Nor is it
-  // exposed on links, whose activation navigates rather than expanding
-  // anything. See
-  // https://open-ui.org/components/interest-invokers.explainer/#rich-hints-aka-hovercards-or-other
-  if (!IsPopoverInvoker() && !element->IsLink() && !IsLink()) {
-    if (AXObject* rich_hint = GetRichHintTargetPopover()) {
-      auto* popover = To<HTMLElement>(rich_hint->GetElement());
-      if (!element->IsDescendantOrShadowDescendantOf(popover)) {
-        return popover->popoverOpen() ? kExpandedExpanded : kExpandedCollapsed;
-      }
     }
   }
 

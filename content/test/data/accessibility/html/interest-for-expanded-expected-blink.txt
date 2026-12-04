@@ -5,6 +5,9 @@ rootWebArea
 ++++++++button name='Rich open'
 ++++++++++staticText name='Rich open'
 ++++++++++++inlineTextBox name='Rich open'
+++++++++button hasInterestFor name='Interest inside rich hint'
+++++++++++staticText name='Interest inside rich hint'
+++++++++++++inlineTextBox name='Interest inside rich hint'
 ++++++genericContainer ignored invisible
 ++++++++button ignored invisible
 ++++++++++staticText ignored invisible
@@ -20,28 +23,34 @@ rootWebArea
 ++++++button collapsed hasInterestFor name='Interest collapsed'
 ++++++++staticText name='Interest collapsed'
 ++++++++++inlineTextBox name='Interest collapsed'
-++++++button collapsed hasInterestFor name='Popovertarget collapsed'
-++++++++staticText name='Popovertarget collapsed'
-++++++++++inlineTextBox name='Popovertarget collapsed'
-++++++button expanded hasInterestFor name='Popovertarget expanded' detailsIds=group
-++++++++staticText name='Popovertarget expanded'
-++++++++++inlineTextBox name='Popovertarget expanded'
-++++++button collapsed hasInterestFor name='Commandfor toggle collapsed'
-++++++++staticText name='Commandfor toggle collapsed'
-++++++++++inlineTextBox name='Commandfor toggle collapsed'
-++++++button expanded hasInterestFor name='Commandfor show expanded' detailsIds=group
-++++++++staticText name='Commandfor show expanded'
-++++++++++inlineTextBox name='Commandfor show expanded'
-++++++button expanded hasInterestFor name='Commandfor hide expanded' detailsIds=group
-++++++++staticText name='Commandfor hide expanded'
-++++++++++inlineTextBox name='Commandfor hide expanded'
+++++++button expanded hasInterestFor name='Popovertarget with open interest' detailsIds=tooltip
+++++++++staticText name='Popovertarget with open interest'
+++++++++++inlineTextBox name='Popovertarget with open interest'
+++++++button collapsed hasInterestFor name='Popovertarget with closed interest'
+++++++++staticText name='Popovertarget with closed interest'
+++++++++++inlineTextBox name='Popovertarget with closed interest'
+++++++button expanded hasInterestFor name='Commandfor toggle with open interest' detailsIds=tooltip
+++++++++staticText name='Commandfor toggle with open interest'
+++++++++++inlineTextBox name='Commandfor toggle with open interest'
+++++++button collapsed hasInterestFor name='Commandfor show with closed interest'
+++++++++staticText name='Commandfor show with closed interest'
+++++++++++inlineTextBox name='Commandfor show with closed interest'
+++++++button collapsed hasInterestFor name='Commandfor hide with closed interest'
+++++++++staticText name='Commandfor hide with closed interest'
+++++++++++inlineTextBox name='Commandfor hide with closed interest'
 ++++++group ispopup=manual
-++++++++button hasInterestFor name='Popovertarget inside popover'
+++++++++button expanded hasInterestFor name='Popovertarget inside popover' detailsIds=tooltip
 ++++++++++staticText name='Popovertarget inside popover'
 ++++++++++++inlineTextBox name='Popovertarget inside popover'
-++++++++button hasInterestFor name='Commandfor inside popover'
+++++++++button expanded hasInterestFor name='Commandfor inside popover' detailsIds=tooltip
 ++++++++++staticText name='Commandfor inside popover'
 ++++++++++++inlineTextBox name='Commandfor inside popover'
+++++++button collapsed hasInterestFor name='Button with aria-expanded false' detailsIds=tooltip
+++++++++staticText name='Button with aria-expanded false'
+++++++++++inlineTextBox name='Button with aria-expanded false'
+++++++button expanded hasInterestFor name='Button with aria-expanded true'
+++++++++staticText name='Button with aria-expanded true'
+++++++++++inlineTextBox name='Button with aria-expanded true'
 ++++++button expanded hasInterestFor name='Commandfor dialog interest expanded' detailsIds=tooltip
 ++++++++staticText name='Commandfor dialog interest expanded'
 ++++++++++inlineTextBox name='Commandfor dialog interest expanded'

@@ -1,18 +1,21 @@
 android.webkit.WebView focusable focused
 ++android.view.View role_description='tooltip'
 ++++android.widget.Button clickable focusable interesting name='Rich open'
+++++android.widget.Button clickable focusable interesting name='Interest inside rich hint'
 ++android.view.View interesting name='Pop open'
 ++android.widget.TextView interesting name='Not a popover'
 ++android.widget.Button clickable expanded focusable interesting name='Interest expanded' expanded_state=3
 ++android.widget.Button clickable collapsed focusable interesting name='Interest collapsed' expanded_state=1
-++android.widget.Button clickable collapsed focusable interesting name='Popovertarget collapsed' expanded_state=1
-++android.widget.Button clickable expanded focusable interesting name='Popovertarget expanded' expanded_state=3
-++android.widget.Button clickable collapsed focusable interesting name='Commandfor toggle collapsed' expanded_state=1
-++android.widget.Button clickable expanded focusable interesting name='Commandfor show expanded' expanded_state=3
-++android.widget.Button clickable expanded focusable interesting name='Commandfor hide expanded' expanded_state=3
+++android.widget.Button clickable expanded focusable interesting name='Popovertarget with open interest' expanded_state=3
+++android.widget.Button clickable collapsed focusable interesting name='Popovertarget with closed interest' expanded_state=1
+++android.widget.Button clickable expanded focusable interesting name='Commandfor toggle with open interest' expanded_state=3
+++android.widget.Button clickable collapsed focusable interesting name='Commandfor show with closed interest' expanded_state=1
+++android.widget.Button clickable collapsed focusable interesting name='Commandfor hide with closed interest' expanded_state=1
 ++android.view.View
-++++android.widget.Button clickable focusable interesting name='Popovertarget inside popover'
-++++android.widget.Button clickable focusable interesting name='Commandfor inside popover'
+++++android.widget.Button clickable expanded focusable interesting name='Popovertarget inside popover' expanded_state=3
+++++android.widget.Button clickable expanded focusable interesting name='Commandfor inside popover' expanded_state=3
+++android.widget.Button clickable collapsed focusable interesting name='Button with aria-expanded false' expanded_state=1
+++android.widget.Button clickable expanded focusable interesting name='Button with aria-expanded true' expanded_state=3
 ++android.widget.Button clickable expanded focusable interesting name='Commandfor dialog interest expanded' expanded_state=3
 ++android.widget.Button clickable expanded focusable interesting name='Non-popover target interest expanded' expanded_state=3
 ++android.view.View role_description='link' clickable focusable link interesting name='Link open'

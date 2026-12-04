@@ -1,20 +1,23 @@
 [document web]
-++[tool tip] details-for=[link,link,link,link,link,push button,push button,push button,push button]
+++[tool tip] details-for=[link,link,link,link,link,push button,push button,push button,push button,push button,push button,push button,push button,push button]
 ++++[push button] name='Rich open'
-++[panel] details-for=[push button,push button,push button]
+++++[push button] name='Interest inside rich hint' has-interest-for:true
+++[panel]
 ++++[static] name='Pop open'
 ++[section]
 ++++[static] name='Not a popover'
 ++[push button] name='Interest expanded' expandable expanded details=[tool tip] details-from:interest-for has-interest-for:true
 ++[push button] name='Interest collapsed' expandable has-interest-for:true
-++[push button] name='Popovertarget collapsed' expandable has-interest-for:true
-++[push button] name='Popovertarget expanded' expandable expanded details=[panel] details-from:popover-target has-interest-for:true
-++[push button] name='Commandfor toggle collapsed' expandable has-interest-for:true
-++[push button] name='Commandfor show expanded' expandable expanded details=[panel] details-from:command-for has-interest-for:true
-++[push button] name='Commandfor hide expanded' expandable expanded details=[panel] details-from:command-for has-interest-for:true
+++[push button] name='Popovertarget with open interest' expandable expanded details=[tool tip] details-from:interest-for has-interest-for:true
+++[push button] name='Popovertarget with closed interest' expandable has-interest-for:true
+++[push button] name='Commandfor toggle with open interest' expandable expanded details=[tool tip] details-from:interest-for has-interest-for:true
+++[push button] name='Commandfor show with closed interest' expandable has-interest-for:true
+++[push button] name='Commandfor hide with closed interest' expandable has-interest-for:true
 ++[panel]
-++++[push button] name='Popovertarget inside popover' has-interest-for:true
-++++[push button] name='Commandfor inside popover' has-interest-for:true
+++++[push button] name='Popovertarget inside popover' expandable expanded details=[tool tip] details-from:interest-for has-interest-for:true
+++++[push button] name='Commandfor inside popover' expandable expanded details=[tool tip] details-from:interest-for has-interest-for:true
+++[push button] name='Button with aria-expanded false' expandable details=[tool tip] details-from:interest-for has-interest-for:true
+++[push button] name='Button with aria-expanded true' expandable expanded has-interest-for:true
 ++[push button] name='Commandfor dialog interest expanded' expandable expanded details=[tool tip] details-from:interest-for has-interest-for:true
 ++[push button] name='Non-popover target interest expanded' expandable expanded details=[tool tip] details-from:interest-for has-interest-for:true
 ++[link] name='Link open' details=[tool tip] details-from:interest-for has-interest-for:true

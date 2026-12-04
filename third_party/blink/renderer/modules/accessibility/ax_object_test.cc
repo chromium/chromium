@@ -3911,6 +3911,119 @@ TEST_F(AccessibilityTest, InterestForRichHintIncrementalUpdates) {
   EXPECT_EQ(ax::mojom::blink::Role::kGroup, ax_other_popover->role);
 }
 
+TEST_F(AccessibilityTest, InterestForRichHintPrecedence) {
+  SetBodyInnerHTML(R"HTML(
+      <div id="richOpen" popover="manual">
+        <a href="#">Rich open</a>
+        <button id="insideRichInvoker" popovertarget="popOpen"
+                interestfor="richOpen">Inside rich</button>
+      </div>
+      <div id="richClosed" popover="manual"><a href="#">Rich closed</a></div>
+      <div id="popOpen" popover="manual">Pop open</div>
+      <div id="popClosed" popover="manual">Pop closed</div>
+
+      <button id="popTargetOpenInterest" popovertarget="popClosed"
+              interestfor="richOpen">A</button>
+      <button id="popTargetClosedInterest" popovertarget="popOpen"
+              interestfor="richClosed">B</button>
+      <button id="cmdOpenInterest" commandfor="popClosed"
+              command="toggle-popover" interestfor="richOpen">C</button>
+      <button id="cmdClosedInterest" commandfor="popOpen"
+              command="show-popover" interestfor="richClosed">D</button>
+      <div id="containerPop" popover="manual">
+        <button id="insideContainerPop" popovertarget="containerPop"
+                interestfor="richOpen">E</button>
+      </div>
+      <button id="explicitFalse" interestfor="richOpen"
+              aria-expanded="false">F</button>
+      <button id="explicitTrue" interestfor="richClosed"
+              aria-expanded="true">G</button>
+      <button id="explicitFalseWithPop" popovertarget="popOpen"
+              interestfor="richOpen" aria-expanded="false">H</button>
+      )HTML");
+
+  for (const char* id : {"richOpen", "popOpen", "containerPop"}) {
+    To<HTMLElement>(GetElementById(id))->showPopover(ASSERT_NO_EXCEPTION);
+  }
+  GetAXObjectCache().UpdateAXForAllDocuments();
+
+  auto serialize = [&](const char* id) {
+    ui::AXNodeData node_data;
+    AXObject* ax_object = GetAXObjectByElementId(id);
+    if (!ax_object) {
+      ADD_FAILURE() << "No AXObject for " << id;
+      return node_data;
+    }
+    ScopedFreezeAXCache freeze(GetAXObjectCache());
+    ax_object->Serialize(&node_data, ui::kAXModeComplete);
+    return node_data;
+  };
+
+  const AXObject* rich_open = GetAXObjectByElementId("richOpen");
+  ASSERT_NE(nullptr, rich_open);
+  const std::vector<int32_t> rich_open_ids = {
+      static_cast<int32_t>(rich_open->AXObjectID())};
+
+  // interestfor takes precedence over popovertarget and commandfor.
+  for (const char* id :
+       {"popTargetOpenInterest", "cmdOpenInterest", "insideContainerPop"}) {
+    ui::AXNodeData data = serialize(id);
+    EXPECT_TRUE(data.HasState(ax::mojom::blink::State::kHasInterestFor)) << id;
+    EXPECT_TRUE(data.HasState(ax::mojom::blink::State::kExpanded)) << id;
+    EXPECT_FALSE(data.HasState(ax::mojom::blink::State::kCollapsed)) << id;
+    EXPECT_EQ(rich_open_ids,
+              data.GetIntListAttribute(
+                  ax::mojom::blink::IntListAttribute::kDetailsIds))
+        << id;
+    EXPECT_EQ(ax::mojom::blink::DetailsFrom::kInterestFor,
+              data.GetDetailsFrom())
+        << id;
+  }
+
+  // When the rich hint is closed, interestfor still takes precedence over an
+  // open popovertarget/commandfor target (collapsed, no details relation).
+  for (const char* id : {"popTargetClosedInterest", "cmdClosedInterest"}) {
+    ui::AXNodeData data = serialize(id);
+    EXPECT_TRUE(data.HasState(ax::mojom::blink::State::kHasInterestFor)) << id;
+    EXPECT_TRUE(data.HasState(ax::mojom::blink::State::kCollapsed)) << id;
+    EXPECT_FALSE(data.HasState(ax::mojom::blink::State::kExpanded)) << id;
+    EXPECT_FALSE(data.HasIntListAttribute(
+        ax::mojom::blink::IntListAttribute::kDetailsIds))
+        << id;
+  }
+
+  // An interest invoker inside its own rich hint popover does not fall through
+  // to popovertarget for expanded state or details.
+  ui::AXNodeData inside_rich = serialize("insideRichInvoker");
+  EXPECT_TRUE(inside_rich.HasState(ax::mojom::blink::State::kHasInterestFor));
+  EXPECT_FALSE(inside_rich.HasState(ax::mojom::blink::State::kExpanded));
+  EXPECT_FALSE(inside_rich.HasState(ax::mojom::blink::State::kCollapsed));
+  EXPECT_FALSE(inside_rich.HasIntListAttribute(
+      ax::mojom::blink::IntListAttribute::kDetailsIds));
+
+  // Explicit aria-expanded takes precedence over interestfor.
+  for (const char* id : {"explicitFalse", "explicitFalseWithPop"}) {
+    ui::AXNodeData data = serialize(id);
+    EXPECT_TRUE(data.HasState(ax::mojom::blink::State::kHasInterestFor)) << id;
+    EXPECT_TRUE(data.HasState(ax::mojom::blink::State::kCollapsed)) << id;
+    EXPECT_FALSE(data.HasState(ax::mojom::blink::State::kExpanded)) << id;
+    EXPECT_EQ(rich_open_ids,
+              data.GetIntListAttribute(
+                  ax::mojom::blink::IntListAttribute::kDetailsIds))
+        << id;
+    EXPECT_EQ(ax::mojom::blink::DetailsFrom::kInterestFor,
+              data.GetDetailsFrom())
+        << id;
+  }
+
+  ui::AXNodeData explicit_true = serialize("explicitTrue");
+  EXPECT_TRUE(explicit_true.HasState(ax::mojom::blink::State::kHasInterestFor));
+  EXPECT_TRUE(explicit_true.HasState(ax::mojom::blink::State::kExpanded));
+  EXPECT_FALSE(explicit_true.HasState(ax::mojom::blink::State::kCollapsed));
+  EXPECT_FALSE(explicit_true.HasIntListAttribute(
+      ax::mojom::blink::IntListAttribute::kDetailsIds));
+}
+
 TEST_F(AccessibilityTest, InterestForPlainHintRedundantDescription) {
   using ax::mojom::blink::DescriptionFrom;
   using ax::mojom::blink::IntListAttribute;

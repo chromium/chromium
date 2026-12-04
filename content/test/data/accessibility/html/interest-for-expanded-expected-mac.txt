@@ -1,20 +1,23 @@
 AXWebArea
 ++AXGroup AXSubrole=AXUserInterfaceTooltip
 ++++AXButton AXTitle='Rich open'
+++++AXButton AXTitle='Interest inside rich hint'
 ++AXGroup AXSubrole=AXApplicationGroup
 ++++AXStaticText AXValue='Pop open'
 ++AXGroup
 ++++AXStaticText AXValue='Not a popover'
 ++AXButton AXExpanded=1 AXTitle='Interest expanded'
 ++AXButton AXExpanded=0 AXTitle='Interest collapsed'
-++AXButton AXExpanded=0 AXTitle='Popovertarget collapsed'
-++AXButton AXExpanded=1 AXTitle='Popovertarget expanded'
-++AXButton AXExpanded=0 AXTitle='Commandfor toggle collapsed'
-++AXButton AXExpanded=1 AXTitle='Commandfor show expanded'
-++AXButton AXExpanded=1 AXTitle='Commandfor hide expanded'
+++AXButton AXExpanded=1 AXTitle='Popovertarget with open interest'
+++AXButton AXExpanded=0 AXTitle='Popovertarget with closed interest'
+++AXButton AXExpanded=1 AXTitle='Commandfor toggle with open interest'
+++AXButton AXExpanded=0 AXTitle='Commandfor show with closed interest'
+++AXButton AXExpanded=0 AXTitle='Commandfor hide with closed interest'
 ++AXGroup AXSubrole=AXApplicationGroup
-++++AXButton AXTitle='Popovertarget inside popover'
-++++AXButton AXTitle='Commandfor inside popover'
+++++AXButton AXExpanded=1 AXTitle='Popovertarget inside popover'
+++++AXButton AXExpanded=1 AXTitle='Commandfor inside popover'
+++AXButton AXExpanded=0 AXTitle='Button with aria-expanded false'
+++AXButton AXExpanded=1 AXTitle='Button with aria-expanded true'
 ++AXButton AXExpanded=1 AXTitle='Commandfor dialog interest expanded'
 ++AXButton AXExpanded=1 AXTitle='Non-popover target interest expanded'
 ++AXLink AXDescription='Link open' AXTitle='Link open'

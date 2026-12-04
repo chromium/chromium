@@ -14,7 +14,12 @@
 <!DOCTYPE html>
 
 <!-- Rich hints, one open and one closed. -->
-<div popover="manual" id="rich-open"><button>Rich open</button></div>
+<div popover="manual" id="rich-open">
+  <button>Rich open</button>
+  <!-- An interest invoker inside its own rich hint popover exposes neither
+       expanded state nor a details relation, even with popovertarget. -->
+  <button popovertarget="pop-open" interestfor="rich-open">Interest inside rich hint</button>
+</div>
 <div popover="manual" id="rich-closed"><button>Rich closed</button></div>
 
 <!-- Popovers invoked via popovertarget or commandfor. -->
@@ -28,23 +33,28 @@
 <button interestfor="rich-open">Interest expanded</button>
 <button interestfor="rich-closed">Interest collapsed</button>
 
-<!-- popovertarget takes precedence over interestfor, for both the expanded
+<!-- interestfor takes precedence over popovertarget, for both the expanded
      state and the details relation. -->
-<button popovertarget="pop-closed" interestfor="rich-open">Popovertarget collapsed</button>
-<button popovertarget="pop-open" interestfor="rich-closed">Popovertarget expanded</button>
+<button popovertarget="pop-closed" interestfor="rich-open">Popovertarget with open interest</button>
+<button popovertarget="pop-open" interestfor="rich-closed">Popovertarget with closed interest</button>
 
-<!-- commandfor with a popover command takes precedence over interestfor, for
+<!-- interestfor takes precedence over commandfor with a popover command, for
      both the expanded state and the details relation. -->
-<button commandfor="pop-closed" command="toggle-popover" interestfor="rich-open">Commandfor toggle collapsed</button>
-<button commandfor="pop-open" command="show-popover" interestfor="rich-closed">Commandfor show expanded</button>
-<button commandfor="pop-open" command="hide-popover" interestfor="rich-closed">Commandfor hide expanded</button>
+<button commandfor="pop-closed" command="toggle-popover" interestfor="rich-open">Commandfor toggle with open interest</button>
+<button commandfor="pop-open" command="show-popover" interestfor="rich-closed">Commandfor show with closed interest</button>
+<button commandfor="pop-open" command="hide-popover" interestfor="rich-closed">Commandfor hide with closed interest</button>
 
-<!-- A popover invoker inside its own popover exposes neither an expanded state
-     nor a details relation, including from its interestfor. -->
+<!-- A popover invoker inside its own popover with interestfor pointing to an
+     external rich hint still takes its expanded state and details relation from
+     interestfor. -->
 <div popover="manual" id="container-pop">
   <button popovertarget="container-pop" interestfor="rich-open">Popovertarget inside popover</button>
   <button commandfor="container-pop" command="hide-popover" interestfor="rich-open">Commandfor inside popover</button>
 </div>
+
+<!-- Explicit aria-expanded takes precedence over interestfor. -->
+<button interestfor="rich-open" aria-expanded="false">Button with aria-expanded false</button>
+<button interestfor="rich-closed" aria-expanded="true">Button with aria-expanded true</button>
 
 <!-- Non-popover commands and non-popover targets do not override
      interestfor. -->
