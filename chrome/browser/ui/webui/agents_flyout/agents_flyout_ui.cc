@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/agents_flyout/agents_flyout_page_handler.h"
@@ -71,7 +72,14 @@ void AgentsFlyoutUI::BindInterface(
 void AgentsFlyoutUI::CreatePageHandler(
     mojo::PendingReceiver<agents_flyout::mojom::PageHandler> receiver) {
   page_handler_ = std::make_unique<AgentsFlyoutPageHandler>(
-      std::move(receiver), *Profile::FromWebUI(web_ui()));
+      std::move(receiver), *Profile::FromWebUI(web_ui()),
+      base::BindRepeating(&AgentsFlyoutUI::ShowUI, base::Unretained(this)));
+}
+
+void AgentsFlyoutUI::ShowUI() {
+  if (auto embedder = this->embedder()) {
+    embedder->ShowUI();
+  }
 }
 
 WEB_UI_CONTROLLER_TYPE_IMPL(AgentsFlyoutUI)

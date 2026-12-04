@@ -34,6 +34,7 @@ function createAgent(overrides: Partial<Agent> = {}): Agent {
 }
 
 suite('AgentsFlyoutApp', function() {
+  const originalUrl = window.location.href;
   let handler: TestPageHandler;
   let app: AgentsFlyoutAppElement;
 
@@ -41,6 +42,10 @@ suite('AgentsFlyoutApp', function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     handler = new TestPageHandler();
     browserProxyFactory.setInstance({handler});
+  });
+
+  teardown(function() {
+    window.history.replaceState(null, '', originalUrl);
   });
 
   async function createApp(agents: Agent[]) {
@@ -88,6 +93,80 @@ suite('AgentsFlyoutApp', function() {
     assertEquals(2, shortcuts.length);
     assertEquals('First', shortcuts[0]!.textContent.trim());
     assertEquals('Second', shortcuts[1]!.textContent.trim());
+  });
+
+  test('ShowsUIAfterRendering', async function() {
+    handler.setAgents([createAgent()]);
+    handler.deferGetAgents();
+    let renderedWhenShown = false;
+    handler.onShowUI = () => {
+      renderedWhenShown = !!app.shadowRoot.querySelector('#conversations');
+    };
+    app = document.createElement('agents-flyout-app');
+    document.body.appendChild(app);
+    await handler.whenCalled('getAgents');
+    await microtasksFinished();
+    assertEquals(0, handler.getCallCount('showUI'));
+
+    handler.resolveGetAgents();
+    await handler.whenCalled('showUI');
+    assertTrue(renderedWhenShown);
+  });
+
+  test('RefetchesAndShowsUIWhenVisible', async function() {
+    await createApp([createAgent({shortcuts: [{title: 'Old'}]})]);
+    await handler.whenCalled('showUI');
+    assertEquals(
+        'Old', app.shadowRoot.querySelector('.shortcut')!.textContent.trim());
+
+    handler.reset();
+    handler.setAgents([createAgent({shortcuts: [{title: 'New'}]})]);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await handler.whenCalled('getAgents');
+    await handler.whenCalled('showUI');
+    assertEquals(
+        'New', app.shadowRoot.querySelector('.shortcut')!.textContent.trim());
+  });
+
+  test('SelectsAgentByExtensionId', async function() {
+    const url = new URL(window.location.href);
+    url.searchParams.set('extension_id', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+    window.history.replaceState(null, '', url.href);
+
+    await createApp([
+      createAgent({shortcuts: [{title: 'A'}]}),
+      createAgent({
+        extensionId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        shortcuts: [{title: 'B'}],
+      }),
+    ]);
+    assertEquals(
+        'B', app.shadowRoot.querySelector('.shortcut')!.textContent.trim());
+  });
+
+  test('ShowsNoAgentForUnknownExtensionId', async function() {
+    const url = new URL(window.location.href);
+    url.searchParams.set('extension_id', 'cccccccccccccccccccccccccccccccc');
+    window.history.replaceState(null, '', url.href);
+
+    await createApp([
+      createAgent(),
+      createAgent({extensionId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'}),
+    ]);
+    assertFalse(!!app.shadowRoot.querySelector('#conversations'));
+    assertFalse(!!app.shadowRoot.querySelector('#shortcuts'));
+  });
+
+  test('FallsBackToFirstAgent', async function() {
+    await createApp([
+      createAgent({shortcuts: [{title: 'A'}]}),
+      createAgent({
+        extensionId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        shortcuts: [{title: 'B'}],
+      }),
+    ]);
+    assertEquals(
+        'A', app.shadowRoot.querySelector('.shortcut')!.textContent.trim());
   });
 
   test('OmitsEmptyLists', async function() {

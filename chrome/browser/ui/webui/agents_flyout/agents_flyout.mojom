@@ -59,8 +59,11 @@ interface PageHandlerFactory {
 
 // Browser-side handler for requests from the WebUI page.
 interface PageHandler {
-  // Returns all agents for the profile.
-  // TODO(erikchen): Scope the flyout to a single agent once it is hosted from
-  // an agent's toolbar button.
+  // Returns all agents for the profile. The page shows the one whose
+  // `extension_id` matches its `extension_id` query parameter. All flyouts
+  // share the same origin and process, so this is not an isolation boundary.
   GetAgents() => (array<Agent> agents);
+
+  // Notifies the embedder that the page is ready to be shown.
+  ShowUI();
 };

@@ -7,6 +7,7 @@ import '//resources/cr_elements/cr_button/cr_button.js';
 
 import {ColorChangeUpdater} from '//resources/cr_components/color_change_listener/colors_css_updater.js';
 import {assertNotReachedCase} from '//resources/js/assert.js';
+import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
@@ -36,6 +37,10 @@ export class AgentsFlyoutAppElement extends CrLitElement {
 
   protected accessor agent_: Agent|null = null;
 
+  private eventTracker_: EventTracker = new EventTracker();
+  // Incremented for each fetch so that a superseded fetch is ignored.
+  private fetchRequestId_: number = 0;
+
   constructor() {
     super();
     // Keep the theme colors up to date while the flyout is open or cached.
@@ -44,14 +49,41 @@ export class AgentsFlyoutAppElement extends CrLitElement {
 
   override connectedCallback() {
     super.connectedCallback();
+    // The embedder may keep this page alive while its bubble is closed and
+    // reshow it later without reloading. Refresh the data and ask to be shown
+    // again whenever the page becomes visible.
+    this.eventTracker_.add(document, 'visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        this.fetchAgent_();
+      }
+    });
     this.fetchAgent_();
   }
 
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    this.eventTracker_.removeAll();
+  }
+
   private async fetchAgent_() {
-    const {agents} =
-        await browserProxyFactory.getInstance().handler.getAgents();
-    // TODO(erikchen): Show the agent whose toolbar button opened the flyout.
-    this.agent_ = agents[0] ?? null;
+    const requestId = ++this.fetchRequestId_;
+    const handler = browserProxyFactory.getInstance().handler;
+    const {agents} = await handler.getAgents();
+    if (requestId !== this.fetchRequestId_ || !this.isConnected) {
+      return;
+    }
+    // The embedder selects an agent with the `extension_id` query parameter.
+    // Only fall back to the first agent if no agent was requested.
+    const extensionId =
+        new URLSearchParams(window.location.search).get('extension_id');
+    this.agent_ = extensionId === null ?
+        (agents[0] ?? null) :
+        (agents.find(agent => agent.extensionId === extensionId) ?? null);
+    await this.updateComplete;
+    if (requestId !== this.fetchRequestId_ || !this.isConnected) {
+      return;
+    }
+    handler.showUI();
   }
 
   protected getStatusClass_(status: ConversationStatus): string {

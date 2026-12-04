@@ -56,8 +56,11 @@ agents_flyout::mojom::AgentPtr ToMojo(const agents::Agent& agent) {
 
 AgentsFlyoutPageHandler::AgentsFlyoutPageHandler(
     mojo::PendingReceiver<agents_flyout::mojom::PageHandler> receiver,
-    Profile& profile)
-    : receiver_(this, std::move(receiver)), profile_(profile) {}
+    Profile& profile,
+    base::RepeatingClosure show_ui_callback)
+    : receiver_(this, std::move(receiver)),
+      profile_(profile),
+      show_ui_callback_(std::move(show_ui_callback)) {}
 
 AgentsFlyoutPageHandler::~AgentsFlyoutPageHandler() = default;
 
@@ -70,4 +73,8 @@ void AgentsFlyoutPageHandler::GetAgents(GetAgentsCallback callback) {
     }
   }
   std::move(callback).Run(std::move(agents));
+}
+
+void AgentsFlyoutPageHandler::ShowUI() {
+  show_ui_callback_.Run();
 }

@@ -50,6 +50,9 @@ class AgentsFlyoutUI : public TopChromeWebUIController,
       mojo::PendingReceiver<agents_flyout::mojom::PageHandler> receiver)
       override;
 
+  // Shows the WebUI in its embedder (e.g. a bubble), if any.
+  void ShowUI();
+
   std::unique_ptr<AgentsFlyoutPageHandler> page_handler_;
   mojo::Receiver<agents_flyout::mojom::PageHandlerFactory>
       page_factory_receiver_{this};

@@ -8,6 +8,8 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/callback_helpers.h"
+#include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -36,7 +38,8 @@ TEST_F(AgentsFlyoutPageHandlerTest, ReturnsNoAgentsWhenFeatureDisabled) {
   TestingProfile profile;
 
   mojo::Remote<agents_flyout::mojom::PageHandler> remote;
-  AgentsFlyoutPageHandler handler(remote.BindNewPipeAndPassReceiver(), profile);
+  AgentsFlyoutPageHandler handler(remote.BindNewPipeAndPassReceiver(), profile,
+                                  base::DoNothing());
 
   base::test::TestFuture<std::vector<agents_flyout::mojom::AgentPtr>> future;
   remote->GetAgents(future.GetCallback());
@@ -66,7 +69,8 @@ TEST_F(AgentsFlyoutPageHandlerTest, ConvertsAgents) {
       std::move(agents));
 
   mojo::Remote<agents_flyout::mojom::PageHandler> remote;
-  AgentsFlyoutPageHandler handler(remote.BindNewPipeAndPassReceiver(), profile);
+  AgentsFlyoutPageHandler handler(remote.BindNewPipeAndPassReceiver(), profile,
+                                  base::DoNothing());
 
   base::test::TestFuture<std::vector<agents_flyout::mojom::AgentPtr>> future;
   remote->GetAgents(future.GetCallback());
@@ -100,7 +104,8 @@ TEST_F(AgentsFlyoutPageHandlerTest, OmitsInvalidDates) {
       std::move(agents));
 
   mojo::Remote<agents_flyout::mojom::PageHandler> remote;
-  AgentsFlyoutPageHandler handler(remote.BindNewPipeAndPassReceiver(), profile);
+  AgentsFlyoutPageHandler handler(remote.BindNewPipeAndPassReceiver(), profile,
+                                  base::DoNothing());
 
   base::test::TestFuture<std::vector<agents_flyout::mojom::AgentPtr>> future;
   remote->GetAgents(future.GetCallback());
@@ -109,6 +114,19 @@ TEST_F(AgentsFlyoutPageHandlerTest, OmitsInvalidDates) {
   ASSERT_EQ(2u, result[0]->conversations.size());
   EXPECT_EQ(std::nullopt, result[0]->conversations[0]->date);
   EXPECT_EQ(std::nullopt, result[0]->conversations[1]->date);
+}
+
+TEST_F(AgentsFlyoutPageHandlerTest, ShowUIRunsCallback) {
+  TestingProfile profile;
+  base::MockCallback<base::RepeatingClosure> show_ui;
+
+  mojo::Remote<agents_flyout::mojom::PageHandler> remote;
+  AgentsFlyoutPageHandler handler(remote.BindNewPipeAndPassReceiver(), profile,
+                                  show_ui.Get());
+
+  EXPECT_CALL(show_ui, Run());
+  remote->ShowUI();
+  remote.FlushForTesting();
 }
 
 }  // namespace
