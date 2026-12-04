@@ -4157,9 +4157,13 @@ suite('OmniboxComposeboxDynamicAimFulfillmentTest', () => {
           await microtasksFinished();
 
           omniboxComposebox.style.setProperty(
-              '--color-omnibox-composebox-chip-background', 'rgb(40, 42, 46)');
+              '--color-omnibox-composebox-context-entrypoint-background',
+              'rgb(40, 42, 46)');
           omniboxComposebox.style.setProperty(
-              '--color-omnibox-text', 'rgb(227, 227, 227)');
+              '--color-omnibox-context-entrypoint-text', 'rgb(227, 227, 227)');
+          omniboxComposebox.style.setProperty(
+              '--color-sys-state-hover-dim-blend-protection',
+              'rgba(1, 2, 3, 0.5)');
 
           const aimButton = omniboxComposebox.shadowRoot
                                 .querySelector<ComposeboxAimButtonElement>(
@@ -4171,6 +4175,10 @@ suite('OmniboxComposeboxDynamicAimFulfillmentTest', () => {
           const buttonStyle = getComputedStyle(aimButton.$.button);
           assertEquals('rgb(40, 42, 46)', buttonStyle.backgroundColor);
           assertEquals('rgb(227, 227, 227)', buttonStyle.color);
+          assertEquals(
+              'rgba(1, 2, 3, 0.5)',
+              buttonStyle.getPropertyValue('--cr-hover-background-color')
+                  .trim());
 
           omniboxComposebox.input = 'test';
           await microtasksFinished();
