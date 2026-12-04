@@ -78,15 +78,19 @@ class ContextualSearchboxScreenshareController {
 
     using RegionSelectDisplaysParams =
         OmniboxEverywhereService::RegionSelectDisplaysParams;
+    using RegionSelectDisplaysResult =
+        OmniboxEverywhereService::RegionSelectDisplaysResult;
+    using RegionSelectDisplaysCallback =
+        OmniboxEverywhereService::RegionSelectDisplaysCallback;
     // Like `ShowRegionSelectOverlay()`, but takes one screenshot per display
-    // rather than one screenshot that spans the displays. `callback` must be
-    // non-null and is always invoked once (synchronously or asynchronously)
-    // with either the selected region or an empty `SkBitmap` if cancelled or
-    // unavailable. The default implementation cancels synchronously with an
-    // empty `SkBitmap`.
+    // rather than one screenshot that spans the displays, and shows a
+    // share-screen bubble on connected displays without a screenshot (when at
+    // least one display has a screenshot). `callback` must be non-null and is
+    // always invoked once (synchronously or asynchronously). The default
+    // implementation cancels synchronously.
     virtual void ShowRegionSelectOverlayForDisplays(
-        RegionSelectDisplaysParams params,
-        RegionSelectedCallback callback);
+        const RegionSelectDisplaysParams& params,
+        RegionSelectDisplaysCallback callback);
   };
 
   using RegionCaptureSource = Delegate::RegionCaptureSource;

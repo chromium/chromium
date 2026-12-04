@@ -10,29 +10,40 @@
 #include <memory>
 #include <vector>
 
-#include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/base/interaction/element_identifier.h"
 #include "ui/display/display.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/widget/widget.h"
 
+namespace views {
+class View;
+}  // namespace views
+
 namespace omnibox_everywhere {
 
+class RegionSelectAccessView;
 class RegionSelectOverlayView;
 
 // Manages frameless fullscreen overlay widgets displaying desktop screenshots
 // for region selection across all connected displays.
 class OmniboxEverywhereRegionSelectOverlay {
  public:
+  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kShareScreenButtonElementId);
+
   using RegionCaptureSource = OmniboxEverywhereService::RegionCaptureSource;
+  using RegionSelectDisplaysParams =
+      OmniboxEverywhereService::RegionSelectDisplaysParams;
+  using RegionSelectDisplaysResult =
+      OmniboxEverywhereService::RegionSelectDisplaysResult;
+  using RegionSelectDisplaysCallback =
+      OmniboxEverywhereService::RegionSelectDisplaysCallback;
   using CompleteCallback =
       base::OnceCallback<void(const SkBitmap& result_bitmap)>;
-  // Maps a display id to a screenshot of that display.
-  using DisplayScreenshots = base::flat_map<int64_t, SkBitmap>;
 
   static std::unique_ptr<OmniboxEverywhereRegionSelectOverlay> Create(
       const SkBitmap& screenshot,
@@ -42,13 +53,18 @@ class OmniboxEverywhereRegionSelectOverlay {
 
   // Like `Create()`, but takes one screenshot per display rather than one
   // screenshot that spans the displays. Shows a widget on every connected
-  // display that has a non-empty screenshot, and ignores the entries for
-  // displays that are not connected. The underlying pixels of each used bitmap
-  // are marked immutable. A selection cannot extend beyond the display it
-  // starts on, so the result is always cropped from a single screenshot.
+  // display that has a non-empty screenshot, and ignores entries for displays
+  // that are not connected. The underlying pixels of each used bitmap are
+  // marked immutable. A selection cannot extend beyond the display it starts
+  // on, so the result is always cropped from a single screenshot.
+  //
+  // When at least one connected display has a screenshot, also shows a dimmed
+  // share-prompt widget on each connected display without a non-empty
+  // screenshot. Clicking its button closes all widgets and finishes with
+  // `Outcome::kShareDisplayRequested`.
   static std::unique_ptr<OmniboxEverywhereRegionSelectOverlay>
-  CreateForDisplays(const DisplayScreenshots& screenshots,
-                    CompleteCallback callback,
+  CreateForDisplays(const RegionSelectDisplaysParams& params,
+                    RegionSelectDisplaysCallback callback,
                     gfx::NativeWindow context = gfx::NativeWindow());
 
   OmniboxEverywhereRegionSelectOverlay(
@@ -62,9 +78,16 @@ class OmniboxEverywhereRegionSelectOverlay {
   views::Widget* GetActiveWidgetForTesting();
   const views::Widget* GetActiveWidgetForTesting() const;
 
+  // The widgets that show a screenshot.
   const std::vector<std::unique_ptr<views::Widget>>& widgets_for_testing()
       const {
     return widgets_;
+  }
+
+  // The widgets on the displays that have to be shared first.
+  const std::vector<std::unique_ptr<views::Widget>>&
+  access_widgets_for_testing() const {
+    return access_widgets_;
   }
 
   // Returns the sliced bitmap displayed on the widget at `widget_index` for
@@ -72,6 +95,7 @@ class OmniboxEverywhereRegionSelectOverlay {
   const SkBitmap& GetBitmapForWidgetForTesting(size_t widget_index) const;
 
  private:
+  friend class RegionSelectAccessView;
   friend class RegionSelectOverlayView;
 
   struct DisplaySliceInfo {
@@ -83,7 +107,7 @@ class OmniboxEverywhereRegionSelectOverlay {
     gfx::Rect sub_rect_in_screenshot;
   };
 
-  OmniboxEverywhereRegionSelectOverlay(CompleteCallback callback,
+  OmniboxEverywhereRegionSelectOverlay(RegionSelectDisplaysCallback callback,
                                        bool confine_selection_to_display);
 
   // Set as close callback on every overlay widget via
@@ -107,10 +131,10 @@ class OmniboxEverywhereRegionSelectOverlay {
   void Initialize(const SkBitmap& screenshot,
                   const RegionCaptureSource& source,
                   gfx::NativeWindow context);
-  void InitializeForDisplays(const DisplayScreenshots& screenshots,
+  void InitializeForDisplays(const RegionSelectDisplaysParams& params,
                              gfx::NativeWindow context);
 
-  // Posts `Finish(SkBitmap())` so cancellation runs asynchronously.
+  // Posts `Finish({})` so cancellation runs asynchronously.
   void PostEmptyFinish();
 
   // Populates `widgets_` with one fullscreen overlay widget per entry in
@@ -118,12 +142,22 @@ class OmniboxEverywhereRegionSelectOverlay {
   // Requires `display_slices_` to be non-empty.
   void CreateWidgets(gfx::NativeWindow context);
 
+  // Populates `access_widgets_` with one fullscreen widget per entry in
+  // `displays` and shows them without activating them.
+  void CreateAccessWidgets(const std::vector<display::Display>& displays,
+                           gfx::NativeWindow context);
+
+  // Creates a fullscreen overlay widget on `display` that shows
+  // `contents_view`.
   std::unique_ptr<views::Widget> CreateWidgetForDisplay(
       const display::Display& display,
-      const SkBitmap& display_bitmap,
+      std::unique_ptr<views::View> contents_view,
       gfx::NativeWindow context);
 
-  void Finish(const SkBitmap& result_bitmap);
+  void Finish(const RegionSelectDisplaysResult& result);
+  // Called when the user clicks the button of an access widget. Closes every
+  // widget and finishes with `Outcome::kShareDisplayRequested`.
+  void OnShareDisplayRequested();
   void ResetWidgets();
   // Returns `global_selection_rect` clipped to the display with
   // `source_display_id` if selections are confined to the display they start
@@ -134,11 +168,14 @@ class OmniboxEverywhereRegionSelectOverlay {
                                const gfx::Rect& global_selection_rect) const;
   size_t GetActiveWidgetIndex() const;
 
-  CompleteCallback callback_;
+  RegionSelectDisplaysCallback callback_;
   // Whether a selection is limited to the display that it starts on.
   const bool confine_selection_to_display_;
   std::vector<DisplaySliceInfo> display_slices_;
+  // The widgets that show a screenshot, in the order of `display_slices_`.
   std::vector<std::unique_ptr<views::Widget>> widgets_;
+  // The widgets on the displays that have to be shared first.
+  std::vector<std::unique_ptr<views::Widget>> access_widgets_;
   base::WeakPtrFactory<OmniboxEverywhereRegionSelectOverlay> weak_factory_{
       this};
 };

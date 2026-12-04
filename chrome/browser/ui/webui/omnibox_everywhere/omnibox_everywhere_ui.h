@@ -219,8 +219,8 @@ class OmniboxEverywhereUI
                                const RegionCaptureSource& source,
                                RegionSelectedCallback callback) override;
   void ShowRegionSelectOverlayForDisplays(
-      RegionSelectDisplaysParams params,
-      RegionSelectedCallback callback) override;
+      const RegionSelectDisplaysParams& params,
+      RegionSelectDisplaysCallback callback) override;
   void OnScreenshotMenuClosed();
   bool CancelChromeDefaultPicker();
 

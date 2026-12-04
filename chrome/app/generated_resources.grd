@@ -18009,6 +18009,13 @@ Please help our engineers fix this problem. Tell us what happened right before y
     <message name="IDS_OMNIBOX_EVERYWHERE_REGION_SELECT_ACCESSIBLE_NAME" desc="Accessible name for the region screenshot capture overlay." is_accessibility_with_no_ui="true">
       Region select screenshot
     </message>
+    <!-- TODO(crbug.com/575410002): Replace these placeholder strings and remove translateable="false" once UX finalizes the copy. -->
+    <message name="IDS_OMNIBOX_EVERYWHERE_REGION_SELECT_SHARE_SCREEN_MESSAGE" desc="Text of a bubble that the region screenshot capture overlay shows on a screen that the user has not shared with the browser yet. The user cannot select a region of that screen until they share it." translateable="false">
+      To select from this screen, share it first.
+    </message>
+    <message name="IDS_OMNIBOX_EVERYWHERE_REGION_SELECT_SHARE_SCREEN_BUTTON" desc="Label of the button in a bubble that the region screenshot capture overlay shows on a screen that the user has not shared with the browser yet. Clicking the button lets the user share that screen." translateable="false">
+      Share this screen
+    </message>
     <message name="IDS_OMNIBOX_EVERYWHERE_SCREENSHOT_DISCLOSURE_TITLE" desc="Title of the screenshot sharing disclosure dialog in Omnibox Everywhere.">
       How screenshot sharing works
     </message>

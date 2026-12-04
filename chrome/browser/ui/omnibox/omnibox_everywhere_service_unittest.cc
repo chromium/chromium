@@ -128,12 +128,16 @@ TEST_F(OmniboxEverywhereServiceTest,
   OmniboxEverywhereService::RegionSelectDisplaysParams params;
   params.screenshots.emplace(1, bitmap);
 
-  base::test::TestFuture<const SkBitmap&> future;
-  service->ShowRegionSelectOverlayForDisplays(std::move(params),
-                                              future.GetCallback());
+  base::test::TestFuture<
+      const OmniboxEverywhereService::RegionSelectDisplaysResult&>
+      future;
+  service->ShowRegionSelectOverlayForDisplays(params, future.GetCallback());
 
   ASSERT_TRUE(future.IsReady());
-  EXPECT_TRUE(future.Get().empty());
+  EXPECT_EQ(future.Get().outcome,
+            OmniboxEverywhereService::RegionSelectDisplaysResult::Outcome::
+                kCancelled);
+  EXPECT_TRUE(future.Get().bitmap.empty());
 }
 
 TEST_F(OmniboxEverywhereServiceTest, ProfileAccessorReturnsProfile) {

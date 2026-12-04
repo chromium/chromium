@@ -12,7 +12,10 @@
 #include "base/base_paths.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/weak_ptr.h"
+#include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -67,9 +70,12 @@
 #include "ui/menus/simple_menu_model.h"
 #include "ui/native_theme/mock_os_settings_provider.h"
 #include "ui/native_theme/native_theme.h"
+#include "ui/views/controls/button/button.h"
 #include "ui/views/controls/menu/menu_runner.h"
 #include "ui/views/controls/menu/menu_runner_handler.h"
 #include "ui/views/controls/webview/webview.h"
+#include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/test/button_test_api.h"
 #include "ui/views/test/menu_runner_test_api.h"
 #include "ui/views/test/mock_activation_controller.h"
 #include "ui/views/test/widget_activation_waiter.h"
@@ -3244,9 +3250,10 @@ TEST_F(OmniboxEverywhereUIManagerTest,
   params.screenshots.emplace(1, red_bitmap);
   params.screenshots.emplace(2, blue_bitmap);
 
-  base::test::TestFuture<const SkBitmap&> future;
-  ui_manager->ShowRegionSelectOverlayForDisplays(std::move(params),
-                                                 future.GetCallback());
+  base::test::TestFuture<
+      const OmniboxEverywhereUIManager::RegionSelectDisplaysResult&>
+      future;
+  ui_manager->ShowRegionSelectOverlayForDisplays(params, future.GetCallback());
 
   OmniboxEverywhereRegionSelectOverlay* overlay =
       ui_manager->region_select_overlay_for_testing();
@@ -3268,7 +3275,10 @@ TEST_F(OmniboxEverywhereUIManagerTest,
   overlay_widget->CloseWithReason(views::Widget::ClosedReason::kEscKeyPressed);
 
   ASSERT_TRUE(future.IsReady());
-  EXPECT_TRUE(future.Get().empty());
+  EXPECT_EQ(future.Get().outcome,
+            OmniboxEverywhereUIManager::RegionSelectDisplaysResult::Outcome::
+                kCancelled);
+  EXPECT_TRUE(future.Get().bitmap.empty());
   EXPECT_FALSE(ui_manager->region_select_overlay_for_testing());
   EXPECT_FALSE(ui_manager->HasOpenModalDialog());
   EXPECT_FALSE(ui_manager->IsScreenshareCaptureInProgress());
@@ -3294,9 +3304,10 @@ TEST_F(OmniboxEverywhereUIManagerTest,
   OmniboxEverywhereUIManager::RegionSelectDisplaysParams params;
   params.screenshots.emplace(display::Screen::Get()->GetPrimaryDisplay().id(),
                              bitmap);
-  base::test::TestFuture<const SkBitmap&> future2;
-  ui_manager->ShowRegionSelectOverlayForDisplays(std::move(params),
-                                                 future2.GetCallback());
+  base::test::TestFuture<
+      const OmniboxEverywhereUIManager::RegionSelectDisplaysResult&>
+      future2;
+  ui_manager->ShowRegionSelectOverlayForDisplays(params, future2.GetCallback());
 
   // The first overlay is cancelled with an empty bitmap.
   ASSERT_TRUE(future1.IsReady());
@@ -3306,9 +3317,75 @@ TEST_F(OmniboxEverywhereUIManagerTest,
 
   ui_manager->Shutdown();
   ASSERT_TRUE(future2.IsReady());
-  EXPECT_TRUE(future2.Get().empty());
+  EXPECT_EQ(future2.Get().outcome,
+            OmniboxEverywhereUIManager::RegionSelectDisplaysResult::Outcome::
+                kCancelled);
+  EXPECT_TRUE(future2.Get().bitmap.empty());
 }
 
+TEST_F(OmniboxEverywhereUIManagerTest,
+       ShowRegionSelectOverlayForDisplays_ShareRequestClosesOverlay) {
+  display::test::TestScreen test_screen(/*create_display=*/false,
+                                        /*register_screen=*/false);
+  ScopedScreenOverride screen_override(&test_screen);
+  test_screen.display_list().AddDisplay(
+      display::Display(1, gfx::Rect(0, 0, 800, 600)),
+      display::DisplayList::Type::PRIMARY);
+  test_screen.display_list().AddDisplay(
+      display::Display(2, gfx::Rect(800, 0, 800, 600)),
+      display::DisplayList::Type::NOT_PRIMARY);
+
+  auto ui_manager = CreateUIManager();
+  ui_manager->ShowForProfile(&profile_, GetContext());
+  ASSERT_TRUE(ui_manager->web_contents());
+
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(800, 600);
+  bitmap.eraseColor(SK_ColorRED);
+
+  // Display 2 has no screenshot, so it shows a share-screen bubble.
+  OmniboxEverywhereUIManager::RegionSelectDisplaysParams params;
+  params.screenshots.emplace(1, bitmap);
+
+  base::test::TestFuture<
+      const OmniboxEverywhereUIManager::RegionSelectDisplaysResult&>
+      future;
+  ui_manager->ShowRegionSelectOverlayForDisplays(params, future.GetCallback());
+
+  OmniboxEverywhereRegionSelectOverlay* overlay =
+      ui_manager->region_select_overlay_for_testing();
+  ASSERT_TRUE(overlay);
+  ASSERT_EQ(overlay->access_widgets_for_testing().size(), 1u);
+  EXPECT_TRUE(ui_manager->HasOpenModalDialog());
+  EXPECT_TRUE(ui_manager->IsScreenshareCaptureInProgress());
+  EXPECT_TRUE(ui_manager->web_contents()->ShouldIgnoreInputEventsForTesting());
+
+  views::Widget* access_widget = overlay->access_widgets_for_testing()[0].get();
+  views::Button* share_button =
+      views::ElementTrackerViews::GetInstance()->GetUniqueViewAs<views::Button>(
+          OmniboxEverywhereRegionSelectOverlay::kShareScreenButtonElementId,
+          views::ElementTrackerViews::GetContextForWidget(access_widget));
+  ASSERT_TRUE(share_button);
+  views::test::ButtonTestApi(share_button).NotifyDefaultMouseClick();
+
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_EQ(future.Get().outcome,
+            OmniboxEverywhereUIManager::RegionSelectDisplaysResult::Outcome::
+                kShareDisplayRequested);
+  EXPECT_TRUE(future.Get().bitmap.empty());
+  EXPECT_FALSE(ui_manager->region_select_overlay_for_testing());
+  EXPECT_FALSE(ui_manager->HasOpenModalDialog());
+  EXPECT_FALSE(ui_manager->IsScreenshareCaptureInProgress());
+  EXPECT_FALSE(ui_manager->web_contents()->ShouldIgnoreInputEventsForTesting());
+
+  // Flush the `DeleteSoon()` destruction of the overlay cleanly.
+  base::RunLoop run_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+
+  ui_manager->Shutdown();
+}
 TEST_F(OmniboxEverywhereUIManagerTest, HasOpenModalDialog_RegionSelectOverlay) {
   using RegionCaptureSource = OmniboxEverywhereUIManager::RegionCaptureSource;
   auto ui_manager = CreateUIManager();

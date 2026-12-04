@@ -62,6 +62,18 @@ class OmniboxEverywhereService : public KeyedService {
     base::flat_map<int64_t, SkBitmap> screenshots;
   };
 
+  // Outcome of `ShowRegionSelectOverlayForDisplays()`.
+  struct RegionSelectDisplaysResult {
+    enum class Outcome {
+      kSelected,
+      kCancelled,
+      kShareDisplayRequested,
+    };
+    Outcome outcome = Outcome::kCancelled;
+    // Non-empty when `outcome == Outcome::kSelected`; empty otherwise.
+    SkBitmap bitmap;
+  };
+
   explicit OmniboxEverywhereService(Profile* profile);
   OmniboxEverywhereService(const OmniboxEverywhereService&) = delete;
   OmniboxEverywhereService& operator=(const OmniboxEverywhereService&) = delete;
@@ -94,14 +106,16 @@ class OmniboxEverywhereService : public KeyedService {
   virtual void ShowRegionSelectOverlay(const SkBitmap& screenshot,
                                        const RegionCaptureSource& source,
                                        RegionSelectedCallback callback);
+  using RegionSelectDisplaysCallback =
+      base::OnceCallback<void(const RegionSelectDisplaysResult& result)>;
   // Like `ShowRegionSelectOverlay()`, but takes one screenshot per display
-  // rather than one screenshot that spans the displays. `callback` must be
-  // non-null and is always invoked once (synchronously or asynchronously) with
-  // either the selected region or an empty `SkBitmap` if cancelled or
-  // unavailable.
+  // rather than one screenshot that spans the displays, and shows a
+  // share-screen bubble on connected displays without a screenshot (when at
+  // least one display has a screenshot). `callback` must be non-null and is
+  // always invoked once (synchronously or asynchronously).
   virtual void ShowRegionSelectOverlayForDisplays(
-      RegionSelectDisplaysParams params,
-      RegionSelectedCallback callback);
+      const RegionSelectDisplaysParams& params,
+      RegionSelectDisplaysCallback callback);
   virtual void OnFileChooserOpened();
   virtual void OnFileChooserClosed();
   virtual void OnHotkeyDropdownOpened();

@@ -171,8 +171,8 @@ class MockOmniboxEverywhereService : public OmniboxEverywhereService {
   MOCK_METHOD(void, OnHotkeyDropdownClosed, (), (override));
   MOCK_METHOD(void,
               ShowRegionSelectOverlayForDisplays,
-              (RegionSelectDisplaysParams params,
-               RegionSelectedCallback callback),
+              (const RegionSelectDisplaysParams& params,
+               RegionSelectDisplaysCallback callback),
               (override));
 };
 
@@ -1361,24 +1361,32 @@ TEST_F(OmniboxEverywhereHandlerTest,
 
   EXPECT_CALL(*factory_service,
               ShowRegionSelectOverlayForDisplays(testing::_, testing::_))
-      .WillOnce([&](OmniboxEverywhereService::RegionSelectDisplaysParams params,
-                    OmniboxEverywhereService::RegionSelectedCallback callback) {
-        ASSERT_EQ(params.screenshots.size(), 1u);
-        ASSERT_TRUE(params.screenshots.contains(7));
-        EXPECT_EQ(params.screenshots.at(7).getColor(0, 0), SK_ColorRED);
-        std::move(callback).Run(result_bitmap);
-      });
+      .WillOnce(
+          [&](const OmniboxEverywhereService::RegionSelectDisplaysParams&
+                  params,
+              OmniboxEverywhereService::RegionSelectDisplaysCallback callback) {
+            ASSERT_EQ(params.screenshots.size(), 1u);
+            ASSERT_TRUE(params.screenshots.contains(7));
+            EXPECT_EQ(params.screenshots.at(7).getColor(0, 0), SK_ColorRED);
+            std::move(callback).Run(
+                {.outcome = OmniboxEverywhereService::
+                     RegionSelectDisplaysResult::Outcome::kSelected,
+                 .bitmap = result_bitmap});
+          });
 
   OmniboxEverywhereUI ui(&web_ui_);
   OmniboxEverywhereUI::RegionSelectDisplaysParams params;
   params.screenshots.emplace(7, input_bitmap);
-  base::test::TestFuture<const SkBitmap&> future;
-  ui.ShowRegionSelectOverlayForDisplays(std::move(params),
-                                        future.GetCallback());
+  base::test::TestFuture<const OmniboxEverywhereUI::RegionSelectDisplaysResult&>
+      future;
+  ui.ShowRegionSelectOverlayForDisplays(params, future.GetCallback());
 
   ASSERT_TRUE(future.IsReady());
-  EXPECT_EQ(future.Get().width(), 10);
-  EXPECT_EQ(future.Get().getColor(0, 0), SK_ColorBLUE);
+  EXPECT_EQ(
+      future.Get().outcome,
+      OmniboxEverywhereUI::RegionSelectDisplaysResult::Outcome::kSelected);
+  EXPECT_EQ(future.Get().bitmap.width(), 10);
+  EXPECT_EQ(future.Get().bitmap.getColor(0, 0), SK_ColorBLUE);
 }
 
 TEST_F(OmniboxEverywhereHandlerTest,
@@ -1391,11 +1399,15 @@ TEST_F(OmniboxEverywhereHandlerTest,
           }));
 
   OmniboxEverywhereUI ui(&web_ui_);
-  base::test::TestFuture<const SkBitmap&> future;
+  base::test::TestFuture<const OmniboxEverywhereUI::RegionSelectDisplaysResult&>
+      future;
   ui.ShowRegionSelectOverlayForDisplays({}, future.GetCallback());
 
   ASSERT_TRUE(future.IsReady());
-  EXPECT_TRUE(future.Get().empty());
+  EXPECT_EQ(
+      future.Get().outcome,
+      OmniboxEverywhereUI::RegionSelectDisplaysResult::Outcome::kCancelled);
+  EXPECT_TRUE(future.Get().bitmap.empty());
 }
 
 TEST_F(OmniboxEverywhereHandlerTest, OpenFileUploadDialogGatingAndReuse) {

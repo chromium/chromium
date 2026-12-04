@@ -26,7 +26,9 @@
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/views/controls/button/button.h"
 #include "ui/views/focus/focus_manager.h"
+#include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/test/views_drawing_test_utils.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
@@ -75,8 +77,11 @@ class OmniboxEverywhereRegionSelectOverlayTest : public ChromeViewsTestBase {
  public:
   using RegionCaptureSource =
       OmniboxEverywhereRegionSelectOverlay::RegionCaptureSource;
-  using DisplayScreenshots =
-      OmniboxEverywhereRegionSelectOverlay::DisplayScreenshots;
+  using RegionSelectDisplaysParams =
+      OmniboxEverywhereRegionSelectOverlay::RegionSelectDisplaysParams;
+  using RegionSelectDisplaysResult =
+      OmniboxEverywhereRegionSelectOverlay::RegionSelectDisplaysResult;
+  using Outcome = RegionSelectDisplaysResult::Outcome;
 
   OmniboxEverywhereRegionSelectOverlayTest() = default;
   ~OmniboxEverywhereRegionSelectOverlayTest() override = default;
@@ -168,6 +173,41 @@ class OmniboxEverywhereRegionSelectOverlayTest : public ChromeViewsTestBase {
                            base::TimeTicks::Now(), ui::EF_LEFT_MOUSE_BUTTON,
                            ui::EF_LEFT_MOUSE_BUTTON);
     view->OnMouseReleased(release);
+  }
+
+  // Clicks `point`, which is in the coordinates of `widget`, by sending the
+  // mouse events through the root view of `widget`.
+  void SimulateWidgetClick(views::Widget* widget, const gfx::Point& point) {
+    ui::MouseEvent press(ui::EventType::kMousePressed, point, point,
+                         base::TimeTicks::Now(), ui::EF_LEFT_MOUSE_BUTTON,
+                         ui::EF_LEFT_MOUSE_BUTTON);
+    widget->OnMouseEvent(&press);
+
+    ui::MouseEvent release(ui::EventType::kMouseReleased, point, point,
+                           base::TimeTicks::Now(), ui::EF_LEFT_MOUSE_BUTTON,
+                           ui::EF_LEFT_MOUSE_BUTTON);
+    widget->OnMouseEvent(&release);
+  }
+
+  views::Button* GetShareButton(views::Widget* access_widget) {
+    return views::ElementTrackerViews::GetInstance()
+        ->GetUniqueViewAs<views::Button>(
+            OmniboxEverywhereRegionSelectOverlay::kShareScreenButtonElementId,
+            views::ElementTrackerViews::GetContextForWidget(access_widget));
+  }
+
+  // Creates an overlay that shows a screenshot on display 1 and a bubble on
+  // display 2, which has no screenshot yet.
+  std::unique_ptr<OmniboxEverywhereRegionSelectOverlay> CreateOverlayWithBubble(
+      OmniboxEverywhereRegionSelectOverlay::RegionSelectDisplaysCallback
+          callback) {
+    SetDisplays({display::Display(1, gfx::Rect(0, 0, 800, 600)),
+                 display::Display(2, gfx::Rect(800, 0, 800, 600))});
+
+    RegionSelectDisplaysParams params;
+    params.screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorGREEN));
+    return OmniboxEverywhereRegionSelectOverlay::CreateForDisplays(
+        params, std::move(callback), GetContext());
   }
 
   void SimulateGestureDrag(views::View* view,
@@ -1210,13 +1250,13 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
   SetDisplays({display::Display(1, gfx::Rect(100, 100, 800, 600)),
                display::Display(2, gfx::Rect(900, 100, 1024, 768))});
 
-  DisplayScreenshots screenshots;
-  screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorRED));
-  screenshots.emplace(2, CreateTestBitmap(1024, 768, SK_ColorBLUE));
+  RegionSelectDisplaysParams params;
+  params.screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorRED));
+  params.screenshots.emplace(2, CreateTestBitmap(1024, 768, SK_ColorBLUE));
 
-  base::test::TestFuture<const SkBitmap&> future;
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
   auto overlay = OmniboxEverywhereRegionSelectOverlay::CreateForDisplays(
-      screenshots, future.GetCallback(), GetContext());
+      params, future.GetCallback(), GetContext());
   ASSERT_TRUE(overlay);
   ASSERT_EQ(overlay->widgets_for_testing().size(), 2u);
 
@@ -1240,13 +1280,13 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
   SetDisplays({display::Display(1, gfx::Rect(0, 0, 800, 600)),
                display::Display(2, gfx::Rect(800, 0, 800, 600))});
 
-  DisplayScreenshots screenshots;
-  screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorGREEN));
-  screenshots.emplace(2, CreateTestBitmap(800, 600, SK_ColorBLUE));
+  RegionSelectDisplaysParams params;
+  params.screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorGREEN));
+  params.screenshots.emplace(2, CreateTestBitmap(800, 600, SK_ColorBLUE));
 
-  base::test::TestFuture<const SkBitmap&> future;
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
   auto overlay = OmniboxEverywhereRegionSelectOverlay::CreateForDisplays(
-      screenshots, future.GetCallback(), GetContext());
+      params, future.GetCallback(), GetContext());
   ASSERT_TRUE(overlay);
   ASSERT_EQ(overlay->widgets_for_testing().size(), 2u);
 
@@ -1255,10 +1295,10 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
                     gfx::Point(10, 10), gfx::Point(60, 60));
 
   ASSERT_TRUE(future.IsReady());
-  EXPECT_FALSE(future.Get().empty());
-  EXPECT_EQ(future.Get().width(), 50);
-  EXPECT_EQ(future.Get().height(), 50);
-  EXPECT_EQ(future.Get().getColor(0, 0), SK_ColorBLUE);
+  EXPECT_EQ(future.Get().outcome, Outcome::kSelected);
+  EXPECT_EQ(future.Get().bitmap.width(), 50);
+  EXPECT_EQ(future.Get().bitmap.height(), 50);
+  EXPECT_EQ(future.Get().bitmap.getColor(0, 0), SK_ColorBLUE);
 
   // Both widgets closed in unison.
   EXPECT_TRUE(overlay->widgets_for_testing().empty());
@@ -1269,12 +1309,12 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
   SetDisplays({display::Display(1, gfx::Rect(0, 0, 800, 600))});
 
   // The screenshot has twice the resolution of the display's DIP bounds.
-  DisplayScreenshots screenshots;
-  screenshots.emplace(1, CreateTestBitmap(1600, 1200, SK_ColorGREEN));
+  RegionSelectDisplaysParams params;
+  params.screenshots.emplace(1, CreateTestBitmap(1600, 1200, SK_ColorGREEN));
 
-  base::test::TestFuture<const SkBitmap&> future;
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
   auto overlay = OmniboxEverywhereRegionSelectOverlay::CreateForDisplays(
-      screenshots, future.GetCallback(), GetContext());
+      params, future.GetCallback(), GetContext());
   ASSERT_TRUE(overlay);
   ASSERT_TRUE(overlay->GetActiveWidgetForTesting());
 
@@ -1283,10 +1323,10 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
                     gfx::Point(10, 10), gfx::Point(60, 60));
 
   ASSERT_TRUE(future.IsReady());
-  EXPECT_FALSE(future.Get().empty());
-  EXPECT_EQ(future.Get().width(), 100);
-  EXPECT_EQ(future.Get().height(), 100);
-  EXPECT_EQ(future.Get().getColor(0, 0), SK_ColorGREEN);
+  EXPECT_EQ(future.Get().outcome, Outcome::kSelected);
+  EXPECT_EQ(future.Get().bitmap.width(), 100);
+  EXPECT_EQ(future.Get().bitmap.height(), 100);
+  EXPECT_EQ(future.Get().bitmap.getColor(0, 0), SK_ColorGREEN);
 }
 
 TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
@@ -1294,13 +1334,13 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
   SetDisplays({display::Display(1, gfx::Rect(0, 0, 800, 600)),
                display::Display(2, gfx::Rect(800, 0, 800, 600))});
 
-  DisplayScreenshots screenshots;
-  screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorGREEN));
-  screenshots.emplace(2, CreateTestBitmap(800, 600, SK_ColorBLUE));
+  RegionSelectDisplaysParams params;
+  params.screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorGREEN));
+  params.screenshots.emplace(2, CreateTestBitmap(800, 600, SK_ColorBLUE));
 
-  base::test::TestFuture<const SkBitmap&> future;
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
   auto overlay = OmniboxEverywhereRegionSelectOverlay::CreateForDisplays(
-      screenshots, future.GetCallback(), GetContext());
+      params, future.GetCallback(), GetContext());
   ASSERT_TRUE(overlay);
   ASSERT_EQ(overlay->widgets_for_testing().size(), 2u);
 
@@ -1310,11 +1350,11 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
                     gfx::Point(100, 100), gfx::Point(-20, 300));
 
   ASSERT_TRUE(future.IsReady());
-  EXPECT_FALSE(future.Get().empty());
-  EXPECT_EQ(future.Get().width(), 100);
-  EXPECT_EQ(future.Get().height(), 200);
-  EXPECT_EQ(future.Get().getColor(0, 100), SK_ColorBLUE);
-  EXPECT_EQ(future.Get().getColor(99, 100), SK_ColorBLUE);
+  EXPECT_EQ(future.Get().outcome, Outcome::kSelected);
+  EXPECT_EQ(future.Get().bitmap.width(), 100);
+  EXPECT_EQ(future.Get().bitmap.height(), 200);
+  EXPECT_EQ(future.Get().bitmap.getColor(0, 100), SK_ColorBLUE);
+  EXPECT_EQ(future.Get().bitmap.getColor(99, 100), SK_ColorBLUE);
 }
 
 TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
@@ -1322,13 +1362,13 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
   SetDisplays({display::Display(1, gfx::Rect(0, 0, 800, 600)),
                display::Display(2, gfx::Rect(800, 0, 800, 600))});
 
-  DisplayScreenshots screenshots;
-  screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorGREEN));
-  screenshots.emplace(2, CreateTestBitmap(800, 600, SK_ColorBLUE));
+  RegionSelectDisplaysParams params;
+  params.screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorGREEN));
+  params.screenshots.emplace(2, CreateTestBitmap(800, 600, SK_ColorBLUE));
 
-  base::test::TestFuture<const SkBitmap&> future;
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
   auto overlay = OmniboxEverywhereRegionSelectOverlay::CreateForDisplays(
-      screenshots, future.GetCallback(), GetContext());
+      params, future.GetCallback(), GetContext());
   ASSERT_TRUE(overlay);
   ASSERT_EQ(overlay->widgets_for_testing().size(), 2u);
 
@@ -1339,7 +1379,8 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
                   ->ProcessAccelerator(escape_accel));
 
   ASSERT_TRUE(future.IsReady());
-  EXPECT_TRUE(future.Get().empty());
+  EXPECT_EQ(future.Get().outcome, Outcome::kCancelled);
+  EXPECT_TRUE(future.Get().bitmap.empty());
   EXPECT_TRUE(overlay->widgets_for_testing().empty());
 }
 
@@ -1351,15 +1392,16 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
   SetDisplays({display::Display(1, gfx::Rect(100, 100, 800, 600))});
 
   // Display 2 is not connected.
-  DisplayScreenshots screenshots;
-  screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorRED));
-  screenshots.emplace(2, CreateTestBitmap(800, 600, SK_ColorBLUE));
+  RegionSelectDisplaysParams params;
+  params.screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorRED));
+  params.screenshots.emplace(2, CreateTestBitmap(800, 600, SK_ColorBLUE));
 
-  base::test::TestFuture<const SkBitmap&> future;
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
   auto overlay = OmniboxEverywhereRegionSelectOverlay::CreateForDisplays(
-      screenshots, future.GetCallback(), GetContext());
+      params, future.GetCallback(), GetContext());
   ASSERT_TRUE(overlay);
   ASSERT_EQ(overlay->widgets_for_testing().size(), 1u);
+  EXPECT_TRUE(overlay->access_widgets_for_testing().empty());
   EXPECT_EQ(overlay->widgets_for_testing()[0]->GetWindowBoundsInScreen(),
             gfx::Rect(100, 100, 800, 600));
   EXPECT_EQ(overlay->GetBitmapForWidgetForTesting(0).getColor(0, 0),
@@ -1367,42 +1409,49 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
 }
 
 TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
-       ForDisplays_NoWidgetOnDisplayWithoutScreenshot) {
+       ForDisplays_NoScreenshotWidgetOnDisplayWithoutScreenshot) {
   // Use non-zero origin (100, 100) away from edges to avoid OS menu bar
   // clamping on macOS (where y=0 at the top of the display is adjusted down to
   // y=30 for frameless top-level windows).
   SetDisplays({display::Display(1, gfx::Rect(100, 100, 800, 600)),
                display::Display(2, gfx::Rect(900, 100, 800, 600))});
 
-  // Only display 2 has a screenshot.
-  DisplayScreenshots screenshots;
-  screenshots.emplace(2, CreateTestBitmap(800, 600, SK_ColorBLUE));
+  // Only display 2 has a screenshot; display 1 gets an access bubble widget
+  // rather than a screenshot widget.
+  RegionSelectDisplaysParams params;
+  params.screenshots.emplace(2, CreateTestBitmap(800, 600, SK_ColorBLUE));
 
-  base::test::TestFuture<const SkBitmap&> future;
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
   auto overlay = OmniboxEverywhereRegionSelectOverlay::CreateForDisplays(
-      screenshots, future.GetCallback(), GetContext());
+      params, future.GetCallback(), GetContext());
   ASSERT_TRUE(overlay);
   ASSERT_EQ(overlay->widgets_for_testing().size(), 1u);
   EXPECT_EQ(overlay->widgets_for_testing()[0]->GetWindowBoundsInScreen(),
             gfx::Rect(900, 100, 800, 600));
   EXPECT_EQ(overlay->GetBitmapForWidgetForTesting(0).getColor(0, 0),
             SK_ColorBLUE);
+  ASSERT_EQ(overlay->access_widgets_for_testing().size(), 1u);
+  EXPECT_EQ(overlay->access_widgets_for_testing()[0]->GetWindowBoundsInScreen(),
+            gfx::Rect(100, 100, 800, 600));
 }
 
 TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
        ForDisplays_NothingToShowFinishesWithEmptyBitmap) {
-  // The only connected display has an empty screenshot.
-  DisplayScreenshots screenshots;
-  screenshots.emplace(1, SkBitmap());
+  // The only connected display has an empty screenshot, so neither screenshot
+  // nor access widgets are shown.
+  RegionSelectDisplaysParams params;
+  params.screenshots.emplace(1, SkBitmap());
 
-  base::test::TestFuture<const SkBitmap&> future;
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
   auto overlay = OmniboxEverywhereRegionSelectOverlay::CreateForDisplays(
-      screenshots, future.GetCallback(), GetContext());
+      params, future.GetCallback(), GetContext());
   ASSERT_TRUE(overlay);
   EXPECT_TRUE(overlay->widgets_for_testing().empty());
+  EXPECT_TRUE(overlay->access_widgets_for_testing().empty());
   EXPECT_FALSE(future.IsReady());
   EXPECT_TRUE(future.Wait());
-  EXPECT_TRUE(future.Get().empty());
+  EXPECT_EQ(future.Get().outcome, Outcome::kCancelled);
+  EXPECT_TRUE(future.Get().bitmap.empty());
 }
 
 TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
@@ -1410,13 +1459,13 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
   SetDisplays({display::Display(1, gfx::Rect(0, 0, 800, 600)),
                display::Display(2, gfx::Rect(800, 0, 800, 600))});
 
-  DisplayScreenshots screenshots;
-  screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorGREEN));
-  screenshots.emplace(2, CreateTestBitmap(800, 600, SK_ColorBLUE));
+  RegionSelectDisplaysParams params;
+  params.screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorGREEN));
+  params.screenshots.emplace(2, CreateTestBitmap(800, 600, SK_ColorBLUE));
 
-  base::test::TestFuture<const SkBitmap&> future;
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
   auto overlay = OmniboxEverywhereRegionSelectOverlay::CreateForDisplays(
-      screenshots, future.GetCallback(), GetContext());
+      params, future.GetCallback(), GetContext());
   ASSERT_TRUE(overlay);
   ASSERT_EQ(overlay->widgets_for_testing().size(), 2u);
 
@@ -1426,7 +1475,8 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
                     gfx::Point(5, 100), gfx::Point(-50, 200));
 
   ASSERT_TRUE(future.IsReady());
-  EXPECT_TRUE(future.Get().empty());
+  EXPECT_EQ(future.Get().outcome, Outcome::kCancelled);
+  EXPECT_TRUE(future.Get().bitmap.empty());
   EXPECT_TRUE(overlay->widgets_for_testing().empty());
 }
 
@@ -1437,13 +1487,13 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
   SetDisplays({display::Display(1, gfx::Rect(100, 100, 200, 200)),
                display::Display(2, gfx::Rect(300, 100, 200, 200))});
 
-  DisplayScreenshots screenshots;
-  screenshots.emplace(1, CreateTestBitmap(200, 200, SK_ColorGREEN));
-  screenshots.emplace(2, CreateTestBitmap(200, 200, SK_ColorBLUE));
+  RegionSelectDisplaysParams params;
+  params.screenshots.emplace(1, CreateTestBitmap(200, 200, SK_ColorGREEN));
+  params.screenshots.emplace(2, CreateTestBitmap(200, 200, SK_ColorBLUE));
 
-  base::test::TestFuture<const SkBitmap&> future;
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
   auto overlay = OmniboxEverywhereRegionSelectOverlay::CreateForDisplays(
-      screenshots, future.GetCallback(), GetContext());
+      params, future.GetCallback(), GetContext());
   ASSERT_TRUE(overlay);
   ASSERT_EQ(overlay->widgets_for_testing().size(), 2u);
 
@@ -1486,13 +1536,13 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
   SetDisplays({display::Display(1, gfx::Rect(0, 0, 800, 600)),
                display::Display(2, gfx::Rect(0, 0, 800, 600))});
 
-  DisplayScreenshots screenshots;
-  screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorGREEN));
-  screenshots.emplace(2, CreateTestBitmap(800, 600, SK_ColorBLUE));
+  RegionSelectDisplaysParams params;
+  params.screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorGREEN));
+  params.screenshots.emplace(2, CreateTestBitmap(800, 600, SK_ColorBLUE));
 
-  base::test::TestFuture<const SkBitmap&> future;
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
   auto overlay = OmniboxEverywhereRegionSelectOverlay::CreateForDisplays(
-      screenshots, future.GetCallback(), GetContext());
+      params, future.GetCallback(), GetContext());
   ASSERT_TRUE(overlay);
   ASSERT_EQ(overlay->widgets_for_testing().size(), 2u);
 
@@ -1502,10 +1552,113 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
                     gfx::Point(10, 10), gfx::Point(60, 60));
 
   ASSERT_TRUE(future.IsReady());
-  EXPECT_FALSE(future.Get().empty());
-  EXPECT_EQ(future.Get().width(), 50);
-  EXPECT_EQ(future.Get().height(), 50);
-  EXPECT_EQ(future.Get().getColor(0, 0), SK_ColorGREEN);
+  EXPECT_EQ(future.Get().outcome, Outcome::kSelected);
+  EXPECT_EQ(future.Get().bitmap.width(), 50);
+  EXPECT_EQ(future.Get().bitmap.height(), 50);
+  EXPECT_EQ(future.Get().bitmap.getColor(0, 0), SK_ColorGREEN);
+}
+
+TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
+       ForDisplays_ShowsBubbleOnDisplaysWithoutScreenshot) {
+  // Use non-zero origin (100, 100) away from edges to avoid OS menu bar
+  // clamping on macOS.
+  SetDisplays({display::Display(1, gfx::Rect(100, 100, 800, 600)),
+               display::Display(2, gfx::Rect(900, 100, 800, 600)),
+               display::Display(3, gfx::Rect(1700, 100, 800, 600))});
+  // Place the cursor on display 2 (which has no screenshot) to verify that the
+  // screenshot widget is still the one activated.
+  SetCursorScreenPoint(gfx::Point(1000, 300));
+
+  // Display 1 has a screenshot, display 2 has no entry, and display 3 has an
+  // empty bitmap. Displays 2 and 3 both get bubbles.
+  RegionSelectDisplaysParams params;
+  params.screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorRED));
+  params.screenshots.emplace(3, SkBitmap());
+
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
+  auto overlay = OmniboxEverywhereRegionSelectOverlay::CreateForDisplays(
+      params, future.GetCallback(), GetContext());
+  ASSERT_TRUE(overlay);
+
+  ASSERT_EQ(overlay->widgets_for_testing().size(), 1u);
+  views::Widget* screenshot_widget = overlay->widgets_for_testing()[0].get();
+  EXPECT_EQ(screenshot_widget->GetWindowBoundsInScreen(),
+            gfx::Rect(100, 100, 800, 600));
+
+  ASSERT_EQ(overlay->access_widgets_for_testing().size(), 2u);
+  views::Widget* access_widget = overlay->access_widgets_for_testing()[0].get();
+  EXPECT_EQ(access_widget->GetWindowBoundsInScreen(),
+            gfx::Rect(900, 100, 800, 600));
+  EXPECT_EQ(overlay->access_widgets_for_testing()[1]->GetWindowBoundsInScreen(),
+            gfx::Rect(1700, 100, 800, 600));
+  EXPECT_TRUE(access_widget->IsVisible());
+
+  // Only a widget that shows a screenshot is activated.
+  EXPECT_TRUE(screenshot_widget->IsActive());
+  EXPECT_FALSE(access_widget->IsActive());
+
+  // The bubble, which holds the button, is centered on its display.
+  views::Button* share_button = GetShareButton(access_widget);
+  ASSERT_TRUE(share_button);
+  access_widget->LayoutRootViewIfNecessary();
+  views::View* contents_view = access_widget->GetContentsView();
+  views::View* bubble = share_button->parent();
+  ASSERT_EQ(bubble->parent(), contents_view);
+  EXPECT_FALSE(bubble->bounds().IsEmpty());
+  EXPECT_NEAR(bubble->bounds().CenterPoint().x(),
+              contents_view->GetLocalBounds().CenterPoint().x(), 1);
+  EXPECT_NEAR(bubble->bounds().CenterPoint().y(),
+              contents_view->GetLocalBounds().CenterPoint().y(), 1);
+}
+
+TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
+       ForDisplays_ShareButtonClosesWidgetsAndRequestsShare) {
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
+  auto overlay = CreateOverlayWithBubble(future.GetCallback());
+  ASSERT_TRUE(overlay);
+  ASSERT_EQ(overlay->widgets_for_testing().size(), 1u);
+  ASSERT_EQ(overlay->access_widgets_for_testing().size(), 1u);
+
+  // Dispatch a real mouse click through the access widget's root view to cover
+  // synchronous widget teardown during `ButtonController::OnMouseReleased()`.
+  views::Widget* access_widget = overlay->access_widgets_for_testing()[0].get();
+  access_widget->LayoutRootViewIfNecessary();
+  views::Button* share_button = GetShareButton(access_widget);
+  ASSERT_TRUE(share_button);
+  gfx::Point button_point = share_button->GetLocalBounds().CenterPoint();
+  views::View::ConvertPointToWidget(share_button, &button_point);
+  SimulateWidgetClick(access_widget, button_point);
+
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_EQ(future.Get().outcome, Outcome::kShareDisplayRequested);
+  EXPECT_TRUE(future.Get().bitmap.empty());
+  EXPECT_TRUE(overlay->widgets_for_testing().empty());
+  EXPECT_TRUE(overlay->access_widgets_for_testing().empty());
+
+  // Destroying the overlay afterwards does not invoke the callback again.
+  overlay.reset();
+}
+
+TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
+       ForDisplays_EscapeOnAccessWidgetCancelsWithoutRequestingShare) {
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
+  auto overlay = CreateOverlayWithBubble(future.GetCallback());
+  ASSERT_TRUE(overlay);
+  ASSERT_EQ(overlay->widgets_for_testing().size(), 1u);
+  ASSERT_EQ(overlay->access_widgets_for_testing().size(), 1u);
+
+  // Activate the access widget (as a click would) and dispatch Escape through
+  // its FocusManager to verify accelerator registration end-to-end.
+  views::Widget* access_widget = overlay->access_widgets_for_testing()[0].get();
+  access_widget->Activate();
+  EXPECT_TRUE(access_widget->GetFocusManager()->ProcessAccelerator(
+      ui::Accelerator(ui::VKEY_ESCAPE, ui::EF_NONE)));
+
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_EQ(future.Get().outcome, Outcome::kCancelled);
+  EXPECT_TRUE(future.Get().bitmap.empty());
+  EXPECT_TRUE(overlay->widgets_for_testing().empty());
+  EXPECT_TRUE(overlay->access_widgets_for_testing().empty());
 }
 
 }  // namespace omnibox_everywhere
