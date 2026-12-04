@@ -88,6 +88,8 @@
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/env.h"
 #include "ui/aura/window.h"
+#include "ui/decoration/highlight_border.h"  // nogncheck
+#include "ui/wm/core/shadow_types.h"         // nogncheck
 #endif
 
 #if BUILDFLAG(IS_WIN)
@@ -1442,8 +1444,10 @@ void VideoOverlayWindowViews::SetUpViews() {
 void VideoOverlayWindowViews::OnRootViewReady() {
 #if BUILDFLAG(IS_CHROMEOS)
   GetNativeWindow()->SetProperty(ash::kWindowPipTypeKey, true);
-  highlight_border_overlay_ =
-      std::make_unique<HighlightBorderOverlay>(this, nullptr);
+  GetNativeWindow()->SetProperty(wm::kWindowHasHighlightBorderKey, true);
+  GetNativeWindow()->SetProperty(
+      wm::kWindowHighlightBorderInsetsKey,
+      ui::decoration::HighlightBorder::InsetsType::kHalfInsets);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
   GetRootView()->SetPaintToLayer(ui::LAYER_TEXTURED);

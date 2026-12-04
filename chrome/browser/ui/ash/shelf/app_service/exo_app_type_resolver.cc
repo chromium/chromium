@@ -18,6 +18,8 @@
 #include "components/exo/window_properties.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/base/class_property.h"
+#include "ui/decoration/highlight_border.h"
+#include "ui/wm/core/shadow_types.h"
 
 namespace {
 
@@ -33,8 +35,10 @@ void UpdatePropertiesForArc(std::optional<int> task_id,
   out_properties_container.SetProperty(exo::kProtectedNativePixmapQueryDelegate,
                                        protected_native_pixmap_query_client);
 
+  out_properties_container.SetProperty(wm::kWindowHasHighlightBorderKey, true);
   out_properties_container.SetProperty(
-      chromeos::kShouldHaveHighlightBorderOverlay, true);
+      wm::kWindowHighlightBorderInsetsKey,
+      ui::decoration::HighlightBorder::InsetsType::kHalfInsets);
 
   if (task_id.has_value()) {
     out_properties_container.SetProperty(app_restore::kWindowIdKey, *task_id);

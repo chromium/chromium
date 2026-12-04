@@ -167,6 +167,7 @@ if (is_chromeos) {
       "//ui/base",
       "//ui/base/mojom:ui_base_types",
       "//ui/chromeos/styles:cros_styles_views_generator",
+      "//ui/compositor",
       "//ui/display",
       "//ui/gfx",
       "//ui/gfx/geometry",
@@ -216,6 +217,7 @@ if (is_chromeos) {
       "//ui/aura",
       "//ui/base/mojom:ui_base_types",
       "//ui/views",
+      "//ui/wm",
     ]
   }
 

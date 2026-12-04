@@ -23,10 +23,6 @@
 #include "ui/views/view_observer.h"
 #include "ui/views/widget/widget.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chromeos/ui/frame/highlight_border_overlay.h"
-#endif
-
 namespace views {
 class ImageView;
 class Label;
@@ -516,10 +512,6 @@ class VideoOverlayWindowViews : public content::VideoOverlayWindow,
   raw_ptr<views::View> title_view_ = nullptr;
 
 #if BUILDFLAG(IS_CHROMEOS)
-  // Generates a nine patch layer painted with a highlight border for ChromeOS
-  // Ash.
-  std::unique_ptr<HighlightBorderOverlay> highlight_border_overlay_;
-
   // The button to pin the window. Only created when the pin button is enabled.
   raw_ptr<PictureInPicturePinButton> pin_button_ = nullptr;
 #endif

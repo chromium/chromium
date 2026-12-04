@@ -53,7 +53,6 @@
 #include "chromeos/ui/base/window_state_type.h"
 #include "chromeos/ui/frame/caption_buttons/frame_caption_button_container_view.h"
 #include "chromeos/ui/frame/default_frame_header.h"
-#include "chromeos/ui/frame/default_highlight_border_overlay_delegate.h"
 #include "chromeos/ui/frame/frame_utils.h"
 #include "chromeos/ui/wm/window_util.h"
 #include "components/services/app_service/public/cpp/app_update.h"
@@ -69,6 +68,7 @@
 #include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/base/ui_base_types.h"
 #include "ui/chromeos/styles/cros_styles.h"
+#include "ui/compositor/layer.h"
 #include "ui/display/screen.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/rect.h"
@@ -529,14 +529,11 @@ gfx::Size BrowserFrameViewChromeOS::GetMinimumSize() const {
     }
   }
 
-  if (GetBrowserView()->IsUnframedModeEnabled()) {
-    // The minimum size of windows in unframed mode is the size of
-    // `highlight_border_overlay_`.
-    return highlight_border_overlay_->CalculateImageSourceSize();
-  }
-
   gfx::Size min_client_view_size(
       browser_widget()->client_view()->GetMinimumSize());
+  if (GetBrowserView()->IsUnframedModeEnabled()) {
+    return min_client_view_size;
+  }
   const int min_frame_width = frame_header_->GetMinimumHeaderWidth();
   int min_width = std::max(min_frame_width, min_client_view_size.width());
   if (GetBrowserView()->GetTabStripVisible()) {
@@ -868,18 +865,6 @@ void BrowserFrameViewChromeOS::PaintAsActiveChanged() {
   UpdateProfileIcons();
 
   frame_header_->SetPaintAsActive(ShouldPaintAsActive());
-}
-
-void BrowserFrameViewChromeOS::AddedToWidget() {
-  if (highlight_border_overlay_ ||
-      !GetWidget()->GetNativeWindow()->GetProperty(
-          chromeos::kShouldHaveHighlightBorderOverlay)) {
-    return;
-  }
-
-  highlight_border_overlay_ = std::make_unique<HighlightBorderOverlay>(
-      GetWidget(),
-      std::make_unique<chromeos::DefaultHighlightBorderOverlayDelegate>());
 }
 
 BrowserFrameViewChromeOS::BoundsAndMargins
