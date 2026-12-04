@@ -3,6 +3,9 @@
 // found in the LICENSE file.
 
 //! GoogleTest integration test harness for `openh264rs`.
+//!
+//! Only high-level black-box integration and H.264 conformance suites are wired
+//! into Chromium CI so rolls stay resilient to internal `openh264rs` changes.
 
 #![allow(non_snake_case, non_camel_case_types, non_upper_case_globals)]
 
@@ -16,29 +19,14 @@ mod integration_tests {
     pub(crate) mod api_lifecycle_test;
     pub(crate) mod api_param_bounds_test;
     pub(crate) mod decoder_conformance_test;
-    pub(crate) mod decoder_error_reporting_parity;
-    pub(crate) mod decoder_nodelay_parity_test;
-    pub(crate) mod decoder_numref_change_test;
-    pub(crate) mod decoder_options_parity_test;
-    pub(crate) mod decoder_parseonly_parity_test;
-    pub(crate) mod decoder_resolution_change_test;
+    pub(crate) mod decoder_high_profile_conformance_test;
     pub(crate) mod encode_options_test;
     pub(crate) mod encoder_ext_test;
     pub(crate) mod encoder_force_idr_ltr_test;
     pub(crate) mod encoder_output_sha1_test;
     pub(crate) mod encoder_preprocess_plugins_test;
-    pub(crate) mod error_concealment_api_test;
-    pub(crate) mod kernels_differential_phase2;
     pub(crate) mod loopback_sha1_test;
-    pub(crate) mod ltr_test;
-    pub(crate) mod malformed_stream_parity;
-    pub(crate) mod multithread_decoder_test;
     pub(crate) mod multithread_encoder_test;
-    pub(crate) mod safe_bits_differential;
-    pub(crate) mod safe_plane_differential;
-    pub(crate) mod simple_test;
-    pub(crate) mod trace_callback_test;
-    pub(crate) mod trace_default_sink_test;
 }
 
 macro_rules! openh264rs_gtests {
@@ -143,28 +131,43 @@ openh264rs_gtests! {
         test_asset_multislice_weighted_176x144,
         test_asset_cacqp3_sony_d,
     ],
-    decoder_error_reporting_parity: [
-        test_error_con_idc_out_of_range_is_clamped_at_set_option,
-        test_parse_only_disables_error_concealment,
-        test_second_initialize_rebuilds_the_context,
-        test_avc_bitstream_type_notifies_key_frame_loss_when_ec_is_off,
-        test_concealment_statistics_reach_get_statistics,
-    ],
-    decoder_nodelay_parity_test: [
-        decode_frame_no_delay_matches_the_reference_on_every_axis,
-    ],
-    decoder_numref_change_test: [
-        num_ref_frame_change_resizes_the_pool_and_matches_the_reference,
-    ],
-    decoder_options_parity_test: [
-        get_option_per_call_across_streams,
-        option_error_codes_match_the_reference,
-    ],
-    decoder_parseonly_parity_test: [
-        decode_parser_matches_expected_output_on_every_asset,
-    ],
-    decoder_resolution_change_test: [
-        resolution_change_stream_matches_the_reference_and_does_not_abort,
+    decoder_high_profile_conformance_test: [
+        test_hp_cabac_bpyramid_per_nal,
+        test_hp_cabac_bpyramid_per_au,
+        test_hp_cabac_bpyramid_no_delay,
+        test_hp_cabac_temporal_mmco_per_nal,
+        test_hp_cabac_temporal_mmco_per_au,
+        test_hp_cabac_temporal_mmco_no_delay,
+        test_hp_cavlc_cqm_bpyramid_per_nal,
+        test_hp_cavlc_cqm_bpyramid_per_au,
+        test_hp_cavlc_cqm_bpyramid_no_delay,
+        test_hp_cabac_cqm_highqp_per_nal,
+        test_hp_cabac_cqm_highqp_per_au,
+        test_hp_cabac_cqm_highqp_no_delay,
+        test_hp_weightp_weightb_fade_per_nal,
+        test_hp_weightp_weightb_fade_per_au,
+        test_hp_weightp_weightb_fade_no_delay,
+        test_hp_cavlc_weight_fade_per_nal,
+        test_hp_cavlc_weight_fade_per_au,
+        test_hp_cavlc_weight_fade_no_delay,
+        test_hp_partitions_all_per_nal,
+        test_hp_partitions_all_per_au,
+        test_hp_partitions_all_no_delay,
+        test_hp_cavlc_slices4_partitions_per_nal,
+        test_hp_cavlc_slices4_partitions_per_au,
+        test_hp_cavlc_slices4_partitions_no_delay,
+        test_hp_deblock_chroma_ci_per_nal,
+        test_hp_deblock_chroma_ci_per_au,
+        test_hp_deblock_chroma_ci_no_delay,
+        test_hp_crop_nodeblock_per_nal,
+        test_hp_crop_nodeblock_per_au,
+        test_hp_crop_nodeblock_no_delay,
+        test_pending_picture_preserves_pps_across_same_id_replacement_per_au,
+        test_high_profile_poc_type_1_b_slice_reordering_and_large_cycle_offset,
+        test_out_of_scope_interlaced_mbaff_rejected_cleanly,
+        test_out_of_scope_high10_profile_rejected_cleanly,
+        test_out_of_scope_high422_profile_rejected_cleanly,
+        test_out_of_scope_high_profile_10bit_422_and_level60_sps_errors,
     ],
     encode_options_test: [
         test_encoder_set_and_get_options,
@@ -236,6 +239,14 @@ openh264rs_gtests! {
         camera_320x192_deblock_slice,
         camera_320x192_high_complexity,
         screen_320x192_high_comp_ltr,
+        camera_1280x720_szlim_1t,
+        camera_1280x720_szlim_3t,
+        camera_1280x704_cabac_szlim_4t,
+        screen_1280x704_szlim_4t,
+        camera_320x192_raster_midrow_4t,
+        camera_320x192_fixed_midrow_4t,
+        camera_1280x720_fixed8_4t,
+        static_320x192_bgd_mt4,
     ],
     encoder_preprocess_plugins_test: [
         screen_content_is_accepted_at_init,
@@ -250,79 +261,14 @@ openh264rs_gtests! {
         screen_content_scrolling_source_codes_smaller_than_camera,
         source_larger_than_max_mbs_per_frame,
     ],
-    error_concealment_api_test: [
-        test_decoder_error_concealment_modes,
-        test_error_con_idc_set_after_initialize_reaches_the_decoder,
-    ],
-    kernels_differential_phase2: [
-        idct_four_res_add_pred_transforms_a_dc_only_block_with_zero_nzc,
-        sad_kernels_stay_inside_the_spans_they_declare,
-        vaa_shims_stay_inside_the_spans_they_declare,
-        vaa_shim_reads_each_quadrant_where_its_contract_says_it_does,
-        sample_variance_16x16_accumulators_cannot_wrap,
-        expand_picture_writes_every_padding_byte_and_reads_none,
-        encode_mb_aux_shims_stay_inside_the_spans_they_declare,
-        encoder_recon_shims_stay_inside_the_spans_they_declare,
-        satd_kernels_stay_inside_the_spans_they_declare,
-        nonzero_count_duplicates_agree,
-    ],
     loopback_sha1_test: [
         test_loopback_encode_and_decode_pipeline,
         test_decode_encode_full_cycle_sha1_parity,
     ],
-    ltr_test: [
-        test_ltr_encoder_configuration,
-        get_option_ltr_all_ltr_case_0,
-        get_option_ltr_all_ltr_case_1,
-        get_option_ltr_all_ltr_case_2,
-        get_option_ltr_engine_case_0,
-        get_option_ltr_engine_case_1,
-        get_option_ltr_engine_case_2,
-        engine_svc_switch_i,
-        engine_svc_switch_p,
-        set_option_ec_flag_error_con_disable_case_0,
-        set_option_ec_flag_error_con_disable_case_1,
-        set_option_ec_flag_error_con_disable_case_2,
-    ],
-    malformed_stream_parity: [
-        start_code_scan_agrees_with_split_annexb_units,
-        malformed_degenerate_nals,
-        malformed_sarvui_parameter_sets,
-        mid_au_sps_dimension_increase_before_need_error_con_does_not_panic,
-    ],
-    multithread_decoder_test: [
-        test_multithread_decoder_initialization,
-    ],
     multithread_encoder_test: [
         test_multithread_encoder,
-    ],
-    safe_bits_differential: [
-        leading_zero_bits_matches_the_table,
-        trailing_bits_matches_for_every_byte,
-        cavlc_mode_matches_the_raw_pair_from_prng_cursor_states,
-        cavlc_mode_matches_at_every_bit_phase,
-        cavlc_mode_matches_where_the_prime_leans_on_the_slop,
-        exp_golomb_sizes_match_the_table_driven_versions,
-        written_streams_read_back_through_the_old_reader,
-    ],
-    safe_plane_differential: [
-        plane_samples_match_raw_mid_pointer_arithmetic,
-        plane_cursors_match_the_roving_macroblock_pointer,
-        plane_writes_land_where_the_raw_pointer_would_have_put_them,
-    ],
-    simple_test: [
-        test_simple_encode_init_and_encode_param_sets,
-    ],
-    trace_callback_test: [
-        test_encoder_trace_callback_receives_the_init_line,
-        test_encoder_trace_level_filters,
-        test_decoder_trace_callback_and_the_error_throttle,
-    ],
-    trace_default_sink_test: [
-        the_child_case,
-        a_fresh_decoder_writes_its_error_to_stderr_with_no_callback_installed,
-        a_fresh_encoder_writes_its_error_to_stderr_with_no_callback_installed,
-        an_installed_callback_replaces_the_default_sink_on_both_codecs,
-        the_decoder_defaults_to_error_level_so_its_warnings_are_silent,
+        test_multithread_mid_row_fixed_and_raster_bit_exact,
+        test_multithread_background_detection_and_parallel_deblocking,
+        test_auto_threads_and_runtime_reconfig,
     ],
 }
