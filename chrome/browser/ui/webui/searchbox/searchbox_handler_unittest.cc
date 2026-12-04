@@ -243,19 +243,8 @@ TEST_F(SearchboxHandlerTest, GetWebUIDataSourceDictSetsVirtualFocusFlags) {
 }
 
 TEST_F(SearchboxHandlerTest, GetWebUIDataSourceDictSetsUnselectMatchOnTabExit) {
-  {
-    base::DictValue strings =
-        SearchboxHandler::GetWebUIDataSourceDict(profile());
-    EXPECT_FALSE(*strings.FindBool("composeboxUnselectMatchOnTabExit"));
-  }
-
-  {
-    base::test::ScopedFeatureList scoped_feature_list(
-        omnibox::kComposeboxUnselectMatchOnTabExit);
-    base::DictValue strings =
-        SearchboxHandler::GetWebUIDataSourceDict(profile());
-    EXPECT_TRUE(*strings.FindBool("composeboxUnselectMatchOnTabExit"));
-  }
+  base::DictValue strings = SearchboxHandler::GetWebUIDataSourceDict(profile());
+  EXPECT_TRUE(*strings.FindBool("composeboxUnselectMatchOnTabExit"));
 }
 
 TEST_F(SearchboxHandlerTest,
