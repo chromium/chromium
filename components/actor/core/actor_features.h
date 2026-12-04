@@ -169,10 +169,17 @@ extern const base::FeatureParam<base::TimeDelta>
     kGlicActorFileUploadToolTimeout;
 // Comma-separated list of hosts whose files are downloaded with the user's
 // credentials (cookies). These hosts only serve a file to the user who uploaded
-// it, so an anonymous request is rejected. Files on any other host are
-// downloaded without credentials.
+// it, so an anonymous request is rejected. Files on any other host are only
+// accepted if kGlicActorFileUploadToolCredentialedHostsOnly is disabled, and
+// are then downloaded without credentials.
+// TODO(b/591338666): Move the hardcoded list of hosts to a service that can be
+// updated without Finch.
 extern const base::FeatureParam<std::string>
     kGlicActorFileUploadToolCredentialedHosts;
+// Restricts the file upload tool to files on the hosts listed in
+// kGlicActorFileUploadToolCredentialedHosts. Enabled by default; disabling it
+// also lets files on any other host be uploaded.
+BASE_DECLARE_FEATURE(kGlicActorFileUploadToolCredentialedHostsOnly);
 
 BASE_DECLARE_FEATURE(kGlicActorTransientTasks);
 extern const base::FeatureParam<bool> kGlicActorTransientTasksForceTransient;

@@ -205,6 +205,20 @@ void FileUploadTool::Validate(DeprecatedToolCallback callback) {
     return;
   }
 
+  // Only files on the credentialed hosts, i.e. files the user uploaded to
+  // Gemini, may be uploaded.
+  if (base::FeatureList::IsEnabled(
+          kGlicActorFileUploadToolCredentialedHostsOnly) &&
+      !std::ranges::all_of(files_, &IsCredentialedHost,
+                           &FileUploadSource::url)) {
+    PostResponseTask(
+        std::move(callback),
+        MakeResult(mojom::ActionResultCode::kFileUploadUnauthorizedFile,
+                   /*requires_page_stabilization=*/false,
+                   "The file URL is not on an allowed host."));
+    return;
+  }
+
   // Each URL the browser is asked to fetch is subject to the same checks as a
   // navigation destination.
   base::RepeatingCallback<void(mojom::ActionResultPtr)> per_url_callback =
@@ -415,6 +429,8 @@ void FileUploadTool::StartDownloads() {
       resource_request->site_for_cookies =
           net::SiteForCookies::FromUrl(files_[i].url);
     } else {
+      // Only reachable when kGlicActorFileUploadToolCredentialedHostsOnly is
+      // disabled, as Validate() rejects files on any other host otherwise.
       resource_request->credentials_mode =
           network::mojom::CredentialsMode::kOmit;
     }

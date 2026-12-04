@@ -181,6 +181,9 @@ const base::FeatureParam<std::string> kGlicActorFileUploadToolCredentialedHosts{
     "contribution.usercontent.google.com,"
     "contribution-autopush.usercontent.corp.google.com"};
 
+BASE_FEATURE(kGlicActorFileUploadToolCredentialedHostsOnly,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 BASE_FEATURE(kGlicActorTransientTasks, base::FEATURE_DISABLED_BY_DEFAULT);
 const base::FeatureParam<bool> kGlicActorTransientTasksForceTransient{
     &kGlicActorTransientTasks, "force_transient", false};

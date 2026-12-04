@@ -31,14 +31,20 @@
 namespace actor {
 namespace {
 
+// Host whose files may be uploaded. Files on any other host (e.g. example.com)
+// may not, unless kGlicActorFileUploadToolCredentialedHostsOnly is disabled.
+constexpr char kCredentialedHost[] = "foo.com";
+
+// A file on `kCredentialedHost`.
 FileUploadSource UrlSource() {
-  return FileUploadSource(GURL("https://example.com/file.pdf"));
+  return FileUploadSource(GURL("https://foo.com/file.pdf"));
 }
 
 class FileUploadToolTest : public testing::Test {
  public:
   FileUploadToolTest() {
-    scoped_feature_list_.InitAndEnableFeature(kGlicActorFileUploadTool);
+    scoped_feature_list_.InitAndEnableFeatureWithParameters(
+        kGlicActorFileUploadTool, {{"credentialed_hosts", kCredentialedHost}});
   }
   ~FileUploadToolTest() override = default;
 
@@ -105,6 +111,71 @@ TEST_F(FileUploadToolTest, Validate_FailsWithNoFiles) {
   tool.Validate(future.GetCallback());
   EXPECT_EQ(future.Get()->code,
             mojom::ActionResultCode::kFileUploadEmptyFileList);
+}
+
+// A file on a host that is not credentialed is rejected, without being checked
+// as a navigation destination.
+TEST_F(FileUploadToolTest, Validate_FailsForNonCredentialedHost) {
+  EXPECT_CALL(delegate(), IsAcceptableNavigationDestination).Times(0);
+
+  FileUploadTool tool(TaskId(1), delegate(), actor_surface(),
+                      DomNode{.node_id = 1, .document_identifier = "doc"},
+                      {FileUploadSource(GURL("https://example.com/file.pdf"))});
+
+  base::test::TestFuture<mojom::ActionResultPtr> future;
+  tool.Validate(future.GetCallback());
+  EXPECT_EQ(future.Get()->code,
+            mojom::ActionResultCode::kFileUploadUnauthorizedFile);
+}
+
+// Files on a credentialed host are only accepted over https.
+TEST_F(FileUploadToolTest, Validate_FailsForHttpUrlOnCredentialedHost) {
+  EXPECT_CALL(delegate(), IsAcceptableNavigationDestination).Times(0);
+
+  FileUploadTool tool(TaskId(1), delegate(), actor_surface(),
+                      DomNode{.node_id = 1, .document_identifier = "doc"},
+                      {FileUploadSource(GURL("http://foo.com/file.pdf"))});
+
+  base::test::TestFuture<mojom::ActionResultPtr> future;
+  tool.Validate(future.GetCallback());
+  EXPECT_EQ(future.Get()->code,
+            mojom::ActionResultCode::kFileUploadUnauthorizedFile);
+}
+
+// A single file on a host that is not credentialed rejects the whole upload.
+TEST_F(FileUploadToolTest, Validate_FailsIfAnyFileIsOnNonCredentialedHost) {
+  EXPECT_CALL(delegate(), IsAcceptableNavigationDestination).Times(0);
+
+  FileUploadTool tool(
+      TaskId(1), delegate(), actor_surface(),
+      DomNode{.node_id = 1, .document_identifier = "doc"},
+      {UrlSource(), FileUploadSource(GURL("https://example.com/file.pdf"))});
+
+  base::test::TestFuture<mojom::ActionResultPtr> future;
+  tool.Validate(future.GetCallback());
+  EXPECT_EQ(future.Get()->code,
+            mojom::ActionResultCode::kFileUploadUnauthorizedFile);
+}
+
+// Without kGlicActorFileUploadToolCredentialedHostsOnly, a file on a host that
+// is not credentialed is only subject to the navigation destination checks.
+TEST_F(FileUploadToolTest,
+       Validate_SucceedsForNonCredentialedHostWhenRestrictionDisabled) {
+  base::test::ScopedFeatureList disabled_feature;
+  disabled_feature.InitAndDisableFeature(
+      kGlicActorFileUploadToolCredentialedHostsOnly);
+  EXPECT_CALL(delegate(), IsAcceptableNavigationDestination)
+      .WillOnce([](const GURL& url, DecisionCallbackWithReason callback) {
+        std::move(callback).Run(MayActOnUrlBlockReason::kAllowed);
+      });
+
+  FileUploadTool tool(TaskId(1), delegate(), actor_surface(),
+                      DomNode{.node_id = 1, .document_identifier = "doc"},
+                      {FileUploadSource(GURL("https://example.com/file.pdf"))});
+
+  base::test::TestFuture<mojom::ActionResultPtr> future;
+  tool.Validate(future.GetCallback());
+  ExpectOkResult(future);
 }
 
 TEST_F(FileUploadToolTest, TimeOfUseValidation_Succeeds) {

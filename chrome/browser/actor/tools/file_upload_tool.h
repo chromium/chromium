@@ -39,7 +39,10 @@ class ActorSurface;
 class ActorTask;
 
 // Tool responsible for intercepting file chooser dialogs and injecting
-// authorized files into page file inputs during actor task execution.
+// authorized files into page file inputs during actor task execution. While
+// kGlicActorFileUploadToolCredentialedHostsOnly is enabled, only https URLs on
+// the hosts listed in kGlicActorFileUploadToolCredentialedHosts pass
+// validation.
 //
 // Invoking the tool:
 //   1. downloads each source URL into memory. Redirects are not followed and
