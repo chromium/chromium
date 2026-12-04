@@ -2841,7 +2841,7 @@
   {
     "name": "default-browser-non-modal-promo-strings",
     "owners": [ "cheickcisse@google.com", "bling-mony-pod@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 166
   },
   {
     "name": "default-browser-off-cycle-promo",
