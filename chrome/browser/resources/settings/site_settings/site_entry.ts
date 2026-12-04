@@ -123,9 +123,13 @@ export class SiteEntryElement extends SiteEntryElementBase {
     super.willUpdate(changedProperties);
 
     if (changedProperties.has('siteGroup')) {
+      const oldSiteGroup = changedProperties.get('siteGroup');
       if (this.siteGroup) {
-        if (!this.isGrouped_()) {
-          // Ensure ungrouped |siteGroup|s do not get stuck in an opened state.
+        if (!this.isGrouped_() ||
+            (oldSiteGroup &&
+             oldSiteGroup.groupingKey !== this.siteGroup.groupingKey)) {
+          // Ensure ungrouped |siteGroup|s and recycled elements showing a
+          // different |siteGroup| do not stay in an opened state.
           this.expanded_ = false;
         }
         this.calculateUsageInfo_(this.siteGroup);
@@ -134,6 +138,7 @@ export class SiteEntryElement extends SiteEntryElementBase {
         });
         this.updateOrigins_(this.sortMethod);
       } else {
+        this.expanded_ = false;
         this.sortedOrigins_ = [];
       }
     }

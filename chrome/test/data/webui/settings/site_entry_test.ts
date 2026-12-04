@@ -523,4 +523,53 @@ suite('SiteEntry', function() {
     assertEquals(
         testElement.$.expandIcon, testElement.shadowRoot.activeElement);
   });
+
+  test('switching to different grouped siteGroup collapses entry', async () => {
+    testElement.siteGroup = createMultipleSiteGroup();
+    await microtasksFinished();
+    assertFalse(testElement.$.originList.get().opened);
+
+    testElement.$.toggleButton.click();
+    await microtasksFinished();
+    assertTrue(testElement.$.originList.get().opened);
+    assertTrue(testElement.$.expandIcon.classList.contains('icon-expand-less'));
+    assertEquals(
+        'true', testElement.$.toggleButton.getAttribute('aria-expanded'));
+
+    // Reassigning a different grouped SiteGroup (as happens when
+    // cr-infinite-list recycles an element after deletion, sorting, or
+    // filtering) should collapse the entry.
+    testElement.siteGroup = createSiteGroup('other.com', 'other.com', [
+      'https://www.other.com',
+      'https://login.other.com',
+    ]);
+    await microtasksFinished();
+    assertFalse(testElement.$.originList.get().opened);
+    assertTrue(testElement.$.expandIcon.classList.contains('icon-expand-more'));
+    assertEquals(
+        'false', testElement.$.toggleButton.getAttribute('aria-expanded'));
+    assertEquals(
+        'false', testElement.$.expandIcon.getAttribute('aria-expanded'));
+  });
+
+  test('updating same grouped siteGroup preserves opened state', async () => {
+    testElement.siteGroup = createMultipleSiteGroup();
+    await microtasksFinished();
+    assertFalse(testElement.$.originList.get().opened);
+
+    testElement.$.toggleButton.click();
+    await microtasksFinished();
+    assertTrue(testElement.$.originList.get().opened);
+
+    // Removing one origin while keeping multiple origins in the same group
+    // should preserve the expanded state.
+    const siteGroupUpdated = createMultipleSiteGroup();
+    siteGroupUpdated.origins.splice(2);
+    testElement.siteGroup = siteGroupUpdated;
+    await microtasksFinished();
+    assertEquals(2, testElement.siteGroup.origins.length);
+    assertTrue(testElement.$.originList.get().opened);
+    assertEquals(
+        'true', testElement.$.toggleButton.getAttribute('aria-expanded'));
+  });
 });
