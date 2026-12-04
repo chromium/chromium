@@ -187,7 +187,6 @@
 #include "ui/events/event_constants.h"
 #include "ui/events/test/test_event.h"
 #include "ui/gfx/skia_util.h"
-#include "ui/shell_dialogs/fake_select_file_dialog.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/button/md_text_button.h"
@@ -10560,77 +10559,6 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
   EXPECT_TRUE(ui::clipboard_test_util::IsFormatAvailable(
       clipboard, ui::ClipboardFormatType::BitmapType(),
       ui::ClipboardBuffer::kCopyPaste, /* data_dst = */ nullptr));
-}
-
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
-                       SaveAsImageBackgroundCheck) {
-  WaitForPaint();
-
-  auto* controller = GetLensOverlayController();
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // Show the overlay.
-  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
-  ASSERT_EQ(controller->state(), State::kScreenshot);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-
-  // Keep track of the active tab index.
-  int active_controller_tab_index =
-      browser()->GetTabStripModel()->active_index();
-
-  // Background the tab by opening a new tab.
-  WaitForPaint(kDocumentWithNamedElement,
-               ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-               ui_test_utils::BROWSER_TEST_WAIT_FOR_TAB |
-                   ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
-  EXPECT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kBackground; }));
-
-  // Register the fake file dialog factory.
-  ui::FakeSelectFileDialog::ScopedFactory factory;
-  bool file_dialog_opened = false;
-  factory.SetOpenCallback(base::BindRepeating(
-      [](bool* opened) { *opened = true; }, &file_dialog_opened));
-
-  // Test SaveAsImage when backgrounded. It should NOT open the dialog.
-  lens::mojom::LensPageHandler* page_handler = controller;
-  auto region = lens::mojom::CenterRotatedBox::New();
-  region->box = gfx::RectF(0.1, 0.1, 0.2, 0.2);
-  region->coordinate_type =
-      lens::mojom::CenterRotatedBox::CoordinateType::kNormalized;
-
-  page_handler->SaveAsImage(std::move(region));
-
-  // Yield to the message loop to ensure any pending tasks are run.
-  base::RunLoop run_loop;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, run_loop.QuitClosure());
-  run_loop.Run();
-
-  // Dialog should NOT have been opened.
-  EXPECT_FALSE(file_dialog_opened);
-
-  // Reactivate the tab.
-  browser()->GetTabStripModel()->ActivateTabAt(active_controller_tab_index);
-  EXPECT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-
-  // Test SaveAsImage when active. It should open the dialog.
-  auto region2 = lens::mojom::CenterRotatedBox::New();
-  region2->box = gfx::RectF(0.1, 0.1, 0.2, 0.2);
-  region2->coordinate_type =
-      lens::mojom::CenterRotatedBox::CoordinateType::kNormalized;
-
-  page_handler->SaveAsImage(std::move(region2));
-
-  // Wait for the dialog to open.
-  ASSERT_TRUE(base::test::RunUntil([&]() { return file_dialog_opened; }));
-
-  // Complete the dialog to avoid hanging download manager.
-  auto* dialog = factory.GetLastDialog();
-  ASSERT_TRUE(dialog);
-  dialog->CallFileSelectionCanceled();
 }
 
 class LensOverlayControllerCoBrowsePreselectionTest

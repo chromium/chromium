@@ -40,7 +40,6 @@ export class TestLensOverlayPageHandler extends TestBrowserProxy implements
       'notifyOverlayInitialized',
       'copyText',
       'copyImage',
-      'saveAsImage',
       'recordUkmAndTaskCompletionForLensOverlayInteraction',
       'recordLensOverlaySemanticEvent',
       'fetchSupportedLanguages',
@@ -127,10 +126,6 @@ export class TestLensOverlayPageHandler extends TestBrowserProxy implements
 
   copyImage(region: CenterRotatedBox) {
     this.methodCalled('copyImage', region);
-  }
-
-  saveAsImage(region: CenterRotatedBox) {
-    this.methodCalled('saveAsImage', region);
   }
 
   recordUkmAndTaskCompletionForLensOverlayInteraction(userAction: UserAction) {

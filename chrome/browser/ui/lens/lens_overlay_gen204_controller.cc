@@ -39,7 +39,6 @@ constexpr int kMaxDownloadBytes = 1024 * 1024;
 // Task completion ids.
 constexpr int kCopyAsImageTaskCompletionID = 233325;
 constexpr int kCopyTextTaskCompletionID = 198153;
-constexpr int kSaveAsImageTaskCompletionID = 233326;
 constexpr int kSelectTextTaskCompletionID = 198157;
 constexpr int kTranslateTaskCompletionID = 198158;
 
@@ -236,9 +235,6 @@ void LensOverlayGen204Controller::SendTaskCompletionGen204IfEnabled(
         break;
       case mojom::UserAction::kCopyAsImage:
         task_id = kCopyAsImageTaskCompletionID;
-        break;
-      case mojom::UserAction::kSaveAsImage:
-        task_id = kSaveAsImageTaskCompletionID;
         break;
       default:
         // Other user actions should not send an associated gen204 ping.
