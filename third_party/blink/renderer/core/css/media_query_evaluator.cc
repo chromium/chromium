@@ -230,9 +230,10 @@ KleeneValue MediaQueryEvaluator::Eval(
 }
 
 bool MediaQueryEvaluator::DidResultsChange(
-    const HeapVector<MediaQuerySetResult>& result_flags) const {
-  for (const auto& result : result_flags) {
-    if (result.Result() != Eval(result.MediaQueries())) {
+    base::span<const MediaQuerySetResult> results,
+    MediaQueryResultFlags* flags) const {
+  for (const auto& result : results) {
+    if (result.Result() != Eval(result.MediaQueries(), flags)) {
       return true;
     }
   }

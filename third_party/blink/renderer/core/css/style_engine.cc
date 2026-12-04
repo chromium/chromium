@@ -53,6 +53,8 @@
 #include "third_party/blink/renderer/core/css/font_face_cache.h"
 #include "third_party/blink/renderer/core/css/invalidation/invalidation_set.h"
 #include "third_party/blink/renderer/core/css/media_feature_overrides.h"
+#include "third_party/blink/renderer/core/css/media_list.h"
+#include "third_party/blink/renderer/core/css/media_query_evaluator.h"
 #include "third_party/blink/renderer/core/css/media_values.h"
 #include "third_party/blink/renderer/core/css/mixin_map.h"
 #include "third_party/blink/renderer/core/css/navigation_query.h"
@@ -542,7 +544,10 @@ void StyleEngine::MediaQueryAffectingValueChanged(TreeScope& tree_scope,
   auto* collection = StyleSheetCollectionFor(tree_scope);
   DCHECK(collection);
   // Regular media queries are invalidated through rebuilding of the RuleSets.
-  if (AffectedByMediaValueChange(collection->ActiveStyleSheets(), change)) {
+  if (AffectedByMediaValueChange(collection->ActiveStyleSheets(), change) ||
+      (media_query_evaluator_ &&
+       collection->DidLinkMediaResultsChange(*media_query_evaluator_,
+                                             media_query_result_flags_))) {
     SetNeedsActiveStyleUpdate(tree_scope);
   }
 
@@ -661,13 +666,14 @@ void StyleEngine::MediaQueryAffectingValueChanged(MediaValueChange change) {
   }
 }
 
-void StyleEngine::PrepareUpdateActiveStyleSheetsInShadow(
-    TreeScope* tree_scope,
-    UnorderedTreeScopeSet& tree_scopes_removed) {
-  DCHECK_NE(tree_scope, document_);
-  auto* collection = StyleSheetCollectionFor(*tree_scope);
+void StyleEngine::PrepareActiveStyleSheetsAndUpdateMixins(
+    TreeScope& tree_scope,
+    const MediaQueryEvaluator& medium,
+    UnorderedTreeScopeSet& scopes_with_changed_mixins) {
+  auto* collection = StyleSheetCollectionFor(tree_scope);
   DCHECK(collection);
-  collection->PrepareUpdateActiveStyleSheets();
+  collection->PrepareUpdateActiveStyleSheets(medium, media_query_result_flags_);
+  collection->UpdateMixins(medium, scopes_with_changed_mixins);
 }
 
 void StyleEngine::UpdateActiveUserStyleSheets() {
@@ -709,16 +715,13 @@ void StyleEngine::UpdateActiveStyleSheets() {
 
   UnorderedTreeScopeSet scopes_with_changed_mixins;
   if (ShouldUpdateDocumentStyleSheetCollection()) {
-    document_style_sheet_collection_->PrepareUpdateActiveStyleSheets();
-    document_style_sheet_collection_->UpdateMixins(medium,
-                                                   scopes_with_changed_mixins);
+    PrepareActiveStyleSheetsAndUpdateMixins(GetDocument(), medium,
+                                            scopes_with_changed_mixins);
   }
   if (ShouldUpdateShadowTreeStyleSheetCollection()) {
-    UnorderedTreeScopeSet tree_scopes_removed;
     for (TreeScope* tree_scope : initially_dirty_tree_scopes) {
-      PrepareUpdateActiveStyleSheetsInShadow(tree_scope, tree_scopes_removed);
-      StyleSheetCollectionFor(*tree_scope)
-          ->UpdateMixins(medium, scopes_with_changed_mixins);
+      PrepareActiveStyleSheetsAndUpdateMixins(*tree_scope, medium,
+                                              scopes_with_changed_mixins);
     }
   }
 
@@ -768,12 +771,10 @@ void StyleEngine::UpdateActiveStyleSheets() {
       }
     }
 
-    UnorderedTreeScopeSet tree_scopes_removed;
     for (TreeScope* tree_scope : scopes_to_prepare) {
       dirty_tree_scopes_.insert(tree_scope);
-      PrepareUpdateActiveStyleSheetsInShadow(tree_scope, tree_scopes_removed);
-      StyleSheetCollectionFor(*tree_scope)
-          ->UpdateMixins(medium, scopes_with_changed_mixins);
+      PrepareActiveStyleSheetsAndUpdateMixins(*tree_scope, medium,
+                                              scopes_with_changed_mixins);
     }
     for (TreeScope* tree_scope : scopes_with_inherited_mixin_changes) {
       StyleSheetCollection& collection = *StyleSheetCollectionFor(*tree_scope);

@@ -33,6 +33,7 @@
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/css/active_style_sheets.h"
 #include "third_party/blink/renderer/core/css/mixin_map.h"
+#include "third_party/blink/renderer/core/css/resolver/media_query_result.h"
 #include "third_party/blink/renderer/core/dom/tree_ordered_list.h"
 #include "third_party/blink/renderer/platform/bindings/name_client.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
@@ -109,7 +110,10 @@ class CORE_EXPORT StyleSheetCollection
 
   const MixinMap& Mixins() const { return mixins_; }
 
-  void PrepareUpdateActiveStyleSheets();
+  void PrepareUpdateActiveStyleSheets(const MediaQueryEvaluator&,
+                                      MediaQueryResultFlags&);
+  bool DidLinkMediaResultsChange(const MediaQueryEvaluator&,
+                                 MediaQueryResultFlags&) const;
 
   // Updates mixins_ from the pending active stylesheets. Adds this
   // collection's TreeScope if the effective mixins changed.
@@ -135,6 +139,7 @@ class CORE_EXPORT StyleSheetCollection
   TreeOrderedList<Node> style_sheet_candidate_nodes_;
   ActiveStyleSheetVector active_style_sheets_;
   ActiveStyleSheetVector pending_active_style_sheets_;
+  HeapVector<MediaQuerySetResult> link_media_results_;
   MixinMap mixins_;
   // Last mixin cache revision this collection observed for each active
   // stylesheet.

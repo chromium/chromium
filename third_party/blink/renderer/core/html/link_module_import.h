@@ -12,6 +12,7 @@
 namespace blink {
 
 class CSSStyleSheet;
+class MediaQuerySet;
 class ModuleScript;
 class TreeScope;
 
@@ -32,6 +33,7 @@ class LinkModuleImport final : public LinkResource {
   }
   bool StyleSheetIsLoading() const override { return pending_ != nullptr; }
   const KURL& ResolvedURL() const { return resolved_url_; }
+  const MediaQuerySet* MediaQueries() const { return media_queries_.Get(); }
 
   void DisabledStateChanged();
   void Reset();
@@ -42,11 +44,12 @@ class LinkModuleImport final : public LinkResource {
   void CancelPendingRequest();
   void ScheduleFailure();
   void SetSheet(CSSStyleSheet*);
+  void UpdateMediaQueries();
   void NotifyModuleLoadFinished(ModuleClient*, ModuleScript*);
 
-  // The current request's sheet, even when not connected to a tree scope.
   Member<CSSStyleSheet> sheet_;
   Member<TreeScope> sheet_tree_scope_;
+  Member<const MediaQuerySet> media_queries_;
   Member<ModuleClient> pending_;
   KURL resolved_url_;
   bool loaded_ = false;

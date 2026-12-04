@@ -53,6 +53,7 @@
 #include "third_party/blink/renderer/core/css/pending_sheet_type.h"
 #include "third_party/blink/renderer/core/css/random_caching_key.h"
 #include "third_party/blink/renderer/core/css/resolver/match_request.h"
+#include "third_party/blink/renderer/core/css/resolver/media_query_result.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver_utils.h"
 #include "third_party/blink/renderer/core/css/rule_feature_set.h"
 #include "third_party/blink/renderer/core/css/style_image_cache.h"
@@ -71,6 +72,7 @@
 #include "third_party/blink/renderer/platform/graphics/color.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/loader/fetch/render_blocking_behavior.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
@@ -956,9 +958,10 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
     return *document_style_sheet_collection_;
   }
 
-  void PrepareUpdateActiveStyleSheetsInShadow(
-      TreeScope*,
-      UnorderedTreeScopeSet& tree_scopes_removed);
+  void PrepareActiveStyleSheetsAndUpdateMixins(
+      TreeScope&,
+      const MediaQueryEvaluator&,
+      UnorderedTreeScopeSet& scopes_with_changed_mixins);
 
   bool ShouldSkipInvalidationFor(const Element&) const;
   bool IsSubtreeAndSiblingsStyleDirty(const Element&) const;

@@ -31,6 +31,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_observable_array_css_style_sheet.h"
 #include "third_party/blink/renderer/core/css/active_style_sheets.h"
 #include "third_party/blink/renderer/core/css/css_style_sheet.h"
+#include "third_party/blink/renderer/core/css/media_query_evaluator.h"
 #include "third_party/blink/renderer/core/css/rule_set.h"
 #include "third_party/blink/renderer/core/css/rule_set_diff.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
@@ -112,6 +113,7 @@ static void CreateRuleSets(const StyleEngine& engine,
 void StyleSheetCollection::Trace(Visitor* visitor) const {
   visitor->Trace(active_style_sheets_);
   visitor->Trace(pending_active_style_sheets_);
+  visitor->Trace(link_media_results_);
   visitor->Trace(style_sheets_for_style_sheet_list_);
   visitor->Trace(tree_scope_);
   visitor->Trace(style_sheet_candidate_nodes_);
@@ -155,8 +157,11 @@ void StyleSheetCollection::UpdateStyleSheetList() {
   sheet_list_dirty_ = false;
 }
 
-void StyleSheetCollection::PrepareUpdateActiveStyleSheets() {
+void StyleSheetCollection::PrepareUpdateActiveStyleSheets(
+    const MediaQueryEvaluator& medium,
+    MediaQueryResultFlags& flags) {
   ActiveStyleSheetVector new_active_style_sheets;
+  HeapVector<MediaQuerySetResult> link_media_results;
   const String& preferred_name =
       is_shadow_tree_
           ? g_null_atom
@@ -178,10 +183,20 @@ void StyleSheetCollection::PrepareUpdateActiveStyleSheets() {
     }
 
     StyleSheet* sheet = candidate.Sheet();
-    if (sheet && candidate.CanBeActivated(preferred_name)) {
-      CSSStyleSheet* css_sheet = To<CSSStyleSheet>(sheet);
-      new_active_style_sheets.push_back(std::pair(css_sheet, nullptr));
+    if (!sheet || !candidate.CanBeActivated(preferred_name)) {
+      continue;
     }
+
+    if (const MediaQuerySet* queries = candidate.LinkMediaQueries();
+        queries && !queries->QueryVector().empty()) {
+      const bool matches = medium.Eval(*queries, &flags);
+      // Keep nonmatches too, in case the next media change activates them.
+      link_media_results.emplace_back(*queries, matches);
+      if (!matches) {
+        continue;
+      }
+    }
+    new_active_style_sheets.emplace_back(To<CSSStyleSheet>(sheet), nullptr);
   }
 
   if (tree_scope_->HasAdoptedStyleSheets()) {
@@ -202,6 +217,14 @@ void StyleSheetCollection::PrepareUpdateActiveStyleSheets() {
 
   DCHECK(pending_active_style_sheets_.empty());
   pending_active_style_sheets_ = std::move(new_active_style_sheets);
+  link_media_results_ = std::move(link_media_results);
+}
+
+bool StyleSheetCollection::DidLinkMediaResultsChange(
+    const MediaQueryEvaluator& medium,
+    MediaQueryResultFlags& flags) const {
+  // A different branch can introduce dependencies without changing the match.
+  return medium.DidResultsChange(link_media_results_, &flags);
 }
 
 void StyleSheetCollection::UpdateMixins(

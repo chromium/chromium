@@ -74,6 +74,12 @@ bool StyleSheetCandidate::CanBeActivated(
   return css_style_sheet->CanBeActivated(current_preferrable_name);
 }
 
+const MediaQuerySet* StyleSheetCandidate::LinkMediaQueries() const {
+  return IsHTMLLink()
+             ? To<HTMLLinkElement>(GetNode()).ModuleStyleSheetMediaQueries()
+             : nullptr;
+}
+
 StyleSheetCandidate::Type StyleSheetCandidate::TypeOf(Node& node) {
   if (node.getNodeType() == Node::kProcessingInstructionNode) {
     return kPi;

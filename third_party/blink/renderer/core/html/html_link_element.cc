@@ -472,6 +472,11 @@ bool HTMLLinkElement::HasStyleModuleResource() const {
   return GetLinkModuleImport();
 }
 
+const MediaQuerySet* HTMLLinkElement::ModuleStyleSheetMediaQueries() const {
+  const auto* module = GetLinkModuleImport();
+  return module ? module->MediaQueries() : nullptr;
+}
+
 bool HTMLLinkElement::IsModuleStyleSheetLink() const {
   return RuntimeEnabledFeatures::ModuleLinkStyleSheetEnabled(
              GetExecutionContext()) &&

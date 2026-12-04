@@ -33,6 +33,7 @@
 
 namespace blink {
 
+class MediaQuerySet;
 class Node;
 class StyleSheet;
 
@@ -49,6 +50,7 @@ class StyleSheetCandidate {
   bool IsEnabledViaScript() const;
   bool IsEnabledAndLoading() const;
   bool CanBeActivated(const String& current_preferrable_name) const;
+  const MediaQuerySet* LinkMediaQueries() const;
 
   StyleSheet* Sheet() const;
   AtomicString Title() const;

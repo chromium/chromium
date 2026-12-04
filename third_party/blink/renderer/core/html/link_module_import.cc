@@ -9,6 +9,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_css_style_sheet.h"
 #include "third_party/blink/renderer/core/css/css_style_sheet.h"
+#include "third_party/blink/renderer/core/css/media_list.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/tree_scope.h"
@@ -88,8 +89,11 @@ void LinkModuleImport::Process(LinkLoadParameters::Reason reason) {
     return;
   }
 
+  UpdateMediaQueries();
   if (reason == LinkLoadParameters::Reason::kMediaChange) {
-    // TODO(448174611): Support media queries.
+    if (sheet_) {
+      GetDocument().GetStyleEngine().ModifiedStyleSheetCandidateNode(*owner_);
+    }
     return;
   }
 
@@ -190,6 +194,7 @@ void LinkModuleImport::OwnerRemoved() {
 
 void LinkModuleImport::Reset() {
   CancelPendingRequest();
+  media_queries_ = nullptr;
   SetSheet(nullptr);
   resolved_url_ = KURL();
   loaded_ = false;
@@ -235,6 +240,13 @@ void LinkModuleImport::SetSheet(CSSStyleSheet* sheet) {
   }
 }
 
+void LinkModuleImport::UpdateMediaQueries() {
+  const AtomicString& media = owner_->FastGetAttribute(html_names::kMediaAttr);
+  media_queries_ = media.empty()
+                       ? nullptr
+                       : MediaQuerySet::Create(media, GetExecutionContext());
+}
+
 void LinkModuleImport::NotifyModuleLoadFinished(ModuleClient* client,
                                                 ModuleScript* module_script) {
   if (pending_ != client) {
@@ -250,6 +262,7 @@ void LinkModuleImport::NotifyModuleLoadFinished(ModuleClient* client,
 void LinkModuleImport::Trace(Visitor* visitor) const {
   visitor->Trace(sheet_);
   visitor->Trace(sheet_tree_scope_);
+  visitor->Trace(media_queries_);
   visitor->Trace(pending_);
   LinkResource::Trace(visitor);
 }

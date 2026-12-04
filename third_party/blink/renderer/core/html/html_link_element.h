@@ -54,6 +54,7 @@ class TaskAttributionInfo;
 class KURL;
 class LinkLoader;
 class LinkModuleImport;
+class MediaQuerySet;
 struct LinkLoadParameters;
 
 class CORE_EXPORT HTMLLinkElement final : public HTMLElement,
@@ -103,6 +104,7 @@ class CORE_EXPORT HTMLLinkElement final : public HTMLElement,
   bool IsModuleStyleSheetLink() const;
   // True when a LinkModuleImport resource is currently backing this link.
   bool HasStyleModuleResource() const;
+  const MediaQuerySet* ModuleStyleSheetMediaQueries() const;
 
   DOMTokenList* sizes() const;
 
