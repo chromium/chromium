@@ -18,6 +18,7 @@
 #include "ash/root_window_controller.h"
 #include "ash/root_window_settings.h"
 #include "ash/screen_util.h"
+#include "ash/shelf/shelf.h"
 #include "ash/shell.h"
 #include "ash/style/rounded_label_widget.h"
 #include "ash/wm/desks/desk.h"

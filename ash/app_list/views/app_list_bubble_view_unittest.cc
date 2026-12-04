@@ -33,6 +33,7 @@
 #include "ash/controls/scroll_view_gradient_helper.h"
 #include "ash/public/cpp/app_list/app_list_features.h"
 #include "ash/session/session_controller_impl.h"
+#include "ash/shelf/shelf.h"
 #include "ash/shell.h"
 #include "ash/style/style_util.h"
 #include "ash/system/notification_center/notification_center_tray.h"
