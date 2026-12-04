@@ -226,6 +226,8 @@ BASE_EXPORT uint32_t GetLoggingDestination();
 // the min log level to negative values enables verbose logging and conversely,
 // setting the VLOG default level will set this min level to a negative number,
 // effectively enabling all levels of logging.
+//
+// Not thread-safe; will race if there is any other thread using logging.
 BASE_EXPORT void SetMinLogLevel(int level);
 
 // Gets the current log level.
