@@ -3156,7 +3156,6 @@ _CONFIG = [
         ],
         'allowed': [
             'GURL',
-            'base::CommandLine',
             'base::SplitStringPiece',
             'base::SPLIT_WANT_NONEMPTY',
             'base::TRIM_WHITESPACE',

@@ -161,15 +161,6 @@ const char kShowLayoutShiftRegions[] = "show-layout-shift-regions";
 // and study painting behavior.
 const char kShowPaintRects[] = "show-paint-rects";
 
-#if BUILDFLAG(IS_WIN)
-// Suppresses in-process stack trace collection and symbolization when handling
-// intentional renderer crash debug URLs (e.g., chrome://crash). Browser tests
-// set this on Windows to avoid timing out while symbolizing large PDBs via
-// DbgHelp/DIA inside sandboxed renderers. Pass "=0" to keep stack traces
-// enabled.
-const char kSuppressDebugUrlStackTraces[] = "suppress-debug-url-stack-traces";
-#endif
-
 // Controls how text selection granularity changes when touch text selection
 // handles are dragged. Should be "character" or "direction". If not specified,
 // the platform default is used.

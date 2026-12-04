@@ -7,7 +7,6 @@
 
 #include "base/check_op.h"
 #include "base/dcheck_is_on.h"
-#include "base/memory/stack_allocated.h"
 #include "build/build_config.h"
 #include "third_party/blink/public/common/common_export.h"
 
@@ -137,39 +136,6 @@ BLINK_COMMON_EXPORT bool IsRendererDebugURL(const GURL& url);
 // intentionally left in the address bar above the effect they cause
 // (e.g., a sad tab).
 BLINK_COMMON_EXPORT void HandleChromeDebugURL(const GURL& url);
-
-// Scoped guard that suppresses in-process stack trace collection and
-// symbolization for the current scope on Windows when
-// `switches::kSuppressDebugUrlStackTraces` is enabled (and not set to "0").
-#if BUILDFLAG(IS_WIN)
-class BLINK_COMMON_EXPORT [[maybe_unused, nodiscard]]
-ScopedSuppressDebugUrlStackTraces {
-  STACK_ALLOCATED();
-
- public:
-  ScopedSuppressDebugUrlStackTraces();
-  ScopedSuppressDebugUrlStackTraces(const ScopedSuppressDebugUrlStackTraces&) =
-      delete;
-  ScopedSuppressDebugUrlStackTraces& operator=(
-      const ScopedSuppressDebugUrlStackTraces&) = delete;
-  ~ScopedSuppressDebugUrlStackTraces();
-
- private:
-  bool suppressed_ = false;
-};
-#else
-class [[maybe_unused, nodiscard]] ScopedSuppressDebugUrlStackTraces {
-  STACK_ALLOCATED();
-
- public:
-  ScopedSuppressDebugUrlStackTraces() = default;
-  ScopedSuppressDebugUrlStackTraces(const ScopedSuppressDebugUrlStackTraces&) =
-      delete;
-  ScopedSuppressDebugUrlStackTraces& operator=(
-      const ScopedSuppressDebugUrlStackTraces&) = delete;
-  ~ScopedSuppressDebugUrlStackTraces() = default;
-};
-#endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace blink
 

@@ -4048,9 +4048,6 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
       blink::switches::kShowContentfulPaintRects,
       blink::switches::kShowLayoutShiftRegions,
       blink::switches::kShowPaintRects,
-#if BUILDFLAG(IS_WIN)
-      blink::switches::kSuppressDebugUrlStackTraces,
-#endif
       blink::switches::kTouchTextSelectionStrategy,
       blink::switches::kJavaScriptFlags,
       // Please keep these in alphabetical order. Compositor switches here

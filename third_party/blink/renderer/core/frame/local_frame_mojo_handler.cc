@@ -314,7 +314,6 @@ NOINLINE void SimulateBlinkWorkerOOM(
     std::unique_ptr<WorkerBackingThread> worker_thread) {
   CHECK(!IsMainThread());
   CHECK(worker_thread->BackingThread().IsCurrentThread());
-  ScopedSuppressDebugUrlStackTraces suppress_stack_traces;
   OOM_CRASH(0);
 }
 
@@ -1243,7 +1242,6 @@ void LocalFrameMojoHandler::HandleRendererDebugURL(const KURL& url) {
   } else if (url == kChromeUIV8OOMURL) {
     LOG(ERROR) << "Intentionally causing V8 OOM because user navigated to "
                << url;
-    ScopedSuppressDebugUrlStackTraces suppress_stack_traces;
     // Handle this here rather than in HandleChromeDebugURL() because
     // HandleChromeDebugURL() is in //third_party/blink/common, which cannot
     // depend on //third_party/blink/renderer/core without a layering violation.

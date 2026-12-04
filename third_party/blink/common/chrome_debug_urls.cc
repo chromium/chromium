@@ -23,11 +23,8 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_WIN)
-#include "base/command_line.h"
 #include "base/debug/invalid_access_win.h"
-#include "base/debug/stack_trace.h"
 #include "base/process/kill.h"
-#include "third_party/blink/public/common/switches.h"
 #elif BUILDFLAG(IS_POSIX)
 #include <signal.h>
 #elif BUILDFLAG(IS_FUCHSIA)
@@ -119,17 +116,6 @@ bool IsRendererDebugURL(const GURL& url) {
 
 namespace {
 
-#if BUILDFLAG(IS_WIN)
-bool ShouldSuppressDebugUrlStackTraces() {
-  const base::CommandLine* command_line =
-      base::CommandLine::ForCurrentProcess();
-  return command_line->HasSwitch(
-             blink::switches::kSuppressDebugUrlStackTraces) &&
-         command_line->GetSwitchValueASCII(
-             blink::switches::kSuppressDebugUrlStackTraces) != "0";
-}
-#endif  // BUILDFLAG(IS_WIN)
-
 NOINLINE void ExhaustMemory() {
   volatile void* ptr = nullptr;
   do {
@@ -156,7 +142,6 @@ NOINLINE void MaybeTriggerAsanError(const GURL& url) {
   if (url == kChromeUICrashCorruptHeapURL) {
     LOG(ERROR) << "Intentionally causing ASAN corrupt heap"
                << " because user navigated to " << url.spec();
-    ScopedSuppressDebugUrlStackTraces suppress_stack_traces;
     base::debug::AsanCorruptHeap();
     return;
   }
@@ -165,7 +150,6 @@ NOINLINE void MaybeTriggerAsanError(const GURL& url) {
     // Ensure that ASAN works even in Rust code.
     LOG(ERROR) << "Intentionally causing ASAN heap overflow in Rust"
                << " because user navigated to " << url.spec();
-    ScopedSuppressDebugUrlStackTraces suppress_stack_traces;
     crash_in_rust_with_overflow();
   }
 }
@@ -173,41 +157,19 @@ NOINLINE void MaybeTriggerAsanError(const GURL& url) {
 
 }  // namespace
 
-#if BUILDFLAG(IS_WIN)
-ScopedSuppressDebugUrlStackTraces::ScopedSuppressDebugUrlStackTraces() {
-  if (ShouldSuppressDebugUrlStackTraces()) {
-    suppressed_ = true;
-    using base::debug::StackTrace;
-    StackTrace::SuppressStackTracesWithMessageForTesting(  // IN-TEST
-        "Stack trace suppressed for intentional debug URL crash; retry with "
-        "--suppress-debug-url-stack-traces=0 to enable.\n");
-  }
-}
-
-ScopedSuppressDebugUrlStackTraces::~ScopedSuppressDebugUrlStackTraces() {
-  if (suppressed_) {
-    using base::debug::StackTrace;
-    StackTrace::SuppressStackTracesWithMessageForTesting({});  // IN-TEST
-  }
-}
-#endif  // BUILDFLAG(IS_WIN)
-
 void HandleChromeDebugURL(const GURL& url) {
   DCHECK(IsRendererDebugURL(url) && !url.SchemeIs("javascript"));
   if (url == kChromeUIBadCastCrashURL) {
     LOG(ERROR) << "Intentionally crashing (with bad cast)"
                << " because user navigated to " << url.spec();
-    ScopedSuppressDebugUrlStackTraces suppress_stack_traces;
     internal::BadCastCrashIntentionally();
   } else if (url == kChromeUICrashURL) {
     LOG(ERROR) << "Intentionally crashing (with null pointer dereference)"
                << " because user navigated to " << url.spec();
-    ScopedSuppressDebugUrlStackTraces suppress_stack_traces;
     internal::CrashIntentionally();
   } else if (url == kChromeUICrashRustURL) {
     // Cause a typical crash in Rust code, so we can test that call stack
     // collection and symbol mangling work across the language boundary.
-    ScopedSuppressDebugUrlStackTraces suppress_stack_traces;
     crash_in_rust();
   } else if (url == kChromeUIDumpURL) {
     // This URL will only correctly create a crash dump file if content is
@@ -245,17 +207,14 @@ void HandleChromeDebugURL(const GURL& url) {
     LOG(ERROR)
         << "Intentionally exhausting renderer memory because user navigated to "
         << url.spec();
-    ScopedSuppressDebugUrlStackTraces suppress_stack_traces;
     ExhaustMemory();
   } else if (url == kChromeUIBlinkOOMURL) {
     LOG(ERROR) << "Intentionally causing Blink OOM because user navigated to "
                << url.spec();
-    ScopedSuppressDebugUrlStackTraces suppress_stack_traces;
     SimulateBlinkOOM();
   } else if (url == kChromeUICheckCrashURL) {
     LOG(ERROR) << "Intentionally causing CHECK because user navigated to "
                << url.spec();
-    ScopedSuppressDebugUrlStackTraces suppress_stack_traces;
     CHECK(false);
   } else {
     std::string process;
@@ -265,23 +224,19 @@ void HandleChromeDebugURL(const GURL& url) {
         if (crash_type == kAsanHeapOverflowAction) {
           LOG(ERROR) << "Intentionally causing Renderer Heap Overflow"
                      << " because user navigated to " << url.spec();
-          ScopedSuppressDebugUrlStackTraces suppress_stack_traces;
           base::debug::AsanHeapOverflow();
         } else if (crash_type == kAsanHeapUnderflowAction) {
           LOG(ERROR) << "Intentionally causing Renderer Heap Underflow"
                      << " because user navigated to " << url.spec();
-          ScopedSuppressDebugUrlStackTraces suppress_stack_traces;
           base::debug::AsanHeapUnderflow();
         } else if (crash_type == kAsanUseAfterFreeAction) {
           LOG(ERROR) << "Intentionally causing Renderer Heap UaF"
                      << " because user navigated to " << url.spec();
-          ScopedSuppressDebugUrlStackTraces suppress_stack_traces;
           base::debug::AsanHeapUseAfterFree();
         } else if (crash_type == kAsanMemberDereferenceAfterFreeAction) {
           LOG(ERROR)
               << "Intentionally causing Renderer Heap Member Dereference UaF"
               << " because user navigated to " << url.spec();
-          ScopedSuppressDebugUrlStackTraces suppress_stack_traces;
           base::debug::AsanHeapMemberDereferenceAfterFree();
         }
       }
@@ -292,14 +247,12 @@ void HandleChromeDebugURL(const GURL& url) {
   if (url == kChromeUICfgViolationCrashURL) {
     LOG(ERROR) << "Intentionally causing cfg crash because user navigated to "
                << url.spec();
-    ScopedSuppressDebugUrlStackTraces suppress_stack_traces;
     base::debug::win::TerminateWithControlFlowViolation();
   }
   if (url == kChromeUIHeapCorruptionCrashURL) {
     LOG(ERROR)
         << "Intentionally causing heap corruption because user navigated to "
         << url.spec();
-    ScopedSuppressDebugUrlStackTraces suppress_stack_traces;
     base::debug::win::TerminateWithHeapCorruption();
   }
 #endif
@@ -308,7 +261,6 @@ void HandleChromeDebugURL(const GURL& url) {
   if (url == kChromeUICrashDcheckURL) {
     LOG(ERROR) << "Intentionally causing DCHECK because user navigated to "
                << url.spec();
-    ScopedSuppressDebugUrlStackTraces suppress_stack_traces;
 
     DCHECK(false) << "Intentional DCHECK.";
   }
