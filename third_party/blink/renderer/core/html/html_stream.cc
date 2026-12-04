@@ -4,8 +4,10 @@
 
 #include "third_party/blink/renderer/core/html/html_stream.h"
 
+#include "base/auto_reset.h"
 #include "third_party/blink/renderer/bindings/core/v8/native_value_traits_impl.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/core/dom/container_node.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/document_fragment.h"
@@ -19,6 +21,7 @@
 #include "third_party/blink/renderer/core/sanitizer/sanitizer_api.h"
 #include "third_party/blink/renderer/core/streams/underlying_sink_base.h"
 #include "third_party/blink/renderer/core/streams/writable_stream.h"
+#include "third_party/blink/renderer/core/streams/writable_stream_default_controller.h"
 #include "third_party/blink/renderer/core/trustedtypes/trusted_types_util.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
@@ -34,14 +37,22 @@ namespace blink {
 namespace {
 class HTMLSink : public UnderlyingSinkBase {
  public:
-  HTMLSink(HTMLDocumentParser* parser,
+  HTMLSink(ScriptState* script_state,
+           HTMLDocumentParser* parser,
            ParserRootInsertionPoint* root_insertion_point)
-      : parser_(parser), root_insertion_point_(root_insertion_point) {}
+      : script_state_(script_state),
+        parser_(parser),
+        root_insertion_point_(root_insertion_point) {
+    root_insertion_point_->SetInvalidRefNodeCallback(
+        BindOnce(&HTMLSink::OnInvalidRefNode, WrapWeakPersistent(this)));
+  }
 
   void Trace(Visitor* visitor) const override {
     UnderlyingSinkBase::Trace(visitor);
+    visitor->Trace(script_state_);
     visitor->Trace(parser_);
     visitor->Trace(root_insertion_point_);
+    visitor->Trace(close_resolver_);
   }
 
   ScriptPromise<IDLUndefined> start(ScriptState* script_state,
@@ -57,7 +68,7 @@ class HTMLSink : public UnderlyingSinkBase {
     CHECK(parser_);
     CHECK(root_insertion_point_);
     if (chunk.V8ValueFor(script_state)->IsSymbol()) {
-      Parser().StopParsing();
+      parser_->AbortFragmentParser();
       exception_state.ThrowTypeError("Cannot stream symbols into HTML");
       return ToResolvedUndefinedPromise(script_state);
     }
@@ -67,36 +78,32 @@ class HTMLSink : public UnderlyingSinkBase {
         exception_state);
 
     if (exception_state.HadException()) {
-      Parser().StopParsing();
+      parser_->AbortFragmentParser();
       return ToResolvedUndefinedPromise(script_state);
     }
 
-    if (root_insertion_point_->ref_node &&
-        root_insertion_point_->ref_node->parentNode() !=
-            root_insertion_point_->target) {
-      Parser().StopParsing();
+    base::AutoReset<bool> in_write(&in_write_, true);
+    if (root_insertion_point_->CheckValid()) {
+      Parser().Append(text);
+    }
+    if (root_insertion_point_->HasInvalidRefNode()) {
       exception_state.ThrowDOMException(
           DOMExceptionCode::kHierarchyRequestError,
           "The ref_node is no longer a child of the target.");
-      return ToResolvedUndefinedPromise(script_state);
     }
-
-    Parser().Append(text);
     return ToResolvedUndefinedPromise(script_state);
   }
 
   ScriptPromise<IDLUndefined> close(ScriptState* script_state,
                                     ExceptionState&) override {
-    auto* resolver =
+    close_resolver_ =
         MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(script_state);
-    resolver->SuppressDetachCheck();
-    parser_->SetCloseCallback(BindOnce(
-        [](ScriptPromiseResolver<IDLUndefined>* resolver) {
-          resolver->Resolve();
-        },
-        WrapPersistent(resolver)));
+    close_resolver_->SuppressDetachCheck();
+    auto promise = close_resolver_->Promise();
+    parser_->SetCloseCallback(
+        BindOnce(&HTMLSink::OnParserClosed, WrapPersistent(this)));
     Parser().Finish();
-    return resolver->Promise();
+    return promise;
   }
 
   ScriptPromise<IDLUndefined> abort(ScriptState* script_state,
@@ -106,18 +113,53 @@ class HTMLSink : public UnderlyingSinkBase {
     // "If parser has not been aborted, then abort parser." The abort is
     // deferred if the parser is currently running, e.g. when a streamed script
     // aborts the stream while the parser resumes after a parser-blocking
-    // script; the rest of the current chunk is still parsed.
+    // script.
+    root_insertion_point_->Abort();
     parser_->AbortFragmentParser();
     return ToResolvedUndefinedPromise(script_state);
   }
 
  private:
+  void OnParserClosed() {
+    if (close_resolver_) {
+      close_resolver_->Resolve();
+      close_resolver_ = nullptr;
+    }
+  }
+
+  void OnInvalidRefNode() {
+    parser_->AbortFragmentParser();
+    if (in_write_) {
+      return;
+    }
+    if (close_resolver_) {
+      close_resolver_->RejectWithDOMException(
+          DOMExceptionCode::kHierarchyRequestError,
+          "The ref_node is no longer a child of the target.");
+      close_resolver_ = nullptr;
+      return;
+    }
+    if (Controller() && script_state_->ContextIsValid()) {
+      ScriptState::Scope scope(script_state_);
+      Controller()->error(
+          script_state_,
+          ScriptValue(script_state_->GetIsolate(),
+                      V8ThrowDOMException::CreateOrEmpty(
+                          script_state_->GetIsolate(),
+                          DOMExceptionCode::kHierarchyRequestError,
+                          "The ref_node is no longer a child of the target.")));
+    }
+  }
+
   // Append(), Finish() and StopParsing() are only exposed through the
   // DocumentParser interface.
   DocumentParser& Parser() { return *parser_; }
 
+  Member<ScriptState> script_state_;
   Member<HTMLDocumentParser> parser_;
   Member<ParserRootInsertionPoint> root_insertion_point_;
+  Member<ScriptPromiseResolver<IDLUndefined>> close_resolver_;
+  bool in_write_ = false;
 };
 }  // namespace
 
@@ -222,7 +264,9 @@ WritableStream* HTMLStream::Create(ScriptState* script_state,
 
   return WritableStream::CreateWithCountQueueingStrategy(
       script_state,
-      MakeGarbageCollected<HTMLSink>(parser, root_insertion_point), 1);
+      MakeGarbageCollected<HTMLSink>(script_state, parser,
+                                     root_insertion_point),
+      1);
 }
 
 }  // namespace blink

@@ -90,6 +90,33 @@ class CORE_EXPORT ParserRootInsertionPoint
  public:
   ParserRootInsertionPoint(ContainerNode& target, Node* ref_node);
 
+  void SetInvalidRefNodeCallback(base::OnceClosure callback) {
+    invalid_ref_node_callback_ = std::move(callback);
+  }
+
+  // https://html.spec.whatwg.org/C/#appropriate-place-for-inserting-a-node
+  // Checks that `ref_node` is still a child of `target`. If not, runs the
+  // invalid reference child steps (`invalid_ref_node_callback_`) and returns
+  // false.
+  bool CheckValid() {
+    if (invalid_ref_node_ || aborted_) {
+      return false;
+    }
+    if (ref_node && ref_node->parentNode() != target) {
+      invalid_ref_node_ = true;
+      aborted_ = true;
+      if (invalid_ref_node_callback_) {
+        std::move(invalid_ref_node_callback_).Run();
+      }
+      return false;
+    }
+    return true;
+  }
+
+  bool HasInvalidRefNode() const { return invalid_ref_node_; }
+  void Abort() { aborted_ = true; }
+  bool IsAborted() const { return aborted_; }
+
   void Trace(Visitor* visitor) const {
     visitor->Trace(target);
     visitor->Trace(ref_node);
@@ -97,6 +124,11 @@ class CORE_EXPORT ParserRootInsertionPoint
 
   Member<ContainerNode> target;
   Member<Node> ref_node;
+
+ private:
+  bool invalid_ref_node_ = false;
+  bool aborted_ = false;
+  base::OnceClosure invalid_ref_node_callback_;
 };
 
 class CORE_EXPORT HTMLDocumentParser : public ScriptableDocumentParser,
@@ -178,10 +210,13 @@ class CORE_EXPORT HTMLDocumentParser : public ScriptableDocumentParser,
   // Stops and detaches a fragment parser that is fed by an HTMLStream. If the
   // parser is currently running (e.g. the abort comes from a streamed inline
   // script or a custom element reaction while the parser resumes after a
-  // parser-blocking script), the abort is deferred until the current run
-  // returns, so that the rest of the current chunk is still parsed and the
-  // stack of open elements is not popped in the middle of inserting a node.
+  // parser-blocking script, or from invalid reference child steps), the abort
+  // is deferred until the current run returns, so that the stack of open
+  // elements is not popped in the middle of processing a token.
   void AbortFragmentParser();
+  bool IsFragmentParserAbortRequested() const {
+    return fragment_parser_abort_requested_;
+  }
 
   void SetCloseCallback(base::OnceClosure callback);
 
@@ -237,7 +272,7 @@ class CORE_EXPORT HTMLDocumentParser : public ScriptableDocumentParser,
   // execute script.
   ALWAYS_INLINE NextTokenStatus
   CanTakeNextToken(base::TimeDelta& time_executing_script) {
-    if (IsStopped()) {
+    if (IsStopped() || fragment_parser_abort_requested_) {
       return kNoTokens;
     }
 
@@ -252,7 +287,9 @@ class CORE_EXPORT HTMLDocumentParser : public ScriptableDocumentParser,
       RunScriptsForPausedTreeBuilder();
       time_executing_script += timer.Elapsed();
     }
-    return (IsStopped() || IsPaused()) ? kNoTokens : kHaveTokensAfterScript;
+    return (IsStopped() || IsPaused() || fragment_parser_abort_requested_)
+               ? kNoTokens
+               : kHaveTokensAfterScript;
   }
   bool PumpTokenizer();
   void PumpTokenizerIfPossible();

@@ -74,7 +74,7 @@ class HTMLConstructionSite final {
 
    public:
     bool IsValid() const {
-      return !next_child || next_child->parentNode() == parent;
+      return parent && (!next_child || next_child->parentNode() == parent);
     }
 
     ContainerNode* parent = nullptr;

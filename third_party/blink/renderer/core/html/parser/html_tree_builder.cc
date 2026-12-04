@@ -601,6 +601,9 @@ void HTMLTreeBuilder::ProcessProcessingInstruction(AtomicHTMLToken* token) {
   }
   if (GetInsertionMode() == kInTableTextMode) {
     DefaultForInTableText();
+    if (parser_->IsFragmentParserAbortRequested()) {
+      return;
+    }
     ProcessProcessingInstruction(token);
     return;
   }
@@ -616,6 +619,9 @@ void HTMLTreeBuilder::ProcessDoctypeToken(AtomicHTMLToken* token) {
   }
   if (GetInsertionMode() == kInTableTextMode) {
     DefaultForInTableText();
+    if (parser_->IsFragmentParserAbortRequested()) {
+      return;
+    }
     ProcessDoctypeToken(token);
     return;
   }
@@ -1720,6 +1726,9 @@ void HTMLTreeBuilder::ProcessStartTag(AtomicHTMLToken* token) {
       break;
     case kInTableTextMode:
       DefaultForInTableText();
+      if (parser_->IsFragmentParserAbortRequested()) {
+        return;
+      }
       ProcessStartTag(token);
       break;
     case kTextMode:
@@ -2022,7 +2031,8 @@ void HTMLTreeBuilder::CallTheAdoptionAgency(AtomicHTMLToken* token) {
     if (last_node) {
       tree_.InsertAlreadyParsedChild(common_ancestor, last_node);
     }
-    if (!tree_.OpenElements()->Contains(formatting_element) ||
+    if (parser_->IsFragmentParserAbortRequested() ||
+        !tree_.OpenElements()->Contains(formatting_element) ||
         !tree_.OpenElements()->Contains(furthest_block->GetElement())) {
       return;
     }
@@ -2034,6 +2044,9 @@ void HTMLTreeBuilder::CallTheAdoptionAgency(AtomicHTMLToken* token) {
       if (item && tree_.CheckSanitizerAction(item->GetElement()) ==
                       Sanitizer::Action::kReplaceWithChildren) {
         tree_.FosterParentReplacedElement(item);
+        if (parser_->IsFragmentParserAbortRequested()) {
+          return;
+        }
       }
     }
     // 4.15
@@ -2692,6 +2705,9 @@ void HTMLTreeBuilder::ProcessEndTag(AtomicHTMLToken* token) {
       break;
     case kInTableTextMode:
       DefaultForInTableText();
+      if (parser_->IsFragmentParserAbortRequested()) {
+        return;
+      }
       ProcessEndTag(token);
       break;
     case kTemplateContentsMode:
@@ -2718,6 +2734,9 @@ void HTMLTreeBuilder::ProcessComment(AtomicHTMLToken* token) {
   }
   if (GetInsertionMode() == kInTableTextMode) {
     DefaultForInTableText();
+    if (parser_->IsFragmentParserAbortRequested()) {
+      return;
+    }
     ProcessComment(token);
     return;
   }
@@ -2970,6 +2989,9 @@ void HTMLTreeBuilder::ProcessEndOfFile(AtomicHTMLToken* token) {
       break;
     case kInTableTextMode:
       DefaultForInTableText();
+      if (parser_->IsFragmentParserAbortRequested()) {
+        return;
+      }
       ProcessEndOfFile(token);
       return;
     case kTextMode: {
