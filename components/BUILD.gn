@@ -243,6 +243,7 @@ test("components_unittests") {
     "//components/fcm:unit_tests",
     "//components/feature_engagement:unit_tests",
     "//components/filename_generation:unit_tests",
+    "//components/finch_object_sanitizer:unit_tests",
     "//components/gcm_driver:unit_tests",
     "//components/gcm_driver/crypto:unit_tests",
     "//components/google/core/common:unit_tests",
