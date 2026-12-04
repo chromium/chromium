@@ -16,19 +16,26 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/scoped_observation.h"
 #include "base/test/bind.h"
+#include "base/test/gtest_util.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 #include "build/build_config.h"
+#include "components/sharing_message/proto/actuator_downstream_message.pb.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/stream_transport/internal/client_session_starter.h"
 #include "components/stream_transport/internal/features.h"
+#include "components/stream_transport/internal/metrics_utils.h"
 #include "components/stream_transport/internal/proto/transport_messages.pb.h"
 #include "components/stream_transport/internal/session_stream_recorder.h"
 #include "components/stream_transport/internal/transport_channel_impl.h"
 #include "components/stream_transport/internal/transport_message_observer.h"
+#include "components/stream_transport/internal/transport_session_impl.h"
+#include "components/stream_transport/internal/transport_session_registry_impl.h"
 #include "components/stream_transport/internal/upstream_message_client/upstream_message_client.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/transport_channel.h"
@@ -54,7 +61,11 @@ namespace {
 
 class TransportServiceImplTest : public testing::Test {
  protected:
-  TransportServiceImplTest() : identity_test_env_(&test_url_loader_factory_) {
+  explicit TransportServiceImplTest(
+      base::test::TaskEnvironment::TimeSource time_source =
+          base::test::TaskEnvironment::TimeSource::SYSTEM_TIME)
+      : task_environment_(time_source),
+        identity_test_env_(&test_url_loader_factory_) {
     test_shared_url_loader_factory_ =
         base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
             &test_url_loader_factory_);
@@ -1091,6 +1102,355 @@ TEST_F(TransportServiceImplTest,
   ASSERT_FALSE(result.has_value());
   EXPECT_EQ(result.error(), StartClientSessionError::kChannelUnavailable);
   EXPECT_EQ(service->GetSession("session_reset_flush"), nullptr);
+}
+
+TEST_F(TransportServiceImplTest,
+       WakeSessionCreatesSessionAndSendsStartSessionAck) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+
+  std::unique_ptr<TransportServiceImpl> service =
+      CreateService(/*record_sessions=*/false);
+  auto* channel = static_cast<TransportChannelImpl*>(service->GetChannel());
+  ASSERT_NE(channel, nullptr);
+  RecordingUpstreamObserver observer;
+  base::ScopedObservation<TransportChannelImpl, TransportMessageObserver>
+      observation(&observer);
+  observation.Observe(channel);
+  base::HistogramTester histogram_tester;
+
+  TransportSession* session =
+      service->WakeSession("wake_session_1", InitIngressSource::kFcmPush);
+  ASSERT_NE(session, nullptr);
+  EXPECT_EQ(session->GetSessionId(), "wake_session_1");
+  EXPECT_EQ(service->GetSession("wake_session_1"), session);
+
+  histogram_tester.ExpectUniqueSample("StreamTransport.InitIngressSource",
+                                      InitIngressSource::kFcmPush, 1);
+  histogram_tester.ExpectUniqueSample(
+      "StreamTransport.Downstream.ControlCommand",
+      DownstreamControlCommand::kStartSession, 1);
+
+  ASSERT_EQ(observer.messages().size(), 1u);
+  EXPECT_EQ(observer.messages()[0].session_id(), "wake_session_1");
+  EXPECT_EQ(observer.messages()[0].client_sequence_number(), 1);
+  browser_actuator::ControlCommand parsed_ack;
+  ASSERT_TRUE(parsed_ack.ParseFromString(
+      observer.messages()[0].typed_payloads(0).proto_payload().value()));
+  EXPECT_TRUE(parsed_ack.has_start_session_ack());
+}
+
+class TransportServiceImplMockTimeTest : public TransportServiceImplTest {
+ protected:
+  TransportServiceImplMockTimeTest()
+      : TransportServiceImplTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+};
+
+TEST_F(TransportServiceImplMockTimeTest,
+       WakeSessionReturnsExistingSessionWithoutAckOrRefreshWhenActive) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+
+  std::unique_ptr<TransportServiceImpl> service =
+      CreateService(/*record_sessions=*/false);
+  auto* channel = static_cast<TransportChannelImpl*>(service->GetChannel());
+  ASSERT_NE(channel, nullptr);
+  RecordingUpstreamObserver observer;
+  base::ScopedObservation<TransportChannelImpl, TransportMessageObserver>
+      observation(&observer);
+  observation.Observe(channel);
+  base::HistogramTester histogram_tester;
+
+  TransportSession* first =
+      service->WakeSession("wake_dup", InitIngressSource::kUnspecified);
+  ASSERT_NE(first, nullptr);
+  ASSERT_EQ(observer.messages().size(), 1u);
+  EXPECT_EQ(observer.messages()[0].client_sequence_number(), 1);
+
+  // Advance below the idle TTL; waking again returns the existing session
+  // without emitting another `StartSessionAck` or refreshing activity.
+  const base::TimeDelta step = kTransportSessionIdleTimeout.Get() * 2 / 3;
+  task_environment_.FastForwardBy(step);
+  EXPECT_EQ(service->WakeSession("wake_dup", InitIngressSource::kUnspecified),
+            first);
+  ASSERT_EQ(observer.messages().size(), 1u);
+  histogram_tester.ExpectTotalCount("StreamTransport.InitIngressSource", 1);
+
+  // Advance another step so total elapsed time exceeds the idle TTL. Because
+  // the repeat wake did not refresh activity, the session is evicted and
+  // recreated as a fresh session.
+  task_environment_.FastForwardBy(step);
+  TransportSession* recreated =
+      service->WakeSession("wake_dup", InitIngressSource::kUnspecified);
+  ASSERT_NE(recreated, nullptr);
+  EXPECT_EQ(service->GetSession("wake_dup"), recreated);
+  ASSERT_EQ(observer.messages().size(), 2u);
+  EXPECT_EQ(observer.messages()[1].client_sequence_number(), 1);
+  browser_actuator::ControlCommand parsed_ack;
+  ASSERT_TRUE(parsed_ack.ParseFromString(
+      observer.messages()[1].typed_payloads(0).proto_payload().value()));
+  EXPECT_TRUE(parsed_ack.has_start_session_ack());
+  histogram_tester.ExpectTotalCount("StreamTransport.InitIngressSource", 2);
+}
+
+TEST_F(TransportServiceImplMockTimeTest,
+       WakeSessionEvictsExpiredIdleSessionAndRecreatesIt) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+
+  std::unique_ptr<TransportServiceImpl> service =
+      CreateService(/*record_sessions=*/false);
+  auto* channel = static_cast<TransportChannelImpl*>(service->GetChannel());
+  ASSERT_NE(channel, nullptr);
+  RecordingUpstreamObserver observer;
+  base::ScopedObservation<TransportChannelImpl, TransportMessageObserver>
+      observation(&observer);
+  observation.Observe(channel);
+  base::HistogramTester histogram_tester;
+
+  ASSERT_NE(service->WakeSession("wake_idle", InitIngressSource::kFcmPush),
+            nullptr);
+  ASSERT_EQ(observer.messages().size(), 1u);
+  EXPECT_EQ(observer.messages()[0].client_sequence_number(), 1);
+
+  // Advance past the default 30-minute idle timeout so the session expires.
+  task_environment_.FastForwardBy(kTransportSessionIdleTimeout.Get());
+
+  TransportSession* second =
+      service->WakeSession("wake_idle", InitIngressSource::kFcmPush);
+  ASSERT_NE(second, nullptr);
+  EXPECT_EQ(service->GetSession("wake_idle"), second);
+  histogram_tester.ExpectUniqueSample("StreamTransport.InitIngressSource",
+                                      InitIngressSource::kFcmPush, 2);
+
+  // The recreated session starts with a fresh client sequence number of 1.
+  ASSERT_EQ(observer.messages().size(), 2u);
+  EXPECT_EQ(observer.messages()[1].client_sequence_number(), 1);
+  browser_actuator::ControlCommand parsed_ack;
+  ASSERT_TRUE(parsed_ack.ParseFromString(
+      observer.messages()[1].typed_payloads(0).proto_payload().value()));
+  EXPECT_TRUE(parsed_ack.has_start_session_ack());
+}
+
+TEST_F(TransportServiceImplMockTimeTest,
+       WakeSessionWithAliasedSessionIdSafeAcrossIdleEviction) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+
+  std::unique_ptr<TransportServiceImpl> service =
+      CreateService(/*record_sessions=*/false);
+  TransportSession* existing =
+      service->CreateSession("wake_aliased_idle", InitIngressSource::kGlic);
+  ASSERT_NE(existing, nullptr);
+  const std::string_view aliased_id = existing->GetSessionId();
+
+  // Expire `existing`, then pass its own `GetSessionId()` `std::string_view`
+  // into `WakeSession()`. `EvictIdleSessions()` destroys `existing`, so
+  // `WakeSession()` must have copied the ID beforehand.
+  task_environment_.FastForwardBy(kTransportSessionIdleTimeout.Get());
+  TransportSession* session =
+      service->WakeSession(aliased_id, InitIngressSource::kGlic);
+  ASSERT_NE(session, nullptr);
+  EXPECT_EQ(session->GetSessionId(), "wake_aliased_idle");
+  EXPECT_EQ(service->GetSession("wake_aliased_idle"), session);
+}
+
+TEST_F(TransportServiceImplTest,
+       WakeSessionAcceptsMaxLengthAndPrintableAsciiBoundaries) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+
+  std::unique_ptr<TransportServiceImpl> service =
+      CreateService(/*record_sessions=*/false);
+
+  const std::string max_id(kMaxSessionIdLength, 'a');
+  TransportSession* max_session =
+      service->WakeSession(max_id, InitIngressSource::kUnspecified);
+  ASSERT_NE(max_session, nullptr);
+  EXPECT_EQ(service->GetSession(max_id), max_session);
+
+  TransportSession* boundary_session =
+      service->WakeSession("!~", InitIngressSource::kUnspecified);
+  ASSERT_NE(boundary_session, nullptr);
+  EXPECT_EQ(service->GetSession("!~"), boundary_session);
+}
+
+TEST_F(TransportServiceImplTest, WakeSessionRejectsInvalidSessionId) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+
+  std::unique_ptr<TransportServiceImpl> service =
+      CreateService(/*record_sessions=*/false);
+
+  const std::string too_long_id(kMaxSessionIdLength + 1, 'a');
+  for (std::string_view bad_id :
+       {std::string_view(""), std::string_view(too_long_id),
+        std::string_view("has space"), std::string_view("has\ttab"),
+        std::string_view("has\nnewline"),
+        std::string_view("has\x7f"
+                         "del"),
+        std::string_view("has\x80utf8")}) {
+    SCOPED_TRACE(bad_id);
+    EXPECT_EQ(service->WakeSession(bad_id, InitIngressSource::kUnspecified),
+              nullptr);
+  }
+}
+
+TEST_F(TransportServiceImplTest, WakeSessionFailsWhenChannelDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kBrowserActuatorChannelEnabled);
+  std::unique_ptr<TransportServiceImpl> disabled_service =
+      CreateService(/*record_sessions=*/false);
+  EXPECT_EQ(disabled_service->WakeSession("wake_disabled",
+                                          InitIngressSource::kUnspecified),
+            nullptr);
+}
+
+TEST_F(TransportServiceImplTest, WakeSessionFailsAfterShutdown) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+  std::unique_ptr<TransportServiceImpl> service =
+      CreateService(/*record_sessions=*/false);
+  service->Shutdown();
+  EXPECT_EQ(
+      service->WakeSession("wake_shutdown", InitIngressSource::kUnspecified),
+      nullptr);
+}
+
+TEST_F(TransportServiceImplTest, WakeSessionFailsWhenNotSignedIn) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+
+  signin::IdentityTestEnvironment signed_out_identity_env(
+      &test_url_loader_factory_);
+  TransportServiceConfig config;
+  config.watch_sessions_endpoint =
+      GURL("https://transport.test/v1:watchSessions");
+  config.send_session_message_endpoint =
+      GURL("https://transport.test/v1:sendSessionMessage");
+  TransportServiceImpl signed_out_service(
+      test_shared_url_loader_factory_,
+      signed_out_identity_env.identity_manager(), config);
+
+  EXPECT_EQ(signed_out_service.WakeSession("wake_signed_out",
+                                           InitIngressSource::kUnspecified),
+            nullptr);
+  EXPECT_EQ(signed_out_service.GetSession("wake_signed_out"), nullptr);
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  std::unique_ptr<TransportServiceImpl> cleared_service =
+      CreateService(/*record_sessions=*/false);
+  identity_test_env_.ClearPrimaryAccount();
+  EXPECT_EQ(cleared_service->WakeSession("wake_after_signout",
+                                         InitIngressSource::kUnspecified),
+            nullptr);
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+}
+
+TEST_F(TransportServiceImplTest, WakeSessionFailsWhenSessionLimitReached) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{kBrowserActuatorChannelEnabled, {}},
+       {kBrowserActuatorProtoStreamTransport,
+        {{kMaxTransportSessions.name, "1"}}}},
+      {});
+
+  std::unique_ptr<TransportServiceImpl> service =
+      CreateService(/*record_sessions=*/false);
+  TransportSession* existing =
+      service->CreateSession("active_1", InitIngressSource::kUnspecified);
+  ASSERT_NE(existing, nullptr);
+
+  EXPECT_EQ(
+      service->WakeSession("wake_overflow", InitIngressSource::kUnspecified),
+      nullptr);
+  EXPECT_EQ(service->GetSession("wake_overflow"), nullptr);
+
+  // Waking the already-active session remains idempotent at capacity.
+  EXPECT_EQ(service->WakeSession("active_1", InitIngressSource::kUnspecified),
+            existing);
+}
+
+TEST_F(TransportServiceImplTest,
+       WakeSessionHandlesSessionResetDuringRegistration) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+
+  std::unique_ptr<TransportServiceImpl> service =
+      CreateService(/*record_sessions=*/false);
+  TransportSessionRegistry* registry =
+      service->GetChannel()->GetSessionRegistry();
+  ASSERT_NE(registry, nullptr);
+
+  ResetOnSessionRegisteredObserver observer(&identity_test_env_,
+                                            "wake_reset_on_register");
+  base::ScopedObservation<TransportSessionRegistry,
+                          TransportSessionRegistry::Observer>
+      observation(&observer);
+  observation.Observe(registry);
+
+  EXPECT_EQ(service->WakeSession("wake_reset_on_register",
+                                 InitIngressSource::kUnspecified),
+            nullptr);
+  EXPECT_EQ(service->GetSession("wake_reset_on_register"), nullptr);
+}
+
+TEST_F(TransportServiceImplMockTimeTest,
+       WakeSessionReturnsExistingSessionAfterDownstreamStreamMessage) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+
+  std::unique_ptr<TransportServiceImpl> service =
+      CreateService(/*record_sessions=*/false);
+  auto* channel = static_cast<TransportChannelImpl*>(service->GetChannel());
+  ASSERT_NE(channel, nullptr);
+  RecordingUpstreamObserver observer;
+  base::ScopedObservation<TransportChannelImpl, TransportMessageObserver>
+      observation(&observer);
+  observation.Observe(channel);
+
+  TransportSession* first =
+      service->WakeSession("wake_stream", InitIngressSource::kGlic);
+  ASSERT_NE(first, nullptr);
+  ASSERT_EQ(observer.messages().size(), 1u);
+
+  // Deliver a downstream stream message (`sequence_number = 1`), setting
+  // `stream_message_seen_ = true` and advancing the sequencer past 0.
+  TransportSessionImpl* session_impl =
+      channel->session_registry()->GetSessionImpl("wake_stream");
+  ASSERT_NE(session_impl, nullptr);
+  browser_actuator::ActuatorDownstreamMessage downstream_msg;
+  downstream_msg.set_session_id("wake_stream");
+  downstream_msg.set_sequence_number(1);
+  ASSERT_TRUE(session_impl->ProcessDownstreamMessage(std::move(downstream_msg))
+                  .has_value());
+
+  // Advance below idle TTL and wake again: must return the existing session
+  // directly without invoking `OnWakeMessage()`, emitting another
+  // `StartSessionAck`, or refreshing `last_activity_time_`.
+  const base::TimeDelta step = kTransportSessionIdleTimeout.Get() * 2 / 3;
+  task_environment_.FastForwardBy(step);
+  EXPECT_EQ(service->WakeSession("wake_stream", InitIngressSource::kGlic),
+            first);
+  ASSERT_EQ(observer.messages().size(), 1u);
+
+  task_environment_.FastForwardBy(step);
+  channel->session_registry()->EvictIdleSessions();
+  EXPECT_EQ(service->GetSession("wake_stream"), nullptr);
+}
+
+using TransportServiceImplDeathTest = TransportServiceImplTest;
+
+TEST_F(TransportServiceImplDeathTest,
+       WakeSessionChecksAgainstLocalChromeIngest) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+
+  std::unique_ptr<TransportServiceImpl> service =
+      CreateService(/*record_sessions=*/false);
+  EXPECT_CHECK_DEATH(service->WakeSession(
+      "wake_client_ingress", InitIngressSource::kLocalChromeIngest));
 }
 
 }  // namespace

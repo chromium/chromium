@@ -5,12 +5,30 @@
 #ifndef COMPONENTS_STREAM_TRANSPORT_PUBLIC_COMMON_H_
 #define COMPONENTS_STREAM_TRANSPORT_PUBLIC_COMMON_H_
 
+#include <cstddef>
 #include <string_view>
 
 #include "base/check.h"
 #include "base/strings/string_util.h"
 
 namespace stream_transport {
+
+// Maximum length in bytes of a valid `session_id`.
+inline constexpr size_t kMaxSessionIdLength = 128;
+
+// Returns true if `session_id` is 1..`kMaxSessionIdLength` bytes of printable
+// non-whitespace ASCII (`0x21..0x7e`).
+inline bool IsValidSessionId(std::string_view session_id) {
+  if (session_id.empty() || session_id.size() > kMaxSessionIdLength) {
+    return false;
+  }
+  for (char ch : session_id) {
+    if (!base::IsAsciiPrintable(ch) || ch == ' ') {
+      return false;
+    }
+  }
+  return true;
+}
 
 // Prefix used on `google.protobuf.Any.type_url` values in transport envelopes.
 inline constexpr std::string_view kTypeUrlPrefix = "type.googleapis.com/";
@@ -111,7 +129,8 @@ enum class InitIngressSource {
   kFcmPush = 1,
   kWatchSessionsStream = 2,
   kLocalChromeIngest = 3,
-  kMaxValue = kLocalChromeIngest,
+  kGlic = 4,
+  kMaxValue = kGlic,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/stream_transport/enums.xml:StreamTransportSessionInitIngressSource)
 

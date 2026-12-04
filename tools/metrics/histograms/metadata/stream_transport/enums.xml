@@ -54,6 +54,7 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="FcmPush"/>
   <int value="2" label="WatchSessionsStream"/>
   <int value="3" label="LocalChromeIngest"/>
+  <int value="4" label="Glic"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/stream_transport/public/common.h:InitIngressSource) -->

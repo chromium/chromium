@@ -5,14 +5,17 @@
 #include "components/stream_transport/internal/transport_service_impl.h"
 
 #include <memory>
+#include <string>
 #include <string_view>
 #include <utility>
 
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/types/expected.h"
@@ -22,14 +25,18 @@
 #include "components/signin/public/identity_manager/primary_account_change_event.h"
 #include "components/stream_transport/internal/client_session_starter.h"
 #include "components/stream_transport/internal/features.h"
+#include "components/stream_transport/internal/proto/transport_messages.pb.h"
 #include "components/stream_transport/internal/session_stream_recorder.h"
 #include "components/stream_transport/internal/transport_channel_impl.h"
+#include "components/stream_transport/internal/transport_session_impl.h"
+#include "components/stream_transport/internal/transport_session_registry_impl.h"
 #include "components/stream_transport/internal/upstream_message_client/upstream_message_client.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/proto_stream/message_stream_client.h"
 #include "components/stream_transport/public/proto_stream/oauth_stream_connection_delegate.h"
 #include "components/stream_transport/public/proto_stream/stream_client.h"
 #include "components/stream_transport/public/proto_stream/stream_connection_delegate.h"
+#include "components/stream_transport/public/transport_session.h"
 #include "components/stream_transport/public/transport_session_registry.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
@@ -266,6 +273,58 @@ TransportSession* TransportServiceImpl::GetSession(
     return channel->GetSessionRegistry()->GetSession(session_id);
   }
   return nullptr;
+}
+
+TransportSession* TransportServiceImpl::WakeSession(
+    std::string_view session_id,
+    InitIngressSource ingress_source) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK_NE(ingress_source, InitIngressSource::kLocalChromeIngest);
+  if (!IsValidSessionId(session_id)) {
+    return nullptr;
+  }
+  // Copy `session_id` before `EvictIdleSessions()` so callers aliasing an
+  // existing `TransportSession::GetSessionId()` view stay valid across
+  // eviction.
+  const std::string owned_session_id(session_id);
+  auto has_ready_channel_and_account = [this]() {
+    if (!channel_) {
+      return false;
+    }
+    const signin::IdentityManager* identity_manager =
+        identity_manager_observation_.GetSource();
+    return identity_manager &&
+           identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin);
+  };
+  if (!has_ready_channel_and_account()) {
+    return nullptr;
+  }
+  channel_->session_registry()->EvictIdleSessions();
+  if (!has_ready_channel_and_account()) {
+    return nullptr;
+  }
+  auto is_session_registered =
+      [this, &owned_session_id](const TransportSessionImpl* session) {
+        return session && channel_ &&
+               channel_->session_registry()->GetSessionImpl(owned_session_id) ==
+                   session;
+      };
+  if (TransportSessionImpl* existing_session =
+          channel_->session_registry()->GetSessionImpl(owned_session_id)) {
+    return existing_session;
+  }
+  TransportSessionImpl* session = channel_->session_registry()->CreateSession(
+      owned_session_id, ingress_source);
+  if (!is_session_registered(session)) {
+    return nullptr;
+  }
+  base::WeakPtr<TransportSessionImpl> weak_session = session->GetWeakPtr();
+  browser_actuator::ControlCommand command;
+  command.mutable_start_session();
+  weak_session->OnWakeMessage(PayloadType::kControl,
+                              command.SerializeAsString());
+  return is_session_registered(weak_session.get()) ? weak_session.get()
+                                                   : nullptr;
 }
 
 TransportSession* TransportServiceImpl::StartClientSession(

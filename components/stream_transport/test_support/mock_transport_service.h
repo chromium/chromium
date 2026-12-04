@@ -33,6 +33,10 @@ class MockTransportService : public TransportService {
               (std::string_view session_id),
               (override));
   MOCK_METHOD(TransportSession*,
+              WakeSession,
+              (std::string_view session_id, InitIngressSource ingress_source),
+              (override));
+  MOCK_METHOD(TransportSession*,
               StartClientSession,
               (std::string_view session_id,
                PayloadType payload_type,

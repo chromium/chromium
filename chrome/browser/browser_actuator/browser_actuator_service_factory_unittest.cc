@@ -83,6 +83,11 @@ class RecordingTransportService : public stream_transport::TransportService {
       std::string_view session_id) override {
     return nullptr;
   }
+  stream_transport::TransportSession* WakeSession(
+      std::string_view session_id,
+      stream_transport::InitIngressSource ingress_source) override {
+    return nullptr;
+  }
   stream_transport::SessionStreamRecorderFactory* GetStreamRecorderFactory()
       override {
     return nullptr;

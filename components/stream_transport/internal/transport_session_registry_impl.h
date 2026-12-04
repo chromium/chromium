@@ -18,6 +18,7 @@
 #include "base/sequence_checker.h"
 #include "base/thread_annotations.h"
 #include "components/stream_transport/internal/transport_session_impl.h"
+#include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/transport_session_registry.h"
 
 namespace stream_transport {
@@ -30,7 +31,8 @@ class TransportSessionRegistryImpl : public TransportSessionRegistry {
  public:
   // Maximum length in bytes of a valid `session_id` accepted by
   // `CreateSession()`.
-  static constexpr size_t kMaxSessionIdLength = 128;
+  static constexpr size_t kMaxSessionIdLength =
+      stream_transport::kMaxSessionIdLength;
 
   // `on_downstream_message` is handed to every session this registry creates.
   // See TransportSessionImpl::DownstreamMessageCallback.
@@ -63,6 +65,9 @@ class TransportSessionRegistryImpl : public TransportSessionRegistry {
   TransportSessionImpl* GetSessionImpl(std::string_view session_id);
   std::vector<TransportSessionImpl*> GetAllSessionImpls();
 
+  // Evicts sessions that have been idle longer than the configured timeout.
+  void EvictIdleSessions();
+
   // Clears all active sessions from the sessions_ map.
   void Clear();
 
@@ -72,9 +77,6 @@ class TransportSessionRegistryImpl : public TransportSessionRegistry {
 
  private:
   SEQUENCE_CHECKER(sequence_checker_);
-
-  // Evicts sessions that have been idle longer than the configured timeout.
-  void EvictIdleSessions();
 
   base::WeakPtr<TransportChannel> channel_;
   const size_t max_concurrent_sessions_;

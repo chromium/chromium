@@ -51,6 +51,8 @@ class TransportServiceImpl : public TransportService,
   TransportSession* CreateSession(std::string_view session_id,
                                   InitIngressSource ingress_source) override;
   TransportSession* GetSession(std::string_view session_id) override;
+  TransportSession* WakeSession(std::string_view session_id,
+                                InitIngressSource ingress_source) override;
   TransportSession* StartClientSession(
       std::string_view session_id,
       PayloadType payload_type,

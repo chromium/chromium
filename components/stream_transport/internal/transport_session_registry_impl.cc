@@ -18,6 +18,7 @@
 #include "components/stream_transport/internal/features.h"
 #include "components/stream_transport/internal/metrics_utils.h"
 #include "components/stream_transport/internal/transport_session_impl.h"
+#include "components/stream_transport/public/common.h"
 
 namespace stream_transport {
 namespace {
@@ -129,7 +130,7 @@ void TransportSessionRegistryImpl::EvictIdleSessions() {
 bool TransportSessionRegistryImpl::CanCreateSession(
     std::string_view session_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (session_id.empty() || session_id.size() > kMaxSessionIdLength) {
+  if (!IsValidSessionId(session_id)) {
     return false;
   }
   EvictIdleSessions();
@@ -143,8 +144,8 @@ TransportSessionImpl* TransportSessionRegistryImpl::CreateSession(
     std::string_view session_id,
     InitIngressSource ingress_source) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (session_id.empty() || session_id.size() > kMaxSessionIdLength) {
-    DLOG(WARNING) << "Rejecting CreateSession with invalid session_id length ("
+  if (!IsValidSessionId(session_id)) {
+    DLOG(WARNING) << "Rejecting CreateSession with invalid session_id (length="
                   << session_id.size() << ")";
     return nullptr;
   }

@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "base/memory/weak_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -339,6 +340,8 @@ TEST(TransportSessionRegistryImplTest,
   ASSERT_NE(registry.CreateSession("session_local",
                                    InitIngressSource::kLocalChromeIngest),
             nullptr);
+  ASSERT_NE(registry.CreateSession("session_glic", InitIngressSource::kGlic),
+            nullptr);
   ASSERT_NE(registry.CreateSession("session_unspecified",
                                    InitIngressSource::kUnspecified),
             nullptr);
@@ -351,8 +354,10 @@ TEST(TransportSessionRegistryImplTest,
   histogram_tester.ExpectBucketCount("StreamTransport.InitIngressSource",
                                      InitIngressSource::kLocalChromeIngest, 1);
   histogram_tester.ExpectBucketCount("StreamTransport.InitIngressSource",
+                                     InitIngressSource::kGlic, 1);
+  histogram_tester.ExpectBucketCount("StreamTransport.InitIngressSource",
                                      InitIngressSource::kUnspecified, 1);
-  histogram_tester.ExpectTotalCount("StreamTransport.InitIngressSource", 4);
+  histogram_tester.ExpectTotalCount("StreamTransport.InitIngressSource", 5);
 }
 
 // Verifies that a duplicate `CreateSession()` or a `GetSession()` lookup for an
@@ -584,6 +589,29 @@ TEST(TransportSessionRegistryImplTest, CanCreateSessionValidatesIdAndLimit) {
   EXPECT_FALSE(registry.CanCreateSession("session_1"));
   // Capacity reached is rejected.
   EXPECT_FALSE(registry.CanCreateSession("session_2"));
+}
+
+TEST(TransportSessionRegistryImplTest,
+     RejectsWhitespaceAndNonPrintableAsciiSessionId) {
+  MockTransportChannel channel;
+  TransportSessionRegistryImpl registry(channel.GetWeakPtr());
+
+  for (std::string_view bad_id :
+       {std::string_view("has space"), std::string_view("has\ttab"),
+        std::string_view("has\nnewline"),
+        std::string_view("has\x7f"
+                         "del"),
+        std::string_view("has\x80utf8")}) {
+    EXPECT_FALSE(IsValidSessionId(bad_id));
+    EXPECT_FALSE(registry.CanCreateSession(bad_id));
+    EXPECT_EQ(registry.CreateSession(bad_id, InitIngressSource::kUnspecified),
+              nullptr);
+  }
+
+  EXPECT_TRUE(IsValidSessionId("!~"));
+  EXPECT_TRUE(registry.CanCreateSession("!~"));
+  EXPECT_NE(registry.CreateSession("!~", InitIngressSource::kUnspecified),
+            nullptr);
 }
 
 TEST(TransportSessionRegistryImplTest,

@@ -70,15 +70,42 @@ class TransportService : public KeyedService {
   // `kBrowserActuatorChannelEnabled`.
   virtual TransportChannel* GetChannel() = 0;
 
-  // Creates a new session for `session_id`. Returns nullptr if there is no
-  // channel, the session already exists, or the session cannot be created.
+  // Legacy low-level entry point for creating a session (used by FCM push).
+  // Returns nullptr if there is no channel, the session already exists, or the
+  // session cannot be created.
+  // TODO(crbug.com/582815776): Migrate FCM onto `WakeSession()` and retire
+  // `CreateSession()`.
   virtual TransportSession* CreateSession(std::string_view session_id,
                                           InitIngressSource ingress_source) = 0;
 
   // Returns the session for `session_id`, or nullptr if there is none.
   virtual TransportSession* GetSession(std::string_view session_id) = 0;
 
-  // Starts a client-initiated session.
+  // Attaches a server-initiated session synchronously (joining `WatchSessions`
+  // immediately and emitting `StartSessionAck`).
+  //
+  // Validates `session_id` (1..128 printable non-whitespace ASCII bytes),
+  // verifies channel availability and a signed-in primary account, and evicts
+  // expired idle sessions before looking up `session_id`. If an active session
+  // already exists, returns it without emitting another `StartSessionAck` or
+  // refreshing its idle timeout. Otherwise checks active session capacity,
+  // creates a new session attributed to `ingress_source`, and dispatches
+  // `ControlCommand::StartSession` (which emits `StartSessionAck`).
+  //
+  // `ingress_source` must not be `InitIngressSource::kLocalChromeIngest`,
+  // which is reserved for client-initiated sessions via
+  // `StartClientSession()`.
+  //
+  // Returns the active or newly created `TransportSession*` (owned by
+  // `TransportService`), or `nullptr` if `session_id` is invalid, no signed-in
+  // primary account or channel is available, the active session limit is
+  // reached, or a re-entrant callback destroys the session or channel.
+  virtual TransportSession* WakeSession(std::string_view session_id,
+                                        InitIngressSource ingress_source) = 0;
+
+  // Starts a client-initiated session asynchronously (waits for sequence-1 HTTP
+  // 2xx acknowledgement before registering the session and joining
+  // `WatchSessions`).
   //
   // Synchronously returns a pending `TransportSession*` handle while
   // dispatching `message` upstream as client sequence 1, or returns `nullptr`
