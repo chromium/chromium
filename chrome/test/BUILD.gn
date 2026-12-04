@@ -2534,6 +2534,7 @@ test("unit_tests") {
     "//chrome/browser/accessibility:unit_tests",
     "//chrome/browser/actor:unit_tests",
     "//chrome/browser/actor/task_ui:unit_tests",
+    "//chrome/browser/actor/task_ui/test:unit_tests",
     "//chrome/browser/actor/ui:unit_tests",
     "//chrome/browser/apps:unit_tests",
     "//chrome/browser/autocomplete:unit_tests",

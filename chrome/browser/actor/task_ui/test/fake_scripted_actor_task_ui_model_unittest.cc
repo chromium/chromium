@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/actor/task_ui/scripted_actor_task_ui_model.h"
+#include "chrome/browser/actor/task_ui/test/fake_scripted_actor_task_ui_model.h"
 
 #include <memory>
 #include <optional>
@@ -26,9 +26,9 @@ using Lifecycle = ActorTaskUiModel::Lifecycle;
 using TaskUiId = ActorTaskUiModel::TaskUiId;
 using TaskView = ActorTaskUiModel::TaskView;
 using UserRequest = ActorTaskUiModel::UserRequest;
-using StartMode = ScriptedActorTaskUiModel::StartMode;
-using Step = ScriptedActorTaskUiModel::Step;
-using TaskScript = ScriptedActorTaskUiModel::TaskScript;
+using StartMode = FakeScriptedActorTaskUiModel::StartMode;
+using Step = FakeScriptedActorTaskUiModel::Step;
+using TaskScript = FakeScriptedActorTaskUiModel::TaskScript;
 
 class RecordingObserver : public ActorTaskUiModel::Observer {
  public:
@@ -42,7 +42,7 @@ class RecordingObserver : public ActorTaskUiModel::Observer {
 class DestroyOnUpdateObserver : public ActorTaskUiModel::Observer {
  public:
   explicit DestroyOnUpdateObserver(
-      std::unique_ptr<ScriptedActorTaskUiModel>& model)
+      std::unique_ptr<FakeScriptedActorTaskUiModel>& model)
       : model_(model) {}
 
   void OnTaskUpdated(const TaskView& task) override {
@@ -54,16 +54,16 @@ class DestroyOnUpdateObserver : public ActorTaskUiModel::Observer {
   int update_count = 0;
 
  private:
-  const raw_ref<std::unique_ptr<ScriptedActorTaskUiModel>> model_;
+  const raw_ref<std::unique_ptr<FakeScriptedActorTaskUiModel>> model_;
 };
 
-class ScriptedActorTaskUiModelTest : public testing::Test {
+class FakeScriptedActorTaskUiModelTest : public testing::Test {
  protected:
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
 };
 
-TEST_F(ScriptedActorTaskUiModelTest, StopCancelsTaskAndStopsScript) {
+TEST_F(FakeScriptedActorTaskUiModelTest, StopCancelsTaskAndStopsScript) {
   TaskScript script;
   script.initial_task.lifecycle = Lifecycle::kRunning;
   script.initial_task.allowed_controls =
@@ -73,7 +73,7 @@ TEST_F(ScriptedActorTaskUiModelTest, StopCancelsTaskAndStopsScript) {
       Step::SetLifecycle(Lifecycle::kSucceeded, base::Seconds(2)),
   };
 
-  ScriptedActorTaskUiModel model({std::move(script)});
+  FakeScriptedActorTaskUiModel model({std::move(script)});
   RecordingObserver observer;
   base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
       observation(&observer);
@@ -88,7 +88,8 @@ TEST_F(ScriptedActorTaskUiModelTest, StopCancelsTaskAndStopsScript) {
   EXPECT_TRUE(observer.updated[0].worklog.empty());
 }
 
-TEST_F(ScriptedActorTaskUiModelTest, PauseAndResumeSuspendAndContinueScript) {
+TEST_F(FakeScriptedActorTaskUiModelTest,
+       PauseAndResumeSuspendAndContinueScript) {
   TaskScript script;
   script.initial_task.lifecycle = Lifecycle::kRunning;
   script.initial_task.allowed_controls =
@@ -98,7 +99,7 @@ TEST_F(ScriptedActorTaskUiModelTest, PauseAndResumeSuspendAndContinueScript) {
       Step::Finish(Lifecycle::kSucceeded, "ok", base::Seconds(2)),
   };
 
-  ScriptedActorTaskUiModel model({std::move(script)});
+  FakeScriptedActorTaskUiModel model({std::move(script)});
   TaskUiId id = model.GetTasks()[0].id;
 
   // Pause before Step 1 fires.
@@ -123,7 +124,7 @@ TEST_F(ScriptedActorTaskUiModelTest, PauseAndResumeSuspendAndContinueScript) {
   EXPECT_EQ(model.GetTask(id)->worklog[0].text, "Step 1");
 }
 
-TEST_F(ScriptedActorTaskUiModelTest,
+TEST_F(FakeScriptedActorTaskUiModelTest,
        TakeOverAndResumeSuspendAndContinueScript) {
   TaskScript script;
   script.initial_task.lifecycle = Lifecycle::kRunning;
@@ -136,7 +137,7 @@ TEST_F(ScriptedActorTaskUiModelTest,
       Step::SetLifecycle(Lifecycle::kSucceeded, base::Seconds(1)),
   };
 
-  ScriptedActorTaskUiModel model({std::move(script)});
+  FakeScriptedActorTaskUiModel model({std::move(script)});
   TaskUiId id = model.GetTasks()[0].id;
 
   task_environment_.FastForwardBy(base::Seconds(1));
@@ -157,7 +158,7 @@ TEST_F(ScriptedActorTaskUiModelTest,
   EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kSucceeded);
 }
 
-TEST_F(ScriptedActorTaskUiModelTest, ScriptedPauseStepWaitsForResume) {
+TEST_F(FakeScriptedActorTaskUiModelTest, ScriptedPauseStepWaitsForResume) {
   TaskScript script;
   script.initial_task.lifecycle = Lifecycle::kRunning;
   script.initial_task.allowed_controls =
@@ -167,7 +168,7 @@ TEST_F(ScriptedActorTaskUiModelTest, ScriptedPauseStepWaitsForResume) {
       Step::Finish(Lifecycle::kSucceeded, "ok", base::Seconds(1)),
   };
 
-  ScriptedActorTaskUiModel model({std::move(script)});
+  FakeScriptedActorTaskUiModel model({std::move(script)});
   TaskUiId id = model.GetTasks()[0].id;
 
   task_environment_.FastForwardBy(base::Seconds(1));
@@ -182,7 +183,7 @@ TEST_F(ScriptedActorTaskUiModelTest, ScriptedPauseStepWaitsForResume) {
   EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kSucceeded);
 }
 
-TEST_F(ScriptedActorTaskUiModelTest, ScriptStepTiming) {
+TEST_F(FakeScriptedActorTaskUiModelTest, ScriptStepTiming) {
   TaskScript script;
   script.initial_task.caller_id = "timed";
   script.initial_task.lifecycle = Lifecycle::kStarting;
@@ -191,7 +192,7 @@ TEST_F(ScriptedActorTaskUiModelTest, ScriptStepTiming) {
       Step::Finish(Lifecycle::kSucceeded, "ok", base::Seconds(1)),
   };
 
-  ScriptedActorTaskUiModel model;
+  FakeScriptedActorTaskUiModel model;
   RecordingObserver observer;
   base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
       observation(&observer);
@@ -211,9 +212,10 @@ TEST_F(ScriptedActorTaskUiModelTest, ScriptStepTiming) {
   EXPECT_EQ(model.GetTask(id)->outcome_code, "ok");
 }
 
-TEST_F(ScriptedActorTaskUiModelTest, StartModeOnFirstObserverDefersPlayback) {
-  ScriptedActorTaskUiModel model(
-      *ScriptedActorTaskUiModel::GetScenario("success"),
+TEST_F(FakeScriptedActorTaskUiModelTest,
+       StartModeOnFirstObserverDefersPlayback) {
+  FakeScriptedActorTaskUiModel model(
+      *FakeScriptedActorTaskUiModel::GetScenario("success"),
       StartMode::kOnFirstObserver);
 
   // Even after a long delay before any observer attaches, playback has not
@@ -240,7 +242,7 @@ TEST_F(ScriptedActorTaskUiModelTest, StartModeOnFirstObserverDefersPlayback) {
   EXPECT_EQ(model.GetTasks()[0].lifecycle, Lifecycle::kSucceeded);
 }
 
-TEST_F(ScriptedActorTaskUiModelTest,
+TEST_F(FakeScriptedActorTaskUiModelTest,
        StartScenarioCancelsPendingStepsAndQueuedControls) {
   constexpr TaskUiId kExplicitId(42);
 
@@ -253,7 +255,7 @@ TEST_F(ScriptedActorTaskUiModelTest,
       Step::AppendWorklog("Stale step", base::Seconds(2)),
   };
 
-  ScriptedActorTaskUiModel model;
+  FakeScriptedActorTaskUiModel model;
   RecordingObserver observer;
   base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
       observation(&observer);
@@ -288,7 +290,7 @@ TEST_F(ScriptedActorTaskUiModelTest,
                            testing::Field(&TaskView::caller_id, "fresh")));
 }
 
-TEST_F(ScriptedActorTaskUiModelTest,
+TEST_F(FakeScriptedActorTaskUiModelTest,
        DestroyModelInsideScenarioStepCallbackIsSafe) {
   TaskScript script;
   script.initial_task.lifecycle = Lifecycle::kRunning;
@@ -297,7 +299,7 @@ TEST_F(ScriptedActorTaskUiModelTest,
       Step::SetLifecycle(Lifecycle::kSucceeded, base::Seconds(1)),
   };
 
-  auto model = std::make_unique<ScriptedActorTaskUiModel>();
+  auto model = std::make_unique<FakeScriptedActorTaskUiModel>();
   DestroyOnUpdateObserver destroying_observer(model);
   RecordingObserver second_observer;
   model->StartScenario({std::move(script)});
@@ -312,7 +314,8 @@ TEST_F(ScriptedActorTaskUiModelTest,
   EXPECT_EQ(model, nullptr);
 }
 
-TEST_F(ScriptedActorTaskUiModelTest, DestroyModelInsideResumeCallbackIsSafe) {
+TEST_F(FakeScriptedActorTaskUiModelTest,
+       DestroyModelInsideResumeCallbackIsSafe) {
   TaskScript script;
   script.initial_task.lifecycle = Lifecycle::kPaused;
   script.initial_task.allowed_controls =
@@ -321,7 +324,7 @@ TEST_F(ScriptedActorTaskUiModelTest, DestroyModelInsideResumeCallbackIsSafe) {
       Step::AppendWorklog("Should not run after destroy", base::Seconds(1)),
   };
 
-  auto model = std::make_unique<ScriptedActorTaskUiModel>();
+  auto model = std::make_unique<FakeScriptedActorTaskUiModel>();
   DestroyOnUpdateObserver destroying_observer(model);
   RecordingObserver second_observer;
   model->StartScenario({std::move(script)});
@@ -337,20 +340,21 @@ TEST_F(ScriptedActorTaskUiModelTest, DestroyModelInsideResumeCallbackIsSafe) {
   EXPECT_EQ(model, nullptr);
 }
 
-TEST_F(ScriptedActorTaskUiModelTest, UnknownScenarioLeavesModelUnchanged) {
+TEST_F(FakeScriptedActorTaskUiModelTest, UnknownScenarioLeavesModelUnchanged) {
   TaskScript script;
   script.initial_task.caller_id = "existing";
-  ScriptedActorTaskUiModel model({std::move(script)});
+  FakeScriptedActorTaskUiModel model({std::move(script)});
   TaskUiId id = model.GetTasks()[0].id;
 
   EXPECT_FALSE(
-      ScriptedActorTaskUiModel::GetScenario("does-not-exist").has_value());
+      FakeScriptedActorTaskUiModel::GetScenario("does-not-exist").has_value());
   EXPECT_FALSE(model.StartNamedScenario("does-not-exist"));
   EXPECT_TRUE(model.GetTask(id).has_value());
 }
 
-TEST_F(ScriptedActorTaskUiModelTest, StartFailedTransitionsDirectlyToFailed) {
-  ScriptedActorTaskUiModel model;
+TEST_F(FakeScriptedActorTaskUiModelTest,
+       StartFailedTransitionsDirectlyToFailed) {
+  FakeScriptedActorTaskUiModel model;
   RecordingObserver observer;
   base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
       observation(&observer);
@@ -370,7 +374,7 @@ TEST_F(ScriptedActorTaskUiModelTest, StartFailedTransitionsDirectlyToFailed) {
   EXPECT_TRUE(observer.updated[1].allowed_controls.empty());
 }
 
-TEST_F(ScriptedActorTaskUiModelTest, AllNamedScenariosRunToTerminalStates) {
+TEST_F(FakeScriptedActorTaskUiModelTest, AllNamedScenariosRunToTerminalStates) {
   struct ExpectedTaskOutcome {
     Lifecycle lifecycle;
     std::string_view outcome_code;
@@ -399,12 +403,12 @@ TEST_F(ScriptedActorTaskUiModelTest, AllNamedScenariosRunToTerminalStates) {
   };
 
   std::vector<std::string_view> names =
-      ScriptedActorTaskUiModel::GetScenarioNames();
+      FakeScriptedActorTaskUiModel::GetScenarioNames();
   ASSERT_EQ(names.size(), kExpected.size());
 
   for (const ExpectedScenario& expected : kExpected) {
     SCOPED_TRACE(expected.name);
-    ScriptedActorTaskUiModel model;
+    FakeScriptedActorTaskUiModel model;
     ASSERT_TRUE(model.StartNamedScenario(expected.name));
     ASSERT_FALSE(model.GetTasks().empty());
 

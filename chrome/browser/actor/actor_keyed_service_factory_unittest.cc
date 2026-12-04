@@ -17,7 +17,7 @@
 #include "base/scoped_observation.h"
 #include "base/test/scoped_command_line.h"
 #include "base/time/time.h"
-#include "chrome/browser/actor/task_ui/scripted_actor_task_ui_model.h"  // nogncheck
+#include "chrome/browser/actor/task_ui/test/fake_scripted_actor_task_ui_model.h"  // nogncheck
 #endif
 
 namespace actor {

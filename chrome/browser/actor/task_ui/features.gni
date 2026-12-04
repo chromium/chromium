@@ -4,7 +4,7 @@
 
 declare_args() {
   # Enables --actor-task-ui-fake-scenario=<name> to wire
-  # ScriptedActorTaskUiModel into ActorKeyedService for local UI development
+  # FakeScriptedActorTaskUiModel into ActorKeyedService for local UI development
   # without a server.
   enable_actor_task_ui_fake_scenario = !is_official_build
 }

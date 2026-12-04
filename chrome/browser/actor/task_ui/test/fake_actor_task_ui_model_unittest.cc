@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/actor/task_ui/fake_actor_task_ui_model.h"
+#include "chrome/browser/actor/task_ui/test/fake_actor_task_ui_model.h"
 
 #include <memory>
 #include <optional>

@@ -23,7 +23,7 @@
 #include "base/command_line.h"
 #include "base/logging.h"
 #include "base/strings/string_util.h"
-#include "chrome/browser/actor/task_ui/scripted_actor_task_ui_model.h"  // nogncheck
+#include "chrome/browser/actor/task_ui/test/fake_scripted_actor_task_ui_model.h"  // nogncheck
 #endif
 
 namespace actor {
@@ -73,19 +73,19 @@ ActorKeyedServiceFactory::BuildServiceInstanceForBrowserContext(
   if (command_line->HasSwitch(kActorTaskUiFakeScenarioSwitch)) {
     const std::string scenario_name =
         command_line->GetSwitchValueASCII(kActorTaskUiFakeScenarioSwitch);
-    std::optional<ScriptedActorTaskUiModel::Scenario> scenario =
-        ScriptedActorTaskUiModel::GetScenario(scenario_name);
+    std::optional<FakeScriptedActorTaskUiModel::Scenario> scenario =
+        FakeScriptedActorTaskUiModel::GetScenario(scenario_name);
     if (scenario.has_value()) {
       service->SetActorTaskUiModel(
           base::PassKey<ActorKeyedServiceFactory>(),
-          std::make_unique<ScriptedActorTaskUiModel>(
+          std::make_unique<FakeScriptedActorTaskUiModel>(
               std::move(*scenario),
-              ScriptedActorTaskUiModel::StartMode::kOnFirstObserver));
+              FakeScriptedActorTaskUiModel::StartMode::kOnFirstObserver));
     } else {
       LOG(ERROR) << "Unknown --" << kActorTaskUiFakeScenarioSwitch
                  << " value: '" << scenario_name << "'. Valid scenarios: "
                  << base::JoinString(
-                        ScriptedActorTaskUiModel::GetScenarioNames(), ", ");
+                        FakeScriptedActorTaskUiModel::GetScenarioNames(), ", ");
     }
   }
 #endif

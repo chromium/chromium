@@ -406,7 +406,8 @@ source_set("impl") {
   ]
 
   if (enable_actor_task_ui_fake_scenario) {
-    deps += [ "//chrome/browser/actor/task_ui:scripted_task_ui_model" ]
+    deps +=
+        [ "//chrome/browser/actor/task_ui/test:fake_scripted_task_ui_model" ]
   }
 
   if (is_android) {
@@ -694,7 +695,8 @@ source_set("unit_tests") {
     ]
   }
   if (enable_actor_task_ui_fake_scenario) {
-    deps += [ "//chrome/browser/actor/task_ui:scripted_task_ui_model" ]
+    deps +=
+        [ "//chrome/browser/actor/task_ui/test:fake_scripted_task_ui_model" ]
   }
   data = [ "//tools/metrics/histograms/metadata/actor/histograms.xml" ]
 }

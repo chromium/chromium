@@ -24,52 +24,6 @@ source_set("task_ui") {
   ]
 }
 
-# Not testonly: --actor-task-ui-fake-scenario wires the fake into non-official
-# builds for local UI development without a server.
-source_set("fake_task_ui_model") {
-  visibility = [
-    ":*",
-    "//chrome/browser/actor:*",
-  ]
-  sources = [
-    "fake_actor_task_ui_model.cc",
-    "fake_actor_task_ui_model.h",
-  ]
-  public_deps = [
-    ":task_ui",
-    "//base",
-  ]
-}
-
-# Not testonly: --actor-task-ui-fake-scenario wires scripted scenarios into
-# non-official builds for local UI development without a server.
-source_set("scripted_task_ui_model") {
-  visibility = [
-    ":*",
-    "//chrome/browser/actor:*",
-  ]
-  sources = [
-    "scripted_actor_task_ui_model.cc",
-    "scripted_actor_task_ui_model.h",
-  ]
-  public_deps = [
-    ":fake_task_ui_model",
-    ":task_ui",
-    "//base",
-  ]
-}
-
-# Forwarding target for tests outside //chrome/browser/actor:* so they can use
-# FakeActorTaskUiModel and ScriptedActorTaskUiModel without widening visibility
-# on the non-testonly targets.
-group("test_support") {
-  testonly = true
-  public_deps = [
-    ":fake_task_ui_model",
-    ":scripted_task_ui_model",
-  ]
-}
-
 # Owned by `ActorKeyedService`, which is built in //chrome/browser/actor:impl.
 # Like //chrome/browser/actor/ui, this target doesn't depend on
 # //chrome/browser/actor:impl, so //chrome/browser/actor:impl can depend on it
@@ -100,15 +54,9 @@ source_set("impl") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [
-    "actor_task_ui_model_impl_unittest.cc",
-    "fake_actor_task_ui_model_unittest.cc",
-    "scripted_actor_task_ui_model_unittest.cc",
-  ]
+  sources = [ "actor_task_ui_model_impl_unittest.cc" ]
   deps = [
-    ":fake_task_ui_model",
     ":impl",
-    ":scripted_task_ui_model",
     ":task_ui",
     "//base",
     "//base/test:test_support",

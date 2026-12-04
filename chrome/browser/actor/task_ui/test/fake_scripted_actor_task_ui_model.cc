@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/actor/task_ui/scripted_actor_task_ui_model.h"
+#include "chrome/browser/actor/task_ui/test/fake_scripted_actor_task_ui_model.h"
 
 #include <cstdint>
 #include <optional>
@@ -29,9 +29,9 @@ using Controls = ActorTaskUiModel::Controls;
 using Lifecycle = ActorTaskUiModel::Lifecycle;
 using TaskView = ActorTaskUiModel::TaskView;
 using UserRequest = ActorTaskUiModel::UserRequest;
-using Step = ScriptedActorTaskUiModel::Step;
-using TaskScript = ScriptedActorTaskUiModel::TaskScript;
-using Scenario = ScriptedActorTaskUiModel::Scenario;
+using Step = FakeScriptedActorTaskUiModel::Step;
+using TaskScript = FakeScriptedActorTaskUiModel::TaskScript;
+using Scenario = FakeScriptedActorTaskUiModel::Scenario;
 
 constexpr std::string_view kCallerDefault = "fake_caller";
 constexpr std::string_view kCallerPasswordChange = "password_change";
@@ -328,16 +328,16 @@ TaskScript::TaskScript(TaskScript&&) noexcept = default;
 TaskScript& TaskScript::operator=(TaskScript&&) noexcept = default;
 TaskScript::~TaskScript() = default;
 
-ScriptedActorTaskUiModel::ScriptState::ScriptState() = default;
-ScriptedActorTaskUiModel::ScriptState::ScriptState(ScriptState&&) noexcept =
+FakeScriptedActorTaskUiModel::ScriptState::ScriptState() = default;
+FakeScriptedActorTaskUiModel::ScriptState::ScriptState(ScriptState&&) noexcept =
     default;
-ScriptedActorTaskUiModel::ScriptState&
-ScriptedActorTaskUiModel::ScriptState::operator=(ScriptState&&) noexcept =
+FakeScriptedActorTaskUiModel::ScriptState&
+FakeScriptedActorTaskUiModel::ScriptState::operator=(ScriptState&&) noexcept =
     default;
-ScriptedActorTaskUiModel::ScriptState::~ScriptState() = default;
+FakeScriptedActorTaskUiModel::ScriptState::~ScriptState() = default;
 
 // static
-std::optional<Scenario> ScriptedActorTaskUiModel::GetScenario(
+std::optional<Scenario> FakeScriptedActorTaskUiModel::GetScenario(
     std::string_view name) {
   for (const auto& entry : kNamedScenarios) {
     if (entry.name == name) {
@@ -348,7 +348,7 @@ std::optional<Scenario> ScriptedActorTaskUiModel::GetScenario(
 }
 
 // static
-std::vector<std::string_view> ScriptedActorTaskUiModel::GetScenarioNames() {
+std::vector<std::string_view> FakeScriptedActorTaskUiModel::GetScenarioNames() {
   std::vector<std::string_view> names;
   names.reserve(std::size(kNamedScenarios));
   for (const auto& entry : kNamedScenarios) {
@@ -357,10 +357,11 @@ std::vector<std::string_view> ScriptedActorTaskUiModel::GetScenarioNames() {
   return names;
 }
 
-ScriptedActorTaskUiModel::ScriptedActorTaskUiModel() = default;
+FakeScriptedActorTaskUiModel::FakeScriptedActorTaskUiModel() = default;
 
-ScriptedActorTaskUiModel::ScriptedActorTaskUiModel(Scenario scenario,
-                                                   StartMode start_mode) {
+FakeScriptedActorTaskUiModel::FakeScriptedActorTaskUiModel(
+    Scenario scenario,
+    StartMode start_mode) {
   if (start_mode == StartMode::kOnFirstObserver) {
     pending_scenario_ = std::move(scenario);
     return;
@@ -368,17 +369,17 @@ ScriptedActorTaskUiModel::ScriptedActorTaskUiModel(Scenario scenario,
   BeginScenario(std::move(scenario));
 }
 
-ScriptedActorTaskUiModel::~ScriptedActorTaskUiModel() {
+FakeScriptedActorTaskUiModel::~FakeScriptedActorTaskUiModel() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 }
 
-void ScriptedActorTaskUiModel::StartScenario(Scenario scenario) {
+void FakeScriptedActorTaskUiModel::StartScenario(Scenario scenario) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   scenario_weak_factory_.InvalidateWeakPtrs();
   pending_scenario_.reset();
   scripts_.clear();
 
-  base::WeakPtr<ScriptedActorTaskUiModel> weak_self =
+  base::WeakPtr<FakeScriptedActorTaskUiModel> weak_self =
       scenario_weak_factory_.GetWeakPtr();
   for (const TaskView& task : fake_.GetTasks()) {
     fake_.RemoveTask(task.id);
@@ -390,7 +391,7 @@ void ScriptedActorTaskUiModel::StartScenario(Scenario scenario) {
   BeginScenario(std::move(scenario));
 }
 
-bool ScriptedActorTaskUiModel::StartNamedScenario(std::string_view name) {
+bool FakeScriptedActorTaskUiModel::StartNamedScenario(std::string_view name) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   std::optional<Scenario> scenario = GetScenario(name);
   if (!scenario.has_value()) {
@@ -400,57 +401,58 @@ bool ScriptedActorTaskUiModel::StartNamedScenario(std::string_view name) {
   return true;
 }
 
-std::vector<TaskView> ScriptedActorTaskUiModel::GetTasks() const {
+std::vector<TaskView> FakeScriptedActorTaskUiModel::GetTasks() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return fake_.GetTasks();
 }
 
-std::optional<TaskView> ScriptedActorTaskUiModel::GetTask(TaskUiId id) const {
+std::optional<TaskView> FakeScriptedActorTaskUiModel::GetTask(
+    TaskUiId id) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return fake_.GetTask(id);
 }
 
-void ScriptedActorTaskUiModel::AddObserver(Observer* observer) {
+void FakeScriptedActorTaskUiModel::AddObserver(Observer* observer) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   fake_.AddObserver(observer);
   if (pending_scenario_.has_value()) {
     Scenario scenario = std::move(*pending_scenario_);
     pending_scenario_.reset();
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(&ScriptedActorTaskUiModel::BeginScenario,
+        FROM_HERE, base::BindOnce(&FakeScriptedActorTaskUiModel::BeginScenario,
                                   scenario_weak_factory_.GetWeakPtr(),
                                   std::move(scenario)));
   }
 }
 
-void ScriptedActorTaskUiModel::RemoveObserver(Observer* observer) {
+void FakeScriptedActorTaskUiModel::RemoveObserver(Observer* observer) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   fake_.RemoveObserver(observer);
 }
 
-void ScriptedActorTaskUiModel::Stop(TaskUiId id) {
+void FakeScriptedActorTaskUiModel::Stop(TaskUiId id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   ScheduleControl(id, Control::kStop);
 }
 
-void ScriptedActorTaskUiModel::Pause(TaskUiId id) {
+void FakeScriptedActorTaskUiModel::Pause(TaskUiId id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   ScheduleControl(id, Control::kPause);
 }
 
-void ScriptedActorTaskUiModel::TakeOver(TaskUiId id) {
+void FakeScriptedActorTaskUiModel::TakeOver(TaskUiId id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   ScheduleControl(id, Control::kTakeOver);
 }
 
-void ScriptedActorTaskUiModel::Resume(TaskUiId id) {
+void FakeScriptedActorTaskUiModel::Resume(TaskUiId id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   ScheduleControl(id, Control::kResume);
 }
 
-void ScriptedActorTaskUiModel::BeginScenario(Scenario scenario) {
+void FakeScriptedActorTaskUiModel::BeginScenario(Scenario scenario) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  base::WeakPtr<ScriptedActorTaskUiModel> weak_self =
+  base::WeakPtr<FakeScriptedActorTaskUiModel> weak_self =
       scenario_weak_factory_.GetWeakPtr();
   for (auto& script : scenario) {
     AddScriptedTask(std::move(script.initial_task), std::move(script.steps));
@@ -460,11 +462,11 @@ void ScriptedActorTaskUiModel::BeginScenario(Scenario scenario) {
   }
 }
 
-void ScriptedActorTaskUiModel::AddScriptedTask(TaskView initial_task,
-                                               std::vector<Step> steps) {
+void FakeScriptedActorTaskUiModel::AddScriptedTask(TaskView initial_task,
+                                                   std::vector<Step> steps) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   const bool waiting_for_resume = DefaultWaitForResume(initial_task.lifecycle);
-  base::WeakPtr<ScriptedActorTaskUiModel> weak_self =
+  base::WeakPtr<FakeScriptedActorTaskUiModel> weak_self =
       scenario_weak_factory_.GetWeakPtr();
   TaskUiId id = fake_.AddTask(std::move(initial_task));
   if (!weak_self) {
@@ -481,7 +483,7 @@ void ScriptedActorTaskUiModel::AddScriptedTask(TaskView initial_task,
   }
 }
 
-void ScriptedActorTaskUiModel::ScheduleNextStep(TaskUiId id) {
+void FakeScriptedActorTaskUiModel::ScheduleNextStep(TaskUiId id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   auto it = scripts_.find(id);
   if (it == scripts_.end()) {
@@ -495,12 +497,13 @@ void ScriptedActorTaskUiModel::ScheduleNextStep(TaskUiId id) {
   const uint64_t generation = state.generation;
   base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
       FROM_HERE,
-      base::BindOnce(&ScriptedActorTaskUiModel::RunNextStep,
+      base::BindOnce(&FakeScriptedActorTaskUiModel::RunNextStep,
                      scenario_weak_factory_.GetWeakPtr(), id, generation),
       delay);
 }
 
-void ScriptedActorTaskUiModel::RunNextStep(TaskUiId id, uint64_t generation) {
+void FakeScriptedActorTaskUiModel::RunNextStep(TaskUiId id,
+                                               uint64_t generation) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   auto it = scripts_.find(id);
   if (it == scripts_.end()) {
@@ -516,7 +519,7 @@ void ScriptedActorTaskUiModel::RunNextStep(TaskUiId id, uint64_t generation) {
   const bool wait_for_resume = step.type == Step::Type::kSetUserRequest ||
                                (step.type == Step::Type::kSetLifecycle &&
                                 DefaultWaitForResume(step.lifecycle));
-  base::WeakPtr<ScriptedActorTaskUiModel> weak_self =
+  base::WeakPtr<FakeScriptedActorTaskUiModel> weak_self =
       scenario_weak_factory_.GetWeakPtr();
 
   switch (step.type) {
@@ -556,7 +559,8 @@ void ScriptedActorTaskUiModel::RunNextStep(TaskUiId id, uint64_t generation) {
   ScheduleNextStep(id);
 }
 
-void ScriptedActorTaskUiModel::ScheduleControl(TaskUiId id, Control control) {
+void FakeScriptedActorTaskUiModel::ScheduleControl(TaskUiId id,
+                                                   Control control) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   std::optional<TaskView> task = fake_.GetTask(id);
   if (!task.has_value() || !task->allowed_controls.Has(control)) {
@@ -564,11 +568,11 @@ void ScriptedActorTaskUiModel::ScheduleControl(TaskUiId id, Control control) {
   }
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
-      base::BindOnce(&ScriptedActorTaskUiModel::ApplyControl,
+      base::BindOnce(&FakeScriptedActorTaskUiModel::ApplyControl,
                      scenario_weak_factory_.GetWeakPtr(), id, control));
 }
 
-void ScriptedActorTaskUiModel::ApplyControl(TaskUiId id, Control control) {
+void FakeScriptedActorTaskUiModel::ApplyControl(TaskUiId id, Control control) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   std::optional<TaskView> task = fake_.GetTask(id);
   if (!task.has_value() || !task->allowed_controls.Has(control)) {
@@ -610,7 +614,7 @@ void ScriptedActorTaskUiModel::ApplyControl(TaskUiId id, Control control) {
       break;
   }
 
-  base::WeakPtr<ScriptedActorTaskUiModel> weak_self =
+  base::WeakPtr<FakeScriptedActorTaskUiModel> weak_self =
       scenario_weak_factory_.GetWeakPtr();
   fake_.SetLifecycle(id, next_lifecycle);
   if (!weak_self) {

@@ -1,0 +1,69 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Development and test fakes of `ActorTaskUiModel`. None of them is production
+# code.
+
+# Not testonly: --actor-task-ui-fake-scenario wires the fake into non-official
+# builds for local UI development without a server.
+source_set("fake_task_ui_model") {
+  visibility = [
+    ":*",
+    "//chrome/browser/actor:*",
+  ]
+  sources = [
+    "fake_actor_task_ui_model.cc",
+    "fake_actor_task_ui_model.h",
+  ]
+  public_deps = [
+    "//base",
+    "//chrome/browser/actor/task_ui",
+  ]
+}
+
+# Not testonly: --actor-task-ui-fake-scenario wires scripted scenarios into
+# non-official builds for local UI development without a server.
+source_set("fake_scripted_task_ui_model") {
+  visibility = [
+    ":*",
+    "//chrome/browser/actor:*",
+  ]
+  sources = [
+    "fake_scripted_actor_task_ui_model.cc",
+    "fake_scripted_actor_task_ui_model.h",
+  ]
+  public_deps = [
+    ":fake_task_ui_model",
+    "//base",
+    "//chrome/browser/actor/task_ui",
+  ]
+}
+
+# Forwarding target for tests outside //chrome/browser/actor:* so they can use
+# FakeActorTaskUiModel and FakeScriptedActorTaskUiModel without widening
+# visibility on the non-testonly targets.
+group("test_support") {
+  testonly = true
+  public_deps = [
+    ":fake_scripted_task_ui_model",
+    ":fake_task_ui_model",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [
+    "fake_actor_task_ui_model_unittest.cc",
+    "fake_scripted_actor_task_ui_model_unittest.cc",
+  ]
+  deps = [
+    ":fake_scripted_task_ui_model",
+    ":fake_task_ui_model",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/browser/actor/task_ui",
+    "//testing/gmock",
+    "//testing/gtest",
+  ]
+}

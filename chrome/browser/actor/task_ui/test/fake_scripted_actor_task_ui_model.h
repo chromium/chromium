@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_ACTOR_TASK_UI_SCRIPTED_ACTOR_TASK_UI_MODEL_H_
-#define CHROME_BROWSER_ACTOR_TASK_UI_SCRIPTED_ACTOR_TASK_UI_MODEL_H_
+#ifndef CHROME_BROWSER_ACTOR_TASK_UI_TEST_FAKE_SCRIPTED_ACTOR_TASK_UI_MODEL_H_
+#define CHROME_BROWSER_ACTOR_TASK_UI_TEST_FAKE_SCRIPTED_ACTOR_TASK_UI_MODEL_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -18,12 +18,12 @@
 #include "base/thread_annotations.h"
 #include "base/time/time.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
-#include "chrome/browser/actor/task_ui/fake_actor_task_ui_model.h"
+#include "chrome/browser/actor/task_ui/test/fake_actor_task_ui_model.h"
 
 namespace actor {
 
-// Command-line switch that wires a `ScriptedActorTaskUiModel` playing the named
-// scenario into `ActorKeyedService` in non-official builds.
+// Command-line switch that wires a `FakeScriptedActorTaskUiModel` playing the
+// named scenario into `ActorKeyedService` in non-official builds.
 inline constexpr char kActorTaskUiFakeScenarioSwitch[] =
     "actor-task-ui-fake-scenario";
 
@@ -40,7 +40,7 @@ inline constexpr char kActorTaskUiFakeScenarioSwitch[] =
 // `Resume()`) or destroy this model inside an observer callback, but must not
 // invoke synchronous mutators (`StartScenario()`, `StartNamedScenario()`)
 // reentrantly during a callback.
-class ScriptedActorTaskUiModel : public ActorTaskUiModel {
+class FakeScriptedActorTaskUiModel : public ActorTaskUiModel {
  public:
   // Controls when a constructor-loaded scenario begins playing its tasks and
   // timers.
@@ -119,12 +119,12 @@ class ScriptedActorTaskUiModel : public ActorTaskUiModel {
   static std::vector<std::string_view> GetScenarioNames();
 
   // Creates an empty scripted model with no scenario running.
-  ScriptedActorTaskUiModel();
+  FakeScriptedActorTaskUiModel();
   // Creates a scripted model and loads `scenario` with `start_mode`.
-  explicit ScriptedActorTaskUiModel(
+  explicit FakeScriptedActorTaskUiModel(
       Scenario scenario,
       StartMode start_mode = StartMode::kImmediate);
-  ~ScriptedActorTaskUiModel() override;
+  ~FakeScriptedActorTaskUiModel() override;
 
   // Replaces any current tasks, pending scripts, and in-flight controls with
   // `scenario`, starting playback immediately. Existing tasks trigger
@@ -177,9 +177,10 @@ class ScriptedActorTaskUiModel : public ActorTaskUiModel {
 
   // Invalidated by `StartScenario()` to drop deferred scenario starts, delayed
   // steps, and in-flight controls from any previous scenario.
-  base::WeakPtrFactory<ScriptedActorTaskUiModel> scenario_weak_factory_{this};
+  base::WeakPtrFactory<FakeScriptedActorTaskUiModel> scenario_weak_factory_{
+      this};
 };
 
 }  // namespace actor
 
-#endif  // CHROME_BROWSER_ACTOR_TASK_UI_SCRIPTED_ACTOR_TASK_UI_MODEL_H_
+#endif  // CHROME_BROWSER_ACTOR_TASK_UI_TEST_FAKE_SCRIPTED_ACTOR_TASK_UI_MODEL_H_
