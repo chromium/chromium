@@ -3161,6 +3161,7 @@ public class AwSettingsTest {
     @Test
     @SmallTest
     @Feature({"AndroidWebView", "Preferences"})
+    @DisableIf.Device(DeviceFormFactor.AUTOMOTIVE) // crbug.com/592735500
     public void testUseWideViewportWithTwoViews() throws Throwable {
         ViewPair views = createViews(true);
         runPerViewSettingsTest(
