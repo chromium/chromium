@@ -5,11 +5,13 @@
 #include "components/variations/variations_test_utils.h"
 
 #include "base/base64.h"
+#include "base/base64url.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/json/json_file_value_serializer.h"
+#include "base/json/json_writer.h"
 #include "base/no_destructor.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -18,6 +20,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/variations/active_field_trials.h"
 #include "components/variations/client_filterable_state.h"
+#include "components/variations/experiment_overlay.h"
 #include "components/variations/hashing.h"
 #include "components/variations/pref_names.h"
 #include "components/variations/proto/client_variations.pb.h"
@@ -356,6 +359,17 @@ void SetUpSeedFileTrial(std::string_view group_name) {
 
   trial->AppendGroup(group_name, /*group_probability=*/100);
   trial->SetForced();
+}
+
+std::optional<std::string> EncodeExperimentOverlayPayloadForTesting(
+    const ExperimentOverlayConfig& config) {
+  std::optional<std::string> json_str = base::WriteJson(config.ToDict());
+  if (!json_str.has_value()) {
+    return std::nullopt;
+  }
+
+  return base::Base64UrlEncode(*json_str,
+                               base::Base64UrlEncodePolicy::OMIT_PADDING);
 }
 
 }  // namespace variations

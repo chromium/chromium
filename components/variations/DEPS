@@ -20,3 +20,9 @@ include_rules = [
   "+third_party/zlib/google",
   "+third_party/zstd",
 ]
+
+specific_include_rules = {
+  "experiment_overlay_unittest\\.cc": [
+    "+third_party/fuzztest/src/fuzztest/fuzztest.h",
+  ],
+}

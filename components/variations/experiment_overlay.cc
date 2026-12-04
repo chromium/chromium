@@ -7,7 +7,9 @@
 #include <algorithm>
 #include <utility>
 
+#include "base/base64url.h"
 #include "base/feature_list.h"
+#include "base/json/json_reader.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "components/variations/processed_study.h"
@@ -291,6 +293,31 @@ std::optional<int> ParseExperimentOverlayVariationId(std::string_view raw_id) {
     return std::nullopt;
   }
   return parsed_id;
+}
+
+std::optional<ExperimentOverlayConfig> DecodeExperimentOverlayPayload(
+    std::string_view encoded_payload) {
+  if (encoded_payload.empty() ||
+      encoded_payload.size() >
+          ExperimentOverlayConfig::kMaxEncodedPayloadBytes) {
+    return std::nullopt;
+  }
+
+  // Accept both padded and unpadded tokens from external producers.
+  std::string json_str;
+  if (!base::Base64UrlDecode(encoded_payload,
+                             base::Base64UrlDecodePolicy::IGNORE_PADDING,
+                             &json_str)) {
+    return std::nullopt;
+  }
+
+  std::optional<base::DictValue> dict =
+      base::JSONReader::ReadDict(json_str, base::JSON_PARSE_RFC);
+  if (!dict.has_value()) {
+    return std::nullopt;
+  }
+
+  return ExperimentOverlayConfig::FromDict(*dict);
 }
 
 }  // namespace variations

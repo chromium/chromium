@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_VARIATIONS_VARIATIONS_TEST_UTILS_H_
 #define COMPONENTS_VARIATIONS_VARIATIONS_TEST_UTILS_H_
 
+#include <optional>
 #include <set>
 #include <string>
 
@@ -29,6 +30,7 @@ class PrefService;
 namespace variations {
 
 struct ClientFilterableState;
+struct ExperimentOverlayConfig;
 
 // Packages signed variations seed data into a tuple for use with
 // WriteSignedSeedData(). This allows for encapsulated seed information to be
@@ -191,6 +193,11 @@ bool IsSortedAndUnique(const Container& container) {
                               return a >= b;
                             }) == container.end();
 }
+
+// Encodes `config` into an unpadded Base64URL experiment overlay payload, or
+// returns `std::nullopt` on failure.
+std::optional<std::string> EncodeExperimentOverlayPayloadForTesting(
+    const ExperimentOverlayConfig& config);
 
 }  // namespace variations
 

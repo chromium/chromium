@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_VARIATIONS_EXPERIMENT_OVERLAY_H_
 #define COMPONENTS_VARIATIONS_EXPERIMENT_OVERLAY_H_
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <optional>
@@ -27,6 +28,7 @@ inline constexpr char kExperimentOverlayQueryParam[] = "experiment_overlay";
 // overrides, trial parameters, variation IDs, and optional layer target.
 struct COMPONENT_EXPORT(VARIATIONS) ExperimentOverlayConfig {
   static constexpr int kCurrentPayloadVersion = 1;
+  static constexpr size_t kMaxEncodedPayloadBytes = 8 * 1024;
   static constexpr char kDefaultSource[] = "json";
   static constexpr char kKeyVersion[] = "v";
   static constexpr char kKeySource[] = "src";
@@ -89,6 +91,19 @@ bool IsExperimentOverlayFeatureEnabled();
 // a positive integer, or returns `std::nullopt` if invalid.
 COMPONENT_EXPORT(VARIATIONS)
 std::optional<int> ParseExperimentOverlayVariationId(std::string_view raw_id);
+
+// Decodes and validates a Base64URL-encoded experiment overlay payload, or
+// returns `std::nullopt` if `encoded_payload` is invalid. To be valid,
+// `encoded_payload` must:
+// - be non-empty and at most `ExperimentOverlayConfig::kMaxEncodedPayloadBytes`
+//   encoded bytes,
+// - contain only valid Base64URL characters (padded or unpadded, with no
+//   whitespace or URL percent-encoding),
+// - decode to strict RFC-compliant UTF-8 JSON representing a dictionary that
+//   satisfies `ExperimentOverlayConfig::FromDict()`.
+COMPONENT_EXPORT(VARIATIONS)
+std::optional<ExperimentOverlayConfig> DecodeExperimentOverlayPayload(
+    std::string_view encoded_payload);
 
 }  // namespace variations
 

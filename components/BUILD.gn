@@ -1083,6 +1083,8 @@ test("components_unittests") {
     "DeflateFuzzTest.DeflateAndInflateRoundTrip",
     "DeflateFuzzTest.InflateRespectsMaxSize",
     "DeflateFuzzTest.ZlibInteropRoundTrip",
+    "ExperimentOverlayFuzzTest.DecodePayloadDoesNotCrash",
+    "ExperimentOverlayFuzzTest.FromDictDoesNotCrash",
     "LocalDomainsStorageMigrationFuzzTest.MigrationAndMutationsMatchLegacyAdapter",
     "PasswordCsvReaderFuzzTest.ParseDoesNotCrash",
     "PaymentCurrencyAmountFuzzTest.FromValueDictDoesNotCrash",
