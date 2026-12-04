@@ -6349,4 +6349,61 @@ TEST_F(DisplayLockContextTest,
   EXPECT_EQ(target->offsetWidthForBinding(), 100);
 }
 
+TEST_F(DisplayLockContextTest,
+       ForceAlreadyDirtyLockWithNewDirtyChildUnderDirtyParent) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      .on #target { color: rgb(0, 128, 0); }
+      #locked { content-visibility: hidden; }
+    </style>
+    <div id="ancestor">
+      <div id="parent">
+        <div id="locked">
+          <div id="middle">
+            <div id="target">e</div>
+            <div id="dirty_child">f</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* ancestor = GetDocument().getElementById(AtomicString("ancestor"));
+  auto* parent = GetDocument().getElementById(AtomicString("parent"));
+  auto* locked = GetDocument().getElementById(AtomicString("locked"));
+  auto* target = GetDocument().getElementById(AtomicString("target"));
+  auto* dirty_child = DynamicTo<HTMLElement>(
+      GetDocument().getElementById(AtomicString("dirty_child")));
+  ASSERT_TRUE(ancestor && parent && locked && target && dirty_child);
+
+  dirty_child->offsetWidthForBinding();
+  UpdateAllLifecyclePhasesForTest();
+
+  // Dirty #parent and #locked before #locked acquires ChildNeedsStyleRecalc(),
+  // then dirty #dirty_child and arm a pending invalidation on #target. Forcing
+  // #locked must still promote #parent's single root even though #locked
+  // already needed style recalc.
+  parent->SetInlineStyleProperty(CSSPropertyID::kColor, "rgb(0, 0, 255)");
+  locked->SetInlineStyleProperty(CSSPropertyID::kOutlineWidth, "3px");
+  dirty_child->SetInlineStyleProperty(CSSPropertyID::kColor, "rgb(255, 0, 0)");
+  ancestor->classList().Add(AtomicString("on"));
+
+  {
+    auto scope = GetScopedForcedUpdate(
+        dirty_child, DisplayLockContext::ForcedPhase::kStyleAndLayoutTree);
+    GetDocument().UpdateStyleAndLayoutTree();
+  }
+
+  EXPECT_FALSE(parent->NeedsStyleRecalc());
+  EXPECT_FALSE(locked->NeedsStyleRecalc());
+  EXPECT_EQ(
+      parent->GetComputedStyle()->VisitedDependentColor(GetCSSPropertyColor()),
+      Color::FromRGB(0, 0, 255));
+  EXPECT_EQ(
+      target->GetComputedStyle()->VisitedDependentColor(GetCSSPropertyColor()),
+      Color::FromRGB(0, 128, 0));
+}
+
 }  // namespace blink

@@ -57,10 +57,10 @@ class CORE_EXPORT StyleTraversalRoot {
   // Return the parent node for type of traversal for which the implementation
   // is a root.
   virtual ContainerNode* Parent(const Node&) const = 0;
-
-  // Return true if the given node is marked dirty or child-dirty.
-  virtual bool IsChildDirty(const Node&) const = 0;
 #endif  // DCHECK_IS_ON()
+
+  // Return true if the given node is marked child-dirty.
+  virtual bool IsChildDirty(const Node&) const = 0;
 
   // Return true if the given node is dirty.
   virtual bool IsDirty(const Node&) const = 0;

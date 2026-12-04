@@ -668,10 +668,18 @@ bool DisplayLockContext::MarkForStyleRecalcIfNeeded() {
     // Propagate to the ancestors, since the dirty bit in a locked subtree is
     // stopped at the locked ancestor.
     // See comment in IsElementDirtyForStyleRecalc.
+    const bool already_needs_style_recalc = element_->NeedsStyleRecalc();
     element_->SetNeedsStyleRecalc(
         kLocalStyleChange,
         StyleChangeReasonForTracing::Create(style_change_reason::kDisplayLock));
-    element_->MarkAncestorsWithChildNeedsStyleRecalc();
+    // Only mark ancestors explicitly if `element_` already needed style recalc;
+    // otherwise, SetNeedsStyleRecalc() above already called
+    // MarkAncestorsWithChildNeedsStyleRecalc(). Avoiding the redundant call
+    // also prevents a newly-created common root at `element_` from falling back
+    // to the document on the second walk stopping at `element_`'s parent.
+    if (already_needs_style_recalc) {
+      element_->MarkAncestorsWithChildNeedsStyleRecalc();
+    }
 
     // When we're forcing a lock, which is done in a CanDirtyStyle context, we
     // mark the top layers that don't have a computed style as needing a style

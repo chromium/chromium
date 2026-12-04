@@ -12,6 +12,8 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_sethtmlunsafeoptions_trustedhtmlparseroptions.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
+#include "third_party/blink/renderer/core/display_lock/display_lock_context.h"
+#include "third_party/blink/renderer/core/display_lock/display_lock_document_state.h"
 #include "third_party/blink/renderer/core/dom/comment.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
@@ -1287,6 +1289,48 @@ TEST_F(NodeDeathTest, HTMLStreamingIntoOrAroundPseudoElement) {
   EXPECT_CHECK_DEATH_WITH(
       pseudo->streamReplaceWithHTMLUnsafe(script_state, unsafe(), es),
       "IsPseudoElement");
+}
+
+TEST_F(NodeTest, DirtyNodeWithChildNeedsStyleRecalcBecomesCommonRoot) {
+  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <div style="height: 5000px"></div>
+    <div id="lock" style="content-visibility: auto">
+      <div id="mid">
+        <div id="sib"></div>
+        <div id="leaf"></div>
+      </div>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* lock = GetElementById("lock");
+  Element* mid = GetElementById("mid");
+  Element* sib = GetElementById("sib");
+  Element* leaf = GetElementById("leaf");
+  ASSERT_TRUE(lock->GetDisplayLockContext()->IsLocked());
+
+  DynamicTo<HTMLElement>(leaf)->offsetWidthForBinding();
+  UpdateAllLifecyclePhasesForTest();
+
+  leaf->SetInlineStyleProperty(CSSPropertyID::kColor, "red");
+  ASSERT_TRUE(mid->ChildNeedsStyleRecalc());
+  ASSERT_TRUE(lock->ChildNeedsStyleRecalc());
+  ASSERT_FALSE(GetStyleRecalcRoot());
+
+  {
+    auto scope = GetDocument()
+                     .GetDisplayLockDocumentState()
+                     .GetScopedForceActivatableLocks();
+    EXPECT_EQ(GetStyleRecalcRoot(), lock);
+
+    sib->SetInlineStyleProperty(CSSPropertyID::kColor, "green");
+    EXPECT_EQ(GetStyleRecalcRoot(), &GetDocument());
+    GetDocument().UpdateStyleAndLayoutTree();
+  }
+
+  EXPECT_FALSE(lock->NeedsStyleRecalc());
+  EXPECT_FALSE(mid->ChildNeedsStyleRecalc());
 }
 
 }  // namespace blink

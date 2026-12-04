@@ -1641,7 +1641,15 @@ void Node::MarkAncestorsWithChildNeedsStyleRecalc() {
   }
   // If the parent node is already dirty, we can keep the same recalc root. The
   // early return here is a performance optimization.
-  if (parent_dirty) {
+  // However, if `this` already has ChildNeedsStyleRecalc() (e.g., when
+  // reconnecting dirty bits kept below a display lock or moved via
+  // moveBefore()), clean descendants of `this` may already have
+  // ChildNeedsStyleRecalc() set. In that case, we must still update the recalc
+  // root so a single root at or above `style_parent` becomes a common root;
+  // otherwise, a later invalidation stopping at such a clean descendant would
+  // replace the single root and leave `style_parent` dirty without a pending
+  // recalc.
+  if (parent_dirty && !ChildNeedsStyleRecalc()) {
     return;
   }
   // If we are outside the flat tree we should not update the recalc root
