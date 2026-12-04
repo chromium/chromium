@@ -41,12 +41,14 @@ import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.enterprise.util.DataProtectionBridge;
 import org.chromium.chrome.browser.firstrun.FirstRunStatus;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.locale.LocaleManager;
 import org.chromium.chrome.browser.locale.LocaleManagerDelegate;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.readaloud.ReadAloudController;
 import org.chromium.chrome.browser.selection.GlicSelectionMenuTracker;
 import org.chromium.chrome.browser.share.ShareDelegate;
@@ -81,6 +83,8 @@ public class ChromeActionModeHandlerUnitTest {
     @Mock private WeakReference<Activity> mWeakActivityRef;
     @Mock private DataProtectionBridge.Natives mDataProtectionBridgeJniMock;
     @Mock private GlicSelectionMenuTracker mGlicSelectionMenuTracker;
+    @Mock private Profile mProfile;
+    @Mock private Profile mOriginalProfile;
 
     private Activity mActivity;
 
@@ -122,6 +126,8 @@ public class ChromeActionModeHandlerUnitTest {
                                 mTab, mActionModeCallbackHelper, mGlicSelectionMenuTracker));
         Mockito.when(mTab.getWindowAndroid()).thenReturn(mWindowAndroid);
         Mockito.when(mTab.getWebContents()).thenReturn(mWebContents);
+        Mockito.when(mTab.getProfile()).thenReturn(mProfile);
+        Mockito.when(mProfile.getOriginalProfile()).thenReturn(mOriginalProfile);
         Mockito.when(mWebContents.isDestroyed()).thenReturn(false);
         Mockito.when(mWebContents.getTopLevelNativeWindow()).thenReturn(mWindowAndroid);
         Mockito.when(mWindowAndroid.getActivity()).thenReturn(mWeakActivityRef);
@@ -193,8 +199,12 @@ public class ChromeActionModeHandlerUnitTest {
                         new LocaleManagerDelegate() {
                             @Override
                             public void showSearchEnginePromoIfNeeded(
-                                    Activity activity, Callback<Boolean> onSearchEngineFinalized) {
-                                onSearchEngineFinalized.onResult(true);
+                                    Activity activity,
+                                    Profile profile,
+                                    @Nullable Callback<Boolean> onSearchEngineFinalized) {
+                                if (onSearchEngineFinalized != null) {
+                                    onSearchEngineFinalized.onResult(true);
+                                }
                             }
                         });
 
@@ -204,7 +214,8 @@ public class ChromeActionModeHandlerUnitTest {
         Mockito.when(shareItem.getItemId()).thenReturn(R.id.select_action_menu_web_search);
         mActionModeCallback.onActionItemClicked(mActionMode, shareItem);
 
-        Mockito.verify(delegate).showSearchEnginePromoIfNeeded(Mockito.any(), Mockito.any());
+        Mockito.verify(delegate)
+                .showSearchEnginePromoIfNeeded(Mockito.any(), eq(mOriginalProfile), Mockito.any());
     }
 
     @Test

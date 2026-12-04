@@ -73,6 +73,7 @@ public class LocaleManagerTest {
                         LocaleManager.getInstance()
                                 .showSearchEnginePromoIfNeeded(
                                         mActivityTestRule.getActivity(),
+                                        mActivityTestRule.getProfile(false),
                                         result -> {
                                             Assert.assertTrue(result);
                                             searchEnginesFinalizedCallback.notifyCalled();

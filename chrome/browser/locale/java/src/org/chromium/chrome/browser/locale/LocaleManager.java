@@ -17,6 +17,7 @@ import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.DefaultSearchEngineDialogHelper;
 import org.chromium.chrome.browser.search_engines.SearchEnginePromoType;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
@@ -71,17 +72,20 @@ public class LocaleManager implements DefaultSearchEngineDialogHelper.Delegate {
     }
 
     /**
-     * Shows a promotion dialog about search engines depending on Locale and other conditions.
-     * See {@link LocaleManager#getSearchEnginePromoShowType} for possible types and logic.
+     * Shows a promotion dialog about search engines depending on Locale and other conditions. See
+     * {@link LocaleManager#getSearchEnginePromoShowType} for possible types and logic.
      *
-     * @param activity    Activity showing the dialog.
-     * @param onSearchEngineFinalized Notified when the search engine has been finalized.  This can
-     *                                either mean no dialog is needed, or the dialog was needed and
-     *                                the user completed the dialog with a valid selection.
+     * @param activity Activity showing the dialog.
+     * @param profile The {@link Profile} to use for querying search engines.
+     * @param onSearchEngineFinalized Notified when the search engine has been finalized. This can
+     *     either mean no dialog is needed, or the dialog was needed and the user completed the
+     *     dialog with a valid selection.
      */
     public void showSearchEnginePromoIfNeeded(
-            final Activity activity, final @Nullable Callback<Boolean> onSearchEngineFinalized) {
-        mDelegate.showSearchEnginePromoIfNeeded(activity, onSearchEngineFinalized);
+            final Activity activity,
+            Profile profile,
+            final @Nullable Callback<Boolean> onSearchEngineFinalized) {
+        mDelegate.showSearchEnginePromoIfNeeded(activity, profile, onSearchEngineFinalized);
     }
 
     /** Sets whether auto switch for search engine is enabled. */

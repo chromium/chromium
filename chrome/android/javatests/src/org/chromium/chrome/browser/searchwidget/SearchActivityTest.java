@@ -67,6 +67,7 @@ import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteController;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteControllerJni;
 import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionHandler;
 import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionIntentHandler;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.search_engines.SearchEnginePromoType;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
@@ -134,7 +135,7 @@ public class SearchActivityTest {
 
         @Override
         void showSearchEngineDialogIfNeeded(
-                Activity activity, Callback<Boolean> onSearchEngineFinalized) {
+                Activity activity, Profile profile, Callback<Boolean> onSearchEngineFinalized) {
             onSearchEngineFinalizedCallback = onSearchEngineFinalized;
             showSearchEngineDialogIfNeededCallback.notifyCalled();
 
@@ -160,7 +161,7 @@ public class SearchActivityTest {
                                                 }
                                             });
                         });
-                super.showSearchEngineDialogIfNeeded(activity, onSearchEngineFinalized);
+                super.showSearchEngineDialogIfNeeded(activity, profile, onSearchEngineFinalized);
             } else {
                 LocaleManager.getInstance()
                         .setDelegateForTest(

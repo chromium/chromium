@@ -93,6 +93,7 @@ import org.chromium.chrome.browser.locale.LocaleManagerDelegate;
 import org.chromium.chrome.browser.partnercustomizations.BasePartnerBrowserCustomizationIntegrationTestRule;
 import org.chromium.chrome.browser.partnercustomizations.PartnerBrowserCustomizations;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.safety_promo.SafetyPromoItem;
@@ -1455,6 +1456,7 @@ public class FirstRunIntegrationTest {
                     @Override
                     public void showSearchEnginePromoIfNeeded(
                             final Activity activity,
+                            final Profile profile,
                             final @Nullable Callback<Boolean> onSearchEngineFinalized) {
                         // Do nothing to avoid showing {@link DefaultSearchEngineDialogCoordinator}.
                     }

@@ -275,7 +275,9 @@ public class ChromeActionModeHandler {
                         };
                 LocaleManager.getInstance()
                         .showSearchEnginePromoIfNeeded(
-                                assertNonNull(TabUtils.getActivity(mTab)), callback);
+                                assertNonNull(TabUtils.getActivity(mTab)),
+                                mTab.getProfile().getOriginalProfile(),
+                                callback);
                 mHelper.dismissMenu();
                 return true;
             } else if (mShareDelegateSupplier.get() != null

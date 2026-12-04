@@ -969,7 +969,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
 
             // LocaleManager can only function after the native library is loaded.
             mLocaleManager = LocaleManager.getInstance();
-            mLocaleManager.showSearchEnginePromoIfNeeded(this, null);
+            mLocaleManager.showSearchEnginePromoIfNeeded(this, getOriginalProfile(), null);
 
             // Initialize TabModel.
             mTabModelOrchestrator.onNativeLibraryReady(getTabContentManager());
@@ -1142,7 +1142,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                         ? TabLaunchType.FROM_TAB_SWITCHER_UI
                         : TabLaunchType.FROM_CHROME_UI;
         getCurrentTabCreator().launchNtp(tabLaunchType);
-        mLocaleManager.showSearchEnginePromoIfNeeded(ChromeTabbedActivity.this, null);
+        mLocaleManager.showSearchEnginePromoIfNeeded(
+                ChromeTabbedActivity.this, getOriginalProfile(), null);
         if (getTabModelSelector().isIncognitoSelected()) {
             RecordUserAction.record("MobileToolbarStackViewNewIncognitoTab");
         } else {
@@ -4622,7 +4623,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             if (fromMenu) RecordUserAction.record("MobileMenuNewTab.AppMenu");
             TabCreatorUtil.launchNtp(getTabCreator(/* incognito= */ false));
 
-            mLocaleManager.showSearchEnginePromoIfNeeded(this, null);
+            mLocaleManager.showSearchEnginePromoIfNeeded(this, getOriginalProfile(), null);
         } else if (id == R.id.new_incognito_tab_menu_id) {
             if (!mTabModelSelector.isTabStateInitialized()) {
                 RecordUserAction.record("MobileMenuNewIncognitoTab.BeforeTabRestore");

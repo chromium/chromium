@@ -21,6 +21,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.search_engines.DefaultSearchEngineDialogCoordinator;
 import org.chromium.chrome.browser.search_engines.DefaultSearchEngineDialogHelper;
@@ -190,12 +191,15 @@ public class LocaleManagerDelegate {
                 ChromePreferenceKeys.LOCALE_MANAGER_WAS_IN_SPECIAL_LOCALE, isInSpecialLocale);
     }
 
-    /** @see LocaleManager#showSearchEnginePromoIfNeeded */
+    /**
+     * @see LocaleManager#showSearchEnginePromoIfNeeded
+     */
     public void showSearchEnginePromoIfNeeded(
-            final Activity activity, final @Nullable Callback<Boolean> onSearchEngineFinalized) {
+            final Activity activity,
+            Profile profile,
+            final @Nullable Callback<Boolean> onSearchEngineFinalized) {
         assert LibraryLoader.getInstance().isInitialized();
-        TemplateUrlService templateUrlService =
-                TemplateUrlServiceFactory.getForProfile(ProfileManager.getLastUsedRegularProfile());
+        TemplateUrlService templateUrlService = TemplateUrlServiceFactory.getForProfile(profile);
         templateUrlService.runWhenLoaded(
                 () -> {
                     handleSearchEnginePromoWithTemplateUrlsLoaded(
