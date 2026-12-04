@@ -5,9 +5,16 @@
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_extractor_java_script_feature.h"
 
 #import <algorithm>
+#import <cstddef>
 #import <limits>
+#import <optional>
+#import <string>
+#import <string_view>
+#import <vector>
 
 #import "base/functional/bind.h"
+#import "base/functional/callback.h"
+#import "base/functional/callback_helpers.h"
 #import "base/run_loop.h"
 #import "base/strings/strcat.h"
 #import "base/strings/string_number_conversions.h"
@@ -20,9 +27,12 @@
 #import "base/time/time.h"
 #import "base/values.h"
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#import "components/variations/variations_crash_keys.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/testing/embedded_test_server_handlers.h"
+#import "ios/web/common/features.h"
 #import "ios/web/public/js_messaging/java_script_feature_util.h"
+#import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_browser_state.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
@@ -32,10 +42,15 @@
 #import "ios/web/public/test/web_state_test_util.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "ios/web/public/web_state.h"
+#import "net/base/url_util.h"
 #import "net/test/embedded_test_server/embedded_test_server.h"
 #import "net/test/embedded_test_server/request_handler_util.h"
+#import "services/network/public/cpp/resource_request.h"
+#import "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#import "services/network/test/test_url_loader_factory.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
+#import "url/gurl.h"
 
 namespace {
 
@@ -50,6 +65,26 @@ const char kIframe2Html[] =
     "<html><head><title>Child 2</title></head><body><p>Child frame 2 "
     "text</p></body></html>";
 
+constexpr std::string_view kCrashKeyApcCfg = "JS_apc_cfg";
+constexpr std::string_view kCrashKeyApcPhase = "JS_apc_phase";
+constexpr std::string_view kCrashParamApi = "api";
+constexpr std::string_view kCrashParamErrorMessage = "error_message";
+constexpr std::string_view kCrashReportEndpointPrefix =
+    "https://clients2.google.com/cr/report";
+constexpr std::string_view kPageContextExtractorApiName =
+    "pageContextExtractor.extractPageContext";
+
+// Returns the URL-decoded query parameter `key` from `url`, or `std::nullopt`
+// when absent.
+std::optional<std::string> GetQueryParam(const GURL& url,
+                                         std::string_view key) {
+  std::string value;
+  if (!net::GetValueForKeyInQuery(url, key, &value)) {
+    return std::nullopt;
+  }
+  return value;
+}
+
 }  // namespace
 
 class PageContextExtractorJavaScriptFeatureTest : public PlatformTest {
@@ -57,10 +92,19 @@ class PageContextExtractorJavaScriptFeatureTest : public PlatformTest {
   PageContextExtractorJavaScriptFeatureTest()
       : web_client_(std::make_unique<web::FakeWebClient>()) {}
 
+  explicit PageContextExtractorJavaScriptFeatureTest(
+      const std::vector<base::test::FeatureRef>& enabled_features,
+      const std::vector<base::test::FeatureRef>& disabled_features = {})
+      : scoped_feature_list_(enabled_features, disabled_features),
+        web_client_(std::make_unique<web::FakeWebClient>()) {}
+
   void SetUp() override {
     PlatformTest::SetUp();
 
-    browser_state_ = TestProfileIOS::Builder().Build();
+    TestProfileIOS::Builder builder;
+    builder.SetSharedURLLoaderFactory(
+        test_url_loader_factory_.GetSafeWeakWrapper());
+    browser_state_ = std::move(builder).Build();
 
     web::WebState::CreateParams params(browser_state_.get());
     web_state_ = web::WebState::Create(params);
@@ -152,8 +196,16 @@ class PageContextExtractorJavaScriptFeatureTest : public PlatformTest {
     return false;
   }
 
+  // `scoped_feature_list_` is declared first so `FeatureList` initializes
+  // before `task_environment_` starts background threads. Subclasses populate
+  // `scoped_variations_crash_keys_` after `task_environment_` exists, and
+  // declaring it here ensures teardown runs after `task_environment_` and
+  // `web_state_` finish and before `scoped_feature_list_` resets.
+  base::test::ScopedFeatureList scoped_feature_list_;
+  base::ScopedClosureRunner scoped_variations_crash_keys_;
   web::ScopedTestingWebClient web_client_;
   web::WebTaskEnvironment task_environment_;
+  network::TestURLLoaderFactory test_url_loader_factory_;
   std::unique_ptr<TestProfileIOS> browser_state_;
   std::unique_ptr<web::WebState> web_state_;
   net::EmbeddedTestServer test_server_;
@@ -4147,4 +4199,385 @@ TEST_F(PageContextExtractorJavaScriptFeatureTest,
     EXPECT_FALSE(clipped_child->FindDictByDottedPath(
         "contentAttributes.geometry.visibleBoundingBox"));
   }
+}
+
+// Test fixture with JS error reporting and variations crash keys enabled,
+// intercepting uploaded crash report URLs via a queued `TestFuture`.
+class PageContextExtractorJavaScriptFeatureCrashKeysTest
+    : public PageContextExtractorJavaScriptFeatureTest {
+ protected:
+  PageContextExtractorJavaScriptFeatureCrashKeysTest()
+      : PageContextExtractorJavaScriptFeatureTest(
+            {web::features::kLogCrWebJavaScriptErrors},
+            {web::features::kAssertOnJavaScriptErrors}) {
+    scoped_variations_crash_keys_ = variations::InitCrashKeysForTesting();
+  }
+
+  void SetUp() override {
+    PageContextExtractorJavaScriptFeatureTest::SetUp();
+    test_url_loader_factory_.SetInterceptor(base::BindRepeating(
+        [](base::RepeatingCallback<void(GURL)> on_report,
+           const network::ResourceRequest& request) {
+          if (request.url.is_valid() &&
+              base::StartsWith(request.url.spec(),
+                               kCrashReportEndpointPrefix)) {
+            on_report.Run(request.url);
+          }
+        },
+        crash_report_urls_.GetRepeatingCallback()));
+  }
+
+  void TearDown() override {
+    test_url_loader_factory_.SetInterceptor(base::DoNothing());
+    PageContextExtractorJavaScriptFeatureTest::TearDown();
+  }
+
+  // Waits for the next intercepted JS crash report URL and returns it, or an
+  // empty `GURL` on timeout.
+  GURL WaitForNextCrashReportUrl() {
+    EXPECT_TRUE(crash_report_urls_.Wait());
+    return crash_report_urls_.IsReady() ? crash_report_urls_.Take() : GURL();
+  }
+
+  // Verifies that no crash report has been intercepted so far.
+  void ExpectNoCrashReport() { EXPECT_FALSE(crash_report_urls_.IsReady()); }
+
+  // Verifies that no `JS_apc_*` crash keys remain on `window_expr`'s document
+  // by triggering an unrelated `CrWebApi` error with `unique_error_message`
+  // (distinct per call so 1-hour deduplication does not suppress it).
+  void ExpectNoLeakedApcCrashKeys(NSString* window_expr,
+                                  const std::string& unique_error_message) {
+    SCOPED_TRACE(unique_error_message);
+    web::test::ExecuteJavaScriptForFeature(
+        web_state(),
+        [NSString
+            stringWithFormat:
+                @"(() => {"
+                 "  const win = %@;"
+                 "  const crweb = win.__gCrWeb.getRegisteredApi('crweb');"
+                 "  crweb.addFunction("
+                 "      'throwUnrelatedError',"
+                 "      new win.Function('msg', 'throw new Error(msg);'));"
+                 "  win.__gCrWeb.callFunctionInGcrWeb("
+                 "      'crweb', 'throwUnrelatedError', ['%@']);"
+                 "})();",
+                window_expr, base::SysUTF8ToNSString(unique_error_message)],
+        feature());
+    GURL report_url = WaitForNextCrashReportUrl();
+    ASSERT_TRUE(report_url.is_valid());
+    EXPECT_EQ(GetQueryParam(report_url, kCrashParamApi),
+              "crweb.throwUnrelatedError");
+    EXPECT_EQ(GetQueryParam(report_url, kCrashParamErrorMessage),
+              unique_error_message);
+    EXPECT_FALSE(GetQueryParam(report_url, kCrashKeyApcCfg).has_value());
+    EXPECT_FALSE(GetQueryParam(report_url, kCrashKeyApcPhase).has_value());
+    EXPECT_EQ(report_url.query().find("JS_apc_"), std::string::npos);
+  }
+
+  base::test::TestFuture<GURL> crash_report_urls_{
+      base::test::TestFutureMode::kQueue};
+};
+
+// Tests that uncaught synchronous JS exceptions during rich extraction upload
+// `JS_apc_cfg` (gated to rich-mode flags) and the active `JS_apc_phase`.
+TEST_F(PageContextExtractorJavaScriptFeatureCrashKeysTest,
+       ExtractPageContext_ReportsCrashKeysForRichExtraction) {
+  web::test::LoadHtml(@"<html><head><title>Main</title></head>"
+                       "<body><button id=\"target\">Pay</button></body></html>",
+                      test_server_.GetURL(kMainPagePath), web_state());
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForJSCompletionTimeout, ^bool {
+        return web_state()->GetPageWorldWebFramesManager()->GetMainWebFrame() !=
+                   nullptr &&
+               feature()->GetWebFramesManager(web_state())->GetMainWebFrame() !=
+                   nullptr;
+      }));
+  web::WebFrame* main_frame =
+      web_state()->GetPageWorldWebFramesManager()->GetMainWebFrame();
+  ASSERT_TRUE(main_frame);
+
+  // Use `new Function` so JSC's top stack frame is not `@http://...` (which
+  // `catchAndReportErrors` redacts to a single deduplicated message).
+  web::test::ExecuteJavaScriptForFeature(
+      web_state(),
+      @"const origGetComputedStyle = window.getComputedStyle.bind(window);"
+       "const origTitleDesc ="
+       "    Object.getOwnPropertyDescriptor(Document.prototype, 'title');"
+       "const throwTypeError ="
+       "    new Function('msg', 'throw new TypeError(msg);');"
+       "window.__throwPhase = 'tree_walk';"
+       "window.getComputedStyle = function(el, pseudo) {"
+       "  if (window.__throwPhase === 'tree_walk' && el && el.id === 'target') "
+       "{"
+       "    throwTypeError('fail_tree_walk');"
+       "  }"
+       "  return origGetComputedStyle(el, pseudo);"
+       "};"
+       "Object.defineProperty(document, 'title', {"
+       "  configurable: true,"
+       "  get() {"
+       "    if (window.__throwPhase === 'frame_data') {"
+       "      throwTypeError('fail_frame_data');"
+       "    }"
+       "    return origTitleDesc.get.call(this);"
+       "  }"
+       "});"
+       "undefined;",
+      feature());
+
+  // 1. Rich actionable extraction with all flags enabled throws during
+  // `tree_walk`; `xorig` is omitted because it applies only to `inner_text`.
+  {
+    base::test::TestFuture<std::optional<base::Value>> future;
+    feature()->ExtractPageContext(
+        main_frame,
+        /*include_cross_origin_frame_content=*/true,
+        /*use_rich_extraction=*/true,
+        /*use_rich_extraction_with_actionable=*/true,
+        /*extract_paid_content=*/true,
+        /*attempt_paid_content_json_fixing=*/true,
+        /*include_sensitive_payments_for_redaction=*/true,
+        /*extract_autofill_otp_redactions=*/true,
+        /*extract_password_screenshot_redactions=*/true, "nonce-rich-act",
+        base::test::ios::kWaitForJSCompletionTimeout, future.GetCallback());
+    EXPECT_FALSE(future.Take().has_value());
+  }
+
+  GURL tree_walk_url = WaitForNextCrashReportUrl();
+  ASSERT_TRUE(tree_walk_url.is_valid());
+  EXPECT_EQ(GetQueryParam(tree_walk_url, kCrashParamApi),
+            kPageContextExtractorApiName);
+  EXPECT_EQ(GetQueryParam(tree_walk_url, kCrashParamErrorMessage),
+            "fail_tree_walk");
+  EXPECT_EQ(GetQueryParam(tree_walk_url, kCrashKeyApcCfg),
+            "rich_act|paid,jfix,pay,otp,pwd");
+  EXPECT_EQ(GetQueryParam(tree_walk_url, kCrashKeyApcPhase), "tree_walk");
+
+  // 2. Rich non-actionable extraction throws during `frame_data`; `jfix` is
+  // omitted when `extract_paid_content` is false.
+  web::test::ExecuteJavaScriptForFeature(
+      web_state(), @"window.__throwPhase = 'frame_data'; undefined;",
+      feature());
+  EXPECT_FALSE(RunExtraction(main_frame,
+                             /*include_cross_origin_frame_content=*/false,
+                             /*use_rich_extraction=*/true,
+                             /*use_rich_extraction_with_actionable=*/false,
+                             /*extract_paid_content=*/false,
+                             /*attempt_paid_content_json_fixing=*/true,
+                             "nonce-rich-frame-data", base::Seconds(1))
+                   .has_value());
+
+  GURL frame_data_url = WaitForNextCrashReportUrl();
+  ASSERT_TRUE(frame_data_url.is_valid());
+  EXPECT_EQ(GetQueryParam(frame_data_url, kCrashParamErrorMessage),
+            "fail_frame_data");
+  EXPECT_EQ(GetQueryParam(frame_data_url, kCrashKeyApcCfg), "rich|none");
+  EXPECT_EQ(GetQueryParam(frame_data_url, kCrashKeyApcPhase), "frame_data");
+}
+
+// Tests that uncaught exceptions during non-rich (`inner_text`) extraction
+// report `inner_text` mode with `xorig` (omitting rich-only flags) and
+// `JS_apc_phase=inner_text`.
+TEST_F(PageContextExtractorJavaScriptFeatureCrashKeysTest,
+       ExtractPageContext_ReportsCrashKeysForInnerTextMode) {
+  web::test::LoadHtml(@"<html><body><p>Inner text body</p></body></html>",
+                      test_server_.GetURL(kMainPagePath), web_state());
+  web::test::ExecuteJavaScriptForFeature(
+      web_state(),
+      @"const throwInnerTextError = new Function("
+       "    \"throw new TypeError('fail_inner_text');\");"
+       "document.body.getElementsByTagName = function() {"
+       "  throwInnerTextError();"
+       "};"
+       "undefined;",
+      feature());
+
+  EXPECT_FALSE(
+      RunExtraction(
+          web_state()->GetPageWorldWebFramesManager()->GetMainWebFrame(),
+          /*include_cross_origin_frame_content=*/true,
+          /*use_rich_extraction=*/false,
+          /*use_rich_extraction_with_actionable=*/true,
+          /*extract_paid_content=*/true,
+          /*attempt_paid_content_json_fixing=*/true, "nonce-inner-throw",
+          base::Seconds(1))
+          .has_value());
+
+  GURL report_url = WaitForNextCrashReportUrl();
+  ASSERT_TRUE(report_url.is_valid());
+  EXPECT_EQ(GetQueryParam(report_url, kCrashParamApi),
+            kPageContextExtractorApiName);
+  EXPECT_EQ(GetQueryParam(report_url, kCrashParamErrorMessage),
+            "fail_inner_text");
+  EXPECT_EQ(GetQueryParam(report_url, kCrashKeyApcCfg), "inner_text|xorig");
+  EXPECT_EQ(GetQueryParam(report_url, kCrashKeyApcPhase), "inner_text");
+}
+
+// Tests that normal extractions, `detach_check` and same-origin child-frame
+// early returns, and unreportable non-`Error` throws each leave zero stale
+// `JS_apc_*` crash keys on the document, and that child-iframe walks do not
+// overwrite the parent's `JS_apc_phase`.
+TEST_F(PageContextExtractorJavaScriptFeatureCrashKeysTest,
+       ExtractPageContext_DoesNotLeakCrashKeys) {
+  // Place `<iframe id="child-iframe">` before `<p id="main-p">` so the child
+  // iframe walk runs before `main-p` is visited in the parent's `tree_walk`.
+  const std::string main_html = base::StrCat(
+      {"<html><head><title>Main</title></head><body><iframe id=\"child-iframe\""
+       " src=\"",
+       kIframe1Path,
+       "\"></iframe><p id=\"main-p\">Main frame text</p></body></html>"});
+  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                      test_server_.GetURL(kMainPagePath), web_state());
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForJSCompletionTimeout, ^bool {
+        return web_state()
+                       ->GetPageWorldWebFramesManager()
+                       ->GetAllWebFrames()
+                       .size() == 2u &&
+               feature()
+                       ->GetWebFramesManager(web_state())
+                       ->GetAllWebFrames()
+                       .size() == 2u;
+      }));
+  web::WebFrame* main_frame =
+      web_state()->GetPageWorldWebFramesManager()->GetMainWebFrame();
+  ASSERT_TRUE(main_frame);
+  web::WebFrame* child_frame = nullptr;
+  for (web::WebFrame* frame :
+       web_state()->GetPageWorldWebFramesManager()->GetAllWebFrames()) {
+    if (!frame->IsMainFrame()) {
+      child_frame = frame;
+      break;
+    }
+  }
+  ASSERT_TRUE(child_frame);
+
+  // 1. Normal rich extraction clears crash keys.
+  ASSERT_TRUE(RunExtraction(main_frame,
+                            /*include_cross_origin_frame_content=*/false,
+                            /*use_rich_extraction=*/true,
+                            /*use_rich_extraction_with_actionable=*/true,
+                            /*extract_paid_content=*/false,
+                            /*attempt_paid_content_json_fixing=*/false,
+                            "nonce-rich-ok", base::Seconds(1))
+                  .has_value());
+  ExpectNoCrashReport();
+  ExpectNoLeakedApcCrashKeys(@"window", "unrelated_after_rich_ok");
+
+  // 2. Normal `inner_text` extraction clears crash keys.
+  ASSERT_TRUE(RunExtraction(main_frame,
+                            /*include_cross_origin_frame_content=*/false,
+                            /*use_rich_extraction=*/false,
+                            /*use_rich_extraction_with_actionable=*/false,
+                            /*extract_paid_content=*/false,
+                            /*attempt_paid_content_json_fixing=*/false,
+                            "nonce-inner-ok", base::Seconds(1))
+                  .has_value());
+  ExpectNoCrashReport();
+  ExpectNoLeakedApcCrashKeys(@"window", "unrelated_after_inner_ok");
+
+  // 3. `detach_check` early return clears crash keys.
+  web::test::ExecuteJavaScriptForFeature(
+      web_state(),
+      @"window.__gCrWeb.pageContext = {shouldDetach: true}; undefined;",
+      feature());
+  std::optional<base::Value> detach_result =
+      RunExtraction(main_frame,
+                    /*include_cross_origin_frame_content=*/false,
+                    /*use_rich_extraction=*/true,
+                    /*use_rich_extraction_with_actionable=*/false,
+                    /*extract_paid_content=*/false,
+                    /*attempt_paid_content_json_fixing=*/false, "nonce-detach",
+                    base::Seconds(1));
+  ASSERT_TRUE(detach_result.has_value());
+  ASSERT_TRUE(detach_result->is_dict());
+  EXPECT_EQ(detach_result->GetDict().FindBool("shouldDetachPageContext"), true);
+  ExpectNoCrashReport();
+  ExpectNoLeakedApcCrashKeys(@"window", "unrelated_after_detach");
+  web::test::ExecuteJavaScriptForFeature(
+      web_state(),
+      @"window.__gCrWeb.pageContext.shouldDetach = false; undefined;",
+      feature());
+
+  // 4. Same-origin child-frame early return clears crash keys on the child
+  // frame's document.
+  std::optional<base::Value> child_origin_result =
+      RunExtraction(child_frame,
+                    /*include_cross_origin_frame_content=*/false,
+                    /*use_rich_extraction=*/true,
+                    /*use_rich_extraction_with_actionable=*/false,
+                    /*extract_paid_content=*/false,
+                    /*attempt_paid_content_json_fixing=*/false,
+                    "nonce-origin-check", base::Seconds(1));
+  ASSERT_TRUE(child_origin_result.has_value());
+  EXPECT_TRUE(child_origin_result->is_none());
+  ExpectNoCrashReport();
+  ExpectNoLeakedApcCrashKeys(
+      @"document.getElementById('child-iframe').contentWindow",
+      "unrelated_after_child_same_origin");
+
+  // 5. Unreportable non-`Error` throw clears crash keys on `main_frame`.
+  web::test::ExecuteJavaScriptForFeature(
+      web_state(),
+      @"const childWin = document.getElementById('child-iframe').contentWindow;"
+       "const origChildGetComputedStyle ="
+       "    childWin.getComputedStyle.bind(childWin);"
+       "const origMainGetComputedStyle ="
+       "    window.getComputedStyle.bind(window);"
+       "const throwMainTypeError ="
+       "    new Function('msg', 'throw new TypeError(msg);');"
+       "window.__childWalkCalls = 0;"
+       "window.__throwMode = 'non_error';"
+       "childWin.getComputedStyle = function(el, pseudo) {"
+       "  window.__childWalkCalls++;"
+       "  return origChildGetComputedStyle(el, pseudo);"
+       "};"
+       "window.getComputedStyle = function(el, pseudo) {"
+       "  if (el && el.id === 'main-p') {"
+       "    if (window.__throwMode === 'non_error') {"
+       "      throw 'raw_string_exception';"
+       "    }"
+       "    if (window.__throwMode === 'real_error') {"
+       "      throwMainTypeError('confirm_parent_tree_walk_phase');"
+       "    }"
+       "  }"
+       "  return origMainGetComputedStyle(el, pseudo);"
+       "};"
+       "undefined;",
+      feature());
+
+  EXPECT_FALSE(RunExtraction(main_frame,
+                             /*include_cross_origin_frame_content=*/false,
+                             /*use_rich_extraction=*/true,
+                             /*use_rich_extraction_with_actionable=*/false,
+                             /*extract_paid_content=*/false,
+                             /*attempt_paid_content_json_fixing=*/false,
+                             "nonce-non-error", base::Seconds(1))
+                   .has_value());
+  ExpectNoCrashReport();
+  ExpectNoLeakedApcCrashKeys(@"window", "unrelated_after_non_error");
+
+  // 6. After the preceding child iframe completes all phases cleanly, a parent
+  // throw on `<p id="main-p">` still reports `JS_apc_phase=tree_walk`.
+  web::test::ExecuteJavaScriptForFeature(web_state(),
+                                         @"window.__childWalkCalls = 0;"
+                                          "window.__throwMode = 'real_error';",
+                                         feature());
+  EXPECT_FALSE(RunExtraction(main_frame,
+                             /*include_cross_origin_frame_content=*/false,
+                             /*use_rich_extraction=*/true,
+                             /*use_rich_extraction_with_actionable=*/false,
+                             /*extract_paid_content=*/false,
+                             /*attempt_paid_content_json_fixing=*/false,
+                             "nonce-parent-phase", base::Seconds(1))
+                   .has_value());
+
+  GURL parent_phase_url = WaitForNextCrashReportUrl();
+  ASSERT_TRUE(parent_phase_url.is_valid());
+  NSNumber* child_walk_calls =
+      web::test::ExecuteJavaScriptForFeatureAndReturnResult(
+          web_state(), @"window.__childWalkCalls;", feature());
+  EXPECT_GT(child_walk_calls.intValue, 0);
+  EXPECT_EQ(GetQueryParam(parent_phase_url, kCrashKeyApcCfg), "rich|none");
+  EXPECT_EQ(GetQueryParam(parent_phase_url, kCrashKeyApcPhase), "tree_walk");
 }

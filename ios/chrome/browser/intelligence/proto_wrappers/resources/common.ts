@@ -5,8 +5,54 @@
 // Common things used by the page context extraction scripts.
 
 import {registerChildFrame} from '//components/autofill/ios/form_util/resources/child_frame_registration_lib.js';
+import {clearCrashKey, setCrashKey} from '//ios/web/public/js_messaging/resources/crash_keys.js';
 
 export const NONCE_ATTR = 'data-__gCrWeb-annotatedPageContent-processed';
+
+// Crash key names attached to PageContext extraction JS error reports.
+// Uploaded natively with a `JS_` prefix; values must remain bounded and
+// free of page-derived PII.
+const APC_CRASH_KEY_CFG = 'apc_cfg';
+const APC_CRASH_KEY_PHASE = 'apc_phase';
+
+/**
+ * Coarse extraction pipeline stages reported in `apc_phase` during top-level
+ * `extractPageContext` execution.
+ */
+export enum ApcCrashPhase {
+  DETACH_CHECK = 'detach_check',
+  INNER_TEXT = 'inner_text',
+  APC_INIT = 'apc_init',
+  PAID_CONTENT = 'paid_content',
+  ROOT_SETUP = 'root_setup',
+  TREE_WALK = 'tree_walk',
+  PAGE_INTERACTION = 'page_interaction',
+  Z_ORDER = 'z_order',
+  FRAME_DATA = 'frame_data',
+  JSON_STRINGIFY = 'json_stringify',
+}
+
+/**
+ * Sets the `apc_cfg` crash key on the current document.
+ */
+export function setApcCrashConfig(config: string): void {
+  setCrashKey(APC_CRASH_KEY_CFG, config);
+}
+
+/**
+ * Sets the `apc_phase` crash key on the current document.
+ */
+export function setApcCrashPhase(phase: ApcCrashPhase): void {
+  setCrashKey(APC_CRASH_KEY_PHASE, phase);
+}
+
+/**
+ * Clears all APC crash keys from the current document.
+ */
+export function clearApcCrashKeys(): void {
+  clearCrashKey(APC_CRASH_KEY_CFG);
+  clearCrashKey(APC_CRASH_KEY_PHASE);
+}
 
 // Matches kMaximumParsingRecursionDepth in
 // ios/web/js_messaging/web_view_js_utils.mm, which is effectively the max

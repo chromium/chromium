@@ -11,7 +11,10 @@ compile_ts("page_content_types_ts") {
 
 compile_ts("common_ts") {
   sources = [ "resources/common.ts" ]
-  deps = [ "//components/autofill/ios/form_util:child_frame_registration_ts" ]
+  deps = [
+    "//components/autofill/ios/form_util:child_frame_registration_ts",
+    "//ios/web/public/js_messaging:crash_keys",
+  ]
 }
 
 compile_ts("dom_node_ids_ts") {
@@ -270,6 +273,7 @@ source_set("unit_tests") {
     "//components/prefs:test_support",
     "//components/safe_browsing/ios/browser:allow_list",
     "//components/security_state/core",
+    "//components/variations",
     "//ios/chrome/browser/intelligence/features",
     "//ios/chrome/browser/intelligence/persist_tab_context/model",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
@@ -289,6 +293,7 @@ source_set("unit_tests") {
     "//ios/web/public/test/fakes",
     "//ios/web/public/ui",
     "//net:test_support",
+    "//services/network:test_support",
     "//testing/gtest",
     "//third_party/ocmock",
     "//ui/base:test_support",

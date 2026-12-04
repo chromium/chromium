@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import {extractAnnotatedPageContent} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/annotated_page_content_extraction.js';
-import {getRemoteFrameRemoteToken, MAX_APC_NODE_DEPTH, MAX_APC_RESPONSE_DEPTH, NONCE_ATTR} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/common.js';
+import {ApcCrashPhase, clearApcCrashKeys, getRemoteFrameRemoteToken, MAX_APC_NODE_DEPTH, MAX_APC_RESPONSE_DEPTH, NONCE_ATTR, setApcCrashConfig, setApcCrashPhase} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/common.js';
 import {CrWebApi, gCrWeb} from '//ios/web/public/js_messaging/resources/gcrweb.js';
 
 // Cache JSON.stringify to protect against website overrides.
@@ -204,6 +204,90 @@ const constructInnerTextTree =
     return result;
   };
 
+// Formats the active extraction mode and applicable boolean flags into a
+// compact, PII-safe `apc_cfg` value (pipe-delimited mode and comma-separated
+// flags, or `none`). Only flags that affect the chosen extraction mode are
+// included.
+function formatApcCrashConfig(
+    keepCrossOriginFrameData: boolean, useRichExtraction: boolean,
+    actionableMode: boolean, extractPaidContent: boolean,
+    attemptPaidContentJsonFixing: boolean,
+    includeSensitivePaymentsForRedaction: boolean,
+    extractAutofillOtpRedactions: boolean,
+    extractPasswordScreenshotRedactions: boolean): string {
+  const mode =
+      useRichExtraction ? (actionableMode ? 'rich_act' : 'rich') : 'inner_text';
+  const flags: string[] = [];
+  if (useRichExtraction) {
+    if (extractPaidContent) {
+      flags.push('paid');
+      if (attemptPaidContentJsonFixing) {
+        flags.push('jfix');
+      }
+    }
+    if (includeSensitivePaymentsForRedaction) {
+      flags.push('pay');
+    }
+    if (extractAutofillOtpRedactions) {
+      flags.push('otp');
+    }
+    if (extractPasswordScreenshotRedactions) {
+      flags.push('pwd');
+    }
+  } else if (keepCrossOriginFrameData) {
+    flags.push('xorig');
+  }
+  return `${mode}|${flags.length > 0 ? flags.join(',') : 'none'}`;
+}
+
+/**
+ * Runs the page context extraction body while updating `apc_phase` crash keys.
+ * Kept separate from `extractPageContext` so all normal and early-return paths
+ * share a single `clearApcCrashKeys()` site.
+ */
+function extractPageContextImpl(
+    nonce: string, keepCrossOriginFrameData: boolean,
+    useRichExtraction: boolean, actionableMode: boolean,
+    extractPaidContent: boolean, attemptPaidContentJsonFixing: boolean,
+    includeSensitivePaymentsForRedaction: boolean,
+    extractAutofillOtpRedactions: boolean,
+    extractPasswordScreenshotRedactions: boolean): ExtractionResult {
+  // If the PageContext should be detached, early return.
+  if (shouldDetachPageContext()) {
+    return {shouldDetachPageContext: true} as DetachData;
+  }
+
+  // The script should only run if it has no same-origin parent. (The script
+  // should only start execution on top-most nodes of a given origin).
+  if (window.self !== window.top &&
+      location.ancestorOrigins?.[0] === location.origin) {
+    // Not the top-most same-origin frame, early exit.
+    return null;
+  }
+
+  if (useRichExtraction) {
+    // We reserve 1 depth unit to account for the wrapping `PageContent`
+    // object. The `PageContent` object itself adds one level of nesting to
+    // the structure parsed by `ValueResultFromWKResult` on the native side.
+    const maxDepth = MAX_APC_RESPONSE_DEPTH - MAX_APC_NODE_DEPTH;
+    const apc = extractAnnotatedPageContent(
+        document, nonce, 0, maxDepth, actionableMode, extractPaidContent,
+        attemptPaidContentJsonFixing, includeSensitivePaymentsForRedaction,
+        extractAutofillOtpRedactions, extractPasswordScreenshotRedactions);
+    setApcCrashPhase(ApcCrashPhase.JSON_STRINGIFY);
+    return JSONStringify(apc);
+  }
+
+  setApcCrashPhase(ApcCrashPhase.INNER_TEXT);
+
+  // Recursively constructs the tree from the root node.
+  const innerTextTree = constructInnerTextTree(
+      document.body, window.location.href, document.title, nonce,
+      keepCrossOriginFrameData);
+  setApcCrashPhase(ApcCrashPhase.JSON_STRINGIFY);
+  return JSONStringify(innerTextTree);
+}
+
 // Extracts the page context in a tree structure starting from the document body
 // as the root, and recursively traverses through same-origin nested iframes to
 // retrieve their context as well, constructing the tree structure. iframes are
@@ -217,36 +301,32 @@ function extractPageContext(
     includeSensitivePaymentsForRedaction: boolean,
     extractAutofillOtpRedactions: boolean,
     extractPasswordScreenshotRedactions: boolean): ExtractionResult {
-  // If the PageContext should be detached, early return.
-  if (shouldDetachPageContext()) {
-    return { shouldDetachPageContext: true } as DetachData;
-  }
+  setApcCrashConfig(formatApcCrashConfig(
+      keepCrossOriginFrameData, useRichExtraction, actionableMode,
+      extractPaidContent, attemptPaidContentJsonFixing,
+      includeSensitivePaymentsForRedaction, extractAutofillOtpRedactions,
+      extractPasswordScreenshotRedactions));
+  setApcCrashPhase(ApcCrashPhase.DETACH_CHECK);
 
-  // The script should only run if it has no same-origin parent. (The script
-  // should only start execution on top-most nodes of a given origin).
-  if (window.self !== window.top &&
-      location.ancestorOrigins?.[0] === location.origin) {
-    // Not the top-most same-origin frame, early exit.
-    return null;
+  try {
+    const result = extractPageContextImpl(
+        nonce, keepCrossOriginFrameData, useRichExtraction, actionableMode,
+        extractPaidContent, attemptPaidContentJsonFixing,
+        includeSensitivePaymentsForRedaction, extractAutofillOtpRedactions,
+        extractPasswordScreenshotRedactions);
+    clearApcCrashKeys();
+    return result;
+  } catch (error) {
+    // TODO(crbug.com/561519841): Remove once `catchAndReportErrors` in
+    // `//ios/web/public/js_messaging/resources/error_reporting.ts` clears
+    // crash keys unconditionally on thrown exceptions.
+    const isReportableError = error instanceof Error &&
+        Boolean(error.message) && Boolean(error.stack);
+    if (!isReportableError) {
+      clearApcCrashKeys();
+    }
+    throw error;
   }
-
-  if (useRichExtraction) {
-    // We reserve 1 depth unit to account for the wrapping `PageContent` object.
-    // The `PageContent` object itself adds one level of nesting to the
-    // structure parsed by `ValueResultFromWKResult` on the native side.
-    const maxDepth = MAX_APC_RESPONSE_DEPTH - MAX_APC_NODE_DEPTH;
-    const apc = extractAnnotatedPageContent(
-        document, nonce, 0, maxDepth, actionableMode, extractPaidContent,
-        attemptPaidContentJsonFixing, includeSensitivePaymentsForRedaction,
-        extractAutofillOtpRedactions, extractPasswordScreenshotRedactions);
-    return JSONStringify(apc);
-  }
-
-  // Recursively constructs the tree from the root node.
-  const innerTextTree = constructInnerTextTree(
-      document.body, window.location.href, document.title, nonce,
-      keepCrossOriginFrameData);
-  return JSONStringify(innerTextTree);
 }
 
 const pageExtractorApi = new CrWebApi('pageContextExtractor');
