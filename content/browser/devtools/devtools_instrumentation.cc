@@ -1725,15 +1725,14 @@ DevToolsAgentHostImpl* GetDevToolsAgentHostForNetworkOverrides(
   return RenderFrameDevToolsAgentHost::GetFor(frame_tree_node);
 }
 
-void ApplyNetworkRequestOverrides(DevToolsAgentHostImpl* agent_host,
-                                  const GURL& request_url,
-                                  net::HttpRequestHeaders* headers,
-                                  bool* disable_cache,
-                                  bool* network_instrumentation_enabled,
-                                  bool* skip_service_worker,
-                                  bool* devtools_user_agent_overridden,
-                                  bool* devtools_accept_language_overridden,
-                                  GURL* referrer_override) {
+DevtoolsOverriddenOutputParams ApplyNetworkRequestOverrides(
+    DevToolsAgentHostImpl* agent_host,
+    const GURL& request_url,
+    net::HttpRequestHeaders* headers,
+    bool* disable_cache,
+    bool* network_instrumentation_enabled,
+    bool* skip_service_worker,
+    GURL* referrer_override) {
   for (auto* network : protocol::NetworkHandler::ForAgentHost(agent_host)) {
     if (!network->enabled()) {
       continue;
@@ -1748,15 +1747,7 @@ void ApplyNetworkRequestOverrides(DevToolsAgentHostImpl* agent_host,
                             referrer_override);
   }
 
-  DevtoolsOverriddenOutputParams output_params =
-      ApplyEmulationOverrides(agent_host, headers, request_url);
-  if (devtools_user_agent_overridden) {
-    *devtools_user_agent_overridden = output_params.user_agent_overridden;
-  }
-  if (devtools_accept_language_overridden) {
-    *devtools_accept_language_overridden =
-        output_params.accept_language_overridden;
-  }
+  return ApplyEmulationOverrides(agent_host, headers, request_url);
 }
 
 // Returns the value of `name` without the overrides of sessions whose client
@@ -1842,8 +1833,7 @@ void ApplyExtraHeadersForWebSocket(
     bool disable_cache = false;
     bool skip_service_worker = false;
     ApplyNetworkRequestOverrides(agent_host, url, headers, &disable_cache,
-                                 nullptr, &skip_service_worker, nullptr,
-                                 nullptr, nullptr);
+                                 nullptr, &skip_service_worker, nullptr);
   };
   if (RenderFrameHostImpl* frame = RenderFrameHostImpl::FromID(frame_id)) {
     if (FrameTreeNode* ftn = frame->frame_tree_node()) {
@@ -1857,28 +1847,23 @@ void ApplyExtraHeadersForWebSocket(
   }
 }
 
-void ApplyNetworkRequestOverrides(
+DevtoolsOverriddenOutputParams ApplyNetworkRequestOverrides(
     FrameTreeNode* frame_tree_node,
     const GURL& url,
     blink::mojom::BeginNavigationParams* begin_params,
     bool* report_raw_headers,
-    bool* devtools_user_agent_overridden,
-    bool* devtools_accept_language_overridden,
     GURL* referrer_override) {
-  *devtools_user_agent_overridden = false;
-  *devtools_accept_language_overridden = false;
   bool disable_cache = false;
   DevToolsAgentHostImpl* agent_host =
       GetDevToolsAgentHostForNetworkOverrides(frame_tree_node);
   if (!agent_host) {
-    return;
+    return {};
   }
   net::HttpRequestHeaders headers;
   headers.AddHeadersFromString(begin_params->headers);
-  ApplyNetworkRequestOverrides(
+  DevtoolsOverriddenOutputParams output_params = ApplyNetworkRequestOverrides(
       agent_host, url, &headers, &disable_cache, report_raw_headers,
-      &begin_params->skip_service_worker, devtools_user_agent_overridden,
-      devtools_accept_language_overridden, referrer_override);
+      &begin_params->skip_service_worker, referrer_override);
   if (disable_cache) {
     begin_params->load_flags &=
         ~(net::LOAD_VALIDATE_CACHE | net::LOAD_SKIP_CACHE_VALIDATION |
@@ -1887,6 +1872,7 @@ void ApplyNetworkRequestOverrides(
   }
 
   begin_params->headers = headers.ToString();
+  return output_params;
 }
 
 bool RevertDisallowedNetworkOverridesOnRedirect(
@@ -2952,9 +2938,9 @@ void OnWorkerMainScriptRequestWillBeSent(
   // Note: we apply overrides from the owner frame to match the behavior in the
   // renderer.
   bool disable_cache = false;
-  ApplyNetworkRequestOverrides(
-      effective_host, request.url, &request.headers, &disable_cache, nullptr,
-      &request.skip_service_worker, nullptr, nullptr, nullptr);
+  ApplyNetworkRequestOverrides(effective_host, request.url, &request.headers,
+                               &disable_cache, nullptr,
+                               &request.skip_service_worker, nullptr);
   if (disable_cache) {
     request.load_flags &=
         ~(net::LOAD_VALIDATE_CACHE | net::LOAD_SKIP_CACHE_VALIDATION |

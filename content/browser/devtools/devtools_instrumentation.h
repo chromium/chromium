@@ -102,26 +102,23 @@ namespace devtools_instrumentation {
 
 // Struct which holds output parameters for functions such as
 // `ApplyEmulationOverrides`.
-// TODO(robertlin): Make `ApplyNetworkRequestOverrides` use this struct as well.
 struct DevtoolsOverriddenOutputParams {
   bool user_agent_overridden = false;
   bool accept_language_overridden = false;
 };
 
 // If this function overrides the `User-Agent` header value, it sets
-// `devtools_user_agent_overridden` to true; otherwise, false. If
+// `user_agent_overridden` in the returned struct to true; otherwise, false. If
 // this function overrides the `Accept-Language` header, it sets
-// `devtools_accept_language_overridden` to true; otherwise, false. If
-// this function overrides the `Referrer` header, it sets `referrer_override` to
-// the new Referrer header value. Network overrides are only applied by sessions
-// whose client may attach to `url`.
-void ApplyNetworkRequestOverrides(
+// `accept_language_overridden` in the returned struct to true; otherwise,
+// false. If this function overrides the `Referrer` header, it sets
+// `referrer_override` to the new Referrer header value. Network overrides are
+// only applied by sessions whose client may attach to `url`.
+DevtoolsOverriddenOutputParams ApplyNetworkRequestOverrides(
     FrameTreeNode* frame_tree_node,
     const GURL& url,
     blink::mojom::BeginNavigationParams* begin_params,
     bool* report_raw_headers,
-    bool* devtools_user_agent_overridden,
-    bool* devtools_accept_language_overridden,
     GURL* referrer_override);
 
 // Called on a navigation redirect to `redirect_url`. In `headers`, reverts the

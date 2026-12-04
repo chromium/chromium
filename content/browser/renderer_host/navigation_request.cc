@@ -6548,10 +6548,13 @@ void NavigationRequest::OnStartChecksComplete(
   bool report_raw_headers = false;
   GURL devtools_referrer_override;
   headers_before_devtools_overrides_ = begin_params_->headers;
-  devtools_instrumentation::ApplyNetworkRequestOverrides(
-      frame_tree_node_, common_params_->url, begin_params_.get(),
-      &report_raw_headers, &devtools_user_agent_override_,
-      &devtools_accept_language_override_, &devtools_referrer_override);
+  const auto devtools_overrides =
+      devtools_instrumentation::ApplyNetworkRequestOverrides(
+          frame_tree_node_, common_params_->url, begin_params_.get(),
+          &report_raw_headers, &devtools_referrer_override);
+  devtools_user_agent_override_ = devtools_overrides.user_agent_overridden;
+  devtools_accept_language_override_ =
+      devtools_overrides.accept_language_overridden;
 
   if (!devtools_referrer_override.is_empty()) {
     // When the `Referer` header is overridden by DevTools (e.g. by CDP command
