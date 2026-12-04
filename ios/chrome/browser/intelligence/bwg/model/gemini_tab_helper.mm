@@ -66,6 +66,7 @@
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
 #import "ios/public/provider/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_api.h"
+#import "ios/web/public/browser_state.h"
 #import "ios/web/public/content_type_util.h"
 #import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/web_state.h"
@@ -78,6 +79,12 @@ namespace {
 
 // The maximum time to wait for full page load before timing out extraction.
 const base::TimeDelta kFullPageContextTimeout = base::Seconds(3);
+
+// Returns true if `web_state` belongs to an off-the-record browser state.
+bool IsWebStateOffTheRecord(web::WebState* web_state) {
+  return web_state && web_state->GetBrowserState() &&
+         web_state->GetBrowserState()->IsOffTheRecord();
+}
 
 // Returns true if `mime_type` represents an extractable web page (HTML or
 // Image).
@@ -372,6 +379,9 @@ void GeminiTabHelper::SetLocationBarBadgeCommandsHandler(
 }
 
 bool GeminiTabHelper::IsGeminiAvailableForWebState() {
+  if (IsWebStateOffTheRecord(web_state_)) {
+    return false;
+  }
   if (IsInGeminiLiveMode()) {
     return true;
   }
@@ -388,6 +398,10 @@ bool GeminiTabHelper::IsContextualEntryPointAllowed() {
 }
 
 bool GeminiTabHelper::IsGeminiChatAvailableForWebState() {
+  if (IsWebStateOffTheRecord(web_state_)) {
+    return false;
+  }
+
   // With NextIA, all URLs are eligible, including when there's no web state.
   if (IsChromeNextIaEnabled()) {
     return true;

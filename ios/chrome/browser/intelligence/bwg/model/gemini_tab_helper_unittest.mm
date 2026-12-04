@@ -119,6 +119,7 @@ class GeminiTabHelperTest : public PlatformTest {
   }
 
   void TearDown() override {
+    ios::provider::ResetGemini();
     ios::provider::test::SetProtectedUrlForTesting(false);
     PlatformTest::TearDown();
   }
@@ -139,6 +140,19 @@ class GeminiTabHelperTest : public PlatformTest {
   GeminiTabHelper* tab_helper() {
     return GeminiTabHelper::FromWebState(web_state_.get());
   }
+
+  // Replaces `web_state_` with a visible off-the-record web state loaded with
+  // an extractable HTTPS HTML page and attaches `GeminiTabHelper`.
+  void SetUpOffTheRecordWebState() {
+    web_state_ = std::make_unique<web::FakeWebState>();
+    web_state_->SetBrowserState(profile_->GetOffTheRecordProfile());
+    web_state_->WasShown();
+    web_state_->SetCurrentURL(GURL("https://www.google.com"));
+    web_state_->SetContentsMimeType("text/html");
+    GeminiTabHelper::CreateForWebState(web_state_.get());
+  }
+
+  bool IsInGeminiLiveMode() { return tab_helper()->IsInGeminiLiveMode(); }
 
   // Mock BWG handler.
   id mock_gemini_handler_;
@@ -639,15 +653,43 @@ TEST_F(GeminiTabHelperTest,
 }
 
 // Tests that Gemini is not available for a web state when the web state is off
-// the record.
+// the record, even on an extractable HTTPS page.
 TEST_F(GeminiTabHelperTest,
        IsGeminiAvailableForWebState_WhenWebStateIsOffTheRecord) {
   feature_list_.InitAndDisableFeature(kChromeNextIa);
-  web_state_ = std::make_unique<web::FakeWebState>();
-  web_state_->SetBrowserState(profile_->GetOffTheRecordProfile());
-  web_state_->WasShown();
-  GeminiTabHelper::CreateForWebState(web_state_.get());
+  SetUpOffTheRecordWebState();
   EXPECT_FALSE(tab_helper()->IsGeminiAvailableForWebState());
+  EXPECT_FALSE(tab_helper()->IsGeminiChatAvailableForWebState());
+}
+
+// Tests that Gemini is not available for an off-the-record web state when
+// `kChromeNextIa` is enabled.
+TEST_F(
+    GeminiTabHelperTest,
+    IsGeminiAvailableForWebState_WhenWebStateIsOffTheRecord_ChromeNextIaEnabled) {
+  feature_list_.InitWithFeatures(
+      /*enabled_features=*/{kChromeNextIa, kPageActionMenu},
+      /*disabled_features=*/{});
+  SetUpOffTheRecordWebState();
+  EXPECT_FALSE(tab_helper()->IsGeminiAvailableForWebState());
+  EXPECT_FALSE(tab_helper()->IsGeminiChatAvailableForWebState());
+}
+
+// Tests that Gemini is not available for an off-the-record web state when
+// Gemini Live mode is active.
+TEST_F(GeminiTabHelperTest,
+       IsGeminiAvailableForWebState_WhenWebStateIsOffTheRecord_LiveMode) {
+  feature_list_.InitWithFeatures(
+      /*enabled_features=*/{kPageActionMenu, kGeminiLive,
+                            kEnableGeminiLiveInBottomSheet},
+      /*disabled_features=*/{});
+  ios::provider::SwitchToMode(ios::provider::GeminiViewMode::kLive,
+                              /*animated=*/false);
+  ASSERT_TRUE(IsInGeminiLiveMode());
+
+  SetUpOffTheRecordWebState();
+  EXPECT_FALSE(tab_helper()->IsGeminiAvailableForWebState());
+  EXPECT_FALSE(tab_helper()->IsGeminiChatAvailableForWebState());
 }
 
 // Tests that Gemini availability handles protected URLs.
