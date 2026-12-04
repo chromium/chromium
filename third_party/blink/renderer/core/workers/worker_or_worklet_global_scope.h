@@ -103,8 +103,6 @@ class CORE_EXPORT WorkerOrWorkletGlobalScope
   // BackForwardCacheLoaderHelperImpl::Delegate
   void EvictFromBackForwardCache(mojom::blink::RendererEvictionReason reason,
                                  SourceLocation* source_location) override {}
-  void DidBufferLoadWhileInBackForwardCache(bool update_process_wide_count,
-                                            size_t num_bytes) override {}
 
   // Returns true when the WorkerOrWorkletGlobalScope is closing (e.g. via
   // WorkerGlobalScope#close() method). If this returns true, the worker is

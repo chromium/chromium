@@ -23,12 +23,6 @@ class PLATFORM_EXPORT BackForwardCacheLoaderHelper
   virtual void EvictFromBackForwardCache(
       mojom::blink::RendererEvictionReason reason) = 0;
 
-  // Called when a network request buffered an additional `num_bytes` while the
-  // in back-forward cache. May be called multiple times.
-  virtual void DidBufferLoadWhileInBackForwardCache(
-      bool update_process_wide_count,
-      size_t num_bytes) = 0;
-
   virtual void Detach() = 0;
 
   virtual void Trace(Visitor*) const {}

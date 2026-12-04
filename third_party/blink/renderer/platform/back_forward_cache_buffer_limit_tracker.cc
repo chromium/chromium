@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/platform/back_forward_cache_buffer_limit_tracker.h"
 
+#include <utility>
+
 #include "base/no_destructor.h"
 #include "base/synchronization/lock.h"
 #include "base/trace_event/trace_event.h"
@@ -18,6 +20,27 @@ constexpr size_t kDefaultMaxBufferedBodyBytesPerProcess = 1024 * 1000;
 }  // namespace
 
 namespace blink {
+
+BackForwardCacheBufferLimitTracker::ScopedBufferedBytes::
+    ~ScopedBufferedBytes() {
+  Reset();
+}
+
+void BackForwardCacheBufferLimitTracker::ScopedBufferedBytes::Add(
+    size_t num_bytes) {
+  if (num_bytes == 0) {
+    return;
+  }
+  num_bytes_ += num_bytes;
+  BackForwardCacheBufferLimitTracker::Get().DidBufferBytes(num_bytes);
+}
+
+void BackForwardCacheBufferLimitTracker::ScopedBufferedBytes::Reset() {
+  if (num_bytes_ > 0) {
+    BackForwardCacheBufferLimitTracker::Get().DidRemoveBytes(
+        std::exchange(num_bytes_, 0));
+  }
+}
 
 BackForwardCacheBufferLimitTracker& BackForwardCacheBufferLimitTracker::Get() {
   static base::NoDestructor<BackForwardCacheBufferLimitTracker> instance;
@@ -37,16 +60,13 @@ void BackForwardCacheBufferLimitTracker::DidBufferBytes(size_t num_bytes) {
                "added_bytes", static_cast<int>(num_bytes));
 }
 
-void BackForwardCacheBufferLimitTracker::
-    DidRemoveFrameOrWorkerFromBackForwardCache(size_t total_bytes) {
+void BackForwardCacheBufferLimitTracker::DidRemoveBytes(size_t total_bytes) {
   base::AutoLock lock(lock_);
   DCHECK(total_bytes_buffered_ >= total_bytes);
   total_bytes_buffered_ -= total_bytes;
-  TRACE_EVENT2("loading",
-               "BackForwardCacheBufferLimitTracker::"
-               "DidRemoveFrameOrWorkerFromBackForwardCache",
+  TRACE_EVENT2("loading", "BackForwardCacheBufferLimitTracker::DidRemoveBytes",
                "total_bytes_buffered", static_cast<int>(total_bytes_buffered_),
-               "substracted_bytes", static_cast<int>(total_bytes));
+               "subtracted_bytes", static_cast<int>(total_bytes));
 }
 
 bool BackForwardCacheBufferLimitTracker::IsUnderPerProcessBufferLimit() {
@@ -57,6 +77,18 @@ bool BackForwardCacheBufferLimitTracker::IsUnderPerProcessBufferLimit() {
 size_t BackForwardCacheBufferLimitTracker::total_bytes_buffered_for_testing() {
   base::AutoLock lock(lock_);
   return total_bytes_buffered_;
+}
+
+size_t
+BackForwardCacheBufferLimitTracker::SetMaxBufferedBytesPerProcessForTesting(
+    size_t max_bytes) {
+  base::AutoLock lock(lock_);
+  return std::exchange(max_buffered_bytes_per_process_, max_bytes);
+}
+
+void BackForwardCacheBufferLimitTracker::ResetForTesting() {
+  base::AutoLock lock(lock_);
+  total_bytes_buffered_ = 0;
 }
 
 }  // namespace blink

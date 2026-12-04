@@ -29,23 +29,12 @@ class BackForwardCacheLoaderHelperImpl : public BackForwardCacheLoaderHelper {
     virtual void EvictFromBackForwardCache(
         mojom::blink::RendererEvictionReason reason,
         SourceLocation* source_location) = 0;
-
-    // Called when a network request buffered an additional `num_bytes` while
-    // the delegate is in back-forward cache. Updates the total amount of bytes
-    // buffered for back-forward cache in the delegate and in the process. Note
-    // that `num_bytes` is the amount of additional bytes that are newly
-    // buffered, on top of any previously buffered bytes for this delegate.
-    virtual void DidBufferLoadWhileInBackForwardCache(
-        bool update_process_wide_count,
-        size_t num_bytes) = 0;
   };
 
   explicit BackForwardCacheLoaderHelperImpl(Delegate& delegate);
 
   void EvictFromBackForwardCache(
       mojom::blink::RendererEvictionReason reason) override;
-  void DidBufferLoadWhileInBackForwardCache(bool update_process_wide_count,
-                                            size_t num_bytes) override;
   void Detach() override;
   void Trace(Visitor*) const override;
 

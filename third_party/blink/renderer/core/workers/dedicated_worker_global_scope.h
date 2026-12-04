@@ -95,7 +95,6 @@ class CORE_EXPORT DedicatedWorkerGlobalScope final : public WorkerGlobalScope {
   ~DedicatedWorkerGlobalScope() override;
 
   // Implements ExecutionContext.
-  void SetIsInBackForwardCache(bool) override;
   bool IsDedicatedWorkerGlobalScope() const override { return true; }
   net::StorageAccessApiStatus GetStorageAccessApiStatus() const override;
 
@@ -154,8 +153,6 @@ class CORE_EXPORT DedicatedWorkerGlobalScope final : public WorkerGlobalScope {
   // Implements BackForwardCacheLoaderHelperImpl::Delegate.
   void EvictFromBackForwardCache(mojom::blink::RendererEvictionReason reason,
                                  SourceLocation* source_location) override;
-  void DidBufferLoadWhileInBackForwardCache(bool update_process_wide_count,
-                                            size_t num_bytes) override;
 
   // Called by the bindings (dedicated_worker_global_scope.idl).
   const String name() const;
@@ -251,11 +248,6 @@ class CORE_EXPORT DedicatedWorkerGlobalScope final : public WorkerGlobalScope {
       this};
   HeapMojoRemote<mojom::blink::BackForwardCacheControllerHost>
       back_forward_cache_controller_host_{this};
-
-  // The total bytes buffered by all network requests in this worker while
-  // frozen due to back-forward cache. This number gets reset when the worker
-  // gets out of the back-forward cache.
-  size_t total_bytes_buffered_while_in_back_forward_cache_ = 0;
 
   // The worker's Storage Access API status (inherited from the parent
   // ExecutionContext).

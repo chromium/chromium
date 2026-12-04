@@ -145,7 +145,6 @@
 #include "third_party/blink/renderer/core/trustedtypes/trusted_type_policy_factory.h"
 #include "third_party/blink/renderer/core/trustedtypes/trusted_types_util.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition_supplement.h"
-#include "third_party/blink/renderer/platform/back_forward_cache_buffer_limit_tracker.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/exception_messages.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
@@ -1081,11 +1080,6 @@ void LocalDOMWindow::DispatchPopstateEvent(
 LocalDOMWindow::~LocalDOMWindow() = default;
 
 void LocalDOMWindow::Dispose() {
-  BackForwardCacheBufferLimitTracker::Get()
-      .DidRemoveFrameOrWorkerFromBackForwardCache(
-          total_bytes_buffered_while_in_back_forward_cache_);
-  total_bytes_buffered_while_in_back_forward_cache_ = 0;
-
   // Oilpan: should the LocalDOMWindow be GCed along with its LocalFrame without
   // the frame having first notified its observers of imminent destruction, the
   // LocalDOMWindow will not have had an opportunity to remove event listeners.
@@ -1121,10 +1115,6 @@ void LocalDOMWindow::FrameDestroyed() {
   TRACE_EVENT0("navigation", "LocalDOMWindow::FrameDestroyed");
   base::ScopedUmaHistogramTimer histogram_timer(
       "Navigation.LocalDOMWindow.FrameDestroyed");
-  BackForwardCacheBufferLimitTracker::Get()
-      .DidRemoveFrameOrWorkerFromBackForwardCache(
-          total_bytes_buffered_while_in_back_forward_cache_);
-  total_bytes_buffered_while_in_back_forward_cache_ = 0;
 
   // Some unit tests manually call FrameDestroyed(). Don't run it a second time.
   if (!GetFrame()) {
@@ -2755,25 +2745,6 @@ bool LocalDOMWindow::IsDisplayCaptureRequestTokenActive() const {
 
 bool LocalDOMWindow::ConsumeDisplayCaptureRequestToken() {
   return display_capture_request_token_.ConsumeIfActive();
-}
-
-void LocalDOMWindow::SetIsInBackForwardCache(bool is_in_back_forward_cache) {
-  ExecutionContext::SetIsInBackForwardCache(is_in_back_forward_cache);
-  if (!is_in_back_forward_cache) {
-    BackForwardCacheBufferLimitTracker::Get()
-        .DidRemoveFrameOrWorkerFromBackForwardCache(
-            total_bytes_buffered_while_in_back_forward_cache_);
-    total_bytes_buffered_while_in_back_forward_cache_ = 0;
-  }
-}
-
-void LocalDOMWindow::DidBufferLoadWhileInBackForwardCache(
-    bool update_process_wide_count,
-    size_t num_bytes) {
-  total_bytes_buffered_while_in_back_forward_cache_ += num_bytes;
-  if (update_process_wide_count) {
-    BackForwardCacheBufferLimitTracker::Get().DidBufferBytes(num_bytes);
-  }
 }
 
 bool LocalDOMWindow::credentialless() const {

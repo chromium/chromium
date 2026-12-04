@@ -27,8 +27,11 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/mojom/navigation/renderer_eviction_reason.mojom-blink.h"
 #include "third_party/blink/public/platform/web_runtime_features.h"
+#include "third_party/blink/renderer/platform/back_forward_cache_buffer_limit_tracker.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/loader/fetch/back_forward_cache_loader_helper.h"
 #include "third_party/blink/renderer/platform/loader/fetch/data_pipe_bytes_consumer.h"
 #include "third_party/blink/renderer/platform/loader/fetch/drained_data_pipe_client.h"
@@ -46,12 +49,18 @@ class TestBackForwardCacheLoaderHelper : public BackForwardCacheLoaderHelper {
   TestBackForwardCacheLoaderHelper() = default;
 
   void EvictFromBackForwardCache(
-      mojom::blink::RendererEvictionReason reason) override {}
-
-  void DidBufferLoadWhileInBackForwardCache(bool update_process_wide_count,
-                                            size_t num_bytes) override {}
+      mojom::blink::RendererEvictionReason reason) override {
+    evicted_reason_ = reason;
+  }
 
   void Detach() override {}
+
+  std::optional<mojom::blink::RendererEvictionReason> evicted_reason() const {
+    return evicted_reason_;
+  }
+
+ private:
+  std::optional<mojom::blink::RendererEvictionReason> evicted_reason_;
 };
 
 class MockBytesConsumerClient final
@@ -204,13 +213,56 @@ class ResponseBodyLoaderTest : public testing::Test {
       BytesConsumer& bytes_consumer,
       ResponseBodyLoaderClient& client,
       scoped_refptr<base::SingleThreadTaskRunner> task_runner) {
-    return MakeGarbageCollected<ResponseBodyLoader>(
-        bytes_consumer, client, task_runner,
+    return MakeResponseBodyLoader(
+        bytes_consumer, client, std::move(task_runner),
         MakeGarbageCollected<TestBackForwardCacheLoaderHelper>());
+  }
+
+  ResponseBodyLoader* MakeResponseBodyLoader(
+      BytesConsumer& bytes_consumer,
+      ResponseBodyLoaderClient& client,
+      scoped_refptr<base::SingleThreadTaskRunner> task_runner,
+      BackForwardCacheLoaderHelper* back_forward_cache_loader_helper) {
+    return MakeGarbageCollected<ResponseBodyLoader>(
+        bytes_consumer, client, std::move(task_runner),
+        back_forward_cache_loader_helper);
+  }
+
+  void TearDown() override {
+    BackForwardCacheBufferLimitTracker::Get().ResetForTesting();
+    if (previous_max_buffered_bytes_per_process_.has_value()) {
+      BackForwardCacheBufferLimitTracker::Get()
+          .SetMaxBufferedBytesPerProcessForTesting(
+              *previous_max_buffered_bytes_per_process_);
+      previous_max_buffered_bytes_per_process_.reset();
+    }
+    if (previous_back_forward_cache_enabled_.has_value()) {
+      WebRuntimeFeatures::EnableBackForwardCache(
+          *previous_back_forward_cache_enabled_);
+      previous_back_forward_cache_enabled_.reset();
+    }
+  }
+
+  void EnableBackForwardCacheSupport() {
+    scoped_feature_list_.InitAndEnableFeature(
+        blink::features::kLoadingTasksUnfreezable);
+    previous_back_forward_cache_enabled_ =
+        WebRuntimeFeatures::IsBackForwardCacheEnabled();
+    WebRuntimeFeatures::EnableBackForwardCache(true);
+  }
+
+  void SetMaxBufferedBytesPerProcess(size_t max_bytes) {
+    size_t previous = BackForwardCacheBufferLimitTracker::Get()
+                          .SetMaxBufferedBytesPerProcessForTesting(max_bytes);
+    if (!previous_max_buffered_bytes_per_process_.has_value()) {
+      previous_max_buffered_bytes_per_process_ = previous;
+    }
   }
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
+  std::optional<size_t> previous_max_buffered_bytes_per_process_;
+  std::optional<bool> previous_back_forward_cache_enabled_;
 };
 
 class ResponseBodyLoaderDrainedBytesConsumerNotificationOutOfOnStateChangeTest
@@ -2339,6 +2391,7 @@ TEST_P(ResponseBodyLoaderLoadingTasksUnfreezableTest,
     return;
   }
   const size_t kMax = network::kMaxNumConsumedBytesInTask;
+  SetMaxBufferedBytesPerProcess(2 * kMax);
   for (bool prevent_reentrant_state_change : {false, true}) {
     SCOPED_TRACE(prevent_reentrant_state_change);
     base::test::ScopedFeatureList scoped_feature_list;
@@ -2443,6 +2496,155 @@ TEST_P(ResponseBodyLoaderLoadingTasksUnfreezableTest,
   EXPECT_EQ("first_chunk", client->GetReceivedData());
   EXPECT_EQ(0, client->FinishCount());
   EXPECT_EQ(0, client->FailCount());
+}
+
+TEST_F(ResponseBodyLoaderTest,
+       BackForwardCacheBufferedBytesTrackedAndReleasedOnResume) {
+  EnableBackForwardCacheSupport();
+  auto task_runner = base::MakeRefCounted<scheduler::FakeTaskRunner>();
+  auto* consumer = MakeGarbageCollected<ReplayingBytesConsumer>(task_runner);
+  consumer->Add(Command(Command::kWait));
+  consumer->Add(Command(Command::kData, "hello"));
+  consumer->Add(Command(Command::kWait));
+  consumer->Add(Command(Command::kData, " world"));
+  consumer->Add(Command(Command::kDone));
+
+  auto* client = MakeGarbageCollected<TestClient>();
+  auto* helper = MakeGarbageCollected<TestBackForwardCacheLoaderHelper>();
+  auto* body_loader =
+      MakeResponseBodyLoader(*consumer, *client, task_runner, helper);
+
+  body_loader->Start();
+  body_loader->Suspend(LoaderFreezeMode::kBufferIncoming);
+  task_runner->RunUntilIdle();
+
+  EXPECT_EQ(11u, BackForwardCacheBufferLimitTracker::Get()
+                     .total_bytes_buffered_for_testing());
+  EXPECT_FALSE(helper->evicted_reason());
+  EXPECT_TRUE(client->GetData().empty());
+
+  body_loader->Resume();
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+  task_runner->RunUntilIdle();
+  EXPECT_EQ("hello world", client->GetData());
+  EXPECT_TRUE(client->LoadingIsFinished());
+}
+
+TEST_F(ResponseBodyLoaderTest,
+       BackForwardCacheBufferedBytesDrainedAndNullHelperReleasedOnAbort) {
+  EnableBackForwardCacheSupport();
+  auto task_runner = base::MakeRefCounted<scheduler::FakeTaskRunner>();
+  auto* original_consumer =
+      MakeGarbageCollected<ReplayingBytesConsumer>(task_runner);
+  original_consumer->Add(Command(Command::kWait));
+  original_consumer->Add(Command(Command::kData, "hello"));
+  original_consumer->Add(Command(Command::kDone));
+
+  auto* client = MakeGarbageCollected<TestClient>();
+  auto* body_loader = MakeResponseBodyLoader(
+      *original_consumer, *client, task_runner,
+      /*back_forward_cache_loader_helper=*/nullptr);
+  BytesConsumer& drained_consumer = body_loader->DrainAsBytesConsumer();
+  auto* reading_client =
+      MakeGarbageCollected<ReadingClient>(drained_consumer, *client);
+  drained_consumer.SetClient(reading_client);
+
+  // Trigger the initial kWait in ReplayingBytesConsumer before suspending.
+  base::span<const char> buffer;
+  EXPECT_EQ(Result::kShouldWait, drained_consumer.BeginRead(buffer));
+
+  body_loader->Suspend(LoaderFreezeMode::kBufferIncoming);
+  task_runner->RunUntilIdle();
+
+  EXPECT_EQ(5u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+  EXPECT_EQ("hello", client->GetData());
+
+  body_loader->Abort();
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+}
+
+TEST_F(ResponseBodyLoaderTest,
+       BackForwardCacheBufferedBytesReleasedOnStrictSuspend) {
+  EnableBackForwardCacheSupport();
+  auto task_runner = base::MakeRefCounted<scheduler::FakeTaskRunner>();
+  auto* consumer = MakeGarbageCollected<ReplayingBytesConsumer>(task_runner);
+  consumer->Add(Command(Command::kWait));
+  consumer->Add(Command(Command::kData, "hello"));
+  consumer->Add(Command(Command::kDone));
+
+  auto* client = MakeGarbageCollected<TestClient>();
+  auto* body_loader = MakeResponseBodyLoader(*consumer, *client, task_runner);
+
+  body_loader->Start();
+  body_loader->Suspend(LoaderFreezeMode::kBufferIncoming);
+  task_runner->RunUntilIdle();
+  EXPECT_EQ(5u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+
+  body_loader->Suspend(LoaderFreezeMode::kStrict);
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+}
+
+TEST_F(ResponseBodyLoaderTest,
+       BackForwardCacheBufferedBytesReleasedOnGarbageCollection) {
+  base::test::TaskEnvironment task_environment;
+  EnableBackForwardCacheSupport();
+  auto task_runner = base::MakeRefCounted<scheduler::FakeTaskRunner>();
+  Persistent<ReplayingBytesConsumer> consumer =
+      MakeGarbageCollected<ReplayingBytesConsumer>(task_runner);
+  consumer->Add(Command(Command::kWait));
+  consumer->Add(Command(Command::kData, "hello"));
+  consumer->Add(Command(Command::kDone));
+
+  Persistent<TestClient> client = MakeGarbageCollected<TestClient>();
+  WeakPersistent<ResponseBodyLoader> body_loader =
+      MakeResponseBodyLoader(*consumer, *client, task_runner);
+
+  body_loader->Start();
+  body_loader->Suspend(LoaderFreezeMode::kBufferIncoming);
+  task_runner->RunUntilIdle();
+  EXPECT_EQ(5u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+
+  consumer.Clear();
+  client.Clear();
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_FALSE(body_loader);
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+}
+
+TEST_F(ResponseBodyLoaderTest,
+       BackForwardCacheBufferedBytesEvictsWhenExceedingLimit) {
+  EnableBackForwardCacheSupport();
+  SetMaxBufferedBytesPerProcess(4);
+  auto task_runner = base::MakeRefCounted<scheduler::FakeTaskRunner>();
+  auto* consumer = MakeGarbageCollected<ReplayingBytesConsumer>(task_runner);
+  consumer->Add(Command(Command::kWait));
+  consumer->Add(Command(Command::kData, "hello"));
+  consumer->Add(Command(Command::kDone));
+
+  auto* client = MakeGarbageCollected<TestClient>();
+  auto* helper = MakeGarbageCollected<TestBackForwardCacheLoaderHelper>();
+  auto* body_loader =
+      MakeResponseBodyLoader(*consumer, *client, task_runner, helper);
+
+  body_loader->Start();
+  body_loader->Suspend(LoaderFreezeMode::kBufferIncoming);
+  task_runner->RunUntilIdle();
+
+  EXPECT_EQ(5u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+  EXPECT_EQ(mojom::blink::RendererEvictionReason::kNetworkExceedsBufferLimit,
+            helper->evicted_reason());
+
+  body_loader->Resume();
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
 }
 
 }  // namespace

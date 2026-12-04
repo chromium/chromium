@@ -25,9 +25,11 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/loader/throttling_url_loader.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom.h"
+#include "third_party/blink/public/mojom/navigation/renderer_eviction_reason.mojom-blink.h"
 #include "third_party/blink/public/platform/resource_load_info_notifier_wrapper.h"
 #include "third_party/blink/public/platform/scheduler/test/renderer_scheduler_test_support.h"
 #include "third_party/blink/public/platform/web_runtime_features.h"
+#include "third_party/blink/renderer/platform/back_forward_cache_buffer_limit_tracker.h"
 #include "third_party/blink/renderer/platform/loader/fetch/back_forward_cache_loader_helper.h"
 #include "third_party/blink/renderer/platform/loader/fetch/url_loader/resource_request_sender.h"
 #include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
@@ -170,9 +172,6 @@ class TestBackForwardCacheLoaderHelper : public BackForwardCacheLoaderHelper {
   void EvictFromBackForwardCache(
       mojom::blink::RendererEvictionReason reason) override {}
 
-  void DidBufferLoadWhileInBackForwardCache(bool update_process_wide_count,
-                                            size_t num_bytes) override {}
-
   void Detach() override {}
 };
 
@@ -201,10 +200,10 @@ class WebMojoURLLoaderClientTest : public ::testing::Test,
     client_ = std::make_unique<MojoURLLoaderClient>(
         resource_request_sender_.get(), loading_task_runner,
         url_loader_factory->BypassRedirectChecks(), request->url,
-        /*evict_from_bfcache_callback=*/
-        base::OnceCallback<void(mojom::blink::RendererEvictionReason)>(),
-        /*did_buffer_load_while_in_bfcache_callback=*/
-        base::RepeatingCallback<void(size_t)>(), request->keepalive);
+        base::BindRepeating(
+            &WebMojoURLLoaderClientTest::EvictFromBackForwardCache,
+            base::Unretained(this)),
+        request->keepalive);
     context_ = resource_request_sender_->context();
     context_->url_laoder_client = client_.get();
     url_loader_ = ThrottlingURLLoader::CreateLoaderAndStart(
@@ -220,7 +219,37 @@ class WebMojoURLLoaderClientTest : public ::testing::Test,
 
   bool DeferWithBackForwardCacheEnabled() { return GetParam(); }
 
-  void TearDown() override { url_loader_client_.reset(); }
+  void TearDown() override {
+    url_loader_client_.reset();
+    url_loader_.reset();
+    if (context_) {
+      context_->url_laoder_client = nullptr;
+    }
+    client_.reset();
+    if (!HasFailure()) {
+      EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                        .total_bytes_buffered_for_testing());
+    }
+    BackForwardCacheBufferLimitTracker::Get().ResetForTesting();
+    if (previous_max_buffered_bytes_per_process_.has_value()) {
+      BackForwardCacheBufferLimitTracker::Get()
+          .SetMaxBufferedBytesPerProcessForTesting(
+              *previous_max_buffered_bytes_per_process_);
+      previous_max_buffered_bytes_per_process_.reset();
+    }
+  }
+
+  void EvictFromBackForwardCache(mojom::blink::RendererEvictionReason reason) {
+    evicted_reason_ = reason;
+  }
+
+  void SetMaxBufferedBytesPerProcess(size_t max_bytes) {
+    size_t previous = BackForwardCacheBufferLimitTracker::Get()
+                          .SetMaxBufferedBytesPerProcessForTesting(max_bytes);
+    if (!previous_max_buffered_bytes_per_process_.has_value()) {
+      previous_max_buffered_bytes_per_process_ = previous;
+    }
+  }
 
   void CreateLoaderAndStart(
       mojo::PendingReceiver<network::mojom::URLLoader> receiver,
@@ -266,6 +295,8 @@ class WebMojoURLLoaderClientTest : public ::testing::Test,
   raw_ptr<MockResourceRequestSender::Context> context_;
   int request_id_ = 0;
   mojo::Remote<network::mojom::URLLoaderClient> url_loader_client_;
+  std::optional<mojom::blink::RendererEvictionReason> evicted_reason_;
+  std::optional<size_t> previous_max_buffered_bytes_per_process_;
 };
 
 TEST_P(WebMojoURLLoaderClientTest, OnReceiveResponse) {
@@ -879,6 +910,136 @@ TEST_P(WebMojoURLLoaderClientTest,
   EXPECT_TRUE(context_->complete);
   EXPECT_EQ(4u, context_->total_encoded_data_length.InBytes());
   EXPECT_FALSE(context_->cancelled);
+}
+
+TEST_P(WebMojoURLLoaderClientTest,
+       DeferredWithBackForwardCacheTracksAndReleasesOnNone) {
+  if (!DeferWithBackForwardCacheEnabled()) {
+    return;
+  }
+
+  client_->Freeze(LoaderFreezeMode::kBufferIncoming);
+
+  MojoCreateDataPipeOptions options = DataPipeOptions();
+  mojo::ScopedDataPipeProducerHandle data_pipe_producer;
+  mojo::ScopedDataPipeConsumerHandle data_pipe_consumer;
+  ASSERT_EQ(MOJO_RESULT_OK, mojo::CreateDataPipe(&options, data_pipe_producer,
+                                                 data_pipe_consumer));
+  url_loader_client_->OnReceiveResponse(network::mojom::URLResponseHead::New(),
+                                        std::move(data_pipe_consumer),
+                                        std::nullopt);
+  size_t bytes_written = 0;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            data_pipe_producer->WriteData(base::byte_span_from_cstring("hello"),
+                                          MOJO_WRITE_DATA_FLAG_NONE,
+                                          bytes_written));
+  ASSERT_EQ(5u, bytes_written);
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(5u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+  EXPECT_FALSE(evicted_reason_);
+
+  client_->Freeze(LoaderFreezeMode::kNone);
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+}
+
+TEST_P(WebMojoURLLoaderClientTest,
+       DeferredWithBackForwardCacheReleasesOnStrictFreeze) {
+  if (!DeferWithBackForwardCacheEnabled()) {
+    return;
+  }
+
+  client_->Freeze(LoaderFreezeMode::kBufferIncoming);
+
+  MojoCreateDataPipeOptions options = DataPipeOptions();
+  mojo::ScopedDataPipeProducerHandle data_pipe_producer;
+  mojo::ScopedDataPipeConsumerHandle data_pipe_consumer;
+  ASSERT_EQ(MOJO_RESULT_OK, mojo::CreateDataPipe(&options, data_pipe_producer,
+                                                 data_pipe_consumer));
+  url_loader_client_->OnReceiveResponse(network::mojom::URLResponseHead::New(),
+                                        std::move(data_pipe_consumer),
+                                        std::nullopt);
+  size_t bytes_written = 0;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            data_pipe_producer->WriteData(base::byte_span_from_cstring("hello"),
+                                          MOJO_WRITE_DATA_FLAG_NONE,
+                                          bytes_written));
+  ASSERT_EQ(5u, bytes_written);
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(5u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+
+  client_->Freeze(LoaderFreezeMode::kStrict);
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+}
+
+TEST_P(WebMojoURLLoaderClientTest,
+       DeferredWithBackForwardCacheReleasesOnDestruction) {
+  if (!DeferWithBackForwardCacheEnabled()) {
+    return;
+  }
+
+  client_->Freeze(LoaderFreezeMode::kBufferIncoming);
+
+  MojoCreateDataPipeOptions options = DataPipeOptions();
+  mojo::ScopedDataPipeProducerHandle data_pipe_producer;
+  mojo::ScopedDataPipeConsumerHandle data_pipe_consumer;
+  ASSERT_EQ(MOJO_RESULT_OK, mojo::CreateDataPipe(&options, data_pipe_producer,
+                                                 data_pipe_consumer));
+  url_loader_client_->OnReceiveResponse(network::mojom::URLResponseHead::New(),
+                                        std::move(data_pipe_consumer),
+                                        std::nullopt);
+  size_t bytes_written = 0;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            data_pipe_producer->WriteData(base::byte_span_from_cstring("hello"),
+                                          MOJO_WRITE_DATA_FLAG_NONE,
+                                          bytes_written));
+  ASSERT_EQ(5u, bytes_written);
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(5u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+
+  url_loader_.reset();
+  context_->url_laoder_client = nullptr;
+  client_.reset();
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+}
+
+TEST_P(WebMojoURLLoaderClientTest,
+       DeferredWithBackForwardCacheEvictsWhenExceedingLimit) {
+  if (!DeferWithBackForwardCacheEnabled()) {
+    return;
+  }
+
+  SetMaxBufferedBytesPerProcess(4);
+  client_->Freeze(LoaderFreezeMode::kBufferIncoming);
+
+  MojoCreateDataPipeOptions options = DataPipeOptions();
+  mojo::ScopedDataPipeProducerHandle data_pipe_producer;
+  mojo::ScopedDataPipeConsumerHandle data_pipe_consumer;
+  ASSERT_EQ(MOJO_RESULT_OK, mojo::CreateDataPipe(&options, data_pipe_producer,
+                                                 data_pipe_consumer));
+  url_loader_client_->OnReceiveResponse(network::mojom::URLResponseHead::New(),
+                                        std::move(data_pipe_consumer),
+                                        std::nullopt);
+  size_t bytes_written = 0;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            data_pipe_producer->WriteData(base::byte_span_from_cstring("hello"),
+                                          MOJO_WRITE_DATA_FLAG_NONE,
+                                          bytes_written));
+  ASSERT_EQ(5u, bytes_written);
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(5u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+  EXPECT_EQ(mojom::blink::RendererEvictionReason::kNetworkExceedsBufferLimit,
+            evicted_reason_);
 }
 
 INSTANTIATE_TEST_SUITE_P(All, WebMojoURLLoaderClientTest, ::testing::Bool());

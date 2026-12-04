@@ -57,7 +57,6 @@ class CORE_EXPORT WorkletGlobalScope : public WorkerOrWorkletGlobalScope {
   ExecutionContext* GetExecutionContext() const override;
 
   // ExecutionContext
-  void SetIsInBackForwardCache(bool) override;
   const KURL& Url() const final { return url_; }
   const KURL& BaseURL() const final { return url_; }
   KURL CompleteURL(const String&) const final;
@@ -83,8 +82,6 @@ class CORE_EXPORT WorkletGlobalScope : public WorkerOrWorkletGlobalScope {
   // BackForwardCacheLoaderHelperImpl::Delegate
   void EvictFromBackForwardCache(mojom::blink::RendererEvictionReason reason,
                                  SourceLocation* source_location) override;
-  void DidBufferLoadWhileInBackForwardCache(bool update_process_wide_count,
-                                            size_t num_bytes) override;
   const base::UnguessableToken& GetDevToolsToken() const override;
   CodeCacheHost* GetCodeCacheHost() override;
   std::optional<mojo::PendingRemote<network::mojom::blink::URLLoaderFactory>>
@@ -212,11 +209,6 @@ class CORE_EXPORT WorkletGlobalScope : public WorkerOrWorkletGlobalScope {
   // Held while Freeze() is in effect; keeps this scope's WorkerScheduler
   // paused. Only used for threaded worklets.
   std::unique_ptr<scheduler::WorkerScheduler::PauseHandle> freeze_pause_handle_;
-
-  // The total bytes buffered by all network requests in this worklet while
-  // frozen due to back-forward cache. This number gets reset when the worklet
-  // gets out of the back-forward cache.
-  size_t total_bytes_buffered_while_in_back_forward_cache_ = 0;
 
   // The token identifying the LocalFrame that caused this scope to be created.
   const LocalFrameToken frame_token_;

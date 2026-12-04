@@ -14,7 +14,6 @@
 #include "base/memory/ref_counted_memory.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"
-#include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/test/bind.h"
@@ -244,14 +243,6 @@ class FakeBackForwardCacheLoaderHelper final
       mojom::blink::RendererEvictionReason reason) override {
     evicted_reason_ = reason;
   }
-  void DidBufferLoadWhileInBackForwardCache(bool update_process_wide_count,
-                                            size_t num_bytes) override {
-    if (update_process_wide_count) {
-      process_wide_count_updated_ = true;
-      BackForwardCacheBufferLimitTracker::Get().DidBufferBytes(num_bytes);
-    }
-    total_bytes_buffered_ += num_bytes;
-  }
   void Detach() override {}
   void Trace(Visitor* visitor) const override {
     BackForwardCacheLoaderHelper::Trace(visitor);
@@ -261,15 +252,9 @@ class FakeBackForwardCacheLoaderHelper final
       const {
     return evicted_reason_;
   }
-  size_t total_bytes_buffered() const { return total_bytes_buffered_; }
-  bool process_wide_count_updated() const {
-    return process_wide_count_updated_;
-  }
 
  private:
   std::optional<mojom::blink::RendererEvictionReason> evicted_reason_;
-  size_t total_bytes_buffered_ = 0;
-  bool process_wide_count_updated_ = false;
 };
 
 class FakeURLLoaderClient : public URLLoaderClient {
@@ -438,11 +423,12 @@ class BackgroundResourceFecherTest : public testing::Test {
     background_task_runner_ =
         base::ThreadPool::CreateSingleThreadTaskRunner({});
     WebRuntimeFeatures::EnableBackForwardCache(true);
-    feature_list_.InitWithFeaturesAndParameters(
-        {{blink::features::kLoadingTasksUnfreezable,
-          {{"max_buffered_bytes_per_process",
-            base::NumberToString(kMaxBufferedBytesPerProcess)}}}},
-        {});
+    feature_list_.InitAndEnableFeature(
+        blink::features::kLoadingTasksUnfreezable);
+    previous_max_buffered_bytes_per_process_ =
+        BackForwardCacheBufferLimitTracker::Get()
+            .SetMaxBufferedBytesPerProcessForTesting(
+                kMaxBufferedBytesPerProcess);
     bfcache_loader_helper_ =
         MakeGarbageCollected<FakeBackForwardCacheLoaderHelper>();
   }
@@ -450,6 +436,15 @@ class BackgroundResourceFecherTest : public testing::Test {
     // Need to run tasks to avoid memory leak.
     task_environment_.RunUntilIdle();
     unfreezable_task_runner_->RunUntilIdle();
+    const size_t remaining = BackForwardCacheBufferLimitTracker::Get()
+                                 .total_bytes_buffered_for_testing();
+    if (!HasFailure()) {
+      EXPECT_EQ(0u, remaining);
+    }
+    BackForwardCacheBufferLimitTracker::Get().ResetForTesting();
+    BackForwardCacheBufferLimitTracker::Get()
+        .SetMaxBufferedBytesPerProcessForTesting(
+            previous_max_buffered_bytes_per_process_);
   }
 
  protected:
@@ -548,6 +543,7 @@ class BackgroundResourceFecherTest : public testing::Test {
 
  private:
   base::test::ScopedFeatureList feature_list_;
+  size_t previous_max_buffered_bytes_per_process_ = 0;
 };
 
 class BackgroundURLLoaderCanHandleRequestTest : public testing::Test {
@@ -1052,20 +1048,15 @@ TEST_F(BackgroundResourceFecherTest, BufferIncomingFreezeAndResume) {
   // Methods of `bfcache_loader_helper_` must called at
   // `unfreezable_task_runner_`.
   EXPECT_FALSE(bfcache_loader_helper_->evicted_reason());
-  EXPECT_EQ(0u, bfcache_loader_helper_->total_bytes_buffered());
   unfreezable_task_runner_->RunUntilIdle();
   EXPECT_FALSE(bfcache_loader_helper_->evicted_reason());
-  EXPECT_EQ(kTestBodyString.size(),
-            bfcache_loader_helper_->total_bytes_buffered());
-  EXPECT_FALSE(bfcache_loader_helper_->process_wide_count_updated());
 
   // Restore from BFCache.
-  BackForwardCacheBufferLimitTracker::Get()
-      .DidRemoveFrameOrWorkerFromBackForwardCache(
-          bfcache_loader_helper_->total_bytes_buffered());
   background_url_loader->Freeze(LoaderFreezeMode::kNone);
   task_environment_.RunUntilIdle();
   unfreezable_task_runner_->RunUntilIdle();
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
   EXPECT_TRUE(client.response());
   EXPECT_TRUE(client.response_body_handle());
   EXPECT_THAT(client.transfer_size_diffs(), testing::ElementsAreArray({10}));
@@ -1102,17 +1093,16 @@ TEST_F(BackgroundResourceFecherTest,
   // Methods of `bfcache_loader_helper_` must called at
   // `unfreezable_task_runner_`.
   EXPECT_FALSE(bfcache_loader_helper_->evicted_reason());
-  EXPECT_EQ(0u, bfcache_loader_helper_->total_bytes_buffered());
   unfreezable_task_runner_->RunUntilIdle();
   EXPECT_THAT(bfcache_loader_helper_->evicted_reason(),
               mojom::blink::RendererEvictionReason::kNetworkExceedsBufferLimit);
-  EXPECT_EQ(kBodySize, bfcache_loader_helper_->total_bytes_buffered());
-  EXPECT_FALSE(bfcache_loader_helper_->process_wide_count_updated());
 
-  // Reset BackForwardCacheBufferLimitTracker not to interfere other tests.
-  BackForwardCacheBufferLimitTracker::Get()
-      .DidRemoveFrameOrWorkerFromBackForwardCache(
-          bfcache_loader_helper_->total_bytes_buffered());
+  // Cancel the loader to release buffered bytes.
+  background_url_loader.reset();
+  task_environment_.RunUntilIdle();
+  unfreezable_task_runner_->RunUntilIdle();
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
 }
 
 TEST_F(BackgroundResourceFecherTest,
@@ -1134,28 +1124,281 @@ TEST_F(BackgroundResourceFecherTest,
   // Call RunUntilIdle() to receive Mojo IPC.
   task_environment_.RunUntilIdle();
 
+  EXPECT_EQ(kTestBodyString.size(), BackForwardCacheBufferLimitTracker::Get()
+                                        .total_bytes_buffered_for_testing());
+
   // Restore from BFCache before running tasks in `unfreezable_task_runner_`.
   background_url_loader->Freeze(LoaderFreezeMode::kNone);
 
-  // The BackForwardCacheBufferLimitTracker must be updated by the task in
-  // `unfreezable_task_runner_`.
-  EXPECT_EQ(kTestBodyString.size(), BackForwardCacheBufferLimitTracker::Get()
-                                        .total_bytes_buffered_for_testing());
+  // `FreezeOnBackground(kNone)` releases the process-wide byte count.
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
   unfreezable_task_runner_->RunUntilIdle();
   EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
                     .total_bytes_buffered_for_testing());
 
   // Methods of `bfcache_loader_helper_` must not be called.
   EXPECT_FALSE(bfcache_loader_helper_->evicted_reason());
-  EXPECT_EQ(0u, bfcache_loader_helper_->total_bytes_buffered());
 
-  task_environment_.RunUntilIdle();
-  unfreezable_task_runner_->RunUntilIdle();
   EXPECT_TRUE(client.response());
   EXPECT_TRUE(client.response_body_handle());
   EXPECT_THAT(client.transfer_size_diffs(), testing::ElementsAreArray({10}));
   EXPECT_TRUE(client.did_finish());
   EXPECT_FALSE(client.error());
+}
+
+TEST_F(BackgroundResourceFecherTest,
+       BufferIncomingCancelReleasesProcessWideBufferedBytes) {
+  FakeURLLoaderClient client(unfreezable_task_runner_);
+  auto background_url_loader =
+      CreateBackgroundURLLoaderAndStart(CreateTestRequest(), &client);
+
+  background_url_loader->Freeze(LoaderFreezeMode::kBufferIncoming);
+
+  mojo::Remote<network::mojom::URLLoaderClient> loader_client_remote(
+      std::move(loader_client_pending_remote_));
+  loader_client_remote->OnReceiveResponse(CreateTestResponse(),
+                                          CreateTestBody(),
+                                          /*cached_metadata=*/std::nullopt);
+  loader_client_remote->OnComplete(network::URLLoaderCompletionStatus(net::OK));
+
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(kTestBodyString.size(), BackForwardCacheBufferLimitTracker::Get()
+                                        .total_bytes_buffered_for_testing());
+
+  // Destroy (cancel) the loader before `unfreezable_task_runner_` executes.
+  background_url_loader.reset();
+  task_environment_.RunUntilIdle();
+  unfreezable_task_runner_->RunUntilIdle();
+
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+}
+
+TEST_F(BackgroundResourceFecherTest,
+       BufferIncomingNullHelperReleasesProcessWideBufferedBytes) {
+  bfcache_loader_helper_ = nullptr;
+  FakeURLLoaderClient client(unfreezable_task_runner_);
+  auto background_url_loader =
+      CreateBackgroundURLLoaderAndStart(CreateTestRequest(), &client);
+
+  background_url_loader->Freeze(LoaderFreezeMode::kBufferIncoming);
+
+  mojo::Remote<network::mojom::URLLoaderClient> loader_client_remote(
+      std::move(loader_client_pending_remote_));
+  loader_client_remote->OnReceiveResponse(CreateTestResponse(),
+                                          CreateTestBody(),
+                                          /*cached_metadata=*/std::nullopt);
+  loader_client_remote->OnComplete(network::URLLoaderCompletionStatus(net::OK));
+
+  task_environment_.RunUntilIdle();
+  unfreezable_task_runner_->RunUntilIdle();
+  EXPECT_EQ(kTestBodyString.size(), BackForwardCacheBufferLimitTracker::Get()
+                                        .total_bytes_buffered_for_testing());
+
+  background_url_loader.reset();
+  task_environment_.RunUntilIdle();
+  unfreezable_task_runner_->RunUntilIdle();
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+}
+
+TEST_F(BackgroundResourceFecherTest,
+       BufferIncomingExceedLimitThenResumeBeforeEvictionSkipsEviction) {
+  FakeURLLoaderClient client(unfreezable_task_runner_);
+  auto background_url_loader =
+      CreateBackgroundURLLoaderAndStart(CreateTestRequest(), &client);
+
+  background_url_loader->Freeze(LoaderFreezeMode::kBufferIncoming);
+
+  mojo::Remote<network::mojom::URLLoaderClient> loader_client_remote(
+      std::move(loader_client_pending_remote_));
+  loader_client_remote->OnReceiveResponse(
+      CreateTestResponse(),
+      CreateDataPipeConsumerHandleFilledWithString(
+          std::string(kMaxBufferedBytesPerProcess + 1, '*')),
+      /*cached_metadata=*/std::nullopt);
+  loader_client_remote->OnComplete(network::URLLoaderCompletionStatus(net::OK));
+
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(
+      BackForwardCacheBufferLimitTracker::Get().IsUnderPerProcessBufferLimit());
+
+  // Unfreeze before `EvictFromBackForwardCache` runs on
+  // `unfreezable_task_runner_`.
+  background_url_loader->Freeze(LoaderFreezeMode::kNone);
+  task_environment_.RunUntilIdle();
+  unfreezable_task_runner_->RunUntilIdle();
+  EXPECT_FALSE(bfcache_loader_helper_->evicted_reason());
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+  EXPECT_TRUE(
+      BackForwardCacheBufferLimitTracker::Get().IsUnderPerProcessBufferLimit());
+}
+
+TEST_F(BackgroundResourceFecherTest,
+       BufferIncomingExceedLimitThenCancelBeforeEvictionSkipsEviction) {
+  FakeURLLoaderClient client(unfreezable_task_runner_);
+  auto background_url_loader =
+      CreateBackgroundURLLoaderAndStart(CreateTestRequest(), &client);
+
+  background_url_loader->Freeze(LoaderFreezeMode::kBufferIncoming);
+
+  mojo::Remote<network::mojom::URLLoaderClient> loader_client_remote(
+      std::move(loader_client_pending_remote_));
+  loader_client_remote->OnReceiveResponse(
+      CreateTestResponse(),
+      CreateDataPipeConsumerHandleFilledWithString(
+          std::string(kMaxBufferedBytesPerProcess + 1, '*')),
+      /*cached_metadata=*/std::nullopt);
+  loader_client_remote->OnComplete(network::URLLoaderCompletionStatus(net::OK));
+
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(
+      BackForwardCacheBufferLimitTracker::Get().IsUnderPerProcessBufferLimit());
+
+  // Cancel before `EvictFromBackForwardCache` runs on
+  // `unfreezable_task_runner_`.
+  background_url_loader.reset();
+  task_environment_.RunUntilIdle();
+  unfreezable_task_runner_->RunUntilIdle();
+  EXPECT_FALSE(bfcache_loader_helper_->evicted_reason());
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+}
+
+TEST_F(BackgroundResourceFecherTest,
+       BufferIncomingExceedLimitThenUnfreezeAndRefreezeSkipsStaleEviction) {
+  FakeURLLoaderClient client(unfreezable_task_runner_);
+  auto background_url_loader =
+      CreateBackgroundURLLoaderAndStart(CreateTestRequest(), &client);
+
+  background_url_loader->Freeze(LoaderFreezeMode::kBufferIncoming);
+
+  mojo::Remote<network::mojom::URLLoaderClient> loader_client_remote(
+      std::move(loader_client_pending_remote_));
+  loader_client_remote->OnReceiveResponse(
+      CreateTestResponse(),
+      CreateDataPipeConsumerHandleFilledWithString(
+          std::string(kMaxBufferedBytesPerProcess + 1, '*')),
+      /*cached_metadata=*/std::nullopt);
+  loader_client_remote->OnComplete(network::URLLoaderCompletionStatus(net::OK));
+
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(
+      BackForwardCacheBufferLimitTracker::Get().IsUnderPerProcessBufferLimit());
+
+  // Transition kBufferIncoming -> kNone -> kBufferIncoming before
+  // `unfreezable_task_runner_` executes the stale eviction task.
+  background_url_loader->Freeze(LoaderFreezeMode::kNone);
+  background_url_loader->Freeze(LoaderFreezeMode::kBufferIncoming);
+  task_environment_.RunUntilIdle();
+  unfreezable_task_runner_->RunUntilIdle();
+  EXPECT_FALSE(bfcache_loader_helper_->evicted_reason());
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+}
+
+TEST_F(BackgroundResourceFecherTest,
+       BackgroundResponseProcessorCancelBeforeFinishWithRawDataSkipsTracking) {
+  FakeURLLoaderClient client(unfreezable_task_runner_);
+  auto test_util = base::MakeRefCounted<BackgroundResponseProcessorTestUtil>();
+  auto background_url_loader = CreateBackgroundURLLoaderAndStart(
+      CreateTestRequest(), &client, test_util->CreateProcessorFactory());
+
+  mojo::Remote<network::mojom::URLLoaderClient> loader_client_remote(
+      std::move(loader_client_pending_remote_));
+  loader_client_remote->OnReceiveResponse(
+      CreateTestResponse(), CreateTestBody(), CreateTestCachedMetaData());
+  test_util->WaitUntilMaybeStartProcessingResponse();
+  ASSERT_TRUE(test_util->client());
+
+  background_url_loader->Freeze(LoaderFreezeMode::kBufferIncoming);
+
+  // Hold the background task runner so DidFinishBackgroundResponseProcessor
+  // is queued before CancelOnBackground() destroys RequestClient, while
+  // executing after background_url_loader.reset() sets canceled_ = true.
+  base::WaitableEvent allow_finish_event(
+      base::WaitableEvent::ResetPolicy::MANUAL,
+      base::WaitableEvent::InitialState::NOT_SIGNALED);
+  PostCrossThreadTask(
+      *test_util->background_task_runner(), FROM_HERE,
+      CrossThreadBindOnce(
+          [](base::WaitableEvent* event) {
+            base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+            event->Wait();
+          },
+          CrossThreadUnretained(&allow_finish_event)));
+  SegmentedBuffer body_raw_data;
+  body_raw_data.Append(Vector<char>(kMaxBufferedBytesPerProcess + 1, '*'));
+  PostCrossThreadTask(
+      *test_util->background_task_runner(), FROM_HERE,
+      CrossThreadBindOnce(&BackgroundResponseProcessor::Client::
+                              DidFinishBackgroundResponseProcessor,
+                          CrossThreadUnretained(test_util->client()),
+                          std::move(test_util->head()), std::move(body_raw_data),
+                          std::move(test_util->cached_metadata_buffer())));
+  background_url_loader.reset();
+  allow_finish_event.Signal();
+  task_environment_.RunUntilIdle();
+  unfreezable_task_runner_->RunUntilIdle();
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+  EXPECT_FALSE(bfcache_loader_helper_->evicted_reason());
+}
+
+TEST_F(BackgroundResourceFecherTest,
+       BackgroundResponseProcessorCancelAfterFinishOnBackgroundSkipsTracking) {
+  FakeURLLoaderClient client(unfreezable_task_runner_);
+  auto test_util = base::MakeRefCounted<BackgroundResponseProcessorTestUtil>();
+  auto background_url_loader = CreateBackgroundURLLoaderAndStart(
+      CreateTestRequest(), &client, test_util->CreateProcessorFactory());
+
+  mojo::Remote<network::mojom::URLLoaderClient> loader_client_remote(
+      std::move(loader_client_pending_remote_));
+  loader_client_remote->OnReceiveResponse(
+      CreateTestResponse(), CreateTestBody(), CreateTestCachedMetaData());
+  test_util->WaitUntilMaybeStartProcessingResponse();
+  ASSERT_TRUE(test_util->client());
+
+  background_url_loader->Freeze(LoaderFreezeMode::kBufferIncoming);
+
+  SegmentedBuffer body_raw_data;
+  body_raw_data.Append(Vector<char>(kMaxBufferedBytesPerProcess + 1, '*'));
+  PostCrossThreadTask(
+      *test_util->background_task_runner(), FROM_HERE,
+      CrossThreadBindOnce(&BackgroundResponseProcessor::Client::
+                              DidFinishBackgroundResponseProcessor,
+                          CrossThreadUnretained(test_util->client()),
+                          std::move(test_util->head()), std::move(body_raw_data),
+                          std::move(test_util->cached_metadata_buffer())));
+  task_environment_.RunUntilIdle();
+
+  // Hold the background task runner so `CancelOnBackground()` cannot destroy
+  // `Context` until after `unfreezable_task_runner_` executes the queued
+  // `DidReadDataByBackgroundResponseProcessor` task.
+  base::WaitableEvent allow_cancel_event(
+      base::WaitableEvent::ResetPolicy::MANUAL,
+      base::WaitableEvent::InitialState::NOT_SIGNALED);
+  PostCrossThreadTask(
+      *test_util->background_task_runner(), FROM_HERE,
+      CrossThreadBindOnce(
+          [](base::WaitableEvent* event) {
+            base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+            event->Wait();
+          },
+          CrossThreadUnretained(&allow_cancel_event)));
+
+  // Cancel on the main thread before `unfreezable_task_runner_` executes
+  // DidReadDataByBackgroundResponseProcessor.
+  background_url_loader.reset();
+  unfreezable_task_runner_->RunUntilIdle();
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
+  EXPECT_FALSE(bfcache_loader_helper_->evicted_reason());
+  allow_cancel_event.Signal();
+  task_environment_.RunUntilIdle();
 }
 
 TEST_F(BackgroundResourceFecherTest, ChangePriority) {
@@ -1542,22 +1785,17 @@ TEST_F(BackgroundResourceFecherTest,
   // Methods of `bfcache_loader_helper_` must called at
   // `unfreezable_task_runner_`.
   EXPECT_FALSE(bfcache_loader_helper_->evicted_reason());
-  EXPECT_EQ(0u, bfcache_loader_helper_->total_bytes_buffered());
   unfreezable_task_runner_->RunUntilIdle();
   EXPECT_FALSE(bfcache_loader_helper_->evicted_reason());
-  EXPECT_EQ(kTestBodyString.size(),
-            bfcache_loader_helper_->total_bytes_buffered());
-  EXPECT_FALSE(bfcache_loader_helper_->process_wide_count_updated());
 
   // `background_processor` should not have received response yet.
   EXPECT_FALSE(test_util->response_received());
 
   // Restore from BFCache.
-  BackForwardCacheBufferLimitTracker::Get()
-      .DidRemoveFrameOrWorkerFromBackForwardCache(
-          bfcache_loader_helper_->total_bytes_buffered());
   background_url_loader->Freeze(LoaderFreezeMode::kNone);
   task_environment_.RunUntilIdle();
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
 
   // Wait until MaybeStartProcessingResponse() is called.
   test_util->WaitUntilMaybeStartProcessingResponse();
@@ -1635,25 +1873,20 @@ TEST_F(BackgroundResourceFecherTest,
   // Methods of `bfcache_loader_helper_` must called at
   // `unfreezable_task_runner_`.
   EXPECT_FALSE(bfcache_loader_helper_->evicted_reason());
-  EXPECT_EQ(0u, bfcache_loader_helper_->total_bytes_buffered());
   unfreezable_task_runner_->RunUntilIdle();
 
   EXPECT_FALSE(bfcache_loader_helper_->evicted_reason());
-  EXPECT_EQ(kTestBodyString.size(),
-            bfcache_loader_helper_->total_bytes_buffered());
-  EXPECT_TRUE(bfcache_loader_helper_->process_wide_count_updated());
   EXPECT_EQ(kTestBodyString.size(), BackForwardCacheBufferLimitTracker::Get()
                                         .total_bytes_buffered_for_testing());
   EXPECT_TRUE(
       BackForwardCacheBufferLimitTracker::Get().IsUnderPerProcessBufferLimit());
 
   // Restore from BFCache.
-  BackForwardCacheBufferLimitTracker::Get()
-      .DidRemoveFrameOrWorkerFromBackForwardCache(
-          bfcache_loader_helper_->total_bytes_buffered());
   background_url_loader->Freeze(LoaderFreezeMode::kNone);
 
   unfreezable_task_runner_->RunUntilIdle();
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
   EXPECT_TRUE(client.response());
   EXPECT_FALSE(client.response_body_handle());
   EXPECT_THAT(client.response_body_buffer().CopyAs<Vector<char>>(),
@@ -1714,18 +1947,17 @@ TEST_F(BackgroundResourceFecherTest,
   // Methods of `bfcache_loader_helper_` must called at
   // `unfreezable_task_runner_`.
   EXPECT_FALSE(bfcache_loader_helper_->evicted_reason());
-  EXPECT_EQ(0u, bfcache_loader_helper_->total_bytes_buffered());
   unfreezable_task_runner_->RunUntilIdle();
 
   EXPECT_THAT(bfcache_loader_helper_->evicted_reason(),
               mojom::blink::RendererEvictionReason::kNetworkExceedsBufferLimit);
-  EXPECT_EQ(kBodySize, bfcache_loader_helper_->total_bytes_buffered());
-  EXPECT_TRUE(bfcache_loader_helper_->process_wide_count_updated());
 
-  // Reset BackForwardCacheBufferLimitTracker not to interfere other tests.
-  BackForwardCacheBufferLimitTracker::Get()
-      .DidRemoveFrameOrWorkerFromBackForwardCache(
-          bfcache_loader_helper_->total_bytes_buffered());
+  // Cancel the loader to release buffered bytes.
+  background_url_loader.reset();
+  task_environment_.RunUntilIdle();
+  unfreezable_task_runner_->RunUntilIdle();
+  EXPECT_EQ(0u, BackForwardCacheBufferLimitTracker::Get()
+                    .total_bytes_buffered_for_testing());
 }
 
 TEST_F(BackgroundResourceFecherTest,

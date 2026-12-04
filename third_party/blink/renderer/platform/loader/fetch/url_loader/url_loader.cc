@@ -305,12 +305,9 @@ void URLLoader::Context::Start(
       cors_exempt_header_list_, base::WrapRefCounted(this), url_loader_factory_,
       std::move(throttles), std::move(resource_load_info_notifier_wrapper),
       code_cache_host, should_fetch_code_cache,
-      base::BindOnce(&BackForwardCacheLoaderHelper::EvictFromBackForwardCache,
-                     back_forward_cache_loader_helper_),
       base::BindRepeating(
-          &BackForwardCacheLoaderHelper::DidBufferLoadWhileInBackForwardCache,
-          back_forward_cache_loader_helper_,
-          /*update_process_wide_count=*/true));
+          &BackForwardCacheLoaderHelper::EvictFromBackForwardCache,
+          back_forward_cache_loader_helper_));
 
   if (freeze_mode_ != LoaderFreezeMode::kNone) {
     resource_request_sender_->Freeze(LoaderFreezeMode::kStrict);

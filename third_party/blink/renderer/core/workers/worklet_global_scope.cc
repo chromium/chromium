@@ -37,7 +37,6 @@
 #include "third_party/blink/renderer/core/workers/worklet_module_responses_map.h"
 #include "third_party/blink/renderer/core/workers/worklet_module_tree_client.h"
 #include "third_party/blink/renderer/core/workers/worklet_pending_tasks.h"
-#include "third_party/blink/renderer/platform/back_forward_cache_buffer_limit_tracker.h"
 #include "third_party/blink/renderer/platform/bindings/source_location.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_client_settings_object_snapshot.h"
 
@@ -252,10 +251,6 @@ void WorkletGlobalScope::ExceptionThrown(
 }
 
 void WorkletGlobalScope::Dispose() {
-  BackForwardCacheBufferLimitTracker::Get()
-      .DidRemoveFrameOrWorkerFromBackForwardCache(
-          total_bytes_buffered_while_in_back_forward_cache_);
-  total_bytes_buffered_while_in_back_forward_cache_ = 0;
   freeze_pause_handle_.reset();
   frame_ = nullptr;
   worker_thread_ = nullptr;
@@ -283,17 +278,6 @@ void WorkletGlobalScope::Resume() {
   SetLifecycleState(mojom::blink::FrameLifecycleState::kRunning);
 }
 
-void WorkletGlobalScope::SetIsInBackForwardCache(
-    bool is_in_back_forward_cache) {
-  WorkerOrWorkletGlobalScope::SetIsInBackForwardCache(is_in_back_forward_cache);
-  if (!is_in_back_forward_cache) {
-    BackForwardCacheBufferLimitTracker::Get()
-        .DidRemoveFrameOrWorkerFromBackForwardCache(
-            total_bytes_buffered_while_in_back_forward_cache_);
-    total_bytes_buffered_while_in_back_forward_cache_ = 0;
-  }
-}
-
 void WorkletGlobalScope::EvictFromBackForwardCache(
     mojom::blink::RendererEvictionReason reason,
     SourceLocation* source_location) {
@@ -308,15 +292,6 @@ void WorkletGlobalScope::EvictFromBackForwardCache(
   }
   CHECK(!source_location);
   ReportingProxy().EvictFromBackForwardCache(reason);
-}
-
-void WorkletGlobalScope::DidBufferLoadWhileInBackForwardCache(
-    bool update_process_wide_count,
-    size_t num_bytes) {
-  total_bytes_buffered_while_in_back_forward_cache_ += num_bytes;
-  if (update_process_wide_count) {
-    BackForwardCacheBufferLimitTracker::Get().DidBufferBytes(num_bytes);
-  }
 }
 
 WorkerThread* WorkletGlobalScope::GetThread() const {

@@ -15,22 +15,44 @@
 namespace blink {
 
 // Singleton utility class for process-wide back-forward cache buffer limit
-// tracking. All the methods are concurrent-safe.
+// tracking. All methods on BackForwardCacheBufferLimitTracker are
+// concurrent-safe. Distinct ScopedBufferedBytes instances are safe across
+// threads, while a single ScopedBufferedBytes instance is not thread-safe
+// without external synchronization.
 class PLATFORM_EXPORT BackForwardCacheBufferLimitTracker {
  public:
+  // RAII helper that tracks bytes buffered while in back-forward cache in the
+  // process-wide tracker and releases them on Reset() or destruction.
+  class PLATFORM_EXPORT ScopedBufferedBytes {
+   public:
+    ScopedBufferedBytes() = default;
+    ScopedBufferedBytes(ScopedBufferedBytes&&) = delete;
+    ScopedBufferedBytes& operator=(ScopedBufferedBytes&&) = delete;
+    ScopedBufferedBytes(const ScopedBufferedBytes&) = delete;
+    ScopedBufferedBytes& operator=(const ScopedBufferedBytes&) = delete;
+    ~ScopedBufferedBytes();
+
+    void Add(size_t num_bytes);
+    void Reset();
+
+   private:
+    size_t num_bytes_ = 0;
+  };
+
   // Returns the singleton instance of this class.
   static BackForwardCacheBufferLimitTracker& Get();
-
-  // Called when a network request buffered an additional `num_bytes` while in
-  // back-forward cache. May be called multiple times.
-  void DidBufferBytes(size_t num_bytes) LOCKS_EXCLUDED(lock_);
-
-  void DidRemoveFrameOrWorkerFromBackForwardCache(size_t total_bytes)
-      LOCKS_EXCLUDED(lock_);
 
   bool IsUnderPerProcessBufferLimit() LOCKS_EXCLUDED(lock_);
 
   size_t total_bytes_buffered_for_testing() LOCKS_EXCLUDED(lock_);
+
+  // Overrides the per-process buffer limit for testing and returns the previous
+  // limit.
+  size_t SetMaxBufferedBytesPerProcessForTesting(size_t max_bytes)
+      LOCKS_EXCLUDED(lock_);
+
+  // Resets the process-wide buffered byte count to zero for testing.
+  void ResetForTesting() LOCKS_EXCLUDED(lock_);
 
   BackForwardCacheBufferLimitTracker(BackForwardCacheBufferLimitTracker&) =
       delete;
@@ -40,14 +62,16 @@ class PLATFORM_EXPORT BackForwardCacheBufferLimitTracker {
 
   BackForwardCacheBufferLimitTracker();
 
-  const size_t max_buffered_bytes_per_process_;
+  void DidBufferBytes(size_t num_bytes) LOCKS_EXCLUDED(lock_);
+  void DidRemoveBytes(size_t total_bytes) LOCKS_EXCLUDED(lock_);
 
   base::Lock lock_;
 
-  // The total bytes buffered by all network requests in frames or workers while
-  // frozen due to back-forward cache. This number gets reset for when the
-  // process gets out of the back-forward cache. As this variable is accessed
-  // from frames and workers, this must be protected by `lock_`.
+  size_t max_buffered_bytes_per_process_ GUARDED_BY(lock_);
+
+  // The total bytes buffered by all network requests while frozen due to
+  // back-forward cache. Protected by `lock_` since requests may run on main or
+  // background threads.
   size_t total_bytes_buffered_ GUARDED_BY(lock_) = 0;
 };
 

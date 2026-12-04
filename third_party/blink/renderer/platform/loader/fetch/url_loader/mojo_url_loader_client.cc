@@ -252,10 +252,8 @@ MojoURLLoaderClient::MojoURLLoaderClient(
     scoped_refptr<base::SequencedTaskRunner> task_runner,
     bool bypass_redirect_checks,
     const GURL& request_url,
-    base::OnceCallback<void(mojom::blink::RendererEvictionReason)>
+    base::RepeatingCallback<void(mojom::blink::RendererEvictionReason)>
         evict_from_bfcache_callback,
-    base::RepeatingCallback<void(size_t)>
-        did_buffer_load_while_in_bfcache_callback,
     bool keepalive)
     : back_forward_cache_timeout_(
           base::Seconds(GetLoadingTasksUnfreezableParamAsInt(
@@ -268,8 +266,6 @@ MojoURLLoaderClient::MojoURLLoaderClient(
       bypass_redirect_checks_(bypass_redirect_checks),
       last_loaded_url_(request_url),
       evict_from_bfcache_callback_(std::move(evict_from_bfcache_callback)),
-      did_buffer_load_while_in_bfcache_callback_(
-          std::move(did_buffer_load_while_in_bfcache_callback)),
       keepalive_(keepalive) {}
 
 MojoURLLoaderClient::~MojoURLLoaderClient() = default;
@@ -280,6 +276,8 @@ void MojoURLLoaderClient::Freeze(LoaderFreezeMode mode) {
     // Back/forward cache eviction should only be triggered when `freeze_mode_`
     // is kBufferIncoming.
     StopBackForwardCacheEvictionTimer();
+    bfcache_buffered_bytes_.Reset();
+    has_evicted_in_current_freeze_ = false;
   }
   if (mode == LoaderFreezeMode::kNone) {
     task_runner_->PostTask(
@@ -353,18 +351,20 @@ void MojoURLLoaderClient::EvictFromBackForwardCache(
     mojom::blink::RendererEvictionReason reason) {
   DCHECK_EQ(freeze_mode_, LoaderFreezeMode::kBufferIncoming);
   StopBackForwardCacheEvictionTimer();
-  if (!evict_from_bfcache_callback_) {
+  if (has_evicted_in_current_freeze_ || !evict_from_bfcache_callback_) {
     return;
   }
-  std::move(evict_from_bfcache_callback_).Run(reason);
+  has_evicted_in_current_freeze_ = true;
+  auto callback = evict_from_bfcache_callback_;
+  callback.Run(reason);
 }
 
 void MojoURLLoaderClient::DidBufferLoadWhileInBackForwardCache(
     size_t num_bytes) {
-  if (!did_buffer_load_while_in_bfcache_callback_) {
+  if (freeze_mode_ != LoaderFreezeMode::kBufferIncoming) {
     return;
   }
-  did_buffer_load_while_in_bfcache_callback_.Run(num_bytes);
+  bfcache_buffered_bytes_.Add(num_bytes);
 }
 
 bool MojoURLLoaderClient::CanContinueBufferingWhileInBackForwardCache() {

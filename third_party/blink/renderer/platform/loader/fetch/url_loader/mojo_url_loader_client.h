@@ -20,6 +20,7 @@
 #include "services/network/public/mojom/url_loader.mojom.h"
 #include "third_party/blink/public/mojom/navigation/renderer_eviction_reason.mojom-blink-forward.h"
 #include "third_party/blink/public/platform/web_common.h"
+#include "third_party/blink/renderer/platform/back_forward_cache_buffer_limit_tracker.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/loader/fetch/loader_freeze_mode.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
@@ -49,10 +50,8 @@ class BLINK_PLATFORM_EXPORT MojoURLLoaderClient final
       scoped_refptr<base::SequencedTaskRunner> task_runner,
       bool bypass_redirect_checks,
       const GURL& request_url,
-      base::OnceCallback<void(mojom::blink::RendererEvictionReason)>
+      base::RepeatingCallback<void(mojom::blink::RendererEvictionReason)>
           evict_from_bfcache_callback,
-      base::RepeatingCallback<void(size_t)>
-          did_buffer_load_while_in_bfcache_callback,
       bool keepalive);
   ~MojoURLLoaderClient() override;
 
@@ -114,10 +113,11 @@ class BLINK_PLATFORM_EXPORT MojoURLLoaderClient final
   scoped_refptr<base::SequencedTaskRunner> task_runner_;
   bool bypass_redirect_checks_ = false;
   KURL last_loaded_url_;
-  base::OnceCallback<void(mojom::blink::RendererEvictionReason)>
+  base::RepeatingCallback<void(mojom::blink::RendererEvictionReason)>
       evict_from_bfcache_callback_;
-  base::RepeatingCallback<void(size_t)>
-      did_buffer_load_while_in_bfcache_callback_;
+  BackForwardCacheBufferLimitTracker::ScopedBufferedBytes
+      bfcache_buffered_bytes_;
+  bool has_evicted_in_current_freeze_ = false;
   bool keepalive_;
 
   base::WeakPtrFactory<MojoURLLoaderClient> weak_factory_{this};
