@@ -13,6 +13,7 @@
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
@@ -2509,6 +2510,100 @@ class WebIdNavigationInterceptionTest : public WebIdBrowserTest {
     scoped_feature_list_.InitAndEnableFeature(
         features::kFedCmNavigationInterception);
   }
+
+ protected:
+  using Servlet = base::RepeatingCallback<std::unique_ptr<HttpResponse>(
+      const HttpRequest&)>;
+
+  // Returns a servlet whose response asks FedCM to intercept the navigation,
+  // with the test IdP's config.
+  Servlet InterceptNavigationServlet() {
+    return base::BindRepeating(
+        [](const GURL& config_url,
+           const HttpRequest& request) -> std::unique_ptr<HttpResponse> {
+          auto response = std::make_unique<BasicHttpResponse>();
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/html");
+          response->AddCustomHeader(
+              "Federation-Initiate-Request",
+              base::StringPrintf(R"(config_url="%s", client_id="client_id_1")",
+                                 config_url.spec().c_str()));
+          return response;
+        },
+        GURL(BaseIdpUrl()));
+  }
+
+  // Returns a servlet for the id assertion endpoint whose response has
+  // `redirect_to`, a JSON value, as its `redirect_to` field.
+  Servlet RedirectToServlet(std::string redirect_to) {
+    return base::BindRepeating(
+        [](const std::string& redirect_to,
+           const HttpRequest& request) -> std::unique_ptr<HttpResponse> {
+          auto response = std::make_unique<BasicHttpResponse>();
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/json");
+          response->set_content(
+              base::StrCat({R"({"redirect_to": )", redirect_to, "}"}));
+          response->AddCustomHeader(
+              network::cors::header_names::kAccessControlAllowOrigin,
+              request.headers.at("Origin"));
+          response->AddCustomHeader(
+              network::cors::header_names::kAccessControlAllowCredentials,
+              "true");
+          return response;
+        },
+        std::move(redirect_to));
+  }
+
+  // Sets the RP's SameSite=Strict, SameSite=Lax and SameSite=None cookies, then
+  // has the RP page navigate to the IdP, which intercepts the navigation and
+  // responds to the token request with a `redirect_to` to the RP that uses
+  // `method`. Returns the request that the RP receives.
+  HttpRequest SignInAndRedirectToRp(HttpMethod method) {
+    const GURL config_url(BaseIdpUrl());
+    const GURL target_url = https_server().GetURL(kRpHostName, "/rp_target");
+
+    BrowserContext* browser_context =
+        shell()->web_contents()->GetBrowserContext();
+    EXPECT_TRUE(SetCookie(browser_context, target_url,
+                          "strict=1; Secure; SameSite=Strict"));
+    EXPECT_TRUE(
+        SetCookie(browser_context, target_url, "lax=1; Secure; SameSite=Lax"));
+    EXPECT_TRUE(SetCookie(browser_context, target_url,
+                          "none=1; Secure; SameSite=None"));
+
+    IdpTestServer::ConfigDetails config_details = BuildValidConfigDetails();
+    config_details.servlets["/intercept"] = InterceptNavigationServlet();
+    config_details.id_assertion_endpoint_url =
+        "/authz/id_assertion_endpoint.php";
+    config_details.servlets["/authz/id_assertion_endpoint.php"] =
+        RedirectToServlet(
+            method == HttpMethod::METHOD_POST
+                ? base::StringPrintf(
+                      R"({"url": "%s", "method": "POST", "body": "body"})",
+                      target_url.spec().c_str())
+                : base::StringPrintf(R"("%s")", target_url.spec().c_str()));
+
+    // Add a servlet that records the request that the RP receives.
+    base::test::TestFuture<HttpRequest> rp_request_future;
+    config_details.servlets["/rp_target"] = base::BindRepeating(
+        [](base::RepeatingCallback<void(HttpRequest)> on_request,
+           const HttpRequest& request) -> std::unique_ptr<HttpResponse> {
+          on_request.Run(request);
+          auto response = std::make_unique<BasicHttpResponse>();
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/html");
+          return response;
+        },
+        rp_request_future.GetSequenceBoundRepeatingCallback());
+
+    idp_server()->SetConfigResponseDetails(config_details);
+
+    // The fixture's dialog controller selects the account.
+    EXPECT_TRUE(BeginNavigateToURLFromRenderer(
+        shell(), config_url.Resolve("/intercept")));
+    return rp_request_future.Take();
+  }
 };
 
 // Verify that redirect in IdentityProvider.resolve works correctly.
@@ -2749,6 +2844,59 @@ IN_PROC_BROWSER_TEST_F(WebIdNavigationInterceptionTest, redirectPOST) {
                                         .GetLastCommittedEntry();
   ASSERT_TRUE(entry);
   EXPECT_TRUE(entry->GetHasPostData());
+}
+
+// Verify that the POST that `redirect_to` sends to the RP after an intercepted
+// navigation is a cross-site request from the IdP: its `Origin` header is the
+// IdP's origin, `Sec-Fetch-Site` is `cross-site`, and the RP's SameSite=Strict
+// and SameSite=Lax cookies are not sent. Regression test for
+// crbug.com/590984668.
+IN_PROC_BROWSER_TEST_F(WebIdNavigationInterceptionTest,
+                       RedirectToPostIsCrossSiteRequestFromIdp) {
+  HttpRequest rp_request = SignInAndRedirectToRp(HttpMethod::METHOD_POST);
+  EXPECT_EQ(rp_request.method, HttpMethod::METHOD_POST);
+  EXPECT_EQ(rp_request.headers["Origin"],
+            url::Origin::Create(GURL(BaseIdpUrl())).Serialize());
+  EXPECT_EQ(rp_request.headers["Sec-Fetch-Site"], "cross-site");
+  EXPECT_EQ(rp_request.headers["Cookie"], "none=1");
+}
+
+// Same as above, but for a GET: `Sec-Fetch-Site` is `cross-site`, and the RP's
+// SameSite=Lax cookies are sent but not its SameSite=Strict ones.
+IN_PROC_BROWSER_TEST_F(WebIdNavigationInterceptionTest,
+                       RedirectToGetIsCrossSiteRequestFromIdp) {
+  HttpRequest rp_request = SignInAndRedirectToRp(HttpMethod::METHOD_GET);
+  EXPECT_EQ(rp_request.method, HttpMethod::METHOD_GET);
+  EXPECT_EQ(rp_request.headers["Sec-Fetch-Site"], "cross-site");
+  EXPECT_EQ(rp_request.headers["Cookie"], "lax=1; none=1");
+}
+
+// Verify that `NavigationInterceptor` doesn't handle the navigation that
+// `redirect_to` starts, even if its response asks for interception: its
+// initiator origin isn't the RP's when the IdP is cross-origin with the RP, so
+// it can't start another FedCM request on the RP's behalf.
+IN_PROC_BROWSER_TEST_F(WebIdNavigationInterceptionTest,
+                       RedirectToNavigationIsNotIntercepted) {
+  const GURL config_url(BaseIdpUrl());
+  // An IdP page that asks for interception, like the one that started the
+  // sign-in.
+  const GURL target_url = config_url.Resolve("/intercept_again");
+
+  IdpTestServer::ConfigDetails config_details = BuildValidConfigDetails();
+  config_details.servlets["/intercept"] = InterceptNavigationServlet();
+  config_details.servlets["/intercept_again"] = InterceptNavigationServlet();
+  config_details.id_assertion_endpoint_url = "/authz/id_assertion_endpoint.php";
+  config_details.servlets["/authz/id_assertion_endpoint.php"] =
+      RedirectToServlet(
+          base::StringPrintf(R"("%s")", target_url.spec().c_str()));
+  idp_server()->SetConfigResponseDetails(config_details);
+
+  TestNavigationManager redirect_navigation(shell()->web_contents(),
+                                            target_url);
+  EXPECT_TRUE(BeginNavigateToURLFromRenderer(shell(),
+                                             config_url.Resolve("/intercept")));
+  ASSERT_TRUE(redirect_navigation.WaitForNavigationFinished());
+  EXPECT_TRUE(redirect_navigation.was_committed());
 }
 
 class WebIdEmbedderInitiatedLoginTest : public WebIdBrowserTest {
