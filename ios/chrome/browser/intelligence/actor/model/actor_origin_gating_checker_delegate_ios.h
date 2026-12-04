@@ -21,6 +21,11 @@ namespace actor {
 
 // Custom predicates used by the Actor service origin gating checker.
 enum class ActorCustomPredicate {
+  // Blocks navigation requests and page actions when Safe Browsing is disabled
+  // in profile prefs.
+  kSafeBrowsing,
+  // Evaluates navigation responses and page actions against the Actor Safety
+  // List component data.
   kSafetyList,
 };
 

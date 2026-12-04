@@ -41,6 +41,7 @@
 #import "components/origin_gating/core/origin_gating_service.h"
 #import "components/password_manager/core/browser/actor_login/actor_login_types.h"
 #import "components/prefs/pref_service.h"
+#import "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_enterprise_policy_checker_ios.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_web_state_policy_decider.h"
@@ -2438,6 +2439,102 @@ TEST_F(
   ASSERT_TRUE(tab.navigation_manager->last_response_decision().has_value());
   EXPECT_TRUE(tab.navigation_manager->last_response_decision()
                   ->ShouldCancelNavigation());
+}
+
+// Tests that disabling Safe Browsing blocks navigation requests and page
+// actions via `ActorCustomPredicate::kSafeBrowsing`, and re-enabling it
+// dynamically allows subsequent checks.
+TEST_F(ActorEngineOriginGatingTest,
+       SafeBrowsingDisabledBlocksRequestsAndPageActions) {
+  profile_->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled, false);
+  const GURL target_url("https://example.com/page");
+
+  const origin_gating::GatingDecision request_decision = ComputeDecision(
+      checker_,
+      origin_gating::GateableEvent(origin_gating::NavigationRequestEvent{
+          .source = GURL(kSourceUrl), .destination = target_url}));
+  EXPECT_FALSE(request_decision.is_allowed);
+  EXPECT_EQ(request_decision.attribution, ActorCustomPredicate::kSafeBrowsing);
+
+  const origin_gating::GatingDecision action_decision = ComputeDecision(
+      checker_, origin_gating::GateableEvent(origin_gating::PageActionEvent{
+                    .destination = target_url,
+                    .tool = origin_gating::ClientTool(ToolType::kClick)}));
+  EXPECT_FALSE(action_decision.is_allowed);
+  EXPECT_EQ(action_decision.attribution, ActorCustomPredicate::kSafeBrowsing);
+
+  base::test::TestFuture<ToolExecutionResult> nav_future;
+  engine_->IsAcceptableNavigationDestination(target_url,
+                                             nav_future.GetCallback());
+  ToolExecutionResult nav_result = nav_future.Get();
+  EXPECT_FALSE(nav_result.IsOk());
+  EXPECT_EQ(nav_result.code(),
+            mojom::ActionResultCode::kTriggeredNavigationBlocked);
+
+  ControlledTab tab = AddControlledTab(target_url);
+  optimization_guide::proto::Action action;
+  action.mutable_activate_tab()->set_tab_id(tab.tab_id);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(action));
+  base::test::TestFuture<std::vector<ActionResult>> act_future;
+  task_->Act(std::move(actions), "Acting", act_future.GetCallback());
+
+  const std::vector<ActionResult>& results = act_future.Get();
+  ASSERT_EQ(1u, results.size());
+  EXPECT_FALSE(results[0].tool_result.IsOk());
+  EXPECT_EQ(results[0].tool_result.code(),
+            mojom::ActionResultCode::kUrlBlocked);
+
+  // Re-enabling Safe Browsing should take effect immediately on live prefs.
+  profile_->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled, true);
+  const origin_gating::GatingDecision reenabled_decision = ComputeDecision(
+      checker_,
+      origin_gating::GateableEvent(origin_gating::NavigationRequestEvent{
+          .source = GURL(kSourceUrl), .destination = target_url}));
+  EXPECT_TRUE(reenabled_decision.is_allowed);
+  EXPECT_EQ(reenabled_decision.attribution,
+            origin_gating::DecisionSource::kNoVerdict);
+}
+
+// Tests that disabling Safe Browsing still respects earlier allow rules
+// (`kAllowAboutBlank` and `kAllowHttpLocalhost`), while blocking page actions
+// on localhost.
+TEST_F(ActorEngineOriginGatingTest,
+       SafeBrowsingDisabledPreservesEarlierAllowRules) {
+  profile_->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled, false);
+
+  const origin_gating::GatingDecision about_blank_request = ComputeDecision(
+      checker_,
+      origin_gating::GateableEvent(origin_gating::NavigationRequestEvent{
+          .source = GURL(kSourceUrl), .destination = GURL("about:blank")}));
+  EXPECT_TRUE(about_blank_request.is_allowed);
+  EXPECT_EQ(about_blank_request.attribution,
+            origin_gating::DecisionSource::kAllowAboutBlank);
+
+  const origin_gating::GatingDecision about_blank_action = ComputeDecision(
+      checker_, origin_gating::GateableEvent(origin_gating::PageActionEvent{
+                    .destination = GURL("about:blank"),
+                    .tool = origin_gating::ClientTool(ToolType::kClick)}));
+  EXPECT_TRUE(about_blank_action.is_allowed);
+  EXPECT_EQ(about_blank_action.attribution,
+            origin_gating::DecisionSource::kAllowAboutBlank);
+
+  const origin_gating::GatingDecision localhost_request = ComputeDecision(
+      checker_,
+      origin_gating::GateableEvent(origin_gating::NavigationRequestEvent{
+          .source = GURL(kSourceUrl),
+          .destination = GURL("http://localhost:8080/page")}));
+  EXPECT_TRUE(localhost_request.is_allowed);
+  EXPECT_EQ(localhost_request.attribution,
+            origin_gating::DecisionSource::kAllowHttpLocalhost);
+
+  const origin_gating::GatingDecision localhost_action = ComputeDecision(
+      checker_, origin_gating::GateableEvent(origin_gating::PageActionEvent{
+                    .destination = GURL("http://localhost:8080/page"),
+                    .tool = origin_gating::ClientTool(ToolType::kClick)}));
+  EXPECT_FALSE(localhost_action.is_allowed);
+  EXPECT_EQ(localhost_action.attribution, ActorCustomPredicate::kSafeBrowsing);
 }
 
 // Test fixture wiring a stub `OptimizationGuideService` through

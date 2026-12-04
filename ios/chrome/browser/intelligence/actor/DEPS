@@ -4,6 +4,7 @@ include_rules = [
   "+components/actor/public/mojom",
   "+components/optimization_guide/core",
   "+components/origin_gating/core",
+  "+components/safe_browsing/core/common",
   "+ios/chrome/app/background_task",
   "+ios/chrome/browser/app_bar/ui/app_bar_constants.h",
   "+ios/chrome/browser/favicon/model",

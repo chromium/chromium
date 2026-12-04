@@ -25,6 +25,8 @@
 #import "components/origin_gating/core/origin_gating_configuration.h"
 #import "components/origin_gating/core/origin_gating_registration.h"
 #import "components/origin_gating/core/origin_gating_service.h"
+#import "components/prefs/pref_service.h"
+#import "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_task_form_filling_handler.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_factory.h"
@@ -55,6 +57,17 @@ bool IsOptimizationHintsComponentLoaded() {
       GetInstance()
           ->hints_component_info()
           .has_value();
+}
+
+// Blocks the event if Safe Browsing is disabled in `prefs`.
+origin_gating::Decision BlockIfSafeBrowsingDisabled(
+    const PrefService* prefs,
+    origin_gating::GatingDecisionContext* context,
+    const origin_gating::GateableEvent& event) {
+  CHECK(prefs);
+  return safe_browsing::IsSafeBrowsingEnabled(*prefs)
+             ? origin_gating::Decision::kNoDecision
+             : origin_gating::Decision::kBlocked;
 }
 
 // Evaluates the destination against the Actor Safety List component data.
@@ -235,7 +248,9 @@ ActorEngine::ActorEngine(ExecutionUpdatesDelegate* execution_updates_delegate,
       owner_task_->profile_context_resolver().GetOriginGatingService();
   CHECK(origin_gating_service);
   origin_gating_registration_ = origin_gating_service->CreateAndRegisterChecker(
-      origin_gating_delegate_.GetWeakPtr(), CreateOriginGatingConfig());
+      origin_gating_delegate_.GetWeakPtr(),
+      CreateOriginGatingConfig(
+          owner_task_->profile_context_resolver().GetPrefs()));
   CHECK(origin_gating_registration_);
 }
 
@@ -385,8 +400,9 @@ origin_gating::OriginGatingChecker* ActorEngine::GetOriginGatingChecker() {
 #pragma mark - Private
 
 // static
-origin_gating::OriginGatingConfiguration
-ActorEngine::CreateOriginGatingConfig() {
+origin_gating::OriginGatingConfiguration ActorEngine::CreateOriginGatingConfig(
+    const PrefService* prefs) {
+  CHECK(prefs);
   return origin_gating::OriginGatingConfiguration(
       /*predicates=*/
       {
@@ -409,6 +425,14 @@ ActorEngine::CreateOriginGatingConfig() {
           origin_gating::PredicateConfiguration(
               /*predicate=*/origin_gating::DecisionSource::
                   kForbidNonLocalhostIpAddress,
+              kRequestsAndPageActions),
+          origin_gating::PredicateConfiguration(
+              /*predicate=*/origin_gating::CustomPredicate(
+                  // `prefs` is owned by `ProfileIOS` and outlives the
+                  // checker, which is unregistered in `~ActorEngine()`.
+                  base::BindRepeating(&BlockIfSafeBrowsingDisabled,
+                                      base::Unretained(prefs)),
+                  ActorCustomPredicate::kSafeBrowsing),
               kRequestsAndPageActions),
           origin_gating::PredicateConfiguration(
               /*predicate=*/origin_gating::DecisionSource::kEnterprisePolicy,

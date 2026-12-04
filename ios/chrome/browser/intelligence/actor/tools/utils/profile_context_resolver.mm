@@ -120,4 +120,9 @@ ProfileContextResolver::GetOptimizationGuideDecider() const {
   return OptimizationGuideServiceFactory::GetForProfile(profile_);
 }
 
+PrefService* ProfileContextResolver::GetPrefs() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return profile_->GetPrefs();
+}
+
 }  // namespace actor

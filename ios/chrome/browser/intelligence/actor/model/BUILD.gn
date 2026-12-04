@@ -45,6 +45,7 @@ source_set("model") {
     "//components/origin_gating/core",
     "//components/policy/core/browser",
     "//components/prefs",
+    "//components/safe_browsing/core/common:safe_browsing_prefs",
     "//components/url_formatter",
 
     # TODO(crbug.com/496196467): Invert dependencies on //ios/chrome/app/.
@@ -130,6 +131,7 @@ source_set("unit_tests") {
     "//components/password_manager/core/browser/actor_login:common",
     "//components/prefs",
     "//components/prefs:test_support",
+    "//components/safe_browsing/core/common:safe_browsing_prefs",
 
     # TODO(crbug.com/496196467): Invert dependencies on //ios/chrome/app/.
     "//ios/chrome/app/background_task",
