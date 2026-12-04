@@ -5,6 +5,8 @@ desc: |-
   Setting the policy to True or leaving it unset means that, with appropriate permissions, users, apps, and extensions can enter Fullscreen mode (in which only web content appears).
 
         Setting the policy to False means users, apps, and extensions can't enter Fullscreen mode.
+
+        On Android, this policy controls web content fullscreen (such as the Fullscreen API and fullscreen video playback) and does not affect immersive mode for installed web apps (WebAPKs/PWAs using the fullscreen display mode) or Trusted Web Activities (TWAs).
 default: true
 example_value: true
 features:
@@ -26,5 +28,6 @@ supported_on:
 - chrome.win:31-
 - chrome.linux:31-
 - chrome_os:31-
+- android:160-
 tags: []
 type: main

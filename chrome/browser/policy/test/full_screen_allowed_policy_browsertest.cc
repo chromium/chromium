@@ -2,31 +2,51 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/memory/raw_ptr.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "chrome/browser/policy/policy_test_utils.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/common/pref_names.h"
+#include "chrome/test/base/chrome_test_utils.h"
+#include "components/policy/core/common/policy_map.h"
+#include "components/policy/policy_constants.h"
+#include "components/prefs/pref_service.h"
+#include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
+#include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
+#include "extensions/buildflags/buildflags.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
+#include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/browser_window.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "components/policy/core/common/policy_types.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+#if !BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_PLATFORM_APPS)
+#include "base/files/file_path.h"
+#include "base/memory/raw_ptr.h"
+#include "base/run_loop.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/apps/app_service/browser_app_launcher.h"
 #include "chrome/browser/policy/extension_policy_test_base.h"
-#include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/browser_commands.h"
-#include "chrome/browser/ui/browser_window.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "components/policy/core/common/policy_map.h"
-#include "components/policy/core/common/policy_types.h"
-#include "components/policy/policy_constants.h"
 #include "components/services/app_service/public/cpp/app_launch_util.h"
-#include "content/public/test/browser_test.h"
-#include "content/public/test/browser_test_utils.h"
 #include "extensions/browser/app_window/app_window.h"
 #include "extensions/browser/app_window/app_window_registry.h"
 #include "extensions/browser/app_window/native_app_window.h"
 #include "extensions/common/extension.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#endif  // !BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_PLATFORM_APPS)
 
 namespace policy {
 
+#if !BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_PLATFORM_APPS)
 namespace {
 
 const base::FilePath::CharType kUnpackedFullscreenAppName[] =
@@ -72,8 +92,102 @@ extensions::AppWindow* TestAddAppWindowObserver::WaitForAppWindow() {
 }
 
 }  // namespace
+#endif  // !BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_PLATFORM_APPS)
 
-typedef ExtensionPolicyTestBase FullscreenPolicyTest;
+using FullscreenAllowedWebContentTest = PolicyTest;
+
+IN_PROC_BROWSER_TEST_F(FullscreenAllowedWebContentTest,
+                       FullscreenAllowedWebContent) {
+  static constexpr char kRequestFullscreenScript[] = R"(
+    document.documentElement.requestFullscreen().then(
+        () => 'resolved', e => `rejected: ${e.name}`)
+  )";
+
+  static constexpr char kExitFullscreenScript[] = R"(
+    document.exitFullscreen().then(
+        () => 'resolved', e => `rejected: ${e.name}`)
+  )";
+
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL url(embedded_test_server()->GetURL("/empty.html"));
+  ASSERT_TRUE(NavigateToUrl(url, this));
+
+  content::WebContents* tab = chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(tab);
+  ASSERT_TRUE(tab->GetRenderWidgetHostView());
+  tab->GetRenderWidgetHostView()->SetHasFocusForTesting(true);
+
+  content::WebContentsDelegate* delegate = tab->GetDelegate();
+  ASSERT_TRUE(delegate);
+
+  Profile* profile = chrome_test_utils::GetProfile(this);
+  ASSERT_TRUE(profile);
+  PrefService* prefs = profile->GetPrefs();
+  ASSERT_TRUE(prefs);
+
+  // When `FullscreenAllowed` is unset, web content can enter and exit
+  // fullscreen mode.
+  EXPECT_FALSE(prefs->IsManagedPreference(prefs::kFullscreenAllowed));
+  EXPECT_TRUE(prefs->GetBoolean(prefs::kFullscreenAllowed));
+  EXPECT_TRUE(
+      delegate->CanEnterFullscreenModeForTab(tab->GetPrimaryMainFrame()));
+  EXPECT_EQ("resolved", content::EvalJs(tab, kRequestFullscreenScript));
+  EXPECT_EQ(
+      true,
+      content::EvalJs(
+          tab, "document.fullscreenElement === document.documentElement"));
+  EXPECT_TRUE(tab->IsFullscreen());
+  EXPECT_EQ("resolved", content::EvalJs(tab, kExitFullscreenScript));
+  EXPECT_EQ(true, content::EvalJs(tab, "document.fullscreenElement === null"));
+  EXPECT_FALSE(tab->IsFullscreen());
+
+  // Setting `FullscreenAllowed` to `false` blocks `requestFullscreen()` with a
+  // `TypeError`.
+  PolicyMap policies;
+  SetPolicy(&policies, key::kFullscreenAllowed, base::Value(false));
+  UpdateProviderPolicy(policies);
+  EXPECT_TRUE(prefs->IsManagedPreference(prefs::kFullscreenAllowed));
+  EXPECT_FALSE(prefs->GetBoolean(prefs::kFullscreenAllowed));
+  EXPECT_FALSE(
+      delegate->CanEnterFullscreenModeForTab(tab->GetPrimaryMainFrame()));
+  EXPECT_EQ("rejected: TypeError",
+            content::EvalJs(tab, kRequestFullscreenScript));
+  EXPECT_EQ(true, content::EvalJs(tab, "document.fullscreenElement === null"));
+  EXPECT_FALSE(tab->IsFullscreen());
+
+  // Dynamically updating `FullscreenAllowed` to `true` allows entering
+  // fullscreen again.
+  SetPolicy(&policies, key::kFullscreenAllowed, base::Value(true));
+  UpdateProviderPolicy(policies);
+  EXPECT_TRUE(prefs->GetBoolean(prefs::kFullscreenAllowed));
+  EXPECT_TRUE(
+      delegate->CanEnterFullscreenModeForTab(tab->GetPrimaryMainFrame()));
+  EXPECT_EQ("resolved", content::EvalJs(tab, kRequestFullscreenScript));
+  EXPECT_TRUE(tab->IsFullscreen());
+
+  // Flipping `FullscreenAllowed` back to `false` while fullscreen updates
+  // `CanEnterFullscreenModeForTab()` while still allowing `exitFullscreen()` to
+  // exit cleanly, and rejects subsequent `requestFullscreen()` calls.
+  SetPolicy(&policies, key::kFullscreenAllowed, base::Value(false));
+  UpdateProviderPolicy(policies);
+  EXPECT_FALSE(prefs->GetBoolean(prefs::kFullscreenAllowed));
+  EXPECT_FALSE(
+      delegate->CanEnterFullscreenModeForTab(tab->GetPrimaryMainFrame()));
+  EXPECT_EQ("resolved", content::EvalJs(tab, kExitFullscreenScript));
+  EXPECT_EQ(true, content::EvalJs(tab, "document.fullscreenElement === null"));
+  EXPECT_FALSE(tab->IsFullscreen());
+  EXPECT_EQ("rejected: TypeError",
+            content::EvalJs(tab, kRequestFullscreenScript));
+  EXPECT_FALSE(tab->IsFullscreen());
+}
+
+// Browser-window fullscreen toggling and Chrome Apps are desktop-only.
+#if !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(ENABLE_PLATFORM_APPS)
+using FullscreenPolicyTest = ExtensionPolicyTestBase;
+#else
+using FullscreenPolicyTest = PolicyTest;
+#endif
 
 IN_PROC_BROWSER_TEST_F(FullscreenPolicyTest, FullscreenAllowedBrowser) {
   PolicyMap policies;
@@ -89,7 +203,9 @@ IN_PROC_BROWSER_TEST_F(FullscreenPolicyTest, FullscreenAllowedBrowser) {
   chrome::ToggleFullscreenMode(browser());
   EXPECT_FALSE(browser_window->IsFullscreen());
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
+#if !BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_PLATFORM_APPS)
 IN_PROC_BROWSER_TEST_F(FullscreenPolicyTest, FullscreenAllowedApp) {
   PolicyMap policies;
   policies.Set(key::kFullscreenAllowed, POLICY_LEVEL_MANDATORY,
@@ -131,5 +247,6 @@ IN_PROC_BROWSER_TEST_F(FullscreenPolicyTest, FullscreenAllowedApp) {
   window->Fullscreen();
   EXPECT_FALSE(window->GetBaseWindow()->IsFullscreen());
 }
+#endif  // !BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_PLATFORM_APPS)
 
 }  // namespace policy

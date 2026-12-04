@@ -4,6 +4,22 @@
       "win",
       "linux",
       "chromeos",
+      "android"
+    ],
+    "simple_policy_pref_mapping_test": {
+      "pref_name": "fullscreen.allowed",
+      "default_value": true,
+      "values_to_test": [
+        true,
+        false
+      ]
+    }
+  },
+  {
+    "os": [
+      "win",
+      "linux",
+      "chromeos",
       "fuchsia"
     ],
     "simple_policy_pref_mapping_test": {

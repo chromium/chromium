@@ -709,10 +709,15 @@ source_set("browser_tests") {
     ]
   }
 
-  if (is_win || is_linux || is_chromeos) {
+  if (is_win || is_linux || is_chromeos || is_android) {
     sources += [ "test/full_screen_allowed_policy_browsertest.cc" ]
+    deps += [
+      "//chrome/common:constants",
+      "//content/public/browser",
+      "//extensions/buildflags",
+    ]
 
-    if (enable_extensions) {
+    if (enable_platform_apps) {
       deps += [ "//chrome/browser/apps/app_service" ]
     }
   }
