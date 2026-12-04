@@ -161,11 +161,8 @@ public class SettingsPageTest {
         var activity = mActivityTestRule.getActivity();
         ActivityTestUtils.clearActivityOrientation(activity);
         // Do not carry an activity that was recreated during the test (theme change, tab
-        // reparenting, etc.) over to the next test. The recreated activity may still be starting
-        // up on the UI thread when the next test begins, and resetters it registers between
-        // tests can deadlock against ResettersForTesting.beforeHooksWillExecute(), which runs
-        // resetters under its lock while they block on the UI thread. That hangs the next test
-        // before its body runs and times out the whole batch. See crbug.com/578114288.
+        // reparenting, etc.) over to the next test, as it may still be starting up on the UI
+        // thread when the next test begins. See crbug.com/578114288.
         if (mFinishActivity || activity != mInitialActivity) {
             mActivityTestRule.finishActivity();
             return;
