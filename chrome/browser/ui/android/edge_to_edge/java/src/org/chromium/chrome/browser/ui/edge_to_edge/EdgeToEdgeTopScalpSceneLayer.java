@@ -175,6 +175,6 @@ public class EdgeToEdgeTopScalpSceneLayer extends SceneOverlayLayer implements S
                 int containerHeight,
                 int colorARGB,
                 float yOffset,
-                @Nullable OffsetTag offsetTag);
+                @JniType("viz::OffsetTag") @Nullable OffsetTag offsetTag);
     }
 }

@@ -140,7 +140,7 @@ public class BookmarkBarSceneLayer extends SceneOverlayLayer implements SceneOve
 
         void updateBookmarkBarLayer(
                 JniPtr<NativeBookmarkBarSceneLayer> self,
-                ResourceManager manager,
+                @JniType("ui::ResourceManager*") ResourceManager manager,
                 int viewResourceId,
                 int sceneLayerBackgroundColor,
                 int sceneLayerOffsetHeight,
@@ -150,7 +150,7 @@ public class BookmarkBarSceneLayer extends SceneOverlayLayer implements SceneOve
                 int snapshotOffsetHeight,
                 int hairlineHeight,
                 int hairlineBackgroundColor,
-                @Nullable OffsetTag offsetTag);
+                @JniType("viz::OffsetTag") @Nullable OffsetTag offsetTag);
 
         void hideBookmarkBar(JniPtr<NativeBookmarkBarSceneLayer> self);
 

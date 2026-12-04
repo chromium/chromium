@@ -13,6 +13,7 @@
 #include "chrome/browser/android/compositor/layer_title_cache.h"
 #include "chrome/browser/android/compositor/tab_content_manager.h"
 #include "chrome/browser/android/tab_android.h"
+#include "components/viz/common/quads/offset_tag.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
@@ -45,13 +46,12 @@ SkColor StaticTabSceneLayer::GetBackgroundColor() {
   return background_color_;
 }
 
-void StaticTabSceneLayer::UpdateTabLayer(JNIEnv* env,
-                                         int32_t id,
+void StaticTabSceneLayer::UpdateTabLayer(int32_t id,
                                          bool can_use_live_layer,
                                          int32_t default_background_color,
                                          float x,
                                          float y,
-                                         const JavaRef<jobject>& joffset_tag) {
+                                         const viz::OffsetTag& offset_tag) {
   DCHECK(tab_content_manager_)
       << "TabContentManager must be set before updating the layer";
 
@@ -79,8 +79,7 @@ void StaticTabSceneLayer::UpdateTabLayer(JNIEnv* env,
   content_layer_->layer()->SetPosition(gfx::PointF(x, y));
   content_layer_->layer()->SetIsDrawable(true);
 
-  viz::OffsetTag tag = cc::android::FromJavaOffsetTag(env, joffset_tag);
-  content_layer_->layer()->SetOffsetTag(tag);
+  content_layer_->layer()->SetOffsetTag(offset_tag);
 }
 
 void StaticTabSceneLayer::SetTabContentManager(

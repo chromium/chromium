@@ -123,7 +123,7 @@ public class StaticTabSceneLayer extends SceneLayer {
                 int backgroundColor,
                 float x,
                 float y,
-                @Nullable OffsetTag contentLayerOffsetToken);
+                @JniType("viz::OffsetTag") @Nullable OffsetTag contentLayerOffsetToken);
 
         void setTabContentManager(
                 JniPtr<NativeStaticTabSceneLayer> self,

@@ -9,13 +9,19 @@
 #include "base/android/jni_weak_ref.h"
 #include "base/android/scoped_java_ref.h"
 #include "chrome/browser/ui/android/layouts/scene_layer.h"
-#include "components/viz/common/quads/offset_tag.h"
-#include "ui/android/resources/resource_manager_impl.h"
 
 namespace cc::slim {
 class Layer;
 class UIResourceLayer;
 }  // namespace cc::slim
+
+namespace ui {
+class ResourceManager;
+}  // namespace ui
+
+namespace viz {
+class OffsetTag;
+}  // namespace viz
 
 namespace android {
 
@@ -31,17 +37,15 @@ class ScrollingBottomViewSceneLayer : public SceneLayer {
   ~ScrollingBottomViewSceneLayer() override;
 
   // Update the compositor version of the view.
-  void UpdateScrollingBottomViewLayer(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& jresource_manager,
-      int32_t view_resource_id,
-      int32_t shadow_height,
-      float x_offset,
-      float y_offset,
-      bool show_shadow,
-      const base::android::JavaRef<jobject>& joffset_tag,
-      int32_t bottom_padding,
-      int32_t content_height);
+  void UpdateScrollingBottomViewLayer(ui::ResourceManager* resource_manager,
+                                      int32_t view_resource_id,
+                                      int32_t shadow_height,
+                                      float x_offset,
+                                      float y_offset,
+                                      bool show_shadow,
+                                      const viz::OffsetTag& offset_tag,
+                                      int32_t bottom_padding,
+                                      int32_t content_height);
 
   void SetContentTree(SceneLayer* content_tree);
 

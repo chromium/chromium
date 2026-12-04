@@ -25,6 +25,10 @@ namespace content {
 class WebContents;
 }  // namespace content
 
+namespace ui {
+class ResourceManager;
+}  // namespace ui
+
 namespace android {
 
 class ContextualSearchLayer;
@@ -45,8 +49,7 @@ class ContextualSearchSceneLayer : public SceneLayer,
 
   ~ContextualSearchSceneLayer() override;
 
-  void CreateContextualSearchLayer(
-      const base::android::JavaRef<jobject>& jresource_manager);
+  void CreateContextualSearchLayer(ui::ResourceManager* resource_manager);
 
   void UpdateContextualSearchLayer(
       int32_t search_bar_background_resource_id,

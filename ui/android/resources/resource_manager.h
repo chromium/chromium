@@ -8,6 +8,7 @@
 #include "base/android/jni_android.h"
 #include "base/memory/weak_ptr.h"
 #include "cc/resources/scoped_ui_resource.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/android/resources/resource.h"
 #include "ui/android/ui_android_export.h"
@@ -31,6 +32,10 @@ enum AndroidResourceType {
 // APIs and consumed by the compositor.
 class UI_ANDROID_EXPORT ResourceManager {
  public:
+  static ResourceManager* FromJavaObject(
+      JNIEnv* env,
+      const base::android::JavaRef<jobject>& jobj);
+
   // Obtain a handle to the Java ResourceManager counterpart.
   virtual base::android::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
 
@@ -87,5 +92,20 @@ class UI_ANDROID_EXPORT ResourceManager {
 };
 
 }  // namespace ui
+
+namespace jni_zero {
+template <>
+inline ui::ResourceManager* FromJniType<ui::ResourceManager*>(
+    JNIEnv* env,
+    const JavaRef<jobject>& j_obj) {
+  return ui::ResourceManager::FromJavaObject(env, j_obj);
+}
+
+template <>
+inline ScopedJavaLocalRef<jobject> ToJniType(JNIEnv* env,
+                                             ui::ResourceManager* obj) {
+  return obj ? obj->GetJavaObject() : nullptr;
+}
+}  // namespace jni_zero
 
 #endif  // UI_ANDROID_RESOURCES_RESOURCE_MANAGER_H_

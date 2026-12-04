@@ -1071,6 +1071,7 @@ public class CompositorView extends FrameLayout
 
         boolean preferRgb565ForDisplay();
 
+        @JniType("ui::ResourceManager*")
         ResourceManager getResourceManager(JniPtr<NativeCompositorView> self);
 
         void surfaceCreated(JniPtr<NativeCompositorView> self);

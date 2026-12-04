@@ -575,12 +575,14 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
         void beginBuildingFrame(
                 JniPtr<NativeTabStripSceneLayer> self,
                 boolean visible,
-                ResourceManager resourceManager,
+                @JniType("ui::ResourceManager*") ResourceManager resourceManager,
                 @JniType("android::LayerTitleCache*") LayerTitleCache layerTitleCache);
 
         void finishBuildingFrame(JniPtr<NativeTabStripSceneLayer> self);
 
-        void updateOffsetTag(JniPtr<NativeTabStripSceneLayer> self, @Nullable OffsetTag offsetTag);
+        void updateOffsetTag(
+                JniPtr<NativeTabStripSceneLayer> self,
+                @JniType("viz::OffsetTag") @Nullable OffsetTag offsetTag);
 
         void updateTabStripLayer(
                 JniPtr<NativeTabStripSceneLayer> self,

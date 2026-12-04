@@ -59,13 +59,12 @@ base::trace_event::MemoryAllocatorDump* CreateMemoryDump(
 namespace ui {
 
 // static
-ResourceManagerImpl* ResourceManagerImpl::FromJavaObject(
-    const JavaRef<jobject>& jobj) {
+ResourceManager* ResourceManager::FromJavaObject(JNIEnv* env,
+                                                 const JavaRef<jobject>& jobj) {
   if (jobj.is_null()) {
     return nullptr;
   }
-  return Java_ResourceManager_getNativePtr(base::android::AttachCurrentThread(),
-                                           jobj);
+  return Java_ResourceManager_getNativePtr(env, jobj);
 }
 
 ResourceManagerImpl::ResourceManagerImpl(gfx::NativeWindow native_window) {

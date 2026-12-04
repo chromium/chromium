@@ -205,13 +205,13 @@ public class ScrollingBottomViewSceneLayer extends SceneOverlayLayer implements 
 
         void updateScrollingBottomViewLayer(
                 JniPtr<NativeScrollingBottomViewSceneLayer> self,
-                ResourceManager resourceManager,
+                @JniType("ui::ResourceManager*") ResourceManager resourceManager,
                 int viewResourceId,
                 int shadowHeightPx,
                 float xOffset,
                 float yOffset,
                 boolean showShadow,
-                @Nullable OffsetTag offsetTag,
+                @JniType("viz::OffsetTag") @Nullable OffsetTag offsetTag,
                 int bottomPadding,
                 int contentHeight);
     }

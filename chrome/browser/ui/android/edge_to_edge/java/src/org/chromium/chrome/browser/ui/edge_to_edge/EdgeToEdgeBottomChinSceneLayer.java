@@ -212,6 +212,6 @@ public class EdgeToEdgeBottomChinSceneLayer extends SceneOverlayLayer implements
                 int dividerColor,
                 float yOffset,
                 boolean hasConstraint,
-                @Nullable OffsetTag offsetTag);
+                @JniType("viz::OffsetTag") @Nullable OffsetTag offsetTag);
     }
 }

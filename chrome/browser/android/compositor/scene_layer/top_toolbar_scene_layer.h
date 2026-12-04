@@ -9,7 +9,6 @@
 #include "base/android/jni_weak_ref.h"
 #include "base/android/scoped_java_ref.h"
 #include "chrome/browser/ui/android/layouts/scene_layer.h"
-#include "ui/android/resources/resource_manager_impl.h"
 
 namespace cc::slim {
 class Layer;

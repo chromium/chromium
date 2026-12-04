@@ -666,7 +666,7 @@ public class LayerTitleCache {
                 int bubbleOffset,
                 @ColorInt int tabBubbleInnerColor,
                 @ColorInt int tabBubbleOuterColor,
-                ResourceManager resourceManager);
+                @JniType("ui::ResourceManager*") ResourceManager resourceManager);
 
         void updateLayer(
                 JniPtr<NativeLayerTitleCache> self,

@@ -38,16 +38,14 @@ EdgeToEdgeTopScalpSceneLayer::EdgeToEdgeTopScalpSceneLayer(
 EdgeToEdgeTopScalpSceneLayer::~EdgeToEdgeTopScalpSceneLayer() = default;
 
 void EdgeToEdgeTopScalpSceneLayer::UpdateEdgeToEdgeTopScalpLayer(
-    JNIEnv* env,
     int32_t container_width,
     int32_t container_height,
     int32_t color_argb,
     float y_offset,
-    const base::android::JavaRef<jobject>& joffset_tag) {
+    const viz::OffsetTag& offset_tag) {
   view_container_->SetBounds(gfx::Size(container_width, container_height));
   view_container_->SetPosition(gfx::PointF(0, y_offset));
 
-  viz::OffsetTag offset_tag = cc::android::FromJavaOffsetTag(env, joffset_tag);
   view_container_->SetOffsetTag(offset_tag);
 
   view_layer_->SetBackgroundColor(SkColor4f::FromColor(color_argb));

@@ -13,6 +13,10 @@
 #include "base/memory/scoped_refptr.h"
 #include "chrome/browser/ui/android/layouts/scene_layer.h"
 
+namespace viz {
+class OffsetTag;
+}  // namespace viz
+
 namespace android {
 
 class ContentLayer;
@@ -38,13 +42,12 @@ class StaticTabSceneLayer : public SceneLayer {
   SkColor GetBackgroundColor() override;
 
   // Update StaticTabSceneLayer with the new parameters.
-  void UpdateTabLayer(JNIEnv* env,
-                      int32_t id,
+  void UpdateTabLayer(int32_t id,
                       bool can_use_live_layer,
                       int32_t default_background_color,
                       float x,
                       float y,
-                      const base::android::JavaRef<jobject>& joffset_tag);
+                      const viz::OffsetTag& offset_tag);
 
   void SetTabContentManager(TabContentManager* tab_content_manager);
 

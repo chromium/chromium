@@ -30,9 +30,6 @@ class UI_ANDROID_EXPORT ResourceManagerImpl
     : public ResourceManager,
       public base::trace_event::MemoryDumpProvider {
  public:
-  static ResourceManagerImpl* FromJavaObject(
-      const base::android::JavaRef<jobject>& jobj);
-
   explicit ResourceManagerImpl(gfx::NativeWindow native_window);
 
   ResourceManagerImpl(const ResourceManagerImpl&) = delete;

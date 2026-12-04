@@ -14,6 +14,7 @@
 #include "base/functional/bind.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
+#include "cc/input/android/offset_tag_android.h"
 #include "cc/slim/layer.h"
 #include "cc/slim/layer_tree.h"
 #include "cc/slim/nine_patch_layer.h"
@@ -27,9 +28,10 @@
 #include "chrome/browser/profiles/profile.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/viz/common/frame_timing_details.h"
+#include "components/viz/common/quads/offset_tag.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/resources/nine_patch_resource.h"
-#include "ui/android/resources/resource_manager_impl.h"
+#include "ui/android/resources/resource_manager.h"
 #include "ui/base/l10n/l10n_util_android.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/transform.h"
@@ -315,13 +317,12 @@ void TabStripSceneLayer::SetContentTree(SceneLayer* content_tree) {
 
 void TabStripSceneLayer::BeginBuildingFrame(
     bool visible,
-    const JavaRef<jobject>& jresource_manager,
+    ui::ResourceManager* resource_manager,
     LayerTitleCache* layer_title_cache) {
   write_index_ = 0;
   group_write_index_ = 0;
   background_layer_->SetHideLayerAndSubtree(!visible);
-  resource_manager_ =
-      ui::ResourceManagerImpl::FromJavaObject(jresource_manager);
+  resource_manager_ = resource_manager;
   layer_title_cache_ = layer_title_cache;
 }
 
@@ -345,10 +346,8 @@ void TabStripSceneLayer::FinishBuildingFrame() {
                             group_title_layers_.end());
 }
 
-void TabStripSceneLayer::UpdateOffsetTag(JNIEnv* env,
-                                         const JavaRef<jobject>& joffset_tag) {
-  viz::OffsetTag tag = cc::android::FromJavaOffsetTag(env, joffset_tag);
-  layer()->SetOffsetTag(tag);
+void TabStripSceneLayer::UpdateOffsetTag(const viz::OffsetTag& offset_tag) {
+  layer()->SetOffsetTag(offset_tag);
 }
 
 void TabStripSceneLayer::UpdateTabStripLayer(int32_t width,

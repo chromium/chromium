@@ -17,7 +17,6 @@
 #include "components/tab_groups/tab_group_id.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/resources/resource_manager.h"
-#include "ui/android/resources/resource_manager_impl.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect_f.h"
@@ -192,9 +191,7 @@ static jni_zero::JniUniquePtr<LayerTitleCache> JNI_LayerTitleCache_Init(
     int32_t bubble_offset,
     int32_t bubble_inner_tint,
     int32_t bubble_outer_tint,
-    const JavaRef<jobject>& jresource_manager) {
-  ui::ResourceManager* resource_manager =
-      ui::ResourceManagerImpl::FromJavaObject(jresource_manager);
+    ui::ResourceManager* resource_manager) {
   return jni_zero::MakeUnique<LayerTitleCache>(
       env, obj, fade_width, icon_start_padding, icon_end_padding,
       spinner_resource_id, spinner_incognito_resource_id,

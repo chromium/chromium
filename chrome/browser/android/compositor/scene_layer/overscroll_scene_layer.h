@@ -35,7 +35,7 @@ class OverscrollSceneLayer : public SceneLayer,
   ~OverscrollSceneLayer() override;
 
   void Prepare(float start_x, float start_y, int32_t width, int32_t height);
-  bool Update(const base::android::JavaRef<jobject>& jresource_manager,
+  bool Update(ui::ResourceManager* resource_manager,
               float accumulated_overscroll_x,
               float delta_x);
   void SetContentTree(SceneLayer* content_tree);

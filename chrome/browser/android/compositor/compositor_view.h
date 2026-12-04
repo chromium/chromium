@@ -52,7 +52,6 @@ class CompositorView : public content::CompositorClient,
   ~CompositorView() override;
 
   ui::ResourceManager* GetResourceManager();
-  base::android::ScopedJavaLocalRef<jobject> GetResourceManager(JNIEnv* env);
   void SetNeedsComposite();
   void SetDrawPaused(bool paused);
   void FinalizeLayers();

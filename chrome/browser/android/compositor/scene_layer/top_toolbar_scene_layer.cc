@@ -11,7 +11,7 @@
 #include "chrome/browser/android/compositor/layer/toolbar_layer.h"
 #include "components/viz/common/quads/offset_tag.h"
 #include "third_party/jni_zero/jni_zero.h"
-#include "ui/android/resources/resource_manager_impl.h"
+#include "ui/android/resources/resource_manager.h"
 #include "ui/gfx/android/java_bitmap.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -46,11 +46,11 @@ void TopToolbarSceneLayer::UpdateToolbarLayer(
     bool show_shadow,
     bool visible,
     bool anonymize,
-    const base::android::JavaRef<jobject>& joffset_tag) {
+    const JavaRef<jobject>& joffset_tag) {
   // If the toolbar layer has not been created yet, create it.
   if (!toolbar_layer_) {
     ui::ResourceManager* resource_manager =
-        ui::ResourceManagerImpl::FromJavaObject(jresource_manager);
+        ui::ResourceManager::FromJavaObject(env, jresource_manager);
     toolbar_layer_ = ToolbarLayer::Create(resource_manager);
     toolbar_layer_->layer()->SetHideLayerAndSubtree(true);
     layer_->AddChild(toolbar_layer_->layer());

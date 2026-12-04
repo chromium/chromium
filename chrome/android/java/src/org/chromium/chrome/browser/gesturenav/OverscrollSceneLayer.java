@@ -115,7 +115,7 @@ class OverscrollSceneLayer extends SceneOverlayLayer {
 
         boolean update(
                 JniPtr<NativeOverscrollSceneLayer> self,
-                @Nullable ResourceManager resourceManager,
+                @JniType("ui::ResourceManager*") @Nullable ResourceManager resourceManager,
                 float accumulatedScroll,
                 float delta);
 

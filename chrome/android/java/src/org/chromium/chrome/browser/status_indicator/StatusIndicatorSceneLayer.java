@@ -141,7 +141,7 @@ class StatusIndicatorSceneLayer extends SceneOverlayLayer implements SceneOverla
 
         void updateStatusIndicatorLayer(
                 JniPtr<NativeStatusIndicatorSceneLayer> self,
-                ResourceManager resourceManager,
+                @JniType("ui::ResourceManager*") ResourceManager resourceManager,
                 int viewResourceId,
                 int topOffset,
                 int visibleHeight);

@@ -11,7 +11,7 @@
 #include "cc/slim/ui_resource_layer.h"
 #include "components/viz/common/quads/offset_tag.h"
 #include "third_party/jni_zero/jni_zero.h"
-#include "ui/android/resources/resource_manager_impl.h"
+#include "ui/android/resources/resource_manager.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ui/android/toolbar/jni_headers/ScrollingBottomViewSceneLayer_jni.h"
@@ -40,18 +40,15 @@ ScrollingBottomViewSceneLayer::ScrollingBottomViewSceneLayer(
 ScrollingBottomViewSceneLayer::~ScrollingBottomViewSceneLayer() = default;
 
 void ScrollingBottomViewSceneLayer::UpdateScrollingBottomViewLayer(
-    JNIEnv* env,
-    const JavaRef<jobject>& jresource_manager,
+    ui::ResourceManager* resource_manager,
     int32_t view_resource_id,
     int32_t shadow_height,
     float x_offset,
     float y_offset,
     bool show_shadow,
-    const JavaRef<jobject>& joffset_tag,
+    const viz::OffsetTag& offset_tag,
     int32_t bottom_padding,
     int32_t content_height) {
-  ui::ResourceManager* resource_manager =
-      ui::ResourceManagerImpl::FromJavaObject(jresource_manager);
   ui::Resource* bottom_view_resource = resource_manager->GetResource(
       ui::ANDROID_RESOURCE_TYPE_DYNAMIC, view_resource_id);
 
@@ -82,7 +79,6 @@ void ScrollingBottomViewSceneLayer::UpdateScrollingBottomViewLayer(
   view_container_->SetPosition(
       gfx::PointF(0, y_offset - shadow_offset - effective_content_height));
 
-  viz::OffsetTag offset_tag = cc::android::FromJavaOffsetTag(env, joffset_tag);
   view_container_->SetOffsetTag(offset_tag);
 
   // The view's layer should be the same size as the texture.

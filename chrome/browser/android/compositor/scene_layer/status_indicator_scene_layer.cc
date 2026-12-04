@@ -7,6 +7,7 @@
 #include "cc/slim/layer.h"
 #include "cc/slim/ui_resource_layer.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "ui/android/resources/resource_manager.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/StatusIndicatorSceneLayer_jni.h"
@@ -33,12 +34,10 @@ StatusIndicatorSceneLayer::StatusIndicatorSceneLayer(
 StatusIndicatorSceneLayer::~StatusIndicatorSceneLayer() = default;
 
 void StatusIndicatorSceneLayer::UpdateStatusIndicatorLayer(
-    const base::android::JavaRef<jobject>& jresource_manager,
+    ui::ResourceManager* resource_manager,
     int32_t view_resource_id,
     int32_t top_offset,
     int32_t visible_height) {
-  ui::ResourceManager* resource_manager =
-      ui::ResourceManagerImpl::FromJavaObject(jresource_manager);
   ui::Resource* resource = resource_manager->GetResource(
       ui::ANDROID_RESOURCE_TYPE_DYNAMIC, view_resource_id);
 

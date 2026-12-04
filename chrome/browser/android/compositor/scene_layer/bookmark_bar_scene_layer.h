@@ -9,7 +9,14 @@
 #include "cc/slim/solid_color_layer.h"
 #include "cc/slim/ui_resource_layer.h"
 #include "chrome/browser/ui/android/layouts/scene_layer.h"
-#include "ui/android/resources/resource_manager_impl.h"
+
+namespace ui {
+class ResourceManager;
+}
+
+namespace viz {
+class OffsetTag;
+}  // namespace viz
 
 namespace android {
 
@@ -24,19 +31,17 @@ class BookmarkBarSceneLayer : public SceneLayer {
 
   void SetContentTree(SceneLayer* content_tree);
 
-  void UpdateBookmarkBarLayer(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& jresource_manager,
-      int32_t view_resource_id,
-      int32_t scene_layer_background_color,
-      int32_t scene_layer_offset_height,
-      int32_t scene_layer_width,
-      int32_t scene_layer_height,
-      int32_t snapshot_offset_width,
-      int32_t snapshot_offset_height,
-      int32_t hairline_height,
-      int32_t hairline_background_color,
-      const base::android::JavaRef<jobject>& joffset_tag);
+  void UpdateBookmarkBarLayer(ui::ResourceManager* resource_manager,
+                              int32_t view_resource_id,
+                              int32_t scene_layer_background_color,
+                              int32_t scene_layer_offset_height,
+                              int32_t scene_layer_width,
+                              int32_t scene_layer_height,
+                              int32_t snapshot_offset_width,
+                              int32_t snapshot_offset_height,
+                              int32_t hairline_height,
+                              int32_t hairline_background_color,
+                              const viz::OffsetTag& offset_tag);
 
   void ShowBookmarkBar();
   void HideBookmarkBar();

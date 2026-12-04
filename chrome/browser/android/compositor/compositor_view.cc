@@ -128,11 +128,6 @@ ui::ResourceManager* CompositorView::GetResourceManager() {
   return compositor_ ? &compositor_->GetResourceManager() : nullptr;
 }
 
-base::android::ScopedJavaLocalRef<jobject> CompositorView::GetResourceManager(
-    JNIEnv* env) {
-  return compositor_->GetResourceManager().GetJavaObject();
-}
-
 void CompositorView::RecreateSurface() {
   JNIEnv* env = base::android::AttachCurrentThread();
   compositor_->SetSurface(nullptr, false, nullptr);
