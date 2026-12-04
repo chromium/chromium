@@ -2,20 +2,33 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <algorithm>
+#include <array>
+#include <optional>
+#include <ostream>
+#include <string_view>
+#include <tuple>
 #include <utility>
+#include <vector>
 
 #include "base/barrier_closure.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/files/file.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/ref_counted.h"
 #include "base/metrics/field_trial.h"
 #include "base/metrics/field_trial_param_associator.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/strings/string_view_util.h"
+#include "base/synchronization/lock.h"
 #include "base/task/bind_post_task.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -28,6 +41,7 @@
 #include "build/build_config.h"
 #include "net/base/completion_once_callback.h"
 #include "net/base/features.h"
+#include "net/base/hash_value.h"
 #include "net/base/io_buffer.h"
 #include "net/base/net_errors.h"
 #include "net/base/request_priority.h"
@@ -37,7 +51,9 @@
 #include "net/disk_cache/blockfile/backend_impl.h"
 #include "net/disk_cache/blockfile/entry_impl.h"
 #include "net/disk_cache/buildflags.h"
+#include "net/disk_cache/cache_file.h"
 #include "net/disk_cache/cache_util.h"
+#include "net/disk_cache/disk_cache.h"
 #include "net/disk_cache/disk_cache_test_base.h"
 #include "net/disk_cache/disk_cache_test_util.h"
 #include "net/disk_cache/memory/mem_entry_impl.h"
@@ -5335,6 +5351,1422 @@ TEST_F(DiskCacheEntryTest, SimpleCacheCollisionSparse) {
     entry->Close();
   }
 }
+
+namespace {
+
+std::optional<std::vector<uint8_t>> ReadOpenSimpleFile(
+    const base::FilePath& path) {
+  base::File file(path, base::File::FLAG_OPEN | base::File::FLAG_READ |
+                            base::File::FLAG_WIN_SHARE_DELETE);
+  if (!file.IsValid()) {
+    return std::nullopt;
+  }
+  const int64_t length = file.GetLength();
+  if (length < 0) {
+    return std::nullopt;
+  }
+  std::vector<uint8_t> bytes(static_cast<size_t>(length));
+  if (!file.ReadAndCheck(0, bytes)) {
+    return std::nullopt;
+  }
+  return bytes;
+}
+
+bool IsAllZeroBytes(base::span<const uint8_t> bytes) {
+  return std::ranges::all_of(bytes, [](uint8_t b) { return b == 0; });
+}
+
+// Returns a zero-flagged SimpleFileEOF record serialized as raw bytes for
+// testing framing boundaries while an entry has uncommitted writes.
+std::string MakeZeroFlaggedEofBytes() {
+  disk_cache::SimpleFileEOF eof;
+  eof.final_magic_number = disk_cache::kSimpleFinalMagicNumber;
+  eof.flags = 0;
+  eof.data_crc32 = 0;
+  eof.stream_size = 0;
+  const auto bytes = base::byte_span_from_ref(eof);
+  return std::string(base::as_string_view(bytes));
+}
+
+std::string CacheTypeToTestName(net::CacheType cache_type) {
+  switch (cache_type) {
+    case net::DISK_CACHE:
+      return "DiskCache";
+    case net::APP_CACHE:
+      return "AppCache";
+    default:
+      NOTREACHED();
+  }
+}
+
+struct RecordedFileOp {
+  enum class Kind { kRead, kWrite, kSetLength };
+
+  std::string filename;
+  Kind kind = Kind::kWrite;
+  int64_t offset_or_length = 0;
+  // Populated only for kWrite; empty for kRead and kSetLength.
+  std::vector<uint8_t> data;
+};
+
+class RecordingFileOpsState
+    : public base::RefCountedThreadSafe<RecordingFileOpsState> {
+ public:
+  using FaultPredicate = base::RepeatingCallback<bool(const RecordedFileOp&)>;
+
+  void ClearOps() {
+    base::AutoLock lock(lock_);
+    ops_.clear();
+  }
+
+  std::vector<RecordedFileOp> TakeOps() {
+    base::AutoLock lock(lock_);
+    return std::exchange(ops_, {});
+  }
+
+  // Causes matching Write/SetLength ops to fail without executing on the
+  // underlying file. When `capture_snapshot` is true, reads and stores the full
+  // file contents immediately before injecting the first matching fault (read
+  // via TakePreFaultSnapshot()).
+  void SetFaultPredicate(FaultPredicate predicate,
+                         bool capture_snapshot = false) {
+    base::AutoLock lock(lock_);
+    fault_predicate_ = std::move(predicate);
+    capture_snapshot_ = capture_snapshot;
+    pre_fault_snapshot_.reset();
+  }
+
+  void ClearFaultPredicate() {
+    base::AutoLock lock(lock_);
+    fault_predicate_.Reset();
+    capture_snapshot_ = false;
+  }
+
+  std::optional<std::vector<uint8_t>> TakePreFaultSnapshot() {
+    base::AutoLock lock(lock_);
+    return std::exchange(pre_fault_snapshot_, {});
+  }
+
+  void RecordRead(std::string filename, int64_t offset) {
+    base::AutoLock lock(lock_);
+    RecordedFileOp op;
+    op.filename = std::move(filename);
+    op.kind = RecordedFileOp::Kind::kRead;
+    op.offset_or_length = offset;
+    ops_.push_back(std::move(op));
+  }
+
+  bool RecordAndCheck(RecordedFileOp op, disk_cache::CacheFile* inner) {
+    base::AutoLock lock(lock_);
+    const bool should_fail = fault_predicate_ && fault_predicate_.Run(op);
+    if (should_fail && capture_snapshot_) {
+      capture_snapshot_ = false;
+      EXPECT_TRUE(inner && inner->IsValid());
+      if (inner && inner->IsValid()) {
+        const int64_t length = inner->GetLength();
+        EXPECT_GE(length, 0);
+        if (length >= 0) {
+          std::vector<uint8_t> bytes(static_cast<size_t>(length));
+          if (inner->ReadAndCheck(0, bytes)) {
+            pre_fault_snapshot_ = std::move(bytes);
+          } else {
+            ADD_FAILURE() << "Failed to capture pre-fault snapshot";
+          }
+        }
+      }
+    }
+    ops_.push_back(std::move(op));
+    return !should_fail;
+  }
+
+ private:
+  friend class base::RefCountedThreadSafe<RecordingFileOpsState>;
+  ~RecordingFileOpsState() = default;
+
+  base::Lock lock_;
+  std::vector<RecordedFileOp> ops_ GUARDED_BY(lock_);
+  FaultPredicate fault_predicate_ GUARDED_BY(lock_);
+  bool capture_snapshot_ GUARDED_BY(lock_) = false;
+  std::optional<std::vector<uint8_t>> pre_fault_snapshot_ GUARDED_BY(lock_);
+};
+
+class RecordingCacheFile : public disk_cache::CacheFile {
+ public:
+  RecordingCacheFile(std::string filename,
+                     std::unique_ptr<disk_cache::CacheFile> inner,
+                     scoped_refptr<RecordingFileOpsState> state)
+      : filename_(std::move(filename)),
+        inner_(std::move(inner)),
+        state_(std::move(state)) {}
+
+  bool IsValid() const override { return inner_->IsValid(); }
+  base::File::Error error_details() const override {
+    return inner_->error_details();
+  }
+  std::optional<size_t> Read(int64_t offset,
+                             base::span<uint8_t> data) override {
+    state_->RecordRead(filename_, offset);
+    return inner_->Read(offset, data);
+  }
+  std::optional<size_t> Write(int64_t offset,
+                              base::span<const uint8_t> data) override {
+    return RecordWrite(offset, data) ? inner_->Write(offset, data)
+                                     : std::nullopt;
+  }
+  bool GetInfo(base::File::Info* file_info) override {
+    return inner_->GetInfo(file_info);
+  }
+  int64_t GetLength() override { return inner_->GetLength(); }
+  bool SetLength(int64_t length) override {
+    RecordedFileOp op{filename_, RecordedFileOp::Kind::kSetLength, length, {}};
+    return state_->RecordAndCheck(std::move(op), inner_.get()) &&
+           inner_->SetLength(length);
+  }
+  bool ReadAndCheck(int64_t offset, base::span<uint8_t> data) override {
+    state_->RecordRead(filename_, offset);
+    return inner_->ReadAndCheck(offset, data);
+  }
+  bool WriteAndCheck(int64_t offset, base::span<const uint8_t> data) override {
+    return RecordWrite(offset, data) && inner_->WriteAndCheck(offset, data);
+  }
+
+ private:
+  bool RecordWrite(int64_t offset, base::span<const uint8_t> data) {
+    RecordedFileOp op{filename_,
+                      RecordedFileOp::Kind::kWrite,
+                      offset,
+                      {data.begin(), data.end()}};
+    return state_->RecordAndCheck(std::move(op), inner_.get());
+  }
+
+  const std::string filename_;
+  std::unique_ptr<disk_cache::CacheFile> inner_;
+  const scoped_refptr<RecordingFileOpsState> state_;
+};
+
+class RecordingFileOperations : public disk_cache::TrivialFileOperations {
+ public:
+  explicit RecordingFileOperations(scoped_refptr<RecordingFileOpsState> state)
+      : state_(std::move(state)) {}
+
+  std::unique_ptr<disk_cache::CacheFile> OpenFile(const base::FilePath& path,
+                                                  uint32_t flags) override {
+    return std::make_unique<RecordingCacheFile>(
+        path.BaseName().AsUTF8Unsafe(),
+        TrivialFileOperations::OpenFile(path, flags), state_);
+  }
+
+  std::unique_ptr<disk_cache::UnboundBackendFileOperations> Unbind() override;
+
+ private:
+  const scoped_refptr<RecordingFileOpsState> state_;
+};
+
+class UnboundRecordingFileOperations
+    : public disk_cache::UnboundBackendFileOperations {
+ public:
+  explicit UnboundRecordingFileOperations(
+      scoped_refptr<RecordingFileOpsState> state)
+      : state_(std::move(state)) {}
+
+  std::unique_ptr<disk_cache::BackendFileOperations> Bind(
+      scoped_refptr<base::SequencedTaskRunner> task_runner) override {
+    return std::make_unique<RecordingFileOperations>(state_);
+  }
+
+ private:
+  const scoped_refptr<RecordingFileOpsState> state_;
+};
+
+std::unique_ptr<disk_cache::UnboundBackendFileOperations>
+RecordingFileOperations::Unbind() {
+  return std::make_unique<UnboundRecordingFileOperations>(state_);
+}
+
+class RecordingFileOperationsFactory
+    : public disk_cache::BackendFileOperationsFactory {
+ public:
+  explicit RecordingFileOperationsFactory(
+      scoped_refptr<RecordingFileOpsState> state)
+      : state_(std::move(state)) {}
+
+  std::unique_ptr<disk_cache::BackendFileOperations> Create(
+      scoped_refptr<base::SequencedTaskRunner> task_runner) override {
+    return std::make_unique<RecordingFileOperations>(state_);
+  }
+
+  std::unique_ptr<disk_cache::UnboundBackendFileOperations> CreateUnbound()
+      override {
+    return std::make_unique<UnboundRecordingFileOperations>(state_);
+  }
+
+ private:
+  ~RecordingFileOperationsFactory() override = default;
+
+  const scoped_refptr<RecordingFileOpsState> state_;
+};
+
+void PrintTo(const RecordedFileOp& op, std::ostream* os) {
+  *os << "{filename=\"" << op.filename << "\", kind=";
+  switch (op.kind) {
+    case RecordedFileOp::Kind::kRead:
+      *os << "kRead, offset=";
+      break;
+    case RecordedFileOp::Kind::kWrite:
+      *os << "kWrite, offset=";
+      break;
+    case RecordedFileOp::Kind::kSetLength:
+      *os << "kSetLength, length=";
+      break;
+  }
+  *os << op.offset_or_length;
+  if (op.kind == RecordedFileOp::Kind::kWrite) {
+    *os << ", data.size()=" << op.data.size();
+  }
+  *os << "}";
+}
+
+auto SetLengthOp(std::string_view filename, auto length_matcher) {
+  return testing::AllOf(
+      testing::Field("filename", &RecordedFileOp::filename, filename),
+      testing::Field("kind", &RecordedFileOp::kind,
+                     RecordedFileOp::Kind::kSetLength),
+      testing::Field("offset_or_length", &RecordedFileOp::offset_or_length,
+                     length_matcher));
+}
+
+auto ReadOp(std::string_view filename, auto offset_matcher) {
+  return testing::AllOf(
+      testing::Field("filename", &RecordedFileOp::filename, filename),
+      testing::Field("kind", &RecordedFileOp::kind,
+                     RecordedFileOp::Kind::kRead),
+      testing::Field("offset_or_length", &RecordedFileOp::offset_or_length,
+                     offset_matcher));
+}
+
+template <typename OffsetMatcher, typename DataMatcher>
+auto WriteOp(std::string_view filename,
+             OffsetMatcher offset_matcher,
+             DataMatcher data_matcher) {
+  return testing::AllOf(
+      testing::Field("filename", &RecordedFileOp::filename, filename),
+      testing::Field("kind", &RecordedFileOp::kind,
+                     RecordedFileOp::Kind::kWrite),
+      testing::Field("offset_or_length", &RecordedFileOp::offset_or_length,
+                     offset_matcher),
+      testing::Field("data", &RecordedFileOp::data, data_matcher));
+}
+
+auto ZeroWriteOp(std::string_view filename,
+                 auto offset_matcher,
+                 size_t expected_size) {
+  return WriteOp(
+      filename, offset_matcher,
+      testing::AllOf(testing::SizeIs(expected_size), testing::Each(0)));
+}
+
+MATCHER(HasStream0TrailerMagic, "") {
+  constexpr size_t kHashSize = sizeof(net::SHA256HashValue);
+  constexpr size_t kMagicSize = sizeof(disk_cache::kSimpleFinalMagicNumber);
+  return arg.size() == kHashSize + sizeof(disk_cache::SimpleFileEOF) &&
+         base::span(arg).template subspan<kHashSize, kMagicSize>() ==
+             base::byte_span_from_ref(disk_cache::kSimpleFinalMagicNumber);
+}
+
+auto Stream0TrailerOp(std::string_view filename, auto offset_matcher) {
+  return WriteOp(filename, offset_matcher, HasStream0TrailerMagic());
+}
+
+MATCHER(IsEofRecordBytes, "") {
+  constexpr size_t kMagicSize = sizeof(disk_cache::kSimpleFinalMagicNumber);
+  return arg.size() == sizeof(disk_cache::SimpleFileEOF) &&
+         base::span(arg).template first<kMagicSize>() ==
+             base::byte_span_from_ref(disk_cache::kSimpleFinalMagicNumber);
+}
+
+MATCHER(EndsInZeroEofBytes, "") {
+  return arg.size() >= sizeof(disk_cache::SimpleFileEOF) &&
+         IsAllZeroBytes(
+             base::span(arg)
+                 .template last<sizeof(disk_cache::SimpleFileEOF)>());
+}
+
+class SimpleCacheZeroEOFTestBase : public DiskCacheEntryTest {
+ protected:
+  static constexpr char kKey[] = "zero_eof_test_key";
+  static constexpr int64_t kEofSize = sizeof(disk_cache::SimpleFileEOF);
+  static constexpr int64_t kHashSize = sizeof(net::SHA256HashValue);
+  static constexpr size_t kMaxInlineInitKeySize =
+      512 - sizeof(disk_cache::SimpleFileHeader) -
+      sizeof(disk_cache::SimpleFileEOF);
+
+  const std::string kStreamContents0 = std::string(64, 'H');
+  const std::string kStreamContents1 = std::string(96, 'B');
+  const std::string kStreamContents2 = std::string(48, 'S');
+  const std::string kLargeStreamContents0 = std::string(300, 'L');
+
+  void InitSimpleCache(
+      net::CacheType cache_type,
+      scoped_refptr<RecordingFileOpsState> recording_state = nullptr) {
+    if (recording_state) {
+      simple_file_operations_factory_ =
+          base::MakeRefCounted<RecordingFileOperationsFactory>(
+              std::move(recording_state));
+    }
+    SetCacheType(cache_type);
+    SetBackendToTest(BackendToTest::kSimple);
+    InitCache();
+  }
+
+  std::string EntryFileName(const std::string& key, int file_index) const {
+    return disk_cache::simple_util::GetFilenameFromKeyAndFileIndex(key,
+                                                                   file_index);
+  }
+
+  base::FilePath EntryFilePath(const std::string& key, int file_index) const {
+    return cache_path_.AppendASCII(EntryFileName(key, file_index));
+  }
+
+  int64_t HeaderSize(const std::string& key) const {
+    return static_cast<int64_t>(sizeof(disk_cache::SimpleFileHeader) +
+                                key.size());
+  }
+
+  // Waits until all queued and in-flight worker operations (including
+  // optimistic operations under net::DISK_CACHE) on `entry` have completed.
+  void WaitForEntryIdle(disk_cache::Entry* entry) {
+    ASSERT_NE(nullptr, entry);
+    auto* simple_entry = static_cast<disk_cache::SimpleEntryImpl*>(entry);
+    ASSERT_TRUE(
+        base::test::RunUntil([&]() { return simple_entry->HasOneRef(); }));
+  }
+
+  void CloseAndWait(ScopedEntryPtr entry) {
+    ASSERT_NE(nullptr, entry.get());
+    scoped_refptr<disk_cache::SimpleEntryImpl> entry_ref(
+        static_cast<disk_cache::SimpleEntryImpl*>(entry.release()));
+    entry_ref->Close();
+    ASSERT_TRUE(base::test::RunUntil([&]() { return entry_ref->HasOneRef(); }));
+    entry_ref.reset();
+  }
+
+  ScopedEntryPtr CreateSimpleEntry(const std::string& key) {
+    disk_cache::Entry* raw_entry = nullptr;
+    EXPECT_THAT(CreateEntry(key, &raw_entry), IsOk());
+    return ScopedEntryPtr(raw_entry);
+  }
+
+  ScopedEntryPtr OpenSimpleEntry(const std::string& key) {
+    disk_cache::Entry* raw_entry = nullptr;
+    EXPECT_THAT(OpenEntry(key, &raw_entry), IsOk());
+    return ScopedEntryPtr(raw_entry);
+  }
+
+  ScopedEntryPtr OpenOrCreateSimpleEntry(const std::string& key) {
+    EntryResult result = OpenOrCreateEntry(key);
+    EXPECT_THAT(result.net_error(), IsOk());
+    return ScopedEntryPtr(result.ReleaseEntry());
+  }
+
+  void WriteString(disk_cache::Entry* entry,
+                   int stream,
+                   int offset,
+                   std::string_view data,
+                   bool truncate = false) {
+    auto buf = base::MakeRefCounted<net::StringIOBuffer>(std::string(data));
+    ASSERT_EQ(static_cast<int>(data.size()),
+              WriteData(entry, stream, offset, buf.get(),
+                        static_cast<int>(data.size()), truncate));
+  }
+
+  void ExpectStreamData(disk_cache::Entry* entry,
+                        int stream,
+                        std::string_view expected) {
+    ASSERT_EQ(static_cast<int64_t>(expected.size()),
+              entry->GetDataSize(stream));
+    auto buf = base::MakeRefCounted<net::IOBufferWithSize>(expected.size());
+    ASSERT_EQ(static_cast<int>(expected.size()),
+              ReadData(entry, stream, 0, buf.get(),
+                       static_cast<int>(expected.size())));
+    EXPECT_EQ(base::as_byte_span(expected), buf->span());
+  }
+
+  void ExpectFileEndsInZeroEOF(const std::string& key,
+                               int file_index,
+                               size_t expected_data_size) {
+    const std::optional<std::vector<uint8_t>> bytes =
+        ReadOpenSimpleFile(EntryFilePath(key, file_index));
+    ASSERT_TRUE(bytes.has_value());
+    const size_t expected_size = sizeof(disk_cache::SimpleFileHeader) +
+                                 key.size() + expected_data_size +
+                                 sizeof(disk_cache::SimpleFileEOF);
+    ASSERT_EQ(expected_size, bytes->size());
+    EXPECT_TRUE(IsAllZeroBytes(
+        base::span(*bytes).last<sizeof(disk_cache::SimpleFileEOF)>()));
+  }
+
+  void CreateCommittedEntry(const std::string& key,
+                            std::string_view s0,
+                            std::string_view s1,
+                            std::string_view s2 = {}) {
+    ScopedEntryPtr entry = CreateSimpleEntry(key);
+    ASSERT_NE(nullptr, entry.get());
+    if (!s0.empty()) {
+      ASSERT_NO_FATAL_FAILURE(WriteString(entry.get(), 0, 0, s0));
+    }
+    if (!s1.empty()) {
+      ASSERT_NO_FATAL_FAILURE(WriteString(entry.get(), 1, 0, s1));
+    }
+    if (!s2.empty()) {
+      ASSERT_NO_FATAL_FAILURE(WriteString(entry.get(), 2, 0, s2));
+    }
+    ASSERT_NO_FATAL_FAILURE(CloseAndWait(std::move(entry)));
+  }
+
+  void ExpectOpenFailsAndRemovesFile0(const std::string& key) {
+    disk_cache::Entry* raw_entry = nullptr;
+    const int rv = OpenEntry(key, &raw_entry);
+    ScopedEntryPtr entry(raw_entry);
+    EXPECT_THAT(rv, IsError(net::ERR_FAILED));
+    EXPECT_EQ(nullptr, entry.get());
+    EXPECT_FALSE(base::PathExists(EntryFilePath(key, 0)));
+  }
+};
+
+class SimpleCacheZeroEOFTest
+    : public SimpleCacheZeroEOFTestBase,
+      public testing::WithParamInterface<net::CacheType> {
+ protected:
+  void SetUp() override {
+    SimpleCacheZeroEOFTestBase::SetUp();
+    InitSimpleCache(GetParam());
+  }
+};
+
+class SimpleCacheZeroEOFStream0ResizeTest
+    : public SimpleCacheZeroEOFTestBase,
+      public testing::WithParamInterface<std::tuple<net::CacheType, size_t>> {
+ protected:
+  void SetUp() override {
+    SimpleCacheZeroEOFTestBase::SetUp();
+    InitSimpleCache(std::get<0>(GetParam()));
+  }
+};
+
+class SimpleCacheZeroEOFRecordingTest
+    : public SimpleCacheZeroEOFTestBase,
+      public testing::WithParamInterface<net::CacheType> {
+ protected:
+  void SetUp() override {
+    SimpleCacheZeroEOFTestBase::SetUp();
+    state_ = base::MakeRefCounted<RecordingFileOpsState>();
+    InitSimpleCache(GetParam(), state_);
+  }
+
+  std::vector<RecordedFileOp> TakeEntryWriteAndResizeOps(
+      const std::string& key) {
+    const std::string file0_name = EntryFileName(key, 0);
+    const std::string file1_name = EntryFileName(key, 1);
+    std::vector<RecordedFileOp> filtered;
+    for (RecordedFileOp& op : state_->TakeOps()) {
+      if ((op.filename == file0_name || op.filename == file1_name) &&
+          op.kind != RecordedFileOp::Kind::kRead) {
+        filtered.push_back(std::move(op));
+      }
+    }
+    return filtered;
+  }
+
+  // Runs a faulted WriteData() and verifies both non-optimistic (APP_CACHE)
+  // immediate failure and optimistic (DISK_CACHE) async transition to
+  // STATE_FAILURE followed by clean doom on Close().
+  void ExpectFaultedWriteDoomsEntry(ScopedEntryPtr entry,
+                                    int stream,
+                                    int offset,
+                                    std::string_view data) {
+    auto buf = base::MakeRefCounted<net::StringIOBuffer>(std::string(data));
+    const int rv = WriteData(entry.get(), stream, offset, buf.get(),
+                             static_cast<int>(data.size()),
+                             /*truncate=*/false);
+    if (GetParam() == net::DISK_CACHE) {
+      EXPECT_EQ(static_cast<int>(data.size()), rv);
+      WaitForEntryIdle(entry.get());
+      state_->ClearFaultPredicate();
+      // Subsequent operations observe STATE_FAILURE after the optimistic write
+      // failed asynchronously.
+      EXPECT_THAT(WriteData(entry.get(), stream, offset, buf.get(),
+                            static_cast<int>(data.size()),
+                            /*truncate=*/false),
+                  IsError(net::ERR_FAILED));
+    } else {
+      EXPECT_THAT(rv, IsError(net::ERR_CACHE_WRITE_FAILURE));
+      state_->ClearFaultPredicate();
+    }
+    CloseAndWait(std::move(entry));
+    EXPECT_FALSE(base::PathExists(EntryFilePath(kKey, 0)));
+  }
+
+  scoped_refptr<RecordingFileOpsState> state_;
+};
+
+}  // namespace
+
+TEST_P(SimpleCacheZeroEOFTest, CreateInlineKeyEndsInZeroedEOF) {
+  ScopedEntryPtr entry = CreateSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WaitForEntryIdle(entry.get());
+
+  ExpectFileEndsInZeroEOF(kKey, 0, /*expected_data_size=*/0);
+  CloseAndWait(std::move(entry));
+}
+
+TEST_P(SimpleCacheZeroEOFTest, OpenOrCreateNewEntryEndsInZeroedEOF) {
+  ScopedEntryPtr entry = OpenOrCreateSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WaitForEntryIdle(entry.get());
+
+  ExpectFileEndsInZeroEOF(kKey, 0, /*expected_data_size=*/0);
+  CloseAndWait(std::move(entry));
+}
+
+TEST_P(SimpleCacheZeroEOFTest, TruncatingGrowWriteStream1EndsInZeroedEOF) {
+  ScopedEntryPtr entry = CreateSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+
+  WriteString(entry.get(), 1, 0, kStreamContents1, /*truncate=*/true);
+  WaitForEntryIdle(entry.get());
+
+  ExpectFileEndsInZeroEOF(kKey, 0, kStreamContents1.size());
+  CloseAndWait(std::move(entry));
+}
+
+TEST_P(SimpleCacheZeroEOFTest, WriteStream2ToNewEntryEndsInZeroedEOF) {
+  ScopedEntryPtr entry = CreateSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+
+  WriteString(entry.get(), 2, 0, kStreamContents2, /*truncate=*/false);
+  WaitForEntryIdle(entry.get());
+
+  ExpectFileEndsInZeroEOF(kKey, 1, kStreamContents2.size());
+  CloseAndWait(std::move(entry));
+}
+
+TEST_P(SimpleCacheZeroEOFStream0ResizeTest, PreservesAllStreams) {
+  CreateCommittedEntry(kKey, kStreamContents0, kStreamContents1,
+                       kStreamContents2);
+  const std::string updated_stream_contents0(std::get<1>(GetParam()), 'U');
+
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WriteString(entry.get(), 0, 0, updated_stream_contents0, /*truncate=*/true);
+  CloseAndWait(std::move(entry));
+
+  entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  ExpectStreamData(entry.get(), 0, updated_stream_contents0);
+  ExpectStreamData(entry.get(), 1, kStreamContents1);
+  ExpectStreamData(entry.get(), 2, kStreamContents2);
+  CloseAndWait(std::move(entry));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    SimpleCacheZeroEOFStream0ResizeTest,
+    // Covers larger shrink (-40 B), overlapping shrink (-8 B), unchanged
+    // (0 B), overlapping grow (+8 B), and larger grow (+128 B) relative to the
+    // initial 64-byte kStreamContents0 across both cache types.
+    testing::Combine(testing::Values(net::DISK_CACHE, net::APP_CACHE),
+                     testing::Values(size_t{24},
+                                     size_t{56},
+                                     size_t{64},
+                                     size_t{72},
+                                     size_t{192})),
+    [](const testing::TestParamInfo<std::tuple<net::CacheType, size_t>>& info) {
+      return CacheTypeToTestName(std::get<0>(info.param)) + "_" +
+             base::NumberToString(std::get<1>(info.param));
+    });
+
+TEST_P(SimpleCacheZeroEOFTest, ReopenedEntryTruncateStream1EndsInZeroedEOF) {
+  CreateCommittedEntry(kKey, kLargeStreamContents0, kStreamContents1);
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+
+  ASSERT_EQ(0, WriteData(entry.get(), 1, 0, nullptr, 0, /*truncate=*/true));
+  WaitForEntryIdle(entry.get());
+
+  ExpectFileEndsInZeroEOF(kKey, 0, /*expected_data_size=*/0);
+  CloseAndWait(std::move(entry));
+
+  entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  ExpectStreamData(entry.get(), 0, kLargeStreamContents0);
+  EXPECT_EQ(0, entry->GetDataSize(1));
+  CloseAndWait(std::move(entry));
+}
+
+TEST_P(SimpleCacheZeroEOFTest, ReopenedEntrySmallShrinkStream1EndsInZeroedEOF) {
+  CreateCommittedEntry(kKey, kStreamContents0, kStreamContents1);
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+
+  const size_t shrunk_size = kStreamContents1.size() - 8;
+  ASSERT_EQ(
+      0, WriteData(entry.get(), 1, shrunk_size, nullptr, 0, /*truncate=*/true));
+  WaitForEntryIdle(entry.get());
+
+  ExpectFileEndsInZeroEOF(kKey, 0, shrunk_size);
+  CloseAndWait(std::move(entry));
+
+  entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  ExpectStreamData(entry.get(), 0, kStreamContents0);
+  ExpectStreamData(entry.get(), 1, kStreamContents1.substr(0, shrunk_size));
+  CloseAndWait(std::move(entry));
+}
+
+TEST_P(SimpleCacheZeroEOFTest, ReopenedEntryDirectGrowWithGapEndsInZeroedEOF) {
+  CreateCommittedEntry(kKey, kLargeStreamContents0, kStreamContents1);
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+
+  constexpr size_t kGapOffset = 180;
+  constexpr std::string_view kTail = "appended_tail";
+  WriteString(entry.get(), 1, kGapOffset, kTail, /*truncate=*/false);
+  WaitForEntryIdle(entry.get());
+
+  ExpectFileEndsInZeroEOF(kKey, 0, kGapOffset + kTail.size());
+  CloseAndWait(std::move(entry));
+
+  entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  std::string expected_stream1 = kStreamContents1;
+  expected_stream1.resize(kGapOffset, '\0');
+  expected_stream1.append(kTail);
+  ExpectStreamData(entry.get(), 0, kLargeStreamContents0);
+  ExpectStreamData(entry.get(), 1, expected_stream1);
+  CloseAndWait(std::move(entry));
+}
+
+TEST_P(SimpleCacheZeroEOFTest, ReopenedEntryInPlaceOverwriteEndsInZeroedEOF) {
+  CreateCommittedEntry(kKey, kLargeStreamContents0, kStreamContents1);
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+
+  constexpr std::string_view kPrefix = "modified";
+  WriteString(entry.get(), 1, 0, kPrefix, /*truncate=*/false);
+  WaitForEntryIdle(entry.get());
+
+  ExpectFileEndsInZeroEOF(kKey, 0, kStreamContents1.size());
+  CloseAndWait(std::move(entry));
+
+  entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  std::string expected_stream1 = kStreamContents1;
+  expected_stream1.replace(0, kPrefix.size(), kPrefix);
+  ExpectStreamData(entry.get(), 0, kLargeStreamContents0);
+  ExpectStreamData(entry.get(), 1, expected_stream1);
+  CloseAndWait(std::move(entry));
+}
+
+TEST_P(SimpleCacheZeroEOFTest, ReopenedEntryDirectGrowStream2EndsInZeroedEOF) {
+  CreateCommittedEntry(kKey, kStreamContents0, kStreamContents1,
+                       kStreamContents2);
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+
+  constexpr size_t kGapOffset = 64;
+  constexpr std::string_view kTail = "s2_tail";
+  WriteString(entry.get(), 2, kGapOffset, kTail, /*truncate=*/false);
+  WaitForEntryIdle(entry.get());
+
+  ExpectFileEndsInZeroEOF(kKey, 1, kGapOffset + kTail.size());
+  CloseAndWait(std::move(entry));
+
+  entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  std::string expected_stream2 = kStreamContents2;
+  expected_stream2.resize(kGapOffset, '\0');
+  expected_stream2.append(kTail);
+  ExpectStreamData(entry.get(), 2, expected_stream2);
+  CloseAndWait(std::move(entry));
+}
+
+TEST_P(SimpleCacheZeroEOFTest, ReopenedEntrySmallShrinkStream2EndsInZeroedEOF) {
+  CreateCommittedEntry(kKey, kStreamContents0, kStreamContents1,
+                       kStreamContents2);
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+
+  const size_t shrunk_size = kStreamContents2.size() - 8;
+  ASSERT_EQ(
+      0, WriteData(entry.get(), 2, shrunk_size, nullptr, 0, /*truncate=*/true));
+  WaitForEntryIdle(entry.get());
+
+  ExpectFileEndsInZeroEOF(kKey, 1, shrunk_size);
+  CloseAndWait(std::move(entry));
+
+  entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  ExpectStreamData(entry.get(), 2, kStreamContents2.substr(0, shrunk_size));
+  CloseAndWait(std::move(entry));
+}
+
+TEST_P(SimpleCacheZeroEOFTest,
+       ReopenedEntryTruncateStream2ToZeroEndsInZeroedEOF) {
+  CreateCommittedEntry(kKey, kStreamContents0, kStreamContents1,
+                       kStreamContents2);
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+
+  ASSERT_EQ(0, WriteData(entry.get(), 2, 0, nullptr, 0, /*truncate=*/true));
+  WaitForEntryIdle(entry.get());
+
+  ExpectFileEndsInZeroEOF(kKey, 1, /*expected_data_size=*/0);
+  CloseAndWait(std::move(entry));
+
+  entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  EXPECT_EQ(0, entry->GetDataSize(2));
+  EXPECT_FALSE(SimpleCacheThirdStreamFileExists(kKey));
+  CloseAndWait(std::move(entry));
+}
+
+TEST_P(SimpleCacheZeroEOFTest,
+       LegacyEntryWithoutSha256Stream1AppendEndsInZeroedEOF) {
+  CreateCommittedEntry(kKey, kStreamContents0, kStreamContents1);
+  ASSERT_TRUE(
+      disk_cache::simple_util::RemoveKeySHA256FromEntry(kKey, cache_path_));
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+
+  constexpr std::string_view kAppend = "legacy_append";
+  WriteString(entry.get(), 1, static_cast<int>(kStreamContents1.size()),
+              kAppend, /*truncate=*/false);
+  WaitForEntryIdle(entry.get());
+
+  ExpectFileEndsInZeroEOF(kKey, 0, kStreamContents1.size() + kAppend.size());
+  CloseAndWait(std::move(entry));
+
+  entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  ExpectStreamData(entry.get(), 0, kStreamContents0);
+  ExpectStreamData(entry.get(), 1, kStreamContents1 + std::string(kAppend));
+  CloseAndWait(std::move(entry));
+}
+
+TEST_P(SimpleCacheZeroEOFTest, OpenRejectsSnapshotAfterGrow) {
+  const base::FilePath file0_path = EntryFilePath(kKey, 0);
+  const std::string eof_bytes = MakeZeroFlaggedEofBytes();
+  const std::string payload = eof_bytes + eof_bytes;
+  ScopedEntryPtr entry = CreateSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WriteString(entry.get(), 1, 0, payload, /*truncate=*/false);
+  WaitForEntryIdle(entry.get());
+  const std::optional<std::vector<uint8_t>> snapshot =
+      ReadOpenSimpleFile(file0_path);
+  ASSERT_TRUE(snapshot.has_value());
+  CloseAndWait(std::move(entry));
+  ASSERT_TRUE(base::WriteFile(file0_path, *snapshot));
+
+  ExpectOpenFailsAndRemovesFile0(kKey);
+}
+
+TEST_P(SimpleCacheZeroEOFTest, OpenRejectsSnapshotAfterTruncate) {
+  const base::FilePath file0_path = EntryFilePath(kKey, 0);
+  const std::string eof_bytes = MakeZeroFlaggedEofBytes();
+  // Place two zero-flagged EOF records at [8, 56) inside a 96-byte stream 1
+  // with empty stream 0 so that without zero-EOF truncation, truncating
+  // stream 1 to 0 leaves a valid-looking footer at physical EOF.
+  const std::string payload =
+      std::string(8, 'X') + eof_bytes + eof_bytes + std::string(40, 'Y');
+  CreateCommittedEntry(kKey, /*s0=*/{}, payload);
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  ASSERT_EQ(0, WriteData(entry.get(), 1, 0, nullptr, 0, /*truncate=*/true));
+  WaitForEntryIdle(entry.get());
+  const std::optional<std::vector<uint8_t>> snapshot =
+      ReadOpenSimpleFile(file0_path);
+  ASSERT_TRUE(snapshot.has_value());
+  CloseAndWait(std::move(entry));
+  ASSERT_TRUE(base::WriteFile(file0_path, *snapshot));
+
+  ExpectOpenFailsAndRemovesFile0(kKey);
+}
+
+TEST_P(SimpleCacheZeroEOFTest, OpenRejectsSnapshotAfterInPlaceOverwrite) {
+  const base::FilePath file0_path = EntryFilePath(kKey, 0);
+  CreateCommittedEntry(kKey, kStreamContents0, kStreamContents1);
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WriteString(entry.get(), 1, 0, std::string(16, 'O'), /*truncate=*/false);
+  WaitForEntryIdle(entry.get());
+  const std::optional<std::vector<uint8_t>> snapshot =
+      ReadOpenSimpleFile(file0_path);
+  ASSERT_TRUE(snapshot.has_value());
+  CloseAndWait(std::move(entry));
+  ASSERT_TRUE(base::WriteFile(file0_path, *snapshot));
+
+  ExpectOpenFailsAndRemovesFile0(kKey);
+}
+
+TEST_P(SimpleCacheZeroEOFTest, IteratorOpenRejectsUncommittedSnapshot) {
+  const base::FilePath file0_path = EntryFilePath(kKey, 0);
+  CreateCommittedEntry(kKey, kStreamContents0, kStreamContents1);
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WriteString(entry.get(), 1, 0, std::string(16, 'O'), /*truncate=*/false);
+  WaitForEntryIdle(entry.get());
+  const std::optional<std::vector<uint8_t>> snapshot =
+      ReadOpenSimpleFile(file0_path);
+  ASSERT_TRUE(snapshot.has_value());
+  CloseAndWait(std::move(entry));
+  ASSERT_TRUE(base::WriteFile(file0_path, *snapshot));
+
+  auto iter = CreateIterator();
+  disk_cache::Entry* raw_next = nullptr;
+  const int rv = iter->OpenNextEntry(&raw_next);
+  ScopedEntryPtr next_entry(raw_next);
+  EXPECT_THAT(rv, IsError(net::ERR_FAILED));
+  EXPECT_EQ(nullptr, next_entry.get());
+  EXPECT_FALSE(base::PathExists(file0_path));
+}
+
+TEST_P(SimpleCacheZeroEOFTest, OpenDiscardsUncommittedStream2Snapshot) {
+  const base::FilePath file1_path = EntryFilePath(kKey, 1);
+  const std::string s2_payload =
+      std::string(16, 'S') + MakeZeroFlaggedEofBytes();
+  ScopedEntryPtr entry = CreateSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WriteString(entry.get(), 0, 0, kStreamContents0);
+  WriteString(entry.get(), 1, 0, kStreamContents1);
+  WriteString(entry.get(), 2, 0, s2_payload);
+  WaitForEntryIdle(entry.get());
+  const std::optional<std::vector<uint8_t>> s2_snapshot =
+      ReadOpenSimpleFile(file1_path);
+  ASSERT_TRUE(s2_snapshot.has_value());
+  CloseAndWait(std::move(entry));
+  ASSERT_TRUE(base::WriteFile(file1_path, *s2_snapshot));
+
+  entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  EXPECT_FALSE(SimpleCacheThirdStreamFileExists(kKey));
+  EXPECT_EQ(0, entry->GetDataSize(2));
+  ExpectStreamData(entry.get(), 0, kStreamContents0);
+  ExpectStreamData(entry.get(), 1, kStreamContents1);
+  CloseAndWait(std::move(entry));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    SimpleCacheZeroEOFTest,
+    testing::Values(net::DISK_CACHE, net::APP_CACHE),
+    [](const testing::TestParamInfo<net::CacheType>& info) {
+      return CacheTypeToTestName(info.param);
+    });
+
+TEST_P(SimpleCacheZeroEOFRecordingTest,
+       CreateExactMaxInlineKeyWritesHeaderKeyAndZeroEOFInSingleOp) {
+  const std::string max_inline_key(kMaxInlineInitKeySize, 'k');
+  const std::string file0_name = EntryFileName(max_inline_key, 0);
+  state_->ClearOps();
+
+  ScopedEntryPtr entry = CreateSimpleEntry(max_inline_key);
+  ASSERT_NE(nullptr, entry.get());
+  WaitForEntryIdle(entry.get());
+
+  EXPECT_THAT(
+      TakeEntryWriteAndResizeOps(max_inline_key),
+      testing::ElementsAre(WriteOp(
+          file0_name, 0,
+          testing::AllOf(testing::SizeIs(HeaderSize(max_inline_key) + kEofSize),
+                         EndsInZeroEofBytes()))));
+  ExpectFileEndsInZeroEOF(max_inline_key, 0, /*expected_data_size=*/0);
+  CloseAndWait(std::move(entry));
+}
+
+TEST_P(SimpleCacheZeroEOFRecordingTest,
+       CreateOneByteOverMaxInlineKeySetsLengthBeforeWritingHeaderAndKey) {
+  const std::string over_inline_key(kMaxInlineInitKeySize + 1, 'k');
+  const std::string file0_name = EntryFileName(over_inline_key, 0);
+  state_->ClearOps();
+
+  ScopedEntryPtr entry = CreateSimpleEntry(over_inline_key);
+  ASSERT_NE(nullptr, entry.get());
+  WaitForEntryIdle(entry.get());
+
+  EXPECT_THAT(
+      TakeEntryWriteAndResizeOps(over_inline_key),
+      testing::ElementsAre(
+          SetLengthOp(file0_name, HeaderSize(over_inline_key) + kEofSize),
+          WriteOp(file0_name, 0,
+                  testing::SizeIs(sizeof(disk_cache::SimpleFileHeader))),
+          WriteOp(file0_name, sizeof(disk_cache::SimpleFileHeader),
+                  base::as_byte_span(over_inline_key))));
+  ExpectFileEndsInZeroEOF(over_inline_key, 0, /*expected_data_size=*/0);
+  CloseAndWait(std::move(entry));
+}
+
+TEST_P(SimpleCacheZeroEOFRecordingTest,
+       GrowingWriteStream1SetsLengthBeforePayloadWrite) {
+  const std::string file0_name = EntryFileName(kKey, 0);
+  ScopedEntryPtr entry = CreateSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WaitForEntryIdle(entry.get());
+  state_->ClearOps();
+
+  WriteString(entry.get(), 1, 0, kStreamContents1, /*truncate=*/false);
+  WaitForEntryIdle(entry.get());
+
+  EXPECT_THAT(TakeEntryWriteAndResizeOps(kKey),
+              testing::ElementsAre(
+                  SetLengthOp(file0_name, HeaderSize(kKey) +
+                                              static_cast<int64_t>(
+                                                  kStreamContents1.size()) +
+                                              kEofSize),
+                  WriteOp(file0_name, HeaderSize(kKey),
+                          base::as_byte_span(kStreamContents1))));
+  ExpectFileEndsInZeroEOF(kKey, 0, kStreamContents1.size());
+  CloseAndWait(std::move(entry));
+}
+
+TEST_P(SimpleCacheZeroEOFRecordingTest,
+       ShrinkUncommittedStream1WritesZeroEOFBeforeTruncating) {
+  const std::string file0_name = EntryFileName(kKey, 0);
+  ScopedEntryPtr entry = CreateSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WriteString(entry.get(), 1, 0, kStreamContents1);
+  WaitForEntryIdle(entry.get());
+  state_->ClearOps();
+
+  constexpr size_t kShrunkSize = 32;
+  ASSERT_EQ(
+      0, WriteData(entry.get(), 1, kShrunkSize, nullptr, 0, /*truncate=*/true));
+  WaitForEntryIdle(entry.get());
+
+  EXPECT_THAT(
+      TakeEntryWriteAndResizeOps(kKey),
+      testing::ElementsAre(
+          ZeroWriteOp(file0_name,
+                      HeaderSize(kKey) + static_cast<int64_t>(kShrunkSize),
+                      kEofSize),
+          SetLengthOp(file0_name, HeaderSize(kKey) +
+                                      static_cast<int64_t>(kShrunkSize) +
+                                      kEofSize)));
+  ExpectFileEndsInZeroEOF(kKey, 0, kShrunkSize);
+  CloseAndWait(std::move(entry));
+}
+
+TEST_P(SimpleCacheZeroEOFRecordingTest,
+       RecreateStream2AfterDiscardingUncommittedFileElidesHeaderRead) {
+  const base::FilePath file1_path = EntryFilePath(kKey, 1);
+  const std::string file1_name = EntryFileName(kKey, 1);
+  const std::string s2_payload =
+      std::string(16, 'S') + MakeZeroFlaggedEofBytes();
+  ScopedEntryPtr entry = CreateSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WriteString(entry.get(), 0, 0, kStreamContents0);
+  WriteString(entry.get(), 1, 0, kStreamContents1);
+  WriteString(entry.get(), 2, 0, s2_payload);
+  WaitForEntryIdle(entry.get());
+  const std::optional<std::vector<uint8_t>> s2_snapshot =
+      ReadOpenSimpleFile(file1_path);
+  ASSERT_TRUE(s2_snapshot.has_value());
+  CloseAndWait(std::move(entry));
+  ASSERT_TRUE(base::WriteFile(file1_path, *s2_snapshot));
+
+  entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  ASSERT_FALSE(SimpleCacheThirdStreamFileExists(kKey));
+  ASSERT_EQ(0, entry->GetDataSize(2));
+  constexpr std::string_view kNewStream2 = "recreated_stream2";
+  WriteString(entry.get(), 2, 0, kNewStream2, /*truncate=*/true);
+  WaitForEntryIdle(entry.get());
+  state_->ClearOps();
+
+  // Reading back the lazily recreated stream 2 should not re-read its header
+  // at offset 0 (verifying stale header_and_key_check_needed_[1] was cleared).
+  ExpectStreamData(entry.get(), 2, kNewStream2);
+  EXPECT_THAT(state_->TakeOps(),
+              testing::Not(testing::Contains(ReadOp(file1_name, 0))));
+  CloseAndWait(std::move(entry));
+
+  entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  ExpectStreamData(entry.get(), 2, kNewStream2);
+  CloseAndWait(std::move(entry));
+}
+
+TEST_P(SimpleCacheZeroEOFRecordingTest, CloseCommitsStreamsInOrder1Then0Then2) {
+  ScopedEntryPtr entry = CreateSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WriteString(entry.get(), 0, 0, kStreamContents0);
+  WriteString(entry.get(), 1, 0, kStreamContents1);
+  WriteString(entry.get(), 2, 0, kStreamContents2);
+  WaitForEntryIdle(entry.get());
+  state_->ClearOps();
+
+  CloseAndWait(std::move(entry));
+
+  const std::string file0_name = EntryFileName(kKey, 0);
+  const std::string file1_name = EntryFileName(kKey, 1);
+  const int64_t s1_eof_offset =
+      HeaderSize(kKey) + static_cast<int64_t>(kStreamContents1.size());
+  const int64_t s0_offset = s1_eof_offset + kEofSize;
+  const int64_t s0_hash_offset =
+      s0_offset + static_cast<int64_t>(kStreamContents0.size());
+  const int64_t s0_eof_offset = s0_hash_offset + kHashSize;
+  const int64_t file0_final_size = s0_eof_offset + kEofSize;
+  const int64_t s2_eof_offset =
+      HeaderSize(kKey) + static_cast<int64_t>(kStreamContents2.size());
+
+  EXPECT_THAT(
+      TakeEntryWriteAndResizeOps(kKey),
+      testing::ElementsAre(
+          SetLengthOp(file0_name, file0_final_size),
+          WriteOp(file0_name, s1_eof_offset, IsEofRecordBytes()),
+          WriteOp(file0_name, s0_offset, base::as_byte_span(kStreamContents0)),
+          Stream0TrailerOp(file0_name, s0_hash_offset),
+          WriteOp(file1_name, s2_eof_offset, IsEofRecordBytes())));
+}
+
+TEST_P(SimpleCacheZeroEOFRecordingTest,
+       CloseStream0OnlySmallShrinkClearsAndResizesBeforeCommit) {
+  CreateCommittedEntry(kKey, kStreamContents0, kStreamContents1);
+  const std::string shrunk_stream_contents0(56, 'S');
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WriteString(entry.get(), 0, 0, shrunk_stream_contents0, /*truncate=*/true);
+  WaitForEntryIdle(entry.get());
+  state_->ClearOps();
+
+  CloseAndWait(std::move(entry));
+
+  const std::string file0_name = EntryFileName(kKey, 0);
+  const int64_t s0_offset = HeaderSize(kKey) +
+                            static_cast<int64_t>(kStreamContents1.size()) +
+                            kEofSize;
+  const int64_t old_eof_offset =
+      s0_offset + static_cast<int64_t>(kStreamContents0.size()) + kHashSize;
+  const int64_t new_hash_offset =
+      s0_offset + static_cast<int64_t>(shrunk_stream_contents0.size());
+  const int64_t new_eof_offset = new_hash_offset + kHashSize;
+  const int64_t new_file0_size = new_eof_offset + kEofSize;
+
+  EXPECT_THAT(
+      TakeEntryWriteAndResizeOps(kKey),
+      testing::ElementsAre(ZeroWriteOp(file0_name, old_eof_offset, kEofSize),
+                           ZeroWriteOp(file0_name, new_eof_offset, kEofSize),
+                           SetLengthOp(file0_name, new_file0_size),
+                           WriteOp(file0_name, s0_offset,
+                                   base::as_byte_span(shrunk_stream_contents0)),
+                           Stream0TrailerOp(file0_name, new_hash_offset)));
+}
+
+TEST_P(SimpleCacheZeroEOFRecordingTest,
+       CloseStream0OnlySmallGrowClearsAndResizesBeforeCommit) {
+  const std::string initial_stream_contents0(56, 'S');
+  CreateCommittedEntry(kKey, initial_stream_contents0, kStreamContents1);
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WriteString(entry.get(), 0, 0, kStreamContents0, /*truncate=*/true);
+  WaitForEntryIdle(entry.get());
+  state_->ClearOps();
+
+  CloseAndWait(std::move(entry));
+
+  const std::string file0_name = EntryFileName(kKey, 0);
+  const int64_t s0_offset = HeaderSize(kKey) +
+                            static_cast<int64_t>(kStreamContents1.size()) +
+                            kEofSize;
+  const int64_t old_eof_offset =
+      s0_offset + static_cast<int64_t>(initial_stream_contents0.size()) +
+      kHashSize;
+  const int64_t new_hash_offset =
+      s0_offset + static_cast<int64_t>(kStreamContents0.size());
+  const int64_t new_eof_offset = new_hash_offset + kHashSize;
+  const int64_t new_file0_size = new_eof_offset + kEofSize;
+
+  EXPECT_THAT(
+      TakeEntryWriteAndResizeOps(kKey),
+      testing::ElementsAre(
+          ZeroWriteOp(file0_name, old_eof_offset, kEofSize),
+          SetLengthOp(file0_name, new_file0_size),
+          WriteOp(file0_name, s0_offset, base::as_byte_span(kStreamContents0)),
+          Stream0TrailerOp(file0_name, new_hash_offset)));
+}
+
+TEST_P(SimpleCacheZeroEOFRecordingTest, LegacyEntryWithoutSha256Stream0Shrink) {
+  CreateCommittedEntry(kKey, kStreamContents0, kStreamContents1);
+  ASSERT_TRUE(
+      disk_cache::simple_util::RemoveKeySHA256FromEntry(kKey, cache_path_));
+  // Shrink stream 0 by 40 B so that even after Close() writes the 32 B key
+  // SHA-256, file 0 physically shrinks by 8 B and exercises the shrink path.
+  const std::string updated_stream_contents0(24, 'V');
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WriteString(entry.get(), 0, 0, updated_stream_contents0, /*truncate=*/true);
+  WaitForEntryIdle(entry.get());
+  state_->ClearOps();
+
+  CloseAndWait(std::move(entry));
+
+  const std::string file0_name = EntryFileName(kKey, 0);
+  const int64_t s0_offset = HeaderSize(kKey) +
+                            static_cast<int64_t>(kStreamContents1.size()) +
+                            kEofSize;
+  // Legacy file has no key SHA-256 before Close().
+  const int64_t old_eof_offset =
+      s0_offset + static_cast<int64_t>(kStreamContents0.size());
+  const int64_t new_hash_offset =
+      s0_offset + static_cast<int64_t>(updated_stream_contents0.size());
+  const int64_t new_eof_offset = new_hash_offset + kHashSize;
+  const int64_t new_file0_size = new_eof_offset + kEofSize;
+
+  EXPECT_THAT(TakeEntryWriteAndResizeOps(kKey),
+              testing::ElementsAre(
+                  ZeroWriteOp(file0_name, old_eof_offset, kEofSize),
+                  ZeroWriteOp(file0_name, new_eof_offset, kEofSize),
+                  SetLengthOp(file0_name, new_file0_size),
+                  WriteOp(file0_name, s0_offset,
+                          base::as_byte_span(updated_stream_contents0)),
+                  Stream0TrailerOp(file0_name, new_hash_offset)));
+
+  entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  ExpectStreamData(entry.get(), 0, updated_stream_contents0);
+  ExpectStreamData(entry.get(), 1, kStreamContents1);
+  CloseAndWait(std::move(entry));
+}
+
+TEST_P(SimpleCacheZeroEOFRecordingTest,
+       CloseFile0TrailerFailurePreventsStream2CommitAndLeavesUnopenableFile) {
+  const std::string file0_name = EntryFileName(kKey, 0);
+  const std::string file1_name = EntryFileName(kKey, 1);
+  ScopedEntryPtr entry = CreateSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WriteString(entry.get(), 0, 0, kStreamContents0);
+  WriteString(entry.get(), 1, 0, kStreamContents1);
+  WriteString(entry.get(), 2, 0, kStreamContents2);
+  WaitForEntryIdle(entry.get());
+  state_->ClearOps();
+  state_->SetFaultPredicate(
+      base::BindLambdaForTesting([&](const RecordedFileOp& op) {
+        return op.filename == file0_name &&
+               op.kind == RecordedFileOp::Kind::kWrite &&
+               op.data.size() == static_cast<size_t>(kHashSize + kEofSize);
+      }),
+      /*capture_snapshot=*/true);
+
+  CloseAndWait(std::move(entry));
+  state_->ClearFaultPredicate();
+
+  EXPECT_THAT(
+      TakeEntryWriteAndResizeOps(kKey),
+      testing::Each(testing::Field("filename", &RecordedFileOp::filename,
+                                   testing::Ne(file1_name))));
+  EXPECT_FALSE(base::PathExists(EntryFilePath(kKey, 0)));
+  EXPECT_FALSE(base::PathExists(EntryFilePath(kKey, 1)));
+
+  // Verify the pre-failure file 0 snapshot is rejected when opened directly.
+  const std::optional<std::vector<uint8_t>> uncommitted_file0 =
+      state_->TakePreFaultSnapshot();
+  ASSERT_TRUE(uncommitted_file0.has_value());
+  CreateCommittedEntry(kKey, kStreamContents0, kStreamContents1);
+  ASSERT_TRUE(base::WriteFile(EntryFilePath(kKey, 0), *uncommitted_file0));
+  ExpectOpenFailsAndRemovesFile0(kKey);
+}
+
+TEST_P(SimpleCacheZeroEOFRecordingTest,
+       CloseStream2EofFailureLeavesDiscardableStream2) {
+  const std::string file1_name = EntryFileName(kKey, 1);
+  ScopedEntryPtr entry = CreateSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WriteString(entry.get(), 0, 0, kStreamContents0);
+  WriteString(entry.get(), 1, 0, kStreamContents1);
+  WriteString(entry.get(), 2, 0, kStreamContents2);
+  WaitForEntryIdle(entry.get());
+  state_->ClearOps();
+  state_->SetFaultPredicate(
+      base::BindLambdaForTesting([&](const RecordedFileOp& op) {
+        return op.filename == file1_name &&
+               op.kind == RecordedFileOp::Kind::kWrite &&
+               op.data.size() == static_cast<size_t>(kEofSize);
+      }),
+      /*capture_snapshot=*/true);
+
+  CloseAndWait(std::move(entry));
+  state_->ClearFaultPredicate();
+
+  const std::optional<std::vector<uint8_t>> uncommitted_file1 =
+      state_->TakePreFaultSnapshot();
+  ASSERT_TRUE(uncommitted_file1.has_value());
+  CreateCommittedEntry(kKey, kStreamContents0, kStreamContents1,
+                       kStreamContents2);
+  ASSERT_TRUE(base::WriteFile(EntryFilePath(kKey, 1), *uncommitted_file1));
+  ScopedEntryPtr reopened = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, reopened.get());
+  EXPECT_FALSE(SimpleCacheThirdStreamFileExists(kKey));
+  EXPECT_EQ(0, reopened->GetDataSize(2));
+  ExpectStreamData(reopened.get(), 1, kStreamContents1);
+  CloseAndWait(std::move(reopened));
+}
+
+TEST_P(SimpleCacheZeroEOFRecordingTest,
+       ClosePreSizeFailureAbortsCommitForNewEntry) {
+  const std::string file0_name = EntryFileName(kKey, 0);
+  ScopedEntryPtr entry = CreateSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WriteString(entry.get(), 0, 0, kStreamContents0);
+  WriteString(entry.get(), 1, 0, kStreamContents1);
+  WriteString(entry.get(), 2, 0, kStreamContents2);
+  WaitForEntryIdle(entry.get());
+  state_->ClearOps();
+  state_->SetFaultPredicate(
+      base::BindLambdaForTesting([&](const RecordedFileOp& op) {
+        return op.filename == file0_name &&
+               op.kind == RecordedFileOp::Kind::kSetLength;
+      }));
+
+  CloseAndWait(std::move(entry));
+  state_->ClearFaultPredicate();
+
+  EXPECT_THAT(TakeEntryWriteAndResizeOps(kKey),
+              testing::ElementsAre(SetLengthOp(file0_name, testing::_)));
+  EXPECT_FALSE(base::PathExists(EntryFilePath(kKey, 0)));
+  EXPECT_FALSE(base::PathExists(EntryFilePath(kKey, 1)));
+}
+
+TEST_P(SimpleCacheZeroEOFRecordingTest,
+       ClosePreSizeFailureDoomsReopenedStream0Update) {
+  CreateCommittedEntry(kKey, kStreamContents0, kStreamContents1);
+  const std::string file0_name = EntryFileName(kKey, 0);
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WriteString(entry.get(), 0, 0, std::string(56, 'R'), /*truncate=*/true);
+  WaitForEntryIdle(entry.get());
+  state_->ClearOps();
+  state_->SetFaultPredicate(
+      base::BindLambdaForTesting([&](const RecordedFileOp& op) {
+        return op.filename == file0_name &&
+               op.kind == RecordedFileOp::Kind::kSetLength;
+      }));
+
+  CloseAndWait(std::move(entry));
+  state_->ClearFaultPredicate();
+
+  const int64_t s0_offset = HeaderSize(kKey) +
+                            static_cast<int64_t>(kStreamContents1.size()) +
+                            kEofSize;
+  const int64_t old_eof_offset =
+      s0_offset + static_cast<int64_t>(kStreamContents0.size()) + kHashSize;
+  const int64_t new_eof_offset = s0_offset + 56 + kHashSize;
+  EXPECT_THAT(
+      TakeEntryWriteAndResizeOps(kKey),
+      testing::ElementsAre(ZeroWriteOp(file0_name, old_eof_offset, kEofSize),
+                           ZeroWriteOp(file0_name, new_eof_offset, kEofSize),
+                           SetLengthOp(file0_name, new_eof_offset + kEofSize)));
+  EXPECT_FALSE(base::PathExists(EntryFilePath(kKey, 0)));
+}
+
+TEST_P(SimpleCacheZeroEOFRecordingTest,
+       WriteDataUncommittedExtendSetLengthFailureDoomsEntry) {
+  const std::string file0_name = EntryFileName(kKey, 0);
+  ScopedEntryPtr entry = CreateSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WaitForEntryIdle(entry.get());
+  state_->ClearOps();
+  state_->SetFaultPredicate(
+      base::BindLambdaForTesting([&](const RecordedFileOp& op) {
+        return op.filename == file0_name &&
+               op.kind == RecordedFileOp::Kind::kSetLength;
+      }));
+
+  ExpectFaultedWriteDoomsEntry(std::move(entry), 1, 0, kStreamContents1);
+  EXPECT_THAT(
+      TakeEntryWriteAndResizeOps(kKey),
+      testing::ElementsAre(SetLengthOp(
+          file0_name, HeaderSize(kKey) +
+                          static_cast<int64_t>(kStreamContents1.size()) +
+                          kEofSize)));
+}
+
+TEST_P(SimpleCacheZeroEOFRecordingTest,
+       WriteDataReopenedClearFooterWriteFailureDoomsEntry) {
+  CreateCommittedEntry(kKey, kStreamContents0, kStreamContents1);
+  const std::string file0_name = EntryFileName(kKey, 0);
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WaitForEntryIdle(entry.get());
+  state_->ClearOps();
+  state_->SetFaultPredicate(
+      base::BindLambdaForTesting([&](const RecordedFileOp& op) {
+        return op.filename == file0_name &&
+               op.kind == RecordedFileOp::Kind::kWrite;
+      }));
+
+  ExpectFaultedWriteDoomsEntry(std::move(entry), 1, 160, "fault_tail");
+  const int64_t old_eof_offset =
+      HeaderSize(kKey) + static_cast<int64_t>(kStreamContents1.size()) +
+      kEofSize + static_cast<int64_t>(kStreamContents0.size()) + kHashSize;
+  EXPECT_THAT(
+      TakeEntryWriteAndResizeOps(kKey),
+      testing::ElementsAre(ZeroWriteOp(file0_name, old_eof_offset, kEofSize)));
+}
+
+TEST_P(SimpleCacheZeroEOFRecordingTest,
+       WriteDataReopenedPretruncateSetLengthFailureDoomsEntry) {
+  CreateCommittedEntry(kKey, kStreamContents0, kStreamContents1);
+  const std::string file0_name = EntryFileName(kKey, 0);
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WaitForEntryIdle(entry.get());
+  state_->ClearOps();
+  int set_length_count = 0;
+  state_->SetFaultPredicate(
+      base::BindLambdaForTesting([&](const RecordedFileOp& op) {
+        return op.filename == file0_name &&
+               op.kind == RecordedFileOp::Kind::kSetLength &&
+               ++set_length_count == 1;
+      }));
+
+  ExpectFaultedWriteDoomsEntry(std::move(entry), 1, 160, "fault_tail");
+  const int64_t keep_limit =
+      HeaderSize(kKey) + static_cast<int64_t>(kStreamContents1.size());
+  const int64_t old_eof_offset = keep_limit + kEofSize +
+                                 static_cast<int64_t>(kStreamContents0.size()) +
+                                 kHashSize;
+  EXPECT_THAT(
+      TakeEntryWriteAndResizeOps(kKey),
+      testing::ElementsAre(ZeroWriteOp(file0_name, old_eof_offset, kEofSize),
+                           ZeroWriteOp(file0_name, keep_limit, kEofSize),
+                           SetLengthOp(file0_name, keep_limit + kEofSize)));
+}
+
+TEST_P(SimpleCacheZeroEOFRecordingTest,
+       WriteDataReopenedExtendSetLengthFailureDoomsEntry) {
+  CreateCommittedEntry(kKey, kStreamContents0, kStreamContents1);
+  const std::string file0_name = EntryFileName(kKey, 0);
+  ScopedEntryPtr entry = OpenSimpleEntry(kKey);
+  ASSERT_NE(nullptr, entry.get());
+  WaitForEntryIdle(entry.get());
+  int set_length_count = 0;
+  state_->SetFaultPredicate(
+      base::BindLambdaForTesting([&](const RecordedFileOp& op) {
+        return op.filename == file0_name &&
+               op.kind == RecordedFileOp::Kind::kSetLength &&
+               ++set_length_count == 2;
+      }));
+
+  ExpectFaultedWriteDoomsEntry(std::move(entry), 1, 160, "fault_tail");
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    SimpleCacheZeroEOFRecordingTest,
+    testing::Values(net::DISK_CACHE, net::APP_CACHE),
+    [](const testing::TestParamInfo<net::CacheType>& info) {
+      return CacheTypeToTestName(info.param);
+    });
 
 TEST_F(DiskCacheEntryTest, SimpleCacheConvertToSparseStream2LeftOver) {
   // Testcase for what happens when we have a sparse stream and a left over

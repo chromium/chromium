@@ -39,6 +39,12 @@ const uint64_t kSimpleSparseRangeMagicNumber = UINT64_C(0xeb97bf016553676b);
 //   - the data.
 //   - at the end, a SimpleFileEOF record.
 
+// Newly created normal stream files and normal stream files modified on disk
+// maintain a trailing zeroed SimpleFileEOF slot until Close() writes the final
+// SimpleFileEOF record (reopened stream-0-only writes stay buffered in memory
+// until a stream 1 write or Close() clears file 0's committed footer). Sparse
+// files do not have a SimpleFileEOF record.
+
 // This is the number of files we can use for representing normal/dense streams.
 static const int kSimpleEntryNormalFileCount = 2;
 static const int kSimpleEntryStreamCount = 3;
