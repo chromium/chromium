@@ -187,8 +187,12 @@
  * states.
  *
  * The [disable-hover-highlight] attribute suppresses the highlight (including
- * the [is-menu-open] state) for chips that are not currently interactive. */
-:host(:hover:not([disable-hover-highlight])) #background::before,
+ * the [is-menu-open] state) for chips that are not currently interactive.
+ *
+ * The [suppress-stale-hover] attribute is set by toolbar_chip_button.ts after
+ * a menu closes on Windows and ChromeOS, when :hover may be stale. */
+:host(:hover:not([disable-hover-highlight]):not([suppress-stale-hover]))
+    #background::before,
 :host(:active:not([disable-hover-highlight])) #background::before,
 :host([is-menu-open]:not([disable-hover-highlight])) #background::before {
   opacity: 1;
@@ -276,7 +280,8 @@
    * interactive hover, active, menu-open, and anchor-highlighted states switch
    * foreground (and any slotted icon-from-table) to HighlightText
    * (--color-toolbar-button-icon-hovered / -pressed). */
-  :host(:hover:not([disabled]):not([disable-hover-highlight])),
+  :host(:hover:not([disabled]):not([disable-hover-highlight]):not(
+      [suppress-stale-hover])),
   :host(:active:not([disabled]):not([disable-hover-highlight])) {
     --icon-from-table-color-override: currentColor;
     color: var(--color-toolbar-button-icon-hovered, HighlightText);

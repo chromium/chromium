@@ -2,10 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+// <if expr="is_win or is_chromeos">
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
+// </if>
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './toolbar_chip_button.css.js';
 import {getHtml} from './toolbar_chip_button.html.js';
+
+// <if expr="is_win or is_chromeos">
+// Pointer events that indicate Blink has up-to-date knowledge of the pointer
+// position relative to the button, and hence that `:hover` is accurate again.
+const STALE_HOVER_CLEAR_EVENTS =
+    ['pointerenter', 'pointermove', 'pointerleave', 'pointerdown'];
+// </if>
 
 export interface ToolbarChipButtonElement {
   $: {
@@ -81,6 +91,11 @@ export class ToolbarChipButtonElement extends CrLitElement {
         reflect: true,
         attribute: 'flat-edge',
       },
+      isMenuOpen: {
+        type: Boolean,
+        reflect: true,
+        attribute: 'is-menu-open',
+      },
     };
   }
 
@@ -132,6 +147,42 @@ export class ToolbarChipButtonElement extends CrLitElement {
    * matching Views ToolbarButton::SetFlipCanvasOnPaintForRTLUI().
    */
   accessor flatEdge: 'start'|'end'|null = null;
+
+  /**
+   * Whether a menu or bubble anchored to the button is open, which locks the
+   * button in its highlighted state.
+   */
+  accessor isMenuOpen: boolean = false;
+
+  // <if expr="is_win or is_chromeos">
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
+    // While a menu holds mouse capture, mouse exit events never reach the
+    // renderer, so Blink keeps matching `:hover` on this button after the menu
+    // closes, even if the pointer has moved away:
+    // - On Windows, the menu is in another aura root, and
+    //   aura::WindowEventDispatcher::OnOtherRootGotCapture() doesn't send a
+    //   mouse exit there.
+    // - On ChromeOS, the menu is in the same aura root, and
+    //   aura::WindowEventDispatcher::UpdateCapture() redirects mouse events to
+    //   the menu without sending a mouse exit.
+    // Suppress the hover highlight until pointer input reaches the button again
+    // and `:hover` is accurate.
+    if (changedProperties.get('isMenuOpen') === true && !this.isMenuOpen) {
+      this.toggleAttribute('suppress-stale-hover', true);
+      for (const type of STALE_HOVER_CLEAR_EVENTS) {
+        this.addEventListener(type, this.clearStaleHover_);
+      }
+    }
+  }
+
+  private clearStaleHover_ = () => {
+    this.removeAttribute('suppress-stale-hover');
+    for (const type of STALE_HOVER_CLEAR_EVENTS) {
+      this.removeEventListener(type, this.clearStaleHover_);
+    }
+  };
+  // </if>
 
   override focus(options?: FocusOptions) {
     // `focus()` is a no-op on the focused element, so blur first if a focus

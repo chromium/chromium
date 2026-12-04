@@ -405,6 +405,53 @@ suite('ToolbarChipButtonTest', function() {
     assertEquals('rgb(13, 14, 15)', window.getComputedStyle(element).color);
   });
 
+  test('IsMenuOpenReflectsAttribute', async function() {
+    assertFalse(element.isMenuOpen);
+    element.toggleAttribute('is-menu-open', true);
+    await microtasksFinished();
+    assertTrue(element.isMenuOpen);
+
+    element.isMenuOpen = false;
+    await microtasksFinished();
+    assertFalse(element.hasAttribute('is-menu-open'));
+  });
+
+  test('SuppressesStaleHoverAfterMenuCloses', async function() {
+    element.toggleAttribute('is-menu-open', true);
+    await microtasksFinished();
+    assertFalse(element.hasAttribute('suppress-stale-hover'));
+
+    element.toggleAttribute('is-menu-open', false);
+    await microtasksFinished();
+    // Only Windows and ChromeOS lose mouse exit events while a menu is open.
+    // <if expr="not is_win and not is_chromeos">
+    assertFalse(element.hasAttribute('suppress-stale-hover'));
+    // </if>
+    // <if expr="is_win or is_chromeos">
+    assertTrue(element.hasAttribute('suppress-stale-hover'));
+
+    // Pointer input reaching the button clears the suppression.
+    element.dispatchEvent(new PointerEvent('pointermove'));
+    assertFalse(element.hasAttribute('suppress-stale-hover'));
+
+    // Further pointer events don't re-add it.
+    element.dispatchEvent(new PointerEvent('pointerleave'));
+    assertFalse(element.hasAttribute('suppress-stale-hover'));
+
+    // Each close re-applies the suppression, and any of the clearing events
+    // removes it.
+    for (const type of ['pointerenter', 'pointerleave', 'pointerdown']) {
+      element.isMenuOpen = true;
+      await microtasksFinished();
+      element.isMenuOpen = false;
+      await microtasksFinished();
+      assertTrue(element.hasAttribute('suppress-stale-hover'), type);
+      element.dispatchEvent(new PointerEvent(type));
+      assertFalse(element.hasAttribute('suppress-stale-hover'), type);
+    }
+    // </if>
+  });
+
   test('FocusRingRemainsVisibleInForcedColors', async function() {
     const forcedColors = window.matchMedia('(forced-colors: active)').matches;
     element.style.setProperty('--cr-focus-outline-color', 'rgb(0, 100, 200)');
