@@ -143,11 +143,10 @@ GridLineResolver::GridLineResolver(const ComputedStyle& grid_style,
     }
 
     // First, we need to offset the existing (non auto repeat) line names that
-    // come after the auto repeater. This is because they were parsed without
-    // knowledge of the number of repeats. Now that we know how many auto
-    // repeats there are, we need to shift the existing entries by the total
-    // number of auto repeat tracks. For now, skip this on nested subgrids,
-    // as it will double-shift non-auto repeat lines.
+    // come after the auto repeater. The parsed indices already count one
+    // auto-repeat track, so shift them by the additional expanded tracks.
+    // Skip this on nested subgrids to avoid double-shifting non-auto-repeat
+    // line names.
     // TODO(kschmi): Properly shift line names after the insertion point for
     // nested subgrids. This should happen in `MergeNamedGridLinesWithParent`.
     // TODO(kschmi): Do we also need to do this for implicit lines?
@@ -162,7 +161,7 @@ GridLineResolver::GridLineResolver(const ComputedStyle& grid_style,
           }
 
           const wtf_size_t expanded_position =
-              position + auto_repeat_total_tracks;
+              position + auto_repeat_total_tracks - 1;
 
           // These have already been offset relative to index 0, so explicitly
           // do not offset by `subgrid_span` like we do below.
