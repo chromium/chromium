@@ -68,6 +68,7 @@ source_set("unit_tests") {
     "infobar_badge_tab_helper_observer_bridge_unittest.mm",
     "infobar_badge_tab_helper_unittest.mm",
     "infobar_ios_unittest.mm",
+    "infobar_manager_impl_unittest.mm",
   ]
   deps = [
     ":badge",
@@ -88,5 +89,6 @@ source_set("unit_tests") {
     "//ios/web/public/test/fakes",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/base",
   ]
 }

@@ -47,9 +47,22 @@ InfoBarManagerImpl::InfoBarManagerImpl(web::WebState* web_state)
 InfoBarManagerImpl::~InfoBarManagerImpl() = default;
 
 int InfoBarManagerImpl::GetActiveEntryID() {
-  web::NavigationItem* visible_item =
-      web_state_->GetNavigationManager()->GetVisibleItem();
-  return visible_item ? visible_item->GetUniqueID() : 0;
+  // Infobars belong to the displayed document, i.e. the last committed item.
+  // During a browser-initiated navigation the visible item is the pending item,
+  // but the outgoing document keeps running (and can add infobars) until that
+  // navigation commits, so those infobars must expire on that commit.
+  web::NavigationManager* navigation_manager =
+      web_state_->GetNavigationManager();
+  web::NavigationItem* item = navigation_manager->GetLastCommittedItem();
+  if (!item && !web_state_->HasOpener()) {
+    // Before the first commit there is no outgoing document, so infobars added
+    // now belong to the in-flight navigation (e.g. a newly inserted tab). A
+    // WebState with an opener is excluded because the opener can script the
+    // initial empty document before the first commit; using ID 0 makes those
+    // infobars expire on that commit.
+    item = navigation_manager->GetVisibleItem();
+  }
+  return item ? item->GetUniqueID() : 0;
 }
 
 void InfoBarManagerImpl::DidFinishNavigation(

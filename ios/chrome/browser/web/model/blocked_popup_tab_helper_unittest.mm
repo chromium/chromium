@@ -18,14 +18,18 @@
 #import "ios/chrome/browser/infobars/model/confirm_infobar_metrics_recorder.h"
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/navigation/referrer.h"
 #import "ios/web/public/test/fakes/fake_web_state_delegate.h"
+#import "ios/web/public/test/navigation_test_util.h"
+#import "ios/web/public/test/web_state_test_util.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "ui/base/l10n/test/scoped_application_locale.h"
 #import "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #import "url/gurl.h"
+#import "url/url_constants.h"
 
 using web::WebState;
 
@@ -144,6 +148,36 @@ TEST_F(BlockedPopupTabHelperTest, DestroyWebState) {
 
   // Verify that destroying WebState does not crash.
   web_state_.reset();
+}
+
+// Tests that a popup blocked while a browser-initiated navigation to a
+// different page is in flight does not outlive that navigation.
+TEST_F(BlockedPopupTabHelperTest, ExpirePopupBlockedDuringPendingNavigation) {
+  const GURL source_url("https://source-url");
+  web::test::LoadHtml(@"<html><body></body></html>", source_url, web_state());
+
+  // Start a navigation away from the page. The page stays displayed, and can
+  // still request popups, until the navigation commits. Note that about:blank
+  // skips the last committed item trust check that a cross-origin navigation
+  // goes through; that path also yields an ID that differs from the committing
+  // item's.
+  web::test::LoadUrl(web_state(), GURL(url::kAboutBlankURL));
+  ASSERT_TRUE(web_state()->IsLoading());
+  ASSERT_TRUE(web_state()->GetNavigationManager()->GetPendingItem());
+
+  // Block popup.
+  const GURL target_url("https://target-url");
+  web::Referrer referrer(source_url, web::ReferrerPolicyDefault);
+  GetBlockedPopupTabHelper()->HandlePopup(target_url, referrer);
+  ASSERT_EQ(1U, GetInfobarManager()->infobars().size());
+  ASSERT_EQ(1U, GetBlockedPopupTabHelper()->GetBlockedPopupCount());
+
+  // Verify that the infobar and the blocked popup are gone once the navigation
+  // commits.
+  ASSERT_TRUE(web::test::WaitForPageToFinishLoading(web_state()));
+  EXPECT_EQ(0U, GetInfobarManager()->infobars().size());
+  EXPECT_EQ(0U, GetBlockedPopupTabHelper()->GetBlockedPopupCount());
+  EXPECT_FALSE(IsObservingSources());
 }
 
 // Tests that an infobar is added to the infobar manager when
