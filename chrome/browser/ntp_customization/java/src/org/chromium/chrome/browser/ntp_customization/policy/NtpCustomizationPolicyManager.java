@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.ntp_customization.policy;
 
-import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.ui.util.ColorUtils.inNightMode;
 
 import android.content.Context;
@@ -25,16 +24,18 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.preferences.PrefServiceUtil;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 
 /**
  * Provides information for New Tab Page customization related policies. Monitors changes for these
- * policies.
+ * policies. The manager is process-wide while its pref observation is profile-scoped, so it
+ * releases that state when the profile is destroyed.
  */
 @NullMarked
-public class NtpCustomizationPolicyManager {
+public class NtpCustomizationPolicyManager implements ProfileManager.Observer {
     // Material 3 TonalSpot HCT chroma and tone constants matching ui::GeneratePalette
     // (ui/color/dynamic_color/palette_factory.cc) and Android NTP surface tokens
     // (?attr/colorSurfaceContainerHigh light = neutral(92), ?attr/colorSurface dark = neutral(6)).
@@ -87,11 +88,22 @@ public class NtpCustomizationPolicyManager {
         mPolicyThemeColor = getPolicyThemeColorFromSharedPreferences();
     }
 
-    /** Called when profile is ready. */
+    /**
+     * Attaches the manager to the original profile of the given profile: observes {@link
+     * ProfileManager} and the policy prefs of that profile. Calling this again with the same
+     * profile is a no-op; calling it with a different profile releases the previous profile's state
+     * first. The state is also released when the profile is destroyed.
+     */
     public void onFinishNativeInitialization(Profile profile) {
-        mProfile = profile.getOriginalProfile();
-        if (mPrefChangeRegistrar != null) return;
+        Profile originalProfile = profile.getOriginalProfile();
+        if (mProfile == originalProfile) return;
 
+        if (mProfile != null) {
+            destroy();
+        }
+
+        ProfileManager.addObserver(this);
+        mProfile = originalProfile;
         if (sPrefChangeRegistrarForTesting != null) {
             mPrefChangeRegistrar = sPrefChangeRegistrarForTesting;
         } else {
@@ -187,8 +199,8 @@ public class NtpCustomizationPolicyManager {
     }
 
     /**
-     * Stops observing pref changes and destroys the singleton instance. Will be called from {@link
-     * org.chromium.chrome.browser.ChromeActivitySessionTracker}.
+     * Releases the profile-dependent state: stops observing pref changes and {@link
+     * ProfileManager}, and destroys the native PrefChangeRegistrar.
      */
     public void destroy() {
         if (mPrefChangeRegistrar != null) {
@@ -197,40 +209,69 @@ public class NtpCustomizationPolicyManager {
             mPrefChangeRegistrar.destroy();
             mPrefChangeRegistrar = null;
         }
+        ProfileManager.removeObserver(this);
         mProfile = null;
+    }
+
+    @Override
+    public void onProfileAdded(Profile profile) {}
+
+    /**
+     * Releases the attached profile's state before its PrefService is destroyed: ProfileImpl's
+     * destructor sends this notification first.
+     *
+     * <p>The cached policy values are process-wide, so the manager only follows the most recently
+     * attached profile. Once that profile is destroyed, other live profiles aren't observed until
+     * the next {@link #onFinishNativeInitialization(Profile)}.
+     */
+    @Override
+    public void onProfileDestroyed(Profile profile) {
+        if (profile == mProfile) destroy();
     }
 
     @VisibleForTesting
     void onPreferenceChange() {
+        PrefService prefService = getPrefService();
+        // A pref change can still arrive after the profile started shutting down, e.g. from a
+        // ProfileManager observer notified before this manager's onProfileDestroyed().
+        if (prefService == null) return;
+
         // We don't apply the policy change, but cache the latest value to the shared preference
         // and apply it on the next launch.
         setNtpCustomBackgroundEnabledToSharedPreferences(
-                getNtpCustomBackgroundEnabledPolicyValue());
-        setPolicyThemeColorToSharedPreferences(getPolicyThemeColorValue());
+                getNtpCustomBackgroundEnabledPolicyValue(prefService));
+        setPolicyThemeColorToSharedPreferences(getPolicyThemeColorValue(prefService));
     }
 
-    /** Returns the {@link PrefService} for the current profile. */
-    private PrefService getPrefService() {
-        return UserPrefs.get(assumeNonNull(mProfile));
+    /**
+     * Returns the {@link PrefService} for the current profile, or null if there is no profile or
+     * the profile has started shutting down.
+     */
+    private @Nullable PrefService getPrefService() {
+        if (mProfile == null || mProfile.shutdownStarted()) return null;
+
+        return UserPrefs.get(mProfile);
     }
 
     /**
      * Returns the value of policy NtpCustomBackgroundEnabled.
      *
+     * @param prefService The {@link PrefService} of the current profile.
      * @return True if the preference {@link Pref.NTP_CUSTOM_BACKGROUND_DICT} isn't managed, false
      *     otherwise.
      */
     @VisibleForTesting
-    boolean getNtpCustomBackgroundEnabledPolicyValue() {
-        return !getPrefService().isManagedPreference(Pref.NTP_CUSTOM_BACKGROUND_DICT);
+    boolean getNtpCustomBackgroundEnabledPolicyValue(PrefService prefService) {
+        return !prefService.isManagedPreference(Pref.NTP_CUSTOM_BACKGROUND_DICT);
     }
 
     /**
      * Returns the value of policy BrowserThemeColor, or null if {@link Pref#POLICY_THEME_COLOR} is
      * not managed.
+     *
+     * @param prefService The {@link PrefService} of the current profile.
      */
-    private @Nullable @ColorInt Integer getPolicyThemeColorValue() {
-        PrefService prefService = getPrefService();
+    private @Nullable @ColorInt Integer getPolicyThemeColorValue(PrefService prefService) {
         if (!prefService.isManagedPreference(Pref.POLICY_THEME_COLOR)) {
             return null;
         }

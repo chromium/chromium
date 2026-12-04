@@ -9,7 +9,10 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -42,6 +45,7 @@ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
@@ -52,8 +56,10 @@ public class NtpCustomizationPolicyManagerUnitTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
     @Mock private Profile mProfile;
     @Mock private Profile mOriginalProfile;
+    @Mock private Profile mOtherProfile;
     @Mock private PrefService mPrefService;
     @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
+    @Mock private PrefChangeRegistrar mOtherPrefChangeRegistrar;
     @Captor private ArgumentCaptor<PrefChangeRegistrar.PrefObserver> mPrefObserverCaptor;
 
     private NtpCustomizationPolicyManager mManager;
@@ -70,6 +76,7 @@ public class NtpCustomizationPolicyManagerUnitTest {
 
     @After
     public void tearDown() {
+        mManager.destroy();
         setInNightModeForTesting(false);
         NtpCustomizationPolicyManager.resetSharedPreferenceForTesting();
     }
@@ -123,10 +130,10 @@ public class NtpCustomizationPolicyManagerUnitTest {
     @Test
     public void testGetNtpCustomBackgroundEnabledPolicyValue() {
         when(mPrefService.isManagedPreference(Pref.NTP_CUSTOM_BACKGROUND_DICT)).thenReturn(true);
-        assertFalse(mManager.getNtpCustomBackgroundEnabledPolicyValue());
+        assertFalse(mManager.getNtpCustomBackgroundEnabledPolicyValue(mPrefService));
 
         when(mPrefService.isManagedPreference(Pref.NTP_CUSTOM_BACKGROUND_DICT)).thenReturn(false);
-        assertTrue(mManager.getNtpCustomBackgroundEnabledPolicyValue());
+        assertTrue(mManager.getNtpCustomBackgroundEnabledPolicyValue(mPrefService));
     }
 
     @Test
@@ -350,5 +357,60 @@ public class NtpCustomizationPolicyManagerUnitTest {
 
         verify(mPrefChangeRegistrar).removeObserver(eq(Pref.NTP_CUSTOM_BACKGROUND_DICT));
         verify(mPrefChangeRegistrar).removeObserver(eq(Pref.POLICY_THEME_COLOR));
+    }
+
+    @Test
+    public void testOnProfileDestroyed_ReleasesProfileState() {
+        // Attaching registered the manager, so notifications reach it via ProfileManager.
+        ProfileManager.onProfileDestroyed(mOtherProfile);
+        verify(mPrefChangeRegistrar, never()).destroy();
+
+        ProfileManager.onProfileDestroyed(mOriginalProfile);
+
+        verify(mPrefChangeRegistrar).removeObserver(eq(Pref.NTP_CUSTOM_BACKGROUND_DICT));
+        verify(mPrefChangeRegistrar).removeObserver(eq(Pref.POLICY_THEME_COLOR));
+        verify(mPrefChangeRegistrar).destroy();
+    }
+
+    @Test
+    public void testOnFinishNativeInitialization_SameProfile_InitializesOnce() {
+        mManager.onFinishNativeInitialization(mProfile);
+
+        verify(mPrefChangeRegistrar).addObserver(eq(Pref.NTP_CUSTOM_BACKGROUND_DICT), any());
+        verify(mPrefChangeRegistrar).addObserver(eq(Pref.POLICY_THEME_COLOR), any());
+        verify(mPrefChangeRegistrar, never()).destroy();
+    }
+
+    @Test
+    public void testOnFinishNativeInitialization_DifferentProfile_DestroysPreviousState() {
+        when(mOtherProfile.getOriginalProfile()).thenReturn(mOtherProfile);
+        NtpCustomizationPolicyManager.setPrefChangeRegistrarForTesting(mOtherPrefChangeRegistrar);
+
+        mManager.onFinishNativeInitialization(mOtherProfile);
+
+        verify(mPrefChangeRegistrar).removeObserver(eq(Pref.NTP_CUSTOM_BACKGROUND_DICT));
+        verify(mPrefChangeRegistrar).removeObserver(eq(Pref.POLICY_THEME_COLOR));
+        verify(mPrefChangeRegistrar).destroy();
+        verify(mOtherPrefChangeRegistrar).addObserver(eq(Pref.NTP_CUSTOM_BACKGROUND_DICT), any());
+        verify(mOtherPrefChangeRegistrar).addObserver(eq(Pref.POLICY_THEME_COLOR), any());
+
+        // The previous profile is no longer attached, so its destruction is ignored.
+        ProfileManager.onProfileDestroyed(mOriginalProfile);
+        verify(mOtherPrefChangeRegistrar, never()).destroy();
+
+        ProfileManager.onProfileDestroyed(mOtherProfile);
+        verify(mOtherPrefChangeRegistrar).destroy();
+    }
+
+    @Test
+    public void testOnPreferenceChange_ProfileShutdownStarted_SkipsUpdate() {
+        verify(mPrefChangeRegistrar)
+                .addObserver(eq(Pref.NTP_CUSTOM_BACKGROUND_DICT), mPrefObserverCaptor.capture());
+        when(mOriginalProfile.shutdownStarted()).thenReturn(true);
+        clearInvocations(mPrefService);
+
+        mPrefObserverCaptor.getValue().onPreferenceChange();
+
+        verify(mPrefService, never()).isManagedPreference(any());
     }
 }
