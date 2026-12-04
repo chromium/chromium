@@ -251,6 +251,19 @@ TEST_F(AudioFileReaderTest, ReproMinimalMP3) {
           base::Microseconds(2220409), 97921, 97391);
 }
 
+// The Matroska track has a DefaultDuration larger than INT64_MAX and uses
+// lacing, which makes FFmpeg emit packets with an AVPacket duration of
+// INT64_MAX. Such durations must be ignored instead of being set on the
+// DecoderBuffer as kInfiniteDuration. See https://crbug.com/588533912.
+TEST_F(AudioFileReaderTest, InfinitePacketDuration) {
+  Initialize("infinite-packet-duration.mka");
+  ASSERT_TRUE(reader_->Open());
+  EXPECT_EQ(1, reader_->channels());
+  EXPECT_EQ(48000, reader_->sample_rate());
+  std::vector<std::unique_ptr<AudioBus>> decoded_audio_packets;
+  EXPECT_EQ(4800u, reader_->Read(&decoded_audio_packets));
+}
+
 #if BUILDFLAG(USE_PROPRIETARY_CODECS)
 TEST_F(AudioFileReaderTest, AAC) {
   RunTest("sfx.m4a", "0.79,2.31,4.15,4.92,4.04,1.44,", 1, 44100,

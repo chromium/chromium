@@ -118,6 +118,13 @@ ffmpeg -i bars.mp4 -ss 10 -copyts -c copy -movflags +faststart -y bars2.mp4
 AAC audio in MP4 container, encoded with Apple's `afconvert` in TVBR mode. It has a 2112 sample priming gap and a 644 sample remainder gap. The target audio duration is 30011 samples, but the last packet duration is not shortened in the sample table (`stts`), relying on the edit list (`elst`) for trimming. Used to test AAC end trimming.
 Source: https://jakearchibald.github.io/aac-decode-bug/tiny-clip.mp4
 
+#### infinite-packet-duration.mka
+Hand-made 100 ms, 48 kHz mono 16-bit PCM Matroska file with a 1 us timecode
+scale. The audio track sets `DefaultDuration` to 2^64 - 1000 ns and each block
+holds 2 fixed-size laces, so FFmpeg reports a packet duration of INT64_MAX.
+Used to test that invalid packet durations do not crash `AudioFileReader`
+(https://crbug.com/588533912).
+
 ### FLAC
 
 #### bear-flac.mp4

@@ -446,8 +446,17 @@ bool AudioFileReader::DecodePacket(const ScopedAVPacket& packet) {
   }
   buffer->set_timestamp(stream_timestamp);
 
-  buffer->set_duration(
-      ConvertStreamTimestamp(stream()->time_base, packet->duration));
+  // Malformed files can make FFmpeg report packet durations that overflow to
+  // kInfiniteDuration (or are negative). Treat those as zero, which is how
+  // FFmpeg reports an unknown packet duration. Using zero instead of
+  // kNoTimestamp keeps `last_packet_duration_` usable as the first packet
+  // sentinel below and keeps AudioDiscardHelper's frame math non-negative.
+  base::TimeDelta duration =
+      ConvertStreamTimestamp(stream()->time_base, packet->duration);
+  if (duration.is_negative() || duration == kInfiniteDuration) {
+    duration = base::TimeDelta();
+  }
+  buffer->set_duration(duration);
 
   auto discard_padding = GetDiscardPaddingFromAVPacket(
       packet.get(), config_->samples_per_second());

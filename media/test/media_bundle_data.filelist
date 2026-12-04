@@ -408,6 +408,7 @@ data/iamf_alternating_sine_waves_stereo_flac_96khz.mp4
 data/icy_sfx.mp3
 data/id3_png_test.mp3
 data/id3_test.mp3
+data/infinite-packet-duration.mka
 data/layout_change.wav
 data/licenses/AOM-LICENSE
 data/load_many_videos.html
