@@ -1824,11 +1824,10 @@ void RenderWidgetHostInputEventRouter::DispatchTouchscreenGestureEvent(
   if (gesture_event.unique_touch_event_id == 0) {
     // On Android it is possible for touchscreen gesture events to arrive that
     // are not associated with touch events, because non-synthetic events can be
-    // created by ContentView. These will use the target found by the
-    // RenderWidgetTargeter. These gesture events should always have a
-    // unique_touch_event_id of 0. They must have a non-null target in order
-    // to get the coordinate transform.
-    DCHECK(target);
+    // created by ContentView. These use the target (if still valid) and
+    // transformed location found by RenderWidgetTargeter; if the target went
+    // away during async hit testing, |target| is null and the event is acked
+    // below with kNoConsumerExists.
     fallback_target_location = target_location;
   } else if (no_matching_id && is_gesture_start) {
     // A long-standing Windows issues where occasionally a GestureStart is
