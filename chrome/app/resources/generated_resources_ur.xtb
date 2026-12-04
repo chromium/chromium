@@ -784,6 +784,7 @@
 <translation id="1851551847729706116">اس ٹیب پر <ph name="TAB_NAME" /> کا اشتراک کیا جا رہا ہے</translation>
 <translation id="1854180393107901205">کاسٹ کرنا بند کریں</translation>
 <translation id="1857044401921988155">جب آپ محفوظ کریں پر کلک کرتے ہیں تو یہ ٹیب گروپ ایک بُک مارک فولڈر بن جائے گا اور اسے تمام آلات پر آپ کے گروپس سے ہٹا دیا جائے گا</translation>
+<translation id="1858652634014471688">فی الحال، یہ ایکسٹینشن اس سائٹ پر آپ کے ڈیٹا تک صرف اس وقت رسائی حاصل کر سکتی ہے جب آپ اس کے آئیکن پر کلک کرتے ہیں</translation>
 <translation id="1859294693760125695">مزید دلچسپی نہیں ہے</translation>
 <translation id="1859339856433307593">اس اکاؤنٹ کا ایک پاس ورڈ آپ کے (<ph name="USER_EMAIL" />) <ph name="BRAND" /> میں پہلے ہی محفوظ ہے</translation>
 <translation id="1861262398884155592">یہ فولڈر خالی ہے</translation>
@@ -1007,6 +1008,7 @@
 <translation id="2114326799768592691">&amp;فریم دوبارہ لوڈ کریں</translation>
 <translation id="2115808389282428160">سائٹس کو اس آلے پر موجود دیگر ایپس اور سروسز تک رسائی کی اجازت نہ دیں</translation>
 <translation id="2116619964159595185">سائٹس عام طور پر کم توانائی والے بیکن کو سیٹ اپ کرنے یا مطابقت پذیر کرنے، صحت یا تندرستی کے ٹریکر یا اسمارٹ لائٹ بلب جیسی خصوصیات کے لئے بلوٹوتھ آلات سے منسلک ہوتی ہیں</translation>
+<translation id="2117418736479959999">اپنی ایکسٹینشنز کا نظم کرنے کیلئے ایکسٹینشنز کے آئیکن پر کلک کریں</translation>
 <translation id="2118594521750010466">ابھی درست کریں</translation>
 <translation id="2119602978828978573">لائیو کیپشن کی تعاون یافتہ زبانیں</translation>
 <translation id="2120639962942052471"><ph name="PERMISSION" /> کو مسدود کر دیا گیا</translation>
@@ -3628,6 +3630,7 @@
 <translation id="490375751687810070">عمودی</translation>
 <translation id="4906679076183257864">ڈیفالٹ پر دوبارہ ترتیب دیں</translation>
 <translation id="4907129260985716018">منتخب کریں کہ یہ ایکسٹینشن آپ کی سائٹ کا ڈیٹا کب پڑھ اور اسے تبدیل کر سکتی ہے</translation>
+<translation id="4908893273698037926">اجازت کے تمام اختیارات دیکھنے کیلئے، "صرف آپ کے ایکسٹینشن پر کلک کرنے پر" پر کلک کریں</translation>
 <translation id="4912643508233590958">معطل ویک اپس</translation>
 <translation id="4913209098186576320">یہ فائل خطرناک ہو سکتی ہے<ph name="LINE_BREAK" />اس چیک میں معمول سے زیادہ وقت لگ رہا ہے...</translation>
 <translation id="4915961947098019832">تصاویر دکھانے کی اجازت ہے</translation>
@@ -4239,6 +4242,7 @@
 <translation id="5616571005307953937">سب سے پرانا</translation>
 <translation id="561698261642843490">‏Firefox بند کریں</translation>
 <translation id="5616991717083739666">گروپ کو بُک مارکس بار میں پن کریں</translation>
+<translation id="5617102698820048861">کچھ ایکسٹینشنز کو توقع کے مطابق کام کرنے کیلئے مستقل رسائی کی ضرورت پڑ سکتی ہے۔ آپ اسے کسی بھی وقت تبدیل کر سکتے ہیں۔</translation>
 <translation id="561748693926762192">اپنے ٹیب گروپس کو سنک کریں</translation>
 <translation id="5620163320393916465">کوئی محفوظ کردہ پاس ورڈز نہیں</translation>
 <translation id="5620540760831960151">‏یہ فہرست <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4895,6 +4899,7 @@
 <translation id="6379228010899751161">یہ یقینی بنانے کیلئے کہ آپ ہمیشہ اپنے اکاؤنٹ، <ph name="ACCOUNT_EMAIL" /> میں پاس ورڈز استعمال کر سکتے ہیں توثیق کریں کہ یہ آپ ہی ہیں</translation>
 <translation id="6379827283296619736">نہیں، اس پروفائل میں کام کرنا جاری رکھیں</translation>
 <translation id="6380618366311601172">‏‫Gemini ان ٹاسکس کو مکمل نہیں کر سکے گا جن کے لیے <ph name="DOMAIN" /> پر سائن ان کرنے کی ضرورت ہے۔</translation>
+<translation id="6382325494528333354">اس ایکسٹینشن کیلئے ڈیٹا تک رسائی کا نظم کریں</translation>
 <translation id="6383382161803538830">‏Reading mode اس صفحے پر دستیاب نہیں ہے</translation>
 <translation id="638418309848716977">تعاون یافتہ لنکس</translation>
 <translation id="6384275966486438344">اپنی تلاش کی ترتیبات کو اس سے تبدیل کریں: <ph name="SEARCH_HOST" /></translation>
@@ -6387,6 +6392,8 @@
 <translation id="8000020256436988724">Toolbar</translation>
 <translation id="800117767980299235">صوتی ہائی لائٹ</translation>
 <translation id="8001561107130904792">صفحہ کے مواد کا اشتراک</translation>
+<translation id="8001891211663742263">ایکسٹینشنز مینو کھولیں</translation>
+<translation id="8001985815636144092">منتخب کریں کہ یہ آپ کے ڈیٹا تک کیسے رسائی حاصل کرتا ہے</translation>
 <translation id="8002597610026749658">‏‫Chrome یہاں دکھائی گئی زبانوں کیلئے کیپشنز تخلیق کر سکتا ہے</translation>
 <translation id="8004092996156083991">اگر آپ کے پاس ورڈز متاثرہ ہیں تو ہم آپ کو بتائیں گے۔</translation>
 <translation id="8004582292198964060">براؤزر</translation>
@@ -7179,6 +7186,7 @@
 <translation id="8845001906332463065">مدد حاصل کریں</translation>
 <translation id="8846132060409673887">اس کمپیوٹر کے مینوفیکچرر اور ماڈل کو پڑھیں</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">اس امر کو کنٹرول کریں کہ <ph name="EXTENSION_NAME" /> آپ کے ڈیٹا تک کب رسائی حاصل کر سکتی ہے</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" /> از <ph name="CHECKING" /></translation>
 <translation id="885246833287407341">‏API فنکشن آرگیومینٹس</translation>
 <translation id="8853586775156634952">یہ کارڈ صرف اس آلہ میں محفوظ کیا جائے گا</translation>

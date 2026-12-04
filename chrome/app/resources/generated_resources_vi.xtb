@@ -793,6 +793,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="1851551847729706116">Đang chia sẻ <ph name="TAB_NAME" /> với thẻ này</translation>
 <translation id="1854180393107901205">Dừng truyền</translation>
 <translation id="1857044401921988155">Khi bạn nhấp vào lưu, nhóm thẻ này sẽ trở thành một thư mục dấu trang và sẽ bị xoá khỏi các nhóm trên mọi thiết bị của bạn</translation>
+<translation id="1858652634014471688">Hiện tại, tiện ích này chỉ có thể truy cập vào dữ liệu của bạn trên trang web này khi bạn nhấp vào biểu tượng của tiện ích</translation>
 <translation id="1859294693760125695">Không còn quan tâm</translation>
 <translation id="1859339856433307593">Đã có một mật khẩu của tài khoản này được lưu vào <ph name="BRAND" /> (<ph name="USER_EMAIL" />)</translation>
 <translation id="1861262398884155592">Thư mục này trống</translation>
@@ -1017,6 +1018,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="2114326799768592691">Tải lại &amp;khung</translation>
 <translation id="2115808389282428160">Không cho phép trang web truy cập vào các ứng dụng và dịch vụ khác trên thiết bị này</translation>
 <translation id="2116619964159595185">Các trang web thường kết nối với thiết bị Bluetooth cho những tính năng như thiết lập hoặc đồng bộ hóa beacon năng lượng thấp, trình theo dõi sức khỏe/hoạt động tập thể dục hoặc bóng đèn thông minh</translation>
+<translation id="2117418736479959999">Nhấp vào biểu tượng tiện ích để quản lý tiện ích</translation>
 <translation id="2118594521750010466">Khắc phục ngay</translation>
 <translation id="2119602978828978573">Ngôn ngữ được hỗ trợ cho tính năng Phụ đề trực tiếp</translation>
 <translation id="2120639962942052471">Đã chặn <ph name="PERMISSION" /></translation>
@@ -3644,6 +3646,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="490375751687810070">Dọc</translation>
 <translation id="4906679076183257864">Đặt lại về mặc định</translation>
 <translation id="4907129260985716018">Chọn thời điểm tiện ích này có thể đọc và thay đổi dữ liệu trang web của bạn</translation>
+<translation id="4908893273698037926">Nhấp vào "Chỉ khi bạn nhấp vào tiện ích" để xem tất cả các lựa chọn về quyền</translation>
 <translation id="4912643508233590958">Đánh thức khỏi chế độ rảnh</translation>
 <translation id="4913209098186576320">Tệp này có thể nguy hiểm<ph name="LINE_BREAK" />Quá trình kiểm tra mất nhiều thời gian hơn bình thường...</translation>
 <translation id="4915961947098019832">Được phép hiển thị hình ảnh</translation>
@@ -4256,6 +4259,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="5616571005307953937">Cũ nhất</translation>
 <translation id="561698261642843490">Đóng Firefox</translation>
 <translation id="5616991717083739666">Ghim nhóm vào thanh dấu trang</translation>
+<translation id="5617102698820048861">Một số tiện ích có thể cần quyền truy cập vĩnh viễn để hoạt động như dự kiến. Bạn có thể thay đổi chế độ này bất cứ lúc nào.</translation>
 <translation id="561748693926762192">Đồng bộ hoá nhóm thẻ</translation>
 <translation id="5620163320393916465">Bạn chưa lưu mật khẩu nào</translation>
 <translation id="5620540760831960151">Danh sách này chịu ảnh hưởng của <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
@@ -4912,6 +4916,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="6379228010899751161">Xác minh danh tính của bạn để đảm bảo bạn luôn có thể sử dụng mật khẩu trong tài khoản <ph name="ACCOUNT_EMAIL" /> của mình</translation>
 <translation id="6379827283296619736">Không, hãy tiếp tục sử dụng hồ sơ này cho công việc</translation>
 <translation id="6380618366311601172">Gemini sẽ không thể hoàn thành những công việc mà cần phải đăng nhập trên <ph name="DOMAIN" />.</translation>
+<translation id="6382325494528333354">Quản lý quyền truy cập dữ liệu cho tiện ích này</translation>
 <translation id="6383382161803538830">Chế độ đọc không hoạt động trên trang này</translation>
 <translation id="638418309848716977">Các đường liên kết được hỗ trợ</translation>
 <translation id="6384275966486438344">Thay đổi cài đặt tìm kiếm của bạn thành: <ph name="SEARCH_HOST" /></translation>
@@ -6405,6 +6410,8 @@ Giữ tệp khóa của bạn ở nơi an toàn. Bạn sẽ cần tệp khóa đ
 <translation id="8000020256436988724">Thanh công cụ</translation>
 <translation id="800117767980299235">Đánh dấu bằng giọng nói</translation>
 <translation id="8001561107130904792">Chia sẻ nội dung trang</translation>
+<translation id="8001891211663742263">Mở trình đơn tiện ích</translation>
+<translation id="8001985815636144092">Chọn cách tiện ích truy cập vào dữ liệu của bạn</translation>
 <translation id="8002597610026749658">Chrome có thể tạo phụ đề cho các ngôn ngữ được hiển thị tại đây</translation>
 <translation id="8004092996156083991">Nếu mật khẩu của bạn bị lộ, chúng tôi sẽ thông báo cho bạn.</translation>
 <translation id="8004582292198964060">Trình duyệt</translation>
@@ -7197,6 +7204,7 @@ Thông tin này có thể bao gồm thông tin về phần mềm đã cài đặ
 <translation id="8845001906332463065">Nhận trợ giúp</translation>
 <translation id="8846132060409673887">Đọc thông tin về nhà sản xuất và kiểu máy của máy tính này</translation>
 <translation id="8847988622838149491">USB</translation>
+<translation id="8848795681217461838">Kiểm soát thời điểm <ph name="EXTENSION_NAME" /> có thể truy cập vào dữ liệu của bạn</translation>
 <translation id="8849262417389398097"><ph name="CHECKED" />/<ph name="CHECKING" /></translation>
 <translation id="885246833287407341">Đối số hàm API</translation>
 <translation id="8853586775156634952">Thẻ này sẽ chỉ được lưu vào thiết bị này</translation>

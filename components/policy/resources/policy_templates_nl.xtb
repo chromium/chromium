@@ -3281,6 +3281,13 @@ Voor cookies op domeinen die niet overeenkomen met de hier genoemde patronen, of
 
 Dit beleid wordt in de toekomst verwijderd.</translation>
 <translation id="2989404644164421834">Pagina's opnieuw laden</translation>
+<translation id="2990959334161447095">Als je dit beleid toepast, is de gebruikersinterface voor de afspeelbediening voor media beschikbaar voor <ph name="PRODUCT_NAME" />-sessies die worden gestart door andere apparaten in het lokale netwerk.
+
+      Als je dit beleid uitzet, is de gebruikersinterface voor de afspeelbediening voor media niet beschikbaar voor <ph name="PRODUCT_NAME" />-sessies die worden gestart door andere apparaten in het lokale netwerk.
+
+      Als je dit beleid niet instelt, is de gebruikersinterface voor de afspeelbediening voor media standaard beschikbaar voor <ph name="PRODUCT_NAME" />-sessies die worden gestart door andere apparaten in het lokale netwerk, behalve voor zakelijke gebruikers op <ph name="PRODUCT_OS_NAME" />, waar dit standaard uitstaat.
+
+      Als je het beleid <ph name="ENABLE_MEDIA_ROUTER_POLICY_NAME" /> niet toepast, heeft de waarde van dit beleid geen effect, omdat de hele <ph name="PRODUCT_NAME" />-functionaliteit uitstaat.</translation>
 <translation id="299127280603727143">Een groep beleidsregels voor instellingen voor toegang tot lokaal netwerk.  Zie https://developer.chrome.com/blog/local-network-access</translation>
 <translation id="2994453006332740426">Met dit beleid wordt bepaald of gebruikers web-apps kunnen installeren via de browser.
 Als je dit beleid toepast of niet instelt, kunnen gebruikers web-apps installeren via de browser.
@@ -5161,6 +5168,9 @@ Als <ph name="DOH_TEMPLATES_POLICY_NAME" /> ook is ingesteld, krijgt een specifi
 De domeinen moeten de indeling hebben van een volledige domeinnaam (FQDN, fully qualified domain name) of zijn genoteerd als domeinextensies met een speciaal jokertekenvoorvoegsel '*'.
 
 Domeinen met een onjuiste indeling worden genegeerd.</translation>
+<translation id="4238444187386513363">Als je het beleid instelt op All (0) of niet instelt, kunnen gebruikers vertrouwensinstellingen en beperkingen van door gebruikers geïmporteerde CA-certificaten importeren, verwijderen en bewerken met Certificaatbeheer. Gebruikers kunnen de vertrouwensinstellingen van ingebouwde certificaten (Chrome Root Store) niet wijzigen. Als je het beleid instelt op None (2), kunnen gebruikers CA-certificaten bekijken (maar niet beheren).
+
+De optie UserOnly (1) is beëindigd en werkt net zoals All (0).</translation>
 <translation id="4238777612788632629">Snel herstarten indien verouderd</translation>
 <translation id="4239692047060622956">Dit beleid bepaalt of de functie Klembordgeschiedenis van <ph name="PRODUCT_OS_NAME" /> aanstaat.
 
@@ -7184,6 +7194,7 @@ Er zijn meerdere beleidsregels met oorsprongen die van invloed zijn op verzoeken
 
       Als dit beleid niet is ingesteld of is ingesteld op een lege waarde, krijgt de gebruiker in beide van de bovenstaande gevallen het standaardbericht voor de vervaldatum voor automatische updates te zien.
       Het bericht voor de vervaldatum voor automatische updates moet zijn opgesteld in platte tekst zonder opmaak. Opmaak is niet toegestaan.</translation>
+<translation id="5446194691429257819">Gebruikers toestaan gebruikerscertificaten te beheren (beëindigd)</translation>
 <translation id="544654037134815017">Met dit beleid bepaal je of er kaarten worden getoond op de pagina Nieuw tabblad. Kaarten tonen startpunten voor algemene gebruikerstrajecten op basis van het browsegedrag van de gebruiker.
 
       Als je het beleid toepast, laat de pagina Nieuw tabblad kaarten zien als er content beschikbaar is.

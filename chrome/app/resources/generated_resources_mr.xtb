@@ -734,6 +734,7 @@
 <translation id="1798726622311813209">क्रेडिट आणि डेबिट कार्ड</translation>
 <translation id="1802687198411089702">पेज प्रतिसाद देत नाही. तुम्ही वाट पाहू शकता किंवा बाहेर पडू शकता.</translation>
 <translation id="1803287124763873748">फोनवर साइन इन करायचे आहे का?</translation>
+<translation id="1803357771926359311">तुमचा चॅट इतिहास किंवा सेटिंग्ज यावर परिणाम होऊ शकतो.</translation>
 <translation id="1803531841600994172">यामध्ये भाषांतर करण्यासाठीची भाषा</translation>
 <translation id="1803703903842028149">क्रेडिट आणि डेबिट कार्ड व IBANs</translation>
 <translation id="180441032496361123"><ph name="SEARCH_ENGINE_NAME" /> अ‍ॅक्टिव्हेट करण्यासाठी क्लिक करा</translation>
@@ -1715,6 +1716,7 @@
 <translation id="2871029453856004998">हे अ‍ॅप संभाव्य धोकादायक आहे आणि Google ने ब्लॉक केले आहे</translation>
 <translation id="2871733351037274014">पेज प्रीलोड करा</translation>
 <translation id="2871813825302180988">हे खाते या डिव्‍हाइसवर आधीपासूनच वापरले जात आहे.</translation>
+<translation id="2872736500963950098">तुमच्या संस्थेने Chrome मधील Gemini Enterprise साठीची तिची धोरणे अपडेट केली आहेत</translation>
 <translation id="2874939134665556319">मागील ट्रॅक</translation>
 <translation id="2875698561019555027">(Chrome एरर पेज)</translation>
 <translation id="2876369937070532032">तुमची सुरक्षा धोक्यात असते तेव्हा, तुम्ही भेट दिलेल्या काही पेजचे URL Google ला पाठवते</translation>
@@ -3336,6 +3338,7 @@
 <translation id="4593021220803146968"><ph name="URL" /> &amp;येथे जा</translation>
 <translation id="4593962599442730215">तुमची प्राधान्ये बदला</translation>
 <translation id="4595560905247879544">ॲप्स आणि विस्तार केवळ (<ph name="CUSTODIAN_NAME" />) व्यवस्थापकाद्वारे सुधारित केले जाऊ शकतात.</translation>
+<translation id="4595827772758283031">तुमचा चॅट इतिहास किंवा सेटिंग्ज यावर परिणाम होऊ शकतो</translation>
 <translation id="4598345735110653698">पासकी व्यवस्थापित करा</translation>
 <translation id="4600978165652322776">नेटवर्क एरर आली. तुमचे इंटरनेट कनेक्शन आणि नेटवर्क सेटिंग्ज तपासा.</translation>
 <translation id="4601095002996233687">संशयास्पद डाउनलोडसाठी तपशीलवार स्कॅनची सुविधा.</translation>
@@ -3454,6 +3457,7 @@
 <translation id="4715631922189108923">वापरकर्ता नाव संपादित करा</translation>
 <translation id="47158868804223727">त्याचा विस्तार करण्यासाठी किंवा ते कोलॅप्स करण्याकरिता गटाच्या नावावर क्लिक करा</translation>
 <translation id="471759229191973607">थीम बदला</translation>
+<translation id="4721436080211542611">तुमच्या संस्थेने Chrome मधील Gemini Enterprise साठीची तिची धोरणे अपडेट केली आहेत आणि पुढे सुरू ठेवण्यासाठी तुम्ही तुमचा ब्राउझर पुन्हा लाँच करणे आवश्यक आहे.</translation>
 <translation id="4722332387043141878">व्हर्चुअल रीअ‍ॅलिटी किंवा फिटनेस ट्रॅकिंग यांसारख्या वैशिष्ट्यांसाठी साइट सामान्यपणे तुमच्या डिव्हाइसचे मोशन आणि लाइट सेन्सर वापरतात</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{गट हटवा}other{गट हटवा}}</translation>
 <translation id="4722735765955348426"><ph name="USERNAME" /> साठी पासवर्ड</translation>
@@ -4574,6 +4578,7 @@
 <translation id="5990386583461751448">भाषांतर केले</translation>
 <translation id="5991039386730545918">तुम्ही निवडलेली पेज रंग थीम फक्त सिस्टीमचा उच्च काँट्रास्ट सुरू असताना वापरली जाते</translation>
 <translation id="5992652489368666106">बॉर्डर नाही</translation>
+<translation id="599463189994396731">तुम्ही उघडलेल्या किंवा तुमच्यासोबत शेअर केलेल्या फाइल इथे दिसतात</translation>
 <translation id="5996490984199062729">तुमची प्रोफाइल सेट केलेली नाही</translation>
 <translation id="5997337190805127100">साइट ॲक्सेसबद्दल अधिक जाणून घ्या</translation>
 <translation id="5997562608469198702"><ph name="MODEL_CATEGORY" /> साठी तपशील दाखवा</translation>
@@ -6477,6 +6482,7 @@ I feel - विटांची इमारत</translation>
 <translation id="8053390638574070785">हे पेज रीलोड करा</translation>
 <translation id="8054517699425078995">या प्रकारची फाईल आपल्‍या डिव्‍हाइसला हानी पोहचवू शकते. तुम्ही <ph name="FILE_NAME" /> तरीही ठेवू इच्‍छिता?</translation>
 <translation id="8054883179223321715">विशिष्ट व्हिडिओ साइटसाठी उपलब्ध</translation>
+<translation id="8056380829138945153">Google Lens आणि AI मोड दाखवा</translation>
 <translation id="8058655154417507695">कालबाह्य होण्याचे वर्ष</translation>
 <translation id="8058859727260002063"><ph name="USER_EMAIL" /> वर बदलले आहे</translation>
 <translation id="8058986560951482265">अस्थिर आहे</translation>
@@ -7419,6 +7425,7 @@ I feel - विटांची इमारत</translation>
 <translation id="9084064520949870008">विंडो म्हणून उघडा</translation>
 <translation id="9084383457260170045">आयसोलेटेड वेब ॲप्स ही स्मार्ट कार्ड रीडर नियंत्रित करण्याची विनंती करू शकतात</translation>
 <translation id="9085256200913095638">निवडलेला टॅब डुप्लिकेट करा</translation>
+<translation id="9087278630667466898">अद्याप कुठल्याही फाइल नाहीत</translation>
 <translation id="9088234649737575428">संस्‍थेच्या धोरणाद्वारे <ph name="PLUGIN_NAME" /> ब्लॉक केले आहे</translation>
 <translation id="90885733430013283">वायफाय SSID</translation>
 <translation id="9088578317174654338">Gemini च्या तळाशी असलेली शीट बंद झाली.</translation>

@@ -3318,6 +3318,13 @@ Bạn có thể tìm thêm thông tin trong chính sách <ph name="LEGACY_COOKIE
 
 Trong tương lai, chúng tôi sẽ xoá chính sách này.</translation>
 <translation id="2989404644164421834">Tải lại các trang</translation>
+<translation id="2990959334161447095">Khi chính sách này bật, người dùng sẽ có thể sử dụng giao diện người dùng của bộ điều khiển chế độ phát nội dung nghe nhìn cho các phiên <ph name="PRODUCT_NAME" /> do các thiết bị khác trên mạng cục bộ bắt đầu.
+
+      Khi chính sách này tắt, người dùng sẽ không thể sử dụng giao diện người dùng của bộ điều khiển chế độ phát nội dung nghe nhìn cho các phiên <ph name="PRODUCT_NAME" /> do các thiết bị khác trên mạng cục bộ bắt đầu.
+
+      Khi bạn không đặt chính sách này, người dùng sẽ không thể sử dụng giao diện người dùng của bộ điều khiển chế độ phát nội dung nghe nhìn cho các phiên <ph name="PRODUCT_NAME" /> do các thiết bị khác trên mạng cục bộ bắt đầu, ngoại trừ người dùng doanh nghiệp trên <ph name="PRODUCT_OS_NAME" />, trong đó tính năng này bị tắt theo mặc định.
+
+      Nếu bạn tắt chính sách <ph name="ENABLE_MEDIA_ROUTER_POLICY_NAME" />, thì giá trị của chính sách này sẽ không có hiệu lực vì toàn bộ chức năng của <ph name="PRODUCT_NAME" /> đã bị tắt.</translation>
 <translation id="299127280603727143">Một nhóm các chính sách liên quan đến chế độ cài đặt về Quyền truy cập mạng cục bộ.  Vui lòng truy cập https://developer.chrome.com/blog/local-network-access</translation>
 <translation id="2994453006332740426">Chính sách này kiểm soát việc người dùng có thể cài đặt ứng dụng web thông qua trình duyệt hay không.
 Nếu bạn bật hoặc không định cấu hình chính sách này, người dùng sẽ có thể cài đặt các ứng dụng web thông qua trình duyệt.
@@ -5232,6 +5239,9 @@ Nếu bạn cũng đặt chính sách <ph name="DOH_TEMPLATES_POLICY_NAME" /> th
 Các miền phải ở dạng tên miền đủ điều kiện (FQDN) hoặc dạng hậu tố tên miền được ghi chú bằng một tiền tố dùng ký tự đại diện đặc biệt "*".
 
 Hệ thống sẽ bỏ qua các miền không đúng định dạng.</translation>
+<translation id="4238444187386513363">Nếu bạn không đặt hoặc đặt chính sách này thành Tất cả (0), thì người dùng có thể nhập, xoá và chỉnh sửa các chế độ cài đặt về độ tin cậy cũng như các quy tắc ràng buộc của chứng chỉ CA do người dùng nhập bằng Trình quản lý chứng chỉ. Người dùng không thể thay đổi chế độ cài đặt về độ tin cậy của các chứng chỉ tích hợp sẵn (Chrome Root Store). Nếu bạn đặt chính sách này thành Không (2), người dùng có thể xem (nhưng không thể quản lý) các chứng chỉ CA.
+
+Lựa chọn UserOnly (1) không được dùng nữa và hoạt động giống như Tất cả (0).</translation>
 <translation id="4238777612788632629">Chạy lại nhanh nếu đã lỗi thời</translation>
 <translation id="4239692047060622956">Chính sách này kiểm soát việc tính năng Nhật ký bảng nhớ tạm của <ph name="PRODUCT_OS_NAME" /> có được bật hay không.
 
@@ -7337,6 +7347,7 @@ Có nhiều chính sách liệt kê những nguồn gốc ảnh hưởng đến 
 
       Nếu bạn không đặt hoặc để trống chính sách này, thì thông báo hết thời hạn tự động cập nhật mặc định sẽ hiển thị cho người dùng ở cả hai trường hợp trên.
       Thông báo hết thời hạn tự động cập nhật phải ở dạng văn bản thuần túy, không có bất kỳ định dạng nào. Không được phép đánh dấu.</translation>
+<translation id="5446194691429257819">Cho phép người dùng quản lý chứng chỉ người dùng (không dùng nữa)</translation>
 <translation id="544654037134815017">Chính sách này kiểm soát khả năng hiển thị của thẻ trên Trang thẻ mới. Thẻ hiển thị các điểm truy cập để bắt đầu các hành trình chung của người dùng dựa trên hành vi duyệt web của người dùng.
 
       Nếu bạn đặt chính sách thành Bật, Trang thẻ mới sẽ hiển thị thẻ nếu có nội dung.
