@@ -9,6 +9,18 @@
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 
+// A UIView subclass that counts `layoutSubviews` invocations.
+@interface LayoutCountingView : UIView
+@property(nonatomic, assign) NSUInteger layoutSubviewsCount;
+@end
+
+@implementation LayoutCountingView
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  self.layoutSubviewsCount++;
+}
+@end
+
 // Sets up a view and a layout guide.
 class FrameLayoutGuideTest : public PlatformTest {
  protected:
@@ -167,4 +179,27 @@ TEST_F(FrameLayoutGuideTest,
 
   EXPECT_TRUE(CGRectEqualToRect(frame_layout_guide_.layoutFrame, CGRectZero));
   EXPECT_TRUE(CGRectEqualToRect(frame_layout_guide_.constrainedFrame, rect));
+}
+
+// Checks that setting `constrainedFrame` to an equal rect does not trigger an
+// extra layout pass on the owning view.
+TEST_F(FrameLayoutGuideTest, SettingUnchangedConstrainedFrameDoesNotLayout) {
+  LayoutCountingView* counting_view =
+      [[LayoutCountingView alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  CGRect rect = CGRectMake(10, 20, 30, 40);
+  frame_layout_guide_.constrainedFrame = rect;
+  [counting_view addLayoutGuide:frame_layout_guide_];
+  [window_ addSubview:counting_view];
+  [window_ layoutIfNeeded];
+
+  const NSUInteger layout_count = counting_view.layoutSubviewsCount;
+  frame_layout_guide_.constrainedFrame = rect;
+  [window_ layoutIfNeeded];
+  EXPECT_EQ(layout_count, counting_view.layoutSubviewsCount);
+
+  CGRect new_rect = CGRectMake(20, 30, 40, 50);
+  frame_layout_guide_.constrainedFrame = new_rect;
+  [window_ layoutIfNeeded];
+  EXPECT_GT(counting_view.layoutSubviewsCount, layout_count);
+  EXPECT_TRUE(CGRectEqualToRect(frame_layout_guide_.layoutFrame, new_rect));
 }

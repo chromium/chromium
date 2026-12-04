@@ -42,7 +42,9 @@ public class FrameLayoutGuide: UILayoutGuide {
       constrainedFrameView.frame
     }
     set {
-      constrainedFrameView.frame = newValue
+      if constrainedFrameView.frame != newValue {
+        constrainedFrameView.frame = newValue
+      }
     }
   }
 

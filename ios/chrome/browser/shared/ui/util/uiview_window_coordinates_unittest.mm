@@ -257,3 +257,56 @@ TEST_F(UIViewWindowCoordinatesTest, ResetAndReassignRemovesMirrorView) {
   EXPECT_EQ(0u, find_notifying_views(window_).count);
   EXPECT_EQ(0u, count_mirror_constraints(window_, initial_mirror));
 }
+
+// Checks that a layout pass that does not change the view's window coordinates
+// does not invoke `cr_onWindowCoordinatesChanged`.
+TEST_F(UIViewWindowCoordinatesTest, NoCallbackWhenCoordinatesUnchanged) {
+  view_.frame = CGRectMake(10, 20, 30, 40);
+  [window_ addSubview:view_];
+  view_.cr_forcesSynchronousLayoutUpdates = YES;
+  __block int call_count = 0;
+  view_.cr_onWindowCoordinatesChanged = ^(UIView* view) {
+    call_count++;
+  };
+  [window_ layoutIfNeeded];
+  call_count = 0;
+
+  // Redundant layout with no coordinate change should not notify.
+  [window_ setNeedsLayout];
+  [window_ layoutIfNeeded];
+  EXPECT_EQ(0, call_count);
+
+  // Moving the view should notify (`center` changed).
+  view_.frame = CGRectMake(20, 30, 30, 40);
+  [window_ setNeedsLayout];
+  [window_ layoutIfNeeded];
+  EXPECT_GT(call_count, 0);
+
+  // Resizing while preserving `center` should also notify (`bounds` changed).
+  call_count = 0;
+  view_.bounds = CGRectMake(0, 0, 50, 60);
+  [window_ setNeedsLayout];
+  [window_ layoutIfNeeded];
+  EXPECT_GT(call_count, 0);
+}
+
+// Checks that a layout matching a new mirror view's default geometry still
+// notifies when it differs from the frame reported on window insertion.
+TEST_F(UIViewWindowCoordinatesTest,
+       NotifiesWhenLayoutMatchesInitialMirrorGeometry) {
+  CGRect initial_rect = CGRectMake(10, 20, 30, 40);
+  view_.frame = initial_rect;
+  [window_ addSubview:view_];
+  view_.cr_forcesSynchronousLayoutUpdates = YES;
+  __block CGRect last_frame = CGRectNull;
+  view_.cr_onWindowCoordinatesChanged = ^(UIView* view) {
+    last_frame = [view convertRect:view.bounds toView:nil];
+  };
+  ASSERT_TRUE(CGRectEqualToRect(last_frame, initial_rect));
+
+  // Collapsing the view to `.zero` before the first layout pass matches a new
+  // mirror view's default geometry.
+  view_.frame = CGRectZero;
+  [window_ layoutIfNeeded];
+  EXPECT_TRUE(CGRectEqualToRect(last_frame, CGRectZero));
+}

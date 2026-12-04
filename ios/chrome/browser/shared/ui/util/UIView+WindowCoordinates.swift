@@ -120,6 +120,11 @@ extension UIView {
     }
 
     let mirrorViewInWindow = self.mirrorViewInWindow ?? NotifyingView()
+    // Seed with the frame observers receive synchronously on window insertion,
+    // so the unchanged-geometry guards in `NotifyingView` only skip layouts
+    // matching what observers last saw.
+    mirrorViewInWindow.onLayoutChanged = nil
+    mirrorViewInWindow.frame = convert(bounds, to: window)
     mirrorViewInWindow.backgroundColor = .clear
     mirrorViewInWindow.isUserInteractionEnabled = false
     mirrorViewInWindow.translatesAutoresizingMaskIntoConstraints = false
@@ -177,13 +182,17 @@ extension UIView {
 
     override var bounds: CGRect {
       didSet {
-        onLayoutChanged?(self)
+        if bounds != oldValue {
+          onLayoutChanged?(self)
+        }
       }
     }
 
     override var center: CGPoint {
       didSet {
-        onLayoutChanged?(self)
+        if center != oldValue {
+          onLayoutChanged?(self)
+        }
       }
     }
   }

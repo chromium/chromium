@@ -33,24 +33,30 @@ public class LayoutGuideCenter: NSObject {
   public func reference(
     view referenceView: UIView?, under name: String, forcesSynchronousLayoutUpdates: Bool
   ) {
-    let oldReferenceView = referencedView(under: name)
-    // Early return if `referenceView` is already set.
-    if referenceView == oldReferenceView {
+    let oldReferenceView = referenceViews.object(forKey: name as NSString)
+    // Early return if `referenceView` is already set. `nil` always falls through
+    // so that dereferencing a deallocated local override falls back to `parent`.
+    if let referenceView, referenceView === oldReferenceView {
+      referenceView.cr_forcesSynchronousLayoutUpdates = forcesSynchronousLayoutUpdates
       return
     }
-    oldReferenceView?.cr_forcesSynchronousLayoutUpdates = false
-    oldReferenceView?.cr_onWindowCoordinatesChanged = nil
-    if let referenceView = referenceView {
+    let wasObserving = observedGuideNames.remove(name) != nil
+    if let oldReferenceView {
+      oldReferenceView.cr_forcesSynchronousLayoutUpdates = false
+      if wasObserving {
+        oldReferenceView.cr_onWindowCoordinatesChanged = nil
+      }
+    }
+    if let referenceView {
       referenceViews.setObject(referenceView, forKey: name as NSString)
+      referenceView.cr_forcesSynchronousLayoutUpdates = forcesSynchronousLayoutUpdates
+      if hasActiveGuides(named: name) {
+        attachObservation(to: referenceView, named: name)
+      }
     } else {
       referenceViews.removeObject(forKey: name as NSString)
-    }
-    updateGuides(named: name)
-    referenceView?.cr_forcesSynchronousLayoutUpdates = forcesSynchronousLayoutUpdates
-    // Schedule updates to the matching layout guides when the reference view
-    // moves in its window.
-    referenceView?.cr_onWindowCoordinatesChanged = { [weak self] _ in
-      self?.updateGuides(named: name)
+      // Dereferencing a local override may fall back to `parent`.
+      updateGuides(named: name)
     }
   }
 
@@ -90,8 +96,8 @@ public class LayoutGuideCenter: NSObject {
   @objc(makeLayoutGuideNamed:)
   public func makeLayoutGuide(named name: String) -> UILayoutGuide {
     let layoutGuide = FrameLayoutGuide()
-    layoutGuide.onDidMoveToWindow = { [weak self] _ in
-      self?.updateGuides(named: name)
+    layoutGuide.onDidMoveToWindow = { [weak self] guide in
+      self?.guideDidMoveToWindow(guide, named: name)
     }
     // Keep a weak reference to the layout guide.
     if layoutGuides[name] == nil {
@@ -107,6 +113,62 @@ public class LayoutGuideCenter: NSObject {
   private var referenceViews = NSMapTable<NSString, UIView>.strongToWeakObjects()
   /// Weakly stores the layout guides.
   private var layoutGuides = [String: NSHashTable<FrameLayoutGuide>]()
+  /// Guide names for which this center currently owns window coordinate observation
+  /// on its locally referenced view.
+  private var observedGuideNames = Set<String>()
+
+  /// Returns whether any live layout guide for `name` is attached to a view in a window.
+  private func hasActiveGuides(named name: String) -> Bool {
+    layoutGuides[name]?.allObjects.contains { $0.owningView?.window != nil } ?? false
+  }
+
+  /// Attaches window coordinate observation on `referenceView` for `name`.
+  private func attachObservation(to referenceView: UIView, named name: String) {
+    observedGuideNames.insert(name)
+    // Setting `cr_onWindowCoordinatesChanged` synchronously invokes the closure
+    // when `referenceView` is already in a window.
+    referenceView.cr_onWindowCoordinatesChanged = { [weak self] _ in
+      self?.updateGuides(named: name)
+    }
+  }
+
+  /// Detaches window coordinate observation for `name` if this center owns it
+  /// and no live layout guides for `name` remain in a window.
+  private func detachObservationIfNeeded(for name: String) {
+    guard observedGuideNames.contains(name), !hasActiveGuides(named: name) else {
+      return
+    }
+    observedGuideNames.remove(name)
+    referenceViews.object(forKey: name as NSString)?.cr_onWindowCoordinatesChanged = nil
+  }
+
+  /// Reconciles window observation and guide frames when `guide`'s owning view
+  /// moves to or from a window.
+  private func guideDidMoveToWindow(_ guide: UILayoutGuide, named name: String) {
+    guard guide.owningView?.window != nil else {
+      guard observedGuideNames.contains(name) else {
+        return
+      }
+      if guide.owningView == nil {
+        detachObservationIfNeeded(for: name)
+      } else {
+        // Defer teardown when the owning view leaves its window so synchronous
+        // UIKit snapshot round-trips (window -> cover -> nil -> window,
+        // crbug.com/573438871) preserve the mirror view instance.
+        DispatchQueue.main.async { [weak self] in
+          self?.detachObservationIfNeeded(for: name)
+        }
+      }
+      return
+    }
+    if let referenceView = referenceViews.object(forKey: name as NSString),
+      !observedGuideNames.contains(name)
+    {
+      attachObservation(to: referenceView, named: name)
+    } else {
+      updateGuides(named: name)
+    }
+  }
 
   /// Updates all available guides for the given `name`.
   private func updateGuides(named name: String) {
