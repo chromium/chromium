@@ -236,8 +236,6 @@ base::DictValue BuildLoadTimeData(Profile* profile,
       ntp_realbox::IsNtpRealboxNextEnabled(profile) &&
       base::FeatureList::IsEnabled(ntp_features::kNtpNextFeatures);
   dict.Set("ntpNextFeaturesEnabled", ntp_next_features_enabled);
-  dict.Set("ntpNextShowDismissalUIEnabled",
-           ntp_features::kNtpNextShowDismissalUIParam.Get());
   dict.Set("oneGoogleBarEnabled",
            base::FeatureList::IsEnabled(ntp_features::kNtpOneGoogleBar));
   dict.Set("shortcutsEnabled",

@@ -44,11 +44,6 @@ export function getHtml(this: ActionChipsElement) {
                 </span>
               ` : ''}
             </div>
-            ${this.showDismissalUI_ ? html`
-              <cr-icon-button class="chip-remove-button" data-index="${index}"
-                  @click="${this.onRemoveClick_}">
-              </cr-icon-button>
-            ` : nothing}
           </button>
         </div>
       `)}
