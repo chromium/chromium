@@ -480,10 +480,15 @@ class AppInstallControllerImpl : public AppInstallController,
   // Registers the app and installs it with the offline installer that
   // `install_info` describes. If the OS doesn't meet
   // `install_info.requirements`, fails the install with an "OS not supported"
-  // message instead. `install_info.install_data` is the install data from the
+  // message instead, and if `install_info` has no installer, fails it with an
+  // install error. `install_info.install_data` is the install data from the
   // app args, if any, else the manifest's.
   void DoInstallAppOffline(OfflineInstallInfo install_info);
   void HandleOsNotSupported();
+
+  // Fails the install because the offline install has no installer.
+  void HandleInstallerNotFound();
+
   void InstallComplete(UpdateService::Result result);
 
   // Returns the thread id of the thread which owns the progress window.
@@ -724,6 +729,11 @@ void AppInstallControllerImpl::DoInstallAppOffline(
     return;
   }
 
+  if (install_info.installer_path.empty()) {
+    HandleInstallerNotFound();
+    return;
+  }
+
   base::DictValue install_settings_dict;
   install_settings_dict.Set(kInstallerVersion, install_info.installer_version);
 
@@ -806,6 +816,22 @@ void AppInstallControllerImpl::DoInstallAppOffline(
 void AppInstallControllerImpl::HandleOsNotSupported() {
   observer_completion_info_ = MakeOsNotSupportedCompletionInfo(
       app_id_, base::UTF8ToWide(GetTagLanguage()));
+  InstallComplete(UpdateService::Result::kInstallFailed);
+}
+
+void AppInstallControllerImpl::HandleInstallerNotFound() {
+  VLOG(1) << "No offline installer for " << app_id_;
+  UpdateService::UpdateState update_state;
+  update_state.app_id = app_id_;
+  update_state.state = UpdateService::UpdateState::State::kUpdateError;
+  update_state.error_category = UpdateService::ErrorCategory::kInstall;
+  // These are the codes that the updater reports when an update response
+  // doesn't name an installer.
+  update_state.error_code = GOOPDATEINSTALL_E_FILENAME_INVALID;
+  update_state.extra_code1 = kErrorMissingInstallParams;
+  observer_completion_info_ =
+      HandleInstallResult(update_state, /*is_app_installed=*/false,
+                          base::UTF8ToWide(GetTagLanguage()));
   InstallComplete(UpdateService::Result::kInstallFailed);
 }
 
