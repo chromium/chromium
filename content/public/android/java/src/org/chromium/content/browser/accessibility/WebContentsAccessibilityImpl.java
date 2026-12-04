@@ -1382,10 +1382,15 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
         // ArrayMaps of objects, but ArrayMap is sorted by hash code, and hash codes of equal
         // objects should be equal in the same program run).
         Parcel aParcel = Parcel.obtain();
-        a.unwrap().writeToParcel(aParcel, 0);
         Parcel bParcel = Parcel.obtain();
-        b.unwrap().writeToParcel(bParcel, 0);
-        return Arrays.equals(aParcel.marshall(), bParcel.marshall());
+        try {
+            a.unwrap().writeToParcel(aParcel, 0);
+            b.unwrap().writeToParcel(bParcel, 0);
+            return Arrays.equals(aParcel.marshall(), bParcel.marshall());
+        } finally {
+            bParcel.recycle();
+            aParcel.recycle();
+        }
     }
 
     // TODO(crbug.com/485227837): Remove experiment's methods
