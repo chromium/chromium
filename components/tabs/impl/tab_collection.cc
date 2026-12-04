@@ -35,7 +35,7 @@ TabCollection::TabIterator::TabIterator(TabInterface* tab)
   cur_ = tab;
 
   std::vector<Frame> tmp_stack;
-  ChildPtr last_child_ptr{tab};
+  std::variant<const TabInterface*, const TabCollection*> last_child_ptr{tab};
   const TabCollection* current_parent = tab->GetParentCollection();
 
   // We should only iterate on tabs that are in a collection hierarchy.
@@ -49,19 +49,18 @@ TabCollection::TabIterator::TabIterator(TabInterface* tab)
 
     for (; it != frame_children.cend(); ++it) {
       const Child& p = *it;
-      if (std::holds_alternative<DanglingUntriagedTabInterface>(
-              last_child_ptr)) {
+      if (const auto* tab_ptr_variant =
+              std::get_if<const TabInterface*>(&last_child_ptr)) {
         if (auto* tab_ptr = std::get_if<ScopedTab>(&p)) {
-          if (tab_ptr->get() ==
-              std::get<DanglingUntriagedTabInterface>(last_child_ptr)) {
+          if (tab_ptr->get() == *tab_ptr_variant) {
             break;
           }
         }
-      } else if (std::holds_alternative<DanglingUntriagedTabCollection>(
-                     last_child_ptr)) {
+      } else {
+        const TabCollection* collection_ptr =
+            std::get<const TabCollection*>(last_child_ptr);
         if (auto col_ptr = std::get_if<std::unique_ptr<TabCollection>>(&p)) {
-          if (col_ptr->get() ==
-              std::get<DanglingUntriagedTabCollection>(last_child_ptr)) {
+          if (col_ptr->get() == collection_ptr) {
             break;
           }
         }
@@ -74,7 +73,7 @@ TabCollection::TabIterator::TabIterator(TabInterface* tab)
     // The index should point to the item *after* the one we just found.
     tmp_stack.emplace_back(current_parent, found_index + 1);
 
-    last_child_ptr = const_cast<TabCollection*>(current_parent);
+    last_child_ptr = current_parent;
     current_parent = current_parent->GetParentCollection();
   } while (current_parent != nullptr);
 

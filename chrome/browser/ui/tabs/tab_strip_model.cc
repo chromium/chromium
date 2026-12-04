@@ -6629,25 +6629,21 @@ void TabStripModel::GroupCloseStopped(const tab_groups::TabGroupId& group) {
 }
 
 std::optional<int> TabStripModel::DetermineNewSelectedIndex(
-    std::variant<tabs::DanglingUntriagedTabInterface,
-                 tabs::DanglingUntriagedTabCollection> tab_or_collection)
-    const {
+    tabs::ChildPtr tab_or_collection) const {
   int start_index;
   int block_size;
 
-  if (std::holds_alternative<tabs::DanglingUntriagedTabInterface>(
-          tab_or_collection)) {
+  if (std::holds_alternative<tabs::TabInterface*>(tab_or_collection)) {
     if (count() == 1) {
       return std::nullopt;
     }
 
-    tabs::TabInterface* tab =
-        std::get<tabs::DanglingUntriagedTabInterface>(tab_or_collection);
+    tabs::TabInterface* tab = std::get<tabs::TabInterface*>(tab_or_collection);
     start_index = GetIndexOfTab(tab);
     block_size = 1;
   } else {
     tabs::TabCollection* collection =
-        std::get<tabs::DanglingUntriagedTabCollection>(tab_or_collection);
+        std::get<tabs::TabCollection*>(tab_or_collection);
 
     if (count() == static_cast<int>(collection->TabCountRecursive())) {
       return std::nullopt;
@@ -6715,14 +6711,13 @@ std::optional<int> TabStripModel::DetermineNewSelectedIndex(
     // the block itself was collapsed in that case, so only the focus
     // restriction applies here.
     const tabs::TabCollection* parent_collection_detached_object = nullptr;
-    if (std::holds_alternative<tabs::DanglingUntriagedTabInterface>(
-            tab_or_collection)) {
+    if (std::holds_alternative<tabs::TabInterface*>(tab_or_collection)) {
       tabs::TabInterface* tab =
-          std::get<tabs::DanglingUntriagedTabInterface>(tab_or_collection);
+          std::get<tabs::TabInterface*>(tab_or_collection);
       parent_collection_detached_object = tab->GetParentCollection();
     } else {
       tabs::TabCollection* collection =
-          std::get<tabs::DanglingUntriagedTabCollection>(tab_or_collection);
+          std::get<tabs::TabCollection*>(tab_or_collection);
       parent_collection_detached_object = collection->GetParentCollection();
     }
 
