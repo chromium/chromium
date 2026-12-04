@@ -165,6 +165,10 @@ class ManifestAssetManager : public UsageTracker::Observer,
   // Refreshes all solutions for the current factory, if any.
   void RefreshSolutions();
 
+  // Ensures disk space status is fresh and registrations are updated before
+  // running `on_complete`.
+  void EnsureDiskSpaceEvaluated(base::OnceClosure on_complete);
+
   // Returns a list of assets for the broker state info.
   std::vector<mojom::BrokerAssetInfoPtr> GetBrokerAssets() const;
 

@@ -58,6 +58,7 @@ class ManifestSolutionFactory {
     kUninitialized,
     kNotDownloaded,
     kDownloading,
+    kInsufficientDiskSpace,
     kFailed,
   };
   struct AssetInfo {
@@ -132,6 +133,7 @@ class ManifestSolutionFactory {
   // Notifies the factory of a change in an asset's state.
   // This will may cause the factory to emit new Solutions.
   void UpdateAssetState(const std::string& asset_id, AssetState new_state);
+  bool IsAssetInitialized(const std::string& asset_id) const;
   void UpdateFreeDiskSpace(std::optional<base::ByteSize> free_disk_space);
 
   // Flush all use cases and emit new solutions for any that are now available.

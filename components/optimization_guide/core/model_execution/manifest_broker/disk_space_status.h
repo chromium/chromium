@@ -11,6 +11,7 @@
 #include "base/byte_size.h"
 #include "base/feature_list.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
@@ -53,7 +54,9 @@ bool IsFreeDiskSpaceTooLowForOnDeviceModelCachesBuild(
 // evaluation callbacks.
 class DiskSpaceStatus {
  public:
-  explicit DiskSpaceStatus(const ManifestMonitorDelegate& delegate);
+  explicit DiskSpaceStatus(
+      const ManifestMonitorDelegate& delegate,
+      base::RepeatingClosure on_refreshed = base::DoNothing());
   ~DiskSpaceStatus();
 
   DiskSpaceStatus(const DiskSpaceStatus&) = delete;
@@ -62,8 +65,8 @@ class DiskSpaceStatus {
   // Ensures the disk space status is fresh. If already fresh, invokes
   // `on_complete` (if non-null) immediately. Otherwise, starts an evaluation
   // via `delegate_` (if one is not already pending) and queues `on_complete` to
-  // run once the evaluation completes.
-  void EnsureEvaluated(base::OnceClosure on_complete);
+  // run after `on_refreshed_` once the evaluation completes.
+  void EnsureEvaluated(base::OnceClosure on_complete = base::OnceClosure());
 
   bool IsFresh() const;
   bool IsEvaluationPending() const { return evaluation_pending_; }
@@ -74,6 +77,7 @@ class DiskSpaceStatus {
   void OnDiskSpaceEvaluated(std::optional<base::ByteSize> free_space);
 
   const raw_ref<const ManifestMonitorDelegate> delegate_;
+  base::RepeatingClosure on_refreshed_;
   std::optional<base::ByteSize> free_space_;
   base::Time last_evaluated_;
   bool evaluation_pending_ = false;

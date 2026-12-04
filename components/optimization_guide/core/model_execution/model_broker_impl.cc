@@ -7,6 +7,8 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/strings/to_string.h"
 #include "base/trace_event/trace_event.h"
 #include "components/optimization_guide/core/model_execution/on_device_capability.h"
@@ -22,11 +24,13 @@ namespace optimization_guide {
 ModelBrokerImpl::ModelBrokerImpl(
     UsageTracker& usage_tracker,
     EnsureInitCallback ensure_init_callback,
-    AddDownloadProgressObserverCallback add_download_progress_observer_callback)
+    AddDownloadProgressObserverCallback add_download_progress_observer_callback,
+    RefreshCallback refresh_callback)
     : usage_tracker_(usage_tracker),
       ensure_init_callback_(std::move(ensure_init_callback)),
       add_download_progress_observer_callback_(
-          std::move(add_download_progress_observer_callback)) {}
+          std::move(add_download_progress_observer_callback)),
+      refresh_callback_(std::move(refresh_callback)) {}
 
 ModelBrokerImpl::~ModelBrokerImpl() {
   TRACE_EVENT("optimization_guide", "ModelBrokerImpl::BindBroker",
@@ -64,6 +68,23 @@ void ModelBrokerImpl::SubscribeInternal(
     std::move(bad_message_callback).Run("Unsupported use case");
     return;
   }
+  auto& provider = GetSolutionProvider(use_case);
+  const bool has_valid_solution = provider.solution().has_value() &&
+                                  provider.solution().value() &&
+                                  provider.solution().value()->IsValid();
+  if (!refresh_callback_ || has_valid_solution) {
+    provider.AddSubscriber(std::move(subscriber), capabilities);
+    return;
+  }
+  refresh_callback_.Run(base::BindOnce(&ModelBrokerImpl::FinishSubscribe,
+                                       weak_ptr_factory_.GetWeakPtr(), use_case,
+                                       std::move(subscriber), capabilities));
+}
+
+void ModelBrokerImpl::FinishSubscribe(
+    const std::string& use_case,
+    mojo::PendingRemote<mojom::ModelSubscriber> subscriber,
+    const on_device_model::Capabilities& capabilities) {
   GetSolutionProvider(use_case).AddSubscriber(std::move(subscriber),
                                               capabilities);
 }
@@ -110,6 +131,9 @@ void ModelBrokerImpl::RequestAssetsForInternal(
   }
   usage_tracker_->RaisePriority(use_case,
                                 UsageTracker::Priority::kUserBlocking);
+  if (refresh_callback_) {
+    refresh_callback_.Run(base::DoNothing());
+  }
 }
 
 ModelBrokerImpl::SolutionProvider& ModelBrokerImpl::GetSolutionProvider(

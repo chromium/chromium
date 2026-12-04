@@ -518,6 +518,45 @@ TEST_F(ManifestBrokerStateTest,
   EXPECT_EQ(obs.reason_, OnDeviceModelEligibilityReason::kSuccess);
 }
 
+TEST_F(ManifestBrokerStateTest,
+       InsufficientDiskSpaceBetween5And20GiBAndRecoveryViaStartSession) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  fake_.component_state().SetFreeDiskSpace(base::GiB(15));
+  fake_.Startup();
+
+  base::test::TestFuture<OnDeviceModelEligibilityReason> eligibility_future;
+  fake_.state().GetOnDeviceModelEligibilityAsync(
+      mojom::OnDeviceFeature::kTest, {}, eligibility_future.GetCallback());
+  EXPECT_EQ(eligibility_future.Get(),
+            OnDeviceModelEligibilityReason::kInsufficientDiskSpace);
+
+  // StartSession fails while disk space is < 20 GiB, but records usage.
+  EXPECT_FALSE(
+      fake_.state().StartSession(mojom::OnDeviceFeature::kTest, {}, nullptr));
+  EXPECT_FALSE(fake_.component_state().IsRegistered(
+      {"model_A_key", base::Version("1.0.0.0")}));
+
+  // Once disk space recovers to >= 20 GiB after the freshness TTL, calling
+  // StartSession again re-evaluates disk space even though priority was already
+  // kUserBlocking, triggering registration and installation.
+  fake_.component_state().SetFreeDiskSpace(base::GiB(25));
+  task_environment_.FastForwardBy(base::Seconds(11));
+
+  TestOnDeviceModelAvailabilityObserver obs(mojom::OnDeviceFeature::kTest);
+  fake_.state().AddOnDeviceModelAvailabilityChangeObserver(
+      mojom::OnDeviceFeature::kTest, &obs);
+  EXPECT_FALSE(
+      fake_.state().StartSession(mojom::OnDeviceFeature::kTest, {}, nullptr));
+
+  EXPECT_TRUE(fake_.component_state().WaitForRegistration(
+      {"model_A_key", base::Version("1.0.0.0")}));
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return obs.reason_ == OnDeviceModelEligibilityReason::kSuccess;
+  }));
+  EXPECT_TRUE(
+      fake_.state().StartSession(mojom::OnDeviceFeature::kTest, {}, nullptr));
+}
+
 TEST_F(ManifestBrokerStateTest, EnsureInitializationBypassesBestEffortFence) {
   ScenarioBuilder::MinimalTestScenario(fake_.component_state());
   ASSERT_TRUE(fake_.WarmupPrefsAndAssets());

@@ -445,6 +445,13 @@ void ManifestSolutionFactory::OnAssetStateUpdated(bool is_initial_state) {
   }
 }
 
+bool ManifestSolutionFactory::IsAssetInitialized(
+    const std::string& asset_id) const {
+  auto it = assets_.find(asset_id);
+  return it != assets_.end() &&
+         it->second != base::unexpected(AssetUnavailableReason::kUninitialized);
+}
+
 void ManifestSolutionFactory::UnloadAsset(const std::string& asset_id) {
   // Reset all objects that depend on the asset.
   for (const auto& [model_id, recipe] : manifest_.GetRecipes().base_models()) {
@@ -744,6 +751,7 @@ ManifestSolutionFactory::CreateSolutionForUseCase(
   }
   // Check that all assets are available.
   bool has_unavailable_asset = false;
+  bool has_insufficient_disk_space_asset = false;
   for (const auto& asset : *required_assets) {
     const AssetState& state = assets_.at(asset);
     if (state.has_value()) {
@@ -753,12 +761,19 @@ ManifestSolutionFactory::CreateSolutionForUseCase(
       return base::unexpected(
           OnDeviceModelEligibilityReason::kModelAdaptationNotAvailable);
     }
+    if (state.error() == AssetUnavailableReason::kInsufficientDiskSpace) {
+      has_insufficient_disk_space_asset = true;
+    }
     has_unavailable_asset = true;
   }
   const proto::UseCaseConfig& use_case =
       manifest_.GetDeviceCategoryConfig().use_cases().at(use_case_name);
 
   if (has_unavailable_asset) {
+    if (has_insufficient_disk_space_asset) {
+      return base::unexpected(
+          OnDeviceModelEligibilityReason::kInsufficientDiskSpace);
+    }
     if (usage_tracker_->GetPriority(use_case_name) <
         UsageTracker::Priority::kBestEffort) {
       return base::unexpected(

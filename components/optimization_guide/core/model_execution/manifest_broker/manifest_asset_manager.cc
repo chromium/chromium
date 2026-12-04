@@ -294,7 +294,10 @@ ManifestAssetManager::ManifestAssetManager(
       component_update_service_(component_update_service),
       model_observers_(model_observers),
       ledger_(local_state),
-      disk_space_status_(delegate) {
+      disk_space_status_(
+          delegate,
+          base::BindRepeating(&ManifestAssetManager::OnDiskSpaceEvaluated,
+                              base::Unretained(this))) {
   delegate_->SetAssetManager(weak_ptr_factory_.GetWeakPtr());
 
   // Load persistent state from the ledger immediately on startup.
@@ -513,6 +516,12 @@ void ManifestAssetManager::RefreshSolutions() {
   if (factory_) {
     factory_->UpdateSolutions();
   }
+}
+
+void ManifestAssetManager::EnsureDiskSpaceEvaluated(
+    base::OnceClosure on_complete) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  disk_space_status_.EnsureEvaluated(std::move(on_complete));
 }
 
 void ManifestAssetManager::OnPriorityIncrease(
@@ -821,6 +830,13 @@ bool ManifestAssetManager::ShouldInstallOrRetain(
   // components/component_updater/required_components_controller.h.
   return true;
 #else
+  // TODO(crbug.com/573369512): Also check
+  // `IsFreeDiskSpaceTooLowForOnDeviceModelInstall` (<= 5 GiB) here instead of
+  // in `ManifestMonitor` so that uninstalling due to critically low disk space
+  // still keeps the manifest loaded and reports `kInsufficientDiskSpace`.
+  // TODO(crbug.com/582363115): Reconcile `requested_version()` with actual
+  // installation/download state from `ComponentUpdater` so registered but
+  // uninstalled components do not bypass the install disk-space check.
   return context.requested_version() == component->target_version()
              ? ShouldRetain(context)
              : ShouldRegisterNewVersion(context);
@@ -908,11 +924,7 @@ void ManifestAssetManager::UpdateRegistrations() {
       needs_foreground_evaluation);
   if (needs_disk_evaluation) {
     // Don't do anything yet, just refresh the disk space status.
-    if (!disk_space_status_.IsEvaluationPending()) {
-      disk_space_status_.EnsureEvaluated(
-          base::BindOnce(&ManifestAssetManager::OnDiskSpaceEvaluated,
-                         weak_ptr_factory_.GetWeakPtr()));
-    }
+    disk_space_status_.EnsureEvaluated();
     return;
   }
 
@@ -955,9 +967,15 @@ void ManifestAssetManager::UpdateRegistrations() {
       keys_to_save.push_back(public_key);
       delegate_->RegisterOnDemandComponent(
           public_key, component->target_version(), context.asset_id());
-      // Defer calling NotifyFactory until registration completes (via
-      // InstallerRegistered or OnAssetReady), because the asset may already be
-      // present on disk.
+      // If the asset was already initialized (e.g. previously reported
+      // `kInsufficientDiskSpace`), notify the factory now so the solution
+      // transitions to `kPendingAssets` while registration is in flight.
+      // On initial startup, defer notifying until registration completes (via
+      // `InstallerRegistered()` or `OnAssetReady()`), because the asset may
+      // already be present on disk.
+      if (factory_->IsAssetInitialized(context.asset_id())) {
+        NotifyFactory(public_key, context);
+      }
       continue;
     }
 
@@ -1139,8 +1157,15 @@ void ManifestAssetManager::NotifyFactory(const std::string& public_key,
     // The factory doesn't care about this component.
     return;
   }
-  factory_->UpdateAssetState(context.asset_id(),
-                             context.AsAssetState(component->target_version()));
+  ManifestSolutionFactory::AssetState state =
+      context.AsAssetState(component->target_version());
+  if (!state.has_value() &&
+      context.requested_version() != component->target_version() &&
+      !disk_space_status_.IsSufficientForOnDemandInstall()) {
+    state = base::unexpected(ManifestSolutionFactory::AssetUnavailableReason::
+                                 kInsufficientDiskSpace);
+  }
+  factory_->UpdateAssetState(context.asset_id(), state);
 }
 
 OnDeviceModelControl::ModelStatus ManifestAssetManager::ComputeModelStatus(

@@ -261,6 +261,24 @@ TEST_F(ManifestValidatorTest, ModelValidationDelayed) {
   EXPECT_EQ(GetValidationResult(), OnDeviceModelValidationResult::kSuccess);
 }
 
+// Validation should stay pending if disk space is insufficient at startup and
+// run once disk space recovers and the model installs.
+TEST_F(ManifestValidatorTest, ModelValidationRunsAfterDiskSpaceRecovers) {
+  BuildValidationScenario(fake_.component_state(), {});
+  fake_.component_state().SetFreeDiskSpace(base::GiB(15));
+  fake_.settings().set_execute_result({"matching output"});
+  fake_.Startup();
+  fake_.client().RequestAssetsFor("test");
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(GetValidationResult(), std::nullopt);
+
+  fake_.component_state().SetFreeDiskSpace(base::GiB(25));
+  task_environment_.FastForwardBy(base::Seconds(11));
+  fake_.client().RequestAssetsFor("test");
+  task_environment_.FastForwardUntilNoTasksRemain();
+  EXPECT_EQ(GetValidationResult(), OnDeviceModelValidationResult::kSuccess);
+}
+
 // TODO(crbug.com/504749700): Implement these tests iff we support blocking
 // session creation, or remove them if we just remove that code.
 // ModelValidationBlocksSession

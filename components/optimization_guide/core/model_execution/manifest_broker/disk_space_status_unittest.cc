@@ -60,7 +60,9 @@ TEST(DiskSpaceStatusTest, EvaluatesDeduplicatesAndExpiresAfterTtl) {
   FakeManifestMonitorDelegate delegate;
   std::vector<std::string> events;
 
-  DiskSpaceStatus status(delegate);
+  DiskSpaceStatus status(delegate, base::BindLambdaForTesting([&]() {
+                           events.push_back("refreshed");
+                         }));
 
   EXPECT_FALSE(status.IsFresh());
   EXPECT_FALSE(status.IsEvaluationPending());
@@ -81,7 +83,7 @@ TEST(DiskSpaceStatusTest, EvaluatesDeduplicatesAndExpiresAfterTtl) {
   EXPECT_FALSE(status.IsEvaluationPending());
   EXPECT_TRUE(status.IsSufficientForOnDemandInstall());
   EXPECT_EQ(status.free_space(), base::GiB(25));
-  EXPECT_EQ(events, (std::vector<std::string>{"cb1", "cb2"}));
+  EXPECT_EQ(events, (std::vector<std::string>{"refreshed", "cb1", "cb2"}));
 
   // While fresh (< 10s), EnsureEvaluated() runs immediately without querying
   // the delegate.
@@ -91,9 +93,19 @@ TEST(DiskSpaceStatusTest, EvaluatesDeduplicatesAndExpiresAfterTtl) {
   EXPECT_TRUE(immediate_future.IsReady());
   EXPECT_EQ(delegate.pending_count(), 0u);
 
-  // After the 10s freshness TTL expires, EnsureEvaluated() queries again.
+  // After the 10s freshness TTL expires, EnsureEvaluated() queries again; even
+  // a `std::nullopt` result is treated as fresh for the next 10s window.
   task_environment.FastForwardBy(base::Seconds(11));
   EXPECT_FALSE(status.IsFresh());
+
+  base::test::TestFuture<void> nullopt_future;
+  status.EnsureEvaluated(nullopt_future.GetCallback());
+  EXPECT_EQ(delegate.pending_count(), 1u);
+  delegate.ResolveNext(std::nullopt);
+  EXPECT_TRUE(nullopt_future.IsReady());
+  EXPECT_TRUE(status.IsFresh());
+  EXPECT_FALSE(status.IsSufficientForOnDemandInstall());
+  EXPECT_EQ(status.free_space(), std::nullopt);
 }
 
 TEST(DiskSpaceStatusTest, CachesBuildDiskSpaceCheckDisabled) {
