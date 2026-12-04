@@ -491,6 +491,33 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Cast.Receiver.BindingsConnectDelay" units="ms"
+    expires_after="2027-06-01">
+  <owner>sandv@google.com</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Records the elapsed time between primary main-frame navigation commit and
+    posting the bindings control MessagePort in BindingsMessagePortConnector.
+    Recorded once per connected document when the control port is posted,
+    including (~0ms) when ConnectBindingsAfterDocumentLoad is disabled.
+  </summary>
+</histogram>
+
+<histogram name="Cast.Receiver.BindingsConnectTrigger"
+    enum="CastReceiverBindingsConnectTrigger" expires_after="2027-06-01">
+  <owner>sandv@google.com</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Records which lifecycle event triggered posting the bindings control
+    MessagePort in BindingsMessagePortConnector (feature disabled, already
+    loaded, document onload completed, DidFinishLoad, aborted load, failed load,
+    or safety timeout). Recorded once per connected document when the control
+    port is posted; if multiple terminal load signals arrive while a newer
+    primary main-frame navigation is in flight, only the first signal is latched
+    and recorded.
+  </summary>
+</histogram>
+
 <histogram name="Cast.Sender.RemotePlayback.InitiationLocation"
     enum="RemotePlaybackInitiationLocation" expires_after="2027-08-01">
   <owner>jophba@chromium.org</owner>

@@ -1,0 +1,35 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/config/cast.gni")
+import("//build/config/chrome_build.gni")
+
+if (enable_cast_receiver &&
+    (is_cast_android || (!is_chrome_branded && (is_castos || is_fuchsia)))) {
+  source_set("browser_tests") {
+    testonly = true
+    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+    sources = [ "web_runtime_application_browsertest.cc" ]
+    deps = [
+      "//base",
+      "//base/test:test_support",
+      "//components/cast/message_port",
+      "//components/cast_receiver/browser",
+      "//components/cast_receiver/common",
+      "//components/on_load_script_injector/renderer",
+      "//content/public/browser",
+      "//content/public/common",
+      "//content/public/renderer",
+      "//content/shell:content_shell_lib",
+      "//content/test:browsertest_support",
+      "//content/test:test_support",
+      "//net",
+      "//net:test_support",
+      "//services/network/public/mojom",
+      "//testing/gtest",
+      "//ui/base",
+      "//url",
+    ]
+  }
+}

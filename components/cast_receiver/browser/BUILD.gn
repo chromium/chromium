@@ -67,7 +67,6 @@ if (enable_cast_receiver) {
       "//components/cast/api_bindings:manager",
       "//components/cast/message_port",
       "//components/cast/message_port:blink_message_port_adapter",
-      "//components/cast/message_port:message_port_cast",
       "//components/cast/named_message_port_connector",
       "//components/cast_receiver/common",
       "//components/cast_streaming/common",
@@ -90,7 +89,10 @@ if (enable_cast_receiver) {
       "//ui/events/devices",
       "//url",
     ]
-    friend = [ ":unit_tests" ]
+    friend = [
+      ":unit_tests",
+      "//components/cast_receiver/test:browser_tests",
+    ]
   }
 }
 
@@ -137,11 +139,14 @@ source_set("unit_tests") {
       "//components/cast_streaming/common:conversions",
       "//content/public/browser",
       "//content/test:test_support",
+      "//net",
       "//ui/display:test_support",
       "//ui/events/devices",
       "//ui/events/devices:test_support",
+      "//url",
     ]
     sources += [
+      "bindings_message_port_connector_unittest.cc",
       "streaming_input_capabilities_observer_unittest.cc",
       "streaming_input_observer_unittest.cc",
       "streaming_receiver_channel_unittest.cc",

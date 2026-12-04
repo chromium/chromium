@@ -4,11 +4,12 @@
 
 #include "components/cast_receiver/browser/bindings_manager.h"
 
+#include <utility>
+
 #include "base/functional/bind.h"
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
-#include "components/cast/message_port/blink_message_port_adapter.h"
-#include "components/cast/message_port/platform_message_port.h"
+#include "components/cast/message_port/message_port.h"
 #include "components/cast_receiver/browser/public/message_port_service.h"
 
 namespace cast_receiver {
@@ -54,12 +55,10 @@ BindingsManager::GetAllBindings() {
   return bindings_vector;
 }
 
-void BindingsManager::Connect(const std::string& port_name,
-                              blink::MessagePortDescriptor port) {
-  message_port_service_->ConnectToPortAsync(
-      port_name,
-      cast_api_bindings::BlinkMessagePortAdapter::ToClientPlatformMessagePort(
-          blink::WebMessagePort::Create(std::move(port))));
+void BindingsManager::Connect(
+    const std::string& port_name,
+    std::unique_ptr<cast_api_bindings::MessagePort> port) {
+  message_port_service_->ConnectToPortAsync(port_name, std::move(port));
 }
 
 }  // namespace cast_receiver

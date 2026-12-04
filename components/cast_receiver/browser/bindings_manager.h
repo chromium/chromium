@@ -14,7 +14,10 @@
 #include "components/cast/api_bindings/manager.h"
 #include "components/cast_receiver/browser/bindings_message_port_connector.h"
 #include "components/cast_receiver/common/public/status.h"
-#include "third_party/blink/public/common/messaging/message_port_descriptor.h"
+
+namespace cast_api_bindings {
+class MessagePort;
+}  // namespace cast_api_bindings
 
 namespace cast_receiver {
 
@@ -57,7 +60,7 @@ class BindingsManager final : public cast_api_bindings::Manager,
   // BindingsMessagePortConnector::Client overrides.
   std::vector<ApiBinding> GetAllBindings() override;
   void Connect(const std::string& port_name,
-               blink::MessagePortDescriptor port) override;
+               std::unique_ptr<cast_api_bindings::MessagePort> port) override;
   void OnError() override;
 
   // cast_api_bindings::Manager overrides.

@@ -1,0 +1,16 @@
+include_rules = [
+  "+components/cast_receiver/browser",
+  "+components/cast_receiver/common",
+  "+components/on_load_script_injector/renderer",
+  "+content/public/browser",
+  "+content/public/common",
+  "+content/public/renderer",
+  "+content/public/test",
+  "+content/shell/browser",
+  "+content/shell/renderer",
+  "+net/base",
+  "+net/http",
+  "+net/test",
+  "+services/network/public/mojom",
+  "+ui/base",
+]

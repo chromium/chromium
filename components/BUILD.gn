@@ -1125,6 +1125,11 @@ repack("components_tests_pak") {
     "//components/strings:components_variant_strings",
     "//third_party/libaddressinput:strings",
   ]
+
+  if (enable_cast_receiver) {
+    sources += [ "$root_gen_dir/components/cast/named_message_port_connector/named_message_port_connector_resources.pak" ]
+    deps += [ "//components/cast/named_message_port_connector:resources" ]
+  }
 }
 
 if (is_android) {
@@ -1406,6 +1411,15 @@ if (use_blink) {
         "//components/printing/common:mojo_interfaces",
         "//components/printing/test:test_support",
       ]
+    }
+
+    # WebRuntimeApplicationBrowserTest relies on --single-process to install
+    # OnLoadScriptInjector in the renderer, which BrowserMainLoop disables in
+    # chrome-branded non-Android/iOS builds.
+    if (enable_cast_receiver &&
+        (is_cast_android ||
+         (!is_chrome_branded && (is_castos || is_fuchsia)))) {
+      deps += [ "//components/cast_receiver/test:browser_tests" ]
     }
 
     # No components should depend on Chrome.

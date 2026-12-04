@@ -544,6 +544,20 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="HD or FullHD, with 640x360 and 640x480"/>
 </enum>
 
+<!-- LINT.IfChange(CastReceiverBindingsConnectTrigger) -->
+
+<enum name="CastReceiverBindingsConnectTrigger">
+  <int value="0" label="Feature disabled"/>
+  <int value="1" label="Already loaded"/>
+  <int value="2" label="Document onload completed"/>
+  <int value="3" label="DidFinishLoad"/>
+  <int value="4" label="Aborted load (ERR_ABORTED)"/>
+  <int value="5" label="Timeout"/>
+  <int value="6" label="Failed load (non-ERR_ABORTED)"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/cast_receiver/browser/bindings_message_port_connector.h:CastReceiverBindingsConnectTrigger) -->
+
 <!-- LINT.IfChange(CastStreamingFrameDropReason) -->
 
 <enum name="CastStreamingFrameDropReason">
