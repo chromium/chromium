@@ -170,3 +170,23 @@ TEST_F(DefaultBrowserInstructionsViewControllerTest, AnimationViewTest) {
   EXPECT_FALSE(animationView.hidden);
   EXPECT_EQ(GetDarkAnimationSubview(view), nil);
 }
+
+// Tests that the Default Apps destination animation uses dynamic colors instead
+// of a separate dark mode animation.
+TEST_F(DefaultBrowserInstructionsViewControllerTest,
+       DefaultAppsDestinationAnimationUsesDynamicColors) {
+  DefaultBrowserInstructionsViewController* instructions_view_controller =
+      [[DefaultBrowserInstructionsViewController alloc]
+              initWithDismissButton:YES
+                   hasRemindMeLater:NO
+          useDefaultAppsDestination:YES
+                           hasSteps:NO
+                          titleText:nil];
+  UIView* view = instructions_view_controller.view;
+  ASSERT_NE(instructions_view_controller, nil);
+
+  UIView* animation_view = GetAnimationSubview(view);
+  ASSERT_NE(animation_view, nil);
+  EXPECT_FALSE(animation_view.hidden);
+  EXPECT_EQ(GetDarkAnimationSubview(view), nil);
+}

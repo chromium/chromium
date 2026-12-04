@@ -48,4 +48,25 @@ TEST_F(DefaultBrowserAnimatedScreenViewControllerTest,
             nil);
 }
 
+// Tests that the Default Apps destination animation uses dynamic colors instead
+// of a separate dark mode animation.
+TEST_F(DefaultBrowserAnimatedScreenViewControllerTest,
+       DefaultAppsDestinationAnimationUsesDynamicColors) {
+  if (!IsDefaultAppsDestinationAvailable()) {
+    GTEST_SKIP() << "The Default Apps destination is not available.";
+  }
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kIOSUseDefaultAppsDestinationForPromos);
+
+  UIView* view = LoadView();
+
+  UIView* animation_view = chrome_test_util::FindViewById(
+      view, kDefaultBrowserInstructionsViewAnimationViewId);
+  ASSERT_NE(animation_view, nil);
+  EXPECT_FALSE(animation_view.hidden);
+  EXPECT_EQ(chrome_test_util::FindViewById(
+                view, kDefaultBrowserInstructionsViewDarkAnimationViewId),
+            nil);
+}
+
 }  // namespace

@@ -30,14 +30,10 @@ NSString* const kDefaultBrowserAnimation = @"default_browser_animation";
 NSString* const kDefaultBrowserAnimationRtl = @"default_browser_animation_rtl";
 NSString* const kDefaultBrowserAnimationRtlDarkmode =
     @"default_browser_animation_rtl_darkmode";
-// TODO(crbug.com/458333601): Update the animations to use the dynamically
-// colored Default Browser Lottie.
 NSString* const kDefaultBrowserDefaultAppsAnimation =
     @"default_browser_default_apps_animation";
 NSString* const kDefaultBrowserDefaultAppsAnimationRtl =
     @"default_browser_default_apps_animation_rtl";
-NSString* const kDefaultBrowserDefaultAppsAnimationDarkmode =
-    @"default_browser_default_apps_animation_darkmode";
 NSString* const kDefaultBrowserDefaultAppsAnimationRtlDarkmode =
     @"default_browser_default_apps_animation_rtl_darkmode";
 
@@ -51,6 +47,7 @@ NSString* const kDefaultBrowserInstructionsViewDarkAnimationViewId =
 NSString* const kBrowserAppKeypath = @"IDS_BROWSER_APP";
 NSString* const kDefaultBrowserAppKeypath = @"IDS_DEFAULT_BROWSER_APP";
 NSString* const kChromeKeypath = @"IDS_CHROME";
+NSString* const kChromeSecondaryKeypath = @"IDS_CHROME_SECONDARY";
 
 // Spacing for the content stack view.
 const CGFloat kStackViewSpacing = 10;
@@ -63,7 +60,9 @@ NSDictionary<NSString*, UIColor*>* ColorProvider() {
   return @{
     kBlueColor : [UIColor colorNamed:kBlueColor],
     kBlue600Color : [UIColor colorNamed:kBlue600Color],
+    kBlue700Color : [UIColor colorNamed:kBlue700Color],
     kGrey200Color : [UIColor colorNamed:kGrey200Color],
+    kGrey300Color : [UIColor colorNamed:kGrey300Color],
     kPrimaryBackgroundColor : [UIColor colorNamed:kPrimaryBackgroundColor],
     kSecondaryBackgroundColor : [UIColor colorNamed:kSecondaryBackgroundColor],
     kDarkerScrimBackgroundColor :
@@ -74,7 +73,9 @@ NSDictionary<NSString*, UIColor*>* ColorProvider() {
     kLensOverlayConsentDialogAnimationPlayerButtonColor : [[UIColor
         colorNamed:kLensOverlayConsentDialogAnimationPlayerButtonColor]
         colorWithAlphaComponent:1.0],
+    kBrowserAppKeypath : [UIColor colorNamed:kTextPrimaryColor],
     kChromeKeypath : [UIColor colorNamed:kTextPrimaryColor],
+    kChromeSecondaryKeypath : [UIColor colorNamed:kTextSecondaryColor],
     kDefaultBrowserAppKeypath : [UIColor colorNamed:kTextPrimaryColor],
   };
 }
@@ -204,7 +205,6 @@ NSDictionary<NSString*, UIColor*>* ColorProvider() {
           kDefaultBrowserDefaultAppsAnimationRtlDarkmode;
     } else {
       animationAssetName = kDefaultBrowserDefaultAppsAnimation;
-      animationAssetNameDarkMode = kDefaultBrowserDefaultAppsAnimationDarkmode;
     }
   } else {
     if (base::i18n::IsRTL()) {
@@ -231,7 +231,8 @@ NSDictionary<NSString*, UIColor*>* ColorProvider() {
         l10n_util::GetNSString(IDS_IOS_DEFAULT_BROWSER_VIDEO_PROMO_BROWSER_APP),
     kDefaultBrowserAppKeypath : l10n_util::GetNSString(
         IDS_IOS_DEFAULT_BROWSER_VIDEO_PROMO_DEFAULT_BROWSER_APP),
-    kChromeKeypath : l10n_util::GetNSString(IDS_IOS_SHORT_PRODUCT_NAME)
+    kChromeKeypath : l10n_util::GetNSString(IDS_IOS_SHORT_PRODUCT_NAME),
+    kChromeSecondaryKeypath : l10n_util::GetNSString(IDS_IOS_SHORT_PRODUCT_NAME)
   };
   [_animationViewWrapper setDictionaryTextProvider:textProvider];
   [_animationViewWrapperDarkMode setDictionaryTextProvider:textProvider];

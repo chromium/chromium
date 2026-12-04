@@ -258,6 +258,8 @@ NSDictionary<NSString*, UIColor*>* DefaultBrowserColorProvider() {
         [UIColor colorNamed:kGroupedSecondaryBackgroundColor],
     kSecondaryBackgroundColor : [UIColor colorNamed:kSecondaryBackgroundColor],
     kBlue600Color : [UIColor colorNamed:kBlue600Color],
+    kBlue700Color : [UIColor colorNamed:kBlue700Color],
+    kGrey300Color : [UIColor colorNamed:kGrey300Color],
     kPrimaryBackgroundColor : [UIColor colorNamed:kPrimaryBackgroundColor],
     kDarkerScrimBackgroundColor :
         [UIColor colorNamed:kDarkerScrimBackgroundColor],
@@ -267,6 +269,7 @@ NSDictionary<NSString*, UIColor*>* DefaultBrowserColorProvider() {
     kLensOverlayConsentDialogAnimationPlayerButtonColor : [[UIColor
         colorNamed:kLensOverlayConsentDialogAnimationPlayerButtonColor]
         colorWithAlphaComponent:1.0],
+    @"IDS_BROWSER_APP" : [UIColor colorNamed:kTextPrimaryColor],
     @"IDS_CHROME" : [UIColor colorNamed:kTextPrimaryColor],
     @"IDS_CHROME_SECONDARY" : [UIColor colorNamed:kTextSecondaryColor],
     @"IDS_DEFAULT_BROWSER_APP" : [UIColor colorNamed:kTextPrimaryColor],
@@ -282,8 +285,6 @@ NSArray<LottieCatalogItem*>* DefaultBrowserItems() {
          @"default_browser_animation_darkmode",
          @"default_browser_animation_rtl",
          @"default_browser_animation_rtl_darkmode",
-         @"default_browser_default_apps_animation",
-         @"default_browser_default_apps_animation_darkmode",
          @"default_browser_default_apps_animation_rtl",
          @"default_browser_default_apps_animation_rtl_darkmode"
        ]) {
@@ -293,7 +294,8 @@ NSArray<LottieCatalogItem*>* DefaultBrowserItems() {
   // These animations use dynamic colors.
   for (NSString* name in @[
          @"default_browser_animation", @"default_browser_animation_ipad",
-         @"default_browser_animation_rtl_ipad"
+         @"default_browser_animation_rtl_ipad",
+         @"default_browser_default_apps_animation"
        ]) {
     LottieCatalogItem* item = CatalogItemWithBackground(
         name, kDefaultBrowserFeature, backgroundColor);

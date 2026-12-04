@@ -29,8 +29,6 @@ NSString* const kDefaultBrowserDefaultAppsAnimation =
     @"default_browser_default_apps_animation";
 NSString* const kDefaultBrowserDefaultAppsAnimationRtl =
     @"default_browser_default_apps_animation_rtl";
-NSString* const kDefaultBrowserDefaultAppsAnimationDarkmode =
-    @"default_browser_default_apps_animation_darkmode";
 NSString* const kDefaultBrowserDefaultAppsAnimationRtlDarkmode =
     @"default_browser_default_apps_animation_rtl_darkmode";
 NSString* const kDefaultBrowserAnimationIpad =
@@ -64,16 +62,14 @@ NSString* AnimationAssetName(BOOL useDefaultAppsDestination) {
 // Returns the animation name in dark mode, or nil if the animation uses dynamic
 // colors instead of a separate dark mode asset.
 NSString* AnimationAssetNameDarkmode(BOOL useDefaultAppsDestination) {
-  if (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET) {
+  if (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET ||
+      !base::i18n::IsRTL()) {
     return nil;
   }
 
-  if (useDefaultAppsDestination) {
-    return base::i18n::IsRTL() ? kDefaultBrowserDefaultAppsAnimationRtlDarkmode
-                               : kDefaultBrowserDefaultAppsAnimationDarkmode;
-  }
-
-  return base::i18n::IsRTL() ? kDefaultBrowserAnimationRtlDarkmode : nil;
+  return useDefaultAppsDestination
+             ? kDefaultBrowserDefaultAppsAnimationRtlDarkmode
+             : kDefaultBrowserAnimationRtlDarkmode;
 }
 
 // Returns the color provider for the animations using dynamic colors.
@@ -89,6 +85,8 @@ NSDictionary<NSString*, UIColor*>* ColorProvider() {
         [UIColor colorNamed:kGroupedSecondaryBackgroundColor],
     kSecondaryBackgroundColor : [UIColor colorNamed:kSecondaryBackgroundColor],
     kBlue600Color : [UIColor colorNamed:kBlue600Color],
+    kBlue700Color : [UIColor colorNamed:kBlue700Color],
+    kGrey300Color : [UIColor colorNamed:kGrey300Color],
     kPrimaryBackgroundColor : [UIColor colorNamed:kPrimaryBackgroundColor],
     kDarkerScrimBackgroundColor :
         [UIColor colorNamed:kDarkerScrimBackgroundColor],
@@ -98,6 +96,7 @@ NSDictionary<NSString*, UIColor*>* ColorProvider() {
     kLensOverlayConsentDialogAnimationPlayerButtonColor : [[UIColor
         colorNamed:kLensOverlayConsentDialogAnimationPlayerButtonColor]
         colorWithAlphaComponent:1.0],
+    kBrowserAppKeypath : [UIColor colorNamed:kTextPrimaryColor],
     kChromeKeypath : [UIColor colorNamed:kTextPrimaryColor],
     kChromeSecondaryKeypath : [UIColor colorNamed:kTextSecondaryColor],
     kDefaultBrowserAppKeypath : [UIColor colorNamed:kTextPrimaryColor],

@@ -37,7 +37,6 @@ bundle_data("animation_files") {
     "default_browser_animation_rtl_darkmode_ipad.json",
     "default_browser_animation_rtl_ipad.json",
     "default_browser_default_apps_animation.json",
-    "default_browser_default_apps_animation_darkmode.json",
     "default_browser_default_apps_animation_rtl.json",
     "default_browser_default_apps_animation_rtl_darkmode.json",
   ]
