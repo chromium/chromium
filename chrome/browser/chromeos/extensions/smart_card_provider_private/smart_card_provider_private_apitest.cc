@@ -581,6 +581,65 @@ IN_PROC_BROWSER_TEST_F(SmartCardProviderPrivateApiTest,
   ProviderAPI().SetDisconnectObserverForTesting(base::RepeatingClosure());
 }
 
+// A context whose pipe closes is released without first ending its transactions
+// or disconnecting its connections in the provider.
+IN_PROC_BROWSER_TEST_F(SmartCardProviderPrivateApiTest,
+                       ContextMojoDisconnectionWithActiveTransaction) {
+  LoadFakeProviderExtension({kEstablishContextJs, kConnectJs, kTransactionJs,
+                             R"(
+      function afterEndTransaction(disposition) {}
+
+      chrome.smartCardProviderPrivate.onDisconnectRequested.addListener(
+          function(requestId, scardHandle, disposition) {
+        chrome.smartCardProviderPrivate.reportPlainResult(
+            requestId, "SUCCESS");
+      });
+
+      chrome.smartCardProviderPrivate.onReleaseContextRequested.addListener(
+          function(requestId, scardContext) {
+        chrome.smartCardProviderPrivate.reportReleaseContextResult(
+            requestId, "SUCCESS");
+        chrome.test.notifyPass();
+      });
+    )"});
+
+  EventObserver event_observer;
+  EventRouter* event_router =
+      EventRouterFactory::GetForBrowserContext(profile());
+  event_router->AddObserverForTesting(&event_observer);
+
+  auto [context, connection] = CreateContextAndConnection();
+  ASSERT_TRUE(connection.is_bound());
+
+  base::test::TestFuture<device::mojom::SmartCardTransactionResultPtr>
+      begin_future;
+  connection->BeginTransaction(begin_future.GetCallback());
+  auto begin_result = begin_future.Take();
+  ASSERT_TRUE(begin_result->is_transaction());
+  mojo::AssociatedRemote<device::mojom::SmartCardTransaction> transaction(
+      std::move(begin_result->get_transaction()));
+
+  ResultCatcher result_catcher;
+  context.reset();
+  ASSERT_TRUE(result_catcher.GetNextResult()) << result_catcher.message();
+
+  connection.FlushForTesting();
+  EXPECT_FALSE(connection.is_connected());
+  EXPECT_FALSE(transaction.is_connected());
+
+  EXPECT_EQ(event_observer.GetEventCount(
+                scard_api::OnReleaseContextRequested::kEventName),
+            1u);
+  EXPECT_EQ(event_observer.GetEventCount(
+                scard_api::OnEndTransactionRequested::kEventName),
+            0u);
+  EXPECT_EQ(event_observer.GetEventCount(
+                scard_api::OnDisconnectRequested::kEventName),
+            0u);
+
+  event_router->RemoveObserverForTesting(&event_observer);
+}
+
 // If we receive an scard_context from an unknown request, we should release it
 // automatically to avoid "leaking" it in the provider side.
 IN_PROC_BROWSER_TEST_F(SmartCardProviderPrivateApiTest,
