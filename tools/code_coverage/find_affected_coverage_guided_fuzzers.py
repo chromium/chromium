@@ -5,6 +5,7 @@
 
 import argparse
 import concurrent.futures
+import itertools
 import json
 import logging
 import os
@@ -66,6 +67,10 @@ class FinditCoverage(NamedTuple):
 
   # The commit the report was generated at.
   revision: str
+  # 1-based line numbers with executable code (hit count >= 0), excluding
+  # non-executable lines such as blank lines, comments, preprocessor directives,
+  # and code that isn't compiled.
+  executable_lines: Set[int]
   # Hit count of each line executed at least once, by 1-based line number.
   covered_lines: Dict[int, int]
 
@@ -233,19 +238,29 @@ def map_old_line_to_new(hunks: List[DiffHunk], line: int) -> Optional[int]:
 def map_changed_lines_to_report_lines(
   changed_lines: ChangedLines,
   cl_revision: str,
-  report_revision: str,
+  coverage_report: FinditCoverage,
   file_path: str,
 ) -> Set[int]:
   """Maps the CL's changed lines to line numbers in the coverage report.
 
-  Modified lines map directly; pure insertions map to the lines immediately
-  before and after them. Lines that differ between the CL's parent and the
-  report are skipped.
+  Modified lines map directly to their line numbers in the report (lines that
+  also changed between the report and the CL's parent are skipped).
+
+  Pure insertions have no lines of their own in the report, so we search upward
+  and downward from each insertion for the nearest executable line in each
+  direction, skipping non-executable lines (such as blank lines, comments,
+  preprocessor directives, and code that isn't compiled) and lines changed since
+  the report.
+
+  The search also walks out of uncompiled '#if' blocks, so an insertion inside
+  one can match the code around it (possibly in a neighboring function) and run
+  extra fuzzers. We accept that over missing the fuzzers for an insertion
+  between two such blocks.
 
   Args:
     changed_lines: Changed lines in the CL's parent.
     cl_revision: The CL's commit.
-    report_revision: The commit the coverage report was generated at.
+    coverage_report: The coverage report to map the lines to.
     file_path: Repo-relative path of the file.
 
   Returns:
@@ -253,20 +268,47 @@ def map_changed_lines_to_report_lines(
 
   Raises:
     subprocess.CalledProcessError: If git fails (for example, when the
-      checkout is missing report_revision).
+      checkout is missing the coverage report's commit).
   """
-  # TODO(b/586957271): The report has no coverage data for non-executable lines
-  # such as blank lines and comments, so edits to them (e.g. a comment replaced
-  # by code) and insertions between them look uncovered. Look those up by the
-  # nearest executable lines instead.
-  parent_lines = set(changed_lines.modified)
-  for after in changed_lines.insertions:
-    parent_lines.update((after, after + 1))
-  # An insertion at the top of the file follows line 0, which doesn't exist.
-  parent_lines.discard(0)
-  hunks = get_diff_hunks(cl_revision, report_revision, file_path)
-  report_lines = (map_old_line_to_new(hunks, line) for line in parent_lines)
-  return {line for line in report_lines if line is not None}
+  hunks = get_diff_hunks(cl_revision, coverage_report.revision, file_path)
+  report_lines = {
+    map_old_line_to_new(hunks, line) for line in changed_lines.modified
+  }
+  report_lines.discard(None)
+  if not coverage_report.executable_lines:
+    # The report has no executable lines for insertions to map to.
+    return report_lines
+  last_executable_line = max(coverage_report.executable_lines)
+
+  def find_executable_line_above(start_line: int) -> Optional[int]:
+    for cl_parent_line in range(start_line, 0, -1):
+      report_line = map_old_line_to_new(hunks, cl_parent_line)
+      if report_line is None:
+        continue
+      if report_line in coverage_report.executable_lines:
+        return report_line
+    return None
+
+  def find_executable_line_below(start_line: int) -> Optional[int]:
+    for cl_parent_line in itertools.count(start_line):
+      report_line = map_old_line_to_new(hunks, cl_parent_line)
+      if report_line is None:
+        continue
+      if report_line in coverage_report.executable_lines:
+        return report_line
+      if report_line > last_executable_line:
+        # No executable lines remain below this point.
+        return None
+    return None
+
+  for insertion in changed_lines.insertions:
+    above = find_executable_line_above(insertion)
+    below = find_executable_line_below(insertion + 1)
+    if above is not None:
+      report_lines.add(above)
+    if below is not None:
+      report_lines.add(below)
+  return report_lines
 
 
 def find_affected_fuzzers_for_file(
@@ -327,7 +369,7 @@ def find_affected_fuzzers_for_file(
     return gn_path, set()
 
   report_lines = map_changed_lines_to_report_lines(
-    changed_lines, revision, coverage_report.revision, rel_path
+    changed_lines, revision, coverage_report, rel_path
   )
   logging.debug(
     '%s: looking up lines %s of the coverage report at %s.',
@@ -553,15 +595,19 @@ def parse_findit_response(
     logging.warning('Findit has no content for %s', file_path)
     return None
 
+  executable_lines: Set[int] = set()
   covered_lines: Dict[int, int] = {}
   for line_number, line_data in line_to_data:
     # The count is -1 for non-executable lines (e.g. comments) and 0 for
     # executable lines that weren't executed.
+    if line_data['count'] >= 0:
+      executable_lines.add(line_number)
     if line_data['count'] > 0:
       covered_lines[line_number] = line_data['count']
 
   return FinditCoverage(
     revision=response['gitiles_commit']['revision'],
+    executable_lines=executable_lines,
     covered_lines=covered_lines,
   )
 

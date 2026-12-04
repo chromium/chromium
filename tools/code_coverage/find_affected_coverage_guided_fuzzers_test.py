@@ -80,6 +80,15 @@ def make_findit_response(covered=True, revision=REPORT_REVISION):
   }
 
 
+def make_report(revision, executable_lines):
+  """Returns a FinditCoverage at revision with no covered lines."""
+  return find_affected_coverage_guided_fuzzers.FinditCoverage(
+    revision=revision,
+    executable_lines=executable_lines,
+    covered_lines={},
+  )
+
+
 class FindAffectedCoverageGuidedFuzzersTest(unittest.TestCase):
   def setUp(self):
     patcher = mock.patch('find_affected_coverage_guided_fuzzers.subprocess.run')
@@ -175,6 +184,8 @@ class FindAffectedCoverageGuidedFuzzersTest(unittest.TestCase):
       make_findit_response(), '//base/test.cc'
     )
     self.assertEqual(coverage.revision, REPORT_REVISION)
+    # All lines but the comment are executable.
+    self.assertEqual(coverage.executable_lines, {2, 3, 4, 5})
     self.assertEqual(coverage.covered_lines, FINDIT_COVERED_LINES)
 
   def test_parse_findit_response_without_covered_lines(self):
@@ -424,6 +435,95 @@ class FindAffectedCoverageGuidedFuzzersTest(unittest.TestCase):
       ('//file1.cc', {'//fuzzer1:fuzzer1'}),
     )
 
+  def test_find_affected_fuzzers_for_file_insertion_next_to_comment(self):
+    # Insert a line above '// Comment.' at the top of the file. Since the
+    # comment isn't executable, lookup skips it and lands on 'void F() {',
+    # which fuzzer1 executes.
+    self._set_subprocess_run_side_effect(
+      gn_refs_mapping={'//file1.cc': '//fuzzer1:fuzzer1\n'},
+      diff_tree_stdout=dict(DIFF_TREE_STDOUT, abc=b'@@ -0,0 +1 @@\n'),
+    )
+    self._mock_findit(
+      {'any': make_findit_response(), 'fuzzer1': make_findit_response()}
+    )
+    self.assertEqual(
+      find_affected_coverage_guided_fuzzers.find_affected_fuzzers_for_file(
+        'file1.cc', 'out/test', {'//fuzzer1:fuzzer1'}, 'abc'
+      ),
+      ('//file1.cc', {'//fuzzer1:fuzzer1'}),
+    )
+
+  def test_find_affected_fuzzers_for_file_insertion_between_preprocessor_blocks(
+    self,
+  ):
+    # Insert a line between two blocks that aren't compiled in the coverage
+    # build. The search crosses '#endif' above to reach A(), which only fuzzer1
+    # executes, and '#if' below to reach C(), which only fuzzer2 executes.
+    def make_response(a_count, c_count):
+      return dict(
+        make_findit_response(),
+        data={
+          'line_to_data': [
+            [1, {'line': 'void F() {', 'count': 7}],
+            [2, {'line': '  A();', 'count': a_count}],
+            [3, {'line': '#if defined(FOO)', 'count': -1}],
+            [4, {'line': '  Foo();', 'count': -1}],
+            [5, {'line': '#endif', 'count': -1}],
+            [6, {'line': '#if defined(BAR)', 'count': -1}],
+            [7, {'line': '  Bar();', 'count': -1}],
+            [8, {'line': '#endif', 'count': -1}],
+            [9, {'line': '  C();', 'count': c_count}],
+            [10, {'line': '}', 'count': 7}],
+          ]
+        },
+      )
+
+    self._set_subprocess_run_side_effect(
+      gn_refs_mapping={'//file1.cc': '//fuzzer1:fuzzer1\n//fuzzer2:fuzzer2\n'},
+      diff_tree_stdout=dict(DIFF_TREE_STDOUT, abc=b'@@ -5,0 +6 @@\n'),
+    )
+    self._mock_findit(
+      {
+        'any': make_response(7, 7),
+        'fuzzer1': make_response(7, 0),
+        'fuzzer2': make_response(0, 7),
+      }
+    )
+    self.assertEqual(
+      find_affected_coverage_guided_fuzzers.find_affected_fuzzers_for_file(
+        'file1.cc',
+        'out/test',
+        {'//fuzzer1:fuzzer1', '//fuzzer2:fuzzer2'},
+        'abc',
+      ),
+      ('//file1.cc', {'//fuzzer1:fuzzer1', '//fuzzer2:fuzzer2'}),
+    )
+
+  def test_find_affected_fuzzers_for_file_fuzzer_lacks_code_near_insertion(
+    self,
+  ):
+    # Insert a line between G() and H(). Simulate a fuzzer whose binary doesn't
+    # include that code (e.g. an uninstantiated template) and only covers the
+    # closing brace on line 5. Reusing the aggregated report's lines (G() and
+    # H()) ensures fuzzer1 isn't falsely treated as covering the insertion.
+    fuzzer1_response = make_findit_response()
+    for number, data in fuzzer1_response['data']['line_to_data']:
+      if number != 5:
+        data['count'] = -1
+    self._set_subprocess_run_side_effect(
+      gn_refs_mapping={'//file1.cc': '//fuzzer1:fuzzer1\n'},
+      diff_tree_stdout=dict(DIFF_TREE_STDOUT, abc=b'@@ -3,0 +4 @@\n'),
+    )
+    self._mock_findit(
+      {'any': make_findit_response(), 'fuzzer1': fuzzer1_response}
+    )
+    self.assertEqual(
+      find_affected_coverage_guided_fuzzers.find_affected_fuzzers_for_file(
+        'file1.cc', 'out/test', {'//fuzzer1:fuzzer1'}, 'abc'
+      ),
+      ('//file1.cc', set()),
+    )
+
   def test_get_affected_fuzzers_report_commit_not_fetched(self):
     # Fail instead of guessing if the report's commit is missing locally.
     diff_tree_stdout = dict(DIFF_TREE_STDOUT)
@@ -643,7 +743,10 @@ class FindAffectedCoverageGuidedFuzzersTest(unittest.TestCase):
     )
     mock_urlopen.return_value.__enter__.return_value = fake_response
 
-    find_affected_coverage_guided_fuzzers.get_findit_coverage('//base/test.cc')
+    result = find_affected_coverage_guided_fuzzers.get_findit_coverage(
+      '//base/test.cc'
+    )
+    self.assertEqual(result.executable_lines, {2, 3, 4, 5})
 
     req = mock_urlopen.call_args[0][0]
     self.assertEqual(
@@ -919,7 +1022,7 @@ class GitHelpersTest(unittest.TestCase):
           modified={2, 5}, insertions={0, 3}
         ),
         cl,
-        report,
+        make_report(report, executable_lines=set(range(1, 8))),
         'base/f.cc',
       ),
       # Line 5 is line 6 in the report, and line 2 changed since, so it's
@@ -927,6 +1030,41 @@ class GitHelpersTest(unittest.TestCase):
       # the report) and the one after line 3 by lines 3 and 4 (lines 4 and 5).
       {2, 4, 5, 6},
     )
+
+  def test_map_changed_lines_to_report_lines_walks_to_executable_lines(self):
+    report = self.commit(
+      'base/f.cc', 'x\nvoid F() {\n  A();\n\n  // B.\n  C();\n}\n'
+    )
+    # After the report's commit, another CL removed 'x' from the top and
+    # changed A() to A2(), shifting parent lines by +1 in the report.
+    self.commit('base/f.cc', 'void F() {\n  A2();\n\n  // B.\n  C();\n}\n')
+    cl = self.commit('base/g.cc', 'cl\n')
+    coverage_report = make_report(report, executable_lines={2, 3, 6, 7})
+
+    def report_lines(modified=(), insertions=()):
+      return (
+        find_affected_coverage_guided_fuzzers.map_changed_lines_to_report_lines(
+          find_affected_coverage_guided_fuzzers.ChangedLines(
+            set(modified), set(insertions)
+          ),
+          cl,
+          coverage_report,
+          'base/f.cc',
+        )
+      )
+
+    # Modified lines map directly, even if they aren't executable.
+    self.assertEqual(report_lines(modified={3, 4}), {4, 5})
+    # Insertion after the blank line (parent line 3): searching up skips A2()
+    # (changed since the report) and lands on 'void F() {' (report line 2);
+    # searching down skips '// B.' and lands on 'C();' (report line 6).
+    self.assertEqual(report_lines(insertions={3}), {2, 6})
+    # Insertion after 'void F() {' (parent line 1): searching down skips A2()
+    # (changed since the report) and lands on 'C();' (report line 6).
+    self.assertEqual(report_lines(insertions={1}), {2, 6})
+    # Insertions at the start or end of the file only have one side to search.
+    self.assertEqual(report_lines(insertions={0}), {2})
+    self.assertEqual(report_lines(insertions={6}), {7})
 
   def test_get_diff_hunks_binary_looking_file(self):
     # Without --text, git prints no hunks for a file with a NUL byte, so the
