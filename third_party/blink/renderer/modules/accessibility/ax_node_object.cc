@@ -744,8 +744,30 @@ void AXNodeObject::AlterSliderOrSpinButtonValue(bool increase) {
     return;
 
   float value;
-  if (!ValueForRange(&value))
+  if (!ValueForRange(&value)) {
+    // An empty <input type=number> has no value to step from. Step from 0, as
+    // its arrow keys do, using the input's own step, step base, min and max.
+    if (!IsNativeSpinButton()) {
+      return;
+    }
+    auto& input = To<HTMLInputElement>(*GetNode());
+    if (input.IsDisabledOrReadOnly()) {
+      return;
+    }
+    const StepRange step_range = input.CreateStepRange(kAnyIsDefaultStep);
+    const Decimal start = Decimal(0);
+    const Decimal step = increase ? step_range.Step() : -step_range.Step();
+    const Decimal new_value = step_range.ClampValue(
+        step_range.AlignValueForStep(start, start + step));
+    OnNativeSetValueAction(new_value.ToString());
+    // Dispatching an event could result in changes to the document, like
+    // this AXObject becoming detached.
+    if (IsDetached()) {
+      return;
+    }
+    AXObjectCache().HandleValueChanged(GetNode());
     return;
+  }
 
   if (!RuntimeEnabledFeatures::
           SynthesizedKeyboardEventsForAccessibilityActionsEnabled()) {

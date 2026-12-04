@@ -4,8 +4,12 @@
   slider.accessibilityPerformIncrement
   wait for AXValueChanged
   slider.accessibilityValue
+  number.accessibilityPerformIncrement
+  wait for AXValueChanged
+  number.accessibilityValue
   text.accessibilityPerformIncrement
 -->
 <!DOCTYPE html>
 <input id="slider" type="range" value=1 min=0 max=100>
+<input id="number" type="number">
 <input id="text" type="text">
