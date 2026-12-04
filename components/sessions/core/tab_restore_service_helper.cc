@@ -1133,6 +1133,7 @@ std::optional<std::vector<LiveTab*>> TabRestoreServiceHelper::RestoreEntryById(
         // a single tab within it. If the entry's ID matches the one to restore,
         // or the entry corresponds to an application, then the entire window
         // will be restored.
+        std::optional<tab_groups::TabGroupId> focused_group_to_restore;
         if (entry_id_matches_restore_id || !window.app_name.empty()) {
           context = client_->CreateLiveTabContext(
               context, window.window_type, window.app_name, window.bounds,
@@ -1184,6 +1185,17 @@ std::optional<std::vector<LiveTab*>> TabRestoreServiceHelper::RestoreEntryById(
           if (auto browser_id = window.tabs[0]->browser_id) {
             UpdateTabBrowserIDs(browser_id, context->GetSessionID());
           }
+
+          if (std::optional<tab_groups::TabGroupId> focused_group =
+                  context->GetInitialFocusedTabGroup()) {
+            auto it = window.tab_groups.find(*focused_group);
+            if (it != window.tab_groups.end() &&
+                it->second->saved_group_id.has_value()) {
+              focused_group =
+                  context->GetGroupIdForSavedGroup(*it->second->saved_group_id);
+            }
+            focused_group_to_restore = focused_group;
+          }
         } else {
           // Restore a single entry from the window. It could be a single tab,
           // or an entire group.
@@ -1207,17 +1219,8 @@ std::optional<std::vector<LiveTab*>> TabRestoreServiceHelper::RestoreEntryById(
           }
         }
 
-        if (std::optional<tab_groups::TabGroupId> focused_group =
-                context->GetInitialFocusedTabGroup()) {
-          auto it = window.tab_groups.find(*focused_group);
-          if (it != window.tab_groups.end() &&
-              it->second->saved_group_id.has_value()) {
-            focused_group =
-                context->GetGroupIdForSavedGroup(*it->second->saved_group_id);
-          }
-          if (focused_group.has_value()) {
-            context->SetFocusedTabGroup(*focused_group);
-          }
+        if (focused_group_to_restore.has_value()) {
+          context->SetFocusedTabGroup(*focused_group_to_restore);
         }
 
         context->ShowBrowserWindow();
