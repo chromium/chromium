@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "ash/accessibility/accessibility_controller.h"
+#include "ash/bluetooth_devices_observer.h"
 #include "ash/constants/ash_switches.h"
 #include "ash/login_status.h"
 #include "ash/public/cpp/metrics_util.h"
@@ -39,12 +40,15 @@
 #include "base/time/tick_clock.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/window_observer.h"
+#include "ui/aura/window_occlusion_tracker.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/compositor/compositor.h"
+#include "ui/compositor/compositor_metrics_tracker.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/layer_animation_sequence.h"
 #include "ui/compositor/layer_animator.h"
+#include "ui/compositor/layer_tree_owner.h"
 #include "ui/compositor/layer_with_external_texture.h"
 #include "ui/display/display.h"
 #include "ui/display/manager/display_manager.h"
@@ -299,6 +303,17 @@ bool ShouldBlockUiTabletModeInKiosk() {
 }
 
 }  // namespace
+
+class TabletModeController::OcclusionTrackerPauser {
+ public:
+  OcclusionTrackerPauser() = default;
+  OcclusionTrackerPauser(const OcclusionTrackerPauser&) = delete;
+  OcclusionTrackerPauser& operator=(const OcclusionTrackerPauser&) = delete;
+  ~OcclusionTrackerPauser() = default;
+
+ private:
+  aura::WindowOcclusionTracker::ScopedPause scoped_pause_;
+};
 
 // An observer that observes the destruction of the |window_| and executes the
 // callback. Used to run cleanup when the window is destroyed in the middle of
@@ -848,8 +863,9 @@ void TabletModeController::OnLayerAnimationScheduled(
   }
 
   if (!transition_tracker_) {
-    transition_tracker_ =
-        animating_layer_->GetCompositor()->RequestNewCompositorMetricsTracker();
+    transition_tracker_ = std::make_unique<ui::CompositorMetricsTracker>(
+        animating_layer_->GetCompositor()
+            ->RequestNewCompositorMetricsTracker());
     transition_tracker_->Start(metrics_util::ForSmoothnessV3(
         base::BindRepeating(&ReportTrasitionSmoothness,
                             display::Screen::Get()->GetTabletState() ==
@@ -1207,8 +1223,7 @@ void TabletModeController::UpdateInternalInputDevicesEventBlocker() {
 
 void TabletModeController::SuspendOcclusionTracker() {
   occlusion_tracker_reset_timer_.Stop();
-  occlusion_tracker_pauser_ =
-      std::make_unique<aura::WindowOcclusionTracker::ScopedPause>();
+  occlusion_tracker_pauser_ = std::make_unique<OcclusionTrackerPauser>();
   occlusion_tracker_reset_timer_.Start(FROM_HERE, kOcclusionTrackerTimeout,
                                        this,
                                        &TabletModeController::ResetPauser);

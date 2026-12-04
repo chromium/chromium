@@ -32,6 +32,7 @@
 #include "ui/base/hit_test.h"
 #include "ui/base/ime/dummy_text_input_client.h"
 #include "ui/base/ime/init/input_method_factory.h"
+#include "ui/base/ime/input_method.h"
 #include "ui/gfx/geometry/test/geometry_util.h"
 #include "ui/views/widget/widget.h"
 

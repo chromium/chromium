@@ -8,6 +8,7 @@
 #include <map>
 #include <utility>
 
+#include "ash/display/window_tree_host_manager.h"
 #include "ash/metrics/post_login_event_observer.h"
 #include "ash/metrics/post_login_metrics_recorder.h"
 #include "ash/public/cpp/metrics_util.h"

@@ -171,6 +171,7 @@ source_set("browser_tests") {
     "//ui/base",
     "//ui/base:types",
     "//ui/base/ime/ash",
+    "//ui/display",
     "//ui/events:test_support",
     "//ui/gfx/geometry",
     "//ui/views",

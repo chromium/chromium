@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "ash/constants/ash_pref_names.h"
+#include "ash/display/window_tree_host_manager.h"
 #include "ash/keyboard/ui/container_behavior.h"
 #include "ash/keyboard/ui/keyboard_ui_controller.h"
 #include "ash/keyboard/ui/test/keyboard_test_util.h"

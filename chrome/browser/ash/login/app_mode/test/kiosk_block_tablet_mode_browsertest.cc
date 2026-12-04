@@ -10,6 +10,7 @@
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/base_window.h"
+#include "ui/display/screen.h"
 
 namespace ash {
 

@@ -25,6 +25,8 @@
 #include "components/app_constants/constants.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/window_tree_host.h"
+#include "ui/display/manager/display_manager.h"
+#include "ui/display/manager/managed_display_info.h"
 #include "ui/gfx/image/image_unittest_util.h"
 
 using ::testing::_;

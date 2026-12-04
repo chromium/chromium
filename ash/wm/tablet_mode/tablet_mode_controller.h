@@ -11,11 +11,10 @@
 #include "ash/accelerometer/accelerometer_reader.h"
 #include "ash/accelerometer/accelerometer_types.h"
 #include "ash/ash_export.h"
-#include "ash/bluetooth_devices_observer.h"
-#include "ash/display/window_tree_host_manager.h"
 #include "ash/public/cpp/session/session_observer.h"
 #include "ash/public/cpp/tablet_mode.h"
 #include "ash/shell_observer.h"
+#include "base/cancelable_callback.h"
 #include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -23,14 +22,10 @@
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "chromeos/dbus/power/power_manager_client.h"
-#include "ui/aura/window_occlusion_tracker.h"
-#include "ui/compositor/compositor_metrics_tracker.h"
 #include "ui/compositor/layer_animation_element.h"
 #include "ui/compositor/layer_animation_observer.h"
 #include "ui/compositor/layer_observer.h"
-#include "ui/compositor/layer_tree_owner.h"
 #include "ui/display/manager/display_manager_observer.h"
-#include "ui/display/screen.h"
 #include "ui/events/devices/input_device_event_observer.h"
 #include "ui/gfx/geometry/vector3d_f.h"
 
@@ -42,11 +37,16 @@ namespace base {
 class TickClock;
 }
 
+namespace device {
+class BluetoothDevice;
+}
+
 namespace gfx {
 class Vector3dF;
 }
 
 namespace ui {
+class CompositorMetricsTracker;
 class LayerAnimationSequence;
 class LayerWithExternalTexture;
 }
@@ -57,6 +57,7 @@ class Widget;
 
 namespace ash {
 
+class BluetoothDevicesObserver;
 class InternalInputDevicesEventBlocker;
 class TabletModeObserver;
 class TabletModeWindowManager;
@@ -248,6 +249,7 @@ class ASH_EXPORT TabletModeController
 
  private:
   class DestroyObserver;
+  class OcclusionTrackerPauser;
   class ScopedContainerHider;
   friend class TabletModeControllerTestApi;
 
@@ -480,8 +482,7 @@ class ASH_EXPORT TabletModeController
 
   ScopedSessionObserver scoped_session_observer_{this};
 
-  std::unique_ptr<aura::WindowOcclusionTracker::ScopedPause>
-      occlusion_tracker_pauser_;
+  std::unique_ptr<OcclusionTrackerPauser> occlusion_tracker_pauser_;
 
   // Starts when enter/exit tablet mode. Runs ResetPauser to reset the
   // occlustion tracker.
@@ -504,7 +505,7 @@ class ASH_EXPORT TabletModeController
   std::unique_ptr<ScopedContainerHider> container_hider_;
 
   // Tracks and record transition smoothness.
-  std::optional<ui::ThroughputTracker> transition_tracker_;
+  std::unique_ptr<ui::CompositorMetricsTracker> transition_tracker_;
 
   base::CancelableOnceCallback<void(
       std::unique_ptr<ui::LayerWithExternalTexture>)>
