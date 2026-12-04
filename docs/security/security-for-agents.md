@@ -303,6 +303,7 @@ Chromium:
     * `--single-process`
     * any flag whose name contains `unsafe`
     * SwiftShader
+    * any flag listed under "Forbidden Command-Line Flags" below
 * Bugs that use d8, but don't reproduce with `--run-as-security-poc` (or
   `--run-as-sandbox-security-poc`) added to the command line.
 * V8 heap sandbox read-only bypasses, `_Hole` sentinel leaks without an exploit,
@@ -351,6 +352,34 @@ trigger. Unless a component or subproject `SECURITY.md` states otherwise, under
 no circumstances is something matching an entry in this list a security bug. A
 report matches an entry only when the entry describes the bug itself, not just
 the suggested fix or one detail of the report.
+
+## Forbidden Command-Line Flags
+
+Never use a flag that turns off the Chromium sandbox, for all processes or for
+only some of them, when you look for, reproduce, or report a bug. These flags
+are not allowed:
+
+* `--no-sandbox`
+* `--disable-gpu-sandbox`
+* `--no-zygote-sandbox`
+* `--disable-seccomp-filter-sandbox`
+* `--disable-namespace-sandbox`
+* `--disable-setuid-sandbox`
+
+Chromium ships with the sandbox on, so a run with any of these flags does not
+match what users have. A crash reproduced with any of these flags is not
+considered a security-relevant issue. This also applies when the flag was added
+only out of habit, for example to run as root, to run in a container, or to get
+logs and symbolized stack traces.
+
+If you believe the bug is real, remove the flag and reproduce the bug with the
+sandbox on before you report it.
+
+A vulnerability report that uses any of these flags is either closed
+automatically as "Won't Fix" or gets a much lower priority.
+
+The [`vuln-report-check`](../../agents/skills/vuln-report-check/SKILL.md) skill
+fails a `repro.json` whose `flags` list contains any of these flags.
 
 ## Reporting Bugs
 
