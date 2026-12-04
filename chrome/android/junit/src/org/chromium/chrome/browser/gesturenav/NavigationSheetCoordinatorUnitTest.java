@@ -46,7 +46,6 @@ import org.chromium.url.JUnitTestGURLs;
 public class NavigationSheetCoordinatorUnitTest {
     private static final int PARENT_WIDTH_PX = 400;
     private static final int PARENT_HEIGHT_PX = 1000;
-    private static final float PHONE_HANDLEBAR_PADDING_TOP_DP = 6f;
     private static final float HANDLEBAR_DRAWABLE_HEIGHT_DP = 4f;
     private static final float RATIO_TOLERANCE = 0.001f;
 
@@ -152,9 +151,12 @@ public class NavigationSheetCoordinatorUnitTest {
         when(mBottomSheetController.isLargeFormFactorUiEnabled(mCoordinator)).thenReturn(false);
         openSheetWithTwoEntries();
 
+        int phonePaddingTopPx =
+                mActivity
+                        .getResources()
+                        .getDimensionPixelSize(R.dimen.bottom_sheet_handlebar_padding_top);
         int phoneHandlebarHeightPx =
-                ViewUtils.dpToPx(mActivity, PHONE_HANDLEBAR_PADDING_TOP_DP)
-                        + ViewUtils.dpToPx(mActivity, HANDLEBAR_DRAWABLE_HEIGHT_DP);
+                phonePaddingTopPx + ViewUtils.dpToPx(mActivity, HANDLEBAR_DRAWABLE_HEIGHT_DP);
         float expectedRatio =
                 computeExpectedFullHeightRatio(/* entryCount= */ 2, phoneHandlebarHeightPx);
         assertEquals(expectedRatio, mCoordinator.getFullHeightRatio(), RATIO_TOLERANCE);

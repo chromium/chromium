@@ -15,6 +15,7 @@ import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ApplicationStatus.ActivityStateListener;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.R;
 import org.chromium.chrome.browser.compositor.overlay_panel.OverlayPanel.StateChangeReason;
 import org.chromium.chrome.browser.payments.ServiceWorkerPaymentAppBridge;
 import org.chromium.chrome.browser.payments.handler.PaymentHandlerCoordinator.PaymentHandlerUiObserver;
@@ -51,11 +52,11 @@ import java.lang.annotation.RetentionPolicy;
     /* package */ static final float FULL_HEIGHT_RATIO = 0.9f;
     /* package */ static final float HALF_HEIGHT_RATIO = 0.5f;
 
-    // The height of the bottom sheet's drag handlebar: 6dp padding plus the 4dp drag_handlebar in
-    // bottom_sheet.xml. Must be kept in sync with that layout.
+    // Height of @drawable/drag_handlebar in bottom_sheet.xml, combined with
+    // R.dimen.bottom_sheet_handlebar_padding_top to compute the total handlebar height.
     // TODO(crbug.com/582307863): Get the handlebar height from the bottom sheet instead. The handle
     // bar height is also different on android desktop.
-    private static final float HANDLEBAR_HEIGHT_DP = 10f;
+    private static final float HANDLEBAR_DRAWABLE_HEIGHT_DP = 4f;
 
     // The minimum height of the payment app's web view when it has a preferred height, so that
     // a too small request still leaves room for a select and a pay button. Matches desktop's
@@ -78,7 +79,7 @@ import java.lang.annotation.RetentionPolicy;
     // height supplied when it did not set one. Null for the legacy ServiceTabLauncher path, which
     // uses the half/full sheet.
     private @Nullable Integer mPreferredContentHeightPx;
-    // See HANDLEBAR_HEIGHT_DP.
+    // Total height of the bottom sheet's drag handlebar in px.
     private final int mHandlebarHeightPx;
     // See MIN_CONTENT_HEIGHT_DP.
     private final int mMinContentHeightPx;
@@ -145,7 +146,10 @@ import java.lang.annotation.RetentionPolicy;
         mPreferredContentHeightPx = preferredContentHeightPx;
         // bottom_sheet.xml is inflated with the Activity context, so the handlebar scales with
         // Activity DisplayMetrics (including Automotive UI scaling).
-        mHandlebarHeightPx = ViewUtils.dpToPx(activity, HANDLEBAR_HEIGHT_DP);
+        mHandlebarHeightPx =
+                activity.getResources()
+                                .getDimensionPixelSize(R.dimen.bottom_sheet_handlebar_padding_top)
+                        + ViewUtils.dpToPx(activity, HANDLEBAR_DRAWABLE_HEIGHT_DP);
         // Web content DIPs scale with DisplayAndroid to match Blink and
         // WebContents::GetContainerBounds(), which differ from Activity UI scaling on Automotive
         // (crbug.com/586512452).

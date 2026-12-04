@@ -79,8 +79,8 @@ public class EnterpriseSignalsDisclaimerRenderTest {
     public final ChromeRenderTestRule mRenderTestRule =
             new ChromeRenderTestRule.Builder()
                     .setCorpus(ChromeRenderTestRule.Corpus.ANDROID_RENDER_TESTS_PUBLIC)
-                    .setRevision(4)
-                    .setDescription("Ligatures and contextual alternates disabled in UI text")
+                    .setRevision(5)
+                    .setDescription("Increased mobile bottom sheet handlebar top padding by 4dp")
                     .setBugComponent(RenderTestRule.Component.ENTERPRISE)
                     .build();
 

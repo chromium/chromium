@@ -74,6 +74,7 @@ public class SecurePaymentConfirmationAdaptiveUiRenderTest {
     @Rule
     public final RenderTestRule mRenderTestRule =
             RenderTestRule.Builder.withPublicCorpus()
+                    .setRevision(1)
                     .setBugComponent(Component.BLINK_PAYMENTS)
                     .build();
 
