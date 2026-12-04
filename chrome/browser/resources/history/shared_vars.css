@@ -61,6 +61,8 @@ html[webui-refresh-2026] {
 
 <if expr="not is_android">
 history-app[history-page-refresh-enabled] {
+  --cr-card-background-color: var(--color-sys-base);
+  --cr-card-shadow: none;
   --side-bar-width: 262px;
 }
 </if>

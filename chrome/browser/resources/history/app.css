@@ -22,6 +22,12 @@
   overflow: hidden;
 }
 
+<if expr="not is_android">
+:host([history-page-refresh-enabled]) {
+  background-color: var(--color-sys-surface2);
+}
+</if>
+
 :host-context([webui-refresh-2026]) {
   #tabs {
     border-color: var(--color-history-page-separator);
@@ -100,3 +106,9 @@ cr-drawer {
 </if>
   --cr-drawer-width: var(--side-bar-width);
 }
+
+<if expr="not is_android">
+:host([history-page-refresh-enabled]) cr-drawer {
+  --cr-drawer-background-color: var(--color-sys-surface2);
+}
+</if>

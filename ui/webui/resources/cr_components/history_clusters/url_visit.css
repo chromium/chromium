@@ -18,7 +18,6 @@
 
 :host-context([history-page-refresh-enabled]) {
   background-color: var(--cr-card-background-color);
-  box-shadow: var(--cr-card-shadow);
   box-sizing: border-box;
   padding: 14px 0;
 }

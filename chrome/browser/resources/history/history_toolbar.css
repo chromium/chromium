@@ -58,6 +58,13 @@ cr-toolbar-selection-overlay {
 </if>
 }
 
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) cr-toolbar-selection-overlay {
+  background: var(--color-sys-surface5);
+  border-bottom: none;
+}
+</if>
+
 <if expr="is_android">
 cr-toolbar:not([narrow])::part(search-field) {
   height: 48px;

@@ -144,7 +144,6 @@
 :host-context([history-page-refresh-enabled]) #item-container {
   background-color: var(--cr-card-background-color);
   border-radius: 4px;
-  box-shadow: var(--cr-card-shadow);
   padding-block: var(--card-first-last-item-padding);
 }
 
