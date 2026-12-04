@@ -200,7 +200,7 @@ public class DevToolsActivityTest {
         Tab regularTab = mTestRule.startOnBlankPage().getTab();
         runOnUiThreadBlocking(
                 () -> {
-                    Profile regularProfile = ProfileManager.getLastUsedRegularProfile();
+                    Profile regularProfile = regularTab.getProfile();
                     // E.g. Incognito or Ephemeral Custom Tabs use non-primary OTR profiles.
                     Profile otrProfile =
                             regularProfile.getOffTheRecordProfile(
