@@ -25,7 +25,6 @@ import org.junit.runner.RunWith;
 import org.chromium.base.Log;
 import org.chromium.base.metrics.UmaRecorderHolder;
 import org.chromium.base.test.util.DoNotBatch;
-import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.net.CronetTestFramework.CronetImplementation;
 import org.chromium.net.CronetTestRule.IgnoreFor;
 import org.chromium.net.MetricsTestUtil.TestExecutor;
@@ -279,18 +278,10 @@ public class NQETest {
     @SmallTest
     public void testPrefsWriteRead() throws Exception {
         // When the loop is run for the first time, network quality is written to the disk. The
-        // test verifies that in the next loop, the network quality is read back.
-
-        UmaRecorderHolder.onLibraryLoaded(); // Hackish workaround to crbug.com/1338919
+        // second iteration restarts the engine with the same storage path so cached prefs are read
+        // back. Previously this asserted on NQE.RTT.ObservationSource, which expired on 2025-07-13;
+        // OnPrefsRead behavior remains covered by net/nqe/network_quality_estimator_unittest.cc.
         for (int i = 0; i <= 1; ++i) {
-
-            // NETWORK_QUALITY_OBSERVATION_SOURCE_HTTP_CACHED_ESTIMATE: 3
-            HistogramWatcher cachedRttHistogram =
-                    HistogramWatcher.newBuilder()
-                            .expectIntRecord("NQE.RTT.ObservationSource", 3)
-                            .allowExtraRecordsForHistogramsAbove()
-                            .build();
-
             ExperimentalCronetEngine.Builder cronetEngineBuilder =
                     (ExperimentalCronetEngine.Builder)
                             new NativeCronetProvider(mTestRule.getTestFramework().getContext())
@@ -350,10 +341,6 @@ public class NQETest {
             if (i == 0) {
                 // Verify that the cached estimates were written to the prefs.
                 assertThat(prefsFileContainsString("network_qualities")).isTrue();
-            }
-
-            if (i > 0) {
-                cachedRttHistogram.assertExpected();
             }
         }
     }
