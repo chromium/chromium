@@ -1949,9 +1949,14 @@ class LensSearchControllerBackgroundRegionQueryTest
          {contextual_tasks::kContextualTasksUpdatedEntryPoints, {}},
          {contextual_tasks::kContextualTasksEphemeralBrandedEntryPoint,
           {{"ContextualTasksEntryPoint", "toolbar-ephemeral-branded"}}},
+         // The test holds the cluster info response until after it switches
+         // tabs. Set the server request timeout in milliseconds (10 minutes),
+         // above the test fixture timeout, so slow bots do not time out early
+         // while failure cases still abort at the fixture timeout.
          {lens::features::kLensOverlay,
           {{"endpoint-url",
-            embedded_test_server()->GetURL("/v1/crupload").spec()}}},
+            embedded_test_server()->GetURL("/v1/crupload").spec()},
+           {"server-request-timeout", "600000"}}},
          {lens::features::kLensOverlayContextualSearchbox,
           {{"cluster-info-endpoint-url",
             embedded_test_server()->GetURL("/v1/clusterinfo").spec()}}},
