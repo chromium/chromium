@@ -309,19 +309,9 @@ void LoyaltyCardSuggestionGenerator::GenerateSuggestions(
           .first(base::checked_cast<size_t>(std::distance(
               all_loyalty_cards.begin(), non_affiliated_cards.begin())));
 
-  const bool autofill_non_affiliated_cards_enabled =
-      base::FeatureList::IsEnabled(
-          features::kAutofillEnableNonAffiliatedLoyaltyCardsFilling);
-
-  // Show suggestions only in case there is a card that matches current domain.
-  if (affiliated_cards.empty() && !autofill_non_affiliated_cards_enabled) {
-    callback({SuggestionDataSource::kLoyaltyCard, {}});
-    return;
-  }
-
   // If only non-affiliated cards are available, make sure those are never shown
   // on a password-related form.
-  if (affiliated_cards.empty() && autofill_non_affiliated_cards_enabled &&
+  if (affiliated_cards.empty() &&
       password_form_classification_.type !=
           PasswordFormClassification::Type::kNoPasswordForm) {
     callback({SuggestionDataSource::kLoyaltyCard, {}});
@@ -330,7 +320,7 @@ void LoyaltyCardSuggestionGenerator::GenerateSuggestions(
 
   // If no submenu is needed.
 #if BUILDFLAG(IS_ANDROID)
-  if (affiliated_cards.empty() && autofill_non_affiliated_cards_enabled) {
+  if (affiliated_cards.empty()) {
     Suggestion all_loyalty_cards_entry(
         l10n_util::GetStringUTF16(
             IDS_AUTOFILL_LOYALTY_CARDS_ALL_YOUR_CARDS_SUGGESTION),

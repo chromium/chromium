@@ -626,16 +626,7 @@ TEST_F(ValuableSuggestionGeneratorTest, GeneratesLoyaltyCardSuggestions) {
                                 suggestions_generated_callback.Get());
 }
 
-class ValuableSuggestionGeneratorWithNonAffiliationSupportTest
-    : public ValuableSuggestionGeneratorTest {
- private:
-  base::test::ScopedFeatureList scoped_feature_list_{
-      features::kAutofillEnableNonAffiliatedLoyaltyCardsFilling};
-};
-
-TEST_F(
-    ValuableSuggestionGeneratorWithNonAffiliationSupportTest,
-    ValuableSuggestionGeneratorWithNonAffiliationSupportTest_NoMatchingDomain_NoPasswordForm) {
+TEST_F(ValuableSuggestionGeneratorTest, NoMatchingDomain_NoPasswordForm) {
   set_last_committed_primary_main_frame_url(
       GURL("https://not-existing-domain.example/test"));
   std::vector<Suggestion> suggestions = GetSuggestionsForLoyaltyCards(
@@ -665,78 +656,7 @@ TEST_F(
 #endif
 }
 
-TEST_F(
-    ValuableSuggestionGeneratorWithNonAffiliationSupportTest,
-    ValuableSuggestionGeneratorWithNonAffiliationSupportTest_WithMatchingDomain) {
-  set_last_committed_primary_main_frame_url(
-      GURL("https://domain2.example/test"));
-  std::vector<Suggestion> suggestions_with_matching_domain =
-      GetSuggestionsForLoyaltyCards(form().ToFormData(), &form(), field(),
-                                    &field(), PasswordFormClassification(),
-                                    client());
-
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_THAT(suggestions_with_matching_domain,
-              testing::ElementsAre(
-                  EqualsLoyaltyCardSuggestion(u"37262999281", u"Ticket Maester",
-                                              "loyalty_card_id_2"),
-                  EqualsLoyaltyCardSuggestion(u"998766823", u"Walgreens",
-                                              "loyalty_card_id_3"),
-                  EqualsSuggestion(SuggestionType::kSeparator),
-                  EqualsManageLoyaltyCardsSuggestion()));
-#else  // BUILDFLAG(IS_ANDROID)
-  EXPECT_THAT(
-      suggestions_with_matching_domain,
-      testing::ElementsAre(
-          EqualsLoyaltyCardSuggestion(u"37262999281", u"Ticket Maester",
-                                      "loyalty_card_id_2"),
-          EqualsLoyaltyCardSuggestion(u"998766823", u"Walgreens",
-                                      "loyalty_card_id_3"),
-          EqualsSuggestion(SuggestionType::kSeparator),
-          EqualsSuggestion(
-              SuggestionType::kAllLoyaltyCardsEntry,
-              l10n_util::GetStringUTF16(
-                  IDS_AUTOFILL_LOYALTY_CARDS_ALL_YOUR_CARDS_SUBMENU_TITLE)),
-          EqualsSuggestion(SuggestionType::kSeparator),
-          EqualsManageLoyaltyCardsSuggestion()));
-
-  const Suggestion& lc_submenu_suggestion = suggestions_with_matching_domain[3];
-  EXPECT_EQ(lc_submenu_suggestion.acceptability,
-            Suggestion::Acceptability::kSelectableButUnacceptable);
-  EXPECT_THAT(
-      lc_submenu_suggestion.children,
-      testing::ElementsAre(
-          EqualsLoyaltyCardSuggestion(u"987654321987654321", u"CVS Pharmacy",
-                                      "loyalty_card_id_1"),
-          EqualsLoyaltyCardSuggestion(u"37262999281", u"Ticket Maester",
-                                      "loyalty_card_id_2"),
-          EqualsLoyaltyCardSuggestion(u"998766823", u"Walgreens",
-                                      "loyalty_card_id_3")));
-#endif
-}
-
-TEST_F(
-    ValuableSuggestionGeneratorWithNonAffiliationSupportTest,
-    ValuableSuggestionGeneratorWithNonAffiliationSupportTest_AllMatchDomain) {
-  set_last_committed_primary_main_frame_url(
-      GURL("https://common-domain.example/test"));
-  EXPECT_THAT(
-      GetSuggestionsForLoyaltyCards(form().ToFormData(), &form(), field(),
-                                    &field(), PasswordFormClassification(),
-                                    client()),
-      testing::ElementsAre(
-          EqualsLoyaltyCardSuggestion(u"987654321987654321", u"CVS Pharmacy",
-                                      "loyalty_card_id_1"),
-          EqualsLoyaltyCardSuggestion(u"37262999281", u"Ticket Maester",
-                                      "loyalty_card_id_2"),
-          EqualsLoyaltyCardSuggestion(u"998766823", u"Walgreens",
-                                      "loyalty_card_id_3"),
-          EqualsSuggestion(SuggestionType::kSeparator),
-          EqualsManageLoyaltyCardsSuggestion()));
-}
-
-TEST_F(ValuableSuggestionGeneratorWithNonAffiliationSupportTest,
-       WithMatchingDomain_OnPasswordForm) {
+TEST_F(ValuableSuggestionGeneratorTest, WithMatchingDomain_OnPasswordForm) {
   set_last_committed_primary_main_frame_url(
       GURL("https://domain2.example/test"));
   std::vector<Suggestion> suggestions_with_matching_domain =
@@ -786,8 +706,7 @@ TEST_F(ValuableSuggestionGeneratorWithNonAffiliationSupportTest,
 #endif
 }
 
-TEST_F(ValuableSuggestionGeneratorWithNonAffiliationSupportTest,
-       NoMatchingDomain_OnPasswordForm) {
+TEST_F(ValuableSuggestionGeneratorTest, NoMatchingDomain_OnPasswordForm) {
   set_last_committed_primary_main_frame_url(
       GURL("https://not-existing-domain.example/test"));
   EXPECT_THAT(GetSuggestionsForLoyaltyCards(
@@ -799,8 +718,7 @@ TEST_F(ValuableSuggestionGeneratorWithNonAffiliationSupportTest,
 }
 
 // Tests that no loyalty card suggestions are shown when no data is available.
-TEST_F(ValuableSuggestionGeneratorWithNonAffiliationSupportTest,
-       LoyaltyCardsEmpty) {
+TEST_F(ValuableSuggestionGeneratorTest, LoyaltyCardsEmpty) {
   TestAutofillClient client;
   EXPECT_THAT(GetSuggestionsForLoyaltyCards(
                   form().ToFormData(), &form(), field(), &field(),
