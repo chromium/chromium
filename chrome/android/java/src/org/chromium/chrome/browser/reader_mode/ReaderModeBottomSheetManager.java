@@ -10,11 +10,11 @@ import org.chromium.base.Callback;
 import org.chromium.base.CallbackController;
 import org.chromium.base.CancelableRunnable;
 import org.chromium.base.lifetime.Destroyable;
+import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.ActivityTabProvider;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManager;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -75,7 +75,7 @@ public class ReaderModeBottomSheetManager implements Destroyable {
     private final CallbackController mCallbackController = new CallbackController();
     private final Context mContext;
     private final BottomSheetController mBottomSheetController;
-    private final ActivityTabProvider mTabProvider;
+    private final NullableObservableSupplier<Tab> mTabSupplier;
     private final BrowserControlsVisibilityManager mBrowserControlsVisibilityManager;
     private final ThemeColorProvider mThemeColorProvider;
     private final Callback<@Nullable Tab> mActivityTabTabObserver = this::onActivityTabChanged;
@@ -88,7 +88,7 @@ public class ReaderModeBottomSheetManager implements Destroyable {
     /**
      * @param context The {@link Context} for the manager.
      * @param bottomSheetController The {@link BottomSheetController} for the manager.
-     * @param tabProvider The {@link ActivityTabProvider} for the manager.
+     * @param tabSupplier The {@link NullableObservableSupplier} for the active tab.
      * @param browserControlsVisibilityManager The {@link BrowserControlsVisibilityManager} for the
      *     manager.
      * @param themeColorProvider The {@link ThemeColorProvider} for the manager.
@@ -96,17 +96,17 @@ public class ReaderModeBottomSheetManager implements Destroyable {
     public ReaderModeBottomSheetManager(
             Context context,
             BottomSheetController bottomSheetController,
-            ActivityTabProvider tabProvider,
+            NullableObservableSupplier<Tab> tabSupplier,
             BrowserControlsVisibilityManager browserControlsVisibilityManager,
             ThemeColorProvider themeColorProvider) {
         mContext = context;
         mBottomSheetController = bottomSheetController;
-        mTabProvider = tabProvider;
+        mTabSupplier = tabSupplier;
         mBrowserControlsVisibilityManager = browserControlsVisibilityManager;
         mBrowserControlsVisibilityManager.addObserver(mBrowserControlsObserver);
         mThemeColorProvider = themeColorProvider;
-        mTabProvider.asObservable().addSyncObserverAndPostIfNonNull(mActivityTabTabObserver);
-        mActivityTabTabObserver.onResult(mTabProvider.get());
+        mTabSupplier.addSyncObserverAndPostIfNonNull(mActivityTabTabObserver);
+        mActivityTabTabObserver.onResult(mTabSupplier.get());
     }
 
     // Destroyable implementation.
@@ -115,15 +115,13 @@ public class ReaderModeBottomSheetManager implements Destroyable {
     public void destroy() {
         mCallbackController.destroy();
         mBrowserControlsVisibilityManager.removeObserver(mBrowserControlsObserver);
-        mTabProvider.asObservable().removeObserver(mActivityTabTabObserver);
+        mTabSupplier.removeObserver(mActivityTabTabObserver);
         removeTabObservers();
         mActiveTab = null;
         hide();
     }
 
-    // ActivityTabProvider.ActivityTabTabObserver implementation.
-
-    public void onActivityTabChanged(@Nullable Tab tab) {
+    private void onActivityTabChanged(@Nullable Tab tab) {
         // Remove the tab observers for the previous tab before continuing.
         removeTabObservers();
         mActiveTab = tab;

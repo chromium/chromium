@@ -11,12 +11,12 @@ import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.content.res.AppCompatResources;
 
 import org.chromium.base.CallbackController;
+import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.ActivityTabProvider;
 import org.chromium.chrome.browser.reader_mode.ReaderModeManager.EntryPoint;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabSupplierObserver;
@@ -56,7 +56,7 @@ public class ReaderModeToolbarButtonController extends BaseButtonDataProvider
      * Creates a new instance of {@code ReaderModeToolbarButtonController}.
      *
      * @param context The context for retrieving string resources.
-     * @param activityTabProvider Supplier for the current active tab.
+     * @param activityTabSupplier Supplier for the current active tab.
      * @param modalDialogManager Modal dialog manager, used to disable the button when a dialog is
      *     visible. Can be null to disable this behavior.
      * @param readerModeIphControllerSupplier Supplies the reader mode IPH controller, null for
@@ -64,11 +64,11 @@ public class ReaderModeToolbarButtonController extends BaseButtonDataProvider
      */
     public ReaderModeToolbarButtonController(
             Context context,
-            ActivityTabProvider activityTabProvider,
+            NullableObservableSupplier<Tab> activityTabSupplier,
             ModalDialogManager modalDialogManager,
             Supplier<@Nullable ReaderModeIphController> readerModeIphControllerSupplier) {
         super(
-                activityTabProvider,
+                activityTabSupplier,
                 modalDialogManager,
                 new ButtonSpec.Builder(
                                 AppCompatResources.getDrawable(
@@ -82,7 +82,7 @@ public class ReaderModeToolbarButtonController extends BaseButtonDataProvider
 
         mReaderModeIphControllerSupplier = readerModeIphControllerSupplier;
         mActivityTabObserver =
-                new TabSupplierObserver(activityTabProvider.asObservable()) {
+                new TabSupplierObserver(activityTabSupplier) {
                     @Override
                     public void onUrlUpdated(@Nullable Tab tab) {
                         GURL currentUrl = tab == null ? null : tab.getUrl();

@@ -28,10 +28,11 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.shadows.ShadowLooper;
 
+import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.ActivityTabProvider;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManager;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -74,7 +75,8 @@ public class ReaderModeBottomSheetManagerTest {
     @Captor
     private ArgumentCaptor<BrowserControlsStateProvider.Observer> mBrowserControlsObserverCaptor;
 
-    private final ActivityTabProvider mActivityTabProvider = new ActivityTabProvider();
+    private final SettableNullableObservableSupplier<Tab> mActivityTabSupplier =
+            ObservableSuppliers.createNullable();
     private ReaderModeBottomSheetManager mManager;
     private Activity mActivity;
     private GURL mGurl;
@@ -84,7 +86,7 @@ public class ReaderModeBottomSheetManagerTest {
         ReaderModeBottomSheetManager.setBottomSheetPeekDelayForTesting(0);
         mActivity = Robolectric.buildActivity(Activity.class).create().get();
         mActivity.setTheme(R.style.Theme_BrowserUI_DayNight);
-        mActivityTabProvider.setForTesting(mTab);
+        mActivityTabSupplier.set(mTab);
 
         mGurl = new GURL(DISTILLED_URL);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
@@ -116,7 +118,7 @@ public class ReaderModeBottomSheetManagerTest {
                 new ReaderModeBottomSheetManager(
                         mActivity,
                         mBottomSheetController,
-                        mActivityTabProvider,
+                        mActivityTabSupplier,
                         mBrowserControlsVisibilityManager,
                         mThemeColorProvider);
         verify(mTab).addObserver(mTabObserverCaptor.capture());
@@ -230,7 +232,7 @@ public class ReaderModeBottomSheetManagerTest {
         verify(mBottomSheetController).requestShowContent(any(), anyBoolean());
 
         // When there's no active tab, the sheet should be hidden.
-        mActivityTabProvider.setForTesting(null);
+        mActivityTabSupplier.set(null);
         verify(mBottomSheetController).hideContent(any(), anyBoolean());
     }
 
@@ -291,7 +293,7 @@ public class ReaderModeBottomSheetManagerTest {
         createManagerAndGetTabObserver();
         verify(mTab).addObserver(any());
 
-        mActivityTabProvider.setForTesting(null);
+        mActivityTabSupplier.set(null);
         verify(mTab).removeObserver(any());
     }
 
@@ -301,7 +303,7 @@ public class ReaderModeBottomSheetManagerTest {
         verify(mTab).addObserver(any());
 
         mManager.destroy();
-        assertFalse(mActivityTabProvider.asObservable().hasObservers());
+        assertFalse(mActivityTabSupplier.hasObservers());
         verify(mTab).removeObserver(any());
         verify(mBrowserControlsVisibilityManager).removeObserver(any());
         mManager = null;

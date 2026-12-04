@@ -1510,7 +1510,7 @@ public class RootUiCoordinator
                 new ReaderModeBottomSheetManager(
                         mActivity,
                         assertNonNull(getBottomSheetController()),
-                        mActivityTabProvider,
+                        mActivityTabProvider.asObservable(),
                         mBrowserControlsManager,
                         mTopUiThemeColorProvider);
         if (mReaderModeTabObserver != null) {

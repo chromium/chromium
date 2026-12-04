@@ -30,12 +30,12 @@ import org.chromium.base.UnownedUserDataHost;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
+import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.ActivityTabProvider;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.reader_mode.ReaderModeManager.EntryPoint;
 import org.chromium.chrome.browser.tab.Tab;
@@ -70,7 +70,8 @@ public class ReaderModeToolbarButtonControllerTest {
     @Mock private ReaderModeActionRateLimiter mReaderModeActionRateLimiter;
     @Mock private ReaderModeIphController mReaderModeIphController;
 
-    private final ActivityTabProvider mActivityTabProvider = new ActivityTabProvider();
+    private final SettableNullableObservableSupplier<Tab> mActivityTabSupplier =
+            ObservableSuppliers.createNullable();
 
     private final SettableMonotonicObservableSupplier<ReaderModeIphController>
             mReaderModeIphControllerSupplier = ObservableSuppliers.createMonotonic();
@@ -87,7 +88,7 @@ public class ReaderModeToolbarButtonControllerTest {
         mContext =
                 new ContextThemeWrapper(
                         ContextUtils.getApplicationContext(), R.style.Theme_BrowserUI_DayNight);
-        mActivityTabProvider.setForTesting(mMockTab);
+        mActivityTabSupplier.set(mMockTab);
 
         ReaderModeActionRateLimiter.setInstanceForTesting(mReaderModeActionRateLimiter);
         when(mWindowAndroid.getUnownedUserDataHost()).thenReturn(mUnownedUserDataHost);
@@ -109,7 +110,7 @@ public class ReaderModeToolbarButtonControllerTest {
     private ReaderModeToolbarButtonController createController() {
         return new ReaderModeToolbarButtonController(
                 mContext,
-                mActivityTabProvider,
+                mActivityTabSupplier,
                 mMockModalDialogManager,
                 mReaderModeIphControllerSupplier);
     }
@@ -176,7 +177,7 @@ public class ReaderModeToolbarButtonControllerTest {
                 controller.getButtonDataForTesting().getButtonSpec().getContentDescription());
 
         // Now do the same thing with a null tab.
-        mActivityTabProvider.setForTesting(null);
+        mActivityTabSupplier.set(null);
         controller.getTabSupplierObserverForTesting().onUrlUpdated(null);
         assertEquals(
                 R.string.reader_mode_cpa_button_text,
