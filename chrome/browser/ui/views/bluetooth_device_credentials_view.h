@@ -40,6 +40,7 @@ class BluetoothDeviceCredentialsView : public views::DialogDelegateView,
   // DialogDelegateView:
   bool IsDialogButtonEnabled(ui::mojom::DialogButton button) const override;
   std::u16string GetWindowTitle() const override;
+  bool ShouldAllowKeyEventsDuringInputProtection() const override;
 
   // WidgetDelegate:
   views::View* GetInitiallyFocusedView() override;

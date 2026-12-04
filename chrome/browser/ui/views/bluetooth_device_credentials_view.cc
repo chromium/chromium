@@ -181,6 +181,11 @@ std::u16string BluetoothDeviceCredentialsView::GetWindowTitle() const {
   return l10n_util::GetStringUTF16(IDS_BLUETOOTH_DEVICE_CREDENTIALS_TITLE);
 }
 
+bool BluetoothDeviceCredentialsView::ShouldAllowKeyEventsDuringInputProtection()
+    const {
+  return false;
+}
+
 void BluetoothDeviceCredentialsView::OnDialogAccepted() {
   CHECK(IsDialogButtonEnabled(ui::mojom::DialogButton::kOk),
         base::NotFatalUntil::M162);
