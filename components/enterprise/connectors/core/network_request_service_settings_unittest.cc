@@ -69,6 +69,13 @@ TEST_P(NetworkRequestServiceSettingsTest, RequestAndTabDomains) {
       GURL("https://foo.baz"), GURL("https://foo.com"), data_region());
   EXPECT_TRUE(analysis_settings);
   EXPECT_EQ(analysis_settings, GetExpectedSettings(data_region()));
+  EXPECT_TRUE(service_settings.CanTabTriggerNetworkRequestAnalysis(
+      GURL("https://foo.baz")));
+  EXPECT_TRUE(service_settings.CanTabTriggerNetworkRequestAnalysis(
+      GURL("https://google.com")));
+  EXPECT_FALSE(service_settings.CanTabTriggerNetworkRequestAnalysis(
+      GURL("https://bad.url")));
+  EXPECT_FALSE(service_settings.CanTabTriggerNetworkRequestAnalysis(GURL()));
 
   // Having either of the URLs mismatched results in no settings being
   // returned.
@@ -121,6 +128,13 @@ TEST_P(NetworkRequestServiceSettingsTest, RequestDomainOnly) {
   EXPECT_TRUE(analysis_settings);
   EXPECT_EQ(analysis_settings, GetExpectedSettings(data_region()));
 
+  // Any tab URL can trigger the rule when only request domains are configured.
+  EXPECT_TRUE(service_settings.CanTabTriggerNetworkRequestAnalysis(
+      GURL("https://foo.baz")));
+  EXPECT_TRUE(service_settings.CanTabTriggerNetworkRequestAnalysis(
+      GURL("https://any.example.com")));
+  EXPECT_TRUE(service_settings.CanTabTriggerNetworkRequestAnalysis(GURL()));
+
   // Having the request URL mismatched results in no settings being returned.
   analysis_settings = service_settings.GetNetworkRequestAnalysisSettings(
       GURL("https://foo.baz"), GURL("https://bad.url"), data_region());
@@ -161,6 +175,13 @@ TEST_P(NetworkRequestServiceSettingsTest, TabDomainOnly) {
       GURL("https://foo.baz"), GURL("https://bar.org"), data_region());
   EXPECT_TRUE(analysis_settings);
   EXPECT_EQ(analysis_settings, GetExpectedSettings(data_region()));
+  EXPECT_TRUE(service_settings.CanTabTriggerNetworkRequestAnalysis(
+      GURL("https://foo.baz")));
+  EXPECT_TRUE(service_settings.CanTabTriggerNetworkRequestAnalysis(
+      GURL("https://foo.google.com")));
+  EXPECT_FALSE(service_settings.CanTabTriggerNetworkRequestAnalysis(
+      GURL("https://bad.url")));
+  EXPECT_FALSE(service_settings.CanTabTriggerNetworkRequestAnalysis(GURL()));
 
   analysis_settings = service_settings.GetNetworkRequestAnalysisSettings(
       GURL("https://foo.google.com"), GURL("https://bar.org"), data_region());
@@ -258,6 +279,10 @@ TEST_P(InvalidNetworkRequestServiceSettingsTest, Test) {
   analysis_settings = service_settings.GetNetworkRequestAnalysisSettings(
       GURL(), GURL(), data_region());
   EXPECT_FALSE(analysis_settings);
+
+  EXPECT_FALSE(service_settings.CanTabTriggerNetworkRequestAnalysis(
+      GURL("https://foo.baz")));
+  EXPECT_FALSE(service_settings.CanTabTriggerNetworkRequestAnalysis(GURL()));
 }
 
 }  // namespace enterprise_connectors

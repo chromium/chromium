@@ -38,8 +38,13 @@ class NetworkRequestServiceSettings : public AnalysisServiceSettingsBase {
       const GURL& tab_url,
       const GURL& request_url,
       DataRegion data_region) const override;
+  bool CanTabTriggerNetworkRequestAnalysis(const GURL& tab_url) const override;
 
  private:
+  // Returns false if the class is set to an invalid state that results in not
+  // being able to return a valid `AnalysisSettings` from one of its methods.
+  bool CanReturnSettings() const;
+
   std::vector<std::string> audit_request_domains_;
   std::vector<std::string> audit_tab_domains_;
 };

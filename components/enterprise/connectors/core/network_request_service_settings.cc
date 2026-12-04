@@ -100,7 +100,7 @@ NetworkRequestServiceSettings::GetNetworkRequestAnalysisSettings(
     const GURL& tab_url,
     const GURL& request_url,
     DataRegion data_region) const {
-  if (audit_tab_domains_.empty() && audit_request_domains_.empty()) {
+  if (!CanReturnSettings()) {
     return std::nullopt;
   }
 
@@ -111,7 +111,7 @@ NetworkRequestServiceSettings::GetNetworkRequestAnalysisSettings(
   bool request_url_matches =
       audit_request_domains_.empty() ||
       ListContainsDomain(request_url, audit_request_domains_);
-  if (!tab_url_matches || !request_url_matches || tags_.empty()) {
+  if (!tab_url_matches || !request_url_matches) {
     return std::nullopt;
   }
 
@@ -121,6 +121,23 @@ NetworkRequestServiceSettings::GetNetworkRequestAnalysisSettings(
   settings.minimum_data_size = 0;
   settings.tags = tags_;
   return settings;
+}
+
+bool NetworkRequestServiceSettings::CanTabTriggerNetworkRequestAnalysis(
+    const GURL& tab_url) const {
+  if (!CanReturnSettings()) {
+    return false;
+  }
+
+  // `audit_tab_domains_` being empty implies the policy can trigger on any tab
+  // domain, so the function returns true in that case.
+  return audit_tab_domains_.empty() ||
+         ListContainsDomain(tab_url, audit_tab_domains_);
+}
+
+bool NetworkRequestServiceSettings::CanReturnSettings() const {
+  return (!audit_tab_domains_.empty() || !audit_request_domains_.empty()) &&
+         !tags_.empty();
 }
 
 }  // namespace enterprise_connectors

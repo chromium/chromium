@@ -309,6 +309,11 @@ AnalysisServiceSettingsBase::GetNetworkRequestAnalysisSettings(
   NOTREACHED();
 }
 
+bool AnalysisServiceSettingsBase::CanTabTriggerNetworkRequestAnalysis(
+    const GURL& tab_url) const {
+  NOTREACHED();
+}
+
 std::optional<AnalysisSettings>
 AnalysisServiceSettingsBase::GetCommonAnalysisSettings(
     const std::set<base::MatcherStringPattern::ID>& matches) const {

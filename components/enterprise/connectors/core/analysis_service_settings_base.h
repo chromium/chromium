@@ -50,6 +50,12 @@ class AnalysisServiceSettingsBase {
       const GURL& request_url,
       DataRegion data_region) const;
 
+  // Returns true if the settings are valid and `tab_url` could be used to
+  // obtain settings through a `GetNetworkRequestAnalysisSettings()` call. This
+  // should be used to detect the first opened page that can trigger the policy
+  // in order to show a disclaimer.
+  virtual bool CanTabTriggerNetworkRequestAnalysis(const GURL& tab_url) const;
+
   // Get the block_until_verdict setting if the settings are valid.
   bool ShouldBlockUntilVerdict() const;
 
