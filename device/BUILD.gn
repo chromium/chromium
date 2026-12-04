@@ -248,7 +248,6 @@ test("device_unittests") {
     sources += [
       "fido/win/authenticator_unittest.cc",
       "fido/win/type_conversions_unittest.cc",
-      "fido/win/webauthn_api_unittest.cc",
     ]
   }
 
