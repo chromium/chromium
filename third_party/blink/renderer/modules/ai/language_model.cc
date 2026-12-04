@@ -341,6 +341,10 @@ class AppendClient : public GarbageCollected<AppendClient>,
       base::RepeatingClosure overflow_callback,
       bool is_ad_script_in_stack,
       Vector<mojom::blink::AILanguageModelPromptPtr> input) {
+    if (!language_model->GetAILanguageModelRemote()) {
+      resolver->Reject(CreateSessionDestroyedException());
+      return;
+    }
     LogPromptMessageMetrics(ExecutionContext::From(script_state), input);
     MakeGarbageCollected<AppendClient>(
         std::move(script_state), std::move(language_model), std::move(resolver),
@@ -1016,14 +1020,27 @@ LanguageModel::ValidateAndProcessPromptInput(
     const V8LanguageModelPrompt* input,
     const LanguageModelPromptOptions* options,
     ExceptionState& exception_state) {
-  if (!ValidateInput(script_state, input, options->getSignalOr(nullptr),
-                     exception_state)) {
+  AbortSignal* signal = options->getSignalOr(nullptr);
+  if (!ValidateInput(script_state, input, signal, exception_state)) {
     return std::nullopt;
   }
 
   on_device_model::mojom::blink::ResponseConstraintPtr constraint;
   if (!ParseConstraint(script_state, options, exception_state, constraint)) {
     // ParseConstraint will throw an exception when false is returned.
+    return std::nullopt;
+  }
+
+  // ParseConstraint() can invoke page JS getters via JSON.stringify().
+  if (!script_state->ContextIsValid()) {
+    ThrowInvalidContextException(exception_state);
+    return std::nullopt;
+  }
+  if (HandleAbortSignal(signal, script_state, exception_state)) {
+    return std::nullopt;
+  }
+  if (!language_model_remote_) {
+    ThrowSessionDestroyedException(exception_state);
     return std::nullopt;
   }
 
@@ -1119,6 +1136,19 @@ ScriptPromise<IDLDouble> LanguageModel::measureContextUsage(
 
   on_device_model::mojom::blink::ResponseConstraintPtr constraint;
   if (!ParseConstraint(script_state, options, exception_state, constraint)) {
+    return EmptyPromise();
+  }
+
+  // ParseConstraint() can invoke page JS getters via JSON.stringify().
+  if (!script_state->ContextIsValid()) {
+    ThrowInvalidContextException(exception_state);
+    return EmptyPromise();
+  }
+  if (!language_model_remote_) {
+    ThrowSessionDestroyedException(exception_state);
+    return EmptyPromise();
+  }
+  if (HandleAbortSignal(signal, script_state, exception_state)) {
     return EmptyPromise();
   }
 

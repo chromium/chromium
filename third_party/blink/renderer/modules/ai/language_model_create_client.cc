@@ -195,7 +195,8 @@ ValidationResult ValidateAndConvertToolDeclarations(
     // V8ValueConverter returns nullptr for unsupported types, or a valid
     // base::Value that may contain Type::NONE for circular references or
     // unsupported types nested within the structure.
-    if (!converted_value || ContainsNoneType(*converted_value)) {
+    if (!converted_value || !converted_value->is_dict() ||
+        ContainsNoneType(*converted_value)) {
       result.error_message = StrCat(
           {"Failed to serialize inputSchema for tool: ", tool->name(),
            ". The schema may contain circular references or non-serializable "
@@ -379,6 +380,11 @@ void LanguageModelCreateClient::Create(
     // Validate tool declarations and convert to Mojo in a single pass.
     ValidationResult validation_result = ValidateAndConvertToolDeclarations(
         GetScriptState(), options_->tools(), has_tool_call_in_expected_outputs);
+    // Abort or context destruction may have been triggered by a schema getter
+    // or `toJSON()` during validation/conversion.
+    if (!GetResolver()) {
+      return;
+    }
     if (!validation_result.exception.IsEmpty()) {
       GetResolver()->Reject(validation_result.exception);
       return;

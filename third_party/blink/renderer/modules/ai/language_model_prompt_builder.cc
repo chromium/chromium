@@ -266,6 +266,7 @@ class LanguageModelPromptBuilder
   void Reject(ScriptValue value);
   // Resolve the promise and invoke the callback with `processed_prompts_`.
   void Resolve();
+  void OnAborted();
   void Cleanup();
 
   // Callback when an entry is finished processing.
@@ -303,6 +304,7 @@ class LanguageModelPromptBuilder
   int processed_remaining_ = 0;
   Member<ScriptState> script_state_;
   Member<AbortSignal> abort_signal_;
+  Member<AbortSignal::AlgorithmHandle> abort_handle_;
   blink::mojom::blink::AILanguageModelInstanceInfoPtr info_;
   String json_schema_;
 
@@ -325,6 +327,11 @@ LanguageModelPromptBuilder::LanguageModelPromptBuilder(
       resolve_callback_(std::move(resolve_callback)),
       reject_callback_(std::move(reject_callback)) {
   SetContextLifecycleNotifier(ExecutionContext::From(script_state));
+  if (abort_signal_) {
+    CHECK(!abort_signal_->aborted());
+    abort_handle_ = abort_signal_->AddAlgorithm(BindOnce(
+        &LanguageModelPromptBuilder::OnAborted, WrapWeakPersistent(this)));
+  }
   Build(input);
 }
 
@@ -373,8 +380,24 @@ void LanguageModelPromptBuilder::Resolve() {
   Cleanup();
 }
 
+void LanguageModelPromptBuilder::OnAborted() {
+  if (resolve_callback_.is_null() || reject_callback_.is_null() ||
+      !script_state_->ContextIsValid()) {
+    Cleanup();
+    return;
+  }
+  ScriptState::Scope scope(script_state_);
+  Reject(abort_signal_->reason(script_state_));
+}
+
 void LanguageModelPromptBuilder::Cleanup() {
   keep_alive_.Clear();
+  resolve_callback_.Reset();
+  reject_callback_.Reset();
+  if (abort_handle_) {
+    abort_signal_->RemoveAlgorithm(abort_handle_);
+    abort_handle_ = nullptr;
+  }
 }
 
 void LanguageModelPromptBuilder::OnPromptContentProcessed(
@@ -504,6 +527,7 @@ void LanguageModelPromptBuilder::Build(const V8LanguageModelPrompt* input) {
 void LanguageModelPromptBuilder::Trace(Visitor* visitor) const {
   visitor->Trace(script_state_);
   visitor->Trace(abort_signal_);
+  visitor->Trace(abort_handle_);
   ContextLifecycleObserver::Trace(visitor);
 }
 
@@ -512,7 +536,8 @@ void LanguageModelPromptBuilder::ContextDestroyed() {
 }
 
 void LanguageModelPromptBuilder::ProcessEntry(PendingEntry* pending_entry) {
-  if (!script_state_->ContextIsValid()) {
+  if (resolve_callback_.is_null() || reject_callback_.is_null() ||
+      !script_state_->ContextIsValid()) {
     return;
   }
   ScriptState::Scope scope(script_state_);
