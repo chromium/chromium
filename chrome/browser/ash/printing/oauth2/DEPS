@@ -6,24 +6,4 @@ include_rules = [
   # This directory is in //chrome, which violates the rule above. Allow this
   # directory to #include its own files.
   "+chrome/browser/ash/printing/oauth2",
-
-  # Existing dependencies within //chrome. There is an active effort to
-  # refactor //chrome/browser/ash to break these dependencies; see b/332804822.
-  # Whenever possible, avoid adding new //chrome dependencies to this list.
-  #
-  # Files residing in certain directories (e.g., //chrome/browser) are listed
-  # individually. Other dependencies within //chrome are listed on a per-
-  # directory basis. See //tools/chromeos/gen_deps.sh for details.
-  "+chrome/browser/browser_process.h",
-  "+chrome/browser/profiles",
-  "+chrome/browser/ui/chrome_web_modal_dialog_manager_delegate.h",
 ]
-
-specific_include_rules = {
-  # The keyed-service factory is the //chrome seam: it DependsOn() the
-  # Profile-keyed DataTypeStoreServiceFactory and passes the resulting
-  # syncer::OnceDataTypeStoreFactory (//components/sync) into the manager.
-  "authorization_zones_manager_factory\\.cc": [
-    "+chrome/browser/sync/data_type_store_service_factory.h",
-  ],
-}
