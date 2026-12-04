@@ -8,6 +8,7 @@ import json
 import re
 import textwrap
 import typing
+import unittest
 from unittest import mock
 
 from blinkpy.common.host_mock import MockHost as BlinkMockHost
@@ -20,7 +21,110 @@ from blinkpy.wpt_tests.wpt_results_processor import (
     EventProcessingError,
     StreamShutdown,
     WPTResultsProcessor,
+    sanitize_stack_traces,
 )
+
+
+class SanitizeStackTracesTest(unittest.TestCase):
+    def test_no_message(self):
+        self.assertEqual(sanitize_stack_traces(None), '')
+        self.assertEqual(sanitize_stack_traces(''), '')
+
+    def test_no_stack_trace(self):
+        self.assertEqual(
+            sanitize_stack_traces("Uncaught SyntaxError: Unexpected token ')'"),
+            "Uncaught SyntaxError: Unexpected token ')'",
+        )
+
+    def test_python_traceback(self):
+        message = textwrap.dedent("""\
+            Traceback (most recent call last):
+              File "C:\\b\\s\\w\\ir\\base.py", line 322, in run_test
+                result = self.do_test(test)
+                         ^^^^^^^^^^^^^^^^^^
+            TypeError: Session.session_id must be a str
+            """)
+        self.assertEqual(
+            sanitize_stack_traces(message),
+            'TypeError: Session.session_id must be a str',
+        )
+
+    def test_chained_python_tracebacks(self):
+        message = textwrap.dedent("""\
+            Traceback (most recent call last):
+              File "/b/s/w/ir/base.py", line 773, in process_action
+                action_handler = self.actions[action]
+            KeyError: 'bidi.session.subscribe'
+
+            The above exception was the direct cause of the following exception:
+
+            Traceback (most recent call last):
+              File "/b/s/w/ir/base.py", line 775, in process_action
+                raise ValueError(f"Unknown action {action}") from e
+            ValueError: Unknown action bidi.session.subscribe
+            """)
+        self.assertEqual(
+            sanitize_stack_traces(message),
+            "KeyError: 'bidi.session.subscribe'",
+        )
+
+    def test_bidi_error(self):
+        message = textwrap.dedent("""\
+            Action bidi.bluetooth.simulate_adapter failed: invalid argument (bad state)
+
+            Remote-end stacktrace:
+
+            Error
+                at new BidiError (<anonymous>:1:2)
+            """)
+        self.assertEqual(
+            sanitize_stack_traces(message),
+            'Action bidi.bluetooth.simulate_adapter failed: invalid argument '
+            '(bad state)',
+        )
+
+    def test_chromedriver_error(self):
+        message = textwrap.dedent("""\
+            aborted by navigation
+            from target frame detached
+              (Session info: chrome-headless-shell=156.0.8070.0)
+            Traceback (most recent call last):
+              File "/b/s/w/ir/executorwebdriver.py", line 1222, in run_func
+                self.result = True, self.func(self.protocol, self.url)
+            webdriver.error.WebDriverException: aborted by navigation (500): aborted by navigation
+            from target frame detached
+              (Session info: chrome-headless-shell=156.0.8070.0)
+
+            Remote-end stacktrace:
+
+            #0 0x601fdc9bbdf2 <unknown>
+            """)
+        self.assertEqual(
+            sanitize_stack_traces(message),
+            textwrap.dedent("""\
+                aborted by navigation
+                from target frame detached
+                webdriver.error.WebDriverException: aborted by navigation (500): aborted by navigation"""),
+        )
+
+    def test_chromedriver_javascript_error(self):
+        message = textwrap.dedent("""\
+            javascript error: f is not a function
+            JavaScript stack:
+            TypeError: f is not a function
+                at eval (eval at <anonymous> (:437:26), <anonymous>:7:8)
+                at <anonymous>:381:3
+              (Session info: chrome=129.0.6668.0)
+
+            Remote-end stacktrace:
+
+            #0 0x5584b5322c72 <unknown>
+            #1 0x5584b53102ba <unknown>
+            """)
+        self.assertEqual(
+            sanitize_stack_traces(message),
+            'javascript error: f is not a function',
+        )
 
 
 class WPTResultsProcessorTest(LoggingTestCase):
@@ -953,6 +1057,55 @@ class WPTResultsProcessorTest(LoggingTestCase):
                 Harness: the test ran to completion.
 
                 """),
+        )
+
+    def test_extract_text_sanitizes_stack_traces(self):
+        message = textwrap.dedent("""\
+            aborted by navigation
+            Traceback (most recent call last):
+              File "/b/s/w/ir/executorwebdriver.py", line 1222, in run_func
+                self.result = True, self.func(self.protocol, self.url)
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            WebDriverException: aborted by navigation (500)
+              (Session info: chrome-headless-shell=156.0.8070.0)
+
+            Remote-end stacktrace:
+
+            #0 0x601fdc9bbdf2 <unknown>
+            """)
+        with self.fs.patch_builtins():
+            self._event(action='test_start', test='/test.html')
+            self._event(
+                action='test_end',
+                test='/test.html',
+                status='ERROR',
+                expected='OK',
+                message=message,
+            )
+        results_dir = self.fs.join(
+            '/mock-checkout',
+            'out',
+            'Default',
+            'layout-test-results',
+            'external',
+            'wpt',
+        )
+        self.assertEqual(
+            self.fs.read_text_file(
+                self.fs.join(results_dir, 'test-actual.txt')
+            ),
+            textwrap.dedent("""\
+                This is a testharness.js-based test.
+                Harness Error. harness_status.status = 1 , harness_status.message = aborted by navigation\\nWebDriverException: aborted by navigation (500)
+                Harness: the test ran to completion.
+
+                """),
+        )
+        self.assertEqual(
+            self.fs.read_text_file(
+                self.fs.join(results_dir, 'test-crash-log.txt')
+            ),
+            message,
         )
 
     def test_extract_text_all_pass(self):

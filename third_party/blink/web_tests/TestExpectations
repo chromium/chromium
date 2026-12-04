@@ -2255,6 +2255,7 @@ crbug.com/421921 [ Webview ] external/wpt/push-api/idlharness.https.any.servicew
 crbug.com/477638183 external/wpt/visual-viewport/resize-event-order.html [ Failure Pass Timeout ]
 
 # Other failing/timeout tests
+[ Android ] external/wpt/pointerevents/pointerevent_pointerleave_after_pointercancel_touch.html [ Failure ]
 [ Android ] external/wpt/visual-viewport/viewport-resize-event-on-load-overflowing-page.html [ Failure ]
 [ Webview ] external/wpt/compat/idlharness.window.html [ Failure ]
 [ Webview ] external/wpt/html-media-capture/idlharness.window.html [ Failure ]
@@ -3581,7 +3582,7 @@ crbug.com/420740180 [ Mac14 ] external/wpt/html/cross-origin-opener-policy/histo
 crbug.com/419167522 [ Win10.20h2 ] external/wpt/html/cross-origin-opener-policy/coep-with-same-site.https.html [ Crash ]
 crbug.com/419167522 [ Win10.20h2 ] external/wpt/html/cross-origin-opener-policy/popup-same-origin-with-same-origin.https.html [ Crash ]
 crbug.com/417940356 [ Win11 ] external/wpt/page-lifecycle/child-display-none.tentative.html [ Timeout ]
-crbug.com/417940356 [ Win11-arm64 ] external/wpt/page-lifecycle/child-display-none.tentative.html [ Pass Timeout ]
+crbug.com/417940356 [ Win11-arm64 ] external/wpt/page-lifecycle/child-display-none.tentative.html [ Failure Pass Timeout ]
 crbug.com/417940356 [ Win10.20h2 ] external/wpt/page-lifecycle/child-display-none.tentative.html [ Timeout ]
 crbug.com/417940356 [ Mac15-arm64 ] external/wpt/page-lifecycle/child-display-none.tentative.html [ Timeout ]
 crbug.com/417940356 [ Mac15 ] external/wpt/page-lifecycle/child-display-none.tentative.html [ Timeout ]

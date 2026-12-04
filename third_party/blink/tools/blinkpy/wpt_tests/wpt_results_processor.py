@@ -138,6 +138,48 @@ def normalize_statuses(statuses: Iterator[str]) -> List[str]:
     return sorted(set(statuses), key=status_order.index)
 
 
+_PYTHON_TRACEBACK_HEADER = 'Traceback (most recent call last):'
+_DEBUG_OUTPUT_MARKERS = [
+    _PYTHON_TRACEBACK_HEADER,
+    'JavaScript stack:',
+    '(Session info: ',
+    'Remote-end stacktrace:',
+]
+
+
+def sanitize_stack_traces(message: str | None) -> str:
+    """Remove verbose and unstable debugging output from an error message.
+
+    Stack traces and other debugging output from wptrunner or chromedriver
+    contain paths, line numbers, memory addresses, and browser versions.
+    Everything from the first line of such output onward is removed, except for
+    a Python traceback's exception. The full message is still available in the
+    `crash_log` artifact.
+    """
+    lines = (message or '').splitlines()
+    start = next(
+        (
+            i
+            for i, line in enumerate(lines)
+            if any(marker in line for marker in _DEBUG_OUTPUT_MARKERS)
+        ),
+        len(lines),
+    )
+    summary = [line for line in lines[:start] if line.strip()]
+    # WebDriver errors are already described by the summary above, but other
+    # errors (e.g., bugs in wptrunner itself) may only be described by the
+    # Python exception. Keep it, which is the first unindented line after the
+    # traceback's frames.
+    in_traceback = False
+    for line in lines[start:]:
+        if _PYTHON_TRACEBACK_HEADER in line:
+            in_traceback = True
+        elif in_traceback and line and not line[0].isspace():
+            summary.append(line)
+            break
+    return '\n'.join(summary)
+
+
 class WPTResult(Result):
     """A container for a wptrunner test result.
 
@@ -835,7 +877,7 @@ class WPTResultsProcessor:
             result.expected |= {ResultType.Skip}
         result.took = max(0, event.time - result.started) / 1000
         result.pid = (extra or {}).get('browser_pid', 0)
-        result.update_from_test(status, message)
+        result.update_from_test(status, sanitize_stack_traces(message))
         artifacts, image_diff_stats = self._extract_artifacts(
             result, message, extra or {}
         )
