@@ -33,6 +33,26 @@ using FieldType = autofill::FormActivityParams::FieldType;
 - (void)setForceSubmittedByUserForTesting:(BOOL)force;
 @end
 
+@interface FakeAutofillDataManagerObserver
+    : NSObject <CWVAutofillDataManagerObserver>
+@property(nonatomic, assign) int dataDidChangeCount;
+@end
+
+@implementation FakeAutofillDataManagerObserver
+
+- (void)autofillDataManagerDataDidChange:
+    (CWVAutofillDataManager*)autofillDataManager {
+  self.dataDidChangeCount++;
+}
+
+- (void)autofillDataManager:(CWVAutofillDataManager*)autofillDataManager
+    didChangePasswordsByAdding:(NSArray<CWVPassword*>*)added
+                      updating:(NSArray<CWVPassword*>*)updated
+                      removing:(NSArray<CWVPassword*>*)removed {
+}
+
+@end
+
 namespace ios_web_view {
 
 namespace {
@@ -89,6 +109,66 @@ class WebViewAutofillTest : public WebViewInttestBase {
   void TearDown() override {
     EXPECT_OCMOCK_VERIFY(data_source_);
     EXPECT_OCMOCK_VERIFY(autofill_controller_delegate_);
+    ClearAutofillProfiles();
+  }
+
+  // Fetches all currently saved autofill profiles.
+  NSArray<CWVAutofillProfile*>* FetchAutofillProfiles() {
+    CWVAutofillDataManager* data_manager =
+        web_view_.configuration.autofillDataManager;
+    __block NSArray<CWVAutofillProfile*>* fetched_profiles = nil;
+    __block bool fetch_complete = false;
+    [data_manager fetchProfilesWithCompletionHandler:^(
+                      NSArray<CWVAutofillProfile*>* profiles) {
+      fetched_profiles = profiles;
+      fetch_complete = true;
+    }];
+    EXPECT_TRUE(WaitUntilConditionOrTimeout(kWaitForActionTimeout, ^bool {
+      return fetch_complete;
+    }));
+    return fetched_profiles;
+  }
+
+  // Waits until `CWVAutofillDataManager` reports `expected_count` profiles.
+  [[nodiscard]] bool WaitForAutofillProfilesCount(NSUInteger expected_count) {
+    CWVAutofillDataManager* data_manager =
+        web_view_.configuration.autofillDataManager;
+    FakeAutofillDataManagerObserver* observer =
+        [[FakeAutofillDataManagerObserver alloc] init];
+    [data_manager addObserver:observer];
+
+    int last_change_count = 0;
+    bool matched = false;
+    while (!matched) {
+      if (FetchAutofillProfiles().count == expected_count) {
+        matched = true;
+        break;
+      }
+      bool changed = WaitUntilConditionOrTimeout(kWaitForActionTimeout, ^bool {
+        return observer.dataDidChangeCount > last_change_count;
+      });
+      if (!changed) {
+        break;
+      }
+      last_change_count = observer.dataDidChangeCount;
+    }
+
+    [data_manager removeObserver:observer];
+    return matched;
+  }
+
+  // Deletes all saved autofill profiles so tests do not leak state.
+  void ClearAutofillProfiles() {
+    CWVAutofillDataManager* data_manager =
+        web_view_.configuration.autofillDataManager;
+    NSArray<CWVAutofillProfile*>* fetched_profiles = FetchAutofillProfiles();
+    if (fetched_profiles.count == 0) {
+      return;
+    }
+    for (CWVAutofillProfile* profile in fetched_profiles) {
+      [data_manager deleteProfile:profile];
+    }
+    ASSERT_TRUE(WaitForAutofillProfilesCount(0));
   }
 
   // Loads a test page with a single form and waits until Autofill has parsed
@@ -122,6 +202,20 @@ class WebViewAutofillTest : public WebViewInttestBase {
     NSError* error = nil;
     test::EvaluateJavaScript(web_view_, submit_script, &error);
     return !error;
+  }
+
+  // Submits the form and waits for the resulting navigation to finish.
+  [[nodiscard]] bool SubmitFormAndWaitForPageLoad() {
+    FakeCWVNavigationDelegate* delegate =
+        [[FakeCWVNavigationDelegate alloc] init];
+    web_view_.navigationDelegate = delegate;
+    bool submitted = SubmitForm();
+    bool loaded =
+        submitted && WaitUntilConditionOrTimeout(kWaitForPageLoadTimeout, ^{
+          return delegate.navigationFinished;
+        });
+    web_view_.navigationDelegate = nil;
+    return loaded;
   }
 
   [[nodiscard]] bool SetFormFieldValue(NSString* field_id,
@@ -340,6 +434,60 @@ TEST_F(WebViewAutofillTest, TestSuggestionFetchFill) {
     return [fetched_suggestion.value isEqualToString:filled_value];
   }));
   EXPECT_FALSE(filled_error);
+}
+
+// Tests that submitting an updated address profile triggers the profile merge
+// confirmation flow (which formats addresses using `libaddressinput` strings).
+TEST_F(WebViewAutofillTest, TestAddressProfileUpdate) {
+  ASSERT_TRUE(test_server_->Start());
+  ASSERT_TRUE(LoadTestPage());
+  ASSERT_TRUE(SetFormFieldValue(kTestNameFieldID, kTestNameFieldValue));
+  ASSERT_TRUE(SetFormFieldValue(kTestAddressFieldID, kTestAddressFieldValue));
+  ASSERT_TRUE(SetFormFieldValue(kTestStateFieldID, kTestStateFieldValue));
+  ASSERT_TRUE(SetFormFieldValue(kTestCityFieldID, kTestCityFieldValue));
+  ASSERT_TRUE(SetFormFieldValue(kTestZipFieldID, kTestZipFieldValue));
+
+  // Accept saving the initial profile.
+  void (^accept_handler)(NSInvocation*) = ^(NSInvocation* invocation) {
+    void (^decision_handler)(CWVAutofillProfileUserDecision);
+    [invocation getArgument:&decision_handler atIndex:5];
+    decision_handler(CWVAutofillProfileUserDecisionAccepted);
+  };
+  [[[autofill_controller_delegate_ expect] andDo:accept_handler]
+                    autofillController:autofill_controller_
+      confirmSaveForNewAutofillProfile:[OCMArg isNotNil]
+                            oldProfile:[OCMArg isNil]
+                       decisionHandler:[OCMArg any]];
+  ASSERT_TRUE(SubmitFormAndWaitForPageLoad());
+  [autofill_controller_delegate_
+      verifyWithDelay:kWaitForActionTimeout.InSecondsF()];
+  ASSERT_TRUE(WaitForAutofillProfilesCount(1));
+
+  // Submit a mergeable update to the saved profile and verify the update
+  // confirmation includes both the new and existing profiles.
+  ASSERT_TRUE(LoadTestPage());
+  NSString* const updated_name = @"Homer J. Simpson";
+  ASSERT_TRUE(SetFormFieldValue(kTestNameFieldID, updated_name));
+  ASSERT_TRUE(SetFormFieldValue(kTestAddressFieldID, kTestAddressFieldValue));
+  ASSERT_TRUE(SetFormFieldValue(kTestStateFieldID, kTestStateFieldValue));
+  ASSERT_TRUE(SetFormFieldValue(kTestCityFieldID, kTestCityFieldValue));
+  ASSERT_TRUE(SetFormFieldValue(kTestZipFieldID, kTestZipFieldValue));
+
+  [[[autofill_controller_delegate_ expect] andDo:accept_handler]
+                    autofillController:autofill_controller_
+      confirmSaveForNewAutofillProfile:[OCMArg checkWithBlock:^BOOL(
+                                                   CWVAutofillProfile* p) {
+        return [p.name isEqualToString:updated_name];
+      }]
+                            oldProfile:[OCMArg checkWithBlock:^BOOL(
+                                                   CWVAutofillProfile* p) {
+                              return
+                                  [p.name isEqualToString:kTestNameFieldValue];
+                            }]
+                       decisionHandler:[OCMArg any]];
+  ASSERT_TRUE(SubmitFormAndWaitForPageLoad());
+  [autofill_controller_delegate_
+      verifyWithDelay:kWaitForActionTimeout.InSecondsF()];
 }
 
 // Tests that submitting a form in a child frame reports the correct frame ID.
