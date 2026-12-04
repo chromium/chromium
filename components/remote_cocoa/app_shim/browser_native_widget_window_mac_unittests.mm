@@ -5,12 +5,14 @@
 #import "components/remote_cocoa/app_shim/browser_native_widget_window_mac.h"
 
 #include <AppKit/AppKit.h>
+#import <objc/runtime.h>
 
 #include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
 
+#import "base/apple/scoped_objc_class_swizzler.h"
 #include "base/test/scoped_feature_list.h"
 #import "components/remote_cocoa/app_shim/features.h"
 #import "components/remote_cocoa/app_shim/native_widget_mac_nswindow.h"
@@ -33,9 +35,57 @@ using NativeWidgetMacOverlayNSWindowTest = PlatformTest;
 @interface NSWindow (PrivateTestAPI)
 - (void)_setFrame:(NSRect)frameRect
     fromAdjustmentToScreen:(NSScreen*)screen
-            anchorIfNeeded:(const CGPoint*)anchor
+            anchorIfNeeded:(CGPoint*)anchor
                    animate:(BOOL)animate;
 - (void)_setFrameAfterMove:(NSRect)frameRect;
+@end
+
+namespace {
+const char kAfterMoveCallsKey = 0;
+const char kAdjustmentCallsKey = 0;
+}  // namespace
+
+// Swizzled onto NSWindow so NativeWidgetMacNSWindow's overrides stay active.
+@interface FrameAdjustmentTestWindow : NSWindow
+@end
+
+@implementation FrameAdjustmentTestWindow
+
+- (void)_setFrameAfterMove:(NSRect)frameRect {
+  int after_move_calls =
+      [objc_getAssociatedObject(self, &kAfterMoveCallsKey) intValue] + 1;
+  objc_setAssociatedObject(self, &kAfterMoveCallsKey, @(after_move_calls),
+                           OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  // Bound recursion even if a regression removes the production guards.
+  if (after_move_calls > 1) {
+    return;
+  }
+  [self _setFrameAfterMove:frameRect];
+  [self _setFrame:frameRect
+      fromAdjustmentToScreen:nil
+              anchorIfNeeded:nullptr
+                     animate:NO];
+}
+
+- (void)_setFrame:(NSRect)frameRect
+    fromAdjustmentToScreen:(NSScreen*)screen
+            anchorIfNeeded:(CGPoint*)anchor
+                   animate:(BOOL)animate {
+  int adjustment_calls =
+      [objc_getAssociatedObject(self, &kAdjustmentCallsKey) intValue] + 1;
+  objc_setAssociatedObject(self, &kAdjustmentCallsKey, @(adjustment_calls),
+                           OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  if (adjustment_calls > 1) {
+    return;
+  }
+  [self _setFrame:frameRect
+      fromAdjustmentToScreen:screen
+              anchorIfNeeded:anchor
+                     animate:animate];
+  [self _setFrameAfterMove:frameRect];
+  [self setFrame:frameRect display:NO];
+}
+
 @end
 
 @interface NSThemeFrame (PrivateTrafficLightsAPI)
@@ -406,10 +456,9 @@ TEST(NativeWidgetMacNSWindowTest,
 
     NSRect new_frame = NSMakeRect(200, 200, 400, 400);
     [window _setFrameAfterMove:new_frame];
-    // When the feature is disabled, _setFrameAfterMove forwards to super on
-    // macOS versions where NSWindow implements this private method (e.g. macOS
-    // 13/14). On macOS 15+, NSWindow no longer implements _setFrameAfterMove,
-    // so it safely no-ops.
+    // When the feature is disabled, _setFrameAfterMove: forwards to super on
+    // macOS versions where NSWindow implements this private selector, and
+    // safely no-ops otherwise.
     if ([NSWindow instancesRespondToSelector:@selector(_setFrameAfterMove:)]) {
       EXPECT_TRUE(NSEqualRects([window frame], new_frame));
     }
@@ -576,9 +625,8 @@ TEST(NativeWidgetMacNSWindowTest,
 
     // Calling private AppKit frame adjustment methods outside a move loop must
     // execute safely without recursion or crashing. On macOS versions where
-    // NSWindow implements _setFrameAfterMove: (e.g. macOS 13/14), it updates
-    // the frame; on newer versions (e.g. macOS 15+) where NSWindow does not
-    // implement this private selector, it safely no-ops.
+    // NSWindow implements _setFrameAfterMove:, it updates the frame; otherwise
+    // it safely no-ops.
     [window _setFrameAfterMove:boundary_frame];
     if ([NSWindow instancesRespondToSelector:@selector(_setFrameAfterMove:)]) {
       EXPECT_TRUE(NSEqualRects([window frame], boundary_frame));
@@ -699,6 +747,51 @@ TEST(NativeWidgetMacNSWindowTest, AppKitScreenAdjustmentReentrancyAndSafety) {
     // cleanly without infinite recursion.
     [window _setFrameAfterMove:test_frame];
 
+    [window close];
+  }
+}
+
+// Regression test for crbug.com/565371514: verifies that AppKit's
+// _setFrameAfterMove: can delegate to
+// _setFrame:fromAdjustmentToScreen:anchorIfNeeded:animate: without being
+// suppressed by a shared reentrancy guard, while direct and mutual recursion
+// remain bounded.
+TEST(NativeWidgetMacNSWindowTest,
+     AppKitAfterMoveAllowsAdjustmentWithoutReentrancy) {
+  SEL after_move = @selector(_setFrameAfterMove:);
+  SEL adjustment =
+      @selector(_setFrame:fromAdjustmentToScreen:anchorIfNeeded:animate:);
+  // Production only delegates when NSWindow implements these private selectors.
+  if (![NSWindow instancesRespondToSelector:after_move] ||
+      ![NSWindow instancesRespondToSelector:adjustment]) {
+    GTEST_SKIP() << "AppKit frame adjustment selectors are unavailable";
+  }
+
+  display::ScopedNativeScreen screen;
+  @autoreleasepool {
+    NativeWidgetMacNSWindow* window = [[NativeWidgetMacNSWindow alloc]
+        initWithContentRect:ui::kWindowSizeDeterminedLater
+                  styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable
+                    backing:NSBackingStoreBuffered
+                      defer:NO];
+    [window setFrame:NSMakeRect(100, 100, 500, 400) display:NO];
+    NSRect smaller_frame = window.frame;
+    smaller_frame.size.width -= 100;
+
+    {
+      base::apple::ScopedObjCClassSwizzler after_move_swizzler(
+          [NSWindow class], [FrameAdjustmentTestWindow class], after_move);
+      base::apple::ScopedObjCClassSwizzler adjustment_swizzler(
+          [NSWindow class], [FrameAdjustmentTestWindow class], adjustment);
+
+      [window _setFrameAfterMove:smaller_frame];
+
+      EXPECT_TRUE(NSEqualRects(window.frame, smaller_frame));
+      EXPECT_EQ(
+          [objc_getAssociatedObject(window, &kAfterMoveCallsKey) intValue], 1);
+      EXPECT_EQ(
+          [objc_getAssociatedObject(window, &kAdjustmentCallsKey) intValue], 1);
+    }
     [window close];
   }
 }

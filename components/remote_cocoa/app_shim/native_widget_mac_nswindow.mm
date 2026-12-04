@@ -128,7 +128,7 @@ void OrderChildWindow(NSWindow* child_window,
 - (void)_removeFromGroups:(NSWindow*)window;
 - (void)_setFrame:(NSRect)frameRect
     fromAdjustmentToScreen:(NSScreen*)screen
-            anchorIfNeeded:(const CGPoint*)anchor
+            anchorIfNeeded:(CGPoint*)anchor
                    animate:(BOOL)animate;
 - (void)_setFrameAfterMove:(NSRect)frameRect;
 - (BOOL)_isNonactivatingPanel;
@@ -229,6 +229,7 @@ struct NSEdgeAndCornerThicknesses {
   BOOL _isShufflingForOrdering;
   BOOL _miniaturizationInProgress;
   BOOL _inSetFrameFromAdjustment;
+  BOOL _inSetFrameAfterMove;
   std::unique_ptr<NativeWidgetMacNSWindowHeadlessInfo> _headless_info;
 }
 @synthesize bridgedNativeWidgetId = _bridgedNativeWidgetId;
@@ -621,7 +622,7 @@ struct NSEdgeAndCornerThicknesses {
 // overwrite the move or resize loop's calculated position.
 - (void)_setFrame:(NSRect)frameRect
     fromAdjustmentToScreen:(NSScreen*)screen
-            anchorIfNeeded:(const CGPoint*)anchor
+            anchorIfNeeded:(CGPoint*)anchor
                    animate:(BOOL)animate {
   if ([self shouldSuppressAppKitFrameAdjustments]) {
     return;
@@ -642,10 +643,14 @@ struct NSEdgeAndCornerThicknesses {
   if ([self shouldSuppressAppKitFrameAdjustments]) {
     return;
   }
-  if (_inSetFrameFromAdjustment) {
+  // AppKit's -_setFrameAfterMove: delegates to
+  // -_setFrame:fromAdjustmentToScreen:anchorIfNeeded:animate:. Guard this entry
+  // point separately so legitimate post-move screen adjustments are not dropped
+  // while keeping direct and mutual reentrancy bounded (crbug.com/565371514).
+  if (_inSetFrameAfterMove) {
     return;
   }
-  base::AutoReset<BOOL> resetter(&_inSetFrameFromAdjustment, YES);
+  base::AutoReset<BOOL> resetter(&_inSetFrameAfterMove, YES);
   if ([NSWindow instancesRespondToSelector:_cmd]) {
     [super _setFrameAfterMove:frameRect];
   }
