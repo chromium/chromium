@@ -26,6 +26,9 @@
 #include "third_party/blink/renderer/core/style/filter_operations.h"
 
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/renderer/platform/graphics/filters/fe_offset.h"
+#include "third_party/blink/renderer/platform/graphics/filters/filter.h"
+#include "third_party/blink/renderer/platform/graphics/filters/source_graphic.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 
@@ -78,6 +81,46 @@ TEST(FilterOperationsTest, mapRectDropShadowAndBoxReflect) {
   EXPECT_TRUE(ops.HasFilterThatMovesPixels());
   EXPECT_EQ(gfx::RectF(0, -160, 110, 370),
             ops.MapRect(gfx::RectF(0, 0, 10, 10)));
+}
+
+TEST(FilterOperationsTest, mapRectReferenceFilters) {
+  auto make_offset_filter = [](float dx, float dy) {
+    auto* filter = MakeGarbageCollected<Filter>(
+        gfx::RectF(0, 0, 100, 100), gfx::RectF(-100, -100, 300, 300), 1.0f,
+        Filter::kUserSpace);
+    auto* offset = MakeGarbageCollected<FEOffset>(filter, dx, dy);
+    offset->InputEffects().push_back(filter->GetSourceGraphic());
+    offset->SetClipsToBounds(false);
+    filter->SetLastEffect(offset);
+    return filter;
+  };
+
+  FilterOperations ops;
+  ops.Operations().push_back(MakeGarbageCollected<ReferenceFilterOperation>(
+      AtomicString("#a"), nullptr));
+  ops.Operations().push_back(MakeGarbageCollected<ReferenceFilterOperation>(
+      AtomicString("#b"), nullptr));
+
+  // Empty/null reference filters leave the rect unchanged.
+  EXPECT_EQ(gfx::RectF(0, 0, 10, 10), ops.MapRect(gfx::RectF(0, 0, 10, 10)));
+  HeapVector<Member<Filter>> empty;
+  EXPECT_EQ(gfx::RectF(0, 0, 10, 10),
+            ops.MapRect(gfx::RectF(0, 0, 10, 10), &empty));
+
+  // Two reference filters apply in order.
+  HeapVector<Member<Filter>> two_filters;
+  two_filters.push_back(make_offset_filter(5, 10));
+  two_filters.push_back(make_offset_filter(3, -4));
+  EXPECT_EQ(gfx::RectF(8, 6, 10, 10),
+            ops.MapRect(gfx::RectF(0, 0, 10, 10), &two_filters));
+
+  // A null entry in the vector leaves that operation as identity while still
+  // applying the remaining reference filter.
+  HeapVector<Member<Filter>> with_null;
+  with_null.push_back(nullptr);
+  with_null.push_back(make_offset_filter(3, -4));
+  EXPECT_EQ(gfx::RectF(3, -4, 10, 10),
+            ops.MapRect(gfx::RectF(0, 0, 10, 10), &with_null));
 }
 
 }  // namespace blink

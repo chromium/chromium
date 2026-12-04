@@ -33,6 +33,7 @@
 #include <optional>
 
 #include "third_party/blink/renderer/core/svg/svg_resource_client.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/heap/visitor.h"
@@ -40,6 +41,7 @@
 
 namespace blink {
 
+class Filter;
 class PaintLayer;
 
 // PaintLayerResourceInfo holds the filter information for painting
@@ -71,17 +73,26 @@ class PaintLayerResourceInfo final
     filter_viewport_ = viewport;
   }
 
+  const HeapVector<Member<Filter>>& ReferenceFilters() const {
+    return reference_filters_;
+  }
+  void SetReferenceFilters(HeapVector<Member<Filter>> filters) {
+    reference_filters_ = std::move(filters);
+  }
+  void ClearReferenceFilters() { reference_filters_.clear(); }
+
   void ClearLayer() { layer_ = nullptr; }
 
   void ResourceContentChanged(SVGResource*) override;
 
-  void Trace(Visitor* visitor) const override { visitor->Trace(layer_); }
+  void Trace(Visitor* visitor) const override;
 
  private:
   // |ClearLayer| must be called before *layer_ becomes invalid.
   Member<PaintLayer> layer_;
   gfx::RectF filter_reference_box_;
   std::optional<gfx::SizeF> filter_viewport_;
+  HeapVector<Member<Filter>> reference_filters_;
 };
 
 }  // namespace blink

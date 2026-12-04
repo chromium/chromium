@@ -39,6 +39,7 @@
 #include "third_party/blink/renderer/core/svg/svg_zoom_migration.h"
 #include "third_party/blink/renderer/platform/geometry/infinite_int_rect.h"
 #include "third_party/blink/renderer/platform/geometry/stroke_data.h"
+#include "third_party/blink/renderer/platform/graphics/filters/filter.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/clear_collection_scope.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/stable_sort.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
@@ -72,10 +73,29 @@ gfx::RectF SVGLayoutSupport::ApplyFiltersToRect(const LayoutObject& object,
     return gfx::RectF(InfiniteIntRect());
   }
   gfx::RectF float_rect = rect;
+  if (object.HasLayer()) {
+    const PaintLayer* layer = To<LayoutBoxModelObject>(object).Layer();
+    if (!layer->HasFilterThatMovesPixels()) {
+      return rect;
+    }
+    // `layer`'s filter is built in box-local space (relative to
+    // PhysicalLocation), whereas SVG rects passed here include
+    // PhysicalLocation (e.g. <foreignObject x=".." y="..">).
+    const gfx::Vector2dF offset(To<LayoutBox>(object).PhysicalLocation());
+    float_rect.Offset(-offset);
+    float_rect.UnionEvenIfEmpty(layer->FilterReferenceBox());
+    float_rect = layer->MapRectForFilter(float_rect);
+    float_rect.Offset(offset);
+    return float_rect;
+  }
   const gfx::RectF filter_reference_box =
       SVGResources::ReferenceBoxForEffects(object);
   float_rect.UnionEvenIfEmpty(filter_reference_box);
-  return object.Style().Filter().MapRect(float_rect);
+  // Reference filters are mapped through the filters built for this element.
+  const SVGElementResourceClient* client = SVGResources::GetClient(object);
+  DCHECK(client);
+  return object.Style().Filter().MapRect(float_rect,
+                                         &client->ReferenceFilters());
 }
 
 static gfx::RectF MapToSVGRootIncludingFilter(

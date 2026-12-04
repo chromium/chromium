@@ -47,7 +47,6 @@
 
 namespace blink {
 
-class Filter;
 class SVGResource;
 class SVGResourceClient;
 
@@ -124,18 +123,11 @@ class CORE_EXPORT ReferenceFilterOperation : public FilterOperation {
   bool MovesPixels() const override { return true; }
   bool UsesCurrentColor() const override {
     // This is pessimistic. A reference filter _may_ contain a primitive that
-    // references 'currentcolor'. If `filter_` is set it could be used to
-    // produce a less pessimistic result, but additional pre-processing would
-    // be required since enough information isn't preserved.
+    // references 'currentcolor'.
     return true;
   }
 
-  gfx::RectF MapRect(const gfx::RectF&) const override;
-
   const AtomicString& Url() const { return url_; }
-
-  Filter* GetFilter() const { return filter_.Get(); }
-  void SetFilter(Filter* filter) { filter_ = filter; }
 
   SVGResource* Resource() const { return resource_.Get(); }
 
@@ -152,7 +144,6 @@ class CORE_EXPORT ReferenceFilterOperation : public FilterOperation {
  private:
   AtomicString url_;
   Member<SVGResource> resource_;
-  Member<Filter> filter_;
 };
 
 template <>

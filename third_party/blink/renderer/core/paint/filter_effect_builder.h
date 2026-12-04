@@ -30,6 +30,8 @@
 #include "third_party/blink/public/mojom/frame/color_scheme.mojom-blink-forward.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/platform/graphics/color.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "ui/gfx/geometry/rect_f.h"
 
@@ -65,7 +67,8 @@ class CORE_EXPORT FilterEffectBuilder final {
                                   bool input_tainted = false) const;
   CompositorFilterOperations BuildFilterOperations(
       const FilterOperations&,
-      bool contains_backdrop = false) const;
+      bool contains_backdrop = false,
+      HeapVector<Member<Filter>>* reference_filters = nullptr) const;
 
   void SetShorthandScale(float shorthand_scale) {
     shorthand_scale_ = shorthand_scale;

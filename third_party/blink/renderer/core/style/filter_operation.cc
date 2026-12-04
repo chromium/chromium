@@ -38,16 +38,7 @@ namespace blink {
 
 void ReferenceFilterOperation::Trace(Visitor* visitor) const {
   visitor->Trace(resource_);
-  visitor->Trace(filter_);
   FilterOperation::Trace(visitor);
-}
-
-gfx::RectF ReferenceFilterOperation::MapRect(const gfx::RectF& rect) const {
-  const auto* last_effect = filter_ ? filter_->LastEffect() : nullptr;
-  if (!last_effect) {
-    return rect;
-  }
-  return last_effect->MapRect(rect);
 }
 
 ReferenceFilterOperation::ReferenceFilterOperation(const AtomicString& url,
@@ -71,8 +62,7 @@ void ReferenceFilterOperation::RemoveClient(SVGResourceClient& client) {
 bool ReferenceFilterOperation::IsEqualAssumingSameType(
     const FilterOperation& o) const {
   const auto& other = To<ReferenceFilterOperation>(o);
-  return url_ == other.url_ && resource_ == other.resource_ &&
-         filter_.Get() == other.filter_.Get();
+  return url_ == other.url_ && resource_ == other.resource_;
 }
 
 gfx::RectF BlurFilterOperation::MapRect(const gfx::RectF& rect) const {

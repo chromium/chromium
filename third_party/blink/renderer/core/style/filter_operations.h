@@ -38,6 +38,7 @@ class RectF;
 
 namespace blink {
 
+class Filter;
 class SVGResourceClient;
 
 class CORE_EXPORT FilterOperations {
@@ -69,7 +70,13 @@ class CORE_EXPORT FilterOperations {
   // Maps "forward" to determine which pixels in a destination rect are
   // affected by pixels in the source rect.
   // See also FilterEffect::MapRect.
-  gfx::RectF MapRect(const gfx::RectF&) const;
+  // Reference filter operations are mapped through `reference_filters`,
+  // which were built for one specific object, in the order of the reference
+  // operations. Reference operations without a corresponding Filter leave
+  // the rect unchanged.
+  gfx::RectF MapRect(
+      const gfx::RectF&,
+      const HeapVector<Member<Filter>>* reference_filters = nullptr) const;
 
   bool HasFilterThatMovesPixels() const;
   bool HasReferenceFilter() const;

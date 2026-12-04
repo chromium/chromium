@@ -23,6 +23,7 @@
 #include "third_party/blink/renderer/core/style/computed_style_constants.h"
 #include "third_party/blink/renderer/core/style/style_difference.h"
 #include "third_party/blink/renderer/core/svg/svg_resource_client.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
@@ -35,6 +36,7 @@ namespace blink {
 
 class CompositorFilterOperations;
 class ComputedStyle;
+class Filter;
 class FilterEffectBuilder;
 class LayoutObject;
 class ReferenceFilterOperation;
@@ -99,6 +101,12 @@ class SVGElementResourceClient final
   void InvalidateFilterData();
   void MarkFilterDataDirty();
 
+  // The reference filters built for this element by the last
+  // UpdateFilterData(), in the order of the reference filter operations.
+  const HeapVector<Member<Filter>>& ReferenceFilters() const {
+    return reference_filters_;
+  }
+
   void Trace(Visitor*) const override;
 
  private:
@@ -110,6 +118,7 @@ class SVGElementResourceClient final
 
   Member<SVGElement> element_;
   Member<FilterData> filter_data_;
+  HeapVector<Member<Filter>> reference_filters_;
   bool filter_data_dirty_ = false;
 };
 

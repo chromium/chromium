@@ -26,8 +26,9 @@
 #include "third_party/blink/renderer/core/style/filter_operations.h"
 
 #include <algorithm>
-#include <numeric>
 
+#include "third_party/blink/renderer/platform/graphics/filters/filter.h"
+#include "third_party/blink/renderer/platform/graphics/filters/filter_effect.h"
 
 namespace blink {
 
@@ -52,13 +53,29 @@ bool FilterOperations::operator==(const FilterOperations& o) const {
   return true;
 }
 
-gfx::RectF FilterOperations::MapRect(const gfx::RectF& rect) const {
-  auto accumulate_mapped_rect = [](const gfx::RectF& rect,
-                                   const Member<FilterOperation>& op) {
-    return op->MapRect(rect);
-  };
-  return std::accumulate(operations_.begin(), operations_.end(), rect,
-                         accumulate_mapped_rect);
+gfx::RectF FilterOperations::MapRect(
+    const gfx::RectF& rect,
+    const HeapVector<Member<Filter>>* reference_filters) const {
+  wtf_size_t reference_index = 0;
+  gfx::RectF mapped_rect = rect;
+  for (const auto& operation : operations_) {
+    if (operation->GetType() != FilterOperation::OperationType::kReference) {
+      mapped_rect = operation->MapRect(mapped_rect);
+      continue;
+    }
+    const Filter* filter =
+        reference_filters && reference_index < reference_filters->size()
+            ? (*reference_filters)[reference_index].Get()
+            : nullptr;
+    ++reference_index;
+    if (const FilterEffect* last_effect =
+            filter ? filter->LastEffect() : nullptr) {
+      mapped_rect = last_effect->MapRect(mapped_rect);
+    }
+  }
+  DCHECK(!reference_filters || reference_filters->empty() ||
+         reference_filters->size() == reference_index);
+  return mapped_rect;
 }
 
 bool FilterOperations::HasFilterThatMovesPixels() const {

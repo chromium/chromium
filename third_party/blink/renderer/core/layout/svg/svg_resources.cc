@@ -394,9 +394,9 @@ void SVGElementResourceClient::UpdateFilterData(
           builder, To<ReferenceFilterOperation>(*filter.at(0)));
     }
     operations.Clear();
-    FilterOperation* op = filter.Operations()[0].Get();
-    To<ReferenceFilterOperation>(*op).SetFilter(
-        filter_data_ ? filter_data_->GetFilter() : nullptr);
+    reference_filters_.clear();
+    reference_filters_.push_back(filter_data_ ? filter_data_->GetFilter()
+                                              : nullptr);
     if (filter_data_) {
       // If the referenced filter exists but does not contain any primitives,
       // then the rendering of the element should be disabled.
@@ -417,7 +417,9 @@ void SVGElementResourceClient::UpdateFilterData(
     if (FilterData* filter_data = filter_data_.Release())
       filter_data->Dispose();
 
-    operations = builder.BuildFilterOperations(filter);
+    reference_filters_.clear();
+    operations = builder.BuildFilterOperations(
+        filter, /*contains_backdrop=*/false, &reference_filters_);
   }
   operations.SetReferenceBox(reference_box);
   filter_data_dirty_ = false;
@@ -426,10 +428,11 @@ void SVGElementResourceClient::UpdateFilterData(
 void SVGElementResourceClient::InvalidateFilterData() {
   // If we performed an "optimized" invalidation via FilterPrimitiveChanged(),
   // we could have set |filter_data_dirty_| but not cleared |filter_data_|.
-  if (filter_data_dirty_ && !filter_data_)
+  if (filter_data_dirty_ && !filter_data_ && reference_filters_.empty())
     return;
   if (FilterData* filter_data = filter_data_.Release())
     filter_data->Dispose();
+  reference_filters_.clear();
   if (LayoutObject* layout_object = element_->GetLayoutObject()) {
     layout_object->SetNeedsPaintPropertyUpdate();
     MarkFilterDataDirty();
@@ -446,6 +449,7 @@ void SVGElementResourceClient::MarkFilterDataDirty() {
 void SVGElementResourceClient::Trace(Visitor* visitor) const {
   visitor->Trace(element_);
   visitor->Trace(filter_data_);
+  visitor->Trace(reference_filters_);
   SVGResourceClient::Trace(visitor);
 }
 

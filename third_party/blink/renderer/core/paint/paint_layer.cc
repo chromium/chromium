@@ -2379,8 +2379,13 @@ void PaintLayer::UpdateFilters(StyleDifference diff,
     return;
 
   const bool had_resource_info = ResourceInfo();
-  if (new_style.HasFilterInducingProperty())
+  if (had_resource_info &&
+      (!new_style.HasFilterInducingProperty() || diff.filter_changed)) {
+    ResourceInfo()->ClearReferenceFilters();
+  }
+  if (new_style.HasFilterInducingProperty()) {
     new_style.Filter().AddClient(EnsureResourceInfo());
+  }
   if (had_resource_info && old_style)
     old_style->Filter().RemoveClient(*ResourceInfo());
 }
@@ -2609,12 +2614,17 @@ void PaintLayer::UpdateCompositorFilterOperationsForFilter(
       reference_box == operations.ReferenceBox())
     return;
 
+  HeapVector<Member<Filter>> reference_filters;
   operations =
       FilterEffectBuilder(reference_box, FilterViewport(), zoom,
                           style.VisitedDependentColor(GetCSSPropertyColor()),
                           style.UsedColorScheme(),
                           GetLayoutObject().IsInCanvasSubtree())
-          .BuildFilterOperations(filter);
+          .BuildFilterOperations(filter, /*contains_backdrop=*/false,
+                                 &reference_filters);
+  if (auto* resource_info = ResourceInfo()) {
+    resource_info->SetReferenceFilters(std::move(reference_filters));
+  }
 }
 
 void PaintLayer::UpdateCompositorFilterOperationsForBackdropFilter(
@@ -2680,7 +2690,10 @@ void PaintLayer::SetNeedsReorderOverlayOverflowControls(bool b) {
 gfx::RectF PaintLayer::MapRectForFilter(const gfx::RectF& rect) const {
   if (!HasFilterThatMovesPixels())
     return rect;
-  return FilterOperationsIncludingReflection().MapRect(rect);
+  // Reference filters are mapped through the filters built for this layer.
+  const PaintLayerResourceInfo* resource_info = ResourceInfo();
+  return FilterOperationsIncludingReflection().MapRect(
+      rect, resource_info ? &resource_info->ReferenceFilters() : nullptr);
 }
 
 PhysicalRect PaintLayer::MapRectForFilter(const PhysicalRect& rect) const {

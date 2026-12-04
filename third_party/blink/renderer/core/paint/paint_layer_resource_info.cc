@@ -30,6 +30,7 @@
 #include "third_party/blink/renderer/core/paint/paint_layer_resource_info.h"
 
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
+#include "third_party/blink/renderer/platform/graphics/filters/filter.h"
 
 namespace blink {
 
@@ -50,6 +51,11 @@ void PaintLayerResourceInfo::ResourceContentChanged(SVGResource*) {
   layout_object.SetNeedsPaintPropertyUpdate();
   layer_->SetFilterOnEffectNodeDirty();
   layer_->SetBackdropFilterOnEffectNodeDirty();
+}
+
+void PaintLayerResourceInfo::Trace(Visitor* visitor) const {
+  visitor->Trace(layer_);
+  visitor->Trace(reference_filters_);
 }
 
 }  // namespace blink
