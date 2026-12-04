@@ -3,3 +3,14 @@
 
 # This directory contains publicly available keys and is updated frequently.
 ^([^:]*/)?components/certificate_transparency/data/
+
+# Chrome DevTools. These API keys are public on purpose. The entries mirror
+# the .gitallowed file of the DevTools repository: git-secrets scans the
+# history that a merge brings in, and it only reads the .gitallowed file at
+# the root of the repository.
+# The key for the CrUX API is visible in the DevTools front end.
+CRUX_API_KEY
+# Key for Firebase analytics in a trace that a DevTools unit test uses.
+AIzaSyCGxLbbFQxH4BV1fY0RODlxTos9nJa2l_g
+# Key for the CrUX API in the DevTools MCP server.
+AIzaSyBn5gimNjhiEyA_euicSKko6IlD3HdgUfk
