@@ -470,7 +470,10 @@ void ExtensionInstallPolicyServiceImpl::OnCloudPolicyManagerReady(
                                 client->user_affiliation_ids());
 
   manager->InitExtensionInstallPolicies(
-      g_browser_process->local_state(), std::move(new_client),
+      manager == profile_->GetCloudPolicyManager()
+          ? profile_->GetPrefs()
+          : g_browser_process->local_state(),
+      std::move(new_client),
       base::BindRepeating(&content::GetNetworkConnectionTracker));
 
   CHECK(manager->extension_install_core());

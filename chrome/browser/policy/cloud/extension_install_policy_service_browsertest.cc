@@ -5,12 +5,14 @@
 #include "chrome/browser/policy/cloud/extension_install_policy_service.h"
 
 #include "base/test/test_future.h"
+#include "base/values.h"
 #include "build/branding_buildflags.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/extensions/extension_management.h"
 #include "chrome/browser/extensions/extension_management_test_util.h"
 #include "chrome/browser/policy/chrome_browser_policy_connector.h"
 #include "chrome/browser/policy/policy_test_utils.h"
+#include "chrome/browser/policy/profile_policy_connector_builder.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/platform_browser_test.h"
@@ -20,6 +22,7 @@
 #include "components/enterprise/browser/enterprise_switches.h"
 #include "components/policy/core/common/cloud/cloud_policy_client_types.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
+#include "components/policy/core/common/cloud/cloud_policy_core.h"
 #include "components/policy/core/common/cloud/cloud_policy_refresh_scheduler.h"
 #include "components/policy/core/common/cloud/cloud_policy_util.h"
 #include "components/policy/core/common/cloud/machine_level_user_cloud_policy_manager.h"
@@ -29,12 +32,16 @@
 #include "components/policy/core/common/cloud/user_cloud_policy_manager.h"
 #include "components/policy/core/common/features.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
+#include "components/policy/core/common/policy_map.h"
+#include "components/policy/core/common/policy_pref_names.h"
 #include "components/policy/core/common/policy_switches.h"
+#include "components/policy/core/common/policy_types.h"
 #include "components/policy/policy_constants.h"
 #include "components/policy/test_support/client_storage.h"
 #include "components/policy/test_support/embedded_policy_test_server.h"
 #include "components/policy/test_support/policy_storage.h"
 #include "components/prefs/pref_service.h"
+#include "components/prefs/pref_test_utils.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "content/public/test/browser_test.h"
@@ -659,5 +666,66 @@ IN_PROC_BROWSER_TEST_F(ExtensionInstallPolicyServiceTest,
                                               /*is_from_webstore=*/true,
                                               /*expected_result=*/true));
 }
+
+namespace {
+
+class ExtensionInstallPolicyRefreshRateTest
+    : public ExtensionInstallPolicyServiceTest {
+ protected:
+  void SetUpInProcessBrowserTestFixture() override {
+    ExtensionInstallPolicyServiceTest::SetUpInProcessBrowserTestFixture();
+    profile_policy_provider_.SetDefaultReturns(
+        /*is_initialization_complete_return=*/true,
+        /*is_first_policy_load_complete_return=*/true);
+    PushProfilePolicyConnectorProviderForTesting(&profile_policy_provider_);
+  }
+
+  testing::NiceMock<MockConfigurationPolicyProvider> profile_policy_provider_;
+};
+
+IN_PROC_BROWSER_TEST_F(ExtensionInstallPolicyRefreshRateTest,
+                       TracksProfilePolicyRefreshRate) {
+  UserCloudPolicyManager* manager = GetProfile()->GetUserCloudPolicyManager();
+  ASSERT_TRUE(manager);
+  ASSERT_TRUE(manager->extension_install_core());
+  CloudPolicyRefreshScheduler* scheduler =
+      manager->extension_install_core()->refresh_scheduler();
+  ASSERT_TRUE(scheduler);
+
+  PrefService* profile_prefs = GetProfile()->GetPrefs();
+  PrefService* local_state = g_browser_process->local_state();
+  ASSERT_TRUE(
+      profile_prefs->FindPreference(policy_prefs::kUserPolicyRefreshRate));
+  const PrefService::Preference* local_pref =
+      local_state->FindPreference(policy_prefs::kUserPolicyRefreshRate);
+  ASSERT_TRUE(local_pref);
+
+  PolicyMap policies;
+  policies.Set(key::kPolicyRefreshRate, POLICY_LEVEL_MANDATORY,
+               POLICY_SCOPE_USER, POLICY_SOURCE_CLOUD, base::Value(3600000),
+               nullptr);
+  profile_policy_provider_.UpdateChromePolicy(policies);
+  WaitForPrefValue(profile_prefs, policy_prefs::kUserPolicyRefreshRate,
+                   base::Value(3600000));
+
+  EXPECT_EQ(scheduler->GetActualRefreshDelay(), 3600000);
+  EXPECT_FALSE(local_pref->IsManaged());
+  EXPECT_EQ(local_state->GetInteger(policy_prefs::kUserPolicyRefreshRate),
+            CloudPolicyRefreshScheduler::kDefaultRefreshDelayMs);
+
+  // Dynamically update the profile policy and verify `extension_install_core()`
+  // follows the profile pref while `local_state` stays unmanaged.
+  policies.Set(key::kPolicyRefreshRate, POLICY_LEVEL_MANDATORY,
+               POLICY_SCOPE_USER, POLICY_SOURCE_CLOUD, base::Value(7200000),
+               nullptr);
+  profile_policy_provider_.UpdateChromePolicy(policies);
+  WaitForPrefValue(profile_prefs, policy_prefs::kUserPolicyRefreshRate,
+                   base::Value(7200000));
+
+  EXPECT_EQ(scheduler->GetActualRefreshDelay(), 7200000);
+  EXPECT_FALSE(local_pref->IsManaged());
+}
+
+}  // namespace
 
 }  // namespace policy
